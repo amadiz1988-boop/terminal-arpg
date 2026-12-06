@@ -14,12 +14,20 @@
 // tab without share downloads. Legacy's screenshot (Controls/ScreenShot.js:91-104) reads the canvas synchronously (toDataURL -> bytes -> Blob) and lets
 // the player's own tap save it; the photo here does the same inside the tap, because iOS only shares (and downloads) within the tap's gesture.
 // iPhone cannot lock the screen's turn (no element full screen, no orientation lock): the turn buttons show 請把手機轉成橫向／直向 instead.
+// 隱藏介面 (12/06 user; Legacy has no full-screen bar, so no counterpart): the eye button fades the bar and the minimap out (html.odin-fs-bare,
+// odin-eye.css), the game alone; the explore stick and enter card stay (body's .odin-explore, not the window). While hidden a tap on the picture
+// (down to up within TAP_MS, never past TAP_SLOP: no drag, pinch or long press) shows the eye button alone for PEEK_MS; it brings all back.
+// Every way into or out of full screen shows all again (a turn keeps it). Photo and video read the canvas only, so they are unchanged.
 export const MAX_RECORD_MS = 60000; // DESIGN §17: one clip stops and saves itself after 60 s
 const VIDEO_TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
 export const HINT_MS = 4000; // the turn hint goes away by itself (or on the phone's turn, or a second press)
+export const PEEK_MS = 3000; // 12/06 user: the eye a tap shows goes away after 3 s
+// A tap, as the project's own: up within 300 ms (map-zoom.js TAP_MS) and never past 10 px on an axis (odin-explore.mjs LOOK_SLOP, Legacy Mobile.js:349).
+export const TAP_MS = 300, TAP_SLOP = 10;
 const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手機轉成直向' };
 const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to right, close last (the top-right corner); 12/06 錄影／拍照 in portrait too
+  ['eye', 'portrait landscape', '隱藏介面', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="odin-fs-shut" d="M4 4l16 16"/>'],
   ['full', 'window', '全螢幕', '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'],
   ['rec', 'portrait landscape', '錄影', '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>'],
   ['photo', 'portrait landscape', '拍照', '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'],
@@ -39,6 +47,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   win.append(bar); // ro-ui-primitive: out of the generic window button skin (game-glass.css:147, as hunt-settings.js:14); the look is the top bar's glass disc
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
+  let bare = false, peekTimer = null, press = null; const fingers = new Set(); // 隱藏介面: hidden; the eye's peek; the tap being pressed
 
   const nav = view.navigator;
   const standalone = () => nav?.standalone === true || view.matchMedia('(display-mode: standalone)').matches; // the home-screen app
@@ -64,6 +73,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     showHint(null);
     stopRecording(); // 12/06 a turn (portrait <-> landscape) or a close stops the clip and keeps it (its sheet comes on the recorder's stop)
     if (!screen) showSheet(null); // the photo / clip preview stays through a turn; leaving full screen puts it away
+    if (!(screen && was)) hide(false); // 12/06 every way in or out shows it all; a turn keeps it hidden
     if (was && !screen) leaveScreen();
     paint();
     if (was && !screen) try { left(); } catch { /* the stage's own trouble: the way out has ended already */ }
@@ -95,6 +105,32 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     hint.innerHTML = `<div class="glass-pane"><i>${svg(next === 'landscape' ? '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 4h3"/>' : '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M4 8v3"/>')}</i><span>${TURN_TEXT[next]}</span></div>`;
     hint.dataset.timer = String(view.setTimeout(() => showHint(null), HINT_MS));
     doc.body.append(hint);
+  }
+  function hide(on) {
+    bare = on;
+    html.classList.toggle('odin-fs-bare', on);
+    button('eye').classList.remove('is-peek'); button('eye').setAttribute('aria-pressed', String(on));
+  }
+  function peek() {
+    button('eye').classList.add('is-peek');
+    view.clearTimeout(peekTimer);
+    peekTimer = view.setTimeout(() => button('eye').classList.remove('is-peek'), PEEK_MS); // a tap again starts the 3 s again
+  }
+  // One finger down and up again soon on the same spot is a tap; a second finger (pinch), a move past TAP_SLOP (a drag) or a long hold is not.
+  // The peek only shows while hidden (odin-eye.css .odin-fs-bare .is-peek); a press on the eye itself ends in its click (hide).
+  function down(event) {
+    fingers.add(event.pointerId);
+    press = fingers.size === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY, at: view.performance.now() } : null;
+  }
+  function moved(event) {
+    if (press?.id === event.pointerId && (Math.abs(event.clientX - press.x) > TAP_SLOP || Math.abs(event.clientY - press.y) > TAP_SLOP)) press = null;
+  }
+  function up(event) {
+    fingers.delete(event.pointerId);
+    if (press?.id !== event.pointerId) return;
+    moved(event);
+    if (press && event.type === 'pointerup' && view.performance.now() - press.at <= TAP_MS) peek();
+    press = null;
   }
   function eyeChanged() {
     const full = win.classList.contains('odin-eye-full') && win.dataset.odinEye === 'open';
@@ -184,8 +220,11 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     try { if (rec.state !== 'inactive') rec.stop(); } catch { recordBroken = true; }
     paint();
   }
-  const actions = { full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo, rec: record };
+  const actions = { full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo, rec: record, eye: () => hide(!bare) };
   bar.addEventListener('click', event => { const name = event.target.closest?.('button')?.className.match(/odin-fs-(\w+)/)?.[1]; if (name) actions[name](); });
+
+  win.addEventListener('pointerdown', down); win.addEventListener('pointermove', moved);
+  for (const type of ['pointerup', 'pointercancel']) win.addEventListener(type, up);
 
   const observer = new view.MutationObserver(eyeChanged);
   observer.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
@@ -198,6 +237,8 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     destroy() {
       observer.disconnect(); wide.removeEventListener('change', turned);
       doc.removeEventListener('fullscreenchange', screenChanged); doc.removeEventListener('webkitfullscreenchange', screenChanged);
+      win.removeEventListener('pointerdown', down); win.removeEventListener('pointermove', moved);
+      for (const type of ['pointerup', 'pointercancel']) win.removeEventListener(type, up);
       set('off'); showHint(null); showSheet(null); bar.remove();
     },
   };
