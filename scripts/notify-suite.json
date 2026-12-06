@@ -94,6 +94,8 @@
     "scripts/test-g211-odin-joystick-look.mjs",
     "scripts/test-g211-odin-camera-drag.mjs",
     "scripts/test-g211-odin-stored-open.mjs",
+    "scripts/test-g211-move-direct.mjs",
+    "scripts/test-g211-move-direct-page.mjs",
     "scripts/test-g211-eye-hud-ping.mjs",
     "scripts/test-g211-odin-full-cover.mjs",
     "scripts/test-g211-odin-gr2.mjs",
@@ -816,6 +818,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-google-oauth-account.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-relay-hosts.mjs"
   ],
   [
     "node",

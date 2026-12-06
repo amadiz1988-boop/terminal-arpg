@@ -24,6 +24,9 @@
   PersistentAgentNotifyEnabled = $true
   PersistentAgentNotifyPort = 39112
   PersistentAgentEventPort = 39112
+  # G8L-211 move direct (explore_move over the hub, 0 SQL). Turn on Native first (map restart), then Web (dashboard restart); off = DB path.
+  PersistentAgentMoveDirect = $false
+  WebMoveDirectEnabled = $false
   PersistentAgentPollMilliseconds = 500
   PersistentAgentFarmMapAllowlist = @('pay_dun00','prt_fild05','prt_fild07')
   PersistentAgentFarmMobAllowlist = @(1076,1052)

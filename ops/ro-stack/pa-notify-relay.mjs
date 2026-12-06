@@ -7,6 +7,7 @@ import { assertHandlerNativeWaitAllowed } from './persistent-agent/handler-nativ
 // (start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState) so Redis can replace TCP.
 // G8L-211 P0 (W-P0b): the relay stays thin. It never retries a REJECT (the page's gated reconnect does), forgets its reconnect backoff
 // only after a connection stayed up for stableMs, and re-SUBs after a reconnect through a window of unanswered lines.
+import { createSocket as udpSocket } from 'node:dgram';
 import { connect as netConnect } from 'node:net';
 
 const MAX_LINE_BYTES = 64 * 1024;
@@ -35,9 +36,13 @@ export class TcpHubTransport {
     host = '127.0.0.1', port, connect = netConnect, random = Math.random,
     setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,
     clock = Date.now, setTicker = setInterval, clearTicker = clearInterval, pingMs = 5_000, silenceMs = 15_000,
-    stableMs = 10_000, subWindow = 256,
+    stableMs = 10_000, subWindow = 256, createUdp = udpSocket, askCaps = false,
   }) {
-    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs, stableMs, subWindow });
+    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs, stableMs, subWindow, createUdp, askCaps });
+    // G8L-211 move direct: true only after this connection's hub answered `CAPS MOVE` (Native PERSISTENT_AGENT_MOVE_DIRECT=1). CAPS is
+    // asked only when askCaps (the Web switch PERSISTENT_AGENT_MOVE_DIRECT=1): switch off, the wire is exactly as before.
+    this.moveDirect = false;
+    this.udp = null;
     this.ticker = null;
     this.lastRxAt = 0;
     this.subscriptions = new Map(); // characterId -> token, confirmed ownership and last applied seq
@@ -60,7 +65,7 @@ export class TcpHubTransport {
     // Re-SUB pacing after a (re)connect: ids still to send, and the SUBs sent but not answered yet (id -> time sent).
     this.resubQueue = new Set();
     this.inFlight = new Map();
-    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0, subTimeouts: 0, hintsUnsent: 0, hintsDropped: 0 };
+    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0, subTimeouts: 0, hintsUnsent: 0, hintsDropped: 0, movesSent: 0, movesBlocked: 0 };
   }
 
   onEvent(listener) {
@@ -78,6 +83,8 @@ export class TcpHubTransport {
     this.stopped = true;
     this.clearReconnect();
     this.destroySocket();
+    try { this.udp?.close(); } catch {}
+    this.udp = null;
   }
 
   // Resume is a Web intent; the current Native parser only accepts SUB on the wire.
@@ -158,6 +165,19 @@ export class TcpHubTransport {
     return this.send(`CMD ${characterId}`);
   }
 
+  // G8L-211 move direct (PLAN A′ §3.1): the owner's walk input as one hub line, then the UDP read hint on the hub's port. Never
+  // queued: a blocked node answers false (the route says 503), so a MOVE cannot replace a pending SUB/UNSUB of the cid.
+  sendMove(characterId, token, n, dir) {
+    if (!this.moveDirect || !this.connected || !this.socket || this.blocked) { this.metrics.movesBlocked += 1; return false; }
+    if (!this.send(`MOVE ${characterId} ${token} ${n} ${dir}`)) { this.metrics.movesBlocked += 1; return false; }
+    this.metrics.movesSent += 1;
+    try {
+      if (!this.udp) { this.udp = this.createUdp('udp4'); this.udp.on('error', () => {}); this.udp.unref?.(); }
+      this.udp.send('PA_HUB_V1', this.port, this.host, () => {});
+    } catch {} // a lost hint only waits for the hub's next 100 ms read
+    return true;
+  }
+
   send(line) {
     if (!this.connected || !this.socket) return false;
     if (this.blocked) {
@@ -200,6 +220,7 @@ export class TcpHubTransport {
   }
 
   clearOutput() {
+    this.moveDirect = false; // a new connection asks CAPS again
     this.blocked = false; this.pending.clear(); this.pendingBytes = 0;
     this.resubQueue.clear(); this.inFlight.clear();
     for (const entry of this.subscriptions.values()) entry.sent = false;
@@ -224,6 +245,8 @@ export class TcpHubTransport {
       this.emitState(true);
       this.resubQueue = new Set(this.subscriptions.keys());
       this.pumpSubs();
+      // Ask what this hub accepts; an older Native ignores the unknown verb, so moveDirect stays false (DB path).
+      if (this.askCaps) this.send('CAPS');
     });
     socket.on('drain', () => this.drain(socket));
     socket.on('data', (chunk) => { this.lastRxAt = this.clock(); this.feed(String(chunk)); });
@@ -319,6 +342,7 @@ export class TcpHubTransport {
       start = index + 1;
       if (!line) continue;
       if (line === 'PONG') continue;
+      if (line === 'CAPS' || line.startsWith('CAPS ')) { this.moveDirect = line.split(' ').includes('MOVE'); continue; }
       const control = /^(TAKEN|REJECT) (\d+) ([A-Za-z0-9._:-]{1,64})$/.exec(line);
       if (control) {
         const cid = Number(control[2]), token = control[3];
@@ -452,6 +476,10 @@ export class PaNotifyRelay {
   }
 
   hintCommand(characterId) { return this.transport.hintCommand(characterId); }
+
+  // G8L-211 move direct: the hub of this connection declared MOVE (CAPS MOVE); sendMove false = not written (not declared / blocked).
+  get moveDirect() { return this.transport.moveDirect === true; }
+  sendMove(characterId, token, n, dir) { return this.transport.sendMove?.(characterId, token, n, dir) === true; }
 
   requestSnapshot(characterId, { connect = false } = {}) {
     const channel = this.channels.get(characterId);
@@ -597,7 +625,7 @@ export function createPaNotifyRelayFromEnv(env = process.env, options = {}) {
     (options.warn ?? console.warn)(`PA_NOTIFY_PORT_COLLISION PERSISTENT_AGENT_EVENT_PORT=${port} collides with a wake port; relay disabled`);
     return null;
   }
-  const transport = new TcpHubTransport({ host: env.PA_NOTIFY_HOST || '127.0.0.1', port, ...options });
+  const transport = new TcpHubTransport({ host: env.PA_NOTIFY_HOST || '127.0.0.1', port, askCaps: env.PERSISTENT_AGENT_MOVE_DIRECT === '1', ...options });
   transport.start();
   return new PaNotifyRelay({ transport });
 }

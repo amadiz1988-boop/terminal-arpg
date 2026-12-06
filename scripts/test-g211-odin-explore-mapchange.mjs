@@ -21,7 +21,7 @@ const UP = 81, DOWN = 75, LOAD_MS = 4000; // 4G one way (the latency test's prof
 const EXPLORE = 'odin-explore.mjs', STAGE = 'odin-rbl-stage.mjs';
 export const MUTANTS = Object.freeze({
   'explore.loading-ignored': [EXPLORE, 'const show = full && allowed && !loading;', 'const show = full && allowed;'],
-  'explore.loading-sticks': [EXPLORE, 'mapLoading(on) { loading = on === true; render(); },', 'mapLoading(on) { loading ||= on === true; render(); },'],
+  'explore.loading-sticks': [EXPLORE, 'mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },', 'mapLoading(on) { loading ||= on === true; if (loading) walkUntil = 0; render(); },'],
   'stage.no-loading-start': [STAGE, '    if (!teleport) onLoading?.(true);\n', ''],
   'stage.no-loading-end': [STAGE, '      onLoading?.(false); // MapEngine.js:719', '      // MapEngine.js:719'],
   'stage.teleport-loads': [STAGE, '    if (!teleport) onLoading?.(true);', '    onLoading?.(true);'],

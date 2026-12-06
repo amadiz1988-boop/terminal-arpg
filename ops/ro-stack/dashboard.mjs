@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -51,11 +51,13 @@ import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
+import { createMoveDirect } from './persistent-agent/move-direct.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(undefined, { relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
+const moveDirect = createMoveDirect({ relay: () => stateSseBroker.relay }); // G8L-211 move direct W1: explore_move over the hub, 0 SQL
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
@@ -3191,6 +3193,11 @@ async function queueOwnershipCommand(
       : dir !== undefined && !(Number.isSafeInteger(dir) && dir >= 0 && dir <= 7)))
       throw new HttpError(422, 'invalid_payload');
     payloadObject = enter ? { warpId, viewerToken: body.viewerToken } : dir === undefined ? { viewerToken: body.viewerToken } : { dir, viewerToken: body.viewerToken };
+    // G8L-211 move direct: written to the hub, no row and no result wait; the answer is the explore field and the position push.
+    const direct = enter ? 'db' : moveDirect.route(charId, body);
+    if (direct === 'busy') throw new HttpError(503, 'MOVE_HUB_BUSY', 0, 'MOVE_HUB_BUSY', 'refused');
+    if (direct === 'sent') return buildCommandView({ commandId, charId, action, status: 'CONFIRMED', reasonCode: null,
+      expectedRevision: 0, resultingRevision: null, confirmedAt: null }, '');
   }
   else if (serverResolvedPayload) {
     // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
@@ -3746,15 +3753,6 @@ async function createWebPassword(accountId, password) {
 }
 function internalGamePassword() {
   return `Ro_${randomBytes(8).toString('hex')}`;
-}
-function clientAddress(request) {
-  const peer = String(request.socket.remoteAddress ?? 'unknown');
-  const forwarded = String(request.headers['cf-connecting-ip'] ?? '').trim();
-  const fromLocalProxy =
-    peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
-  return fromLocalProxy && forwarded && request.headers['cf-ray']
-    ? forwarded
-    : peer;
 }
 function consumeRateLimit(store, key, windowMs, maximum, now = Date.now()) {
   const recent = (store.get(key) ?? []).filter((time) => now - time < windowMs);
@@ -8710,6 +8708,7 @@ async function handleDashboardRequest(request, response) {
             total: databaseMetrics.total,
             errors: databaseMetrics.errors,
             writeAdmission: databaseWriteAdmission.stats(),
+            moveDirect: moveDirect.stats(),
             ...summarizeRate(databaseMetrics.rates),
             p50Ms: percentile(databaseMetrics.latencies, 0.5),
             p95Ms: percentile(databaseMetrics.latencies, 0.95),

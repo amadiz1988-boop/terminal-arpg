@@ -106,6 +106,21 @@ export function createOAuthAccountAuth({
   };
 }
 
+// G8L-211: one provider may serve several public hosts (play + the tw.play relay). The env redirect URI may list several
+// (space/comma separated); each gets its own unchanged flow above, and the request Host picks it, so the state row, the
+// flow cookie and the token exchange all use one URI. Members other than begin/callback come from the first flow.
+export function createHostRoutedOAuthAccountAuth(createAuth, redirectUris) {
+  const uris = String(redirectUris ?? '').split(/[\s,]+/).filter(Boolean);
+  const auths = (uris.length ? uris : ['']).map((uri) => createAuth(uri));
+  const hostOf = (uri) => { try { return new URL(uri).host.toLowerCase(); } catch { return null; } };
+  const pick = (request) => auths[uris.findIndex((uri) => hostOf(uri) === String(request.headers.host).toLowerCase())] ?? auths[0];
+  return {
+    ...auths[0],
+    begin: (request, ...rest) => pick(request).begin(request, ...rest),
+    callback: (request, url) => pick(request).callback(request, url),
+  };
+}
+
 // Route adapter shared by the Dashboard and isolated HTTP acceptance tests.
 export function createOAuthRouteHandler({ auth, errors, provider = auth?.provider, getAccount, originAllowed, allowStart = () => true }) {
   const code = (suffix) => provider + '_' + suffix;

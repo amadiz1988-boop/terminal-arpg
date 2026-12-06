@@ -14,8 +14,11 @@ export const SEND_GAP_MS = 125, KEEPALIVE_MS = 5000; // Native ends a held walk 
 export const TURN_MS = 100, LOOK_SLOP = 10, EDGE = 20; // Legacy re-reads a held stick every 100 ms (JoystickPollingLoop.js:13); a drag is a turn past 10 px (Mobile.js:349)
 export const PINCH_SLOP = 10; // two fingers zoom once their gap has changed by more than 10 px (Mobile.js:356)
 export const ENTER_ARM_MS = 20000; // the map change an enter asked for shows Legacy's loading screen if it comes within this
-const RATE_LIMITED = 'EXPLORE_RATE_LIMITED';
+const RATE_LIMITED = 'EXPLORE_RATE_LIMITED', HUB_BUSY = 'MOVE_HUB_BUSY'; // HUB_BUSY: the move-direct hub write was refused (503), send again
 const QUIET = new Set([RATE_LIMITED, 'EXPLORE_EYE_CLOSED', 'EXPLORE_WARP_UNKNOWN']); // DESIGN §4.4: the page's own state, not shown
+// G8L-211 move direct: n, this page's walk input counter (one per page load, shared by every stick instance): Native drops an n not above the
+// last one of the same viewer token, so a late POST cannot turn a release back into a walk. The DB path ignores it.
+let moveN = 0;
 const ACTIONS = new Set(['explore_move', 'explore_enter']);
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const HINT_KEY = 'ghost-island.explore-hint.v3'; // v2: the camera drag joined the hint, v3 the pinch: a player who saw the last one reads it once more
@@ -64,6 +67,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   let full = false, allowed = false, loading = false, near = [], shown = false, locked = false, scrollY = 0;
   // want: the direction the player holds (null = released). sent: what Native was last told (undefined = unknown, send again).
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
+  // walkUntil / walkName: the other arm, a held walk near an open warp (Native #325 steps the body onto it); kept past the stick until it runs out or a map loads.
+  let walkUntil = 0, walkName = '';
   let pointer = null, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false;
   // pincher: a second finger on the picture (12/06 2nd package); ax/ay, bx/by: the two fingers now; gap: their distance last zoomed at; pinched:
   // this press has pinched, so the finger left does not turn (Legacy's gesture ends with a finger lifted, Mobile.js:280-284).
@@ -80,7 +85,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   }
   function send(dir) {
     lastAt = now(); sent = dir;
-    latestId = post1(dir === null ? { action: 'explore_move' } : { action: 'explore_move', dir }, moveFailed);
+    moveN += 1;
+    latestId = post1(dir === null ? { action: 'explore_move', n: moveN } : { action: 'explore_move', dir, n: moveN }, moveFailed);
     if (latestId === null) sent = undefined;
     view.clearTimeout(keepTimer);
     keepTimer = dir === null ? null : view.setTimeout(() => { keepTimer = null; sent = undefined; request(); }, KEEPALIVE_MS);
@@ -95,21 +101,35 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     const wait = lastAt + SEND_GAP_MS - now();
     if (wait <= 0) flush(); else timer = view.setTimeout(flush, wait);
   }
+  // Legacy shows its loading screen on every map change (MapRenderer.js:169 -> UI/Background.js:254-265); here only an asked-for one does, so a
+  // walk held while the enter card offers a warp arms it too, with the card's name (never away from a warp: the rainbow bridge has its own).
+  function walkArm() {
+    if (want === null || !near[0]) return; // nothing is held while the stick is hidden (render lets go)
+    walkUntil = now() + ENTER_ARM_MS; walkName = label.textContent;
+    arm(ENTER_ARM_MS, walkName);
+  }
+  // The enter's arm goes; the walk's, if any, stays for the time it has left.
+  function disarmEnter() {
+    armed = false; enterId = null;
+    const left = walkUntil - now();
+    if (left > 0) arm(left, walkName); else arm(0);
+  }
   function steer(dir) {
-    if (dir !== null && armed) { armed = false; enterId = null; arm(0); } // pushing the stick on the way to a warp cancels the enter (DESIGN §7)
+    if (dir !== null && armed) disarmEnter(); // pushing the stick on the way to a warp cancels the enter (DESIGN §7)
     if (dir === want) return;
     want = dir;
+    walkArm();
     predict(dir);
     request();
   }
   function moveFailed(id, code) {
     if (id !== latestId) return;
     sent = undefined;
-    if (code === RATE_LIMITED) request(); else if (code && !QUIET.has(code)) notify(code);
+    if (code === RATE_LIMITED) request(); else if (code === HUB_BUSY) request(); else if (code && !QUIET.has(code)) notify(code);
   }
   function enterFailed(id, code) {
     if (id !== enterId) return;
-    enterId = null; armed = false; arm(0);
+    disarmEnter();
     if (code && !QUIET.has(code)) notify(code);
   }
   const unsubscribe = commands?.subscribe?.(command => {
@@ -172,13 +192,14 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       layer.hidden = !show;
       if (!show && !allowed) { // Native has ended the walk itself: nothing to stop, nothing to keep alive, no map change to wait for
         want = null; sent = null; predict(null); view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
-        if (armed) { armed = false; enterId = null; arm(0); }
+        if (armed) disarmEnter();
       }
       if (!show) { keys.clear(); release(); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
     const offer = show ? near[0] : null;
     enter.hidden = !offer;
     if (offer) label.textContent = mapName(offer.dst) ?? offer.dst;
+    walkArm();
   }
   function eyeChanged() {
     full = win?.classList.contains('odin-eye-full') === true && win.dataset.odinEye === 'open';
@@ -277,8 +298,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     },
     // Legacy's stage started (true) or finished (false) loading another map: the stick goes, as upstream's removeComponents (the held walk
     // ends, Native's body stops), and comes back with JoystickUI.append in onLoad (MapEngine.js:719); the next push walks the new map's hero.
-    mapLoading(on) { loading = on === true; render(); },
-    diagnostics: () => ({ full, allowed, loading, shown, locked, want, sent, near: near.length, pointer, enterId, armed, looker, turning, pincher }),
+    mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },
+    diagnostics: () => ({ full, allowed, loading, shown, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {
       observer?.disconnect(); unsubscribe?.();
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey);

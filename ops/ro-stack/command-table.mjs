@@ -141,10 +141,12 @@ export const COMMAND_TABLE = Object.freeze([
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null}),
   // G8L-211 town explore (Native process_explore_move / process_explore_enter, #318): the same view-command admission as odin_eye (0 world read,
   // one INSERT, no revision compared); the walk is pushed on the sight lane and the explore field, the result only says CONFIRMED or why not.
+  // direct: 'hub' (G8L-211 move direct W1, PLAN A′ §3.4): with PERSISTENT_AGENT_MOVE_DIRECT=1 on both sides the input is a hub MOVE line (0 SQL,
+  // persistent-agent/move-direct.mjs); switch off or Native not declaring it, this row's DB path above runs unchanged.
   ...['explore_move', 'explore_enter'].map(action => Object.freeze({id: `explore.${action.slice(8)}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}),
     kind: 'native', native: action, entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
-    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
+    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null, ...(action === 'explore_move' ? {direct: 'hub'} : {})})),
   row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '2027-01-31', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '2027-01-31', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
 ]);
