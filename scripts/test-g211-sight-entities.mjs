@@ -211,7 +211,7 @@ test('base clears actors, corpses, units, recovery and pending cues; end clears 
   timeline.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), attack(), { e: 'unit', id: 7, at: 1000, kind: 1, x: 0, y: 0, src: 1 }] });
   timeline.advance(1300);
   timeline.ingest(base({ why: 'MAP', ts: 1100, map: 'geffen' }));
-  assert.equal(timeline.view(1200).map, 'prontera');
+  assert.equal(timeline.view(1200).map, 'geffen', 'a base is applied as it arrives, not 300 ms later (odin-smooth R2-2)');
   const view = timeline.view(1400);
   assert.equal(view.map, 'geffen');
   assert.deepEqual(view.entities.map(e => e.id), [1]);
@@ -305,11 +305,13 @@ test('new epoch resets playback watermark as well as the clock', () => {
 test('clock offset and 300 ms delay govern playback; queue exhaustion waits for a new base', () => {
   const t = createTimeline({ maxQueued: 2 });
   t.ingest(base(), 1500);
-  assert.equal(t.view(1799).entities.length, 0);
-  assert.equal(t.view(1800).entities.length, 1);
-  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(2), unit(3), unit(4)] }, 1500), false);
+  assert.equal(t.view(1500).entities.length, 1, 'a base is applied as it arrives (odin-smooth R2-2)');
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit()] }, 1500), true);
+  assert.equal(t.view(1799).entities.length, 1);
+  assert.equal(t.view(1800).entities.length, 2, 'an event plays 300 ms after its own time on the offset clock');
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [unit(3), unit(4), unit(5)] }, 1500), false);
   assert.equal(t.view(2000).entities.length, 0);
-  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [unit()] }), false);
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 3, ev: [unit()] }), false);
   assert.equal(t.ingest(base({ ts: 2000 }), 2500), true);
   assert.equal(t.view(2800).entities.length, 1);
 });
@@ -343,7 +345,7 @@ test('R1 base barrier precedes earlier capture times and ev preserves non-monoto
   assert.equal(t.ingest(base({ ts: 1100 })), true);
   assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ts: 1110,
     ev: [{ ...unit(), at: 1090 }, { e: 'hp', id: 2, hp: 7, mhp: 10, at: 1089 }] }), true);
-  assert.deepEqual(t.view(1099).entities, [], 'base remains a presentation barrier');
+  assert.deepEqual(t.view(1099).entities.map(e => e.id), [1, 2], 'the base is applied as it arrives and still comes first: what was captured before it shows with it (odin-smooth R2-2)');
   const view = t.view(1200);
   assert.deepEqual(view.entities.map(e => e.id), [1, 2]);
   assert.equal(view.entities.find(e => e.id === 2)?.hp, 7);
