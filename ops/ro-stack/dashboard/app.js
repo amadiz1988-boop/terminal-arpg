@@ -1365,10 +1365,13 @@ const api = async (url, options = {}) => {
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
   delete requestOptions.entryHydrate;
+  // G8L-211 R2: the page's character is the last state's, else the entered one (entry bootstrap); here and where a state is applied
+  // (applyStateBody, applyGameEntryLeanState). A pushed full that lands before the entry body is that character's first state, not a
+  // change of character: it must not cancel the entry read still in flight (resetAppCommandScope's cancelAll, this request's check).
   const commandRequest = requestOptions.command === true, callerCurrent = requestOptions.isCurrent ?? (() => true),
-    requestCharId = pageCharacterId(), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
+    requestCharId = Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
   const commandCurrent = () => callerCurrent() && !requestOptions.signal?.aborted && !stateStreamSession?.isTaken() &&
-    stateStreamSession?.generation?.() === ownershipGeneration && pageCharacterId() === requestCharId &&
+    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) === requestCharId &&
     globalThis.stateWriter === requestWriter && requestWriter?.token() === requestToken;
   delete requestOptions.command;
   delete requestOptions.isCurrent;
@@ -1476,9 +1479,6 @@ const api = async (url, options = {}) => {
   }
   return data;
 };
-// G8L-211 R2: the page's character: the last state's, else the entered one. A pushed full that lands before the entry body is that
-// character's first state, not a change of character: it must not cancel the entry read still in flight (resetAppCommandScope, api current).
-function pageCharacterId() { return Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0); }
 const characterBaseStatKeys = Object.freeze([
   'str',
   'agi',
@@ -8058,7 +8058,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null, entry = fal
 function applyStateBody(incoming) {
   const state = mergeDashboardState(lastState, incoming, 'state-poll');
   if (Array.isArray(incoming.removed)) globalThis.StateDelta?.removePaths(state, incoming.removed);
-  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // pageCharacterId (R2)
+  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // the page's character (R2, api)
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
@@ -8168,7 +8168,7 @@ function applyGameEntryLeanState(incoming) {
   if (typeof stateDeltaClient !== 'undefined') incoming = stateDeltaClient.authoritative(incoming, null, true);
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
   StateDelta.removePaths(state, incoming.removed);
-  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // pageCharacterId (R2)
+  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // the page's character (R2, api)
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }

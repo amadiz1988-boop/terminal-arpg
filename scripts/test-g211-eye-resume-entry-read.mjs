@@ -182,13 +182,12 @@ test('R2: entryErrorMessage says 無法連上伺服器 only for the network; a p
 // Mutants: each site of the rule put back to the old check, and the old entryErrorMessage.
 const mutant = (from, to) => { assert.equal(APP.split(from).length, 2, `mutation anchor: ${from}`); return APP.replace(from, () => to); };
 const MUTANTS = {
-  applyStateBodyOld: () => [mutant("  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // pageCharacterId (R2)\n    resetAppCommandScope();\n    window.dispatchEvent(new Event('merchant-scope-reset'));\n  }\n  if (incoming.character?.look",
+  applyStateBodyOld: () => [mutant("  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // the page's character (R2, api)\n    resetAppCommandScope();\n    window.dispatchEvent(new Event('merchant-scope-reset'));\n  }\n  if (incoming.character?.look",
     "  if (lastState?.character?.charId !== state.character?.charId) {\n    resetAppCommandScope();\n    window.dispatchEvent(new Event('merchant-scope-reset'));\n  }\n  if (incoming.character?.look"), 'body'],
-  apiRequestCharOld: () => [mutant('requestCharId = pageCharacterId(),', 'requestCharId = Number(lastState?.character?.charId ?? 0),'), 'headers'],
-  apiCurrentCharOld: () => [mutant('ownershipGeneration && pageCharacterId() === requestCharId', 'ownershipGeneration && Number(lastState?.character?.charId ?? 0) === requestCharId'), 'body'],
-  entryLeanStateOld: () => [mutant("  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // pageCharacterId (R2)\n    resetAppCommandScope();\n    window.dispatchEvent(new Event('merchant-scope-reset'));\n  }\n  lastState = state;",
+  apiRequestCharOld: () => [mutant('requestCharId = Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0),', 'requestCharId = Number(lastState?.character?.charId ?? 0),'), 'headers'],
+  apiCurrentCharOld: () => [mutant('ownershipGeneration && Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) === requestCharId', 'ownershipGeneration && Number(lastState?.character?.charId ?? 0) === requestCharId'), 'body'],
+  entryLeanStateOld: () => [mutant("  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // the page's character (R2, api)\n    resetAppCommandScope();\n    window.dispatchEvent(new Event('merchant-scope-reset'));\n  }\n  lastState = state;",
     "  if (lastState?.character?.charId !== state.character?.charId) {\n    resetAppCommandScope();\n    window.dispatchEvent(new Event('merchant-scope-reset'));\n  }\n  lastState = state;"), 'beside'],
-  helperNoBootstrap: () => [mutant('?? gameEntryBootstrap?.character?.charId ?? 0); }', '?? 0); }'), 'body'],
 };
 for (const [name, make] of Object.entries(MUTANTS))
   test(`mutant ${name} -> red`, async () => { const [app, when] = make(); await assert.rejects(() => (when === 'beside' ? entryBesideRead(page(app)) : fullDuringEntryRead(page(app), when)), assert.AssertionError); });
