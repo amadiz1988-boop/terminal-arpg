@@ -3,6 +3,10 @@
 // "enter" card, and sends a command when the direction changes (explore_move), every 5 s while held (keepalive), on release, and on enter.
 // Upstream: Legacy UI/Components/JoystickUI/JoystickCharacterControl.js:24-45 (screen x, -y turned by -Camera.direction * 45 deg, JoystickAxisInput.js:29)
 // and JoystickPollingLoop.js:13 (a 100 ms resend); Native holds the direction and re-walks on that beat, so the page sends changes only (DESIGN §1).
+// Legacy's phone stick (MobileUI.js:1192-1245) asks every 100 ms for the cell tileSize (3) ahead of where the hero stands and sends it when it
+// changed; Native's explore_step does that same ask (kLegCells 3, kTickMs 100) on the body, so the held direction is the whole request. As
+// upstream, the hero is not moved here: it walks Native's pushed path (ZC_NOTIFY_PLAYERMOVE, the stage's EntityWalk walkTo; 12/06 user: #756's
+// own-walk guess pulled the hero back, so it is gone).
 // Touch drags follow the project's own setPointerCapture drags (kafra-surface.mjs:36, lobby-eye.mjs:39); Legacy has no touch stick (Gamepad API only).
 import { commandOutcome } from './command-outcome.mjs';
 import { commandPath, requestCommandJson } from './command-post.mjs';
@@ -49,12 +53,11 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;
 
 // win: the eye's window (odin-eye.js mount: class odin-eye-full and data-odin-eye="open" while fully open). charId / viewerToken: the page's.
-// mapName(code): the page's map display name. camera(): Legacy's Camera.direction (0 when the stage is absent). predict(dir): the stage walks the
-// hero at once (odin-explore-predict.mjs; null = released). arm(ms): the stage shows
+// mapName(code): the page's map display name. camera(): Legacy's Camera.direction (0 when the stage is absent). arm(ms): the stage shows
 // Legacy's loading screen for a map change within ms (0 disarms). notify(code): a refusal the player should read. commands: StateDelta.commands.
 // look(x, y): a finger on the picture turns Legacy's camera (the stage's cameraLook; null lets go). zoom(px): two fingers on it spread by px
 // (closer: negative) zoom it in (the stage's cameraZoom).
-export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, predict = () => {}, look = () => {}, zoom = () => {},
+export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {},
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now() }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
@@ -119,7 +122,6 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (dir === want) return;
     want = dir;
     walkArm();
-    predict(dir);
     request();
   }
   function moveFailed(id, code) {
@@ -191,7 +193,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       shown = show;
       layer.hidden = !show;
       if (!show && !allowed) { // Native has ended the walk itself: nothing to stop, nothing to keep alive, no map change to wait for
-        want = null; sent = null; predict(null); view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
+        want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
         if (armed) disarmEnter();
       }
       if (!show) { keys.clear(); release(); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }

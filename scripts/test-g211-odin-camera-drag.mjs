@@ -57,7 +57,7 @@ try {
   setInterval(() => Camera.update(Date.now()), 16); // MapRenderer.onRender's Camera.update (MapRenderer.js:326), on the page clock
   window.sent = []; window.cameraReads = 0;
   window.x = createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok', storage: null,
-    camera: () => { window.cameraReads++; return stage.cameraDirection(); }, look: (x, y) => stage.cameraLook(x, y), zoom: px => stage.cameraZoom(px), predict: dir => stage.exploreSteer?.(dir),
+    camera: () => { window.cameraReads++; return stage.cameraDirection(); }, look: (x, y) => stage.cameraLook(x, y), zoom: px => stage.cameraZoom(px),
     post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); } });
   window.left = () => stage.cameraReset(); // app.js loadOdinExplore's left (a scenario may make it throw)
   window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => stage.canvas, left: () => window.left() });

@@ -1,13 +1,16 @@
-// G8L-211-joystick-latency (12/05 user: 搖桿移動非常卡頓、不靈敏、延遲很高, phone 4G): the stick's own walk end to end, in real Chromium on the real
+// G8L-211-joystick-latency (12/05 user: 搖桿移動非常卡頓、不靈敏、延遲很高, phone 4G): the stick's walk end to end, in real Chromium on the real
 // sources - the stick (odin-explore.mjs, its keyboard path: the same steer as the stick), the sight lane (rift-viewer/rift-core.js, the own-walk
 // bypass of R75), the Legacy stage (odin-rbl-stage.mjs with the vendored Legacy Entity, EntityWalk and PathFinding on a flat GAT) - on Playwright's
 // manual clock. Only the far side is stood in for: the network (one-way delays), and Native (#318), modelled from its sources: explore_go walks at
 // once and re-walks the 3-cell leg every 100 ms (persistent_agent_travel.cpp explore_step, kTickMs, kLegCells), rAthena unit_walktoxy re-paths
 // at the next cell and acks each path (ZC_NOTIFY_PLAYERMOVE = sight mv, clif_sight.inc), a step is the speed (150) or x1.4 diagonal, a release
-// stops at the current cell (explore_end unit_stop_walking USW_FIXPOS = sight stop); sight events leave on the 100 ms flush timer
-// (persistent_agent_notify.cpp:701-708). Profiles: 4G 150 ms RTT (the task) and local; 4 flush phases each.
-// Expected values come from the task (G8L-211 joystick latency prompt): the hero starts moving <= 100 ms after the push, and after the stop it
-// rests within 1 cell of Native's cell. The numbers of every run are printed (JOYSTICK_LATENCY lines) for the REPORT's before/after table.
+// stops at the current cell (explore_end unit_stop_walking USW_FIXPOS = sight stop), 10 s without a command ends the walk the same way
+// (kKeepaliveMs); sight events leave on the 100 ms flush timer (persistent_agent_notify.cpp:701-708). Profiles: 4G 150 ms RTT and local; 4 flush
+// phases each.
+// G8L-211 stick-vendor (12/06 user: 照原廠): as Legacy's phone stick (MobileUI.js:1192-1245 sends the target, Main.js:44-54 walks the server's
+// ZC_NOTIFY_PLAYERMOVE) the page does not move the hero itself (#756's own walk is gone). Expected values from upstream: the hero starts when
+// Native's first mv arrives (uplink + the flush + downlink + a frame), never steps against the push except Legacy's STOPMOVE onto a stop Native
+// sent, and after the stop rests within 1 cell of Native's cell. The numbers of every run are printed (JOYSTICK_LATENCY / JOYSTICK_VENDOR lines).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -19,21 +22,14 @@ import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
 export const PROFILES = Object.freeze({ '4g': { up: 81, down: 75 }, local: { up: 6, down: 1 } }); // up: 4G one way 75 + Web->Native p50 6 (prod DB, REPORT)
-const PHASES = [0, 25, 50, 75], HOLD_MS = 1200, SETTLE_MS = 2500;
-// Mutants (G211_LATENCY_MUTANT=<name>: that source is served changed in memory; each must turn a test red - scripts/mutate-g211-odin-explore-latency.sh).
-const EXPLORE = 'odin-explore.mjs', PREDICT = 'odin-explore-predict.mjs', STAGE = 'odin-rbl-stage.mjs';
+const PHASES = [0, 25, 50, 75], HOLD_MS = 1200, SETTLE_MS = 2500, FRAME_MS = 16;
+// Mutants (G211_LATENCY_MUTANT=<name>: that source is served changed in memory; each must turn a test red).
+const EXPLORE = 'odin-explore.mjs', STAGE = 'odin-rbl-stage.mjs', RIFT = 'rift-viewer/rift-core.js';
 export const MUTANTS = Object.freeze({
-  'explore.steer-no-predict': [EXPLORE, '    predict(dir);\n    request();', '    request();'],
-  'explore.revoke-no-predict': [EXPLORE, 'sent = null; predict(null);', 'sent = null;'],
-  'stage.steer-unwired': [STAGE, 'exploreSteer: dir => predict?.steer(dir),', 'exploreSteer: () => {},'],
-  'predict.leg-inverted': [PREDICT, 'if (k) hero.walkTo', 'if (!k) hero.walkTo'],
-  'predict.mv-not-suppressed': [PREDICT, 'if (off(fx, fy) > DRIFT) {', 'if (true) {'],
-  'predict.released-far-mv-snaps': [PREDICT, '      if (dir === null) { end(); return walk(pkt); }\n', ''],
-  'predict.rest-snap-only': [PREDICT, 'if ((cx !== x || cy !== y) && off(x, y) <= NEAR) hero.walkTo(cx, cy, x, y);\n    else stop', 'stop'],
-  'predict.no-anchor': [PREDICT, 'rest(...(last ?? anchor))', 'if (last) rest(...last)'],
-  'predict.halted-release-waits': [PREDICT, 'if (!walking && halted) { rest(...last); end(); return; }', ''],
-  'predict.stop-not-halted': [PREDICT, 'last = [pkt.xPos, pkt.yPos]; halted = true;', 'last = [pkt.xPos, pkt.yPos];'],
-  'predict.stop-keeps-owning': [PREDICT, '    if (dir === null) end();\n', ''],
+  'explore.no-keepalive': [EXPLORE, "keepTimer = dir === null ? null : view.setTimeout(", "keepTimer = true ? null : view.setTimeout("],
+  'explore.release-unsent': [EXPLORE, '    if (want !== sent) send(want);', '    if (want !== sent && want !== null) send(want);'],
+  'stage.mv-ignored': [STAGE, 'hooks.set(PACKET.ZC.NOTIFY_PLAYERMOVE, pkt => Session.Entity.walkTo(', 'hooks.set(PACKET.ZC.NOTIFY_PLAYERMOVE, pkt => void ('],
+  'rift.own-walk-delayed': [RIFT, '(own(event) ? fast : pending).push(', '(false ? fast : pending).push('],
 });
 const mutant = process.env.G211_LATENCY_MUTANT ? MUTANTS[process.env.G211_LATENCY_MUTANT] : null;
 if (process.env.G211_LATENCY_MUTANT && !mutant) throw new Error(`unknown mutant ${process.env.G211_LATENCY_MUTANT}`);
@@ -60,7 +56,7 @@ try {
   document.getElementById('slot').append(stage.canvas);
   stage.size(320, 240, 1);
   MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
-  window.run = ({ up, down, phase, refuse = false, revoke = false, depart = false }) => {
+  window.run = ({ up, down, phase, refuse = false, revoke = false, depart = false, ups = [], wall = Infinity }) => {
     const head = { v: 1, t: 'sight', cid: 99, aid: 8, epoch: 'a' }, ID = 10, X0 = 170, Y0 = 370;
     const tl = createTimeline({ delayMs: 300 }), feed = stage.open();
     tl.listen((event, frame) => feed.feed(event, frame));
@@ -69,7 +65,7 @@ try {
       spd: 150, opt: 0, lv: 9, nm: 'n', src: 'sight' }, why: 'OPEN' }, Date.now());
     // Native (#318 + rAthena unit_walktoxy), see the header.
     const DX = [0, -1, -1, -1, 0, 1, 1, 1], DY = [1, 1, 0, -1, -1, -1, 0, 1];
-    const native = { x: X0, y: Y0, dir: -1, walking: false, tx: 0, ty: 0, pending: null, step: null, beat: null };
+    const native = { x: X0, y: Y0, dir: -1, walking: false, tx: 0, ty: 0, pending: null, step: null, beat: null, stops: [] }; // stops: [at, x, y] of each stop Native sent
     const marks = {}; // the first time of each segment (the REPORT's breakdown)
     const mark = key => { marks[key] ??= Date.now(); };
     const emit = event => { mark(event.e); buffer.push({ ...event, at: Date.now() }); };
@@ -86,15 +82,18 @@ try {
       native.step = setTimeout(step, native.x !== native.tx && native.y !== native.ty ? 210 : 150);
     };
     const walkto = (tx, ty) => { if (native.walking) native.pending = [tx, ty]; else start(tx, ty); };
-    const beat = () => { native.beat = null; if (native.dir < 0) return; walkto(native.x + DX[native.dir] * 3, native.y + DY[native.dir] * 3); native.beat = setTimeout(beat, 100); };
+    // wall: the first x east Native will not step on (a warp the explore table does not open, explore_step R4: the leg stops short of it;
+    // the page's GAT has it walkable). A leg of 0 cells walks nothing.
+    const beat = () => { native.beat = null; if (native.dir < 0) return; if (Date.now() > native.until) { halt(); return; } const tx = Math.min(native.x + DX[native.dir] * 3, Math.max(native.x, wall - 1)); if (tx !== native.x || DY[native.dir]) walkto(tx, native.y + DY[native.dir] * 3); native.beat = setTimeout(beat, 100); };
+    const halt = () => {
+      native.dir = -1; clearTimeout(native.beat); native.beat = null;
+      if (native.walking) { clearTimeout(native.step); native.walking = false; native.pending = null; native.stops.push([Date.now(), native.x, native.y]); emit({ e: 'stop', id: ID, x: native.x, y: native.y }); }
+    };
     const command = dir => {
       mark(dir === null ? 'nativeStop' : 'native');
       if (refuse) return; // Native refuses every explore command (EXPLORE_NOT_STANDBY / MAP_NOT_ALLOWED): the body never moves
-      if (dir === null) {
-        native.dir = -1; clearTimeout(native.beat); native.beat = null;
-        if (native.walking) { clearTimeout(native.step); native.walking = false; native.pending = null; emit({ e: 'stop', id: ID, x: native.x, y: native.y }); }
-        return;
-      }
+      native.until = Date.now() + 10000; // kKeepaliveMs
+      if (dir === null) { halt(); return; }
       native.dir = dir; clearTimeout(native.beat); beat();
     };
     // The sight flush timer, then the downlink.
@@ -105,11 +104,10 @@ try {
       setTimeout(() => { if (frame.ev.some(event => event.e === 'mv')) mark('received'); tl.ingest(frame, Date.now()); }, down);
     };
     setTimeout(() => { flush(); setInterval(flush, 100); }, phase);
-    // The page: the stick posts after the uplink; app.js wires predict the same way (odinRblStage.exploreSteer).
+    // The page: the stick posts after the uplink (app.js wires the same stick to the same stage).
     const win = document.getElementById('win');
     const stick = createOdinExplore({ win, charId: () => 7, viewerToken: () => 'tok', camera: () => stage.cameraDirection(),
-      predict: dir => stage.exploreSteer?.(dir),
-      post: (cid, body) => { setTimeout(() => command(body.dir ?? null), up); return Promise.resolve({}); } });
+      post: (cid, body) => { setTimeout(() => command(body.dir ?? null), ups.shift() ?? up); return Promise.resolve({}); } }); // ups: the uplink of each post in turn (jitter)
     stick.update({ allowed: true, dir: null, near: [] });
     // revoke: Native ends the walk itself mid-push (EXPLORE_GATE: explore_end stops the body) and pushes explore.allowed false.
     // Then another departure walks the body (3 cells west, as travel's unit_walktoxy): the picture follows Native's packets again.
@@ -179,8 +177,106 @@ export async function trial(page, profile, phase) {
     seg: { native: rel('native'), mv: rel('mv'), flush: rel('flush'), received: rel('received') } };
 }
 
+// G8L-211 stick-vendor (12/06 user: 延遲 <100 ms 時搖桿仍卡卡、偶爾倒退 -> 照原廠): R78 joy3's four holds (north, east, south, west, each
+// HOLD_MS then a release) and a 10 s push east. Legacy's phone stick (MobileUI.js:1192-1245) never moves the hero itself: the hero only walks the
+// server's ZC_NOTIFY_PLAYERMOVE (Main.js:44-54) with EntityWalk walkTo from where it stands, so the picture never steps against the push, and the
+// server's target 3 cells ahead (tileSize, re-asked every 100 ms) keeps the walk going without a pause. backward: frames that step against the
+// held (or, after the release, the last held) direction by more than 0.01 cell, counted as runs; stalls: runs of >= STALL_MS without moving
+// between the first step and the release.
+// Legacy waits for the server's ZC_NOTIFY_PLAYERMOVE: the uplink, Native's sight flush (<= 100 ms), the downlink, then the next two frames.
+export const startBound = profile => profile.up + 100 + profile.down + 2 * FRAME_MS;
+const HOLDS = [['KeyW', 0, 1], ['KeyD', 1, 0], ['KeyS', 0, -1], ['KeyA', -1, 0]], LONG_MS = 12000, STALL_MS = 100; // LONG_MS: the task's 10 s push, past Native's 10 s keepalive
+export async function script(page, profile, phase, holds) {
+  await page.clock.install({ time: 0 });
+  await page.goto(base);
+  const ready = await (await page.waitForFunction(() => window.__out?.ready && window.__out, null, { timeout: 60000 })).jsonValue();
+  assert.equal(ready.error, undefined, ready.error);
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1000);
+  await page.evaluate(([p, ph]) => { window.sim = window.run({ ...p, phase: ph }); }, [profile, phase]);
+  await page.clock.runFor(500);
+  const spans = [];
+  for (const [key, ms, ux, uy] of holds) {
+    const pressAt = await page.evaluate(() => Date.now());
+    await page.keyboard.down(key);
+    await page.clock.runFor(ms);
+    const releaseAt = await page.evaluate(() => Date.now());
+    await page.keyboard.up(key);
+    await page.clock.runFor(SETTLE_MS);
+    spans.push({ key, ux, uy, pressAt, releaseAt, endAt: await page.evaluate(() => Date.now()) });
+  }
+  const { trace, stops } = await page.evaluate(() => ({ trace: window.sim.trace, stops: window.sim.native.stops }));
+  return spans.map(({ key, ux, uy, pressAt, releaseAt, endAt }) => {
+    const rows = trace.filter(([t]) => t >= pressAt && t <= endAt);
+    const [, x0, y0] = rows[0];
+    const moved = rows.find(([, x, y]) => Math.hypot(x - x0, y - y0) > 0.01);
+    // A step back that lands the hero on the cell of a stop Native sent, within the flush, the downlink and two frames of it, is Legacy's
+    // STOPMOVE (Entity.js onEntityStopMove: the server's cell) - Native's own release stop (explore_end unit_stop_walking USW_FIXPOS), not the
+    // page's: counted apart (fixpos, fixCells its largest). backward: every other step back, the page's own.
+    const fixed = (t, x, y) => stops.some(([at, sx, sy]) => t >= at && t <= at + 100 + profile.down + 32 && Math.abs(x - sx) < 1e-6 && Math.abs(y - sy) < 1e-6);
+    let backward = 0, backAt = [], back = false, fixpos = 0, fixCells = 0, stalls = 0, still = null, stoppedAt = releaseAt;
+    for (let i = 1; i < rows.length; i++) {
+      const [t, x, y] = rows[i], [, px, py] = rows[i - 1], along = (x - px) * ux + (y - py) * uy, step = Math.hypot(x - px, y - py);
+      const fix = along < -0.01 && fixed(t, x, y);
+      if (fix) { fixpos += 1; fixCells = Math.max(fixCells, Math.round(-along * 100) / 100); }
+      if (along < -0.01 && !fix && !back) { backward += 1; backAt.push([t - releaseAt, Math.round(along * 100) / 100]); }
+      back = along < -0.01 && !fix;
+      if (t > releaseAt && step > 0.001) stoppedAt = t;
+      if (!moved || t <= moved[0] || t > releaseAt) continue;
+      if (step > 0.001) { if (still !== null && t - still >= STALL_MS) stalls += 1; still = null; } else still ??= rows[i - 1][0];
+    }
+    if (still !== null && releaseAt - still >= STALL_MS) stalls += 1;
+    return { key, startMs: moved ? moved[0] - pressAt : Infinity, stopMs: stoppedAt - releaseAt, backward, backAt, fixpos, fixCells, stalls };
+  });
+}
+
 for (const [name, profile] of Object.entries(PROFILES)) {
-  void test(`browser: the stick's own walk under ${name} (up ${profile.up} ms, down ${profile.down} ms) starts within 100 ms and rests within 1 cell of Native`,
+  void test(`browser: R78's four holds and a 10 s push under ${name} never step against the push and never pause mid-walk`, { timeout: 300000 }, async () => {
+    const rows = [];
+    for (const phase of PHASES) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      try { rows.push(...(await script(page, profile, phase, [...HOLDS.map(([k, ux, uy]) => [k, HOLD_MS, ux, uy]), ['KeyD', LONG_MS, 1, 0]])).map(row => ({ phase, ...row }))); } finally { await context.close(); }
+      assert.deepEqual(errors, []);
+    }
+    for (const row of rows) console.log(`JOYSTICK_VENDOR ${name} ${JSON.stringify(row)}`);
+    for (const row of rows) {
+      assert.equal(row.backward, 0, `phase ${row.phase} ${row.key}: the hero stepped against the push ${row.backward} time(s)`);
+      assert.equal(row.stalls, 0, `phase ${row.phase} ${row.key}: the walk paused ${row.stalls} time(s) while pushed`);
+      assert.ok(row.startMs <= startBound(profile), `phase ${row.phase} ${row.key}: the hero starts ${row.startMs} ms after the push (<= ${startBound(profile)})`);
+      // The release is sent at once and Native's stop comes back as the mv did; the hero may finish the step it is in (a diagonal, 210 ms).
+      assert.ok(row.stopMs <= startBound(profile) + 210, `phase ${row.phase} ${row.key}: the hero stops ${row.stopMs} ms after the release (<= ${startBound(profile) + 210})`);
+      assert.ok(row.fixCells < 1, `phase ${row.phase} ${row.key}: Native's stop pulls the hero back within the step it is in (${row.fixCells})`);
+    }
+  });
+}
+
+// Where Native's walk and a page's own guess part: the push's uplink slower than the release's (jitter: +60 ms, then the profile's), and a warp
+// the explore table does not open 5 cells east (Native stops short of it, the page's map has it walkable). Legacy's hero shows the server's walk
+// only, so neither can pull it back.
+for (const [name, profile] of Object.entries(PROFILES)) {
+  void test(`browser: under ${name}, uplink jitter and a closed warp ahead never pull the hero back against the push`, { timeout: 300000 }, async () => {
+    const rows = [];
+    for (const [kind, extra, ms] of [['jitter', { ups: [profile.up + 60, profile.up] }, HOLD_MS], ['wall', { wall: 175 }, 3000]]) {
+      for (const phase of PHASES) {
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        try { rows.push(...(await script(page, { ...profile, ...extra }, phase, [['KeyD', ms, 1, 0]])).map(row => ({ kind, phase, ...row }))); } finally { await context.close(); }
+        assert.deepEqual(errors, []);
+      }
+    }
+    for (const row of rows) console.log(`JOYSTICK_VENDOR ${name} ${JSON.stringify(row)}`);
+    for (const row of rows) assert.ok(row.fixCells < 1, `${row.kind} phase ${row.phase}: Native's stop pulls back ${row.fixCells} cells (< 1)`);
+    for (const row of rows) assert.equal(row.backward, 0, `${row.kind} phase ${row.phase}: the hero stepped against the push ${row.backward} time(s)`);
+  });
+}
+
+for (const [name, profile] of Object.entries(PROFILES)) {
+  void test(`browser: the stick's own walk under ${name} (up ${profile.up} ms, down ${profile.down} ms) starts once Native's mv arrives and rests within 1 cell of Native`,
     { timeout: 300000 }, async () => {
       const rows = [];
       for (const phase of PHASES) {
@@ -193,7 +289,7 @@ for (const [name, profile] of Object.entries(PROFILES)) {
       }
       for (const row of rows) console.log(`JOYSTICK_LATENCY ${name} ${JSON.stringify(row)}`);
       for (const row of rows) {
-        assert.ok(row.startMs <= 100, `phase ${row.phase}: the hero starts ${row.startMs} ms after the push (<= 100)`);
+        assert.ok(row.startMs <= startBound(profile), `phase ${row.phase}: the hero starts ${row.startMs} ms after the push (<= ${startBound(profile)})`);
         assert.ok(row.restErr <= 1, `phase ${row.phase}: the hero rests ${row.restErr} cells from Native's cell (<= 1)`);
         assert.ok(row.nativeCells > 0, 'Native walked');
         assert.ok(row.backCells <= 0.05, `phase ${row.phase}: while pushed east the hero never steps back west (${row.backCells} cells)`);
