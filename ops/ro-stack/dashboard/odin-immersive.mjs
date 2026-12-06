@@ -14,14 +14,16 @@
 // zoom x 2.5 (:139), height 220..240 (:144-149), turn -60..-25 (:132-133), entered at -40 (:301).
 export const INDOOR = Object.freeze({ pitchMin: 220, pitchMax: 240, zoomMax: 162.5, yawMin: -60, yawMax: -25, yawHome: -40 });
 // The anti-dizziness ceiling (REPORT §2.5). Speeds are per second: turn and height in degrees, zoom in Legacy's units, look in map cells.
+// R7 (12/06 user: 「運鏡速度應該要加倍」, monsters die before a move is seen): every speed x 2, every move's time / 2 (smoothS, minShotMs, the
+// rows' min, push, drift); the ration of cuts, the 30 degree rule and the pan's widest turn (panMax: an angle, not a speed) are kept.
 export const LIMITS = Object.freeze({
-  portrait: Object.freeze({ yaw: 20, pitch: 8, zoom: 40, look: 7, panMax: 45 }),
-  landscape: Object.freeze({ yaw: 15, pitch: 7, zoom: 34, look: 7, panMax: 35 }),
-  minShotMs: 2500, // a shot is held at least this long (films: ASL 3-5 s today, 8-11 s in 1930-60; Bordwell)
+  portrait: Object.freeze({ yaw: 40, pitch: 16, zoom: 80, look: 14, panMax: 45 }),
+  landscape: Object.freeze({ yaw: 30, pitch: 14, zoom: 68, look: 14, panMax: 35 }),
+  minShotMs: 1250, // a shot is held at least this long (R1 2500: films' ASL 3-5 s today, Bordwell; halved in R7, the cut ration below still holds)
   cutsPer10s: 3, // cuts are rationed (and never closer than a hold: a cut is a shot's start)
   cutYaw: 30, cutZoom: 0.25, // the 30 degree rule: a cut that changes less than this is a jump cut, so it becomes a move
-  pendingTtlMs: 1500, // a merged beat older than this when the shot's hold ends is dropped: the moment has passed
-  smoothS: 0.6, // ease in and out of every move (critically damped)
+  pendingTtlMs: 750, // (R7: 1500 / 2) a merged beat older than this when the shot's hold ends is dropped: the moment has passed
+  smoothS: 0.3, // ease in and out of every move (critically damped)
   signatureGapMs: 20000, // a kit's signature insert (遠程／神槍手正面) is rare
   // R3 (12/06 user: a day on one map must not look the same): a style lasts at least styleMinMs; a same-map teleport after that is a new scene,
   // and with no teleport a calm moment after styleMaxMs is one. Another map always is.
@@ -29,7 +31,8 @@ export const LIMITS = Object.freeze({
 });
 // FOE_FAR: a foe further than this is let go (the hero is kept, the foe is not chased). TALL_FAR: in a tall panel a foe further than this does not
 // fit side by side, so the line hero - foe is laid up the screen.
-const COMBAT_QUIET_MS = 4000, SWARM = 3, SWARM_WINDOW_MS = 3000, TRAVEL_CELLS = 12, TRAVEL_MS = 4000, CAST_MIN_MS = 1000, FOE_FAR = 14, TALL_FAR = 3.5;
+// LOCK_CELLS: the hero walking to a cell this near a monster is the hero locking on (開戰 before the first blow, R7).
+const LOCK_CELLS = 2, COMBAT_QUIET_MS = 4000, SWARM = 3, SWARM_WINDOW_MS = 3000, TRAVEL_CELLS = 12, TRAVEL_MS = 4000, CAST_MIN_MS = 1000, FOE_FAR = 14, TALL_FAR = 3.5;
 const CRIT = 10; // rAthena e_damage_type DMG_CRITICAL (sight act.ty)
 const PICKUP = 1, SIT = 2, STAND = 3; // e_damage_type 1-3 (clif_takeitem / clif_sitting): not hits
 const DEAD = 1; // sight out.why (clif clr_type 1)
@@ -39,19 +42,19 @@ const HOLD_MS = 3000; // the player's own finger: the director waits this long, 
 // the screen, from the nearer side: the 180 degree line) | behind (the foe up-screen) with off degrees added, via cut | move, drift deg/s,
 // push zoom units/s in, down to pz, min ms held; an insert is only taken as a cut, runs max ms whatever happens, then gives the screen to `then`.
 export const COMMON = Object.freeze({
-  arrive: [{ id: 'establish', p: 236, z: 160, lean: 0, yaw: 'home', via: 'cut', min: 3000 }], // 換圖／補給回城: the establishing shot
+  arrive: [{ id: 'establish', p: 236, z: 160, lean: 0, yaw: 'home', via: 'cut', min: 1500 }], // 換圖／補給回城: the establishing shot
   teleport: [{ id: 'relocate', p: 230, z: 140, lean: 0, yaw: 'keep', via: 'cut' }], // 蒼蠅翅膀: a cut, the same bearing, a wide still frame
   travel: [{ id: 'tracking', p: 226, z: 150, lean: 0, yaw: 'keep', via: 'move' }], // 長距離走路: a steady follow, no turn
-  patrol: [{ id: 'wide', p: 224, z: 132, lean: 0, yaw: 'keep', via: 'move', drift: 3 }],
+  patrol: [{ id: 'wide', p: 224, z: 132, lean: 0, yaw: 'keep', via: 'move', drift: 6 }],
   swarm: [{ id: 'master', p: 232, z: 150, lean: 0, yaw: 'keep', via: 'move' }], // 被圍: one wide master, no retargeting
-  rest: [{ id: 'rest', p: 216, z: 104, lean: 0, yaw: 'keep', via: 'move', push: 1.5, pz: 88 }], // 坐下回血: a slow push in
-  death: [{ id: 'rise', p: 262, z: 190, lean: 0, yaw: 'keep', via: 'move', min: 4000 }], // 死亡: a slow rise to overhead
+  rest: [{ id: 'rest', p: 216, z: 104, lean: 0, yaw: 'keep', via: 'move', push: 3, pz: 88 }], // 坐下回血: a slow push in
+  death: [{ id: 'rise', p: 262, z: 190, lean: 0, yaw: 'keep', via: 'move', min: 2000 }], // 死亡: a slow rise to overhead
   // The kit's signature, first beat: the draw (the aim) seen from the front. Legacy's arrow flies 192 ms (Renderer/Effects/ArrowFlight.js:19-22),
   // too short to ride; a gun has no draw, so its beat is shorter.
   bowFront: [{ id: 'bow-front', p: 198, z: 70, lean: 0, yaw: 'behind', off: 180, via: 'cut', insert: true, max: 1100, then: 'engage' }],
   gunFront: [{ id: 'gun-front', p: 198, z: 70, lean: 0, yaw: 'behind', off: 180, via: 'cut', insert: true, max: 800, then: 'engage' }],
   // 法系: a push in through the cast (the magic circle), the wide on the release (the area spell seen whole).
-  castPush: [{ id: 'cast-push', p: 208, z: 110, lean: 0.2, yaw: 'keep', via: 'move', push: 9, pz: 74 }],
+  castPush: [{ id: 'cast-push', p: 208, z: 110, lean: 0.2, yaw: 'keep', via: 'move', push: 18, pz: 74 }],
   castWide: [{ id: 'cast-wide', p: 240, z: 170, lean: 0.8, yaw: 'keep', via: 'cut' }],
 });
 // One style per scene. A beat a style has no row for changes nothing (the shot goes on): that is the style.
@@ -65,16 +68,19 @@ export const STYLES = Object.freeze({
   },
   // 武俠／香港動作: one fixed master for the whole exchange, so every move of the fight is seen whole; nothing reacts to a single hit.
   wuxia: {
-    engage: [{ id: 'long-take', p: 224, z: 118, lean: 0.5, yaw: 'side', via: 'move', min: 4000 }, { id: 'long-take-2', p: 222, z: 124, lean: 0.5, yaw: 'keep', via: 'move', min: 4000 }],
+    engage: [{ id: 'long-take', p: 224, z: 118, lean: 0.5, yaw: 'side', via: 'move', min: 2000 }, { id: 'long-take-2', p: 222, z: 124, lean: 0.5, yaw: 'keep', via: 'move', min: 2000 }],
   },
   // 自然紀錄片: far, still, patient: a slow push in while it hunts, a pull out after.
   nature: {
-    patrol: [{ id: 'far', p: 232, z: 168, lean: 0, yaw: 'keep', via: 'move', drift: 1.5 }],
-    engage: [{ id: 'observe', p: 228, z: 150, lean: 0.5, yaw: 'keep', via: 'move', push: 3, pz: 112 }],
+    patrol: [{ id: 'far', p: 232, z: 168, lean: 0, yaw: 'keep', via: 'move', drift: 3 }],
+    engage: [{ id: 'observe', p: 228, z: 140, lean: 0.5, yaw: 'keep', via: 'move', push: 6, pz: 112 }], // R7: z 150 -> 140, a push seen at once
     kill: [{ id: 'linger', p: 228, z: 150, lean: 0, yaw: 'keep', via: 'move' }],
   },
 });
 const RANK = { arrive: 9, teleport: 9, death: 8, kill: 5, crit: 5, castWide: 5, swarm: 4, engage: 3, castPush: 3, exchange: 2, rest: 1, travel: 1, patrol: 0 };
+// Calm shots, and the beats that open a fight (開戰; a mage's is the cast): an opening does not wait for a calm shot's hold (R7: a monster that
+// dies in 1-2 s is gone before a calm hold is over). Every other beat waits for any hold.
+const CALM = new Set(['patrol', 'rest', 'travel']), OPENS = new Set(['engage', 'castPush']);
 // Beats that wait for no hold. true: the world itself has cut (the cut spends no ration). 死亡 is at once too, but a move: the slow rise.
 const AT_ONCE = Object.freeze({ arrive: true, teleport: true, death: false });
 
@@ -95,8 +101,8 @@ function damp(state, key, goal, max, dt) {
 
 // camera: Legacy's Camera. entity(id): a drawn entity ({ position }) or null. hero(): the hero's entity. selfId(): the hero's id in the events.
 // aspect(): the panel's width / height. reduced(): prefers-reduced-motion. indoor(): Legacy's DB.isIndoor of the map. kit(): melee | bow | gun
-// (the hero's weapon). random(): the style draw.
-export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0.46, reduced = () => false, indoor = () => false, kit = () => 'melee', random = Math.random }) {
+// (the hero's weapon). mobNear(x, y, cells): the nearest monster's id within cells of the client cell (x, y), or null. random(): the style draw.
+export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0.46, reduced = () => false, indoor = () => false, kit = () => 'melee', mobNear = () => null, random = Math.random }) {
   let on = false, holdUntil = 0, lastTick = 0;
   let style = null, styleAt = 0, bag = [];
   let beat = 'patrol', shot = COMMON.patrol[0], shotAt = 0, pending = null, mood = 'patrol';
@@ -110,6 +116,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   const at = id => entity(id)?.position ?? null;
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const held = tick => tick < shotAt + (shot.min ?? LIMITS.minShotMs); // an insert (max under minShotMs) is held all its time
+  const busy = (name, tick) => held(tick) && !(OPENS.has(name) && CALM.has(beat)); // 開戰 takes the screen from a calm shot at once
 
   // The shuffle bag: every other style once before any repeats, never the same twice running.
   function drawStyle(tick) {
@@ -179,7 +186,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   function want(name, tick) {
     if (!rows(name)) return;
     if (Object.hasOwn(AT_ONCE, name)) { pending = null; start(name, tick, AT_ONCE[name]); return; }
-    if (held(tick)) {
+    if (busy(name, tick)) {
       if (pending) counts.merged++;
       if (!pending || RANK[name] >= RANK[pending.name]) pending = { name, at: tick };
       return;
@@ -189,7 +196,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   // 開戰 of a ranged kit: the front shot first, when the screen is free for a cut and the kit's last one is long enough ago.
   function signature(tick) {
     const name = { bow: 'bowFront', gun: 'gunFront' }[kit()];
-    if (held(tick) || tick < lastSignature + LIMITS.signatureGapMs || !start(name, tick)) return false;
+    if (busy('engage', tick) || tick < lastSignature + LIMITS.signatureGapMs || !start(name, tick)) return false;
     lastSignature = tick;
     return true;
   }
@@ -251,7 +258,15 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
         lastHit = tick + event.ms;
         want('castPush', tick);
       } else if (event.e === 'gnd' && event.s === self && shot.id === 'cast-push') want('castWide', tick); // a ground spell's release
-      else if (event.e === 'mv' && event.id === self && Math.hypot(event.tx - event.fx, event.ty - event.fy) >= TRAVEL_CELLS) travelUntil = tick + TRAVEL_MS; // 長距離走路
+      else if (event.e === 'mv' && event.id === self) {
+        if (Math.hypot(event.tx - event.fx, event.ty - event.fy) >= TRAVEL_CELLS) travelUntil = tick + TRAVEL_MS; // 長距離走路
+        // 鎖定 (R7): the walk ends next to a monster. The event's cells are the server's; the walk's own vector from where the hero stands is not.
+        const h = hero()?.position, lock = h && !dead ? mobNear(h[0] + event.tx - event.fx, h[1] + event.ty - event.fy, LOCK_CELLS) : null;
+        if (lock && (tick - lastHit > COMBAT_QUIET_MS || lock !== foe)) {
+          foe = lock; lastHit = tick;
+          if (mood !== 'swarm' && !signature(tick)) want('engage', tick);
+        }
+      }
     },
     // Each Legacy frame, before Camera.update.
     frame(tick) {
