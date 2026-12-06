@@ -80,5 +80,7 @@
 .chat-pad-cool .bg { stroke: rgb(255 255 255 / 22%); }
 .chat-pad-cool .fg { stroke: #8fd0ff; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--chat-pad-cool, 0)); }
 @media (min-width: 721px) {
-  #chatPad { left: 16px; right: auto; width: min(440px, calc(100vw - 32px)); border-radius: 26px; bottom: 8px; }
+  /* Wide screens and a phone held sideways (R4d): the sheet keeps its left column, the pad stands beside it on the right,
+     so neither covers the other (the field stays the thing under the finger). */
+  #chatPad { left: auto; right: 16px; width: min(440px, calc(100vw - 488px)); border-radius: 26px; bottom: 8px; height: min(var(--chat-pad-h, 300px), calc(100dvh - 96px)); }
 }

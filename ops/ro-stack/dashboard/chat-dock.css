@@ -564,6 +564,13 @@ html.odin-fs #game > :is(#chatDockToggle, .social-window[data-dock], #chatPad) {
 html.odin-fs .chat-dock-toggle { bottom: calc(12px + env(safe-area-inset-bottom)); }
 html.odin-fs #game > .social-window[data-dock='open'] { bottom: calc(6px + env(safe-area-inset-bottom)); }
 html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: calc(var(--chat-pad-h, 300px) + 6px); }
+/* G8L-211 chat p2 R4d (user 12/06: an open chat must never sit under the stick or the enter card): while the sheet is open
+   (typing and the pad included) the explore layer (game-glass.css .odin-explore, fixed at z-index 40), the full-screen bar and
+   the minimap step aside, so the field is always the thing under the finger; closing the chat brings them back. The closed
+   chat key stays tappable over the explore layer (its place is unchanged, only its layer). */
+body:has(#game > .social-window[data-dock='open']) .odin-explore,
+body:has(#game > .social-window[data-dock='open']) #game .combat-window > :is(.odin-fs-bar, .odin-minimap) { visibility: hidden !important; }
+body:has(.odin-explore:not([hidden])) #game > #chatDockToggle { z-index: 41; }
 
 /* On short layout viewports, remove vertical chrome spacing rather than hide controls or scroll the
    whole dock. Fixed rows keep their content/touch sizes; only the message feed gives up its height. */
@@ -585,4 +592,7 @@ html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { botto
     width: min(440px, calc(100vw - 32px));
     border-radius: 28px;
   }
+  /* The pad stands beside the sheet here (chat-emotes.css), so the sheet keeps its place. */
+  body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: var(--chat-dock-base); max-height: min(60dvh, calc(100dvh - var(--chat-dock-base) - 6px - var(--chat-dock-top, 0px))); }
+  html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: calc(6px + env(safe-area-inset-bottom)); }
 }
