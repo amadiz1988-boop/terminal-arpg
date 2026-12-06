@@ -78,5 +78,5 @@ var gm=d.getElementById("game");return !!gm&&!gm.classList.contains("hidden")}
 function out(){if(done)return;done=true;hush();if(full)el.classList.add("s4");box.style.opacity="0";
 el.classList.add("sp-out");setTimeout(function(){el.remove()},calm?260:560)}
 /* 預載還在跑就等它（彩條停在目前進度），最多到 CAP；沒有預載時和原本一樣（MIN 之後主畫面好了就收、MAX 一定收） */
-var MIN=calm?500:SE1+700,MAX=4200,CAP=6000,iv=setInterval(function(){var t=performance.now()-t0,pv=pre(),busy=!!pv&&!pv.done;if(t>=(busy?CAP:MAX)||(t>=MIN&&ready()&&!busy&&full)){clearInterval(iv);out()}},60);
+var MIN=calm?500:SE1+700,MAX=4200,CAP=6000,iv=setInterval(function(){var t=performance.now()-t0,pv=pre(),busy=!!pv&&!pv.done;if(t>=(busy?(pv.cap||CAP):MAX)||(t>=MIN&&ready()&&!busy&&full)){clearInterval(iv);out()}},60);
 })()

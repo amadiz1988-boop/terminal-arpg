@@ -1059,6 +1059,12 @@ html.odin-explore-lock:not(.odin-fs) #game #hunt > :is(.hunt-stats-window, .map-
 html.odin-explore-lock:not(.odin-fs) #game #hunt > .combat-window.odin-eye-full { display: flex; flex-direction: column; box-sizing: border-box; height: calc(100dvh - var(--odin-explore-top, 0px));
   margin-bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 html.odin-explore-lock:not(.odin-fs) #game #hunt > .combat-window.odin-eye-full > #log { flex: 1 1 auto; height: auto; min-height: 0; }
+/* 12/06 R-版面2 (user): on a phone the hunt page never draws under the floating bottom bar or the chat icon. Same as the phone 精煉 page
+ * (service-entry.css): #game is one screen tall and stops --bottom-reserve (plus the chat icon's row while it shows) above the bottom, and the
+ * hunt panels keep their own heights (max-content rows) and scroll inside #hunt, so the last panel scrolls fully into view above the bar. Exploring and full screen keep their own rules. */
+html:not(.odin-explore-lock, .odin-fs) body.nav-float #game:has(> #hunt.active) { height: 100dvh; box-sizing: border-box; grid-template-rows: minmax(0, 1fr);
+  padding-bottom: calc(var(--bottom-reserve) + var(--chat-dock-lane, 0px)) !important; }
+html:not(.odin-explore-lock, .odin-fs) body.nav-float #game > #hunt.active { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
 /* 12/06 R-版面 5: a held stick on a phone slides the bottom bar down out of the way (transform only); odin-explore.mjs brings it back 1.2 s after
  * the release and makes it aria-hidden and inert while it is away. Reduced motion: it fades instead. */
 body.nav-float #game .tabs { transition: transform 240ms ease, opacity 240ms ease; }

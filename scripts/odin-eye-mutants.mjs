@@ -11,12 +11,12 @@ const config = fileURLToPath(new URL('./odin-eye-mutant.vitest.config.mjs', impo
 const vitest = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url));
 
 export const mutants = [
-  ['open does not remember', 'st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始\n      writeStored(storage, true);', 'st.wanted = true;'],
-  ['close does not remember', 'st.wanted = false;\n      writeStored(storage, false);', 'st.wanted = false;'],
-  ['read storage throws through', "try { return storage?.getItem(STORAGE_KEY) === '1'; } catch { return false; }", "return storage?.getItem(STORAGE_KEY) === '1';"],
-  ['write storage throws through', "try { storage?.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* 無痕或停用儲存：只影響下次開頁是否記得 */ }", "storage?.setItem(STORAGE_KEY, on ? '1' : '0');"],
-  ['closed page still runs rAF', '    if (readStored(storage)) open(false);', '    schedule();\n    if (readStored(storage)) open(false);'],
-  ['remembered open replays the shockwave', '    if (readStored(storage)) open(false);', '    if (readStored(storage)) open(true);'],
+  ['open does not remember', 'st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始\n      remember(st.full ? 2 : 1);', 'st.wanted = true;'],
+  ['close does not remember', 'st.wanted = false;\n      remember(0);', 'st.wanted = false;'],
+  ['read storage throws through', "try { const v = storage?.getItem(STORAGE_KEY); return v === '2' ? 2 : v === '1' ? 1 : 0; } catch { return 0; }", "const v = storage?.getItem(STORAGE_KEY); return v === '2' ? 2 : v === '1' ? 1 : 0;"],
+  ['write storage throws through', "try { storage?.setItem(STORAGE_KEY, String(level)); } catch { /* 無痕或停用儲存：只影響下次開頁是否記得 */ }", "storage?.setItem(STORAGE_KEY, String(level));"],
+  ['closed page still runs rAF', '    if (readStored(storage)) restore(readStored(storage));', '    schedule();\n    if (readStored(storage)) restore(readStored(storage));'],
+  ['remembered open replays the shockwave', '      st.full = level === 2;\n      open(false);', '      st.full = level === 2;\n      open(true);'],
   ['close keeps the open class', "      win.classList.remove('odin-eye-open');", ''],
   ['close keeps the mask', "      setMask('');\n      win.classList.remove", '      win.classList.remove'],
   ['restore never stops the loop', 'if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }', 'if (st.closeAt !== null && t - st.closeAt > 900) finishClose();'],

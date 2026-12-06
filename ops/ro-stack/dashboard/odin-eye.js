@@ -115,8 +115,9 @@
     for (let i = 0; i < DUST_MAX; i++) pool.push({ alive: false, x: 0, y: 0, vx: 0, vy: 0, born: 0, life: 1, r: 0, c: '' });
     return pool;
   }
-  function readStored(storage) { try { return storage?.getItem(STORAGE_KEY) === '1'; } catch { return false; } }
-  function writeStored(storage, on) { try { storage?.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* 無痕或停用儲存：只影響下次開頁是否記得 */ } }
+  // R1c（使用者 12/06）：記住層級 0 關／1 半開／2 全開；舊版只存 '1'／'0'，'1' 即半開
+  function readStored(storage) { try { const v = storage?.getItem(STORAGE_KEY); return v === '2' ? 2 : v === '1' ? 1 : 0; } catch { return 0; } }
+  function writeStored(storage, level) { try { storage?.setItem(STORAGE_KEY, String(level)); } catch { /* 無痕或停用儲存：只影響下次開頁是否記得 */ } }
 
   function mount(options = {}) {
     const doc = options.document ?? root.document;
@@ -169,8 +170,11 @@
     // R5（中控 12/05 裁定 1b）：連按不換段——距上一下（含被鎖擋掉的）不到 0.4 s 的點擊不算；一直快速點只停在第一段，停手 0.4 s 再按才進下一段
     const QUIET_MS = 400;
     let lastTap = -Infinity;
+    // R1d（使用者 12/06）：可探索地圖（Native explore.allowed）鎖全開；鎖住時不寫玩家在狩獵地圖記住的層級
+    let locked = false;
+    const remember = (level) => { if (!locked) writeStored(storage, level); };
     function paintButton(th) {
-      const on = st.opened || st.wanted, lock = busy();
+      const on = st.opened || st.wanted, lock = locked || busy();
       if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
       button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null || st.hold !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
@@ -589,6 +593,7 @@
       st.hold = animate && safe(options.sceneWait) === true ? now() : null; // 地圖第一幀還沒好：先不裂（holdShatter）
       seedDebris();
       for (const s of st.field.shards) s.broken = !animate && s.rev;
+      if (st.full) { win.classList.add('odin-eye-full'); showBattle(); } // 直接回到全開（restore）：時間軸與碎片已照全開算好
       win.classList.add('odin-eye-open');
       win.dataset.odinEye = 'open';
       watch(true);
@@ -599,14 +604,14 @@
     }
     function full() {
       if (st.destroyed || !st.opened || st.full || st.closeAt !== null) return;
-      const t = now(); motionValue = progress(t); motionAt = t; motionRate = 1; st.full = true; // 從半開目前位置接續、時間軸終點延長：同一個 rAF 把前沿推到整窗
+      const t = now(); motionValue = progress(t); motionAt = t; motionRate = 1; st.full = true; remember(2); // 從半開目前位置接續、時間軸終點延長：同一個 rAF 把前沿推到整窗
       for (const s of st.field.shards) if (!s.rev) st.debris.push(debrisOf(s));
       win.classList.add('odin-eye-full'); showBattle(); schedule(); paintButton(null);
     }
     function open(animate = true) {
       if (st.destroyed || st.opened) return; // closing → reverse (#566); destroyed stays shut (#567)
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
-      writeStored(storage, true); safe(() => options.onIntent?.(true));
+      remember(st.full ? 2 : 1); safe(() => options.onIntent?.(true));
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
         st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; rowsMoved(); prepare(); syncScene(); schedule();
@@ -622,7 +627,7 @@
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       st.underKey = NaN; // 下層已清空：下一幀一定重畫
       st.wanted = false;
-      writeStored(storage, false); safe(() => options.onIntent?.(false));
+      remember(0); safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
       if (st.full && progress(now()) <= halfEnd()) { st.full = false; win.classList.remove('odin-eye-full'); } // 前沿還沒越過半開終點：照半開關眼
       reverseShatter(now(), false);
@@ -666,8 +671,26 @@
       st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
       st.rbl?.remove?.(); st.rbl = null;
     }
+    // 不播過場回到某層級：全開先標 st.full，start(false) 依它把時間軸與碎片算到全開終點
+    function restore(level) {
+      if (st.destroyed || level === 0) return;
+      if (st.closeAt !== null) finishClose();
+      if (st.opened) { if (level === 2) full(); return; }
+      st.full = level === 2;
+      open(false);
+    }
+    function lockFull(on) {
+      if (st.destroyed || on === locked) return;
+      locked = on;
+      if (on) restore(2);
+      else { // 離開可探索地圖：回到狩獵地圖記住的層級
+        const level = readStored(storage), shown = !(st.opened || st.wanted) ? 0 : st.full ? 2 : 1;
+        if (level === 0) { if (shown) close(); } else if (level !== shown) { if (st.opened) finishClose(); restore(level); }
+      }
+      paintButton(null);
+    }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
-    function cycle() { const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null && st.hold === null) full(); else toggle(); }
+    function cycle() { if (locked) return; const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null && st.hold === null) full(); else toggle(); }
     // 鎖住時 disabled 按鈕收不到 click（瀏覽器仍送 pointerdown 並冒泡；有的觸控模擬只把 mousedown 給父層）：在父層記下落在按鈕範圍的這一下
     function tapped(e) {
       if (!button.disabled) return; // 沒鎖：這一下交給 click → cycle 記
@@ -678,11 +701,12 @@
     button.addEventListener('click', cycle);
     for (const k of ['pointerdown', 'mousedown']) bar?.addEventListener(k, tapped, true);
     paintButton(null);
-    if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
+    if (readStored(storage)) restore(readStored(storage)); // 上次開著：直接回到記住的層級（半開／全開），不重播震波
     else (options.idle ?? root.requestIdleCallback?.bind(root) ?? ((fn) => root.setTimeout?.(fn, 1500)))?.(() => { if (!st.destroyed && !st.opened && st.closeAt === null && laidOut() && st.layout.w > 40 && st.layout.h > 40) warm(st.layout); }); // 按下前先算網格；iOS Safari 沒有 requestIdleCallback
     const api = {
       toggle, cycle, full, open, close, destroy,
-      closeKeepingIntent: () => { close(); writeStored(storage, true); }, // Not the player's close: the stored choice stays.
+      closeKeepingIntent: () => { const kept = readStored(storage); close(); remember(kept); }, // Not the player's close: the stored level stays.
+      lockFull, // R1d: the page passes Native's explore.allowed
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: () => { syncDamageWindow(); return false; }, // R3: Legacy's Damage draws the numbers (odin-rbl-feed); the eye's own layer is retired with the self-written scene
