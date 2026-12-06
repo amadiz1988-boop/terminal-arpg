@@ -9,10 +9,11 @@ import {
 export const EMOTION_ACTION = 'social_emotion';
 export const EMOTION_RECEIPT_SCHEMA = 'pa-emotion-v1';
 export const EMOTION_AUTHORITY = 'rathena.clif_emotion';
-// Native already executes social_emotion (social_execute -> clif_emotion) but
-// confirms it without a receipt naming who rAthena addressed. Emotes stay
-// fail-closed in both directions until Native writes EMOTION_RECEIPT_SCHEMA.
-export const EMOTION_NATIVE_RECEIPT = false;
+// Native social_emotion confirms with the EMOTION_RECEIPT_SCHEMA receipt
+// (persistent_agent_social.cpp emotion_receipt, bdb3082a; production Native
+// bd2c8188 contains it, G8L-211 chat p1 1a). Passing false keeps the
+// fail-closed path for callers that need it.
+export const EMOTION_NATIVE_RECEIPT = true;
 // Server-constructed PA actions (never accepted from request JSON).
 export const EMOTION_ACTIONS = new Set([EMOTION_ACTION]);
 // Exactly the ids Native social_emotion_allowed() accepts (ghost-island-rathena

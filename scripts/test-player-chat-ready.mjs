@@ -80,7 +80,8 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
   ].join('\n');
   const stubs = {
     els, env: { authenticated, name }, globalThis:runtime,stateStreamSession:session,
-    streamListeners:new Map(),seen(){},window:{dispatchEvent(){}},CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},
+    streamListeners:new Map(),seen:(type,event)=>runtime.StateDelta.connectionHealth.receive(type,event.data,150105), // app.js seen(): pushes apply only through connectionHealth (#478)
+    window:{dispatchEvent(){}},CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},
     console:{error:(...args)=>assert.fail(args.map(String).join(' '))},
     $: (selector) => els[selector], show() {},
     chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' },

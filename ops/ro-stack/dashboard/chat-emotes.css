@@ -97,3 +97,13 @@
     grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 }
+
+/* G8L-211 chat p1 inline emoji picker (#emojiPalette): same panel, a denser grid of plain symbols. */
+#game .emoji-palette .emoji-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+#game .emoji-palette .emoji-grid button {
+  min-height: 40px;
+  padding: 0;
+  font: 22px/1 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+}

@@ -565,7 +565,8 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
     privateText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
-    emotion: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, voice: false, voiceMaxDurationMs: 15000,
+    // G8L-211 chat p1: EMOTION_NATIVE_RECEIPT is open (Native bd2c8188 carries bdb3082a), so emotion follows public text.
+    emotion: { outbound: true, inbound: true, reason: null }, voice: false, voiceMaxDurationMs: 15000,
     voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300, maxBytes: 120000 } });
   assert.deepEqual(env.legacy, []);
   const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });

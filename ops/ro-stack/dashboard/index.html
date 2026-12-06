@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-visual"
     />
     <meta name="theme-color" content="#566d8b" />
     <title>鬼島傳說</title>
@@ -797,73 +797,12 @@
       </div>
       <section id="chatDock" class="window social-window" aria-label="玩家對話欄">
         <div class="titlebar">
-          <span>對話欄</span><span id="chatChannel">檢視：全部訊息</span>
+          <button id="chatMenuToggle" class="chat-title" type="button" aria-expanded="false" aria-controls="chatMenu" aria-label="對話選單（檢視、顯示設定）"><span>對話</span><small id="chatTitleChannel">一般（附近）</small><i aria-hidden="true">▾</i></button>
+          <button id="chatRoomOpen" class="chat-room-open" type="button" aria-disabled="true" title="聊天室下一期開放"><span aria-hidden="true">💬</span>開聊天室</button>
           <button id="chatDockMinimize" class="chat-dock-minimize" type="button" aria-label="縮小對話欄">縮小</button>
         </div>
-        <div
-          id="chatChannels"
-          class="chat-channels"
-          role="tablist"
-          aria-label="聊天頻道"
-        >
-          <button
-            class="active"
-            type="button"
-            role="tab"
-            data-chat-channel="all"
-          >
-            全部
-          </button>
-          <button type="button" role="tab" data-chat-channel="public">
-            一般
-          </button>
-          <button type="button" role="tab" data-chat-channel="private">
-            密語
-          </button>
-          <button type="button" role="tab" data-chat-channel="party">
-            隊伍
-          </button>
-          <button type="button" role="tab" data-chat-channel="guild">
-            公會
-          </button>
-          <button type="button" role="tab" data-chat-channel="clan">
-            家族
-          </button>
-          <button type="button" role="tab" data-chat-channel="battleground">
-            戰場
-          </button>
-          <button type="button" role="tab" data-chat-channel="map">地圖</button>
-          <button type="button" role="tab" data-chat-channel="global">
-            全服
-          </button>
-          <button type="button" role="tab" data-chat-channel="trade">
-            交易
-          </button>
-          <button type="button" role="tab" data-chat-channel="support">
-            支援
-          </button>
-          <button type="button" role="tab" data-chat-channel="ally">
-            同盟
-          </button>
-          <button type="button" role="tab" data-chat-channel="system">
-            系統
-          </button>
-        </div>
-        <div class="chat-toolbar">
-          <label for="chatSendChannel">發言目標</label>
-          <select id="chatSendChannel" aria-label="選擇發言頻道">
-            <option value="public">一般（附近）</option>
-            <option value="private">密語</option>
-            <option value="party">隊伍</option>
-            <option value="guild">公會</option>
-            <option value="clan">家族</option>
-            <option value="battleground">戰場</option>
-            <option value="map">地圖</option>
-            <option value="global">全服</option>
-            <option value="trade">交易</option>
-            <option value="support">支援</option>
-            <option value="ally">同盟</option>
-          </select>
+        <div id="chatMenu" class="chat-toolbar chat-menu hidden" aria-label="對話選單">
+          <span id="chatChannel">檢視：全部訊息</span>
           <button
             id="chatFilterToggle"
             type="button"
@@ -872,12 +811,64 @@
           >
             顯示設定
           </button>
+          <div
+            id="chatChannelSettings"
+            class="chat-channel-settings hidden"
+            aria-label="顯示頻道設定"
+          ></div>
         </div>
-        <div
-          id="chatChannelSettings"
-          class="chat-channel-settings hidden"
-          aria-label="顯示頻道設定"
-        ></div>
+        <div class="chat-rail">
+          <div
+            id="chatChannels"
+            class="chat-channels"
+            role="tablist"
+            aria-label="聊天頻道"
+          >
+            <button
+              class="active"
+              type="button"
+              role="tab"
+              data-chat-channel="all"
+            >
+              全部
+            </button>
+            <button type="button" role="tab" data-chat-channel="public">
+              一般
+            </button>
+            <button type="button" role="tab" data-chat-channel="private">
+              密語
+            </button>
+            <button type="button" role="tab" data-chat-channel="party">
+              隊伍
+            </button>
+            <button type="button" role="tab" data-chat-channel="guild">
+              公會
+            </button>
+            <button type="button" role="tab" data-chat-channel="clan">
+              家族
+            </button>
+            <button type="button" role="tab" data-chat-channel="battleground">
+              戰場
+            </button>
+            <button type="button" role="tab" data-chat-channel="map">地圖</button>
+            <button type="button" role="tab" data-chat-channel="global">
+              全服
+            </button>
+            <button type="button" role="tab" data-chat-channel="trade">
+              交易
+            </button>
+            <button type="button" role="tab" data-chat-channel="support">
+              支援
+            </button>
+            <button type="button" role="tab" data-chat-channel="ally">
+              同盟
+            </button>
+            <button type="button" role="tab" data-chat-channel="system">
+              系統
+            </button>
+          </div>
+          <button class="chat-rail-more" type="button" tabindex="-1" aria-label="往右看更多頻道">›</button>
+        </div>
         <div id="chatFeed" class="chat-feed" aria-live="polite">
           <p class="chat-empty">正在連接對話頻道...</p>
         </div>
@@ -890,7 +881,34 @@
             placeholder="輸入角色名稱"
           />
         </label>
+        <small id="chatStatus" class="chat-status"
+          >文字由遊戲伺服器回送後顯示；語音最長 15 秒。</small
+        >
+        <div class="chat-rail chat-emote-rail">
+          <div class="chat-emote-track">
+            <button id="chatSit" class="chat-sit" type="button" aria-disabled="true" title="坐下下一期開放"><span aria-hidden="true">🧎</span>坐下</button>
+            <div id="emotionPalette" class="emotion-palette hidden"></div>
+          </div>
+          <button class="chat-rail-more" type="button" tabindex="-1" aria-label="往右看更多表情">›</button>
+        </div>
+        <div id="emojiPalette" class="emotion-palette emoji-palette hidden"></div>
         <form id="chatForm" class="chat-compose">
+          <label class="chat-send-channel" for="chatSendChannel">
+            <span id="chatSendShort">一般</span><i aria-hidden="true">▾</i>
+            <select id="chatSendChannel" aria-label="選擇發言頻道">
+              <option value="public">一般（附近）</option>
+              <option value="private">密語</option>
+              <option value="party">隊伍</option>
+              <option value="guild">公會</option>
+              <option value="clan">家族</option>
+              <option value="battleground">戰場</option>
+              <option value="map">地圖</option>
+              <option value="global">全服</option>
+              <option value="trade">交易</option>
+              <option value="support">支援</option>
+              <option value="ally">同盟</option>
+            </select>
+          </label>
           <button
             id="emotionToggle"
             class="emotion-toggle"
@@ -902,37 +920,49 @@
           >
             表情
           </button>
+          <div class="chat-field">
+            <input
+              id="chatInput"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="輸入一般頻道訊息"
+              aria-label="聊天訊息"
+              disabled
+            />
+            <small id="chatByteCount" class="chat-byte-count" aria-live="off" hidden>0/80</small>
+            <button
+              id="emojiToggle"
+              class="emoji-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="emojiPalette"
+              aria-label="插入 Emoji"
+              title="插入 Emoji"
+            >
+              😊
+            </button>
+          </div>
           <button
             id="voiceRecord"
             class="voice-record"
             type="button"
             aria-pressed="false"
-            title="錄製最多 30 秒語音"
+            aria-label="錄音（最長 15 秒）"
+            title="錄製最多 15 秒語音"
             disabled
           >
             錄音
           </button>
-          <input
-            id="chatInput"
-            maxlength="80"
-            autocomplete="off"
-            placeholder="輸入一般頻道訊息"
-            aria-label="聊天訊息"
-            disabled
-          />
           <button
             id="chatSend"
             class="official-skin-button official-send"
             type="submit"
+            aria-label="傳送"
             disabled
           >
             傳送
           </button>
         </form>
-        <div id="emotionPalette" class="emotion-palette hidden"></div>
-        <small id="chatStatus" class="chat-status"
-          >文字由遊戲伺服器回送後顯示；語音最長 30 秒、最大 1 MB。</small
-        >
       </section>
       <button id="chatDockToggle" class="chat-dock-toggle" type="button" aria-label="開啟對話欄" aria-expanded="false" aria-controls="chatDock" hidden>
         <span class="chat-dock-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
