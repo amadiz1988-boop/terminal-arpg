@@ -1323,6 +1323,7 @@ const stateStreamHeld = () => stateStreamSession?.connect?.().resume === true;
 globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', recoveryScope: () => ({accountId: Number(gameEntryBootstrap?.character?.accountId), charId: Number(gameEntryBootstrap?.character?.charId)}), takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
+const ENTRY_PAGE_ERROR_MESSAGE = '畫面發生錯誤，請再按一次進入遊戲';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
 const GAME_ENTRY_TIMEOUT_MS = 8_000;
 const OAUTH_BEGIN_TIMEOUT_MS = 8_000;
@@ -1365,9 +1366,9 @@ const api = async (url, options = {}) => {
   delete requestOptions.timeoutMs;
   delete requestOptions.entryHydrate;
   const commandRequest = requestOptions.command === true, callerCurrent = requestOptions.isCurrent ?? (() => true),
-    requestCharId = Number(lastState?.character?.charId ?? 0), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
+    requestCharId = pageCharacterId(), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
   const commandCurrent = () => callerCurrent() && !requestOptions.signal?.aborted && !stateStreamSession?.isTaken() &&
-    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId ?? 0) === requestCharId &&
+    stateStreamSession?.generation?.() === ownershipGeneration && pageCharacterId() === requestCharId &&
     globalThis.stateWriter === requestWriter && requestWriter?.token() === requestToken;
   delete requestOptions.command;
   delete requestOptions.isCurrent;
@@ -1475,6 +1476,9 @@ const api = async (url, options = {}) => {
   }
   return data;
 };
+// G8L-211 R2: the page's character: the last state's, else the entered one. A pushed full that lands before the entry body is that
+// character's first state, not a change of character: it must not cancel the entry read still in flight (resetAppCommandScope, api current).
+function pageCharacterId() { return Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0); }
 const characterBaseStatKeys = Object.freeze([
   'str',
   'agi',
@@ -8054,7 +8058,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null, entry = fal
 function applyStateBody(incoming) {
   const state = mergeDashboardState(lastState, incoming, 'state-poll');
   if (Array.isArray(incoming.removed)) globalThis.StateDelta?.removePaths(state, incoming.removed);
-  if (lastState?.character?.charId !== state.character?.charId) {
+  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // pageCharacterId (R2)
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
@@ -8164,7 +8168,7 @@ function applyGameEntryLeanState(incoming) {
   if (typeof stateDeltaClient !== 'undefined') incoming = stateDeltaClient.authoritative(incoming, null, true);
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
   StateDelta.removePaths(state, incoming.removed);
-  if (lastState?.character?.charId !== state.character?.charId) {
+  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // pageCharacterId (R2)
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
@@ -8586,9 +8590,16 @@ async function dismissPersistentLife() {
 }
 
 // A network failure or timeout while entering/starting something reads as the same server-down message as the login page.
+// G8L-211 R2: a fault of the page itself (a TypeError that is not fetch's network failure, a ReferenceError...) is not the server:
+// it is logged and shown as a page error the player can retry, never as 無法連上伺服器.
 function entryErrorMessage(error) {
-  const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.name === 'TypeError' || error?.name === 'AbortError';
-  return serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
+  const networkTypeError = error?.name === 'TypeError' && /fetch|network|load failed/i.test(String(error?.message ?? ''));
+  if (error?.code === 'SERVER_UNREACHABLE' || networkTypeError || error?.name === 'AbortError') return LOGIN_DOWN_MESSAGE;
+  if (['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError'].includes(error?.name)) {
+    console.error('ENTRY_PAGE_ERROR', error);
+    return ENTRY_PAGE_ERROR_MESSAGE;
+  }
+  return error?.message || LOGIN_DOWN_MESSAGE;
 }
 async function enterGame(latencyTrace = null, intent = captureClassicAccountScope()) {
   try {
