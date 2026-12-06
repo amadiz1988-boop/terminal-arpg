@@ -89,6 +89,7 @@
     "scripts/test-g211-odin-fullscreen.mjs",
     "scripts/test-g211-odin-fullscreen-ios.mjs",
     "scripts/test-g211-odin-fullscreen-hide.mjs",
+    "scripts/test-g211-odin-fullscreen-sound.mjs",
     "scripts/test-g211-odin-immersive.mjs",
     "scripts/test-g211-odin-immersive-mutations.mjs",
     "scripts/test-g211-odin-immersive-legacy.mjs",

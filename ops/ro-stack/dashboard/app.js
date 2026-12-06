@@ -3587,10 +3587,31 @@ function primeOdinMusic() {
   audio.play().then(() => { odinMusicPrimed = true; if (audio.src === odinMusicSilence) audio.pause(); }, () => {}); // refused: the next gesture asks again
 }
 // G8L-211 L4: the one AudioContext of the page; the eye's Legacy SoundManager plays through it too (odin-rbl-stage.mjs shareAudioContext).
+// 12/06 錄影聲音: every sound of it (ours, combat-audio.mjs, Legacy's SoundManager.js:164 — each connects to `destination`) meets in one gain of 1 on the
+// way to the speakers, so the eye's video can take a copy of exactly what is heard (pageAudioCopy); the speakers hear what they did before.
 function pageAudioContext() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (AudioContextClass) combatAudioContext ||= new AudioContextClass();
+  if (AudioContextClass && !combatAudioContext) {
+    combatAudioContext = new AudioContextClass();
+    const heard = combatAudioContext.createGain();
+    heard.connect(combatAudioContext.destination);
+    Object.defineProperty(combatAudioContext, 'destination', { value: heard });
+  }
   return combatAudioContext;
+}
+// 12/06 錄影聲音 (odin-fullscreen.mjs sound): a copy of what is heard, for one clip; close() lets it go. The music elements (the eye's Legacy BGM, the lobby's
+// #bgm; same origin, CSP media-src 'self') that are playing join the context at a clip (createMediaElementSource, for good: a second call throws, caught) and go on
+// to the speakers through it at their own volume and mute. Asked inside the 錄影 tap: a context iOS has suspended is resumed there. null: no Web Audio.
+function pageAudioCopy() {
+  const context = pageAudioContext();
+  if (!context?.createMediaStreamDestination) return null;
+  if (context.state !== 'running') void context.resume().catch(() => {});
+  for (const element of [odinMusicAudio, $('#bgm')]) {
+    try { if (element && !element.paused) context.createMediaElementSource(element).connect(context.destination); } catch {}
+  }
+  const copy = context.createMediaStreamDestination();
+  context.destination.connect(copy);
+  return { stream: copy.stream, close: () => context.destination.disconnect(copy) };
 }
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
@@ -3603,7 +3624,7 @@ function unlockAudio(fromUserGesture = false) {
   primeOdinMusic();
   odinRblStage?.resumeMusic();
   const context = pageAudioContext();
-  if (context?.state === 'suspended')
+  if (context && context.state !== 'running')
     void context.resume().catch(() => {});
 }
 // G8L-211: BGM follows the pushed map only (not the availability snapshot cached when the world map was opened).
@@ -5016,7 +5037,7 @@ let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinFul
 function loadOdinExplore() {
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
-    canvas: () => odinRblStage?.canvas ?? null, left: () => odinRblStage?.cameraReset?.(), immersive: on => odinRblStage.immersive(on) })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
+    canvas: () => odinRblStage?.canvas ?? null, left: () => odinRblStage?.cameraReset?.(), immersive: on => odinRblStage.immersive(on), sound: pageAudioCopy })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,

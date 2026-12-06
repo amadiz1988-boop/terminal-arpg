@@ -230,7 +230,7 @@ const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy Camera.update 
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
-  assert.match(read('app.js'), /left: \(\) => odinRblStage\?\.cameraReset\?\.\(\), immersive: on => odinRblStage\.immersive\(on\) \}\)\)/);
+  assert.match(read('app.js'), /createOdinFullscreen\(\{[^\n]*\n[^\n]*left: \(\) => odinRblStage\?\.cameraReset\?\.\(\), immersive: on => odinRblStage\.immersive\(on\)[,} ]/);
 });
 
 // Each wiring line taken out (served mutated, nothing written) is caught by a scenario above.
