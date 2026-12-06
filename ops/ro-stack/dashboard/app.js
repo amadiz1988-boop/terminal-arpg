@@ -3624,7 +3624,7 @@ function unlockAudio(fromUserGesture = false) {
   primeOdinMusic();
   odinRblStage?.resumeMusic();
   const context = pageAudioContext();
-  if (context?.state === 'suspended')
+  if (context && context.state !== 'running')
     void context.resume().catch(() => {});
 }
 // G8L-211: BGM follows the pushed map only (not the availability snapshot cached when the world map was opened).
