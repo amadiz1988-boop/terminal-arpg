@@ -5383,8 +5383,10 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateStreamSeenStream = stream;
     stream.heard = true;
   };
+  // Before the entry body lands (pageshow opened the stream first) lastState has no character yet: the entered one is the
+  // bootstrap's, as for combat/sight (nativeLogCharacterId). Dropping that first full left the page loading for good (R86c ⑥).
   const seen = (type, event) => {
-    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);
+    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId ?? entryCharacterId());
     if (!data) return null;
     heard();
     return data;

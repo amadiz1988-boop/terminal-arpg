@@ -95,6 +95,7 @@
     "scripts/test-g211-odin-joystick-look.mjs",
     "scripts/test-g211-odin-camera-drag.mjs",
     "scripts/test-g211-odin-stored-open.mjs",
+    "scripts/test-g211-eye-resume-race.mjs",
     "scripts/test-g211-move-direct.mjs",
     "scripts/test-g211-move-direct-page.mjs",
     "scripts/test-g211-eye-hud-ping.mjs",
