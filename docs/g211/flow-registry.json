@@ -780,7 +780,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"loop::if (!combatCueSinks?.preview) return void combatCuesStarted?.then(() => combatCueSinks?.preview && layoutDamageFloatPreview());","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::new ResizeObserver(() => layoutDamageFloatPreview()).observe($('#damageFloatPreview'));","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));","flow":"UI"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::minimapFrame = requestAnimationFrame(paintMinimap);","n":4,"flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::minimapFrame = requestAnimationFrame(paintMinimap);","n":3,"flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::minimapFrame = requestAnimationFrame((now) => {","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/combat-timeline.mjs","key":"raf::return { now: () => globalThis.performance.now(), requestFrame: callback => globalThis.requestAnimationFrame(callback) };","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::requestAnimationFrame: (...args) => requestAnimationFrame(...args),","flow":"UI"},

@@ -249,15 +249,16 @@ for (const ending of ['resolve', 'reject']) test(`(c6) map changes while the fet
   const diagnostics = [], cells = createOdinMapCells({ fetch, diagnose: (d) => diagnostics.push(d) });
   cells.focus('prt_fild08', 50, 50);
   const old = cells.settled();
-  cells.focus('g8l_hub', 20, 15);
+  // hub-splendide: g8l_hub is 400x400 now (a window, not one block); a small whole map keeps the case (dew_in01 60x60).
+  cells.focus('dew_in01', 20, 15);
   assert.equal(calls[0].signal.aborted, true);
-  assert.equal(calls[1].url, mapCellsUrl('g8l_hub'));
+  assert.equal(calls[1].url, mapCellsUrl('dew_in01'));
   settle[ending](calls[0], 'prt_fild08'); await old;
   assert.equal(cells.state().status, 'loading'); assert.equal(diagnostics.length, 0);
-  calls[1].resolve(new Response(packBytes('g8l_hub'))); await cells.settled();
-  const snap = cells.gat(), server = serverMap('g8l_hub');
-  assert.deepEqual([snap.map, snap.width, snap.height, snap.complete], ['g8l_hub', server.width, server.height, true]);
-  assert.equal(cellAt(snap, 0, 0), TYPE.NONE); assert.equal(cellAt(snap, 20, 15), LEGACY_TYPE_TABLE[server.cells[20 + 15 * 40]]);
+  calls[1].resolve(new Response(packBytes('dew_in01'))); await cells.settled();
+  const snap = cells.gat(), server = serverMap('dew_in01');
+  assert.deepEqual([snap.map, snap.width, snap.height, snap.complete], ['dew_in01', server.width, server.height, true]);
+  assert.equal(cellAt(snap, 0, 0), LEGACY_TYPE_TABLE[server.cells[0]]); assert.equal(cellAt(snap, 20, 15), LEGACY_TYPE_TABLE[server.cells[20 + 15 * server.width]]);
 });
 
 // (c10) The byte limit holds on what is actually read: the dashboard's static route sends no Content-Length (chunked).
@@ -500,6 +501,8 @@ test('(d10) --write reproduces the committed packs, recomputes the selection whe
   assert.equal(result.status, 0, result.stderr);
   const selected = JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')).selection.maps;
   assert.ok(selected.includes('prt_fild08') && selected.includes('g8l_hub') && selected.length > 100, selected.length);
+  // hub-splendide: g8l_hub is now also a projection row, so the explore-reachable maps are told apart by the whole committed selection.
+  assert.deepEqual(selected, JSON.parse(readFileSync(join(packs, 'index.json'), 'utf8')).selection.maps);
   assert.deepEqual(selected, [...selected].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
   for (const name of ['prt_fild08', 'g8l_hub']) assert.deepEqual(readFileSync(join(out, name + '.bin')), packBytes(name));
   rmSync(join(out, 'index.json'));
@@ -542,7 +545,7 @@ test('(d14) --verify-maps: other maps in the import cache pass; a changed or mis
   mkdirSync(join(dir, 'db/import'), { recursive: true });
   const [hub] = parseMapCacheFile(readFileSync(join(requireNative(), 'db/import/map_cache.dat')));
   const other = syntheticEntry('other_map', 2, 2, [1, 1, 1, 1]);
-  const changed = inflateSync(hub.compressed); changed[1 + hub.width] = 1;
+  const changed = inflateSync(hub.compressed); changed[1 + hub.width] ^= 1; // always a different gat value
   const verify = (entries) => {
     writeFileSync(join(dir, 'db/import/map_cache.dat'), cacheFile(entries));
     return runCli(['--verify-maps', '--native-root', dir, '--out', out]);
