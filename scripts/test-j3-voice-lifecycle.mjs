@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {mountEmotePicker} from '../ops/ro-stack/dashboard/chat-emotes.mjs';
 import {EMOTION_CATALOG} from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 const read = file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8');

@@ -8,6 +8,15 @@
     "covers": "payload shape, required/optional fields, JSON field types, alias hints, state/owner preconditions",
     "doesNotCover": "ownership, state transitions, revision CAS, runtime lifecycle, game behavior (server authority only)"
   },
+  "rejectGuard": {
+    "note": "G8L-211: the counterpart of rAthena conf/login_athena.conf ipban_dynamic_pass_failure_ban (_interval/_limit/_duration, minutes there, seconds here). failureBanLimit rejections of one character's action with the same reason, payload and character revision inside failureBanInterval ban identical resends for failureBanDuration: at their dispatch turn, while the character is still at that revision (runtime record.revision), they are answered with the same reason without running the handler (one PA_REJECT_GUARD_TRIPPED warning and one COMMAND_REJECT_GUARD rollout event per trip). One banned resend every failureBanProbe still runs for real (the cause may be gone without a revision change, e.g. an item used to lose weight); if it is not rejected the ban is lifted. A rejected resend keeps the ban for another failureBanDuration. Another payload or revision (a new choice, a changed character) runs normally and lifts the ban. dailyRejectAlert: one COMMAND_REJECT_DAILY_HIGH rollout event when one character reaches that many rejections in a local day (0 = off). Code: src/map/persistent_agent_reject_guard.hpp.",
+    "failureBan": true,
+    "failureBanInterval": 60,
+    "failureBanLimit": 20,
+    "failureBanDuration": 300,
+    "failureBanProbe": 5,
+    "dailyRejectAlert": 1000
+  },
   "errorTaxonomy": {
     "note": "Payload classes and lifecycle classes are disjoint. A payload/schema failure is never reported as invalid_transition. Payload rejections are persisted as reason_code=invalid_payload with the concrete payload class carried in the detail log.",
     "payload": {
@@ -1117,7 +1126,7 @@
       "strictUnknownFields": true,
       "payload": { "required": { "message": "string" }, "optional": {} },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena main-chat broadcast authority (intif_broadcast2), mute gate"
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena #global channel authority (conf/channels.conf; joins when not a member, channel_send), mute gate; inside the channel delay -> GLOBAL_CHAT_RATE_LIMITED"
     },
     {
       "action": "social_trade",
@@ -1157,7 +1166,17 @@
       "strictUnknownFields": true,
       "payload": { "required": { "emotionId": "unsigned_integer" }, "optional": {} },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, character alive; rAthena emotion skill, mute and flood rules apply"
+      "statePrecondition": "runtime resident, fd=0, character alive; emotionId in the roBrowserLegacy emote window (64 ids, never ET_CHAT_PROHIBIT); rAthena emotion skill, mute and flood rules apply"
+    },
+    {
+      "action": "social_action",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "motion": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; motion sit|stand|doridori|bangbang|bingbing (else ACTION_NOT_ALLOWED); not hunting (ACTION_BLOCKED_WHILE_HUNTING); shares the emote one-second cooldown (ACTION_RATE_LIMITED); sit/stand run clif_parse_ActionRequest_sub (ACTION_ALREADY_SITTING, ACTION_ALREADY_STANDING, ACTION_REJECTED_BY_NATIVE), turns run pc_setdir + clif_changed_dir; CONFIRMED result_json pa-action-v1"
     },
     {
       "action": "social_voice",

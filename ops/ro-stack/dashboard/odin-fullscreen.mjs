@@ -29,6 +29,10 @@ export const HINT_MS = 4000; // the turn hint goes away by itself (or on the pho
 export const PEEK_MS = 3000; // 12/06 user: the eye a tap shows goes away after 3 s
 // A tap, as the project's own: up within 300 ms (map-zoom.js TAP_MS) and never past 10 px on an axis (odin-explore.mjs LOOK_SLOP, Legacy Mobile.js:349).
 export const TAP_MS = 300, TAP_SLOP = 10;
+// 收納 (R4b): remembered across visits, open by default (Legacy has no full-screen bar, so no counterpart; the store is the project's own pattern,
+// chat-dock.mjs ghost-island.chat-dock.v1).
+export const FOLD_KEY = 'ghost-island.odin-fs-fold.v1';
+const FOLDABLE = new Set(['eye', 'immersive', 'rec', 'photo', 'wide', 'tall']);
 const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手機轉成直向' };
 const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to right, close last (the top-right corner); 12/06 錄影／拍照 in portrait too
@@ -39,6 +43,8 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
   ['photo', 'portrait landscape', '拍照', '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'],
   ['wide', 'portrait', '轉橫向', '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 4h3"/>'],
   ['tall', 'landscape', '轉直向', '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M4 8v3"/>'],
+  // 收納 (12/06 R4b user: too many on top): folds the five before it into itself; close stays. Chevron › open (press folds), ‹ folded.
+  ['fold', 'portrait landscape', '收起工具列', '<path d="m9 6 6 6-6 6"/>'],
   ['close', 'portrait landscape', '關閉全螢幕', '<path d="M6 6l12 12M18 6 6 18"/>'],
 ];
 
@@ -56,6 +62,8 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
   let directed = false; // 沉浸模式 is on
+  const store = view.localStorage;
+  let folded = false; try { folded = store?.getItem(FOLD_KEY) === '1'; } catch { /* storage unavailable: open */ }
   let bare = false, peekTimer = null, press = null; const fingers = new Set(); // 隱藏介面: hidden; the eye's peek; the tap being pressed
 
   const nav = view.navigator;
@@ -70,6 +78,11 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     for (const node of bar.children) node.hidden = !node.dataset.modes.split(' ').includes(mode) || (node === button('rec') && !recordable());
     button('rec').classList.toggle('is-recording', recorder !== null);
     button('immersive').setAttribute('aria-pressed', String(directed));
+    bar.classList.toggle('is-folded', folded);
+    for (const node of bar.children) if (FOLDABLE.has(node.className.match(/odin-fs-(\w+)/)?.[1])) node.inert = folded;
+    button('fold').setAttribute('aria-expanded', String(!folded));
+    button('fold').setAttribute('aria-label', folded ? '展開工具列' : '收起工具列');
+    button('fold').title = folded ? '展開工具列' : '收起工具列';
     // In the window the game shows below the LOG titlebar (the eye's bleed runs under it): the bar sits at the game's top-right corner.
     if (mode === 'window') bar.style.setProperty('--odin-fs-top', `${(log?.offsetTop ?? 0) + 8}px`);
   }
@@ -240,7 +253,8 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     try { immersive(!directed); directed = !directed; } catch { directed = false; }
     paint();
   }
-  const actions = { immersive: direct, full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo, rec: record, eye: () => hide(!bare) };
+  const actions = { immersive: direct, full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo,
+    fold: () => { folded = !folded; try { store?.setItem(FOLD_KEY, folded ? '1' : '0'); } catch { /* not kept */ } paint(); }, rec: record, eye: () => hide(!bare) };
   bar.addEventListener('click', event => { const name = event.target.closest?.('button')?.className.match(/odin-fs-(\w+)/)?.[1]; if (name) actions[name](); });
 
   win.addEventListener('pointerdown', down); win.addEventListener('pointermove', moved);
