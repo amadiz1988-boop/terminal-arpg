@@ -1,5 +1,5 @@
 import { createGoogleOAuth } from './google-oauth.mjs';
-import { createOAuthAccountAuth, createOAuthRouteHandler } from './oauth-account-auth.mjs';
+import { createHostRoutedOAuthAccountAuth, createOAuthAccountAuth, createOAuthRouteHandler } from './oauth-account-auth.mjs';
 
 export const GOOGLE_ERRORS = Object.freeze({
   google_oauth_not_configured: 'Google 登入尚未設定。',
@@ -21,13 +21,10 @@ export function createGoogleAccountAuth({
   store, env = process.env, fetchImpl, now = () => Date.now(),
   invalidateSession = () => {}, provisionAccount = null,
 }) {
-  const oauth = createGoogleOAuth({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-    redirectUri: env.GOOGLE_REDIRECT_URI,
-    fetchImpl,
-  });
-  return createOAuthAccountAuth({ provider: 'google', oauth, store, now, invalidateSession, provisionAccount });
+  return createHostRoutedOAuthAccountAuth((redirectUri) => createOAuthAccountAuth({
+    provider: 'google', store, now, invalidateSession, provisionAccount,
+    oauth: createGoogleOAuth({ clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, redirectUri, fetchImpl }),
+  }), env.GOOGLE_REDIRECT_URI);
 }
 
 export function createGoogleRouteHandler(options) {

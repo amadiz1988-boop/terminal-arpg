@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -3753,15 +3753,6 @@ async function createWebPassword(accountId, password) {
 }
 function internalGamePassword() {
   return `Ro_${randomBytes(8).toString('hex')}`;
-}
-function clientAddress(request) {
-  const peer = String(request.socket.remoteAddress ?? 'unknown');
-  const forwarded = String(request.headers['cf-connecting-ip'] ?? '').trim();
-  const fromLocalProxy =
-    peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
-  return fromLocalProxy && forwarded && request.headers['cf-ray']
-    ? forwarded
-    : peer;
 }
 function consumeRateLimit(store, key, windowMs, maximum, now = Date.now()) {
   const recent = (store.get(key) ?? []).filter((time) => now - time < windowMs);
