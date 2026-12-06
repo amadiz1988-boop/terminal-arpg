@@ -27,7 +27,7 @@ function silentWav() {
 // A mutant: the shipped page with one line of one file changed (served in its place); the scenario it names must turn red.
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const MUTANTS = {
-  listNeverWraps: ['app.js', '    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;', '    musicPlaylistIndex += 1;', 'lists'],
+  listNeverWraps: ['app.js', 'musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;', 'musicPlaylistIndex += 1;', 'lists'],
   listNotRestarted: ['app.js', '  if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }', '  if (key !== musicPlaylistKey) musicPlaylistKey = key;', 'lists'],
   listKeyWithoutMap: ['app.js', 'gameEntryBootstrap?.character?.charId}:${context}`;', 'gameEntryBootstrap?.character?.charId}`;', 'lists'],
   listLooped: ['app.js', '  bgm.loop = !playlist;', '  bgm.loop = true;', 'lists'],
@@ -52,7 +52,9 @@ async function open(before, mutant) {
 const SCENARIOS = {};
 async function runScenario(key, mutant) {
   const { run, before } = SCENARIOS[key], s = await open(before, mutant);
-  try { await run(s); assert.deepEqual(s.errors, [], 'no page error'); } finally { await s.close(); }
+  // The stand-in sends no heartbeat: a frame every 5 s keeps the stream live (state-sse 15 s window), or the page reopens it and the stand-in's full puts it back on prt_fild08.
+  const live = setInterval(() => s.delta({ hp: [100, 100] }), 5000);
+  try { await run(s); assert.deepEqual(s.errors, [], 'no page error'); } finally { clearInterval(live); await s.close(); }
 }
 const page = (key, name, run, before) => { SCENARIOS[key] = { run, before }; test(name, { timeout: 180000 }, () => runScenario(key)); };
 const bgm = s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, onended: typeof document.querySelector('#bgm').onended }));
@@ -63,9 +65,16 @@ async function moveTo(s, map) {
   await s.settled();
   return bgm(s);
 }
-// The track ends (the element's own 'ended'; a list plays with loop off, so the browser sends it at the end of each file).
+// The track ends (the element's own 'ended'; a list plays with loop off, so the browser sends it at the end of each file). bgm-loop: the end of the file
+// itself (a seek to it), as an 'ended' before 10 s of the track is a cut stream, not its end (test-g211-bgm-loop-browser early).
 async function ended(s) {
-  await s.evaluate(() => document.querySelector('#bgm').dispatchEvent(new Event('ended')));
+  if (!(await s.evaluate(() => document.querySelector('#bgm').loop))) await s.until('the track\'s length is known', () => s.evaluate(() => Number.isFinite(document.querySelector('#bgm').duration)));
+  await s.evaluate(() => new Promise(resolve => {
+    const a = document.querySelector('#bgm');
+    if (a.loop) { a.dispatchEvent(new Event('ended')); return resolve(); } // looped: the browser never sends it; the handler is checked
+    a.addEventListener('ended', () => resolve(), { once: true });
+    a.currentTime = a.duration;
+  }));
   return bgm(s);
 }
 async function walkList(s, map) {

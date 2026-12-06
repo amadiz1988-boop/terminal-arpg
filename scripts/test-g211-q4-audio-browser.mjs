@@ -348,11 +348,11 @@ page('Q4 map music: a track change starts playback (BGM.js:142-149 loads and pla
   await s.evaluate(() => setMusicContext('geffen'));
   await s.until('play asked after the change', () => plays().then(n => n === before + 1));
   assert.equal((await bgm(s)).src, '/ro/client/bgm/13.mp3');
-  // A change while the music is off or at 0 asks nothing (unlockAudio's own condition), and a film holds it as before.
+  // A change while the music is off or at 0 asks nothing (bgm-loop: musicAudible; no file is set either), and a film holds it as before.
   await s.evaluate(() => window.roAudio.set({ musicEnabled: false }));
   const off = await plays();
   await s.evaluate(() => setMusicContext('payon'));
-  assert.equal((await bgm(s)).src, '/ro/client/bgm/14.mp3', 'the file still changes');
+  assert.equal((await bgm(s)).src, null, 'bgm-loop: music off sets no file at all (BGM.js:84 loads nothing while Preferences.BGM.play is off)');
   assert.equal(await plays(), off, 'music off: no play asked');
   await s.evaluate(() => window.roAudio.set({ musicEnabled: true, musicVolume: 0 }));
   await s.evaluate(() => setMusicContext('alberta'));
