@@ -18,6 +18,8 @@
 // odin-eye.css), the game alone; the explore stick and enter card stay (body's .odin-explore, not the window). While hidden a tap on the picture
 // (down to up within TAP_MS, never past TAP_SLOP: no drag, pinch or long press) shows the eye button alone for PEEK_MS; it brings all back.
 // Every way into or out of full screen shows all again (a turn keeps it). Photo and video read the canvas only, so they are unchanged.
+// 沉浸模式 (12/06 user; odin-immersive.mjs, Legacy has no counterpart): the camera button hands the camera to the director; full screen only, so every
+// way out of full screen turns it off (a turn keeps it). It is one of the bar's buttons: 隱藏介面 fades it out with the rest.
 // The clip's sound (12/06 user: it had none): what the player hears, from the page (sound(), app.js pageAudioCopy), added to the canvas stream as Web
 // MediaRecorder takes one stream (video + audio tracks). Legacy has no video (only Controls/ScreenShot.js), so no counterpart; a browser whose recorder
 // refuses the sound records the picture alone, as before.
@@ -32,6 +34,7 @@ const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to right, close last (the top-right corner); 12/06 錄影／拍照 in portrait too
   ['eye', 'portrait landscape', '隱藏介面', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="odin-fs-shut" d="M4 4l16 16"/>'],
   ['full', 'window', '全螢幕', '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'],
+  ['immersive', 'portrait landscape', '沉浸模式', '<rect x="3" y="10" width="12" height="9" rx="1.5"/><path d="m15 13 6-3v9l-6-3"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="12" cy="6.5" r="2.5"/>'],
   ['rec', 'portrait landscape', '錄影', '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>'],
   ['photo', 'portrait landscape', '拍照', '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'],
   ['wide', 'portrait', '轉橫向', '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 4h3"/>'],
@@ -41,8 +44,9 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
 
 // win: the eye's window (odin-eye.js marks it odin-eye-full and data-odin-eye="open" while fully open). canvas(): the game canvas (Legacy's).
 // left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only).
+// immersive(on): 沉浸模式's switch (the stage's director); left() ends it as well.
 // sound(): for one clip, a copy of what the player hears ({ stream, close }, app.js pageAudioCopy) or null; 12/06 user: the clip had no sound.
-export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, sound = () => null }) {
+export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, immersive = () => {}, sound = () => null }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   const touch = view.matchMedia('(pointer: coarse)'), wide = view.matchMedia('(orientation: landscape)');
   const bar = doc.createElement('div');
@@ -51,6 +55,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   win.append(bar); // ro-ui-primitive: out of the generic window button skin (game-glass.css:147, as hunt-settings.js:14); the look is the top bar's glass disc
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
+  let directed = false; // 沉浸模式 is on
   let bare = false, peekTimer = null, press = null; const fingers = new Set(); // 隱藏介面: hidden; the eye's peek; the tap being pressed
 
   const nav = view.navigator;
@@ -64,6 +69,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     bar.dataset.mode = mode;
     for (const node of bar.children) node.hidden = !node.dataset.modes.split(' ').includes(mode) || (node === button('rec') && !recordable());
     button('rec').classList.toggle('is-recording', recorder !== null);
+    button('immersive').setAttribute('aria-pressed', String(directed));
     // In the window the game shows below the LOG titlebar (the eye's bleed runs under it): the bar sits at the game's top-right corner.
     if (mode === 'window') bar.style.setProperty('--odin-fs-top', `${(log?.offsetTop ?? 0) + 8}px`);
   }
@@ -78,7 +84,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     stopRecording(); // 12/06 a turn (portrait <-> landscape) or a close stops the clip and keeps it (its sheet comes on the recorder's stop)
     if (!screen) showSheet(null); // the photo / clip preview stays through a turn; leaving full screen puts it away
     if (!(screen && was)) hide(false); // 12/06 every way in or out shows it all; a turn keeps it hidden
-    if (was && !screen) leaveScreen();
+    if (was && !screen) { leaveScreen(); directed = false; } // left() below puts the camera back: the director is off with it
     paint();
     if (was && !screen) try { left(); } catch { /* the stage's own trouble: the way out has ended already */ }
   }
@@ -229,7 +235,12 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     try { if (rec.state !== 'inactive') rec.stop(); } catch { recordBroken = true; }
     paint();
   }
-  const actions = { full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo, rec: record, eye: () => hide(!bare) };
+  // The stage not there yet (or its own trouble): the button stays off, never a button that lies.
+  function direct() {
+    try { immersive(!directed); directed = !directed; } catch { directed = false; }
+    paint();
+  }
+  const actions = { immersive: direct, full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo, rec: record, eye: () => hide(!bare) };
   bar.addEventListener('click', event => { const name = event.target.closest?.('button')?.className.match(/odin-fs-(\w+)/)?.[1]; if (name) actions[name](); });
 
   win.addEventListener('pointerdown', down); win.addEventListener('pointermove', moved);

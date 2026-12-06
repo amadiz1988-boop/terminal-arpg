@@ -318,6 +318,7 @@ const browserFiles = [
   "odin-fullscreen.mjs",
   "odin-fx-data.generated.js",
   "odin-fx-gl.mjs",
+  "odin-immersive.mjs",
   "odin-map-cells.mjs",
   "odin-minimap.mjs",
   "odin-rbl-adapter.mjs",
