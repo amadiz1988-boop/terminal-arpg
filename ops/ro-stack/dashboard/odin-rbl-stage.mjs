@@ -39,6 +39,8 @@ import { createRblFeed, entryLook, shiftOf, toClient } from './odin-rbl-feed.mjs
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
+import { createImmersive } from './odin-immersive.mjs';
+import WeaponType from './vendor/rbl/DB/Items/WeaponType.js';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -404,7 +406,14 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   // Session.Entity.position / direction over Altitude's size (:458-468, :542); the page's view takes that frame, one reused object, no timer of its own.
   let minimapView = null;
   const minimapAt = { map: '', x: 0, y: 0, dir: 0, width: 0, height: 0 };
+  // 沉浸模式 (odin-immersive.mjs): the director reads the events the feed gets and writes Legacy's camera goals each frame. kit: the hero's weapon as
+  // Legacy types it (DBManager.js:2322 getWeaponType, :2845 isBow; WeaponType.js:29-33 the guns).
+  const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
+    aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
+    kit: () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : 'melee'; },
+    reduced: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true });
   function minimapFrame(tick) {
+    immersive.frame(tick);
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
@@ -561,6 +570,9 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       // Legacy's first Camera.updateState (Camera.js:469-481) would Renderer.resize to the whole window (Renderer.js:291-321) over the eye's panel
       // (fit): the state is the one it already draws (vFov 15, Renderer.js:125; no 3rd person, Camera.js:269), so a turn changes nothing else.
       Camera.state = Camera.states.isometric;
+      // Camera.init writes its zoom (indoors its angles too) late, from its own import of MapRenderer (Camera.js:296-305): the director's cut comes
+      // after that write (the same module asked for later settles later), or Legacy would ease the cut's zoom back towards its own.
+      void import('./vendor/rbl/Renderer/MapRenderer.js').then(() => immersive.map(Renderer.tick, teleport));
       Renderer.render(minimapFrame); // every map load: Renderer.stop (MapRenderer.js:172) has dropped the last map's callbacks
       drain(); // the map is there: now the units that came while it loaded, in order
       onLoading?.(false); // MapEngine.js:719 JoystickUI.append
@@ -592,7 +604,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const apply = event => { Session.serverTick = event.at; return packets.feed(event); };
+      const apply = event => { Session.serverTick = event.at; immersive.event(event, Renderer.tick); return packets.feed(event); };
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
         // instead) and never reaches the lane.
@@ -708,6 +720,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     cameraLook(x, y) {
       if (x === null) { Camera.rotate(false); if (lookHeld) { Mouse.screen = idleScreen; Mouse.intersect = lookHeld.intersect; lookHeld = null; } return; }
       lookHeld ??= { intersect: Mouse.intersect };
+      immersive.hold(Renderer.tick); // the player's finger: the director lets go
       Mouse.screen = lookScreen; Mouse.intersect = false; KEYS.SHIFT = false; KEYS.CTRL = false;
       lookScreen.x = x; lookScreen.y = y; lookScreen.width = Renderer.width; lookScreen.height = Renderer.height;
       if (!Camera.action.active) Camera.rotate(true);
@@ -715,6 +728,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // 12/06 user: the turn lives in full screen only; leaving it (odin-fullscreen.mjs set, every way out) puts the view back as a map entry does
     // (Camera.init, Camera.js:267-303: angle, height and zoom from the start; the stage's onLoad calls the same). 2nd package's pinch zoom resets here too.
     cameraReset() {
+      immersive.set(false);
       this.cameraLook(null);
       if (zoomHome) { Object.assign(CameraPreferences, zoomHome); CameraPreferences.save(); } // Camera.init reads it (Camera.js:299-303)
       if (Camera.target) Camera.init(); // no map yet: nothing turned
@@ -725,10 +739,16 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     cameraZoom(px) {
       if (!Camera.target) return; // no map yet (setZoom ignores 0 / NaN itself: Camera.js:422)
       zoomHome ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom };
+      immersive.hold(Renderer.tick);
       Camera.setZoom(-px / 10);
     },
+    // 沉浸模式's switch (odin-fullscreen.mjs, full screen only). Off is a cut back to Legacy's own view, as a map entry puts it (Camera.init).
+    immersive(on) {
+      immersive.set(on, Renderer.tick);
+      if (!on && Camera.target) Camera.init();
+    },
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

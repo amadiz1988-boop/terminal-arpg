@@ -125,7 +125,7 @@ try {
         assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 5, 'five bar keys on every width');
         const bar = await page.locator('#game .tabs > button:visible').evaluateAll(b =>
           b.map(x => [Math.round(x.getBoundingClientRect().left), x.textContent.trim()]).sort((a, c) => a[0] - c[0]).map(x => x[1]));
-        assert.deepEqual(bar, ['掛機', '世界樹', '大廳', '裝備', '道具']);
+        assert.deepEqual(bar, ['冒險', '世界樹', '大廳', '裝備', '道具']); // 12/06 user: the first key is 冒險 (was 掛機)
         await page.locator('#topBarMore').click(); // 更多 is the top bar's system menu now (G8L-211 P1-B)
         assert.equal(await page.locator('#topBarMenu').isVisible(), true);
         await noOverflow('system menu'); await shot('system-menu');

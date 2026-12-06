@@ -37,7 +37,7 @@
     else if (target.closest('.tabs')) parent?.removeAttribute('aria-selected');
     requestAnimationFrame(() => focusPanel(target.dataset.tab));
   });
-  // Bar order (G8L-211 P1-C, phone and desktop): 掛機, 世界樹, 大廳, 裝備, 道具. The pages left out of the bar have their own entrances
+  // Bar order (G8L-211 P1-C, phone and desktop): 冒險（12/06 使用者，原掛機）, 世界樹, 大廳, 裝備, 道具. The pages left out of the bar have their own entrances
   // (角色 sheet, side rail, hunt toolbar); the old 更多 drawer is retired: 更多 is the top bar's system menu (top-bar.mjs).
   const primary = ['hunt', 'quests', 'lobby', 'equipment', 'inventory'];
   const mobile = matchMedia('(max-width: 720px)');

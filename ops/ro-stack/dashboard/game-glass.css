@@ -1052,6 +1052,20 @@ body:has(#game:not(.hidden)) {
  * pressed tint read the UI theme's title-bar colours (the 預設 theme falls back to --glass-blue's two stops), so it follows a theme switch at once. */
 html.odin-explore-lock, html.odin-explore-lock body { overscroll-behavior: none; overflow: hidden; }
 html.odin-explore-lock body { position: fixed; left: 0; right: 0; }
+/* 12/06 R-版面 (user): while exploring the hunt page is the eye. The battle log, the session stats and the old minimap go (Legacy's MiniMap is
+ * in the eye's top-left, #761), and the eye reaches the screen's bottom edge: --odin-explore-top is the eye's top (odin-explore.mjs lock),
+ * so the box keeps its size while the bottom bar slides (no canvas resize mid-walk). Full screen (html.odin-fs) has its own rules. */
+html.odin-explore-lock:not(.odin-fs) #game #hunt > :is(.hunt-stats-window, .map-window, .odin-eye-battle) { display: none !important; }
+html.odin-explore-lock:not(.odin-fs) #game #hunt > .combat-window.odin-eye-full { display: flex; flex-direction: column; box-sizing: border-box; height: calc(100dvh - var(--odin-explore-top, 0px));
+  margin-bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+html.odin-explore-lock:not(.odin-fs) #game #hunt > .combat-window.odin-eye-full > #log { flex: 1 1 auto; height: auto; min-height: 0; }
+/* 12/06 R-版面 5: a held stick on a phone slides the bottom bar down out of the way (transform only); odin-explore.mjs brings it back 1.2 s after
+ * the release and makes it aria-hidden and inert while it is away. Reduced motion: it fades instead. */
+body.nav-float #game .tabs { transition: transform 240ms ease, opacity 240ms ease; }
+html.odin-explore-steer body.nav-float #game .tabs { transform: translateY(100%); }
+@media (prefers-reduced-motion: reduce) {
+  html.odin-explore-steer body.nav-float #game .tabs { transform: none; opacity: 0; }
+}
 /* 12/06 camera drag (odin-explore.mjs, full screen only): a finger on the picture turns the camera, so #log (a scroll box: its own touch-action
  * decides, not the window's none in odin-eye.css) must not take it for a pan. */
 html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }

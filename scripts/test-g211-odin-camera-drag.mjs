@@ -575,7 +575,7 @@ const MUTANTS = {
   exploreOnly: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (!screen() || !shown || pincher !== null ||'), watching],
   fsClassWrong: [mutate(EXPLORE, "classList.contains('odin-fs')", "classList.contains('odin-explore-lock')"), watching],
   moveAfterExit: [mutate(EXPLORE, 'if (!screen()) { lookEnd(false); return; }', ''), exitReset],
-  revokeEndsLook: [mutate(EXPLORE, 'if (!show) { keys.clear(); release(); } else', 'if (!show) { keys.clear(); release(); lookEnd(false); } else'), letGo],
+  revokeEndsLook: [mutate(EXPLORE, 'if (!show) { keys.clear(); release(); navShow(true); } else', 'if (!show) { keys.clear(); release(); navShow(true); lookEnd(false); } else'), letGo],
   noReset: [mutate(FS, 'try { left(); } catch', 'try { /* */ } catch'), exitReset],
   resetOnEveryMode: [mutate(FS, 'if (was && !screen) try { left(); }', 'try { left(); }'), exitReset],
   leftUncaught: [mutate(FS, 'try { left(); } catch { /* the stage', 'left(); try { /* */ } catch { /* the stage'), exitReset],

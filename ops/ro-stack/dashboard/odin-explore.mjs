@@ -17,6 +17,7 @@ export const DEAD_ZONE = 8, TRAVEL = 38; // px from the ring's centre (DESIGN §
 export const SEND_GAP_MS = 125, KEEPALIVE_MS = 5000; // Native ends a held walk after 10 s without one (kKeepaliveMs)
 export const TURN_MS = 100, LOOK_SLOP = 10, EDGE = 20; // Legacy re-reads a held stick every 100 ms (JoystickPollingLoop.js:13); a drag is a turn past 10 px (Mobile.js:349)
 export const PINCH_SLOP = 10; // two fingers zoom once their gap has changed by more than 10 px (Mobile.js:356)
+export const NAV_BACK_MS = 1200; // 12/06 R-版面 5 (user): the bottom bar comes back this long after the stick is let go
 export const ENTER_ARM_MS = 20000; // the map change an enter asked for shows Legacy's loading screen if it comes within this
 const RATE_LIMITED = 'EXPLORE_RATE_LIMITED', HUB_BUSY = 'MOVE_HUB_BUSY'; // HUB_BUSY: the move-direct hub write was refused (503), send again
 const QUIET = new Set([RATE_LIMITED, 'EXPLORE_EYE_CLOSED', 'EXPLORE_WARP_UNKNOWN']); // DESIGN §4.4: the page's own state, not shown
@@ -56,8 +57,8 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // mapName(code): the page's map display name. camera(): Legacy's Camera.direction (0 when the stage is absent). arm(ms): the stage shows
 // Legacy's loading screen for a map change within ms (0 disarms). notify(code): a refusal the player should read. commands: StateDelta.commands.
 // look(x, y): a finger on the picture turns Legacy's camera (the stage's cameraLook; null lets go). zoom(px): two fingers on it spread by px
-// (closer: negative) zoom it in (the stage's cameraZoom).
-export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {},
+// (closer: negative) zoom it in (the stage's cameraZoom). nav(): the page's bottom bar (mobile-nav.js #gameNavigation), slid away while steering.
+export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now() }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
@@ -122,6 +123,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (dir === want) return;
     want = dir;
     walkArm();
+    navSteer(dir);
     request();
   }
   function moveFailed(id, code) {
@@ -179,12 +181,32 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (id === looker) { looker = pincher; ax = bx; ay = by; }
     pincher = null;
   }
+  // 12/06 R-版面 (user: a gap under the top bar): the exploring page is the eye from its top to the screen's bottom (game-glass.css), so the
+  // page is locked at its top - a body shifted by the scroll it had (or an iOS overscroll) left a gap above the hunt bar. The eye's top
+  // is measured for the CSS once locked and again on a resize (a turn), never while walking.
+  function fit() { if (locked) doc.documentElement.style.setProperty('--odin-explore-top', `${Math.max(0, win?.getBoundingClientRect().top ?? 0)}px`); }
   function lock(on) {
     if (on === locked) return;
     locked = on;
     const root = doc.documentElement;
-    if (on) { scrollY = view.scrollY; root.classList.add('odin-explore-lock'); doc.body.style.top = `${-scrollY}px`; return; }
-    root.classList.remove('odin-explore-lock'); doc.body.style.top = ''; view.scrollTo?.(0, scrollY);
+    if (on) { scrollY = view.scrollY; root.classList.add('odin-explore-lock'); fit(); return; } // a fixed body without an offset shows the page's top
+    root.classList.remove('odin-explore-lock'); root.style.removeProperty('--odin-explore-top'); view.scrollTo?.(0, scrollY);
+  }
+  // 12/06 R-版面 5 (user): a held stick slides the phone's floating bottom bar (body.nav-float) out of the way; NAV_BACK_MS after the release it
+  // comes back, so a short stop between pushes does not flash it. While away it is aria-hidden and inert. CSS moves it (transform only).
+  let navAway = false, navTimer = null;
+  function navShow(show) {
+    view.clearTimeout(navTimer); navTimer = null;
+    const away = !show && doc.body.classList.contains('nav-float');
+    if (away === navAway) return;
+    navAway = away;
+    doc.documentElement.classList.toggle('odin-explore-steer', away);
+    const bar = nav();
+    if (bar) { bar.inert = away; if (away) bar.setAttribute('aria-hidden', 'true'); else bar.removeAttribute('aria-hidden'); }
+  }
+  function navSteer(dir) {
+    if (dir !== null) navShow(false);
+    else if (navAway && navTimer === null) navTimer = view.setTimeout(() => navShow(true), NAV_BACK_MS);
   }
   function render() {
     const show = full && allowed && !loading;
@@ -196,7 +218,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
         want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
         if (armed) disarmEnter();
       }
-      if (!show) { keys.clear(); release(); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
+      if (!show) { keys.clear(); release(); navShow(true); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
     const offer = show ? near[0] : null;
     enter.hidden = !offer;
@@ -288,6 +310,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   const letGo = () => { keys.clear(); release(); lookEnd(false); };
   const hidden = () => { if (doc.visibilityState === 'hidden') letGo(); };
   doc.addEventListener('keydown', onKey); doc.addEventListener('keyup', onKey);
+  view.addEventListener('resize', fit);
   view.addEventListener('blur', letGo); doc.addEventListener('visibilitychange', hidden);
   eyeChanged();
 
@@ -306,7 +329,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       observer?.disconnect(); unsubscribe?.();
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey);
       view.removeEventListener('blur', letGo); doc.removeEventListener('visibilitychange', hidden);
-      full = false; render(); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove();
+      full = false; render(); navShow(true); view.removeEventListener('resize', fit); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove();
     },
   };
 }
