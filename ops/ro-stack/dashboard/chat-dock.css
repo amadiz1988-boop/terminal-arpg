@@ -103,8 +103,8 @@ body.chat-typing #game > .social-window[data-dock='open'] {
    .glass-pane at its own light fill with the refracted top light; it carries no text. Every text sits on a read plate:
    light (--chat-read, white 90%) with ink #1c2a3a, dark (--glass-chip-fill) with white, or the accessible blue
    (#2a62a3 -> #1f548f; --glass-blue is only ~2.9:1 under white) with white; >=4.5:1 on sky, dungeon and town art.
-   Layout follows the mock: one header row (title + chat room + collapse), a swipeable tab rail, bubbles, one swipeable
-   emote row, and the LINE compose row (channel chip | field with emoji key and byte count | mic, or send once typed). */
+   Layout follows the mock: one header row (title + chat room + collapse), a swipeable tab rail, bubbles, and the LINE
+   compose row (channel chip | field with byte count | emote pad key | mic, or send once typed); the pad is chat-emotes.css. */
 #game > .social-window[data-dock] {
   --glass-pane-fill: rgb(255 255 255 / 26%);
   --chat-read: rgb(255 255 255 / 90%);
@@ -162,7 +162,7 @@ body.chat-typing #game > .social-window[data-dock='open'] {
   color: var(--chat-ink);
   text-shadow: none;
 }
-#game > .social-window[data-dock] :is(.chat-title, .chat-room-open, .chat-dock-minimize, .chat-send-channel, .voice-record, .chat-rail > .chat-channels button, .chat-sit, .chat-menu button, .chat-recipient input) {
+#game > .social-window[data-dock] :is(.chat-title, .chat-room-open, .chat-dock-minimize, .chat-send-channel, .voice-record, .emotion-toggle, .chat-rail > .chat-channels button, .chat-menu button, .chat-recipient input) {
   border: 1px solid rgb(255 255 255 / 70%);
   background: var(--chat-read);
   color: var(--chat-ink);
@@ -242,7 +242,7 @@ body.chat-typing #game > .social-window[data-dock='open'] {
 #game > .social-window[data-dock] .chat-channel-settings { flex-basis: 100%; padding: 4px 0 0; border: 0; background: transparent; color: var(--chat-ink); }
 #game > .social-window[data-dock] .chat-channel-settings.hidden { display: none; }
 
-/* Swipeable rails (tabs, emotes) with the dark › hint; the row is clipped before the hint, never faded. */
+/* Swipeable rail (tabs) with the dark › hint; the row is clipped before the hint, never faded. */
 #game > .social-window[data-dock] .chat-rail { position: relative; flex: none; }
 #game > .social-window[data-dock] .chat-rail > :first-child {
   margin-right: 38px;
@@ -432,69 +432,13 @@ body.chat-typing #game > .social-window[data-dock='open'] {
 #game > .social-window[data-dock] .chat-line .voice-action { min-height: 28px; border-radius: 14px; }
 #game > .social-window[data-dock] .chat-empty { align-self: center; padding: 4px 12px; border-radius: 12px; background: var(--chat-read); color: var(--chat-sub); font-size: 13px; }
 
-/* Result line and whisper target: small plates above the emotes. */
+/* Result line and whisper target: small plates above the compose row. */
 #game > .social-window[data-dock] .chat-status { align-self: center; max-width: 100%; margin: 0; padding: 2px 10px; border-radius: 12px; background: var(--chat-read); color: var(--chat-ink); font: 500 12px var(--glass-font); }
 #game > .social-window[data-dock] .chat-status:is(:empty, .chat-status-quiet) { display: none; }
 #game > .social-window[data-dock] .chat-recipient { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; }
 #game > .social-window[data-dock] .chat-recipient.hidden { display: none; }
 #game > .social-window[data-dock] .chat-recipient > span { padding: 4px 10px; border-radius: 14px; background: var(--chat-read); color: var(--chat-ink); font: 700 13px var(--glass-font); }
 #game > .social-window[data-dock] .chat-recipient input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 18px; font: 15px var(--glass-font); }
-
-/* RO emotes: one swipeable row, sit first at double width. The picker's own head and notice are not shown here. */
-#game > .social-window[data-dock] .chat-emote-track { display: flex; gap: 5px; height: 44px; }
-#game > .social-window[data-dock] .chat-sit {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 85px;
-  height: 44px;
-  padding: 0;
-  border-color: rgb(255 255 255 / 70%);
-  border-radius: 12px;
-  background: var(--chat-read-soft);
-  box-shadow: none;
-  font: 700 13px var(--glass-font);
-  cursor: pointer;
-}
-#game > .social-window[data-dock] .chat-sit span { font: 18px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; }
-/* Two ids outrank chat-emotes.css `.emotion-palette.hidden`, so the row stays after a send closes the picker. */
-#game > .social-window[data-dock] #emotionPalette {
-  display: flex !important;
-  flex: none;
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: transparent !important;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-#game > .social-window[data-dock] #emotionPalette :is(.emote-head, .emote-notice) { display: none; }
-#game > .social-window[data-dock] #emotionPalette .emote-grid { display: flex; gap: 5px; }
-#game > .social-window[data-dock] #emotionPalette .emote-grid button {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px !important;
-  min-width: 40px;
-  height: 44px !important;
-  min-height: 44px;
-  padding: 0 !important;
-  border: 1px solid rgb(255 255 255 / 70%) !important;
-  border-radius: 12px !important;
-  background: var(--chat-read-soft) !important;
-  box-shadow: none !important;
-  color: var(--chat-ink) !important;
-}
-#game > .social-window[data-dock] #emotionPalette .emote-grid button span { font: 20px/1 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; }
-#game > .social-window[data-dock] #emotionPalette .emote-grid button small { display: none; }
-#game > .social-window[data-dock] #emotionPalette .emote-grid button:disabled { opacity: 1; filter: grayscale(1); }
-#game > .social-window[data-dock] #emotionPalette .emote-grid button:disabled span { opacity: .55; }
-#game > .social-window[data-dock] #emojiPalette { margin: 0; }
 
 /* Compose row like LINE. */
 #game > .social-window[data-dock] .chat-compose {
@@ -505,7 +449,6 @@ body.chat-typing #game > .social-window[data-dock='open'] {
   border: 0;
   background: transparent;
 }
-#game > .social-window[data-dock] .chat-compose .emotion-toggle { display: none; }
 #game > .social-window[data-dock] .chat-send-channel {
   position: relative;
   display: inline-flex;
@@ -558,18 +501,22 @@ body.chat-typing #game > .social-window[data-dock='open'] {
 #game > .social-window[data-dock] #chatInput::placeholder { color: var(--chat-sub); opacity: 1; }
 #game > .social-window[data-dock] .chat-byte-count { flex: none; padding-right: 2px; color: var(--chat-sub); font: 500 11px var(--glass-font); }
 #game > .social-window[data-dock] .chat-field:has(#chatInput:placeholder-shown) .chat-byte-count { display: none; }
-#game > .social-window[data-dock] .chat-compose .emoji-toggle {
+/* G8L-211 chat p2: one key for RO emotes, actions and text emoji (sticker + smile, mock chat-glass-r3.html); blue while its pad is up. */
+#game > .social-window[data-dock] .chat-compose .emotion-toggle {
+  display: grid;
   flex: none;
-  width: 32px;
-  min-width: 32px;
-  height: 32px !important;
-  padding: 0;
-  border: 0;
+  place-items: center;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 !important;
   border-radius: 50% !important;
-  background: none;
-  box-shadow: none;
-  font: 20px/1 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+  color: var(--chat-ink);
 }
+#game > .social-window[data-dock] .chat-compose .emotion-toggle svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#game > .social-window[data-dock] .chat-compose .emotion-toggle.active { border-color: rgb(255 255 255 / 45%); background: var(--chat-blue); color: #fff; }
+#game > .social-window[data-dock] .chat-compose .emotion-toggle:disabled svg { opacity: .45; }
 /* Mic while the field is empty, send once there is text (LINE). Both keep their text for assistive tech. */
 #game > .social-window[data-dock] .chat-compose :is(#voiceRecord, #chatSend) {
   display: grid;
@@ -606,18 +553,26 @@ body.chat-typing #game > .social-window[data-dock='open'] {
 #game > .social-window[data-dock] .chat-compose:has(#chatInput:placeholder-shown) #chatSend,
 #game > .social-window[data-dock] .chat-compose:not(:has(#chatInput:placeholder-shown)) #voiceRecord:not(.recording) { display: none; }
 
-/* Keyboard up: the emote row folds away so the messages keep their height (mock state kb). */
-body.chat-typing #game > .social-window[data-dock] .chat-emote-rail { display: none; }
+/* The emote pad is up in the keyboard's place (chat-emotes.css): the sheet rests 6px above it, the messages give up height. */
+body.chat-pad-open #game > .social-window[data-dock='open'] {
+  bottom: calc(var(--chat-pad-h, 300px) + 6px);
+  max-height: min(60dvh, calc(100dvh - var(--chat-pad-h, 300px) - 6px - var(--chat-dock-top, 0px)));
+}
+/* Odin eye full screen (odin-eye.css html.odin-fs, the eye's window is fixed at z-index 39): the chat key, the sheet and
+   the pad stay above it (user 12/06), the key at the bottom left clear of the minimap (top left) and the bar (top right). */
+html.odin-fs #game > :is(#chatDockToggle, .social-window[data-dock], #chatPad) { z-index: 41; }
+html.odin-fs .chat-dock-toggle { bottom: calc(12px + env(safe-area-inset-bottom)); }
+html.odin-fs #game > .social-window[data-dock='open'] { bottom: calc(6px + env(safe-area-inset-bottom)); }
+html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: calc(var(--chat-pad-h, 300px) + 6px); }
 
 /* On short layout viewports, remove vertical chrome spacing rather than hide controls or scroll the
    whole dock. Fixed rows keep their content/touch sizes; only the message feed gives up its height. */
 @media (max-height: 400px) {
   #game > .social-window[data-dock='open'] > :is(.titlebar, .chat-channels, .chat-toolbar, .chat-compose, .chat-status) { padding-block: 0; }
   #game > .social-window[data-dock='open'] .chat-feed { margin-block: 0; padding-block: 0; }
-  /* The card's own spacing and the emote row (as with the keyboard up) give way first; tabs and the field stay. */
+  /* The card's own spacing and the grab bar give way first; tabs and the field stay. */
   #game > .social-window[data-dock='open'] { gap: 4px; padding-block: 4px; }
-  #game > .social-window[data-dock='open'] > .titlebar::before,
-  #game > .social-window[data-dock='open'] .chat-emote-rail { display: none; }
+  #game > .social-window[data-dock='open'] > .titlebar::before { display: none; }
 }
 
 @media (min-width: 721px) {

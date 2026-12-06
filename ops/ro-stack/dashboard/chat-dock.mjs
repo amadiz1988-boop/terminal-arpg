@@ -13,10 +13,10 @@ function readOpen(storage) {
   try { return JSON.parse(storage?.getItem(KEY) ?? 'null')?.open === true; } catch { return false; }
 }
 
-const SOON = { chatRoomOpen: '聊天室下一期開放', chatSit: '坐下要等遊戲伺服器更新後開放' };
+const SOON = { chatRoomOpen: '聊天室下一期開放' };
 
-// Dock chrome from mock/chat-glass.html (G8L-211 chat p1 R2): swipe hints on the tab and emote rows, the byte count
-// in the field, the voice play key, and the two placeholders (chat room, sit) that tell the player they come later.
+// Dock chrome from mock/chat-glass.html (G8L-211 chat p1 R2): swipe hints on the tab row, the byte count in the field,
+// the voice play key, and the chat room placeholder that tells the player it comes later.
 function mountDockChrome({ doc, win, dock, feed }) {
   const status = doc.getElementById('chatStatus');
   // The mock has no standing status row: the confirmations, the channel hints (chat-channels.js chatChannelHint) and the first-load note
@@ -150,6 +150,9 @@ export function mountChatDock({ doc = document, win = window, storage = win.loca
     const offset = view?.offsetTop ?? 0;
     const lost = Math.max(0, win.innerHeight - height - offset);
     dock.style.setProperty('--chat-dock-kb', `${lost}px`);
+    // The emote pad (chat-emotes.mjs) takes the keyboard's place at the keyboard's own height (LINE), so switching
+    // between them does not move the sheet; until a keyboard has been seen the CSS default holds.
+    if (lost > 120) doc.documentElement.style.setProperty('--chat-pad-h', `${Math.round(lost)}px`);
     dock.style.setProperty('--chat-dock-view-height', `${height}px`);
     dock.style.setProperty('--chat-dock-top', `${Math.max(0, (topBar?.getBoundingClientRect().bottom ?? 0) - offset)}px`);
     // Keyboard up (LINE / IG): the sheet keeps its top edge and the feed gives up height, so the game above stays in

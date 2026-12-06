@@ -4434,17 +4434,15 @@ function socialNode(entry) {
     const duration = document.createElement('small');
     duration.textContent = `${Math.max(1, Math.round(Number(entry.durationMs) / 1000))} 秒`;
     message.append(audio, duration);
-  } else if (entry.type === 'emotion') {
-    // G8L-239: chat-emotes.mjs owns the emote catalog.
-    message.textContent = window.ChatEmotes?.text(entry) ?? entry.message;
   } else {
     message.textContent = entry.message;
   }
   row.append(time, badge, sender, message);
   return row;
 }
+// G8L-211 chat p2 (user 12/06, anti-flood): RO emotes and actions show only above the character's head, never as chat lines.
 function isInternalChatEvent(entry) {
-  return (
+  return entry?.type === 'emotion' || (
     entry?.type === 'chat' &&
     /^@web_[a-z0-9_]+(?:\s.*)?$/iu.test(String(entry.message ?? '').trim())
   );

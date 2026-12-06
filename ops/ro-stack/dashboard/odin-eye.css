@@ -146,10 +146,19 @@
 #game .combat-window > .odin-fs-bar > .odin-fs-close > i { background-color: rgb(96 30 38 / 72%); }
 /* 沉浸模式 on (odin-fullscreen.mjs direct): the disc turns gold, a lit lamp; off is the bar's plain glass. */
 #game .combat-window > .odin-fs-bar > .odin-fs-immersive[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }
-/* It is the bar's sixth button in portrait: beside the minimap (game-glass.css .odin-minimap: 6 + 128 px, 6 px clear) and the bar's 4 px, six 44 px
-   buttons need 408 px. On a narrower screen the buttons close up by the same amount each; their 32 px discs never touch (360 px: 2 px between). */
-#game .combat-window > .odin-fs-bar[data-mode="portrait"] > button + button { margin-left: min(0px, calc((100vw - 408px) / 5)); }
+/* Portrait, open (R4b): seven buttons (five, 收納, close) share the room beside the minimap (game-glass.css .odin-minimap: 6 + 128 px, 6 px clear)
+   and the bar's 4 px: 100vw - 144 px. Each takes a seventh, at most 44 px; its disc at most 32 px and 2 px short of the slot, so discs never touch
+   (360 px: 30.9 px slots, 28.9 px discs; 390 px: 32 px discs). Folded, the two left keep the full 44 / 32 px. */
+#game .combat-window > .odin-fs-bar[data-mode="portrait"]:not(.is-folded) > button { width: min(44px, calc((100vw - 144px) / 7)); }
+#game .combat-window > .odin-fs-bar[data-mode="portrait"]:not(.is-folded) > button > i { width: min(32px, calc((100vw - 144px) / 7 - 2px)); height: min(32px, calc((100vw - 144px) / 7 - 2px)); margin: 6px auto; }
 .odin-fs-bar svg { width: 18px; height: 18px; }
+/* 收納 (12/06 R4b, odin-fullscreen.mjs fold): folded, the five before the chevron slide right into it (200 ms) and take no room; only ‹ and ✕ stay.
+   The chevron points right while open (press folds) and turns left once folded. The full-screen chat key is the dock's, not the bar's (chat-dock.css). */
+html.odin-fs #game .combat-window > .odin-fs-bar > :is(.odin-fs-eye, .odin-fs-immersive, .odin-fs-rec, .odin-fs-photo, .odin-fs-wide, .odin-fs-tall) { transition: width 200ms ease, margin 200ms ease, opacity 250ms ease, transform 200ms ease; }
+#game .combat-window > .odin-fs-bar.is-folded > :is(.odin-fs-eye, .odin-fs-immersive, .odin-fs-rec, .odin-fs-photo, .odin-fs-wide, .odin-fs-tall) { width: 0 !important; margin-left: 0 !important; opacity: 0; transform: translateX(44px); overflow: hidden; pointer-events: none; }
+.odin-fs-fold svg { transition: transform 200ms ease; }
+.odin-fs-bar.is-folded .odin-fs-fold svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { #game .combat-window > .odin-fs-bar > button, .odin-fs-fold svg { transition: none !important; } }
 /* 隱藏介面 (12/06, odin-fullscreen.mjs hide/peek): open eye = shown, struck through = hidden. Hidden (html.odin-fs-bare) the bar's buttons and the
    minimap fade out and let touches through to the game; the eye a tap shows (.is-peek) fades back in, alone. */
 .odin-fs-eye:not([aria-pressed="true"]) .odin-fs-shut { display: none; }

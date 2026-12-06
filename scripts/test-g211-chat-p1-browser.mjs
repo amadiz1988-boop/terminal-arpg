@@ -2,9 +2,11 @@
 // 1. roBrowserLegacy ChatBox.js:1390,1417-1419,1446-1455: new lines scroll only a reader who was at the bottom.
 // 2. Keyboard like LINE / IG (READY 12/06): the sheet keeps its top and the messages shrink (at least 112px stay),
 //    the latest line and the typed text stay visible, never a full-window input; closing restores the bar anchor.
-// 3. Inline emoji picker: inserts at the caret without taking focus; only sendable symbols are offered.
+// 3. Text emoji (the pad's 文字表情 tab): inserts at the caret, the keyboard stays down; 4-byte emoji open (R4c).
 // 4. Liquid glass readability (user 12/06): every text in the chat composites to >=4.5:1 over white, black and
 //    saturated backdrops, i.e. no text relies on the art behind the glass.
+// 5. G8L-211 chat p2 (R4, mock g211-chat-p1/mock/chat-glass-r3.html): the emote / action pad takes the keyboard's
+//    place, icon-only tabs, hunting hides actions, a tap dims the pad under a ring and never adds a chat line.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createDashboardFixture} from './lib/dashboard-browser-fixture.mjs';
@@ -21,7 +23,7 @@ async function openPhone(browser, url) {
   });
   await page.goto(url, {waitUntil: 'load'});
   await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
-  await page.waitForFunction(() => window.GhostIslandChatUnread && document.getElementById('chatDock').dataset.dock && window.ChatEmotes?.emoji);
+  await page.waitForFunction(() => window.GhostIslandChatUnread && document.getElementById('chatDock').dataset.dock && window.ChatEmotes?.picker);
   await page.click('#chatDockToggle');
   await page.evaluate(() => {
     const now = Date.now();
@@ -89,20 +91,20 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
       assert.equal((await feedState(page)).top, 0, 'not pulled to the bottom');
       await page.context().close();
     }
-    // 3. Emoji picker.
+    // 3. Text emoji from the pad.
     {
       const page = await openPhone(fixture.browser, url);
-      await page.click('#emojiToggle');
-      const offered = await page.evaluate(() => [...document.querySelectorAll('#emojiPalette [data-emoji]')].map(b => b.dataset.emoji));
-      assert.ok(offered.length >= 20, 'emoji offered');
-      assert.ok(offered.every(e => !/[\u{10000}-\u{10FFFF}]/u.test(e)), 'only symbols the server accepts now');
-      assert.equal(await page.getAttribute('#emojiToggle', 'aria-expanded'), 'true');
-      await page.focus('#chatInput');
       await page.evaluate(() => { const i = document.getElementById('chatInput'); i.value = 'ab'; i.setSelectionRange(1, 1); });
-      await page.click('#emojiPalette [data-emoji="❤️"]');
-      assert.deepEqual(await page.evaluate(() => [document.getElementById('chatInput').value, document.activeElement.id]), ['a❤️b', 'chatInput'], 'inserted at the caret, focus kept');
-      assert.equal(await page.evaluate(() => window.ChatEmotes.textRefusal('好 😄')), 'CHAT_EMOJI_NOT_OPEN', 'send path checks the same rule');
-      await page.keyboard.press('Escape');
+      await page.click('#emotionToggle');
+      assert.equal(await page.getAttribute('#emotionToggle', 'aria-expanded'), 'true');
+      await page.click('#chatPad [data-pad-tab="text"]');
+      const offered = await page.evaluate(() => [...document.querySelectorAll('#emojiPalette [data-emoji]')].map(b => b.dataset.emoji));
+      assert.equal(offered.length, 32, 'the 32 of the approved mock');
+      assert.ok(['😀', '🎉'].every(e => offered.includes(e)), '4-byte emoji offered');
+      await page.click('#emojiPalette [data-emoji="🎉"]');
+      assert.deepEqual(await page.evaluate(() => [document.getElementById('chatInput').value, document.activeElement.id]), ['a🎉b', 'emotionToggle'],
+        'inserted at the caret, the keyboard stays down');
+      assert.equal(await page.evaluate(() => window.ChatEmotes.textRefusal('好 😀🎉🐉')), null, 'send path checks the same rule');
       await page.context().close();
     }
     // 4. Every text in the open chat stays >= 4.5:1 whatever is behind the glass.
@@ -114,13 +116,16 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
         {at: Date.now(), type: 'chat', channel: 'public', sender: '我', own: true, message: '我自己的話'},
         {at: Date.now(), type: 'emotion', channel: 'public', sender: '阿明', emotionId: 21, message: '稱讚'},
       ]));
-      await page.click('#emojiToggle');
+      assert.equal(await page.evaluate(() => document.getElementById('chatFeed').textContent.includes('稱讚')), false, 'an emote is never a chat line');
+      await page.click('#emotionToggle');
+      await page.click('#chatPad [data-pad-tab="text"]');
       const worst = await page.evaluate(() => {
         const parse = c => { const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] ?? 1]; };
         const lin = c => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
         const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
         const over = (top, under) => { const a = top[3]; return [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a)).concat(1); };
-        const dock = document.getElementById('chatDock'), out = [];
+        const out = [];
+        for (const dock of [document.getElementById('chatDock'), document.getElementById('chatPad')]) {
         const walker = document.createTreeWalker(dock, NodeFilter.SHOW_TEXT);
         for (let n; (n = walker.nextNode());) {
           const el = n.parentElement;
@@ -135,6 +140,7 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
             out.push({text: n.textContent.trim().slice(0, 10), backdrop: backdrop.join(','), ratio: (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05)});
           }
         }
+        }
         return out.sort((a, b) => a.ratio - b.ratio).slice(0, 5);
       });
       console.log('chat p1 worst composited contrast', JSON.stringify(worst));
@@ -142,7 +148,7 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
       await page.context().close();
     }
     // 5. R2 layout = the approved mock (g211-chat-p1/mock/chat-glass.html): one header row, settings behind the title,
-    //    channel chip in the compose row, bubbles, one emote row with sit first, mic <-> send, byte count, quiet hints.
+    //    channel chip in the compose row, bubbles, mic <-> send, byte count, quiet hints; R4 tab order 全部 → 全服.
     {
       const page = await openPhone(fixture.browser, url);
       const box = sel => rect(page, sel);
@@ -187,17 +193,15 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
       assert.ok(rows[3].right < 10 && rows[3].left > 60 && rows[3].bg === 'rgb(31, 84, 143)', `mine: right on blue ${JSON.stringify(rows[3])}`);
       await page.click('#chatFeed .chat-line.voice .chat-voice-play');
       assert.match(await page.evaluate(() => window.__played), /\/api\/social\/voice\/v-1$/, 'voice: the play key plays the line');
-      // One emote row, sit first; mic while empty, send and the byte count once typed.
+      // Mic while empty, send and the byte count once typed; no emote row any more (R4: one pad key).
       await page.evaluate(() => document.activeElement?.blur());
       await page.waitForFunction(() => !document.body.classList.contains('chat-typing'));
-      const emotes = await page.evaluate(() => [document.getElementById('chatSit'), ...document.querySelectorAll('#emotionPalette [data-emotion-id]')].map(b => b.getBoundingClientRect()).map(r => [r.top, r.left]));
-      assert.ok(emotes.length > 20 && emotes.every(([top]) => top === emotes[0][0]) && emotes[0][1] < emotes[1][1], 'emotes: one row, sit first');
+      assert.equal(await page.evaluate(() => document.querySelector('.chat-emote-rail, #chatSit, #emojiToggle')), null, 'old emote row gone');
       assert.deepEqual([await shown('#voiceRecord'), await shown('#chatSend'), await shown('#chatByteCount')], [true, false, false], 'empty field: mic');
       // The static page has no server, so the channel switch above closed the field again (fail-closed readiness).
       await page.evaluate(() => { for (const id of ['chatInput', 'chatSend', 'voiceRecord']) document.getElementById(id).disabled = false; });
       await page.fill('#chatInput', '你好');
       assert.deepEqual([await shown('#voiceRecord'), await shown('#chatSend'), await page.textContent('#chatByteCount')], [false, true, '6/80'], 'typed: send and UTF-8 bytes');
-      assert.equal(await shown('.chat-emote-rail'), false, 'typing folds the emote row');
       // Quiet hints: the channel hint is not a standing row, a refusal is shown.
       await page.evaluate(() => { document.getElementById('chatStatus').textContent = chatChannelHint('public'); });
       assert.equal(await shown('#chatStatus'), false, 'channel hint is quiet');
@@ -211,15 +215,57 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
       await page.waitForFunction(() => document.getElementById('chatChannels').scrollLeft > 0);
       await page.evaluate(() => { const row = document.getElementById('chatChannels'); row.scrollLeft = row.scrollWidth; });
       await page.waitForFunction(() => document.querySelector('#chatChannels + .chat-rail-more').hidden);
-      // The permanent emote row follows the same readiness as the rest of the chat (fail closed until proven).
-      const emoteDisabled = () => page.evaluate(() => [...document.querySelectorAll('#emotionPalette [data-emotion-id]')].every(b => b.disabled));
-      assert.equal(await emoteDisabled(), true, 'no server: emotes closed');
+      // R4 tab order: 全部, 全服, 一般, ...
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#chatChannels [data-chat-channel]')].slice(0, 3).map(b => b.dataset.chatChannel)),
+        ['all', 'global', 'public']);
+      // The pad follows the same readiness as the rest of the chat (fail closed until proven).
+      const padDisabled = () => page.evaluate(() => [...document.querySelectorAll('#chatPad [data-pad-item]')].every(b => b.disabled));
+      await page.evaluate(() => { document.getElementById('emotionToggle').disabled = false; });
+      await page.focus('#chatInput');
+      await page.click('#emotionToggle');
+      assert.equal(await padDisabled(), true, 'no server: emotes closed');
+      // The pad takes the keyboard's place: field blurred, full width at the bottom, the dock resting above it.
+      const pad = await rect(page, '#chatPad'), dock = await rect(page, '#chatDock');
+      assert.notEqual(await page.evaluate(() => document.activeElement.id), 'chatInput');
+      assert.ok(Math.abs(pad.bottom - PHONE.h) < 1 && pad.height >= 250, `pad at the keyboard place ${JSON.stringify(pad)}`);
+      assert.ok(dock.bottom <= pad.top + 1, 'dock above the pad');
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#chatPad [data-pad-tab]')].map(t => [t.getAttribute('aria-label'), t.textContent.trim(), !!t.querySelector('svg')])),
+        [['常用', '', true], ['RO 表情', '', true], ['動作', '', true], ['文字表情', '', true]], 'icon-only tabs');
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#emotionPalette [data-pad-item]').length), 64);
       await page.evaluate(() => {
-        authenticated = true; currentCharacterName = '我';
+        authenticated = true; currentCharacterName = '我'; lastState = {...(lastState ?? {}), character: {...(lastState?.character ?? {}), charId: 150105}}; // the command scope's owner
+        gameEntryBootstrap = {...(gameEntryBootstrap ?? {}), character: {accountId: 2000163, charId: 150105}}; // the command recovery owner
         chatCapabilities = {publicText: {outbound: true, inbound: true, reason: null}, emotion: {outbound: true, inbound: true, reason: null}};
         applyChatReadiness(true);
+        window.ChatEmotes.picker.refresh();
       });
-      assert.equal(await emoteDisabled(), false, 'emotion capability proven: emotes open without opening a picker');
+      assert.equal(await padDisabled(), false, 'emotion capability proven: the pad opens');
+      // Hunting (title 掛機中) hides the action tab.
+      await page.click('#chatPad [data-pad-tab="action"]');
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#chatPad .chat-pad-action [data-pad-item]').length), 5);
+      await page.evaluate(() => { document.getElementById('status').textContent = '掛機中'; });
+      await page.waitForFunction(() => document.querySelector('#chatPad [data-pad-tab="action"]').hidden);
+      assert.equal(await shown('#chatPad .chat-pad-action'), false);
+      await page.evaluate(() => { document.getElementById('status').textContent = '待機中'; });
+      await page.waitForFunction(() => !document.querySelector('#chatPad [data-pad-tab="action"]').hidden);
+      // A tap: one POST, the pad dims under the ring, no chat line.
+      const posts = [];
+      await page.route('**/api/social', route => { const body = JSON.parse(route.request().postData()); posts.push(body);
+        route.fulfill({status: 202, contentType: 'application/json', body: JSON.stringify({commandId: body.commandId, status: 'QUEUED'})}); });
+      const lines = await page.evaluate(() => document.querySelectorAll('#chatFeed .chat-line').length);
+      await page.click('#chatPad [data-pad-tab="emo"]');
+      await page.click('#emotionPalette [data-pad-item="e:3"]');
+      await page.waitForFunction(() => document.getElementById('chatPad').classList.contains('cooling'));
+      assert.equal(await shown('#chatPad .chat-pad-cool'), true, 'ring shown');
+      assert.equal(await padDisabled(), true, 'cooling: keys closed');
+      await page.waitForFunction(() => !document.getElementById('chatPad').classList.contains('cooling'), null, {timeout: 5000});
+      assert.equal(posts.length, 1, 'one POST; status: ' + await page.textContent('#chatStatus'));
+      assert.equal(posts[0].emotionId, 3);
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#chatFeed .chat-line').length), lines, 'no chat line for an emote');
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#chatPad .chat-pad-recent [data-pad-item]')].map(b => b.dataset.padItem)), ['e:3'], '常用 remembers');
+      // Full screen: the chat key stays above the odin bar layer.
+      await page.evaluate(() => document.documentElement.classList.add('odin-fs'));
+      assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('chatDockToggle')).zIndex), '41');
       await page.click('#chatRoomOpen', {force: true}); // aria-disabled: still tappable, it explains itself
       assert.equal(await page.textContent('#chatStatus'), '聊天室下一期開放', 'chat room placeholder says it comes later');
       await page.context().close();
