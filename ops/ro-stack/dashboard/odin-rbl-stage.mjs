@@ -476,7 +476,8 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (BGM.audio.volume !== level) BGM.audio.volume = level;
     if (BGM.audio.muted !== (level === 0)) BGM.audio.muted = level === 0; // 0 is silence, not a whisper
   }
-  const sounds = () => want && !music.lobbyOwns?.(map); // the original is the eye's music, except on a map the lobby's own list owns
+  // the original is the eye's music, except on a map the lobby's own list owns; muted (volume 0) it is not even loaded (bgm-loop; BGM.js:111 with Preferences.BGM.play off)
+  const sounds = () => want && !music.lobbyOwns?.(map) && (Number(music.volume()) || 0) > 0;
   function musicPlayback() {
     if (!musicSet) return;
     musicVolume();
@@ -706,7 +707,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.
     syncVolume() {
       SoundManager.volume = Math.max(0, Math.min(1, Number(volume()) || 0));
-      if (musicSet && want) musicVolume();
+      if (musicSet && want) musicPlayback(); // bgm-loop: unmuting loads the track, muting stops it
     },
     // The eye shows (true) or no longer shows (false: closed, paused, tab hidden) Legacy's screen: the original BGM and the lobby's music take turns.
     music(on) {

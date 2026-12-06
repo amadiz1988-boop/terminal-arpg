@@ -14,6 +14,11 @@ $scriptPath=Join-Path $PSScriptRoot 'dashboard.mjs'
 $servicePath=$PSCommandPath
 $origin="http://127.0.0.1:$Port"
 $env:RO_DASHBOARD_PORT=[string]$Port
+# G8L-211 net-fixes: the production instance (its port = WebRelayListen's port) also listens on the WireGuard address for the
+# Tokyo relay, replacing netsh portproxy. Other ports (tests) never take it. Listener checks below admit that address too.
+$relayListen=$null;$relayPeer=$null
+try{$relayConfig=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1');if([string]$relayConfig.WebRelayListen -match '^(\d{1,3}(?:\.\d{1,3}){3}):(\d+)$' -and [int]$Matches[2] -eq $Port -and $Matches[1] -ne '0.0.0.0'){$relayListen=$Matches[1];$relayPeer=[string]$relayConfig.WebRelayPeer}}catch{}
+$listenAllowed=@('127.0.0.1','::1')+@($relayListen|Where-Object{$_})
 $auditPath=Join-Path $runtime 'lifecycle-audit.log'
 function Write-Audit([string]$event,[string]$detail){
   try{
@@ -112,7 +117,7 @@ if($Action -eq 'health'){
   try{
     $state=Invoke-RestMethod "$origin/api/internal/health" -TimeoutSec 3
     $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop)
-    $loopbackOnly=$listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0
+    $loopbackOnly=$listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin $listenAllowed}).Count -eq 0
     if($loopbackOnly -and $state.services.database -and $state.services.login -and $state.services.character -and $state.services.map){Write-Host 'DASHBOARD_HEALTHY';exit 0}
   }catch{}
   Write-Host 'DASHBOARD_UNHEALTHY'
@@ -123,7 +128,7 @@ if($Action -eq 'probe'){
   try{
     $state=Invoke-RestMethod "$origin/api/internal/probe" -TimeoutSec 3
     $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop)
-    $loopbackOnly=$listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0
+    $loopbackOnly=$listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin $listenAllowed}).Count -eq 0
     if($loopbackOnly -and $state.ok){Write-Host 'DASHBOARD_PROBE_HEALTHY';exit 0}
   }catch{}
   Write-Host 'DASHBOARD_PROBE_UNHEALTHY'
@@ -187,6 +192,8 @@ if($stackConfig.PersistentAgentEventPort){$env:PERSISTENT_AGENT_EVENT_PORT=[stri
 # G8L-211 move direct: Web sends MOVE only after the hub answers CAPS MOVE (Native on first); off keeps explore_move on the DB path.
 $env:PERSISTENT_AGENT_MOVE_DIRECT=if($stackConfig.WebMoveDirectEnabled){'1'}else{'0'}
 $env:RO_DASHBOARD_HOST='127.0.0.1'
+$previousRelayHost=$env:RO_DASHBOARD_RELAY_HOST;$previousRelayPeer=$env:RO_DASHBOARD_RELAY_PEER
+if($relayListen){$env:RO_DASHBOARD_RELAY_HOST=$relayListen;$env:RO_DASHBOARD_RELAY_PEER=$relayPeer}else{Remove-Item Env:RO_DASHBOARD_RELAY_HOST,Env:RO_DASHBOARD_RELAY_PEER -ErrorAction SilentlyContinue}
 $env:GACHA_TRANSACTIONS_ENABLED='true'
 $oauthKeys=@('GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI','DISCORD_CLIENT_ID','DISCORD_CLIENT_SECRET','DISCORD_REDIRECT_URI')
 $previousOAuth=@{};foreach($key in $oauthKeys){$previousOAuth[$key]=[Environment]::GetEnvironmentVariable($key,'Process')}
@@ -215,6 +222,8 @@ try{
   if($null -eq $previousAuctionRoot){Remove-Item Env:G8L_AUCTION_ASSET_ROOT -ErrorAction SilentlyContinue}else{$env:G8L_AUCTION_ASSET_ROOT=$previousAuctionRoot}
   foreach($key in $oauthKeys){if($null -eq $previousOAuth[$key]){Remove-Item -LiteralPath ('Env:'+$key) -ErrorAction SilentlyContinue}else{[Environment]::SetEnvironmentVariable($key,$previousOAuth[$key],'Process')}}
   $env:RO_DASHBOARD_HOST=$previousHost
+  if($null -eq $previousRelayHost){Remove-Item Env:RO_DASHBOARD_RELAY_HOST -ErrorAction SilentlyContinue}else{$env:RO_DASHBOARD_RELAY_HOST=$previousRelayHost}
+  if($null -eq $previousRelayPeer){Remove-Item Env:RO_DASHBOARD_RELAY_PEER -ErrorAction SilentlyContinue}else{$env:RO_DASHBOARD_RELAY_PEER=$previousRelayPeer}
   if($null -eq $previousNativeSupplyPolicy){Remove-Item Env:PA_NATIVE_SUPPLY_POLICY_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_NATIVE_SUPPLY_POLICY_ENABLED=$previousNativeSupplyPolicy}
   if($null -eq $previousHuntSafety){Remove-Item Env:PA_HUNT_SAFETY_V1_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_HUNT_SAFETY_V1_ENABLED=$previousHuntSafety}
   if($null -eq $previousM1AcceptanceFixture){Remove-Item Env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=$previousM1AcceptanceFixture}
@@ -308,7 +317,7 @@ do{try{
   $process=Get-DashboardProcess
   $null=Invoke-RestMethod "$origin/api/health" -TimeoutSec 2
   $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop)
-  if($process -and $listeners.Count -gt 0 -and @($listeners|Where-Object{$_.OwningProcess -ne $process.Id -or $_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0){Write-Audit 'start' "pid=$($process.Id)";Write-Host "Dashboard started: $origin/";exit 0}
+  if($process -and $listeners.Count -gt 0 -and @($listeners|Where-Object{$_.OwningProcess -ne $process.Id -or $_.LocalAddress -notin $listenAllowed}).Count -eq 0){Write-Audit 'start' "pid=$($process.Id)";Write-Host "Dashboard started: $origin/";exit 0}
 }catch{Start-Sleep -Milliseconds 250}}while((Get-Date)-lt$deadline)
 Write-Audit 'start_failed' 'reason=health_timeout'
 throw "Dashboard startup timed out. See $runtime"

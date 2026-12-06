@@ -1165,6 +1165,7 @@ function requestMetricsSummary() {
 function eventLoopLagSummary({ reset = false } = {}) {
   const summary = {
     meanMs: Number(eventLoopDelay.mean) / 1e6 || 0,
+    p50Ms: Number(eventLoopDelay.percentile(50)) / 1e6 || 0,
     maxMs: Number(eventLoopDelay.max) / 1e6 || 0,
     p95Ms: Number(eventLoopDelay.percentile(95)) / 1e6 || 0,
     p99Ms: Number(eventLoopDelay.percentile(99)) / 1e6 || 0,
@@ -8490,6 +8491,8 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    // net-fixes (explore-release R1c): the page's ping (log-ping.js) measures the network only; it is answered first, ahead of Access, OAuth and the session lookup.
+    if (url.pathname === '/api/probe') return json(response, 200, { ok: true });
     // Only a request carrying a Cloudflare Access assertion pays for verifying it.
     const accessAssertion = request.headers['cf-access-jwt-assertion'];
     if (accessAssertion !== undefined) await adminAuth.resolve(request, accessAssertion);
@@ -8643,8 +8646,6 @@ async function handleDashboardRequest(request, response) {
         },
       );
     }
-    if (url.pathname === '/api/probe')
-      return json(response, 200, { ok: true });
     if (url.pathname === '/api/health')
       return json(response, 200, { ok: (await publicWorldHealth()).online });
     if (url.pathname === '/api/ro-assets' && request.method === 'GET') {
@@ -10260,7 +10261,8 @@ async function shutdownDashboard() {
   if (dashboardShuttingDown) return;
   dashboardShuttingDown = true;
   dashboardServer.closeAllConnections?.();
-  await new Promise((resolve) => dashboardServer.close(() => resolve()));
+  relayServer?.closeAllConnections?.();
+  await Promise.all([dashboardServer, relayServer].filter(server => server?.listening).map(server => new Promise((resolve) => server.close(() => resolve()))));
   await auctionService.idle();
   await databasePool.close();
   process.exit(0);
@@ -10273,6 +10275,23 @@ try {
 const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
 process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
+// G8L-211 net-fixes: the Tokyo relay keeps idle upstream sockets 60 s; Node docs: keepAliveTimeout above the proxy's idle
+// timeout, headersTimeout above keepAliveTimeout. The same request handler also listens on the WireGuard address
+// (RO_DASHBOARD_RELAY_HOST, set by dashboard-service.ps1 for the production port) and replaces netsh portproxy.
+const dashboardKeepAlive = { keepAliveTimeout: 65_000, headersTimeout: 66_000 };
+Object.assign(dashboardServer, dashboardKeepAlive);
+const relayHost = String(process.env.RO_DASHBOARD_RELAY_HOST ?? '').trim();
+const relayServer = relayHost ? Object.assign(createServer(dashboardServer.listeners('request')[0]), dashboardKeepAlive) : null;
+// The WireGuard address can appear after boot, or still be held by the old portproxy: retry the bind, never exit.
+let relayListenError = '';
+relayServer?.on('error', (error) => {
+  if (relayServer.listening || dashboardShuttingDown) { console.warn('DASHBOARD_RELAY_ERROR ' + String(error?.code ?? error?.message).slice(0, 80)); return; }
+  if (error?.code !== relayListenError) console.warn(`DASHBOARD_RELAY_LISTEN_RETRY ${relayHost}:${port} ${error?.code}`);
+  relayListenError = error?.code;
+  setTimeout(() => { if (!dashboardShuttingDown) relayServer.listen(port, relayHost); }, 5000).unref();
+});
+relayServer?.on('listening', () => console.log(`RO multiplayer dashboard relay listener on http://${relayHost}:${port}`));
+relayServer?.listen(port, relayHost);
 // One bounded startup QUEUED scan after listen; later work is event-driven, never a timer.
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);

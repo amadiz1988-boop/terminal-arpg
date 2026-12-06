@@ -97,6 +97,7 @@
     "scripts/test-g211-odin-explore-mapchange.mjs",
     "scripts/test-g211-odin-explore-enter-only.mjs",
     "scripts/test-g211-odin-joystick-look.mjs",
+    "scripts/test-g211-odin-stick-feel.mjs",
     "scripts/test-g211-odin-camera-drag.mjs",
     "scripts/test-g211-hunt-bottom-reserve.mjs",
     "scripts/test-g211-odin-stored-open.mjs",
@@ -581,6 +582,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-g211-hub-bgm-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-bgm-loop-browser.mjs"
   ],
   [
     "node",
