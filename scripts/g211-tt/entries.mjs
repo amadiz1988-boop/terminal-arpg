@@ -16,6 +16,7 @@ import {createPlayerCommandCap} from '../../ops/ro-stack/item-action-admission.m
 import {databaseQueueFull} from '../../ops/ro-stack/dashboard-query-monitor.mjs';
 import {createItemActionAdmission, hasClientPath} from '../../ops/ro-stack/item-action-admission.mjs';
 import {readRepo, between, loadFunctions, functionSource} from '../lib/g211-tt/dashboard-slice.mjs';
+import {createMoveDirect} from '../../ops/ro-stack/persistent-agent/move-direct.mjs';
 
 const source = readRepo('ops/ro-stack/dashboard.mjs');
 const HttpError = vm.runInNewContext(between(source, 'class HttpError extends Error {', '\nconst serviceEntryAdmission') + '\nHttpError', {Error});
@@ -159,6 +160,7 @@ function viewSwitchEntry({db, native}) {
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     isKafraAction: () => false, isGachaAction: () => false, sql, databaseQueueFull, worldTree: {ownsAction: () => false},
     escapeSql: text => String(text).replaceAll("'", "''"), notifyPersistentAgentCommand() {}, sessionCapabilities: {read: forbidden},
+    moveDirect: createMoveDirect({enabled: false}), // G8L-211 move direct: the production default (switch off) keeps this row's DB path
     waitForCommandResult: native?.waitFor ?? forbidden, SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE,
   });
   vm.runInContext(['queueOwnershipCommand', 'buildAgentCommandInsertSql', 'ownershipCommandReadback', 'commandControllerStatus'].map(name => functionSource(source, name)).join('\n') + '\n' +
