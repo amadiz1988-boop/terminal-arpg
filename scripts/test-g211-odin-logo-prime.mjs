@@ -1,0 +1,135 @@
+// G8L-211 R1c-2（使用者 12/06）：記住開眼的人，角色地圖一知道就讓 Legacy 先建（舞台 prime，與彩虹橋過場同一條路），
+// logo 撐到地圖建好（上限 15 秒，逾時照舊進畫面）；沒記住開眼的人行為不變（logo 上限仍是 6 秒）。
+// 1. opening-preload.mjs hold：建圖中 progress().done＝false 並帶 cap 15000；沒在建圖時回原本的 state（同一個物件）。
+// 2. idle-splash.js（真 Chromium、Playwright 手動時鐘）：照 progress().cap 撐；沒有 cap 照舊 6 秒。
+// 3. app.js primeOdinMapEarly（真函式片段在 vm）：叫舞台 prime；舞台還在載或地圖還在建＝撐；建好、舞台失敗、地圖不在樹裡＝不撐。
+// 變異在記憶體內改原始碼，不寫檔進產品目錄。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test, { after, before } from 'node:test';
+import vm from 'node:vm';
+import { chromium } from 'playwright';
+
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
+const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
+const swapText = (source, from, to) => { assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return source.replace(from, () => to); };
+const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
+
+// ── 1. opening-preload hold ────────────────────────────────────────────────
+const preloadModule = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+async function preloadHold(source = read('opening-preload.mjs')) {
+  const { createOpeningPreload, HOLD_CAP_MS } = await preloadModule(source);
+  assert.equal(HOLD_CAP_MS, 15000, 'logo 最多撐 15 秒');
+  const preload = createOpeningPreload({ saveData: () => false, list: async () => [], loaded: () => Promise.resolve(), idle: fn => fn() });
+  preload.map('prontera', true); // 下載先跑完（清單空）：只剩建圖
+  for (let i = 0; i < 50 && !preload.progress().done; i++) await new Promise(resolve => setImmediate(resolve));
+  const plain = preload.progress();
+  assert.equal(plain.done, true, '下載跑完'); assert.equal(plain.cap, undefined, '沒在建圖：沒有 cap（logo 照舊 6 秒）');
+  let building = true;
+  preload.hold(() => building);
+  assert.equal(preload.progress().done, false, '建圖中：不算完成');
+  assert.equal(preload.progress().cap, 15000, '建圖中：帶 cap');
+  building = false;
+  assert.equal(preload.progress(), plain, '建好了：回原本的 state（下載進度照舊）');
+  const saving = createOpeningPreload({ saveData: () => true });
+  saving.hold(() => true);
+  assert.equal(saving.progress(), null, '省流量模式：沒有預載、也不撐');
+}
+void test('opening-preload：建圖中 logo 不算完成、帶 15 秒上限；建好回原狀', () => preloadHold());
+
+// ── 2. idle-splash 照 cap 撐 ────────────────────────────────────────────────
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+// script：每一步 [毫秒, 這時 progress() 回什麼]；回傳 logo 開始淡出（sp-out）的時間。
+async function splashOut(steps, splashSource = read('idle-splash.js')) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await context.route('http://localhost/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/idle-splash.js') return route.fulfill({ contentType: 'text/javascript', body: splashSource });
+      if (path === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><meta charset="utf-8"></head><body>
+<script>window.pv = ${JSON.stringify(steps[0][1])}; window.roOpeningPreload = { progress: () => window.pv };</script>
+<script src="/idle-splash.js"></script></body></html>` });
+      return route.fulfill({ status: 404, body: '' });
+    });
+    await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000);
+    await page.goto('http://localhost/?splash=1', { waitUntil: 'load' });
+    assert.equal(await page.evaluate(() => document.getElementById('splash') !== null), true, 'logo 出現');
+    const out = () => page.evaluate(() => document.getElementById('splash')?.classList.contains('sp-out') === true);
+    let at = 0;
+    for (const [ms, pv] of steps.slice(1)) {
+      while (at < ms) { await page.clock.runFor(100); at += 100; if (await out()) return at; }
+      await page.evaluate(value => { window.pv = value; }, pv);
+    }
+    while (at < 30000) { await page.clock.runFor(100); at += 100; if (await out()) return at; }
+    return Infinity;
+  } finally { await context.close(); }
+}
+const near = (actual, expected, note) => assert.ok(Math.abs(actual - expected) <= 300, `${note}: ${actual} ms（應約 ${expected} ms）`);
+const SPLASH = {
+  // 記住開眼：地圖一直沒建好 → 15 秒照常淡出（不卡死）
+  heldCap: async source => near(await splashOut([[0, { sized: true, done: false, cap: 15000 }]], source), 15000, '建圖逾時：15 秒收'),
+  // 記住開眼：8 秒建好 → 那時就收
+  heldBuilt: async source => near(await splashOut([[0, { sized: true, done: false, cap: 15000 }], [8000, { sized: true, done: true }]], source), 8000, '8 秒建好：就收'),
+  // 沒記住開眼：下載沒完照舊 6 秒收
+  closedEye: async source => near(await splashOut([[0, { sized: true, done: false }]], source), 6000, '眼關：照舊 6 秒'),
+};
+for (const [name, run] of Object.entries(SPLASH)) void test(`idle-splash ${name}`, { timeout: 120000 }, () => run());
+
+// ── 3. app.js primeOdinMapEarly ────────────────────────────────────────────
+async function primeWiring(appSource = read('app.js')) {
+  const at = appSource.indexOf('function primeOdinMapEarly('), to = appSource.indexOf('function scheduleOdinRblWarmup(', at);
+  assert.ok(at >= 0 && to > at, 'app.js primeOdinMapEarly anchors');
+  const primed = [];
+  let state = 'loading', resolveStage;
+  const stage = { prime: map => primed.push(map), mapState: map => (map === 'prontera' ? state : null) };
+  const c = vm.createContext({ odinRblStage: null, odinRblLoad: null, globalThis: { roOpeningPreload: { hold(fn) { c.held = fn; } } } });
+  c.loadOdinRblStage = () => (c.odinRblLoad = new Promise(resolve => { resolveStage = resolve; }));
+  vm.runInContext(appSource.slice(at, to), c);
+  c.primeOdinMapEarly(null);
+  assert.equal(c.held, undefined, '沒有地圖：不撐');
+  c.primeOdinMapEarly('prontera');
+  assert.equal(typeof c.held, 'function', '交出建圖條件給 logo');
+  assert.equal(c.held(), true, '舞台還在載：撐');
+  c.odinRblStage = stage; resolveStage(stage); await c.odinRblLoad;
+  assert.deepEqual(primed, ['prontera'], '舞台好了就 prime 角色的地圖');
+  assert.equal(c.held(), true, '地圖還在建：撐');
+  state = 'ready'; assert.equal(c.held(), false, '建好了：不撐');
+  state = 'loading'; c.primeOdinMapEarly('geffen'); assert.equal(c.held(), false, '地圖不在樹裡（mapState null）：不撐');
+  c.primeOdinMapEarly('prontera'); c.odinRblLoad = null; assert.equal(c.held(), false, '舞台載入失敗：不撐');
+}
+void test('app.js primeOdinMapEarly：prime 角色地圖；載入中／建圖中撐，建好／失敗／不在樹裡不撐', () => primeWiring());
+const CALL = '  if (session.account && odinSightWanted) primeOdinMapEarly(session.character?.map); // R1c: remembered eye only\n';
+void test('app.js enter()：只有記住開眼（odinSightWanted）且已登入角色才 prime（沒記住開眼的人行為不變）', () => {
+  const app = read('app.js');
+  assert.equal(app.split(CALL).length, 2, 'enter() 的呼叫點（只此一處）');
+  assert.equal(app.split('primeOdinMapEarly(').length - 1, 2, '定義一處＋呼叫一處');
+  const enter = app.slice(app.indexOf('async function enter('));
+  assert.ok(enter.indexOf(CALL) > 0 && enter.indexOf(CALL) < enter.indexOf('applyObservationPolicy('), '在 enter() 拿到 session 之後、同一段');
+});
+
+void test('變異必須紅', { timeout: 600000 }, async () => {
+  const preload = read('opening-preload.mjs');
+  for (const [name, from, to] of [
+    ['capChanged', 'export const HOLD_CAP_MS = 15_000;', 'export const HOLD_CAP_MS = 6_000;'],
+    ['holdIgnored', '    progress: () => (saveData() ? null : held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),', '    progress: () => (saveData() ? null : state),'],
+    ['holdStillDone', '{ ...state, done: false, cap: HOLD_CAP_MS }', '{ ...state, cap: HOLD_CAP_MS }'],
+    ['holdNoCap', '{ ...state, done: false, cap: HOLD_CAP_MS }', '{ ...state, done: false }'],
+    ['holdNotStored', '    hold(fn) { held = fn; },', '    hold(fn) {},'],
+  ]) await assert.rejects(() => preloadHold(swapText(preload, from, to)), red(name));
+  const splash = read('idle-splash.js');
+  await assert.rejects(() => SPLASH.heldCap(swapText(splash, 'if(t>=(busy?(pv.cap||CAP):MAX)', 'if(t>=(busy?CAP:MAX)')), red('splashIgnoresCap'));
+  await assert.rejects(() => SPLASH.closedEye(swapText(splash, 'if(t>=(busy?(pv.cap||CAP):MAX)', 'if(t>=(busy?15000:MAX)')), red('splashClosedEyeLonger'));
+  const app = read('app.js'), HOLD = "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && (odinRblStage === null || odinRblStage.mapState?.(map) === 'loading'));";
+  for (const [name, to] of Object.entries({
+    notPrimed: swapText(app, '  void loadOdinRblStage().then(stage => stage?.prime?.(map));\n', '  void loadOdinRblStage();\n'),
+    notHeld: swapText(app, HOLD + '\n', ''),
+    holdsFailedStage: swapText(app, HOLD, "  globalThis.roOpeningPreload?.hold?.(() => (odinRblStage === null || odinRblStage.mapState?.(map) === 'loading'));"),
+    holdsOutsideTree: swapText(app, HOLD, "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && (odinRblStage === null || odinRblStage.mapState?.(map) !== 'ready'));"),
+    holdsWhileStageLoads: swapText(app, HOLD, "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && odinRblStage?.mapState?.(map) === 'loading');"),
+    noMapGuard: swapText(app, '  if (!map) return;\n  void loadOdinRblStage', '  void loadOdinRblStage'),
+  })) await assert.rejects(() => primeWiring(to), red(name));
+});
