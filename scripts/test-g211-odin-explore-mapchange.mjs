@@ -2,10 +2,11 @@
 // Upstream: roBrowserLegacy MapRenderer.setMap (src/Renderer/MapRenderer.js:153) removes every UI component before another map loads -
 // JoystickUI.onRemove disposes the stick (src/UI/Components/JoystickUI/JoystickUI.js:28-30) - and MapEngine.onMapChange's onLoad puts the hero on
 // the server's cell, adds it, and appends the stick again (src/Engine/MapEngine.js:626-719). So while a map loads nothing walks the body.
-// Same harness as test-g211-odin-explore-latency.mjs (real Chromium, real odin-explore / rift-core / odin-rbl-stage / predict, Playwright's
+// Same harness as test-g211-odin-explore-latency.mjs (real Chromium, real odin-explore / rift-core / odin-rbl-stage, Playwright's
 // manual clock, Native modelled from #318); here the second map takes LOAD_MS to load (R78: 4G took ~24 s, 2-walk.png at 68 %).
 // Expected values come from the upstream steps above: no walk command while the next map loads (the stick is gone), the hero on Native's cell
-// once it has loaded, and the stick's own walk starting within 100 ms of a push there (the joystick-latency bound).
+// once it has loaded, and the hero walking a push there as soon as Native's mv arrives (the joystick-latency bound, 12/06 stick-vendor: as
+// Legacy's stick the page does not walk the hero itself, so the bound is the uplink, the flush, the downlink and two frames).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -110,7 +111,6 @@ try {
     setInterval(flush, 100);
     const win = document.getElementById('win');
     stick = createOdinExplore({ win, charId: () => 7, viewerToken: () => 'tok', camera: () => stage.cameraDirection(),
-      predict: dir => stage.exploreSteer?.(dir),
       post: (cid, body) => { posts.push([Date.now(), body.dir ?? null]); setTimeout(() => command(body.dir ?? null), up); return Promise.resolve({}); } });
     stick.update({ allowed: true, dir: null, near: [] });
     const layer = document.querySelector('.odin-explore');
@@ -200,11 +200,12 @@ void test('browser: while the next map loads the stick is gone and walks nothing
       // MapEngine.onLoad: the hero is put on the server's cell.
       const settled = trace.filter(row => row[0] >= loadEnd[0] + 200 && row[0] < pressAt);
       assert.ok(settled.length > 0 && settled.every(row => cheb(row) <= 1), `the hero stands within 1 cell of Native once the map is up (${JSON.stringify(settled.at(-1))})`);
-      // JoystickUI.append: the stick is back and its own walk (#756) works in the new map.
+      // JoystickUI.append: the stick is back and its walk works in the new map.
       assert.ok(trace.filter(row => row[0] >= loadEnd[0]).every(row => !row[7]), 'the stick is back once the map is up');
       const [, , x0, y0] = trace.find(row => row[0] >= pressAt);
       const moved = trace.find(row => row[0] >= pressAt && Math.hypot(row[2] - x0, row[3] - y0) > 0.01);
-      assert.ok(moved && moved[0] - pressAt <= 100, `the hero starts ${moved ? moved[0] - pressAt : Infinity} ms after the push in the new map (<= 100)`);
+      const bound = UP + 100 + DOWN + 32;
+      assert.ok(moved && moved[0] - pressAt <= bound, `the hero starts ${moved ? moved[0] - pressAt : Infinity} ms after the push in the new map (<= ${bound})`);
       const end = trace.at(-1);
       assert.ok(end[4] > 168, 'Native walked east in the new map');
       assert.ok(cheb(end) <= 1, `the hero rests within 1 cell of Native (${JSON.stringify(end)})`);
