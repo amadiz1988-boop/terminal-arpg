@@ -3641,12 +3641,13 @@ function unlockAudio(fromUserGesture = false) {
 function musicMapContext() {
   return lastState?.derived?.map;
 }
-// An error, or an early 'ended', waits 2, 4, 8 s and tries again; after the third the music rests until the next map.
-function musicFailed(advance) {
+// An error, or an early 'ended', waits 2, 4, 8 s and asks for the same track again (as a looped track would go on with itself, BGM.js:47; the list does
+// not move on); after the third the music rests until the next map.
+function musicFailed() {
   if (musicRetryTimer) return; // a retry is already waiting (an error and an early 'ended' of one load are one failure)
   if (musicFailures >= MUSIC_RETRY_MS.length) return;
   const context = musicContext, delay = MUSIC_RETRY_MS[musicFailures++];
-  musicRetryTimer = setTimeout(() => { musicRetryTimer = 0; advance?.(); currentMusic = null; setMusicContext(context); }, delay); // a new map clears it (setMusicContext)
+  musicRetryTimer = setTimeout(() => { musicRetryTimer = 0; currentMusic = null; setMusicContext(context); }, delay); // a new map clears it (setMusicContext)
 }
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
@@ -3655,14 +3656,13 @@ function setMusicContext(context) {
   const bgm = $('#bgm'), playlist = userMapPlaylist(context);
   const key = playlist && `${lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId}:${context}`;
   if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }
-  const next = () => { musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length; };
   bgm.loop = !playlist;
   bgm.onerror = () => musicFailed();
   bgm.onended = playlist && (() => {
     if (musicPlaylistKey !== key) return;
-    if (bgm.currentTime < MUSIC_REAL_END_S) return void musicFailed(next);
+    if (bgm.currentTime < MUSIC_REAL_END_S) return void musicFailed();
     musicFailures = 0;
-    next();
+    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;
     setMusicContext(context);
   });
   const source = playlist ? playlist[musicPlaylistIndex] : mapMusicSource(context);
@@ -3681,6 +3681,29 @@ function setMusicContext(context) {
   bgm.load();
   unlockAudio();
 }
+// G8L-211 bgm-loop ?bgmdbg=1 (as ?stickdbg=1, odin-explore.mjs stickTrace): this phone keeps #bgm's own event sequence in its localStorage, the last
+// BGMDBG_ROWS rows, to see why iOS Safari ends a track early on 4G; a link saves them as JSON. Nothing is uploaded and no request is made; without the flag nothing is kept.
+const BGMDBG_KEY = 'ghost-island.bgmdbg.v1', BGMDBG_ROWS = 3000;
+(function bgmTrace() {
+  if (!/[?&]bgmdbg=1(&|$)/.test(location.search)) return;
+  const bgm = $('#bgm');
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(BGMDBG_KEY)); return Array.isArray(v?.rows) ? v.rows : []; } catch { return []; } };
+  for (const type of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'pause', 'waiting', 'progress', 'stalled', 'suspend', 'abort', 'error', 'emptied', 'ended'])
+    bgm.addEventListener(type, () => {
+      const buffered = [];
+      for (let i = 0; i < bgm.buffered.length; i++) buffered.push([bgm.buffered.start(i), bgm.buffered.end(i)]);
+      const row = { at: Date.now(), type, src: bgm.getAttribute('src'), currentTime: bgm.currentTime, duration: bgm.duration, buffered,
+        networkState: bgm.networkState, readyState: bgm.readyState, error: bgm.error?.code ?? null, online: navigator.onLine };
+      try { localStorage.setItem(BGMDBG_KEY, JSON.stringify({ v: 1, rows: [...load(), row].slice(-BGMDBG_ROWS) })); } catch { /* full or private */ }
+    });
+  const link = Object.assign(document.createElement('a'), { className: 'bgmdbg-export', textContent: '匯出音樂紀錄', href: '#' });
+  link.style.cssText = 'position:fixed;right:8px;top:8px;z-index:9;font:12px sans-serif;color:#fff;background:#0008;padding:4px 6px';
+  link.addEventListener('click', () => {
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, ua: navigator.userAgent, rows: load() })], { type: 'application/json' }));
+    link.download = `bgmdbg-${Date.now()}.json`;
+  });
+  document.body.append(link);
+})();
 function reportCombatSound(detail) {
   if (detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel') {
     const counter = `${detail.key}${detail.started ? 'Started' : 'Failed'}`;

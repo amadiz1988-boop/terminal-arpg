@@ -4,7 +4,8 @@
 // 17-19 times each, because an 'ended' a moment after each load moved the list on at once; the player's own probe went to 484-758 ms.
 // Rules (Legacy Audio/BGM.js: :111/:127 nothing is loaded while Preferences.BGM.play is off, :99 the same file is not asked again; no retry at all):
 //   muted -> no music request, no src; unmuted -> the map's track once. The same track is never asked again by pushes or fulls (a new stream's first frame).
-//   An 'ended' before 10 s of the track, or an error, waits 2, 4, 8 s, then the music rests until the next map. Every wait is bounded by a condition.
+//   An 'ended' before 10 s of the track, or an error, waits 2, 4, 8 s and asks for the same track again (a list does not move on), then the music rests
+//   until the next map. ?bgmdbg=1 keeps #bgm's events in localStorage only; without it nothing is kept. Every wait is bounded by a condition.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
@@ -31,17 +32,19 @@ const MUTANTS = {
   masterZeroLoads: ['audioPrefs.musicVolume > 0 && masterGain() > 0', 'audioPrefs.musicVolume > 0', 'muted'],
   mutedStillPlays: ['currentMusic !== null && !odinRblStage?.lobbyHeld())', '!odinRblStage?.lobbyHeld())', 'muted'],
   sameTrackReloads: ['  if (source === currentMusic) {', '  if (false) {', 'same'],
-  earlyEndAdvances: ['    if (bgm.currentTime < MUSIC_REAL_END_S) return void musicFailed(next);\n', '', 'early'],
+  earlyEndAdvances: ['    if (bgm.currentTime < MUSIC_REAL_END_S) return void musicFailed();\n', '', 'early'],
   noBackoff: ['MUSIC_RETRY_MS = [2000, 4000, 8000]', 'MUSIC_RETRY_MS = [0, 0, 0]', 'early'],
   oneFailureTwice: ['  if (musicRetryTimer) return;', '  if (false) return;', 'early'],
-  realEndKeepsFailures: ['    musicFailures = 0;\n    next();', '    next();', 'early'],
+  realEndKeepsFailures: ['    musicFailures = 0;\n    musicPlaylistIndex', '    musicPlaylistIndex', 'early'],
   mapKeepsFailures: ['if (context !== musicContext) { musicContext = context; musicFailures = 0;', 'if (context !== musicContext) { musicContext = context;', 'early'],
   noCap: ['  if (musicFailures >= MUSIC_RETRY_MS.length) return;\n', '', 'error'],
   errorNotRetried: ['  bgm.onerror = () => musicFailed();\n', '', 'error'],
+  bgmdbgAlways: ['  if (!/[?&]bgmdbg=1(&|$)/.test(location.search)) return;', '', 'muted'],
+  bgmdbgOneRow: ['rows: [...load(), row].slice(-BGMDBG_ROWS)', 'rows: [row]', 'debug'],
   retryOutlivesMap: ['musicFailures = 0; clearTimeout(musicRetryTimer); musicRetryTimer = 0; }', 'musicFailures = 0; musicRetryTimer = 0; }', 'error'],
 };
 const muted = { musicEnabled: true, soundEnabled: true, muted: true, musicVolume: 50, soundVolume: 50, masterVolume: 100 };
-async function open({ prefs = null, fail = () => false, mutant = null } = {}) {
+async function open({ prefs = null, fail = () => false, debug = false, mutant = null } = {}) {
   const s = await openSightPage();
   s.music = []; // every music request the page makes: [path, ms since the page opened]
   const t0 = Date.now();
@@ -50,6 +53,7 @@ async function open({ prefs = null, fail = () => false, mutant = null } = {}) {
     s.music.push([path, Date.now() - t0]);
     return fail(path) ? route.fulfill({ status: 500, body: '' }) : route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() });
   });
+  if (debug) await s.page.addInitScript(() => history.replaceState(null, '', '/?bgmdbg=1')); // as the player opens the page with it
   if (prefs) await s.page.addInitScript(value => localStorage.setItem('ro-audio', value), JSON.stringify(prefs));
   if (mutant) {
     const [from, to] = MUTANTS[mutant], source = readFileSync(new URL('app.js', DASH), 'utf8');
@@ -111,6 +115,7 @@ scenario('muted', 'bgm-loop: muted, no music file is asked or set through entry,
   await s.evaluate(() => window.roAudio.set({ musicEnabled: true, masterVolume: 0 }));
   assert.equal(await src(s), null, 'the master slider at 0 is muted too');
   assert.deepEqual(s.music.map(([p]) => p), [original('prontera')]);
+  assert.deepEqual(await s.evaluate(() => [localStorage.getItem('ghost-island.bgmdbg.v1'), document.querySelector('.bgmdbg-export')]), [null, null], 'without ?bgmdbg=1 nothing is kept');
 });
 
 scenario('same', 'bgm-loop: the track that plays is not asked again by pushes, a full, the same map again or a gesture', {}, async s => {
@@ -125,31 +130,32 @@ scenario('same', 'bgm-loop: the track that plays is not asked again by pushes, a
   assert.equal(s.music.length, before, 'no new music request');
 });
 
-scenario('early', 'bgm-loop: an ended before 10 s of the track waits 2, 4, 8 s and then rests until the next map; one load\'s failure counts once; a real end moves on at once and clears the count', {}, async s => {
+scenario('early', 'bgm-loop: an ended before 10 s of the track waits 2, 4, 8 s, asks for the same track again and then rests until the next map; one load\'s failure counts once; a real end moves on at once and clears the count', {}, async s => {
   await playing(s, GATE[0]);
-  const loaded = s.music.at(-1)[1], second = count(s, GATE[1]);
+  const loaded = s.music.at(-1)[1];
   await early(s); await early(s); // one load's two signals: one failure
   await quiet(1000);
-  assert.equal(await src(s), GATE[0], 'not moved on at once');
-  assert.equal(count(s, GATE[1]), second, 'nothing asked at once');
-  const first = await nextAsk(s, GATE[1], second);
+  assert.deepEqual([await src(s), count(s, GATE[0]), count(s, GATE[1])], [GATE[0], 1, 0], 'nothing asked at once, and the list does not move on');
+  const first = await nextAsk(s, GATE[0], 1);
   assert.ok(first - loaded >= 1900, `first wait ${first - loaded} ms`);
-  await playing(s, GATE[1]);
-  await quiet(3500);
-  assert.equal(count(s, GATE[0]), 1, 'the two signals of one load were one retry');
-  await realEnd(s); // the whole of the track: on at once, and the count starts again
   await playing(s, GATE[0]);
+  await quiet(3500);
+  assert.deepEqual([count(s, GATE[0]), count(s, GATE[1])], [2, 0], 'the two signals of one load were one retry, of the same track');
+  await realEnd(s); // the whole of the track: on at once, and the count starts again
+  await playing(s, GATE[1]);
   const times = [s.music.at(-1)[1]];
-  for (const [i, want] of [[0, GATE[1]], [1, GATE[0]], [2, GATE[1]]]) {
+  for (let i = 0; i < 3; i++) {
+    const asked = count(s, GATE[1]);
     await early(s);
-    times.push(await nextAsk(s, want, count(s, want)));
-    await playing(s, want);
+    times.push(await nextAsk(s, GATE[1], asked));
+    await playing(s, GATE[1]);
     assert.ok(times[i + 1] - times[i] >= [1900, 3900, 7900][i], `wait ${i + 1}: ${times[i + 1] - times[i]} ms`);
   }
   const asked = s.music.length;
   await early(s);
   await quiet(WAIT);
   assert.equal(s.music.length, asked, 'after the third retry the music rests');
+  assert.equal(count(s, GATE[0]), 2, 'the list never moved on by an early end');
   await moveTo(s, 'prontera');
   await playing(s, original('prontera'));
   await moveTo(s, 'prt_fild08');
@@ -157,6 +163,28 @@ scenario('early', 'bgm-loop: an ended before 10 s of the track waits 2, 4, 8 s a
   const gate = s.music.length;
   await early(s);
   await s.until('the next map retries again', () => s.music.length > gate, WAIT);
+});
+
+scenario('debug', 'bgm-loop: ?bgmdbg=1 keeps #bgm\'s events (time, position, length, buffered, states) in localStorage and a link saves them; no request is added', { debug: true }, async s => {
+  await playing(s, GATE[0]);
+  await early(s);
+  const rows = await s.until('the ended row', () => s.evaluate(() => {
+    const v = JSON.parse(localStorage.getItem('ghost-island.bgmdbg.v1') ?? 'null');
+    return v?.rows?.some(row => row.type === 'ended') ? v.rows : null;
+  }));
+  for (const type of ['loadstart', 'playing', 'ended']) assert.ok(rows.some(row => row.type === type && row.src === GATE[0]), type);
+  const ended = rows.find(row => row.type === 'ended');
+  assert.deepEqual(Object.keys(ended).sort(), ['at', 'buffered', 'currentTime', 'duration', 'error', 'networkState', 'online', 'readyState', 'src', 'type']);
+  assert.ok(Array.isArray(ended.buffered) && ended.buffered.length > 0 && ended.duration > 0 && typeof ended.at === 'number');
+  const saved = await s.evaluate(async () => {
+    const link = document.querySelector('.bgmdbg-export');
+    link.dispatchEvent(new MouseEvent('click', { cancelable: true })); // the handler fills href; a cancelled click downloads nothing here
+    return { download: link.download, data: JSON.parse(await (await fetch(link.href)).text()) };
+  });
+  assert.match(saved.download, /^bgmdbg-\d+\.json$/);
+  assert.ok(saved.data.rows.length >= rows.length && saved.data.ua, 'the saved file holds the kept rows');
+  assert.deepEqual(s.requests.filter(r => /bgmdbg/.test(r.path)), [], 'nothing is uploaded');
+  assert.equal(count(s, GATE[0]), 1, 'no music request added (the track was asked once)');
 });
 
 scenario('error', 'bgm-loop: a track that fails is asked again after 2, 4, 8 s and then no more; a retry waiting when the map changes is dropped', { fail: path => path.includes('one-step-closer') }, async s => {

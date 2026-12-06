@@ -27,7 +27,7 @@ function silentWav() {
 // A mutant: the shipped page with one line of one file changed (served in its place); the scenario it names must turn red.
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const MUTANTS = {
-  listNeverWraps: ['app.js', 'musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;', 'musicPlaylistIndex += 1;', 'lists'],
+  listNeverWraps: ['app.js', '    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;', '    musicPlaylistIndex += 1;', 'lists'],
   listNotRestarted: ['app.js', '  if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }', '  if (key !== musicPlaylistKey) musicPlaylistKey = key;', 'lists'],
   listKeyWithoutMap: ['app.js', 'gameEntryBootstrap?.character?.charId}:${context}`;', 'gameEntryBootstrap?.character?.charId}`;', 'lists'],
   listLooped: ['app.js', '  bgm.loop = !playlist;', '  bgm.loop = true;', 'lists'],
