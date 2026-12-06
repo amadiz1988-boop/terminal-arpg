@@ -248,7 +248,7 @@ const theme = async page => {
   }
   assert.equal(new Set(seen).size, THEMES.length, 'the thickness changes with every theme');
 };
-// R8 lock (§16-6): while shown the page is fixed where it was, has no overscroll, the stick takes no browser gesture, and touchmove /
+// R8 lock (§16-6; 12/06 R-版面: locked at the top, no body offset - a shifted body left a gap under the top bar): while shown the page is fixed, has no overscroll, the stick takes no browser gesture, and touchmove /
 // gesturestart on the eye and the layer are cancelled (a scrolling log is left alone); leaving gives the page and its scroll back.
 const lock = async page => {
   await mount(page);
@@ -262,7 +262,7 @@ const lock = async page => {
       overscroll: getComputedStyle(document.documentElement).overscrollBehaviorY, top: document.body.style.top, scrollY: window.scrollY, touchAction: getComputedStyle(zoneNode).touchAction,
       eyeMove: fire(win, 'touchmove'), eyePinch: fire(win, 'gesturestart'), stickMove: fire(zoneNode, 'touchmove'), stickStart: fire(zoneNode, 'touchstart'), logMove: fire(log, 'touchmove') };
   });
-  assert.deepEqual(await probe(), { lock: true, position: 'fixed', overscroll: 'none', top: '-300px', scrollY: 0, touchAction: 'none', eyeMove: true, eyePinch: true, stickMove: true, stickStart: true, logMove: false });
+  assert.deepEqual(await probe(), { lock: true, position: 'fixed', overscroll: 'none', top: '', scrollY: 0, touchAction: 'none', eyeMove: true, eyePinch: true, stickMove: true, stickStart: true, logMove: false });
   await page.evaluate(() => window.eye(false, 'open'));
   const off = await probe();
   assert.deepEqual({ lock: off.lock, eyeMove: off.eyeMove, eyePinch: off.eyePinch, top: off.top }, { lock: false, eyeMove: false, eyePinch: false, top: '' });
@@ -419,7 +419,60 @@ const loadingBar = async page => {
   }
 };
 
-const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, stickArm, theme, lock, ownWalk, loading, loadingFallback, loadingBar };
+// 12/06 R-版面 (user, layout-gap.jpg): exploring, the hunt page is the eye - no battle log, session stats or old minimap, the eye's box from its
+// top to the screen's bottom, the page at its top (no gap under the top bar). A held stick on a phone slides the floating bottom bar
+// (body.nav-float) down by its own height (transform only: the eye keeps its size), aria-hidden and inert; it comes back 1.2 s after the
+// release (a push again before that keeps it away, no flash), at once when the stick goes; reduced motion fades it; a desktop bar never moves.
+const layout = async page => {
+  await page.evaluate(() => {
+    document.body.classList.add('nav-float');
+    document.body.insertAdjacentHTML('afterbegin', `<div id="game"><section id="hunt"><div class="hunt-toolbar" style="height:52px"></div>
+<section class="window combat-window" id="win2"><div class="titlebar" style="height:30px"></div><div class="console" id="log2">log</div></section>
+<div class="window hunt-stats-window" style="height:150px"></div><div class="window map-window" style="height:200px"></div></section>
+<nav class="tabs" id="gameNavigation" style="height:67px"><button>冒險</button></nav></div>`);
+    document.getElementById('win').remove();
+    document.getElementById('win2').id = 'win';
+  });
+  await mount(page);
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await show(page);
+  const probe = () => page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish(); // the bar's transition's end state (CSS time is not the page clock)
+    const nav = document.getElementById('gameNavigation'), win = document.getElementById('win'), box = win.getBoundingClientRect(), log = document.getElementById('log2').getBoundingClientRect();
+    const shown = sel => getComputedStyle(document.querySelector(sel)).display !== 'none';
+    const m = new DOMMatrix(getComputedStyle(nav).transform);
+    return { scrollY: window.scrollY, bodyTop: document.body.style.top, eyeTop: Math.round(box.top), eyeBottom: Math.round(box.bottom), inner: innerHeight,
+      top: document.documentElement.style.getPropertyValue('--odin-explore-top'), log: [Math.round(log.width), Math.round(log.height)],
+      stats: shown('.hunt-stats-window'), map: shown('.map-window'), navY: Math.round(m.f), navOpacity: getComputedStyle(nav).opacity,
+      hidden: nav.getAttribute('aria-hidden'), inert: nav.inert, steer: document.documentElement.classList.contains('odin-explore-steer') };
+  });
+  const on = await probe();
+  assert.deepEqual({ scrollY: on.scrollY, bodyTop: on.bodyTop, top: on.top, eyeBottom: on.eyeBottom, stats: on.stats, map: on.map, navY: on.navY, hidden: on.hidden, inert: on.inert },
+    { scrollY: 0, bodyTop: '', top: `${on.eyeTop}px`, eyeBottom: on.inner, stats: false, map: false, navY: 0, hidden: null, inert: false }, 'exploring: the eye fills to the bottom');
+  await page.keyboard.down('KeyD'); await tick(page, 300);
+  const held = await probe();
+  assert.deepEqual({ navY: held.navY, hidden: held.hidden, inert: held.inert, log: held.log, eyeBottom: held.eyeBottom }, { navY: 67, hidden: 'true', inert: true, log: on.log, eyeBottom: on.inner }, 'pushed: the bar is away, the eye unchanged');
+  await page.keyboard.up('KeyD'); await tick(page, 600);
+  await page.keyboard.down('KeyW'); await tick(page, 900); // pushed again before 1.2 s: still away, past the first release's 1.2 s
+  assert.equal((await probe()).hidden, 'true', 'a push again keeps the bar away');
+  await page.keyboard.up('KeyW'); await tick(page, 1150);
+  assert.equal((await probe()).steer, true, 'still away 1.15 s after the release');
+  await tick(page, 100); await tick(page, 300);
+  const back = await probe();
+  assert.deepEqual({ navY: back.navY, hidden: back.hidden, inert: back.inert, steer: back.steer }, { navY: 0, hidden: null, inert: false, steer: false }, 'back 1.2 s after the release');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.keyboard.down('KeyD'); await tick(page, 300);
+  const faded = await probe();
+  assert.deepEqual({ navY: faded.navY, navOpacity: faded.navOpacity }, { navY: 0, navOpacity: '0' }, 'reduced motion: the bar fades instead');
+  await page.keyboard.up('KeyD');
+  await page.evaluate(() => window.x.update({ allowed: false })); // Native ends the walk: the bar comes back at once
+  const left = await probe();
+  assert.deepEqual({ steer: left.steer, hidden: left.hidden, stats: left.stats, map: left.map, scrollY: left.scrollY, top: left.top }, { steer: false, hidden: null, stats: true, map: true, scrollY: 300, top: '' }, 'left: the old page back');
+  await page.evaluate(() => { document.body.classList.remove('nav-float'); window.x.update({ allowed: true, dir: null, near: [] }); });
+  await page.keyboard.down('KeyD'); await tick(page, 300);
+  assert.deepEqual(await page.evaluate(() => [document.getElementById('gameNavigation').getAttribute('aria-hidden'), document.documentElement.classList.contains('odin-explore-steer')]), [null, false], 'a desktop bar stays');
+};
+const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, stickArm, theme, lock, layout, ownWalk, loading, loadingFallback, loadingBar };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore ${name}`, { timeout: 60000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
@@ -453,6 +506,20 @@ const MUTANTS = {
   noLockPrevent: [mutate(EXPLORE, "if (locked && !event.target?.closest?.('.console')) event.preventDefault();", ''), lock],
   noScrollRestore: [mutate(EXPLORE, "view.scrollTo?.(0, scrollY);", ''), lock],
   stickTakesGestures: [mutate(CSS, 'pointer-events: auto; touch-action: none;', 'pointer-events: auto;'), lock],
+  // 12/06 R-版面
+  navNeverAway: [mutate(EXPLORE, 'if (dir !== null) navShow(false);', 'if (dir !== null) void 0;'), layout],
+  navBackAtOnce: [mutate(EXPLORE, 'NAV_BACK_MS = 1200', 'NAV_BACK_MS = 0'), layout],
+  navNotInert: [mutate(EXPLORE, 'bar.inert = away; ', ''), layout],
+  navNoAria: [mutate(EXPLORE, "if (away) bar.setAttribute('aria-hidden', 'true'); else bar.removeAttribute('aria-hidden');", ''), layout],
+  navFlashes: [mutate(EXPLORE, 'view.clearTimeout(navTimer); navTimer = null;\n    const away', 'navTimer = null;\n    const away'), layout],
+  navStaysOnLeave: [mutate(EXPLORE, 'release(); navShow(true); }', 'release(); }'), layout],
+  navOnDesktop: [mutate(EXPLORE, "!show && doc.body.classList.contains('nav-float')", '!show'), layout],
+  bodyShifted: [mutate(EXPLORE, "root.classList.add('odin-explore-lock'); fit();", "root.classList.add('odin-explore-lock'); doc.body.style.top = `${-scrollY}px`; fit();"), layout],
+  topNotMeasured: [mutate(EXPLORE, "root.classList.add('odin-explore-lock'); fit();", "root.classList.add('odin-explore-lock');"), layout],
+  cssNoSlide: [mutate(CSS, 'html.odin-explore-steer body.nav-float #game .tabs { transform: translateY(100%); }', ''), layout],
+  cssReducedSlides: [mutate(CSS, '  html.odin-explore-steer body.nav-float #game .tabs { transform: none; opacity: 0; }\n', ''), layout],
+  cssPanelsShown: [mutate(CSS, ':is(.hunt-stats-window, .map-window, .odin-eye-battle) { display: none !important; }', ':is(.hunt-stats-window, .map-window, .odin-eye-battle) { }'), layout],
+  cssEyeShort: [mutate(CSS, 'height: calc(100dvh - var(--odin-explore-top, 0px));', ''), layout],
   ownWalkDelayed: [mutate(CORE, '(own(event) ? fast : pending).push', 'pending.push'), ownWalk],
   // odin-smooth R2-2: a base no longer waits in the queue, so the guard this row removed (own walk held behind a waiting base) is gone from rift-core;
   // base-before-walk is the order ownWalk itself checks.

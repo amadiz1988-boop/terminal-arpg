@@ -284,7 +284,8 @@ const realWindow = async page => {
   await realEye(page, true); await frame(page);
   const u = await ui(page), p = await picture(page);
   assert.equal(p.shown, true);
-  assert.ok(u.titlebar && u.battle, 'the window keeps the LOG titlebar and the battle log under it');
+  // 12/06 R-版面 2 (user): exploring in a town, the battle log under the window is gone (the eye reaches the screen's bottom instead).
+  assert.ok(u.titlebar && !u.battle, 'the window keeps the LOG titlebar; exploring, no battle log under it');
   assert.ok(u.bar && u.bar[1] >= u.titlebar[3] && u.bar[2] <= u.win[2] && u.bar[2] >= u.win[2] - 8, `全螢幕 at the game's top-right, under the titlebar ${JSON.stringify(u)}`);
   await shot(page, 'window-390x844.png');
   assert.ok(u.barOnTop && u.stick && u.enter, `the button is clickable; the stick and enter card show in a town ${JSON.stringify(u)}`);
