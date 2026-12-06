@@ -340,7 +340,6 @@
     "opening-preload.mjs",
     "odin-minimap.mjs",
     "odin-fullscreen.mjs",
-    "odin-explore-predict.mjs",
     "odin-sight-link.mjs",
     "odin-sight-states.mjs",
     "odin-map-cells.mjs",

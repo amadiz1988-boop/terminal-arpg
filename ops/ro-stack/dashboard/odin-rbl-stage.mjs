@@ -38,8 +38,6 @@ import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook, shiftOf, toClient } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
-import { installExplorePredict } from './odin-explore-predict.mjs';
-import PathFinding from './vendor/rbl/Utils/PathFinding.js';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -275,7 +273,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let booted = false, loadFailed = null, predict = null;
+let booted = false, loadFailed = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
 // screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
 // the stage leaves Legacy's map and the eye shows 地圖準備中 (R3: a necessary departure, it must not cover the page). A load replaced since (setMap / cancelLoad bump _loadId) says nothing
@@ -374,7 +372,6 @@ function boot(aliases) {
     pkt.MoveData[0], pkt.MoveData[1], pkt.MoveData[2], pkt.MoveData[3], undefined, pkt.moveStartTime, pkt.moveEndTime || pkt.moveServerEndTime));
   // ZC_RECOVERY: Legacy registers it in MapEngine/Main.js (not vendored), so its handler is registered here beside the engines (#658).
   installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
-  predict = installExplorePredict({ hooks, PACKET, Session, search: PathFinding.search }); // the stick's own walk, at once (G8L-211 joystick latency)
   booted = true;
 }
 
@@ -730,7 +727,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       zoomHome ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom };
       Camera.setZoom(-px / 10);
     },
-    exploreSteer: dir => predict?.steer(dir),
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
     diagnostics: () => ({ map, parked, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
