@@ -73,10 +73,14 @@ export function directLoopbackRequest(request) {
 // G8L-211: the player's address behind a local proxy (rate limits, registration gate). Cloudflare tunnel: cf-connecting-ip,
 // trusted only with cf-ray. tw.play relay (Tokyo Caddy over WireGuard to a loopback portproxy): Caddy drops client
 // cf-* headers and appends the real peer as the last X-Forwarded-For hop. Any other peer is its own address.
+// net-fixes: with the Dashboard listening on the WireGuard address itself, the relay peer is RO_DASHBOARD_RELAY_PEER
+// (10.88.0.1; firewall admits only it): trust only its last X-Forwarded-For hop, never cf-* headers.
 export function clientAddress(request) {
   const peer = String(request.socket?.remoteAddress ?? 'unknown');
-  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer)) return peer;
   const headers = request.headers ?? {};
+  const relayPeer = String(process.env.RO_DASHBOARD_RELAY_PEER ?? '').trim();
+  if (relayPeer && request.socket?.remoteAddress === relayPeer) return String(headers['x-forwarded-for'] ?? '').split(',').pop().trim() || peer;
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer)) return peer;
   const cloudflare = String(headers['cf-connecting-ip'] ?? '').trim();
   if (cloudflare && headers['cf-ray']) return cloudflare;
   return String(headers['x-forwarded-for'] ?? '').split(',').pop().trim() || peer;

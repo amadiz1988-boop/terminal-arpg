@@ -371,6 +371,12 @@ const userMapPlaylists = Object.freeze({
 });
 const userMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ? userMapPlaylists[context].map(source => source ?? mapMusicSource(context)) : null);
 let musicPlaylistKey = null, musicPlaylistIndex = 0;
+// G8L-211 bgm-loop: music that cannot be heard is not loaded (BGM.js:111,127 load nothing while Preferences.BGM.play is off).
+function musicAudible() { return Boolean(audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 && masterGain() > 0); }
+// A list's track counts as ended only past this much of its own time: iOS Safari sent 'ended' a moment after each load (12/06 Tokyo log: the
+// World Tree's five tracks 17-19 times each in one minute), and every early one moved the list on at once. shortcut: a list track under 10 s never advances.
+const MUSIC_REAL_END_S = 10, MUSIC_RETRY_MS = [2000, 4000, 8000];
+let musicContext = null, musicFailures = 0, musicRetryTimer = 0;
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
@@ -3374,6 +3380,7 @@ function syncAudioControls() {
   // RBL BGM.js:142,180 sets audio.volume to the preference as it is (Preferences/Audio.js:21: 0.5); only our master slider scales it.
   bgm.volume = Math.max(0, Math.min(1, audioPrefs.musicVolume / 100 * masterGain()));
   bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
+  if (musicAudible() !== (currentMusic !== null)) setMusicContext(musicContext); // bgm-loop: unmuting loads the map's track, muting lets it go
   for (const session of travelCueSessions.values()) session.updateVolume?.();
   const audioToggle = $('#quickAudio');
   if (audioToggle) {
@@ -3619,8 +3626,7 @@ function pageAudioCopy() {
 }
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
-      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0 &&
-      !odinRblStage?.lobbyHeld())
+      currentMusic !== null && !odinRblStage?.lobbyHeld()) // bgm-loop: no track (muted) is nothing to play
     $('#bgm')
       .play()
       .catch(() => {});
@@ -3635,19 +3641,36 @@ function unlockAudio(fromUserGesture = false) {
 function musicMapContext() {
   return lastState?.derived?.map;
 }
+// An error, or an early 'ended', waits 2, 4, 8 s and asks for the same track again (as a looped track would go on with itself, BGM.js:47; the list does
+// not move on); after the third the music rests until the next map.
+function musicFailed() {
+  if (musicRetryTimer) return; // a retry is already waiting (an error and an early 'ended' of one load are one failure)
+  if (musicFailures >= MUSIC_RETRY_MS.length) return;
+  const context = musicContext, delay = MUSIC_RETRY_MS[musicFailures++];
+  musicRetryTimer = setTimeout(() => { musicRetryTimer = 0; currentMusic = null; setMusicContext(context); }, delay); // a new map clears it (setMusicContext)
+}
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
   if (typeof context !== 'string' || !context) return; // no map is known yet
+  if (context !== musicContext) { musicContext = context; musicFailures = 0; clearTimeout(musicRetryTimer); musicRetryTimer = 0; }
   const bgm = $('#bgm'), playlist = userMapPlaylist(context);
   const key = playlist && `${lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId}:${context}`;
   if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }
   bgm.loop = !playlist;
+  bgm.onerror = () => musicFailed();
   bgm.onended = playlist && (() => {
     if (musicPlaylistKey !== key) return;
+    if (bgm.currentTime < MUSIC_REAL_END_S) return void musicFailed();
+    musicFailures = 0;
     musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;
     setMusicContext(context);
   });
   const source = playlist ? playlist[musicPlaylistIndex] : mapMusicSource(context);
+  if (!musicAudible()) { // muted: no file, and the one being fetched is let go; unmuting asks again (syncAudioControls)
+    if (bgm.hasAttribute('src')) { bgm.pause(); bgm.removeAttribute('src'); bgm.load(); }
+    currentMusic = null;
+    return;
+  }
   if (source === null) return;
   if (source === currentMusic) { // BGM.js:99: the same file keeps playing; it loops by the element's own attribute (BGM.js:47)
     if (bgm.paused) unlockAudio();
@@ -3658,6 +3681,29 @@ function setMusicContext(context) {
   bgm.load();
   unlockAudio();
 }
+// G8L-211 bgm-loop ?bgmdbg=1 (as ?stickdbg=1, odin-explore.mjs stickTrace): this phone keeps #bgm's own event sequence in its localStorage, the last
+// BGMDBG_ROWS rows, to see why iOS Safari ends a track early on 4G; a link saves them as JSON. Nothing is uploaded and no request is made; without the flag nothing is kept.
+const BGMDBG_KEY = 'ghost-island.bgmdbg.v1', BGMDBG_ROWS = 3000;
+(function bgmTrace() {
+  if (!/[?&]bgmdbg=1(&|$)/.test(location.search)) return;
+  const bgm = $('#bgm');
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(BGMDBG_KEY)); return Array.isArray(v?.rows) ? v.rows : []; } catch { return []; } };
+  for (const type of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'pause', 'waiting', 'progress', 'stalled', 'suspend', 'abort', 'error', 'emptied', 'ended'])
+    bgm.addEventListener(type, () => {
+      const buffered = [];
+      for (let i = 0; i < bgm.buffered.length; i++) buffered.push([bgm.buffered.start(i), bgm.buffered.end(i)]);
+      const row = { at: Date.now(), type, src: bgm.getAttribute('src'), currentTime: bgm.currentTime, duration: bgm.duration, buffered,
+        networkState: bgm.networkState, readyState: bgm.readyState, error: bgm.error?.code ?? null, online: navigator.onLine };
+      try { localStorage.setItem(BGMDBG_KEY, JSON.stringify({ v: 1, rows: [...load(), row].slice(-BGMDBG_ROWS) })); } catch { /* full or private */ }
+    });
+  const link = Object.assign(document.createElement('a'), { className: 'bgmdbg-export', textContent: '匯出音樂紀錄', href: '#' });
+  link.style.cssText = 'position:fixed;right:8px;top:8px;z-index:9;font:12px sans-serif;color:#fff;background:#0008;padding:4px 6px';
+  link.addEventListener('click', () => {
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, ua: navigator.userAgent, rows: load() })], { type: 'application/json' }));
+    link.download = `bgmdbg-${Date.now()}.json`;
+  });
+  document.body.append(link);
+})();
 function reportCombatSound(detail) {
   if (detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel') {
     const counter = `${detail.key}${detail.started ? 'Started' : 'Failed'}`;

@@ -192,7 +192,8 @@
   {"id":"F180","domain":"狀態/連線","name":"頁面生命週期（pagehide／pageshow）中止或恢復指令範圍","mechanism":"pagehide 中止本頁指令追蹤與服務頁範圍；pageshow 只在 bfcache 還原時恢復，不整包重讀","owner":"W2 指令契約；與 F014 同屬頁面離開處理"},
   {"id":"F181","domain":"網頁內部","name":"單次 HTTP 期限輔助（http-read／CommandTracking）","mechanism":"同一期限涵蓋模組、headers、body／decode；取消自行 settle；不重送，指令後續 attempt 沿 F179 的獨立期限","owner":"各呼叫點自己的 F 編號；本列只管有限 HTTP 生命週期"},
   {"id":"F182","domain":"Web 內部","name":"DB 連線池取得逾時","mechanism":"取連線逾時就拒絕（不執行逾時的寫入）","owner":"保留；熱路徑 0 SQL 後此計時器只剩冷路徑"},
-  {"id":"F183","domain":"Web→Native","name":"移動指令直推（explore_move 走 hub，0 SQL）","mechanism":"連上 hub 送 CAPS，Native 回 CAPS MOVE 才算宣告；Web PERSISTENT_AGENT_MOVE_DIRECT=1 且已宣告時 explore_move 寫一行 MOVE <cid> <token> <n> <dir>＋UDP PA_HUB_V1 立刻讀提示，回 202 CONFIRMED、不寫 DB、不等結果；背壓回 503 MOVE_HUB_BUSY；未開或未宣告走原 DB 路徑並記錄（照 rAthena clif_parse_WalkToXY）","owner":"G8L-211 move direct W1；結果沿用 explore 欄位與位置推送；記憶體計數 moveDirect（/health database）"}
+  {"id":"F183","domain":"Web→Native","name":"移動指令直推（explore_move 走 hub，0 SQL）","mechanism":"連上 hub 送 CAPS，Native 回 CAPS MOVE 才算宣告；Web PERSISTENT_AGENT_MOVE_DIRECT=1 且已宣告時 explore_move 寫一行 MOVE <cid> <token> <n> <dir>＋UDP PA_HUB_V1 立刻讀提示，回 202 CONFIRMED、不寫 DB、不等結果；背壓回 503 MOVE_HUB_BUSY；未開或未宣告走原 DB 路徑並記錄（照 rAthena clif_parse_WalkToXY）","owner":"G8L-211 move direct W1；結果沿用 explore 欄位與位置推送；記憶體計數 moveDirect（/health database）"},
+  {"id":"F184","domain":"Web 內部","name":"中繼監聽重試綁定（net-fixes：Dashboard 直聽 WireGuard 位址取代 portproxy）","mechanism":"位址未就緒或被佔用時每 5 秒重試 listen；0 SQL、不讀 API／DB、關機中不重試","owner":"保留；位址設定在 stack.config.psd1 WebRelayListen"}
  ],
  "entries": [
   {"kind":"client-call","file":"ops/ro-stack/dashboard/archive/self-written/odin-a0-appearance.mjs","key":"alias::export async function prepareOdinA0Appearance(input,{signal,rootUrl=appearanceRootUrl(),lookApi,fetch:fetchFn=globalThis.fetch,createLoader=createRawAppearanceL","flow":"P-A0-APPEARANCE"},
@@ -230,6 +231,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/opening-preload.mjs","key":"alias::const items = (await list({ map, lobby: withLobby ? undefined : null, fetch })).filter(item => !fetched.has(item.url));","flow":"UI","note":"開場預載（G8L-211 odin-smooth）：logo 動畫或閒置時把大廳第一位女神與自己角色地圖的靜態檔抓進 HTTP 快取；每張地圖一次、可中斷、省流量模式不抓；0 SQL／0 遊戲狀態讀取／0 輪詢"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/appearance-raw-worker.mjs","key":"trigger::self.onmessage=async({data})=>{","flow":"P-A0-APPEARANCE"},
   {"kind":"server-timer","file":"ops/ro-stack/database-write-admission.mjs","key":"job.timer = setTimeout(() => expire(job), DATABASE_WRITE_LIMITS.startWithinMs);","flow":"F137","sql":0,"needsViewer":false},
+  {"kind":"server-timer","file":"ops/ro-stack/dashboard.mjs","key":"setTimeout(() => { if (!dashboardShuttingDown) relayServer.listen(port, relayHost); }, 5000).unref();","flow":"F184","sql":0,"needsViewer":false},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/appearance-loader.mjs","key":"alias::export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch: fetchFn = globalThis.fetch, decode, budgetBytes = 96 * 1048576 } = {}) {","flow":"P-A0-APPEARANCE"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/appearance-loader.mjs","key":"fetchFn(url","flow":"P-A0-APPEARANCE"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/appearance-paperdoll.mjs","key":"refresh(","n":2,"flow":"P-A0-APPEARANCE"},
@@ -297,6 +299,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/world-tree/core.mjs","key":"readResponseJson(stateFetch","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/hunt-settings.js","key":"trigger::window.addEventListener('pagehide', dispose, {once: true, signal: lifetime.signal});","flow":"F109"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::stopTimer = setTimeout(stop, Math.max(0, limitMs - recorder.stopLeadMs));","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::musicRetryTimer = setTimeout(() => { musicRetryTimer = 0; currentMusic = null; setMusicContext(context); }, delay);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/voice-recording.mjs","key":"timeout::endTimer = setTimeout(missingStop, 12_000);","flow":"UI"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/ro/client/showcase/manifest.json'","flow":"F128"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/ro/data/map-info.json'","n":2,"flow":"F118"},
