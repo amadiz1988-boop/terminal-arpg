@@ -92,6 +92,18 @@ try {
   }
   await until(() => !element.paused && held === null && stage.lobbyHeld(), 'original playing');
   out.playing = state();
+  if (variant === 'interrupted') { // bgm-loop R2: iOS pauses the original (a call, another app's sound); each tap of the page asks it to play again (app.js unlockAudio)
+    let loads = 0; // src set anew (BGM.js:140): a new request of the track
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+    Object.defineProperty(element, 'src', { configurable: true, get() { return src.get.call(this); }, set(value) { loads += 1; src.set.call(this, value); } });
+    asked.length = 0;
+    element.pause();
+    for (let tap = 0; tap < 3; tap += 1) stage.resumeMusic();
+    await until(() => !element.paused, 'the original again');
+    out.resumed = { ...state(), asked: [...asked], loads };
+    page.volume = 0; stage.syncVolume(); stage.resumeMusic(); // a tap while muted
+    out.mutedTap = { ...state(), asked: [...asked], loads };
+  }
   if (variant === 'main') {
     page.volume = 0; asked.length = 0; stage.syncVolume(); out.muted = { ...state(), asked: [...asked] }; // bgm-loop: muted, the original is stopped and no file asked
     page.volume = 0.3; stage.syncVolume(); await until(() => !element.paused && stage.lobbyHeld(), 'unmuted original'); out.unmuted = state();
@@ -181,7 +193,15 @@ function checkLobbyOwns(out, errors) {
   assert.deepEqual([out.backAt.original, out.backAt.held], [false, false], 'back on the list\'s map: the original stops and the lobby is let go at once');
   assert.deepEqual([out.back.original, out.back.lobbyPlaying], [false, true], 'and the lobby\'s list plays again');
 }
-const SCENARIOS = { main: checkMain, lobbyoff: checkLobbyOff, refused: checkRefused, ios: checkIos, lobbyowns: checkLobbyOwns };
+// bgm-loop R2 (Tokyo log: rbl/BGM/13.mp3 302 every 3 s): taps on a paused original play the element it has; the track is not asked or loaded again. Muted, a tap plays nothing.
+function checkInterrupted(out, errors) {
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(errors, []);
+  assert.deepEqual([out.resumed.original, out.resumed.file, out.resumed.src, out.resumed.held], [true, '08.mp3', '/ro/client/rbl/BGM/08.mp3', true], 'the tap plays the original again');
+  assert.deepEqual([out.resumed.asked, out.resumed.loads], [[], 0], 'three taps: no file asked, the element not loaded again');
+  assert.deepEqual([out.mutedTap.original, out.mutedTap.asked, out.mutedTap.loads], [false, [], 0], 'muted: a tap plays nothing');
+}
+const SCENARIOS = { interrupted: checkInterrupted, main: checkMain, lobbyoff: checkLobbyOff, refused: checkRefused, ios: checkIos, lobbyowns: checkLobbyOwns };
 
 const MUTANTS = {
   closeKeepsPlaying: ['    if (!sounds()) { BGM.stop(); holdLobby(false); return; }', '    if (!sounds()) { holdLobby(false); return; }', 'main'],
@@ -205,6 +225,9 @@ const MUTANTS = {
   ownedTakenByEye: ['  const sounds = () => want && !music.lobbyOwns?.(map) &&', '  const sounds = () => want &&', 'lobbyowns'],
   ownedOnAnyMap: ['  const sounds = () => want && !music.lobbyOwns?.(map) &&', "  const sounds = () => want && !music.lobbyOwns?.('prt_fild08') &&", 'lobbyowns'],
   ownedAsksFile: ['    AudioPreferences.BGM.play = sounds();\n', '    AudioPreferences.BGM.play = want;\n', 'lobbyowns'],
+  // bgm-loop R2: a tap on a paused original never sets its src anew; muted, it plays nothing.
+  resumeReloads: ['      if (BGM.audio.src.endsWith(`/BGM/${BGM.filename}`)) BGM.audio.play()?.catch?.(() => {});', '      if (false) BGM.audio.play()?.catch?.(() => {});', 'interrupted'],
+  resumeWhileMuted: ['      if (!(musicSet && sounds() && ready && BGM.audio.paused) || BGM.audio.error) return;', '      if (!(musicSet && want && ready && BGM.audio.paused) || BGM.audio.error) return;', 'interrupted'],
 };
 
 async function runScenario(browser, server, variant, mutant) {

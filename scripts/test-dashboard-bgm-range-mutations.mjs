@@ -6,7 +6,8 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const sources = {'dashboard.mjs': readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8'),
+  'static-content.mjs': readFileSync(new URL('../ops/ro-stack/dashboard/static-content.mjs', import.meta.url), 'utf8')};
 const mutants = [
   ['MP3 bypasses Range', "extname(target).toLowerCase() === '.mp3' ||", 'false ||'],
   ['audio has video MIME', "'content-type': mime[target.toLowerCase().endsWith('.mp3') ? '.mp3' : '.mp4'],", "'content-type': mime['.mp4'],"],
@@ -21,6 +22,13 @@ const mutants = [
   ['If-None-Match ignored', "if (immutable && etagMatches(request?.headers?.['if-none-match'], immutable.etag))", 'if (false)'],
   ['unsatisfiable returns success', "response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });", "response.writeHead(200, { ...headers, 'content-range': `bytes */${size}` });"],
   ['HEAD obeys Range', "request?.method === 'HEAD' ? null :", ''],
+  // bgm-loop R2: a client file under its Korean name (the encoded URL's decoded name), and every guard of that one decoding.
+  ['no decoded name', 'if (decoded) return await serveFile(decoded, response, request);', 'if (false) return await serveFile(decoded, response, request);'],
+  ['decoded .br not offered', 'if (!packed) { const decoded = decodedClientPath(pathname); return decoded ? servePrecompressedStatic(decoded, publicRoot, response, request, securityHeaders) : null; }', 'if (!packed) return null;', 'static-content.mjs'],
+  ['decoded name may leave its folder', " || decoded.split('/').some(part => part === '.' || part === '..')", '', 'static-content.mjs'],
+  ['decoded backslash allowed', " || decoded.includes('\\\\')", '', 'static-content.mjs'],
+  ['decoded twice', "if (decoded.includes('%') || ", 'if (', 'static-content.mjs'],
+  ['malformed escape throws', '  try { decoded = decodeURIComponent(pathname); } catch { return null; }', '  decoded = decodeURIComponent(pathname);', 'static-content.mjs'],
 ];
 
 function run(hook) {
@@ -36,15 +44,15 @@ test('BGM range regressions are killed through HTTP, not by load errors or timeo
   const baseline = run();
   assert.equal(baseline.error, undefined);
   assert.equal(baseline.status, 0, baseline.stdout + baseline.stderr);
-  assert.match(baseline.stdout, /^# tests 27$/m);
-  assert.match(baseline.stdout, /^# pass 27$/m);
+  assert.match(baseline.stdout, /^# tests 37$/m);
+  assert.match(baseline.stdout, /^# pass 37$/m);
   let killed = 0;
-  for (const [name, from, to] of mutants) {
-    assert.equal(source.split(from).length, 2, `${name}: unique anchor`);
+  for (const [name, from, to, file = 'dashboard.mjs'] of mutants) {
+    assert.equal(sources[file].split(from).length, 2, `${name}: unique anchor`);
     const hook = `import {registerHooks} from 'node:module';
 registerHooks({load(url,context,next) {
   const result=next(url,context);
-  if(!url.endsWith('/ops/ro-stack/dashboard.mjs'))return result;
+  if(!url.endsWith(${JSON.stringify('/' + file)}))return result;
   const source=String(result.source), from=${JSON.stringify(from)};
   if(source.split(from).length!==2)throw Error('mutation anchor drift');
   return {...result,source:source.replace(from,()=>${JSON.stringify(to)})};
