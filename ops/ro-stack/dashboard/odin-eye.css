@@ -144,6 +144,11 @@
 #game .combat-window > .odin-fs-bar > button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent !important; color: var(--glass-icon-ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #game .combat-window > .odin-fs-bar > button > i { display: grid; place-items: center; margin: 6px; background-color: var(--glass-icon-fill); }
 #game .combat-window > .odin-fs-bar > .odin-fs-close > i { background-color: rgb(96 30 38 / 72%); }
+/* 沉浸模式 on (odin-fullscreen.mjs direct): the disc turns gold, a lit lamp; off is the bar's plain glass. */
+#game .combat-window > .odin-fs-bar > .odin-fs-immersive[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }
+/* It is the bar's sixth button in portrait: beside the minimap (game-glass.css .odin-minimap: 6 + 128 px, 6 px clear) and the bar's 4 px, six 44 px
+   buttons need 408 px. On a narrower screen the buttons close up by the same amount each; their 32 px discs never touch (360 px: 2 px between). */
+#game .combat-window > .odin-fs-bar[data-mode="portrait"] > button + button { margin-left: min(0px, calc((100vw - 408px) / 5)); }
 .odin-fs-bar svg { width: 18px; height: 18px; }
 /* 隱藏介面 (12/06, odin-fullscreen.mjs hide/peek): open eye = shown, struck through = hidden. Hidden (html.odin-fs-bare) the bar's buttons and the
    minimap fade out and let touches through to the game; the eye a tap shows (.is-peek) fades back in, alone. */

@@ -104,7 +104,7 @@ async function touches(page, steps) {
     }, [type, id, x + dx, y + dy]);
   }
 }
-const PORTRAIT = ['隱藏介面', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '拍照', '轉直向', '關閉全螢幕'];
+const PORTRAIT = ['隱藏介面', '沉浸模式', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '沉浸模式', '拍照', '轉直向', '關閉全螢幕'];
 const SHOWN = bar => ({ bar, minimap: true }), HIDDEN = { bar: [], minimap: false }, PEEK = { bar: ['隱藏介面'], minimap: false };
 const ui = async page => { const v = await look(page); return { bar: v.bar, minimap: v.minimap }; };
 const hidePortrait = async page => { await press(page, '全螢幕'); await press(page, '隱藏介面'); };
