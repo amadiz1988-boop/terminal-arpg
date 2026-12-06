@@ -200,3 +200,32 @@ test('mutant entryErrorMessage page fault falls through to its message -> red', 
   const app = mutant("['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError'].includes(error?.name)", "false");
   assert.throws(() => messages(app), assert.AssertionError);
 });
+
+// The item screens' resolver before the game shows (R2 acceptance: a pushed full that came before /ro-asset-resolver.js had run threw in
+// setEquipment -> bindItemName, its apply stopped half way and the bag stayed loading). Legacy loads its tables before it connects
+// (Engine/GameEngine.js:83-93). Real enterGameUnguarded with its collaborators stubbed; the stream can only open once #game shows
+// (restartStatePolling, pageshow).
+async function gameShowsAfterResolver(app = APP, fail = false) {
+  const shown = [], script = deferred(), $ = selector => ({ id: selector.replace('#', ''), classList: { contains: () => false } });
+  const c = vm.createContext({ console: { ...console, warn() {} }, $, show: (el, on = true) => shown.push([el.id, on]),
+    gameEntryBootstrap: { character: { charId: 7 } }, accountPreferences: null, ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, GAME_ENTRY_TIMEOUT_MS: 8000,
+    loadDeferredScript: () => script.promise, loadGameplayModules: () => Promise.resolve(), reportWebPresence: async () => {}, loadGameEntryLeanState: async () => {},
+    refreshCharacterResetInfo: async () => {}, hydrateGameEntryBackground: async () => {}, clearInterval() {} });
+  for (const name of ['resetNativeLog', 'applyGameEntryBootstrap', 'activateDeferredGameImages', 'loadOfficialDamageAssets', 'applyChatReadiness', 'selectChatChannel',
+    'selectChatSendChannel', 'closeCombatStream', 'restartStatePolling', 'loadSocialOnce', 'restartCombatDelivery', 'scheduleWorldMapWarmup', 'scheduleOdinRblWarmup']) c[name] = () => {};
+  vm.runInContext('var currentChatChannel, currentChatSendChannel, streamWatchdog, characterResetCharId, eventCursor, gameplayLogCursor, gameplayStatusKey, socialCursor, eventPollFailures;', c);
+  vm.runInContext(slice(app, 'function loadRoAssetResolverScript()', 'async function loadRoAssetResolver()'), c);
+  vm.runInContext(slice(app, 'function entryCharacterId()', 'async function act('), c);
+  const entered = settle(vm.runInContext('enterGameUnguarded(null, {isCurrent: () => true})', c));
+  await flush();
+  assert.equal(shown.some(([id, on]) => id === 'game' && on), false, 'the game is not shown before the resolver script ran');
+  if (fail) script.reject(new Error('script failed')); else script.resolve();
+  assert.equal((await entered).ok, true);
+  assert.equal(shown.some(([id, on]) => id === 'game' && on), true, fail ? 'a resolver that failed to load does not keep the player out' : 'then the game shows');
+}
+test('R2: the game shows only once the item resolver script is there', () => gameShowsAfterResolver());
+test('R2: a resolver script that fails to load still enters the game', () => gameShowsAfterResolver(APP, true));
+test('mutant resolver not awaited before the game shows -> red', async () => {
+  const app = mutant("  await loadRoAssetResolverScript().catch(error => console.warn('RO asset resolver unavailable', error));\n", '  void loadRoAssetResolverScript().catch(() => {});\n');
+  await assert.rejects(() => gameShowsAfterResolver(app), assert.AssertionError);
+});

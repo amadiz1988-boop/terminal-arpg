@@ -74,8 +74,9 @@ function persistRememberedAccount(username) {
 }
 function loadDeferredScript(source) { return globalThis.CommandTracking.loadDeferredScript(source); }
 // The classic resolver script is deferred-loaded (memoized); every consumer waits for it here.
+function loadRoAssetResolverScript() { return loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0'); }
 async function loadRoAssetResolver() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
+  await loadRoAssetResolverScript();
   window.roAssetResolver?.configureLookAssets((await import('./ro-look-assets.mjs')).createLookAssets);
   await window.roAssetResolver?.load();
 }
@@ -8615,6 +8616,11 @@ async function enterGame(latencyTrace = null, intent = captureClassicAccountScop
 // G8L-211: the entered character is the entry bootstrap's; a previous character's lastState never stands in.
 function entryCharacterId() { return Number(gameEntryBootstrap?.character?.charId ?? 0); }
 async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAccountScope()) {
+  if (!intent.isCurrent()) return;
+  // G8L-211 R2: the item screens' resolver is there before the game shows, so before the state stream can open (pageshow): a pushed
+  // full rendered without it threw in setEquipment, its apply stopped half way and the bag stayed loading. Legacy loads its tables
+  // before it connects (Engine/GameEngine.js:83-93 DB.init / onReady); the script is small and already loading (RoAppearanceReady).
+  await loadRoAssetResolverScript().catch(error => console.warn('RO asset resolver unavailable', error));
   if (!intent.isCurrent()) return;
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   show($('#auth'), false);
