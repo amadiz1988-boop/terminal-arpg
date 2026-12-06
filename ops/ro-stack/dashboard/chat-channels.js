@@ -101,6 +101,7 @@ const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
   CHAT_MESSAGE_EMPTY: '訊息內容不得為空白',
   CHAT_MESSAGE_CONTROL_CHARACTER: '訊息包含不允許的字元',
+  CHAT_EMOJI_NOT_OPEN: '這個表情符號要等伺服器更新後才能送出',
   CHAT_COMMAND_PREFIX_FORBIDDEN: '聊天訊息不接受指令字首',
   CHAT_CHARACTER_OFFLINE: '角色目前不在線上，暫時無法發言',
   CHAT_ACTOR_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
@@ -134,6 +135,8 @@ function applyChatReadiness(ready, status = null, preserveFeedback = false) {
   // until the server reports the emotion capability.
   $('#emotionToggle').disabled = !chatTransportReady || !chatPrerequisitesMet();
   $('#voiceRecord').disabled = disabled || chatCapabilities?.voice !== true;
+  // The RO emote row is always shown in the dock (chat-emotes.mjs); its buttons follow the same readiness.
+  globalThis.ChatEmotes?.picker?.refresh?.();
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
   else if (chatTransportReady && chatPrerequisitesMet())
@@ -147,6 +150,10 @@ function selectChatSendChannel(channel) {
   if (!definition || channel === 'all' || definition.readonly) return;
   currentChatSendChannel = channel;
   $('#chatSendChannel').value = channel;
+  // G8L-211 chat p1: the compose chip shows the short name, the dock title the full option text.
+  const chip = $('#chatSendShort'), title = $('#chatTitleChannel');
+  if (chip) chip.textContent = chatChannelBadges[channel];
+  if (title) title.textContent = $('#chatSendChannel').selectedOptions?.[0]?.textContent.trim() ?? definition.label;
   show($('#chatRecipientRow'), Boolean(definition.target));
   const input = $('#chatInput');
   applyChatReadiness(chatTransportReady);
