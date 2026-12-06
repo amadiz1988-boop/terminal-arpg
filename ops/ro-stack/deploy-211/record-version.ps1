@@ -95,7 +95,8 @@ $out.map_log=Get-ItemTotals $out.native.map.stdout
 # ---- Dashboard process
 $dashState=$null
 try{$dashState=Get-Content -LiteralPath (Join-Path $runtime 'dashboard\state.json') -Raw -Encoding UTF8|ConvertFrom-Json}catch{}
-$listen=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)
+# 12/06: skip the tw.play relay portproxy (another process on a specific non-loopback address, e.g. iphlpsvc on 10.88.0.2).
+$listen=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue|Where-Object{-not $_.LocalAddress -or $_.LocalAddress -in '127.0.0.1','::1','0.0.0.0','::'})
 $ownerPid=if($listen.Count){[int]$listen[0].OwningProcess}else{$null}
 $dp=if($ownerPid){Get-CimInstance Win32_Process -Filter "ProcessId=$ownerPid"}else{$null}
 $dStart=if($dp -and $dp.CreationDate){[datetime]$dp.CreationDate}else{$null}

@@ -80,6 +80,9 @@ function L([string]$m){$line="$([DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::Fr
 function Sha([string]$p){if(Test-Path -LiteralPath $p -PathType Leaf){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}else{'ABSENT'}}
 function BytesSha([byte[]]$b){$s=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($s.ComputeHash($b))).Replace('-','')}finally{$s.Dispose()}}
 function Save([string]$name,$obj){[IO.File]::WriteAllText((Join-Path $run $name),($obj|ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))}
+# 12/06: the tw.play relay's netsh portproxy (iphlpsvc) listens on 10.88.0.2:8788 beside the Dashboard's 127.0.0.1:8788. A listener bound
+# to another specific address does not hold the Dashboard's bind; loopback and wildcard ones do (and so do rows that name no address).
+function Get-DashboardListen{@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue|Where-Object{-not $_.LocalAddress -or $_.LocalAddress -in '127.0.0.1','::1','0.0.0.0','::'})}
 function Now8{[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('o')}
 function Invoke-Child([string]$file,[string[]]$arguments,[string]$stdout,[string]$stderr){
   $p=Start-Process -FilePath $ps -ArgumentList (@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"'+$file+'"'))+$arguments) -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
@@ -262,7 +265,7 @@ function Get-Plan{
     $uncertain+='dashboard restart: players lose the page/SSE for the restart window (~10-30 s); the restart uses dashboard-service.ps1 stop (its own Stop-Process of the owned node) and Start-ScheduledTask GhostIslandRO-CanonicalDashboard'
   }elseif($ops.Count){$uncertain+='ops_lifecycle: no Dashboard restart; each script takes effect at its next start'}
   else{$uncertain+='static-only: no restart; browsers pick up new bytes on next load (check ?v= cache-bust tokens in index.html if a file is long-cached)'}
-  $listen=@(if(-not $FixtureRoot){Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue})
+  $listen=@(if(-not $FixtureRoot){Get-DashboardListen})
   return [ordered]@{
     item='Web PR #211 (ghost-island-production) dashboard';deploy_id=$DeployId;mode=$mode;time_taiwan=Now8
     uncertain=$uncertain;blockers=$blockers;source_commit=$SourceCommit;candidate_dir=$cand;base_manifest=$BaseManifest
@@ -327,7 +330,7 @@ if(-not $Worker){
 # ------------------------------------------------------------------ worker helpers
 function Stop-DashboardViaService([string]$tag){
   # Preserve stop-attempt ownership for every runtime transaction, including launcher changes.
-  $old=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)|Select-Object -First 1 -ExpandProperty OwningProcess
+  $old=@(Get-DashboardListen)|Select-Object -First 1 -ExpandProperty OwningProcess
   $info=[ordered]@{old_pid=$old;stop_at=Now8;confirmed=$false}
   $script:stopped=$info # Preserve ownership even if stop confirmation throws.
   # A failed launcher cannot stop itself. Once both OS probes prove quiescence,
@@ -339,8 +342,8 @@ function Stop-DashboardViaService([string]$tag){
   $info.stop_exit=$code
   if($code -ne 0){throw "DASHBOARD_STOP_FAILED(exit $code)"}
   $deadline=(Get-Date).AddSeconds(30)
-  while(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
-  if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count){throw 'DASHBOARD_PORT_NOT_RELEASED'}
+  while(@(Get-DashboardListen).Count -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
+  if(@(Get-DashboardListen).Count){throw 'DASHBOARD_PORT_NOT_RELEASED'}
   while((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready' -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
   if((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'DASHBOARD_TASK_NOT_READY(IgnoreNew would drop the start)'}
   $info.confirmed=$true
@@ -354,7 +357,7 @@ function Restart-DashboardViaService([string]$tag,$stopped=$null){
   $deadline=(Get-Date).AddSeconds(60);$new=$null
   do{
     Start-Sleep -Seconds 1
-    $l=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)
+    $l=@(Get-DashboardListen)
     if($l.Count -and [int]$l[0].OwningProcess -ne [int]$old){
       try{$h=Invoke-WebRequest -UseBasicParsing -Uri "$Origin/api/health" -TimeoutSec 5;if([int]$h.StatusCode -eq 200){$new=[int]$l[0].OwningProcess}}catch{}
     }
@@ -509,7 +512,7 @@ try{
       foreach($f in $plan.files){if((Sha $f.target) -ne $f.prod_sha256){throw 'FILE_GROUP_RESTORE_INCOMPLETE'}}
     }
     if($stopped){
-      if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count -or (Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'STOP_FAILED_RESTART_NOT_SAFE'}
+      if(@(Get-DashboardListen).Count -or (Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'STOP_FAILED_RESTART_NOT_SAFE'}
       $result.stages.failure_restart=Restart-DashboardViaService 'failure' $stopped
       if(-not $result.stages.failure_restart.new_pid){throw 'RESTORED_DASHBOARD_NOT_UP'}
       $stopped=$null
