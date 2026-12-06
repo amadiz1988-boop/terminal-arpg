@@ -599,6 +599,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-chat-p1-text.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-chat-p1-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "--test",
     "--test-concurrency=2",
     "scripts/test-admin-character-lifecycle-mutations.mjs",

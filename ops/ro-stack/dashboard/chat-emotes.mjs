@@ -7,6 +7,62 @@
 // queues nothing.
 import { EMOTION_CATALOG, emotionById } from './emotion-contract.mjs';
 import {commandAdmissionRefused} from './command-post.mjs';
+import { CHAT_ASTRAL_NATIVE, PUBLIC_CHAT_MAX_BYTES, chatTextRefusal } from './public-chat-contract.mjs';
+
+// G8L-211 chat p1 inline emoji (text inside the message, unlike the RO emotes above the head). roBrowserLegacy has
+// none (ChatBox.js sends plain text), so this follows the LINE / IG picker: tap inserts at the caret, the field keeps
+// focus, the 80-byte Native limit is checked before inserting. Symbols above U+FFFF only while CHAT_ASTRAL_NATIVE.
+export const CHAT_EMOJI = Object.freeze([
+  '❤️', '✨', '⭐', '✅', '❌', '❗', '❓', '☺️', '✌️', '☝️', '✋', '✊', '☕', '☀️', '☁️', '☔', '⚡', '❄️', '⛄',
+  '⚔️', '⚠️', '♨️', '♪', '⌛',
+  '😀', '😂', '🤣', '😊', '😍', '😘', '😎', '🤔', '😅', '😭', '😡', '😱', '👍', '👎', '👏', '🙏', '💪', '🙌', '👋',
+  '🤝', '🎉', '🔥', '💯', '🍀', '🍺',
+]);
+export function emojiChoices(astral = CHAT_ASTRAL_NATIVE) {
+  return CHAT_EMOJI.filter((emoji) => chatTextRefusal(emoji, astral) === null);
+}
+// Insert at the caret; null (nothing changed) when the result would pass the Native byte limit.
+export function insertEmoji(input, emoji, encoder = new TextEncoder()) {
+  const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+  const next = input.value.slice(0, start) + emoji + input.value.slice(end);
+  if (encoder.encode(next.trim()).length > PUBLIC_CHAT_MAX_BYTES) return null;
+  input.setRangeText(emoji, start, end, 'end');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  return next;
+}
+export function mountEmojiPicker({ $, show, errorText, astral = CHAT_ASTRAL_NATIVE }) {
+  const palette = $('#emojiPalette'), toggle = $('#emojiToggle'), input = $('#chatInput');
+  if (!palette || !toggle || !input) return null;
+  palette.setAttribute('role', 'group');
+  palette.setAttribute('aria-label', 'Emoji');
+  const grid = palette.ownerDocument.createElement('div');
+  grid.className = 'emote-grid emoji-grid';
+  grid.append(...emojiChoices(astral).map((emoji) => {
+    const button = palette.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.dataset.emoji = emoji;
+    button.textContent = emoji;
+    button.setAttribute('aria-label', emoji);
+    return button;
+  }));
+  palette.replaceChildren(grid);
+  const setOpen = (open) => {
+    show(palette, open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.classList.toggle('active', open);
+  };
+  // A tap on the picker must not take focus from the field: the keyboard and the caret stay where they are.
+  const keepFocus = (event) => event.preventDefault();
+  for (const target of [toggle, palette]) for (const type of ['pointerdown', 'mousedown']) target.addEventListener(type, keepFocus);
+  toggle.onclick = () => setOpen(palette.classList.contains('hidden'));
+  palette.onkeydown = (event) => { if (event.key === 'Escape') { setOpen(false); toggle.focus(); } };
+  grid.onclick = (event) => {
+    const emoji = event.target.closest('[data-emoji]')?.dataset.emoji;
+    if (!emoji || input.disabled) return;
+    if (insertEmoji(input, emoji) === null) $('#chatStatus').textContent = errorText('CHAT_MESSAGE_TOO_LONG');
+  };
+  return { setOpen };
+}
 
 const legacyBySource = new Map(EMOTION_CATALOG.map((entry) => [entry.source, entry]));
 export const emoteErrorTexts = Object.freeze({
@@ -154,7 +210,8 @@ export function mountEmotePicker(host) {
 // Browser boot: app.js (classic, deferred, earlier in document order) owns the
 // chat state, the feed rows and the command tracker; this module only reads them.
 if (typeof document !== 'undefined' && document.getElementById('emotionPalette')) {
-  globalThis.ChatEmotes = { text: emoteText };
+  globalThis.ChatEmotes = { text: emoteText, textRefusal: (message) => chatTextRefusal(message) };
+  globalThis.ChatEmotes.emoji = mountEmojiPicker({ $, show, errorText: chatErrorText });
   globalThis.ChatEmotes.picker = mountEmotePicker({
     $, doc: document, show, api, socialNode, pendingChatRows, trackChatCommand, errorText: chatErrorText,
     scope: () => appCommandScope(Number(lastState?.character?.charId)),
