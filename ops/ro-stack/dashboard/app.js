@@ -5041,6 +5041,8 @@ function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
   odinExploreField = fields?.explore ?? null;
   odinExplore?.update(odinExploreField);
+  // R1d: an explorable map (Native's explore.allowed only) locks the eye full; a closed stream is not a map change (no unlock flicker).
+  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.allowed === true);
 }
 function odinSightIntent(on) {
   odinSightWanted = on;
