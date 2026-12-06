@@ -411,7 +411,14 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
     kit: () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : 'melee'; },
-    reduced: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true });
+    reduced: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
+    // R7 鎖定: the nearest monster to a cell, over Legacy's own entity list (EntityManager.js:85 forEach; Entity.TYPE_MOB Entity.js:111), a dying one
+    // left out as Legacy's own attack paths do (Engine/MapEngine/Entity.js:1431 ACTION.DIE).
+    mobNear: (x, y, cells) => {
+      let best = null, far = cells;
+      EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
+      return best;
+    } });
   function minimapFrame(tick) {
     immersive.frame(tick);
     const pos = Session.Entity?.position;
