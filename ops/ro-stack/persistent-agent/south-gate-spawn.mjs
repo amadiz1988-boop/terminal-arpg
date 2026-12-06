@@ -6,7 +6,7 @@ export const SOUTH_GATE_FARM_MAP = SOUTH_GATE_SPAWN.map;
 export const SOUTH_GATE_WARP_SOURCE = Object.freeze({file: 'npc/warps/cities/prontera.txt', name: 'prt001',
   from: {map: 'prontera', x: 156, y: 22}});
 // G112: spawn remains South Gate; respawn and supply use World Tree Hub.
-export const SOUTH_GATE_SAVE_POINT = Object.freeze({map: 'g8l_hub', x: 19, y: 16});
+export const SOUTH_GATE_SAVE_POINT = Object.freeze({map: 'g8l_hub', x: 200, y: 170});
 export const SOUTH_GATE_SAVE_SOURCE = Object.freeze({file: 'src/map/persistent_agent_service_hub.hpp'});
 // Marks a character whose first entry should start Auto Farm exactly once (web_character_grants).
 export const DIRECT_FARM_GRANT = 'g8l108_direct_autofarm';

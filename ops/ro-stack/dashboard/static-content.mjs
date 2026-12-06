@@ -28,7 +28,7 @@ export function staticCacheControl(pathname, cacheableCode = false, catalog = fa
 export function serveStaticContent(pathname, target, content, response, request, mime, securityHeaders) {
   const extension = extname(target).toLowerCase();
   if (extension === '.html') content = auctionAssetHtml(petFeatureHtml(content));
-  const cacheableCode = pathname === '/world-tree-v3b.png' ||
+  const cacheableCode =
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));
   const catalog = readonlyCatalogs.has(pathname);

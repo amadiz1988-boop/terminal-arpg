@@ -4533,12 +4533,6 @@ function ensureOriginalMinimapManager() {
 let mapFieldRequestId = 0;
 async function ensureMap(name) {
   if (!name) return;
-  if (globalThis.roWorldTreeMinimap?.appliesTo(name)) {
-    void globalThis.roWorldTreeMinimap.load().then(() => {
-      if (minimapLive?.map === name && !minimapFrame)
-        minimapFrame = requestAnimationFrame(paintMinimap);
-    });
-  }
   const originalManager = ensureOriginalMinimapManager();
   void originalManager?.load(name);
   if (mapFieldName === name) return;
@@ -4778,10 +4772,7 @@ function updateMinimapTargets(live, options = {}) {
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
-  const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
-    && globalThis.roWorldTreeMinimap.ready());
-  canvas.closest('.map-window')?.classList.toggle('world-tree-minimap', treeMap);
-  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - (treeMap ? 0 : 12));
+  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - 12);
   if (available < 240) return;
   const original = ensureOriginalMinimapManager()?.state(mapFieldName),
     originalWidth = Number(original?.entry?.width),
@@ -4793,8 +4784,7 @@ function syncMinimapCanvas(canvas) {
     naturalWidth = useOriginal ? originalWidth : mapField?.width,
     naturalHeight = useOriginal ? originalHeight : mapField?.height;
   const width = available,
-    ratio = (treeMap && Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--world-tree-minimap-ratio')))
-      || (naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1),
+    ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1,
     height = Math.max(240, Math.round(width * ratio));
   canvas.style.height = `${height}px`;
   if (canvas.width !== width || canvas.height !== height) {
@@ -4839,9 +4829,7 @@ function paintMinimap(now) {
   ctx.fillStyle = '#050805';
   ctx.fillRect(0, 0, width, height);
   if (mapField) {
-    const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
-        && globalThis.roWorldTreeMinimap.ready()),
-      originalApi = originalMinimapApi(),
+    const originalApi = originalMinimapApi(),
       originalManager = ensureOriginalMinimapManager(),
       background = originalManager?.state(mapFieldName),
       sourceWidth =
@@ -4852,7 +4840,7 @@ function paintMinimap(now) {
         background?.mode === 'RO_ORIGINAL'
           ? Number(background.entry?.height)
           : mapField.height,
-      baseRect = treeMap ? { x: 0, y: 0, width, height } : originalApi
+      baseRect = originalApi
         ? originalApi.fitRect(width, height, sourceWidth, sourceHeight)
         : { x: 0, y: 0, width, height },
       rect = originalApi
@@ -4864,15 +4852,11 @@ function paintMinimap(now) {
             { width, height },
           )
         : baseRect;
-    if (treeMap)
-      globalThis.roWorldTreeMinimap.paint(ctx, rect);
-    else {
-      ctx.imageSmoothingEnabled = true;
-      if (background?.mode === 'RO_ORIGINAL' && background.image)
-        ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
-      else
-        ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
-    }
+    ctx.imageSmoothingEnabled = true;
+    if (background?.mode === 'RO_ORIGINAL' && background.image)
+      ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
+    else
+      ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
     canvas.dataset.backgroundMode = treeMap ? 'WORLD_TREE_V3B' : background?.mode ?? 'COLLISION_MAP';
     canvas.dataset.fallbackReason = background?.reason ?? '';
     canvas.title =
@@ -5012,7 +4996,7 @@ let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
 let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, mapShift: index.mapShift, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
+    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
