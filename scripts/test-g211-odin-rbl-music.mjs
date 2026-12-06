@@ -58,7 +58,8 @@ try {
   if (variant === 'ios') Object.defineProperty(element, 'volume', { get: () => 1, set() {} }); // iOS Safari: HTMLMediaElement.volume cannot be set, only muted
   if (variant !== 'lobbyoff') await lobby.play();
   const stage = createRblStage({ scope: index.scope, selfLook: () => ({ sex: 1, hair: 2 }),
-    music: { audio: () => element, track: name => (Object.hasOwn(index.tracks, name) ? index.tracks[name] : undefined), volume: () => page.volume, lobby: () => lobby } });
+    music: { audio: () => element, track: name => (Object.hasOwn(index.tracks, name) ? index.tracks[name] : undefined), volume: () => page.volume, lobby: () => lobby,
+      ...(variant === 'lobbyowns' ? { lobbyOwns: name => name === 'prt_fild08' } : {}) } }); // hub-bgm: a map of the lobby's own list (app.js userMapPlaylists)
   document.getElementById('win').append(stage.canvas);
   stage.size(760, 420, 1, 560, 110);
   const state = () => ({ lobbyPlaying: !lobby.paused, original: BGM.audio === element && !element.paused, file: BGM.filename, src: element.src.replace(location.origin, ''),
@@ -71,6 +72,18 @@ try {
   out.loading = state(); // the map is still loading: nothing of the original yet, the lobby's music goes on
   out.askedMap = held?.map;
   await loaded();
+  if (variant === 'lobbyowns') { // hub-bgm: the eye open on a map of the lobby's own list, then off it, then back on it
+    out.owned = { ...state(), asked: [...asked] };
+    feed.feed(undefined, base('pay_fild01'));
+    await loaded();
+    await until(() => !element.paused && stage.lobbyHeld(), 'the original of the next map');
+    out.other = state();
+    feed.feed(undefined, base('prt_fild08'));
+    await loaded();
+    out.backAt = state();
+    await until(() => !lobby.paused, 'the lobby again');
+    out.back = state();
+  } else {
   if (variant === 'refused') {
     await until(() => page.refuseSeen, 'the refusal');
     out.refused = state();
@@ -101,6 +114,7 @@ try {
   if (variant === 'lobbyoff') { stage.music(false); out.stopped = state(); }
   if (variant === 'ios') { page.volume = 0; stage.syncVolume(); out.muted = state(); page.volume = 0.6; stage.syncVolume(); out.unmuted = state(); }
   if (variant === 'refused') { out.sawRefusal = true; }
+  }
 } catch (error) { out.error = String(error?.stack ?? error); }
 out.done = true;
 </script>`;
@@ -155,11 +169,21 @@ function checkIos(out, errors) {
   assert.deepEqual([out.muted.muted, out.muted.sounding], [true, 0], 'mute is silence without a volume');
   assert.deepEqual([out.unmuted.muted, out.unmuted.original], [false, true]);
 }
-const SCENARIOS = { main: checkMain, lobbyoff: checkLobbyOff, refused: checkRefused, ios: checkIos };
+// hub-bgm (the user's 10/04 and 10/09 lists): on a map the lobby's own list owns, the eye does not take the music: Legacy asks no file, the lobby is not held and goes on;
+// off it, the original plays and the lobby rests as on any map; back on it, the original stops and the lobby comes back.
+function checkLobbyOwns(out, errors) {
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(errors, []);
+  assert.deepEqual([out.owned.original, out.owned.lobbyPlaying, out.owned.held, out.owned.asked], [false, true, false, []], 'eye open on the list\'s map: the lobby\'s list goes on, no original asked');
+  assert.deepEqual([out.other.original, out.other.file, out.other.lobbyPlaying, out.other.held], [true, '12.mp3', false, true], 'another map: its original, the lobby rests');
+  assert.deepEqual([out.backAt.original, out.backAt.held], [false, false], 'back on the list\'s map: the original stops and the lobby is let go at once');
+  assert.deepEqual([out.back.original, out.back.lobbyPlaying], [false, true], 'and the lobby\'s list plays again');
+}
+const SCENARIOS = { main: checkMain, lobbyoff: checkLobbyOff, refused: checkRefused, ios: checkIos, lobbyowns: checkLobbyOwns };
 
 const MUTANTS = {
-  closeKeepsPlaying: ['    if (!want) { BGM.stop(); holdLobby(false); return; }', '    if (!want) { holdLobby(false); return; }', 'main'],
-  closeKeepsLobbyResting: ['    if (!want) { BGM.stop(); holdLobby(false); return; }', '    if (!want) { BGM.stop(); return; }', 'main'],
+  closeKeepsPlaying: ['    if (!sounds()) { BGM.stop(); holdLobby(false); return; }', '    if (!sounds()) { holdLobby(false); return; }', 'main'],
+  closeKeepsLobbyResting: ['    if (!sounds()) { BGM.stop(); holdLobby(false); return; }', '    if (!sounds()) { BGM.stop(); return; }', 'main'],
   muteStillSounds: ['    const level = Math.max(0, Math.min(1, Number(music.volume()) || 0));', '    const level = 0.5;', 'main'],
   muteIsOnlyQuiet: ['    if (BGM.audio.muted !== (level === 0)) BGM.audio.muted = level === 0; // 0 is silence, not a whisper\n', '', 'ios'],
   volumeIgnored: ['    if (BGM.audio.volume !== level) BGM.audio.volume = level;\n', '', 'main'],
@@ -169,9 +193,13 @@ const MUTANTS = {
   lobbyStartedAlways: ['      if (was) element.play?.()?.catch?.(() => {}); // a browser', '      element.play?.()?.catch?.(() => {}); // a browser', 'lobbyoff'],
   noMapTrack: ['      return mp3 ? { ...info, mp3 } : info;', '      return info;', 'main'],
   noLoop: ['    BGM.init(); // BGM.js:46-49: the element loops\n', '', 'main'],
-  playsWhileHidden: ['    AudioPreferences.BGM.play = want;\n', '    AudioPreferences.BGM.play = true;\n', 'main'],
+  playsWhileHidden: ['    AudioPreferences.BGM.play = sounds();\n', '    AudioPreferences.BGM.play = true;\n', 'main'],
   leaveKeepsLobbyResting: ['    }\n    holdLobby(false);\n  }\n', '    }\n  }\n', 'main'], // odin-smooth R2b-A: leave() gives the lobby's music back on both ways out (map kept or freed)
   lobbyRestsBeforeItSounds: ["    BGM.audio.addEventListener('playing', () => { if (want) holdLobby(true); });", '    holdLobby(true);', 'refused'],
+  // hub-bgm: each judgment of the list's map (the rule and the switch Legacy reads) has its mutant.
+  ownedTakenByEye: ['  const sounds = () => want && !music.lobbyOwns?.(map);', '  const sounds = () => want;', 'lobbyowns'],
+  ownedOnAnyMap: ['  const sounds = () => want && !music.lobbyOwns?.(map);', "  const sounds = () => want && !music.lobbyOwns?.('prt_fild08');", 'lobbyowns'],
+  ownedAsksFile: ['    AudioPreferences.BGM.play = sounds();\n', '    AudioPreferences.BGM.play = want;\n', 'lobbyowns'],
 };
 
 async function runScenario(browser, server, variant, mutant) {

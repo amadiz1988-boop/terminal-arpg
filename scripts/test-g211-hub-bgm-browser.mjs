@@ -1,0 +1,138 @@
+/* eslint-disable no-undef -- page.evaluate bodies run in the page, where app.js's globals live */
+// G8L-211 hub-bgm on the shipped page in real Chromium (index.html and the whole app.js against odin-sight-browser's stand-in for Native's push).
+// The user's own lists (South Gate 10/04, World Tree 10/09; docs/ro-user-map-music-g108.json playlists, PC9_WORLD_TREE_FIVE_TRACK_REPLACE_20261009):
+// on prt_fild08 and g8l_hub the lobby's #bgm plays the list in order and around again, from the first track on each arrival; every other map keeps
+// the client table's track (mp3nametable, #632). With the eye open the eye leaves these maps to the lobby (the stage side: test-g211-odin-rbl-music lobbyowns).
+// Expected values come from the document, not from app.js. Every wait is a condition with an upper bound.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test, { after } from 'node:test';
+import { closeSharedBrowser, openSightPage } from './lib/odin-sight-browser.mjs';
+import { OUTPUT_PATH, readOutput } from './gen-map-bgm-table.mjs';
+
+after(closeSharedBrowser);
+const repo = new URL('../', import.meta.url);
+const product = readOutput(readFileSync(new URL(OUTPUT_PATH, repo), 'utf8'));
+const lists = JSON.parse(readFileSync(new URL('docs/ro-user-map-music-g108.json', repo), 'utf8')).playlists;
+const original = map => product.root + product.files[product.tracks[`${map}.rsw`]];
+// The document names files; the South Gate's second is the map's own track of the client table (12.mp3, deployed as 12-streamside.mp3).
+const expected = map => lists[map].map(file => (file === '12-streamside.mp3' ? original(map) : `/ro/client/bgm/${file}`));
+// 30 s: a list plays with loop off, so a file shorter than a test step would end on its own and move the list.
+function silentWav() {
+  const samples = 8000 * 30, bytes = Buffer.alloc(44 + samples, 128);
+  bytes.write('RIFF', 0); bytes.writeUInt32LE(36 + samples, 4); bytes.write('WAVEfmt ', 8); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(8000, 24); bytes.writeUInt32LE(8000, 28); bytes.writeUInt16LE(1, 32); bytes.writeUInt16LE(8, 34); bytes.write('data', 36); bytes.writeUInt32LE(samples, 40);
+  return bytes;
+}
+// A mutant: the shipped page with one line of one file changed (served in its place); the scenario it names must turn red.
+const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+const MUTANTS = {
+  listNeverWraps: ['app.js', '    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;', '    musicPlaylistIndex += 1;', 'lists'],
+  listNotRestarted: ['app.js', '  if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }', '  if (key !== musicPlaylistKey) musicPlaylistKey = key;', 'lists'],
+  listKeyWithoutMap: ['app.js', 'gameEntryBootstrap?.character?.charId}:${context}`;', 'gameEntryBootstrap?.character?.charId}`;', 'lists'],
+  listLooped: ['app.js', '  bgm.loop = !playlist;', '  bgm.loop = true;', 'lists'],
+  listOwnTrackDropped: ['app.js', '.map(source => source ?? mapMusicSource(context))', '.map(source => source)', 'lists'],
+  staleEndedAdvances: ['app.js', '    if (musicPlaylistKey !== key) return;\n', '', 'stale'],
+  listOnPrototypeKeys: ['app.js', 'const userMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ?', 'const userMapPlaylist = context => (userMapPlaylists[context] ?', 'stale'],
+  eyeNotTold: ['app.js', 'lobbyOwns: map => Object.hasOwn(userMapPlaylists, map) }', 'lobbyOwns: map => false }', 'eye'],
+  eyeToldPrototypeKeys: ['app.js', 'lobbyOwns: map => Object.hasOwn(userMapPlaylists, map) }', 'lobbyOwns: map => map in userMapPlaylists }', 'eye'],
+};
+async function open(before, mutant) {
+  const s = await openSightPage();
+  await s.page.route('**/ro/client/bgm/**', route => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() })); // so #bgm really plays
+  if (mutant) {
+    const [file, from, to] = MUTANTS[mutant], source = readFileSync(new URL(file, DASH), 'utf8');
+    assert.equal(source.split(from).length, 2, `mutation anchor ${mutant}`);
+    await s.page.route(url => url.pathname === `/${file}`, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: source.replace(from, () => to) }));
+  }
+  await before?.(s);
+  try { await s.enter({}); } catch (error) { await s.close(); throw error; }
+  return s;
+}
+const SCENARIOS = {};
+async function runScenario(key, mutant) {
+  const { run, before } = SCENARIOS[key], s = await open(before, mutant);
+  try { await run(s); assert.deepEqual(s.errors, [], 'no page error'); } finally { await s.close(); }
+}
+const page = (key, name, run, before) => { SCENARIOS[key] = { run, before }; test(name, { timeout: 180000 }, () => runScenario(key)); };
+const bgm = s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, onended: typeof document.querySelector('#bgm').onended }));
+const playing = (s, src) => s.until(`#bgm plays ${src}`, () => s.evaluate(want => { const a = document.querySelector('#bgm'); return a.getAttribute('src') === want && !a.paused; }, src));
+async function moveTo(s, map) {
+  s.delta({ map, x: 10, y: 10 });
+  await s.until(`the page is on ${map}`, () => s.evaluate(name => lastState?.character?.map === name, map));
+  await s.settled();
+  return bgm(s);
+}
+// The track ends (the element's own 'ended'; a list plays with loop off, so the browser sends it at the end of each file).
+async function ended(s) {
+  await s.evaluate(() => document.querySelector('#bgm').dispatchEvent(new Event('ended')));
+  return bgm(s);
+}
+async function walkList(s, map) {
+  const want = expected(map);
+  const first = await bgm(s);
+  assert.deepEqual(first, { src: want[0], loop: false, onended: 'function' }, `${map}: the list's first track, not looped (the next comes on ended)`);
+  await playing(s, want[0]);
+  for (const next of [...want.slice(1), want[0]]) {
+    const now = await ended(s);
+    assert.equal(now.src, next, `${map}: ended -> ${next}`);
+    await playing(s, next);
+  }
+}
+
+page('lists', 'hub-bgm: the South Gate plays its two tracks in turn, the World Tree its five in order and around; another map plays its own track; back on a list it starts again', async s => {
+  assert.equal(await s.evaluate(() => lastState?.character?.map), 'prt_fild08', 'the page enters on the South Gate');
+  assert.deepEqual(expected('prt_fild08'), ['/ro/client/bgm/g108-one-step-closer.mp3', '/ro/client/bgm/12-streamside.mp3']);
+  await walkList(s, 'prt_fild08');
+  await moveTo(s, 'g8l_hub');
+  assert.equal(expected('g8l_hub').length, 5);
+  await walkList(s, 'g8l_hub');
+  await ended(s); // mid-list (the second track) when the player leaves
+  assert.deepEqual(await moveTo(s, 'prontera'), { src: original('prontera'), loop: true, onended: 'object' }, 'another map: its client-table track, looped, no list');
+  assert.deepEqual(await ended(s), { src: original('prontera'), loop: true, onended: 'object' }, 'an ended there advances nothing');
+  assert.deepEqual(await moveTo(s, 'g8l_hub'), { src: expected('g8l_hub')[0], loop: false, onended: 'function' }, 'back on the World Tree: its first track again');
+  await ended(s);
+  assert.deepEqual(await moveTo(s, 'prt_fild08'), { src: expected('prt_fild08')[0], loop: false, onended: 'function' }, 'the South Gate from the World Tree: its first track');
+  assert.deepEqual(await moveTo(s, 'pay_fild01'), { src: original('pay_fild01'), loop: true, onended: 'object' }, 'a field without a list: its own track');
+});
+page('stale', 'hub-bgm: the same list map again keeps the track it is on; an ended of a list that was left does not move the new map\'s music', async s => {
+  await moveTo(s, 'g8l_hub');
+  await ended(s); await ended(s);
+  const third = expected('g8l_hub')[2];
+  assert.equal((await bgm(s)).src, third);
+  await s.evaluate(() => setMusicContext('g8l_hub')); // a state push on the same map
+  assert.equal((await bgm(s)).src, third, 'the same map: the track goes on');
+  const stale = await s.evaluate(() => { globalThis.__stale = document.querySelector('#bgm').onended; return typeof globalThis.__stale; });
+  assert.equal(stale, 'function');
+  await moveTo(s, 'prt_fild08');
+  await s.evaluate(() => globalThis.__stale.call(document.querySelector('#bgm'))); // the World Tree's ended handler, late
+  assert.equal((await bgm(s)).src, expected('prt_fild08')[0], 'a late ended of the World Tree list leaves the South Gate list where it is');
+  for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) { // not maps: no list, the client table's answer (no row: 01)
+    await s.evaluate(value => setMusicContext(value), name);
+    assert.deepEqual(await bgm(s), { src: product.root + product.files['01.mp3'], loop: true, onended: 'object' }, name);
+  }
+});
+// The page hands the eye's stage which maps are the lobby's (loadOdinRblStage music.lobbyOwns). The stage module is replaced by a recorder of its options;
+// what the real stage does with the answer is test-g211-odin-rbl-music.mjs (lobbyowns, real Legacy BGM).
+page('eye', 'hub-bgm: the eye is told the World Tree and the South Gate are the lobby\'s music, and no other map or name', async s => {
+  const options = await s.evaluate(async () => {
+    await loadOdinRblStage();
+    const owns = globalThis.__stageOptions?.music?.lobbyOwns;
+    return typeof owns !== 'function' ? null : (['g8l_hub', 'prt_fild08', 'yggdrasil01', 'prontera', 'pay_fild01', 'title', '', '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'G8L_HUB', 'g8l_hub.rsw']
+      .map(name => [name, owns(name)]).concat([['null', owns(null)], ['undefined', owns(undefined)]])); // pairs: a __proto__ key does not survive an object
+  });
+  const no = ['yggdrasil01', 'prontera', 'pay_fild01', 'title', '', '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'G8L_HUB', 'g8l_hub.rsw', 'null', 'undefined'];
+  assert.deepEqual(options, [['g8l_hub', true], ['prt_fild08', true], ...no.map(name => [name, false])]);
+}, async s => {
+  await s.page.route('**/ro/client/rbl/scope.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ scope: { maps: [] } }) }));
+  const recorder = `export function createRblStage(options) { globalThis.__stageOptions = options;
+    return new Proxy({}, { get: (_, key) => (key === 'then' || key === 'canvas' ? undefined : () => undefined) }); }`;
+  await s.page.route('**/odin-rbl-bundle/odin-rbl-stage.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: recorder }));
+});
+
+test('hub-bgm: each judgment of the lists has a mutant that turns its scenario red', { timeout: 1500000 }, async () => {
+  for (const [mutant, [file, from, , key]] of Object.entries(MUTANTS)) {
+    assert.equal(readFileSync(new URL(file, DASH), 'utf8').split(from).length, 2, `mutation anchor ${mutant}`); // a lost anchor is not a kill
+    await assert.rejects(runScenario(key, mutant), error => { console.log(`mutant ${mutant} (${key}) killed: ${String(error.message).split('\n')[0]}`); return true; });
+  }
+});

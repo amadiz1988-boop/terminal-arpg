@@ -571,6 +571,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-hub-bgm-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-g211-q4-audio-mutations.mjs"
   ],
   [
