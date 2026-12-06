@@ -4,6 +4,9 @@
 // Provider endpoints are faked; no network, database or Dashboard runtime is used.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createServer, request as httpRequest } from 'node:http';
+import { runInNewContext } from 'node:vm';
 import { clientAddress } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { createGoogleAccountAuth, createGoogleRouteHandler } from '../ops/ro-stack/google-account-auth.mjs';
 import { createDiscordAccountAuth } from '../ops/ro-stack/discord-account-auth.mjs';
@@ -147,4 +150,143 @@ test('discord: two URIs route by host; view and access check come from one flow'
   const view = await auth.view(account);
   assert.equal(view.configured, true);
   assert.equal(auth.connectionView(account), view);
+});
+
+// net-fixes: the Dashboard listens on the WireGuard address itself (no netsh portproxy). Rule: only the configured relay
+// peer may name the player (its last X-Forwarded-For hop); loopback rules and every other peer are unchanged.
+test('client address: relay peer from RO_DASHBOARD_RELAY_PEER', () => {
+  const saved = process.env.RO_DASHBOARD_RELAY_PEER;
+  try {
+    const rows = [
+      // [env, peer, headers, expected, why]
+      ['10.88.0.1', '10.88.0.1', { 'x-forwarded-for': '198.51.100.4' }, '198.51.100.4', 'relay peer names the player'],
+      ['10.88.0.1', '10.88.0.1', { 'x-forwarded-for': '6.6.6.6, 198.51.100.5' }, '198.51.100.5', 'last hop only'],
+      ['10.88.0.1', '10.88.0.1', { 'cf-connecting-ip': '6.6.6.6', 'cf-ray': 'r' }, '10.88.0.1', 'relay peer cannot claim cloudflare'],
+      ['10.88.0.1', '10.88.0.1', { 'cf-connecting-ip': '6.6.6.6', 'cf-ray': 'r', 'x-forwarded-for': '198.51.100.6' }, '198.51.100.6', 'xff wins over cf from relay'],
+      ['10.88.0.1', '10.88.0.1', {}, '10.88.0.1', 'no xff'],
+      ['10.88.0.1', '10.88.0.1', { 'x-forwarded-for': '1.2.3.4, ' }, '10.88.0.1', 'empty last hop'],
+      [' 10.88.0.1 ', '10.88.0.1', { 'x-forwarded-for': '198.51.100.7' }, '198.51.100.7', 'env is trimmed'],
+      ['10.88.0.1', '10.88.0.9', { 'x-forwarded-for': '198.51.100.8' }, '10.88.0.9', 'another wg peer is its own address'],
+      ['10.88.0.1', '203.0.113.5', { 'x-forwarded-for': '198.51.100.8' }, '203.0.113.5', 'remote peer still cannot forward'],
+      ['10.88.0.1', '127.0.0.1', { 'cf-connecting-ip': '198.51.100.2', 'cf-ray': 'r' }, '198.51.100.2', 'loopback cloudflare unchanged'],
+      ['10.88.0.1', '127.0.0.1', { 'x-forwarded-for': '198.51.100.3' }, '198.51.100.3', 'loopback relay (portproxy) unchanged'],
+      ['', '10.88.0.1', { 'x-forwarded-for': '198.51.100.4' }, '10.88.0.1', 'blank env: no relay peer'],
+      ['', '', { 'x-forwarded-for': '198.51.100.4' }, '', 'blank env never matches a blank socket address'],
+      [undefined, '10.88.0.1', { 'x-forwarded-for': '198.51.100.4' }, '10.88.0.1', 'unset env: no relay peer'],
+      ['10.88.0.1', undefined, { 'x-forwarded-for': '198.51.100.4' }, 'unknown', 'no socket address'],
+      ['unknown', undefined, { 'x-forwarded-for': '198.51.100.4' }, 'unknown', 'missing peer never matches by its placeholder'],
+    ];
+    for (const [env, peer, headers, expected, why] of rows) {
+      if (env === undefined) delete process.env.RO_DASHBOARD_RELAY_PEER; else process.env.RO_DASHBOARD_RELAY_PEER = env;
+      assert.equal(clientAddress(at(peer, headers)), expected, why);
+    }
+  } finally {
+    if (saved === undefined) delete process.env.RO_DASHBOARD_RELAY_PEER; else process.env.RO_DASHBOARD_RELAY_PEER = saved;
+  }
+});
+
+// net-fixes: the real server block of dashboard.mjs (sliced, run with node:http). Rule: every Dashboard listener keeps idle
+// sockets 65 s (> the relay's 60 s) with headersTimeout above it; the relay listener exists only when configured and keeps
+// retrying its bind (address not up yet / held by the old portproxy) instead of crashing the Dashboard.
+const dashSource = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
+const slice = (from, to) => { const a = dashSource.indexOf(from); const b = dashSource.indexOf(to, a); assert.ok(a >= 0 && b > a, from); return dashSource.slice(a, b + to.length); };
+function loadServers(env, fastTimer) {
+  const logs = [];
+  // the real block, from its comment to the relay listen, run beside a dashboardServer made the way the real declaration makes it
+  const code = 'let dashboardShuttingDown = false;\n' + slice('// G8L-211 net-fixes: the Tokyo relay keeps idle', 'relayServer?.listen(port, relayHost);') +
+    '\n({ dashboardServer, relayServer, stop: () => { dashboardShuttingDown = true; } })';
+  const context = {
+    createServer, process: { env }, port: env.PORT, console: { log: (m) => logs.push(m), warn: (m) => logs.push(m) },
+    setTimeout: (fn) => fastTimer(fn), dashboardServer: createServer((_q, r) => r.end('ok')),
+  };
+  return { ...runInNewContext(code, context), logs };
+}
+const get = (host, port) => new Promise((resolve, reject) => {
+  const q = httpRequest({ host, port, path: '/api/probe', agent: false, headers: { connection: 'keep-alive' } }, (r) => { r.resume(); r.on('end', () => resolve(r.headers)); });
+  q.on('error', reject); q.end();
+});
+const listen = (server, port, host) => new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+const close = (server) => new Promise((resolve) => (server?.listening ? server.close(() => resolve()) : resolve()));
+const freePort = async () => { const s = createServer(); await listen(s, 0, '127.0.0.1'); const p = s.address().port; await close(s); return p; };
+
+test('dashboard listeners: keep-alive 65 s / headers 66 s; no relay listener unless configured', { timeout: 20000 }, async () => {
+  for (const relay of [undefined, '', '  ']) {
+    const { dashboardServer, relayServer } = loadServers({ PORT: 0, RO_DASHBOARD_RELAY_HOST: relay }, () => assert.fail('no retry'));
+    assert.equal(relayServer, null, JSON.stringify(relay));
+    assert.equal(dashboardServer.keepAliveTimeout, 65000);
+    assert.equal(dashboardServer.headersTimeout, 66000);
+    assert.ok(dashboardServer.headersTimeout > dashboardServer.keepAliveTimeout);
+  }
+  const port = await freePort();
+  const { dashboardServer, relayServer, stop } = loadServers({ PORT: port, RO_DASHBOARD_RELAY_HOST: '127.0.0.2' }, (fn) => setTimeout(fn, 20).unref());
+  await listen(dashboardServer, port, '127.0.0.1');
+  try {
+    await new Promise((resolve) => (relayServer.listening ? resolve() : relayServer.once('listening', resolve)));
+    assert.equal(relayServer.keepAliveTimeout, 65000);
+    assert.equal(relayServer.headersTimeout, 66000);
+    for (const host of ['127.0.0.1', '127.0.0.2']) assert.equal((await get(host, port))['keep-alive'], 'timeout=65', host);
+  } finally { stop(); await close(dashboardServer); await close(relayServer); }
+});
+
+test('relay listener: address held by another listener -> one retry log per error, binds once it is free', { timeout: 20000 }, async () => {
+  const port = await freePort();
+  const holder = createServer((_q, r) => r.end('portproxy'));
+  await listen(holder, port, '127.0.0.2');
+  let retries = 0, releaseAfter = 3;
+  const timer = (fn) => { retries += 1; if (retries === releaseAfter) holder.close(); return setTimeout(fn, 20); };
+  let relayServer, logs, stop = () => {};
+  try {
+    ({ relayServer, logs, stop } = loadServers({ PORT: port, RO_DASHBOARD_RELAY_HOST: ' 127.0.0.2 ' }, timer));
+    await new Promise((resolve) => (relayServer.listening ? resolve() : relayServer.once('listening', resolve)));
+    assert.ok(retries >= releaseAfter, `retried ${retries}`);
+    assert.deepEqual(logs.filter((l) => l.startsWith('DASHBOARD_RELAY_LISTEN_RETRY')), [`DASHBOARD_RELAY_LISTEN_RETRY 127.0.0.2:${port} EADDRINUSE`]);
+    assert.ok(logs.includes(`RO multiplayer dashboard relay listener on http://127.0.0.2:${port}`));
+    assert.equal((await get('127.0.0.2', port))['keep-alive'], 'timeout=65');
+  } finally { stop(); await close(holder); await close(relayServer); }
+});
+
+test('relay listener: no retry after shutdown starts', { timeout: 20000 }, async () => {
+  const port = await freePort();
+  const holder = createServer();
+  await listen(holder, port, '127.0.0.2');
+  let scheduled = 0; let run;
+  let relayServer, stop = () => {};
+  try {
+    ({ relayServer, stop } = loadServers({ PORT: port, RO_DASHBOARD_RELAY_HOST: '127.0.0.2' }, (fn) => { scheduled += 1; run = fn; return { unref() {} }; }));
+    await new Promise((resolve) => relayServer.once('error', () => setImmediate(resolve)));
+    stop(); await close(holder); run();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(relayServer.listening, false);
+    assert.equal(scheduled, 1);
+    relayServer.emit('error', Object.assign(new Error('late'), { code: 'EADDRINUSE' })); // a bind error arriving after shutdown
+    assert.equal(scheduled, 1, 'no retry is scheduled once shutdown started');
+  } finally { await close(holder); await close(relayServer); }
+});
+
+// net-fixes item 9 (explore-release R1c): the page ping measures the network only. Rule: GET/ANY /api/probe is answered by the
+// request handler before its first await (Access check, OAuth routes, session lookup), from the real handleDashboardRequest.
+test('/api/probe answers before any await in handleDashboardRequest', async () => {
+  const start = dashSource.indexOf('async function handleDashboardRequest(request, response) {');
+  const body = dashSource.slice(start, dashSource.indexOf('\n}\n', start));
+  const probeAt = body.indexOf("if (url.pathname === '/api/probe') return json(response, 200, { ok: true });");
+  assert.ok(probeAt > 0, 'probe early return present');
+  assert.ok(probeAt < body.indexOf('await '), 'probe returns before the first await');
+  assert.equal(body.split("'/api/probe'").length, 2, 'exactly one probe branch (the late one is gone)');
+  // run the handler head up to the probe branch: a probe returns {ok:true} without touching anything awaited
+  const head = body.slice(body.indexOf('{') + 1, probeAt) + "if (url.pathname === '/api/probe') return json(response, 200, { ok: true });\n  } catch (e) { throw e; }";
+  for (const [path, expected] of [['/api/probe', { status: 200, body: { ok: true } }], ['/api/probe?x=1', { status: 200, body: { ok: true } }], ['/api/probe/', null], ['/api/probes', null]]) {
+    let out = null;
+    const fn = runInNewContext(`(async function (request, response) {${head}})`, {
+      performance, URL, recordRequestMetric() {}, metricDomain() {}, json: (_r, status, b) => (out = { status, body: b }),
+    });
+    await fn({ url: path, headers: { host: 'play.example' } }, { once() {} });
+    assert.deepEqual(JSON.parse(JSON.stringify(out)), expected, path);
+  }
+});
+
+test('event-loop lag summary reports p50 beside p95 / p99 (ms)', () => {
+  const fn = runInNewContext(slice('function eventLoopLagSummary(', '\n  return summary;\n}') + '\neventLoopLagSummary', {
+    eventLoopDelay: { mean: 3e6, max: 9e7, percentile: (q) => ({ 50: 2e6, 95: 4e7, 99: 8e7 })[q], reset() {} }, Date,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(fn())), { meanMs: 3, p50Ms: 2, maxMs: 90, p95Ms: 40, p99Ms: 80 });
 });

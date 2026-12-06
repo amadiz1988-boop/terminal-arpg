@@ -97,10 +97,12 @@
     "scripts/test-g211-odin-explore-mapchange.mjs",
     "scripts/test-g211-odin-explore-enter-only.mjs",
     "scripts/test-g211-odin-joystick-look.mjs",
+    "scripts/test-g211-odin-stick-feel.mjs",
     "scripts/test-g211-odin-camera-drag.mjs",
     "scripts/test-g211-hunt-bottom-reserve.mjs",
     "scripts/test-g211-odin-stored-open.mjs",
     "scripts/test-g211-eye-resume-race.mjs",
+    "scripts/test-g211-eye-resume-entry-read.mjs",
     "scripts/test-g211-odin-eye-level.mjs",
     "scripts/test-g211-odin-logo-prime.mjs",
     "scripts/test-g211-move-direct.mjs",
@@ -600,6 +602,16 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-chat-dock-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-chat-p1-text.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-chat-p1-browser.mjs"
   ],
   [
     "node",

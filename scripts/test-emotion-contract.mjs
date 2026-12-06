@@ -36,14 +36,22 @@ await check('catalog_is_the_existing_native_allowlist_with_rathena_names', async
   assert.equal(Object.isFrozen(EMOTION_CATALOG) && Object.isFrozen(EMOTION_CATALOG[0]), true);
 });
 
-await check('flag_default_false_fails_closed_before_queue', async () => {
-  assert.equal(EMOTION_NATIVE_RECEIPT, false);
-  rejects(() => normalizeEmotionRequest({ action: 'emotion', emotionId: 3 }, fixedId), 501, 'CAPABILITY_NOT_NATIVE');
-  assert.deepEqual(emotionCapability({ outbound: true, reason: null }), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
+// G8L-211 chat p1 1a: production Native bd2c8188 contains the pa-emotion-v1 receipt (bdb3082a), so the default is
+// open (migrated from the old default-false assertion); an explicit false still fails closed before any queue.
+await check('flag_default_open_since_native_receipt', () => {
+  assert.equal(EMOTION_NATIVE_RECEIPT, true);
+  assert.deepEqual(normalizeEmotionRequest({ action: 'emotion', emotionId: 3 }, fixedId),
+    { emotionId: 3, commandId: id(9), action: 'social_emotion' });
+  assert.deepEqual(emotionCapability({ outbound: true, reason: null }), { outbound: true, inbound: true, reason: null });
+});
+
+await check('flag_false_fails_closed_before_queue', async () => {
+  rejects(() => normalizeEmotionRequest({ action: 'emotion', emotionId: 3 }, fixedId, false), 501, 'CAPABILITY_NOT_NATIVE');
+  assert.deepEqual(emotionCapability({ outbound: true, reason: null }, false), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
   const env = { queued: [], rate: [], reads: 0 };
   const submit = createEmotionSubmit({ readCapability: async () => { env.reads += 1; return { outbound: true }; },
     enforceRateLimit: (...a) => env.rate.push(a), queueCommand: async (...a) => env.queued.push(a), newCommandId: fixedId,
-    HttpError: Error, serverAgentOwner: 'SERVER_AGENT' });
+    HttpError: Error, serverAgentOwner: 'SERVER_AGENT', nativeReceipt: false });
   await assert.rejects(submit({ accountId: 1, characterId: 2 }, { action: 'emotion', emotionId: 3 }),
     (e) => e.statusCode === 501 && e.message === 'CAPABILITY_NOT_NATIVE');
   assert.deepEqual([env.queued.length, env.rate.length, env.reads], [0, 0, 0]);
@@ -170,7 +178,7 @@ await check('merge_caps_at_truncated_stream_so_cursor_never_skips', () => {
 await check('feed_wrapper_is_identity_without_receipt_and_bounded_sql_with_it', async () => {
   const chat = { reset: true, cursor: 'c', events: [] };
   const queries = [];
-  const off = createEmotionFeed({ sql: async (q) => queries.push(q), decodeHexText: (h) => h, windowMinutes: 30 });
+  const off = createEmotionFeed({ sql: async (q) => queries.push(q), decodeHexText: (h) => h, windowMinutes: 30, nativeReceipt: false });
   assert.equal(await off(account, async () => chat)(null), chat);
   assert.equal(queries.length, 0);
   const hex = (t) => Buffer.from(t, 'utf8').toString('hex').toUpperCase();

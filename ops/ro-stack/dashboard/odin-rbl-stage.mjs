@@ -680,8 +680,10 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // True once that map has loaded and Legacy has drawn it once: Legacy loads behind its loading image (MapRenderer.js:221-232) and draws the first
     // frames, with their set-up costs, before the image goes (:630-650). The eye has no loading image: its own picture stays until then (odin-eye.js legacy).
     ready: () => map !== null && ready && drawn > 0,
+    // A map primed before the hero exists (app.js primeOdinMapEarly) has no self yet: nothing to dress. The look is not lost: the page keeps it
+    // (lastState) and the base that makes the hero reads it (enter: selfLook), as Legacy dresses the player when its entity is made (MapEngine.js onLoad).
     updateSelfLook(look) {
-      if (map === null) return;
+      if (map === null || !self) return;
       const tuple = stateLook(look, self.cls);
       if (!tuple) { leave(); return; }
       const next = entryLook(tuple);

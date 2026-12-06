@@ -43,7 +43,7 @@ function clock() {
 test('A110 actual login/entry 503 starts zero retry timers or resends', async () => {
   for (const [url, method] of [['/api/account','POST'], ['/api/session?view=entry','GET']]) {
     const time = clock(); let calls = 0;
-    const context = {inventoryLoading: false, stateStreamSession: null, connectionLock: null, lastState: null,
+    const context = {inventoryLoading: false, stateStreamSession: null, connectionLock: null, lastState: null, gameEntryBootstrap: null,
       performance, Headers, URL, AbortController, location: {href: 'http://fixture/'},
       document: {hidden: false}, StateDelta: D, loginConnectionRetry: null,
       setTimeout: time.setTimer, clearTimeout: time.clearTimer,
