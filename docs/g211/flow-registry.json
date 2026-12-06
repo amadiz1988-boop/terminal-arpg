@@ -299,7 +299,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/world-tree/core.mjs","key":"readResponseJson(stateFetch","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/hunt-settings.js","key":"trigger::window.addEventListener('pagehide', dispose, {once: true, signal: lifetime.signal});","flow":"F109"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::stopTimer = setTimeout(stop, Math.max(0, limitMs - recorder.stopLeadMs));","flow":"UI"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::musicRetryTimer = setTimeout(() => { musicRetryTimer = 0; currentMusic = null; setMusicContext(context); }, delay);","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout-poll::musicRetryTimer = setTimeout(() => {","flow":"UI","note":"G8L-211 bgm-loop R3：背景音樂（#bgm）斷線失敗後 60 秒同一首 load() 並跳回斷點（瀏覽器以 Range 續傳），每首每次停留最多 1 次、不自我重排；再失敗放掉檔案到換圖。媒體檔續傳，非讀 API／DB 的輪詢"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/voice-recording.mjs","key":"timeout::endTimer = setTimeout(missingStop, 12_000);","flow":"UI"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/ro/client/showcase/manifest.json'","flow":"F128"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/ro/data/map-info.json'","n":2,"flow":"F118"},
