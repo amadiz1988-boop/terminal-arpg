@@ -4,7 +4,10 @@
 #game {
   /* Top edge of the bottom bar; the dock rests on it. */
   --chat-dock-base: calc(var(--bottom-bar-h) + var(--bottom-edge));
+  --chat-dock-toggle-h: 44px;
 }
+/* 12/06 R-版面2: the row the collapsed icon takes above the bottom bar (its 8px lift plus its height); a page that must keep its text clear of the icon reserves it. */
+#game:has(> #chatDockToggle:not([hidden])) { --chat-dock-lane: calc(var(--chat-dock-toggle-h) + 8px); }
 
 /* The document remains the page scroller. Only its active panel gets trailing space, so all pages (including
    data-driven services) inherit the actual observed sheet height without a second layout or a scroll trap. */
@@ -19,8 +22,8 @@
   z-index: 18;
   left: max(4px, env(safe-area-inset-left));
   bottom: calc(var(--chat-dock-base) + 8px);
-  width: 44px;
-  height: 44px;
+  width: var(--chat-dock-toggle-h);
+  height: var(--chat-dock-toggle-h);
   padding: 0;
   border: 0;
   background: transparent;

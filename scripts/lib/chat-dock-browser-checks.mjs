@@ -173,19 +173,22 @@ export async function chatDockChecks({transform} = {}) {
         const resized = await layout();
         assert.ok(resized.height < opened.height, 'test actually resizes the sheet');
         assert.ok(Math.abs(resized.padding - resized.height) < 1, `${tab}: reserve follows ResizeObserver size changes`);
-        await page.evaluate(() => scrollTo(0, document.scrollingElement.scrollHeight));
+        // 12/06 R-版面2: the phone hunt page scrolls inside its own panel (it never draws under the bottom bar or the chat icon); other pages scroll the document.
+        const scroller = "(() => { const p = document.querySelector('#game > .panel.active'); return ['auto', 'scroll'].includes(getComputedStyle(p).overflowY) ? p : document.scrollingElement; })";
+        await page.evaluate(`${scroller}().scrollTop = 1e9`);
         const card = await rect(page, target), sheet = await rect(page, '#chatDock');
         assert.ok(card.bottom <= sheet.top + 1, `${tab}: last card clears chat (${card.bottom} <= ${sheet.top})`);
         assert.ok(await page.evaluate(s => {
           const el = document.querySelector(s), r = el.getBoundingClientRect();
           return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2));
         }, target), `${tab}: elementFromPoint hits the uncovered last card`);
-        // Real user scroll outside the sheet stays a document scroll, with no chat interception.
-        const before = await page.evaluate(() => scrollY);
+        // Real user scroll outside the sheet stays a page scroll, with no chat interception.
+        const before = await page.evaluate(`${scroller}().scrollTop`);
         assert.ok(before > 0, `${tab}: test page is genuinely scrollable (${before})`);
         // The minimap intentionally owns zoom gestures; use the page edge, outside both it and chat.
-        await page.mouse.move(1, Math.max(80, sheet.top - 30)); await page.mouse.wheel(0, -120);
-        await page.waitForFunction(y => scrollY < y, before);
+        const edge = await page.evaluate(`(s => s === document.scrollingElement ? 1 : s.getBoundingClientRect().left + 1)(${scroller}())`);
+        await page.mouse.move(edge, Math.max(80, sheet.top - 30)); await page.mouse.wheel(0, -120);
+        await page.waitForFunction(([y, f]) => (0, eval)(f)().scrollTop < y, [before, scroller]);
         await page.click('#chatDockMinimize');
         await page.evaluate(() => new Promise(requestAnimationFrame));
         assert.equal((await layout()).padding, closed.padding, `${tab}: collapse removes scroll reserve`);
