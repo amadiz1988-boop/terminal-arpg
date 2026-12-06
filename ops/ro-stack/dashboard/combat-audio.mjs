@@ -46,9 +46,11 @@ export function createSoundOutput({ context, loadBuffer, now, volume, snapshot =
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
   function bufferOf(file) {
     if (!buffers.has(file)) {
-      const loading = Promise.resolve(loadBuffer(file)).catch(() => null);
-      // A failed load is not kept, the next play retries (RBL SoundManager.js:94-98).
-      void loading.then(buffer => { if (!buffer && buffers.get(file) === loading) buffers.delete(file); });
+      let absent = false;
+      const loading = Promise.resolve(loadBuffer(file)).catch(error => { absent = error?.status === 404; return null; });
+      // A failed load is not kept, the next play retries (RBL SoundManager.js:94-98). A file the server does not have (404) is kept as
+      // null: this page does not ask for it again (bgm-loop R2; Legacy's Client.loadFile answers a failed file from its memory, Core/Client.js:116, MemoryManager.js:98-99).
+      void loading.then(buffer => { if (!buffer && !absent && buffers.get(file) === loading) buffers.delete(file); });
       buffers.set(file, loading);
     }
     return buffers.get(file);

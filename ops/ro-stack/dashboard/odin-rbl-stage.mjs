@@ -717,7 +717,14 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       musicPlayback();
     },
     // A gesture after the browser refused the track: ask again (autoplay rules); the lobby's own unlock (app.js unlockAudio) skips while this holds it.
-    resumeMusic() { if (musicSet && want && ready && BGM.audio.paused) { musicVolume(); BGM.play(BGM.filename); } },
+    // bgm-loop R2: the element already holding this track (refused, or paused by iOS) is only played again; BGM.play on a paused element sets its src anew
+    // (BGM.js:99, :141) and each tap fetched the track from the start (Tokyo log: rbl/BGM/13.mp3 every 3 s). A failed track waits for the next map or opening.
+    resumeMusic() {
+      if (!(musicSet && sounds() && ready && BGM.audio.paused) || BGM.audio.error) return;
+      musicVolume();
+      if (BGM.audio.src.endsWith(`/BGM/${BGM.filename}`)) BGM.audio.play()?.catch?.(() => {});
+      else BGM.play(BGM.filename);
+    },
     lobbyHeld: () => held !== null,
     // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
