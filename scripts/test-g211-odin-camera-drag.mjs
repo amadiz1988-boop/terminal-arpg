@@ -585,8 +585,8 @@ const MUTANTS = {
   noBeat: [mutate(EXPLORE, 'if (on && beatTimer === null) beatTimer', 'if (false) beatTimer'), holdAndTurn],
   beatResends: [mutate(EXPLORE, 'if (dir !== want) steer(dir);', 'steer(dir);'), holdAndTurn],
   blurKeepsLook: [mutate(EXPLORE, 'const letGo = () => { keys.clear(); release(); lookEnd(false); };', 'const letGo = () => { keys.clear(); release(); };'), letGo],
-  stickUnturned: [mutate(EXPLORE, 'return (((screen + (camera | 0)) % 8) + 8) % 8;', 'return ((screen % 8) + 8) % 8;'), stickTable],
-  stickTurnedWrongWay: [mutate(EXPLORE, 'return (((screen + (camera | 0)) % 8) + 8) % 8;', 'return (((screen - (camera | 0)) % 8) + 8) % 8;'), stickTable],
+  stickUnturned: [mutate(EXPLORE, 'return (((screen + cam) % 8) + 8) % 8;', 'return ((screen % 8) + 8) % 8;'), stickTable],
+  stickTurnedWrongWay: [mutate(EXPLORE, 'return (((screen + cam) % 8) + 8) % 8;', 'return (((screen - cam) % 8) + 8) % 8;'), stickTable],
   panAllowed: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }', ''), watching],
   panOffInWindow: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }', '#game .combat-window.odin-eye-full > #log { touch-action: none; }'), windowStays],
   // 2nd package (pinch)

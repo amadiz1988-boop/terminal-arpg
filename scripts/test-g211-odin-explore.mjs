@@ -2,7 +2,7 @@
 // bypass of the playback delay and the explore map change's loading screen, in real Chromium on the real sources (Playwright's manual clock, no
 // sleep). Expected values come from the design and its upstreams, not from the code: directions are rAthena path.hpp:16-27 (0 north, 2 west,
 // 4 south, 6 east), turned as Legacy JoystickCharacterControl.js:31-35; Native admits 8 explore commands a second and ends a held walk after
-// 10 s (#318 persistent_agent_explore.hpp), so the page sends a change at most every 125 ms and a keepalive every 5 s (DESIGN §2).
+// 10 s (#318 persistent_agent_explore.hpp), so the page sends a change at most every 125 ms (150, G8L-211 stick feel: RESEARCH.md) and a keepalive every 5 s (DESIGN §2).
 // Every rule has a mutant below (the source changed in memory, served instead of the file): each must turn a scenario red.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -81,7 +81,7 @@ const direction = async page => {
   assert.equal(await page.evaluate(() => window.m.keysDir(new Set(['KeyW', 'KeyA']))), 1, 'W+A is north-west');
   assert.equal(await page.evaluate(() => window.m.keysDir(new Set(['KeyW', 'KeyS']))), null, 'opposite keys cancel');
 };
-// R3 send on change only, at most one per 125 ms (a quick turn sends only the last), keepalive every 5 s, release sends a stop (no dir).
+// R3 send on change only, at most one per 150 ms (a quick turn sends only the last), keepalive every 5 s, release sends a stop (no dir).
 const throttle = async page => {
   await mount(page); await show(page);
   const c = await zone(page);
@@ -91,13 +91,13 @@ const throttle = async page => {
   await page.mouse.move(c.x, c.y - 31); // same direction: no command
   await page.mouse.move(c.x - 30, c.y); await page.mouse.move(c.x - 25, c.y + 25);
   assert.deepEqual(await dirs(page), [0], 'the first direction goes at once, the turns wait for the gap');
-  await tick(page, 124);
+  await tick(page, 149);
   assert.deepEqual(await dirs(page), [0]);
   await tick(page, 1);
   assert.deepEqual(await dirs(page), [0, 3], 'only the last turn of the gap is sent');
   const [first, second] = await sent(page);
   assert.deepEqual({ ...first, at: 0 }, { action: 'explore_move', dir: 0, warpId: undefined, viewerToken: 'tok', expectedRevision: 0, at: 0 });
-  assert.equal(second.at - first.at, 125);
+  assert.equal(second.at - first.at, 150);
   await tick(page, 4999);
   assert.deepEqual(await dirs(page), [0, 3]);
   await tick(page, 1);
@@ -134,7 +134,7 @@ const releases = async page => {
   await tick(page, 200);
   let all = await page.evaluate(() => window.sent.filter(s => s.action === 'explore_move'));
   await page.evaluate(id => window.result({ action: 'explore_move', commandId: id, status: 'REJECTED', reasonCode: 'EXPLORE_RATE_LIMITED' }), all.at(-1).commandId);
-  await tick(page, 125);
+  await tick(page, 150);
   assert.deepEqual(await dirs(page), [6, null, 4, null, 6, 6], 'a rate-limited direction is sent again');
   all = await page.evaluate(() => window.sent.filter(s => s.action === 'explore_move'));
   await page.evaluate(id => window.result({ action: 'explore_move', commandId: id, status: 'REJECTED', reasonCode: 'EXPLORE_NOT_STANDBY' }), all.at(-1).commandId);
@@ -479,7 +479,7 @@ const mutate = (path, from, to) => { const source = read(path); assert.equal(sou
 const MUTANTS = {
   showsHalfOpen: [mutate(EXPLORE, 'const show = full && allowed && !loading;', 'const show = allowed && !loading;'), display],
   closingCountsAsFull: [mutate(EXPLORE, "win.dataset.odinEye === 'open'", 'true'), display],
-  cameraTurnsWrongWay: [mutate(EXPLORE, '(screen + (camera | 0))', '(screen - (camera | 0))'), direction],
+  cameraTurnsWrongWay: [mutate(EXPLORE, '(((screen + cam) % 8)', '(((screen - cam) % 8)'), direction],
   noDeadZone: [mutate(EXPLORE, 'if (!(Math.hypot(dx, dy) > DEAD_ZONE)) return null;', 'if (!dx && !dy) return null;'), direction],
   noThrottle: [mutate(EXPLORE, 'if (wait <= 0) flush(); else timer = view.setTimeout(flush, wait);', 'flush();'), throttle],
   noKeepalive: [mutate(EXPLORE, 'KEEPALIVE_MS = 5000', 'KEEPALIVE_MS = 50000'), throttle],

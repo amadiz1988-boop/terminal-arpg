@@ -59,8 +59,8 @@ const busyResend = async page => {
   await page.evaluate(() => window.busy.add(1));
   await page.keyboard.down('KeyD'); await tick(page, 0);
   assert.deepEqual(await moves(page), [[1, 6]]);
-  await tick(page, 124);
-  assert.deepEqual(await moves(page), [[1, 6]], 'the resend waits for the 125 ms gap');
+  await tick(page, 149);
+  assert.deepEqual(await moves(page), [[1, 6]], 'the resend waits for the 150 ms gap');
   await tick(page, 1);
   assert.deepEqual(await moves(page), [[1, 6], [2, 6]], 'the refused direction is sent again with a new n');
   assert.deepEqual(await page.evaluate(() => window.notes), [], 'nothing is shown to the player');
