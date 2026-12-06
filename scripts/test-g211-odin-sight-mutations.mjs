@@ -37,8 +37,8 @@ const MUTANTS = [
   ['ready: always ready', APP, `ready: () => stateStream?.fullSeen === true,`, `ready: () => true,`, 'click while disconnected'],
   ['ready: delete the check', LINK, `if (ready()) requestSend(true);`, `requestSend(true);`, 'click while disconnected'],
   // lifecycle
-  ['intent: delete from open', EYE, `      writeStored(storage, true); safe(() => options.onIntent?.(true));`, `      writeStored(storage, true);`, 'plan1 click sends'],
-  ['intent: delete from close', EYE, `      writeStored(storage, false); safe(() => options.onIntent?.(false));`, `      writeStored(storage, false);`, PLAN3],
+  ['intent: delete from open', EYE, `      remember(st.full ? 2 : 1); safe(() => options.onIntent?.(true));`, `      remember(st.full ? 2 : 1);`, 'plan1 click sends'],
+  ['intent: delete from close', EYE, `      remember(0); safe(() => options.onIntent?.(false));`, `      remember(0);`, PLAN3],
   ['intent: app ignores it', APP, `onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },`, `onIntent: () => {},`, 'plan1 click sends'],
   ['close: keep the session', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PLAN3],
   ['close: destroy leaves the hold', LINK, `    seen = null;\n    clearHold();\n`, `    seen = null;\n`, HELD_CUT],
@@ -226,7 +226,7 @@ const MUTANTS = [
   ['rewritten: closing path drops the session', LINK, `    clearRequest();\n    destroySession();\n    closeView();`, `    clearRequest();\n    closeView();`, REJECTED],
   // --- MINOR-2.
   ['intent: app clears it', APP, `closeView: () => odinDamageView?.closeKeepingIntent(),`, `closeView: () => odinDamageView?.close(),`, REJECTED],
-  ['intent: eye clears it anyway', EYE, `closeKeepingIntent: () => { close(); writeStored(storage, true); },`, `closeKeepingIntent: () => { close(); },`, REJECTED],
+  ['intent: eye clears it anyway', EYE, `closeKeepingIntent: () => { const kept = readStored(storage); close(); remember(kept); },`, `closeKeepingIntent: () => { close(); },`, REJECTED],
   // R4: Native's close with the intent still up.
   ['reask: no new on', LINK, `    buildSession();\n    requestSend(true);\n  }\n  const unsubscribe`, `    buildSession();\n  }\n  const unsubscribe`, 'Native closing a live'],
   ['reask: closes for good (old behaviour)', LINK, `    reasks += 1;\n    destroySession();\n    buildSession();\n    requestSend(true);`, `    sentOn = false;\n    closeLocally();`, 'Native closing a live'],

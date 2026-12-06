@@ -54,11 +54,13 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 // now(): true while the logo plays, so the run starts at once; otherwise it waits for an idle moment.
 // loaded(): settles once the document's own files are in (window load): the page's start is never made to share the line with this.
 // busy(): Legacy is loading a map (its requests are under way): no file is started meanwhile.
+// R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it at most this long, then goes as before.
+export const HOLD_CAP_MS = 15_000;
 export function createOpeningPreload({ busy = () => false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
-  let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, lobbyDone = false;
+  let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, lobbyDone = false, held = () => false;
   async function pull(item, mine, signal) {
     let got = 0;
     try {
@@ -109,8 +111,9 @@ export function createOpeningPreload({ busy = () => false, fetch = globalThis.fe
   return {
     map,
     // { loaded, total, sized, done } of the latest run, bytes read from the response streams; sized false until the list and its sizes are known.
-    progress: () => (saveData() ? null : state),
+    progress: () => (saveData() ? null : held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),
     yieldTo(fn) { busy = fn; }, // the page's Legacy stage, once it exists (app.js)
+    hold(fn) { held = fn; }, // R1c: true while the remembered eye's map is still being built (app.js primeOdinMapEarly)
   };
 }
 

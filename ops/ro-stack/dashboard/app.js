@@ -5025,6 +5025,14 @@ function loadOdinRblStage() {
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
     .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
 }
+// R1c (使用者 12/06): an eye remembered open has Legacy build the character's map as soon as it is known, behind the logo when there is one, the way the
+// bridge-hold film does (stage prime: Legacy loads behind its loading picture, Renderer/MapRenderer.js:193-232, :630-650); the base that follows enters it
+// with no reload. The logo waits while it builds (opening-preload hold, at most HOLD_CAP_MS); a stage that failed or a map outside the tree does not hold.
+function primeOdinMapEarly(map) {
+  if (!map) return;
+  void loadOdinRblStage().then(stage => stage?.prime?.(map));
+  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && (odinRblStage === null || odinRblStage.mapState?.(map) === 'loading'));
+}
 function scheduleOdinRblWarmup() {
   if (globalThis.navigator?.connection?.saveData) return; // the player asked for less data: the first open loads it, as before
   const warm = () => void loadOdinRblStage().then(stage => { try { stage?.warm?.(); } catch (error) { console.warn('Odin Legacy warm-up failed', error); } });
@@ -5062,6 +5070,8 @@ function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
   odinExploreField = fields?.explore ?? null;
   odinExplore?.update(odinExploreField);
+  // R1d: an explorable map (Native's explore.allowed only) locks the eye full; a closed stream is not a map change (no unlock flicker).
+  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.allowed === true);
 }
 function odinSightIntent(on) {
   odinSightWanted = on;
@@ -5404,8 +5414,10 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateStreamSeenStream = stream;
     stream.heard = true;
   };
+  // Before the entry body lands (pageshow opened the stream first) lastState has no character yet: the entered one is the
+  // bootstrap's, as for combat/sight (nativeLogCharacterId). Dropping that first full left the page loading for good (R86c ⑥).
   const seen = (type, event) => {
-    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);
+    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId ?? entryCharacterId());
     if (!data) return null;
     heard();
     return data;
@@ -8310,6 +8322,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   ]);
   if (!intent.isCurrent()) return;
   globalThis.roOpeningPreload?.yieldTo(() => odinRblStage?.loading?.() === true); // R5: Legacy's own map requests first
+  if (session.account && odinSightWanted) primeOdinMapEarly(session.character?.map); // R1c: remembered eye only
   globalThis.roOpeningPreload?.map(session.account ? session.character?.map ?? null : null); // odin-smooth: the opening preload's list is now known (the lobby, this map)
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
