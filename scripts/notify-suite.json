@@ -89,6 +89,7 @@
     "scripts/test-g211-odin-fullscreen.mjs",
     "scripts/test-g211-odin-fullscreen-ios.mjs",
     "scripts/test-g211-odin-fullscreen-hide.mjs",
+    "scripts/test-g211-odin-fullscreen-sound.mjs",
     "scripts/test-g211-odin-explore-latency.mjs",
     "scripts/test-g211-odin-explore-mapchange.mjs",
     "scripts/test-g211-odin-explore-enter-only.mjs",

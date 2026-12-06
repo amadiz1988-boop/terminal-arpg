@@ -18,6 +18,9 @@
 // odin-eye.css), the game alone; the explore stick and enter card stay (body's .odin-explore, not the window). While hidden a tap on the picture
 // (down to up within TAP_MS, never past TAP_SLOP: no drag, pinch or long press) shows the eye button alone for PEEK_MS; it brings all back.
 // Every way into or out of full screen shows all again (a turn keeps it). Photo and video read the canvas only, so they are unchanged.
+// The clip's sound (12/06 user: it had none): what the player hears, from the page (sound(), app.js pageAudioCopy), added to the canvas stream as Web
+// MediaRecorder takes one stream (video + audio tracks). Legacy has no video (only Controls/ScreenShot.js), so no counterpart; a browser whose recorder
+// refuses the sound records the picture alone, as before.
 export const MAX_RECORD_MS = 60000; // DESIGN §17: one clip stops and saves itself after 60 s
 const VIDEO_TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
 export const HINT_MS = 4000; // the turn hint goes away by itself (or on the phone's turn, or a second press)
@@ -38,7 +41,8 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
 
 // win: the eye's window (odin-eye.js marks it odin-eye-full and data-odin-eye="open" while fully open). canvas(): the game canvas (Legacy's).
 // left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only).
-export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {} }) {
+// sound(): for one clip, a copy of what the player hears ({ stream, close }, app.js pageAudioCopy) or null; 12/06 user: the clip had no sound.
+export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, sound = () => null }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   const touch = view.matchMedia('(pointer: coarse)'), wide = view.matchMedia('(orientation: landscape)');
   const bar = doc.createElement('div');
@@ -192,13 +196,15 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     if (!c?.captureStream || !recordable()) return;
     const type = VIDEO_TYPES.find(t => view.MediaRecorder.isTypeSupported?.(t)) ?? '';
     const chunks = [];
-    let stream = null, rec;
-    try {
+    let stream = null, rec, audio = null;
+    const drop = () => { for (const track of stream?.getTracks?.() ?? []) track.stop(); audio?.close(); audio = null; };
+    const start = withSound => {
       stream = c.captureStream(30);
+      if (withSound) { audio = sound(); for (const track of audio?.stream.getAudioTracks() ?? []) stream.addTrack(track); }
       rec = new view.MediaRecorder(stream, type ? { mimeType: type } : undefined);
       rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
       rec.onstop = () => {
-        for (const track of stream.getTracks()) track.stop();
+        drop();
         const kind = (rec.mimeType || type || 'video/webm').split(';')[0];
         if (!chunks.length) return;
         // The clip is ready after the tap that stopped it: sharing needs a new tap (the sheet's 儲存影片); a browser tab without share downloads.
@@ -206,8 +212,11 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
         if (shareable(file) || standalone()) showSheet(file); else save(file, file.name);
       };
       rec.start(1000);
+    };
+    try {
+      try { start(true); } catch { drop(); start(false); } // a browser that cannot record the sound with the picture: the picture alone, as before 12/06
     } catch { // this browser cannot record the game canvas after all: no 錄影 button from now on (no button that does nothing)
-      for (const track of stream?.getTracks?.() ?? []) track.stop();
+      drop();
       recordBroken = true; paint(); return;
     }
     recorder = { rec, timer: view.setTimeout(stopRecording, MAX_RECORD_MS) };
