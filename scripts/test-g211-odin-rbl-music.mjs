@@ -93,8 +93,9 @@ try {
   await until(() => !element.paused && held === null && stage.lobbyHeld(), 'original playing');
   out.playing = state();
   if (variant === 'main') {
-    page.volume = 0; stage.syncVolume(); out.muted = state();
-    page.volume = 0.3; stage.syncVolume(); out.unmuted = state();
+    page.volume = 0; asked.length = 0; stage.syncVolume(); out.muted = { ...state(), asked: [...asked] }; // bgm-loop: muted, the original is stopped and no file asked
+    page.volume = 0.3; stage.syncVolume(); await until(() => !element.paused && stage.lobbyHeld(), 'unmuted original'); out.unmuted = state();
+    page.volume = 0.4; stage.syncVolume(); out.louder = state(); // the slider while it sounds
     stage.music(false); // closed, paused or the tab hidden
     out.stopped = state();
     feed.feed(undefined, base('pay_fild01')); // a new map while the eye is not showing it: Legacy asks BGM.play, nothing may sound
@@ -112,7 +113,7 @@ try {
     out.preferencesBgm = Prefs.BGM.play;
   }
   if (variant === 'lobbyoff') { stage.music(false); out.stopped = state(); }
-  if (variant === 'ios') { page.volume = 0; stage.syncVolume(); out.muted = state(); page.volume = 0.6; stage.syncVolume(); out.unmuted = state(); }
+  if (variant === 'ios') { page.volume = 0; stage.syncVolume(); out.muted = state(); page.volume = 0.6; stage.syncVolume(); await until(() => !element.paused, 'unmuted original'); out.unmuted = state(); }
   if (variant === 'refused') { out.sawRefusal = true; }
   }
 } catch (error) { out.error = String(error?.stack ?? error); }
@@ -134,8 +135,9 @@ function checkMain(out, errors) {
     'open: the map\'s own track plays through the tree path Legacy asks, and loops; the lobby rests');
   near(out.playing.sounding, 0.6, 'the page\'s music volume');
   assert.equal(out.muted.sounding, 0, 'mute is silence');
-  assert.equal(out.muted.original, true, 'mute does not stop the track, it is not heard');
+  assert.deepEqual([out.muted.original, out.muted.asked], [false, []], 'bgm-loop: mute stops the track and asks no file (BGM.js:111 nothing is loaded while Preferences.BGM.play is off)');
   near(out.unmuted.sounding, 0.3, 'unmuted volume');
+  near(out.louder.sounding, 0.4, 'a volume change while it plays');
   assert.deepEqual([out.stopped.original, out.stopped.lobbyPlaying, out.stopped.held], [false, true, false], 'closed: the original stops and the lobby\'s music is back');
   assert.deepEqual([out.mapWhileOff.original, out.mapWhileOff.lobbyPlaying], [false, true], 'a map that loads while the eye is not showing Legacy is silent');
   assert.equal(out.mapWhileOff.file, '12.mp3', 'Legacy still chose the new map\'s track');
@@ -187,7 +189,10 @@ const MUTANTS = {
   muteStillSounds: ['    const level = Math.max(0, Math.min(1, Number(music.volume()) || 0));', '    const level = 0.5;', 'main'],
   muteIsOnlyQuiet: ['    if (BGM.audio.muted !== (level === 0)) BGM.audio.muted = level === 0; // 0 is silence, not a whisper\n', '', 'ios'],
   volumeIgnored: ['    if (BGM.audio.volume !== level) BGM.audio.volume = level;\n', '', 'main'],
-  volumeNotFollowed: ['      if (musicSet && want) musicVolume();\n', '', 'main'],
+  volumeNotFollowed: ['      if (musicSet && want) musicPlayback(); // bgm-loop: unmuting loads the track, muting stops it\n', '', 'main'],
+  // bgm-loop: muted, Legacy's switch is off (no file asked) and a mute or unmute reaches it.
+  mutedStillLoads: ['  const sounds = () => want && !music.lobbyOwns?.(map) && (Number(music.volume()) || 0) > 0;', '  const sounds = () => want && !music.lobbyOwns?.(map);', 'main'],
+  muteOnlyQuiets: ['      if (musicSet && want) musicPlayback(); // bgm-loop', '      if (musicSet && want) musicVolume(); // bgm-loop', 'main'],
   lobbyKeepsPlaying: ['      if (element) { held = { element, was: !element.paused }; element.pause(); }', '      if (element) { held = { element, was: !element.paused }; }', 'main'],
   lobbyNotGivenBack: ['      if (was) element.play?.()?.catch?.(() => {}); // a browser', '      if (false) element.play?.()?.catch?.(() => {}); // a browser', 'main'],
   lobbyStartedAlways: ['      if (was) element.play?.()?.catch?.(() => {}); // a browser', '      element.play?.()?.catch?.(() => {}); // a browser', 'lobbyoff'],
@@ -197,8 +202,8 @@ const MUTANTS = {
   leaveKeepsLobbyResting: ['    }\n    holdLobby(false);\n  }\n', '    }\n  }\n', 'main'], // odin-smooth R2b-A: leave() gives the lobby's music back on both ways out (map kept or freed)
   lobbyRestsBeforeItSounds: ["    BGM.audio.addEventListener('playing', () => { if (want) holdLobby(true); });", '    holdLobby(true);', 'refused'],
   // hub-bgm: each judgment of the list's map (the rule and the switch Legacy reads) has its mutant.
-  ownedTakenByEye: ['  const sounds = () => want && !music.lobbyOwns?.(map);', '  const sounds = () => want;', 'lobbyowns'],
-  ownedOnAnyMap: ['  const sounds = () => want && !music.lobbyOwns?.(map);', "  const sounds = () => want && !music.lobbyOwns?.('prt_fild08');", 'lobbyowns'],
+  ownedTakenByEye: ['  const sounds = () => want && !music.lobbyOwns?.(map) &&', '  const sounds = () => want &&', 'lobbyowns'],
+  ownedOnAnyMap: ['  const sounds = () => want && !music.lobbyOwns?.(map) &&', "  const sounds = () => want && !music.lobbyOwns?.('prt_fild08') &&", 'lobbyowns'],
   ownedAsksFile: ['    AudioPreferences.BGM.play = sounds();\n', '    AudioPreferences.BGM.play = want;\n', 'lobbyowns'],
 };
 
@@ -380,7 +385,8 @@ void test('the eye tells the stage to play while Legacy\'s screen shows and to s
 // ---- the page (app.js): the element unlocked in the open click, and the lobby's music not restarted while the original holds it ---------------------------------------------
 const APP = readFileSync(join(DASH, 'app.js'), 'utf8');
 const APP_MUTANTS = {
-  lobbyRestartsWhileHeld: ['      !odinRblStage?.lobbyHeld())', '      true)'],
+  lobbyRestartsWhileHeld: ['currentMusic !== null && !odinRblStage?.lobbyHeld())', 'currentMusic !== null && true)'],
+  playsWithoutTrack: ['currentMusic !== null && !odinRblStage?.lobbyHeld())', '!odinRblStage?.lobbyHeld())'], // bgm-loop: muted, the lobby has no track to play
   gestureDoesNotPrime: ['  primeOdinMusic();\n  odinRblStage?.resumeMusic();', '  odinRblStage?.resumeMusic();'],
   gestureDoesNotRetry: ['  primeOdinMusic();\n  odinRblStage?.resumeMusic();', '  primeOdinMusic();'],
   primesAfterTaken: ['  if (odinMusicPrimed || odinMusicTaken) return;', '  if (odinMusicPrimed) return;'],
@@ -402,9 +408,9 @@ function appPart(mutant) {
   }
   const lobby = { play() { log.lobbyPlays++; return Promise.resolve(); } };
   const context = vm.createContext({ Audio: FakeAudio, Blob, URL: { createObjectURL: () => 'blob:silence' }, Uint8Array, DataView, window: {}, audioPrefs: { musicEnabled: true, musicVolume: 50 },
-    worldMapTravelPresentation: null, $: () => lobby });
+    worldMapTravelPresentation: null, $: () => lobby, currentMusic: '/ro/client/bgm/01-title.mp3' }); // a track is set (setMusicContext); null: muted
   vm.runInContext(`let odinRblStage = null; let combatAudioContext = null;\n${text}\nglobalThis.t = { unlock: unlockAudio, take() { odinMusicTaken = true; return odinMusicAudio; }, stage(s) { odinRblStage = s; }, primed: () => odinMusicPrimed };`, context);
-  return { t: context.t, log };
+  return { t: context.t, log, context };
 }
 async function checkApp(mutant) {
   // the open click: the element is made and played once on the silent clip; once unlocked a later gesture does not play it again
@@ -434,6 +440,11 @@ async function checkApp(mutant) {
   hold.t.unlock(true);
   assert.equal(hold.log.lobbyPlays, 1);
   assert.equal(resumed, 1, 'a gesture lets the stage ask again');
+  // bgm-loop: muted there is no track (setMusicContext leaves currentMusic null): an unlock plays nothing
+  const none = appPart(mutant);
+  none.context.currentMusic = null;
+  none.t.unlock(false);
+  assert.equal(none.log.lobbyPlays, 0, 'no track, nothing played');
 }
 void test('app.js: the open click unlocks the element handed to the stage, the lobby music is not restarted while the original holds it; each has a mutant', async () => {
   await checkApp(null);
