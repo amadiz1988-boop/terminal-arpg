@@ -163,7 +163,10 @@ const done = new Set(opt.out && existsSync(opt.out) ? readFileSync(opt.out, 'utf
 const tracks = [];
 if (opt.replay) {
   const file = JSON.parse(readFileSync(opt.replay, 'utf8'));
-  for (const [i, p] of (file.presses ?? []).entries()) { const t = recordedTrack(p); if (t.rows.length) tracks.push({ name: `replay#${i}`, model: 'replay', intent: '?', radius: 0, rows: t.rows, aim: 0 }); }
+  for (const [i, p] of (file.presses ?? []).entries()) { const t = recordedTrack(p); if (!t.rows.length) continue;
+    // the aim of a recorded press: its mean offset, to the nearest 45 deg (clockwise from up)
+    const mx = t.rows.reduce((n, r) => n + r[1], 0), my = t.rows.reduce((n, r) => n + r[2], 0), aim = ((Math.round(Math.atan2(mx, -my) * 180 / Math.PI / 45) * 45) + 360) % 360;
+    tracks.push({ name: `replay#${i}`, model: 'replay', intent: `${aim}deg`, radius: 0, rows: t.rows, aim }); }
 } else {
   for (const intent of opt.intents.split(',')) for (const model of opt.models.split(',')) for (const radius of opt.radii.split(',').map(Number))
     tracks.push({ name: `${intent}/${model}/r${radius}`, intent, model, radius, aim: INTENTS[intent], rows: thumbTrack({ intent, model, radius, holdMs: HOLD_MS }) });
