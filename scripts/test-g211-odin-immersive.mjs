@@ -3,5 +3,6 @@
 import test from 'node:test';
 import * as director from '../ops/ro-stack/dashboard/odin-immersive.mjs';
 import { RULES } from './lib/odin-immersive-rules.mjs';
+import { COMBO_RULES } from './lib/odin-immersive-combo-rules.mjs';
 
-for (const [name, rule] of RULES) void test(name, () => rule(director));
+for (const [name, rule] of [...RULES, ...COMBO_RULES]) void test(name, () => rule(director));

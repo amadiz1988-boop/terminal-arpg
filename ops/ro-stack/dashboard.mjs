@@ -395,6 +395,7 @@ const mime = {
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
   '.mp4': 'video/mp4',
+  '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8',
 };
 const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
