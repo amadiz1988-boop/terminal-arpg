@@ -363,7 +363,7 @@ function mapMusicSource(context) {
 }
 // G8L-211 hub-bgm: the user's own lists (South Gate 10/04, World Tree 10/09; docs/ro-user-map-music-g108.json playlists), played in order and around again,
 // from the first track on each arrival or character (as before #632). null is the map's own track above. The keys are Native's map names (lastState.derived.map,
-// character.map, the eye's base frame): the World Tree is g8l_hub, also while Legacy shows it on yggdrasil01's window. The eye leaves these maps to the lobby.
+// character.map, the eye's base frame): the World Tree is g8l_hub (Legacy reads splendide's files under that name). The eye leaves these maps to the lobby.
 const userMapPlaylists = Object.freeze({
   prt_fild08: Object.freeze(['/ro/client/bgm/g108-one-step-closer.mp3', null]),
   g8l_hub: Object.freeze(['/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3', '/ro/client/bgm/g121-homura.mp3',
