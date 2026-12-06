@@ -280,8 +280,8 @@
     }
     function holdShatter(t) {
       const waiting = st.opened && safe(options.sceneWait) === true;
-      const pct = waiting ? Math.round(Number(safe(() => options.legacyScene?.()?.loadPercent?.())) || 0) : -1;
-      waitBar(pct); stuckWatch(t, pct);
+      waitBar(waiting ? Math.round(Number(safe(() => options.legacyScene?.()?.loadPercent?.())) || 0) : -1);
+      stuckWatch(t, st.waitPct);
       if (st.hold === null) return;
       if (waiting && t - st.hold < HOLD_MAX_MS) { st.t0 = t; motionAt = t; return; }
       st.hold = null; postStart();

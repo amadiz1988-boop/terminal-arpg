@@ -88,7 +88,7 @@ async function stuckCase(steps, sources = {}) {
   try {
     await serve(context, { root: eyePage(), sources });
     const page = await context.newPage();
-    await page.clock.install({ time: 0 });
+    await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); // 暫停：時間只由測試推進（不暫停的話真實經過的毫秒也會算進去，負載下提早觸發）
     await page.goto('http://localhost/', { waitUntil: 'load' });
     await page.evaluate(() => window.eye.open(true));
     assert.equal(await page.evaluate(() => window.eye.state().open), true, '眼開著');
@@ -131,8 +131,8 @@ const STUCK_MUTANTS = {
   tooLate: [eyeMutant('const STUCK_MS = 20000;', 'const STUCK_MS = 200000;'), 'once'],
   notMarked: [eyeMutant('stuckRetried = true; safe(options.sceneStuck);', 'safe(options.sceneStuck);'), 'once'],
   pageNotTold: [eyeMutant('stuckRetried = true; safe(options.sceneStuck);', 'stuckRetried = true;'), 'once'],
-  watchNotCalled: [eyeMutant('waitBar(pct); stuckWatch(t, pct);', 'waitBar(pct);'), 'once'],
-  idleCounts: [eyeMutant('const pct = waiting ? ', 'const pct = true ? '), 'idle'], // 沒在等也當成 0%
+  watchNotCalled: [eyeMutant('stuckWatch(t, st.waitPct);', ''), 'once'],
+  idleCounts: [eyeMutant('stuckWatch(t, st.waitPct);', 'stuckWatch(t, Math.max(0, st.waitPct));'), 'idle'], // 沒在等（-1）也當成 0%
   hiddenCounts: [eyeMutant('st.sightAt = null; st.hold = null; stuckAt = null;', 'st.sightAt = null; st.hold = null;'), 'hidden'],
 };
 // 同一次等待裡進度來回兩次：仍只重試一次（rearmedByProgress 專用）
@@ -155,7 +155,7 @@ async function stuckPage(sources = {}) {
     // 遙測要登入後才上傳（player-web-observability.js eligible）：在頁面的記錄入口（playerWebObservability.record）旁聽它被叫了什麼，照樣轉給真的。
     await context.addInitScript(() => { globalThis.__rum = []; let real; Object.defineProperty(globalThis, 'playerWebObservability', { configurable: true, get: () => real && Object.freeze({ record(domain, metric, value, unit, context) { globalThis.__rum.push({ domain, metric, value, unit, context }); return real.record(domain, metric, value, unit, context); } }), set(value) { real = value; } }); });
     const page = await context.newPage();
-    await page.clock.install({ time: 0 });
+    await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); // 暫停：時間只由測試推進（不暫停的話真實經過的毫秒也會算進去，負載下提早觸發）
     await page.goto('http://localhost/', { waitUntil: 'load' });
     // 遊戲畫面與掛機分頁排出來（LOG 有尺寸，眼才開始畫）；不登入，所以沒有狀態推送。
     await page.evaluate(() => { document.querySelector('#game').classList.remove('hidden'); document.querySelector('[data-tab="hunt"]').click(); });
