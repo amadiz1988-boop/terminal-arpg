@@ -281,9 +281,21 @@
     function holdShatter(t) {
       const waiting = st.opened && safe(options.sceneWait) === true;
       waitBar(waiting ? Math.round(Number(safe(() => options.legacyScene?.()?.loadPercent?.())) || 0) : -1);
+      stuckWatch(t, st.waitPct);
       if (st.hold === null) return;
       if (waiting && t - st.hold < HOLD_MAX_MS) { st.t0 = t; motionAt = t; return; }
       st.hold = null; postStart();
+    }
+    // G8L-211 map-stuck（12/06 保險）：等待畫面停在 0% 滿 STUCK_MS 就請頁面重試一次（options.sceneStuck：重接視野並回報），玩家不必自己關眼再開。
+    // 20 秒：比視野請求自己的三次重試（3×5 s＋2×1 s＝17 s，odin-sight-link.mjs:18）長，只在沒有任何既有恢復在跑時才動；有進度就重新計時，
+    // 同一次等待只重試一次，分頁隱藏的時間不算（pause）。原廠載入失敗是錯誤框停在 loading（MapRenderer.js:600-603）、沒有重試；眼沒有那個框，所以補這一次。
+    const STUCK_MS = 20000;
+    let stuckAt = null, stuckRetried = false;
+    function stuckWatch(t, pct) {
+      if (pct !== 0) { stuckAt = null; if (pct < 0) stuckRetried = false; return; }
+      stuckAt ??= t;
+      if (stuckRetried || t - stuckAt < STUCK_MS) return;
+      stuckRetried = true; safe(options.sceneStuck);
     }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
@@ -469,7 +481,7 @@
     function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
     function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free (a sound already waiting still plays, :735). The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
     function pause() {
-      st.sightAt = null; st.hold = null; // 隱藏時不再等：回來直接是開好的樣子
+      st.sightAt = null; st.hold = null; stuckAt = null; // 隱藏時不再等：回來直接是開好的樣子
       resetDamageWindow();
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();

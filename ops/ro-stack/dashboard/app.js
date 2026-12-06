@@ -5096,6 +5096,9 @@ globalThis.roOdinEye?.mount({
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
   // odin-smooth B: the open asked for is still on its way to a first frame (stage or lane loading, no base yet, map loading): the eye holds its shatter.
   sceneWait: () => odinSightWanted && odinRblLoad !== null && (odinSightLink === null || odinRblStage?.waiting() === true),
+  // map-stuck 12/06: the wait screen has stood at 0% for 20 s (odin-eye.js stuckWatch): once, the intent goes off and on as the player's own close and
+  // open would (the lane and its session are built again, a lane never loaded is loaded), and it is recorded.
+  sceneStuck: () => { globalThis.playerWebObservability?.record('ODIN_SIGHT', 'map_wait_retry', 1, 'count', { link: odinSightLink !== null, loading: odinRblStage?.loading?.() === true }); odinSightIntent(false); odinSightIntent(true); },
   playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
   soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,
   selfId: () => gameEntryBootstrap?.character?.accountId,
@@ -7278,7 +7281,9 @@ function showWorldMapTravelFilm(visible) {
 }
 // odin-smooth R3: the eye has been opened since this login (logout reloads the page); only then is a new map fetched ahead (no eye, no extra data).
 // Declared here, with what reads it, inside the world-map slices scripts/heimdall-browser-fixture.mjs and scripts/test-g211-c1-overlay-cap.mjs run.
-let odinEyeSeen = false;
+// var, not let (map-stuck 12/06): an eye remembered open sets it while this script is still running (roOdinEye.mount above calls odinSightIntent
+// at once); a let down here is not initialised yet then, the throw is swallowed by the eye and the lane is never asked: 地圖準備中 0% for good.
+var odinEyeSeen = odinEyeSeen === true;
 let travelFilmHeld = false; // R5: this travel's film holds for the eye's map (travelHold): the arrival does not cut it
 // R5: closing the world map changes the page's interest (currentWebInterest) and restartStatePolling reopens the state stream, and with it the eye's
 // session: its new base enters the kept map again from black (odin-rbl-stage enter: parked), 1 s of dark eye after the film (real-page frames).
