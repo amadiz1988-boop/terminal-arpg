@@ -145,6 +145,13 @@
 #game .combat-window > .odin-fs-bar > button > i { display: grid; place-items: center; margin: 6px; background-color: var(--glass-icon-fill); }
 #game .combat-window > .odin-fs-bar > .odin-fs-close > i { background-color: rgb(96 30 38 / 72%); }
 .odin-fs-bar svg { width: 18px; height: 18px; }
+/* 隱藏介面 (12/06, odin-fullscreen.mjs hide/peek): open eye = shown, struck through = hidden. Hidden (html.odin-fs-bare) the bar's buttons and the
+   minimap fade out and let touches through to the game; the eye a tap shows (.is-peek) fades back in, alone. */
+.odin-fs-eye:not([aria-pressed="true"]) .odin-fs-shut { display: none; }
+html.odin-fs #game .combat-window > .odin-fs-bar > button, html.odin-fs #game .combat-window > .odin-minimap { transition: opacity 250ms ease; }
+html.odin-fs-bare #game .combat-window > .odin-fs-bar { pointer-events: none; }
+html.odin-fs-bare #game .combat-window > .odin-fs-bar > button:not(.is-peek), html.odin-fs-bare #game .combat-window > .odin-minimap { opacity: 0; pointer-events: none; }
+html.odin-fs-bare #game .combat-window > .odin-fs-bar > .is-peek { pointer-events: auto; }
 .odin-fs-rec.is-recording::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 4px #ff3b3b; animation: odin-fs-rec-breathe 1.6s ease-in-out infinite; }
 /* 12/06 使用者：錄影中的紅點要呼吸閃爍（只在按鈕上，不入鏡）；減少動態時不閃。 */
 @keyframes odin-fs-rec-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }

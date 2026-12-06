@@ -1,7 +1,7 @@
 // G8L-211 W3 the Odin eye's full screen (g211-town-explore DESIGN §17 corrections, 12/05, flow odin_eye_fullscreen_flow_v2), in real Chromium on the
 // real sources. Expected values come from the design, not the code: the eye's first two presses show no full-screen button; from the fully open eye
 // (window) the button goes to portrait full screen; turn button or phone turned -> landscape; back (button or phone) -> portrait, never the window;
-// close -> window; a phone turned while in the window -> landscape. Buttons: window [全螢幕]; portrait [錄影, 拍照, 轉橫向, 關閉全螢幕] (12/06); landscape [錄影, 拍照,
+// close -> window; a phone turned while in the window -> landscape. Buttons: window [全螢幕]; portrait [隱藏介面, 錄影, 拍照, 轉橫向, 關閉全螢幕] (12/06); landscape [隱藏介面, 錄影, 拍照,
 // 轉直向, 關閉全螢幕], close last (the top-right corner). Legacy refits its canvas to the new screen (Renderer/Renderer.js:291-334: canvas = window x dpr,
 // perspective from width / height): the eye's canvas must cover the screen at the screen's own aspect (no black edge, no stretch).
 // Every rule has a mutant below (the source changed in memory, served instead of the file): each must turn a scenario red.
@@ -89,7 +89,7 @@ const turn = async (page, width, height) => {
   page.turned = true;
   await settle(page);
 };
-const WINDOW = ['全螢幕'], PORTRAIT = ['錄影', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['錄影', '拍照', '轉直向', '關閉全螢幕'];
+const WINDOW = ['全螢幕'], PORTRAIT = ['隱藏介面', '錄影', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '錄影', '拍照', '轉直向', '關閉全螢幕']; // 12/06 隱藏介面 first
 const inWindow = async page => { await mount(page); await page.evaluate(() => window.eye(true, 'open')); await settle(page); };
 
 // T0 the eye's first two presses (closed, half) and its closing show no button; only fully open (class full, phase open) shows 全螢幕.
@@ -224,7 +224,7 @@ const noRecorder = async page => {
   await inWindow(page);
   await press(page, '全螢幕'); await settle(page);
   await press(page, '轉橫向'); await settle(page);
-  assert.deepEqual((await look(page)).buttons, ['拍照', '轉直向', '關閉全螢幕']);
+  assert.deepEqual((await look(page)).buttons, ['隱藏介面', '拍照', '轉直向', '關閉全螢幕']);
 };
 
 // R1..R3 the real page (its own CSS) with the real eye fully open over a stand-in Legacy canvas (the size call is Legacy's Renderer.resize contract:
@@ -300,7 +300,7 @@ const realPortrait = async page => {
   const disc = ['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(12, 20, 38, 0.58)', 'blur(12px) saturate(1.6)'];
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar button:not([hidden])')].map(b => { const c = getComputedStyle(b), d = getComputedStyle(b.firstElementChild);
     return [b.getAttribute('aria-label'), c.borderTopWidth, c.backgroundColor, d.borderRadius, d.backgroundColor, d.backdropFilter]; })),
-  [['錄影', ...disc], ['拍照', ...disc], ['轉橫向', ...disc], ['關閉全螢幕', '0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(96, 30, 38, 0.72)', 'blur(12px) saturate(1.6)']],
+  [['隱藏介面', ...disc], ['錄影', ...disc], ['拍照', ...disc], ['轉橫向', ...disc], ['關閉全螢幕', '0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(96, 30, 38, 0.72)', 'blur(12px) saturate(1.6)']],
   'the top bar glass disc (close: its red glass), no window button skin');
   assert.ok(u.stick && u.stickOnTop && u.zone?.[3] === 844 - 28 && u.zone[0] === 24 && u.enter, `the stick 28 px over the screen's bottom-left (#757; no bottom bar to keep clear) ${JSON.stringify(u)}`);
   await shot(page, 'portrait-390x844.png');
