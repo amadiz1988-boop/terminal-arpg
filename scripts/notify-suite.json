@@ -821,6 +821,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-relay-hosts.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-handler-native-wait-cache.mjs"
   ],
   [
