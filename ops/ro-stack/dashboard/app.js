@@ -371,7 +371,7 @@ const userMapPlaylists = Object.freeze({
 });
 const userMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ? userMapPlaylists[context].map(source => source ?? mapMusicSource(context)) : null);
 let musicPlaylistKey = null, musicPlaylistIndex = 0;
-// G8L-211 bgm-loop: music that cannot be heard is not loaded (BGM.js:84,117 load nothing while Preferences.BGM.play is off).
+// G8L-211 bgm-loop: music that cannot be heard is not loaded (BGM.js:111,127 load nothing while Preferences.BGM.play is off).
 function musicAudible() { return Boolean(audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 && masterGain() > 0); }
 // A list's track counts as ended only past this much of its own time: iOS Safari sent 'ended' a moment after each load (12/06 Tokyo log: the
 // World Tree's five tracks 17-19 times each in one minute), and every early one moved the list on at once. shortcut: a list track under 10 s never advances.

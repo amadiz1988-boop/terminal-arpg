@@ -352,7 +352,7 @@ page('Q4 map music: a track change starts playback (BGM.js:142-149 loads and pla
   await s.evaluate(() => window.roAudio.set({ musicEnabled: false }));
   const off = await plays();
   await s.evaluate(() => setMusicContext('payon'));
-  assert.equal((await bgm(s)).src, null, 'bgm-loop: music off sets no file at all (BGM.js:84 loads nothing while Preferences.BGM.play is off)');
+  assert.equal((await bgm(s)).src, null, 'bgm-loop: music off sets no file at all (BGM.js:111 loads nothing while Preferences.BGM.play is off)');
   assert.equal(await plays(), off, 'music off: no play asked');
   await s.evaluate(() => window.roAudio.set({ musicEnabled: true, musicVolume: 0 }));
   await s.evaluate(() => setMusicContext('alberta'));

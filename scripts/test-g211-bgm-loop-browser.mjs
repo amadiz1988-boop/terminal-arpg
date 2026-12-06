@@ -2,7 +2,7 @@
 // G8L-211 bgm-loop on the shipped page in a real browser (index.html and the whole app.js against odin-sight-browser's stand-in for Native's push).
 // 12/06 Tokyo log (g211-net-fixes meas/m7-*, repeat-fetch.txt): a muted iPhone fetched the South Gate's two tracks 76 times a minute and the World Tree's five
 // 17-19 times each, because an 'ended' a moment after each load moved the list on at once; the player's own probe went to 484-758 ms.
-// Rules (Legacy Audio/BGM.js: :84/:117 nothing is loaded while Preferences.BGM.play is off, :99 the same file is not asked again; no retry at all):
+// Rules (Legacy Audio/BGM.js: :111/:127 nothing is loaded while Preferences.BGM.play is off, :99 the same file is not asked again; no retry at all):
 //   muted -> no music request, no src; unmuted -> the map's track once. The same track is never asked again by pushes or fulls (a new stream's first frame).
 //   An 'ended' before 10 s of the track, or an error, waits 2, 4, 8 s, then the music rests until the next map. Every wait is bounded by a condition.
 import assert from 'node:assert/strict';
@@ -127,10 +127,12 @@ scenario('same', 'bgm-loop: the track that plays is not asked again by pushes, a
 
 scenario('early', 'bgm-loop: an ended before 10 s of the track waits 2, 4, 8 s and then rests until the next map; one load\'s failure counts once; a real end moves on at once and clears the count', {}, async s => {
   await playing(s, GATE[0]);
+  const loaded = s.music.at(-1)[1], second = count(s, GATE[1]);
   await early(s); await early(s); // one load's two signals: one failure
   await quiet(1000);
   assert.equal(await src(s), GATE[0], 'not moved on at once');
-  const loaded = s.music.at(-1)[1], first = await nextAsk(s, GATE[1], count(s, GATE[1]));
+  assert.equal(count(s, GATE[1]), second, 'nothing asked at once');
+  const first = await nextAsk(s, GATE[1], second);
   assert.ok(first - loaded >= 1900, `first wait ${first - loaded} ms`);
   await playing(s, GATE[1]);
   await quiet(3500);

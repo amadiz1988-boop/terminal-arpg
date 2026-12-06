@@ -135,7 +135,7 @@ function checkMain(out, errors) {
     'open: the map\'s own track plays through the tree path Legacy asks, and loops; the lobby rests');
   near(out.playing.sounding, 0.6, 'the page\'s music volume');
   assert.equal(out.muted.sounding, 0, 'mute is silence');
-  assert.deepEqual([out.muted.original, out.muted.asked], [false, []], 'bgm-loop: mute stops the track and asks no file (BGM.js:84 nothing is loaded while Preferences.BGM.play is off)');
+  assert.deepEqual([out.muted.original, out.muted.asked], [false, []], 'bgm-loop: mute stops the track and asks no file (BGM.js:111 nothing is loaded while Preferences.BGM.play is off)');
   near(out.unmuted.sounding, 0.3, 'unmuted volume');
   near(out.louder.sounding, 0.4, 'a volume change while it plays');
   assert.deepEqual([out.stopped.original, out.stopped.lobbyPlaying, out.stopped.held], [false, true, false], 'closed: the original stops and the lobby\'s music is back');

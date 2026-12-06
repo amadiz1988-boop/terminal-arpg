@@ -56,7 +56,7 @@ async function runScenario(key, mutant) {
   const live = setInterval(() => s.delta({ hp: [100, 100] }), 5000);
   try { await run(s); assert.deepEqual(s.errors, [], 'no page error'); } finally { clearInterval(live); await s.close(); }
 }
-const page = (key, name, run, before) => { SCENARIOS[key] = { run, before }; test(name, { timeout: 180000 }, () => runScenario(key)); };
+const page = (key, name, run, before) => { SCENARIOS[key] = { run, before }; test(name, { timeout: 400000 }, () => runScenario(key)); }; // bgm-loop: each end waits for the track's length; a loaded machine took over 180 s
 const bgm = s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, onended: typeof document.querySelector('#bgm').onended }));
 const playing = (s, src) => s.until(`#bgm plays ${src}`, () => s.evaluate(want => { const a = document.querySelector('#bgm'); return a.getAttribute('src') === want && !a.paused; }, src));
 async function moveTo(s, map) {
@@ -114,7 +114,8 @@ page('stale', 'hub-bgm: the same list map again keeps the track it is on; an end
   const stale = await s.evaluate(() => { globalThis.__stale = document.querySelector('#bgm').onended; return typeof globalThis.__stale; });
   assert.equal(stale, 'function');
   await moveTo(s, 'prt_fild08');
-  await s.evaluate(() => globalThis.__stale.call(document.querySelector('#bgm'))); // the World Tree's ended handler, late
+  await s.until('the track length is known', () => s.evaluate(() => Number.isFinite(document.querySelector('#bgm').duration)));
+  await s.evaluate(() => { const a = document.querySelector('#bgm'); a.currentTime = 15; globalThis.__stale.call(a); }); // the World Tree's ended handler, late (bgm-loop: past 10 s, as a real end)
   assert.equal((await bgm(s)).src, expected('prt_fild08')[0], 'a late ended of the World Tree list leaves the South Gate list where it is');
   for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) { // not maps: no list, the client table's answer (no row: 01)
     await s.evaluate(value => setMusicContext(value), name);

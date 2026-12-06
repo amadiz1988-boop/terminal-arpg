@@ -469,7 +469,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (BGM.audio.volume !== level) BGM.audio.volume = level;
     if (BGM.audio.muted !== (level === 0)) BGM.audio.muted = level === 0; // 0 is silence, not a whisper
   }
-  // the original is the eye's music, except on a map the lobby's own list owns; muted (volume 0) it is not even loaded (bgm-loop; BGM.js:84 with Preferences.BGM.play off)
+  // the original is the eye's music, except on a map the lobby's own list owns; muted (volume 0) it is not even loaded (bgm-loop; BGM.js:111 with Preferences.BGM.play off)
   const sounds = () => want && !music.lobbyOwns?.(map) && (Number(music.volume()) || 0) > 0;
   function musicPlayback() {
     if (!musicSet) return;
