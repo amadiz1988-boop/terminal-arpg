@@ -183,7 +183,52 @@ const nearCard = async page => {
   await page.click('.odin-explore-enter');
   const c = await zone(page);
   await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x, c.y - 30); await page.mouse.up();
-  assert.deepEqual(await page.evaluate(() => window.arms), [20000, 0, 20000, 0], 'the stick cancels an enter under way');
+  // 12/06 stick-loading: the push cancels the enter (0) and, the card still up, arms the held walk's own map change (20000).
+  assert.deepEqual(await page.evaluate(() => window.arms), [20000, 0, 20000, 0, 20000], 'the stick cancels an enter under way');
+  assert.deepEqual(await page.evaluate(() => [window.x.diagnostics().armed, window.x.diagnostics().enterId]), [false, null]);
+};
+// 12/06 stick-loading (g211-town-warps REPORT:263; Native #325 warps a held walk that steps onto an open warp): Legacy shows its loading screen
+// on every map change (MapRenderer.js:169), so a walk held while the card offers a warp arms it with the card's name; it outlives the stick and the
+// card for ENTER_ARM_MS or until a map loads, a cancelled enter leaves it, and no held walk or no warp near arms nothing.
+const stickArm = async page => {
+  await mount(page);
+  const arms = () => page.evaluate(() => [window.arms.slice(), window.armName]);
+  await show(page, []);
+  await page.keyboard.down('KeyW');
+  assert.deepEqual(await arms(), [[], undefined], 'no warp near: not armed (a rainbow bridge is not this)');
+  await page.keyboard.up('KeyW');
+  await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [{ id: 12, dst: 'prt_in', d: 3 }] }));
+  assert.deepEqual(await arms(), [[], undefined], 'nothing held: not armed');
+  await page.keyboard.down('KeyW');
+  assert.deepEqual(await arms(), [[20000], '普隆德拉室內商店'], 'held near a warp: armed with the card name');
+  await page.keyboard.up('KeyW');
+  await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [] }));
+  await page.keyboard.down('KeyD');
+  await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [{ id: 13, dst: 'prt_church', d: 2 }] }));
+  assert.deepEqual(await arms(), [[20000, 20000], 'prt_church'], 'a push while held arms the nearest warp now');
+  await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [] }));
+  await page.keyboard.up('KeyD');
+  await page.evaluate(() => window.x.update({ allowed: false }));
+  assert.deepEqual(await arms(), [[20000, 20000], 'prt_church'], 'gone from the warp, let go, walk ended by Native: still armed');
+  // A cancelled enter keeps the walk's arm for what it has left.
+  await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [{ id: 12, dst: 'prt_in', d: 3 }] }));
+  await page.keyboard.down('KeyW');
+  await page.click('.odin-explore-enter');
+  await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [] }));
+  await tick(page, 5000);
+  await page.keyboard.down('KeyD');
+  assert.deepEqual(await arms(), [[20000, 20000, 20000, 20000, 15000], '普隆德拉室內商店'], 'the stick cancels the enter, not the walk');
+  await page.keyboard.up('KeyD'); await page.keyboard.up('KeyW');
+  // Run out, or used by a map load: a cancelled enter then disarms.
+  for (const end of [() => tick(page, 21000), () => page.evaluate(() => { window.x.mapLoading(true); window.x.mapLoading(false); })]) {
+    await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [{ id: 12, dst: 'prt_in', d: 3 }] }));
+    await page.keyboard.down('KeyW'); await page.keyboard.up('KeyW');
+    await end();
+    await page.click('.odin-explore-enter');
+    const id = await page.evaluate(() => window.sent.findLast(s => s.action === 'explore_enter').commandId);
+    await page.evaluate(i => window.result({ action: 'explore_enter', commandId: i, status: 'REJECTED', reasonCode: 'EXPLORE_WARP_TOO_FAR' }), id);
+    assert.deepEqual((await arms())[0].slice(-3), [20000, 20000, 0], 'nothing left to keep');
+  }
 };
 // R7 theme (§16-7): the card's bar, thickness and pressed tint are the title bar's two colours; 預設 falls back to --glass-blue's stops.
 const THEMES = [[null, null, 'rgb(111, 154, 214)', 'rgb(63, 105, 168)'], ['#7d86c8', '#3a3f86', 'rgb(125, 134, 200)', 'rgb(58, 63, 134)'],
@@ -374,7 +419,7 @@ const loadingBar = async page => {
   }
 };
 
-const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, theme, lock, ownWalk, loading, loadingFallback, loadingBar };
+const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, stickArm, theme, lock, ownWalk, loading, loadingFallback, loadingBar };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore ${name}`, { timeout: 60000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
@@ -393,7 +438,17 @@ const MUTANTS = {
   cardAlwaysShown: [mutate(EXPLORE, 'enter.hidden = !offer;', 'enter.hidden = false;'), nearCard],
   enterNotArmed: [mutate(EXPLORE, 'armed = true; arm(ENTER_ARM_MS, label.textContent);', 'armed = true;'), nearCard],
   enterNameless: [mutate(EXPLORE, 'arm(ENTER_ARM_MS, label.textContent);', 'arm(ENTER_ARM_MS);'), nearCard],
-  stickKeepsEnter: [mutate(EXPLORE, 'if (dir !== null && armed) { armed = false; enterId = null; arm(0); }', ''), nearCard],
+  stickKeepsEnter: [mutate(EXPLORE, 'if (dir !== null && armed) disarmEnter();', ''), nearCard],
+  walkNeverArms: [mutate(EXPLORE, '    arm(ENTER_ARM_MS, walkName);\n', ''), stickArm],
+  walkArmsAway: [mutate(EXPLORE, 'if (want === null || !near[0]) return;', 'if (want === null) return;'), stickArm],
+  walkArmsUnheld: [mutate(EXPLORE, 'if (want === null || !near[0]) return;', 'if (!near[0]) return;'), stickArm],
+  walkNameless: [mutate(EXPLORE, 'walkName = label.textContent;', "walkName = '';"), stickArm],
+  walkArmOnPushOnly: [mutate(EXPLORE, 'offer.dst;\n    walkArm();', 'offer.dst;'), stickArm],
+  walkArmOnUpdateOnly: [mutate(EXPLORE, '    want = dir;\n    walkArm();', '    want = dir;'), stickArm],
+  stickCancelsWalk: [mutate(EXPLORE, 'if (left > 0) arm(left, walkName); else arm(0);', 'arm(0);'), stickArm],
+  walkNeverRunsOut: [mutate(EXPLORE, 'if (left > 0) arm(left, walkName)', 'if (walkUntil > 0) arm(left, walkName)'), stickArm],
+  walkOutlivesMap: [mutate(EXPLORE, 'if (loading) walkUntil = 0; ', ''), stickArm],
+  nativeEndDisarmsWalk: [mutate(EXPLORE, 'if (armed) disarmEnter();', 'disarmEnter();'), stickArm],
   themeIgnored: [mutate(CSS, '--top: var(--ui-theme-bar-top, #6f9ad6); --bot: var(--ui-theme-bar-bottom, #3f69a8);', '--top: #6f9ad6; --bot: #3f69a8;'), theme],
   noLockPrevent: [mutate(EXPLORE, "if (locked && !event.target?.closest?.('.console')) event.preventDefault();", ''), lock],
   noScrollRestore: [mutate(EXPLORE, "view.scrollTo?.(0, scrollY);", ''), lock],
