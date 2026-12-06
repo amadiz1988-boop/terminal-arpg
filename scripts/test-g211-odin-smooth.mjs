@@ -453,6 +453,19 @@ const primeFresh = async page => {
   const first = fadesInFromBlack(await frames(page, 1296), '先載後第一次開眼');
   assert.deepEqual([first.loads, first.hero], [1, [100, 100]], `第一次開眼不重載 ${JSON.stringify(first)}`);
 };
+// G8L-211 R2：記住開眼的人重整時舞台先 prime（app.js primeOdinMapEarly），主角要等 base 才建立；這時推來帶外觀的狀態（app.js applyStateBody）
+// 不能丟錯（R88：updateSelfLook 讀 null 的 self.cls → TypeError）。外觀不丟：base 建主角時照頁面最新外觀穿（enter: selfLook）。
+const primeLookBeforeHero = async page => {
+  await page.evaluate(() => { window.autoBase = false; window.stage.prime('pay_fild01'); });
+  const thrown = await page.evaluate(() => { try { window.stage.updateSelfLook({ job: 0, sex: 1, hair: 2 }); return null; } catch (error) { return String(error); } });
+  assert.equal(thrown, null, `主角還沒建立時更新外觀不丟錯 ${thrown}`);
+  await page.evaluate(() => window.loadMap());
+  await tick(page, 64);
+  await page.click('#odinEyeToggle');
+  await page.evaluate(() => window.base('pay_fild01', 100, 100));
+  const first = fadesInFromBlack(await frames(page, 1296), 'prime 後先更新外觀再開眼');
+  assert.deepEqual([first.loads, first.hero], [1, [100, 100]], `之後 base 照常建主角、不重載 ${JSON.stringify(first)}`);
+};
 const primeUnknown = async page => {
   await openOnA(page);
   await page.evaluate(() => window.stage.prime('xmas'));
@@ -517,11 +530,12 @@ const BAD = {
   stateIgnoresMap: [mutant(STAGE, "mapState: name => (map !== name ? null :", 'mapState: name => (false ? null :'), null, primeUnknown],
   loadingNever: [mutant(STAGE, 'loading: () => MapRenderer.loading === true,', 'loading: () => false,'), null, primeThenBase],
   loadingAlways: [mutant(STAGE, 'loading: () => MapRenderer.loading === true,', 'loading: () => true,'), null, primeThenBase],
+  primeLookNoSelf: [mutant(STAGE, 'if (map === null || !self) return;', 'if (map === null) return;'), null, primeLookBeforeHero],
   stateReadyEarly: [mutant(STAGE, "ready ? 'ready' : 'loading'", "'ready'"), null, primeThenBase],
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {
-  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileHolding], [null, primeThenBase], [null, baseWhilePriming], [null, otherBaseWhilePriming], [null, primeClosed], [null, primeUnknown], [null, primeFresh]]) {
+  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileHolding], [null, primeThenBase], [null, baseWhilePriming], [null, otherBaseWhilePriming], [null, primeClosed], [null, primeUnknown], [null, primeFresh], [null, primeLookBeforeHero]]) {
     if (process.env.ODIN_SMOOTH_ONLY && process.env.ODIN_SMOOTH_ONLY !== check.name) continue;
     const t0 = Date.now();
     await eye(server, null, setup, check);
