@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 
 // R7 (12/06 user: 「運鏡速度應該要加倍」): the R3 ceiling x 2 (yaw 20 / 15, pitch 8 / 7, zoom 40 / 34, look 7), the hold / 2 (2500); panMax is an angle.
 const SPEED = { portrait: { yaw: 40, pitch: 16, zoom: 80, look: 14, panMax: 45 }, landscape: { yaw: 30, pitch: 14, zoom: 68, look: 14, panMax: 35 } };
-const MIN_SHOT = 1250, CUT_GAP = 1250, STYLE_MIN = 45000, STYLE_MAX = 180000, SIGNATURE_GAP = 20000;
+const MIN_SHOT = 1250, CUT_GAP = 1250, EXEC_BEAT = 500, STYLE_MIN = 45000, STYLE_MAX = 180000, SIGNATURE_GAP = 20000;
 const STYLE_NAMES = ['classic', 'wuxia', 'nature'];
-const FRAME = 16;
+export const FRAME = 16;
 const turnSigned = (a, b) => ((((b - a + 540) % 360) + 360) % 360) - 180;
-const turn = (a, b) => Math.abs(turnSigned(a, b));
+export const turn = (a, b) => Math.abs(turnSigned(a, b));
 
 // first: the style the first draw takes (the bag is the three names in order; random picks by index).
 export function world(mod, { shape = 'portrait', first = 'classic', ...extra } = {}) {
@@ -23,7 +23,8 @@ export function world(mod, { shape = 'portrait', first = 'classic', ...extra } =
     aspect: () => (w.shape === 'landscape' ? 844 / 390 : 390 / 844), random: () => w.draws.shift() ?? 0,
     mobNear: (x, y, cells) => { let best = null, far = cells; for (const [id, mob] of w.mobs) { const d = Math.hypot(mob.position[0] - x, mob.position[1] - y); if (d <= far) { best = id; far = d; } } return best; }, ...extra });
   w.d = () => w.director.diagnostics();
-  const rowOf = (style, id) => { for (const table of [mod.STYLES[style], mod.COMMON]) for (const list of Object.values(table)) for (const row of list) if (row.id === id) return row; return {}; };
+  // 包 1 連殺模式: a hop's composition is held 250 ms (COMBO_MODE.landQuietMs) before an execution cuts in; an execution's beats 500 ms (execBeatMs).
+  const rowOf = (style, id) => { if (/^hop-/.test(id)) return { min: 250 }; if (/^exec-/.test(id)) return { min: 500 }; for (const table of [mod.STYLES[style], mod.COMMON]) for (const list of Object.values(table)) for (const row of list) if (row.id === id) return row; return {}; };
   // Runs the clock. Every frame that is not a cut is held to the speed ceiling; every shot to its hold; every rationed cut to its gap; every value to Legacy's bounds.
   w.run = (ms, each = null) => {
     for (const end = w.tick + ms; w.tick < end;) {
@@ -33,13 +34,17 @@ export function world(mod, { shape = 'portrait', first = 'classic', ...extra } =
       if (!d.on) continue;
       assert.ok(w.camera.angleFinal[0] >= 190 && w.camera.angleFinal[0] <= 270, `${where}: height ${w.camera.angleFinal[0]} outside Legacy's 190..270`);
       assert.ok(w.camera.zoomFinal >= 65 && w.camera.zoomFinal <= 325, `${where}: zoom ${w.camera.zoomFinal} outside Legacy's 65..325`);
+      w.after?.(d, d0);
       if (d.shot !== d0.shot || d.cuts !== d0.cuts || d.styles.length !== d0.styles.length) {
-        const forced = d.forced !== d0.forced, lastStart = w.starts.at(-1);
+        // a frame may hold a world cut and a rationed one (a hop's re-aim, then the execution's entry): only a frame with no rationed cut is forced
+        const rationed = (d.cuts - d0.cuts) - (d.forced - d0.forced), forced = d.forced !== d0.forced && rationed === 0, lastStart = w.starts.at(-1);
         const opens = ['engage', 'castPush'].includes(d.beat) && ['patrol', 'rest', 'travel'].includes(lastStart?.beat); // R7: 開戰 does not wait for a calm shot's hold
         if (lastStart && !forced && !lastStart.insert && d.shot !== 'rise' && !opens) assert.ok(w.tick - lastStart.tick >= lastStart.min - FRAME, `${where}: ${lastStart.shot} was held ${w.tick - lastStart.tick} ms < ${lastStart.min}`);
         w.starts.push({ tick: w.tick, shot: d.shot, beat: d.beat, min: rowOf(d.style, d.shot).min ?? MIN_SHOT, insert: Boolean(rowOf(d.style, d.shot).insert) });
-        if (d.cuts !== d0.cuts && !forced) {
-          if (w.cutTicks.length) assert.ok(w.tick - w.cutTicks.at(-1) >= CUT_GAP - FRAME, `${where}: cuts ${w.tick - w.cutTicks.at(-1)} ms apart`);
+        if (rationed > 0) {
+          assert.equal(rationed, 1, `${where}: two rationed cuts in one frame`);
+          const gap = /^(hop|exec)-/.test(d.shot) ? EXEC_BEAT : CUT_GAP; // an execution's beats are 0.5 s apart (a hop's composition is cut back to after it)
+          if (w.cutTicks.length) assert.ok(w.tick - w.cutTicks.at(-1) >= gap - FRAME, `${where}: cuts ${w.tick - w.cutTicks.at(-1)} ms apart`);
           w.cutTicks.push(w.tick);
           assert.ok(w.cutTicks.filter(at => at > w.tick - 10000).length <= 3, `${where}: more than 3 cuts in 10 s`);
         }
