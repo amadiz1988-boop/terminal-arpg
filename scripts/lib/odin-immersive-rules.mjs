@@ -257,7 +257,7 @@ export const RULES = [
     assert.equal(w.d().shot, 'observe');
     const yaw = w.camera.angleFinal[1];
     for (let i = 0; i < 10; i++) { w.hit(1, 2, 10); w.run(1000); }
-    assert.ok(w.camera.zoomFinal < 150 && w.camera.zoomFinal >= 112, `a slow push: ${w.camera.zoomFinal}`);
+    assert.ok(w.camera.zoomFinal < 132 && w.camera.zoomFinal >= 108 - 1e-9, `a push in, down to its floor (R7: from 132 to 108): ${w.camera.zoomFinal}`);
     assert.ok(turn(w.camera.angleFinal[1], yaw) < 0.5, 'no turn (the drift of the patrol eases out)');
     assert.equal(w.d().cuts, 0);
   }],
@@ -639,16 +639,20 @@ export const RULES = [
     w.run(1250, tick => { if (tick % 496 < FRAME) w.hit(1, 3); });
     assert.equal(w.d().shot, 'two-shot', 'and is shown, however long it waited (past pendingTtlMs): its fight is still on');
   }],
-  ...['portrait', 'landscape'].flatMap(shape => STYLE_NAMES.map(style => [`R7 a monster dead 1.5 s after 開戰 has seen a clear camera move first (${style}, ${shape}), and its kill is not late`, mod => {
+  // Monster after monster (A 打完換 B), each dead 1.5 s after the hero's first blow, 1.7 s between: every one has its own clear move.
+  ...['portrait', 'landscape'].flatMap(shape => STYLE_NAMES.map(style => [`R7 monster after monster, each dead 1.5 s after 開戰: each has seen a clear camera move first (${style}, ${shape}), and its kill is not late`, mod => {
     const w = world(mod, { shape, first: style }).start();
     w.run(3000);
-    const from = { yaw: w.camera.angleFinal[1], pitch: w.camera.angleFinal[0], zoom: w.camera.zoomFinal }, cuts = w.d().cuts;
-    let most = 0;
-    w.hit(1, 2);
-    w.run(1500, tick => { if (tick % 496 < FRAME) w.hit(1, 2); most = Math.max(most, turn(from.yaw, w.camera.angleFinal[1]) / 15, Math.abs(w.camera.angleFinal[0] - from.pitch) / 8, Math.abs(w.camera.zoomFinal - from.zoom) / from.zoom / 0.15); });
-    assert.ok(w.d().cuts > cuts || most >= 1, `${style}: a cut, or 15 degrees round, 8 up or down, 15% nearer before the kill: ${most.toFixed(2)}`);
-    w.kill(2); w.run(FRAME);
-    if (mod.STYLES[style].kill) assert.equal(w.d().beat, 'kill', `${style}: the kill's shot at once (the fight's hold is 1.25 s)`);
+    for (const foe of [2, 3, 4, 5]) {
+      const from = { yaw: w.camera.angleFinal[1], pitch: w.camera.angleFinal[0], zoom: w.camera.zoomFinal }, cuts = w.d().cuts;
+      let most = 0;
+      w.hit(1, foe);
+      w.run(1500, tick => { if (tick % 496 < FRAME) w.hit(1, foe); most = Math.max(most, turn(from.yaw, w.camera.angleFinal[1]) / 15, Math.abs(w.camera.angleFinal[0] - from.pitch) / 8, Math.abs(w.camera.zoomFinal - from.zoom) / from.zoom / 0.15); });
+      assert.ok(w.d().cuts > cuts || most >= 1, `${style}, monster ${foe}: a cut, or 15 degrees round, 8 up or down, 15% nearer or further before the kill: ${most.toFixed(2)}`);
+      w.kill(foe); w.run(FRAME);
+      if (mod.STYLES[style].kill) assert.equal(w.d().beat, 'kill', `${style}, monster ${foe}: the kill's shot at once (the fight's hold is 1.25 s)`);
+      w.run(1700);
+    }
   }])),
   ['R7 鎖定: the hero walking up to a monster is 開戰 before the first blow; the blow then starts nothing new; other walks are not', mod => {
     const w = world(mod).start();

@@ -68,13 +68,16 @@ export const STYLES = Object.freeze({
   },
   // 武俠／香港動作: one fixed master for the whole exchange, so every move of the fight is seen whole; nothing reacts to a single hit.
   wuxia: {
-    engage: [{ id: 'long-take', p: 224, z: 118, lean: 0.5, yaw: 'side', via: 'move', min: 2000 }, { id: 'long-take-2', p: 222, z: 124, lean: 0.5, yaw: 'keep', via: 'move', min: 2000 }],
+    // R7: the two masters a distance apart (were 224 / 118 and 222 / 124): A 打完換 B is a clear push in or pull out, not a 5% drift.
+    engage: [{ id: 'long-take', p: 220, z: 104, lean: 0.5, yaw: 'side', via: 'move', min: 2000 }, { id: 'long-take-2', p: 228, z: 140, lean: 0.5, yaw: 'keep', via: 'move', min: 2000 }],
   },
   // 自然紀錄片: far, still, patient: a slow push in while it hunts, a pull out after.
   nature: {
     patrol: [{ id: 'far', p: 232, z: 168, lean: 0, yaw: 'keep', via: 'move', drift: 3 }],
-    engage: [{ id: 'observe', p: 228, z: 140, lean: 0.5, yaw: 'keep', via: 'move', push: 6, pz: 112 }], // R7: z 150 -> 140, a push seen at once
-    kill: [{ id: 'linger', p: 228, z: 150, lean: 0, yaw: 'keep', via: 'move' }],
+    // R7: the push in starts nearer (z 150 -> 132, down to 108) and the kill pulls back out to the far view (linger was 228 / 150): every hunt is
+    // a clear push in, every kill a pull out, however short the fight.
+    engage: [{ id: 'observe', p: 228, z: 132, lean: 0.5, yaw: 'keep', via: 'move', push: 6, pz: 108 }],
+    kill: [{ id: 'linger', p: 232, z: 168, lean: 0, yaw: 'keep', via: 'move' }],
   },
 });
 const RANK = { arrive: 9, teleport: 9, death: 8, kill: 5, crit: 5, castWide: 5, swarm: 4, engage: 3, castPush: 3, exchange: 2, rest: 1, travel: 1, patrol: 0 };
