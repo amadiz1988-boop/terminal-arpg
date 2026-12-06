@@ -147,7 +147,9 @@ test('idle synchronizations do not present event age as network latency',()=>{
  const {context}=renderer(),label={};context.$=()=>label;
  context.nativeLogSyncedAt=100000;context.nativeLogOccurredAt=20000;
  context.renderNativeLogFreshness(100000);assert.equal(label.textContent,'已同步');assert.match(label.title,/非網路延遲/);
- context.renderNativeLogFreshness(172523);assert.equal(label.textContent,'上次同步 72 秒前');
+ context.renderNativeLogFreshness(172523);assert.equal(label.textContent,'已同步'); // 12/06 R-版面2: idle is not stale, no 上次同步 N 秒前
+ context.eventPollFailures=1;context.renderNativeLogFreshness();assert.equal(label.textContent,'重新連線中');context.eventPollFailures=0;
+ context.nativeLogOccurredAt=0;context.renderNativeLogFreshness();assert.deepEqual([label.textContent,label.title],['已同步','目前沒有戰鬥紀錄']);
  context.nativeLogSyncedAt=172523;context.renderNativeLogFreshness(172523);assert.equal(label.textContent,'已同步');
  context.resetNativeLog(150106);assert.equal(context.nativeCombatEventIds.size,0);assert.equal(context.nativeCombatEventId,'0');assert.equal(context.eventCursor,null);assert.equal(context.nativeLogCharacterId,150106);assert.equal(context.nativeLogGeneration,1);
 });

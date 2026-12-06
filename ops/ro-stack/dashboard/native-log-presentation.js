@@ -47,11 +47,12 @@
       state.nativeLogMap = map;
       state.nativeLogGroup = '';
     }
-    function renderNativeLogFreshness(now = Date.now()) {
+    // 12/06 R-版面2 (user): the age of the last combat frame is not the link's health - idle on 待機中 it only grows (1115 秒前 read as a lost
+    // link). A live link says 已同步; a broken one 重新連線中; the tooltip keeps the latest combat row's time.
+    function renderNativeLogFreshness() {
       if (!state.nativeLogSyncedAt) return;
       if (state.eventPollFailures) { deps.$('#logLatency').textContent = '重新連線中'; return; }
-      const seconds = Math.max(0, Math.floor((now - state.nativeLogSyncedAt) / 1000));
-      deps.$('#logLatency').textContent = seconds <= 5 ? '已同步' : '上次同步 ' + seconds + ' 秒前';
+      deps.$('#logLatency').textContent = '已同步';
       deps.$('#logLatency').title = state.nativeLogOccurredAt
         ? '最新戰鬥紀錄：' + new Date(state.nativeLogOccurredAt).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) + '（事件時間，非網路延遲）'
         : '目前沒有戰鬥紀錄';
