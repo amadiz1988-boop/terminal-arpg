@@ -23,8 +23,8 @@ const product = readOutput(readFileSync(new URL(OUTPUT_PATH, repo), 'utf8'));
 const SOURCE_FILE = process.env.RO_MP3NAMETABLE || 'E:/codex-task-data/ro-client-full/extract/raw/data/data/mp3nametable.txt';
 const POR = 110000123, TARGET = 110000124;
 const near = (actual, expected, label) => assert.ok(typeof actual === 'number' && Math.abs(actual - expected) < 1e-9, `${label}: ${actual} != ${expected}`);
-function silentWav() {
-  const samples = 400, bytes = Buffer.alloc(44 + samples, 128);
+function silentWav(samples = 400) {
+  const bytes = Buffer.alloc(44 + samples, 128);
   bytes.write('RIFF', 0); bytes.writeUInt32LE(36 + samples, 4); bytes.write('WAVEfmt ', 8); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22);
   bytes.writeUInt32LE(8000, 24); bytes.writeUInt32LE(8000, 28); bytes.writeUInt16LE(1, 32); bytes.writeUInt16LE(8, 34); bytes.write('data', 36); bytes.writeUInt32LE(samples, 40);
   return bytes;
@@ -33,7 +33,8 @@ function silentWav() {
 async function open({ preferences, stored, preferencesStatus = 200 } = {}) {
   const s = await openSightPage();
   await s.page.route('**/ro/client/sfx/official/**', route => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() }));
-  await s.page.route('**/ro/client/bgm/**', route => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() })); // so #bgm really plays
+  // so #bgm really plays; 30 s (hub-bgm): a user's list (prt_fild08, g8l_hub) plays with loop off, and a file shorter than a step would end on its own and move the list
+  await s.page.route('**/ro/client/bgm/**', route => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(8000 * 30) }));
   if (preferences !== undefined || preferencesStatus !== 200) await s.page.route('**/api/preferences', route => route.request().method() === 'GET'
     ? route.fulfill({ status: preferencesStatus, contentType: 'application/json', body: JSON.stringify({ preferences: preferences ?? {} }) }) : route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await s.page.addInitScript(storedPrefs => {
@@ -133,6 +134,8 @@ page('Q4 music volume: a stored value outside 0..100 is held to 0..1 (an element
 
 // ---- map music --------------------------------------------------------------------------------------------------------
 const bgm =s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, loads: globalThis.__q4.loads }));
+// hub-bgm (the user's 10/04 and 10/09 lists, docs/ro-user-map-music-g108.json playlists): prt_fild08 and g8l_hub start their own list (test-g211-hub-bgm-browser.mjs).
+const LIST_FIRST = { prt_fild08: '/ro/client/bgm/g108-one-step-closer.mp3', g8l_hub: '/ro/client/bgm/g121-let-it-out.mp3' };
 const srcOf = track => product.root + (Object.hasOwn(product.files, track) ? product.files[track] : product.files['01.mp3']);
 async function moveTo(s, map) {
   s.delta({ map, x: 100, y: 100 });
@@ -142,22 +145,24 @@ async function moveTo(s, map) {
 }
 page('Q4 map music: each map plays its track of the client table, the same file keeps playing, a track without a file and a map without a row play 01', {}, async s => {
   const first = await bgm(s);
-  assert.deepEqual([first.src, first.loop], ['/ro/client/bgm/12-streamside.mp3', true], 'prt_fild08 is 12.mp3 (mp3nametable), looping (BGM.js:47)');
+  assert.deepEqual([first.src, first.loop], [LIST_FIRST.prt_fild08, false], 'prt_fild08 starts the user list (hub-bgm), not looped: the list moves on ended');
   const steps = [
     ['prontera', '/ro/client/bgm/08-prontera.mp3', 1, '08.mp3'],
     ['prt_in', '/ro/client/bgm/08-prontera.mp3', 0, 'the same file: no reload (BGM.js:99)'],
     ['alberta', '/ro/client/bgm/15.mp3', 1, '15.mp3 is in the town-music record (odin-audio-bgm-v1)'],
     ['1@xm_d', '/ro/client/bgm/01-title.mp3', 1, '997.mp3 has no file in any asset record: 01'],
     ['geffen', '/ro/client/bgm/13.mp3', 1, '13.mp3'],
-    ['g8l_hub', '/ro/client/bgm/01-title.mp3', 1, 'no row in the client table: 01 (MapRenderer.js:607)'],
+    ['no_such_map', '/ro/client/bgm/01-title.mp3', 1, 'no row in the client table: 01 (MapRenderer.js:607); g8l_hub was this probe before its list'],
+    ['g8l_hub', LIST_FIRST.g8l_hub, 1, 'the user World Tree list (hub-bgm), first track', false],
     ['payon', '/ro/client/bgm/14.mp3', 1, '14.mp3'],
     ['niflxmas', '/ro/client/bgm/14.mp3', 0, 'its row has no .mp3: BGM.play returns, the track stays (BGM.js:96-97)'],
-    ['prt_fild08', '/ro/client/bgm/12-streamside.mp3', 1, '12.mp3, not a playlist'],
+    ['prt_fild08', LIST_FIRST.prt_fild08, 1, 'the user South Gate list (hub-bgm), first track', false],
+    ['payon', '/ro/client/bgm/14.mp3', 1, 'off a list: the table track, looped again'],
   ];
   let loads = first.loads;
-  for (const [map, src, reload, why] of steps) {
+  for (const [map, src, reload, why, loop = true] of steps) {
     const now = await moveTo(s, map);
-    assert.deepEqual([now.src, now.loads - loads, now.loop], [src, reload, true], `${map}: ${why}`);
+    assert.deepEqual([now.src, now.loads - loads, now.loop], [src, reload, loop], `${map}: ${why}`);
     loads = now.loads;
   }
   assert.equal(product.tracks['1@xm_d.rsw'], '997.mp3'); assert.ok(product.missing.includes('997.mp3')); assert.equal(product.files['15.mp3'], '15.mp3');
@@ -190,10 +195,11 @@ page('Q4 map music: every map of the client table, and names that are not maps, 
     : Object.fromEntries(Object.entries(product.tracks).map(([key, track]) => [key, { mp3: track === null ? 'bgm\\\\54' : `bgm\\\\${track}` }]));
   const maps = [...Object.keys(table).map(key => key.replace(/\.rsw$/, '')), 'g8l_hub', 'no_such_map', 'constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf', 'PRONTERA', 'prontera.rsw', 'title'];
   const actual = await s.evaluate(names => names.map(name => { setMusicContext(name); return document.querySelector('#bgm').getAttribute('src'); }), maps);
-  let previous = '/ro/client/bgm/12-streamside.mp3', mismatches = 0, played = 0; // previous: where the page stood (prt_fild08)
+  let previous = LIST_FIRST.prt_fild08, mismatches = 0, played = 0; // previous: where the page stood (prt_fild08's list)
   maps.forEach((map, index) => {
     const [file] = legacy.bgmOf(table, [map]); // a fresh Legacy player: the file this map loads, or null when play() returns
-    const expected = file === null ? previous : srcOf(file.slice('BGM/'.length));
+    // hub-bgm: the two maps of the user's lists start their list instead (the only maps that differ from Legacy; Object.hasOwn: no prototype key is one).
+    const expected = Object.hasOwn(LIST_FIRST, map) ? LIST_FIRST[map] : file === null ? previous : srcOf(file.slice('BGM/'.length));
     if (file !== null) played++;
     if (actual[index] !== expected) { mismatches++; assert.fail(`${map}: #bgm ${actual[index]}, Legacy ${file} -> ${expected}`); }
     previous = expected;
