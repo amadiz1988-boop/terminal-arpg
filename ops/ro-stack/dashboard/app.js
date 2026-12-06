@@ -361,6 +361,16 @@ function mapMusicSource(context) {
   const { tracks, files, root } = globalThis.roMapBgm, track = tracks[`${context}.rsw`];
   return track === null ? null : root + (files[track] ?? files['01.mp3']);
 }
+// G8L-211 hub-bgm: the user's own lists (South Gate 10/04, World Tree 10/09; docs/ro-user-map-music-g108.json playlists), played in order and around again,
+// from the first track on each arrival or character (as before #632). null is the map's own track above. The keys are Native's map names (lastState.derived.map,
+// character.map, the eye's base frame): the World Tree is g8l_hub, also while Legacy shows it on yggdrasil01's window. The eye leaves these maps to the lobby.
+const userMapPlaylists = Object.freeze({
+  prt_fild08: Object.freeze(['/ro/client/bgm/g108-one-step-closer.mp3', null]),
+  g8l_hub: Object.freeze(['/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3', '/ro/client/bgm/g121-homura.mp3',
+    '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3', '/ro/client/bgm/g121-beautiful.mp3']),
+});
+const userMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ? userMapPlaylists[context].map(source => source ?? mapMusicSource(context)) : null);
+let musicPlaylistKey = null, musicPlaylistIndex = 0;
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
@@ -3603,7 +3613,16 @@ function musicMapContext() {
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
   if (typeof context !== 'string' || !context) return; // no map is known yet
-  const bgm = $('#bgm'), source = mapMusicSource(context);
+  const bgm = $('#bgm'), playlist = userMapPlaylist(context);
+  const key = playlist && `${lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId}:${context}`;
+  if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }
+  bgm.loop = !playlist;
+  bgm.onended = playlist && (() => {
+    if (musicPlaylistKey !== key) return;
+    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;
+    setMusicContext(context);
+  });
+  const source = playlist ? playlist[musicPlaylistIndex] : mapMusicSource(context);
   if (source === null) return;
   if (source === currentMusic) { // BGM.js:99: the same file keeps playing; it loops by the element's own attribute (BGM.js:47)
     if (bgm.paused) unlockAudio();
@@ -4977,7 +4996,8 @@ function loadOdinRblStage() {
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
         track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
-        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm') },
+        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm'),
+        lobbyOwns: map => Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))

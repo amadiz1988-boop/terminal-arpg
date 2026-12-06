@@ -382,6 +382,8 @@ function boot(aliases) {
 // music (G8L-211 11/30, the user: "開眼換原版"): while Legacy is the eye's scene, Legacy's own BGM plays the map's original track and the lobby's music rests.
 //   music.track(name): the map's track from the page's copy of the client's mp3nametable (name is the .rsw, as DBManager.js:3137 getMap is asked); music.volume(): 0..1
 //   from the page's music setting, 0 when it is off or muted; music.lobby(): the page's own music element; music.audio(): an element the page unlocked in the open click.
+//   music.lobbyOwns(map) (G8L-211 hub-bgm, the user's 10/04 and 10/09 lists): true on a map whose music is the lobby's own list (app.js userMapPlaylists):
+//   Legacy's switch stays off there (no file is asked) and the lobby is not held, eye open or not.
 // Legacy does the playing: MapRenderer.js:607 asks BGM.play(mapInfo.mp3) when a map has loaded, :183 and :291 BGM.stop when it is left; Audio/BGM.js loops (:46-49)
 // and loads `BGM/<file>` from the tree (rbl-client-static.mjs). The stage only gives it the map row (the table is not loaded: DB.init is not run), the page's
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
@@ -461,11 +463,12 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (BGM.audio.volume !== level) BGM.audio.volume = level;
     if (BGM.audio.muted !== (level === 0)) BGM.audio.muted = level === 0; // 0 is silence, not a whisper
   }
+  const sounds = () => want && !music.lobbyOwns?.(map); // the original is the eye's music, except on a map the lobby's own list owns
   function musicPlayback() {
     if (!musicSet) return;
     musicVolume();
-    AudioPreferences.BGM.play = want;
-    if (!want) { BGM.stop(); holdLobby(false); return; }
+    AudioPreferences.BGM.play = sounds();
+    if (!sounds()) { BGM.stop(); holdLobby(false); return; }
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
