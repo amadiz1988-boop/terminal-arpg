@@ -135,6 +135,8 @@ function applyChatReadiness(ready, status = null, preserveFeedback = false) {
   // until the server reports the emotion capability.
   $('#emotionToggle').disabled = !chatTransportReady || !chatPrerequisitesMet();
   $('#voiceRecord').disabled = disabled || chatCapabilities?.voice !== true;
+  // The RO emote row is always shown in the dock (chat-emotes.mjs); its buttons follow the same readiness.
+  globalThis.ChatEmotes?.picker?.refresh?.();
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
   else if (chatTransportReady && chatPrerequisitesMet())
@@ -148,6 +150,10 @@ function selectChatSendChannel(channel) {
   if (!definition || channel === 'all' || definition.readonly) return;
   currentChatSendChannel = channel;
   $('#chatSendChannel').value = channel;
+  // G8L-211 chat p1: the compose chip shows the short name, the dock title the full option text.
+  const chip = $('#chatSendShort'), title = $('#chatTitleChannel');
+  if (chip) chip.textContent = chatChannelBadges[channel];
+  if (title) title.textContent = $('#chatSendChannel').selectedOptions?.[0]?.textContent.trim() ?? definition.label;
   show($('#chatRecipientRow'), Boolean(definition.target));
   const input = $('#chatInput');
   applyChatReadiness(chatTransportReady);

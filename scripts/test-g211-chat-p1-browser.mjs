@@ -141,6 +141,89 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
       assert.ok(worst.length && worst[0].ratio >= 4.5, `text below 4.5:1: ${JSON.stringify(worst[0])}`);
       await page.context().close();
     }
+    // 5. R2 layout = the approved mock (g211-chat-p1/mock/chat-glass.html): one header row, settings behind the title,
+    //    channel chip in the compose row, bubbles, one emote row with sit first, mic <-> send, byte count, quiet hints.
+    {
+      const page = await openPhone(fixture.browser, url);
+      const box = sel => rect(page, sel);
+      const shown = sel => page.evaluate(s => { const el = document.querySelector(s); return !!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0; }, sel);
+      const [title, room, min] = [await box('#chatMenuToggle'), await box('#chatRoomOpen'), await box('#chatDockMinimize')];
+      for (const [name, r] of [['chat room', room], ['collapse', min]])
+        assert.ok(Math.abs((r.top + r.bottom) / 2 - (title.top + title.bottom) / 2) < 3, `header: ${name} on the title row`);
+      assert.equal(await shown('#chatMenu'), false, 'view filter / display settings are folded away');
+      await page.click('#chatMenuToggle');
+      assert.ok(await shown('#chatChannel') && await shown('#chatFilterToggle'), 'title opens the menu with view and display settings');
+      assert.equal(await page.getAttribute('#chatMenuToggle', 'aria-expanded'), 'true');
+      await page.keyboard.press('Escape');
+      assert.equal(await shown('#chatMenu'), false, 'Escape folds the menu');
+      // Send channel: the chip left of the field follows the real select; the title shows the full name.
+      const [chip, field] = [await page.evaluate(() => document.querySelector('.chat-send-channel').getBoundingClientRect().right), await page.evaluate(() => document.querySelector('.chat-field').getBoundingClientRect().left)];
+      assert.ok(chip <= field, 'channel chip sits left of the field');
+      await page.selectOption('#chatSendChannel', 'private');
+      assert.deepEqual(await page.evaluate(() => [document.getElementById('chatSendShort').textContent, document.getElementById('chatTitleChannel').textContent]), ['密語', '密語']);
+      await page.selectOption('#chatSendChannel', 'public');
+      assert.equal(await page.textContent('#chatTitleChannel'), '一般（附近）');
+      // Bubbles: name and time above the text; mine right on blue; system a centred dark capsule without name or time.
+      await page.evaluate(() => {
+        HTMLMediaElement.prototype.play = function () { window.__played = this.src; return Promise.resolve(); };
+        window.renderSocialDelta([
+          {at: Date.now(), type: 'chat', channel: 'public', sender: '阿明', message: '有人要組隊嗎？'},
+          {at: Date.now(), type: 'voice', channel: 'public', sender: 'Ken', voiceId: 'v-1', durationMs: 7000},
+          {at: Date.now(), type: 'chat', channel: 'system', sender: '系統', message: '已進入 普隆德拉'},
+          {at: Date.now(), type: 'chat', channel: 'public', sender: '我', own: true, message: '好啊'},
+        ], true);
+      });
+      const rows = await page.evaluate(() => {
+        const feed = document.getElementById('chatFeed').getBoundingClientRect();
+        return [...document.querySelectorAll('#chatFeed .chat-line')].map(row => {
+          const r = row.getBoundingClientRect(), name = row.querySelector('b'), body = row.querySelector('span'), time = row.querySelector('time');
+          return {left: r.left - feed.left, right: feed.right - r.right, bg: getComputedStyle(row).backgroundColor,
+            below: body.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1, nameShown: getComputedStyle(name).display !== 'none', timeShown: getComputedStyle(time).display !== 'none'};
+        });
+      });
+      assert.equal(rows[0].below && rows[0].left < 10 && rows[0].right > 60, true, `others: left bubble, text under the name ${JSON.stringify(rows[0])}`);
+      assert.equal(rows[2].nameShown || rows[2].timeShown, false, 'system: text only');
+      assert.ok(Math.abs(rows[2].left - rows[2].right) < 2 && rows[2].bg === 'rgba(10, 18, 34, 0.78)', `system: centred dark capsule ${JSON.stringify(rows[2])}`);
+      assert.ok(rows[3].right < 10 && rows[3].left > 60 && rows[3].bg === 'rgb(31, 84, 143)', `mine: right on blue ${JSON.stringify(rows[3])}`);
+      await page.click('#chatFeed .chat-line.voice .chat-voice-play');
+      assert.match(await page.evaluate(() => window.__played), /\/api\/social\/voice\/v-1$/, 'voice: the play key plays the line');
+      // One emote row, sit first; mic while empty, send and the byte count once typed.
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.waitForFunction(() => !document.body.classList.contains('chat-typing'));
+      const emotes = await page.evaluate(() => [document.getElementById('chatSit'), ...document.querySelectorAll('#emotionPalette [data-emotion-id]')].map(b => b.getBoundingClientRect()).map(r => [r.top, r.left]));
+      assert.ok(emotes.length > 20 && emotes.every(([top]) => top === emotes[0][0]) && emotes[0][1] < emotes[1][1], 'emotes: one row, sit first');
+      assert.deepEqual([await shown('#voiceRecord'), await shown('#chatSend'), await shown('#chatByteCount')], [true, false, false], 'empty field: mic');
+      // The static page has no server, so the channel switch above closed the field again (fail-closed readiness).
+      await page.evaluate(() => { for (const id of ['chatInput', 'chatSend', 'voiceRecord']) document.getElementById(id).disabled = false; });
+      await page.fill('#chatInput', '你好');
+      assert.deepEqual([await shown('#voiceRecord'), await shown('#chatSend'), await page.textContent('#chatByteCount')], [false, true, '6/80'], 'typed: send and UTF-8 bytes');
+      assert.equal(await shown('.chat-emote-rail'), false, 'typing folds the emote row');
+      // Quiet hints: the channel hint is not a standing row, a refusal is shown.
+      await page.evaluate(() => { document.getElementById('chatStatus').textContent = chatChannelHint('public'); });
+      assert.equal(await shown('#chatStatus'), false, 'channel hint is quiet');
+      await page.evaluate(() => { document.getElementById('chatStatus').textContent = '訊息太長，請縮短後再送'; });
+      assert.equal(await shown('#chatStatus'), true, 'feedback is shown');
+      // The › hint scrolls the tab row and goes away at its end.
+      const rail = () => page.evaluate(() => { const row = document.getElementById('chatChannels'), more = row.parentElement.querySelector('.chat-rail-more');
+        return {left: row.scrollLeft, end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 2, more: !more.hidden && getComputedStyle(more).display !== 'none'}; });
+      assert.deepEqual(await rail(), {left: 0, end: false, more: true}, 'tabs overflow: › shown');
+      await page.click('#chatChannels + .chat-rail-more');
+      await page.waitForFunction(() => document.getElementById('chatChannels').scrollLeft > 0);
+      await page.evaluate(() => { const row = document.getElementById('chatChannels'); row.scrollLeft = row.scrollWidth; });
+      await page.waitForFunction(() => document.querySelector('#chatChannels + .chat-rail-more').hidden);
+      // The permanent emote row follows the same readiness as the rest of the chat (fail closed until proven).
+      const emoteDisabled = () => page.evaluate(() => [...document.querySelectorAll('#emotionPalette [data-emotion-id]')].every(b => b.disabled));
+      assert.equal(await emoteDisabled(), true, 'no server: emotes closed');
+      await page.evaluate(() => {
+        authenticated = true; currentCharacterName = '我';
+        chatCapabilities = {publicText: {outbound: true, inbound: true, reason: null}, emotion: {outbound: true, inbound: true, reason: null}};
+        applyChatReadiness(true);
+      });
+      assert.equal(await emoteDisabled(), false, 'emotion capability proven: emotes open without opening a picker');
+      await page.click('#chatRoomOpen', {force: true}); // aria-disabled: still tappable, it explains itself
+      assert.equal(await page.textContent('#chatStatus'), '聊天室下一期開放', 'chat room placeholder says it comes later');
+      await page.context().close();
+    }
   } catch (error) { fixture.report(error); throw error; }
   finally { await fixture.close(); }
 });
