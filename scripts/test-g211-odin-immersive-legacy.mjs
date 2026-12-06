@@ -129,14 +129,14 @@ const theButton = async page => {
   const off = await button(page);
   assert.deepEqual([off.hidden, off.label, off.title, off.pressed], [false, '沉浸模式', '沉浸模式', 'false']);
   assert.equal(off.icon, '<rect x="3" y="10" width="12" height="9" rx="1.5"></rect><path d="m15 13 6-3v9l-6-3"></path><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="12" cy="6.5" r="2.5"></circle>', 'the camera (icon-candidates.json B)');
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar > button:not([hidden])')].map(b => b.getAttribute('aria-label'))), ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉橫向', '關閉全螢幕'], 'left of 錄影');
-  // Six buttons beside the minimap (game-glass.css .odin-minimap: left 6, 128 px wide): the bar starts 6 px clear of it on every phone width, and
-  // the buttons' discs (32 px) never touch.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar > button:not([hidden])')].map(b => b.getAttribute('aria-label'))), ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉橫向', '收起工具列', '關閉全螢幕'], 'left of 錄影 (R4b: 收納 before close)');
+  // Seven buttons (R4b added 收納) beside the minimap (game-glass.css .odin-minimap: left 6, 128 px wide): the bar starts 6 px clear of it on every
+  // phone width, and the buttons' discs (at most 32 px) never touch.
   for (const width of [390, 375, 360]) {
     await page.setViewportSize({ width, height: H });
     const bar = await page.evaluate(() => ({ left: document.querySelector('.odin-fs-bar').getBoundingClientRect().left,
       discs: [...document.querySelectorAll('.odin-fs-bar > button:not([hidden]) > i')].map(i => { const r = i.getBoundingClientRect(); return [r.left, r.right]; }) }));
-    assert.equal(bar.discs.length, 6);
+    assert.equal(bar.discs.length, 7);
     assert.ok(bar.left >= 6 + 128 + 6 - 0.5, `${width} px: the bar is clear of the minimap: ${bar.left}`);
     for (let i = 1; i < bar.discs.length; i++) assert.ok(bar.discs[i][0] - bar.discs[i - 1][1] >= 2, `${width} px: discs ${i - 1} and ${i} do not touch: ${JSON.stringify(bar.discs)}`);
   }
@@ -279,7 +279,8 @@ const MUTANTS = {
   'full screen: leaving keeps the button on': [mutate(FS, '{ leaveScreen(); directed = false; }', '{ leaveScreen(); }'), theButton],
   'full screen: a stage that cannot still says on': [mutate(FS, 'try { immersive(!directed); directed = !directed; } catch { directed = false; }', 'try { directed = !directed; immersive(directed); } catch { /* */ }'), theButton],
   'full screen: the button does not switch off': [mutate(FS, 'immersive(!directed); directed = !directed;', 'immersive(true); directed = true;'), theButton],
-  'css: six buttons run into the minimap': [mutate(CSS, '> button + button { margin-left: min(0px, calc((100vw - 408px) / 5)); }', '> button + button { }'), theButton],
+  'css: seven buttons run into the minimap': [mutate(CSS, ':not(.is-folded) > button { width: min(44px, calc((100vw - 144px) / 7)); }', ':not(.is-folded) > button { }'), theButton],
+  'css: the discs touch': [mutate(CSS, 'width: min(32px, calc((100vw - 144px) / 7 - 2px)); height', 'width: min(32px, calc((100vw - 144px) / 7)); height'), theButton],
   'css: on has no lamp': [mutate(CSS, '.odin-fs-immersive[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }', '.odin-fs-immersive[aria-pressed="true"] > i { }'), theButton],
 };
 for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 120000 }, async () => {

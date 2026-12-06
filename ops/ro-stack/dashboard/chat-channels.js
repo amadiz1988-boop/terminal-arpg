@@ -2,6 +2,7 @@
 // Classic script loaded before app.js; the functions read app.js chat state when called.
 const chatChannelDefs = Object.freeze({
   all: { label: '全部訊息' },
+  global: { label: '全服頻道', capability: 'globalText' }, // G8L-211 chat p2 (user 12/06): right after 全部
   public: { label: '一般頻道', capability: 'publicText' },
   private: { label: '密語頻道', capability: 'privateText', target: true },
   party: { label: '隊伍頻道', capability: 'partyText' },
@@ -9,7 +10,6 @@ const chatChannelDefs = Object.freeze({
   clan: { label: '家族頻道' },
   battleground: { label: '戰場頻道' },
   map: { label: '地圖頻道' },
-  global: { label: '全服頻道', capability: 'globalText' },
   trade: { label: '交易頻道' },
   support: { label: '支援頻道' },
   ally: { label: '同盟頻道' },
@@ -110,6 +110,7 @@ const chatErrorTexts = {
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
   CHAT_MUTED_BY_NATIVE_POLICY: '角色目前被禁言，暫時無法發言',
+  GLOBAL_CHAT_RATE_LIMITED: '全服頻道發言太快，請稍候再送',
   PARTY_MEMBERSHIP_OR_NATIVE_REJECT: '尚未加入隊伍，或遊戲伺服器拒絕此訊息',
   GUILD_MEMBERSHIP_REQUIRED: '尚未加入公會，無法使用公會頻道', GUILD_DATA_UNAVAILABLE: '公會資料尚未載入，請稍後再送', GUILD_NATIVE_REJECT: '遊戲伺服器拒絕此公會訊息',
   CHAT_TARGET_REQUIRED: '請先輸入密語對象', CHAT_TARGET_INVALID: '密語對象名稱不正確', TARGET_REJECTED_BY_NATIVE_POLICY: '密語對象名稱不正確',

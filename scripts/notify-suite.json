@@ -600,6 +600,12 @@
     "node",
     "--max-old-space-size=2048",
     "--test",
+    "scripts/test-g211-chat-r4d-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "--test",
     "--test-concurrency=2",
     "scripts/test-admin-character-lifecycle-mutations.mjs",
     "scripts/test-admin-character-lifecycle.mjs",

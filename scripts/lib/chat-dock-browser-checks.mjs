@@ -105,7 +105,8 @@ export async function chatDockChecks({transform} = {}) {
           return {cls: line.className, marks: marks.length, below: !shown || body.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1};
         });
       });
-      assert.equal(colons.length, 7, 'every channel and type rendered');
+      // G8L-211 chat p2 (user 12/06): an emote is never a chat line, so the emotion row is the one not drawn.
+      assert.equal(colons.length, 6, 'every channel and type rendered, the emote dropped');
       // Migrated for G8L-211 chat p1 R2 (approved mock g211-chat-p1/mock/chat-glass.html): a message is a bubble with the
       // name and time as its header line and the text on the line below, so no colon follows the name any more.
       for (const row of colons) {

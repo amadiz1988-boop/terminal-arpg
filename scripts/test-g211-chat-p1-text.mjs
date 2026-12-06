@@ -32,13 +32,14 @@ const TEXT = [
   ['', null, null],
 ];
 
-await check('astral_flag_closed_until_native_utf8mb4', () => {
-  assert.equal(CHAT_ASTRAL_NATIVE, false);
+// R4c (12/06): Native R26 confirmed production default_codepage utf8mb4, so 4-byte emoji are open by default.
+await check('astral_flag_open_native_utf8mb4', () => {
+  assert.equal(CHAT_ASTRAL_NATIVE, true);
 });
 
 await check('text_rule_table', () => {
   for (const [text, closed, open] of TEXT) {
-    assert.equal(chatTextRefusal(text), closed, `default ${JSON.stringify(text)}`);
+    assert.equal(chatTextRefusal(text), open, `default ${JSON.stringify(text)}`);
     assert.equal(chatTextRefusal(text, false), closed, `closed ${JSON.stringify(text)}`);
     assert.equal(chatTextRefusal(text, true), open, `open ${JSON.stringify(text)}`);
   }
@@ -55,8 +56,8 @@ await check('server_route_rejects_the_same_text_before_queue', () => {
       else assert.equal(run(astral).message, text);
     }
   }
-  // Default argument = the flag.
-  assert.throws(() => normalizePublicChatRequest({ action: 'chat', message: '😄' }, () => id(1)), (e) => e.code === 'CHAT_EMOJI_NOT_OPEN');
+  // Default argument = the flag (open).
+  assert.equal(normalizePublicChatRequest({ action: 'chat', message: '😄' }, () => id(1)).message, '😄');
 });
 
 await check('byte_limit_counts_utf8_like_native', () => {
@@ -96,6 +97,29 @@ await check('full_text_path_round_trip', () => {
   }
 });
 
+// R4c: 😀🎉🐉 typed with the default flag, on 一般 and 全服, send -> Native payload -> receipt -> HEX -> feed -> SSE -> shown.
+await check('emoji_round_trip_default_flag_public_and_global', () => {
+  const text = '😀🎉🐉';
+  assert.equal(bytes(text), 12);
+  for (const [n, channel, receipt] of [
+    [10, 'public', { schema: 'pa-public-chat-v1', channel: 'public', scope: 'area', map: 'prontera', x: 1, y: 1, range: 9,
+      recipients: [150200], addressedCount: 1, recipientsTruncated: false, authority: 'rathena.clif_GlobalMessage' }],
+    [11, 'global', { schema: 'pa-global-chat-v1', channel: 'global', scope: 'server', map: 'g8l_hub', x: 50, y: 50,
+      mapServerUsers: 3, serverUsers: 7, authority: 'rathena.channel_send' }],
+  ]) {
+    const request = normalizePublicChatRequest({ action: 'chat', channel, message: text }, () => id(n));
+    assert.equal(request.message, text, channel);
+    const native = JSON.parse(Buffer.from(JSON.stringify({ message: request.message }), 'utf8').toString('utf8')).message;
+    assert.ok(Buffer.from(native, 'utf8').equals(Buffer.from(text, 'utf8')), `native bytes ${channel}`);
+    const json = JSON.stringify({ ...receipt, accountId: 2000163, charId: 150105, sender: '吉娃娃', message: native });
+    const decoded = Buffer.from(Buffer.from(json, 'utf8').toString('hex'), 'hex').toString('utf8');
+    const action = channel === 'global' ? 'social_global' : 'social_public';
+    const feed = selectPublicChatFeed([[id(n), '150105', '1000', decoded, action]], 150200, null);
+    assert.equal(feed.events.length, 1, `feed ${channel}`);
+    assert.equal(JSON.parse(JSON.stringify(feed.events[0])).message, text, `shown ${channel}`);
+  }
+});
+
 class FakeInput extends EventTarget {
   constructor(value = '', start = value.length, end = start) { super(); this.value = value; this.selectionStart = start; this.selectionEnd = end; this.inputs = 0; this.addEventListener('input', () => { this.inputs += 1; }); }
   setRangeText(text, start, end) { this.value = this.value.slice(0, start) + text + this.value.slice(end); this.selectionStart = this.selectionEnd = start + text.length; }
@@ -104,11 +128,12 @@ class FakeInput extends EventTarget {
 await check('picker_lists_only_sendable_emoji', () => {
   assert.equal(new Set(CHAT_EMOJI).size, CHAT_EMOJI.length, 'no duplicates');
   const closed = emojiChoices(false), open = emojiChoices(true);
-  assert.ok(closed.length >= 20, 'symbols inside U+FFFF are offered now');
+  assert.deepEqual(closed, ['✌️', '❤️', '✨', '⭐'], 'symbols inside U+FFFF stay offered when closed');
   assert.ok(closed.every((emoji) => !astralRe.test(emoji)));
   assert.deepEqual(open, [...CHAT_EMOJI]);
   assert.ok(open.some((emoji) => astralRe.test(emoji)), 'opening the flag adds the 4-byte emoji');
-  assert.deepEqual(emojiChoices(), closed, 'default follows the flag');
+  assert.deepEqual(emojiChoices(), open, 'default follows the flag');
+  assert.equal(CHAT_EMOJI.length, 32, 'the approved mock lists 32 text emoji');
   for (const emoji of CHAT_EMOJI) assert.equal(chatTextRefusal(emoji, true), null, emoji);
 });
 

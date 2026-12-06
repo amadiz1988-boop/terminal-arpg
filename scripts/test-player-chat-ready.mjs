@@ -453,7 +453,8 @@ await check('unwired_label_follows_capability_key', async () => {
   const unwired = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(defs);
   const open = Object.keys(defs).filter((channel) => !unwired(channel));
   // G8L-240 / G8L-241 / G8L-239 / G8L-251: party, whisper, global and guild are wired to server capabilities (closed until Native receipts).
-  assert.deepEqual(open, ['all', 'public', 'private', 'party', 'guild', 'global', 'system']);
+  // G8L-211 chat p2 (user 12/06): 全服 right after 全部.
+  assert.deepEqual(open, ['all', 'global', 'public', 'private', 'party', 'guild', 'system']);
   assert.equal(defs.guild.capability, 'guildText');
   assert.equal(unwired('guild'), false);
   assert.equal(defs.party.capability, 'partyText');

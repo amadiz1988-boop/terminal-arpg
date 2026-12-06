@@ -832,6 +832,9 @@
             >
               全部
             </button>
+            <button type="button" role="tab" data-chat-channel="global">
+              全服
+            </button>
             <button type="button" role="tab" data-chat-channel="public">
               一般
             </button>
@@ -851,9 +854,6 @@
               戰場
             </button>
             <button type="button" role="tab" data-chat-channel="map">地圖</button>
-            <button type="button" role="tab" data-chat-channel="global">
-              全服
-            </button>
             <button type="button" role="tab" data-chat-channel="trade">
               交易
             </button>
@@ -884,14 +884,6 @@
         <small id="chatStatus" class="chat-status"
           >文字由遊戲伺服器回送後顯示；語音最長 15 秒。</small
         >
-        <div class="chat-rail chat-emote-rail">
-          <div class="chat-emote-track">
-            <button id="chatSit" class="chat-sit" type="button" aria-disabled="true" title="坐下下一期開放"><span aria-hidden="true">🧎</span>坐下</button>
-            <div id="emotionPalette" class="emotion-palette hidden"></div>
-          </div>
-          <button class="chat-rail-more" type="button" tabindex="-1" aria-label="往右看更多表情">›</button>
-        </div>
-        <div id="emojiPalette" class="emotion-palette emoji-palette hidden"></div>
         <form id="chatForm" class="chat-compose">
           <label class="chat-send-channel" for="chatSendChannel">
             <span id="chatSendShort">一般</span><i aria-hidden="true">▾</i>
@@ -909,17 +901,6 @@
               <option value="ally">同盟</option>
             </select>
           </label>
-          <button
-            id="emotionToggle"
-            class="emotion-toggle"
-            type="button"
-            aria-expanded="false"
-            aria-controls="emotionPalette"
-            title="RO 表情"
-            disabled
-          >
-            表情
-          </button>
           <div class="chat-field">
             <input
               id="chatInput"
@@ -930,18 +911,16 @@
               disabled
             />
             <small id="chatByteCount" class="chat-byte-count" aria-live="off" hidden>0/80</small>
-            <button
-              id="emojiToggle"
-              class="emoji-toggle"
-              type="button"
-              aria-expanded="false"
-              aria-controls="emojiPalette"
-              aria-label="插入 Emoji"
-              title="插入 Emoji"
-            >
-              😊
-            </button>
           </div>
+          <button
+            id="emotionToggle"
+            class="emotion-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="chatPad"
+            aria-label="表情與動作"
+            disabled
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6l-7 7H7a3 3 0 0 1-3-3z"/><path d="M20 13h-4a3 3 0 0 0-3 3v4"/><circle cx="9" cy="10" r=".7"/><circle cx="15" cy="10" r=".7"/><path d="M8.5 13.5c.8.9 1.8 1.3 3 1.3"/></svg></button>
           <button
             id="voiceRecord"
             class="voice-record"
@@ -964,6 +943,7 @@
           </button>
         </form>
       </section>
+      <section id="chatPad" class="chat-pad glass-pane hidden" aria-label="表情與動作"></section>
       <button id="chatDockToggle" class="chat-dock-toggle" type="button" aria-label="開啟對話欄" aria-expanded="false" aria-controls="chatDock" hidden>
         <span class="chat-dock-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
         <span id="chatDockDot" class="chat-dock-dot" role="status" aria-label="有未讀密語" hidden></span>
