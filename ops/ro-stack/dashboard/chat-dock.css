@@ -562,7 +562,7 @@ body.chat-pad-open #game > .social-window[data-dock='open'] {
    the pad stay above it (user 12/06), the key at the bottom left clear of the minimap (top left) and the bar (top right). */
 html.odin-fs #game > :is(#chatDockToggle, .social-window[data-dock], #chatPad) { z-index: 41; }
 html.odin-fs .chat-dock-toggle { bottom: calc(12px + env(safe-area-inset-bottom)); }
-html.odin-fs #game > .social-window[data-dock='open'] { bottom: calc(6px + env(safe-area-inset-bottom)); }
+html.odin-fs body:not(.chat-typing, .chat-pad-open) #game > .social-window[data-dock='open']:not([data-kb='up']) { bottom: calc(6px + env(safe-area-inset-bottom)); } /* typing: it sits on the keyboard (body.chat-typing above) */
 html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: calc(var(--chat-pad-h, 300px) + 6px); }
 /* G8L-211 chat p2 R4d (user 12/06: an open chat must never sit under the stick or the enter card): while the sheet is open
    (typing and the pad included) the explore layer (game-glass.css .odin-explore, fixed at z-index 40), the full-screen bar and
@@ -571,6 +571,14 @@ html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { botto
 body:has(#game > .social-window[data-dock='open']) .odin-explore,
 body:has(#game > .social-window[data-dock='open']) #game .combat-window > :is(.odin-fs-bar, .odin-minimap) { visibility: hidden !important; }
 body:has(.odin-explore:not([hidden])) #game > #chatDockToggle { z-index: 41; }
+/* R4d: a keyboard up on a wide screen (mobile-nav.js sets body.chat-typing on narrow phones only; a phone held sideways is
+   wider): the sheet sits on it and fits the rest of the visual viewport, so the field stays above the keys. */
+@media (min-width: 721px) {
+  #game > .social-window[data-dock='open'][data-kb='up'] {
+    bottom: calc(var(--chat-dock-kb, 0px) + 6px);
+    max-height: calc(var(--chat-dock-view-height, 100dvh) - 12px); /* sideways there is no room to stay below the top bar */
+  }
+}
 
 /* On short layout viewports, remove vertical chrome spacing rather than hide controls or scroll the
    whole dock. Fixed rows keep their content/touch sizes; only the message feed gives up its height. */
@@ -593,6 +601,6 @@ body:has(.odin-explore:not([hidden])) #game > #chatDockToggle { z-index: 41; }
     border-radius: 28px;
   }
   /* The pad stands beside the sheet here (chat-emotes.css), so the sheet keeps its place. */
-  body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: var(--chat-dock-base); max-height: min(60dvh, calc(100dvh - var(--chat-dock-base) - 6px - var(--chat-dock-top, 0px))); }
+  body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: var(--chat-dock-base); max-height: min(60dvh, calc(100dvh - 6px - var(--chat-dock-base) - var(--chat-dock-top, 0px))); }
   html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { bottom: calc(6px + env(safe-area-inset-bottom)); }
 }

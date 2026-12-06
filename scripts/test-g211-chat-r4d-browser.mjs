@@ -8,11 +8,16 @@ import test from 'node:test';
 import {createDashboardFixture} from './lib/dashboard-browser-fixture.mjs';
 
 const VIEWS = {portrait: {width: 390, height: 844}, landscape: {width: 844, height: 390}};
+const KEYBOARD = {portrait: 336, landscape: 170}; // an on-screen keyboard's height, as visualViewport reports it
 const PAGES = ['lobby', 'hunt', 'eye-half', 'eye-full', 'explore', 'fs', 'fs-explore'];
 
 async function openPage(browser, url, view, name) {
   const ctx = await browser.newContext({viewport: VIEWS[view], isMobile: true, hasTouch: true});
   const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    window.__vv = {height: innerHeight, offsetTop: 0};
+    for (const key of ['height', 'offsetTop']) Object.defineProperty(visualViewport, key, {get: () => window.__vv[key]});
+  });
   await page.goto(url, {waitUntil: 'load'});
   await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
   await page.waitForFunction(() => window.ChatEmotes?.picker && document.getElementById('chatDock').dataset.dock);
@@ -70,6 +75,14 @@ for (const view of Object.keys(VIEWS)) test(`R4d open chat is never covered: ${v
       await page.keyboard.type('hi');
       assert.equal(await page.inputValue('#chatInput'), 'hi', `${label}: typing lands in the field`);
       assert.equal(await onTop(page, '#chatInput'), true, `${label}: the field while typing`);
+      // The keyboard comes up: the field sits above it (a phone held sideways too).
+      await page.evaluate(kb => { window.__vv.height = innerHeight - kb; visualViewport.dispatchEvent(new Event('resize')); }, KEYBOARD[view]);
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const field = await page.evaluate(() => document.getElementById('chatInput').getBoundingClientRect().bottom);
+      if (process.env.DBG) console.log('DBG', label, await page.evaluate(() => { const d = document.getElementById('chatDock'); return [d.dataset.kb, getComputedStyle(d).bottom, getComputedStyle(d).getPropertyValue('--chat-dock-kb'), d.getBoundingClientRect().bottom, document.body.className]; }));
+      assert.ok(field <= VIEWS[view].height - KEYBOARD[view] + 1, `${label}: the field above the keyboard (bottom ${field})`);
+      assert.equal(await onTop(page, '#chatInput'), true, `${label}: the field with the keyboard up`);
+      await page.evaluate(() => { window.__vv.height = innerHeight; visualViewport.dispatchEvent(new Event('resize')); });
       for (const sel of ['.odin-explore-zone', '.odin-explore-enter', '.odin-fs-bar', '.odin-minimap'])
         assert.equal(await shown(page, sel), false, `${label}: ${sel} steps aside`);
       // The pad in the keyboard's place: its tabs and the field are reachable.

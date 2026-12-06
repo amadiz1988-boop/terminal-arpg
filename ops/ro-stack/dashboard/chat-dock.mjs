@@ -150,6 +150,7 @@ export function mountChatDock({ doc = document, win = window, storage = win.loca
     const offset = view?.offsetTop ?? 0;
     const lost = Math.max(0, win.innerHeight - height - offset);
     dock.style.setProperty('--chat-dock-kb', `${lost}px`);
+    dock.dataset.kb = lost > 120 ? 'up' : 'off'; // R4d: any width (a phone held sideways too) sits on the keyboard (chat-dock.css)
     // The emote pad (chat-emotes.mjs) takes the keyboard's place at the keyboard's own height (LINE), so switching
     // between them does not move the sheet; until a keyboard has been seen the CSS default holds.
     if (lost > 120) doc.documentElement.style.setProperty('--chat-pad-h', `${Math.round(lost)}px`);
