@@ -70,6 +70,18 @@ export function directLoopbackRequest(request) {
   return !Object.keys(headers).some(name => name.startsWith('cf-') || PROXY_HEADERS.includes(name));
 }
 
+// G8L-211: the player's address behind a local proxy (rate limits, registration gate). Cloudflare tunnel: cf-connecting-ip,
+// trusted only with cf-ray. tw.play relay (Tokyo Caddy over WireGuard to a loopback portproxy): Caddy drops client
+// cf-* headers and appends the real peer as the last X-Forwarded-For hop. Any other peer is its own address.
+export function clientAddress(request) {
+  const peer = String(request.socket?.remoteAddress ?? 'unknown');
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer)) return peer;
+  const headers = request.headers ?? {};
+  const cloudflare = String(headers['cf-connecting-ip'] ?? '').trim();
+  if (cloudflare && headers['cf-ray']) return cloudflare;
+  return String(headers['x-forwarded-for'] ?? '').split(',').pop().trim() || peer;
+}
+
 export function queryCounterResponse(request, counter, localAdmin) {
   if (!directLoopbackRequest(request)) return {status: 404, body: {error: 'not_found'}};
   if (!localAdmin(request)) return {status: 403, body: {error: 'admin_auth_required'}};

@@ -1,5 +1,5 @@
 import { createDiscordOAuth } from './discord-oauth.mjs';
-import { createOAuthAccountAuth, createOAuthRouteHandler } from './oauth-account-auth.mjs';
+import { createHostRoutedOAuthAccountAuth, createOAuthAccountAuth, createOAuthRouteHandler } from './oauth-account-auth.mjs';
 
 export const DISCORD_FLOW_COOKIE = 'gi_discord_flow';
 export const DISCORD_ERRORS = Object.freeze({
@@ -32,17 +32,13 @@ export function createDiscordAccountAuth({
   store, env = process.env, fetchImpl, now = () => Date.now(),
   invalidateSession = () => {}, guildMembershipChecker = null, provisionAccount = null,
 }) {
-  const oauth = createDiscordOAuth({
-    clientId: env.DISCORD_CLIENT_ID,
-    clientSecret: env.DISCORD_CLIENT_SECRET,
-    redirectUri: env.DISCORD_REDIRECT_URI,
-    fetchImpl,
-  });
   const linkRequired = flag(env.DISCORD_LINK_REQUIRED);
   const guildMembershipRequired = flag(env.DISCORD_GUILD_MEMBERSHIP_REQUIRED);
   const guildId = String(env.DISCORD_GUILD_ID ?? '');
-  return createOAuthAccountAuth({
-    provider: 'discord', oauth, store, now, invalidateSession, provisionAccount,
+  return createHostRoutedOAuthAccountAuth((redirectUri) => createOAuthAccountAuth({
+    provider: 'discord', store,
+    oauth: createDiscordOAuth({ clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET, redirectUri, fetchImpl }),
+    now, invalidateSession, provisionAccount,
     requiresAccessCheck: linkRequired || guildMembershipRequired,
     async decorateView(view, account, identity) {
       let guildMember = null;
@@ -56,7 +52,7 @@ export function createDiscordAccountAuth({
       const result = { ...view, linkRequired, guildMembershipRequired };
       return { ...result, accessGate: account ? discordAccessGate({ ...result, guildMember }) : null };
     },
-  });
+  }), env.DISCORD_REDIRECT_URI);
 }
 
 export function createDiscordRouteHandler(options) {
