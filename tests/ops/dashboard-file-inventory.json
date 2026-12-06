@@ -2624,18 +2624,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "world-tree-frame.js",
-    "kind": "前端需要"
-  },
-  {
-    "path": "world-tree-minimap.css",
-    "kind": "前端需要"
-  },
-  {
-    "path": "world-tree-minimap.js",
-    "kind": "前端需要"
-  },
-  {
     "path": "world-tree-portal.css",
     "kind": "前端需要"
   },
@@ -2645,10 +2633,6 @@
   },
   {
     "path": "world-tree-teleport-lock.mjs",
-    "kind": "前端需要"
-  },
-  {
-    "path": "world-tree-v3b.png",
     "kind": "前端需要"
   },
   {

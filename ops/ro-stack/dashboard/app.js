@@ -4857,10 +4857,10 @@ function paintMinimap(now) {
       ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
     else
       ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
-    canvas.dataset.backgroundMode = treeMap ? 'WORLD_TREE_V3B' : background?.mode ?? 'COLLISION_MAP';
+    canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
     canvas.dataset.fallbackReason = background?.reason ?? '';
     canvas.title =
-      treeMap ? '世界樹 V3B 小地圖' : background?.mode === 'RO_ORIGINAL'
+      background?.mode === 'RO_ORIGINAL'
         ? 'RO 原廠彩色小地圖'
         : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
     const projected = (x, y) =>
@@ -4872,11 +4872,6 @@ function paintMinimap(now) {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
-      if (treeMap && size > 2) {
-        ctx.strokeStyle = '#0a1720';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
       ctx.fill();
     };
     const route = Array.isArray(live.route) ? live.route : [];
