@@ -375,8 +375,9 @@ let musicPlaylistKey = null, musicPlaylistIndex = 0;
 function musicAudible() { return Boolean(audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 && masterGain() > 0); }
 // A list's track counts as ended only past this much of its own time: iOS Safari sent 'ended' a moment after each load (12/06 Tokyo log: the
 // World Tree's five tracks 17-19 times each in one minute), and every early one moved the list on at once. shortcut: a list track under 10 s never advances.
-const MUSIC_REAL_END_S = 10, MUSIC_RETRY_MS = [2000, 4000, 8000];
-let musicContext = null, musicFailures = 0, musicRetryTimer = 0;
+// R3 (R92 public-net run: 2, 4, 8 s retries fetched one file 4 times in 5 minutes): one retry per track and stay, a minute later, then rest until the next map.
+const MUSIC_REAL_END_S = 10, MUSIC_RETRY_MS = [60000];
+let musicContext = null, musicFailures = 0, musicRetryTimer = 0, musicResting = false;
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
@@ -3641,18 +3642,29 @@ function unlockAudio(fromUserGesture = false) {
 function musicMapContext() {
   return lastState?.derived?.map;
 }
-// An error, or an early 'ended', waits 2, 4, 8 s and asks for the same track again (as a looped track would go on with itself, BGM.js:47; the list does
-// not move on); after the third the music rests until the next map.
+// An error, or an early 'ended', waits a minute and goes on with the same track from where it stopped (the list does not move on): the same src is loaded
+// again and the position put back (BGM.js:136-144 restores cache.currentTime the same way), so the browser asks from there (Range), not the whole file.
+// A second failure lets the file go and the music rests until the next map: no gesture, push or unmute asks for it again.
 function musicFailed() {
   if (musicRetryTimer) return; // a retry is already waiting (an error and an early 'ended' of one load are one failure)
-  if (musicFailures >= MUSIC_RETRY_MS.length) return;
-  const context = musicContext, delay = MUSIC_RETRY_MS[musicFailures++];
-  musicRetryTimer = setTimeout(() => { musicRetryTimer = 0; currentMusic = null; setMusicContext(context); }, delay); // a new map clears it (setMusicContext)
+  const bgm = $('#bgm');
+  if (musicFailures >= MUSIC_RETRY_MS.length) {
+    musicResting = true; currentMusic = null;
+    bgm.pause(); bgm.removeAttribute('src'); bgm.load();
+    return;
+  }
+  const at = bgm.currentTime, delay = MUSIC_RETRY_MS[musicFailures++];
+  musicRetryTimer = setTimeout(() => { // a new map clears it (setMusicContext)
+    musicRetryTimer = 0;
+    bgm.load(); // muted meanwhile: #bgm has no src, nothing is asked
+    bgm.currentTime = at;
+    unlockAudio();
+  }, delay);
 }
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
   if (typeof context !== 'string' || !context) return; // no map is known yet
-  if (context !== musicContext) { musicContext = context; musicFailures = 0; clearTimeout(musicRetryTimer); musicRetryTimer = 0; }
+  if (context !== musicContext) { musicContext = context; musicFailures = 0; musicResting = false; clearTimeout(musicRetryTimer); musicRetryTimer = 0; }
   const bgm = $('#bgm'), playlist = userMapPlaylist(context);
   const key = playlist && `${lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId}:${context}`;
   if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }
@@ -3672,6 +3684,7 @@ function setMusicContext(context) {
     return;
   }
   if (source === null) return;
+  if (musicResting) return; // the failed track rests until the next map
   if (source === currentMusic) { // BGM.js:99: the same file keeps playing; it loops by the element's own attribute (BGM.js:47)
     if (bgm.paused) unlockAudio();
     return;
