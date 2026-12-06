@@ -152,6 +152,7 @@ page('Q4 map music: each map plays its track of the client table, the same file 
     ['alberta', '/ro/client/bgm/15.mp3', 1, '15.mp3 is in the town-music record (odin-audio-bgm-v1)'],
     ['1@xm_d', '/ro/client/bgm/01-title.mp3', 1, '997.mp3 has no file in any asset record: 01'],
     ['geffen', '/ro/client/bgm/13.mp3', 1, '13.mp3'],
+    ['no_such_map', '/ro/client/bgm/01-title.mp3', 1, 'no row in the client table: 01 (MapRenderer.js:607); g8l_hub was this probe before its list'],
     ['g8l_hub', LIST_FIRST.g8l_hub, 1, 'the user World Tree list (hub-bgm), first track', false],
     ['payon', '/ro/client/bgm/14.mp3', 1, '14.mp3'],
     ['niflxmas', '/ro/client/bgm/14.mp3', 0, 'its row has no .mp3: BGM.play returns, the track stays (BGM.js:96-97)'],
