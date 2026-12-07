@@ -72,7 +72,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     return fbo;
   };
   const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, focusA: [0.5, 0.5], focusB: [0.5, 0.5] };
-  let resident = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [];
+  let resident = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -94,7 +94,10 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     render(g, input, out) {
       let mode = want.strength > 0 ? want.mode : 0;
       if (mode === 2 && (level >= LEVEL.TILT || !depthOf.has(input))) mode = 1; // depth stood down: its focus as a tilt band (want.focusY)
-      if (mode) {
+      // 包 2 暖機 (R16: the first execution stalled one frame 593 ms): the browser compiles a program on its first draw, and the blur's first draw
+      // was the first look's. The first frames after switching on draw every path once (blur, depth, tilt) at strength 0: the picture unchanged.
+      const warming = !mode && warm > 0 ? (warm-- === 2 && depthOf.has(input) ? 2 : 1) : 0;
+      if (mode || warming) {
         const W = g.drawingBufferWidth, H = g.drawingBufferHeight, hw = Math.ceil(W / 2), hh = Math.ceil(H / 2);
         if (!half[0] || half[0].w !== hw || half[0].h !== hh) half = [target(hw, hh, half[0]), target(hw, hh, half[1])];
         g.useProgram(blurP); g.activeTexture(g.TEXTURE0); g.uniform1i(blurP.uniform.uTex, 0); g.viewport(0, 0, hw, hh);
@@ -108,10 +111,11 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
       g.useProgram(compP);
       const u = compP.uniform;
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(u.uSharp, 0);
-      g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, mode ? half[1].tex : input); g.uniform1i(u.uBlur, 1);
-      g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, mode === 2 ? depthOf.get(input) : null); g.uniform1i(u.uDepth, 2);
-      g.uniform1i(u.uMode, mode); g.uniform1f(u.uFocusY, want.focusY); g.uniform1f(u.uBand, want.band); g.uniform1f(u.uFeather, want.feather);
-      g.uniform1f(u.uStrength, want.strength); g.uniform1f(u.uNear, DOF.near); g.uniform1f(u.uFar, DOF.far); g.uniform1f(u.uRange, want.range); g.uniform1f(u.uRack, want.rack);
+      const drawn = mode || warming; // warming: its uniforms below give strength 0 (mode is 0)
+      g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, drawn ? half[1].tex : input); g.uniform1i(u.uBlur, 1);
+      g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, drawn === 2 ? depthOf.get(input) : null); g.uniform1i(u.uDepth, 2);
+      g.uniform1i(u.uMode, drawn); g.uniform1f(u.uFocusY, want.focusY); g.uniform1f(u.uBand, want.band); g.uniform1f(u.uFeather, want.feather);
+      g.uniform1f(u.uStrength, mode ? want.strength : 0); g.uniform1f(u.uNear, DOF.near); g.uniform1f(u.uFar, DOF.far); g.uniform1f(u.uRange, want.range); g.uniform1f(u.uRack, want.rack);
       g.uniform2f(u.uFocusA, ...want.focusA); g.uniform2f(u.uFocusB, ...want.focusB);
       drawQuad(compP);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE0);
@@ -124,7 +128,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   let windowFrom = 0, intervals = [], probe = null;
   return {
     // On while 沉浸模式 is on (resident); off gives Legacy's own path back (no pass, the scene straight to the screen).
-    set(on) { resident = Boolean(on); if (!on) { want.strength = 0; probe = null; } },
+    set(on) { resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } },
     // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up).
     aim(spec) { Object.assign(want, spec); },
     level: () => level,

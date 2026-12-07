@@ -7,6 +7,9 @@
 //   白閃        <= FILM.flashMs on an execution's kill (far under the 3 per second of photosensitivity guidance: executions are >= 4 s apart);
 //   狀聲字      a brush word (assets/fonts/*.woff2, OFL, subset; licences third_party/odin-film-fonts/) that pops and shatters; a run of shots makes it bigger;
 //   斜切黑邊    bars whose inner edge is a slant: wedge (along the shot), parallelogram (the duel's slash; it can slam shut and open), trapezoid;
+//               包 2: iris (four sides; shut closes it to a slit: 天降);
+//   速度線      包 2: lines along the blow across the focus (斜劈、順箭), in place of the radial ones;
+//   衝擊格      包 2: one or two frames of Legacy's picture as a grey negative (impact frame, 斜劈／剪影／逆光), in place of the white flash;
 //   對決半畫面  the screen cut in two on a slant, the hero's face and the foe's (two stills the director shoots in two frames), an energy band
 //               along the cut, both names; it bursts on the kill, or slides away when the kill does not come;
 //   連殺數      the run's count in a corner, from 5.
@@ -60,6 +63,10 @@ export function barPolys(shape, p, { flip = false, shut = 0 } = {}) {
     const t = [0, 1].map(i => top[i] + (meet[i] - top[i]) * shut), b = [0, 1].map(i => bottom[i] + (meet[i] - bottom[i]) * shut);
     return [[[fx(0), -0.02], [fx(1), -0.02], [fx(1), t[1]], [fx(0), t[0]]], [[fx(0), 1.02], [fx(1), 1.02], [fx(1), b[1]], [fx(0), b[0]]]];
   }
+  if (shape === 'iris') { // 包 2: a frame on all four sides; shut narrows the window to a slit through the middle (y 0.45 .. 0.55, x 0.2 .. 0.8)
+    const t = 0.1 * e + (0.45 - 0.1 * e) * shut, b = 1 - t, l = 0.05 * e + (0.2 - 0.05 * e) * shut, r = 1 - l;
+    return [[[0, -0.02], [1, -0.02], [1, t], [0, t]], [[0, 1.02], [1, 1.02], [1, b], [0, b]], [[-0.02, t], [l, t], [l, b], [-0.02, b]], [[1.02, t], [r, t], [r, b], [1.02, b]]];
+  }
   return [[[0, -0.02], [1, -0.02], [1, 0.13 * e], [0, 0.13 * e]], [[0, 1.02], [1, 1.02], [1, 1 - 0.1 * e], [0, 1 - 0.1 * e]], [[0, 0], [0.09 * e, 0], [0, 1]], [[1, 0], [1 - 0.09 * e, 0], [1, 1]]]; // trap: a window narrower at the top
 }
 
@@ -94,7 +101,7 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
   const px = v => v * (H / 844); // design units: a 390 x 844 portrait
   const busy = () => flashes.length || traces.length || shells.length || booms.length || bursts.length || words.length || sparks.length || bars || split || hold || now() < flashAt + FILM.flashMs || now() < count.at + FILM.countMs || kick0 > 0.05;
 
-  function lines(at, ms, n = 64, alpha = 1, big = false) { bursts.push({ x: at[0], y: at[1], from: now(), ms, n, alpha, big, seed: Math.floor(random() * 1e9) }); if (bursts.length > 8) bursts.shift(); }
+  function lines(at, ms, n = 64, alpha = 1, big = false, dir = null) { bursts.push({ x: at[0], y: at[1], from: now(), ms, n, alpha, big, dir, seed: Math.floor(random() * 1e9) }); if (bursts.length > 8) bursts.shift(); }
   function word(text, at, kind, scale = 1) {
     sizeLayer(); // the first mark may come before the layer has drawn (and sized) once
     const across = Math.max(1, [...text].length * (/^[ -~]+$/.test(text) ? 0.55 : 0.9)); // a word of more than one glyph is wider than tall
@@ -171,6 +178,7 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     for (let i = bursts.length - 1; i >= 0; i--) {
       const b = bursts[i], t = (now() - b.from) / b.ms;
       if (t >= 1) { bursts.splice(i, 1); continue; }
+      if (b.dir !== null) { drawStreak(b, t, diag); continue; }
       const r = rng(b.seed), inner = Math.min(W, H) * (b.big ? 0.22 : 0.08) * (1 + (b.big ? -0.15 : 0.6) * ease(t));
       ctx.globalAlpha = (1 - t * t) * (b.alpha ?? 1);
       for (let k = 0; k < b.n; k++) {
@@ -182,6 +190,17 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
       }
     }
     ctx.globalAlpha = 1;
+  }
+  // 包 2 速度線 along the blow: long thin wedges parallel to dir, through a band around the focus, swept on in the first third, then fading.
+  function drawStreak(b, t, diag) {
+    const r = rng(b.seed), c = Math.cos(b.dir), s = Math.sin(b.dir), band = Math.min(W, H) * 0.32, sweep = Math.min(1, t * 3);
+    ctx.globalAlpha = 1 - t * t;
+    for (let k = 0; k < b.n; k++) {
+      const off = (r() - 0.5) * 2 * band, along = (r() - 0.5) * diag * 0.5, len = diag * (0.25 + r() * 0.45) * sweep, width = px(1 + r() * 4);
+      const x = b.x - s * off + c * along, y = b.y + c * off + s * along;
+      ctx.fillStyle = r() < 0.45 ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.92)';
+      ctx.beginPath(); ctx.moveTo(x - c * len / 2, y - s * len / 2); ctx.lineTo(x + c * len / 2 - s * width, y + s * len / 2 + c * width); ctx.lineTo(x + c * len / 2 + s * width, y + s * len / 2 - c * width); ctx.closePath(); ctx.fill();
+    }
   }
   function drawBars() {
     if (!bars || fx.bars <= 0.002) return;
@@ -335,11 +354,12 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     // A gunner's plain shot: gun one of GUNS, from / to the muzzle and the mark on the screen (px), div the rounds of the blow (sight act.div).
     shot(gun, from, to, div = 1, combo = 0, spoken = true) { if (on && from && to) fire(gun, from, to, div, combo, spoken); },
     // A kill (or a critical): big = an execution's kill (big lines, the flash), lines = the long take's small lines (by the density).
-    hit(kind, at, text, { combo = 0, big = false, lines: small = false } = {}) {
+    // 包 2: streak (an angle on the screen, radians): the big lines run along it; flash false: no white flash (an impact frame stands in for it).
+    hit(kind, at, text, { combo = 0, big = false, lines: small = false, streak = null, flash = true } = {}) {
       if (!on || !at) return;
       const more = 1 + 0.05 * Math.min(COMBO.cap, combo);
-      if (!reduced()) { if (big) lines(at, FILM.linesBigMs, 80, 1, true); else if (small) lines(at, FILM.linesSmallMs, 22, 0.9); }
-      if (big) flashAt = now();
+      if (!reduced()) { if (big) lines(at, FILM.linesBigMs, streak === null ? 80 : 46, 1, true, streak); else if (small) lines(at, FILM.linesSmallMs, 22, 0.9); }
+      if (big && flash) flashAt = now();
       if (text) word(text, at, kind, more * (big ? 1.15 : 1));
       note(`${kind}${big ? ' big' : small ? ' lines' : ''} ${text ?? ''} combo ${combo}`);
     },
@@ -354,6 +374,27 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     shut(value) { if (bars) { tween(fx, { shut: value ? 1 : 0, duration: value ? FILM.shutMs : FILM.reopenMs, ease: value ? 'inQuad' : 'outQuad' }); note(value ? 'bars shut' : 'bars open'); } },
     // The frame now on Legacy's canvas is kept and laid over the next n frames (the director's stills are shot under it).
     hold(n = 2) { sizeLayer(); held.x.clearRect(0, 0, W, H); held.x.drawImage(source, 0, 0); hold = n; },
+    // 包 2 衝擊格: the frame now on Legacy's canvas, as a grey negative (difference with white, then the saturation of grey: blend modes every
+    // browser's 2D canvas has, no filter), laid over the next n frames. Not with reduced motion.
+    impact(n = 2) {
+      if (!on || reduced()) return;
+      this.hold(n);
+      const x = held.x;
+      x.globalCompositeOperation = 'difference'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = 'source-over';
+      note('impact');
+    },
+    // 包 2 暖機: the first execution must not stall (R16: one 593 ms frame). The paths it first takes are taken once when the layer is switched on:
+    // a read of Legacy's canvas into a layer, the blend modes, a word in the brush face (its glyphs rasterised), a gradient. Nothing is shown.
+    warm() {
+      sizeLayer();
+      const x = held.x;
+      x.drawImage(source, 0, 0, 1, 1);
+      x.globalCompositeOperation = 'difference'; x.fillRect(0, 0, 1, 1); x.globalCompositeOperation = 'saturation'; x.fillRect(0, 0, 1, 1); x.globalCompositeOperation = 'source-over';
+      word(Object.values(WORDS).map(w => w.crit + w.kill).join('') + Object.values(GUNS).map(g => g.words.shot).join(''), [W / 2, H / 2], 'kill');
+      words.length = 0; x.clearRect(0, 0, W, H);
+    },
     // A still the director shot (slot 0 the foe's face, 1 the hero's), right after the frame it was drawn in. subject { at, tall } on the screen.
     // The last one starts the split; slant: the cut's tilt (part of the height, + the left side lower), from the shot's direction on the screen.
     snap(slot, last, subject, name, slant = 0.08) {

@@ -101,8 +101,11 @@ function day(mod, shape, style) {
   assert.deepEqual([camera.position[0], camera.position[1], camera.angle[0], camera.angle[1], camera.zoom], [-160, -40, 230, camera.angleFinal[1], 140], 'the cut lands whole: Legacy has nothing left to ease');
   for (let i = 0; i < 3; i++) { // 連續瞬移: the same still frame again, only the place changes under it
     w.run(1000); w.teleport(50 + i * 30, 90); w.run(FRAME); // inside the relocate shot's hold (R7: 1250 ms)
-    assert.deepEqual([w.d().shot, camera.position[0], camera.angleFinal[0], camera.zoomFinal, turn(bearing, camera.angleFinal[1]) < 0.01], ['relocate', -(50 + i * 30), 230, 140, true]);
+    if (i === 0) assert.deepEqual([w.d().shot, camera.position[0], camera.angleFinal[0], camera.zoomFinal, turn(bearing, camera.angleFinal[1]) < 0.01], ['relocate', -(50 + i * 30), 230, 140, true]);
+    else assert.deepEqual([w.d().fast, /^hop-/.test(w.d().shot), camera.position[0]], [true, true, -(50 + i * 30)], '包 2: the third wing in 10 s is 連殺 for every kit');
   }
+  w.run(10000); w.teleport(140, 90); w.run(FRAME); // the burst is over: a wing is a relocate again, on the hop's bearing
+  assert.deepEqual([w.d().fast, w.d().shot, camera.angleFinal[0], camera.zoomFinal], [false, 'relocate', 230, 140]);
   w.run(2600);
   assert.equal(w.d().shot, w.d().style === 'nature' ? 'far' : 'wide', 'after the relocate shot\'s hold the patrol has the screen');
   w.run(1400);

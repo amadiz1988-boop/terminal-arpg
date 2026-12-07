@@ -42,3 +42,15 @@ void test('odin-film: the bars cover the edges only; none at p 0; flip mirrors; 
   assert.ok(Math.abs(closed[0][3][1] - closed[1][3][1]) < 1e-9 && Math.abs(closed[0][2][1] - closed[1][2][1]) < 1e-9, 'shut: the two edges on one line');
   assert.notEqual(closed[0][3][1], closed[0][2][1], 'a slanted line');
 });
+
+// 包 2 天降: the iris — four bars, the middle clear when open; shut closes it to a slit through the middle (y 0.45..0.55, x 0.2..0.8), never all dark.
+void test('odin-film 包 2: the iris frames all four sides, clear in the middle; shut narrows it to a slit, never shut tight', () => {
+  const open = barPolys('iris', 1), none = barPolys('iris', 0);
+  assert.equal(open.length, 4);
+  const [top, bottom, left, right] = open, inner = poly => poly.map(([x, y]) => [x, y]);
+  assert.ok(Math.max(...inner(top).map(([, y]) => y)) <= 0.22 && Math.min(...inner(bottom).map(([, y]) => y)) >= 0.78, 'open: top and bottom at the edges');
+  assert.ok(Math.max(...inner(left).map(([x]) => x)) <= 0.1 && Math.min(...inner(right).map(([x]) => x)) >= 0.9, 'open: the sides at the edges');
+  assert.ok(Math.max(...none[0].map(([, y]) => y)) <= 0 && Math.max(...none[2].map(([x]) => x)) <= 0, 'p 0: nothing in');
+  const [t, b, l, r] = barPolys('iris', 1, { shut: 1 });
+  assert.deepEqual([Math.max(...t.map(([, y]) => y)), Math.min(...b.map(([, y]) => y)), Math.max(...l.map(([x]) => x)), Math.min(...r.map(([x]) => x))].map(v => +v.toFixed(6)), [0.45, 0.55, 0.2, 0.8], 'shut: a slit');
+});

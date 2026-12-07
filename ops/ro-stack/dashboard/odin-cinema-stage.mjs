@@ -22,10 +22,10 @@ import { createFilm, WORDS, GUNS } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
 // The gun's type (WeaponType.js:29-33, DBManager.js:2374-2396), the overlay's GUNS key; null: not a gun. kit: the hero's weapon as Legacy types it
-// (DBManager.js:2322 getWeaponType, :2845 isBow).
+// (DBManager.js:2322 getWeaponType, :2845 isBow); 包 2: a rod or a staff (WeaponType.js:21 ROD, :34 TWOHANDROD) is a caster's (magic).
 const GUN_NAMES = { [WeaponType.GUN_HANDGUN]: 'handgun', [WeaponType.GUN_RIFLE]: 'rifle', [WeaponType.GUN_GATLING]: 'gatling', [WeaponType.GUN_SHOTGUN]: 'shotgun', [WeaponType.GUN_GRANADE]: 'grenade' };
 const gunOf = () => GUN_NAMES[DB.getWeaponType(Session.Entity?.weapon, true)] ?? null;
-export const kitOf = () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : 'melee'; };
+export const kitOf = () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : type === WeaponType.ROD || type === WeaponType.TWOHANDROD ? 'magic' : 'melee'; };
 const stored = (key, fallback) => { try { return globalThis.localStorage?.getItem(key) ?? fallback; } catch { return fallback; } };
 export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
@@ -60,11 +60,16 @@ export function installCinema({ director, lens, selfName }) {
     return cw > 0 ? [(cx / cw * 0.5 + 0.5) * Renderer.canvas.width, (0.5 - cy / cw * 0.5) * Renderer.canvas.height] : null;
   }
   const uv = (entity, lift) => { const at = place(entity, lift); return at ? [at[0] / Renderer.canvas.width, 1 - at[1] / Renderer.canvas.height] : null; };
-  let snapNext = null, holdNext = 0;
+  let snapNext = null, holdNext = 0, impactNext = 0;
   function comic(kind, data) {
     const at = (id, lift = 0.6) => place(who(id), lift), gun = gunOf();
     if (kind === 'shot') { if (gun) film.shot(gun, place(Session.Entity, 1.1), at(data.id), data.div, data.combo, !data.crit); }
-    else if (kind === 'crit' || kind === 'kill') film.hit(kind, at(data.id), gun ? GUNS[gun].words[kind] : WORDS[kitOf()]?.[kind], data);
+    else if (kind === 'kill' && data.look) { // 包 2: an execution's kill as its kind looks (odin-immersive EXEC_LOOK): lines along the blow, a negative frame
+      const foe = at(data.id), self = place(Session.Entity, 1), impact = data.look.includes('impact');
+      const streak = data.look.includes('streak') && foe && self ? Math.atan2(foe[1] - self[1], foe[0] - self[0]) : null;
+      film.hit(kind, foe, gun ? GUNS[gun].words.kill : WORDS[kitOf()]?.kill, { ...data, streak, flash: !impact });
+      if (impact) impactNext = 2;
+    } else if (kind === 'crit' || kind === 'kill') film.hit(kind, at(data.id), gun ? GUNS[gun].words[kind] : WORDS[kitOf()]?.[kind], data);
     else if (kind === 'count') film.count(data.n);
     else if (kind === 'bars') { const a = place(Session.Entity, 1), b = at(data.foe); film.bars(data.shape, { flip: Boolean(a && b && b[0] < a[0]) }); }
     else if (kind === 'barsOut') film.barsOut();
@@ -80,6 +85,7 @@ export function installCinema({ director, lens, selfName }) {
   Renderer._render = function (time) {
     try { return legacyRender.call(this, time); } finally {
       if (holdNext) { film.hold(holdNext); holdNext = 0; }
+      if (impactNext) { film.impact(impactNext); impactNext = 0; }
       if (snapNext) { const { slot, last, id, slant } = snapNext, entity = who(id); snapNext = null; film.snap(slot, last, subject(entity), nameOf(entity), slant); }
       film.frame();
     }
@@ -138,6 +144,7 @@ export function installCinema({ director, lens, selfName }) {
     frame: tick => { if (director().on()) optics(tick); },
     set(on) {
       film.set(on);
+      if (on) film.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)
       if (on && !dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode });
       dof?.set(on); lastFrameTick = 0;
       if (on && dof && wantProbe() && !probeCard) dof.probe(Renderer.tick);
