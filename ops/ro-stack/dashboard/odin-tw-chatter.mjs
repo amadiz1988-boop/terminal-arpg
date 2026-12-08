@@ -1,0 +1,117 @@
+// G8L-211 TW NPC chatter (user 12/06 R4): the TalesWeaver NPCs (class 19000-19998, scripts/lib/odin-rbl-tw.mjs; Native TW_*) now and then show one of
+// Legacy's own head emotions (emotion.spr, the attachment onEntityEmotion adds: Engine/MapEngine/Entity.js:535-546). The emotion is a local 'emo'
+// sight event through the eye's feed (odin-rbl-feed ROUTES.emo -> EMOTION), never the server: rAthena's NPC emotion is clif_emotion, an area broadcast
+// per NPC (script `emotion`), and 290 NPCs doing that on a timer would load the world tree. Pure picture: random, rare, at most CHATTER.max at a time,
+// only near the hero, only on TW NPCs. A neighbour (within CHATTER.near) answers within CHATTER.reply, so a group takes turns.
+// It also staggers the idle loop: setAction gives every entity animation.tick = now (Renderer/Entity/EntityAction.js:134) and an idle loop's frame is
+// (now - tick) / delay (Renderer/Entity/EntityRender.js:805, :1031-1035), so a group that enters sight at once would loop in step.
+// No timer of its own and no import: frame(now) runs in Legacy's Renderer frame (odin-rbl-stage minimapFrame).
+// R6 (user 12/08, after phones ran out of memory): each TW NPC stands (ACT action 0) and has at most one feature action (ACT action 1, tw2ro_slim.py;
+// Legacy's NPC WALK slot, EntityAction.js:244-250, unused since they never walk). The NPC whose emotion turn it is plays it once and Legacy's own
+// animation.next puts it back to standing (EntityRender.js:1047-1048), on the same beat as the emotion, no timer. An NPC with no feature has one ACT
+// action, so action 1 wraps to standing (EntityRender.js:796-800 index modulo).
+// Memory: Legacy keeps a sprite and its GL textures until MemoryManager.clean finds it unused for 30 s (MemoryManager.js:113-129), so a walk past many
+// TW NPCs piled them up. release(job) is called once no entity of that look is left in Legacy's list (after the fade, EntityManager.js:477-494), and the
+// stage frees it with Legacy's own MemoryManager.remove (deleteTexture). createTwGate lets the TW NPCs in one at a time (below).
+export const TW_FIRST = 19000, TW_LAST = 19998;
+export const CHATTER = Object.freeze({ max: 3, gap: 600, show: 3000, every: [8000, 25000], reply: [3000, 6000], near: 4, view: 10, phase: 30000, check: 250 });
+// Emotion types (Legacy DB/Emotions.js): in a group ! ? ♪ aha ... thx heh hmm gg ok; alone ♪ ... hmm aha.
+export const TALK = Object.freeze([0, 1, 2, 5, 9, 15, 18, 20, 29, 33]);
+export const ALONE = Object.freeze([2, 9, 20, 5]);
+export const TW_CAP = 24; // the most TW NPCs seen at once anywhere on the world tree is 23 (r5 placement, AREA_SIZE 14): a safety net, not a cut
+export const TW_ADMIT_GAP = 300; // ms between two TW NPCs let into Legacy (createTwGate admit)
+const feature = () => ({ action: 1, frame: 0, repeat: false, play: true, next: { action: 0, frame: 0, repeat: true, play: true } });
+
+export const isTw = entity => Number.isInteger(entity?.job) && entity.job >= TW_FIRST && entity.job <= TW_LAST;
+const cells = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+
+// each(callback): Legacy's EntityManager.forEach; hero(): Session.Entity; emit(event): the feed; release(job): free that look; rand: [0, 1).
+export function createTwChatter({ each, hero, emit, release = () => {}, rand = Math.random }) {
+  const next = new Map(); // GID -> the tick its next emotion is due
+  const shows = []; // end ticks of the emotions still up, oldest first
+  const looks = new Set(); // TW jobs some entity in Legacy's list wore at the last check
+  let last = -Infinity, checked = -Infinity;
+  const within = ([a, b]) => a + rand() * (b - a);
+  const one = list => list[Math.floor(rand() * list.length)];
+  return {
+    frame(now) {
+      if (now - checked < CHATTER.check) return null;
+      checked = now;
+      const at = hero()?.position;
+      const seen = new Set(), worn = new Set(), near = [];
+      each(entity => {
+        if (!isTw(entity)) return;
+        seen.add(entity.GID);
+        worn.add(entity.job);
+        if (!next.has(entity.GID)) {
+          next.set(entity.GID, now + within(CHATTER.every));
+          if (entity.animation) entity.animation.tick -= Math.floor(rand() * CHATTER.phase);
+        }
+        if (at && entity.position && cells(entity.position, at) <= CHATTER.view) near.push(entity);
+      });
+      for (const gid of next.keys()) if (!seen.has(gid)) next.delete(gid);
+      for (const job of looks) if (!worn.has(job)) { looks.delete(job); release(job); }
+      for (const job of worn) looks.add(job);
+      while (shows.length && shows[0] <= now) shows.shift();
+      if (shows.length >= CHATTER.max || now - last < CHATTER.gap) return null;
+      const due = near.filter(entity => next.get(entity.GID) <= now);
+      if (!due.length) return null;
+      const speaker = one(due);
+      const mates = near.filter(entity => entity !== speaker && cells(entity.position, speaker.position) <= CHATTER.near);
+      const event = { e: 'emo', id: speaker.GID, emo: one(mates.length ? TALK : ALONE) };
+      next.set(speaker.GID, now + within(CHATTER.every));
+      if (mates.length) {
+        const mate = one(mates);
+        next.set(mate.GID, Math.min(next.get(mate.GID), now + within(CHATTER.reply)));
+      }
+      speaker.setAction?.(feature());
+      shows.push(now + CHATTER.show);
+      last = now;
+      emit(event);
+      return event;
+    },
+  };
+}
+
+// Sight events (docs/g211/sight-contract.md) on their way into Legacy. R6 (user 12/08, the iPhone reloaded twice after fetching 107 TW sprites in a
+// minute): a TW NPC's entry waits here and is let in by admit(now), called in Legacy's Renderer frame (odin-rbl-stage minimapFrame, no timer of its
+// own): one at most every TW_ADMIT_GAP ms, nearest to the hero first, and at most TW_CAP in Legacy at once. So its sprite is fetched and decoded only
+// once it is let in, one at a time, never as a burst of a whole group. What concerns a waiting NPC is dropped (its leaving forgets it).
+// pass(event) / admit(now) -> the events to hand to Legacy, in order.
+export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP }) {
+  const shown = new Set(), held = new Map();
+  let lastIn = -Infinity;
+  const nearest = () => {
+    const at = hero()?.position;
+    let best = null, far = Infinity;
+    for (const event of held.values()) {
+      const d = at ? cells([event.x, event.y], at) : 0;
+      if (d < far) { best = event; far = d; }
+    }
+    return best;
+  };
+  return {
+    pass(event) {
+      if (event?.e === 'in' && event.kd === 'npc' && isTw({ job: event.cls })) {
+        if (shown.has(event.id)) return [event];
+        held.set(event.id, event);
+        return [];
+      }
+      if (held.has(event?.id)) {
+        if (event.e === 'out') held.delete(event.id);
+        return [];
+      }
+      if (event?.e === 'out') shown.delete(event.id);
+      return [event];
+    },
+    admit(now) {
+      if (!held.size || shown.size >= cap || now - lastIn < gap) return [];
+      const next = nearest();
+      held.delete(next.id);
+      shown.add(next.id);
+      lastIn = now;
+      return [next];
+    },
+    counts: () => ({ shown: shown.size, held: held.size }),
+  };
+}

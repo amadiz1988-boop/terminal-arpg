@@ -40,12 +40,14 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive, eyeProjection } from './odin-immersive.mjs';
+import { createTwChatter, createTwGate } from './odin-tw-chatter.mjs';
 import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
 import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js';
 import ItemTable from './vendor/rbl/DB/Items/ItemTable.js';
+import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
 import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapon.js';
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
@@ -145,7 +147,7 @@ function stateLook(look, job) {
 // items: iteminfo AddItem rows by item id, [unidentified name, unidentified resource, identified name, identified resource] (G8L-211 H3, the ground
 // items ItemObject.add draws: DB.getItemInfo / getItemPath); msg: msgstringtable rows by id (183, the ground item's name "%s: %d ea").
 let tablesSet = false;
-export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {} } = {}) {
+export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {}, npc = {} } = {}) {
   if (tablesSet) return;
   tablesSet = true;
   // G8L-211 A4: HatEffectInfo (hateffectinfo.lub, DBManager.js:6775-6915 loadHatEffectInfo) is filled by DB.init, which the stage does not run; its rows
@@ -153,6 +155,7 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   DB.getHatResource = id => Object.hasOwn(hatEffects, id) ? hatEffects[id] : null;
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
+  Object.assign(MonsterTable, npc); // G8L-211 TW NPC looks: npcidentity rows DB.init merges (DBManager.js:669-697), so getBodyPath names data/sprite/npc/<row> (:1490-1491)
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
   // G8L-211 H3: what AddItem puts in (DBManager.js:5911-5931, names already decoded by the generator) and loadTable's `_` to space (:909, :938).
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
@@ -279,8 +282,7 @@ function dressHero(entity, tuple) {
 
 let booted = false, loadFailed = null;
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
-let marked = null;
-let aimed = () => null; // R22: 沉浸模式's foe in hand (the latest stage's director: aimed below), its cell marked after the ground
+let marked = null, aimed = () => null; // R22 第 7 點 (也不知道角色在打什麼怪): 沉浸模式's foe in hand (aimed below) gets Legacy's hover cell mark (MapRenderer.js:338-358)
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
 // screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
 // the stage leaves Legacy's map and the eye shows 地圖準備中 (R3: a necessary departure, it must not cover the page). A load replaced since (setMap / cancelLoad bump _loadId) says nothing
@@ -382,9 +384,7 @@ function boot(aliases) {
   const ground = Ground.render;
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
-    // R22 第 7 點 (也不知道角色在打什麼怪): the director's foe in hand (target) gets Legacy's own hover cell mark (MapRenderer.js:338-358), no words.
-    const id = aimed(), foe = id === null ? null : EntityManager.get(id)?.position;
-    if (foe) GridSelector.render(gl, modelView, projection, fog, Math.round(foe[0]), Math.round(foe[1]));
+    const id = aimed(), foe = id === null ? null : EntityManager.get(id)?.position; if (foe) GridSelector.render(gl, modelView, projection, fog, Math.round(foe[0]), Math.round(foe[1]));
   };
   booted = true;
 }
@@ -424,17 +424,17 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap), panel: () => fitted, // R22: the eye's projection (eyeProjection)
     kit: kitOf, reduced: reducedMotion,
     // R7 鎖定: the nearest monster to a cell, over Legacy's own entity list (EntityManager.js:85 forEach; Entity.TYPE_MOB Entity.js:111), a dying one
-    // left out as Legacy's own attack paths do (Engine/MapEngine/Entity.js:1431 ACTION.DIE).
-    // R22: min cells at least and the ids in except left out (the next prey: a monster no one fights, 4-10 cells off).
+    // left out as Legacy's own attack paths do (Engine/MapEngine/Entity.js:1431 ACTION.DIE). R22: min cells at least and the ids in except left out (the next prey: a monster no one fights, 4-10 cells off).
     mobNear: (x, y, cells, min = 0, except = null) => {
       let best = null, far = cells;
       EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && !except?.has(e.GID) ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far && d >= min) { best = e.GID; far = d; } });
       return best;
-    }, ...cinema.hooks });
-  aimed = () => immersive.target();
+    }, ...cinema.hooks }); aimed = () => immersive.target();
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => ['.spr', '.act'].forEach(ext => MemoryManager.remove(Renderer.getContext(), DB.getBodyPath(job, 0) + ext)) }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
     cinema.frame(tick);
+    chatter.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
@@ -623,20 +623,20 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       feed?.close();
       awaited = true;
       const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
-      let failed = null;
+      let failed = null, gate = createTwGate({ hero: () => Session.Entity }); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once
       const fail = error => {
         failed = error;
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const apply = event => { Session.serverTick = event.at; immersive.event(event, Renderer.tick); return packets.feed(event); };
+      const apply = event => { Session.serverTick = event.at; immersive.event(event, Renderer.tick); const out = gate.pass(event); return out.length ? out.map(one => packets.feed(one)).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
         // instead) and never reaches the lane.
         feed(event, frame) {
           if (own !== feed || failed) return false;
           try {
-            if (event === undefined) { enter(frame); return false; }
+            if (event === undefined) { gate = createTwGate({ hero: () => Session.Entity }); enter(frame); return false; }
             if (map === null || parked) return false; // a kept or primed map is not this session's scene until a base enters it
             if (queue) { queue.push(event); return true; }
             return apply(event);
@@ -652,7 +652,9 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
           drain = () => {};
           leave(true);
         },
-        diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics() }),
+        diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts() }),
+        local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
+        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, // in minimapFrame
       };
       // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
       drain = () => {
@@ -772,9 +774,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 12/06 user: the turn lives in full screen only; leaving it (odin-fullscreen.mjs set, every way out) puts the view back as a map entry does
     // (Camera.init, Camera.js:267-303: angle, height and zoom from the start; the stage's onLoad calls the same). 2nd package's pinch zoom resets here too.
     cameraReset() {
-      // R22 第 8 點 (still dark until a reload): every way out ends 沉浸模式 whole (the overlay, the depth of field, the lens), not the director alone.
-      this.immersive(false);
-      this.cameraLook(null);
+      this.immersive(false); this.cameraLook(null); // R22 第 8 點 (still dark until a reload): every way out ends 沉浸模式 whole (overlay, depth of field, lens)
       if (zoomHome) { Object.assign(CameraPreferences, zoomHome); CameraPreferences.save(); } // Camera.init reads it (Camera.js:299-303)
       if (Camera.target) Camera.init(); // no map yet: nothing turned
     },
