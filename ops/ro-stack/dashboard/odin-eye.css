@@ -94,6 +94,11 @@
 #game .combat-window > .odin-eye-veil {
   background: #000 !important;
 }
+/* 沉浸模式的漫畫疊層（odin-film.mjs 的 canvas.odin-film）也是直屬子元素：第一個特效出來才掛上、之後一直在，吃到 62% 玻璃就整片壓暗
+   （狩獵中暗 25～52%，g211-odin-cinema R23）。疊層本身透明，只畫自己的特效。 */
+#game .combat-window > .odin-film {
+  background: transparent !important;
+}
 #log .odin-eye-taken {
   color: transparent;
   text-shadow: none;
