@@ -152,6 +152,7 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
     view.failureCounted=false;view.previewMount=null;view.restoring=restoring;
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
+    globalThis.roWorldTreeAhead?.(); // G8L-211 R7: off the World Tree this is a trip into it: its NPCs load behind the film (app.js)
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
       {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal});};
   active.run=run;

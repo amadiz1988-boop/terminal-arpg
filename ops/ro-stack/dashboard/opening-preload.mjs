@@ -5,7 +5,9 @@
 // here that download is moved to the time the player looks at the logo and the dashboard. g8land-hub public/splash.js:43-44, :61-67 feeds its
 // logo's seat bar from the real preload progress (public/core.js:492); this is the same bar with bytes for the measure, and a percentage.
 const RBL = '/ro/client/rbl/';
-export const BUDGET_BYTES = 25 * 1024 * 1024; // the whole list; what does not fit is left to load when it is used
+// the whole list; what does not fit is left to load when it is used. R7 (user 12/08 19:45, every NPC of the World Tree at the logo): 25 -> 50 MB,
+// the hub's NPCs are 22 MB (290 TW looks + 6, odin-hub-npcs.mjs) beside its map files, bake and films.
+export const BUDGET_BYTES = 50 * 1024 * 1024;
 const LANES = 2; // files fetched at a time, never more: measured, more than two take the line from the lobby's own first requests when the player enters at once
 // R5 (12/06): Legacy's own requests come first (R82: six urgent lanes beside Legacy's own six, MapLoader.js:37, made the bridge slower). While Legacy
 // loads a map (busy()) no file is started; one under way finishes. The browser's HTTP/1.1 limit is 6 connections a host and the page's push stream
@@ -42,11 +44,21 @@ export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEn
   return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
 
+// ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
+// .act then .spr as Legacy's EntityView asks them (Renderer/Entity/EntityView.js:387-388), by the URL its FileManager builds (the names are ASCII).
+// Listed in the logo's run only (a player who can enter, ①), whatever map the character is on: every player comes back to the World Tree (user 12/08
+// 19:40). A trip there does not list them: the ones in sight are Legacy's own, downloaded and decoded behind the trip (odin-rbl-stage prime), and the
+// trip's run stops the logo's, so nothing of the rest is still downloading when the player arrives.
+export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
+  const { HUB_NPCS } = await module();
+  return HUB_NPCS.npcs.flatMap(([, , , path, spr, act]) => [{ url: `${RBL}${path}.act`, bytes: act }, { url: `${RBL}${path}.spr`, bytes: spr }]);
+}
+
 // The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobbyMedia above; a player
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
-// its three files and ground textures, each with its size) ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
+// its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, npcs = npcMedia, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
@@ -57,6 +69,7 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
     const listed = response.ok ? await response.json() : null;
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
+  if (entered && npcs) try { for (const item of await npcs()) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }
   if (map && bake) try { for (const item of await bake(map, { fetch })) add(item.url, item.bytes, 'bake'); } catch { /* no bake deployed: the stage draws Legacy's own light */ }
   if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }
   return items;
@@ -73,7 +86,7 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
-  let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, lobbyDone = false, held = () => false;
+  let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, rush = null, lobbyDone = false, held = () => false;
   async function pull(item, mine, signal) {
     let got = 0;
     try {
@@ -91,10 +104,11 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
     mine.total -= item.bytes - got; // what did not come is no longer owed: the share moves up, never down
   }
   const pause = () => new Promise(resolve => setTimeout(resolve, YIELD_MS));
-  async function start(map) {
+  async function start(map, urgent = false) {
     run?.abort();
     wanted = running = map;
-    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone;
+    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && !urgent; // R7: an urgent run (eye, trip) is the map only; the rest waits for an idle run
+    if (urgent) rush = mine;
     try {
       await loaded();
       const listed = await list({ map, lobby: withLobby ? undefined : null, fetch }), unseen = listed.filter(item => !fetched.has(item.url));
@@ -116,11 +130,12 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   // The map to hold in the cache (null: none known). The same map again does nothing; another map stops the run under way (one at a time).
   // urgent: the player has just opened the eye, so not at an idle moment but now.
   function map(name = null, urgent = false) {
-    if (saveData() || name === running) return;
-    if (urgent || now()) { void start(name); return; }
+    if (saveData()) return;
+    if (name === running) { wanted = name; return; } // R7: also calls off an idle run asked for meanwhile (a trip's last push from the old map)
+    if (urgent || now()) { void start(name, urgent); return; }
     if (name === wanted) return; // already waiting for its idle moment
     wanted = name;
-    idle(() => { if (wanted === name && running !== name) void start(name); });
+    idle(() => { if (wanted === name && running !== name && rush?.done !== false) void start(name); }); // R7: never over an urgent run under way
   }
   return {
     map,
