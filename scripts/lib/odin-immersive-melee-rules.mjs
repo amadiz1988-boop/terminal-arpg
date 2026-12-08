@@ -163,6 +163,14 @@ export const MELEE_RULES = [
     assert.deepEqual([w.d().fast, w.d().hop], [false, null], '15 s without a kill: the styles');
     for (let i = 0; i < 4; i++) monster(w);
     assert.equal(w.d().fast, true, 'the rhythm back: 連殺 again');
+    // R22: a quit with an insert on (the foe's shoulder in a long fight that kills nothing) is drawn in its frame: world()'s Legacy bounds hold
+    let met = false;
+    for (let rest = 0; rest < 15000 && !met; rest += 500) {
+      const s = swordsman(mod); for (let i = 0; i < 5; i++) monster(s);
+      const after = s.after; s.after = (d, d0) => { after(d, d0); if (d0.fast && !d.fast && d0.insert) met = true; };
+      s.run(rest); monster(s, { walk: 16, blows: 40, dies: false });
+    }
+    assert.ok(met, 'nonvacuous: a quit with an insert on');
     for (const kit of ['magic', 'gun']) {
       const o = combo(mod, { kit, density: 'mid' }); o.start();
       for (let i = 0; i < 8; i++) monster(o);
