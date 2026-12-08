@@ -12,7 +12,7 @@
 // action, so action 1 wraps to standing (EntityRender.js:796-800 index modulo).
 // Memory: Legacy keeps a sprite and its GL textures until MemoryManager.clean finds it unused for 30 s (MemoryManager.js:113-129), so a walk past many
 // TW NPCs piled them up. release(job) is called once no entity of that look is left in Legacy's list (after the fade, EntityManager.js:477-494), and the
-// stage frees it with Legacy's own MemoryManager.remove (deleteTexture). createTwGate lets the TW NPCs in one at a time (below).
+// stage frees it with freeLook (below), which ends in Legacy's own MemoryManager.remove. createTwGate lets the TW NPCs in one at a time (below).
 export const TW_FIRST = 19000, TW_LAST = 19998;
 export const CHATTER = Object.freeze({ max: 3, gap: 600, show: 3000, every: [8000, 25000], reply: [3000, 6000], near: 4, view: 10, phase: 30000, check: 250 });
 // Emotion types (Legacy DB/Emotions.js): in a group ! ? ♪ aha ... thx heh hmm gg ok; alone ♪ ... hmm aha.
@@ -21,6 +21,19 @@ export const ALONE = Object.freeze([2, 9, 20, 5]);
 export const TW_CAP = 24; // the most TW NPCs seen at once anywhere on the world tree is 23 (r5 placement, AREA_SIZE 14): a safety net, not a cut
 export const TW_ADMIT_GAP = 300; // ms between two TW NPCs let into Legacy (createTwGate admit)
 const feature = () => ({ action: 1, frame: 0, repeat: false, play: true, next: { action: 0, frame: 0, repeat: true, play: true } });
+
+// R7: frees a look's files as Legacy's MemoryManager.remove does (Core/MemoryManager.js:205-249: deleteTexture per frame and palette, SpriteAtlas room,
+// the entry), but deletes and clears the textures first: remove() asks gl.isTexture() before each delete (:215-222), a synchronous round trip to the GPU
+// process that waits for the queued uploads. A TW look has up to ~150 frames: on the world tree under phone conditions remove() took up to 1.4 s a look,
+// 5.8 s in a 90 s walk (g211-tw-extract R7 profile). memory: Legacy's MemoryManager (get on a file not loaded gives no data; remove drops the slot).
+export function freeLook(gl, files, memory) {
+  for (const file of files) {
+    const data = memory.get(file);
+    for (const frame of data?.frames ?? []) if (frame.texture) { gl.deleteTexture(frame.texture); frame.texture = null; }
+    if (data?.texture) { gl.deleteTexture(data.texture); data.texture = null; }
+    memory.remove(gl, file);
+  }
+}
 
 export const isTw = entity => Number.isInteger(entity?.job) && entity.job >= TW_FIRST && entity.job <= TW_LAST;
 const cells = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));

@@ -4,6 +4,7 @@
 // (R3: every 8-25 s, groups take turns; R4: at most 3, only TW heads) and Legacy's (Emotions.js ids, EntityAction.js:134 tick), not read from the module.
 import assert from 'node:assert/strict';
 import { createRblFeed } from '../../ops/ro-stack/dashboard/odin-rbl-feed.mjs';
+import MemoryManager from '../../ops/ro-stack/dashboard/vendor/rbl/Core/MemoryManager.js'; // Legacy's own (verbatim upstream), for freeLook
 
 const TALK = [0, 1, 2, 5, 9, 15, 18, 20, 29, 33], ALONE = [2, 9, 20, 5];
 const HERO = [100, 100, 0];
@@ -102,6 +103,22 @@ export const RULES = [
       : now < 2000 ? [tw(2, 100, 100, 19001)] : []);
     run(mod, list, { r: 0, to: 3000, released });
     assert.deepEqual(released, [[1000, 19002], [2000, 19001]]);
+  }],
+  // freeLook (R7): the release above, through Legacy's real MemoryManager. A stand-in GL counts gl.isTexture, the synchronous GPU query that
+  // MemoryManager.remove asks per frame (Core/MemoryManager.js:215-222) and that cost up to 1.4 s a TW look (g211-tw-extract R7 profile).
+  ['freeLook frees every texture of a TW look once, never asks gl.isTexture, and drops both entries', mod => {
+    const calls = { isTexture: 0, deleted: [] };
+    const gl = { isTexture: () => { calls.isTexture++; return true; }, deleteTexture: t => calls.deleted.push(t) };
+    const tag = `rule-${Math.random()}`, spr = `${tag}.spr`, act = `${tag}.act`, pending = `${tag}-pending.spr`;
+    const frames = [{ texture: 'f0' }, { texture: 'f1' }, { texture: null }, { texture: 'f3' }];
+    MemoryManager.set(spr, { frames, texture: 'pal' });
+    MemoryManager.set(act, { actions: [] });
+    MemoryManager.get(pending); // still downloading: a slot, no data
+    mod.freeLook(gl, [spr, act, pending, `${tag}-never.spr`], MemoryManager);
+    assert.deepEqual(calls.deleted.sort(), ['f0', 'f1', 'f3', 'pal'], 'each frame texture and the palette, once');
+    assert.equal(calls.isTexture, 0, 'no synchronous GPU query');
+    assert.deepEqual([spr, act, pending, `${tag}-never.spr`].map(MemoryManager.exist), [false, false, false, false], 'entries gone, none made');
+    assert.deepEqual(frames.map(f => f.texture), [null, null, null, null], 'a frame still held elsewhere points at no deleted texture');
   }],
   // createTwGate: what reaches Legacy (its entities, hence its downloads and GL textures).
   ['TW NPCs wait and are let in one every 300 ms, nearest to the hero first, at most 24 in Legacy at once', mod => {

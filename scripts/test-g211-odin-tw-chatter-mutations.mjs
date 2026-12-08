@@ -94,6 +94,16 @@ const MUTANTS = [
   ['gate: ignores hero', 'at ? cells([event.x, event.y], at) : 0', '0'],
   ['gate: admitted stays held', '      held.delete(next.id);\n', ''],
   ['gate: admitted not counted', '      shown.add(next.id);\n', ''],
+  // R7: freeLook
+  ['freeLook: first file only', 'for (const file of files)', 'for (const file of files.slice(0, 1))'],
+  ['freeLook: frames left to remove', '    for (const frame of data?.frames ?? []) if (frame.texture) { gl.deleteTexture(frame.texture); frame.texture = null; }\n', ''],
+  ['freeLook: frame guard off', 'if (frame.texture) {', '{'],
+  ['freeLook: frame not deleted', '{ gl.deleteTexture(frame.texture); frame.texture = null; }', '{ frame.texture = null; }'],
+  ['freeLook: frame not cleared', '{ gl.deleteTexture(frame.texture); frame.texture = null; }', '{ gl.deleteTexture(frame.texture); }'],
+  ['freeLook: palette left to remove', '    if (data?.texture) { gl.deleteTexture(data.texture); data.texture = null; }\n', ''],
+  ['freeLook: palette guard off', 'if (data?.texture) {', 'if (data) {'],
+  ['freeLook: palette not cleared', '{ gl.deleteTexture(data.texture); data.texture = null; }', '{ gl.deleteTexture(data.texture); }'],
+  ['freeLook: entry kept', '    memory.remove(gl, file);\n', ''],
 ];
 
 void test('baseline: the rules table is green on the real source, read as the mutants are', async () => {

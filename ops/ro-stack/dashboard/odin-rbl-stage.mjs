@@ -40,7 +40,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive, eyeProjection } from './odin-immersive.mjs';
-import { createTwChatter, createTwGate } from './odin-tw-chatter.mjs';
+import { createTwChatter, createTwGate, freeLook } from './odin-tw-chatter.mjs';
 import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -429,7 +429,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
       return best;
     }, ...cinema.hooks });
-  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => ['.spr', '.act'].forEach(ext => MemoryManager.remove(Renderer.getContext(), DB.getBodyPath(job, 0) + ext)) }); // G8L-211 R4/R6 odin-tw-chatter.mjs
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager) }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
     cinema.frame(tick);
