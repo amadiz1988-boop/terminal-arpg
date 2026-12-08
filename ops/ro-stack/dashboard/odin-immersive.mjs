@@ -102,7 +102,38 @@ export const HOPS = Object.freeze([
 // cuts: the rationed cuts it spends going in (entry, inner beat); it is not started without that room in the ration. Its way out is a cut back
 // to the hop's composition when the ration has room then; otherwise its last view stays (no turn) until the next landing cuts.
 export const EXECUTIONS = Object.freeze({ shoulder: { cuts: 1 }, slash: { cuts: 2 }, muzzle: { cuts: 2 }, split: { cuts: 0 } });
-const RANGED = new Set(['gun', 'bow']);
+// 包 2 (R16b / R17, §3.4 近戰組・法系組; 12/07 user: 法師和弓手現在都能掛機了，都可以做了): every kit its own hops and its own executions, the same
+// engine, the same rules (rhythm, prediction, density, ration, abort). A blade's foe is a cell or two away: its hops are lower and lay the line
+// more across the screen (the blows seen side on). A caster works from range and its spells cover ground: its hops are higher and wider.
+export const KIT_HOPS = Object.freeze({
+  gun: HOPS, bow: HOPS,
+  melee: Object.freeze([
+    Object.freeze({ id: 'hop-lowL', off: 68, p: 205, z: 82, lean: 0.5 }), Object.freeze({ id: 'hop-lowR', off: -68, p: 205, z: 82, lean: 0.5 }),
+    Object.freeze({ id: 'hop-back', off: 18, p: 214, z: 94, lean: 0.5 }), Object.freeze({ id: 'hop-crane', off: 8, p: 228, z: 124, lean: 0.5 }),
+  ]),
+  magic: Object.freeze([
+    Object.freeze({ id: 'hop-staffL', off: 30, p: 212, z: 100, lean: 0.4 }), Object.freeze({ id: 'hop-staffR', off: -30, p: 212, z: 100, lean: 0.4 }),
+    Object.freeze({ id: 'hop-flank', off: 56, p: 214, z: 118, lean: 0.5 }), Object.freeze({ id: 'hop-arena', off: 14, p: 230, z: 144, lean: 0.5 }),
+  ]),
+});
+// The bow's (正面拉弓 -> 命中, 順箭, 鷹眼), the blade's (斜劈, 剪影, 壓頂), the caster's (天降, 逆光, 拉焦點名); the split is every kit's fourth.
+export const KIT_EXECUTIONS = Object.freeze({
+  gun: EXECUTIONS,
+  bow: Object.freeze({ draw: { cuts: 2 }, arrow: { cuts: 1 }, hawk: { cuts: 2 }, split: { cuts: 0 } }),
+  melee: Object.freeze({ cleave: { cuts: 2 }, silhouette: { cuts: 2 }, crush: { cuts: 2 }, split: { cuts: 0 } }),
+  magic: Object.freeze({ skyfall: { cuts: 2 }, backlight: { cuts: 2 }, rack: { cuts: 1 }, split: { cuts: 0 } }),
+});
+// Each kind's bars (null: wedge or parallelogram drawn at random) and its kill on the overlay: radial (集中線＋白閃), streak (speed lines along the
+// blow), impact (衝擊格: a negative frame in place of the white flash); punch: the kill's zoom punch.
+export const EXEC_LOOK = Object.freeze({
+  shoulder: { bars: null, kill: 'radial', punch: true }, slash: { bars: 'para', kill: 'radial' }, muzzle: { bars: 'trap', kill: 'radial' },
+  draw: { bars: 'wedge', kill: 'radial' }, arrow: { bars: null, kill: 'streak', punch: true }, hawk: { bars: 'para', kill: 'radial' },
+  cleave: { bars: 'para', kill: 'streak impact', punch: true }, silhouette: { bars: 'trap', kill: 'impact' }, crush: { bars: 'para', kill: 'radial' },
+  skyfall: { bars: 'iris', kill: 'radial' }, backlight: { bars: 'trap', kill: 'impact' }, rack: { bars: null, kill: 'radial', punch: true },
+  split: { bars: null, kill: null },
+});
+// The kinds whose bars slam shut on the kill and open on the next view (the cut hidden in the dark, as the slash does).
+const SHUTS = new Set(['slash', 'hawk', 'crush', 'skyfall']);
 const RANK = { arrive: 9, teleport: 9, death: 8, kill: 5, crit: 5, castWide: 5, swarm: 4, engage: 3, castPush: 3, exchange: 2, rest: 1, travel: 1, patrol: 0 };
 // Calm shots, and the beats that open a fight (開戰; a mage's is the cast): an opening does not wait for a calm shot's hold (R7: a monster that
 // dies in 1-2 s is gone before a calm hold is over). Every other beat waits for any hold.
@@ -137,8 +168,8 @@ function damp(state, key, goal, max, dt) {
 }
 
 // camera: Legacy's Camera. entity(id): a drawn entity ({ position }) or null. hero(): the hero's entity. selfId(): the hero's id in the events.
-// aspect(): the panel's width / height. reduced(): prefers-reduced-motion. indoor(): Legacy's DB.isIndoor of the map. kit(): melee | bow | gun
-// (the hero's weapon). mobNear(x, y, cells): the nearest monster's id within cells of the client cell (x, y), or null. random(): the style draw.
+// aspect(): the panel's width / height. reduced(): prefers-reduced-motion. indoor(): Legacy's DB.isIndoor of the map. kit(): melee | bow | gun |
+// magic (the hero's weapon). mobNear(x, y, cells): the nearest monster's id within cells of the client cell (x, y), or null. random(): the style draw.
 // 包 1: classOf(id): a monster's class (the prediction is per class). fx(kind, data): the overlay (odin-film.mjs through the stage): shot / kill /
 // crit / count / bars / barsOut / shut / hold / snap / splitEnd / abort. density(): low | mid | high (how often an execution may come). hpLow():
 // the hero is under COMBO_MODE.hpLow of its HP. boss(cls): a boss / MVP class (its kill always gets an execution). hide(id, on): hide an entity
@@ -247,7 +278,8 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   const rhythm = { kills: [], wings: [] }; // ticks, kept while off too: the mode is known the moment it is switched on
   const firstShot = new Map(), ttk = new Map(), combos = { foe: null, n: 0, at: -1e9 }; // foe -> first shot; class -> recent first shot -> kill ms
   let fast = false, hop = null, exec = null, lastExec = -1e9, chain = { n: 0, at: -1e9 }, kickAt = -1e9, punch = { at: -1e9, amp: 0, ms: 1 }, hidden = null;
-  const bags = { hop: { bag: [], last: null }, exec: { bag: [], last: null } };
+  const bags = {}, kitNow = () => (Object.hasOwn(KIT_EXECUTIONS, kit()) ? kit() : 'melee');
+  const bagOf = name => (bags[`${name}.${kitNow()}`] ??= { bag: [], last: null }); // each kit its own bags (its own kinds)
   const GOD_FOV = 15, FACE_FOV = 30; // Legacy's own: vFov 15 (Renderer.js:125), 30 its third person (Camera.js:452-465)
   const optic = { fov: GOD_FOV, dof: { mode: 0, a: null, b: null, rack: 0, strength: 0 }, damage: 1 }; // what the stage applies after each frame()
   const lerp2 = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
@@ -261,7 +293,6 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     return state.last;
   }
   function rhythmFast(tick) {
-    if (!RANGED.has(kit())) return false;
     const k = rhythm.kills.slice(-4), gaps = k.slice(1).map((t, i) => t - k[i]);
     return (gaps.length === 3 && middle(gaps) <= COMBO_MODE.killGapMs) || rhythm.wings.filter(t => t > tick - COMBO_MODE.wingsWindowMs).length >= COMBO_MODE.wings;
   }
@@ -279,7 +310,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   const unhide = () => { if (hidden !== null) { hide(hidden, false); hidden = null; } };
   // A landing: this hop's composition, cut in on the last hop's bearing (the first target, when it comes, sets the bearing: aimHop).
   function startHop(tick) {
-    const id = drawFrom(bags.hop, HOPS.map(row => row.id)), comp = HOPS.find(row => row.id === id);
+    const hops = KIT_HOPS[kitNow()], id = drawFrom(bagOf('hop'), hops.map(row => row.id)), comp = hops.find(row => row.id === id);
     const yf = hop ? hop.yf : pose.yaw - comp.off;
     hop = { at: tick, comp, yf, set: false, foe: null };
     optic.dof = { mode: 0, a: null, b: null, rack: 0, strength: 0 };
@@ -302,9 +333,9 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     if (!big && (tick - lastExec < gap || !predicted(cls))) return;
     const h = hero()?.position, f = at(foeId);
     if (!h || !f) return;
-    const prev = bags.exec.last, kind = reduced() ? 'split' : drawFrom(bags.exec, Object.keys(EXECUTIONS));
-    if (cutsIn10(tick) + EXECUTIONS[kind].cuts > LIMITS.cutsPer10s) { // no room in the ration: the long take goes on, the kind back in the bag
-      if (!reduced()) { bags.exec.bag.push(kind); bags.exec.last = prev; }
+    const kinds = KIT_EXECUTIONS[kitNow()], bag = bagOf('exec'), prev = bag.last, kind = reduced() ? 'split' : drawFrom(bag, Object.keys(kinds));
+    if (cutsIn10(tick) + kinds[kind].cuts > LIMITS.cutsPer10s) { // no room in the ration: the long take goes on, the kind back in the bag
+      if (!reduced()) { bag.bag.push(kind); bag.last = prev; }
       return;
     }
     lastExec = tick;
@@ -349,7 +380,45 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
       optic.dof = drop ? { mode: 0, a: null, b: null, rack: 0, strength: 0 } : { mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 1 };
       return drop ? { id: 'exec-drop', yaw: e.yf, p: 256, z: 132 - 28 * unit((tick - e.dropAt) / 560), look: f } : { id: 'exec-muzzle', yaw: e.yf + 180, p: 203, z: 74 - 8 * unit(a / 700), look: h };
     }
-    return null;
+    return kitView(e, tick, h, f, a, k, beatOk);
+  }
+  // 包 2: the other kits' kinds. Two beats each but 順箭 and 拉焦點名: the second view comes with the kill, once the first has had its 0.5 s (a kind in
+  // SHUTS: its bars shut on the kill and open 90 ms later on the second view). 正面拉弓 cuts behind the bow at 0.5 s, kill or not: the arrow's hit
+  // is what that view is for.
+  function kitView(e, tick, h, f, a, k, beatOk) {
+    const m = e.m, mid = lerp2(h, f, 0.5), shuts = SHUTS.has(e.kind), two = e.killed !== null && beatOk && (!shuts || k >= 90);
+    if (shuts && e.killed !== null && !e.shut) { e.shut = true; fx('shut', { value: 1 }); }
+    if (shuts && two && !e.opened) { e.opened = true; fx('shut', { value: 0 }); }
+    if (two && e.twoAt === undefined) e.twoAt = tick;
+    const since = two ? tick - e.twoAt : 0, focus = (a0, b0 = a0, rack = 0, mode = 2) => { optic.dof = { mode, a: a0, b: b0, rack, strength: 1 }; }, deep = () => { optic.dof = { mode: 0, a: null, b: null, rack: 0, strength: 0 }; };
+    switch (e.kind) {
+      case 'draw': // 正面拉弓 -> 命中: the archer seen from the front as it draws; then close behind it, down the arrow's way, the prey sharp
+        if (beatOk) { focus(e.foe); return { id: 'exec-draw-pov', yaw: e.yf + 6 * m, p: 197, z: clamp(58 + e.dist * 3, 66, 90), look: lerp2(h, f, 0.8) }; }
+        focus('hero'); return { id: 'exec-draw', yaw: e.yf + 180 + 20 * m, p: 199, z: 72 - 6 * unit(a / 900), look: h };
+      case 'arrow': // 順箭: low behind the archer, a long lens down the line, a sharp band through both; the kill's lines run along it
+        focus('hero', e.foe, 0, 1); return { id: 'exec-arrow', yaw: e.yf + 8 * m, p: 203, z: clamp(70 + e.dist * 7, 90, 150) - 8 * unit(a / 1200), look: lerp2(h, f, 0.6) };
+      case 'hawk': // 鷹眼: high and far, a miniature (tilt band); the bars shut on the kill and open low by the fallen
+        if (two) { deep(); return { id: 'exec-hawk-low', yaw: e.yf + 180 - 30 * m, p: 200, z: 80 - 6 * unit(since / 600), look: f }; }
+        focus('hero', e.foe, 0, 1); return { id: 'exec-hawk', yaw: e.yf + 40 * m, p: 250, z: clamp(120 + e.dist * 5, 140, 190), look: mid };
+      case 'cleave': // 斜劈: low and side on, the line across; the kill a negative frame and lines along the blow; then the blade low, from below
+        if (two) { focus('hero'); return { id: 'exec-cleave-hero', yaw: e.yf + 140 * m, p: 196, z: 80 - 6 * unit(since / 600), look: h }; }
+        focus('hero', e.foe, 0, 1); return { id: 'exec-cleave', yaw: e.yf + 90 * m, p: 204, z: clamp(64 + e.dist * 6, 72, 96), look: mid };
+      case 'silhouette': // 剪影: from behind the prey, the hero coming on, sharp; the kill a negative frame; then pulled out over both
+        if (two) { deep(); return { id: 'exec-sil-wide', yaw: e.yf + 180 + 15 * m, p: 224, z: 104 + 30 * unit(since / 600), look: mid }; }
+        focus('hero'); return { id: 'exec-sil', yaw: e.yf + 180 + 15 * m, p: 205, z: clamp(70 + e.dist * 5, 74, 96), look: lerp2(h, f, 0.4) };
+      case 'crush': // 壓頂: high behind the hero, down on the prey; the bars shut on the kill and open straight over the fallen
+        if (two) { deep(); return { id: 'exec-crush-top', yaw: e.yf, p: 266, z: 96, look: f }; }
+        focus('hero', e.foe, 0, 1); return { id: 'exec-crush', yaw: e.yf + 12 * m, p: 244, z: clamp(80 + e.dist * 6, 88, 110), look: lerp2(h, f, 0.6) };
+      case 'skyfall': // 天降: a slow push in to the caster's feet (its circle), sharp; the bars close to a slit on the kill and open high over the ground hit
+        if (two) { deep(); return { id: 'exec-sky', yaw: e.yf, p: 262, z: 150 + 10 * unit(since / 600), look: f }; }
+        focus('hero'); return { id: 'exec-circle', yaw: e.yf + 30 * m, p: 214, z: 84 - 12 * unit(a / 1200), look: h };
+      case 'backlight': // 逆光: from the front and as low as Legacy goes, the caster against the sky; the kill a negative frame; then pulled out wide
+        if (two) { deep(); return { id: 'exec-back-wide', yaw: e.yf + 180 + 25 * m, p: 226, z: 112 + 40 * unit(since / 700), look: mid }; }
+        focus('hero'); return { id: 'exec-back', yaw: e.yf + 180, p: 192, z: 74, look: h };
+      case 'rack': // 拉焦點名: behind the caster's shoulder, the focus on it, racked to the prey in 0.5 s
+        focus('hero', e.foe, smooth((tick - e.at - 200) / 500)); return { id: 'exec-rack', yaw: e.yf + 22 * m, p: 208, z: clamp(56 + e.dist * 4.5, 72, 96) - 4 * unit(a / 1200), look: lerp2(h, f, 0.46) };
+      default: return null;
+    }
   }
   // 對決半畫面: one frame held, the foe's face and the hero's shot in the next two (each its own camera, fov 30), the view back, then the split
   // holds until the kill (it bursts) or COMBO_MODE.predictMs (it slides away). The camera moves only under the held frame.
@@ -371,15 +440,21 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     else if (tick - e.shown > COMBO_MODE.predictMs) { fx('splitEnd', { burst: false }); endExec(tick, false); }
   }
   const learnShot = (other, tick) => { if (!firstShot.has(other)) { firstShot.set(other, tick); if (firstShot.size > 64) firstShot.delete(firstShot.keys().next().value); } };
+  // The hero's first move at a foe (a blow, or a caster's cast: 詠唱 is where its fight starts): learnt in any mode; in this one the hop's bearing
+  // and the execution. false: not in the mode.
+  function engage(other, tick) {
+    learnShot(other, tick);
+    if (!fast) return false;
+    if (hop) { if (!hop.set) aimHop(other, tick); if (hop.foe !== other) { hop.foe = other; tryExec(other, tick); } }
+    return true;
+  }
   // A blow of the hero at a foe in this mode (and its overlay in either mode).
   function heroShot(event, other, tick) {
     if (other !== combos.foe || tick - combos.at > 2000) combos.n = 0;
     combos.n++; combos.foe = other; combos.at = tick;
     fx('shot', { id: other, div: event.div ?? 1, combo: combos.n, crit: event.ty === CRIT });
-    learnShot(other, tick);
-    if (!fast) return;
+    if (!engage(other, tick)) return;
     if (!reduced()) kickAt = tick;
-    if (hop) { if (!hop.set) aimHop(other, tick); if (hop.foe !== other) { hop.foe = other; tryExec(other, tick); } }
     if (exec?.foe === other && exec.rackAt === null && tick > exec.at) exec.rackAt = tick; // the rack on the second shot
     if (event.ty === CRIT) fx('crit', { id: other, combo: combos.n });
   }
@@ -396,9 +471,9 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     chain = { n: tick - chain.at <= COMBO_MODE.chainMs ? chain.n + 1 : 1, at: tick };
     if (chain.n >= COMBO_MODE.countFrom) fx('count', { n: chain.n });
     const n = chain.n, d = density(), big = exec?.foe === id;
-    if (big) { exec.killed = tick; if (exec.kind === 'shoulder' && !reduced()) punch = { at: tick, amp: COMBO_MODE.execPunch, ms: COMBO_MODE.execPunchMs }; }
+    if (big) { exec.killed = tick; if (EXEC_LOOK[exec.kind].punch && !reduced()) punch = { at: tick, amp: COMBO_MODE.execPunch, ms: COMBO_MODE.execPunchMs }; }
     else if (fast && !reduced()) punch = { at: tick, amp: COMBO_MODE.punch, ms: COMBO_MODE.punchMs };
-    fx('kill', { id, combo: combos.foe === id ? combos.n : 0, big, lines: !big && (d === 'high' || (d === 'mid' && (n === 1 || n % 3 === 0))) });
+    fx('kill', { id, combo: combos.foe === id ? combos.n : 0, big, look: big ? EXEC_LOOK[exec.kind].kill : null, lines: !big && (d === 'high' || (d === 'mid' && (n === 1 || n % 3 === 0))) });
     if (combos.foe === id) combos.n = 0;
   }
   // One frame of the mode: the execution's view, or the hop's long take; then the same write as every shot.
@@ -408,7 +483,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     const view = exec && exec.kind !== 'split' ? execView(tick, p) : null;
     if (view) {
       if (view.id !== exec.view) { // an execution's beat: a rationed cut
-        if (exec.view === null) fx('bars', { shape: exec.kind === 'shoulder' ? exec.shape : exec.kind === 'slash' ? 'para' : 'trap', foe: exec.foe });
+        if (exec.view === null) fx('bars', { shape: EXEC_LOOK[exec.kind].bars ?? exec.shape, foe: exec.foe });
         exec.view = view.id;
         cutTo(view.id, view.yaw, view.p, clamp(view.z, 65, 325), view.look[0] - p[0], view.look[1] - p[1], tick, false);
       } else { pose.ox = view.look[0] - p[0]; pose.oy = view.look[1] - p[1]; }
@@ -485,8 +560,10 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
       const self = selfId(), blow = (event.e === 'act' || event.e === 'skl') && !(event.e === 'act' && event.ty >= PICKUP && event.ty <= STAND);
       const heroAt = blow && event.s === self && event.t !== self && event.t ? event.t : null; // the hero's blow at a foe
       const killed = event.e === 'out' && event.why === DEAD && event.id !== self && firstShot.has(event.id);
-      if (!on) { if (heroAt !== null) learnShot(heroAt, tick); if (killed) learnKill(event.id, tick); return; }
+      const cast = event.e === 'cast' && event.s === self && event.t && event.t !== self ? event.t : null; // 包 2: a caster's cast at a foe
+      if (!on) { if (heroAt !== null) learnShot(heroAt, tick); if (cast !== null) learnShot(cast, tick); if (killed) learnKill(event.id, tick); return; }
       if (heroAt !== null) heroShot(event, heroAt, tick);
+      if (cast !== null) engage(cast, tick);
       if (killed) heroKill(event.id, tick);
       if (fast) { // 連殺模式: the hop's long take; only who hits the hero (被圍) and the hero's death are read besides
         if (event.e === 'out') attackers.delete(event.id);

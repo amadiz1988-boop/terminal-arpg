@@ -9,8 +9,8 @@ import { world, FRAME, turn } from './odin-immersive-rules.mjs';
 // for a class whose median first shot -> kill (>= 3 seen) is <= 1200 ms, not in a landing's first 250 ms, not with 3 attackers or low HP.
 const LAND_QUIET = 250, EXEC_MAX = 1900, LOOK_CPS = 9, PUSH_MAX = 0.12, GAPS = { low: 12000, mid: 7000, high: 4000 };
 const KINDS = ['shoulder', 'slash', 'muzzle', 'split'];
-function combo(mod, { kit = 'gun', cls = 1002, density = 'high', ...extra } = {}) {
-  const w = world(mod, { first: 'classic', kit: () => kit, classOf: id => w.cls.get(id) ?? 0, density: () => w.density, hpLow: () => w.low,
+export function combo(mod, { kit = 'gun', cls = 1002, density = 'high', ...extra } = {}) {
+  const w = world(mod, { first: 'classic', kit: typeof kit === 'function' ? kit : () => kit, classOf: id => w.cls.get(id) ?? 0, density: () => w.density, hpLow: () => w.low,
     fx: (kind, data) => w.fx.push({ kind, data, tick: w.tick }), hide: (id, on) => w.hidden.push([id, on]), ...extra });
   Object.assign(w, { cls: new Map(), density, low: false, fx: [], hidden: [], next: 100, landAt: 0, execs: [] });
   const teleport = w.teleport;
@@ -35,11 +35,13 @@ function combo(mod, { kit = 'gun', cls = 1002, density = 'high', ...extra } = {}
 
 export const COMBO_RULES = [
   // 包 1 連殺模式 (DESIGN-CINEMA v3 §3.1-§3.5; 12/07 user: 可以直接做了).
-  ['連殺 entry: a ranged kit at a median kill gap <= 1.5 s (the last 3) or 3 fly wings in 10 s, seen while off; not a blade, not slower, not on another map', mod => {
+  ['連殺 entry: any kit (包 2: a blade and a caster too) at a median kill gap <= 1.5 s (the last 3) or 3 fly wings in 10 s, seen while off; not slower, not on another map', mod => {
     const enters = (kit, gaps) => { const w = combo(mod, { kit }); w.kills(gaps); w.start(); return w.d().fast; };
     assert.equal(enters('gun', [1100, 1100, 1100]), true, 'a gunslinger at 1.1 s');
     assert.equal(enters('bow', [1100, 1100, 1100]), true, 'a bow too');
-    assert.equal(enters('melee', [1100, 1100, 1100]), false, 'a blade never');
+    assert.equal(enters('melee', [1100, 1100, 1100]), true, '包 2: a blade too');
+    assert.equal(enters('magic', [1100, 1100, 1100]), true, '包 2: a caster too');
+    assert.equal(enters('melee', [1600, 1600, 1600]), false, 'a blade at 1.6 s is not');
     assert.equal(enters('gun', [1500, 1500, 1500]), true, '1.5 s is in');
     assert.equal(enters('gun', [1600, 1600, 1600]), false, '1.6 s is not');
     assert.equal(enters('gun', [1100, 1600, 1100]), true, 'the median, not the mean or the last');

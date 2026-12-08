@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { RULES as FIRST } from './lib/odin-immersive-rules.mjs';
 import { COMBO_RULES } from './lib/odin-immersive-combo-rules.mjs';
+import { KIT_RULES } from './lib/odin-immersive-kit-rules.mjs';
 
-const RULES = [...FIRST, ...COMBO_RULES];
+const RULES = [...FIRST, ...COMBO_RULES, ...KIT_RULES];
 
 const SOURCE = readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard/odin-immersive.mjs'), 'utf8').replaceAll('\r\n', '\n');
 const load = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
@@ -115,7 +116,7 @@ const MUTANTS = [
   ['map: a teleport is an arrival', "want(teleport ? 'teleport' : 'arrive', tick);", "want('arrive', tick);"],
   ['map: an arrival is a teleport', "want(teleport ? 'teleport' : 'arrive', tick);", "want('teleport', tick);"],
   // event
-  ['event: read while off', '      if (!on) { if (heroAt !== null) learnShot(heroAt, tick); if (killed) learnKill(event.id, tick); return; }\n', ''],
+  ['event: read while off', '      if (!on) { if (heroAt !== null) learnShot(heroAt, tick); if (cast !== null) learnShot(cast, tick); if (killed) learnKill(event.id, tick); return; }\n', ''],
   ['event: a dead attacker still counts', "\n      if (event.e === 'out') attackers.delete(event.id);\n      if (event.e === 'act'", "\n      if (event.e === 'act'"],
   ['event: a pickup is a blow', "if (event.e === 'act' && event.ty >= PICKUP && event.ty <= STAND) {", "if (event.e === 'act' && event.ty > PICKUP && event.ty <= STAND) {"],
   ['event: standing up is a blow', "if (event.e === 'act' && event.ty >= PICKUP && event.ty <= STAND) {", "if (event.e === 'act' && event.ty >= PICKUP && event.ty < STAND) {"],
@@ -172,7 +173,6 @@ const MUTANTS = [
   ['event: a short walk is the travel', '>= TRAVEL_CELLS) travelUntil', '>= 0) travelUntil'],
   ['event: 12 cells is not yet the travel', '>= TRAVEL_CELLS) travelUntil', '> TRAVEL_CELLS) travelUntil'],
   // 包 1 連殺模式
-  ['combo: a blade enters', "if (!RANGED.has(kit())) return false;", ''],
   ['combo: two gaps are enough', 'gaps.length === 3 && middle(gaps)', 'gaps.length >= 2 && middle(gaps)'],
   ['combo: the gap is not the median', 'middle(gaps) <= COMBO_MODE.killGapMs', 'Math.min(...gaps) <= COMBO_MODE.killGapMs'],
   ['combo: 1.5 s is out', 'middle(gaps) <= COMBO_MODE.killGapMs', 'middle(gaps) < COMBO_MODE.killGapMs'],
@@ -188,7 +188,7 @@ const MUTANTS = [
   ['set: the rhythm is not read at switch on', 'if ((fast = rhythmFast(tick))) { startHop(tick); return; }', 'if (fast) { startHop(tick); return; }'],
   ['set: off keeps the mode', 'if (!on) { offFast(); if (hero())', 'if (!on) { if (hero())'],
   ['off: the numbers not given back', 'fast = false; optic.damage = 1; };', 'fast = false; };'],
-  ['event: nothing learnt while off', 'if (!on) { if (heroAt !== null) learnShot(heroAt, tick); if (killed) learnKill(event.id, tick); return; }', 'if (!on) return;'],
+  ['event: nothing learnt while off', 'if (!on) { if (heroAt !== null) learnShot(heroAt, tick); if (cast !== null) learnShot(cast, tick); if (killed) learnKill(event.id, tick); return; }', 'if (!on) return;'],
   ['event: any death is a kill', '&& event.id !== self && firstShot.has(event.id);', '&& event.id !== self;'],
   ['event: in the mode no attackers', '        if (blow && event.t === self && event.s !== self) attackers.set(event.s, tick);\n', ''],
   ['event: in the mode the dead attack', "        if (event.e === 'out') attackers.delete(event.id);\n        if (blow && event.t === self", '        if (blow && event.t === self'],
@@ -217,8 +217,8 @@ const MUTANTS = [
   ['predict: any time to kill', 'middle(list) <= COMBO_MODE.predictMs', 'true'],
   ['predict: nothing learnt', 'keep(list, tick - shotAt0, COMBO_MODE.predictKeep); ttk.set(cls, list);', 'ttk.set(cls, list);'],
   ['predict: the first shot is every shot', 'if (!firstShot.has(other)) { firstShot.set(other, tick);', 'if (true) { firstShot.set(other, tick);'],
-  ['exec: no ration kept', 'if (cutsIn10(tick) + EXECUTIONS[kind].cuts > LIMITS.cutsPer10s) {', 'if (false) {'],
-  ['exec: the kind not put back', '      if (!reduced()) { bags.exec.bag.push(kind); bags.exec.last = prev; }\n', ''],
+  ['exec: no ration kept', 'if (cutsIn10(tick) + kinds[kind].cuts > LIMITS.cutsPer10s) {', 'if (false) {'],
+  ['exec: the kind not put back', '      if (!reduced()) { bag.bag.push(kind); bag.last = prev; }\n', ''],
   ['exec: reduced motion draws any', "kind = reduced() ? 'split' : drawFrom", "kind = false ? 'split' : drawFrom"],
   ['exec: on every shot at the foe', 'if (hop.foe !== other) { hop.foe = other; tryExec(other, tick); }', 'hop.foe = other; tryExec(other, tick);'],
   ['exec: no end without the kill', ' || (e.killed === null && a > COMBO_MODE.execMaxMs)) {', ') {'],
@@ -239,6 +239,37 @@ const MUTANTS = [
   ['kill: mid lines never on the 1st', "(d === 'mid' && (n === 1 || n % 3 === 0))", "(d === 'mid' && n % 3 === 0)"],
   ['chain: never broken', 'n: tick - chain.at <= COMBO_MODE.chainMs ? chain.n + 1 : 1', 'n: chain.n + 1'],
   ['chain: counted from 1', 'if (chain.n >= COMBO_MODE.countFrom) fx(', 'if (chain.n >= 1) fx('],
+  // 包 2: every kit its own (odin-immersive-kit-rules.mjs)
+  ['kit: an unknown kit is not a blade', "(Object.hasOwn(KIT_EXECUTIONS, kit()) ? kit() : 'melee')", "kit()"],
+  ['kit: one bag for every kit', 'bags[`${name}.${kitNow()}`]', 'bags[name]'],
+  ['kit: the gun hops for every kit', 'const hops = KIT_HOPS[kitNow()], id', 'const hops = HOPS, id'],
+  ['kit: the gun executions for every kit', 'const kinds = KIT_EXECUTIONS[kitNow()], bag', 'const kinds = EXECUTIONS, bag'],
+  ['kit: the bars of every kind at random', 'shape: EXEC_LOOK[exec.kind].bars ?? exec.shape', 'shape: exec.shape'],
+  ['kit: the punch for the shoulder only', 'if (EXEC_LOOK[exec.kind].punch && !reduced())', "if (exec.kind === 'shoulder' && !reduced())"],
+  ['kit: the kill has no look', 'look: big ? EXEC_LOOK[exec.kind].kill : null', 'look: null'],
+  ['kit: a plain kill has a look', 'look: big ? EXEC_LOOK[exec.kind].kill : null', "look: EXEC_LOOK[exec?.kind ?? 'shoulder'].kill"],
+  ['shut: never', "    if (shuts && e.killed !== null && !e.shut) { e.shut = true; fx('shut', { value: 1 }); }\n", ''],
+  ['shut: before the kill', "if (shuts && e.killed !== null && !e.shut) {", 'if (shuts && !e.shut) {'],
+  ['shut: never opens', "    if (shuts && two && !e.opened) { e.opened = true; fx('shut', { value: 0 }); }\n", ''],
+  ['shut: no dark before the second view', ' && (!shuts || k >= 90)', ''],
+  ['shut: every kind shuts', 'shuts = SHUTS.has(e.kind)', 'shuts = true'],
+  ['two: the second view before the kill', 'two = e.killed !== null && beatOk &&', 'two = beatOk &&'],
+  ['two: the second view inside the first beat', 'two = e.killed !== null && beatOk &&', 'two = e.killed !== null &&'],
+  ['draw: the pov waits for the kill', "if (beatOk) { focus(e.foe); return { id: 'exec-draw-pov'", "if (two) { focus(e.foe); return { id: 'exec-draw-pov'"],
+  ['draw: the pov at once', "if (beatOk) { focus(e.foe); return { id: 'exec-draw-pov'", "if (true) { focus(e.foe); return { id: 'exec-draw-pov'"],
+  ['hawk: one view', "if (two) { deep(); return { id: 'exec-hawk-low'", "if (false) { deep(); return { id: 'exec-hawk-low'"],
+  ['cleave: one view', "if (two) { focus('hero'); return { id: 'exec-cleave-hero'", "if (false) { focus('hero'); return { id: 'exec-cleave-hero'"],
+  ['silhouette: one view', "if (two) { deep(); return { id: 'exec-sil-wide'", "if (false) { deep(); return { id: 'exec-sil-wide'"],
+  ['crush: one view', "if (two) { deep(); return { id: 'exec-crush-top'", "if (false) { deep(); return { id: 'exec-crush-top'"],
+  ['skyfall: one view', "if (two) { deep(); return { id: 'exec-sky'", "if (false) { deep(); return { id: 'exec-sky'"],
+  ['backlight: one view', "if (two) { deep(); return { id: 'exec-back-wide'", "if (false) { deep(); return { id: 'exec-back-wide'"],
+  ['cast: not a first move', '      if (cast !== null) engage(cast, tick);\n', ''],
+  ['cast: not learnt while off', ' if (cast !== null) learnShot(cast, tick);', ''],
+  ['cast: at the hero too', " && event.t && event.t !== self ? event.t : null;", " && event.t ? event.t : null;"],
+  ['cast: anyone', "const cast = event.e === 'cast' && event.s === self &&", "const cast = event.e === 'cast' &&"],
+  ['cast: any event of the hero', "const cast = event.e === 'cast' && event.s === self &&", 'const cast = event.s === self &&'],
+  ['shot: in any mode', '    if (!engage(other, tick)) return;', '    engage(other, tick);'],
+  ['engage: in any mode', '    if (!fast) return false;\n    if (hop) {', '    if (hop) {'],
   // frame
   ['frame: a long gap is one long step', 'const dt = clamp((tick - lastTick) / 1000, 0, 0.1);', 'const dt = (tick - lastTick) / 1000;'],
   ['frame: runs while off', 'if (!on || !h) return;', 'if (!h) return;'],
