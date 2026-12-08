@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="/login-register.css" />
     <link rel="stylesheet" href="/mail-panel.css" />
     <link rel="stylesheet" href="/chat-dock.css" />
+    <link rel="stylesheet" href="/chat-room.css" />
     <link rel="stylesheet" href="/odin-eye.css" />
   </head>
   <body>
@@ -798,7 +799,7 @@
       <section id="chatDock" class="window social-window" aria-label="玩家對話欄">
         <div class="titlebar">
           <button id="chatMenuToggle" class="chat-title" type="button" aria-expanded="false" aria-controls="chatMenu" aria-label="對話選單（檢視、顯示設定）"><span>對話</span><small id="chatTitleChannel">一般（附近）</small><i aria-hidden="true">▾</i></button>
-          <button id="chatRoomOpen" class="chat-room-open" type="button" aria-disabled="true" title="聊天室下一期開放"><span aria-hidden="true">💬</span>開聊天室</button>
+          <button id="chatRoomOpen" class="chat-room-open" type="button"><span aria-hidden="true">💬</span>開聊天室</button>
           <button id="chatDockMinimize" class="chat-dock-minimize" type="button" aria-label="縮小對話欄">縮小</button>
         </div>
         <div id="chatMenu" class="chat-toolbar chat-menu hidden" aria-label="對話選單">
@@ -1492,6 +1493,7 @@
     <script src="/chat-unread.js" defer></script>
     <script type="module" src="/chat-dock.mjs"></script>
     <script type="module" src="/chat-emotes.mjs"></script>
+    <script type="module" src="/chat-room.mjs"></script>
     <script src="/mobile-nav.js" defer></script>
     <script src="/game-background.js" defer></script>
     <script type="module" src="/auction-shell.mjs"></script>

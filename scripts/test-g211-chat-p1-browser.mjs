@@ -266,8 +266,8 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
       // Full screen: the chat key stays above the odin bar layer.
       await page.evaluate(() => document.documentElement.classList.add('odin-fs'));
       assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('chatDockToggle')).zIndex), '41');
-      await page.click('#chatRoomOpen', {force: true}); // aria-disabled: still tappable, it explains itself
-      assert.equal(await page.textContent('#chatStatus'), '聊天室下一期開放', 'chat room placeholder says it comes later');
+      await page.click('#chatRoomOpen', {force: true}); // G8L-211 chat room P1: a real key; off an explorable town it explains itself
+      assert.equal(await page.textContent('#chatStatus'), '待機中、在可探索的城鎮打開奧丁之眼，才能開聊天室', 'chat room key says where a room can open');
       await page.context().close();
     }
   } catch (error) { fixture.report(error); throw error; }

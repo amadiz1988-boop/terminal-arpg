@@ -7,6 +7,7 @@ import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
 import { CHAT_ACTIONS } from './dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from './dashboard/voice-message-contract.mjs';
 import { EMOTION_ACTIONS } from './dashboard/emotion-contract.mjs';
+import { CHATROOM_ACTIONS } from './dashboard/chat-room-contract.mjs';
 import { GACHA_ACTIONS } from './gacha-transaction.mjs';
 
 // 11/28 control lean (technical ruling): a source moved to 2027-01-31 carries the extension card; the real removal is separate work.
@@ -87,7 +88,7 @@ function matcher(row) {
     part === ':uuid' ? '[0-9a-fA-F-]{36}' : part === ':key' ? '[A-Za-z0-9._:-]{1,96}' : escape(part)).join('/') + '$');
 }
 const ownershipLogActions = new Set([
-  ...ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }), ...EMOTION_ACTIONS, ...GACHA_ACTIONS,
+  ...ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }), ...EMOTION_ACTIONS, ...CHATROOM_ACTIONS, ...GACHA_ACTIONS,
 ]);
 
 // A route bound to a server source the registry does not have would grant nothing at run time and hide a queueing route from the
