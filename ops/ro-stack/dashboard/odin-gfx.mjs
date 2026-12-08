@@ -15,7 +15,7 @@ export const GFX = Object.freeze({
   cloud: 0.42, cloudScale: 0.0035, wind: Object.freeze([0.0025, 0.0012]), // 雲：遮掉太陽光的比例、每格幾個雜訊單位、每秒飄多少
   grade: 0.6, rim: 0.7, side: 0.14, rimColor: Object.freeze([1.0, 0.86, 0.62]), // 調色強度、邊緣光、受光面
   shadow: 0.9, shadowHeight: 2.0, maxShadows: 96, // 新影子濃度、標準身高（格）、一幀最多幾個
-  spill: 2.4, glow: 0.35, holdMs: 4000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久
+  spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   bakeRoot: '/ro/client/gfx-bake/', cpuRes: 256, // 烘焙檔位置、給角色明暗用的 CPU 縮圖
 });
 export const LEVEL = Object.freeze({ FULL: 1, NO_LIGHT: 2, LEGACY_SHADOW: 3 });
@@ -96,7 +96,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const r = init.apply(this, arguments);
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    bake = null;
+    bake = null; last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
     void loadBake(mapName);
     return r;
   };
@@ -121,7 +121,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     return [bake.cpu[k] / 255, bake.cpu[k + 1] / 255, bake.cpu[k + 2] / 255 * 2];
   };
   // 3) 狀態：設定、降級、雲的位置
-  let level = GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL, state = parts(false, level), last = 0, windowFrom = 0, intervals = [];
+  let level = GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL, state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0;
   let lastEffect = -Infinity, cloudOffset = [0, 0], light = null, frame = 0;
   const shadowWas = Entity.prototype.hideShadow;
   const add = EffectManager.add;
@@ -150,7 +150,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const unbindLight = () => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); };
   function step(modelView, L) {
     const t = now(), on = Boolean(enabled());
-    if (on && last && t - last < 1000) { // 降級量測（odin-dof 同一條規則）；切出頁面回來的長間隔不算
+    if (on && last && t - last < 1000 && t >= settle) { // 降級量測（odin-dof 同一條規則）；切出頁面回來的長間隔不算
       if (!windowFrom) windowFrom = t;
       intervals.push(t - last);
       if (t - windowFrom >= 5000) { level = nextLevel(level, badWindow(intervals)); intervals = []; windowFrom = t; }

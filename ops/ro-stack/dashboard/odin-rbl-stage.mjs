@@ -41,8 +41,7 @@ import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive, eyeProjection } from './odin-immersive.mjs';
 import { createTwChatter, createTwGate } from './odin-tw-chatter.mjs';
-import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
-import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強（設定「畫面增強」）
+import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -365,8 +364,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  Renderer.init();
-  gfx = installStageGfx(Renderer.gl, () => gfxOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once
+  Renderer.init(); gfx = installStageGfx(Renderer.gl, () => gfxOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -404,8 +402,7 @@ function boot(aliases) {
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153,
 // MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
 export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, enhance = null }) {
-  if (enhance) gfxOn = enhance;
-  missing.report = diagnose;
+  missing.report = diagnose; if (enhance) gfxOn = enhance; // 畫面增強 setting
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's

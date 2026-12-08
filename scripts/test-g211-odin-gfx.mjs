@@ -129,7 +129,7 @@ function rig({ performanceMode = false, compileFails = false } = {}) {
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }) });
   const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs) };
   const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };
-  return { gl, on, gfx, Entity, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
+  return { gl, on, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
 }
 
 void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，不會黑畫面）', () => {
@@ -168,6 +168,11 @@ void test('odin-gfx install: 降級照 odin-dof — 5 秒內 >10% 的幀 >25 ms 
   s.frame();
   for (let i = 0; i < 400; i++) s.frame(i % 8 === 0 ? 1500 : 16.7); // 12.5% 是切頁回來的長間隔
   assert.equal(s.gfx.level(), LEVEL.FULL, 'a tab-away gap is not a slow frame');
+  const m = rig();
+  m.frame(); m.Ground.init(m.gl, {}); // 換圖：載入那幾秒的卡頓不算
+  for (let i = 0; i < 30; i++) m.frame(90); // 2.7 秒，沒排除的話這個 5 秒視窗 >10% 是慢幀
+  for (let i = 0; i < 400; i++) m.frame(16.7);
+  assert.equal(m.gfx.level(), LEVEL.FULL, 'map-load hitches are not slow frames');
 });
 
 void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 後下一幀補登記；後製把 BLEND／DEPTH_TEST 還給 Legacy', () => {

@@ -1,0 +1,92 @@
+{
+ "schema": "odin-gfx-bake/1",
+ "light": {
+  "sun": [
+   1.06,
+   0.86,
+   0.58
+  ],
+  "sky": [
+   0.38,
+   0.46,
+   0.6
+  ]
+ },
+ "maps": {
+  "g8l_hub": {
+   "file": "g8l_hub.png",
+   "sha256": "dd387e939e085f38f832f25baac842ca3397f3e4e05fba7ffc821ca766f09d14",
+   "bytes": 4922669,
+   "res": 2048,
+   "rect": [
+    0,
+    0,
+    400,
+    400
+   ],
+   "sun": [
+    -0.5,
+    -0.70711,
+    -0.5
+   ],
+   "gain": 1.3288,
+   "meanLegacy": 0.8174,
+   "meanNew": 0.6151,
+   "samples": {
+    "sun": 64,
+    "sky": 256,
+    "coneDeg": 2.5
+   }
+  },
+  "prt_fild05": {
+   "file": "prt_fild05.png",
+   "sha256": "ef34e220de290f4885f2d2fddc5128ac624b8a9d0c9afbc6647f7fca4f47d4f0",
+   "bytes": 4905464,
+   "res": 2048,
+   "rect": [
+    0,
+    0,
+    400,
+    400
+   ],
+   "sun": [
+    -0.5,
+    -0.70711,
+    -0.5
+   ],
+   "gain": 1.1076,
+   "meanLegacy": 0.8767,
+   "meanNew": 0.7915,
+   "samples": {
+    "sun": 64,
+    "sky": 256,
+    "coneDeg": 2.5
+   }
+  },
+  "prt_fild08": {
+   "file": "prt_fild08.png",
+   "sha256": "588b7b95757adbd73cc22ce2eaf780f3fb1260e536dec3959320a77ce93add8e",
+   "bytes": 4683082,
+   "res": 2048,
+   "rect": [
+    0,
+    0,
+    400,
+    400
+   ],
+   "sun": [
+    -0.5,
+    -0.70711,
+    -0.5
+   ],
+   "gain": 1.0668,
+   "meanLegacy": 0.8976,
+   "meanNew": 0.8414,
+   "samples": {
+    "sun": 64,
+    "sky": 256,
+    "coneDeg": 2.5
+   }
+  }
+ }
+}
