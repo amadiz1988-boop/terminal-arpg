@@ -58,6 +58,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
   // One submission; the response or command push carries the arrival projection.
   async function settle(charId, requestId, token, preservePendingTeleport, scope) {
     if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
+    globalThis.roWorldTreeAhead?.(); // G8L-211 R7: the World Tree's NPCs load while the trip runs (app.js)
     let result;
     try {
       result = await postServiceCommand(request, '/api/world-map-teleport', {method:'POST',
@@ -142,6 +143,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       // The teleport animation locks every World Tree entry until the outcome is known (G8L-197 6b).
       show();
       const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true, scope);
+      if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.(); // G8L-211 R7: the overlay stays while its NPCs are decoded (app.js)
       if (!scope.current()) return {status:'CANCELLED'};
       storage.removeItem(hubReturnPendingKey(charId));
       notify(HUB_RETURN_MESSAGES[status]);

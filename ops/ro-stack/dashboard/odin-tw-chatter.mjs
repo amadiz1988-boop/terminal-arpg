@@ -12,7 +12,7 @@
 // action, so action 1 wraps to standing (EntityRender.js:796-800 index modulo).
 // Memory: Legacy keeps a sprite and its GL textures until MemoryManager.clean finds it unused for 30 s (MemoryManager.js:113-129), so a walk past many
 // TW NPCs piled them up. release(job) is called once no entity of that look is left in Legacy's list (after the fade, EntityManager.js:477-494), and the
-// stage frees it with Legacy's own MemoryManager.remove (deleteTexture). createTwGate lets the TW NPCs in one at a time (below).
+// stage frees it with freeLook (below), which ends in Legacy's own MemoryManager.remove. createTwGate lets the TW NPCs in one at a time (below).
 export const TW_FIRST = 19000, TW_LAST = 19998;
 export const CHATTER = Object.freeze({ max: 3, gap: 600, show: 3000, every: [8000, 25000], reply: [3000, 6000], near: 4, view: 10, phase: 30000, check: 250 });
 // Emotion types (Legacy DB/Emotions.js): in a group ! ? ♪ aha ... thx heh hmm gg ok; alone ♪ ... hmm aha.
@@ -22,8 +22,39 @@ export const TW_CAP = 24; // the most TW NPCs seen at once anywhere on the world
 export const TW_ADMIT_GAP = 300; // ms between two TW NPCs let into Legacy (createTwGate admit)
 const feature = () => ({ action: 1, frame: 0, repeat: false, play: true, next: { action: 0, frame: 0, repeat: true, play: true } });
 
+// R7: frees a look's files as Legacy's MemoryManager.remove does (Core/MemoryManager.js:205-278: deleteTexture per frame and palette, SpriteAtlas room,
+// the entry), but deletes and clears the textures first: remove() asks gl.isTexture() before each delete (:228, :233), a synchronous round trip to the GPU
+// process that waits for the queued uploads. A TW look has up to ~150 frames: on the world tree under phone conditions remove() took up to 1.4 s a look,
+// 5.8 s in a 90 s walk (g211-tw-extract R7 profile). memory: Legacy's MemoryManager (get on a file not loaded gives no data; remove drops the slot).
+export function freeLook(gl, files, memory) {
+  for (const file of files) {
+    const data = memory.get(file);
+    for (const frame of data?.frames ?? []) if (frame.texture) { gl.deleteTexture(frame.texture); frame.texture = null; }
+    if (data?.texture) { gl.deleteTexture(data.texture); data.texture = null; }
+    memory.remove(gl, file);
+  }
+}
+
 export const isTw = entity => Number.isInteger(entity?.job) && entity.job >= TW_FIRST && entity.job <= TW_LAST;
 const cells = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+
+// R7 (user 12/08 19:40-19:45: load the map's NPCs while the logo / the bridge's film plays, decoded before the player enters, "進去一開始就全開"): as
+// Legacy's loading screen loads a map's files before it goes (Renderer/MapRenderer.js:193-232), the looks of the NPCs in sight of `at` are loaded
+// through Legacy's own loader, one look at a time (each a worker decode and its textures; the next once the .spr is in). rows: odin-hub-npcs.mjs
+// [class, x, y, body path], nearest first; at most `cap` TW looks (TW_CAP, the most ever in sight). client: Legacy's Client; each look is loaded as
+// EntityView asks it (Renderer/Entity/EntityView.js:387-417: the .act, then the .spr in RGBA for a non-player), the next once the .spr is in or failed.
+// done() once all are in; the returned stop() gives up (no done); null when all were in at once (done already called). Nothing else is kept: the entities
+// that come take them from MemoryManager.
+export const PRELOAD_VIEW = 14; // Native's AREA_SIZE (battle_config area_size): what is in sight on arrival
+export function preloadLooks({ rows, at, client, done, view = PRELOAD_VIEW, cap = TW_CAP }) {
+  let tw = 0, i = 0, live = true;
+  const paths = [...new Set(rows.filter(([cls, x, y]) => cells([x, y], at) <= view && (!isTw({ job: cls }) || tw++ < cap)).map(row => row[3]))];
+  const next = () => { if (!live) return; if (i < paths.length) { const path = paths[i++]; client.loadFile(`${path}.act`); client.loadFile(`${path}.spr`, next, next, { to_rgba: true }); } else { live = false; done(); } };
+  next();
+  return live ? () => { live = false; } : null;
+}
+// The look at path (DB.getBodyPath) is decoded in Legacy's memory: both files loaded (exist first: MemoryManager.get makes a slot for a file it lacks).
+export const lookDecoded = (memory, path) => ['.spr', '.act'].every(ext => memory.exist(path + ext) && Boolean(memory.get(path + ext)));
 
 // each(callback): Legacy's EntityManager.forEach; hero(): Session.Entity; emit(event): the feed; release(job): free that look; rand: [0, 1).
 export function createTwChatter({ each, hero, emit, release = () => {}, rand = Math.random }) {
@@ -77,8 +108,9 @@ export function createTwChatter({ each, hero, emit, release = () => {}, rand = M
 // minute): a TW NPC's entry waits here and is let in by admit(now), called in Legacy's Renderer frame (odin-rbl-stage minimapFrame, no timer of its
 // own): one at most every TW_ADMIT_GAP ms, nearest to the hero first, and at most TW_CAP in Legacy at once. So its sprite is fetched and decoded only
 // once it is let in, one at a time, never as a burst of a whole group. What concerns a waiting NPC is dropped (its leaving forgets it).
-// pass(event) / admit(now) -> the events to hand to Legacy, in order.
-export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP }) {
+// pass(event) / admit(now) -> the events to hand to Legacy, in order. R7: loaded(event) true (its look already decoded: preloadLooks) is let in at
+// once, with no gap: nothing is fetched or decoded for it, so the NPCs in sight are all there on the first frame.
+export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, loaded = () => false }) {
   const shown = new Set(), held = new Map();
   let lastIn = -Infinity;
   const nearest = () => {
@@ -105,12 +137,14 @@ export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP }) {
       return [event];
     },
     admit(now) {
-      if (!held.size || shown.size >= cap || now - lastIn < gap) return [];
+      const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, cap - shown.size));
+      for (const event of out) { held.delete(event.id); shown.add(event.id); }
+      if (!held.size || shown.size >= cap || now - lastIn < gap) return out;
       const next = nearest();
       held.delete(next.id);
       shown.add(next.id);
       lastIn = now;
-      return [next];
+      return [...out, next];
     },
     counts: () => ({ shown: shown.size, held: held.size }),
   };

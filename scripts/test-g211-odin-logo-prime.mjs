@@ -102,10 +102,17 @@ async function primeWiring(appSource = read('app.js')) {
   c.primeOdinMapEarly('prontera'); c.odinRblLoad = null; assert.equal(c.held(), false, '舞台載入失敗：不撐');
 }
 void test('app.js primeOdinMapEarly：prime 角色地圖；載入中／建圖中撐，建好／失敗／不在樹裡不撐', () => primeWiring());
-const CALL = '  if (session.account && odinSightWanted) primeOdinMapEarly(session.character?.map); // R1c: remembered eye only\n';
-void test('app.js enter()：只有記住開眼（odinSightWanted）且已登入角色才 prime（沒記住開眼的人行為不變）', () => {
+const COND = "session.account && (odinSightWanted || (session.character?.map === 'g8l_hub' && !globalThis.navigator?.connection?.saveData))";
+const CALL = `  if (${COND}) primeOdinMapEarly(session.character?.map);\n`;
+// R7（使用者 12/08 19:45）：世界樹一律在 logo 期間建圖＋解碼 NPC（省流量除外）；其他地圖照舊只有記住開眼才 prime。
+const primes = (cond, map, eye, saveData = false, account = true) => new Function('session', 'odinSightWanted', 'globalThis', `return Boolean(${cond});`)({ account, character: { map } }, eye, { navigator: { connection: { saveData } } });
+void test('app.js enter()：記住開眼、或角色在世界樹（非省流量）且已登入才 prime', () => {
   const app = read('app.js');
   assert.equal(app.split(CALL).length, 2, 'enter() 的呼叫點（只此一處）');
+  assert.deepEqual([primes(COND, 'prontera', true), primes(COND, 'prontera', false), primes(COND, 'g8l_hub', false), primes(COND, 'g8l_hub', false, true), primes(COND, 'g8l_hub', true, false, false)],
+    [true, false, true, false, false], '記住開眼→prime；眼關著的一般地圖不 prime；世界樹眼關著也 prime；世界樹省流量不 prime；沒登入不 prime');
+  for (const [name, to] of [['hubIgnored', 'odinSightWanted'], ['hubIgnoresSaveData', "(odinSightWanted || session.character?.map === 'g8l_hub')"], ['everyMap', '(odinSightWanted || !globalThis.navigator?.connection?.saveData)']])
+    assert.throws(() => assert.deepEqual([primes(`session.account && ${to}`, 'prontera', false), primes(`session.account && ${to}`, 'g8l_hub', false), primes(`session.account && ${to}`, 'g8l_hub', false, true)], [false, true, false]), assert.AssertionError, `變異 ${name} 必須紅`);
   assert.equal(app.split('primeOdinMapEarly(').length - 1, 2, '定義一處＋呼叫一處');
   const enter = app.slice(app.indexOf('async function enter('));
   assert.ok(enter.indexOf(CALL) > 0 && enter.indexOf(CALL) < enter.indexOf('applyObservationPolicy('), '在 enter() 拿到 session 之後、同一段');
@@ -132,4 +139,65 @@ void test('變異必須紅', { timeout: 600000 }, async () => {
     holdsWhileStageLoads: swapText(app, HOLD, "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && odinRblStage?.mapState?.(map) === 'loading');"),
     noMapGuard: swapText(app, '  if (!map) return;\n  void loadOdinRblStage', '  void loadOdinRblStage'),
   })) await assert.rejects(() => primeWiring(to), red(name));
+});
+
+// ── 4. R7（使用者 12/08 19:35-19:45）：進世界樹的另兩條路（服務入口、回世界樹）也先載；回世界樹的遮罩等它載完 ─────────
+async function aheadRules(appSource = read('app.js'), sources = { entry: read('service-entry.mjs'), back: read('world-tree-return.mjs') }) {
+  const at = appSource.indexOf('globalThis.roWorldTreeAhead = '), to = appSource.indexOf('function travelHold(', at);
+  assert.ok(at >= 0 && to > at, 'app.js roWorldTreeAhead anchors');
+  const run = ({ map, eye = true, saveData = false, state = 'loading' }) => {
+    const told = [], primed = [], timers = [];
+    let now = 0;
+    const c = vm.createContext({ lastState: { character: { map } }, odinSightWanted: eye, setTimeout: (fn, ms) => timers.push([fn, ms]), Date: { now: () => now }, Promise,
+      odinRblStage: { prime: name => primed.push(name), mapState: name => (name === 'g8l_hub' ? c.state : null) }, state,
+      globalThis: { roOpeningPreload: { map: (name, urgent) => told.push([name, urgent]) }, navigator: { connection: { saveData } } } });
+    vm.runInContext(appSource.slice(at, to).replaceAll('globalThis.roWorld', 'this.roWorld'), c);
+    c.roWorldTreeAhead();
+    const tick = ms => { now += ms; const [fn] = timers.shift() ?? []; fn?.(); };
+    return { told, primed, c, timers, tick };
+  };
+  const off = run({ map: 'prontera' });
+  assert.deepEqual([off.told, off.primed], [[['g8l_hub', true]], ['g8l_hub']], '不在世界樹：急件預載＋Legacy 先載世界樹');
+  const on = run({ map: 'g8l_hub' });
+  assert.deepEqual([on.told, on.primed], [[], []], '已在世界樹：什麼都不做');
+  const saver = run({ map: 'prontera', eye: false, saveData: true });
+  assert.deepEqual([saver.told, saver.primed], [[['g8l_hub', true]], []], '省流量、眼關著：不先載（預載自己會看省流量）');
+  assert.deepEqual(run({ map: 'prontera', eye: true, saveData: true }).primed, ['g8l_hub'], '省流量、眼開著：照載（抵達也會載）');
+  // 遮罩等待：世界樹還在載（含視野內外觀）就每 100 ms 再看，載完放行；最多 15 秒；眼關著、舞台不在載它：不等。
+  const wait = run({ map: 'prontera' });
+  let done = false; void wait.c.roWorldTreeReady().then(() => { done = true; });
+  await null; assert.equal(done, false, '還在載：遮罩不收');
+  assert.equal(wait.timers[0]?.[1], 100, '100 ms 後再看');
+  wait.tick(100); await null; assert.equal(done, false);
+  wait.c.state = 'ready'; wait.tick(100); await null; await null;
+  assert.equal(done, true, '載完：放行');
+  const cap = run({ map: 'prontera' }); let capped = false; void cap.c.roWorldTreeReady().then(() => { capped = true; });
+  for (let i = 0; i < 149; i++) cap.tick(100);
+  await null; assert.equal(capped, false, '14.9 秒：還在等');
+  cap.tick(200); await null; await null; assert.equal(capped, true, '15 秒上限：放行');
+  for (const [name, opts] of [['closed', { map: 'prontera', eye: false }], ['notLoading', { map: 'prontera', state: null }]]) {
+    const r = run(opts); let ok = false; void r.c.roWorldTreeReady().then(() => { ok = true; }); await null; await null;
+    assert.equal(ok, true, `${name}：不等`);
+  }
+  // 呼叫點：服務入口在出發（session.enter）之前；回世界樹在送出之前問先載、抵達（ARRIVED）之後等載完才收遮罩。
+  const entry = sources.entry, back = sources.back;
+  assert.ok(entry.indexOf('globalThis.roWorldTreeAhead?.();') > 0 && entry.indexOf('globalThis.roWorldTreeAhead?.();') < entry.indexOf('void session.enter(kind,charId,playMedia,'), '服務入口：出發前先載');
+  assert.ok(back.indexOf('globalThis.roWorldTreeAhead?.();') > 0 && back.indexOf('globalThis.roWorldTreeAhead?.();') < back.indexOf("'/api/world-map-teleport'"), '回世界樹：送出前先載');
+  assert.ok(back.includes("if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.();") && back.indexOf("if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.();") < back.indexOf("storage.removeItem(hubReturnPendingKey(charId));\n      notify(HUB_RETURN_MESSAGES[status]);"), '回世界樹：抵達後等載完才收遮罩');
+}
+void test('R7：服務入口／回世界樹出發就先載世界樹；回世界樹遮罩等載完（眼開著、最多 15 秒）', () => aheadRules());
+void test('R7 變異必須紅', async () => {
+  const app = read('app.js'), entry = read('service-entry.mjs'), back = read('world-tree-return.mjs');
+  for (const [name, a, s] of [
+    ['aheadAtHub', swapText(app, "  if (lastState?.character?.map === 'g8l_hub') return;\n", ''), null],
+    ['aheadNotUrgent', swapText(app, "globalThis.roOpeningPreload?.map('g8l_hub', true);", "globalThis.roOpeningPreload?.map('g8l_hub');"), null],
+    ['aheadNoPrime', swapText(app, "  if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');\n};", '};'), null],
+    ['aheadIgnoresSaveData', swapText(app, "  if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');\n};", "  odinRblStage?.prime?.('g8l_hub');\n};"), null],
+    ['readyNoWait', swapText(app, "=== 'loading' && odinSightWanted && Date.now() < end ?", "=== 'never' && odinSightWanted && Date.now() < end ?"), null],
+    ['readyClosedEyeWaits', swapText(app, "=== 'loading' && odinSightWanted && Date.now() < end ?", "=== 'loading' && Date.now() < end ?"), null],
+    ['readyNoCap', swapText(app, "=== 'loading' && odinSightWanted && Date.now() < end ?", "=== 'loading' && odinSightWanted ?"), null],
+    ['entryNoAhead', app, { entry: swapText(entry, '    globalThis.roWorldTreeAhead?.();', '   '), back }],
+    ['backNoAhead', app, { entry, back: swapText(back, '    globalThis.roWorldTreeAhead?.();', '   ') }],
+    ['backNoWait', app, { entry, back: swapText(back, "      if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.();", '     ') }],
+  ]) await assert.rejects(() => aheadRules(a, s ?? { entry, back }), red(name));
 });

@@ -334,6 +334,7 @@ const browserFiles = [
   "odin-gfx-glsl.mjs",
   "odin-gfx-stage.mjs",
   "odin-gfx.mjs",
+  "odin-hub-npcs.mjs",
   "odin-immersive.mjs",
   "odin-map-cells.mjs",
   "odin-minimap.mjs",

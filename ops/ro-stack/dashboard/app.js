@@ -7352,7 +7352,8 @@ async function ensureWorldMapTravelPresentation() {
     const accepted = acceptTravel(destination);
     // odin-smooth R3: the Heimdall film is Legacy's loading screen (MapRenderer.js:193-232 loads behind UI/Background.js's picture): the destination's
     // files are fetched while it plays (both sends, /api/grind-target and /api/world-map-teleport, start the film here); only after the eye was opened (no eye, no extra data).
-    if (accepted && odinEyeSeen) {
+    // R7 (user 12/08 19:45): the World Tree always (its NPCs are loaded and decoded behind the film: opening-preload npcMedia, odin-rbl-stage prime).
+    if (accepted && (odinEyeSeen || destination?.mapId === 'g8l_hub')) {
       globalThis.roOpeningPreload?.map(destination.mapId, true);
       // R4: Legacy itself loads it too (parsed, on the GPU: odin-rbl-stage prime) - for an open eye the arrival loads it anyway; a closed eye only off Save-Data.
       if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.(destination.mapId);
@@ -7418,8 +7419,20 @@ function switchInterestBehindFilm(mapId) {
 // G8L-211 bridge-hold (R4, the user's pick): an open eye shows the destination after the film, so the film waits for it - at 3.5 s (the sword in, just lit, the
 // pose set; the same frame in all three endings) it holds while Legacy still loads the map, with Legacy's loading bar (UI/Background.js:299-331 setPercent,
 // fed by the map load's own MAP_PROGRESS, Renderer/MapRenderer.js:416-421), gold, 'into <map> NN%'; loaded, it plays on. A closed eye has nothing to wait for.
+// R7 (user 12/08 19:35-19:45): the trips into the World Tree that are not World Map travels (a service entered from another map: service-entry.mjs, its
+// Heimdall film; 回世界樹: world-tree-return.mjs) load it ahead as the bridge does (preflightAccepted above): the preload (urgent, its NPCs: opening-preload
+// npcMedia) and Legacy's prime, its NPCs in sight decoded (odin-rbl-stage), a closed eye only off Save-Data. On the World Tree already: nothing.
+globalThis.roWorldTreeAhead = () => {
+  if (lastState?.character?.map === 'g8l_hub') return;
+  globalThis.roOpeningPreload?.map('g8l_hub', true);
+  if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');
+};
+// 回世界樹 keeps its travel overlay until Legacy has the World Tree and those looks (world-tree-return.mjs), as Legacy's loading screen stays until the map is
+// in (Renderer/MapRenderer.js:193-232): at most 15 s (opening-preload HOLD_CAP_MS), none for a stage not loading it (mapState null: none, failed, Save-Data)
+// and none for a closed eye (nothing of it is on the screen; its load goes on behind).
+globalThis.roWorldTreeReady = () => new Promise(resolve => { const end = Date.now() + 15000, check = () => (odinRblStage?.mapState?.('g8l_hub') === 'loading' && odinSightWanted && Date.now() < end ? setTimeout(check, 100) : resolve()); check(); });
 function travelHold(destination) {
-  if (!odinEyeSeen || !odinSightWanted) return null;
+  if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null; // R7: the World Tree's NPCs are decoded before the film goes
   const stage = odinRblStage, mapId = destination?.mapId;
   if (!stage?.mapState) return null; // a map not primed (not in the tree, failed) is not waited for either: mapState null
   return { ready: () => stage.mapState(mapId) !== 'loading', paint: on => paintTravelHold(on, stage, mapId, mapDisplayName(mapId, destination.name)) };
@@ -8406,7 +8419,8 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   ]);
   if (!intent.isCurrent()) return;
   globalThis.roOpeningPreload?.yieldTo(() => odinRblStage?.loading?.() === true); // R5: Legacy's own map requests first
-  if (session.account && odinSightWanted) primeOdinMapEarly(session.character?.map); // R1c: remembered eye only
+  // R1c: remembered eye; R7 (user 12/08 19:45): the World Tree always, its NPCs decoded behind the logo (odin-rbl-stage prime), unless Save-Data.
+  if (session.account && (odinSightWanted || (session.character?.map === 'g8l_hub' && !globalThis.navigator?.connection?.saveData))) primeOdinMapEarly(session.character?.map);
   globalThis.roOpeningPreload?.map(session.account ? session.character?.map ?? null : null); // odin-smooth: the opening preload's list is now known (the lobby, this map)
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
