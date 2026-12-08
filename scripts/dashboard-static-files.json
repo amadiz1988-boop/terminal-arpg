@@ -350,8 +350,6 @@
     "odin-film.mjs",
     "odin-sky.mjs",
     "vendor/animejs/anime-film.mjs",
-    "assets/fonts/yujiboku-sfx.woff2",
-    "assets/fonts/zhimangxing-sfx.woff2",
     "odin-sight-link.mjs",
     "odin-sight-states.mjs",
     "odin-map-cells.mjs",

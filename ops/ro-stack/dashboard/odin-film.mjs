@@ -5,14 +5,13 @@
 //               plain attack, only its hit sound: DB/Items/WeaponHitSoundTable.js:32-36; the gun types WeaponType.js:29-33);
 //   集中線      lines from the edges to the focus; small on a kill of the long take (by the density), big on an execution's kill;
 //   白閃        <= FILM.flashMs on an execution's kill (far under the 3 per second of photosensitivity guidance: executions are >= 4 s apart);
-//   狀聲字      a brush word (assets/fonts/*.woff2, OFL, subset; licences third_party/odin-film-fonts/) that pops and shatters; a run of shots makes it bigger;
 //   斜切黑邊    bars whose inner edge is a slant: wedge (along the shot), parallelogram (the duel's slash; it can slam shut and open), trapezoid;
 //               包 2: iris (four sides; shut closes it to a slit: 天降);
 //   速度線      包 2: lines along the blow across the focus (斜劈、順箭), in place of the radial ones;
 //   衝擊格      包 2: one or two frames of Legacy's picture as a grey negative (impact frame, 斜劈／剪影／逆光), in place of the white flash;
 //   對決半畫面  the screen cut in two on a slant, the hero's face and the foe's (two stills the director shoots in two frames), an energy band
-//               along the cut, both names; it bursts on the kill, or slides away when the kill does not come;
-//   連殺數      the run's count in a corner, from 5.
+//               along the cut; it bursts on the kill, or slides away when the kill does not come.
+// R19 (使用者 12/08「中文字都拿掉，看得很尷尬」): no text of any kind — no sound word, no run count, no names; no font is loaded.
 // No sway: nothing here moves the camera. The recoil kick is <= COMBO.kickMax px and off with reduced motion or shake().
 // Timing: anime.js (vendor/animejs, MIT) stepped by Legacy's own frame (frame() below: engine.update, no loop of its own).
 import { animate, engine } from './vendor/animejs/anime-film.mjs';
@@ -22,35 +21,19 @@ engine.pauseOnDocumentHidden = false;
 
 export const FILM = Object.freeze({
   linesSmallMs: 220, linesBigMs: 420, flashMs: 90, barsInMs: 130, barsOutMs: 180, barsAbortMs: 120, shutMs: 60, reopenMs: 120,
-  splitInMs: 120, splitOutMs: 160, countMs: 1200,
-  wordPopMs: 170, wordHoldMs: 420, wordShatterMs: 330,
+  splitInMs: 120, splitOutMs: 160,
 });
-// 狀聲字 by the hero's kit (every glyph is in the subset assets/fonts/*-sfx.woff2).
-export const WORDS = Object.freeze({ melee: { crit: '劈', kill: '斬' }, gun: { crit: '砰', kill: '轟' }, bow: { crit: '咻', kill: '破' }, magic: { crit: '嗡', kill: '爆' } });
 // Per gun type (rAthena W_REVOLVER..W_GRENADE): flash size, the trace (ms on screen, width, pellets and their spread in radians, rounds per blow and
-// their gap, an arc for a lobbed grenade), the kick (px), the case (none, brass, a red shell), the words for a plain shot, a critical, a kill.
+// their gap, an arc for a lobbed grenade), the kick (px), the case (none, brass, a red shell).
 export const GUNS = Object.freeze({
-  handgun: { flash: 26, traceMs: 110, width: 2.2, pellets: 1, spread: 0, rounds: 1, gapMs: 0, kick: 2.5, shell: 'brass', words: { shot: '砰', crit: 'BANG!', kill: '轟' } },
-  rifle: { flash: 34, traceMs: 200, width: 1.6, pellets: 1, spread: 0, rounds: 1, gapMs: 0, kick: 4.5, shell: 'brass', words: { shot: '碰', crit: '穿', kill: '轟' } },
-  gatling: { flash: 22, traceMs: 80, width: 1.8, pellets: 1, spread: 0.05, rounds: 3, gapMs: 55, kick: 1.4, shell: 'brass', words: { shot: '突', crit: '突突突', kill: '轟' } },
-  shotgun: { flash: 40, traceMs: 90, width: 1.6, pellets: 7, spread: 0.16, rounds: 1, gapMs: 0, kick: 6, shell: 'red', words: { shot: '嘭', crit: '碎', kill: '碎' } },
-  grenade: { flash: 30, traceMs: 230, width: 3, pellets: 1, spread: 0, rounds: 1, gapMs: 0, kick: 4, shell: null, arc: true, words: { shot: '咚', crit: '爆', kill: '爆' } },
+  handgun: { flash: 26, traceMs: 110, width: 2.2, pellets: 1, spread: 0, rounds: 1, gapMs: 0, kick: 2.5, shell: 'brass' },
+  rifle: { flash: 34, traceMs: 200, width: 1.6, pellets: 1, spread: 0, rounds: 1, gapMs: 0, kick: 4.5, shell: 'brass' },
+  gatling: { flash: 22, traceMs: 80, width: 1.8, pellets: 1, spread: 0.05, rounds: 3, gapMs: 55, kick: 1.4, shell: 'brass' },
+  shotgun: { flash: 40, traceMs: 90, width: 1.6, pellets: 7, spread: 0.16, rounds: 1, gapMs: 0, kick: 6, shell: 'red' },
+  grenade: { flash: 30, traceMs: 230, width: 3, pellets: 1, spread: 0, rounds: 1, gapMs: 0, kick: 4, shell: null, arc: true },
 });
-// 連段累積 (p2 R6): a run of shots on one foe builds — the speed lines denser, the word bigger — and is never held on a single shot.
-export const COMBO = Object.freeze({ cap: 10, linesMs: 220, lines0: 10, linesPer: 6, word0: 54, wordPer: 9, wordGapMs: 180, wordsMax: 3, kickMax: 8, kickTauMs: 70 });
-const FACE = '"OdinSfxA", "OdinSfxB", "PingFang TC", "Microsoft JhengHei", serif';
-const PLAIN = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-let fontsAsked = false;
-function loadFonts(doc) {
-  if (fontsAsked || typeof FontFace !== 'function' || !doc?.fonts) return;
-  fontsAsked = true;
-  for (const [family, file] of [['OdinSfxA', 'zhimangxing-sfx.woff2'], ['OdinSfxB', 'yujiboku-sfx.woff2']]) {
-    // The page's own assets/fonts/ (dashboard-static-files): from the page, not this module, which the stage bundle moves (odin-rbl-bundle/).
-    const face = new FontFace(family, `url(${new URL(`assets/fonts/${file}`, doc.baseURI)})`);
-    doc.fonts.add(face);
-    face.load().catch(() => {}); // a word drawn before (or without) it falls back to the system's serif
-  }
-}
+// 連段累積 (p2 R6): a run of shots on one foe builds — the speed lines denser — and is never held on a single shot.
+export const COMBO = Object.freeze({ cap: 10, linesMs: 220, lines0: 10, linesPer: 6, kickMax: 8, kickTauMs: 70 });
 const rng = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); // a burst's lines are its own, not the frame's
 const ease = t => 1 - (1 - t) * (1 - t);
 // The bars' polygons (x, y as parts of the width / height; the top bar then the bottom one) at p (0 out .. 1 in), shut (0 .. 1: the bars meet on
@@ -72,16 +55,15 @@ export function barPolys(shape, p, { flip = false, shut = 0 } = {}) {
 
 // source: Legacy's canvas. now(): ms. shake(): the recoil's kick is wanted. reduced(): prefers-reduced-motion.
 export function createFilm({ source, doc = globalThis.document, now = () => globalThis.performance.now(), shake = () => true, reduced = () => false }) {
-  loadFonts(doc);
   const canvas = doc.createElement('canvas'), ctx = canvas.getContext('2d');
   canvas.className = 'odin-film';
   Object.assign(canvas.style, { position: 'absolute', pointerEvents: 'none', zIndex: '0' });
   const layer = () => { const c = doc.createElement('canvas'); return { c, x: c.getContext('2d') }; };
   const held = layer(), faces = [layer(), layer()];
   const fx = { bars: 0, shut: 0, split: 0, burst: 0 };
-  let on = false, W = 0, H = 0, random = rng(7), hold = 0, flashAt = -1e9, count = { n: 0, at: -1e9 };
-  let bars = null, split = null, stills = null, kick0 = 0, kickAt = 0, lastShotWord = -1e9;
-  const flashes = [], traces = [], shells = [], booms = [], bursts = [], words = [], sparks = [], log = [], t0 = now(), cost = { n: 0, ms: 0 };
+  let on = false, W = 0, H = 0, random = rng(7), hold = 0, flashAt = -1e9;
+  let bars = null, split = null, stills = null, kick0 = 0, kickAt = 0;
+  const flashes = [], traces = [], shells = [], booms = [], bursts = [], sparks = [], log = [], t0 = now(), cost = { n: 0, ms: 0 };
   const note = what => { log.push([Math.round(now() - t0), what]); if (log.length > 200) log.shift(); };
   const tween = (target, params) => animate(target, params);
 
@@ -99,33 +81,9 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     canvas.hidden = source.hidden;
   }
   const px = v => v * (H / 844); // design units: a 390 x 844 portrait
-  const busy = () => flashes.length || traces.length || shells.length || booms.length || bursts.length || words.length || sparks.length || bars || split || hold || now() < flashAt + FILM.flashMs || now() < count.at + FILM.countMs || kick0 > 0.05;
+  const busy = () => flashes.length || traces.length || shells.length || booms.length || bursts.length || sparks.length || bars || split || hold || now() < flashAt + FILM.flashMs || kick0 > 0.05;
 
   function lines(at, ms, n = 64, alpha = 1, big = false, dir = null) { bursts.push({ x: at[0], y: at[1], from: now(), ms, n, alpha, big, dir, seed: Math.floor(random() * 1e9) }); if (bursts.length > 8) bursts.shift(); }
-  function word(text, at, kind, scale = 1) {
-    sizeLayer(); // the first mark may come before the layer has drawn (and sized) once
-    const across = Math.max(1, [...text].length * (/^[ -~]+$/.test(text) ? 0.55 : 0.9)); // a word of more than one glyph is wider than tall
-    const size = px((kind === 'kill' ? 150 : kind === 'shot' ? 1 : 110) * scale) * Math.min(1, 1.8 / across), g = layer(), pad = size * 0.35;
-    g.c.width = Math.ceil(size * across + pad * 2); g.c.height = Math.ceil(size + pad * 2);
-    const x = g.x, mid = g.c.height / 2, cx = g.c.width / 2;
-    x.font = `${size}px ${FACE}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    x.strokeStyle = '#fff'; x.lineWidth = size * 0.2; x.strokeText(text, cx, mid);
-    x.strokeStyle = '#000'; x.lineWidth = size * 0.08; x.strokeText(text, cx, mid);
-    const fill = x.createLinearGradient(0, mid - size / 2, 0, mid + size / 2);
-    const [top, bottom] = kind === 'kill' ? ['#ffe14a', '#ff2a12'] : ['#ffffff', '#ffd44a'];
-    fill.addColorStop(0, top); fill.addColorStop(1, bottom);
-    x.fillStyle = fill; x.fillText(text, cx, mid);
-    const side = at[0] > W / 2 ? -1 : 1; // beside the focus, on the side with room
-    const spot = [Math.min(W - size * across * 0.55, Math.max(size * across * 0.55, at[0] + side * size * 0.75)), Math.min(H * 0.78, Math.max(H * 0.2, at[1] - size * 0.55))];
-    const angles = Array.from({ length: 8 }, () => random() * Math.PI * 2).sort((a, b) => a - b);
-    if (kind === 'shot') { // a run's words stand around the foe, a few at most (the oldest goes)
-      const shots = words.filter(w => w.shot);
-      if (shots.length >= COMBO.wordsMax) words.splice(words.indexOf(shots[0]), 1);
-      spot[0] = Math.min(W - size * 0.6, Math.max(size * 0.6, at[0] + (random() - 0.5) * size * 2.2)); spot[1] = Math.max(H * 0.15, at[1] - size * (0.6 + random() * 0.9));
-    }
-    words.push({ g: g.c, x: spot[0], y: spot[1], rot: (random() < 0.5 ? -1 : 1) * (0.14 + random() * 0.1), from: now(), angles, spin: angles.map(() => (random() - 0.5) * 1.6), shot: kind === 'shot' });
-    if (words.length > 6) words.shift();
-  }
   const kickNow = () => kick0 * Math.exp(-(now() - kickAt) / COMBO.kickTauMs);
   const path = poly => { ctx.beginPath(); poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
 
@@ -155,11 +113,6 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     for (let k = 0; k <= 16; k++) { const u = k / 16, j = k && k < 16 ? (random() - 0.5) * px(22) : 0; const x = a[0] + (b[0] - a[0]) * u + n[0] * j, y = a[1] + (b[1] - a[1]) * u + n[1] * j; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
     ctx.stroke(); ctx.restore();
     if (!burst) for (let k = 0; k < 3; k++) { const u = random(), d = random() < 0.5 ? 1 : -1; spark(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (b[0] - a[0]) / W * d * px(9), (b[1] - a[1]) / H * d * px(9) + (random() - 0.5) * px(4)); }
-    ctx.save(); ctx.globalAlpha = glow; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; // the names, one on each side of the cut
-    const name = (text, x, y, align) => { if (!text) return; ctx.font = `italic 900 ${px(28)}px ${PLAIN}`; ctx.textAlign = align; ctx.lineWidth = px(7); ctx.strokeStyle = '#000'; ctx.strokeText(text, x, y); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y); };
-    if (tall) { name(s.names[0], W - px(16) + slide * W, H * (0.5 - slant) - px(26), 'right'); name(s.names[1], px(16) - slide * W, H * (0.5 + slant) + px(26), 'left'); }
-    else { name(s.names[0], W * 0.06, H * 0.1, 'left'); name(s.names[1], W * 0.94, H * 0.9, 'right'); }
-    ctx.restore();
   }
   function spark(x, y, vx, vy) { sparks.push({ x, y, vx, vy, from: now(), ms: 260 + random() * 260 }); if (sparks.length > 120) sparks.shift(); }
   function drawSparks() {
@@ -207,30 +160,8 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     ctx.fillStyle = '#000';
     for (const poly of barPolys(bars.shape, fx.bars, { flip: bars.flip, shut: fx.shut })) { path(poly.map(([x, y]) => [x * W, y * H])); ctx.fill(); }
   }
-  function drawWords() {
-    for (let i = words.length - 1; i >= 0; i--) {
-      const w = words[i], t = now() - w.from, end = FILM.wordPopMs + FILM.wordHoldMs;
-      if (t > end + FILM.wordShatterMs) { words.splice(i, 1); continue; }
-      const half = w.g.height / 2, wide = w.g.width / 2;
-      ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.rot);
-      if (t < end) { // pop: 0 -> 1.3 -> 1
-        const u = Math.min(1, t / FILM.wordPopMs), s = u < 1 ? 1.3 * Math.sin(u * Math.PI / 2) : 1 + 0.3 * Math.max(0, 1 - (t - FILM.wordPopMs) / 90);
-        ctx.scale(s, s); ctx.drawImage(w.g, -wide, -half);
-      } else { // shatter: wedges from the middle fly out, turn and fade
-        const u = (t - end) / FILM.wordShatterMs;
-        ctx.globalAlpha = 1 - u;
-        w.angles.forEach((a, k) => {
-          const b = w.angles[(k + 1) % w.angles.length] + (k === w.angles.length - 1 ? Math.PI * 2 : 0), m = (a + b) / 2, d = ease(u) * half * 1.1;
-          ctx.save(); ctx.translate(Math.cos(m) * d, Math.sin(m) * d + u * u * half * 0.6); ctx.rotate(w.spin[k] * u);
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * wide * 2, Math.sin(a) * wide * 2); ctx.lineTo(Math.cos(b) * wide * 2, Math.sin(b) * wide * 2); ctx.closePath(); ctx.clip();
-          ctx.drawImage(w.g, -wide, -half); ctx.restore();
-        });
-      }
-      ctx.restore();
-    }
-  }
   // A gun's shot: from the muzzle (screen px) to the mark.
-  function fire(gun, from, to, div, combo, spoken) {
+  function fire(gun, from, to, div, combo) {
     sizeLayer();
     const g = GUNS[gun] ?? GUNS.handgun, rounds = Math.max(g.rounds, Math.min(3, div || 1)), t = now();
     const ang = Math.atan2(to[1] - from[1], to[0] - from[0]), muzzle = [from[0] + Math.cos(ang) * px(16), from[1] + Math.sin(ang) * px(16)];
@@ -254,7 +185,6 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     if (!reduced() && shake()) { kick0 = Math.min(COMBO.kickMax, kickNow() + g.kick * (rounds > 1 ? 1 + 0.3 * (rounds - 1) : 1)); kickAt = t; }
     const c = Math.min(COMBO.cap, combo);
     if (!reduced() && c >= 2) lines(to, COMBO.linesMs, COMBO.lines0 + COMBO.linesPer * c, 0.35 + 0.05 * c); // the run's speed lines, denser each shot
-    if (spoken && t >= lastShotWord + COMBO.wordGapMs) { lastShotWord = t; word(g.words.shot, to, 'shot', COMBO.word0 + COMBO.wordPer * c); }
   }
   function drawGuns() {
     const t = now();
@@ -310,17 +240,6 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     }
     ctx.globalAlpha = 1;
   }
-  function drawCount() {
-    const age = now() - count.at;
-    if (age > FILM.countMs || count.n < 5) return;
-    ctx.save(); ctx.globalAlpha = Math.min(1, (FILM.countMs - age) / 300); ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
-    const pop = 1 + 0.25 * Math.max(0, 1 - age / 140), size = px(40) * pop;
-    ctx.font = `italic 900 ${size}px ${PLAIN}`; ctx.lineWidth = px(7); ctx.strokeStyle = '#000';
-    const y = H * 0.12, text = `${count.n}`;
-    ctx.strokeText(text, W - px(70), y); ctx.fillStyle = '#ffd44a'; ctx.fillText(text, W - px(70), y);
-    ctx.font = `italic 900 ${px(20)}px ${PLAIN}`; ctx.strokeText('連殺', W - px(18), y + px(14)); ctx.fillStyle = '#fff'; ctx.fillText('連殺', W - px(18), y + px(14));
-    ctx.restore();
-  }
 
   function draw() {
     engine.update();
@@ -335,12 +254,10 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     drawGuns();
     drawSparks();
     drawBars();
-    drawWords();
-    drawCount();
     const f = (now() - flashAt) / FILM.flashMs;
     if (f >= 0 && f < 1) { ctx.globalAlpha = 0.85 * (1 - f); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   }
-  function clear() { bursts.length = words.length = sparks.length = flashes.length = traces.length = shells.length = booms.length = 0; kick0 = 0; bars = split = stills = null; hold = 0; flashAt = -1e9; count = { n: 0, at: -1e9 }; fx.bars = fx.shut = fx.split = fx.burst = 0; }
+  function clear() { bursts.length = sparks.length = flashes.length = traces.length = shells.length = booms.length = 0; kick0 = 0; bars = split = stills = null; hold = 0; flashAt = -1e9; fx.bars = fx.shut = fx.split = fx.burst = 0; }
   let wasBusy = false;
 
   return {
@@ -352,18 +269,15 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
     },
     on: () => on,
     // A gunner's plain shot: gun one of GUNS, from / to the muzzle and the mark on the screen (px), div the rounds of the blow (sight act.div).
-    shot(gun, from, to, div = 1, combo = 0, spoken = true) { if (on && from && to) fire(gun, from, to, div, combo, spoken); },
+    shot(gun, from, to, div = 1, combo = 0) { if (on && from && to) fire(gun, from, to, div, combo); },
     // A kill (or a critical): big = an execution's kill (big lines, the flash), lines = the long take's small lines (by the density).
     // 包 2: streak (an angle on the screen, radians): the big lines run along it; flash false: no white flash (an impact frame stands in for it).
-    hit(kind, at, text, { combo = 0, big = false, lines: small = false, streak = null, flash = true } = {}) {
+    hit(kind, at, { combo = 0, big = false, lines: small = false, streak = null, flash = true } = {}) {
       if (!on || !at) return;
-      const more = 1 + 0.05 * Math.min(COMBO.cap, combo);
       if (!reduced()) { if (big) lines(at, FILM.linesBigMs, streak === null ? 80 : 46, 1, true, streak); else if (small) lines(at, FILM.linesSmallMs, 22, 0.9); }
       if (big && flash) flashAt = now();
-      if (text) word(text, at, kind, more * (big ? 1.15 : 1));
-      note(`${kind}${big ? ' big' : small ? ' lines' : ''} ${text ?? ''} combo ${combo}`);
+      note(`${kind}${big ? ' big' : small ? ' lines' : ''} combo ${combo}`);
     },
-    count(n) { if (on) count = { n, at: now() }; },
     // The bars: shape wedge | para | trap; out (abort: fast, the screen has been cut away under them). shut(1) / shut(0): the duel's slam and open.
     bars(shape, { flip = false } = {}) { if (!on) return; bars = { shape, flip }; fx.shut = 0; tween(fx, { bars: [0, 1], duration: FILM.barsInMs, ease: 'outExpo' }); note(`bars ${shape}`); },
     barsOut(abort = false) {
@@ -386,27 +300,26 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
       note('impact');
     },
     // 包 2 暖機: the first execution must not stall (R16: one 593 ms frame). The paths it first takes are taken once when the layer is switched on:
-    // a read of Legacy's canvas into a layer, the blend modes, a word in the brush face (its glyphs rasterised), a gradient. Nothing is shown.
+    // a read of Legacy's canvas into a layer, the blend modes. Nothing is shown.
     warm() {
       sizeLayer();
       const x = held.x;
       x.drawImage(source, 0, 0, 1, 1);
       x.globalCompositeOperation = 'difference'; x.fillRect(0, 0, 1, 1); x.globalCompositeOperation = 'saturation'; x.fillRect(0, 0, 1, 1); x.globalCompositeOperation = 'source-over';
-      word(Object.values(WORDS).map(w => w.crit + w.kill).join('') + Object.values(GUNS).map(g => g.words.shot).join(''), [W / 2, H / 2], 'kill');
-      words.length = 0; x.clearRect(0, 0, W, H);
+      x.clearRect(0, 0, W, H);
     },
     // A still the director shot (slot 0 the foe's face, 1 the hero's), right after the frame it was drawn in. subject { at, tall } on the screen.
     // The last one starts the split; slant: the cut's tilt (part of the height, + the left side lower), from the shot's direction on the screen.
-    snap(slot, last, subject, name, slant = 0.08) {
+    snap(slot, last, subject, slant = 0.08) {
       sizeLayer(); faces[slot].x.clearRect(0, 0, W, H); faces[slot].x.drawImage(source, 0, 0);
-      const s = (stills ??= { at: [], zoom: [], names: [] });
-      s.at[slot] = subject?.at ?? [W / 2, H / 2]; s.names[slot] = name ?? '';
+      const s = (stills ??= { at: [], zoom: [] });
+      s.at[slot] = subject?.at ?? [W / 2, H / 2];
       s.zoom[slot] = subject?.tall ? Math.min(1.8, Math.max(0.8, H * 0.36 / subject.tall)) : 1; // the body ~ a third of the screen
       if (!last || !on) return;
       split = { ...s, slant: Math.max(-0.12, Math.min(0.12, slant)), from: now() }; stills = null;
       Object.assign(fx, { split: 0, burst: 0 });
       tween(fx, { split: 1, duration: FILM.splitInMs, ease: 'outExpo' });
-      note(`split ${split.names.join(' / ')}`);
+      note('split');
     },
     // The split ends: burst (the kill: the band bursts, a flash) or away (no kill came: the halves slide out, nothing else).
     splitEnd(burst) {
@@ -425,6 +338,6 @@ export function createFilm({ source, doc = globalThis.document, now = () => glob
       wasBusy = active;
       try { if (active) draw(); else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); } } finally { cost.n++; cost.ms += now() - now0; }
     },
-    diagnostics: () => ({ costMs: cost.n ? +(cost.ms / cost.n).toFixed(2) : 0, on, bars: bars ? `${bars.shape} ${Math.round(fx.bars * 100) / 100}` : null, split: Boolean(split?.from), words: words.length, bursts: bursts.length, log: log.slice() }),
+    diagnostics: () => ({ costMs: cost.n ? +(cost.ms / cost.n).toFixed(2) : 0, on, bars: bars ? `${bars.shape} ${Math.round(fx.bars * 100) / 100}` : null, split: Boolean(split?.from), bursts: bursts.length, log: log.slice() }),
   };
 }

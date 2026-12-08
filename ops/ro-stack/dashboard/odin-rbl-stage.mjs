@@ -415,7 +415,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式 (odin-immersive.mjs): the director reads the events the feed gets and writes Legacy's camera goals each frame. kit: the hero's weapon as
   // Legacy types it (DBManager.js:2322 getWeaponType, :2845 isBow; WeaponType.js:29-33 the guns).
   // 包 1 (odin-cinema-stage.mjs): the overlay, the sky, the numbers, the depth of field, the lens, and the director's lookups for them.
-  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov), selfName: () => self?.nm });
+  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov) });
   const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
     kit: kitOf, reduced: reducedMotion,
@@ -565,6 +565,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     const teleport = ready && map === frame.map;
     if (!teleport) ready = false;
     Background.reveal = !teleport || parked; // nothing of this map is on the screen: its first frame comes up from black, with no fade to black first
+    Background.cut = immersive.on(); // R20: 沉浸模式 cuts a same-map teleport, no black fade (Background.remove: a reveal - another map, a parked one - goes first); the god view keeps upstream's
     if (parked) drawn = 0; // the kept map is shown again only once Legacy has drawn this session's frame
     parked = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;

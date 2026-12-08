@@ -18,7 +18,7 @@ import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { createSky } from './odin-sky.mjs';
-import { createFilm, WORDS, GUNS } from './odin-film.mjs';
+import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
 // The gun's type (WeaponType.js:29-33, DBManager.js:2374-2396), the overlay's GUNS key; null: not a gun. kit: the hero's weapon as Legacy types it
@@ -29,9 +29,9 @@ export const kitOf = () => { const type = DB.getWeaponType(Session.Entity?.weapo
 const stored = (key, fallback) => { try { return globalThis.localStorage?.getItem(key) ?? fallback; } catch { return fallback; } };
 export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
-// director(): the stage's odin-immersive director. lens(fov): the stage's projection at that vFov. selfName(): the hero's name (the base frame's).
+// director(): the stage's odin-immersive director. lens(fov): the stage's projection at that vFov.
 // Returns the director's 包 1 lookups (spread into createImmersive), frame(tick) after each director frame, set(on), diagnostics().
-export function installCinema({ director, lens, selfName }) {
+export function installCinema({ director, lens }) {
   // A monster's class (Entity.job), the hero's HP (EntityLife: life.hp / life.hp_max, Entity.js:433-436), the density a player may store
   // ('odin.immersive.density' low | mid | high), Legacy's own hideEntity for a still (EntityRender.js:336), and the overlay.
   const hooks = {
@@ -44,7 +44,6 @@ export function installCinema({ director, lens, selfName }) {
   // 包 1 the overlay (odin-film.mjs): a transparent 2D canvas over Legacy's, drawn after each Legacy frame while 沉浸模式 is on. The recoil's kick is
   // off with a stored 'odin.immersive.shake' = 'off'.
   const film = createFilm({ source: Renderer.canvas, reduced: reducedMotion, shake: () => stored('odin.immersive.shake', 'on') !== 'off' });
-  const nameOf = entity => (entity && entity === Session.Entity ? selfName() : entity?.display?.name) ?? ''; // the hero's own name is the base frame's
   const who = id => (id === Session.AID || id === 'hero' ? Session.Entity : EntityManager.get(id));
   // Where an entity is on the screen, in the canvas's pixels: Legacy's sprite placement (SpriteRenderer.vs Project: x + 0.5, -z, y + 0.5) through
   // the camera's modelView and projection (Camera.js:536-546), lift map units up the screen (a sprite is a billboard).
@@ -63,14 +62,13 @@ export function installCinema({ director, lens, selfName }) {
   let snapNext = null, holdNext = 0, impactNext = 0;
   function comic(kind, data) {
     const at = (id, lift = 0.6) => place(who(id), lift), gun = gunOf();
-    if (kind === 'shot') { if (gun) film.shot(gun, place(Session.Entity, 1.1), at(data.id), data.div, data.combo, !data.crit); }
+    if (kind === 'shot') { if (gun) film.shot(gun, place(Session.Entity, 1.1), at(data.id), data.div, data.combo); }
     else if (kind === 'kill' && data.look) { // 包 2: an execution's kill as its kind looks (odin-immersive EXEC_LOOK): lines along the blow, a negative frame
       const foe = at(data.id), self = place(Session.Entity, 1), impact = data.look.includes('impact');
       const streak = data.look.includes('streak') && foe && self ? Math.atan2(foe[1] - self[1], foe[0] - self[0]) : null;
-      film.hit(kind, foe, gun ? GUNS[gun].words.kill : WORDS[kitOf()]?.kill, { ...data, streak, flash: !impact });
+      film.hit(kind, foe, { ...data, streak, flash: !impact });
       if (impact) impactNext = 2;
-    } else if (kind === 'crit' || kind === 'kill') film.hit(kind, at(data.id), gun ? GUNS[gun].words[kind] : WORDS[kitOf()]?.[kind], data);
-    else if (kind === 'count') film.count(data.n);
+    } else if (kind === 'crit' || kind === 'kill') film.hit(kind, at(data.id), data);
     else if (kind === 'bars') { const a = place(Session.Entity, 1), b = at(data.foe); film.bars(data.shape, { flip: Boolean(a && b && b[0] < a[0]) }); }
     else if (kind === 'barsOut') film.barsOut();
     else if (kind === 'shut') film.shut(data.value);
@@ -86,7 +84,7 @@ export function installCinema({ director, lens, selfName }) {
     try { return legacyRender.call(this, time); } finally {
       if (holdNext) { film.hold(holdNext); holdNext = 0; }
       if (impactNext) { film.impact(impactNext); impactNext = 0; }
-      if (snapNext) { const { slot, last, id, slant } = snapNext, entity = who(id); snapNext = null; film.snap(slot, last, subject(entity), nameOf(entity), slant); }
+      if (snapNext) { const { slot, last, id, slant } = snapNext, entity = who(id); snapNext = null; film.snap(slot, last, subject(entity), slant); }
       film.frame();
     }
   };

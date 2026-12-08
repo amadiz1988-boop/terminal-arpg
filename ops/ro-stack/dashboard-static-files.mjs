@@ -33,8 +33,6 @@ const browserFiles = [
   "appearance-raw-worker.mjs",
   "appearance-weapon-sprite.generated.mjs",
   "appearance-weapon-sprite.mjs",
-  "assets/fonts/yujiboku-sfx.woff2",
-  "assets/fonts/zhimangxing-sfx.woff2",
   "assets/pets/angeling/happy.webp",
   "assets/pets/angeling/idle.webp",
   "assets/pets/angeling/manifest.json",
