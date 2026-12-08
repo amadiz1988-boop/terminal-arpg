@@ -137,17 +137,39 @@ describe.runIf(process.platform === 'win32')('deploy runtime manifest CLI', () =
     expect(events.filter(event => event.kind === 'start').map(event => event.bytes)).toEqual([bytes('previous')]);
   }, 120_000);
 
-  test.each(['environment', 'verify'])('rollback %s failure keeps original bytes and stops the failed service', async fault => {
+  // 12/08 G8L211-1208-n32: the old expectation (SERVICE_STOPPED + last event 'stop') turned a complete rollback whose
+  // post-check did not pass into a 502. Rule (中控 12/08): once every file is back, the previous group is what ran
+  // before the deploy, so the service is never stopped again; the run only reports which check did not pass.
+  test.each([
+    ['environment', ['environment']],
+    ['verify', ['health']],
+    ['start', ['dashboard_up']],
+  ])('rollback %s failure after a complete restore keeps the service and reports not_pass', async (fault, notPass) => {
     const f = fixture();
     await drive(f, 'deploy', '-Plan');
     await drive(f);
     await drive(f, 'rollback', '-Plan');
     fs.rmSync(path.join(f.root, 'events.jsonl'));
     const { events, result } = await drive(f, 'rollback', '-Fault', fault);
-    expect(result.status).toBe('ROLLBACK_VERIFICATION_FAILED_SERVICE_STOPPED');
+    expect(result.status).toBe('ROLLED_BACK_VERIFY_NOT_PASS');
+    expect(result.not_pass).toEqual(notPass);
+    const kinds = events.map(event => event.kind);
+    expect(kinds.lastIndexOf('stop')).toBeLessThan(kinds.indexOf('start'));
     expect(events.filter(event => event.kind === 'start').map(event => event.bytes)).toEqual([bytes('previous')]);
-    expect(events.at(-1).kind).toBe('stop');
     for (const rel of files) expect(fs.readFileSync(path.join(f.target, rel), 'utf8')).toBe(`previous:${rel}`);
+  }, 120_000);
+
+  test('rollback treats an online character count difference as a warning, not a failure', async () => {
+    const f = fixture();
+    await drive(f, 'deploy', '-Plan');
+    await drive(f);
+    await drive(f, 'rollback', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'rollback', '-Fault', 'active');
+    expect(result.status).toBe('ROLLED_BACK_VERIFIED');
+    expect(result.stages.verify_after.not_pass).toEqual([]);
+    expect(result.stages.verify_after.warnings).toEqual(['active_chars']);
+    expect(events.at(-1).kind).not.toBe('stop');
   }, 120_000);
 
   test('a partial rollback keeps Dashboard stopped and never launches a mixed group', async () => {

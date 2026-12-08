@@ -185,7 +185,7 @@ function Restart-DashboardViaService([string]$tag,$stopped=$null){
 
 $lock=[IO.File]::Open((Join-Path $run 'rollback-worker.lock'),'CreateNew','Write','None')
 $result=[ordered]@{deploy_id=$DeployId;item='ROLLBACK Web PR #211 dashboard';status='STARTED';uncertain=@();stages=[ordered]@{}}
-$stopped=$null;$restoreStarted=$false;$restoreComplete=$false;$restartAttempted=$false;$opsLock=$null
+$stopped=$null;$restoreStarted=$false;$restoreComplete=$false;$opsLock=$null
 try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
@@ -234,7 +234,6 @@ try{
   }
   if($plan.restart_dashboard){
     L 'dashboard restart (dashboard-service.ps1 stop -> Start-ScheduledTask)'
-    $restartAttempted=$true
     $rs=$null;try{$rs=Restart-DashboardViaService 'rollback' $stopped;$stopped=$null}catch{$rs=[ordered]@{error=$_.Exception.Message}}
     $result.stages.restart=$rs
     L "restart: old=$($rs.old_pid) new=$($rs.new_pid) error=$($rs.error)"
@@ -243,8 +242,8 @@ try{
       $code=Invoke-Child $envCheck @('-TargetPid',$rs.new_pid) $o $e
       $envRes=$null;try{$envRes=Get-Content -LiteralPath $o -Raw|ConvertFrom-Json}catch{}
       $result.stages.environment=[ordered]@{exit=$code;status=if($envRes){$envRes.status}else{$null};missing=if($envRes){$envRes.missing}else{$null}}
-      if($code -ne 0 -or -not $envRes -or $envRes.status -ne 'PASS'){throw 'ROLLBACK_REQUIRED_ENVIRONMENT_NOT_PASS'}
-    }else{throw 'ROLLBACK_DASHBOARD_NOT_UP'}
+      if($code -ne 0 -or -not $envRes -or $envRes.status -ne 'PASS'){$result.not_pass=@('environment');throw 'ROLLBACK_REQUIRED_ENVIRONMENT_NOT_PASS'}
+    }else{$result.not_pass=@('dashboard_up');throw 'ROLLBACK_DASHBOARD_NOT_UP'}
   }
   $served=[ordered]@{}
   foreach($f in $plan.files){
@@ -255,6 +254,8 @@ try{
   $result.stages.served=$served
 
   L 'verify after (polled)'
+  # Online character count is an environment number, not a rollback outcome (12/08 n32): warn only.
+  $warnOnly=@('active_chars')
   $deadline=(Get-Date).AddSeconds($VerifyTimeoutSeconds)
   do{
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-after" -ExpectedActive $ExpectedActive -BaselineFile $baseline -OutFile (Join-Path $run 'rollback-verify-after.json')|Out-Null
@@ -262,15 +263,18 @@ try{
     if($va.result -eq 'PASS'){break}
     Start-Sleep -Seconds 10
   }while((Get-Date) -lt $deadline)
-  $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$va.not_pass;baseline=$baseline}
+  # verify.ps1 sets FAIL exactly when not_pass is non-empty (verify.ps1 $bad); PS 5.1 writes an empty list as {}, so keep names only.
+  $np=@(@($va.not_pass)|Where-Object{$_ -is [string]})
+  $fail=@($np|Where-Object{$_ -notin $warnOnly});$warn=@($np|Where-Object{$_ -in $warnOnly})
+  $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$fail;warnings=$warn;baseline=$baseline}
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-after" -OutFile (Join-Path $run 'rollback-version-after.json')|Out-Null
-  if($va.result -ne 'PASS'){throw 'ROLLBACK_POST_VERIFY_NOT_PASS'}
+  if($fail.Count){$result.not_pass=$fail;throw 'ROLLBACK_POST_VERIFY_NOT_PASS'}
   $result.status='ROLLED_BACK_VERIFIED'
 }catch{
   $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"
-  if($restartAttempted -and -not $FixtureRoot){
-    try{$stopped=Stop-DashboardViaService 'rollback-verification-failed'}catch{$result.recovery_error=$_.Exception.Message}
-  }
+  # Restore complete = the pre-deploy group is in place; never stop it again (12/08 n32: a stop here caused a 502).
+  # Only an incomplete restore keeps Dashboard stopped (finally, via $stopped from the pre-restore stop).
+  if($restoreComplete){$result.status='ROLLED_BACK_VERIFY_NOT_PASS'}
 }finally{
   if($stopped){
     if($restoreStarted){
