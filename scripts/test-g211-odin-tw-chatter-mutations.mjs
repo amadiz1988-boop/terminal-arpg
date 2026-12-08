@@ -86,7 +86,7 @@ const MUTANTS = [
   ['gate: held events pass', '      if (held.has(event?.id)) {', '      if (false) {'],
   ['gate: held out kept', "        if (event.e === 'out') held.delete(event.id);\n", ''],
   ['gate: out keeps the seat', "      if (event?.e === 'out') shown.delete(event.id);\n", ''],
-  ['gate: admit ignores gap', ' || now - lastIn < gap) return [];', ') return [];'],
+  ['gate: admit ignores gap', ' || now - lastIn < gap) return out;', ') return out;'],
   ['gate: gap inclusive', 'now - lastIn < gap', 'now - lastIn <= gap'],
   ['gate: last not moved', '      lastIn = now;\n', ''],
   ['gate: admits with nobody waiting', '      if (!held.size || ', '      if ('],
@@ -104,6 +104,24 @@ const MUTANTS = [
   ['freeLook: palette guard off', 'if (data?.texture) {', 'if (data) {'],
   ['freeLook: palette not cleared', '{ gl.deleteTexture(data.texture); data.texture = null; }', '{ gl.deleteTexture(data.texture); }'],
   ['freeLook: entry kept', '    memory.remove(gl, file);\n', ''],
+  // R7: preloadLooks / lookDecoded / the gate's decoded admit
+  ['gate: decoded ones wait the gap', '      const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, cap - shown.size));', '      const out = [];'],
+  ['gate: decoded ones over the cap', '.slice(0, Math.max(0, cap - shown.size))', ''],
+  ['gate: decoded ones stay held', '      for (const event of out) { held.delete(event.id); shown.add(event.id); }\n', ''],
+  ['gate: no gap one after the decoded', '      return [...out, next];', '      return out.length ? out : [next];'],
+  ['preload: view wider', 'export const PRELOAD_VIEW = 14;', 'export const PRELOAD_VIEW = 15;'],
+  ['preload: out of sight too', 'cells([x, y], at) <= view && ', ''],
+  ['preload: no TW cap', '(!isTw({ job: cls }) || tw++ < cap)', 'true'],
+  ['preload: look twice', '[...new Set(rows.filter(', '[...(rows.filter('],
+  ['preload: all at once', 'if (i < paths.length) { const path = paths[i++]; ', 'if (i < paths.length) { for (const other of paths.slice(i + 1)) client.loadFile(`${other}.spr`); const path = paths[i++]; '],
+  ['preload: palette not RGBA', '{ to_rgba: true }', '{}'],
+  ['preload: no act', 'client.loadFile(`${path}.act`); ', ''],
+  ['preload: failure stops', 'client.loadFile(`${path}.spr`, next, next, ', 'client.loadFile(`${path}.spr`, next, null, '],
+  ['preload: stop ignored', 'const next = () => { if (!live) return; ', 'const next = () => { '],
+  ['preload: no done', 'else { live = false; done(); }', 'else { live = false; }'],
+  ['lookDecoded: act not asked', "['.spr', '.act'].every(ext => memory.exist", "['.spr'].every(ext => memory.exist"],
+  ['lookDecoded: loading counts', ' && Boolean(memory.get(path + ext))', ''],
+  ['lookDecoded: makes slots', 'memory.exist(path + ext) && ', ''],
 ];
 
 void test('baseline: the rules table is green on the real source, read as the mutants are', async () => {

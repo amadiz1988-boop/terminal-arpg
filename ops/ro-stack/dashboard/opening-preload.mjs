@@ -5,7 +5,9 @@
 // here that download is moved to the time the player looks at the logo and the dashboard. g8land-hub public/splash.js:43-44, :61-67 feeds its
 // logo's seat bar from the real preload progress (public/core.js:492); this is the same bar with bytes for the measure, and a percentage.
 const RBL = '/ro/client/rbl/';
-export const BUDGET_BYTES = 25 * 1024 * 1024; // the whole list; what does not fit is left to load when it is used
+// the whole list; what does not fit is left to load when it is used. R7 (user 12/08 19:45, every NPC of the World Tree at the logo): 25 -> 50 MB,
+// the hub's NPCs are 22 MB (290 TW looks + 6, odin-hub-npcs.mjs) beside its map files, bake and films.
+export const BUDGET_BYTES = 50 * 1024 * 1024;
 const LANES = 2; // files fetched at a time, never more: measured, more than two take the line from the lobby's own first requests when the player enters at once
 // R5 (12/06): Legacy's own requests come first (R82: six urgent lanes beside Legacy's own six, MapLoader.js:37, made the bridge slower). While Legacy
 // loads a map (busy()) no file is started; one under way finishes. The browser's HTTP/1.1 limit is 6 connections a host and the page's push stream
@@ -42,11 +44,19 @@ export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEn
   return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
 
+// ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
+// .act then .spr as Legacy's EntityView asks them (Renderer/Entity/EntityView.js:387-388), by the URL its FileManager builds (the names are ASCII).
+// Only downloaded here; the stage decodes the ones in sight of the arrival before the player enters (odin-rbl-stage prime).
+export async function npcMedia(map, module = () => import('./odin-hub-npcs.mjs')) {
+  const { HUB_NPCS } = await module();
+  return map === HUB_NPCS.map ? HUB_NPCS.npcs.flatMap(([, , , path, spr, act]) => [{ url: `${RBL}${path}.act`, bytes: act }, { url: `${RBL}${path}.spr`, bytes: spr }]) : [];
+}
+
 // The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobbyMedia above; a player
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
-// its three files and ground textures, each with its size) ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
+// its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, npcs = npcMedia, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
@@ -57,6 +67,7 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
     const listed = response.ok ? await response.json() : null;
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
+  if (map && npcs) try { for (const item of await npcs(map)) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }
   if (map && bake) try { for (const item of await bake(map, { fetch })) add(item.url, item.bytes, 'bake'); } catch { /* no bake deployed: the stage draws Legacy's own light */ }
   if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }
   return items;

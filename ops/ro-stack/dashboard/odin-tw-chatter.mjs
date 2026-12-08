@@ -38,6 +38,23 @@ export function freeLook(gl, files, memory) {
 export const isTw = entity => Number.isInteger(entity?.job) && entity.job >= TW_FIRST && entity.job <= TW_LAST;
 const cells = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 
+// R7 (user 12/08 19:40-19:45: load the map's NPCs while the logo / the bridge's film plays, decoded before the player enters, "進去一開始就全開"): as
+// Legacy's loading screen loads a map's files before it goes (Renderer/MapRenderer.js:193-232), the looks of the NPCs in sight of `at` are loaded
+// through Legacy's own loader, one look at a time (each a worker decode and its textures; the next once the .spr is in). rows: odin-hub-npcs.mjs
+// [class, x, y, body path], nearest first; at most `cap` TW looks (TW_CAP, the most ever in sight). client: Legacy's Client; each look is loaded as
+// EntityView asks it (Renderer/Entity/EntityView.js:387-417: the .act, then the .spr in RGBA for a non-player), the next once the .spr is in or failed.
+// done() once all are in; the returned stop() gives up (no done). Nothing else is kept: the entities that come take them from MemoryManager.
+export const PRELOAD_VIEW = 14; // Native's AREA_SIZE (battle_config area_size): what is in sight on arrival
+export function preloadLooks({ rows, at, client, done, view = PRELOAD_VIEW, cap = TW_CAP }) {
+  let tw = 0, i = 0, live = true;
+  const paths = [...new Set(rows.filter(([cls, x, y]) => cells([x, y], at) <= view && (!isTw({ job: cls }) || tw++ < cap)).map(row => row[3]))];
+  const next = () => { if (!live) return; if (i < paths.length) { const path = paths[i++]; client.loadFile(`${path}.act`); client.loadFile(`${path}.spr`, next, next, { to_rgba: true }); } else { live = false; done(); } };
+  next();
+  return () => { live = false; };
+}
+// The look at path (DB.getBodyPath) is decoded in Legacy's memory: both files loaded (exist first: MemoryManager.get makes a slot for a file it lacks).
+export const lookDecoded = (memory, path) => ['.spr', '.act'].every(ext => memory.exist(path + ext) && Boolean(memory.get(path + ext)));
+
 // each(callback): Legacy's EntityManager.forEach; hero(): Session.Entity; emit(event): the feed; release(job): free that look; rand: [0, 1).
 export function createTwChatter({ each, hero, emit, release = () => {}, rand = Math.random }) {
   const next = new Map(); // GID -> the tick its next emotion is due
@@ -90,8 +107,9 @@ export function createTwChatter({ each, hero, emit, release = () => {}, rand = M
 // minute): a TW NPC's entry waits here and is let in by admit(now), called in Legacy's Renderer frame (odin-rbl-stage minimapFrame, no timer of its
 // own): one at most every TW_ADMIT_GAP ms, nearest to the hero first, and at most TW_CAP in Legacy at once. So its sprite is fetched and decoded only
 // once it is let in, one at a time, never as a burst of a whole group. What concerns a waiting NPC is dropped (its leaving forgets it).
-// pass(event) / admit(now) -> the events to hand to Legacy, in order.
-export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP }) {
+// pass(event) / admit(now) -> the events to hand to Legacy, in order. R7: loaded(event) true (its look already decoded: preloadLooks) is let in at
+// once, with no gap: nothing is fetched or decoded for it, so the NPCs in sight are all there on the first frame.
+export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, loaded = () => false }) {
   const shown = new Set(), held = new Map();
   let lastIn = -Infinity;
   const nearest = () => {
@@ -118,12 +136,14 @@ export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP }) {
       return [event];
     },
     admit(now) {
-      if (!held.size || shown.size >= cap || now - lastIn < gap) return [];
+      const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, cap - shown.size));
+      for (const event of out) { held.delete(event.id); shown.add(event.id); }
+      if (!held.size || shown.size >= cap || now - lastIn < gap) return out;
       const next = nearest();
       held.delete(next.id);
       shown.add(next.id);
       lastIn = now;
-      return [next];
+      return [...out, next];
     },
     counts: () => ({ shown: shown.size, held: held.size }),
   };

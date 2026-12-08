@@ -145,6 +145,59 @@ export const RULES = [
     far.pass(enter(7, 112)); far.pass(enter(8, 101)); far.pass(enter(9, 106));
     assert.deepEqual([0, 0, 0].map(t => far.admit(t)[0].id), [8, 9, 7], 'by distance to the hero');
   }],
+  // R7 (user 12/08 19:40-19:45): decoded before entering, all there on the first frame.
+  ['a waiting NPC whose look is decoded is let in at once, with no gap, up to the cap; the others still wait their turn', mod => {
+    const ready = new Set([1, 2, 3]);
+    const gate = mod.createTwGate({ hero: () => ({ position: HERO }), cap: 3, loaded: event => ready.has(event.id) });
+    const enter = (id, x = 100) => ({ e: 'in', kd: 'npc', id, cls: 19000 + id, x, y: 100 });
+    for (const id of [4, 1, 2, 5]) gate.pass(enter(id, 100 + id));
+    assert.deepEqual(gate.admit(0).map(event => event.id), [1, 2, 4], 'both decoded ones at once, then the nearest waiting one on the gap');
+    assert.deepEqual(gate.admit(1), [], 'full (cap 3)');
+    gate.pass({ e: 'out', id: 4, why: 0 }); gate.pass(enter(3));
+    assert.deepEqual(gate.admit(2).map(event => event.id), [3], 'decoded: no 300 ms wait');
+    assert.deepEqual(mod.createTwGate({ hero: () => null }).admit(0), [], 'none waiting, nothing asked');
+    const one = mod.createTwGate({ hero: () => null, cap: 1, loaded: () => true });
+    one.pass(enter(1)); one.pass(enter(2));
+    assert.deepEqual([one.admit(0).length, one.counts()], [1, { shown: 1, held: 1 }], 'decoded ones too: never over the cap');
+  }],
+  ['preloadLooks loads the looks in sight of the arrival one at a time, as EntityView does, nearest first, at most cap TW looks, then done', mod => {
+    assert.equal(mod.PRELOAD_VIEW, 14);
+    const calls = [], pending = [];
+    const client = { loadFile: (file, onload, onerror, args) => { calls.push([file, args ?? null]); if (onload) pending.push([onload, onerror]); } };
+    let done = 0;
+    const rows = [[90, 100, 100, 'data/sprite/npc/4_f_01'], [19001, 101, 100, 'data/sprite/npc/tw_a'], [19002, 114, 100, 'data/sprite/npc/tw_b'],
+      [19003, 100, 86, 'data/sprite/npc/tw_c'], [19004, 115, 100, 'data/sprite/npc/tw_far'], [90, 99, 99, 'data/sprite/npc/4_f_01']];
+    mod.preloadLooks({ rows, at: [100, 100], client, done: () => done++, cap: 2 });
+    assert.deepEqual(calls, [['data/sprite/npc/4_f_01.act', null], ['data/sprite/npc/4_f_01.spr', { to_rgba: true }]], 'one look at a time: .act, then .spr in RGBA');
+    pending.shift()[0]();
+    assert.deepEqual(calls.slice(2).map(c => c[0]), ['data/sprite/npc/tw_a.act', 'data/sprite/npc/tw_a.spr'], 'the next once the .spr is in');
+    pending.shift()[1]();
+    assert.deepEqual(calls.slice(4).map(c => c[0]), ['data/sprite/npc/tw_b.act', 'data/sprite/npc/tw_b.spr'], 'a failed one does not stop the rest');
+    assert.equal(done, 0);
+    pending.shift()[0]();
+    assert.equal(calls.length, 6, 'cap 2 TW looks: tw_c (in sight) is not loaded; tw_far is out of sight; a look twice is loaded once');
+    assert.equal(done, 1, 'done once all are in');
+    const stopped = [];
+    const stop = mod.preloadLooks({ rows, at: [100, 100], client: { loadFile: (file, onload) => { stopped.push(file); if (onload) pending.push([onload]); } }, done: () => done++ });
+    stop(); pending.shift()[0]();
+    assert.deepEqual([stopped.length, done], [2, 1], 'stopped: no next look, no done');
+    const all = [];
+    mod.preloadLooks({ rows, at: [100, 100], client: { loadFile: (file, onload) => { all.push(file); onload?.(); } }, done: () => done++, cap: 10 });
+    assert.deepEqual(all.filter(file => file.endsWith('.spr')), ['4_f_01', 'tw_a', 'tw_b', 'tw_c'].map(name => `data/sprite/npc/${name}.spr`), 'in sight (14 cells, both ways): yes; 15 cells: no');
+    mod.preloadLooks({ rows: [], at: [0, 0], client, done: () => done++ });
+    assert.equal(done, 3, 'nothing to load: done at once');
+  }],
+  ['lookDecoded: both files of the look are in Legacy\'s memory with data; asking makes no slot', mod => {
+    const tag = `rule-${Math.random()}`;
+    assert.equal(mod.lookDecoded(MemoryManager, tag), false);
+    assert.equal(MemoryManager.exist(`${tag}.spr`), false, 'no slot made');
+    MemoryManager.set(`${tag}.spr`, { frames: [] });
+    assert.equal(mod.lookDecoded(MemoryManager, tag), false, '.act missing');
+    MemoryManager.get(`${tag}.act`);
+    assert.equal(mod.lookDecoded(MemoryManager, tag), false, '.act still loading');
+    MemoryManager.set(`${tag}.act`, { actions: [] });
+    assert.equal(mod.lookDecoded(MemoryManager, tag), true);
+  }],
   ['a waiting NPC: its other events are dropped, its leaving forgets it; others pass untouched', mod => {
     const gate = mod.createTwGate({ hero: () => null, cap: 1 });
     const enter = (id, cls = 19000, kd = 'npc') => ({ e: 'in', kd, id, cls, x: 1, y: 1 });

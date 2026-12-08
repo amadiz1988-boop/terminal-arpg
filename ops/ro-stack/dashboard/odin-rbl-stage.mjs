@@ -5,7 +5,7 @@
 // is Renderer.stop + MapRenderer.free (which stops SoundManager; Engine/MapEngine.js:864-866) and a cleared currentMap so the next entry loads the
 // map again (:169). Packets come one by one from the sight lane (odin-rbl-feed.mjs); this module only gives them a stage.
 // Browser only: the vendor tree has import-time side effects (test-g211-rbl-vendor).
-import Thread from './vendor/rbl/Core/Thread.js';
+import Thread from './vendor/rbl/Core/Thread.js'; import Client from './vendor/rbl/Core/Client.js'; import { HUB_NPCS } from './odin-hub-npcs.mjs'; // R7 preloadLooks
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js';
@@ -40,7 +40,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive, eyeProjection } from './odin-immersive.mjs';
-import { createTwChatter, createTwGate, freeLook } from './odin-tw-chatter.mjs';
+import { createTwChatter, createTwGate, freeLook, lookDecoded, preloadLooks } from './odin-tw-chatter.mjs';
 import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -446,7 +446,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     leave();
   };
   // want: the eye shows Legacy's screen (odin-eye showLegacy); ready: the map has loaded (so BGM.filename is this map's); held: the lobby element this stage paused.
-  let want = false, ready = false, held = null, musicSet = false;
+  let want = false, ready = false, held = null, musicSet = false, looks = null; // looks: R7 preloadLooks under way (its stop)
   // G8L-211 odin-smooth A: a closed eye keeps the one map it showed (parsed data and GL), as Legacy keeps the map it is on (Renderer/MapRenderer.js:180-181
   // reloads nothing for the same map); another map (setMap frees the old one, :230) or the tab hidden for PARK_HIDDEN_MS frees it. awaited: the session
   // opened has had no base yet.
@@ -539,7 +539,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
     if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); armPark(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
     else {
-      map = null;
+      map = null; looks?.(); looks = null;
       if (MapRenderer.loading) MapRenderer.cancelLoad();
       Renderer.stop();
       MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
@@ -622,7 +622,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       feed?.close();
       awaited = true;
       const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
-      let failed = null, gate = createTwGate({ hero: () => Session.Entity }); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once
+      let failed = null, gate = createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)) }); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once
       const fail = error => {
         failed = error;
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
@@ -635,7 +635,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         feed(event, frame) {
           if (own !== feed || failed) return false;
           try {
-            if (event === undefined) { gate = createTwGate({ hero: () => Session.Entity }); enter(frame); return false; }
+            if (event === undefined) { gate = createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)) }); enter(frame); return false; }
             if (map === null || parked) return false; // a kept or primed map is not this session's scene until a base enters it
             if (queue) { queue.push(event); return true; }
             return apply(event);
@@ -680,10 +680,10 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       leave(true);
       held = lobby;
       if (MapRenderer.loading) MapRenderer.cancelLoad();
-      map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
+      looks?.(); looks = null; map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
       Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
       MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
-        ready = true;
+        ready = true; looks = true; const stop = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, done: () => { looks = null; } }); if (looks) looks = stop; // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
         // onMapComplete starts the frame loop right after this (MapRenderer.js:646-647): stopped again as leave(true) stops a kept map.
         queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); });
       };
@@ -692,7 +692,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       canvas.remove();
       try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
     },
-    mapState: name => (map !== name ? null : ready ? 'ready' : 'loading'),
+    mapState: name => (map !== name ? null : ready && !looks ? 'ready' : 'loading'),
     loading: () => MapRenderer.loading === true, // R5: Legacy's map requests are under way (the opening preload waits: opening-preload.mjs busy)
     loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
     // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's

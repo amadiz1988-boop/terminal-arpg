@@ -102,10 +102,17 @@ async function primeWiring(appSource = read('app.js')) {
   c.primeOdinMapEarly('prontera'); c.odinRblLoad = null; assert.equal(c.held(), false, '舞台載入失敗：不撐');
 }
 void test('app.js primeOdinMapEarly：prime 角色地圖；載入中／建圖中撐，建好／失敗／不在樹裡不撐', () => primeWiring());
-const CALL = '  if (session.account && odinSightWanted) primeOdinMapEarly(session.character?.map); // R1c: remembered eye only\n';
-void test('app.js enter()：只有記住開眼（odinSightWanted）且已登入角色才 prime（沒記住開眼的人行為不變）', () => {
+const COND = "session.account && (odinSightWanted || (session.character?.map === 'g8l_hub' && !globalThis.navigator?.connection?.saveData))";
+const CALL = `  if (${COND}) primeOdinMapEarly(session.character?.map);\n`;
+// R7（使用者 12/08 19:45）：世界樹一律在 logo 期間建圖＋解碼 NPC（省流量除外）；其他地圖照舊只有記住開眼才 prime。
+const primes = (cond, map, eye, saveData = false, account = true) => new Function('session', 'odinSightWanted', 'globalThis', `return Boolean(${cond});`)({ account, character: { map } }, eye, { navigator: { connection: { saveData } } });
+void test('app.js enter()：記住開眼、或角色在世界樹（非省流量）且已登入才 prime', () => {
   const app = read('app.js');
   assert.equal(app.split(CALL).length, 2, 'enter() 的呼叫點（只此一處）');
+  assert.deepEqual([primes(COND, 'prontera', true), primes(COND, 'prontera', false), primes(COND, 'g8l_hub', false), primes(COND, 'g8l_hub', false, true), primes(COND, 'g8l_hub', true, false, false)],
+    [true, false, true, false, false], '記住開眼→prime；眼關著的一般地圖不 prime；世界樹眼關著也 prime；世界樹省流量不 prime；沒登入不 prime');
+  for (const [name, to] of [['hubIgnored', 'odinSightWanted'], ['hubIgnoresSaveData', "(odinSightWanted || session.character?.map === 'g8l_hub')"], ['everyMap', '(odinSightWanted || !globalThis.navigator?.connection?.saveData)']])
+    assert.throws(() => assert.deepEqual([primes(`session.account && ${to}`, 'prontera', false), primes(`session.account && ${to}`, 'g8l_hub', false), primes(`session.account && ${to}`, 'g8l_hub', false, true)], [false, true, false]), assert.AssertionError, `變異 ${name} 必須紅`);
   assert.equal(app.split('primeOdinMapEarly(').length - 1, 2, '定義一處＋呼叫一處');
   const enter = app.slice(app.indexOf('async function enter('));
   assert.ok(enter.indexOf(CALL) > 0 && enter.indexOf(CALL) < enter.indexOf('applyObservationPolicy('), '在 enter() 拿到 session 之後、同一段');
