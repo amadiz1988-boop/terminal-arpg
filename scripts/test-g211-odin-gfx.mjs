@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GFX, LEVEL, trackGlState, parts, castsShadow, shadowShape, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { GFX, LEVEL, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
@@ -21,11 +21,11 @@ const keepsOriginal = (before, after, replaced = []) => {
   for (const l of lines(before)) if (!replaced.includes(l)) assert.ok(out.has(l), `original line kept: ${l}`);
 };
 
-void test('odin-gfx: parts — A／D 跟著開關；新影子到第 2 級；C 只在第 1 級；關掉全關', () => {
-  assert.deepEqual(parts(true, LEVEL.FULL), { bake: true, cloud: true, grade: true, newShadow: true, light: true });
-  assert.deepEqual(parts(true, LEVEL.NO_LIGHT), { bake: true, cloud: true, grade: true, newShadow: true, light: false });
-  assert.deepEqual(parts(true, LEVEL.LEGACY_SHADOW), { bake: true, cloud: true, grade: true, newShadow: false, light: false });
-  for (const level of Object.values(LEVEL)) assert.deepEqual(Object.values(parts(false, level)), [false, false, false, false, false]);
+void test('odin-gfx: parts — A／D 跟著開關；新影子到第 2 級；C 只在第 1 級；關掉全關（R6：日夜天氣 sky 跟 A／D、風粒子亮窗 wind 跟新影子、點光源 lamps 跟 C）', () => {
+  assert.deepEqual(parts(true, LEVEL.FULL), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: true, lamps: true });
+  assert.deepEqual(parts(true, LEVEL.NO_LIGHT), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: false, lamps: false });
+  assert.deepEqual(parts(true, LEVEL.LEGACY_SHADOW), { bake: true, cloud: true, grade: true, sky: true, newShadow: false, wind: false, light: false, lamps: false });
+  for (const level of Object.values(LEVEL)) assert.deepEqual(Object.values(parts(false, level)), Array(8).fill(false));
 });
 
 void test('odin-gfx: castsShadow 不會比原廠圓影（EntityRender.js 原文條件）多畫', () => {
@@ -51,6 +51,28 @@ void test('odin-gfx: castsShadow 不會比原廠圓影（EntityRender.js 原文�
   assert.equal(castsShadow(Object.assign(Object.create(proto), { objecttype: 5, action: 0, job: 1002, ACTION })), true);
 });
 
+void test('odin-gfx: shadowMesh — 照原廠 generatePlane 每格各用自己四角高度（起伏地形不切影子）', () => {
+  // 地面：每格四角高度＝(i + fx) * 0.7 + 格內 z 方向的坡（同一格 fz=1 那邊高 0.3）
+  const corner = (i, j, fx, fz) => -((i + fx) * 0.7 + fz * 0.3);
+  const out = new Float32Array(6 * 6 * 200), dir = [1, 0];
+  const at = shadowMesh(out, 0, 10.5, 20.5, dir, 3, 0.75, 0.9, corner);
+  assert.ok(at > 0 && at % 36 === 0);
+  const cells = at / 36; assert.ok(cells >= 4 && cells <= 18, `cells ${cells}`);
+  for (let k = 0; k < at; k += 6) {
+    const x = out[k], z = out[k + 2], y = out[k + 1];
+    const cell = Math.floor(k / 36), tri = out.subarray(cell * 36, cell * 36 + 36), ci = Math.min(...[0, 6, 12, 18, 24, 30].map(o => tri[o])), cj = Math.min(...[2, 8, 14, 20, 26, 32].map(o => tri[o]));
+    assert.ok(Math.abs(y - (corner(ci, cj, x - ci, z - cj) - 0.05)) < 1e-6, 'every vertex sits on its own cell corner (+0.05 lift)');
+    const u = (x - 10.5) / 3, v = (z - 20.5) / 0.75; assert.ok(Math.abs(out[k + 3] - u) < 1e-5 && Math.abs(out[k + 4] - v) < 1e-5, 'local coords for the shape'); assert.equal(out[k + 5], Math.fround(0.9));
+  }
+  const xs = []; for (let k = 0; k < at; k += 6) xs.push(out[k]);
+  assert.ok(Math.min(...xs) <= 10.5 - 0.35 * 3 && Math.max(...xs) >= 13.5, 'covers the whole shadow along the sun');
+  const small = new Float32Array(36 * 2); assert.equal(shadowMesh(small, 0, 10.5, 20.5, dir, 3, 0.75, 0.9, corner), 72, 'stops when the buffer is full');
+  const diag = shadowMesh(new Float32Array(36 * 400), 0, 50.5, 50.5, [Math.SQRT1_2, Math.SQRT1_2], 3.5, 0.75, 0.9, () => 0);
+  const dm = new Float32Array(36 * 400), dn = shadowMesh(dm, 0, 50.5, 50.5, [Math.SQRT1_2, Math.SQRT1_2], 3.5, 0.75, 0.9, () => 0);
+  assert.equal(dn, diag);
+  for (let c = 0; c < dn; c += 36) { const us = [], vs = []; for (let k = c; k < c + 36; k += 6) { us.push(dm[k + 3]); vs.push(dm[k + 4]); }
+    assert.ok(Math.min(...us) <= 1 && Math.max(...us) >= -0.35 && Math.min(...vs) <= 1 && Math.max(...vs) >= -1, 'diagonal shadow: no cell entirely outside the rectangle (beyond the tip, behind, or to the sides)'); }
+});
 void test('odin-gfx: shadowShape — 沿太陽反方向、太陽越低越長、上下限', () => {
   const L = [-0.5, -0.707, -0.5]; // 三張烘焙圖的太陽方向（MapRenderer.js:489-503 的 light.direction）
   const s = shadowShape(L, 1);
@@ -104,7 +126,7 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
   keepsOriginal(groundFs, g.fs, ['textureSample.rgb *= lightmap.a;']);
   assert.match(g.fs, /textureSample\.rgb \*= g211Shade\(lightmap\.a\);/);
   assert.match(g.fs, /vec3 g211Shade\(float a\) \{\n\s*if \(uG211On < 0\.5\) return vec3\(a\);/, 'off = Legacy lightmap.a');
-  assert.match(g.fs, /if \(uG211Grade <= 0\.0\) return c;/, 'grade off = original colour');
+  assert.match(g.fs, /if \(uG211Grade <= 0\.0\) return c \* \(vec3\(1\.0\) \+ uG211TintD\);/, 'grade off = original colour (R6: times 1 + tint delta, uniform default 0)');
   const occluded = modelsFs.includes('// #include OccluderFade.glsl') ? modelsFs.replace('// #include OccluderFade.glsl', vendor('Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js')) : modelsFs;
   for (const fs of [modelsFs, occluded]) { const m = injectModels(fs); assert.ok(m); keepsOriginal(fs, m); }
   const s = injectSpriteBatch(spriteFs);
@@ -348,7 +370,7 @@ void test('odin-gfx R5: 烘焙圖背景解碼（createImageBitmap，縮圖也由
 });
 
 void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原廠（A／D 也關、原廠圓影、ground 走原式、不載也不留烘焙圖）；不回升', async () => {
-  assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), [false, false, false, false, false]);
+  assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];
   const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
   globalThis.createImageBitmap = async () => ({ close() {} });
@@ -365,10 +387,45 @@ void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原�
     assert.equal(r.gfx.diagnostics().bake, null, 'bake texture released');
     assert.equal(deleted.length, 1);
     assert.equal(r.Entity.prototype.hideShadow, false, 'Legacy round shadow back');
-    assert.deepEqual(Object.values(r.gfx.diagnostics().parts), [false, false, false, false, false]);
+    assert.deepEqual(Object.values(r.gfx.diagnostics().parts), Array(8).fill(false));
     for (let i = 0; i < 400; i++) r.frame(16.7);
     assert.equal(r.gfx.level(), LEVEL.LEGACY, 'never steps back up');
     const n = asked.length; r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));
     assert.equal(asked.length, n, 'next map: the bake is not even fetched');
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
+});
+
+void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／SnowWeather 在跑）就不疊我們的雨雪粒子；落葉照舊', () => {
+  let vendor = false;
+  const r = rig({ io: { vendorWeather: () => vendor } });
+  r.Ground.init(r.gl, {}); // 進圖（prt_fild08：溫帶戶外）
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00'));
+  r.gfx.forceWeather('rain'); r.frame(); r.frame();
+  const kinds = () => r.gfx.diagnostics().particles.map(([k]) => k);
+  assert.ok(kinds().includes(PARTICLE.rain), 'our rain when Legacy rain is not running');
+  vendor = true; r.frame();
+  assert.ok(!kinds().includes(PARTICLE.rain), 'Legacy rain running = ours off');
+  r.gfx.forceWeather('snow'); r.frame(); r.frame();
+  assert.ok(!kinds().includes(PARTICLE.snow));
+  vendor = false; r.frame();
+  assert.ok(kinds().includes(PARTICLE.snow));
+});
+
+void test('odin-gfx R7: 影子網格快取 — 沒動就沿用（不再讀地面），走動／換圖就重算', () => {
+  let reads = 0, sent = null;
+  const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0] };
+  const r = rig({ io: { EntityManager: { forEach(cb) { cb(ent); } }, Altitude: { getCellHeight: () => (reads++, 0) } } });
+  r.gl.bufferSubData = (t, o, data, from, len) => { sent = Array.from(data.subarray(from, from + len)); };
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T16:00:00+08:00'));
+  r.frame(); r.frame();
+  const first = sent, n = reads;
+  assert.ok(first?.length > 0 && n > 0, 'shadow drawn');
+  r.frame();
+  assert.equal(reads, n, 'standing still: no ground reads');
+  assert.deepEqual(sent, first, 'same mesh drawn');
+  ent.position = [11, 20, 0]; r.frame();
+  assert.ok(reads > n, 'moved: recomputed');
+  assert.equal(sent[0], first[0] + 1, 'mesh follows the entity');
+  const m = reads; r.Ground.init(r.gl, {}); r.frame(); r.frame();
+  assert.ok(reads > m, 'new map: cache dropped');
 });

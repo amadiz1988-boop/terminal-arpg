@@ -1,5 +1,5 @@
 // G8L-211 畫面增強 A（g211-gfx-style R4）：離線重烘地面光照，批次重產用。
-// 用法：node scripts/bake-odin-gfx-light.mjs [--root <Legacy 素材根網址>] [--out <輸出目錄>] [--res 2048] <地圖> [<地圖> ...]
+// 用法：node scripts/bake-odin-gfx-light.mjs [--scene-only] [--root <Legacy 素材根網址>] [--out <輸出目錄>] [--res 2048] <地圖> [<地圖> ...]
 //   預設 --root https://play.g8land.com/ro/client/rbl/（和玩家同一份原檔樹；只讀）、--out public/ro/client/gfx-bake（PNG 由 .gitignore 排除，
 //   manifest.json 進 Git）。輸出：<地圖>.png（R＝太陽可見度、G＝天空可見度、B＝局部亮度倍率÷2，世界 xz 平面，RES²），manifest.json 的那一列（尺寸、太陽方向、亮度倍率、sha256）。
 // 讀圖照原廠：在無頭 Chromium 裡用本 repo 的 Legacy（vendor/rbl）自己的 Thread／MapLoader 載入 RSW／GND／RSM（Core/Thread.js:107，
@@ -13,11 +13,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { BAKE_FLOOR, BAKE_LIGHT } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { lampGlassOf, sceneInPage, sceneOf, texturesInPage, windowsOf, windowsWanted } from './bake-odin-gfx-scene.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const ROOT = opt('--root', 'https://play.g8land.com/ro/client/rbl/'), OUT = resolve(opt('--out', join(repo, 'public/ro/client/gfx-bake'))), RES = +opt('--res', '2048');
+const SCENE_ONLY = args.includes('--scene-only') ? (args.splice(args.indexOf('--scene-only'), 1), true) : false; // R6：只重產場景清單（不重烘 PNG）
 const NSUN = +opt('--nsun', '64'), NSKY = +opt('--nsky', '256'), CONE = +opt('--cone', '2.5');
 if (!args.length) { console.error('usage: node scripts/bake-odin-gfx-light.mjs [--root url] [--out dir] [--res 2048] <map> ...'); process.exit(2); }
 const UA = 'Mozilla/5.0 (bake) G211TEST-gfx-style'; // 公網素材的請求標記（COMMON-RULES 12/06）
@@ -42,13 +44,23 @@ try {
       return route.fulfill({ status: 404, body: '' });
     });
     await page.goto('http://bake.local/');
+    const scene = sceneOf(map, await page.evaluate(sceneInPage, { map, aliases: scope.mapAlias ?? {} })); // R6 場景清單
+    { const tex = await page.evaluate(texturesInPage, { names: [...(windowsWanted(map) ? scene.building : []), ...scene.lamp] }); // R7 逐扇窗、燈罩
+      if (windowsWanted(map)) scene.windows = windowsOf(map, scene.building, tex);
+      scene.lampGlass = lampGlassOf(scene.lamp, tex); }
+    if (SCENE_ONLY) {
+      await page.close();
+      manifest.maps[map] = { ...manifest.maps[map], scene };
+      console.log(map, JSON.stringify({ sway: scene.sway.length, building: scene.building.length, lamp: scene.lamp.length, lights: scene.lights.length, particle: scene.particle, windows: Object.keys(scene.windows ?? {}).length, lampGlass: scene.lampGlass?.length ?? 0 }));
+      continue;
+    }
     const out = await page.evaluate(bakeInPage, { map, aliases: scope.mapAlias ?? {}, RES, NSUN, NSKY, CONE, L: BAKE_LIGHT, FLOOR: BAKE_FLOOR });
     await page.close();
     const png = Buffer.from(out.png.split(',')[1], 'base64');
     mkdirSync(OUT, { recursive: true });
     writeFileSync(join(OUT, `${map}.png`), png);
     manifest.maps[map] = { file: `${map}.png`, sha256: createHash('sha256').update(png).digest('hex'), bytes: png.length, res: RES, rect: out.rect, sun: out.sun,
-      gain: +out.gain.toFixed(4), meanLegacy: +out.meanLegacy.toFixed(4), meanNew: +out.meanNew.toFixed(4), samples: { sun: NSUN, sky: NSKY, coneDeg: CONE } };
+      gain: +out.gain.toFixed(4), meanLegacy: +out.meanLegacy.toFixed(4), meanNew: +out.meanNew.toFixed(4), samples: { sun: NSUN, sky: NSKY, coneDeg: CONE }, scene };
     console.log(map, JSON.stringify({ ...manifest.maps[map], ms: out.ms, gpu: out.gpu, tris: out.tris }));
   }
 } finally { await browser.close(); }

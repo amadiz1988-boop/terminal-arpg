@@ -23,14 +23,15 @@ export function replaceOnce(source, anchor, replacement) {
 const chain = (source, steps) => steps.reduce((s, [a, r]) => (s === null ? null : replaceOnce(s, a, r)), source);
 
 // 淡調色（D）：亮部微暖、暗部微冷、飽和度 +8%、一點 S 曲線；uG211Grade＝0 回原色。R5：S 曲線 0.15→0.05、亮部暖色 1.04→1.02（世界樹亮沙地 +6.9% 超過 ±5%）。
+// R6：最後乘時段色（uG211TintD＝色−1，預設 0＝原色；uniform 沒設過也不會變黑）。
 const GRADE = [
-  'uniform float uG211Grade;',
+  'uniform float uG211Grade; uniform vec3 uG211TintD;',
   'vec3 g211Grade(vec3 c) {',
-  '  if (uG211Grade <= 0.0) return c;',
+  '  if (uG211Grade <= 0.0) return c * (vec3(1.0) + uG211TintD);',
   '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
   '  vec3 g = mix(vec3(l), c, 1.08) * mix(vec3(0.97, 0.99, 1.04), vec3(1.02, 1.0, 0.95), smoothstep(0.15, 0.85, l));',
   '  g = mix(g, g * g * (3.0 - 2.0 * g), 0.05);',
-  '  return mix(c, clamp(g, 0.0, 1.0), uG211Grade);',
+  '  return mix(c, clamp(g, 0.0, 1.0), uG211Grade) * (vec3(1.0) + uG211TintD);',
   '}',
 ].join(NL);
 
@@ -45,15 +46,26 @@ const LIGHT = [
   'vec3 g211Bake(vec2 xz) { vec3 b = texture(uG211Bake, (xz - uG211Rect.xy) / uG211Rect.zw).rgb; return vec3(b.rg, b.b * 2.0); } // b: 局部亮度倍率',
 ].join(NL);
 
+// R6 點光源（夜燈、原廠 RSW 光源、玩家火把、技能以外的會動的光）：世界座標的球形衰減，地面與模型共用。uG211Ln＝0 時不加。
+export const MAX_LIGHTS = 12;
+const POINT = [
+  `uniform vec4 uG211Lp[${MAX_LIGHTS}]; uniform vec4 uG211Lc[${MAX_LIGHTS}]; uniform int uG211Ln;`,
+  'vec3 g211Lights(vec3 p) {',
+  '  vec3 s = vec3(0.0);',
+  `  for (int i = 0; i < ${MAX_LIGHTS}; i++) { if (i >= uG211Ln) break; vec3 d = p - uG211Lp[i].xyz; float a = clamp(1.0 - dot(d, d) / (uG211Lp[i].w * uG211Lp[i].w), 0.0, 1.0); s += uG211Lc[i].rgb * a * a; }`,
+  '  return min(s, vec3(0.9)); // 很多盞疊在一起也不過曝',
+  '}',
+].join(NL);
+
 // 地面：原廠 textureSample.rgb *= lightmap.a（Ground.fs）換成「太陽×可見度×雲＋天空×可見度」；沒有烘焙檔的地圖只疊雲影。
 const GROUND_SHADE = [
-  'in vec3 vG211Pos;',
+  'in vec3 vG211Pos; uniform float uG211Wet;',
   'vec3 g211Shade(float a) {',
   '  if (uG211On < 0.5) return vec3(a);',
-  '  float cl = g211Cloud(vG211Pos.xz);',
-  '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp);',
+  '  float cl = g211Cloud(vG211Pos.xz), wet = 1.0 - 0.12 * uG211Wet; // 雨後地面變深（R6）',
+  '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211Lights(vG211Pos);',
   '  vec3 s = g211Bake(vG211Pos.xz);',
-  `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)}));`,
+  `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)})) * wet + g211Lights(vG211Pos);`,
   '}',
 ].join(NL);
 
@@ -63,16 +75,84 @@ export function injectGround(vs, fs) {
     ['vTextureCoord   = aTextureCoord;', `vTextureCoord   = aTextureCoord;${NL}    vG211Pos = aPosition;`],
   ]);
   const f = chain(fs, [
-    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${GROUND_SHADE}${NL}vec3 posterize(vec3 c) {`],
+    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${GROUND_SHADE}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', 'textureSample.rgb *= g211Shade(lightmap.a);'],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }
 
+// R6 模型：風（頂點依離地高度擺）＋分類（植物／房屋／燈）。每個頂點的資料在一張小貼圖，用 gl_VertexID 取（Legacy 把整張圖的模型合成一個
+// 緩衝、依貼圖合批畫，Models.js:136-157；gl_VertexID＝drawArrays 的 first＋i＝緩衝裡的頂點序號）。R＝離地高度×4（0＝不擺）、G＝分類。
+// 分類由烘焙腳本離線依 RSM 名稱判斷（scripts/bake-odin-gfx-light.mjs sceneOf），執行時照貼圖名套到頂點（odin-gfx.mjs vertexTable）。
+export const CLASS = Object.freeze({ SWAY: 1, BUILDING: 2, LAMP: 3 });
+const MODEL_VS = [
+  'uniform sampler2D uG211Vtx; uniform int uG211VtxW; uniform float uG211VtxOn; uniform vec4 uG211Wind; // 風向 xz、風力（含陣風）、秒',
+  'out vec4 vG211Cls; // 分類、牆面程度（法線越水平越像牆：窗戶只在牆上）、窗戶表列號、這一段的編號（R7）',
+  'vec3 g211Sway(vec3 p) {',
+  '  vG211Cls = vec4(0.0, 1.0 - abs(aVertexNormal.y), 0.0, 0.0);',
+  '  if (uG211VtxOn < 0.5) return p;',
+  '  vec4 f = texelFetch(uG211Vtx, ivec2(gl_VertexID % uG211VtxW, gl_VertexID / uG211VtxW), 0) * 255.0;',
+  '  vG211Cls.x = f.y; vG211Cls.zw = f.y > 1.5 ? f.xz : vec2(0.0); // 房屋：窗戶表列號、段號；燈：燈罩玻璃旗標',
+  '  float h = abs(f.y - 1.0) < 0.5 ? f.x * 0.25 : 0.0; // 只有會擺的那一類；房屋的第一格是窗戶表列號（R7）',
+  '  if (h <= 0.0 || uG211Wind.z <= 0.0) return p;',
+  '  float ph = dot(p.xz, vec2(0.13, 0.09)), t = uG211Wind.w;',
+  '  float bend = h * h / (h + 6.0) * 0.05 * uG211Wind.z; // 樹幹底部不動，越高擺越多',
+  '  float sway = 0.55 + 0.45 * sin(t * 1.9 + ph) + 0.18 * sin(t * 3.7 + ph * 1.7);',
+  '  vec2 d = uG211Wind.xy * bend * sway;',
+  '  return p + vec3(d.x, 0.0, d.y);',
+  '}',
+].join(NL);
+export function injectModelsVs(vs) {
+  return chain(vs, [
+    ['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${MODEL_VS}`],
+    ['gl_Position     = uProjectionMat * uModelViewMat * vec4( aPosition, 1.0);', 'gl_Position     = uProjectionMat * uModelViewMat * vec4( g211Sway(aPosition), 1.0);'],
+  ]);
+}
+// 夜裡：窗戶透暖光、燈罩發光（燈的亮色像素）。uG211Night＝(夜的程度, 亮窗比例, 這一晚的種子, 燈罩亮度)。
+// R7（藝術審查 B2）：窗戶改逐扇標記——烘焙時在房屋貼圖上找出窗的矩形（manifest scene.windows），矩形裡整片換成暖光（玻璃越暗越亮、窗格稍暗，
+// 看得出窗格）、矩形外一圈淡淡的暈；亮不亮用（這一段模型、第幾扇、這一晚）雜湊 → 同一扇窗同一晚固定，深夜比例降低就有一部分熄燈。
+const MODEL_FS = [
+  'in vec4 vG211Cls; uniform vec4 uG211Night; uniform highp sampler2D uG211Win;',
+  'vec3 g211Emit(vec3 tex, vec3 lit, vec2 uv) {',
+  '  if (uG211Night.x <= 0.0) return lit;',
+  '  int cls = int(vG211Cls.x + 0.5);',
+  '  float l = dot(tex, vec3(0.2126, 0.7152, 0.0722));',
+  `  if (cls == ${CLASS.BUILDING}) {`,
+  '    int row = int(vG211Cls.z + 0.5) - 1;',
+  '    if (row < 0 || vG211Cls.y < 0.55) return lit;',
+  '    vec2 p = uv - floor(uv) * step(1.0001, uv) - floor(uv) * step(uv, vec2(-0.0001));',
+  '    float glow = 0.0, halo = 0.0;',
+  '    for (int k = 0; k < 6; k++) {',
+  '      vec4 r = texelFetch(uG211Win, ivec2(k, row), 0);',
+  '      if (r.z <= r.x) break;',
+  '      float on = step(fract(sin(vG211Cls.w * 12.9898 + float(k) * 78.233 + uG211Night.z * 91.7) * 43758.5453), uG211Night.y);',
+  '      vec2 c = (r.xy + r.zw) * 0.5, hs = (r.zw - r.xy) * 0.5, d = abs(p - c) - hs;',
+  '      float out_ = length(max(d, 0.0)), m = min(hs.x, hs.y);',
+  '      float sd = out_ + min(max(d.x, d.y), 0.0);',
+  '      glow = max(glow, on * (1.0 - smoothstep(-0.008, -0.003, sd))); // 往內收一點：矩形邊上的暗描邊不亮',
+  '      halo = max(halo, on * (1.0 - smoothstep(0.0, max(m * 1.6, 0.02), out_)) * step(0.0, max(d.x, d.y)));',
+  '    }',
+  '    vec3 warm = vec3(1.0, 0.74, 0.42);',
+  '    float cool = smoothstep(0.02, 0.1, max(tex.g, tex.b) - tex.r) * (1.0 - smoothstep(0.45, 0.6, l));',
+  '    float pane = max(1.0 - smoothstep(0.18, 0.42, l), cool); // 矩形裡只有玻璃（暗或偏青藍）亮；窗框、窗台照原色只帶一點暖',
+  '    vec3 glass = warm * (1.05 + 0.3 * (1.0 - l));',
+  '    float k = glow * uG211Night.x;',
+  '    return mix(lit * (1.0 + vec3(0.35, 0.2, 0.05) * k * (1.0 - pane)), glass, k * pane * 0.95) + warm * tex * halo * uG211Night.x * 0.6;',
+  '  }',
+  `  if (cls == ${CLASS.LAMP}) {`,
+  '    vec3 lamp = vec3(1.0, 0.78, 0.45);',
+  '    if (vG211Cls.z > 0.5) return mix(lit, lamp * (1.05 + 0.35 * l), min(1.0, uG211Night.w * 1.05)); // R7 燈罩玻璃：整片亮起來',
+  '    return lit + lamp * smoothstep(0.5, 0.78, l) * uG211Night.w;',
+  '  }',
+  '  return lit;',
+  '}',
+].join(NL);
 export function injectModels(fs) {
   return chain(fs, [
-    ['void main(void) {', `${GRADE}${NL}void main(void) {`],
+    ['void main(void) {', `${GRADE}${NL}${POINT}${NL}${MODEL_FS}${NL}void main(void) {`],
+    ['vec3 color = ((uLightMapUse', `vec3 g211Base = textureSample.rgb;${NL}\tvec3 color = ((uLightMapUse`],
+    ['textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);', `textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);${NL}\ttextureSample.rgb = g211Emit(g211Base, textureSample.rgb + g211Base * g211Lights(vWorldPos) * 0.6, vTextureCoord.st);`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}\tfragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
 }
@@ -119,9 +199,10 @@ export function injectSpriteBatch(fs) {
 export const SHADOW_VS = [
   '#version 300 es',
   'in vec3 aPos; in vec3 aLocal;',
-  'uniform mat4 uModelViewMat; uniform mat4 uProjectionMat;',
+  'uniform mat4 uModelViewMat; uniform mat4 uProjectionMat; uniform float uCameraLatitude;',
   'out vec3 vLocal; out vec3 vG211Pos;',
-  'void main() { vLocal = aLocal; vG211Pos = aPos; gl_Position = uProjectionMat * uModelViewMat * vec4(aPos, 1.0); }',
+  '// 貼地網格（odin-gfx.mjs shadowMesh）＋往鏡頭推一點深度：照原廠 MagicTarget.vs（gl_Position.z -= 0.02 / uCameraLatitude）',
+  'void main() { vLocal = aLocal; vG211Pos = aPos; gl_Position = uProjectionMat * uModelViewMat * vec4(aPos, 1.0); gl_Position.z -= 0.02 / uCameraLatitude; }',
 ].join(NL);
 export const SHADOW_FS = [
   '#version 300 es',
@@ -162,4 +243,44 @@ export const SPILL_FS = [
   'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uScene, uWide, uGlow; uniform vec2 uGain; // x 照亮, y 泛光',
   'void main() { vec3 c = texture(uScene, vUv).rgb;',
   '  o = vec4(c + (c * 1.15 + 0.03) * texture(uWide, vUv).rgb * uGain.x + texture(uGlow, vUv).rgb * uGain.y, 1.0); }',
+].join(NL);
+
+// R6 動畫模型（Legacy AnimatedModels，世界樹會動的大葉子等）：只加調色＋時段色，和模型同一段 GRADE。
+export function injectAnimated(fs) {
+  return chain(fs, [
+    ['void main(void) {', `${GRADE}${NL}void main(void) {`],
+    ['fragColor = textureSample;', `fragColor = textureSample;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
+  ]);
+}
+
+// R6 天氣粒子（雨絲、雪、沙、落葉、花瓣）：螢幕空間，位置全由 gl_VertexID 算（不用頂點緩衝），每個粒子 2 個三角形。
+// uG211P＝(秒, 種類, 長寬比, 風往右的量)；種類 0 雨 1 雪 2 沙 3 落葉 4 花瓣。畫在特效層之後（角色之後、介面之下）。
+export const PARTICLE = Object.freeze({ rain: 0, snow: 1, sand: 2, leaf: 3, petal: 4 });
+export const PARTICLE_VS = [
+  '#version 300 es',
+  'precision highp float;',
+  'uniform vec4 uG211P;',
+  'out vec2 vQ; out vec4 vC;',
+  'float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }',
+  'void main() {',
+  '  int i = gl_VertexID / 6, c = gl_VertexID % 6;',
+  '  vec2 q = c == 0 ? vec2(-1.0, -1.0) : c == 1 ? vec2(1.0, -1.0) : c == 2 ? vec2(1.0, 1.0) : c == 3 ? vec2(-1.0, -1.0) : c == 4 ? vec2(1.0, 1.0) : vec2(-1.0, 1.0);',
+  '  float f = float(i), r1 = h(f + 1.3), r2 = h(f * 1.7 + 4.1), r3 = h(f * 2.3 + 7.7), t = uG211P.x, k = uG211P.y, wx = uG211P.w;',
+  '  vec2 v; vec2 size; vec4 col;',
+  '  if (k < 0.5) { v = vec2(wx * 0.5, -1.0) * (1.5 + 0.9 * r3); size = vec2(0.0022, 0.045 + 0.03 * r3); col = vec4(0.78, 0.84, 0.95, 0.20 + 0.12 * r3); }',
+  '  else if (k < 1.5) { v = vec2(wx * 0.25 + 0.03 * sin(t * 1.3 + f), -0.09 - 0.06 * r3); size = vec2(0.004 + 0.004 * r3); col = vec4(1.0, 1.0, 1.0, 0.75); }',
+  '  else if (k < 2.5) { v = vec2(sign(wx + 1e-3) * (0.35 + 0.35 * r3), -0.03 + 0.05 * sin(t * 2.0 + f)); size = vec2(0.003 + 0.002 * r3); col = vec4(0.86, 0.72, 0.5, 0.45); }',
+  '  else { v = vec2(wx * (0.12 + 0.1 * r3) + 0.04 * sin(t * 1.1 + f), -0.05 - 0.04 * r3 + 0.025 * sin(t * 2.3 + f * 3.0)); size = vec2(0.007 + 0.005 * r3, 0.0045 + 0.003 * r3);',
+  '    col = k < 3.5 ? mix(vec4(0.86, 0.52, 0.18, 0.9), vec4(0.62, 0.66, 0.2, 0.9), r2) : vec4(1.0, 0.76, 0.84, 0.9); }',
+  '  vec2 p = fract(vec2(r1, r2) + v * t) * 2.2 - 1.1; // 每個粒子自己的起點，跟時間往風的方向走，出畫面就從另一邊回來',
+  '  vec2 ax = k < 0.5 ? normalize(vec2(v.x, v.y * uG211P.z)) : vec2(cos(t * 2.0 + f), sin(t * 2.0 + f)); // 雨絲沿落下方向拉長，其他的會轉',
+  '  vec2 o = (vec2(ax.y, -ax.x) * q.x * size.x + ax * q.y * size.y);',
+  '  vQ = q; vC = col;',
+  '  gl_Position = vec4(p + vec2(o.x / uG211P.z, o.y), 0.0, 1.0);',
+  '}',
+].join(NL);
+export const PARTICLE_FS = [
+  '#version 300 es',
+  'precision highp float; in vec2 vQ; in vec4 vC; out vec4 o; uniform float uG211A;',
+  'void main() { float a = vC.a * uG211A * (1.0 - smoothstep(0.35, 1.0, length(vQ * vec2(1.0, 0.6)))); if (a <= 0.003) discard; o = vec4(vC.rgb * a, a); }',
 ].join(NL);
