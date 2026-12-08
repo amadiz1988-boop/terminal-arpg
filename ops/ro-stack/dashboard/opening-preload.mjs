@@ -104,10 +104,10 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
     mine.total -= item.bytes - got; // what did not come is no longer owed: the share moves up, never down
   }
   const pause = () => new Promise(resolve => setTimeout(resolve, YIELD_MS));
-  async function start(map, urgent = false) {
+  async function start(map, urgent = false, logo = false) {
     run?.abort();
     wanted = running = map;
-    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && !urgent; // R7: an urgent run (eye, trip) is the map only; the rest waits for an idle run
+    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && logo; // R7: an urgent run (eye, trip) is the map only. web-perf-bisect (R34 rollback): the lobby part (lobby, World Tree NPCs, films) is the logo's run only; an idle run is the map only too (on a phone line the logo's run had not started when the player reached the World Tree, and the idle run there downloaded all 290 NPCs while the player walked). What did not come loads when it is used (Legacy's own)
     if (urgent) rush = mine;
     try {
       await loaded();
@@ -120,14 +120,11 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
       const fits = [];
       for (const item of items) if (item.bytes >= 0 && mine.total + item.bytes <= budget) { fits.push(item); mine.total += item.bytes; } // in priority order; one too big is skipped
       mine.sized = true;
-      // The lobby part (lobby, World Tree NPCs, films) is the logo's: once its run starts downloading it is not listed again, also when the next map cuts
-      // that run off (web-perf-bisect: on a phone line the next map's run listed all 290 NPCs again, downloaded while the player walked); what did not
-      // come loads when it is used (Legacy's own). A run with no lobby (not logged in yet), or cut off before this point, leaves it for the next.
-      if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;
       let next = 0;
       await Promise.all(Array.from({ length: LANES }, async () => {
         while (next < fits.length && !signal.aborted) { if (busy()) await pause(); else await pull(fits[next++], mine, signal); }
       }));
+      if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true; // a run with no lobby (not logged in yet) leaves it for the next
     } finally { mine.sized = true; mine.done = true; }
   }
   // The map to hold in the cache (null: none known). The same map again does nothing; another map stops the run under way (one at a time).
@@ -135,7 +132,7 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   function map(name = null, urgent = false) {
     if (saveData()) return;
     if (name === running) { wanted = name; return; } // R7: also calls off an idle run asked for meanwhile (a trip's last push from the old map)
-    if (urgent || now()) { void start(name, urgent); return; }
+    if (urgent || now()) { void start(name, urgent, !urgent); return; } // !urgent: started while the logo plays (now)
     if (name === wanted) return; // already waiting for its idle moment
     wanted = name;
     idle(() => { if (wanted === name && running !== name && rush?.done !== false) void start(name); }); // R7: never over an urgent run under way

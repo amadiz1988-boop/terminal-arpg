@@ -179,7 +179,7 @@ async function runRules({ createOpeningPreload }) {
   assert.deepEqual(net.gets(), ['/m'], '閒置輪到時地圖已換（n→o）：舊的不抓');
   idles[2](); await drain();
   assert.deepEqual(net.gets(), ['/m', '/o'], '目前這張在閒置時抓');
-  assert.deepEqual(lobbies, [['m', null], ['o', undefined]], 'R7：急件（開眼、出發）那輪只列地圖（lobby null：不列大廳、NPC、服務）；閒置那輪才列');
+  assert.deepEqual(lobbies, [['m', null], ['o', null]], 'R7／web-perf-bisect：急件（開眼、出發）與閒置那輪都只列地圖（lobby null：不列大廳、NPC、服務）；大廳段只屬 logo 那輪');
   let release; const trip = fakeNet({ '/hub': { size: 10, gate: new Promise(resolve => { release = resolve; }) }, '/prt': 10 }), later = [];
   pre = createOpeningPreload({ fetch: trip.fetch, list: async ({ map }) => [{ url: `/${map}`, bytes: 10 }], now: () => false, idle: fn => later.push(fn), saveData: () => false });
   pre.map('hub', true); pre.map('prt'); await drain(); later[0](); await drain(); // the trip's last push from the old map asks for an idle run
@@ -293,9 +293,9 @@ const PRELOAD_BAD = {
   noAbort: [swap(PRELOAD, '    run?.abort();\n', ''), runRules],
   ignoresSaveData: [swap(PRELOAD, '    if (saveData()) return;', ''), runRules],
   progressUnderSaveData: [swap(PRELOAD, 'progress: () => (saveData() ? null : held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),', 'progress: () => (held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),'), runRules],
-  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent); return; }', '{ void start(name, urgent); return; }'), runRules],
-  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent); return; }', 'if (now()) { void start(name, urgent); return; }'), runRules],
-  urgentLobby: [swap(PRELOAD, 'withLobby = !lobbyDone && !urgent;', 'withLobby = !lobbyDone;'), runRules],
+  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent, !urgent); return; }', '{ void start(name, urgent, !urgent); return; }'), runRules],
+  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent, !urgent); return; }', 'if (now()) { void start(name, urgent, !urgent); return; }'), runRules],
+  urgentLobby: [swap(PRELOAD, 'withLobby = !lobbyDone && logo;', 'withLobby = !lobbyDone;'), runRules],
   idleOverRush: [swap(PRELOAD, ' && rush?.done !== false) void start(name);', ') void start(name);'), runRules],
   sameMapKeepsIdle: [swap(PRELOAD, '    if (name === running) { wanted = name; return; }', '    if (name === running) return;'), runRules],
   sixLanes: [swap(PRELOAD, 'const LANES = 2;', 'const LANES = 6;'), lanesRule],
@@ -567,7 +567,7 @@ const wired = async app => {
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {
   await wired(null);
   const idle = await realPage({ splashOn: false });
-  assert.equal(idle.requests.length, 4, '沒播 logo（自動化瀏覽器）：閒置時照樣預抓');
+  assert.deepEqual(idle.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], '沒播 logo（自動化瀏覽器）：閒置時照樣預抓地圖；世界樹 NPC 只在 logo 那輪抓（web-perf-bisect）');
   const saver = await realPage({ splashOn: true, saveData: true });
   assert.deepEqual([saver.requests.length, saver.pcts, saver.progress], [0, [], null], '省流量模式：不抓、不顯示百分比');
 });
