@@ -7427,8 +7427,9 @@ globalThis.roWorldTreeAhead = () => {
   if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');
 };
 // 回世界樹 keeps its travel overlay until Legacy has the World Tree and those looks (world-tree-return.mjs), as Legacy's loading screen stays until the map is
-// in (Renderer/MapRenderer.js:193-232): at most 15 s (opening-preload HOLD_CAP_MS), none for a stage not loading it (mapState null: none, failed, Save-Data).
-globalThis.roWorldTreeReady = () => new Promise(resolve => { const end = Date.now() + 15000, check = () => (odinRblStage?.mapState?.('g8l_hub') === 'loading' && Date.now() < end ? setTimeout(check, 100) : resolve()); check(); });
+// in (Renderer/MapRenderer.js:193-232): at most 15 s (opening-preload HOLD_CAP_MS), none for a stage not loading it (mapState null: none, failed, Save-Data)
+// and none for a closed eye (nothing of it is on the screen; its load goes on behind).
+globalThis.roWorldTreeReady = () => new Promise(resolve => { const end = Date.now() + 15000, check = () => (odinRblStage?.mapState?.('g8l_hub') === 'loading' && odinSightWanted && Date.now() < end ? setTimeout(check, 100) : resolve()); check(); });
 function travelHold(destination) {
   if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null; // R7: the World Tree's NPCs are decoded before the film goes
   const stage = odinRblStage, mapId = destination?.mapId;
