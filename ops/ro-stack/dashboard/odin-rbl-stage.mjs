@@ -40,12 +40,14 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive, eyeProjection } from './odin-immersive.mjs';
+import { createTwChatter } from './odin-tw-chatter.mjs';
 import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
 import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js';
 import ItemTable from './vendor/rbl/DB/Items/ItemTable.js';
+import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
 import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapon.js';
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
@@ -145,7 +147,7 @@ function stateLook(look, job) {
 // items: iteminfo AddItem rows by item id, [unidentified name, unidentified resource, identified name, identified resource] (G8L-211 H3, the ground
 // items ItemObject.add draws: DB.getItemInfo / getItemPath); msg: msgstringtable rows by id (183, the ground item's name "%s: %d ea").
 let tablesSet = false;
-export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {} } = {}) {
+export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {}, npc = {} } = {}) {
   if (tablesSet) return;
   tablesSet = true;
   // G8L-211 A4: HatEffectInfo (hateffectinfo.lub, DBManager.js:6775-6915 loadHatEffectInfo) is filled by DB.init, which the stage does not run; its rows
@@ -153,6 +155,8 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   DB.getHatResource = id => Object.hasOwn(hatEffects, id) ? hatEffects[id] : null;
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
+  // G8L-211 TW NPC looks: the npcidentity rows DB.init merges into MonsterTable (DBManager.js:669-697), so getBodyPath names data/sprite/npc/<row> (:1490-1491).
+  Object.assign(MonsterTable, npc);
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
   // G8L-211 H3: what AddItem puts in (DBManager.js:5911-5931, names already decoded by the generator) and loadTable's `_` to space (:909, :938).
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
@@ -429,9 +433,12 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
       return best;
     }, ...cinema.hooks });
+  // G8L-211 R4 (user 12/06): the TW NPCs' local emotions and staggered idle loops (odin-tw-chatter.mjs), through this session's feed, never the server.
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event) });
   function minimapFrame(tick) {
     immersive.frame(tick);
     cinema.frame(tick);
+    chatter.frame(tick);
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
@@ -499,7 +506,9 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   Background.host = () => Renderer.canvas;
   Background.shown = () => want;
   Object.assign(Guild, { EntityManager, Texture });
-  const idleScreen = Mouse.screen, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
+  // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
+  // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
+  const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 }, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
   let lookHeld = null, zoomHome = null; // zoomHome: the saved zoom before the first pinch (cameraZoom), given back by every cameraReset
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
@@ -647,6 +656,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
           leave(true);
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics() }),
+        local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
       };
       // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
       drain = () => {

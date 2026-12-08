@@ -1,0 +1,272 @@
+/* G8L-211 glass motion (12/08 user: six Kites Motion HTML/CSS prompts, licensed to this project; spec E:/codex-task-data/g211-ui-motion/KITES-PROMPTS.md).
+ * Motion and finish only: no button's function, position, size or hide rule changes. The existing modules own every state (scene data-state
+ * written from the Native push, aria-pressed / aria-expanded / aria-checked / aria-busy / .is-on / [hidden]); this file only draws them, the way
+ * Legacy draws a button from its state (GUIComponent.js:1150-1195 hover/down bitmaps; MobileUI.css:83-100 :active / .active in CSS).
+ * Unlike MobileUI.css:88 (pulse 1.5s infinite) nothing here loops at rest: transitions, or finite animations, so an idle screen draws 0 frames.
+ * Springs are the prompts' values as CSS linear() (damped oscillator sampled at even steps):
+ *   --gm-jelly  response 0.45 dampingFraction 0.55 (1 liquid glass)      800 ms, peak 1.125
+ *   --gm-morph  response 0.35 dampingFraction 0.75 (3 loading to done)   440 ms, peak 1.028
+ *   --gm-pop    stiffness 500 damping 30 (5 dots menu)                   440 ms, peak 1.058
+ *   --gm-badge  stiffness 500 damping 25 (4 saving badge)                440 ms, peak 1.12
+ * No SVG displacement: iOS Safari has none inside backdrop-filter (game-glass.css odin-explore note), so refraction is a static rim and sheen. */
+:root {
+  --gm-jelly: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --gm-morph: cubic-bezier(0.3, 1.2, 0.5, 1);
+  --gm-pop: cubic-bezier(0.3, 1.3, 0.5, 1);
+  --gm-badge: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --gm-jelly: linear(0, 0.035, 0.125, 0.25, 0.392, 0.536, 0.674, 0.797, 0.901, 0.984, 1.046, 1.089, 1.114, 1.125, 1.125, 1.117, 1.103,
+      1.085, 1.067, 1.049, 1.033, 1.018, 1.007, 0.998, 0.991, 0.987, 0.985, 0.984, 0.985, 0.986, 0.988, 0.99, 0.993, 0.995, 0.997, 0.999, 1,
+      1.001, 1.001, 1.002, 1);
+    --gm-morph: linear(0, 0.046, 0.155, 0.293, 0.437, 0.573, 0.692, 0.79, 0.868, 0.927, 0.969, 0.998, 1.015, 1.024, 1.028, 1.028, 1.025,
+      1.022, 1.018, 1.014, 1.01, 1.007, 1.005, 1.003, 1);
+    --gm-pop: linear(0, 0.07, 0.228, 0.418, 0.602, 0.759, 0.88, 0.965, 1.019, 1.047, 1.058, 1.056, 1.048, 1.038, 1.027, 1.017, 1.009, 1.003,
+      1, 0.998, 0.997, 0.997, 0.997, 0.998, 1);
+    --gm-badge: linear(0, 0.072, 0.24, 0.448, 0.653, 0.828, 0.962, 1.052, 1.102, 1.12, 1.115, 1.097, 1.073, 1.048, 1.025, 1.008, 0.996,
+      0.989, 0.986, 0.986, 0.988, 0.991, 0.994, 0.996, 1);
+  }
+}
+
+/* 1 液態玻璃 → 狩獵按鈕 (玩家狩獵 / 角色自主 / 彩虹橋 / 地圖情報). Thick glass: a bright rim, a darker lower edge and a sheen band (static).
+ * Pressed, the capsule stretches wide and flat like liquid and the pink / violet / orange light swells inside it; let go, it springs back with the
+ * jelly spring and the light breathes out over 1.2 s. The recorder's own capsule growth and timer are not used: the hunt keys keep their function. */
+#game .hunt-toolbar .hunt-action {
+  position: relative;
+  isolation: isolate;
+  box-shadow: 0 2px 6px rgb(10 20 40 / 14%), inset 0 1px 0 rgb(255 255 255 / 90%), inset 0 -2px 3px rgb(10 20 40 / 12%) !important;
+  transition: transform 800ms var(--gm-jelly), background 0.2s ease;
+}
+#game .hunt-toolbar .hunt-action::before,
+#game .hunt-toolbar .hunt-action::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+#game .hunt-toolbar .hunt-action::before { /* sheen: refraction stand-in */
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 45%) 42%, transparent 54%), linear-gradient(rgb(255 255 255 / 35%), transparent 55%);
+}
+#game .hunt-toolbar .hunt-action::after { /* the glow inside the glass */
+  background: radial-gradient(70% 120% at 20% 60%, rgb(255 120 190 / 70%), transparent 70%), radial-gradient(60% 120% at 55% 40%, rgb(160 110 255 / 65%), transparent 70%),
+    radial-gradient(70% 120% at 85% 60%, rgb(255 165 80 / 70%), transparent 70%);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 1200ms ease-in-out, transform 1200ms ease-in-out;
+}
+#game .hunt-toolbar .hunt-action:active:not(:disabled, [aria-disabled='true']) { transform: scale(1.08, 0.88); transition: transform 110ms ease-out, background 0.2s ease; }
+#game .hunt-toolbar .hunt-action:active:not(:disabled, [aria-disabled='true'])::after { opacity: 1; transform: none; transition: opacity 160ms ease-out, transform 160ms ease-out; }
+
+/* 2 發光把手開關 → 開眼 (LOG title bar) and 沉浸模式 (full-screen bar). The eye key becomes a soft track: the rune is the square knob with a warm
+ * inner light; on, the knob slides across with spring overshoot, turns once (warm to cool blue-white half way), and the track darkens to charcoal.
+ * odin-eye.js still owns is-on and the breathing halo round the key (odin-eye.css .is-on box-shadow). The label, where shown, is 4 CJK glyphs (奧丁之眼) = 4em. */
+#game .log-titlebar .odin-eye-toggle { box-shadow: inset 0 1px 3px rgb(0 0 0 / 30%); transition: background-color 300ms ease; }
+#game #odinEyeToggle.is-on { background: #23252c !important; } /* ids: the window-wide glass button rule (game-glass.css #game .window button:not(...)) is !important */
+.odin-eye-toggle .odin-eye-label { display: inline-block; width: 4em; text-align: center; transition: transform 800ms var(--gm-jelly); }
+.odin-eye-toggle .odin-eye-dot { transition: transform 800ms var(--gm-jelly); }
+.odin-eye-toggle .odin-eye-rune { /* the knob keeps the rune's own width (the key must not grow); its square is a 3 px shadow spread */
+  display: inline-grid;
+  place-items: center;
+  height: 12px;
+  border-radius: 3px;
+  background: radial-gradient(circle at 50% 40%, rgb(255 214 120 / 75%), rgb(255 170 60 / 25%) 70%);
+  box-shadow: 0 0 0 3px rgb(255 200 110 / 45%), inset 0 0 4px rgb(255 220 140 / 90%), 0 0 6px rgb(255 190 90 / 60%);
+  color: #fff6dc;
+  transition: transform 800ms var(--gm-jelly), background 0s 300ms, box-shadow 0s 300ms, color 0s 300ms; /* light turns half way across */
+}
+/* on: knob to the far end, label and dot one knob (rune about 8 + gap 5) to the left. Phone (odin-eye.css:111-115 hides the label at <=420 px): past the dot
+ * (gap 5 + dot 6); wider: past label and dot (5 + 4em + 5 + 6). */
+.odin-eye-toggle { --gm-knob-x: 11px; }
+@media (min-width: 421px) { .odin-eye-toggle { --gm-knob-x: calc(16px + 4em); } }
+.odin-eye-toggle.is-on .odin-eye-rune {
+  transform: translateX(var(--gm-knob-x)) rotate(360deg);
+  background: radial-gradient(circle at 50% 40%, rgb(220 236 255 / 85%), rgb(120 170 255 / 30%) 70%);
+  box-shadow: 0 0 0 3px rgb(170 205 255 / 50%), inset 0 0 4px rgb(225 238 255 / 95%), 0 0 7px rgb(150 195 255 / 75%);
+  color: #0f1d33;
+}
+.odin-eye-toggle.is-on :is(.odin-eye-label, .odin-eye-dot) { transform: translateX(-13px); }
+/* 沉浸模式: the disc is the knob (no room for a track in the 32 px bar key); on, its glyph spins over with the spring and the light turns. The
+ * on colour stays the approved gold lamp (odin-eye.css .odin-fs-immersive[aria-pressed]). */
+#game .combat-window > .odin-fs-bar > .odin-fs-immersive > i { box-shadow: inset 0 0 6px rgb(255 214 120 / 45%), 0 2px 8px rgb(0 0 0 / 35%); transition: background-color 300ms ease, box-shadow 300ms ease; }
+#game .combat-window > .odin-fs-bar > .odin-fs-immersive svg { transition: transform 800ms var(--gm-jelly); }
+#game .combat-window > .odin-fs-bar > .odin-fs-immersive[aria-pressed='true'] > i { box-shadow: inset 0 0 6px rgb(225 238 255 / 80%), 0 0 10px rgb(150 195 255 / 70%); }
+#game .combat-window > .odin-fs-bar > .odin-fs-immersive[aria-pressed='true'] svg { transform: rotate(360deg); }
+
+/* 3 載入→完成 → 服務確認 (轉職 確定, 世界樹 回世界樹/轉蛋/服務卡): one accessory on the key's right edge morphs: a 28x4 dark pill at rest, 36 wide with a
+ * light running through it while the service is in flight, back to the pill (spring) when it ends. 完成 here is the module's own result page
+ * (job-change-ui.mjs:197-199 swaps in 轉職成功 and hides this key; the World Tree keys travel away): neither key is on screen at CONFIRMED, so
+ * the tick disc lives in 4 (the shop key stays visible). In flight = the module's own state: scene data-state SUBMITTING / WAITING_CONFIRMATION / PENDING_VERIFICATION /
+ * CHECKING (job-change-ui.mjs:195, written from the push) or aria-busy (world-tree-return.mjs:194, gacha-shell.mjs:14, service-entry.mjs:51). */
+:is(.job-change-confirm, #game button.world-tree-service) { position: relative; }
+.job-change-confirm { padding-right: 46px !important; } /* room for the accessory; the footer is right-aligned, so the key's right edge stays put */
+.job-change-confirm::after,
+#game button.world-tree-service::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 28px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: rgb(20 28 40 / 70%);
+  transform-origin: right center;
+  transition: transform 440ms var(--gm-morph), opacity 200ms ease;
+  pointer-events: none;
+}
+#game button.world-tree-service:not([aria-busy='true'])::after { opacity: 0; } /* eight service cards: the pill shows only while one is in flight */
+:is([data-state='SUBMITTING'], [data-state='WAITING_CONFIRMATION'], [data-state='PENDING_VERIFICATION'], [data-state='CHECKING']) .job-change-confirm::after,
+#game button.world-tree-service[aria-busy='true']::after {
+  transform: scaleX(1.2857);
+  background: linear-gradient(90deg, rgb(20 28 40 / 75%) 0 35%, rgb(255 255 255 / 95%) 50%, rgb(20 28 40 / 75%) 65% 100%) 0 0 / 300% 100%;
+  animation: gm-bar-run 900ms ease-in-out 8 alternate;
+}
+@keyframes gm-bar-run { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* 4 儲存→已儲存 → 送出交易 (商店 確定 / 賣出所選). In flight (scene data-state as above; merchant-frozen-ui.mjs:103) the glass key turns black
+ * with white text within 200 ms (the label rolls up to 處理中) and a 22 px white badge pops onto its top-right corner (scale 0 to 1, badge spring)
+ * with a ring turning once per 0.8 s. CONFIRMED: the ring becomes a tick, the label rolls to 完成, the badge bounces; 1.5 s later everything
+ * returns (the key's own label rolls back, the badge shrinks away). The label overlay is aria-hidden by nature (generated content); the scene's
+ * own role=status notice (town-service-notice) still announces the state. The key's width never changes (position rule). */
+.shop-scene .town-service-foot > button.primary { position: relative; }
+/* The black capsule with the new label is a layer over the key (the key's own blue glass is !important in game-glass.css:323-329 and must stay
+ * for every other state): it rolls up from the key's bottom edge, clipped there, and rolls on up and away when done. */
+.shop-scene .town-service-foot > button.primary::before {
+  content: '處理中';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: #111;
+  color: #fff;
+  opacity: 0;
+  transform: translateY(100%);
+  transition: transform 300ms var(--gm-morph), opacity 200ms ease;
+  pointer-events: none;
+}
+.shop-scene .town-service-foot > button.primary::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 18px; /* the prompt's 22 px is for a 44 px key; ours is 22 px tall */
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+  transform: scale(0);
+  transition: transform 440ms var(--gm-badge);
+  pointer-events: none;
+}
+:is([data-state='SUBMITTING'], [data-state='WAITING_CONFIRMATION'], [data-state='CHECKING'], [data-state='CONFIRMED']).shop-scene .town-service-foot > button.primary {
+  clip-path: inset(-14px -14px 0 -2px);
+}
+:is([data-state='SUBMITTING'], [data-state='WAITING_CONFIRMATION'], [data-state='CHECKING']).shop-scene .town-service-foot > button.primary::before { opacity: 1; transform: none; }
+:is([data-state='SUBMITTING'], [data-state='WAITING_CONFIRMATION'], [data-state='CHECKING']).shop-scene .town-service-foot > button.primary::after {
+  transform: scale(1);
+  border: 2.5px solid #d6d6d6;
+  border-top-color: #111;
+  animation: gm-spin 800ms linear 15; /* 12 s at most: a deadline that passes stops the spinner (agents-connection rule 8) */
+}
+@keyframes gm-spin { to { rotate: 360deg; } }
+[data-state='CONFIRMED'].shop-scene .town-service-foot > button.primary::before { content: '完成'; animation: gm-saved-label 1900ms var(--gm-morph) 1 both; }
+[data-state='CONFIRMED'].shop-scene .town-service-foot > button.primary::after {
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6.5 11.5l3 3 6-7' fill='none' stroke='%23111' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat;
+  animation: gm-saved-badge 1900ms var(--gm-badge) 1 both;
+}
+@keyframes gm-saved-label { 0% { opacity: 1; transform: translateY(45%); } 12%, 84% { opacity: 1; transform: none; } 100% { opacity: 1; transform: translateY(-100%); } }
+@keyframes gm-saved-badge { 0% { transform: scale(1); clip-path: inset(0 100% 0 0 round 50%); } 13% { transform: scale(1.18); clip-path: inset(0 0 0 0 round 50%); }
+  24%, 84% { transform: scale(1); } 100% { transform: scale(0); } }
+
+/* 5 ••• 彈出選單 → 更多 (#topBarMenu) and 角色 (#topBarCharacter). The sheet grows out of its key (32 px disc to full sheet, corner radius
+ * settling) with the stiffness 500 / damping 30 spring, its sections clear from blur 4 px one after another (25 ms stagger), and the key's dots
+ * dim while it is open. Closing (Esc, a tap outside, the key: top-bar.mjs sheet, which also returns focus) runs it backwards before display:none
+ * (transition-behavior allow-discrete). Browsers without @starting-style open at once as before. The sheets stay role=dialog: they hold forms. */
+#topBar :is(.top-bar-menu, .top-bar-sheet) {
+  transition: transform 440ms var(--gm-pop), opacity 180ms ease, border-radius 440ms var(--gm-pop), display 440ms allow-discrete;
+}
+#topBar .top-bar-menu { transform-origin: calc(100% - 24px) -26px; }
+#topBar .top-bar-sheet { transform-origin: 26px -26px; }
+#topBar :is(.top-bar-menu, .top-bar-sheet)[hidden] { opacity: 0; transform: scale(0.09, 0.06); border-radius: 16px; pointer-events: none; transition-duration: 260ms, 200ms, 260ms, 260ms; transition-timing-function: ease-in; }
+@starting-style {
+  #topBar :is(.top-bar-menu, .top-bar-sheet):not([hidden]) { opacity: 0; transform: scale(0.09, 0.06); }
+  #topBar :is(.top-bar-menu, .top-bar-sheet):not([hidden]) > * { opacity: 0; }
+  #topBar :is(.top-bar-menu, .top-bar-sheet):not([hidden]) > :is(button, span, .lamp) { filter: blur(4px); } /* small items only: a blur over the whole settings page cost frames (5-more-menu 47.5 fps) */
+}
+#topBar :is(.top-bar-menu, .top-bar-sheet) > * { transition: opacity 220ms ease, filter 220ms ease; }
+#topBar :is(.top-bar-menu, .top-bar-sheet) > :nth-child(2) { transition-delay: 25ms; }
+#topBar :is(.top-bar-menu, .top-bar-sheet) > :nth-child(3) { transition-delay: 50ms; }
+#topBar :is(.top-bar-menu, .top-bar-sheet) > :nth-child(n + 4) { transition-delay: 75ms; }
+#topBar #topBarMore > svg { transition: opacity 200ms ease; }
+#topBar #topBarMore[aria-expanded='true'] > svg { opacity: 0.35; }
+
+/* 6 元素卡 → 轉職選項 (job-change-ui.mjs:144 role=radio aria-checked) and 地圖樓層 (app.js:7049 aria-pressed). A tap (no hover on a phone) picks a
+ * card: it grows a little and lights its element, the others dim; the light spills below it like a reflection, and changing the pick
+ * cross-fades (opacity transitions). The element bursts once (1.6 s) and then holds a still glow. Job to element: fire = 劍士 魔法師 騎士 巫師
+ * 十字軍 武僧; wind = 弓箭手 盜賊 獵人 刺客 賢者 流氓; flower = 詩人 舞孃; gold = every other job and every map floor. */
+:is(.job-change-choice, .world-map-floor-button) {
+  --gm-el: 255 200 90;
+  position: relative;
+  isolation: isolate;
+  transition: transform 440ms var(--gm-morph), opacity 300ms ease;
+}
+.job-change-choice:is([data-next-job='1'], [data-next-job='2'], [data-next-job='7'], [data-next-job='9'], [data-next-job='14'], [data-next-job='15']) { --gm-el: 255 120 60; }
+.job-change-choice:is([data-next-job='3'], [data-next-job='6'], [data-next-job='11'], [data-next-job='12'], [data-next-job='16'], [data-next-job='17']) { --gm-el: 90 220 230; }
+.job-change-choice:is([data-next-job='19'], [data-next-job='20']) { --gm-el: 255 140 200; }
+:is(.job-change-choice, .world-map-floor-button)::before {
+  content: '';
+  position: absolute;
+  inset: -3px -3px -12px;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(60% 50% at 50% 45%, rgb(var(--gm-el) / 55%), transparent 75%), radial-gradient(50% 14% at 50% 96%, rgb(var(--gm-el) / 45%), transparent 100%);
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
+:is(.job-change-choice, .world-map-floor-button)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+:is(.job-change-choice[aria-checked='true'], .world-map-floor-button[aria-pressed='true']) { transform: scale(1.04); }
+:is(.job-change-choice[aria-checked='true'], .world-map-floor-button[aria-pressed='true'])::before { opacity: 1; }
+:has(> .job-change-choice[aria-checked='true']) > .job-change-choice:not([aria-checked='true']),
+:has(> .world-map-floor-button[aria-pressed='true']) > .world-map-floor-button:not([aria-pressed='true']) { opacity: 0.6; }
+/* the one burst per element */
+.job-change-choice[aria-checked='true']::after,
+.world-map-floor-button[aria-pressed='true']::after {
+  background: radial-gradient(circle, rgb(var(--gm-el) / 90%) 1.5px, transparent 2px) 0 0 / 14px 14px;
+  animation: gm-rise 1600ms ease-out 1;
+}
+.job-change-choice:is([data-next-job='3'], [data-next-job='6'], [data-next-job='11'], [data-next-job='12'], [data-next-job='16'], [data-next-job='17'])[aria-checked='true']::after {
+  background: repeating-linear-gradient(160deg, transparent 0 9px, rgb(var(--gm-el) / 70%) 9px 10px, transparent 10px 22px) 0 0 / 200% 100%;
+  animation: gm-gust 1600ms ease-out 1;
+}
+.job-change-choice:is([data-next-job='19'], [data-next-job='20'])[aria-checked='true']::after {
+  background: radial-gradient(ellipse 3px 2px, rgb(var(--gm-el) / 95%) 90%, transparent 100%) 0 0 / 18px 16px;
+  animation: gm-fall 1600ms ease-out 1;
+}
+@keyframes gm-rise { 0% { opacity: 0; background-position: 0 100%; } 25% { opacity: 1; } 100% { opacity: 0; background-position: 4px -40px; } }
+@keyframes gm-gust { 0% { opacity: 0; background-position: 100% 0; } 25% { opacity: 1; } 100% { opacity: 0; background-position: 0 0; } }
+@keyframes gm-fall { 0% { opacity: 0; background-position: 0 -30px; } 25% { opacity: 1; } 100% { opacity: 0; background-position: 6px 40px; } }
+
+/* Reduced motion: the prompts' fallback, a cross-fade. Every transform and animation goes; colours, glows and opacity changes stay. */
+@media (prefers-reduced-motion: reduce) {
+  #game .hunt-toolbar .hunt-action, #game .hunt-toolbar .hunt-action::after, .odin-eye-toggle :is(.odin-eye-rune, .odin-eye-label, .odin-eye-dot),
+  .odin-fs-immersive svg, .job-change-confirm::after, #game button.world-tree-service::after, .shop-scene .town-service-foot > button.primary,
+  .shop-scene .town-service-foot > button.primary::before, .shop-scene .town-service-foot > button.primary::after,
+  #topBar :is(.top-bar-menu, .top-bar-sheet), :is(.job-change-choice, .world-map-floor-button), :is(.job-change-choice, .world-map-floor-button)::after {
+    animation: none !important;
+    transform: none !important;
+  }
+  #topBar :is(.top-bar-menu, .top-bar-sheet) { transition: opacity 180ms ease, display 180ms allow-discrete; }
+  .odin-eye-toggle .odin-eye-label { width: auto; }
+}

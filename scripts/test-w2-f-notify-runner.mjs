@@ -261,3 +261,10 @@ test('G8L-211 chat room P1 tests have both scheduling and explicit registrations
     assert.equal(registry.added.filter(arg => arg === file).length, 1);
   }
 });
+
+test('G8L-211 glass motion test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-glass-motion.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
