@@ -99,6 +99,18 @@
 #game .combat-window > .odin-film {
   background: transparent !important;
 }
+/* 狩獵沉浸正式版的子母畫面（odin-hunt-stage.mjs 的 canvas.odin-hunt-pip，DESIGN-B §5.4）：主鏡頭飛到別處時留住主角戰況的小畫面。
+   同樣是直屬子元素，照上面同法不吃煙燻玻璃（否則小畫面被壓暗）。外框：2 px 米白線、圓角 6 px、一道陰影；沒有文字、沒有光效。 */
+#game .combat-window > .odin-hunt-pip {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px solid #f4f1e6;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);
+  background: transparent !important;
+  pointer-events: none;
+}
 #log .odin-eye-taken {
   color: transparent;
   text-shadow: none;

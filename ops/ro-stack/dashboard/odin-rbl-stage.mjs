@@ -39,9 +39,9 @@ import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
-import { createImmersive, eyeProjection } from './odin-immersive.mjs';
+import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, freeLook, lookDecoded, preloadLooks } from './odin-tw-chatter.mjs';
-import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
+import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -415,24 +415,12 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // Session.Entity.position / direction over Altitude's size (:458-468, :542); the page's view takes that frame, one reused object, no timer of its own.
   let minimapView = null;
   const minimapAt = { map: '', x: 0, y: 0, dir: 0, width: 0, height: 0 };
-  // 沉浸模式 (odin-immersive.mjs): the director reads the events the feed gets and writes Legacy's camera goals each frame. kit: the hero's weapon as
-  // Legacy types it (DBManager.js:2322 getWeaponType, :2845 isBow; WeaponType.js:29-33 the guns).
-  // 包 1 (odin-cinema-stage.mjs): the overlay, the sky, the numbers, the depth of field, the lens, and the director's lookups for them.
-  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov) });
-  const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
-    aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
-    kit: kitOf, reduced: reducedMotion,
-    // R7 鎖定: the nearest monster to a cell, over Legacy's own entity list (EntityManager.js:85 forEach; Entity.TYPE_MOB Entity.js:111), a dying one
-    // left out as Legacy's own attack paths do (Engine/MapEngine/Entity.js:1431 ACTION.DIE).
-    mobNear: (x, y, cells) => {
-      let best = null, far = cells;
-      EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
-      return best;
-    }, ...cinema.hooks });
+  // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
+  // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
+  const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted });
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager) }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
-    cinema.frame(tick);
     chatter.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
@@ -522,7 +510,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     project();
     PostProcess.recreateFbo(Renderer.gl, canvas.width, canvas.height);
   }
-  // The projection for the eye's panel (odin-immersive.mjs eyeProjection: Legacy's Renderer.resize line, shifted and scaled for the panel).
+  // The projection for the eye's panel (odin-hunt-director.mjs eyeProjection: Legacy's Renderer.resize line, shifted and scaled for the panel).
   function project() { if (fitted.width > 0 && fitted.height > 0) eyeProjection(glMatrix.mat4.perspective, Camera.projection, Renderer.vFov, fitted); }
   // 包 1 the lens: Legacy's own vFov (Renderer.js:125; 30 its third person, Camera.js:452-465) without its Renderer.resize to the window
   // (Camera.updateState, :436-483): only the projection is made again, the canvas (and the picture on it) is left as it is.
@@ -790,11 +778,10 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 沉浸模式's switch (odin-fullscreen.mjs, full screen only). Off is a cut back to Legacy's own view, as a map entry puts it (Camera.init).
     immersive(on) {
       immersive.set(on, Renderer.tick);
-      cinema.set(on);
       if (!on && Camera.target) Camera.init();
     },
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), ...cinema.diagnostics(), gfx: gfx?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, parked, booted, failure, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

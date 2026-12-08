@@ -704,6 +704,8 @@
     "scripts/test-g211-odin-immersive-legacy.mjs",
     "scripts/test-g211-odin-tw-chatter.mjs",
     "scripts/test-g211-odin-tw-chatter-mutations.mjs",
+    "scripts/test-g211-odin-hunt-director.mjs",
+    "scripts/test-g211-odin-hunt-mutations.mjs",
     "scripts/test-g211-quarantine-watch.mjs",
     "scripts/test-g211-odin-immersive.mjs",
     "scripts/test-g211-odin-k1-legacy-ticks.mjs",

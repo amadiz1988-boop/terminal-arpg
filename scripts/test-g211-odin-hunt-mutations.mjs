@@ -1,0 +1,179 @@
+// G8L-211 狩獵沉浸正式版 第 1 包：導演（odin-hunt-director.mjs）與航線（odin-hunt-flight.mjs）的判斷，逐個在記憶體內變異（不寫檔：變異體從 data: URL 載入，
+// LESSONS C8），必須被規則表殺掉（scripts/lib/odin-hunt-rules.mjs、odin-hunt-flight-rules.mjs；公開入口 createHuntDirector、planDeparture 與匯出的純函式）。
+// 一個判斷／比較／守衛一個變異：改條件或刪敘述（LESSONS M36）。變異表列在 REPORT 的「函式 → 判斷 → 變異」對照。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { RULES } from './lib/odin-hunt-rules.mjs';
+import { FLIGHT_RULES } from './lib/odin-hunt-flight-rules.mjs';
+
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
+const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
+const DIRECTOR = read('odin-hunt-director.mjs'), FLIGHT = read('odin-hunt-flight.mjs'), IMPORT = "from './odin-hunt-flight.mjs';";
+const url = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+assert.equal(DIRECTOR.split(IMPORT).length, 2, 'the director imports the flight module once');
+// 導演的變異體載入未變異的航線；航線的變異體同時當成導演的航線（導演的規則也跑，例如防暈由 pace 保證）。
+const loadDirector = (director, flight = FLIGHT) => import(url(director.replace(IMPORT, `from ${JSON.stringify(url(flight))};`)));
+function verdict(mod, rules) {
+  for (const [name, rule] of rules) { try { rule(mod); } catch (error) { return `${name}${error instanceof assert.AssertionError ? '' : ` (threw ${error?.name}: ${String(error?.message).slice(0, 80)})`}`; } }
+  return null;
+}
+
+// [名稱, 原文（檔內恰一次）, 變異]
+const DIRECTOR_MUTANTS = [
+  // 配額（規則 7）
+  ['配額：不清舊的切（永遠不回補）', 'while (cuts.length && cuts[0] <= now - 10000) cuts.shift(); return cuts.length;', 'return cuts.length;'],
+  ['配額：視窗變 5 秒', 'cuts[0] <= now - 10000', 'cuts[0] <= now - 5000'],
+  ['配額：排鏡不看配額', 'const room = cutsIn10(tick) < HUNT.cutsPer10s;', 'const room = true;'],
+  ['配額：換機不看配額', 'const free = !d.swapUntil && cutsIn10(now) < HUNT.cutsPer10s && quiet(now);', 'const free = !d.swapUntil && quiet(now);'],
+  ['配額：對調中別的切用掉預留的那一刀', 'const free = !d.swapUntil && cutsIn10(now) < HUNT.cutsPer10s && quiet(now);', 'const free = cutsIn10(now) < HUNT.cutsPer10s && quiet(now);'],
+  ['配額：對調不預留回來的那一刀', '!dep.swapUntil && cutsIn10(tick) <= HUNT.cutsPer10s - 2', '!dep.swapUntil && cutsIn10(tick) <= HUNT.cutsPer10s - 1'],
+  ['配額：世界的切也佔配額', 'function cut(now, world) { if (world) counts.forced++; else cuts.push(now);', 'function cut(now, world) { if (world) counts.forced++; cuts.push(now);'],
+  ['配額：切沒有記帳', 'function cut(now, world) { if (world) counts.forced++; else cuts.push(now);', 'function cut(now, world) { if (world) counts.forced++;'],
+  // 出手瞬間不切（規則 3）、最短鏡頭
+  ['出手後 150 ms 也切', 'const quiet = now => now - lastAct >= HUNT.hitQuietMs || now < lastAct;', 'const quiet = () => true;'],
+  ['最短鏡頭不守（要切就切）', '(wantCut && age >= take.min)', '(wantCut)'],
+  ['驗不過的鏡頭立刻切（不守子拍 0.8 秒）', 'tick - badSince >= 400 && age >= HUNT.subBeatMs', 'tick - badSince >= 0'],
+  // 防暈
+  ['防暈：轉向不壓', 'if (Math.abs(dy) > max || Math.abs(dp) > max) {', 'if (false) {'],
+  ['防暈：只壓水平、俯仰不壓', 'np = (lp + clamp(dp, -max, max)) * DEG', 'np = (lp + dp) * DEG'],
+  ['防暈：離場速度不壓（最後一道）', 'if (len > cap) view = { ...view, eye: last.eye.map((x, k) => x + (m[k] * cap) / len) };', ''],
+  ['防暈：切之後仍拿切之前當基準', 'function cut(now, world) { if (world) counts.forced++; else cuts.push(now); counts.cuts++; last = null; }', 'function cut(now, world) { if (world) counts.forced++; else cuts.push(now); counts.cuts++; }'],
+  ['防暈：X1 拉遠不限', "if (now0.seg === 'X1') {", "if (now0.seg === 'X0') {"],
+  ['防暈：速度貼限不冷卻', 'if (d.nearMs >= FLIGHT.nearCapMs - 600 || d.turnMs >= FLIGHT.nearCapMs - 600) {', 'if (d.turnMs >= FLIGHT.nearCapMs - 600) {'],
+  ['防暈（r2）：轉向貼限不冷卻', 'if (d.nearMs >= FLIGHT.nearCapMs - 600 || d.turnMs >= FLIGHT.nearCapMs - 600) {', 'if (d.nearMs >= FLIGHT.nearCapMs - 600) {'],
+  ['防暈（r2）：轉向貼限不記時', 'if (turned >= HUNT.turnDps * FLIGHT.nearCap) d.turnMs += dt; else d.turnMs = 0;', 'd.turnMs = 0;'],
+  ['防暈（r2）：冷卻段轉向不放慢', 'd.coolMs > 0 ? 0.72 : 0.97, d.coolMs > 0 ? 0.7 : 0.92);', 'd.coolMs > 0 ? 0.72 : 0.97, 0.92);'],
+  ['防暈：鏡頭鑽地', 'const liftEye = e => { e[2] = Math.max(e[2], ground(e[0], e[1]) + 0.25); return e; };', 'const liftEye = e => e;'],
+  // 出事回主機（規則 1）
+  ['低血不回主機', 'const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;', 'const emergency = () => dead || attackers.size >= HUNT.swarm;'],
+  ['被圍不回主機', 'const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;', 'const emergency = () => dead || hpLow();'],
+  ['出事時離場不結束', "if (danger && !wasSafe) { if (dep) endDepart(tick, 'abort'); else start(choose(tick), tick, true); }", 'if (danger && !wasSafe && !dep) start(choose(tick), tick, true);'],
+  ['出事期間照常排鏡', 'const age = tick - takeAt, calm = !danger && tick >= safeUntil;', 'const age = tick - takeAt, calm = true;'],
+  ['解除後立刻恢復排鏡', 'if (!danger && wasSafe) safeUntil = tick + HUNT.safeMs;', ''],
+  ['出事回主機佔配額', "start(choose(now), now, how === 'abort');", 'start(choose(now), now, false);'],
+  // 離場
+  ['離場：不輪流（永遠甲）', 'n: departures, aspect: aspect()', 'n: 0, aspect: aspect()'],
+  ['離場：不隔 35 秒', 'now - lastDepart >= HUNT.departGapMs && ', ''],
+  ['離場：不看佔比', "share('X', now) + (departures % 2 ? 20000 : 40000) / HUNT.windowMs <= QUOTA.X + 0.05", 'true'],
+  ['離場：連續瞬移也飛', '&& wings.filter(t => t > now - HUNT.wingWindowMs).length < HUNT.wingBurst;', ';'],
+  ['離場：子畫面畫不動也飛', '!reduced() && pip() && shown', '!reduced() && shown'],
+  ['離場：減少動態也飛', '!indoor() && !reduced() && pip()', '!indoor() && pip()'],
+  ['離場：室內也飛', '!emergency() && !indoor() && !reduced()', '!emergency() && !reduced()'],
+  ['離場：一開沉浸就飛', 'lastDepart = tick - HUNT.departGapMs + 12000;', 'lastDepart = -1e9;'],
+  ['離場：乙不換機', "const cue = lastClip ? ended : d.u >= mid || (clip.track === 'F' && heroIn(view).size < HUNT.pipOpen);", 'const cue = lastClip ? ended : false;'],
+  ['離場（r2）：飛行中不守視錐（只靠關鍵點）', 'const fit = v => { if (v.eye[2] - h[2] < 12) return v;', 'const fit = v => { if (true) return v;'],
+  ['離場：落點硬切', "start(mk('N5b', 'F', 'B5', v.fov, {", "cut(now, false); start(mk('N5b', 'F', 'B5', v.fov, {"],
+  ['離場（r2）：注視點不跟主角（回程看著他原本站的地方）', 'aim: v.aim.map((x, i) => x + d.delta[i] * v.fa) }; };', 'aim: v.aim.map((x, i) => x + d.delta[i] * v.follow) }; };'],
+  // 子母畫面
+  ['子畫面：主角很大也開', 'see.size < HUNT.pipOpen || !see.clear', 'true'],
+  ['子畫面：不開', 'const wantPip = fighting(now) && pip() &&', 'const wantPip = false &&'],
+  ['子畫面：沒在打也開著', 'const wantPip = fighting(now) && pip() &&', 'const wantPip = pip() &&'],
+  ['子畫面：擊殺不對調', 'counts.swaps++; dep.swapUntil = tick + HUNT.swapMs; cut(tick, false);', ''],
+  ['子畫面：對調不回來', 'if (d.swapUntil && now >= d.swapUntil) { d.swapUntil = 0; cut(now, false); }', ''],
+  ['子畫面（r2）：被擋著也對調', 'dep.pip && dep.badMs === 0 && !dep.swapUntil', 'dep.pip && !dep.swapUntil'],
+  ['子畫面（r2）：架機不看站不站得住、看不看得見', 'if (stand(eye) && sees(eye, up(a, 0.8), 1)) { pick = [off, k]; break; }', ''],
+  ['子畫面（r2）：架機只看站得住', 'if (stand(eye) && sees(eye, up(a, 0.8), 1)) { pick = [off, k]; break; }', 'if (stand(eye)) { pick = [off, k]; break; }'],
+  ['子畫面（r2）：被擋不換方位', 'if (d.badMs >= 500 && now - d.camAt >= HUNT.minShotMs) { pipPlace(d, now); counts.pipMoves++; }', ''],
+  ['子畫面（r2）：換方位不守 2 秒', 'if (d.badMs >= 500 && now - d.camAt >= HUNT.minShotMs) {', 'if (d.badMs >= 500) {'],
+  ['子畫面（r2）：被擋的不計時（永遠當看得見）', "d.badMs = sees(pipView().eye, up(h, 0.8), 1) ? 0 : d.badMs + dt;", 'd.badMs = 0;'],
+  ['子畫面（r2）：機位硬跟主角（他瞬移時跟著跳）', 'd.anchor[i] += chase(h[i] - d.anchor[i]); }', 'd.anchor[i] = h[i]; }'],
+  ['子畫面：對調時主畫面還是航線', "if (dep.swapUntil) { pipOut = view; view = pipView(); key = 'B4'; cap = null; }", ''],
+  // POV
+  ['POV：超過 2.4 秒不切', 'const povOver = Boolean(take.pov) && age >= HUNT.povMs;', 'const povOver = false;'],
+  ['POV：不隔 50 秒', 'if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6', 'if (flat(h, f) <= 6'],
+  ['POV：主角很遠也用（空景）', 'if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6', 'if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 60'],
+  ['POV：那隻怪不隱藏', 'if (t.pov) { hidden = t.pov; hide(hidden, true); lastPov = now; }', 'if (t.pov) { lastPov = now; }'],
+  ['POV：結束不放回來', 'function unhide() { if (hidden !== null) { hide(hidden, false); hidden = null; } }', 'function unhide() { hidden = null; }'],
+  ['POV：減少動態也用', '<= 6 && !reduced() && predict(foe) - spent >= HUNT.povMs', '<= 6 && predict(foe) - spent >= HUNT.povMs'],
+  // 對焦
+  ['對焦：越肩改近焦', "strength: 0.8, dir: 'far', range: 0.35", "strength: 0.8, dir: 'near', range: 0.35"],
+  ['對焦：反打改近焦', "strength: 0.9, dir: 'far', range: 0.25", "strength: 0.9, dir: 'near', range: 0.25"],
+  ['對焦：旁觀改遠焦', "strength: 0.9, dir: 'near', range: 0.22", "strength: 0.9, dir: 'far', range: 0.22"],
+  ['對焦：旁觀不推焦', 'rack: s * s * (3 - 2 * s)', 'rack: 0'],
+  ['對焦：全清楚沒寫 dir', "const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength: 0, dir: 'far', range: 0.16 });", 'const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength: 0, range: 0.16 });'],
+  ['對焦：離場段開景深', 'optic.dof = dep || !take ? DEEP : take.dof(tick);', "optic.dof = !take ? { mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.8, dir: 'near', range: 0.3 } : take.dof(tick);"],
+  // 看得見、機位
+  ['被擋不換機', 'const hid = !take?.pov && blocked();', 'const hid = false;'],
+  ['被擋的機立刻又用', 'if (hid) sour[take.rig] = tick + 6000;', ''],
+  ['低機位可以站在不可走格', "if (!t.pov && low(v.eye) && !stand(v.eye)) return 'stand';", ''],
+  ['減少動態弧照轉', 'sweep = reduced() ? 0 : 22, th =', 'sweep = 22, th ='],
+  ['高位鏡（r2）：主角在樹下也排', "if (over && canopy(p)) return 'roof';", ''],
+  ['高位鏡（r2）：不分高低（樹冠規則沒人用）', 'over = !t.pov && v.eye[2] - p[2] > 6;', 'over = false;'],
+  ['高位鏡（r2）：POV 收尾的拉遠不驗', 'const afterPov = (h, now) => { const t = n6c(h); return valid(t, now) ? t : choose(now); };', 'const afterPov = h => n6c(h);'],
+  ['巡迴弧（r2）：圓心不跟主角', "view: now => { const c = pos('hero') ?? h; return { eye: eyeAt(c, th(now)), aim: up(c, 0.9) }; },", 'view: now => ({ eye: eyeAt(h, th(now)), aim: up(h, 0.9) }),'],
+  ['巡迴弧（r2）：換目標就打斷（沒有最短 4 秒）', 'len: 4400, min: 4000, th,', 'len: 4400, th,'],
+  ['巡迴弧（r2）：低的高的不輪流', '- (t.id === lastArc ? 0.01 : 0)', '- 0'],
+  // 開關、手指、瞬移
+  ['手指不放手', 'if (on) { holdUntil = tick + HUNT.holdMs;', 'if (on) { holdUntil = 0;'],
+  ['關著也寫', 'const dt = clamp(tick - lastTick, 0, 100), h = on ? pos(\'hero\') : null;', "const dt = clamp(tick - lastTick, 0, 100), h = pos('hero');"],
+  ['瞬移不是世界的切', 'unhide(); dep = null; foe = null; struck = false; dead = false; attackers = new Map(); take = null; last = null; opening = 3;', 'unhide(); dep = null; foe = null; struck = false; dead = false; attackers = new Map(); opening = 3;'],
+  // 舞台的純計算
+  ['相機：zoom 不是距離的兩倍', 'zoom: 2 * dist + altitudeFrom', 'zoom: dist + altitudeFrom'],
+  ['相機：不加 altitudeFrom', 'zoom: 2 * dist + altitudeFrom', 'zoom: 2 * dist'],
+  ['相機：轉角反了', 'yaw: Math.atan2(-dx, dy) / DEG', 'yaw: Math.atan2(dx, dy) / DEG'],
+  ['相機：俯仰反了', 'pitch: 180 + Math.asin(dz / dist) / DEG', 'pitch: 180 - Math.asin(dz / dist) / DEG'],
+  ['子畫面：橫式也用直式版位', 'export const pipRect = aspect => (aspect < 1 ?', 'export const pipRect = aspect => (aspect < 9 ?'],
+  ['子畫面：裁切不跟畫面中心', 'y: panel.cy - h / 2', 'y: panel.height / 2 - h / 2'],
+  ['子畫面：鏡片不放大', 'fov: (2 * Math.atan((Math.tan((fov / 2) * DEG) * panel.scaleH) / h)) / DEG', 'fov'],
+  ['更新率：慢了不降級', 'if (p95 > PIP.slowMs) { level = Math.min(3, level + 1); goodSince = tick; }', 'if (false) { level = Math.min(3, level + 1); goodSince = tick; }'],
+  ['更新率：降到底還畫', 'available: () => level < 3,', 'available: () => true,'],
+  ['更新率：第 2 級仍每幀畫', 'due: () => level === 1 || (level === 2 && n++ % 3 === 0),', 'due: () => level === 1 || level === 2,'],
+  ['更新率：好了也不升回', '} else if (tick - goodSince >= PIP.healMs && level > 1) { level--; goodSince = tick; }', '}'],
+  ['投影：中心不移', '  projection[9] -= 1 - 2 * cy / height;\n', ''],
+];
+const FLIGHT_MUTANTS = [
+  ['上限：不看高度', 'export const capAt = height => Math.min(FLIGHT.speedMax, FLIGHT.speedPerHeight * Math.max(0.5, height));', 'export const capAt = () => FLIGHT.speedMax;'],
+  ['上限：沒有最高 24', 'export const capAt = height => Math.min(FLIGHT.speedMax, FLIGHT.speedPerHeight * Math.max(0.5, height));', 'export const capAt = height => FLIGHT.speedPerHeight * Math.max(0.5, height);'],
+  ['步調：不壓速度', 'move > 0 ? (flowCap(height, view, m) * share) / move : 1', '1'],
+  ['步調：不壓轉向', 'turn > 0 ? (FLIGHT.turnDps * turnShare) / turn : 1', '1'],
+  ['步調（r2）：冷卻段的轉向比例被忽略', 'turn > 0 ? (FLIGHT.turnDps * turnShare) / turn : 1', 'turn > 0 ? (FLIGHT.turnDps * 0.92) / turn : 1'],
+  ['流速上限（r2）：抬平不放寬（原式）', 'return Math.min(FLIGHT.speedMax, capAt(height) / (Math.sin(dip) * slip));', 'return capAt(height);'],
+  ['流速上限（r2）：沒有最高 24', 'return Math.min(FLIGHT.speedMax, capAt(height) / (Math.sin(dip) * slip));', 'return capAt(height) / (Math.sin(dip) * slip);'],
+  ['流速上限（r2）：下緣俯角沒有 25° 的下限', 'clamp(pitch + (view.fov ?? 50) / 2, FLIGHT.dipMin, 90) * DEG', 'clamp(pitch + (view.fov ?? 50) / 2, 1, 90) * DEG'],
+  ['流速上限（r2）：夾角沒有 25° 的下限', 'slip = Math.max(Math.sin(FLIGHT.dipMin * DEG), Math.sqrt(Math.max(0, 1 - c * c)));', 'slip = Math.max(0.01, Math.sqrt(Math.max(0, 1 - c * c)));'],
+  ['流速上限（r2）：不看飛行方向（一律當往前飛）', 'let slip = 1;', 'let slip = Math.sin(dip); move = null; len *= 0;'],
+  ['視錐（r2）：朝天的視線也當落地', 'if (d[2] >= 0) return null;', 'if (false) return null;'],
+  ['視錐（r2）：不壓俯角', 'if (dip >= 80 || footprint({ eye, aim, fov }, aspect, z0).every(p => p && inside(p[0], p[1]))) return aim;', 'if (true) return aim;'],
+  ['視錐（r2）：最多只壓到 60°', 'if (dip >= 80 || footprint(', 'if (dip >= 60 || footprint('],
+  ['視錐（r2）：橫式出圖也不降高度', 'if (hh < 20 || footprint({ eye: e, aim: a, fov: o.fov ?? 50 }, aspect, oz).every(q => q && fits(q[0], q[1]))) return', 'if (true) return'],
+  ['軌（r2）：注視點的跟隨量不獨立', 'fa = k => k.fa ?? fo(k);', 'fa = k => fo(k);'],
+  ['回程（r2）：不看著主角', "{ follow, fa: 1, f: s ? 0.85 : undefined,", "{ follow, f: s ? 0.85 : undefined,"],
+  ['回程（r2）：不挑空的走廊', 'const key = row => (room(row[0]) >= 150 ? 2 : 0) + row[2],', 'const key = row => (room(row[0]) >= 150 ? 2 : 0),'],
+  ['回程（r2）：不看主角背後夠不夠深', 'const key = row => (room(row[0]) >= 150 ? 2 : 0) + row[2],', 'const key = row => row[2],'],
+  ['乙（r2）：落點貼臉（4.6 格）', 'polar(hero, beta + 25 * way[1], 10.5), 3, 1.5, way[1]);', 'polar(hero, beta + 25 * way[1], 4.6), 3, 1.5, way[1]);'],
+  ['甲（r2）：下降不照同一個旋向', 'th = a => th0 + spin * a;', 'th = a => th0 + spin * (a > down ? 2 * down - a : a);'],
+  ['步調：不看俯仰', 'const turn = Math.max(Math.abs(turnTo(y0, y1)), Math.abs(p1 - p0)) / step;', 'const turn = Math.abs(turnTo(y0, y1)) / step;'],
+  ['軌：定格點不停', 'if (keys[i].stop || n < 2) return [0, 0, 0];', 'if (n < 2) return [0, 0, 0];'],
+  ['軌：鏡片不內插', 'fov: A.fov + (B.fov - A.fov) * ease,', 'fov: A.fov,'],
+  ['軌：跟隨量不內插', 'follow: fo(A) + (fo(B) - fo(A)) * ease,', 'follow: fo(A),'],
+  ['排時間：不看比例', 't += k.dt ?? Math.hypot(...move) / ((k.f ?? FLIGHT.cruise) *', 't += k.dt ?? Math.hypot(...move) / ((FLIGHT.cruise) *'],
+  ['排時間：dt 被忽略', 't += k.dt ?? Math.hypot(...move) / (', 't += Math.hypot(...move) / ('],
+  ['排時間：高度不是離地', 'cap = q => flowCap(q.e[2] - ground(q.e[0], q.e[1]),', 'cap = q => flowCap(q.e[2],'],
+  ['輪流：永遠甲', "variant = n % 2 ? 'b' : 'a'", "variant = 'a'"],
+  ['輪流：環繞方向不對調', 'spin = n % 4 < 2 ? 1 : -1', 'spin = 1'],
+  ['路線點：方位不換', 'const prefer = (n * 135) % 360;', 'const prefer = 0;'],
+  ['路線點：可以在地圖外', 'if (!inside(A[0], A[1])) return -1;', ''],
+  ['路線點：整張圖是林子就不飛', '.filter(row => row[2] >= 0);', '.filter(row => row[2] > 0);'],
+  ['地圖太小照飛', '    if (!way) return null;\n    const beta = way[0], total', '    const beta = way?.[0] ?? 0, total'],
+  ['低空：樹林上空不拉高', 'const low = h < FLIGHT.lowClear && !o.land && blocked(x, y);', 'const low = false;'],
+  ['回程：落點不跟主角', "K(land[0], land[1], landH, ...heroAim, { follow: 1, land: true, stop: true, f: 0.6, seg: 'LAND' })", "K(land[0], land[1], landH, ...heroAim, { follow: 0, land: true, stop: true, f: 0.6, seg: 'LAND' })"],
+  ['起飛：不從現在的畫面接', "const start = { e: [...from.eye], a: [...from.aim], fov: from.fov, stop: true, seg: 'X1', follow: 1 };", "const start = { e: [hero[0], hero[1] - 8, hero[2] + 6], a: [...from.aim], fov: from.fov, stop: true, seg: 'X1', follow: 1 };"],
+  ['乙：待命的機器不先飛', "{ track: 'H', from: 0.6 }, { track: 'E', from: 0 }, { track: 'V', from: 1.5 }", "{ track: 'H', from: 0 }, { track: 'E', from: 0 }, { track: 'V', from: 0 }"],
+  ['乙：探索機完全靜止', '{ fov: 40, dt: 2.4 }), K(P[0] - side[0] * 2, P[1] - side[1] * 2, 1.7,', '{ fov: 40, dt: 2.4 }), K(P[0], P[1], 1.7,'],
+];
+
+const directorBase = await loadDirector(DIRECTOR), flightBase = await import(url(FLIGHT));
+void test('未變異：兩張規則表全過（否則下面的「被殺」沒有意義）', () => { assert.equal(verdict(directorBase, RULES), null); assert.equal(verdict(flightBase, FLIGHT_RULES), null); });
+for (const [name, from, to] of DIRECTOR_MUTANTS) void test(`mutant killed: 導演：${name}`, { timeout: 120000 }, async () => {
+  assert.equal(DIRECTOR.split(from).length, 2, `anchor must be in odin-hunt-director.mjs exactly once: ${from}`);
+  const killer = verdict(await loadDirector(DIRECTOR.replace(from, () => to)), RULES);
+  assert.ok(killer, `SURVIVED: ${name}`);
+});
+for (const [name, from, to] of FLIGHT_MUTANTS) void test(`mutant killed: 航線：${name}`, { timeout: 120000 }, async () => {
+  assert.equal(FLIGHT.split(from).length, 2, `anchor must be in odin-hunt-flight.mjs exactly once: ${from}`);
+  const mutant = FLIGHT.replace(from, () => to);
+  const killer = verdict(await import(url(mutant)), FLIGHT_RULES) ?? verdict(await loadDirector(DIRECTOR, mutant), RULES);
+  assert.ok(killer, `SURVIVED: ${name}`);
+});
