@@ -8,6 +8,11 @@
 // upstream, the hero is not moved here: it walks Native's pushed path (ZC_NOTIFY_PLAYERMOVE, the stage's EntityWalk walkTo; 12/06 user: #756's
 // own-walk guess pulled the hero back, so it is gone).
 // Touch drags follow the project's own setPointerCapture drags (kafra-surface.mjs:36, lobby-eye.mjs:39); Legacy has no touch stick (Gamepad API only).
+// G8L-211 explore touch (12/08 user: 跟競品一樣): the stick floats - a press on the picture's empty lower-left (stickArea) or on the resting ring
+// becomes the stick where the finger is once it drags DRAG_SLOP px, and goes back to its corner when let go; a press let go within TAP_MS without
+// that drag is a tap: the floor cell under it (the stage's pick, Legacy's floor ray) is sent as explore_move {x, y}, Native walks there (Legacy's
+// click, Engine/MapEngine.js:1068-1094) and pushes the cell as the field's to, which the stage marks with Legacy's GridSelector (mark). A tap on the
+// rest of the picture walks too. Buttons and bars are not the picture, so they never start either (星語仙境 myro-ui.js: the same 14 px / 600 ms).
 import { commandOutcome } from './command-outcome.mjs';
 import { commandPath, requestCommandJson } from './command-post.mjs';
 import { stateFetch } from './state-write.mjs';
@@ -19,6 +24,9 @@ export const SEND_GAP_MS = 150, KEEPALIVE_MS = 5000; // Native ends a held walk 
 export const TURN_MS = 100, LOOK_SLOP = 10, EDGE = 20; // Legacy re-reads a held stick every 100 ms (JoystickPollingLoop.js:13); a drag is a turn past 10 px (Mobile.js:349)
 export const PINCH_SLOP = 10; // two fingers zoom once their gap has changed by more than 10 px (Mobile.js:356)
 export const NAV_BACK_MS = 1200; // 12/06 R-版面 5 (user): the bottom bar comes back this long after the stick is let go
+export const DRAG_SLOP = 14, TAP_MS = 600; // a press is the stick past 14 px, a tap when let go sooner than 600 ms without that (星語仙境)
+// Where a press on the picture is the stick: the lower left (a phone upright: left half, below 45 % of the height; turned: the left 40 %).
+export const stickArea = (x, y, width, height) => (height > width ? x < width * 0.5 && y > height * 0.45 : x < width * 0.4);
 export const ENTER_ARM_MS = 20000; // the map change an enter asked for shows Legacy's loading screen if it comes within this
 const RATE_LIMITED = 'EXPLORE_RATE_LIMITED', HUB_BUSY = 'MOVE_HUB_BUSY'; // HUB_BUSY: the move-direct hub write was refused (503), send again
 const QUIET = new Set([RATE_LIMITED, 'EXPLORE_EYE_CLOSED', 'EXPLORE_WARP_UNKNOWN']); // DESIGN §4.4: the page's own state, not shown
@@ -97,8 +105,10 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // Legacy's loading screen for a map change within ms (0 disarms). notify(code): a refusal the player should read. commands: StateDelta.commands.
 // look(x, y): a finger on the picture turns Legacy's camera (the stage's cameraLook; null lets go). zoom(px): two fingers on it spread by px
 // (closer: negative) zoom it in (the stage's cameraZoom). nav(): the page's bottom bar (mobile-nav.js #gameNavigation), slid away while steering.
+// pick(x, y): the map cell {x, y} under a point of the screen (the stage's explorePick; null: none). mark(cell): the stage draws Legacy's GridSelector
+// on Native's walk cell (exploreMark; null takes it away).
 export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
-  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now() }) {
+  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), pick = () => null, mark = () => {} }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
   layer.className = 'odin-explore'; layer.hidden = true; layer.innerHTML = MARKUP;
@@ -120,6 +130,9 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // pincher: a second finger on the picture (12/06 2nd package); ax/ay, bx/by: the two fingers now; gap: their distance last zoomed at; pinched:
   // this press has pinched, so the finger left does not turn (Legacy's gesture ends with a finger lifted, Mobile.js:280-284).
   let pincher = null, ax = 0, ay = 0, bx = 0, by = 0, gap = 0, zooming = false, pinched = false;
+  // explore touch: press, a finger down that is not yet the stick ({id, x, y, t, el}: el holds its capture); tapper, a finger on the picture that may
+  // be a tap ({id, x, y, t}); capture, the element holding the stick's finger; tapId, the last tap's command; to, the walk cell marked ("x,y").
+  let press = null, tapper = null, capture = zone, tapId = null, to = '', walkTo = null;
   const keys = new Set();
   const trace = stickTrace(view, storage, now, camera);
   const screen = () => doc.documentElement.classList.contains('odin-fs');
@@ -175,6 +188,23 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     sent = undefined;
     if (code === RATE_LIMITED) request(); else if (code === HUB_BUSY) request(); else if (code && !QUIET.has(code)) notify(code);
   }
+  // A tap's refusal is said as the stick's is; nothing is sent again (the next tap is the player's).
+  function tapFailed(id, code) {
+    if (id === tapId && code && !QUIET.has(code)) notify(code);
+  }
+  function tap(x, y) {
+    if (!shown || pointer !== null || keys.size) return;
+    const cell = pick(x, y);
+    if (!Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y) || cell.x < 0 || cell.y < 0 || cell.x > 1023 || cell.y > 1023) return;
+    tapId = post1({ action: 'explore_move', x: cell.x, y: cell.y }, tapFailed);
+  }
+  // Native's walk cell (explore field to) to the stage's marker, only when it changed.
+  function marker(cell) {
+    const key = cell ? `${cell[0]},${cell[1]}` : '';
+    if (key === to) return;
+    to = key;
+    mark(cell ? { x: cell[0], y: cell[1] } : null);
+  }
   function enterFailed(id, code) {
     if (id !== enterId) return;
     disarmEnter();
@@ -184,7 +214,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (!ACTIONS.has(command?.action)) return;
     const outcome = commandOutcome(command);
     if (outcome === 'PENDING' || outcome === 'UNCERTAIN' || outcome === 'CONFIRMED') return;
-    (command.action === 'explore_enter' ? enterFailed : moveFailed)(command.commandId, command.reasonCode);
+    (command.action === 'explore_enter' ? enterFailed : command.commandId === tapId ? tapFailed : moveFailed)(command.commandId, command.reasonCode);
   }) ?? null;
 
   function knobAt(x, y) { knob.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; }
@@ -198,9 +228,11 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     else if (!on && beatTimer !== null) { view.clearInterval(beatTimer); beatTimer = null; }
   }
   function release() {
-    if (pointer !== null && zone.hasPointerCapture?.(pointer)) zone.releasePointerCapture(pointer);
+    if (pointer !== null && capture.hasPointerCapture?.(pointer)) capture.releasePointerCapture(pointer);
     if (pointer !== null) trace.end();
-    pointer = null; origin = null;
+    if (press !== null && press.el.hasPointerCapture?.(press.id)) press.el.releasePointerCapture(press.id);
+    pointer = null; origin = null; press = null; tapper = null;
+    zone.classList.remove('is-float');
     stick.classList.remove('is-active'); stick.classList.add('is-rest'); knobAt(0, 0);
     steer(keys.size ? keysDir(keys, camera()) : null);
     beat();
@@ -265,6 +297,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       }
       if (!show) { keys.clear(); release(); navShow(true); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
+    marker(show ? walkTo : null); // 掛機中 (not allowed) or a loading map: no marker, as no stick
     layer.classList.toggle('is-room', room);
     roomNote.hidden = !(show && room);
     if (room) hint.hidden = true; // the room note takes the hint's place
@@ -280,12 +313,48 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   const observer = win ? new view.MutationObserver(eyeChanged) : null;
   observer?.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
 
+  // A finger down for the stick (the resting ring, or the picture's lower left): it holds its capture and becomes the stick once it drags.
+  function pressStart(event, el) {
+    event.preventDefault(); event.stopPropagation();
+    press = { id: event.pointerId, x: (ax = event.clientX), y: (ay = event.clientY), t: now(), el };
+    tapper = { id: press.id, x: press.x, y: press.y, t: press.t };
+    el.setPointerCapture?.(press.id);
+    hint.hidden = true;
+  }
+  // The press dragged past DRAG_SLOP: the stick, centred where the finger went down (the ring floats there until it lets go).
+  function engage() {
+    pointer = press.id; capture = press.el; origin = { x: press.x, y: press.y }; press = null; tapper = null;
+    zone.style.setProperty('--fx', `${origin.x}px`); zone.style.setProperty('--fy', `${origin.y}px`); zone.classList.add('is-float');
+    trace.press();
+    stick.classList.remove('is-rest'); stick.classList.add('is-active');
+    beat();
+  }
+  const far = (event, from) => (event.clientX - from.x) ** 2 + (event.clientY - from.y) ** 2 >= DRAG_SLOP * DRAG_SLOP;
+  function pressMove(event) {
+    if (tapper !== null && event.pointerId === tapper.id && far(event, tapper)) tapper = null;
+    if (press !== null && event.pointerId === press.id) { ax = event.clientX; ay = event.clientY; if (!far(event, press)) return; engage(); }
+    move(event);
+  }
+  // A finger lifts: the stick lets go, or a press / picture finger that never dragged is a tap (let go in time; a cancel is not one). A tap
+  // in the stick's area is the camera's tap too, as one elsewhere on the picture is (lookEnd: two of them turn it back, full screen only).
+  function pressEnd(event, type) {
+    if (tapper !== null && event.pointerId === tapper.id) {
+      const t = tapper; tapper = null;
+      if (type === 'pointerup' && now() - t.t < TAP_MS) tap(t.x, t.y);
+      if (type === 'pointerup' && press !== null && event.pointerId === press.id && screen() && looker === null) { look(t.x, t.y); look(null); }
+    }
+    if (press !== null && event.pointerId === press.id) {
+      if (press.el.hasPointerCapture?.(press.id)) press.el.releasePointerCapture(press.id);
+      press = null;
+    } else if (event.pointerId === pointer) release();
+  }
   zone.addEventListener('pointerdown', event => {
-    if (!shown || room || pointer !== null) return; // the first finger owns the stick until it lifts
+    if (!shown || room || pointer !== null || press !== null) return; // the first finger owns the stick until it lifts
     const box = zone.getBoundingClientRect(), centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     if (Math.hypot(event.clientX - centre.x, event.clientY - centre.y) > box.width / 2) return; // the ring only, not its square's corners
+    // The resting ring is the stick where it rests, at once (as before 12/08): no drag to wait for, so its feel is the measured one.
     event.preventDefault(); event.stopPropagation();
-    pointer = event.pointerId;
+    pointer = event.pointerId; capture = zone;
     zone.setPointerCapture?.(pointer);
     hint.hidden = true;
     origin = centre; trace.press();
@@ -300,8 +369,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     knobAt(dx * k, dy * k); trace.point(dx, dy);
     steer(stickDir(dx, dy, camera(), want));
   }
-  zone.addEventListener('pointermove', move);
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, event => { if (event.pointerId === pointer) release(); });
+  zone.addEventListener('pointermove', pressMove);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, event => pressEnd(event, type));
   // Camera drag (12/06, g211-camera-drag-eval PLAN §3; 12/06 user: in full screen only, html.odin-fs, exploring or watching; the window never
   // turns and leaving full screen puts the camera back, odin-fullscreen.mjs left -> the stage's cameraReset): one finger on the eye's picture
   // (its LOG area, win > .console; not the title bar, a battle panel's log, the minimap or the full-screen bar, and not within EDGE px of a screen side, Safari's back swipe) turns the camera,
@@ -309,6 +378,15 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // thumb is on the stick, so one finger does it. Past LOOK_SLOP px it is a drag (Mobile.js:349), from where it is then, as Legacy starts it.
   win?.addEventListener('pointerdown', event => {
     const picture = event.target?.closest?.('.console');
+    // A second finger while the first still waits in the stick's area: the two are a pinch (Mobile.js:250-254), the first the camera's.
+    if (press?.el === win && event.pointerId !== press.id && screen() && looker === null) {
+      looker = press.id; lookX = press.x; lookY = press.y; turning = false; press = tapper = null;
+    }
+    // in a chat room rAthena refuses the walk (pc_cant_act, #803's locked ring): no float and no tap either
+    if (shown && !room && picture?.parentElement === win && pointer === null && press === null && looker === null) {
+      if (stickArea(event.clientX, event.clientY, view.innerWidth, view.innerHeight)) { pressStart(event, win); return; }
+      if (tapper === null && keys.size === 0) tapper = { id: event.pointerId, x: event.clientX, y: event.clientY, t: now() };
+    }
     if (!screen() || pincher !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
     if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;
     if (looker !== null) { pinchStart(event); return; }
@@ -316,6 +394,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     win.setPointerCapture?.(looker);
   });
   win?.addEventListener('pointermove', event => {
+    if ((press !== null && event.pointerId === press.id) || event.pointerId === pointer) { pressMove(event); return; }
+    if (tapper !== null && event.pointerId === tapper.id && far(event, tapper)) tapper = null;
     if (event.pointerId !== looker && event.pointerId !== pincher) return; // pointer ids are numbers: none when both are null
     if (!screen()) { lookEnd(false); return; } // full screen ended under the finger: the window does not turn
     if (event.pointerId === looker) { ax = event.clientX; ay = event.clientY; } else { bx = event.clientX; by = event.clientY; }
@@ -331,6 +411,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     look(event.clientX, event.clientY);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => {
+    pressEnd(event, type);
     if (pincher !== null && (event.pointerId === pincher || event.pointerId === looker)) pinchEnd(event.pointerId);
     else if (event.pointerId === looker) lookEnd(type === 'pointerup');
   });
@@ -338,6 +419,11 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   const stop = event => { if (locked && !event.target?.closest?.('.console')) event.preventDefault(); };
   for (const node of [win, layer].filter(Boolean)) for (const type of ['touchmove', 'gesturestart']) node.addEventListener(type, stop, { passive: false });
   zone.addEventListener('touchstart', stop, { passive: false }); // an edge swipe that starts on the stick is the stick's
+  // A finger in the stick's area of the picture is the stick's or a tap, never the log's scroll (its touch-action stays: the window's log scrolls).
+  win?.addEventListener('touchstart', event => {
+    const t = event.changedTouches?.[0];
+    if (shown && t && event.target?.closest?.('.console')?.parentElement === win && stickArea(t.clientX, t.clientY, view.innerWidth, view.innerHeight)) event.preventDefault();
+  }, { passive: false });
   enter.addEventListener('pointerdown', () => enter.classList.add('is-pressed'));
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) enter.addEventListener(type, () => enter.classList.remove('is-pressed'));
   enter.addEventListener('click', () => {
@@ -367,6 +453,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     update(explore) {
       allowed = explore?.allowed === true;
       near = allowed && Array.isArray(explore.near) ? explore.near.filter(row => Number.isSafeInteger(row?.id) && row.id > 0 && typeof row.dst === 'string') : [];
+      walkTo = Array.isArray(explore?.to) && explore.to.length === 2 && explore.to.every(n => Number.isSafeInteger(n) && n >= 0) ? explore.to : null;
       render();
     },
     // Legacy's stage started (true) or finished (false) loading another map: the stick goes, as upstream's removeComponents (the held walk

@@ -22,7 +22,7 @@ export const MUTANTS = Object.freeze({
   'room.create-anywhere': ["if (!host.canCreate()) { host.status?.(text('CHATROOM_NOT_ALLOWED_HERE')); return; }", '', 'chat-room.mjs'],
   'room.sound-ignored': ['if (sound) host.play(sound);', '', 'chat-room.mjs'],
   'room.window-stays': ['sheet.hidden = !(inRoom && expanded);', 'sheet.hidden = !expanded;', 'chat-room.mjs'],
-  'explore.stick-in-room': ['if (!shown || room || pointer !== null) return;', 'if (!shown || pointer !== null) return;', 'odin-explore.mjs'],
+  'explore.stick-in-room': ['if (!shown || room || pointer !== null || press !== null) return;', 'if (!shown || pointer !== null || press !== null) return;', 'odin-explore.mjs'], // 12/08 explore touch: || press
   'explore.keys-in-room': ["(!shown || room || typing(event.target))", '(!shown || typing(event.target))', 'odin-explore.mjs'],
   'css.pale-sub': ['--cr-sub: #42536a;', '--cr-sub: #9aa6b4;', 'chat-room.css'],
 });

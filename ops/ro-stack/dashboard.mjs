@@ -3194,12 +3194,16 @@ async function queueOwnershipCommand(
   else if (action === 'explore_move' || action === 'explore_enter') {
     // G8L-211 town explore: Native's strict payloads (persistent_agent_commands.json explore_move / explore_enter); like odin_eye no revision is compared.
     const dir = body.dir, warpId = body.warpId, enter = action === 'explore_enter';
+    // G8L-211 explore touch: x, y (both, no dir) = a tap on the floor, the map cell to walk to (Native explore_go_to).
+    const cell = n => Number.isSafeInteger(n) && n >= 0 && n <= 1023, tap = !enter && (body.x !== undefined || body.y !== undefined);
     if (typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128 || (enter ? !(Number.isSafeInteger(warpId) && warpId > 0 && warpId <= 0xffffffff)
-      : dir !== undefined && !(Number.isSafeInteger(dir) && dir >= 0 && dir <= 7)))
+      : tap ? !(cell(body.x) && cell(body.y) && dir === undefined) : dir !== undefined && !(Number.isSafeInteger(dir) && dir >= 0 && dir <= 7)))
       throw new HttpError(422, 'invalid_payload');
-    payloadObject = enter ? { warpId, viewerToken: body.viewerToken } : dir === undefined ? { viewerToken: body.viewerToken } : { dir, viewerToken: body.viewerToken };
-    // G8L-211 move direct: written to the hub, no row and no result wait; the answer is the explore field and the position push.
-    const direct = enter ? 'db' : moveDirect.route(charId, body);
+    payloadObject = enter ? { warpId, viewerToken: body.viewerToken } : tap ? { x: body.x, y: body.y, viewerToken: body.viewerToken }
+      : dir === undefined ? { viewerToken: body.viewerToken } : { dir, viewerToken: body.viewerToken };
+    // G8L-211 move direct: written to the hub, no row and no result wait; the answer is the explore field and the position push. A tap takes the
+    // command row (the hub's MOVE line carries a direction only), as explore_enter does.
+    const direct = enter || tap ? 'db' : moveDirect.route(charId, body);
     if (direct === 'busy') throw new HttpError(503, 'MOVE_HUB_BUSY', 0, 'MOVE_HUB_BUSY', 'refused');
     if (direct === 'sent') return buildCommandView({ commandId, charId, action, status: 'CONFIRMED', reasonCode: null,
       expectedRevision: 0, resultingRevision: null, confirmedAt: null }, '');
