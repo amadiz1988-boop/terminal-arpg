@@ -134,10 +134,10 @@ const cases = [
   // ---- app.js setMusicContext: the change asks #bgm to play (unlockAudio), under unlockAudio's own conditions ----
   { name: 'music-change-unlock-removed', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['  bgm.load();\n  unlockAudio();\n}', '  bgm.load();\n}']] },
   { name: 'music-change-load-removed', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['  bgm.src = source;\n  bgm.load();\n  unlockAudio();', '  bgm.src = source;\n  unlockAudio();']] },
-  { name: 'unlock-music-off-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0 &&', '      audioPrefs.musicVolume > 0 &&']] },
-  { name: 'unlock-volume-zero-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicEnabled && audioPrefs.musicVolume > 0 &&', 'audioPrefs.musicEnabled &&']] },
+  { name: 'unlock-music-off-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 &&', '!audioPrefs.muted && audioPrefs.musicVolume > 0 &&']] },
+  { name: 'unlock-volume-zero-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicVolume > 0 && masterGain() > 0', 'masterGain() > 0']] },
   { name: 'unlock-volume-inverted', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicVolume > 0 &&', 'audioPrefs.musicVolume < 1 &&']] },
-  { name: 'unlock-film-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: the same map again', edits: [['  if (!worldMapTravelPresentation?.isTransitionActive() &&\n      audioPrefs.musicEnabled', '  if (audioPrefs.musicEnabled']] },
+  { name: 'unlock-film-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: the same map again', edits: [['  if (!worldMapTravelPresentation?.isTransitionActive() &&\n      currentMusic', '  if (currentMusic']] },
   // ---- app.js the click handler: #logout, #selectLogout ----
   { name: 'rv-logout-selector-restored', file: APP, test: BROWSER, pattern: '^Q4 button sound: #logout', edits: [["button.matches('#selectLogout, #cardMergeCancel')", "button.matches('#selectLogout, #cardMergeCancel, #logout')"]] },
   { name: 'rv-logout-plays-button-sound', file: APP, test: BROWSER, pattern: '^Q4 button sound: #logout', edits: [["#loginForm button, #characterSelectForm button')) playCombatSound", "#loginForm button, #characterSelectForm button, #logout')) playCombatSound"]] },

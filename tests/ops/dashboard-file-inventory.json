@@ -280,6 +280,18 @@
     "kind": "前端需要"
   },
   {
+    "path": "chat-room-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-room.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-room.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "chat-unread.js",
     "kind": "前端需要"
   },
@@ -713,6 +725,34 @@
   },
   {
     "path": "odin-immersive.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-cinema-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-dof.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sky.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/animejs/anime-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/fonts/yujiboku-sfx.woff2",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/fonts/zhimangxing-sfx.woff2",
     "kind": "前端需要"
   },
   {
@@ -2624,18 +2664,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "world-tree-frame.js",
-    "kind": "前端需要"
-  },
-  {
-    "path": "world-tree-minimap.css",
-    "kind": "前端需要"
-  },
-  {
-    "path": "world-tree-minimap.js",
-    "kind": "前端需要"
-  },
-  {
     "path": "world-tree-portal.css",
     "kind": "前端需要"
   },
@@ -2645,10 +2673,6 @@
   },
   {
     "path": "world-tree-teleport-lock.mjs",
-    "kind": "前端需要"
-  },
-  {
-    "path": "world-tree-v3b.png",
     "kind": "前端需要"
   },
   {

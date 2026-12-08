@@ -11,6 +11,10 @@ export const SYSTEM_MESSAGE_WINDOW_MINUTES = PUBLIC_CHAT_WINDOW_MINUTES;
 // rAthena CHAT_SIZE_MAX; Native truncates before recording.
 export const SYSTEM_MESSAGE_MAX_BYTES = 255;
 const authorities = new Set(['rathena.intif_broadcast', 'rathena.intif_broadcast2']);
+// G8L-211 chat p2 R4c: rAthena announces every unoccupied castle in English at WoE start/end (npc/guild/
+// agit_controller.txt:75, npc/re/guild3/agit_main_te.txt:191; no conf switch, the script calls announce directly).
+// Up to 20+ such lines a time flood 系統; the Web drops exactly this one sentence. Conquered/occupied lines stay.
+const UNOCCUPIED_CASTLE = /^The \[[^\]\n]{1,40}\] castle is currently unoccupied\.$/u;
 
 function positiveInteger(value) {
   const number = Number(value);
@@ -30,7 +34,7 @@ export function parseSystemMessageRow([cursor, at, factsText]) {
     return null;
   // Control characters never reach the browser; text is rendered as text.
   const message = facts.message.replace(/[\u0000-\u001f\u007f]/gu, ' ').trim();
-  return message ? { id, at: when, message, authority: facts.authority } : null;
+  return message && !UNOCCUPIED_CASTLE.test(message) ? { id, at: when, message, authority: facts.authority } : null;
 }
 
 // The browser treats /api/social cursors as opaque. The combined form keeps

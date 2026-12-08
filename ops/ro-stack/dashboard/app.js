@@ -363,7 +363,7 @@ function mapMusicSource(context) {
 }
 // G8L-211 hub-bgm: the user's own lists (South Gate 10/04, World Tree 10/09; docs/ro-user-map-music-g108.json playlists), played in order and around again,
 // from the first track on each arrival or character (as before #632). null is the map's own track above. The keys are Native's map names (lastState.derived.map,
-// character.map, the eye's base frame): the World Tree is g8l_hub, also while Legacy shows it on yggdrasil01's window. The eye leaves these maps to the lobby.
+// character.map, the eye's base frame): the World Tree is g8l_hub (Legacy reads splendide's files under that name). The eye leaves these maps to the lobby.
 const userMapPlaylists = Object.freeze({
   prt_fild08: Object.freeze(['/ro/client/bgm/g108-one-step-closer.mp3', null]),
   g8l_hub: Object.freeze(['/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3', '/ro/client/bgm/g121-homura.mp3',
@@ -371,6 +371,13 @@ const userMapPlaylists = Object.freeze({
 });
 const userMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ? userMapPlaylists[context].map(source => source ?? mapMusicSource(context)) : null);
 let musicPlaylistKey = null, musicPlaylistIndex = 0;
+// G8L-211 bgm-loop: music that cannot be heard is not loaded (BGM.js:111,127 load nothing while Preferences.BGM.play is off).
+function musicAudible() { return Boolean(audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 && masterGain() > 0); }
+// A list's track counts as ended only past this much of its own time: iOS Safari sent 'ended' a moment after each load (12/06 Tokyo log: the
+// World Tree's five tracks 17-19 times each in one minute), and every early one moved the list on at once. shortcut: a list track under 10 s never advances.
+// R3 (R92 public-net run: 2, 4, 8 s retries fetched one file 4 times in 5 minutes): one retry per track and stay, a minute later, then rest until the next map.
+const MUSIC_REAL_END_S = 10, MUSIC_RETRY_MS = [60000];
+let musicContext = null, musicFailures = 0, musicRetryTimer = 0, musicResting = false;
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
@@ -393,6 +400,8 @@ const combatSounds = {
   uiCancel: `${officialCombatSoundRoot}/ui_cancel.wav`,
   uiOriginalButton: `${officialCombatSoundRoot}/ui_button_original.wav`,
   uiOriginalCancel: `${officialCombatSoundRoot}/ui_cancel_original.wav`,
+  // G8L-211 chat room P1 (user 12/08): someone leaving the room plays the original data/wav/버튼소리_.wav (entering: uiOriginalButton).
+  uiChatLeave: `${officialCombatSoundRoot}/버튼소리_.wav`,
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
@@ -1323,6 +1332,7 @@ const stateStreamHeld = () => stateStreamSession?.connect?.().resume === true;
 globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', recoveryScope: () => ({accountId: Number(gameEntryBootstrap?.character?.accountId), charId: Number(gameEntryBootstrap?.character?.charId)}), takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
+const ENTRY_PAGE_ERROR_MESSAGE = '畫面發生錯誤，請再按一次進入遊戲';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
 const GAME_ENTRY_TIMEOUT_MS = 8_000;
 const OAUTH_BEGIN_TIMEOUT_MS = 8_000;
@@ -1364,10 +1374,13 @@ const api = async (url, options = {}) => {
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
   delete requestOptions.entryHydrate;
+  // G8L-211 R2: the page's character is the last state's, else the entered one (entry bootstrap); here and where a state is applied
+  // (applyStateBody, applyGameEntryLeanState). A pushed full that lands before the entry body is that character's first state, not a
+  // change of character: it must not cancel the entry read still in flight (resetAppCommandScope's cancelAll, this request's check).
   const commandRequest = requestOptions.command === true, callerCurrent = requestOptions.isCurrent ?? (() => true),
-    requestCharId = Number(lastState?.character?.charId ?? 0), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
+    requestCharId = Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
   const commandCurrent = () => callerCurrent() && !requestOptions.signal?.aborted && !stateStreamSession?.isTaken() &&
-    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId ?? 0) === requestCharId &&
+    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) === requestCharId &&
     globalThis.stateWriter === requestWriter && requestWriter?.token() === requestToken;
   delete requestOptions.command;
   delete requestOptions.isCurrent;
@@ -3370,6 +3383,7 @@ function syncAudioControls() {
   // RBL BGM.js:142,180 sets audio.volume to the preference as it is (Preferences/Audio.js:21: 0.5); only our master slider scales it.
   bgm.volume = Math.max(0, Math.min(1, audioPrefs.musicVolume / 100 * masterGain()));
   bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
+  if (musicAudible() !== (currentMusic !== null)) setMusicContext(musicContext); // bgm-loop: unmuting loads the map's track, muting lets it go
   for (const session of travelCueSessions.values()) session.updateVolume?.();
   const audioToggle = $('#quickAudio');
   if (audioToggle) {
@@ -3615,8 +3629,7 @@ function pageAudioCopy() {
 }
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
-      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0 &&
-      !odinRblStage?.lobbyHeld())
+      currentMusic !== null && !odinRblStage?.lobbyHeld()) // bgm-loop: no track (muted) is nothing to play
     $('#bgm')
       .play()
       .catch(() => {});
@@ -3631,20 +3644,49 @@ function unlockAudio(fromUserGesture = false) {
 function musicMapContext() {
   return lastState?.derived?.map;
 }
+// An error, or an early 'ended', waits a minute and goes on with the same track from where it stopped (the list does not move on): the same src is loaded
+// again and the position put back (BGM.js:136-144 restores cache.currentTime the same way), so the browser asks from there (Range), not the whole file.
+// A second failure lets the file go and the music rests until the next map: no gesture, push or unmute asks for it again.
+function musicFailed() {
+  if (musicRetryTimer) return; // a retry is already waiting (an error and an early 'ended' of one load are one failure)
+  const bgm = $('#bgm');
+  if (musicFailures >= MUSIC_RETRY_MS.length) {
+    musicResting = true; currentMusic = null;
+    bgm.pause(); bgm.removeAttribute('src'); bgm.load();
+    return;
+  }
+  const at = bgm.currentTime, delay = MUSIC_RETRY_MS[musicFailures++];
+  musicRetryTimer = setTimeout(() => { // a new map clears it (setMusicContext)
+    musicRetryTimer = 0;
+    bgm.load(); // muted meanwhile: #bgm has no src, nothing is asked
+    bgm.currentTime = at;
+    unlockAudio();
+  }, delay);
+}
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
   if (typeof context !== 'string' || !context) return; // no map is known yet
+  if (context !== musicContext) { musicContext = context; musicFailures = 0; musicResting = false; clearTimeout(musicRetryTimer); musicRetryTimer = 0; }
   const bgm = $('#bgm'), playlist = userMapPlaylist(context);
   const key = playlist && `${lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId}:${context}`;
   if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }
   bgm.loop = !playlist;
+  bgm.onerror = () => musicFailed();
   bgm.onended = playlist && (() => {
     if (musicPlaylistKey !== key) return;
+    if (bgm.currentTime < MUSIC_REAL_END_S) return void musicFailed();
+    musicFailures = 0;
     musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;
     setMusicContext(context);
   });
   const source = playlist ? playlist[musicPlaylistIndex] : mapMusicSource(context);
+  if (!musicAudible()) { // muted: no file, and the one being fetched is let go; unmuting asks again (syncAudioControls)
+    if (bgm.hasAttribute('src')) { bgm.pause(); bgm.removeAttribute('src'); bgm.load(); }
+    currentMusic = null;
+    return;
+  }
   if (source === null) return;
+  if (musicResting) return; // the failed track rests until the next map
   if (source === currentMusic) { // BGM.js:99: the same file keeps playing; it loops by the element's own attribute (BGM.js:47)
     if (bgm.paused) unlockAudio();
     return;
@@ -3654,6 +3696,29 @@ function setMusicContext(context) {
   bgm.load();
   unlockAudio();
 }
+// G8L-211 bgm-loop ?bgmdbg=1 (as ?stickdbg=1, odin-explore.mjs stickTrace): this phone keeps #bgm's own event sequence in its localStorage, the last
+// BGMDBG_ROWS rows, to see why iOS Safari ends a track early on 4G; a link saves them as JSON. Nothing is uploaded and no request is made; without the flag nothing is kept.
+const BGMDBG_KEY = 'ghost-island.bgmdbg.v1', BGMDBG_ROWS = 3000;
+(function bgmTrace() {
+  if (!/[?&]bgmdbg=1(&|$)/.test(location.search)) return;
+  const bgm = $('#bgm');
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(BGMDBG_KEY)); return Array.isArray(v?.rows) ? v.rows : []; } catch { return []; } };
+  for (const type of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'pause', 'waiting', 'progress', 'stalled', 'suspend', 'abort', 'error', 'emptied', 'ended'])
+    bgm.addEventListener(type, () => {
+      const buffered = [];
+      for (let i = 0; i < bgm.buffered.length; i++) buffered.push([bgm.buffered.start(i), bgm.buffered.end(i)]);
+      const row = { at: Date.now(), type, src: bgm.getAttribute('src'), currentTime: bgm.currentTime, duration: bgm.duration, buffered,
+        networkState: bgm.networkState, readyState: bgm.readyState, error: bgm.error?.code ?? null, online: navigator.onLine };
+      try { localStorage.setItem(BGMDBG_KEY, JSON.stringify({ v: 1, rows: [...load(), row].slice(-BGMDBG_ROWS) })); } catch { /* full or private */ }
+    });
+  const link = Object.assign(document.createElement('a'), { className: 'bgmdbg-export', textContent: '匯出音樂紀錄', href: '#' });
+  link.style.cssText = 'position:fixed;right:8px;top:8px;z-index:9;font:12px sans-serif;color:#fff;background:#0008;padding:4px 6px';
+  link.addEventListener('click', () => {
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, ua: navigator.userAgent, rows: load() })], { type: 'application/json' }));
+    link.download = `bgmdbg-${Date.now()}.json`;
+  });
+  document.body.append(link);
+})();
 function reportCombatSound(detail) {
   if (detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel') {
     const counter = `${detail.key}${detail.started ? 'Started' : 'Failed'}`;
@@ -4384,17 +4449,15 @@ function socialNode(entry) {
     const duration = document.createElement('small');
     duration.textContent = `${Math.max(1, Math.round(Number(entry.durationMs) / 1000))} 秒`;
     message.append(audio, duration);
-  } else if (entry.type === 'emotion') {
-    // G8L-239: chat-emotes.mjs owns the emote catalog.
-    message.textContent = window.ChatEmotes?.text(entry) ?? entry.message;
   } else {
     message.textContent = entry.message;
   }
   row.append(time, badge, sender, message);
   return row;
 }
+// G8L-211 chat p2 (user 12/06, anti-flood): RO emotes and actions show only above the character's head, never as chat lines.
 function isInternalChatEvent(entry) {
-  return (
+  return entry?.type === 'emotion' || (
     entry?.type === 'chat' &&
     /^@web_[a-z0-9_]+(?:\s.*)?$/iu.test(String(entry.message ?? '').trim())
   );
@@ -4404,7 +4467,12 @@ function pendingChatKey(channel, target, message) {
 }
 function renderSocialDelta(events, reset = false) {
   const feed = $('#chatFeed');
+  // G8L-211 chat room P1: room lines and room events belong to the room window (chat-room.mjs), never this feed (rAthena AREA_CHAT_WOC).
+  events = globalThis.ChatRoom ? globalThis.ChatRoom.take(events) : events.filter((entry) => entry?.type !== 'chatroom' && entry?.channel !== 'chatroom');
   events = events.filter((entry) => !isInternalChatEvent(entry));
+  // roBrowserLegacy ChatBox.js:1390,1417-1419,1446-1455: follow new lines only if the reader was already at the bottom
+  // (5px tolerance, or nothing to scroll yet); someone reading older lines is not pulled down.
+  const wasAtBottom = reset || feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 5;
   if (reset) {
     feed.replaceChildren();
     socialEvents = [];
@@ -4443,7 +4511,7 @@ function renderSocialDelta(events, reset = false) {
   while (socialEvents.length > 300) socialEvents.shift();
   while (feed.childElementCount > 120) feed.firstElementChild.remove();
   applyChatFilter();
-  if (events.length) feed.scrollTop = feed.scrollHeight;
+  if (events.length && wasAtBottom) feed.scrollTop = feed.scrollHeight;
 }
 // G8L-211: the chat feed is read ONLY on a user action (entering the game, a resubscribe / reconnect, opening the chat tab, the
 // result of the player's own send). Nothing re-reads it on a timer; incoming messages of other players need the Native chat push
@@ -4533,12 +4601,6 @@ function ensureOriginalMinimapManager() {
 let mapFieldRequestId = 0;
 async function ensureMap(name) {
   if (!name) return;
-  if (globalThis.roWorldTreeMinimap?.appliesTo(name)) {
-    void globalThis.roWorldTreeMinimap.load().then(() => {
-      if (minimapLive?.map === name && !minimapFrame)
-        minimapFrame = requestAnimationFrame(paintMinimap);
-    });
-  }
   const originalManager = ensureOriginalMinimapManager();
   void originalManager?.load(name);
   if (mapFieldName === name) return;
@@ -4778,10 +4840,7 @@ function updateMinimapTargets(live, options = {}) {
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
-  const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
-    && globalThis.roWorldTreeMinimap.ready());
-  canvas.closest('.map-window')?.classList.toggle('world-tree-minimap', treeMap);
-  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - (treeMap ? 0 : 12));
+  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - 12);
   if (available < 240) return;
   const original = ensureOriginalMinimapManager()?.state(mapFieldName),
     originalWidth = Number(original?.entry?.width),
@@ -4793,8 +4852,7 @@ function syncMinimapCanvas(canvas) {
     naturalWidth = useOriginal ? originalWidth : mapField?.width,
     naturalHeight = useOriginal ? originalHeight : mapField?.height;
   const width = available,
-    ratio = (treeMap && Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--world-tree-minimap-ratio')))
-      || (naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1),
+    ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1,
     height = Math.max(240, Math.round(width * ratio));
   canvas.style.height = `${height}px`;
   if (canvas.width !== width || canvas.height !== height) {
@@ -4839,9 +4897,7 @@ function paintMinimap(now) {
   ctx.fillStyle = '#050805';
   ctx.fillRect(0, 0, width, height);
   if (mapField) {
-    const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
-        && globalThis.roWorldTreeMinimap.ready()),
-      originalApi = originalMinimapApi(),
+    const originalApi = originalMinimapApi(),
       originalManager = ensureOriginalMinimapManager(),
       background = originalManager?.state(mapFieldName),
       sourceWidth =
@@ -4852,7 +4908,7 @@ function paintMinimap(now) {
         background?.mode === 'RO_ORIGINAL'
           ? Number(background.entry?.height)
           : mapField.height,
-      baseRect = treeMap ? { x: 0, y: 0, width, height } : originalApi
+      baseRect = originalApi
         ? originalApi.fitRect(width, height, sourceWidth, sourceHeight)
         : { x: 0, y: 0, width, height },
       rect = originalApi
@@ -4864,19 +4920,15 @@ function paintMinimap(now) {
             { width, height },
           )
         : baseRect;
-    if (treeMap)
-      globalThis.roWorldTreeMinimap.paint(ctx, rect);
-    else {
-      ctx.imageSmoothingEnabled = true;
-      if (background?.mode === 'RO_ORIGINAL' && background.image)
-        ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
-      else
-        ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
-    }
-    canvas.dataset.backgroundMode = treeMap ? 'WORLD_TREE_V3B' : background?.mode ?? 'COLLISION_MAP';
+    ctx.imageSmoothingEnabled = true;
+    if (background?.mode === 'RO_ORIGINAL' && background.image)
+      ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
+    else
+      ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
+    canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
     canvas.dataset.fallbackReason = background?.reason ?? '';
     canvas.title =
-      treeMap ? '世界樹 V3B 小地圖' : background?.mode === 'RO_ORIGINAL'
+      background?.mode === 'RO_ORIGINAL'
         ? 'RO 原廠彩色小地圖'
         : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
     const projected = (x, y) =>
@@ -4888,11 +4940,6 @@ function paintMinimap(now) {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
-      if (treeMap && size > 2) {
-        ctx.strokeStyle = '#0a1720';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
       ctx.fill();
     };
     const route = Array.isArray(live.route) ? live.route : [];
@@ -5012,7 +5059,7 @@ let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
 let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, mapShift: index.mapShift, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
+    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
@@ -5053,6 +5100,7 @@ function loadOdinExplore() {
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
     odinExplore.update(odinExploreField);
+    odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
@@ -5070,8 +5118,18 @@ function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
   odinExploreField = fields?.explore ?? null;
   odinExplore?.update(odinExploreField);
-  // R1d: an explorable map (Native's explore.allowed only) locks the eye full; a closed stream is not a map change (no unlock flicker).
-  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.allowed === true);
+  // R1d: an explorable map (Native's explore.mapExplorable, eye open or not; allowed for a Native without it) locks the eye full;
+  // a closed stream is not a map change (no unlock flicker).
+  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);
+}
+// G8L-211 chat room P1: Native's chatroom field (rAthena sd->chatID). In a room the body cannot walk (clif_parse_WalkToXY pc_cant_act):
+// the stick is locked and says why. Absent = unchanged; a closed stream is no room.
+const ROOM_STICK_TEXT = '在聊天室中・離開後才能移動';
+let odinInRoom = false;
+function odinRoomState(fields) {
+  if (fields !== null && !(fields && Object.hasOwn(fields, 'chatroom'))) return;
+  odinInRoom = Boolean(fields?.chatroom);
+  odinExplore?.room(odinInRoom, ROOM_STICK_TEXT);
 }
 function odinSightIntent(on) {
   odinSightWanted = on;
@@ -5107,9 +5165,10 @@ globalThis.roOdinSight = Object.freeze({
   isOpen: () => odinSightLink?.isOpen() === true,
   tick: t => odinSightLink?.tick(t),
   accepting: () => odinSightLink?.accepting() === true,
-  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); },
+  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); odinRoomState(fields); },
   frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
-  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); },
+  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); odinRoomState(null); },
+  exploreAllowed: () => odinExploreField?.allowed === true, // chat-room.mjs: a room opens where Native allows exploring (standby, eye open)
   diagnostics: () => odinSightLink?.diagnostics() ?? null,
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
@@ -5454,6 +5513,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (result === 'full') stream.fullSeen = true;
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
+        if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);
@@ -8054,7 +8114,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null, entry = fal
 function applyStateBody(incoming) {
   const state = mergeDashboardState(lastState, incoming, 'state-poll');
   if (Array.isArray(incoming.removed)) globalThis.StateDelta?.removePaths(state, incoming.removed);
-  if (lastState?.character?.charId !== state.character?.charId) {
+  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // the page's character (R2, api)
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
@@ -8164,7 +8224,7 @@ function applyGameEntryLeanState(incoming) {
   if (typeof stateDeltaClient !== 'undefined') incoming = stateDeltaClient.authoritative(incoming, null, true);
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
   StateDelta.removePaths(state, incoming.removed);
-  if (lastState?.character?.charId !== state.character?.charId) {
+  if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // the page's character (R2, api)
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
@@ -8586,9 +8646,16 @@ async function dismissPersistentLife() {
 }
 
 // A network failure or timeout while entering/starting something reads as the same server-down message as the login page.
+// G8L-211 R2: a fault of the page itself (a TypeError that is not fetch's network failure, a ReferenceError...) is not the server:
+// it is logged and shown as a page error the player can retry, never as 無法連上伺服器.
 function entryErrorMessage(error) {
-  const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.name === 'TypeError' || error?.name === 'AbortError';
-  return serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
+  const networkTypeError = error?.name === 'TypeError' && /fetch|network|load failed/i.test(String(error?.message ?? ''));
+  if (error?.code === 'SERVER_UNREACHABLE' || networkTypeError || error?.name === 'AbortError') return LOGIN_DOWN_MESSAGE;
+  if (['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError'].includes(error?.name)) {
+    console.error('ENTRY_PAGE_ERROR', error);
+    return ENTRY_PAGE_ERROR_MESSAGE;
+  }
+  return error?.message || LOGIN_DOWN_MESSAGE;
 }
 async function enterGame(latencyTrace = null, intent = captureClassicAccountScope()) {
   try {
@@ -8604,6 +8671,11 @@ async function enterGame(latencyTrace = null, intent = captureClassicAccountScop
 // G8L-211: the entered character is the entry bootstrap's; a previous character's lastState never stands in.
 function entryCharacterId() { return Number(gameEntryBootstrap?.character?.charId ?? 0); }
 async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAccountScope()) {
+  if (!intent.isCurrent()) return;
+  // G8L-211 R2: the item screens' resolver is there before the game shows, so before the state stream can open (pageshow): a pushed
+  // full rendered without it threw in setEquipment, its apply stopped half way and the bag stayed loading. Legacy loads its tables
+  // before it connects (Engine/GameEngine.js:83-93 DB.init / onReady); the script is small and already loading (RoAppearanceReady).
+  await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0').catch(error => console.warn('RO asset resolver unavailable', error)); // loadRoAssetResolver's script (memoized)
   if (!intent.isCurrent()) return;
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   show($('#auth'), false);
@@ -9283,6 +9355,12 @@ $('#chatForm').onsubmit = async (event) => {
   if (definition?.target && !target) {
     $('#chatStatus').textContent = '請先輸入密語對象';
     $('#chatRecipient').focus();
+    return;
+  }
+  // Same text rule as the server (chat-emotes.mjs -> public-chat-contract.mjs); keep the text for editing.
+  const refusal = globalThis.ChatEmotes?.textRefusal?.(message);
+  if (refusal) {
+    $('#chatStatus').textContent = chatErrorText(refusal);
     return;
   }
   // Native accepts at most 80 UTF-8 bytes; keep the text for editing.

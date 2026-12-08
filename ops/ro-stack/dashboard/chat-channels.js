@@ -2,6 +2,7 @@
 // Classic script loaded before app.js; the functions read app.js chat state when called.
 const chatChannelDefs = Object.freeze({
   all: { label: '全部訊息' },
+  global: { label: '全服頻道', capability: 'globalText' }, // G8L-211 chat p2 (user 12/06): right after 全部
   public: { label: '一般頻道', capability: 'publicText' },
   private: { label: '密語頻道', capability: 'privateText', target: true },
   party: { label: '隊伍頻道', capability: 'partyText' },
@@ -9,7 +10,6 @@ const chatChannelDefs = Object.freeze({
   clan: { label: '家族頻道' },
   battleground: { label: '戰場頻道' },
   map: { label: '地圖頻道' },
-  global: { label: '全服頻道', capability: 'globalText' },
   trade: { label: '交易頻道' },
   support: { label: '支援頻道' },
   ally: { label: '同盟頻道' },
@@ -101,6 +101,7 @@ const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
   CHAT_MESSAGE_EMPTY: '訊息內容不得為空白',
   CHAT_MESSAGE_CONTROL_CHARACTER: '訊息包含不允許的字元',
+  CHAT_EMOJI_NOT_OPEN: '這個表情符號要等伺服器更新後才能送出',
   CHAT_COMMAND_PREFIX_FORBIDDEN: '聊天訊息不接受指令字首',
   CHAT_CHARACTER_OFFLINE: '角色目前不在線上，暫時無法發言',
   CHAT_ACTOR_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
@@ -109,6 +110,7 @@ const chatErrorTexts = {
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
   CHAT_MUTED_BY_NATIVE_POLICY: '角色目前被禁言，暫時無法發言',
+  GLOBAL_CHAT_RATE_LIMITED: '全服頻道發言太快，請稍候再送',
   PARTY_MEMBERSHIP_OR_NATIVE_REJECT: '尚未加入隊伍，或遊戲伺服器拒絕此訊息',
   GUILD_MEMBERSHIP_REQUIRED: '尚未加入公會，無法使用公會頻道', GUILD_DATA_UNAVAILABLE: '公會資料尚未載入，請稍後再送', GUILD_NATIVE_REJECT: '遊戲伺服器拒絕此公會訊息',
   CHAT_TARGET_REQUIRED: '請先輸入密語對象', CHAT_TARGET_INVALID: '密語對象名稱不正確', TARGET_REJECTED_BY_NATIVE_POLICY: '密語對象名稱不正確',
@@ -134,6 +136,8 @@ function applyChatReadiness(ready, status = null, preserveFeedback = false) {
   // until the server reports the emotion capability.
   $('#emotionToggle').disabled = !chatTransportReady || !chatPrerequisitesMet();
   $('#voiceRecord').disabled = disabled || chatCapabilities?.voice !== true;
+  // The RO emote row is always shown in the dock (chat-emotes.mjs); its buttons follow the same readiness.
+  globalThis.ChatEmotes?.picker?.refresh?.();
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
   else if (chatTransportReady && chatPrerequisitesMet())
@@ -147,6 +151,10 @@ function selectChatSendChannel(channel) {
   if (!definition || channel === 'all' || definition.readonly) return;
   currentChatSendChannel = channel;
   $('#chatSendChannel').value = channel;
+  // G8L-211 chat p1: the compose chip shows the short name, the dock title the full option text.
+  const chip = $('#chatSendShort'), title = $('#chatTitleChannel');
+  if (chip) chip.textContent = chatChannelBadges[channel];
+  if (title) title.textContent = $('#chatSendChannel').selectedOptions?.[0]?.textContent.trim() ?? definition.label;
   show($('#chatRecipientRow'), Boolean(definition.target));
   const input = $('#chatInput');
   applyChatReadiness(chatTransportReady);

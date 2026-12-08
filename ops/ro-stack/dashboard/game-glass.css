@@ -1059,6 +1059,12 @@ html.odin-explore-lock:not(.odin-fs) #game #hunt > :is(.hunt-stats-window, .map-
 html.odin-explore-lock:not(.odin-fs) #game #hunt > .combat-window.odin-eye-full { display: flex; flex-direction: column; box-sizing: border-box; height: calc(100dvh - var(--odin-explore-top, 0px));
   margin-bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 html.odin-explore-lock:not(.odin-fs) #game #hunt > .combat-window.odin-eye-full > #log { flex: 1 1 auto; height: auto; min-height: 0; }
+/* 12/06 R-版面2 (user): on a phone the hunt page never draws under the floating bottom bar or the chat icon. Same as the phone 精煉 page
+ * (service-entry.css): #game is one screen tall and stops --bottom-reserve (plus the chat icon's row while it shows) above the bottom, and the
+ * hunt panels keep their own heights (max-content rows) and scroll inside #hunt, so the last panel scrolls fully into view above the bar. Exploring and full screen keep their own rules. */
+html:not(.odin-explore-lock, .odin-fs) body.nav-float #game:has(> #hunt.active) { height: 100dvh; box-sizing: border-box; grid-template-rows: minmax(0, 1fr);
+  padding-bottom: calc(var(--bottom-reserve) + var(--chat-dock-lane, 0px)) !important; }
+html:not(.odin-explore-lock, .odin-fs) body.nav-float #game > #hunt.active { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
 /* 12/06 R-版面 5: a held stick on a phone slides the bottom bar down out of the way (transform only); odin-explore.mjs brings it back 1.2 s after
  * the release and makes it aria-hidden and inert while it is away. Reduced motion: it fades instead. */
 body.nav-float #game .tabs { transition: transform 240ms ease, opacity 240ms ease; }
@@ -1081,6 +1087,11 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }
 .odin-explore-stick.is-active .odin-explore-knob { transition: none; }
 .odin-explore-hint { position: absolute; left: 0; bottom: 132px; white-space: nowrap; padding: 4px 10px; border-radius: 12px; background: var(--glass-chip-fill); color: #fff; font-size: 13px; pointer-events: none; }
 .odin-explore-hint[hidden] { display: none; }
+/* G8L-211 chat room P1 (mock p1-mock-*-stick): in a room the ring stays as a locked, dashed ring and says why (rAthena pc_cant_act); no knob. */
+.odin-explore.is-room .odin-explore-stick { opacity: 1; border: 2px dashed rgb(255 255 255 / 55%); background: rgb(10 18 34 / 35%) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-opacity='.85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center / 30px no-repeat; }
+.odin-explore.is-room .odin-explore-knob { display: none; }
+.odin-explore-room { position: absolute; left: 0; bottom: 132px; white-space: nowrap; padding: 7px 12px; border-radius: 16px; background: var(--glass-chip-fill, rgb(10 18 34 / 78%)); color: #fff; font: 600 13px/1.2 var(--glass-font, sans-serif); pointer-events: none; }
+.odin-explore-room[hidden] { display: none; }
 .odin-explore-enter { position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(var(--bottom-reserve, 0px) + 56px); width: 236px; height: 74px;
   padding: 0; border: 0; background: none; perspective: 300px; pointer-events: auto; touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .odin-explore-enter > span { position: absolute; inset: 0; }

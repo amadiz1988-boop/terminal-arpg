@@ -13,8 +13,9 @@ import { commandPath, requestCommandJson } from './command-post.mjs';
 import { stateFetch } from './state-write.mjs';
 
 export const DEAD_ZONE = 8, TRAVEL = 38; // px from the ring's centre (DESIGN §2; 12/05 user: the knob goes 38 px at most)
-// Native admits 8 explore commands per character per second (persistent_agent_explore.hpp kRatePerSecond): one per 125 ms at most.
-export const SEND_GAP_MS = 125, KEEPALIVE_MS = 5000; // Native ends a held walk after 10 s without one (kKeepaliveMs)
+// Native admits 8 explore commands per character per second (persistent_agent_explore.hpp kRatePerSecond): one per 125 ms at most. 150 (stick
+// feel, RESEARCH.md): a turn waits that long and only its last direction goes, and POSTs bunched by ±30 ms of uplink jitter stay under the 8.
+export const SEND_GAP_MS = 150, KEEPALIVE_MS = 5000; // Native ends a held walk after 10 s without one (kKeepaliveMs)
 export const TURN_MS = 100, LOOK_SLOP = 10, EDGE = 20; // Legacy re-reads a held stick every 100 ms (JoystickPollingLoop.js:13); a drag is a turn past 10 px (Mobile.js:349)
 export const PINCH_SLOP = 10; // two fingers zoom once their gap has changed by more than 10 px (Mobile.js:356)
 export const NAV_BACK_MS = 1200; // 12/06 R-版面 5 (user): the bottom bar comes back this long after the stick is let go
@@ -26,16 +27,29 @@ const QUIET = new Set([RATE_LIMITED, 'EXPLORE_EYE_CLOSED', 'EXPLORE_WARP_UNKNOWN
 let moveN = 0;
 const ACTIONS = new Set(['explore_move', 'explore_enter']);
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+export const STICKDBG_KEY = 'ghost-island.stickdbg.v1', STICKDBG_PRESSES = 30, STICKDBG_ROWS = 3000; // ?stickdbg=1, see stickTrace
 const HINT_KEY = 'ghost-island.explore-hint.v3'; // v2: the camera drag joined the hint, v3 the pinch: a player who saw the last one reads it once more
 
 // A screen offset (y down) as rAthena's direction (path.hpp:16-27: 0 north, 1 north-west ... 6 east, 7 north-east), turned by Legacy's camera.
 // null inside the dead zone. Legacy turns the map vector (x, -y) by -Camera.direction * 45 deg with its gl-matrix 2 mat2.rotate, which turns
 // clockwise (vendor/rbl/Vendors/gl-matrix.js:1859-1866): counter-clockwise by the camera's steps, so in rAthena's counter-clockwise steps it is
 // plus the camera's (12/06: checked against the cell Legacy's camera draws above the hero, test-g211-odin-camera-drag stickTable; #748 had minus).
-export function stickDir(dx, dy, camera = 0) {
+// G8L-211 stick feel (12/06 user: 左右左右 - a thumb never sits exactly on up, it rests on the edge of two sectors; RESEARCH.md): Legacy's stick
+// is analog (MobileUI.js:1208-1226) and Native walks one of rAthena's 8, so the snap is ours. On the screen the 4 straight sectors are
+// CARDINAL_DEG wide and the diagonals the rest (30), and held (the direction already walked) stays until the thumb is HYSTERESIS_DEG past its
+// sector's edge, so a thumb resting on an edge sends one direction, not two in turn.
+export const CARDINAL_DEG = 60, HYSTERESIS_DEG = 10;
+const half = screen => (screen % 2 ? 90 - CARDINAL_DEG : CARDINAL_DEG) / 2;
+export function stickDir(dx, dy, camera = 0, held = null) {
   if (!(Math.hypot(dx, dy) > DEAD_ZONE)) return null;
-  const screen = Math.round(Math.atan2(-dx, -dy) / (Math.PI / 4));
-  return (((screen + (camera | 0)) % 8) + 8) % 8;
+  const deg = Math.atan2(-dx, -dy) * 180 / Math.PI, cam = camera | 0, off = to => ((((deg - to * 45) % 360) + 540) % 360) - 180;
+  if (Number.isInteger(held) && held >= 0 && held < 8) {
+    const screen = (((held - cam) % 8) + 8) % 8;
+    if (Math.abs(off(screen)) <= half(screen) + HYSTERESIS_DEG) return held;
+  }
+  const straight = Math.round(deg / 90) * 2;
+  const screen = Math.abs(off(straight)) <= CARDINAL_DEG / 2 ? straight : Math.floor(deg / 90) * 2 + 1;
+  return (((screen + cam) % 8) + 8) % 8;
 }
 // WASD / arrows held: the sum of their vectors (two keys = a diagonal), null when none or they cancel out.
 export function keysDir(codes, camera = 0) {
@@ -44,11 +58,36 @@ export function keysDir(codes, camera = 0) {
   return stickDir(x * 100, y * 100, camera);
 }
 
+// ?stickdbg=1 (G8L-211 stick feel): this phone keeps its own thumb tracks in its localStorage - each press's offsets from the ring's centre with
+// the camera, and the directions sent, ms from the press; the last STICKDBG_PRESSES presses, STICKDBG_ROWS rows each - and a link saves them as
+// JSON for the replay (scripts/test-g211-odin-stick-feel.mjs). Nothing is uploaded and no request is made; without the flag nothing is kept.
+function stickTrace(view, storage, now, camera) {
+  const off = { press() {}, point() {}, sent() {}, end() {}, remove() {} };
+  if (!/[?&]stickdbg=1(&|$)/.test(view.location?.search ?? '') || !storage) return off;
+  const load = () => { try { const v = JSON.parse(storage.getItem(STICKDBG_KEY)); return Array.isArray(v?.presses) ? v.presses : []; } catch { return []; } };
+  const save = () => { try { storage.setItem(STICKDBG_KEY, JSON.stringify({ v: 1, presses: [...load().filter(row => row?.at !== press.at), press].slice(-STICKDBG_PRESSES) })); } catch { /* full or private */ } };
+  let press = null, t0 = 0, done = false;
+  const ms = () => Math.round(now() - t0), r1 = n => Math.round(n * 10) / 10;
+  const link = Object.assign(view.document.createElement('a'), { className: 'odin-explore-stickdbg', textContent: '匯出搖桿軌跡', href: '#' });
+  link.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9;font:12px sans-serif;color:#fff;background:#0008;padding:4px 6px';
+  link.addEventListener('click', () => {
+    link.href = view.URL.createObjectURL(new view.Blob([JSON.stringify({ v: 1, ua: view.navigator.userAgent, presses: load() })], { type: 'application/json' }));
+    link.download = `stickdbg-${Date.now()}.json`;
+  });
+  view.document.body.append(link);
+  return {
+    press() { if (press && !done) save(); t0 = now(); done = false; press = { at: Date.now(), p: [], s: [] }; },
+    point(dx, dy) { if (press && !done && press.p.length < STICKDBG_ROWS) press.p.push([ms(), r1(dx), r1(dy), camera() | 0]); },
+    sent(dir) { if (press && press.s.length < STICKDBG_ROWS) { press.s.push([ms(), dir]); if (done) save(); } },
+    end() { if (press && !done) { done = true; press.p.push([ms(), null, null, camera() | 0]); save(); } },
+    remove() { link.remove(); },
+  };
+}
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId,
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // The stick stays in the bottom-left corner (12/05 user): only a press inside its ring steers; a thin white ring and knob, no glass, no fill.
-const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div></div>
+const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-room" hidden></div><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div></div>
 <button type="button" class="odin-explore-enter" hidden><span class="odin-explore-shadow"></span><span class="odin-explore-slab">
 <span class="odin-explore-edge r"></span><span class="odin-explore-edge b"></span><span class="odin-explore-face"></span>
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;
@@ -69,6 +108,10 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   const enter = $('.odin-explore-enter'), label = $('.odin-explore-t2');
   // loading: Legacy's stage loads another map (mapLoading); upstream has no stick then (MapRenderer.js:153 removeComponents, JoystickUI.js:28-30).
   let full = false, allowed = false, loading = false, near = [], shown = false, locked = false, scrollY = 0;
+  // room: the character sits in a chat room (Native's chatroom field). rAthena refuses its walk there (clif_parse_WalkToXY pc_cant_act); Legacy
+  // shows no joystick for a body that cannot act, so the ring stays as a locked ring with the reason and nothing is sent (G8L-211 chat room P1).
+  let room = false;
+  const roomNote = layer.querySelector('.odin-explore-room');
   // want: the direction the player holds (null = released). sent: what Native was last told (undefined = unknown, send again).
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
   // walkUntil / walkName: the other arm, a held walk near an open warp (Native #325 steps the body onto it); kept past the stick until it runs out or a map loads.
@@ -78,6 +121,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // this press has pinched, so the finger left does not turn (Legacy's gesture ends with a finger lifted, Mobile.js:280-284).
   let pincher = null, ax = 0, ay = 0, bx = 0, by = 0, gap = 0, zooming = false, pinched = false;
   const keys = new Set();
+  const trace = stickTrace(view, storage, now, camera);
   const screen = () => doc.documentElement.classList.contains('odin-fs');
 
   function post1(body, failed) {
@@ -88,7 +132,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     return id;
   }
   function send(dir) {
-    lastAt = now(); sent = dir;
+    lastAt = now(); sent = dir; trace.sent(dir);
     moveN += 1;
     latestId = post1(dir === null ? { action: 'explore_move', n: moveN } : { action: 'explore_move', dir, n: moveN }, moveFailed);
     if (latestId === null) sent = undefined;
@@ -145,7 +189,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
 
   function knobAt(x, y) { knob.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; }
   // What the held stick or keys ask for, read against the camera now.
-  const held = () => pointer !== null ? stickDir(sx, sy, camera()) : keysDir(keys, camera());
+  const held = () => pointer !== null ? stickDir(sx, sy, camera(), want) : keysDir(keys, camera());
   // While the stick or a key is held, the walk is read again every TURN_MS so a camera turned meanwhile turns it (JoystickPollingLoop.js:13,
   // MobileUI.js:1208-1221); only a changed direction is sent (DESIGN §1: Native keeps walking the one it has).
   function beat() {
@@ -155,6 +199,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   }
   function release() {
     if (pointer !== null && zone.hasPointerCapture?.(pointer)) zone.releasePointerCapture(pointer);
+    if (pointer !== null) trace.end();
     pointer = null; origin = null;
     stick.classList.remove('is-active'); stick.classList.add('is-rest'); knobAt(0, 0);
     steer(keys.size ? keysDir(keys, camera()) : null);
@@ -220,7 +265,10 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       }
       if (!show) { keys.clear(); release(); navShow(true); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
-    const offer = show ? near[0] : null;
+    layer.classList.toggle('is-room', room);
+    roomNote.hidden = !(show && room);
+    if (room) hint.hidden = true; // the room note takes the hint's place
+    const offer = show && !room ? near[0] : null;
     enter.hidden = !offer;
     if (offer) label.textContent = mapName(offer.dst) ?? offer.dst;
     walkArm();
@@ -233,14 +281,14 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   observer?.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
 
   zone.addEventListener('pointerdown', event => {
-    if (!shown || pointer !== null) return; // the first finger owns the stick until it lifts
+    if (!shown || room || pointer !== null) return; // the first finger owns the stick until it lifts
     const box = zone.getBoundingClientRect(), centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     if (Math.hypot(event.clientX - centre.x, event.clientY - centre.y) > box.width / 2) return; // the ring only, not its square's corners
     event.preventDefault(); event.stopPropagation();
     pointer = event.pointerId;
     zone.setPointerCapture?.(pointer);
     hint.hidden = true;
-    origin = centre;
+    origin = centre; trace.press();
     stick.classList.remove('is-rest'); stick.classList.add('is-active');
     move(event);
     beat();
@@ -249,8 +297,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (event.pointerId !== pointer) return;
     event.preventDefault();
     const dx = (sx = event.clientX - origin.x), dy = (sy = event.clientY - origin.y), k = Math.min(1, TRAVEL / (Math.hypot(dx, dy) || 1));
-    knobAt(dx * k, dy * k);
-    steer(stickDir(dx, dy, camera()));
+    knobAt(dx * k, dy * k); trace.point(dx, dy);
+    steer(stickDir(dx, dy, camera(), want));
   }
   zone.addEventListener('pointermove', move);
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, event => { if (event.pointerId === pointer) release(); });
@@ -301,7 +349,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   });
   const typing = target => target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
   function onKey(event) {
-    if (!Object.hasOwn(KEYS, event.code) || (event.type === 'keydown' && (!shown || typing(event.target)))) return;
+    if (!Object.hasOwn(KEYS, event.code) || (event.type === 'keydown' && (!shown || room || typing(event.target)))) return;
     if (event.type === 'keydown') keys.add(event.code); else if (!keys.delete(event.code)) return;
     event.preventDefault();
     if (pointer === null) steer(keysDir(keys, camera()));
@@ -323,13 +371,23 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     },
     // Legacy's stage started (true) or finished (false) loading another map: the stick goes, as upstream's removeComponents (the held walk
     // ends, Native's body stops), and comes back with JoystickUI.append in onLoad (MapEngine.js:719); the next push walks the new map's hero.
+    // The chatroom field: in a room the stick is locked (no walk is sent) and the enter card goes; leaving gives both back.
+    room(on, text = '') {
+      const next = on === true;
+      roomNote.textContent = text;
+      if (next === room) { render(); return; }
+      room = next;
+      // Sitting down ended Native's walk (chat_createpcchat / chat_joinchat unit_stop_walking): drop what was held, send nothing.
+      if (room) { keys.clear(); want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null; if (pointer !== null) release(); beat(); }
+      render();
+    },
     mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },
-    diagnostics: () => ({ full, allowed, loading, shown, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
+    diagnostics: () => ({ full, allowed, loading, shown, room, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {
       observer?.disconnect(); unsubscribe?.();
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey);
       view.removeEventListener('blur', letGo); doc.removeEventListener('visibilitychange', hidden);
-      full = false; render(); navShow(true); view.removeEventListener('resize', fit); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove();
+      full = false; render(); navShow(true); view.removeEventListener('resize', fit); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove(); trace.remove();
     },
   };
 }

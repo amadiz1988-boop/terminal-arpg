@@ -21,7 +21,7 @@ import { collectRequests, expandName, normalize, RECORD_PATH as FX_RECORD_PATH }
 import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { mapEffectIds, waterfallPaths } from './lib/odin-rbl-mapfx.mjs';
-import { BORROWED_PACK_DIR, actorNames, bodyPath, borrowedAliases, borrowedShifts, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
+import { actorNames, bodyPath, borrowedAliases, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
 import { addTwRows, readTwNpcs } from './lib/odin-rbl-tw.mjs';
@@ -154,13 +154,11 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   Object.assign(MonsterTable, twNpcs);
   const { maps, spawns, jobs } = worldScope(repo);
   const resnames = manifest.rows.get('data/resnametable.txt');
-  // g8l_hub (our own 40x32 map) is shown on a window of yggdrasil01: its alias rows and its offset (odin-rbl-closure BORROWED_MAPS).
+  // g8l_hub is a copy of splendide: its alias rows (odin-rbl-closure BORROWED_MAPS).
   const aliases = { ...(resnames ? mapAliases(readFileSync(clientFile(clientRoot, resnames)).toString('latin1'), maps) : {}), ...borrowedAliases(maps) };
-  const shifts = borrowedShifts({ maps, readCells: map => new Uint8Array(readFileSync(join(repo, BORROWED_PACK_DIR, `${map}.bin`))),
-    readGat: name => readFileSync(clientFile(clientRoot, manifest.rows.get(rblKey(`data/${name}.gat`)))) });
   // G8L-211 map effects: every RSW effect object of the maps in scope (covered or not, so a map the client later completes needs no new run).
   const mapEffects = mapEffectIds({ maps, aliases, manifest, clientRoot });
-  const world = { maps, aliases, shifts, effectIds: mapEffects.ids, ...mapNames({ maps, manifest, clientRoot, aliases }) };
+  const world = { maps, aliases, effectIds: mapEffects.ids, ...mapNames({ maps, manifest, clientRoot, aliases }) };
   // R3: every monster Native can push (look-universe monster: spawns, summons, MVP slaves; scripts/data/look-universe.json) besides the covered
   // maps' spawns, so the stand-in for a sprite the tree lacks (odin-rbl-stage) is only for what the client itself lacks.
   // G8L-211 H2: and every 3D monster (look-universe model3d: mob_db ids with a .gr2 body; a script spawns them by variable ids), drawn from its model.

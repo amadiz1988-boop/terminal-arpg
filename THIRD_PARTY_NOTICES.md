@@ -75,4 +75,18 @@ The lobby and bottom-bar key icons (outline and solid pairs, inline in `ops/ro-s
 - Upstream: https://github.com/phosphor-icons/core
 - License: MIT, Copyright (c) 2023 Phosphor Icons
 
+## anime.js
+
+The immersive mode's overlay (`ops/ro-stack/dashboard/odin-film.mjs`) is timed by a tree-shaken build of anime.js 4.5.0 (`animate`, `createTimeline`, `engine` only), vendored as `ops/ro-stack/dashboard/vendor/animejs/anime-film.mjs`.
+
+- Upstream: https://github.com/juliangarnier/anime
+- License: MIT, copy in `third_party/animejs/LICENSE.md`
+
+## Yuji Boku, Zhi Mang Xing
+
+The immersive mode's brush sound words use glyph subsets of two Google Fonts, `ops/ro-stack/dashboard/assets/fonts/yujiboku-sfx.woff2` (Yuji Boku) and `zhimangxing-sfx.woff2` (Zhi Mang Xing), subset to the few glyphs drawn.
+
+- Upstream: https://github.com/Kinutafontfactory/Yuji, https://github.com/googlefonts/zhimangxing
+- License: SIL Open Font License 1.1, copies in `third_party/odin-film-fonts/`
+
 Ragnarok Online names and identifiers referenced by compatibility data belong to their respective rights holders. This repository contains no official client artwork, sprites, music or sound effects.

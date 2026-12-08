@@ -28,7 +28,7 @@ export function staticCacheControl(pathname, cacheableCode = false, catalog = fa
 export function serveStaticContent(pathname, target, content, response, request, mime, securityHeaders) {
   const extension = extname(target).toLowerCase();
   if (extension === '.html') content = auctionAssetHtml(petFeatureHtml(content));
-  const cacheableCode = pathname === '/world-tree-v3b.png' ||
+  const cacheableCode =
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));
   const catalog = readonlyCatalogs.has(pathname);
@@ -63,6 +63,18 @@ export function serveStaticContent(pathname, target, content, response, request,
 // text is compressed on the fly (http-compression.mjs), png / jpg / mp3 do not shrink (a wav has a .br only when it saves a tenth). null: not this route (serveFile answers it as
 // before, also when no .br is deployed); true: answered. A file that has a .br is answered here for every client, with Vary, so a shared cache
 // never hands one client's representation to another.
+// bgm-loop R2: a client file with a name that is not ASCII. sfxpack keeps the client's own name on disk (_hit_권총.wav, scripts/lib/odin-sfxpack.mjs
+// outputName), the fx pack its percent-encoded spelling (scripts/lib/odin-fx-pack.mjs:20); the URL of either arrives encoded. The encoded spelling is
+// the file first, this decoded name second (static servers decode the path, as Node's `send` does). null: no second name — not a client file,
+// nothing encoded, a malformed escape, a name still encoded after one decoding, or one that would leave its folder ('.', '..', a backslash).
+export function decodedClientPath(pathname) {
+  if (!pathname.startsWith('/ro/client/') || !pathname.includes('%')) return null;
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch { return null; }
+  if (decoded.includes('%') || decoded.includes('\\') || decoded.split('/').some(part => part === '.' || part === '..')) return null;
+  return decoded;
+}
+
 export const PRECOMPRESSED_EXT = /\.(?:spr|act|pal|tga|bmp|gnd|gat|rsw|rsm|str|wav)$/i;
 const TYPES = { '.bmp': 'image/bmp', '.wav': 'audio/wav' };
 export async function servePrecompressedStatic(pathname, publicRoot, response, request, securityHeaders) {
@@ -70,7 +82,7 @@ export async function servePrecompressedStatic(pathname, publicRoot, response, r
   const target = normalize(join(publicRoot, pathname.slice(1))), rel = relative(publicRoot, target);
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
   const packed = await readFile(`${target}.br`).catch(() => null);
-  if (!packed) return null;
+  if (!packed) { const decoded = decodedClientPath(pathname); return decoded ? servePrecompressedStatic(decoded, publicRoot, response, request, securityHeaders) : null; }
   const selected = representation(request.headers?.['accept-encoding']);
   const content = selected === 'br' ? packed : await readFile(target).catch(() => null);
   if (!content) return null;

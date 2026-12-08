@@ -8,6 +8,15 @@
     "covers": "payload shape, required/optional fields, JSON field types, alias hints, state/owner preconditions",
     "doesNotCover": "ownership, state transitions, revision CAS, runtime lifecycle, game behavior (server authority only)"
   },
+  "rejectGuard": {
+    "note": "G8L-211: the counterpart of rAthena conf/login_athena.conf ipban_dynamic_pass_failure_ban (_interval/_limit/_duration, minutes there, seconds here). failureBanLimit rejections of one character's action with the same reason, payload and character revision inside failureBanInterval ban identical resends for failureBanDuration: at their dispatch turn, while the character is still at that revision (runtime record.revision), they are answered with the same reason without running the handler (one PA_REJECT_GUARD_TRIPPED warning and one COMMAND_REJECT_GUARD rollout event per trip). One banned resend every failureBanProbe still runs for real (the cause may be gone without a revision change, e.g. an item used to lose weight); if it is not rejected the ban is lifted. A rejected resend keeps the ban for another failureBanDuration. Another payload or revision (a new choice, a changed character) runs normally and lifts the ban. dailyRejectAlert: one COMMAND_REJECT_DAILY_HIGH rollout event when one character reaches that many rejections in a local day (0 = off). Code: src/map/persistent_agent_reject_guard.hpp.",
+    "failureBan": true,
+    "failureBanInterval": 60,
+    "failureBanLimit": 20,
+    "failureBanDuration": 300,
+    "failureBanProbe": 5,
+    "dailyRejectAlert": 1000
+  },
   "errorTaxonomy": {
     "note": "Payload classes and lifecycle classes are disjoint. A payload/schema failure is never reported as invalid_transition. Payload rejections are persisted as reason_code=invalid_payload with the concrete payload class carried in the detail log.",
     "payload": {
@@ -1117,7 +1126,7 @@
       "strictUnknownFields": true,
       "payload": { "required": { "message": "string" }, "optional": {} },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena main-chat broadcast authority (intif_broadcast2), mute gate"
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena #global channel authority (conf/channels.conf; joins when not a member, channel_send), mute gate; inside the channel delay -> GLOBAL_CHAT_RATE_LIMITED"
     },
     {
       "action": "social_trade",
@@ -1157,7 +1166,17 @@
       "strictUnknownFields": true,
       "payload": { "required": { "emotionId": "unsigned_integer" }, "optional": {} },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, character alive; rAthena emotion skill, mute and flood rules apply"
+      "statePrecondition": "runtime resident, fd=0, character alive; emotionId in the roBrowserLegacy emote window (64 ids, never ET_CHAT_PROHIBIT); rAthena emotion skill, mute and flood rules apply"
+    },
+    {
+      "action": "social_action",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "motion": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; motion sit|stand|doridori|bangbang|bingbing (else ACTION_NOT_ALLOWED); not hunting (ACTION_BLOCKED_WHILE_HUNTING); shares the emote one-second cooldown (ACTION_RATE_LIMITED); sit/stand run clif_parse_ActionRequest_sub (ACTION_ALREADY_SITTING, ACTION_ALREADY_STANDING, ACTION_REJECTED_BY_NATIVE), turns run pc_setdir + clif_changed_dir; CONFIRMED result_json pa-action-v1"
     },
     {
       "action": "social_voice",
@@ -1168,6 +1187,36 @@
       "payload": { "required": { "voiceId": "string", "durationMs": "unsigned_integer" }, "optional": {} },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
       "statePrecondition": "runtime resident, fd=0, character alive, not muted, not in a chat room; G8L-244 receipt pa-voice-v1 lists area recipients minus rAthena ignore list"
+    },
+    {
+      "action": "social_chatroom_create",
+      "category": "social",
+      "dispatcher": "process_chatroom_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "title": "string", "limit": "integer", "public": "boolean" }, "optional": { "password": "string" } },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "G8L-211 chat room P0: runtime resident, fd=0, alive; title 1..36 bytes, password 0..8 bytes, no control byte, limit 1..20 (else invalid_payload); standby with the eye open on an explore map (CHATROOM_EYE_CLOSED / NOT_STANDBY / MAP_NOT_ALLOWED); then rAthena clif_parse_CreateChatRoom + chat_createpcchat checks in their order (CHATROOM_MUTED, SKILL_REQUIRED, NPC_NEAR, ALREADY_IN_ROOM, VENDING, MAP_NOCHAT, CELL_NOCHAT, LIMIT_EXCEEDED = CREATEROOM 1); CONFIRMED result_json {chatroom:{op:create,result:0,chatId,title,limit,users,public,members}}; an open explore walk ends first"
+    },
+    {
+      "action": "social_chatroom_join",
+      "category": "social",
+      "dispatcher": "process_chatroom_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "chatId": "unsigned_integer" }, "optional": { "password": "string" } },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "G8L-211 chat room P0: same resident and standby rule as social_chatroom_create; then rAthena chat_joinchat checks in its order: CHATROOM_NOT_FOUND / OTHER_MAP / VENDING / ALREADY_IN_ROOM / FULL (ENTERROOM 0), WRONG_PASSWORD (1), LEVEL_TOO_LOW (5), LEVEL_TOO_HIGH (6), NO_ZENY (4), KICKED (2); CONFIRMED result_json {chatroom:{op:join,result:3,chatId,title,limit,users,public,members}}; room messages and member changes reach the owner as t:social events"
+    },
+    {
+      "action": "social_chatroom_leave",
+      "category": "social",
+      "dispatcher": "process_chatroom_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": {}, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "G8L-211 chat room P0: runtime resident, fd=0, alive; in a room (CHATROOM_NOT_IN_ROOM); rAthena chat_leavechat; CONFIRMED result_json {chatroom:{op:leave,chatId}}. While in a room, start_farm / hunt / prepare_farm_switch / resume_paid_farm_switch / start_navigation / world_map_teleport / explore_enter / talk_to_npc / service_enter leave it first (dispatch step chatroom_yield), then run as always"
     },
     {
       "action": "service_job_change",

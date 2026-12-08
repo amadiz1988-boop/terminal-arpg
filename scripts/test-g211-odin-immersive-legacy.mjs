@@ -7,7 +7,7 @@
 //   angle Legacy really draws never turns faster than the ceiling; the player's drag (Camera.rotate, :384) is the player's for 3 s; off and
 //   leaving full screen give Legacy's own view back (Camera.init). And the button: 沉浸模式, the camera icon, full screen only, hidden with the rest.
 // Expected values: Legacy's (map entry 230 / 0 / Preferences.zoom 125, Camera.js:275-303; drag -dx / width x 720, :384), the REPORT's LIMITS
-// (20 deg/s, 8 deg/s, 40 /s in a tall panel), and the shot table's rows by their numbers (two-shot 214 / 96, relocate 230 / 140).
+// (R7: 40 deg/s, 16 deg/s, 80 /s in a tall panel), and the shot table's rows by their numbers (two-shot 214 / 96, relocate 230 / 140).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -46,7 +46,7 @@ try {
   MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
   const feed = stage.open();
   const self = { id: 10, kd: 'pc', cls: 0, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'n', look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] };
-  window.enterMap = (map, x, y) => { feed.feed(undefined, { k: 'base', map, self: { ...self, x, y } }); PathFinding.setGat({ width: 400, height: 400, cells: new Uint8Array(160000), types: { NONE: 1 } }); MapRenderer.onLoad(); }; // MapRenderer.js:658 after a load
+  window.enterMap = (map, x, y, weapon = 0) => { feed.feed(undefined, { k: 'base', map, self: { ...self, x, y, look: self.look.map((v, i) => (i === 2 ? weapon : v)) } }); PathFinding.setGat({ width: 400, height: 400, cells: new Uint8Array(160000), types: { NONE: 1 } }); MapRenderer.onLoad(); }; // MapRenderer.js:658 after a load
   window.enterMap('prontera', 150, 150);
   window.event = event => feed.feed({ at: Date.now(), ...event });
   window.mob = (id, x, y) => window.event({ e: 'in', id, kd: 'mob', cls: 1002, x, y, dir: 0, st: 0, spd: 150, opt: 0, lv: 7, nm: 'x' });
@@ -72,6 +72,7 @@ try {
     goal: [Camera.angleFinal[0], Camera.angleFinal[1] + 0, Camera.zoomFinal], hero: Camera.target === Session.Entity, look: Camera.target ? [Camera.target.position[0], Camera.target.position[1]] : null,
     heroAt: [Session.Entity.position[0], Session.Entity.position[1]], mob: id => null, d: stage.diagnostics().immersive });
   window.has = id => Boolean(EntityManager.get(id));
+  window.dying = () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === 5 && e.action === e.ACTION.DIE) n++; }); return n; };
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
 </script>`;
@@ -128,14 +129,15 @@ const theButton = async page => {
   const off = await button(page);
   assert.deepEqual([off.hidden, off.label, off.title, off.pressed], [false, '沉浸模式', '沉浸模式', 'false']);
   assert.equal(off.icon, '<rect x="3" y="10" width="12" height="9" rx="1.5"></rect><path d="m15 13 6-3v9l-6-3"></path><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="12" cy="6.5" r="2.5"></circle>', 'the camera (icon-candidates.json B)');
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar > button:not([hidden])')].map(b => b.getAttribute('aria-label'))), ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉橫向', '關閉全螢幕'], 'left of 錄影');
-  // Six buttons beside the minimap (game-glass.css .odin-minimap: left 6, 128 px wide): the bar starts 6 px clear of it on every phone width, and
-  // the buttons' discs (32 px) never touch.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar > button:not([hidden])')].map(b => b.getAttribute('aria-label'))), ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉橫向', '收起工具列', '關閉全螢幕'], 'left of 錄影 (R4b: 收納 before close)');
+  // Seven buttons (R4b added 收納) beside the minimap (game-glass.css .odin-minimap: left 6, 128 px wide): the bar starts 6 px clear of it on every
+  // phone width, and the buttons' discs (at most 32 px) never touch.
   for (const width of [390, 375, 360]) {
     await page.setViewportSize({ width, height: H });
+    await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); }); // R4b slide (odin-eye.css width 200ms): measure where it ends
     const bar = await page.evaluate(() => ({ left: document.querySelector('.odin-fs-bar').getBoundingClientRect().left,
       discs: [...document.querySelectorAll('.odin-fs-bar > button:not([hidden]) > i')].map(i => { const r = i.getBoundingClientRect(); return [r.left, r.right]; }) }));
-    assert.equal(bar.discs.length, 6);
+    assert.equal(bar.discs.length, 7);
     assert.ok(bar.left >= 6 + 128 + 6 - 0.5, `${width} px: the bar is clear of the minimap: ${bar.left}`);
     for (let i = 1; i < bar.discs.length; i++) assert.ok(bar.discs[i][0] - bar.discs[i - 1][1] >= 2, `${width} px: discs ${i - 1} and ${i} do not touch: ${JSON.stringify(bar.discs)}`);
   }
@@ -198,11 +200,31 @@ const realCamera = async page => {
   assert.deepEqual(c.heroAt, [60, 240]);
   near(c.x, 60, 'the camera is at the new place at once'); near(c.y, 240, 'y');
   near(turn(c.yaw, bearing), 0, 'the bearing is kept through Legacy\'s Camera.init', 0.01); near(c.pitch, 230, 'relocate height'); near(c.zoom, 140, 'relocate zoom');
-  for (const ms of [100, 400, 1500]) { await page.clock.runFor(ms); near((await cam(page)).zoom, 140, `the cut stands ${ms} ms on: Legacy's own late zoom (Camera.js:303) did not pull it back`); }
+  for (const ms of [100, 400, 600]) { await page.clock.runFor(ms); near((await cam(page)).zoom, 140, `the cut stands ${ms} ms on: Legacy's own late zoom (Camera.js:303) did not pull it back`); } // inside the relocate shot's hold (R7: 1.25 s)
   await page.clock.runFor(2000);
   const worst = await page.evaluate(() => window.worst);
-  assert.ok(worst.yaw <= 20.5 && worst.pitch <= 8.5 && worst.zoom <= 41, `what Legacy drew never moved faster than the tall panel's ceiling (20 / 8 / 40 per second): ${JSON.stringify(worst)}`);
+  assert.ok(worst.yaw <= 40.5 && worst.pitch <= 16.5 && worst.zoom <= 81, `what Legacy drew never moved faster than the tall panel's ceiling (R7: 40 / 16 / 80 per second): ${JSON.stringify(worst)}`);
   assert.ok(worst.pitch > 1 && worst.zoom > 5, `and it did move: ${JSON.stringify(worst)}`);
+};
+
+// K 鎖定 (R7): the hero's walk that ends next to a monster of Legacy's entity list is 開戰 before any blow; next to a player, or a monster dying
+// (Legacy keeps it for its fall, ACTION.DIE), is not.
+const theLock = async page => {
+  await directorOn(page);
+  await page.clock.runFor(3000);
+  await page.evaluate(() => { window.mob(20, 155, 150); window.mob(21, 150, 158); window.event({ e: 'in', id: 30, kd: 'pc', cls: 0, x: 146, y: 150, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'p' }); });
+  const walk = (tx, ty) => page.evaluate(([x, y]) => window.event({ e: 'mv', id: 10, fx: 150, fy: 150, tx: x, ty: y, t0: Date.now() }), [tx, ty]);
+  await walk(147, 150); await page.clock.runFor(48);
+  let c = await cam(page);
+  assert.deepEqual([c.d.shot, c.d.foe], ['wide', null], 'next to a player: no lock');
+  await page.evaluate(() => window.event({ e: 'out', id: 21, why: 1 })); await page.clock.runFor(48);
+  assert.deepEqual(await page.evaluate(() => [window.has(21), window.dying()]), [false, 1], 'Legacy frees its id at once and keeps the dying monster in its list for its fall, its GID cleaned to -1 (Engine/MapEngine/Entity.js:378-382, Entity.js:479-482)');
+  await walk(150, 157); await page.clock.runFor(48);
+  c = await cam(page);
+  assert.deepEqual([c.d.shot, c.d.foe], ['wide', null], 'next to a dying monster: no lock');
+  await walk(154, 150); await page.clock.runFor(48);
+  c = await cam(page);
+  assert.deepEqual([c.d.shot, c.d.foe, c.d.mood], ['two-shot', 20, 'fight'], 'next to a monster: 開戰 before any blow');
 };
 
 // F the player's finger (the stage's cameraLook, Legacy's own drag Camera.js:384): the director lets go for 3 s, then goes on from there.
@@ -226,7 +248,50 @@ const theFinger = async page => {
   assert.ok(turn(c.goal[1], held) > 1, 'the hold over, the patrol shot drifts on from the player\'s view');
 };
 
-const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger };
+// 包 2: the kit is Legacy's own reading of the hero's weapon (DB.getWeaponType through odin-cinema-stage kitOf: WeaponType.ROD 10 a caster's,
+// SWORD 2 a blade's); each has its own hops, and a caster's execution, opened by its cast, is drawn by Legacy's Camera.update whole on every cut
+// (angle, zoom and position at their goals in the next update) and under the tall panel's ceiling between cuts, its height inside 190..270.
+const theKits = async page => {
+  const kitNow = () => page.evaluate(async () => (await import('/odin-cinema-stage.mjs')).kitOf());
+  await page.evaluate(() => window.enterMap('prontera', 150, 150, 2)); await page.clock.runFor(100);
+  assert.equal(await kitNow(), 'melee', 'a sword: a blade');
+  await page.evaluate(() => window.enterMap('prontera', 150, 150, 23)); await page.clock.runFor(100);
+  assert.equal(await kitNow(), 'magic', 'a two-handed staff: a caster');
+  await page.evaluate(() => window.enterMap('prontera', 150, 150, 10)); await page.clock.runFor(100);
+  assert.equal(await kitNow(), 'magic', 'a rod: a caster');
+  await directorOn(page);
+  for (let i = 0; i < 3; i++) { await page.evaluate(n => window.enterMap('prontera', 150 + n * 12, 150, 10), i); await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js')); await page.clock.runFor(1000); }
+  let c = await cam(page);
+  assert.equal(c.d.fast, true, 'three wings: 連殺');
+  assert.match(c.d.hop, /^hop-(staffL|staffR|flank|arena)$/, 'the caster hops');
+  const hops = new Set([c.d.hop]);
+  let id = 30, entered = null;
+  for (let hop = 0; hop < 12 && !entered; hop++) { // land, cast at a foe 300 ms on, the bolt at 0.8 s, the kill at 0.9 s
+    const x = 150 + (hop % 2 ? 24 : 36), y = 150 + hop * 6;
+    await page.evaluate(([x, y]) => window.enterMap('prontera', x, y, 10), [x, y]); await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js')); await page.clock.runFor(300);
+    hops.add((await cam(page)).d.hop);
+    const foe = id++;
+    await page.evaluate(([foe, x, y]) => { window.mob(foe, x - 3, y + 4); window.event({ e: 'cast', s: 10, t: foe, x: x - 3, y: y + 4, sk: 14, el: 1, ms: 500 }); }, [foe, x, y]);
+    await page.clock.runFor(48);
+    c = await cam(page);
+    if (c.d.exec) {
+      entered = c.d.exec;
+      assert.ok(['skyfall', 'backlight', 'rack', 'split'].includes(c.d.exec), `a caster's kind: ${c.d.exec}`);
+      if (c.d.exec !== 'split') { near(c.pitch, c.goal[0], 'the entry is whole in the next Camera.update: height'); near(c.zoom, c.goal[2], 'zoom (the view pushes in from its cut on: Legacy eases that move)', 1); near(c.yaw, c.goal[1], 'turn'); }
+    }
+    await page.clock.runFor(452);
+    await page.evaluate(foe => window.event({ e: 'skl', s: 10, t: foe, sk: 14, lv: 1, dmg: 99, div: 1 }), foe); await page.clock.runFor(100);
+    await page.evaluate(foe => window.event({ e: 'out', id: foe, why: 1 }), foe); await page.clock.runFor(1200);
+    c = await cam(page);
+    assert.ok(c.pitch >= 190 && c.pitch <= 270 && c.zoom >= 65 && c.zoom <= 325, `inside Legacy's bounds: ${c.pitch} / ${c.zoom}`);
+  }
+  assert.ok(entered, 'an execution came on a cast');
+  assert.ok([...hops].every(h => /^hop-(staffL|staffR|flank|arena)$/.test(h)) && hops.size >= 2, `the caster's hops: ${[...hops].join(' ')}`);
+  const worst = await page.evaluate(() => window.worst);
+  assert.ok(worst.yaw <= 40.5 && worst.pitch <= 16.5 && worst.zoom <= 81, `between cuts under the ceiling: ${JSON.stringify(worst)}`);
+};
+
+const scenarios = { '包 2 a rod makes a caster, a sword a blade: their own hops, an execution on the cast, drawn whole by Legacy': theKits, 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock };
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
@@ -244,6 +309,10 @@ const MUTANTS = {
   'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), realCamera],
   'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), realCamera],
   'stage: the director never hears an event': [mutate(STAGE, 'immersive.event(event, Renderer.tick); ', ''), realCamera],
+  'stage: no lock (R7)': [mutate(STAGE, '    mobNear: (x, y, cells) => {', '    mobNear0: (x, y, cells) => {'), theLock],
+  'stage: any entity is a monster to lock': [mutate(STAGE, 'e.objecttype === Entity.TYPE_MOB && e.action', 'e.action'), theLock],
+  'stage: a dying monster is locked': [mutate(STAGE, ' && e.action !== e.ACTION.DIE ?', ' ?'), theLock],
+  'stage: the lock reaches any distance': [mutate(STAGE, 'if (d <= far) { best = e.GID; far = d; }', 'if (d < Infinity) { best = e.GID; far = d; }'), theLock],
   'stage: a drag does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), theFinger],
   'stage: a pinch does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick);\n      Camera.setZoom(-px / 10);', '      Camera.setZoom(-px / 10);'), theFinger],
   'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
@@ -251,12 +320,33 @@ const MUTANTS = {
   'stage: on is off': [mutate(STAGE, '      immersive.set(on, Renderer.tick);', '      immersive.set(false, Renderer.tick);'), theButton],
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],
   'full screen: the button never says on': [mutate(FS, "    button('immersive').setAttribute('aria-pressed', String(directed));\n", ''), theButton],
+  '包 2 stage: a rod is a blade': [mutate('odin-cinema-stage.mjs', " : type === WeaponType.ROD || type === WeaponType.TWOHANDROD ? 'magic'", ''), theKits],
+  '包 2 stage: a rod is a blade, a staff is not': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.TWOHANDROD'), theKits],
+  '包 2 stage: a staff is a blade': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.ROD'), theKits],
+  '包 2 director: a cast is no first move': [mutate('odin-immersive.mjs', 'if (cast !== null) engage(cast, tick);', ''), theKits],
   'full screen: leaving keeps the button on': [mutate(FS, '{ leaveScreen(); directed = false; }', '{ leaveScreen(); }'), theButton],
   'full screen: a stage that cannot still says on': [mutate(FS, 'try { immersive(!directed); directed = !directed; } catch { directed = false; }', 'try { directed = !directed; immersive(directed); } catch { /* */ }'), theButton],
   'full screen: the button does not switch off': [mutate(FS, 'immersive(!directed); directed = !directed;', 'immersive(true); directed = true;'), theButton],
-  'css: six buttons run into the minimap': [mutate(CSS, '> button + button { margin-left: min(0px, calc((100vw - 408px) / 5)); }', '> button + button { }'), theButton],
+  'css: seven buttons run into the minimap': [mutate(CSS, ':not(.is-folded) > button { width: min(44px, calc((100vw - 144px) / 7)); }', ':not(.is-folded) > button { }'), theButton],
+  'css: the discs touch': [mutate(CSS, 'width: min(32px, calc((100vw - 144px) / 7 - 2px)); height', 'width: min(32px, calc((100vw - 144px) / 7)); height'), theButton],
   'css: on has no lamp': [mutate(CSS, '.odin-fs-immersive[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }', '.odin-fs-immersive[aria-pressed="true"] > i { }'), theButton],
 };
 for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 120000 }, async () => {
   await assert.rejects(run(served, scenario), assert.AssertionError);
+});
+
+// 包 1: the eye's projection is Legacy's own Renderer.resize line (Renderer.js:321 mat4.perspective(vFov, w / h, 1, 1000)) for a centred panel at
+// any lens the director asks (15 Legacy's, 30 the stills, 50); an off-centre panel only moves the centre and scales the picture.
+void test('包 1 eyeProjection is the vendored mat4.perspective for a centred panel at 15 / 30 / 50 degrees', async () => {
+  const { default: glMatrix } = await import('../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js'); // the one Renderer.js:15 imports
+  const perspective = glMatrix.mat4.perspective;
+  const { eyeProjection } = await import('../ops/ro-stack/dashboard/odin-immersive.mjs');
+  for (const fov of [15, 30, 50]) {
+    const legacy = perspective(fov, W / H, 1, 1000, new Float32Array(16));
+    const eye = eyeProjection(perspective, new Float32Array(16), fov, { width: W, height: H, cx: W / 2, cy: H / 2, scaleH: H });
+    assert.deepEqual([...eye], [...legacy], `vFov ${fov}`);
+  }
+  const shifted = eyeProjection(perspective, new Float32Array(16), 15, { width: W, height: H, cx: W / 2, cy: H * 0.4, scaleH: H * 0.8 });
+  const legacy = perspective(15, W / H, 1, 1000, new Float32Array(16));
+  assert.ok(Math.abs(shifted[9] - (legacy[9] - 0.2)) < 1e-6 && Math.abs(shifted[5] - legacy[5] * 0.8) < 1e-6 && shifted[8] === legacy[8], 'centre up 10 %, picture x 0.8');
 });

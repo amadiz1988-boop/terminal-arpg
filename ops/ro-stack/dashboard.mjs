@@ -25,6 +25,7 @@ import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from
 import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia, verifiedServiceMediaHeaders, etagMatches} from './dashboard/service-entry-media-http.mjs';
 import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
 import {serveStaticContent, servePrecompressedStatic, staticCacheControl} from './dashboard/static-content.mjs';
+import {decodedClientPath} from './dashboard/static-content.mjs';
 import {serveAppearanceStatic} from './dashboard/appearance-static.mjs';
 import {createGuildEmblemStatic} from './dashboard/guild-emblem-http.mjs';
 import {createRblClientStatic} from './dashboard/rbl-client-static.mjs';
@@ -68,7 +69,8 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
-import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
+import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
+import {createChatroomSubmit} from './dashboard/chat-room-contract.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -394,6 +396,7 @@ const mime = {
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
   '.mp4': 'video/mp4',
+  '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8',
 };
 const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
@@ -647,7 +650,7 @@ async function playerWorldMapAvailability(account) {
   const currentIsTown = worldMapTownFlagMaps.has(currentMap) ||
     playerWorldMapProjection.townRows.has(currentMap);
   const savedTownRow = playerWorldMapProjection.townRows.get(savedMap);
-  const savedTown = savedMap === 'g8l_hub' && Number(savedX) === 19 && Number(savedY) === 16
+  const savedTown = savedMap === 'g8l_hub' && Number(savedX) === 200 && Number(savedY) === 170
     ? { map: savedMap, name: savedTownRow?.name ?? '世界樹',
       x: Number(savedX), y: Number(savedY) } : null;
   const rows = [...playerWorldMapProjection.farmRows.values(),
@@ -657,7 +660,7 @@ async function playerWorldMapAvailability(account) {
       farmable: row.kind === 'farm',
       farmSelectionAvailable: row.kind === 'farm',
       minLevel: row.minLevel,
-      ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 19, y: 16 } : null,
+      ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 200, y: 170 } : null,
         saveAvailable: row.map === 'g8l_hub' } : {}) };
     if (!currentMap || baseLevel === null || zeny === null)
       return { ...playerRow, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
@@ -1165,6 +1168,7 @@ function requestMetricsSummary() {
 function eventLoopLagSummary({ reset = false } = {}) {
   const summary = {
     meanMs: Number(eventLoopDelay.mean) / 1e6 || 0,
+    p50Ms: Number(eventLoopDelay.percentile(50)) / 1e6 || 0,
     maxMs: Number(eventLoopDelay.max) / 1e6 || 0,
     p95Ms: Number(eventLoopDelay.percentile(95)) / 1e6 || 0,
     p99Ms: Number(eventLoopDelay.percentile(99)) / 1e6 || 0,
@@ -1551,11 +1555,11 @@ async function buildCanonicalFarmRules(account, base, preparedConfig) {
 }
 
 async function nativeSupplyServicePlan(account) {
-  // Canonical World Tree merchant/kafra metadata: NPC cells 14,20 / 19,24.
-  // Native owns arrival at g8l_hub,19,16; these are the in-map approach legs.
+  // Canonical World Tree merchant/kafra metadata: NPC cells 195,174 / 200,178 (Native tools/shared-service-hub/hub.json, splendide's plaza).
+  // Native owns arrival at g8l_hub,200,170; these are the in-map approach legs.
   const graph = new Map();
-  const storageServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 19, 23);
-  const shopServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 14, 19);
+  const storageServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 200, 177);
+  const shopServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 195, 173);
   return { storageNpcName: '#G8L_HubStorage', shopNpcName: 'G8L_HubMerchant',
     storageMenuIndex: 1, storageServiceRoute, shopServiceRoute };
 }
@@ -3114,7 +3118,7 @@ async function ownershipCommandReadback(account, charId, command) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, resultSeq: true, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) });
+  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, resultSeq: true, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) || action.startsWith('social_chatroom_') });
 }
 // Trusted server callers resolve the audit revision from the accepted push mirror, not from SQL.
 const STATE_REVISION = Symbol('push-mirror.revision');
@@ -3136,7 +3140,8 @@ async function queueOwnershipCommand(
   const action = String(body.action ?? '');
   if (action === 'abandon') return abandonOwnershipCommand(account, charId, body);
   // W-HUNT-a: `hunt` is built only by admitCommandRow (server-resolved payload); the browser's ownership route cannot name it.
-  if (!ownershipActions.has(action) && !(action === 'hunt' && serverResolvedPayload))
+  // G8L-211 chat room P1: social_chatroom_* likewise, built only by submitChatroom (chat-room-contract.mjs).
+  if (!ownershipActions.has(action) && !(serverResolvedPayload && (action === 'hunt' || action.startsWith('social_chatroom_'))))
     throw new HttpError(422, 'invalid_transition', 0, '', 'refused');
   // OPENKORE_REMOVED invariant: returning a character to the legacy OpenKore
   // controller is retired from every production Web path. Only the authorized
@@ -6117,9 +6122,10 @@ async function queueItemAction(account, input) {
   );
 }
 
-// G8L-239 emotes: session-bound social_emotion PA command + Native emotion receipts (emotion-contract.mjs).
-const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER }),
-  withEmotionFeed = createEmotionFeed({ sql, decodeHexText, windowMinutes: PUBLIC_CHAT_WINDOW_MINUTES });
+// G8L-239 emotes / G8L-211 chat p2 actions: session-bound social_emotion or social_action PA command (emotion-contract.mjs).
+const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
+// G8L-211 chat room P1: session-bound social_chatroom_create / _join / _leave PA command (chat-room-contract.mjs).
+const submitChatroom = createChatroomSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
 const allowedSocialChannels = new Set([
   'public',
   'private',
@@ -7915,6 +7921,9 @@ async function serveFile(pathname, response, request) {
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
+    // bgm-loop R2: no file under the encoded spelling: the decoded name once (static-content.mjs decodedClientPath; _hit_권총.wav was a 404).
+    const decoded = decodedClientPath(pathname);
+    if (decoded) return await serveFile(decoded, response, request);
     return await serveRuntimeMapField(pathname, response);
   }
 }
@@ -8490,6 +8499,8 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    // net-fixes (explore-release R1c): the page's ping (log-ping.js) measures the network only; it is answered first, ahead of Access, OAuth and the session lookup.
+    if (url.pathname === '/api/probe') return json(response, 200, { ok: true });
     // Only a request carrying a Cloudflare Access assertion pays for verifying it.
     const accessAssertion = request.headers['cf-access-jwt-assertion'];
     if (accessAssertion !== undefined) await adminAuth.resolve(request, accessAssertion);
@@ -8643,8 +8654,6 @@ async function handleDashboardRequest(request, response) {
         },
       );
     }
-    if (url.pathname === '/api/probe')
-      return json(response, 200, { ok: true });
     if (url.pathname === '/api/health')
       return json(response, 200, { ok: (await publicWorldHealth()).online });
     if (url.pathname === '/api/ro-assets' && request.method === 'GET') {
@@ -9830,7 +9839,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const [feed, capability] = await Promise.all([
-        readSocialFeed(url.searchParams.get('cursor'), withEmotionFeed(account, (chat) => readPublicChatFeed(account, chat)), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe + emotion feed
+        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe; G8L-211 chat p2: emotes are never chat lines
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {
@@ -9857,7 +9866,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      return json(response, 202, await (body?.action === 'emotion' ? submitEmotion : submitPublicChat)(account, body));
+      return json(response, 202, await (body?.action === 'emotion' ? submitEmotion : body?.action === 'chatroom' ? submitChatroom : submitPublicChat)(account, body));
     }
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)
@@ -10260,7 +10269,8 @@ async function shutdownDashboard() {
   if (dashboardShuttingDown) return;
   dashboardShuttingDown = true;
   dashboardServer.closeAllConnections?.();
-  await new Promise((resolve) => dashboardServer.close(() => resolve()));
+  relayServer?.closeAllConnections?.();
+  await Promise.all([dashboardServer, relayServer].filter(server => server?.listening).map(server => new Promise((resolve) => server.close(() => resolve()))));
   await auctionService.idle();
   await databasePool.close();
   process.exit(0);
@@ -10273,6 +10283,23 @@ try {
 const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
 process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
+// G8L-211 net-fixes: the Tokyo relay keeps idle upstream sockets 60 s; Node docs: keepAliveTimeout above the proxy's idle
+// timeout, headersTimeout above keepAliveTimeout. The same request handler also listens on the WireGuard address
+// (RO_DASHBOARD_RELAY_HOST, set by dashboard-service.ps1 for the production port) and replaces netsh portproxy.
+const dashboardKeepAlive = { keepAliveTimeout: 65_000, headersTimeout: 66_000 };
+Object.assign(dashboardServer, dashboardKeepAlive);
+const relayHost = String(process.env.RO_DASHBOARD_RELAY_HOST ?? '').trim();
+const relayServer = relayHost ? Object.assign(createServer(dashboardServer.listeners('request')[0]), dashboardKeepAlive) : null;
+// The WireGuard address can appear after boot, or still be held by the old portproxy: retry the bind, never exit.
+let relayListenError = '';
+relayServer?.on('error', (error) => {
+  if (relayServer.listening || dashboardShuttingDown) { console.warn('DASHBOARD_RELAY_ERROR ' + String(error?.code ?? error?.message).slice(0, 80)); return; }
+  if (error?.code !== relayListenError) console.warn(`DASHBOARD_RELAY_LISTEN_RETRY ${relayHost}:${port} ${error?.code}`);
+  relayListenError = error?.code;
+  setTimeout(() => { if (!dashboardShuttingDown) relayServer.listen(port, relayHost); }, 5000).unref();
+});
+relayServer?.on('listening', () => console.log(`RO multiplayer dashboard relay listener on http://${relayHost}:${port}`));
+relayServer?.listen(port, relayHost);
 // One bounded startup QUEUED scan after listen; later work is event-driven, never a timer.
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);

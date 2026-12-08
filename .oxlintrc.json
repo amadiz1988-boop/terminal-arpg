@@ -118,6 +118,19 @@
         "trackChatCommand": "readonly"
       }
     },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/chat-room.mjs"
+      ],
+      "globals": {
+        "api": "readonly",
+        "appCommandScope": "readonly",
+        "chatErrorText": "readonly",
+        "currentCharacterName": "readonly",
+        "lastState": "readonly",
+        "loadSocialOnce": "readonly"
+      }
+    },
     { "files": ["__scripts/classic-script-globals.json-end__"] },
     {
       "files": [

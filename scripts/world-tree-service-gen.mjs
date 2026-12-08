@@ -21,7 +21,7 @@ export const WEB_PATHS = Object.freeze({registry: 'ops/ro-stack/dashboard/world-
 export const NATIVE_PATHS = Object.freeze({hub: 'tools/shared-service-hub/hub.json',
   header: 'src/map/persistent_agent_service_hub_registry.generated.hpp', npc: 'npc/custom/g8l_hub_services.generated.txt',
   constants: 'src/map/script_constants.hpp', commands: 'conf/persistent_agent_commands.json', npcRoot: 'npc'});
-const DEFAULT_HUB = {internalName: 'g8l_hub', geometry: {width: 40, height: 32}, arrival: {x: 19, y: 16}, services: []};
+const DEFAULT_HUB = {internalName: 'g8l_hub', geometry: {width: 400, height: 400}, arrival: {x: 200, y: 170}, services: []};
 const BLOCKS = ['tabs', 'panels', 'scripts'];
 const MAX_ZENY = 2147483647;
 const BASE_KEYS = ['action', 'commandId', 'expectedRevision', 'npcName', 'targetMap', 'inventoryGeneration'];

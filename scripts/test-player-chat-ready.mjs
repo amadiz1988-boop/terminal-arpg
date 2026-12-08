@@ -80,7 +80,8 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
   ].join('\n');
   const stubs = {
     els, env: { authenticated, name }, globalThis:runtime,stateStreamSession:session,
-    streamListeners:new Map(),seen(){},window:{dispatchEvent(){}},CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},
+    streamListeners:new Map(),seen:(type,event)=>runtime.StateDelta.connectionHealth.receive(type,event.data,150105), // app.js seen(): pushes apply only through connectionHealth (#478)
+    window:{dispatchEvent(){}},CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},
     console:{error:(...args)=>assert.fail(args.map(String).join(' '))},
     $: (selector) => els[selector], show() {},
     chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' },
@@ -452,7 +453,8 @@ await check('unwired_label_follows_capability_key', async () => {
   const unwired = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(defs);
   const open = Object.keys(defs).filter((channel) => !unwired(channel));
   // G8L-240 / G8L-241 / G8L-239 / G8L-251: party, whisper, global and guild are wired to server capabilities (closed until Native receipts).
-  assert.deepEqual(open, ['all', 'public', 'private', 'party', 'guild', 'global', 'system']);
+  // G8L-211 chat p2 (user 12/06): 全服 right after 全部.
+  assert.deepEqual(open, ['all', 'global', 'public', 'private', 'party', 'guild', 'system']);
   assert.equal(defs.guild.capability, 'guildText');
   assert.equal(unwired('guild'), false);
   assert.equal(defs.party.capability, 'partyText');

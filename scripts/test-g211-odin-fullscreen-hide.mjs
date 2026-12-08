@@ -104,7 +104,8 @@ async function touches(page, steps) {
     }, [type, id, x + dx, y + dy]);
   }
 }
-const PORTRAIT = ['隱藏介面', '沉浸模式', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '沉浸模式', '拍照', '轉直向', '關閉全螢幕'];
+// R4b (12/06): 收納 (the chevron) sits left of close.
+const PORTRAIT = ['隱藏介面', '沉浸模式', '拍照', '轉橫向', '收起工具列', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '沉浸模式', '拍照', '轉直向', '收起工具列', '關閉全螢幕'];
 const SHOWN = bar => ({ bar, minimap: true }), HIDDEN = { bar: [], minimap: false }, PEEK = { bar: ['隱藏介面'], minimap: false };
 const ui = async page => { const v = await look(page); return { bar: v.bar, minimap: v.minimap }; };
 const hidePortrait = async page => { await press(page, '全螢幕'); await press(page, '隱藏介面'); };
@@ -199,7 +200,38 @@ const exploreHidden = async page => {
   assert.deepEqual(await ui(page), PEEK, 'a tap on the picture still shows the eye');
 };
 
+// R4b 收納 (12/06 user: too many on top): the chevron folds every button but close into itself and back; remembered (localStorage), open at first;
+// the five slide (a width transition) rather than cut; the chevron points right (›) open and left (‹) folded. Expected values: the work order R4b.
+const FOLDED = ['展開工具列', '關閉全螢幕'];
+const fold = page => page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); const b = document.querySelector('.odin-fs-fold'); return { expanded: b.getAttribute('aria-expanded'),
+  drawn: [...document.querySelectorAll('.odin-fs-bar > button:not([hidden])')].filter(n => n.getBoundingClientRect().width > 0 && Number(getComputedStyle(n).opacity) > 0).length,
+  turned: getComputedStyle(b.querySelector('svg')).transform !== 'none', kept: localStorage.getItem('ghost-island.odin-fs-fold.v1'),
+  slides: ['eye', 'photo'].every(n => { const t = getComputedStyle(document.querySelector('.odin-fs-' + n)); return t.transitionProperty.includes('width') && parseFloat(t.transitionDuration) > 0; }) }; });
+const foldsAndRemembers = wide => async page => {
+  await press(page, '全螢幕');
+  if (wide) await turnPhone(page, true);
+  const open = wide ? LANDSCAPE : PORTRAIT;
+  assert.deepEqual(await ui(page), SHOWN(open), 'open at first');
+  assert.deepEqual(await fold(page), { expanded: 'true', drawn: open.length, turned: false, kept: null, slides: true }, 'chevron › open; the five slide');
+  await press(page, '收起工具列');
+  assert.deepEqual(await ui(page), SHOWN(FOLDED), 'folded: the chevron and close only, the minimap stays');
+  assert.deepEqual(await fold(page), { expanded: 'false', drawn: 2, turned: true, kept: '1', slides: true }, 'chevron ‹ folded (nothing else drawn), kept');
+  if (wide) { await turnPhone(page, false); assert.deepEqual(await ui(page), SHOWN(FOLDED), 'a turn keeps it folded'); }
+  await press(page, '關閉全螢幕');
+  await page.evaluate(async () => { // next visit: a new bar reads the kept state
+    window.fs.destroy();
+    const { createOdinFullscreen } = await import('/odin-fullscreen.mjs');
+    window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => document.getElementById('c') });
+  });
+  await press(page, '全螢幕');
+  assert.deepEqual(await ui(page), SHOWN(FOLDED), 'the next full screen is still folded');
+  await press(page, '展開工具列');
+  assert.deepEqual(await ui(page), SHOWN(PORTRAIT), 'open again');
+  assert.equal((await fold(page)).kept, '0');
+};
+
 const SCENARIOS = {
+  foldsPortrait: [foldsAndRemembers(false)], foldsLandscape: [foldsAndRemembers(true)],
   hidesPortrait: [hides('portrait', PORTRAIT)], hidesLandscape: [hides('landscape', LANDSCAPE)],
   dragsStayHidden: [dragsStayHidden], tapPeeks: [tapPeeks],
   peekRestoresPortrait: [peekRestores(false, PORTRAIT)], peekRestoresLandscape: [peekRestores(true, LANDSCAPE)],
@@ -218,7 +250,16 @@ const TIMER = "view.setTimeout(() => button('eye').classList.remove('is-peek'), 
 const NEAR = 'Math.abs(event.clientX - press.x) > TAP_SLOP || Math.abs(event.clientY - press.y) > TAP_SLOP';
 const TAPPED = "if (press && event.type === 'pointerup' && view.performance.now() - press.at <= TAP_MS) peek();";
 const BARE = 'html.odin-fs-bare #game .combat-window > .odin-fs-bar > button:not(.is-peek), html.odin-fs-bare #game .combat-window > .odin-minimap { opacity: 0; pointer-events: none; }';
+const FOLD_RULE = '#game .combat-window > .odin-fs-bar.is-folded > :is(.odin-fs-eye, .odin-fs-immersive, .odin-fs-rec, .odin-fs-photo, .odin-fs-wide, .odin-fs-tall) {';
 const MUTANTS = {
+  // R4b 收納
+  foldNotKept: [mutate(FS, "try { store?.setItem(FOLD_KEY, folded ? '1' : '0'); }", 'try { }'), 'foldsPortrait'],
+  foldNotRead: [mutate(FS, "folded = store?.getItem(FOLD_KEY) === '1';", 'folded = false;'), 'foldsPortrait'],
+  foldShowsAll: [mutate(CSS, FOLD_RULE, '#game .x {'), 'foldsLandscape'],
+  foldCloseToo: [mutate(FS, "const FOLDABLE = new Set(['eye',", "const FOLDABLE = new Set(['close', 'eye',"), 'foldsPortrait'],
+  foldNoSlide: [mutate(CSS, 'transition: width 200ms ease, margin 200ms ease, opacity 250ms ease, transform 200ms ease;', 'transition: opacity 250ms ease;'), 'foldsPortrait'],
+  chevronNotTurned: [mutate(CSS, '.odin-fs-bar.is-folded .odin-fs-fold svg { transform: rotate(180deg); }', ''), 'foldsPortrait'],
+  foldNoExpanded: [mutate(FS, "button('fold').setAttribute('aria-expanded', String(!folded));", ''), 'foldsPortrait'],
   // the button and what it does
   noEyeInPortrait: [mutate(FS, "['eye', 'portrait landscape',", "['eye', 'landscape',"), 'hidesPortrait'],
   noEyeInLandscape: [mutate(FS, "['eye', 'portrait landscape',", "['eye', 'portrait',"), 'hidesLandscape'],

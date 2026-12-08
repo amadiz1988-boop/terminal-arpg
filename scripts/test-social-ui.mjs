@@ -332,8 +332,8 @@ try {
       chatWidth: rect.width,
       messageCount: feed.querySelectorAll('.chat-line').length,
       hasTraditionalChinese: feed.textContent.includes(${JSON.stringify(uiMessage)}),
-      emotionButtons: document.querySelectorAll('#emotionPalette [data-emotion-id]').length,
-      emotionVisible: !document.querySelector('#emotionPalette').classList.contains('hidden'),
+      emotionButtons: document.querySelectorAll('#emotionPalette [data-pad-item]').length,
+      emotionVisible: !document.querySelector('#chatPad').classList.contains('hidden'), // G8L-211 chat p2 pad
       inputMaxLength: document.querySelector('#chatInput').maxLength,
       basicSkill: document.querySelector('#basicSkillLevel').textContent,
       basicSkillButtonEnabled: !document.querySelector('#addBasicSkill').disabled,
@@ -552,7 +552,7 @@ try {
     chatImmediate.pendingVisible &&
     chatImmediate.latencyMs < 50 &&
     chatConfirmed &&
-    layout.emotionButtons === 25 &&
+    layout.emotionButtons === 64 &&
     layout.emotionVisible &&
     layout.inputMaxLength === 80 &&
     (layout.basicSkillButtonEnabled || layout.basicSkill === 'Lv.9') &&

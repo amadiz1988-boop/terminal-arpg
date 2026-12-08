@@ -165,6 +165,17 @@ test('SoundManager: a failed load is retried by the next play, a good buffer is 
   fail = false; out.playAt('x.wav', 1200); await flush();
   assert.equal(r.started.length, 1);
 });
+test('SoundManager: a file the server does not have (404) is asked for once a page; a thrown failure without 404 is retried (bgm-loop R2)', async () => {
+  const r = rig(), loads = [];
+  const failure = { 'gone.wav': { status: 404 }, 'busy.wav': { status: 503 }, 'cut.wav': new Error('network') };
+  const out = createSoundOutput({ context: () => r.ctx, now: () => r.clock.now, volume: () => 1,
+    loadBuffer: file => { loads.push(file); return failure[file] ? Promise.reject(failure[file]) : Promise.resolve({ file }); } });
+  for (const at of [1000, 1200, 1400]) { for (const file of ['gone.wav', 'busy.wav', 'cut.wav']) out.playAt(file, at); await flush(); }
+  assert.deepEqual(loads.filter(f => f === 'gone.wav'), ['gone.wav'], 'Tokyo log: _hit_권총.wav 404 49 times from one phone');
+  assert.equal(loads.filter(f => f === 'busy.wav').length, 3);
+  assert.equal(loads.filter(f => f === 'cut.wav').length, 3);
+  assert.equal(r.started.length, 0);
+});
 
 // ---- 3. EntitySound -------------------------------------------------------------------------------------------
 test('EntitySound: same action + frame + file plays once; a new frame, action or file plays again (RBL EntitySound.js:47-54)', async () => {

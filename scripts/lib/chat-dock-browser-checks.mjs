@@ -9,6 +9,9 @@ const PUBLIC = '一般頻道訊息';
 // Independent source: DESIGN 6.3/6.4 numbers (bar 56px on phones, 60px on desktop; 44px touch targets; 60dvh cap).
 const PHONE = {w: 393, h: 805, insets: {top: 0, bottom: 34, left: 0, right: 0}, bar: 64, edge: 5}; // edge = --bottom-edge (R5: the bar sits 5px off the bottom, no Home inset)
 const DESK = {w: 1440, h: 900, insets: null, bar: 60};
+// G8L-211 chat p1 R2 (approved mock g211-chat-p1/mock/chat-glass.html .sheet): on phones the sheet is a floating card 8px in
+// from each side and 6px above the bar / Home bar / keyboard. The phone geometry checks below were migrated to it.
+const CARD = {side: 8, gap: 6};
 
 export async function chatDockChecks({transform} = {}) {
   const fixture = await createDashboardFixture(transform), {server, browser} = fixture, url = `http://127.0.0.1:${server.address().port}/`;
@@ -98,13 +101,17 @@ export async function chatDockChecks({transform} = {}) {
         return [...document.querySelectorAll('#chatFeed .chat-line')].map(line => {
           const body = line.querySelector('span'), name = line.querySelector('b');
           const marks = [getComputedStyle(name, '::after'), getComputedStyle(body, '::before')].filter(s => s.content.includes('：'));
-          return {cls: line.className, marks: marks.length, colon: marks[0]?.color, body: getComputedStyle(body).color};
+          const shown = getComputedStyle(name).display !== 'none';
+          return {cls: line.className, marks: marks.length, below: !shown || body.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1};
         });
       });
-      assert.equal(colons.length, 7, 'every channel and type rendered');
+      // G8L-211 chat p2 (user 12/06): an emote is never a chat line, so the emotion row is the one not drawn.
+      assert.equal(colons.length, 6, 'every channel and type rendered, the emote dropped');
+      // Migrated for G8L-211 chat p1 R2 (approved mock g211-chat-p1/mock/chat-glass.html): a message is a bubble with the
+      // name and time as its header line and the text on the line below, so no colon follows the name any more.
       for (const row of colons) {
-        assert.equal(row.marks, 1, `exactly one colon after the name: ${row.cls}`);
-        assert.equal(row.colon, row.body, `colon has the message body colour: ${row.cls}`);
+        assert.equal(row.marks, 0, `no colon after the name: ${row.cls}`);
+        assert.equal(row.below, true, `message text sits below the name: ${row.cls}`);
       }
       await page.context().close();
     }
@@ -136,7 +143,7 @@ export async function chatDockChecks({transform} = {}) {
         Object.assign(window.__chatViewport, {height: innerHeight, offsetTop: 0}); visualViewport.dispatchEvent(new Event('resize'));
       });
       await page.waitForFunction(() => !document.body.classList.contains('chat-typing'));
-      assert.equal((await rect(page, '#chatDock')).bottom, PHONE.h - PHONE.bar - PHONE.edge, 'keyboard close restores bar anchor');
+      assert.equal((await rect(page, '#chatDock')).bottom, PHONE.h - PHONE.bar - PHONE.edge - CARD.gap, 'keyboard close restores bar anchor');
       await page.context().close();
     }
 
@@ -163,7 +170,7 @@ export async function chatDockChecks({transform} = {}) {
         await page.click('#chatDockToggle');
         await page.evaluate(() => new Promise(requestAnimationFrame));
         const opened = await layout();
-        assert.ok(Math.abs(opened.padding - opened.height) < 1, `${tab}: scroll reserve equals measured dock height (${opened.padding} / ${opened.height})`);
+        assert.ok(Math.abs(opened.padding - opened.height - CARD.gap) < 1, `${tab}: scroll reserve equals measured dock height (${opened.padding} / ${opened.height})`);
         assert.deepEqual([opened.left, opened.width], [closed.left, closed.width], `${tab}: opening preserves page layout`);
         // Content changes after opening must resize the reservation, not use the initial/canned height.
         await page.evaluate(() => { document.getElementById('chatDock').style.maxHeight = '300px'; });
@@ -172,20 +179,23 @@ export async function chatDockChecks({transform} = {}) {
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const resized = await layout();
         assert.ok(resized.height < opened.height, 'test actually resizes the sheet');
-        assert.ok(Math.abs(resized.padding - resized.height) < 1, `${tab}: reserve follows ResizeObserver size changes`);
-        await page.evaluate(() => scrollTo(0, document.scrollingElement.scrollHeight));
+        assert.ok(Math.abs(resized.padding - resized.height - CARD.gap) < 1, `${tab}: reserve follows ResizeObserver size changes`);
+        // 12/06 R-版面2: the phone hunt page scrolls inside its own panel (it never draws under the bottom bar or the chat icon); other pages scroll the document.
+        const scroller = "(() => { const p = document.querySelector('#game > .panel.active'); return ['auto', 'scroll'].includes(getComputedStyle(p).overflowY) ? p : document.scrollingElement; })";
+        await page.evaluate(`${scroller}().scrollTop = 1e9`);
         const card = await rect(page, target), sheet = await rect(page, '#chatDock');
         assert.ok(card.bottom <= sheet.top + 1, `${tab}: last card clears chat (${card.bottom} <= ${sheet.top})`);
         assert.ok(await page.evaluate(s => {
           const el = document.querySelector(s), r = el.getBoundingClientRect();
           return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2));
         }, target), `${tab}: elementFromPoint hits the uncovered last card`);
-        // Real user scroll outside the sheet stays a document scroll, with no chat interception.
-        const before = await page.evaluate(() => scrollY);
+        // Real user scroll outside the sheet stays a page scroll, with no chat interception.
+        const before = await page.evaluate(`${scroller}().scrollTop`);
         assert.ok(before > 0, `${tab}: test page is genuinely scrollable (${before})`);
         // The minimap intentionally owns zoom gestures; use the page edge, outside both it and chat.
-        await page.mouse.move(1, Math.max(80, sheet.top - 30)); await page.mouse.wheel(0, -120);
-        await page.waitForFunction(y => scrollY < y, before);
+        const edge = await page.evaluate(`(s => s === document.scrollingElement ? 1 : s.getBoundingClientRect().left + 1)(${scroller}())`);
+        await page.mouse.move(edge, Math.max(80, sheet.top - 30)); await page.mouse.wheel(0, -120);
+        await page.waitForFunction(([y, f]) => (0, eval)(f)().scrollTop < y, [before, scroller]);
         await page.click('#chatDockMinimize');
         await page.evaluate(() => new Promise(requestAnimationFrame));
         assert.equal((await layout()).padding, closed.padding, `${tab}: collapse removes scroll reserve`);
@@ -199,7 +209,7 @@ export async function chatDockChecks({transform} = {}) {
         const active = await page.evaluate(() => document.querySelector('#game > .panel.active')?.id);
         assert.equal(active, tab, `${tab}: real navigation activates page`);
         const state = await layout();
-        assert.ok(Math.abs(state.padding - state.height) < 1, `${tab}: all-site measured scroll reserve`);
+        assert.ok(Math.abs(state.padding - state.height - CARD.gap) < 1, `${tab}: all-site measured scroll reserve`);
       }
       await page.context().close();
     }
@@ -276,8 +286,8 @@ export async function chatDockChecks({transform} = {}) {
       assert.ok(icon.width >= 44 && icon.height >= 44, 'icon touch target >= 44');
       await page.click('#chatDockToggle');
       const win = await rect(page, '#chatDock');
-      assert.deepEqual([win.left, win.right], [0, PHONE.w], 'sheet is flush left and right');
-      assert.equal(win.bottom, barTop, 'sheet bottom sits on the bar top');
+      assert.deepEqual([win.left, win.right], [CARD.side, PHONE.w - CARD.side], 'sheet floats 8px in from left and right');
+      assert.equal(win.bottom, barTop - CARD.gap, 'sheet bottom floats 6px above the bar top');
       assert.ok(win.height <= PHONE.h * 0.6 + 0.5, 'sheet height capped at 60dvh');
       const min = await rect(page, '#chatDockMinimize');
       assert.ok(min.width >= 44 && min.height >= 44, 'minimise touch target >= 44');
@@ -285,7 +295,7 @@ export async function chatDockChecks({transform} = {}) {
       assert.ok(win.right - min.right < 16, 'minimise hugs the right edge');
       await page.evaluate(() => { document.getElementById('chatInput').disabled = false; document.getElementById('chatInput').focus(); });
       await page.waitForFunction(() => document.body.classList.contains('chat-typing'));
-      await page.waitForFunction(({h, b}) => Math.round(document.getElementById('chatDock').getBoundingClientRect().bottom) === h - b, {h: PHONE.h, b: PHONE.insets.bottom}, {timeout: 3000});
+      await page.waitForFunction(({h, b}) => Math.round(document.getElementById('chatDock').getBoundingClientRect().bottom) === h - b, {h: PHONE.h, b: PHONE.insets.bottom + CARD.gap}, {timeout: 3000});
       await page.context().close();
       // A landscape notch moves the icon with the inset.
       const wide = await open({...PHONE, insets: {top: 0, bottom: 0, left: 44, right: 44}});

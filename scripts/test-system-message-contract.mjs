@@ -31,6 +31,16 @@ await check('row_parse_is_strict', () => {
   // A public chat receipt can never masquerade as a system message.
   assert.equal(parseSystemMessageRow(['5', '1000', JSON.stringify({ schema: 'pa-public-chat-v1', message: 'x' })]), null);
 });
+// R4c: rAthena agit_controller.txt:75 / agit_main_te.txt:191 English "unoccupied" announce is dropped; others stay.
+await check('unoccupied_castle_announce_dropped', () => {
+  for (const message of ['The [Neuschwanstein] castle is currently unoccupied.', 'The [Kriemhild] castle is currently unoccupied.',
+    'The [Gefn Castle] castle is currently unoccupied.', 'The [Neuschwanstein] castle is currently unoccupied.\n'])
+    assert.equal(parseSystemMessageRow(row(9, 1000, { message })), null, message);
+  for (const message of ['The [Kriemhild] castle has been conquered by the [Ghost] guild.',
+    'The [Kriemhild] castle is occupied by the [Ghost] guild.', 'GM: The [Kriemhild] castle is currently unoccupied.',
+    'The [Kriemhild] castle is currently unoccupied. See you at 8!', '城堡目前無人占領'])
+    assert.equal(parseSystemMessageRow(row(9, 1000, { message })).message, message.trim(), message);
+});
 await check('control_characters_removed_markup_kept_as_text', () => {
   assert.equal(parseSystemMessageRow(row(1, 1, { message: 'a\u0007b\nc' })).message, 'a b c');
   assert.equal(parseSystemMessageRow(row(1, 1, { message: '<img src=x onerror=alert(1)>' })).message, '<img src=x onerror=alert(1)>');
@@ -194,7 +204,7 @@ await check('route_uses_social_feed_without_breaking_chat', () => {
   const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"),
     source.indexOf("url.pathname === '/api/social' && request.method === 'POST'"));
   // G8L-239: the chat reader is wrapped by the emotion feed (a no-op until Native emotion receipts).
-  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), withEmotionFeed\(account, \(chat\) => readPublicChatFeed\(account, chat\)\), \{ sql, decodeHexText \}, enabledChatActions\(\)\.includes\(GLOBAL_CHAT_ACTION\)\)/);
+  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\), \{ sql, decodeHexText \}, enabledChatActions\(\)\.includes\(GLOBAL_CHAT_ACTION\)\)/);
   assert.match(get, /cursor: feed\.cursor,\n\s*reset: feed\.reset,\n\s*events: feed\.events,/);
   assert.match(get, /systemText: feed\.systemText/);
   // System text is read-only: POST still accepts only public chat.

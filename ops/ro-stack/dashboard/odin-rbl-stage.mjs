@@ -35,13 +35,13 @@ import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
-import { createRblFeed, entryLook, shiftOf, toClient } from './odin-rbl-feed.mjs';
+import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
-import { createImmersive } from './odin-immersive.mjs';
+import { createImmersive, eyeProjection } from './odin-immersive.mjs';
 import { createTwChatter } from './odin-tw-chatter.mjs';
-import WeaponType from './vendor/rbl/DB/Items/WeaponType.js';
+import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -391,14 +391,12 @@ function boot(aliases) {
 // and loads `BGM/<file>` from the tree (rbl-client-static.mjs). The stage only gives it the map row (the table is not loaded: DB.init is not run), the page's
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
-// mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS). mapShift: scope.json's { map: { dx, dy } } of a map shown on a window of another
-// (g8l_hub on yggdrasil01): its cells reach Legacy moved by (dx, dy) (odin-rbl-feed shiftOf / toClient / shiftEvent).
+// mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS); g8l_hub is a copy of splendide (G8L-211 hub-splendide), same size and cells.
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153,
 // MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
-export function createRblStage({ scope, mapAlias = null, mapShift = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null }) {
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null }) {
   missing.report = diagnose;
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
-  let shift = null; // the entered map's { dx, dy } or null
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
@@ -412,14 +410,23 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   const minimapAt = { map: '', x: 0, y: 0, dir: 0, width: 0, height: 0 };
   // 沉浸模式 (odin-immersive.mjs): the director reads the events the feed gets and writes Legacy's camera goals each frame. kit: the hero's weapon as
   // Legacy types it (DBManager.js:2322 getWeaponType, :2845 isBow; WeaponType.js:29-33 the guns).
+  // 包 1 (odin-cinema-stage.mjs): the overlay, the sky, the numbers, the depth of field, the lens, and the director's lookups for them.
+  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov), selfName: () => self?.nm });
   const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
-    kit: () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : 'melee'; },
-    reduced: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true });
+    kit: kitOf, reduced: reducedMotion,
+    // R7 鎖定: the nearest monster to a cell, over Legacy's own entity list (EntityManager.js:85 forEach; Entity.TYPE_MOB Entity.js:111), a dying one
+    // left out as Legacy's own attack paths do (Engine/MapEngine/Entity.js:1431 ACTION.DIE).
+    mobNear: (x, y, cells) => {
+      let best = null, far = cells;
+      EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
+      return best;
+    }, ...cinema.hooks });
   // G8L-211 R4 (user 12/06): the TW NPCs' local emotions and staggered idle loops (odin-tw-chatter.mjs), through this session's feed, never the server.
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event) });
   function minimapFrame(tick) {
     immersive.frame(tick);
+    cinema.frame(tick);
     chatter.frame(tick);
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
@@ -476,7 +483,8 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (BGM.audio.volume !== level) BGM.audio.volume = level;
     if (BGM.audio.muted !== (level === 0)) BGM.audio.muted = level === 0; // 0 is silence, not a whisper
   }
-  const sounds = () => want && !music.lobbyOwns?.(map); // the original is the eye's music, except on a map the lobby's own list owns
+  // the original is the eye's music, except on a map the lobby's own list owns; muted (volume 0) it is not even loaded (bgm-loop; BGM.js:111 with Preferences.BGM.play off)
+  const sounds = () => want && !music.lobbyOwns?.(map) && (Number(music.volume()) || 0) > 0;
   function musicPlayback() {
     if (!musicSet) return;
     musicVolume();
@@ -494,7 +502,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
   // the LOG's box and with it the reveal clip the other layers use.
   function fit() {
-    const { width, height, dpr, cx, cy, scaleH } = panel;
+    const { width, height, dpr } = panel;
     if (!Renderer.gl || !(width > 0 && height > 0)) return;
     if (Object.keys(panel).every(key => fitted[key] === panel[key])) return;
     Object.assign(fitted, panel);
@@ -503,13 +511,14 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     Renderer.gl.viewport(0, 0, canvas.width, canvas.height);
-    const projection = glMatrix.mat4.perspective(Renderer.vFov, width / height, 1, 1000, Camera.projection);
-    // Clip x' = x + dx * w with w = -z: the view's centre lands at (cx, cy) of the panel.
-    projection[8] -= 2 * cx / width - 1;
-    projection[9] -= 1 - 2 * cy / height;
-    projection[0] *= scaleH / height; projection[5] *= scaleH / height; // a panel taller than scaleH shows more at the same scale (Legacy keeps vFov, so it would zoom in; eye U1 titlebar bleed)
+    project();
     PostProcess.recreateFbo(Renderer.gl, canvas.width, canvas.height);
   }
+  // The projection for the eye's panel (odin-immersive.mjs eyeProjection: Legacy's Renderer.resize line, shifted and scaled for the panel).
+  function project() { if (fitted.width > 0 && fitted.height > 0) eyeProjection(glMatrix.mat4.perspective, Camera.projection, Renderer.vFov, fitted); }
+  // 包 1 the lens: Legacy's own vFov (Renderer.js:125; 30 its third person, Camera.js:452-465) without its Renderer.resize to the window
+  // (Camera.updateState, :436-483): only the projection is made again, the canvas (and the picture on it) is left as it is.
+  function lens(fov) { if (Renderer.vFov !== fov) { Renderer.vFov = fov; project(); } }
   // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
   function leave(keep = false) {
     if (map === null) return;
@@ -559,17 +568,15 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (followerLook) installGuardianNames(guardians.names);
     fit();
     const at = frame.self;
-    shift = shiftOf(mapShift, frame.map);
-    const [heroX, heroY] = toClient(shift, at.x, at.y); // the hero stands where the client's map is, not Native's cell
     self = at;
     Session.AID = Session.GID = at.id;
     Session.Entity = new Entity();
-    Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [heroX, heroY, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
+    Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     dressHero(Session.Entity, tuple);
     MapRenderer.onLoad = () => {
       ready = true; if (!teleport) drawn = 0; // MapRenderer.js:607 has just asked BGM.play for this map
       musicPlayback();
-      Session.Entity.set({ PosDir: [heroX, heroY, self.dir], GID: Session.AID });
+      Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
       follower = followerLook ? spawnGuardian(Session.Entity, followerLook) : null;
       Camera.setTarget(Session.Entity);
@@ -604,7 +611,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     open() {
       feed?.close();
       awaited = true;
-      const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)), shift: () => shift });
+      const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
       let failed = null;
       const fail = error => {
         failed = error;
@@ -687,8 +694,10 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // True once that map has loaded and Legacy has drawn it once: Legacy loads behind its loading image (MapRenderer.js:221-232) and draws the first
     // frames, with their set-up costs, before the image goes (:630-650). The eye has no loading image: its own picture stays until then (odin-eye.js legacy).
     ready: () => map !== null && ready && drawn > 0,
+    // A map primed before the hero exists (app.js primeOdinMapEarly) has no self yet: nothing to dress. The look is not lost: the page keeps it
+    // (lastState) and the base that makes the hero reads it (enter: selfLook), as Legacy dresses the player when its entity is made (MapEngine.js onLoad).
     updateSelfLook(look) {
-      if (map === null) return;
+      if (map === null || !self) return;
       const tuple = stateLook(look, self.cls);
       if (!tuple) { leave(); return; }
       const next = entryLook(tuple);
@@ -705,7 +714,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.
     syncVolume() {
       SoundManager.volume = Math.max(0, Math.min(1, Number(volume()) || 0));
-      if (musicSet && want) musicVolume();
+      if (musicSet && want) musicPlayback(); // bgm-loop: unmuting loads the track, muting stops it
     },
     // The eye shows (true) or no longer shows (false: closed, paused, tab hidden) Legacy's screen: the original BGM and the lobby's music take turns.
     music(on) {
@@ -715,7 +724,14 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       musicPlayback();
     },
     // A gesture after the browser refused the track: ask again (autoplay rules); the lobby's own unlock (app.js unlockAudio) skips while this holds it.
-    resumeMusic() { if (musicSet && want && ready && BGM.audio.paused) { musicVolume(); BGM.play(BGM.filename); } },
+    // bgm-loop R2: the element already holding this track (refused, or paused by iOS) is only played again; BGM.play on a paused element sets its src anew
+    // (BGM.js:99, :141) and each tap fetched the track from the start (Tokyo log: rbl/BGM/13.mp3 every 3 s). A failed track waits for the next map or opening.
+    resumeMusic() {
+      if (!(musicSet && sounds() && ready && BGM.audio.paused) || BGM.audio.error) return;
+      musicVolume();
+      if (BGM.audio.src.endsWith(`/BGM/${BGM.filename}`)) BGM.audio.play()?.catch?.(() => {});
+      else BGM.play(BGM.filename);
+    },
     lobbyHeld: () => held !== null,
     // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
@@ -753,10 +769,11 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // 沉浸模式's switch (odin-fullscreen.mjs, full screen only). Off is a cut back to Legacy's own view, as a map entry puts it (Camera.init).
     immersive(on) {
       immersive.set(on, Renderer.tick);
+      cinema.set(on);
       if (!on && Camera.target) Camera.init();
     },
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), ...cinema.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

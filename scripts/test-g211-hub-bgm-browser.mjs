@@ -52,9 +52,11 @@ async function open(before, mutant) {
 const SCENARIOS = {};
 async function runScenario(key, mutant) {
   const { run, before } = SCENARIOS[key], s = await open(before, mutant);
-  try { await run(s); assert.deepEqual(s.errors, [], 'no page error'); } finally { await s.close(); }
+  // The stand-in sends no heartbeat: a frame every 5 s keeps the stream live (state-sse 15 s window), or the page reopens it and the stand-in's full puts it back on prt_fild08.
+  const live = setInterval(() => s.delta({ hp: [100, 100] }), 5000);
+  try { await run(s); assert.deepEqual(s.errors, [], 'no page error'); } finally { clearInterval(live); await s.close(); }
 }
-const page = (key, name, run, before) => { SCENARIOS[key] = { run, before }; test(name, { timeout: 180000 }, () => runScenario(key)); };
+const page = (key, name, run, before) => { SCENARIOS[key] = { run, before }; test(name, { timeout: 400000 }, () => runScenario(key)); }; // bgm-loop: each end waits for the track's length; a loaded machine took over 180 s
 const bgm = s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, onended: typeof document.querySelector('#bgm').onended }));
 const playing = (s, src) => s.until(`#bgm plays ${src}`, () => s.evaluate(want => { const a = document.querySelector('#bgm'); return a.getAttribute('src') === want && !a.paused; }, src));
 async function moveTo(s, map) {
@@ -63,9 +65,16 @@ async function moveTo(s, map) {
   await s.settled();
   return bgm(s);
 }
-// The track ends (the element's own 'ended'; a list plays with loop off, so the browser sends it at the end of each file).
+// The track ends (the element's own 'ended'; a list plays with loop off, so the browser sends it at the end of each file). bgm-loop: the end of the file
+// itself (a seek to it), as an 'ended' before 10 s of the track is a cut stream, not its end (test-g211-bgm-loop-browser early).
 async function ended(s) {
-  await s.evaluate(() => document.querySelector('#bgm').dispatchEvent(new Event('ended')));
+  if (!(await s.evaluate(() => document.querySelector('#bgm').loop))) await s.until('the track\'s length is known', () => s.evaluate(() => Number.isFinite(document.querySelector('#bgm').duration)));
+  await s.evaluate(() => new Promise(resolve => {
+    const a = document.querySelector('#bgm');
+    if (a.loop) { a.dispatchEvent(new Event('ended')); return resolve(); } // looped: the browser never sends it; the handler is checked
+    a.addEventListener('ended', () => resolve(), { once: true });
+    a.currentTime = a.duration;
+  }));
   return bgm(s);
 }
 async function walkList(s, map) {
@@ -105,11 +114,17 @@ page('stale', 'hub-bgm: the same list map again keeps the track it is on; an end
   const stale = await s.evaluate(() => { globalThis.__stale = document.querySelector('#bgm').onended; return typeof globalThis.__stale; });
   assert.equal(stale, 'function');
   await moveTo(s, 'prt_fild08');
-  await s.evaluate(() => globalThis.__stale.call(document.querySelector('#bgm'))); // the World Tree's ended handler, late
+  await s.until('the track length is known', () => s.evaluate(() => Number.isFinite(document.querySelector('#bgm').duration)));
+  await s.evaluate(() => { // the World Tree's ended handler, late, with the South Gate's track 15 s in (bgm-loop: past 10 s, as a real end; this served file does not seek)
+    const a = document.querySelector('#bgm');
+    Object.defineProperty(a, 'currentTime', { configurable: true, get: () => 15 });
+    try { globalThis.__stale.call(a); } finally { delete a.currentTime; }
+  });
   assert.equal((await bgm(s)).src, expected('prt_fild08')[0], 'a late ended of the World Tree list leaves the South Gate list where it is');
   for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) { // not maps: no list, the client table's answer (no row: 01)
-    await s.evaluate(value => setMusicContext(value), name);
-    assert.deepEqual(await bgm(s), { src: product.root + product.files['01.mp3'], loop: true, onended: 'object' }, name);
+    // set and read in one task of the page: a full (the stream reopened when the 5 s keep-alive came late under load) puts the music back on the state's map (app.js applyStateBody), and it landed between two evaluates
+    const got = await s.evaluate(value => { setMusicContext(value); const a = document.querySelector('#bgm'); return { src: a.getAttribute('src'), loop: a.loop, onended: typeof a.onended }; }, name);
+    assert.deepEqual(got, { src: product.root + product.files['01.mp3'], loop: true, onended: 'object' }, name);
   }
 });
 // The page hands the eye's stage which maps are the lobby's (loadOdinRblStage music.lobbyOwns). The stage module is replaced by a recorder of its options;

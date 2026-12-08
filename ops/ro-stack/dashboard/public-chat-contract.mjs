@@ -7,6 +7,17 @@ export const PUBLIC_CHAT_ACTION = 'social_public';
 export const PUBLIC_CHAT_RECEIPT_SCHEMA = 'pa-public-chat-v1';
 export const PUBLIC_CHAT_MAX_BYTES = 80; // Native social_message_valid limit.
 export const PUBLIC_CHAT_MAX_CHARS = 80;
+// G8L-211 chat p1 inline emoji. Code points above U+FFFF (most emoji, e.g. 😄 👍) are 4 UTF-8 bytes; Native reads the
+// payload and writes the receipt over its map-server DB session. Open since G8L-211 chat p2 R4c (12/06): Native R26
+// confirmed production default_codepage utf8mb4. Set false to close 4-byte text again (symbols inside U+FFFF stay open).
+export const CHAT_ASTRAL_NATIVE = true;
+// Why a text cannot be sent (or null). A lone UTF-16 surrogate (a split emoji) has no UTF-8 form at all.
+export function chatTextRefusal(message, astral = CHAT_ASTRAL_NATIVE) {
+  const text = String(message ?? '');
+  if (/[\uD800-\uDFFF]/u.test(text)) return 'CHAT_MESSAGE_CONTROL_CHARACTER';
+  if (!astral && /[\u{10000}-\u{10FFFF}]/u.test(text)) return 'CHAT_EMOJI_NOT_OPEN';
+  return null;
+}
 export const PUBLIC_CHAT_FEED_LIMIT = 120;
 export const PUBLIC_CHAT_WINDOW_MINUTES = 30;
 // G8L-241 whisper (Web channel 'private'). Native social_whisper delivers through
@@ -23,13 +34,13 @@ export const WHISPER_TARGET_MAX_BYTES = 23; // Native social_target_valid: < NAM
 export const PARTY_CHAT_ACTION = 'social_party';
 export const PARTY_CHAT_RECEIPT_SCHEMA = 'pa-party-chat-v1';
 export const PARTY_CHAT_NATIVE_RECEIPT = false;
-// G8L-239 global text. Native social_global broadcasts through rAthena main
-// chat (intif_broadcast2) and confirms with a pa-global-chat-v1 receipt. Global
-// stays closed in both directions unless PA_NATIVE_GLOBAL_CHAT_ENABLED=1, which
-// is set only after that receipt is proven on a deployed Native build.
+// G8L-239 global text. Native social_global confirms with a pa-global-chat-v1 receipt: production Native (bd2c8188,
+// contains bdb3082a) sends it as rAthena main chat (intif_broadcast2); G8L-211 chat p2 Native sends it to the
+// channels.conf #global channel (channel_send, the channel's own delay limits flooding). G8L-211 chat p2 (user 12/06):
+// open by default; PA_NATIVE_GLOBAL_CHAT_ENABLED=0 closes it again in both directions (rollback switch).
 export const GLOBAL_CHAT_ACTION = 'social_global';
 export const GLOBAL_CHAT_RECEIPT_SCHEMA = 'pa-global-chat-v1';
-export const GLOBAL_CHAT_NATIVE_RECEIPT = globalThis.process?.env?.PA_NATIVE_GLOBAL_CHAT_ENABLED === '1';
+export const GLOBAL_CHAT_NATIVE_RECEIPT = globalThis.process?.env?.PA_NATIVE_GLOBAL_CHAT_ENABLED !== '0';
 // G8L-251 guild text. Native social_guild sends through rAthena
 // guild_send_message and confirms with a pa-guild-chat-v1 receipt naming the
 // online guild members addressed on that map server. Guild stays closed in both
@@ -46,7 +57,7 @@ const chatChannels = Object.freeze({
   party: { action: PARTY_CHAT_ACTION, schema: PARTY_CHAT_RECEIPT_SCHEMA, receiptChannel: 'party',
     authority: 'rathena.party_send_message', scopes: ['party'] },
   global: { action: GLOBAL_CHAT_ACTION, schema: GLOBAL_CHAT_RECEIPT_SCHEMA, receiptChannel: 'global',
-    authority: 'rathena.intif_broadcast2', scopes: ['server'] },
+    authority: ['rathena.intif_broadcast2', 'rathena.channel_send'], scopes: ['server'] },
   guild: { action: GUILD_CHAT_ACTION, schema: GUILD_CHAT_RECEIPT_SCHEMA, receiptChannel: 'guild',
     authority: 'rathena.guild_send_message', scopes: ['guild'] },
 });
@@ -71,7 +82,8 @@ export class PublicChatError extends Error {
 }
 
 export function normalizePublicChatRequest(body, newCommandId, whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT,
-  partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
+  partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT,
+  astral = CHAT_ASTRAL_NATIVE) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new PublicChatError(422, 'CHAT_REQUEST_INVALID');
   // The actor is the authenticated session. A body naming any actor is
@@ -94,6 +106,8 @@ export function normalizePublicChatRequest(body, newCommandId, whisperReceipt = 
   if (!message) throw new PublicChatError(422, 'CHAT_MESSAGE_EMPTY');
   if (/[\u0000-\u001f\u007f]/u.test(message))
     throw new PublicChatError(422, 'CHAT_MESSAGE_CONTROL_CHARACTER');
+  const refusal = chatTextRefusal(message, astral);
+  if (refusal) throw new PublicChatError(422, refusal);
   if (/^[@/]/u.test(message)) throw new PublicChatError(422, 'CHAT_COMMAND_PREFIX_FORBIDDEN');
   if (Array.from(message).length > PUBLIC_CHAT_MAX_CHARS ||
       Buffer.byteLength(message, 'utf8') > PUBLIC_CHAT_MAX_BYTES)
@@ -159,7 +173,7 @@ export function parsePublicChatReceipt([commandId, charId, at, receiptText, acti
   // A whisper receipt names exactly one recipient: the target rAthena delivered to.
   const whisper = channel === 'private';
   if (receipt?.schema !== rules.schema || receipt.channel !== rules.receiptChannel ||
-      !rules.scopes.includes(receipt.scope) || receipt.authority !== rules.authority ||
+      !rules.scopes.includes(receipt.scope) || ![rules.authority].flat().includes(receipt.authority) ||
       (channel === 'party' && !positiveInteger(receipt.partyId)) ||
       (channel === 'guild' && !positiveInteger(receipt.guildId)) ||
       (whisper && (typeof receipt.target !== 'string' || !receipt.target ||
@@ -230,7 +244,9 @@ export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUB
     cursor: last ? encodePublicChatCursor(last) : (cursor ? String(cursorText) : PUBLIC_CHAT_EMPTY_CURSOR),
     // Whisper events add the recipient name, which both participants already know.
     events: selected.map((event) => ({
-      type: 'chat', channel: event.channel, sender: event.sender, message: event.message,
+      // G8L-211 chat room P1: the sender's own room line (rAthena CHAT_WOS, receipt scope chat_room) belongs to its room window,
+      // never the public tab (AREA_CHAT_WOC skips a room member); chat-room-contract.mjs isChatroomEvent.
+      type: 'chat', channel: event.scope === 'chat_room' ? 'chatroom' : event.channel, sender: event.sender, message: event.message,
       at: event.at, commandId: event.commandId, map: event.map,
       own: event.senderCharId === Number(viewerCharId),
       ...(event.target ? { target: event.target } : {}),
