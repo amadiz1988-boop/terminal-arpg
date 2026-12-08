@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { BAKE_FLOOR, BAKE_LIGHT } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
-import { sceneInPage, sceneOf } from './bake-odin-gfx-scene.mjs';
+import { lampGlassOf, sceneInPage, sceneOf, texturesInPage, windowsOf, windowsWanted } from './bake-odin-gfx-scene.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -45,10 +45,13 @@ try {
     });
     await page.goto('http://bake.local/');
     const scene = sceneOf(map, await page.evaluate(sceneInPage, { map, aliases: scope.mapAlias ?? {} })); // R6 場景清單
+    { const tex = await page.evaluate(texturesInPage, { names: [...(windowsWanted(map) ? scene.building : []), ...scene.lamp] }); // R7 逐扇窗、燈罩
+      if (windowsWanted(map)) scene.windows = windowsOf(map, scene.building, tex);
+      scene.lampGlass = lampGlassOf(scene.lamp, tex); }
     if (SCENE_ONLY) {
       await page.close();
       manifest.maps[map] = { ...manifest.maps[map], scene };
-      console.log(map, JSON.stringify({ sway: scene.sway.length, building: scene.building.length, lamp: scene.lamp.length, lights: scene.lights.length, particle: scene.particle }));
+      console.log(map, JSON.stringify({ sway: scene.sway.length, building: scene.building.length, lamp: scene.lamp.length, lights: scene.lights.length, particle: scene.particle, windows: Object.keys(scene.windows ?? {}).length, lampGlass: scene.lampGlass?.length ?? 0 }));
       continue;
     }
     const out = await page.evaluate(bakeInPage, { map, aliases: scope.mapAlias ?? {}, RES, NSUN, NSKY, CONE, L: BAKE_LIGHT, FLOOR: BAKE_FLOOR });

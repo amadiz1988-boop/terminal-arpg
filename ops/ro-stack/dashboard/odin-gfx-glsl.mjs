@@ -88,13 +88,13 @@ export function injectGround(vs, fs) {
 export const CLASS = Object.freeze({ SWAY: 1, BUILDING: 2, LAMP: 3 });
 const MODEL_VS = [
   'uniform sampler2D uG211Vtx; uniform int uG211VtxW; uniform float uG211VtxOn; uniform vec4 uG211Wind; // 風向 xz、風力（含陣風）、秒',
-  'out vec2 vG211Cls; // 分類、牆面程度（法線越水平越像牆：窗戶只在牆上）',
+  'out vec4 vG211Cls; // 分類、牆面程度（法線越水平越像牆：窗戶只在牆上）、窗戶表列號、這一段的編號（R7）',
   'vec3 g211Sway(vec3 p) {',
-  '  vG211Cls = vec2(0.0, 1.0 - abs(aVertexNormal.y));',
+  '  vG211Cls = vec4(0.0, 1.0 - abs(aVertexNormal.y), 0.0, 0.0);',
   '  if (uG211VtxOn < 0.5) return p;',
-  '  vec2 f = texelFetch(uG211Vtx, ivec2(gl_VertexID % uG211VtxW, gl_VertexID / uG211VtxW), 0).rg * 255.0;',
-  '  vG211Cls.x = f.y;',
-  '  float h = f.x * 0.25;',
+  '  vec4 f = texelFetch(uG211Vtx, ivec2(gl_VertexID % uG211VtxW, gl_VertexID / uG211VtxW), 0) * 255.0;',
+  '  vG211Cls.x = f.y; vG211Cls.zw = f.y > 1.5 ? f.xz : vec2(0.0); // 房屋：窗戶表列號、段號；燈：燈罩玻璃旗標',
+  '  float h = abs(f.y - 1.0) < 0.5 ? f.x * 0.25 : 0.0; // 只有會擺的那一類；房屋的第一格是窗戶表列號（R7）',
   '  if (h <= 0.0 || uG211Wind.z <= 0.0) return p;',
   '  float ph = dot(p.xz, vec2(0.13, 0.09)), t = uG211Wind.w;',
   '  float bend = h * h / (h + 6.0) * 0.05 * uG211Wind.z; // 樹幹底部不動，越高擺越多',
@@ -109,23 +109,42 @@ export function injectModelsVs(vs) {
     ['gl_Position     = uProjectionMat * uModelViewMat * vec4( aPosition, 1.0);', 'gl_Position     = uProjectionMat * uModelViewMat * vec4( g211Sway(aPosition), 1.0);'],
   ]);
 }
-// 夜裡：窗戶透暖光（房屋牆面上低彩度、偏藍灰、不太亮也不全黑的像素＝玻璃；同一扇窗同一晚固定亮或不亮）、燈罩發光（燈的亮色像素）。
-// uG211Night＝(夜的程度, 亮窗比例, 這一晚的種子, 燈罩亮度)。
+// 夜裡：窗戶透暖光、燈罩發光（燈的亮色像素）。uG211Night＝(夜的程度, 亮窗比例, 這一晚的種子, 燈罩亮度)。
+// R7（藝術審查 B2）：窗戶改逐扇標記——烘焙時在房屋貼圖上找出窗的矩形（manifest scene.windows），矩形裡整片換成暖光（玻璃越暗越亮、窗格稍暗，
+// 看得出窗格）、矩形外一圈淡淡的暈；亮不亮用（這一段模型、第幾扇、這一晚）雜湊 → 同一扇窗同一晚固定，深夜比例降低就有一部分熄燈。
 const MODEL_FS = [
-  'in vec2 vG211Cls; uniform vec4 uG211Night;',
-  'vec3 g211Emit(vec3 tex, vec3 lit) {',
+  'in vec4 vG211Cls; uniform vec4 uG211Night; uniform highp sampler2D uG211Win;',
+  'vec3 g211Emit(vec3 tex, vec3 lit, vec2 uv) {',
   '  if (uG211Night.x <= 0.0) return lit;',
   '  int cls = int(vG211Cls.x + 0.5);',
   '  float l = dot(tex, vec3(0.2126, 0.7152, 0.0722));',
   `  if (cls == ${CLASS.BUILDING}) {`,
-  '    float sat = max(tex.r, max(tex.g, tex.b)) - min(tex.r, min(tex.g, tex.b));',
-  '    float cool = smoothstep(-0.01, 0.05, max(tex.b, tex.g) - tex.r), gray = (1.0 - smoothstep(0.05, 0.12, sat)) * step(tex.r - 0.07, tex.b); // 玻璃：冷色（青、藍）或灰；木頭、磚是暖色',
-  '    float glass = smoothstep(0.06, 0.12, l) * (1.0 - smoothstep(0.42, 0.56, l)) * max(cool, gray) * smoothstep(0.55, 0.85, vG211Cls.y);',
-  '    vec3 cell = floor(vWorldPos * vec3(0.6, 0.45, 0.6));',
-  '    float on = step(fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)) + uG211Night.z * 91.7) * 43758.5453), uG211Night.y);',
-  '    return lit + vec3(1.0, 0.64, 0.3) * glass * on * uG211Night.x * 1.15;',
+  '    int row = int(vG211Cls.z + 0.5) - 1;',
+  '    if (row < 0 || vG211Cls.y < 0.55) return lit;',
+  '    vec2 p = uv - floor(uv) * step(1.0001, uv) - floor(uv) * step(uv, vec2(-0.0001));',
+  '    float glow = 0.0, halo = 0.0;',
+  '    for (int k = 0; k < 6; k++) {',
+  '      vec4 r = texelFetch(uG211Win, ivec2(k, row), 0);',
+  '      if (r.z <= r.x) break;',
+  '      float on = step(fract(sin(vG211Cls.w * 12.9898 + float(k) * 78.233 + uG211Night.z * 91.7) * 43758.5453), uG211Night.y);',
+  '      vec2 c = (r.xy + r.zw) * 0.5, hs = (r.zw - r.xy) * 0.5, d = abs(p - c) - hs;',
+  '      float out_ = length(max(d, 0.0)), m = min(hs.x, hs.y);',
+  '      float sd = out_ + min(max(d.x, d.y), 0.0);',
+  '      glow = max(glow, on * (1.0 - smoothstep(-0.008, -0.003, sd))); // 往內收一點：矩形邊上的暗描邊不亮',
+  '      halo = max(halo, on * (1.0 - smoothstep(0.0, max(m * 1.6, 0.02), out_)) * step(0.0, max(d.x, d.y)));',
+  '    }',
+  '    vec3 warm = vec3(1.0, 0.74, 0.42);',
+  '    float cool = smoothstep(0.02, 0.1, max(tex.g, tex.b) - tex.r) * (1.0 - smoothstep(0.45, 0.6, l));',
+  '    float pane = max(1.0 - smoothstep(0.18, 0.42, l), cool); // 矩形裡只有玻璃（暗或偏青藍）亮；窗框、窗台照原色只帶一點暖',
+  '    vec3 glass = warm * (1.05 + 0.3 * (1.0 - l));',
+  '    float k = glow * uG211Night.x;',
+  '    return mix(lit * (1.0 + vec3(0.35, 0.2, 0.05) * k * (1.0 - pane)), glass, k * pane * 0.95) + warm * tex * halo * uG211Night.x * 0.6;',
   '  }',
-  `  if (cls == ${CLASS.LAMP}) return lit + vec3(1.0, 0.76, 0.42) * smoothstep(0.5, 0.78, l) * uG211Night.w;`,
+  `  if (cls == ${CLASS.LAMP}) {`,
+  '    vec3 lamp = vec3(1.0, 0.78, 0.45);',
+  '    if (vG211Cls.z > 0.5) return mix(lit, lamp * (1.05 + 0.35 * l), min(1.0, uG211Night.w * 1.05)); // R7 燈罩玻璃：整片亮起來',
+  '    return lit + lamp * smoothstep(0.5, 0.78, l) * uG211Night.w;',
+  '  }',
   '  return lit;',
   '}',
 ].join(NL);
@@ -133,7 +152,7 @@ export function injectModels(fs) {
   return chain(fs, [
     ['void main(void) {', `${GRADE}${NL}${POINT}${NL}${MODEL_FS}${NL}void main(void) {`],
     ['vec3 color = ((uLightMapUse', `vec3 g211Base = textureSample.rgb;${NL}\tvec3 color = ((uLightMapUse`],
-    ['textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);', `textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);${NL}\ttextureSample.rgb = g211Emit(g211Base, textureSample.rgb + g211Base * g211Lights(vWorldPos) * 0.6);`],
+    ['textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);', `textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);${NL}\ttextureSample.rgb = g211Emit(g211Base, textureSample.rgb + g211Base * g211Lights(vWorldPos) * 0.6, vTextureCoord.st);`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}\tfragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
 }
@@ -180,9 +199,10 @@ export function injectSpriteBatch(fs) {
 export const SHADOW_VS = [
   '#version 300 es',
   'in vec3 aPos; in vec3 aLocal;',
-  'uniform mat4 uModelViewMat; uniform mat4 uProjectionMat;',
+  'uniform mat4 uModelViewMat; uniform mat4 uProjectionMat; uniform float uCameraLatitude;',
   'out vec3 vLocal; out vec3 vG211Pos;',
-  'void main() { vLocal = aLocal; vG211Pos = aPos; gl_Position = uProjectionMat * uModelViewMat * vec4(aPos, 1.0); }',
+  '// 貼地網格（odin-gfx.mjs shadowMesh）＋往鏡頭推一點深度：照原廠 MagicTarget.vs（gl_Position.z -= 0.02 / uCameraLatitude）',
+  'void main() { vLocal = aLocal; vG211Pos = aPos; gl_Position = uProjectionMat * uModelViewMat * vec4(aPos, 1.0); gl_Position.z -= 0.02 / uCameraLatitude; }',
 ].join(NL);
 export const SHADOW_FS = [
   '#version 300 es',

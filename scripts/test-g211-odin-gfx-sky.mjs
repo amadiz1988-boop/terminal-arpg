@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SEGMENT, WEATHER, boundary, climateOf, environment, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { GFX, pickLights, lightAt, vertexTable, torchAmount } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, pickLights, lightAt, vertexTable, torchAmount, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
-import { classOf, sceneOf, townStyle } from './bake-odin-gfx-scene.mjs';
+import { classOf, isLampGlass, lampGlassOf, sceneOf, townStyle, windowRects, windowsWanted, windowsOf } from './bake-odin-gfx-scene.mjs';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import animFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
 
@@ -102,8 +102,74 @@ void test('gfx: 點光源 — 主角火把半徑 5～6 格、其他玩家較暗�
 void test('gfx: 頂點表 — 只標場景清單裡的貼圖；高度只給會擺的；其他 0（＝原廠）', () => {
   const buf = new Float32Array(4 * 9); [0, 1, 2, 3].forEach(i => { buf[i * 9 + 1] = -i; });
   const infos = [{ filename: 'data\\texture\\tree.bmp', vertOffset: 0, vertCount: 2 }, { filename: 'data/texture/house.bmp', vertOffset: 2, vertCount: 1 }, { filename: 'data\\texture\\rock.bmp', vertOffset: 3, vertCount: 1 }];
-  const { data } = vertexTable(buf, infos, { sway: ['tree.bmp'], building: ['house.bmp'], lamp: [] }, () => 0, 8);
-  assert.deepEqual(Array.from(data.subarray(0, 8)), [0, CLASS.SWAY, 4, CLASS.SWAY, 0, CLASS.BUILDING, 0, 0]);
+  const { data, win, winRows } = vertexTable(buf, infos, { sway: ['tree.bmp'], building: ['house.bmp'], lamp: [], windows: { 'house.bmp': [[0.25, 0.5, 0.5, 1]], 'rock.bmp': [[0, 0, 1, 1]] } }, () => 0, 8);
+  assert.deepEqual(Array.from(data.subarray(0, 16)), [0, CLASS.SWAY, 0, 0, 4, CLASS.SWAY, 0, 0, 1, CLASS.BUILDING, 1, 0, 0, 0, 0, 0], 'house gets window row 1 and segment id 1; rock (not a building) gets nothing');
+  assert.equal(winRows, 1); assert.deepEqual(Array.from(win.subarray(0, 8)), [64, 128, 128, 255, 0, 0, 0, 0]);
+  assert.equal(win.length, WIN_COLS * 4);
+  const none = vertexTable(buf, infos, { building: ['house.bmp'] }, () => 0, 8);
+  assert.equal(none.data[8], 0, 'no windows list = row 0 (no lit windows)'); assert.equal(none.winRows, 1);
+});
+
+// 合成貼圖：亮牆上兩扇暗窗（一扇被窗格分成四片）、一條碰邊的暗縫、一個太小的暗點、一塊鮮豔貨物
+function synth(w = 128, h = 128) {
+  const px = new Uint8Array(w * h * 4);
+  const fill = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px.set([...c, 255], (y * w + x) * 4); };
+  fill(0, 0, w, h, [200, 180, 140]);
+  fill(20, 20, 30, 34, [30, 30, 35]); fill(32, 20, 42, 34, [30, 30, 35]); fill(20, 36, 30, 50, [30, 30, 35]); fill(32, 36, 42, 50, [30, 30, 35]); // 四片窗格（中間 2px 窗框）
+  fill(70, 60, 84, 80, [25, 40, 60]);
+  fill(0, 100, 128, 104, [20, 20, 20]); // 碰邊的暗縫
+  fill(100, 20, 102, 22, [10, 10, 10]); // 太小
+  fill(90, 84, 104, 96, [200, 40, 30]); // 鮮豔（不暗、不冷 → 本來就不是候選）
+  return px;
+}
+void test('scene: windowRects — 窗格合成一扇、碰邊／太小不算、矩形是貼圖座標', () => {
+  const r = windowRects(synth(), 128, 128);
+  assert.equal(r.length, 2);
+  assert.deepEqual(r[0], [0.156, 0.156, 0.328, 0.391], 'four panes merged into one window');
+  assert.deepEqual(r[1], [0.547, 0.469, 0.656, 0.625]);
+  assert.deepEqual(windowRects(synth(), 128, 128, undefined, 'pron-roof.bmp'), [], 'name skip list (human check)');
+  const dark = synth(); for (let i = 0; i < dark.length; i += 4) dark.set([60, 50, 40], i);
+  assert.deepEqual(windowRects(dark, 128, 128), [], 'dark texture (roof tiles) = no windows');
+  const keyed = new Uint8Array(128 * 128 * 4); for (let i = 0; i < keyed.length; i += 4) keyed.set([255, 0, 255, 255], i);
+  assert.deepEqual(windowRects(keyed, 128, 128), [], 'all magenta (transparent) = no windows');
+});
+void test('scene/gfx R7: 燈罩玻璃 — 整張偏白低彩度才算；頂點表把燈罩標 1、其他燈的貼圖 0', () => {
+  const tex = c => { const px = new Uint8Array(64 * 64 * 4); for (let i = 0; i < px.length; i += 4) px.set([...c, 255], i); return px; };
+  assert.equal(isLampGlass(tex([235, 230, 215]), 64, 64), true, 'white shade');
+  assert.equal(isLampGlass(tex([200, 170, 120]), 64, 64), false, 'beige stone (not bright enough share)');
+  assert.equal(isLampGlass(tex([240, 200, 150]), 64, 64), false, 'bright warm wood (saturated)');
+  assert.equal(isLampGlass(tex([255, 0, 255]), 64, 64), false, 'all transparent');
+  const b64 = px => ({ w: 64, h: 64, b64: Buffer.from(px).toString('base64') });
+  assert.deepEqual(lampGlassOf(['shade.bmp', 'pole.bmp', 'gone.bmp'], { 'shade.bmp': b64(tex([235, 230, 215])), 'pole.bmp': b64(tex([90, 80, 70])) }), ['shade.bmp']);
+  const buf = new Float32Array(2 * 9), infos = [{ filename: 'data/texture/shade.bmp', vertOffset: 0, vertCount: 1 }, { filename: 'data/texture/pole.bmp', vertOffset: 1, vertCount: 1 }];
+  const { data } = vertexTable(buf, infos, { lamp: ['shade.bmp', 'pole.bmp'], lampGlass: ['shade.bmp'] }, () => 0, 4);
+  assert.deepEqual(Array.from(data.subarray(0, 8)), [1, CLASS.LAMP, 0, 0, 0, CLASS.LAMP, 1, 0]);
+});
+void test('scene R7: windowRects 每一道篩選各一個例子', () => {
+  const W = 128, wall = [200, 180, 140];
+  const make = (blocks, base = wall) => { const px = new Uint8Array(W * W * 4); for (let i = 0; i < px.length; i += 4) px.set([...base, 255], i);
+    for (const [x0, y0, x1, y1, c] of blocks) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px.set(c.length === 4 ? c : [...c, 255], (y * W + x) * 4); return px; };
+  const n = (blocks, base) => windowRects(make(blocks, base), W, W).length, dark = [30, 30, 35];
+  assert.equal(n([[40, 40, 54, 60, dark]]), 1, 'baseline: one window');
+  assert.equal(n([[40, 40, 54, 60, [5, 5, 5]]], [60, 50, 40]), 0, 'dark texture (wall median < 0.3) = no windows even with darker blocks');
+  assert.equal(n([[40, 40, 54, 60, [0, 0, 0, 0]]]), 0, 'transparent pixels are not glass');
+  assert.equal(n([[20, 40, 38, 76, dark], [40, 40, 58, 76, dark]]), 2, 'two big neighbours: the merge would be too big, keep both');
+  assert.equal(n([[40, 40, 43, 52, dark]]), 0, 'too thin (3 px)');
+  assert.equal(n([[30, 40, 70, 46, dark]]), 0, 'too long (aspect)');
+  assert.equal(n([[40, 40, 54, 60, dark], [41, 41, 53, 59, [190, 170, 130]]]), 0, 'mostly empty inside (fill)');
+  assert.equal(n([[0, 60, 12, 76, dark]]), 0, 'touches the texture edge');
+  assert.equal(n([[40, 40, 54, 60, [120, 20, 10]]]), 0, 'saturated warm dark = goods, not glass');
+  assert.equal(n([[34, 34, 60, 66, [90, 80, 70]], [40, 40, 54, 60, [60, 60, 60]]]), 0, 'surroundings not brighter than the window');
+  const panes = windowRects(make([[40, 40, 46, 60, dark], [48, 40, 54, 60, dark]]), W, W);
+  assert.equal(panes.length, 1, 'panes 2 px apart merge'); assert.equal(windowRects(make([[40, 40, 46, 60, dark], [49, 40, 55, 60, dark]]), W, W).length, 2, 'panes 3 px apart stay separate');
+  assert.equal(isLampGlass(make([], [170, 170, 170]), W, W), false, 'grey but no bright pixels = not a shade');
+});
+void test('scene: windowsWanted／windowsOf — 燈籠城與世界樹不做窗', () => {
+  assert.equal(windowsWanted('prontera'), true); assert.equal(windowsWanted('morocc'), true);
+  assert.equal(windowsWanted('payon'), false); assert.equal(windowsWanted('g8l_hub'), false);
+  const tex = { 'a.bmp': { w: 128, h: 128, b64: Buffer.from(synth()).toString('base64') } };
+  assert.equal(windowsOf('prontera', ['a.bmp', 'missing.bmp'], tex)['a.bmp'].length, 2);
+  assert.deepEqual(windowsOf('payon', ['a.bmp'], tex), {});
 });
 
 // CP949 編碼器（Node 只有解碼）：把兩位元組韓文區全部解一次反查

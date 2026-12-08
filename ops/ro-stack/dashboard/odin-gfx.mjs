@@ -15,7 +15,7 @@ import { WEATHER, environment, gust, nightSeed, sunVector, windowsLit } from './
 export const GFX = Object.freeze({
   cloud: 0.42, cloudScale: 0.0035, wind: Object.freeze([0.0025, 0.0012]), // 雲：遮掉太陽光的比例、每格幾個雜訊單位、每秒飄多少
   grade: 0.6, rim: 0.7, side: 0.14, rimColor: Object.freeze([1.0, 0.86, 0.62]), // 調色強度、邊緣光、受光面
-  shadow: 0.9, shadowHeight: 2.0, maxShadows: 96, // 新影子濃度、標準身高（格）、一幀最多幾個
+  shadow: 0.9, shadowHeight: 2.0, maxShadows: 96, shadowCells: 3072, // 新影子濃度、標準身高（格）、一幀最多幾個、貼地網格最多幾格（R7）
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
@@ -63,25 +63,35 @@ export function lightAt(lights, x, y, z) {
 }
 // 模型頂點資料表（gl_VertexID 取）：buffer＝Legacy 合併後的模型頂點（每頂點 9 個 float，前 3 個是世界座標，MapLoader.js:543-606），
 // infos＝[{ filename, vertOffset, vertCount }]；scene＝manifest 的 sway／building／lamp 貼圖清單；ground(x, z)＝那一點地面的世界 y。
-// 回 Uint8Array（每頂點 2 byte：離地高度×4、分類），只填有分類的貼圖那幾段，其他是 0（不擺、不發光＝原廠）。
+// 回 Uint8Array（每頂點 4 byte：會擺的＝離地高度×4／房屋＝窗戶表的列號（1 起，0＝這張貼圖沒有窗）／燈＝燈罩玻璃 1、分類、這一段的編號（同一扇窗同一晚亮不亮的種子）、0），
+// 只填有分類的貼圖那幾段，其他是 0（不擺、不發光＝原廠）。win＝窗戶表（每列 WIN_COLS 個矩形 u0,v0,u1,v1×255；R7 逐扇窗，manifest scene.windows）。
+export const WIN_COLS = 6;
 export function vertexTable(buffer, infos, scene, ground, width = GFX.vtxWidth) {
-  const n = Math.floor(buffer.length / 9), rows = Math.max(1, Math.ceil(n / width)), out = new Uint8Array(width * rows * 2);
+  const n = Math.floor(buffer.length / 9), rows = Math.max(1, Math.ceil(n / width)), out = new Uint8Array(width * rows * 4);
   const name = f => String(f ?? '').replace(/^data[\\/]texture[\\/]/i, '');
-  const cls = new Map();
+  const cls = new Map(), slot = new Map(), rects = [];
+  const glass = new Set(scene?.lampGlass ?? []); // R7 燈罩玻璃：燈那一類的第一格＝1
   for (const t of scene?.sway ?? []) cls.set(t, CLASS.SWAY);
   for (const t of scene?.building ?? []) cls.set(t, CLASS.BUILDING);
   for (const t of scene?.lamp ?? []) cls.set(t, CLASS.LAMP);
-  for (const info of infos ?? []) {
-    const c = cls.get(name(info.filename));
-    if (!c) continue;
-    const end = Math.min(n, info.vertOffset + info.vertCount);
-    for (let v = info.vertOffset; v < end; v++) {
-      let h = 0;
-      if (c === CLASS.SWAY) { const x = buffer[v * 9], y = buffer[v * 9 + 1], z = buffer[v * 9 + 2]; h = Math.min(255, Math.max(0, Math.round((ground(x, z) - y) * 4))); }
-      out[v * 2] = h; out[v * 2 + 1] = c;
-    }
+  for (const [t, list] of Object.entries(scene?.windows ?? {})) {
+    if (cls.get(t) !== CLASS.BUILDING || !Array.isArray(list) || !list.length || rects.length >= 255) continue;
+    const row = new Uint8Array(WIN_COLS * 4);
+    list.slice(0, WIN_COLS).forEach((r, k) => r.forEach((v, j) => { row[k * 4 + j] = Math.round(Math.min(1, Math.max(0, v)) * 255); }));
+    rects.push(row); slot.set(t, rects.length);
   }
-  return { data: out, width, rows };
+  (infos ?? []).forEach((info, i) => {
+    const t = name(info.filename), c = cls.get(t);
+    if (!c) return;
+    const end = Math.min(n, info.vertOffset + info.vertCount), s = c === CLASS.BUILDING ? (slot.get(t) ?? 0) : c === CLASS.LAMP && glass.has(t) ? 1 : 0;
+    for (let v = info.vertOffset; v < end; v++) {
+      let h = s;
+      if (c === CLASS.SWAY) { const x = buffer[v * 9], y = buffer[v * 9 + 1], z = buffer[v * 9 + 2]; h = Math.min(255, Math.max(0, Math.round((ground(x, z) - y) * 4))); }
+      out[v * 4] = h; out[v * 4 + 1] = c; out[v * 4 + 2] = i % 251;
+    }
+  });
+  const win = new Uint8Array(WIN_COLS * 4 * Math.max(1, rects.length)); rects.forEach((r, i) => win.set(r, i * WIN_COLS * 4));
+  return { data: out, width, rows, win, winRows: Math.max(1, rects.length) };
 }
 // 哪些實體畫新影子：和原廠圓影同一組條件（EntityRender.js:376：不是死亡、坐下、job 45，沒有被原廠設成不畫影子），再加上原廠會畫的那幾類。
 const SHADOW_TYPES = new Set([0, 5, 6, 7, 8, 9, 10]); // Entity.TYPE_PC, MOB, NPC, PET, HOM, MERC, ELEM（Entity.js:110-120）
@@ -98,6 +108,31 @@ export function shadowShape(L, scale) {
   const s = Math.min(Math.max(scale, 0.45), 3);
   const len = Math.min(Math.max(GFX.shadowHeight * flat / up, 0.8), 3.5) * s;
   return { dir: flat > 1e-4 ? [-L[0] / flat, -L[2] / flat] : [0, 1], len, width: 0.75 * s };
+}
+// R7（藝術審查 B1：影子被起伏地形切成黑色碎片）：影子改成貼地網格，照原廠貼地平面的做法——Altitude.generatePlane（Renderer/Map/Altitude.js:237，
+// 技能地面圈 MagicTarget 用）每一格各用自己四個角的地面高度畫兩個三角形；畫的時候再照 MagicTarget.vs 往鏡頭推一點深度（SHADOW_VS）。
+// 影子矩形（沿太陽反方向 u∈[-0.35,1]×len、橫向 v∈[-1,1]×width）蓋到的格子才畫；每個頂點帶 (u, v)，片段著色器照舊用它算形狀。
+// corner(i, j, fx, fz)＝格子 (i, j) 那個角（fx、fz∈{0,1}）的地面世界 y；out 從 at（float 位置）開始寫，回寫完後的位置；寫滿就停。
+export function shadowMesh(out, at, cx, cz, dir, len, width, alpha, corner) {
+  const U0 = -0.35, ux = dir[0] / len, uz = dir[1] / len, vx = -dir[1] / width, vz = dir[0] / width; // 世界 1 格 → (u, v) 變多少；每幀每格都會跑，不配置陣列（R7 世界樹 4 倍降速量到配置版 3.8 ms／幀）
+  const ex = Math.abs(dir[0] * len) * 0.675 + Math.abs(dir[1] * width), ez = Math.abs(dir[1] * len) * 0.675 + Math.abs(dir[0] * width), mx = cx + dir[0] * len * 0.325, mz = cz + dir[1] * len * 0.325; // 外框：中心在 u＝0.325、半長 0.675
+  const i0 = Math.floor(mx - ex), i1 = Math.floor(mx + ex), j0 = Math.floor(mz - ez), j1 = Math.floor(mz + ez);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const ax = i - cx, az = j - cz, u0 = ax * ux + az * uz, v0 = ax * vx + az * vz; // 格子左下角 (i, j)；其他三角＝加 x 或 z 的增量
+    const uA = u0 + ux, uB = u0 + uz, uC = u0 + ux + uz, vA = v0 + vx, vB = v0 + vz, vC = v0 + vx + vz;
+    if (Math.max(u0, uA, uB, uC) < U0 || Math.min(u0, uA, uB, uC) > 1 || Math.max(v0, vA, vB, vC) < -1 || Math.min(v0, vA, vB, vC) > 1) continue; // 格子整個在影子外
+    if (at + 36 > out.length) return at;
+    const h0 = corner(i, j, 0, 0) - 0.05, h1 = corner(i, j, 1, 0) - 0.05, h2 = corner(i, j, 0, 1) - 0.05, h3 = corner(i, j, 1, 1) - 0.05;
+    // 三角形順序同 Altitude.generatePlane：(0,1,3) (3,2,0)
+    out[at] = i; out[at + 1] = h0; out[at + 2] = j; out[at + 3] = u0; out[at + 4] = v0; out[at + 5] = alpha;
+    out[at + 6] = i + 1; out[at + 7] = h1; out[at + 8] = j; out[at + 9] = uA; out[at + 10] = vA; out[at + 11] = alpha;
+    out[at + 12] = i + 1; out[at + 13] = h3; out[at + 14] = j + 1; out[at + 15] = uC; out[at + 16] = vC; out[at + 17] = alpha;
+    out[at + 18] = i + 1; out[at + 19] = h3; out[at + 20] = j + 1; out[at + 21] = uC; out[at + 22] = vC; out[at + 23] = alpha;
+    out[at + 24] = i; out[at + 25] = h2; out[at + 26] = j + 1; out[at + 27] = uB; out[at + 28] = vB; out[at + 29] = alpha;
+    out[at + 30] = i; out[at + 31] = h0; out[at + 32] = j; out[at + 33] = u0; out[at + 34] = v0; out[at + 35] = alpha;
+    at += 36;
+  }
+  return at;
 }
 // 雜訊（雲）：256² 數值雜訊，GPU 與 CPU 同一份（角色明暗要和地上的雲影一致）。
 export function noiseTable(n = 256) { const d = new Uint8Array(n * n); let s = 12345; for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) >>> 0; d[i] = s >>> 24; } return d; }
@@ -153,8 +188,8 @@ export function trackGlState(gl) {
 // Legacy pieces: { gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, sources: { groundVs, groundFs,
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
-export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, sources,
-  serverNow = () => null, enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
+export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, sources,
+  serverNow = () => null, vendorWeather = () => false, enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
@@ -186,7 +221,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const r = init.apply(this, arguments);
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    bake = null; scene = null; fogBase = null; freeVtx(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
+    bake = null; scene = null; fogBase = null; freeVtx(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
     void loadBake(mapName);
     return r;
   };
@@ -275,7 +310,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   }
   // 模型頂點資料表（風、窗、燈）：Legacy 給模型頂點時（Models.init）留著，等這張圖的場景清單也到了就建表、上傳到單元 8，然後放掉頂點。
   let modelsData = null, vtx = null;
-  const freeVtx = () => { if (vtx?.tex) gl.deleteTexture(vtx.tex); vtx = null; modelsData = null; };
+  const dropVtx = () => { if (vtx?.tex) gl.deleteTexture(vtx.tex); if (vtx?.win) gl.deleteTexture(vtx.win); vtx = null; };
+  const freeVtx = () => { dropVtx(); modelsData = null; };
   function buildVtx() {
     if (vtx || !modelsData || !scene || !Altitude.width) return;
     let built;
@@ -286,18 +322,21 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     try { built = vertexTable(modelsData.buffer, modelsData.infos, scene, ground); } catch { modelsData = null; return; }
     modelsData = null;
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, built.width, built.rows, 0, gl.RG, gl.UNSIGNED_BYTE, built.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
+    for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+    const w = gl.createTexture(); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, w); // R7 窗戶表
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, WIN_COLS, built.winRows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.win); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
     gl.activeTexture(gl.TEXTURE0);
-    vtx = { tex: t, width: built.width, ms: Math.round(now() - t0), verts: built.data.length / 2 };
+    vtx = { tex: t, win: w, windows: built.winRows, width: built.width, ms: Math.round(now() - t0), verts: built.data.length / 4 };
   }
   if (Models?.init) {
     const modelsInit = Models.init;
-    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); if (vtx?.tex) gl.deleteTexture(vtx.tex); vtx = null; modelsData = data; buildVtx(); return r; };
+    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); dropVtx(); modelsData = data; buildVtx(); return r; };
   }
   // 4) 每幀：Ground.render 是每幀第一個畫的東西
   const shadowP = WebGL.createShaderProgram.call(WebGL, gl, SHADOW_VS, SHADOW_FS);
-  const shadowVao = gl.createVertexArray(), shadowBuf = gl.createBuffer(), verts = new Float32Array(GFX.maxShadows * 6 * 6);
+  const shadowVao = gl.createVertexArray(), shadowBuf = gl.createBuffer(), verts = new Float32Array(GFX.shadowCells * 6 * 6);
   gl.bindVertexArray(shadowVao); gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf); gl.bufferData(gl.ARRAY_BUFFER, verts.byteLength, gl.DYNAMIC_DRAW);
   for (const [name, size, off] of [['aPos', 3, 0], ['aLocal', 3, 12]]) { const a = gl.getAttribLocation(shadowP, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 24, off); }
   gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
@@ -350,9 +389,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       const p = programs.models, ms = clockMs(), night = sky && state.wind && !env.indoor ? env.tod.night : 0, dir = sky ? env.weather.windDir : [1, 0];
       gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tint); pointUniforms(p);
       put(p, 'uG211Night', gl.uniform4f, night, windowsLit(ms, night), nightSeed(ms), night * 0.9);
-      put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth);
+      put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
-      if (vtx?.tex) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, vtx.tex); gl.activeTexture(gl.TEXTURE0); }
+      if (vtx?.tex) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
     }
     if (programs.anim) { gl.useProgram(programs.anim); put(programs.anim, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(programs.anim, 'uG211TintD', gl.uniform3f, ...tint); }
     if (programs.sprite) {
@@ -363,27 +402,31 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     }
     gl.useProgram(prev);
   }
+  let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
   function drawShadows(modelView, projection, L) {
     if (!state.newShadow) return;
     const ref = hero()?.boundingRect, refH = ref && ref.y2 - ref.y1 > 4 ? ref.y2 - ref.y1 : 0;
-    let n = 0;
+    let n = 0, at = 0;
+    const corner = (i, j, fx, fz) => -Altitude.getCellHeight(i - 0.5 + fx * 0.9999, j - 0.5 + fz * 0.9999); // 這一格自己的角（Altitude.js:125 雙線性，角上＝_cells 原值）
     EntityManager.forEach(e => {
-      if (n >= GFX.maxShadows) return false;
+      if (n >= GFX.maxShadows || at + 36 > verts.length) return false;
       if (!castsShadow(e)) return;
       const r = e.boundingRect, h = r ? r.y2 - r.y1 : 0;
       const { dir, len, width } = shadowShape(L, refH && h > 0 ? h / refH : 1);
-      const cx = e.position[0] + 0.5, cz = e.position[1] + 0.5, px = -dir[1], pz = dir[0];
-      const corner = (u, v) => { const x = cx + dir[0] * u * len + px * v * width, z = cz + dir[1] * u * len + pz * v * width; return [x, -Altitude.getCellHeight(x - 0.5, z - 0.5) - 0.05, z, u, v, GFX.shadow]; };
-      const q = [corner(-0.35, -1), corner(1, -1), corner(1, 1), corner(-0.35, 1)];
-      for (let i = 0; i < 6; i++) verts.set(q[[0, 1, 2, 0, 2, 3][i]], (n * 6 + i) * 6);
+      const cx = e.position[0] + 0.5, cz = e.position[1] + 0.5, c = meshCache.get(e); // 站著不動的 NPC＋太陽每秒才換一次 → 上一幀的網格直接用（R7 世界樹 4 倍降速：每幀重算 1.0 ms）
+      if (c && c.cx === cx && c.cz === cz && c.d0 === dir[0] && c.d1 === dir[1] && c.len === len && c.width === width) { if (at + c.data.length > verts.length) return false; verts.set(c.data, at); at += c.data.length; n++; return; }
+      const from = at; at = shadowMesh(verts, at, cx, cz, dir, len, width, GFX.shadow, corner);
+      meshCache.set(e, { cx, cz, d0: dir[0], d1: dir[1], len, width, data: verts.slice(from, at) });
       n++;
     });
+    n = at / 36; // 以下用格子數（每格 6 頂點）
     if (!n) return;
     const blend = gl.isEnabled(gl.BLEND), mask = glState.depthMask, func = [...glState.blend];
     gl.useProgram(shadowP);
     gl.uniformMatrix4fv(uni(shadowP, 'uModelViewMat'), false, modelView); gl.uniformMatrix4fv(uni(shadowP, 'uProjectionMat'), false, projection);
+    gl.uniform1f(uni(shadowP, 'uCameraLatitude'), Camera ? Camera.getLatitude() : 60); // MagicTarget.js:117 同一個值
     lightUniforms(shadowP); bindLight();
-    gl.bindVertexArray(shadowVao); gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts, 0, n * 36);
+    gl.bindVertexArray(shadowVao); gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts, 0, at);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES, 0, n * 6);
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
@@ -406,8 +449,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function particleList() {
     if (!state.wind || !env || env.indoor) return [];
     const w = env.weather, P = GFX.particles, out = [];
-    if (w.rain > 0.02) out.push([PARTICLE.rain, P.rain * Math.min(w.rain, 1.6), Math.min(1, w.rain)]);
-    if (w.snow > 0.02) out.push([PARTICLE.snow, P.snow * w.snow, w.snow]);
+    const vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
+    if (w.rain > 0.02 && !vendor) out.push([PARTICLE.rain, P.rain * Math.min(w.rain, 1.6), Math.min(1, w.rain)]);
+    if (w.snow > 0.02 && !vendor) out.push([PARTICLE.snow, P.snow * w.snow, w.snow]);
     if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
     const kind = scene?.particle, calm = 1 - Math.min(1, w.rain + w.snow);
     if ((kind === 'leaf' || kind === 'petal') && calm > 0) out.push([PARTICLE[kind], P[kind] * Math.min(1, windNow * 1.4) * calm, 1]);
@@ -428,7 +472,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     level: () => level,
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
-      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts } : null, particles: particleList().map(([k, n]) => [k, Math.round(n)]) }),
+      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: particleList().map(([k, n]) => [k, Math.round(n)]) }),
     forceLevel(n) { const was = level; level = n; if (was >= LEVEL.LEGACY && n < LEVEL.LEGACY && !bake && mapName) void loadBake(mapName); }, // 診斷／驗收用；從第 4 級拉回來時補載烘焙圖
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
     forceTime(ms) { forcedTime = Number.isFinite(ms) ? ms : null; envAt = -Infinity; }, // 截圖／驗收用：固定某個時刻（null 回到伺服器時刻）

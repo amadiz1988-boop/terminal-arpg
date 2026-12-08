@@ -80,3 +80,112 @@ export async function sceneInPage({ map, aliases }) {
   return { rsm, inst: w.models.map(m => ({ f: m.filename, x: m.position[0] + gnd.width, y: m.position[1], z: m.position[2] + gnd.height, s: m.scale })),
     lights: w.lights.map(l => ({ x: l.pos[0] + gnd.width, y: l.pos[1], z: l.pos[2] + gnd.height, color: l.color, range: l.range })) };
 }
+
+// ---- R7 窗戶逐扇標記（藝術審查 B2：顏色判斷只亮到窗框碎點，玻璃本身太暗被排除）----
+// 離線在每張房屋貼圖上找「比四周牆面暗一截（或偏青藍）、大小像窗、不碰貼圖邊」的區塊，相鄰的窗格合成一扇窗，輸出貼圖座標矩形（0～1，v 向下＝貼圖第一列，
+// Legacy 上傳貼圖不翻轉 WebGL.js），夜裡整個矩形透暖光＝玻璃與窗格都在燈裡。px＝RGBA（Uint8，洋紅 255,0,255＝原廠透明色，不算）。
+export const WINDOW = Object.freeze({ max: 6, minArea: 0.0012, maxArea: 0.045, minSide: 0.035, minFill: 0.3, aspect: [0.22, 2.6], gap: 2, ring: 0.1, maxSat: 0.22, minWall: 0.3,
+  skip: /roof|bak\d|frm\d|flo|shp|open/i }); // 人工核對（R7 普隆德拉／世界樹／斐揚／夢羅克總表）：屋頂、攤位、花店、蓋子上的暗塊不是窗
+export function windowRects(px, w, h, opt = WINDOW, name = '') {
+  if (opt.skip?.test(name)) return [];
+  const n = w * h, L = new Float32Array(n), key = new Uint8Array(n);
+  const vals = [];
+  for (let i = 0; i < n; i++) {
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+    if ((r > 250 && g < 5 && b > 250) || px[i * 4 + 3] < 128) { key[i] = 1; continue; }
+    L[i] = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; vals.push(L[i]);
+  }
+  if (vals.length < n * 0.2) return [];
+  vals.sort((a, b) => a - b);
+  const wall = vals[vals.length >> 1];
+  if (wall < opt.minWall) return []; // 整張偏暗＝屋瓦、木板，暗塊不是窗
+  const dark = Math.min(0.24, wall * 0.6);
+  const cand = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (key[i]) continue;
+    const r = px[i * 4] / 255, g = px[i * 4 + 1] / 255, b = px[i * 4 + 2] / 255;
+    const glass = Math.max(g, b) - r > 0.08 && b > r && L[i] < wall * 0.95; // 青、藍玻璃（彩繪窗、綠窗）
+    if (L[i] < dark || glass) cand[i] = 1;
+  }
+  // 連通區塊（4 鄰）→ 外框
+  const lab = new Int32Array(n).fill(-1), boxes = [], stack = [];
+  for (let s = 0; s < n; s++) {
+    if (!cand[s] || lab[s] >= 0) continue;
+    const id = boxes.length, bx = { x0: w, y0: h, x1: -1, y1: -1, count: 0 };
+    lab[s] = id; stack.push(s);
+    while (stack.length) {
+      const i = stack.pop(), x = i % w, y = (i / w) | 0;
+      bx.count++; if (x < bx.x0) bx.x0 = x; if (x > bx.x1) bx.x1 = x; if (y < bx.y0) bx.y0 = y; if (y > bx.y1) bx.y1 = y;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && cand[j] && lab[j] < 0) { lab[j] = id; stack.push(j); }
+    }
+    if (bx.count >= 3) boxes.push(bx);
+  }
+  // 窗格合併：外框相距 ≤gap 像素、合起來還是窗的大小
+  const fits = b => (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1) <= opt.maxArea * n;
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < boxes.length && !merged; i++) for (let j = i + 1; j < boxes.length && !merged; j++) {
+      const a = boxes[i], c = boxes[j];
+      if (a.x0 - c.x1 - 1 > opt.gap || c.x0 - a.x1 - 1 > opt.gap || a.y0 - c.y1 - 1 > opt.gap || c.y0 - a.y1 - 1 > opt.gap) continue; // 中間隔 ≤gap 像素（窗框）
+      const u = { x0: Math.min(a.x0, c.x0), y0: Math.min(a.y0, c.y0), x1: Math.max(a.x1, c.x1), y1: Math.max(a.y1, c.y1), count: a.count + c.count };
+      if (!fits(u)) continue;
+      boxes[i] = u; boxes.splice(j, 1); merged = true;
+    }
+  }
+  const mean = (x0, y0, x1, y1, inside) => { let s = 0, k = 0; for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x++) { const i = y * w + x; if (key[i]) continue; const isIn = x >= inside.x0 && x <= inside.x1 && y >= inside.y0 && y <= inside.y1; if (isIn) continue; s += L[i]; k++; } return k ? s / k : 0; };
+  const out = [];
+  for (const b of boxes) {
+    const bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, area = bw * bh, asp = bw / bh;
+    if (area < opt.minArea * n || area > opt.maxArea * n || Math.min(bw / w, bh / h) < opt.minSide) continue; // 太小＝屋瓦、磚縫上的暗點
+    if (b.count / area < opt.minFill || asp < opt.aspect[0] || asp > opt.aspect[1]) continue;
+    if (b.x0 <= 1 || b.y0 <= 1 || b.x1 >= w - 2 || b.y1 >= h - 2) continue; // 碰邊＝門洞、牆縫、接縫，不是窗
+    let inner = 0, sat = 0, k = 0;
+    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) { const i = y * w + x; if (key[i]) continue; const r = px[i * 4], g = px[i * 4 + 1], c = px[i * 4 + 2]; inner += L[i]; k++; if (Math.max(g, c) - r <= 20) sat += (Math.max(r, g, c) - Math.min(r, g, c)) / 255; }
+    if (!k || sat / k > opt.maxSat) continue; // 暖色鮮豔＝攤位貨物、徽章，不是玻璃（青藍玻璃不算進彩度）
+    const ring = mean(b.x0 - 3, b.y0 - 3, b.x1 + 3, b.y1 + 3, b); // 四周 3 像素一圈要比窗亮（窗嵌在牆上）
+    if (ring - inner / k < opt.ring) continue;
+    out.push({ r: [b.x0 / w, b.y0 / h, (b.x1 + 1) / w, (b.y1 + 1) / h].map(v => Math.round(v * 1000) / 1000), area });
+  }
+  return out.sort((a, b) => b.area - a.area).slice(0, opt.max).map(o => o.r);
+}
+// 哪些地圖做窗戶：西式石牆房屋的窗是嵌在亮牆上的暗玻璃，找得準；燈籠城（斐揚、天津、崑崙、洛陽、阿育塔亞）的紙格窗是亮的、世界樹沒有民房，
+// R7 總表核對大多是誤判（屋瓦、雕花）→ 不做窗，夜景靠燈籠與原廠光源。
+export const windowsWanted = map => townStyle(map) !== 'lantern' && !map.startsWith('g8l_');
+// 在瀏覽器裡跑：讀貼圖像素（Legacy FileManager，和遊戲同一份；回 base64 RGBA）
+export async function texturesInPage({ names }) {
+  const { default: FileManager } = await import('/dash/vendor/rbl/Core/FileManager.js');
+  FileManager.remoteClient = '/ro/client/rbl/';
+  const BS = String.fromCharCode(92), out = {};
+  for (const n of names) {
+    const url = await new Promise(ok => FileManager.load('data' + BS + 'texture' + BS + n, d => ok(d)));
+    if (!url) continue;
+    const img = new Image(); img.src = url;
+    try { await img.decode(); } catch { continue; }
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let s = '';
+    for (let k = 0; k < d.length; k += 0x8000) s += String.fromCharCode.apply(null, d.subarray(k, k + 0x8000));
+    out[n] = { w: c.width, h: c.height, b64: btoa(s) };
+  }
+  return out;
+}
+export function windowsOf(map, building, textures) {
+  if (!windowsWanted(map)) return {};
+  const out = {};
+  for (const n of building) { const t = textures[n]; if (!t) continue; const r = windowRects(Buffer.from(t.b64, 'base64'), t.w, t.h, WINDOW, n); if (r.length) out[n] = r; }
+  return out;
+}
+// R7（B2 路燈）：燈的貼圖裡哪幾張是燈罩玻璃（整張偏白、低彩度、亮像素多）→ 夜裡整張發光；其他（石座、燈柱、木板、旗幟）不發光。
+// 普隆德拉核對：d-side.bmp（白色梯形燈罩）、pron-lamp1.bmp（白色燈窗）是；STONE-UP、gid..(side)（木板，彩度 0.15）不是。
+export const LAMP_GLASS = Object.freeze({ minMedian: 0.6, maxSat: 0.11, minBright: 0.3 });
+export function isLampGlass(px, w, h, opt = LAMP_GLASS) {
+  const L = [], S = []; let bright = 0;
+  for (let i = 0; i < w * h; i++) {
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+    if ((r > 250 && g < 5 && b > 250) || px[i * 4 + 3] < 128) continue;
+    const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; L.push(l); S.push((Math.max(r, g, b) - Math.min(r, g, b)) / 255); if (l > 0.75) bright++;
+  }
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1]; // 全透明：med([]) 是 undefined，比較為假 → false
+  return med(L) >= opt.minMedian && med(S) <= opt.maxSat && bright / L.length >= opt.minBright;
+}
+export const lampGlassOf = (lamp, textures) => lamp.filter(n => textures[n] && isLampGlass(Buffer.from(textures[n].b64, 'base64'), textures[n].w, textures[n].h));

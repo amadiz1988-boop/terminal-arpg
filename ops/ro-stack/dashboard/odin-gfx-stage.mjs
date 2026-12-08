@@ -19,13 +19,16 @@ import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
+import Camera from './vendor/rbl/Renderer/Camera.js';
+import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
+import SnowWeather from './vendor/rbl/Renderer/Effects/SnowWeather.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { installGfx } from './odin-gfx.mjs';
 
 export function installStageGfx(gl, enabled) {
-  return installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models,
-    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, hero: () => Session.Entity, serverNow,
+  return installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera,
+    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()),
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
 }
