@@ -115,7 +115,7 @@ export const RULES = [
     MemoryManager.set(act, { actions: [] });
     MemoryManager.get(pending); // still downloading: a slot, no data
     mod.freeLook(gl, [spr, act, pending, `${tag}-never.spr`], MemoryManager);
-    assert.deepEqual(calls.deleted.sort(), ['f0', 'f1', 'f3', 'pal'], 'each frame texture and the palette, once');
+    assert.deepEqual(calls.deleted.toSorted((a, b) => a.localeCompare(b)), ['f0', 'f1', 'f3', 'pal'], 'each frame texture and the palette, once');
     assert.equal(calls.isTexture, 0, 'no synchronous GPU query');
     assert.deepEqual([spr, act, pending, `${tag}-never.spr`].map(MemoryManager.exist), [false, false, false, false], 'entries gone, none made');
     assert.deepEqual(frames.map(f => f.texture), [null, null, null, null], 'a frame still held elsewhere points at no deleted texture');
