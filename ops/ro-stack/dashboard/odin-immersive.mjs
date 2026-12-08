@@ -96,6 +96,12 @@ export const COMBO_MODE = Object.freeze({
   predictMs: 1200, predictMin: 3, predictKeep: 10, // predicted to die inside it: median first shot -> kill of the last (<= 10, >= 3) of its kind
   gaps: Object.freeze({ low: 12000, mid: 7000, high: 4000 }), hpLow: 0.3, chainMs: 1500,
 });
+// R21 (12/08 user: 近戰的沉浸也要優先). A blade does not fly: a swordsman kills one every 3.9 s (R18 實掛), so a hop is no scene boundary for it.
+// Its own 連殺: the median of the last 3 kill gaps <= killGapMs. A new composition at every kill and at a new foe, none held past holdMaxMs; it is
+// cut in only when the ration is empty (an execution's cuts stay free), else moved to inside LIMITS (a turn past panMax keeps the bearing: the
+// walk to the next prey is a follow, a slow side move). An execution on the blow predicted to kill (the class's median first blow -> kill, less
+// the time already spent, inside predictMs), or on a critical or a skill, at most one each execGapMs. No kill for quitMs: back to the styles.
+export const MELEE = Object.freeze({ killGapMs: 5000, holdMaxMs: 7000, execGapMs: 8000, quitMs: 15000 });
 // The hop's compositions (§3.3), around the line hero -> first target laid up the screen: off degrees, height, zoom, lean of the look point.
 export const HOPS = Object.freeze([
   Object.freeze({ id: 'hop-shoulderL', off: 26, p: 210, z: 88, lean: 0.4 }), Object.freeze({ id: 'hop-shoulderR', off: -26, p: 210, z: 88, lean: 0.4 }),
@@ -280,8 +286,9 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   // ---- 包 1 連殺模式 ----
   const rhythm = { kills: [], wings: [] }; // ticks, kept while off too: the mode is known the moment it is switched on
   const firstShot = new Map(), ttk = new Map(), combos = { foe: null, n: 0, at: -1e9 }; // foe -> first shot; class -> recent first shot -> kill ms
-  let fast = false, hop = null, exec = null, lastExec = -1e9, chain = { n: 0, at: -1e9 }, kickAt = -1e9, punch = { at: -1e9, amp: 0, ms: 1 }, hidden = null;
+  let fast = false, fastSince = 0, hop = null, exec = null, lastExec = -1e9, chain = { n: 0, at: -1e9 }, kickAt = -1e9, punch = { at: -1e9, amp: 0, ms: 1 }, hidden = null;
   const bags = {}, kitNow = () => (Object.hasOwn(KIT_EXECUTIONS, kit()) ? kit() : 'melee');
+  const blade = () => kitNow() === 'melee';
   const bagOf = name => (bags[`${name}.${kitNow()}`] ??= { bag: [], last: null }); // each kit its own bags (its own kinds)
   const GOD_FOV = 15, FACE_FOV = 30; // Legacy's own: vFov 15 (Renderer.js:125), 30 its third person (Camera.js:452-465)
   const optic = { fov: GOD_FOV, dof: { mode: 0, a: null, b: null, rack: 0, strength: 0 }, damage: 1 }; // what the stage applies after each frame()
@@ -297,7 +304,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   }
   function rhythmFast(tick) {
     const k = rhythm.kills.slice(-4), gaps = k.slice(1).map((t, i) => t - k[i]);
-    return (gaps.length === 3 && middle(gaps) <= COMBO_MODE.killGapMs) || rhythm.wings.filter(t => t > tick - COMBO_MODE.wingsWindowMs).length >= COMBO_MODE.wings;
+    return (gaps.length === 3 && middle(gaps) <= (blade() ? MELEE.killGapMs : COMBO_MODE.killGapMs)) || rhythm.wings.filter(t => t > tick - COMBO_MODE.wingsWindowMs).length >= COMBO_MODE.wings;
   }
   const predicted = cls => { const list = ttk.get(cls) ?? []; return list.length >= COMBO_MODE.predictMin && middle(list) <= COMBO_MODE.predictMs; };
   const cutsIn10 = tick => { while (cuts.length && cuts[0] < tick - 10000) cuts.shift(); return cuts.length; };
@@ -314,6 +321,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   // A landing: this hop's composition, cut in on the last hop's bearing (the first target, when it comes, sets the bearing: aimHop).
   // R20: the 2nd and 3rd landing of a run keep the run's composition, bearing and push (hop.at: the run's start; hop.land: this landing).
   function startHop(tick) {
+    if (!hop) fastSince = tick;
     optic.dof = { mode: 0, a: null, b: null, rack: 0, strength: 0 };
     if (hop && hop.n < COMBO_MODE.holdHops && KIT_HOPS[kitNow()].includes(hop.comp)) { // the same kit's run (another kit: its own compositions)
       hop = { ...hop, n: hop.n + 1, land: tick, foe: null };
@@ -325,6 +333,24 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     const yf = hop ? hop.yf : pose.yaw - comp.off;
     hop = { at: tick, land: tick, n: 1, comp, yf, set: false, foe: null };
     cutTo(comp.id, yf + comp.off, comp.p, comp.z, 0, 0, tick, true);
+  }
+  // R21: a blade's next composition (a kill, a new foe, holdMaxMs), on the bearing it has; the frame moves to it unless it was cut in.
+  function bladeComp(tick) { // (entered by a kill: the quit counts from that kill; by the switch or a landing: startHop timed it)
+    const hops = KIT_HOPS[kitNow()], id = drawFrom(bagOf('hop'), hops.map(row => row.id)), comp = hops.find(row => row.id === id);
+    const yf = hop ? hop.yf : pose.yaw - comp.off;
+    hop = { at: tick, land: tick, n: COMBO_MODE.holdHops, comp, yf, set: true, foe: null };
+    optic.dof = { mode: 0, a: null, b: null, rack: 0, strength: 0 };
+    if (!reduced() && cutsIn10(tick) === 0) { cutTo(comp.id, yf + comp.off, comp.p, comp.z, 0, 0, tick, false); return; }
+    shot = { id: comp.id }; shotAt = tick; beat = 'combo';
+    counts.shots[`combo.${comp.id}`] = (counts.shots[`combo.${comp.id}`] ?? 0) + 1;
+    if (Math.abs(turnTo(pose.yaw, yf + comp.off)) > limits().panMax || reduced()) { hop.yf = pose.yaw - comp.off; counts.demoted++; } // never whipped round
+  }
+  // R21: a blade's new foe lays the line hero -> foe up the screen by a move (inside LIMITS), when it is off by the 30 degree rule or more.
+  function bladeAim(foeId) {
+    const h = hero()?.position, f = at(foeId);
+    if (!h || !f || dist(h, f) < 0.01 || reduced()) return;
+    const yf = yawFacing(f[0] - h[0], f[1] - h[1]), turn = turnTo(hop.yf, yf);
+    if (Math.abs(turn) >= LIMITS.cutYaw) hop.yf += clamp(turn, -limits().panMax, limits().panMax);
   }
   function aimHop(foeId, tick) {
     if (!hop || hop.set) return;
@@ -341,6 +367,17 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     if (!fast || exec || !hop || tick - hop.land < COMBO_MODE.landQuietMs || attackers.size >= SWARM || hpLow()) return;
     const cls = classOf(foeId), big = boss(cls), gap = COMBO_MODE.gaps[density()] ?? COMBO_MODE.gaps.mid;
     if (!big && (tick - lastExec < gap || !predicted(cls))) return;
+    startExec(foeId, tick);
+  }
+  // R21: a blade's execution, on any blow at the foe in hand: the one predicted to kill, a critical or a skill (see MELEE).
+  function tryBlade(foeId, event, tick) {
+    if (!fast || exec || !hop || attackers.size >= SWARM || hpLow()) return;
+    const cls = classOf(foeId), list = ttk.get(cls) ?? [], since = tick - (firstShot.get(foeId) ?? tick);
+    if (!boss(cls) && tick - lastExec < MELEE.execGapMs) return;
+    const finish = event.ty === CRIT || event.e === 'skl' || boss(cls) || (list.length >= COMBO_MODE.predictMin && middle(list) - since <= COMBO_MODE.predictMs);
+    if (finish) startExec(foeId, tick);
+  }
+  function startExec(foeId, tick) {
     const h = hero()?.position, f = at(foeId);
     if (!h || !f) return;
     const kinds = KIT_EXECUTIONS[kitNow()], bag = bagOf('exec'), prev = bag.last, kind = reduced() ? 'split' : drawFrom(bag, Object.keys(kinds));
@@ -359,10 +396,11 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     exec = null; unhide(); optic.fov = GOD_FOV; optic.dof = { mode: 0, a: null, b: null, rack: 0, strength: 0 };
     if (!e) return;
     if (aborted) { fx('abort', {}); return; }
-    if (e.kind === 'split') return;
+    if (e.kind === 'split') return; // (it has cut back to the composition itself: a blade's next one comes with the next kill or foe)
     fx('barsOut', {});
     const h = hero()?.position, f = at(hop?.foe);
     const lean = hop && h && f && dist(h, f) <= FOE_FAR ? hop.comp.lean : 0;
+    if (hop && blade()) { bladeComp(tick); return; } // R21: the kill is a blade's change of composition
     if (hop && cutsIn10(tick) < LIMITS.cutsPer10s) cutTo(hop.comp.id, hop.yf + hop.comp.off, hop.comp.p, pose.zoom > 0 ? clamp(hop.comp.z * (1 - COMBO_MODE.pushMax / 2), 65, 325) : hop.comp.z, h && f ? (f[0] - h[0]) * lean : 0, h && f ? (f[1] - h[1]) * lean : 0, tick, false);
   }
   // One frame of an execution: the view it wants now (a new view id is a cut) and the optics.
@@ -455,7 +493,9 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   function engage(other, tick) {
     learnShot(other, tick);
     if (!fast) return false;
-    if (hop) { if (!hop.set) aimHop(other, tick); if (hop.foe !== other) { hop.foe = other; tryExec(other, tick); } }
+    if (hop && blade()) { // R21: a new foe is a new composition once this one has had its hold (after a kill it is the one the kill drew)
+      if (hop.foe !== other) { if (hop.foe !== null && tick - hop.at >= LIMITS.minShotMs && !exec) bladeComp(tick); hop.foe = other; bladeAim(other); }
+    } else if (hop) { if (!hop.set) aimHop(other, tick); if (hop.foe !== other) { hop.foe = other; tryExec(other, tick); } }
     return true;
   }
   // A blow of the hero at a foe in this mode (and its overlay in either mode).
@@ -464,6 +504,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     combos.n++; combos.foe = other; combos.at = tick;
     fx('shot', { id: other, div: event.div ?? 1, combo: combos.n, crit: event.ty === CRIT });
     if (!engage(other, tick)) return;
+    if (blade()) tryBlade(other, event, tick);
     if (!reduced()) kickAt = tick;
     if (exec?.foe === other && exec.rackAt === null && tick > exec.at) exec.rackAt = tick; // the rack on the second shot
     if (event.ty === CRIT) fx('crit', { id: other, combo: combos.n });
@@ -484,6 +525,9 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
     else if (fast && !reduced()) punch = { at: tick, amp: COMBO_MODE.punch, ms: COMBO_MODE.punchMs };
     fx('kill', { id, combo: combos.foe === id ? combos.n : 0, big, look: big ? EXEC_LOOK[exec.kind].kill : null, lines: !big && (d === 'high' || (d === 'mid' && (n === 1 || n % 3 === 0))) });
     if (combos.foe === id) combos.n = 0;
+    if (!blade() || big) return; // R21: a blade's kill: its 連殺 entered, or the next composition
+    if (fast && hop && !exec && tick - hop.at >= LIMITS.minShotMs) bladeComp(tick); // a composition just drawn (an execution's end) is held
+    else if (!fast && rhythmFast(tick)) { fast = true; pending = null; bladeComp(tick); }
   }
   // One frame of the mode: the execution's view, or the hop's long take; then the same write as every shot.
   function fastFrame(tick, dt, h) {
@@ -498,6 +542,11 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
       } else { pose.ox = view.look[0] - p[0]; pose.oy = view.look[1] - p[1]; }
       goal.zoom = view.z * (1 - COMBO_MODE.execPunch * pulse(tick - punch.at, punch.ms) * (punch.amp === COMBO_MODE.execPunch ? 1 : 0));
     } else if (hop && !exec) { // the long take: nothing turns; the look point to the target in hand; a slow push; the shot's kick, the kill's punch
+      if (blade()) { // R21: no kill for quitMs is the styles again; a composition held holdMaxMs is the next one; a composition not cut in is moved to
+        if (tick - Math.max(rhythm.kills.at(-1) ?? -1e9, fastSince) > MELEE.quitMs) { offFast(); start('patrol', tick); return; }
+        if (tick - hop.at > MELEE.holdMaxMs) bladeComp(tick);
+        if (!pose.cut) { damp(pose, 'yaw', pose.yaw + turnTo(pose.yaw, hop.yf + hop.comp.off), reduced() ? 0 : limit.yaw, dt); damp(pose, 'pitch', hop.comp.p, reduced() ? 0 : limit.pitch, dt); }
+      }
       const f = at(hop.foe), near = f && dist(p, f) <= FOE_FAR, gx = near ? (f[0] - p[0]) * hop.comp.lean : 0, gy = near ? (f[1] - p[1]) * hop.comp.lean : 0;
       if (!pose.cut) {
         const k = 1 - Math.exp(-dt * 4.5), sx = (gx - pose.ox) * k, sy = (gy - pose.oy) * k, over = Math.hypot(sx, sy) / (COMBO_MODE.lookCps * dt);

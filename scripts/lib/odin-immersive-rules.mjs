@@ -19,7 +19,9 @@ export function world(mod, { shape = 'portrait', first = 'classic', ...extra } =
   w.mobs = new Map([[2, { position: [102, 100, 0] }], [3, { position: [100, 94, 0] }], [4, { position: [93, 100, 0] }], [5, { position: [101, 101, 0] }], [6, { position: [99, 101, 0] }]]);
   w.camera = { angle: [230, 0], angleFinal: [230, 0], zoom: 125, zoomFinal: 125, position: [-100, -100, 0], target: w.hero, setTarget(t) { this.target = t; } };
   w.shape = shape;
-  w.director = mod.createImmersive({ camera: w.camera, entity: id => w.mobs.get(id) ?? null, hero: () => w.hero, selfId: () => 1,
+  // R21: the first period's styles are kit-free, but a blade (the director's default kit) killing inside 5 s is now 連殺 (MELEE): the style
+  // scenarios run as a caster, whose rhythm still leaves them to the styles; the 連殺 tables give their own kit.
+  w.director = mod.createImmersive({ camera: w.camera, entity: id => w.mobs.get(id) ?? null, hero: () => w.hero, selfId: () => 1, kit: () => 'magic',
     aspect: () => (w.shape === 'landscape' ? 844 / 390 : 390 / 844), random: () => w.draws.shift() ?? 0,
     mobNear: (x, y, cells) => { let best = null, far = cells; for (const [id, mob] of w.mobs) { const d = Math.hypot(mob.position[0] - x, mob.position[1] - y); if (d <= far) { best = id; far = d; } } return best; }, ...extra });
   w.d = () => w.director.diagnostics();
