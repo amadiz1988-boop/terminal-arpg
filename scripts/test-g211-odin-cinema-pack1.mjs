@@ -80,9 +80,19 @@ void test('odin-dof 包 2: switching on draws the blur, the depth path and the t
     const u = name => calls.filter(c => c[0].startsWith('uniform') && c[1] === `u:${name}`).at(-1)?.[2];
     return { blur: calls.some(c => c[0] === 'useProgram' && c[1] === blurP), mode: u('uMode'), strength: u('uStrength') };
   };
+  // the texture unit 1 (uBlur) holds after the composite's binds: the blurred half buffer while warming, not the sharp input
+  const blurUnit = () => { let unit = null, bound = null; for (const c of calls) { if (c[0] === 'activeTexture') unit = c[1]; if (c[0] === 'bindTexture' && unit === 'TEXTURE1' && c[2] !== null) bound = c[2]; } return bound; };
   assert.deepEqual(frame(), { blur: false, mode: 0, strength: 0 }, 'off: no warming');
   dof.set(true);
-  assert.deepEqual([frame(), frame(), frame(), frame()], [{ blur: true, mode: 2, strength: 0 }, { blur: true, mode: 1, strength: 0 }, { blur: false, mode: 0, strength: 0 }, { blur: false, mode: 0, strength: 0 }]);
+  { // a frame whose input has no depth texture (Legacy's own buffer kept): the depth path is not taken, the tilt path is
+    const plain = { other: 1 }; calls.length = 0; module.render(gl, plain, null);
+    assert.equal(calls.filter(c => c[0] === 'uniform1i' && c[1] === 'u:uMode').at(-1)[2], 1, 'no depth texture: warmed as tilt');
+    assert.ok(blurUnit() !== null && blurUnit() !== plain, 'warming composites the blurred buffer');
+    dof.set(false); dof.set(true);
+  }
+  const first = frame(), depthBound = calls.some((c, i) => c[0] === 'bindTexture' && c[2] !== null && calls.slice(0, i).filter(d => d[0] === 'activeTexture').at(-1)?.[1] === 'TEXTURE2');
+  assert.ok(depthBound, 'the depth path warmed with its depth texture bound');
+  assert.deepEqual([first, frame(), frame(), frame()], [{ blur: true, mode: 2, strength: 0 }, { blur: true, mode: 1, strength: 0 }, { blur: false, mode: 0, strength: 0 }, { blur: false, mode: 0, strength: 0 }]);
   dof.set(false); dof.set(true);
   assert.deepEqual([frame(), frame(), frame()].map(f => f.mode), [2, 1, 0], 'off and on: warmed again');
   dof.set(true); dof.aim({ mode: 1, strength: 0.8 });
