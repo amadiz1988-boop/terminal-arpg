@@ -64,11 +64,27 @@ export function cloudMean(table, amount = GFX.cloud) {
   return s / (n * n);
 }
 
+// 我們要還原的幾個 GL 狀態：在 gl 上包一層記下來，不用 gl.getParameter 查（Chrome 的 getParameter 要和 GPU 程序同步：R4 實量手機 4 倍降速下
+// 每幀約 2.7 ms，是整個畫面增強最大的成本）。只記值、照原樣呼叫，Legacy 的行為不變。初值在安裝時查一次。
+export function trackGlState(gl) {
+  const s = { fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), program: gl.getParameter(gl.CURRENT_PROGRAM), buffer: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
+    viewport: [...(gl.getParameter(gl.VIEWPORT) ?? [0, 0, 0, 0])], blend: [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)), depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) ?? true };
+  const wrap = (name, make) => { gl[name] = make(gl[name].bind(gl)); }; // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）
+  wrap('bindFramebuffer', f => (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; f(t, fb); });
+  wrap('useProgram', f => p => { s.program = p; f(p); });
+  wrap('bindBuffer', f => (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; f(t, b); });
+  wrap('viewport', f => (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; f(x, y, w, h); });
+  wrap('blendFunc', f => (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; f(a, b); });
+  wrap('blendFuncSeparate', f => (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; f(a, b, c, d); });
+  wrap('depthMask', f => m => { s.depthMask = m; f(m); });
+  return s;
+}
+
 // Legacy pieces: { gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, sources: { groundVs, groundFs,
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, sources,
   enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)) }) {
-  const programs = {}, loc = new Map(), table = noiseTable(), comp = 1 / cloudMean(table);
+  const programs = {}, loc = new Map(), table = noiseTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
   const sent = new Map(), put = (p, name, fn, ...v) => { const k = v.join(); let m = sent.get(p); if (!m) sent.set(p, m = new Map()); if (m.get(name) !== k) { m.set(name, k); gl[fn](uni(p, name), ...v); } };
@@ -131,7 +147,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // 角色明暗：原廠用光照圖平均（Ground.getShadowFactor，EntityRender.js:301）；有烘焙檔時換成同一點的新光照（含雲）
   const shadowFactor = Ground.getShadowFactor;
   Ground.getShadowFactor = function (x, y) {
-    if (!state.bake || !bake || !light) return shadowFactor.apply(this, arguments);
+    if (!state.bake || !bake || !light) return shadowFactor.call(this, x, y);
     const s = bakeAt(x + 0.5, y + 0.5), col = bakeColors(bake.entry, light, comp), cl = cloudAt(table, x + 0.5, y + 0.5, cloudOffset);
     return Math.min(1, Math.max(0.6, (lum(col.sun) * s[0] * cl + lum(col.sky) * s[1]) * s[2])); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
   };
@@ -166,7 +182,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     state = parts(on, level);
     light = L; cloudOffset = [GFX.wind[0] * t / 1000 % 1, GFX.wind[1] * t / 1000 % 1];
     Entity.prototype.hideShadow = state.newShadow ? true : shadowWas; // 原廠開關（Entity.js:654 預設 false）
-    const prev = gl.getParameter(gl.CURRENT_PROGRAM);
+    const prev = glState.program;
     if (programs.ground) { gl.useProgram(programs.ground); lightUniforms(programs.ground); put(programs.ground, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0); }
     if (programs.models && sent.get(programs.models)?.get('uG211Grade') !== String(state.grade ? GFX.grade : 0)) { gl.useProgram(programs.models); put(programs.models, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0); }
     if (programs.sprite) {
@@ -192,7 +208,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       n++;
     });
     if (!n) return;
-    const blend = gl.isEnabled(gl.BLEND), mask = gl.getParameter(gl.DEPTH_WRITEMASK), func = [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k));
+    const blend = gl.isEnabled(gl.BLEND), mask = glState.depthMask, func = [...glState.blend];
     gl.useProgram(shadowP);
     gl.uniformMatrix4fv(uni(shadowP, 'uModelViewMat'), false, modelView); gl.uniformMatrix4fv(uni(shadowP, 'uProjectionMat'), false, projection);
     lightUniforms(shadowP); bindLight();
@@ -212,7 +228,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     return r;
   };
   // 5) C 技能光：原廠後製模組（odin-dof.mjs 同一套接法）＋特效前後快照
-  const post = installLightPass({ gl, WebGL, PostProcess, EffectManager, active: () => state.light && now() - lastEffect < GFX.holdMs && !standDown() });
+  const post = installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, active: () => state.light && now() - lastEffect < GFX.holdMs && !standDown() });
   return {
     level: () => level,
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame }),
@@ -220,7 +236,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   };
 }
 
-function installLightPass({ gl, WebGL, PostProcess, EffectManager, active }) {
+function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, active }) {
   const prog = fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs);
   let emitP = null, blurP = null, spillP = null, quad = null, targets = null, on = false, frameFx = -1, frames = 0;
   const target = (w, h) => {
@@ -233,7 +249,7 @@ function installLightPass({ gl, WebGL, PostProcess, EffectManager, active }) {
   const ensure = (W, H) => {
     const qw = Math.max(1, W >> 2), qh = Math.max(1, H >> 2), sw = Math.max(1, W >> 4), sh = Math.max(1, H >> 4);
     if (targets && targets.before.w === qw && targets.before.h === qh) return targets;
-    const was = gl.getParameter(gl.FRAMEBUFFER_BINDING); free();
+    const was = glState.fb; free();
     targets = { before: target(qw, qh), after: target(qw, qh), emit: target(qw, qh), q2: target(qw, qh), w1: target(sw, sh), w2: target(sw, sh) };
     gl.bindFramebuffer(gl.FRAMEBUFFER, was); return targets;
   };
@@ -243,20 +259,20 @@ function installLightPass({ gl, WebGL, PostProcess, EffectManager, active }) {
   // 而且隔幀更新（光場是 1/16 的大模糊，30 Hz 看不出差）：手機每幀 CPU 才壓得進 3 ms（R4 實量）。沒更新的幀沿用上一張模糊結果。
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
-    const fb = on && !beforeEntities && frames % 2 === 0 ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
+    const fb = on && !beforeEntities && frames % 2 === 0 ? glState.fb : null;
     if (!fb) return fxRender.apply(this, arguments);
     const T = ensure(gl.canvas.width, gl.canvas.height);
     frameFx = frames; gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     snap(fb, T.before);
     const r = fxRender.apply(this, arguments);
-    const after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), gl.getParameter(gl.CURRENT_PROGRAM), gl.getParameter(gl.ARRAY_BUFFER_BINDING), gl.getParameter(gl.VIEWPORT), gl.getParameter(gl.BLEND_SRC_RGB), gl.getParameter(gl.BLEND_DST_RGB), gl.getParameter(gl.DEPTH_WRITEMASK)];
+    const after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, glState.buffer, [...glState.viewport], [...glState.blend], glState.depthMask];
     snap(fb, T.after);
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(emitP); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.before.tex); gl.uniform1i(emitP.uniform.uBefore, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.after.tex); gl.uniform1i(emitP.uniform.uAfter, 1); draw(emitP);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     // 還原 Legacy 的狀態（特效畫完時的樣子）
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[4]); gl.blendFunc(after[5], after[6]); gl.depthMask(after[7]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[4]); gl.blendFuncSeparate(...after[5]); gl.depthMask(after[6]);
     if (after[0]) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (after[1]) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
     gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, after[3]);
     return r;

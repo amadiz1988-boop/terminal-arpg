@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GFX, LEVEL, parts, castsShadow, shadowShape, noiseTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, LEVEL, trackGlState, parts, castsShadow, shadowShape, noiseTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { BAKE_LIGHT, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
@@ -110,7 +110,7 @@ function fakeGl() {
   const on = new Set(), calls = [];
   const fns = {
     drawArrays: () => { calls.push(['draw']); }, enable: k => { on.add(k); calls.push(['enable', k]); }, disable: k => { on.delete(k); calls.push(['disable', k]); }, isEnabled: k => on.has(k),
-    getParameter: k => (k === 'FRAMEBUFFER_BINDING' ? { fb: 'canvas' } : k === 'VIEWPORT' ? [0, 0, 390, 844] : null), getUniformLocation: () => ({}), getAttribLocation: () => 0, createTexture: () => ({}), createFramebuffer: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}),
+    getParameter: k => (calls.push(['getParameter', k]), k === 'FRAMEBUFFER_BINDING' ? { fb: 'canvas' } : k === 'VIEWPORT' ? [0, 0, 390, 844] : null), getUniformLocation: () => ({}), getAttribLocation: () => 0, createTexture: () => ({}), createFramebuffer: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}),
   };
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k in fns ? fns[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {}) });
   return { gl, on, calls };
@@ -208,4 +208,22 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(r.on.has('BLEND'), false, 'does not turn on what Legacy had off');
   r.settings.enabled = false; r.frame(); r.EffectManager.add();
   assert.equal(r.mods()[0].isActive(), false, 'setting off: no pass');
+});
+
+void test('odin-gfx install: 每幀 0 次 gl.getParameter（Chrome 要和 GPU 程序同步，R4 實量是最大成本）；狀態改由 trackGlState 記', () => {
+  const r = rig();
+  r.frame(); r.EffectManager.add();
+  const n = r.calls.length;
+  for (let i = 0; i < 6; i++) { r.frame(); r.mods()[0].isActive(); r.EffectManager.render(r.gl, null, null, null, 0, false); r.mods()[0].render(r.gl, {}, null); }
+  assert.equal(r.calls.slice(n).filter(c => c[0] === 'getParameter').length, 0);
+  assert.equal(r.gfx.diagnostics().light.targets, true, 'the light pass did run');
+  const seen = [], base = { FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, ARRAY_BUFFER: 4, ELEMENT_ARRAY_BUFFER: 5, getParameter: () => null };
+  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask']) base[k] = (...a) => seen.push([k, ...a]);
+  const st = trackGlState(base);
+  base.bindFramebuffer(1, 'A'); base.bindFramebuffer(2, 'R'); base.useProgram('P'); base.bindBuffer(5, 'E'); base.bindBuffer(4, 'B');
+  base.viewport(1, 2, 3, 4); base.blendFunc('s', 'd'); base.depthMask(false);
+  assert.deepEqual([st.fb, st.program, st.buffer, st.viewport, st.blend, st.depthMask], ['A', 'P', 'B', [1, 2, 3, 4], ['s', 'd', 's', 'd'], false]);
+  base.blendFuncSeparate('a', 'b', 'c', 'e'); base.bindFramebuffer(3, 'D');
+  assert.deepEqual([st.blend, st.fb], [['a', 'b', 'c', 'e'], 'D']);
+  assert.equal(seen.length, 10, 'every call still reaches GL');
 });
