@@ -13,7 +13,10 @@ import { OUTPUT_PATH, readOutput } from './gen-map-bgm-table.mjs';
 after(closeSharedBrowser);
 const repo = new URL('../', import.meta.url);
 const product = readOutput(readFileSync(new URL(OUTPUT_PATH, repo), 'utf8'));
-const lists = JSON.parse(readFileSync(new URL('docs/ro-user-map-music-g108.json', repo), 'utf8')).playlists;
+const musicDoc = JSON.parse(readFileSync(new URL('docs/ro-user-map-music-g108.json', repo), 'utf8')), lists = musicDoc.playlists;
+// tw-bgm (12/08 user, the document's immersivePlaylists): 沉浸模式 on the World Tree plays TalesWeaver 01, 04, 10; on another map the map's own music, then 08, 09.
+const bgmUrl = file => `/ro/client/bgm/${file}`;
+const tour = musicDoc.immersivePlaylists.g8l_hub.map(bgmUrl), huntAdded = musicDoc.immersivePlaylists.huntAfterMapMusic.map(bgmUrl);
 const original = map => product.root + product.files[product.tracks[`${map}.rsw`]];
 // The document names files; the South Gate's second is the map's own track of the client table (12.mp3, deployed as 12-streamside.mp3).
 const expected = map => lists[map].map(file => (file === '12-streamside.mp3' ? original(map) : `/ro/client/bgm/${file}`));
@@ -29,13 +32,25 @@ const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const MUTANTS = {
   listNeverWraps: ['app.js', '    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;', '    musicPlaylistIndex += 1;', 'lists'],
   listNotRestarted: ['app.js', '  if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }', '  if (key !== musicPlaylistKey) musicPlaylistKey = key;', 'lists'],
-  listKeyWithoutMap: ['app.js', 'gameEntryBootstrap?.character?.charId}:${context}`;', 'gameEntryBootstrap?.character?.charId}`;', 'lists'],
+  listKeyWithoutMap: ['app.js', 'gameEntryBootstrap?.character?.charId}:${context}:', 'gameEntryBootstrap?.character?.charId}:', 'lists'],
   listLooped: ['app.js', '  bgm.loop = !playlist;', '  bgm.loop = true;', 'lists'],
   listOwnTrackDropped: ['app.js', '.map(source => source ?? mapMusicSource(context))', '.map(source => source)', 'lists'],
   staleEndedAdvances: ['app.js', '    if (musicPlaylistKey !== key) return;\n', '', 'stale'],
-  listOnPrototypeKeys: ['app.js', 'const userMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ?', 'const userMapPlaylist = context => (userMapPlaylists[context] ?', 'stale'],
-  eyeNotTold: ['app.js', 'lobbyOwns: map => Object.hasOwn(userMapPlaylists, map) }', 'lobbyOwns: map => false }', 'eye'],
-  eyeToldPrototypeKeys: ['app.js', 'lobbyOwns: map => Object.hasOwn(userMapPlaylists, map) }', 'lobbyOwns: map => map in userMapPlaylists }', 'eye'],
+  listOnPrototypeKeys: ['app.js', 'const ownMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ?', 'const ownMapPlaylist = context => (userMapPlaylists[context] ?', 'stale'],
+  eyeNotTold: ['app.js', 'lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }', 'lobbyOwns: map => musicImmersive || false }', 'eye'],
+  eyeToldPrototypeKeys: ['app.js', 'Object.hasOwn(userMapPlaylists, map) }', 'map in userMapPlaylists }', 'eye'],
+  // tw-bgm 沉浸模式
+  immersiveNeverOn: ['app.js', '  musicImmersive = Boolean(on);\n', '  musicImmersive = false;\n', 'immersive'],
+  immersiveOnTitle: ['app.js', "if (!musicImmersive || context === 'title') return", 'if (!musicImmersive) return', 'immersive'],
+  tourIsHunt: ['app.js', "  if (context === 'g8l_hub') return [...IMMERSIVE_WORLD_TREE];\n", '', 'immersive'],
+  huntWithoutMapMusic: ['app.js', "return [...(ownMapPlaylist(context) ?? [mapMusicSource(context)]).filter(source => source !== null), ...IMMERSIVE_HUNT_ADDED];", 'return [...IMMERSIVE_HUNT_ADDED];', 'immersive'],
+  huntWithoutOwnList: ['app.js', '[...(ownMapPlaylist(context) ?? [mapMusicSource(context)])', '[...([mapMusicSource(context)])', 'immersive'],
+  huntKeepsSilentTrack: ['app.js', '.filter(source => source !== null), ...IMMERSIVE_HUNT_ADDED]', ', ...IMMERSIVE_HUNT_ADDED]', 'immersive'],
+  immersiveKeyless: ['app.js', '}:${context}:${musicImmersive}`;', '}:${context}`;', 'immersive'],
+  immersiveStageNotAsked: ['app.js', '  odinRblStage?.syncVolume?.(); // the stage', '  // the stage', 'immersive'],
+  immersiveEyeNotTold: ['app.js', 'lobbyOwns: map => musicImmersive || ', 'lobbyOwns: map => ', 'immersive'],
+  immersiveButtonUnwired: ['app.js', 'odinRblStage.immersive(on); setMusicImmersive(on); }', 'odinRblStage.immersive(on); }', 'immersive'],
+  immersiveLeftKept: ['app.js', 'odinRblStage?.cameraReset?.(); setMusicImmersive(false); }', 'odinRblStage?.cameraReset?.(); }', 'immersive'],
 };
 async function open(before, mutant) {
   const s = await openSightPage();
@@ -77,25 +92,32 @@ async function ended(s) {
   }));
   return bgm(s);
 }
-async function walkList(s, map) {
-  const want = expected(map);
+// tw-bgm: the end without waiting the served file out (route responses do not seek: each real end costs its 30 s). The element reads 15 s in, past
+// MUSIC_REAL_END_S, and sends its own 'ended' (as 'stale' does): the same handler a real end runs.
+async function skip(s) {
+  await s.evaluate(() => { const a = document.querySelector('#bgm'); Object.defineProperty(a, 'currentTime', { configurable: true, get: () => 15 });
+    try { a.dispatchEvent(new Event('ended')); } finally { delete a.currentTime; } });
+  return bgm(s);
+}
+async function walkList(s, map, want = expected(map), end = ended) {
   const first = await bgm(s);
   assert.deepEqual(first, { src: want[0], loop: false, onended: 'function' }, `${map}: the list's first track, not looped (the next comes on ended)`);
   await playing(s, want[0]);
   for (const next of [...want.slice(1), want[0]]) {
-    const now = await ended(s);
+    const now = await end(s);
     assert.equal(now.src, next, `${map}: ended -> ${next}`);
     await playing(s, next);
   }
 }
 
-page('lists', 'hub-bgm: the South Gate plays its two tracks in turn, the World Tree its five in order and around; another map plays its own track; back on a list it starts again', async s => {
+page('lists', 'hub-bgm: the South Gate plays its two tracks in turn, the World Tree its seven (TalesWeaver 01, 04, then the five) in order and around; another map plays its own track; back on a list it starts again', async s => {
   assert.equal(await s.evaluate(() => lastState?.character?.map), 'prt_fild08', 'the page enters on the South Gate');
   assert.deepEqual(expected('prt_fild08'), ['/ro/client/bgm/g108-one-step-closer.mp3', '/ro/client/bgm/12-streamside.mp3']);
   await walkList(s, 'prt_fild08');
   await moveTo(s, 'g8l_hub');
-  assert.equal(expected('g8l_hub').length, 5);
-  await walkList(s, 'g8l_hub');
+  assert.deepEqual(expected('g8l_hub').slice(0, 2), ['/ro/client/bgm/tw-login_bgm.42813e54e4bff988.mp3', '/ro/client/bgm/tw-0002.ab78b80d81946e9c.mp3'], 'tw-bgm: TalesWeaver 01, then 04');
+  assert.equal(expected('g8l_hub').length, 7, 'then the five of 10/09');
+  await walkList(s, 'g8l_hub', expected('g8l_hub'), skip); // seven: their ends without waiting each file out (the South Gate's above are real ends)
   await ended(s); // mid-list (the second track) when the player leaves
   assert.deepEqual(await moveTo(s, 'prontera'), { src: original('prontera'), loop: true, onended: 'object' }, 'another map: its client-table track, looped, no list');
   assert.deepEqual(await ended(s), { src: original('prontera'), loop: true, onended: 'object' }, 'an ended there advances nothing');
@@ -143,6 +165,48 @@ page('eye', 'hub-bgm: the eye is told the World Tree and the South Gate are the 
   const recorder = `export function createRblStage(options) { globalThis.__stageOptions = options;
     return new Proxy({}, { get: (_, key) => (key === 'then' || key === 'canvas' ? undefined : () => undefined) }); }`;
   await s.page.route('**/odin-rbl-bundle/odin-rbl-stage.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: recorder }));
+});
+
+// tw-bgm: 沉浸模式 through full screen's own callbacks (app.js loadOdinExplore: immersive, left). Full screen, the explore layer and the stage are
+// recorders here (the stage's answer to lobbyOwns is test-g211-odin-rbl-music lobbyowns; the button itself test-g211-odin-immersive-legacy).
+page('immersive', 'tw-bgm: 沉浸模式 plays 01, 04, 10 on the World Tree, the map\'s own music then 08, 09 on a hunt, around; off gives the map its list again', async s => {
+  const fs = await s.until('full screen is made', () => s.evaluate(async () => { await loadOdinRblStage(); loadOdinExplore(); return Boolean(globalThis.__fsOptions); }));
+  assert.ok(fs);
+  const toggle = async on => s.evaluate(value => { const before = globalThis.__stageCalls.filter(k => k === 'syncVolume').length;
+    if (value) globalThis.__fsOptions.immersive(true); else globalThis.__fsOptions.left();
+    return { asked: globalThis.__stageCalls.filter(k => k === 'syncVolume').length - before, owns: globalThis.__stageOptions.music.lobbyOwns('pay_fild01') }; }, on);
+  assert.deepEqual(tour, ['/ro/client/bgm/tw-login_bgm.42813e54e4bff988.mp3', '/ro/client/bgm/tw-0002.ab78b80d81946e9c.mp3', '/ro/client/bgm/tw-0011.48f7f665091afe33.mp3']);
+  assert.deepEqual(huntAdded, ['/ro/client/bgm/tw-0180.03ebe01a626d8f9d.mp3', '/ro/client/bgm/tw-0087.fdbf149a027b24a7.mp3']);
+  assert.equal(await s.evaluate(() => lastState?.character?.map), 'prt_fild08');
+  await skip(s); // the South Gate's second track when 沉浸模式 comes on
+  assert.deepEqual(await toggle(true), { asked: 1, owns: true }, 'on: the stage asks again and every map is the lobby\'s');
+  await walkList(s, 'prt_fild08', [...expected('prt_fild08'), ...huntAdded], skip); // a hunt on a map with its own list: that list, then 08, 09
+  await moveTo(s, 'pay_fild01');
+  await walkList(s, 'pay_fild01', [original('pay_fild01'), ...huntAdded], skip);
+  assert.equal(product.tracks['niflxmas.rsw'], null, 'a map the client table leaves silent');
+  await moveTo(s, 'niflxmas');
+  await walkList(s, 'niflxmas', huntAdded, skip);
+  await moveTo(s, 'g8l_hub');
+  await walkList(s, 'g8l_hub', tour, skip);
+  await skip(s); // 04
+  const title = await s.evaluate(() => { setMusicContext('title'); const a = document.querySelector('#bgm'); return { src: a.getAttribute('src'), loop: a.loop }; });
+  assert.deepEqual(title, { src: product.root + product.files['01.mp3'], loop: true }, 'the title screen keeps its own track');
+  await s.evaluate(() => setMusicContext('g8l_hub'));
+  assert.equal((await bgm(s)).src, tour[0]);
+  await skip(s); // 04 when 沉浸模式 goes off
+  assert.deepEqual(await toggle(false), { asked: 1, owns: false }, 'off (full screen left): the stage asks again, other maps are Legacy\'s again');
+  assert.deepEqual(await bgm(s), { src: expected('g8l_hub')[0], loop: false, onended: 'function' }, 'off on the World Tree: its own list from TalesWeaver 01');
+  await skip(s);
+  await toggle(true);
+  assert.deepEqual(await bgm(s), { src: tour[0], loop: false, onended: 'function' }, 'on again mid-list: the tour from 01');
+}, async s => {
+  await s.page.route('**/ro/client/rbl/scope.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ scope: { maps: [] } }) }));
+  const stage = `export function createRblStage(options) { globalThis.__stageOptions = options; globalThis.__stageCalls = [];
+    return new Proxy({}, { get: (_, key) => (key === 'then' || key === 'canvas' ? undefined : () => { globalThis.__stageCalls.push(String(key)); }) }); }`;
+  await s.page.route('**/odin-rbl-bundle/odin-rbl-stage.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: stage }));
+  await s.page.route('**/odin-fullscreen.mjs', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: 'export function createOdinFullscreen(options) { globalThis.__fsOptions = options; return {}; }' }));
+  await s.page.route('**/odin-explore.mjs', route => route.fulfill({ status: 200, contentType: 'text/javascript',
+    body: 'export function createOdinExplore() { return new Proxy({}, { get: (_, key) => (key === \'then\' ? undefined : () => undefined) }); }' }));
 });
 
 test('hub-bgm: each judgment of the lists has a mutant that turns its scenario red', { timeout: 1500000 }, async () => {

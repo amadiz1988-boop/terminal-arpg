@@ -19,7 +19,22 @@ const mutants = [
   ['whole-file readFile', 'await pipeline(createReadStream(target, { start, end }), response);', 'response.end((await readFile(target)).subarray(start, end + 1));'],
   ['audio loses original cache policy', "'cache-control': audio ? staticCacheControl(pathname) : 'public, max-age=86400',", "'cache-control': 'public, max-age=86400',"],
   ['verified audio loses immutable metadata', 'const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;', 'const immutable = null;'],
-  ['If-None-Match ignored', "if (immutable && etagMatches(request?.headers?.['if-none-match'], immutable.etag))", 'if (false)'],
+  ['If-None-Match ignored', "etag && etagMatches(request.headers['if-none-match'], etag)", 'false'],
+  // tw-bgm R2: a content-named client mp3's ETag, every mp3's Last-Modified, and the conditional requests they answer.
+  ['any immutable path is a content name', "const named = audio && staticCacheControl(pathname).endsWith('immutable') ?", 'const named = audio ?'],
+  ['content name hash length', '/\\.([0-9a-f]{16})\\.mp3$/.exec(pathname)', '/\\.([0-9a-f]{15})\\.mp3$/.exec(pathname)'],
+  ['content name not an ETag', "const etag = immutable?.etag ?? (named ? `\"${named[1]}\"` : undefined);", 'const etag = immutable?.etag;'],
+  ['ETag header not sent', '    ...(etag ? { etag } : {}),', ''],
+  ['Last-Modified not sent', "    'last-modified': modified.toUTCString(),", ''],
+  ['Last-Modified keeps milliseconds', 'const modified = new Date(Math.floor(mtimeMs / 1000) * 1000);', 'const modified = new Date(mtimeMs);'],
+  ['If-None-Match without an ETag matches', "etag && etagMatches(request.headers['if-none-match'], etag)", "etagMatches(request.headers['if-none-match'], etag)"],
+  ['If-None-Match present still reads If-Modified-Since', "const notModified = request?.headers?.['if-none-match'] ? etag && etagMatches(request.headers['if-none-match'], etag)", "const notModified = etag && request?.headers?.['if-none-match'] ? etagMatches(request.headers['if-none-match'], etag)"],
+  ['If-Modified-Since ignored', ": Date.parse(request?.headers?.['if-modified-since'] ?? '') >= modified.getTime();", ': false;'],
+  ['If-Modified-Since equal is modified', ": Date.parse(request?.headers?.['if-modified-since'] ?? '') >= modified.getTime();", ": Date.parse(request?.headers?.['if-modified-since'] ?? '') > modified.getTime();"],
+  ['If-Range ignored', 'const rangeAllowed = !ifRange || (etag ? ifRange === etag : Date.parse(ifRange) === modified.getTime());', 'const rangeAllowed = true;'],
+  ['If-Range any tag resumes', '(etag ? ifRange === etag :', '(etag ? true :'],
+  ['If-Range any date resumes', ': Date.parse(ifRange) === modified.getTime());', ': true);'],
+  ['If-Range absent refuses ranges', 'const rangeAllowed = !ifRange || (', 'const rangeAllowed = ('],
   ['unsatisfiable returns success', "response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });", "response.writeHead(200, { ...headers, 'content-range': `bytes */${size}` });"],
   ['HEAD obeys Range', "request?.method === 'HEAD' ? null :", ''],
   // bgm-loop R2: a client file under its Korean name (the encoded URL's decoded name), and every guard of that one decoding.
@@ -40,12 +55,12 @@ function run(hook) {
   {cwd: root, env, encoding: 'utf8', timeout: 100_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true});
 }
 
-test('BGM range regressions are killed through HTTP, not by load errors or timeouts', {timeout: 180_000}, () => {
+test('BGM range regressions are killed through HTTP, not by load errors or timeouts', {timeout: 600_000}, () => {
   const baseline = run();
   assert.equal(baseline.error, undefined);
   assert.equal(baseline.status, 0, baseline.stdout + baseline.stderr);
-  assert.match(baseline.stdout, /^# tests 37$/m);
-  assert.match(baseline.stdout, /^# pass 37$/m);
+  assert.match(baseline.stdout, /^# tests 44$/m);
+  assert.match(baseline.stdout, /^# pass 44$/m);
   let killed = 0;
   for (const [name, from, to, file = 'dashboard.mjs'] of mutants) {
     assert.equal(sources[file].split(from).length, 2, `${name}: unique anchor`);
