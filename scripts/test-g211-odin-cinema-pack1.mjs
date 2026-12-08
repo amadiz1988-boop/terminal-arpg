@@ -69,14 +69,14 @@ void test('odin-dof 包 2: switching on draws the blur, the depth path and the t
       return (...args) => { calls.push([k, ...args]); return { id: calls.length }; };
     },
   });
-  let module = null;
-  const PostProcess = { createFramebuffer: () => ({ framebuffer: {}, texture: { colour: 1 }, rbo: {} }), register: m => { module = m; }, restartModules() {}, beforeRenderPass() {}, afterRenderPass() {} };
+  let pass = null;
+  const PostProcess = { createFramebuffer: () => ({ framebuffer: {}, texture: { colour: 1 }, rbo: {} }), register: m => { pass = m; }, restartModules() {}, beforeRenderPass() {}, afterRenderPass() {} };
   const programs = [];
   const dof = installDof({ gl, PostProcess, createProgram: () => { const p = { attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => `u:${String(k)}` }) }; programs.push(p); return p; } });
-  module.init(gl);
+  pass.init(gl);
   const [blurP] = programs, fbo = PostProcess.createFramebuffer(gl, 390, 844, null); // through the wrapper: a depth texture for this colour
   const frame = () => {
-    calls.length = 0; module.render(gl, fbo.texture, null);
+    calls.length = 0; pass.render(gl, fbo.texture, null);
     const u = name => calls.filter(c => c[0].startsWith('uniform') && c[1] === `u:${name}`).at(-1)?.[2];
     return { blur: calls.some(c => c[0] === 'useProgram' && c[1] === blurP), mode: u('uMode'), strength: u('uStrength') };
   };
@@ -85,7 +85,7 @@ void test('odin-dof 包 2: switching on draws the blur, the depth path and the t
   assert.deepEqual(frame(), { blur: false, mode: 0, strength: 0 }, 'off: no warming');
   dof.set(true);
   { // a frame whose input has no depth texture (Legacy's own buffer kept): the depth path is not taken, the tilt path is
-    const plain = { other: 1 }; calls.length = 0; module.render(gl, plain, null);
+    const plain = { other: 1 }; calls.length = 0; pass.render(gl, plain, null);
     assert.equal(calls.filter(c => c[0] === 'uniform1i' && c[1] === 'u:uMode').at(-1)[2], 1, 'no depth texture: warmed as tilt');
     assert.ok(blurUnit() !== null && blurUnit() !== plain, 'warming composites the blurred buffer');
     dof.set(false); dof.set(true);

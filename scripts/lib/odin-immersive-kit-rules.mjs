@@ -114,7 +114,7 @@ export const KIT_RULES = [
       assert.deepEqual([kill.big, kill.look], [true, LOOKS[kind]], `${kind}: its kill`);
       let ended = null;
       k.run(1500, tick => { if (k.d().exec && k.d().shot !== views.at(-1)[1]) views.push([tick, k.d().shot]); if (ended === null && !k.d().exec) ended = tick; });
-      const inner = views.filter(([, id]) => /^exec-/.test(id));
+      const inner = views.filter(([, id]) => id.startsWith('exec-'));
       assert.equal(new Set(inner.map(([, id]) => id)).size, ONE_VIEW.has(kind) ? 1 : 2, `${kind}: views ${JSON.stringify(inner)}`);
       if (inner.length > 1) {
         assert.ok(inner[1][0] - entry >= BEAT - FRAME, `${kind}: the second view ${inner[1][0] - entry} ms after the entry`);
