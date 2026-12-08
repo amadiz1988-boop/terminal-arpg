@@ -8,8 +8,9 @@ import test from 'node:test';
 import { RULES as FIRST } from './lib/odin-immersive-rules.mjs';
 import { COMBO_RULES } from './lib/odin-immersive-combo-rules.mjs';
 import { KIT_RULES } from './lib/odin-immersive-kit-rules.mjs';
+import { MELEE_RULES } from './lib/odin-immersive-melee-rules.mjs';
 
-const RULES = [...FIRST, ...COMBO_RULES, ...KIT_RULES];
+const RULES = [...FIRST, ...COMBO_RULES, ...KIT_RULES, ...MELEE_RULES];
 
 const SOURCE = readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard/odin-immersive.mjs'), 'utf8').replaceAll('\r\n', '\n');
 const load = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
@@ -174,8 +175,8 @@ const MUTANTS = [
   ['event: 12 cells is not yet the travel', '>= TRAVEL_CELLS) travelUntil', '> TRAVEL_CELLS) travelUntil'],
   // 包 1 連殺模式
   ['combo: two gaps are enough', 'gaps.length === 3 && middle(gaps)', 'gaps.length >= 2 && middle(gaps)'],
-  ['combo: the gap is not the median', 'middle(gaps) <= COMBO_MODE.killGapMs', 'Math.min(...gaps) <= COMBO_MODE.killGapMs'],
-  ['combo: 1.5 s is out', 'middle(gaps) <= COMBO_MODE.killGapMs', 'middle(gaps) < COMBO_MODE.killGapMs'],
+  ['combo: the gap is not the median', 'middle(gaps) <= (blade()', 'Math.min(...gaps) <= (blade()'],
+  ['combo: 1.5 s is out', 'middle(gaps) <= (blade()', 'middle(gaps) < (blade()'],
   ['combo: every kill counts', 'rhythm.kills.slice(-4)', 'rhythm.kills'],
   ['combo: no wings rule', '.length >= COMBO_MODE.wings;', '.length >= 99;'],
   ['combo: wings never expire', 'rhythm.wings.filter(t => t > tick - COMBO_MODE.wingsWindowMs)', 'rhythm.wings'],
@@ -194,6 +195,36 @@ const MUTANTS = [
   ['event: in the mode the dead attack', "        if (event.e === 'out') attackers.delete(event.id);\n        if (blow && event.t === self", '        if (blow && event.t === self'],
   ['hop: the same composition twice', 'filter(x => x !== state.last || list.length === 1)', 'filter(() => true)'],
   ['hop: the bag refilled each draw', 'if (!state.bag.length) state.bag =', 'state.bag ='],
+  // R21: the blade's own 連殺
+  ['melee: a blade has the gun\'s kill gap', '(blade() ? MELEE.killGapMs : COMBO_MODE.killGapMs)', 'COMBO_MODE.killGapMs'],
+  ['melee: every kit has the blade\'s kill gap', '(blade() ? MELEE.killGapMs : COMBO_MODE.killGapMs)', 'MELEE.killGapMs'],
+  ['melee: no kit is a blade', "const blade = () => kitNow() === 'melee';", 'const blade = () => false;'],
+  ['melee: every kit is a blade', "const blade = () => kitNow() === 'melee';", 'const blade = () => true;'],
+  ['blade exec: three attackers allowed', '    if (!fast || exec || !hop || attackers.size >= SWARM || hpLow()) return;\n    const cls = classOf(foeId), list', '    if (!fast || exec || !hop || hpLow()) return;\n    const cls = classOf(foeId), list'],
+  ['blade exec: low HP allowed', '    if (!fast || exec || !hop || attackers.size >= SWARM || hpLow()) return;\n    const cls = classOf(foeId), list', '    if (!fast || exec || !hop || attackers.size >= SWARM) return;\n    const cls = classOf(foeId), list'],
+  ['blade exec: no gap', '    if (!boss(cls) && tick - lastExec < MELEE.execGapMs) return;\n', ''],
+  ['blade exec: the gun\'s density gap', 'tick - lastExec < MELEE.execGapMs', 'tick - lastExec < COMBO_MODE.gaps.high'],
+  ['blade exec: a critical is not a finish', 'const finish = event.ty === CRIT || ', 'const finish = '],
+  ['blade exec: a skill is not a finish', " || event.e === 'skl' || boss(cls) ||", ' || boss(cls) ||'],
+  ['blade exec: predicted from the first blow (the gun\'s way)', 'middle(list) - since <= COMBO_MODE.predictMs', 'middle(list) <= COMBO_MODE.predictMs'],
+  ['blade exec: predicted from one kill', 'list.length >= COMBO_MODE.predictMin && middle(list) - since', 'list.length >= 1 && middle(list) - since'],
+  ['blade exec: never', '    if (blade()) tryBlade(other, event, tick);\n', ''],
+  ['blade comp: cut whenever the ration allows', '!reduced() && cutsIn10(tick) === 0', '!reduced() && cutsIn10(tick) < LIMITS.cutsPer10s'],
+  ['blade comp: never cut', '!reduced() && cutsIn10(tick) === 0', 'false'],
+  ['blade comp: a move whips round', "    if (Math.abs(turnTo(pose.yaw, yf + comp.off)) > limits().panMax || reduced()) { hop.yf = pose.yaw - comp.off; counts.demoted++; } // never whipped round\n", ''],
+  ['blade aim: never', ' hop.foe = other; bladeAim(other); }', ' hop.foe = other; }'],
+  ['blade aim: no turn cap', 'hop.yf += clamp(turn, -limits().panMax, limits().panMax);', 'hop.yf += turn;'],
+  ['blade: an execution\'s end cuts back', '    if (hop && blade()) { bladeComp(tick); return; } // R21', '    if (false) { bladeComp(tick); return; } // R21'],
+  ['blade: a new foe is no new composition', 'if (hop.foe !== null && tick - hop.at >= LIMITS.minShotMs && !exec) bladeComp(tick);', ''],
+  ['blade: a new foe ignores the hold', 'if (hop.foe !== null && tick - hop.at >= LIMITS.minShotMs && !exec) bladeComp(tick);', 'if (hop.foe !== null && !exec) bladeComp(tick);'],
+  ['blade: a kill is no new composition', '    if (fast && hop && !exec && tick - hop.at >= LIMITS.minShotMs) bladeComp(tick); // a composition', '    if (false) bladeComp(tick); // a composition'],
+  ['blade: a kill ignores the hold', 'if (fast && hop && !exec && tick - hop.at >= LIMITS.minShotMs) bladeComp(tick);', 'if (fast && hop && !exec) bladeComp(tick);'],
+  ['blade: a kill never enters the mode', '    else if (!fast && rhythmFast(tick)) { fast = true; pending = null; bladeComp(tick); }\n', ''],
+  ['blade: every kit\'s kill draws a composition', '    if (!blade() || big) return; // R21', '    if (big) return; // R21'],
+  ['blade: never back to the styles', "        if (tick - Math.max(rhythm.kills.at(-1) ?? -1e9, fastSince) > MELEE.quitMs) { offFast(); start('patrol', tick); return; }\n", ''],
+  ['blade: back to the styles from the last kill only', 'Math.max(rhythm.kills.at(-1) ?? -1e9, fastSince)', '(rhythm.kills.at(-1) ?? -1e9)'],
+  ['blade: no longest hold', '        if (tick - hop.at > MELEE.holdMaxMs) bladeComp(tick);\n', ''],
+  ['blade: never moved to its composition', "        if (!pose.cut) { damp(pose, 'yaw', pose.yaw + turnTo(pose.yaw, hop.yf + hop.comp.off), reduced() ? 0 : limit.yaw, dt); damp(pose, 'pitch', hop.comp.p, reduced() ? 0 : limit.pitch, dt); }\n", ''],
   // R20: one composition for 3 landings
   ['hold: never held', 'if (hop && hop.n < COMBO_MODE.holdHops && KIT_HOPS', 'if (false && KIT_HOPS'],
   ['hold: held for ever', 'if (hop && hop.n < COMBO_MODE.holdHops && KIT_HOPS', 'if (hop && KIT_HOPS'],
@@ -210,7 +241,7 @@ const MUTANTS = [
   ['hop: a landing spends the ration', 'cutTo(comp.id, yf + comp.off, comp.p, comp.z, 0, 0, tick, true);', 'cutTo(comp.id, yf + comp.off, comp.p, comp.z, 0, 0, tick, false);'],
   ['aim: a late target turns', 'tick - hop.land > COMBO_MODE.settleMs ||', ''],
   ['aim: any turn re-aims', 'if (Math.abs(turnTo(pose.yaw, yf + hop.comp.off)) < LIMITS.cutYaw) return;', ''],
-  ['aim: never', '    if (hop) { if (!hop.set) aimHop(other, tick);', '    if (hop) {'],
+  ['aim: never', '} else if (hop) { if (!hop.set) aimHop(other, tick);', '} else if (hop) {'],
   ['aim: every target re-aims', '    if (!hop || hop.set) return;\n    hop.set = true;', '    if (!hop) return;'],
   ['look: no ceiling', 'over = Math.hypot(sx, sy) / (COMBO_MODE.lookCps * dt)', 'over = 0'],
   ['look: never goes', 'pose.ox += over > 1 ? sx / over : sx; pose.oy += over > 1 ? sy / over : sy;', ''],
@@ -218,14 +249,14 @@ const MUTANTS = [
   ['push: none', 'Math.max(1 - COMBO_MODE.pushMax, 1 - COMBO_MODE.pushPerS * age)', '1'],
   ['zoom: no ceiling in the mode', 'pose.zoom += clamp(clamp(goal.zoom, 65, 325) - pose.zoom, -cap, cap);', 'pose.zoom = clamp(goal.zoom, 65, 325);'],
   ['exec: in a landing\'s quiet', ' || tick - hop.land < COMBO_MODE.landQuietMs', ''],
-  ['exec: in a swarm', ' || attackers.size >= SWARM || hpLow()) return;', ' || hpLow()) return;'],
-  ['exec: at low HP', ' || attackers.size >= SWARM || hpLow()) return;', ' || attackers.size >= SWARM) return;'],
+  ['exec: in a swarm', 'landQuietMs || attackers.size >= SWARM || hpLow()) return;', 'landQuietMs || hpLow()) return;'],
+  ['exec: at low HP', 'landQuietMs || attackers.size >= SWARM || hpLow()) return;', 'landQuietMs || attackers.size >= SWARM) return;'],
   ['exec: no gap', 'if (!big && (tick - lastExec < gap || !predicted(cls))) return;', 'if (!big && !predicted(cls)) return;'],
   ['exec: no prediction', 'if (!big && (tick - lastExec < gap || !predicted(cls))) return;', 'if (!big && tick - lastExec < gap) return;'],
   ['exec: a boss waits as any', 'if (!big && (tick - lastExec', 'if ((tick - lastExec'],
   ['exec: the gap is always mid', 'COMBO_MODE.gaps[density()] ?? COMBO_MODE.gaps.mid', 'COMBO_MODE.gaps.mid'],
   ['exec: the gap not timed', '    lastExec = tick;\n', ''],
-  ['predict: two kills are enough', 'list.length >= COMBO_MODE.predictMin &&', 'list.length >= 2 &&'],
+  ['predict: two kills are enough', 'return list.length >= COMBO_MODE.predictMin &&', 'return list.length >= 2 &&'],
   ['predict: 1.2 s is too slow', 'middle(list) <= COMBO_MODE.predictMs', 'middle(list) < 600'],
   ['predict: any time to kill', 'middle(list) <= COMBO_MODE.predictMs', 'true'],
   ['predict: nothing learnt', 'keep(list, tick - shotAt0, COMBO_MODE.predictKeep); ttk.set(cls, list);', 'ttk.set(cls, list);'],
@@ -255,7 +286,8 @@ const MUTANTS = [
   // 包 2: every kit its own (odin-immersive-kit-rules.mjs)
   ['kit: an unknown kit is not a blade', "(Object.hasOwn(KIT_EXECUTIONS, kit()) ? kit() : 'melee')", "kit()"],
   ['kit: one bag for every kit', 'bags[`${name}.${kitNow()}`]', 'bags[name]'],
-  ['kit: the gun hops for every kit', 'const hops = KIT_HOPS[kitNow()], id', 'const hops = HOPS, id'],
+  ['kit: the gun hops for every kit', "const hops = KIT_HOPS[kitNow()], id = drawFrom(bagOf('hop'), hops.map(row => row.id)), comp = hops.find(row => row.id === id);\n    const yf = hop ? hop.yf : pose.yaw - comp.off;\n    hop = { at: tick, land: tick, n: 1,", "const hops = HOPS, id = drawFrom(bagOf('hop'), hops.map(row => row.id)), comp = hops.find(row => row.id === id);\n    const yf = hop ? hop.yf : pose.yaw - comp.off;\n    hop = { at: tick, land: tick, n: 1,"],
+  ['blade comp: the gun hops for a blade', "const hops = KIT_HOPS[kitNow()], id = drawFrom(bagOf('hop'), hops.map(row => row.id)), comp = hops.find(row => row.id === id);\n    const yf = hop ? hop.yf : pose.yaw - comp.off;\n    hop = { at: tick, land: tick, n: COMBO_MODE.holdHops,", "const hops = HOPS, id = drawFrom(bagOf('hop'), hops.map(row => row.id)), comp = hops.find(row => row.id === id);\n    const yf = hop ? hop.yf : pose.yaw - comp.off;\n    hop = { at: tick, land: tick, n: COMBO_MODE.holdHops,"],
   ['kit: the gun executions for every kit', 'const kinds = KIT_EXECUTIONS[kitNow()], bag', 'const kinds = EXECUTIONS, bag'],
   ['kit: the bars of every kind at random', 'shape: EXEC_LOOK[exec.kind].bars ?? exec.shape', 'shape: exec.shape'],
   ['kit: the punch for the shoulder only', 'if (EXEC_LOOK[exec.kind].punch && !reduced())', "if (exec.kind === 'shoulder' && !reduced())"],
@@ -282,7 +314,7 @@ const MUTANTS = [
   ['cast: anyone', "const cast = event.e === 'cast' && event.s === self &&", "const cast = event.e === 'cast' &&"],
   ['cast: any event of the hero', "const cast = event.e === 'cast' && event.s === self &&", 'const cast = event.s === self &&'],
   ['shot: in any mode', '    if (!engage(other, tick)) return;', '    engage(other, tick);'],
-  ['engage: in any mode', '    if (!fast) return false;\n    if (hop) {', '    if (hop) {'],
+  ['engage: in any mode', '    if (!fast) return false;\n    if (hop && blade()) {', '    if (hop && blade()) {'],
   // frame
   ['frame: a long gap is one long step', 'const dt = clamp((tick - lastTick) / 1000, 0, 0.1);', 'const dt = (tick - lastTick) / 1000;'],
   ['frame: runs while off', 'if (!on || !h) return;', 'if (!h) return;'],

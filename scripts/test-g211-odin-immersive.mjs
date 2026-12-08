@@ -5,5 +5,6 @@ import * as director from '../ops/ro-stack/dashboard/odin-immersive.mjs';
 import { RULES } from './lib/odin-immersive-rules.mjs';
 import { COMBO_RULES } from './lib/odin-immersive-combo-rules.mjs';
 import { KIT_RULES } from './lib/odin-immersive-kit-rules.mjs';
+import { MELEE_RULES } from './lib/odin-immersive-melee-rules.mjs';
 
-for (const [name, rule] of [...RULES, ...COMBO_RULES, ...KIT_RULES]) void test(name, () => rule(director));
+for (const [name, rule] of [...RULES, ...COMBO_RULES, ...KIT_RULES, ...MELEE_RULES]) void test(name, () => rule(director));

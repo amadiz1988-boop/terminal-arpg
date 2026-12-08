@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>液態玻璃動態 示範（G8L-211）</title>
+    <!-- G8L-211 glass motion batch 2: the components whose game screens do not exist yet (achievements, card collection / gacha cards, quick
+         actions, furnace, first clear, download bar) plus a copy of each in-game one, all from the one shared module. No game logic here. -->
+    <link rel="stylesheet" href="/glass-motion.css" />
+    <link rel="stylesheet" href="/glass-motion-demo.css" />
+    <script src="/glass-motion.js" defer></script>
+    <script src="/glass-motion-demo.js" defer></script>
+  </head>
+  <body>
+    <main class="gmd">
+      <h1>液態玻璃動態 示範</h1>
+      <section id="d7"><h2>7 獎盃爆出 ＋ 11 動態島通知</h2>
+        <button type="button" data-act="level">升級通知</button> <button type="button" data-act="queue">連續 4 則</button></section>
+      <section id="d8"><h2>8 成就徽章亮起</h2>
+        <div class="gmd-row"><span class="gm-badge">★</span><span class="gm-badge">⚔</span><span class="gm-badge">❀</span><span class="gm-badge">♛</span></div>
+        <button type="button" data-act="badges">解鎖</button></section>
+      <section id="d9"><h2>9 數字滾輪</h2>
+        <p class="gmd-num">Zeny <b id="dZeny" data-gm-flow>12,500</b>　HP <b id="dHp" data-gm-flow data-gm-hp>100%</b></p>
+        <button type="button" data-act="zeny">Zeny 變動</button> <button type="button" data-act="hp">HP 掉到 12%</button> <button type="button" data-act="hpfull">HP 回滿</button></section>
+      <section id="d10"><h2>10 旋轉金幣</h2>
+        <div class="town-service-scene shop-scene" data-state="READY"><div class="town-service-foot"><span>持有 12,500 Zeny</span><button type="button" data-act="buy">購買</button></div></div></section>
+      <section id="d12"><h2>12 長按確認</h2><button type="button" class="gm-hold" id="dHold"><span>按住 2 秒 轉蛋</span></button></section>
+      <section id="d13"><h2>13 升級鈕閃光</h2><div class="forge-actions"><button type="button" class="refine-button gmd-refine" data-state="normal">精煉</button></div></section>
+      <section id="d14"><h2>14 有生命的進度條</h2>
+        <div class="gmd-bar"><i data-gm-bar="ember" style="width: 70%"></i></div><div class="gmd-bar"><i data-gm-bar="electric" style="width: 55%"></i></div>
+        <div class="gmd-bar"><i data-gm-bar="glow" style="width: 40%"></i></div><div class="gmd-bar"><i data-gm-bar="pixel" style="width: 20%"></i></div>
+        <button type="button" data-act="bars">變動</button></section>
+      <section id="d15"><h2>15 全像卡片（拖曳傾斜）</h2>
+        <div class="gmd-row gmd-cards"><div class="gmd-card" data-gm-holo>銀</div><div class="gmd-card" data-gm-holo="rainbow">彩虹</div><div class="gmd-card" data-gm-holo="glitter">閃粉</div>
+          <div class="gmd-card" data-gm-holo="pearl">珍珠</div><div class="gmd-card" data-gm-holo="oil">油膜</div></div></section>
+      <section id="d16"><h2>16 螢幕邊緣光</h2><button type="button" class="odin-fs-immersive" aria-pressed="false" data-act="immersive">沉浸模式</button></section>
+      <section id="d17"><h2>17 浮動按鈕展開</h2>
+        <div class="gm-fab"><div class="gm-fab-veil"></div>
+          <button type="button" class="gm-fab-item" style="--i: 2"><i>✦</i>傳送</button><button type="button" class="gm-fab-item" style="--i: 1"><i>❦</i>回世界樹</button>
+          <button type="button" class="gm-fab-item" style="--i: 0"><i>✚</i>補給</button>
+          <button type="button" class="gm-fab-key" aria-expanded="false" aria-label="快捷動作"><span>+</span></button></div></section>
+      <section id="d18"><h2>18 化成灰（丟入熔爐）</h2><div class="gmd-burn" id="dBurn"><b>破舊的短劍</b><small>+0 ・ 卡槽 0</small></div><button type="button" data-act="dust">丟入熔爐</button></section>
+      <section id="d19"><h2>19 液體淹滿（首次通關）</h2><button type="button" data-act="flood">首次通關</button></section>
+    </main>
+  </body>
+</html>

@@ -258,6 +258,286 @@
 @keyframes gm-gust { 0% { opacity: 0; background-position: 100% 0; } 25% { opacity: 1; } 100% { opacity: 0; background-position: 0 0; } }
 @keyframes gm-fall { 0% { opacity: 0; background-position: 0 -30px; } 25% { opacity: 1; } 100% { opacity: 0; background-position: 6px 40px; } }
 
+/* ===== Batch 2 (prompts 7-19). The script half is glass-motion.js (marked elements, one-shot moments); nothing here loops at rest either. ===== */
+
+/* 9 數字滾輪 → Zeny, HP / SP %, EXP %, 轉蛋代幣, 狀態頁 Zeny (index.html data-gm-flow). Each digit span keeps its own glyph (textContent stays the
+ * value) but paints it transparent; its ::before is the 0-9 wheel, moved to the digit. Empty alt text (content: ... / "") keeps the wheel out of
+ * the accessible name; the first content line is the fallback for browsers without alt text (they still see the wheel). */
+.gm-flow > .gm-digit {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1lh; /* the digit's own width (no tabular figures: the chip keeps its width) and one line */
+  vertical-align: top;
+  -webkit-text-fill-color: transparent;
+  text-align: center;
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); /* the wheel fades out top and bottom */
+  interpolate-size: allow-keywords;
+  transition: width 400ms var(--gm-morph);
+}
+.gm-flow > .gm-digit::before {
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9' / '';
+  position: absolute;
+  inset: 0 -0.5em auto; /* wider than a narrow digit (1) so a passing 8 is not cut; the span's overflow clips it back */
+  white-space: pre;
+  -webkit-text-fill-color: currentColor;
+  transform: translateY(calc(var(--d) * -10%));
+  transition: transform 900ms cubic-bezier(0.2, 1.2, 0.3, 1);
+}
+[data-gm-flow][data-gm-text]::after { content: attr(data-gm-text); position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* what screen readers read */
+.gm-flow { display: inline; white-space: pre; }
+.gm-flow > .gm-sym { display: inline-block; transition: opacity 300ms ease, transform 300ms ease; }
+@starting-style {
+  .gm-flow > .gm-digit::before { transform: translateY(calc(var(--d0, var(--d)) * -10%)); } /* from the digit that stood here */
+  .gm-flow > .gm-digit.gm-grow { width: 0; }
+  .gm-flow > .gm-sym.gm-grow { opacity: 0; transform: translateY(4px); }
+}
+
+/* 14 有生命的進度條 → HP (Ember), SP (Electric), EXP (Glow): top bar and the 基本訊息 page (index.html data-gm-bar). A new width springs there
+ * (the prompt's spring; 3 morph spring here) and the leading edge's texture plays once (glass-motion.js swaps data-gm-live a / b on each new
+ * value). The 下載 (Pixel) texture is the demo page's: the game shows no download bar. */
+[data-gm-bar] { position: relative; transition: width 600ms var(--gm-morph) !important; }
+[data-gm-bar]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-gm-bar='ember']::after { background: radial-gradient(circle at 70% 60%, #fff3b0 0 1px, transparent 1.5px) 0 0 / 5px 5px, radial-gradient(circle at 100% 50%, #ffb347, #ff5a1f 60%, transparent 75%); }
+[data-gm-bar='electric']::after { background: repeating-linear-gradient(115deg, transparent 0 3px, #e8f6ff 3px 4px, transparent 4px 7px) 0 0 / 14px 100%, radial-gradient(circle at 100% 50%, #9fd8ff, transparent 75%); }
+[data-gm-bar='glow']::after { background: radial-gradient(circle at 100% 50%, #fff, rgb(255 150 230 / 85%) 40%, rgb(170 120 255 / 50%) 65%, transparent 80%); }
+[data-gm-bar='pixel']::after { background: conic-gradient(#fff 25%, transparent 0 50%, #fff 0 75%, transparent 0) 0 0 / 4px 4px; }
+[data-gm-bar][data-gm-live='a']::after { animation: gm-live-a 1400ms ease-out 1; }
+[data-gm-bar][data-gm-live='b']::after { animation: gm-live-b 1400ms ease-out 1; }
+@keyframes gm-live-a { 0% { opacity: 0; background-position: 0 0, 0 0; } 15% { opacity: 1; } 100% { opacity: 0; background-position: 0 -10px, 0 0; } }
+@keyframes gm-live-b { 0% { opacity: 0; background-position: 0 0, 0 0; } 15% { opacity: 1; } 100% { opacity: 0; background-position: 0 -10px, 0 0; } }
+
+/* Batch 2 springs (same sampling as above; test-g211-glass-motion.mjs recomputes them):
+ *   --gm-trophy  stiffness 320 damping 14 (7 trophy)          900 ms, peak 1.26 (0.6 -> 1 overshoots to about 1.1)
+ *   --gm-island  response 0.45 dampingFraction 0.7 (11 toast)  600 ms, peak 1.046
+ *   --gm-fab     stiffness 400 damping 22 (17 action button)   520 ms, peak 1.125 */
+:root { --gm-trophy: var(--gm-badge); --gm-island: var(--gm-morph); --gm-fab: var(--gm-badge); }
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --gm-trophy: linear(0, 0.088, 0.301, 0.567, 0.827, 1.038, 1.181, 1.252, 1.26, 1.222, 1.159, 1.088, 1.023, 0.974, 0.943, 0.931, 0.934, 0.947,
+      0.965, 0.983, 0.999, 1.01, 1.017, 1.018, 1.016, 1.012, 1.007, 1.003, 0.999, 0.997, 0.995, 0.995, 0.996, 0.997, 0.999, 1, 1);
+    --gm-island: linear(0, 0.052, 0.174, 0.327, 0.486, 0.632, 0.757, 0.857, 0.932, 0.984, 1.018, 1.037, 1.045, 1.046, 1.042, 1.035, 1.028,
+      1.021, 1.014, 1.009, 1.005, 1.002, 1, 0.999, 1);
+    --gm-fab: linear(0, 0.069, 0.232, 0.435, 0.638, 0.815, 0.953, 1.047, 1.102, 1.125, 1.123, 1.106, 1.082, 1.056, 1.032, 1.012, 0.998, 0.989,
+      0.985, 0.984, 0.986, 0.988, 0.992, 0.995, 0.998, 1, 1);
+  }
+}
+
+/* 11 動態島通知 → 升級 notice (glass-motion.js island(), called where app.js already plays the level-up sound) and 已抵達 (#worldMapArrivalToast,
+ * app.js showWorldMapArrival, which keeps its place and 3 s). The capsule grows out of a 44 px pill to 300 x 44 (clip, island spring) out of a
+ * 6 px blur; the content fades in once the shape is there; 2 s later it folds back. One at a time: the script queues the rest (bounded). */
+.gm-island {
+  position: fixed;
+  z-index: 1400;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 24px));
+  height: 44px;
+  margin-left: calc(min(300px, calc(100vw - 24px)) / -2);
+  padding: 0 14px 0 6px;
+  border-radius: 22px;
+  background: #0b0d12;
+  color: #f2f4f8;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  font: 600 13px/1.2 var(--glass-font, system-ui, sans-serif);
+  pointer-events: none;
+  animation: gm-island-in 600ms var(--gm-island) both;
+}
+.gm-island > * { animation: gm-fade-in 220ms ease-out 260ms both; }
+.gm-island-title { color: var(--gm-island-tone, #ffd36b); white-space: nowrap; }
+.gm-island-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-island.gm-out { animation: gm-island-out 320ms ease-in both; }
+.gm-island.gm-out > * { animation: gm-fade-out 120ms ease-in both; }
+@keyframes gm-island-in { from { clip-path: inset(0 calc(50% - 22px) round 22px); filter: blur(6px); } to { clip-path: inset(0 0 round 22px); filter: blur(0); } }
+@keyframes gm-island-out { from { clip-path: inset(0 0 round 22px); } to { clip-path: inset(0 calc(50% - 22px) round 22px); opacity: 0; } }
+@keyframes gm-fade-in { from { opacity: 0; } }
+@keyframes gm-fade-out { to { opacity: 0; } }
+#worldMapArrivalToast:not(.hidden) { animation: gm-island-in 600ms var(--gm-island) both; }
+
+/* 7 獎盃爆出 → inside the 升級 island (its icon). A dark silhouette pops 0.6 -> 1 with the trophy spring and lights gold, 20 confetti bits fly
+ * out, gold rays turn behind it (20 s a turn, 40 %), and it bobs 3 px while the island stays (three bobs, then still). */
+.gm-trophy { position: relative; display: grid; flex: none; place-items: center; width: 32px; height: 32px; }
+.gm-trophy > svg { position: relative; z-index: 1; width: 24px; height: 24px; color: #ffcf4a; filter: drop-shadow(0 0 4px rgb(255 200 60 / 70%));
+  animation: gm-trophy-pop 900ms var(--gm-trophy) both, gm-trophy-lit 500ms ease-out both, gm-bob 1000ms ease-in-out 900ms 2 alternate; }
+.gm-trophy::before { content: ''; position: absolute; inset: -10px; border-radius: 50%; opacity: 0.4;
+  background: repeating-conic-gradient(rgb(255 210 90 / 90%) 0 8deg, transparent 8deg 30deg); mask-image: radial-gradient(circle, #000 30%, transparent 70%);
+  animation: gm-rays 20s linear 1 both, gm-fade-out 600ms ease-in 2300ms both; }
+.gm-confetti { position: absolute; inset: 50% auto auto 50%; z-index: 2; width: 0; height: 0; }
+.gm-confetti > i { position: absolute; width: 4px; height: 7px; border-radius: 1px; background: var(--c); opacity: 0;
+  animation: gm-confetti 900ms cubic-bezier(0.15, 0.7, 0.4, 1) var(--t, 0ms) 1 both; }
+@keyframes gm-trophy-pop { from { transform: scale(0.6); } to { transform: scale(1); } }
+@keyframes gm-trophy-lit { from { color: #1c1c22; filter: none; } }
+@keyframes gm-bob { from { translate: 0 0; } to { translate: 0 -3px; } }
+@keyframes gm-rays { to { rotate: 1turn; } }
+@keyframes gm-confetti { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+
+/* 8 成就徽章亮起 → demo page (no achievements or 圖鑑 in the game yet). The silhouette pulses, a gold ring spreads, the badge pops 0.6 -> 1.12 -> 1
+ * turning upright, sparkles and confetti, one gloss sweep, three bobs; several badges start 120 ms apart (--i). */
+.gm-badge { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: #2a2f3a;
+  background: radial-gradient(circle at 35% 30%, #4b5262, #23272f); }
+.gm-badge.gm-unlock { --t0: calc(var(--i, 0) * 120ms); color: #fff4c8; background: radial-gradient(circle at 35% 30%, #ffe28a, #d79a1c 70%, #9b6a0c);
+  animation: gm-badge-pulse 360ms ease-in-out var(--t0) 1 both, gm-badge-pop 700ms var(--gm-badge) calc(var(--t0) + 360ms) 1 both,
+    gm-bob 1000ms ease-in-out calc(var(--t0) + 1100ms) 2 alternate; transition: color 200ms var(--t0), background 200ms calc(var(--t0) + 360ms); }
+.gm-badge.gm-unlock::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ffd76a; opacity: 0;
+  animation: gm-ring 700ms ease-out calc(var(--t0) + 300ms) 1 both; }
+.gm-badge.gm-unlock::after { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 80%) 50%, transparent 65%) 0 0 / 300% 100%;
+  animation: gm-gloss 800ms ease-in-out calc(var(--t0) + 900ms) 1 both; }
+@keyframes gm-badge-pulse { 50% { transform: scale(0.94); } }
+@keyframes gm-badge-pop { 0% { transform: scale(0.6) rotate(-20deg); } 100% { transform: none; } }
+@keyframes gm-ring { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes gm-gloss { 0% { opacity: 1; background-position: 100% 0; } 100% { opacity: 1; background-position: 0 0; } }
+
+/* 10 旋轉金幣 → 商店 持有 Zeny (merchant-frozen-ui.mjs:19 wallet span). A metal coin turns on its vertical axis: two turns as the shop opens; while
+ * a trade is in flight it spins fast (40 turns at most, 12 s, like the 4 spinner); CONFIRMED: it slows, lands face on and flashes. Never at rest. */
+.shop-scene .town-service-foot > span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff6c2 0 12%, #ffd34d 30%, #d89a12 62%, #9a6406 100%);
+  box-shadow: inset 0 0 0 1.5px #b87b0a, inset 0 0 0 3px rgb(255 233 150 / 70%);
+  animation: gm-coin-turn 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) 1 both;
+}
+:is([data-state='SUBMITTING'], [data-state='WAITING_CONFIRMATION'], [data-state='CHECKING']).shop-scene .town-service-foot > span:first-child::before { animation: gm-coin-turn 300ms linear 40; }
+[data-state='CONFIRMED'].shop-scene .town-service-foot > span:first-child::before { animation: gm-coin-land 900ms cubic-bezier(0.1, 0.6, 0.3, 1) 1 both, gm-coin-flash 500ms ease-out 900ms 1; }
+@keyframes gm-coin-turn { from { transform: perspective(60px) rotateY(0); } to { transform: perspective(60px) rotateY(720deg); } }
+@keyframes gm-coin-land { from { transform: perspective(60px) rotateY(0); } to { transform: perspective(60px) rotateY(1080deg); } }
+@keyframes gm-coin-flash { 30% { box-shadow: inset 0 0 0 1.5px #b87b0a, inset 0 0 0 3px #fff, 0 0 10px 3px rgb(255 230 120 / 90%); } }
+
+/* 13 升級鈕閃光 → 精煉 key while it can refine (refine-frozen-ui.mjs:132 data-state normal). Every 8 s a slanted light crosses it and it swells a
+ * touch; five times per opening, then still. Paused while it is touched or focused; pressed (data-state press) it sinks to 0.96. */
+.forge-actions .refine-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 38%, rgb(255 250 225 / 75%) 50%, transparent 62%) 0 0 / 300% 100% no-repeat;
+  background-position: 100% 0;
+  opacity: 0;
+}
+.forge-actions .refine-button[data-state='normal']:not(:disabled) { animation: gm-glint-key 8000ms ease-in-out 1500ms 5; }
+.forge-actions .refine-button[data-state='normal']:not(:disabled)::after { animation: gm-glint 8000ms ease-in-out 1500ms 5; }
+.forge-actions .refine-button:is(:hover, :focus-visible), .forge-actions .refine-button:is(:hover, :focus-visible)::after { animation-play-state: paused; }
+.forge-actions .refine-button[data-state='press'] { transform: scale(0.96); transition: transform 120ms ease-out; }
+@keyframes gm-glint { 0% { opacity: 1; background-position: 100% 0; } 12% { opacity: 1; background-position: 0 0; } 12.1%, 100% { opacity: 0; } }
+@keyframes gm-glint-key { 0%, 14%, 100% { transform: none; } 6% { transform: scale(1.04); } }
+
+/* 15 全像卡片 → 卡片合成 result card (card-synthesis-reveal.mjs .csr-show-card) and the demo's gacha cards. A finger drag (or the phone's tilt,
+ * glass-motion.js) leans it up to 15 deg (the rotate property, so the card's own entry transform is untouched); the foil's colours and the glare follow
+ * the angle and a glitter layer sparkles. Material by pool: NORMAL 銀, BOSS 閃粉, MVP 彩虹; an upgraded card 珍珠 (NORMAL) or 油膜 (BOSS). Still unless touched. */
+.csr-show-stage { perspective: 800px; }
+:is(.csr-show-card, [data-gm-holo]) { --gm-px: 50%; --gm-py: 50%; --gm-ang: 0deg; --gm-foil: linear-gradient(115deg, #fff0 20%, #dfe6f0 45%, #fff 50%, #b8c2d0 55%, #fff0 80%);
+  rotate: var(--gm-tilt, 0 0 1 0deg); transition: rotate 500ms var(--gm-jelly); }
+:is(.csr-show-card, [data-gm-holo]).gm-held { transition: rotate 60ms linear; }
+:is(.csr-show-card, [data-gm-holo])::before,
+:is(.csr-show-card, [data-gm-holo])::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; }
+:is(.csr-show-card, [data-gm-holo])::before { background: var(--gm-foil) var(--gm-px) var(--gm-py) / 250% 250%; mix-blend-mode: color-dodge; opacity: 0.55; }
+:is(.csr-show-card, [data-gm-holo])::after { background: radial-gradient(circle at var(--gm-px) var(--gm-py), rgb(255 255 255 / 55%), transparent 45%); mix-blend-mode: overlay; }
+:is(.csr-show[data-pool='MVP'] .csr-show-card, [data-gm-holo='rainbow']) {
+  --gm-foil: linear-gradient(calc(115deg + var(--gm-ang)), #ff5f9e, #ffd36b, #7dff9a, #6bd6ff, #b07bff, #ff5f9e, #ffd36b); }
+:is(.csr-show[data-pool='BOSS'] .csr-show-card, [data-gm-holo='glitter']) {
+  --gm-foil: radial-gradient(circle, #fff 0 0.6px, #fff0 1px) 0 0 / 7px 7px, radial-gradient(circle, #ffe9a8 0 0.6px, #fff0 1px) 3px 4px / 9px 9px,
+    linear-gradient(115deg, #fff0 25%, #ffd76a 50%, #fff0 75%); }
+:is(.csr-show[data-pool='NORMAL'] .csr-show-stage:has(.csr-show-badge) .csr-show-card, [data-gm-holo='pearl']) {
+  --gm-foil: linear-gradient(calc(115deg + var(--gm-ang)), #fff0 15%, #fdf1f5 35%, #e6f3ff 50%, #f4eaff 65%, #fff0 85%); }
+:is(.csr-show[data-pool='BOSS'] .csr-show-stage:has(.csr-show-badge) .csr-show-card, [data-gm-holo='oil']) {
+  --gm-foil: repeating-linear-gradient(calc(115deg + var(--gm-ang)), #3cf8 0 6%, #c3f8 9%, #fc38 13%, #3f98 17%, #3cf8 20%); }
+:is(.csr-show[data-pool='BOSS'] .csr-show-card, [data-gm-holo='glitter'])::before { background-size: 7px 7px, 9px 9px, 250% 250%; }
+
+/* 16 螢幕邊緣光 → 沉浸模式 on (Aurora: pink / violet / blue) and HP under 30 % (Sunset: orange / red, brighter the lower it is; the 30 % is the
+ * project's own hpLow, odin-immersive.mjs:94; glass-motion.js writes data-gm-hp-low and --gm-hp from the top bar's HP). A ring of light round the
+ * screen with a soft inner glow; the colours flow round twice as it appears (8 s), then it holds still. Turning off it shrinks inward. */
+@property --gm-edge-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --gm-c1 { syntax: '<color>'; inherits: false; initial-value: #ff7ad9; }
+@property --gm-c2 { syntax: '<color>'; inherits: false; initial-value: #8b7bff; }
+@property --gm-c3 { syntax: '<color>'; inherits: false; initial-value: #5ec8ff; }
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  padding: 3px;
+  border-radius: 28px;
+  background: conic-gradient(from var(--gm-edge-a), var(--gm-c1), var(--gm-c2), var(--gm-c3), var(--gm-c1));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  box-shadow: inset 0 0 22px var(--gm-c2);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 600ms ease, transform 600ms var(--gm-morph), --gm-c1 600ms, --gm-c2 600ms, --gm-c3 600ms;
+}
+body:has(.odin-fs-immersive[aria-pressed='true'])::after { opacity: 1; transform: none; animation: gm-edge-flow 4000ms linear 2; }
+/* low HP wins over 沉浸 (the :is() lifts it above the rule before) */
+html[data-gm-hp-low] body:is(body, :has(.odin-fs-immersive[aria-pressed='true']))::after {
+  --gm-c1: #ff9a3c; --gm-c2: #ff3d3d; --gm-c3: #ffcf5a;
+  opacity: clamp(0.45, 0.45 + (0.3 - var(--gm-hp, 0.3)) / 0.3 * 0.55, 1);
+  transform: none;
+  animation: gm-edge-flow 4000ms linear 2;
+}
+@keyframes gm-edge-flow { to { --gm-edge-a: 360deg; } }
+
+/* 17 浮動按鈕展開 → demo page (the game has no quick-action button: 補給 is automatic, 回世界樹 and 傳送 live in their own windows). The + turns 45 deg
+ * into x (spring 400 / 22); the screen behind blurs 12 px under a 60 % dark veil; three rows rise y 20 -> 0, scale 0.8 -> 1, 40 ms apart, their icons
+ * turning in; a tap outside or on x folds them back in reverse. glass-motion.js fab() only flips aria-expanded. */
+.gm-fab { position: relative; display: grid; justify-items: end; gap: 10px; }
+.gm-fab-key { position: relative; z-index: 901; width: 56px; height: 56px; border: 0; border-radius: 50%; background: #f4f6fb; color: #111; font-size: 30px; line-height: 1; box-shadow: 0 6px 18px rgb(0 0 0 / 35%); }
+.gm-fab-key > span { display: inline-block; transition: rotate 520ms var(--gm-fab); }
+.gm-fab-key[aria-expanded='true'] > span { rotate: 45deg; }
+.gm-fab-veil { position: fixed; inset: 0; z-index: 900; background: rgb(8 10 16 / 60%); backdrop-filter: blur(12px); opacity: 0; pointer-events: none; transition: opacity 260ms ease; }
+.gm-fab:has(> .gm-fab-key[aria-expanded='true']) > .gm-fab-veil { opacity: 1; pointer-events: auto; }
+.gm-fab-item { position: relative; z-index: 901; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border: 0; border-radius: 22px; background: #f4f6fb; color: #111;
+  font: 600 14px var(--glass-font, system-ui, sans-serif); opacity: 0; transform: translateY(20px) scale(0.8); visibility: hidden; pointer-events: none;
+  transition: opacity 200ms ease, transform 520ms var(--gm-fab), visibility 0s 520ms; transition-delay: calc((2 - var(--i)) * 40ms); }
+.gm-fab-item > i { font-style: normal; display: inline-block; rotate: -90deg; transition: rotate 520ms var(--gm-fab); transition-delay: inherit; }
+.gm-fab:has(> .gm-fab-key[aria-expanded='true']) > .gm-fab-item { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: opacity 200ms ease, transform 520ms var(--gm-fab), visibility 0s;
+  transition-delay: calc(var(--i) * 40ms); }
+.gm-fab:has(> .gm-fab-key[aria-expanded='true']) > .gm-fab-item > i { rotate: 0deg; }
+
+/* 12 長按確認 (demo; see REPORT why the game's confirm keys stay a tap), 18 化成灰, 19 液體淹滿: canvases and overlays built by glass-motion.js. */
+.gm-hold { position: relative; overflow: hidden; width: 240px; height: 52px; border: 0; border-radius: 26px; background: #1a1d24; color: #fff;
+  font: 600 15px var(--glass-font, system-ui, sans-serif); touch-action: none; user-select: none; -webkit-user-select: none; }
+.gm-hold > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.gm-hold > span { position: relative; }
+.gm-hold.gm-done { animation: gm-hold-done 420ms var(--gm-badge) 1; background: #2fd8a4; color: #062a1e; }
+@keyframes gm-hold-done { 0% { transform: scale(1); box-shadow: 0 0 0 0 #fff; } 30% { transform: scale(1.04); box-shadow: 0 0 24px 6px #fff; } 100% { transform: scale(1); } }
+.gm-overlay-canvas { position: fixed; inset: 0; z-index: 2147483001; width: 100%; height: 100%; pointer-events: none; }
+.gm-flood { position: fixed; inset: 0; z-index: 2147483002; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.gm-flood-water { position: absolute; inset: 0; background: linear-gradient(#5fe3ff, #2a6dff); animation: gm-flood-rise 800ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+.gm-flood-water::before { content: ''; position: absolute; left: -50%; right: -50%; top: -18px; height: 20px; /* the wave crest */
+  background: radial-gradient(14px 12px at 50% 100%, #5fe3ff 98%, #5fe3ff00) 0 0 / 40px 20px repeat-x; animation: gm-crest 800ms linear both; }
+.gm-flood-water::after { content: ''; position: absolute; inset: -20px 0 0; background: #07080c; opacity: 0; animation: gm-black 400ms ease-in 800ms both; }
+@keyframes gm-black { to { opacity: 1; } }
+@keyframes gm-flood-rise { from { transform: translateY(105%); } }
+@keyframes gm-crest { to { transform: translateX(40px); } }
+.gm-flood-title { position: relative; z-index: 2; color: #fff; font: 800 30px var(--glass-font, system-ui, sans-serif); letter-spacing: 0.06em; text-shadow: 0 0 18px rgb(120 220 255 / 70%);
+  animation: gm-trophy-pop 900ms var(--gm-trophy) 900ms both, gm-fade-in 200ms ease-out 900ms both; }
+.gm-flood-ribbon { position: absolute; top: 18%; left: -10%; width: 120%; height: 40px; z-index: 1; opacity: 0.85; animation: gm-ribbon 1600ms ease-in-out 900ms both; }
+.gm-flood-ribbon.gm-b { top: auto; bottom: 18%; animation-direction: reverse; }
+.gm-flood-icon { position: absolute; z-index: 1; width: 26px; height: 26px; opacity: 0; animation: gm-drift 2400ms ease-in-out var(--t) both; }
+.gm-flood.gm-out { animation: gm-fade-out 500ms ease-in both; }
+@keyframes gm-ribbon { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+@keyframes gm-drift { 0% { opacity: 0; transform: translateY(14px) rotate(-10deg); } 30%, 70% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-26px) rotate(12deg); } }
+
 /* Reduced motion: the prompts' fallback, a cross-fade. Every transform and animation goes; colours, glows and opacity changes stay. */
 @media (prefers-reduced-motion: reduce) {
   #game .hunt-toolbar .hunt-action, #game .hunt-toolbar .hunt-action::after, .odin-eye-toggle :is(.odin-eye-rune, .odin-eye-label, .odin-eye-dot),
@@ -269,4 +549,19 @@
   }
   #topBar :is(.top-bar-menu, .top-bar-sheet) { transition: opacity 180ms ease, display 180ms allow-discrete; }
   .odin-eye-toggle .odin-eye-label { width: auto; }
+  /* batch 2 */
+  .gm-flow > :is(.gm-digit, .gm-sym), [data-gm-bar], [data-gm-bar]::after, .gm-island, .gm-island > *,
+  #worldMapArrivalToast, .gm-trophy > svg, .gm-trophy::before, .gm-badge, .gm-badge::before, .gm-badge::after, .shop-scene .town-service-foot > span:first-child::before,
+  .forge-actions .refine-button, .forge-actions .refine-button::after, :is(.csr-show-card, [data-gm-holo]), body::after, .gm-fab-key > span, .gm-fab-item, .gm-fab-item > i,
+  .gm-hold, .gm-flood *, .gm-flood-water::before, .gm-flood-water::after {
+    animation: none !important;
+    transition-property: opacity, background-color, color, visibility !important;
+    transform: none !important;
+    rotate: none !important;
+    translate: none !important;
+  }
+  .gm-confetti, .gm-badge.gm-unlock::before, .gm-badge.gm-unlock::after, .gm-flood-ribbon, .gm-flood-icon, .gm-flood-water::before { display: none; }
+  .gm-flood-water::after { opacity: 1; }
+  .gm-flow > .gm-digit { -webkit-text-fill-color: currentColor; mask-image: none; } /* the plain digit, no wheel */
+  .gm-flow > .gm-digit::before { display: none; }
 }
