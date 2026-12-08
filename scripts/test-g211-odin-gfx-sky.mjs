@@ -1,0 +1,133 @@
+// G8L-211 畫面增強 R6（第二段）：日夜、天氣、火把／夜燈、風擺頂點表、場景清單的純規則。
+// - 太陽：台北日出日落和外部天文表對照（sunrisesunset.io／中央氣象署同日數字，差 ≤5 分鐘）。
+// - 天氣：每段 20～60 分鐘、相鄰段不同、晴天最多、室內沒有天氣、同一時刻同一張圖結果固定（大家看到同一個天氣）。
+// - 夜晚亮度下限的源頭：夜裡天氣遮光被拉回（使用者 12/08 夜晚 ≥ 正午 65%）。
+// - 伺服器時刻優先於裝置時鐘（app.js state SSE full 的 ts）。
+// - 點光源上限、頂點表只標有分類的貼圖、場景分類用原廠 RSM 韓文名。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { SEGMENT, WEATHER, boundary, climateOf, environment, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GFX, pickLights, lightAt, vertexTable, torchAmount } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { classOf, sceneOf, townStyle } from './bake-odin-gfx-scene.mjs';
+import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
+import animFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
+
+const tw = (date, hm) => Date.parse(`${date}T${hm}:00+08:00`);
+const hm = ms => new Date(ms + 8 * 3600e3).toISOString().slice(11, 16);
+const minutes = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
+const keepsOriginal = (before, after, replaced = []) => { const out = new Set(lines(after)); for (const l of lines(before)) if (!replaced.includes(l)) assert.ok(out.has(l), `original line kept: ${l}`); };
+
+void test('sky: 台北日出日落對照天文表（差 ≤5 分鐘）', () => {
+  // 對照值：sunrisesunset.io Taipei（2026 同日）
+  for (const [date, rise, set] of [['2026-12-22', '06:33', '17:07'], ['2026-06-21', '05:05', '18:46'], ['2026-03-20', '05:59', '18:06'], ['2026-11-30', '06:20', '17:04']]) {
+    const t = sunTimes(tw(date, '12:00'));
+    assert.ok(Math.abs(minutes(hm(t.sunrise)) - minutes(rise)) <= 5, `${date} sunrise ${hm(t.sunrise)} vs ${rise}`);
+    assert.ok(Math.abs(minutes(hm(t.sunset)) - minutes(set)) <= 5, `${date} sunset ${hm(t.sunset)} vs ${set}`);
+  }
+});
+
+void test('sky: 時段 — 正午不變色（全 1）、夜晚 night=1 偏藍、晨昏偏暖', () => {
+  const noon = timeOfDay(60), night = timeOfDay(-30), dusk = timeOfDay(1);
+  for (const k of ['sun', 'sky', 'tint', 'sprite']) assert.deepEqual(noon[k], [1, 1, 1], k);
+  assert.equal(noon.night, 0); assert.equal(night.night, 1);
+  assert.ok(night.sun[2] > night.sun[0] && night.sky[2] > night.sky[0], 'moonlight is blue');
+  assert.ok(dusk.sun[0] > dusk.sun[2], 'dusk is warm');
+});
+
+void test('sky: 天氣段 20～60 分鐘、相鄰段不同、晴天最多、結果固定', () => {
+  const count = {}, k0 = segmentAt(tw('2026-12-01', '00:00'));
+  for (let k = k0; k < k0 + 3000; k++) {
+    const len = (boundary(k + 1) - boundary(k)) / 60e3;
+    assert.ok(len >= 20 && len <= 60, `segment ${k} ${len} min`);
+    const w = weatherOfSegment('prontera', k);
+    assert.notEqual(w, weatherOfSegment('prontera', k + 1), `segments ${k}/${k + 1}`);
+    count[w] = (count[w] ?? 0) + 1;
+  }
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0][0];
+  assert.equal(top, 'clear', JSON.stringify(count));
+  const ms = tw('2026-12-09', '15:10');
+  assert.equal(segmentAt(ms) >= 0 && ms >= boundary(segmentAt(ms)) && ms < boundary(segmentAt(ms) + 1), true);
+  assert.deepEqual(weatherAt('prontera', ms), weatherAt('prontera', ms), 'same server time + map = same weather for everyone');
+  assert.ok(SEGMENT.every - SEGMENT.jitter * 2 >= 20 * 60e3 && SEGMENT.every + SEGMENT.jitter * 2 <= 60 * 60e3);
+});
+
+void test('sky: 室內不下雨、不受日夜影響（正午、無風、乾）；氣候分類', () => {
+  for (const map of ['prt_in', 'prt_church', 'payon_in01', 'prt_maze01']) {
+    const e = environment(map, tw('2026-12-09', '23:30'), 'storm');
+    assert.equal(e.indoor, true, map); assert.equal(e.tod.night, 0); assert.equal(e.weather.rain, 0); assert.equal(e.wind, 0); assert.equal(e.weather.wet, 0);
+  }
+  assert.equal(climateOf('morocc'), 'desert'); assert.equal(climateOf('lutie'), 'snow'); assert.equal(climateOf('prontera'), 'temperate');
+});
+
+void test('sky: 夜裡天氣遮光拉回（雨夜不比晴夜暗太多）；強制天氣走同一條', () => {
+  const night = environment('prontera', tw('2026-12-09', '23:30'), 'rain'), noon = environment('prontera', tw('2026-12-09', '12:00'), 'rain');
+  assert.ok(Math.abs(noon.weather.sunDim - WEATHER.rain.sunDim) < 0.02, 'noon rain keeps its dimming');
+  assert.ok(night.weather.sunDim >= WEATHER.rain.sunDim + (1 - WEATHER.rain.sunDim) * 0.69, `night rain sunDim ${night.weather.sunDim}`);
+  assert.equal(night.weather.kind, 'rain'); assert.equal(night.weather.wet, 1);
+});
+
+void test('sky: 伺服器時刻優先於裝置時鐘；沒收到才回 null', () => {
+  assert.equal(serverNow({ serverMs: 1_000_000, localMs: 500 }, 800), 1_000_300);
+  assert.equal(serverNow(undefined, 800), null);
+  assert.equal(serverNow({ serverMs: NaN, localMs: 0 }, 800), null);
+  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(result === 'full' && Number\.isFinite\(data\.ts\)\) globalThis\.roServerTime = \{ serverMs: data\.ts, localMs: performance\.now\(\) \};/);
+  const gfx = readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8');
+  assert.match(gfx, /const clockMs = \(\) => forcedTime \?\? serverNow\(\) \?\? Date\.now\(\);/);
+});
+
+void test('sky: 亮窗 — 白天 0、入夜 75%、深夜部分熄燈；同一晚種子固定', () => {
+  assert.equal(windowsLit(tw('2026-12-09', '12:00'), 0), 0);
+  assert.equal(windowsLit(tw('2026-12-09', '20:00'), 1), 0.75);
+  assert.ok(windowsLit(tw('2026-12-10', '02:00'), 1) < 0.45);
+  assert.equal(nightSeed(tw('2026-12-09', '19:00')), nightSeed(tw('2026-12-10', '04:00')), 'same night');
+  assert.notEqual(nightSeed(tw('2026-12-09', '19:00')), nightSeed(tw('2026-12-10', '19:00')));
+});
+
+void test('gfx: 點光源 — 主角火把半徑 5～6 格、其他玩家較暗且有上限、總數 ≤ MAX_LIGHTS', () => {
+  assert.ok(GFX.torch.radius >= 5 && GFX.torch.radius <= 6);
+  const others = Array.from({ length: 20 }, (_, i) => ({ x: i, y: 0, z: 0 })), mapLights = Array.from({ length: 40 }, (_, i) => [i, -3, 1, 8, 1, 0.7, 0.4]);
+  const l = pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 1, night: 1, t: 3 });
+  assert.equal(l.length, MAX_LIGHTS);
+  assert.equal(l.filter(x => x[3] === GFX.torch.otherRadius).length, GFX.torch.others);
+  assert.ok(l[1][4] < l[0][4], 'other players dimmer');
+  assert.deepEqual(pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 0, night: 0 }), [], 'noon: none');
+  assert.equal(torchAmount({ indoor: true }), 1);
+  assert.ok(lightAt([[0, 0, 0, 5, 1, 1, 1]], 0, 0, 0) > 0.99 && lightAt([[0, 0, 0, 5, 1, 1, 1]], 6, 0, 0) === 0);
+});
+
+void test('gfx: 頂點表 — 只標場景清單裡的貼圖；高度只給會擺的；其他 0（＝原廠）', () => {
+  const buf = new Float32Array(4 * 9); [0, 1, 2, 3].forEach(i => { buf[i * 9 + 1] = -i; });
+  const infos = [{ filename: 'data\\texture\\tree.bmp', vertOffset: 0, vertCount: 2 }, { filename: 'data/texture/house.bmp', vertOffset: 2, vertCount: 1 }, { filename: 'data\\texture\\rock.bmp', vertOffset: 3, vertCount: 1 }];
+  const { data } = vertexTable(buf, infos, { sway: ['tree.bmp'], building: ['house.bmp'], lamp: [] }, () => 0, 8);
+  assert.deepEqual(Array.from(data.subarray(0, 8)), [0, CLASS.SWAY, 4, CLASS.SWAY, 0, CLASS.BUILDING, 0, 0]);
+});
+
+// CP949 編碼器（Node 只有解碼）：把兩位元組韓文區全部解一次反查
+const CP949 = new Map();
+{ const d = new TextDecoder('euc-kr'); for (let a = 0xb0; a <= 0xc8; a++) for (let b = 0xa1; b <= 0xfe; b++) CP949.set(d.decode(Uint8Array.of(a, b)), String.fromCharCode(a, b)); }
+const rsm = s => [...s].map(c => CP949.get(c) ?? c).join(''); // 和 Legacy readBinaryString 讀到的 latin1 字串一樣
+
+void test('scene: 用原廠 RSM 韓文名分類 — 樹會擺、房屋／石頭／樹墩不擺、燈另外收', () => {
+  assert.equal(classOf(rsm('프론테라\\나무01.rsm')), 'sway');
+  assert.equal(classOf(rsm('프론테라\\민가01.rsm')), 'building');
+  assert.equal(classOf(rsm('필드\\바위01.rsm')), 'other');
+  assert.equal(classOf(rsm('필드\\나무등걸.rsm')), 'other', 'tree stump does not sway');
+  assert.equal(classOf(rsm('프론테라\\가로등.rsm')), 'lamp');
+  const raw = { rsm: { [rsm('a\\나무.rsm')]: { tex: ['leaf.bmp', 'wall.bmp'] }, [rsm('a\\민가.rsm')]: { tex: ['wall.bmp'] }, [rsm('a\\가로등.rsm')]: { tex: ['lamp.bmp'], box: { min: [0, -10, 0], max: [0, 0, 0] } } },
+    inst: [{ f: rsm('a\\가로등.rsm'), x: 10, y: 0, z: 20, s: [1, 1, 1] }], lights: [] };
+  const s = sceneOf('prontera', raw);
+  assert.deepEqual(s.sway, ['leaf.bmp']); assert.deepEqual(s.building, ['wall.bmp'], 'shared with a house = does not sway'); assert.deepEqual(s.lamp, ['lamp.bmp']);
+  assert.deepEqual(s.lights[0].slice(0, 4), [10, -3.5, 20, 8], 'lamp light at most 3.5 above ground');
+  assert.equal(townStyle('payon'), 'lantern'); assert.equal(townStyle('prontera'), 'default');
+});
+
+void test('glsl: 模型頂點／前景動畫模型注入 — 原文全留', () => {
+  const pos = 'gl_Position     = uProjectionMat * uModelViewMat * vec4( aPosition, 1.0);', vs = injectModelsVs(modelsVs); assert.ok(vs); keepsOriginal(modelsVs, vs, [pos]);
+  assert.ok(vs.includes('vec4( g211Sway(aPosition), 1.0);'), 'only the position goes through sway');
+  assert.match(vs, /if \(uG211VtxOn < 0\.5\) return p;|uG211VtxOn/, 'off switch');
+  const a = injectAnimated(animFs); assert.ok(a); keepsOriginal(animFs, a);
+});

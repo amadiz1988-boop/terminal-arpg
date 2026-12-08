@@ -1,10 +1,15 @@
 // G8L-211 畫面增強：把 odin-gfx.mjs 接到 Legacy 的真物件上（瀏覽器專用：vendor 樹在載入時就碰 DOM）。odin-rbl-stage.mjs boot 在 Renderer.init 之後、
 // 第一次載圖之前呼叫，地面／模型／精靈的著色器第一次編譯時就是注入版。
+// R6 伺服器時刻：app.js 收到 state SSE 的 full（ts＝伺服器 Date.now()，state-sse-helpers.mjs:322）時記在 globalThis.roServerTime＝{ serverMs, localMs }。
+import { serverNow } from './odin-gfx-sky.mjs';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
 import Ground from './vendor/rbl/Renderer/Map/Ground.js';
 import groundVs from './vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from './vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from './vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
+import modelsVs from './vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
+import Models from './vendor/rbl/Renderer/Map/Models.js';
+import animFs from './vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
 import spriteFs from './vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
@@ -20,7 +25,7 @@ import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { installGfx } from './odin-gfx.mjs';
 
 export function installStageGfx(gl, enabled) {
-  return installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer,
-    sources: { groundVs, groundFs, modelsFs: OccluderFade.injectShader(modelsFs), spriteFs }, enabled, hero: () => Session.Entity,
+  return installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models,
+    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, hero: () => Session.Entity, serverNow,
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
 }

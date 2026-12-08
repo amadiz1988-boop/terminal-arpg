@@ -21,11 +21,11 @@ const keepsOriginal = (before, after, replaced = []) => {
   for (const l of lines(before)) if (!replaced.includes(l)) assert.ok(out.has(l), `original line kept: ${l}`);
 };
 
-void test('odin-gfx: parts — A／D 跟著開關；新影子到第 2 級；C 只在第 1 級；關掉全關', () => {
-  assert.deepEqual(parts(true, LEVEL.FULL), { bake: true, cloud: true, grade: true, newShadow: true, light: true });
-  assert.deepEqual(parts(true, LEVEL.NO_LIGHT), { bake: true, cloud: true, grade: true, newShadow: true, light: false });
-  assert.deepEqual(parts(true, LEVEL.LEGACY_SHADOW), { bake: true, cloud: true, grade: true, newShadow: false, light: false });
-  for (const level of Object.values(LEVEL)) assert.deepEqual(Object.values(parts(false, level)), [false, false, false, false, false]);
+void test('odin-gfx: parts — A／D 跟著開關；新影子到第 2 級；C 只在第 1 級；關掉全關（R6：日夜天氣 sky 跟 A／D、風粒子亮窗 wind 跟新影子、點光源 lamps 跟 C）', () => {
+  assert.deepEqual(parts(true, LEVEL.FULL), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: true, lamps: true });
+  assert.deepEqual(parts(true, LEVEL.NO_LIGHT), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: false, lamps: false });
+  assert.deepEqual(parts(true, LEVEL.LEGACY_SHADOW), { bake: true, cloud: true, grade: true, sky: true, newShadow: false, wind: false, light: false, lamps: false });
+  for (const level of Object.values(LEVEL)) assert.deepEqual(Object.values(parts(false, level)), Array(8).fill(false));
 });
 
 void test('odin-gfx: castsShadow 不會比原廠圓影（EntityRender.js 原文條件）多畫', () => {
@@ -104,7 +104,7 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
   keepsOriginal(groundFs, g.fs, ['textureSample.rgb *= lightmap.a;']);
   assert.match(g.fs, /textureSample\.rgb \*= g211Shade\(lightmap\.a\);/);
   assert.match(g.fs, /vec3 g211Shade\(float a\) \{\n\s*if \(uG211On < 0\.5\) return vec3\(a\);/, 'off = Legacy lightmap.a');
-  assert.match(g.fs, /if \(uG211Grade <= 0\.0\) return c;/, 'grade off = original colour');
+  assert.match(g.fs, /if \(uG211Grade <= 0\.0\) return c \* \(vec3\(1\.0\) \+ uG211TintD\);/, 'grade off = original colour (R6: times 1 + tint delta, uniform default 0)');
   const occluded = modelsFs.includes('// #include OccluderFade.glsl') ? modelsFs.replace('// #include OccluderFade.glsl', vendor('Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js')) : modelsFs;
   for (const fs of [modelsFs, occluded]) { const m = injectModels(fs); assert.ok(m); keepsOriginal(fs, m); }
   const s = injectSpriteBatch(spriteFs);
@@ -348,7 +348,7 @@ void test('odin-gfx R5: 烘焙圖背景解碼（createImageBitmap，縮圖也由
 });
 
 void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原廠（A／D 也關、原廠圓影、ground 走原式、不載也不留烘焙圖）；不回升', async () => {
-  assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), [false, false, false, false, false]);
+  assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];
   const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
   globalThis.createImageBitmap = async () => ({ close() {} });
@@ -365,7 +365,7 @@ void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原�
     assert.equal(r.gfx.diagnostics().bake, null, 'bake texture released');
     assert.equal(deleted.length, 1);
     assert.equal(r.Entity.prototype.hideShadow, false, 'Legacy round shadow back');
-    assert.deepEqual(Object.values(r.gfx.diagnostics().parts), [false, false, false, false, false]);
+    assert.deepEqual(Object.values(r.gfx.diagnostics().parts), Array(8).fill(false));
     for (let i = 0; i < 400; i++) r.frame(16.7);
     assert.equal(r.gfx.level(), LEVEL.LEGACY, 'never steps back up');
     const n = asked.length; r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));

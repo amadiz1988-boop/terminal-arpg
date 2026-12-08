@@ -5534,6 +5534,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (!data) return;
         result = stateDeltaClient?.handle(type, data);
         if (result === 'full') stream.fullSeen = true;
+        if (result === 'full' && Number.isFinite(data.ts)) globalThis.roServerTime = { serverMs: data.ts, localMs: performance.now() }; // G8L-211 畫面增強 R6：日夜用伺服器時刻（odin-gfx-stage.mjs serverNow），不看手機時鐘
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
         if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window

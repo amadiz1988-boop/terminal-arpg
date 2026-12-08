@@ -689,6 +689,7 @@
     "scripts/test-g211-odin-explore-mapchange.mjs",
     "scripts/test-g211-odin-eye-level.mjs",
     "scripts/test-g211-odin-gfx.mjs",
+    "scripts/test-g211-odin-gfx-sky.mjs",
     "scripts/test-g211-odin-full-cover.mjs",
     "scripts/test-g211-odin-fullscreen-ios.mjs",
     "scripts/test-g211-odin-fullscreen.mjs",
