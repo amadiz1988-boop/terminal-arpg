@@ -46,7 +46,7 @@ try {
   MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
   const feed = stage.open();
   const self = { id: 10, kd: 'pc', cls: 0, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'n', look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] };
-  window.enterMap = (map, x, y) => { feed.feed(undefined, { k: 'base', map, self: { ...self, x, y } }); PathFinding.setGat({ width: 400, height: 400, cells: new Uint8Array(160000), types: { NONE: 1 } }); MapRenderer.onLoad(); }; // MapRenderer.js:658 after a load
+  window.enterMap = (map, x, y, weapon = 0) => { feed.feed(undefined, { k: 'base', map, self: { ...self, x, y, look: self.look.map((v, i) => (i === 2 ? weapon : v)) } }); PathFinding.setGat({ width: 400, height: 400, cells: new Uint8Array(160000), types: { NONE: 1 } }); MapRenderer.onLoad(); }; // MapRenderer.js:658 after a load
   window.enterMap('prontera', 150, 150);
   window.event = event => feed.feed({ at: Date.now(), ...event });
   window.mob = (id, x, y) => window.event({ e: 'in', id, kd: 'mob', cls: 1002, x, y, dir: 0, st: 0, spd: 150, opt: 0, lv: 7, nm: 'x' });
@@ -248,7 +248,50 @@ const theFinger = async page => {
   assert.ok(turn(c.goal[1], held) > 1, 'the hold over, the patrol shot drifts on from the player\'s view');
 };
 
-const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock };
+// 包 2: the kit is Legacy's own reading of the hero's weapon (DB.getWeaponType through odin-cinema-stage kitOf: WeaponType.ROD 10 a caster's,
+// SWORD 2 a blade's); each has its own hops, and a caster's execution, opened by its cast, is drawn by Legacy's Camera.update whole on every cut
+// (angle, zoom and position at their goals in the next update) and under the tall panel's ceiling between cuts, its height inside 190..270.
+const theKits = async page => {
+  const kitNow = () => page.evaluate(async () => (await import('/odin-cinema-stage.mjs')).kitOf());
+  await page.evaluate(() => window.enterMap('prontera', 150, 150, 2)); await page.clock.runFor(100);
+  assert.equal(await kitNow(), 'melee', 'a sword: a blade');
+  await page.evaluate(() => window.enterMap('prontera', 150, 150, 23)); await page.clock.runFor(100);
+  assert.equal(await kitNow(), 'magic', 'a two-handed staff: a caster');
+  await page.evaluate(() => window.enterMap('prontera', 150, 150, 10)); await page.clock.runFor(100);
+  assert.equal(await kitNow(), 'magic', 'a rod: a caster');
+  await directorOn(page);
+  for (let i = 0; i < 3; i++) { await page.evaluate(n => window.enterMap('prontera', 150 + n * 12, 150, 10), i); await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js')); await page.clock.runFor(1000); }
+  let c = await cam(page);
+  assert.equal(c.d.fast, true, 'three wings: 連殺');
+  assert.match(c.d.hop, /^hop-(staffL|staffR|flank|arena)$/, 'the caster hops');
+  const hops = new Set([c.d.hop]);
+  let id = 30, entered = null;
+  for (let hop = 0; hop < 12 && !entered; hop++) { // land, cast at a foe 300 ms on, the bolt at 0.8 s, the kill at 0.9 s
+    const x = 150 + (hop % 2 ? 24 : 36), y = 150 + hop * 6;
+    await page.evaluate(([x, y]) => window.enterMap('prontera', x, y, 10), [x, y]); await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js')); await page.clock.runFor(300);
+    hops.add((await cam(page)).d.hop);
+    const foe = id++;
+    await page.evaluate(([foe, x, y]) => { window.mob(foe, x - 3, y + 4); window.event({ e: 'cast', s: 10, t: foe, x: x - 3, y: y + 4, sk: 14, el: 1, ms: 500 }); }, [foe, x, y]);
+    await page.clock.runFor(48);
+    c = await cam(page);
+    if (c.d.exec) {
+      entered = c.d.exec;
+      assert.ok(['skyfall', 'backlight', 'rack', 'split'].includes(c.d.exec), `a caster's kind: ${c.d.exec}`);
+      if (c.d.exec !== 'split') { near(c.pitch, c.goal[0], 'the entry is whole in the next Camera.update: height'); near(c.zoom, c.goal[2], 'zoom (the view pushes in from its cut on: Legacy eases that move)', 1); near(c.yaw, c.goal[1], 'turn'); }
+    }
+    await page.clock.runFor(452);
+    await page.evaluate(foe => window.event({ e: 'skl', s: 10, t: foe, sk: 14, lv: 1, dmg: 99, div: 1 }), foe); await page.clock.runFor(100);
+    await page.evaluate(foe => window.event({ e: 'out', id: foe, why: 1 }), foe); await page.clock.runFor(1200);
+    c = await cam(page);
+    assert.ok(c.pitch >= 190 && c.pitch <= 270 && c.zoom >= 65 && c.zoom <= 325, `inside Legacy's bounds: ${c.pitch} / ${c.zoom}`);
+  }
+  assert.ok(entered, 'an execution came on a cast');
+  assert.ok([...hops].every(h => /^hop-(staffL|staffR|flank|arena)$/.test(h)) && hops.size >= 2, `the caster's hops: ${[...hops].join(' ')}`);
+  const worst = await page.evaluate(() => window.worst);
+  assert.ok(worst.yaw <= 40.5 && worst.pitch <= 16.5 && worst.zoom <= 81, `between cuts under the ceiling: ${JSON.stringify(worst)}`);
+};
+
+const scenarios = { '包 2 a rod makes a caster, a sword a blade: their own hops, an execution on the cast, drawn whole by Legacy': theKits, 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock };
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
@@ -277,6 +320,10 @@ const MUTANTS = {
   'stage: on is off': [mutate(STAGE, '      immersive.set(on, Renderer.tick);', '      immersive.set(false, Renderer.tick);'), theButton],
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],
   'full screen: the button never says on': [mutate(FS, "    button('immersive').setAttribute('aria-pressed', String(directed));\n", ''), theButton],
+  '包 2 stage: a rod is a blade': [mutate('odin-cinema-stage.mjs', " : type === WeaponType.ROD || type === WeaponType.TWOHANDROD ? 'magic'", ''), theKits],
+  '包 2 stage: a rod is a blade, a staff is not': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.TWOHANDROD'), theKits],
+  '包 2 stage: a staff is a blade': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.ROD'), theKits],
+  '包 2 director: a cast is no first move': [mutate('odin-immersive.mjs', 'if (cast !== null) engage(cast, tick);', ''), theKits],
   'full screen: leaving keeps the button on': [mutate(FS, '{ leaveScreen(); directed = false; }', '{ leaveScreen(); }'), theButton],
   'full screen: a stage that cannot still says on': [mutate(FS, 'try { immersive(!directed); directed = !directed; } catch { directed = false; }', 'try { directed = !directed; immersive(directed); } catch { /* */ }'), theButton],
   'full screen: the button does not switch off': [mutate(FS, 'immersive(!directed); directed = !directed;', 'immersive(true); directed = true;'), theButton],
