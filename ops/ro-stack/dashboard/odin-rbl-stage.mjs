@@ -282,9 +282,7 @@ function dressHero(entity, tuple) {
 }
 
 let booted = false, loadFailed = null;
-// G8L-211 explore touch (12/08): the cell a tap on the floor walks to (Native's explore field to), drawn with Legacy's own cell marker. Legacy draws
-// GridSelector on the cell under the mouse right after the ground (Renderer/MapRenderer.js:338-358, walkable cells only); a phone has no hover, so the
-// marker stays on the walk's cell instead, at the same place in the frame. null: none.
+// G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
 // screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
@@ -385,8 +383,7 @@ function boot(aliases) {
   // ZC_RECOVERY: Legacy registers it in MapEngine/Main.js (not vendored), so its handler is registered here beside the engines (#658).
   installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
   const ground = Ground.render;
-  Ground.render = function (gl, modelView, projection, normalMat, fog, light) {
-    ground.call(this, gl, modelView, projection, normalMat, fog, light);
+  Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
   };
   booted = true;
@@ -750,18 +747,15 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
     exploreLoading: (ms, name) => Background.arm(ms, name),
-    // G8L-211 explore touch: the map cell under a point of the screen (client px), Legacy's floor pick: Altitude.intersect of Mouse.screen with the
-    // camera's matrices (Renderer/MapRenderer.js:338-345; its Uint16Array _pos keeps the whole cell). null: no map drawn, or the ray hits no ground.
+    // G8L-211 explore touch: the cell under client (x, y), Legacy's floor pick (MapRenderer.js:338-345 Altitude.intersect). null: no ground.
     explorePick(x, y) {
       if (map === null || parked || !ready || !Camera.target) return null;
-      const box = canvas.getBoundingClientRect();
+      const box = canvas.getBoundingClientRect(), was = Mouse.screen, at = [0, 0];
       if (!(box.width > 0 && box.height > 0)) return null;
-      const was = Mouse.screen, at = [0, 0];
       Mouse.screen = { x: x - box.left, y: y - box.top, width: box.width, height: box.height };
       try { return Altitude.intersect(Camera.modelView, Camera.projection, at) ? { x: Math.floor(at[0]), y: Math.floor(at[1]) } : null; }
       finally { Mouse.screen = was; }
     },
-    // The walk's cell (explore field to) gets Legacy's GridSelector (null takes it away).
     exploreMark(cell) { marked = Number.isInteger(cell?.x) && Number.isInteger(cell?.y) ? { x: cell.x, y: cell.y } : null; },
     cameraDirection: () => Camera.direction,
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
