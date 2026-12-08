@@ -53,6 +53,8 @@ import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
+import Ground from './vendor/rbl/Renderer/Map/Ground.js';
+import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
 
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
 // directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
@@ -280,6 +282,8 @@ function dressHero(entity, tuple) {
 }
 
 let booted = false, loadFailed = null;
+// G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
+let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
 // screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
 // the stage leaves Legacy's map and the eye shows 地圖準備中 (R3: a necessary departure, it must not cover the page). A load replaced since (setMap / cancelLoad bump _loadId) says nothing
@@ -378,6 +382,10 @@ function boot(aliases) {
     pkt.MoveData[0], pkt.MoveData[1], pkt.MoveData[2], pkt.MoveData[3], undefined, pkt.moveStartTime, pkt.moveEndTime || pkt.moveServerEndTime));
   // ZC_RECOVERY: Legacy registers it in MapEngine/Main.js (not vendored), so its handler is registered here beside the engines (#658).
   installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
+  const ground = Ground.render;
+  Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
+    if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
+  };
   booted = true;
 }
 
@@ -411,7 +419,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式 (odin-immersive.mjs): the director reads the events the feed gets and writes Legacy's camera goals each frame. kit: the hero's weapon as
   // Legacy types it (DBManager.js:2322 getWeaponType, :2845 isBow; WeaponType.js:29-33 the guns).
   // 包 1 (odin-cinema-stage.mjs): the overlay, the sky, the numbers, the depth of field, the lens, and the director's lookups for them.
-  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov), selfName: () => self?.nm });
+  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov) });
   const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
     kit: kitOf, reduced: reducedMotion,
@@ -527,6 +535,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
   function leave(keep = false) {
     if (map === null) return;
+    marked = null; // the walk's marker belongs to the map it was on
     onLoading?.(false); // a load given up (closed, failed, 地圖準備中) gives the stick back
     if (occluderWas !== null) { GraphicsSettings.occluderFade = occluderWas; occluderWas = null; } // give back the player's own setting
     follower = null;
@@ -566,6 +575,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     const teleport = ready && map === frame.map;
     if (!teleport) ready = false;
     Background.reveal = !teleport || parked; // nothing of this map is on the screen: its first frame comes up from black, with no fade to black first
+    Background.cut = immersive.on(); // R20: 沉浸模式 cuts a same-map teleport, no black fade (Background.remove: a reveal - another map, a parked one - goes first); the god view keeps upstream's
     if (parked) drawn = 0; // the kept map is shown again only once Legacy has drawn this session's frame
     parked = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
@@ -750,6 +760,16 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
     exploreLoading: (ms, name) => Background.arm(ms, name),
+    // G8L-211 explore touch: the cell under client (x, y), Legacy's floor pick (MapRenderer.js:338-345 Altitude.intersect). null: no ground.
+    explorePick(x, y) {
+      if (map === null || parked || !ready || !Camera.target) return null;
+      const box = canvas.getBoundingClientRect(), was = Mouse.screen, at = [0, 0];
+      if (!(box.width > 0 && box.height > 0)) return null;
+      Mouse.screen = { x: x - box.left, y: y - box.top, width: box.width, height: box.height };
+      try { return Altitude.intersect(Camera.modelView, Camera.projection, at) ? { x: Math.floor(at[0]), y: Math.floor(at[1]) } : null; }
+      finally { Mouse.screen = was; }
+    },
+    exploreMark(cell) { marked = Number.isInteger(cell?.x) && Number.isInteger(cell?.y) ? { x: cell.x, y: cell.y } : null; },
     cameraDirection: () => Camera.direction,
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);

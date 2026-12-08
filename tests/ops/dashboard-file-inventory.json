@@ -412,7 +412,23 @@
     "kind": "前端需要"
   },
   {
+    "path": "glass-motion-demo.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "glass-motion-demo.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "glass-motion-demo.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "glass-motion.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "glass-motion.js",
     "kind": "前端需要"
   },
   {
@@ -749,14 +765,6 @@
   },
   {
     "path": "vendor/animejs/anime-film.mjs",
-    "kind": "前端需要"
-  },
-  {
-    "path": "assets/fonts/yujiboku-sfx.woff2",
-    "kind": "前端需要"
-  },
-  {
-    "path": "assets/fonts/zhimangxing-sfx.woff2",
     "kind": "前端需要"
   },
   {

@@ -106,6 +106,32 @@ void test('沒有眼的畫布時立刻回呼', () => run(SHELL, async page => {
   assert.equal(n, 1);
 }));
 
+// R20（12/08 中控）：沉浸模式的同圖瞬移改硬切——舞台設 cut，下一次 remove 立刻回呼、不出黑幕；只用一次，下一次照原廠淡黑；
+// 過場中來的硬切把淡黑收掉；剛進圖的揭露（reveal）不受 cut 影響。上帝視角（沒設 cut）維持原廠淡黑（上面 timeline）。
+const hardCut = async page => {
+  const first = await page.evaluate(() => { window.B.cut = true; let k = 0; window.B.remove(() => k++); return { k, v: window.veil() }; });
+  assert.deepEqual(first, { k: 1, v: null }, '硬切：當場回呼、沒有黑幕');
+  await tick(page, 600);
+  assert.equal(await veil(page), null, '硬切之後也沒有黑幕');
+  await page.evaluate(() => window.B.remove(() => window.log.push('fade')));
+  await tick(page, 250);
+  near(await veil(page), 0.5, 'cut 只用一次：下一次照原廠淡黑');
+  const mid = await page.evaluate(() => { window.B.cut = true; let k = 0; window.B.remove(() => k++); return { k, v: window.veil() }; });
+  assert.deepEqual(mid, { k: 1, v: null }, '淡黑中來的硬切：當場回呼、黑幕收掉');
+  assert.equal(await page.evaluate(() => { window.B.sync(); return window.veil(); }), null, '硬切後眼的 sync（Background.sync）不得把半黑的黑幕放回來');
+  await tick(page, 1200);
+  assert.deepEqual([await logOf(page), await veil(page)], [[], null], '被硬切取代的淡黑不再回呼、不留黑幕');
+  const reveal = await page.evaluate(() => { window.B.cut = true; window.B.reveal = true; let k = 0; window.B.remove(() => k++); return k; });
+  assert.equal(reveal, 1, '揭露：當場回呼');
+  await tick(page, 16);
+  near(await veil(page), 0.97, '剛進圖的揭露照舊從全黑淡出');
+  await tick(page, 600);
+  await page.evaluate(() => window.B.remove(() => window.log.push('after-reveal')));
+  await tick(page, 250);
+  near(await veil(page), 0.5, '揭露時一起清掉 cut：下一次照原廠淡黑');
+};
+void test('R20 沉浸模式同圖瞬移：硬切不淡黑、只用一次、蓋掉進行中的淡黑、揭露不受影響', () => run(SHELL, hardCut));
+
 // 變異：每個改壞外殼一處，對應的判定必須紅。
 const BAD = {
   instant: [mutate("typeof requestAnimationFrame !== 'function' ||", 'true ||'), timeline],
@@ -115,6 +141,10 @@ const BAD = {
   wholePage: [mutate('canvas.after(veil);', 'document.body.append(veil);'), timeline],
   cancelKeepsCallback: [mutate('cancel() { if (anim) anim.cancelled = true; anim = null; drop();', 'cancel() { anim = null; drop();'), closed],
   keepsFirstCallback: [mutate('    if (anim) anim.cancelled = true;\n', ''), twice],
+  cutIgnored: [mutate('    if (cut) { own.cancel(); cb?.(); return; }', '    if (false) { own.cancel(); cb?.(); return; }'), hardCut],
+  cutSticks: [mutate('    own.reveal = own.cut = false;', '    own.reveal = false;'), hardCut],
+  cutKeepsFade: [mutate('    if (cut) { own.cancel(); cb?.(); return; }', '    if (cut) { drop(); cb?.(); return; }'), hardCut],
+  cutOverReveal: [mutate('const cut = own.cut && !screen && !reveal;', 'const cut = own.cut && !screen;'), hardCut],
 };
 for (const [name, [source, script]] of Object.entries(BAD)) {
   void test(`變異 ${name} 必須紅`, async () => {
@@ -272,6 +302,7 @@ const sameMapTeleport = async server => {
     assert.ok(seen.every(s => s.rblShown), `瞬移整段 Legacy 畫布一直顯示：${brief}`);
     assert.equal(seen.at(-1).preparing, 0, `瞬移期間不得畫「地圖準備中」：${brief}`);
     const during = seen.filter(s => s.veil !== null);
+    assert.ok(during.length > 0, `上帝視角同圖瞬移有黑幕（R20：沉浸模式才硬切）：${brief}`);
     assert.ok(during.every(s => s.veilShown), `黑幕跟著畫布顯示：${brief}`);
     assert.ok(during[0].veil < 0.2 && during[0].t <= 100, `一開始幾乎透明：${brief}`);
     const top = during.reduce((a, b) => (b.veil > a.veil ? b : a));
@@ -314,6 +345,29 @@ const closeMidFade = async server => {
   } finally { await ctx.close(); }
 };
 
+// R20（12/08 中控）：沉浸模式開著時同圖瞬移是硬切——沒有黑幕、Legacy 畫布一直顯示、沒有「地圖準備中」、下一幀主角就在新位置；
+// 關掉沉浸模式（上帝視角）再瞬移，照原廠淡黑。
+const immersiveTeleport = async server => {
+  const { page, ctx, errors } = await openEye(server, server.source);
+  try {
+    await page.evaluate(() => window.stage.immersive(true));
+    await tick(page, 100);
+    await page.evaluate(() => window.base('prt_fild08', 180, 360));
+    const seen = [];
+    for (let t = 16; t <= 400; t += 16) { await tick(page, 16); seen.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    const brief = seen.map(s => `${s.t}:${s.veil === null ? '-' : s.veil.toFixed(2)}${s.rblShown ? '' : '!hidden'}${s.preparing ? '!prep' : ''}@${s.hero}`).join(' ');
+    assert.deepEqual(seen.filter(s => s.veil !== null).map(s => s.t), [], `沉浸模式瞬移不出黑幕：${brief}`);
+    assert.ok(seen.every(s => s.rblShown) && seen.at(-1).preparing === 0, `Legacy 畫布一直顯示、沒有「地圖準備中」：${brief}`);
+    assert.deepEqual(seen[1].hero, [180, 360], `硬切：第二幀主角已在新位置：${brief}`);
+    assert.equal(seen.at(-1).rendering, true, '畫面迴圈照跑');
+    await page.evaluate(() => window.stage.immersive(false));
+    await tick(page, 100);
+    await page.evaluate(() => window.base('prt_fild08', 170, 370));
+    const god = await sample(page, 520, 16);
+    assert.ok(god.some(s => s.veil >= 0.9), `關掉沉浸模式：上帝視角照原廠淡黑：${god.map(s => s.veil).join(' ')}`);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+};
 const stageMutant = (from, to) => { assert.equal(STAGE.split(from).length, 2, `stage mutation anchor: ${from}`); return STAGE.replace(from, () => to); };
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
 const STAGE_BAD = {
@@ -321,11 +375,14 @@ const STAGE_BAD = {
   drawnReset: [stageMutant('ready = true; if (!teleport) drawn = 0;', 'ready = true; drawn = 0;'), sameMapTeleport],
   otherMapKept: [stageMutant('const teleport = ready && map === frame.map;', 'const teleport = ready;'), sameMapTeleport],
   notReadyKept: [stageMutant('const teleport = ready && map === frame.map;', 'const teleport = map === frame.map;'), sameMapTeleport],
+  immersiveFades: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = false;'), immersiveTeleport], // R20
+  godViewCuts: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = true;'), sameMapTeleport],
 };
-void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0→1→0；不同圖照舊；過場中關眼收乾淨；舞台變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
+void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0→1→0；不同圖照舊；過場中關眼收乾淨；R20 沉浸模式硬切；舞台變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
   server.source = STAGE;
   await sameMapTeleport(server);
   await closeMidFade(server);
+  await immersiveTeleport(server);
   for (const [name, [source, check]] of Object.entries(STAGE_BAD)) {
     server.source = source;
     await assert.rejects(() => check(server), red(name), `stage mutant ${name} survived`);
