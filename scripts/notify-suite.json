@@ -581,6 +581,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-odin-dof-oneway-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-g211-bgm-loop-browser.mjs"
   ],
   [
@@ -688,6 +693,7 @@
     "scripts/test-g211-odin-explore-enter-only.mjs",
     "scripts/test-g211-odin-explore-mapchange.mjs",
     "scripts/test-g211-odin-eye-level.mjs",
+    "scripts/test-g211-odin-film-glass.mjs",
     "scripts/test-g211-odin-gfx.mjs",
     "scripts/test-g211-odin-full-cover.mjs",
     "scripts/test-g211-odin-fullscreen-ios.mjs",

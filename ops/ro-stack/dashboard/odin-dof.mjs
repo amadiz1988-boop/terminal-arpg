@@ -1,8 +1,10 @@
 // G8L-211 沉浸模式 包 1 (DESIGN-CINEMA v3 §6.1-§6.2; prototype g211-odin-cinema/proto/r13-dof-page.js): depth of field on Legacy's own
 // post-process chain (Renderer/Effects/PostProcess.js:27 register; the module interface program / isActive / init / render / clean), no vendor file
 // changed. Two looks, one module:
-//   tilt (移軸)  a sharp band across the screen (y), soft above and below; no depth needed;
-//   depth (景深) a circle of confusion from the scene's linear depth around a focus point, racked between two focus points (拉焦).
+//   tilt (移軸)  sharp from a band across the screen (y) up, soft below it only (the near side); no depth needed;
+//   depth (景深) a circle of confusion from the scene's linear depth on one side of a focus point, racked between two focus points (拉焦).
+// One way only (對焦鐵律, user 12/09): dir 'near' (default: every shot here focuses a subject) blurs only what is farther than the focus, the sky
+// soft; dir 'far' blurs only what is nearer, the sky sharp. Never a sharp band with both sides soft, also while racking (dir holds).
 // Depth: PostProcess.createFramebuffer (:240-300) gives its ping-pong buffers a DEPTH_COMPONENT16 renderbuffer; the wrapper below puts a
 // DEPTH_COMPONENT24 texture in its place, so the pass can read the depth (the five places Legacy deletes a buffer test gl.isRenderbuffer(fbo.rbo),
 // :148/:160/:205/:217/:268, and rbo is null here; the texture is freed with its colour texture). Blur: separable Gaussian at half resolution
@@ -30,13 +32,13 @@ const COMP = [ // one string per line (joined by NL)
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
   'uniform sampler2D uSharp, uBlur, uDepth; uniform int uMode;',
-  'uniform float uFocusY, uBand, uFeather, uStrength, uNear, uFar, uRange, uRack; uniform vec2 uFocusA, uFocusB;',
+  'uniform float uFocusY, uBand, uFeather, uStrength, uNear, uFar, uRange, uRack, uDir; uniform vec2 uFocusA, uFocusB;',
   'float lin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }',
   'void main() {',
   '  vec4 s = texture(uSharp, vUv); float m = 0.0;',
-  '  if (uMode == 1) m = smoothstep(uBand, uBand + uFeather, abs(vUv.y - uFocusY));',
+  '  if (uMode == 1) m = smoothstep(uBand, uBand + uFeather, uFocusY - vUv.y);',
   '  else if (uMode == 2) { float d = texture(uDepth, vUv).r, f = mix(lin(texture(uDepth, uFocusA).r), lin(texture(uDepth, uFocusB).r), uRack);',
-  '    m = d >= 0.99999 ? 1.0 : smoothstep(0.0, uRange, abs(lin(d) - f) / f); }',
+  '    m = smoothstep(0.0, uRange, uDir * (f - lin(d)) / f); }', // uDir 1 far: nearer blurs; -1 near: farther (the sky: lin = uFar) blurs; smoothstep clamps the other side to 0
   '  o = vec4(mix(s.rgb, texture(uBlur, vUv).rgb, m * uStrength), 1.0); }',
 ].join(NL);
 export const DOF = Object.freeze({ rounds: 2, radius: 1.6, near: 1, far: 1000, windowMs: 5000, slowMs: 25, slowShare: 0.1, probeMs: 30000 });
@@ -71,7 +73,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, null);
     return fbo;
   };
-  const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, focusA: [0.5, 0.5], focusB: [0.5, 0.5] };
+  const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5] };
   let resident = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
@@ -115,7 +117,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, drawn ? half[1].tex : input); g.uniform1i(u.uBlur, 1);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, drawn === 2 ? depthOf.get(input) : null); g.uniform1i(u.uDepth, 2);
       g.uniform1i(u.uMode, drawn); g.uniform1f(u.uFocusY, want.focusY); g.uniform1f(u.uBand, want.band); g.uniform1f(u.uFeather, want.feather);
-      g.uniform1f(u.uStrength, mode ? want.strength : 0); g.uniform1f(u.uNear, DOF.near); g.uniform1f(u.uFar, DOF.far); g.uniform1f(u.uRange, want.range); g.uniform1f(u.uRack, want.rack);
+      g.uniform1f(u.uStrength, mode ? want.strength : 0); g.uniform1f(u.uNear, DOF.near); g.uniform1f(u.uFar, DOF.far); g.uniform1f(u.uRange, want.range); g.uniform1f(u.uRack, want.rack); g.uniform1f(u.uDir, want.dir === 'far' ? 1 : -1);
       g.uniform2f(u.uFocusA, ...want.focusA); g.uniform2f(u.uFocusB, ...want.focusB);
       drawQuad(compP);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE0);
@@ -129,7 +131,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   return {
     // On while 沉浸模式 is on (resident); off gives Legacy's own path back (no pass, the scene straight to the screen).
     set(on) { resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } },
-    // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up).
+    // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up, dir 'near' | 'far').
     aim(spec) { Object.assign(want, spec); },
     level: () => level,
     // Each frame interval while on (Legacy's FramePacer samples the same, Renderer.js:354): the degrade windows, and the probe's two halves.
