@@ -701,6 +701,7 @@
     "scripts/test-g211-odin-rbl-missing.mjs",
     "scripts/test-g211-odin-rbl-occluder.mjs",
     "scripts/test-g211-odin-rbl-overlay.mjs",
+    "scripts/test-g211-odin-scene-dpr.mjs",
     "scripts/test-g211-odin-sight-item.mjs",
     "scripts/test-g211-odin-sight-pet.mjs",
     "scripts/test-g211-odin-sight-wiring.mjs",
