@@ -3363,7 +3363,7 @@
   "mobsAbsent": []
  },
  "client": {
-  "manifestSha256": "20631c52a3816568865e4024655275c6a15827b466a9bc0d162f372d13885305",
+  "manifestSha256": "94238da9cfa28aa7eed3f589381e4f1c64aa7605fedc2595bf291071e9bf0668",
   "manifestRows": 489674
  },
  "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
@@ -167342,10 +167342,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "3cd443b5e2b77aaab5e0db7bbd7c8d7f34e2d7e590c31184e21961b4a8eb7b79",
+ "treeSha256": "2614a3d9ef0ea765a2585189c36333762933b3f3f07a4c67c39b2ef09ef5e9d1",
  "fileCount": 108438,
- "objectCount": 76895,
- "totalBytes": 10343421872,
+ "objectCount": 76891,
+ "totalBytes": 9848334314,
  "missing": [],
  "files": [
   {
@@ -272858,4061 +272858,4061 @@
    "key": "data/sprite/npc/tw_00174.act",
    "path": "data/sprite/npc/tw_00174.act",
    "source": "tw-dec2026",
-   "bytes": 38804,
-   "sha256": "ebb1703cc3afcc884f7093e90c98db26e7776a408aa77424fa76f4171aca25e3"
+   "bytes": 1812,
+   "sha256": "010e69e879bd9a670cce9f2ef31f9d252ddd29aa21122551d36cf88c914460bf"
   },
   {
    "key": "data/sprite/npc/tw_00174.spr",
    "path": "data/sprite/npc/tw_00174.spr",
    "source": "tw-dec2026",
-   "bytes": 338100,
-   "sha256": "3f65e9d3e3119faf9ed99dff79c59d81fd696447831a14698bd436e3d0c14ea4"
+   "bytes": 6622,
+   "sha256": "67005fad49d2fb8a05e16031a93a26d6ccacc5f86a85888b710fdb9eaa211305"
   },
   {
    "key": "data/sprite/npc/tw_00175.act",
    "path": "data/sprite/npc/tw_00175.act",
    "source": "tw-dec2026",
-   "bytes": 38804,
-   "sha256": "b5215d4b115136218956510af9ec33b689fe01040f1159807ed2de35e1bf87d4"
+   "bytes": 1812,
+   "sha256": "deefca75fe8251ee9ff688a8598fc09262269a70af85d6b2e498c8f8fc13a91a"
   },
   {
    "key": "data/sprite/npc/tw_00175.spr",
    "path": "data/sprite/npc/tw_00175.spr",
    "source": "tw-dec2026",
-   "bytes": 386372,
-   "sha256": "4613df373db538bf5a7e39c0b67a3541edf2761fc88129d4bd339c27e3e78ac3"
+   "bytes": 4400,
+   "sha256": "f1e4f8c4909ce23026d3c4e76757383600f3ddbf5c101e8627952d01fd1cdc63"
   },
   {
    "key": "data/sprite/npc/tw_00176.act",
    "path": "data/sprite/npc/tw_00176.act",
    "source": "tw-dec2026",
-   "bytes": 738308,
-   "sha256": "865c0ce3c961cabc50d633a3d3b8da5dcc9cdd72c6a43d79573782e4239e53fc"
+   "bytes": 46948,
+   "sha256": "375db36bd2dd77b57dc45e49cb81daf45e29ee67219af395b394bd3f43ec51d3"
   },
   {
    "key": "data/sprite/npc/tw_00176.spr",
    "path": "data/sprite/npc/tw_00176.spr",
    "source": "tw-dec2026",
-   "bytes": 946800,
-   "sha256": "7632768f407ce0ab0532b077bc22dda9d89352f2cc71b6956b9762f40e7df1e0"
+   "bytes": 36431,
+   "sha256": "a678c32518def2dbcf8f384edc012614204b164121c2e4a6afda774e8d32ab9a"
   },
   {
    "key": "data/sprite/npc/tw_00177.act",
    "path": "data/sprite/npc/tw_00177.act",
    "source": "tw-dec2026",
-   "bytes": 13844,
-   "sha256": "2904b50ee9e37dc87042eaf008b3a180529e33e3eb12bc43e0bd801ca2907c28"
+   "bytes": 1812,
+   "sha256": "63145f6afcc6754c095c0cfe8640cefb690144f630518c5878aaf8333e5ac15d"
   },
   {
    "key": "data/sprite/npc/tw_00177.spr",
    "path": "data/sprite/npc/tw_00177.spr",
    "source": "tw-dec2026",
-   "bytes": 140080,
-   "sha256": "478e26a11161b94f796269622563ffcad9804a6811e78209675e83a9f81fc592"
+   "bytes": 10050,
+   "sha256": "50025d52ca22580687a993714c97d1278495390637a88b0b40f0b7d707e0e80b"
   },
   {
    "key": "data/sprite/npc/tw_00178.act",
    "path": "data/sprite/npc/tw_00178.act",
    "source": "tw-dec2026",
-   "bytes": 32084,
-   "sha256": "db42b8f316da27ece2cb267ef75dfa8f45c0b65b36d5f2e842f6cee4e92af246"
+   "bytes": 2644,
+   "sha256": "0f5c19aea3df8db5d91a72d539521ce4db5ecfcf672879318dd008423bbc017b"
   },
   {
    "key": "data/sprite/npc/tw_00178.spr",
    "path": "data/sprite/npc/tw_00178.spr",
    "source": "tw-dec2026",
-   "bytes": 137952,
-   "sha256": "43e32f83f1e02f38875ac633c4febd4b22d9a9ea16b546d7bb5730e6b9f194cf"
+   "bytes": 20926,
+   "sha256": "473babab2c42e25bfc0377a8badb127927c2b5a6b10402a6a7899f1ba88d1a13"
   },
   {
    "key": "data/sprite/npc/tw_00179.act",
    "path": "data/sprite/npc/tw_00179.act",
    "source": "tw-dec2026",
-   "bytes": 639444,
-   "sha256": "d88704dc7cb6bbe7b118022eb9a30559a8c26d1ed595e9b6260a35236f59809e"
+   "bytes": 13460,
+   "sha256": "090727b90d08c4038e27f12342ddabab2f1e95307e34d8a79fac64c386f9e2c8"
   },
   {
    "key": "data/sprite/npc/tw_00179.spr",
    "path": "data/sprite/npc/tw_00179.spr",
    "source": "tw-dec2026",
-   "bytes": 149652,
-   "sha256": "f5e3b8043704a5943cd7e304a5e6a2216e8ff5a5c13e6392cb880dd80229b7d9"
+   "bytes": 27679,
+   "sha256": "12ec9e5172b14e8214c63fd7c002e959dfe2cd2751a8e1a60925801a508f4d94"
   },
   {
    "key": "data/sprite/npc/tw_00181.act",
    "path": "data/sprite/npc/tw_00181.act",
    "source": "tw-dec2026",
-   "bytes": 735892,
-   "sha256": "e4f27f4d590139d86cccbb7ad055dddc666070c61e246e4edc8b1e84d1ae78b9"
+   "bytes": 38420,
+   "sha256": "0505a8d3b019cc5d42c5fadaf9133a8525d9a97f9f74872f12ddc198f0d616ba"
   },
   {
    "key": "data/sprite/npc/tw_00181.spr",
    "path": "data/sprite/npc/tw_00181.spr",
    "source": "tw-dec2026",
-   "bytes": 43280,
-   "sha256": "f3b9ec8262089904342ace889cb3d2595eb5176fea91ccc74a41638c09ec8995"
+   "bytes": 7466,
+   "sha256": "d35998e64d8533b57365e939e71c2ca76e03674e28fadf1c98f3da4d9e490804"
   },
   {
    "key": "data/sprite/npc/tw_00182.act",
    "path": "data/sprite/npc/tw_00182.act",
    "source": "tw-dec2026",
-   "bytes": 625300,
-   "sha256": "1a10c5a99222a18d3e6fc1c0d89ecbde5a005e745a97afc171cb8f9afe4919c4"
+   "bytes": 20116,
+   "sha256": "91799b75e570aecc7243ee9a127663debd3ea04307c50b4326295bc28f8c7cd3"
   },
   {
    "key": "data/sprite/npc/tw_00182.spr",
    "path": "data/sprite/npc/tw_00182.spr",
    "source": "tw-dec2026",
-   "bytes": 119328,
-   "sha256": "f4cb88b6dfd0eb0c15d348a0c78ed9cf3962dc309a759e8f50ba1d75c36503a1"
+   "bytes": 18576,
+   "sha256": "06aedeb23d24c93ed98f9cdec7177046563a4e3a762fb3c13eed3ccc2e8435dc"
   },
   {
    "key": "data/sprite/npc/tw_00184.act",
    "path": "data/sprite/npc/tw_00184.act",
    "source": "tw-dec2026",
-   "bytes": 117780,
-   "sha256": "e84035dc8839689accf980369c8a5d5ee5c4365731e34281492a30007c1927e9"
+   "bytes": 11796,
+   "sha256": "0b2d983e61568470c5a7b8442db93a4c7ba331231226115eca7d60d44901681c"
   },
   {
    "key": "data/sprite/npc/tw_00184.spr",
    "path": "data/sprite/npc/tw_00184.spr",
    "source": "tw-dec2026",
-   "bytes": 209992,
-   "sha256": "e35152475e04d6f343fb26145fb48fb9e9d1d99cec7bd53c0d55a9d6528c4826"
+   "bytes": 9940,
+   "sha256": "0432fa7e1d80c25d62c5db1f626f4c6d908a063af0b94614e66f7170e1502867"
   },
   {
    "key": "data/sprite/npc/tw_00186.act",
    "path": "data/sprite/npc/tw_00186.act",
    "source": "tw-dec2026",
-   "bytes": 608660,
-   "sha256": "1be2bbcbcef717f27a721bb2670d66521aa98c1e832c7a2b0de48caf717ce8ed"
+   "bytes": 21780,
+   "sha256": "16fb0ef03d5f6058c2a6e0059775d3bf7bdf94acd30245d16d55a3cc26915a06"
   },
   {
    "key": "data/sprite/npc/tw_00186.spr",
    "path": "data/sprite/npc/tw_00186.spr",
    "source": "tw-dec2026",
-   "bytes": 192008,
-   "sha256": "07f8a66bda32f09c14d69bcb9f8676985b60240f115e8f056d1dc21ec915d007"
+   "bytes": 9600,
+   "sha256": "08b0227dfbd95967562092a7bbdbd82bc9d0ddccb6a42a1eef6d2e5eee8c1b73"
   },
   {
    "key": "data/sprite/npc/tw_00187.act",
    "path": "data/sprite/npc/tw_00187.act",
    "source": "tw-dec2026",
-   "bytes": 756948,
-   "sha256": "fd424b0017c9c445226d2b546c4836e64579231f1e72e9591cdcee7ef1aa1bcc"
+   "bytes": 19284,
+   "sha256": "c3c77c49375621e1c448cbdb583c274dca51208862c6ce9215281aeaf77b25bd"
   },
   {
    "key": "data/sprite/npc/tw_00187.spr",
    "path": "data/sprite/npc/tw_00187.spr",
    "source": "tw-dec2026",
-   "bytes": 352052,
-   "sha256": "c83aaa3fafabd07369d5dc3979bc7ee8e252f831d9fcaef031104678a685415f"
+   "bytes": 13884,
+   "sha256": "b27821df9b06a3c7f1c965a4e2fa343e8728b6a41cb6733a2af394b35f3b20a1"
   },
   {
    "key": "data/sprite/npc/tw_00189.act",
    "path": "data/sprite/npc/tw_00189.act",
    "source": "tw-dec2026",
-   "bytes": 672788,
-   "sha256": "e20472d6dbe8af46ea80c90f351781f2e1b11e5d280b1334cf9a461eed718862"
+   "bytes": 22612,
+   "sha256": "059bf22b14cd362d6f43e6fd94a8cfde56916eafe090a32cb1bcdbe614406cbd"
   },
   {
    "key": "data/sprite/npc/tw_00189.spr",
    "path": "data/sprite/npc/tw_00189.spr",
    "source": "tw-dec2026",
-   "bytes": 129928,
-   "sha256": "a61d02fcc956eb278dbbe4f9f98872317aeb3f0a971a8e8e15e26733f40ebfb8"
+   "bytes": 15199,
+   "sha256": "70832de03ca43ea6e258c7a15dba23d8b8c1f5171cb22da5d2602451c4e4bba1"
   },
   {
    "key": "data/sprite/npc/tw_00190.act",
    "path": "data/sprite/npc/tw_00190.act",
    "source": "tw-dec2026",
-   "bytes": 528788,
-   "sha256": "13b79013b1acffb91bcf9740d529af7486e151bd2d5740981fb7a8d2fdb5ef15"
+   "bytes": 10132,
+   "sha256": "09f5009036e142f6c40ef812f231e2647633b014563d057b0e57181acbbf892e"
   },
   {
    "key": "data/sprite/npc/tw_00190.spr",
    "path": "data/sprite/npc/tw_00190.spr",
    "source": "tw-dec2026",
-   "bytes": 64792,
-   "sha256": "7383c25fd1f93197eaa0c93a528c47c77279111c6abffbc2e2df42b613622d86"
+   "bytes": 11850,
+   "sha256": "e22888076d993bddc091caf2a16135a0ccaac0260c48695509f838aeeb085029"
   },
   {
    "key": "data/sprite/npc/tw_00191.act",
    "path": "data/sprite/npc/tw_00191.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "28f3896b3dbce8ca52b18195ff87838741e6aaed23a3892eedc1040608b1b117"
+   "bytes": 1812,
+   "sha256": "4ba2fe2277b4bfceca20defb760e6550d5ff89bb4a969a76f334022c46086707"
   },
   {
    "key": "data/sprite/npc/tw_00191.spr",
    "path": "data/sprite/npc/tw_00191.spr",
    "source": "tw-dec2026",
-   "bytes": 13836,
-   "sha256": "bec0ea403736db79ea6f2d66ac80ffc638af2d14ca200e002f7996d9d8c9eefa"
+   "bytes": 3067,
+   "sha256": "ba7d3c40f3300f71cca764fbd76a9158f0a4f3ca92627f945fd4c70b8016a241"
   },
   {
    "key": "data/sprite/npc/tw_00192.act",
    "path": "data/sprite/npc/tw_00192.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "3fb2305f66a8558277333e720db34d9d0820cb339843fec4e95215326c6dd2e9"
+   "bytes": 1812,
+   "sha256": "4381b30e5409b20f9e37ffa8b57e2a0cf91e6a31cb0054cb7d7deba10ad50455"
   },
   {
    "key": "data/sprite/npc/tw_00192.spr",
    "path": "data/sprite/npc/tw_00192.spr",
    "source": "tw-dec2026",
-   "bytes": 16240,
-   "sha256": "e097b62c47e27aa04e40c699995e2a10c013f29c563c8098ee66f5d1a45a7c1c"
+   "bytes": 3984,
+   "sha256": "1e8409ef61fc8bc3b5ba8791f3c9ad0c40355ab49d3eef6c15deba26fb19c80d"
   },
   {
    "key": "data/sprite/npc/tw_00193.act",
    "path": "data/sprite/npc/tw_00193.act",
    "source": "tw-dec2026",
-   "bytes": 112020,
-   "sha256": "a7f1ebde0a34c88616b4ffd06b0a686ebbf26b9f3317d9c01c47de361380f02d"
+   "bytes": 8468,
+   "sha256": "b45d2eb24eda2298fea33229d65a56b4bbc3826a0de9fdbbd4654870aa801af0"
   },
   {
    "key": "data/sprite/npc/tw_00193.spr",
    "path": "data/sprite/npc/tw_00193.spr",
    "source": "tw-dec2026",
-   "bytes": 129752,
-   "sha256": "4e6e5e84aa3bdfb708b3c8432f09a4b26de941fef800c755328e710c91372e81"
+   "bytes": 12546,
+   "sha256": "b49a08275f771c28d73bd7e9840025fa9fbc1bdb7710312e3035114f4193df95"
   },
   {
    "key": "data/sprite/npc/tw_00194.act",
    "path": "data/sprite/npc/tw_00194.act",
    "source": "tw-dec2026",
-   "bytes": 178516,
-   "sha256": "d8140e1296d2247f7c8dd1d4b9e858cda77b09f0625883da432020502d937885"
+   "bytes": 24276,
+   "sha256": "6c144cba95b28a7087c97a178edd8e2f90452b4d36a49d4a0606413436da20fb"
   },
   {
    "key": "data/sprite/npc/tw_00194.spr",
    "path": "data/sprite/npc/tw_00194.spr",
    "source": "tw-dec2026",
-   "bytes": 177084,
-   "sha256": "4cac53b99f39ce2ae3faa82f55a6dd2b41f4497350b2c3fbc9d426011100efaa"
+   "bytes": 30275,
+   "sha256": "c90cd065bd2649d82332d6d4cb69800a4f792314afd90b74956513b9e4bead35"
   },
   {
    "key": "data/sprite/npc/tw_00266.act",
    "path": "data/sprite/npc/tw_00266.act",
    "source": "tw-dec2026",
-   "bytes": 602004,
-   "sha256": "5352534fb679da3d4a942e287241f390a83e5250e1f260c058c9e55cfbff890b"
+   "bytes": 29268,
+   "sha256": "518ca483c743a12fe398767cbed71b456273b226441042ee66be1237dbc59207"
   },
   {
    "key": "data/sprite/npc/tw_00266.spr",
    "path": "data/sprite/npc/tw_00266.spr",
    "source": "tw-dec2026",
-   "bytes": 59928,
-   "sha256": "cd86a3ca50fb569da0b0a8eac31590003558978c084922126e81252f49caf12c"
+   "bytes": 10980,
+   "sha256": "bfc35bf151bac4b50b6e0a7d5135559fe2fec67732299df7a152205049268984"
   },
   {
    "key": "data/sprite/npc/tw_00288.act",
    "path": "data/sprite/npc/tw_00288.act",
    "source": "tw-dec2026",
-   "bytes": 102804,
-   "sha256": "a20f555dd2d5b5b366f942f50bf39ffef78150062ab21513c29656726ae6e3bf"
+   "bytes": 5972,
+   "sha256": "3dfa390a2257a5548368bd886c1297b62fe72615ba12e301a0244c9262aad0b3"
   },
   {
    "key": "data/sprite/npc/tw_00288.spr",
    "path": "data/sprite/npc/tw_00288.spr",
    "source": "tw-dec2026",
-   "bytes": 152268,
-   "sha256": "b7ade80342fd2befe17249ac9c5377bfa5fe8477fe3e2ae2ab0c07696a408d1f"
+   "bytes": 21832,
+   "sha256": "4920488f929c8de9a04abf304a4d652114bace45f5d950c47fc25d094c6f4d5c"
   },
   {
    "key": "data/sprite/npc/tw_00289.act",
    "path": "data/sprite/npc/tw_00289.act",
    "source": "tw-dec2026",
-   "bytes": 273364,
-   "sha256": "66cd638164769737222903087c254cc6f99e2a7f296fce5ecec8dbd96819e337"
+   "bytes": 36756,
+   "sha256": "cbb022c0095d1af2ae00a950de51d363a2dda2e018126a23764bf0d9c252f499"
   },
   {
    "key": "data/sprite/npc/tw_00289.spr",
    "path": "data/sprite/npc/tw_00289.spr",
    "source": "tw-dec2026",
-   "bytes": 635992,
-   "sha256": "eb272d5ceb33898547686bd0fefc3c8ac0806df87ae0237175bb498e04ad331f"
+   "bytes": 44220,
+   "sha256": "73fbbe0b9b789aaebb7de22e7bf03207f5cb8682540d2bd851477b9807fef374"
   },
   {
    "key": "data/sprite/npc/tw_00291.act",
    "path": "data/sprite/npc/tw_00291.act",
    "source": "tw-dec2026",
-   "bytes": 240148,
-   "sha256": "d08e077516623a30cf52f37ff2ffdb08c22e8657f471c128f33e4b46d5e11013"
+   "bytes": 3476,
+   "sha256": "04cc57fbd1887a28489ae441c5ad46be0dadd829217b0a888887ef78d1c34eb0"
   },
   {
    "key": "data/sprite/npc/tw_00291.spr",
    "path": "data/sprite/npc/tw_00291.spr",
    "source": "tw-dec2026",
-   "bytes": 507976,
-   "sha256": "06ca182d6dc672dc90e0ae8040b9361bb5e7202c6a98d87a264b3030188aef60"
+   "bytes": 10222,
+   "sha256": "e774b2d19f20733d0f166e4c89f2f3a75d8acab773c0c0b71c81592df9da5248"
   },
   {
    "key": "data/sprite/npc/tw_00293.act",
    "path": "data/sprite/npc/tw_00293.act",
    "source": "tw-dec2026",
-   "bytes": 103700,
-   "sha256": "6cbc5602ec7b0ed3ee56c5a8944ffbeb8c3b01ad597c79c4efca7e8c07320140"
+   "bytes": 21780,
+   "sha256": "e0b12a3b9465e6e94d73fef568a421fdbf91b5a34da7758c88d84207bbe98f77"
   },
   {
    "key": "data/sprite/npc/tw_00293.spr",
    "path": "data/sprite/npc/tw_00293.spr",
    "source": "tw-dec2026",
-   "bytes": 235948,
-   "sha256": "c175519f42f32cdb3c99445872deb2e6104f8ddd91e850b7ba026a1eddc3b335"
+   "bytes": 34374,
+   "sha256": "8879c53a0b5acf39e6b57fe2da9f1e1672697b0151761bdbd85e83f032137fd0"
   },
   {
    "key": "data/sprite/npc/tw_00294.act",
    "path": "data/sprite/npc/tw_00294.act",
    "source": "tw-dec2026",
-   "bytes": 146340,
-   "sha256": "737ba0405d899bda48924b05321fd5ffc2aaa26269843475bf6a38ae8fa5d4d3"
+   "bytes": 16788,
+   "sha256": "267b91dd683d82c3cdc0844059be7041eb2351acc9581d32b8d77dea201878d3"
   },
   {
    "key": "data/sprite/npc/tw_00294.spr",
    "path": "data/sprite/npc/tw_00294.spr",
    "source": "tw-dec2026",
-   "bytes": 712988,
-   "sha256": "80a9f050730d0f27a14e66553615fe5dfc990b9fc5c9e929a3c2566a774994bf"
+   "bytes": 46444,
+   "sha256": "e483e9e37a38f255894d057590660c80604ba9437d30395568e118cd0786a173"
   },
   {
    "key": "data/sprite/npc/tw_00295.act",
    "path": "data/sprite/npc/tw_00295.act",
    "source": "tw-dec2026",
-   "bytes": 112212,
-   "sha256": "f393b72911f7ff4e534896f6bc094ea06b517c88f4c694867472d24beade3d07"
+   "bytes": 1812,
+   "sha256": "cf5a10f209b6c5120d5ea76d6c3721d51be47c803c2f5393e4af9ea0e238e751"
   },
   {
    "key": "data/sprite/npc/tw_00295.spr",
    "path": "data/sprite/npc/tw_00295.spr",
    "source": "tw-dec2026",
-   "bytes": 731556,
-   "sha256": "e7ecb942f902f290d8506e6f2fd1d1a7ca17776b5870bfca2c57f09a75e23333"
+   "bytes": 7168,
+   "sha256": "b2c136dc9c0ad22b0d863ad624a62b3d6488f3b3259d8ec05f878afe17c87a8c"
   },
   {
    "key": "data/sprite/npc/tw_00296.act",
    "path": "data/sprite/npc/tw_00296.act",
    "source": "tw-dec2026",
-   "bytes": 701844,
-   "sha256": "ce9b96a4b9a47691296e3e2409bc1717d0c3a0e2e563c753d03e3b7a4dfb493b"
+   "bytes": 25108,
+   "sha256": "a80f349fb35439d6755863343a289eba41e1de9298d5229aade6af709a9bba7f"
   },
   {
    "key": "data/sprite/npc/tw_00296.spr",
    "path": "data/sprite/npc/tw_00296.spr",
    "source": "tw-dec2026",
-   "bytes": 230596,
-   "sha256": "b060fad4fdcd3efd53dee05f397d03d75ed68fa300e1aee6f0d9d818912ba438"
+   "bytes": 34835,
+   "sha256": "889692bb9fde89c87eb5ee858ef34c894c83317fbbc478937228bd071c65e132"
   },
   {
    "key": "data/sprite/npc/tw_00297.act",
    "path": "data/sprite/npc/tw_00297.act",
    "source": "tw-dec2026",
-   "bytes": 718548,
-   "sha256": "8501e8d26d054c2e51dba2335cad531cdfb9ffb64c4de84805fd1d9ae80db444"
+   "bytes": 30100,
+   "sha256": "2efd3d1698394c6d3375ad23a334899caccf16f27609d1f85d1c031e32437e7a"
   },
   {
    "key": "data/sprite/npc/tw_00297.spr",
    "path": "data/sprite/npc/tw_00297.spr",
    "source": "tw-dec2026",
-   "bytes": 165556,
-   "sha256": "9961750b46ce4b8227e7120f9af1e9f20d032dd2efca8027b2e42e9eac14dbd8"
+   "bytes": 29962,
+   "sha256": "b9191ea5c2e09dca5528e39e079ee5e18f7c026412f89c59e18e60f86fe58e3c"
   },
   {
    "key": "data/sprite/npc/tw_00298.act",
    "path": "data/sprite/npc/tw_00298.act",
    "source": "tw-dec2026",
-   "bytes": 376532,
-   "sha256": "5e2496344abb197bca4b886fdfd6b4de40d4bd77bffc11988eeae767d254c47d"
+   "bytes": 70868,
+   "sha256": "9cd722c3abde45926392c5a9e46d53d562789cff1860c2e6c7e04275b3e22ea9"
   },
   {
    "key": "data/sprite/npc/tw_00298.spr",
    "path": "data/sprite/npc/tw_00298.spr",
    "source": "tw-dec2026",
-   "bytes": 229216,
-   "sha256": "289ccfb50928f72ae89582b53f84ab13769ff8d5b0acb861316a496d15237466"
+   "bytes": 43058,
+   "sha256": "e3587519d0916317a459e5bd110e06fabd054e2594b37276cb7c05f442e01f8e"
   },
   {
    "key": "data/sprite/npc/tw_00299.act",
    "path": "data/sprite/npc/tw_00299.act",
    "source": "tw-dec2026",
-   "bytes": 699348,
-   "sha256": "fa98e80411c553f950fda368a0804d67ef7116163732efc1773508319f09d00a"
+   "bytes": 21780,
+   "sha256": "ad56a4b49b317006c216909d4a18cd0047c6323297f8a8dae69e9eeffaaeaa2f"
   },
   {
    "key": "data/sprite/npc/tw_00299.spr",
    "path": "data/sprite/npc/tw_00299.spr",
    "source": "tw-dec2026",
-   "bytes": 120312,
-   "sha256": "22fa3c2e7ec7b749290b456af66b9e86e99d31a95613645c99e2f625fa146a4c"
+   "bytes": 24732,
+   "sha256": "ae0ab3bffab2311a045904a26bf4811c7deadfd2aa55b9182ae2a6db98aa9807"
   },
   {
    "key": "data/sprite/npc/tw_00300.act",
    "path": "data/sprite/npc/tw_00300.act",
    "source": "tw-dec2026",
-   "bytes": 738500,
-   "sha256": "068fdde7aa42a6ac16016c253c9ceb4219cae545011ca785568f30eef887b27d"
+   "bytes": 5972,
+   "sha256": "53f138118ad5322b8033699a6f000db9b0ebc5c5bb5a5c762dc53e7f979c0416"
   },
   {
    "key": "data/sprite/npc/tw_00300.spr",
    "path": "data/sprite/npc/tw_00300.spr",
    "source": "tw-dec2026",
-   "bytes": 590060,
-   "sha256": "ab1409c4d102d61c07fbccc77de5b0df8b10ee0c59b097901ccc8801a9dbe93c"
+   "bytes": 22971,
+   "sha256": "2f0d696877e078ab54c01c4ce0a6d1697a85c2875277ee9a711c25b6b5952d5c"
   },
   {
    "key": "data/sprite/npc/tw_00301.act",
    "path": "data/sprite/npc/tw_00301.act",
    "source": "tw-dec2026",
-   "bytes": 685204,
-   "sha256": "3eb884922d7e1d3cba71aff7c96015a4452e8b6c1ce57e8b34c586eeefebddb6"
+   "bytes": 19284,
+   "sha256": "675e8c97251536693c2525dc13e70f4ff5bae7bbe103ae0ed40ea886d281131d"
   },
   {
    "key": "data/sprite/npc/tw_00301.spr",
    "path": "data/sprite/npc/tw_00301.spr",
    "source": "tw-dec2026",
-   "bytes": 223992,
-   "sha256": "765b6bc45063e8f353a8151dc450f24bb4cedbe49edce2df35dfc5c78352bed6"
+   "bytes": 38014,
+   "sha256": "0fbae9e3439f5f611854e519c694f75f726c006bd47666e32e2abb8eb9aa367d"
   },
   {
    "key": "data/sprite/npc/tw_00302.act",
    "path": "data/sprite/npc/tw_00302.act",
    "source": "tw-dec2026",
-   "bytes": 35540,
-   "sha256": "53a7bf987299ee6143c107e578eb945b4965a7af90844998c2e447556ef78a26"
+   "bytes": 1812,
+   "sha256": "5d869d74423b584594d26ccad8be3152ea591bbd6accfb39ab931b5e7228ffd7"
   },
   {
    "key": "data/sprite/npc/tw_00302.spr",
    "path": "data/sprite/npc/tw_00302.spr",
    "source": "tw-dec2026",
-   "bytes": 74968,
-   "sha256": "e49c7886875bdf4c851802abb2d3218129bacf42b00fa97476bbee147e500c3d"
+   "bytes": 10752,
+   "sha256": "bed9d7a9eae89899e065bdb087648cf3cdb776d986e19170368dc58d060bb074"
   },
   {
    "key": "data/sprite/npc/tw_00303.act",
    "path": "data/sprite/npc/tw_00303.act",
    "source": "tw-dec2026",
-   "bytes": 738452,
-   "sha256": "b332a566f10a865dc0cbb54523677c42b7a4531bd67a5fb790dd5fb9928a80a2"
+   "bytes": 16788,
+   "sha256": "2183e5f7f3959dabad1de32dbdc42538843268d3d8f8e53cfb5f827d5e9c0fc3"
   },
   {
    "key": "data/sprite/npc/tw_00303.spr",
    "path": "data/sprite/npc/tw_00303.spr",
    "source": "tw-dec2026",
-   "bytes": 416584,
-   "sha256": "382af63235d4d483db6b71278f0c0f9498dfedac8c3ce8917998d644cc5f9d50"
+   "bytes": 50182,
+   "sha256": "4d8a4ba1d4947485fda3b32e993d0bf80e00bda518d927e2967ee4b327d5a5fc"
   },
   {
    "key": "data/sprite/npc/tw_00304.act",
    "path": "data/sprite/npc/tw_00304.act",
    "source": "tw-dec2026",
-   "bytes": 991380,
-   "sha256": "6853249aa69e3f817cb121b580bb0876b5328aa88501415873d2e6f505891d28"
+   "bytes": 30100,
+   "sha256": "1e34d126c2f5bc0b04700c5a697d9ffc63a0fa9dda130db3e55a83742767321a"
   },
   {
    "key": "data/sprite/npc/tw_00304.spr",
    "path": "data/sprite/npc/tw_00304.spr",
    "source": "tw-dec2026",
-   "bytes": 175784,
-   "sha256": "51a22767020f1eaa7560e59701d518db0e84c2ebda601446be02fb4d9a590388"
+   "bytes": 22213,
+   "sha256": "75120175abeca1c6945fc4c3a639f385c179247241b6918f2558d4f8dad28f49"
   },
   {
    "key": "data/sprite/npc/tw_00305.act",
    "path": "data/sprite/npc/tw_00305.act",
    "source": "tw-dec2026",
-   "bytes": 792532,
-   "sha256": "a60260c44f2ac60f9569334e27a1ba1db81af55069a5e12b710b883d42fe139a"
+   "bytes": 49236,
+   "sha256": "7d2ab38c54dabe14effc1736d4fe6bf152bae778ec5f92b81c506dd4082a0dd4"
   },
   {
    "key": "data/sprite/npc/tw_00305.spr",
    "path": "data/sprite/npc/tw_00305.spr",
    "source": "tw-dec2026",
-   "bytes": 241172,
-   "sha256": "cd9d70a85c27779a7ed9ab52e57f7f5e17969f25e3c4cf73efcfca48f48cfa31"
+   "bytes": 26072,
+   "sha256": "e477c947227f8b071e0440b14f27d7be00ee6ee89c7c12d85885a6c7493b1e96"
   },
   {
    "key": "data/sprite/npc/tw_00306.act",
    "path": "data/sprite/npc/tw_00306.act",
    "source": "tw-dec2026",
-   "bytes": 1097876,
-   "sha256": "6f67bdf92630c394e1589eca77f30d78f2a30061cfaf2de5cfdc07eddafe1540"
+   "bytes": 44244,
+   "sha256": "d603f522cf7ab21301f864500636a80f327aa2411b13e26f94bd388dbc6d5b46"
   },
   {
    "key": "data/sprite/npc/tw_00306.spr",
    "path": "data/sprite/npc/tw_00306.spr",
    "source": "tw-dec2026",
-   "bytes": 82748,
-   "sha256": "4718548743e9dfb021ef1c7f01e4c7194083ec01d37eff2c60b7bd16625db556"
+   "bytes": 12110,
+   "sha256": "0fabd6549c0287ac66770a0e1b6439623afce191e0f2a5e5d5e605f9cf1ca795"
   },
   {
    "key": "data/sprite/npc/tw_00307.act",
    "path": "data/sprite/npc/tw_00307.act",
    "source": "tw-dec2026",
-   "bytes": 201460,
-   "sha256": "7c566fc8c96524e2261f5f7a7753e909fea1f6b661f9ae2ec7e6d6e7cb1dd99e"
+   "bytes": 29268,
+   "sha256": "728423f81b8ede5cab9b3e0856107176daaae7e66dc33ca88f75116d310ec93b"
   },
   {
    "key": "data/sprite/npc/tw_00307.spr",
    "path": "data/sprite/npc/tw_00307.spr",
    "source": "tw-dec2026",
-   "bytes": 518276,
-   "sha256": "8e5804bad34ddcb3a252754145f675e397bf3891e88814017608967616533800"
+   "bytes": 14638,
+   "sha256": "86497a1218c1a71891f60ed644d4d06d7a474bf80633e3bc6fc9e31294801640"
   },
   {
    "key": "data/sprite/npc/tw_00308.act",
    "path": "data/sprite/npc/tw_00308.act",
    "source": "tw-dec2026",
-   "bytes": 819156,
-   "sha256": "b67c12f09b70170d0fb0a3b18198609b18ae47601747ce589a1fa6f95b91b0e5"
+   "bytes": 51732,
+   "sha256": "1957ce5c4c98dcf05756e3d63fcb930876bc74237f84aaf440d7625707620eed"
   },
   {
    "key": "data/sprite/npc/tw_00308.spr",
    "path": "data/sprite/npc/tw_00308.spr",
    "source": "tw-dec2026",
-   "bytes": 372832,
-   "sha256": "6a2a904360000cde13738dc8360584c337938715824c1f2590c6d8ca9a4c450c"
+   "bytes": 65004,
+   "sha256": "bd1cd7996f67678cf7a7b0726d320a2793f92f77bf0da257d819330652f77788"
   },
   {
    "key": "data/sprite/npc/tw_00309.act",
    "path": "data/sprite/npc/tw_00309.act",
    "source": "tw-dec2026",
-   "bytes": 16276,
-   "sha256": "37360f12523a23aed4e10f2e7d4a82fc0d28d6625eada7d652aee0bc9e5b2268"
+   "bytes": 4308,
+   "sha256": "1912063c4e67c776ba91d0d68521de1ebc5b533ade609496b71adb4816a40008"
   },
   {
    "key": "data/sprite/npc/tw_00309.spr",
    "path": "data/sprite/npc/tw_00309.spr",
    "source": "tw-dec2026",
-   "bytes": 16400,
-   "sha256": "fbc77df526f1b52a5580c4ba6d66331ac4861b78ddb3061b4bac00be1507ecb8"
+   "bytes": 4260,
+   "sha256": "c76f5a8a886702d57d5039a0681a9dc8fe93c254752cedee6dffdbe4874bdfff"
   },
   {
    "key": "data/sprite/npc/tw_00310.act",
    "path": "data/sprite/npc/tw_00310.act",
    "source": "tw-dec2026",
-   "bytes": 16276,
-   "sha256": "4dbe983454b9681ae4b795bfffd30a3f33b312c0cfa1ccf9601a693d091c5828"
+   "bytes": 4308,
+   "sha256": "3a9f4b1f40c51209329a992571b7b523e3b7974238962fa0ff3f4426965750e7"
   },
   {
    "key": "data/sprite/npc/tw_00310.spr",
    "path": "data/sprite/npc/tw_00310.spr",
    "source": "tw-dec2026",
-   "bytes": 19280,
-   "sha256": "4321ebbc8484f325b8ca67d957559752c8bf03fa82368febd228983e6d0ba835"
+   "bytes": 4668,
+   "sha256": "61f16c2b914dc8a722f1904ee0d3fba72b3b74740802773e1b1a739d15d2b825"
   },
   {
    "key": "data/sprite/npc/tw_00314.act",
    "path": "data/sprite/npc/tw_00314.act",
    "source": "tw-dec2026",
-   "bytes": 680212,
-   "sha256": "699fb7d168e9c581f2ba21ca352079ebec22079f424b1a2045d8ff0b62bc1281"
+   "bytes": 21780,
+   "sha256": "921121e6337c7c498135f73a1a5fae5c94ef3c46adb73b34d28b4cf2a5dd698b"
   },
   {
    "key": "data/sprite/npc/tw_00314.spr",
    "path": "data/sprite/npc/tw_00314.spr",
    "source": "tw-dec2026",
-   "bytes": 69848,
-   "sha256": "045b1e37d3df5f861fbbb80af75554a3654b4731b2c18d4e4955dae99d701327"
+   "bytes": 11252,
+   "sha256": "713e2b55abfe822160d26c81c089f2f22b7299e9d9012a23829a19a286dbbcf2"
   },
   {
    "key": "data/sprite/npc/tw_00316.act",
    "path": "data/sprite/npc/tw_00316.act",
    "source": "tw-dec2026",
-   "bytes": 378324,
-   "sha256": "044bbee24df457c480bcd2857d87e60cf85ae9637d2c744ced63ed9966120589"
+   "bytes": 79188,
+   "sha256": "d664a434075492baf53238eeab338bacc1c1a72845e63b9af82a6f1101106941"
   },
   {
    "key": "data/sprite/npc/tw_00316.spr",
    "path": "data/sprite/npc/tw_00316.spr",
    "source": "tw-dec2026",
-   "bytes": 615824,
-   "sha256": "21c2ac3a85acf7a42f522e381b99f246759d68cfccca8b805332af3cdb6642fd"
+   "bytes": 18339,
+   "sha256": "eedd3fb68d37fd489e47289f924903f6c927b62b02bcd60a37510710ab43ba48"
   },
   {
    "key": "data/sprite/npc/tw_00519.act",
    "path": "data/sprite/npc/tw_00519.act",
    "source": "tw-dec2026",
-   "bytes": 1080340,
-   "sha256": "5c5fb1afa9f404f6bf2f6711ab515fef8de78b267b6be6fd80a0142d6a8ba86a"
+   "bytes": 15124,
+   "sha256": "59f64ad4d4ce86538f87f531e4ffc0216a7c00cd413f84398a55fd4ea3a6f02a"
   },
   {
    "key": "data/sprite/npc/tw_00519.spr",
    "path": "data/sprite/npc/tw_00519.spr",
    "source": "tw-dec2026",
-   "bytes": 17393252,
-   "sha256": "4c6a9692ccd456eb57c514c59a88cf38a653bc49282bbc61f199de17a0160d0b"
+   "bytes": 69195,
+   "sha256": "461148feed2e688515dc183913b6f93014ce44998a34f3dd288e14556c9ca9e5"
   },
   {
    "key": "data/sprite/npc/tw_00524.act",
    "path": "data/sprite/npc/tw_00524.act",
    "source": "tw-dec2026",
-   "bytes": 657092,
-   "sha256": "27f170a9a6f57c2600012958d223ddba035f86a5973639353d8bb80833c78bb8"
+   "bytes": 22196,
+   "sha256": "e73eb785c4a06ae44397b6c96bff2036d155364a33b5f948a6ab23ad0e2d2870"
   },
   {
    "key": "data/sprite/npc/tw_00524.spr",
    "path": "data/sprite/npc/tw_00524.spr",
    "source": "tw-dec2026",
-   "bytes": 20816116,
-   "sha256": "cccfaac719636218f0a2ee7ce9852e79c36abf998b5031595a7becb41e01016c"
+   "bytes": 161323,
+   "sha256": "a79727a7ed4e818dfcd485cc21141ab28858c2ed73110403a0e34462298ea111"
   },
   {
    "key": "data/sprite/npc/tw_00531.act",
    "path": "data/sprite/npc/tw_00531.act",
    "source": "tw-dec2026",
-   "bytes": 675284,
-   "sha256": "831e73cbc018e27f8d93254b82ac515d3ce714ba7c5bce972b06495d374fccab"
+   "bytes": 23444,
+   "sha256": "1b186e794d9a2bb9211e765ff2d72ce136759c08c5eeaf25172093578a8889df"
   },
   {
    "key": "data/sprite/npc/tw_00531.spr",
    "path": "data/sprite/npc/tw_00531.spr",
    "source": "tw-dec2026",
-   "bytes": 273796,
-   "sha256": "290ec6744588e880a5b2dd892947641f4096bb252f59f5cca9986f9be8056f37"
+   "bytes": 26790,
+   "sha256": "e0646627e02c7166f48d99ce93797153b4ef1606f4782c9c7bfa9504eb9c535c"
   },
   {
    "key": "data/sprite/npc/tw_00532.act",
    "path": "data/sprite/npc/tw_00532.act",
    "source": "tw-dec2026",
-   "bytes": 831180,
-   "sha256": "9ae66d2857163fff7379fb1bacb216607d844d17ccdc933a1a076125e80ee561"
+   "bytes": 19284,
+   "sha256": "56d7adbb0a7de041d3a16b88641b9994e09f1d1f0beb60ae3b5ff9dfa69ea2a7"
   },
   {
    "key": "data/sprite/npc/tw_00532.spr",
    "path": "data/sprite/npc/tw_00532.spr",
    "source": "tw-dec2026",
-   "bytes": 763280,
-   "sha256": "e1d90c56d00b01292d70f69989b76ae7f2e5982188b7d054b095563badd3fb2f"
+   "bytes": 19200,
+   "sha256": "2885fc23750848259b8d0848bdf0bf0c8036f70755ec18ca1d7f287df2070e2a"
   },
   {
    "key": "data/sprite/npc/tw_00533.act",
    "path": "data/sprite/npc/tw_00533.act",
    "source": "tw-dec2026",
-   "bytes": 143076,
-   "sha256": "d18d5389a293347219b76890b5039420e81cbe8eafd8c70025937c4c89b941a7"
+   "bytes": 3476,
+   "sha256": "c1a8abaf05d8264535f2827526a7f1120524a95247165cc10bfa8b080dab3ecf"
   },
   {
    "key": "data/sprite/npc/tw_00533.spr",
    "path": "data/sprite/npc/tw_00533.spr",
    "source": "tw-dec2026",
-   "bytes": 92040,
-   "sha256": "aaf0e6da148bd52c6d8c0159c10b7d4dad772f23db5669668003ec8caa73748f"
+   "bytes": 5516,
+   "sha256": "86e08147a31f490b58b6732f296b788c58dde684745e3f9509343a8ea0295189"
   },
   {
    "key": "data/sprite/npc/tw_00534.act",
    "path": "data/sprite/npc/tw_00534.act",
    "source": "tw-dec2026",
-   "bytes": 243412,
-   "sha256": "705bdaedb79bfad84694ad51be625fae458409a3ed8046aa07c4a49dee6ffc51"
+   "bytes": 30932,
+   "sha256": "b33ef7907f5e764d4572e758e906abeaec5fbe99389a675515047f97ab39649a"
   },
   {
    "key": "data/sprite/npc/tw_00534.spr",
    "path": "data/sprite/npc/tw_00534.spr",
    "source": "tw-dec2026",
-   "bytes": 156480,
-   "sha256": "1a602eb95b4f0fcba752d3a24cc5db80e181faccf3c912d081a7f2b5f7b349f2"
+   "bytes": 30132,
+   "sha256": "fe3196d679c31a72b0eaf00da18ff055e48053cc6512fa8a0722e7a9504ddaaa"
   },
   {
    "key": "data/sprite/npc/tw_00535.act",
    "path": "data/sprite/npc/tw_00535.act",
    "source": "tw-dec2026",
-   "bytes": 705172,
-   "sha256": "aaade49f11d15b33d4f58c088ed21d365db31006852dcae74509e3148c858751"
+   "bytes": 26772,
+   "sha256": "1a0469d72223449045dd5bb3f93af3b4ae52a560d611268ad3c3033867d908fb"
   },
   {
    "key": "data/sprite/npc/tw_00535.spr",
    "path": "data/sprite/npc/tw_00535.spr",
    "source": "tw-dec2026",
-   "bytes": 236988,
-   "sha256": "a8c3ac7d6e9ddbe6bb0a4901a70c46f2a02a8151bd6141bf5a7885a5b66f2e39"
+   "bytes": 43673,
+   "sha256": "ee6f2af6193d7749a10b22c338ea75d6be64ab18e48beb8e97cb36b2c184fdd1"
   },
   {
    "key": "data/sprite/npc/tw_00536.act",
    "path": "data/sprite/npc/tw_00536.act",
    "source": "tw-dec2026",
-   "bytes": 220948,
-   "sha256": "cb20c976420ed5d5006ad9b2989c2146831c94535353ab2eef66724f8ddf97d8"
+   "bytes": 5972,
+   "sha256": "4bc4670395bdb6fcbfdd1067ff640a8fa884c425890a4023e0b5b4e73a1c0157"
   },
   {
    "key": "data/sprite/npc/tw_00536.spr",
    "path": "data/sprite/npc/tw_00536.spr",
    "source": "tw-dec2026",
-   "bytes": 117332,
-   "sha256": "0a7d55647df3e94076b6ba15830381d17cae18499c0f7283a5f025191d208c63"
+   "bytes": 20190,
+   "sha256": "1b6c69ba9f7e831a42e979818a9ccc1b42877f434aa8f852f2a1901960453b3c"
   },
   {
    "key": "data/sprite/npc/tw_00540.act",
    "path": "data/sprite/npc/tw_00540.act",
    "source": "tw-dec2026",
-   "bytes": 297492,
-   "sha256": "3fde4fd8089f3c91745c6b5fdf4fafd48e30e8d1cb96c96c84af365bac0e63f0"
+   "bytes": 41748,
+   "sha256": "8e10742894f460610aaca8338b19e380555d9371bcb3c53bdb442c35aa57c16c"
   },
   {
    "key": "data/sprite/npc/tw_00540.spr",
    "path": "data/sprite/npc/tw_00540.spr",
    "source": "tw-dec2026",
-   "bytes": 113704,
-   "sha256": "12342ec0079f7f92c8ecff4fed763c024e18ef828f6e839201b353ad762e65e4"
+   "bytes": 17792,
+   "sha256": "4f9a0fe3c034a4c8739d805def619421875620bfbd6e78ab5c325e0c953e4dbb"
   },
   {
    "key": "data/sprite/npc/tw_00541.act",
    "path": "data/sprite/npc/tw_00541.act",
    "source": "tw-dec2026",
-   "bytes": 155388,
-   "sha256": "195567d8afb0e08723f2ce4997b40e8c273796de81ae697a14f17a1c68145526"
+   "bytes": 7012,
+   "sha256": "c34585e788709531dbbb13a785c15eb373c7a03fa24c2f8216ec98046a1ed487"
   },
   {
    "key": "data/sprite/npc/tw_00541.spr",
    "path": "data/sprite/npc/tw_00541.spr",
    "source": "tw-dec2026",
-   "bytes": 431484,
-   "sha256": "748b4c20c0eb7929ba22f4b4d70f61853df1eba7b44b9c8e810203e820f8c332"
+   "bytes": 44215,
+   "sha256": "c57700aae4d934484ceef5effd30a0dc71a4f3d36344aaeeee6d460775a4175a"
   },
   {
    "key": "data/sprite/npc/tw_00542.act",
    "path": "data/sprite/npc/tw_00542.act",
    "source": "tw-dec2026",
-   "bytes": 714324,
-   "sha256": "9f1d93c4611c874e6d66d1bb15c216b63feee682159172f34b979e7678d0b200"
+   "bytes": 33428,
+   "sha256": "950272049c5bfc4ac5073dda43eea03398551fd5fe261d4ae61671efecc2d3a3"
   },
   {
    "key": "data/sprite/npc/tw_00542.spr",
    "path": "data/sprite/npc/tw_00542.spr",
    "source": "tw-dec2026",
-   "bytes": 53532,
-   "sha256": "32fbff70d5c3007316c0d120f7ceea864e0dc1d6677a75159602e003f14e0543"
+   "bytes": 11362,
+   "sha256": "fbaa03edef576d141fe79841ad6129f784ae8a7a850d28caedae43eedeefa371"
   },
   {
    "key": "data/sprite/npc/tw_00544.act",
    "path": "data/sprite/npc/tw_00544.act",
    "source": "tw-dec2026",
-   "bytes": 984788,
-   "sha256": "f7946e8da8f5f2b9ebb31e615a8c2f6d1c1e76a20ce5ec0029b02f5cbb4bb846"
+   "bytes": 25940,
+   "sha256": "3ab343873145612815257c99290dc2cfc2fed84ee60e4f484bb8675aa695bd34"
   },
   {
    "key": "data/sprite/npc/tw_00544.spr",
    "path": "data/sprite/npc/tw_00544.spr",
    "source": "tw-dec2026",
-   "bytes": 54808,
-   "sha256": "43929d809487e1137067e223e3d0361d7cf123250d76786ca79f4b68e6818b6b"
+   "bytes": 12005,
+   "sha256": "66419e2342b2b43fc2d18874e2025d50810b1a3108adc5a0bbcaf1599d11be98"
   },
   {
    "key": "data/sprite/npc/tw_00545.act",
    "path": "data/sprite/npc/tw_00545.act",
    "source": "tw-dec2026",
-   "bytes": 973780,
-   "sha256": "6b4cbaccc39f0aca8ec1a59ef15ac2a47d7c6ac381faaff9aeafbf97a56be56e"
+   "bytes": 31700,
+   "sha256": "79aa6cc4115086b12ffad5cb85e3acfaf0a41eb822f8548d7a5afdd03c985233"
   },
   {
    "key": "data/sprite/npc/tw_00545.spr",
    "path": "data/sprite/npc/tw_00545.spr",
    "source": "tw-dec2026",
-   "bytes": 1024628,
-   "sha256": "6fad9414e71b0580804c7c3d31fc0e271957207e6dbf3fb006750332a60f2522"
+   "bytes": 120929,
+   "sha256": "f00eafeece16f6ed54a12a22f64b8d4c271924d7fdf49c4be2b6ded6d19358ef"
   },
   {
    "key": "data/sprite/npc/tw_00550.act",
    "path": "data/sprite/npc/tw_00550.act",
    "source": "tw-dec2026",
-   "bytes": 274324,
-   "sha256": "032838cd325cbcd6499a51de6233623e13f1abf4a18460834c8f49d2d2f269ef"
+   "bytes": 16788,
+   "sha256": "81db2e6d904c7e2a79a7d3ffa84fa38a82ffc2a24694c16bd8032c1abf5e118d"
   },
   {
    "key": "data/sprite/npc/tw_00550.spr",
    "path": "data/sprite/npc/tw_00550.spr",
    "source": "tw-dec2026",
-   "bytes": 304700,
-   "sha256": "8a97ab5bc342e17f41b0c33ecd1e0403cb480c84a6f74fe892a8cc9383bf9f64"
+   "bytes": 42134,
+   "sha256": "5807c5db8f0e30d6480303fdca9cae0e084aaea0e80b443926e66fc3e2043aae"
   },
   {
    "key": "data/sprite/npc/tw_00551.act",
    "path": "data/sprite/npc/tw_00551.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "fb111ce5576c8231fac47138452209b3383f107c5fe585609dc77ebd8772fc28"
+   "bytes": 1812,
+   "sha256": "4bbcc2bc8d85aa720dbb29320cf3744d82f06fbaab5ca51e8ca43c04cac04348"
   },
   {
    "key": "data/sprite/npc/tw_00551.spr",
    "path": "data/sprite/npc/tw_00551.spr",
    "source": "tw-dec2026",
-   "bytes": 28400,
-   "sha256": "2f250dfffa589bcb5811d5371082b04275baf6a8fe6f94f0af01959299bed602"
+   "bytes": 5516,
+   "sha256": "644b161848704a3856fff945d8a6ecac7f4ca247240f248ce3184d272e89a98f"
   },
   {
    "key": "data/sprite/npc/tw_00552.act",
    "path": "data/sprite/npc/tw_00552.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "c834dd7531304e691f160637a68748048367831a6c7484eb6663307ac382e547"
+   "bytes": 1812,
+   "sha256": "59ef209ef74c0fefd9ca9824c8437790130075eddd004efbe9a975938575c677"
   },
   {
    "key": "data/sprite/npc/tw_00552.spr",
    "path": "data/sprite/npc/tw_00552.spr",
    "source": "tw-dec2026",
-   "bytes": 71696,
-   "sha256": "dfb61d30ef9133b98112775520d2836ebc47dc6046148336c22b3ce12a2c1323"
+   "bytes": 8828,
+   "sha256": "17d16fc63f7bbd413d55a6942321f50410bded4c0f8ea0837a8aeeac8e2bc41e"
   },
   {
    "key": "data/sprite/npc/tw_00553.act",
    "path": "data/sprite/npc/tw_00553.act",
    "source": "tw-dec2026",
-   "bytes": 1162836,
-   "sha256": "6463f44f881b76f4fcfee2252e49974b8dc5b3b46790c962eec0ae687cbacb7d"
+   "bytes": 50068,
+   "sha256": "ffc60005bfcd0e5adf33a224cb3e342de9817c528f3738458c32bc526464808e"
   },
   {
    "key": "data/sprite/npc/tw_00553.spr",
    "path": "data/sprite/npc/tw_00553.spr",
    "source": "tw-dec2026",
-   "bytes": 313000,
-   "sha256": "961e1e651eb0f613a24e4b1baa62763862fe601c88a3a794e2a9002e0e3b6566"
+   "bytes": 40802,
+   "sha256": "6383d42fc1958982721c77444d95c09c9869ef5b5b4ae71e58b2e35832dc4e2a"
   },
   {
    "key": "data/sprite/npc/tw_00554.act",
    "path": "data/sprite/npc/tw_00554.act",
    "source": "tw-dec2026",
-   "bytes": 72084,
-   "sha256": "6f51f8cbd4a0fef78aa115fbd2d04ce5a597c552180cd9a7e38062f87d40e98d"
+   "bytes": 1812,
+   "sha256": "be5b689f85d351ac5d049ea514bda65ae1284cd9664c7f4b469930c675c0dc72"
   },
   {
    "key": "data/sprite/npc/tw_00554.spr",
    "path": "data/sprite/npc/tw_00554.spr",
    "source": "tw-dec2026",
-   "bytes": 95448,
-   "sha256": "6f026b09c61d17eb37022fd721c799245d067d14e811d8dffc1281fff7ae9476"
+   "bytes": 6626,
+   "sha256": "049293addc67abfab50ed3af29a4627b2089bb69a1cac77d6037542dc4362241"
   },
   {
    "key": "data/sprite/npc/tw_00555.act",
    "path": "data/sprite/npc/tw_00555.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "7f7f334fa95dc0db089d9da85a56f69bebdbc5673b5f536b591820bcbf0cbbd2"
+   "bytes": 1812,
+   "sha256": "3e4ad9647e225496357f9aa24d02f35d7d3eda95ccf0451b9e5f1db752319b20"
   },
   {
    "key": "data/sprite/npc/tw_00555.spr",
    "path": "data/sprite/npc/tw_00555.spr",
    "source": "tw-dec2026",
-   "bytes": 18636,
-   "sha256": "8023d5df4086c359050e07fdc06d760af1c0a99579de19942f5f58834034286c"
+   "bytes": 3634,
+   "sha256": "e90956c7bd073a5fd8311c2fa6afb8f0720d996b331ad07436334c55e33e5da3"
   },
   {
    "key": "data/sprite/npc/tw_00586.act",
    "path": "data/sprite/npc/tw_00586.act",
    "source": "tw-dec2026",
-   "bytes": 803860,
-   "sha256": "48be4c9286a3ab7e022250dc1507de77bcfb809d82e811c959cc121edd0df8b8"
+   "bytes": 35924,
+   "sha256": "851b05048e1068a17a28098d08a11114762341dd36320dd8e934319e0c12d757"
   },
   {
    "key": "data/sprite/npc/tw_00586.spr",
    "path": "data/sprite/npc/tw_00586.spr",
    "source": "tw-dec2026",
-   "bytes": 5861776,
-   "sha256": "27c22d4f917bdffa767f4b019e81d7c0a7e47f8367339a0f2e243587908ebce5"
+   "bytes": 153836,
+   "sha256": "7deed622758d80d22b73a701899c0028847a381471e82ca50404e0903fea64fb"
   },
   {
    "key": "data/sprite/npc/tw_00749.act",
    "path": "data/sprite/npc/tw_00749.act",
    "source": "tw-dec2026",
-   "bytes": 38740,
-   "sha256": "89c111fb10f628dd26381b515e45a16d87c0eff9b6ab9039386c7b5c2e0f202d"
+   "bytes": 3476,
+   "sha256": "e92d971f3e7f9a4c6faaa3fccd99b971c6900e88ef317ee8f8e5e2f13a02d299"
   },
   {
    "key": "data/sprite/npc/tw_00749.spr",
    "path": "data/sprite/npc/tw_00749.spr",
    "source": "tw-dec2026",
-   "bytes": 59800,
-   "sha256": "1e6667452e6a8e32183737042329bf4f2d5a5c9e948e0959c5498c8ce0813c59"
+   "bytes": 9146,
+   "sha256": "a0aa2af1edbeec930cb6af9fcc61921fe21a5fac6fa64c271cf40fe90486f59b"
   },
   {
    "key": "data/sprite/npc/tw_00750.act",
    "path": "data/sprite/npc/tw_00750.act",
    "source": "tw-dec2026",
-   "bytes": 38740,
-   "sha256": "4bedaa55718ed6db4e5edb1d260ad1f2c03ef0b83242fc7e95bf1e24ab1c19d5"
+   "bytes": 3476,
+   "sha256": "187eda6432dcdeee4920b3f801005e7a989ce6c1350b85a227c503ee92944be8"
   },
   {
    "key": "data/sprite/npc/tw_00750.spr",
    "path": "data/sprite/npc/tw_00750.spr",
    "source": "tw-dec2026",
-   "bytes": 58472,
-   "sha256": "af960894d60a4ba092f879c04abf6fd5d2b182cf664f954e20d3f7473cb39e22"
+   "bytes": 9112,
+   "sha256": "4672779ea20eaaae53ae9271589d795618ae01d0d5f48935440c584db9129925"
   },
   {
    "key": "data/sprite/npc/tw_00751.act",
    "path": "data/sprite/npc/tw_00751.act",
    "source": "tw-dec2026",
-   "bytes": 718484,
-   "sha256": "f9afb9cc1a04a3f53b04e906f6e7df14446b57eef63012e21b5713e09e99fe71"
+   "bytes": 44244,
+   "sha256": "8ec03dcba33281b1bb3b20e3d6a44794c9b591bdbc2c3b204e11623fce5d81a3"
   },
   {
    "key": "data/sprite/npc/tw_00751.spr",
    "path": "data/sprite/npc/tw_00751.spr",
    "source": "tw-dec2026",
-   "bytes": 50016,
-   "sha256": "53bac79cbe572362f1163fc7d7671b605cb2fcbc2c244de706df8337dae005f1"
+   "bytes": 11202,
+   "sha256": "e4a3803b4816db473cce36f3472864e7312c4fa8bb576dc51d0f21d696eb5046"
   },
   {
    "key": "data/sprite/npc/tw_00752.act",
    "path": "data/sprite/npc/tw_00752.act",
    "source": "tw-dec2026",
-   "bytes": 37908,
-   "sha256": "76144f6ad7139fdb7c363282613b6c6982504490a5801d74a62d86144da62ee2"
+   "bytes": 1812,
+   "sha256": "2d8b62cf7462a70887dcd762e4fd066a296780cc0a65092b177ff3d800f37b30"
   },
   {
    "key": "data/sprite/npc/tw_00752.spr",
    "path": "data/sprite/npc/tw_00752.spr",
    "source": "tw-dec2026",
-   "bytes": 456220,
-   "sha256": "9d9c14649236d7a7c88ec869b489d82aaccc5b4dfd1d1c972f399f0545d34e28"
+   "bytes": 11184,
+   "sha256": "c75cb739ccc0dbd31118b41ddeb9f64cdea4daf3405e846f869ae91f84f34396"
   },
   {
    "key": "data/sprite/npc/tw_00753.act",
    "path": "data/sprite/npc/tw_00753.act",
    "source": "tw-dec2026",
-   "bytes": 699348,
-   "sha256": "40eef35c97f998574ff7a5f6c94b2c8e3373a746a28c6e2204a9ee4d5c739745"
+   "bytes": 25940,
+   "sha256": "6fa6057ba6cab972c33a7471959157b68b6c3a83e200a2c9689c93f3d8a49da7"
   },
   {
    "key": "data/sprite/npc/tw_00753.spr",
    "path": "data/sprite/npc/tw_00753.spr",
    "source": "tw-dec2026",
-   "bytes": 121448,
-   "sha256": "ec88437a3e21c0ec3c514e252844a54376884df3624e149766a0e0a79ed3e28a"
+   "bytes": 23180,
+   "sha256": "3fc572537e122660a73b4619fbcc1f33ce049776f39fb8281a0ffdbfbd1280f3"
   },
   {
    "key": "data/sprite/npc/tw_00754.act",
    "path": "data/sprite/npc/tw_00754.act",
    "source": "tw-dec2026",
-   "bytes": 671892,
-   "sha256": "f75eef3a0e89bbddd4375accabb3f1bb0f06a4d0b3360c237f148a942827a841"
+   "bytes": 20116,
+   "sha256": "6393c4408e2c00068131991b4da2c065ad800b6ec2380993cb818c212e4adfd0"
   },
   {
    "key": "data/sprite/npc/tw_00754.spr",
    "path": "data/sprite/npc/tw_00754.spr",
    "source": "tw-dec2026",
-   "bytes": 101876,
-   "sha256": "cf34de1accb9b1c644326eae7b623ce3150fab52d1a51b40d3aa36fb388edeee"
+   "bytes": 15731,
+   "sha256": "71b7f29b3010209bba344e3710496e7a7b54cb76f58034071973d5f3e63225a9"
   },
   {
    "key": "data/sprite/npc/tw_00762.act",
    "path": "data/sprite/npc/tw_00762.act",
    "source": "tw-dec2026",
-   "bytes": 5604,
-   "sha256": "9c0de482f81f8ae6ef362f2e31ddf0dd1c955068051b0e47743874b242bc1345"
+   "bytes": 916,
+   "sha256": "f4c3d8c8cc3a89c21b326398b88205ebfad702c9a347e293445a66e8011f7f0e"
   },
   {
    "key": "data/sprite/npc/tw_00762.spr",
    "path": "data/sprite/npc/tw_00762.spr",
    "source": "tw-dec2026",
-   "bytes": 194292,
-   "sha256": "648365e50fa33fb8a4217bee1ee2ca81acfb6823fdd4405358710206b4cec53c"
+   "bytes": 27089,
+   "sha256": "f80276cee5533403c39e0d55dbc37d87d2a94781f9abbe8ed37168537a68e1c0"
   },
   {
    "key": "data/sprite/npc/tw_01066.act",
    "path": "data/sprite/npc/tw_01066.act",
    "source": "tw-dec2026",
-   "bytes": 511284,
-   "sha256": "f1a058602507c44c7cc9e856fe3d56113ddb37a699ec9e60e2104badf5533988"
+   "bytes": 40084,
+   "sha256": "2ae7afed93c53947210b0e3ac05b1a2bafad979e5607e6323aa5ccfc6df5d6e1"
   },
   {
    "key": "data/sprite/npc/tw_01066.spr",
    "path": "data/sprite/npc/tw_01066.spr",
    "source": "tw-dec2026",
-   "bytes": 4361004,
-   "sha256": "960a8d134b5e698d82ae95f4055cc950112462dba27fb43442f836369d599dcc"
+   "bytes": 83521,
+   "sha256": "de59f4cee67852d4fb4fd10ea12fc31b8b1ff7128e3c97844c040e2ede26f410"
   },
   {
    "key": "data/sprite/npc/tw_01067.act",
    "path": "data/sprite/npc/tw_01067.act",
    "source": "tw-dec2026",
-   "bytes": 360916,
-   "sha256": "abeacb93fd5b9fdccc2e651861e534337ca03f53821a57d13458c9c4ef9e19bf"
+   "bytes": 36756,
+   "sha256": "f694e9526ed642e4ed27c31734be83e11566dc70da2fea7386eedfaa5abcac93"
   },
   {
    "key": "data/sprite/npc/tw_01067.spr",
    "path": "data/sprite/npc/tw_01067.spr",
    "source": "tw-dec2026",
-   "bytes": 2974272,
-   "sha256": "139c8e2c747d49fd0e75e079580bedbe10ebc33d465240f32341007a63e78614"
+   "bytes": 90651,
+   "sha256": "1a0a1cec794a792204fc68629aac15b733b715d2a75068f5e287049450adf6c8"
   },
   {
    "key": "data/sprite/npc/tw_01166.act",
    "path": "data/sprite/npc/tw_01166.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "fb37e805f25baed5f81cfb6c977873fffbec1272e021642aa9730a1322b32468"
+   "bytes": 1812,
+   "sha256": "427c0fbd3eaeb3e1d090cd31b038f45c6926250928ed6dd4db7704fd5717c71c"
   },
   {
    "key": "data/sprite/npc/tw_01166.spr",
    "path": "data/sprite/npc/tw_01166.spr",
    "source": "tw-dec2026",
-   "bytes": 13804,
-   "sha256": "fbbbaa5a74e9e4ff5ba9fbb32d9ec2c1f798e2112042d697f7905214161f3dca"
+   "bytes": 3707,
+   "sha256": "a5b9e6545b6274ab9c1c538a0ffe8f94a6258e5dbebafcc5b94fff0aebe6e39c"
   },
   {
    "key": "data/sprite/npc/tw_01193.act",
    "path": "data/sprite/npc/tw_01193.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "99ab82fa7314b7a31219b4b3f3950913289ce2ac45de074880a733cf47355936"
+   "bytes": 1812,
+   "sha256": "71daaeac2d23b41dcd02e0ea19379d2bd347b0ebb194c1d92e8bf8fbd551a03b"
   },
   {
    "key": "data/sprite/npc/tw_01193.spr",
    "path": "data/sprite/npc/tw_01193.spr",
    "source": "tw-dec2026",
-   "bytes": 14284,
-   "sha256": "26a3d669b0af6cc4a61d81ab900afac6c5afaf80f35a05cbe7769d856db9379a"
+   "bytes": 3493,
+   "sha256": "87075216fc6662079e585f95599b3fb139997fb0a7125b784946f2ad1a760be6"
   },
   {
    "key": "data/sprite/npc/tw_01273.act",
    "path": "data/sprite/npc/tw_01273.act",
    "source": "tw-dec2026",
-   "bytes": 326612,
-   "sha256": "1ba61f89d563c6fd96917042b4014e3789b1e4c04a423e652c3753e7519d6d8e"
+   "bytes": 59220,
+   "sha256": "199b43ec47025762c14e615683bbe2e1fe349bff5391c45867519d0c1661dd74"
   },
   {
    "key": "data/sprite/npc/tw_01273.spr",
    "path": "data/sprite/npc/tw_01273.spr",
    "source": "tw-dec2026",
-   "bytes": 515080,
-   "sha256": "2ba8fb3996714e267c04c1e82c6edd9b24d4459205c5248352a444c66a2360ba"
+   "bytes": 80096,
+   "sha256": "eb14547591361c16c227f37bacc5a3d76bea69084e11e6c955b639945e22b9e0"
   },
   {
    "key": "data/sprite/npc/tw_01290.act",
    "path": "data/sprite/npc/tw_01290.act",
    "source": "tw-dec2026",
-   "bytes": 697684,
-   "sha256": "cdc3a557c162fde35ad60381b6336df4c5999b95ffb78f74e29cf0166bdb14f6"
+   "bytes": 26772,
+   "sha256": "f958e25c64709064eef953363bf95c71711ffa328caa479c88e93a0290d454a2"
   },
   {
    "key": "data/sprite/npc/tw_01290.spr",
    "path": "data/sprite/npc/tw_01290.spr",
    "source": "tw-dec2026",
-   "bytes": 139284,
-   "sha256": "fc178ab33cbcbc205eac800386c1482c88fa25845b090c573e49a54a4afb8c42"
+   "bytes": 20424,
+   "sha256": "5b8be71036f1f243c0166abe10243783efb703bfad92ee686dbcb7ef160da18a"
   },
   {
    "key": "data/sprite/npc/tw_01321.act",
    "path": "data/sprite/npc/tw_01321.act",
    "source": "tw-dec2026",
-   "bytes": 415260,
-   "sha256": "111f01f17e4ff686e2818e1adcbd8cd8a65f964812fd62b11d7b4361b4c23a59"
+   "bytes": 24484,
+   "sha256": "81c5165655d39222a7cc8211ee83d0755bbc8e61a3515fec650243229fdecb48"
   },
   {
    "key": "data/sprite/npc/tw_01321.spr",
    "path": "data/sprite/npc/tw_01321.spr",
    "source": "tw-dec2026",
-   "bytes": 799864,
-   "sha256": "5593dfa91829bcba5e1e9e3b0189d5ae3a4b288f8cb41ccd05660c702ca4f2be"
+   "bytes": 16970,
+   "sha256": "5a8257b382ddd8fbd7383ed0233c85f71418a506cbd7753c71b41830904f47a2"
   },
   {
    "key": "data/sprite/npc/tw_01325.act",
    "path": "data/sprite/npc/tw_01325.act",
    "source": "tw-dec2026",
-   "bytes": 153748,
-   "sha256": "f29064655479c38c1b11fd34483c31198691fcd37a1d144651b78b1afa532ebd"
+   "bytes": 41748,
+   "sha256": "bde96d745820d55ec14aea4b525c19b1661f4457e1e6fc301e6c48cb3e4587af"
   },
   {
    "key": "data/sprite/npc/tw_01325.spr",
    "path": "data/sprite/npc/tw_01325.spr",
    "source": "tw-dec2026",
-   "bytes": 105640,
-   "sha256": "719b4c8375a1ec586391fddfdc0fa23b605bdb7d3c129218a65eb2eb43e45b90"
+   "bytes": 18696,
+   "sha256": "f0d42f400956f105a2f6320d062dad9aa88595d2cf533ad058f08fd545f1ffff"
   },
   {
    "key": "data/sprite/npc/tw_01575.act",
    "path": "data/sprite/npc/tw_01575.act",
    "source": "tw-dec2026",
-   "bytes": 392404,
-   "sha256": "1de2de0e029c2b0d174bb00831203a59da6ee1b917b2f4fca1f7963611666ba1"
+   "bytes": 50068,
+   "sha256": "0f3178d98af4a50b3ffbb819759066c31dd62756815f4f2fefebd3e60b16dc13"
   },
   {
    "key": "data/sprite/npc/tw_01575.spr",
    "path": "data/sprite/npc/tw_01575.spr",
    "source": "tw-dec2026",
-   "bytes": 366192,
-   "sha256": "73f202e78d1f2cd90fc69b87d2f2876c4e779195fd581b526e370933858a052c"
+   "bytes": 31608,
+   "sha256": "d9085571c8df63ebf60244874790000022829f96b353f469b1c3037538c71519"
   },
   {
    "key": "data/sprite/npc/tw_01576.act",
    "path": "data/sprite/npc/tw_01576.act",
    "source": "tw-dec2026",
-   "bytes": 572052,
-   "sha256": "b7c7af9494282d3f3784316aa9bac168b75d2618d66ebbce8cec8dd7593d8e41"
+   "bytes": 76692,
+   "sha256": "0f75f034dcde3eaca15f8b9ad918a1b2270edb2962b3eef10be1d0f9f9b556a2"
   },
   {
    "key": "data/sprite/npc/tw_01576.spr",
    "path": "data/sprite/npc/tw_01576.spr",
    "source": "tw-dec2026",
-   "bytes": 362184,
-   "sha256": "373865887c593e923dce2bb9c06b815cd6f9212ab91c25aae3d228b74c537cfc"
+   "bytes": 53609,
+   "sha256": "56a758342b3e64ebed1b2c3d9baa7f93754f61890952aa0a5f51fff29af9a270"
   },
   {
    "key": "data/sprite/npc/tw_01578.act",
    "path": "data/sprite/npc/tw_01578.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "3ab57b276f278f0c4e35a2504186d769308f6c243528120e263acca3f389bd35"
+   "bytes": 1812,
+   "sha256": "8c9b2193392e0a2119fec7f9d871dcafa2e58677b9c6a884ca50653407253da3"
   },
   {
    "key": "data/sprite/npc/tw_01578.spr",
    "path": "data/sprite/npc/tw_01578.spr",
    "source": "tw-dec2026",
-   "bytes": 48920,
-   "sha256": "7a589876159c444f3c96715081fd78f94f996fb3fa5fed7897887ba6bb1ca9c8"
+   "bytes": 11183,
+   "sha256": "6784f490ae7051b5f2a1b4d8718b1937c855b08ac3f5fff35ef5ec9632f707fd"
   },
   {
    "key": "data/sprite/npc/tw_01579.act",
    "path": "data/sprite/npc/tw_01579.act",
    "source": "tw-dec2026",
-   "bytes": 376532,
-   "sha256": "3ec2a67b04e67319c6b44394dee1e96de7bbed496f600f6a280c4cdbf71021be"
+   "bytes": 51732,
+   "sha256": "80a91c1d12000c2d9e14513c98769dd37580eed5758f3035d5c3f7e250937338"
   },
   {
    "key": "data/sprite/npc/tw_01579.spr",
    "path": "data/sprite/npc/tw_01579.spr",
    "source": "tw-dec2026",
-   "bytes": 80252,
-   "sha256": "75c42497a7db8bd7c971b3d9fd2933bb002a05b663ba3f3b843bb67c5ff6586d"
+   "bytes": 14242,
+   "sha256": "92a5b61f6d0472da6a0b530934259877d040e1705a12aa0075f98a031c2c9074"
   },
   {
    "key": "data/sprite/npc/tw_01580.act",
    "path": "data/sprite/npc/tw_01580.act",
    "source": "tw-dec2026",
-   "bytes": 455572,
-   "sha256": "42e0848c5cb75fe8dc8498a41d00a71b8d1df96d22ee2d5ed954983f39036d9b"
+   "bytes": 60052,
+   "sha256": "6becddf2d1afc045808008dd5012ed1d386a9ea8df39e23533d1a78eca1ec869"
   },
   {
    "key": "data/sprite/npc/tw_01580.spr",
    "path": "data/sprite/npc/tw_01580.spr",
    "source": "tw-dec2026",
-   "bytes": 189232,
-   "sha256": "21c6fad9f5d33b791138a049c297ba1436e121afba173b34c65f919812fceebd"
+   "bytes": 28380,
+   "sha256": "f8bd6a8809955fb7244542bc9fc83b1d48973408218928589b8d84a9c6be99f5"
   },
   {
    "key": "data/sprite/npc/tw_01581.act",
    "path": "data/sprite/npc/tw_01581.act",
    "source": "tw-dec2026",
-   "bytes": 734292,
-   "sha256": "0427190ec97d16f7fc3883fd5f39dbab2a0748c05b13cb05144db7cd8c50ad2d"
+   "bytes": 60052,
+   "sha256": "6073d075b08567b52280597d8e6656cb716b6520b035f8ffbcc217574ed21b1d"
   },
   {
    "key": "data/sprite/npc/tw_01581.spr",
    "path": "data/sprite/npc/tw_01581.spr",
    "source": "tw-dec2026",
-   "bytes": 354352,
-   "sha256": "8abb13b3ddf6cf18f19e54287611d629c1190ecc6dea9f889e83a9ce79381659"
+   "bytes": 37289,
+   "sha256": "43fbb7821111437d9e3b7bbd49f07aa6dd506530116d901733823405f7c65c2a"
   },
   {
    "key": "data/sprite/npc/tw_01903.act",
    "path": "data/sprite/npc/tw_01903.act",
    "source": "tw-dec2026",
-   "bytes": 113284,
-   "sha256": "c8436c6e2903c3cc7718bd4a4eabe8830f7f902a114d056ca4cdeeb7207c5d78"
+   "bytes": 7780,
+   "sha256": "6d666cc9100ac0f811ea6cfddf0d89bd4ecd2e008336cb115e86609da3440c0e"
   },
   {
    "key": "data/sprite/npc/tw_01903.spr",
    "path": "data/sprite/npc/tw_01903.spr",
    "source": "tw-dec2026",
-   "bytes": 96808,
-   "sha256": "bc0ab273ce8fd1dcb6ea6a6d53a2cba4e89b1fb7d431a71ba00924df9d85bd1b"
+   "bytes": 18388,
+   "sha256": "3be48b1fdc5de8b2fa873256cb6f77aaa200e583dd79aea352836787ceecd229"
   },
   {
    "key": "data/sprite/npc/tw_01960.act",
    "path": "data/sprite/npc/tw_01960.act",
    "source": "tw-dec2026",
-   "bytes": 132756,
-   "sha256": "86d2dde6b8302db45bdcff402add8454160ac7e85085c4a7edc5e02d0b6d9623"
+   "bytes": 51732,
+   "sha256": "1eab8cbc06f228e5a1b31fe1a7b1f62fcde1b30a4f34a6a1b65a13c941eb83f1"
   },
   {
    "key": "data/sprite/npc/tw_01960.spr",
    "path": "data/sprite/npc/tw_01960.spr",
    "source": "tw-dec2026",
-   "bytes": 741220,
-   "sha256": "08e56fdee3ab57b55c34804ede973e50c7778578475cb3caec017720df9734dd"
+   "bytes": 74452,
+   "sha256": "ce022ef21abfca6d38c04a4aa07fc38c2f4e6b8e23c050b0909911a8c8e837a3"
   },
   {
    "key": "data/sprite/npc/tw_01961.act",
    "path": "data/sprite/npc/tw_01961.act",
    "source": "tw-dec2026",
-   "bytes": 200980,
-   "sha256": "6c312641d9670d1f72a77734aa8b6c1a216a10321d525652b0dea232e4fc1dea"
+   "bytes": 47572,
+   "sha256": "f07ebb5f4b284f3b781b5caad2ef5180efda39eb2dfacceee028227e6c535c1d"
   },
   {
    "key": "data/sprite/npc/tw_01961.spr",
    "path": "data/sprite/npc/tw_01961.spr",
    "source": "tw-dec2026",
-   "bytes": 164632,
-   "sha256": "048278cbcfef2a0eb2d568f7f711483e9b5479da6be589b15465cc735f97195e"
+   "bytes": 26997,
+   "sha256": "92d3c79f6577a2c0793def4c26c6dd12baadc6f52e615800a24d061d2a616501"
   },
   {
    "key": "data/sprite/npc/tw_02103.act",
    "path": "data/sprite/npc/tw_02103.act",
    "source": "tw-dec2026",
-   "bytes": 179220,
-   "sha256": "27ec85c862ea5b5fb0e15d4810802126d22d2f43b2ce88c2b8302d3895351c0d"
+   "bytes": 19220,
+   "sha256": "f27deaae33ec204eddd74bf9155804d4dd98f1cd51dea902856dca50a3db31c2"
   },
   {
    "key": "data/sprite/npc/tw_02103.spr",
    "path": "data/sprite/npc/tw_02103.spr",
    "source": "tw-dec2026",
    "bytes": 95592,
-   "sha256": "6522e30a3618ba7d0f3a6d0afc721ba8f23bff48df33fddd58226ea0e41ac169"
+   "sha256": "b574b15211e4536943798bf0d2c9d42981ce58657b0c40cfbf106587d2e6519a"
   },
   {
    "key": "data/sprite/npc/tw_02167.act",
    "path": "data/sprite/npc/tw_02167.act",
    "source": "tw-dec2026",
-   "bytes": 28628,
-   "sha256": "bed5647cef4400ffa39494ac4df48084c5963d4e115a69acd2e6f465a946e142"
+   "bytes": 916,
+   "sha256": "ace4c2558eb6a11a42135d3d81d5e43efdffd459f84f4dee4628de46625a9ab4"
   },
   {
    "key": "data/sprite/npc/tw_02167.spr",
    "path": "data/sprite/npc/tw_02167.spr",
    "source": "tw-dec2026",
-   "bytes": 24080,
-   "sha256": "f4e6bd634f5921381f8ae70d7a64d60813475d326f8221b558ce6e54ccb40916"
+   "bytes": 5238,
+   "sha256": "fad4777dc4cb49b123efacbf1ae28f62772ec10499ee0c7611099d7d511c9ed1"
   },
   {
    "key": "data/sprite/npc/tw_02219.act",
    "path": "data/sprite/npc/tw_02219.act",
    "source": "tw-dec2026",
-   "bytes": 4500,
-   "sha256": "d3012e32fbdbe81088e563e6c4a5b63454950e86da999fa134378ac9c3d419b8"
+   "bytes": 916,
+   "sha256": "72bb07959f8d3c1fc6f112b1278bca6bf8cfb2ece1237c7fa93f0dd2d55be53f"
   },
   {
    "key": "data/sprite/npc/tw_02219.spr",
    "path": "data/sprite/npc/tw_02219.spr",
    "source": "tw-dec2026",
-   "bytes": 76076,
-   "sha256": "5860620707f8374db88e26843a9ab6fcc20514940071a9406d7bd04f7ec87ea1"
+   "bytes": 15624,
+   "sha256": "05241d248d333b98c1f2ae4a64da521cee7710eb7227935470425730f2db77ed"
   },
   {
    "key": "data/sprite/npc/tw_02549.act",
    "path": "data/sprite/npc/tw_02549.act",
    "source": "tw-dec2026",
-   "bytes": 1012204,
-   "sha256": "9384bf7bf6b76aee86cbb784f88ec421e05f9d5ba17cad27a4e70761a5ae8b4a"
+   "bytes": 34780,
+   "sha256": "4af72067986f43f363e3bb3820ced09c9d2c2d6e52f793c4b408c7ab312ea0a7"
   },
   {
    "key": "data/sprite/npc/tw_02549.spr",
    "path": "data/sprite/npc/tw_02549.spr",
    "source": "tw-dec2026",
-   "bytes": 1137924,
-   "sha256": "8ab61dc6b37326ff51000c205482e22e5309ad12ea49746cafe8045a08c90734"
+   "bytes": 29859,
+   "sha256": "9da0e7b3bbeba02d45f246aa3a57791ca38c2c5a58409518ecadb1de918d47ee"
   },
   {
    "key": "data/sprite/npc/tw_02562.act",
    "path": "data/sprite/npc/tw_02562.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "e14e70378a7b93b684da177adfbe4414c9dedbdd55c643f32a38fddf07feef99"
+   "bytes": 916,
+   "sha256": "6a2e0685c68416296f3c740f3dd4097ee1329b00553a1d77e42b1de1987d602e"
   },
   {
    "key": "data/sprite/npc/tw_02562.spr",
    "path": "data/sprite/npc/tw_02562.spr",
    "source": "tw-dec2026",
-   "bytes": 150784,
-   "sha256": "2e7c0cd96d25b8f851137eca5b9782a85508d6f0e0d28755acd4020903a438ef"
+   "bytes": 13887,
+   "sha256": "b8565d369405c00ce539bb949025b84820cb359f95a5afd3c8fd0777f5ae4f5f"
   },
   {
    "key": "data/sprite/npc/tw_02565.act",
    "path": "data/sprite/npc/tw_02565.act",
    "source": "tw-dec2026",
-   "bytes": 4500,
-   "sha256": "10346e2a4a31e73a39d09d21e93b4209d333e4cc13642f6d24d792abdc0acba7"
+   "bytes": 916,
+   "sha256": "e70b98e1aed48b20bfc0d07073bfabfb087782fb4268a975a82bc959b3a851c3"
   },
   {
    "key": "data/sprite/npc/tw_02565.spr",
    "path": "data/sprite/npc/tw_02565.spr",
    "source": "tw-dec2026",
-   "bytes": 27916,
-   "sha256": "63f8db0169b18429728bb1fb3f9dd3395373e7541a91edf62b704ef9a36029fe"
+   "bytes": 5847,
+   "sha256": "eaf68b799548751c56f0fa47ce64d1a321222509cced3527d2ab281f8eb0c46a"
   },
   {
    "key": "data/sprite/npc/tw_02665.act",
    "path": "data/sprite/npc/tw_02665.act",
    "source": "tw-dec2026",
-   "bytes": 97812,
-   "sha256": "0df0298abd7dd4fa0e6e77f0837a75dfaf3a7fa97883ed03a0a316fff5f3c43d"
+   "bytes": 38420,
+   "sha256": "ca31261a55c5cfdb472e4ffa90a8c1c9c1e56a1ea570c891ff7cdd0ac43efd97"
   },
   {
    "key": "data/sprite/npc/tw_02665.spr",
    "path": "data/sprite/npc/tw_02665.spr",
    "source": "tw-dec2026",
-   "bytes": 58124,
-   "sha256": "d6ed5e59675df993a96503f1f62a5e956feccae7d9f2059d2e98db98660ffe14"
+   "bytes": 11394,
+   "sha256": "b579c40e03e4bee68d1102e2fdca560626fb13edc9aee6916a54cb05fbf2701c"
   },
   {
    "key": "data/sprite/npc/tw_02666.act",
    "path": "data/sprite/npc/tw_02666.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "70c1a6c9e84358d174c6bd6ecec52b0169ffc8a91ac43cf729570aa7b9b77cfd"
+   "bytes": 1812,
+   "sha256": "413ccb3e6355b5ca3d2446c06b3837247aca107dee5930c6c59e467a29c838ea"
   },
   {
    "key": "data/sprite/npc/tw_02666.spr",
    "path": "data/sprite/npc/tw_02666.spr",
    "source": "tw-dec2026",
-   "bytes": 16716,
-   "sha256": "0ef7c97f12bab9044c20c6286b4fda5a765fc76a4d286a2431264dc695f19779"
+   "bytes": 3658,
+   "sha256": "d902a15d9fef510e685adbf43583bcaea0c909c32428354a510a841cc3df03d3"
   },
   {
    "key": "data/sprite/npc/tw_02807.act",
    "path": "data/sprite/npc/tw_02807.act",
    "source": "tw-dec2026",
-   "bytes": 126932,
-   "sha256": "9ff9027d0a96e7306cb13839b85a544f1348f36b453e3f8d11d89867a54be80f"
+   "bytes": 41748,
+   "sha256": "7cb67c84a9fd38713667ba328e86c05d8531520dfd958456225133465098b262"
   },
   {
    "key": "data/sprite/npc/tw_02807.spr",
    "path": "data/sprite/npc/tw_02807.spr",
    "source": "tw-dec2026",
-   "bytes": 64408,
-   "sha256": "76d0b8d6bae865ff4741c7360ab75e6f93d251612ff501428124bf6c65c91c1a"
+   "bytes": 11048,
+   "sha256": "7f9a2df8a891a4c6e7e3748f0123515200b0c0bff9ab806a5c3454ed659f723a"
   },
   {
    "key": "data/sprite/npc/tw_02808.act",
    "path": "data/sprite/npc/tw_02808.act",
    "source": "tw-dec2026",
-   "bytes": 126932,
-   "sha256": "e28966e6d8b4885e2473cf086ddb33db04ba507dabc7350946a7b781a9fd7308"
+   "bytes": 41748,
+   "sha256": "1447d1dae6d202f45c8ea16d416065fcbcdf42e72b852c76292c00107fe7f9d6"
   },
   {
    "key": "data/sprite/npc/tw_02808.spr",
    "path": "data/sprite/npc/tw_02808.spr",
    "source": "tw-dec2026",
-   "bytes": 75928,
-   "sha256": "d8e84a9c17bb9cda77bcc78137b646c2f37d6a27503e9544f37fdd7f2d63cc53"
+   "bytes": 11876,
+   "sha256": "aa3f37092d44ea8813575d0ca58d125bbd3e1618e3d584aafc27fce1854080b4"
   },
   {
    "key": "data/sprite/npc/tw_03016.act",
    "path": "data/sprite/npc/tw_03016.act",
    "source": "tw-dec2026",
-   "bytes": 126932,
-   "sha256": "c606d9666ebf5cdadf8df85038e0fe77f278677e8ee190508cf0914780d004a5"
+   "bytes": 41748,
+   "sha256": "2823c7bd48785c722cbb582414d4b18b642c205ba716a8bd37a947185363b77f"
   },
   {
    "key": "data/sprite/npc/tw_03016.spr",
    "path": "data/sprite/npc/tw_03016.spr",
    "source": "tw-dec2026",
-   "bytes": 161064,
-   "sha256": "4984a97215ce9f8be93bceb30fe8a4e5e826523dbd4a7f6c73532943b8b4a527"
+   "bytes": 24128,
+   "sha256": "8b44d39f0102e49dcc7cb0fc5f87d37b152bf96ea717d788ee8afba81fead0d5"
   },
   {
    "key": "data/sprite/npc/tw_03017.act",
    "path": "data/sprite/npc/tw_03017.act",
    "source": "tw-dec2026",
-   "bytes": 126932,
-   "sha256": "712b1eb74d20ac613b3febd51b023a0e4a41109466bb78ec8ce4467afe76ba4e"
+   "bytes": 41748,
+   "sha256": "758a2f8eb46c7d150f38b12928cce5ba3eb6123d7d687169354406abbae9cae1"
   },
   {
    "key": "data/sprite/npc/tw_03017.spr",
    "path": "data/sprite/npc/tw_03017.spr",
    "source": "tw-dec2026",
-   "bytes": 157864,
-   "sha256": "16ecc978268f2d305e077529476df63ac6291c36921dd7f36e9a2cb45978f51a"
+   "bytes": 25456,
+   "sha256": "8d90b169ff49c267ee1f198dd2be212305552027d6ffe05a6a5d8d57673005de"
   },
   {
    "key": "data/sprite/npc/tw_03018.act",
    "path": "data/sprite/npc/tw_03018.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "7a2198814568c22cf383c8f1512985d6bea8229adf5b687caf0ac570a2ecdad2"
+   "bytes": 1812,
+   "sha256": "45d52000d64805d45763c4ebc14859397ae2cfe2164f79a69ccd8e3a5c3cfe3a"
   },
   {
    "key": "data/sprite/npc/tw_03018.spr",
    "path": "data/sprite/npc/tw_03018.spr",
    "source": "tw-dec2026",
-   "bytes": 20588,
-   "sha256": "37c2419fad999a540c976c21ad293ee86b4f9d8c99864944611308fa2bef892c"
+   "bytes": 4282,
+   "sha256": "35c021409c6a91f6ac35be65e13ff179b4549361030b24f74d2731ef7f497b24"
   },
   {
    "key": "data/sprite/npc/tw_03019.act",
    "path": "data/sprite/npc/tw_03019.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "ea750e410d3dcc2633cdc94cd78cebb5a82f67fd4d046d17fed8108701873ad8"
+   "bytes": 1812,
+   "sha256": "9981f43fdf582fdb9867458a904c6570d450cbc3a973a2bbca77fbba376be679"
   },
   {
    "key": "data/sprite/npc/tw_03019.spr",
    "path": "data/sprite/npc/tw_03019.spr",
    "source": "tw-dec2026",
-   "bytes": 24700,
-   "sha256": "18b46a994e0fa6acda51715dc186725d42182b90c01fe405eb6579b4a0fa3482"
+   "bytes": 4832,
+   "sha256": "d5d123f541dc92d7a26c8830994e2b1a2853a885387016744f2478032d664b22"
   },
   {
    "key": "data/sprite/npc/tw_03230.act",
    "path": "data/sprite/npc/tw_03230.act",
    "source": "tw-dec2026",
-   "bytes": 71124,
-   "sha256": "3603ac67b5a06cee78ff03f8c273bd3b0b78165dfe8ac4388aa32f318342e814"
+   "bytes": 7636,
+   "sha256": "ddc1674330605d23abb64465002572ed7140e9e2ae3b5968beeac0beadddde6e"
   },
   {
    "key": "data/sprite/npc/tw_03230.spr",
    "path": "data/sprite/npc/tw_03230.spr",
    "source": "tw-dec2026",
-   "bytes": 126344,
-   "sha256": "6ee74c5440d2ea532261fe0ee27eb18c79e3d53aaf9aa428def583da9ca310b8"
+   "bytes": 22674,
+   "sha256": "ada37bf6d2c2874badcf0cbabe818de335e09c530e0bd471f81a3e08731aa93a"
   },
   {
    "key": "data/sprite/npc/tw_03231.act",
    "path": "data/sprite/npc/tw_03231.act",
    "source": "tw-dec2026",
-   "bytes": 64948,
-   "sha256": "13675504c7f1d6cf0e963b086e96f0b285d1b5a3d985534d35a671d1fd185f2d"
+   "bytes": 1812,
+   "sha256": "e451801187732ef07b44d9cb4411b5d83032345f2f62309f2107679eb8774867"
   },
   {
    "key": "data/sprite/npc/tw_03231.spr",
    "path": "data/sprite/npc/tw_03231.spr",
    "source": "tw-dec2026",
-   "bytes": 189516,
-   "sha256": "fa92f2822a09b02476f284070e61400a2d1b2efb252461e4186067d2e0b473b7"
+   "bytes": 6140,
+   "sha256": "dd351f863bcd45a16feb2287d0f00afaa94dcc8868ac8053ecf5335820e35c1b"
   },
   {
    "key": "data/sprite/npc/tw_03242.act",
    "path": "data/sprite/npc/tw_03242.act",
    "source": "tw-dec2026",
-   "bytes": 146772,
-   "sha256": "f5ef40b228d3409662e6b0b9a699cfc433787928c519f37544dc8a6527c4a9e6"
+   "bytes": 13396,
+   "sha256": "3935f41f46e5567b0e8bb04d27230950f278c6924f38948dedc6dcf0989307d2"
   },
   {
    "key": "data/sprite/npc/tw_03242.spr",
    "path": "data/sprite/npc/tw_03242.spr",
    "source": "tw-dec2026",
-   "bytes": 432484,
-   "sha256": "d2ed605306038a5d6a410dbc1edb17137f315e0c815e3d50a7dabe94484e20bb"
+   "bytes": 50068,
+   "sha256": "40b7a932b585f7cb5c192f7e3c33febdf3fa449531fcd38d24a4132a8a300988"
   },
   {
    "key": "data/sprite/npc/tw_03304.act",
    "path": "data/sprite/npc/tw_03304.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "81955a5d7b5ef3b00278f3887b0c16a5dbc5585cc5621488087308211592c9da"
+   "bytes": 1812,
+   "sha256": "08ade9ed7dad86ec868cd5275619b6611e1bec358c2b4bf7742abee8b60daad3"
   },
   {
    "key": "data/sprite/npc/tw_03304.spr",
    "path": "data/sprite/npc/tw_03304.spr",
    "source": "tw-dec2026",
-   "bytes": 48656,
-   "sha256": "6863d6c6f9325c3f1651934251965372d4dce3b3f10df6cdb408884ada05340e"
+   "bytes": 8312,
+   "sha256": "0545e45e72ff6c1dabe5d5f257bc22d31a8392e2d6eeefd6db65422f2077518b"
   },
   {
    "key": "data/sprite/npc/tw_03310.act",
    "path": "data/sprite/npc/tw_03310.act",
    "source": "tw-dec2026",
-   "bytes": 253460,
-   "sha256": "77045e4a470154387331366f5b8f6d6f1279eb604c6bac2ac6b2ba31bfaf3186"
+   "bytes": 21780,
+   "sha256": "d109218a1aefb61874fabc8a19c2f1f80a815f2225c1354895e6645b5dc14704"
   },
   {
    "key": "data/sprite/npc/tw_03310.spr",
    "path": "data/sprite/npc/tw_03310.spr",
    "source": "tw-dec2026",
-   "bytes": 154152,
-   "sha256": "57c9c09a4ac7c3c5ffec6cfbc28f20637a507a0302b9d3d63845eb3a36224451"
+   "bytes": 22920,
+   "sha256": "bb9fc2ed5cb7e8ba8f32828e8d6053c2ea375feb7e64361f1e982513f8ef3e28"
   },
   {
    "key": "data/sprite/npc/tw_03325.act",
    "path": "data/sprite/npc/tw_03325.act",
    "source": "tw-dec2026",
-   "bytes": 103700,
-   "sha256": "817e42307a4de5b2fbbfb9a15767fab23f18009ec4d5d494bef8abf2cc8e14c8"
+   "bytes": 41748,
+   "sha256": "ead280457bb1fb847af5fbc19a6392c7dfa9b57556caad23cb781fc59c4a9e9a"
   },
   {
    "key": "data/sprite/npc/tw_03325.spr",
    "path": "data/sprite/npc/tw_03325.spr",
    "source": "tw-dec2026",
-   "bytes": 64408,
-   "sha256": "7b37f116775ba4845ace4fa6160c10c4e6216c7819a880b3ca85a03c6131f00e"
+   "bytes": 11724,
+   "sha256": "c5e0cd7401f9cfb26ef39614c123264f830f6095bbcc7b2f75c353047ec7999b"
   },
   {
    "key": "data/sprite/npc/tw_03328.act",
    "path": "data/sprite/npc/tw_03328.act",
    "source": "tw-dec2026",
-   "bytes": 4500,
-   "sha256": "c8efd61a5667f4b495127dc677464d7db58a1dc9914ee9599d959bdde579c1fd"
+   "bytes": 916,
+   "sha256": "692e6cf80f3a679e6e0433f0398b991399e4f5060e3c9b529475a7e573a2c870"
   },
   {
    "key": "data/sprite/npc/tw_03328.spr",
    "path": "data/sprite/npc/tw_03328.spr",
    "source": "tw-dec2026",
-   "bytes": 162320,
-   "sha256": "026cba97156af59e8e27005f73e59f0679070f015a48d311c3f75dba77d0561b"
+   "bytes": 30268,
+   "sha256": "3780c7888febf231326578ce118b97e22d90538a04a7851acbead0acf8726e4a"
   },
   {
    "key": "data/sprite/npc/tw_03402.act",
    "path": "data/sprite/npc/tw_03402.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "23286ee7eb37cde99862fe5b5eee6fdb72bcb578ff1a7e4e9ee87d02115eaa99"
+   "bytes": 916,
+   "sha256": "4c27d4215e82c9a483ac0dd4145843d88b6be8ab6d0f3842da8b539fd52e10c1"
   },
   {
    "key": "data/sprite/npc/tw_03402.spr",
    "path": "data/sprite/npc/tw_03402.spr",
    "source": "tw-dec2026",
-   "bytes": 55116,
-   "sha256": "e11ed1ff0cbe95044d8c1e503f8eb7a2842e8035102d3f943a9cc8ed45053342"
+   "bytes": 8416,
+   "sha256": "63cfb41b70d1c6d9e5959ce5e067b41bd599778b06bab99ade5ecaa1ea8f01f2"
   },
   {
    "key": "data/sprite/npc/tw_03405.act",
    "path": "data/sprite/npc/tw_03405.act",
    "source": "tw-dec2026",
-   "bytes": 30420,
-   "sha256": "5937c0ffd7fcc99b6347cdbbd342227c9cb974bd6dcf5d60de656fb26f36b941"
+   "bytes": 1812,
+   "sha256": "0e1722796a62b03e301c6e78c1de31656fb76dc826e97bd6da7f706710f437f0"
   },
   {
    "key": "data/sprite/npc/tw_03405.spr",
    "path": "data/sprite/npc/tw_03405.spr",
    "source": "tw-dec2026",
-   "bytes": 34156,
-   "sha256": "d0dc1fbd978006925d1ea8c2761096f627eb74935cf5f3515761e3ee09fb779d"
+   "bytes": 4510,
+   "sha256": "8ae9c35798e879ea3e9c81f5e309e6e35d9fc9039b8e73f6e5e2388e079d9495"
   },
   {
    "key": "data/sprite/npc/tw_03406.act",
    "path": "data/sprite/npc/tw_03406.act",
    "source": "tw-dec2026",
-   "bytes": 825812,
-   "sha256": "82f5253499364a30bea6c969e5a26619189f0a05dcdc0aeb7a1b7e9986aeee80"
+   "bytes": 40084,
+   "sha256": "bb44ad7aa241d50ed1af8b7c80e583c866e83aad75e13ba3532c39eb6959fff2"
   },
   {
    "key": "data/sprite/npc/tw_03406.spr",
    "path": "data/sprite/npc/tw_03406.spr",
    "source": "tw-dec2026",
-   "bytes": 61956,
-   "sha256": "36d26e0a6c8bdd2d772458352d5b8a770f1cdc14b9a573d2836fe84ef24f1b67"
+   "bytes": 10104,
+   "sha256": "0a27b69eaf8d36a088f6b89a066df85a4fa0deada62641e65fa83a92c80f972a"
   },
   {
    "key": "data/sprite/npc/tw_03476.act",
    "path": "data/sprite/npc/tw_03476.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "2bb4c0f0d9f065a6ae1b73f12ec9c119890010c1f74558dccb7d916c203960cc"
+   "bytes": 916,
+   "sha256": "b57d860b0daaa1fd21cd8f2d6c3fa9363ff336c032af6673dff7977e8b17233e"
   },
   {
    "key": "data/sprite/npc/tw_03476.spr",
    "path": "data/sprite/npc/tw_03476.spr",
    "source": "tw-dec2026",
-   "bytes": 40784,
-   "sha256": "1b0b4f832af30d588325339c13df21c2faaff4b637641c6960cd5d477ea53108"
+   "bytes": 6600,
+   "sha256": "a8e1d8302cfff140d1cf9dd92407a36dad86a0bd20c8e597a1f028f27f25048d"
   },
   {
    "key": "data/sprite/npc/tw_03537.act",
    "path": "data/sprite/npc/tw_03537.act",
    "source": "tw-dec2026",
-   "bytes": 15252,
-   "sha256": "f7cb27d27ce289c4b9fec54b4f131565401e7d69f0410fe79a229389165ce13c"
+   "bytes": 916,
+   "sha256": "128295cf0f44186bb54d3cce5447d9616ba604a724672689ade627b9e34952f0"
   },
   {
    "key": "data/sprite/npc/tw_03537.spr",
    "path": "data/sprite/npc/tw_03537.spr",
    "source": "tw-dec2026",
-   "bytes": 6148112,
-   "sha256": "580930368560974ce77abbfc4da66d2695524e9a04676c8ab57512838de44fde"
+   "bytes": 39268,
+   "sha256": "68eb18e49d65b3181ecf8e357ffb02768678f58150ff93b9a97373e401be32b3"
   },
   {
    "key": "data/sprite/npc/tw_03545.act",
    "path": "data/sprite/npc/tw_03545.act",
    "source": "tw-dec2026",
-   "bytes": 43860,
-   "sha256": "d113e6edc737ff43f0b94b0451f0bd09625750dc507d46df6a5db507539e93a2"
+   "bytes": 1812,
+   "sha256": "ccfcca8d3e9eb6ac2796b811e4bf2e48c5c6e4d89a63cda61dee8e35cbcbd778"
   },
   {
    "key": "data/sprite/npc/tw_03545.spr",
    "path": "data/sprite/npc/tw_03545.spr",
    "source": "tw-dec2026",
-   "bytes": 469204,
-   "sha256": "d25758fd31cc591f00618dced4afb84114fc02666e60fce7f596ca7a33c7962a"
+   "bytes": 9526,
+   "sha256": "1226ca6b9a1ef95675cd6dbfd022e4980d3d5e2a84a2acb989df2303c632905e"
   },
   {
    "key": "data/sprite/npc/tw_03559.act",
    "path": "data/sprite/npc/tw_03559.act",
    "source": "tw-dec2026",
-   "bytes": 28628,
-   "sha256": "e50fa26ade50e21a1eb739d99c6acd7a09cd8b3ed775ebfbe87a96728f646779"
+   "bytes": 916,
+   "sha256": "2008e8280d525523e0c1109800a2d0906e721ae58d26911c919f68bc11508e12"
   },
   {
    "key": "data/sprite/npc/tw_03559.spr",
    "path": "data/sprite/npc/tw_03559.spr",
    "source": "tw-dec2026",
-   "bytes": 159760,
-   "sha256": "e6e09361380859bb711411f73134315813d936b28a3768e569855115f0f9ce10"
+   "bytes": 11650,
+   "sha256": "e27ff3714570b9b3d3ccdc5ccc6a917f99802f7dc6ad65ad5800ab985dad294f"
   },
   {
    "key": "data/sprite/npc/tw_03560.act",
    "path": "data/sprite/npc/tw_03560.act",
    "source": "tw-dec2026",
-   "bytes": 4500,
-   "sha256": "dbe0686c243c6d267181d2c59bab5c1a7186bc2595fd5ce502abdf70aedfba3a"
+   "bytes": 916,
+   "sha256": "25453df8ffec91573d00358b1cb4e29a51c5d2e09a79568b4907e2f91e082813"
   },
   {
    "key": "data/sprite/npc/tw_03560.spr",
    "path": "data/sprite/npc/tw_03560.spr",
    "source": "tw-dec2026",
-   "bytes": 153360,
-   "sha256": "99f0f7da47c77f932304e4758da412491169127640602080176324167f93b8c9"
+   "bytes": 11594,
+   "sha256": "32efb297c2ebf4a6e914950ff43f9903b42abcef2b590e5a7d3ab93b5163e128"
   },
   {
    "key": "data/sprite/npc/tw_03655.act",
    "path": "data/sprite/npc/tw_03655.act",
    "source": "tw-dec2026",
-   "bytes": 8980,
-   "sha256": "50a552d51f5e91edb5b9e7d2ad8165e6edf15019b0714c87a113af155cd182df"
+   "bytes": 916,
+   "sha256": "d33a30057fce78d66fb719d0f5760194afe33cb7f373b3998f10c1db2119d29b"
   },
   {
    "key": "data/sprite/npc/tw_03655.spr",
    "path": "data/sprite/npc/tw_03655.spr",
    "source": "tw-dec2026",
-   "bytes": 102548,
-   "sha256": "a7127d057ab97c7a4b2db9c3aced280431467374cfd958047c76dfc61bd0d430"
+   "bytes": 15868,
+   "sha256": "d3937102eeabd19b64ebcaf6640066fafd4d9c99a757c9a7f6cb96ccc0c439a3"
   },
   {
    "key": "data/sprite/npc/tw_03677.act",
    "path": "data/sprite/npc/tw_03677.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "d639e0d3db00a4c6d9b18ecfee007b7e6ac7dce56e374c97b3acbef737213ffa"
+   "bytes": 916,
+   "sha256": "c00f18d6b39241bf67c47bd1cab581779aa2dec3ce5cd5071d2527fdde801254"
   },
   {
    "key": "data/sprite/npc/tw_03677.spr",
    "path": "data/sprite/npc/tw_03677.spr",
    "source": "tw-dec2026",
-   "bytes": 190988,
-   "sha256": "94178193b291f2fb66b3151f50d47517a174d87321e4038a6b1946b015d14dcf"
+   "bytes": 24228,
+   "sha256": "545cd64c576f6283849a5d28e514c073bd02066f191f47dcdca49b138ff0c230"
   },
   {
    "key": "data/sprite/npc/tw_03693.act",
    "path": "data/sprite/npc/tw_03693.act",
    "source": "tw-dec2026",
-   "bytes": 29524,
-   "sha256": "d7ee43d39ac32c51a635f36f740fa887faefdd0088df0e391d109fee7c50df11"
+   "bytes": 1812,
+   "sha256": "ffe9e314bc520ed1e80ea4df390e73e7534c5d94a19d0a10909ee004eb7e14eb"
   },
   {
    "key": "data/sprite/npc/tw_03693.spr",
    "path": "data/sprite/npc/tw_03693.spr",
    "source": "tw-dec2026",
-   "bytes": 23356,
-   "sha256": "716206d1093f2bc76a5f243e94dbccaf74236971d0168e9e0610c870cafaef89"
+   "bytes": 3916,
+   "sha256": "b2838661ac01fbe77e0145f0d1494d697226fd8e9110e934842b1d2685682519"
   },
   {
    "key": "data/sprite/npc/tw_03694.act",
    "path": "data/sprite/npc/tw_03694.act",
    "source": "tw-dec2026",
-   "bytes": 29524,
-   "sha256": "47726d4c8e654bd44d345447cb6a0382af9b8a67377d69dda9e654e546b479c2"
+   "bytes": 1812,
+   "sha256": "f0da4647ce545bb49452738a050cd25edd74737628040086d429a05227c86984"
   },
   {
    "key": "data/sprite/npc/tw_03694.spr",
    "path": "data/sprite/npc/tw_03694.spr",
    "source": "tw-dec2026",
-   "bytes": 35600,
-   "sha256": "4e1349f0533b38e3fbca518cbd1a39ca3e0a8b2789a1233a6f15305030152702"
+   "bytes": 6684,
+   "sha256": "b8c221f2d5aa8d9cffcbd54f3225c9abdc624aac14c66ed880b71ec2df4a28b3"
   },
   {
    "key": "data/sprite/npc/tw_03716.act",
    "path": "data/sprite/npc/tw_03716.act",
    "source": "tw-dec2026",
-   "bytes": 1056980,
-   "sha256": "e429e750e08f56d794c041510aa5d39d9bccd0f34a95906d42b0ec1183a1f05e"
+   "bytes": 20884,
+   "sha256": "7496b1b11f74663b9b2e76a2c28594e8a52868595fcfa733a0d20ecea31c482c"
   },
   {
    "key": "data/sprite/npc/tw_03716.spr",
    "path": "data/sprite/npc/tw_03716.spr",
    "source": "tw-dec2026",
-   "bytes": 70176,
-   "sha256": "13f7af5e5f2bf4cffca477913f53696c75d30e3ea2537f4b2a1de880e604aac6"
+   "bytes": 12798,
+   "sha256": "decc1a1bb09a0d98f49d48758ffa439026915ca3f11cdde95cce81aeb648d958"
   },
   {
    "key": "data/sprite/npc/tw_03717.act",
    "path": "data/sprite/npc/tw_03717.act",
    "source": "tw-dec2026",
-   "bytes": 1123540,
-   "sha256": "35f2b2b9a7764132262c609908025c14cd6ced494dd73e2df41478df2116afc1"
+   "bytes": 59988,
+   "sha256": "c6aa5319fb3588bdbaee43b21cb749fcdbeb3f57b61d5e32921bdd0eee7ef937"
   },
   {
    "key": "data/sprite/npc/tw_03717.spr",
    "path": "data/sprite/npc/tw_03717.spr",
    "source": "tw-dec2026",
-   "bytes": 83136,
-   "sha256": "35a1b05887d2a08990baf86ebdcfac7ff77a3c1a1b29a9b3e7db8a7011efc6f4"
+   "bytes": 15840,
+   "sha256": "ecb723071fb732d265d3853b06c53a6bfa6ab513cd7061101f36e395c9e70829"
   },
   {
    "key": "data/sprite/npc/tw_03720.act",
    "path": "data/sprite/npc/tw_03720.act",
    "source": "tw-dec2026",
-   "bytes": 28628,
-   "sha256": "26ab9efc74512f4a67004d6e2bc3c5327e5ab06364113a1f0b9d711f13d185fa"
+   "bytes": 916,
+   "sha256": "124c8c89d6e61b9c121d8a10883298491d1539124b15b96daa76402664923cf2"
   },
   {
    "key": "data/sprite/npc/tw_03720.spr",
    "path": "data/sprite/npc/tw_03720.spr",
    "source": "tw-dec2026",
-   "bytes": 77840,
-   "sha256": "4fd169f92f59792298118dec629b6678d9c4f09e132ae2e2f5490be2f7b52a68"
+   "bytes": 12436,
+   "sha256": "0e55dc922733d4455f4600d937f92bf78503d9d4358b999b59cd038e51f58411"
   },
   {
    "key": "data/sprite/npc/tw_03793.act",
    "path": "data/sprite/npc/tw_03793.act",
    "source": "tw-dec2026",
-   "bytes": 539604,
-   "sha256": "af7b01772697900d37849c9b1eeb0455addafafbe85e1faaa05b6956d5c3db36"
+   "bytes": 15124,
+   "sha256": "e0f407383f170f1b44f69dbbfdf06e140d8224182349f73bbf4483cc277b532e"
   },
   {
    "key": "data/sprite/npc/tw_03793.spr",
    "path": "data/sprite/npc/tw_03793.spr",
    "source": "tw-dec2026",
-   "bytes": 1404480,
-   "sha256": "f89282895d2ad0e2b5586b40139366b37758283bd9b2fd5d80e3658e26f417d0"
+   "bytes": 56103,
+   "sha256": "c13996c9d9716232ef3d9c633386b4e6429b58b7f777ed81c952d86ccfa2cac2"
   },
   {
    "key": "data/sprite/npc/tw_03830.act",
    "path": "data/sprite/npc/tw_03830.act",
    "source": "tw-dec2026",
-   "bytes": 695892,
-   "sha256": "398b7c24d3e91c0c8c99f9307b2e6ff05d621f062c99f38688835b3af1b49fc6"
+   "bytes": 11732,
+   "sha256": "2354c3b103347db444818650759b3db0a686546b7680d86bad1b1525b16f66f3"
   },
   {
    "key": "data/sprite/npc/tw_03830.spr",
    "path": "data/sprite/npc/tw_03830.spr",
    "source": "tw-dec2026",
-   "bytes": 87532,
-   "sha256": "10c17cc67f1ed7c8f512fc4fd838abb3676838ed08a09f9e7df985948a886f94"
+   "bytes": 14755,
+   "sha256": "e47f523f90dd00aa79e166d8fea671653fa1ed065047a08ce99424ab553b1c03"
   },
   {
    "key": "data/sprite/npc/tw_03832.act",
    "path": "data/sprite/npc/tw_03832.act",
    "source": "tw-dec2026",
-   "bytes": 1198420,
-   "sha256": "365f08410c44920b1a4460c322e16cdc20c58a83969abdf59834f4e90dc29630"
+   "bytes": 30868,
+   "sha256": "3ca0d540897370827c57ac1512dcb1b5def8b5c69f1cc1d77d0c540437f01c4d"
   },
   {
    "key": "data/sprite/npc/tw_03832.spr",
    "path": "data/sprite/npc/tw_03832.spr",
    "source": "tw-dec2026",
-   "bytes": 203056,
-   "sha256": "435e8a9bb971699dba4732f41a684c0fe01588b74d363e4d14e6bc7edfdbd7e3"
+   "bytes": 31988,
+   "sha256": "589b584fe19cbf5b7231064e22b7c5819f637ccb8690f36dca446c426c2a7f92"
   },
   {
    "key": "data/sprite/npc/tw_03833.act",
    "path": "data/sprite/npc/tw_03833.act",
    "source": "tw-dec2026",
-   "bytes": 873940,
-   "sha256": "494d919be0e6e083a9f9e18319e2e8a657ad235c3c704bbdd3d82081aca5bdbf"
+   "bytes": 17556,
+   "sha256": "e9df946b5b4b47e58a0d4549544d876bd9db4832a6adbb92b96dfa8187ac7c07"
   },
   {
    "key": "data/sprite/npc/tw_03833.spr",
    "path": "data/sprite/npc/tw_03833.spr",
    "source": "tw-dec2026",
-   "bytes": 97056,
-   "sha256": "6739ce636a3a1af9ea97d0a5f80ef8d3a6ad83b37c063b2026fe07082ac69ddd"
+   "bytes": 17820,
+   "sha256": "52d9be19881851539bfaa11f350ee7f84dcc2915b740ad6089dfb8997475433c"
   },
   {
    "key": "data/sprite/npc/tw_03835.act",
    "path": "data/sprite/npc/tw_03835.act",
    "source": "tw-dec2026",
-   "bytes": 28628,
-   "sha256": "8f704b388e9094ba9c4cb60aed5cb24d5fedd68b9fbbcc0b8f1fa179ab0ebebb"
+   "bytes": 916,
+   "sha256": "c7f62ededf467618f248bc3678c4aafc0850ba0ddb781c2a5244be465591fcac"
   },
   {
    "key": "data/sprite/npc/tw_03835.spr",
    "path": "data/sprite/npc/tw_03835.spr",
    "source": "tw-dec2026",
-   "bytes": 39056,
-   "sha256": "4175d585712fc2e715f13cc590837f8ef51fe0e279473ffaf5be0eb3070d8666"
+   "bytes": 7034,
+   "sha256": "f61f3798d71f7b7b6cb2508d83487be4584b64586762d7916f6c492ce806e560"
   },
   {
    "key": "data/sprite/npc/tw_03836.act",
    "path": "data/sprite/npc/tw_03836.act",
    "source": "tw-dec2026",
-   "bytes": 848980,
-   "sha256": "1df908d0bbb929a3cff605e349cd9b9c16bd4886471009fb8ba43db5a2849e9a"
+   "bytes": 22548,
+   "sha256": "3dd2dd9c2b1f1e3a8792ed405f0d05a1652c1aba31e23440093adfc71257d444"
   },
   {
    "key": "data/sprite/npc/tw_03836.spr",
    "path": "data/sprite/npc/tw_03836.spr",
    "source": "tw-dec2026",
-   "bytes": 120288,
-   "sha256": "c2c6a5d078aa359429e25e2aa28b365f7633e9e955b09b865224a5d063812f92"
+   "bytes": 19254,
+   "sha256": "9ad06b1672c626b74f05d31fbcf644ff323d62b9c045e39852e94922cd34d76e"
   },
   {
    "key": "data/sprite/npc/tw_03837.act",
    "path": "data/sprite/npc/tw_03837.act",
    "source": "tw-dec2026",
-   "bytes": 873940,
-   "sha256": "7d10a71877ab5b70a6abb8b91c8b930b532090c6f9c54c1f11d8d52aa5a13af7"
+   "bytes": 17556,
+   "sha256": "7024b87d18cdfe705131c49d8615cc4a24ff441c24b25fab91a1210ccab2574e"
   },
   {
    "key": "data/sprite/npc/tw_03837.spr",
    "path": "data/sprite/npc/tw_03837.spr",
    "source": "tw-dec2026",
-   "bytes": 21204,
-   "sha256": "97688be04183c5caff2d59918e4a7e8e1682a946021a38306f35a8b3643922db"
+   "bytes": 4998,
+   "sha256": "1e31a359d64a3bb972cbbe463970c3b4d07a72f114b1ed4a6748d1055d116a92"
   },
   {
    "key": "data/sprite/npc/tw_03838.act",
    "path": "data/sprite/npc/tw_03838.act",
    "source": "tw-dec2026",
-   "bytes": 765780,
-   "sha256": "64d5d5c6379a5a192278fe35140bedc2e843de0683ee6f0458a6a422e9b6eae3"
+   "bytes": 25876,
+   "sha256": "847994fb70a7d540414ec3d678b223f6c147513d99f8cd8458e953206eeecdcd"
   },
   {
    "key": "data/sprite/npc/tw_03838.spr",
    "path": "data/sprite/npc/tw_03838.spr",
    "source": "tw-dec2026",
-   "bytes": 90920,
-   "sha256": "b0da25abfcd7d5f28b7547ca501d1e27656b312f0bb1faa796dff2b251164422"
+   "bytes": 16448,
+   "sha256": "713350dc9f272704285c4e8b60e03b7ab49f54896501880cc6c0fd96c91d477a"
   },
   {
    "key": "data/sprite/npc/tw_03839.act",
    "path": "data/sprite/npc/tw_03839.act",
    "source": "tw-dec2026",
-   "bytes": 890580,
-   "sha256": "d605b1de3304dc5099c2c4fd21a7a2fff12349a54753185075b4bca1cafdb9e3"
+   "bytes": 30036,
+   "sha256": "4d8bac69d423dcfe1386b630fa4bf5af3532c5f328c189a8d03e6accee857167"
   },
   {
    "key": "data/sprite/npc/tw_03839.spr",
    "path": "data/sprite/npc/tw_03839.spr",
    "source": "tw-dec2026",
-   "bytes": 83480,
-   "sha256": "8c5e64d298550f7a60039611ba687e8f5b599e871fc7d29ecf29d8bfdaca3f7b"
+   "bytes": 11764,
+   "sha256": "29209d19a08e6fbd397efc50aab74701531dc8ed9f85bb7ccf9a3fbb3fc02e45"
   },
   {
    "key": "data/sprite/npc/tw_03840.act",
    "path": "data/sprite/npc/tw_03840.act",
    "source": "tw-dec2026",
-   "bytes": 769108,
-   "sha256": "48be4642316827f1dca7773ab41223e017da21186cb19527e76271f95f35acb0"
+   "bytes": 23380,
+   "sha256": "ac84b0783e1da68f75792d717e6b9c968659a92c9db58f5ba474a6889218c8b6"
   },
   {
    "key": "data/sprite/npc/tw_03840.spr",
    "path": "data/sprite/npc/tw_03840.spr",
    "source": "tw-dec2026",
-   "bytes": 74648,
-   "sha256": "4ffe9c18a291da8be03e7a366837fcca1c82e4ef7321365b6356ddf00fc91a16"
+   "bytes": 12348,
+   "sha256": "be78cde254621db69c9dfc0a601e4a4d35e2721b589ecf6ea828db065a31c626"
   },
   {
    "key": "data/sprite/npc/tw_03841.act",
    "path": "data/sprite/npc/tw_03841.act",
    "source": "tw-dec2026",
-   "bytes": 955540,
-   "sha256": "70d48d4e87d9beb1d073e23bf32a5dae5b6852f6171cf7d76f07581a073d77a5"
+   "bytes": 42580,
+   "sha256": "556cde55a1d875a383bdf94126bce11d7a54c3ab1ac46e6b80e117441abd9b8d"
   },
   {
    "key": "data/sprite/npc/tw_03841.spr",
    "path": "data/sprite/npc/tw_03841.spr",
    "source": "tw-dec2026",
-   "bytes": 853800,
-   "sha256": "60d184a8a0289f24f9bb70e676fd888d36c331185c1a1bcecf7b3a8e0c6ff89c"
+   "bytes": 93134,
+   "sha256": "8e8c9d3a76074e7a2f1265bbe66bcbe1ade2873aa7d7945a6c3dcba6f3c9c90e"
   },
   {
    "key": "data/sprite/npc/tw_03842.act",
    "path": "data/sprite/npc/tw_03842.act",
    "source": "tw-dec2026",
-   "bytes": 890580,
-   "sha256": "73dddccfbb1538c69beff995518297ad47312561c59ee5d1ecbb08621679a506"
+   "bytes": 30036,
+   "sha256": "8b3fba177aa50638fc5407c4e00c69ac4e35ae4e20ceba66a2ab85de3697ac46"
   },
   {
    "key": "data/sprite/npc/tw_03842.spr",
    "path": "data/sprite/npc/tw_03842.spr",
    "source": "tw-dec2026",
-   "bytes": 29720,
-   "sha256": "d8ca91a48dc1a3f435c6b5bbc115dd1ba8764e2b7852e1c8b6d931989b2eecd5"
+   "bytes": 6836,
+   "sha256": "041d1c481d56876bac7ca1dc033d84f3c38eaac13af72b4b1bc0e9ae85482e2d"
   },
   {
    "key": "data/sprite/npc/tw_03844.act",
    "path": "data/sprite/npc/tw_03844.act",
    "source": "tw-dec2026",
-   "bytes": 1750868,
-   "sha256": "a5ef6eeab0b31892f9f7c9190143cd6a2bfbf702b381092bcd4530dcf3436274"
+   "bytes": 73300,
+   "sha256": "537748ed678a2519a81674f3bae48789285d56da0f07bc877238ce426a1949ef"
   },
   {
    "key": "data/sprite/npc/tw_03844.spr",
    "path": "data/sprite/npc/tw_03844.spr",
    "source": "tw-dec2026",
-   "bytes": 217088,
-   "sha256": "1b1bfb358dbccf31ef3ebf46b9d8653629bed570b937b5ff731b4e9426fa2c60"
+   "bytes": 36946,
+   "sha256": "0a5b16b950df09d1e1cd30294baf85c556fd8fb385ddbf36b003bcaf9a29780f"
   },
   {
    "key": "data/sprite/npc/tw_03846.act",
    "path": "data/sprite/npc/tw_03846.act",
    "source": "tw-dec2026",
-   "bytes": 799060,
-   "sha256": "e1134f3ae3bddded6cd1708c70715d5ba417ff88f08027f9d1837bdaf6ce28dd"
+   "bytes": 15892,
+   "sha256": "684152c34a0e109fa8c85ba0c8c704107181f9d271b0b6c7ece392023e7aafca"
   },
   {
    "key": "data/sprite/npc/tw_03846.spr",
    "path": "data/sprite/npc/tw_03846.spr",
    "source": "tw-dec2026",
-   "bytes": 41892,
-   "sha256": "6140b6af0e3ead6b1f2eedf59c1a02f9b4aaa33c5c4dde33f6da52ac2871db06"
+   "bytes": 8253,
+   "sha256": "311a06320cf73f7e49541897b94f3f695fd291bc9a7cf4ac7ce5dab7e94b754a"
   },
   {
    "key": "data/sprite/npc/tw_03847.act",
    "path": "data/sprite/npc/tw_03847.act",
    "source": "tw-dec2026",
-   "bytes": 765780,
-   "sha256": "23cda7915ee10469aac5c19f2f4a9dd811162a0e318a04addbf943fdb5c3fa3b"
+   "bytes": 25876,
+   "sha256": "47577b17bdc5392e2ca0ba660c175e9f33afc74bbd82311d85457f0277825181"
   },
   {
    "key": "data/sprite/npc/tw_03847.spr",
    "path": "data/sprite/npc/tw_03847.spr",
    "source": "tw-dec2026",
-   "bytes": 74024,
-   "sha256": "8dea12b2c401cac50f57a3d2fcbab7c29bea55a4ad444f169d8d233a74e2c037"
+   "bytes": 14384,
+   "sha256": "a89ef57fc24e1bf59e71faaa6ce18bb5c06530cc787cbef70695422fdbf35f3c"
   },
   {
    "key": "data/sprite/npc/tw_03848.act",
    "path": "data/sprite/npc/tw_03848.act",
    "source": "tw-dec2026",
-   "bytes": 1115220,
-   "sha256": "3996869dc66a288eb5dd3741cd37fd2cd1587c57239897649e15eccb439d3bca"
+   "bytes": 20884,
+   "sha256": "120f2f168a726aa5f2108a4a1781f0a47c67c47a7a97f92cf317942f97f240c3"
   },
   {
    "key": "data/sprite/npc/tw_03848.spr",
    "path": "data/sprite/npc/tw_03848.spr",
    "source": "tw-dec2026",
-   "bytes": 126172,
-   "sha256": "ea91983c33bef699d668791581dea728e350c77c464fe0c8e460f53fb645ed4b"
+   "bytes": 15559,
+   "sha256": "21577c51fd474f551b9f2b1d92a3b5a3565d9929680c116c3ce10400cbd541fa"
   },
   {
    "key": "data/sprite/npc/tw_03849.act",
    "path": "data/sprite/npc/tw_03849.act",
    "source": "tw-dec2026",
-   "bytes": 1073620,
-   "sha256": "44e0fad362d549f9c9d7d14282e28895766d903adc89e2db1457e53c15882fdf"
+   "bytes": 28372,
+   "sha256": "4ea16d9109be0fe2e5f1853bc809eb8248605321d702c850c4ec266b0897f54f"
   },
   {
    "key": "data/sprite/npc/tw_03849.spr",
    "path": "data/sprite/npc/tw_03849.spr",
    "source": "tw-dec2026",
-   "bytes": 155632,
-   "sha256": "1dc1eaf836691d46c963cc971f86f7679ce862edf07a5f4606bc02ce1cb03e2a"
+   "bytes": 25795,
+   "sha256": "1ab8e896cb8272879d863abf13abb4b108e4427e124e60a253a03bd98156a989"
   },
   {
    "key": "data/sprite/npc/tw_03851.act",
    "path": "data/sprite/npc/tw_03851.act",
    "source": "tw-dec2026",
-   "bytes": 824020,
-   "sha256": "271c87c212e4b5f780778dc046749c752b2f4b859ec197f9c60875feb561ff1a"
+   "bytes": 25876,
+   "sha256": "4f8a6e4253eee22aabdfa99cd447d57001765f893b81061a42eb66d388d567d2"
   },
   {
    "key": "data/sprite/npc/tw_03851.spr",
    "path": "data/sprite/npc/tw_03851.spr",
    "source": "tw-dec2026",
-   "bytes": 90648,
-   "sha256": "6af998c7ed6ce46c312ac55777c98a0f2e2c0deb166cfa480c0ff2b078027746"
+   "bytes": 12944,
+   "sha256": "632d9b2c763b4194841df7463de5bef205829e8c7b051c702a69ca9d90e6888b"
   },
   {
    "key": "data/sprite/npc/tw_03859.act",
    "path": "data/sprite/npc/tw_03859.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "9007d30baf3c8ad706e1af575d0f1e34514d38789118291abc3799d62cff3d30"
+   "bytes": 916,
+   "sha256": "5352103215947a1dc55c3ff7b9a8b180fc2f5085b04f1a113ca92cb7fa716a89"
   },
   {
    "key": "data/sprite/npc/tw_03859.spr",
    "path": "data/sprite/npc/tw_03859.spr",
    "source": "tw-dec2026",
-   "bytes": 202320,
-   "sha256": "938b1236ee72d11ba5aa68fce6e2e6c11ba31c17d3b9d7eb8fc8ec82dc4d8808"
+   "bytes": 22852,
+   "sha256": "3061353636ab46c7c045ae74a1d747c5bdbcc000b7c3f36442c342de2f3f37e7"
   },
   {
    "key": "data/sprite/npc/tw_03860.act",
    "path": "data/sprite/npc/tw_03860.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "9fe73b96d78f5f0bf5e58fffb6bfffc62a197479be43367713ddd32ba26b9801"
+   "bytes": 916,
+   "sha256": "8bcb3cf14768202e65990da7d3e8cbe7b829253be405a9d56ca4c79df378f45d"
   },
   {
    "key": "data/sprite/npc/tw_03860.spr",
    "path": "data/sprite/npc/tw_03860.spr",
    "source": "tw-dec2026",
-   "bytes": 230672,
-   "sha256": "3e77ecfc69ce07e9a70780aa88980cc08a2051e8da29517c6664f7bc933dd19b"
+   "bytes": 24484,
+   "sha256": "4ced35db77ba2aae8b80a9c654ff64c28516c6f3f8d360a5a72d50c2b15e607c"
   },
   {
    "key": "data/sprite/npc/tw_03861.act",
    "path": "data/sprite/npc/tw_03861.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "b68fdda6c343b3c7c70f3c15f503c9bad9d9a818b63eee26b6a9724f0f3e2569"
+   "bytes": 916,
+   "sha256": "02ca67bb8f532ebc89a74f84dd283be6f25861eaed1ee2cb043f23070b518d77"
   },
   {
    "key": "data/sprite/npc/tw_03861.spr",
    "path": "data/sprite/npc/tw_03861.spr",
    "source": "tw-dec2026",
-   "bytes": 114380,
-   "sha256": "2b45334f2dea7f98481476a8ecb70a6e88807788fd89928f90ebb04df2f4297f"
+   "bytes": 12948,
+   "sha256": "c20edf2348b4d2a8fc30efbd3a505aa9468f7b7b32cc90e6528a5190db2eac2d"
   },
   {
    "key": "data/sprite/npc/tw_03862.act",
    "path": "data/sprite/npc/tw_03862.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "62abcbd456cad09b40493a6bad837dba91801bb603ee45e4305ea9a62bf5adc2"
+   "bytes": 916,
+   "sha256": "c3b6e1c85e65505aa6b79daa32106e7d1af277a4c9d235bc2b8700e76cb568d0"
   },
   {
    "key": "data/sprite/npc/tw_03862.spr",
    "path": "data/sprite/npc/tw_03862.spr",
    "source": "tw-dec2026",
-   "bytes": 170768,
-   "sha256": "b3f7be87222aedc0d6fcda2ead6bf621e7facabf9cec5a3e7ee0efe190683c98"
+   "bytes": 21766,
+   "sha256": "4c60574714566eef1ff343b2d81ccbd2c103a4b91f6e5a0ae110ff2c8c104fb1"
   },
   {
    "key": "data/sprite/npc/tw_03863.act",
    "path": "data/sprite/npc/tw_03863.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "96b0a760088ae43ee58957402dad204b36c31a100c9119802166cede0912f08f"
+   "bytes": 916,
+   "sha256": "c97cd0d345030e73596440edfd68efd5f7134b006d583d598cdf53594ac7c499"
   },
   {
    "key": "data/sprite/npc/tw_03863.spr",
    "path": "data/sprite/npc/tw_03863.spr",
    "source": "tw-dec2026",
-   "bytes": 165776,
-   "sha256": "74bd272e803f64d86ff5030bb4c8c84eeef5247d144d2b65de0eb30c96622bb1"
+   "bytes": 20754,
+   "sha256": "fd797e2ad25431cfe55ec97f3bde91808e34bd35fc05ab4030a29dc09732ffad"
   },
   {
    "key": "data/sprite/npc/tw_03864.act",
    "path": "data/sprite/npc/tw_03864.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "55a138013a3e3400e1f5b195380943a38a468a5296b42aa7eca57d96639e75b6"
+   "bytes": 916,
+   "sha256": "0fc3f1e46526e527326c9c4717cd31dc22f2d048b276ce81fbdbf192de17d7b0"
   },
   {
    "key": "data/sprite/npc/tw_03864.spr",
    "path": "data/sprite/npc/tw_03864.spr",
    "source": "tw-dec2026",
-   "bytes": 73724,
-   "sha256": "040a060dd4d15a1c466e700542d22edfc6c8bc19e675f76a51bd04c4a4046ec5"
+   "bytes": 9988,
+   "sha256": "913e73a5f4cb34249f393c1b79cb5a274e6f98de57d723cf8650ebe6dab04ae7"
   },
   {
    "key": "data/sprite/npc/tw_03874.act",
    "path": "data/sprite/npc/tw_03874.act",
    "source": "tw-dec2026",
-   "bytes": 549524,
-   "sha256": "4c5d86620fbc80697dae701244b3f28629eb622943d3aa50b5fa5561af191fcf"
+   "bytes": 20116,
+   "sha256": "a6f3891ed163d6295c59a55ff21dbc8a4a8d70d353a195cfcfe0962eb783bcf6"
   },
   {
    "key": "data/sprite/npc/tw_03874.spr",
    "path": "data/sprite/npc/tw_03874.spr",
    "source": "tw-dec2026",
    "bytes": 766816,
-   "sha256": "9532bf2505b999d47c860caa362d03c465fdbc2a83607185d523d491ffd4965a"
+   "sha256": "772d0bb293b2add373de8a1a9666150f97a640d61ee4d0da7b4b5105a0d83f75"
   },
   {
    "key": "data/sprite/npc/tw_03894.act",
    "path": "data/sprite/npc/tw_03894.act",
    "source": "tw-dec2026",
-   "bytes": 100244,
-   "sha256": "c1a5eaffe15f03618a5b99fdbae0811c40e958f9541c991922f010fc9b1d744b"
+   "bytes": 13460,
+   "sha256": "f59760e2afa376f3f7e63f980d93d591b1f20a784b4e40afe85f1e66ecd9a0f9"
   },
   {
    "key": "data/sprite/npc/tw_03894.spr",
    "path": "data/sprite/npc/tw_03894.spr",
    "source": "tw-dec2026",
-   "bytes": 190924,
-   "sha256": "15b22bff5d0dc7e05e9ccfe49493615de2089802513795d4c01e686b16508f0e"
+   "bytes": 28907,
+   "sha256": "34c230b0795b4addaf3ecea0873b2a682b55954a5bc0ac90bb1936d5942c1215"
   },
   {
    "key": "data/sprite/npc/tw_03991.act",
    "path": "data/sprite/npc/tw_03991.act",
    "source": "tw-dec2026",
-   "bytes": 600340,
-   "sha256": "26509212e5f5ba9611dbfdfde63756d6359f4f62b01652f603c862c91554edd6"
+   "bytes": 13460,
+   "sha256": "096f6d5c46b678a22b414246be1f33308229dcc312dffc6728736e0c196d5746"
   },
   {
    "key": "data/sprite/npc/tw_03991.spr",
    "path": "data/sprite/npc/tw_03991.spr",
    "source": "tw-dec2026",
-   "bytes": 440600,
-   "sha256": "971b056bc2d8b03cf1725725704a447f6f464a0e65a9ac696d6cefc15b6f6d3e"
+   "bytes": 48523,
+   "sha256": "b688a700785bf80f2302fa1bf252ee6836d96fabc4980ba088890df37b9c19b1"
   },
   {
    "key": "data/sprite/npc/tw_04004.act",
    "path": "data/sprite/npc/tw_04004.act",
    "source": "tw-dec2026",
-   "bytes": 639964,
-   "sha256": "0118062588fa93b6dbb301c03359f8c1bdb57755bb39443107536861eefcd96b"
+   "bytes": 20532,
+   "sha256": "553161175a5353ea6d903f13c4c83abd526d99330b08414dd96ed6ac7c69dd73"
   },
   {
    "key": "data/sprite/npc/tw_04004.spr",
    "path": "data/sprite/npc/tw_04004.spr",
    "source": "tw-dec2026",
-   "bytes": 160496,
-   "sha256": "a5c6fa887d91e235247180fb276630a5e8d7cafbe04a0ed02b90229e20cf7541"
+   "bytes": 11686,
+   "sha256": "e2c0fe0c55818441b568de48fdc648962c1987148c51460adf623685bc58dee0"
   },
   {
    "key": "data/sprite/npc/tw_04291.act",
    "path": "data/sprite/npc/tw_04291.act",
    "source": "tw-dec2026",
-   "bytes": 2763476,
-   "sha256": "438467d7023e92af4d06b14ab04382e63f40d59b236039afe572dd5874fc568d"
+   "bytes": 221460,
+   "sha256": "ad17a36aea0d0a56d77422b659da54d639ff86719ea4e500266dbc99904892e1"
   },
   {
    "key": "data/sprite/npc/tw_04291.spr",
    "path": "data/sprite/npc/tw_04291.spr",
    "source": "tw-dec2026",
-   "bytes": 1860960,
-   "sha256": "aea74c0d0110048ab0ce8300fb60afe60dfe5207fa1241018607ecbe6d1556e2"
+   "bytes": 196626,
+   "sha256": "52665a27771d279916531049b7f3db583cc62147a7783bf43a72fc7f703c7227"
   },
   {
    "key": "data/sprite/npc/tw_04294.act",
    "path": "data/sprite/npc/tw_04294.act",
    "source": "tw-dec2026",
-   "bytes": 515476,
-   "sha256": "74ca640e017d1616e4c5ffa0df1aec31f24acd20779daa8a1a79acf860163d89"
+   "bytes": 41228,
+   "sha256": "5e82ce9ae5c96a04bfab96edd94de60cf70a1f7e6b7304c956c23a8dd7ade150"
   },
   {
    "key": "data/sprite/npc/tw_04294.spr",
    "path": "data/sprite/npc/tw_04294.spr",
    "source": "tw-dec2026",
-   "bytes": 1704672,
-   "sha256": "eee4924753d2a694b3c0da598a6874cb92ce84af42c87c065e6d96311afcd25e"
+   "bytes": 76341,
+   "sha256": "c407e1dba7103603177595bfab0d78827c9047cf4699b244a15097f3faa4e2f7"
   },
   {
    "key": "data/sprite/npc/tw_04295.act",
    "path": "data/sprite/npc/tw_04295.act",
    "source": "tw-dec2026",
-   "bytes": 918420,
-   "sha256": "abc61b06aabed114311f6e3fdd6058002a0d1f8e6ba444ff97bdd640bf954e22"
+   "bytes": 61716,
+   "sha256": "4217d559c7967a2090bab6c60f59687ea753b2277d7c49a4619bddc8a0e00783"
   },
   {
    "key": "data/sprite/npc/tw_04295.spr",
    "path": "data/sprite/npc/tw_04295.spr",
    "source": "tw-dec2026",
-   "bytes": 1479820,
-   "sha256": "4d71918343f8e296fd15467f163761255d1e7c942bcec5764e03bf695b0463a8"
+   "bytes": 28907,
+   "sha256": "391cd7869324d1ec0858d80f7e1c5b401183585cbb369901d21b1e6dea0c63b8"
   },
   {
    "key": "data/sprite/npc/tw_04296.act",
    "path": "data/sprite/npc/tw_04296.act",
    "source": "tw-dec2026",
-   "bytes": 375060,
-   "sha256": "f0de7f19b6a0a332b336c5e2fc81d9b0729b155a92f67fef2cdb1a007db6fe9f"
+   "bytes": 81684,
+   "sha256": "cb4d1054329a4e6beffb0af86795ffa4df406e22dcf9957335b3a482751a7b4d"
   },
   {
    "key": "data/sprite/npc/tw_04296.spr",
    "path": "data/sprite/npc/tw_04296.spr",
    "source": "tw-dec2026",
-   "bytes": 1947948,
-   "sha256": "b4ddff7e0f0e96540ebfc311a29f3454103c99747698878bbb704ecd497b66c0"
+   "bytes": 70314,
+   "sha256": "7cd0707104fcba88bcb70684c2c8420e26d5c08a60b97b92d993a1a2b88a6cd1"
   },
   {
    "key": "data/sprite/npc/tw_04297.act",
    "path": "data/sprite/npc/tw_04297.act",
    "source": "tw-dec2026",
-   "bytes": 1280276,
-   "sha256": "42a8463f2e2dfed6e0cff090a36aa9ccbde8e979b4292621a697afc85a93522a"
+   "bytes": 81684,
+   "sha256": "df847f7dc9a123d06ae97283c39cdb7c6c85f946d683d0cb35c022125c31398f"
   },
   {
    "key": "data/sprite/npc/tw_04297.spr",
    "path": "data/sprite/npc/tw_04297.spr",
    "source": "tw-dec2026",
-   "bytes": 4382380,
-   "sha256": "518755d63cc94351570a887d2b12b18990c735212f17855b34b2d31aabb7fef4"
+   "bytes": 39950,
+   "sha256": "e8878ee869335b3da2f9ed0263958e470fef8a68126b2c161ac2476d4ee7ee44"
   },
   {
    "key": "data/sprite/npc/tw_04319.act",
    "path": "data/sprite/npc/tw_04319.act",
    "source": "tw-dec2026",
-   "bytes": 571740,
-   "sha256": "9a6226f55f9f7ca1c5e8e1e95035b59551fb4783e5a939add4cb4f1514c63cc7"
+   "bytes": 14500,
+   "sha256": "7a70eb5ff063c03f92e73ecf9f271ca2ce8cd70ca0f6003c8000802a08f25d10"
   },
   {
    "key": "data/sprite/npc/tw_04319.spr",
    "path": "data/sprite/npc/tw_04319.spr",
    "source": "tw-dec2026",
-   "bytes": 336712,
-   "sha256": "b17155548258dd4d37d3f524bca260ce543f507ace5ba58e0261f51c4720f0e6"
+   "bytes": 15642,
+   "sha256": "19123821d7ceb5e26afdb81201f2d581fff7f86590d2de36f4873648a9f63777"
   },
   {
    "key": "data/sprite/npc/tw_04320.act",
    "path": "data/sprite/npc/tw_04320.act",
    "source": "tw-dec2026",
-   "bytes": 1028340,
-   "sha256": "bfd23206a9f6f370beec831fb948d60d2f8ec5da66f165d73d2d68ab2d8193fc"
+   "bytes": 51524,
+   "sha256": "898ef10ccce6eeae0141a16bf6afe4b02093773fcb4cc3b72252725514e762a9"
   },
   {
    "key": "data/sprite/npc/tw_04320.spr",
    "path": "data/sprite/npc/tw_04320.spr",
    "source": "tw-dec2026",
-   "bytes": 204852,
-   "sha256": "84bb115fe8bca2d2c7fe5e2b46cf8462a281bd07e0c82eb19f9264af473a9f66"
+   "bytes": 39764,
+   "sha256": "c2c94b4978912c643a44707397d17c182b0afbda206dc7f5763525c8e16b25ee"
   },
   {
    "key": "data/sprite/npc/tw_04321.act",
    "path": "data/sprite/npc/tw_04321.act",
    "source": "tw-dec2026",
-   "bytes": 1269020,
-   "sha256": "a03c9b2cd8b5c195713542707d3e25d138b79cd1759c4d7254369d68e56d0059"
+   "bytes": 71284,
+   "sha256": "9610a8547d5797a62b5e634a5f7b989dfa95153ccbc114ad9cb639132da7d79d"
   },
   {
    "key": "data/sprite/npc/tw_04321.spr",
    "path": "data/sprite/npc/tw_04321.spr",
    "source": "tw-dec2026",
-   "bytes": 563852,
-   "sha256": "0b0928ea1082683003fc7575dac85c6edf96b9e90b4a7ceb66add8dc116c4f87"
+   "bytes": 31110,
+   "sha256": "6168d8f523f900f61ec3ac75213baa043fb0376a2dc46db47f1494072957b54f"
   },
   {
    "key": "data/sprite/npc/tw_04358.act",
    "path": "data/sprite/npc/tw_04358.act",
    "source": "tw-dec2026",
-   "bytes": 4817876,
-   "sha256": "c23606bb56cffeb0ec3d1d2e288c178e5b6e8292784fb3ddc648986264b428dc"
+   "bytes": 127444,
+   "sha256": "97a3add978b586f85651170e67830eadfcb324e586e156cebd1cfc08baf59ae6"
   },
   {
    "key": "data/sprite/npc/tw_04358.spr",
    "path": "data/sprite/npc/tw_04358.spr",
    "source": "tw-dec2026",
-   "bytes": 1030316,
-   "sha256": "35b2f63730ba3a6f183c50bd1b8b9adf4b2d2d3e31e24de39557bd1e1b0b6963"
+   "bytes": 157163,
+   "sha256": "dd9859ced97bbaf54d2956d7aa6c25ab5d570f96da3f6473a80802b5dd30c741"
   },
   {
    "key": "data/sprite/npc/tw_04385.act",
    "path": "data/sprite/npc/tw_04385.act",
    "source": "tw-dec2026",
-   "bytes": 553396,
-   "sha256": "fbd8923e7918fe22cf0c9c0bfeb8946473a0d946f7e159689de234a310b60814"
+   "bytes": 15540,
+   "sha256": "dc013cd84161b2dbbebfe27e6c9a08e15e34aba291943edeb6e1ad77f6e2070e"
   },
   {
    "key": "data/sprite/npc/tw_04385.spr",
    "path": "data/sprite/npc/tw_04385.spr",
    "source": "tw-dec2026",
-   "bytes": 521340,
-   "sha256": "5dbd07fc74e1b414f3c7a1bea113b026013a279485a3f4708aed2e526212fa7f"
+   "bytes": 16014,
+   "sha256": "c915f2ff73193b24372b452960645debc293423c5ef48d564cce091f38188dac"
   },
   {
    "key": "data/sprite/npc/tw_04405.act",
    "path": "data/sprite/npc/tw_04405.act",
    "source": "tw-dec2026",
-   "bytes": 80276,
-   "sha256": "4fd251c7438258de1789de883d98d37ff2a5e3fc32fc68ca10d71d5b8b0df009"
+   "bytes": 10132,
+   "sha256": "00f09f201d1720e7f55b21b4cace05fcca6ad85574401e0c69b4075944e264ae"
   },
   {
    "key": "data/sprite/npc/tw_04405.spr",
    "path": "data/sprite/npc/tw_04405.spr",
    "source": "tw-dec2026",
-   "bytes": 329016,
-   "sha256": "e632b0e0539bb7f1efd6bc17e2adc31cf8eb342542557e650f77cd78a02e7c1f"
+   "bytes": 38194,
+   "sha256": "ad0b9a60594c8cc989107758a542c17526607d551821aa459e5d820be6cc7552"
   },
   {
    "key": "data/sprite/npc/tw_04406.act",
    "path": "data/sprite/npc/tw_04406.act",
    "source": "tw-dec2026",
-   "bytes": 559508,
-   "sha256": "b28514f88f1b089edd1f1bebaabe23ab7ebc43e27ccda59c68b6cdf436a5dfc6"
+   "bytes": 15124,
+   "sha256": "daf217b38a703dde5201d609d0e26be087eca1f0ee4efd2929e203975d1f3b85"
   },
   {
    "key": "data/sprite/npc/tw_04406.spr",
    "path": "data/sprite/npc/tw_04406.spr",
    "source": "tw-dec2026",
-   "bytes": 147936,
-   "sha256": "6e3b53faf922bbe6b7095945e8c38a3e71d24b6e90a79d440c0f966388d33f37"
+   "bytes": 25458,
+   "sha256": "46a649afaab661f75a73017eade9baf6ac3fc7627bc4fcaa16885af2a48f81f5"
   },
   {
    "key": "data/sprite/npc/tw_04407.act",
    "path": "data/sprite/npc/tw_04407.act",
    "source": "tw-dec2026",
-   "bytes": 1650452,
-   "sha256": "b18953349275b6184f333f9d27e043c84e691a2e68e8e0a568e11450852a4c9d"
+   "bytes": 86676,
+   "sha256": "5e8ab74b8d92e185d1d57871dac33a953381e7aacde3319394754a9be70bda95"
   },
   {
    "key": "data/sprite/npc/tw_04407.spr",
    "path": "data/sprite/npc/tw_04407.spr",
    "source": "tw-dec2026",
-   "bytes": 3007952,
-   "sha256": "e7dc509b0dfe9e929021244ab2cd1c569ddf3a27b6f7303e9335e522fce2827e"
+   "bytes": 318344,
+   "sha256": "41b9e04b99485d06e764acb80940c6ad7abef2361144b241870656ba85ed7ab4"
   },
   {
    "key": "data/sprite/npc/tw_04410.act",
    "path": "data/sprite/npc/tw_04410.act",
    "source": "tw-dec2026",
-   "bytes": 126100,
-   "sha256": "3ae30f259251e013ff135d1cc14a7f291a0c8cad49fe54524a7f93dd064ab646"
+   "bytes": 10132,
+   "sha256": "a59d8900afd31eee17dd729c2dc2784c2a688e705905152b08bbeb0f5d00a7c1"
   },
   {
    "key": "data/sprite/npc/tw_04410.spr",
    "path": "data/sprite/npc/tw_04410.spr",
    "source": "tw-dec2026",
-   "bytes": 2107864,
-   "sha256": "621aaeba3da4fa06b4b1711face4a6a33df3cd560e892947b1c243fb95e77e7a"
+   "bytes": 105465,
+   "sha256": "c83e0ff39a070f032eaee14081bc0953320525efcb0c098d4f73c528a35a11cd"
   },
   {
    "key": "data/sprite/npc/tw_04413.act",
    "path": "data/sprite/npc/tw_04413.act",
    "source": "tw-dec2026",
-   "bytes": 686100,
-   "sha256": "48f5a35fa2697b10f5a90108fc7ec5ffbd39933c18ab1b0f6b41fda850f7058f"
+   "bytes": 76692,
+   "sha256": "0f75f034dcde3eaca15f8b9ad918a1b2270edb2962b3eef10be1d0f9f9b556a2"
   },
   {
    "key": "data/sprite/npc/tw_04413.spr",
    "path": "data/sprite/npc/tw_04413.spr",
    "source": "tw-dec2026",
-   "bytes": 362184,
-   "sha256": "d1b14efb792875fb022562f3a9af602ed5de443e52b54090e30268b0a03a5538"
+   "bytes": 54067,
+   "sha256": "9e66be62a972be35fb06d3fef378a52d05a2d010f0689f476fe927565d821bb9"
   },
   {
    "key": "data/sprite/npc/tw_04440.act",
    "path": "data/sprite/npc/tw_04440.act",
    "source": "tw-dec2026",
-   "bytes": 872340,
-   "sha256": "857710be6c17b5b14189536dd964003affad883b72058568f91f487d8ecfb07a"
+   "bytes": 28436,
+   "sha256": "22d0436e3b0baf9997f16579291fb70d494914bda367394164f6f7973ac7d756"
   },
   {
    "key": "data/sprite/npc/tw_04440.spr",
    "path": "data/sprite/npc/tw_04440.spr",
    "source": "tw-dec2026",
-   "bytes": 222596,
-   "sha256": "94c6123c0b5735bd24c031582eeed8d606e8dce571c65e532577cb017ff53f67"
+   "bytes": 29614,
+   "sha256": "cbfb3e8a2d31f54b24ec3b50331817e14abaeff42e3902597a5eafce07bf255f"
   },
   {
    "key": "data/sprite/npc/tw_04441.act",
    "path": "data/sprite/npc/tw_04441.act",
    "source": "tw-dec2026",
-   "bytes": 93524,
-   "sha256": "fb044b77c3adc87b5fbfa98dded13aa785edd7ec8bfd85f808d2b72289e4ad0a"
+   "bytes": 6740,
+   "sha256": "fa07da41221f62e7ea711bbfabb222f674e1fda21a0c95f84391214c26f2422b"
   },
   {
    "key": "data/sprite/npc/tw_04441.spr",
    "path": "data/sprite/npc/tw_04441.spr",
    "source": "tw-dec2026",
-   "bytes": 273980,
-   "sha256": "831a02a2f379e11351073e8601754dabc7cc90d0d85d5e8ee9c9895d955652fd"
+   "bytes": 44046,
+   "sha256": "5b2afd9fbca56b8300d16e81892be735d7ca3daf143e96610322e82eb516bbbf"
   },
   {
    "key": "data/sprite/npc/tw_04442.act",
    "path": "data/sprite/npc/tw_04442.act",
    "source": "tw-dec2026",
-   "bytes": 274324,
-   "sha256": "032838cd325cbcd6499a51de6233623e13f1abf4a18460834c8f49d2d2f269ef"
+   "bytes": 16788,
+   "sha256": "81db2e6d904c7e2a79a7d3ffa84fa38a82ffc2a24694c16bd8032c1abf5e118d"
   },
   {
    "key": "data/sprite/npc/tw_04442.spr",
    "path": "data/sprite/npc/tw_04442.spr",
    "source": "tw-dec2026",
-   "bytes": 304700,
-   "sha256": "3277d34547a1b103a49f84591686b943f38892002b53e6d3b459d1293298fb34"
+   "bytes": 42135,
+   "sha256": "39720dc5f481df4dd8fe3cc98ba4a9570955c3da4cb2940ccdd08a46d694f4f4"
   },
   {
    "key": "data/sprite/npc/tw_04443.act",
    "path": "data/sprite/npc/tw_04443.act",
    "source": "tw-dec2026",
-   "bytes": 616852,
-   "sha256": "843c69ca1cb6c3e658b166f1fca7c9a03b02fa5eddf4069829ef13c58ed89a26"
+   "bytes": 10068,
+   "sha256": "ff3f9e61e67e48674b97b26a7e974b308747dfa3b7164a50258fde68a4f14728"
   },
   {
    "key": "data/sprite/npc/tw_04443.spr",
    "path": "data/sprite/npc/tw_04443.spr",
    "source": "tw-dec2026",
-   "bytes": 36948,
-   "sha256": "84e8083bc7e92d7be8a92ae87741caff89eca30c0b8b4978bc3657cfffb94b05"
+   "bytes": 7956,
+   "sha256": "62e483f550d3114bb57b4000d7cac4524391214bab5d36c94791ff48ee272052"
   },
   {
    "key": "data/sprite/npc/tw_04444.act",
    "path": "data/sprite/npc/tw_04444.act",
    "source": "tw-dec2026",
-   "bytes": 672724,
-   "sha256": "7d189ec3b5989314b9864240d5ae906bc3c87449bdbc73fa980bc158cb9b3e21"
+   "bytes": 20116,
+   "sha256": "6780fbe38af7ea0ceccea6a547ee6aed757676c7c9b7a046dd4ee5aad5d2009e"
   },
   {
    "key": "data/sprite/npc/tw_04444.spr",
    "path": "data/sprite/npc/tw_04444.spr",
    "source": "tw-dec2026",
-   "bytes": 292920,
-   "sha256": "b65b0c1c845e6deaef710897c8004bcb050aa88594cd1fa9c62ffdb040fec89c"
+   "bytes": 31571,
+   "sha256": "6ceff3cfb1d1269bb93955d5b7539f4a1bedaf6591ff85feb7fa33f6cb62a52b"
   },
   {
    "key": "data/sprite/npc/tw_04445.act",
    "path": "data/sprite/npc/tw_04445.act",
    "source": "tw-dec2026",
-   "bytes": 28628,
-   "sha256": "d64ff32acdb754a4355a26c70afe27a016ff1bd9f27eb3c33ca1cd90d8959c1e"
+   "bytes": 916,
+   "sha256": "852fbc8a632ffa3d398b3fbfe393a57e07f54d479f3a16ba077625f4ae89b081"
   },
   {
    "key": "data/sprite/npc/tw_04445.spr",
    "path": "data/sprite/npc/tw_04445.spr",
    "source": "tw-dec2026",
-   "bytes": 39440,
-   "sha256": "39d5021a4a55907721dee20212c4adab81db07873b296225d93a207a509ae887"
+   "bytes": 5662,
+   "sha256": "609a449f855d0ee5405d788ab4629353df70cedcf558238498d9212d267f520a"
   },
   {
    "key": "data/sprite/npc/tw_04561.act",
    "path": "data/sprite/npc/tw_04561.act",
    "source": "tw-dec2026",
-   "bytes": 400724,
-   "sha256": "8976b2e0d2d28eae4df99607bb366f92c085ea71ee2da9c6787356e89c2dce16"
+   "bytes": 79188,
+   "sha256": "d664a434075492baf53238eeab338bacc1c1a72845e63b9af82a6f1101106941"
   },
   {
    "key": "data/sprite/npc/tw_04561.spr",
    "path": "data/sprite/npc/tw_04561.spr",
    "source": "tw-dec2026",
-   "bytes": 143504,
-   "sha256": "ac1fec1b35e27cc21962e99a69d7ab7f76847256add3db852098354b8ae121b0"
+   "bytes": 18357,
+   "sha256": "5b7e61566a3f63398fe6645f09f328bc05805af4317a12214374336ccb444ad8"
   },
   {
    "key": "data/sprite/npc/tw_04586.act",
    "path": "data/sprite/npc/tw_04586.act",
    "source": "tw-dec2026",
-   "bytes": 196884,
-   "sha256": "1a8aeb7ce75601e496ae5d9790c971141008e83c796796bb861ae74c1d411a9f"
+   "bytes": 6804,
+   "sha256": "9b1a4ac3d44473bb8e6774e74e37ab189637310a999583e4837e622d5d593a92"
   },
   {
    "key": "data/sprite/npc/tw_04586.spr",
    "path": "data/sprite/npc/tw_04586.spr",
    "source": "tw-dec2026",
-   "bytes": 1203672,
-   "sha256": "39319bf2b18049443c9de3eea0f93db0c86793fde384b664c6aad4c8f32a6caf"
+   "bytes": 31481,
+   "sha256": "c3ccc31ab51bdb831bcc01b2b28dcbedaa12ddd131a5a81fed534a68ad641e0f"
   },
   {
    "key": "data/sprite/npc/tw_04597.act",
    "path": "data/sprite/npc/tw_04597.act",
    "source": "tw-dec2026",
-   "bytes": 735124,
-   "sha256": "2fa8c5cb31c60c36d688f0c0c1d715eeae09f504ec7658bb74b8036009b6c5d4"
+   "bytes": 38420,
+   "sha256": "d60c5b26133742df7db921f96072d4b987154f1c8bee13325d323a0c2d53d6aa"
   },
   {
    "key": "data/sprite/npc/tw_04597.spr",
    "path": "data/sprite/npc/tw_04597.spr",
    "source": "tw-dec2026",
-   "bytes": 227384,
-   "sha256": "92476113be3b9b30fe7d64d21cf30676d58631373555e9fa49798aca76a91e14"
+   "bytes": 25343,
+   "sha256": "aef02ff2bdea1acd0bb793499511988ce8f5b769efffec41600b8ef357194186"
   },
   {
    "key": "data/sprite/npc/tw_04598.act",
    "path": "data/sprite/npc/tw_04598.act",
    "source": "tw-dec2026",
-   "bytes": 734292,
-   "sha256": "c3b93eb1571a62d9db7b3b4d6fdbb086ea9205cb3c59f86fba0367a03d26260d"
+   "bytes": 21780,
+   "sha256": "14b13afc2151e3d22759f74cf54c2bc4ae6abbb770d142bfb006f54770e8044c"
   },
   {
    "key": "data/sprite/npc/tw_04598.spr",
    "path": "data/sprite/npc/tw_04598.spr",
    "source": "tw-dec2026",
-   "bytes": 249332,
-   "sha256": "66f64be97682bfde9f961cd3743e8933e4c98336e95dc8676fb6cb75a6de82f2"
+   "bytes": 22678,
+   "sha256": "dbb26934d8307699e5272782233f942016a64bae14429a4f94ddb318ad9f06d5"
   },
   {
    "key": "data/sprite/npc/tw_04599.act",
    "path": "data/sprite/npc/tw_04599.act",
    "source": "tw-dec2026",
-   "bytes": 1230996,
-   "sha256": "e4c60d3fb3630c231023f109765215e68d28814f5550a0770f34275c953ff956"
+   "bytes": 48196,
+   "sha256": "cd063386480ca082b0e2961bc1de6f74642c2f129914f7344ffa11bc8c8ce15c"
   },
   {
    "key": "data/sprite/npc/tw_04599.spr",
    "path": "data/sprite/npc/tw_04599.spr",
    "source": "tw-dec2026",
-   "bytes": 242340,
-   "sha256": "5a19529abb4464b2d7bd30dc7673d9e85cd0c0e923dcf071f5e020212d6d0fcd"
+   "bytes": 24101,
+   "sha256": "f1f936ead2a3d1baf49d90f6d498b7ca398329295226e110ea6986fc0ea18434"
   },
   {
    "key": "data/sprite/npc/tw_04600.act",
    "path": "data/sprite/npc/tw_04600.act",
    "source": "tw-dec2026",
-   "bytes": 1354132,
-   "sha256": "55088c34f92243e42553c3317a30be7f275c5977c47dbcd9d27ab54ab46e0d95"
+   "bytes": 67748,
+   "sha256": "332b3ad8f4fec10a64311347e127f7669712d1d7774c7087c257755f96da5b82"
   },
   {
    "key": "data/sprite/npc/tw_04600.spr",
    "path": "data/sprite/npc/tw_04600.spr",
    "source": "tw-dec2026",
-   "bytes": 176572,
-   "sha256": "72c052fe8e7b18af979d3a29003ebe7bc3ad587b72c3fe38c0c46474fa6ea116"
+   "bytes": 17606,
+   "sha256": "17099aba2d65562e9aa78f64de1fa6ae8728f03bd1a5d4e4ff35a8a02e3ad868"
   },
   {
    "key": "data/sprite/npc/tw_04601.act",
    "path": "data/sprite/npc/tw_04601.act",
    "source": "tw-dec2026",
-   "bytes": 222300,
-   "sha256": "dabb6b13bda9e34d63f2a68a983247fe02bcc7b9fb9a6234e3cf8c2963edfe21"
+   "bytes": 34260,
+   "sha256": "f162c51e05755ed812be47e311d6016279e5912a3eafb7e8363ba8ab0a13d20f"
   },
   {
    "key": "data/sprite/npc/tw_04601.spr",
    "path": "data/sprite/npc/tw_04601.spr",
    "source": "tw-dec2026",
-   "bytes": 169620,
-   "sha256": "b083f872bff02861b0c05eeb9509ad0547ebf459828c29f40ec29c916d191047"
+   "bytes": 7463,
+   "sha256": "61498237f0103ad368c3075fce419bca44fafdb47abf191d875500598bfa3378"
   },
   {
    "key": "data/sprite/npc/tw_04602.act",
    "path": "data/sprite/npc/tw_04602.act",
    "source": "tw-dec2026",
-   "bytes": 222300,
-   "sha256": "91c221106d146738cbd648431628a9d0bbbf862ca12630ade8fffe95a8642245"
+   "bytes": 34260,
+   "sha256": "d5306c13dcc1d29c7c37346d1ff628c70c53b31978a8a76d1e49cc3223877869"
   },
   {
    "key": "data/sprite/npc/tw_04602.spr",
    "path": "data/sprite/npc/tw_04602.spr",
    "source": "tw-dec2026",
-   "bytes": 169620,
-   "sha256": "6a4f64e278465132f1c7f7ba53cc40ecbe1a285cd0899e8b9edff3d80d14274c"
+   "bytes": 7463,
+   "sha256": "691f8b7d24f945aadf03ef180ad8160d644fa52aa82ea8959c204f64858bf336"
   },
   {
    "key": "data/sprite/npc/tw_04603.act",
    "path": "data/sprite/npc/tw_04603.act",
    "source": "tw-dec2026",
-   "bytes": 417508,
-   "sha256": "17e04424b0737a57166b8e6ec96f4be2bb5b4fad453fa9d4a958035fe7b352d2"
+   "bytes": 34676,
+   "sha256": "bbf8f894cfa696a06516a720a36f4a7de64fb220066e8213c76ee3689c818218"
   },
   {
    "key": "data/sprite/npc/tw_04603.spr",
    "path": "data/sprite/npc/tw_04603.spr",
    "source": "tw-dec2026",
-   "bytes": 304072,
-   "sha256": "0c303147df267f754d8fa3ba055bb447c36f3d47edc4b9a74f887befb09111b4"
+   "bytes": 28887,
+   "sha256": "17506197ab7232471428cd6fd52821fdd39504385d215daae178d53e9d33aca4"
   },
   {
    "key": "data/sprite/npc/tw_04604.act",
    "path": "data/sprite/npc/tw_04604.act",
    "source": "tw-dec2026",
-   "bytes": 222300,
-   "sha256": "a90bc7f7973047fee32eca324df15dcb82036f0cba5c92205484718c7458e71a"
+   "bytes": 34260,
+   "sha256": "a4c400eaa3ddcecce35932c0efbc321abce4c192bfb4be9ff29066f06c34e3ac"
   },
   {
    "key": "data/sprite/npc/tw_04604.spr",
    "path": "data/sprite/npc/tw_04604.spr",
    "source": "tw-dec2026",
-   "bytes": 125988,
-   "sha256": "0eb09fdbc39f0ecae3c92ed2155cf4f910f7e5c66e2efea0b5a8f767194f3e2b"
+   "bytes": 6037,
+   "sha256": "12622bad759197cd4bcb0b8106faf77f22d1046629d14a99711b007c9a1ebcb0"
   },
   {
    "key": "data/sprite/npc/tw_04605.act",
    "path": "data/sprite/npc/tw_04605.act",
    "source": "tw-dec2026",
-   "bytes": 1298076,
-   "sha256": "e114758fce4c5bd7cd4f6f14bcf367a502b32d5a79787cea1bb59d076cf52db9"
+   "bytes": 55060,
+   "sha256": "69639b2381d8bc31e219d45fcd205377f764366ab1560f210cbd35ca8ae34f63"
   },
   {
    "key": "data/sprite/npc/tw_04605.spr",
    "path": "data/sprite/npc/tw_04605.spr",
    "source": "tw-dec2026",
-   "bytes": 203548,
-   "sha256": "1383a05712410ff53a9c2f4bfd0b1e3f6bf4b3e03f9397d3641d49b8b4919a0f"
+   "bytes": 15294,
+   "sha256": "5d3a8befcd7c2563e25a0f09917e5caf10e66f12c4e0ca91e9dfc37e76937925"
   },
   {
    "key": "data/sprite/npc/tw_04606.act",
    "path": "data/sprite/npc/tw_04606.act",
    "source": "tw-dec2026",
-   "bytes": 707876,
-   "sha256": "6faaee060e209eb271588a7810b3990e8d7498f8598c14bffd6101b3580ba739"
+   "bytes": 20740,
+   "sha256": "6432c054129d655f0d5f11a905edb9054b83bd9fe06fd2f8816d3670a9c710c6"
   },
   {
    "key": "data/sprite/npc/tw_04606.spr",
    "path": "data/sprite/npc/tw_04606.spr",
    "source": "tw-dec2026",
-   "bytes": 169620,
-   "sha256": "3409162d9e334cc5cf57e8ee1b16410e281459276b5585041f5f58b7efb5ab0b"
+   "bytes": 7463,
+   "sha256": "b14c573724d843e974c095ffcee4363d03a997ff820d24204cf2de2130beba7c"
   },
   {
    "key": "data/sprite/npc/tw_04692.act",
    "path": "data/sprite/npc/tw_04692.act",
    "source": "tw-dec2026",
-   "bytes": 126932,
-   "sha256": "c606d9666ebf5cdadf8df85038e0fe77f278677e8ee190508cf0914780d004a5"
+   "bytes": 41748,
+   "sha256": "2823c7bd48785c722cbb582414d4b18b642c205ba716a8bd37a947185363b77f"
   },
   {
    "key": "data/sprite/npc/tw_04692.spr",
    "path": "data/sprite/npc/tw_04692.spr",
    "source": "tw-dec2026",
-   "bytes": 161064,
-   "sha256": "bd9760e07d0f460c74ef69bdc390879b6721a585e136558b1a5b757ddc3ac08d"
+   "bytes": 25296,
+   "sha256": "70f8a4a69a8aa579bf2e8b55cea92bc61885e265ea22462e8afa6f7d73df3d63"
   },
   {
    "key": "data/sprite/npc/tw_04694.act",
    "path": "data/sprite/npc/tw_04694.act",
    "source": "tw-dec2026",
-   "bytes": 126932,
-   "sha256": "d0d8790c856725414612cbf73f87a31609af72b171be9849fac46fbe719d7229"
+   "bytes": 41748,
+   "sha256": "775cdd57753b04f98094832b629667762e0be1f618a396d47f20937a26965cf8"
   },
   {
    "key": "data/sprite/npc/tw_04694.spr",
    "path": "data/sprite/npc/tw_04694.spr",
    "source": "tw-dec2026",
-   "bytes": 127784,
-   "sha256": "fb4ab0459fb320e6771aa96b2df56f8ebfaa4a02dde9fb553201d404ce7d1a0c"
+   "bytes": 21048,
+   "sha256": "6e425e02d1f3e5ec0396b360a480c730d88e767342a73316449ecf1cbf8efae9"
   },
   {
    "key": "data/sprite/npc/tw_04806.act",
    "path": "data/sprite/npc/tw_04806.act",
    "source": "tw-dec2026",
-   "bytes": 1170260,
-   "sha256": "09ed43eaf46899a5decad6742252ee610b3770bee2287f74b771b54a01d8b078"
+   "bytes": 30036,
+   "sha256": "c958fca205b0dc79b83dc6645c06f29ade9d6db55e700e2fca0ee10b37af036b"
   },
   {
    "key": "data/sprite/npc/tw_04806.spr",
    "path": "data/sprite/npc/tw_04806.spr",
    "source": "tw-dec2026",
-   "bytes": 259952,
-   "sha256": "0f16258283a259ffe76b7278fc2ba9c4424e9bf8311a1564fe2ae70a05c608a9"
+   "bytes": 39758,
+   "sha256": "2fb612dc11fd885158132010bca62d048d26874b52eadbab10b5de69f327bf77"
   },
   {
    "key": "data/sprite/npc/tw_05300.act",
    "path": "data/sprite/npc/tw_05300.act",
    "source": "tw-dec2026",
-   "bytes": 675428,
-   "sha256": "bda71c8fb11d530474b5e55878640f4f1141445dc7184fee1ed37f5321c92cd8"
+   "bytes": 41748,
+   "sha256": "fc72179bfb90a844cabc3311b5e46dd214669ddec14876436b75e80c9cb8e92f"
   },
   {
    "key": "data/sprite/npc/tw_05300.spr",
    "path": "data/sprite/npc/tw_05300.spr",
    "source": "tw-dec2026",
-   "bytes": 441032,
-   "sha256": "b0049c72ddc36996aec388385a304c111e8b98db69dd9103322e6e06539425d7"
+   "bytes": 20505,
+   "sha256": "7087df086381778c1b89c07c495c668e7eac18d92911298c33cf3c37f8b484da"
   },
   {
    "key": "data/sprite/npc/tw_05301.act",
    "path": "data/sprite/npc/tw_05301.act",
    "source": "tw-dec2026",
-   "bytes": 827540,
-   "sha256": "4238ba7a0b43fc64c0c41acba5491a60f0a4e3a3ccaa202cbe747edeb219a5ac"
+   "bytes": 35924,
+   "sha256": "70fcf624f50712cc5d5b1836387be534735eb037dadd1c32c4ffdc63a934b063"
   },
   {
    "key": "data/sprite/npc/tw_05301.spr",
    "path": "data/sprite/npc/tw_05301.spr",
    "source": "tw-dec2026",
-   "bytes": 606828,
-   "sha256": "2836654853fbb9b0bbf3ea501a9aed866299a5e5398acbcad30f2e57102f4224"
+   "bytes": 58087,
+   "sha256": "2c6312b87200c697d9be6533ed3a1e8483fdae323f5cce1e71f2a11554879197"
   },
   {
    "key": "data/sprite/npc/tw_05304.act",
    "path": "data/sprite/npc/tw_05304.act",
    "source": "tw-dec2026",
-   "bytes": 1373204,
-   "sha256": "eb6952edfcb5258328e8934025fabc15e9bf05cfad4f71cbc66bf0f7d339010e"
+   "bytes": 78356,
+   "sha256": "a89e6d59f938df57ba44eab335d12485431ed2a272b632db440b145fdfc9a28a"
   },
   {
    "key": "data/sprite/npc/tw_05304.spr",
    "path": "data/sprite/npc/tw_05304.spr",
    "source": "tw-dec2026",
-   "bytes": 379660,
-   "sha256": "df12f571f9c96271f2f1f8e0606f1d03995e2775c3fbdfb35a7f4ed210439184"
+   "bytes": 65313,
+   "sha256": "e9f4296c07d07ae160248abdd35145fb12491c8a8ccdfb19f94d34924be0b2a9"
   },
   {
    "key": "data/sprite/npc/tw_05305.act",
    "path": "data/sprite/npc/tw_05305.act",
    "source": "tw-dec2026",
-   "bytes": 682124,
-   "sha256": "37b56c9b1556bf2fb9683ac239bcc155c569f0ece269d998a5e30996a5d69b10"
+   "bytes": 30308,
+   "sha256": "35c217f0751a8586b06fe4e707d533cc68e0e0693799fa92ccba3de278f51a4b"
   },
   {
    "key": "data/sprite/npc/tw_05305.spr",
    "path": "data/sprite/npc/tw_05305.spr",
    "source": "tw-dec2026",
-   "bytes": 276736,
-   "sha256": "70cc73151bb0b4a36e2d263a9aca2eead83aab4abebdc3c89c6ac0dc4d1c879e"
+   "bytes": 47429,
+   "sha256": "db8f3419b73dc62f15756e2c3721f72a7059b9699ddd93c47f578b741ba42b08"
   },
   {
    "key": "data/sprite/npc/tw_05307.act",
    "path": "data/sprite/npc/tw_05307.act",
    "source": "tw-dec2026",
-   "bytes": 183444,
-   "sha256": "5989b120608b6112c5a2668e46d00ea68459bf1a18c7d010f9a47e9d5747ceff"
+   "bytes": 33428,
+   "sha256": "ee69037eade770e33eeb85b0c6695686ca93b700b487bca0cfa6702d94422ba9"
   },
   {
    "key": "data/sprite/npc/tw_05307.spr",
    "path": "data/sprite/npc/tw_05307.spr",
    "source": "tw-dec2026",
-   "bytes": 331224,
-   "sha256": "085c3795451ba8cc5cba86598080795ffbfdef5fa8c79dc2e7f0a468765f3b93"
+   "bytes": 43952,
+   "sha256": "7d367d2af4f53e5f754b5e46eaaa2f22783d8b1f2196589a8a4950a35941ffc9"
   },
   {
    "key": "data/sprite/npc/tw_05308.act",
    "path": "data/sprite/npc/tw_05308.act",
    "source": "tw-dec2026",
-   "bytes": 1171860,
-   "sha256": "11e063fc536509b0afa5b125924e0ae15acb4ea863680304ff857e4883a7abe9"
+   "bytes": 43412,
+   "sha256": "3a406bf84e6e7a1216bd28cbe078768f8b1b6da7857a9685d141905a7d86ad49"
   },
   {
    "key": "data/sprite/npc/tw_05308.spr",
    "path": "data/sprite/npc/tw_05308.spr",
    "source": "tw-dec2026",
-   "bytes": 85728,
-   "sha256": "5f15298d43433849ae52bb29df44eba1a6166aab7597d683891c5b83a7a6e5e5"
+   "bytes": 16982,
+   "sha256": "7ea89cb92f2d1269a40f0665bfe5d0e3d09d9e75c7d98ceab708b362286000a6"
   },
   {
    "key": "data/sprite/npc/tw_05309.act",
    "path": "data/sprite/npc/tw_05309.act",
    "source": "tw-dec2026",
-   "bytes": 1162708,
-   "sha256": "d42f4076fbcf45f630e95afa45b30c4895ec1b7b069625eeec2bef79bc18d835"
+   "bytes": 26772,
+   "sha256": "83604d176ca546d5296fb49a0aba49040cf74ec78cd5fe405cc015c932d034a0"
   },
   {
    "key": "data/sprite/npc/tw_05309.spr",
    "path": "data/sprite/npc/tw_05309.spr",
    "source": "tw-dec2026",
-   "bytes": 339780,
-   "sha256": "34c3d4b6f96ee6331bf83ce87c9aa6482aa89109e781abbb9dc1db138bb59d27"
+   "bytes": 54905,
+   "sha256": "300d3cbe406db4b3fd43da8f3a4c052088b0befe2f4f3a90b9763c17ddf9606e"
   },
   {
    "key": "data/sprite/npc/tw_05315.act",
    "path": "data/sprite/npc/tw_05315.act",
    "source": "tw-dec2026",
-   "bytes": 201748,
-   "sha256": "473418def07b82c1e93cbef1352068a3c04c25f6334cae60c49a99c7e4a90e8c"
+   "bytes": 36756,
+   "sha256": "a0add62bce9e819e24084c4535605b89cc60262de52b6644d2d95f57cb752240"
   },
   {
    "key": "data/sprite/npc/tw_05315.spr",
    "path": "data/sprite/npc/tw_05315.spr",
    "source": "tw-dec2026",
-   "bytes": 733328,
-   "sha256": "70b744f5a40852fe048a147d51fec3a12240f1b59ee5ba4d55c564b9026a6f24"
+   "bytes": 105426,
+   "sha256": "f2fe0519cad21f9d3e3e09034f6980e8d0803f8474d64ca3a5b80ac9f91787f1"
   },
   {
    "key": "data/sprite/npc/tw_05316.act",
    "path": "data/sprite/npc/tw_05316.act",
    "source": "tw-dec2026",
-   "bytes": 524564,
-   "sha256": "2661209b7e8c054fdfa9bd250253d729eef9daca31c4866143b6c65e6456aa36"
+   "bytes": 116628,
+   "sha256": "8a6b7904958b5da460637ef8db6891c888bdb37055f81d3ca458df5340c9f75c"
   },
   {
    "key": "data/sprite/npc/tw_05316.spr",
    "path": "data/sprite/npc/tw_05316.spr",
    "source": "tw-dec2026",
-   "bytes": 1172500,
-   "sha256": "c245b16ad706344c4eeb4583d32eb2d0256fb6712de1abc355c6d0ca066743ff"
+   "bytes": 159654,
+   "sha256": "a1e44ba900308e6aca89ad466c0502cee738b55869a70c67b475fe476949c9c3"
   },
   {
    "key": "data/sprite/npc/tw_05325.act",
    "path": "data/sprite/npc/tw_05325.act",
    "source": "tw-dec2026",
-   "bytes": 1124852,
-   "sha256": "6e996a0b042c027d5b3e7df083855de18763f75c2c2c9d0a88947e13d7db4240"
+   "bytes": 122660,
+   "sha256": "48f11fa0b1d33b1e29e8c8132f50e68e84fba962896050157464436f90c1d7c3"
   },
   {
    "key": "data/sprite/npc/tw_05325.spr",
    "path": "data/sprite/npc/tw_05325.spr",
    "source": "tw-dec2026",
-   "bytes": 1588476,
-   "sha256": "3d21153dd28c30c40e9a4ecfe2c3f134c3799b02b66b24e9ae2d7628d0c2bf77"
+   "bytes": 150492,
+   "sha256": "aed9116bbf4868c716db8836cbe479058d41950ebc03eaa032492c59df3c4fba"
   },
   {
    "key": "data/sprite/npc/tw_05326.act",
    "path": "data/sprite/npc/tw_05326.act",
    "source": "tw-dec2026",
-   "bytes": 1245076,
-   "sha256": "def7871da9c49e865e2d05fa222d4df5b28747dbfe803ffa8aa90f0228885756"
+   "bytes": 118292,
+   "sha256": "381f9d7de4c9bc8421fdc219c99d4e2c98a05aef7570e8c48f402ba3fe1d863d"
   },
   {
    "key": "data/sprite/npc/tw_05326.spr",
    "path": "data/sprite/npc/tw_05326.spr",
    "source": "tw-dec2026",
-   "bytes": 282592,
-   "sha256": "d6089f9a772c7619e6d1f2e4adbd219922ca91032bb028698d5a4e6acfc10816"
+   "bytes": 48934,
+   "sha256": "2c27b618d109a59c958b5b68ddc1acd55c2530247df43876d2c45c3395a30ebf"
   },
   {
    "key": "data/sprite/npc/tw_05332.act",
    "path": "data/sprite/npc/tw_05332.act",
    "source": "tw-dec2026",
-   "bytes": 1171860,
-   "sha256": "2950aafb3c4591b435e8ff8dbe56fa11d612e79051646316e046e7317454c152"
+   "bytes": 43412,
+   "sha256": "abc35e2b272db9a51ed5fb0fb917ecc5f6f0054acc260b081a0f159ff90bce13"
   },
   {
    "key": "data/sprite/npc/tw_05332.spr",
    "path": "data/sprite/npc/tw_05332.spr",
    "source": "tw-dec2026",
-   "bytes": 80544,
-   "sha256": "302b9e6a6d6ac057417d1558256052d49ce8431fe96476d637ca09606a213a1f"
+   "bytes": 15656,
+   "sha256": "18ab027bcfa748063d2adade8153dde5a45467aca83855fa031c1afaa8682c2d"
   },
   {
    "key": "data/sprite/npc/tw_05333.act",
    "path": "data/sprite/npc/tw_05333.act",
    "source": "tw-dec2026",
-   "bytes": 1171860,
-   "sha256": "11e063fc536509b0afa5b125924e0ae15acb4ea863680304ff857e4883a7abe9"
+   "bytes": 43412,
+   "sha256": "3a406bf84e6e7a1216bd28cbe078768f8b1b6da7857a9685d141905a7d86ad49"
   },
   {
    "key": "data/sprite/npc/tw_05333.spr",
    "path": "data/sprite/npc/tw_05333.spr",
    "source": "tw-dec2026",
-   "bytes": 85728,
-   "sha256": "1e398924f194a06471baf12b1d400c37ff020f17d53a6e85a31156015fafa733"
+   "bytes": 16670,
+   "sha256": "9a69a834e302619f581b2ca17a85f7d0eb25ffa4f70c053bc522c97e7a740f5c"
   },
   {
    "key": "data/sprite/npc/tw_05334.act",
    "path": "data/sprite/npc/tw_05334.act",
    "source": "tw-dec2026",
-   "bytes": 1176436,
-   "sha256": "cd68a5be0e4cb3b224771d1addeb21aca92e4f0125db0fb430f0ef68e78c5657"
+   "bytes": 78564,
+   "sha256": "cb7a917cc4d9b275985dad5f80670e0b4b317c5bd9df528ed47ccbf11236b849"
   },
   {
    "key": "data/sprite/npc/tw_05334.spr",
    "path": "data/sprite/npc/tw_05334.spr",
    "source": "tw-dec2026",
-   "bytes": 1541044,
-   "sha256": "3e466228674de1b60417f1eee6c95295a2f03eba1e05dfc03ffe41fa77444e4f"
+   "bytes": 143512,
+   "sha256": "799141c531b5ddfab220202a9f714db3261b83acacdabf277062a451b99d862a"
   },
   {
    "key": "data/sprite/npc/tw_05335.act",
    "path": "data/sprite/npc/tw_05335.act",
    "source": "tw-dec2026",
-   "bytes": 1536340,
-   "sha256": "aea5c8833826d74ba6b7a01cddff50cb8686c86c552dbd1a2b57af65b77011b4"
+   "bytes": 109972,
+   "sha256": "d1b9af35aaafa8472a56bf521bb3e800693b162812162489fe1ce0bf9977dbe1"
   },
   {
    "key": "data/sprite/npc/tw_05335.spr",
    "path": "data/sprite/npc/tw_05335.spr",
    "source": "tw-dec2026",
-   "bytes": 1243300,
-   "sha256": "f0b1208ad88b84776f9e047bd166be54eaacd48628673bd5bd201a95b3cfe980"
+   "bytes": 181460,
+   "sha256": "8a475e78449eede64ba0a5308fd2d017ee4ecf8ae865c75e974a8ebd832023db"
   },
   {
    "key": "data/sprite/npc/tw_05336.act",
    "path": "data/sprite/npc/tw_05336.act",
    "source": "tw-dec2026",
-   "bytes": 1185380,
-   "sha256": "822c2cf97e11a7ef956a3f52dbb2e3146bdb28ee0497cfafb3e0866e4c7a26ce"
+   "bytes": 78356,
+   "sha256": "578311788c6c2f6d9abf8fc36964b5394c76ac8a9e9e5a3fde192d80d73231fe"
   },
   {
    "key": "data/sprite/npc/tw_05336.spr",
    "path": "data/sprite/npc/tw_05336.spr",
    "source": "tw-dec2026",
-   "bytes": 1588476,
-   "sha256": "6d0e532ebdc04d92446ac1f6d239b2fa2437705c3b24450a149797c6d72f9078"
+   "bytes": 150469,
+   "sha256": "811f20321dd628fd7882d64438647c3e1de446ba6fc6ab47fedff93a53c8fbb8"
   },
   {
    "key": "data/sprite/npc/tw_05338.act",
    "path": "data/sprite/npc/tw_05338.act",
    "source": "tw-dec2026",
-   "bytes": 1254228,
-   "sha256": "dc943caeb3463802592429838ea9a6db10fd6faf51bc11d654aaaf96442d7ed2"
+   "bytes": 73364,
+   "sha256": "a8b4ac0568f47498812c7458676c605028977f7f934333c054dc50b5f103aa97"
   },
   {
    "key": "data/sprite/npc/tw_05338.spr",
    "path": "data/sprite/npc/tw_05338.spr",
    "source": "tw-dec2026",
-   "bytes": 381852,
-   "sha256": "1d31dc4ada7cb70cb09ae800ec64386ae4b48bd5112c5968af36eebdf8819405"
+   "bytes": 64442,
+   "sha256": "b42406fdcb6b5add0527685e1f8d00a911e0a649b8d8842130bd64cf8bbe6d33"
   },
   {
    "key": "data/sprite/npc/tw_05339.act",
    "path": "data/sprite/npc/tw_05339.act",
    "source": "tw-dec2026",
-   "bytes": 811604,
-   "sha256": "6159183acd2e3d6eccc4d23950a3e0f4963e976be9e6415d9d4812f6bfc9e1f9"
+   "bytes": 31764,
+   "sha256": "c482864731fedd676adafcb64048ddc459417cea3c317a67886c86ae9ebc3911"
   },
   {
    "key": "data/sprite/npc/tw_05339.spr",
    "path": "data/sprite/npc/tw_05339.spr",
    "source": "tw-dec2026",
-   "bytes": 91520,
-   "sha256": "85deda33946f57cb7dc279692cdc0ce7c59061616f90eab77562809903f3cb18"
+   "bytes": 16649,
+   "sha256": "8c0481fd60561f0b5cf7de00fb497951b0937cfa8a30160cb5ce42b5e6514dd1"
   },
   {
    "key": "data/sprite/npc/tw_05340.act",
    "path": "data/sprite/npc/tw_05340.act",
    "source": "tw-dec2026",
-   "bytes": 344852,
-   "sha256": "72f7bb5fde842ebeac055e902d3963c2216280bd1f1d61789606df2fd4bf369c"
+   "bytes": 76692,
+   "sha256": "3e2eeabdf43cc19d6e9fdcce2d3f89276ca1c0d39121c965d4461192501f4e59"
   },
   {
    "key": "data/sprite/npc/tw_05340.spr",
    "path": "data/sprite/npc/tw_05340.spr",
    "source": "tw-dec2026",
-   "bytes": 110184,
-   "sha256": "540315434847a3f1361e1cbb3296da3cb34deae047c54db21e690f2dd5384121"
+   "bytes": 17938,
+   "sha256": "850f3434605154c6e5f55d65268b8fd27da64cc07a43286d4b75ac4bae5c4dd4"
   },
   {
    "key": "data/sprite/npc/tw_05341.act",
    "path": "data/sprite/npc/tw_05341.act",
    "source": "tw-dec2026",
-   "bytes": 1354900,
-   "sha256": "dc59f5b6cf4239d1cfe96c2d780893a93793cdf5dfd215d398212798aac268a8"
+   "bytes": 63380,
+   "sha256": "d3416adaa5ca36dffc4092ac0b7210be501c430a9b5500b09557d3ecbec56e2a"
   },
   {
    "key": "data/sprite/npc/tw_05341.spr",
    "path": "data/sprite/npc/tw_05341.spr",
    "source": "tw-dec2026",
-   "bytes": 186376,
-   "sha256": "6fa9edc3b66ff1eb980f92b4b5d6740a76be3a8af785938710e229863048e94b"
+   "bytes": 28661,
+   "sha256": "848d62c9d73dca098df1888d33c1d36d169da6677b32cc04ab73fef35722f858"
   },
   {
    "key": "data/sprite/npc/tw_05342.act",
    "path": "data/sprite/npc/tw_05342.act",
    "source": "tw-dec2026",
-   "bytes": 1181908,
-   "sha256": "1b414a96c1b426d01ba660bac380313f9e4e8e1920bd09810a1e5a3df050cd55"
+   "bytes": 83348,
+   "sha256": "6047a564a8168c3d00aea710a5ffa131af07708861d60f3c73442790f7ec872a"
   },
   {
    "key": "data/sprite/npc/tw_05342.spr",
    "path": "data/sprite/npc/tw_05342.spr",
    "source": "tw-dec2026",
-   "bytes": 302600,
-   "sha256": "9066148287d53a54886214ab9490eb2452b791f8450521db51db32ec9b218125"
+   "bytes": 46229,
+   "sha256": "2ed2f69bc408a3d081db4948f5b8bf8a3d9820ddc73c39f9c4c67c1bb9d63e65"
   },
   {
    "key": "data/sprite/npc/tw_05343.act",
    "path": "data/sprite/npc/tw_05343.act",
    "source": "tw-dec2026",
-   "bytes": 175124,
-   "sha256": "67651119470579c00e64ae6c0281e16da52de64ea0f7add25fa4cdd67e3f4a9a"
+   "bytes": 1812,
+   "sha256": "c3b52e8eb504fc2081439f8154062a71751aab02dd66db0a7e7a0052360c681e"
   },
   {
    "key": "data/sprite/npc/tw_05343.spr",
    "path": "data/sprite/npc/tw_05343.spr",
    "source": "tw-dec2026",
-   "bytes": 41744,
-   "sha256": "522972f648719633bbfbfdb6b1c2f5437c261ae5dda851c04dea929ea18164c4"
+   "bytes": 6746,
+   "sha256": "396f726b430e0449cae28b68f80bf5962a82807fdbd217e67760120fd024201d"
   },
   {
    "key": "data/sprite/npc/tw_05345.act",
    "path": "data/sprite/npc/tw_05345.act",
    "source": "tw-dec2026",
-   "bytes": 840788,
-   "sha256": "1a8440d1396b14c95be5d7c855e7e7b68690ba72e0e0b3450d190b3218687c79"
+   "bytes": 80020,
+   "sha256": "19ea4b5cafd0226c9f49b644f6bbaf5d06508038275f89fbd132bc1b5328d8f9"
   },
   {
    "key": "data/sprite/npc/tw_05345.spr",
    "path": "data/sprite/npc/tw_05345.spr",
    "source": "tw-dec2026",
-   "bytes": 1031784,
-   "sha256": "d4b33d9f303011e2797cb33e42c92d79537ace5e68f0c9df1edabfdab1496708"
+   "bytes": 28182,
+   "sha256": "eaddee2f55d44d82a2a2256c268e6e1288dd09d420810261536f3ad020c80905"
   },
   {
    "key": "data/sprite/npc/tw_05346.act",
    "path": "data/sprite/npc/tw_05346.act",
    "source": "tw-dec2026",
-   "bytes": 90260,
-   "sha256": "37eea545de420606f3d340c8f6049a2bd88b2fb4644bcfb00196f694fc13e908"
+   "bytes": 6804,
+   "sha256": "0dfcab81fd120272cf7d5c63704288644e85682536b1b0cee3b2862793dafafa"
   },
   {
    "key": "data/sprite/npc/tw_05346.spr",
    "path": "data/sprite/npc/tw_05346.spr",
    "source": "tw-dec2026",
-   "bytes": 36760,
-   "sha256": "97364f42926594f5f986c087e64c800acba21df50142a627ac212a76d39d625a"
+   "bytes": 7384,
+   "sha256": "e1ea2d45642fa3a2b05fff10e91954fc38a6a52aaea512578c4867499573ff94"
   },
   {
    "key": "data/sprite/npc/tw_05558.act",
    "path": "data/sprite/npc/tw_05558.act",
    "source": "tw-dec2026",
-   "bytes": 93588,
-   "sha256": "7d88160409eaa9cf395c1bff9422d085ca5f3f3aae2bfeb0281fbc49325e4620"
+   "bytes": 11796,
+   "sha256": "ac3ddb651fb4cd638c5e0970c7f4235e973f2c4c7d8d2f573e4c29a6602ef320"
   },
   {
    "key": "data/sprite/npc/tw_05558.spr",
    "path": "data/sprite/npc/tw_05558.spr",
    "source": "tw-dec2026",
-   "bytes": 197320,
-   "sha256": "9c16fff9576bc73af6e0516f3045f50716c0a28c73193d5bcbf5110454bc50c0"
+   "bytes": 37477,
+   "sha256": "2e7c6d387b590eea352381c84a2e471fabf1db239395550f93377e33841380ef"
   },
   {
    "key": "data/sprite/npc/tw_05718.act",
    "path": "data/sprite/npc/tw_05718.act",
    "source": "tw-dec2026",
-   "bytes": 1141076,
-   "sha256": "3df8aecd12d37ae130bc156311f6d7b2bb73e80d021e6fbb604236276a940d42"
+   "bytes": 73364,
+   "sha256": "29467b3319f0a40b43980be4cb1340f2ad496484c15e9918f2cf60f3b3942447"
   },
   {
    "key": "data/sprite/npc/tw_05718.spr",
    "path": "data/sprite/npc/tw_05718.spr",
    "source": "tw-dec2026",
-   "bytes": 339640,
-   "sha256": "0d296eca8a325496654fc8e16bf32db3d1afaabef18ede2cb3ef6b9274211b54"
+   "bytes": 55189,
+   "sha256": "5f4c52f5c2a0f99445bdf95e1893d13b26de0550e2909cf51fcc5c7a844856b9"
   },
   {
    "key": "data/sprite/npc/tw_05879.act",
    "path": "data/sprite/npc/tw_05879.act",
    "source": "tw-dec2026",
-   "bytes": 873276,
-   "sha256": "801a498b97aa530482310cd156bb5718a05768be0f5dc21ff191f604ba3abd21"
+   "bytes": 60468,
+   "sha256": "69004d00472a9a4f69ce63d58fa45144ea5e1757871fae12c47fc551552104dd"
   },
   {
    "key": "data/sprite/npc/tw_05879.spr",
    "path": "data/sprite/npc/tw_05879.spr",
    "source": "tw-dec2026",
-   "bytes": 620900,
-   "sha256": "571e778195fa6b8df6d8eedab95570f113a4c0b1269e7cb912f28a48559a650c"
+   "bytes": 52203,
+   "sha256": "9f740c697dca16ab4c504080411ebd828ba8b6ec9847361eb2eca6bd0e157129"
   },
   {
    "key": "data/sprite/npc/tw_05882.act",
    "path": "data/sprite/npc/tw_05882.act",
    "source": "tw-dec2026",
-   "bytes": 32916,
-   "sha256": "341ea793c8671e85814335adc3979b1b2d1ed27dc4dc198435a0f3b142402d86"
+   "bytes": 916,
+   "sha256": "51eb783df2f39d2e56c56b8ab83fceb122ba0772b5a6241efbe173463c3c7c9c"
   },
   {
    "key": "data/sprite/npc/tw_05882.spr",
    "path": "data/sprite/npc/tw_05882.spr",
    "source": "tw-dec2026",
-   "bytes": 766532,
-   "sha256": "64943bb146b29113d9362e285dada85be9a963af7d3a257356df1fef65b5046b"
+   "bytes": 15036,
+   "sha256": "60403997bb7896474ff47c87e14e52f0cdb4ebbaa594a347e93a2bd317f75a70"
   },
   {
    "key": "data/sprite/npc/tw_05891.act",
    "path": "data/sprite/npc/tw_05891.act",
    "source": "tw-dec2026",
-   "bytes": 32916,
-   "sha256": "c9c439602b9ac9f65ae366faf3e19053746f66aac54bf7053d9a74d541f9d124"
+   "bytes": 5076,
+   "sha256": "390b3127dfd064d1811dccc9a07d76b7bf79dfec117c0850814c524c829fb8f4"
   },
   {
    "key": "data/sprite/npc/tw_05891.spr",
    "path": "data/sprite/npc/tw_05891.spr",
    "source": "tw-dec2026",
-   "bytes": 1391052,
-   "sha256": "f09f7dbded302d9e72db2c45165f5ddab166a9ffa41176badb1addba73559755"
+   "bytes": 102166,
+   "sha256": "74007fdec8bcd87aa8e114c613386a2a10c48a1a0c1d344eccb54b18203a7826"
   },
   {
    "key": "data/sprite/npc/tw_05893.act",
    "path": "data/sprite/npc/tw_05893.act",
    "source": "tw-dec2026",
-   "bytes": 144404,
-   "sha256": "cdd971c6afd7aa9c204c56da32890745cc83595bc99b3892b4163ddb49d5c15d"
+   "bytes": 6804,
+   "sha256": "cc5e3021d71561d004198309f1bb5a0cae93cca6b63a0e0435cdc1b5e12de480"
   },
   {
    "key": "data/sprite/npc/tw_05893.spr",
    "path": "data/sprite/npc/tw_05893.spr",
    "source": "tw-dec2026",
-   "bytes": 1699592,
-   "sha256": "9dd87aa128f826133e7bd5bf8bd09b4673473fbf202c285ed56574cdf8e14f06"
+   "bytes": 14078,
+   "sha256": "a33eff6e60f274d21d96a9fb3e4642783755e2609b9f8e083f3e39e16fe26e71"
   },
   {
    "key": "data/sprite/npc/tw_05896.act",
    "path": "data/sprite/npc/tw_05896.act",
    "source": "tw-dec2026",
-   "bytes": 63700,
-   "sha256": "36c2871c7a52c59d4496f53bd2efa480af095cf920a2fa544da6bb99f8e92910"
+   "bytes": 5076,
+   "sha256": "34599d9b032fed2aba9fb6dfbbdaae43df9409c12a195ae4089ff7641d269b58"
   },
   {
    "key": "data/sprite/npc/tw_05896.spr",
    "path": "data/sprite/npc/tw_05896.spr",
    "source": "tw-dec2026",
-   "bytes": 765300,
-   "sha256": "518fce717ac0db6bf8b544196619b79c25e07e305ea49f6bbccbf20e3b980656"
+   "bytes": 36579,
+   "sha256": "2ddd24f0f81668208ffb22d565aaaf618747486c7d37aff2b1a847d4265e76e6"
   },
   {
    "key": "data/sprite/npc/tw_05897.act",
    "path": "data/sprite/npc/tw_05897.act",
    "source": "tw-dec2026",
-   "bytes": 264252,
-   "sha256": "bf99788a08ea1fe301807977c76d98f415cd8ce9db7a4ab749fa20b760d871ae"
+   "bytes": 20572,
+   "sha256": "063033d8ff478c6d0da9dcc4522d6cea226bce4d01fe8d074ca2efd0491df92f"
   },
   {
    "key": "data/sprite/npc/tw_05897.spr",
    "path": "data/sprite/npc/tw_05897.spr",
    "source": "tw-dec2026",
-   "bytes": 711664,
-   "sha256": "1384ef8038fb5a6fdd3725123f377865ab00be5f4498e984d07d3b30f96699a2"
+   "bytes": 32816,
+   "sha256": "00c28190676bd3a4913f95c448921832c02a0db0b54d5d9bdcc994911b2b42e3"
   },
   {
    "key": "data/sprite/npc/tw_05898.act",
    "path": "data/sprite/npc/tw_05898.act",
    "source": "tw-dec2026",
-   "bytes": 450580,
-   "sha256": "1c936b7c4db2312b574b4524361900a7f15c14717971e25be94f511d601d9a57"
+   "bytes": 8468,
+   "sha256": "789873de6b4fd7965ee567d528ae1ca61f49b4908a8c9fa39a11421d156c2654"
   },
   {
    "key": "data/sprite/npc/tw_05898.spr",
    "path": "data/sprite/npc/tw_05898.spr",
    "source": "tw-dec2026",
-   "bytes": 707716,
-   "sha256": "923ce939a13f4d37527f2c426cbee968c6fb0f854951f81c8ff772421791d1c6"
+   "bytes": 28867,
+   "sha256": "0048c8c423210a02937b4a6e734bcfdf99e50c626f6913c5f31fbc974b62996c"
   },
   {
    "key": "data/sprite/npc/tw_05899.act",
    "path": "data/sprite/npc/tw_05899.act",
    "source": "tw-dec2026",
-   "bytes": 203996,
-   "sha256": "aa583edd1d09ba3b7e736a8a30781c2fd172056f095538bfd6936b5aa315f099"
+   "bytes": 6804,
+   "sha256": "0c6389c33e33e94ef9dae68dfff9b91bf5aa6d3f90e9bb8168db714aa5a98dcc"
   },
   {
    "key": "data/sprite/npc/tw_05899.spr",
    "path": "data/sprite/npc/tw_05899.spr",
    "source": "tw-dec2026",
-   "bytes": 1268000,
-   "sha256": "832d66b389f65a9774cbdf3abaacd900fc52a0a7d74f00e8de3b6d4024eb0e03"
+   "bytes": 22698,
+   "sha256": "3b722fdea94f0e2fe8b193ceb1a6da4c2cbf61eba17c63bfa67c566cbf7b625b"
   },
   {
    "key": "data/sprite/npc/tw_05908.act",
    "path": "data/sprite/npc/tw_05908.act",
    "source": "tw-dec2026",
-   "bytes": 148628,
-   "sha256": "804e6e0d3edb83a5640dbec9a5045dd4695f7b77f6aaa0ee5a6e5a456b9bfe3a"
+   "bytes": 29268,
+   "sha256": "d7afd7f8d6bc39573e7a32a241694fdbfe2cc8344e3424cb56e53604eddb7ce7"
   },
   {
    "key": "data/sprite/npc/tw_05908.spr",
    "path": "data/sprite/npc/tw_05908.spr",
    "source": "tw-dec2026",
-   "bytes": 478152,
-   "sha256": "ea7b98e583bf5c7adae65ba3550d403e7d180602543693a89604cd29e8bc628c"
+   "bytes": 64119,
+   "sha256": "ae2d7bd8d7a16a508c5d5deda85f9eff9425c23c8fcb6a98bd9c3a7dd1ff9e34"
   },
   {
    "key": "data/sprite/npc/tw_06020.act",
    "path": "data/sprite/npc/tw_06020.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "a76d4da3125735cfc4338d5803cd696caca792135a34a1b267d7afc634a48d14"
+   "bytes": 916,
+   "sha256": "01d82c6b46f9c1ac70518a3aa21bf8e3442ee106399dbd1672325f5eeaa65924"
   },
   {
    "key": "data/sprite/npc/tw_06020.spr",
    "path": "data/sprite/npc/tw_06020.spr",
    "source": "tw-dec2026",
-   "bytes": 37744,
-   "sha256": "1c3cd4f474f576c4b594c88ea09627fe5036b6d76568852e969f424d77bafcca"
+   "bytes": 7636,
+   "sha256": "d5550fffabdd9d5fce43613e0a22462fb0dbdacaf1d7a986b67a91216388b7f2"
   },
   {
    "key": "data/sprite/npc/tw_06612.act",
    "path": "data/sprite/npc/tw_06612.act",
    "source": "tw-dec2026",
-   "bytes": 6292,
-   "sha256": "cb958e16187fc0eec9b4fb40692304c78a74470e6dfcea41cf79e1f2130177f4"
+   "bytes": 916,
+   "sha256": "a8d16e9d3f98ead16f9c9d5afdeb92938626f7716981884b20011e05c3895b92"
   },
   {
    "key": "data/sprite/npc/tw_06612.spr",
    "path": "data/sprite/npc/tw_06612.spr",
    "source": "tw-dec2026",
-   "bytes": 92600,
-   "sha256": "5f991065a5862cef92c76ec629b6a6bfe7f4eaa5fd7d5dfdb03c39243be04890"
+   "bytes": 35964,
+   "sha256": "80c9cf23a10590c5435680927ba3ff95431258466479a3e5be2f1df3f9d56554"
   },
   {
    "key": "data/sprite/npc/tw_06634.act",
    "path": "data/sprite/npc/tw_06634.act",
    "source": "tw-dec2026",
-   "bytes": 259988,
-   "sha256": "03a464097f128b992d73b40805a1ba0023fd631eb8c1923d4e374d4fa0eb7873"
+   "bytes": 33428,
+   "sha256": "09ec79c5829b437801d071e104aab596fc57e530060b203540ad9e6066a99354"
   },
   {
    "key": "data/sprite/npc/tw_06634.spr",
    "path": "data/sprite/npc/tw_06634.spr",
    "source": "tw-dec2026",
-   "bytes": 54040,
-   "sha256": "4be675a8cd71dec224eb3fb65128a5301e1f3bc7562809253e1b968cc7498b1b"
+   "bytes": 11096,
+   "sha256": "4bf1a266d890e51a888f7313079f4e35b3d4bb877c194513c9fcd6526860ec6a"
   },
   {
    "key": "data/sprite/npc/tw_06636.act",
    "path": "data/sprite/npc/tw_06636.act",
    "source": "tw-dec2026",
-   "bytes": 1354900,
-   "sha256": "bac67c19b3804a587ac48e3a6555002c78484c030f49a0d3fa6742deb19e7bea"
+   "bytes": 71700,
+   "sha256": "f2faf3ae50a127ae7d213cba69f22f550a4f382e28da142cc416d33779d878d1"
   },
   {
    "key": "data/sprite/npc/tw_06636.spr",
    "path": "data/sprite/npc/tw_06636.spr",
    "source": "tw-dec2026",
-   "bytes": 90348,
-   "sha256": "4ad4e69a2b30a03a54b8637597fee96ee39a0ee375fb9ced1fd72e839bc4b534"
+   "bytes": 16397,
+   "sha256": "7108fd6ad30be54c92828a73739bf7639ecde65265f7487eb75f0bdb3e40a2f6"
   },
   {
    "key": "data/sprite/npc/tw_06637.act",
    "path": "data/sprite/npc/tw_06637.act",
    "source": "tw-dec2026",
-   "bytes": 1992212,
-   "sha256": "b3ea574a4393d9678cca16d0e0a3c84a52bd40be8618b8800efa1a345b711ed4"
+   "bytes": 81684,
+   "sha256": "3fd983b597a9ae44c3ee030dcd90ab1ed5230d401de3fa54eff44e7791844a34"
   },
   {
    "key": "data/sprite/npc/tw_06637.spr",
    "path": "data/sprite/npc/tw_06637.spr",
    "source": "tw-dec2026",
-   "bytes": 390108,
-   "sha256": "0acccff2aab8797eae4b4e524992fca86d5530feb825f896d428706f1a2f50a6"
+   "bytes": 55327,
+   "sha256": "b5d323fd9e3a3cec3ddabeb4bb83e90d79adbdd153859f0b106595a1110ef5c7"
   },
   {
    "key": "data/sprite/npc/tw_06638.act",
    "path": "data/sprite/npc/tw_06638.act",
    "source": "tw-dec2026",
-   "bytes": 2268436,
-   "sha256": "ab3f221f8796c76d614cf8555f83102c45aa30f0b383b6fbf1339a6c5a7eb861"
+   "bytes": 165300,
+   "sha256": "c77971f692675655fe4d970489e8a536a0ec6392e4026a42393bbbeb16f6ea78"
   },
   {
    "key": "data/sprite/npc/tw_06638.spr",
    "path": "data/sprite/npc/tw_06638.spr",
    "source": "tw-dec2026",
-   "bytes": 740940,
-   "sha256": "0e4704548f8bd14947ba85f9814975479c0122fec3ad9959eda2a63bc493a633"
+   "bytes": 100203,
+   "sha256": "2fdcb410ae1cc9406c7be4093f75429854d8d2b2c0a511442625f3780e1e9f2b"
   },
   {
    "key": "data/sprite/npc/tw_06639.act",
    "path": "data/sprite/npc/tw_06639.act",
    "source": "tw-dec2026",
-   "bytes": 1550420,
-   "sha256": "f18f3abb2f430ace830a62aa97c2c83abf656a03154ec6018829b0676247b403"
+   "bytes": 76692,
+   "sha256": "27a474cf86f7bb9a90df4889ad370b6753b93e701533bbdf43eba2ea0b255873"
   },
   {
    "key": "data/sprite/npc/tw_06639.spr",
    "path": "data/sprite/npc/tw_06639.spr",
    "source": "tw-dec2026",
-   "bytes": 901316,
-   "sha256": "b2a69a415b9d23800e04055e0ab9483ec12816f2b81e1e05816992e1ca314662"
+   "bytes": 120987,
+   "sha256": "6cd7d4976594a2fec283d161ec3c0e4ad7421ff497273b008287731ba6a885b4"
   },
   {
    "key": "data/sprite/npc/tw_06640.act",
    "path": "data/sprite/npc/tw_06640.act",
    "source": "tw-dec2026",
-   "bytes": 539540,
-   "sha256": "ba6aca6e6bf1d9ced2b797a184cd249cf4d266c8e25e4ea6c241712909c977f0"
+   "bytes": 83348,
+   "sha256": "bd945e482a1724832418df95d7f2dade70b5494bfba5ff4bd84db123a1316a0f"
   },
   {
    "key": "data/sprite/npc/tw_06640.spr",
    "path": "data/sprite/npc/tw_06640.spr",
    "source": "tw-dec2026",
-   "bytes": 899972,
-   "sha256": "b07dc0dc9bf0eec243eb892bcf8d1cc0d82a13c939d9a0e902461a63c70b845d"
+   "bytes": 120909,
+   "sha256": "79c66433dc47f1e77f7d7dd3bae9339ae328b3b9a19f231abbd28889a7b22853"
   },
   {
    "key": "data/sprite/npc/tw_06641.act",
    "path": "data/sprite/npc/tw_06641.act",
    "source": "tw-dec2026",
-   "bytes": 225876,
-   "sha256": "32db75963016ee1243606f4ad62fd5ccac9f446121beb9f097fec6bb4da3e337"
+   "bytes": 45076,
+   "sha256": "f4eebd523bee2a67a054fbb784719978f7fdde56937795489a57f09f0ffe68bc"
   },
   {
    "key": "data/sprite/npc/tw_06641.spr",
    "path": "data/sprite/npc/tw_06641.spr",
    "source": "tw-dec2026",
-   "bytes": 270384,
-   "sha256": "7ee3ab9aa4e3633b0eb33b2fbf6e89aa9fadd009f1610b1e01fb7c13807b785d"
+   "bytes": 25190,
+   "sha256": "bee92054be106df8c0b37720f2005cc433f6107ab7040b219f95b8bedd2e6246"
   },
   {
    "key": "data/sprite/npc/tw_06642.act",
    "path": "data/sprite/npc/tw_06642.act",
    "source": "tw-dec2026",
-   "bytes": 220052,
-   "sha256": "c954cc87807bdffdaa2e47207038944b3a9f60d2c8f1d518828a840b404adcab"
+   "bytes": 40084,
+   "sha256": "94219b6d9df7f0f006a2a429b5f50fd996069b4f43246a2089c1ce0a9e56cd7a"
   },
   {
    "key": "data/sprite/npc/tw_06642.spr",
    "path": "data/sprite/npc/tw_06642.spr",
    "source": "tw-dec2026",
-   "bytes": 20496,
-   "sha256": "865162893abbb9056bcd5ba5cbb3e604a719c5ff1fe97c617a243659ed9d9623"
+   "bytes": 4880,
+   "sha256": "4b5d037b1562e146af3c70e83d5c08d2f40c83bad195e4be5be50ac4d4e8c1e1"
   },
   {
    "key": "data/sprite/npc/tw_06644.act",
    "path": "data/sprite/npc/tw_06644.act",
    "source": "tw-dec2026",
-   "bytes": 485460,
-   "sha256": "72283946125026e8dcc6caa27cb74f76d4448ae7ce6e9e1ed50fc8f278331a24"
+   "bytes": 10964,
+   "sha256": "01e5f3b982498e92f2dbb98db060c7558b318e1dcf99a135695fa271c08db2f4"
   },
   {
    "key": "data/sprite/npc/tw_06644.spr",
    "path": "data/sprite/npc/tw_06644.spr",
    "source": "tw-dec2026",
-   "bytes": 101692,
-   "sha256": "16ab62e71d20dc6643c0f09a7778971bceff688b55759b52abc8ad1a5ff71601"
+   "bytes": 13813,
+   "sha256": "5f0389dcd092e5074a7d1c62612f83b194ab9869260890668e732127a78909ed"
   },
   {
    "key": "data/sprite/npc/tw_06645.act",
    "path": "data/sprite/npc/tw_06645.act",
    "source": "tw-dec2026",
-   "bytes": 441364,
-   "sha256": "f7dc7c86e79a95945f6ecb430e672c09413a64160fb38cfd9caa6bbc3b635628"
+   "bytes": 75028,
+   "sha256": "7bff9642579f66f8c5f53fa840af3e728016fdc3597832b758d8eb2a5706b27d"
   },
   {
    "key": "data/sprite/npc/tw_06645.spr",
    "path": "data/sprite/npc/tw_06645.spr",
    "source": "tw-dec2026",
-   "bytes": 280632,
-   "sha256": "743eed3ba8b6247d6d2c437c89dd0ea1f1795f37c2da5e43da61fe3d8c558efc"
+   "bytes": 35686,
+   "sha256": "a810b12518feb5b80f929e8a58c1875dd56a8c82da0d5995c5a52c72010ca753"
   },
   {
    "key": "data/sprite/npc/tw_06797.act",
    "path": "data/sprite/npc/tw_06797.act",
    "source": "tw-dec2026",
-   "bytes": 1190164,
-   "sha256": "4e70fe1549a28b525d890c55a8f672816c7566e55e27c7c5f231b05e8e47ea2f"
+   "bytes": 121620,
+   "sha256": "68a7d5c68bc7220c14ad52a5fd8bd11c6162e793059f5b7999cf5d146bef11a9"
   },
   {
    "key": "data/sprite/npc/tw_06797.spr",
    "path": "data/sprite/npc/tw_06797.spr",
    "source": "tw-dec2026",
-   "bytes": 317880,
-   "sha256": "159a49fb68f957d034173d1cbb212057de7f3881e8e8c67499da0fa1ff5d75f2"
+   "bytes": 39924,
+   "sha256": "0b2d1ede93cb2870dd285a6fef9788f210c23950db9be934aef85c98a308650f"
   },
   {
    "key": "data/sprite/npc/tw_06798.act",
    "path": "data/sprite/npc/tw_06798.act",
    "source": "tw-dec2026",
-   "bytes": 1206804,
-   "sha256": "f35f9aea13c978299b925f923ef48f63f3b9076abc2914e2c6dbf7f61c66dc0f"
+   "bytes": 132436,
+   "sha256": "1ec352feb491a3a403939f3e410f22b5be011465c66daaa3a01011837a73e2b6"
   },
   {
    "key": "data/sprite/npc/tw_06798.spr",
    "path": "data/sprite/npc/tw_06798.spr",
    "source": "tw-dec2026",
-   "bytes": 1057192,
-   "sha256": "3dd1b0766fec4447336adb9b85ab854b62c69d2e1e62ef49f212529de66acc41"
+   "bytes": 130580,
+   "sha256": "6203e0ec7dd1bf996f39a312c9a01e83eb044b5f062b4d78a2d4cf4796519a6f"
   },
   {
    "key": "data/sprite/npc/tw_07021.act",
    "path": "data/sprite/npc/tw_07021.act",
    "source": "tw-dec2026",
-   "bytes": 764180,
-   "sha256": "5b0250dc6d6956bb962e66fed2944b634a2894eac5a169be695ea3cfb39839e4"
+   "bytes": 66708,
+   "sha256": "ba714aeebec5e9b26915a894e3591f797bbca15d112fbfce89d62b4cc4498b4f"
   },
   {
    "key": "data/sprite/npc/tw_07021.spr",
    "path": "data/sprite/npc/tw_07021.spr",
    "source": "tw-dec2026",
-   "bytes": 346832,
-   "sha256": "510b80a8f4d3c4b4839abc5c2252bb09f758740cf5e244a8a5a4956c850897f5"
+   "bytes": 49073,
+   "sha256": "10561377f058ddda1fe6ca65804199eb653568fa1d3f8f3709922d3ee552b774"
   },
   {
    "key": "data/sprite/npc/tw_08179.act",
    "path": "data/sprite/npc/tw_08179.act",
    "source": "tw-dec2026",
-   "bytes": 748116,
-   "sha256": "05824e30edd80feeb387f98e84c6ecc976085e052451c5fbfe4dc45985ba3ccc"
+   "bytes": 39668,
+   "sha256": "b597bad24769b18be6511c2905224baf488bd69286851215ac393457aab8a0d6"
   },
   {
    "key": "data/sprite/npc/tw_08179.spr",
    "path": "data/sprite/npc/tw_08179.spr",
    "source": "tw-dec2026",
-   "bytes": 8057204,
-   "sha256": "a0b468de737f6f84ef2fb0d84fee782a2b2c00fcb0d2575e659d8d4e86fdbf0d"
+   "bytes": 201173,
+   "sha256": "7234979602412a6222be3db1199d5f0d21abdf4a5d246ea0203936f3de537d49"
   },
   {
    "key": "data/sprite/npc/tw_08772.act",
    "path": "data/sprite/npc/tw_08772.act",
    "source": "tw-dec2026",
-   "bytes": 507092,
-   "sha256": "6f9df3672bedd67af092c426d210c3f7a7b1c585d6f6a4c8fcede920ef2fe03d"
+   "bytes": 16164,
+   "sha256": "4f97343df21eb7f24d58493a090e7caebfdbb773b87a135524ff155f5046847d"
   },
   {
    "key": "data/sprite/npc/tw_08772.spr",
    "path": "data/sprite/npc/tw_08772.spr",
    "source": "tw-dec2026",
-   "bytes": 848264,
-   "sha256": "94d637df01fb83de438f9afe5255aef6f0efa6c39eca3421a44e70a36e6586cc"
+   "bytes": 14493,
+   "sha256": "8fe08cc1cd358bf3ae54bc7a21b00d245d621123d04d4a4a21dd640886010e3e"
   },
   {
    "key": "data/sprite/npc/tw_09170.act",
    "path": "data/sprite/npc/tw_09170.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "288a25e08c613d0dc0622414b49aa89a5c7fb61c6164baba2020a55fd988305b"
+   "bytes": 916,
+   "sha256": "3f9eab60728b21288fc4db6dc9519dede7a0df69fa09c4f315e73931d9a0867a"
   },
   {
    "key": "data/sprite/npc/tw_09170.spr",
    "path": "data/sprite/npc/tw_09170.spr",
    "source": "tw-dec2026",
-   "bytes": 225040,
-   "sha256": "c5b4f3dac06e3e3b0a6b09ab1961fddc9e66214ec5f192f8273a0f52888bd6b6"
+   "bytes": 30730,
+   "sha256": "c49780b1a48cdfc864cbabf3907ebfce88a0b349196dbca4e47e9725e2d6bea3"
   },
   {
    "key": "data/sprite/npc/tw_09171.act",
    "path": "data/sprite/npc/tw_09171.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "2aee2458bc24ddc56c2de24413e9e4a67733f9442eac3820cbc097954b874830"
+   "bytes": 916,
+   "sha256": "7dc35e58afccea4805c6c7103403269e3baeb9e2999cad309ad76ee6d17df6f8"
   },
   {
    "key": "data/sprite/npc/tw_09171.spr",
    "path": "data/sprite/npc/tw_09171.spr",
    "source": "tw-dec2026",
-   "bytes": 229136,
-   "sha256": "94c6f7e4e14afc7e6f106434bed1445814ec7ec175766fb3d5d697f96c2caedc"
+   "bytes": 28486,
+   "sha256": "e0fa9d8dce6b208efd0e9527ffc81319f1fa6792ac0a60fa9722651003ff4d43"
   },
   {
    "key": "data/sprite/npc/tw_09172.act",
    "path": "data/sprite/npc/tw_09172.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "bb5f62d510c3f4c496053f2880449ae2002793f2b92237c2e111870d5e448f0a"
+   "bytes": 916,
+   "sha256": "ae9c5d26d7faacb802b1223222b4d6116460447aaff32f1a5eda5b7077c5f068"
   },
   {
    "key": "data/sprite/npc/tw_09172.spr",
    "path": "data/sprite/npc/tw_09172.spr",
    "source": "tw-dec2026",
-   "bytes": 219440,
-   "sha256": "642d37b5a90aee963423b4953a4dadf6e388515ff9d86f89b2c06d874f94df77"
+   "bytes": 30180,
+   "sha256": "8b9ee493169bf0787ff0ef4602e84484367ed9fd1c5f45d60a0ed69817f12ab6"
   },
   {
    "key": "data/sprite/npc/tw_09173.act",
    "path": "data/sprite/npc/tw_09173.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "72215a82e82b8253fd8e7dfad3815646ea77dc7305410f0c21ff2713feb9d152"
+   "bytes": 916,
+   "sha256": "05cecc0a7c4dd092869dc71775afe290caa2573c547bab20597f9a9d03dfbd80"
   },
   {
    "key": "data/sprite/npc/tw_09173.spr",
    "path": "data/sprite/npc/tw_09173.spr",
    "source": "tw-dec2026",
-   "bytes": 103852,
-   "sha256": "d5264b215d931b7995ef8ffaa5ca7e287585d7148a41e208e91bfd13dcb815af"
+   "bytes": 12743,
+   "sha256": "8aee41d1c0f3c818171f88eb570d0c9379d443a861c49d9d88ea4ca1ce00ac77"
   },
   {
    "key": "data/sprite/npc/tw_09174.act",
    "path": "data/sprite/npc/tw_09174.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "25ac6e2db3273bb9d98db8200e40cd05b781eb2c51cdf7ff7b6afa53e4aa561d"
+   "bytes": 916,
+   "sha256": "19238042db78723ce0d8fa1fbd4fa2aea486091e0fce1c582562b5c8aab3d9c8"
   },
   {
    "key": "data/sprite/npc/tw_09174.spr",
    "path": "data/sprite/npc/tw_09174.spr",
    "source": "tw-dec2026",
-   "bytes": 221840,
-   "sha256": "f7298db5892d52fb1c4e87f6e3a5b87a155068ab9ce400a1b95b8ea218671f58"
+   "bytes": 26546,
+   "sha256": "a3827c432349a3f91d61ad02d7621a2e397d7f0d7a62d4561b97be174db75a02"
   },
   {
    "key": "data/sprite/npc/tw_09175.act",
    "path": "data/sprite/npc/tw_09175.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "8a02563d23ae484aeabb53a3ef913c6890ad8220b9e591f3e79781717e78eea2"
+   "bytes": 916,
+   "sha256": "be6e11008406a9b54a332ad559c357cd30a745c5dbd2c7a24f23be096e0cd73f"
   },
   {
    "key": "data/sprite/npc/tw_09175.spr",
    "path": "data/sprite/npc/tw_09175.spr",
    "source": "tw-dec2026",
-   "bytes": 95436,
-   "sha256": "0c6d1479050e6bf57932e5da1f2ff32936c1c59eecef7314226d7d37b9b28b14"
+   "bytes": 13168,
+   "sha256": "5d26ac6421da855637d30019a10259cb6e53ce38227a1954e624627449172d20"
   },
   {
    "key": "data/sprite/npc/tw_09176.act",
    "path": "data/sprite/npc/tw_09176.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "60af815a635a9332426366067bb0163ceeabccf16cffed1a4ff1dad34eb5ed83"
+   "bytes": 916,
+   "sha256": "c7550d8486ab0eb2da8d76526b5fa816c7c1170846515ddd4c170d474f155ca8"
   },
   {
    "key": "data/sprite/npc/tw_09176.spr",
    "path": "data/sprite/npc/tw_09176.spr",
    "source": "tw-dec2026",
-   "bytes": 213808,
-   "sha256": "7aaf0014f1f2636d45fa497cbacf04bee0cb45c993a185ae05c7728380367875"
+   "bytes": 25328,
+   "sha256": "234c60632c4cb933e9b23fe402b2a39baf3c4790ba57a18491248e9e450a865b"
   },
   {
    "key": "data/sprite/npc/tw_09177.act",
    "path": "data/sprite/npc/tw_09177.act",
    "source": "tw-dec2026",
-   "bytes": 5396,
-   "sha256": "0bd834215468cd86e99120a0b06e0597325cfd3a5a87c3085bfe2f1dd8b8433f"
+   "bytes": 916,
+   "sha256": "1565dfb9ddbfdc1c8f626918ca46d5183b643f2c24b5793b25141cf81b722a13"
   },
   {
    "key": "data/sprite/npc/tw_09177.spr",
    "path": "data/sprite/npc/tw_09177.spr",
    "source": "tw-dec2026",
-   "bytes": 196240,
-   "sha256": "abb71be9630cb0e7db938c8e9ab10520a6fb2ed795c25f4de90344074362fb6a"
+   "bytes": 27082,
+   "sha256": "945232de24a8b200b15f765c993a31346a3e677e450f55b4278c8cff0eda06bb"
   },
   {
    "key": "data/sprite/npc/tw_10151.act",
    "path": "data/sprite/npc/tw_10151.act",
    "source": "tw-dec2026",
-   "bytes": 201044,
-   "sha256": "e9191e8e361c8c83e9010a269cd4e399c8f2a8f8075ae5245023bf2ae55ee4ab"
+   "bytes": 20116,
+   "sha256": "ffd1a87233a684e47561859230e3b185918d07f38705aba58d608d283cb4c550"
   },
   {
    "key": "data/sprite/npc/tw_10151.spr",
    "path": "data/sprite/npc/tw_10151.spr",
    "source": "tw-dec2026",
-   "bytes": 1205356,
-   "sha256": "284d082c700f48953314f226f7972a37a35b42014d4dfb07035291e1787dcf7b"
+   "bytes": 51174,
+   "sha256": "577a378e31f2614549a556a4ce6d8264c007eaadc1ee3caacd810a75e88ee3f2"
   },
   {
    "key": "data/sprite/npc/tw_10511.act",
    "path": "data/sprite/npc/tw_10511.act",
    "source": "tw-dec2026",
-   "bytes": 205844,
-   "sha256": "936fd0881a4b41be3b39de3a57e46fb5be7caad86296007525a03aae1aad98c5"
+   "bytes": 13396,
+   "sha256": "027635d9f130e5f652813a69b6e83026ca8800dcd8e5409f4c9b1177df792477"
   },
   {
    "key": "data/sprite/npc/tw_10511.spr",
    "path": "data/sprite/npc/tw_10511.spr",
    "source": "tw-dec2026",
-   "bytes": 229544,
-   "sha256": "c1998c9c5825f81c100671a81341b59eae088ea70876acd2f82e515bff7e8555"
+   "bytes": 29704,
+   "sha256": "21105049b8e9d2e6b9c3ac8a9325e68d43770db9522b51eefb4739333e5ba757"
   },
   {
    "key": "data/sprite/npc/tw_10655.act",
    "path": "data/sprite/npc/tw_10655.act",
    "source": "tw-dec2026",
-   "bytes": 305812,
-   "sha256": "f7047a28216f9ecc4aa5f00ab21d92eff3f4551863a533db4eea9c7009987b6e"
+   "bytes": 23444,
+   "sha256": "ddeca58c8e756c9f4e994a57b10551433584d338526af193d37a8d1af77eac88"
   },
   {
    "key": "data/sprite/npc/tw_10655.spr",
    "path": "data/sprite/npc/tw_10655.spr",
    "source": "tw-dec2026",
-   "bytes": 679748,
-   "sha256": "50a9631840e6fe9b5788b2e1b875dc7ecf98d1a0d87ba9a31bfe94fa6df866fd"
+   "bytes": 31732,
+   "sha256": "983fc3ead14c37b7e2ba2c42851927dc47b18a4e4cdcf991fb161cc741391658"
   },
   {
    "key": "data/sprite/npc/tw_10656.act",
    "path": "data/sprite/npc/tw_10656.act",
    "source": "tw-dec2026",
-   "bytes": 649300,
-   "sha256": "45e29e6f0a5bf20d8d7301566c92058a9ccad3670ab9285ef1e211cfb6faa79c"
+   "bytes": 12564,
+   "sha256": "3d3022ce42f4a7a7343f0c9cad003acb0fc2ff5d20cb415e464a979ca055d9f2"
   },
   {
    "key": "data/sprite/npc/tw_10656.spr",
    "path": "data/sprite/npc/tw_10656.spr",
    "source": "tw-dec2026",
-   "bytes": 91872,
-   "sha256": "6dc62feb6542918bad73fd1631116ed667606c72b6c04d54059c8f8f06b77408"
+   "bytes": 13710,
+   "sha256": "c955b9b58332a9e167f3e6936d54b120c580ad988dee26184069fa725f8b23b2"
   },
   {
    "key": "data/sprite/npc/tw_10658.act",
    "path": "data/sprite/npc/tw_10658.act",
    "source": "tw-dec2026",
-   "bytes": 170196,
-   "sha256": "7aa7fb25a6f5778cf9c4efcd93eb2f47d8e685d8a9ea36888bfc83707fba6dd7"
+   "bytes": 5076,
+   "sha256": "2ab2ac249a5f2c2b5ad2ba418ad3affc5ff6bf2780041e3f9fa994a6f02c3116"
   },
   {
    "key": "data/sprite/npc/tw_10658.spr",
    "path": "data/sprite/npc/tw_10658.spr",
    "source": "tw-dec2026",
-   "bytes": 853824,
-   "sha256": "2802a05d8a82002a9b364d721eb0ae45aefebaef3cbef19c29ed1dce5436112e"
+   "bytes": 48999,
+   "sha256": "2149ea22656e65a274d288ed3c22f1d270d775b9a53cce9f7899404296956e9b"
   },
   {
    "key": "data/sprite/npc/tw_10659.act",
    "path": "data/sprite/npc/tw_10659.act",
    "source": "tw-dec2026",
-   "bytes": 170196,
-   "sha256": "e9cfda7b235cbeb3a1e5ac3a41aeda74ace9a6e6a25d68f7287be25c9e3b2cdb"
+   "bytes": 5076,
+   "sha256": "cd43d9a48346943d4cdf1b52b7ec6f716bf5f865a5c53bcf1b2996bd50f9678a"
   },
   {
    "key": "data/sprite/npc/tw_10659.spr",
    "path": "data/sprite/npc/tw_10659.spr",
    "source": "tw-dec2026",
-   "bytes": 845316,
-   "sha256": "c83e5aaae131da7305a94efe2e177b574b39657bfff32a9341db183ee225434a"
+   "bytes": 43616,
+   "sha256": "8742b530f47f50dfd448e6ee214a8ff8ae8d00e6ad1fd72f8bb6db85c98780fe"
   },
   {
    "key": "data/sprite/npc/tw_10660.act",
    "path": "data/sprite/npc/tw_10660.act",
    "source": "tw-dec2026",
-   "bytes": 170196,
-   "sha256": "a57aafa10243dd3b4b60c97c970e071329a3f8b1817d2508af52e3d4fd793552"
+   "bytes": 5076,
+   "sha256": "ff2f0ac7bb434159a2199d42b7e481044d5749b376af99edb47ad18f1eb50a69"
   },
   {
    "key": "data/sprite/npc/tw_10660.spr",
    "path": "data/sprite/npc/tw_10660.spr",
    "source": "tw-dec2026",
-   "bytes": 842672,
-   "sha256": "9298211e0a0c57324396b20717189f36e1424494881d038d540547d46178e26d"
+   "bytes": 48608,
+   "sha256": "9f24d0012df30e76d670fe6896fbe7da67820b32c961c2fefed10bd90180b961"
   },
   {
    "key": "data/sprite/npc/tw_10661.act",
    "path": "data/sprite/npc/tw_10661.act",
    "source": "tw-dec2026",
-   "bytes": 360660,
-   "sha256": "7f93e28f80def20c368da240d7471af6c2fe9093244e4ed807ce0550cf5ed664"
+   "bytes": 25108,
+   "sha256": "7cd256b7c58b4d87cac56dfceecdac140e3a88a44faa72e4e1e9b5b223421eb2"
   },
   {
    "key": "data/sprite/npc/tw_10661.spr",
    "path": "data/sprite/npc/tw_10661.spr",
    "source": "tw-dec2026",
-   "bytes": 137104,
-   "sha256": "de93b96cbebeeac454c80637359131752ce154c98d7672c4d440224ef4ee3ff6"
+   "bytes": 24698,
+   "sha256": "f5cfdddac9f6b1cddda199aed983047f6e712b4e94e294dee2523870c9e95c49"
   },
   {
    "key": "data/sprite/npc/tw_11007.act",
    "path": "data/sprite/npc/tw_11007.act",
    "source": "tw-dec2026",
-   "bytes": 1066260,
-   "sha256": "777c365963b5e8e5f8529b531cc1c07f007064232f71c90f5e038b62c1144e4e"
+   "bytes": 31348,
+   "sha256": "9995593551d42b47e18dd61d756349c9060c98d6dcc69caa580cd757b495faf9"
   },
   {
    "key": "data/sprite/npc/tw_11007.spr",
    "path": "data/sprite/npc/tw_11007.spr",
    "source": "tw-dec2026",
-   "bytes": 21225836,
-   "sha256": "31917354606289f7f3490f1b3c24e59016be64b709bddd220f69d91b7db82f93"
+   "bytes": 69794,
+   "sha256": "e1d3fc8551760fcbb205b1cb6d25a2d5157a4162576552e6f1d0746f540cf0fd"
   },
   {
    "key": "data/sprite/npc/tw_11822.act",
    "path": "data/sprite/npc/tw_11822.act",
    "source": "tw-dec2026",
-   "bytes": 439636,
-   "sha256": "57a34695e80a32c63aca191237f7100f46ec6a74b141f3b5a60ca295c53f6255"
+   "bytes": 10068,
+   "sha256": "abf6f257fd5830a60137c85a6ee094113fa8b61b43ab559b6342a07a47947fd2"
   },
   {
    "key": "data/sprite/npc/tw_11822.spr",
    "path": "data/sprite/npc/tw_11822.spr",
    "source": "tw-dec2026",
    "bytes": 761796,
-   "sha256": "f70a5de28cafea74abdea5258c9c7f4480cb6ae91f5287fed975fc0b402375b8"
+   "sha256": "685621b9e3032ba9d9dcaffe16599406ddd7670333229ba39f53f90b4cf3bcec"
   },
   {
    "key": "data/sprite/npc/tw_12202.act",
    "path": "data/sprite/npc/tw_12202.act",
    "source": "tw-dec2026",
-   "bytes": 249940,
-   "sha256": "4430a6f1ee898c7fb835d8339df988cfc139155b6f3653202f886b67e98ce377"
+   "bytes": 17556,
+   "sha256": "8178a3f4d1774e4ec06f9fad9dfdba9682970dc737402aaf9d081bf9976f2985"
   },
   {
    "key": "data/sprite/npc/tw_12202.spr",
    "path": "data/sprite/npc/tw_12202.spr",
    "source": "tw-dec2026",
-   "bytes": 57368,
-   "sha256": "2d3d66144ad83439c16471451777b51da73dafd28f4b39efaa8ea5b62f7cf906"
+   "bytes": 12448,
+   "sha256": "c75911bf7ad6a4458cc5008009cea4d19c7c634f58fa32904d1e6e582730fbb9"
   },
   {
    "key": "data/sprite/npc/tw_12648.act",
    "path": "data/sprite/npc/tw_12648.act",
    "source": "tw-dec2026",
-   "bytes": 28628,
-   "sha256": "fd642108ed63a286f365de528d9715946b73d0d3be2a098eeb250704d6de0ad6"
+   "bytes": 916,
+   "sha256": "3ec59522c7d69cbc63a86477257469fe4741ab7a5f892adc4241d27b59f2842a"
   },
   {
    "key": "data/sprite/npc/tw_12648.spr",
    "path": "data/sprite/npc/tw_12648.spr",
    "source": "tw-dec2026",
-   "bytes": 373040,
-   "sha256": "35628ca19b90b929eda37ea5ff8805c48fcf1c21d9ff505e5c32bcf72948ab50"
+   "bytes": 61342,
+   "sha256": "8a7657902984502ffb704145ad9768a7929f95d11d4d1ef718dfda8d8591ddb6"
   },
   {
    "key": "data/sprite/npc/tw_13202.act",
    "path": "data/sprite/npc/tw_13202.act",
    "source": "tw-dec2026",
-   "bytes": 360020,
-   "sha256": "8cc8385a4857117000592b9e34197b2ade5889b2be3ca254a51ddee12a481668"
+   "bytes": 16788,
+   "sha256": "7eca3415c2c72f54298121513f55daa6c5a406521e7c68943ec28dfe12a52195"
   },
   {
    "key": "data/sprite/npc/tw_13202.spr",
    "path": "data/sprite/npc/tw_13202.spr",
    "source": "tw-dec2026",
-   "bytes": 4334136,
-   "sha256": "c59b178ffdbb22fae7e0b07473700009b9d8081912bb5b60432b544b7733513e"
+   "bytes": 117890,
+   "sha256": "9b817f1d5bd6e9d7b834aa969a37efeb86e056d784fef5f983cb8287b88da248"
   },
   {
    "key": "data/sprite/npc/tw_2000000.act",
    "path": "data/sprite/npc/tw_2000000.act",
    "source": "tw-dec2026",
-   "bytes": 794028,
-   "sha256": "d1262da99f3d3f42fee8c49f8849f210a6a3d1c08aee4aab0013eee1d0a3873f"
+   "bytes": 25108,
+   "sha256": "87702f590a30633c013a2f0de338b8e4f702904fe9067b28f605851b2e919971"
   },
   {
    "key": "data/sprite/npc/tw_2000000.spr",
    "path": "data/sprite/npc/tw_2000000.spr",
    "source": "tw-dec2026",
-   "bytes": 7294916,
-   "sha256": "b83932a0d4e5e5e4a14084cedd3fca0199933cfa6edacfef41076889901ea3d1"
+   "bytes": 97484,
+   "sha256": "997f1eb2f6356a8f878487c9149233e23561c738461195728ebaef43bd91ece3"
   },
   {
    "key": "data/sprite/npc/tw_2000001.act",
    "path": "data/sprite/npc/tw_2000001.act",
    "source": "tw-dec2026",
-   "bytes": 1054964,
-   "sha256": "199f19b13c06ad2059748849b6dcee8c77cede10901732028666df52c28564fa"
+   "bytes": 19284,
+   "sha256": "b1e814f92b1f8255473bc2c69cd12d882c986843f0f3bd289cb77d021ab97e1c"
   },
   {
    "key": "data/sprite/npc/tw_2000001.spr",
    "path": "data/sprite/npc/tw_2000001.spr",
    "source": "tw-dec2026",
-   "bytes": 6548488,
-   "sha256": "d2622bd249effbf11c7a32d2e6238dbc5ab5894f6895446751c64bb782abd9ec"
+   "bytes": 96851,
+   "sha256": "2c8670f97d73b2fd8cdbae34c2973059fdcd46642856ed3ce430759fefc0ddba"
   },
   {
    "key": "data/sprite/npc/tw_2000002.act",
    "path": "data/sprite/npc/tw_2000002.act",
    "source": "tw-dec2026",
-   "bytes": 927316,
-   "sha256": "aabc64ddbdcfface4394cb3825ac732fd29e28e61a2b6a11949db1883e0e3f17"
+   "bytes": 18036,
+   "sha256": "8acbbeb4c61026783ac5428d3053206183a52b429278add8c44724267e55a958"
   },
   {
    "key": "data/sprite/npc/tw_2000002.spr",
    "path": "data/sprite/npc/tw_2000002.spr",
    "source": "tw-dec2026",
-   "bytes": 6245268,
-   "sha256": "ece3d90c3168b9f6b25328677e593489620ce6ac60e5b525d01a9b5408cae214"
+   "bytes": 71287,
+   "sha256": "a5bd3f78e644c6feea1f950ea903f2a162ab4efc711e1306932992e68a27f047"
   },
   {
    "key": "data/sprite/npc/tw_2000003.act",
    "path": "data/sprite/npc/tw_2000003.act",
    "source": "tw-dec2026",
-   "bytes": 1222676,
-   "sha256": "002b2611db7d88859be3a233e6b1f7a16089b70a52d08fcf5e59826eb2fbb118"
+   "bytes": 38836,
+   "sha256": "800f4294cf09e4746970fd840e030c1c2cea0b9d8f783b34198c12462cc1784a"
   },
   {
    "key": "data/sprite/npc/tw_2000003.spr",
    "path": "data/sprite/npc/tw_2000003.spr",
    "source": "tw-dec2026",
-   "bytes": 7869960,
-   "sha256": "e8ffb39612f1348a40f99f9137118aa2ce1decf36849a010baa8983cc13ca38c"
+   "bytes": 79905,
+   "sha256": "4faab0003a5da7ef06851dbd214bd4eae1a115001c30c35343f7759c81bf5082"
   },
   {
    "key": "data/sprite/npc/tw_2000004.act",
    "path": "data/sprite/npc/tw_2000004.act",
    "source": "tw-dec2026",
-   "bytes": 745492,
-   "sha256": "8181adb1e7ea96f9c80117bad213cbe59604df2b22e01e8cc868ec6396274913"
+   "bytes": 44660,
+   "sha256": "e7828c4351160434bd4acc6670d7a0010a8261a434d7f4303727ae604dccb9b0"
   },
   {
    "key": "data/sprite/npc/tw_2000004.spr",
    "path": "data/sprite/npc/tw_2000004.spr",
    "source": "tw-dec2026",
-   "bytes": 6027120,
-   "sha256": "0a142c51a1d181eebcbbe6779d6d4b620e1211f9c26aec9b9f2b5e78d7419032"
+   "bytes": 171107,
+   "sha256": "92d7fa0c49314d30fc07bb5a3a1278b57cca0363c940515533d4c8484a4e48a7"
   },
   {
    "key": "data/sprite/npc/tw_2000005.act",
    "path": "data/sprite/npc/tw_2000005.act",
    "source": "tw-dec2026",
-   "bytes": 1165972,
-   "sha256": "d4cb90a29f03b1b077617b683c527d393771d06074fd8ad79907c41d2d331bea"
+   "bytes": 35196,
+   "sha256": "abae29638acde35000a5c6540570f4c24fdbcc2121164c7bad7692a39e385ee1"
   },
   {
    "key": "data/sprite/npc/tw_2000005.spr",
    "path": "data/sprite/npc/tw_2000005.spr",
    "source": "tw-dec2026",
-   "bytes": 16619116,
-   "sha256": "54f87b9fec9538881657662fa3dcd109267ad501efbf5d082e250174bc0a3a65"
+   "bytes": 61312,
+   "sha256": "d85638750f4131341b2dbbcfa4e074cfeb84f8c09676ad986e6cd95341d3cf65"
   },
   {
    "key": "data/sprite/npc/tw_2000006.act",
    "path": "data/sprite/npc/tw_2000006.act",
    "source": "tw-dec2026",
-   "bytes": 288148,
-   "sha256": "5bdc479b3c40fc24b7cfa747d85c3de4a717965a7a764d542be1d00f3d45cb2c"
+   "bytes": 18036,
+   "sha256": "ca0b9e211a3175b04679d5c88f37a9f527cd8a6d688008516e3dba601de65b1c"
   },
   {
    "key": "data/sprite/npc/tw_2000006.spr",
    "path": "data/sprite/npc/tw_2000006.spr",
    "source": "tw-dec2026",
-   "bytes": 8345816,
-   "sha256": "23beb63739e4d996438f1da58ff0bd19f499b486d15bd129bab5f1d0938bb97f"
+   "bytes": 127208,
+   "sha256": "2dd73ae9052662fca1925c10cb17b7c42e570dccd602c1d36d4236107f6450cb"
   },
   {
    "key": "data/sprite/npc/tw_2000007.act",
    "path": "data/sprite/npc/tw_2000007.act",
    "source": "tw-dec2026",
-   "bytes": 1166100,
-   "sha256": "b017632b9b7881b37cf47daf2c8fdd23ccdca63e0fcf9683f1977f1172842e80"
+   "bytes": 28020,
+   "sha256": "0a74cf17d46b29772d053b1ff16d2cefdda9dc48175b92b147753ddc7efb88af"
   },
   {
    "key": "data/sprite/npc/tw_2000007.spr",
    "path": "data/sprite/npc/tw_2000007.spr",
    "source": "tw-dec2026",
-   "bytes": 6654780,
-   "sha256": "461c1e73effd4faf25e1d3f2466e74c1f5e8b3a0c2626f7e4519369bdedd16b0"
+   "bytes": 72309,
+   "sha256": "5f5290d01e8d529206b458510548b4375ebca5c7e9d6cd3fa00b2dca16ba2a17"
   },
   {
    "key": "data/sprite/npc/tw_2000008.act",
    "path": "data/sprite/npc/tw_2000008.act",
    "source": "tw-dec2026",
-   "bytes": 803860,
-   "sha256": "d29c651f4cc4425c1997b7e034f267905d9e7cb3f97dc5d4f0fc7c894dbd85d9"
+   "bytes": 28436,
+   "sha256": "37a0a79750f1bcc66545ffb250964727952acb2fb08e682e46ea4c4fd36ad98d"
   },
   {
    "key": "data/sprite/npc/tw_2000008.spr",
    "path": "data/sprite/npc/tw_2000008.spr",
    "source": "tw-dec2026",
-   "bytes": 4081908,
-   "sha256": "1e7bd088c36d92a0edddad8d0b4dfa1a73dfc957bdc67eb0f43cd407a69dd6c5"
+   "bytes": 120252,
+   "sha256": "07d5f72e212304f1e1da724db6349a450c093b8cd5c26d326937fcd546308611"
   },
   {
    "key": "data/sprite/npc/tw_2000009.act",
    "path": "data/sprite/npc/tw_2000009.act",
    "source": "tw-dec2026",
-   "bytes": 1117780,
-   "sha256": "5986c91679c8d06dd02671fefc581b15bf72ecc33109c49266289c5efeb85b74"
+   "bytes": 64628,
+   "sha256": "d3040c34ebf4f4a7f7fe2137827b0942b1b8d36cafc5010e18a05a17f07abd8b"
   },
   {
    "key": "data/sprite/npc/tw_2000009.spr",
    "path": "data/sprite/npc/tw_2000009.spr",
    "source": "tw-dec2026",
-   "bytes": 7005728,
-   "sha256": "461c06493c01cddaf15764e7f64b50f190dff3e914e2b02bfeca3f90dd781f26"
+   "bytes": 184471,
+   "sha256": "620dae9c432a069fb8bd52aeb04d8ea78dabfd41baa8a0c6c7b2c892e3b7cb3a"
   },
   {
    "key": "data/sprite/npc/tw_2000010.act",
    "path": "data/sprite/npc/tw_2000010.act",
    "source": "tw-dec2026",
-   "bytes": 913876,
-   "sha256": "dfcd68da4494d06b171bbc5197ca30fa8edfd6a2a1c85cf0d266bfd72d189f27"
+   "bytes": 25940,
+   "sha256": "6b36ab5e207b7019c37bb07ea8e12285b143d44770ad9acfcdd11e32f0eaf0dc"
   },
   {
    "key": "data/sprite/npc/tw_2000010.spr",
    "path": "data/sprite/npc/tw_2000010.spr",
    "source": "tw-dec2026",
-   "bytes": 5973232,
-   "sha256": "52c741819c6912b6e33229e5d0112b4ddb46cf152180a8efc23b3a3c9c9c5fe8"
+   "bytes": 60197,
+   "sha256": "76a1efa05191ebc68cf6704b476681c1552fa09621c7617604dac18768aca006"
   },
   {
    "key": "data/sprite/npc/tw_2000011.act",
    "path": "data/sprite/npc/tw_2000011.act",
    "source": "tw-dec2026",
-   "bytes": 483476,
-   "sha256": "adeb2c9d51c6cf7575c3a758268b406987de4aa4d7bc04611f1a6315328c9b8c"
+   "bytes": 30932,
+   "sha256": "0c2a658890f3ba8592ce51d26dacc3c40b0811824eddd63999c77960db3f5f7b"
   },
   {
    "key": "data/sprite/npc/tw_2000011.spr",
    "path": "data/sprite/npc/tw_2000011.spr",
    "source": "tw-dec2026",
-   "bytes": 4668184,
-   "sha256": "8c1b934a4216ceba076eb288ebfe6239dffefdf216f0cddcaacb16ee6614a785"
+   "bytes": 102172,
+   "sha256": "a9a264eec4febc26a293e265b9239ba6e379080818eafeb03ca957deafa5dbde"
   },
   {
    "key": "data/sprite/npc/tw_2000012.act",
    "path": "data/sprite/npc/tw_2000012.act",
    "source": "tw-dec2026",
-   "bytes": 837972,
-   "sha256": "9b2e6b88b255c57ce29fa6ccd6327f9a74a1d8efc62d189b2603e940b28929ef"
+   "bytes": 60988,
+   "sha256": "d2380358ecfeed2bb7ac5046caba6ec1ca466eef0d580d4d6b64c4e466cef698"
   },
   {
    "key": "data/sprite/npc/tw_2000012.spr",
    "path": "data/sprite/npc/tw_2000012.spr",
    "source": "tw-dec2026",
-   "bytes": 7225756,
-   "sha256": "d87a624af3545cc235beccc9350c7efd624e86bc7f8b3eeb3fa7138cdd646dd3"
+   "bytes": 237758,
+   "sha256": "406edd755c069224e9419004efb154b65a4518b4a76dee1ec8a72613d0ca65fd"
   },
   {
    "key": "data/sprite/npc/tw_2000013.act",
    "path": "data/sprite/npc/tw_2000013.act",
    "source": "tw-dec2026",
-   "bytes": 732948,
-   "sha256": "a395cbbfe0506f9ed66af28a6e4fe30de819b0266370e9a9e90142db1a818dd8"
+   "bytes": 34260,
+   "sha256": "5df1f170174182d50ae3f71c86a18a4ee6d2248c3eef393b901c9fd97c26066c"
   },
   {
    "key": "data/sprite/npc/tw_2000013.spr",
    "path": "data/sprite/npc/tw_2000013.spr",
    "source": "tw-dec2026",
-   "bytes": 8991164,
-   "sha256": "24403d9790c186ed733bc4f6bc54bc048787e5995459979fba8e4814e848cc2d"
+   "bytes": 246949,
+   "sha256": "c79fba1ff7f720d64c932a423f3fc8aa4c6fa6b37c962393e48c125a4d80933e"
   },
   {
    "key": "data/sprite/npc/tw_2000013w.act",
    "path": "data/sprite/npc/tw_2000013w.act",
    "source": "tw-dec2026",
-   "bytes": 732948,
-   "sha256": "02f3fa2247a7c3cc45d1a6583ea4ceb20931e2badb6613c16df1249c421dfd44"
+   "bytes": 34260,
+   "sha256": "5df1f170174182d50ae3f71c86a18a4ee6d2248c3eef393b901c9fd97c26066c"
   },
   {
    "key": "data/sprite/npc/tw_2000013w.spr",
    "path": "data/sprite/npc/tw_2000013w.spr",
    "source": "tw-dec2026",
-   "bytes": 10973900,
-   "sha256": "0057b1e0006e4317a8d023edcd2561969c3a7330890b97c2319144d4dbb5e422"
+   "bytes": 246949,
+   "sha256": "c79fba1ff7f720d64c932a423f3fc8aa4c6fa6b37c962393e48c125a4d80933e"
   },
   {
    "key": "data/sprite/npc/tw_2000014.act",
    "path": "data/sprite/npc/tw_2000014.act",
    "source": "tw-dec2026",
-   "bytes": 756436,
-   "sha256": "cd22d0cbcdcbf106c9813e4ca3248bb071c21369aea5bb34c85fc5de3bcb7083"
+   "bytes": 33844,
+   "sha256": "719957ab139d93f7b62bad42e84fbe45a38487d9776ac5afc36e787f334edd6d"
   },
   {
    "key": "data/sprite/npc/tw_2000014.spr",
    "path": "data/sprite/npc/tw_2000014.spr",
    "source": "tw-dec2026",
-   "bytes": 9467952,
-   "sha256": "c0923be48fda294aeed5a3101298408cc1d9978436252b02a346657a212085e2"
+   "bytes": 322746,
+   "sha256": "c28583b4c5959505758777a1bbfd3befb8e89455b3e3101a1e05b2990d8b665b"
   },
   {
    "key": "data/sprite/npc/tw_2000015.act",
    "path": "data/sprite/npc/tw_2000015.act",
    "source": "tw-dec2026",
-   "bytes": 326228,
-   "sha256": "eb0a7663161ea63ddc2a69c56d321a20971f6df4eb296fc556b318ee55f65927"
+   "bytes": 25524,
+   "sha256": "dfdadd6f9d041dbcb2f7a95e27491e8133fb8d8c38d0d3f76ec1446d54996169"
   },
   {
    "key": "data/sprite/npc/tw_2000015.spr",
    "path": "data/sprite/npc/tw_2000015.spr",
    "source": "tw-dec2026",
-   "bytes": 11720312,
-   "sha256": "ca11fca94d1bfe88e96d80965bd0554ce4510350f8fcf714e7f22ea1751fffd0"
+   "bytes": 312627,
+   "sha256": "46b069021e777d0f8c10f41eaf4a4d61fffca5c1798b04eae8d5398757969156"
   },
   {
    "key": "data/sprite/npc/tw_2000016.act",
    "path": "data/sprite/npc/tw_2000016.act",
    "source": "tw-dec2026",
-   "bytes": 700628,
-   "sha256": "d4bdb573fbac77aecd5ffa147f8bb2d6181893abe843bc8da24f493fe684bc7f"
+   "bytes": 44244,
+   "sha256": "2f4c58ef5ea15bf8c5d124236d659e921c3d8f579fc66365d93a6103d022ec68"
   },
   {
    "key": "data/sprite/npc/tw_2000016.spr",
    "path": "data/sprite/npc/tw_2000016.spr",
    "source": "tw-dec2026",
-   "bytes": 7940296,
-   "sha256": "340ff8f9bf7fe50e8b0ce3a1a458343d46f0f51358462bff6e5b4b4223552d16"
+   "bytes": 261812,
+   "sha256": "d0eb506d8729104605766c3b2f76b6ce7d2af82f77bb090f791987743dbe74d8"
   },
   {
    "key": "data/sprite/npc/tw_2000017.act",
    "path": "data/sprite/npc/tw_2000017.act",
    "source": "tw-dec2026",
-   "bytes": 800532,
-   "sha256": "f74a9e0dd6cf921ea29d80d3a2616cd6888588909e1fefe509c6ba74451c96f3"
+   "bytes": 36340,
+   "sha256": "5299c27b58f87826e608d63e26733e5f4483a052ee7e99fc3e28fd1b5b97239b"
   },
   {
    "key": "data/sprite/npc/tw_2000017.spr",
    "path": "data/sprite/npc/tw_2000017.spr",
    "source": "tw-dec2026",
-   "bytes": 8991304,
-   "sha256": "4e019a804330974d5d623a1aa11cd7eeab365d653d32eb0cab04fe3be8245c24"
+   "bytes": 320924,
+   "sha256": "e6fd2d30dd9a40c7fa652dee7b4aeb5918dc7c3282cfd8394f63fe6e51aa1da8"
   },
   {
    "key": "data/sprite/npc/tw_2000018.act",
    "path": "data/sprite/npc/tw_2000018.act",
    "source": "tw-dec2026",
-   "bytes": 946772,
-   "sha256": "f92bd28f85d13be2f007cadf23c3683a43f963112b911b57ada809f446c43096"
+   "bytes": 39252,
+   "sha256": "a7ee4ee8828b7084e4dfd85771d01fcd3487f505bb06bda1a7d9a7965b5b2494"
   },
   {
    "key": "data/sprite/npc/tw_2000018.spr",
    "path": "data/sprite/npc/tw_2000018.spr",
    "source": "tw-dec2026",
-   "bytes": 6324708,
-   "sha256": "0ce07752cd460f7e3b6affc601d8793d87b1ef1dd2fcea3e1d1d7d60ec73d28d"
+   "bytes": 93194,
+   "sha256": "abfb06de96f38a34edba6964f8ead25b3587cd6ab5bd589efd0a5982462a6f1c"
   },
   {
    "key": "data/sprite/npc/tw_36211.act",
    "path": "data/sprite/npc/tw_36211.act",
    "source": "tw-dec2026",
-   "bytes": 2329940,
-   "sha256": "a4ebb91e30e1874d095bf30324c06f6866c7be6b68501f6209af08276a9b033d"
+   "bytes": 54996,
+   "sha256": "f4072ff651481095967d97d800c89815705357138a734f6ac5af09e56e620dc7"
   },
   {
    "key": "data/sprite/npc/tw_36211.spr",
    "path": "data/sprite/npc/tw_36211.spr",
    "source": "tw-dec2026",
-   "bytes": 204832,
-   "sha256": "37729fe6ff484f2b5709826187284aab000be15347452240c5546491fa8407ed"
+   "bytes": 33654,
+   "sha256": "19e8057d9697c1f62102b1de44fda55914b4b322b7634c75cf10b9bedb2f48b3"
   },
   {
    "key": "data/sprite/npc/tw_36987.act",
    "path": "data/sprite/npc/tw_36987.act",
    "source": "tw-dec2026",
-   "bytes": 47188,
-   "sha256": "c4fd489e3d70f355838f7e23005d566b3d7400be0fe0509b76e43ffba6772736"
+   "bytes": 1812,
+   "sha256": "c5c6a4e99c84c85214a9b6c917f4c0f59cb079eb114b3a4b9324093d19812ec1"
   },
   {
    "key": "data/sprite/npc/tw_36987.spr",
    "path": "data/sprite/npc/tw_36987.spr",
    "source": "tw-dec2026",
-   "bytes": 903104,
-   "sha256": "a021dc76d2468b5403519a04873502d1c4f335e26bab2ebebad825e7aa5bab37"
+   "bytes": 15047,
+   "sha256": "a83ac77fb60d29cf9dae10855449df6b189bfd05017e15dc66bc2dbf11a28508"
   },
   {
    "key": "data/sprite/npc/tw_36988.act",
    "path": "data/sprite/npc/tw_36988.act",
    "source": "tw-dec2026",
-   "bytes": 46292,
-   "sha256": "867e87753ac515452c4f3ee1d4b63843dea5592642f6e3e3b605be00eb96d594"
+   "bytes": 1812,
+   "sha256": "f46fafefcf369ff03fc311b0be4bf5dfc90ac4840c2937e8f7ac5111abeae37e"
   },
   {
    "key": "data/sprite/npc/tw_36988.spr",
    "path": "data/sprite/npc/tw_36988.spr",
    "source": "tw-dec2026",
-   "bytes": 841880,
-   "sha256": "320a5a4d819a61f7389723c3052373336600b0aaeb610f9b67587be494eccef9"
+   "bytes": 13103,
+   "sha256": "156c35355bd6f5258637d3d99cd7e5084e70c8068825a0ef273cf4a49fe9ce9a"
   },
   {
    "key": "data/sprite/npc/tw_36989.act",
    "path": "data/sprite/npc/tw_36989.act",
    "source": "tw-dec2026",
-   "bytes": 47188,
-   "sha256": "47d12f3663f63fdc6d4dd909a87d2f3d54968376404db21e4c9b72c18a8294c1"
+   "bytes": 1812,
+   "sha256": "4de38de1e22b727f65472a05f1b748c8e295eb65703d33f9ac24fcd1fdbb0534"
   },
   {
    "key": "data/sprite/npc/tw_36989.spr",
    "path": "data/sprite/npc/tw_36989.spr",
    "source": "tw-dec2026",
-   "bytes": 978692,
-   "sha256": "0559f4372dbe3fa79439a21b3ed8da9abad1c353e8c0f38e1e0e08a9d12cc3d3"
+   "bytes": 27733,
+   "sha256": "c82c3cf84610ec475fa9a0f536b7c1b5cd521cc558446eeb320939db445161ce"
   },
   {
    "key": "data/sprite/npc/tw_36990.act",
    "path": "data/sprite/npc/tw_36990.act",
    "source": "tw-dec2026",
-   "bytes": 47188,
-   "sha256": "3eb753d085627e552a410332bf99084f5344d40a7fc9fc4aa6623b053d89d30c"
+   "bytes": 1812,
+   "sha256": "aa216c52532937ba7f881d1ed2415aed48c7389192c499909b2c7f5cca807034"
   },
   {
    "key": "data/sprite/npc/tw_36990.spr",
    "path": "data/sprite/npc/tw_36990.spr",
    "source": "tw-dec2026",
-   "bytes": 1021860,
-   "sha256": "6c471e681c774e46cd08a63f997d148b349a7b38424b8f8c77156cd4db81f950"
+   "bytes": 30346,
+   "sha256": "a1d4e0578a53190baf298f8f5dd8f5014ec06a73f320541cd3ab188135b6dd38"
   },
   {
    "key": "data/sprite/npc/tw_37037.act",
    "path": "data/sprite/npc/tw_37037.act",
    "source": "tw-dec2026",
-   "bytes": 47188,
-   "sha256": "7b991c8f7a0258ca0c899461aa6912fc9bbd776b8515bea1eb2e1459cf898ecb"
+   "bytes": 1812,
+   "sha256": "d8a6d0c0d5b53aab8c37e19d16633df3eb505fd8de1bf373beac63fb8410bd02"
   },
   {
    "key": "data/sprite/npc/tw_37037.spr",
    "path": "data/sprite/npc/tw_37037.spr",
    "source": "tw-dec2026",
-   "bytes": 1225860,
-   "sha256": "37b5dd106966ea54c40103ed90c5fd5e5f3da6c9d11db34949b69f34f949e9b4"
+   "bytes": 15346,
+   "sha256": "4c742972891b313d77b53ed0bbc85c53f62fe14bdaef0c828aed1580fae01d9f"
   },
   {
    "key": "data/sprite/npc/tw_40774.act",
    "path": "data/sprite/npc/tw_40774.act",
    "source": "tw-dec2026",
-   "bytes": 48084,
-   "sha256": "5378b1bdd99ce15242060884041cf52d6c619792b1256b4e84e75fb64d95a3d4"
+   "bytes": 1812,
+   "sha256": "1df953452551605062802cb35221d9b1bc24b01998042574a3e191d3676e98e6"
   },
   {
    "key": "data/sprite/npc/tw_40774.spr",
    "path": "data/sprite/npc/tw_40774.spr",
    "source": "tw-dec2026",
-   "bytes": 1099460,
-   "sha256": "8607aa6401c9eb377fbec1716d76d766303fc0813b35549ee97359a75a342b6d"
+   "bytes": 11174,
+   "sha256": "80a61eb493a8cfe8a323163409feaa564c49219e2b97c7f81edccc7be90cf491"
   },
   {
    "key": "data/sprite/npc/tw_42885.act",
    "path": "data/sprite/npc/tw_42885.act",
    "source": "tw-dec2026",
-   "bytes": 531244,
-   "sha256": "977317a55e413b38ccfc6bcf2d8868de57ce690357a5e36ea793c2dd01cb0d6c"
+   "bytes": 17204,
+   "sha256": "9f5847c3e9be1d67d4a3c14e202fb007c075dfb670ec671b2ec74926917a0e4f"
   },
   {
    "key": "data/sprite/npc/tw_42885.spr",
    "path": "data/sprite/npc/tw_42885.spr",
    "source": "tw-dec2026",
-   "bytes": 2093492,
-   "sha256": "3a59d1d9eefa19c1d425452dd9643aee5650a4a726b14689d419835d1e12e235"
+   "bytes": 15156,
+   "sha256": "17598245626e1b332b56222abf7662a8fe55048e6a06a1d9667f9d0915639758"
   },
   {
    "key": "data/sprite/npc/tw_43180.act",
    "path": "data/sprite/npc/tw_43180.act",
    "source": "tw-dec2026",
-   "bytes": 247156,
-   "sha256": "cb47ae6115e188d7f7bb91d5ad67f6194ac0584d1940cf67dacacc8ea45a8f60"
+   "bytes": 23860,
+   "sha256": "72247bd76ca80b4ca3389cab91b7f7f05aba2cd45381a5307e8bb0d6587c5eeb"
   },
   {
    "key": "data/sprite/npc/tw_43180.spr",
    "path": "data/sprite/npc/tw_43180.spr",
    "source": "tw-dec2026",
-   "bytes": 1261836,
-   "sha256": "eeb52da91c13dc9ab1981834cd2a8e7e948bd632f54f472f9236afb6c19aa2ef"
+   "bytes": 31554,
+   "sha256": "cd4ebecf9c57db641d004b4daa2ff3987181f0570cbcd07dad2b2a1b287563c5"
   },
   {
    "key": "data/sprite/npc/tw_47873.act",
    "path": "data/sprite/npc/tw_47873.act",
    "source": "tw-dec2026",
-   "bytes": 47188,
-   "sha256": "b9a731754eaa0d2a686bd6b2bb192f15f5bd7d0e9e2a9f62bc03a928bac9e122"
+   "bytes": 1812,
+   "sha256": "ca9809418f41934ec3f9c83d5b521bf9936ebc9ad9da6350a65eab3e67aa204d"
   },
   {
    "key": "data/sprite/npc/tw_47873.spr",
    "path": "data/sprite/npc/tw_47873.spr",
    "source": "tw-dec2026",
-   "bytes": 1434556,
-   "sha256": "b73a83016aaffcf52d518f49b0243fd66af38d66c799ac67a1394c2f4b782091"
+   "bytes": 16050,
+   "sha256": "d9c573d0ee04bb69c950ba3be59707af5aef1080dacc111b83915f2d1974e128"
   },
   {
    "key": "data/sprite/npc/tw_52782.act",
    "path": "data/sprite/npc/tw_52782.act",
    "source": "tw-dec2026",
-   "bytes": 661460,
-   "sha256": "123c6ff981a2eb50f29a266078d46dfa91403b69f840da566f91b3b60485141a"
+   "bytes": 35820,
+   "sha256": "3bf09a7bc7b2971d196faac4e350baf50cf076e33f970f2b285fb84716e51e91"
   },
   {
    "key": "data/sprite/npc/tw_52782.spr",
    "path": "data/sprite/npc/tw_52782.spr",
    "source": "tw-dec2026",
-   "bytes": 1766376,
-   "sha256": "d5dc6d427820ba7caf287f8539924b99f2154d6e6bdeb6526e8709dac0807153"
+   "bytes": 54104,
+   "sha256": "de32a2ba66c91196d60fcbc92c33c3464938bbdeb354f5b02b770883c899f70a"
   },
   {
    "key": "data/sprite/npc/tw_60955.act",
    "path": "data/sprite/npc/tw_60955.act",
    "source": "tw-dec2026",
-   "bytes": 75932,
-   "sha256": "ebb970da472ae46d57e81ae47b80de8c6f19013316c75c7b1cea33638409760e"
+   "bytes": 6740,
+   "sha256": "3f64c6fdc166dbf6075efbe5ff0dd2668183fe7c4a3baf1e94ee928f189b4868"
   },
   {
    "key": "data/sprite/npc/tw_60955.spr",
    "path": "data/sprite/npc/tw_60955.spr",
    "source": "tw-dec2026",
-   "bytes": 12780564,
-   "sha256": "9d7a77d7e4faaec3d01f6bf4fa1d9a4deb85b0f0f8b371aad3115a315a33edeb"
+   "bytes": 378189,
+   "sha256": "f57c631d56b1526a6f23e1d8a610a0b86f5b46158100ad3053f76f7eb31280c6"
   },
   {
    "key": "data/sprite/npc/wootan_shooter_bullet.act",

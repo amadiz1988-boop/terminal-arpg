@@ -10,11 +10,12 @@ const HERO = [100, 100, 0];
 const tw = (GID, x = 100, y = 100, job = 19000) => ({ GID, job, position: [x, y, 0], animation: { tick: 1_000_000 } });
 
 // Runs the chatter from `from` to `to` (ms, every 50 ms) over `list` (a function of the tick, or an array); returns [tick, event] per emotion.
-function run(mod, list, { to = 60000, r = 0, from = 0, hero = HERO } = {}) {
+function run(mod, list, { to = 60000, r = 0, from = 0, hero = HERO, released = [] } = {}) {
   const out = [];
   let now = from, entities = [];
   const chatter = mod.createTwChatter({
     each: cb => entities.forEach(cb), hero: () => (hero ? { position: hero } : null), emit: event => out.push([now, event]),
+    release: job => released.push([now, job]),
     rand: typeof r === 'function' ? r : () => r,
   });
   for (; now <= to; now += 50) {
@@ -83,5 +84,62 @@ export const RULES = [
   ['the entities are looked at every 250 ms, not every frame', mod => {
     const list = now => (now < 100 ? [] : [tw(1)]);
     assert.equal(run(mod, list, { r: 0, to: 9000 })[0][0], 8250);
+  }],
+  // R6 (user 12/08): stand + one feature action (ACT 1), played once on the emotion's beat; Legacy's animation.next goes back to standing (ACT 0).
+  ['the NPC whose turn it is plays its feature action once (ACT 1), then the Legacy next puts it back to standing (ACT 0)', mod => {
+    const calls = new Map();
+    const npc = (GID, x) => ({ ...tw(GID, x), setAction(option) { calls.set(GID, [...(calls.get(GID) ?? []), option]); } });
+    const out = run(mod, [npc(1, 100), npc(2, 108)], { r: 0, to: 9000 });
+    assert.deepEqual(out.map(([, e]) => e.id), [1, 2]);
+    for (const gid of [1, 2]) assert.deepEqual(calls.get(gid), [{ action: 1, frame: 0, repeat: false, play: true, next: { action: 0, frame: 0, repeat: true, play: true } }]);
+    const quiet = npc(3, 100);
+    run(mod, [quiet], { r: 0, to: 7999 });
+    assert.equal(calls.get(3), undefined, 'no feature before its turn');
+  }],
+  ['a TW look is released once no entity in the Legacy list wears it, and only then', mod => {
+    const released = [];
+    const list = now => (now < 1000 ? [tw(1, 100, 100, 19001), tw(2, 100, 100, 19001), tw(3, 100, 100, 19002), tw(4, 100, 100, 1002)]
+      : now < 2000 ? [tw(2, 100, 100, 19001)] : []);
+    run(mod, list, { r: 0, to: 3000, released });
+    assert.deepEqual(released, [[1000, 19002], [2000, 19001]]);
+  }],
+  // createTwGate: what reaches Legacy (its entities, hence its downloads and GL textures).
+  ['TW NPCs wait and are let in one every 300 ms, nearest to the hero first, at most 24 in Legacy at once', mod => {
+    assert.equal(mod.TW_ADMIT_GAP, 300);
+    const gate = mod.createTwGate({ hero: () => ({ position: HERO }) });
+    const enter = (id, x = 100) => ({ e: 'in', kd: 'npc', id, cls: 19000 + (id % 900), x, y: 100 });
+    assert.deepEqual(gate.admit(0), [], 'nobody waiting');
+    assert.deepEqual(gate.pass(enter(1, 110)), [], 'an entry waits, not drawn (no download yet)');
+    assert.deepEqual(gate.pass(enter(2, 103)), []);
+    assert.deepEqual(gate.counts(), { shown: 0, held: 2 });
+    assert.deepEqual(gate.admit(1000), [enter(2, 103)], 'the nearest first');
+    assert.deepEqual(gate.admit(1299), [], 'not before 300 ms');
+    assert.deepEqual(gate.admit(1300), [enter(1, 110)]);
+    assert.deepEqual(gate.pass(enter(1, 110)), [enter(1, 110)], 'a shown NPC sent again passes');
+    for (let id = 3; id <= 30; id++) gate.pass(enter(id));
+    let now = 1300;
+    for (let i = 0; i < 40; i++) gate.admit(now += 300);
+    assert.deepEqual(gate.counts(), { shown: 24, held: 6 }, 'the cap holds');
+    assert.deepEqual(gate.pass({ e: 'out', id: 99, why: 0 }), [{ e: 'out', id: 99, why: 0 }], 'an unknown leaving passes');
+    assert.deepEqual(gate.pass({ e: 'out', id: 1, why: 0 }), [{ e: 'out', id: 1, why: 0 }], 'a shown one leaves at once');
+    assert.equal(gate.admit(now += 300).length, 1, 'room again: the next one');
+    assert.deepEqual(gate.admit(now += 300), [], 'full again');
+    const far = mod.createTwGate({ hero: () => ({ position: HERO }), gap: 0 });
+    far.pass(enter(7, 112)); far.pass(enter(8, 101)); far.pass(enter(9, 106));
+    assert.deepEqual([0, 0, 0].map(t => far.admit(t)[0].id), [8, 9, 7], 'by distance to the hero');
+  }],
+  ['a waiting NPC: its other events are dropped, its leaving forgets it; others pass untouched', mod => {
+    const gate = mod.createTwGate({ hero: () => null, cap: 1 });
+    const enter = (id, cls = 19000, kd = 'npc') => ({ e: 'in', kd, id, cls, x: 1, y: 1 });
+    gate.pass(enter(1));
+    assert.equal(gate.admit(0).length, 1);
+    assert.deepEqual(gate.pass(enter(2)), []);
+    assert.deepEqual(gate.pass({ e: 'emo', id: 2, emo: 1 }), []);
+    assert.deepEqual(gate.pass({ e: 'out', id: 2, why: 0 }), []);
+    assert.deepEqual(gate.counts(), { shown: 1, held: 0 });
+    for (const other of [enter(3, 1002), enter(4, 18999), enter(5, 19999), enter(6, 19000, 'pc'), { e: 'mv', id: 1 }, { e: 'out', id: 9 }, { e: 'emo', id: 1, emo: 2 }])
+      assert.deepEqual(gate.pass(other), [other]);
+    assert.deepEqual(gate.pass({ e: 'out', id: 1, why: 0 }), [{ e: 'out', id: 1, why: 0 }], 'nothing held: the leaving alone');
+    assert.deepEqual(gate.counts(), { shown: 0, held: 0 });
   }],
 ];
