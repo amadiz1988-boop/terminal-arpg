@@ -192,16 +192,17 @@ const straighten = async page => {
   await turnTo(page, -90);
   near((await cam(page)).yaw, -90, 'turned');
   const zoom = (await cam(page)).zoom;
-  await drag(page, 100, 500, [[5, 3]]);
+  // 12/08 (g211-explore-touch): at (300, 200), above the stick's area (lower left, x < 195 and y > 380), where a press is the floating stick's
+  await drag(page, 300, 200, [[5, 3]]);
   near((await cam(page)).yaw, -90, 'a 5 px tap does not turn');
-  await drag(page, 100, 500, [[3, 0], [8, 2]]);
+  await drag(page, 300, 200, [[3, 0], [8, 2]]);
   near((await cam(page)).yaw, -90, 'a tap whose finger wobbles 3 then 8 px does not turn');
   await page.clock.runFor(600);
   await page.clock.runFor(600);
-  await page.mouse.move(100, 500); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000);
+  await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000);
   near((await cam(page)).yaw, -90, 'taps 600 ms apart do not turn back');
-  await page.mouse.move(100, 500); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(300);
-  await page.mouse.move(104, 503); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000);
+  await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(300);
+  await page.mouse.move(304, 203); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000);
   const back = await cam(page);
   near(back.yaw, 0, 'two taps within 500 ms turn back'); assert.equal(back.dir, 0); assert.equal(back.zoom, zoom, 'the zoom stays');
 };
@@ -572,6 +573,7 @@ const MUTANTS = {
   anyConsole: [mutate(EXPLORE, "picture?.parentElement !== win", '!picture'), others],
   anyTarget: [mutate(EXPLORE, ' || picture?.parentElement !== win) return;', ') return;'), others],
   windowTurns: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (pincher !== null ||'), windowStays],
+  stickPressNoPinch: [mutate(EXPLORE, 'looker = press.id; lookX = press.x; lookY = press.y; turning = false; press = tapper = null;', ''), keysAndTurn], // 12/08 explore touch
   exploreOnly: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (!screen() || !shown || pincher !== null ||'), watching],
   fsClassWrong: [mutate(EXPLORE, "classList.contains('odin-fs')", "classList.contains('odin-explore-lock')"), watching],
   moveAfterExit: [mutate(EXPLORE, 'if (!screen()) { lookEnd(false); return; }', ''), exitReset],
