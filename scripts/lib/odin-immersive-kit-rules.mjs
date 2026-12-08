@@ -50,8 +50,10 @@ export const KIT_RULES = [
         comps.push(w.d().hop);
         const id = w.next++; w.mobs.set(id, { position: [w.hero.position[0] + 1, w.hero.position[1] + 2, 0] });
         w.run(300); w.hit(1, id); w.run(500); w.kill(id); w.run(400);
+        if (kit === 'melee') comps.push(w.d().hop); // R21: the one its kill drew
       }
       assert.deepEqual(sorted(new Set(comps)), sorted(own), `${kit}: its own, every one: ${comps.join(' ')}`);
+      if (kit === 'melee') continue; // R21: a blade's kill draws its next composition (MELEE; its own rule below), so its landings are not runs of 3
       for (let i = 1; i < comps.length; i++) { // R20: one composition for 3 landings, then the next, never the same twice running
         if (i % HOLD_HOPS) assert.equal(comps[i], comps[i - 1], `${kit}: held for 3 landings: ${comps.join(' ')}`);
         else assert.notEqual(comps[i], comps[i - 1], `${kit}: twice running`);

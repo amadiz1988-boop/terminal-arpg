@@ -143,7 +143,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       row({ icon: itemIconPath(501), title: 'HP 低於時喝藥水', sub: '背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', LIMITS.potionHp, '%') }),
       row({ sym: '⇅', title: '藥水使用順序', below: seg('combat.potionOrder', [['cheap', '先喝便宜的'], ['strong', '先喝回復多的']]) }),
       group('找怪'),
-      row({ icon: itemIconPath(601), title: '用蒼蠅翅膀找怪', sub: '附近沒有怪物時瞬移', ctl: sw('combat.flySearch') }),
+      row({ icon: itemIconPath(601), title: '用蒼蠅翅膀找怪', sub: '附近走一段仍沒怪物才瞬移', ctl: sw('combat.flySearch') }),
       ...(safety() ? [
         group('脫離與保護'),
         row({ icon: itemIconPath(602), title: 'HP 危急時用蝴蝶翅膀', sub: '回世界樹補給後自動返回', ctl: sw('combat.butterfly.on'),
