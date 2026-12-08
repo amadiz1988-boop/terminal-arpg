@@ -194,7 +194,7 @@ export function jobChangeSurface(snapshot, session) {
   scene.render = (state, detail) => {
     if (!alive) return; scene.dataset.state = state;
     if (state === 'CONFIRMED') {
-      if (!done && detail.freshTransition) film.shock();
+      if (!done && detail.freshTransition) { film.shock(); globalThis.glassMotion?.flood('轉職成功！'); } // G8L-211 glass motion 19
       done = true; success = detail.receipt;
       showStats(success.resultingJobId, detail.live?.lv?.[0] ?? success.baseLevelAfter, detail.live?.lv?.[1] ?? success.jobLevelAfter);
       body.replaceChildren(create('p', 'job-change-success', `轉職成功：${jobName(detail.receipt.resultingJobId)}`)); footer.hidden = true;
