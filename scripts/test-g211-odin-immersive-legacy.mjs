@@ -217,7 +217,7 @@ const formalCamera = async page => {
   c = await cam(page);
   assert.deepEqual([c.d.wings, c.d.forced - before.forced >= 1, c.d.foe], [1, true, null], 'a teleport: told as one, a world cut, the fight forgotten');
   assert.ok(Math.hypot(c.x - 60, c.y - 240) < 30, `the camera is at the new place at once: ${c.x}, ${c.y}`);
-  await page.clock.runFor(3000);
+  await page.clock.runFor(12000); // long enough for a shot that moves on its own (the 巡迴弧: one arc is now 4 s whole, so it comes round less often than every 3 s)
   const worst = await page.evaluate(() => window.worst);
   assert.ok(worst.yaw <= 24.6 && worst.pitch <= 24.6, `what Legacy drew never turned faster than 24 deg/s between cuts: ${JSON.stringify(worst)}`);
   assert.ok(worst.yaw > 1, `and it did move: ${JSON.stringify(worst)}`);
