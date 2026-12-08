@@ -69,14 +69,16 @@ export function cloudMean(table, amount = GFX.cloud) {
 export function trackGlState(gl) {
   const s = { fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), program: gl.getParameter(gl.CURRENT_PROGRAM), buffer: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
     viewport: [...(gl.getParameter(gl.VIEWPORT) ?? [0, 0, 0, 0])], blend: [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)), depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) ?? true };
-  const wrap = (name, make) => { gl[name] = make(gl[name].bind(gl)); }; // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）
-  wrap('bindFramebuffer', f => (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; f(t, fb); });
-  wrap('useProgram', f => p => { s.program = p; f(p); });
-  wrap('bindBuffer', f => (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; f(t, b); });
-  wrap('viewport', f => (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; f(x, y, w, h); });
-  wrap('blendFunc', f => (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; f(a, b); });
-  wrap('blendFuncSeparate', f => (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; f(a, b, c, d); });
-  wrap('depthMask', f => m => { s.depthMask = m; f(m); });
+  // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）
+  const bindFramebuffer = gl.bindFramebuffer.bind(gl), useProgram = gl.useProgram.bind(gl), bindBuffer = gl.bindBuffer.bind(gl), viewport = gl.viewport.bind(gl);
+  const blendFunc = gl.blendFunc.bind(gl), blendFuncSeparate = gl.blendFuncSeparate.bind(gl), depthMask = gl.depthMask.bind(gl);
+  gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; bindFramebuffer(t, fb); };
+  gl.useProgram = p => { s.program = p; useProgram(p); };
+  gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; bindBuffer(t, b); };
+  gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; viewport(x, y, w, h); };
+  gl.blendFunc = (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; blendFunc(a, b); };
+  gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; blendFuncSeparate(a, b, c, d); };
+  gl.depthMask = m => { s.depthMask = m; depthMask(m); };
   return s;
 }
 
@@ -87,7 +89,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const programs = {}, loc = new Map(), table = noiseTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
-  const sent = new Map(), put = (p, name, fn, ...v) => { const k = v.join(); let m = sent.get(p); if (!m) sent.set(p, m = new Map()); if (m.get(name) !== k) { m.set(name, k); gl[fn](uni(p, name), ...v); } };
+  const sent = new Map(), put = (p, name, fn, ...v) => { const k = v.join(); let m = sent.get(p); if (!m) sent.set(p, m = new Map()); if (m.get(name) !== k) { m.set(name, k); fn.call(gl, uni(p, name), ...v); } }; // fn：gl.uniform1f 這類
   // 1) 著色器注入：Legacy 編譯這三支時換成注入版（第一次載圖前就要裝好：Ground／Models 只編一次）
   const create = WebGL.createShaderProgram;
   WebGL.createShaderProgram = function (g, vs, fs) {
@@ -159,10 +161,10 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   function lightUniforms(p) {
     const has = Boolean(state.bake && bake), col = has ? bakeColors(bake.entry, light, comp) : { sun: [0, 0, 0], sky: [0, 0, 0] };
-    put(p, 'uG211On', 'uniform1f', state.bake || state.cloud ? 1 : 0); put(p, 'uG211HasBake', 'uniform1f', has ? 1 : 0);
-    put(p, 'uG211Rect', 'uniform4f', ...(has ? bake.entry.rect : [0, 0, 1, 1])); put(p, 'uG211Cloud', 'uniform4f', state.cloud ? GFX.cloud : 0, GFX.cloudScale, ...cloudOffset);
-    put(p, 'uG211Comp', 'uniform1f', state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', 'uniform3f', ...col.sun); put(p, 'uG211Sky', 'uniform3f', ...col.sky);
-    put(p, 'uG211Bake', 'uniform1i', 3); put(p, 'uG211Noise', 'uniform1i', 4);
+    put(p, 'uG211On', gl.uniform1f, state.bake || state.cloud ? 1 : 0); put(p, 'uG211HasBake', gl.uniform1f, has ? 1 : 0);
+    put(p, 'uG211Rect', gl.uniform4f, ...(has ? bake.entry.rect : [0, 0, 1, 1])); put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? GFX.cloud : 0, GFX.cloudScale, ...cloudOffset);
+    put(p, 'uG211Comp', gl.uniform1f, state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', gl.uniform3f, ...col.sun); put(p, 'uG211Sky', gl.uniform3f, ...col.sky);
+    put(p, 'uG211Bake', gl.uniform1i, 3); put(p, 'uG211Noise', gl.uniform1i, 4);
   }
   // 單元 3／4 Legacy 沒用（它用 0～2 與精靈圖集 5～7，SpriteAtlas.js:32-34）：綁一次留著，換貼圖才重綁（刪掉的貼圖 GL 會自己解綁）
   let boundBake;
@@ -183,12 +185,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     light = L; cloudOffset = [GFX.wind[0] * t / 1000 % 1, GFX.wind[1] * t / 1000 % 1];
     Entity.prototype.hideShadow = state.newShadow ? true : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = glState.program;
-    if (programs.ground) { gl.useProgram(programs.ground); lightUniforms(programs.ground); put(programs.ground, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0); }
-    if (programs.models && sent.get(programs.models)?.get('uG211Grade') !== String(state.grade ? GFX.grade : 0)) { gl.useProgram(programs.models); put(programs.models, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0); }
+    if (programs.ground) { gl.useProgram(programs.ground); lightUniforms(programs.ground); put(programs.ground, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); }
+    if (programs.models && sent.get(programs.models)?.get('uG211Grade') !== String(state.grade ? GFX.grade : 0)) { gl.useProgram(programs.models); put(programs.models, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); }
     if (programs.sprite) {
       const p = programs.sprite, m = modelView, v = [m[0] * L[0] + m[4] * L[1] + m[8] * L[2], m[1] * L[0] + m[5] * L[1] + m[9] * L[2]], n = Math.hypot(...v) || 1;
-      gl.useProgram(p); put(p, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0);
-      put(p, 'uG211Rim', 'uniform4f', v[0] / n, v[1] / n, state.light ? GFX.rim : 0, state.light ? GFX.side : 0); put(p, 'uG211RimColor', 'uniform3f', ...GFX.rimColor);
+      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0);
+      put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim : 0, state.light ? GFX.side : 0); put(p, 'uG211RimColor', gl.uniform3f, ...GFX.rimColor);
     }
     gl.useProgram(prev);
   }
