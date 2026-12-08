@@ -261,6 +261,7 @@ const browserFiles = [
   "game-background.css",
   "game-background.js",
   "game-glass.css",
+  "glass-motion.css",
   "heimdall-media.mjs",
   "http-read.mjs",
   "hunt-settings-model.mjs",
