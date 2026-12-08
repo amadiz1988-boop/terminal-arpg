@@ -41,6 +41,7 @@ import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive, eyeProjection } from './odin-immersive.mjs';
 import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
+import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強（設定「畫面增強」）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -113,7 +114,7 @@ function follow(owner, guardian, state) {
 export function spawnGuardian(owner, look) {
   const guardian = new Entity();
   guardian.set({ objecttype: Entity.TYPE_PC, GID: `${owner.GID}_GUARDIAN`, ...look, PosDir: [owner.position[0], owner.position[1], 4], // dir 4 faces the camera, as the roster previews do
-    speed: Math.max(owner.walk.speed - 50, 1), name: '', hp: -1, maxhp: -1, hideShadow: false });
+    speed: Math.max(owner.walk.speed - 50, 1), name: '', hp: -1, maxhp: -1 }); // its shadow: Legacy's switch as every entity's (Entity.hideShadow, odin-gfx.mjs)
   guardian.xSize = guardian.ySize = GUARDIAN_SIZE;
   unpickable(guardian);
   EntityManager.add(guardian);
@@ -277,7 +278,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let booted = false, loadFailed = null;
+let booted = false, loadFailed = null, gfx = null, gfxOn = () => true; // gfxOn: the page's 畫面增強 setting (createRblStage enhance)
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -362,6 +363,7 @@ function boot(aliases) {
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
   Renderer.init();
+  gfx = installStageGfx(Renderer.gl, () => gfxOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -398,7 +400,8 @@ function boot(aliases) {
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS); g8l_hub is a copy of splendide (G8L-211 hub-splendide), same size and cells.
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153,
 // MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
-export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null }) {
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, enhance = null }) {
+  if (enhance) gfxOn = enhance;
   missing.report = diagnose;
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
@@ -787,7 +790,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       if (!on && Camera.target) Camera.init();
     },
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), ...cinema.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), ...cinema.diagnostics(), gfx: gfx?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }
