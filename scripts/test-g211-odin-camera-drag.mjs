@@ -41,8 +41,8 @@ try {
   const { default: Session } = await import(V + 'Engine/SessionStorage.js');
   const { mat2, vec2 } = await import(V + 'Utils/gl-matrix.js');
   const { default: PathFinding } = await import(V + 'Utils/PathFinding.js');
-  const idle = Mouse.screen;
   const stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
+  const idle = Mouse.screen; // R18: the stage's own idle point (odin-rbl-stage.mjs idleScreen), the one a finger let go gives back
   stage.canvas.className = 'odin-eye-layer';
   Object.assign(stage.canvas.style, { position: 'absolute', left: '0px', top: '0px', width: '${PW}px', height: '${PH}px', pointerEvents: 'none' });
   document.getElementById('win').append(stage.canvas);
@@ -169,7 +169,7 @@ const turns = async page => {
   assert.deepEqual(after.canvas, before.canvas, 'canvas size, panel size and vFov stay the eye\'s');
   assert.deepEqual(after.proj, before.proj, 'projection stays the eye\'s');
   assert.equal(after.pitch, before.pitch); assert.equal(after.zoom, before.zoom);
-  assert.equal(after.active, false); assert.equal(after.idle, true, 'Mouse.screen is the shell again'); assert.equal(after.intersect, true, 'Mouse.intersect back');
+  assert.equal(after.active, false); assert.equal(after.idle, true, 'Mouse.screen is the idle point again'); assert.equal(after.intersect, true, 'Mouse.intersect back');
   assert.deepEqual(await moves(page), [], 'a turn alone sends nothing');
   const dirs = await page.evaluate(() => window.minimapDirs.slice(-3));
   assert.ok(dirs.length > 0 && dirs.every(d => d === after.entityDir), `the minimap arrow is the hero's own direction, not the camera's (MiniMapCommon.js:542): ${dirs}`);
