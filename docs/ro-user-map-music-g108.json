@@ -112,5 +112,5 @@
     ]
   },
   "talesWeaverPolicySource": "G8L-211 tw-bgm 使用者 2026-12-08：世界樹第一首 01（登入畫面 login_bgm）、第二首 04（0002），其後接原五首循環；世界樹沉浸模式 01/04/10（0011）；狩獵沉浸模式 地圖原曲→08（0180）→09（0087）循環",
-  "talesWeaverRelease": "amadiz1988-boop/ghost-island-assets release talesweaver-bgm-20261208（5 首 mp3＋LICENSE-TalesWeaver-BGM.md＋SHA256SUMS；私有 repo）"
+  "talesWeaverRelease": "amadiz1988-boop/ghost-island-assets release talesweaver-bgm-20261208-r2（5 首內容雜湊檔名 mp3＋LICENSE-TalesWeaver-BGM.md＋SHA256SUMS；私有 repo）"
 }
