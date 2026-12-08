@@ -29,6 +29,7 @@ import {decodedClientPath} from './dashboard/static-content.mjs';
 import {serveAppearanceStatic} from './dashboard/appearance-static.mjs';
 import {createGuildEmblemStatic} from './dashboard/guild-emblem-http.mjs';
 import {createRblClientStatic} from './dashboard/rbl-client-static.mjs';
+import {createAssetVersions, pinImmutable} from './dashboard/asset-versions.mjs';
 import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
@@ -333,6 +334,11 @@ const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
 const serveRblClient = createRblClientStatic({ publicRoot, itemIcons: getItemIconFiles }); // Legacy FileManager.js:246-300
+// G8L-211 asset-cache: the asset version table asset-sw.js reads (rbl tree from its index; other client media hashed once in the background).
+const assetVersions = createAssetVersions({ rblIndex: serveRblClient.index, roots: [
+  { dir: join(publicRoot, 'ro', 'client'), prefix: '/ro/client/', skip: name => name === 'rbl' || name === 'appearance' },
+  { dir: join(webRoot, 'assets'), prefix: '/assets/' }] });
+void assetVersions.scan().catch(error => console.warn('ASSET_VERSIONS_SCAN_FAILED ' + String(error?.message).slice(0, 160)));
 const serveGuildEmblem = createGuildEmblemStatic({ sql }); // G8L-211: Legacy Guild.js:171-333 requestGuildEmblem (odin-rbl-env/Guild.js)
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
 const standardFarmMapRegistryPath = join(
@@ -8534,7 +8540,10 @@ async function handleDashboardRequest(request, response) {
     response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (!url.pathname.startsWith('/api/')) {
       // Appearance namespace is routed before serveFile (null = not ours; false = reserved but absent -> 404, never falls through).
-      const appearance = (await serveAppearanceStatic(url.pathname, publicRoot, response, request, securityHeaders)) ?? (await serveRblClient(url.pathname, response, request, securityHeaders)) ?? (await serveGuildEmblem(url.pathname, response, request, securityHeaders)) ?? (await servePrecompressedStatic(url.pathname, publicRoot, response, request, securityHeaders));
+      // G8L-211 asset-cache: a ?v= that is this file's current version makes whichever route answers it a year's immutable answer.
+      const assetVersion = url.searchParams.get('v');
+      if (assetVersion && await assetVersions.verify(url.pathname, assetVersion)) pinImmutable(response, assetVersion);
+      const appearance = (await assetVersions.serve(url.pathname, response, request, securityHeaders)) ?? (await serveAppearanceStatic(url.pathname, publicRoot, response, request, securityHeaders)) ?? (await serveRblClient(url.pathname, response, request, securityHeaders)) ?? (await serveGuildEmblem(url.pathname, response, request, securityHeaders)) ?? (await servePrecompressedStatic(url.pathname, publicRoot, response, request, securityHeaders));
       if (appearance !== null ? appearance : await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
     }

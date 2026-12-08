@@ -783,6 +783,13 @@
           <div class="titlebar"><span>背景設定</span><span>此裝置</span></div>
           <div class="game-background-settings" aria-label="遊戲背景"></div>
         </div>
+        <div class="window" data-subtab-group="interface" hidden>
+          <div class="titlebar"><span>遊戲快取</span><span>此裝置</span></div>
+          <div class="asset-cache-settings">
+            <small id="assetCacheStatus" aria-live="polite">目前占用：—</small>
+            <button id="assetCacheClear" class="official-skin-button official-cancel" type="button">清除遊戲快取</button>
+          </div>
+        </div>
         <div class="window" data-subtab-group="server" hidden>
           <div class="titlebar">
             <span>伺服器狀態</span><span id="onlinePlayers">0 人在線</span>
@@ -1445,6 +1452,7 @@
     <script type="module" src="/hunt-settings.js"></script>
     <script src="/ui-icons.js" defer></script>
     <script type="module" src="/lobby-stage.mjs"></script>
+    <script type="module" src="/asset-cache.mjs"></script>
     <script type="module" src="/opening-preload.mjs"></script>
     <script type="module" src="/side-rail.mjs"></script>
     <script src="/panel-subtabs.js" defer></script>

@@ -717,6 +717,7 @@
     "scripts/test-g211-odin-stick-feel.mjs",
     "scripts/test-g211-odin-teleport-fade.mjs",
     "scripts/test-g211-opening-preload.mjs",
+    "scripts/test-g211-asset-cache.mjs",
     "scripts/test-g211-p4-quest-web-close.mjs",
     "scripts/test-g211-position-single-source-mutations.mjs",
     "scripts/test-g211-qa-g1w-mutations.mjs",

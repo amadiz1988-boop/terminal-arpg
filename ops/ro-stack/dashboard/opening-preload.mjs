@@ -54,9 +54,10 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 // now(): true while the logo plays, so the run starts at once; otherwise it waits for an idle moment.
 // loaded(): settles once the document's own files are in (window load): the page's start is never made to share the line with this.
 // busy(): Legacy is loading a map (its requests are under way): no file is started meanwhile.
+// cached(url): G8L-211 asset-cache: the file is already in the page's own store (asset-sw.js, asked through asset-cache.mjs roAssetCached): skipped, no request and no revalidation (also no HEAD).
 // R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it at most this long, then goes as before.
 export const HOLD_CAP_MS = 15_000;
-export function createOpeningPreload({ busy = () => false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
+export function createOpeningPreload({ busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
@@ -84,7 +85,8 @@ export function createOpeningPreload({ busy = () => false, fetch = globalThis.fe
     const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone;
     try {
       await loaded();
-      const listed = await list({ map, lobby: withLobby ? undefined : null, fetch }), items = listed.filter(item => !fetched.has(item.url));
+      const listed = await list({ map, lobby: withLobby ? undefined : null, fetch }), unseen = listed.filter(item => !fetched.has(item.url));
+      const stored = await Promise.all(unseen.map(item => cached(item.url))), items = unseen.filter((item, at) => !stored[at]);
       // A size the list does not carry is the server's own (HEAD Content-Length; these files are served as they are stored).
       await Promise.all(items.filter(item => item.bytes === null).map(async item => {
         try { const response = await fetch(item.url, { method: 'HEAD', priority: 'low', signal }); item.bytes = response.ok ? Number(response.headers.get('content-length')) || -1 : -1; } catch { item.bytes = -1; }
