@@ -364,12 +364,29 @@ function mapMusicSource(context) {
 // G8L-211 hub-bgm: the user's own lists (South Gate 10/04, World Tree 10/09; docs/ro-user-map-music-g108.json playlists), played in order and around again,
 // from the first track on each arrival or character (as before #632). null is the map's own track above. The keys are Native's map names (lastState.derived.map,
 // character.map, the eye's base frame): the World Tree is g8l_hub (Legacy reads splendide's files under that name). The eye leaves these maps to the lobby.
+// G8L-211 tw-bgm (12/08 user; TalesWeaver music licensed 12/06): the World Tree opens with TalesWeaver's login theme (01), then 0002 (04), then the five.
 const userMapPlaylists = Object.freeze({
   prt_fild08: Object.freeze(['/ro/client/bgm/g108-one-step-closer.mp3', null]),
-  g8l_hub: Object.freeze(['/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3', '/ro/client/bgm/g121-homura.mp3',
-    '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3', '/ro/client/bgm/g121-beautiful.mp3']),
+  g8l_hub: Object.freeze(['/ro/client/bgm/tw-login_bgm.42813e54e4bff988.mp3', '/ro/client/bgm/tw-0002.ab78b80d81946e9c.mp3', '/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3',
+    '/ro/client/bgm/g121-homura.mp3', '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3', '/ro/client/bgm/g121-beautiful.mp3']),
 });
-const userMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ? userMapPlaylists[context].map(source => source ?? mapMusicSource(context)) : null);
+// tw-bgm 沉浸模式 (odin-fullscreen.mjs immersive): on the World Tree TalesWeaver's 01, 04, 10; on any other map the map's own music as above, then 08, 09, around.
+const IMMERSIVE_WORLD_TREE = Object.freeze(['/ro/client/bgm/tw-login_bgm.42813e54e4bff988.mp3', '/ro/client/bgm/tw-0002.ab78b80d81946e9c.mp3', '/ro/client/bgm/tw-0011.48f7f665091afe33.mp3']);
+const IMMERSIVE_HUNT_ADDED = Object.freeze(['/ro/client/bgm/tw-0180.03ebe01a626d8f9d.mp3', '/ro/client/bgm/tw-0087.fdbf149a027b24a7.mp3']);
+let musicImmersive = false;
+const ownMapPlaylist = context => (Object.hasOwn(userMapPlaylists, context) ? userMapPlaylists[context].map(source => source ?? mapMusicSource(context)) : null);
+function userMapPlaylist(context) {
+  if (!musicImmersive || context === 'title') return ownMapPlaylist(context);
+  if (context === 'g8l_hub') return [...IMMERSIVE_WORLD_TREE];
+  return [...(ownMapPlaylist(context) ?? [mapMusicSource(context)]).filter(source => source !== null), ...IMMERSIVE_HUNT_ADDED];
+}
+// 沉浸模式 on / off: the eye's Legacy BGM gives the map to the lobby's list (lobbyOwns) or takes it back (BGM.js:156-163 kept its place), and the list starts from its first track.
+function setMusicImmersive(on) {
+  if (musicImmersive === Boolean(on)) return;
+  musicImmersive = Boolean(on);
+  odinRblStage?.syncVolume?.(); // the stage asks lobbyOwns again (musicPlayback)
+  setMusicContext(musicMapContext());
+}
 let musicPlaylistKey = null, musicPlaylistIndex = 0;
 // G8L-211 bgm-loop: music that cannot be heard is not loaded (BGM.js:111,127 load nothing while Preferences.BGM.play is off).
 function musicAudible() { return Boolean(audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 && masterGain() > 0); }
@@ -3668,7 +3685,7 @@ function setMusicContext(context) {
   if (typeof context !== 'string' || !context) return; // no map is known yet
   if (context !== musicContext) { musicContext = context; musicFailures = 0; musicResting = false; clearTimeout(musicRetryTimer); musicRetryTimer = 0; }
   const bgm = $('#bgm'), playlist = userMapPlaylist(context);
-  const key = playlist && `${lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId}:${context}`;
+  const key = playlist && `${lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId}:${context}:${musicImmersive}`;
   if (key !== musicPlaylistKey) { musicPlaylistKey = key; musicPlaylistIndex = 0; }
   bgm.loop = !playlist;
   bgm.onerror = () => musicFailed();
@@ -5065,7 +5082,7 @@ function loadOdinRblStage() {
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
         track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
         volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm'),
-        lobbyOwns: map => Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists stay the lobby's while the eye is open
+        lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
@@ -5092,7 +5109,8 @@ let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinFul
 function loadOdinExplore() {
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
-    canvas: () => odinRblStage?.canvas ?? null, left: () => odinRblStage?.cameraReset?.(), immersive: on => odinRblStage.immersive(on), sound: pageAudioCopy })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
+    canvas: () => odinRblStage?.canvas ?? null, left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); },
+    immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); }, sound: pageAudioCopy })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,

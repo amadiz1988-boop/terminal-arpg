@@ -7932,22 +7932,33 @@ async function serveFile(pathname, response, request) {
   }
 }
 async function serveMediaRange(target, response, request) {
-  const { size } = await stat(target);
+  const { size, mtimeMs } = await stat(target);
   const audio = target.toLowerCase().endsWith('.mp3');
   const pathname = audio ? (target.startsWith(webRoot) ? target.slice(webRoot.length) : '/' + relative(publicRoot, target)).replaceAll('\\', '/') : '';
   const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;
+  // tw-bgm R2: a client mp3 named by its content (name.<16 hex of sha256>.mp3) is immutable (staticCacheControl) and its name is its ETag, as nginx and
+  // Caddy validate any file by its time: Chromium keeps and resumes a cached media range only under a validator (12/08: no ETag reached play.g8land.com).
+  const named = audio && staticCacheControl(pathname).endsWith('immutable') ? /\.([0-9a-f]{16})\.mp3$/.exec(pathname) : null;
+  const etag = immutable?.etag ?? (named ? `"${named[1]}"` : undefined);
+  const modified = new Date(Math.floor(mtimeMs / 1000) * 1000);
   const headers = {
     'content-type': mime[target.toLowerCase().endsWith('.mp3') ? '.mp3' : '.mp4'],
     'accept-ranges': 'bytes',
     'cache-control': audio ? staticCacheControl(pathname) : 'public, max-age=86400',
+    'last-modified': modified.toUTCString(),
     ...securityHeaders,
     ...immutable,
+    ...(etag ? { etag } : {}),
   };
   delete headers['content-length'];
-  if (immutable && etagMatches(request?.headers?.['if-none-match'], immutable.etag)) {
+  // RFC 9110 13.2.2: If-None-Match first, If-Modified-Since only without it; either beats Range.
+  const notModified = request?.headers?.['if-none-match'] ? etag && etagMatches(request.headers['if-none-match'], etag)
+    : Date.parse(request?.headers?.['if-modified-since'] ?? '') >= modified.getTime();
+  if (notModified) {
     response.writeHead(304, headers); response.end(); return true;
   }
-  const rangeAllowed = !immutable || !request?.headers?.['if-range'] || request.headers['if-range'] === immutable.etag;
+  const ifRange = request?.headers?.['if-range'];
+  const rangeAllowed = !ifRange || (etag ? ifRange === etag : Date.parse(ifRange) === modified.getTime());
   const match = request?.method === 'HEAD' ? null : /^bytes=(\d*)-(\d*)$/.exec(String(rangeAllowed ? request?.headers?.range ?? '' : '').trim());
   let start = 0, end = size - 1;
   if (!match || (!match[1] && !match[2])) {
