@@ -102,3 +102,49 @@ void test('odin-dof 包 2: switching on draws the blur, the depth path and the t
   dof.set(false); dof.set(true); dof.aim({ mode: 0, strength: 0.8 });
   assert.deepEqual([frame(), frame()].map(f => f.strength), [0, 0], 'warming draws at strength 0 whatever strength is wanted without a look');
 });
+
+// R19 (使用者 12/08「沉浸模式上面的中文字、連殺那些中文字都拿掉」): the overlay draws no text at all — every mark it has (each gun's shot, a
+// critical, a kill, an execution's kill with its streak, the bars and their slam, the duel's split and its burst, the impact frame, the warm-up)
+// is driven through frames of a fake clock, and the 2D contexts it makes record every call: no fillText / strokeText / measureText, no font set,
+// no font loaded (FontFace, document.fonts), no element but canvases. The stage and the director write no text node either.
+void test('odin-film R19: no text drawn, no font loaded, nothing but canvases made, whatever the overlay shows', async () => {
+  const { createFilm, GUNS } = await import('../ops/ro-stack/dashboard/odin-film.mjs');
+  const texty = [], made = [], drawn = new Set();
+  const context = () => new Proxy({}, {
+    get: (_, k) => (...args) => { if (/text/i.test(String(k))) texty.push(String(k)); if (/^(fill|stroke|fillRect|drawImage)$/.test(String(k))) drawn.add(String(k)); return { addColorStop() {} }; },
+    set: (_, k) => { if (k === 'font') texty.push('font'); return true; },
+  });
+  const canvas = () => ({ style: {}, width: 0, height: 0, hidden: false, getContext: () => context(), remove() {} });
+  const fonts = { add: () => texty.push('document.fonts.add') };
+  const doc = { createElement: tag => { made.push(tag); return canvas(); }, fonts, baseURI: 'https://example.test/' };
+  const savedFace = globalThis.FontFace;
+  globalThis.FontFace = function FontFace() { texty.push('FontFace'); this.load = () => Promise.resolve(); };
+  try {
+    let t = 0;
+    const source = { ...canvas(), width: 390, height: 844, parentNode: null, nextSibling: null };
+    const film = createFilm({ source, doc, now: () => t });
+    const run = ms => { for (const end = t + ms; t < end; t += 16) film.frame(); };
+    film.set(true); film.warm(); run(100);
+    assert.deepEqual(texty, [], 'switched on and warmed: no glyph rasterised, no font asked for');
+    for (const gun of Object.keys(GUNS)) { film.shot(gun, [120, 640], [260, 300], 1, 0); run(50); }
+    assert.deepEqual(texty, [], 'a plain shot of each gun: no sound word');
+    for (const gun of Object.keys(GUNS)) for (let combo = 0; combo <= 12; combo += 4) { film.shot(gun, [120, 640], [260, 300], 3, combo); run(50); }
+    film.hit('crit', [260, 300], { combo: 8 }); run(200);
+    film.hit('kill', [260, 300], { combo: 12, lines: true }); run(200);
+    film.bars('para'); run(150); film.shut(1); run(80); film.shut(0); run(150);
+    film.snap(0, false, { at: [200, 300], tall: 80 }); run(20); film.snap(1, true, { at: [200, 560], tall: 120 }); run(400);
+    film.hit('kill', [260, 300], { combo: 12, big: true, streak: 0.6, flash: false }); film.impact(2); film.splitEnd(true); film.barsOut(); run(1500);
+    film.bars('iris'); film.snap(0, false, null); film.snap(1, true, null); run(300); film.splitEnd(false); film.abort(); run(600);
+    assert.deepEqual([...drawn].sort((a, b) => a.localeCompare(b)), ['drawImage', 'fill', 'fillRect', 'stroke'], 'the overlay did draw its marks');
+    assert.deepEqual(film.diagnostics().log.map(([, what]) => what.split(' ')[0]).filter((w, i, a) => a.indexOf(w) === i).sort((a, b) => a.localeCompare(b)), ['abort', 'bars', 'crit', 'impact', 'kill', 'split'], 'every kind of mark');
+    assert.deepEqual(texty, [], 'no text, no font');
+    assert.deepEqual([...new Set(made)], ['canvas'], 'canvases only');
+  } finally { globalThis.FontFace = savedFace; }
+  const { readFile } = await import('node:fs/promises');
+  for (const file of ['odin-film.mjs', 'odin-cinema-stage.mjs', 'odin-immersive.mjs']) {
+    const src = await readFile(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
+    // comments may speak of what was removed; showProbe is the ?odinPerf measuring card (a developer's URL flag, never on a player's screen)
+    const code = src.split('\n').map(line => line.replace(/\/\/.*$/, '')).join('\n').replace(/\n {2}function showProbe\(r\) \{[\s\S]*?\n {2}\}\n/, '\n');
+    assert.doesNotMatch(code, /fillText|strokeText|FontFace|\.font\s*=|textContent|innerText|innerHTML|createTextNode|\.woff2/, `${file}: no text, no font`);
+  }
+});

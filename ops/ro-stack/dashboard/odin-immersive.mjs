@@ -91,7 +91,7 @@ export const COMBO_MODE = Object.freeze({
   settleMs: 1000, // a hop's first target within this of landing sets the hop's bearing (a re-aim that is part of the landing's own cut)
   landQuietMs: 250, execMaxMs: 1900, execTailMs: 560, execBeatMs: 500, // an execution: not in a landing's first 250 ms; at most 1.9 s; its inner beats >= 0.5 s
   predictMs: 1200, predictMin: 3, predictKeep: 10, // predicted to die inside it: median first shot -> kill of the last (<= 10, >= 3) of its kind
-  gaps: Object.freeze({ low: 12000, mid: 7000, high: 4000 }), hpLow: 0.3, chainMs: 1500, countFrom: 5,
+  gaps: Object.freeze({ low: 12000, mid: 7000, high: 4000 }), hpLow: 0.3, chainMs: 1500,
 });
 // The hop's compositions (§3.3), around the line hero -> first target laid up the screen: off degrees, height, zoom, lean of the look point.
 export const HOPS = Object.freeze([
@@ -171,7 +171,7 @@ function damp(state, key, goal, max, dt) {
 // aspect(): the panel's width / height. reduced(): prefers-reduced-motion. indoor(): Legacy's DB.isIndoor of the map. kit(): melee | bow | gun |
 // magic (the hero's weapon). mobNear(x, y, cells): the nearest monster's id within cells of the client cell (x, y), or null. random(): the style draw.
 // 包 1: classOf(id): a monster's class (the prediction is per class). fx(kind, data): the overlay (odin-film.mjs through the stage): shot / kill /
-// crit / count / bars / barsOut / shut / hold / snap / splitEnd / abort. density(): low | mid | high (how often an execution may come). hpLow():
+// crit / bars / barsOut / shut / hold / snap / splitEnd / abort. density(): low | mid | high (how often an execution may come). hpLow():
 // the hero is under COMBO_MODE.hpLow of its HP. boss(cls): a boss / MVP class (its kill always gets an execution). hide(id, on): hide an entity
 // for one still (Legacy's own hideEntity, Renderer/Entity/EntityRender.js:336, as its first person hides the hero, Camera.js:444).
 export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0.46, reduced = () => false, indoor = () => false, kit = () => 'melee', mobNear = () => null, random = Math.random,
@@ -469,7 +469,6 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   function heroKill(id, tick) {
     learnKill(id, tick);
     chain = { n: tick - chain.at <= COMBO_MODE.chainMs ? chain.n + 1 : 1, at: tick };
-    if (chain.n >= COMBO_MODE.countFrom) fx('count', { n: chain.n });
     const n = chain.n, d = density(), big = exec?.foe === id;
     if (big) { exec.killed = tick; if (EXEC_LOOK[exec.kind].punch && !reduced()) punch = { at: tick, amp: COMBO_MODE.execPunch, ms: COMBO_MODE.execPunchMs }; }
     else if (fast && !reduced()) punch = { at: tick, amp: COMBO_MODE.punch, ms: COMBO_MODE.punchMs };

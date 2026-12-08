@@ -238,7 +238,7 @@ const MUTANTS = [
   ['kill: mid lines on the 1st only', "(d === 'mid' && (n === 1 || n % 3 === 0))", "(d === 'mid' && n === 1)"],
   ['kill: mid lines never on the 1st', "(d === 'mid' && (n === 1 || n % 3 === 0))", "(d === 'mid' && n % 3 === 0)"],
   ['chain: never broken', 'n: tick - chain.at <= COMBO_MODE.chainMs ? chain.n + 1 : 1', 'n: chain.n + 1'],
-  ['chain: counted from 1', 'if (chain.n >= COMBO_MODE.countFrom) fx(', 'if (chain.n >= 1) fx('],
+  ['R19: the run count is shown again', 'const n = chain.n, d = density()', "fx('count', { n: chain.n }); const n = chain.n, d = density()"],
   // 包 2: every kit its own (odin-immersive-kit-rules.mjs)
   ['kit: an unknown kit is not a blade', "(Object.hasOwn(KIT_EXECUTIONS, kit()) ? kit() : 'melee')", "kit()"],
   ['kit: one bag for every kit', 'bags[`${name}.${kitNow()}`]', 'bags[name]'],

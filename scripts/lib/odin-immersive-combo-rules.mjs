@@ -294,19 +294,19 @@ export const COMBO_RULES = [
     }
     assert.ok(end - kill >= 560 && end - kill <= 560 + FRAME * 3, `ended ${end - kill} ms after the kill`);
   }],
-  ['連殺 beats: the kill\'s speed lines by density (high every one, mid the 1st and every 3rd of a chain, low none); the chain counted from 5', mod => {
+  ['連殺 beats: the kill\'s speed lines by density (high every one, mid the 1st and every 3rd of a chain, low none); R19: no count is shown', mod => {
     for (const [density, want] of [['high', [1, 1, 1, 1, 1, 1, 1]], ['mid', [1, 0, 1, 0, 0, 1, 0]], ['low', [0, 0, 0, 0, 0, 0, 0]]]) {
       const w = combo(mod, { density, cls: 0 });
       for (let i = 0; i < 3; i++) w.teleport(200 + i * 10, 100);
       w.start(); w.run(500);
       for (let i = 0; i < 7; i++) { const id = w.next++; w.mobs.set(id, { position: [w.hero.position[0] + 2, w.hero.position[1] + 5, 0] }); w.hit(1, id); w.run(500); w.kill(id); w.run(800); }
       assert.deepEqual(w.fx.filter(f => f.kind === 'kill').map(f => (f.data.lines ? 1 : 0)), want, density);
-      assert.deepEqual(w.fx.filter(f => f.kind === 'count').map(f => f.data.n), [5, 6, 7], `${String(density)}: the count`);
+      assert.deepEqual(w.fx.filter(f => f.kind === 'count'), [], `${String(density)}: no run count on the screen (R19)`);
       const kills = w.fx.filter(f => f.kind === 'kill').length;
       w.mobs.set(77, { position: [w.hero.position[0] + 1, w.hero.position[1], 0] }); w.kill(77);
       assert.equal(w.fx.filter(f => f.kind === 'kill').length, kills, 'a death the hero did not shoot is no kill');
       w.run(1600); const id = w.next++; w.mobs.set(id, { position: [w.hero.position[0] + 2, w.hero.position[1] + 5, 0] }); w.hit(1, id); w.run(200); w.kill(id);
-      assert.deepEqual(w.fx.filter(f => f.kind === 'count').length, 3, 'a chain broken by 1.5 s starts again');
+      assert.deepEqual(w.fx.filter(f => f.kind === 'kill').at(-1).data.lines ? 1 : 0, density === 'low' ? 0 : 1, 'a chain broken by 1.5 s starts again: its 1st kill has the lines (but low)');
     }
   }],
 ];
