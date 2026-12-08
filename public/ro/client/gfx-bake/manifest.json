@@ -15,8 +15,8 @@
  "maps": {
   "g8l_hub": {
    "file": "g8l_hub.png",
-   "sha256": "dd387e939e085f38f832f25baac842ca3397f3e4e05fba7ffc821ca766f09d14",
-   "bytes": 4922669,
+   "sha256": "0f4afb5af5baf1f71953a1e568454bf2fb7258cea8dcf6546762d1227e25cdb3",
+   "bytes": 4907293,
    "res": 2048,
    "rect": [
     0,
@@ -40,8 +40,8 @@
   },
   "prt_fild05": {
    "file": "prt_fild05.png",
-   "sha256": "ef34e220de290f4885f2d2fddc5128ac624b8a9d0c9afbc6647f7fca4f47d4f0",
-   "bytes": 4905464,
+   "sha256": "6efcd22055b6e2beba11c4f155bbce1c4b1e757838924e1bddfbfb5c94f91c7f",
+   "bytes": 4823663,
    "res": 2048,
    "rect": [
     0,
@@ -65,8 +65,8 @@
   },
   "prt_fild08": {
    "file": "prt_fild08.png",
-   "sha256": "588b7b95757adbd73cc22ce2eaf780f3fb1260e536dec3959320a77ce93add8e",
-   "bytes": 4683082,
+   "sha256": "d83b3d8e4465dc1a10f9faf61d674a2b0993db976045c0b381f5fa9e6b59930d",
+   "bytes": 4619273,
    "res": 2048,
    "rect": [
     0,

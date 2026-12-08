@@ -6,6 +6,12 @@ const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold 
 
 // A 的光色（R3 proto/r3/variants.json 的 FULL：暖色太陽、偏藍天空），烘焙腳本用同一組算亮度倍率（scripts/bake-odin-gfx-light.mjs）。
 export const BAKE_LIGHT = Object.freeze({ sun: Object.freeze([1.06, 0.86, 0.58]), sky: Object.freeze([0.38, 0.46, 0.6]) });
+// R5：地面新光照不低於原廠光照圖的這個比例。太陽和天空都被樹冠遮光的地方（烘焙圖 R、G 都近 0，原野 08 約 2.8%、世界樹約 9.7% 的面積）
+// 原本會畫成純黑（R4 原野 08 右下樹冠邊緣的黑洞），原廠那裡並不黑。
+export const BAKE_FLOOR = 0.7;
+// 烘焙檔的網址：執行時載入（odin-gfx.mjs loadBake）和開場／彩虹橋預載（opening-preload.mjs）用同一個，才會命中瀏覽器快取。
+export const BAKE_ROOT = '/ro/client/gfx-bake/';
+export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 
 // 錨點換一次；不是恰好一處就回 null。
 export function replaceOnce(source, anchor, replacement) {
@@ -16,14 +22,14 @@ export function replaceOnce(source, anchor, replacement) {
 }
 const chain = (source, steps) => steps.reduce((s, [a, r]) => (s === null ? null : replaceOnce(s, a, r)), source);
 
-// 淡調色（D）：亮部微暖、暗部微冷、飽和度 +8%、一點 S 曲線；uG211Grade＝0 回原色。
+// 淡調色（D）：亮部微暖、暗部微冷、飽和度 +8%、一點 S 曲線；uG211Grade＝0 回原色。R5：S 曲線 0.15→0.05、亮部暖色 1.04→1.02（世界樹亮沙地 +6.9% 超過 ±5%）。
 const GRADE = [
   'uniform float uG211Grade;',
   'vec3 g211Grade(vec3 c) {',
   '  if (uG211Grade <= 0.0) return c;',
   '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
-  '  vec3 g = mix(vec3(l), c, 1.08) * mix(vec3(0.97, 0.99, 1.04), vec3(1.04, 1.0, 0.95), smoothstep(0.15, 0.85, l));',
-  '  g = mix(g, g * g * (3.0 - 2.0 * g), 0.15);',
+  '  vec3 g = mix(vec3(l), c, 1.08) * mix(vec3(0.97, 0.99, 1.04), vec3(1.02, 1.0, 0.95), smoothstep(0.15, 0.85, l));',
+  '  g = mix(g, g * g * (3.0 - 2.0 * g), 0.05);',
   '  return mix(c, clamp(g, 0.0, 1.0), uG211Grade);',
   '}',
 ].join(NL);
@@ -34,9 +40,7 @@ const LIGHT = [
   'uniform sampler2D uG211Bake; uniform sampler2D uG211Noise;',
   'uniform vec4 uG211Rect; uniform vec4 uG211Cloud; uniform vec3 uG211Sun; uniform vec3 uG211Sky; uniform float uG211Comp;',
   'float g211Cloud(vec2 xz) {',
-  '  vec2 p = xz * uG211Cloud.y + uG211Cloud.zw;',
-  '  float n = texture(uG211Noise, p).r * 0.62 + texture(uG211Noise, p * 2.3 + 0.37).r * 0.28 + texture(uG211Noise, p * 5.1 + 0.11).r * 0.10;',
-  '  return 1.0 - uG211Cloud.x * smoothstep(0.40, 0.66, n);',
+  '  return 1.0 - uG211Cloud.x * texture(uG211Noise, xz * uG211Cloud.y + uG211Cloud.zw).r; // 濃淡表已疊好三層、過 smoothstep（odin-gfx.mjs cloudTable）',
   '}',
   'vec3 g211Bake(vec2 xz) { vec3 b = texture(uG211Bake, (xz - uG211Rect.xy) / uG211Rect.zw).rgb; return vec3(b.rg, b.b * 2.0); } // b: 局部亮度倍率',
 ].join(NL);
@@ -49,7 +53,7 @@ const GROUND_SHADE = [
   '  float cl = g211Cloud(vG211Pos.xz);',
   '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp);',
   '  vec3 s = g211Bake(vG211Pos.xz);',
-  '  return (uG211Sun * s.r * cl + uG211Sky * s.g) * s.b;',
+  `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)}));`,
   '}',
 ].join(NL);
 

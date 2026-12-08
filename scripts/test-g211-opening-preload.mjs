@@ -499,6 +499,8 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     // logo 上的百分比每變一次記一筆（logo 一出現就開始看，不等頁面載完）。
     await context.addInitScript(() => { window.pcts = []; new MutationObserver(() => { const pct = document.getElementById('splash')?.dataset.pct; if (pct !== undefined && Number(pct) !== window.pcts.at(-1)) window.pcts.push(Number(pct)); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pct'] }); });
     const page = await context.newPage();
+    // 烘焙光照（G8L-211 畫面增強）不在這裡驗：本機 public/ 有沒有烘焙 PNG 不該改變這裡的位元組（烘焙預載見 test-g211-odin-gfx.mjs）
+    await context.route('**/ro/client/gfx-bake/manifest.json', route => route.fulfill({ contentType: 'application/json', body: '{"maps":{}}' }));
     await context.route('**/ro/client/rbl/prefetch/*.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema: 'odin-rbl-prefetch/2', files: [['data/g8l_hub.rsw', 3000], ['data/texture/hub.bmp', 2000]] }) }));
     await context.route('**/ro/client/rbl/data/**', async route => {
       requests.push({ path: new URL(route.request().url()).pathname, splash: await page.evaluate(() => document.getElementById('splash') !== null).catch(() => null) });

@@ -8,21 +8,24 @@
 //   地面是每幀第一個畫的東西）、EffectManager.render（:390、:403 前後各留一張 1/4 快照）。都是 Legacy 預設匯出物件上的屬性，包一層、原函式照呼叫。
 // 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：5 秒內超過 10% 的幀 >25 ms 就降一級、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C（A、D 不花執行時間，留著）。
 // 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
-import { badWindow, nextLevel } from './odin-dof.mjs';
-import { BAKE_LIGHT, BLUR_FS, EMIT_FS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, injectGround, injectModels, injectSpriteBatch } from './odin-gfx-glsl.mjs';
+import { badWindow } from './odin-dof.mjs';
+import { BAKE_LIGHT, BAKE_ROOT, BLUR_FS, EMIT_FS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectGround, injectModels, injectSpriteBatch } from './odin-gfx-glsl.mjs';
 
 export const GFX = Object.freeze({
   cloud: 0.42, cloudScale: 0.0035, wind: Object.freeze([0.0025, 0.0012]), // 雲：遮掉太陽光的比例、每格幾個雜訊單位、每秒飄多少
   grade: 0.6, rim: 0.7, side: 0.14, rimColor: Object.freeze([1.0, 0.86, 0.62]), // 調色強度、邊緣光、受光面
   shadow: 0.9, shadowHeight: 2.0, maxShadows: 96, // 新影子濃度、標準身高（格）、一幀最多幾個
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
-  bakeRoot: '/ro/client/gfx-bake/', cpuRes: 256, // 烘焙檔位置、給角色明暗用的 CPU 縮圖
+  cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
 });
-export const LEVEL = Object.freeze({ FULL: 1, NO_LIGHT: 2, LEGACY_SHADOW: 3 });
+// R5：第 4 級＝全部還給原廠。R4 以為 A／D「不花執行時間」，但手機條件（CPU 4×）同頁開關對照，烘焙光＋雲影＋調色開著時
+// 主執行緒等 GPU 的時間（Profiler 的 (program)）多 30～45%（proto/r5/out/ab-*、prof-hub-*）；第 3 級量起來還是慢，就照同一條規則再降一級。
+export const LEVEL = Object.freeze({ FULL: 1, NO_LIGHT: 2, LEGACY_SHADOW: 3, LEGACY: 4 });
 
 // 這一刻哪幾樣開著（on：設定開關；level：降級等級）。A、D 不花執行時間，開關開著就開。
 export function parts(on, level) {
-  return { bake: on, cloud: on, grade: on, newShadow: on && level < LEVEL.LEGACY_SHADOW, light: on && level === LEVEL.FULL };
+  const any = on && level < LEVEL.LEGACY;
+  return { bake: any, cloud: any, grade: any, newShadow: any && level < LEVEL.LEGACY_SHADOW, light: any && level === LEVEL.FULL };
 }
 // 哪些實體畫新影子：和原廠圓影同一組條件（EntityRender.js:376：不是死亡、坐下、job 45，沒有被原廠設成不畫影子），再加上原廠會畫的那幾類。
 const SHADOW_TYPES = new Set([0, 5, 6, 7, 8, 9, 10]); // Entity.TYPE_PC, MOB, NPC, PET, HOM, MERC, ELEM（Entity.js:110-120）
@@ -47,9 +50,18 @@ export function sampleRepeat(table, n, u, v) { // 和 GPU LINEAR＋REPEAT 一樣
   return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
 }
 const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+// 雲的濃淡表（R5）：三層雜訊（×1、×2、×5，整數倍才能無縫重複）先疊好再過 smoothstep，存成一張 256² 表；GPU 每個地面像素只取 1 次
+// （R4 每像素取 3 次＋smoothstep：手機條件下同頁開關對照，開著的主執行緒長任務多 30～45%，proto/r5/out/ab-*）。CPU 和 GPU 用同一張表。
+export function cloudTable(base = noiseTable(), n = 256) {
+  const d = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n, v = (j + 0.5) / n, f = (k, o) => sampleRepeat(base, n, u * k + o, v * k + o);
+    d[j * n + i] = Math.round(smooth(0.40, 0.66, f(1, 0) * 0.62 + f(2, 0.37) * 0.28 + f(5, 0.11) * 0.10) * 255);
+  }
+  return d;
+}
 export function cloudAt(table, x, z, offset, amount = GFX.cloud, scale = GFX.cloudScale) {
-  const u = x * scale + offset[0], v = z * scale + offset[1], f = (k, o) => sampleRepeat(table, 256, u * k + o, v * k + o);
-  return 1 - amount * smooth(0.40, 0.66, f(1, 0) * 0.62 + f(2.3, 0.37) * 0.28 + f(5.1, 0.11) * 0.10);
+  return 1 - amount * sampleRepeat(table, 256, x * scale + offset[0], z * scale + offset[1]);
 }
 const LUM = [0.2126, 0.7152, 0.0722], lum = c => c[0] * LUM[0] + c[1] * LUM[1] + c[2] * LUM[2];
 // 地面用的太陽色與天空色（已乘仰角；亮度倍率在烘焙圖的 B 通道，每塊地各自一個，烘焙腳本用同一組光色算）。
@@ -85,8 +97,8 @@ export function trackGlState(gl) {
 // Legacy pieces: { gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, sources: { groundVs, groundFs,
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, sources,
-  enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)) }) {
-  const programs = {}, loc = new Map(), table = noiseTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
+  enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
+  const programs = {}, loc = new Map(), table = cloudTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
   const sent = new Map(), put = (p, name, fn, ...v) => { const k = v.join(); let m = sent.get(p); if (!m) sent.set(p, m = new Map()); if (m.get(name) !== k) { m.set(name, k); fn.call(gl, uni(p, name), ...v); } }; // fn：gl.uniform1f 這類
@@ -122,17 +134,22 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   };
   async function loadBake(name) {
     try {
-      manifest ??= await fetchJson(`${GFX.bakeRoot}manifest.json`).catch(() => null) ?? { maps: {} };
+      manifest ??= await fetchJson(`${BAKE_ROOT}manifest.json`).catch(() => null) ?? { maps: {} };
       const entry = manifest.maps?.[name];
-      if (!entry || name !== mapName) return;
-      const img = new Image(); img.src = `${GFX.bakeRoot}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
-      await img.decode();
-      if (name !== mapName) return;
+      if (!entry || name !== mapName || level >= LEVEL.LEGACY) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
+      // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖
+      // 在手機條件（CPU 4×）是一個 0.8～1.1 秒的長任務（proto/r5/cache-local-*.json）。同一個網址（bakeImageUrl），預載過就從 HTTP 快取拿。
+      const blob = await (await fetchBlob(bakeImageUrl(entry))).blob(), opt = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+      const bitmap = o => createImageBitmap(blob, o).catch(() => createImageBitmap(blob)); // 不支援這些選項的瀏覽器：照預設解碼（縮圖下面畫的時候再縮）
+      const [full, small] = await Promise.all([bitmap(opt), bitmap({ ...opt, resizeWidth: GFX.cpuRes, resizeHeight: GFX.cpuRes, resizeQuality: 'medium' })]);
+      if (name !== mapName) { full.close(); small.close(); return; }
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, full); gl.generateMipmap(gl.TEXTURE_2D); full.close();
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
       gl.bindTexture(gl.TEXTURE_2D, null);
-      const c = document.createElement('canvas'); c.width = c.height = GFX.cpuRes; const x2 = c.getContext('2d', { willReadFrequently: true }); x2.drawImage(img, 0, 0, GFX.cpuRes, GFX.cpuRes);
+      await new Promise(resolve => setTimeout(resolve, 0)); // 讀縮圖放到下一個工作
+      if (name !== mapName) { gl.deleteTexture(t); small.close(); return; }
+      const c = new OffscreenCanvas(GFX.cpuRes, GFX.cpuRes), x2 = c.getContext('2d', { willReadFrequently: true }); x2.drawImage(small, 0, 0, GFX.cpuRes, GFX.cpuRes); small.close();
       bake = { entry, texture: t, cpu: x2.getImageData(0, 0, GFX.cpuRes, GFX.cpuRes).data };
     } catch { bake = null; } // 沒有檔或解不開：照原廠
   }
@@ -178,10 +195,11 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (on && last && t - last < 1000 && t >= settle) { // 降級量測（odin-dof 同一條規則）；切出頁面回來的長間隔不算
       if (!windowFrom) windowFrom = t;
       intervals.push(t - last);
-      if (t - windowFrom >= 5000) { level = nextLevel(level, badWindow(intervals)); intervals = []; windowFrom = t; }
+      if (t - windowFrom >= 5000) { if (badWindow(intervals) && level < LEVEL.LEGACY) level++; intervals = []; windowFrom = t; } // odin-dof nextLevel 同一條，只是多一級
     }
     last = t; frame++; post.register();
     state = parts(on, level);
+    if (level >= LEVEL.LEGACY && bake?.texture) { gl.deleteTexture(bake.texture); bake = null; } // 退回原廠：放掉烘焙貼圖（約 21 MB 含 mipmap）
     light = L; cloudOffset = [GFX.wind[0] * t / 1000 % 1, GFX.wind[1] * t / 1000 % 1];
     Entity.prototype.hideShadow = state.newShadow ? true : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = glState.program;

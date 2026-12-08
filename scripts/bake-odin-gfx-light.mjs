@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
-import { BAKE_LIGHT } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_FLOOR, BAKE_LIGHT } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -42,7 +42,7 @@ try {
       return route.fulfill({ status: 404, body: '' });
     });
     await page.goto('http://bake.local/');
-    const out = await page.evaluate(bakeInPage, { map, aliases: scope.mapAlias ?? {}, RES, NSUN, NSKY, CONE, L: BAKE_LIGHT });
+    const out = await page.evaluate(bakeInPage, { map, aliases: scope.mapAlias ?? {}, RES, NSUN, NSKY, CONE, L: BAKE_LIGHT, FLOOR: BAKE_FLOOR });
     await page.close();
     const png = Buffer.from(out.png.split(',')[1], 'base64');
     mkdirSync(OUT, { recursive: true });
@@ -56,7 +56,7 @@ manifest.maps = Object.fromEntries(Object.entries(manifest.maps).sort(([a], [b])
 writeFileSync(manifestFile, JSON.stringify(manifest, null, 1) + '\n');
 
 // ---- 以下在瀏覽器裡跑（page.evaluate 序列化，不可引用外部變數） ----
-async function bakeInPage({ map, aliases, RES, NSUN, NSKY, CONE, L: LIGHT }) {
+async function bakeInPage({ map, aliases, RES, NSUN, NSKY, CONE, L: LIGHT, FLOOR }) {
   const t0 = performance.now();
   const { default: Thread } = await import('/dash/vendor/rbl/Core/Thread.js');
   const WebGL = await import('/dash/vendor/rbl/Utils/WebGL.js');
@@ -141,13 +141,20 @@ void main(){ vec3 n = normalize(vN); float nl = dot(n, uL); vec4 lp = uVP*vec4(v
   let sL = 0, sN = 0, n = 0;
   for (let i = 0; i < px.length; i += 4) { const cover = px[i + 3]; if (cover < 0.5) continue; const lm = px[i + 2] / cover; sL += lm; sN += lum(LIGHT.sun) * elev * px[i] + lum(LIGHT.sky) * px[i + 1]; n++; }
   const meanLegacy = sL / n, meanNew = sN / n;
-  // 局部亮度倍率（B 通道）：64² 格各自的「原廠平均 ÷ 新光照平均」，再模糊約 12 格，任何一塊地的平均亮度都和原廠一樣，影子細節不受影響
-  const G = 64, sumL = new Float64Array(G * G), sumN = new Float64Array(G * G), cnt = new Float64Array(G * G);
+  // 局部亮度倍率（B 通道）：64² 格各自找倍率 f，使「max(新光照×f, FLOOR×原廠)」（地面著色器 g211Shade 的下限，R5）的平均＝原廠平均，
+  // 和鄰格一起模糊約 12 格：任何一塊地的平均亮度都和原廠一樣，影子細節不受影響。f 取 FN 階（0.5～1.9）各算一次總和，模糊後逐格內插出 f。
+  const G = 64, FN = 64, fOf = j => 0.5 + 1.4 * j / (FN - 1), sumL = new Float64Array(G * G), sumF = new Float64Array(G * G * FN);
   for (let i = 0, p = 0; i < px.length; i += 4, p++) { const cover = px[i + 3]; if (cover < 0.5) continue; const x = p % RES, y = (p / RES) | 0, g = ((y * G / RES) | 0) * G + ((x * G / RES) | 0);
-    sumL[g] += px[i + 2] / cover; sumN[g] += lum(LIGHT.sun) * elev * px[i] + lum(LIGHT.sky) * px[i + 1]; cnt[g]++; }
-  const blur = a => { const out = new Float64Array(G * G), w = [0.06, 0.24, 0.4, 0.24, 0.06]; for (const pass of [0, 1]) { const src = pass ? out.slice() : a, dst = out; for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { let v = 0; for (let k = -2; k <= 2; k++) { const xx = pass ? x : Math.min(G - 1, Math.max(0, x + k)), yy = pass ? Math.min(G - 1, Math.max(0, y + k)) : y; v += src[yy * G + xx] * w[k + 2]; } dst[y * G + x] = v; } } return out; };
-  const bL = blur(sumL), bN = blur(sumN), field = new Float32Array(G * G);
-  for (let g = 0; g < G * G; g++) field[g] = bN[g] > 1e-6 ? Math.min(1.9, Math.max(0.5, bL[g] / bN[g])) : meanLegacy / meanNew;
+    const lm = px[i + 2] / cover, nw = lum(LIGHT.sun) * elev * px[i] + lum(LIGHT.sky) * px[i + 1], fl = FLOOR * lm; sumL[g] += lm;
+    for (let j = 0; j < FN; j++) sumF[g * FN + j] += Math.max(nw * fOf(j), fl); }
+  const blur = (a, stride = 1, k0 = 0) => { const out = new Float64Array(G * G), w = [0.06, 0.24, 0.4, 0.24, 0.06]; for (const pass of [0, 1]) { const dst = out, src = pass ? out.slice() : null; for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { let v = 0; for (let k = -2; k <= 2; k++) { const xx = pass ? x : Math.min(G - 1, Math.max(0, x + k)), yy = pass ? Math.min(G - 1, Math.max(0, y + k)) : y; v += (pass ? src[yy * G + xx] : a[(yy * G + xx) * stride + k0]) * w[k + 2]; } dst[y * G + x] = v; } } return out; };
+  const bL = blur(sumL), bF = Array.from({ length: FN }, (_, j) => blur(sumF, FN, j)), field = new Float32Array(G * G);
+  for (let g = 0; g < G * G; g++) {
+    if (bF[FN - 1][g] <= 1e-9) { field[g] = meanLegacy / meanNew; continue; }
+    let j = 0; while (j < FN - 1 && bF[j + 1][g] < bL[g]) j++; // 總和隨 f 單調增：找 bL 夾在哪兩階之間
+    const a = bF[j][g], b = j < FN - 1 ? bF[j + 1][g] : a, t = b > a ? Math.min(1, Math.max(0, (bL[g] - a) / (b - a))) : 0;
+    field[g] = bL[g] <= bF[0][g] ? fOf(0) : fOf(j) + t * (fOf(Math.min(FN - 1, j + 1)) - fOf(j));
+  }
   const fieldAt = (x, y) => { const fx = Math.min(G - 1.001, Math.max(0, x * G / RES - 0.5)), fy = Math.min(G - 1.001, Math.max(0, y * G / RES - 0.5)), x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0;
     return (field[y0 * G + x0] * (1 - ax) + field[y0 * G + x0 + 1] * ax) * (1 - ay) + (field[(y0 + 1) * G + x0] * (1 - ax) + field[(y0 + 1) * G + x0 + 1] * ax) * ay; };
   const c = document.createElement('canvas'); c.width = RES; c.height = RES; const x2 = c.getContext('2d'); const img = x2.createImageData(RES, RES);
