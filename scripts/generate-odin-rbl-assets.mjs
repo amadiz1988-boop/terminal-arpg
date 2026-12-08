@@ -24,8 +24,6 @@ import { mapEffectIds, waterfallPaths } from './lib/odin-rbl-mapfx.mjs';
 import { actorNames, bodyPath, borrowedAliases, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
-import { addTwRows, readTwNpcs } from './lib/odin-rbl-tw.mjs';
-import MonsterTable from '../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js';
 import { paperdollNames, tables as legacyTables } from './lib/odin-rbl-paperdoll.mjs';
 import { applyLookTables, clientNameTables, lookTables, readUniverse, universeNames } from './lib/odin-rbl-universe.mjs';
 import { musicNames } from './lib/odin-rbl-music.mjs';
@@ -149,9 +147,6 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const selection = JSON.parse(readFileSync(join(repo, SELECTION_PATH), 'utf8'));
   const manifest = readClientManifest(clientRoot);
   const korean = addKoreanRows(manifest, clientRoot); // R3: Taiwan first, then the Korean client (scripts/lib/odin-rbl-kr.mjs)
-  // G8L-211 TW NPC looks: then the TalesWeaver root, and its npcidentity rows into MonsterTable as DB.init merges them (scripts/lib/odin-rbl-tw.mjs).
-  const tw = addTwRows(manifest, clientRoot), twNpcs = readTwNpcs(repo);
-  Object.assign(MonsterTable, twNpcs);
   const { maps, spawns, jobs } = worldScope(repo);
   const resnames = manifest.rows.get('data/resnametable.txt');
   // g8l_hub is a copy of splendide: its alias rows (odin-rbl-closure BORROWED_MAPS).
@@ -165,7 +160,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id),
     ...readUniverse(repo).universe.model3d.map(row => row.id)])].sort((a, b) => a - b);
   // G8L-211 H4: every NPC class Native's sight can send (look-universe npc: the NPCs the loaded scripts place), drawn by Legacy's getBodyPath.
-  const npcs = [...new Set([...readUniverse(repo).universe.npc.map(row => row.id), ...Object.keys(twNpcs).map(Number)])].sort((a, b) => a - b);
+  const npcs = readUniverse(repo).universe.npc.map(row => row.id);
   // G8L-211 H3: every item a monster drops (look-universe item): its iteminfo row, msgstringtable 183 and its sprites; an id iteminfo lacks is Legacy's
   // unknownItem (DBManager.js:451-457, the 사과 sprite), as in the original.
   const items = await itemNames({ universe: readUniverse(repo).universe, manifest, clientRoot });
@@ -186,7 +181,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   applyLookTables(legacyTables, looks);
   const everyLook = universeNames({ universe, manifest });
   const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...everyLook.found, ...guardians.found, ...guardians.generated.map(file => file.key)])],
-    absent: everyLook.absent, tables: { ...looks, sources: { ...sources, ...items.sources }, items: items.items, msg: items.msg, npc: twNpcs } };
+    absent: everyLook.absent, tables: { ...looks, sources: { ...sources, ...items.sources }, items: items.items, msg: items.msg } };
   const skills = skillNames(manifest, clientRoot, mapEffects.ids);
   // G8L-211 A4: the hat effects Native can send (look-universe hatfx): Legacy's lub tables, each STR with its textures, the sprite effects of the numeric ids.
   const hatEffects = hatEffectNames({ universe, manifest, clientRoot, effectFiles: hatEffectFiles(manifest, clientRoot) });
@@ -245,7 +240,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
       }
     }
   }
-  log(`korean rows added=${korean.added} tw rows added=${tw.added} unencodable=${korean.unencodable} maps=${maps.length} covered=${world.covered.length} aliases=${Object.keys(aliases).length}`);
+  log(`korean rows added=${korean.added} unencodable=${korean.unencodable} maps=${maps.length} covered=${world.covered.length} aliases=${Object.keys(aliases).length}`);
   log(`${bad ? 'FAIL' : 'ok'} ${mode} files=${record.fileCount} objects=${record.objectCount} totalBytes=${record.totalBytes} tree=${record.treeSha256} wrote=${wrote}`);
   return { bad, wrote, record };
 }
