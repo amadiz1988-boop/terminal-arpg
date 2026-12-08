@@ -31,7 +31,8 @@ export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-mot
 
 // director(): the stage's odin-immersive director. lens(fov): the stage's projection at that vFov.
 // Returns the director's 包 1 lookups (spread into createImmersive), frame(tick) after each director frame, set(on), diagnostics().
-export function installCinema({ director, lens }) {
+// film: false（狩獵沉浸正式版，odin-hunt-stage.mjs）：不建舊版的漫畫疊層（odin-film.mjs 封存不呼叫），只用這裡的共用底層：天空、傷害數字縮放、景深、鏡片。
+export function installCinema({ director, lens, film: filmed = true }) {
   // A monster's class (Entity.job), the hero's HP (EntityLife: life.hp / life.hp_max, Entity.js:433-436), the density a player may store
   // ('odin.immersive.density' low | mid | high), Legacy's own hideEntity for a still (EntityRender.js:336), and the overlay.
   const hooks = {
@@ -43,7 +44,7 @@ export function installCinema({ director, lens }) {
   };
   // 包 1 the overlay (odin-film.mjs): a transparent 2D canvas over Legacy's, drawn after each Legacy frame while 沉浸模式 is on. The recoil's kick is
   // off with a stored 'odin.immersive.shake' = 'off'.
-  const film = createFilm({ source: Renderer.canvas, reduced: reducedMotion, shake: () => stored('odin.immersive.shake', 'on') !== 'off' });
+  const film = filmed ? createFilm({ source: Renderer.canvas, reduced: reducedMotion, shake: () => stored('odin.immersive.shake', 'on') !== 'off' }) : null;
   const who = id => (id === Session.AID || id === 'hero' ? Session.Entity : EntityManager.get(id));
   // Where an entity is on the screen, in the canvas's pixels: Legacy's sprite placement (SpriteRenderer.vs Project: x + 0.5, -z, y + 0.5) through
   // the camera's modelView and projection (Camera.js:536-546), lift map units up the screen (a sprite is a billboard).
@@ -80,7 +81,7 @@ export function installCinema({ director, lens }) {
   // A subject for a close still: where its face is, and how tall (px) its body is on the screen now.
   const subject = entity => { const lift = entity === Session.Entity ? 1.9 : 0.6, a = place(entity, 0), b = place(entity, lift + 0.4); return a && b ? { at: place(entity, lift), tall: Math.max(8, Math.abs(a[1] - b[1])) } : null; };
   const legacyRender = Renderer._render;
-  Renderer._render = function (time) {
+  if (film) Renderer._render = function (time) {
     try { return legacyRender.call(this, time); } finally {
       if (holdNext) { film.hold(holdNext); holdNext = 0; }
       if (impactNext) { film.impact(impactNext); impactNext = 0; }
@@ -88,7 +89,7 @@ export function installCinema({ director, lens }) {
       film.frame();
     }
   };
-  Renderer._renderBound = undefined; // Renderer.js:347-349 binds it again from the wrapped one
+  if (film) Renderer._renderBound = undefined; // Renderer.js:347-349 binds it again from the wrapped one
   // 包 1 the sky dome (odin-sky.mjs, from p2) at the step where Legacy draws its own sky (MapRenderer.js:374 Sky.render), while 沉浸模式 is on: the
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
   const skyDome = createSky(), legacySky = Sky.render;
@@ -107,7 +108,7 @@ export function installCinema({ director, lens }) {
   };
   // 包 1 depth of field (odin-dof.mjs) on Legacy's post-process chain, installed the first time 沉浸模式 is on (Legacy's context exists by then).
   // It stands down whenever a Legacy pass registered before it must be last (VerticalFlip, Blind, performance mode's Upsampling).
-  let dof = null, lastFrameTick = 0, probeCard = null;
+  let dof = null, lastFrameTick = 0, probeCard = null, aimed = { strength: 0 };
   const wantProbe = () => { try { return new URLSearchParams(globalThis.location?.search ?? '').has('odinPerf'); } catch { return false; } };
   function optics(tick) {
     const o = director().optics();
@@ -117,11 +118,14 @@ export function installCinema({ director, lens }) {
     lastFrameTick = tick;
     const probing = dof.probing(tick), d = probing ? { mode: probing, a: 'hero', b: 'hero', rack: 0, strength: 1 } : o.dof;
     const a = d.a !== null ? uv(who(d.a), 1) : null, b = d.b !== null ? uv(who(d.b), 0.6) : a;
-    if (d.mode && !a) { dof.aim({ strength: 0 }); return; }
+    if (d.mode && !a) { dof.aim(aimed = { strength: 0 }); return; }
     // tilt: the sharp band through the subjects (both, when there are two); depth: focus racked from a to b.
-    dof.aim({ mode: d.mode, strength: d.strength, rack: d.rack, focusA: a ?? [0.5, 0.5], focusB: b ?? a ?? [0.5, 0.5],
+    // dir（對焦鐵律 12/09，odin-dof #821）：導演逐鏡明寫 'far'（只糊近）或 'near'（只糊遠）；沒寫的（舊版）照 odin-dof 的預設 near。range：從清楚過渡到最糊的距離。
+    // 降級到只剩移軸（odin-dof LEVEL.TILT）時，移軸只糊下緣（近側），只能當遠焦的替身（FOCUS-RULES R7）：明寫近焦的鏡頭改全清楚。
+    aimed = { mode: d.mode, strength: d.dir === 'near' && dof.level() > 1 ? 0 : d.strength, rack: d.rack, dir: d.dir ?? 'near', range: d.range ?? 0.16, focusA: a ?? [0.5, 0.5], focusB: b ?? a ?? [0.5, 0.5],
       focusY: !a ? 0.5 : d.mode === 1 ? (a[1] + (b ?? a)[1]) / 2 : a[1] + ((b ?? a)[1] - a[1]) * d.rack, // a depth look stood down to tilt keeps its focus
-      band: d.mode === 1 && a && b ? Math.max(0.08, Math.abs(a[1] - b[1]) / 2 + 0.04) : 0.1 });
+      band: d.mode === 1 && a && b ? Math.max(0.08, Math.abs(a[1] - b[1]) / 2 + 0.04) : 0.1 };
+    dof.aim(aimed);
     const result = dof.result();
     if (result && !probeCard) probeCard = showProbe(result);
   }
@@ -139,10 +143,12 @@ export function installCinema({ director, lens }) {
   let pickWas = null;
   return {
     hooks,
+    // 子畫面那一次繪製全清楚（FOCUS-RULES #12、R11），畫完把主畫面的焦點放回去。
+    sharp(draw) { dof?.aim({ strength: 0 }); try { draw(); } finally { dof?.aim(aimed); } },
     frame: tick => { if (director().on()) optics(tick); },
     set(on) {
-      film.set(on);
-      if (on) film.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)
+      film?.set(on);
+      if (on) film?.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)
       if (on && !dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode });
       dof?.set(on); lastFrameTick = 0;
       if (on && dof && wantProbe() && !probeCard) dof.probe(Renderer.tick);
@@ -151,6 +157,6 @@ export function installCinema({ director, lens }) {
       // EntityManager.setOverEntity, whose onMouseOver the eye never installs: no pick while the director has the view (p2).
       if (on) { pickWas ??= Mouse.intersect; Mouse.intersect = false; } else if (pickWas !== null) { Mouse.intersect = pickWas; pickWas = null; }
     },
-    diagnostics: () => ({ film: film.diagnostics(), dof: dof?.diagnostics() ?? null }),
+    diagnostics: () => ({ film: film?.diagnostics() ?? null, dof: dof?.diagnostics() ?? null, aim: aimed }),
   };
 }

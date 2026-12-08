@@ -1,13 +1,13 @@
-// G8L-211 沉浸模式 第一期 against Legacy's real camera: real Chromium (390x844, touch), the real sources (odin-rbl-stage.mjs with the vendored
-// Legacy Camera.update, odin-immersive.mjs, odin-fullscreen.mjs, odin-eye.css), wired as app.js wires them (left -> cameraReset, immersive ->
-// stage.immersive), Playwright's manual clock. The rules themselves are test-g211-odin-immersive.mjs (a stand-in camera); here it is what Legacy's own
-// Camera.update (vendor/rbl/Renderer/Camera.js:490-551) draws from what the director writes:
-//   a cut is whole in the very next Camera.update (angle, zoom and position equal their goals: Legacy has nothing left to ease, as after its own
-//   Camera.init :275-282); a same-map teleport (Legacy's own: MapRenderer.onLoad -> Camera.init) keeps the director's bearing; between cuts the
-//   angle Legacy really draws never turns faster than the ceiling; the player's drag (Camera.rotate, :384) is the player's for 3 s; off and
-//   leaving full screen give Legacy's own view back (Camera.init). And the button: 沉浸模式, the camera icon, full screen only, hidden with the rest.
-// Expected values: Legacy's (map entry 230 / 0 / Preferences.zoom 125, Camera.js:275-303; drag -dx / width x 720, :384), the REPORT's LIMITS
-// (R7: 40 deg/s, 16 deg/s, 80 /s in a tall panel), and the shot table's rows by their numbers (two-shot 214 / 96, relocate 230 / 140).
+// G8L-211 沉浸模式＝狩獵沉浸正式版（第 1 包）against Legacy's real camera: real Chromium (390x844, touch), the real sources (odin-rbl-stage.mjs with the
+// vendored Legacy Camera.update, odin-hunt-stage.mjs, odin-hunt-director.mjs, odin-cinema-stage.mjs, odin-fullscreen.mjs, odin-eye.css), wired as app.js
+// wires them (left -> cameraReset, immersive -> stage.immersive), Playwright's manual clock. 12/09 遷移：這支原本驗第一期（舊版 odin-immersive.mjs，已封存、
+// 舞台不再呼叫）透過舞台的行為；按鈕、手指、接線、拾取的規則不變，鏡頭表的斷言換成正式版（規則本身在 test-g211-odin-hunt-director.mjs，假時鐘、純邏輯）：
+//   what the director writes is what Legacy draws in the same frame (angle, zoom, position at their goals: nothing left for Legacy to ease); between
+//   cuts the angle Legacy really draws never turns faster than 24 deg/s; a same-map teleport is the world's own cut; the player's drag is the player's
+//   for 3 s; off and leaving full screen give Legacy's own view back (Camera.init). The old overlay (odin-film) is never built. Each shot's focus
+//   reaches odin-dof with its dir (far / near, 對焦鐵律). 子母畫面: a second pass of Legacy's onRender, its side effects skipped, drawn to the small canvas.
+// Expected values: Legacy's (map entry 230 / 0 / Preferences.zoom 125, Camera.js:275-303; drag -dx / width x 720, :384), DESIGN-B §7.5 (24 deg/s),
+// §5.4 (the small picture's place and size), FOCUS-RULES 決策表 (#5 #7 遠焦, #9 近焦).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -18,7 +18,7 @@ import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
-const STAGE = 'odin-rbl-stage.mjs', FS = 'odin-fullscreen.mjs', CSS = 'odin-eye.css';
+const STAGE = 'odin-rbl-stage.mjs', HUNT = 'odin-hunt-stage.mjs', CINE = 'odin-cinema-stage.mjs', FS = 'odin-fullscreen.mjs', CSS = 'odin-eye.css';
 const W = 390, H = 844;
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
 
@@ -30,7 +30,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
 const out = window.__out = { ready: false };
 try {
   const V = '/vendor/rbl/';
-  Math.random = () => 0; // the style draw: the first of the bag, 古典 (and Legacy's quake jitter, unused here)
+  Math.random = () => 0; // Legacy's quake jitter, unused here
   const { createRblStage } = await import('/odin-rbl-stage.mjs');
   const { createOdinFullscreen } = await import('/odin-fullscreen.mjs');
   const { default: MapRenderer } = await import(V + 'Renderer/MapRenderer.js');
@@ -38,6 +38,15 @@ try {
   const { default: Session } = await import(V + 'Engine/SessionStorage.js');
   const { default: EntityManager } = await import(V + 'Renderer/EntityManager.js');
   const { default: PathFinding } = await import(V + 'Utils/PathFinding.js');
+  const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
+  const { default: Altitude } = await import(V + 'Renderer/Map/Altitude.js');
+  const { default: Effects } = await import(V + 'Renderer/Map/Effects.js');
+  // No map is loaded here (setMap is stood in below), so Legacy's frame is stood in too: its Camera.update (MapRenderer.js:326) and its map effects'
+  // spam (:336, counted: the small picture's pass must not run it); the ground is flat and walkable (the director asks Altitude where a camera may stand).
+  window.passes = 0; window.spams = 0;
+  Effects.spam = () => { window.spams++; };
+  MapRenderer.onRender = function (tick) { window.passes++; Camera.update(tick); Effects.spam(Session.Entity.position, tick); };
+  Altitude.getCellType = () => Altitude.TYPE.WALKABLE; Altitude.getCellHeight = () => 0;
   const stage = window.stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
   stage.canvas.className = 'odin-eye-layer';
   Object.assign(stage.canvas.style, { position: 'absolute', left: '0px', top: '0px', width: '${W}px', height: '${H}px', pointerEvents: 'none' });
@@ -46,31 +55,34 @@ try {
   MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
   const feed = stage.open();
   const self = { id: 10, kd: 'pc', cls: 0, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'n', look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] };
-  window.enterMap = (map, x, y, weapon = 0) => { feed.feed(undefined, { k: 'base', map, self: { ...self, x, y, look: self.look.map((v, i) => (i === 2 ? weapon : v)) } }); PathFinding.setGat({ width: 400, height: 400, cells: new Uint8Array(160000), types: { NONE: 1 } }); MapRenderer.onLoad(); }; // MapRenderer.js:658 after a load
+  window.enterMap = (map, x, y, weapon = 0) => { feed.feed(undefined, { k: 'base', map, self: { ...self, x, y, look: self.look.map((v, i) => (i === 2 ? weapon : v)) } }); PathFinding.setGat({ width: 400, height: 400, cells: new Uint8Array(160000), types: { NONE: 1 } }); MapRenderer.onLoad(); Renderer.render(MapRenderer.onRender); Renderer.render(window.sample); }; // MapRenderer.js:647 registers its frame at a load // MapRenderer.js:658 after a load
   window.enterMap('prontera', 150, 150);
   window.event = event => feed.feed({ at: Date.now(), ...event });
+  window.out = id => window.event({ e: 'out', id, why: 1 });
+  window.hp = share => { Session.Entity.life = { hp: Math.round(share * 100), hp_max: 100 }; };
+  window.pip = () => { const el = document.querySelector('.odin-hunt-pip'), c = stage.canvas; if (!el) return null; const s = getComputedStyle(el); return { hidden: el.hidden, shown: s.display !== 'none', bg: s.backgroundColor, border: s.borderTopWidth, radius: s.borderTopLeftRadius, parent: el.parentNode === c.parentNode, box: [(el.offsetLeft - c.offsetLeft) / c.offsetWidth, (el.offsetTop - c.offsetTop) / c.offsetHeight, el.offsetWidth / c.offsetWidth, el.offsetHeight / c.offsetHeight].map(v => Math.round(v * 1000) / 1000), px: [el.width, el.height] }; };
   window.mob = (id, x, y) => window.event({ e: 'in', id, kd: 'mob', cls: 1002, x, y, dir: 0, st: 0, spd: 150, opt: 0, lv: 7, nm: 'x' });
   window.hit = (s, t, ty = 0) => window.event({ e: 'act', s, t, amo: 400, dmo: 300, dmg: 5, dmg2: 0, div: 1, ty });
   // MapRenderer.onRender's Camera.update (MapRenderer.js:326) on the page clock, and after each what Legacy really draws with: its angle, zoom and
   // position (not their goals). worst: the fastest it moved between two updates with no cut of the director's between them, per second.
   window.worst = { yaw: 0, pitch: 0, zoom: 0 };
   let last = null, cutAt = -1e9; // a cut is counted when its beat comes and lands in the next frame: the updates up to 64 ms after the count changed are the cut
-  setInterval(() => {
-    Camera.update(Date.now());
-    const now = { at: Date.now(), yaw: Camera.angle[1], pitch: Camera.angle[0], zoom: Camera.zoom, cuts: stage.diagnostics().immersive.cuts, on: stage.diagnostics().immersive.on };
+  // Each Legacy frame, after its (stood in) frame drew: what Legacy drew with. Per frame, not per timer: a timer out of step with the frames reads two frames' turn as one.
+  window.sample = () => {
+    const now = { at: Renderer.tick, yaw: Camera.angle[1], pitch: Camera.angle[0], zoom: Camera.zoom, cuts: stage.diagnostics().immersive.cuts, on: stage.diagnostics().immersive.on };
     if (last && now.cuts !== last.cuts) cutAt = now.at;
     if (last && now.on && last.on && now.at - cutAt > 64 && now.at > last.at) {
       const s = (now.at - last.at) / 1000, turn = Math.abs(((((now.yaw - last.yaw + 540) % 360) + 360) % 360) - 180);
       window.worst.yaw = Math.max(window.worst.yaw, turn / s); window.worst.pitch = Math.max(window.worst.pitch, Math.abs(now.pitch - last.pitch) / s); window.worst.zoom = Math.max(window.worst.zoom, Math.abs(now.zoom - last.zoom) / s);
     }
     last = now;
-  }, 16);
+  };
   window.left = () => stage.cameraReset(); // app.js loadOdinExplore: left, immersive
   window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => stage.canvas, left: () => window.left(), immersive: on => window.direct(on) });
   window.direct = on => stage.immersive(on);
   window.cam = () => ({ yaw: Camera.angle[1] + 0, pitch: Camera.angle[0], zoom: Camera.zoom, x: -Camera.position[0], y: -Camera.position[1],
     goal: [Camera.angleFinal[0], Camera.angleFinal[1] + 0, Camera.zoomFinal], hero: Camera.target === Session.Entity, look: Camera.target ? [Camera.target.position[0], Camera.target.position[1]] : null,
-    heroAt: [Session.Entity.position[0], Session.Entity.position[1]], mob: id => null, d: stage.diagnostics().immersive });
+    heroAt: [Session.Entity.position[0], Session.Entity.position[1]], mob: id => null, d: stage.diagnostics().immersive, film: stage.diagnostics().film, aim: stage.diagnostics().aim, filmEl: Boolean(document.querySelector('.odin-film')), passes: window.passes, spams: window.spams });
   window.has = id => Boolean(EntityManager.get(id));
   const { default: Mouse } = await import(V + '__stubs__/Controls/MouseEventHandler.js');
   window.pick = on => { if (on !== undefined) Mouse.intersect = on; return Mouse.intersect; };
@@ -161,7 +173,7 @@ const theButton = async page => {
   assert.deepEqual([await page.evaluate(() => window.fs.mode()), (await button(page)).pressed, (await cam(page)).d.on], ['landscape', 'true', true], 'a turn keeps the mode');
   await page.setViewportSize({ width: W, height: H }); await page.clock.runFor(500);
   await page.clock.runFor(3000);
-  assert.notDeepEqual((await cam(page)).goal, LEGACY_ENTRY, 'the director has the camera (the patrol shot)');
+  assert.notDeepEqual((await cam(page)).goal, LEGACY_ENTRY, 'the director has the camera');
   assert.equal(await press(page, 'immersive'), true); await page.clock.runFor(100); // off by the button: a cut back to Legacy's own view
   let c = await cam(page);
   assert.deepEqual([(await button(page)).pressed, c.d.on, c.hero, c.goal, [c.pitch, c.yaw]], ['false', false, true, LEGACY_ENTRY, [230, 0]]);
@@ -176,62 +188,59 @@ const theButton = async page => {
   assert.equal((await button(page)).pressed, 'false', 'the stage could not: the button does not say on');
 };
 
-// L Legacy's real Camera.update draws the director's shots: a cut whole at once, a teleport on the same bearing, every move under the ceiling.
-const realCamera = async page => {
+// L Legacy's real Camera.update draws what the formal director writes, whole in the same frame; a teleport is the world's cut; every move between
+// cuts under 24 deg/s; the old overlay is never built.
+const fight = async (page, foe, ms) => { for (let t = 0; t < ms; t += 650) { await page.evaluate(id => { window.hit(10, id); }, foe); await page.clock.runFor(650); } };
+const formalCamera = async page => {
   await directorOn(page);
-  await page.clock.runFor(3000);
+  await page.clock.runFor(1000);
   let c = await cam(page);
-  assert.deepEqual([c.d.style, c.d.shot, c.hero], ['classic', 'wide', false], 'the patrol shot: Legacy follows the look point');
-  near(c.pitch, 224, 'Legacy has eased down to the patrol shot\'s height', 0.5);
+  assert.deepEqual([c.hero, c.film, c.filmEl], [false, null, false], 'the director has the camera (Legacy follows its look point); the old overlay is not built');
+  assert.match(c.d.shot, /^N(5a|5b|2b|1)$/, `no fight yet: a land shot (${c.d.shot})`);
   await page.evaluate(() => { window.mob(20, 152, 150); window.mob(21, 150, 144); });
-  assert.deepEqual(await page.evaluate(() => [window.has(20), window.has(21)]), [true, true], 'the monsters are Legacy entities');
-  const before = (await cam(page)).d.cuts;
-  await page.evaluate(() => window.hit(10, 20)); await page.clock.runFor(48); // 開戰: the two-shot, a cut (the patrol's 132 to 96 is 27%)
+  await fight(page, 20, 2600);
   c = await cam(page);
-  assert.deepEqual([c.d.shot, c.d.cuts, c.d.foe], ['two-shot', before + 1, 20]);
-  assert.deepEqual(c.goal.map(v => Math.round(v * 100) / 100), [214, Math.round(c.goal[1] * 100) / 100, 96]);
-  near(c.pitch, 214, 'the cut is whole in the next Camera.update: height'); near(c.zoom, 96, 'zoom'); near(c.yaw, c.goal[1], 'turn');
-  near(c.x, 151, 'position: the look point, half way to the foe'); near(c.y, 150, 'position y');
-  for (let i = 0; i < 6; i++) { await page.evaluate(n => { window.hit(10, 20, n === 3 ? 10 : 0); window.hit(20, 10); }, i); await page.clock.runFor(1000); }
-  await page.evaluate(() => { window.event({ e: 'out', id: 20, why: 1 }); }); await page.clock.runFor(3000);
-  const bearing = (await cam(page)).goal[1];
-  // 蒼蠅翅膀: Legacy's own same-map entry (Camera.init puts the angle back to 0, Camera.js:275-278); the director's cut keeps its bearing.
+  assert.equal(c.d.foe, 20, 'the hero\'s blow names the foe');
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    await fight(page, 20, 650);
+    c = await cam(page); seen.add(c.d.shot);
+    near(c.pitch, c.goal[0], 'what Legacy draws is what was written: height'); near(c.zoom, c.goal[2], 'zoom'); near(turn(c.yaw, c.goal[1]), 0, 'turn');
+    assert.ok(c.d.cutsIn10 <= 3, `the ration: ${c.d.cutsIn10} cuts in 10 s`);
+  }
+  assert.ok(seen.size >= 4 && [...seen].every(id => /^N/.test(id)), `the fight is cut between several rigs: ${[...seen].join(' ')}`);
+  const before = (await cam(page)).d;
+  // 蒼蠅翅膀: Legacy's own same-map entry (MapRenderer.onLoad -> Camera.init); the director is told (a teleport), and its cut is the world's (no ration).
   await page.evaluate(() => window.enterMap('prontera', 60, 240));
-  await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js')); // Camera.init's late write and the director's map entry after it have settled
-  await page.clock.runFor(48);
+  await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js'));
+  await page.clock.runFor(64);
   c = await cam(page);
-  assert.equal(c.d.shot, 'relocate');
-  assert.deepEqual(c.heroAt, [60, 240]);
-  near(c.x, 60, 'the camera is at the new place at once'); near(c.y, 240, 'y');
-  near(turn(c.yaw, bearing), 0, 'the bearing is kept through Legacy\'s Camera.init', 0.01); near(c.pitch, 230, 'relocate height'); near(c.zoom, 140, 'relocate zoom');
-  for (const ms of [100, 400, 600]) { await page.clock.runFor(ms); near((await cam(page)).zoom, 140, `the cut stands ${ms} ms on: Legacy's own late zoom (Camera.js:303) did not pull it back`); } // inside the relocate shot's hold (R7: 1.25 s)
-  await page.clock.runFor(2000);
+  assert.deepEqual([c.d.wings, c.d.forced - before.forced >= 1, c.d.foe], [1, true, null], 'a teleport: told as one, a world cut, the fight forgotten');
+  assert.ok(Math.hypot(c.x - 60, c.y - 240) < 30, `the camera is at the new place at once: ${c.x}, ${c.y}`);
+  await page.clock.runFor(3000);
   const worst = await page.evaluate(() => window.worst);
-  assert.ok(worst.yaw <= 40.5 && worst.pitch <= 16.5 && worst.zoom <= 81, `what Legacy drew never moved faster than the tall panel's ceiling (R7: 40 / 16 / 80 per second): ${JSON.stringify(worst)}`);
-  assert.ok(worst.pitch > 1 && worst.zoom > 5, `and it did move: ${JSON.stringify(worst)}`);
+  assert.ok(worst.yaw <= 24.6 && worst.pitch <= 24.6, `what Legacy drew never turned faster than 24 deg/s between cuts: ${JSON.stringify(worst)}`);
+  assert.ok(worst.yaw > 1, `and it did move: ${JSON.stringify(worst)}`);
 };
 
-// K 鎖定 (R7): the hero's walk that ends next to a monster of Legacy's entity list is 開戰 before any blow; next to a player, or a monster dying
-// (Legacy keeps it for its fall, ACTION.DIE), is not.
+// K 鎖定: the hero's walk that ends next to a monster of Legacy's entity list names it the foe before any blow; next to a player, or a monster dying
+// (Legacy keeps it for its fall, ACTION.DIE), does not.
 const theLock = async page => {
   await directorOn(page);
   await page.clock.runFor(3000);
   await page.evaluate(() => { window.mob(20, 155, 150); window.mob(21, 150, 158); window.event({ e: 'in', id: 30, kd: 'pc', cls: 0, x: 146, y: 150, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'p' }); });
   const walk = (tx, ty) => page.evaluate(([x, y]) => window.event({ e: 'mv', id: 10, fx: 150, fy: 150, tx: x, ty: y, t0: Date.now() }), [tx, ty]);
   await walk(147, 150); await page.clock.runFor(48);
-  let c = await cam(page);
-  assert.deepEqual([c.d.shot, c.d.foe], ['wide', null], 'next to a player: no lock');
+  assert.equal((await cam(page)).d.foe, null, 'next to a player: no lock');
   await page.evaluate(() => window.event({ e: 'out', id: 21, why: 1 })); await page.clock.runFor(48);
   assert.deepEqual(await page.evaluate(() => [window.has(21), window.dying()]), [false, 1], 'Legacy frees its id at once and keeps the dying monster in its list for its fall, its GID cleaned to -1 (Engine/MapEngine/Entity.js:378-382, Entity.js:479-482)');
   await walk(150, 157); await page.clock.runFor(48);
-  c = await cam(page);
-  assert.deepEqual([c.d.shot, c.d.foe], ['wide', null], 'next to a dying monster: no lock');
+  assert.equal((await cam(page)).d.foe, null, 'next to a dying monster: no lock');
   await walk(154, 150); await page.clock.runFor(48);
-  c = await cam(page);
-  assert.deepEqual([c.d.shot, c.d.foe, c.d.mood], ['two-shot', 20, 'fight'], 'next to a monster: 開戰 before any blow');
+  assert.equal((await cam(page)).d.foe, 20, 'next to a monster: the foe before any blow');
 };
 
-// F the player's finger (the stage's cameraLook, Legacy's own drag Camera.js:384): the director lets go for 3 s, then goes on from there.
+// F the player's finger (the stage's cameraLook, Legacy's own drag Camera.js:384; the pinch): the director writes nothing for 3 s, then takes the view back.
 const theFinger = async page => {
   await directorOn(page);
   await page.clock.runFor(3000);
@@ -240,59 +249,69 @@ const theFinger = async page => {
   await page.evaluate(() => { window.stage.cameraLook(200 - 390 / 8, 400); }); await page.clock.runFor(200); // an eighth of the width: 90 degrees (Camera.js:384)
   await page.evaluate(() => { window.stage.cameraLook(null); }); await page.clock.runFor(2000);
   let c = await cam(page);
-  near(turn(c.goal[1], start), 90, 'the player\'s turn stands 2 s later: the patrol shot did not drift it away', 3.5);
+  near(turn(c.goal[1], start), 90, 'the player\'s turn stands 2 s later: the director wrote nothing over it', 3.5);
   const held = c.goal[1];
-  await page.evaluate(() => window.stage.cameraZoom(20)); await page.clock.runFor(2900); // a pinch: the hold starts again
-  const zoomed = c.goal[2] - 30; // Legacy setZoom: 20 px in is 2 steps of 15 (Camera.js:123, :421-434)
+  await page.evaluate(() => window.stage.cameraZoom(20)); await page.clock.runFor(100);
+  const pinched = (await cam(page)).goal[2];
+  await page.clock.runFor(2800); // a pinch: the hold starts again
   c = await cam(page);
   near(c.goal[1], held, 'the pinch held the turn 2.9 s more');
-  near(c.goal[2], zoomed, 'the pinch is the zoom of Legacy, and it stands');
+  near(c.goal[2], pinched, 'the pinch is the zoom of Legacy, and it stands');
+  const forced = c.d.forced;
   await page.clock.runFor(3000);
   c = await cam(page);
-  assert.ok(turn(c.goal[1], held) > 1, 'the hold over, the patrol shot drifts on from the player\'s view');
+  assert.ok(c.d.forced > forced && c.d.shot, 'the hold over, the director takes the view back (a cut that spends no ration)');
 };
 
-// 包 2: the kit is Legacy's own reading of the hero's weapon (DB.getWeaponType through odin-cinema-stage kitOf: WeaponType.ROD 10 a caster's,
-// SWORD 2 a blade's); each has its own hops, and a caster's execution, opened by its cast, is drawn by Legacy's Camera.update whole on every cut
-// (angle, zoom and position at their goals in the next update) and under the tall panel's ceiling between cuts, its height inside 190..270.
-const theKits = async page => {
-  const kitNow = () => page.evaluate(async () => (await import('/odin-cinema-stage.mjs')).kitOf());
-  await page.evaluate(() => window.enterMap('prontera', 150, 150, 2)); await page.clock.runFor(100);
-  assert.equal(await kitNow(), 'melee', 'a sword: a blade');
-  await page.evaluate(() => window.enterMap('prontera', 150, 150, 23)); await page.clock.runFor(100);
-  assert.equal(await kitNow(), 'magic', 'a two-handed staff: a caster');
-  await page.evaluate(() => window.enterMap('prontera', 150, 150, 10)); await page.clock.runFor(100);
-  assert.equal(await kitNow(), 'magic', 'a rod: a caster');
+// D 對焦: each shot's focus reaches odin-dof as the director wrote it, its direction included (dir: 'far' only the near side soft, 'near' only the far
+// side; odin-dof #821). FOCUS-RULES 決策表: N1 越肩 #7 遠焦, N3 反打 #5 例外 遠焦, N7 旁觀 #9 近焦; the two-shot deep (no blur).
+const theFocus = async page => {
   await directorOn(page);
-  for (let i = 0; i < 3; i++) { await page.evaluate(n => window.enterMap('prontera', 150 + n * 12, 150, 10), i); await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js')); await page.clock.runFor(1000); }
-  let c = await cam(page);
-  assert.equal(c.d.fast, true, 'three wings: 連殺');
-  assert.match(c.d.hop, /^hop-(staffL|staffR|flank|arena)$/, 'the caster hops');
-  const hops = new Set([c.d.hop]);
-  let id = 30, entered = null;
-  for (let hop = 0; hop < 12 && !entered; hop++) { // land, cast at a foe 300 ms on, the bolt at 0.8 s, the kill at 0.9 s
-    const x = 150 + (hop % 2 ? 24 : 36), y = 150 + hop * 6;
-    await page.evaluate(([x, y]) => window.enterMap('prontera', x, y, 10), [x, y]); await page.evaluate(() => import('/vendor/rbl/Renderer/MapRenderer.js')); await page.clock.runFor(300);
-    hops.add((await cam(page)).d.hop);
-    const foe = id++;
-    await page.evaluate(([foe, x, y]) => { window.mob(foe, x - 3, y + 4); window.event({ e: 'cast', s: 10, t: foe, x: x - 3, y: y + 4, sk: 14, el: 1, ms: 500 }); }, [foe, x, y]);
-    await page.clock.runFor(48);
-    c = await cam(page);
-    if (c.d.exec) {
-      entered = c.d.exec;
-      assert.ok(['skyfall', 'backlight', 'rack', 'split'].includes(c.d.exec), `a caster's kind: ${c.d.exec}`);
-      if (c.d.exec !== 'split') { near(c.pitch, c.goal[0], 'the entry is whole in the next Camera.update: height'); near(c.zoom, c.goal[2], 'zoom (the view pushes in from its cut on: Legacy eases that move)', 1); near(c.yaw, c.goal[1], 'turn'); }
-    }
-    await page.clock.runFor(452);
-    await page.evaluate(foe => window.event({ e: 'skl', s: 10, t: foe, sk: 14, lv: 1, dmg: 99, div: 1 }), foe); await page.clock.runFor(100);
-    await page.evaluate(foe => window.event({ e: 'out', id: foe, why: 1 }), foe); await page.clock.runFor(1200);
-    c = await cam(page);
-    assert.ok(c.pitch >= 190 && c.pitch <= 270 && c.zoom >= 65 && c.zoom <= 325, `inside Legacy's bounds: ${c.pitch} / ${c.zoom}`);
+  await page.evaluate(() => { window.mob(20, 152, 150); window.mob(21, 150, 144); });
+  const seen = {};
+  for (let i = 0; i < 90; i++) {
+    await fight(page, 20, 650);
+    const c = await cam(page);
+    if (c.aim.strength > 0) (seen[c.d.shot] ??= new Set()).add(`${c.aim.dir}/${c.aim.mode}/${c.aim.range}`);
+    else if (/^N(4|5a|5b|2a|2b|6c)$/.test(c.d.shot)) (seen[c.d.shot] ??= new Set()).add('deep');
   }
-  assert.ok(entered, 'an execution came on a cast');
-  assert.ok([...hops].every(h => /^hop-(staffL|staffR|flank|arena)$/.test(h)) && hops.size >= 2, `the caster's hops: ${[...hops].join(' ')}`);
-  const worst = await page.evaluate(() => window.worst);
-  assert.ok(worst.yaw <= 40.5 && worst.pitch <= 16.5 && worst.zoom <= 81, `between cuts under the ceiling: ${JSON.stringify(worst)}`);
+  const got = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v].sort().join(' ')]));
+  assert.equal(got.N1, 'far/2/0.35', `越肩: ${JSON.stringify(got)}`);
+  assert.equal(got.N3, 'far/2/0.25', `反打: ${JSON.stringify(got)}`);
+  assert.equal(got.N7, 'near/2/0.22', `旁觀: ${JSON.stringify(got)}`);
+  assert.equal(got.N4, 'deep', `雙人主鏡: ${JSON.stringify(got)}`);
+};
+
+// P 子母畫面 (DESIGN-B §5.4): the flight leaves the hero, the small picture keeps the fight: its own pass of Legacy's frame each frame (two passes),
+// the map effects' spam run once a frame only; top right 57 % / 6.5 %, 40 % x 28 % of the panel, 2 px line, no smoked glass; low HP ends it at once.
+const thePip = async page => {
+  await directorOn(page);
+  await page.evaluate(() => { window.mob(20, 152, 150); window.mob(21, 150, 144); window.hp(1); });
+  await fight(page, 20, 13000);
+  assert.equal((await cam(page)).d.departing, false, 'no flight in the first 12 s');
+  await page.evaluate(() => { window.out(20); window.mob(22, 148, 151); }); await page.clock.runFor(1000);
+  let c = await cam(page);
+  assert.deepEqual([c.d.departing, c.d.variant], [true, 'a'], 'after the kill: the first flight, 甲');
+  for (let i = 0; i < 20 && !(await cam(page)).d.pip; i++) await fight(page, 22, 650);
+  await fight(page, 22, 1300);
+  c = await cam(page);
+  assert.equal(c.d.pip, true, 'the hero is small in the flight\'s frame: the small picture is on');
+  const pip = await page.evaluate(() => window.pip());
+  assert.ok(pip, 'the small picture is in the window');
+  assert.deepEqual([pip.hidden, pip.shown, pip.parent, pip.bg, pip.border, pip.radius], [false, true, true, 'rgba(0, 0, 0, 0)', '2px', '6px']);
+  [0.57, 0.065, 0.4, 0.28].forEach((want, i) => near(pip.box[i], want, `top right, 40 % x 28 % of the panel (whole px): ${JSON.stringify(pip.box)}`, 0.003));
+  assert.deepEqual(pip.px, [156, 236]);
+  assert.equal(c.aim.strength, 0, 'the flight is deep focus');
+  const a = await cam(page); await page.clock.runFor(1600); const b = await cam(page), frames = b.spams - a.spams;
+  assert.ok(frames >= 60, `frames ran: ${frames}`);
+  assert.equal(b.passes - a.passes, frames * 2, 'two passes of Legacy\'s frame each frame');
+  assert.equal(b.d.pipDrawn - a.d.pipDrawn, frames, 'the small picture drawn each frame; the map effects\' spam once a frame');
+  await page.evaluate(() => window.hp(0.2)); await page.clock.runFor(64);
+  c = await cam(page);
+  const gone = await page.evaluate(() => window.pip());
+  assert.deepEqual([c.d.departing, c.d.shot, gone.hidden, gone.shown], [false, 'N4-high', true, false], '低血: back to the main camera at once, the small picture gone');
+  const p0 = c.passes, s0 = c.spams; await page.clock.runFor(800); c = await cam(page);
+  assert.equal(c.passes - p0, c.spams - s0, 'one pass a frame again');
 };
 
 // R18 實掛: Legacy turns its hover pick back on after every same-map teleport and map load (MapRenderer.js:254, :658), the fly wing's 1.6 s rhythm.
@@ -310,7 +329,7 @@ const thePick = async page => {
   assert.equal(await page.evaluate(() => window.pickAll()), null, 'a finger let go: the point is idle again');
 };
 
-const scenarios = { '包 2 a rod makes a caster, a sword a blade: their own hops, an execution on the cast, drawn whole by Legacy': theKits, 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick of Legacy finds nothing in the eye': thePick };
+const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy draws what the formal director writes: whole each frame, the teleport a world cut, every turn under 24 deg/s, no old overlay': formalCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick is off while the director has the view': thePick, '對焦: each shot\'s focus reaches odin-dof with its dir': theFocus, '子母畫面: its own pass, its side effects skipped, its place, no glass; low HP ends it': thePip };
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
@@ -325,14 +344,16 @@ function mutate(path, from, to) {
   return { [path]: text.replace(from, () => to) };
 }
 const MUTANTS = {
-  'stage: the director never gets a frame': [mutate(STAGE, '    immersive.frame(tick);\n', ''), realCamera],
-  'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), realCamera],
-  'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), realCamera],
-  'stage: the director never hears an event': [mutate(STAGE, 'immersive.event(event, Renderer.tick); ', ''), realCamera],
-  'stage: no lock (R7)': [mutate(STAGE, '    mobNear: (x, y, cells) => {', '    mobNear0: (x, y, cells) => {'), theLock],
-  'stage: any entity is a monster to lock': [mutate(STAGE, 'e.objecttype === Entity.TYPE_MOB && e.action', 'e.action'), theLock],
-  'stage: a dying monster is locked': [mutate(STAGE, ' && e.action !== e.ACTION.DIE ?', ' ?'), theLock],
-  'stage: the lock reaches any distance': [mutate(STAGE, 'if (d <= far) { best = e.GID; far = d; }', 'if (d < Infinity) { best = e.GID; far = d; }'), theLock],
+  'hunt stage: the director never gets a frame': [mutate(HUNT, 'const show = director.on() ? director.frame(tick) : null;', 'const show = null;'), formalCamera],
+  'hunt stage: the camera is not written': [mutate(HUNT, '      write(show.main); lens(show.main.fov);', '      lens(show.main.fov);'), formalCamera],
+  'hunt stage: Legacy is left to ease the angle': [mutate(HUNT, 'Camera.angle[0] = Camera.angleFinal[0] = c.pitch;', 'Camera.angleFinal[0] = c.pitch;'), formalCamera],
+  'hunt stage: the old overlay is built': [mutate(HUNT, 'lens, film: false });', 'lens });'), formalCamera],
+  'stage: the optics never get a frame (no focus)': [mutate(STAGE, '    immersive.frame(tick);\n', ''), theFocus],
+  'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), formalCamera],
+  'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), formalCamera],
+  'stage: the director never hears an event': [mutate(STAGE, 'immersive.event(event, Renderer.tick); ', ''), formalCamera],
+  'hunt stage: any entity is a monster to lock': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE', 'e.action !== e.ACTION.DIE'), theLock],
+  'hunt stage: a dying monster is locked': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0', 'e.objecttype === Entity.TYPE_MOB'), theLock],
   'stage: a drag does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), theFinger],
   'stage: a pinch does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick);\n      Camera.setZoom(-px / 10);', '      Camera.setZoom(-px / 10);'), theFinger],
   'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
@@ -340,10 +361,14 @@ const MUTANTS = {
   'stage: on is off': [mutate(STAGE, '      immersive.set(on, Renderer.tick);', '      immersive.set(false, Renderer.tick);'), theButton],
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],
   'full screen: the button never says on': [mutate(FS, "    button('immersive').setAttribute('aria-pressed', String(directed));\n", ''), theButton],
-  '包 2 stage: a rod is a blade': [mutate('odin-cinema-stage.mjs', " : type === WeaponType.ROD || type === WeaponType.TWOHANDROD ? 'magic'", ''), theKits],
-  '包 2 stage: a rod is a blade, a staff is not': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.TWOHANDROD'), theKits],
-  '包 2 stage: a staff is a blade': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.ROD'), theKits],
-  '包 2 director: a cast is no first move': [mutate('odin-immersive.mjs', 'if (cast !== null) engage(cast, tick);', ''), theKits],
+  '對焦: dir is not passed to odin-dof': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", 'range: d.range ?? 0.16,'), theFocus],
+  '對焦: dir is always near': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: 'near', range: d.range ?? 0.16,"), theFocus],
+  '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
+  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'SKIPS.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
+  '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { SKIPS.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { /* */ }'), thePip],
+  '子母畫面: never drawn': [mutate(HUNT, 'if (pacer.due()) second(show.pip, tick, gl);', ''), thePip],
+  '子母畫面: stays after the flight': [mutate(HUNT, 'if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }', 'if (pip && !pipShown && show.pip) { pipShown = true; pip.hidden = false; }'), thePip],
+  'css: the small picture has the smoked glass': [mutate(CSS, '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n  background: transparent !important;\n', '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n'), thePip],
   'R18 stage: the idle point is the shell': [mutate(STAGE, 'const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 },', 'const idleScreen = Mouse.screen,'), thePick],
   'R18 stage: the idle point is the corner': [mutate(STAGE, '{ x: NaN, y: NaN, width: 0, height: 0 }, lookScreen', '{ x: 0, y: 0, width: 0, height: 0 }, lookScreen'), thePick],
   'R18 stage: a finger let go leaves its point': [mutate(STAGE, '{ Mouse.screen = idleScreen; Mouse.intersect', '{ Mouse.intersect'), thePick],
@@ -363,7 +388,7 @@ for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mut
 void test('包 1 eyeProjection is the vendored mat4.perspective for a centred panel at 15 / 30 / 50 degrees', async () => {
   const { default: glMatrix } = await import('../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js'); // the one Renderer.js:15 imports
   const perspective = glMatrix.mat4.perspective;
-  const { eyeProjection } = await import('../ops/ro-stack/dashboard/odin-immersive.mjs');
+  const { eyeProjection } = await import('../ops/ro-stack/dashboard/odin-hunt-director.mjs');
   for (const fov of [15, 30, 50]) {
     const legacy = perspective(fov, W / H, 1, 1000, new Float32Array(16));
     const eye = eyeProjection(perspective, new Float32Array(16), fov, { width: W, height: H, cx: W / 2, cy: H / 2, scaleH: H });
