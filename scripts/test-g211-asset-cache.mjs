@@ -1,0 +1,456 @@
+// G8L-211 asset-cache（使用者 12/08）：遊戲素材長期快取。規則（出處：g211-asset-cache prompt 1～3）：
+//   伺服器：素材網址帶 ?v=<內容 sha256 前 16 hex> 且等於伺服器上這個檔目前的內容 → 一年 immutable（＋x-asset-v）；不符或沒帶 → 原本的標頭。
+//     版本表 /ro/asset-versions.json（每次驗證、ETag）＋256 片（不變網址）；rbl 樹取 index 的 sha，其他素材檔背景算、改了（size/mtime）才重算；
+//     名字已帶雜湊的檔、清單／程式不進表。
+//   Service Worker：本機那份版本相同 → 直接給（0 請求）；不同或沒有 → 只抓那一個（?v=），伺服器確認版本才存；Range 從本機切 206；
+//     表裡沒有、API、頁面、帶查詢字串的不攔；版本表換了只刪本機版本不在新表的條目，名字帶雜湊的同名舊版只留最新。
+//   頁面：開場預載跳過已在本機的檔（不發 GET、不發 HEAD）；清除按鈕刪掉兩個快取；註冊時要求 storage.persist。
+// 變異都在記憶體改原始碼（SW 以文字載入 vm；伺服器模組以 data: URL 載入改過的原始碼）。
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { createHash, webcrypto } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { createOpeningPreload } from '../ops/ro-stack/dashboard/opening-preload.mjs';
+import { clearAssetCache, cachedAsset, registerAssetCache, ASSET_CACHES } from '../ops/ro-stack/dashboard/asset-cache.mjs';
+
+const DASH = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
+const read = file => fs.readFileSync(path.join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
+const SW = read('asset-sw.js'), VERSIONS = read('asset-versions.mjs');
+const swap = (source, from, to) => { assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return source.replace(from, () => to); };
+// asset-versions.mjs 的相對 import 換成絕對網址，才能從 data: URL 載入（變異用）。
+const loadVersions = (source = VERSIONS) => import(`data:text/javascript;base64,${Buffer.from(source
+  .replace("'./appearance-static.mjs'", `'${pathToFileURL(path.join(DASH, 'appearance-static.mjs')).href}'`)
+  .replace("'./rbl-client-static.mjs'", `'${pathToFileURL(path.join(DASH, 'rbl-client-static.mjs')).href}'`)).toString('base64')}`);
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(resolve => setImmediate(resolve)); };
+
+// 假的 http response：記下 writeHead／setHeader／end。
+function fakeResponse() {
+  const res = { status: 0, headers: {}, body: undefined, set: {} };
+  res.setHeader = (name, value) => { res.set[name] = value; };
+  res.writeHead = (status, headers) => { res.status = status; res.headers = { ...res.set, ...headers }; };
+  res.end = body => { res.body = body; };
+  return res;
+}
+const get = (url, headers = {}) => ({ method: 'GET', headers, url });
+
+// 一棵假的素材樹：/ro/client 底下的一般素材、帶雜湊名的檔、清單；/assets 底下的圖；rbl 樹的 index。
+function tree() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g211-asset-cache-'));
+  const put = (rel, text) => { const file = path.join(dir, rel); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); return file; };
+  put('client/npcs/freyja/anim.mp4', 'film-1');
+  put('client/sfx/_hit_권총.wav', 'sound');
+  put('client/fx/%ED%95%9C.wav', 'encoded');
+  put('client/items/icon.0123456789abcdef.png', 'hashed');
+  put('client/npcs/manifest.json', '{}');
+  put('client/rbl/obj/x.bin', 'not scanned');
+  put('client/rbl/data/zz.spr', 'only the index names the rbl tree');
+  put('assets/ui-themes/rainbow-bridge/art.49fd488c8954.webp', 'art');
+  const files = new Map([['data/sprite/a.spr', sha('spr')], ['data/texture/±â.bmp', sha('bmp')], ['bgm/01.mp3', sha('mp3')]]);
+  const index = { files };
+  return { dir, put, index, roots: [{ dir: path.join(dir, 'client'), prefix: '/ro/client/', skip: name => name === 'rbl' }, { dir: path.join(dir, 'assets'), prefix: '/assets/' }] };
+}
+
+async function server(mod, t = tree(), extra = {}) {
+  const versions = mod.createAssetVersions({ rblIndex: async () => t.index, roots: t.roots, ...extra });
+  await versions.scan();
+  return { t, versions };
+}
+
+// ── 伺服器：版本表與 ?v= ─────────────────────────────────────────────
+async function serverRules(mod) {
+  const { t, versions } = await server(mod);
+  const v = text => sha(text).slice(0, 16);
+  // ?v= 等於內容 → true；其他一律 false。
+  assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-1')), true, 'plain file at its version');
+  assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-2')), false, 'another version');
+  assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-1').toUpperCase()), false, 'upper case is not a version');
+  for (const bad of [undefined, null, '', '0', 'toString', '__proto__', 'constructor', false, 0]) assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', bad), false, `v=${String(bad)}`);
+  assert.equal(await versions.verify('/ro/client/sfx/other.wav', v('sound')), false, 'another name');
+  assert.equal(await versions.verify(`/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, v('sound')), true, 'raw non-ASCII name, encoded URL');
+  assert.equal(await versions.verify(`/ro/client/fx/${encodeURIComponent('한.wav')}`, v('encoded')), true, 'percent-encoded file name, encoded URL');
+  assert.equal(await versions.verify('/ro/client/fx/%E0%A4%A.wav', v('encoded')), false, 'malformed escape');
+  // rbl 樹：Legacy 的名字（大小寫不分、cp949 位元組當 latin1），版本＝index 的 sha 前 16。
+  assert.equal(await versions.verify('/ro/client/rbl/data/SPRITE/A.SPR', sha('spr').slice(0, 16)), true, 'rbl name is case blind');
+  assert.equal(await versions.verify(`/ro/client/rbl/data/texture/${encodeURIComponent('±â')}.bmp`, sha('bmp').slice(0, 16)), true, 'rbl cp949 name');
+  assert.equal(await versions.verify('/ro/client/rbl/BGM/01.mp3', sha('mp3').slice(0, 16)), false, 'rbl mp3 is not versioned (Range, shared)');
+  assert.equal(await versions.verify('/ro/client/rbl/data/sprite/none.spr', sha('spr').slice(0, 16)), false, 'absent rbl name');
+  assert.equal(await versions.verify('/ro/client/rbl/data/zz.spr', v('only the index names the rbl tree')), false, 'rbl folder is not scanned');
+  // 不進表：名字帶雜湊、清單、rbl 底下被略過的資料夾。12 hex 的名字不算雜湊名，進表。
+  assert.equal(await versions.verify('/ro/client/items/icon.0123456789abcdef.png', v('hashed')), false, 'hash-named file');
+  assert.equal(await versions.verify('/ro/client/npcs/manifest.json', v('{}')), false, 'catalog');
+  assert.equal(await versions.verify('/assets/ui-themes/rainbow-bridge/art.49fd488c8954.webp', v('art')), true, '/assets media');
+  // 版本表：根每次驗證（no-cache＋ETag，304）；片網址不變（immutable），舊雜湊 404。
+  const root = fakeResponse();
+  assert.equal(await versions.serve('/ro/asset-versions.json', root, get(), { 'x-sec': '1' }), true);
+  assert.equal(root.status, 200); assert.equal(root.headers['cache-control'], 'no-cache'); assert.equal(root.headers['x-sec'], '1');
+  const list = JSON.parse(root.body);
+  assert.equal(list.schema, 'g8-asset-versions/1');
+  const again = fakeResponse();
+  await versions.serve('/ro/asset-versions.json', again, get('', { 'if-none-match': root.headers.etag }), {});
+  assert.equal(again.status, 304, 'unchanged root is a 304');
+  const key = '/ro/client/npcs/freyja/anim.mp4', id = mod.shardOf(key);
+  const piece = fakeResponse();
+  assert.equal(await versions.serve(`/ro/asset-versions/${id}.${list.shards[id]}.json`, piece, get(), {}), true);
+  assert.equal(piece.status, 200); assert.equal(piece.headers['cache-control'], mod.IMMUTABLE);
+  assert.equal(JSON.parse(piece.body)[key], v('film-1'));
+  const br = fakeResponse();
+  await versions.serve(`/ro/asset-versions/${id}.${list.shards[id]}.json`, br, get('', { 'accept-encoding': 'gzip, br' }), {});
+  assert.equal(br.headers['content-encoding'], 'br');
+  assert.equal(await versions.serve(`/ro/asset-versions/${id}.0000000000000000.json`, fakeResponse(), get(), {}), false, 'stale shard is a 404');
+  assert.equal(await versions.serve('/ro/asset-versions.json', fakeResponse(), { method: 'POST', headers: {} }, {}), false, 'POST');
+  assert.equal(await versions.serve('/ro/client/npcs/freyja/anim.mp4', fakeResponse(), get(), {}), null, 'not this route');
+  // 同名檔改內容：重掃後版本跟著變，舊版本不再驗證通過（網址一定變）；刪掉的檔離開表。
+  await new Promise(resolve => setTimeout(resolve, 20));
+  t.put('client/npcs/freyja/anim.mp4', 'film-2-longer');
+  fs.unlinkSync(path.join(t.dir, 'client/sfx/_hit_권총.wav')); // rmSync silently keeps a non-ASCII name on Windows (Node 24)
+  await versions.scan();
+  assert.equal(await versions.verify(key, v('film-1')), false, 'old version after change');
+  assert.equal(await versions.verify(key, v('film-2-longer')), true, 'new version after change');
+  assert.equal(await versions.verify(`/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, v('sound')), false, 'deleted file');
+  const after = fakeResponse();
+  await versions.serve('/ro/asset-versions.json', after, get('', { 'if-none-match': root.headers.etag }), {});
+  assert.equal(after.status, 200, 'changed table is a new root');
+  const changed = Object.keys(list.shards).filter(s => JSON.parse(after.body).shards[s] !== list.shards[s]);
+  assert.ok(changed.includes(id) && changed.length <= 2, `only the changed shards move: ${changed.join(",")}`);
+  fs.rmSync(t.dir, { recursive: true, force: true });
+}
+
+// 已驗證的 ?v=：不管哪個路由回應，200／206／304 都是一年 immutable＋x-asset-v；其他狀態不動。
+function pinRules(mod) {
+  for (const status of [200, 206, 304]) {
+    const res = fakeResponse(); mod.pinImmutable(res, 'abcdef0123456789');
+    res.writeHead(status, { 'Cache-Control': 'public, max-age=86400', etag: '"x"' });
+    assert.equal(res.headers['cache-control'], mod.IMMUTABLE, `status ${status}`); assert.equal(res.headers['Cache-Control'], undefined);
+    assert.equal(res.headers['x-asset-v'], 'abcdef0123456789'); assert.equal(res.headers.etag, '"x"');
+  }
+  const bare = fakeResponse(); mod.pinImmutable(bare, 'abcdef0123456789'); bare.writeHead(200);
+  assert.equal(bare.headers['cache-control'], mod.IMMUTABLE, 'writeHead without headers');
+  for (const status of [302, 404, 416]) {
+    const res = fakeResponse(); mod.pinImmutable(res, 'abcdef0123456789'); res.writeHead(status, { 'cache-control': 'no-store' });
+    assert.equal(res.headers['cache-control'], 'no-store', `status ${status}`); assert.equal(res.headers['x-asset-v'], undefined);
+  }
+}
+
+// ── Service Worker（vm 裡跑真的 asset-sw.js，假的 caches／fetch）────────────
+const ORIGIN = 'https://play.example';
+function fakeCaches() {
+  const stores = new Map();
+  const keyOf = request => { const url = new URL(typeof request === 'string' ? request : request.url, ORIGIN); return url.pathname + url.search; };
+  const open = async name => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    const store = stores.get(name);
+    return {
+      match: async request => { const hit = store.get(keyOf(request)); return hit ? hit.clone() : undefined; },
+      put: async (request, response) => { const bytes = new Uint8Array(await response.arrayBuffer()); store.delete(keyOf(request)); store.set(keyOf(request), new Response(bytes, { status: response.status, headers: response.headers })); },
+      delete: async request => store.delete(keyOf(request)),
+      keys: async () => [...store.keys()].map(key => new Request(ORIGIN + key)),
+    };
+  };
+  return { stores, open, delete: async name => stores.delete(name), match: async () => undefined };
+}
+function swWorld(net, source = SW) {
+  const handlers = {}, calls = [], caches = fakeCaches();
+  const fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, ORIGIN);
+    const range = typeof input === 'string' ? init.headers?.range : input.headers?.get?.('range');
+    calls.push({ path: url.pathname + url.search, cache: init.cache, range: range ?? null });
+    const answer = net(url, range);
+    return answer instanceof Response ? answer : new Response(null, { status: 404 });
+  };
+  const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, location: { origin: ORIGIN }, skipWaiting() {}, clients: { claim: async () => {} } };
+  runInNewContext(source, { self, caches, fetch, crypto: webcrypto, TextEncoder, Response, Request, Headers, URL, Uint8Array, JSON, Object, Map, Set, Promise, String, Number, Math, Error, decodeURIComponent, console });
+  const waits = [];
+  async function request(pathname, { mode = 'cors', method = 'GET', range = null } = {}) {
+    const headers = new Headers(range ? { range } : {});
+    let responded = Promise.resolve(null);
+    const event = { request: { url: ORIGIN + pathname, method, mode, headers, signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) };
+    handlers.fetch(event);
+    await Promise.all(waits.splice(0)); // the navigation's root load
+    const response = await responded;
+    await Promise.all(waits.splice(0)); await settle();
+    return response;
+  }
+  return { request, calls, caches, handlers };
+}
+// 一台假的伺服器：table = { key: 內容 }，版本＝內容的 sha 前 16；?v= 對才帶 x-asset-v。
+function fakeServer(contents, { untracked = new Set(), redirected = new Set() } = {}) {
+  const table = () => { const shards = {}; for (const [key, text] of Object.entries(contents)) { if (untracked.has(key)) continue; const id = createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 2); (shards[id] ??= {})[key] = sha(text).slice(0, 16); } return shards; };
+  const shardHash = body => sha(JSON.stringify(body)).slice(0, 16);
+  return (url, range) => {
+    const shards = table();
+    if (url.pathname === '/ro/asset-versions.json') return Response.json({ schema: 'g8-asset-versions/1', shards: Object.fromEntries(Object.entries(shards).map(([id, body]) => [id, shardHash(body)])) });
+    const piece = /^\/ro\/asset-versions\/([0-9a-f]{2})\.([0-9a-f]{16})\.json$/.exec(url.pathname);
+    if (piece) return shards[piece[1]] && shardHash(shards[piece[1]]) === piece[2] ? Response.json(shards[piece[1]]) : null;
+    const decoded = decodeURIComponent(url.pathname), key = decoded.startsWith('/ro/client/rbl/') ? decoded.toLowerCase() : decoded, text = contents[key];
+    if (text === undefined) return null;
+    const v = url.searchParams.get('v'), ok = v === sha(text).slice(0, 16);
+    if (range) { const [, a, b] = /bytes=(\d+)-(\d*)/.exec(range); return new Response(text.slice(Number(a), b ? Number(b) + 1 : undefined), { status: 206 }); }
+    const response = new Response(text, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-encoding': 'br', ...(ok ? { 'x-asset-v': v } : {}) } });
+    if (redirected.has(key)) Object.defineProperty(response, 'redirected', { value: true });
+    return response;
+  };
+}
+const assetCalls = calls => calls.filter(call => !call.path.startsWith('/ro/asset-versions'));
+
+async function swRules(source = SW) {
+  const contents = { '/ro/client/npcs/freyja/anim.mp4': 'film-1-bytes', '/ro/client/rbl/data/sprite/a.spr': 'spr', '/ro/client/hashed/icon.0123456789abcdef.png': 'h1' };
+  const untracked = new Set(['/ro/client/npcs/untracked.png']), redirected = new Set(['/ro/client/npcs/moved.png']);
+  contents['/ro/client/npcs/untracked.png'] = 'u'; contents['/ro/client/npcs/moved.png'] = 'm';
+  const world = swWorld(fakeServer(contents, { untracked, redirected }), source);
+  await world.request('/', { mode: 'navigate' });
+  // 第一次：本機沒有 → 只抓那一個檔、帶 ?v=，伺服器確認版本才存。
+  const first = await world.request('/ro/client/npcs/freyja/anim.mp4');
+  assert.equal(await first.text(), 'film-1-bytes');
+  const v1 = sha('film-1-bytes').slice(0, 16);
+  assert.deepEqual(assetCalls(world.calls).map(call => call.path), [`/ro/client/npcs/freyja/anim.mp4?v=${v1}`], 'first load downloads once, by version');
+  // 第二次（含「隔天」：HTTP 快取清了，Cache Storage 還在）：0 個素材請求。
+  world.calls.length = 0;
+  await world.request('/', { mode: 'navigate' });
+  const second = await world.request('/ro/client/npcs/freyja/anim.mp4');
+  assert.equal(await second.text(), 'film-1-bytes');
+  assert.equal(second.headers.get('content-encoding'), null, 'stored body is decoded: no content-encoding');
+  assert.deepEqual(assetCalls(world.calls), [], 'second load: no asset request');
+  assert.equal(world.calls.filter(call => call.path === '/ro/asset-versions.json').every(call => call.cache === 'no-cache'), true, 'root is revalidated');
+  // Range（<video>）從本機切 206。
+  const part = await world.request('/ro/client/npcs/freyja/anim.mp4', { range: 'bytes=2-5' });
+  assert.equal(part.status, 206); assert.equal(await part.text(), 'lm-1'); assert.equal(part.headers.get('content-range'), 'bytes 2-5/12');
+  const tail = await world.request('/ro/client/npcs/freyja/anim.mp4', { range: 'bytes=-5' });
+  assert.equal(await tail.text(), 'bytes'); assert.equal(tail.headers.get('content-range'), 'bytes 7-11/12');
+  const open = await world.request('/ro/client/npcs/freyja/anim.mp4', { range: 'bytes=10-' });
+  assert.equal(await open.text(), 'es');
+  const over = await world.request('/ro/client/npcs/freyja/anim.mp4', { range: 'bytes=10-50' });
+  assert.equal(over.headers.get('content-range'), 'bytes 10-11/12', 'end clamped to the size');
+  const bad = await world.request('/ro/client/npcs/freyja/anim.mp4', { range: 'bytes=40-50' });
+  assert.equal(bad.status, 416); assert.equal(bad.headers.get('content-range'), 'bytes */12');
+  assert.deepEqual(assetCalls(world.calls), [], 'ranges from the store: no request');
+  // 名字帶雜湊的檔：不查表、存了就不再問。
+  await world.request('/ro/client/hashed/icon.0123456789abcdef.png');
+  world.calls.length = 0;
+  await world.request('/ro/client/hashed/icon.0123456789abcdef.png');
+  assert.deepEqual(assetCalls(world.calls), [], 'hash-named file from the store');
+  // rbl 樹（Legacy 的名字、大寫網址）同一份。
+  await world.request('/ro/client/rbl/data/SPRITE/A.SPR');
+  world.calls.length = 0;
+  assert.equal(await (await world.request('/ro/client/rbl/data/SPRITE/A.SPR')).text(), 'spr'); // Legacy asks one spelling
+  assert.deepEqual(assetCalls(world.calls), [], 'rbl name from the store');
+  // 不攔：API、頁面、程式、帶查詢字串、表裡沒有的（照舊走網路、不存）。
+  for (const pathname of ['/api/session', '/app.js', '/ro/client/npcs/freyja/anim.mp4?x=1', '/ro/data/skill-trees.json']) assert.equal(await world.request(pathname), null, `not intercepted: ${pathname}`);
+  assert.equal(await world.request('/ro/client/npcs/freyja/anim.mp4', { method: 'POST' }), null, 'POST');
+  world.calls.length = 0;
+  const absent = await world.request('/ro/client/npcs/none.mp4');
+  assert.equal(absent.status, 404); assert.deepEqual(assetCalls(world.calls).map(call => call.path), ['/ro/client/npcs/none.mp4'], 'not in the table: as before');
+  assert.equal(world.caches.stores.get('g8-assets-1').has('/ro/client/npcs/none.mp4'), false);
+  assert.equal(await (await world.request('/ro/client/npcs/untracked.png')).text(), 'u');
+  assert.equal(world.caches.stores.get('g8-assets-1').has('/ro/client/npcs/untracked.png'), false, 'not in the table: not stored');
+  assert.equal(await (await world.request('/ro/client/npcs/moved.png')).text(), 'm');
+  assert.equal(world.caches.stores.get('g8-assets-1').has('/ro/client/npcs/moved.png'), false, 'a redirected answer is not stored');
+  // 本機有舊版本（沒被清到）：版本不同就重抓，不拿舊的給。
+  world.caches.stores.get('g8-assets-1').set('/ro/client/npcs/freyja/anim.mp4', new Response('stale', { headers: { 'x-asset-v': '0000000000000000' } }));
+  assert.equal(await (await world.request('/ro/client/npcs/freyja/anim.mp4')).text(), 'film-1-bytes', 'stale entry is not served');
+  // 改版：只有改動的那一個檔重新下載；版本不在新表的本機條目被刪，沒變的留著。
+  contents['/ro/client/npcs/freyja/anim.mp4'] = 'film-2-bytes';
+  delete contents['/ro/client/rbl/data/sprite/a.spr'];
+  contents['/ro/client/hashed/icon.fedcba9876543210.png'] = 'h2';
+  world.calls.length = 0;
+  await world.request('/', { mode: 'navigate' });
+  await settle();
+  const store = world.caches.stores.get('g8-assets-1');
+  assert.equal(store.has('/ro/client/rbl/data/sprite/a.spr'), false, 'an entry whose version left the table is dropped');
+  assert.equal(store.has('/ro/client/npcs/freyja/anim.mp4'), false, 'an entry with an old version is dropped');
+  assert.equal(store.has('/ro/client/hashed/icon.0123456789abcdef.png'), true, 'hash-named entry stays');
+  assert.equal(await (await world.request('/ro/client/npcs/freyja/anim.mp4')).text(), 'film-2-bytes');
+  assert.deepEqual(assetCalls(world.calls).map(call => call.path), [`/ro/client/npcs/freyja/anim.mp4?v=${sha('film-2-bytes').slice(0, 16)}`], 'only the changed file');
+  // 名字帶雜湊的同名新版存進來後，下一次換表時舊版被刪。
+  await world.request('/ro/client/hashed/icon.fedcba9876543210.png');
+  contents['/ro/client/other.png'] = 'o';
+  await world.request('/', { mode: 'navigate' }); await settle();
+  assert.equal(store.has('/ro/client/hashed/icon.0123456789abcdef.png'), false, 'older hash-named version dropped');
+  assert.equal(store.has('/ro/client/hashed/icon.fedcba9876543210.png'), true, 'newest hash-named version kept');
+  // 伺服器沒確認版本（部署換檔的空檔）：給頁面但不存。
+  const racing = swWorld((url, range) => { const r = fakeServer(contents)(url, range); if (r && url.searchParams.has('v')) r.headers.delete('x-asset-v'); return r; }, source);
+  await racing.request('/', { mode: 'navigate' });
+  assert.equal(await (await racing.request('/ro/client/other.png')).text(), 'o');
+  assert.equal(racing.caches.stores.get('g8-assets-1')?.has('/ro/client/other.png') ?? false, false, 'unconfirmed version is not stored');
+  // 離線：用上次存的表與本機檔。
+  const offline = swWorld(fakeServer(contents), source);
+  await offline.request('/', { mode: 'navigate' }); await offline.request('/ro/client/other.png');
+  let down = false; const live = fakeServer(contents);
+  const again = swWorld((url, range) => (down ? (() => { throw new TypeError('offline'); })() : live(url, range)), source);
+  await again.request('/', { mode: 'navigate' }); await again.request('/ro/client/other.png');
+  down = true;
+  await again.request('/', { mode: 'navigate' });
+  assert.equal(await (await again.request('/ro/client/other.png')).text(), 'o', 'offline: stored table and file');
+  // 音樂只要一段：這次走網路，背景整首存一次。
+  contents['/ro/client/bgm/track.mp3'] = 'music-bytes';
+  const music = swWorld(fakeServer(contents), source);
+  await music.request('/', { mode: 'navigate' });
+  assert.equal((await music.request('/ro/client/bgm/track.mp3', { range: 'bytes=0-' })).status, 206);
+  assert.equal(music.caches.stores.get('g8-assets-1').has('/ro/client/bgm/track.mp3'), true, 'audio stored whole in the background');
+}
+
+// SW 與伺服器的 key 一致（同一張表才查得到）。
+async function keyParity(mod, source = SW) {
+  const context = { self: { addEventListener() {}, location: { origin: ORIGIN } }, caches: fakeCaches(), crypto: webcrypto, TextEncoder, URL, decodeURIComponent, String };
+  runInNewContext(`${source}\n;globalThis.__key = assetKey; globalThis.__shard = shardOf;`, context);
+  for (const pathname of ['/ro/client/npcs/a b/x.png', '/ro/client/npcs/a%20b/x.png', `/ro/client/rbl/data/Texture/${encodeURIComponent('±â')}/A.BMP`, '/ro/client/rbl/BGM/01.MP3',
+    `/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, '/ro/client/fx/%2541.wav', '/ro/client/bad/%E0%A4%A.png', '/assets/ui-themes/X.PNG', '/ro/client/rbl/data/a%5Cb.spr']) {
+    const key = mod.assetKey(pathname);
+    assert.equal(context.__key(pathname), key, `assetKey ${pathname}`);
+    if (key !== null) assert.equal(await context.__shard(key), mod.shardOf(key), `shardOf ${pathname}`);
+  }
+}
+
+test('server: ?v= equal to the current content is immutable; the version table follows changes (asset-versions.mjs)', { timeout: 60_000 }, async () => {
+  const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
+  await serverRules(mod);
+  pinRules(mod);
+});
+
+test('service worker: same version from the store with no request, changed file only, ranges, eviction (asset-sw.js)', { timeout: 60_000 }, async () => {
+  await swRules();
+});
+
+test('service worker and server name a URL the same way', { timeout: 30_000 }, async () => {
+  await keyParity(await import('../ops/ro-stack/dashboard/asset-versions.mjs'));
+});
+
+test('real rbl route + pinImmutable: a verified ?v= is a year, an unversioned request keeps a day', { timeout: 30_000 }, async () => {
+  const { createRblClientStatic } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs');
+  const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'g211-asset-rbl-'));
+  const bytes = Buffer.from('legacy sprite'), hash = sha(bytes);
+  fs.mkdirSync(path.join(root, 'ro/client/rbl/obj'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'ro/client/rbl/obj', `${hash}.bin`), bytes);
+  fs.writeFileSync(path.join(root, 'ro/client/rbl/index.json'), JSON.stringify({ files: { 'data/sprite/a.spr': hash } }));
+  try {
+    const serve = createRblClientStatic({ publicRoot: root });
+    const versions = mod.createAssetVersions({ rblIndex: serve.index, roots: [] });
+    const ask = async (search) => {
+      const url = new URL(`http://x/ro/client/rbl/data/sprite/a.spr${search}`), res = fakeResponse();
+      const v = url.searchParams.get('v');
+      if (v && await versions.verify(url.pathname, v)) mod.pinImmutable(res, v);
+      assert.equal(await serve(url.pathname, res, get(), {}), true);
+      return res;
+    };
+    const pinned = await ask(`?v=${hash.slice(0, 16)}`);
+    assert.equal(pinned.headers['cache-control'], mod.IMMUTABLE); assert.equal(pinned.headers['x-asset-v'], hash.slice(0, 16));
+    assert.equal(Buffer.compare(pinned.body, bytes), 0);
+    assert.equal((await ask('')).headers['cache-control'], 'public, max-age=86400', 'unversioned: as before');
+    assert.equal((await ask('?v=0000000000000000')).headers['cache-control'], 'public, max-age=86400', 'wrong version: as before');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+async function preloadRules(createOpeningPreload) {
+  const calls = [];
+  const fetch = async (url, init = {}) => { calls.push(`${init.method ?? 'GET'} ${url}`); return new Response('abcd', { headers: { 'content-length': '4' } }); };
+  const list = async () => [{ url: '/ro/client/npcs/a.mp4', bytes: null, part: 'lobby' }, { url: '/ro/client/rbl/data/b.spr', bytes: 4, part: 'map' }, { url: '/ro/client/npcs/c.jpg', bytes: null, part: 'lobby' }];
+  const stored = new Set(['/ro/client/npcs/a.mp4', '/ro/client/rbl/data/b.spr']);
+  const preload = createOpeningPreload({ fetch, list, cached: async url => stored.has(url), now: () => true, loaded: () => Promise.resolve(), saveData: () => false });
+  preload.map('prontera');
+  for (let i = 0; i < 50 && !preload.progress().done; i++) await settle();
+  assert.deepEqual(calls, ['HEAD /ro/client/npcs/c.jpg', 'GET /ro/client/npcs/c.jpg'], 'only the file not in the store');
+  // 預設的 cached 讀 asset-cache.mjs 掛的 roAssetCached；沒有（SW 不支援）就照舊。
+  const plainCalls = [];
+  const plain = createOpeningPreload({ fetch: async url => { plainCalls.push(url); return new Response('abcd', { headers: { 'content-length': '4' } }); }, list, now: () => true, loaded: () => Promise.resolve(), saveData: () => false });
+  plain.map('prontera');
+  for (let i = 0; i < 50 && !plain.progress().done; i++) await settle();
+  assert.equal(new Set(plainCalls).size, 3, 'no store: everything as before');
+  globalThis.roAssetCached = async url => stored.has(url);
+  const viaPage = [];
+  const paged = createOpeningPreload({ fetch: async url => { viaPage.push(url); return new Response('abcd', { headers: { 'content-length': '4' } }); }, list, now: () => true, loaded: () => Promise.resolve(), saveData: () => false });
+  paged.map('prontera');
+  for (let i = 0; i < 50 && !paged.progress().done; i++) await settle();
+  delete globalThis.roAssetCached;
+  assert.deepEqual([...new Set(viaPage)], ['/ro/client/npcs/c.jpg'], 'default asks asset-cache.mjs roAssetCached');
+}
+
+test('page: the opening preload skips files already in the store (no GET, no HEAD); clear deletes both caches; persist is asked', { timeout: 30_000 }, async () => {
+  await preloadRules(createOpeningPreload);
+  // cachedAsset 看不含查詢字串的路徑。
+  const deleted = [], matched = [];
+  const storage = { open: async () => ({ match: async key => { matched.push(key); return key === '/ro/client/npcs/a.mp4' ? new Response('') : undefined; } }), delete: async name => { deleted.push(name); return true; } };
+  assert.equal(await cachedAsset('/ro/client/npcs/a.mp4?x=1', storage), true);
+  assert.equal(await cachedAsset('/ro/client/npcs/c.jpg', storage), false);
+  assert.equal(await cachedAsset('/x', undefined), false, 'no Cache Storage');
+  assert.deepEqual(matched, ['/ro/client/npcs/a.mp4', '/ro/client/npcs/c.jpg']);
+  await clearAssetCache(storage);
+  assert.deepEqual(deleted.toSorted(byText), [...ASSET_CACHES].toSorted(byText));
+  const asked = [];
+  const nav = { storage: { persist: async () => { asked.push('persist'); return true; } }, serviceWorker: { register: async url => { asked.push(url); return {}; } } };
+  await registerAssetCache(nav);
+  assert.deepEqual(asked.toSorted(byText), ['/asset-sw.js', 'persist']);
+  assert.equal(registerAssetCache({}), null, 'no service worker support: nothing');
+});
+
+// ── 變異：每個判斷點刪掉或改條件，測試必須轉紅 ─────────────────────────
+const SW_MUTANTS = [
+  ['same version served without request', "if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);", ''],
+  ['version check dropped', "hit.headers.get('x-asset-v') === v)) return await ranged", "true)) return await ranged"],
+  ['store without server confirmation', "(v ? response.headers.get('x-asset-v') === v : true)", 'true'],
+  ['download without ?v=', 'v ? `${pathname}?v=${v}` : pathname', 'pathname'],
+  ['not in table still cached', "if (!hashed && !v) return await fetch(request);", ''],
+  ['no range slicing', "if (!range || (!range[1] && !range[2])) return hit;", 'return hit;'],
+  ['suffix range', 'Math.max(0, size - Number(range[2]))', '0'],
+  ['range end clamp', 'Math.min(Number(range[2]), size - 1)', 'Number(range[2])'],
+  ['416 check', 'if (!(start <= end && start < size))', 'if (false)'],
+  ['encoding kept', "headers.delete('content-encoding');", ''],
+  ['root not revalidated', "{ cache: 'no-cache', credentials: 'same-origin' }", "{ credentials: 'same-origin' }"],
+  ['offline fallback', 'return stored?.shards ? stored : null;', 'return null;'],
+  ['sweep skipped', 'void sweep(stored, fresh).catch(() => {});', ''],
+  ['sweep keeps old versions', "if (table && hit && table[key] !== hit.headers.get('x-asset-v')) await cache.delete(request);", ''],
+  ['hashed old versions kept', 'if (latest.has(name)) await cache.delete(latest.get(name));', ''],
+  ['query strings intercepted', '|| url.search ||', '||'],
+  ['scope widened', "if (url.origin !== self.location.origin || url.search || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
+  ['POST intercepted', "if (request.method !== 'GET') return;", ''],
+  ['hashed regex', 'const HASHED = /\\.[0-9a-f]{16}\\.[a-z0-9.]+$|', 'const HASHED = /\\.[0-9a-f]{99}\\.[a-z0-9.]+$|'],
+  ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));', ''],
+  ['rbl key case', ".replace(/[A-Z]/g, c => c.toLowerCase())", ''],
+  ['redirect stored', '&& !response.redirected', ''],
+];
+const SERVER_MUTANTS = [
+  ['verify ignores value', 'return (await table()).lookup.get(shardOf(key))?.[key] === v;', 'return (await table()).lookup.get(shardOf(key))?.[key] !== undefined;'],
+  ['hashed names in table', '|| HASHED_NAME.test(name)', ''],
+  ['catalogs in table', 'if (!VERSIONED_EXT.test(name) || ', 'if ('],
+  ['mp3 in table', "if (!key.endsWith('.mp3')) put(", 'put('],
+  ['unchanged rehash skip wrong', 'if (prev && prev.size === info.size && prev.mtimeMs === info.mtimeMs) continue;', 'if (prev) continue;'],
+  ['deleted kept', 'for (const key of plain.keys()) if (!seen.has(key)) { plain.delete(key); plainVersion++; }', ''],
+  ['table never rebuilt', 'builtFrom.plainVersion === plainVersion) return built;', 'true) return built;'],
+  ['root 304', "if (request.headers?.['if-none-match'] === current.etag)", 'if (false)'],
+  ['root cache policy', "'cache-control': 'no-cache', etag", "'cache-control': IMMUTABLE, etag"],
+  ['stale shard served', 'if (!entry || entry.hash !== shard[2]) return false;', 'if (!entry) return false;'],
+  ['shard br', "if (br) entry.br ??=", 'if (false) entry.br ??='],
+  ['POST answered', "if (!['GET', 'HEAD'].includes(request.method)) return false;", ''],
+  ['pin all statuses', 'if (status === 200 || status === 206 || status === 304) {', 'if (true) {'],
+  ['pin keeps old header', "for (const name of Object.keys(headers)) if (name.toLowerCase() === 'cache-control') delete headers[name];", ''],
+  ['pin without headers object', "else { this.setHeader('cache-control', IMMUTABLE); this.setHeader('x-asset-v', v); }", ''],
+  ['rbl key', 'RBL + rblKey(decoded.slice(RBL.length)) : decoded', 'decoded : decoded'],
+  ['skip folder', "if (!(parts.length === 0 && root.skip?.(entry.name)))", 'if (true)'],
+  ['encoded disk name', '(/%[0-9A-Fa-f]{2}/.test(part) ? part : encodeURIComponent(part))', 'encodeURIComponent(part)'],
+  ['malformed escape', 'catch { return null; }\n  return /^', 'catch { decoded = pathname; }\n  return /^'],
+];
+test('mutants: every decision in asset-sw.js and asset-versions.mjs is held by a test', { timeout: 300_000 }, async () => {
+  const survived = [];
+  for (const [name, from, to] of SW_MUTANTS) {
+    const source = swap(SW, from, to);
+    const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
+    try { await swRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
+  }
+  for (const [name, from, to] of SERVER_MUTANTS) {
+    let mod;
+    try { mod = await loadVersions(swap(VERSIONS, from, to)); } catch (error) { if (error instanceof assert.AssertionError) throw error; continue; }
+    try { await serverRules(mod); pinRules(mod); await keyParity(mod); survived.push(`server: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`server: ${name} (${error.message})`); }
+  }
+  const PRELOAD = read('opening-preload.mjs');
+  for (const [name, from, to] of [['preload skip dropped', 'items = unseen.filter((item, at) => !stored[at]);', 'items = unseen;'], ['preload default', 'cached = url => globalThis.roAssetCached?.(url) ?? false,', 'cached = () => false,']]) {
+    const { createOpeningPreload: mutated } = await import(`data:text/javascript;base64,${Buffer.from(swap(PRELOAD, from, to)).toString('base64')}`);
+    try { await preloadRules(mutated); survived.push(`preload: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`preload: ${name} (${error.message})`); }
+  }
+  console.log(`asset-cache mutants: ${SW_MUTANTS.length + SERVER_MUTANTS.length}, survived ${survived.length}`);
+  assert.deepEqual(survived, []);
+});

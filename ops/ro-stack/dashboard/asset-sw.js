@@ -1,0 +1,153 @@
+'use strict';
+// G8L-211 asset-cache（使用者 12/08：「載過的為什麼不能快取久一點…玩家想清除就讓他自己清」）：遊戲素材的本機永久存放。
+// 借鏡：roBrowserLegacy 先查本機、沒有才抓遠端、抓到就存（src/Core/FileManager.js:209-235、:284 FileSystem.saveFile）；它用的
+// webkitRequestFileSystem 已廢、Safari 沒有，這裡用 Cache Storage。版本照原廠 patcher 的清單做：伺服器的版本表（asset-versions.mjs，
+// /ro/asset-versions.json＋256 片）說每個素材網址目前的內容版本，本機那份版本相同就直接給，不發請求、不驗證；不同才下載那一個檔
+// （網址帶 ?v=<版本>，伺服器驗證後回一年 immutable 並帶 x-asset-v）。Workbox CacheFirst（雜湊網址）＋ workbox-range-requests 同一做法。
+// 只管 /ro/client/、/assets/ 底下的素材（表裡有的、或名字帶雜湊的）；API、頁面、程式、清單一律不碰。
+// 停用開關：把這支換成只 unregister 的版本（瀏覽器每次開頁都會不經 HTTP 快取檢查這支有沒有更新）。
+const CACHE = 'g8-assets-1', META = 'g8-asset-versions-1';
+const ROOT = '/ro/asset-versions.json';
+const SCOPE = /^\/(?:ro\/client|assets)\//;
+const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$/;
+const RBL = '/ro/client/rbl/';
+const AUDIO = /\.(?:mp3|m4a|ogg)$/i;
+
+// asset-versions.mjs assetKey 的同一個函式（測試對照兩邊）。
+function assetKey(pathname) {
+  let decoded;
+  try { decoded = String(pathname).split('/').map(decodeURIComponent).join('/'); } catch { return null; }
+  return /^\/ro\/client\/rbl\/(?:data|BGM)\//.test(pathname)
+    ? RBL + decoded.slice(RBL.length).replaceAll('\\', '/').replace(/[A-Z]/g, c => c.toLowerCase()) : decoded;
+}
+async function shardOf(key) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+  return digest[0].toString(16).padStart(2, '0');
+}
+
+// 版本表的根：每次開頁（導覽）問一次伺服器（no-cache：沒變只回 304）；離線或失敗用上次存的。
+let rootLoad = null;
+const shards = new Map(); // 片網址 -> Promise<{ key: v }>
+function loadRoot() {
+  rootLoad = (async () => {
+    const meta = await caches.open(META);
+    const stored = await meta.match(ROOT).then(response => response?.json()).catch(() => null);
+    try {
+      const response = await fetch(ROOT, { cache: 'no-cache', credentials: 'same-origin' });
+      const fresh = response.ok ? await response.clone().json() : null;
+      if (fresh?.shards && typeof fresh.shards === 'object') {
+        await meta.put(ROOT, response);
+        if (stored?.shards && JSON.stringify(stored.shards) !== JSON.stringify(fresh.shards)) void sweep(stored, fresh).catch(() => {});
+        return fresh;
+      }
+    } catch { /* 離線 */ }
+    return stored?.shards ? stored : null;
+  })();
+  return rootLoad;
+}
+function shard(root, id) {
+  const hash = root.shards[id];
+  if (typeof hash !== 'string') return Promise.resolve(null);
+  const url = `/ro/asset-versions/${id}.${hash}.json`;
+  if (!shards.has(url)) shards.set(url, (async () => {
+    const meta = await caches.open(META);
+    let response = await meta.match(url);
+    if (!response) {
+      response = await fetch(url, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await meta.put(url, response.clone());
+    }
+    return response.json();
+  })().catch(() => { shards.delete(url); return null; }));
+  return shards.get(url);
+}
+async function versionOf(pathname) {
+  const root = await (rootLoad ?? loadRoot());
+  const key = root && assetKey(pathname);
+  if (!key) return null;
+  const table = await shard(root, await shardOf(key));
+  return table && Object.hasOwn(table, key) && typeof table[key] === 'string' ? table[key] : null;
+}
+
+// 本機那份給 Range 請求（<video>/<audio>；iOS Safari 一定要 206）：dashboard.mjs serveMediaRange 同一套切法。
+async function ranged(hit, request) {
+  const range = /^bytes=(\d*)-(\d*)$/.exec((request.headers.get('range') ?? '').trim());
+  if (!range || (!range[1] && !range[2])) return hit;
+  const blob = await hit.blob(), size = blob.size;
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  const headers = new Headers(hit.headers);
+  if (!(start <= end && start < size)) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+  headers.set('content-range', `bytes ${start}-${end}/${size}`);
+  headers.set('content-length', String(end - start + 1));
+  return new Response(blob.slice(start, end + 1), { status: 206, headers });
+}
+// 存進本機：本體已解壓，去掉 content-encoding／content-length。
+function storable(response) {
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding'); headers.delete('content-length');
+  return new Response(response.body, { status: 200, headers });
+}
+async function download(cache, pathname, v, signal) {
+  const response = await fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: 'same-origin', signal });
+  // 只存伺服器確認是這個版本的（x-asset-v）；名字帶雜湊的本身就是版本。
+  const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);
+  if (ok) await cache.put(pathname, storable(response.clone()));
+  return response;
+}
+
+async function answer(event, url) {
+  const { request } = event, pathname = url.pathname;
+  try {
+    const hashed = HASHED.test(pathname);
+    const v = hashed ? null : await versionOf(pathname);
+    if (!hashed && !v) return await fetch(request); // 表裡沒有：照舊走網路
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(pathname);
+    if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);
+    if (request.headers.has('range')) {
+      // 媒體元素只要一段：這次照舊走網路，音樂另在背景整首存一次，下次就從本機給。
+      if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));
+      return await fetch(request);
+    }
+    const response = await download(cache, pathname, v, request.signal);
+    return response;
+  } catch {
+    return fetch(request);
+  }
+}
+
+// 版本表換了：只看有變的片，本機版本不在新表裡的條目才刪；名字帶雜湊的同名舊版（去掉雜湊後同名）只留最後存的那份。
+async function sweep(before, after) {
+  const changed = new Set(Object.keys({ ...before.shards, ...after.shards }).filter(id => before.shards[id] !== after.shards[id]));
+  const cache = await caches.open(CACHE), latest = new Map();
+  for (const request of await cache.keys()) {
+    const pathname = new URL(request.url).pathname;
+    if (HASHED.test(pathname)) {
+      const name = pathname.replace(/\.[0-9a-f]{16}(\.[a-z0-9.]+)$/, '$1');
+      if (latest.has(name)) await cache.delete(latest.get(name));
+      latest.set(name, request);
+      continue;
+    }
+    const key = assetKey(pathname), id = key && await shardOf(key);
+    if (!id || !changed.has(id)) continue;
+    const table = await shard(after, id), hit = await cache.match(request);
+    if (table && hit && table[key] !== hit.headers.get('x-asset-v')) await cache.delete(request);
+  }
+  const meta = await caches.open(META), keep = new Set(Object.entries(after.shards).map(([id, hash]) => `/ro/asset-versions/${id}.${hash}.json`));
+  for (const request of await meta.keys()) {
+    const pathname = new URL(request.url).pathname;
+    if (pathname !== ROOT && !keep.has(pathname)) { await meta.delete(request); shards.delete(pathname); }
+  }
+}
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.mode === 'navigate') { event.waitUntil(loadRoot().catch(() => null)); return; }
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.search || !SCOPE.test(url.pathname)) return;
+  event.respondWith(answer(event, url));
+});

@@ -346,6 +346,8 @@
     "odin-fx-gl.mjs",
     "odin-explore.mjs",
     "opening-preload.mjs",
+    "asset-cache.mjs",
+    "asset-sw.js",
     "odin-minimap.mjs",
     "odin-fullscreen.mjs",
     "odin-immersive.mjs",
