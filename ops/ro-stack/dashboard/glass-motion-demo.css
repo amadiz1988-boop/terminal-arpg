@@ -1,0 +1,22 @@
+/* G8L-211 glass motion demo page layout only (the motion is glass-motion.css). */
+body { margin: 0; background: radial-gradient(circle at 30% 0, #2b3350, #0d1018 70%); color: #eef1f7; font: 14px/1.5 system-ui, sans-serif; }
+.gmd { max-width: 430px; margin: 0 auto; padding: 12px 14px 120px; }
+.gmd h1 { font-size: 18px; margin: 6px 0 10px; }
+.gmd h2 { font-size: 13px; margin: 0 0 8px; color: #b9c2d6; font-weight: 600; }
+.gmd section { margin: 0 0 12px; padding: 12px; border-radius: 14px; background: rgb(255 255 255 / 6%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%); }
+.gmd button:not(.gm-hold, .gm-fab-key, .gm-fab-item, .gmd-refine) { padding: 6px 12px; border: 1px solid rgb(255 255 255 / 30%); border-radius: 10px; background: rgb(255 255 255 / 12%); color: inherit; font: inherit; }
+.gmd-row { display: flex; gap: 12px; margin-bottom: 10px; }
+.gmd-num { font-size: 18px; margin: 0 0 8px; }
+.gmd .town-service-foot { display: flex; align-items: center; justify-content: space-between; }
+.gmd .gmd-refine { position: relative; padding: 10px 28px; border: 0; border-radius: 9px; background: linear-gradient(#ffc46e, #a35a1c); color: #fff; font-weight: 700; }
+.gmd-bar { height: 12px; margin: 0 0 8px; overflow: hidden; border-radius: 6px; background: rgb(255 255 255 / 12%); }
+.gmd-bar > i { display: block; height: 100%; border-radius: 6px; }
+.gmd-bar > [data-gm-bar='ember'] { background: linear-gradient(#ff8a8a, #e24c4c); }
+.gmd-bar > [data-gm-bar='electric'] { background: linear-gradient(#8ccaff, #3b8fe0); }
+.gmd-bar > [data-gm-bar='glow'] { background: linear-gradient(#ffd98a, #e2a23b); }
+.gmd-bar > [data-gm-bar='pixel'] { background: linear-gradient(#a3f7c8, #2fb37a); }
+.gmd-cards { flex-wrap: wrap; perspective: 700px; }
+.gmd-card { position: relative; display: grid; place-items: end center; overflow: hidden; width: 104px; height: 140px; padding-bottom: 10px; box-sizing: border-box; border-radius: 10px;
+  background: linear-gradient(160deg, #39425c, #1a1f2d); box-shadow: 0 6px 16px rgb(0 0 0 / 40%); font-weight: 700; touch-action: none; user-select: none; }
+.gmd .gm-fab { margin-top: 4px; }
+.gmd-burn { display: grid; width: 220px; margin-bottom: 10px; padding: 12px; border-radius: 10px; background: linear-gradient(#f6ead0, #dcc596); color: #3a2a10; }

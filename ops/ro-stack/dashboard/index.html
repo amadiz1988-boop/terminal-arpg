@@ -293,16 +293,16 @@
         </div>
         <div class="top-bar-chips">
           <div class="top-bar-row">
-            <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
+            <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" data-gm-flow aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
             <p id="topBarVitals" class="top-bar-chip top-bar-vitals glass-pane" aria-label="角色數值">
-              <span class="top-bar-hp">HP <b id="topBarHp">—</b></span>
-              <span class="top-bar-sp">SP <b id="topBarSp">—</b></span>
+              <span class="top-bar-hp">HP <b id="topBarHp" data-gm-flow data-gm-hp>—</b></span>
+              <span class="top-bar-sp">SP <b id="topBarSp" data-gm-flow>—</b></span>
             </p>
-            <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount">—</b></span>
+            <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount" data-gm-flow>—</b></span>
           </div>
           <button id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" type="button" aria-label="等級與經驗" aria-expanded="false">
-            <span class="top-bar-lv"><span class="top-bar-seg"><span id="topBarBaseLabel">Lv —</span> <b id="topBarBaseExp" class="top-bar-pct">—</b></span><i class="top-bar-bar"><u id="topBarBaseBar"></u></i></span>
-            <span class="top-bar-jlv"><span class="top-bar-seg"><span id="topBarJobLabel">Job —</span> <b id="topBarJobExp" class="top-bar-pct">—</b></span><i class="top-bar-bar"><u id="topBarJobBar"></u></i></span>
+            <span class="top-bar-lv"><span class="top-bar-seg"><span id="topBarBaseLabel" data-gm-flow>Lv —</span> <b id="topBarBaseExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarBaseBar" data-gm-bar="glow"></u></i></span>
+            <span class="top-bar-jlv"><span class="top-bar-seg"><span id="topBarJobLabel" data-gm-flow>Job —</span> <b id="topBarJobExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarJobBar" data-gm-bar="glow"></u></i></span>
           </button>
         </div>
         <div class="top-bar-actions">
@@ -355,22 +355,22 @@
               </div>
               <div class="vitals">
                 <label>HP <span id="hpText">0 / 0</span></label>
-                <div class="bar"><i id="hpBar" class="hp"></i></div>
+                <div class="bar"><i id="hpBar" class="hp" data-gm-bar="ember"></i></div>
                 <label>SP <span id="spText">0 / 0</span></label>
-                <div class="bar"><i id="spBar" class="sp"></i></div>
+                <div class="bar"><i id="spBar" class="sp" data-gm-bar="electric"></i></div>
                 <label>Base Lv. <span id="base">0</span></label>
                 <div class="bar exp-bar">
-                  <i id="baseBar" class="level"></i
+                  <i id="baseBar" class="level" data-gm-bar="glow"></i
                   ><span id="baseExp">0 / 0 EXP</span>
                 </div>
                 <label>Job Lv. <span id="jobLevel">0</span></label>
                 <div class="bar exp-bar">
-                  <i id="jobBar" class="level"></i
+                  <i id="jobBar" class="level" data-gm-bar="glow"></i
                   ><span id="jobExp">0 / 0 EXP</span>
                 </div>
               </div>
               <div class="money">
-                Zeny：<b id="zeny">0</b>
+                Zeny：<b id="zeny" data-gm-flow>0</b>
               </div>
             </div>
           </section>
@@ -1428,6 +1428,7 @@
       loop
       preload="none"
     ></audio>
+    <script src="/glass-motion.js" defer></script>
     <script src="/ro-ui-kit.js" defer></script>
     <script src="/map-bgm.generated.js" defer></script>
     <script src="/paperdoll-fit.js" defer></script>
