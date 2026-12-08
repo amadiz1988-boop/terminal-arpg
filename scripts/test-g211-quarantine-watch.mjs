@@ -46,6 +46,8 @@ const TABLE = [
   ['收據壞掉 → 只告警', { ...ROW, ack_result: '{' }, CONSISTENT, 'alert'],
 ];
 
+const NAMES = TABLE.map((t) => /** @type {string} */ (t[0]));
+
 // 處理說明要指出真正原因（不是籠統的「需確認」）。
 const NOTE = {
   '其他隔離原因 → 只告警': /未自動處理，需管理員確認/,
@@ -56,7 +58,8 @@ const NOTE = {
   '150069 只讀 → 只告警': /帳面一致，但此角色只讀不自動恢復/,
 };
 
-for (const [name, row, ledger, kind] of TABLE) {
+for (const [i, [, row, ledger, kind]] of TABLE.entries()) {
+  const name = NAMES[i];
   test(`decide：${name}`, async () => {
     const h = harness([row], ledger);
     const { results } = await runQuarantineWatch({ query: h.query, send: h.send, recover: h.recover });
@@ -98,7 +101,7 @@ test('--no-recover（recover=null）→ 不排恢復、只告警', async () => {
 
 test('帳面查詢丟錯 → 只告警', async () => {
   const h = harness([ROW]);
-  const query = async (sql, p) => { if (sql === QUARANTINE_SQL) return [ROW]; throw new Error('db'); };
+  const query = async (sql) => { if (sql === QUARANTINE_SQL) return [ROW]; throw new Error('db'); };
   const { results } = await runQuarantineWatch({ query, send: h.send, recover: h.recover });
   assert.equal(results[0].decision, 'alert');
   assert.deepEqual(h.calls.recover, []);
