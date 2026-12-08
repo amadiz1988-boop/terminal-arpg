@@ -14,7 +14,7 @@ export const turn = (a, b) => Math.abs(turnSigned(a, b));
 
 // first: the style the first draw takes (the bag is the three names in order; random picks by index).
 export function world(mod, { shape = 'portrait', first = 'classic', ...extra } = {}) {
-  const w = { tick: 1000, worst: { yaw: 0, pitch: 0, zoom: 0, look: 0 }, starts: [], cutTicks: [], draws: [STYLE_NAMES.indexOf(first) / 3 + 0.01] };
+  const w = { framed: { n: 0, ok: 0, miss: {} }, tick: 1000, worst: { yaw: 0, pitch: 0, zoom: 0, look: 0 }, starts: [], cutTicks: [], draws: [STYLE_NAMES.indexOf(first) / 3 + 0.01] };
   w.hero = { position: [100, 100, 0] };
   w.mobs = new Map([[2, { position: [102, 100, 0] }], [3, { position: [100, 94, 0] }], [4, { position: [93, 100, 0] }], [5, { position: [101, 101, 0] }], [6, { position: [99, 101, 0] }]]);
   w.camera = { angle: [230, 0], angleFinal: [230, 0], zoom: 125, zoomFinal: 125, position: [-100, -100, 0], target: w.hero, setTarget(t) { this.target = t; } };
@@ -23,10 +23,10 @@ export function world(mod, { shape = 'portrait', first = 'classic', ...extra } =
   // scenarios run as a caster, whose rhythm still leaves them to the styles; the 連殺 tables give their own kit.
   w.director = mod.createImmersive({ camera: w.camera, entity: id => w.mobs.get(id) ?? null, hero: () => w.hero, selfId: () => 1, kit: () => 'magic',
     aspect: () => (w.shape === 'landscape' ? 844 / 390 : 390 / 844), random: () => w.draws.shift() ?? 0,
-    mobNear: (x, y, cells) => { let best = null, far = cells; for (const [id, mob] of w.mobs) { const d = Math.hypot(mob.position[0] - x, mob.position[1] - y); if (d <= far) { best = id; far = d; } } return best; }, ...extra });
+    mobNear: (x, y, cells, min = 0, except = null) => { let best = null, far = cells; for (const [id, mob] of w.mobs) { const d = Math.hypot(mob.position[0] - x, mob.position[1] - y); if (d <= far && d >= min && !except?.has(id)) { best = id; far = d; } } return best; }, ...extra });
   w.d = () => w.director.diagnostics();
   // 包 1 連殺模式: a hop's composition is held 250 ms (COMBO_MODE.landQuietMs) before an execution cuts in; an execution's beats 500 ms (execBeatMs).
-  const rowOf = (style, id) => { if (/^hop-/.test(id)) return { min: 250 }; if (/^exec-/.test(id)) return { min: 500 }; for (const table of [mod.STYLES[style], mod.COMMON]) for (const list of Object.values(table)) for (const row of list) if (row.id === id) return row; return {}; };
+  const rowOf = (style, id) => { if (/^hop-/.test(id)) return { min: 250 }; if (/^exec-/.test(id)) return { min: 500 }; if (/^(ots|by|pov|fpv)-/.test(id)) return { insert: true }; for (const table of [mod.STYLES[style], mod.COMMON]) for (const list of Object.values(table)) for (const row of list) if (row.id === id) return row; return {}; };
   // Runs the clock. Every frame that is not a cut is held to the speed ceiling; every shot to its hold; every rationed cut to its gap; every value to Legacy's bounds.
   w.run = (ms, each = null) => {
     for (const end = w.tick + ms; w.tick < end;) {
@@ -34,15 +34,26 @@ export function world(mod, { shape = 'portrait', first = 'classic', ...extra } =
       w.tick += FRAME; each?.(w.tick); w.director.frame(w.tick);
       const d = w.seen = w.d(), where = `${w.shape} ${d.style} ${d.shot} @${w.tick}`, limit = SPEED[w.shape];
       if (!d.on) continue;
-      assert.ok(w.camera.angleFinal[0] >= 190 && w.camera.angleFinal[0] <= 270, `${where}: height ${w.camera.angleFinal[0]} outside Legacy's 190..270`);
-      assert.ok(w.camera.zoomFinal >= 65 && w.camera.zoomFinal <= 325, `${where}: zoom ${w.camera.zoomFinal} outside Legacy's 65..325`);
+      // R22: an insert (another entity's eye) is held to Legacy's third / first person bounds instead: height 175..270 (Camera.js:33-37), zoom down to its eye
+      const low = d.insert ? 175 : 190, near = d.insert ? 2 : 65;
+      assert.ok(w.camera.angleFinal[0] >= low && w.camera.angleFinal[0] <= 270, `${where}: height ${w.camera.angleFinal[0]} outside Legacy's ${low}..270`);
+      assert.ok(w.camera.zoomFinal >= near && w.camera.zoomFinal <= 325, `${where}: zoom ${w.camera.zoomFinal} outside Legacy's ${near}..325`);
+      // R22 第 7 點: the hero and the foe the view holds, inside the safe box: on a cut always, else counted (the frame's move is under the ceiling)
+      if (d.holds !== null && w.mobs.get(d.holds)) {
+        const fov = w.director.optics().fov, asp = w.shape === 'landscape' ? 844 / 390 : 390 / 844, t = w.camera.target.position;
+        const inBox = pt => { const s = mod.screenOf(w.camera.angleFinal[1], w.camera.angleFinal[0], w.camera.zoomFinal, t, pt, fov, asp); return s !== null && Math.abs(s[0]) <= mod.SAFE.x + 1e-9 && s[1] <= mod.SAFE.top + 1e-9 && s[1] >= mod.SAFE.bottom - 1e-9; };
+        const ok = inBox(w.hero.position) && inBox(w.mobs.get(d.holds).position);
+        w.framed.n++; if (ok) w.framed.ok++; else w.framed.miss[d.shot] = (w.framed.miss[d.shot] ?? 0) + 1; // miss: by shot, for the message
+        if (d.cuts !== d0.cuts) assert.ok(ok, `${where}: a cut leaves the hero or the foe ${d.holds} out of the safe box`);
+      }
       w.after?.(d, d0);
       if (d.shot !== d0.shot || d.cuts !== d0.cuts || d.styles.length !== d0.styles.length) {
         // a frame may hold a world cut and a rationed one (a hop's re-aim, then the execution's entry): only a frame with no rationed cut is forced
         const rationed = (d.cuts - d0.cuts) - (d.forced - d0.forced), forced = d.forced !== d0.forced && rationed === 0, lastStart = w.starts.at(-1);
         const opens = ['engage', 'castPush'].includes(d.beat) && ['patrol', 'rest', 'travel'].includes(lastStart?.beat); // R7: 開戰 does not wait for a calm shot's hold
         if (lastStart && !forced && !lastStart.insert && d.shot !== 'rise' && !opens) assert.ok(w.tick - lastStart.tick >= lastStart.min - FRAME, `${where}: ${lastStart.shot} was held ${w.tick - lastStart.tick} ms < ${lastStart.min}`);
-        w.starts.push({ tick: w.tick, shot: d.shot, beat: d.beat, min: rowOf(d.style, d.shot).min ?? MIN_SHOT, insert: Boolean(rowOf(d.style, d.shot).insert) });
+        const reframe = forced && d.shot === d0.shot && d.reframes !== d0.reframes; // R22: the same shot cut to a frame that holds both: no new shot
+        if (!reframe) w.starts.push({ tick: w.tick, shot: d.shot, beat: d.beat, min: rowOf(d.style, d.shot).min ?? MIN_SHOT, insert: Boolean(rowOf(d.style, d.shot).insert) });
         if (rationed > 0) {
           assert.equal(rationed, 1, `${where}: two rationed cuts in one frame`);
           const gap = /^(hop|exec)-/.test(d.shot) ? EXEC_BEAT : CUT_GAP; // an execution's beats are 0.5 s apart (a hop's composition is cut back to after it)
@@ -275,17 +286,18 @@ export const RULES = [
     const w = world(mod, { shape: 'landscape' }).start();
     w.run(3000);
     w.hit(1, 2); w.run(2600); w.hit(1, 2, 10); w.run(2600); w.hit(1, 3); w.run(2600);
-    assert.equal(w.d().cuts, 3, 'the ration of cuts (3 in 10 s) is spent');
+    const rationed = () => w.d().cuts - w.d().forced; // R22: a frame cut (frameBoth: no turn) is the world's, not the ration's
+    assert.equal(rationed(), 3, 'the ration of cuts (3 in 10 s) is spent');
     const yaw = w.camera.angleFinal[1];
     w.hit(1, 4); w.run(2000);
-    assert.equal(w.d().cuts, 3);
+    assert.equal(rationed(), 3);
     assert.equal(w.d().foe, 4);
     assert.ok(w.d().demoted > 0, 'the far-side shot could not cut and did not pan');
     w.run(4000, tick => { if (tick % 992 < FRAME) w.hit(1, 4); });
     assert.ok(turn(yaw, w.camera.angleFinal[1]) < 0.01, `the bearing is kept: ${yaw} -> ${w.camera.angleFinal[1]}`);
     assert.ok(Math.abs(w.camera.target.position[0] - 96.5) < 0.1, 'the look point alone went over to the new foe');
     w.run(6000); w.hit(1, 2); w.run(FRAME);
-    assert.equal(w.d().cuts, 4, '10 s on the ration is back: the next far-side foe is a cut');
+    assert.equal(rationed(), 4, '10 s on the ration is back: the next far-side foe is a cut');
   }],
   ['hero and foe both in the frame: the zoom that holds them side by side (the 15 degree lens of Legacy), the wide panel capped; a foe past 14 cells is let go', mod => {
     const close = (shape, dx) => {
@@ -307,8 +319,10 @@ export const RULES = [
     w = close('landscape', 20);
     assert.ok(near(w.camera.zoomFinal, 70), `20 cells: let go, no widening: ${w.camera.zoomFinal}`);
     assert.ok(near(w.camera.target.position[0], 100), 'the foe is not chased: the hero is kept');
-    w = close('portrait', 6); // laid up the screen: the row's zoom
-    assert.ok(near(w.camera.zoomFinal, 70), `portrait, 6 cells: ${w.camera.zoomFinal}`);
+    w = close('portrait', 6); // laid up the screen: the row's zoom, R22 第 7 點: stepped out until both are inside the safe box
+    const inBox = pt => { const s = mod.screenOf(w.camera.angleFinal[1], w.camera.angleFinal[0], w.camera.zoomFinal, w.camera.target.position, pt, 15, 390 / 844); return s && Math.abs(s[0]) <= mod.SAFE.x && s[1] <= mod.SAFE.top && s[1] >= mod.SAFE.bottom; };
+    assert.ok(w.camera.zoomFinal >= 70 && inBox(w.hero.position) && inBox(w.mobs.get(2).position), `portrait, 6 cells: ${w.camera.zoomFinal}, both in the safe box`);
+    assert.ok(w.camera.zoomFinal < 0.9 * 9 / (0.1317 * (390 / 844)), `portrait, 6 cells: laid up the screen, not widened side by side: ${w.camera.zoomFinal}`);
   }],
   ['a beat that waited too long is dropped; one that is still true is not', mod => {
     const w = world(mod).start();
@@ -655,10 +669,11 @@ export const RULES = [
     w.run(3000);
     for (const foe of [2, 3, 4, 5]) {
       const from = { yaw: w.camera.angleFinal[1], pitch: w.camera.angleFinal[0], zoom: w.camera.zoomFinal }, cuts = w.d().cuts;
-      let most = 0;
+      let most = 0, out = false;
       w.hit(1, foe);
-      w.run(1500, tick => { if (tick % 496 < FRAME) w.hit(1, foe); most = Math.max(most, turn(from.yaw, w.camera.angleFinal[1]) / 15, Math.abs(w.camera.angleFinal[0] - from.pitch) / 8, Math.abs(w.camera.zoomFinal - from.zoom) / from.zoom / 0.15); });
-      assert.ok(w.d().cuts > cuts || most >= 1, `${style}, monster ${foe}: a cut, or 15 degrees round, 8 up or down, 15% nearer or further before the kill: ${most.toFixed(2)}`);
+      w.run(1500, tick => { if (tick % 496 < FRAME) w.hit(1, foe); out ||= w.d().stepOut; most = Math.max(most, turn(from.yaw, w.camera.angleFinal[1]) / 15, Math.abs(w.camera.angleFinal[0] - from.pitch) / 8, Math.abs(w.camera.zoomFinal - from.zoom) / from.zoom / 0.15); });
+      // R22 第 7 點: a foe the shot's own move would leave out of the safe box is held in by the zoom stepping out instead (stepOut): that is its move
+      assert.ok(w.d().cuts > cuts || most >= 1 || out, `${style}, monster ${foe}: a cut, or 15 degrees round, 8 up or down, 15% nearer or further before the kill, or out to hold both: ${most.toFixed(2)}`);
       w.kill(foe); w.run(FRAME);
       if (mod.STYLES[style].kill) assert.equal(w.d().beat, 'kill', `${style}, monster ${foe}: the kill's shot at once (the fight's hold is 1.25 s)`);
       w.run(1700);

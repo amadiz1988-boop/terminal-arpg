@@ -349,6 +349,7 @@
     "odin-minimap.mjs",
     "odin-fullscreen.mjs",
     "odin-immersive.mjs",
+    "odin-immersive-shots.mjs",
     "odin-cinema-stage.mjs",
     "odin-dof.mjs",
     "odin-film.mjs",

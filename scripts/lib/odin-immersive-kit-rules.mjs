@@ -41,7 +41,7 @@ export const KIT_RULES = [
     const mean = (list, key) => list.reduce((s, r) => s + r[key], 0) / list.length;
     for (const kit of ['gun', 'bow', 'melee', 'magic']) {
       const own = mod.KIT_HOPS[kit].map(r => r.id), w = combo(mod, { kit, cls: 0 });
-      assert.equal(new Set(own).size, 4, `${kit}: four compositions`);
+      assert.equal(new Set(own).size, kit === 'melee' ? 5 : 4, `${kit}: four compositions (R22: a blade five, the left shoulder added)`);
       for (let i = 0; i < 3; i++) w.teleport(200 + i * 10, 100);
       w.start();
       const comps = [w.d().hop];
@@ -199,5 +199,24 @@ export const KIT_RULES = [
     const slowKit = combo(mod, { kit: 'magic' }).start();
     slowKit.mobs.set(2, { position: [102, 100, 0] }); slowKit.hit(1, 2, 10); slowKit.run(FRAME);
     assert.deepEqual([slowKit.d().fast, slowKit.fx.filter(f => f.kind === 'crit').length, slowKit.fx.filter(f => f.kind === 'shot').length], [false, 0, 1], 'per monster: the shot, no 連殺 critical');
+  }],
+  ['R22 (中控 12/08) the three kinds by how the hero fights, its weapon only until then: a hero whose weapon is a blade (150123, a mage bare-handed) that casts is a caster (its hops, its executions); a plain blow gives it back to its weapon', mod => {
+    const w = combo(mod, { kit: 'melee', density: 'high' });
+    for (let i = 0; i < 3; i++) w.teleport(200 + i * 10, 100);
+    w.start(); w.run(500);
+    const own = kit => new Set(mod.KIT_HOPS[kit].map(r => r.id)), landed = [], execs = new Set();
+    for (let i = 0; i < 12; i++) {
+      const h = w.hero.position; w.teleport(h[0] + 20, h[1]); w.run(300);
+      if (i > 0) landed.push(w.d().hop); // drawn on landing: the casts before it decide
+      const foe = w.next++; w.mobs.set(foe, { position: [w.hero.position[0] - 4, w.hero.position[1] + 4, 0] }); w.cls.set(foe, 1002);
+      w.director.event({ e: 'cast', s: 1, t: foe, ms: 500 }, w.tick); w.run(FRAME);
+      if (w.d().exec) execs.add(w.d().exec);
+      w.run(400); w.director.event({ e: 'skl', s: 1, t: foe }, w.tick); w.run(100); w.kill(foe); w.run(1200);
+    }
+    assert.ok(landed.every(id => own('magic').has(id)), `a caster's hops: ${landed.join(' ')}`);
+    assert.ok(execs.size >= 1 && [...execs].every(k => KINDS.magic.includes(k)), `a caster's executions: ${[...execs].join(' ')}`);
+    const after = [];
+    for (let i = 0; i < 8; i++) { w.hop(); after.push(w.d().hop); }
+    assert.ok(after.slice(1).every(id => own('melee').has(id)), `the plain blow: its weapon's (a blade's) again: ${after.join(' ')}`);
   }],
 ];

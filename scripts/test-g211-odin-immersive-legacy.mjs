@@ -35,9 +35,14 @@ try {
   const { createOdinFullscreen } = await import('/odin-fullscreen.mjs');
   const { default: MapRenderer } = await import(V + 'Renderer/MapRenderer.js');
   const { default: Camera } = await import(V + 'Renderer/Camera.js');
+  const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
   const { default: Session } = await import(V + 'Engine/SessionStorage.js');
   const { default: EntityManager } = await import(V + 'Renderer/EntityManager.js');
   const { default: PathFinding } = await import(V + 'Utils/PathFinding.js');
+  const { default: Ground } = await import(V + 'Renderer/Map/Ground.js');
+  const { default: GridSelector } = await import(V + 'Renderer/Map/GridSelector.js');
+  const cells = []; // recorders in place of the GL draws (no map is loaded here), put there before the stage boots (it wraps Ground.render as it finds it)
+  Ground.render = function () {}; GridSelector.render = (gl, mv, pr, fog, x, y) => cells.push([x, y]);
   const stage = window.stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
   stage.canvas.className = 'odin-eye-layer';
   Object.assign(stage.canvas.style, { position: 'absolute', left: '0px', top: '0px', width: '${W}px', height: '${H}px', pointerEvents: 'none' });
@@ -55,16 +60,21 @@ try {
   // position (not their goals). worst: the fastest it moved between two updates with no cut of the director's between them, per second.
   window.worst = { yaw: 0, pitch: 0, zoom: 0 };
   let last = null, cutAt = -1e9; // a cut is counted when its beat comes and lands in the next frame: the updates up to 64 ms after the count changed are the cut
-  setInterval(() => {
+  // R22: once per drawn frame, as MapRenderer.onRender does (a 16 ms timer beside the 16.7 ms frames saw two of the director's frames now and then:
+  // a doubled speed that Legacy's easing used to smooth over, and that the director, now drawn as it moves, no longer has). The time is the
+  // director's own clock, Renderer.tick: the page clock's Date.now and the frame times part by a frame every 400 ms.
+  const sample = () => {
+    requestAnimationFrame(sample);
     Camera.update(Date.now());
-    const now = { at: Date.now(), yaw: Camera.angle[1], pitch: Camera.angle[0], zoom: Camera.zoom, cuts: stage.diagnostics().immersive.cuts, on: stage.diagnostics().immersive.on };
+    const now = { at: Renderer.tick, yaw: Camera.angle[1], pitch: Camera.angle[0], zoom: Camera.zoom, cuts: stage.diagnostics().immersive.cuts, on: stage.diagnostics().immersive.on };
     if (last && now.cuts !== last.cuts) cutAt = now.at;
     if (last && now.on && last.on && now.at - cutAt > 64 && now.at > last.at) {
       const s = (now.at - last.at) / 1000, turn = Math.abs(((((now.yaw - last.yaw + 540) % 360) + 360) % 360) - 180);
       window.worst.yaw = Math.max(window.worst.yaw, turn / s); window.worst.pitch = Math.max(window.worst.pitch, Math.abs(now.pitch - last.pitch) / s); window.worst.zoom = Math.max(window.worst.zoom, Math.abs(now.zoom - last.zoom) / s);
     }
     last = now;
-  }, 16);
+  };
+  requestAnimationFrame(sample);
   window.left = () => stage.cameraReset(); // app.js loadOdinExplore: left, immersive
   window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => stage.canvas, left: () => window.left(), immersive: on => window.direct(on) });
   window.direct = on => stage.immersive(on);
@@ -72,10 +82,20 @@ try {
     goal: [Camera.angleFinal[0], Camera.angleFinal[1] + 0, Camera.zoomFinal], hero: Camera.target === Session.Entity, look: Camera.target ? [Camera.target.position[0], Camera.target.position[1]] : null,
     heroAt: [Session.Entity.position[0], Session.Entity.position[1]], mob: id => null, d: stage.diagnostics().immersive });
   window.has = id => Boolean(EntityManager.get(id));
+  window.foeOf = id => EntityManager.get(id); window.camZ = () => Camera.target.position[2];
   const { default: Mouse } = await import(V + '__stubs__/Controls/MouseEventHandler.js');
   window.pick = on => { if (on !== undefined) Mouse.intersect = on; return Mouse.intersect; };
   // Legacy's hover pick (EntityManager.js:508 intersect, called by MapRenderer.js:418-421) with every monster's rectangle over the whole screen.
   window.pickAll = () => { EntityManager.forEach(e => { if (e.objecttype === 5) Object.assign(e.boundingRect, { x1: -1e6, y1: -1e6, x2: 1e6, y2: 1e6 }); }); return EntityManager.intersect()?.GID ?? null; };
+  // R22: the cells Legacy's GridSelector is drawn on in one Ground.render (the stage's wrapper: the walk's mark, 沉浸模式's foe in hand)
+  window.grids = () => { cells.length = 0; Ground.render(null, Camera.modelView, Camera.projection, null, {}, null); return cells.slice(); };
+  // R22 (12/08 user: off, still dark until a reload): what 沉浸模式 may change on the screen - the lens, the depth-of-field pass, the overlay, the
+  // hover pick, the canvas's CSS, a hidden sprite, the teleport veil, the camera's goal - as the god view had it.
+  window.snap = () => { const d = stage.diagnostics(), css = getComputedStyle(stage.canvas), veil = document.querySelector('.odin-eye-veil'); const hidden = [];
+    EntityManager.forEach(e => { if (e.hideEntity) hidden.push(e === Session.Entity ? 'hero' : e.GID); }); if (Session.Entity?.hideEntity && !hidden.includes('hero')) hidden.push('hero');
+    return { vFov: Renderer.vFov, dof: Boolean(d.dof?.resident || d.dof?.active || d.dof?.mode), film: d.film.on, filmShown: [...document.querySelectorAll('.odin-film')].some(c => !c.hidden),
+      pick: Mouse.intersect, css: stage.canvas.style.cssText, filter: css.filter, opacity: css.opacity, hidden, veil: veil && !veil.hidden ? Number(veil.style.opacity) > 0.05 : false,
+      goal: [Camera.angleFinal[0], Camera.angleFinal[1] + 0, Camera.zoomFinal], hero: Camera.target === Session.Entity, on: d.immersive.on }; };
   window.dying = () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === 5 && e.action === e.ACTION.DIE) n++; }); return n; };
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
@@ -174,6 +194,81 @@ const theButton = async page => {
   await page.evaluate(() => { window.direct = () => { throw new Error('no stage yet'); }; });
   assert.equal(await press(page, 'immersive'), true); await page.clock.runFor(100);
   assert.equal((await button(page)).pressed, 'false', 'the stage could not: the button does not say on');
+};
+
+// R22 (12/08 user: 沉浸模式 off, the picture stayed dark until a reload): every way out - the button, 關閉全螢幕, the eye closed, a teleport on
+// the way - gives back what the god view had (window.snap), five times each with nothing left over; in between the mode had the screen.
+const theWayOut = async page => {
+  await page.evaluate(() => { document.documentElement.requestFullscreen = undefined; });
+  await fullScreen(page);
+  const god = await page.evaluate(() => window.snap());
+  assert.deepEqual([god.on, god.dof, god.film, god.filmShown, god.hidden, god.veil], [false, false, false, false, [], false]);
+  const ways = { button: () => press(page, 'immersive'), close: () => press(page, 'close'), eye: () => page.evaluate(() => { document.getElementById('win').dataset.odinEye = 'closed'; }) };
+  let id = 300;
+  const seen = { fov: 0, dof: 0, film: 0, marked: 0, leftHolding: 0, log: [] };
+  for (const [way, leave] of Object.entries(ways)) for (let round = 0; round < 5; round++) {
+    await page.evaluate(() => { document.getElementById('win').dataset.odinEye = 'open'; }); await page.clock.runFor(100);
+    if (await page.evaluate(() => window.fs.mode()) !== 'portrait') await fullScreen(page);
+    assert.equal(await press(page, 'immersive'), true); await page.clock.runFor(1500);
+    for (let k = 0; k < (round < 2 ? 4 : 1); k++) { // four monsters (one in the later rounds), each hit four times and killed: the mode's shots, its lens and focus
+      const foe = ++id, at = await page.evaluate(() => window.cam().heroAt);
+      await page.evaluate(([f, x, y]) => window.mob(f, x + 2, y + 1), [foe, at[0], at[1]]); await page.clock.runFor(300);
+      for (let b = 0; b < 4; b++) { await page.evaluate(f => window.hit(10, f), foe); await page.clock.runFor(500); }
+      const marks = await page.evaluate(() => window.grids()), held = await page.evaluate(() => window.stage.diagnostics().immersive.holds);
+      const f = held === null ? null : await page.evaluate(i => (window.foeOf(i) ? [...window.foeOf(i).position] : null), held); // gone: nothing to mark
+      if (f) { assert.deepEqual(marks, [[Math.round(f[0]), Math.round(f[1])]], `${way}: the foe in hand ${held} is marked`); seen.marked++; }
+      else assert.deepEqual(marks, [], 'no foe in hand (or gone): no mark');
+      await page.evaluate(f => window.event({ e: 'out', id: f, why: 1 }), foe); await page.clock.runFor(400);
+      const mid = await page.evaluate(() => { const i = window.stage.diagnostics().immersive; return { ...window.snap(), d: { insert: i.insert, exec: i.exec, shot: i.shot } }; });
+      if (!mid.d.insert && !mid.d.exec) assert.deepEqual(mid.hidden, [], `${way} #${round + 1}: no insert, no execution: nothing hidden ${JSON.stringify(mid.d)}`);
+      seen.fov += mid.vFov !== god.vFov; seen.dof += mid.dof; seen.film += mid.filmShown; seen.log.push([way, round, k, mid.hidden.join(), JSON.stringify(mid.d)]);
+    }
+    if (round === 2) { await page.evaluate(() => window.enterMap('prontera', 160, 160)); await page.clock.runFor(300); } // a teleport on the way
+    const alive = ++id, near = await page.evaluate(() => window.cam().heroAt); // left with a live foe in hand: its mark goes with the mode
+    await page.evaluate(([f, x, y]) => { window.mob(f, x + 2, y + 1); window.hit(10, f); }, [alive, near[0], near[1]]); await page.clock.runFor(300);
+    const inHand = await page.evaluate(() => window.stage.diagnostics().immersive.holds);
+    await leave(); await page.clock.runFor(200);
+    const now = await page.evaluate(() => window.snap());
+    assert.deepEqual(await page.evaluate(() => window.grids()), [], `${way} #${round + 1}: off, no mark (the foe in hand was ${inHand})`);
+    seen.leftHolding += inHand === alive;
+    await page.evaluate(f => window.event({ e: 'out', id: f, why: 1 }), alive); await page.clock.runFor(100);
+    assert.deepEqual(now, god, `${way} #${round + 1}: the god view's screen is back ${JSON.stringify(seen.log.slice(-4))}`);
+  }
+  assert.ok(seen.dof > 0 && seen.film > 0 && seen.marked > 5 && seen.leftHolding >= 10, `the mode had the screen in between: ${JSON.stringify({ ...seen, log: undefined })}`);
+};
+
+// R22 第 7 點: the director's screenOf (its safe-box test) is Legacy's own drawing: for the hero and a monster, at the lenses the mode uses and an
+// eye panel off the canvas's centre (eyeProjection), the point Legacy's Camera.modelView and projection put on the screen (the sprite's
+// placement, SpriteRenderer x + 0.5, -z, y + 0.5, lifted SAFE.lift up the view) is the one screenOf gives, within 0.02 of the screen.
+const theModel = async page => {
+  await page.evaluate(() => window.stage.size(390, 844, 1, 230, 330, 700)); // the eye's hole off centre, the picture scaled
+  await page.evaluate(() => { document.documentElement.requestFullscreen = undefined; });
+  await directorOn(page);
+  let compared = 0, worst = 0;
+  const lenses = new Set();
+  for (let k = 0; k < 6; k++) {
+    const foe = 400 + k, at = await page.evaluate(() => window.cam().heroAt);
+    await page.evaluate(([f, x, y, k]) => window.mob(f, x + (k % 2 ? 4 : -3), y + 2 + k), [foe, at[0], at[1], k]); await page.clock.runFor(300);
+    for (let b = 0; b < 6; b++) {
+      await page.evaluate(f => window.hit(10, f), foe); await page.clock.runFor(350);
+      const r = await page.evaluate(async f => {
+        const { screenOf, SAFE } = await import('/odin-immersive.mjs');
+        const { default: Camera } = await import('/vendor/rbl/Renderer/Camera.js'), { default: Renderer } = await import('/vendor/rbl/Renderer/Renderer.js');
+        const legacy = p => { const m = Camera.modelView, q = Camera.projection, v = [p[0] + 0.5, -p[2], p[1] + 0.5], s = [0, 0, 0, 1];
+          for (let r = 0; r < 4; r++) s[r] = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r];
+          s[1] += SAFE.lift; const c = [0, 1, 3].map(r => q[r] * s[0] + q[4 + r] * s[1] + q[8 + r] * s[2] + q[12 + r] * s[3]); return c[2] > 0 ? [c[0] / c[2], c[1] / c[2]] : null; };
+        const look = [-Camera.position[0], -Camera.position[1], Camera.position[2]], panel = { width: 390, height: 844, cx: 230, cy: 330, scaleH: 700 };
+        const model = p => screenOf(Camera.angle[1], Camera.angle[0], Camera.zoom, look, p, Renderer.vFov, Renderer.width / Renderer.height, panel);
+        const e = window.foeOf(f), pts = [window.foeOf(10) ?? null, e].filter(Boolean).map(x => [...x.position]);
+        return { fov: Renderer.vFov, pairs: pts.map(p => [legacy(p), model(p)]) };
+      }, foe);
+      lenses.add(r.fov);
+      for (const [a, b] of r.pairs) if (a && b && Math.abs(a[0]) < 3 && Math.abs(a[1]) < 3) { compared++; worst = Math.max(worst, Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); }
+    }
+    await page.evaluate(f => window.event({ e: 'out', id: f, why: 1 }), foe); await page.clock.runFor(500);
+  }
+  assert.ok(compared >= 30, `nonvacuous: ${compared} points compared`);
+  assert.ok(worst <= 0.02, `screenOf is Legacy's own drawing: worst ${worst.toFixed(4)} over ${compared} points (lenses ${[...lenses].join(' ')})`);
 };
 
 // L Legacy's real Camera.update draws the director's shots: a cut whole at once, a teleport on the same bearing, every move under the ceiling.
@@ -310,8 +405,49 @@ const thePick = async page => {
   assert.equal(await page.evaluate(() => window.pickAll()), null, 'a finger let go: the point is idle again');
 };
 
-const scenarios = { '包 2 a rod makes a caster, a sword a blade: their own hops, an execution on the cast, drawn whole by Legacy': theKits, 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick of Legacy finds nothing in the eye': thePick };
-for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
+// R22 the inserts on Legacy's own Camera.update: a sword, a monster class learnt to take 2 s; the next foe's first blow cuts to the foe's shoulder
+// (INSERTS.ots 196 / 15: whole in the next update, the look point at the foe and its eye up), held through the kill; the one after that to its own
+// eye (pov 176 / 3, below the isometric 190: Legacy's third person goes to 175, Camera.js:33), its sprite hidden (Legacy's own hideEntity) and
+// shown again at the hard cut back.
+const theEyes = async page => {
+  await page.evaluate(() => window.enterMap('prontera', 150, 150, 2)); await page.clock.runFor(100);
+  await directorOn(page);
+  const fight = async (foe, blows = 5) => {
+    await page.evaluate(foe => window.mob(foe, 151, 151), foe); await page.clock.runFor(48);
+    for (let i = 0; i < blows; i++) { await page.evaluate(foe => window.hit(10, foe), foe); await page.clock.runFor(i < blows - 1 ? 500 : 16); }
+  };
+  const kill = async foe => { await page.evaluate(foe => window.event({ e: 'out', id: foe, why: 1 }), foe); };
+  for (let foe = 40; foe < 43; foe++) { await fight(foe); await kill(foe); await page.clock.runFor(1900); } // the class learnt (3 kills, 2 s each)
+  assert.deepEqual((await cam(page)).d.inserts, {}, 'none before the class is known');
+  await fight(50, 1); await page.clock.runFor(32);
+  let c = await cam(page);
+  assert.equal(c.d.insert, 'ots', `the foe's shoulder: ${JSON.stringify(c.d.inserts)}`);
+  near(c.pitch, 196, 'drawn whole: height'); near(c.zoom, 15, 'zoom'); near(c.yaw, c.goal[1], 'turn');
+  const foeAt = await page.evaluate(() => { const e = window.foeOf(50); return [e.position[0], e.position[1], e.position[2]]; });
+  assert.ok(Math.hypot(c.look[0] - foeAt[0], c.look[1] - foeAt[1]) <= 0.8 + 1e-6, `the look point at the foe's shoulder: ${c.look} / ${foeAt}`);
+  assert.equal(await page.evaluate(() => window.foeOf(50).hideEntity === true), false, 'its back in the foreground: not hidden');
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => window.hit(10, 50)); await page.clock.runFor(500); }
+  await kill(50); await page.clock.runFor(700);
+  c = await cam(page);
+  assert.equal(c.d.insert, null, 'cut back after the kill');
+  assert.ok(c.pitch >= 190 && c.zoom >= 65, `back inside the isometric bounds at once: ${c.pitch} / ${c.zoom}`);
+  await page.clock.runFor(1300);
+  await fight(51, 1); await page.clock.runFor(32);
+  c = await cam(page);
+  assert.equal(c.d.insert, 'pov', `the foe's own eye: ${JSON.stringify(c.d.inserts)}`);
+  near(c.pitch, 176, 'drawn whole: looking up'); near(c.zoom, 3, 'at the eye');
+  const z = await page.evaluate(() => [window.camZ(), window.foeOf(51).position[2]]);
+  assert.ok(z[0] - z[1] >= 0.6 && z[0] - z[1] <= 6, `the eye at the sprite's height over the ground: ${z}`);
+  assert.equal(await page.evaluate(() => window.foeOf(51).hideEntity), true, 'its own sprite hidden');
+  await kill(51); await page.clock.runFor(700);
+  c = await cam(page);
+  assert.equal(c.d.insert, null, 'a hard cut back after its death');
+  assert.ok(c.pitch >= 190, `back: ${c.pitch}`);
+  assert.equal(await page.evaluate(() => window.foeOf(51)?.hideEntity === true), false, 'shown again');
+};
+
+const scenarios = { 'R22 the safe box the director tests is where Legacy draws (an off-centre eye, every lens)': theModel, 'R22 every way out of 沉浸模式 gives the god view\'s screen back, five times over': theWayOut, 'R22 the inserts drawn by Legacy: the shoulder of the foe, the eye of the foe': theEyes, '包 2 a rod makes a caster, a sword a blade: their own hops, an execution on the cast, drawn whole by Legacy': theKits, 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick of Legacy finds nothing in the eye': thePick };
+for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: scenario === theWayOut ? 300000 : 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
   // tw-bgm: each also tells the page's music (setMusicImmersive; test-g211-hub-bgm-browser immersive)
@@ -329,13 +465,21 @@ const MUTANTS = {
   'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), realCamera],
   'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), realCamera],
   'stage: the director never hears an event': [mutate(STAGE, 'immersive.event(event, Renderer.tick); ', ''), realCamera],
-  'stage: no lock (R7)': [mutate(STAGE, '    mobNear: (x, y, cells) => {', '    mobNear0: (x, y, cells) => {'), theLock],
+  'stage: no lock (R7)': [mutate(STAGE, '    mobNear: (x, y, cells, min = 0, except = null) => {', '    mobNear0: (x, y, cells, min = 0, except = null) => {'), theLock],
   'stage: any entity is a monster to lock': [mutate(STAGE, 'e.objecttype === Entity.TYPE_MOB && e.action', 'e.action'), theLock],
-  'stage: a dying monster is locked': [mutate(STAGE, ' && e.action !== e.ACTION.DIE ?', ' ?'), theLock],
-  'stage: the lock reaches any distance': [mutate(STAGE, 'if (d <= far) { best = e.GID; far = d; }', 'if (d < Infinity) { best = e.GID; far = d; }'), theLock],
+  'stage: a dying monster is locked': [mutate(STAGE, ' && e.action !== e.ACTION.DIE && !except', ' && !except'), theLock],
+  'stage: the lock reaches any distance': [mutate(STAGE, 'if (d <= far && d >= min) { best = e.GID; far = d; }', 'if (d < Infinity && d >= min) { best = e.GID; far = d; }'), theLock],
   'stage: a drag does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), theFinger],
   'stage: a pinch does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick);\n      Camera.setZoom(-px / 10);', '      Camera.setZoom(-px / 10);'), theFinger],
-  'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
+  'stage: leaving full screen leaves the director on': [mutate(STAGE, '      this.immersive(false);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
+  'R22 stage: leaving full screen stops the director alone (the overlay, the focus pass, the lens left on)': [mutate(STAGE, '      this.immersive(false);\n      this.cameraLook(null);', '      immersive.set(false);\n      this.cameraLook(null);'), theWayOut],
+  'R22 cinema: off puts the lens at 14, not where it was': [mutate('odin-cinema-stage.mjs', 'lens(fovWas ?? 15); fovWas = null;', 'lens(14);'), theWayOut],
+  'R22 cinema: off leaves the focus pass on': [mutate('odin-cinema-stage.mjs', '      dof?.set(on); lastFrameTick = 0;', '      if (on) dof?.set(on); lastFrameTick = 0;'), theWayOut],
+  'R22 cinema: off leaves the overlay on': [mutate('odin-cinema-stage.mjs', '      film.set(on);\n', '      if (on) film.set(on);\n'), theWayOut],
+  'R22 cinema: a foe hidden and gone stays hidden (kept by its id)': [mutate('odin-cinema-stage.mjs', 'const entity = on ? who(id) : hidden.get(id) ?? who(id);', 'const entity = who(id);'), theWayOut],
+  'R22 stage: no mark under the foe in hand': [mutate(STAGE, '    if (foe) GridSelector.render(gl, modelView, projection, fog, Math.round(foe[0]), Math.round(foe[1]));', ''), theWayOut],
+  'R22 director: the mark stays on when off': [mutate('odin-immersive.mjs', 'target: () => (on ? holds : null),', 'target: () => holds,'), theWayOut],
+  'R22 cinema: off leaves the pick off': [mutate('odin-cinema-stage.mjs', 'else if (pickWas !== null) { Mouse.intersect = pickWas; pickWas = null; }', ''), theWayOut],
   'stage: off does not give Legacy\'s view back': [mutate(STAGE, '      if (!on && Camera.target) Camera.init();\n', ''), theButton],
   'stage: on is off': [mutate(STAGE, '      immersive.set(on, Renderer.tick);', '      immersive.set(false, Renderer.tick);'), theButton],
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],
@@ -354,7 +498,7 @@ const MUTANTS = {
   'css: the discs touch': [mutate(CSS, 'width: min(32px, calc((100vw - 144px) / 7 - 2px)); height', 'width: min(32px, calc((100vw - 144px) / 7)); height'), theButton],
   'css: on has no lamp': [mutate(CSS, '.odin-fs-immersive[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }', '.odin-fs-immersive[aria-pressed="true"] > i { }'), theButton],
 };
-for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 120000 }, async () => {
+for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: scenario === theWayOut ? 300000 : 120000 }, async () => {
   await assert.rejects(run(served, scenario), assert.AssertionError);
 });
 

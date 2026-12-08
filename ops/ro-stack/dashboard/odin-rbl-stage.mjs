@@ -280,6 +280,7 @@ function dressHero(entity, tuple) {
 let booted = false, loadFailed = null;
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
+let aimed = () => null; // R22: 沉浸模式's foe in hand (the latest stage's director: aimed below), its cell marked after the ground
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
 // screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
 // the stage leaves Legacy's map and the eye shows 地圖準備中 (R3: a necessary departure, it must not cover the page). A load replaced since (setMap / cancelLoad bump _loadId) says nothing
@@ -381,6 +382,9 @@ function boot(aliases) {
   const ground = Ground.render;
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
+    // R22 第 7 點 (也不知道角色在打什麼怪): the director's foe in hand (target) gets Legacy's own hover cell mark (MapRenderer.js:338-358), no words.
+    const id = aimed(), foe = id === null ? null : EntityManager.get(id)?.position;
+    if (foe) GridSelector.render(gl, modelView, projection, fog, Math.round(foe[0]), Math.round(foe[1]));
   };
   booted = true;
 }
@@ -417,15 +421,17 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 包 1 (odin-cinema-stage.mjs): the overlay, the sky, the numbers, the depth of field, the lens, and the director's lookups for them.
   const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov) });
   const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
-    aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
+    aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap), panel: () => fitted, // R22: the eye's projection (eyeProjection)
     kit: kitOf, reduced: reducedMotion,
     // R7 鎖定: the nearest monster to a cell, over Legacy's own entity list (EntityManager.js:85 forEach; Entity.TYPE_MOB Entity.js:111), a dying one
     // left out as Legacy's own attack paths do (Engine/MapEngine/Entity.js:1431 ACTION.DIE).
-    mobNear: (x, y, cells) => {
+    // R22: min cells at least and the ids in except left out (the next prey: a monster no one fights, 4-10 cells off).
+    mobNear: (x, y, cells, min = 0, except = null) => {
       let best = null, far = cells;
-      EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
+      EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && !except?.has(e.GID) ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far && d >= min) { best = e.GID; far = d; } });
       return best;
     }, ...cinema.hooks });
+  aimed = () => immersive.target();
   function minimapFrame(tick) {
     immersive.frame(tick);
     cinema.frame(tick);
@@ -766,7 +772,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 12/06 user: the turn lives in full screen only; leaving it (odin-fullscreen.mjs set, every way out) puts the view back as a map entry does
     // (Camera.init, Camera.js:267-303: angle, height and zoom from the start; the stage's onLoad calls the same). 2nd package's pinch zoom resets here too.
     cameraReset() {
-      immersive.set(false);
+      // R22 第 8 點 (still dark until a reload): every way out ends 沉浸模式 whole (the overlay, the depth of field, the lens), not the director alone.
+      this.immersive(false);
       this.cameraLook(null);
       if (zoomHome) { Object.assign(CameraPreferences, zoomHome); CameraPreferences.save(); } // Camera.init reads it (Camera.js:299-303)
       if (Camera.target) Camera.init(); // no map yet: nothing turned

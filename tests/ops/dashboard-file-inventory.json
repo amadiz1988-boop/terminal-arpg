@@ -748,6 +748,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-immersive-shots.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-cinema-stage.mjs",
     "kind": "前端需要"
   },

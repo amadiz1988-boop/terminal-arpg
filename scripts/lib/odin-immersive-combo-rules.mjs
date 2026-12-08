@@ -95,11 +95,13 @@ export const COMBO_RULES = [
       if (fresh) assert.equal(zoom0, row.z);
       else assert.ok(Math.abs(zoom0 - zoomWas) / row.z < 0.02, `a held landing goes on with the push: ${zoomWas} -> ${zoom0}`);
       const id = w.next++; w.mobs.set(id, { position: [w.hero.position[0] + 3, w.hero.position[1] + 4, 0] });
-      w.run(300); w.hit(1, id);
+      w.run(300); let cutsWere = w.d().cuts, cutLast = false; w.hit(1, id);
       let prev = [w.camera.target.position[0] - w.hero.position[0], w.camera.target.position[1] - w.hero.position[1]];
       w.run(1200, () => {
         const now = [w.camera.target.position[0] - w.hero.position[0], w.camera.target.position[1] - w.hero.position[1]];
-        worstLook = Math.max(worstLook, Math.hypot(now[0] - prev[0], now[1] - prev[1]) / (FRAME / 1000)); prev = now;
+        // R22: a cut to frame the foe is no move (run()'s callback sees a frame's camera one callback late: the cut's and the next are left out)
+        if (w.d().cuts === cutsWere && !cutLast) worstLook = Math.max(worstLook, Math.hypot(now[0] - prev[0], now[1] - prev[1]) / (FRAME / 1000));
+        cutLast = w.d().cuts !== cutsWere; prev = now; cutsWere = w.d().cuts;
         most = Math.max(most, 1 - w.camera.zoomFinal / zoom0);
       });
       w.kill(id); w.run(500);
@@ -173,18 +175,18 @@ export const COMBO_RULES = [
     const far = aim([-5, -5], 300);
     assert.ok(turn(far.after, far.want) < 0.01 && far.forced === 1, `re-aimed: ${JSON.stringify(far)}`);
     const same = aim([-5, -5], 300);
-    assert.ok(turn(same.after, same.before) < 1e-9 && same.forced === 0, 'the same bearing again: no cut');
+    assert.ok(turn(same.after, same.before) < 1e-9 && same.forced <= 1, 'the same bearing again: no turn (R22: a cut that frames the foe out of the safe box, part of the landing, may come)');
     { // a second target inside the same second: the hop's bearing is set once
       fresh(); land(); w.run(300);
       const a = w.next++, b = w.next++;
       w.mobs.set(a, { position: [w.hero.position[0] - 5, w.hero.position[1] + 5, 0] }); w.mobs.set(b, { position: [w.hero.position[0] + 5, w.hero.position[1] - 5, 0] });
       w.hit(1, a); w.run(200); const yaw = w.camera.angleFinal[1], forced = w.d().forced;
       w.hit(1, b); w.run(FRAME);
-      assert.ok(turn(yaw, w.camera.angleFinal[1]) < 1e-9 && w.d().forced === forced, 'the second target turns nothing');
+      assert.ok(turn(yaw, w.camera.angleFinal[1]) < 1e-9 && w.d().forced <= forced + 1, 'the second target turns nothing (R22: a cut that frames it, part of the landing, may come)');
       w.kill(a); w.kill(b); w.run(600);
     }
     const late = aim([5, 5], 1100);
-    assert.ok(turn(late.after, late.before) < 1e-9 && late.forced === 0, 'a target after 1 s turns nothing');
+    assert.ok(turn(late.after, late.before) < 1e-9 && late.forced <= 1, 'a target after 1 s turns nothing (R22: a cut that frames it may come)');
     const soon = aim([5, -5], 300); // nonvacuous for the late one: the same target inside 1 s does re-aim
     assert.ok(turn(soon.after, soon.want) < 0.01 && soon.forced === 1, `re-aimed inside 1 s: ${JSON.stringify(soon)}`);
   }],
@@ -361,6 +363,25 @@ export const COMBO_RULES = [
       assert.equal(w.fx.filter(f => f.kind === 'kill').length, kills, 'a death the hero did not shoot is no kill');
       w.run(1600); const id = w.next++; w.mobs.set(id, { position: [w.hero.position[0] + 2, w.hero.position[1] + 5, 0] }); w.hit(1, id); w.run(200); w.kill(id);
       assert.deepEqual(w.fx.filter(f => f.kind === 'kill').at(-1).data.lines ? 1 : 0, density === 'low' ? 0 : 1, 'a chain broken by 1.5 s starts again: its 1st kill has the lines (but low)');
+    }
+  }],
+  ['R22 第 7 點 a hop\'s first target 5 degrees off its composition\'s line, 3 cells off (inside the frame): no cut, the bearing kept; the look point leans to it (the row\'s lean)', mod => {
+    const w = combo(mod, { cls: 0 }); // no class: no execution
+    for (let i = 0; i < 3; i++) w.teleport(200 + i * 10, 100);
+    w.start();
+    for (let k = 0; k < 8; k++) {
+      const h = w.hero.position; w.teleport(h[0] + 20, h[1]); w.run(FRAME);
+      const row = mod.HOPS.find(r => r.id === w.d().hop), line = w.camera.angleFinal[1] - row.off + 5;
+      let at = null; // the cell 3 off on that line (yawFacing has no inverse: the nearest of 1440 bearings)
+      for (let t = 0; t < 360; t += 0.25) { const d = [3 * Math.cos((t * Math.PI) / 180), 3 * Math.sin((t * Math.PI) / 180)], e = turn(mod.yawFacing(d[0], d[1]), line); if (!at || e < at[0]) at = [e, d]; }
+      assert.ok(at[0] < 0.2, 'nonvacuous: on the line');
+      const id = w.next++; w.mobs.set(id, { position: [w.hero.position[0] + at[1][0], w.hero.position[1] + at[1][1], 0] });
+      w.run(200); const cuts = w.d().cuts, yaw = w.camera.angleFinal[1]; w.hit(1, id); w.run(FRAME);
+      assert.deepEqual([w.d().cuts - cuts, w.camera.angleFinal[1]], [0, yaw], `${row.id}: a target 5 degrees off, in the frame: no cut, no turn`);
+      w.run(1000);
+      const t = w.camera.target.position, p = w.hero.position, lean = ((t[0] - p[0]) * at[1][0] + (t[1] - p[1]) * at[1][1]) / 3;
+      assert.ok(lean >= 0.8 * row.lean * 3, `${row.id}: the look point leans ${lean} cells to it`);
+      w.kill(id); w.run(600);
     }
   }],
 ];

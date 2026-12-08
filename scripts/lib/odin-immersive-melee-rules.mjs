@@ -31,12 +31,13 @@ function monster(w, { walk = 1400, blows = 5, every = 500, rest = 500, at = [3, 
 function swordsman(mod, opts = {}) {
   const w = combo(mod, { kit: 'melee', density: 'mid', ...opts });
   w.start();
-  w.comps = []; w.shotChanges = 0; w.walkTurn = 0; w.watchTurn = false; w.turnFrom = null;
+  w.comps = []; w.anyCut = []; w.shotChanges = 0; w.walkTurn = 0; w.watchTurn = false; w.turnFrom = null;
   const after = w.after;
   w.after = (d, d0) => {
     after(d, d0);
     if (d.hop && d.hop !== d0.hop) w.comps.push([w.tick, d.hop]);
     if (d.shot !== d0.shot) w.shotChanges++;
+    if (d.cuts !== d0.cuts) w.anyCut.push(w.tick); // R22: a rationed cut, or an insert's hard cut back
     if (w.watchTurn) { const y = w.camera.angleFinal[1]; if (w.turnFrom === null || d.cuts !== d0.cuts) w.turnFrom = y; else w.walkTurn = Math.max(w.walkTurn, turn(w.turnFrom, y)); } // kill -> next blow, moves only
   };
   return w;
@@ -69,8 +70,8 @@ export const MELEE_RULES = [
     assert.ok(big >= 4, `each execution has its kill inside it (predicted on the blow 1 s in): ${big}`);
     const gaps = comps.slice(1).map(([t], i) => t - comps[i][0]);
     assert.ok(Math.min(...gaps) >= MIN_SHOT - FRAME, `a composition is held its 1.25 s: ${Math.min(...gaps)} ms`);
-    const cutIn = comps.filter(([t]) => w.cutTicks.includes(t)).length;
-    assert.ok(cutIn >= 1 && cutIn < comps.length, `some cut in (the ration empty), the rest moved to: ${cutIn} / ${comps.length}`);
+    const cutIn = comps.filter(([t]) => w.anyCut.includes(t)).length; // R22: an insert's end cuts back to the next composition too
+    assert.ok(cutIn >= 1 && cutIn < comps.length, `some cut in (the ration empty, or back from an insert), the rest moved to: ${cutIn} / ${comps.length}`);
     for (const e of w.execs.filter(x => x.tick < w.tick - 2500 && x.kind !== 'split')) // (the split cuts back to the composition itself)
       assert.ok(w.comps.some(([t]) => t > e.tick && t <= e.tick + 2200), `an execution's end draws the next composition (${e.kind} @${e.tick})`);
     assert.ok(w.walkTurn <= PAN_MAX + 0.5, `the walk after a kill turns ${w.walkTurn.toFixed(1)} degrees at most (a move never past panMax)`);
@@ -91,7 +92,7 @@ export const MELEE_RULES = [
     assert.ok(Math.abs(w.camera.angleFinal[0] - row.p) < 0.5, `moved to its height: ${w.camera.angleFinal[0]} / ${row.p}`);
     { // a new foe off the line by more than 30 degrees: turned to by a move, no cut
       const yaw0 = w.camera.angleFinal[1], c0 = w.d().cuts, id = w.next++, h = w.hero.position, ang = (yaw0 - row.off + 120) * Math.PI / 180;
-      w.mobs.set(id, { position: [h[0] - Math.sin(ang) * 2, h[1] + Math.cos(ang) * 2, 0] }); w.cls.set(id, 1002);
+      w.mobs.set(id, { position: [h[0] - Math.sin(ang) * 2, h[1] + Math.cos(ang) * 2, 0] }); w.cls.set(id, 9100); // a class not learnt: no insert (R22)
       w.hit(1, id); w.run(2000);
       const turned = Math.abs(((w.camera.angleFinal[1] - yaw0 + 540) % 360) - 180);
       assert.ok(turned >= 25 && turned <= PAN_MAX + 0.5 && w.d().cuts === c0, `the new foe turned the view ${turned.toFixed(1)} degrees by a move, panMax at most (cuts ${w.d().cuts - c0})`);

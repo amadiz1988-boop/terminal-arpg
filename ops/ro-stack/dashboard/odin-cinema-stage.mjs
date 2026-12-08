@@ -20,6 +20,7 @@ import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { createSky } from './odin-sky.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
+import { SAFE } from './odin-immersive.mjs';
 
 // The gun's type (WeaponType.js:29-33, DBManager.js:2374-2396), the overlay's GUNS key; null: not a gun. kit: the hero's weapon as Legacy types it
 // (DBManager.js:2322 getWeaponType, :2845 isBow); 包 2: a rod or a staff (WeaponType.js:21 ROD, :34 TWOHANDROD) is a caster's (magic).
@@ -38,11 +39,18 @@ export function installCinema({ director, lens }) {
     classOf: id => EntityManager.get(id)?.job ?? 0,
     hpLow: () => { const life = Session.Entity?.life; return Boolean(life && life.hp_max > 0 && life.hp >= 0 && life.hp / life.hp_max < 0.3); },
     density: () => stored('odin.immersive.density', 'mid'),
-    hide: (id, on) => { const entity = EntityManager.get(id); if (entity) entity.hideEntity = on; },
+    // R22: the hidden sprite is kept by its entity, not its id: a foe gone (out) while hidden is Legacy's to reuse (its GID -1), and an id no
+    // longer finds it - its hideEntity left on would hide the next monster drawn with it. Off shows every one still hidden.
+    hide: (id, on) => { const entity = on ? who(id) : hidden.get(id) ?? who(id); if (!entity) return; entity.hideEntity = on; if (on) hidden.set(id, entity); else hidden.delete(id); },
+    // R22 an eye's height in map units: the body's top in Legacy's own bounding rect (EntityRender.js:1108-1111, sprite px up from the feet), a
+    // map unit being 175 / ySize px (SpriteRenderer.js:88-89), at 0.8 of it (Legacy's own first person: zOffset 2, Camera.js:518, for a
+    // body about 2.5 high). A sprite not drawn yet (rect still at its reset, EntityRender.js:87-90): 1.4. A big monster's eye is high, a small one's low.
+    eye: id => { const entity = who(id), top = entity?.boundingRect?.y1; return Number.isFinite(top) && top > 0 ? Math.min(6, Math.max(0.6, ((top * (entity.ySize ?? 5)) / 175) * 0.8)) : 1.4; },
     fx: (kind, data) => comic(kind, data),
   };
   // 包 1 the overlay (odin-film.mjs): a transparent 2D canvas over Legacy's, drawn after each Legacy frame while 沉浸模式 is on. The recoil's kick is
   // off with a stored 'odin.immersive.shake' = 'off'.
+  const hidden = new Map(); // id -> the entity hidden for it
   const film = createFilm({ source: Renderer.canvas, reduced: reducedMotion, shake: () => stored('odin.immersive.shake', 'on') !== 'off' });
   const who = id => (id === Session.AID || id === 'hero' ? Session.Entity : EntityManager.get(id));
   // Where an entity is on the screen, in the canvas's pixels: Legacy's sprite placement (SpriteRenderer.vs Project: x + 0.5, -z, y + 0.5) through
@@ -136,21 +144,24 @@ export function installCinema({ director, lens }) {
     Renderer.canvas.parentNode?.append(card);
     return card;
   }
-  let pickWas = null;
+  let pickWas = null, fovWas = null; // R22: what 沉浸模式 changed, kept at the way in and given back at the way out
   return {
     hooks,
     frame: tick => { if (director().on()) optics(tick); },
     set(on) {
+      if (on) fovWas ??= Renderer.vFov;
       film.set(on);
       if (on) film.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)
       if (on && !dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode });
       dof?.set(on); lastFrameTick = 0;
       if (on && dof && wantProbe() && !probeCard) dof.probe(Renderer.tick);
-      if (!on) { lens(15); probeCard?.remove(); probeCard = null; }
+      if (!on) { for (const entity of hidden.values()) entity.hideEntity = false; hidden.clear(); lens(fovWas ?? 15); fovWas = null; probeCard?.remove(); probeCard = null; }
       // Legacy's hover pick (MapRenderer.js:418-421) is no path of the eye: a close shot's sprite over the idle cursor would reach
       // EntityManager.setOverEntity, whose onMouseOver the eye never installs: no pick while the director has the view (p2).
       if (on) { pickWas ??= Mouse.intersect; Mouse.intersect = false; } else if (pickWas !== null) { Mouse.intersect = pickWas; pickWas = null; }
     },
-    diagnostics: () => ({ film: film.diagnostics(), dof: dof?.diagnostics() ?? null }),
+    // R22 第 7 點: where the hero and the foe in hand are on the screen now (canvas uv, y up; null: off the screen or none), read when asked.
+    diagnostics: () => { const id = director().on() ? director().target() : null;
+      return { film: film.diagnostics(), dof: dof?.diagnostics() ?? null, seen: director().on() ? { hero: uv(Session.Entity, SAFE.lift), foe: id === null ? null : uv(who(id), SAFE.lift), id, gone: id !== null && !who(id) } : null }; }, // the director's own lift (SAFE); gone: the foe left the map (dead)
   };
 }
