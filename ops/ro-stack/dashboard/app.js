@@ -331,6 +331,7 @@ const jobNames = {
     damageFloatPositionX: 72,
     damageFloatPositionY: 72,
     damageFloatArc: 100,
+    gfxEnhance: true, // 畫面增強 (odin-gfx.mjs), on by default (g211-gfx-style R4)
   };
 const damageFloatFontFamilies = Object.freeze({
   classic: 'Tahoma, Arial, sans-serif',
@@ -3359,6 +3360,7 @@ function syncAudioControls() {
   $('#musicToggle').checked = audioPrefs.musicEnabled;
   $('#soundToggle').checked = audioPrefs.soundEnabled;
   $('#damageFloatToggle').checked = audioPrefs.damageFloatsEnabled;
+  if ($('#gfxEnhanceToggle')) $('#gfxEnhanceToggle').checked = audioPrefs.gfxEnhance !== false;
   $('#damageFloatScale').value = audioPrefs.damageFloatScale;
   $('#damageFloatOpacity').value = audioPrefs.damageFloatOpacity;
   $('#damageFloatWeight').value = String(audioPrefs.damageFloatWeight);
@@ -5086,6 +5088,7 @@ function loadOdinRblStage() {
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
+      enhance: () => audioPrefs.gfxEnhance !== false, // 畫面增強: the stage reads it each frame (odin-gfx.mjs)
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
     .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
@@ -9313,6 +9316,8 @@ $('#soundToggle').onchange = (event) =>
   setAudio({ soundEnabled: event.target.checked });
 $('#damageFloatToggle').onchange = (event) =>
   setAudio({ damageFloatsEnabled: event.target.checked });
+$('#gfxEnhanceToggle').onchange = (event) =>
+  setAudio({ gfxEnhance: event.target.checked });
 $('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted });
 document.addEventListener('pointerdown', () => unlockAudio(true));
 document.addEventListener('keydown', () => unlockAudio(true));
