@@ -12,7 +12,7 @@ const SOURCE = readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard
 const load = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 function verdict(mod) {
   for (const [name, rule] of RULES) {
-    try { rule(mod); } catch (error) { return `${name}${error instanceof assert.AssertionError ? '' : ` (threw ${error?.name})`}`; }
+    try { rule(mod); } catch (error) { return `${String(name)}${error instanceof assert.AssertionError ? '' : ` (threw ${String(error?.name)})`}`; }
   }
   return null;
 }

@@ -30,7 +30,7 @@ export const RULES = [
   ['only TW class ids (19000-19998) ever show an emotion', mod => {
     const all = [tw(1, 100, 100, 18999), tw(2, 100, 100, 19999), tw(3, 100, 100, 1002), { ...tw(4), job: '19000' }, tw(5, 100, 100, 19000), tw(6, 100, 100, 19998)];
     const ids = new Set(run(mod, all, { to: 120000, r: 0.3 }).map(([, e]) => e.id));
-    assert.deepEqual([...ids].sort(), [5, 6]);
+    assert.deepEqual([...ids].sort((a, b) => a - b), [5, 6]);
   }],
   ['the first emotion is 8-25 s after an NPC is first seen', mod => {
     assert.equal(run(mod, [tw(1)], { r: 0 })[0][0], 8000);

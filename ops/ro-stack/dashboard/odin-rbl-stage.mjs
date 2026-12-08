@@ -155,8 +155,7 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   DB.getHatResource = id => Object.hasOwn(hatEffects, id) ? hatEffects[id] : null;
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
-  // G8L-211 TW NPC looks: the npcidentity rows DB.init merges into MonsterTable (DBManager.js:669-697), so getBodyPath names data/sprite/npc/<row> (:1490-1491).
-  Object.assign(MonsterTable, npc);
+  Object.assign(MonsterTable, npc); // G8L-211 TW NPC looks: npcidentity rows DB.init merges (DBManager.js:669-697), so getBodyPath names data/sprite/npc/<row> (:1490-1491)
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
   // G8L-211 H3: what AddItem puts in (DBManager.js:5911-5931, names already decoded by the generator) and loadTable's `_` to space (:909, :938).
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
@@ -430,15 +429,11 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
       return best;
     }, ...cinema.hooks });
-  // G8L-211 R4 (user 12/06): the TW NPCs' local emotions and staggered idle loops (odin-tw-chatter.mjs), through this session's feed, never the server.
-  // R6 (12/08): a TW look no entity wears any more is freed at once with Legacy's own remove (GL textures included), not 30 s later by clean.
-  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event),
-    release: job => { const path = DB.getBodyPath(job, 0); for (const ext of ['.spr', '.act']) MemoryManager.remove(Renderer.getContext(), path + ext); } });
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => ['.spr', '.act'].forEach(ext => MemoryManager.remove(Renderer.getContext(), DB.getBodyPath(job, 0) + ext)) }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
     cinema.frame(tick);
-    chatter.frame(tick);
-    feed?.admit(tick); // R6: the waiting TW NPCs are let in one at a time (odin-tw-chatter createTwGate)
+    chatter.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
@@ -633,12 +628,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const apply = event => {
-        Session.serverTick = event.at;
-        immersive.event(event, Renderer.tick);
-        const out = gate.pass(event);
-        return out.length ? out.map(one => packets.feed(one)).some(Boolean) : true; // a waiting TW entry is taken, just not drawn yet
-      };
+      const apply = event => { Session.serverTick = event.at; immersive.event(event, Renderer.tick); const out = gate.pass(event); return out.length ? out.map(one => packets.feed(one)).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
         // instead) and never reaches the lane.
@@ -663,10 +653,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts() }),
         local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
-        admit(now) { // Legacy's frame (minimapFrame): the next waiting TW NPC, if its turn has come
-          if (own !== feed || failed || map === null || parked || queue) return;
-          try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); }
-        },
+        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, // in minimapFrame
       };
       // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
       drain = () => {
