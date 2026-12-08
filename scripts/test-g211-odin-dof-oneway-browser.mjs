@@ -66,16 +66,16 @@ const NEAR = [0.5, 0.15], FAR = [0.5, 0.7]; // distance about 9.6 and 104 of the
 const band = (rows, [a, b]) => { const r = rows.slice(Math.ceil(a * SIZE), Math.floor(b * SIZE) + 1); return r.reduce((s, v) => s + v, 0) / r.length; };
 const OFF = { mode: 0, strength: 0 };
 const depth = (dir, a, b = a, rack = 0) => ({ mode: 2, strength: 1, range: 0.16, dir, rack, focusA: a, focusB: b });
-const CASES = [ // [name, look, { band: 'sharp' | 'soft' }]
+const CASES = /** @type {[string, object, Record<string, 'sharp' | 'soft'>][]} */ ([ // [name, look, { band: 'sharp' | 'soft' }]
   // first, before any look names a dir: the default (aim() keeps what it is not given)
-  ['no dir given: near (every product shot focuses a subject)', (({ dir, ...look }) => look)(depth('near', NEAR)), { near: 'sharp', horizon: 'soft', sky: 'soft' }],
+  ['no dir given: near (every product shot focuses a subject)', { mode: 2, strength: 1, range: 0.16, rack: 0, focusA: NEAR, focusB: NEAR }, { near: 'sharp', horizon: 'soft', sky: 'soft' }],
   ['focus far: beyond and the sky sharp, near soft', depth('far', FAR), { near: 'soft', horizon: 'sharp', sky: 'sharp' }],
   ['focus near: near sharp, far and the sky soft', depth('near', NEAR), { near: 'sharp', horizon: 'soft', sky: 'soft' }],
   ...[0, 0.5, 1].map(rack => [`rack near -> far at ${rack}, dir far: the far side stays sharp`, depth('far', NEAR, FAR, rack), { horizon: 'sharp', sky: 'sharp' }]),
   ...[0, 0.5, 1].map(rack => [`rack near -> far at ${rack}, dir near: the near side stays sharp`, depth('near', NEAR, FAR, rack), { near: 'sharp', sky: 'soft' }]),
   ['rack near -> far at 1, dir far: near soft at the far focus', depth('far', NEAR, FAR, 1), { near: 'soft' }],
   ['tilt: only below the band (the near side) soft', { mode: 1, strength: 1, focusY: 0.5, band: 0.1, feather: 0.22 }, { near: 'soft', horizon: 'sharp', sky: 'sharp' }],
-];
+]);
 
 function check(rows, base) {
   const bad = [];
