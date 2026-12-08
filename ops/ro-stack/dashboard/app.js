@@ -4425,6 +4425,7 @@ function renderEventDelta(lines, reset = false) {
     log.append(row);
     if (!reset || !/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line))
       playInterfaceEventSound(line);
+    if (!reset) globalThis.glassMotion?.levelUp(row.textContent); // G8L-211 glass motion 7/11: the [升級] row's island (glass-motion.js)
     if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));
   }
   while (log.childElementCount > 220) {
@@ -9124,6 +9125,7 @@ $('#characterReleaseForm').onsubmit = async (event) => {
     releaseReauthVerified = false;
     sessionStorage.removeItem(releaseReauthPendingKey);
     $('#characterReleasePassword').value = '';
+    globalThis.glassMotion?.dust($('#characterReleaseForm')); // G8L-211 glass motion 18: the card turns to dust as it goes
     show($('#characterReleaseDialog'), false);
     clearCharacterCreateDraft();
     await enter(null, false, intent);
