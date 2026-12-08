@@ -105,7 +105,7 @@ export const RULES = [
     assert.deepEqual(released, [[1000, 19002], [2000, 19001]]);
   }],
   // freeLook (R7): the release above, through Legacy's real MemoryManager. A stand-in GL counts gl.isTexture, the synchronous GPU query that
-  // MemoryManager.remove asks per frame (Core/MemoryManager.js:215-222) and that cost up to 1.4 s a TW look (g211-tw-extract R7 profile).
+  // MemoryManager.remove asks per frame (Core/MemoryManager.js:228, :233) and that cost up to 1.4 s a TW look (g211-tw-extract R7 profile).
   ['freeLook frees every texture of a TW look once, never asks gl.isTexture, and drops both entries', mod => {
     const calls = { isTexture: 0, deleted: [] };
     const gl = { isTexture: () => { calls.isTexture++; return true; }, deleteTexture: t => calls.deleted.push(t) };

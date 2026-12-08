@@ -22,8 +22,8 @@ export const TW_CAP = 24; // the most TW NPCs seen at once anywhere on the world
 export const TW_ADMIT_GAP = 300; // ms between two TW NPCs let into Legacy (createTwGate admit)
 const feature = () => ({ action: 1, frame: 0, repeat: false, play: true, next: { action: 0, frame: 0, repeat: true, play: true } });
 
-// R7: frees a look's files as Legacy's MemoryManager.remove does (Core/MemoryManager.js:205-249: deleteTexture per frame and palette, SpriteAtlas room,
-// the entry), but deletes and clears the textures first: remove() asks gl.isTexture() before each delete (:215-222), a synchronous round trip to the GPU
+// R7: frees a look's files as Legacy's MemoryManager.remove does (Core/MemoryManager.js:205-278: deleteTexture per frame and palette, SpriteAtlas room,
+// the entry), but deletes and clears the textures first: remove() asks gl.isTexture() before each delete (:228, :233), a synchronous round trip to the GPU
 // process that waits for the queued uploads. A TW look has up to ~150 frames: on the world tree under phone conditions remove() took up to 1.4 s a look,
 // 5.8 s in a 90 s walk (g211-tw-extract R7 profile). memory: Legacy's MemoryManager (get on a file not loaded gives no data; remove drops the slot).
 export function freeLook(gl, files, memory) {
