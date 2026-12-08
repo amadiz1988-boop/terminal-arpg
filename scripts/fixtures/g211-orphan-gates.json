@@ -99,7 +99,6 @@
     "scripts/test-world-map-script-evidence.mjs",
     "scripts/test-world-map-teleport-presentation.mjs",
     "scripts/test-world-map-teleport.mjs",
-    "scripts/test-world-tree-minimap.mjs",
     "scripts/test-world-tree-return-single-module.mjs",
     "scripts/test-world-tree-service-gen.mjs"
   ],

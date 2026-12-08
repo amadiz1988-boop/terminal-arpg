@@ -1116,15 +1116,15 @@
       "width": 340
     },
     "g8l_hub": {
-      "blocksX": 1,
-      "blocksY": 1,
-      "bytes": 93,
-      "height": 32,
-      "sha256": "36f98ff85d75ca60a82ca0b6f170ecedac53b82973628e40063ede18be478236",
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 9313,
+      "height": 400,
+      "sha256": "dd7a0149b5f9924f7cc1082f88616ab0c6769436d6a3b84d2fd64627f7263a2b",
       "source": "db/import/map_cache.dat",
-      "storedBlocks": 1,
-      "uniformBlocks": 0,
-      "width": 40
+      "storedBlocks": 42,
+      "uniformBlocks": 7,
+      "width": 400
     },
     "gef_dun00": {
       "blocksX": 4,
@@ -6122,7 +6122,7 @@
     {
       "path": "db/import/map_cache.dat",
       "pin": "decoded",
-      "sha256": "ea440d15af7ba3cf686156204f89eb4eb732139aa9d77a3da626cda3eea534e6"
+      "sha256": "f7de9736b88a1c120efaa934f0bd2e4a3f210c33109d52ef5a022cb8b3bc8976"
     },
     {
       "path": "db/re/map_cache.dat",

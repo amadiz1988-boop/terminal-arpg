@@ -8,7 +8,7 @@
   "title": "拍賣場",
   "order": 60,
   "sprite": "4_F_01",
-  "position": {"x": 24, "y": 12, "approachX": 24, "approachY": 13},
+  "position": {"x": 205, "y": 166, "approachX": 205, "approachY": 167},
   "open": "ENABLED",
   "fee": {"status": "EXTERNAL", "ref": "g8l-auction Native: listing 5000 Zeny, settlement tax 3%, three days"}
 }

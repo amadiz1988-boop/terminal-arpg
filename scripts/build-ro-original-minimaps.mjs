@@ -14,6 +14,7 @@ import { assertDeployablePath } from '../ops/ro-stack/local-ingest-policy.mjs';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { clientFile, readClientManifest } from './lib/odin-rbl-assets.mjs';
+import { BORROWED_MAPS } from './lib/odin-rbl-closure.mjs';
 import { minimapPng } from './lib/minimap-png.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 
@@ -51,7 +52,10 @@ for (const map of requestedMaps) {
   const releaseClass = standardSet.has(map) ? 'STANDARD_FARM_MAP_RELEASE' : specialSet.has(map) ? 'SPECIAL_TRANSPORT_HOLD'
     : acceptanceSet.has(map) ? 'VISUAL_ACCEPTANCE_SAMPLE' : 'EXPLORE_REACHABLE';
   if (kept.has(map)) { entries.push(kept.get(map)); continue; }
-  const row = manifest.rows.get(rblKey(`data/texture/${INTERFACE}/map/${map}.bmp`));
+  // A copy map shows its original's picture: the client's resnametable.txt names the original's bmp for a copy (e.g.
+  // 유저인터페이스\map\prt_fild08a.bmp#유저인터페이스\map\prt_fild08.bmp#), and g8l_hub is our copy of splendide (odin-rbl-closure BORROWED_MAPS).
+  const picture = Object.hasOwn(BORROWED_MAPS, map) ? BORROWED_MAPS[map].as : map;
+  const row = manifest.rows.get(rblKey(`data/texture/${INTERFACE}/map/${picture}.bmp`));
   if (!row) {
     entries.push({ map, releaseClass, sourceAsset: null, sourceArchive: null, sourceFormat: 'BMP', sourceVersion: 'Ragnarok.exe 2.0.0.1',
       sourceHash: null, webAsset: null, width: null, height: null, outputHash: null, availability: 'ORIGINAL_ASSET_MISSING' });

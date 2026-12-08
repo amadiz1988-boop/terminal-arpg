@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import {measureEdges, VIEWPORTS} from './lobby-edge-measure.mjs';
 
 // Desktop baseline measured on origin/feat/G8L-211-lobby-p1-c (34b5f23ed) with the same fixture: nothing may move on a desktop.
-// Hunt is 240 normally and 100 while the enlarged World Tree minimap is shown (world-tree-minimap.css:2-4, appears after the state push, timing varies).
-const DESKTOP_BEFORE = {left: [240], right: [240], hunt: [240, 100]};
+const DESKTOP_BEFORE = {left: [240], right: [240], hunt: [240]};
 const channels = css => css.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
 
 // `only` narrows the run to named viewports (the mutation test needs just the viewport its mutant lives in).

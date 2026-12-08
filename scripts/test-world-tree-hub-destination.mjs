@@ -62,7 +62,7 @@ test('the hub is a town landing and a pushed idle press admits one teleport', as
   assert.equal(hub.kind, 'town');
   assert.equal(hub.townTeleportAvailable, true);
   assert.equal(hub.kafraSaveService, false);
-  assert.deepEqual({x: hub.landing.x, y: hub.landing.y}, {x: 19, y: 16});
+  assert.deepEqual({x: hub.landing.x, y: hub.landing.y}, {x: 200, y: 170});
   const post = route(idle);
   const result = await post({mapId: 'g8l_hub', commandId: ID});
   assert.equal(result.statusCode, 202);
@@ -70,7 +70,7 @@ test('the hub is a town landing and a pushed idle press admits one teleport', as
   assert.equal(result.body.command.status, 'QUEUED');
   assert.equal(result.body.command.action, 'world_map_teleport');
   assert.equal(result.inserts.length, 1);
-  assert.deepEqual(result.inserts[0].payload, {targetMap: 'g8l_hub', kind: 'town', anchorX: 19, anchorY: 16, intentVersion: 2});
+  assert.deepEqual(result.inserts[0].payload, {targetMap: 'g8l_hub', kind: 'town', anchorX: 200, anchorY: 170, intentVersion: 2});
   assert.equal(result.inserts[0].expectedRevision, 7);
 });
 

@@ -71,7 +71,7 @@ let checks = 0;
   // G8L-108: no first-job aspiration is stored; the character starts outside the South Gate.
   assert.ok(!writes.some((s) => s.includes('terminal_target_job')), 'no aspiration stored');
   assert.deepEqual(['last_map', 'last_x', 'last_y', 'save_map', 'save_x', 'save_y']
-    .map((column) => values[columns.indexOf(column)]), ["'prt_fild08'", '0', '0', "'g8l_hub'", '19', '16'],
+    .map((column) => values[columns.indexOf(column)]), ["'prt_fild08'", '0', '0', "'g8l_hub'", '200', '170'],
     'Native random South Gate spawn and original Hub save point');
   checks += 8;
 }

@@ -99,7 +99,6 @@
     "scripts/test-g211-odin-fx-g3.mjs",
     "scripts/test-g211-odin-guild-emblem.mjs",
     "scripts/test-g211-odin-hair-attack.mjs",
-    "scripts/test-g211-odin-hub-jawaii.mjs",
     "scripts/test-g211-odin-immersive-mutations.mjs",
     "scripts/test-g211-odin-joystick-look.mjs",
     "scripts/test-g211-odin-logo-prime.mjs",
@@ -244,6 +243,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-south-gate-spawn-source.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=1024",
+    "scripts/test-g211-hub-splendide.mjs"
   ],
   [
     "node",
@@ -685,7 +689,6 @@
     "scripts/test-g211-odin-fullscreen.mjs",
     "scripts/test-g211-odin-gr2.mjs",
     "scripts/test-g211-odin-hair-attack-mutations.mjs",
-    "scripts/test-g211-odin-hub-jawaii-mutations.mjs",
     "scripts/test-g211-odin-immersive-legacy.mjs",
     "scripts/test-g211-odin-immersive.mjs",
     "scripts/test-g211-odin-k1-legacy-ticks.mjs",
@@ -1207,11 +1210,6 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-world-map-teleport.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "scripts/test-world-tree-minimap.mjs"
   ],
   [
     "node",
