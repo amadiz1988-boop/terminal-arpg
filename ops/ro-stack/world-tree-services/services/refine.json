@@ -8,7 +8,7 @@
   "title": "精煉",
   "order": 20,
   "sprite": "4_M_DWARF",
-  "position": {"x": 24, "y": 20, "approachX": 24, "approachY": 19},
+  "position": {"x": 205, "y": 174, "approachX": 205, "approachY": 173},
   "open": "ENABLED",
   "fee": {"status": "EXTERNAL", "ref": "rathena:db/re/refine.yml via refineui"}
 }

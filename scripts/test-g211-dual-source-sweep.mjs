@@ -48,7 +48,7 @@ function availability({ push, savePoint, cooldown = '0', db = '10	100	%C	pronter
   return get({ accountId: 1, characterId: 7 }).then(result => ({ result, queries }));
 }
 const NATIVE = { baseLevel: 50, zeny: 5_000_000, map: 'prontera' };
-const SAVE = { map: 'g8l_hub', x: 19, y: 16 };
+const SAVE = { map: 'g8l_hub', x: 200, y: 170 };
 
 test('儲存據點：Native authoritativeSavePoint 為準，DB save_map(prontera) 不介入', async () => {
   const { result } = await availability({ push: NATIVE, savePoint: SAVE });
@@ -58,7 +58,7 @@ test('儲存據點：Native authoritativeSavePoint 為準，DB save_map(prontera
 });
 
 test('沒有 Native 儲存據點：顯示未設定，不借 DB 的存檔點', async () => {
-  const { result } = await availability({ push: NATIVE, savePoint: null, db: '10	100	%C	g8l_hub	19	16' });
+  const { result } = await availability({ push: NATIVE, savePoint: null, db: '10	100	%C	g8l_hub	200	170' });
   assert.equal(result.player.savedTown, null);
   assert.equal(result.player.savedTownSetupRequired, true);
 });
@@ -72,7 +72,7 @@ test('等級門檻與 Zeny：用推送 lv／zeny，DB 的 10 級／100 Zeny 與 
 });
 
 test('Native 等級低於門檻照擋，DB 的高等級不救', async () => {
-  const { result } = await availability({ push: { ...NATIVE, baseLevel: 12 }, savePoint: SAVE, db: '90	9000000	%C	g8l_hub	19	16' });
+  const { result } = await availability({ push: { ...NATIVE, baseLevel: 12 }, savePoint: SAVE, db: '90	9000000	%C	g8l_hub	200	170' });
   assert.equal(result.maps[0].buttonState, 'LEVEL_TOO_LOW');
 });
 

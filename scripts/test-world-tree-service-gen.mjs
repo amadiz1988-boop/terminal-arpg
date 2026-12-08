@@ -125,7 +125,7 @@ try {
   await t('legacy NPC id, hub arrival tile and existing tab id collide', async () => {
     const dir = fs.mkdtempSync(path.join(sandbox, 'cfg-'));
     const a = JSON.parse(fs.readFileSync(path.join(examples, 'exchange_test_a.json'), 'utf8'));
-    fs.writeFileSync(path.join(dir, 'inventory.json'), JSON.stringify({...a, serviceId: 'inventory', npcId: 'G8L_HubRefine', position: {x: 19, y: 16, approachX: 19, approachY: 17}}));
+    fs.writeFileSync(path.join(dir, 'inventory.json'), JSON.stringify({...a, serviceId: 'inventory', npcId: 'G8L_HubRefine', position: {x: 200, y: 170, approachX: 200, approachY: 171}}));
     const c = codes(await run(opts([dir])));
     for (const code of ['NPC_ID_DUPLICATE', 'TILE_COLLISION', 'TAB_ID_COLLISION']) assert.ok(c.includes(code), code + ' in ' + c);
   });

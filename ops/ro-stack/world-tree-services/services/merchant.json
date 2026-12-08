@@ -8,7 +8,7 @@
   "title": "商店",
   "order": 10,
   "sprite": "83",
-  "position": {"x": 14, "y": 20, "approachX": 14, "approachY": 19},
+  "position": {"x": 195, "y": 174, "approachX": 195, "approachY": 173},
   "open": "ENABLED",
   "fee": {"status": "EXTERNAL", "ref": "rathena:npc_buylist/pc_modifybuyvalue"}
 }

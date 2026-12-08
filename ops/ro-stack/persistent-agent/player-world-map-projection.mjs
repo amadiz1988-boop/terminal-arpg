@@ -122,8 +122,8 @@ export function buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache,
   const hub = { map: 'g8l_hub', name: '世界樹', kind: 'town',
     locationClass: 'SERVICE_HUB', kafraSaveService: false,
     farmable: false, farmSelectionAvailable: false, townTeleportAvailable: true,
-    minLevel: null, landing: { x: 19, y: 16, source: 'world-tree:g8l_hub' },
-    savedPoint: { map: 'g8l_hub', x: 19, y: 16 } };
+    minLevel: null, landing: { x: 200, y: 170, source: 'world-tree:g8l_hub' },
+    savedPoint: { map: 'g8l_hub', x: 200, y: 170 } };
   townRows.set(hub.map, hub);
   rows.set(hub.map, hub);
   for (const map of positioned)

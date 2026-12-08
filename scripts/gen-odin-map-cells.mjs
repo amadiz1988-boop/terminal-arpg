@@ -18,7 +18,7 @@ export const DEFAULT_OUT = join(repo, 'public/ro/data/odin-map-cells');
 // the first cache holding a map wins. re/ and db/ are tracked files: pin their bytes. import/ is built by build.py with Python's zlib,
 // whose compressed bytes depend on the zlib build, so it is pinned by its decoded content (name, size, every cell).
 export const PINS = Object.freeze([
-  { path: 'db/import/map_cache.dat', pin: 'decoded', sha256: 'ea440d15af7ba3cf686156204f89eb4eb732139aa9d77a3da626cda3eea534e6' },
+  { path: 'db/import/map_cache.dat', pin: 'decoded', sha256: 'f7de9736b88a1c120efaa934f0bd2e4a3f210c33109d52ef5a022cb8b3bc8976' },
   { path: 'db/re/map_cache.dat', pin: 'file', sha256: 'e871cb73bae86d4be6e32d35ed34cc0456920203f3ffa4687bdba8eedaf627fd' },
   { path: 'db/map_cache.dat', pin: 'file', sha256: '00d277d00e70f476ceef9608f0b45a2a85bfc5ebf1fabf92f46e86f63648282e' },
 ]);

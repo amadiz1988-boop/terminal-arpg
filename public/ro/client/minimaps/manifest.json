@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "taskId": "RO_ORIGINAL_COLOR_MINIMAP_V1",
-  "generatedAt": "2026-12-05T20:41:34.269Z",
+  "generatedAt": "2026-12-06T08:35:04.895Z",
   "sourceClient": {
     "path": "Ragnarok.exe",
     "version": "2.0.0.1",
@@ -42,8 +42,8 @@
     },
     "exploreReachable": {
       "count": 508,
-      "available": 324,
-      "missing": 184
+      "available": 325,
+      "missing": 183
     }
   },
   "entries": [
@@ -1720,16 +1720,18 @@
     {
       "map": "g8l_hub",
       "releaseClass": "EXPLORE_REACHABLE",
-      "sourceAsset": null,
-      "sourceArchive": null,
+      "sourceAsset": "data/texture/유저인터페이스/map/splendide.bmp",
+      "sourceArchive": "data.grf",
       "sourceFormat": "BMP",
       "sourceVersion": "Ragnarok.exe 2.0.0.1",
-      "sourceHash": null,
-      "webAsset": null,
-      "width": null,
-      "height": null,
-      "outputHash": null,
-      "availability": "ORIGINAL_ASSET_MISSING"
+      "sourceHash": "53665a6722b01d886a6b1d4c4015cf0538e52478707f19c45e0a79bcb59815b4",
+      "archiveHash": null,
+      "webAsset": "/ro/client/minimaps/g8l_hub.png?v=1c682f7f79bfb0a5",
+      "width": 512,
+      "height": 512,
+      "outputHash": "1c682f7f79bfb0a578a0ee3fb033989e5f66956524aa0391c53a56adf7af87ae",
+      "availability": "AVAILABLE",
+      "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
     },
     {
       "map": "gef_dun00",

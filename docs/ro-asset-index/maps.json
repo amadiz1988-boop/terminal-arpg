@@ -3455,18 +3455,26 @@
         {
           "tier": 1,
           "sourceType": "client-map-minimap-v1",
-          "sourcePath": null,
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/splendide.bmp",
           "verifiedAt": "2026-12-06"
         }
       ],
-      "assetStatus": "missing",
+      "assetStatus": "ready",
       "miniMap": {
         "sourceType": "client",
-        "container": null,
-        "sourcePath": null,
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/splendide.bmp",
+        "sourceSha256": "53665a6722b01d886a6b1d4c4015cf0538e52478707f19c45e0a79bcb59815b4",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
         "assetRole": "map-minimap",
-        "verified": false,
-        "availability": "ORIGINAL_ASSET_MISSING"
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/g8l_hub.png",
+        "webSha256": "1c682f7f79bfb0a578a0ee3fb033989e5f66956524aa0391c53a56adf7af87ae",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
       }
     },
     {

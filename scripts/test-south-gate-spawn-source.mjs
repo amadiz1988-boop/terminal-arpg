@@ -88,9 +88,9 @@ check('project farm registry admits the field as a player farm map', () => {
 });
 check('save point matches the fixed Native Hub endpoint', () => {
   const hub = read(SOUTH_GATE_SAVE_SOURCE.file), p = SOUTH_GATE_SAVE_POINT;
-  assert.deepEqual(p, {map: 'g8l_hub', x: 19, y: 16});
+  assert.deepEqual(p, {map: 'g8l_hub', x: 200, y: 170});
   assert.match(hub, /map_name = "g8l_hub"/);
-  assert.match(hub, /arrival_x = 19, arrival_y = 16/);
+  assert.match(hub, /arrival_x = 200, arrival_y = 170/);
   evidence.savePoint = {...p, file: SOUTH_GATE_SAVE_SOURCE.file};
 });
 const withPaFixture = fn => {

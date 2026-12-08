@@ -649,7 +649,7 @@ async function playerWorldMapAvailability(account) {
   const currentIsTown = worldMapTownFlagMaps.has(currentMap) ||
     playerWorldMapProjection.townRows.has(currentMap);
   const savedTownRow = playerWorldMapProjection.townRows.get(savedMap);
-  const savedTown = savedMap === 'g8l_hub' && Number(savedX) === 19 && Number(savedY) === 16
+  const savedTown = savedMap === 'g8l_hub' && Number(savedX) === 200 && Number(savedY) === 170
     ? { map: savedMap, name: savedTownRow?.name ?? '世界樹',
       x: Number(savedX), y: Number(savedY) } : null;
   const rows = [...playerWorldMapProjection.farmRows.values(),
@@ -659,7 +659,7 @@ async function playerWorldMapAvailability(account) {
       farmable: row.kind === 'farm',
       farmSelectionAvailable: row.kind === 'farm',
       minLevel: row.minLevel,
-      ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 19, y: 16 } : null,
+      ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 200, y: 170 } : null,
         saveAvailable: row.map === 'g8l_hub' } : {}) };
     if (!currentMap || baseLevel === null || zeny === null)
       return { ...playerRow, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
@@ -1554,11 +1554,11 @@ async function buildCanonicalFarmRules(account, base, preparedConfig) {
 }
 
 async function nativeSupplyServicePlan(account) {
-  // Canonical World Tree merchant/kafra metadata: NPC cells 14,20 / 19,24.
-  // Native owns arrival at g8l_hub,19,16; these are the in-map approach legs.
+  // Canonical World Tree merchant/kafra metadata: NPC cells 195,174 / 200,178 (Native tools/shared-service-hub/hub.json, splendide's plaza).
+  // Native owns arrival at g8l_hub,200,170; these are the in-map approach legs.
   const graph = new Map();
-  const storageServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 19, 23);
-  const shopServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 14, 19);
+  const storageServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 200, 177);
+  const shopServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 195, 173);
   return { storageNpcName: '#G8L_HubStorage', shopNpcName: 'G8L_HubMerchant',
     storageMenuIndex: 1, storageServiceRoute, shopServiceRoute };
 }

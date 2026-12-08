@@ -8,7 +8,7 @@
   "title": "倉庫",
   "order": 30,
   "sprite": "112",
-  "position": {"x": 19, "y": 24, "approachX": 19, "approachY": 23},
+  "position": {"x": 200, "y": 178, "approachX": 200, "approachY": 177},
   "open": "ENABLED",
   "fee": {"status": "EXTERNAL", "ref": "npc:F_KafStor fee 0 Zeny"}
 }
