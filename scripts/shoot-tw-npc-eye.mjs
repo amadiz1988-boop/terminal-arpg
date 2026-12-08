@@ -6,6 +6,9 @@
 // Shots: dir-0..7 (every NPC turned to that direction; 0 south, clockwise: EntityRender.js:796-800), walk-* while each TW NPC walks (mv events,
 // Legacy's NOTIFY_MOVE -> WALK action 1, EntityAction.js:245-250); video.webm is the whole run.
 // --chatter (R4): the TW NPCs stand as a group by the hero for 60 s; chat-* is each time a Legacy emotion (odin-tw-chatter.mjs) shows on a head.
+// --placement <placement.json> --spots name:x,y;... (R5): the real g8l_hub (splendide by scope mapAlias, resnametable style: MapLoader.js:292-296)
+//   with the hero on each spot and every placed TW NPC within AREA_SIZE 14 (clif area, what Native's sight sends) fed as the server's 'in' entry
+//   (rAthena facing; Legacy turns it, PacketStructure.js:309). place-<name> is each spot after the map and the looks settle.
 import { mkdirSync, readFileSync, writeFileSync, readdirSync, renameSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
@@ -16,7 +19,7 @@ import { RECORD_PATH, clientFile, readClientManifest } from './lib/odin-rbl-asse
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
 import { addTwRows, readTwNpcs } from './lib/odin-rbl-tw.mjs';
 
-const { values } = parseArgs({ options: { out: { type: 'string' }, chatter: { type: 'boolean' } } });
+const { values } = parseArgs({ options: { out: { type: 'string' }, chatter: { type: 'boolean' }, placement: { type: 'string' }, spots: { type: 'string' } } });
 if (!values.out) throw new Error('--out required');
 const clientRoot = process.env.RO_CLIENT_FULL;
 if (!clientRoot) throw new Error('RO_CLIENT_FULL is required');
@@ -30,7 +33,9 @@ const npc = readTwNpcs(repo);
 const record = JSON.parse(readFileSync(join(repo, RECORD_PATH), 'utf8'));
 const scope = { scope: record.scope, tables: { ...record.paperdoll?.tables, npc } };
 
-const BOX = { w: 720, h: 420, cx: 360, cy: 300 };
+const PLACE = values.placement ? JSON.parse(readFileSync(values.placement, 'utf8')).rows.map(r => ({ id: r.id, x: r.x, y: r.y, dir: (4 - r.dir + 8) % 8 })) : null;
+const SPOTS = (values.spots ?? '').split(';').filter(Boolean).map(s => { const [name, xy] = s.split(':'); const [x, y] = xy.split(',').map(Number); return { name, x, y }; });
+const BOX = PLACE ? { w: 393, h: 805, cx: 196, cy: 470 } : { w: 720, h: 420, cx: 360, cy: 300 };
 // x along the row: Kafra, then the TW looks, the hero in the middle; NPC GIDs 600+.
 const ROW = [{ cls: 117, nm: 'Kafra(RO)' }, ...Object.entries(npc).map(([id, name]) => ({ cls: Number(id), nm: name }))];
 const PAGE = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><div id="win" style="position:relative;width:${BOX.w}px;height:${BOX.h}px"></div><script type="module">
@@ -44,13 +49,29 @@ try {
   const { default: Camera } = await import(V + 'Renderer/Camera.js');
   const { default: SpriteRenderer } = await import(V + 'Renderer/SpriteRenderer.js');
   const scope = ${JSON.stringify(scope)};
-  const B = ${JSON.stringify(BOX)}, ROW = ${JSON.stringify(ROW)}, CHATTER = ${Boolean(values.chatter)};
-  const stage = createRblStage({ scope: scope.scope, tables: scope.tables, selfLook: () => ({ sex: 1, hair: 2 }) });
+  const B = ${JSON.stringify(BOX)}, ROW = ${JSON.stringify(ROW)}, CHATTER = ${Boolean(values.chatter)}, PLACE = ${JSON.stringify(PLACE)}, SPOTS = ${JSON.stringify(SPOTS)};
+  const mapAlias = PLACE && Object.fromEntries(['rsw', 'gnd', 'gat'].map(x => ['g8l_hub.' + x, 'splendide.' + x]));
+  const stage = createRblStage({ scope: scope.scope, mapAlias, tables: scope.tables, selfLook: () => ({ sex: 1, hair: 2 }) });
   const canvas = stage.canvas;
   Object.assign(canvas.style, { position: 'absolute', left: '0px', top: '0px', width: B.w + 'px', height: B.h + 'px' });
   document.getElementById('win').append(canvas);
   stage.size(B.w, B.h, 1, B.cx, B.cy);
   const feed = stage.open();
+  if (PLACE) {
+    const wait = async (ok, ms) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await new Promise(r => setTimeout(r, 100)); return ok(); };
+    out.spots = [];
+    for (const spot of SPOTS) {
+      feed.feed(undefined, { k: 'base', map: 'g8l_hub', self: { id: 10, kd: 'pc', cls: 0, x: spot.x, y: spot.y, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] } });
+      const loaded = await wait(() => stage.active() && !stage.diagnostics().failure && EntityManager.get(10), 240000);
+      const near = PLACE.filter(r => Math.abs(r.x - spot.x) <= 14 && Math.abs(r.y - spot.y) <= 14);
+      near.forEach(r => feed.feed({ e: 'in', at: Date.now(), id: 500000 + r.id, kd: 'npc', cls: r.id, x: r.x, y: r.y, dir: r.dir, st: 0, spd: 200, opt: 0, lv: 0, src: 'sight' }));
+      await new Promise(r => setTimeout(r, 30000)); // big TW sprites (up to 7 MB) load through swiftshader
+      out.spots.push({ ...spot, loaded: Boolean(loaded), sent: near.length, drawn: near.filter(r => EntityManager.get(500000 + r.id)).length, diag: stage.diagnostics().failure });
+      out.shots['place-' + spot.name] = out.spots.at(-1);
+      window.__shot = 'place-' + spot.name; await new Promise(ok => { const t = setInterval(() => { if (!window.__shot) { clearInterval(t); ok(); } }, 20); });
+    }
+    throw 'placed';
+  }
   const X0 = 170, Y0 = 370;
   feed.feed(undefined, { k: 'base', map: 'prt_fild08', self: { id: 10, kd: 'pc', cls: 0, x: X0, y: Y0 + 3, dir: 0, st: 0, spd: 150, opt: 0, lv: 9,
     look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] } });
@@ -113,7 +134,7 @@ try {
   await picture('idle-after-walk');
   }
   feed.close();
-} catch (error) { out.error = String(error?.stack ?? error); }
+} catch (error) { if (error !== 'placed') out.error = String(error?.stack ?? error); }
 out.done = true;
 </script>`;
 
@@ -124,11 +145,12 @@ const server = createServer((req, res) => {
   if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
   if (url.pathname.startsWith('/ro/client/rbl/')) {
     const key = rblKeyOfPath(url.pathname);
-    if (/^data\/(prt_fild08)\./.test(key ?? '')) { hung.push(res); return; } // no map: the row on a plain ground (as shoot-hatfx-eye)
+    if (!PLACE && /^data\/(prt_fild08)\./.test(key ?? '')) { hung.push(res); return; } // no map: the row on a plain ground (as shoot-hatfx-eye)
     const row = key && manifest.rows.get(key);
     served.set(key, row ? row.source : 404);
     if (!row) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(readFileSync(clientFile(clientRoot, row))); return;
+    let body; try { body = readFileSync(clientFile(clientRoot, row)); } catch { served.set(key, 404); res.writeHead(404); res.end(); return; } // a loose row (BGM) the eye can skip
+    res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(body); return;
   }
   const file = resolve(DASH, `.${decodeURIComponent(url.pathname)}`);
   if (!file.startsWith(DASH) || !TYPES[extname(file)]) { res.writeHead(404); res.end(); return; }
