@@ -166,26 +166,26 @@ async function runRules({ createOpeningPreload }) {
   assert.deepEqual([net.calls.length, pre.progress()], [0, null], '省流量模式不抓、沒有進度');
   // 時機：logo 沒在播就等閒置；按下開眼（urgent）立刻；閒置輪到時已抓過或地圖已換就不抓。
   net = fakeNet({ '/m': 10, '/n': 10, '/o': 10 });
-  const idles = [];
-  pre = createOpeningPreload({ fetch: net.fetch, list: async ({ map }) => [{ url: `/${map}`, bytes: 10 }], now: () => false, idle: fn => idles.push(fn), saveData: () => false });
-  pre.map('m');
-  await drain();
+  const idles = [], lobbies = [];
+  pre = createOpeningPreload({ fetch: net.fetch, list: async ({ map, lobby }) => { lobbies.push([map, lobby]); return [{ url: `/${map}`, bytes: 10 }]; }, now: () => false, idle: fn => idles.push(fn), saveData: () => false });
+  pre.map('m'); await drain();
   assert.deepEqual([net.calls.length, idles.length], [0, 1], '沒有 logo：先排閒置，不立刻抓');
-  pre.map('m');
-  assert.equal(idles.length, 1, '同一張地圖在等閒置時不重排');
-  pre.map('m', true);
-  await drain();
+  pre.map('m'); assert.equal(idles.length, 1, '同一張地圖在等閒置時不重排');
+  pre.map('m', true); await drain();
   assert.deepEqual(net.gets(), ['/m'], '按下開眼立刻抓');
-  idles[0]();
-  await drain();
+  idles[0](); await drain();
   assert.deepEqual([net.gets(), pre.progress().loaded], [['/m'], 10], '閒置輪到時已經抓過：不重來');
-  pre.map('n'); pre.map('o');
-  idles[1]();
-  await drain();
+  pre.map('n'); pre.map('o'); idles[1](); await drain();
   assert.deepEqual(net.gets(), ['/m'], '閒置輪到時地圖已換（n→o）：舊的不抓');
-  idles[2]();
-  await drain();
+  idles[2](); await drain();
   assert.deepEqual(net.gets(), ['/m', '/o'], '目前這張在閒置時抓');
+  assert.deepEqual(lobbies, [['m', null], ['o', undefined]], 'R7：急件（開眼、出發）那輪只列地圖（lobby null：不列大廳、NPC、服務）；閒置那輪才列');
+  let release; const trip = fakeNet({ '/hub': { size: 10, gate: new Promise(resolve => { release = resolve; }) }, '/prt': 10 }), later = [];
+  pre = createOpeningPreload({ fetch: trip.fetch, list: async ({ map }) => [{ url: `/${map}`, bytes: 10 }], now: () => false, idle: fn => later.push(fn), saveData: () => false });
+  pre.map('hub', true); pre.map('prt'); await drain(); later[0](); await drain(); // the trip's last push from the old map asks for an idle run
+  assert.deepEqual([trip.gets(), trip.calls[0].signal.aborted], [['/hub'], false], 'R7：出發（急件）還在抓：過場中舊地圖的閒置那輪不打斷它');
+  pre.map('hub'); release(); await drain(); later[0](); await drain();
+  assert.deepEqual(trip.gets(), ['/hub'], 'R7：目的地的推送一到就取消舊地圖的閒置（急件抓完也不抓舊地圖）');
 }
 // 文件還在載：先不抓（頁面自己的檔優先）；載完才開始。
 async function pageFirst({ createOpeningPreload }) {
@@ -287,14 +287,17 @@ const PRELOAD_BAD = {
   notLow: [swap(PRELOAD, "fetch(item.url, { priority: 'low', cache: 'force-cache', signal })", "fetch(item.url, { cache: 'force-cache', signal })"), runRules],
   revalidatesCached: [swap(PRELOAD, "fetch(item.url, { priority: 'low', cache: 'force-cache', signal })", "fetch(item.url, { priority: 'low', signal })"), runRules],
   refetches: [swap(PRELOAD, '.filter(item => !fetched.has(item.url))', ''), runRules],
-  sameMapAgain: [swap(PRELOAD, 'if (saveData() || name === running) return;', 'if (saveData()) return;'), runRules],
+  sameMapAgain: [swap(PRELOAD, 'if (name === running) { wanted = name; return; }', '{ wanted = name; }'), runRules],
   overCounts: [swap(PRELOAD, 'const counted = Math.min(value.byteLength, item.bytes - got);', 'const counted = value.byteLength;'), runRules],
   failedStillOwed: [swap(PRELOAD, '    mine.total -= item.bytes - got;', ''), runRules],
   noAbort: [swap(PRELOAD, '    run?.abort();\n', ''), runRules],
-  ignoresSaveData: [swap(PRELOAD, 'if (saveData() || name === running) return;', 'if (name === running) return;'), runRules],
+  ignoresSaveData: [swap(PRELOAD, '    if (saveData()) return;', ''), runRules],
   progressUnderSaveData: [swap(PRELOAD, 'progress: () => (saveData() ? null : held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),', 'progress: () => (held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),'), runRules],
-  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name); return; }', '{ void start(name); return; }'), runRules],
-  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name); return; }', 'if (now()) { void start(name); return; }'), runRules],
+  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent); return; }', '{ void start(name, urgent); return; }'), runRules],
+  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent); return; }', 'if (now()) { void start(name, urgent); return; }'), runRules],
+  urgentLobby: [swap(PRELOAD, 'withLobby = !lobbyDone && !urgent;', 'withLobby = !lobbyDone;'), runRules],
+  idleOverRush: [swap(PRELOAD, ' && rush?.done !== false) void start(name);', ') void start(name);'), runRules],
+  sameMapKeepsIdle: [swap(PRELOAD, '    if (name === running) { wanted = name; return; }', '    if (name === running) return;'), runRules],
   sixLanes: [swap(PRELOAD, 'const LANES = 2;', 'const LANES = 6;'), lanesRule],
   urgentSixLanes: [swap(PRELOAD, 'Array.from({ length: LANES }', 'Array.from({ length: Math.max(LANES, 6) }'), lanesRule],
   oldListRead: [swap(PRELOAD, 'if (listed?.schema === LIST_SCHEMA) for', 'if (listed) for'), listRules],
@@ -305,8 +308,8 @@ const PRELOAD_BAD = {
   yieldToIgnored: [swap(PRELOAD, '    yieldTo(fn) { busy = fn; },', '    yieldTo() {},'), yieldRule],
   yieldAbortsInFlight: [swap(PRELOAD, '{ if (busy()) await pause(); else', '{ if (busy()) { run?.abort(); await pause(); } else'), yieldRule],
   idleRequeued: [swap(PRELOAD, '    if (name === wanted) return; // already waiting for its idle moment\n', ''), runRules],
-  idleFetchesStale: [swap(PRELOAD, 'if (wanted === name && running !== name) void start(name);', 'if (running !== name) void start(name);'), runRules],
-  idleRestarts: [swap(PRELOAD, 'if (wanted === name && running !== name) void start(name);', 'if (wanted === name) void start(name);'), runRules],
+  idleFetchesStale: [swap(PRELOAD, 'if (wanted === name && running !== name && rush', 'if (running !== name && rush'), runRules],
+  idleRestarts: [swap(PRELOAD, 'if (wanted === name && running !== name && rush', 'if (wanted === name && rush'), runRules],
   lobbyDoneWithoutLobby: [swap(PRELOAD, "if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;", 'if (!signal.aborted && withLobby) lobbyDone = true;'), lobbyAfterLogin],
   lobbyNeverDone: [swap(PRELOAD, "if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;", ''), lobbyAfterLogin],
   mapFilesNotFirst: [swap(PRELOAD, '.files.toSorted((a, b) => rank(a[0]) - rank(b[0])))', '.files)'), listRules],
@@ -572,7 +575,7 @@ void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調�
 const pressed = async app => {
   const run = await realPage({ splashOn: false, press: true, app });
   assert.equal(run.idleRequests, 0, '還沒按：閒置沒輪到，什麼都沒抓');
-  assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/sprite/npc/tw_t.act', '/ro/client/rbl/data/sprite/npc/tw_t.spr', '/ro/client/rbl/data/texture/hub.bmp'], '按下開眼就抓自己角色地圖清單裡的檔');
+  assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], '按下開眼就抓自己角色地圖清單裡的檔（急件只列地圖，R7）');
 };
 void test('真頁面：按下開眼立刻抓地圖（不等閒置）', { timeout: 240000 }, () => pressed(null));
 void test('變異 pressNeverFetches（按下開眼不交給預載）必須紅', { timeout: 240000 }, () =>

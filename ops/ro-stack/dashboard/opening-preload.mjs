@@ -86,7 +86,7 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
-  let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, lobbyDone = false, held = () => false;
+  let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, rush = null, lobbyDone = false, held = () => false;
   async function pull(item, mine, signal) {
     let got = 0;
     try {
@@ -104,10 +104,11 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
     mine.total -= item.bytes - got; // what did not come is no longer owed: the share moves up, never down
   }
   const pause = () => new Promise(resolve => setTimeout(resolve, YIELD_MS));
-  async function start(map) {
+  async function start(map, urgent = false) {
     run?.abort();
     wanted = running = map;
-    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone;
+    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && !urgent; // R7: an urgent run (eye, trip) is the map only; the rest waits for an idle run
+    if (urgent) rush = mine;
     try {
       await loaded();
       const listed = await list({ map, lobby: withLobby ? undefined : null, fetch }), unseen = listed.filter(item => !fetched.has(item.url));
@@ -129,11 +130,12 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   // The map to hold in the cache (null: none known). The same map again does nothing; another map stops the run under way (one at a time).
   // urgent: the player has just opened the eye, so not at an idle moment but now.
   function map(name = null, urgent = false) {
-    if (saveData() || name === running) return;
-    if (urgent || now()) { void start(name); return; }
+    if (saveData()) return;
+    if (name === running) { wanted = name; return; } // R7: also calls off an idle run asked for meanwhile (a trip's last push from the old map)
+    if (urgent || now()) { void start(name, urgent); return; }
     if (name === wanted) return; // already waiting for its idle moment
     wanted = name;
-    idle(() => { if (wanted === name && running !== name) void start(name); });
+    idle(() => { if (wanted === name && running !== name && rush?.done !== false) void start(name); }); // R7: never over an urgent run under way
   }
   return {
     map,
