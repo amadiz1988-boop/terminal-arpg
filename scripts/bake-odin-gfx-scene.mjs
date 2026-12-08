@@ -85,7 +85,8 @@ export async function sceneInPage({ map, aliases }) {
 // 離線在每張房屋貼圖上找「比四周牆面暗一截（或偏青藍）、大小像窗、不碰貼圖邊」的區塊，相鄰的窗格合成一扇窗，輸出貼圖座標矩形（0～1，v 向下＝貼圖第一列，
 // Legacy 上傳貼圖不翻轉 WebGL.js），夜裡整個矩形透暖光＝玻璃與窗格都在燈裡。px＝RGBA（Uint8，洋紅 255,0,255＝原廠透明色，不算）。
 export const WINDOW = Object.freeze({ max: 6, minArea: 0.0012, maxArea: 0.045, minSide: 0.035, minFill: 0.3, aspect: [0.22, 2.6], gap: 2, ring: 0.1, maxSat: 0.22, minWall: 0.3,
-  skip: /roof|bak\d|frm\d|flo|shp|open/i }); // 人工核對（R7 普隆德拉／世界樹／斐揚／夢羅克總表）：屋頂、攤位、花店、蓋子上的暗塊不是窗
+  skip: /roof|bak\d|frm\d|flo|shp|open|(?:^|\\)(?:pron_min0(?:2_0[123]|3_0[12])|prontrade_0[134]|al-hou-w[1-4]|pron-tradew2|wepon-wall-[23]|pron-ch[14]|pron-ctwr3|pron-house-5|pron-tl4)\.bmp$/i }); // 人工核對（R7 普隆德拉／世界樹／斐揚／夢羅克總表）：屋頂、攤位、花店、蓋子上的暗塊不是窗
+// R8（藝術審查 R7-B2 表）：普隆德拉這 20 張只標到半扇／一角、疊框、或標在屋頂／木樑／磚牆上，整張不亮（不亮的窗不違和，半亮的會）
 export function windowRects(px, w, h, opt = WINDOW, name = '') {
   if (opt.skip?.test(name)) return [];
   const n = w * h, L = new Float32Array(n), key = new Uint8Array(n);

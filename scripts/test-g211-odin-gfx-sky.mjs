@@ -133,7 +133,16 @@ void test('scene: windowRects — 窗格合成一扇、碰邊／太小不算、�
   const keyed = new Uint8Array(128 * 128 * 4); for (let i = 0; i < keyed.length; i += 4) keyed.set([255, 0, 255, 255], i);
   assert.deepEqual(windowRects(keyed, 128, 128), [], 'all magenta (transparent) = no windows');
 });
-void test('scene/gfx R7: 燈罩玻璃 — 整張偏白低彩度才算；頂點表把燈罩標 1、其他燈的貼圖 0', () => {
+void test('scene R8: 人工排除名單 — 藝術審查 R7-B2 表上 20 張普隆德拉貼圖不給窗，同城標對的照舊', () => {
+  const P = 'ÇÁ·ÐÅ×¶ó\\'; // 原廠 GRF 路徑前綴（manifest 裡的鍵）
+  const bad = ['pron_min02_01', 'pron_min02_02', 'pron_min02_03', 'pron_min03_01', 'pron_min03_02', 'prontrade_01', 'prontrade_03', 'prontrade_04',
+    'al-hou-w1', 'al-hou-w2', 'al-hou-w3', 'al-hou-w4', 'pron-tradew2', 'wepon-wall-3', 'pron-ctwr3', 'wepon-wall-2', 'pron-house-5', 'pron-tl4'];
+  for (const n of bad) assert.deepEqual(windowRects(synth(), 128, 128, undefined, `${P}${n}.bmp`), [], n);
+  for (const n of ['pron-ch1.bmp', 'pron-ch4.bmp']) assert.deepEqual(windowRects(synth(), 128, 128, undefined, n), [], n); // 根目錄貼圖（無前綴）
+  for (const n of [`${P}pron_min04_01.bmp`, `${P}prontrade_02.bmp`, `${P}al-hou-sw1.bmp`, `${P}wepon-wall-1.bmp`, `${P}pron-house-4.bmp`, `${P}pron-tl1.bmp`, 'pron-ch3.bmp', 'pron-ch10.bmp', `${P}xpron-ch1.bmp`])
+    assert.equal(windowRects(synth(), 128, 128, undefined, n).length, 2, `kept: ${n}`);
+});
+void test('scene/gfx R7: 燈罩玻璃 —整張偏白低彩度才算；頂點表把燈罩標 1、其他燈的貼圖 0', () => {
   const tex = c => { const px = new Uint8Array(64 * 64 * 4); for (let i = 0; i < px.length; i += 4) px.set([...c, 255], i); return px; };
   assert.equal(isLampGlass(tex([235, 230, 215]), 64, 64), true, 'white shade');
   assert.equal(isLampGlass(tex([200, 170, 120]), 64, 64), false, 'beige stone (not bright enough share)');
