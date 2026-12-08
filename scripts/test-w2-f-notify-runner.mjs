@@ -268,3 +268,10 @@ test('G8L-211 glass motion test has both scheduling and explicit registration', 
   assert.equal(stages.flat().filter(arg => arg === file).length, 1);
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
+
+test('G8L-211 gfx enhance test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-gfx.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});

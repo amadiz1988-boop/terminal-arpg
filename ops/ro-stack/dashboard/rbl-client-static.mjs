@@ -47,7 +47,10 @@ export function createRblClientStatic({ publicRoot, itemIcons }) {
     cached = { mtimeMs: info.mtimeMs, files, shared };
     return cached;
   }
-  return async function serveRblClient(pathname, response, request, securityHeaders) {
+  // asset-versions.mjs 的版本表直接讀這份（不重讀、不重算 sha）。
+  serveRblClient.index = index;
+  return serveRblClient;
+  async function serveRblClient(pathname, response, request, securityHeaders) {
     const byId = itemIdPath.exec(pathname)?.[1];
     let png = itemPngPath.exec(pathname)?.[1];
     if (!byId && !png && !namespace.test(pathname)) return null;
@@ -89,5 +92,5 @@ export function createRblClientStatic({ publicRoot, itemIcons }) {
     response.writeHead(200, { ...headers, 'content-length': content.length });
     response.end(request.method === 'HEAD' ? undefined : content);
     return true;
-  };
+  }
 }

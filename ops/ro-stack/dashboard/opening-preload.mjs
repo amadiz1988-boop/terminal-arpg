@@ -31,11 +31,22 @@ export async function serviceMedia(modules = () => Promise.all([import('./krm-fr
   return [MERCHANT_FILM, { src: refineAssets.forgeLoop, poster: refineAssets.forgePoster }, CARD_ALCHEMIST_FILM].flatMap(film => [film.poster, film.src]);
 }
 
+// ②b G8L-211 畫面增強 R5: the map's offline-baked light (odin-gfx.mjs loadBake), the manifest and the picture by the very URLs the stage asks
+// (odin-gfx-glsl.mjs bakeImageUrl), so the stage finds them in the cache (each picture about 4.8 MB). None when the player turned 畫面增強 off
+// (app.js audioPrefs, localStorage ro-audio) or the map has no bake.
+export const gfxEnhanceOn = () => { try { return JSON.parse(globalThis.localStorage?.getItem('ro-audio') || '{}').gfxEnhance !== false; } catch { return true; } };
+export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs') } = {}) {
+  if (!enabled()) return [];
+  const { BAKE_ROOT, bakeImageUrl } = await module(), manifestUrl = `${BAKE_ROOT}manifest.json`;
+  const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), entry = response.ok ? (await response.json())?.maps?.[map] : null;
+  return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
+}
+
 // The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobbyMedia above; a player
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
 // its three files and ground textures, each with its size) ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
@@ -46,6 +57,7 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
     const listed = response.ok ? await response.json() : null;
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
+  if (map && bake) try { for (const item of await bake(map, { fetch })) add(item.url, item.bytes, 'bake'); } catch { /* no bake deployed: the stage draws Legacy's own light */ }
   if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }
   return items;
 }
@@ -54,9 +66,10 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 // now(): true while the logo plays, so the run starts at once; otherwise it waits for an idle moment.
 // loaded(): settles once the document's own files are in (window load): the page's start is never made to share the line with this.
 // busy(): Legacy is loading a map (its requests are under way): no file is started meanwhile.
+// cached(url): G8L-211 asset-cache: the file is already in the page's own store (asset-sw.js, asked through asset-cache.mjs roAssetCached): skipped, no request and no revalidation (also no HEAD).
 // R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it at most this long, then goes as before.
 export const HOLD_CAP_MS = 15_000;
-export function createOpeningPreload({ busy = () => false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
+export function createOpeningPreload({ busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
@@ -84,7 +97,8 @@ export function createOpeningPreload({ busy = () => false, fetch = globalThis.fe
     const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone;
     try {
       await loaded();
-      const listed = await list({ map, lobby: withLobby ? undefined : null, fetch }), items = listed.filter(item => !fetched.has(item.url));
+      const listed = await list({ map, lobby: withLobby ? undefined : null, fetch }), unseen = listed.filter(item => !fetched.has(item.url));
+      const stored = await Promise.all(unseen.map(item => cached(item.url))), items = unseen.filter((item, at) => !stored[at]);
       // A size the list does not carry is the server's own (HEAD Content-Length; these files are served as they are stored).
       await Promise.all(items.filter(item => item.bytes === null).map(async item => {
         try { const response = await fetch(item.url, { method: 'HEAD', priority: 'low', signal }); item.bytes = response.ok ? Number(response.headers.get('content-length')) || -1 : -1; } catch { item.bytes = -1; }

@@ -740,6 +740,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "asset-cache.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "asset-sw.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-fullscreen.mjs",
     "kind": "前端需要"
   },
@@ -753,6 +761,18 @@
   },
   {
     "path": "odin-dof.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-glsl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx.mjs",
     "kind": "前端需要"
   },
   {
@@ -1025,6 +1045,10 @@
   },
   {
     "path": "rbl-client-static.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "asset-versions.mjs",
     "kind": "伺服器專用"
   },
   {
