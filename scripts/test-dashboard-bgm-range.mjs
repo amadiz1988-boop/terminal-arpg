@@ -17,8 +17,10 @@ const digest = createHash('sha256').update(bytes).digest('hex');
 const hashed = `/assets/ui-themes/test/bgm.${digest.slice(0, 16)}.mp3`;
 const badHash = '/assets/ui-themes/test/bgm.0000000000000000.mp3';
 const plain = '/ro/client/bgm/range-fixture.mp3';
+// tw-bgm R2: a client mp3 named by its content; the same 16 hex in upper case or outside /ro/client is not a content name.
+const named = `/ro/client/bgm/tw.${digest.slice(0, 16)}.mp3`, namedUpper = `/ro/client/bgm/tu.${digest.slice(0, 16).toUpperCase()}.mp3`, namedMaps = `/ro/maps/tw.${digest.slice(0, 16)}.mp3`;
 const paths = [hashed, badHash, '/assets/ui-themes/test/plain.mp3', '/other.mp3',
-  '/ro/maps/test.mp3', '/ro/client/bgm/large.mp3', '/assets/ui-themes/test/plain.mp4'];
+  '/ro/maps/test.mp3', '/ro/client/bgm/large.mp3', '/assets/ui-themes/test/plain.mp4', named, namedUpper, namedMaps];
 let work, child, port;
 
 test.before(async () => {
@@ -265,4 +267,74 @@ for (const [path, status, body, encoding] of [
   assert.equal(response.status, status);
   if (body) assert.equal(response.body.toString(), body);
   assert.equal(response.headers['content-encoding'], encoding);
+});
+
+// tw-bgm R2 (12/08: 253 requests for one mp3 in a minute; no ETag or Last-Modified reached play.g8land.com, and Chromium keeps a media range only
+// under a validator). A content-named client mp3: immutable and its name hash as ETag; every mp3: Last-Modified, so a reload revalidates to 304.
+test('content-named client MP3 is immutable with its name hash as strong ETag, on 200, 206 and HEAD', {timeout: 30_000}, async () => {
+  for (const [headers, method, status] of [[{}, 'GET', 200], [{range: 'bytes=2-5'}, 'GET', 206], [{}, 'HEAD', 200]]) {
+    const response = await call(headers, method, named);
+    assert.equal(response.status, status);
+    assert.equal(response.headers['cache-control'], 'public, max-age=31536000, immutable');
+    assert.equal(response.headers.etag, `"${digest.slice(0, 16)}"`);
+    assert.match(response.headers['last-modified'], / GMT$/);
+  }
+});
+
+test('content-named MP3 If-None-Match beats Range: 304 without disk reads; another tag streams', {timeout: 30_000}, async () => {
+  for (const tag of [`"${digest.slice(0, 16)}"`, `W/"${digest.slice(0, 16)}"`, `"x", "${digest.slice(0, 16)}"`, '*']) {
+    const before = events().length;
+    const response = await call({'if-none-match': tag, range: 'bytes=2-5'}, 'GET', named);
+    assert.equal(response.status, 304, tag);
+    assert.equal(response.headers.etag, `"${digest.slice(0, 16)}"`);
+    assert.equal(response.body.length, 0);
+    assert.deepEqual(events().slice(before), []);
+  }
+  for (const tag of ['"other"', `"${digest.slice(0, 15)}"`, '']) {
+    const response = await call({'if-none-match': tag, range: 'bytes=2-5', 'if-modified-since': 'Fri, 01 Jan 2100 00:00:00 GMT'}, 'GET', named);
+    assert.equal(response.status, tag ? 206 : 304, `tag ${tag}`); // a present If-None-Match decides alone; an empty one is absent
+  }
+});
+
+test('content-named MP3 If-Range: its ETag resumes the range, anything else gets the whole file', {timeout: 30_000}, async () => {
+  const same = await call({range: 'bytes=2-5', 'if-range': `"${digest.slice(0, 16)}"`}, 'GET', named);
+  assert.equal(same.status, 206); assert.equal(same.body.toString(), '2345');
+  for (const ifRange of ['"other"', `W/"${digest.slice(0, 16)}"`, 'Fri, 01 Jan 2100 00:00:00 GMT']) {
+    const other = await call({range: 'bytes=2-5', 'if-range': ifRange}, 'GET', named);
+    assert.equal(other.status, 200, ifRange); assert.deepEqual(other.body, bytes);
+  }
+});
+
+for (const [path, cache] of [[namedUpper, 'public, max-age=3600'], [namedMaps, 'no-store']])
+  test(`${path} is not a content name: its own cache policy, no ETag`, {timeout: 30_000}, async () => {
+    const response = await call({range: 'bytes=2-5'}, 'GET', path);
+    assert.equal(response.status, 206);
+    assert.equal(response.headers['cache-control'], cache);
+    assert.equal(response.headers.etag, undefined);
+  });
+
+test('plain MP3 Last-Modified revalidates: If-Modified-Since at or after it is 304, before it or unparsable streams', {timeout: 30_000}, async () => {
+  const first = await call({range: 'bytes=2-5'});
+  const modified = first.headers['last-modified'];
+  assert.match(modified, /^[A-Z][a-z]{2}, \d\d [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d GMT$/);
+  const at = Date.parse(modified);
+  for (const [since, status] of [[modified, 304], [new Date(at + 1000).toUTCString(), 304], [new Date(at - 1000).toUTCString(), 206], ['nonsense', 206], ['', 206]]) {
+    const before = events().length;
+    const response = await call({'if-modified-since': since, range: 'bytes=2-5'});
+    assert.equal(response.status, status, since);
+    assert.equal(response.headers['last-modified'], modified);
+    if (status === 304) { assert.equal(response.body.length, 0); assert.deepEqual(events().slice(before), []); }
+  }
+  // If-None-Match present: If-Modified-Since is ignored (RFC 9110 13.2.2), and a plain mp3 has no ETag to match.
+  assert.equal((await call({'if-none-match': '*', 'if-modified-since': modified, range: 'bytes=2-5'})).status, 206);
+});
+
+test('plain MP3 If-Range by date: its Last-Modified resumes, another date or a tag gets the whole file', {timeout: 30_000}, async () => {
+  const modified = (await call({}, 'HEAD')).headers['last-modified'];
+  const same = await call({range: 'bytes=2-5', 'if-range': modified});
+  assert.equal(same.status, 206);
+  for (const ifRange of [new Date(Date.parse(modified) + 1000).toUTCString(), '"tag"']) {
+    const other = await call({range: 'bytes=2-5', 'if-range': ifRange});
+    assert.equal(other.status, 200, ifRange); assert.deepEqual(other.body, bytes);
+  }
 });

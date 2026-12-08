@@ -46,6 +46,41 @@
       "source": "C:\\Users\\Administrator\\Pictures\\ROIMG\\Superfly『Beautiful』Music Video_320k.mp3",
       "bytes": 12195885,
       "sha256": "c523f02f897952981287bd792dc786549c1382425b96593dd366d27d3f859c74"
+    },
+    {
+      "url": "/ro/client/bgm/tw-login_bgm.42813e54e4bff988.mp3",
+      "source": "E:/ghost-island-research/talesweaver-assets/bgm-preview/tw-login_bgm.mp3",
+      "bytes": 870412,
+      "sha256": "42813e54e4bff988483d82c3c4e5c7beb4f4be7ad0bfbcb23fe8966dd03f3dbe",
+      "license": "TalesWeaver（天翼之鍊）官方授權，使用者 2026-12-06 取得；私有素材，不進公開 Git"
+    },
+    {
+      "url": "/ro/client/bgm/tw-0002.ab78b80d81946e9c.mp3",
+      "source": "E:/ghost-island-research/talesweaver-assets/bgm-preview/tw-0002.mp3",
+      "bytes": 1548288,
+      "sha256": "ab78b80d81946e9c50ea5bf6680d02f41d17c0ea7dfd3e20730cca624185d0c9",
+      "license": "TalesWeaver（天翼之鍊）官方授權，使用者 2026-12-06 取得；私有素材，不進公開 Git"
+    },
+    {
+      "url": "/ro/client/bgm/tw-0011.48f7f665091afe33.mp3",
+      "source": "E:/ghost-island-research/talesweaver-assets/bgm-preview/tw-0011.mp3",
+      "bytes": 985088,
+      "sha256": "48f7f665091afe3302e1049d5e0e7f868ba965131ce140b7fc4cecd721344a2f",
+      "license": "TalesWeaver（天翼之鍊）官方授權，使用者 2026-12-06 取得；私有素材，不進公開 Git"
+    },
+    {
+      "url": "/ro/client/bgm/tw-0180.03ebe01a626d8f9d.mp3",
+      "source": "E:/ghost-island-research/talesweaver-assets/bgm-preview/tw-0180.mp3",
+      "bytes": 7387110,
+      "sha256": "03ebe01a626d8f9d5226f76258b607937040884984b8664698b49889fab6d0cb",
+      "license": "TalesWeaver（天翼之鍊）官方授權，使用者 2026-12-06 取得；私有素材，不進公開 Git"
+    },
+    {
+      "url": "/ro/client/bgm/tw-0087.fdbf149a027b24a7.mp3",
+      "source": "E:/ghost-island-research/talesweaver-assets/bgm-preview/tw-0087.mp3",
+      "bytes": 1646592,
+      "sha256": "fdbf149a027b24a7c7bafc185acf9378547c4fe5990fb43a4992b68956e620e5",
+      "license": "TalesWeaver（天翼之鍊）官方授權，使用者 2026-12-06 取得；私有素材，不進公開 Git"
     }
   ],
   "playlists": {
@@ -54,6 +89,8 @@
       "12-streamside.mp3"
     ],
     "g8l_hub": [
+      "tw-login_bgm.42813e54e4bff988.mp3",
+      "tw-0002.ab78b80d81946e9c.mp3",
       "g121-let-it-out.mp3",
       "g121-hioriyitai.mp3",
       "g121-homura.mp3",
@@ -62,5 +99,18 @@
     ]
   },
   "policySource": "PC9 user-provided South Gate and World Tree music supersession, 2026-10-04",
-  "worldTreePolicySource": "PC9_WORLD_TREE_FIVE_TRACK_REPLACE_20261009; exact original bytes, ordered five-track loop"
+  "worldTreePolicySource": "PC9_WORLD_TREE_FIVE_TRACK_REPLACE_20261009; exact original bytes, ordered five-track loop",
+  "immersivePlaylists": {
+    "g8l_hub": [
+      "tw-login_bgm.42813e54e4bff988.mp3",
+      "tw-0002.ab78b80d81946e9c.mp3",
+      "tw-0011.48f7f665091afe33.mp3"
+    ],
+    "huntAfterMapMusic": [
+      "tw-0180.03ebe01a626d8f9d.mp3",
+      "tw-0087.fdbf149a027b24a7.mp3"
+    ]
+  },
+  "talesWeaverPolicySource": "G8L-211 tw-bgm 使用者 2026-12-08：世界樹第一首 01（登入畫面 login_bgm）、第二首 04（0002），其後接原五首循環；世界樹沉浸模式 01/04/10（0011）；狩獵沉浸模式 地圖原曲→08（0180）→09（0087）循環",
+  "talesWeaverRelease": "amadiz1988-boop/ghost-island-assets release talesweaver-bgm-20261208-r2（5 首內容雜湊檔名 mp3＋LICENSE-TalesWeaver-BGM.md＋SHA256SUMS；私有 repo）"
 }
