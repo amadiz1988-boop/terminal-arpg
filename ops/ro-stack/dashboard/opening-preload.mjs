@@ -120,11 +120,14 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
       const fits = [];
       for (const item of items) if (item.bytes >= 0 && mine.total + item.bytes <= budget) { fits.push(item); mine.total += item.bytes; } // in priority order; one too big is skipped
       mine.sized = true;
+      // The lobby part (lobby, World Tree NPCs, films) is the logo's: once its run starts downloading it is not listed again, also when the next map cuts
+      // that run off (web-perf-bisect: on a phone line the next map's run listed all 290 NPCs again, downloaded while the player walked); what did not
+      // come loads when it is used (Legacy's own). A run with no lobby (not logged in yet), or cut off before this point, leaves it for the next.
+      if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;
       let next = 0;
       await Promise.all(Array.from({ length: LANES }, async () => {
         while (next < fits.length && !signal.aborted) { if (busy()) await pause(); else await pull(fits[next++], mine, signal); }
       }));
-      if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true; // a run with no lobby (not logged in yet) leaves it for the next
     } finally { mine.sized = true; mine.done = true; }
   }
   // The map to hold in the cache (null: none known). The same map again does nothing; another map stops the run under way (one at a time).

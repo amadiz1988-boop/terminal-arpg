@@ -219,6 +219,23 @@ async function lobbyAfterLogin({ createOpeningPreload }) {
   await drain();
   assert.deepEqual([asked, net.gets()], [['lobby', 'lobby', 'no-lobby'], ['/lobby.mp4', '/m1', '/m2']], '大廳抓過之後不再問大廳');
 }
+// G8L-211 web-perf-bisect（R34 回滾：手機網路下 logo 那輪還在抓世界樹 290 組 NPC 時角色換了地圖，下一輪又把大廳＋NPC 全部重列、在遊戲中下載）：
+// 大廳那段（大廳、世界樹 NPC、服務影片）是 logo 那輪的，開始下載後被下一張地圖打斷也不再重列；還在列清單／量大小就被打斷的，下一輪照樣列。
+async function lobbyOncePerPage({ createOpeningPreload }) {
+  let release; const gate = new Promise(resolve => { release = resolve; });
+  const net = fakeNet({ '/npc.spr': { size: 10, gate }, '/m1': 10, '/m2': 10 }), asked = [];
+  const list = async ({ map, lobby }) => { asked.push(lobby === null ? 'no-lobby' : 'lobby'); return [...(lobby !== null ? [{ url: '/npc.spr', bytes: 10, part: 'npc' }, { url: '/lobby.mp4', bytes: 10, part: 'lobby' }] : []), ...(map ? [{ url: `/${map}`, bytes: 10, part: 'map' }] : [])]; };
+  let pre = createOpeningPreload({ fetch: net.fetch, list, now: () => true, saveData: () => false });
+  pre.map('m1'); await drain();
+  assert.deepEqual(net.gets(), ['/npc.spr', '/lobby.mp4', '/m1'], 'logo 那輪：大廳那段開始下載（NPC 還在抓）');
+  pre.map('m2'); await drain(); release(); await drain();
+  assert.deepEqual([asked, net.gets().slice(3)], [['lobby', 'no-lobby'], ['/m2']], '開始下載後被下一張地圖打斷：下一輪不再列大廳／NPC（沒抓到的用到時由 Legacy 自己載）');
+  let opened; const listing = new Promise(resolve => { opened = resolve; }); const asked2 = [];
+  pre = createOpeningPreload({ fetch: fakeNet({ '/m1': 10, '/m2': 10, '/lobby.mp4': 10 }).fetch, now: () => true, saveData: () => false,
+    list: async ({ map, lobby }) => { asked2.push(lobby === null ? 'no-lobby' : 'lobby'); if (asked2.length === 1) await listing; else if (asked2.length === 2) await new Promise(() => {}); return [...(lobby !== null ? [{ url: '/lobby.mp4', bytes: 10, part: 'lobby' }] : []), { url: `/${map}`, bytes: 10, part: 'map' }]; } });
+  pre.map('m1'); await drain(); pre.map('m2'); await drain(); opened(); await drain(); pre.map('m3'); await drain(); // m1 cut off while listing, then m2 too
+  assert.deepEqual(asked2, ['lobby', 'lobby', 'lobby'], '還在列清單就被打斷（一個檔都沒開始）：之後那輪照樣列大廳');
+}
 // R5（R82 回歸：急件 6 路與 Legacy 自己的 6 路搶同主機連線）：不論有沒有人在等，同時最多 2 個。
 async function lanesRule({ createOpeningPreload }) {
   const files = {}, gate = new Promise(() => {});
@@ -264,6 +281,7 @@ async function yieldRule({ createOpeningPreload }) {
 }
 void test('讓路：Legacy 載地圖時不開新檔', () => load(PRELOAD).then(yieldRule));
 void test('大廳：未登入那輪不算抓過大廳', () => load(PRELOAD).then(lobbyAfterLogin));
+void test('大廳那段每頁只列一次：logo 那輪開始下載後被換圖打斷，下一輪不重列（web-perf-bisect）', () => load(PRELOAD).then(lobbyOncePerPage));
 void test('時機：文件載完才開始抓', () => load(PRELOAD).then(pageFirst));
 void test('清單：大廳在前、地圖在後，列不出來的略過', () => load(PRELOAD).then(listRules));
 void test('大廳那段：沒選守護神才抓預設那位，選過的不問', () => load(PRELOAD).then(lobbyRules));
@@ -312,6 +330,9 @@ const PRELOAD_BAD = {
   idleRestarts: [swap(PRELOAD, 'if (wanted === name && running !== name && rush', 'if (wanted === name && rush'), runRules],
   lobbyDoneWithoutLobby: [swap(PRELOAD, "if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;", 'if (!signal.aborted && withLobby) lobbyDone = true;'), lobbyAfterLogin],
   lobbyNeverDone: [swap(PRELOAD, "if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;", ''), lobbyAfterLogin],
+  lobbyDoneEvenAborted: [swap(PRELOAD, "if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;", "if (listed.some(item => item.part === 'lobby')) lobbyDone = true;"), lobbyOncePerPage],
+  lobbyDoneAfterRun: [swap(PRELOAD, "      if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;\n", '').replace('      }));\n    } finally', "      }));\n      if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;\n    } finally"), lobbyOncePerPage],
+  lobbyNeverDoneOnce: [swap(PRELOAD, "if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true;", ''), lobbyOncePerPage],
   mapFilesNotFirst: [swap(PRELOAD, '.files.toSorted((a, b) => rank(a[0]) - rank(b[0])))', '.files)'), listRules],
   mapFilesWrongOrder: [swap(PRELOAD, "['.rsw', '.gat', '.gnd']", "['.gnd', '.gat', '.rsw']"), listRules],
   mapFilesCaseSensitive: [swap(PRELOAD, 'path.toLowerCase().endsWith(ext)', 'path.endsWith(ext)'), listRules],
