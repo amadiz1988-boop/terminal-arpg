@@ -666,6 +666,7 @@
     "scripts/test-g211-gacha-fill.mjs",
     "scripts/test-g211-gacha-fill2-invisible.mjs",
     "scripts/test-g211-game-cli.mjs",
+    "scripts/test-g211-glass-motion.mjs",
     "scripts/test-g211-gone-not-disconnect.mjs",
     "scripts/test-g211-gone-preserves-behavior.mjs",
     "scripts/test-g211-hub-loss-no-vouch-mutations.mjs",
