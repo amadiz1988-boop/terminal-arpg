@@ -253,3 +253,11 @@ test('R3 archived self-written tests are kept in scripts/archive/self-written, u
     assert.equal(registry.added.filter(arg => arg.includes(`${name}.mjs`)).length, 0, `${name} is not registered`);
   }
 });
+
+test('G8L-211 chat room P1 tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-chat-room-contract.mjs', 'scripts/test-g211-chatroom-browser.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});

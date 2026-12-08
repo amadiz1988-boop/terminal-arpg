@@ -173,6 +173,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/auction-shell.mjs": 3,
   "ops/ro-stack/dashboard/card-synthesis-session.mjs": 3,
   "ops/ro-stack/dashboard/chat-emotes.mjs": 1,
+  // G8L-211 聊天室 P1：POST /api/social 指令（開房／加入／離開／房內發言，使用者動作），不是狀態讀取、沒有計時器。
+  "ops/ro-stack/dashboard/chat-room.mjs": 1,
   "ops/ro-stack/dashboard/config-editor.js": 2,
   "ops/ro-stack/dashboard/gacha-shell.mjs": 1,
   "ops/ro-stack/dashboard/job-change-session.mjs": 3,

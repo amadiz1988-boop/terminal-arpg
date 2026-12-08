@@ -166,7 +166,7 @@ await check('dashboard_wiring_routes_emotes_and_actions_through_contract_only', 
   assert.match(source, /CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{/);
   assert.match(source, /createEmotionSubmit\(\{ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER \}\)/);
   assert.match(source, /emotion: emotionCapability\(capability\),/);
-  assert.match(source, /await \(body\?\.action === 'emotion' \? submitEmotion : submitPublicChat\)\(account, body\)/);
+  assert.match(source, /await \(body\?\.action === 'emotion' \? submitEmotion : body\?\.action === 'chatroom' \? submitChatroom : submitPublicChat\)\(account, body\)/);
   // No emote ever reaches the chat feed (user 12/06): no emotion reader, the GET hands the plain chat reader over.
   assert.doesNotMatch(source, /createEmotionFeed|withEmotionFeed|emotionFeedSql/);
   assert.match(source, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\),/);

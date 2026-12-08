@@ -13,10 +13,8 @@ function readOpen(storage) {
   try { return JSON.parse(storage?.getItem(KEY) ?? 'null')?.open === true; } catch { return false; }
 }
 
-const SOON = { chatRoomOpen: '聊天室下一期開放' };
-
 // Dock chrome from mock/chat-glass.html (G8L-211 chat p1 R2): swipe hints on the tab row, the byte count in the field,
-// the voice play key, and the chat room placeholder that tells the player it comes later.
+// the voice play key. The 開聊天室 key is chat-room.mjs's (G8L-211 chat room P1).
 function mountDockChrome({ doc, win, dock, feed }) {
   const status = doc.getElementById('chatStatus');
   // The mock has no standing status row: the confirmations, the channel hints (chat-channels.js chatChannelHint) and the first-load note
@@ -31,8 +29,6 @@ function mountDockChrome({ doc, win, dock, feed }) {
     new win.MutationObserver(sync).observe(status, { childList: true, characterData: true, subtree: true });
     sync();
   }
-  for (const [id, text] of Object.entries(SOON))
-    doc.getElementById(id)?.addEventListener('click', () => { if (status) status.textContent = text; });
 
   // A rail's › scrolls its row one view to the right and goes away at the end (LINE / IG sticker rows).
   for (const rail of dock.querySelectorAll('.chat-rail')) {

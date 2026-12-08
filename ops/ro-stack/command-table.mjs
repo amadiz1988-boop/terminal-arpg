@@ -67,6 +67,8 @@ const HUNT_READS = { ...HUNT, reasonOwner: { 'reads-world': 'W-HUNT' }, why: HUN
 const CHAT = Object.freeze(['social_public', 'social_whisper', 'social_party', 'social_global', 'social_guild']);
 // social.emotion is the emote / action pad (dashboard/emotion-contract.mjs EMOTION_ACTIONS): body emotionId -> social_emotion, motion -> social_action.
 const EMOTE = Object.freeze(['social_emotion', 'social_action']);
+// social.chatroom is the chat room window (dashboard/chat-room-contract.mjs CHATROOM_ACTIONS): op create / join / leave.
+const CHATROOM = Object.freeze(['social_chatroom_create', 'social_chatroom_join', 'social_chatroom_leave']);
 const RETIRE = { retire: true };
 
 // until = the latest due date of the row's own pack and of the pack of each of its reasons (deadlines.mjs recomputes and refuses a difference).
@@ -107,6 +109,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('item.card', 'POST', '/api/item-action', { action: 'card' }, 'native', 'card_insert', 'F033', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip'], registryFlow: 'F030' }),
   row('social.chat', 'POST', '/api/social', { action: 'chat' }, 'native', CHAT, 'F061', 'J3', '2027-01-31', [G]),
   row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', EMOTE, 'F063', 'J3', '2027-01-31', [G], { registryFlow: 'F061' }),
+  row('social.chatroom', 'POST', '/api/social', { action: 'chatroom' }, 'native', CHATROOM, 'F068', 'J3', '2027-01-31', [G], { registryFlow: 'F061' }),
   row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '2027-01-31', [G, N], { cells: ['stat', 'statusPoint'] }),
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '2027-01-31', [G, N], { cells: ['skillPoints', 'skills'] }),
   row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '2027-01-31', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
