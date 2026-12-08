@@ -141,7 +141,8 @@ export function installCinema({ director, lens, selfName }) {
   let pickWas = null;
   return {
     hooks,
-    frame: tick => { if (director().on()) optics(tick); },
+    // Legacy turns the hover pick back on after every same-map teleport and map load (MapRenderer.js:254, :658): off again, Legacy's wish kept.
+    frame: tick => { if (director().on()) { if (Mouse.intersect === true) { pickWas = true; Mouse.intersect = false; } optics(tick); } },
     set(on) {
       film.set(on);
       if (on) film.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)

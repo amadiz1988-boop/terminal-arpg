@@ -72,6 +72,8 @@ try {
     goal: [Camera.angleFinal[0], Camera.angleFinal[1] + 0, Camera.zoomFinal], hero: Camera.target === Session.Entity, look: Camera.target ? [Camera.target.position[0], Camera.target.position[1]] : null,
     heroAt: [Session.Entity.position[0], Session.Entity.position[1]], mob: id => null, d: stage.diagnostics().immersive });
   window.has = id => Boolean(EntityManager.get(id));
+  const { default: Mouse } = await import(V + '__stubs__/Controls/MouseEventHandler.js');
+  window.pick = on => { if (on !== undefined) Mouse.intersect = on; return Mouse.intersect; };
   window.dying = () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === 5 && e.action === e.ACTION.DIE) n++; }); return n; };
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
@@ -291,7 +293,22 @@ const theKits = async page => {
   assert.ok(worst.yaw <= 40.5 && worst.pitch <= 16.5 && worst.zoom <= 81, `between cuts under the ceiling: ${JSON.stringify(worst)}`);
 };
 
-const scenarios = { '包 2 a rod makes a caster, a sword a blade: their own hops, an execution on the cast, drawn whole by Legacy': theKits, 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock };
+// R18 實掛: Legacy turns its hover pick back on after every same-map teleport and map load (MapRenderer.js:254, :658), the fly wing's 1.6 s rhythm.
+// The eye's Mouse is the Controls shell, its point (0, 0): a close shot's sprite over the corner reached EntityManager.setOverEntity
+// (MapRenderer.js:418-421), whose onMouseOver the eye never installs, and threw out the rest of the frame (PostProcess.render included).
+const thePick = async page => {
+  await fullScreen(page); await press(page, 'immersive'); await page.clock.runFor(100);
+  assert.equal(await page.evaluate(() => window.pick()), false, 'on: no hover pick');
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(n => { window.enterMap('prontera', 150 + n * 12, 150); window.pick(true); }, i); // MapRenderer.js:254 after the teleport's onLoad
+    await page.clock.runFor(100);
+    assert.equal(await page.evaluate(() => window.pick()), false, `a teleport ${i + 1} later: still no hover pick while on`);
+  }
+  await press(page, 'immersive'); await page.clock.runFor(100);
+  assert.equal(await page.evaluate(() => window.pick()), true, 'off: the pick as Legacy last set it');
+};
+
+const scenarios = { '包 2 a rod makes a caster, a sword a blade: their own hops, an execution on the cast, drawn whole by Legacy': theKits, 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 no hover pick while on, after teleports too': thePick };
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
@@ -324,6 +341,9 @@ const MUTANTS = {
   '包 2 stage: a rod is a blade, a staff is not': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.TWOHANDROD'), theKits],
   '包 2 stage: a staff is a blade': [mutate('odin-cinema-stage.mjs', 'type === WeaponType.ROD || type === WeaponType.TWOHANDROD', 'type === WeaponType.ROD'), theKits],
   '包 2 director: a cast is no first move': [mutate('odin-immersive.mjs', 'if (cast !== null) engage(cast, tick);', ''), theKits],
+  'R18 stage: a teleport gives the pick back while on': [mutate('odin-cinema-stage.mjs', ' if (Mouse.intersect === true) { pickWas = true; Mouse.intersect = false; }', ''), thePick],
+  'R18 stage: the pick is put off only when already off': [mutate('odin-cinema-stage.mjs', 'if (Mouse.intersect === true) { pickWas', 'if (Mouse.intersect === false) { pickWas'), thePick],
+  'R18 stage: the wish of Legacy is forgotten': [mutate('odin-cinema-stage.mjs', '{ pickWas = true; Mouse.intersect = false; }', '{ Mouse.intersect = false; }'), thePick],
   'full screen: leaving keeps the button on': [mutate(FS, '{ leaveScreen(); directed = false; }', '{ leaveScreen(); }'), theButton],
   'full screen: a stage that cannot still says on': [mutate(FS, 'try { immersive(!directed); directed = !directed; } catch { directed = false; }', 'try { directed = !directed; immersive(directed); } catch { /* */ }'), theButton],
   'full screen: the button does not switch off': [mutate(FS, 'immersive(!directed); directed = !directed;', 'immersive(true); directed = true;'), theButton],
