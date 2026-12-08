@@ -314,7 +314,8 @@ const scenarios = { '包 2 a rod makes a caster, a sword a blade: their own hops
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
-  assert.match(read('app.js'), /createOdinFullscreen\(\{[^\n]*\n[^\n]*left: \(\) => odinRblStage\?\.cameraReset\?\.\(\), immersive: on => odinRblStage\.immersive\(on\)[,} ]/);
+  // tw-bgm: each also tells the page's music (setMusicImmersive; test-g211-hub-bgm-browser immersive)
+  assert.match(read('app.js'), /createOdinFullscreen\(\{[^\n]*\n[^\n]*left: \(\) => \{ odinRblStage\?\.cameraReset\?\.\(\);[^\n]*\n\s*immersive: on => \{ odinRblStage\.immersive\(on\);/);
 });
 
 // Each wiring line taken out (served mutated, nothing written) is caught by a scenario above.

@@ -135,7 +135,7 @@ page('Q4 music volume: a stored value outside 0..100 is held to 0..1 (an element
 // ---- map music --------------------------------------------------------------------------------------------------------
 const bgm =s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, loads: globalThis.__q4.loads }));
 // hub-bgm (the user's 10/04 and 10/09 lists, docs/ro-user-map-music-g108.json playlists): prt_fild08 and g8l_hub start their own list (test-g211-hub-bgm-browser.mjs).
-const LIST_FIRST = { prt_fild08: '/ro/client/bgm/g108-one-step-closer.mp3', g8l_hub: '/ro/client/bgm/g121-let-it-out.mp3' };
+const LIST_FIRST = { prt_fild08: '/ro/client/bgm/g108-one-step-closer.mp3', g8l_hub: '/ro/client/bgm/tw-login_bgm.42813e54e4bff988.mp3' }; // tw-bgm 12/08: TalesWeaver 01 opens the World Tree
 const srcOf = track => product.root + (Object.hasOwn(product.files, track) ? product.files[track] : product.files['01.mp3']);
 async function moveTo(s, map) {
   s.delta({ map, x: 100, y: 100 });
