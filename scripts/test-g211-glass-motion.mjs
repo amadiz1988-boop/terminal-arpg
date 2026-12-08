@@ -103,7 +103,8 @@ test('every motion is finite: after each state the screen comes to rest with not
   const { ctx, page } = await open();
   try {
     let animated = 0;
-    for (const [name, step] of STATES) {
+    for (const [label, step] of STATES) {
+      const name = String(label);
       await step(page);
       const { names, left } = await settle(page);
       animated += names.length;
@@ -116,7 +117,8 @@ test('every motion is finite: after each state the screen comes to rest with not
 test('reduced motion: no animation and no transform in any state', { timeout: 60000 }, async () => {
   const { ctx, page } = await open({ reduced: true });
   try {
-    for (const [name, step] of STATES) {
+    for (const [label, step] of STATES) {
+      const name = String(label);
       await step(page);
       const running = await page.evaluate(() => document.getAnimations().filter(a => a.animationName).map(a => a.animationName));
       assert.deepEqual(running, [], `${name}: CSS animations under reduced motion`);
