@@ -46,7 +46,7 @@ function fakeNet(files) {
 const MAP_LIST = { json: { schema: 'odin-rbl-prefetch/2', files: [['data/a.rsw', 1000], ['data/a.gnd', 2000], ['data/texture/t.bmp', 500]] } };
 const RBL = '/ro/client/rbl/';
 
-async function listRules({ openingPreloadList }) {
+async function listRules({ openingPreloadList, npcMedia }) {
   const net = fakeNet({ [`${RBL}prefetch/prt_fild08.json`]: MAP_LIST });
   const lobby = async () => ['/m/film.mp4', '/m/poster.jpg', '/m/cut.png', '/m/poster.jpg', undefined, '/m/other.jpg'];
   assert.deepEqual(await openingPreloadList({ services: null, map: 'prt_fild08', lobby, fetch: net.fetch }), [
@@ -73,6 +73,16 @@ async function listRules({ openingPreloadList }) {
   const order = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { schema: 'odin-rbl-prefetch/2', files: [['data/model/x.rsm', 1], ['data/texture/t.bmp', 2], ['data/m.GND', 3], ['data/m.rsw', 4], ['data/model/y.rsm', 5], ['data/m.gat', 6]] } } });
   assert.deepEqual((await openingPreloadList({ services: null, map: 'm', lobby: null, fetch: order.fetch })).map(i => i.url.slice(RBL.length)), ['data/m.rsw', 'data/m.gat', 'data/m.GND', 'data/model/x.rsm', 'data/texture/t.bmp', 'data/model/y.rsm'],
     '地圖三檔照 Legacy 的順序排最前（rsw、gat、gnd），其餘照清單');
+  // R7：世界樹的 NPC（②a）排在地圖之後、服務影片之前；logo 那輪（已登入）不論角色在哪張圖都列，過場那輪（lobby null）只有目的地是世界樹才列（npcMedia 判斷）。
+  const npcCalls = [], npcs = async (m, entered) => { npcCalls.push([m, entered]); return [{ url: `${RBL}data/sprite/npc/tw_a.act`, bytes: 7 }, { url: `${RBL}data/sprite/npc/tw_a.spr`, bytes: 9 }]; };
+  assert.deepEqual((await openingPreloadList({ map: 'prt_fild08', lobby: async () => [], services, npcs, fetch: net.fetch })).map(i => [i.url.replace(RBL, ''), i.part]),
+    [['data/a.rsw', 'map'], ['data/a.gnd', 'map'], ['data/texture/t.bmp', 'map'], ['data/sprite/npc/tw_a.act', 'npc'], ['data/sprite/npc/tw_a.spr', 'npc'], ['/s/merchant.jpg', 'service'], ['/s/merchant.mp4', 'service'], ['/m/film.mp4', 'service']], '②a NPC 在地圖之後、服務影片之前');
+  for (const [m, lobbyRun] of [['pay_fild01', null], [null, async () => []], [null, null]]) await openingPreloadList({ map: m, lobby: lobbyRun, services: null, npcs, fetch: net.fetch });
+  assert.deepEqual(npcCalls, [['prt_fild08', true], ['pay_fild01', false], [null, true]], 'logo 那輪（已登入）帶 entered；沒地圖又沒登入不問');
+  const hub = async () => ({ HUB_NPCS: { map: 'g8l_hub', arrival: [1, 1], npcs: [[19001, 1, 1, 'data/sprite/npc/tw_a', 9, 7], [90, 2, 2, 'data/sprite/npc/4_f_01', 3, 2]] } });
+  const urls = list => list.map(i => [i.url.replace(RBL, ''), i.bytes]);
+  assert.deepEqual(urls(await npcMedia('g8l_hub', false, hub)), [['data/sprite/npc/tw_a.act', 7], ['data/sprite/npc/tw_a.spr', 9], ['data/sprite/npc/4_f_01.act', 2], ['data/sprite/npc/4_f_01.spr', 3]], '世界樹：每個 NPC 的 act 再 spr（Legacy 的順序）、大小照表');
+  assert.deepEqual([(await npcMedia('pay_fild01', false, hub)).length, (await npcMedia('pay_fild01', true, hub)).length], [0, 4], '過場到別的地圖不列；logo 那輪角色不在世界樹也列');
   const odd = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { schema: 'odin-rbl-prefetch/2', files: [['data/ok', 5], ['data/neg', -1], ['data/str', '9'], ['data/float', 1.5]] } } });
   assert.deepEqual((await openingPreloadList({ services: null, map: 'm', lobby: null, fetch: odd.fetch })).map(i => i.url), [`${RBL}data/ok`], '大小不是非負整數的列不收');
 }
@@ -259,6 +269,8 @@ void test('時機：文件載完才開始抓', () => load(PRELOAD).then(pageFirs
 void test('清單：大廳在前、地圖在後，列不出來的略過', () => load(PRELOAD).then(listRules));
 void test('大廳那段：沒選守護神才抓預設那位，選過的不問', () => load(PRELOAD).then(lobbyRules));
 void test('執行：上限、位元組進度、不重抓、換圖中斷、省流量、時機', () => load(PRELOAD).then(runRules));
+const budgetRule = mod => assert.equal(mod.BUDGET_BYTES, 50 * 1024 * 1024, '上限 50 MB'); // R7：世界樹 NPC 22 MB 加上地圖、烘焙、影片
+void test('R7：預載上限 50 MB', () => load(PRELOAD).then(budgetRule));
 const PRELOAD_BAD = {
   mapBeforeLobby: [swap(PRELOAD, "  if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }\n", '').replace("  return items;\n}", "  if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* x */ }\n  return items;\n}"), listRules],
   storedChoiceAsked: [swap(PRELOAD, '  if (currentGuardian() !== null) return [];\n', ''), lobbyRules],
@@ -309,6 +321,16 @@ const PRELOAD_BAD = {
   serviceForgeMissing: [swap(PRELOAD, '{ src: refineAssets.forgeLoop, poster: refineAssets.forgePoster }, ', ''), serviceRules],
   lobbyNotTagged: [swap(PRELOAD, "add(url, null, 'lobby')", 'add(url, null)'), listRules],
   doneBeforeSized: [swap(PRELOAD, "let state = { loaded: 0, total: 0, sized: false, done: false }, run", "let state = { loaded: 0, total: 0, sized: true, done: false }, run"), runRules],
+  // R7 ②a 世界樹 NPC
+  npcEveryMap: [swap(PRELOAD, 'return map === HUB_NPCS.map || entered ? HUB_NPCS', 'return true ? HUB_NPCS'), listRules],
+  npcNotAtLogo: [swap(PRELOAD, 'return map === HUB_NPCS.map || entered ? HUB_NPCS', 'return map === HUB_NPCS.map ? HUB_NPCS'), listRules],
+  npcOnlyWithMap: [swap(PRELOAD, '  if ((map || entered) && npcs) try {', '  if (map && npcs) try {'), listRules],
+  npcEnteredLost: [swap(PRELOAD, 'await npcs(map, entered)', 'await npcs(map, false)'), listRules],
+  npcSprFirst: [swap(PRELOAD, '[{ url: `${RBL}${path}.act`, bytes: act }, { url: `${RBL}${path}.spr`, bytes: spr }]', '[{ url: `${RBL}${path}.spr`, bytes: spr }, { url: `${RBL}${path}.act`, bytes: act }]'), listRules],
+  npcSizesSwapped: [swap(PRELOAD, '{ url: `${RBL}${path}.act`, bytes: act }', '{ url: `${RBL}${path}.act`, bytes: spr }'), listRules],
+  npcUntagged: [swap(PRELOAD, "add(item.url, item.bytes, 'npc')", 'add(item.url, item.bytes)'), listRules],
+  npcAfterServices: [swap(PRELOAD, "  if ((map || entered) && npcs) try { for (const item of await npcs(map, entered)) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }\n", '').replace('  return items;\n}', "  if ((map || entered) && npcs) try { for (const item of await npcs(map, entered)) add(item.url, item.bytes, 'npc'); } catch { /* x */ }\n  return items;\n}"), listRules],
+  budget25: [swap(PRELOAD, 'export const BUDGET_BYTES = 50 * 1024 * 1024;', 'export const BUDGET_BYTES = 25 * 1024 * 1024;'), budgetRule],
 };
 for (const [name, [source, check]] of Object.entries(PRELOAD_BAD)) void test(`變異 ${name} 必須紅`, () => assert.rejects(() => load(source).then(check), red(name)));
 
@@ -755,17 +777,11 @@ void test('變異 primeIgnoresSaveData（關著眼省流量也先載）必須紅
 void test('變異 primeIgnoresOpenEye（省流量時開著眼也不載）必須紅', { timeout: 240000 }, () =>
   assert.rejects(async () => { const run = await bridge(swap(APP, PRIME, PRIME.replace('odinSightWanted || ', '')), { saveData: true }); assert.deepEqual(run.primed, ['pay_fild01'], '省流量、眼開著照載'); }, red('primeIgnoresOpenEye')));
 // R7（使用者 12/08 19:40-19:45）：到世界樹不看開過眼、眼關著也一樣——過場一開始就預載（急件）、引擎先載（含 NPC 解碼）、影片等它載完。
-const hubBridge = async app => {
-  const run = await bridge(app, { eye: false, closed: true, to: 'g8l_hub' });
-  assert.deepEqual(run.told.filter(([name, urgent]) => name === 'g8l_hub' && urgent), [['g8l_hub', true]], `沒開過眼：到世界樹也急件預載 ${JSON.stringify(run.told)}`);
-  assert.deepEqual(run.primed, ['g8l_hub'], '引擎先載世界樹');
-  assert.equal(run.passed, 'paint,ready', '眼關著：到世界樹影片也等引擎載完');
-};
+const hubBridge = async app => { const run = await bridge(app, { eye: false, closed: true, to: 'g8l_hub' });
+  assert.deepEqual([run.told.filter(([name, urgent]) => name === 'g8l_hub' && urgent), run.primed, run.passed], [[['g8l_hub', true]], ['g8l_hub'], 'paint,ready'], `沒開過眼、眼關著：到世界樹也急件預載、引擎先載、影片等它 ${JSON.stringify(run.told)}`); };
 void test('真頁面：彩虹橋到世界樹——沒開過眼、眼關著也預載、引擎先載、影片等它', { timeout: 240000 }, () => hubBridge(null));
-for (const [name, from, to] of [
-  ['hubBridgeGated', "if (accepted && (odinEyeSeen || destination?.mapId === 'g8l_hub')) {", 'if (accepted && odinEyeSeen) {'],
-  ['hubHoldGated', "  if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null;", '  if (!odinEyeSeen || !odinSightWanted) return null;'],
-]) void test(`變異 ${name} 必須紅`, { timeout: 240000 }, () => assert.rejects(() => hubBridge(swap(APP, from, to)), red(name)));
+for (const [name, from, to] of [['hubBridgeGated', "if (accepted && (odinEyeSeen || destination?.mapId === 'g8l_hub')) {", 'if (accepted && odinEyeSeen) {'],
+  ['hubHoldGated', "  if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null;", '  if (!odinEyeSeen || !odinSightWanted) return null;']]) void test(`變異 ${name} 必須紅`, { timeout: 240000 }, () => assert.rejects(() => hubBridge(swap(APP, from, to)), red(name)));
 const HOLD_MUTANTS = {
   holdNotPassed: ['media.play(destination, hold)', 'media.play(destination)'],
   holdWhenClosed: ["  if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null;", "  if (!odinEyeSeen && destination?.mapId !== 'g8l_hub') return null;"],

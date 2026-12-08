@@ -584,7 +584,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     dressHero(Session.Entity, tuple);
     MapRenderer.onLoad = () => {
-      ready = true; if (!teleport) drawn = 0; // MapRenderer.js:607 has just asked BGM.play for this map
+      ready = true; if (!teleport) drawn = 0; looks ??= preloadLooks({ rows: map === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: [self.x, self.y], client: Client, done: () => { looks = null; } }); // MapRenderer.js:607 has just asked BGM.play for this map. R7: a base that loaded the map itself decodes the looks in sight too (prime)
       musicPlayback();
       Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
@@ -683,7 +683,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       looks?.(); looks = null; map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
       Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
       MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
-        ready = true; looks = true; const stop = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, done: () => { looks = null; } }); if (looks) looks = stop; // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
+        ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
         // onMapComplete starts the frame loop right after this (MapRenderer.js:646-647): stopped again as leave(true) stops a kept map.
         queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); });
       };

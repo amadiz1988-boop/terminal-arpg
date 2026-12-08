@@ -43,14 +43,15 @@ const cells = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 // through Legacy's own loader, one look at a time (each a worker decode and its textures; the next once the .spr is in). rows: odin-hub-npcs.mjs
 // [class, x, y, body path], nearest first; at most `cap` TW looks (TW_CAP, the most ever in sight). client: Legacy's Client; each look is loaded as
 // EntityView asks it (Renderer/Entity/EntityView.js:387-417: the .act, then the .spr in RGBA for a non-player), the next once the .spr is in or failed.
-// done() once all are in; the returned stop() gives up (no done). Nothing else is kept: the entities that come take them from MemoryManager.
+// done() once all are in; the returned stop() gives up (no done); null when all were in at once (done already called). Nothing else is kept: the entities
+// that come take them from MemoryManager.
 export const PRELOAD_VIEW = 14; // Native's AREA_SIZE (battle_config area_size): what is in sight on arrival
 export function preloadLooks({ rows, at, client, done, view = PRELOAD_VIEW, cap = TW_CAP }) {
   let tw = 0, i = 0, live = true;
   const paths = [...new Set(rows.filter(([cls, x, y]) => cells([x, y], at) <= view && (!isTw({ job: cls }) || tw++ < cap)).map(row => row[3]))];
   const next = () => { if (!live) return; if (i < paths.length) { const path = paths[i++]; client.loadFile(`${path}.act`); client.loadFile(`${path}.spr`, next, next, { to_rgba: true }); } else { live = false; done(); } };
   next();
-  return () => { live = false; };
+  return live ? () => { live = false; } : null;
 }
 // The look at path (DB.getBodyPath) is decoded in Legacy's memory: both files loaded (exist first: MemoryManager.get makes a slot for a file it lacks).
 export const lookDecoded = (memory, path) => ['.spr', '.act'].every(ext => memory.exist(path + ext) && Boolean(memory.get(path + ext)));

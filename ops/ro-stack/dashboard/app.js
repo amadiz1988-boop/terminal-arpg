@@ -7418,6 +7418,17 @@ function switchInterestBehindFilm(mapId) {
 // G8L-211 bridge-hold (R4, the user's pick): an open eye shows the destination after the film, so the film waits for it - at 3.5 s (the sword in, just lit, the
 // pose set; the same frame in all three endings) it holds while Legacy still loads the map, with Legacy's loading bar (UI/Background.js:299-331 setPercent,
 // fed by the map load's own MAP_PROGRESS, Renderer/MapRenderer.js:416-421), gold, 'into <map> NN%'; loaded, it plays on. A closed eye has nothing to wait for.
+// R7 (user 12/08 19:35-19:45): the trips into the World Tree that are not World Map travels (a service entered from another map: service-entry.mjs, its
+// Heimdall film; 回世界樹: world-tree-return.mjs) load it ahead as the bridge does (preflightAccepted above): the preload (urgent, its NPCs: opening-preload
+// npcMedia) and Legacy's prime, its NPCs in sight decoded (odin-rbl-stage), a closed eye only off Save-Data. On the World Tree already: nothing.
+globalThis.roWorldTreeAhead = () => {
+  if (lastState?.character?.map === 'g8l_hub') return;
+  globalThis.roOpeningPreload?.map('g8l_hub', true);
+  if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');
+};
+// 回世界樹 keeps its travel overlay until Legacy has the World Tree and those looks (world-tree-return.mjs), as Legacy's loading screen stays until the map is
+// in (Renderer/MapRenderer.js:193-232): at most 15 s (opening-preload HOLD_CAP_MS), none for a stage not loading it (mapState null: none, failed, Save-Data).
+globalThis.roWorldTreeReady = () => new Promise(resolve => { const end = Date.now() + 15000, check = () => (odinRblStage?.mapState?.('g8l_hub') === 'loading' && Date.now() < end ? setTimeout(check, 100) : resolve()); check(); });
 function travelHold(destination) {
   if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null; // R7: the World Tree's NPCs are decoded before the film goes
   const stage = odinRblStage, mapId = destination?.mapId;
