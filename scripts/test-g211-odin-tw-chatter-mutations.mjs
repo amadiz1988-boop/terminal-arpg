@@ -1,0 +1,112 @@
+// G8L-211 TW NPC chatter: every decision of ops/ro-stack/dashboard/odin-tw-chatter.mjs, mutated in memory (no file is written: the mutant is imported
+// from a data: URL; the module has no imports), must be killed by the rules table (scripts/lib/odin-tw-chatter-rules.mjs, the public entry
+// createTwChatter). One mutant per judgement, comparison or guard: a changed condition or a deleted statement (LESSONS M36). Same frame as
+// test-g211-odin-immersive-mutations.mjs.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { RULES } from './lib/odin-tw-chatter-rules.mjs';
+
+const SOURCE = readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard/odin-tw-chatter.mjs'), 'utf8').replaceAll('\r\n', '\n');
+const load = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+function verdict(mod) {
+  for (const [name, rule] of RULES) {
+    try { rule(mod); } catch (error) { return `${String(name)}${error instanceof assert.AssertionError ? '' : ` (threw ${String(error?.name)})`}`; }
+  }
+  return null;
+}
+
+// [id, the source text (exactly once in the file), its mutant]
+const MUTANTS = [
+  // constants
+  ['max 4', 'max: 3,', 'max: 4,'],
+  ['gap 0', 'gap: 600,', 'gap: 0,'],
+  ['show 2 s', 'show: 3000,', 'show: 2000,'],
+  ['every from 7 s', 'every: [8000, 25000]', 'every: [7000, 25000]'],
+  ['every to 30 s', 'every: [8000, 25000]', 'every: [8000, 30000]'],
+  ['reply from 2 s', 'reply: [3000, 6000]', 'reply: [2000, 6000]'],
+  ['near 5', 'near: 4,', 'near: 5,'],
+  ['view 11', 'view: 10,', 'view: 11,'],
+  ['phase 20 s', 'phase: 30000,', 'phase: 20000,'],
+  ['check every frame', 'check: 250 }', 'check: 0 }'],
+  ['first TW id 18999', 'TW_FIRST = 19000', 'TW_FIRST = 18999'],
+  ['last TW id 19999', 'TW_LAST = 19998', 'TW_LAST = 19999'],
+  ['talk list = alone', 'const TALK = Object.freeze([0, 1, 2, 5, 9, 15, 18, 20, 29, 33]);', 'const TALK = Object.freeze([2, 9, 20, 5]);'],
+  ['alone list = talk', 'const ALONE = Object.freeze([2, 9, 20, 5]);', 'const ALONE = Object.freeze([0, 1, 2, 5, 9, 15, 18, 20, 29, 33]);'],
+  // isTw / cells
+  ['isTw: no integer check', 'Number.isInteger(entity?.job) && ', ''],
+  ['isTw: > first', 'entity.job >= TW_FIRST', 'entity.job > TW_FIRST'],
+  ['isTw: < last', 'entity.job <= TW_LAST', 'entity.job < TW_LAST'],
+  ['cells: x only', 'Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))', 'Math.abs(a[0] - b[0])'],
+  ['cells: y only', 'Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))', 'Math.abs(a[1] - b[1])'],
+  // frame
+  ['no throttle', '    if (now - checked < CHATTER.check) return null;\n', ''],
+  ['throttle not moved', '    checked = now;\n', ''],
+  ['non-TW counted', '        if (!isTw(entity)) return;\n', ''],
+  ['first sight every frame', 'if (!next.has(entity.GID)) {', 'if (true) {'],
+  ['no first wait', "next.set(entity.GID, now + within(CHATTER.every));\n          if", "next.set(entity.GID, now);\n          if"],
+  ['no stagger', '          if (entity.animation) entity.animation.tick -= Math.floor(rand() * CHATTER.phase);\n', ''],
+  ['stagger forward', 'entity.animation.tick -= ', 'entity.animation.tick += '],
+  ['near ignores hero', 'if (at && entity.position && cells(entity.position, at) <= CHATTER.view)', 'if (entity.position)'],
+  ['near: < view', 'cells(entity.position, at) <= CHATTER.view', 'cells(entity.position, at) < CHATTER.view'],
+  ['gone kept', '      for (const gid of next.keys()) if (!seen.has(gid)) next.delete(gid);\n', ''],
+  ['shows never end', '      while (shows.length && shows[0] <= now) shows.shift();\n', ''],
+  ['shows end late', 'shows[0] <= now', 'shows[0] < now'],
+  ['no max', 'shows.length >= CHATTER.max || ', ''],
+  ['no gap', ' || now - last < CHATTER.gap', ''],
+  ['due early', 'next.get(entity.GID) <= now', 'next.get(entity.GID) < now + 1000'],
+  ['mates include self', 'entity !== speaker && ', ''],
+  ['mates: < near', 'cells(entity.position, speaker.position) <= CHATTER.near', 'cells(entity.position, speaker.position) < CHATTER.near'],
+  ['talk always', 'one(mates.length ? TALK : ALONE)', 'one(TALK)'],
+  ['speaker not rescheduled', '      next.set(speaker.GID, now + within(CHATTER.every));\n', ''],
+  ['no reply', '        next.set(mate.GID, Math.min(next.get(mate.GID), now + within(CHATTER.reply)));\n', ''],
+  ['reply later than own', 'Math.min(next.get(mate.GID), now + within(CHATTER.reply))', 'now + within(CHATTER.reply) + 99999'],
+  ['show not counted', '      shows.push(now + CHATTER.show);\n', ''],
+  ['last not moved', '      last = now;\n', ''],
+  ['no emit', '      emit(event);\n', ''],
+  // R6: feature action, release, gate
+  ['cap 23', 'TW_CAP = 24', 'TW_CAP = 23'],
+  ['feature is ACT 2', 'action: 1, frame: 0, repeat: false', 'action: 2, frame: 0, repeat: false'],
+  ['feature repeats', 'action: 1, frame: 0, repeat: false', 'action: 1, frame: 0, repeat: true'],
+  ['next not standing', 'next: { action: 0,', 'next: { action: 1,'],
+  ['next not repeating', 'repeat: true, play: true } })', 'repeat: false, play: true } })'],
+  ['no feature', '      speaker.setAction?.(feature());\n', ''],
+  ['worn not tracked', '        worn.add(entity.job);\n', ''],
+  ['never released', 'looks.delete(job); release(job);', 'looks.delete(job);'],
+  ['released while worn', 'if (!worn.has(job))', 'if (worn.has(job))'],
+  ['released again', 'looks.delete(job); release(job);', 'release(job);'],
+  ['looks never filled', '      for (const job of worn) looks.add(job);\n', ''],
+  ['gate: any class', ' && isTw({ job: event.cls })', ''],
+  ['gate: any kind', " && event.kd === 'npc'", ''],
+  ['gap 0', 'TW_ADMIT_GAP = 300', 'TW_ADMIT_GAP = 0'],
+  ['gate: cap + 1', 'shown.size >= cap', 'shown.size > cap'],
+  ['gate: resend waits', '        if (shown.has(event.id)) return [event];\n', ''],
+  ['gate: entry passes at once', '        held.set(event.id, event);\n        return [];', '        shown.add(event.id);\n        return [event];'],
+  ['gate: held events pass', '      if (held.has(event?.id)) {', '      if (false) {'],
+  ['gate: held out kept', "        if (event.e === 'out') held.delete(event.id);\n", ''],
+  ['gate: out keeps the seat', "      if (event?.e === 'out') shown.delete(event.id);\n", ''],
+  ['gate: admit ignores gap', ' || now - lastIn < gap) return [];', ') return [];'],
+  ['gate: gap inclusive', 'now - lastIn < gap', 'now - lastIn <= gap'],
+  ['gate: last not moved', '      lastIn = now;\n', ''],
+  ['gate: admits with nobody waiting', '      if (!held.size || ', '      if ('],
+  ['gate: farthest first', 'if (d < far)', 'if (d > far || !best)'],
+  ['gate: ignores hero', 'at ? cells([event.x, event.y], at) : 0', '0'],
+  ['gate: admitted stays held', '      held.delete(next.id);\n', ''],
+  ['gate: admitted not counted', '      shown.add(next.id);\n', ''],
+];
+
+void test('baseline: the rules table is green on the real source, read as the mutants are', async () => {
+  assert.equal(verdict(await load(SOURCE)), null);
+});
+
+void test(`all ${MUTANTS.length} mutants of odin-tw-chatter.mjs are killed by the rules`, { timeout: 120000 }, async t => {
+  const bad = [];
+  for (const [id, from, to] of MUTANTS) {
+    assert.equal(SOURCE.split(from).length, 2, `mutant anchor must be in the source exactly once: ${id}`);
+    const killer = verdict(await load(SOURCE.replace(from, () => to)));
+    t.diagnostic(`${killer === null ? 'SURVIVED' : 'KILLED'} ${id}${killer ? ` <- ${killer.slice(0, 160)}` : ''}`);
+    if (killer === null) bad.push(id);
+  }
+  assert.deepEqual(bad, []);
+});
