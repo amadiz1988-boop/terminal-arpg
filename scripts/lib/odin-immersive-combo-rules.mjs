@@ -42,7 +42,10 @@ export const COMBO_RULES = [
     assert.equal(enters('bow', [1100, 1100, 1100]), true, 'a bow too');
     assert.equal(enters('melee', [1100, 1100, 1100]), true, '包 2: a blade too');
     assert.equal(enters('magic', [1100, 1100, 1100]), true, '包 2: a caster too');
-    assert.equal(enters('melee', [1600, 1600, 1600]), false, 'a blade at 1.6 s is not');
+    assert.equal(enters('melee', [1600, 1600, 1600]), true, 'R21: a blade at 1.6 s is (its own line is 5 s)');
+    assert.equal(enters('melee', [5000, 5000, 5000]), true, 'R21: a blade at 5 s is');
+    assert.equal(enters('melee', [5100, 5100, 5100]), false, 'R21: a blade at 5.1 s is not');
+    assert.equal(enters('magic', [1600, 1600, 1600]), false, 'a caster at 1.6 s is not');
     assert.equal(enters('gun', [1500, 1500, 1500]), true, '1.5 s is in');
     assert.equal(enters('gun', [1600, 1600, 1600]), false, '1.6 s is not');
     assert.equal(enters('gun', [1100, 1600, 1100]), true, 'the median, not the mean or the last');
