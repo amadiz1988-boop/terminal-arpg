@@ -70,6 +70,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)) }) {
   const programs = {}, loc = new Map(), table = noiseTable(), comp = 1 / cloudMean(table);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
+  // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
+  const sent = new Map(), put = (p, name, fn, ...v) => { const k = v.join(); let m = sent.get(p); if (!m) sent.set(p, m = new Map()); if (m.get(name) !== k) { m.set(name, k); gl[fn](uni(p, name), ...v); } };
   // 1) 著色器注入：Legacy 編譯這三支時換成注入版（第一次載圖前就要裝好：Ground／Models 只編一次）
   const create = WebGL.createShaderProgram;
   WebGL.createShaderProgram = function (g, vs, fs) {
@@ -141,13 +143,18 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   function lightUniforms(p) {
     const has = Boolean(state.bake && bake), col = has ? bakeColors(bake.entry, light, comp) : { sun: [0, 0, 0], sky: [0, 0, 0] };
-    gl.uniform1f(uni(p, 'uG211On'), state.bake || state.cloud ? 1 : 0); gl.uniform1f(uni(p, 'uG211HasBake'), has ? 1 : 0);
-    gl.uniform4f(uni(p, 'uG211Rect'), ...(has ? bake.entry.rect : [0, 0, 1, 1])); gl.uniform4f(uni(p, 'uG211Cloud'), state.cloud ? GFX.cloud : 0, GFX.cloudScale, ...cloudOffset);
-    gl.uniform1f(uni(p, 'uG211Comp'), state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); gl.uniform3fv(uni(p, 'uG211Sun'), col.sun); gl.uniform3fv(uni(p, 'uG211Sky'), col.sky);
-    gl.uniform1i(uni(p, 'uG211Bake'), 3); gl.uniform1i(uni(p, 'uG211Noise'), 4);
+    put(p, 'uG211On', 'uniform1f', state.bake || state.cloud ? 1 : 0); put(p, 'uG211HasBake', 'uniform1f', has ? 1 : 0);
+    put(p, 'uG211Rect', 'uniform4f', ...(has ? bake.entry.rect : [0, 0, 1, 1])); put(p, 'uG211Cloud', 'uniform4f', state.cloud ? GFX.cloud : 0, GFX.cloudScale, ...cloudOffset);
+    put(p, 'uG211Comp', 'uniform1f', state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', 'uniform3f', ...col.sun); put(p, 'uG211Sky', 'uniform3f', ...col.sky);
+    put(p, 'uG211Bake', 'uniform1i', 3); put(p, 'uG211Noise', 'uniform1i', 4);
   }
-  const bindLight = () => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bake?.texture ?? null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0); };
-  const unbindLight = () => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); };
+  // 單元 3／4 Legacy 沒用（它用 0～2 與精靈圖集 5～7，SpriteAtlas.js:32-34）：綁一次留著，換貼圖才重綁（刪掉的貼圖 GL 會自己解綁）
+  let boundBake;
+  const bindLight = () => {
+    const t = bake?.texture ?? null;
+    if (t === boundBake) return;
+    boundBake = t; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
+  };
   function step(modelView, L) {
     const t = now(), on = Boolean(enabled());
     if (on && last && t - last < 1000 && t >= settle) { // 降級量測（odin-dof 同一條規則）；切出頁面回來的長間隔不算
@@ -160,12 +167,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     light = L; cloudOffset = [GFX.wind[0] * t / 1000 % 1, GFX.wind[1] * t / 1000 % 1];
     Entity.prototype.hideShadow = state.newShadow ? true : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = gl.getParameter(gl.CURRENT_PROGRAM);
-    if (programs.ground) { gl.useProgram(programs.ground); lightUniforms(programs.ground); gl.uniform1f(uni(programs.ground, 'uG211Grade'), state.grade ? GFX.grade : 0); }
-    if (programs.models) { gl.useProgram(programs.models); gl.uniform1f(uni(programs.models, 'uG211Grade'), state.grade ? GFX.grade : 0); }
+    if (programs.ground) { gl.useProgram(programs.ground); lightUniforms(programs.ground); put(programs.ground, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0); }
+    if (programs.models && sent.get(programs.models)?.get('uG211Grade') !== String(state.grade ? GFX.grade : 0)) { gl.useProgram(programs.models); put(programs.models, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0); }
     if (programs.sprite) {
       const p = programs.sprite, m = modelView, v = [m[0] * L[0] + m[4] * L[1] + m[8] * L[2], m[1] * L[0] + m[5] * L[1] + m[9] * L[2]], n = Math.hypot(...v) || 1;
-      gl.useProgram(p); gl.uniform1f(uni(p, 'uG211Grade'), state.grade ? GFX.grade : 0);
-      gl.uniform4f(uni(p, 'uG211Rim'), v[0] / n, v[1] / n, state.light ? GFX.rim : 0, state.light ? GFX.side : 0); gl.uniform3fv(uni(p, 'uG211RimColor'), GFX.rimColor);
+      gl.useProgram(p); put(p, 'uG211Grade', 'uniform1f', state.grade ? GFX.grade : 0);
+      put(p, 'uG211Rim', 'uniform4f', v[0] / n, v[1] / n, state.light ? GFX.rim : 0, state.light ? GFX.side : 0); put(p, 'uG211RimColor', 'uniform3f', ...GFX.rimColor);
     }
     gl.useProgram(prev);
   }
@@ -192,7 +199,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     gl.bindVertexArray(shadowVao); gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts, 0, n * 36);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES, 0, n * 6);
-    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); unbindLight();
+    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.blendFuncSeparate(...func); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND);
   }
   const render = Ground.render;
@@ -201,7 +208,6 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     step(modelView, L);
     if (programs.ground) bindLight();
     const r = render.apply(this, arguments);
-    if (programs.ground) unbindLight();
     drawShadows(modelView, projection, L);
     return r;
   };
@@ -216,7 +222,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
 
 function installLightPass({ gl, WebGL, PostProcess, EffectManager, active }) {
   const prog = fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs);
-  let emitP = null, blurP = null, spillP = null, quad = null, targets = null, on = false, frameFx = 0, frames = 0;
+  let emitP = null, blurP = null, spillP = null, quad = null, targets = null, on = false, frameFx = -1, frames = 0;
   const target = (w, h) => {
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -233,13 +239,14 @@ function installLightPass({ gl, WebGL, PostProcess, EffectManager, active }) {
   };
   const draw = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
   const snap = (fb, t) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); };
-  // 特效那一層的自發光：EffectManager.render 前後各一張 1/4 快照，差值累加（MapRenderer.js:390 不透明、:403 半透明兩次）
+  // 特效那一層的自發光：EffectManager.render 前後各一張 1/4 快照取差值。只取角色之後那一次（MapRenderer.js:403，技能光在這層；:390 是角色腳下那層），
+  // 而且隔幀更新（光場是 1/16 的大模糊，30 Hz 看不出差）：手機每幀 CPU 才壓得進 3 ms（R4 實量）。沒更新的幀沿用上一張模糊結果。
   const fxRender = EffectManager.render;
-  EffectManager.render = function () {
-    const fb = on ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
+  EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
+    const fb = on && !beforeEntities && frames % 2 === 0 ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
     if (!fb) return fxRender.apply(this, arguments);
     const T = ensure(gl.canvas.width, gl.canvas.height);
-    if (frameFx !== frames) { frameFx = frames; gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); }
+    frameFx = frames; gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     snap(fb, T.before);
     const r = fxRender.apply(this, arguments);
     const after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), gl.getParameter(gl.CURRENT_PROGRAM), gl.getParameter(gl.ARRAY_BUFFER_BINDING), gl.getParameter(gl.VIEWPORT), gl.getParameter(gl.BLEND_SRC_RGB), gl.getParameter(gl.BLEND_DST_RGB), gl.getParameter(gl.DEPTH_WRITEMASK)];
@@ -264,7 +271,7 @@ function installLightPass({ gl, WebGL, PostProcess, EffectManager, active }) {
     clean() { free(); },
     render(g, input, out) {
       const T = targets, blend = g.isEnabled(g.BLEND), depth = g.isEnabled(g.DEPTH_TEST); // Legacy 只在 init 開一次，下一幀還要用（不還原＝水面蓋過地面）
-      if (T) { // 寬光場 1/16、窄泛光 1/4，各一次水平＋垂直模糊
+      if (T && frameFx === frames) { // 寬光場 1/16、窄泛光 1/4，各一次水平＋垂直模糊（只在光場有更新的那幀）
         g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.useProgram(blurP); g.activeTexture(g.TEXTURE0); g.uniform1i(blurP.uniform.uTex, 0);
         for (const [src, dst, dx, dy, r] of [[T.emit, T.w1, 1, 0, 1.5], [T.w1, T.w2, 0, 1, 1.5], [T.emit, T.q2, 1, 0, 1.6], [T.q2, T.before, 0, 1, 1.6]]) {
           g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); g.viewport(0, 0, dst.w, dst.h); g.bindTexture(g.TEXTURE_2D, src.tex);
@@ -290,6 +297,6 @@ function installLightPass({ gl, WebGL, PostProcess, EffectManager, active }) {
   PostProcess.clean = function () { registered = false; return clean.apply(this, arguments); };
   return {
     register() { if (!registered) { registered = true; PostProcess.register(Module, gl); } },
-    diagnostics: () => ({ active: on, targets: Boolean(targets), registered }),
+    diagnostics: () => ({ active: on, targets: Boolean(targets), registered, fresh: frameFx === frames }),
   };
 }

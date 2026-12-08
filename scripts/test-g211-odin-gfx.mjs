@@ -109,14 +109,14 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
 function fakeGl() {
   const on = new Set(), calls = [];
   const fns = {
-    enable: k => { on.add(k); calls.push(['enable', k]); }, disable: k => { on.delete(k); calls.push(['disable', k]); }, isEnabled: k => on.has(k),
+    drawArrays: () => { calls.push(['draw']); }, enable: k => { on.add(k); calls.push(['enable', k]); }, disable: k => { on.delete(k); calls.push(['disable', k]); }, isEnabled: k => on.has(k),
     getParameter: k => (k === 'FRAMEBUFFER_BINDING' ? { fb: 'canvas' } : k === 'VIEWPORT' ? [0, 0, 390, 844] : null), getUniformLocation: () => ({}), getAttribLocation: () => 0, createTexture: () => ({}), createFramebuffer: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}),
   };
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k in fns ? fns[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {}) });
   return { gl, on, calls };
 }
 function rig({ performanceMode = false, compileFails = false } = {}) {
-  const { gl, on } = fakeGl();
+  const { gl, on, calls } = fakeGl();
   let t = 1000, mods = [];
   const sources = { groundVs, groundFs, modelsFs, spriteFs };
   const WebGL = { createShaderProgram(g, vs, fs) { if (compileFails && fs.includes('uG211Grade')) throw new Error('compile'); /* 只有注入版有調色 */ return { vs, fs, uniform: {}, attribute: { aPosition: 0 } }; } };
@@ -129,7 +129,7 @@ function rig({ performanceMode = false, compileFails = false } = {}) {
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }) });
   const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs) };
   const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };
-  return { gl, on, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
+  return { gl, on, calls, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
 }
 
 void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，不會黑畫面）', () => {
@@ -191,8 +191,15 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(r.mods().length, 1, 're-registered after the map change');
   r.EffectManager.add();
   assert.equal(r.mods()[0].isActive(), true);
-  r.EffectManager.render(); // 特效前後快照 → 有光場目標，後製才會跑模糊（會關 BLEND／DEPTH_TEST）
-  assert.equal(r.gfx.diagnostics().light.targets, true);
+  const fx = (beforeEntities, n) => { const seen = []; for (let i = 0; i < n; i++) { r.mods()[0].isActive(); r.EffectManager.render(r.gl, null, null, null, 0, beforeEntities); seen.push(r.gfx.diagnostics().light.fresh); } return seen; };
+  fx(true, 4);
+  assert.equal(r.gfx.diagnostics().light.targets, false, '角色腳下那層（MapRenderer.js:390）不快照');
+  assert.deepEqual(fx(false, 4).filter(Boolean).length, 2, '隔幀更新光場');
+  if (r.gfx.diagnostics().light.fresh) fx(false, 1);
+  const draws = () => { const n = r.calls.length; r.mods()[0].render(r.gl, {}, null); return r.calls.slice(n).filter(c => c[0] === 'draw').length; };
+  assert.equal(draws(), 1, '沒更新的幀：只合成，不重跑模糊');
+  fx(false, 1);
+  assert.equal(r.gfx.diagnostics().light.fresh, true); // 這幀有更新 → 後製會跑模糊（會關 BLEND／DEPTH_TEST）
   r.on.add('BLEND'); r.on.add('DEPTH_TEST');
   r.mods()[0].render(r.gl, {}, null);
   assert.ok(r.on.has('BLEND') && r.on.has('DEPTH_TEST'), 'Legacy state restored (otherwise water draws over the ground next frame)');
