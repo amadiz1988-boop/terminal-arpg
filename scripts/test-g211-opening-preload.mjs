@@ -73,16 +73,15 @@ async function listRules({ openingPreloadList, npcMedia }) {
   const order = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { schema: 'odin-rbl-prefetch/2', files: [['data/model/x.rsm', 1], ['data/texture/t.bmp', 2], ['data/m.GND', 3], ['data/m.rsw', 4], ['data/model/y.rsm', 5], ['data/m.gat', 6]] } } });
   assert.deepEqual((await openingPreloadList({ services: null, map: 'm', lobby: null, fetch: order.fetch })).map(i => i.url.slice(RBL.length)), ['data/m.rsw', 'data/m.gat', 'data/m.GND', 'data/model/x.rsm', 'data/texture/t.bmp', 'data/model/y.rsm'],
     '地圖三檔照 Legacy 的順序排最前（rsw、gat、gnd），其餘照清單');
-  // R7：世界樹的 NPC（②a）排在地圖之後、服務影片之前；logo 那輪（已登入）不論角色在哪張圖都列，過場那輪（lobby null）只有目的地是世界樹才列（npcMedia 判斷）。
-  const npcCalls = [], npcs = async (m, entered) => { npcCalls.push([m, entered]); return [{ url: `${RBL}data/sprite/npc/tw_a.act`, bytes: 7 }, { url: `${RBL}data/sprite/npc/tw_a.spr`, bytes: 9 }]; };
+  // R7：世界樹的 NPC（②a）排在地圖之後、服務影片之前；只在 logo 那輪（已登入）列、不論角色在哪張圖；過場那輪（lobby null）不列（視野內的由 Legacy prime 自己載）。
+  const npcCalls = [], npcs = async () => { npcCalls.push(1); return [{ url: `${RBL}data/sprite/npc/tw_a.act`, bytes: 7 }, { url: `${RBL}data/sprite/npc/tw_a.spr`, bytes: 9 }]; };
   assert.deepEqual((await openingPreloadList({ map: 'prt_fild08', lobby: async () => [], services, npcs, fetch: net.fetch })).map(i => [i.url.replace(RBL, ''), i.part]),
     [['data/a.rsw', 'map'], ['data/a.gnd', 'map'], ['data/texture/t.bmp', 'map'], ['data/sprite/npc/tw_a.act', 'npc'], ['data/sprite/npc/tw_a.spr', 'npc'], ['/s/merchant.jpg', 'service'], ['/s/merchant.mp4', 'service'], ['/m/film.mp4', 'service']], '②a NPC 在地圖之後、服務影片之前');
   for (const [m, lobbyRun] of [['pay_fild01', null], [null, async () => []], [null, null]]) await openingPreloadList({ map: m, lobby: lobbyRun, services: null, npcs, fetch: net.fetch });
-  assert.deepEqual(npcCalls, [['prt_fild08', true], ['pay_fild01', false], [null, true]], 'logo 那輪（已登入）帶 entered；沒地圖又沒登入不問');
+  assert.deepEqual(npcCalls.length, 2, 'logo 那輪（已登入）才問，有沒有地圖都一樣；過場那輪、沒登入不問');
   const hub = async () => ({ HUB_NPCS: { map: 'g8l_hub', arrival: [1, 1], npcs: [[19001, 1, 1, 'data/sprite/npc/tw_a', 9, 7], [90, 2, 2, 'data/sprite/npc/4_f_01', 3, 2]] } });
   const urls = list => list.map(i => [i.url.replace(RBL, ''), i.bytes]);
-  assert.deepEqual(urls(await npcMedia('g8l_hub', false, hub)), [['data/sprite/npc/tw_a.act', 7], ['data/sprite/npc/tw_a.spr', 9], ['data/sprite/npc/4_f_01.act', 2], ['data/sprite/npc/4_f_01.spr', 3]], '世界樹：每個 NPC 的 act 再 spr（Legacy 的順序）、大小照表');
-  assert.deepEqual([(await npcMedia('pay_fild01', false, hub)).length, (await npcMedia('pay_fild01', true, hub)).length], [0, 4], '過場到別的地圖不列；logo 那輪角色不在世界樹也列');
+  assert.deepEqual(urls(await npcMedia(hub)), [['data/sprite/npc/tw_a.act', 7], ['data/sprite/npc/tw_a.spr', 9], ['data/sprite/npc/4_f_01.act', 2], ['data/sprite/npc/4_f_01.spr', 3]], '世界樹：每個 NPC 的 act 再 spr（Legacy 的順序）、大小照表');
   const odd = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { schema: 'odin-rbl-prefetch/2', files: [['data/ok', 5], ['data/neg', -1], ['data/str', '9'], ['data/float', 1.5]] } } });
   assert.deepEqual((await openingPreloadList({ services: null, map: 'm', lobby: null, fetch: odd.fetch })).map(i => i.url), [`${RBL}data/ok`], '大小不是非負整數的列不收');
 }
@@ -322,14 +321,12 @@ const PRELOAD_BAD = {
   lobbyNotTagged: [swap(PRELOAD, "add(url, null, 'lobby')", 'add(url, null)'), listRules],
   doneBeforeSized: [swap(PRELOAD, "let state = { loaded: 0, total: 0, sized: false, done: false }, run", "let state = { loaded: 0, total: 0, sized: true, done: false }, run"), runRules],
   // R7 ②a 世界樹 NPC
-  npcEveryMap: [swap(PRELOAD, 'return map === HUB_NPCS.map || entered ? HUB_NPCS', 'return true ? HUB_NPCS'), listRules],
-  npcNotAtLogo: [swap(PRELOAD, 'return map === HUB_NPCS.map || entered ? HUB_NPCS', 'return map === HUB_NPCS.map ? HUB_NPCS'), listRules],
-  npcOnlyWithMap: [swap(PRELOAD, '  if ((map || entered) && npcs) try {', '  if (map && npcs) try {'), listRules],
-  npcEnteredLost: [swap(PRELOAD, 'await npcs(map, entered)', 'await npcs(map, false)'), listRules],
+  npcOnTrips: [swap(PRELOAD, '  if (entered && npcs) try {', '  if (npcs) try {'), listRules],
+  npcOnlyWithMap: [swap(PRELOAD, '  if (entered && npcs) try {', '  if (map && entered && npcs) try {'), listRules],
   npcSprFirst: [swap(PRELOAD, '[{ url: `${RBL}${path}.act`, bytes: act }, { url: `${RBL}${path}.spr`, bytes: spr }]', '[{ url: `${RBL}${path}.spr`, bytes: spr }, { url: `${RBL}${path}.act`, bytes: act }]'), listRules],
   npcSizesSwapped: [swap(PRELOAD, '{ url: `${RBL}${path}.act`, bytes: act }', '{ url: `${RBL}${path}.act`, bytes: spr }'), listRules],
   npcUntagged: [swap(PRELOAD, "add(item.url, item.bytes, 'npc')", 'add(item.url, item.bytes)'), listRules],
-  npcAfterServices: [swap(PRELOAD, "  if ((map || entered) && npcs) try { for (const item of await npcs(map, entered)) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }\n", '').replace('  return items;\n}', "  if ((map || entered) && npcs) try { for (const item of await npcs(map, entered)) add(item.url, item.bytes, 'npc'); } catch { /* x */ }\n  return items;\n}"), listRules],
+  npcAfterServices: [swap(PRELOAD, "  if (entered && npcs) try { for (const item of await npcs()) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }\n", '').replace('  return items;\n}', "  if (entered && npcs) try { for (const item of await npcs()) add(item.url, item.bytes, 'npc'); } catch { /* x */ }\n  return items;\n}"), listRules],
   budget25: [swap(PRELOAD, 'export const BUDGET_BYTES = 50 * 1024 * 1024;', 'export const BUDGET_BYTES = 25 * 1024 * 1024;'), budgetRule],
 };
 for (const [name, [source, check]] of Object.entries(PRELOAD_BAD)) void test(`變異 ${name} 必須紅`, () => assert.rejects(() => load(source).then(check), red(name)));
