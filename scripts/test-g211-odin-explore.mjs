@@ -487,7 +487,7 @@ const MUTANTS = {
   noPointerCapture: [mutate(EXPLORE, 'zone.setPointerCapture?.(pointer);', ''), releases],
   hiddenTabWalks: [mutate(EXPLORE, "if (doc.visibilityState === 'hidden') letGo();", ''), releases],
   noRateRetry: [mutate(EXPLORE, 'if (code === RATE_LIMITED) request(); else', 'if (false) request(); else'), releases],
-  typingWalks: [mutate(EXPLORE, "(!shown || typing(event.target))", '!shown'), keyboard],
+  typingWalks: [mutate(EXPLORE, "(!shown || room || typing(event.target))", '(!shown || room)'), keyboard],
   cardAlwaysShown: [mutate(EXPLORE, 'enter.hidden = !offer;', 'enter.hidden = false;'), nearCard],
   enterNotArmed: [mutate(EXPLORE, 'armed = true; arm(ENTER_ARM_MS, label.textContent);', 'armed = true;'), nearCard],
   enterNameless: [mutate(EXPLORE, 'arm(ENTER_ARM_MS, label.textContent);', 'arm(ENTER_ARM_MS);'), nearCard],

@@ -609,7 +609,7 @@ await check('route_and_queue_source_contract', () => {
   assert.match(get, /privateText: capability\.whisper,/);
   assert.match(get, /guildText: capability\.guild,/);
   assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
-  assert.match(get, /\? submitEmotion : submitPublicChat\)\(account, body\)/);
+  assert.match(get, /\? submitEmotion : body\?\.action === 'chatroom' \? submitChatroom : submitPublicChat\)\(account, body\)/);
   assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
   // B2: the INSERT text now comes from the one writer (command-queue-writer.mjs) with escapePayload chosen by the builder;
   // the behaviour is pinned by social_public_insert_sql_escapes_hostile_payload above.

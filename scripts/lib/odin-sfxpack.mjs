@@ -3,13 +3,14 @@
 // "atk" 是 ACT 的揮擊音佔位（EntitySound 換成武器音表），不是檔案，不列入。
 export const RECORD_PATH = 'docs/project-control/odin-audio-sfxpack-v1-private-assets.json';
 export const RUNTIME_DIR = 'public/ro/client/sfx/official';
-export const SOURCE_KINDS = Object.freeze(['body', 'layer', 'mob', 'table']);
+export const SOURCE_KINDS = Object.freeze(['body', 'layer', 'mob', 'table', 'ui']);
 const PLACEHOLDER = 'atk';
 
 // 客戶端路徑不分大小寫（W3 `_HIT_FIST2.wav` 對 GRF `_hit_fist2.wav`）；產物檔名一律小寫，原寫法記在 requestedAs。
 export const outputName = (name) => name.toLowerCase();
 
-export function collectRequestedNames({ tables, mob, body, layer }) {
+// ui: interface sounds the page plays by name (G8L-211 chat room P1: chat-room-contract.mjs CHATROOM_SOUNDS).
+export function collectRequestedNames({ tables, mob, body, layer, ui = [] }) {
   const found = new Map();
   const add = (kind, name) => {
     if (typeof name !== 'string' || !name || name.toLowerCase() === PLACEHOLDER) return;
@@ -29,6 +30,7 @@ export function collectRequestedNames({ tables, mob, body, layer }) {
   for (const entry of Object.values(mob.monsters)) for (const key of ['attack', 'hurt', 'die']) addEvents('mob', entry[key]);
   for (const entry of Object.values(body.bodies)) for (const key of ['attack1', 'attack2', 'attack3']) addEvents('body', entry[key]);
   for (const groups of Object.values(layer.sigs)) for (const group of groups) for (const [, name] of group.events) add('layer', name);
+  for (const name of ui) add('ui', name);
   return found;
 }
 

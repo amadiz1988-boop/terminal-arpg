@@ -400,6 +400,8 @@ const combatSounds = {
   uiCancel: `${officialCombatSoundRoot}/ui_cancel.wav`,
   uiOriginalButton: `${officialCombatSoundRoot}/ui_button_original.wav`,
   uiOriginalCancel: `${officialCombatSoundRoot}/ui_cancel_original.wav`,
+  // G8L-211 chat room P1 (user 12/08): someone leaving the room plays the original data/wav/버튼소리_.wav (entering: uiOriginalButton).
+  uiChatLeave: `${officialCombatSoundRoot}/버튼소리_.wav`,
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
@@ -4465,6 +4467,8 @@ function pendingChatKey(channel, target, message) {
 }
 function renderSocialDelta(events, reset = false) {
   const feed = $('#chatFeed');
+  // G8L-211 chat room P1: room lines and room events belong to the room window (chat-room.mjs), never this feed (rAthena AREA_CHAT_WOC).
+  events = globalThis.ChatRoom ? globalThis.ChatRoom.take(events) : events.filter((entry) => entry?.type !== 'chatroom' && entry?.channel !== 'chatroom');
   events = events.filter((entry) => !isInternalChatEvent(entry));
   // roBrowserLegacy ChatBox.js:1390,1417-1419,1446-1455: follow new lines only if the reader was already at the bottom
   // (5px tolerance, or nothing to scroll yet); someone reading older lines is not pulled down.
@@ -5096,6 +5100,7 @@ function loadOdinExplore() {
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
     odinExplore.update(odinExploreField);
+    odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
@@ -5116,6 +5121,15 @@ function odinExploreState(fields) {
   // R1d: an explorable map (Native's explore.mapExplorable, eye open or not; allowed for a Native without it) locks the eye full;
   // a closed stream is not a map change (no unlock flicker).
   if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);
+}
+// G8L-211 chat room P1: Native's chatroom field (rAthena sd->chatID). In a room the body cannot walk (clif_parse_WalkToXY pc_cant_act):
+// the stick is locked and says why. Absent = unchanged; a closed stream is no room.
+const ROOM_STICK_TEXT = '在聊天室中・離開後才能移動';
+let odinInRoom = false;
+function odinRoomState(fields) {
+  if (fields !== null && !(fields && Object.hasOwn(fields, 'chatroom'))) return;
+  odinInRoom = Boolean(fields?.chatroom);
+  odinExplore?.room(odinInRoom, ROOM_STICK_TEXT);
 }
 function odinSightIntent(on) {
   odinSightWanted = on;
@@ -5151,9 +5165,10 @@ globalThis.roOdinSight = Object.freeze({
   isOpen: () => odinSightLink?.isOpen() === true,
   tick: t => odinSightLink?.tick(t),
   accepting: () => odinSightLink?.accepting() === true,
-  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); },
+  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); odinRoomState(fields); },
   frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
-  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); },
+  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); odinRoomState(null); },
+  exploreAllowed: () => odinExploreField?.allowed === true, // chat-room.mjs: a room opens where Native allows exploring (standby, eye open)
   diagnostics: () => odinSightLink?.diagnostics() ?? null,
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
@@ -5498,6 +5513,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (result === 'full') stream.fullSeen = true;
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
+        if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);

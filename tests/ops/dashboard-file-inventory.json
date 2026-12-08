@@ -280,6 +280,18 @@
     "kind": "前端需要"
   },
   {
+    "path": "chat-room-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-room.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-room.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "chat-unread.js",
     "kind": "前端需要"
   },

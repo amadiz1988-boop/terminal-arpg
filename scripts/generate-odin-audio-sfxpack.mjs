@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as tables from '../ops/ro-stack/dashboard/combat-sound-tables.mjs';
 import { RECORD_PATH, RUNTIME_DIR, buildRecord, collectRequestedNames, verifyRecord } from './lib/odin-sfxpack.mjs';
+import { CHATROOM_SOUNDS } from '../ops/ro-stack/dashboard/chat-room-contract.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -20,6 +21,8 @@ export const loadRequested = () => collectRequestedNames({
   mob: readJson('docs/ro-asset-index/mob-act-sounds.json'),
   body: readJson('docs/ro-asset-index/body-act-atk.json'),
   layer: readJson('docs/ro-asset-index/layer-act-sounds.json'),
+  // The room's leave sound is new to the pack; its enter sound is the existing ui_button_original.wav (same bytes as 버튼소리.wav).
+  ui: [CHATROOM_SOUNDS.leave],
 });
 
 function main(mode) {
