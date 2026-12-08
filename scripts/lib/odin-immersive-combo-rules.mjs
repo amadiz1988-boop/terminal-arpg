@@ -9,6 +9,7 @@ import { world, FRAME, turn } from './odin-immersive-rules.mjs';
 // for a class whose median first shot -> kill (>= 3 seen) is <= 1200 ms, not in a landing's first 250 ms, not with 3 attackers or low HP.
 const LAND_QUIET = 250, EXEC_MAX = 1900, LOOK_CPS = 9, PUSH_MAX = 0.12, GAPS = { low: 12000, mid: 7000, high: 4000 };
 const KINDS = ['shoulder', 'slash', 'muzzle', 'split'];
+export const HOLD_HOPS = 3; // R20 (12/08 中控): 同一構圖維持 3 跳（約 4～5 秒）才換
 export function combo(mod, { kit = 'gun', cls = 1002, density = 'high', ...extra } = {}) {
   const w = world(mod, { first: 'classic', kit: typeof kit === 'function' ? kit : () => kit, classOf: id => w.cls.get(id) ?? 0, density: () => w.density, hpLow: () => w.low,
     fx: (kind, data) => w.fx.push({ kind, data, tick: w.tick }), hide: (id, on) => w.hidden.push([id, on]), ...extra });
@@ -65,7 +66,7 @@ export const COMBO_RULES = [
     const off = combo(mod); off.kills([1100, 1100, 1100]); off.start(); off.director.set(false, off.tick);
     assert.deepEqual([off.d().fast, off.director.optics().fov, off.director.optics().damage], [false, 15, 1], 'off gives Legacy its lens back');
   }],
-  ['連殺 hop: every fly wing is a world cut to a composition from a shuffle bag (never twice running); inside it nothing turns, the look point <= 9 cells/s, a push in of 12 % at most', mod => {
+  ['連殺 hop: every fly wing is a world cut; a composition from a shuffle bag (never twice running) is held for 3 landings (R20); inside it nothing turns, the look point <= 9 cells/s, a push in of 12 % at most', mod => {
     const w = combo(mod, { cls: 0 }); // no class: no prediction, no execution
     for (let i = 0; i < 3; i++) w.teleport(200 + i * 10, 100);
     w.start();
@@ -78,16 +79,18 @@ export const COMBO_RULES = [
       assert.ok(turn(yaw, w.camera.angleFinal[1]) < 1e-9, `${d.shot}: a turn inside a hop`);
     };
     for (let i = 0; i < 14; i++) {
-      const forced = w.d().forced, rationed = w.d().cuts - w.d().forced;
+      const forced = w.d().forced, rationed = w.d().cuts - w.d().forced, fresh = (i + 1) % HOLD_HOPS === 0, zoomWas = w.camera.zoomFinal; // landing i + 1 (start is 0)
       const h = w.hero.position;
       w.teleport(h[0] + 20, h[1]); w.run(FRAME);
       assert.equal(w.d().forced, forced + 1, 'a landing is the world\'s cut');
       assert.equal(w.d().cuts - w.d().forced, rationed, 'it spends no ration');
       comps.push(w.d().hop);
-      assert.notEqual(w.d().hop, last === w.d().hop ? null : last);
+      if (fresh) assert.notEqual(w.d().hop, last, 'a 4th landing: the next composition');
+      else assert.equal(w.d().hop, last, 'inside 3 landings: the same composition');
       last = w.d().hop;
       const row = mod.HOPS.find(r => r.id === w.d().hop), zoom0 = w.camera.zoomFinal;
-      assert.equal(zoom0, row.z);
+      if (fresh) assert.equal(zoom0, row.z);
+      else assert.ok(Math.abs(zoom0 - zoomWas) / row.z < 0.02, `a held landing goes on with the push: ${zoomWas} -> ${zoom0}`);
       const id = w.next++; w.mobs.set(id, { position: [w.hero.position[0] + 3, w.hero.position[1] + 4, 0] });
       w.run(300); w.hit(1, id);
       let prev = [w.camera.target.position[0] - w.hero.position[0], w.camera.target.position[1] - w.hero.position[1]];
@@ -100,17 +103,63 @@ export const COMBO_RULES = [
     }
     { const h = w.hero.position; w.teleport(h[0] + 20, h[1]); w.run(5000); } // a hop with no target: the push stops at 12 %
     assert.ok(Math.abs(w.camera.zoomFinal / mod.HOPS.find(r => r.id === w.d().hop).z - (1 - PUSH_MAX)) < 1e-6, `pushed to ${w.camera.zoomFinal}`);
-    for (let i = 1; i < comps.length; i++) assert.notEqual(comps[i], comps[i - 1], `the same composition twice running: ${comps.join(' ')}`);
+    const runs = comps.filter((_, k) => k % HOLD_HOPS === 0);
+    for (let i = 1; i < runs.length; i++) assert.notEqual(runs[i], runs[i - 1], `the same composition twice running: ${comps.join(' ')}`);
     assert.deepEqual([...new Set(comps)].sort((a, b) => a.localeCompare(b)), mod.HOPS.map(r => r.id).sort((a, b) => a.localeCompare(b)), 'every composition comes');
     assert.ok(worstLook <= LOOK_CPS + 0.01 && worstLook > 1, `the look point ${worstLook.toFixed(2)} cells/s`);
     assert.ok(most <= PUSH_MAX + 0.04 && most > 0.02, `the push in ${(most * 100).toFixed(1)} % (with the kill's punch)`);
+  }],
+  ['R20 連殺 hop: one composition for 3 landings (about 4-5 s): its bearing, height and push kept, only the teleport own cut and the smooth follow; the 4th lands a new one, never the same twice running; another kit draws its own at once', mod => {
+    let kit = 'gun';
+    const w = combo(mod, { cls: 0, kit: () => kit });
+    for (let i = 0; i < 3; i++) w.teleport(200 + i * 10, 100);
+    w.start();
+    const DIRS = [[3, 4], [-4, 3], [-3, -4], [4, -3]]; // every target a quarter turn from the last: a re-aim would be past 30 degrees each time
+    const seen = [{ hop: w.d().hop, yaw: w.camera.angleFinal[1], pitch: w.camera.angleFinal[0], at: w.tick }];
+    const hunt = k => {
+      const id = w.next++, [dx, dy] = DIRS[k % DIRS.length];
+      w.mobs.set(id, { position: [w.hero.position[0] + dx, w.hero.position[1] + dy, 0] });
+      w.run(300); w.hit(1, id); w.run(600); w.kill(id); w.run(500);
+      seen.at(-1).end = { yaw: w.camera.angleFinal[1], pitch: w.camera.angleFinal[0], zoom: w.camera.zoomFinal };
+    };
+    hunt(0);
+    for (let k = 1; k < 24; k++) {
+      const forced = w.d().forced, rationed = w.d().cuts - w.d().forced, h = w.hero.position;
+      w.teleport(h[0] + 20, h[1]); w.run(FRAME);
+      assert.equal(w.d().forced, forced + 1, `landing ${k}: the world's cut`);
+      assert.equal(w.d().cuts - w.d().forced, rationed, `landing ${k}: no ration spent`);
+      seen.push({ hop: w.d().hop, yaw: w.camera.angleFinal[1], pitch: w.camera.angleFinal[0], zoom: w.camera.zoomFinal, at: w.tick });
+      const now = seen.at(-1), prev = seen.at(-2);
+      if (k % HOLD_HOPS) {
+        assert.equal(now.hop, prev.hop, `landing ${k}: inside 3 landings the composition stays`);
+        assert.ok(turn(now.yaw, prev.end.yaw) < 1e-9 && now.pitch === prev.end.pitch, `landing ${k}: no turn, no rise: ${JSON.stringify([prev.end, now])}`);
+        assert.ok(Math.abs(now.zoom - prev.end.zoom) / now.zoom < 0.02, `landing ${k}: the push goes on: ${prev.end.zoom} -> ${now.zoom}`);
+      } else {
+        assert.notEqual(now.hop, prev.hop, `landing ${k}: the 4th lands the next composition`);
+        assert.equal(now.zoom, mod.HOPS.find(r => r.id === now.hop).z, `landing ${k}: the new composition's own distance`);
+      }
+      hunt(k);
+      if (k % HOLD_HOPS) assert.ok(turn(now.yaw, now.end.yaw) < 1e-9, `landing ${k}: a held landing's target turns nothing (${now.yaw} -> ${now.end.yaw})`);
+    }
+    const runs = seen.filter((_, k) => k % HOLD_HOPS === 0);
+    const span = runs.slice(1).map((r, i) => r.at - runs[i].at);
+    assert.ok(span.every(ms => ms >= 4000 && ms <= 5000), `a composition holds about 4-5 s: ${span.join(' ')}`);
+    for (let i = 1; i < runs.length; i++) assert.notEqual(runs[i].hop, runs[i - 1].hop, `twice running: ${runs.map(r => r.hop).join(' ')}`);
+    assert.deepEqual([...new Set(runs.map(r => r.hop))].sort((a, b) => a.localeCompare(b)), mod.HOPS.map(r => r.id).sort((a, b) => a.localeCompare(b)), 'every composition comes');
+    // another kit in the middle of a run: its own composition at the next landing, not the gun's held one
+    { const h = w.hero.position; w.teleport(h[0] + 20, h[1]); w.run(FRAME); } // landing 24: a new run
+    { const h = w.hero.position; kit = 'melee'; w.teleport(h[0] + 20, h[1]); w.run(FRAME); }
+    assert.ok(mod.KIT_HOPS.melee.some(r => r.id === w.d().hop), `another kit: ${w.d().hop}`);
   }],
   ['連殺 hop: the first target inside 1 s puts the line hero -> foe up the screen by one more world cut (only past 30 degrees); a later one turns nothing', mod => {
     const w = combo(mod, { cls: 0 });
     for (let i = 0; i < 3; i++) w.teleport(200 + i * 10, 100);
     w.start(); w.run(500);
+    let landings = 1; // start() is the first landing of a run (R20: a run is 3 landings; only its first re-aims)
+    const land = () => { const h = w.hero.position; w.teleport(h[0] + 20, h[1]); landings++; };
+    const fresh = () => { while (landings % HOLD_HOPS) { land(); w.run(600); } }; // the next landing starts a run
     const aim = (at, wait) => {
-      const h = w.hero.position; w.teleport(h[0] + 20, h[1]); w.run(wait);
+      fresh(); land(); w.run(wait);
       const row = mod.HOPS.find(r => r.id === w.d().hop), before = w.camera.angleFinal[1], forced = w.d().forced, id = w.next++;
       w.mobs.set(id, { position: [w.hero.position[0] + at[0], w.hero.position[1] + at[1], 0] });
       w.hit(1, id); w.run(FRAME);
@@ -123,7 +172,7 @@ export const COMBO_RULES = [
     const same = aim([-5, -5], 300);
     assert.ok(turn(same.after, same.before) < 1e-9 && same.forced === 0, 'the same bearing again: no cut');
     { // a second target inside the same second: the hop's bearing is set once
-      const h = w.hero.position; w.teleport(h[0] + 20, h[1]); w.run(300);
+      fresh(); land(); w.run(300);
       const a = w.next++, b = w.next++;
       w.mobs.set(a, { position: [w.hero.position[0] - 5, w.hero.position[1] + 5, 0] }); w.mobs.set(b, { position: [w.hero.position[0] + 5, w.hero.position[1] - 5, 0] });
       w.hit(1, a); w.run(200); const yaw = w.camera.angleFinal[1], forced = w.d().forced;
@@ -133,6 +182,8 @@ export const COMBO_RULES = [
     }
     const late = aim([5, 5], 1100);
     assert.ok(turn(late.after, late.before) < 1e-9 && late.forced === 0, 'a target after 1 s turns nothing');
+    const soon = aim([5, -5], 300); // nonvacuous for the late one: the same target inside 1 s does re-aim
+    assert.ok(turn(soon.after, soon.want) < 0.01 && soon.forced === 1, `re-aimed inside 1 s: ${JSON.stringify(soon)}`);
   }],
   ['連殺 executions: only for a class seen to die inside 1.2 s (3 kills at least), the density\'s gap kept, never in a landing\'s first 250 ms, the four kinds shuffled, never twice running', mod => {
     const w = combo(mod, { density: 'high' });

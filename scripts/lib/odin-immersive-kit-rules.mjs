@@ -5,7 +5,7 @@
 // 鷹眼); the split is every kit's fourth (§3.4 「三組共用」); the engine's numbers are 包 1's (1.9 s, 0.5 s beats, 0.56 s tail, 90 ms of dark).
 import assert from 'node:assert/strict';
 import { FRAME, turn } from './odin-immersive-rules.mjs';
-import { combo } from './odin-immersive-combo-rules.mjs';
+import { combo, HOLD_HOPS } from './odin-immersive-combo-rules.mjs';
 
 const KINDS = { gun: ['shoulder', 'slash', 'muzzle', 'split'], bow: ['draw', 'arrow', 'hawk', 'split'], melee: ['cleave', 'silhouette', 'crush', 'split'], magic: ['skyfall', 'backlight', 'rack', 'split'] };
 // §3.4: 斜劈 speed lines along the blow and an impact frame; 剪影 and 逆光 an impact frame (衝擊格); 順箭 the lines along the arrow; the rest 集中線.
@@ -37,7 +37,7 @@ function until(w, kind, tries = 40) {
 }
 
 export const KIT_RULES = [
-  ['包 2 hops: each kit draws its own four compositions (shuffled, never twice running, all come); a blade\'s are lower and nearer than the gun\'s, a caster\'s higher and wider', mod => {
+  ['包 2 hops: each kit draws its own four compositions (shuffled, never twice running, all come; each held for 3 landings, R20); a blade\'s are lower and nearer than the gun\'s, a caster\'s higher and wider', mod => {
     const mean = (list, key) => list.reduce((s, r) => s + r[key], 0) / list.length;
     for (const kit of ['gun', 'bow', 'melee', 'magic']) {
       const own = mod.KIT_HOPS[kit].map(r => r.id), w = combo(mod, { kit, cls: 0 });
@@ -52,7 +52,10 @@ export const KIT_RULES = [
         w.run(300); w.hit(1, id); w.run(500); w.kill(id); w.run(400);
       }
       assert.deepEqual(sorted(new Set(comps)), sorted(own), `${kit}: its own, every one: ${comps.join(' ')}`);
-      for (let i = 1; i < comps.length; i++) assert.notEqual(comps[i], comps[i - 1], `${kit}: twice running`);
+      for (let i = 1; i < comps.length; i++) { // R20: one composition for 3 landings, then the next, never the same twice running
+        if (i % HOLD_HOPS) assert.equal(comps[i], comps[i - 1], `${kit}: held for 3 landings: ${comps.join(' ')}`);
+        else assert.notEqual(comps[i], comps[i - 1], `${kit}: twice running`);
+      }
     }
     { // a kit the director does not know (bare hands, a book): a blade's
       const w = combo(mod, { kit: 'fist', cls: 0 });

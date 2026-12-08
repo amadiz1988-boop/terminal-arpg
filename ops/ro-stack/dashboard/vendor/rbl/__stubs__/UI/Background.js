@@ -17,6 +17,8 @@
 // around the picture's optional `focal` [x%, y%] in the list (centre when none), whatever the group; no blurred, dimmed back layer any more.
 // R6 (12/05, user): a wide eye's bar is a third of its width, centred (a tall eye keeps 76%); the words above it stay on one line and whole,
 // centred on the line, so a long name runs past the line's ends but not off the eye.
+// R20 (12/08 中控): 沉浸模式 cuts a same-map teleport (the stage sets `cut`): no veil, the callback at once - Legacy's last frame stays until
+// the new one is drawn, a hard cut. The god view keeps upstream's black fade.
 import { stub } from '../_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
@@ -97,6 +99,7 @@ const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
   shown: null, // () => the eye shows the canvas now; set by odin-rbl-stage.mjs
   reveal: false, // the next remove() is a map just entered: no fade to black
+  cut: false, // the next remove() is a same-map teleport 沉浸模式 cuts (R20): no veil at all
   percent: 0, // the map load's progress, 0-100 (:380 setPercent)
   sync() { if (anim) fit(own.host?.()); },
   // One of the loading pictures for the eye's own wait screen (odin-eye.js preparing), null until it has loaded.
@@ -120,7 +123,9 @@ const own = {
     if (anim) anim.cancelled = true;
     if (!veil.parentNode) veil.style.opacity = '0.01';
     const reveal = own.reveal && !screen; // a loading picture is up (explore): upstream's whole transition takes it away in the dark
-    own.reveal = false;
+    const cut = own.cut && !screen && !reveal;
+    own.reveal = own.cut = false;
+    if (cut) { own.cancel(); cb?.(); return; } // 沉浸模式: a hard cut (an earlier fade under way goes too)
     if (reveal) {
       veil.style.opacity = '1';
       anim = fade(0.01, () => { anim = null; drop(); return true; });

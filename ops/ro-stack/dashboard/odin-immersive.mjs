@@ -88,6 +88,9 @@ export const COMBO_MODE = Object.freeze({
   killGapMs: 1500, wings: 3, wingsWindowMs: 10000, // enter: the median of the last 3 kill gaps <= killGapMs, or >= wings teleports in the window
   lookCps: 9, pushPerS: 0.035, pushMax: 0.12, // the long take: the look point at most 9 cells / s; a push in of 3.5 % / s, 12 % at most
   kick: 0.012, kickMs: 110, punch: 0.025, punchMs: 180, execPunch: 0.06, execPunchMs: 300, // every shot / every kill / an execution's kill
+  // R20 (12/08 中控): one composition is held for holdHops landings (about 4-5 s at the gunslinger's 1.5 s hop), then the next one (never the same
+  // twice running); inside the run a landing keeps the composition, its bearing and its push: only the teleport's own cut, then the smooth follow.
+  holdHops: 3,
   settleMs: 1000, // a hop's first target within this of landing sets the hop's bearing (a re-aim that is part of the landing's own cut)
   landQuietMs: 250, execMaxMs: 1900, execTailMs: 560, execBeatMs: 500, // an execution: not in a landing's first 250 ms; at most 1.9 s; its inner beats >= 0.5 s
   predictMs: 1200, predictMin: 3, predictKeep: 10, // predicted to die inside it: median first shot -> kill of the last (<= 10, >= 3) of its kind
@@ -309,18 +312,25 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   }
   const unhide = () => { if (hidden !== null) { hide(hidden, false); hidden = null; } };
   // A landing: this hop's composition, cut in on the last hop's bearing (the first target, when it comes, sets the bearing: aimHop).
+  // R20: the 2nd and 3rd landing of a run keep the run's composition, bearing and push (hop.at: the run's start; hop.land: this landing).
   function startHop(tick) {
+    optic.dof = { mode: 0, a: null, b: null, rack: 0, strength: 0 };
+    if (hop && hop.n < COMBO_MODE.holdHops && KIT_HOPS[kitNow()].includes(hop.comp)) { // the same kit's run (another kit: its own compositions)
+      hop = { ...hop, n: hop.n + 1, land: tick, foe: null };
+      const push = Math.max(1 - COMBO_MODE.pushMax, 1 - (COMBO_MODE.pushPerS * (tick - hop.at)) / 1000); // the run's push goes on (fastFrame's line)
+      cutTo(hop.comp.id, hop.yf + hop.comp.off, hop.comp.p, hop.comp.z * push, 0, 0, tick, true); // the teleport's own cut, the composition unchanged
+      return;
+    }
     const hops = KIT_HOPS[kitNow()], id = drawFrom(bagOf('hop'), hops.map(row => row.id)), comp = hops.find(row => row.id === id);
     const yf = hop ? hop.yf : pose.yaw - comp.off;
-    hop = { at: tick, comp, yf, set: false, foe: null };
-    optic.dof = { mode: 0, a: null, b: null, rack: 0, strength: 0 };
+    hop = { at: tick, land: tick, n: 1, comp, yf, set: false, foe: null };
     cutTo(comp.id, yf + comp.off, comp.p, comp.z, 0, 0, tick, true);
   }
   function aimHop(foeId, tick) {
     if (!hop || hop.set) return;
     hop.set = true;
     const h = hero()?.position, f = at(foeId);
-    if (!h || !f || tick - hop.at > COMBO_MODE.settleMs || dist(h, f) < 0.01) return; // late: the bearing stays (nothing turns inside a hop)
+    if (!h || !f || tick - hop.land > COMBO_MODE.settleMs || dist(h, f) < 0.01) return; // late: the bearing stays (nothing turns inside a hop)
     const yf = yawFacing(f[0] - h[0], f[1] - h[1]);
     if (Math.abs(turnTo(pose.yaw, yf + hop.comp.off)) < LIMITS.cutYaw) return;
     hop.yf = yf;
@@ -328,7 +338,7 @@ export function createImmersive({ camera, entity, hero, selfId, aspect = () => 0
   }
   // An execution on the first shot at a new foe: predicted to die inside it (or a boss), the density's gap kept, room in the cut ration.
   function tryExec(foeId, tick) {
-    if (!fast || exec || !hop || tick - hop.at < COMBO_MODE.landQuietMs || attackers.size >= SWARM || hpLow()) return;
+    if (!fast || exec || !hop || tick - hop.land < COMBO_MODE.landQuietMs || attackers.size >= SWARM || hpLow()) return;
     const cls = classOf(foeId), big = boss(cls), gap = COMBO_MODE.gaps[density()] ?? COMBO_MODE.gaps.mid;
     if (!big && (tick - lastExec < gap || !predicted(cls))) return;
     const h = hero()?.position, f = at(foeId);
