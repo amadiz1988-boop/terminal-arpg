@@ -28,8 +28,9 @@ function Invoke-Probe {
   if($arguments -contains '-OutFile'){
     $verify=($arguments -join ' ') -match 'verify.ps1'
     if($verify){Event 'verify'}
-    $result=if($verify -and (($Fault -eq 'verify' -and $script:starts -eq 1) -or ($Fault -eq 'preverify' -and $script:starts -eq 0))){'FAIL'}else{'PASS'}
-    [IO.File]::WriteAllText($out,(@{result=$result;not_pass=@();served_ok=$true}|ConvertTo-Json))
+    $result=if($verify -and (($Fault -in 'verify','active' -and $script:starts -eq 1) -or ($Fault -eq 'preverify' -and $script:starts -eq 0))){'FAIL'}else{'PASS'}
+    $notPass=if($result -eq 'PASS'){@()}elseif($Fault -eq 'active'){@('active_chars')}else{@('health')}
+    [IO.File]::WriteAllText($out,(@{result=$result;not_pass=$notPass;served_ok=$true}|ConvertTo-Json))
   }
 }
 function Start-Process {
