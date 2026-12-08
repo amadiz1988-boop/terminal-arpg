@@ -70,6 +70,7 @@ import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
+import {createChatroomSubmit} from './dashboard/chat-room-contract.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -3117,7 +3118,7 @@ async function ownershipCommandReadback(account, charId, command) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, resultSeq: true, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) });
+  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, resultSeq: true, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) || action.startsWith('social_chatroom_') });
 }
 // Trusted server callers resolve the audit revision from the accepted push mirror, not from SQL.
 const STATE_REVISION = Symbol('push-mirror.revision');
@@ -3139,7 +3140,8 @@ async function queueOwnershipCommand(
   const action = String(body.action ?? '');
   if (action === 'abandon') return abandonOwnershipCommand(account, charId, body);
   // W-HUNT-a: `hunt` is built only by admitCommandRow (server-resolved payload); the browser's ownership route cannot name it.
-  if (!ownershipActions.has(action) && !(action === 'hunt' && serverResolvedPayload))
+  // G8L-211 chat room P1: social_chatroom_* likewise, built only by submitChatroom (chat-room-contract.mjs).
+  if (!ownershipActions.has(action) && !(serverResolvedPayload && (action === 'hunt' || action.startsWith('social_chatroom_'))))
     throw new HttpError(422, 'invalid_transition', 0, '', 'refused');
   // OPENKORE_REMOVED invariant: returning a character to the legacy OpenKore
   // controller is retired from every production Web path. Only the authorized
@@ -6126,6 +6128,8 @@ async function queueItemAction(account, input) {
 
 // G8L-239 emotes / G8L-211 chat p2 actions: session-bound social_emotion or social_action PA command (emotion-contract.mjs).
 const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
+// G8L-211 chat room P1: session-bound social_chatroom_create / _join / _leave PA command (chat-room-contract.mjs).
+const submitChatroom = createChatroomSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
 const allowedSocialChannels = new Set([
   'public',
   'private',
@@ -9866,7 +9870,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      return json(response, 202, await (body?.action === 'emotion' ? submitEmotion : submitPublicChat)(account, body));
+      return json(response, 202, await (body?.action === 'emotion' ? submitEmotion : body?.action === 'chatroom' ? submitChatroom : submitPublicChat)(account, body));
     }
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)

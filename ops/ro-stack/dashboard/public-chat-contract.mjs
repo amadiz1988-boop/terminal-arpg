@@ -244,7 +244,9 @@ export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUB
     cursor: last ? encodePublicChatCursor(last) : (cursor ? String(cursorText) : PUBLIC_CHAT_EMPTY_CURSOR),
     // Whisper events add the recipient name, which both participants already know.
     events: selected.map((event) => ({
-      type: 'chat', channel: event.channel, sender: event.sender, message: event.message,
+      // G8L-211 chat room P1: the sender's own room line (rAthena CHAT_WOS, receipt scope chat_room) belongs to its room window,
+      // never the public tab (AREA_CHAT_WOC skips a room member); chat-room-contract.mjs isChatroomEvent.
+      type: 'chat', channel: event.scope === 'chat_room' ? 'chatroom' : event.channel, sender: event.sender, message: event.message,
       at: event.at, commandId: event.commandId, map: event.map,
       own: event.senderCharId === Number(viewerCharId),
       ...(event.target ? { target: event.target } : {}),

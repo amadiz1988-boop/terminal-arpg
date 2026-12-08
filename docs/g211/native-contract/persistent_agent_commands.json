@@ -1189,6 +1189,36 @@
       "statePrecondition": "runtime resident, fd=0, character alive, not muted, not in a chat room; G8L-244 receipt pa-voice-v1 lists area recipients minus rAthena ignore list"
     },
     {
+      "action": "social_chatroom_create",
+      "category": "social",
+      "dispatcher": "process_chatroom_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "title": "string", "limit": "integer", "public": "boolean" }, "optional": { "password": "string" } },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "G8L-211 chat room P0: runtime resident, fd=0, alive; title 1..36 bytes, password 0..8 bytes, no control byte, limit 1..20 (else invalid_payload); standby with the eye open on an explore map (CHATROOM_EYE_CLOSED / NOT_STANDBY / MAP_NOT_ALLOWED); then rAthena clif_parse_CreateChatRoom + chat_createpcchat checks in their order (CHATROOM_MUTED, SKILL_REQUIRED, NPC_NEAR, ALREADY_IN_ROOM, VENDING, MAP_NOCHAT, CELL_NOCHAT, LIMIT_EXCEEDED = CREATEROOM 1); CONFIRMED result_json {chatroom:{op:create,result:0,chatId,title,limit,users,public,members}}; an open explore walk ends first"
+    },
+    {
+      "action": "social_chatroom_join",
+      "category": "social",
+      "dispatcher": "process_chatroom_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "chatId": "unsigned_integer" }, "optional": { "password": "string" } },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "G8L-211 chat room P0: same resident and standby rule as social_chatroom_create; then rAthena chat_joinchat checks in its order: CHATROOM_NOT_FOUND / OTHER_MAP / VENDING / ALREADY_IN_ROOM / FULL (ENTERROOM 0), WRONG_PASSWORD (1), LEVEL_TOO_LOW (5), LEVEL_TOO_HIGH (6), NO_ZENY (4), KICKED (2); CONFIRMED result_json {chatroom:{op:join,result:3,chatId,title,limit,users,public,members}}; room messages and member changes reach the owner as t:social events"
+    },
+    {
+      "action": "social_chatroom_leave",
+      "category": "social",
+      "dispatcher": "process_chatroom_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": {}, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "G8L-211 chat room P0: runtime resident, fd=0, alive; in a room (CHATROOM_NOT_IN_ROOM); rAthena chat_leavechat; CONFIRMED result_json {chatroom:{op:leave,chatId}}. While in a room, start_farm / hunt / prepare_farm_switch / resume_paid_farm_switch / start_navigation / world_map_teleport / explore_enter / talk_to_npc / service_enter leave it first (dispatch step chatroom_yield), then run as always"
+    },
+    {
       "action": "service_job_change",
       "category": "service",
       "dispatcher": "process_service_job_change",

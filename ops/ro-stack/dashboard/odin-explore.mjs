@@ -95,7 +95,7 @@ const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // The stick stays in the bottom-left corner (12/05 user): only a press inside its ring steers; a thin white ring and knob, no glass, no fill.
-const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div></div>
+const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-room" hidden></div><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div></div>
 <button type="button" class="odin-explore-enter" hidden><span class="odin-explore-shadow"></span><span class="odin-explore-slab">
 <span class="odin-explore-edge r"></span><span class="odin-explore-edge b"></span><span class="odin-explore-face"></span>
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;
@@ -118,6 +118,10 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   const enter = $('.odin-explore-enter'), label = $('.odin-explore-t2');
   // loading: Legacy's stage loads another map (mapLoading); upstream has no stick then (MapRenderer.js:153 removeComponents, JoystickUI.js:28-30).
   let full = false, allowed = false, loading = false, near = [], shown = false, locked = false, scrollY = 0;
+  // room: the character sits in a chat room (Native's chatroom field). rAthena refuses its walk there (clif_parse_WalkToXY pc_cant_act); Legacy
+  // shows no joystick for a body that cannot act, so the ring stays as a locked ring with the reason and nothing is sent (G8L-211 chat room P1).
+  let room = false;
+  const roomNote = layer.querySelector('.odin-explore-room');
   // want: the direction the player holds (null = released). sent: what Native was last told (undefined = unknown, send again).
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
   // walkUntil / walkName: the other arm, a held walk near an open warp (Native #325 steps the body onto it); kept past the stick until it runs out or a map loads.
@@ -294,7 +298,10 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       if (!show) { keys.clear(); release(); navShow(true); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
     marker(show ? walkTo : null); // 掛機中 (not allowed) or a loading map: no marker, as no stick
-    const offer = show ? near[0] : null;
+    layer.classList.toggle('is-room', room);
+    roomNote.hidden = !(show && room);
+    if (room) hint.hidden = true; // the room note takes the hint's place
+    const offer = show && !room ? near[0] : null;
     enter.hidden = !offer;
     if (offer) label.textContent = mapName(offer.dst) ?? offer.dst;
     walkArm();
@@ -342,7 +349,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     } else if (event.pointerId === pointer) release();
   }
   zone.addEventListener('pointerdown', event => {
-    if (!shown || pointer !== null || press !== null) return; // the first finger owns the stick until it lifts
+    if (!shown || room || pointer !== null || press !== null) return; // the first finger owns the stick until it lifts
     const box = zone.getBoundingClientRect(), centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     if (Math.hypot(event.clientX - centre.x, event.clientY - centre.y) > box.width / 2) return; // the ring only, not its square's corners
     // The resting ring is the stick where it rests, at once (as before 12/08): no drag to wait for, so its feel is the measured one.
@@ -375,7 +382,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (press?.el === win && event.pointerId !== press.id && screen() && looker === null) {
       looker = press.id; lookX = press.x; lookY = press.y; turning = false; press = tapper = null;
     }
-    if (shown && picture?.parentElement === win && pointer === null && press === null && looker === null) {
+    // in a chat room rAthena refuses the walk (pc_cant_act, #803's locked ring): no float and no tap either
+    if (shown && !room && picture?.parentElement === win && pointer === null && press === null && looker === null) {
       if (stickArea(event.clientX, event.clientY, view.innerWidth, view.innerHeight)) { pressStart(event, win); return; }
       if (tapper === null && keys.size === 0) tapper = { id: event.pointerId, x: event.clientX, y: event.clientY, t: now() };
     }
@@ -427,7 +435,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   });
   const typing = target => target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
   function onKey(event) {
-    if (!Object.hasOwn(KEYS, event.code) || (event.type === 'keydown' && (!shown || typing(event.target)))) return;
+    if (!Object.hasOwn(KEYS, event.code) || (event.type === 'keydown' && (!shown || room || typing(event.target)))) return;
     if (event.type === 'keydown') keys.add(event.code); else if (!keys.delete(event.code)) return;
     event.preventDefault();
     if (pointer === null) steer(keysDir(keys, camera()));
@@ -450,8 +458,18 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     },
     // Legacy's stage started (true) or finished (false) loading another map: the stick goes, as upstream's removeComponents (the held walk
     // ends, Native's body stops), and comes back with JoystickUI.append in onLoad (MapEngine.js:719); the next push walks the new map's hero.
+    // The chatroom field: in a room the stick is locked (no walk is sent) and the enter card goes; leaving gives both back.
+    room(on, text = '') {
+      const next = on === true;
+      roomNote.textContent = text;
+      if (next === room) { render(); return; }
+      room = next;
+      // Sitting down ended Native's walk (chat_createpcchat / chat_joinchat unit_stop_walking): drop what was held, send nothing.
+      if (room) { keys.clear(); want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null; if (pointer !== null) release(); beat(); }
+      render();
+    },
     mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },
-    diagnostics: () => ({ full, allowed, loading, shown, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
+    diagnostics: () => ({ full, allowed, loading, shown, room, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {
       observer?.disconnect(); unsubscribe?.();
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey);

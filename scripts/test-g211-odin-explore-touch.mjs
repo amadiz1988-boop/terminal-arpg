@@ -218,6 +218,14 @@ const farming = async page => {
   await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [] }));
   await press(page, ...UPPER);
   assert.equal((await taps(page)).length, 1, 'standby again: a tap walks');
+  // a chat room (#803: rAthena refuses the walk, pc_cant_act): no float, no tap, as the locked ring
+  await page.evaluate(() => window.x.room(true, 'room'));
+  await press(page, ...LOWER, [[0, -30]]);
+  await press(page, ...LOWER);
+  await press(page, ...UPPER);
+  assert.equal((await taps(page)).length, 1, 'in a chat room: no tap');
+  assert.equal((await ring(page)).float, false, 'in a chat room: no float');
+  assert.deepEqual((await sent(page)).length, 1, 'in a chat room: nothing sent');
 };
 // T7 a tap is the free hand's: not while the stick or a key is held; a refusal is said once, a rate refusal is not, and neither is sent again.
 const heldAndRefused = async page => {
@@ -250,7 +258,7 @@ const MUTANTS = {
   tapNoPick: [mutate(EXPLORE, 'const cell = pick(x, y);', 'const cell = { x, y };'), tapWalks],
   tapOnDrag: [mutate(EXPLORE, "if (tapper !== null && event.pointerId === tapper.id && far(event, tapper)) tapper = null;\n    if (event.pointerId !== looker", "if (event.pointerId !== looker"), tapOrStick],
   tapOnCancel: [mutate(EXPLORE, "if (type === 'pointerup' && now() - t.t < TAP_MS)", 'if (now() - t.t < TAP_MS)'), tapOrStick],
-  pictureOnly: [mutate(EXPLORE, "if (shown && picture?.parentElement === win && pointer === null && press === null && looker === null) {", "if (shown && pointer === null && press === null && looker === null) {"), notUi],
+  pictureOnly: [mutate(EXPLORE, "if (shown && !room && picture?.parentElement === win && pointer === null && press === null && looker === null) {", "if (shown && !room && pointer === null && press === null && looker === null) {"), notUi],
   areaWholeLeft: [mutate(EXPLORE, 'x < width * 0.5 && y > height * 0.45', 'x < width * 0.5'), notUi],
   areaTurnedHalf: [mutate(EXPLORE, ': x < width * 0.4)', ': x < width * 0.5)'), notUi],
   noFloat: [mutate(EXPLORE, "zone.classList.add('is-float');", ''), floats],
@@ -260,7 +268,8 @@ const MUTANTS = {
   tapWhileHeld: [mutate(EXPLORE, 'if (!shown || pointer !== null || keys.size) return;\n    const cell', 'if (!shown) return;\n    const cell'), heldAndRefused],
   tapRefusalSilent: [mutate(EXPLORE, 'if (id === tapId && code && !QUIET.has(code)) notify(code);', ''), heldAndRefused],
   tapRefusalIsStick: [mutate(EXPLORE, ': command.commandId === tapId ? tapFailed : moveFailed)', ': moveFailed)'), heldAndRefused],
-  pressWhenFarming: [mutate(EXPLORE, "if (shown && picture?.parentElement === win && pointer === null && press === null && looker === null) {", "if (picture?.parentElement === win && pointer === null && press === null && looker === null) {"), farming],
+  pressInRoom: [mutate(EXPLORE, "if (shown && !room && picture?.parentElement === win", "if (shown && picture?.parentElement === win"), farming],
+  pressWhenFarming: [mutate(EXPLORE, "if (shown && !room && picture?.parentElement === win && pointer === null && press === null && looker === null) {", "if (!room && picture?.parentElement === win && pointer === null && press === null && looker === null) {"), farming],
   markKeptOnHide: [mutate(EXPLORE, 'marker(show ? walkTo : null);', 'marker(walkTo);'), marks],
   markIgnored: [mutate(EXPLORE, 'mark(cell ? { x: cell[0], y: cell[1] } : null);', ''), marks],
   markOnWall: [mutate(STAGE, 'if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector', 'if (marked) GridSelector'), marks],
