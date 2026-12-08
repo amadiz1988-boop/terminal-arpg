@@ -205,6 +205,7 @@
       if (!(m.w > 40 && m.h > 40)) return false;
       warm(m);
       st.dpr = Math.min(2, Math.max(1, root.devicePixelRatio || 1));
+      st.sceneDpr = Math.max(1, root.devicePixelRatio || 1); // Legacy's scene at the device's own ratio, as its Renderer.resize (Renderer.js:298); 2D layers keep 2
       st.under ??= layer('odin-eye-under');
       st.over ??= layer('odin-eye-over');
       // Same stacking plane as the world canvas, under the numbers and the LOG; the browser composites it (RBL has no 2D copy step).
@@ -337,7 +338,7 @@
         st.rblSize = key;
         win.classList.toggle('odin-eye-bleed', bleed > 0);
       }
-      stage.size(m.w, m.h + bleed, st.dpr, st.view.x, st.view.y + bleed, m.h);
+      stage.size(m.w, m.h + bleed, st.sceneDpr, st.view.x, st.view.y + bleed, m.h);
       stage.syncVolume?.();
       st.rblStage = stage; stage.music?.(true); // G8L-211: Legacy's own BGM while its screen shows, the lobby's music rests
       c.hidden = false; st.rblShown = true;
@@ -529,7 +530,7 @@
       paintButton(th);
       applyMask(t);
       const rbl = legacy();
-      if (rbl) showLegacy(rbl); else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.dpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
+      if (rbl) showLegacy(rbl); else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.sceneDpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
       drawUnder(t);
       drawOver(t, th);
       captureText(t);
