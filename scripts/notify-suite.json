@@ -581,6 +581,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-odin-dof-oneway-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-g211-bgm-loop-browser.mjs"
   ],
   [
