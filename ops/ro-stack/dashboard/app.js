@@ -5512,7 +5512,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         result = stateDeltaClient?.handle(type, data);
         if (result === 'full') stream.fullSeen = true;
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
-        if (result === 'full' || result === 'applied') { globalThis.roOdinSight?.state?.(data.f); globalThis.ChatRoom?.state(data.f); }
+        if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
+        if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);

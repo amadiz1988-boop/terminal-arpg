@@ -31,6 +31,7 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'item.card': example({ action: 'card', inventoryIndex: 3, cardInventoryIndex: 4, itemId: 1201, inventoryGeneration: 9 }),
   'social.chat': example({ action: 'chat', channel: 'local', text: 'hello' }),
   'social.emotion': example({ action: 'emotion', emotionId: 1 }),
+  'social.chatroom': example({ action: 'chatroom', op: 'create', title: 'hello', limit: 20, public: true }),
   'stat.allocate': example({ stat: 'str' }),
   'skill.allocate': example({ skillId: 1 }),
   'supply.cycle': example({ cycle: 'town' }),
