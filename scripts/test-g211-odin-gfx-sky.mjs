@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SEGMENT, WEATHER, boundary, climateOf, environment, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { GFX, modelNight, pickLights, lightAt, vertexTable, torchAmount, torchOffset, shadowAlpha, flicker, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, modelNight, overcast, pickLights, lightAt, vertexTable, torchAmount, torchOffset, shadowAlpha, flicker, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { HOUSE_LIGHT, TOWN_LIGHT, classOf, dedupeLights, isLampGlass, lampGlassOf, sceneOf, townStyle, windowRects, windowsWanted, windowsOf } from './bake-odin-gfx-scene.mjs';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
@@ -307,4 +307,13 @@ void test('gfx R10: 模型夜裡多壓一截（和地面月光同暗），晨昏
   assert.ok(Math.abs(modelNight(1) - 0.62) < 1e-9);
   assert.ok(modelNight(0.135) > 0.99, 'dawn 06:40 ~ unchanged');
   assert.ok(modelNight(0.5) < modelNight(0.3) && modelNight(0.3) < 1);
+});
+
+void test('gfx R10 雨: 陰雨降飽和的量跟雲量走——晴 0、陰天中間、雨／暴風最多；夜裡降到 40%', () => {
+  const at = (kind, night = 0) => overcast({ weather: WEATHER[kind], tod: { night } });
+  assert.equal(at('clear'), 0);
+  assert.ok(at('cloudy') > 0.3 && at('cloudy') < at('rain'), `cloudy ${at('cloudy')}`);
+  assert.ok(Math.abs(at('rain') - 0.55) < 1e-9 && Math.abs(at('storm') - 0.55) < 1e-9);
+  assert.ok(Math.abs(at('rain', 1) - 0.22) < 1e-9, 'night: picture is already dark blue');
+  assert.ok(at('sand') === 0, 'desert sand storm keeps its colour');
 });

@@ -43,6 +43,8 @@ export function parts(on, level) {
 // R10：模型（房屋、樹、世界樹大葉子）夜裡多乘的倍率。地面是 烘焙(太陽→月光 × 天空) × tint，模型只有 tint，夜裡會比地面亮一截；
 // 用 night² 讓晨昏（night ≤ 0.35）幾乎不變（06:40 清晨使用者說不改）。
 export const modelNight = night => 1 - 0.38 * night * night;
+// R10（中控 12/10：雨天天色轉陰）：降飽和的量，跟雲量走（晴 0、陰約 0.38、雨／暴風 0.55）；夜裡畫面本來就暗藍，降到 40%（燈與窗不洗灰）。
+export const overcast = env => 0.55 * Math.min(1, Math.max(0, (env.weather.cloud - 0.42) / 0.48)) * (1 - 0.6 * env.tod.night);
 export function torchAmount(env) {
   if (env.indoor) return 1;
   return Math.min(1, Math.max(env.tod.night, (1 - env.weather.sunDim) * 1.1 - 0.25));
@@ -400,24 +402,25 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (!vtx && modelsData) buildVtx();
     Entity.prototype.hideShadow = state.newShadow ? true : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = glState.program, tint = sky ? tintD(env.tod.tint) : [0, 0, 0];
+    const gray = sky ? overcast(env) : 0; // R10 陰雨天降飽和；角色只降一半（看得清）
     const tintM = sky ? tintD(env.tod.tint.map(c => c * modelNight(env.tod.night))) : tint; // R10：模型／動畫模型沒有烘焙的月光那一份，夜裡另外壓（和地面一樣暗）
     if (programs.ground) {
       const p = programs.ground; gl.useProgram(p); lightUniforms(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0);
-      put(p, 'uG211TintD', gl.uniform3f, ...tint); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet * (1 - 0.6 * env.tod.night) : 0); pointUniforms(p);
+      put(p, 'uG211TintD', gl.uniform3f, ...tint); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p); // R10：雨夜地面一樣濕（不再夜裡打折）
     }
     if (programs.models) {
       const p = programs.models, ms = clockMs(), night = sky && state.wind && !env.indoor ? env.tod.night : 0, dir = sky ? env.weather.windDir : [1, 0];
-      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tintM); pointUniforms(p);
+      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tintM); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p);
       put(p, 'uG211Night', gl.uniform4f, night, windowsLit(ms, night), nightSeed(ms), night * 0.9);
       put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
       if (vtx?.tex) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
     }
-    if (programs.anim) { gl.useProgram(programs.anim); put(programs.anim, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(programs.anim, 'uG211TintD', gl.uniform3f, ...tintM); }
+    if (programs.anim) { gl.useProgram(programs.anim); put(programs.anim, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(programs.anim, 'uG211TintD', gl.uniform3f, ...tintM); put(programs.anim, 'uG211Gray', gl.uniform1f, gray); }
     if (programs.sprite) {
       const S = sunL, p = programs.sprite, m = modelView, v = [m[0] * S[0] + m[4] * S[1] + m[8] * S[2], m[1] * S[0] + m[5] * S[1] + m[9] * S[2]], n = Math.hypot(...v) || 1;
       const k = sky ? Math.max(env.weather.sunDim, 0.85 * env.tod.night, 0.9 * (1 - lum(env.tod.sun))) : 1; // 夜裡、晨昏的邊緣光（月光／斜陽）不減：角色對背景的對比不比正午低（使用者 12/08）
-      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(env.tod.sprite) : [0, 0, 0]));
+      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(env.tod.sprite) : [0, 0, 0])); put(p, 'uG211Gray', gl.uniform1f, gray * 0.5);
       put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim * k : 0, state.light ? GFX.side * k : 0); put(p, 'uG211RimColor', gl.uniform3f, ...(sky ? env.tod.rim : GFX.rimColor));
     }
     gl.useProgram(prev);
@@ -487,7 +490,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const m = viewNow, d = env.weather.windDir, wx = (m[0] * d[0] + m[8] * d[1]) * windNow;
     const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prog = glState.program, mask = glState.depthMask;
     gl.useProgram(particleP); gl.bindVertexArray(particleVao); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    for (const [kind, n, a] of list) { gl.uniform4f(uni(particleP, 'uG211P'), (now() / 1000) % 3600, kind, gl.canvas.width / Math.max(1, gl.canvas.height), wx); gl.uniform1f(uni(particleP, 'uG211A'), a); gl.drawArrays(gl.TRIANGLES, 0, Math.round(n) * 6); }
+    for (const [kind, n, a] of list) { gl.uniform4f(uni(particleP, 'uG211P'), (now() / 1000) % 3600, kind, gl.canvas.width / Math.max(1, gl.canvas.height), wx); gl.uniform1f(uni(particleP, 'uG211A'), a); gl.uniform3f(uni(particleP, 'uG211PTint'), ...(state.sky ? env.tod.tint : [1, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, Math.round(n) * 6); }
     gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
   }
   const fxOuter = EffectManager.render;

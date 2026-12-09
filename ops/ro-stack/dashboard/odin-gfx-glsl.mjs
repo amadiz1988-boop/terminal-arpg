@@ -25,8 +25,9 @@ const chain = (source, steps) => steps.reduce((s, [a, r]) => (s === null ? null 
 // 淡調色（D）：亮部微暖、暗部微冷、飽和度 +8%、一點 S 曲線；uG211Grade＝0 回原色。R5：S 曲線 0.15→0.05、亮部暖色 1.04→1.02（世界樹亮沙地 +6.9% 超過 ±5%）。
 // R6：最後乘時段色（uG211TintD＝色−1，預設 0＝原色；uniform 沒設過也不會變黑）。
 const GRADE = [
-  'uniform float uG211Grade; uniform vec3 uG211TintD;',
+  'uniform float uG211Grade; uniform vec3 uG211TintD; uniform float uG211Gray; float g211GrayK = 1.0;',
   'vec3 g211Grade(vec3 c) {',
+  '  c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.95, 0.98, 1.04), uG211Gray * g211GrayK); // R10 陰雨天：降飽和、偏灰（燈光照到的地方不灰，g211GrayK）',
   '  if (uG211Grade <= 0.0) return c * (vec3(1.0) + uG211TintD);',
   '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
   '  vec3 g = mix(vec3(l), c, 1.08) * mix(vec3(0.97, 0.99, 1.04), vec3(1.02, 1.0, 0.95), smoothstep(0.15, 0.85, l));',
@@ -59,11 +60,14 @@ const POINT = [
 
 // 地面：原廠 textureSample.rgb *= lightmap.a（Ground.fs）換成「太陽×可見度×雲＋天空×可見度」；沒有烘焙檔的地圖只疊雲影。
 const GROUND_SHADE = [
-  'in vec3 vG211Pos; uniform float uG211Wet; vec3 g211L = vec3(0.0);',
+  'in vec3 vG211Pos; uniform float uG211Wet; vec3 g211L = vec3(0.0); vec3 g211Sheen = vec3(0.0);',
   'vec3 g211Shade(float a) {',
   '  if (uG211On < 0.5) return vec3(a);',
-  '  g211L = g211Lights(vG211Pos);',
-  '  float cl = g211Cloud(vG211Pos.xz), wet = 1.0 - 0.12 * uG211Wet; // 雨後地面變深（R6）',
+  '  g211L = g211Lights(vG211Pos); g211GrayK = 1.0 - clamp(max(g211L.r, max(g211L.g, g211L.b)) * 3.0, 0.0, 1.0);',
+  // R10（中控 12/10：雨天地面要濕）：整片變深 26%，雜訊圖固定位置取出的水窪再深 12%、帶一點天空的灰藍反光，燈光也映在水窪裡；乾的時候（uG211Wet＝0）全是 0
+  '  float pud = uG211Wet * smoothstep(0.42, 0.68, texture(uG211Noise, vG211Pos.xz * 0.045 + vec2(0.37, 0.11)).r);',
+  '  float cl = g211Cloud(vG211Pos.xz), wet = 1.0 - 0.26 * uG211Wet - 0.12 * pud;',
+  '  g211Sheen = (vec3(0.5, 0.55, 0.64) * 0.2 + g211L * 0.3) * pud;',
   '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211L;',
   '  vec3 s = g211Bake(vG211Pos.xz);',
   `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)})) * wet + g211L;`,
@@ -84,7 +88,7 @@ export function injectGround(vs, fs) {
   ]);
   const f = chain(fs, [
     ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${GROUND_SHADE}${NL}vec3 posterize(vec3 c) {`],
-    ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);`],
+    ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
   return v && f ? { vs: v, fs: f } : null;
@@ -146,11 +150,11 @@ const MODEL_FS = [
   '    float cool = smoothstep(0.02, 0.1, max(tex.g, tex.b) - tex.r) * (1.0 - smoothstep(0.45, 0.6, l));',
   '    float pane = max(1.0 - smoothstep(0.18, 0.42, l), cool); // 矩形裡只有玻璃（暗或偏青藍）亮；窗框、窗台照原色只帶一點暖',
   '    vec3 glass = warm * (1.05 + 0.3 * (1.0 - l)) * inv;',
-  '    float k = glow * uG211Night.x;',
+  '    float k = glow * uG211Night.x; g211GrayK = 1.0 - k; // R10：亮著的窗不被陰雨洗灰',
   '    return mix(lit * (1.0 + vec3(0.35, 0.2, 0.05) * k * (1.0 - pane)), glass, k * pane * 0.95) + warm * tex * halo * uG211Night.x * 0.6 * inv;',
   '  }',
   `  if (cls == ${CLASS.LAMP}) {`,
-  '    vec3 lamp = vec3(1.0, 0.78, 0.45);',
+  '    vec3 lamp = vec3(1.0, 0.78, 0.45); g211GrayK = 1.0 - min(1.0, uG211Night.w);',
   '    if (vG211Cls.z > 0.5) return mix(lit, lamp * (1.05 + 0.35 * l) * inv, min(1.0, uG211Night.w * 1.05)); // R7 燈罩玻璃：整片亮起來',
   '    return lit + lamp * inv * smoothstep(0.5, 0.78, l) * uG211Night.w;',
   '  }',
@@ -276,7 +280,7 @@ export const PARTICLE_VS = [
   '  vec2 q = c == 0 ? vec2(-1.0, -1.0) : c == 1 ? vec2(1.0, -1.0) : c == 2 ? vec2(1.0, 1.0) : c == 3 ? vec2(-1.0, -1.0) : c == 4 ? vec2(1.0, 1.0) : vec2(-1.0, 1.0);',
   '  float f = float(i), r1 = h(f + 1.3), r2 = h(f * 1.7 + 4.1), r3 = h(f * 2.3 + 7.7), t = uG211P.x, k = uG211P.y, wx = uG211P.w;',
   '  vec2 v; vec2 size; vec4 col;',
-  '  if (k < 0.5) { v = vec2(wx * 0.5, -1.0) * (1.5 + 0.9 * r3); size = vec2(0.0022, 0.045 + 0.03 * r3); col = vec4(0.78, 0.84, 0.95, 0.20 + 0.12 * r3); }',
+  '  if (k < 0.5) { v = vec2(wx * 0.5, -1.0) * (1.5 + 0.9 * r3); size = vec2(0.0055, 0.05 + 0.035 * r3); col = vec4(0.88, 0.92, 1.0, 0.42 + 0.18 * r3); } // R10：雨絲加粗加亮（手機 432 寬約 3 像素，R6 是 1 像素看不見）',
   '  else if (k < 1.5) { v = vec2(wx * 0.25 + 0.03 * sin(t * 1.3 + f), -0.09 - 0.06 * r3); size = vec2(0.004 + 0.004 * r3); col = vec4(1.0, 1.0, 1.0, 0.75); }',
   '  else if (k < 2.5) { v = vec2(sign(wx + 1e-3) * (0.35 + 0.35 * r3), -0.03 + 0.05 * sin(t * 2.0 + f)); size = vec2(0.003 + 0.002 * r3); col = vec4(0.86, 0.72, 0.5, 0.45); }',
   '  else { v = vec2(wx * (0.12 + 0.1 * r3) + 0.04 * sin(t * 1.1 + f), -0.05 - 0.04 * r3 + 0.025 * sin(t * 2.3 + f * 3.0)); size = vec2(0.007 + 0.005 * r3, 0.0045 + 0.003 * r3);',
@@ -290,6 +294,6 @@ export const PARTICLE_VS = [
 ].join(NL);
 export const PARTICLE_FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vQ; in vec4 vC; out vec4 o; uniform float uG211A;',
-  'void main() { float a = vC.a * uG211A * (1.0 - smoothstep(0.35, 1.0, length(vQ * vec2(1.0, 0.6)))); if (a <= 0.003) discard; o = vec4(vC.rgb * a, a); }',
+  'precision highp float; in vec2 vQ; in vec4 vC; out vec4 o; uniform float uG211A; uniform vec3 uG211PTint; // R10：乘時段色（雨夜的雨絲不會白得刺眼）',
+  'void main() { float a = vC.a * uG211A * (1.0 - smoothstep(0.35, 1.0, length(vQ * vec2(1.0, 0.6)))); if (a <= 0.003) discard; o = vec4(vC.rgb * uG211PTint * a, a); }',
 ].join(NL);
