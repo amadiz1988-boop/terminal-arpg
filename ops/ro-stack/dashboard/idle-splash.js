@@ -84,5 +84,5 @@ el.classList.add("sp-out");setTimeout(function(){el.remove()},calm?260:560)}
 var MIN=calm?500:SE1+700,MAX=4200,STALL=20000,beat=t0,sig="",po=null;
 try{po=new PerformanceObserver(function(){beat=performance.now()});po.observe({type:"resource"})}catch{}
 var iv=setInterval(function(){var n=performance.now(),t=n-t0,pv=pre(),busy=!!pv&&!pv.done,s=pv?pv.loaded+"/"+pv.total+"/"+pv.sized:"";if(s!==sig||d.readyState!=="complete"){sig=s;beat=n}
-if(busy?n-beat>=STALL:(t>=MAX||(t>=MIN&&ready()&&full))){clearInterval(iv);try{po&&po.disconnect()}catch{}out()}},60);
+if(busy?n-beat>=STALL:(t>=MAX||(t>=MIN&&ready()&&full))){clearInterval(iv);try{if(po)po.disconnect()}catch{}out()}},60);
 })()

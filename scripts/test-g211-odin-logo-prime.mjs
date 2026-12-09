@@ -41,7 +41,7 @@ void test('opening-preload：建圖中 logo 不算完成、沒有時間上限；
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
-// script：每一步 [毫秒, 這時 progress() 回什麼, 這時在頁面上做的事（可省）]；回傳 logo 開始淡出（sp-out）的時間。
+// script：每一步 [毫秒, 這時 progress() 回什麼, 這時在頁面上求值的運算式（第一步是開頁時的 script，可省）]；回傳 logo 開始淡出（sp-out）的時間。
 async function splashOut(steps, splashSource = read('idle-splash.js')) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
@@ -61,7 +61,8 @@ async function splashOut(steps, splashSource = read('idle-splash.js')) {
     let at = 0;
     for (const [ms, pv, act] of steps.slice(1)) {
       while (at < ms) { await page.clock.runFor(100); at += 100; if (await out()) return at; }
-      await page.evaluate(([value, code]) => { window.pv = value; return new Function(code ?? '')(); }, [pv, act]);
+      await page.evaluate(value => { window.pv = value; }, pv);
+      if (act) await page.evaluate(act);
     }
     while (at < 60000) { await page.clock.runFor(100); at += 100; if (await out()) return at; }
     return Infinity;
@@ -77,7 +78,7 @@ const SPLASH = {
   // 慢但在動：15 秒時位元組又動 → 從那裡再算 20 秒（不是舊的 6／15 秒上限）
   bytesMove: async source => near(await splashOut([[0, WAIT], [15000, MOVED]], source), 35000, '15 秒動過：35 秒才收'),
   // 位元組沒動、但頁面有資源載完（Legacy 自己的檔）→ 也算進度
-  resourceMoves: async source => near(await splashOut([[0, WAIT], [15000, WAIT, "return fetch('/legacy-file')"]], source), 35000, '15 秒有資源載完：35 秒才收'),
+  resourceMoves: async source => near(await splashOut([[0, WAIT], [15000, WAIT, "fetch('/legacy-file').then(() => 0)"]], source), 35000, '15 秒有資源載完：35 秒才收'),
   // 文件還在讀（window load 之前）→ 也算進度
   docLoading: async source => near(await splashOut([[0, WAIT, "window.docState = 'loading'; Object.defineProperty(document, 'readyState', { configurable: true, get: () => window.docState });"],
     [15000, WAIT, "window.docState = 'complete'"]], source), 35000, '文件讀到 15 秒：35 秒才收'),

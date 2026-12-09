@@ -38,7 +38,7 @@ async function logoOnly({ createOpeningPreload }) {
   const asked3 = [], net3 = fakeNet();
   pre = createOpeningPreload({ fetch: net3.fetch, list: lister(asked3), now: () => true, saveData: () => false });
   pre.map('prontera'); await drain();
-  assert.deepEqual([asked3, net3.gets.toSorted()], [[['prontera', true]], ['/lobby.mp4', '/prontera', '/svc.mp4', '/tw_1.spr']], 'logo 那輪：大廳、世界樹 NPC、服務影片、地圖都抓');
+  assert.deepEqual([asked3, net3.gets.toSorted((a, b) => a.localeCompare(b))], [[['prontera', true]], ['/lobby.mp4', '/prontera', '/svc.mp4', '/tw_1.spr']], 'logo 那輪：大廳、世界樹 NPC、服務影片、地圖都抓');
   // r2（使用者 12/09）：logo 那輪還沒抓完 logo 就放行（20 秒沒進度）：之後大廳段不再抓、也不再算進進度，地圖照抓。
   const net4 = fakeNet(); let logo4 = true, busy4 = true;
   pre = createOpeningPreload({ fetch: net4.fetch, list: lister([]), now: () => logo4, busy: () => busy4, saveData: () => false });

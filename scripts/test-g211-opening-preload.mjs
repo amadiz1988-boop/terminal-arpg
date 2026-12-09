@@ -566,7 +566,7 @@ const wired = async app => {
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {
   await wired(null);
   const idle = await realPage({ splashOn: false });
-  assert.deepEqual(idle.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], '沒播 logo（自動化瀏覽器）：閒置時照樣預抓地圖；世界樹 NPC 只在 logo 那輪抓（web-perf-bisect）');
+  assert.deepEqual(idle.requests.map(r => r.path).sort((a, b) => a.localeCompare(b)), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], '沒播 logo（自動化瀏覽器）：閒置時照樣預抓地圖；世界樹 NPC 只在 logo 那輪抓（web-perf-bisect）');
   const saver = await realPage({ splashOn: true, saveData: true });
   assert.deepEqual([saver.requests.length, saver.pcts, saver.progress], [0, [], null], '省流量模式：不抓、不顯示百分比');
 });
