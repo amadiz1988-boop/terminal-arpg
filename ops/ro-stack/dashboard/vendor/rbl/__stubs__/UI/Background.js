@@ -184,6 +184,7 @@ const own = {
     clearTimeout(covered); covered = null;
     if (now) { own.cancel(); return; }
     if (!anim && veil.parentNode) anim = fade(0.01, () => { drop(); anim = null; });
+    globalThis.roTravelCover?.lifted?.(); // r7: a destination loaded ahead (prime) took the eye's map away: the page asks for this one again (app.js)
   },
   // A command the page sends (command-post.mjs -> app.js roTravelCover -> odin-rbl-stage travelSent, only while the eye shows that stage's map `at`):
   // a travel to another map covers now. Travels: the world map's towns and the World Tree's return (/api/world-map-teleport), the Rainbow Bridge
@@ -193,7 +194,7 @@ const own = {
     const to = /^\/api\/(?:world-map-teleport|grind-target)$/.test(path) ? body?.mapId
       : /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path) && body?.action === 'service_enter' ? hub : null;
     if (typeof to !== 'string' || !to || to === at || !own.cover()) return false;
-    coverId = commandId;
+    coverId = commandId; own.travelTo = to; // r7: the stage loads it now, under the cover (odin-rbl-stage travelSent: prime)
     return true;
   },
   refused(commandId) { if (commandId === coverId) { coverId = null; own.uncover(); } }, // only the send that covered: its refusal takes the black away
