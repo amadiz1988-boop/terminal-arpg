@@ -286,6 +286,7 @@ async function withEyeServer(fn) {
       if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(eyePage(server.css ?? EYE_CSS)); return; }
       if (url.pathname === '/ro/client/rbl/index.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(readFileSync(join(root, 'ro/client/rbl/index.json'))); return; }
       if (url.pathname === '/odin-rbl-stage.mjs' && server.stage) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(server.stage); return; }
+      if (url.pathname.startsWith('/r8-tex/')) { (server.tex ??= new Map()).set(url.pathname, res); return; } // r8: an image the test answers (texSend) or never
       if (server.files?.[url.pathname] !== undefined) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(server.files[url.pathname]); return; } // r7: a mutated copy (Background stub)
       const ours = rblKeyOfPath(url.pathname) && await serveRbl(url.pathname, res, req, {});
       if (ours) return;
@@ -437,6 +438,40 @@ const arrivalVeil = async server => {
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 };
+// web-perf-bisect r8（中控 12/10；R39 暖快取收幕後 0.7 秒 336 ms）：Legacy 的地圖貼圖（Models.js:127、Water.js:103 經 WebGL.texture → Texture.load）
+// 在地圖載完後才陸續到、到了才去洋紅＋上傳，原廠不等。揭露也等它們：還有貼圖在載就停黑（2.5 秒上限內），到齊才收；
+// 換下一張圖時，上一張圖沒到的貼圖（Texture.load 沒有 onerror）不拖住新圖的揭露。
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64');
+const texSend = async (server, path) => { for (let i = 0; i < 200 && !server.tex?.has(path); i++) await new Promise(ok => setTimeout(ok, 25)); const res = server.tex?.get(path); assert.ok(res, `texture request ${path} reached the server`); res.writeHead(200, { 'content-type': 'image/png' }); res.end(PNG); };
+const texLoad = (page, path) => page.evaluate(async path => { const { default: Texture } = await import('/vendor/rbl/Utils/Texture.js'); window.texDone ??= {}; Texture.load(path, ok => { window.texDone[path] = ok; }); }, path);
+const arrivalTextures = async server => {
+  const { page, ctx, errors } = await openEye(server, server.source);
+  try {
+    await page.evaluate(() => window.base('pay_fild01', 100, 100));
+    await tick(page, 100);
+    await texLoad(page, '/r8-tex/model.png'); // 這張圖的模型貼圖：地圖載完時還沒到
+    assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+    const seen = [];
+    for (let t = 16; t <= 1600; t += 16) { await tick(page, 16); seen.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    const brief = () => seen.map(s => `${s.t}:${s.veil === null ? '-' : s.veil.toFixed(2)}`).join(' ');
+    const from = seen.findIndex(s => s.veil !== null);
+    assert.ok(from >= 0 && seen.slice(from).every(s => s.veil >= 0.99), `貼圖還在載：揭露停在全黑（不在載完前收）：${brief()}`);
+    await texSend(server, '/r8-tex/model.png');
+    await page.waitForFunction(() => window.texDone?.['/r8-tex/model.png'] === true, null, { timeout: 10000 });
+    for (let t = 1616; t <= 2400; t += 16) { await tick(page, 16); seen.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    assert.ok(seen.find(s => s.t > 1600 && s.veil === null)?.rblShown, `貼圖到齊：停黑結束、淡出收掉，Legacy 畫面在（2.5 秒上限前）：${brief()}`);
+    // 上一張圖沒到的貼圖（永遠不回）不拖住下一張圖：換圖後照常 1 秒內收。
+    await texLoad(page, '/r8-tex/never.png');
+    await page.evaluate(() => window.base('prt_fild08', 170, 370));
+    await tick(page, 100);
+    assert.equal(await page.evaluate(() => window.loadMap()), 'prt_fild08.rsw');
+    const next = [];
+    for (let t = 16; t <= 1600; t += 16) { await tick(page, 16); next.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    const at = next.findIndex(s => s.veil !== null), gone = next.slice(at).find(s => s.veil === null);
+    assert.ok(at >= 0 && gone && gone.rblShown && gone.t <= next[at].t + 1000, `換圖：上一張圖沒到的貼圖不算，1 秒內收：${next.map(s => `${s.t}:${s.veil === null ? '-' : s.veil.toFixed(2)}`).join(' ')}`);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+};
 const stageMutant = (from, to) => { assert.equal(STAGE.split(from).length, 2, `stage mutation anchor: ${from}`); return STAGE.replace(from, () => to); };
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
 const STAGE_BAD = {
@@ -446,7 +481,9 @@ const STAGE_BAD = {
   notReadyKept: [stageMutant('const teleport = ready && map === frame.map;', 'const teleport = map === frame.map;'), sameMapTeleport],
   immersiveFades: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = false;'), immersiveTeleport], // R20
   godViewCuts: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = true;'), sameMapTeleport],
-  settledUnset: [stageMutant(' Background.settled = () => !feed?.twWaiting?.();', ''), arrivalVeil], // r5
+  settledUnset: [stageMutant(' Background.settled = () => !feed?.twWaiting?.() && !texturesLoading();', ''), arrivalVeil], // r5
+  texturesUnwaited: [stageMutant(' && !texturesLoading();', ';'), arrivalTextures], // r8
+  texturesKept: [stageMutant('    texturesReset(); try { MapRenderer.setMap(`${frame.map}.gat`); }', '    try { MapRenderer.setMap(`${frame.map}.gat`); }'), arrivalTextures], // r8
   alwaysWaiting: [stageMutant('twWaiting: () => gate.waiting(),', 'twWaiting: () => true,'), arrivalVeil],
 };
 void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0→1→0；不同圖照舊；過場中關眼收乾淨；R20 沉浸模式硬切；舞台變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
@@ -455,6 +492,7 @@ void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0�
   await closeMidFade(server);
   await immersiveTeleport(server);
   await arrivalVeil(server);
+  await arrivalTextures(server);
   for (const [name, [source, check]] of Object.entries(STAGE_BAD)) {
     server.source = source;
     await assert.rejects(() => check(server), red(name), `stage mutant ${name} survived`);

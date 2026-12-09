@@ -31,6 +31,7 @@ import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
 import Background from './vendor/rbl/__stubs__/UI/Background.js';
 import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211 guild emblem (odin-rbl-env/Guild.js)
 import Texture from './vendor/rbl/Utils/Texture.js';
+import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
@@ -127,7 +128,6 @@ export function spawnGuardian(owner, look) {
   };
   return guardian;
 }
-
 
 // The raw client tree (scripts/generate-odin-rbl-assets.mjs) and its scope: Legacy asks for data/... under the root (FileManager.getHTTP
 // remoteClient + path); the dashboard resolves each path through the tree's index (rbl-client-static.mjs).
@@ -498,7 +498,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.(); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold)
+  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.() && !texturesLoading(); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures
   Object.assign(Guild, { EntityManager, Texture });
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
@@ -611,7 +611,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     const parent = canvas.parentNode, next = canvas.nextSibling;
     if (!teleport) onLoading?.(true);
     canvas.remove();
-    try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
+    texturesReset(); try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }
   function prime(name, covered = false) { // covered (r7): a travel sent from the page has covered the eye (travelSent): leave takes the cover down, it goes back up
     if (!scope?.maps?.includes(name) || map === name) return;
@@ -630,7 +630,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     Background.reveal = true; // nothing is on the screen to fade away
     const parent = canvas.parentNode, next = canvas.nextSibling;
     canvas.remove();
-    try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
+    texturesReset(); try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }
   return {
     canvas,
