@@ -16,6 +16,7 @@ export const GFX = Object.freeze({
   cloud: 0.42, cloudScale: 0.0035, wind: Object.freeze([0.0025, 0.0012]), // 雲：遮掉太陽光的比例、每格幾個雜訊單位、每秒飄多少
   grade: 0.6, rim: 0.7, side: 0.14, rimColor: Object.freeze([1.0, 0.86, 0.62]), // 調色強度、邊緣光、受光面
   shadow: 0.9, shadowHeight: 2.0, maxShadows: 96, shadowCells: 3072, // 新影子濃度、標準身高（格）、一幀最多幾個、貼地網格最多幾格（R7）
+  shadowFirst: 4, // 一幀最多幫幾個「第一次出現」的實體建影子網格（web-perf-bisect r5：抵達世界樹 21 個 NPC 同一幀建網格，4 倍降速 204 ms；其餘下一幀再建）
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
@@ -406,7 +407,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function drawShadows(modelView, projection, L) {
     if (!state.newShadow) return;
     const ref = hero()?.boundingRect, refH = ref && ref.y2 - ref.y1 > 4 ? ref.y2 - ref.y1 : 0;
-    let n = 0, at = 0;
+    let n = 0, at = 0, fresh = 0;
     const corner = (i, j, fx, fz) => -Altitude.getCellHeight(i - 0.5 + fx * 0.9999, j - 0.5 + fz * 0.9999); // 這一格自己的角（Altitude.js:125 雙線性，角上＝_cells 原值）
     EntityManager.forEach(e => {
       if (n >= GFX.maxShadows || at + 36 > verts.length) return false;
@@ -415,6 +416,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       const { dir, len, width } = shadowShape(L, refH && h > 0 ? h / refH : 1);
       const cx = e.position[0] + 0.5, cz = e.position[1] + 0.5, c = meshCache.get(e); // 站著不動的 NPC＋太陽每秒才換一次 → 上一幀的網格直接用（R7 世界樹 4 倍降速：每幀重算 1.0 ms）
       if (c && c.cx === cx && c.cz === cz && c.d0 === dir[0] && c.d1 === dir[1] && c.len === len && c.width === width) { if (at + c.data.length > verts.length) return false; verts.set(c.data, at); at += c.data.length; n++; return; }
+      if (!c && ++fresh > GFX.shadowFirst) return; // r5：第一次出現的分幀建（這幀先不畫它的影子）
       const from = at; at = shadowMesh(verts, at, cx, cz, dir, len, width, GFX.shadow, corner);
       meshCache.set(e, { cx, cz, d0: dir[0], d1: dir[1], len, width, data: verts.slice(from, at) });
       n++;

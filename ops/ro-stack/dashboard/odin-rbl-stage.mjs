@@ -278,7 +278,7 @@ function packLook(spr) {
   const gl = Renderer.getContext();
   if (!SpriteBatch.enabled || !spr?.frames?.length || typeof gl?.drawArraysInstanced !== 'function') return;
   SpriteAtlas.init(gl);
-  SpriteAtlas.frame(spr, spr.frames[0]);
+  SpriteAtlas.frame(spr, spr.frames[0]); if (spr.texture && spr.palette) SpriteAtlas.paletteRow(spr.texture, spr.palette); // r5: its palette's row too (SpriteRenderer.js:153 uploads it on first draw; the look is its own palette, EntityRender.js:794)
 }
 const lookIdle = run => (typeof globalThis.requestIdleCallback === 'function' ? globalThis.requestIdleCallback(() => run(), { timeout: 200 }) : setTimeout(() => run(), 1));
 // Legacy's entry step for a player (Engine/MapEngine/Entity.js:212-221): the weapon pair through resolveEntityWeapons (an Assassin's two weapons
@@ -498,7 +498,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  Background.shown = () => want;
+  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.(); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold)
   Object.assign(Guild, { EntityManager, Texture });
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
@@ -652,7 +652,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts() }),
         local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
-        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, // in minimapFrame
+        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
       };
       // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
       drain = () => {

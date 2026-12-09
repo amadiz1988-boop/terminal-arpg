@@ -209,6 +209,25 @@ export const RULES = [
     one.pass(enter(1)); one.pass(enter(2));
     assert.deepEqual([one.admit(0).length, one.counts()], [1, { shown: 1, held: 1 }], 'decoded ones too: never over the cap');
   }],
+  // r5 (中控 12/09, R7 changed): decoded ones come in TW_ADMIT_EACH (2) per frame; waiting() tells the arrival veil (Background hold) one is still to come.
+  ['decoded NPCs are let in two per frame, nearest-gap ones as before; waiting() is true while a decoded one is held and there is room', mod => {
+    assert.equal(mod.TW_ADMIT_EACH, 2, '中控 12/09: one or two per frame');
+    const gate = mod.createTwGate({ hero: () => ({ position: HERO }), cap: 6, loaded: event => event.id < 10 });
+    const enter = (id, x = 100) => ({ e: 'in', kd: 'npc', id, cls: 19000 + id, x, y: 100 });
+    for (const id of [1, 2, 3, 4, 5]) gate.pass(enter(id));
+    assert.equal(gate.waiting(), true, 'five decoded held');
+    assert.deepEqual([0, 1, 2].map(t => gate.admit(t).map(event => event.id)), [[1, 2], [3, 4], [5]], 'two a frame, in order');
+    assert.equal(gate.waiting(), false, 'all decoded ones in');
+    gate.pass(enter(20));
+    assert.equal(gate.waiting(), false, 'an undecoded one held, with room: the veil does not wait for it');
+    gate.pass(enter(6));
+    assert.equal(gate.waiting(), true, 'a decoded one behind an undecoded one');
+    assert.deepEqual(gate.admit(3).map(event => event.id), [6], 'cap 6: the decoded one takes the last room; the undecoded one waits');
+    assert.deepEqual([gate.waiting(), gate.counts()], [false, { shown: 6, held: 1 }], 'an undecoded one held does not keep the veil');
+    const full = mod.createTwGate({ hero: () => null, cap: 1, loaded: () => true });
+    full.pass(enter(1)); full.pass(enter(2)); full.admit(0);
+    assert.equal(full.waiting(), false, 'no room: nothing more comes in, the veil does not wait for it');
+  }],
   ['preloadLooks loads the looks in sight of the arrival one at a time, as EntityView does, nearest first, at most cap TW looks, then done', mod => {
     assert.equal(mod.PRELOAD_VIEW, 14);
     const calls = [], pending = [];

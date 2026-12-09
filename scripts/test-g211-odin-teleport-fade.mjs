@@ -132,8 +132,52 @@ const hardCut = async page => {
 };
 void test('R20 沉浸模式同圖瞬移：硬切不淡黑、只用一次、蓋掉進行中的淡黑、揭露不受影響', () => run(SHELL, hardCut));
 
+// web-perf-bisect r5（中控 12/09，原廠 MapRenderer.js:630-650「先畫幾幀再收」）：舞台設了 settled 時，剛進圖的揭露停在全黑，
+// 直到 settled() 為真、至少 3 幀、連續 2 幀間隔 <50 ms（第一批畫面的尖峰過了），最多 1.5 秒；held 記這次停了幾毫秒。沒設 settled 照舊當場淡出（上面 hardCut）。
+const held = async page => {
+  const k = await page.evaluate(() => { window.ok = false; window.B.settled = () => window.ok; window.B.reveal = true; let n = 0; window.B.remove(() => n++); return n; });
+  assert.equal(k, 1, '揭露：當場回呼（Legacy 才會開始畫）');
+  await tick(page, 800);
+  near(await veil(page), 1, '還沒 settled：全黑', 0.02);
+  // 一個 200 ms 的長幀：下一幀讀到的 performance.now() 多 200 ms
+  await page.evaluate(() => { const real = performance.now.bind(performance); performance.now = () => real() + 200; window.ok = true; });
+  await tick(page, 16);
+  assert.equal(await page.evaluate(() => window.B.held), 0, '長幀之後還要連續兩幀順才收');
+  await tick(page, 300);
+  const mid = await veil(page);
+  assert.ok(mid && mid.op < 0.9, `順了：開始淡出 ${JSON.stringify(mid)}`);
+  const ms = await page.evaluate(() => window.B.held);
+  assert.ok(ms >= 1000 && ms < 1100, `held 記停黑的毫秒 ${ms}`);
+  await tick(page, 600);
+  assert.equal(await veil(page), null, '淡出完拆掉');
+  await page.evaluate(() => { window.ok = false; window.B.reveal = true; window.B.remove(() => {}); });
+  await tick(page, 1400);
+  near(await veil(page), 1, '1.4 秒仍全黑', 0.02);
+  await tick(page, 400);
+  const capped = await veil(page);
+  assert.ok(capped && capped.op < 0.9, `最多 1.5 秒就收 ${JSON.stringify(capped)}`);
+  const cap = await page.evaluate(() => window.B.held);
+  assert.ok(cap >= 1500 && cap < 1540, `上限 held ${cap}`);
+  await page.evaluate(() => { window.ok = true; window.B.held = 0; window.B.reveal = true; window.B.remove(() => {}); });
+  await tick(page, 33);
+  assert.equal(await page.evaluate(() => window.B.held), 0, '一開始就 settled 也至少 3 幀才收');
+  await page.evaluate(() => { window.ok = false; window.B.reveal = true; window.B.remove(() => {}); window.B.cancel(); });
+  await tick(page, 2000);
+  assert.equal(await veil(page), null, '停黑中關眼／換圖：遮罩拆掉、不再回來');
+};
+void test('r5 抵達遮罩：剛進圖停黑到 settled＋畫順（至少 3 幀、連 2 幀 <50ms），最多 1.5 秒', () => run(SHELL, held));
+
 // 變異：每個改壞外殼一處，對應的判定必須紅。
 const BAD = {
+  holdIgnored: [mutate("if (typeof own.settled === 'function') anim = hold(out); else out();", 'out();'), held],
+  holdNoSettled: [mutate('calm >= 2 && own.settled())', 'calm >= 2)'), held],
+  holdNoCalm: [mutate('calm >= 2 && own.settled())', 'own.settled())'), held],
+  holdCalmNotReset: [mutate('calm = now - last < HOLD.smooth ? calm + 1 : 0;', 'calm++;'), held],
+  holdNoFrames: [mutate('(n >= HOLD.frames && calm', '(calm'), held],
+  holdNoCap: [mutate('now - t0 >= HOLD.max || ', ''), held],
+  holdCap2s: [mutate('max: 1500 }', 'max: 2000 }'), held],
+  holdNotRecorded: [mutate('own.held = now - t0; done();', 'done();'), held],
+  holdCancelIgnored: [mutate('    if (run.cancelled) return;\n    const now = performance.now();', '    const now = performance.now();'), held],
   instant: [mutate("typeof requestAnimationFrame !== 'function' ||", 'true ||'), timeline],
   callbackEarly: [mutate('const mine = anim = fade(1, () => {\n      cb?.();', 'cb?.();\n    const mine = anim = fade(1, () => {'), timeline],
   noFadeOut: [mutate('anim = fade(0.01, () => { anim = null; drop(); });', 'anim = null; drop();'), timeline],

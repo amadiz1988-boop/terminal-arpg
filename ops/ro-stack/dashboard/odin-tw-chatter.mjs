@@ -20,6 +20,7 @@ export const TALK = Object.freeze([0, 1, 2, 5, 9, 15, 18, 20, 29, 33]);
 export const ALONE = Object.freeze([2, 9, 20, 5]);
 export const TW_CAP = 24; // the most TW NPCs seen at once anywhere on the world tree is 23 (r5 placement, AREA_SIZE 14): a safety net, not a cut
 export const TW_ADMIT_GAP = 300; // ms between two TW NPCs let into Legacy (createTwGate admit)
+export const TW_ADMIT_EACH = 2; // decoded TW NPCs let in per Legacy frame (r5, 中控 12/09: under the arrival veil, so all are in before it lifts)
 const feature = () => ({ action: 1, frame: 0, repeat: false, play: true, next: { action: 0, frame: 0, repeat: true, play: true } });
 
 // R7: frees a look's files as Legacy's MemoryManager.remove does (Core/MemoryManager.js:205-278: deleteTexture per frame and palette, SpriteAtlas room,
@@ -147,14 +148,16 @@ export function createTwChatter({ each, hero, emit, release = () => {}, rand = M
 // own): one at most every TW_ADMIT_GAP ms, nearest to the hero first, and at most TW_CAP in Legacy at once. So its sprite is fetched and decoded only
 // once it is let in, one at a time, never as a burst of a whole group. What concerns a waiting NPC is dropped (its leaving forgets it).
 // pass(event) / admit(now) -> the events to hand to Legacy, in order. R7: loaded(event) true (its look already decoded: preloadLooks) is let in at
-// once, with no gap: nothing is fetched or decoded for it, so the NPCs in sight are all there on the first frame.
-export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, loaded = () => false }) {
+// once, with no gap: nothing is fetched or decoded for it. r5 (中控 12/09, R7 changed): `each` of them per frame at most (21 at once were one 0.5-0.9 s
+// first frame at 4x CPU, runs/r4/N-prof), so their first draws spread over frames under the arrival veil (Background settled: waiting() is false).
+export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW_ADMIT_EACH, loaded = () => false }) {
   const shown = new Set(), held = new Map();
   let lastIn = -Infinity;
   const nearest = () => {
     const at = hero()?.position;
     let best = null, far = Infinity;
     for (const event of held.values()) {
+      if (loaded(event)) continue; // r5: decoded ones come in `each` a frame, not on the gap
       const d = at ? cells([event.x, event.y], at) : 0;
       if (d < far) { best = event; far = d; }
     }
@@ -175,15 +178,17 @@ export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, loaded = 
       return [event];
     },
     admit(now) {
-      const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, cap - shown.size));
+      const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, Math.min(each, cap - shown.size)));
       for (const event of out) { held.delete(event.id); shown.add(event.id); }
-      if (!held.size || shown.size >= cap || now - lastIn < gap) return out;
+      if (shown.size >= cap || now - lastIn < gap) return out;
       const next = nearest();
+      if (!next) return out; // nobody (undecoded) waiting
       held.delete(next.id);
       shown.add(next.id);
       lastIn = now;
       return [...out, next];
     },
     counts: () => ({ shown: shown.size, held: held.size }),
+    waiting: () => shown.size < cap && [...held.values()].some(event => loaded(event)), // a decoded one is still to come in
   };
 }
