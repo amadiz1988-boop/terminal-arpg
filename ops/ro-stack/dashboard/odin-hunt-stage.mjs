@@ -79,11 +79,12 @@ export function installHunt({ lens, panel, exploring = () => false }) {
         if (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) { if (x < walk[0]) walk[0] = x; if (y < walk[1]) walk[1] = y; if (x > walk[2]) walk[2] = x; if (y > walk[3]) walk[3] = y; }
       }
       const box = bounds(walk[2] >= 0 ? walk : [0, 0, W - 1, H - 1], W, H);
-      let gMax = -Infinity;
+      let gMax = -Infinity, gMin = Infinity;
       for (let y = Math.floor(box.y0); y <= box.y1; y++) for (let x = Math.floor(box.x0); x <= box.x1; x++) gMax = Math.max(gMax, ground[y * W + x], water);
+      for (let i = 0; i < ground.length; i++) if (ground[i] < gMin) gMin = ground[i]; // r2 ②：畫面不露白用的地面平面（全圖最低，保守）
       const t1 = performance.now(), copy = buffer.slice(); // 複製不轉移：odin-gfx.mjs 會留著 modelsData 晚點建頂點表
       jobStats.scanMs = Math.round(t1 - t0); jobStats.sliceMs = Math.round(performance.now() - t1);
-      pending = { W, H, box, gMax, water };
+      pending = { W, H, box, gMax, gMin: Number.isFinite(gMin) ? gMin : 0, water };
       worker.postMessage({ id: job, buffer: copy, W, H, ground }, [copy.buffer, ground.buffer]);
     } catch (error) { pending = null; jobStats.error = String(error?.message ?? error); }
   }
@@ -95,7 +96,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
   };
   const animMax = () => anims.reduce((v, b) => Math.max(v, b[4]), -Infinity);
   const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height),
-    world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax } : null) });
+    world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax, gMin: col.gMin, map: { W: col.W, H: col.H } } : null) });
   // 進入前的鏡頭、鏡片、遮蔽淡化（PLAN 驗收 16：結束後全部還原）。遮蔽淡化照原廠第一人稱的規則關掉（OccluderFade.js:98；PLAN §1.1），只在還是我們設的 off 時才還原。
   let before = null, fadeWas = null, note = null, noteTimer = null, landed = false; // landed：舞台自己結束的（頁面接著會關沉浸鈕，鏡頭已還原，不再重設）
   const fadeOff = () => { if (fadeWas === null) { fadeWas = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; } };
@@ -110,12 +111,12 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     if (note.parentNode !== canvas.parentNode) canvas.after(note);
     note.hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { note.hidden = true; }, DRONE.noticeMs);
   }
-  function droneStart(tick) {
+  function droneStart(_tick) { // r3：時鐘改用 frameTime()，參數留著（呼叫端與既有變異錨點不動）
     const t = Camera.target?.position ?? Session.Entity?.position;
     if (!t) return false;
     before = { angle: [...Camera.angle], angleFinal: [...Camera.angleFinal], zoom: Camera.zoom, zoomFinal: Camera.zoomFinal, fov: Renderer.vFov };
     const dist = Math.max(1, (Camera.zoom - Camera.altitudeFrom) / 2), f = forward(Camera.angle[1], Camera.angle[0]);
-    drone.start([t[0] - f[0] * dist, t[1] - f[1] * dist, t[2] - f[2] * dist], Camera.angle[1], Camera.angle[0], tick);
+    drone.start([t[0] - f[0] * dist, t[1] - f[1] * dist, t[2] - f[2] * dist], Camera.angle[1], Camera.angle[0], frameTime()); // r3：空拍機用畫面幀時間（見 droneFrame）
     landed = false; fadeOff(); emit(true);
     return true;
   }
@@ -236,9 +237,13 @@ export function installHunt({ lens, panel, exploring = () => false }) {
   // Legacy 每幀的繪製（地圖載入時註冊的就是這個屬性，MapRenderer.js:253、:647）：先讓導演寫這一幀的相機，需要時先畫子畫面，再畫主畫面。
   // 空拍機的一幀：不能探索了（掛機、另一裝置）就結束、鏡頭回人物（PLAN §5.2 結束條件 5）；否則碰撞解算後的眼睛寫進 Legacy Camera，
   // 鏡片 45°、遠裁面跟著高度上限放大（PLAN §3.3；只改投影的遠裁面兩格）。
-  function droneFrame(tick) {
+  // 這一幀的畫面時間：Legacy _render 記的 rAF 時間戳（Renderer.js:344、:384-387；有限幀時是節拍器排的那一拍）。rAF 沒給時間（Date.now 備援，值 > 1e11）就用 performance.now。
+  const frameTime = () => { const t = Renderer._lastFrameTime; return t > 0 && t < 1e11 ? t : performance.now(); };
+  function droneFrame() {
     if (!exploring()) { droneEnd(true); return false; }
-    const out = drone.frame(tick);
+    // r3（12/09 使用者「一直卡頓」、中控「與 Legacy 畫面更新同步」）：Renderer.tick 是 Date.now（Renderer.js:395，毫秒取整），16／17 ms 交錯讓每幀步長差 ±6%，
+    // 轉向時逐幀角加速度在 0 上下跳。改用這一幀的畫面時間（frameTime）：步長跟畫面更新一致。tick 本身照舊給導演、霧與其他 Legacy 事件。
+    const out = drone.frame(frameTime());
     if (!out) return false;
     write(out.view); project(out.view.fov); farClip(Camera.projection, DRONE.near, out.far);
     const [x, y, h] = out.view.eye; fogUp(Math.max(0, h - safe(() => Altitude.getCellHeight(x, y), 0)));
@@ -246,7 +251,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     return true;
   }
   MapRenderer.onRender = function huntRender(tick, gl) {
-    const flown = drone.on() && droneFrame(tick);
+    const flown = drone.on() && droneFrame();
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
     if (flown) { pacer.idle(tick); if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {
@@ -283,6 +288,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     event: (event, tick) => director.event(event, tick),
     hold: tick => director.hold(tick),
     frame: tick => cinema.frame(tick), // 每幀畫完之後：鏡片與景深（焦點在誰由導演逐鏡給，含 dir）
-    diagnostics: () => ({ drone: { ...drone.diagnostics(), ready: Boolean(col), topMax: col?.topMax ?? null, animated: anims.length, box: col?.box ?? null, gMax: col?.gMax ?? null, W: col?.W ?? null, H: col?.H ?? null, worker: Boolean(worker), ...jobStats }, immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
+    // camera：r2 量測用，Legacy 這一幀實際用的 modelView／projection（量測腳本自己反推水平線傾角與畫面空白，不經空拍機的計算）。
+    diagnostics: () => ({ drone: { ...drone.diagnostics(), camera: drone.on() ? { mv: Array.from(Camera.modelView), pj: Array.from(Camera.projection) } : null, ready: Boolean(col), topMax: col?.topMax ?? null, animated: anims.length, box: col?.box ?? null, gMax: col?.gMax ?? null, W: col?.W ?? null, H: col?.H ?? null, worker: Boolean(worker), ...jobStats }, immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
   };
 }
