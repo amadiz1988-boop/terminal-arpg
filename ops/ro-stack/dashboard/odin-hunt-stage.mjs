@@ -20,13 +20,18 @@ import Sounds from './vendor/rbl/Renderer/Map/Sounds.js';
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import DB from './vendor/rbl/DB/DBManager.js';
+import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
+import SoundManager from './vendor/rbl/Audio/SoundManager.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect } from './odin-hunt-director.mjs';
+import { createTourDirector } from './odin-tour-director.mjs';
+import { TOURS } from './odin-tour-cities.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
-export function installHunt({ lens, panel }) {
-  let director = null;
-  const cinema = installCinema({ director: () => director, lens, film: false });
+export function installHunt({ lens, panel, exploring = () => false }) {
+  let director = null, tour = null, wanted = false, fadeWas = null;
+  // 城鎮導覽（odin-tour-director.mjs，DESIGN-CINEMA §5.1）：導覽播放中它就是「導演」——天空、鏡片、景深照樣由 cinema 讀它的 optics()。
+  const cinema = installCinema({ director: () => (tour?.on() ? tour : director), lens, film: false });
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
   let pip = null, pipShown = false, lastTick = 0, drawn = 0;
   const safe = (fn, fallback) => { try { const v = fn(); return Number.isFinite(v) ? v : fallback; } catch { return fallback; } };
@@ -41,6 +46,21 @@ export function installHunt({ lens, panel }) {
     reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide, pip: () => pacer.available(),
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
   });
+  // 已推送、主角以外的實體（Legacy 的實體清單 EntityManager.js:85；正在倒下的不算）：導覽的現場人數與避讓（CITY-prontera §8、REVIEW-r2 N1）。
+  const others = () => { const list = []; EntityManager.forEach(e => { if (e !== Session.Entity && e.position && e.action !== e.ACTION?.DIE) list.push([e.position[0], e.position[1], e.position[2]]); }); return list; };
+  tour = createTourDirector({
+    ground: (x, y) => safe(() => Altitude.getCellHeight(x, y), 0), people: others, reduced: reducedMotion,
+    hero: () => { const p = Session.Entity?.position; return p ? [p[0], p[1], p[2]] : null; },
+    sound: (file, volume) => SoundManager.play(file, volume), // 原廠 SoundManager.play（不經依主角距離衰減的 playPosition，SoundManager.js:190-193），只在切點播一次
+  });
+  // 導覽期間照原廠第一人稱的規則關掉遮蔽淡化（OccluderFade.js:98 第一人稱不做；CITY §9.2-5），結束還原；只在還是我們設的 off 時才還原。
+  const fadeOff = () => { if (fadeWas === null) { fadeWas = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; } };
+  const fadeBack = () => { if (fadeWas !== null) { if (GraphicsSettings.occluderFade === 'off') GraphicsSettings.occluderFade = fadeWas; fadeWas = null; } };
+  // 導覽播完、被跳過或中止：沉浸還開著就交回狩獵導演（DESIGN §5.1「整支播完 → 回到主角」，之後是現有的沉浸鏡頭）。
+  const handBack = tick => { fadeBack(); if (wanted) director.set(true, tick); };
+  const mapName = () => String(MapRenderer.currentMap ?? '').replace(/.(gat|rsw)$/i, '');
+  // 自己出手、被打、詠唱：戰鬥事件（DESIGN §5.1「戰鬥事件 → 立即中止，交給戰鬥」）。撿東西、坐、站不算（同狩獵導演 ty 1～3）。
+  const fight = (event, self) => (event.e === 'act' && !(event.ty >= 1 && event.ty <= 3) || event.e === 'skl' || event.e === 'cast') && (event.s === self || event.t === self);
   function write(view) {
     const c = legacyCamera(view, Camera.altitudeFrom);
     Camera.angle[0] = Camera.angleFinal[0] = c.pitch; Camera.angle[1] = Camera.angleFinal[1] = c.yaw; Camera.zoom = Camera.zoomFinal = c.zoom;
@@ -71,6 +91,9 @@ export function installHunt({ lens, panel }) {
   }
   // Legacy 每幀的繪製（地圖載入時註冊的就是這個屬性，MapRenderer.js:253、:647）：先讓導演寫這一幀的相機，需要時先畫子畫面，再畫主畫面。
   MapRenderer.onRender = function huntRender(tick, gl) {
+    const toured = tour.on() ? tour.frame(tick) : null; // 導覽（沒有子畫面）先寫這一幀
+    if (toured) { pacer.idle(tick); if (pip && pipShown) { pipShown = false; pip.hidden = true; } write(toured.main); lens(toured.main.fov); lastTick = tick; return legacy(tick, gl); }
+    if (fadeWas !== null) handBack(tick); // 導覽這一幀結束了：同一幀交回
     const show = director.on() ? director.frame(tick) : null;
     if (show) {
       if (show.pip) { if (lastTick) pacer.sample(tick - lastTick, tick); if (pacer.due()) second(show.pip, tick, gl); } else pacer.idle(tick);
@@ -81,16 +104,19 @@ export function installHunt({ lens, panel }) {
     return legacy(tick, gl);
   };
   return {
-    on: () => director.on(),
+    on: () => wanted,
     set(on, tick = Renderer.tick) {
-      if (Boolean(on) === director.on()) return;
-      director.set(on, tick); cinema.set(Boolean(on));
+      if (Boolean(on) === wanted) return;
+      wanted = Boolean(on);
+      if (on && exploring() && TOURS[mapName()] && tour.start(TOURS[mapName()], tick)) fadeOff(); else if (on) director.set(true, tick);
+      if (!on) { tour.stop('off'); fadeBack(); director.set(false, tick); }
+      cinema.set(Boolean(on));
       if (!on) { if (pip) { pip.hidden = true; pipShown = false; } if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
-    map: (tick, teleport) => director.map(tick, teleport),
-    event: (event, tick) => director.event(event, tick),
-    hold: tick => director.hold(tick),
+    map(tick, teleport) { if (tour.on()) { tour.stop(teleport ? 'teleport' : 'map'); handBack(tick); } director.map(tick, teleport); },
+    event(event, tick) { if (tour.on() && fight(event, Session.AID)) { tour.stop('fight'); handBack(tick); } director.event(event, tick); },
+    hold: tick => (tour.on() ? tour.skip(tick) : director.hold(tick)), // 手指：導覽中＝跳過（1.2 秒回主角），否則導演放手 3 秒
     frame: tick => cinema.frame(tick), // 每幀畫完之後：鏡片與景深（焦點在誰由導演逐鏡給，含 dir）
-    diagnostics: () => ({ immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
+    diagnostics: () => ({ tour: tour.diagnostics(Renderer.tick), immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
   };
 }
