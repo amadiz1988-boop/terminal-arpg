@@ -28,6 +28,7 @@ import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
 import { inset, bbox } from './odin-hunt-comic.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop } from './odin-drone.mjs';
+import { AUTO, createAutoPilot, decodeTable, newSeed, readIdle, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
@@ -65,8 +66,23 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     col = { ...pending, topR: m.topR, topMax: m.topMax }; pending = null;
     jobStats.buildMs = m.ms; jobStats.bytes = m.topR.byteLength; jobStats.maps++;
   };
+  // G8L-211 自動探索（g211-drone-auto PLAN r3 §8.3）：換圖時讀這城的烘焙表（主體＋殼，幾 KB；同 gfx-bake 的 manifest＋?v= 網址與時機，odin-gfx.mjs loadBake），
+  // 手機不分析地圖。沒有表（或讀不到）：這城不自動接手，手動照常。
+  let tableManifest = null; const tableStats = { map: null, subjects: 0, error: null };
+  async function loadTable(id) {
+    const name = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
+    try {
+      tableManifest ??= fetch(`${TABLE_ROOT}manifest.json`).then(r => (r.ok ? r.json() : { maps: {} })).catch(() => ({ maps: {} }));
+      const entry = (await tableManifest)?.maps?.[name];
+      if (!entry?.file || id !== job) return;
+      const t = decodeTable(await (await fetch(tableUrl(entry))).json());
+      if (id !== job || !t) return;
+      drone.table(t); tableStats.map = name; tableStats.subjects = t.subjects.length;
+    } catch (error) { tableStats.error = String(error?.message ?? error).slice(0, 120); }
+  }
   function droneJob(buffer) {
     col = null; pending = null; job++; anims = [];
+    drone.table(null); tableStats.map = null; void loadTable(job);
     if (!worker || !(buffer?.length > 0)) return;
     try {
       const t0 = performance.now(), W = Altitude.width, H = Altitude.height;
@@ -95,7 +111,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     return addAnimated.call(this, gl, data);
   };
   const animMax = () => anims.reduce((v, b) => Math.max(v, b[4]), -Infinity);
-  const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height),
+  const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height), auto: { AUTO, createAutoPilot, newSeed },
     world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax, gMin: col.gMin, map: { W: col.W, H: col.H } } : null) });
   // 進入前的鏡頭、鏡片、遮蔽淡化（PLAN 驗收 16：結束後全部還原）。遮蔽淡化照原廠第一人稱的規則關掉（OccluderFade.js:98；PLAN §1.1），只在還是我們設的 off 時才還原。
   let before = null, fadeWas = null, note = null, noteTimer = null, landed = false; // landed：舞台自己結束的（頁面接著會關沉浸鈕，鏡頭已還原，不再重設）
@@ -117,6 +133,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     before = { angle: [...Camera.angle], angleFinal: [...Camera.angleFinal], zoom: Camera.zoom, zoomFinal: Camera.zoomFinal, fov: Renderer.vFov };
     const dist = Math.max(1, (Camera.zoom - Camera.altitudeFrom) / 2), f = forward(Camera.angle[1], Camera.angle[0]);
     drone.start([t[0] - f[0] * dist, t[1] - f[1] * dist, t[2] - f[2] * dist], Camera.angle[1], Camera.angle[0], frameTime()); // r3：空拍機用畫面幀時間（見 droneFrame）
+    drone.idle(readIdle(globalThis.localStorage)); pokes(true); // 自動探索：閒置門檻（本機偏好）；畫面任何一處按下、按鍵、滾輪都算輸入（PLAN §6.1）
     landed = false; fadeOff(); emit(true);
     return true;
   }
@@ -136,8 +153,25 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     for (const k of ['near', 'far']) Object.defineProperty(MapRenderer.fog, k, { configurable: true, enumerable: true, writable: true, value: fogRaw[k] });
     fogRaw = null; fogLift = 0;
   }
+  // 自動探索的輸入（PLAN §6.1，照 rAthena idletime_option 的清單做法）：任何按下、按鍵、滾輪；分頁切回來也重新計時（不要一切回來就自動飛）
+  const poke = () => drone.touch(), seen = () => { if (globalThis.document?.visibilityState === 'visible') drone.touch(); };
+  function pokes(on) {
+    const doc = globalThis.document; if (!doc) return;
+    for (const type of ['pointerdown', 'keydown', 'wheel']) doc[on ? 'addEventListener' : 'removeEventListener'](type, poke, true);
+    doc[on ? 'addEventListener' : 'removeEventListener']('visibilitychange', seen);
+  }
+  // 自動中左上小字卡「自動探索中・碰一下接手」（PLAN §6.3 第 3 點）：讓玩家知道不是當機、也知道怎麼拿回來
+  let autoNote = null;
+  function autoCard(on) {
+    const canvas = Renderer.canvas;
+    if (!canvas?.parentNode) return;
+    if (!autoNote) { autoNote = document.createElement('div'); autoNote.className = 'odin-drone-auto-note'; autoNote.setAttribute('role', 'status'); autoNote.textContent = '自動探索中・碰一下接手'; }
+    if (autoNote.parentNode !== canvas.parentNode) canvas.after(autoNote);
+    autoNote.hidden = !on;
+  }
   function droneEnd(auto) {
     if (!drone.on()) return;
+    pokes(false); if (autoNote) autoNote.hidden = true;
     drone.stop(); wanted = false; landed = auto; fadeBack(); fogDown();
     if (note) { note.hidden = true; clearTimeout(noteTimer); }
     if (before) { Camera.angle.set(before.angle); Camera.angleFinal.set(before.angleFinal); Camera.zoom = before.zoom; Camera.zoomFinal = before.zoomFinal; project(before.fov); before = null; }
@@ -248,6 +282,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     write(out.view); project(out.view.fov); farClip(Camera.projection, DRONE.near, out.far);
     const [x, y, h] = out.view.eye; fogUp(Math.max(0, h - safe(() => Altitude.getCellHeight(x, y), 0)));
     if (out.notice) notice();
+    if (Boolean(out.auto) !== Boolean(autoNote && !autoNote.hidden)) autoCard(Boolean(out.auto));
     return true;
   }
   MapRenderer.onRender = function huntRender(tick, gl) {
@@ -280,7 +315,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
-    pad: () => (drone.on() ? { stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => droneEnd(true) } : null),
+    pad: () => (drone.on() ? { stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => droneEnd(true), idle: v => drone.idle(v) } : null),
     // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
     look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
     zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },
@@ -289,6 +324,6 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     hold: tick => director.hold(tick),
     frame: tick => cinema.frame(tick), // 每幀畫完之後：鏡片與景深（焦點在誰由導演逐鏡給，含 dir）
     // camera：r2 量測用，Legacy 這一幀實際用的 modelView／projection（量測腳本自己反推水平線傾角與畫面空白，不經空拍機的計算）。
-    diagnostics: () => ({ drone: { ...drone.diagnostics(), camera: drone.on() ? { mv: Array.from(Camera.modelView), pj: Array.from(Camera.projection) } : null, ready: Boolean(col), topMax: col?.topMax ?? null, animated: anims.length, box: col?.box ?? null, gMax: col?.gMax ?? null, W: col?.W ?? null, H: col?.H ?? null, worker: Boolean(worker), ...jobStats }, immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
+    diagnostics: () => ({ drone: { ...drone.diagnostics(), autoTable: { ...tableStats }, autoLog: drone.autoLog(), camera: drone.on() ? { mv: Array.from(Camera.modelView), pj: Array.from(Camera.projection) } : null, ready: Boolean(col), topMax: col?.topMax ?? null, animated: anims.length, box: col?.box ?? null, gMax: col?.gMax ?? null, W: col?.W ?? null, H: col?.H ?? null, worker: Boolean(worker), ...jobStats }, immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
   };
 }

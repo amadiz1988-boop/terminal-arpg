@@ -231,6 +231,13 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 .odin-drone-pad svg { width: 24px; height: 24px; }
 #game .combat-window > .odin-drone-notice { position: absolute; z-index: 3; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; background: rgb(0 0 0 / 55%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); pointer-events: none; white-space: nowrap; }
 #game .combat-window > .odin-drone-notice[hidden] { display: none; }
+/* G8L-211 自動探索（g211-drone-auto PLAN §6.2、§6.3）：設定鈕（右下一欄最下面，字面「自動探索：30 秒」）、自動中左上小字卡（不擋操作） */
+#game .combat-window > .odin-drone-pad > .odin-drone-auto { flex-direction: row-reverse; }
+#game .combat-window > .odin-drone-pad > .odin-drone-auto > i { width: 40px; height: 40px; }
+#game .combat-window > .odin-drone-pad > .odin-drone-auto > span { padding: 4px 8px; border-radius: 10px; background: rgb(0 0 0 / 35%); text-shadow: 0 1px 2px #000; }
+#game .combat-window > .odin-drone-auto-note { position: absolute; z-index: 3; top: calc(64px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); padding: 4px 10px; border-radius: 12px; background: rgb(0 0 0 / 45%); color: #fff; font: 500 13px/1.4 var(--glass-font, sans-serif); pointer-events: none; white-space: nowrap; animation: odin-drone-fade 0.5s ease-out; }
+#game .combat-window > .odin-drone-auto-note[hidden] { display: none; }
+@keyframes odin-drone-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
    顏色：<100 綠、100～250 黃、>250 紅；細字、半透明底、單行。 */

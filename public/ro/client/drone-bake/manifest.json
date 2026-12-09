@@ -1,0 +1,19 @@
+{
+ "schema": "odin-drone-auto-bake/1",
+ "maps": {
+  "payon": {
+   "file": "payon.json",
+   "sha256": "a4fefc1e4b3ba99f3749097b5cf49beb66afd15927e8d049b364f1cb91c36618",
+   "bytes": 5117,
+   "src": "9a02cbfc9e00eb6a",
+   "algo": "A1-r4-3"
+  },
+  "prontera": {
+   "file": "prontera.json",
+   "sha256": "efea66615ce8f736c32c07b5c2e58d44d8e166c09ec7063387da9efd5fcb6ad6",
+   "bytes": 6476,
+   "src": "6197c9a2a9a0a92c",
+   "algo": "A1-r4-3"
+  }
+ }
+}
