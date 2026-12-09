@@ -1,4 +1,5 @@
-// G8L-211 畫面增強 第三段「鏡頭玻璃層」G1（骨架＋雨）的著色器。只有字串，沒有 WebGL：node 測試直接驗字串。設計：g211-gfx-glass PLAN.md §2。
+// G8L-211 畫面增強 第三段「鏡頭玻璃層」G1（骨架＋雨）＋G2（起霧、光暈＋鬼影圓、正午淡光暈／髒污／反光、夜晚散景）的著色器。只有字串，沒有 WebGL：
+// node 測試直接驗字串。設計：g211-gfx-glass PLAN.md §2、§3；外觀以 r2 靜態樣張「標準」那一欄為準（使用者 12/10 選標準）。
 // 水滴場照 "Heartfelt"（Martijn Steinrucken aka BigWIngs, 2017, https://www.shadertoy.com/view/ltffzl ；使用者已取得授權 12/08）：
 //   StaticDrops、DropLayer2、Saw、N13、N 原式，改的只有：座標（手機直式、uScale）、雨停後靜止的水點（uWet：不再生滅、只縮小）、中央角色區打折（uHero）。
 // 水滴外觀（暗邊、亮點）參考 "RainEffect" by Lucas Bebber, © Codrops 2015, https://github.com/codrops/RainEffect （使用者已取得授權 12/08）。
@@ -10,11 +11,12 @@ export const GLASS_VS = ['#version 300 es', 'in vec2 aPosition; out vec2 vUv;', 
 
 // 水滴場：R＝水滴厚度（Heartfelt 的 c.x）、G＝水痕（c.y，水痕經過的地方霧被擦開；G2 用）。
 // uRain 0～1（雨量，第二段 weather.rain 夾到 1）、uWet 0～1（雨停後玻璃上留著的水點，天氣轉晴才往 0 走）、uTime 秒、uAspect 寬／高、
-// uScale 水滴大小（越大越小顆）、uHero 主角的畫面位置（uv）、uCenter 中央區保留多少水滴（0～1）。
+// uScale 水滴大小（越大越小顆）、uHero 主角的畫面位置（uv）、uCenter 中央區保留多少水滴（0～1）、
+// uSlant 會滑的水滴往哪邊斜（畫面每往下 1 往右多少；使用者 12/10 想改點 4：跟風向 windDir 斜流、雷雨更斜）。
 export const DROPS_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
-  'uniform float uTime, uRain, uWet, uAspect, uScale, uCenter; uniform vec2 uHero;',
+  'uniform float uTime, uRain, uWet, uAspect, uScale, uCenter, uSlant; uniform vec2 uHero;',
   '#define S(a, b, t) smoothstep(a, b, t)',
   'vec3 N13(float p) { vec3 p3 = fract(vec3(p) * vec3(.1031, .11369, .13787)); p3 += dot(p3, p3.yzx + 19.19);',
   '  return fract(vec3((p3.x + p3.y) * p3.z, (p3.x + p3.z) * p3.y, (p3.y + p3.z) * p3.x)); }',
@@ -43,31 +45,77 @@ export const DROPS_FS = [
   '  float frozen = 1.0 - S(0.0, 0.15, rain);', // 雨量很小（剛開始、快停）時水點也要先出現、最後才消失
   '  float l0 = S(-.5, 1., max(rain, 0.35 * wet)) * 2.0, l1 = S(.25, .75, rain), l2 = S(.0, .5, rain);', // Heartfelt：先有靜止水點，雨大了才有會滑的水滴
   '  float s = StaticDrops(uv, t, frozen) * l0 * S(0.0, 0.6, wet);',
-  '  vec2 m1 = DropLayer2(uv, t) * l1, m2 = DropLayer2(uv * 1.85, t) * l2;',
+  '  vec2 sl = vec2(uv.x + uv.y * uSlant, uv.y);', // 斜流：只斜會滑的兩層（靜止水點不動）
+  '  vec2 m1 = DropLayer2(sl, t) * l1, m2 = DropLayer2(sl * 1.85, t) * l2;',
   '  vec2 h = (vUv - uHero) * vec2(uAspect, 1.0); float centre = mix(uCenter, 1.0, S(0.13, 0.30, length(h * vec2(1.0, 1.25))));', // 中央角色區水滴減量
   '  float c = S(.3, 1., (s + m1.x + m2.x) * centre);',
   '  o = vec4(c, max(m1.y * l0, m2.y * l1) * centre, 0.0, 1.0); }',
 ].join(NL);
 
-// 全解析度合成（G1：雨）。uDrops 水滴場、uDropStep 水滴場一格的 uv、uScene 場景、uBlur 1/4 模糊圖、uRefract 折射強度（uv）、
-// uHero／uAspect 同上、uCenterRefract 中央區折射保留多少、uK 整體強度（關 0／淡 0.5／標準 1）、uLight 光從哪邊來（畫面 uv 方向，亮點用）。
+// 髒污／霧邊雜訊貼圖（G2）：logo 期間畫一次到 256×448（手機直式比例），之後只取樣，不在全解析度每個像素算雜訊。
+// R＝擋風玻璃上的髒污（大片淡污漬＋細小斑點＋雨刷弧；只在被太陽照到時看得見）、G＝起霧邊緣的不規則（低頻）。
+export const DIRT_FS = [
+  '#version 300 es',
+  'precision highp float; in vec2 vUv; out vec4 o;',
+  'float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+  'float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }',
+  'float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p *= 2.03; a *= 0.5; } return s; }',
+  'void main() {',
+  '  vec2 q = vUv * vec2(0.5714, 1.0);',
+  '  float smudge = smoothstep(0.55, 0.85, fbm(q * 3.0 + 7.0)) * 0.6;',
+  '  vec2 g = q * 55.0; vec2 id = floor(g); float r = h21(id); vec2 c = vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5;',
+  '  float speck = r > 0.86 ? smoothstep(0.22, 0.0, length(fract(g) - 0.5 - c * 0.5)) * (r - 0.86) * 7.0 : 0.0;',
+  '  float wipe = smoothstep(0.02, 0.0, abs(length(q - vec2(0.0, -0.9)) - 1.25)) * 0.35 * fbm(q * 9.0);',
+  '  o = vec4(clamp((smudge + speck + wipe) / 1.6, 0.0, 1.0), fbm(q * 4.0), 0.0, 1.0); }',
+].join(NL);
+
+// 全解析度合成（一次）。uDrops 水滴場（uDropsOn 0＝這一幀沒有水，不取樣）、uDropStep 水滴場一格的 uv、uScene 場景、uBlur 1/4 模糊圖、uDirt 髒污貼圖、
+// uRefract 折射強度（uv）、uHero／uAspect 同上、uCenterRefract 中央區折射保留多少、uK 整體強度（關 0／淡 0.5／標準 1）、uRain／uWet 同水滴場
+// （雨停後的靜止水點暗邊加深：使用者 12/10 想改點 2，在亮石板路也看得出）。
+// G2：uFog 起霧（邊緣，中央 0%）、uFogCol 霧色、uSun 太陽在畫面的位置（uv，通常在畫面上緣外）、uSunCol 光色、uFlare 光暈（太陽那側的亮霧）、
+// uGhost 鬼影圓（使用者 12/09 ④，沿「太陽→畫面中心」排列，中央 0%）、uDirtK 髒污底亮（正午淡髒污，使用者 ②）、uSheen 斜向反光、uBokeh 夜晚散景
+// （水珠裡的亮處加亮，燈火變成一顆顆光點；中央 50%）。PLAN §5：中央角色區光暈亮霧與髒污 30%、鬼影與霧 0%。
 export const COMP_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
-  'uniform sampler2D uScene, uBlur, uDrops; uniform vec2 uDropStep, uHero, uLight; uniform float uRefract, uAspect, uCenterRefract, uK;',
+  'uniform sampler2D uScene, uBlur, uDrops, uDirt; uniform vec2 uDropStep, uHero, uSun; uniform vec3 uFogCol, uSunCol;',
+  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uBokeh;',
   'void main() {',
-  '  float d = texture(uDrops, vUv).r;',
-  '  vec2 n = vec2(texture(uDrops, vUv + vec2(uDropStep.x, 0.0)).r - texture(uDrops, vUv - vec2(uDropStep.x, 0.0)).r,',
-  '                texture(uDrops, vUv + vec2(0.0, uDropStep.y)).r - texture(uDrops, vUv - vec2(0.0, uDropStep.y)).r);',
-  '  vec2 h = (vUv - uHero) * vec2(uAspect, 1.0); float edge = smoothstep(0.13, 0.30, length(h * vec2(1.0, 1.25)));',
-  '  float k = uK * mix(uCenterRefract, 1.0, edge);',
+  '  vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
+  '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));', // 0＝主角那一圈、1＝外面
+  '  float k = uK * mix(uCenterRefract, 1.0, edge), d = 0.0, trail = 0.0; vec2 n = vec2(0.0);',
+  '  if (uDropsOn > 0.5) { vec4 c0 = texture(uDrops, vUv); d = c0.r; trail = c0.g;',
+  '    n = vec2(texture(uDrops, vUv + vec2(uDropStep.x, 0.0)).r - texture(uDrops, vUv - vec2(uDropStep.x, 0.0)).r,',
+  '             texture(uDrops, vUv + vec2(0.0, uDropStep.y)).r - texture(uDrops, vUv - vec2(0.0, uDropStep.y)).r); }',
   '  vec3 col = texture(uScene, vUv + n * uRefract * k).rgb;',
-  '  float inDrop = smoothstep(0.15, 0.55, d) * uK;',
-  '  vec3 lens = texture(uBlur, vUv - n * uRefract * 2.5 * k).rgb;', // 水滴像小透鏡：裡面是模糊、反向的景
-  '  col = mix(col, lens * 1.04, inDrop * 0.55);',
-  '  float rim = smoothstep(0.05, 0.3, d) - smoothstep(0.3, 0.75, d);', // RainEffect 的暗邊
-  '  col *= 1.0 - 0.18 * rim * uK;',
-  '  vec3 nn = normalize(vec3(-n * 6.0, 1.0)); float spec = pow(max(dot(nn, normalize(vec3(uLight, 1.2))), 0.0), 24.0);',
-  '  col += vec3(spec) * 0.35 * inDrop;', // 亮點
+  '  vec4 dirt = texture(uDirt, vUv);',
+  // 起霧：邊緣厚、中間沒有；不規則的邊（貼圖 G）；水痕經過的地方擦開（Heartfelt）
+  '  if (uFog > 0.001) { vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);',
+  '    float fogM = uFog * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * (1.0 - smoothstep(0.0, 0.4, trail) * 0.85) * edge;',
+  '    vec3 bl = texture(uBlur, vUv + n * uRefract * k).rgb;',
+  '    col = mix(col, mix(bl, uFogCol, 0.38) + (dirt.g - 0.5) * 0.05, clamp(fogM, 0.0, 0.92)); }',
+  // 水滴：小透鏡（模糊、反向）＋暗邊＋亮點；夜裡亮處在水珠裡變成散景；雨停後的靜止水點暗邊加深（想改點 2）
+  '  if (uDropsOn > 0.5) {',
+  '    float still = uWet * (1.0 - smoothstep(0.0, 0.15, uRain));',
+  '    float inDrop = smoothstep(0.15, 0.55, d) * uK;',
+  '    vec3 lens = texture(uBlur, vUv - n * uRefract * 2.5 * k).rgb;',
+  '    float hl = max(max(lens.r, max(lens.g, lens.b)) - 0.45, 0.0); lens += lens * hl * uBokeh * 5.0 * mix(0.5, 1.0, edge);',
+  '    col = mix(col, lens * 1.04, inDrop * 0.6);',
+  '    float rim = smoothstep(0.05, 0.3, d) - smoothstep(0.3, 0.75, d); col *= 1.0 - (0.18 + 0.5 * still) * rim * uK;', // RainEffect 的暗邊（雨後靜止水點加深：想改點 2）
+  '    vec3 nn = normalize(vec3(-n * 6.0, 1.0)); float spec = pow(max(dot(nn, normalize(vec3(normalize(uSun - vUv), 1.2))), 0.0), 24.0);',
+  '    col += mix(vec3(1.0), uSunCol, 0.6) * spec * inDrop * (0.35 + 0.25 * uFlare); }', // 亮點
+  // 光暈：太陽那側的亮霧（隨距離衰減）＋髒污只在被照到時看得見（Chapman）＋鬼影圓（中央 0%）＋斜向反光（正午也有）
+  '  vec3 add = vec3(0.0); vec2 sq = uSun * asp; float sd = length(q - sq);',
+  '  if (uFlare > 0.001) { add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55;',
+  '    vec2 ax = 0.5 * asp - sq; vec3 g = vec3(0.0);',
+  '    float fs[5] = float[5](0.45, 0.8, 1.15, 1.45, 1.9); float rs[5] = float[5](0.035, 0.09, 0.025, 0.15, 0.06);',
+  '    vec3 cs[5] = vec3[5](vec3(1.0, 0.75, 0.45), vec3(0.55, 0.85, 1.0), vec3(1.0, 0.55, 0.75), vec3(0.65, 1.0, 0.7), vec3(0.85, 0.7, 1.0));',
+  '    for (int i = 0; i < 5; i++) { float gd = length(q - (sq + ax * fs[i])), r = rs[i];',
+  '      g += cs[i] * (smoothstep(r, r * 0.7, gd) * 0.55 + smoothstep(r * 0.12, 0.0, abs(gd - r * 0.92)) * 0.6); }',
+  '    add += g * uGhost * 0.22 * edge; }',
+  '  add += uSunCol * dirt.r * 1.6 * (exp(-sd * 1.6) * uFlare * 1.6 + uDirtK) * 0.28;',
+  '  if (uSheen > 0.001) add += vec3(0.85, 0.92, 1.0) * smoothstep(0.18, 0.0, abs(dot(q - 0.5 * asp, vec2(0.8762, 0.4819)) - 0.05)) * (0.6 + 0.4 * dirt.g) * uSheen * 0.07;',
+  '  col += add * uK * mix(0.3, 1.0, edge);',
   '  o = vec4(min(col, vec3(1.0)), 1.0); }',
 ].join(NL);
