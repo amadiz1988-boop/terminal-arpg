@@ -772,6 +772,18 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-hunt-director.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hunt-flight.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hunt-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx.mjs",
     "kind": "前端需要"
   },

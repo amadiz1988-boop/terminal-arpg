@@ -28,7 +28,7 @@ function fixture({ next = [1000, 2000, 0, 0], oldSchema = false, failure = null 
       if (!nodes.has(selector)) nodes.set(selector, { style: {} });
       return nodes.get(selector);
     },
-    window: {}, nativeLogCharacterId: 2, updateNativeLogMap: () => {}, jobNames: {}, mapNames: {},
+    window: {}, nativeLogCharacterId: 2, updateNativeLogMap: () => {}, jobNames: {}, mapNames: {}, mapInfoData: null,
     pct: (v, m) => `${m > 0 ? Math.min(100, v / m * 100) : 0}%`,
   });
   // G8L-211: currentCharacterLiveSnapshot is a projection of pushed relay frames (no SQL). The SQL read model that still
@@ -36,7 +36,7 @@ function fixture({ next = [1000, 2000, 0, 0], oldSchema = false, failure = null 
   const functions = ['persistentAgentReadModelSchemaUnavailable', 'parseLiveCharacterRow',
     'parseLiveInventoryRows', 'parseLiveSkillRows', 'parseLiveEntityRows', 'parseLiveQuestRows',
     'readServerAgentReadModel'].map((name) => actual(dashboard, name));
-  functions.push(...['finiteNumber', 'expProgressText', 'expProgressDetail', 'setCharacterHeader'].map((name) => actual(app, name)));
+  functions.push(...['finiteNumber', 'expProgressText', 'expProgressDetail', 'mapDisplayName', 'setCharacterHeader'].map((name) => actual(app, name)));
   vm.runInContext(functions.join('\n'), context);
   return { context, nodes, queries,
     snapshot: async () => (await vm.runInContext('readServerAgentReadModel(2)', context)).character,

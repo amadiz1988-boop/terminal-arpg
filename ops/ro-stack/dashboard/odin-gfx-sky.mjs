@@ -1,0 +1,156 @@
+// G8L-211 畫面增強 第二段（g211-gfx-style R6）：台灣時間的太陽、天氣、風。只有算式，沒有 WebGL：node 測試直接驗。
+// 時間（使用者 12/08 定案）：遊戲時間＝台灣（UTC+8）實際時刻、不加速，太陽照台北當天實際位置（季節不同晝長跟著變）；時刻用伺服器時間
+//   （state SSE 的 full 帶 ts＝伺服器 Date.now()，ops/ro-stack/state-sse-helpers.mjs:322；app.js 收到時記下），不看手機時區。
+// 天氣（使用者 12/08）：每張地圖各自隨機、同一張圖所有玩家相同＝伺服器時間＋地圖名當種子推算，不新增推送；每段 20～60 分鐘，晴天比例最高。
+// 原廠對照：rAthena／RO 客戶端沒有日夜與隨機天氣（原廠天氣是 GM 指令／地圖旗標 mapflag rain／snow／fog／clouds 的固定特效，
+//   rathena db/re/map_flags、clif_weather）；那是整張圖固定開著、要伺服器推送，和「台灣時刻自動變、不新增推送」不合，所以由客戶端用同一份時間推算。
+// 伺服器時刻（ms）：app.js 收到 state SSE full 時記 globalThis.roServerTime＝{ serverMs, localMs }，之後用本機單調時鐘往前推；還沒收到回 null（呼叫端改用 Date.now()）
+export const serverNow = (s = globalThis.roServerTime, perfNow = globalThis.performance?.now()) => (s && Number.isFinite(s.serverMs) && Number.isFinite(s.localMs) && Number.isFinite(perfNow) ? s.serverMs + perfNow - s.localMs : null);
+export const TAIPEI = Object.freeze({ lat: 25.04, lon: 121.53 });
+const RAD = Math.PI / 180;
+
+// 太陽位置（USNO 低精度公式，誤差約 1 分鐘以內，對日夜足夠）：elev 仰角（度）、az 方位角（度，北＝0、東＝90）。
+export function sunPosition(ms, { lat, lon } = TAIPEI) {
+  const d = ms / 86400000 + 2440587.5 - 2451545.0;
+  const g = (357.529 + 0.98560028 * d) * RAD, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD, e = (23.439 - 0.00000036 * d) * RAD;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  const ha = (gmst * 15 + lon) * RAD - ra, la = lat * RAD;
+  const elev = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha));
+  const az = Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(ha));
+  return { elev: elev / RAD, az: ((az / RAD) % 360 + 360) % 360 };
+}
+// 指向太陽的方向，Legacy 的座標（MapRenderer light.direction：上方是 -y；地圖北＝+z、東＝+x）。
+export function sunVector(elevDeg, azDeg) {
+  const e = elevDeg * RAD, a = azDeg * RAD;
+  return [Math.sin(a) * Math.cos(e), -Math.sin(e), Math.cos(a) * Math.cos(e)];
+}
+// 台灣日期（UTC+8）的日出、日落（仰角 −0.833°，含大氣折射與日面半徑），回 ms；測試與報告用。
+export function sunTimes(ms) {
+  const day0 = Math.floor((ms + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3, at = t => sunPosition(t).elev + 0.833;
+  const cross = (a, b) => { for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (Math.sign(at(m)) === Math.sign(at(a))) a = m; else b = m; } return Math.round((a + b) / 2); };
+  const noon = day0 + 12 * 3600e3;
+  return { sunrise: cross(day0, noon), sunset: cross(noon, day0 + 86400e3) };
+}
+
+const mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
+const clamp01 = x => Math.min(1, Math.max(0, x));
+// 時段色（依太陽仰角內插）：sun＝烘焙地面「太陽那一份」的顏色倍率（夜裡換成月光：方向同一個，烘焙影子才對得上）、sky＝天空那一份、
+// tint＝整個場景（地面、模型）最後乘的顏色、sprite＝角色／怪物（比場景亮：夜裡角色要比背景清楚，使用者 12/08 底線）、
+// night＝夜燈與窗戶亮的程度、rim＝邊緣光顏色。正午全是 1＝R5 已校準的畫面。
+// 夜晚亮度底線（使用者 12/08）：整體平均亮度 ≥ 正午 65%，偏藍月光（實拍數字見 REPORT R6）。
+const KEYS = [
+  { e: -14, sun: [0.54, 0.6, 0.74], sky: [0.7, 0.76, 0.9], tint: [0.8, 0.86, 1.0], sprite: [0.96, 0.98, 1.03], night: 1, rim: [0.66, 0.78, 1.0] },
+  { e: -5, sun: [0.54, 0.56, 0.74], sky: [0.72, 0.76, 0.94], tint: [0.87, 0.88, 1.0], sprite: [0.97, 0.97, 1.01], night: 0.85, rim: [0.85, 0.74, 0.9] },
+  { e: 1, sun: [0.96, 0.82, 0.68], sky: [0.9, 0.86, 0.9], tint: [0.99, 0.96, 0.95], sprite: [1.0, 0.97, 0.95], night: 0.35, rim: [1.0, 0.7, 0.46] },
+  { e: 9, sun: [1.03, 0.93, 0.8], sky: [0.96, 0.93, 0.93], tint: [1.01, 0.99, 0.96], sprite: [1.01, 0.99, 0.97], night: 0, rim: [1.0, 0.8, 0.56] },
+  { e: 26, sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], sprite: [1, 1, 1], night: 0, rim: [1.0, 0.86, 0.62] },
+];
+export function timeOfDay(elev) {
+  if (elev <= KEYS[0].e) return { ...KEYS[0], elev };
+  for (let i = 1; i < KEYS.length; i++) if (elev <= KEYS[i].e) {
+    const a = KEYS[i - 1], b = KEYS[i], t = (elev - a.e) / (b.e - a.e);
+    return { sun: mix3(a.sun, b.sun, t), sky: mix3(a.sky, b.sky, t), tint: mix3(a.tint, b.tint, t), sprite: mix3(a.sprite, b.sprite, t), night: mix(a.night, b.night, t), rim: mix3(a.rim, b.rim, t), elev };
+  }
+  return { ...KEYS.at(-1), elev };
+}
+
+// 地圖氣候：室內與地城沒有天氣、不受日夜影響（使用者 12/08）；沙漠起沙不下雨；冷的地圖下雪；其餘溫帶。
+const INDOOR = /(?:_in\d*$|^in_|_in_|_dun\d*$|_dun_|^.+_tower\d*$|_cas\d+$|^que_|^job_|^gld_dun|^alde_alche|^sec_|^tha_t\d|_maze|_church$|_castle$)/;
+const DESERT = /^(?:morocc|moc_|veins|ve_fild|cmd_fild0[5-9])/;
+const SNOW = /^(?:xmas|rachel|ra_fild|ra_temple|odin_tem|lutie|ice_)/;
+const TROPIC = /^(?:comodo|cmd_fild|umbala|um_fild|ayothaya|ayo_fild|amatsu|ama_fild|brasilis|bra_fild|dewata|dew_fild|malaya|ma_fild)/;
+export function climateOf(map) {
+  const m = String(map ?? '').toLowerCase();
+  if (!m || INDOOR.test(m)) return 'indoor';
+  return DESERT.test(m) ? 'desert' : SNOW.test(m) ? 'snow' : TROPIC.test(m) ? 'tropic' : 'temperate';
+}
+// 每種氣候的天氣權重（晴天最高）
+export const WEATHER_WEIGHTS = Object.freeze({
+  temperate: Object.freeze({ clear: 58, cloudy: 22, rain: 10, fog: 7, storm: 3 }),
+  tropic: Object.freeze({ clear: 44, cloudy: 22, rain: 22, storm: 8, fog: 4 }),
+  desert: Object.freeze({ clear: 62, cloudy: 18, sand: 20 }),
+  snow: Object.freeze({ clear: 40, snow: 32, cloudy: 20, fog: 8 }),
+  indoor: Object.freeze({ clear: 1 }),
+});
+// 每種天氣的參數：cloud 雲遮光比例、sunDim 太陽那一份剩多少、rain／snow／sand 粒子量、fog 霧、wind 風力（0～1）
+export const WEATHER = Object.freeze({
+  clear: Object.freeze({ cloud: 0.42, sunDim: 1, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.25 }),
+  cloudy: Object.freeze({ cloud: 0.75, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.45 }),
+  rain: Object.freeze({ cloud: 0.9, sunDim: 0.55, rain: 1, snow: 0, sand: 0, fog: 0.15, wind: 0.6 }),
+  storm: Object.freeze({ cloud: 0.95, sunDim: 0.45, rain: 1.6, snow: 0, sand: 0, fog: 0.25, wind: 1 }),
+  fog: Object.freeze({ cloud: 0.6, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 1, wind: 0.08 }),
+  snow: Object.freeze({ cloud: 0.8, sunDim: 0.55, rain: 0, snow: 1, sand: 0, fog: 0.2, wind: 0.35 }),
+  sand: Object.freeze({ cloud: 0.3, sunDim: 0.75, rain: 0, snow: 0, sand: 1, fog: 0.45, wind: 0.9 }),
+});
+
+// 整數雜湊（splitmix32 縮版），種子＝地圖名＋段號：同一張圖、同一段，每個玩家算出同一個數。
+export function hash32(...parts) {
+  let h = 0x9e3779b9;
+  for (const p of parts) {
+    const s = String(p);
+    for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 0x85ebca6b); h ^= h >>> 13; }
+    h = Math.imul(h ^ (h >>> 16), 0xc2b2ae35); h ^= h >>> 16;
+  }
+  return h >>> 0;
+}
+const unit = (...p) => hash32(...p) / 4294967296;
+// 段的邊界：每 40 分鐘一格，各自抖 ±10 分鐘 → 每段 20～60 分鐘；O(1) 從任何時刻算出在第幾段。錨點＝2026-01-01 00:00 台灣時間。
+export const SEGMENT = Object.freeze({ every: 40 * 60e3, jitter: 10 * 60e3, anchor: Date.UTC(2025, 11, 31, 16), blendMs: 4 * 60e3, dryMs: 15 * 60e3 });
+export const boundary = k => SEGMENT.anchor + k * SEGMENT.every + (unit('b', k) * 2 - 1) * SEGMENT.jitter;
+export function segmentAt(ms) {
+  let k = Math.floor((ms - SEGMENT.anchor) / SEGMENT.every);
+  if (ms < boundary(k)) k--; else if (ms >= boundary(k + 1)) k++;
+  return k;
+}
+function pick(weights, r, exclude) {
+  const list = Object.entries(weights).filter(([w]) => !exclude.has(w));
+  const total = list.reduce((s, [, n]) => s + n, 0);
+  let x = r * total;
+  for (const [w, n] of list) { if ((x -= n) < 0) return w; }
+  return list.at(-1)[0];
+}
+// 第 k 段的天氣。偶數段自由抽；奇數段不和左右兩段相同 → 相鄰兩段一定不同，每種天氣一次就是一段（20～60 分鐘），不會連成好幾小時。
+export function weatherOfSegment(map, k) {
+  const climate = climateOf(map), w = WEATHER_WEIGHTS[climate];
+  if (Object.keys(w).length < 3) return Object.keys(w)[0];
+  const even = j => pick(w, unit('w', map, j), new Set());
+  if (k % 2 === 0) return even(k);
+  return pick(w, unit('w', map, k), new Set([even(k - 1), even(k + 1)]));
+}
+// 這一刻的天氣（含切換時 4 分鐘平滑過渡、雨停後 15 分鐘慢慢乾）與風。
+export function weatherAt(map, ms) {
+  const k = segmentAt(ms), start = boundary(k), kind = weatherOfSegment(map, k), prevKind = weatherOfSegment(map, k - 1);
+  const t = clamp01((ms - start) / SEGMENT.blendMs), s = t * t * (3 - 2 * t), a = WEATHER[prevKind], b = WEATHER[kind];
+  const out = { kind, prevKind, blend: s, segment: k, startsAt: start, endsAt: boundary(k + 1) };
+  for (const key of Object.keys(b)) out[key] = mix(a[key], b[key], s);
+  const rainNow = b.rain > 0 ? clamp01((ms - start) / (5 * 60e3)) : 0, rainBefore = a.rain > 0 ? clamp01(1 - (ms - start) / SEGMENT.dryMs) : 0;
+  out.wet = climateOf(map) === 'indoor' ? 0 : Math.max(rainNow, rainBefore);
+  // 風向：每段一個方向（相鄰段平滑轉過去），雲影和落葉都往這邊走
+  const ang = j => unit('d', map, j) * Math.PI * 2, a0 = ang(k - 1), a1 = ang(k), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), dir = a0 + da * s;
+  out.windDir = [Math.cos(dir), Math.sin(dir)];
+  return out;
+}
+// 陣風：底風 × (0.55～1.15)，幾個不同週期的正弦疊起來（8～40 秒一陣）；t 秒。
+export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12 * Math.sin(t * 0.53 + 1.7) + 0.08 * Math.sin(t * 1.37 + 0.4));
+
+// 整體環境：map＋伺服器時刻 → 太陽方向、時段色、天氣、風。室內＝正午、無天氣（照原廠樣子），只留玩家火把。
+export function environment(map, ms, forcedKind = null) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）
+  const climate = climateOf(map);
+  if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
+  const sun = sunPosition(ms), tod = timeOfDay(sun.elev);
+  let weather = weatherAt(map, ms);
+  if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: WEATHER[forcedKind].rain > 0 ? 1 : 0 };
+  weather.sunDim += (1 - weather.sunDim) * tod.night * 0.7; // 夜裡本來就只剩月光，雲雨再壓會低於正午 65%（使用者 12/08 下限）：夜越深、天氣遮光越少
+  return { climate, indoor: false, sun, tod, weather, wind: gust(weather.wind, ms / 1000) };
+}
+// 夜裡亮窗的比例（使用者 12/08：黃昏漸亮、深夜部分熄燈、清晨漸熄）：台灣時刻的小時（0～24）＋時段的 night。
+export function windowsLit(ms, night) {
+  if (night <= 0) return 0;
+  const h = ((ms + 8 * 3600e3) % 86400e3) / 3600e3;
+  const late = h >= 22 ? mix(0.75, 0.45, clamp01((h - 22) / 2)) : h < 5 ? mix(0.45, 0.22, clamp01(h / 5)) : 0.75;
+  return late * Math.min(1, night * 1.4);
+}
+// 同一晚固定（同一扇窗整晚亮或不亮）：以「台灣日期，中午換日」當種子。
+export const nightSeed = ms => Math.floor((ms + 8 * 3600e3 - 12 * 3600e3) / 86400e3) % 997 / 997;
