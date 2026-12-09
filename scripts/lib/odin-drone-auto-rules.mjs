@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pitchFloor } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
 
 const ROOT = join(import.meta.dirname, '../../public/ro/client/drone-bake');
 const RAW = Object.fromEntries(['prontera', 'payon'].map(m => [m, JSON.parse(readFileSync(join(ROOT, `${m}.json`), 'utf8'))]));
@@ -194,6 +195,23 @@ export const AUTO_RULES = [
       const p = mod.lookAt(mod.shotEye(sh, 1), mod.shotAim(sh, 1)).pitch - 180 + sh.off[1];
       assert.ok(p >= 25 - 0.05 && p <= 45 + 0.05, `盒子仰角 ${pa}～${pb}° 種子 ${k + 1}：結尾俯角 ${p.toFixed(1)}°`);
     }
+  }],
+  ['A23 結尾實際俯角（含不露白下限，同 odin-drone autoFrame）≤ 45°（r5：斐揚樣片 22% 的結尾被下限壓到 46～52°）', mod => {
+    let n = 0;
+    for (const map of ['prontera', 'payon']) {
+      const { t, ok } = worldOf(mod, map), r = RAW[map].rect, rect = { x0: r[0] - 6, y0: r[1] - 6, x1: r[2] + 6, y1: r[3] + 6 }, floor = (e, yaw) => pitchFloor(e, yaw, 384 / 672, rect, 0);
+      for (const seed of [1, 2]) {
+        const p = mod.createAutoPilot(t, { seed, world: { ok, floor } });
+        p.start(START[map], 0);
+        const shots = []; for (let x = 0; x < 300; x += 0.5) { const f = p.sample(x); if (f.kind === 'shot' && shots.at(-1) !== f.shot) shots.push(f.shot); }
+        for (const sh of shots) {
+          if (sh.tpl === 'TOP' || sh.fallback) continue;
+          const e = mod.shotEye(sh, 1), l = mod.lookAt(e, mod.shotAim(sh, 1)), cam = Math.max(l.pitch + sh.off[1], floor(e, l.yaw + sh.off[0]) + 2) - 180; n++;
+          assert.ok(cam <= 45 + 0.05, `${map} seed ${seed} ${sh.s.label} ${sh.tpl} 結尾實際俯角 ${cam.toFixed(1)}°`);
+        }
+      }
+    }
+    assert.ok(n > 40, `只量到 ${n} 鏡`);
   }],
   ['A17 正俯視：任連續 8 鏡最多 1 次；30 分鐘佔時 ≤ 15%', mod => {
     for (const map of ['prontera', 'payon']) for (const seed of [101, 202, 303]) {

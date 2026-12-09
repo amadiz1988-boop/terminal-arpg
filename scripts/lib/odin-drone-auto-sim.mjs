@@ -26,7 +26,7 @@ export function centerSubject(w, subs, eye, yaw, pitch, aspect) {
   return null;
 }
 export function simulate(table, w, { seed = 1, seconds = 90, dt = 1 / 30, start, aspect = 384 / 672 } = {}) {
-  const ok = okOf(w), pilot = createAutoPilot(table, { seed, world: { ok } });
+  const ok = okOf(w), pilot = createAutoPilot(table, { seed, world: { ok, floor: (e, y) => pitchFloor(e, y, aspect, w.rect, w.gMin) } });
   const st = start ?? { eye: [w.W / 2, w.H / 3, 40], yaw: 0, pitch: 220, vel: [0, 0, 0] };
   let yaw = st.yaw, pitch = st.pitch, yv = 0, pv = 0;
   pilot.start(st, 0);
@@ -57,7 +57,7 @@ export function centerStats(w, table, frames, aspect = 384 / 672, every = 3) {
 // 近似重複（PLAN §5.6）：同主體、同樣板，且兩條眼睛軌跡（每鏡 16 點）的離散 Fréchet ≤ max(4, 0.15×平均距離)
 export { frechet, nearDup }; // 同一個判定（產品端用它擋重複，這裡用它量）
 export function shotPaths(table, w, seed, count) { // 只跑生成（不跑每幀），快：給重複率用
-  const pilot = createAutoPilot(table, { seed, world: { ok: okOf(w) } });
+  const pilot = createAutoPilot(table, { seed, world: { ok: okOf(w), floor: (e, y) => pitchFloor(e, y, 384 / 672, w.rect, w.gMin) } });
   pilot.start({ eye: [w.W / 2, w.H / 3, 40], yaw: 0, pitch: 220, vel: [0, 0, 0] }, 0);
   const out = []; let t = 0;
   while (out.length < count && t < count * 40) {

@@ -61,6 +61,8 @@ const AUTO_MUTANTS = [
   ['前饋：方向反了', 'return Math.sign(v) * Math.min(15,', 'return -Math.sign(v) * Math.min(15,'],
   ['前饋：沒有', 'const off = cur.t1 - cur.t0 > 2 * h ?', 'const off = false ?'],
   ['r5 轉速檢查不留 3% 餘量（取樣相位不同會超過）', 'const k = (i < nl ? 1.6 : 1) * 0.97;', 'const k = i < nl ? 1.6 : 1;'],
+  ['r5 結尾實際俯角（含不露白下限）不查', '      if (!endOk(sh)) { stats.rejects++; stats.why.floor++; continue; }\n', ''],
+  ['r5 結尾實際俯角上限 45 → 50', 'endMax: 45,', 'endMax: 50,'],
   ['r5 轉向超過 4 秒也不改切', 'if (!cut && link.Tt > blankMax && cutOk) cut = true;', 'if (false) cut = true;'],
   // 不列「接手後 10 秒內也能切」（force 輪的 cutGapMin）：接手後第一次排下一鏡已在 10 秒後（第一段連接＋鏡頭的一半），真實表上碰不到，規則表殺不到；保留守衛當保險，A14 仍檢查結果
 ];

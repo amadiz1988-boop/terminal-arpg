@@ -15,7 +15,7 @@ export const AUTO = Object.freeze({
    cands: 18, tau: 0.6, tryMax: 400, step: 3, // 最近 12 鏡算新穎度；最近 20 鏡算「拍過降分」；每鏡 18 個候選（r4：轉速／轉向限制剔掉不少，12 個常不夠）；新穎度門檻（PLAN §5.2）
   cutGap: 12, cutGapMin: 10, sameMax: 1, // 兩次切至少隔 12 秒（前三輪；附近真的接不上時第四輪照切）、接手後 10 秒內不切（開場除外）；同一主體只拍 1 鏡就換（r5 中控：單一主體 8～12 秒含進出，r4 連拍 2 鏡約 18 秒太久）
   dwell: [9, 12], shotT: [5.5, 10], // r5：每個主體（連接段＝飛向它、一路看著它＋這一鏡）總長在 9～12 秒抽；這一鏡本身 5.5～10 秒（切過來的沒有連接段＝整段都是這一鏡）
-  endPh: [30, 40], frameOff: [3, 5], // r5：結尾仰角 30～40°＋構圖偏移 ±3～5°＝鏡頭俯角 25～45°（中控：結尾停點看得到正面且俯角 25～45°）
+  endPh: [30, 40], frameOff: [3, 5], endMax: 45, // r5：結尾仰角 30～40°＋構圖偏移 ±3～5°＝鏡頭俯角 25～45°；實際俯角（含不露白下限）> 45° 的候選不收（中控：結尾停點看得到正面且俯角 25～45°）
   topEvery: 8, // 正俯視：最近 8 鏡有過就不再用（r5：俯角 > 70° 的時間 ≤ 15%；一鏡最長 10 秒 ÷ 8 鏡約 80 秒 ≈ 12%）
   openKey: 'ghost-island.drone-auto-open.v1', openKeep: 3, // 本機記住最近 3 次的開場主體（城名:主體），下次開場避開（r5：每次都從噴水池開場）
    transitMax: 6.5, turnMax: 40, // 連接段轉向 ≤ 40°（超過能切就切，不能切就大幅降分） // 兩次切至少隔 30 秒；連接段超過 12 秒就改切（PLAN §5.4；GUIDE §6.2 > 14 秒切）
@@ -240,15 +240,17 @@ const linkAim = (L, x) => {
   return [0, 1, 2].map(i => e[i] + d[i] * r);
 };
 
-// ---- 自動駕駛：world { ok(x, y, h)（不撞、在這個高度的飛行框內、不超過局部上限）}；回傳 { start, sample, log, diagnostics }
+// ---- 自動駕駛：world { ok(x, y, h)（不撞、在這個高度的飛行框內、不超過局部上限）, floor?(eye, yaw)（不露白的最小俯角，同 odin-drone pitchFloor；沒給就不查）}；回傳 { start, sample, log, diagnostics }
 // avoid：最近幾次的開場主體名（本機偏好 readOpen），開場時避開；pilot.opening＝這次開場的主體名（呼叫端記下來）
 export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } = {}) {
   const R = rng(seed), subs = table.subjects, seen = [], recent = [], lastSubj = [], endTheta = new Map(), cov = new Map(), log = [];
   const tplW = AUTO.tpl;
   const dud = new Set(); let tries = 0, job = null;
   const drain = g => { let r; do r = g.next(); while (!r.done); return r.value; };
-  let opening = null, tops = [], segs = [], n = 0, lastCut = -Infinity, startT = 0, prevShot = null, prevTpl = null, streak = 0, stats = { shots: 0, cuts: 0, fallbacks: 0, rejects: 0, genMs: 0, drains: 0, tries: 0, why: { hidden: 0, dup: 0, band: 0, front: 0, insure: 0, link: 0, long: 0, rate: 0 } };
+  let opening = null, tops = [], segs = [], n = 0, lastCut = -Infinity, startT = 0, prevShot = null, prevTpl = null, streak = 0, stats = { shots: 0, cuts: 0, fallbacks: 0, rejects: 0, genMs: 0, drains: 0, tries: 0, why: { hidden: 0, dup: 0, floor: 0, band: 0, front: 0, insure: 0, link: 0, long: 0, rate: 0 } };
   const okAt = (x, y, h) => world.ok(x, y, h);
+  // r5：結尾那一幀的鏡頭俯角＝max(注視＋構圖, 不露白下限＋2)（odin-drone autoFrame）；> 45° 不收（中控：結尾俯角 25～45°；實測斐揚 22% 的結尾被下限壓到 46～52°）
+  const endOk = sh => { if (!world.floor || sh.tpl === 'TOP') return true; const e = shotEye(sh, 1), l = lookAt(e, shotAim(sh, 1)); return Math.max(l.pitch + sh.off[1], world.floor(e, l.yaw + sh.off[0]) + 2) - 180 <= AUTO.endMax; };
   // 保險（PLAN §5.3）：這一鏡每 0.5 秒取一點，查不撞＋飛行框（O(1)，不打射線）
   const insured = sh => { for (let t = 0; t <= sh.T + 1e-9; t += 0.5) { const e = shotEye(sh, easeOut(Math.min(1, t / sh.T), sh.T)); if (!okAt(e[0], e[1], e[2])) return false; } return true; };
   // 轉速（r4 規則 3）：連接段＋這一鏡每 0.25 秒算一次「眼睛→注視點」的偏航／俯仰，角速度超過雲台自動上限（10°/s、8°/s；連接段容許 1.6 倍（r5：連接段變快；雲台硬上限照 10°/s，超過的部分落後、之後追回，中央無主體另外量），雲台落後一點會追回）就不收；
@@ -310,6 +312,7 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
       if (prevShot && !stay && !relax) { const a = band(prevShot), b = band(sh); if (a.filter((v, i) => v !== b[i]).length < 2 && sh.s === prevShot.s) { stats.why.band++; continue; } }
       if (!stay && !relax && endTheta.has(s.i) && s.spread < 180 && angDiff(endTheta.get(s.i), sh.th1) < 40 && sh.tpl !== 'TOP') { stats.why.front++; continue; }
       if (!insured(sh)) { stats.rejects++; stats.why.insure++; continue; }
+      if (!endOk(sh)) { stats.rejects++; stats.why.floor++; continue; }
       const fp = { si: s.i, tpl: sh.tpl, d: sh.d || 20, path: null }, same = seen.filter(x => x.si === fp.si && x.tpl === fp.tpl);
       if (same.length) fp.path = shotPath(sh); // 軌跡只在近期有同主體同樣板時才算（省時間）；記錄時一定補上
       if (same.some(x => nearDup(fp, x))) { stats.rejects++; stats.why.dup++; continue; } // 和最近 150 鏡近似重複就不收（r3 驗收：30 分鐘 ≤ 3%）
