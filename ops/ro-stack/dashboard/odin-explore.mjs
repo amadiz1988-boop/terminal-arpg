@@ -34,6 +34,7 @@ const QUIET = new Set([RATE_LIMITED, 'EXPLORE_EYE_CLOSED', 'EXPLORE_WARP_UNKNOWN
 // last one of the same viewer token, so a late POST cannot turn a release back into a walk. The DB path ignores it.
 let moveN = 0;
 const ACTIONS = new Set(['explore_move', 'explore_enter']);
+const DRONE_KEYS = { Space: 1, ShiftLeft: -1, ShiftRight: -1, Escape: 0 }; // 空拍機開著時才吃（PLAN §5.1 鍵盤列）
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 export const STICKDBG_KEY = 'ghost-island.stickdbg.v1', STICKDBG_PRESSES = 30, STICKDBG_ROWS = 3000; // ?stickdbg=1, see stickTrace
 const HINT_KEY = 'ghost-island.explore-hint.v3'; // v2: the camera drag joined the hint, v3 the pinch: a player who saw the last one reads it once more
@@ -107,7 +108,10 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // (closer: negative) zoom it in (the stage's cameraZoom). nav(): the page's bottom bar (mobile-nav.js #gameNavigation), slid away while steering.
 // pick(x, y): the map cell {x, y} under a point of the screen (the stage's explorePick; null: none). mark(cell): the stage draws Legacy's GridSelector
 // on Native's walk cell (exploreMark; null takes it away).
-export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
+// drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { stick(x, y), lift(v), home() }（odin-rbl-stage drone），否則 null。
+// 開著時搖桿與 WASD 是空拍機的連續向量（螢幕右、下，長度 ≤ 1），Space 上升、Shift 下降、Esc 回到角色；不送任何角色指令、點地不走、不出進入卡。
+// 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
+export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), pick = () => null, mark = () => {} }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
@@ -134,8 +138,23 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // be a tap ({id, x, y, t}); capture, the element holding the stick's finger; tapId, the last tap's command; to, the walk cell marked ("x,y").
   let press = null, tapper = null, capture = zone, tapId = null, to = '', walkTo = null;
   const keys = new Set();
+  const lifts = new Set(); // 空拍機的升降鍵（Space、Shift）
   const trace = stickTrace(view, storage, now, camera);
   const screen = () => doc.documentElement.classList.contains('odin-fs');
+  // 空拍機：held 的向量送給它；人物如果還在走（進空拍機那一刻搖桿按著）先送一次放開（PLAN §5.1）。回 true＝這次輸入是空拍機的。
+  const pad = () => { try { return drone() ?? null; } catch { return null; } };
+  const unit = v => Math.max(-1, Math.min(1, v));
+  function fly(p = pad()) {
+    if (!p) return false;
+    if (want !== null) steer(null);
+    let x = 0, y = 0;
+    if (pointer !== null) { if (Math.hypot(sx, sy) > DEAD_ZONE) { x = unit(sx / TRAVEL); y = unit(sy / TRAVEL); } }
+    else for (const code of keys) { const v = KEYS[code]; if (v) { x += v[0]; y += v[1]; } }
+    const n = Math.hypot(x, y);
+    if (n > 1) { x /= n; y /= n; }
+    p.stick(x, y);
+    return true;
+  }
 
   function post1(body, failed) {
     const cid = charId(), token = viewerToken();
@@ -193,6 +212,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (id === tapId && code && !QUIET.has(code)) notify(code);
   }
   function tap(x, y) {
+    if (pad()) return; // 空拍機：點地不叫人物走
     if (!shown || pointer !== null || keys.size) return;
     const cell = pick(x, y);
     if (!Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y) || cell.x < 0 || cell.y < 0 || cell.x > 1023 || cell.y > 1023) return;
@@ -224,7 +244,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // MobileUI.js:1208-1221); only a changed direction is sent (DESIGN §1: Native keeps walking the one it has).
   function beat() {
     const on = pointer !== null || keys.size > 0;
-    if (on && beatTimer === null) beatTimer = view.setInterval(() => { const dir = held(); if (dir !== want) steer(dir); }, TURN_MS);
+    if (on && beatTimer === null) beatTimer = view.setInterval(() => { if (fly()) return; const dir = held(); if (dir !== want) steer(dir); }, TURN_MS);
     else if (!on && beatTimer !== null) { view.clearInterval(beatTimer); beatTimer = null; }
   }
   function release() {
@@ -234,6 +254,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     pointer = null; origin = null; press = null; tapper = null;
     zone.classList.remove('is-float');
     stick.classList.remove('is-active'); stick.classList.add('is-rest'); knobAt(0, 0);
+    if (lifts.size) { lifts.clear(); pad()?.lift(0); } // 放手（含失焦、切走）時升降也歸零
+    if (fly()) { beat(); return; } // 空拍機：放開搖桿是停空拍機，不叫人物走
     steer(keys.size ? keysDir(keys, camera()) : null);
     beat();
   }
@@ -301,7 +323,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     layer.classList.toggle('is-room', room);
     roomNote.hidden = !(show && room);
     if (room) hint.hidden = true; // the room note takes the hint's place
-    const offer = show && !room ? near[0] : null;
+    const offer = show && !room && !pad() ? near[0] : null; // 空拍機開著不出進入卡（進室內是第 2 包）
     enter.hidden = !offer;
     if (offer) label.textContent = mapName(offer.dst) ?? offer.dst;
     walkArm();
@@ -367,6 +389,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     event.preventDefault();
     const dx = (sx = event.clientX - origin.x), dy = (sy = event.clientY - origin.y), k = Math.min(1, TRAVEL / (Math.hypot(dx, dy) || 1));
     knobAt(dx * k, dy * k); trace.point(dx, dy);
+    if (fly()) return;
     steer(stickDir(dx, dy, camera(), want));
   }
   zone.addEventListener('pointermove', pressMove);
@@ -435,12 +458,24 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   });
   const typing = target => target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
   function onKey(event) {
+    const p = pad();
+    if (p && Object.hasOwn(DRONE_KEYS, event.code)) { // 空拍機：Space 上升、Shift 下降（放開歸零）、Esc 回到角色
+      if (event.type === 'keydown' && (!shown || typing(event.target))) return;
+      event.preventDefault();
+      if (event.code === 'Escape') { if (event.type === 'keydown') p.home(); return; }
+      if (event.type === 'keydown') lifts.add(event.code); else lifts.delete(event.code);
+      p.lift((lifts.has('Space') ? 1 : 0) - (lifts.has('ShiftLeft') || lifts.has('ShiftRight') ? 1 : 0));
+      return;
+    }
     if (!Object.hasOwn(KEYS, event.code) || (event.type === 'keydown' && (!shown || room || typing(event.target)))) return;
     if (event.type === 'keydown') keys.add(event.code); else if (!keys.delete(event.code)) return;
     event.preventDefault();
-    if (pointer === null) steer(keysDir(keys, camera()));
+    if (pointer === null && !fly(p)) steer(keysDir(keys, camera()));
     beat();
   }
+  // 空拍機開／關（odin-hunt-stage.mjs 發的 odin-drone）：進入卡與按著的方向重新判一次；關掉時升降歸零、按著的搖桿回去走路。
+  function droneChanged() { lifts.clear(); if (pad()) fly(); else if (pointer !== null || keys.size) steer(held()); render(); }
+  doc.addEventListener('odin-drone', droneChanged);
   const letGo = () => { keys.clear(); release(); lookEnd(false); };
   const hidden = () => { if (doc.visibilityState === 'hidden') letGo(); };
   doc.addEventListener('keydown', onKey); doc.addEventListener('keyup', onKey);
@@ -472,7 +507,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     diagnostics: () => ({ full, allowed, loading, shown, room, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {
       observer?.disconnect(); unsubscribe?.();
-      doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey);
+      doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey); doc.removeEventListener('odin-drone', droneChanged);
       view.removeEventListener('blur', letGo); doc.removeEventListener('visibilitychange', hidden);
       full = false; render(); navShow(true); view.removeEventListener('resize', fit); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove(); trace.remove();
     },

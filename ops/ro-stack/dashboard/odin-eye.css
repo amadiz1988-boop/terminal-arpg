@@ -218,6 +218,20 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 .odin-fs-sheet nav { display: flex; gap: 10px; }
 .odin-fs-sheet button { min-width: 88px; min-height: 40px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 20px; background: var(--glass-icon-fill, rgb(12 20 38 / 58%)); color: #fff; font: inherit; }
 
+/* G8L-211 城鎮空拍機（odin-fullscreen.mjs 的 .odin-drone-pad、odin-hunt-stage.mjs 的 .odin-drone-notice；g211-drone-cam PLAN §5.1、§3.2）：
+   右下一欄 回到角色／上升／下降（右手拇指；左下是搖桿），樣式同全螢幕鈕列的玻璃圓（液態玻璃色 --glass-icon-fill）；字卡在畫面上方正中、不擋操作。 */
+#game .combat-window > .odin-drone-pad { position: absolute; z-index: 4; right: calc(10px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 10px; }
+#game .combat-window > .odin-drone-pad[hidden] { display: none; }
+#game .combat-window > .odin-drone-pad > button { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent !important; color: var(--glass-icon-ink, #fff); font: 500 13px/1 var(--glass-font, sans-serif); cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+#game .combat-window > .odin-drone-pad > button > i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background-color: var(--glass-icon-fill, rgb(12 20 38 / 58%)); }
+#game .combat-window > .odin-drone-pad > .odin-drone-home { flex-direction: row-reverse; }
+#game .combat-window > .odin-drone-pad > .odin-drone-home > i { width: 40px; height: 40px; background-color: rgb(196 150 60 / 78%); }
+#game .combat-window > .odin-drone-pad > .odin-drone-home > span { padding: 4px 8px; border-radius: 10px; background: rgb(0 0 0 / 35%); text-shadow: 0 1px 2px #000; }
+#game .combat-window > .odin-drone-pad > button:active > i { filter: brightness(1.35); }
+.odin-drone-pad svg { width: 24px; height: 24px; }
+#game .combat-window > .odin-drone-notice { position: absolute; z-index: 3; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; background: rgb(0 0 0 / 55%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); pointer-events: none; white-space: nowrap; }
+#game .combat-window > .odin-drone-notice[hidden] { display: none; }
+
 /* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
    顏色：<100 綠、100～250 黃、>250 紅；細字、半透明底、單行。 */
 #game .log-titlebar > .log-ping {

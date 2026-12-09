@@ -20,16 +20,22 @@ import Sounds from './vendor/rbl/Renderer/Map/Sounds.js';
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Models from './vendor/rbl/Renderer/Map/Models.js';
+import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import DB from './vendor/rbl/DB/DBManager.js';
+import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
 import { inset, bbox } from './odin-hunt-comic.mjs';
+import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop } from './odin-drone.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
-export function installHunt({ lens, panel }) {
-  let director = null;
-  const cinema = installCinema({ director: () => director, lens, film: false });
+// exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
+export function installHunt({ lens, panel, exploring = () => false }) {
+  let director = null, wanted = false;
+  // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
+  const flyer = { on: () => true, optics: () => drone.optics() };
+  const cinema = installCinema({ director: () => (drone.on() ? flyer : director), lens, film: false });
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
   let pip = null, pipShown = false, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
@@ -43,8 +49,84 @@ export function installHunt({ lens, panel }) {
       top = w > 0 && w <= 2048 && h <= 2048 ? new Float32Array(w * h).fill(-1e9) : null; topW = w;
       if (top) for (let i = 0; i + 2 < b.length; i += 9) { const x = Math.round(b[i]), y = Math.round(b[i + 2]); if (x >= 0 && y >= 0) { const k = y * w + x; if (-b[i + 1] > top[k]) top[k] = -b[i + 1]; } }
     } catch { top = null; }
+    droneJob(data?.buffer);
     return init.call(this, gl, data);
   };
+  // ---- G8L-211 城鎮空拍機第 1 包（g211-drone-cam PLAN §2、§5）：碰撞柱高圖在地圖載入時（同一個 Models.init，模型頂點剛到、高度表已到：
+  // MapRenderer.js:213-216 的 MAP_ALTITUDE 先於 MAP_MODELS）交給 Worker 建，主執行緒只複製一次頂點＋掃一次格子（diagnostics drone.sliceMs）。
+  // Worker 在舞台裝好時就開（logo／閒置預熱期間，app.js scheduleOdinRblWarmup），第一次開空拍機不再載任何東西（零卡頓鐵律）。
+  const worker = (() => { try { return typeof Worker === 'function' ? new Worker(new URL('./odin-drone-worker.mjs', import.meta.url), { type: 'module' }) : null; } catch { return null; } })();
+  let col = null, job = 0, pending = null, anims = [];
+  const jobStats = { sliceMs: null, scanMs: null, buildMs: null, bytes: 0, maps: 0, error: null };
+  if (worker) worker.onmessage = event => {
+    const m = event.data;
+    if (m?.id !== job || !pending) return; // 已換圖：舊圖的結果不要
+    if (m.error) { jobStats.error = m.error; pending = null; return; }
+    col = { ...pending, topR: m.topR, topMax: m.topMax }; pending = null;
+    jobStats.buildMs = m.ms; jobStats.bytes = m.topR.byteLength; jobStats.maps++;
+  };
+  function droneJob(buffer) {
+    col = null; pending = null; job++; anims = [];
+    if (!worker || !(buffer?.length > 0)) return;
+    try {
+      const t0 = performance.now(), W = Altitude.width, H = Altitude.height;
+      if (!(W > 0 && H > 0)) return;
+      // 水面：RSW 的水位（MapRenderer.water，World.js compile；GL 的 Y 往下為正，所以高＝−level），有水的圖才算（onGroundComplete 的 vertCount）。
+      const water = MapRenderer.water?.vertCount > 0 && Number.isFinite(MapRenderer.water.level) ? -MapRenderer.water.level : -Infinity;
+      const ground = new Float32Array(W * H), walk = [W, H, -1, -1];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        ground[y * W + x] = Altitude.getCellHeight(x, y);
+        if (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) { if (x < walk[0]) walk[0] = x; if (y < walk[1]) walk[1] = y; if (x > walk[2]) walk[2] = x; if (y > walk[3]) walk[3] = y; }
+      }
+      const box = bounds(walk[2] >= 0 ? walk : [0, 0, W - 1, H - 1], W, H);
+      let gMax = -Infinity;
+      for (let y = Math.floor(box.y0); y <= box.y1; y++) for (let x = Math.floor(box.x0); x <= box.x1; x++) gMax = Math.max(gMax, ground[y * W + x], water);
+      const t1 = performance.now(), copy = buffer.slice(); // 複製不轉移：odin-gfx.mjs 會留著 modelsData 晚點建頂點表
+      jobStats.scanMs = Math.round(t1 - t0); jobStats.sliceMs = Math.round(performance.now() - t1);
+      pending = { W, H, box, gMax, water };
+      worker.postMessage({ id: job, buffer: copy, W, H, ground }, [copy.buffer, ground.buffer]);
+    } catch (error) { pending = null; jobStats.error = String(error?.message ?? error); }
+  }
+  // 動畫模型（鐘塔、風車）不在合併頂點裡（MapLoader.js:675 另送 MAP_ANIMATED_MODEL，在 MAP_MODELS 之後）：收下時算世界盒子（boxesOf），包 add 不改 vendor。
+  const addAnimated = AnimatedModels.add;
+  AnimatedModels.add = function hookedAdd(gl, data) {
+    try { anims = anims.concat(boxesOf(data.box, data.instances)); } catch { /* a model without a box: not solid */ }
+    return addAnimated.call(this, gl, data);
+  };
+  const animMax = () => anims.reduce((v, b) => Math.max(v, b[4]), -Infinity);
+  const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height),
+    world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax } : null) });
+  // 進入前的鏡頭、鏡片、遮蔽淡化（PLAN 驗收 16：結束後全部還原）。遮蔽淡化照原廠第一人稱的規則關掉（OccluderFade.js:98；PLAN §1.1），只在還是我們設的 off 時才還原。
+  let before = null, fadeWas = null, note = null, noteTimer = null, landed = false; // landed：舞台自己結束的（頁面接著會關沉浸鈕，鏡頭已還原，不再重設）
+  const fadeOff = () => { if (fadeWas === null) { fadeWas = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; } };
+  const fadeBack = () => { if (fadeWas !== null) { if (GraphicsSettings.occluderFade === 'off') GraphicsSettings.occluderFade = fadeWas; fadeWas = null; } };
+  // 空拍機開／關告訴頁面（全螢幕列的升降鈕、搖桿改送空拍機）：auto＝舞台自己結束的（回到角色、不能探索了、換圖），頁面把沉浸鈕也放開。
+  const emit = (on, auto = false) => { try { globalThis.document?.dispatchEvent(new CustomEvent('odin-drone', { detail: { on, auto } })); } catch { /* no DOM */ } };
+  // 貼邊字卡「已到城鎮邊界」1.5 秒（PLAN §3.2 改動 7，參考 DJI 上限提示）。
+  function notice() {
+    const canvas = Renderer.canvas;
+    if (!canvas?.parentNode) return;
+    if (!note) { note = document.createElement('div'); note.className = 'odin-drone-notice'; note.setAttribute('role', 'status'); note.textContent = '已到城鎮邊界'; }
+    if (note.parentNode !== canvas.parentNode) canvas.after(note);
+    note.hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { note.hidden = true; }, DRONE.noticeMs);
+  }
+  function droneStart(tick) {
+    const t = Camera.target?.position ?? Session.Entity?.position;
+    if (!t) return false;
+    before = { angle: [...Camera.angle], angleFinal: [...Camera.angleFinal], zoom: Camera.zoom, zoomFinal: Camera.zoomFinal, fov: Renderer.vFov };
+    const dist = Math.max(1, (Camera.zoom - Camera.altitudeFrom) / 2), f = forward(Camera.angle[1], Camera.angle[0]);
+    drone.start([t[0] - f[0] * dist, t[1] - f[1] * dist, t[2] - f[2] * dist], Camera.angle[1], Camera.angle[0], tick);
+    landed = false; fadeOff(); emit(true);
+    return true;
+  }
+  function droneEnd(auto) {
+    if (!drone.on()) return;
+    drone.stop(); wanted = false; landed = auto; fadeBack();
+    if (note) { note.hidden = true; clearTimeout(noteTimer); }
+    if (before) { Camera.angle.set?.(before.angle) ?? Object.assign(Camera.angle, before.angle); Camera.angleFinal.set?.(before.angleFinal) ?? Object.assign(Camera.angleFinal, before.angleFinal); Camera.zoom = before.zoom; Camera.zoomFinal = before.zoomFinal; project(before.fov); before = null; }
+    if (Session.Entity) Camera.setTarget(Session.Entity);
+    emit(false, auto);
+  }
   const tops = (x, y) => { if (!top || x < 0 || y < 0 || x >= topW) return 0; const v = top[y * topW + x]; return v > -1e8 ? Math.max(0, v - safe(() => Altitude.getCellHeight(x, y), 0)) : 0; };
   const safe = (fn, fallback) => { try { const v = fn(); return Number.isFinite(v) ? v : fallback; } catch { return fallback; } };
   director = createHuntDirector({
@@ -136,9 +218,21 @@ export function installHunt({ lens, panel }) {
     return { cx: (x0 + (x1 - x0) * px) * p.width, cy: (y0 + (y1 - y0) * py) * p.height, scaleH: Math.max(1, (y1 - y0) * p.height) };
   }
   // Legacy 每幀的繪製（地圖載入時註冊的就是這個屬性，MapRenderer.js:253、:647）：先讓導演寫這一幀的相機，需要時先畫子畫面，再畫主畫面。
+  // 空拍機的一幀：不能探索了（掛機、另一裝置）就結束、鏡頭回人物（PLAN §5.2 結束條件 5）；否則碰撞解算後的眼睛寫進 Legacy Camera，
+  // 鏡片 45°、遠裁面跟著高度上限放大（PLAN §3.3；只改投影的遠裁面兩格）。
+  function droneFrame(tick) {
+    if (!exploring()) { droneEnd(true); return false; }
+    const out = drone.frame(tick);
+    if (!out) return false;
+    write(out.view); project(out.view.fov); farClip(Camera.projection, DRONE.near, out.far);
+    if (out.notice) notice();
+    return true;
+  }
   MapRenderer.onRender = function huntRender(tick, gl) {
-    const show = director.on() ? director.frame(tick) : null;
-    if (show) {
+    const flown = drone.on() && droneFrame(tick);
+    const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
+    if (flown) { pacer.idle(tick); if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
+    else if (show) {
       if (show.pip || show.comic) { if (lastTick) pacer.sample(tick - lastTick, tick); } else pacer.idle(tick);
       if (show.pip && pacer.due()) { const a = place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height], a); }
       if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }
@@ -151,16 +245,27 @@ export function installHunt({ lens, panel }) {
     return legacy(tick, gl);
   };
   return {
-    on: () => director.on(),
+    on: () => wanted,
+    flying: () => drone.on(),
+    landed: () => { const was = landed; landed = false; return was; },
+    // 沉浸鈕（PLAN §5.2）：城鎮＋可探索 → 空拍機；否則 → 狩獵導演（現狀）。關：兩者都結束。
     set(on, tick = Renderer.tick) {
-      if (Boolean(on) === director.on()) return;
+      if (Boolean(on) === wanted) return;
+      wanted = Boolean(on);
+      if (on && exploring() && droneStart(tick)) return;
+      if (!on && drone.on()) { droneEnd(false); return; }
       director.set(on, tick); cinema.set(Boolean(on));
       if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
-    map: (tick, teleport) => director.map(tick, teleport),
+    // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
+    pad: () => (drone.on() ? { stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => droneEnd(true) } : null),
+    // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
+    look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
+    zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },
+    map(tick, teleport) { droneEnd(true); director.map(tick, teleport); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）
     event: (event, tick) => director.event(event, tick),
     hold: tick => director.hold(tick),
     frame: tick => cinema.frame(tick), // 每幀畫完之後：鏡片與景深（焦點在誰由導演逐鏡給，含 dir）
-    diagnostics: () => ({ immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
+    diagnostics: () => ({ drone: { ...drone.diagnostics(), ready: Boolean(col), topMax: col?.topMax ?? null, animated: anims.length, box: col?.box ?? null, gMax: col?.gMax ?? null, W: col?.W ?? null, H: col?.H ?? null, worker: Boolean(worker), ...jobStats }, immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
   };
 }

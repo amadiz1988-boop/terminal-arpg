@@ -34,6 +34,11 @@ export const TAP_MS = 300, TAP_SLOP = 10;
 export const FOLD_KEY = 'ghost-island.odin-fs-fold.v1';
 const FOLDABLE = new Set(['eye', 'immersive', 'rec', 'photo', 'wide', 'tall']);
 const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手機轉成直向' };
+const DRONE_BUTTONS = [ // [name, label, icon]：空拍機的三顆鈕（PLAN §5.1 新鈕）
+  ['home', '回到角色', '<circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>'],
+  ['up', '上升', '<path d="m6 15 6-6 6 6"/>'],
+  ['down', '下降', '<path d="m6 9 6 6 6-6"/>'],
+];
 const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to right, close last (the top-right corner); 12/06 錄影／拍照 in portrait too
   ['eye', 'portrait landscape', '隱藏介面', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="odin-fs-shut" d="M4 4l16 16"/>'],
@@ -52,7 +57,9 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
 // left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only).
 // immersive(on): 沉浸模式's switch (the stage's director); left() ends it as well.
 // sound(): for one clip, a copy of what the player hears ({ stream, close }, app.js pageAudioCopy) or null; 12/06 user: the clip had no sound.
-export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, immersive = () => {}, sound = () => null }) {
+// drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { lift(v), home() }，否則 null。開著時畫面右下出現 上升／下降（長按）
+// 與 回到角色 三顆鈕；回到角色＝放開沉浸鈕。舞台自己結束空拍機（odin-drone 事件 auto：不能探索了、換圖、Esc）時沉浸鈕也放開。Legacy 沒有空拍機，無原廠對應。
+export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, immersive = () => {}, sound = () => null, drone = () => null }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   const touch = view.matchMedia('(pointer: coarse)'), wide = view.matchMedia('(orientation: landscape)');
   const bar = doc.createElement('div');
@@ -60,6 +67,11 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   bar.innerHTML = BUTTONS.map(([name, modes, label, icon]) => `<button type="button" class="odin-fs-${name} ro-ui-primitive" data-modes="${modes}" aria-label="${label}" title="${label}" hidden><i>${svg(icon)}</i></button>`).join('');
   win.append(bar); // ro-ui-primitive: out of the generic window button skin (game-glass.css:147, as hunt-settings.js:14); the look is the top bar's glass disc
   const button = name => bar.querySelector(`.odin-fs-${name}`);
+  const pad = doc.createElement('div');
+  pad.className = 'odin-drone-pad'; pad.hidden = true;
+  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i>${name === 'home' ? `<span>${label}</span>` : ''}</button>`).join('');
+  win.append(pad);
+  const flying = () => { try { return drone() ?? null; } catch { return null; } };
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
   let directed = false; // 沉浸模式 is on
   const store = view.localStorage;
@@ -78,6 +90,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     for (const node of bar.children) node.hidden = !node.dataset.modes.split(' ').includes(mode) || (node === button('rec') && !recordable());
     button('rec').classList.toggle('is-recording', recorder !== null);
     button('immersive').setAttribute('aria-pressed', String(directed));
+    pad.hidden = !(directed && (mode === 'portrait' || mode === 'landscape') && flying());
     bar.classList.toggle('is-folded', folded);
     for (const node of bar.children) if (FOLDABLE.has(node.className.match(/odin-fs-(\w+)/)?.[1])) node.inert = folded;
     button('fold').setAttribute('aria-expanded', String(!folded));
@@ -255,6 +268,20 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   }
   const actions = { immersive: direct, full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo,
     fold: () => { folded = !folded; try { store?.setItem(FOLD_KEY, folded ? '1' : '0'); } catch { /* not kept */ } paint(); }, rec: record, eye: () => hide(!bare) };
+  // 空拍機的升降：按著才動，放開（或手指滑走、被取消）歸零。
+  let lifting = null;
+  const liftEnd = event => { if (lifting === null || (event && event.pointerId !== lifting)) return; lifting = null; flying()?.lift(0); };
+  for (const [name, v] of [['up', 1], ['down', -1]]) {
+    const node = pad.querySelector(`.odin-drone-${name}`);
+    node.addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation(); lifting = event.pointerId; node.setPointerCapture?.(event.pointerId); flying()?.lift(v); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(type, liftEnd);
+  }
+  pad.querySelector('.odin-drone-home').addEventListener('click', () => { if (directed) direct(); });
+  function droneChanged(event) {
+    if (!event.detail?.on) liftEnd();
+    if (event.detail?.auto && directed) direct(); else paint();
+  }
+  doc.addEventListener('odin-drone', droneChanged);
   bar.addEventListener('click', event => { const name = event.target.closest?.('button')?.className.match(/odin-fs-(\w+)/)?.[1]; if (name) actions[name](); });
 
   win.addEventListener('pointerdown', down); win.addEventListener('pointermove', moved);
@@ -273,7 +300,8 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
       doc.removeEventListener('fullscreenchange', screenChanged); doc.removeEventListener('webkitfullscreenchange', screenChanged);
       win.removeEventListener('pointerdown', down); win.removeEventListener('pointermove', moved);
       for (const type of ['pointerup', 'pointercancel']) win.removeEventListener(type, up);
-      set('off'); showHint(null); showSheet(null); bar.remove();
+      doc.removeEventListener('odin-drone', droneChanged);
+      set('off'); showHint(null); showSheet(null); bar.remove(); pad.remove();
     },
   };
 }
