@@ -98,7 +98,7 @@ function fade(to, done) {
 // web-perf-bisect r5 (中控 12/09, upstream Renderer/MapRenderer.js:630-650: the first frames, with their set-up costs, are drawn before anyone can see
 // them): a reveal stays black till the stage says what comes in with the map is in (`settled`, the decoded TW NPCs let in) and two frames in a row
 // came under HOLD.smooth ms (the first draws' spike is over), HOLD.frames frames at least, HOLD.max at most. `held`: the last hold's ms (measured).
-const HOLD = { frames: 3, smooth: 50, max: 1500 };
+const HOLD = { frames: 3, smooth: 50, max: 2500 }; // max: 21 decoded TW NPCs at 2 a frame are ~11 frames of 150-190 ms at 4x CPU (runs/r5): all in before it lifts (中控 12/09)
 function hold(done) {
   const t0 = performance.now(), run = { cancelled: false };
   let n = 0, last = t0, calm = 0;

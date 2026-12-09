@@ -133,7 +133,7 @@ const hardCut = async page => {
 void test('R20 沉浸模式同圖瞬移：硬切不淡黑、只用一次、蓋掉進行中的淡黑、揭露不受影響', () => run(SHELL, hardCut));
 
 // web-perf-bisect r5（中控 12/09，原廠 MapRenderer.js:630-650「先畫幾幀再收」）：舞台設了 settled 時，剛進圖的揭露停在全黑，
-// 直到 settled() 為真、至少 3 幀、連續 2 幀間隔 <50 ms（第一批畫面的尖峰過了），最多 1.5 秒；held 記這次停了幾毫秒。沒設 settled 照舊當場淡出（上面 hardCut）。
+// 直到 settled() 為真、至少 3 幀、連續 2 幀間隔 <50 ms（第一批畫面的尖峰過了），最多 2.5 秒；held 記這次停了幾毫秒。沒設 settled 照舊當場淡出（上面 hardCut）。
 const held = async page => {
   const k = await page.evaluate(() => { window.ok = false; window.B.settled = () => window.ok; window.B.reveal = true; let n = 0; window.B.remove(() => n++); return n; });
   assert.equal(k, 1, '揭露：當場回呼（Legacy 才會開始畫）');
@@ -151,21 +151,21 @@ const held = async page => {
   await tick(page, 600);
   assert.equal(await veil(page), null, '淡出完拆掉');
   await page.evaluate(() => { window.ok = false; window.B.reveal = true; window.B.remove(() => {}); });
-  await tick(page, 1400);
-  near(await veil(page), 1, '1.4 秒仍全黑', 0.02);
+  await tick(page, 2400);
+  near(await veil(page), 1, '2.4 秒仍全黑', 0.02);
   await tick(page, 400);
   const capped = await veil(page);
-  assert.ok(capped && capped.op < 0.9, `最多 1.5 秒就收 ${JSON.stringify(capped)}`);
+  assert.ok(capped && capped.op < 0.9, `最多 2.5 秒就收 ${JSON.stringify(capped)}`);
   const cap = await page.evaluate(() => window.B.held);
-  assert.ok(cap >= 1500 && cap < 1540, `上限 held ${cap}`);
+  assert.ok(cap >= 2500 && cap < 2540, `上限 held ${cap}`);
   await page.evaluate(() => { window.ok = true; window.B.held = 0; window.B.reveal = true; window.B.remove(() => {}); });
-  await tick(page, 33);
+  await tick(page, 32); // 16 ms 一格：32 ms 內最多 2 幀
   assert.equal(await page.evaluate(() => window.B.held), 0, '一開始就 settled 也至少 3 幀才收');
   await page.evaluate(() => { window.ok = false; window.B.reveal = true; window.B.remove(() => {}); window.B.cancel(); });
   await tick(page, 2000);
   assert.equal(await veil(page), null, '停黑中關眼／換圖：遮罩拆掉、不再回來');
 };
-void test('r5 抵達遮罩：剛進圖停黑到 settled＋畫順（至少 3 幀、連 2 幀 <50ms），最多 1.5 秒', () => run(SHELL, held));
+void test('r5 抵達遮罩：剛進圖停黑到 settled＋畫順（至少 3 幀、連 2 幀 <50ms），最多 2.5 秒', () => run(SHELL, held));
 
 // 變異：每個改壞外殼一處，對應的判定必須紅。
 const BAD = {
@@ -175,7 +175,8 @@ const BAD = {
   holdCalmNotReset: [mutate('calm = now - last < HOLD.smooth ? calm + 1 : 0;', 'calm++;'), held],
   holdNoFrames: [mutate('(n >= HOLD.frames && calm', '(calm'), held],
   holdNoCap: [mutate('now - t0 >= HOLD.max || ', ''), held],
-  holdCap2s: [mutate('max: 1500 }', 'max: 2000 }'), held],
+  holdCap3s: [mutate('max: 2500 }', 'max: 3000 }'), held],
+  holdCap2s: [mutate('max: 2500 }', 'max: 2000 }'), held],
   holdNotRecorded: [mutate('own.held = now - t0; done();', 'done();'), held],
   holdCancelIgnored: [mutate('    if (run.cancelled) return;\n    const now = performance.now();', '    const now = performance.now();'), held],
   instant: [mutate("typeof requestAnimationFrame !== 'function' ||", 'true ||'), timeline],
@@ -413,7 +414,7 @@ const immersiveTeleport = async server => {
   } finally { await ctx.close(); }
 };
 // web-perf-bisect r5：舞台把 Background.settled 接到 TW 閘門（沒有已解碼的 TW NPC 待放＝settled）：換圖揭露先停黑至少 3 幀，
-// 沒有待放的就不拖到 1.5 秒上限，約 1 秒內黑幕拆掉。
+// 沒有待放的就不拖到 2.5 秒上限，約 1 秒內黑幕拆掉。
 const arrivalVeil = async server => {
   const { page, ctx, errors } = await openEye(server, server.source);
   try {
@@ -426,7 +427,7 @@ const arrivalVeil = async server => {
     const from = seen.findIndex(s => s.veil !== null);
     assert.ok(from >= 0 && seen.slice(from, from + 3).every(s => s.veil >= 0.99), `揭露從全黑開始、停黑至少 3 幀（第一批畫面先畫）：${brief}`);
     const gone = seen.slice(from).find(s => s.veil === null);
-    assert.ok(gone && gone.rblShown && gone.t <= seen[from].t + 1000, `沒有待放的 TW NPC：不拖到 1.5 秒上限，1 秒內黑幕拆掉、Legacy 畫面在：${brief}`);
+    assert.ok(gone && gone.rblShown && gone.t <= seen[from].t + 1000, `沒有待放的 TW NPC：不拖到 2.5 秒上限，1 秒內黑幕拆掉、Legacy 畫面在：${brief}`);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 };
