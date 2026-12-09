@@ -13,6 +13,7 @@ const LANES = 2; // files fetched at a time, never more: measured, more than two
 // loads a map (busy()) no file is started; one under way finishes. The browser's HTTP/1.1 limit is 6 connections a host and the page's push stream
 // holds one: two lanes leave Legacy at least three.
 const YIELD_MS = 200;
+const LOBBY_PARTS = new Set(['lobby', 'npc', 'service']); // the logo's run only (web-perf-bisect); 'map' and 'bake' are the map's own
 const LIST_SCHEMA = 'odin-rbl-prefetch/2'; // the first-frame part only (scripts/generate-odin-rbl-prefetch.mjs); an older list is not read
 
 // What the lobby shows as a player who has chosen no guardian enters: the registry's default showcase, by the very call the stage makes
@@ -80,8 +81,8 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 // loaded(): settles once the document's own files are in (window load): the page's start is never made to share the line with this.
 // busy(): Legacy is loading a map (its requests are under way): no file is started meanwhile.
 // cached(url): G8L-211 asset-cache: the file is already in the page's own store (asset-sw.js, asked through asset-cache.mjs roAssetCached): skipped, no request and no revalidation (also no HEAD).
-// R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it at most this long, then goes as before.
-export const HOLD_CAP_MS = 15_000;
+// R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it. web-perf-bisect r2 (使用者 12/09): no time cap on the
+// logo any more; it waits for this list and goes only when nothing has moved for a while (idle-splash.js STALL).
 export function createOpeningPreload({ busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
@@ -104,10 +105,10 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
     mine.total -= item.bytes - got; // what did not come is no longer owed: the share moves up, never down
   }
   const pause = () => new Promise(resolve => setTimeout(resolve, YIELD_MS));
-  async function start(map, urgent = false) {
+  async function start(map, urgent = false, logo = false) {
     run?.abort();
     wanted = running = map;
-    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && !urgent; // R7: an urgent run (eye, trip) is the map only; the rest waits for an idle run
+    const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && logo; // R7: an urgent run (eye, trip) is the map only. web-perf-bisect (R34 rollback): the lobby part (lobby, World Tree NPCs, films) is the logo's run only; an idle run is the map only too (on a phone line the logo's run had not started when the player reached the World Tree, and the idle run there downloaded all 290 NPCs while the player walked). What did not come loads when it is used (Legacy's own)
     if (urgent) rush = mine;
     try {
       await loaded();
@@ -122,7 +123,12 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
       mine.sized = true;
       let next = 0;
       await Promise.all(Array.from({ length: LANES }, async () => {
-        while (next < fits.length && !signal.aborted) { if (busy()) await pause(); else await pull(fits[next++], mine, signal); }
+        while (next < fits.length && !signal.aborted) {
+          if (busy()) { await pause(); continue; }
+          const item = fits[next++];
+          // r2: the logo let the player in (stalled line): the lobby part is not fetched behind the play either; the map part goes on
+          if (withLobby && LOBBY_PARTS.has(item.part) && !now()) mine.total -= item.bytes; else await pull(item, mine, signal);
+        }
       }));
       if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true; // a run with no lobby (not logged in yet) leaves it for the next
     } finally { mine.sized = true; mine.done = true; }
@@ -132,7 +138,7 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   function map(name = null, urgent = false) {
     if (saveData()) return;
     if (name === running) { wanted = name; return; } // R7: also calls off an idle run asked for meanwhile (a trip's last push from the old map)
-    if (urgent || now()) { void start(name, urgent); return; }
+    if (urgent || now()) { void start(name, urgent, !urgent); return; } // !urgent: started while the logo plays (now)
     if (name === wanted) return; // already waiting for its idle moment
     wanted = name;
     idle(() => { if (wanted === name && running !== name && rush?.done !== false) void start(name); }); // R7: never over an urgent run under way
@@ -140,7 +146,7 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   return {
     map,
     // { loaded, total, sized, done } of the latest run, bytes read from the response streams; sized false until the list and its sizes are known.
-    progress: () => (saveData() ? null : held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),
+    progress: () => (saveData() ? null : held() ? { ...state, done: false } : state),
     yieldTo(fn) { busy = fn; }, // the page's Legacy stage, once it exists (app.js)
     hold(fn) { held = fn; }, // R1c: true while the remembered eye's map is still being built (app.js primeOdinMapEarly)
   };
