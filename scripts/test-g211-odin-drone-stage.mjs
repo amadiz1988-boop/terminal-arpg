@@ -148,7 +148,7 @@ const noCommands = async page => {
   await finger(page, ...UPPER, [[40, 0], [80, 10]], 200); // a drag
   for (const [code, want] of [['KeyW', [0, -1]], ['KeyD', [1, 0]]]) {
     await page.keyboard.down(code); await page.clock.runFor(200);
-    assert.deepEqual((await page.evaluate(() => window.pads.filter(p => p[0] === 'stick').at(-1))).slice(1), want, `${code} drives the drone`);
+    assert.deepEqual((await page.evaluate(() => window.pads.filter(p => p[0] === 'stick').at(-1))).slice(1), want, code + ' drives the drone');
     await page.keyboard.up(code); await page.clock.runFor(200);
   }
   await page.keyboard.down('Space'); await page.clock.runFor(100); await page.keyboard.up('Space');
@@ -212,7 +212,7 @@ const MUTANTS = [
   ['點地在空拍機時照樣走', EXPLORE, '    if (pad()) return; // 空拍機：點地不叫人物走\n', '', 'noCommands'],
   ['WASD 在空拍機時照樣走', EXPLORE, 'if (pointer === null && !fly(p)) steer(keysDir(keys, camera()));', 'if (pointer === null) steer(keysDir(keys, camera()));', 'noCommands'],
   ['Space 不升', EXPLORE, "if (p && Object.hasOwn(DRONE_KEYS, event.code)) {", 'if (false) {', 'noCommands'],
-  ['結束不還原角度', HUNT, 'Camera.angle.set?.(before.angle) ?? Object.assign(Camera.angle, before.angle); ', '', 'restores'],
+  ['結束不還原角度', HUNT, 'Camera.angle.set(before.angle); ', '', 'restores'],
   ['結束不還原 zoom', HUNT, 'Camera.zoom = before.zoom; ', '', 'restores'],
   ['結束不還原鏡片', HUNT, 'project(before.fov); before = null;', 'before = null;', 'restores'],
   ['結束不還原 OccluderFade', HUNT, 'drone.stop(); wanted = false; landed = auto; fadeBack();', 'drone.stop(); wanted = false; landed = auto;', 'restores'],

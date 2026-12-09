@@ -9,7 +9,7 @@ import { DRONE_RULES } from './lib/odin-drone-rules.mjs';
 const SOURCE = readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard/odin-drone.mjs'), 'utf8').replaceAll('\r\n', '\n');
 const url = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
 async function verdict(mod) {
-  for (const [name, rule] of DRONE_RULES) { try { await rule(mod); } catch (error) { return `${name}${error instanceof assert.AssertionError ? '' : ` (threw ${error?.name})`}`; } }
+  for (const [name, rule] of DRONE_RULES) { try { await rule(mod); } catch (error) { return String(name) + (error instanceof assert.AssertionError ? '' : ` (threw ${String(error?.name)})`); } }
   return null;
 }
 
