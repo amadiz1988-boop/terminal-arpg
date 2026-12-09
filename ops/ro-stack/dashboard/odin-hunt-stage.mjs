@@ -119,9 +119,25 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     landed = false; fadeOff(); emit(true);
     return true;
   }
+  // 霧（PLAN §3.3 風險條）：Legacy 的霧距離從眼睛算（地面／模型／精靈著色器都讀 MapRenderer.fog.near／far，例 AnimatedModels.js:846-847），畫面增強的
+  // 霧天每幀改寫它（odin-gfx.mjs applyFog）；飛高了地面全在霧裡。空拍機期間讀到的起訖距離加上離地高度（寫入照存，誰寫都不擋），結束時還原成原本的值。
+  let fogRaw = null, fogLift = 0;
+  function fogUp(lift) {
+    const f = MapRenderer.fog;
+    if (!fogRaw) {
+      fogRaw = { near: f.near, far: f.far };
+      for (const k of ['near', 'far']) Object.defineProperty(f, k, { configurable: true, enumerable: true, get: () => fogRaw[k] + fogLift, set: v => { fogRaw[k] = v; } });
+    }
+    fogLift = lift;
+  }
+  function fogDown() {
+    if (!fogRaw) return;
+    for (const k of ['near', 'far']) Object.defineProperty(MapRenderer.fog, k, { configurable: true, enumerable: true, writable: true, value: fogRaw[k] });
+    fogRaw = null; fogLift = 0;
+  }
   function droneEnd(auto) {
     if (!drone.on()) return;
-    drone.stop(); wanted = false; landed = auto; fadeBack();
+    drone.stop(); wanted = false; landed = auto; fadeBack(); fogDown();
     if (note) { note.hidden = true; clearTimeout(noteTimer); }
     if (before) { Camera.angle.set?.(before.angle) ?? Object.assign(Camera.angle, before.angle); Camera.angleFinal.set?.(before.angleFinal) ?? Object.assign(Camera.angleFinal, before.angleFinal); Camera.zoom = before.zoom; Camera.zoomFinal = before.zoomFinal; project(before.fov); before = null; }
     if (Session.Entity) Camera.setTarget(Session.Entity);
@@ -225,6 +241,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     const out = drone.frame(tick);
     if (!out) return false;
     write(out.view); project(out.view.fov); farClip(Camera.projection, DRONE.near, out.far);
+    const [x, y, h] = out.view.eye; fogUp(Math.max(0, h - safe(() => Altitude.getCellHeight(x, y), 0)));
     if (out.notice) notice();
     return true;
   }
