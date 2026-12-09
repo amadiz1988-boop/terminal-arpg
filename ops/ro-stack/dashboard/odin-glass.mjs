@@ -117,7 +117,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   let last = 0, windowFrom = 0, intervals = [], forced = { ms: null, weather: null, wet: null }, frames = 0, drawn = 0, deferred = null;
   function refresh(t) {
     const m = String(map() ?? '').replace(/\.(gat|rsw)$/i, '');
-    if (m !== mapName) { mapName = m; settle = t + GLASS.settleMs; envAt = -Infinity; windowFrom = 0; intervals = []; }
+    if (m !== mapName) { mapName = m; envAt = -Infinity; } // 降級的 3 秒從重新登記（新圖第一次畫）起算，見 PostProcess.render
     if (t - envAt < GLASS.envMs) return;
     envAt = t;
     const ms = forced.ms ?? clock();
