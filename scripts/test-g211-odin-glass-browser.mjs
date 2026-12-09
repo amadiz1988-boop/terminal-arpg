@@ -163,7 +163,7 @@ const MUTANTS = {
   ghostOff: ['glsl', 'add += g * uGhost * 0.22 * edge; }', '}'],
   ghostNotSent: ['glass', "['uGhost', p.ghost]", "['uGhost', 0]"],
   flareNotSent: ['glass', "['uFlare', p.flare]", "['uFlare', 0]"],
-  dryNightRuns: ['glass', "out.on = rain > 0.005 || w > 0.005 || fog > 0.02 || flare > 0.02 || out.dirt > 0.005 || out.sheen > 0.02;", 'out.on = true;'],
+  dryNightRuns: ['glass', "out.on = rain > 0.005 || w > 0.005 || fog > 0.02 || out.sheen > 0.02;", 'out.on = true;'],
 };
 void test('odin-glass G1＋G2：每個變異都讓某一條變紅', { timeout: 900000 }, async t => {
   for (const [name, [file, from, to]] of Object.entries(MUTANTS)) {
