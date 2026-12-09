@@ -111,6 +111,18 @@
   background: transparent !important;
   pointer-events: none;
 }
+/* 狩獵沉浸正式版的漫畫分格（第 2 包，odin-hunt-stage.mjs 的 canvas.odin-hunt-comic／.odin-hunt-comic-frame，DESIGN-B §5.6.7）：每個小格一張
+   全畫面的畫布，由 clip-path 裁成那一格；格框是另一張疊層（米白間距、深色格緣）。同上不吃煙燻玻璃；沒有文字、狀聲字、光效（§5.6.5 規則 6）。 */
+#game .combat-window > .odin-hunt-comic,
+#game .combat-window > .odin-hunt-comic-frame {
+  position: absolute;
+  z-index: 2;
+  background: transparent !important;
+  pointer-events: none;
+}
+#game .combat-window > .odin-hunt-comic-frame {
+  z-index: 3;
+}
 #log .odin-eye-taken {
   color: transparent;
   text-shadow: none;

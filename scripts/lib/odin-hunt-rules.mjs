@@ -22,7 +22,7 @@ export function world(mod, o = {}) {
   w.ground = o.ground ?? (() => 0); w.walkable = o.walkable ?? (() => true);
   w.director = mod.createHuntDirector({ hero: () => w.hero, entity: id => w.mobs.get(id) ?? null, selfId: () => 1, mobs: () => [...w.mobs].map(([id, m]) => ({ id, position: m.position })),
     ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor,
-    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on) => w.hidden.set(id, on) });
+    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on) => w.hidden.set(id, on), blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y) }); // 第 2 包：分格格數上限、地物頂高
   w.mob = (id, x, y, job = 1002) => { w.mobs.set(id, { position: [x, y, w.ground(x, y)], job }); };
   w.event = e => w.director.event(e, w.tick);
   w.hit = (s, t, ty = 0) => w.event({ e: 'act', s, t, ty });
@@ -32,7 +32,7 @@ export function world(mod, o = {}) {
     for (const end = w.tick + ms; w.tick < end;) {
       w.tick += 16; each?.(w.tick);
       const out = w.director.frame(w.tick), d = w.director.diagnostics(w.tick);
-      w.frames.push({ at: w.tick, out: out && { main: { eye: [...out.main.eye], aim: [...out.main.aim], fov: out.main.fov }, pip: out.pip, cut: out.cut }, d, optics: { ...w.director.optics() }, hero: [...w.hero.position], ground: out ? w.ground(out.main.eye[0], out.main.eye[1]) : 0 });
+      w.frames.push({ at: w.tick, out: out && { main: { eye: [...out.main.eye], aim: [...out.main.aim], fov: out.main.fov }, pip: out.pip, cut: out.cut, comic: out.comic }, d, optics: { ...w.director.optics() }, hero: [...w.hero.position], ground: out ? w.ground(out.main.eye[0], out.main.eye[1]) : 0 });
     }
   };
   return w;
@@ -97,7 +97,7 @@ export function assertMotion(frames, label) {
 // ---- 規則表：[名稱, rule(mod)]。mod＝{ ...odin-hunt-director.mjs 的匯出 }（或它的變異體）。每條都從公開入口（createHuntDirector、匯出的純函式）驗。
 const near = (a, b, eps, label) => assert.ok(Math.abs(a - b) <= eps, `${label}: ${a} 不是 ${b}（±${eps}）`);
 const shotsOf = frames => { const list = []; let prev = null; for (const f of frames) { if (f.d.shot !== prev) list.push({ at: f.at, shot: f.d.shot }); prev = f.d.shot; } return list; };
-function melee(mod, ms, o) { const w = world(mod, o); w.director.set(true, w.tick); w.run(ms, hunt(w, o)); return w; }
+export function melee(mod, ms, o) { const w = world(mod, o); w.director.set(true, w.tick); w.run(ms, hunt(w, o)); return w; }
 // 主角在畫面上的高度比例（針孔投影；主角約 1.6 格高）。
 const heroSize = (view, hero) => { const d = Math.hypot(...view.eye.map((x, k) => x - (hero[k] + (k === 2 ? 0.8 : 0)))); return 1.6 / (2 * d * Math.tan((view.fov / 2) * DEG)); };
 
@@ -130,7 +130,8 @@ export const RULES = [
     for (const f of w.frames) if (f.out) assert.ok(f.out.main.eye[2] >= f.ground + 0.24, `鏡頭鑽地：${f.d.shot} 離地 ${(f.out.main.eye[2] - f.ground).toFixed(2)}`);
   }],
   ['防暈：小地圖（環繞半徑 34 格，照巡航速度繞每秒要轉 31°）——轉向壓在每秒 24° 以內，貼著轉最長 4 秒就放慢一段', mod => {
-    const w = melee(mod, 420000, { size: [170, 170], hero: [85, 85] }), worst = assertMotion(w.frames, '小地圖');
+    // 第 2 包：分格與弧變多、離場的時間點移動，420 秒內的 4 段都沒有貼著轉超過 4 秒的機會（不冷卻的變異只到 3984 ms）；拉長到 600 秒（6 段），不降門檻
+    const w = melee(mod, 600000, { size: [170, 170], hero: [85, 85] }), worst = assertMotion(w.frames, '小地圖');
     assert.ok(w.frames.at(-1).d.departures >= 4 && worst.turnMax >= 2500, `前提：有離場、而且真的貼著轉向上限飛過（最長 ${worst.turnMax} ms）`);
   }],
   ['防暈：地形比排航線時高（環繞時離地只剩 10 格，速度一路被上限壓著）——貼著速度上限最長 4 秒就放慢一段', mod => {
@@ -140,7 +141,7 @@ export const RULES = [
   }],
   ['高空不露地圖外（審查擋合併 1）：主角靠北邊或靠南邊——離場中比主角高 12 格以上的每一幀，畫面四角都落在地圖內縮 20 格以內（轉向限速追不上的不超過 1%）', mod => {
    for (const o of [{ smooth: true, hero: [214, 300] }, { killMs: 2600, hero: [300, 90] }]) {
-    const w = melee(mod, 300000, o); let high = 0, out = 0;
+    const w = melee(mod, 360000, o); let high = 0, out = 0; // 第 2 包：巡迴弧變多、離場的時間點跟著移，300 秒內高空幀 1965＜2000；拉長模擬，不降門檻
     for (const f of w.frames) {
       if (!f.out || !f.d.departing || f.d.swapped || f.out.main.eye[2] - f.hero[2] < 12) continue; high++;
       const v = f.out.main, [yaw, pitch] = bearing(v), cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG), cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG), k = Math.tan((v.fov / 2) * DEG);
@@ -158,7 +159,7 @@ export const RULES = [
     for (const list of runs) { const s = [...list].sort((a, b) => a - b), mid = s[s.length >> 1]; assert.ok(mid >= 10, `回程速度中位數每秒 ${mid.toFixed(1)} 格：不是穿梭`); assert.ok(s.at(-1) <= SPEC.speedMax + 0.3, `回程最快每秒 ${s.at(-1).toFixed(1)} 格 > 24`); assert.ok(list.length * 0.016 >= 1.5, '回程至少 1.5 秒'); }
     const back = w.frames.filter(f => f.out && f.d.departing && !f.d.swapped && (f.d.seg === 'X8' || f.d.seg === 'LAND')), safe = back.filter(f => { const at = mod.project(f.out.main, [f.hero[0], f.hero[1], f.hero[2] + 0.8], w.aspect); return Math.abs(at.sx) <= 0.8 && at.sy <= 0.5 && at.sy >= -0.62; });
     assert.ok(back.length > 500 && safe.length / back.length >= 0.95, `回程與落點主角在安全框內只有 ${(safe.length / back.length * 100).toFixed(0)}%（審查擋合併 3：≥ 95%）`);
-    const far = melee(mod, 200000, { smooth: true, march: true, size: [2400, 400] }), home = far.frames.filter(f => f.out && f.d.departing && !f.d.swapped && (f.d.seg === 'X8' || f.d.seg === 'LAND')); // 主角一路往東打：一段離場他走出 25 格以上
+    const far = melee(mod, 200000, { smooth: true, march: true, size: [2400, 400], killMs: 1300 }), home = far.frames.filter(f => f.out && f.d.departing && !f.d.swapped && (f.d.seg === 'X8' || f.d.seg === 'LAND')); // 主角一路往東打：一段離場他走出 25 格以上（第 2 包：原本 3.9 秒一隻時一段離場只走 11～13 格、量不出注視點有沒有跟；改 1.3 秒一隻，走 30 格）
     const kept = home.filter(f => { const at = mod.project(f.out.main, [f.hero[0], f.hero[1], f.hero[2] + 0.8], far.aspect); return Math.abs(at.sx) <= 0.8 && at.sy <= 0.5 && at.sy >= -0.62; });
     assert.ok(far.frames.at(-1).hero[0] > 280 && home.length > 300, `前提：主角走遠了（x＝${far.frames.at(-1).hero[0].toFixed(0)}）、有回程（${home.length} 幀）`);
     assert.ok(kept.length / home.length >= 0.95, `主角走遠時，回程看著的是他原本站的地方：在安全框內只有 ${(kept.length / home.length * 100).toFixed(0)}%`);
@@ -368,7 +369,8 @@ export const RULES = [
   }],
   ['降級：子畫面畫不動、減少動態、室內 → 不離場；減少動態沒有 POV、弧不轉', mod => {
     for (const key of ['pip', 'reduced', 'indoor']) { const w = world(mod); w[key] = key !== 'pip'; w.director.set(true, w.tick); w.run(120000, hunt(w, { killMs: 9000 })); assert.equal(w.frames.at(-1).d.departures, 0, key);
-      if (key === 'reduced') { assert.equal(w.frames.at(-1).d.shots.N6 ?? 0, 0); const i = w.frames.findIndex(f => f.d.shot === 'N2b'); if (i >= 0 && w.frames[i + 60].d.shot === 'N2b') near(w.frames[i + 5].out.main.eye[0], w.frames[i + 60].out.main.eye[0], 0.01, '減少動態：弧不轉'); } }
+      // 第 2 包：弧的圓心是主角（r2），主角瞬到時機位跟著平移；「弧不轉」量相對主角的位置
+      if (key === 'reduced') { assert.equal(w.frames.at(-1).d.shots.N6 ?? 0, 0); const i = w.frames.findIndex(f => f.d.shot === 'N2b'); if (i >= 0 && w.frames[i + 60].d.shot === 'N2b') near(w.frames[i + 5].out.main.eye[0] - w.frames[i + 5].hero[0], w.frames[i + 60].out.main.eye[0] - w.frames[i + 60].hero[0], 0.01, '減少動態：弧不轉'); } }
   }],
   ['看得見才算入框：地物擋住鏡頭與主體（原廠遮擋查詢）→ 換到別台，被擋的那台 6 秒內不回去', mod => {
     const w = world(mod); let hid = false;
@@ -379,6 +381,8 @@ export const RULES = [
     assert.ok(moved && moved.at - from <= 1300, `被擋 ${moved ? moved.at - from : '∞'} ms 才換機`);
     w.run(5000, script);
     assert.ok(w.frames.filter(f => f.at > moved.at && f.at < from + 5900).every(f => f.d.rig !== rig), '被擋的那台 6 秒內不回去');
+    // 第 2 包：弧變長、變多之後，這 6 秒內導演自然不太會排回那台；改看排鏡時真的有因為「剛被擋過」否決它（否則上一行只是碰巧過）
+    assert.ok(Object.entries(w.frames.at(-1).d.rejected).some(([k, n]) => k.endsWith(':sour') && n > 0), '被擋的那台沒有被冷卻（排鏡沒有因剛被擋過而否決）');
     hid = true; w.run(4000, script); hid = false; // 一直被擋：也不准連切（子拍 0.8 秒）
     const marks = shotsOf(w.frames.filter(f => f.at > w.tick - 4000)).map(x => x.at); for (let i = 1; i < marks.length; i++) assert.ok(marks[i] - marks[i - 1] >= 780, `被擋時 ${marks[i] - marks[i - 1]} ms 就再切`);
   }],

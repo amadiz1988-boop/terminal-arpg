@@ -15,6 +15,7 @@ export const FLIGHT = Object.freeze({
   nearCap: 0.8, nearCapMs: 4000, // 貼限（≥ 上限八成）一次最長 4 秒（中控 R5 裁定）；速度與轉向都算
   x1GrowPerS: 0.35, // X1 起飛：到主角的距離每秒最多 +35%
   lowClear: 14, // shortcut: 執行時沒有地物外形，不可走格（樹、牆、崖）上空一律拉到這個高度以上；路線產生器（B-2）有地物清單後改用真外形
+  nearRad: 3, nearScan: 5, // 第 2 包（第 1 包遺留「近物流速」）：鏡頭 5 格內最近的地物（樹幹、模型）擦過時，在畫面上的角速度 ≤ 每秒 3 弧度——速度上限＝3 × 到它的距離。3 是本專案訂的（地面流速 1.2 的 2.5 倍：擦過的東西只在畫面邊緣一閃，不是整片地面在流）
   edge: 40, fit: 30, // 航線（環繞、路線點、探索機）離地圖邊緣至少 40 格；高空關鍵點的畫面四角落在地圖內縮 30 格的範圍裡。野外圖最外圈 16～22 格是城牆、崖與牆外的黑底（prt_fild08 實量），貼上去畫面只剩石牆（DESIGN-B §5.3 X3：離邊緣的大型建築至少 30 格）
 });
 export const capAt = height => Math.min(FLIGHT.speedMax, FLIGHT.speedPerHeight * Math.max(0.5, height));
@@ -160,13 +161,16 @@ export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
 
 // 這一幀航線時間可以走多少（0～1 倍的 dt）：照航線在 u 的實際速度與轉向，壓到速度上限的 share 倍與每秒 turnDps × turnShare 度以內。
 // 這是防暈的保證來源：不管航線怎麼排，播放都不超速；view 是 u 的畫面，next 是 u + step 的畫面。
-export function pace(view, next, step, height, share = 0.97, turnShare = 0.92) {
+// near：近物的速度上限（nearCap；沒有近物＝Infinity）。
+export function pace(view, next, step, height, share = 0.97, turnShare = 0.92, near = Infinity) {
   if (!(step > 0)) return 1;
   const m = [next.eye[0] - view.eye[0], next.eye[1] - view.eye[1], next.eye[2] - view.eye[2]], move = Math.hypot(m[0], m[1], m[2]) / step;
   const [y0, p0] = bearing(view), [y1, p1] = bearing(next);
   const turn = Math.max(Math.abs(turnTo(y0, y1)), Math.abs(p1 - p0)) / step;
-  return Math.min(1, move > 0 ? (flowCap(height, view, m) * share) / move : 1, turn > 0 ? (FLIGHT.turnDps * turnShare) / turn : 1);
+  return Math.min(1, move > 0 ? (Math.min(flowCap(height, view, m), near) * share) / move : 1, turn > 0 ? (FLIGHT.turnDps * turnShare) / turn : 1);
 }
+// 近物的速度上限：dist＝鏡頭到最近地物的水平距離（格）。擦過時角速度＝速度 ÷ 距離，守 nearRad。
+export const nearCap = dist => FLIGHT.nearRad * Math.max(0.5, dist);
 export const turnTo = (from, to) => ((((to - from + 540) % 360) + 360) % 360) - 180;
 // 畫面朝向：[水平轉角, 俯角]（度；俯角正的是往下看）。
 export function bearing(view) {
