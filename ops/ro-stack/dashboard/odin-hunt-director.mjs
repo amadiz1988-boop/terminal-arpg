@@ -485,7 +485,9 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         if (calm && killAt !== askedKill && tick - killAt >= 900) { askedKill = killAt; if (departDue(tick)) depart(tick); }
         if (dep) return this.frame(tick);
         const hid = !take?.pov && blocked();
-        if (comic && (hid || comic.land !== aspect() > 1.2)) comic.seq.end(tick); // 主格被擋、轉向：合回單格（§5.6.5 規則 8）。出事、手指、換圖：別的鏡頭接手時 start() 立刻收掉（規則 9）
+        // 主格被擋（持續 400 ms，同其他鏡頭換機的門檻：遮擋查詢偶發一幀不算）、轉向：合回單格（§5.6.5 規則 8）。出事、手指、換圖：別的鏡頭接手時 start() 立刻收掉（規則 9）
+        if (comic) comic.hidSince = hid ? comic.hidSince ?? tick : null;
+        if (comic && ((comic.hidSince !== null && tick - comic.hidSince >= 400) || comic.land !== aspect() > 1.2)) comic.seq.end(tick);
         if (!comic && comicDue(tick)) startComic(tick);
         if (comic) panelsOut = comicFrame(tick);
         if (take && !take.pov && (hid || !valid(take, tick))) { if (badSince === null) { badSince = tick; counts.reframes++; } if (hid) sour[take.rig] = tick + 6000; } else badSince = null;

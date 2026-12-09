@@ -104,6 +104,10 @@ export const COMIC_RULES = [
     assert.ok(touch.heldAt && !touch.frames.find(f => f.at > touch.heldAt)?.out, '手指碰畫面：導演放手、分格收掉');
     const turn = comicHunt(director, 90000, { each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.turnAt) { x.turnAt = tick; x.aspect = 2.16; } } });
     const after = turn.frames.filter(f => f.at > turn.turnAt + 200 && f.at < turn.turnAt + 30000); assert.ok(turn.turnAt && after.every(f => !f.out?.comic || comic.LAYOUTS[f.out.comic.id]?.land !== false), '轉向後還留著直式版型');
+    // 主格被擋：偶發一幀不收；持續 400 ms 合回（同其他鏡頭換機的門檻）
+    const blip = comicHunt(director, 90000, { each: (x, tick) => { const on = x.frames.at(-1)?.out?.comic; if (on && !x.blipAt) x.blipAt = tick + 1500; x.blocked = Boolean(x.blipAt) && tick >= x.blipAt && tick < x.blipAt + 40 || Boolean(x.longAt) && tick >= x.longAt; if (x.blipAt && tick > x.blipAt + 600 && !x.longAt && on) x.longAt = tick; } });
+    assert.ok(blip.blipAt && blip.frames.some(f => f.at > blip.blipAt + 300 && f.at < blip.blipAt + 600 && f.out?.comic && f.out.comic.beat !== 'merge'), '被擋一幀就合回');
+    const shut = blip.frames.find(f => f.at > blip.longAt && f.out?.comic?.beat === 'merge'); assert.ok(blip.longAt && shut && shut.at - blip.longAt <= 450, `一直被擋 ${shut ? shut.at - blip.longAt : '∞'} ms 才合回`);
     const land = comicHunt(director, 200000, { aspect: 2.16 }); const lr = runs(land.frames); assert.ok(lr.length >= 2 && lr.every(r => r.every(f => f.out.comic.id === 'solo' || comic.LAYOUTS[f.out.comic.id].land)), '橫式畫面要出橫式版型');
   }],
   ['對焦（COMMON-RULES ★實作時的對焦、FOCUS-RULES #11）：導演輸出的景深只有全清楚、遠焦（far）、近焦（near）三種，沒有移軸；分格的小格全清楚、主角格只有「越過獵物看主角」是遠焦', director => {
