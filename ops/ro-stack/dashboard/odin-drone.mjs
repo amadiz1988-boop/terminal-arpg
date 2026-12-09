@@ -351,8 +351,9 @@ export function createDrone({ world = () => null, aspect = () => 1, autoSeed = n
   const okOf = w => (x, y, h) => { const b = w.boxAt ? w.boxAt(h) : w.box; return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && h <= (w.ceilAt ? w.ceilAt(x, y) : w.hTop) && h >= floorAt(w, x, y, h) + 0.5; };
   function takeOver(w, tick) { // 接手（PLAN §6.3）：從這一幀的鏡頭位置、速度、角度接（不跳）
     if (!cam) return;
-    pilot = auto.createAutoPilot(table, { seed: autoSeed ?? auto.newSeed(), world: { ok: okOf(w) } });
+    pilot = auto.createAutoPilot(table, { seed: autoSeed ?? auto.newSeed(), world: { ok: okOf(w) }, avoid: auto.recentOpen?.() ?? [] });
     pilot.start({ eye: [...cam], vel: [...camV], yaw: pose.yaw, pitch: pose.pitch }, tick / 1000);
+    auto.noteOpen?.(pilot.opening?.()); // r5：記下這次的開場主體，下次避開
     mx = my = lift = dollyPx = 0; drag = null; autoStats.takeovers++;
   }
   function autoFrame(w, tick, t) {

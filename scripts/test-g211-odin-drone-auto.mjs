@@ -16,3 +16,23 @@ void test('B1 分類：民宅、樹、城牆／宮牆不是主體；噴水池、
   for (const [n, kind] of [['분수', 'fountain'], ['대성당', 'church'], ['시계탑', 'clock'], ['다리입구', 'arch'], ['궁2', 'palace']]) assert.deepEqual([classify(n)?.kind, classify(n)?.tier], [kind, 3], n);
   assert.equal(classify('상점01').tier, 2);
 });
+
+// r5（中控 12/10：民宅仍被當主體）：只收「全城唯一的模型」且（體積前 3 大、至少民宅中位 2.5 倍，或名稱屬地標類）；重複 ≥ 2 次的房屋模型一律不收；
+// 地標類同款最多 4 座（成對的鐘樓、三座城門），超過是街景小物。出處：r5 工作單第 1 點。
+void test('B2 主體判定：民宅、重複房屋、唯一但不夠大的店不收；最大的 3 棟唯一大建物、地標（≤ 4 座）收；每個模型名都有收／不收理由', async () => {
+  const { selectModels } = await import('./lib/odin-drone-auto-bake.mjs');
+  const assert = (await import('node:assert/strict')).default;
+  const at = (name, x, s, h) => ({ name, box: [x, 0, x + s, s, 0, h] }), inst = [];
+  for (let k = 0; k < 6; k++) inst.push(at('민가01', k * 20, 10, 10)); // 民宅 1000
+  inst.push(at('민가02', 200, 12, 10)); // 民宅 1440（中位 = 1440）
+  inst.push(at('주점', 300, 15, 15), at('주점', 340, 15, 15)); // 酒館：重複 2 次（3375）
+  inst.push(at('무기점', 400, 30, 20), at('기사단', 450, 28, 20), at('도구점', 500, 27, 20), at('직업소개소', 550, 26, 20)); // 唯一：18000、15680、14580、13520（第 4 名）
+  inst.push(at('교역소', 600, 15, 15)); // 唯一但小：3375 < 2.5 × 1440
+  inst.push(at('시계탑', 700, 5, 20), at('시계탑', 720, 5, 20), at('분수대', 740, 10, 8));
+  for (let k = 0; k < 6; k++) inst.push(at('다리3', 800 + k * 20, 8, 8)); // 地標類但 6 座
+  const r = selectModels({ inst }, { cellG: () => 0 }), v = Object.fromEntries(r.table.map(t => [t.name, t.verdict]));
+  assert.deepEqual(v, { 민가01: '不收', 민가02: '不收', 주점: '不收', 무기점: '收', 기사단: '收', 도구점: '收', 직업소개소: '不收', 교역소: '不收', 시계탑: '收', 분수대: '收', 다리3: '不收' });
+  assert.equal(r.houseMed, 1440);
+  assert.ok(r.table.every(t => t.why && t.why.length > 1), '每個模型名都要有理由');
+  assert.deepEqual([...new Set(r.picks.map(p => p.inst.name))].sort((a, b) => a.localeCompare(b)), ['기사단', '도구점', '무기점', '분수대', '시계탑'].sort((a, b) => a.localeCompare(b)));
+});

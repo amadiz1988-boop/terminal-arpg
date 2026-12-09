@@ -7,7 +7,7 @@
 //   （韓文就是物件名，bake-odin-gfx-scene.mjs:3-5）。柱高圖、碰撞、飛行框、不露白都 import 手動空拍機同一份函式（odin-drone.mjs），不另寫一套。
 import { DRONE, EMPTY, dilate, footK, hmax, pitchFloor } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
 
-export const ALGO = 'A1-r4-3'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
+export const ALGO = 'A1-r5-1'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
 export const BAKE = Object.freeze({
   aspect: 384 / 672, // 直式手機（沉浸全螢幕的主要模式；橫式時執行期保險會擋掉露白的候選）
   thetaStep: 7.5, phi: [14, 20, 26, 32, 38, 44, 50, 56, 62, 68], dNodes: 8, // 環面格子：方位 48 格、仰角 10 層、距離 8 層（等比）
@@ -16,19 +16,23 @@ export const BAKE = Object.freeze({
   visNeed: 4, // 主體 5 個取樣點至少 4 點沒被擋
   floorGap: -8, // 不露白下限最多比「正對主體的俯角」陡 8°：手動版雲台會把俯仰夾在下限（odin-drone.mjs frame），主體在畫面上移 ≤ 8°（半個畫面高 22.5°），
   // 仍在畫面上半；r4 初版取 +2°（下限比正對還淺），靠近地圖邊的大聖堂、城堡一個盒子都沒有（地圖外沒有天空，低俯角往外看必露白）
-  minTheta: 3, minPhi: 1, minD: 2, maxBoxes: 8, // 盒子最小：方位 22.5°、仰角 1 層（6°）、距離 2 層；每主體最多 8 盒
+  minTheta: 3, minPhi: 1, minD: 1, maxBoxes: 8, // 盒子最小：方位 22.5°、仰角 1 層（6°）、距離 1 層（r5：r4 是 2 層，騎士團、斐揚城門合格點只在窄距離帶，一個盒子都沒有）；每主體最多 8 盒
   frontSpread: 60, // 正面 ±60°（r4 使用者：要拍到正面）
   buildingMinR: 6, // 建築類（宮殿、教堂、店、公會…）外接圓半徑 < 6 格不當主體
   clusterGap: 6, // 兩個候選模型外框相距 < 6 格就合成同一個主體（拱門＋握手石像、噴水池＋銅像）
   colCell: 8, // 高度柱場：8×8 格一塊
+  // r5（中控看片：民宅仍被當主體）：一般建築只收「全城唯一的模型」且體積排前 bigTop 名、又至少是重複民宅中位體積的 bigK 倍；地標類（字典 tier ≥ 2）同款最多
+  // landmarkRepeat 座（普隆德拉兩座鐘樓、三座城門是成對的地標，不是民宅）；超過就是街景小物（斐揚 8 座小橋）
+  bigTop: 3, bigK: 2.5, landmarkRepeat: 4,
 });
 
 // ---- 主體字典（看 RSM 檔名；韓文是原廠物件名）。tier 3＝地標（出現機率最高）、2＝次地標、1＝獨一無二的大建物。
 const LEX = [
   [/대성당|성당|교회/, 'church', '大聖堂', 3],
-  [/성입구|성_앞문|성문|대문/, 'gate', '城門', 3],
+  [/성입구$|성$/, 'castle', '城堡', 3],
+  [/성_앞문|성문|대문/, 'gate', '城門', 3],
   [/다리입구|아치/, 'arch', '拱門', 3],
-  [/궁/, 'palace', '宮殿', 3],
+  [/궁(?!이)/, 'palace', '宮殿', 3], // 아궁이＝灶，不是宮
   [/분수/, 'fountain', '噴水池', 3],
   [/시계탑(?!벽)/, 'clock', '鐘樓', 3],
   [/다리/, 'bridge', '橋', 2],
@@ -81,18 +85,41 @@ export function classify(name) {
   return { kind: 'building', label: '建築', tier: 1 };
 }
 const BUILDING = new Set(['palace', 'church', 'shop', 'hall', 'building']);
-export function subjectsOf(raw, w, over = {}) {
-  const count = new Map();
-  for (const i of raw.inst) count.set(i.name, (count.get(i.name) ?? 0) + 1);
-  const cand = [];
+const HOUSE = /민가|가옥|주택|집/; // 民宅（名字就是民家）
+// r5 主體判定（中控 12/10：只收全城唯一的模型且（體積前 N 大或名稱屬地標類）；重複 ≥ 2 次的房屋模型一律排除）。
+// 回傳 { picks: [{ inst, c }], table: [{ name, count, vol, verdict, why }] }：每個模型名一列（收或不收＋原因），給中控看的清單
+export function selectModels(raw, w) {
+  const by = new Map();
   for (const i of raw.inst) {
-    const c = classify(i.name); if (!c) continue;
-    const [x0, y0, x1, y1, , h1] = i.box, area = (x1 - x0) * (y1 - y0), g = w.cellG((x0 + x1) / 2, (y0 + y1) / 2), hgt = h1 - g, n = count.get(i.name);
-    // 重複出現的同款模型（≥ 3 次）：字典外的一律不要（民家、同款店面）；字典裡的照收，但重複的降一級（四座同款亭子不比一座噴水池重要）
-    if (n >= 3 && c.tier === 1) continue;
+    const [x0, y0, x1, y1, , h1] = i.box, g = w.cellG((x0 + x1) / 2, (y0 + y1) / 2), vol = (x1 - x0) * (y1 - y0) * Math.max(0, h1 - g);
+    const r = by.get(i.name) ?? { name: i.name, inst: [], vol: 0 }; r.inst.push(i); r.vol = Math.max(r.vol, vol); by.set(i.name, r);
+  }
+  const rows = [...by.values()].map(r => ({ ...r, count: r.inst.length, c: classify(r.name) }));
+  const houseVols = rows.filter(r => HOUSE.test(r.name)).map(r => r.vol).sort((a, b) => a - b); // 民宅（名字是民家的模型）體積中位數：「比民宅明顯大」的基準
+  const houseMed = houseVols.length ? houseVols[Math.floor(houseVols.length / 2)] : 0;
+  const bigUnique = rows.filter(r => r.c && r.c.tier === 1 && r.count === 1).sort((a, b) => b.vol - a.vol);
+  const table = [], picks = [];
+  for (const r of rows.sort((a, b) => b.vol - a.vol)) {
+    let why = null;
+    if (!r.c) why = HOUSE.test(r.name) ? '民宅' : '非主體類（樹、牆、路燈、小物）';
+    else if (r.c.kind === 'stall') why = null; // 市集棚：小而重複，靠成群（合併後 ≥ 3 個）
+    else if (r.c.tier >= 2) { if (r.count > BAKE.landmarkRepeat) why = `地標類但重複 ${r.count} 座（街景小物）`; }
+    else if (r.count >= 2) why = `重複 ${r.count} 次的房屋模型`;
+    else if (bigUnique.indexOf(r) >= BAKE.bigTop) why = `唯一但體積不在前 ${BAKE.bigTop}`;
+    else if (r.vol < BAKE.bigK * houseMed) why = `唯一但體積 < 民宅中位 ${BAKE.bigK} 倍`;
+    table.push({ name: r.name, label: r.c?.label ?? '—', count: r.count, vol: Math.round(r.vol), verdict: why ? '不收' : '收', why: why ?? (r.c.tier >= 2 ? '地標類' : r.c.kind === 'stall' ? '市集棚（成群才算）' : `全城唯一、體積第 ${bigUnique.indexOf(r) + 1}（民宅中位 ${(r.vol / Math.max(1, houseMed)).toFixed(1)} 倍）`) });
+    if (!why) for (const inst of r.inst) picks.push({ inst, c: r.c, n: r.count });
+  }
+  return { picks, table, houseMed: Math.round(houseMed) };
+}
+export function subjectsOf(raw, w, over = {}) {
+  const sel = selectModels(raw, w), cand = [];
+  for (const { inst: i, c } of sel.picks) {
+    const [x0, y0, x1, y1, , h1] = i.box, area = (x1 - x0) * (y1 - y0), g = w.cellG((x0 + x1) / 2, (y0 + y1) / 2), hgt = h1 - g;
     if (c.kind === 'stall') { if (area < 20) continue; } // 市集棚：小，靠成群（下面合併後 ≥ 3 個才算）
-    else if (c.tier >= 3 ? !(area >= 20 || hgt >= 6) : !(area >= 120 && hgt >= 8)) continue; // 字典地標放寬；其他要大
-    cand.push({ ...c, tier: n >= 3 && c.kind !== 'gate' && c.kind !== 'palace' ? Math.max(1, c.tier - 1) : c.tier, box: [x0, y0, x1, y1], top: h1, names: [i.name], rots: [i.rot], area, stalls: c.kind === 'stall' ? 1 : 0 });
+    else if (c.tier >= 3 ? !(area >= 20 || hgt >= 6) : c.tier === 2 ? !((area >= 60 && hgt >= 6) || hgt >= 12) : !(area >= 120 && hgt >= 8)) continue; // 字典地標放寬；次地標（亭、塔、橋、雕像）中等；其他要大
+    // r5：r4 次地標也用 120 格²，斐揚八角亭（10×11）、石塔（9×9）全被濾掉，只剩宮殿群
+    cand.push({ ...c, tier: c.kind === 'stall' ? 2 : c.tier, box: [x0, y0, x1, y1], top: h1, names: [i.name], rots: [i.rot], area, stalls: c.kind === 'stall' ? 1 : 0 });
   }
   for (const a of over.add ?? []) cand.push({ kind: a.kind ?? 'building', label: a.label ?? '地標', tier: a.tier ?? 2, box: [a.x - a.r, a.y - a.r, a.x + a.r, a.y + a.r], top: w.cellG(a.x, a.y) + (a.h ?? 10), names: ['override'], rots: [0], area: 4 * a.r * a.r, stalls: 0 });
   // 合併相近的（外框距離 < clusterGap；市集棚 < 12 格）

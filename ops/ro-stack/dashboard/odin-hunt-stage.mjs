@@ -28,7 +28,7 @@ import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
 import { inset, bbox } from './odin-hunt-comic.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop } from './odin-drone.mjs';
-import { AUTO, createAutoPilot, decodeTable, newSeed, readIdle, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
+import { AUTO, createAutoPilot, decodeTable, newSeed, noteOpen, readIdle, readOpen, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
@@ -111,7 +111,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     return addAnimated.call(this, gl, data);
   };
   const animMax = () => anims.reduce((v, b) => Math.max(v, b[4]), -Infinity);
-  const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height), auto: { AUTO, createAutoPilot, newSeed },
+  const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height), auto: { AUTO, createAutoPilot, newSeed, recentOpen: () => readOpen(globalThis.localStorage), noteOpen: name => noteOpen(globalThis.localStorage, name) },
     world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax, gMin: col.gMin, map: { W: col.W, H: col.H } } : null) });
   // 進入前的鏡頭、鏡片、遮蔽淡化（PLAN 驗收 16：結束後全部還原）。遮蔽淡化照原廠第一人稱的規則關掉（OccluderFade.js:98；PLAN §1.1），只在還是我們設的 off 時才還原。
   let before = null, fadeWas = null, note = null, noteTimer = null, landed = false; // landed：舞台自己結束的（頁面接著會關沉浸鈕，鏡頭已還原，不再重設）

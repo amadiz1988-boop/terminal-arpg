@@ -62,7 +62,7 @@ export const AUTO_RULES = [
   }],
   ['A3 拍正面：非圓形主體的每一鏡結尾方位都在正面 ±60°（盒子跨過背面時正面斷成兩段，不能把背面包進來）', mod => {
     for (const map of ['prontera', 'payon']) for (const seed of [1, 2, 3]) for (const sh of many(mod, map, seed, 60).shots) {
-      if (sh.tpl === 'TOP' || sh.s.spread >= 180) continue;
+      if (sh.tpl === 'TOP' || sh.s.spread >= 180 || sh.fallback) continue; // 退路（原地升高）不是一鏡
       assert.ok(ang(sh.th1, sh.s.front) <= 60.5, `${map} ${sh.s.label} ${sh.tpl} 結尾 ${sh.th1.toFixed(1)}° 偏離正面 ${sh.s.front}° ${ang(sh.th1, sh.s.front).toFixed(1)}°`);
     }
     // 直接構造：盒子 30～330（背面 180 在中間）、正面 0 → 結尾只能在 30～60 或 300～330
@@ -83,23 +83,25 @@ export const AUTO_RULES = [
       for (let i = 0; i < 3; i++) for (const v of sh.ctl[i]) assert.ok(v >= lo[i] - 1e-9 && v <= hi[i] + 1e-9, `${sh.s.label} ${sh.tpl} 軸 ${i} ${v} 不在 [${lo[i]}, ${hi[i]}]`);
     }
   }],
-  ['A6 轉速：注視角（不含構圖偏移）每 0.25 秒的變化 ≤ 自動上限 × 1.25（偏航 10°/s、俯仰 8°/s；切點不算）', mod => {
+  ['A6 轉速：注視角（不含構圖偏移）每 0.25 秒的變化 ≤ 自動上限 × 1.25；連接段 × 1.6（r5：連接段變快，雲台硬上限照 10°/s）（偏航 10°/s、俯仰 8°/s；切點不算）', mod => {
     for (const map of ['prontera', 'payon']) {
       const { frames } = run(mod, map, 5, 240);
       for (let i = 5; i < frames.length; i++) {
         if (frames.slice(i - 4, i + 1).some(f => f.cut)) continue;
         const a = mod.lookAt(frames[i - 5].eye, frames[i - 5].aim), b = mod.lookAt(frames[i].eye, frames[i].aim);
-        assert.ok(ang(a.yaw, b.yaw) <= 10 * 0.25 * 1.25 + 0.05, `${map} t=${frames[i].t.toFixed(2)} 偏航 0.25 秒轉 ${ang(a.yaw, b.yaw).toFixed(2)}°`);
-        assert.ok(Math.abs(a.pitch - b.pitch) <= 8 * 0.25 * 1.25 + 0.05, `${map} t=${frames[i].t.toFixed(2)} 俯仰 0.25 秒轉 ${Math.abs(a.pitch - b.pitch).toFixed(2)}°`);
+        const k = frames.slice(i - 5, i + 1).some(f => f.kind === 'link') ? 1.6 : 1.25;
+        assert.ok(ang(a.yaw, b.yaw) <= 10 * 0.25 * k + 0.05, `${map} t=${frames[i].t.toFixed(2)} 偏航 0.25 秒轉 ${ang(a.yaw, b.yaw).toFixed(2)}°`);
+        assert.ok(Math.abs(a.pitch - b.pitch) <= 8 * 0.25 * k + 0.05, `${map} t=${frames[i].t.toFixed(2)} 俯仰 0.25 秒轉 ${Math.abs(a.pitch - b.pitch).toFixed(2)}°`);
       }
     }
   }],
   ['A7 移動段：注視點一開始就轉到下一個主體、≤ 5 秒內轉完（接手那一段除外），之後一路看著它（畫面中央有主體）', mod => {
-    for (const map of ['prontera', 'payon']) for (const seed of [5, 6]) {
+    const total = { prontera: 0, payon: 0 };
+    for (const map of ['prontera', 'payon']) for (const seed of [5, 6, 7, 8]) {
       const { frames } = run(mod, map, seed, 240);
       let seg = null; const segs = [];
-      for (const f of frames) { if (f.kind === 'link') { if (!seg || seg.shot !== f.shot) segs.push(seg = { shot: f.shot, fs: [] }); seg.fs.push(f); } else seg = null; }
-      assert.ok(segs.length >= 5, `${map} 移動段只有 ${segs.length} 段`);
+      for (const f of frames) { if (f.kind === 'link' && !f.shot.fallback) { if (!seg || seg.shot !== f.shot) segs.push(seg = { shot: f.shot, fs: [] }); seg.fs.push(f); } else seg = null; } // 退路（原地升高）不是移動段
+      total[map] += segs.length; // r5：主體之間 ≤ 6.5 秒接不上（轉向 > 4 秒或太遠）就切，240 秒裡連續飛的段數變少；下面合計
       for (const sg of segs.slice(1).filter(x => x.fs.at(-1).t < frames.at(-1).t - 0.5)) { // 跑到最後被截斷的那段不算
         const end = sg.fs.at(-1).aim, firstStill = sg.fs.findIndex(f => Math.hypot(f.aim[0] - end[0], f.aim[1] - end[1], f.aim[2] - end[2]) < 1e-6);
         const turn = sg.fs[firstStill].t - sg.fs[0].t, len = sg.fs.at(-1).t - sg.fs[0].t;
@@ -107,23 +109,26 @@ export const AUTO_RULES = [
         assert.ok(len - turn >= 1.4, `${map} seed ${seed} 轉完後只剩 ${(len - turn).toFixed(2)} 秒`);
       }
     }
+    // 移動段注視用固定方向起步（不被飛離帶著轉）：拿掉時普隆德拉連續段從 27 掉到 16（r5 實測，同種子可重現）
+    assert.ok(total.prontera >= 22 && total.payon >= 6, `4 個種子 × 240 秒連續飛：普隆德拉 ${total.prontera} 段、斐揚 ${total.payon} 段`);
   }],
   ['A8 不重複：同城連跑 165 鏡（約 30 分鐘），近似重複（同主體同樣板、軌跡 Fréchet ≤ max(4, 0.15×距離)）0 次', mod => {
     for (const map of ['prontera', 'payon']) for (const seed of [101, 202]) {
-      const fp = many(mod, map, seed, 165).shots.map(sh => ({ si: sh.s.i, tpl: sh.tpl, d: sh.d || 20, path: mod.shotPath(sh) }));
+      const fp = many(mod, map, seed, 165).shots.filter(sh => !sh.fallback).map(sh => ({ si: sh.s.i, tpl: sh.tpl, d: sh.d || 20, path: mod.shotPath(sh) })); // 退路（原地升高）不是一鏡
       let dup = 0; for (let i = 0; i < fp.length; i++) for (let j = 0; j < i; j++) if (mod.nearDup(fp[i], fp[j])) { dup++; break; }
       assert.equal(dup, 0, `${map} seed ${seed} 近似重複 ${dup}／${fp.length}`);
     }
   }],
-  ['A9 同一個東西不 focus 太久：同一組主體（同名同大小）最多連拍 2 鏡', mod => {
+  ['A9 同一個東西不 focus 太久：同一組主體（同名同大小）不連拍（r5 中控：單一主體 8～12 秒，r4 連拍 2 鏡約 18 秒）', mod => {
     for (const map of ['prontera', 'payon']) for (const seed of [11, 22, 33]) {
-      const g = many(mod, map, seed, 80).shots.map(sh => grp(sh.s));
-      for (let i = 2; i < g.length; i++) assert.ok(!(g[i] === g[i - 1] && g[i] === g[i - 2]), `${map} seed ${seed} 第 ${i} 鏡起連拍 3 次 ${g[i]}`);
+      const sh = many(mod, map, seed, 80).shots.filter(x => !x.fallback), g = sh.map(x => grp(x.s));
+      let same = 0; for (let i = 1; i < g.length; i++) if (g[i] === g[i - 1]) same++;
+      assert.ok(same <= 2, `${map} seed ${seed} 80 鏡裡同一組連拍 ${same} 次（只准退路前最後一招偶爾用）`);
     }
   }],
   ['A10 正俯視只給扁平寬大的圓形主體（高 < 1.5 倍半徑）：高塔從正上方只看得到屋頂', mod => {
     let top = 0;
-    for (const map of ['prontera', 'payon']) for (const seed of [11, 22, 33, 44]) for (const sh of many(mod, map, seed, 80).shots) if (sh.tpl === 'TOP') { top++; assert.ok(sh.s.H < 1.5 * sh.s.R && sh.s.spread >= 180, `${map} 正俯視 ${sh.s.label} 高 ${sh.s.H} 半徑 ${sh.s.R}`); }
+    for (const map of ['prontera', 'payon']) for (const seed of [11, 22, 33, 44]) for (const sh of many(mod, map, seed, 165).shots) if (sh.tpl === 'TOP') { top++; assert.ok(sh.s.H < 1.5 * sh.s.R && sh.s.spread >= 180, `${map} 正俯視 ${sh.s.label} 高 ${sh.s.H} 半徑 ${sh.s.R}`); }
     assert.ok(top > 0, '正俯視一次都沒出現（樣板被拿掉了？）');
   }],
   ['A11 退路：往上升時逐格查不撞＋飛行框，升不了就停在最後合格的高度', mod => {
@@ -162,6 +167,100 @@ export const AUTO_RULES = [
       const { frames } = run(mod, map, seed, 240);
       for (const f of frames) if (f.cut && f.t > 0 && f.t < 10) assert.fail(`${map} seed ${seed} 接手後 ${f.t.toFixed(2)} 秒就切`);
     }
+  }],
+  // ---- r5（中控 12/10 看片：每個主體停太久、每次都從噴水池開場、正上方俯視太多正面太少）
+  ['A15 每個主體（連接段＋這一鏡）8～12 秒；開場那一鏡另外至少到接手後 10 秒', mod => {
+    for (const map of ['prontera', 'payon']) for (const seed of [11, 22, 33, 44]) {
+      const { log } = run(mod, map, seed, 240);
+      for (const r of log.slice(1)) { if (r.cut === '退路') continue; const d = r.link + r.T; assert.ok(d >= 8 - 0.05 && d <= 12 + 0.05, `${map} seed ${seed} ${r.subject} ${r.name} 停留 ${d.toFixed(1)} 秒（連接 ${r.link}＋鏡 ${r.T}）`); }
+      assert.ok(log[0].link + log[0].T >= 10 - 0.05, `${map} seed ${seed} 開場只有 ${log[0].link + log[0].T} 秒`);
+    }
+  }],
+  ['A16 結尾停點俯角 25～45°（注視角＋構圖偏移；正俯視除外）', mod => {
+    let n = 0;
+    for (const map of ['prontera', 'payon']) for (const seed of [1, 2, 3]) for (const sh of many(mod, map, seed, 60).shots) {
+      if (sh.top) continue;
+      const p = mod.lookAt(mod.shotEye(sh, 1), mod.shotAim(sh, 1)).pitch - 180 + sh.off[1];
+      assert.ok(p >= 25 - 0.05 && p <= 45 + 0.05, `${map} ${sh.s.label} ${sh.tpl} 結尾俯角 ${p.toFixed(1)}°`); n++;
+    }
+    assert.ok(n > 100, `只量到 ${n} 鏡`);
+    const s0 = { i: 0, label: 'x', tier: 3, x: 0, y: 0, z: 5, R: 8, H: 10, front: 0, spread: 180, g: 0 };
+    assert.equal(mod.usableBox(s0, { ta: 0, tb: 90, pa: 14, pb: 20, da: 20, db: 60, q: 1 }), false, '最高仰角 20° 的盒子：結尾俯角到不了 25°，不用');
+    assert.equal(mod.usableBox(s0, { ta: 0, tb: 90, pa: 50, pb: 55, da: 20, db: 60, q: 1 }), false, '最低仰角 50° 的盒子：結尾俯角壓不到 45°，不用');
+    assert.equal(mod.usableBox(s0, { ta: 0, tb: 90, pa: 20, pb: 44, da: 20, db: 60, q: 1 }), true);
+    for (const [pa, pb] of [[18, 27], [43, 50]]) for (let k = 0; k < 40; k++) { // 只剩低處（或高處）安全的盒子：結尾仰角到不了 30～40°，構圖要往回拉
+      const b = { ta: 0, tb: 90, pa, pb, da: 20, db: 60, q: 1 }, sh = mod.makeShot(mod.rng(k + 1), s0, ['ORB', 'PSH'][k % 2], b);
+      const p = mod.lookAt(mod.shotEye(sh, 1), mod.shotAim(sh, 1)).pitch - 180 + sh.off[1];
+      assert.ok(p >= 25 - 0.05 && p <= 45 + 0.05, `盒子仰角 ${pa}～${pb}° 種子 ${k + 1}：結尾俯角 ${p.toFixed(1)}°`);
+    }
+  }],
+  ['A17 正俯視：任連續 8 鏡最多 1 次；30 分鐘佔時 ≤ 15%', mod => {
+    for (const map of ['prontera', 'payon']) for (const seed of [101, 202, 303]) {
+      const sh = many(mod, map, seed, 165).shots, top = sh.map(x => x.tpl === 'TOP');
+      for (let i = 0; i + 8 <= top.length; i++) assert.ok(top.slice(i, i + 8).filter(Boolean).length <= 1, `${map} seed ${seed} 第 ${i} 鏡起 8 鏡裡正俯視 ${top.slice(i, i + 8).filter(Boolean).length} 次`);
+      const T = sh.reduce((a, x) => a + x.T, 0), tt = sh.filter(x => x.tpl === 'TOP').reduce((a, x) => a + x.T, 0);
+      assert.ok(tt / T <= 0.15, `${map} seed ${seed} 正俯視佔 ${(tt / T * 100).toFixed(1)}%`);
+    }
+  }],
+  ['A18 開場：從重要度 ≥ 2 的主體群抽、避開本機記住的最近幾次；同一支手機連去 3 次開場互不相同', mod => {
+    for (const map of ['prontera', 'payon']) {
+      const { t, ok } = worldOf(mod, map);
+      for (let k = 0; k < 12; k++) {
+        const mem = [];
+        for (let j = 0; j < 3; j++) {
+          const p = mod.createAutoPilot(t, { seed: 1000 + k * 7 + j, world: { ok }, avoid: mem.slice() });
+          p.start(START[map], 0);
+          const o = p.opening(), first = p.log()[0];
+          assert.ok(o && o === `${map}:${first.subject}`, `${map} 開場沒記下來：${o}／${first?.subject}`);
+          assert.ok(first.tier >= 2, `${map} 開場 ${first.subject} 重要度 ${first.tier}`);
+          assert.ok(!mem.includes(o), `${map} 第 ${j + 1} 次開場 ${o} 和前幾次重複（${mem.join('、')}）`);
+          mem.push(o);
+        }
+      }
+    }
+  }],
+  ['A20 排鏡分到多幀（零卡頓）：每幀查碰撞 ≤ 150 次（一次排完要上千次）；只排到下一鏡；手機掉到 2 fps 也不會播超過鏡尾（一次排完的保險）', mod => {
+    for (const map of ['prontera', 'payon']) {
+      const { t, ok } = worldOf(mod, map);
+      for (const seed of [7, 8]) {
+        let c = 0, worst = 0;
+        const p = mod.createAutoPilot(t, { seed, world: { ok: (...a) => (c++, ok(...a)) } });
+        p.start(START[map], 0);
+        for (let x = 1 / 30; x < 240; x += 1 / 30) { c = 0; p.sample(x); worst = Math.max(worst, c); assert.ok(p.log().at(-1).t <= x + 30, `${map} seed ${seed} t=${x.toFixed(1)} 已經排到 ${p.log().at(-1).t} 秒`); }
+        assert.ok(worst <= 150, `${map} seed ${seed} 一幀查碰撞 ${worst} 次`);
+        assert.equal(p.diagnostics().drains, 0, `${map} seed ${seed} 30 fps 還要一次排完`);
+      }
+      const p = mod.createAutoPilot(t, { seed: 9, world: { ok } });
+      p.start(START[map], 0);
+      for (let x = 0.5; x < 120; x += 0.5) { const f = p.sample(x); if (f.kind === 'shot' && f.rec) assert.ok(x <= f.rec.t + f.rec.T + 0.51, `${map} 2 fps t=${x} 還停在 ${f.rec.t}＋${f.rec.T} 秒那一鏡`); }
+      assert.ok(p.diagnostics().drains > 0, `${map} 2 fps 應該用到一次排完的保險`);
+    }
+  }],
+  ['A19 開場記憶（本機）：壞值當沒有、只留最近 3 個、存不了不炸', mod => {
+    const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+    const st = mem();
+    assert.deepEqual(mod.readOpen(st), []);
+    for (const x of ['a', 'b', 'c', 'd']) mod.noteOpen(st, x);
+    assert.deepEqual(mod.readOpen(st), ['b', 'c', 'd']);
+    assert.equal(JSON.parse(st.getItem(mod.AUTO.openKey)).length, 3, '存的也只留 3 個（本機儲存不無限長）');
+    mod.noteOpen(st, ''); mod.noteOpen(st, null);
+    assert.deepEqual(mod.readOpen(st), ['b', 'c', 'd']);
+    for (const bad of ['{', '"x"', '{"length":2}', 'null', '[1,{},"ok"]', '{"__proto__":[1]}']) { const s2 = { getItem: () => bad }; const r = mod.readOpen(s2); assert.ok(Array.isArray(r) && r.every(x => typeof x === 'string'), `壞值 ${bad} → ${JSON.stringify(r)}`); }
+    assert.deepEqual(mod.readOpen({ getItem: () => '[1,{},"ok"]' }), ['ok']);
+    assert.deepEqual(mod.readOpen(null), []);
+    const boom = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } };
+    assert.deepEqual(mod.readOpen(boom), []); mod.noteOpen(boom, 'a');
+  }],
+  // 放最後：最慢（普隆德拉 12 種子 × 10 分鐘），只有前面全過的變異才會跑到
+  ['A21 退路（原地往上升、看上一個主體）少：普隆德拉 12 種子 × 10 分鐘（約 600 鏡）≤ 6 次（r5 實測 2／721；切的那兩輪只抽 3 個主體時 19／708）', mod => {
+    const { t, ok } = worldOf(mod, 'prontera'); let fb = 0, shots = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const p = mod.createAutoPilot(t, { seed, world: { ok } });
+      p.start(START.prontera, 0);
+      for (let x = 0; x < 600; x += 0.5) p.sample(x);
+      fb += p.diagnostics().fallbacks; shots += p.diagnostics().shots;
+    }
+    assert.ok(shots > 500 && fb <= 6, `退路 ${fb} 次／${shots} 鏡`);
   }],
 ];
 
