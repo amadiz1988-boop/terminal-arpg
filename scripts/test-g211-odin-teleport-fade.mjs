@@ -459,3 +459,164 @@ void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0�
   server.css = EYE_CSS.replace(glass, ''); // 黑幕吃到 LOG 煙燻玻璃（game-glass.css:180-183）
   await assert.rejects(() => sameMapTeleport(server), red('veilGlass'), 'css mutant veilGlass survived');
 }));
+
+// ── web-perf-bisect r6（中控 12/10；R37 公網：黑幕在抵達後 1.8～2.7 秒才蓋上，換圖載入的 632～760 ms 長任務落在看得到的時候）。
+// 規則：換圖傳送從送出那一刻就全黑蓋住眼的畫布框（畫布藏著也蓋）；換圖（cancel／setLoading）不拆；只有下一張圖的揭露（停黑＋淡出）、
+// uncover（被拒：淡出）、uncover(true)（關眼／離圖：立刻）或 20 秒沒換圖（看門狗：淡出）才收；淡出中又送傳送回到全黑；探索的載入圖在時、沒有畫布時不蓋。
+const covered = async page => {
+  const r = await page.evaluate(() => { document.getElementById('c').hidden = true; window.B.shown = () => false; return window.B.cover(); });
+  assert.equal(r, true, 'cover 回 true');
+  const v0 = await page.evaluate(() => { const v = document.querySelector('.odin-eye-veil'); return v && { op: +v.style.opacity, hidden: v.hidden, left: v.style.left, w: v.style.width }; });
+  assert.deepEqual(v0, { op: 1, hidden: false, left: '10px', w: '200px' }, '送出當下全黑、畫布藏著也蓋在眼的框上');
+  await tick(page, 1000);
+  near(await veil(page), 1, '還沒換圖：一直全黑', 0.01);
+  await page.evaluate(() => { window.B.cancel(); window.B.setLoading(() => {}); });
+  near(await veil(page), 1, '換圖（cancel／setLoading）不拆黑幕', 0.01);
+  const at = await page.evaluate(() => { document.getElementById('c').hidden = false; window.B.settled = () => true; window.B.reveal = true; window.B.remove(() => {}); return window.veil(); });
+  near(at, 1, '新圖揭露接手：從全黑開始', 0.01);
+  await tick(page, 1500);
+  assert.equal(await veil(page), null, '揭露（停黑＋淡出）後拆掉');
+};
+const uncovered = async page => {
+  await page.evaluate(() => { window.B.cover(); window.B.uncover(); });
+  await tick(page, 250);
+  near(await veil(page), 0.5, '被拒：淡出', 0.15);
+  await tick(page, 400);
+  assert.equal(await veil(page), null, '被拒：淡出後拆掉');
+  await page.evaluate(() => { window.B.cover(); window.B.uncover(true); });
+  assert.equal(await veil(page), null, '關眼／離圖：立刻拆');
+  await page.evaluate(() => { window.B.cover(); window.B.uncover(); });
+  await tick(page, 250);
+  await page.evaluate(() => window.B.cover());
+  await tick(page, 600);
+  near(await veil(page), 1, '淡出中又送傳送：回到全黑、不再淡', 0.01);
+  await page.evaluate(() => window.B.uncover(true));
+  await page.evaluate(() => window.B.cover());
+  await tick(page, 19900);
+  near(await veil(page), 1, '20 秒內沒換圖：仍全黑', 0.01);
+  await tick(page, 350);
+  const mid = await veil(page);
+  assert.ok(mid && mid.op < 0.9, `20 秒沒換圖：看門狗開始淡出 ${JSON.stringify(mid)}`);
+  await tick(page, 400);
+  assert.equal(await veil(page), null, '看門狗淡出後拆掉');
+  const explore = await page.evaluate(() => { window.B.loading = [{ url: 'data:,', wide: true, focal: 'center' }]; window.B.arm(5000, 'x'); return window.B.cover(); });
+  assert.equal(explore, false, '探索換圖有自己的載入圖：不蓋');
+  assert.equal(await veil(page), null);
+  await tick(page, 5100);
+  const none = await page.evaluate(() => { document.getElementById('c').remove(); return window.B.cover(); });
+  assert.equal(none, false, '沒有畫布：不蓋');
+  assert.equal(await veil(page), null);
+};
+void test('r6 換圖傳送黑幕：送出就全黑、換圖不拆、新圖揭露才收', () => run(SHELL, covered));
+void test('r6 換圖傳送黑幕：被拒淡出、關眼立刻拆、淡出中再送回全黑、20 秒看門狗、探索／沒畫布不蓋', () => run(SHELL, uncovered));
+const COVER_BAD = {
+  coverHiddenCanvas: [mutate('  if (covered !== null) veil.hidden = false;', ''), covered],
+  dropIgnoresCover: [mutate('function drop() { if (covered === null) veil?.remove(); }', 'function drop() { veil?.remove(); }'), covered],
+  cancelClearsBlack: [mutate("if (veil && covered === null) veil.style.opacity = '0.01';", "if (veil) veil.style.opacity = '0.01';"), covered],
+  revealKeepsCover: [mutate('    clearTimeout(covered); covered = null; // r6: the map', '    // r6: the map'), covered],
+  coverKeepsFade: [mutate('    if (anim) { anim.cancelled = true; anim = null; }\n    clearTimeout(covered); covered = setTimeout', '    clearTimeout(covered); covered = setTimeout'), uncovered],
+  noWatchdog: [mutate('covered = setTimeout(() => own.uncover(), COVER_MS);', 'covered = setTimeout(() => {}, COVER_MS);'), uncovered],
+  watchdog10s: [mutate('const COVER_MS = 20000;', 'const COVER_MS = 10000;'), uncovered],
+  watchdog30s: [mutate('const COVER_MS = 20000;', 'const COVER_MS = 30000;'), uncovered],
+  uncoverNoFade: [mutate('    if (!anim && veil.parentNode) anim = fade(0.01, () => { drop(); anim = null; });\n', ''), uncovered],
+  uncoverNowFades: [mutate('    if (now) { own.cancel(); return; }\n', ''), uncovered],
+  coverOverExplore: [mutate(" || screen || armedUntil > performance.now()) return false;", ') return false;'), uncovered],
+  coverWithoutCanvas: [mutate('    if (fit(own.host?.())) return true;', '    fit(own.host?.()); return true;'), uncovered],
+};
+for (const [name, [source, script]] of Object.entries(COVER_BAD)) void test(`r6 變異 ${name} 必須紅`, async () => { await assert.rejects(() => run(source, script), `${name} survived`); });
+// r6 規則（Background.travel／refused）：只有換到別張圖的傳送才蓋——世界地圖／世界樹回程（/api/world-map-teleport）、彩虹橋（/api/grind-target）、
+// 服務入口（service_enter，去 hub）；同一張圖、不是傳送、別的角色指令、沒有目的地都不蓋；只有蓋黑的那一筆被拒才淡出。
+const travelRule = async page => {
+  const t = (url, body, id, at = 'prt_fild08') => page.evaluate(([u, b, i, a]) => window.B.travel(u, b, i, a, 'g8l_hub'), [url, body, id, at]);
+  assert.equal(await t('/api/world-map-teleport', { mapId: 'prt_fild08' }, 'a'), false, '同一張圖');
+  assert.equal(await t('/api/item-action', { mapId: 'pay_fild01' }, 'a'), false, '不是傳送');
+  assert.equal(await t('/api/world-map-teleport', {}, 'a'), false, '沒有目的地');
+  assert.equal(await t('/api/ro/agents/7/ownership/commands', { action: 'explore_move' }, 'a'), false, '別的角色指令');
+  assert.equal(await veil(page), null);
+  assert.equal(await t('/api/grind-target?x=1', { mapId: 'pay_fild01' }, 'b'), true, '彩虹橋到別張圖');
+  near(await veil(page), 1, '送出當下全黑', 0.01);
+  await page.evaluate(() => window.B.refused('zzz'));
+  await tick(page, 600);
+  near(await veil(page), 1, '別的指令被拒不收', 0.01);
+  await page.evaluate(() => window.B.refused('b'));
+  await tick(page, 600);
+  assert.equal(await veil(page), null, '這個傳送被拒：淡出收掉');
+  assert.equal(await t('/api/ro/agents/7/ownership/commands', { action: 'service_enter' }, 'c'), true, '服務入口去世界樹');
+  await page.evaluate(() => window.B.uncover(true));
+  assert.equal(await t('/api/ro/agents/7/ownership/commands', { action: 'service_enter' }, 'c', 'g8l_hub'), false, '已在世界樹：服務入口不換圖');
+  assert.equal(await t('/api/world-map-teleport', { mapId: 'g8l_hub' }, 'd'), true, '世界樹回程');
+};
+void test('r6 換圖傳送規則：哪些送出算換到別張圖、只有蓋黑的那一筆被拒才收', () => run(SHELL, travelRule));
+const TRAVEL_BAD = {
+  sameMapCovers: mutate(' || to === at || !own.cover()) return false;', ' || !own.cover()) return false;'),
+  anyCommandTravels: mutate('const to = /^\\/api\\/(?:world-map-teleport|grind-target)$/.test(path) ? body?.mapId', 'const to = path ? body?.mapId'),
+  serviceEnterIgnored: mutate("body?.action === 'service_enter' ? hub : null", 'false ? hub : null'),
+  anyOwnershipCommand: mutate("&& body?.action === 'service_enter' ? hub : null", '? hub : null'),
+  noDestinationCovers: mutate("if (typeof to !== 'string' || !to || to === at", 'if (to === at'),
+  anyRefusalUncovers: mutate('refused(commandId) { if (commandId === coverId)', 'refused(commandId) { if (true)'),
+  refusalKeepsBlack: mutate('{ coverId = null; own.uncover(); } }', '{ coverId = null; } }'),
+};
+for (const [name, source] of Object.entries(TRAVEL_BAD)) void test(`r6 變異 ${name} 必須紅`, async () => { await assert.rejects(() => run(source, travelRule), `${name} survived`); });
+
+// 眼＋舞台（r6）：頁面送出的換圖傳送（command-post → app.js roTravelCover → stage.travelSent）當下就黑；同一張圖、不是傳送、眼沒顯示 Legacy 都不蓋；
+// 被拒（travelRefused，同一個 commandId）淡出；從別處送出的傳送在換圖開始（enter）就黑、新圖揭露才收；關眼立刻拆；開眼的第一張圖不蓋（眼自己的等待畫面）。
+const travelCover = async server => {
+  const { page, ctx, errors } = await openEye(server, server.source);
+  try {
+    const sent = (url, body, id) => page.evaluate(([u, b, i]) => window.stage.travelSent(u, b, i), [url, body, id]);
+    assert.equal(await sent('/api/world-map-teleport', { mapId: 'prt_fild08' }, 'a'), false, '同一張圖不是換圖傳送');
+    assert.equal(await sent('/api/item-action', { mapId: 'pay_fild01' }, 'a'), false, '不是傳送的指令');
+    assert.equal(await sent('/api/world-map-teleport', {}, 'a'), false, '沒有目的地');
+    assert.equal((await page.evaluate(() => window.look())).veil, null);
+    assert.equal(await sent('/api/grind-target?x=1', { mapId: 'pay_fild01' }, 'b'), true, '彩虹橋到別張圖：蓋');
+    const now = await page.evaluate(() => window.look());
+    assert.ok(now.veil === 1 && now.veilShown && now.rblShown, `送出當下全黑、蓋在 Legacy 畫面上：${JSON.stringify(now)}`);
+    await page.evaluate(() => window.stage.travelRefused('zzz'));
+    await tick(page, 600);
+    assert.equal((await page.evaluate(() => window.look())).veil, 1, '別的指令被拒不收');
+    await page.evaluate(() => window.stage.travelRefused('b'));
+    await tick(page, 600);
+    assert.equal((await page.evaluate(() => window.look())).veil, null, '這個傳送被拒：淡出收掉');
+    assert.equal(await sent('/api/ro/agents/7/ownership/commands', { action: 'service_enter' }, 'c'), true, '服務入口（去世界樹）：蓋');
+    await page.evaluate(() => window.stage.travelRefused('c'));
+    await tick(page, 600);
+    // 從別處送出的傳送：頁面只看到新圖的 base，換圖一開始就黑，一直到新圖揭露
+    await page.evaluate(() => window.base('pay_fild01', 100, 100));
+    const loading = await sample(page, 200, 16);
+    assert.ok(loading.every(s => s.veil === 1), `換圖載入中一直全黑：${loading.map(s => s.veil).join(' ')}`);
+    assert.equal(loading.at(-1).rblShown, false, 'nonvacuous: 載入中眼沒顯示 Legacy 畫面');
+    assert.equal(await sent('/api/world-map-teleport', { mapId: 'prt_fild08' }, 'x'), false, '眼沒顯示 Legacy（換圖載入中）：這次送出不另蓋（黑幕屬於來的新圖）');
+    assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+    const after = await sample(page, 2000, 50);
+    assert.ok(after.at(-1).veil === null && after.at(-1).rblShown, `新圖揭露後收掉、Legacy 畫面在：${after.map(s => s.veil).join(' ')}`);
+    assert.equal(await sent('/api/world-map-teleport', { mapId: 'prt_fild08' }, 'd'), true);
+    await page.evaluate(() => window.eye.close());
+    await tick(page, 100);
+    assert.equal((await page.evaluate(() => window.look())).veil, null, '關眼：黑幕立刻拆');
+    assert.equal(await sent('/api/world-map-teleport', { mapId: 'pay_fild01' }, 'e'), false, '眼沒顯示 Legacy：不蓋');
+    assert.equal((await page.evaluate(() => window.look())).veil, null);
+    // 再開眼：第一張圖是開眼，不是傳送——眼自己的等待畫面，不蓋黑
+    await tick(page, 3000); // 關眼過場播完，開眼鈕才可按
+    await page.click('#odinEyeToggle');
+    await tick(page, 100);
+    assert.equal((await page.evaluate(() => window.look())).veil, null, '開眼的第一張圖：不蓋黑幕');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+};
+const R6_STAGE_BAD = {
+  enterNoCover: [stageMutant(' if (Background.reveal && !opening) Background.cover(); // r6', ' // r6'), travelCover],
+  openingCovers: [stageMutant('if (Background.reveal && !opening) Background.cover();', 'if (Background.reveal) Background.cover();'), travelCover],
+  leaveKeepsCover: [stageMutant('    Background.uncover(true); Background.cancel();', '    Background.cancel();'), travelCover],
+  closedEyeCovers: [stageMutant('travelSent: (url, body, id) => want && Background.travel(', 'travelSent: (url, body, id) => Background.travel('), travelCover],
+  shownMapUnwired: [stageMutant('Background.travel(url, body, id, map, HUB_NPCS.map)', 'Background.travel(url, body, id, null, HUB_NPCS.map)'), travelCover],
+  hubUnwired: [stageMutant('Background.travel(url, body, id, map, HUB_NPCS.map)', 'Background.travel(url, body, id, map)'), travelCover],
+  refusalUnwired: [stageMutant('travelRefused: id => Background.refused(id),', 'travelRefused: () => {},'), travelCover],
+};
+void test('r6 眼＋舞台：送出換圖傳送當下全黑、別處送出的在換圖開始就黑、揭露才收、被拒淡出、關眼拆、開眼不蓋；變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
+  server.source = STAGE;
+  await travelCover(server);
+  for (const [name, [source, check]] of Object.entries(R6_STAGE_BAD)) {
+    server.source = source;
+    await assert.rejects(() => check(server), red(name), `stage mutant ${name} survived`);
+  }
+}));

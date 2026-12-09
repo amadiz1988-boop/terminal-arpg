@@ -21,7 +21,11 @@ export async function requestCommandResponseJson(fetchImpl, url, options = {}) {
   const charId = requestedCharId ?? globalThis.StateDelta?.commands?.charOf?.(commandId) ??
     (pathCharId === undefined ? null : Number(pathCharId));
   let attempts = 0;
-  const received = await globalThis.CommandTracking.post((active, retry) => {
+  // web-perf-bisect r6: every command the page sends passes here; the page's roTravelCover (app.js) turns the eye black now if it is a travel to
+  // another map, and takes the black away again on a refusal.
+  const cover = globalThis.roTravelCover?.sent?.(url, body, commandId) === true ? globalThis.roTravelCover : null;
+  let received;
+  try { received = await globalThis.CommandTracking.post((active, retry) => {
     attempts += 1;
     // The body is byte-identical on every attempt. Only a resend says so: the server may then spend one durable read
     // to answer a request the changed world would refuse (W2 SQL boundary). A first attempt never pays that read.
@@ -31,7 +35,9 @@ export async function requestCommandResponseJson(fetchImpl, url, options = {}) {
     };
     const headers = retry > 0 ? marked() : request.headers;
     return requestResponseJson(fetchImpl, url, {...request, ...(headers ? {headers} : {}), signal: active, isCurrent, setTimer, clearTimer, deadline: retry === 0 ? firstDeadline : null});
-  }, {commandId, charId, signal, isCurrent, random, setTimer, clearTimer});
+  }, {commandId, charId, signal, isCurrent, random, setTimer, clearTimer}); }
+  catch (error) { cover?.refused?.(commandId); throw error; }
+  if (!received.response.ok) cover?.refused?.(commandId);
   // A later refusal says nothing about an earlier POST whose acknowledgement was lost, unless the server says it checked:
   // admission: 'refused' (a first attempt, or a refusal decided by the request body alone). An empty lookup proves nothing (fix13): it is unknown.
   return attempts > 1 && !received.response.ok && !globalThis.CommandTracking.bodyAdmissionRefused(received.data) ? {...received, acceptanceUnknown: true} : received;

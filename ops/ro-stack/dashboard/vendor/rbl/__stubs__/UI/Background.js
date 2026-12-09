@@ -79,9 +79,10 @@ function fit(canvas) { // same box and clip as the eye's canvas (odin-eye.js sho
     : { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`, clipPath: s.clipPath };
   for (const [k, v] of Object.entries(box)) if (veil.style[k] !== v) veil.style[k] = v;
   veil.hidden = canvas.hidden && own.shown?.() !== true; // the eye is about to show the canvas (sync): the veil is there first
+  if (covered !== null) veil.hidden = false; // r6: a travel's cover is up over the eye's box whatever it shows
   return true;
 }
-function drop() { veil?.remove(); }
+function drop() { if (covered === null) veil?.remove(); } // r6: a travel's cover stays up till the next map's reveal or uncover
 // animateElement (Utils/HtmlHelper.js:83-117): linear opacity from where it is now, a cancelled run never calls back.
 function fade(to, done) {
   const from = parseFloat(veil.style.opacity) || 0, t0 = performance.now(), run = { cancelled: false };
@@ -112,6 +113,13 @@ function hold(done) {
   requestAnimationFrame(step);
   return run;
 }
+// web-perf-bisect r6 (中控 12/10; R37 on the public line: the reveal's black came 1.8-2.7 s after the arrival, the map's load and its 632-760 ms tasks
+// before it, in sight): a travel to another map is black from the moment it is sent (cover: the page's one command send, command-post.mjs, through
+// odin-rbl-stage travelSent, travel below) or, sent elsewhere, from the moment its map starts to load (odin-rbl-stage enter). The cover stays through the load and goes only
+// through the map's own reveal (remove: hold till settled and the spike is over, then the fade), as upstream's loading screen stays up till the first
+// frames are drawn (Renderer/MapRenderer.js:193-232, :630-650). Refused (uncover) or no map change in COVER_MS: the veil's own fade out.
+const COVER_MS = 20000; // R37 public cold: arrival to the reveal's black 7.2 s (warm 1.8-2.7); a travel that takes longer than this is shown as it is
+let covered = null, coverId = null; // the cover's watchdog while a cover is up; the send whose travel covered (travel)
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
   shown: null, // () => the eye shows the canvas now; set by odin-rbl-stage.mjs
@@ -140,6 +148,7 @@ const own = {
   remove(cb) {
     if (!veil || typeof requestAnimationFrame !== 'function' || !own.host?.()) { dropScreen(); cb?.(); return; }
     if (anim) anim.cancelled = true;
+    clearTimeout(covered); covered = null; // r6: the map's own transition takes the cover over (a reveal stays black, its hold lifts it)
     if (!veil.parentNode) veil.style.opacity = '0.01';
     const reveal = own.reveal && !screen; // a loading picture is up (explore): upstream's whole transition takes it away in the dark
     const cut = own.cut && !screen && !reveal;
@@ -159,8 +168,37 @@ const own = {
       anim = fade(0.01, () => { anim = null; drop(); });
     });
   },
-  // The map is left (eye closed) or replaced: no callback after this, no veil left on the page.
-  cancel() { if (anim) anim.cancelled = true; anim = null; drop(); dropScreen(); if (veil) veil.style.opacity = '0.01'; },
+  // r6: black now, over the eye's box, till the next map's reveal lifts it (remove) or uncover; a fade under way is dropped, the screen stays black.
+  cover() {
+    if (!veil || typeof globalThis.requestAnimationFrame !== 'function' || screen || armedUntil > performance.now()) return false; // an explore's loading screen is its cover
+    if (anim) { anim.cancelled = true; anim = null; }
+    clearTimeout(covered); covered = setTimeout(() => own.uncover(), COVER_MS);
+    veil.style.setProperty('opacity', '1');
+    if (fit(own.host?.())) return true;
+    clearTimeout(covered); covered = null; // no canvas on the page: nothing of the eye to cover
+    return false;
+  },
+  // No map came for the cover (refused, timed out): it fades out as any veil; now (the eye closed, the map left): gone at once.
+  uncover(now = false) {
+    if (covered === null) return;
+    clearTimeout(covered); covered = null;
+    if (now) { own.cancel(); return; }
+    if (!anim && veil.parentNode) anim = fade(0.01, () => { drop(); anim = null; });
+  },
+  // A command the page sends (command-post.mjs -> app.js roTravelCover -> odin-rbl-stage travelSent, only while the eye shows that stage's map `at`):
+  // a travel to another map covers now. Travels: the world map's towns and the World Tree's return (/api/world-map-teleport), the Rainbow Bridge
+  // (/api/grind-target) and the service entry (service_enter, to `hub`, the World Tree: service-entry-contract.mjs SERVICE_HUB_MAP). true: covered.
+  travel(url, body, commandId, at, hub) {
+    const path = String(url ?? '').split(/[?#]/)[0];
+    const to = /^\/api\/(?:world-map-teleport|grind-target)$/.test(path) ? body?.mapId
+      : /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path) && body?.action === 'service_enter' ? hub : null;
+    if (typeof to !== 'string' || !to || to === at || !own.cover()) return false;
+    coverId = commandId;
+    return true;
+  },
+  refused(commandId) { if (commandId === coverId) { coverId = null; own.uncover(); } }, // only the send that covered: its refusal takes the black away
+  // The map is left (eye closed) or replaced: no callback after this, no veil left on the page - but a travel's cover stays (r6: the next map is coming under it).
+  cancel() { if (anim) anim.cancelled = true; anim = null; drop(); dropScreen(); if (veil && covered === null) veil.style.opacity = '0.01'; },
 };
 own.ready = load() ?? Promise.resolve();
 const Background = new Proxy(own, { get: (o, k) => (k in o ? o[k] : rest[k]), set: (o, k, v) => { o[k] = v; return true; } });
