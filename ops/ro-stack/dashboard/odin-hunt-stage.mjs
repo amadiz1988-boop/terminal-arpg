@@ -26,6 +26,8 @@ import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect } from './odin-hunt-director.mjs';
 import { createTourDirector } from './odin-tour-director.mjs';
 import { TOURS } from './odin-tour-cities.mjs';
+// 12/09 使用者：城鎮導覽暫時擱置（「先不要做了」）；程式保留，入口關閉。恢復時改回 true。
+const TOUR_ENABLED = false;
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 export function installHunt({ lens, panel, exploring = () => false }) {
@@ -108,7 +110,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     set(on, tick = Renderer.tick) {
       if (Boolean(on) === wanted) return;
       wanted = Boolean(on);
-      if (on && exploring() && TOURS[mapName()] && tour.start(TOURS[mapName()], tick)) fadeOff(); else if (on) director.set(true, tick);
+      if (on && TOUR_ENABLED && exploring() && TOURS[mapName()] && tour.start(TOURS[mapName()], tick)) fadeOff(); else if (on) director.set(true, tick);
       if (!on) { tour.stop('off'); fadeBack(); director.set(false, tick); }
       cinema.set(Boolean(on));
       if (!on) { if (pip) { pip.hidden = true; pipShown = false; } if (Session.Entity) Camera.setTarget(Session.Entity); }
