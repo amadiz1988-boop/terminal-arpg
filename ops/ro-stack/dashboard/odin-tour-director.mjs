@@ -10,6 +10,7 @@ export const TOUR = Object.freeze({
   // 防暈上限（CITY-prontera §4：轉 ≤20°/s、地面平移 ≤9 格/s、每 10 秒 ≤3 切、最短鏡 1.25 s）由鏡頭資料遵守，規則表 scripts/lib/odin-tour-rules.mjs 逐幀檢查
   skipS: 1.2, farHome: 27, // 跳過＝1.2 秒平滑回主角（DESIGN §5.1）；最後一鏡離主角超過 27 格也改用它（CITY §5.3）
   people: 14, dodge: 1.5, // 伺服器只推主角 14 格內（§2.5）；路徑 1.5 格內有已推送的實體（含主角）就平移（REVIEW-r2 N1）
+  sight: 3, // 視線上（眼前 3 格、左右 1 格）有實體也算擋路，同樣避讓（CITY-payon REVIEW-r2 M2：固定鏡被主角擋住卡普拉）
   ramp: Object.freeze({ T: 0.8, L: 0.4 }), // 速度曲線：T 梯形前後各 0.8 s、L 等速頭尾 0.4 s 緩衝、S 緩入緩出（§4）
 });
 const DEG = Math.PI / 180, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -67,6 +68,8 @@ const near = (list, at, r) => list.filter(p => dist2(p, at) <= r);
 export function resolveShot(raw, ctx) {
   const variant = raw.when ? (near(ctx.people, raw.when.at, raw.when.r).length ? 'people' : 'empty') : null;
   const shot = variant && raw[variant] ? { ...raw, ...raw[variant] } : raw;
+  // drop：這個現場人數下整鏡不播（CITY-payon REVIEW-r2 M1：0 人版刪 K9）。長度 0、終點＝上一鏡的終點，導演直接跳到下一鏡。
+  if (shot.drop) return { id: shot.id, kind: shot.kind, cut: false, len: 0, variant, dodged: false, dropped: true, at: () => ctx.prev, focus: () => DEEP, label: () => ({ kind: 'deep', focus: '—', blur: '不糊', rule: 'R1' }), sounds: [], end: ctx.prev };
   const heroFar = ctx.hero && ctx.prev ? dist2(ctx.hero, ctx.prev.aim) > TOUR.farHome : false;
   const build = moves => { let prev = ctx.prev; return moves.map(move => {
     const views = move.keys.map(k => (k === 'prev' ? prev ?? place(moves[0].keys.find(x => x !== 'prev'), ctx.ground) : k === 'home' ? ctx.home(ctx.hero, prev) : place(k, ctx.ground)));
@@ -78,7 +81,9 @@ export function resolveShot(raw, ctx) {
   // dodge 是 { moves, focus }：改走這組替代運鏡（審查的退路：門洞不夠寬就停在主角身後、不穿過）。
   if (shot.dodge) {
     const others = ctx.hero ? [...ctx.people, ctx.hero] : ctx.people;
-    const hit = built.some(m => { const p = pathOf(m.views, m.orbit); for (let i = 0; i <= 20; i++) { const e = p(i / 20).eye; if (others.some(o => dist2(o, e) <= TOUR.dodge)) return true; } return false; });
+    const blocks = (v, o) => { const f = [v.aim[0] - v.eye[0], v.aim[1] - v.eye[1]], l = Math.hypot(...f) || 1, dx = o[0] - v.eye[0], dy = o[1] - v.eye[1], along = (dx * f[0] + dy * f[1]) / l;
+      return along > 0 && along <= TOUR.sight && Math.abs(dx * f[1] - dy * f[0]) / l <= 1; };
+    const hit = built.some(m => { const p = pathOf(m.views, m.orbit); for (let i = 0; i <= 20; i++) { const v = p(i / 20); if (others.some(o => dist2(o, v.eye) <= TOUR.dodge || blocks(v, o))) return true; } return false; });
     if (hit && Array.isArray(shot.dodge)) for (const m of built) m.views = m.views.map((v, i) => (m.own[i] ? { ...v, eye: [v.eye[0] + shot.dodge[0], v.eye[1] + shot.dodge[1], v.eye[2]] } : v));
     else if (hit) { built = build(shot.dodge.moves); focusList = shot.dodge.focus ?? focusList; }
     dodged = hit;
@@ -127,7 +132,7 @@ export function createTourDirector({ ground = () => 0, people = () => [], hero =
     index = i; shotAt = tick;
     shot = resolveShot(tour.shots[i], { ground, people: people(), hero: hero(), prev: last, home: homeView });
     shot.fired = new Set();
-    if (shot.cut || i === 0) counts.cuts++;
+    if (!shot.dropped && (shot.cut || i === 0)) counts.cuts++;
     counts.shots.push({ id: shot.id, variant: shot.variant, dodged: shot.dodged, len: shot.len });
   }
   function fire(t) {

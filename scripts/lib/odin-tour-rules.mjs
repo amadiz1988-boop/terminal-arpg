@@ -164,6 +164,121 @@ export const RULES = [
     const ids = C.TOURS.prontera.shots.map(s => s.id); assert.equal(ids.length, 23); assert.equal(ids[0], 'P01'); assert.equal(ids.at(-1), 'P23'); assert.equal(C.TOURS.prontera.shots.at(-1).home, true);
     const wavs = C.TOURS.prontera.shots.flatMap(s => (s.sound ?? []).flatMap(c => (c.pick ? c.pick.map(p => p[0]) : [c.file])));
     assert.deepEqual(wavs.sort(), ['effect/bs_refinefailed.wav', 'effect/bs_refinesuccess.wav', 'se_prtchbell_03.wav', 'se_prtthewaterofabrook.wav']);
-    assert.deepEqual(Object.keys(C.TOURS), ['prontera']);
+    assert.deepEqual(Object.keys(C.TOURS), ['prontera', 'payon']); // 12/09 斐揚上線：原本斷言只有普隆德拉，加城就要改這一行（期望出處：prompt「換城只加一筆 TOURS.payon」）
   }],
 ];
+
+// ── 斐揚（CITY-payon.md R3 §4、§5.2、§8；REVIEW-r2 必修 M1～M3）────────────────────────────────────────────────
+// 三種現場：主角在村中心、卡普拉與傳送員被推送（樣片同一個現場，tools/crowd-kafra.json）；全空（主角在宮牆外空地）；各鏡的人都在。
+const PAYON_ALL = [[181, 104, 0], [176, 104, 0], [215, 127, 0], [144, 173, 0], [158, 246, 0]];
+export const PAYON_SCENES = Object.freeze({ kafra: { hero: [170, 96, 0], people: PAYON_ALL.slice(0, 2) }, empty: { hero: [150, 200, 0], people: [] }, people: { hero: [150, 200, 0], people: PAYON_ALL } });
+const live = (D, C, scene) => unroll(D, C.TOURS.payon, scene).filter(s => !s.dropped);
+const eachP = (D, C, fn) => { for (const [name, scene] of Object.entries(PAYON_SCENES)) for (const shot of live(D, C, scene)) fn(shot, name, scene); };
+// 世界點在畫面上的位置（直式 384×672：水平視角＝垂直的 0.571 倍）：回傳 [x, y]，0～1 在畫面內。
+const ASPECT = 384 / 672;
+export function project(v, P) {
+  const f = dirOf(v), up0 = [0, 0, 1], r = [f[1] * up0[2] - f[2] * up0[1], f[2] * up0[0] - f[0] * up0[2], f[0] * up0[1] - f[1] * up0[0]], rl = Math.hypot(...r), R = r.map(x => x / rl);
+  const U = [R[1] * f[2] - R[2] * f[1], R[2] * f[0] - R[0] * f[2], R[0] * f[1] - R[1] * f[0]], d = P.map((x, i) => x - v.eye[i]), z = d.reduce((s, x, i) => s + x * f[i], 0);
+  if (z <= 0) return [NaN, NaN];
+  const t = Math.tan(v.fov * Math.PI / 360);
+  return [0.5 + d.reduce((s, x, i) => s + x * R[i], 0) / z / (t * ASPECT) / 2, 0.5 - d.reduce((s, x, i) => s + x * U[i], 0) / z / t / 2];
+}
+const shotIn = (D, C, scene, id) => unroll(D, C.TOURS.payon, PAYON_SCENES[scene]).find(s => s.id === id);
+const PAYON_RULES = [
+  ['斐揚・防暈：每一鏡、三種現場，轉向 ≤20°/s、眼離地 8 格內水平移動 ≤9 格/s（§4；審查 K8 最容易暈那段包含在內）', (D, C) => eachP(D, C, (shot, scene) => {
+    for (const [t, a, b] of samples(shot)) {
+      assert.ok(angle(dirOf(a), dirOf(b)) / DT <= 20 + 1e-6, `${scene} ${shot.id} t=${t.toFixed(2)} 轉 ${(angle(dirOf(a), dirOf(b)) / DT).toFixed(1)}°/s`);
+      if (b.eye[2] < 8) assert.ok(Math.hypot(b.eye[0] - a.eye[0], b.eye[1] - a.eye[1]) / DT <= 9 + 1e-6, `${scene} ${shot.id} t=${t.toFixed(2)} 平移`);
+    }
+  })],
+  ['斐揚・切點：任何 10 秒窗 ≤3 次自己加的切、最短鏡 ≥1.25 s；0 人版刪 K9 後切點少一次（§5.3、REVIEW-r2 M1）', (D, C) => {
+    const cutsOf = scene => { const shots = live(D, C, PAYON_SCENES[scene]); return [shots, shots.filter((s, i) => i > 0 && s.cut).map(s => s.start)]; };
+    for (const name of Object.keys(PAYON_SCENES)) {
+      const [shots, cuts] = cutsOf(name);
+      for (let w = 0; w < shots.at(-1).start + 10; w += 0.1) assert.ok(cuts.filter(c => c >= w && c < w + 10).length <= 3, `${name} @${w.toFixed(1)}`);
+      for (const s of shots) if (s.id !== 'K17') assert.ok(s.len >= 1.25, `${name} ${s.id}`);
+    }
+    assert.equal(cutsOf('people')[1].length, 12); assert.equal(cutsOf('empty')[1].length, 11, '0 人版刪 K9：少一個切');
+  }],
+  ['斐揚・連續鏡（K3、K6、K8、K17）從上一鏡的終點接，不跳；被刪的 K9 不影響接法', (D, C) => {
+    for (const scene of Object.values(PAYON_SCENES)) { const shots = live(D, C, scene); shots.forEach((s, i) => { if (i && !s.cut) { const a = shots[i - 1].end, b = s.at(0); for (const k of ['eye', 'aim']) assert.ok(Math.hypot(...a[k].map((v, j) => v - b[k][j])) < 1e-6, `${s.id} ${k}`); } }); }
+    assert.deepEqual(live(D, C, PAYON_SCENES.people).filter((s, i) => i && !s.cut).map(s => s.id), ['K03', 'K06', 'K08', 'K17']);
+  }],
+  ['★斐揚・對焦只有四種、依據（FOCUS-RULES）：每幀 mode 0 或 2、不降級移軸；近焦不在移動中／視野 ≥50°／焦點 ≥20 格；遠焦強度照 R14 表由上往下第一列成立的（≤30° 或 ≤6 格 ≤1；≥50° 或 ≥20 格 ≤0.3；40° ≤0.9）；推焦一鏡最多一次、推到底', (D, C) => {
+    for (const raw of C.TOURS.payon.shots) for (const list of [raw.focus, raw.people?.focus, raw.empty?.focus, raw.dodge?.focus].filter(Boolean)) {
+      for (const p of list) assert.ok(D.FOCUS_KINDS.includes(p.kind), `${raw.id} ${p.kind}`);
+      assert.ok(list.filter(p => p.kind === 'rack').length <= 1, `${raw.id} 推焦超過一次`);
+    }
+    eachP(D, C, (shot, scene) => { let last = null;
+      for (const [t, a, v] of samples(shot)) {
+        const f = shot.focus(t, v); assert.ok(f.mode === 0 || f.mode === 2, `${scene} ${shot.id} mode ${f.mode}`);
+        if (f.mode === 0) { assert.equal(f.strength, 0); continue; }
+        assert.ok(f.dir === 'far' || f.dir === 'near'); assert.equal(f.tilt, false);
+        if (f.dir === 'near') { assert.ok(Math.hypot(...v.eye.map((x, i) => x - a.eye[i])) / DT <= 2 + 1e-6, `${scene} ${shot.id} 移動中近焦`); assert.ok(v.fov < 50 && f.dist[0] < 20, `${shot.id} 近焦視野／距離`); }
+        else { const z = Math.max(...f.dist), cap = v.fov >= 50 ? 0.3 : v.fov <= 30 || z <= 6 ? 1 : z >= 20 ? 0.3 : 0.9; assert.ok(f.strength <= cap, `${scene} ${shot.id} t=${t.toFixed(2)} 遠焦強度 ${f.strength} > ${cap}`); }
+        if (shot.label(t).kind === 'rack') last = f;
+      }
+      if (last) assert.ok(last.rack > 0.999, `${scene} ${shot.id} 推焦沒推完`);
+    });
+  }],
+  ['斐揚・對焦表（§5.2）落到資料：K1、K9、K10 0 人 近焦；K4、K7 有人、K10 有人 遠焦；K3、K6 有人、K11、K15 推焦（K15 走路時遠焦）；其餘全清楚', (D, C) => {
+    const k = (scene, id, t) => { const s = shotIn(D, C, scene, id); return s.label(t ?? s.len - 0.01).kind; };
+    for (const id of ['K02', 'K05', 'K08', 'K12', 'K13', 'K14', 'K16', 'K17']) for (const sc of Object.keys(PAYON_SCENES)) assert.equal(k(sc, id), 'deep', `${sc} ${id}`);
+    for (const [sc, id] of [['people', 'K01'], ['people', 'K09'], ['empty', 'K10']]) { assert.equal(k(sc, id), 'near', id); const s = shotIn(D, C, sc, id); assert.equal(s.focus(1, s.at(1)).dir, 'near', `${id} 近焦只糊遠`); }
+    for (const [sc, id] of [['people', 'K04'], ['people', 'K07'], ['people', 'K10']]) assert.equal(k(sc, id), 'far', `${sc} ${id}`);
+    for (const id of ['K06', 'K07']) assert.equal(k('empty', id), 'deep', `0 人 ${id}`);
+    for (const [sc, id] of [['empty', 'K03'], ['people', 'K06'], ['people', 'K11'], ['people', 'K15']]) assert.equal(k(sc, id), 'rack', `${sc} ${id}`);
+    assert.equal(k('people', 'K15', 1), 'far', 'K15 走路只糊擦過的樹枝（R4、R10）');
+  }],
+  ['斐揚・現場人數（§8）：K6 3.5／2、K7 4／3.5、K10 3.5／3、K12 4／3.5；0 人版刪 K9（M1）；主角在村中心時卡普拉被推送＝K6 有人版', (D, C) => {
+    const p = Object.fromEntries(unroll(D, C.TOURS.payon, PAYON_SCENES.people).map(s => [s.id, s])), e = Object.fromEntries(unroll(D, C.TOURS.payon, PAYON_SCENES.empty).map(s => [s.id, s]));
+    for (const [id, a, b] of [['K06', 3.5, 2], ['K07', 4, 3.5], ['K10', 3.5, 3], ['K12', 4, 3.5]]) { assert.equal(p[id].variant, 'people', id); assert.equal(e[id].variant, 'empty', id); assert.equal(p[id].len, a, id); assert.equal(e[id].len, b, id); }
+    assert.equal(p.K09.len, 3); assert.equal(p.K09.dropped, undefined);
+    assert.equal(e.K09.dropped, true); assert.equal(e.K09.len, 0); assert.equal(e.K09.end, e.K08.end, '被刪的鏡終點＝上一鏡終點');
+    assert.equal(shotIn(D, C, 'kafra', 'K06').variant, 'people');
+  }],
+  ['斐揚・M1 精煉角：有人版 Antonio 站的那塊地 (144,173) 投影在畫面內（0～1）；0 人版改拍掛斧、不拍空地；每個世界焦點在它生效的那一刻都在畫面內', (D, C) => {
+    const s = shotIn(D, C, 'people', 'K10'); for (const t of [0, s.len / 2, s.len - 0.01]) { const [x, y] = project(s.at(t), [144, 173, 1.2]); assert.ok(x > 0 && x < 1 && y > 0 && y < 1, `t=${t} Antonio 在畫外 ${x.toFixed(2)},${y.toFixed(2)}`); }
+    const e = shotIn(D, C, 'empty', 'K10'); assert.equal(e.label(1).focus, '石牆上掛著的斧頭');
+    eachP(D, C, (shot, scene) => {
+      const seen = new Set();
+      for (const [t, , v] of samples(shot)) { const L = shot.label(t), f = shot.focus(t, v); if (f.mode !== 2 || seen.has(L.focus)) continue; seen.add(L.focus);
+        const raw = C.TOURS.payon.shots.find(r => r.id === shot.id), list = [raw.focus, raw[shot.variant]?.focus, raw.dodge?.focus].filter(Boolean).flat(), ph = list.find(p => p.label === L.focus);
+        if (Array.isArray(ph?.a)) { const [x, y] = project(v, [ph.a[0], ph.a[1], ph.a[2]]); assert.ok(x > 0 && x < 1 && y > 0 && y < 1, `${scene} ${shot.id} 焦點 ${ph.label} 在畫外 ${x.toFixed(2)},${y.toFixed(2)}`); } }
+    });
+  }],
+  ['斐揚・M2 避讓：主角在 K5 路徑 1.5 格內 → 整條路平移、全程離他 ≥1.5 格，K6 跟著；眼前 3 格（左右 1 格）的視線上有人也避讓，4 格外或旁邊 2 格不算；穿越鏡（K3、K11）有人擋就停在門外不穿過', (D, C) => {
+    const run = (id, hero, people = [], prev = null) => D.resolveShot(C.TOURS.payon.shots.find(s => s.id === id), { ground: flat, people, hero, prev, home: D.homeOf });
+    const k5 = run('K05', [170, 96, 0]); assert.equal(k5.dodged, true);
+    for (let t = 0; t <= k5.len; t += 0.05) assert.ok(Math.hypot(k5.at(t).eye[0] - 170, k5.at(t).eye[1] - 96) >= 1.5, `t=${t.toFixed(2)} 穿過主角`);
+    const k6 = D.resolveShot(C.TOURS.payon.shots.find(s => s.id === 'K06'), { ground: flat, people: [[181, 104, 0]], hero: [170, 96, 0], prev: k5.end, home: D.homeOf }); assert.deepEqual(k6.at(1).eye, k5.end.eye, 'K6 跟著平移後的終點');
+    assert.equal(run('K05', [150, 200, 0]).dodged, false, '主角不在路上：照原路');
+    // 固定鏡 K10 有人版：眼 (150,175) 看 (140,173)
+    const k10 = (who) => D.resolveShot(C.TOURS.payon.shots.find(s => s.id === 'K10'), { ground: flat, people: [[144, 173, 0], ...who], hero: [150, 200, 0], prev: null, home: D.homeOf });
+    assert.equal(k10([[148, 174.6, 0]]).dodged, true, '眼前 2 格、視線上');
+    assert.ok(k10([[148, 174.6, 0]]).at(1).eye[1] > 176.5, '眼往北移');
+    assert.equal(k10([[145.6, 174.1, 0]]).dodged, false, '4.5 格外不算');
+    assert.equal(k10([[148.4, 177, 0]]).dodged, false, '旁邊 2 格不算');
+    assert.equal(k10([[151, 175, 0]]).dodged, true, '眼後 1 格：路徑 1.5 格內');
+    const k3 = run('K03', [122, 30, 0], [], D.place({ eye: [122, 18], eh: 9, at: [122, 43], th: 3.5, fov: 30 }, flat)); assert.equal(k3.dodged, true); assert.ok(k3.end.eye[1] < 19, 'K3 停在橋頭');
+    const k11 = run('K11', [156, 186, 0]); assert.equal(k11.dodged, true); assert.ok(k11.end.eye[1] <= 173, 'K11 停在門外');
+    assert.equal(run('K11', [150, 200, 0]).dodged, false);
+  }],
+  ['斐揚・M3 中和門定格：最後一格視野 22°、匾額 (226,330) 在畫面中央三分之一、焦點已推到匾額', (D, C) => {
+    const s = shotIn(D, C, 'people', 'K15'), v = s.at(s.len - 0.01), [x, y] = project(v, [226, 330, 5.5]);
+    assert.equal(v.fov, 22); assert.ok(x > 1 / 3 && x < 2 / 3 && y > 1 / 3 && y < 2 / 3, `匾額 ${x.toFixed(2)},${y.toFixed(2)}`);
+    const f = s.focus(s.len - 0.01, v); assert.equal(f.rack, 1); assert.ok(f.dist[1] > 30, '焦距在匾額（約 33 格）');
+  }],
+  ['斐揚・資料：17 鏡 K01 起 K17 收（回主角）；不用普隆德拉當心跳的精煉聲（審查 M1-4）；BGM 照 mp3nametable 14', (D, C) => {
+    const T = C.TOURS.payon, ids = T.shots.map(s => s.id); assert.equal(ids.length, 17); assert.equal(ids[0], 'K01'); assert.equal(ids.at(-1), 'K17'); assert.equal(T.shots.at(-1).home, true);
+    assert.equal(T.map, 'payon'); assert.equal(T.bgm, '14');
+    assert.equal(JSON.stringify(T).includes('bs_refine'), false);
+  }],
+  ['導演・drop：被刪的鏡長度 0、播放時直接跳過、不算切、不出聲', D => {
+    const tour = { shots: [{ id: 'A', moves: [{ len: 1, keys: [{ eye: [0, 0], at: [0, 9], fov: 30 }] }] }, { id: 'B', when: { at: [50, 50], r: 1 }, empty: { drop: true }, sound: [{ at: 0, file: 'x.wav' }], moves: [{ len: 1, keys: [{ eye: [5, 0], at: [5, 9], fov: 30 }] }] }, { id: 'C', moves: [{ len: 1, keys: [{ eye: [9, 0], at: [9, 9], fov: 30 }] }] }] };
+    const heard = [], d = D.createTourDirector({ hero: () => [0, 0, 0], sound: f => heard.push(f) });
+    d.start(tour, 0); for (let t = 0; t < 1990; t += 10) d.frame(t);
+    assert.equal(d.diagnostics(1990).shot, 'C'); assert.equal(d.frame(1100).main.eye[0], 9); assert.equal(d.diagnostics().cuts, 2); assert.deepEqual(heard, []);
+  }],
+];
+RULES.push(...PAYON_RULES);
