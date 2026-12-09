@@ -196,7 +196,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   Damage.render = function (...args) { if (active && registered) { deferred = args; return undefined; } return damage.apply(this, args); };
   PostProcess.render = function (g, ...rest) {
     const r = render.call(this, g, ...rest);
-    if (!registered) { registered = true; PostProcess.register(Module, gl); }
+    if (!registered) { registered = true; PostProcess.register(Module, gl); settle = now() + GLASS.settleMs; windowFrom = 0; intervals = []; } // 新圖第一次畫出來才起算（載圖比 3 秒久也不算；odin-gfx 從 Ground.init 起算）
     if (deferred) { const a = deferred; deferred = null; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); damage.apply(Damage, a); }
     return r;
   };

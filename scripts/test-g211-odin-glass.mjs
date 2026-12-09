@@ -213,6 +213,16 @@ void test('install: 降級照 odin-dof（5 秒內 >10% 的幀 >25 ms 降一級�
   assert.equal(d.g.level(), LEVEL.FULL);
 });
 
+void test('install: 換圖的 3 秒從新圖第一次畫出來（重新登記）才起算：載圖比 3 秒久時，載完後的慢幀也不算（odin-gfx 從 Ground.init 起算同理）', () => {
+  let m = 'g8l_hub'; const s = setup({ map: () => m }); s.g.force({ weather: 'rain' });
+  for (let i = 0; i < 400; i++) s.frame(16);
+  m = 'prontera'; s.frame(16); // 換圖開始：地圖名先變
+  s.advance(5000); s.L.PostProcess.clean(); // 載圖 5 秒（Legacy 換圖時清空後製模組），之後新圖才開始畫
+  for (let i = 0; i < 90; i++) s.frame(30); // 新圖剛畫出來的 2.7 秒慢幀（貼圖、NPC 還在載）
+  for (let i = 0; i < 400; i++) s.frame(16);
+  assert.equal(s.g.level(), LEVEL.FULL);
+});
+
 void test('install: 強度關／淡／標準 → 合成的 uK（0 不跑、0.5、1）', () => {
   for (const [k, on] of [[STRENGTH.off, false], [STRENGTH.light, true], [STRENGTH.std, true]]) {
     const s = setup({ strength: () => k }); s.g.force({ weather: 'rain' }); s.frame(); s.frame();
