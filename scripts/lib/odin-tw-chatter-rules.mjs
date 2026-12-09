@@ -131,10 +131,10 @@ export const RULES = [
     MemoryManager.set(`${tag}.str`, { layers });
     const remove = mod.removeWithoutQuery(MemoryManager.remove, MemoryManager);
     for (const ext of ['.spr', '.pal', '.str', '-never.spr']) remove(gl, tag + ext);
-    remove(gl, undefined);
+    remove(gl, undefined); remove(gl, 42); // not in memory: Legacy's remove returns at once (MemoryManager.js:207-209), nothing is read as a name
     assert.deepEqual(calls.deleted.toSorted((a, b) => a.localeCompare(b)), ['f0', 'f2', 'm0', 'm1', 'p2', 'pal'], 'each texture once');
     assert.equal(calls.isTexture, 0, 'no synchronous GPU query');
-    assert.equal(MemoryManager.exist(undefined), false, 'no slot for no file');
+    assert.deepEqual([MemoryManager.exist(undefined), MemoryManager.exist(42)], [false, false], 'no slot made');
     assert.deepEqual(['.spr', '.pal', '.str', '-never.spr'].map(ext => MemoryManager.exist(tag + ext)), [false, false, false, false], 'entries gone, none made');
     assert.deepEqual([frames.map(f => f.texture), layers[0].materials, layers[1].materials], [[null, null, null], [null, null], [null]], 'nothing points at a deleted texture');
     mod.dropTextures(null, { texture: 'x' }); mod.dropTextures(gl, null); mod.dropTextures(gl, 'blob:x');

@@ -42,9 +42,9 @@ export function dropTextures(gl, data) {
   for (const layer of data.layers ?? []) for (const [i, material] of (layer?.materials ?? []).entries()) if (material) { gl.deleteTexture(material); layer.materials[i] = null; }
 }
 // remove: Legacy's MemoryManager.remove; memory: its MemoryManager. The remove the stage puts in its place: textures dropped first, then Legacy's own.
-// No filename: get() would make an 'undefined' slot (MemoryManager.js:56-60) that remove() never drops.
+// exist first: get() makes a slot for a file it lacks (MemoryManager.js:56-60), and remove() then goes on to read that name as a string (:212).
 export const removeWithoutQuery = (remove, memory) => (gl, filename) => {
-  if (filename) dropTextures(gl, memory.get(filename));
+  if (memory.exist(filename)) dropTextures(gl, memory.get(filename));
   return remove(gl, filename);
 };
 

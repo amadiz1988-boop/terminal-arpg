@@ -112,8 +112,8 @@ const MUTANTS = [
   ['drop: no GL guard', 'if (!gl || !data) return;', 'if (!data) return;'],
   ['drop: no data guard', 'if (!gl || !data) return;', 'if (!gl) return;'],
   // r3: removeWithoutQuery
-  ['remove: no textures dropped', '  if (filename) dropTextures(gl, memory.get(filename));\n', ''],
-  ['remove: no filename guard', '  if (filename) dropTextures(', '  if (true) dropTextures('],
+  ['remove: no textures dropped', '  if (memory.exist(filename)) dropTextures(gl, memory.get(filename));\n', ''],
+  ['remove: makes slots', '  if (memory.exist(filename)) dropTextures(', '  if (filename) dropTextures('],
   ['remove: Legacy remove skipped', '  return remove(gl, filename);\n', ''],
   // R7: preloadLooks / lookDecoded / the gate's decoded admit
   ['gate: decoded ones wait the gap', '      const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, cap - shown.size));', '      const out = [];'],
