@@ -270,6 +270,17 @@ void test('大廳那段：沒選守護神才抓預設那位，選過的不問', 
 void test('執行：上限、位元組進度、不重抓、換圖中斷、省流量、時機', () => load(PRELOAD).then(runRules));
 const budgetRule = mod => assert.equal(mod.BUDGET_BYTES, 50 * 1024 * 1024, '上限 50 MB'); // R7：世界樹 NPC 22 MB 加上地圖、烘焙、影片
 void test('R7：預載上限 50 MB', () => load(PRELOAD).then(budgetRule));
+// web-perf-cold（G8L-211 冷快取，R38 公網 logo 92 秒、logo 期間 1210 筆 TW）：logo 那輪的預設清單不含世界樹整包 NPC（295 組、22 MB）；
+// 抵達視野內那 21 組由舞台 prime 在 logo 後面載＋解碼（test-g211-odin-logo-prime），其餘照 Legacy 進視野才載。用真的 odin-hub-npcs.mjs 當預設。
+const PRELOAD_REAL = PRELOAD.replace("import('./odin-hub-npcs.mjs')", `import('${new URL('../ops/ro-stack/dashboard/odin-hub-npcs.mjs', import.meta.url)}')`);
+async function coldNpcRule({ openingPreloadList }) {
+  const net = fakeNet({ [`${RBL}prefetch/prt_fild08.json`]: MAP_LIST });
+  const items = await openingPreloadList({ map: 'prt_fild08', lobby: async () => ['/m/film.mp4'], services: null, bake: null, fetch: net.fetch });
+  assert.deepEqual(items.filter(item => item.part === 'npc' || /\/sprite\/npc\//.test(item.url)).length, 0, 'logo 那輪（已登入）預設不列世界樹整包 NPC');
+  assert.deepEqual(items.map(item => item.part), ['lobby', 'map', 'map', 'map'], '大廳、地圖照舊');
+}
+void test('冷快取：logo 預設清單不含世界樹整包 NPC', () => load(PRELOAD_REAL).then(coldNpcRule));
+void test('變異 coldNpcBack 必須紅', () => assert.rejects(() => load(swap(PRELOAD_REAL, 'npcs = null, fetch', 'npcs = npcMedia, fetch')).then(coldNpcRule), red('coldNpcBack')));
 const PRELOAD_BAD = {
   mapBeforeLobby: [swap(PRELOAD, "  if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }\n", '').replace("  return items;\n}", "  if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* x */ }\n  return items;\n}"), listRules],
   storedChoiceAsked: [swap(PRELOAD, '  if (currentGuardian() !== null) return [];\n', ''), lobbyRules],
