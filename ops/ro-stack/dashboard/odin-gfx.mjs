@@ -22,7 +22,7 @@ export const GFX = Object.freeze({
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
   torch: Object.freeze({ radius: 5.5, color: Object.freeze([1.0, 0.66, 0.36]), gain: 1.3, height: 1.6, others: 3, otherGain: 0.45, otherRadius: 4.5 }),
   lampGain: 0.95, lampReach: 32, // 夜燈亮度、離主角多遠以內的燈才挑（格）
-  particles: Object.freeze({ rain: 260, snow: 200, sand: 240, leaf: 36, petal: 28 }),
+  particles: Object.freeze({ rain: 260, snow: 200, sand: 240, leaf: 12, petal: 9 }), // 落葉、花瓣：G8L-211 玻璃層 r4（使用者 12/10「少一點」）減到原來（36、28）的 1/3
   vtxWidth: 2048, // 模型頂點資料表寬（gl_VertexID → 列、行）
   fogNear: 24, fogFar: 150, // 霧天（weather.fog＝1）時 Legacy 霧的起訖距離（視線距離）
 });
@@ -456,7 +456,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (w.snow > 0.02 && !vendor) out.push([PARTICLE.snow, P.snow * w.snow, w.snow]);
     if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
     const kind = scene?.particle, calm = 1 - Math.min(1, w.rain + w.snow);
-    if ((kind === 'leaf' || kind === 'petal') && calm > 0) out.push([PARTICLE[kind], P[kind] * Math.min(1, windNow * 1.4) * calm, 1]);
+    if ((kind === 'leaf' || kind === 'petal') && calm > 0) out.push([PARTICLE[kind], P[kind], Math.min(1, windNow * 1.4) * calm]); // 數量固定、風小就淡（舊式數量跟陣風變＝粒子忽然出現／消失＝閃）
     return out.filter(([, n]) => n >= 1);
   }
   function drawParticles() {

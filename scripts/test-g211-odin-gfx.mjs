@@ -411,6 +411,18 @@ void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／
   assert.ok(kinds().includes(PARTICLE.snow));
 });
 
+void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「少一點、慢一點、不能閃」）：數量是原來（36、28）的約 1/3，而且不跟陣風增減（只變淡）', async () => {
+  assert.ok(GFX.particles.leaf <= 12 && GFX.particles.petal <= 10, `fewer: ${GFX.particles.leaf} ${GFX.particles.petal}`);
+  for (const kind of ['leaf', 'petal']) {
+    const r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: { scene: { particle: kind } } } }) } });
+    r.Ground.init(r.gl, {}); await new Promise(ok => setTimeout(ok, 0)); // 場景清單（manifest）讀進來
+    r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('clear');
+    const counts = new Set();
+    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.frame(); counts.add(JSON.stringify(r.gfx.diagnostics().particles)); } } // 陣風一直在變（odin-gfx-sky gust）
+    assert.deepEqual([...counts], [JSON.stringify([[PARTICLE[kind], GFX.particles[kind]]])], `${kind}: the same particles every frame`);
+  }
+});
+
 void test('odin-gfx R7: 影子網格快取 — 沒動就沿用（不再讀地面），走動／換圖就重算', () => {
   let reads = 0, sent = null;
   const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0] };
