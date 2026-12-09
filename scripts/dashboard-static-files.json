@@ -359,6 +359,7 @@
     "odin-hunt-director.mjs",
     "odin-hunt-flight.mjs",
     "odin-drone.mjs",
+    "odin-drone-auto.mjs",
     "odin-drone-worker.mjs",
     "odin-hunt-stage.mjs",
     "odin-tour-cities.mjs",

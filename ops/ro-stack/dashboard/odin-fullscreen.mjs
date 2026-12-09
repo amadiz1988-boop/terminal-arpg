@@ -23,6 +23,7 @@
 // The clip's sound (12/06 user: it had none): what the player hears, from the page (sound(), app.js pageAudioCopy), added to the canvas stream as Web
 // MediaRecorder takes one stream (video + audio tracks). Legacy has no video (only Controls/ScreenShot.js), so no counterpart; a browser whose recorder
 // refuses the sound records the picture alone, as before.
+import { AUTO, idleText, nextIdle, readIdle } from './odin-drone-auto.mjs';
 export const MAX_RECORD_MS = 60000; // DESIGN §17: one clip stops and saves itself after 60 s
 const VIDEO_TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
 export const HINT_MS = 4000; // the turn hint goes away by itself (or on the phone's turn, or a second press)
@@ -38,6 +39,7 @@ const DRONE_BUTTONS = [ // [name, label, icon]：空拍機的三顆鈕（PLAN §
   ['home', '回到角色', '<circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>'],
   ['up', '上升', '<path d="m6 15 6-6 6 6"/>'],
   ['down', '下降', '<path d="m6 9 6 6 6-6"/>'],
+  ['auto', '自動探索', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'], // G8L-211 自動探索：點一下循環 10 → 30 → 60 秒 → 關（g211-drone-auto PLAN §6.2）
 ];
 const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to right, close last (the top-right corner); 12/06 錄影／拍照 in portrait too
@@ -69,7 +71,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   const pad = doc.createElement('div');
   pad.className = 'odin-drone-pad'; pad.hidden = true;
-  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i>${name === 'home' ? `<span>${label}</span>` : ''}</button>`).join('');
+  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i>${name === 'home' || name === 'auto' ? `<span>${label}</span>` : ''}</button>`).join('');
   win.append(pad);
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
@@ -277,8 +279,15 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(type, liftEnd);
   }
   pad.querySelector('.odin-drone-home').addEventListener('click', () => { if (directed) direct(); });
+  // 自動探索的閒置門檻：存在本機（localStorage，只是畫面偏好），立刻告訴空拍機；字面跟著設定
+  const autoLabel = () => { const v = readIdle(store), node = pad.querySelector('.odin-drone-auto'); node.querySelector('span').textContent = idleText(v); node.setAttribute('aria-label', idleText(v)); };
+  pad.querySelector('.odin-drone-auto').addEventListener('click', () => {
+    const v = nextIdle(readIdle(store));
+    try { store?.setItem(AUTO.idleKey, String(v)); } catch { /* not kept */ }
+    flying()?.idle?.(v); autoLabel();
+  });
   function droneChanged(event) {
-    if (!event.detail?.on) liftEnd();
+    if (!event.detail?.on) liftEnd(); else autoLabel();
     if (event.detail?.auto && directed) direct(); else paint();
   }
   doc.addEventListener('odin-drone', droneChanged);

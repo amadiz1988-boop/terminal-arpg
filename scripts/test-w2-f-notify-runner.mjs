@@ -290,3 +290,11 @@ test('G8L-211 town drone tests have both scheduling and explicit registrations',
     assert.equal(registry.added.filter(arg => arg === file).length, 1);
   }
 });
+
+test('G8L-211 drone auto-explore tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-drone-auto.mjs', 'scripts/test-g211-odin-drone-auto-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});

@@ -309,13 +309,20 @@ export function pitchFloor(eye, yaw, aspect, rect, z0, fov = DRONE.fov) {
 export const footK = (aspect, fov = DRONE.fov) => 1.03 * Math.hypot(...halfTan(fov, aspect));
 // 上升係數（r2 中控 ①）：速度＝c·(離地＋liftBase)；從離地 clear 到離地 top，指數爬升要 liftTime 秒：c＝ln((top＋base)÷(clear＋base))÷T。
 export const liftK = topAgl => Math.max(0.05, Math.log((Math.max(DRONE.clear, topAgl) + DRONE.liftBase) / (DRONE.clear + DRONE.liftBase)) / DRONE.liftTime);
+const lookAtPoint = (e, t) => { const dx = t[0] - e[0], dy = t[1] - e[1], dz = t[2] - e[2]; return { yaw: Math.atan2(-dx, dy) / DEG, pitch: 180 + Math.atan2(-dz, Math.hypot(dx, dy)) / DEG }; };
 const wrap180 = a => ((((a + 180) % 360) + 360) % 360) - 180;
 
 // ---- 控制器（舞台用；狀態在這裡，世界與時間由呼叫端給）
 // world()：上面那個 world 少 hTop、gMax 以外的部分＋{ gMax }（地面最高）；aspect()：畫面寬÷高。回傳 { on, start, stop, stick, lift, look, dolly, frame, optics, diagnostics }。
 // frame(tick) 回傳 { view: { eye, aim, fov }, far, notice }；notice：這一幀第一次貼上邊界（每次貼上只一次，離開緩衝帶才重新計次）。
+// G8L-211 自動探索（g211-drone-auto PLAN r3 §6）：閒置滿門檻（預設 30 秒，可設 10／30／60／關）就由 odin-drone-auto.mjs 的自動駕駛接手；
+// 自動時位置照生成的路線走（仍過同一個 move 碰撞與隨高度內縮的飛行框），雲台照用 follow（自動上限：偏航 10°/s、俯仰 8°/s，GUIDE §3）、roll 恆 0、
+// 俯仰照樣夾在不露白下限。任何輸入（搖桿、升降、拖曳、雙指、畫面任何一處按下）同一幀交還：位置、角度原封不動，手動的速度初值＝自動這一幀的速度。
 export const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength: 0, dir: 'far', range: 0.16 }); // 全清楚（FOCUS-RULES 第 42 列：空拍／鳥瞰＝全清楚）
-export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
+// auto：自動探索模組（odin-drone-auto.mjs 的 { AUTO, createAutoPilot, newSeed }，由舞台傳入；這個檔不 import，純計算規則表／變異測試照舊用 data: URL 載入）；沒給就不接手
+export function createDrone({ world = () => null, aspect = () => 1, autoSeed = null, auto = null } = {}) {
+  let table = null, idleSec = 0, lastInput = 0, pilot = null, autoRec = null; // 自動探索：表、閒置門檻、最後一次輸入（幀時間 ms）、自動駕駛
+  const autoStats = { takeovers: 0, handbacks: 0, blocked: 0, frames: 0 };
   let on = false, pose = null, last = 0, mx = 0, my = 0, lift = 0, dollyPx = 0, drag = null, yawT = 0, pitchT = 0, yawV = 0, pitchV = 0, armed = true, notices = 0;
   let cam = null, camV = [0, 0, 0], view = null; // r2：鏡頭（雲台）位置與速度；pose 是機身（碰撞解算的那一個），yaw／pitch 是雲台的
   const stats = { frames: 0, edges: 0, floorHits: 0, autoTurn: 0 };
@@ -333,29 +340,76 @@ export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
     return { ...w, hTop: top, rect, g0, k, boxAt, ceilAt, liftK: liftK(top - (w.gMax ?? 0)), hBand: DRONE.topBand * Math.max(1, top - (w.gMax ?? 0)) };
   }
   const look = (eye, yaw, pitch) => { const f = forward(yaw, pitch); return { eye, aim: eye.map((v, i) => v + f[i] * DRONE.aimDist), fov: DRONE.fov }; };
+  // ---- 自動探索
+  function touch() { lastInput = last; handBack(); }
+  function handBack() { // 交還（PLAN §6.4）：位置、角度不動；手動速度初值＝自動這一幀的速度（pose.vx…已寫好）；目標角度＝現在的角度
+    if (!pilot) return;
+    pilot = null; autoRec = null; autoStats.handbacks++;
+    if (pose) { yawT = pose.yaw; pitchT = pose.pitch; }
+  }
+  const bodyOf = (w, h) => (w.boxAt ? { ...w, hTop: Math.max(w.ceilAt(pose.x, pose.y), Math.min(w.hTop, h)), box: w.boxAt(h) } : w);
+  const okOf = w => (x, y, h) => { const b = w.boxAt ? w.boxAt(h) : w.box; return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && h <= (w.ceilAt ? w.ceilAt(x, y) : w.hTop) && h >= floorAt(w, x, y, h) + 0.5; };
+  function takeOver(w, tick) { // 接手（PLAN §6.3）：從這一幀的鏡頭位置、速度、角度接（不跳）
+    if (!cam) return;
+    pilot = auto.createAutoPilot(table, { seed: autoSeed ?? auto.newSeed(), world: { ok: okOf(w), floor: (e, yaw) => (w.rect ? pitchFloor(e, yaw, aspect(), w.rect, w.g0) : DRONE.pitchMin) }, avoid: auto.recentOpen?.() ?? [] });
+    pilot.start({ eye: [...cam], vel: [...camV], yaw: pose.yaw, pitch: pose.pitch }, tick / 1000);
+    auto.noteOpen?.(pilot.opening?.()); // r5：記下這次的開場主體，下次避開
+    mx = my = lift = dollyPx = 0; drag = null; autoStats.takeovers++;
+  }
+  function autoFrame(w, tick, t) {
+    const s = pilot.sample(tick / 1000);
+    if (!s) { handBack(); return null; }
+    autoStats.frames++; autoRec = s.rec ?? autoRec;
+    if (s.cut) { pose.x = s.eye[0]; pose.y = s.eye[1]; pose.h = s.eye[2]; cam = [...s.eye]; camV = [0, 0, 0]; }
+    else {
+      const m = move({ x: pose.x, y: pose.y, h: pose.h }, s.eye[0] - pose.x, s.eye[1] - pose.y, s.eye[2] - pose.h, bodyOf(w, Math.min(pose.h, s.eye[2])));
+      if (Math.hypot(m.x - s.eye[0], m.y - s.eye[1], m.h - s.eye[2]) > 0.05) autoStats.blocked++; // 碰撞或飛行框改了位置（殼不該讓這發生；記下來）
+      camV = t > 0 ? [(m.x - cam[0]) / t, (m.y - cam[1]) / t, (m.h - cam[2]) / t] : camV;
+      pose.x = m.x; pose.y = m.y; pose.h = m.h; cam = [m.x, m.y, m.h];
+    }
+    [pose.vx, pose.vy, pose.vh] = camV;
+    const l = lookAtPoint(cam, s.aim), floorP = w.rect ? pitchFloor(cam, pose.yaw, aspect(), w.rect, w.g0) : DRONE.pitchMin;
+    yawT = pose.yaw + wrap180(l.yaw + s.off[0] - pose.yaw);
+    pitchT = clamp(Math.max(l.pitch + s.off[1], floorP + 2), DRONE.pitchMin, DRONE.pitchMax);
+    if (s.cut) { pose.yaw = yawT; pose.pitch = pitchT; yawV = pitchV = 0; }
+    [pose.yaw, yawV] = follow(pose.yaw, yawT, yawV, auto.AUTO.look, auto.AUTO.yawRate, auto.AUTO.yawAccel, t);
+    [pose.pitch, pitchV] = follow(pose.pitch, pitchT, pitchV, auto.AUTO.look, auto.AUTO.pitchRate, auto.AUTO.pitchAccel, t);
+    if (floorP > pose.pitch) { pose.pitch = floorP; pitchV = Math.max(0, pitchV); stats.floorHits++; } // 自動也硬夾不露白下限（同手動）
+    view = look([...cam], pose.yaw, pose.pitch);
+    return { view, far: farOf(w.hTop), notice: false, auto: s };
+  }
   return {
     on: () => on,
     // 進場：眼睛、偏航、俯仰從 Legacy 當下的鏡頭來（無縫接上）。
     start(eye, yaw, pitch, tick = 0) {
-      on = true; last = tick; mx = my = lift = dollyPx = 0; drag = null; armed = true;
+      on = true; last = tick; lastInput = tick; pilot = null; mx = my = lift = dollyPx = 0; drag = null; armed = true;
       const p = clamp(Number(pitch) || 220, DRONE.pitchMin, DRONE.pitchMax), y = Number(yaw) || 0;
       pose = { x: eye[0], y: eye[1], h: eye[2], yaw: y, pitch: p, vx: 0, vy: 0, vh: 0 }; yawT = y; pitchT = p; yawV = pitchV = 0;
       cam = [eye[0], eye[1], eye[2]]; camV = [0, 0, 0]; view = null;
     },
-    stop() { on = false; pose = null; cam = null; view = null; drag = null; mx = my = lift = dollyPx = 0; },
-    stick(x, y) { mx = clamp(Number(x) || 0, -1, 1); my = clamp(Number(y) || 0, -1, 1); },
-    lift(v) { lift = clamp(Number(v) || 0, -1, 1); },
+    stop() { pilot = null; on = false; pose = null; cam = null; view = null; drag = null; mx = my = lift = dollyPx = 0; },
+    stick(x, y) { mx = clamp(Number(x) || 0, -1, 1); my = clamp(Number(y) || 0, -1, 1); if (mx || my) touch(); },
+    lift(v) { lift = clamp(Number(v) || 0, -1, 1); if (lift) touch(); },
     // 單指拖曳：(x, y) 螢幕座標、width 畫面寬；null 放開。往右拖＝偏航減（同 Legacy Camera.js:384 的正負），往下拖＝抬頭。偏航不夾（360° 自由轉）。
     look(x, y, width = 1) {
       if (x === null) { drag = null; return; }
+      touch();
       if (drag) { yawT -= ((x - drag.x) / Math.max(1, width)) * DRONE.yawPerWidth; pitchT = clamp(pitchT - ((y - drag.y) / Math.max(1, width)) * DRONE.yawPerWidth, DRONE.pitchMin, DRONE.pitchMax); }
       drag = { x, y };
     },
-    dolly(px) { dollyPx += Number(px) || 0; },
+    dolly(px) { dollyPx += Number(px) || 0; if (px) touch(); },
+    // 自動探索：表（odin-drone-auto.mjs decodeTable；null＝這城沒有表＝不接手）、閒置門檻（秒，0＝關）、畫面任何一處的輸入
+    table(t) { table = t ?? null; if (!table) handBack(); },
+    idle(sec) { idleSec = Math.max(0, Number(sec) || 0); lastInput = last; if (!idleSec) handBack(); },
+    touch,
+    auto: () => Boolean(pilot),
+    autoLog: () => pilot?.log() ?? [],
     frame(tick) {
       if (!on || !pose) return null;
       const dt = last ? (tick - last) / 1000 : 0; last = tick;
       const w = worldNow();
+      if (w && auto && !pilot && table && idleSec > 0 && tick - lastInput >= idleSec * 1000) takeOver(w, tick);
+      if (w && pilot) { const out = autoFrame(w, tick, clamp(dt, 0, DRONE.dtMax)); if (out) return out; }
       if (w) {
         const t = clamp(dt, 0, DRONE.dtMax), time = drag ? DRONE.dragTau : DRONE.lookTau;
         // 1. 機身：搖桿跟雲台偏航；碰撞、沿牆滑、邊界只在這裡（r1 的 step 原封不動）。r2 ②：上限用這一點的局部上限、水平框用這個高度的框。
@@ -400,6 +454,6 @@ export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
     optics: () => ({ fov: DRONE.fov, dof: DEEP, damage: 1 }),
     // 給呼叫端看的是畫面上那一個（雲台）：位置＝鏡頭、角度＝雲台；機身另放在 body。
     pose: () => (pose ? { ...pose, ...(cam ? { x: cam[0], y: cam[1], h: cam[2] } : {}), body: { x: pose.x, y: pose.y, h: pose.h } } : null),
-    diagnostics: () => ({ on, pose: pose ? { x: +(cam?.[0] ?? pose.x).toFixed(2), y: +(cam?.[1] ?? pose.y).toFixed(2), h: +(cam?.[2] ?? pose.h).toFixed(2), yaw: +pose.yaw.toFixed(2), pitch: +pose.pitch.toFixed(2), bx: +pose.x.toFixed(2), by: +pose.y.toFixed(2), bh: +pose.h.toFixed(2) } : null, notices, ...stats }),
+    diagnostics: () => ({ auto: { on: Boolean(pilot), idle: idleSec, table: table?.map ?? null, rec: autoRec, ...autoStats, pilot: pilot?.diagnostics() ?? null }, on, pose: pose ? { x: +(cam?.[0] ?? pose.x).toFixed(2), y: +(cam?.[1] ?? pose.y).toFixed(2), h: +(cam?.[2] ?? pose.h).toFixed(2), yaw: +pose.yaw.toFixed(2), pitch: +pose.pitch.toFixed(2), bx: +pose.x.toFixed(2), by: +pose.y.toFixed(2), bh: +pose.h.toFixed(2) } : null, notices, ...stats }),
   };
 }
