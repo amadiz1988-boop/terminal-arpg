@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GFX, LEVEL, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, LEVEL, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
@@ -421,6 +421,8 @@ void test('odin-gfx R9: 主角火把光心偏右手、影子在火把光裡淡�
   r.frame(); r.frame();
   const torch = r.gfx.diagnostics().lightList[0];
   assert.deepEqual([torch[0], torch[2]], [10.5 + GFX.torch.hand[0], 20.5 + GFX.torch.hand[1]], 'facing north: right hand = east, a bit forward');
+  const lit = r.Ground.getShadowFactor(10, 20), want = Math.min(1.35, 0.77 + 1.1 * lightAt(r.gfx.diagnostics().lightList, 10.5, -1, 20.5)); // 原廠明暗 0.77（rig）＋火把
+  assert.ok(Math.abs(lit - want) < 0.02 && lit > 1.1, `hero lit by own torch ${lit} vs ${want}`);
   const night = sent.filter((_, i) => i % 6 === 5);
   assert.ok(night.length && night.every(a => a < GFX.shadow * 0.5), `moon shadow faded under the torch ${night[0]}`);
   r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.advance(1100); r.frame(); r.frame();

@@ -283,7 +283,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       f = Math.min(1, Math.max(0.6, (lum(col.sun) * sunK * s[0] * cl + lum(col.sky) * skyK * s[1]) * s[2])); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
     }
     if (!lightsNow.length) return f;
-    return Math.min(1.35, f + 0.8 * lightAt(lightsNow, x + 0.5, -Altitude.getCellHeight(x, y) - 1, y + 0.5)); // R6：火把、夜燈照到的角色變亮（和地面同一組光）
+    return Math.min(1.35, f + 1.1 * lightAt(lightsNow, x + 0.5, -Altitude.getCellHeight(x, y) - 1, y + 0.5)); // R6：火把、夜燈照到的角色變亮（和地面同一組光）；R9 火把改暖橘後亮度（luma）變低，0.8→1.1 讓角色亮度回到 R8（夜裡角色要看得清楚）
   };
   // R6) 環境（台灣時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
   let env = null, envAt = -Infinity, forcedTime = null, forcedWeather = null, forcedWind = null, windNow = 0, cloudPos = [0, 0], cloudAmount = GFX.cloud, prevT = 0;
