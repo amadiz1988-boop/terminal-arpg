@@ -429,3 +429,23 @@ void test('odin-gfx R7: 影子網格快取 — 沒動就沿用（不再讀地面
   const m = reads; r.Ground.init(r.gl, {}); r.frame(); r.frame();
   assert.ok(reads > m, 'new map: cache dropped');
 });
+
+// web-perf-bisect r5（中控 12/09：陰影第一次建網格分幀）：一幀最多幫 GFX.shadowFirst（4）個第一次出現的實體建網格，其餘下一幀；
+// 已有網格（站著／走動重算）的不受限。抵達世界樹 21 個 NPC 同一幀建網格是 runs/r4/N-prof 的 drawShadows 204 ms。
+void test('odin-gfx r5: 第一次出現的實體一幀最多建 4 個影子網格，其餘下一幀；已有網格的照畫', () => {
+  assert.equal(GFX.shadowFirst, 4);
+  let sent = null;
+  const ents = [0, 1, 2, 3, 4, 5].map(i => ({ objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10 + i * 10, 20, 0] }));
+  const r = rig({ io: { EntityManager: { forEach(cb) { for (const e of ents) if (cb(e) === false) return; } } } });
+  r.gl.bufferSubData = (t, o, data, from, len) => { sent = len; };
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T16:00:00+08:00'));
+  r.frame(); const a = sent; r.frame(); const b = sent; r.frame(); const c = sent;
+  assert.ok(a > 0 && b > a, `第 1 幀只建一部分，第 2 幀補齊：${a} → ${b}`);
+  assert.equal(a * 6, b * 4, '平地每個實體網格一樣大：4 個 → 6 個');
+  assert.equal(c, b, '都有網格了：照畫 6 個');
+  ents.forEach(e => { e.position = [e.position[0] + 1, 20, 0]; }); r.frame();
+  assert.equal(sent, b, '6 個一起走動：已有網格的重算不受 4 個限制');
+  const per = b / 6;
+  ents.unshift(...[0, 1, 2, 3, 4].map(i => ({ objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10 + i * 10, 60, 0] }))); r.frame();
+  assert.equal(sent, 10 * per, '5 個新的排在前面：建 4 個，第 5 個這幀跳過，後面 6 個已有網格的照畫');
+});

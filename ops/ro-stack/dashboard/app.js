@@ -5098,8 +5098,25 @@ function loadOdinRblStage() {
 // with no reload. The logo waits while it builds (opening-preload hold; no time cap, idle-splash.js STALL); a stage that failed or a map outside the tree does not hold.
 function primeOdinMapEarly(map) {
   if (!map) return;
+  odinEarlyMap = map;
   void loadOdinRblStage().then(stage => stage?.prime?.(map));
-  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && (odinRblStage === null || odinRblStage.mapState?.(map) === 'loading'));
+  holdLogoForOdin();
+}
+// web-perf-bisect r4 (user 12/09 「利用這個畫面去載該載的東西，讓下一頁不用再花力氣去載」): a hero away from the World Tree has its NPC looks in sight of
+// the bridge's arrival decoded and packed behind the logo too (stage primeLooks), cached or not; the logo's bar counts them (their bytes) and waits.
+let odinEarlyMap = null, odinEarlyLooks = false;
+function primeHubLooksEarly() {
+  odinEarlyLooks = true;
+  void loadOdinRblStage().then(stage => stage?.primeLooks?.('g8l_hub'));
+  holdLogoForOdin();
+}
+// The logo's hold (opening-preload hold): false, true (waiting, nothing to count) or { loaded, total } bytes of the looks under way.
+function holdLogoForOdin() {
+  globalThis.roOpeningPreload?.hold?.(() => {
+    if (odinRblLoad === null) return false; // the stage failed: nothing holds
+    if (odinRblStage === null) return true;
+    return (odinEarlyLooks ? odinRblStage.looksAhead?.() ?? null : null) ?? (odinEarlyMap !== null && odinRblStage.mapState?.(odinEarlyMap) === 'loading');
+  });
 }
 function scheduleOdinRblWarmup() {
   if (globalThis.navigator?.connection?.saveData) return; // the player asked for less data: the first open loads it, as before
@@ -8422,6 +8439,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   globalThis.roOpeningPreload?.yieldTo(() => odinRblStage?.loading?.() === true); // R5: Legacy's own map requests first
   // R1c: remembered eye; R7 (user 12/08 19:45): the World Tree always, its NPCs decoded behind the logo (odin-rbl-stage prime), unless Save-Data.
   if (session.account && (odinSightWanted || (session.character?.map === 'g8l_hub' && !globalThis.navigator?.connection?.saveData))) primeOdinMapEarly(session.character?.map);
+  if (session.account && session.character?.map && session.character.map !== 'g8l_hub' && !globalThis.navigator?.connection?.saveData) primeHubLooksEarly(); // r4
   globalThis.roOpeningPreload?.map(session.account ? session.character?.map ?? null : null); // odin-smooth: the opening preload's list is now known (the lobby, this map)
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);

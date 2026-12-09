@@ -40,7 +40,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
-import { createTwChatter, createTwGate, freeLook, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
+import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
 import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -271,14 +271,14 @@ if (typeof globalThis.requestIdleCallback !== 'function') {
 }
 
 // web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
-MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager);
+MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
 // r3: a look decoded ahead (preloadLooks) is packed into the sprite atlas then, not on its first draw, as SpriteBatch does on first use (open :250 init,
 // atlasFor :289 frame -> pack); batching off or no instancing: nothing. lookIdle: an idle moment (Legacy's cleanChunk; its timeout fallback, NetworkManager.js:92-97).
 function packLook(spr) {
   const gl = Renderer.getContext();
   if (!SpriteBatch.enabled || !spr?.frames?.length || typeof gl?.drawArraysInstanced !== 'function') return;
   SpriteAtlas.init(gl);
-  SpriteAtlas.frame(spr, spr.frames[0]);
+  SpriteAtlas.frame(spr, spr.frames[0]); if (spr.texture && spr.palette) SpriteAtlas.paletteRow(spr.texture, spr.palette); // r5: its palette's row too (SpriteRenderer.js:153 uploads it on first draw; the look is its own palette, EntityRender.js:794)
 }
 const lookIdle = run => (typeof globalThis.requestIdleCallback === 'function' ? globalThis.requestIdleCallback(() => run(), { timeout: 200 }) : setTimeout(() => run(), 1));
 // Legacy's entry step for a player (Engine/MapEngine/Entity.js:212-221): the weapon pair through resolveEntityWeapons (an Assassin's two weapons
@@ -445,7 +445,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     leave();
   };
   // want: the eye shows Legacy's screen (odin-eye showLegacy); ready: the map has loaded (so BGM.filename is this map's); held: the lobby element this stage paused.
-  let want = false, ready = false, held = null, musicSet = false, looks = null; // looks: R7 preloadLooks under way (its stop)
+  let want = false, ready = false, held = null, musicSet = false, looks = null, ahead = null; // looks: R7 preloadLooks under way (its stop); ahead: r4 primeLooks' progress
   // G8L-211 odin-smooth A: a closed eye keeps the one map it showed (parsed data and GL), as Legacy keeps the map it is on (Renderer/MapRenderer.js:180-181
   // reloads nothing for the same map); another map (setMap frees the old one, :230) or the tab hidden for PARK_HIDDEN_MS frees it. awaited: the session
   // opened has had no base yet.
@@ -498,7 +498,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  Background.shown = () => want;
+  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.(); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold)
   Object.assign(Guild, { EntityManager, Texture });
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
@@ -550,7 +550,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
-    awaited = false;
+    awaited = false; if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // r4: the tree's looks are this map's now; Legacy's 30 s rule again
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) {
@@ -652,7 +652,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts() }),
         local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
-        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, // in minimapFrame
+        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
       };
       // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
       drain = () => {
@@ -692,6 +692,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
     },
     mapState: name => (map !== name ? null : ready && !looks ? 'ready' : 'loading'),
+    primeLooks(name) { if (!ahead && name === HUB_NPCS.map && scope?.maps?.includes(name) && map !== name) { boot(mapAlias); ahead = aheadLooks(keptLooks, { rows: HUB_NPCS.npcs, at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle }); } }, // r4 (user 12/09 「利用這個畫面去載該載的東西」): a hero elsewhere at login (prime covers one on the tree) gets the World Tree's looks decoded behind the logo all the same (odin-tw-chatter aheadLooks). Once a page.
+    looksAhead: () => ahead?.() ?? null, // { loaded, total } bytes while primeLooks runs (the logo's bar and hold), else null
     loading: () => MapRenderer.loading === true, // R5: Legacy's map requests are under way (the opening preload waits: opening-preload.mjs busy)
     loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
     // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's

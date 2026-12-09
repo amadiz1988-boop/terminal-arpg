@@ -292,7 +292,7 @@ const PRELOAD_BAD = {
   failedStillOwed: [swap(PRELOAD, '    mine.total -= item.bytes - got;', ''), runRules],
   noAbort: [swap(PRELOAD, '    run?.abort();\n', ''), runRules],
   ignoresSaveData: [swap(PRELOAD, '    if (saveData()) return;', ''), runRules],
-  progressUnderSaveData: [swap(PRELOAD, 'progress: () => (saveData() ? null : held() ? { ...state, done: false } : state),', 'progress: () => (held() ? { ...state, done: false } : state),'), runRules],
+  progressUnderSaveData: [swap(PRELOAD, 'progress: () => { if (saveData()) return null; const work', 'progress: () => { const work'), runRules],
   neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent, !urgent); return; }', '{ void start(name, urgent, !urgent); return; }'), runRules],
   urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent, !urgent); return; }', 'if (now()) { void start(name, urgent, !urgent); return; }'), runRules],
   urgentLobby: [swap(PRELOAD, 'withLobby = !lobbyDone && logo;', 'withLobby = !lobbyDone;'), runRules],
