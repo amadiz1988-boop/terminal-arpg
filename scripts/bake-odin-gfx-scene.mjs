@@ -19,8 +19,20 @@ export const TOWN_LIGHT = Object.freeze({
   lantern: [1.0, 0.5, 0.26], // 斐揚、天津、崑崙、洛陽、阿育塔亞：紙燈籠偏紅
   magic: [0.62, 0.66, 1.0], // 吉芬：魔法光
   furnace: [1.0, 0.55, 0.22], // 艾音布羅克、里希塔樂鎮：工廠火光
+  desert: [1.0, 0.6, 0.3], // R9 夢羅克、維恩斯：屋裡油燈從門窗透出的琥珀色（原廠沒有燈具模型、RSW 也沒有光源，見 HOUSE_LIGHT）
 });
-const TOWN_STYLE = [[/^(?:payon|pay_|amatsu|gonryun|louyang|ayothaya)/, 'lantern'], [/^(?:geffen|gef_)/, 'magic'], [/^(?:einbroch|einbech|lighthalzen)/, 'furnace']];
+// R9（藝術審查 L5「夢羅克夜景太弱，只是變暗的夢羅克」）：沙漠城沒有路燈模型，改在每棟房屋朝鏡頭那一面（地圖南側＝z 小）外 0.6 格放一盞淡暖光，
+// 像屋裡點燈從門窗透出來。位置用 RSM 外框（Model.js:336 模型以外框中心放在實例位置；World.js:202-204 位置、縮放已 ÷5＝世界座標）；沒轉角資料，取短邊一半當牆到中心的距離。
+export const HOUSE_LIGHT = Object.freeze({ radius: 6, gain: 0.7, height: 1.4, out: 0.6 });
+// 斐揚等燈籠城同理：紙格窗白天是亮的、夜裡乘月光變灰，屋前一盞紅橘暖光＝紙窗透燈（R7 起燈籠城不做逐扇窗，見 windowsWanted）。
+const HOUSE_LIT = new Set(['desert', 'lantern']);
+// R9：同色、1.5 格內的光源只留一盞（斐揚市場燈籠 5 個模型疊在 161,115，一盞就吃滿著色器上限，還占掉每幀 MAX_LIGHTS 的名額）。
+export function dedupeLights(lights, near = 1.5) {
+  const out = [];
+  for (const l of lights) if (!out.some(o => (o[0] - l[0]) ** 2 + (o[2] - l[2]) ** 2 < near * near && o[4] === l[4] && o[5] === l[5] && o[6] === l[6])) out.push(l);
+  return out;
+}
+const TOWN_STYLE = [[/^(?:morocc|veins)$/, 'desert'], [/^(?:payon|pay_|amatsu|gonryun|louyang|ayothaya)/, 'lantern'], [/^(?:geffen|gef_)/, 'magic'], [/^(?:einbroch|einbech|lighthalzen)/, 'furnace']];
 export const townStyle = map => TOWN_STYLE.find(([re]) => re.test(map))?.[1] ?? 'default';
 
 const ko = s => new TextDecoder('euc-kr').decode(Buffer.from(String(s), 'latin1')); // RSW／RSM 的檔名是 CP949，Legacy 用 readBinaryString 讀成 latin1
@@ -51,6 +63,12 @@ export function sceneOf(map, raw) {
     const box = raw.rsm[i.f]?.box, h = box ? (box.max[1] - box.min[1]) * Math.abs(i.s?.[1] ?? 1) : 4;
     lights.push([r3(i.x), r3(i.y - Math.min(h * 0.8, 3.5)), r3(i.z), 8, ...color]); // 光點放在燈罩高度（最高離地 3.5 格：高燈柱的光才照得到地面），半徑 8 格
   }
+  if (HOUSE_LIT.has(townStyle(map))) for (const i of raw.inst) {
+    const box = raw.rsm[i.f]?.box;
+    if (classOf(i.f) !== 'building' || !box) continue;
+    const half = Math.min(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2 * Math.abs(i.s?.[2] ?? 1), H = HOUSE_LIGHT;
+    lights.push([r3(i.x), r3(i.y - H.height), r3(i.z - half - H.out), H.radius, ...color.map(c => r3(c * H.gain))]);
+  }
   for (const l of raw.lights ?? []) { // 原廠 RSW 光源（原廠拿來烘光照圖的位置）：半徑 ÷5 和座標同單位，限 4～10 格；顏色照原廠
     const c = (l.color ?? []).map(v => (Number.isInteger(v) && Math.abs(v) > 1e6 ? f32(v) : v));
     if (c.length !== 3 || c.some(v => !Number.isFinite(v) || v < 0)) continue;
@@ -59,7 +77,7 @@ export function sceneOf(map, raw) {
   const petal = sway.some(t => /sakura/i.test(t));
   const particle = /^(?:morocc|moc_|veins|ve_fild)/.test(map) ? 'sand' : petal ? 'petal' : sway.length ? 'leaf' : null;
   const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  return { sway: sway.sort(byName), building: building.sort(byName), lamp: lamp.sort(byName), lights, particle };
+  return { sway: sway.sort(byName), building: building.sort(byName), lamp: lamp.sort(byName), lights: dedupeLights(lights), particle };
 }
 
 // ---- 在瀏覽器裡跑（page.evaluate 序列化）：用 Legacy 自己的 World／Ground／Model 讀 RSW、GND、RSM ----
@@ -85,8 +103,9 @@ export async function sceneInPage({ map, aliases }) {
 // 離線在每張房屋貼圖上找「比四周牆面暗一截（或偏青藍）、大小像窗、不碰貼圖邊」的區塊，相鄰的窗格合成一扇窗，輸出貼圖座標矩形（0～1，v 向下＝貼圖第一列，
 // Legacy 上傳貼圖不翻轉 WebGL.js），夜裡整個矩形透暖光＝玻璃與窗格都在燈裡。px＝RGBA（Uint8，洋紅 255,0,255＝原廠透明色，不算）。
 export const WINDOW = Object.freeze({ max: 6, minArea: 0.0012, maxArea: 0.045, minSide: 0.035, minFill: 0.3, aspect: [0.22, 2.6], gap: 2, ring: 0.1, maxSat: 0.22, minWall: 0.3,
-  skip: /roof|bak\d|frm\d|flo|shp|open|(?:^|\\)(?:pron_min0(?:2_0[123]|3_0[12])|prontrade_0[134]|al-hou-w[1-4]|pron-tradew2|wepon-wall-[23]|pron-ch[14]|pron-ctwr3|pron-house-5|pron-tl4)\.bmp$/i }); // 人工核對（R7 普隆德拉／世界樹／斐揚／夢羅克總表）：屋頂、攤位、花店、蓋子上的暗塊不是窗
+  skip: /roof|bak\d|frm\d|flo|shp|open|(?:^|\\)(?:pron_min0(?:2_0[123]|3_0[12])|prontrade_0[134]|al-hou-w[1-4]|pron-tradew2|wepon-wall-[23]|pron-ch[14]|pron-ctwr3|pron-house-5|pron-tl4|moh2-r|mo-shop2|mo-house-wall[12])\.bmp$/i }); // 人工核對（R7 普隆德拉／世界樹／斐揚／夢羅克總表）：屋頂、攤位、花店、蓋子上的暗塊不是窗
 // R8（藝術審查 R7-B2 表）：普隆德拉這 20 張只標到半扇／一角、疊框、或標在屋頂／木樑／磚牆上，整張不亮（不亮的窗不違和，半亮的會）
+// R9（藝術審查 R7「可上線後再修」夢羅克 4 張，crops/r7/manifest-win-morocc-0.jpg 格 7、8、14、16）：moh2-r 石牆縫、mo-shop2 小點、mo-house-wall1／2 疊框只蓋到百葉窗一部分
 export function windowRects(px, w, h, opt = WINDOW, name = '') {
   if (opt.skip?.test(name)) return [];
   const n = w * h, L = new Float32Array(n), key = new Uint8Array(n);

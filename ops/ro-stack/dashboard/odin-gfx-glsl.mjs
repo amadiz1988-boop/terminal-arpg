@@ -59,13 +59,21 @@ const POINT = [
 
 // 地面：原廠 textureSample.rgb *= lightmap.a（Ground.fs）換成「太陽×可見度×雲＋天空×可見度」；沒有烘焙檔的地圖只疊雲影。
 const GROUND_SHADE = [
-  'in vec3 vG211Pos; uniform float uG211Wet;',
+  'in vec3 vG211Pos; uniform float uG211Wet; vec3 g211L = vec3(0.0);',
   'vec3 g211Shade(float a) {',
   '  if (uG211On < 0.5) return vec3(a);',
+  '  g211L = g211Lights(vG211Pos);',
   '  float cl = g211Cloud(vG211Pos.xz), wet = 1.0 - 0.12 * uG211Wet; // 雨後地面變深（R6）',
-  '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211Lights(vG211Pos);',
+  '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211L;',
   '  vec3 s = g211Bake(vG211Pos.xz);',
-  `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)})) * wet + g211Lights(vG211Pos);`,
+  `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)})) * wet + g211L;`,
+  '}',
+  // R9（火把在淺色石板上過曝成白圈、在深色草地上又看不到）：被點光源照到、又接近過曝的像素，三色等比往下壓（保住火光的橘色，不洗成白）。
+  // 只看這一格有沒有點光源（g211L）：白天、沒燈的地方算式和 R8 相同；照到的程度越淡壓得越少，光圈邊緣不會有一圈接縫。
+  'vec3 g211Knee(vec3 c) {',
+  '  float k = clamp(max(g211L.r, max(g211L.g, g211L.b)) * 4.0, 0.0, 1.0), m = max(c.r, max(c.g, c.b));',
+  '  if (m <= 0.78) return c;',
+  '  return mix(c, c * (0.78 + (m - 0.78) / (1.0 + (m - 0.78) * 3.0)) / m, k);',
   '}',
 ].join(NL);
 
@@ -76,7 +84,7 @@ export function injectGround(vs, fs) {
   ]);
   const f = chain(fs, [
     ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${GROUND_SHADE}${NL}vec3 posterize(vec3 c) {`],
-    ['textureSample.rgb *= lightmap.a;', 'textureSample.rgb *= g211Shade(lightmap.a);'],
+    ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
   return v && f ? { vs: v, fs: f } : null;

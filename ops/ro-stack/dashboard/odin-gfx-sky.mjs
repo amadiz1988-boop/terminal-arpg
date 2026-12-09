@@ -47,13 +47,23 @@ const KEYS = [
   { e: 9, sun: [1.03, 0.93, 0.8], sky: [0.96, 0.93, 0.93], tint: [1.01, 0.99, 0.96], sprite: [1.01, 0.99, 0.97], night: 0, rim: [1.0, 0.8, 0.56] },
   { e: 26, sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], sprite: [1, 1, 1], night: 0, rim: [1.0, 0.86, 0.62] },
 ];
-export function timeOfDay(elev) {
-  if (elev <= KEYS[0].e) return { ...KEYS[0], elev };
-  for (let i = 1; i < KEYS.length; i++) if (elev <= KEYS[i].e) {
-    const a = KEYS[i - 1], b = KEYS[i], t = (elev - a.e) / (b.e - a.e);
+// R9（使用者 12/09：清晨 06:40 和黃昏 17:00 都是濃橘分不出來）：上午用另一組——偏冷、偏淡的晨光（淡金太陽＋帶青的天空與陰影），
+// 下午／黃昏維持上面那組橘紅。深夜（−14°）與正午（26°）兩端兩組相同，換組時不跳色。
+const KEYS_AM = [
+  KEYS[0],
+  { e: -5, sun: [0.6, 0.66, 0.8], sky: [0.74, 0.84, 0.96], tint: [0.89, 0.94, 1.0], sprite: [0.97, 0.99, 1.01], night: 0.7, rim: [0.78, 0.88, 1.0] },
+  { e: 1, sun: [0.94, 0.95, 0.86], sky: [0.8, 0.95, 1.04], tint: [0.94, 1.0, 1.03], sprite: [0.99, 1.0, 1.0], night: 0.15, rim: [1.0, 0.94, 0.78] },
+  { e: 9, sun: [1.02, 0.99, 0.9], sky: [0.95, 0.99, 1.01], tint: [1.0, 1.0, 1.0], sprite: [1.01, 1.0, 0.99], night: 0, rim: [1.0, 0.9, 0.68] },
+  KEYS[4],
+];
+export function timeOfDay(elev, morning = false) {
+  const K = morning ? KEYS_AM : KEYS;
+  if (elev <= K[0].e) return { ...K[0], elev };
+  for (let i = 1; i < K.length; i++) if (elev <= K[i].e) {
+    const a = K[i - 1], b = K[i], t = (elev - a.e) / (b.e - a.e);
     return { sun: mix3(a.sun, b.sun, t), sky: mix3(a.sky, b.sky, t), tint: mix3(a.tint, b.tint, t), sprite: mix3(a.sprite, b.sprite, t), night: mix(a.night, b.night, t), rim: mix3(a.rim, b.rim, t), elev };
   }
-  return { ...KEYS.at(-1), elev };
+  return { ...K.at(-1), elev };
 }
 
 // 地圖氣候：室內與地城沒有天氣、不受日夜影響（使用者 12/08）；沙漠起沙不下雨；冷的地圖下雪；其餘溫帶。
@@ -139,7 +149,7 @@ export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12
 export function environment(map, ms, forcedKind = null) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）
   const climate = climateOf(map);
   if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
-  const sun = sunPosition(ms), tod = timeOfDay(sun.elev);
+  const sun = sunPosition(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
   let weather = weatherAt(map, ms);
   if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: WEATHER[forcedKind].rain > 0 ? 1 : 0 };
   weather.sunDim += (1 - weather.sunDim) * tod.night * 0.7; // 夜裡本來就只剩月光，雲雨再壓會低於正午 65%（使用者 12/08 下限）：夜越深、天氣遮光越少

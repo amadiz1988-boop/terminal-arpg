@@ -19,7 +19,9 @@ export const GFX = Object.freeze({
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
-  torch: Object.freeze({ radius: 5.5, color: Object.freeze([1.0, 0.66, 0.36]), gain: 1.3, height: 1.6, others: 3, otherGain: 0.45, otherRadius: 4.5 }),
+  // R9（使用者 12/09：現在像手電筒，要一看就是火把）：舊版 1.3 倍淡黃白光，中心超過著色器上限 0.9 被截平＝一塊實心亮盤；夜裡再乘偏藍時段色變淡黃白。
+  //   改成暖橘、淺色地面接近過曝時保色壓亮（odin-gfx-glsl.mjs g211Knee）（邊緣照 (1−d²/r²)² 自然柔掉）、顏色先除掉時段色（火光不被月光染藍）、光心偏到持火把那側（hand：往右手 0.6 格、往前 0.15 格）。
+  torch: Object.freeze({ radius: 5.5, color: Object.freeze([1.0, 0.54, 0.2]), gain: 0.9, height: 1.6, hand: Object.freeze([0.6, 0.15]), flickerDepth: 1.5, others: 3, otherGain: 0.4, otherRadius: 4.5 }),
   lampGain: 0.95, lampReach: 32, // 夜燈亮度、離主角多遠以內的燈才挑（格）
   particles: Object.freeze({ rain: 260, snow: 200, sand: 240, leaf: 36, petal: 28 }),
   vtxWidth: 2048, // 模型頂點資料表寬（gl_VertexID → 列、行）
@@ -41,19 +43,32 @@ export function torchAmount(env) {
   if (env.indoor) return 1;
   return Math.min(1, Math.max(env.tod.night, (1 - env.weather.sunDim) * 1.1 - 0.25));
 }
-// 閃動（每盞燈自己的相位）：1 ± 約 8%
-export const flicker = (t, phase) => 1 + 0.05 * Math.sin(t * 11.3 + phase) + 0.03 * Math.sin(t * 23.7 + phase * 2.1) + 0.02 * Math.sin(t * 5.1 + phase * 0.7);
+// 閃動（每盞燈自己的相位）：1 ± 約 8%。R9：頻率放慢（舊版 1.8／3.8 Hz 疊起來像在抖）→ 0.5～2 Hz，看得出火在跳但不晃眼
+export const flicker = (t, phase) => 1 + 0.04 * Math.sin(t * 7.3 + phase) + 0.025 * Math.sin(t * 12.1 + phase * 2.1) + 0.015 * Math.sin(t * 3.1 + phase * 0.7);
+// 火把在角色哪一側（世界 x、z 的位移）：RO 方向 0 南、2 西、4 北、6 東（Legacy EntityWalk.js:139），面向 f＝(−sin, −cos)，右手＝(f.z, −f.x)。
+export function torchOffset(direction) {
+  const a = (Number(direction) || 0) * Math.PI / 4, fx = -Math.sin(a), fz = -Math.cos(a), [r, f] = GFX.torch.hand;
+  return [fz * r + fx * f, -fx * r + fz * f];
+}
 // 這一幀的點光源（最多 MAX_LIGHTS 盞）：主角火把一定在、其他玩家最近的幾個（淡、有上限）、夜燈挑離主角最近的。回 [x, y, z, 半徑, r, g, b] 陣列。
 // hero／others：{ x, y, z }（世界座標，y 向上是負）；mapLights：manifest scene.lights。
-export function pickLights({ hero, others = [], mapLights = [], torch = 0, night = 0, t = 0, max = MAX_LIGHTS }) {
-  const out = [], T = GFX.torch;
-  if (hero && torch > 0) { const f = flicker(t, 0) * T.gain * torch; out.push([hero.x, hero.y, hero.z, T.radius, ...T.color.map(c => c * f)]); }
-  if (hero && torch > 0) for (const o of others.slice(0, T.others)) { const f = flicker(t, o.x * 1.7 + o.z) * T.otherGain * torch; out.push([o.x, o.y, o.z, T.otherRadius, ...T.color.map(c => c * f)]); }
+// R9：火把閃得比路燈深（flickerDepth；特寫片量到 ±8% 在畫面上只剩 ±2.4%，看不出在跳）。
+// tint＝這一刻場景最後乘的時段色（夜裡偏藍）：火把顏色先除掉它，畫出來才是暖橘。
+export function pickLights({ hero, others = [], mapLights = [], torch = 0, night = 0, t = 0, max = MAX_LIGHTS, tint = [1, 1, 1] }) {
+  const out = [], T = GFX.torch, col = T.color.map((c, i) => c / tint[i]);
+  const fire = (p, phase, gain, radius) => { const f = 1 + (flicker(t, phase) - 1) * T.flickerDepth; out.push([p.x, p.y, p.z, radius, ...col.map(c => c * f * gain * torch)]); };
+  if (hero && torch > 0) fire(hero, 0, T.gain, T.radius);
+  if (hero && torch > 0) for (const o of others.slice(0, T.others)) fire(o, o.x * 1.7 + o.z, T.otherGain, T.otherRadius);
   if (night > 0 && hero && mapLights.length) {
     const near = mapLights.map(l => [l, (l[0] - hero.x) ** 2 + (l[2] - hero.z) ** 2]).filter(([, d]) => d < GFX.lampReach ** 2).sort((a, b) => a[1] - b[1]);
     for (const [l] of near) { if (out.length >= max) break; const f = flicker(t, l[0] * 0.37 + l[2] * 0.11) * GFX.lampGain * night; out.push([l[0], l[1], l[2], l[3], l[4] * f, l[5] * f, l[6] * f]); }
   }
   return out.slice(0, max);
+}
+// R9（藝術審查 L2「月光影子壓在火把光上」：主角腳下最亮的地方有一條深色影子，暗色乘在橘光上還偏橄欖綠）：站在火把／夜燈光裡的角色，
+// 太陽／月亮的影子照被照亮的程度淡掉（近處的燈把那塊地照亮了，遠方月光的影子就看不出來）。量化到 0.1，閃動不會每幀改。
+export function shadowAlpha(lights, x, y, z) {
+  return Math.round(GFX.shadow * (1 - 0.8 * Math.min(1, lightAt(lights, x, y, z) * 1.6)) * 10) / 10;
 }
 // 某一點被這些光照到的亮度（角色明暗用，和著色器 g211Lights 同一個衰減）
 export function lightAt(lights, x, y, z) {
@@ -283,12 +298,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function collectLights(t) {
     lightsNow = [];
     if (!state.lamps || !env) return;
-    const h = hero(), at = e => { const x = e.position[0] + 0.5, z = e.position[1] + 0.5; return { x, z, y: -Altitude.getCellHeight(e.position[0], e.position[1]) - GFX.torch.height }; };
+    const h = hero(), at = e => { const [ox, oz] = torchOffset(e.direction), x = e.position[0] + 0.5 + ox, z = e.position[1] + 0.5 + oz; return { x, z, y: -Altitude.getCellHeight(e.position[0], e.position[1]) - GFX.torch.height }; };
     if (!h?.position) return;
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
-    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000 });
+    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
   }
   function pointUniforms(p) {
     lp.fill(0); lc.fill(0);
@@ -413,9 +428,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       if (!castsShadow(e)) return;
       const r = e.boundingRect, h = r ? r.y2 - r.y1 : 0;
       const { dir, len, width } = shadowShape(L, refH && h > 0 ? h / refH : 1);
-      const cx = e.position[0] + 0.5, cz = e.position[1] + 0.5, c = meshCache.get(e); // 站著不動的 NPC＋太陽每秒才換一次 → 上一幀的網格直接用（R7 世界樹 4 倍降速：每幀重算 1.0 ms）
-      if (c && c.cx === cx && c.cz === cz && c.d0 === dir[0] && c.d1 === dir[1] && c.len === len && c.width === width) { if (at + c.data.length > verts.length) return false; verts.set(c.data, at); at += c.data.length; n++; return; }
-      const from = at; at = shadowMesh(verts, at, cx, cz, dir, len, width, GFX.shadow, corner);
+      const cx = e.position[0] + 0.5, cz = e.position[1] + 0.5, c = meshCache.get(e), a = lightsNow.length ? shadowAlpha(lightsNow, cx, -Altitude.getCellHeight(e.position[0], e.position[1]) - 1, cz) : GFX.shadow; // 沒有點光源（白天）＝不讀地面 // 站著不動的 NPC＋太陽每秒才換一次 → 上一幀的網格直接用（R7 世界樹 4 倍降速：每幀重算 1.0 ms）
+      if (c && c.cx === cx && c.cz === cz && c.d0 === dir[0] && c.d1 === dir[1] && c.len === len && c.width === width) {
+        if (at + c.data.length > verts.length) return false;
+        if (c.data[5] !== Math.fround(a)) for (let k = 5; k < c.data.length; k += 6) c.data[k] = a; // 只有濃度變（火把、夜燈靠近）：改那一欄，不重算網格
+        verts.set(c.data, at); at += c.data.length; n++; return;
+      }
+      const from = at; at = shadowMesh(verts, at, cx, cz, dir, len, width, a, corner);
       meshCache.set(e, { cx, cz, d0: dir[0], d1: dir[1], len, width, data: verts.slice(from, at) });
       n++;
     });

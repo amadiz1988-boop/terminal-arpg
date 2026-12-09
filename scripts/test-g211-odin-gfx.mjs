@@ -275,7 +275,7 @@ async function runShade(cases) {
       const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nout vec3 vG211Pos; void main() { vG211Pos = vec3(0.5, 0.0, 0.5); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'));
-      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { o = vec4(uMode < 0.5 ? g211Shade(uA) : g211Grade(uC), 1.0); }`));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : g211Knee(uC), 1.0); }`));
       gl.linkProgram(p); gl.useProgram(p);
       const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); };
       gl.viewport(0, 0, 1, 1);
@@ -284,6 +284,7 @@ async function runShade(cases) {
         gl.uniform1i(U('uG211Bake'), 0); gl.uniform1i(U('uG211Noise'), 1);
         gl.uniform1f(U('uG211On'), c.on ?? 1); gl.uniform1f(U('uG211HasBake'), 1); gl.uniform4f(U('uG211Rect'), 0, 0, 1, 1); gl.uniform4f(U('uG211Cloud'), 0, 1, 0, 0);
         gl.uniform3fv(U('uG211Sun'), c.sun ?? [0.75, 0.6, 0.41]); gl.uniform3fv(U('uG211Sky'), c.sky ?? [0.38, 0.46, 0.6]); gl.uniform1f(U('uG211Comp'), 1);
+        const L = c.light ?? [0, 0, 0, 1, 0, 0, 0]; gl.uniform4fv(U('uG211Lp[0]'), L.slice(0, 4)); gl.uniform4fv(U('uG211Lc[0]'), [...L.slice(4), 0]); gl.uniform1i(U('uG211Ln'), c.light ? 1 : 0);
         gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0);
         gl.drawArrays(gl.POINTS, 0, 1); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px[0] / 255, px[1] / 255, px[2] / 255];
       });
@@ -319,6 +320,22 @@ void test('odin-gfx-glsl R5: 淡調色（GFX.grade）在亮部（亮度 ≥0.5�
   assert.ok(Math.abs(mean) <= 0.0025, `亮部平均偏移 ${(mean * 100).toFixed(3)}%`);
   const off = await runShade([{ mode: 1, c: [0.8, 0.7, 0.5], grade: 0 }]);
   off[0].forEach((ch, k) => assert.ok(Math.abs(ch - [0.8, 0.7, 0.5][k]) <= 1 / 255, 'grade 0 = original colour'));
+});
+
+void test('odin-gfx-glsl R9: 地面注入在明暗之後接保色壓亮', () => {
+  assert.ok(injectGround(groundVs, groundFs).fs.includes('textureSample.rgb *= g211Shade(lightmap.a);' + String.fromCharCode(10) + '    textureSample.rgb = g211Knee(textureSample.rgb);'));
+});
+
+void test('odin-gfx-glsl R9: 火把保色壓亮 — 被點光源照到又接近過曝的像素三色等比往下壓（不洗成白），沒點光源／暗像素／關掉＝原值', { timeout: 120000 }, async () => {
+  const torch = [0.5, -1, 0.5, 5.5, 1.1, 0.55, 0.2], bright = [0.98, 0.9, 0.6], hot = [1.25, 1.1, 0.7], dim = [0.5, 0.3, 0.2], edge = [0.5, -1, 5.7, 5.5, 1.1, 0.55, 0.2]; // edge：像素在光圈最邊上
+  const out = await runShade([{ mode: 2, c: bright }, { mode: 2, c: hot, light: torch }, { mode: 2, c: dim, light: torch }, { mode: 2, c: bright, light: torch, on: 0 }, { mode: 2, c: hot, light: edge }]); // hot＝淺色石板＋火把，不壓會截成 [1,1,0.7] 偏白
+  const near = (a, b, t = 1.5 / 255) => a.every((x, k) => Math.abs(x - b[k]) <= t);
+  assert.ok(near(out[0], bright), `no point light = unchanged ${out[0]}`);
+  assert.ok(Math.max(...out[1]) < 0.99 && Math.max(...out[1]) >= 0.8, `lit over-exposed pixel compressed below clipping ${out[1]}`);
+  assert.ok(Math.abs(out[1][1] / out[1][0] - hot[1] / hot[0]) < 0.02 && Math.abs(out[1][2] / out[1][0] - hot[2] / hot[0]) < 0.02, `hue kept (not washed to white) ${out[1]}`);
+  assert.ok(near(out[2], dim), `dim pixel unchanged ${out[2]}`);
+  assert.ok(near(out[3], bright), `setting off = unchanged ${out[3]}`);
+  const sum = c => c[0] + c[1] + c[2]; assert.ok(sum(out[4]) > sum(out[1]) + 0.1, `faint light at the rim compresses less (no seam) ${out[4]} vs ${out[1]}`);
 });
 
 void test('opening-preload R5: 烘焙檔排進預載（地圖檔之後），網址和執行時 loadBake 同一個（bakeImageUrl）；設定關、沒有這張圖、沒部署都不列', async () => {
@@ -393,6 +410,38 @@ void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原�
     const n = asked.length; r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));
     assert.equal(asked.length, n, 'next map: the bake is not even fetched');
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
+});
+
+void test('odin-gfx R9: 主角火把光心偏右手、影子在火把光裡淡掉；天亮了濃度回來（網格不重算，只改濃度）', () => {
+  let reads = 0, sent = null;
+  const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 };
+  const r = rig({ io: { EntityManager: { forEach(cb) { cb(ent); } }, Altitude: { getCellHeight: (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? 0 : (reads++, 0)) }, hero: () => ent } }); // 只數影子網格的角（非整數座標）
+  r.gl.bufferSubData = (t, o, data, from, len) => { sent = Array.from(data.subarray(from, from + len)); };
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T21:00:00+08:00')); r.gfx.forceWeather('clear');
+  r.frame(); r.frame();
+  const torch = r.gfx.diagnostics().lightList[0];
+  assert.deepEqual([torch[0], torch[2]], [10.5 + GFX.torch.hand[0], 20.5 + GFX.torch.hand[1]], 'facing north: right hand = east, a bit forward');
+  const night = sent.filter((_, i) => i % 6 === 5);
+  assert.ok(night.length && night.every(a => a < GFX.shadow * 0.5), `moon shadow faded under the torch ${night[0]}`);
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.advance(1100); r.frame(); r.frame();
+  const n = reads; r.frame();
+  assert.equal(reads, n, 'noon, standing still: mesh not rebuilt');
+  assert.ok(sent.filter((_, i) => i % 6 === 5).every(a => Math.abs(a - GFX.shadow) < 1e-6), 'noon: full shadow again (float32)');
+});
+
+void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火把走開），站著的 NPC 網格沿用、濃度回到滿', () => {
+  let reads = 0, sent = null;
+  const A = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, B = { ...A, objecttype: 6, position: [12, 20, 0] };
+  const r = rig({ io: { EntityManager: { forEach(cb) { cb(A); cb(B); } }, Altitude: { getCellHeight: (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? 0 : (reads++, 0)) }, hero: () => A } });
+  r.gl.bufferSubData = (t, o, data, from, len) => { sent = Array.from(data.subarray(from, from + len)); };
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T21:00:00+08:00')); r.gfx.forceWeather('clear');
+  r.frame(); r.frame();
+  const ofB = () => { const out = []; for (let i = 0; i < sent.length; i += 6) if (sent[i] >= 8 && sent[i] <= 17) out.push(sent[i + 5]); return out; };
+  assert.ok(ofB().length && ofB().every(a => a < GFX.shadow - 0.05), `NPC next to the torch: faded ${ofB()[0]}`);
+  A.position = [60, 20, 0]; r.frame();
+  const n = reads; r.frame();
+  assert.ok(ofB().every(a => Math.abs(a - GFX.shadow) < 1e-6), `torch gone: NPC shadow full again ${ofB()[0]}`);
+  assert.equal(reads, n, 'nobody moved this frame: no mesh rebuilt');
 });
 
 void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／SnowWeather 在跑）就不疊我們的雨雪粒子；落葉照舊', () => {
