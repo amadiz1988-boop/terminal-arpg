@@ -40,7 +40,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
-import { createTwChatter, createTwGate, freeLook, lookDecoded, preloadLooks } from './odin-tw-chatter.mjs';
+import { createTwChatter, createTwGate, freeLook, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
 import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -270,6 +270,17 @@ if (typeof globalThis.requestIdleCallback !== 'function') {
   MemoryManager.clean = (gl, now) => lend(() => clean(gl, now));
 }
 
+// web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
+MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager);
+// r3: a look decoded ahead (preloadLooks) is packed into the sprite atlas then, not on its first draw, as SpriteBatch does on first use (open :250 init,
+// atlasFor :289 frame -> pack); batching off or no instancing: nothing. lookIdle: an idle moment (Legacy's cleanChunk; its timeout fallback, NetworkManager.js:92-97).
+function packLook(spr) {
+  const gl = Renderer.getContext();
+  if (!SpriteBatch.enabled || !spr?.frames?.length || typeof gl?.drawArraysInstanced !== 'function') return;
+  SpriteAtlas.init(gl);
+  SpriteAtlas.frame(spr, spr.frames[0]);
+}
+const lookIdle = run => (typeof globalThis.requestIdleCallback === 'function' ? globalThis.requestIdleCallback(() => run(), { timeout: 200 }) : setTimeout(() => run(), 1));
 // Legacy's entry step for a player (Engine/MapEngine/Entity.js:212-221): the weapon pair through resolveEntityWeapons (an Assassin's two weapons
 // become one combined type, a shield item its view), then the body style, which set() has no key for.
 function dressHero(entity, tuple) {
@@ -572,7 +583,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     dressHero(Session.Entity, tuple);
     MapRenderer.onLoad = () => {
-      ready = true; if (!teleport) drawn = 0; looks ??= preloadLooks({ rows: map === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: [self.x, self.y], client: Client, done: () => { looks = null; } }); // MapRenderer.js:607 has just asked BGM.play for this map. R7: a base that loaded the map itself decodes the looks in sight too (prime)
+      ready = true; if (!teleport) drawn = 0; looks ??= preloadLooks({ rows: map === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: [self.x, self.y], client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // MapRenderer.js:607 has just asked BGM.play for this map. R7: a base that loaded the map itself decodes the looks in sight too (prime)
       musicPlayback();
       Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
@@ -671,7 +682,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       looks?.(); looks = null; map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
       Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
       MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
-        ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
+        ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
         // onMapComplete starts the frame loop right after this (MapRenderer.js:646-647): stopped again as leave(true) stops a kept map.
         queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); });
       };
