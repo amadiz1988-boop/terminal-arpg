@@ -46,9 +46,13 @@ function fakeDom() {
 function exchangeUi(items, opt = {}) {
   const a = appSource.indexOf('// One hold timer for the whole page.'), b = appSource.indexOf('let redeemSelection = null;');
   const c = appSource.indexOf('// G8L-171 card exchange, iOS-style'), d = appSource.indexOf('function renderExchangeIOS(');
-  assert.ok(a > 0 && b > a && c > 0 && d > c);
+  // #721 (b2fdefca9): card art goes through the page's real itemImage -> roAssetResolver (separate browser module, faked below).
+  const e = appSource.indexOf('const itemImage = '), f = appSource.indexOf('\n', e);
+  assert.ok(a > 0 && b > a && c > 0 && d > c && e > 0, 'exchange UI anchors moved: update this replay');
   const dom = fakeDom(), confirmed = [];
-  const run = runInNewContext(`(() => { ${appSource.slice(c, b)}
+  dom.window.roAssetResolver = { createItemIconImage: () => dom.document.createElement('img') };
+  const run = runInNewContext(`(() => { ${appSource.slice(e, f)}
+    ${appSource.slice(c, b)}
     return renderExchangeIOS; })()`, { window: dom.window, document: dom.document, setTimeout: dom.clock.setTimeout, clearTimeout: dom.clock.clearTimeout, Math, Object, String });
   const root = new dom.El('main');
   const render = () => run(root, { variant: 'c', items, rates: GACHA_POLICY.rates, selection: opt.selection || (opt.selection = {}), onConfirm: (p, coins) => confirmed.push({ p, coins }) });
