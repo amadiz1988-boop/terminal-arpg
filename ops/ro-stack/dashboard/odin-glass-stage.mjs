@@ -1,0 +1,18 @@
+// G8L-211 畫面增強 第三段：把 odin-glass.mjs 接到 Legacy 的真物件上（瀏覽器專用：vendor 樹在載入時就碰 DOM）。odin-rbl-stage.mjs boot 在
+// Renderer.init 之後呼叫（logo 期間的 warm），四支程式在那時編好、各畫一次。開關：畫面增強（和 odin-gfx 同一個）。
+import { serverNow } from './odin-gfx-sky.mjs';
+import WebGL from './vendor/rbl/Utils/WebGL.js';
+import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
+import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
+import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
+import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
+import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
+import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
+import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
+import { installGlass } from './odin-glass.mjs';
+
+export function installStageGlass(gl, enabled, hero) {
+  return installGlass({ gl, PostProcess, Damage, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, hero,
+    map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(),
+    standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-gfx-stage.mjs 同一組
+}
