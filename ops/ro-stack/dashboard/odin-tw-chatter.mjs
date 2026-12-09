@@ -64,13 +64,25 @@ export const PRELOAD_VIEW = 14; // Native's AREA_SIZE (battle_config area_size):
 // frames after the arrival. pack(spr) packs each look as it comes in, still behind the picture. It and the next look each wait for an idle moment
 // (idle(fn)), as Legacy's own MemoryManager.clean frees in idle chunks (Core/MemoryManager.js:140-157 cleanChunk): a look's decode, its pack and
 // the frame being drawn are three tasks, not one.
-export function preloadLooks({ rows, at, client, done, view = PRELOAD_VIEW, cap = TW_CAP, pack = () => {}, idle = run => run() }) {
-  let tw = 0, i = 0, live = true;
-  const paths = [...new Set(rows.filter(([cls, x, y]) => cells([x, y], at) <= view && (!isTw({ job: cls }) || tw++ < cap)).map(row => row[3]))];
+// r4 (user 12/09: the logo's bar counts this work too): progress(bytes, of) before each look and once all are in; a look counts as its two files' bytes (rows [4] + [5]).
+export function preloadLooks({ rows, at, client, done, view = PRELOAD_VIEW, cap = TW_CAP, pack = () => {}, idle = run => run(), progress = () => {} }) {
+  let tw = 0, i = 0, live = true, got = 0;
+  const sizes = new Map();
+  for (const row of rows) if (cells([row[1], row[2]], at) <= view && (!isTw({ job: row[0] }) || tw++ < cap)) sizes.set(row[3], (row[4] || 0) + (row[5] || 0));
+  const paths = [...sizes.keys()], of = paths.reduce((sum, path) => sum + sizes.get(path), 0);
   const packed = spr => idle(() => { if (!live) return; try { pack(spr); } catch { /* not packed now: Legacy packs it when it is first drawn, as before */ } idle(next); });
-  const next = () => { if (!live) return; if (i < paths.length) { const path = paths[i++]; client.loadFile(`${path}.act`); client.loadFile(`${path}.spr`, packed, next, { to_rgba: true }); } else { live = false; done(); } };
+  const next = () => { if (!live) return; if (i > 0) got += sizes.get(paths[i - 1]); progress(got, of); if (i < paths.length) { const path = paths[i++]; client.loadFile(`${path}.act`); client.loadFile(`${path}.spr`, packed, next, { to_rgba: true }); } else { live = false; done(); } };
   next();
   return live ? () => { live = false; } : null;
+}
+// r4 (user 12/09: what the next page works on is done behind the logo): looks decoded behind the logo for a hero elsewhere are used when the hero gets
+// to the World Tree, maybe minutes later, and Legacy's clean frees what has not been read for 30 s (Core/MemoryManager.js:120-127). keepLooks(memory)
+// puts a clean in memory.clean's place that first reads each kept file (MemoryItem's data getter sets lastTimeUsed; exist first: get makes a slot for
+// a file it lacks), then runs Legacy's own; returns the kept set (the stage adds the files it loads ahead, clears it when the hero enters the tree).
+export function keepLooks(memory) {
+  const kept = new Set(), clean = memory.clean;
+  memory.clean = (gl, now) => { for (const file of kept) if (memory.exist(file)) memory.get(file); return clean(gl, now); };
+  return kept;
 }
 // The look at path (DB.getBodyPath) is decoded in Legacy's memory: both files loaded (exist first: MemoryManager.get makes a slot for a file it lacks).
 export const lookDecoded = (memory, path) => ['.spr', '.act'].every(ext => memory.exist(path + ext) && Boolean(memory.get(path + ext)));

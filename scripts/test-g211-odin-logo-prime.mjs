@@ -31,6 +31,11 @@ async function preloadHold(source = read('opening-preload.mjs')) {
   assert.equal(preload.progress().cap, undefined, '建圖中：也沒有時間上限');
   building = false;
   assert.equal(preload.progress(), plain, '建好了：回原本的 state（下載進度照舊）');
+  // web-perf-bisect r4（使用者 12/09：logo 期間做的準備也算進度條）：舞台回報背後工作的位元組（NPC 外觀），加進總量與已完成
+  let work = { loaded: 3, total: 10 };
+  preload.hold(() => work);
+  assert.deepEqual(preload.progress(), { ...plain, loaded: plain.loaded + 3, total: plain.total + 10, done: false }, '背後工作：位元組加進進度、不算完成');
+  work = null; assert.equal(preload.progress(), plain, '做完了：回原本的 state');
   const saving = createOpeningPreload({ saveData: () => true });
   saving.hold(() => true);
   assert.equal(saving.progress(), null, '省流量模式：沒有預載、也不撐');
@@ -124,12 +129,51 @@ void test('app.js enter()：記住開眼、或角色在世界樹（非省流量�
   assert.ok(enter.indexOf(CALL) > 0 && enter.indexOf(CALL) < enter.indexOf('applyObservationPolicy('), '在 enter() 拿到 session 之後、同一段');
 });
 
+// ── 3b. web-perf-bisect r4（使用者 12/09「利用這個畫面去載該載的東西，讓下一頁不用再花力氣」）：角色不在世界樹也在 logo 期間解碼世界樹 NPC 外觀 ─────
+async function looksWiring(appSource = read('app.js')) {
+  const at = appSource.indexOf('function primeOdinMapEarly('), to = appSource.indexOf('function scheduleOdinRblWarmup(', at);
+  assert.ok(at >= 0 && to > at, 'app.js primeHubLooksEarly anchors');
+  const looked = [];
+  let ahead = null, state = 'loading', resolveStage;
+  const stage = { prime: () => {}, primeLooks: name => looked.push(name), looksAhead: () => ahead, mapState: map => (map === 'prontera' ? state : null) };
+  const c = vm.createContext({ odinRblStage: null, odinRblLoad: null, globalThis: { roOpeningPreload: { hold(fn) { c.held = fn; } } } });
+  c.loadOdinRblStage = () => (c.odinRblLoad = new Promise(resolve => { resolveStage = resolve; }));
+  vm.runInContext(appSource.slice(at, to), c);
+  c.primeHubLooksEarly();
+  assert.equal(typeof c.held, 'function', '交出條件給 logo');
+  assert.equal(c.held(), true, '舞台還在載：撐（還沒有位元組可算）');
+  c.odinRblStage = stage; resolveStage(stage); await c.odinRblLoad;
+  assert.deepEqual(looked, ['g8l_hub'], '舞台好了就叫它解碼世界樹 NPC 外觀');
+  ahead = { loaded: 3, total: 10 };
+  assert.deepEqual({ ...c.held() }, { loaded: 3, total: 10 }, '解碼中：交出位元組給進度條');
+  ahead = null; assert.equal(c.held(), false, '解碼完、沒有地圖在建：不撐');
+  c.primeOdinMapEarly('prontera'); // 記住開眼、角色在普隆德拉：兩件都做
+  ahead = { loaded: 1, total: 2 }; assert.deepEqual({ ...c.held() }, { loaded: 1, total: 2 }, '兩件都在做：先算位元組');
+  ahead = null; assert.equal(c.held(), true, '外觀好了、地圖還在建：撐');
+  state = 'ready'; assert.equal(c.held(), false, '都好了：不撐');
+  ahead = { loaded: 1, total: 2 }; c.odinRblLoad = null; assert.equal(c.held(), false, '舞台載入失敗：不撐');
+}
+void test('app.js primeHubLooksEarly：叫舞台解碼世界樹 NPC 外觀；位元組交給進度條；和建圖一起時兩件都等', () => looksWiring());
+const LOOKS_COND = "session.account && session.character?.map && session.character.map !== 'g8l_hub' && !globalThis.navigator?.connection?.saveData";
+const LOOKS_CASES = [['prontera', false], ['g8l_hub', false], ['prontera', false, true], ['prontera', false, false, false], [undefined, false]], LOOKS_WANT = [true, false, false, false, false];
+void test('app.js enter()：已登入、角色不在世界樹、非省流量 → logo 期間解碼世界樹 NPC 外觀（在世界樹時由 prime 做）', () => {
+  const app = read('app.js');
+  assert.equal(app.split(`  if (${LOOKS_COND}) primeHubLooksEarly(); // r4\n`).length, 2, 'enter() 的呼叫點（只此一處）');
+  assert.deepEqual(LOOKS_CASES.map(args => primes(LOOKS_COND, ...args)), LOOKS_WANT, '普隆德拉→做；世界樹、省流量、沒登入、還沒有角色地圖→不做');
+  assert.equal(app.split('primeHubLooksEarly(').length - 1, 2, '定義一處＋呼叫一處');
+  const enter = app.slice(app.indexOf('async function enter('));
+  assert.ok(enter.indexOf('primeHubLooksEarly();') > enter.indexOf(CALL) && enter.indexOf('primeHubLooksEarly();') < enter.indexOf('applyObservationPolicy('), '在 prime 之後、同一段');
+});
+
 void test('變異必須紅', { timeout: 600000 }, async () => {
   const preload = read('opening-preload.mjs');
   for (const [name, from, to] of [
-    ['holdIgnored', '    progress: () => (saveData() ? null : held() ? { ...state, done: false } : state),', '    progress: () => (saveData() ? null : state),'],
-    ['holdStillDone', '{ ...state, done: false }', '{ ...state }'],
-    ['holdCapBack', '{ ...state, done: false }', '{ ...state, done: false, cap: 15000 }'],
+    ['holdIgnored', "    progress: () => { if (saveData()) return null; const work = held(); return !work ? state : work === true ? { ...state, done: false } : { ...state, loaded: state.loaded + work.loaded, total: state.total + work.total, done: false }; },", '    progress: () => (saveData() ? null : state),'],
+    ['holdStillDone', 'work === true ? { ...state, done: false }', 'work === true ? { ...state }'],
+    ['holdCapBack', 'work === true ? { ...state, done: false }', 'work === true ? { ...state, done: false, cap: 15000 }'],
+    ['workNotAdded', '{ ...state, loaded: state.loaded + work.loaded, total: state.total + work.total, done: false }', '{ ...state, done: false }'],
+    ['workLoadedOnly', 'loaded: state.loaded + work.loaded, ', ''],
+    ['workStillDone', 'total: state.total + work.total, done: false }', 'total: state.total + work.total }'],
     ['holdNotStored', '    hold(fn) { held = fn; },', '    hold(fn) {},'],
   ]) await assert.rejects(() => preloadHold(swapText(preload, from, to)), red(name));
   const splash = read('idle-splash.js');
@@ -141,15 +185,26 @@ void test('變異必須紅', { timeout: 600000 }, async () => {
     ['loadingNotProgress', 'docLoading', 'if(s!==sig||d.readyState!=="complete")', 'if(s!==sig)'],
     ['doneWaitsStall', 'heldBuilt', 'if(busy?n-beat>=STALL:', 'if(busy||n-beat<STALL?n-beat>=STALL:'],
   ]) await assert.rejects(() => SPLASH[run](swapText(splash, from, to)), red(name));
-  const app = read('app.js'), HOLD = "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && (odinRblStage === null || odinRblStage.mapState?.(map) === 'loading'));";
+  const app = read('app.js');
   for (const [name, to] of Object.entries({
     notPrimed: swapText(app, '  void loadOdinRblStage().then(stage => stage?.prime?.(map));\n', '  void loadOdinRblStage();\n'),
-    notHeld: swapText(app, HOLD + '\n', ''),
-    holdsFailedStage: swapText(app, HOLD, "  globalThis.roOpeningPreload?.hold?.(() => (odinRblStage === null || odinRblStage.mapState?.(map) === 'loading'));"),
-    holdsOutsideTree: swapText(app, HOLD, "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && (odinRblStage === null || odinRblStage.mapState?.(map) !== 'ready'));"),
-    holdsWhileStageLoads: swapText(app, HOLD, "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && odinRblStage?.mapState?.(map) === 'loading');"),
-    noMapGuard: swapText(app, '  if (!map) return;\n  void loadOdinRblStage', '  void loadOdinRblStage'),
+    notHeld: swapText(app, '  holdLogoForOdin();\n}\n// web-perf-bisect r4', '}\n// web-perf-bisect r4'),
+    holdsFailedStage: swapText(app, '    if (odinRblLoad === null) return false; // the stage failed: nothing holds\n', ''),
+    holdsOutsideTree: swapText(app, "odinRblStage.mapState?.(odinEarlyMap) === 'loading')", "odinRblStage.mapState?.(odinEarlyMap) !== 'ready')"),
+    holdsWhileStageLoads: swapText(app, '    if (odinRblStage === null) return true;\n', '    if (odinRblStage === null) return false;\n'),
+    noMapGuard: swapText(app, '  if (!map) return;\n  odinEarlyMap', '  odinEarlyMap'),
   })) await assert.rejects(() => primeWiring(to), red(name));
+  for (const [name, to] of Object.entries({
+    looksNotPrimed: swapText(app, "stage?.primeLooks?.('g8l_hub')", 'stage?.warm?.()'),
+    looksNotHeld: swapText(app, '  odinEarlyLooks = true;\n', ''),
+    looksNotCounted: swapText(app, '(odinEarlyLooks ? odinRblStage.looksAhead?.() ?? null : null) ?? ', ''),
+    looksDoneDropsMap: swapText(app, 'odinRblStage.looksAhead?.() ?? null : null', 'odinRblStage.looksAhead?.() ?? false : null'),
+    looksNotHeldWhileStageLoads: swapText(app, '  odinEarlyLooks = true;\n  void loadOdinRblStage().then(stage => stage?.primeLooks?.(\'g8l_hub\'));\n  holdLogoForOdin();\n', "  odinEarlyLooks = true;\n  void loadOdinRblStage().then(stage => stage?.primeLooks?.('g8l_hub'));\n"),
+  })) await assert.rejects(() => looksWiring(to), red(name));
+  for (const [name, cond] of [['looksOnTree', "session.account && session.character?.map && !globalThis.navigator?.connection?.saveData"],
+    ['looksUnderSaveData', "session.account && session.character?.map && session.character.map !== 'g8l_hub'"],
+    ['looksNoAccount', "session.character?.map && session.character.map !== 'g8l_hub' && !globalThis.navigator?.connection?.saveData"]])
+    assert.throws(() => assert.deepEqual(LOOKS_CASES.map(args => primes(cond, ...args)), LOOKS_WANT), assert.AssertionError, `變異 ${name} 必須紅`);
 });
 
 // ── 4. R7（使用者 12/08 19:35-19:45）：進世界樹的另兩條路（服務入口、回世界樹）也先載；回世界樹的遮罩等它載完 ─────────

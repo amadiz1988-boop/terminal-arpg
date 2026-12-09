@@ -146,7 +146,8 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   return {
     map,
     // { loaded, total, sized, done } of the latest run, bytes read from the response streams; sized false until the list and its sizes are known.
-    progress: () => (saveData() ? null : held() ? { ...state, done: false } : state),
+    // held(): true while the stage builds the map, or { loaded, total } bytes of the work it does behind the logo (r4: NPC looks), added to the bar.
+    progress: () => { if (saveData()) return null; const work = held(); return !work ? state : work === true ? { ...state, done: false } : { ...state, loaded: state.loaded + work.loaded, total: state.total + work.total, done: false }; },
     yieldTo(fn) { busy = fn; }, // the page's Legacy stage, once it exists (app.js)
     hold(fn) { held = fn; }, // R1c: true while the remembered eye's map is still being built (app.js primeOdinMapEarly)
   };
