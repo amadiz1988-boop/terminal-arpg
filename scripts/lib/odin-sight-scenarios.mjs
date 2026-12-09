@@ -745,6 +745,24 @@ export const SCENARIOS = [
     assert.equal(await s.isOpen(), false);
     assert.equal(await kinds(), 'boolean');
   }},
+  // web-perf-bisect r7: a travel's destination is loaded from the send on (odin-rbl-stage prime), so the stage leaves the eye's map; when the cover
+  // goes with no travel (refused, timed out: Background uncover -> app.js roTravelCover.lifted) the page asks Native for a new base, once.
+  // The stage is stood in for (app.js odinRblStage, a top-level let): active false = it left the eye's map, true = it still shows it.
+  {name: 'r7 travel cover lifted with the stage gone from the map asks for a new base', deps: 'base:rebase', async run(s) {
+    await s.openEye();
+    await s.page.evaluate(() => { odinRblStage = { active: () => true, open: () => null }; globalThis.roTravelCover.lifted(); odinRblStage = null; }); // eslint-disable-line no-undef
+    await s.settled();
+    assert.equal(s.posts.length, 1, 'the stage still shows the map: nothing asked');
+    await s.page.evaluate(() => { odinRblStage = { active: () => false, open: () => null }; globalThis.roTravelCover.lifted(); odinRblStage = null; }); // eslint-disable-line no-undef
+    await s.waitPosts(2);
+    assert.equal(s.posts[1].on, true, 'an on that brings a base');
+    assert.notEqual(s.posts[1].commandId, s.posts[0].commandId);
+    assert.equal(await s.isOpen(), false, 'a new session: it waits for its base');
+    await s.grant(s.posts[1]);
+    assert.equal(await s.isOpen(), true);
+    await s.settled();
+    assert.equal(s.posts.length, 2, 'asked once');
+  }},
   // R3 (G8L-211 A1): 'the scene turns active only on Native push' checked the self-written combat scene (roOdinScene), archived with it.
   ...LIFECYCLE_SCENARIOS,
   ...INTENT_SCENARIOS,

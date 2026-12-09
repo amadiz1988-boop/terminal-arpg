@@ -291,6 +291,9 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       return whole(view);
     },
     accepting: () => session !== null,
+    // web-perf-bisect r7: the stage left this session's map for a travel's destination (odin-rbl-stage prime) and the travel did not come (refused,
+    // timed out): a new session, its base the map the hero is on, as after a Native close (nativeClosed).
+    rebase() { if (!wanted || session === null) return; destroySession(); buildSession(); requestSend(true); },
     stateDiagnostics: () => states?.diagnostics() ?? null,
     isOpen: () => session?.isOpen() === true,
     diagnostics: () => ({ wanted, session: session !== null, held: held.length, heldBytes, heldItems, holding: holdTimer !== null,

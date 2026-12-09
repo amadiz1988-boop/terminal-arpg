@@ -613,6 +613,25 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     canvas.remove();
     try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }
+  function prime(name, covered = false) { // covered (r7): a travel sent from the page has covered the eye (travelSent): leave takes the cover down, it goes back up
+    if (!scope?.maps?.includes(name) || map === name) return;
+    boot(mapAlias);
+    const lobby = held; held = null; // the film has paused the lobby's music (app.js pauseBgm): it stays held, not played over the film
+    leave(true); if (covered) Background.cover();
+    held = lobby;
+    if (MapRenderer.loading) MapRenderer.cancelLoad();
+    looks?.(); looks = null; map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
+    Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
+    MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
+      ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
+      // onMapComplete starts the frame loop right after this (MapRenderer.js:646-647): stopped again as leave(true) stops a kept map. r7: its reveal (:650) is no one's yet: the cover stays.
+      queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); if (covered) Background.cover(); });
+    };
+    Background.reveal = true; // nothing is on the screen to fade away
+    const parent = canvas.parentNode, next = canvas.nextSibling;
+    canvas.remove();
+    try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
+  }
   return {
     canvas,
     // The packet feed of one sight session (odin-sight-link rbl): a base enters its map, every other event is a packet (odin-rbl-feed).
@@ -672,26 +691,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // G8L-211 bridge-hold: the Heimdall film is Legacy's loading screen - Legacy loads the next map behind its picture, parsed and on the GPU, before the
     // picture goes (Renderer/MapRenderer.js:193-232, :630-650). The destination is loaded so while the film plays and kept as a closed eye keeps its map
     // (one map); the base that follows enters it as the same map (enter: no reload). mapState(name): 'ready', 'loading', or null (not this map: failed, replaced).
-    prime(name) {
-      if (!scope?.maps?.includes(name) || map === name) return;
-      boot(mapAlias);
-      const lobby = held; held = null; // the film has paused the lobby's music (app.js pauseBgm): it stays held, not played over the film
-      leave(true);
-      held = lobby;
-      if (MapRenderer.loading) MapRenderer.cancelLoad();
-      looks?.(); looks = null; map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
-      Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
-      MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
-        ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
-        // onMapComplete starts the frame loop right after this (MapRenderer.js:646-647): stopped again as leave(true) stops a kept map.
-        queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); });
-      };
-      Background.reveal = true; // nothing is on the screen to fade away
-      const parent = canvas.parentNode, next = canvas.nextSibling;
-      canvas.remove();
-      try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
-    },
-    mapState: name => (map !== name ? null : ready && !looks ? 'ready' : 'loading'),
+    mapState: name => (map !== name ? null : ready && !looks ? 'ready' : 'loading'), prime,
     primeLooks(name) { if (!ahead && name === HUB_NPCS.map && scope?.maps?.includes(name) && map !== name) { boot(mapAlias); ahead = aheadLooks(keptLooks, { rows: HUB_NPCS.npcs, at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle }); } }, // r4 (user 12/09 「利用這個畫面去載該載的東西」): a hero elsewhere at login (prime covers one on the tree) gets the World Tree's looks decoded behind the logo all the same (odin-tw-chatter aheadLooks). Once a page.
     looksAhead: () => ahead?.() ?? null, // { loaded, total } bytes while primeLooks runs (the logo's bar and hold), else null
     loading: () => MapRenderer.loading === true, // R5: Legacy's map requests are under way (the opening preload waits: opening-preload.mjs busy)
@@ -747,7 +747,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     lobbyHeld: () => held !== null,
     // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
-    exploreLoading: (ms, name) => Background.arm(ms, name), travelSent: (url, body, id) => want && Background.travel(url, body, id, map, HUB_NPCS.map), travelRefused: id => Background.refused(id), // r6 (app.js roTravelCover; want: the eye shows this map)
+    exploreLoading: (ms, name) => Background.arm(ms, name), travelSent: (url, body, id) => want && Background.travel(url, body, id, map, HUB_NPCS.map) && (prime(Background.travelTo, true), true), travelRefused: id => Background.refused(id), // r6 (app.js roTravelCover; want: the eye shows this map). r7 (中控 12/10): the destination loads from the send on, under the cover (bridge-hold prime)
     // G8L-211 explore touch: the cell under client (x, y), Legacy's floor pick (MapRenderer.js:338-345 Altitude.intersect). null: no ground.
     explorePick(x, y) {
       if (map === null || parked || !ready || !Camera.target) return null;
