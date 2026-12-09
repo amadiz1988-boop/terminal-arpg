@@ -60,9 +60,10 @@ const AUTO_MUTANTS = [
   ['閒置門檻：不循環', 'return AUTO.idleChoices[(i + 1) % AUTO.idleChoices.length];', 'return AUTO.idleChoices[Math.min(i + 1, AUTO.idleChoices.length - 1)];'],
   ['前饋：方向反了', 'return Math.sign(v) * Math.min(15,', 'return -Math.sign(v) * Math.min(15,'],
   ['前饋：沒有', 'const off = cur.t1 - cur.t0 > 2 * h ?', 'const off = false ?'],
-  ['r5 轉速檢查不留 3% 餘量（取樣相位不同會超過）', 'const k = (i < nl ? 1.6 : 1) * 0.97;', 'const k = i < nl ? 1.6 : 1;'],
   ['r5 結尾實際俯角（含不露白下限）不查', '      if (!endOk(sh)) { stats.rejects++; stats.why.floor++; continue; }\n', ''],
   ['r5 結尾實際俯角上限 45 → 50', 'endMax: 45,', 'endMax: 50,'],
+  ['r5 最近 5 鏡拍過的那一組不降分', '(lastSubj.slice(-AUTO.fresh).some(i => grp(subs[i]) === grp(s)) ? 0.03 : 1) *', ''],
+  ['r5 轉速檢查只比 0.25 秒格點（漏掉格點之間的峰值）', '    if (link) for (let t = 0; t <= link.T + 1e-9; t += 0.125) { const x = t / link.T; look.push(lookAt(linkEye(link, x), linkAim(link, x))); }\n    for (let t = 0; t <= sh.T + 1e-9; t += 0.125) { const x = easeOut(Math.min(1, t / sh.T), sh.T); look.push(lookAt(shotEye(sh, x), shotAim(sh, x))); }\n    const nl = link ? Math.floor(link.T / 0.125) + 1 : 0;\n    for (let i = 2; i < look.length; i++) { const k = i < nl ? 1.6 : 1; if (angDiff(look[i].yaw, look[i - 2].yaw) > AUTO.yawRate * 0.25 * k || Math.abs(look[i].pitch - look[i - 2].pitch) > AUTO.pitchRate * 0.25 * k) return false; }', '    if (link) for (let t = 0; t <= link.T + 1e-9; t += 0.25) { const x = t / link.T; look.push(lookAt(linkEye(link, x), linkAim(link, x))); }\n    for (let t = 0; t <= sh.T + 1e-9; t += 0.25) { const x = easeOut(Math.min(1, t / sh.T), sh.T); look.push(lookAt(shotEye(sh, x), shotAim(sh, x))); }\n    const nl = link ? Math.floor(link.T / 0.25) + 1 : 0;\n    for (let i = 1; i < look.length; i++) { const k = i < nl ? 1.6 : 1; if (angDiff(look[i].yaw, look[i - 1].yaw) > AUTO.yawRate * 0.25 * k || Math.abs(look[i].pitch - look[i - 1].pitch) > AUTO.pitchRate * 0.25 * k) return false; }'],
   ['r5 轉向超過 4 秒也不改切', 'if (!cut && link.Tt > blankMax && cutOk) cut = true;', 'if (false) cut = true;'],
   // 不列「接手後 10 秒內也能切」（force 輪的 cutGapMin）：接手後第一次排下一鏡已在 10 秒後（第一段連接＋鏡頭的一半），真實表上碰不到，規則表殺不到；保留守衛當保險，A14 仍檢查結果
 ];

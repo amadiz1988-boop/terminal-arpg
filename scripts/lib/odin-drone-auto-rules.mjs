@@ -85,14 +85,14 @@ export const AUTO_RULES = [
     }
   }],
   ['A6 轉速：注視角（不含構圖偏移）每 0.25 秒的變化 ≤ 自動上限 × 1.25；連接段 × 1.6（r5：連接段變快，雲台硬上限照 10°/s）（偏航 10°/s、俯仰 8°/s；切點不算）', mod => {
-    for (const map of ['prontera', 'payon']) {
-      const { frames } = run(mod, map, 5, 240);
+    for (const [map, seed] of [['prontera', 5], ['payon', 5], ['prontera', 6]]) { // r5：普隆德拉種子 6 的 233.95 秒是「只比 0.25 秒格點」會漏掉的峰值
+      const { frames } = run(mod, map, seed, 240);
       for (let i = 5; i < frames.length; i++) {
         if (frames.slice(i - 4, i + 1).some(f => f.cut)) continue;
         const a = mod.lookAt(frames[i - 5].eye, frames[i - 5].aim), b = mod.lookAt(frames[i].eye, frames[i].aim);
         const k = frames.slice(i - 5, i + 1).some(f => f.kind === 'link') ? 1.6 : 1.25;
-        assert.ok(ang(a.yaw, b.yaw) <= 10 * 0.25 * k + 0.05, `${map} t=${frames[i].t.toFixed(2)} 偏航 0.25 秒轉 ${ang(a.yaw, b.yaw).toFixed(2)}°`);
-        assert.ok(Math.abs(a.pitch - b.pitch) <= 8 * 0.25 * k + 0.05, `${map} t=${frames[i].t.toFixed(2)} 俯仰 0.25 秒轉 ${Math.abs(a.pitch - b.pitch).toFixed(2)}°`);
+        assert.ok(ang(a.yaw, b.yaw) <= 10 * 0.25 * k + 0.05, `${map} seed ${seed} t=${frames[i].t.toFixed(2)} 偏航 0.25 秒轉 ${ang(a.yaw, b.yaw).toFixed(2)}°`);
+        assert.ok(Math.abs(a.pitch - b.pitch) <= 8 * 0.25 * k + 0.05, `${map} seed ${seed} t=${frames[i].t.toFixed(2)} 俯仰 0.25 秒轉 ${Math.abs(a.pitch - b.pitch).toFixed(2)}°`);
       }
     }
   }],
@@ -280,6 +280,15 @@ export const AUTO_RULES = [
         assert.ok(turn <= 4 + 0.06 || sg.shot.canCut === false, `prontera seed ${seed} t=${sg.fs[0].t.toFixed(1)} 轉向 ${turn.toFixed(2)} 秒（能切卻沒切）`);
       }
     }
+  }],
+  ['A24 90 秒裡主體要多：普隆德拉 4 種子 × 10 分鐘，任一鏡的那一組在前 3 鏡出現過的比例 ≤ 30%（r5 實測 24%；不加「最近 5 鏡降分」時 36%）', mod => {
+    const { t, ok } = worldOf(mod, 'prontera'), grp = s => `${s.label}|${Math.round(s.R)}`; let rep = 0, n = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const p = mod.createAutoPilot(t, { seed, world: { ok } }); p.start(START.prontera, 0);
+      const shots = []; for (let x = 0; x < 600; x += 0.5) { const f = p.sample(x); if (f.kind === 'shot' && shots.at(-1) !== f.shot && !f.shot.fallback) shots.push(f.shot); }
+      for (let i = 3; i < shots.length; i++) { n++; if (shots.slice(i - 3, i).some(x => grp(x.s) === grp(shots[i].s))) rep++; }
+    }
+    assert.ok(n > 150 && rep / n <= 0.3, `前 3 鏡拍過的又拍：${rep}／${n}`);
   }],
   // 放最後：最慢（普隆德拉 12 種子 × 10 分鐘），只有前面全過的變異才會跑到
   ['A21 退路（原地往上升、看上一個主體）少：普隆德拉 12 種子 × 10 分鐘（約 600 鏡）≤ 6 次（r5 實測 2／721；切的那兩輪只抽 3 個主體時 19／708）', mod => {

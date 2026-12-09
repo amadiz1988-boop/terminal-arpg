@@ -11,7 +11,7 @@ export const AUTO = Object.freeze({
   idleKey: 'ghost-island.drone-auto-idle.v1', // 本機偏好（localStorage），不送伺服器
   yawRate: 10, yawAccel: 20, pitchRate: 8, pitchAccel: 16, yawCruise: 5, // GUIDE §3：自動偏航上限 10°/s（目標 5°/s）、俯仰 8°/s、角加速度 2×上限
   look: 0.6, // 自動時雲台平滑時間（秒，同手動放開後的 lookTau）
-  recent: 12, recentSubjects: 20, seen: 150, // seen：最近 150 鏡（約 30 分鐘）的軌跡，擋近似重複
+  recent: 12, recentSubjects: 20, fresh: 5, seen: 150, // seen：最近 150 鏡（約 30 分鐘）的軌跡，擋近似重複
    cands: 18, tau: 0.6, tryMax: 400, step: 3, // 最近 12 鏡算新穎度；最近 20 鏡算「拍過降分」；每鏡 18 個候選（r4：轉速／轉向限制剔掉不少，12 個常不夠）；新穎度門檻（PLAN §5.2）
   cutGap: 12, cutGapMin: 10, sameMax: 1, // 兩次切至少隔 12 秒（前三輪；附近真的接不上時第四輪照切）、接手後 10 秒內不切（開場除外）；同一主體只拍 1 鏡就換（r5 中控：單一主體 8～12 秒含進出，r4 連拍 2 鏡約 18 秒太久）
   dwell: [9, 12], shotT: [5.5, 10], // r5：每個主體（連接段＝飛向它、一路看著它＋這一鏡）總長在 9～12 秒抽；這一鏡本身 5.5～10 秒（切過來的沒有連接段＝整段都是這一鏡）
@@ -261,11 +261,11 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
   const hidden = link => { let run = 0, worst = 0; for (let t = link.Tt; t <= link.T + 1e-9; t += 0.5) { if (sees(linkEye(link, t / link.T), link.shot.s)) run = 0; else worst = Math.max(worst, (run += 0.5)); } return worst; };
   const steady = (sh, link) => {
     const look = [];
-    // 每 0.125 秒取一點、比相隔 0.25 秒的兩點，上限留 3%（r5：取樣相位不同會漏掉格點之間的峰值，實測差 2%）
+    // 每 0.125 秒取一點、比相隔 0.25 秒的兩點（r5：只比 0.25 秒格點會漏掉格點之間的峰值，普隆德拉種子 6 實測超過上限）
     if (link) for (let t = 0; t <= link.T + 1e-9; t += 0.125) { const x = t / link.T; look.push(lookAt(linkEye(link, x), linkAim(link, x))); }
     for (let t = 0; t <= sh.T + 1e-9; t += 0.125) { const x = easeOut(Math.min(1, t / sh.T), sh.T); look.push(lookAt(shotEye(sh, x), shotAim(sh, x))); }
     const nl = link ? Math.floor(link.T / 0.125) + 1 : 0;
-    for (let i = 2; i < look.length; i++) { const k = (i < nl ? 1.6 : 1) * 0.97; if (angDiff(look[i].yaw, look[i - 2].yaw) > AUTO.yawRate * 0.25 * k || Math.abs(look[i].pitch - look[i - 2].pitch) > AUTO.pitchRate * 0.25 * k) return false; }
+    for (let i = 2; i < look.length; i++) { const k = i < nl ? 1.6 : 1; if (angDiff(look[i].yaw, look[i - 2].yaw) > AUTO.yawRate * 0.25 * k || Math.abs(look[i].pitch - look[i - 2].pitch) > AUTO.pitchRate * 0.25 * k) return false; }
     return true;
   };
   // 同一個模型重複擺（同名、同大小：普隆德拉兩座鐘樓、兩間圖書館）算同一個主體：近期降分、連拍上限都按這一組（r4：不在同一個東西上 focus 太久）；
@@ -280,7 +280,8 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
       if (!shootable(s) || dud.has(s.i) || run(grp(s)) >= AUTO.sameMax) return 0; // 剛拍過的那一組不抽（r5：不然切的那兩輪一直抽到它、全被擋掉，掉到「留在同一個主體」）
       const cnt = lastSubj.filter(i => grp(subs[i]) === grp(s)).length, d = Math.hypot(s.x - from.eye[0], s.y - from.eye[1]);
       const brg = Math.atan2(-(s.x - from.eye[0]), s.y - from.eye[1]) / DEG, turn = angDiff(brg, from.yaw);
-      return AUTO.tierWeight[s.tier] * 0.35 ** cnt * (prevShot && prevShot.s.label === s.label ? 0.15 : 1) * (cutting ? 1 : Math.exp(-d / 90) * (0.03 + Math.exp(-turn / 25)));
+      // r5：最近 5 鏡拍過的那一組 × 0.03（中控：90 秒至少 6 個主體；普隆德拉 90 秒窗不到 6 棟從 25% → 9%）
+      return AUTO.tierWeight[s.tier] * 0.35 ** cnt * (lastSubj.slice(-AUTO.fresh).some(i => grp(subs[i]) === grp(s)) ? 0.03 : 1) * (prevShot && prevShot.s.label === s.label ? 0.15 : 1) * (cutting ? 1 : Math.exp(-d / 90) * (0.03 + Math.exp(-turn / 25)));
     });
     const out = [];
     for (let j = 0; j < k; j++) { const sum = w.reduce((a, b) => a + b, 0); let r = R.next() * sum, i = 0; for (; i < w.length - 1 && r > w[i]; i++) r -= w[i]; out.push(subs[i]); }
