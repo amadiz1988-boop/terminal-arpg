@@ -784,6 +784,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-tour-cities.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-tour-director.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx.mjs",
     "kind": "前端需要"
   },
