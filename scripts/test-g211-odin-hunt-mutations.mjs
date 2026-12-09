@@ -144,6 +144,7 @@ const DIRECTOR_MUTANTS = [
   ['分格：每段不記帳（佔比、間隔都失效）', 'comicLog.push([comic.from, now]); while (comicLog.length > 8) comicLog.shift(); comicEnd = now; comic = null;', 'comic = null;'],
   ['分格：被打斷的那段不記帳', "if (t.id !== 'K' && comic) closeComic(now);", "if (t.id !== 'K') comic = null;"],
   ['分格：分格中照常切主畫面', 'const due = comic ? false : povOver', 'const due = povOver'],
+  ['分格：小格只照腳下抬高（看到地面背面）', "focus: 'deep', view: v && { eye: liftLow([...v.eye]),", "focus: 'deep', view: v && { eye: liftEye([...v.eye]),"],
   ['分格：小格開景深', "focus: 'deep', view: v && {", "focus: 'far', view: v && {"],
   ['分格：主格 front 不開遠焦', "dof: () => (comic?.out.panels[0].role === 'front' ? { mode: 2", "dof: () => (false ? { mode: 2"],
   ['分格：機位不看可走格', 'const v = roleView(role, c0, side), ok = Boolean(v) && walkable(Math.round(v.eye[0]), Math.round(v.eye[1])) &&', 'const v = roleView(role, c0, side), ok = Boolean(v) &&'],

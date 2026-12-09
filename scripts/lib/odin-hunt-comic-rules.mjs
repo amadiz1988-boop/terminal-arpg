@@ -86,6 +86,10 @@ export const COMIC_RULES = [
     const rocks = (x, y) => !(((x % 5) + 5) % 5 === 2 && ((y % 5) + 5) % 5 === 2), rw = comicHunt(director, 200000, { walkable: rocks }); let cams = 0;
     for (const f of rw.frames) if (f.out?.comic) for (const [i, p] of f.out.comic.panels.entries()) { const e = i ? p.view?.eye : f.out.main.eye; if (e && e[2] < 6) { cams++; assert.ok(rocks(Math.round(e[0]), Math.round(e[1])), `分格 ${p.role} 的機位站在石頭上`); } }
     assert.ok(cams > 500, `前提：石頭地有分格（${cams}）`);
+    // 起伏的地（每 3 格一道 0.8 格高的埂）：小格的眼睛高過周圍 3×3 格最高的地面（貼地的眼睛不看到地面背面）
+    const bump = (x, y) => ((Math.round(x) + Math.round(y)) % 3 === 0 ? 0.8 : 0), bw = comicHunt(director, 120000, { ground: bump }); let low = 0;
+    for (const f of bw.frames) if (f.out?.comic) for (const p of f.out.comic.panels.slice(1)) if (p.view) { const e = p.view.eye; let g = -Infinity; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) g = Math.max(g, bump(e[0] + dx, e[1] + dy)); low++; assert.ok(e[2] >= g + 0.39, `${p.role} 的眼睛 ${e[2].toFixed(2)} 低於周圍地面 ${g} + 0.4`); }
+    assert.ok(low > 200, `前提：起伏地有小格（${low}）`);
     const none = comicHunt(director, 120000, { panels: 0 }); assert.equal(runs(none.frames).length, 0, '效能上限 0：不出分格');
     const flat = comicHunt(director, 120000, { killMs: 3900 }); assert.equal(runs(flat.frames).length, 0, '3.9 秒一隻（預估還要打 <2 秒）：不出分格');
   }],

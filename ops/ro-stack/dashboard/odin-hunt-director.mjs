@@ -106,6 +106,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   const unit = (dx, dy, fallback = [0, 1]) => { const l = Math.hypot(dx, dy); return l > 0.01 ? [dx / l, dy / l] : fallback; };
   const up = (p, h) => [p[0], p[1], p[2] + h];
   const liftEye = e => { e[2] = Math.max(e[2], ground(e[0], e[1]) + 0.25); return e; }; // 鏡頭不鑽地（G3）
+  // 分格小格的貼地機位（第 2 包）：看周圍 3×3 格最高的地面——前面的地一高起來，0.25 格的眼睛會看到地面背面（被剔除，露出清屏色，實錄 120.7 秒）
+  const liftLow = e => { let g = -Infinity; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) g = Math.max(g, ground(e[0] + dx, e[1] + dy)); e[2] = Math.max(e[2], g + 0.4); return e; };
   // 看得見才算入框（A 的教訓）——選機位時的估計：鏡頭到主體之間，貼地的視線穿過不可走格（樹、牆、崖）＝被擋。shortcut: 可走格不是模型外形，樹冠會漏；播出後由 blocked() 驗真的，B-2 的地物清單到位後換掉這個估計。
   // pad：視線兩旁幾格內也不准有不可走格（樹幹旁邊就是樹冠；高位鏡與子畫面用）；主體腳邊 pad＋1 格內不算（他本來就可以站在樹旁）。roof：視線離地多高以上不算被擋。
   // tall（第 2 包，高位鏡）：視線穿過模型柱（那一格地物頂高過視線）也算擋——樹冠的真外形來自原廠模型頂點（tops），不再只靠可走格估。
@@ -285,7 +287,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (out.done) { closeComic(now); return null; }
     const c = comic.cast(), a = aspect();
     return { id: out.id, beat: out.beat, land: comic.land, panels: out.panels.map((p, i) => { if (!i) return { role: p.role, poly: p.poly, place: p.place, focus: comic?.out.panels[0].role === 'front' ? 'far' : 'deep' };
-      const v = (comic.held[i] = roleView(p.role, c, side) ?? (comic.heldRole[i] === p.role ? comic.held[i] : null)), [x0, y0, x1, y1] = bbox(p.poly); comic.heldRole[i] = p.role; return { role: p.role, poly: p.poly, place: p.place, focus: 'deep', view: v && { eye: liftEye([...v.eye]), aim: v.aim, fov: lensOf(v, p, ((x1 - x0) / Math.max(0.01, y1 - y0)) * a) } }; }) };
+      const v = (comic.held[i] = roleView(p.role, c, side) ?? (comic.heldRole[i] === p.role ? comic.held[i] : null)), [x0, y0, x1, y1] = bbox(p.poly); comic.heldRole[i] = p.role; return { role: p.role, poly: p.poly, place: p.place, focus: 'deep', view: v && { eye: liftLow([...v.eye]), aim: v.aim, fov: lensOf(v, p, ((x1 - x0) / Math.max(0.01, y1 - y0)) * a) } }; }) };
   }
   // 播一個鏡頭。world：世界自己的切（瞬移、換圖、出事回主機、手指放開），不佔配額；silent：不切（落點＝下一章第一鏡）。
   function start(t, now, world = false, silent = false) {
