@@ -609,6 +609,8 @@ let odinRblStage = null; // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs)
 globalThis.roTravelCover = {
   sent: (url, body, commandId) => odinRblStage?.travelSent?.(url, body, commandId) === true,
   refused: commandId => odinRblStage?.travelRefused?.(commandId),
+  // r7: the destination was loaded from the send on (stage prime), so the eye's map is gone; the cover went with no travel (refused, 20 s): ask for a base again.
+  lifted: () => { if (odinRblStage?.active?.() === false) odinSightLink?.rebase?.(); },
 };
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;

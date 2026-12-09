@@ -243,11 +243,16 @@ try {
   const send = Thread.send;
   Thread.send = (type, data, callback) => { if (type === 'LOAD_MAP') { held = { map: data, callback }; return 0; } return send(type, data, callback); };
   window.loadMap = () => { const load = held; held = null; load.callback(true); return load.map; };
+  window.pendingMap = () => held?.map ?? null; // r7: the map Legacy is loading now (not answered yet)
   const index = await (await fetch('/ro/client/rbl/index.json')).json();
   const stage = window.stage = createRblStage({ scope: index.scope, selfLook: () => ({ sex: 1, hair: 2 }) });
   const size = stage.size;
   stage.size = (...args) => { window.view = { cx: args[3], cy: args[4] }; return size(...args); }; // 主角在眼裡的位置（odin-eye showLegacy）
   let feed = null;
+  // r7: the page's part (app.js roTravelCover.lifted -> odin-sight-link rebase): a cover gone with no travel while the stage has left the eye's map
+  // (prime) gets a new session, its base the map the hero is on.
+  window.lifted = 0;
+  globalThis.roTravelCover = { lifted: () => { window.lifted++; if (stage.active() === false && feed) { feed.close(); feed = stage.open(); window.base('prt_fild08', 170, 370); } } };
   window.base = (map, x, y) => feed.feed(undefined, { k: 'base', map, self: { id: 10, kd: 'pc', cls: 0, x, y, dir: 0, st: 0, spd: 150, opt: 0, lv: 9 } });
   window.look = () => {
     const veil = document.querySelector('.odin-eye-veil'), rbl = document.querySelector('canvas.odin-eye-rbl');
@@ -281,6 +286,7 @@ async function withEyeServer(fn) {
       if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(eyePage(server.css ?? EYE_CSS)); return; }
       if (url.pathname === '/ro/client/rbl/index.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(readFileSync(join(root, 'ro/client/rbl/index.json'))); return; }
       if (url.pathname === '/odin-rbl-stage.mjs' && server.stage) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(server.stage); return; }
+      if (server.files?.[url.pathname] !== undefined) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(server.files[url.pathname]); return; } // r7: a mutated copy (Background stub)
       const ours = rblKeyOfPath(url.pathname) && await serveRbl(url.pathname, res, req, {});
       if (ours) return;
       const file = resolve(DASH, `.${decodeURIComponent(url.pathname)}`);
@@ -571,12 +577,22 @@ const travelCover = async server => {
     assert.equal(await sent('/api/grind-target?x=1', { mapId: 'pay_fild01' }, 'b'), true, '彩虹橋到別張圖：蓋');
     const now = await page.evaluate(() => window.look());
     assert.ok(now.veil === 1 && now.veilShown && now.rblShown, `送出當下全黑、蓋在 Legacy 畫面上：${JSON.stringify(now)}`);
+    // r7：送出當下就開始載目的地圖（bridge-hold 的 prime），黑幕照樣蓋著
+    assert.deepEqual(await page.evaluate(() => [window.pendingMap(), window.stage.diagnostics().map, window.stage.active()]), ['pay_fild01.rsw', 'pay_fild01', false], 'r7 送出當下就載目的地圖');
     await page.evaluate(() => window.stage.travelRefused('zzz'));
     await tick(page, 600);
     assert.equal((await page.evaluate(() => window.look())).veil, 1, '別的指令被拒不收');
+    assert.equal(await page.evaluate(() => window.lifted), 0, 'r7 黑幕沒收：頁面不重要底圖');
     await page.evaluate(() => window.stage.travelRefused('b'));
     await tick(page, 600);
     assert.equal((await page.evaluate(() => window.look())).veil, null, '這個傳送被拒：淡出收掉');
+    // r7：被拒時舞台已離開原圖：頁面重要一次底圖（lifted → rebase），原圖回來（開眼路徑：眼自己的等待畫面）
+    assert.equal(await page.evaluate(() => window.lifted), 1, 'r7 被拒：頁面知道黑幕收了');
+    assert.equal(await page.evaluate(() => window.loadMap()), 'prt_fild08.rsw', 'r7 被拒：原圖重新進來');
+    await tick(page, 5000);
+    const back = await page.evaluate(() => window.look());
+    assert.ok(back.veil === null && back.rblShown, `r7 原圖回到眼裡：${JSON.stringify(back)}`);
+    assert.equal(await page.evaluate(() => window.stage.active()), true, 'r7 舞台回到原圖');
     assert.equal(await sent('/api/ro/agents/7/ownership/commands', { action: 'service_enter' }, 'c'), true, '服務入口（去世界樹）：蓋');
     await page.evaluate(() => window.stage.travelRefused('c'));
     await tick(page, 600);
@@ -612,6 +628,54 @@ const R6_STAGE_BAD = {
   hubUnwired: [stageMutant('Background.travel(url, body, id, map, HUB_NPCS.map)', 'Background.travel(url, body, id, map)'), travelCover],
   refusalUnwired: [stageMutant('travelRefused: id => Background.refused(id),', 'travelRefused: () => {},'), travelCover],
 };
+// r7（中控 12/10 方案 a）：送出傳送就 prime 目的地圖（bridge-hold 既有 prime）：Legacy 換圖載入和伺服器往返重疊。黑幕一路蓋著；
+// base 來時同一張圖不再載一次，揭露才收；載入還沒完 base 就到也一樣；頁面不重要底圖（lifted 0）。
+const travelPrime = async server => {
+  const { page, ctx, errors } = await openEye(server, server.source);
+  try {
+    const sent = (url, body, id) => page.evaluate(([u, b, i]) => window.stage.travelSent(u, b, i), [url, body, id]);
+    const pending = () => page.evaluate(() => window.pendingMap());
+    assert.equal(await sent('/api/world-map-teleport', { mapId: 'pay_fild01' }, 'p'), true, '換圖傳送：蓋');
+    assert.equal(await pending(), 'pay_fild01.rsw', '送出當下就載目的地圖');
+    assert.equal((await page.evaluate(() => window.look())).veil, 1, '離開原圖去載目的地：黑幕還在');
+    assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+    await tick(page, 300);
+    assert.equal((await page.evaluate(() => window.look())).veil, 1, '目的地載好、base 還沒到：一直黑');
+    await page.evaluate(() => window.base('pay_fild01', 100, 100));
+    assert.equal(await pending(), null, 'base 到了：同一張圖不再載一次');
+    const first = await sample(page, 3000, 50);
+    assert.ok(first.at(-1).veil === null && first.at(-1).rblShown, `揭露後收掉、Legacy 畫面在：${first.map(s => s.veil).join(' ')}`);
+    // base 比載入先到：接手同一個載入
+    assert.equal(await sent('/api/world-map-teleport', { mapId: 'prt_fild08' }, 'q'), true);
+    assert.equal(await pending(), 'prt_fild08.rsw', '回程也是送出當下就載');
+    await page.evaluate(() => window.base('prt_fild08', 170, 370));
+    assert.equal((await page.evaluate(() => window.look())).veil, 1, '載入中 base 到：一直黑');
+    assert.equal(await page.evaluate(() => window.loadMap()), 'prt_fild08.rsw');
+    assert.equal(await pending(), null, '只載一次');
+    const second = await sample(page, 3000, 50);
+    assert.ok(second.at(-1).veil === null && second.at(-1).rblShown, `揭露後收掉：${second.map(s => s.veil).join(' ')}`);
+    assert.equal(await page.evaluate(() => window.lifted), 0, '傳送成功：頁面不重要底圖');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+};
+const STUB_PATH = '/vendor/rbl/__stubs__/UI/Background.js', BG_STUB = readFileSync(join(DASH, STUB_PATH), 'utf8').replaceAll(String.fromCharCode(13, 10), String.fromCharCode(10));
+const stubMutant = (from, to) => { assert.equal(BG_STUB.split(from).length, 2, `stub mutation anchor: ${from}`); return { [STUB_PATH]: BG_STUB.replace(from, () => to) }; };
+const R7_BAD = {
+  noPrimeOnSend: [stageMutant(' && (prime(Background.travelTo, true), true), travelRefused', ', travelRefused'), null, travelPrime],
+  primeDropsCover: [stageMutant('leave(true); if (covered) Background.cover();', 'leave(true);'), null, travelPrime],
+  primeAnswersSend: [stageMutant('(prime(Background.travelTo, true), true)', 'prime(Background.travelTo, true)'), null, travelPrime],
+  primeLoadLifts: [stageMutant(' armPark(); if (covered) Background.cover(); });', ' armPark(); });'), null, travelPrime],
+  noDestinationKept: [STAGE, stubMutant(' own.travelTo = to;', ''), travelPrime],
+  liftedUntold: [STAGE, stubMutant('    globalThis.roTravelCover?.lifted?.();', ''), travelCover],
+};
+void test('r7 眼＋舞台：送出換圖傳送當下就載目的地圖、黑幕蓋著、base 到不重載、揭露才收；被拒時頁面重要底圖；變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
+  server.source = STAGE;
+  await travelPrime(server);
+  for (const [name, [source, files, check]] of Object.entries(R7_BAD)) {
+    server.source = source; server.files = files;
+    try { await assert.rejects(() => check(server), red(name), `r7 mutant ${name} survived`); } finally { server.files = null; }
+  }
+}));
 void test('r6 眼＋舞台：送出換圖傳送當下全黑、別處送出的在換圖開始就黑、揭露才收、被拒淡出、關眼拆、開眼不蓋；變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
   server.source = STAGE;
   await travelCover(server);

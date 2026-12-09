@@ -21,7 +21,13 @@ const PLAN3 = 'plan3 closing', PLAN6 = 'plan6 closed', EYE_FIRST = 'plan2 eye:on
   TICK = 'eye frame advances', REASK = 'plan1 on-off-on', END_HOLD = 'end frame while',
   PERF_FRAME = 'sim perf each eye frame', PERF_PACKET = 'sim perf an open eye', PERF_HOLD = 'sim perf a held packet', PERF_CLOSING = 'sim perf closing', PERF_CLOSED = 'sim perf a page never opened';
 // [guard, file, anchor, replacement, scenario that must go red]
+const REBASE = 'r7 travel cover lifted';
 const MUTANTS = [
+  // web-perf-bisect r7: a cover lifted with no travel brings the eye's map back (app.js roTravelCover.lifted -> odin-sight-link rebase)
+  ['r7 rebase: does nothing', LINK, `rebase() { if (!wanted || session === null) return; destroySession(); buildSession(); requestSend(true); },`, `rebase() {},`, REBASE],
+  ['r7 rebase: keeps the old session', LINK, `return; destroySession(); buildSession(); requestSend(true); },`, `return; requestSend(true); },`, REBASE],
+  ['r7 lifted: not wired', APP, `lifted: () => { if (odinRblStage?.active?.() === false) odinSightLink?.rebase?.(); },`, `lifted: () => {},`, REBASE],
+  ['r7 lifted: asks while the stage shows the map', APP, `if (odinRblStage?.active?.() === false) odinSightLink?.rebase?.();`, `odinSightLink?.rebase?.();`, REBASE],
   // sight listener
   ['closed frame parse: delete the check', APP, `stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() !== true) return;\n    let data;`, `stateStreamSession.isTaken()) return;\n    let data;`, PLAN6],
   ['closed frame parse: accepting always true', LINK, `accepting: () => session !== null,`, `accepting: () => true,`, PLAN3],
