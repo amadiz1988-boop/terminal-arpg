@@ -120,6 +120,52 @@ export const RULES = [
     assert.deepEqual([spr, act, pending, `${tag}-never.spr`].map(MemoryManager.exist), [false, false, false, false], 'entries gone, none made');
     assert.deepEqual(frames.map(f => f.texture), [null, null, null, null], 'a frame still held elsewhere points at no deleted texture');
   }],
+  // web-perf-bisect r3: every file Legacy frees (the stage puts removeWithoutQuery in MemoryManager.remove's place), not only a released TW look:
+  // its timed clean (cleanChunk) asked gl.isTexture per frame too (359-416 ms of a 60 s walk, r3 profiles).
+  ['removeWithoutQuery frees every texture of a .spr, a .pal and a .str once, never asks gl.isTexture, and Legacy remove still drops the entry', mod => {
+    const calls = { isTexture: 0, deleted: [] };
+    const gl = { isTexture: () => { calls.isTexture++; return true; }, deleteTexture: t => calls.deleted.push(t) };
+    const tag = `rule-${Math.random()}`, frames = [{ texture: 'f0' }, { texture: null }, { texture: 'f2' }], layers = [{ materials: ['m0', null] }, { materials: ['m1'] }, {}];
+    MemoryManager.set(`${tag}.spr`, { frames, texture: 'pal' });
+    MemoryManager.set(`${tag}.pal`, { texture: 'p2' });
+    MemoryManager.set(`${tag}.str`, { layers });
+    const remove = mod.removeWithoutQuery(MemoryManager.remove, MemoryManager);
+    for (const ext of ['.spr', '.pal', '.str', '-never.spr']) remove(gl, tag + ext);
+    remove(gl, undefined);
+    assert.deepEqual(calls.deleted.toSorted((a, b) => a.localeCompare(b)), ['f0', 'f2', 'm0', 'm1', 'p2', 'pal'], 'each texture once');
+    assert.equal(calls.isTexture, 0, 'no synchronous GPU query');
+    assert.equal(MemoryManager.exist(undefined), false, 'no slot for no file');
+    assert.deepEqual(['.spr', '.pal', '.str', '-never.spr'].map(ext => MemoryManager.exist(tag + ext)), [false, false, false, false], 'entries gone, none made');
+    assert.deepEqual([frames.map(f => f.texture), layers[0].materials, layers[1].materials], [[null, null, null], [null, null], [null]], 'nothing points at a deleted texture');
+    mod.dropTextures(null, { texture: 'x' }); mod.dropTextures(gl, null); mod.dropTextures(gl, 'blob:x');
+    assert.equal(calls.deleted.length, 6, 'no GL, no data, a blob URL: nothing');
+  }],
+  // r3 (user 12/09: the work of the next page done behind the logo / film): Legacy's SpriteAtlas packs a sprite file on its first draw
+  // (Renderer/SpriteAtlas.js:346); a look decoded ahead is packed as it comes in, and the pack and the next look each wait for an idle moment
+  // (Legacy's MemoryManager.clean frees in idle chunks, Core/MemoryManager.js:140-157).
+  ['preloadLooks packs each look as it comes in, the pack and the next look each in an idle moment of their own; a throw or a failure does not stop the rest', mod => {
+    const calls = [], idle = [], packed = [];
+    const client = { loadFile: (file, onload) => { calls.push(file); onload?.({ file }); } };
+    let done = 0;
+    const rows = [[19001, 100, 100, 'a'], [19002, 100, 100, 'b']];
+    mod.preloadLooks({ rows, at: [100, 100], client, done: () => done++, pack: spr => { packed.push(spr.file); if (spr.file === 'a.spr') throw new Error('no room'); }, idle: run => idle.push(run) });
+    assert.deepEqual([calls, packed, idle.length], [['a.act', 'a.spr'], [], 1], 'the .spr is in: its pack waits for an idle moment');
+    idle.shift()();
+    assert.deepEqual([packed, calls.length, idle.length], [['a.spr'], 2, 1], 'packed (a throw is no stop); the next look waits for another idle moment');
+    idle.shift()();
+    assert.deepEqual(calls, ['a.act', 'a.spr', 'b.act', 'b.spr']);
+    idle.shift()();
+    assert.deepEqual([packed, done], [['a.spr', 'b.spr'], 0]);
+    idle.shift()();
+    assert.deepEqual([done, idle.length], [1, 0], 'done once the last pack is through');
+    const failed = []; let none = 0;
+    mod.preloadLooks({ rows: [[19001, 100, 100, 'a']], at: [100, 100], client: { loadFile: (file, onload, onerror) => onerror?.() }, done: () => none++, pack: spr => failed.push(spr), idle: run => run() });
+    assert.deepEqual([failed, none], [[], 1], 'a .spr that failed: nothing to pack, on to the next');
+    const queue = [], late = []; let after = 0;
+    const stop = mod.preloadLooks({ rows, at: [100, 100], client, done: () => after++, pack: spr => late.push(spr), idle: run => queue.push(run) });
+    stop(); while (queue.length) queue.shift()();
+    assert.deepEqual([late, after], [[], 0], 'stopped while waiting: nothing packed, no done');
+  }],
   // createTwGate: what reaches Legacy (its entities, hence its downloads and GL textures).
   ['TW NPCs wait and are let in one every 300 ms, nearest to the hero first, at most 24 in Legacy at once', mod => {
     assert.equal(mod.TW_ADMIT_GAP, 300);

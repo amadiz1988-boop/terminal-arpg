@@ -28,12 +28,25 @@ const feature = () => ({ action: 1, frame: 0, repeat: false, play: true, next: {
 // 5.8 s in a 90 s walk (g211-tw-extract R7 profile). memory: Legacy's MemoryManager (get on a file not loaded gives no data; remove drops the slot).
 export function freeLook(gl, files, memory) {
   for (const file of files) {
-    const data = memory.get(file);
-    for (const frame of data?.frames ?? []) if (frame.texture) { gl.deleteTexture(frame.texture); frame.texture = null; }
-    if (data?.texture) { gl.deleteTexture(data.texture); data.texture = null; }
+    dropTextures(gl, memory.get(file));
     memory.remove(gl, file);
   }
 }
+// web-perf-bisect r3: the same for any file Legacy frees (odin-rbl-stage wraps MemoryManager.remove with it, so its timed clean, cleanChunk, asks no
+// gl.isTexture either: 359-416 ms of a 60 s walk in r3 profiles): the textures of a .spr (frames, palette), a .pal and a .str (layers' materials) are
+// deleted and cleared, and remove() then finds none to ask about. deleteTexture of a deleted or lost texture does nothing (WebGL spec 5.14.8).
+export function dropTextures(gl, data) {
+  if (!gl || !data) return;
+  for (const frame of data.frames ?? []) if (frame?.texture) { gl.deleteTexture(frame.texture); frame.texture = null; }
+  if (data.texture) { gl.deleteTexture(data.texture); data.texture = null; }
+  for (const layer of data.layers ?? []) for (const [i, material] of (layer?.materials ?? []).entries()) if (material) { gl.deleteTexture(material); layer.materials[i] = null; }
+}
+// remove: Legacy's MemoryManager.remove; memory: its MemoryManager. The remove the stage puts in its place: textures dropped first, then Legacy's own.
+// No filename: get() would make an 'undefined' slot (MemoryManager.js:56-60) that remove() never drops.
+export const removeWithoutQuery = (remove, memory) => (gl, filename) => {
+  if (filename) dropTextures(gl, memory.get(filename));
+  return remove(gl, filename);
+};
 
 export const isTw = entity => Number.isInteger(entity?.job) && entity.job >= TW_FIRST && entity.job <= TW_LAST;
 const cells = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -46,10 +59,16 @@ const cells = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 // done() once all are in; the returned stop() gives up (no done); null when all were in at once (done already called). Nothing else is kept: the entities
 // that come take them from MemoryManager.
 export const PRELOAD_VIEW = 14; // Native's AREA_SIZE (battle_config area_size): what is in sight on arrival
-export function preloadLooks({ rows, at, client, done, view = PRELOAD_VIEW, cap = TW_CAP }) {
+// web-perf-bisect r3 (user 12/09: what the next page would work on is done behind the logo / film): Legacy's SpriteAtlas packs a sprite file the first
+// time one of its frames is drawn (Renderer/SpriteAtlas.js:10, :346 frame -> pack), so the looks decoded here were all packed and uploaded in the first
+// frames after the arrival. pack(spr) packs each look as it comes in, still behind the picture. It and the next look each wait for an idle moment
+// (idle(fn)), as Legacy's own MemoryManager.clean frees in idle chunks (Core/MemoryManager.js:140-157 cleanChunk): a look's decode, its pack and
+// the frame being drawn are three tasks, not one.
+export function preloadLooks({ rows, at, client, done, view = PRELOAD_VIEW, cap = TW_CAP, pack = () => {}, idle = run => run() }) {
   let tw = 0, i = 0, live = true;
   const paths = [...new Set(rows.filter(([cls, x, y]) => cells([x, y], at) <= view && (!isTw({ job: cls }) || tw++ < cap)).map(row => row[3]))];
-  const next = () => { if (!live) return; if (i < paths.length) { const path = paths[i++]; client.loadFile(`${path}.act`); client.loadFile(`${path}.spr`, next, next, { to_rgba: true }); } else { live = false; done(); } };
+  const packed = spr => idle(() => { if (!live) return; try { pack(spr); } catch { /* not packed now: Legacy packs it when it is first drawn, as before */ } idle(next); });
+  const next = () => { if (!live) return; if (i < paths.length) { const path = paths[i++]; client.loadFile(`${path}.act`); client.loadFile(`${path}.spr`, packed, next, { to_rgba: true }); } else { live = false; done(); } };
   next();
   return live ? () => { live = false; } : null;
 }
