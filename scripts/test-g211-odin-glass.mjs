@@ -223,6 +223,13 @@ void test('install: 換圖的 3 秒從新圖第一次畫出來（重新登記）
   assert.equal(s.g.level(), LEVEL.FULL);
 });
 
+void test('install: 換圖那一幀就用新圖的環境（不等下一次每秒更新）：進室內立刻不跑', () => {
+  let m = 'prontera'; const s = setup({ map: () => m }); s.g.force({ weather: 'rain' });
+  s.frame(); s.frame(); assert.equal(s.g.diagnostics().active, true);
+  m = 'prt_in'; s.frame(16);
+  assert.equal(s.g.diagnostics().active, false, 'indoor on the very next frame');
+});
+
 void test('install: 強度關／淡／標準 → 合成的 uK（0 不跑、0.5、1）', () => {
   for (const [k, on] of [[STRENGTH.off, false], [STRENGTH.light, true], [STRENGTH.std, true]]) {
     const s = setup({ strength: () => k }); s.g.force({ weather: 'rain' }); s.frame(); s.frame();
