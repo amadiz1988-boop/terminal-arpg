@@ -106,11 +106,12 @@ export const AUTO_RULES = [
         const end = sg.fs.at(-1).aim, firstStill = sg.fs.findIndex(f => Math.hypot(f.aim[0] - end[0], f.aim[1] - end[1], f.aim[2] - end[2]) < 1e-6);
         const turn = sg.fs[firstStill].t - sg.fs[0].t, len = sg.fs.at(-1).t - sg.fs[0].t;
         assert.ok(turn <= 5 + 0.06, `${map} seed ${seed} 移動段轉向 ${turn.toFixed(2)} 秒`);
+        assert.ok(turn <= 4 + 0.06 || sg.shot.canCut === false, `${map} seed ${seed} t=${sg.fs[0].t.toFixed(1)} 轉向 ${turn.toFixed(2)} 秒（能切卻沒切；r5）`);
         assert.ok(len - turn >= 1.4, `${map} seed ${seed} 轉完後只剩 ${(len - turn).toFixed(2)} 秒`);
       }
     }
-    // 移動段注視用固定方向起步（不被飛離帶著轉）：拿掉時普隆德拉連續段從 27 掉到 16（r5 實測，同種子可重現）
-    assert.ok(total.prontera >= 22 && total.payon >= 6, `4 個種子 × 240 秒連續飛：普隆德拉 ${total.prontera} 段、斐揚 ${total.payon} 段`);
+    // 移動段注視用固定方向起步（不被飛離帶著轉）：拿掉時普隆德拉連續段從 21 掉到 14（r5 實測，同種子可重現）
+    assert.ok(total.prontera >= 18 && total.payon >= 6, `4 個種子 × 240 秒連續飛：普隆德拉 ${total.prontera} 段、斐揚 ${total.payon} 段`);
   }],
   ['A8 不重複：同城連跑 165 鏡（約 30 分鐘），近似重複（同主體同樣板、軌跡 Fréchet ≤ max(4, 0.15×距離)）0 次', mod => {
     for (const map of ['prontera', 'payon']) for (const seed of [101, 202]) {
@@ -250,6 +251,17 @@ export const AUTO_RULES = [
     assert.deepEqual(mod.readOpen(null), []);
     const boom = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } };
     assert.deepEqual(mod.readOpen(boom), []); mod.noteOpen(boom, 'a');
+  }],
+  ['A22 轉向要轉超過 4 秒（畫面中央沒主體）時，能切就切（r5：拿掉這條時 30 分鐘模擬中央無主體最長 3.2 → 6.3 秒）', mod => {
+    for (const seed of [10, 13]) {
+      const { frames } = run(mod, 'prontera', seed, 150);
+      let seg = null; const segs = [];
+      for (const f of frames) { if (f.kind === 'link' && !f.shot.fallback) { if (!seg || seg.shot !== f.shot) segs.push(seg = { shot: f.shot, fs: [] }); seg.fs.push(f); } else seg = null; }
+      for (const sg of segs.slice(1).filter(x => x.fs.at(-1).t < frames.at(-1).t - 0.5)) {
+        const end = sg.fs.at(-1).aim, i = sg.fs.findIndex(f => Math.hypot(f.aim[0] - end[0], f.aim[1] - end[1], f.aim[2] - end[2]) < 1e-6), turn = sg.fs[i].t - sg.fs[0].t;
+        assert.ok(turn <= 4 + 0.06 || sg.shot.canCut === false, `prontera seed ${seed} t=${sg.fs[0].t.toFixed(1)} 轉向 ${turn.toFixed(2)} 秒（能切卻沒切）`);
+      }
+    }
   }],
   // 放最後：最慢（普隆德拉 12 種子 × 10 分鐘），只有前面全過的變異才會跑到
   ['A21 退路（原地往上升、看上一個主體）少：普隆德拉 12 種子 × 10 分鐘（約 600 鏡）≤ 6 次（r5 實測 2／721；切的那兩輪只抽 3 個主體時 19／708）', mod => {

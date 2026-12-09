@@ -247,7 +247,7 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
   const tplW = AUTO.tpl;
   const dud = new Set(); let tries = 0, job = null;
   const drain = g => { let r; do r = g.next(); while (!r.done); return r.value; };
-  let opening = null, tops = [], segs = [], n = 0, lastCut = -Infinity, startT = 0, prevShot = null, prevTpl = null, streak = 0, stats = { shots: 0, cuts: 0, fallbacks: 0, rejects: 0, genMs: 0, drains: 0, tries: 0, why: { hidden: 0, dup: 0, band: 0, front: 0, insure: 0, link: 0, long: 0, rate: 0, turn: 0 } };
+  let opening = null, tops = [], segs = [], n = 0, lastCut = -Infinity, startT = 0, prevShot = null, prevTpl = null, streak = 0, stats = { shots: 0, cuts: 0, fallbacks: 0, rejects: 0, genMs: 0, drains: 0, tries: 0, why: { hidden: 0, dup: 0, band: 0, front: 0, insure: 0, link: 0, long: 0, rate: 0 } };
   const okAt = (x, y, h) => world.ok(x, y, h);
   // 保險（PLAN §5.3）：這一鏡每 0.5 秒取一點，查不撞＋飛行框（O(1)，不打射線）
   const insured = sh => { for (let t = 0; t <= sh.T + 1e-9; t += 0.5) { const e = shotEye(sh, easeOut(Math.min(1, t / sh.T), sh.T)); if (!okAt(e[0], e[1], e[2])) return false; } return true; };
@@ -259,10 +259,11 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
   const hidden = link => { let run = 0, worst = 0; for (let t = link.Tt; t <= link.T + 1e-9; t += 0.5) { if (sees(linkEye(link, t / link.T), link.shot.s)) run = 0; else worst = Math.max(worst, (run += 0.5)); } return worst; };
   const steady = (sh, link) => {
     const look = [];
-    if (link) for (let t = 0; t <= link.T + 1e-9; t += 0.25) { const x = t / link.T; look.push(lookAt(linkEye(link, x), linkAim(link, x))); }
-    for (let t = 0; t <= sh.T + 1e-9; t += 0.25) { const x = easeOut(Math.min(1, t / sh.T), sh.T); look.push(lookAt(shotEye(sh, x), shotAim(sh, x))); }
-    const nl = link ? Math.floor(link.T / 0.25) + 1 : 0;
-    for (let i = 1; i < look.length; i++) { const k = i < nl ? 1.6 : 1; if (angDiff(look[i].yaw, look[i - 1].yaw) > AUTO.yawRate * 0.25 * k || Math.abs(look[i].pitch - look[i - 1].pitch) > AUTO.pitchRate * 0.25 * k) return false; }
+    // 每 0.125 秒取一點、比相隔 0.25 秒的兩點，上限留 3%（r5：取樣相位不同會漏掉格點之間的峰值，實測差 2%）
+    if (link) for (let t = 0; t <= link.T + 1e-9; t += 0.125) { const x = t / link.T; look.push(lookAt(linkEye(link, x), linkAim(link, x))); }
+    for (let t = 0; t <= sh.T + 1e-9; t += 0.125) { const x = easeOut(Math.min(1, t / sh.T), sh.T); look.push(lookAt(shotEye(sh, x), shotAim(sh, x))); }
+    const nl = link ? Math.floor(link.T / 0.125) + 1 : 0;
+    for (let i = 2; i < look.length; i++) { const k = (i < nl ? 1.6 : 1) * 0.97; if (angDiff(look[i].yaw, look[i - 2].yaw) > AUTO.yawRate * 0.25 * k || Math.abs(look[i].pitch - look[i - 2].pitch) > AUTO.pitchRate * 0.25 * k) return false; }
     return true;
   };
   // 同一個模型重複擺（同名、同大小：普隆德拉兩座鐘樓、兩間圖書館）算同一個主體：近期降分、連拍上限都按這一組（r4：不在同一個東西上 focus 太久）；
@@ -293,10 +294,10 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
   }
   const usable = new Map(subs.map(s => [s, s.boxes.filter(b => usableBox(s, b))]));
   function pickBox(s) { const bs = usable.get(s), sum = bs.reduce((a, b) => a + (b.tb - b.ta) * (b.db - b.da) * b.q, 0); let r = R.next() * sum; for (const b of bs) { r -= (b.tb - b.ta) * (b.db - b.da) * b.q; if (r <= 0) return b; } return bs.at(-1); }
-  // near：只在轉向最小的主體裡抽；stay：留在同一個主體；loose：轉向空檔放寬到 5 秒（失敗門檻）；force：不管上次切多久都能切（接手後 10 秒內除外）；
+  // near：只在轉向最小的主體裡抽；stay：留在同一個主體；force：不管上次切多久都能切（接手後 10 秒內除外）；
   // relax：不管高度帶、同主體結尾方位這兩條新穎度條件（安全、轉速條件不放）；free：接手那一刻其他輪都不行時（畫面本來就是玩家的視角，沒有「上一個主體」）：轉向空檔不設限，太遠、轉太多就切過去
-  function* candidates(from, t, { near = false, stay = null, force = false, loose = false, free = false, relax = false, only = null } = {}) { // only：開場指定的主體（可以切、轉向上限照舊）
-    const cutOk = free || only !== null || (force ? t - startT >= AUTO.cutGapMin : t - lastCut >= AUTO.cutGap), blankMax = free ? Infinity : AUTO.blankMax + (loose ? 1 : 0);
+  function* candidates(from, t, { near = false, stay = null, force = false, free = false, relax = false, only = null } = {}) { // only：開場指定的主體（可以切、轉向上限照舊）
+    const cutOk = free || only !== null || (force ? t - startT >= AUTO.cutGapMin : t - lastCut >= AUTO.cutGap), blankMax = free ? Infinity : AUTO.blankMax;
     const out = [], maxT = AUTO.transitMax; // r5：連接段 ≤ 6.5 秒＝每個主體最長 12 秒 − 這一鏡最短 5.5 秒（r4 第二輪起放寬 1.6 倍，會超過 12 秒）
     const list = stay ? [stay, stay, stay] : only ? [only, only, only] : pickSubjects(from, force ? 8 : 3, near, force); // 切的那兩輪多抽幾個主體（r5：3 個常抽不到能拍的，掉到退路）
     for (const s of list) for (let k = 0; k < AUTO.cands / 3; k++) {
@@ -317,7 +318,7 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
       const dwell = R.range(...AUTO.dwell);
       if (!link || link.T > maxT) { if (cutOk) cut = true; else { stats.rejects++; stats.why[link ? 'long' : 'link']++; continue; } }
       if (!cut && link.Tt > blankMax && cutOk) cut = true; // r5：只有轉向要轉超過 4 秒（畫面中心沒有主體）才改切；r4 轉向 > 40° 就切，切的間隔改 10 秒後幾乎每鏡都切，像幻燈片
-      if (!cut && link.Tt > blankMax) { stats.rejects++; stats.why.turn++; continue; } // 轉向要轉超過 4 秒＝畫面中央空太久，不能切就不收（r4 規則 3）
+      // 不能切時轉向 4～5 秒也收（連接段 ≤ 6.5 秒＝轉向 ≤ 5 秒；r4 的「不能切就不收」＋第三輪「放寬到 5 秒」合起來就是這樣，r5 拿掉）
       if (cut && link) link = null;
       // 只改播放長度（路徑不變）：先試「總長＝抽到的 dwell」，轉太快（環繞弧被壓短）就試原本的長度，但總長不超過 dwell 上限 12 秒
       const lt = cut ? 0 : link.T, T0 = sh.T, Ts = [clamp(dwell - lt, AUTO.shotT[0], AUTO.shotT[1]), Math.min(T0, AUTO.dwell[1] - lt)].filter(x => x >= AUTO.shotT[0]);
@@ -325,7 +326,7 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
       if (!cut && hidden(link) > 2) { stats.rejects++; stats.why.hidden++; continue; }
       const v = describe(sh), N = novelty(v, recent), key = `${s.i}:${Math.round(sh.th1 / 15)}:${Math.round(sh.ph / 15)}`, c = 1 / (1 + (cov.get(key) ?? 0));
       const q = sh.box ? sh.box.q : 1.5, turn = cut ? 0 : link.turn;
-      out.push({ sh, fp, link: cut ? null : link, cut, v, N, value: q * tplW[sh.tpl] * (0.3 + N) * (0.5 + c) * Math.exp(-Math.max(0, turn - AUTO.turnMax) / 15) * (cut ? 0.5 : 1) / (cut ? 1 : 1 + link.T / 8), key });
+      out.push({ sh, fp, link: cut ? null : link, cut, cutOk, v, N, value: q * tplW[sh.tpl] * (0.3 + N) * (0.5 + c) * Math.exp(-Math.max(0, turn - AUTO.turnMax) / 15) * (cut ? 0.5 : 1) / (cut ? 1 : 1 + link.T / 8), key });
     }
     for (const s of list) if (!out.some(c => c.sh.s === s)) dud.add(s.i); // 這一輪一個候選都沒過的主體，這次排鏡後面幾輪不再抽（r5：普隆德拉三座城門盒子小，切的那兩輪一直抽到它們）
     return out;
@@ -335,7 +336,6 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
     dud.clear(); tries = 0;
     let c = yield* candidates(from, t);
     if (!c.length) c = yield* candidates(from, t, { near: true }); // 第二輪：挑轉向最小的主體
-    if (!c.length) c = yield* candidates(from, t, { near: true, loose: true }); // 第三輪：轉向空檔放寬到 5 秒
     if (!c.length) c = yield* candidates(from, t, { force: true }); // 第四輪：直接切到別的主體（比往上升看空地好）；接手後 10 秒內不切
     if (!c.length) c = yield* candidates(from, t, { force: true, relax: true }); // 第五輪：同上，放寬新穎度條件（小城選項少）
     if (!c.length && prevShot) c = yield* candidates(from, t, { stay: prevShot.s }); // 第六輪：留在同一個主體換個拍法（r5：同主體只拍 1 鏡，這是退路前最後一招）
@@ -351,6 +351,7 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
   }
   function commit(pick, t) {
     const { sh, link, cut } = pick;
+    sh.canCut = pick.cutOk; // 排這一鏡時能不能切（規則表 A7 用：轉向 > 4 秒的連接段只能出現在不能切的時候）
     pick.fp.path ??= shotPath(sh); seen.push(pick.fp); if (seen.length > AUTO.seen) seen.shift();
     recent.push(pick.v); if (recent.length > AUTO.recent) recent.shift();
     lastSubj.push(sh.s.i); if (lastSubj.length > AUTO.recentSubjects) lastSubj.shift();
