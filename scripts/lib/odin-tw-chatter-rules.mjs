@@ -27,6 +27,7 @@ function run(mod, list, { to = 60000, r = 0, from = 0, hero = HERO, released = [
   return out;
 }
 
+let keepClock = 0;
 export const RULES = [
   ['only TW class ids (19000-19998) ever show an emotion', mod => {
     const all = [tw(1, 100, 100, 18999), tw(2, 100, 100, 19999), tw(3, 100, 100, 1002), { ...tw(4), job: '19000' }, tw(5, 100, 100, 19000), tw(6, 100, 100, 19998)];
@@ -132,9 +133,11 @@ export const RULES = [
     const remove = mod.removeWithoutQuery(MemoryManager.remove, MemoryManager);
     for (const ext of ['.spr', '.pal', '.str', '-never.spr']) remove(gl, tag + ext);
     remove(gl, undefined); remove(gl, 42); // not in memory: Legacy's remove returns at once (MemoryManager.js:207-209), nothing is read as a name
+    const slots = [MemoryManager.exist(undefined), MemoryManager.exist(42)];
+    for (const name of ['undefined', '42']) if (MemoryManager.exist(name)) MemoryManager.remove(null, name); // r4: a mutant's slot must not fail the next mutant's run (shared memory)
     assert.deepEqual(calls.deleted.toSorted((a, b) => a.localeCompare(b)), ['f0', 'f2', 'm0', 'm1', 'p2', 'pal'], 'each texture once');
     assert.equal(calls.isTexture, 0, 'no synchronous GPU query');
-    assert.deepEqual([MemoryManager.exist(undefined), MemoryManager.exist(42)], [false, false], 'no slot made');
+    assert.deepEqual(slots, [false, false], 'no slot made');
     assert.deepEqual(['.spr', '.pal', '.str', '-never.spr'].map(ext => MemoryManager.exist(tag + ext)), [false, false, false, false], 'entries gone, none made');
     assert.deepEqual([frames.map(f => f.texture), layers[0].materials, layers[1].materials], [[null, null, null], [null, null], [null]], 'nothing points at a deleted texture');
     mod.dropTextures(null, { texture: 'x' }); mod.dropTextures(gl, null); mod.dropTextures(gl, 'blob:x');
@@ -206,6 +209,25 @@ export const RULES = [
     one.pass(enter(1)); one.pass(enter(2));
     assert.deepEqual([one.admit(0).length, one.counts()], [1, { shown: 1, held: 1 }], 'decoded ones too: never over the cap');
   }],
+  // r5 (中控 12/09, R7 changed): decoded ones come in TW_ADMIT_EACH (2) per frame; waiting() tells the arrival veil (Background hold) one is still to come.
+  ['decoded NPCs are let in two per frame, nearest-gap ones as before; waiting() is true while a decoded one is held and there is room', mod => {
+    assert.equal(mod.TW_ADMIT_EACH, 2, '中控 12/09: one or two per frame');
+    const gate = mod.createTwGate({ hero: () => ({ position: HERO }), cap: 6, loaded: event => event.id < 10 });
+    const enter = (id, x = 100) => ({ e: 'in', kd: 'npc', id, cls: 19000 + id, x, y: 100 });
+    for (const id of [1, 2, 3, 4, 5]) gate.pass(enter(id));
+    assert.equal(gate.waiting(), true, 'five decoded held');
+    assert.deepEqual([0, 1, 2].map(t => gate.admit(t).map(event => event.id)), [[1, 2], [3, 4], [5]], 'two a frame, in order');
+    assert.equal(gate.waiting(), false, 'all decoded ones in');
+    gate.pass(enter(20));
+    assert.equal(gate.waiting(), false, 'an undecoded one held, with room: the veil does not wait for it');
+    gate.pass(enter(6));
+    assert.equal(gate.waiting(), true, 'a decoded one behind an undecoded one');
+    assert.deepEqual(gate.admit(3).map(event => event.id), [6], 'cap 6: the decoded one takes the last room; the undecoded one waits');
+    assert.deepEqual([gate.waiting(), gate.counts()], [false, { shown: 6, held: 1 }], 'an undecoded one held does not keep the veil');
+    const full = mod.createTwGate({ hero: () => null, cap: 1, loaded: () => true });
+    full.pass(enter(1)); full.pass(enter(2)); full.admit(0);
+    assert.equal(full.waiting(), false, 'no room: nothing more comes in, the veil does not wait for it');
+  }],
   ['preloadLooks loads the looks in sight of the arrival one at a time, as EntityView does, nearest first, at most cap TW looks, then done', mod => {
     assert.equal(mod.PRELOAD_VIEW, 14);
     const calls = [], pending = [];
@@ -232,6 +254,57 @@ export const RULES = [
     assert.deepEqual(all.filter(file => file.endsWith('.spr')), ['4_f_01', 'tw_a', 'tw_b', 'tw_c'].map(name => `data/sprite/npc/${name}.spr`), 'in sight (14 cells, both ways): yes; 15 cells: no');
     mod.preloadLooks({ rows: [], at: [0, 0], client, done: () => done++ });
     assert.equal(done, 3, 'nothing to load: done at once');
+  }],
+  // web-perf-bisect r4 (user 12/09: the logo's bar counts the work done behind it): each look counts as its two files' bytes (odin-hub-npcs rows [4], [5]).
+  ['preloadLooks reports the bytes of the looks done so far and of all of them: 0 first, after each look (a failed one too), all at the end; a look twice counts once', mod => {
+    const seen = [], pending = [];
+    const rows = [[90, 100, 100, 'a', 100, 10], [19001, 101, 100, 'b', 200, 20], [90, 99, 99, 'a', 100, 10], [19002, 130, 100, 'far', 999, 9], [19003, 100, 101, 'c']];
+    mod.preloadLooks({ rows, at: [100, 100], client: { loadFile: (file, onload, onerror) => { if (onload) pending.push([onload, onerror]); } }, done: () => seen.push('done'), progress: (got, of) => seen.push([got, of]) });
+    assert.deepEqual(seen, [[0, 330]], 'before the first look: 0 of a 110 + b 220 + c 0 (no sizes); the far one and the second a are not counted');
+    pending.shift()[0]();
+    pending.shift()[1]();
+    assert.deepEqual(seen.slice(1), [[110, 330], [330, 330]], 'a in, then b failed: each counts once it is over');
+    pending.shift()[0]();
+    assert.deepEqual(seen.slice(3), [[330, 330], 'done'], 'all in: the whole, then done');
+    const none = [];
+    mod.preloadLooks({ rows: [], at: [0, 0], client: {}, done: () => none.push('done'), progress: (got, of) => none.push([got, of]) });
+    assert.deepEqual(none, [[0, 0], 'done'], 'nothing: 0 of 0, done');
+    const after = [], fails = [];
+    const halt = mod.preloadLooks({ rows, at: [100, 100], client: { loadFile: (file, onload, onerror) => { after.push(file); if (onload) fails.push(onerror); } }, done: () => after.push('done'), progress: got => after.push(got) });
+    halt(); fails.shift()();
+    assert.deepEqual(after, [0, 'a.act', 'a.spr'], 'stopped, then its .spr failed: nothing more (no next look, no progress, no done)');
+  }],
+  // r4: looks decoded behind the logo for a hero elsewhere wait for the trip to the tree; Legacy's clean frees what was not read for 30 s
+  // (Core/MemoryManager.js:27 _rememberTime, :120-127; MemoryItem.js:64 the data getter sets lastTimeUsed).
+  ['keepLooks: Legacy\'s clean keeps the kept files however old, frees the others as before, makes no slot for a kept file it lacks; cleared, they go too', mod => {
+    const real = Date.now, gl = { isTexture: () => false, deleteTexture: () => {} }, tag = `keep-${Math.random()}`, idleWas = globalThis.requestIdleCallback, cleanWas = MemoryManager.clean;
+    globalThis.requestIdleCallback = run => run({ didTimeout: false, timeRemaining: () => 1 });
+    try {
+      const t0 = keepClock = Math.max(real(), keepClock + 100000); // Legacy's clean runs at most every 10 s (MemoryManager.js:113 _lastCheckTick): each run a later clock
+      Date.now = () => t0 - 60000;
+      for (const name of ['kept.act', 'kept.spr', 'other.act']) MemoryManager.set(`${tag}/${name}`, { name });
+      Date.now = () => t0;
+      const kept = mod.keepLooks(MemoryManager);
+      kept.add(`${tag}/kept.act`); kept.add(`${tag}/kept.spr`); kept.add(`${tag}/never.spr`);
+      MemoryManager.clean(gl, t0);
+      assert.deepEqual(['kept.act', 'kept.spr', 'other.act', 'never.spr'].map(name => MemoryManager.exist(`${tag}/${name}`)), [true, true, false, false], 'kept stay, the other 60 s old one goes, no slot made');
+      kept.clear();
+      Date.now = () => t0 + 40000;
+      MemoryManager.clean(gl, t0 + 40000);
+      assert.deepEqual(['kept.act', 'kept.spr'].map(name => MemoryManager.exist(`${tag}/${name}`)), [false, false], 'let go: Legacy\'s 30 s rule again');
+    } finally { Date.now = real; MemoryManager.clean = cleanWas; if (idleWas === undefined) delete globalThis.requestIdleCallback; else globalThis.requestIdleCallback = idleWas; }
+  }],
+  // r4: the stage's primeLooks (a hero away from the tree at login) is aheadLooks with Legacy's Client and its kept set (keepLooks)
+  ['aheadLooks loads the looks as preloadLooks does, keeps each file it asks for, gives { loaded, total } bytes while under way and null once all are in', mod => {
+    const kept = new Set(), pending = [];
+    const rows = [[90, 100, 100, 'a', 100, 10], [19001, 101, 100, 'b', 200, 20]];
+    const progress = mod.aheadLooks(kept, { rows, at: [100, 100], client: { loadFile: (file, onload) => { if (onload) pending.push(onload); } }, idle: run => run() });
+    assert.deepEqual([[...kept], progress()], [['a.act', 'a.spr'], { loaded: 0, total: 330 }], 'the first look asked for and kept; nothing done yet');
+    pending.shift()({});
+    assert.deepEqual([[...kept], progress()], [['a.act', 'a.spr', 'b.act', 'b.spr'], { loaded: 110, total: 330 }], 'a in: its bytes; b asked for and kept');
+    pending.shift()({});
+    assert.equal(progress(), null, 'all in: nothing to wait for');
+    assert.equal(mod.aheadLooks(new Set(), { rows: [], at: [0, 0], client: {} })(), null, 'nothing to load: null at once');
   }],
   ['lookDecoded: both files of the look are in Legacy\'s memory with data; asking makes no slot', mod => {
     const tag = `rule-${Math.random()}`;

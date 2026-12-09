@@ -95,11 +95,30 @@ function fade(to, done) {
   requestAnimationFrame(step);
   return run;
 }
+// web-perf-bisect r5 (中控 12/09, upstream Renderer/MapRenderer.js:630-650: the first frames, with their set-up costs, are drawn before anyone can see
+// them): a reveal stays black till the stage says what comes in with the map is in (`settled`, the decoded TW NPCs let in) and two frames in a row
+// came under HOLD.smooth ms (the first draws' spike is over), HOLD.frames frames at least, HOLD.max at most. `held`: the last hold's ms (measured).
+const HOLD = { frames: 3, smooth: 50, max: 2500 }; // max: 21 decoded TW NPCs at 2 a frame are ~11 frames of 150-190 ms at 4x CPU (runs/r5): all in before it lifts (中控 12/09)
+function hold(done) {
+  const t0 = performance.now(), run = { cancelled: false };
+  let n = 0, last = t0, calm = 0;
+  const step = () => {
+    if (run.cancelled) return;
+    const now = performance.now(); // the frame's own time: a long task before it shows as a long gap
+    fit(own.host?.());
+    calm = now - last < HOLD.smooth ? calm + 1 : 0; last = now; n++;
+    if (now - t0 >= HOLD.max || (n >= HOLD.frames && calm >= 2 && own.settled())) { own.held = now - t0; done(); } else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  return run;
+}
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
   shown: null, // () => the eye shows the canvas now; set by odin-rbl-stage.mjs
   reveal: false, // the next remove() is a map just entered: no fade to black
   cut: false, // the next remove() is a same-map teleport 沉浸模式 cuts (R20): no veil at all
+  settled: null, // () => what the map brings in is in (odin-rbl-stage: no decoded TW NPC waiting); unset: a reveal fades at once
+  held: 0, // ms the last reveal stayed black (r5)
   percent: 0, // the map load's progress, 0-100 (:380 setPercent)
   sync() { if (anim) fit(own.host?.()); },
   // One of the loading pictures for the eye's own wait screen (odin-eye.js preparing), null until it has loaded.
@@ -128,7 +147,8 @@ const own = {
     if (cut) { own.cancel(); cb?.(); return; } // 沉浸模式: a hard cut (an earlier fade under way goes too)
     if (reveal) {
       veil.style.opacity = '1';
-      anim = fade(0.01, () => { anim = null; drop(); return true; });
+      const out = () => { anim = fade(0.01, () => { anim = null; drop(); return true; }); };
+      if (typeof own.settled === 'function') anim = hold(out); else out();
       cb?.(); // upstream's callback only lets the next map in (:657-665); one that starts it cancels this fade
       return;
     }
