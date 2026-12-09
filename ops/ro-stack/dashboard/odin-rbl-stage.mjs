@@ -40,7 +40,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
-import { createTwChatter, createTwGate, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
+import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
 import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -271,10 +271,7 @@ if (typeof globalThis.requestIdleCallback !== 'function') {
 }
 
 // web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
-MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager);
-// r4 (user 12/09 「利用這個畫面去載該載的東西」): the World Tree's looks decoded behind the logo for a hero elsewhere (primeLooks) stay until the hero
-// first enters the tree (enter clears it), not freed by Legacy's 30 s clean meanwhile (odin-tw-chatter keepLooks).
-const keptLooks = keepLooks(MemoryManager);
+MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
 // r3: a look decoded ahead (preloadLooks) is packed into the sprite atlas then, not on its first draw, as SpriteBatch does on first use (open :250 init,
 // atlasFor :289 frame -> pack); batching off or no instancing: nothing. lookIdle: an idle moment (Legacy's cleanChunk; its timeout fallback, NetworkManager.js:92-97).
 function packLook(spr) {
@@ -448,8 +445,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     leave();
   };
   // want: the eye shows Legacy's screen (odin-eye showLegacy); ready: the map has loaded (so BGM.filename is this map's); held: the lobby element this stage paused.
-  let want = false, ready = false, held = null, musicSet = false, looks = null; // looks: R7 preloadLooks under way (its stop)
-  let ahead = null; // r4 primeLooks: { got, of, done } of the World Tree's looks decoded behind the logo (bytes, odin-hub-npcs rows)
+  let want = false, ready = false, held = null, musicSet = false, looks = null, ahead = null; // looks: R7 preloadLooks under way (its stop); ahead: r4 primeLooks' progress
   // G8L-211 odin-smooth A: a closed eye keeps the one map it showed (parsed data and GL), as Legacy keeps the map it is on (Renderer/MapRenderer.js:180-181
   // reloads nothing for the same map); another map (setMap frees the old one, :230) or the tab hidden for PARK_HIDDEN_MS frees it. awaited: the session
   // opened has had no base yet.
@@ -554,8 +550,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
-    awaited = false;
-    if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // r4: the tree's looks are this map's now; Legacy's 30 s rule again
+    awaited = false; if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // r4: the tree's looks are this map's now; Legacy's 30 s rule again
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) {
@@ -697,17 +692,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
     },
     mapState: name => (map !== name ? null : ready && !looks ? 'ready' : 'loading'),
-    // r4: the hero is elsewhere at login (prime covers a hero on the tree): the World Tree's looks in sight of the bridge's arrival are decoded and
-    // packed behind the logo all the same, cached or not (Legacy's loader reads the SW cache too), as R7 prime does for its own map; kept until the
-    // hero first enters the tree (keptLooks). Once a page. looksAhead(): { loaded, total } bytes while it runs (the logo's bar and hold), else null.
-    primeLooks(name) {
-      if (ahead || name !== HUB_NPCS.map || !scope?.maps?.includes(name) || map === name) return;
-      boot(mapAlias);
-      const run = ahead = { got: 0, of: 0, done: false };
-      preloadLooks({ rows: HUB_NPCS.npcs, at: HUB_NPCS.arrival, client: { loadFile: (file, ...rest) => { keptLooks.add(file); return Client.loadFile(file, ...rest); } },
-        pack: packLook, idle: lookIdle, progress: (got, of) => { run.got = got; run.of = of; }, done: () => { run.done = true; } });
-    },
-    looksAhead: () => (ahead && !ahead.done ? { loaded: ahead.got, total: ahead.of } : null),
+    primeLooks(name) { if (!ahead && name === HUB_NPCS.map && scope?.maps?.includes(name) && map !== name) { boot(mapAlias); ahead = aheadLooks(keptLooks, { rows: HUB_NPCS.npcs, at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle }); } }, // r4 (user 12/09 「利用這個畫面去載該載的東西」): a hero elsewhere at login (prime covers one on the tree) gets the World Tree's looks decoded behind the logo all the same (odin-tw-chatter aheadLooks). Once a page.
+    looksAhead: () => ahead?.() ?? null, // { loaded, total } bytes while primeLooks runs (the logo's bar and hold), else null
     loading: () => MapRenderer.loading === true, // R5: Legacy's map requests are under way (the opening preload waits: opening-preload.mjs busy)
     loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
     // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's

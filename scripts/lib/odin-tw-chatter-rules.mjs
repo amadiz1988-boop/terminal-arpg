@@ -275,6 +275,18 @@ export const RULES = [
       assert.deepEqual(['kept.act', 'kept.spr'].map(name => MemoryManager.exist(`${tag}/${name}`)), [false, false], 'let go: Legacy\'s 30 s rule again');
     } finally { Date.now = real; MemoryManager.clean = cleanWas; if (idleWas === undefined) delete globalThis.requestIdleCallback; else globalThis.requestIdleCallback = idleWas; }
   }],
+  // r4: the stage's primeLooks (a hero away from the tree at login) is aheadLooks with Legacy's Client and its kept set (keepLooks)
+  ['aheadLooks loads the looks as preloadLooks does, keeps each file it asks for, gives { loaded, total } bytes while under way and null once all are in', mod => {
+    const kept = new Set(), pending = [];
+    const rows = [[90, 100, 100, 'a', 100, 10], [19001, 101, 100, 'b', 200, 20]];
+    const progress = mod.aheadLooks(kept, { rows, at: [100, 100], client: { loadFile: (file, onload) => { if (onload) pending.push(onload); } }, idle: run => run() });
+    assert.deepEqual([[...kept], progress()], [['a.act', 'a.spr'], { loaded: 0, total: 330 }], 'the first look asked for and kept; nothing done yet');
+    pending.shift()({});
+    assert.deepEqual([[...kept], progress()], [['a.act', 'a.spr', 'b.act', 'b.spr'], { loaded: 110, total: 330 }], 'a in: its bytes; b asked for and kept');
+    pending.shift()({});
+    assert.equal(progress(), null, 'all in: nothing to wait for');
+    assert.equal(mod.aheadLooks(new Set(), { rows: [], at: [0, 0], client: {} })(), null, 'nothing to load: null at once');
+  }],
   ['lookDecoded: both files of the look are in Legacy\'s memory with data; asking makes no slot', mod => {
     const tag = `rule-${Math.random()}`;
     assert.equal(mod.lookDecoded(MemoryManager, tag), false);

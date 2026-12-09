@@ -84,6 +84,13 @@ export function keepLooks(memory) {
   memory.clean = (gl, now) => { for (const file of kept) if (memory.exist(file)) memory.get(file); return clean(gl, now); };
   return kept;
 }
+// r4: the looks in sight of `at` loaded, decoded and packed ahead (preloadLooks; cached or not: Legacy's loader reads the SW cache too), each file put
+// in `kept` (keepLooks) as it is asked for. Returns progress(): { loaded, total } bytes (rows [4] + [5]) while under way, null once all are in.
+export function aheadLooks(kept, { client, ...options }) {
+  const run = { loaded: 0, total: 0, done: false };
+  preloadLooks({ ...options, client: { loadFile: (file, ...rest) => { kept.add(file); return client.loadFile(file, ...rest); } }, progress: (got, of) => { run.loaded = got; run.total = of; }, done: () => { run.done = true; } });
+  return () => (run.done ? null : { loaded: run.loaded, total: run.total });
+}
 // The look at path (DB.getBodyPath) is decoded in Legacy's memory: both files loaded (exist first: MemoryManager.get makes a slot for a file it lacks).
 export const lookDecoded = (memory, path) => ['.spr', '.act'].every(ext => memory.exist(path + ext) && Boolean(memory.get(path + ext)));
 
