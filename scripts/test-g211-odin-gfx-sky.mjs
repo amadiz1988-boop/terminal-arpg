@@ -1,14 +1,14 @@
 // G8L-211 畫面增強 R6（第二段）：日夜、天氣、火把／夜燈、風擺頂點表、場景清單的純規則。
 // - 太陽：台北日出日落和外部天文表對照（sunrisesunset.io／中央氣象署同日數字，差 ≤5 分鐘）。
 // - 天氣：每段 20～60 分鐘、相鄰段不同、晴天最多、室內沒有天氣、同一時刻同一張圖結果固定（大家看到同一個天氣）。
-// - 夜晚亮度下限的源頭：夜裡天氣遮光被拉回（使用者 12/08 夜晚 ≥ 正午 65%）。
+// - 夜晚亮度（R10 使用者 12/10：晚上要明顯變暗，取代 12/08 的 65% 底線）：場景約正午 30～40%、角色較亮；雨夜不再被拉回。
 // - 伺服器時刻優先於裝置時鐘（app.js state SSE full 的 ts）。
 // - 點光源上限、頂點表只標有分類的貼圖、場景分類用原廠 RSM 韓文名。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SEGMENT, WEATHER, boundary, climateOf, environment, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { GFX, pickLights, lightAt, vertexTable, torchAmount, torchOffset, shadowAlpha, flicker, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, modelNight, pickLights, lightAt, vertexTable, torchAmount, torchOffset, shadowAlpha, flicker, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { HOUSE_LIGHT, TOWN_LIGHT, classOf, dedupeLights, isLampGlass, lampGlassOf, sceneOf, townStyle, windowRects, windowsWanted, windowsOf } from './bake-odin-gfx-scene.mjs';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
@@ -62,10 +62,10 @@ void test('sky: 室內不下雨、不受日夜影響（正午、無風、乾）�
   assert.equal(climateOf('morocc'), 'desert'); assert.equal(climateOf('lutie'), 'snow'); assert.equal(climateOf('prontera'), 'temperate');
 });
 
-void test('sky: 夜裡天氣遮光拉回（雨夜不比晴夜暗太多）；強制天氣走同一條', () => {
+void test('sky R10: 雨夜照樣被雲雨壓暗（不再為 65% 底線拉回）；強制天氣走同一條', () => {
   const night = environment('prontera', tw('2026-12-09', '23:30'), 'rain'), noon = environment('prontera', tw('2026-12-09', '12:00'), 'rain');
   assert.ok(Math.abs(noon.weather.sunDim - WEATHER.rain.sunDim) < 0.02, 'noon rain keeps its dimming');
-  assert.ok(night.weather.sunDim >= WEATHER.rain.sunDim + (1 - WEATHER.rain.sunDim) * 0.69, `night rain sunDim ${night.weather.sunDim}`);
+  assert.ok(Math.abs(night.weather.sunDim - WEATHER.rain.sunDim) < 0.02, `night rain sunDim ${night.weather.sunDim}`);
   assert.equal(night.weather.kind, 'rain'); assert.equal(night.weather.wet, 1);
 });
 
@@ -88,7 +88,7 @@ void test('sky: 亮窗 — 白天 0、入夜 75%、深夜部分熄燈；同一�
 });
 
 void test('gfx: 點光源 — 主角火把半徑 5～6 格、其他玩家較暗且有上限、總數 ≤ MAX_LIGHTS', () => {
-  assert.ok(GFX.torch.radius >= 5 && GFX.torch.radius <= 6);
+  assert.ok(Math.abs(GFX.torch.radius - 5.5 * 0.6) < 0.05 && Math.abs(GFX.torch.otherRadius - 4.5 * 0.6) < 0.05, 'R10: 火把半徑縮到 R9 的 60%');
   const others = Array.from({ length: 20 }, (_, i) => ({ x: i, y: 0, z: 0 })), mapLights = Array.from({ length: 40 }, (_, i) => [i, -3, 1, 8, 1, 0.7, 0.4]);
   const l = pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 1, night: 1, t: 3 });
   assert.equal(l.length, MAX_LIGHTS);
@@ -280,4 +280,31 @@ void test('glsl: 模型頂點／前景動畫模型注入 — 原文全留', () =
   assert.ok(vs.includes('vec4( g211Sway(aPosition), 1.0);'), 'only the position goes through sway');
   assert.match(vs, /if \(uG211VtxOn < 0\.5\) return p;|uG211VtxOn/, 'off switch');
   const a = injectAnimated(animFs); assert.ok(a); keepsOriginal(animFs, a);
+});
+
+void test('sky R10: 夜晚場景明顯變暗、偏藍；角色比場景亮；清晨 06:40／黃昏不變', () => {
+  const Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], n = timeOfDay(-30);
+  const scene = Y(n.tint) * Y(n.sun);
+  assert.ok(Y(n.tint) >= 0.3 && Y(n.tint) <= 0.5, `night tint luma ${Y(n.tint)}`);
+  assert.ok(scene <= 0.3, `night scene (tint × moon) ${scene}`);
+  assert.ok(n.tint[2] / n.tint[0] >= 1.6, 'cold moonlight');
+  assert.ok(Y(n.sprite) >= 0.65 && Y(n.sprite) <= 0.8 && Y(n.sprite) > Y(n.tint) + 0.2, `sprites readable but still night ${Y(n.sprite)}`);
+  assert.deepEqual(timeOfDay(1.8, true).tint.map(x => +x.toFixed(4)), [0.946, 1, 1.027].map(x => +x.toFixed(4)), 'R9 dawn 06:40 unchanged');
+  assert.deepEqual(timeOfDay(2, false).tint.map(x => +x.toFixed(4)), timeOfDay(2).tint.map(x => +x.toFixed(4)));
+  const dusk = timeOfDay(2); assert.ok(Math.abs(dusk.tint[0] - (0.99 + (1.01 - 0.99) / 8)) < 1e-9, 'R9 dusk unchanged');
+});
+
+void test('gfx R10: 夜燈也除掉時段色（夜裡不跟著場景變暗）', () => {
+  const tint = [0.36, 0.43, 0.64], lamp = [5, -3, 5, 8, 1, 0.7, 0.4];
+  const l = pickLights({ hero: { x: 0, y: 0, z: 0 }, mapLights: [lamp], torch: 0, night: 1, t: 2, tint })[0], f = flicker(2, 5 * 0.37 + 5 * 0.11) * GFX.lampGain;
+  [4, 5, 6].forEach((k, i) => assert.ok(Math.abs(l[k] - lamp[k] * f / tint[i]) < 1e-9, `channel ${i}`));
+  const plain = pickLights({ hero: { x: 0, y: 0, z: 0 }, mapLights: [lamp], torch: 0, night: 1, t: 2 })[0];
+  assert.ok(Math.abs(plain[4] - lamp[4] * f) < 1e-9, 'no tint = unchanged');
+});
+
+void test('gfx R10: 模型夜裡多壓一截（和地面月光同暗），晨昏幾乎不變', () => {
+  assert.equal(modelNight(0), 1);
+  assert.ok(Math.abs(modelNight(1) - 0.62) < 1e-9);
+  assert.ok(modelNight(0.135) > 0.99, 'dawn 06:40 ~ unchanged');
+  assert.ok(modelNight(0.5) < modelNight(0.3) && modelNight(0.3) < 1);
 });

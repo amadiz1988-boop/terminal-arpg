@@ -275,7 +275,7 @@ async function runShade(cases) {
       const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nout vec3 vG211Pos; void main() { vG211Pos = vec3(0.5, 0.0, 0.5); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'));
-      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : g211Knee(uC), 1.0); }`));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : uMode < 2.5 ? g211Knee(uC) : uMode < 3.5 ? g211Grade(s) : g211Grade(g211Knee(uC)), 1.0); }`)); // R10：3＝地面明暗乘完時段色、4＝壓亮後乘完時段色
       gl.linkProgram(p); gl.useProgram(p);
       const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); };
       gl.viewport(0, 0, 1, 1);
@@ -285,7 +285,7 @@ async function runShade(cases) {
         gl.uniform1f(U('uG211On'), c.on ?? 1); gl.uniform1f(U('uG211HasBake'), 1); gl.uniform4f(U('uG211Rect'), 0, 0, 1, 1); gl.uniform4f(U('uG211Cloud'), 0, 1, 0, 0);
         gl.uniform3fv(U('uG211Sun'), c.sun ?? [0.75, 0.6, 0.41]); gl.uniform3fv(U('uG211Sky'), c.sky ?? [0.38, 0.46, 0.6]); gl.uniform1f(U('uG211Comp'), 1);
         const L = c.light ?? [0, 0, 0, 1, 0, 0, 0]; gl.uniform4fv(U('uG211Lp[0]'), L.slice(0, 4)); gl.uniform4fv(U('uG211Lc[0]'), [...L.slice(4), 0]); gl.uniform1i(U('uG211Ln'), c.light ? 1 : 0);
-        gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0);
+        gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0); gl.uniform3fv(U('uG211TintD'), (c.tint ?? [1, 1, 1]).map(x => x - 1));
         gl.drawArrays(gl.POINTS, 0, 1); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px[0] / 255, px[1] / 255, px[2] / 255];
       });
     }, { src: SHADE_FS, cases });
@@ -479,4 +479,29 @@ void test('odin-gfx R7: 影子網格快取 — 沒動就沿用（不再讀地面
   assert.equal(sent[0], first[0] + 1, 'mesh follows the entity');
   const m = reads; r.Ground.init(r.gl, {}); r.frame(); r.frame();
   assert.ok(reads > m, 'new map: cache dropped');
+});
+
+// ---- R10（使用者 12/10：晚上要明顯變暗，火把／窗燈／燈籠變成焦點）----
+const NIGHT_TINT = [0.36, 0.43, 0.64];
+void test('odin-gfx-glsl R10: 夜裡場景乘偏藍 tint，但先除掉 tint 的燈光不被截暗（調色上限 2、光的上限算在乘完 tint 之後、壓亮門檻看最後亮度）', { timeout: 120000 }, async () => {
+  const t = NIGHT_TINT, tol = 3 / 255;
+  const out = await runShade([
+    { mode: 1, c: [1.6, 1.2, 0.6], grade: GFX.grade, tint: t }, // 0 除掉 tint 的暖光，調色後乘回
+    { mode: 3, a: 0, bake: [0, 0, 128], light: [0.5, 0, 0.5, 5, 3, 3, 3], tint: t }, // 1 很亮的燈疊起來：上限 0.9 算在最後
+    { mode: 4, c: [2.0, 1.6, 0.9], light: [0.5, 0, 0.5, 5, 2, 1, 0.3], tint: t }, // 2 乘完 tint 才 0.72：不壓
+    { mode: 4, c: [3.0, 2.4, 1.2], light: [0.5, 0, 0.5, 5, 2, 1, 0.3], tint: t }, // 3 乘完 tint 1.08：壓、保色
+    { mode: 1, c: [0.5, 0.4, 0.3], grade: 0, tint: t }, // 4 一般像素：乘 tint
+  ]);
+  assert.ok(out[0][0] > t[0] + 0.15 && out[0][1] > t[1] + 0.05, `warm light survives the night tint ${out[0]}`);
+  assert.ok(out[0][0] >= 1.6 * t[0] * 0.99, `S-curve only below 1 (lights above 1 are not dimmed) ${out[0]}`);
+  out[1].forEach(ch => assert.ok(Math.abs(ch - 0.9) <= tol, `light cap after tint ${out[1]}`));
+  [2.0, 1.6, 0.9].forEach((c, k) => assert.ok(Math.abs(out[2][k] - c * t[k]) <= tol, `no knee under 0.78 after tint ${out[2]}`));
+  assert.ok(Math.max(...out[3]) < 1.0 && out[3][0] > out[3][2], `knee keeps the colour ${out[3]}`);
+  [0.5, 0.4, 0.3].forEach((c, k) => assert.ok(Math.abs(out[4][k] - c * t[k]) <= tol, `plain pixel × tint ${out[4]}`));
+});
+
+void test('odin-gfx-glsl R10: 窗光、燈罩是自發光——除掉 tint（最後 g211Grade 乘回）', () => {
+  const fs = injectModels(modelsFs);
+  assert.ok(fs.includes('vec3 inv = 1.0 / max(vec3(1.0) + uG211TintD, vec3(0.25));'));
+  for (const k of ['warm * (1.05 + 0.3 * (1.0 - l)) * inv', 'halo * uG211Night.x * 0.6 * inv', 'lamp * (1.05 + 0.35 * l) * inv', 'lamp * inv * smoothstep(0.5, 0.78, l)']) assert.ok(fs.includes(k), k);
 });
