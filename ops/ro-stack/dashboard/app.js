@@ -604,6 +604,12 @@ let audioPrefs = (() => {
 let worldMapTravelPresentation = null;
 let serviceMusicActive = false;
 let odinRblStage = null; // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs); its music holds the lobby's #bgm while it plays
+// web-perf-bisect r6 (中控 12/10): every command the page sends passes command-post.mjs, which asks the stage whether it is a travel to another map
+// (odin-rbl-stage travelSent: the eye goes black that moment) and tells it of a refusal (travelRefused).
+globalThis.roTravelCover = {
+  sent: (url, body, commandId) => odinRblStage?.travelSent?.(url, body, commandId) === true,
+  refused: commandId => odinRblStage?.travelRefused?.(commandId),
+};
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
 // Cooldowns arrive as a server snapshot; the countdown is local and never reads (the next press re-reads).

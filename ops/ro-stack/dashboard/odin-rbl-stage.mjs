@@ -534,7 +534,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (occluderWas !== null) { GraphicsSettings.occluderFade = occluderWas; occluderWas = null; } // give back the player's own setting
     follower = null;
     queue = null;
-    Background.cancel(); // a same-map teleport's black fade under way: its callback must not restart the frame loop
+    Background.uncover(true); Background.cancel(); // a same-map teleport's black fade under way: its callback must not restart the frame loop; r6: a travel's cover goes with the map
     parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
     if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); armPark(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
     else {
@@ -550,7 +550,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
-    awaited = false; if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // r4: the tree's looks are this map's now; Legacy's 30 s rule again
+    const opening = awaited; awaited = false; if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // r4: the tree's looks are this map's now; Legacy's 30 s rule again
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) {
@@ -604,7 +604,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // bridge-hold: a map still loading is this base's (a primed destination: its onLoad is now this one) or is let go, as setMap ignores a call while loading (:151).
     if (MapRenderer.loading && map !== frame.map) MapRenderer.cancelLoad();
     map = frame.map;
-    queue = [];
+    queue = []; if (Background.reveal && !opening) Background.cover(); // r6: another map (not the eye opening, its own wait screen): black from its load on, lifted by its reveal
     // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
     // An earlier map's reveal may still be fading, its veil the canvas's next sibling: setLoading takes the veil away (Background.js), so it goes first.
     if (!teleport) Background.cancel();
@@ -747,7 +747,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     lobbyHeld: () => held !== null,
     // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
-    exploreLoading: (ms, name) => Background.arm(ms, name),
+    exploreLoading: (ms, name) => Background.arm(ms, name), travelSent: (url, body, id) => want && Background.travel(url, body, id, map, HUB_NPCS.map), travelRefused: id => Background.refused(id), // r6 (app.js roTravelCover; want: the eye shows this map)
     // G8L-211 explore touch: the cell under client (x, y), Legacy's floor pick (MapRenderer.js:338-345 Altitude.intersect). null: no ground.
     explorePick(x, y) {
       if (map === null || parked || !ready || !Camera.target) return null;

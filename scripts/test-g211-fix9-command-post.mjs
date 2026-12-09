@@ -127,3 +127,51 @@ for (const status of [400,401,403,404,422,429]) test(`non-JSON HTTP ${status} is
  const {commandAdmissionRefused}=await postModule();
  assert.equal(commandAdmissionRefused({status,code:'NON_JSON_RESPONSE'}),false);
 });
+
+// web-perf-bisect r6 (中控 12/10): every command send asks the page's roTravelCover once (url, parsed body, commandId) before the first attempt; only a send
+// it answered true (a travel it covered) is told of a refusal - an HTTP refusal or a thrown send - never of an accepted one. Run on the real module and on
+// mutants of it (one per judgement), each of which must turn a case red.
+const POST_SOURCE = (await import('node:fs')).readFileSync(new URL('../ops/ro-stack/dashboard/command-post.mjs', import.meta.url), 'utf8');
+async function coverModule(source) {
+  if (source === POST_SOURCE) return postModule();
+  const {mkdtempSync, writeFileSync, copyFileSync} = await import('node:fs'), {tmpdir} = await import('node:os'), {join} = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'g211-cover-post-'));
+  for (const f of ['command-tracking.js', 'http-read.mjs', 'state-write.mjs']) copyFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), join(dir, f));
+  writeFileSync(join(dir, 'command-post.mjs'), source);
+  return import((await import('node:url')).pathToFileURL(join(dir, 'command-post.mjs')).href);
+}
+async function coverCases(mod) {
+  const {requestCommandResponseJson} = mod, log = [];
+  const hook = answer => ({sent: (url, body, commandId) => { log.push(['sent', url, body.mapId, commandId]); return answer; }, refused: commandId => log.push(['refused', commandId])});
+  const send = (fetchImpl, answer) => { log.length = 0; globalThis.roTravelCover = hook(answer);
+    return requestCommandResponseJson(fetchImpl, '/api/world-map-teleport', {method: 'POST', body: JSON.stringify({commandId: id, mapId: 'g8l_hub'}), ...instantBackoff()}); };
+  try {
+    let n = 0;
+    const ok = await send(async () => (++n < 3 ? Promise.reject(new TypeError('lost')) : httpReply(202, {command: {commandId: id}})), true);
+    assert.equal(ok.response.status, 202);
+    assert.deepEqual(log, [['sent', '/api/world-map-teleport', 'g8l_hub', id]], 'asked once before the first attempt (resends do not ask again); accepted: no refusal');
+    await send(async () => httpReply(409, {code: 'TELEPORT_COOLDOWN', admission: 'refused'}), true);
+    assert.deepEqual(log.map(e => e[0]), ['sent', 'refused'], 'HTTP refusal of a covering send: refused');
+    assert.equal(log[1][1], id);
+    await assert.rejects(send(async () => { throw new TypeError('offline'); }, true));
+    assert.deepEqual(log.map(e => e[0]), ['sent', 'refused'], 'a thrown send that covered: refused');
+    await send(async () => httpReply(409, {code: 'X', admission: 'refused'}), false);
+    assert.deepEqual(log.map(e => e[0]), ['sent'], 'a send the page did not cover is never told of its refusal');
+    await assert.rejects(send(async () => { throw new TypeError('offline'); }, 'yes'));
+    assert.deepEqual(log.map(e => e[0]), ['sent'], 'only true covers');
+    delete globalThis.roTravelCover;
+    const bare = await requestCommandResponseJson(async () => httpReply(409, {code: 'X'}), '/api/x', {method: 'POST', body: JSON.stringify({commandId: id}), ...instantBackoff()});
+    assert.equal(bare.response.status, 409, 'no page hook (tools, tests): sends as before');
+  } finally { delete globalThis.roTravelCover; }
+}
+test('r6 travel cover: command-post asks roTravelCover once per send and reports only refusals of a send it covered', async () => coverCases(await postModule()));
+const coverMutant = (from, to) => { assert.equal(POST_SOURCE.split(from).length, 2, `anchor ${from}`); return POST_SOURCE.replace(from, () => to); };
+const COVER_POST_BAD = {
+  anyAnswerCovers: coverMutant("globalThis.roTravelCover?.sent?.(url, body, commandId) === true ?", "globalThis.roTravelCover?.sent?.(url, body, commandId) ?"),
+  thrownNotReported: coverMutant('catch (error) { cover?.refused?.(commandId); throw error; }', 'catch (error) { throw error; }'),
+  refusalNotReported: coverMutant('  if (!received.response.ok) cover?.refused?.(commandId);\n', ''),
+  acceptedReported: coverMutant('  if (!received.response.ok) cover?.refused?.(commandId);', '  cover?.refused?.(commandId);'),
+  askedPerAttempt: coverMutant('    attempts += 1;\n', '    attempts += 1; globalThis.roTravelCover?.sent?.(url, body, commandId);\n'),
+};
+for (const [name, source] of Object.entries(COVER_POST_BAD))
+  test(`r6 travel cover mutant ${name} must be red`, async () => { await assert.rejects(async () => coverCases(await coverModule(source)), assert.AssertionError, `${name} survived`); });
