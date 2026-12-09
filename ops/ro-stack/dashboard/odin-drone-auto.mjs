@@ -261,7 +261,7 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
   const hidden = link => { let run = 0, worst = 0; for (let t = link.Tt; t <= link.T + 1e-9; t += 0.5) { if (sees(linkEye(link, t / link.T), link.shot.s)) run = 0; else worst = Math.max(worst, (run += 0.5)); } return worst; };
   const steady = (sh, link) => {
     const look = [];
-    // 每 0.125 秒取一點、比相隔 0.25 秒的兩點（r5：只比 0.25 秒格點會漏掉格點之間的峰值，普隆德拉種子 6 實測超過上限）
+    // 每 0.125 秒取一點、比相隔 0.25 秒的兩點（r5：只比 0.25 秒格點會漏掉格點之間的峰值，斐揚種子 18 實測超過上限）
     if (link) for (let t = 0; t <= link.T + 1e-9; t += 0.125) { const x = t / link.T; look.push(lookAt(linkEye(link, x), linkAim(link, x))); }
     for (let t = 0; t <= sh.T + 1e-9; t += 0.125) { const x = easeOut(Math.min(1, t / sh.T), sh.T); look.push(lookAt(shotEye(sh, x), shotAim(sh, x))); }
     const nl = link ? Math.floor(link.T / 0.125) + 1 : 0;

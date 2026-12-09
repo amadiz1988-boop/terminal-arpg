@@ -10,8 +10,8 @@
   },
   "prontera": {
    "file": "prontera.json",
-   "sha256": "7221823a0f484c9eedeef7ebe21bf2431a26ece0d3426c5e8a633b6432f92496",
-   "bytes": 5806,
+   "sha256": "087e35be20cca02d68468824c7cc067b607a659dcbff26e36113173e7f954552",
+   "bytes": 5516,
    "src": "96c25f3a4ec8b5b2",
    "algo": "A1-r5-1"
   }

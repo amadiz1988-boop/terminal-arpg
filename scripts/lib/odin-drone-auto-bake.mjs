@@ -102,7 +102,7 @@ export function selectModels(raw, w) {
   for (const r of rows.sort((a, b) => b.vol - a.vol)) {
     let why = null;
     if (!r.c) why = HOUSE.test(r.name) ? '民宅' : '非主體類（樹、牆、路燈、小物）';
-    else if (r.c.kind === 'stall') why = null; // 市集棚：小而重複，靠成群（合併後 ≥ 3 個）
+    else if (r.c.kind === 'stall') { if (r.count >= 2) why = `市集棚模型重複 ${r.count} 次`; } // r5：同款攤位散在街上（普隆德拉 35 個），成群的中心落在民宅中間，樣片畫面是民宅屋頂；照中控「只收全城唯一的模型」
     else if (r.c.tier >= 2) { if (r.count > BAKE.landmarkRepeat) why = `地標類但重複 ${r.count} 座（街景小物）`; }
     else if (r.count >= 2) why = `重複 ${r.count} 次的房屋模型`;
     else if (bigUnique.indexOf(r) >= BAKE.bigTop) why = `唯一但體積不在前 ${BAKE.bigTop}`;
