@@ -20,7 +20,8 @@ export const ENTRY = join(DASH, 'odin-rbl-stage.mjs');
 // the bundle (odin-rbl-env/granny-ro-js-wasm.js), the first time a 3D monster is drawn. Legacy's release build has it inside Online.js
 // (GR2ModelRenderer.js:51); kept apart here so a map without a 3D monster does not load it.
 export const GRANNY_FILE = 'granny-ro.wasm.esm.js';
-export const FILES = Object.freeze(['ThreadEventHandler.js', GRANNY_FILE, 'odin-rbl-stage.js']);
+// G8L-211 城鎮空拍機：odin-hunt-stage.mjs 的 new Worker(new URL('./odin-drone-worker.mjs', import.meta.url)) 同 Legacy Thread.js:109 的寫法，vite 另打成旁邊的 odin-drone-worker.js。
+export const FILES = Object.freeze(['ThreadEventHandler.js', GRANNY_FILE, 'odin-drone-worker.js', 'odin-rbl-stage.js']);
 const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 
 export async function bundle(outDir) {

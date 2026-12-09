@@ -41,6 +41,7 @@ import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive, eyeProjection } from './odin-immersive.mjs';
 import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
+import { installHunt } from './odin-hunt-stage.mjs'; // G8L-211 城鎮空拍機（backport：只有空拍機掛點，導演仍是 odin-immersive）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -390,7 +391,7 @@ function boot(aliases) {
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS); g8l_hub is a copy of splendide (G8L-211 hub-splendide), same size and cells.
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153,
 // MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
-export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null }) {
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, exploring = () => false }) {
   missing.report = diagnose;
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
@@ -407,8 +408,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式 (odin-immersive.mjs): the director reads the events the feed gets and writes Legacy's camera goals each frame. kit: the hero's weapon as
   // Legacy types it (DBManager.js:2322 getWeaponType, :2845 isBow; WeaponType.js:29-33 the guns).
   // 包 1 (odin-cinema-stage.mjs): the overlay, the sky, the numbers, the depth of field, the lens, and the director's lookups for them.
-  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov) });
-  const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
+  const cinema = installCinema({ director: () => (immersive.flying() ? immersive.flyer : director), lens: fov => lens(fov) });
+  const director = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
     kit: kitOf, reduced: reducedMotion,
     // R7 鎖定: the nearest monster to a cell, over Legacy's own entity list (EntityManager.js:85 forEach; Entity.TYPE_MOB Entity.js:111), a dying one
@@ -418,6 +419,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
       return best;
     }, ...cinema.hooks });
+  // G8L-211 城鎮空拍機：沉浸鈕在城鎮＋可探索時開空拍機，否則照舊開導演（odin-hunt-stage.mjs）；舞台其他地方對 immersive 的呼叫原樣轉給導演。
+  const immersive = installHunt({ director, panel: () => fitted, exploring });
   function minimapFrame(tick) {
     immersive.frame(tick);
     cinema.frame(tick);
@@ -736,7 +739,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and
     // afterwards Mouse.screen is the shell again, as it was. KEYS.SHIFT / CTRL false: a plain drag turns, never tilts or zooms (12/06 §7-1).
-    cameraLook(x, y) {
+    cameraLook(x, y) { if (immersive.look(x, y)) return; // G8L-211 空拍機：拖曳是它的偏航／俯仰（g211-drone-cam PLAN §5.1），不轉 Legacy 的鏡頭
       if (x === null) { Camera.rotate(false); if (lookHeld) { Mouse.screen = idleScreen; Mouse.intersect = lookHeld.intersect; lookHeld = null; } return; }
       lookHeld ??= { intersect: Mouse.intersect };
       immersive.hold(Renderer.tick); // the player's finger: the director lets go
@@ -755,20 +758,22 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 2nd package (12/06 user: full screen only, odin-explore.mjs zoom): two fingers spread by px (closer: negative) zoom Legacy's camera in by
     // Camera.setZoom (Camera.js:421-434: its bounds, altitude range x MIN_ZOOM .. MAX_ZOOM or MAX_ZOOM_INDOOR, and its save), at the rate of its
     // drag zoom (Camera.js:373: zoomStep / 10 per px). Legacy's phone pinch is Mobile.js:355-363. The save is taken back by cameraReset.
-    cameraZoom(px) {
+    cameraZoom(px) { if (immersive.zoom(px)) return; // G8L-211 空拍機：雙指是沿視線推拉（PLAN §5.1），不改 Legacy 的 zoom
       if (!Camera.target) return; // no map yet (setZoom ignores 0 / NaN itself: Camera.js:422)
       zoomHome ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom };
       immersive.hold(Renderer.tick);
       Camera.setZoom(-px / 10);
     },
     // 沉浸模式's switch (odin-fullscreen.mjs, full screen only). Off is a cut back to Legacy's own view, as a map entry puts it (Camera.init).
-    immersive(on) {
+    immersive(on) { const flew = immersive.flying() || immersive.landed(); // G8L-211 空拍機（odin-hunt-stage.mjs）結束時已把鏡頭還原成進入前的樣子（PLAN 驗收 16），不重設
       immersive.set(on, Renderer.tick);
-      cinema.set(on);
+      if (flew) return;
+      if (!immersive.flying()) cinema.set(on); // 空拍機不開 cinema（景深、漫畫疊層），只借它的天空（odin-hunt-stage.mjs flyer）
       if (!on && Camera.target) Camera.init();
     },
+    drone: () => immersive.pad(), // 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), ...cinema.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, parked, booted, failure, ...immersive.diagnostics(), ...cinema.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }
