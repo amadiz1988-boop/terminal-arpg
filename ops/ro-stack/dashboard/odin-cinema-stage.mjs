@@ -117,12 +117,14 @@ export function installCinema({ director, lens, film: filmed = true }) {
     if (lastFrameTick) dof.sample(tick - lastFrameTick, tick);
     lastFrameTick = tick;
     const probing = dof.probing(tick), d = probing ? { mode: probing, a: 'hero', b: 'hero', rack: 0, strength: 1 } : o.dof;
-    const a = d.a !== null ? uv(who(d.a), 1) : null, b = d.b !== null ? uv(who(d.b), 0.6) : a;
-    if (d.mode && !a) { dof.aim(aimed = { strength: 0 }); return; }
+    // dist（城鎮導覽 odin-tour-director.mjs）：焦點是世界上的點，導演直接給視線深度 [焦點 A, 焦點 B]（格），不取畫面某一點的深度（FOCUS-RULES R6）。
+    const a = d.a !== null && !d.dist ? uv(who(d.a), 1) : null, b = d.b !== null && !d.dist ? uv(who(d.b), 0.6) : a;
+    if (d.mode && !a && !d.dist) { dof.aim(aimed = { strength: 0 }); return; }
     // tilt: the sharp band through the subjects (both, when there are two); depth: focus racked from a to b.
     // dir（對焦鐵律 12/09，odin-dof #821）：導演逐鏡明寫 'far'（只糊近）或 'near'（只糊遠）；沒寫的（舊版）照 odin-dof 的預設 near。range：從清楚過渡到最糊的距離。
     // 降級到只剩移軸（odin-dof LEVEL.TILT）時，移軸只糊下緣（近側），只能當遠焦的替身（FOCUS-RULES R7）：明寫近焦的鏡頭改全清楚。
-    aimed = { mode: d.mode, strength: d.dir === 'near' && dof.level() > 1 ? 0 : d.strength, rack: d.rack, dir: d.dir ?? 'near', range: d.range ?? 0.16, focusA: a ?? [0.5, 0.5], focusB: b ?? a ?? [0.5, 0.5],
+    // tilt: false（導覽的地面鏡）：不合 R7 單邊下緣糊的三個條件，降級時也改全清楚。
+    aimed = { mode: d.mode, dist: d.dist ?? [0, 0], tilt: d.tilt !== false, strength: (d.dir === 'near' || d.tilt === false) && dof.level() > 1 ? 0 : d.strength, rack: d.rack, dir: d.dir ?? 'near', range: d.range ?? 0.16, focusA: a ?? [0.5, 0.5], focusB: b ?? a ?? [0.5, 0.5],
       focusY: !a ? 0.5 : d.mode === 1 ? (a[1] + (b ?? a)[1]) / 2 : a[1] + ((b ?? a)[1] - a[1]) * d.rack, // a depth look stood down to tilt keeps its focus
       band: d.mode === 1 && a && b ? Math.max(0.08, Math.abs(a[1] - b[1]) / 2 + 0.04) : 0.1 };
     dof.aim(aimed);

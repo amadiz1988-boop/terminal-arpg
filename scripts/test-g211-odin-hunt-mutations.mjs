@@ -1,5 +1,5 @@
-// G8L-211 狩獵沉浸正式版 第 1 包：導演（odin-hunt-director.mjs）與航線（odin-hunt-flight.mjs）的判斷，逐個在記憶體內變異（不寫檔：變異體從 data: URL 載入，
-// LESSONS C8），必須被規則表殺掉（scripts/lib/odin-hunt-rules.mjs、odin-hunt-flight-rules.mjs；公開入口 createHuntDirector、planDeparture 與匯出的純函式）。
+// G8L-211 狩獵沉浸正式版 第 1、2 包：導演（odin-hunt-director.mjs）、航線（odin-hunt-flight.mjs）與漫畫分格（odin-hunt-comic.mjs，第 2 包）的判斷，逐個在記憶體內變異（不寫檔：變異體從 data: URL 載入，
+// LESSONS C8），必須被規則表殺掉（scripts/lib/odin-hunt-rules.mjs、odin-hunt-flight-rules.mjs、odin-hunt-comic-rules.mjs；公開入口 createHuntDirector、planDeparture 與匯出的純函式）。
 // 一個判斷／比較／守衛一個變異：改條件或刪敘述（LESSONS M36）。變異表列在 REPORT 的「函式 → 判斷 → 變異」對照。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,16 +7,22 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { RULES } from './lib/odin-hunt-rules.mjs';
 import { FLIGHT_RULES } from './lib/odin-hunt-flight-rules.mjs';
+import { COMIC_RULES } from './lib/odin-hunt-comic-rules.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const DIRECTOR = read('odin-hunt-director.mjs'), FLIGHT = read('odin-hunt-flight.mjs'), IMPORT = "from './odin-hunt-flight.mjs';";
+const DIRECTOR = read('odin-hunt-director.mjs'), FLIGHT = read('odin-hunt-flight.mjs'), COMIC = read('odin-hunt-comic.mjs');
+const IMPORT = "from './odin-hunt-flight.mjs';", COMIC_IMPORT = "from './odin-hunt-comic.mjs';";
 const url = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
 assert.equal(DIRECTOR.split(IMPORT).length, 2, 'the director imports the flight module once');
-// 導演的變異體載入未變異的航線；航線的變異體同時當成導演的航線（導演的規則也跑，例如防暈由 pace 保證）。
-const loadDirector = (director, flight = FLIGHT) => import(url(director.replace(IMPORT, `from ${JSON.stringify(url(flight))};`)));
-function verdict(mod, rules) {
-  for (const [name, rule] of rules) { try { rule(mod); } catch (error) { return `${name}${error instanceof assert.AssertionError ? '' : ` (threw ${error?.name}: ${String(error?.message).slice(0, 80)})`}`; } }
+assert.equal(DIRECTOR.split(COMIC_IMPORT).length, 2, 'the director imports the comic module once');
+// 導演的變異體載入未變異的航線與分格；航線、分格的變異體同時當成導演的航線、分格（導演的規則也跑，例如防暈由 pace 保證）。
+const loadDirector = (director, flight = FLIGHT, comic = COMIC) =>
+  import(url(director.replace(IMPORT, `from ${JSON.stringify(url(flight))};`).replace(COMIC_IMPORT, `from ${JSON.stringify(url(comic))};`)));
+// 導演吃兩張表：第 1 包的 RULES 與第 2 包的 COMIC_RULES（後者第二個參數是導演實際載入的分格模組）。
+const DIRECTOR_RULES = [...RULES, ...COMIC_RULES];
+function verdict(mod, rules, comic) {
+  for (const [name, rule] of rules) { try { rule(mod, comic); } catch (error) { return `${name}${error instanceof assert.AssertionError ? '' : ` (threw ${error?.name}: ${String(error?.message).slice(0, 80)})`}`; } }
   return null;
 }
 
@@ -44,7 +50,7 @@ const DIRECTOR_MUTANTS = [
   ['防暈：速度貼限不冷卻', 'if (d.nearMs >= FLIGHT.nearCapMs - 600 || d.turnMs >= FLIGHT.nearCapMs - 600) {', 'if (d.turnMs >= FLIGHT.nearCapMs - 600) {'],
   ['防暈（r2）：轉向貼限不冷卻', 'if (d.nearMs >= FLIGHT.nearCapMs - 600 || d.turnMs >= FLIGHT.nearCapMs - 600) {', 'if (d.nearMs >= FLIGHT.nearCapMs - 600) {'],
   ['防暈（r2）：轉向貼限不記時', 'if (turned >= HUNT.turnDps * FLIGHT.nearCap) d.turnMs += dt; else d.turnMs = 0;', 'd.turnMs = 0;'],
-  ['防暈（r2）：冷卻段轉向不放慢', 'd.coolMs > 0 ? 0.72 : 0.97, d.coolMs > 0 ? 0.7 : 0.92);', 'd.coolMs > 0 ? 0.72 : 0.97, 0.92);'],
+  ['防暈（r2）：冷卻段轉向不放慢', 'd.coolMs > 0 ? 0.72 : 0.97, d.coolMs > 0 ? 0.7 : 0.92, near(now0.eye));', 'd.coolMs > 0 ? 0.72 : 0.97, 0.92, near(now0.eye));'],
   ['防暈：鏡頭鑽地', 'const liftEye = e => { e[2] = Math.max(e[2], ground(e[0], e[1]) + 0.25); return e; };', 'const liftEye = e => e;'],
   // 出事回主機（規則 1）
   ['低血不回主機', 'const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;', 'const emergency = () => dead || attackers.size >= HUNT.swarm;'],
@@ -89,7 +95,7 @@ const DIRECTOR_MUTANTS = [
   ['POV：減少動態也用', '<= 6 && !reduced() && predict(foe) - spent >= HUNT.povMs', '<= 6 && predict(foe) - spent >= HUNT.povMs'],
   // 對焦
   ['對焦：越肩改近焦', "strength: 0.8, dir: 'far', range: 0.35", "strength: 0.8, dir: 'near', range: 0.35"],
-  ['對焦：反打改近焦', "strength: 0.9, dir: 'far', range: 0.25", "strength: 0.9, dir: 'near', range: 0.25"],
+  ['對焦：反打改近焦', "dof: () => ({ mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.9, dir: 'far', range: 0.25 })", "dof: () => ({ mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.9, dir: 'near', range: 0.25 })"],
   ['對焦：旁觀改遠焦', "strength: 0.9, dir: 'near', range: 0.22", "strength: 0.9, dir: 'far', range: 0.22"],
   ['對焦：旁觀不推焦', 'rack: s * s * (3 - 2 * s)', 'rack: 0'],
   ['對焦：全清楚沒寫 dir', "const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength: 0, dir: 'far', range: 0.16 });", 'const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength: 0, range: 0.16 });'],
@@ -104,7 +110,7 @@ const DIRECTOR_MUTANTS = [
   ['高位鏡（r2）：POV 收尾的拉遠不驗', 'const afterPov = (h, now) => { const t = n6c(h); return valid(t, now) ? t : choose(now); };', 'const afterPov = h => n6c(h);'],
   ['巡迴弧（r2）：圓心不跟主角', "view: now => { const c = pos('hero') ?? h; return { eye: eyeAt(c, th(now)), aim: up(c, 0.9) }; },", 'view: now => ({ eye: eyeAt(h, th(now)), aim: up(h, 0.9) }),'],
   ['巡迴弧（r2）：換目標就打斷（沒有最短 4 秒）', 'len: 4400, min: 4000, th,', 'len: 4400, th,'],
-  ['巡迴弧（r2）：低的高的不輪流', '- (t.id === lastArc ? 0.01 : 0)', '- 0'],
+  ['巡迴弧（r2）：低的高的不輪流', "- (t.key === 'B2' && t.id === lastArc ? 0.01 : 0)", '- 0'],
   // 開關、手指、瞬移
   ['手指不放手', 'if (on) { holdUntil = tick + HUNT.holdMs;', 'if (on) { holdUntil = 0;'],
   ['關著也寫', 'const dt = clamp(tick - lastTick, 0, 100), h = on ? pos(\'hero\') : null;', "const dt = clamp(tick - lastTick, 0, 100), h = pos('hero');"],
@@ -122,11 +128,41 @@ const DIRECTOR_MUTANTS = [
   ['更新率：第 2 級仍每幀畫', 'due: () => level === 1 || (level === 2 && n++ % 3 === 0),', 'due: () => level === 1 || level === 2,'],
   ['更新率：好了也不升回', '} else if (tick - goodSince >= PIP.healMs && level > 1) { level--; goodSince = tick; }', '}'],
   ['投影：中心不移', '  projection[9] -= 1 - 2 * cy / height;\n', ''],
+  // ---- 第 2 包：漫畫分格的接法（§5.6.5）
+  ['分格：不看裝置給幾格（量幀器說不出也出）', '|| panels() < 2 ||', '||'],
+  ['分格：交手不到 2 秒就裂開', 'return spent >= COMIC.fightMs && left', 'return left'],
+  ['分格：預估快死了（<2 秒）也出', 'left >= COMIC.minLeftMs && comicShare', 'comicShare'],
+  ['分格：兩段不隔 30 秒', '|| now - comicEnd < COMIC.gapMs) return false;', ') return false;'],
+  ['分格：不守 120 秒 15%', 'comicShare(now) + Math.min(COMIC.maxMs, left) / COMIC.windowMs <= COMIC.share && ', ''],
+  ['分格：出事（低血、被圍）也出', '|| take?.pov || emergency() || panels()', '|| take?.pov || panels()'],
+  ['分格：格數不看上限', 'const n = Math.min(panels(), 2 + (next', 'const n = Math.max(panels(), 2 + (next'],
+  ['分格：擊殺不合回', '        comic?.seq.kill(tick);', '        void 0;'],
+  ['分格：轉向、被擋不合回', 'if (comic && ((comic.hidSince !== null && tick - comic.hidSince >= 400) || comic.land !== aspect() > 1.2)) comic.seq.end(tick);', 'void 0;'],
+  ['分格：被擋不等 400 ms', '(comic.hidSince !== null && tick - comic.hidSince >= 400)', '(comic.hidSince !== null)'],
+  ['分格：被擋不合回（只看轉向）', '(comic.hidSince !== null && tick - comic.hidSince >= 400) ||', ''],
+  ['分格：別的鏡頭接手不收', "if (t.id !== 'K' && comic) closeComic(now);", 'void 0;'],
+  ['分格：每段不記帳（佔比、間隔都失效）', 'comicLog.push([comic.from, now]); while (comicLog.length > 8) comicLog.shift(); comicEnd = now; comic = null;', 'comic = null;'],
+  ['分格：被打斷的那段不記帳', "if (t.id !== 'K' && comic) closeComic(now);", "if (t.id !== 'K') comic = null;"],
+  ['分格：分格中照常切主畫面', 'const due = comic ? false : povOver', 'const due = povOver'],
+  ['分格：小格只照腳下抬 0.25 格（近裁面裁掉地面）', "focus: 'deep', view: v && { eye: liftLow([...v.eye]),", "focus: 'deep', view: v && { eye: liftEye([...v.eye]),"],
+  ['分格：小格開景深', "focus: 'deep', view: v && {", "focus: 'far', view: v && {"],
+  ['分格：主格 front 不開遠焦', "dof: () => (comic?.out.panels[0].role === 'front' ? { mode: 2", "dof: () => (false ? { mode: 2"],
+  ['分格：機位不看可走格', 'const v = roleView(role, c0, side), ok = Boolean(v) && walkable(Math.round(v.eye[0]), Math.round(v.eye[1])) &&', 'const v = roleView(role, c0, side), ok = Boolean(v) &&'],
+  // ---- 第 2 包：第 1 包三項遺留
+  ['遺留 1：高位鏡不看樹冠頂高', 'if (tall && (pad ? n - i > pad + 1 : true) && tops(', 'if (false && tops('],
+  ['遺留 1：樹下判斷不看頂高', "(!walkable(x, y) || tops(x, y) > p[2] - ground(x, y) + 2.5)", '!walkable(x, y)'],
+  ['遺留 2：同一種弧不輪流', "- (t.key === 'B2' && t.id === lastArc ? 0.01 : 0)", ''],
+  ['遺留 3：排航線不看近物', 'd.coolMs > 0 ? 0.7 : 0.92, near(now0.eye));', 'd.coolMs > 0 ? 0.7 : 0.92);'],
+  ['遺留 3：限速不看近物', 'last, m), near(last.eye)) * s;', 'last, m), Infinity) * s;'],
+  ['遺留 3：近物只看高過鏡頭的，貼地不看樹幹', '|| (low && !walkable(x, y))', ''],
+  ['遺留 3：近物不扣半格', 'return best === Infinity ? Infinity : nearCap(best - 0.5);', 'return best === Infinity ? Infinity : nearCap(best);'],
 ];
 const FLIGHT_MUTANTS = [
   ['上限：不看高度', 'export const capAt = height => Math.min(FLIGHT.speedMax, FLIGHT.speedPerHeight * Math.max(0.5, height));', 'export const capAt = () => FLIGHT.speedMax;'],
   ['上限：沒有最高 24', 'export const capAt = height => Math.min(FLIGHT.speedMax, FLIGHT.speedPerHeight * Math.max(0.5, height));', 'export const capAt = height => FLIGHT.speedPerHeight * Math.max(0.5, height);'],
-  ['步調：不壓速度', 'move > 0 ? (flowCap(height, view, m) * share) / move : 1', '1'],
+  ['步調：不壓速度', 'move > 0 ? (Math.min(flowCap(height, view, m), near) * share) / move : 1', '1'],
+  ['步調（第 2 包）：不看近物', 'Math.min(flowCap(height, view, m), near) * share', 'flowCap(height, view, m) * share'],
+  ['近物（第 2 包）：上限不看距離', 'export const nearCap = dist => FLIGHT.nearRad * Math.max(0.5, dist);', 'export const nearCap = () => FLIGHT.speedMax;'],
   ['步調：不壓轉向', 'turn > 0 ? (FLIGHT.turnDps * turnShare) / turn : 1', '1'],
   ['步調（r2）：冷卻段的轉向比例被忽略', 'turn > 0 ? (FLIGHT.turnDps * turnShare) / turn : 1', 'turn > 0 ? (FLIGHT.turnDps * 0.92) / turn : 1'],
   ['流速上限（r2）：抬平不放寬（原式）', 'return Math.min(FLIGHT.speedMax, capAt(height) / (Math.sin(dip) * slip));', 'return capAt(height);'],
@@ -164,16 +200,41 @@ const FLIGHT_MUTANTS = [
   ['乙：探索機完全靜止', '{ fov: 40, dt: 2.4 }), K(P[0] - side[0] * 2, P[1] - side[1] * 2, 1.7,', '{ fov: 40, dt: 2.4 }), K(P[0], P[1], 1.7,'],
 ];
 
-const directorBase = await loadDirector(DIRECTOR), flightBase = await import(url(FLIGHT));
-void test('未變異：兩張規則表全過（否則下面的「被殺」沒有意義）', () => { assert.equal(verdict(directorBase, RULES), null); assert.equal(verdict(flightBase, FLIGHT_RULES), null); });
+// ---- 第 2 包：漫畫分格模組（版型、選版型、拍子、機位）
+const COMIC_MUTANTS = [
+  ['選版型：不換另一個 kind', "for (const want of [kind, kind === 'a' ? 'b' : 'a'])", 'for (const want of [kind])'],
+  ['選版型：角色排不出也照用', 'if (hit && hit[1].panels.every(p => can(p.role))) return hit[0];', 'if (hit) return hit[0];'],
+  ['選版型：不分直橫', 'L.kind === want && L.land === land);', 'L.kind === want);'],
+  ['拍子：連裂開都排不出也出', '  if (!crack) return null;\n', ''],
+  ['拍子：預估很短也展開', 'if (left >= COMIC.fullLeftMs && n >= 3) beats.push', 'if (n >= 3) beats.push'],
+  ['拍子：碎裂不等擊殺前 1.2 秒', 'now + left - COMIC.shatterLeadMs)', 'now)'],
+  ['拍子：沒有最長 10 秒', 'const until = Math.min(now + COMIC.maxMs, now + left + COMIC.shatterMaxMs);', 'const until = now + left + COMIC.shatterMaxMs;'],
+  ['拍子：估錯了不合回', '      if (killedAt === null && t >= until) this.end(t);\n', ''],
+  ['拍子：擊殺後還照排碎裂', 'while (killedAt === null && beats.length', 'while (beats.length'],
+  ['拍子：減少動態也變形', 'ms = reduced ? 0 : dur;', 'ms = dur;'],
+  ['拍子：新格不從邊長出（原地放大）', 'const collapse = poly => poly.map(([x, y]) => (land ? [1, y] : [x, 1]));', 'const collapse = poly => poly;'],
+  ['拍子：3 格碎裂不降成 2 格', 'n === 3 ? 2 : n', 'n'],
+  ['機位：雙人格不退遠', 'k = r.pair ? Math.max(1, (sep + 2.4) / r.spanW) : 1;', 'k = 1;'],
+  ['機位：雙人格不取中點', 'shift = r.pair ? sep / 2 - 1 : 0,', 'shift = 0,'],
+  ['鏡片：退遠了不放大視野', ' * (view.scale ?? 1);', ';'],
+];
+
+const directorBase = await loadDirector(DIRECTOR), flightBase = await import(url(FLIGHT)), comicBase = await import(url(COMIC));
+void test('未變異：三張規則表全過（否則下面的「被殺」沒有意義）', () => { assert.equal(verdict(directorBase, DIRECTOR_RULES, comicBase), null); assert.equal(verdict(flightBase, FLIGHT_RULES), null); });
 for (const [name, from, to] of DIRECTOR_MUTANTS) void test(`mutant killed: 導演：${name}`, { timeout: 120000 }, async () => {
   assert.equal(DIRECTOR.split(from).length, 2, `anchor must be in odin-hunt-director.mjs exactly once: ${from}`);
-  const killer = verdict(await loadDirector(DIRECTOR.replace(from, () => to)), RULES);
+  const killer = verdict(await loadDirector(DIRECTOR.replace(from, () => to)), DIRECTOR_RULES, comicBase);
   assert.ok(killer, `SURVIVED: ${name}`);
 });
 for (const [name, from, to] of FLIGHT_MUTANTS) void test(`mutant killed: 航線：${name}`, { timeout: 120000 }, async () => {
   assert.equal(FLIGHT.split(from).length, 2, `anchor must be in odin-hunt-flight.mjs exactly once: ${from}`);
   const mutant = FLIGHT.replace(from, () => to);
-  const killer = verdict(await import(url(mutant)), FLIGHT_RULES) ?? verdict(await loadDirector(DIRECTOR, mutant), RULES);
+  const killer = verdict(await import(url(mutant)), FLIGHT_RULES) ?? verdict(await loadDirector(DIRECTOR, mutant), DIRECTOR_RULES, comicBase);
+  assert.ok(killer, `SURVIVED: ${name}`);
+});
+for (const [name, from, to] of COMIC_MUTANTS) void test(`mutant killed: 分格：${name}`, { timeout: 120000 }, async () => {
+  assert.equal(COMIC.split(from).length, 2, `anchor must be in odin-hunt-comic.mjs exactly once: ${from}`);
+  const mutant = COMIC.replace(from, () => to), mod = await import(url(mutant));
+  const killer = verdict(mod, COMIC_RULES.slice(0, 2), mod) ?? verdict(await loadDirector(DIRECTOR, FLIGHT, mutant), DIRECTOR_RULES, mod);
   assert.ok(killer, `SURVIVED: ${name}`);
 });

@@ -345,7 +345,7 @@ function mutate(path, from, to) {
 }
 const MUTANTS = {
   'hunt stage: the director never gets a frame': [mutate(HUNT, 'const show = director.on() ? director.frame(tick) : null;', 'const show = null;'), formalCamera],
-  'hunt stage: the camera is not written': [mutate(HUNT, '      write(show.main); lens(show.main.fov);', '      lens(show.main.fov);'), formalCamera],
+  'hunt stage: the camera is not written': [mutate(HUNT, '      write(show.main);\n      if (rect || shifted)', '      if (rect || shifted)'), formalCamera],
   'hunt stage: Legacy is left to ease the angle': [mutate(HUNT, 'Camera.angle[0] = Camera.angleFinal[0] = c.pitch;', 'Camera.angleFinal[0] = c.pitch;'), formalCamera],
   'hunt stage: the old overlay is built': [mutate(HUNT, 'lens, film: false });', 'lens });'), formalCamera],
   'stage: the optics never get a frame (no focus)': [mutate(STAGE, '    immersive.frame(tick);\n', ''), theFocus],
@@ -366,7 +366,7 @@ const MUTANTS = {
   '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
   '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'SKIPS.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
   '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { SKIPS.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { /* */ }'), thePip],
-  '子母畫面: never drawn': [mutate(HUNT, 'if (pacer.due()) second(show.pip, tick, gl);', ''), thePip],
+  '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip && pacer.due()) { const a = place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height], a); }', ''), thePip],
   '子母畫面: stays after the flight': [mutate(HUNT, 'if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }', 'if (pip && !pipShown && show.pip) { pipShown = true; pip.hidden = false; }'), thePip],
   'css: the small picture has the smoked glass': [mutate(CSS, '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n  background: transparent !important;\n', '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n'), thePip],
   'R18 stage: the idle point is the shell': [mutate(STAGE, 'const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 },', 'const idleScreen = Mouse.screen,'), thePick],
