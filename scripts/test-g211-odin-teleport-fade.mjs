@@ -412,6 +412,24 @@ const immersiveTeleport = async server => {
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 };
+// web-perf-bisect r5：舞台把 Background.settled 接到 TW 閘門（沒有已解碼的 TW NPC 待放＝settled）：換圖揭露先停黑至少 3 幀，
+// 沒有待放的就不拖到 1.5 秒上限，約 1 秒內黑幕拆掉。
+const arrivalVeil = async server => {
+  const { page, ctx, errors } = await openEye(server, server.source);
+  try {
+    await page.evaluate(() => window.base('pay_fild01', 100, 100));
+    await tick(page, 100);
+    assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+    const seen = [];
+    for (let t = 16; t <= 1600; t += 16) { await tick(page, 16); seen.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    const brief = seen.map(s => `${s.t}:${s.veil === null ? '-' : s.veil.toFixed(2)}${s.rblShown ? '' : '!h'}`).join(' ');
+    const from = seen.findIndex(s => s.veil !== null);
+    assert.ok(from >= 0 && seen.slice(from, from + 3).every(s => s.veil >= 0.99), `揭露從全黑開始、停黑至少 3 幀（第一批畫面先畫）：${brief}`);
+    const gone = seen.slice(from).find(s => s.veil === null);
+    assert.ok(gone && gone.rblShown && gone.t <= seen[from].t + 1000, `沒有待放的 TW NPC：不拖到 1.5 秒上限，1 秒內黑幕拆掉、Legacy 畫面在：${brief}`);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+};
 const stageMutant = (from, to) => { assert.equal(STAGE.split(from).length, 2, `stage mutation anchor: ${from}`); return STAGE.replace(from, () => to); };
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
 const STAGE_BAD = {
@@ -421,12 +439,15 @@ const STAGE_BAD = {
   notReadyKept: [stageMutant('const teleport = ready && map === frame.map;', 'const teleport = map === frame.map;'), sameMapTeleport],
   immersiveFades: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = false;'), immersiveTeleport], // R20
   godViewCuts: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = true;'), sameMapTeleport],
+  settledUnset: [stageMutant(' Background.settled = () => !feed?.twWaiting?.();', ''), arrivalVeil], // r5
+  alwaysWaiting: [stageMutant('twWaiting: () => gate.waiting(),', 'twWaiting: () => true,'), arrivalVeil],
 };
 void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0→1→0；不同圖照舊；過場中關眼收乾淨；R20 沉浸模式硬切；舞台變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
   server.source = STAGE;
   await sameMapTeleport(server);
   await closeMidFade(server);
   await immersiveTeleport(server);
+  await arrivalVeil(server);
   for (const [name, [source, check]] of Object.entries(STAGE_BAD)) {
     server.source = source;
     await assert.rejects(() => check(server), red(name), `stage mutant ${name} survived`);
