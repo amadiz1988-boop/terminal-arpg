@@ -179,7 +179,7 @@ async function runRules({ createOpeningPreload }) {
   assert.deepEqual(net.gets(), ['/m'], '閒置輪到時地圖已換（n→o）：舊的不抓');
   idles[2](); await drain();
   assert.deepEqual(net.gets(), ['/m', '/o'], '目前這張在閒置時抓');
-  assert.deepEqual(lobbies, [['m', null], ['o', undefined]], 'R7：急件（開眼、出發）那輪只列地圖（lobby null：不列大廳、NPC、服務）；閒置那輪才列');
+  assert.deepEqual(lobbies, [['m', null], ['o', null]], 'R7／web-perf-bisect：急件（開眼、出發）與閒置那輪都只列地圖（lobby null：不列大廳、NPC、服務）；大廳段只屬 logo 那輪');
   let release; const trip = fakeNet({ '/hub': { size: 10, gate: new Promise(resolve => { release = resolve; }) }, '/prt': 10 }), later = [];
   pre = createOpeningPreload({ fetch: trip.fetch, list: async ({ map }) => [{ url: `/${map}`, bytes: 10 }], now: () => false, idle: fn => later.push(fn), saveData: () => false });
   pre.map('hub', true); pre.map('prt'); await drain(); later[0](); await drain(); // the trip's last push from the old map asks for an idle run
@@ -292,21 +292,21 @@ const PRELOAD_BAD = {
   failedStillOwed: [swap(PRELOAD, '    mine.total -= item.bytes - got;', ''), runRules],
   noAbort: [swap(PRELOAD, '    run?.abort();\n', ''), runRules],
   ignoresSaveData: [swap(PRELOAD, '    if (saveData()) return;', ''), runRules],
-  progressUnderSaveData: [swap(PRELOAD, 'progress: () => (saveData() ? null : held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),', 'progress: () => (held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),'), runRules],
-  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent); return; }', '{ void start(name, urgent); return; }'), runRules],
-  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent); return; }', 'if (now()) { void start(name, urgent); return; }'), runRules],
-  urgentLobby: [swap(PRELOAD, 'withLobby = !lobbyDone && !urgent;', 'withLobby = !lobbyDone;'), runRules],
+  progressUnderSaveData: [swap(PRELOAD, 'progress: () => (saveData() ? null : held() ? { ...state, done: false } : state),', 'progress: () => (held() ? { ...state, done: false } : state),'), runRules],
+  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent, !urgent); return; }', '{ void start(name, urgent, !urgent); return; }'), runRules],
+  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent, !urgent); return; }', 'if (now()) { void start(name, urgent, !urgent); return; }'), runRules],
+  urgentLobby: [swap(PRELOAD, 'withLobby = !lobbyDone && logo;', 'withLobby = !lobbyDone;'), runRules],
   idleOverRush: [swap(PRELOAD, ' && rush?.done !== false) void start(name);', ') void start(name);'), runRules],
   sameMapKeepsIdle: [swap(PRELOAD, '    if (name === running) { wanted = name; return; }', '    if (name === running) return;'), runRules],
   sixLanes: [swap(PRELOAD, 'const LANES = 2;', 'const LANES = 6;'), lanesRule],
   urgentSixLanes: [swap(PRELOAD, 'Array.from({ length: LANES }', 'Array.from({ length: Math.max(LANES, 6) }'), lanesRule],
   oldListRead: [swap(PRELOAD, 'if (listed?.schema === LIST_SCHEMA) for', 'if (listed) for'), listRules],
   listSchemaLoose: [swap(PRELOAD, 'if (listed?.schema === LIST_SCHEMA) for', 'if (listed?.schema !== undefined) for'), listRules],
-  noYield: [swap(PRELOAD, '{ if (busy()) await pause(); else await pull(fits[next++], mine, signal); }', '{ await pull(fits[next++], mine, signal); }'), yieldRule],
-  yieldSkipsFile: [swap(PRELOAD, '{ if (busy()) await pause(); else await pull(fits[next++], mine, signal); }', '{ if (busy()) { next++; await pause(); } else await pull(fits[next++], mine, signal); }'), yieldRule],
-  oldRunResumes: [swap(PRELOAD, 'while (next < fits.length && !signal.aborted) { if (busy())', 'while (next < fits.length) { if (busy())'), yieldRule],
+  noYield: [swap(PRELOAD, '          if (busy()) { await pause(); continue; }\n', ''), yieldRule],
+  yieldSkipsFile: [swap(PRELOAD, 'if (busy()) { await pause(); continue; }', 'if (busy()) { next++; await pause(); continue; }'), yieldRule],
+  oldRunResumes: [swap(PRELOAD, 'while (next < fits.length && !signal.aborted) {', 'while (next < fits.length) {'), yieldRule],
   yieldToIgnored: [swap(PRELOAD, '    yieldTo(fn) { busy = fn; },', '    yieldTo() {},'), yieldRule],
-  yieldAbortsInFlight: [swap(PRELOAD, '{ if (busy()) await pause(); else', '{ if (busy()) { run?.abort(); await pause(); } else'), yieldRule],
+  yieldAbortsInFlight: [swap(PRELOAD, 'if (busy()) { await pause(); continue; }', 'if (busy()) { run?.abort(); await pause(); continue; }'), yieldRule],
   idleRequeued: [swap(PRELOAD, '    if (name === wanted) return; // already waiting for its idle moment\n', ''), runRules],
   idleFetchesStale: [swap(PRELOAD, 'if (wanted === name && running !== name && rush', 'if (running !== name && rush'), runRules],
   idleRestarts: [swap(PRELOAD, 'if (wanted === name && running !== name && rush', 'if (wanted === name && rush'), runRules],
@@ -437,14 +437,13 @@ const follows = ({ at, set }) => (async () => {
   assert.ok(seen.gone || (seen.full && seen.out), `抓完：換完整 logo 後淡出 ${JSON.stringify(seen)}`);
   assert.equal((await at(4600)).gone, true, '淡出後移除');
 })();
-// 上限：6 秒還沒抓完就照常淡出（彩條停在當時的進度、不假裝完成）。
-const capped = ({ at }) => (async () => {
-  let seen = await at(5900);
-  assert.deepEqual([seen.gone, seen.out, seen.pct, seen.full], [false, false, 30, false], `5.9 秒還在等 ${JSON.stringify(seen)}`);
-  near(seen.bar, 0.3, 0.06, '彩條停在 30%');
-  seen = await at(6120);
-  assert.deepEqual([seen.out, seen.full], [true, false], `6 秒到了淡出，不換成畫著滿條的完整 logo ${JSON.stringify(seen)}`);
-  assert.equal((await at(6800)).gone, true);
+// r2（使用者 12/09）：沒有時間上限，慢但在動就一直等；整體 20 秒沒進度才淡出（彩條停在當時的進度、不假裝完成）。
+const capped = ({ at, set }) => (async () => {
+  let seen = await at(9000);
+  assert.deepEqual([seen.gone, seen.out, seen.pct, seen.full], [false, false, 30, false], `9 秒（舊上限 6 秒之後）還在等 ${JSON.stringify(seen)}`); near(seen.bar, 0.3, 0.06, '彩條停在 30%');
+  await set({ loaded: 400, total: 1000, sized: true, done: false }); seen = await at(28800); // 9 秒又動了：停滯從這裡重算
+  assert.deepEqual([seen.gone, seen.out, seen.pct], [false, false, 40], `動過之後 19.8 秒沒進度：還在等 ${JSON.stringify(seen)}`); seen = await at(29200);
+  assert.deepEqual([seen.out, seen.full], [true, false], `20 秒沒進度：淡出，不換成畫著滿條的完整 logo ${JSON.stringify(seen)}`); assert.equal((await at(29900)).gone, true);
 })();
 // 沒有預載（省流量模式 progress()＝null、沒東西要載、模組沒載到）：和原動畫一樣，不顯示百分比。
 const original = ({ at }) => (async () => {
@@ -465,7 +464,7 @@ const lateModule = ({ page, at }) => (async () => {
   seen = await at(2400);
   near(seen.bar, 1, 0.06, '文件讀完仍沒有預載模組：照原動畫落滿');
 })();
-// 減少動態：只淡入淡出、不顯示百分比，但同樣等預載（上限 6 秒）。
+// 減少動態：只淡入淡出、不顯示百分比，但同樣等預載（20 秒沒進度才放行）。
 const calm = ({ at, set }) => (async () => {
   let seen = await at(1500);
   assert.deepEqual([seen.gone, seen.out, seen.pct === null || seen.pct >= 0], [false, false, true], '減少動態：還在抓就等');
@@ -475,7 +474,7 @@ const calm = ({ at, set }) => (async () => {
 })();
 const SPLASH_RUNS = [
   ['有預載', follows, { pre: { loaded: 0, total: 0, sized: false, done: false } }],
-  ['上限 6 秒', capped, { pre: { loaded: 300, total: 1000, sized: true, done: false } }],
+  ['沒上限、20 秒沒進度才放行', capped, { pre: { loaded: 300, total: 1000, sized: true, done: false } }],
   ['省流量模式（進度是 null）', original, { pre: null }],
   ['沒東西要載', original, { pre: { loaded: 0, total: 0, sized: true, done: true } }],
   ['沒有預載模組', original, {}],
@@ -494,11 +493,11 @@ const SPLASH_BAD = {
   logoBeforeFull: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&t>=SE1+260)'), 0],
   logoTooEarly: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&nr>=NS&&t>=last+DUR+100)'), 2],
   logoWhileSeatsFly: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&nr>=NS&&t>=SE1+260)'), 0],
-  leavesWhileLoading: [swap(SPLASH, '(t>=MIN&&ready()&&!busy&&full)', '(t>=MIN&&ready()&&full)'), 6],
-  leavesBeforeLogo: [swap(SPLASH, '(t>=MIN&&ready()&&!busy&&full)', '(t>=MIN&&ready()&&!busy)'), 0],
-  noCap: [swap(SPLASH, 'if(t>=(busy?(pv.cap||CAP):MAX)||', 'if(t>=(busy?1e9:MAX)||'), 1],
-  capTooLong: [swap(SPLASH, 'CAP=6000,', 'CAP=9000,'), 1],
-  capTooShort: [swap(SPLASH, 'if(t>=(busy?(pv.cap||CAP):MAX)||', 'if(t>=MAX||'), 1],
+  leavesWhileLoading: [swap(SPLASH, 'if(busy?n-beat>=STALL:(', 'if((busy&&n-beat>=STALL)||('), 6],
+  leavesBeforeLogo: [swap(SPLASH, '(t>=MIN&&ready()&&full)', '(t>=MIN&&ready())'), 0],
+  noCap: [swap(SPLASH, 'if(busy?n-beat>=STALL:', 'if(busy?false:'), 1],
+  capTooLong: [swap(SPLASH, 'STALL=20000,', 'STALL=22000,'), 1],
+  capTooShort: [swap(SPLASH, 'if(busy?n-beat>=STALL:(t>=MAX||', 'if(busy?t>=6000:(t>=MAX||'), 1],
   fullLogoAtCap: [swap(SPLASH, 'hush();if(full)el.classList.add("s4");', 'hush();el.classList.add("s4");'), 1],
   moduleNeverAwaited: [swap(SPLASH, 'd.readyState==="complete"?null:WAIT', 'null'), 5],
   moduleAwaitedForever: [swap(SPLASH, 'd.readyState==="complete"?null:WAIT', 'WAIT'), 5],
@@ -567,7 +566,7 @@ const wired = async app => {
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {
   await wired(null);
   const idle = await realPage({ splashOn: false });
-  assert.equal(idle.requests.length, 4, '沒播 logo（自動化瀏覽器）：閒置時照樣預抓');
+  assert.deepEqual(idle.requests.map(r => r.path).sort((a, b) => a.localeCompare(b)), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], '沒播 logo（自動化瀏覽器）：閒置時照樣預抓地圖；世界樹 NPC 只在 logo 那輪抓（web-perf-bisect）');
   const saver = await realPage({ splashOn: true, saveData: true });
   assert.deepEqual([saver.requests.length, saver.pcts, saver.progress], [0, [], null], '省流量模式：不抓、不顯示百分比');
 });

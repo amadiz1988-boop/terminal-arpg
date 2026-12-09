@@ -33,6 +33,11 @@ const frameStart = dashboard.indexOf('function liveFrameCounters(');
 assert.ok(frameStart > 0, 'liveFrameCounters moved: update this replay');
 const liveFrameCounters = vm.runInNewContext(`(${dashboard.slice(frameStart,
   dashboard.indexOf('\n}', frameStart) + 2)})`);
+// #698 (a7d64b00d): the route reads baseLevel/jobLevel/hp through this production helper.
+const optionalStart = dashboard.indexOf('\nfunction optionalNumber(') + 1;
+assert.ok(optionalStart > 0, 'optionalNumber moved: update this replay');
+const optionalNumber = vm.runInNewContext(`(${dashboard.slice(optionalStart,
+  dashboard.indexOf('\n}', optionalStart) + 2)})`);
 const app = read('ops/ro-stack/dashboard/app.js');
 // G8L-211: the Start/Stop enable predicate moved from app.js into StateDelta.syncAutomationControls.
 const stateDelta = read('ops/ro-stack/dashboard/state-delta.js');
@@ -75,7 +80,7 @@ async function state(snapshot = base, { active = true, available = true,
     pushReadModel: { snapshot: () => ({ nativeFarm: { available, active, kills: 3, baseExp: 100, jobExp: 50 } }),
       savePoint: () => ({}) },
     pushedControllerStatus: () => controller,
-    liveFrameCounters,
+    liveFrameCounters, optionalNumber,
     combatStreamState: async () => ({}), json: (_res, code, body) => {
       assert.equal(code, 200); return body;
     },

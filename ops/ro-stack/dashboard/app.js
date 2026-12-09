@@ -5079,7 +5079,7 @@ let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
 let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
+    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
@@ -5095,7 +5095,7 @@ function loadOdinRblStage() {
 }
 // R1c (使用者 12/06): an eye remembered open has Legacy build the character's map as soon as it is known, behind the logo when there is one, the way the
 // bridge-hold film does (stage prime: Legacy loads behind its loading picture, Renderer/MapRenderer.js:193-232, :630-650); the base that follows enters it
-// with no reload. The logo waits while it builds (opening-preload hold, at most HOLD_CAP_MS); a stage that failed or a map outside the tree does not hold.
+// with no reload. The logo waits while it builds (opening-preload hold; no time cap, idle-splash.js STALL); a stage that failed or a map outside the tree does not hold.
 function primeOdinMapEarly(map) {
   if (!map) return;
   void loadOdinRblStage().then(stage => stage?.prime?.(map));
@@ -7428,7 +7428,7 @@ globalThis.roWorldTreeAhead = () => {
   if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');
 };
 // 回世界樹 keeps its travel overlay until Legacy has the World Tree and those looks (world-tree-return.mjs), as Legacy's loading screen stays until the map is
-// in (Renderer/MapRenderer.js:193-232): at most 15 s (opening-preload HOLD_CAP_MS), none for a stage not loading it (mapState null: none, failed, Save-Data)
+// in (Renderer/MapRenderer.js:193-232): at most 15 s, none for a stage not loading it (mapState null: none, failed, Save-Data)
 // and none for a closed eye (nothing of it is on the screen; its load goes on behind).
 globalThis.roWorldTreeReady = () => new Promise(resolve => { const end = Date.now() + 15000, check = () => (odinRblStage?.mapState?.('g8l_hub') === 'loading' && odinSightWanted && Date.now() < end ? setTimeout(check, 100) : resolve()); check(); });
 function travelHold(destination) {

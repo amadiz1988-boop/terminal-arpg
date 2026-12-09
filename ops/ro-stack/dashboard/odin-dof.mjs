@@ -32,12 +32,12 @@ const COMP = [ // one string per line (joined by NL)
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
   'uniform sampler2D uSharp, uBlur, uDepth; uniform int uMode;',
-  'uniform float uFocusY, uBand, uFeather, uStrength, uNear, uFar, uRange, uRack, uDir; uniform vec2 uFocusA, uFocusB;',
+  'uniform float uFocusY, uBand, uFeather, uStrength, uNear, uFar, uRange, uRack, uDir; uniform vec2 uFocusA, uFocusB, uDist;',
   'float lin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }',
   'void main() {',
   '  vec4 s = texture(uSharp, vUv); float m = 0.0;',
   '  if (uMode == 1) m = smoothstep(uBand, uBand + uFeather, uFocusY - vUv.y);',
-  '  else if (uMode == 2) { float d = texture(uDepth, vUv).r, f = mix(lin(texture(uDepth, uFocusA).r), lin(texture(uDepth, uFocusB).r), uRack);',
+  '  else if (uMode == 2) { float d = texture(uDepth, vUv).r, f = mix(uDist.x > 0.0 ? uDist.x : lin(texture(uDepth, uFocusA).r), uDist.y > 0.0 ? uDist.y : lin(texture(uDepth, uFocusB).r), uRack);', // uDist: the director's own focus depth (view z, map cells), 0 = read the depth at the focus point
   '    m = smoothstep(0.0, uRange, uDir * (f - lin(d)) / f); }', // uDir 1 far: nearer blurs; -1 near: farther (the sky: lin = uFar) blurs; smoothstep clamps the other side to 0
   '  o = vec4(mix(s.rgb, texture(uBlur, vUv).rgb, m * uStrength), 1.0); }',
 ].join(NL);
@@ -73,7 +73,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, null);
     return fbo;
   };
-  const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5] };
+  const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5], dist: [0, 0], tilt: true };
   let resident = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
@@ -95,7 +95,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     clean(g) { for (const h of half) { g.deleteTexture(h.tex); g.deleteFramebuffer(h.fb); } half = []; },
     render(g, input, out) {
       let mode = want.strength > 0 ? want.mode : 0;
-      if (mode === 2 && (level >= LEVEL.TILT || !depthOf.has(input))) mode = 1; // depth stood down: its focus as a tilt band (want.focusY)
+      if (mode === 2 && (level >= LEVEL.TILT || !depthOf.has(input))) mode = want.tilt === false ? 0 : 1; // depth stood down: its focus as a tilt band (want.focusY); tilt false (FOCUS-RULES R7 not met): deep focus
       // 包 2 暖機 (R16: the first execution stalled one frame 593 ms): the browser compiles a program on its first draw, and the blur's first draw
       // was the first look's. The first frames after switching on draw every path once (blur, depth, tilt) at strength 0: the picture unchanged.
       const warming = !mode && warm > 0 ? (warm-- === 2 && depthOf.has(input) ? 2 : 1) : 0;
@@ -118,7 +118,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, drawn === 2 ? depthOf.get(input) : null); g.uniform1i(u.uDepth, 2);
       g.uniform1i(u.uMode, drawn); g.uniform1f(u.uFocusY, want.focusY); g.uniform1f(u.uBand, want.band); g.uniform1f(u.uFeather, want.feather);
       g.uniform1f(u.uStrength, mode ? want.strength : 0); g.uniform1f(u.uNear, DOF.near); g.uniform1f(u.uFar, DOF.far); g.uniform1f(u.uRange, want.range); g.uniform1f(u.uRack, want.rack); g.uniform1f(u.uDir, want.dir === 'far' ? 1 : -1);
-      g.uniform2f(u.uFocusA, ...want.focusA); g.uniform2f(u.uFocusB, ...want.focusB);
+      g.uniform2f(u.uFocusA, ...want.focusA); g.uniform2f(u.uFocusB, ...want.focusB); g.uniform2f(u.uDist, ...want.dist);
       drawQuad(compP);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE0);
       PostProcess.afterRenderPass(g);
