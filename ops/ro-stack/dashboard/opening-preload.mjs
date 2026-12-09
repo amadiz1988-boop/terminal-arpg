@@ -50,6 +50,10 @@ export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEn
 // Listed in the logo's run only (a player who can enter, ①), whatever map the character is on: every player comes back to the World Tree (user 12/08
 // 19:40). A trip there does not list them: the ones in sight are Legacy's own, downloaded and decoded behind the trip (odin-rbl-stage prime), and the
 // trip's run stops the logo's, so nothing of the rest is still downloading when the player arrives.
+// web-perf-cold (G8L-211 冷快取): not in the default list any more. On a first visit the whole set (295 looks, 22 MB, ~600 small files each paying
+// a round trip and the asset table's shard in asset-sw.js) held the logo 92 s on the public line; the looks in sight of the arrival are already
+// loaded and decoded behind the logo by the stage's prime (odin-rbl-stage primeLooks / preloadLooks, the logo's hold), the same 21 TW looks a warm
+// cache reads; the rest load as they come into sight, as Legacy does (EntityView.js:387-417 on entity entry), and asset-sw.js keeps them for next time.
 export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
   const { HUB_NPCS } = await module();
   return HUB_NPCS.npcs.flatMap(([, , , path, spr, act]) => [{ url: `${RBL}${path}.act`, bytes: act }, { url: `${RBL}${path}.spr`, bytes: spr }]);
@@ -59,7 +63,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
 // its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, npcs = npcMedia, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, npcs = null, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
