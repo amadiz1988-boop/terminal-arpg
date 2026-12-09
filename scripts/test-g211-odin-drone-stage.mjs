@@ -168,6 +168,8 @@ const restores = async page => {
     const mid = await cam(page);
     assert.notDeepEqual(mid.angle, was.angle, `${how}: the drone has the camera`);
     assert.equal(mid.fade, 'off', `${how}: OccluderFade off while flying (an eye in the air sees no hero to fade for)`);
+    const [fogWas, fogMid] = [JSON.parse(was.fog), JSON.parse(mid.fog)], up = (await d(page)).pose.h; // Legacy's fog is from the eye: in the air it starts that much farther
+    assert.ok(up > 10 && Math.abs(fogMid.near - fogWas.near - up) < 3 && Math.abs(fogMid.far - fogWas.far - up) < 3, `${how}: fog lifted by the height (${JSON.stringify([fogWas, fogMid, up])})`);
     if (how === 'home') assert.equal(await press(page, '.odin-drone-home'), true);
     else if (how === 'button') assert.equal(await press(page, '.odin-fs-immersive'), true);
     else { await page.keyboard.down('Escape'); await page.keyboard.up('Escape'); }
@@ -216,6 +218,8 @@ const MUTANTS = [
   ['結束不還原 OccluderFade', HUNT, 'drone.stop(); wanted = false; landed = auto; fadeBack();', 'drone.stop(); wanted = false; landed = auto;', 'restores'],
   ['結束不跟回人物', HUNT, '    if (Session.Entity) Camera.setTarget(Session.Entity);\n    emit(false, auto);', '    emit(false, auto);', 'restores'],
   ['關掉時照舊重設成地圖入口', STAGE, '      if (flew) return;\n', '', 'restores'],
+  ['霧不跟高度', HUNT, '    const [x, y, h] = out.view.eye; fogUp(Math.max(0, h - safe(() => Altitude.getCellHeight(x, y), 0)));\n', '', 'restores'],
+  ['結束不還原霧', HUNT, 'fadeBack(); fogDown();', 'fadeBack();', 'restores'],
   ['回到角色不放開沉浸鈕', FS, 'if (event.detail?.auto && directed) direct(); else paint();', 'paint();', 'restores'],
   ['不能探索也開空拍機', HUNT, 'if (on && exploring() && droneStart(tick)) return;', 'if (on && droneStart(tick)) return;', 'entry'],
   ['飛行中被收回探索不結束', HUNT, '    if (!exploring()) { droneEnd(true); return false; }\n', '', 'entry'],
