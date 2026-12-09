@@ -165,7 +165,14 @@ test('non-farm navigation and unknown phases cannot light an AFK status', async 
   }
 });
 
-test('M1 hub navigation keeps 補給中 across lean/full polls and every interest', { todo: 'PRODUCT BUG (I-30, G8L-211 PR 095a75d56): afkStatusLabel whitelists AUTO_FARM/IDLE/supply phases, so a running M1 supply leg in NAVIGATING shows 待機中 instead of 補給中 (G8L-274 contract). Assertions unchanged; remove todo when fixed.' }, async () => {
+test('ordinary NAVIGATING without a supply phase stays 待機中 even with a leftover supply stage', () => {
+  for (const supplyPhase of [undefined, null, 'IDLE']) {
+    assert.equal(label({ running: true, derived: { runtimePhase: 'NAVIGATING', supplyPhase,
+      supplyCycle: { stage: 'buyAuto' } } }), '待機中', String(supplyPhase));
+  }
+});
+
+test('M1 hub navigation keeps 補給中 across lean/full polls and every interest', async () => {
   const live = createLiveStatusView({ resident: true, ageMs: 0, runtimePhase: 'NAVIGATING',
     agentMode: 'AUTO_FARM', targetRules: { _pendingFarmSwitch: {
       internal: true, kind: 'farm', stage: 'SAVED_TOWN_TRAVEL' } } });
@@ -179,7 +186,7 @@ test('M1 hub navigation keeps 補給中 across lean/full polls and every interes
   }
 });
 
-test('full M1 supply trip, including Rainbow Bridge idle-parent supply, keeps 補給中 then clears', { todo: 'PRODUCT BUG (I-30, G8L-211 PR 095a75d56): afkStatusLabel whitelists AUTO_FARM/IDLE/supply phases, so a running M1 supply leg in NAVIGATING shows 待機中 instead of 補給中 (G8L-274 contract). Assertions unchanged; remove todo when fixed.' }, async () => {
+test('full M1 supply trip, including Rainbow Bridge idle-parent supply, keeps 補給中 then clears', async () => {
   const trip = [
     ['IDLE', 'ACCEPTED'], ['NAVIGATING', 'HUB_TRAVEL'],
     ['IDLE', 'STORING'], ['IDLE', 'STORED'],

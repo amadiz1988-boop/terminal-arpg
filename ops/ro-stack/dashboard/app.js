@@ -6617,7 +6617,8 @@ function afkStatusLabel(state, activeTask = false) {
     supplyActive =
       (supplyPhase && supplyPhase !== 'IDLE') ||
       afkStatusSupplyPhases.includes(phase);
-  if (!['AUTO_FARM', 'IDLE', ...afkStatusSupplyPhases].includes(phase) || /DEATH|STUCK|RESPAWNING|DEAD/.test(supplyPhase ?? '')) return '待機中';
+  // G8L-274: an M1 supply leg travels in NAVIGATING with supplyPhase set; it is 補給中, not 待機中.
+  if ((!['AUTO_FARM', 'IDLE', ...afkStatusSupplyPhases].includes(phase) && !(phase === 'NAVIGATING' && supplyActive)) || /DEATH|STUCK|RESPAWNING|DEAD/.test(supplyPhase ?? '')) return '待機中';
   if (supplyActive) return '補給中';
   if (phase === 'AUTO_FARM') return '掛機中';
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
