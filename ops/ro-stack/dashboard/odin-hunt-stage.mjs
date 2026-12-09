@@ -123,7 +123,7 @@ export function installHunt({ director, panel, exploring = () => false }) {
     if (!drone.on()) return;
     drone.stop(); wanted = false; landed = auto; fadeBack(); fogDown();
     if (note) { note.hidden = true; clearTimeout(noteTimer); }
-    if (before) { Camera.angle.set?.(before.angle) ?? Object.assign(Camera.angle, before.angle); Camera.angleFinal.set?.(before.angleFinal) ?? Object.assign(Camera.angleFinal, before.angleFinal); Camera.zoom = before.zoom; Camera.zoomFinal = before.zoomFinal; project(before.fov); before = null; }
+    if (before) { Camera.angle.set(before.angle); Camera.angleFinal.set(before.angleFinal); Camera.zoom = before.zoom; Camera.zoomFinal = before.zoomFinal; project(before.fov); before = null; }
     if (Session.Entity) Camera.setTarget(Session.Entity);
     emit(false, auto);
   }
