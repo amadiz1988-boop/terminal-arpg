@@ -1,7 +1,7 @@
 // G8L-211 R1c-2（使用者 12/06）：記住開眼的人，角色地圖一知道就讓 Legacy 先建（舞台 prime，與彩虹橋過場同一條路），
-// logo 撐到地圖建好（上限 15 秒，逾時照舊進畫面）；沒記住開眼的人行為不變（logo 上限仍是 6 秒）。
-// 1. opening-preload.mjs hold：建圖中 progress().done＝false 並帶 cap 15000；沒在建圖時回原本的 state（同一個物件）。
-// 2. idle-splash.js（真 Chromium、Playwright 手動時鐘）：照 progress().cap 撐；沒有 cap 照舊 6 秒。
+// logo 撐到地圖建好。web-perf-bisect r2（使用者 12/09）：logo 沒有時間上限，等預載與建圖完成；整體 20 秒沒進度才放行。
+// 1. opening-preload.mjs hold：建圖中 progress().done＝false；沒在建圖時回原本的 state（同一個物件）。
+// 2. idle-splash.js（真 Chromium、Playwright 手動時鐘）：等到完成；預載位元組、頁面資源載完、文件還在讀都算進度，20 秒都沒有才收。
 // 3. app.js primeOdinMapEarly（真函式片段在 vm）：叫舞台 prime；舞台還在載或地圖還在建＝撐；建好、舞台失敗、地圖不在樹裡＝不撐。
 // 變異在記憶體內改原始碼，不寫檔進產品目錄。
 import assert from 'node:assert/strict';
@@ -19,30 +19,29 @@ const red = name => error => { console.log(`mutant ${name} red: ${String(error.m
 // ── 1. opening-preload hold ────────────────────────────────────────────────
 const preloadModule = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 async function preloadHold(source = read('opening-preload.mjs')) {
-  const { createOpeningPreload, HOLD_CAP_MS } = await preloadModule(source);
-  assert.equal(HOLD_CAP_MS, 15000, 'logo 最多撐 15 秒');
+  const { createOpeningPreload } = await preloadModule(source);
   const preload = createOpeningPreload({ saveData: () => false, list: async () => [], loaded: () => Promise.resolve(), idle: fn => fn() });
   preload.map('prontera', true); // 下載先跑完（清單空）：只剩建圖
   for (let i = 0; i < 50 && !preload.progress().done; i++) await new Promise(resolve => setImmediate(resolve));
   const plain = preload.progress();
-  assert.equal(plain.done, true, '下載跑完'); assert.equal(plain.cap, undefined, '沒在建圖：沒有 cap（logo 照舊 6 秒）');
+  assert.equal(plain.done, true, '下載跑完'); assert.equal(plain.cap, undefined, '沒有時間上限欄位');
   let building = true;
   preload.hold(() => building);
   assert.equal(preload.progress().done, false, '建圖中：不算完成');
-  assert.equal(preload.progress().cap, 15000, '建圖中：帶 cap');
+  assert.equal(preload.progress().cap, undefined, '建圖中：也沒有時間上限');
   building = false;
   assert.equal(preload.progress(), plain, '建好了：回原本的 state（下載進度照舊）');
   const saving = createOpeningPreload({ saveData: () => true });
   saving.hold(() => true);
   assert.equal(saving.progress(), null, '省流量模式：沒有預載、也不撐');
 }
-void test('opening-preload：建圖中 logo 不算完成、帶 15 秒上限；建好回原狀', () => preloadHold());
+void test('opening-preload：建圖中 logo 不算完成、沒有時間上限；建好回原狀', () => preloadHold());
 
-// ── 2. idle-splash 照 cap 撐 ────────────────────────────────────────────────
+// ── 2. idle-splash 等完成、停滯才收 ────────────────────────────────────────────────
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
-// script：每一步 [毫秒, 這時 progress() 回什麼]；回傳 logo 開始淡出（sp-out）的時間。
+// script：每一步 [毫秒, 這時 progress() 回什麼, 這時在頁面上做的事（可省）]；回傳 logo 開始淡出（sp-out）的時間。
 async function splashOut(steps, splashSource = read('idle-splash.js')) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
@@ -51,7 +50,7 @@ async function splashOut(steps, splashSource = read('idle-splash.js')) {
       const path = new URL(route.request().url()).pathname;
       if (path === '/idle-splash.js') return route.fulfill({ contentType: 'text/javascript', body: splashSource });
       if (path === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><meta charset="utf-8"></head><body>
-<script>window.pv = ${JSON.stringify(steps[0][1])}; window.roOpeningPreload = { progress: () => window.pv };</script>
+<script>window.pv = ${JSON.stringify(steps[0][1])}; window.roOpeningPreload = { progress: () => window.pv }; ${steps[0][2] ?? ''}</script>
 <script src="/idle-splash.js"></script></body></html>` });
       return route.fulfill({ status: 404, body: '' });
     });
@@ -60,22 +59,28 @@ async function splashOut(steps, splashSource = read('idle-splash.js')) {
     assert.equal(await page.evaluate(() => document.getElementById('splash') !== null), true, 'logo 出現');
     const out = () => page.evaluate(() => document.getElementById('splash')?.classList.contains('sp-out') === true);
     let at = 0;
-    for (const [ms, pv] of steps.slice(1)) {
+    for (const [ms, pv, act] of steps.slice(1)) {
       while (at < ms) { await page.clock.runFor(100); at += 100; if (await out()) return at; }
-      await page.evaluate(value => { window.pv = value; }, pv);
+      await page.evaluate(([value, code]) => { window.pv = value; return new Function(code ?? '')(); }, [pv, act]);
     }
-    while (at < 30000) { await page.clock.runFor(100); at += 100; if (await out()) return at; }
+    while (at < 60000) { await page.clock.runFor(100); at += 100; if (await out()) return at; }
     return Infinity;
   } finally { await context.close(); }
 }
 const near = (actual, expected, note) => assert.ok(Math.abs(actual - expected) <= 300, `${note}: ${actual} ms（應約 ${expected} ms）`);
+const WAIT = { loaded: 1, total: 9, sized: true, done: false }, MOVED = { ...WAIT, loaded: 2 };
 const SPLASH = {
-  // 記住開眼：地圖一直沒建好 → 15 秒照常淡出（不卡死）
-  heldCap: async source => near(await splashOut([[0, { sized: true, done: false, cap: 15000 }]], source), 15000, '建圖逾時：15 秒收'),
-  // 記住開眼：8 秒建好 → 那時就收
-  heldBuilt: async source => near(await splashOut([[0, { sized: true, done: false, cap: 15000 }], [8000, { sized: true, done: true }]], source), 8000, '8 秒建好：就收'),
-  // 沒記住開眼：下載沒完照舊 6 秒收
-  closedEye: async source => near(await splashOut([[0, { sized: true, done: false }]], source), 6000, '眼關：照舊 6 秒'),
+  // 一直沒進度（斷線、建圖卡住）→ 20 秒淡出（不卡死）
+  stalled: async source => near(await splashOut([[0, WAIT]], source), 20000, '20 秒沒進度：收'),
+  // 8 秒建好 → 那時就收
+  heldBuilt: async source => near(await splashOut([[0, WAIT], [8000, { ...WAIT, done: true }]], source), 8000, '8 秒建好：就收'),
+  // 慢但在動：15 秒時位元組又動 → 從那裡再算 20 秒（不是舊的 6／15 秒上限）
+  bytesMove: async source => near(await splashOut([[0, WAIT], [15000, MOVED]], source), 35000, '15 秒動過：35 秒才收'),
+  // 位元組沒動、但頁面有資源載完（Legacy 自己的檔）→ 也算進度
+  resourceMoves: async source => near(await splashOut([[0, WAIT], [15000, WAIT, "return fetch('/legacy-file')"]], source), 35000, '15 秒有資源載完：35 秒才收'),
+  // 文件還在讀（window load 之前）→ 也算進度
+  docLoading: async source => near(await splashOut([[0, WAIT, "window.docState = 'loading'; Object.defineProperty(document, 'readyState', { configurable: true, get: () => window.docState });"],
+    [15000, WAIT, "window.docState = 'complete'"]], source), 35000, '文件讀到 15 秒：35 秒才收'),
 };
 for (const [name, run] of Object.entries(SPLASH)) void test(`idle-splash ${name}`, { timeout: 120000 }, () => run());
 
@@ -121,15 +126,20 @@ void test('app.js enter()：記住開眼、或角色在世界樹（非省流量�
 void test('變異必須紅', { timeout: 600000 }, async () => {
   const preload = read('opening-preload.mjs');
   for (const [name, from, to] of [
-    ['capChanged', 'export const HOLD_CAP_MS = 15_000;', 'export const HOLD_CAP_MS = 6_000;'],
-    ['holdIgnored', '    progress: () => (saveData() ? null : held() ? { ...state, done: false, cap: HOLD_CAP_MS } : state),', '    progress: () => (saveData() ? null : state),'],
-    ['holdStillDone', '{ ...state, done: false, cap: HOLD_CAP_MS }', '{ ...state, cap: HOLD_CAP_MS }'],
-    ['holdNoCap', '{ ...state, done: false, cap: HOLD_CAP_MS }', '{ ...state, done: false }'],
+    ['holdIgnored', '    progress: () => (saveData() ? null : held() ? { ...state, done: false } : state),', '    progress: () => (saveData() ? null : state),'],
+    ['holdStillDone', '{ ...state, done: false }', '{ ...state }'],
+    ['holdCapBack', '{ ...state, done: false }', '{ ...state, done: false, cap: 15000 }'],
     ['holdNotStored', '    hold(fn) { held = fn; },', '    hold(fn) {},'],
   ]) await assert.rejects(() => preloadHold(swapText(preload, from, to)), red(name));
   const splash = read('idle-splash.js');
-  await assert.rejects(() => SPLASH.heldCap(swapText(splash, 'if(t>=(busy?(pv.cap||CAP):MAX)', 'if(t>=(busy?CAP:MAX)')), red('splashIgnoresCap'));
-  await assert.rejects(() => SPLASH.closedEye(swapText(splash, 'if(t>=(busy?(pv.cap||CAP):MAX)', 'if(t>=(busy?15000:MAX)')), red('splashClosedEyeLonger'));
+  for (const [name, run, from, to] of [
+    ['oldCap6s', 'bytesMove', 'if(busy?n-beat>=STALL:', 'if(busy?t>=6000:'], ['oldCap15s', 'bytesMove', 'if(busy?n-beat>=STALL:', 'if(busy?t>=15000:'],
+    ['neverLetGo', 'stalled', 'if(busy?n-beat>=STALL:', 'if(busy?false:'], ['stallShort', 'stalled', 'STALL=20000,', 'STALL=10000,'],
+    ['bytesNotProgress', 'bytesMove', 'if(s!==sig||d.readyState!=="complete")', 'if(d.readyState!=="complete")'],
+    ['resourceNotProgress', 'resourceMoves', 'po=new PerformanceObserver(function(){beat=performance.now()});', 'po=new PerformanceObserver(function(){});'],
+    ['loadingNotProgress', 'docLoading', 'if(s!==sig||d.readyState!=="complete")', 'if(s!==sig)'],
+    ['doneWaitsStall', 'heldBuilt', 'if(busy?n-beat>=STALL:', 'if(busy||n-beat<STALL?n-beat>=STALL:'],
+  ]) await assert.rejects(() => SPLASH[run](swapText(splash, from, to)), red(name));
   const app = read('app.js'), HOLD = "  globalThis.roOpeningPreload?.hold?.(() => odinRblLoad !== null && (odinRblStage === null || odinRblStage.mapState?.(map) === 'loading'));";
   for (const [name, to] of Object.entries({
     notPrimed: swapText(app, '  void loadOdinRblStage().then(stage => stage?.prime?.(map));\n', '  void loadOdinRblStage();\n'),

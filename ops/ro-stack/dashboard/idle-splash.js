@@ -6,7 +6,8 @@
 //   素材由 scripts/gen-idle-splash-logo.py 產生（app-icon/idle-splash.webp）。
 //   G8L-211 odin-smooth（使用者 12/05）：底座彩條同時是「開場預載」（opening-preload.mjs：大廳第一位女神＋自己角色的地圖）的讀條，照 g8land-hub
 //   public/splash.js:43-44、:61-67（第 j 格等進度 ≥ j/57 才落下），進度是實際下載位元組；彩條下方多一個百分比（Hub 沒有）。沒有預載（省流量模式、
-//   沒東西要載、模組沒載到）時彩條照原動畫、不顯示百分比。下載沒完 logo 留著等，最多到 CAP；到了照常淡出，剩下的在背景繼續抓。
+//   沒東西要載、模組沒載到）時彩條照原動畫、不顯示百分比。下載沒完 logo 停在最後畫面等到全部下載完（web-perf-bisect r2，使用者 12/09：沒有時間上限）；
+//   退路：單檔失敗預載自己跳過；整體 STALL 毫秒完全沒進度（預載位元組、頁面任何一個資源載完、文件還在讀都算進度）才放行。
 (function(){var d=document,R=d.documentElement;if(navigator.webdriver&&!/[?&]splash=1(&|$)/.test(location.search))return;try{if(sessionStorage.getItem("idleSplash"))return;sessionStorage.setItem("idleSplash","1")}catch{return}
 var calm=matchMedia("(prefers-reduced-motion:reduce)").matches,el=d.createElement("div"),L="/app-icon/idle-splash.webp?v=1";el.id="splash";el.setAttribute("aria-hidden","true");
 el.innerHTML='<div class="sp-bg"></div><canvas></canvas><div class="sp-box"><img class="sp-band" src="'+L+'" alt=""><img class="sp-idle" src="'+L+'" alt=""><div class="sp-shine"></div><img class="sp-full" src="'+L+'" alt=""></div>';d.body.appendChild(el);
@@ -77,6 +78,11 @@ if(m[1]!==bgUrl){bgUrl=m[1];bgImg=new Image();bgImg.src=bgUrl}return bgImg.compl
 var gm=d.getElementById("game");return !!gm&&!gm.classList.contains("hidden")}
 function out(){if(done)return;done=true;hush();if(full)el.classList.add("s4");box.style.opacity="0";
 el.classList.add("sp-out");setTimeout(function(){el.remove()},calm?260:560)}
-/* 預載還在跑就等它（彩條停在目前進度），最多到 CAP；沒有預載時和原本一樣（MIN 之後主畫面好了就收、MAX 一定收） */
-var MIN=calm?500:SE1+700,MAX=4200,CAP=6000,iv=setInterval(function(){var t=performance.now()-t0,pv=pre(),busy=!!pv&&!pv.done;if(t>=(busy?(pv.cap||CAP):MAX)||(t>=MIN&&ready()&&!busy&&full)){clearInterval(iv);out()}},60);
+/* 預載還在跑就等它（彩條停在目前進度），沒有時間上限；STALL 毫秒整體沒進度才放行。沒有預載時和原本一樣（MIN 之後主畫面好了就收、MAX 一定收）。
+   STALL＝20 秒：預載的位元組逐塊計，只有「Legacy 自己一支檔案下載中、其他什麼都沒載完」或建圖（hold）時看不到進度；
+   最大一支地圖檔（世界樹 yggdrasil01.gnd 3.4 MB）在約 1.4 Mbps 的手機網路要 20 秒，短於這個會把慢但在動的線路當斷線 */
+var MIN=calm?500:SE1+700,MAX=4200,STALL=20000,beat=t0,sig="",po=null;
+try{po=new PerformanceObserver(function(){beat=performance.now()});po.observe({type:"resource"})}catch{}
+var iv=setInterval(function(){var n=performance.now(),t=n-t0,pv=pre(),busy=!!pv&&!pv.done,s=pv?pv.loaded+"/"+pv.total+"/"+pv.sized:"";if(s!==sig||d.readyState!=="complete"){sig=s;beat=n}
+if(busy?n-beat>=STALL:(t>=MAX||(t>=MIN&&ready()&&full))){clearInterval(iv);try{po&&po.disconnect()}catch{}out()}},60);
 })()
