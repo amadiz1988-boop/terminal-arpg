@@ -181,7 +181,7 @@ async function visibleParts(cases) {
       gl.transformFeedbackVaryings(p, ['gl_Position'], gl.INTERLEAVED_ATTRIBS); gl.linkProgram(p); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
       const U = n => gl.getUniformLocation(p, n);
       return cases.map(c => {
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array([0, c.roof ?? 0]));
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array([c.roof ?? 0, c.roof ?? 0])); // (面高度, 屋頂旗標)：屋頂＝1 格高
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([c.noise]));
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -189,12 +189,12 @@ async function visibleParts(cases) {
         gl.uniform4f(U('uC'), 0, 0, 1, 60); gl.uniform2f(U('uV'), 256, 256); gl.uniform4f(U('uTier'), ...(c.tier ?? [0.6, 1, 1]), 0); gl.uniform2i(U('uGrid'), 1, 1); gl.uniform1f(U('uWet'), c.wet);
         gl.uniform1i(U('uSurf'), 0); gl.uniform1i(U('uNoise'), 1);
         const n = c.drops * 30, buf = gl.createBuffer(); gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, buf); gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, n * 16, gl.STREAM_READ);
-        const out = [0, 0, 0, 0, 0];
+        const out = [0, 0, 0, 0, 0, -Infinity]; // 每塊沒藏起來的頂點數；[5]＝水珠頂點最大的 y（單位矩陣下 y＝−高度，見 clipOf）
         for (const t of c.times) {
           gl.uniform4f(U('uT'), t, 0, 0, 1);
           gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buf); gl.enable(gl.RASTERIZER_DISCARD); gl.beginTransformFeedback(gl.TRIANGLES); gl.drawArrays(gl.TRIANGLES, 0, n); gl.endTransformFeedback(); gl.disable(gl.RASTERIZER_DISCARD);
           const v = new Float32Array(n * 4); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null); gl.bindBuffer(gl.COPY_READ_BUFFER, buf); gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, v);
-          for (let i = 0; i < n; i++) if (!(v[i * 4] === 2 && v[i * 4 + 1] === 2 && v[i * 4 + 2] === 2)) out[Math.floor((i % 30) / 6)]++;
+          for (let i = 0; i < n; i++) if (!(v[i * 4] === 2 && v[i * 4 + 1] === 2 && v[i * 4 + 2] === 2)) { const k = Math.floor((i % 30) / 6); out[k]++; if (k >= 3) out[5] = Math.max(out[5], v[i * 4 + 1]); }
         }
         return out;
       });
@@ -212,6 +212,8 @@ void test('odin-gfx-rain 著色器: 水窪（地面濕＋雜訊圖水窪）裡�
   assert.ok(pud[2] > 0 && pud[1] > 0, `second ring in puddles ${pud}`);
   for (const [name, v] of [['dry ground', dryV], ['roof', roofV], ['L3', l3], ['ground not wet', notWet]]) assert.ok(v[2] === 0 && v[1] > 0, `${name}: one ring only ${v}`);
   assert.ok(pud[3] > 0 && l3[3] === 0 && l3[4] === 0, `droplets on at L0, off at L3 ${pud} / ${l3}`);
+  // 水珠落回來就消失，不會掉進地面／屋頂下（頂點只多半個水珠寬 ≤0.02）
+  assert.ok(pud[5] <= 0.02 && roofV[3] > 0 && roofV[5] <= -1 + 0.02, `droplets stay above the surface: ground ${pud[5]}, roof ${roofV[5]}`);
 });
 
 void test('odin-gfx-rain 著色器: 降級——沒有彈起水珠、遠層不出環時落地水花少一截；水窪雙環關掉（L3）時水窪不再變大', { timeout: 120000 }, async () => {
