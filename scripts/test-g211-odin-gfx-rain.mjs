@@ -330,7 +330,7 @@ void test('odin-gfx-thunder: 閃光照原廠 :858-903——單閃 40 ms 亮到 0
   const double = [[0, 0.45], [40, 0.225], [80, 0], [159, 0], [160, 0], [180, 0.3], [200, 0.6], [375, 0.3], [549.9, 0.6 * (1 - 349.9 / 350)], [550, null]];
   for (const [e, a] of double) { const v = flashAlpha(e, true); assert.ok(a === null ? v === null : Math.abs(v - a) < 1e-9, `double ${e}: ${v}`); }
   for (const e of [-1, undefined, null, Number.NaN, '', 'toString', '__proto__', 'constructor']) assert.equal(flashAlpha(e, false), e === null || e === '' ? 0 : null, `elapsed ${String(e)}`);
-  const bolt = [[0, 1], [60, 1], [100, 0.5], [139, 1 / 80], [140, 0], [500, 0], [-1, 0], [undefined, 0], [Number.NaN, 0]];
+  const bolt = [[0, 1], [60, 1], [100, 0.5], [139, 1 / 80], [140, 0], [200, 0], [279, 0], [500, 0], [-1, 0], [undefined, 0], [Number.NaN, 0]];
   for (const [e, a] of bolt) assert.ok(Math.abs(boltAlpha(e) - a) < 1e-9, `bolt ${e}: ${boltAlpha(e)}`);
   assert.deepEqual([...THUNDER.interval, ...THUNDER.dist, THUNDER.double, THUNDER.fadeIn, THUNDER.fadeOut, THUNDER.peak, THUNDER.effectId, THUNDER.effectMs, THUNDER.bolt.lift], [6000, 25000, 15, 55, 0.4, 40, 350, 0.6, 30, 60, 8]);
   assert.deepEqual(THUNDER.bolt.size.map(x => +x.toFixed(4)), [0.5143, 1.0286], 'SpriteRenderer size 18×36 / 175 × xSize 5');
@@ -350,7 +350,13 @@ void test('odin-gfx-thunder 排程: 下雨就打——開雨 6～25 秒後第一
   assert.equal(c.update(t, false), null); assert.equal(c.current(), null, 'rain stopped: flash cleared');
   let again = null; for (let u = t; !again; u += 16) again = c.update(u, true) && u; assert.ok(again - t >= 6000, `rain again: waits ${again - t} ms`);
   const d = createThunderClock(lcg(3)); d.update(0, true); d.force(100); assert.ok(d.update(100, true), 'forced'); assert.equal(d.update(116, true), null, 'no second strike while flashing'); d.force(120); assert.equal(d.update(130, true), null, 'forced during a flash: waits for it to end (Legacy !isFlashing, :832)'); assert.ok(d.update(700, true), 'then strikes');
-  const off = createThunderClock(lcg(5)); for (let u = 0; u < 60e3; u += 16) assert.equal(off.update(u, false), null, 'no rain: no thunder');
+  let draws = 0; const counted = lcg(5), off = createThunderClock(() => (draws++, counted()));
+  for (let u = 0; u < 60e3; u += 16) assert.equal(off.update(u, false), null, 'no rain: no thunder');
+  assert.equal(draws, 0, 'no rain: no work at all (no random draws)');
+  const e = createThunderClock(lcg(13)); e.update(0, true); e.force(10); assert.ok(e.update(10, true)); assert.ok(e.current(), 'flashing');
+  assert.equal(e.update(26, false), null); assert.equal(e.current(), null, 'rain stops mid-flash: flash gone');
+  for (let u = 26; u < 120e3; u += 16) e.update(u, false);
+  let back = null; for (let u = 120e3; !back; u += 16) back = e.update(u, true) && u; assert.ok(back - 120e3 >= 6000, `after a long dry spell it waits 6～25 s again: ${back - 120e3}`);
 });
 
 function thunderRig({ tier = 0, hero = [100, 100, 0] } = {}) {
