@@ -4,8 +4,7 @@
 //   render() 每幀讀 this.alphaMax（:674）、this.poszEnd（:642-662）、this.posxEnd、this.red/green/blue（:690-693）畫出來。原廠沒有天氣對煙的影響。
 // 做法（原廠檔不改、外包層）：包 ThreeDEffect.prototype.render，只對煙囪煙那個精靈名的實例，在呼叫原廠 render 前暫時乘上倍率、畫完還原（實例上的值不留改動，
 //   雨停倍率回 1 就完全是原廠樣子）。倍率跟著畫出來的雨量（odin-gfx-rain rampRain 漸變），雨停照雨量漸變回來。
-const lerpTable = (pts, x) => {
-  if (!(x > pts[0][0])) return pts[0][1];
+const lerpTable = (pts, x) => { // x > 0.01（smokeLook 已擋）
   for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (x - a) / (b - a); }
   return pts.at(-1)[1];
 };
@@ -17,10 +16,9 @@ export const SMOKE = Object.freeze({
   spread: 1.8, // 上升最低（0.4）時橫向 ×1.8，中間跟著上升比例線性
   night: 0.6,
 });
-// amount：這一刻畫出來的雨量；night：時段的夜（0～1）。回 null＝不用改（沒下雨）。
-export function smokeLook(amount, night = 0) {
-  const a = Number(amount) || 0;
-  if (!(a > 0.01)) return null;
+// a：這一刻畫出來的雨量；night：時段的夜（0～1）。回 null＝不用改（沒下雨）。
+export function smokeLook(a, night = 0) {
+  if (!(a > 0.01)) return null; // 沒下雨（含缺值、NaN）
   const rise = lerpTable(SMOKE.rise, a), wet = Math.min(1, a / 0.35);
   return { alpha: lerpTable(SMOKE.alpha, a), rise, spread: 1 + (SMOKE.spread - 1) * (1 - rise) / 0.6, bright: 1 - SMOKE.night * Math.max(0, Math.min(1, Number(night) || 0)) * wet };
 }

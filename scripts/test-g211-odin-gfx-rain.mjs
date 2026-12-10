@@ -4,6 +4,7 @@
 //   讀回像素驗「屋頂下（高度 0～2.5）沒有任何雨絲、水花」「屋頂上有水花」「地面上有雨絲和水花」。
 // - 雨聲：假 AudioContext 驗照原廠 initRainSound 的圖（:507-588）、音量跟雨量、關音效／雨停就關掉。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PUDDLE_GLSL, PUDDLE_LEVEL, PUDDLE_UV, RAIN, RAIN_FS, RAIN_TIERS, RAIN_VS, buildSurface, drizzleLite, gustBurst, heavyRain, puddleMask, rainAlpha, rainDrops, rainTier, rampRain, ringScale, surfaceSteps, installRain } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import { SWELL, WEATHER, WEATHER_WEIGHTS, boundary, environment, pool, rainSwell, segmentAt, weatherAt, weatherOfSegment, wetOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
@@ -502,7 +503,7 @@ void test('odin-gfx-sky R4: 地面濕依雨量（毛毛雨六成）；水窪水�
   const rowsWet = [[0, 0], [0.35, 0.35 / 0.6], [0.6, 1], [1, 1], [1.6, 1]];
   for (const [r, w] of rowsWet) assert.ok(Math.abs(wetOf(r) - w) < 1e-9, `wetOf(${r})`);
   const rowsPool = [ // [雨量, 經過 ms, 水位]（PUDDLE：none 0.5、full 1、fillMs 8 分；smooth01）
-    [0.35, 60 * 60e3, 0], [0.5, 60 * 60e3, 0], [0.75, Infinity, 0.5], [1, 0, 0], [1, -5, 0], [1, 4 * 60e3, 0.5], [1, 8 * 60e3, 1], [1.6, 2.5 * 60e3, 0.5], [1.6, 5 * 60e3, 1],
+    [0.35, 60 * 60e3, 0], [0.5, 60 * 60e3, 0], [0.75, Infinity, 0.5], [1, 0, 0], [1, -5, 0], [1, 4 * 60e3, 0.5], [1, 8 * 60e3, 1], [1.6, 2.5 * 60e3, 0.5], [1.6, 5 * 60e3, 1], [1, 2 * 60e3, 0.15625], [1, 6 * 60e3, 0.84375], // 平滑：1/4 處 0.25²×2.5
     [undefined, 1e9, 0], [Number.NaN, 1e9, 0], [1, Number.NaN, 0],
   ];
   for (const [r, e, p] of rowsPool) assert.ok(Math.abs(pool(r, e) - p) < 1e-9, `pool(${r}, ${e}) = ${pool(r, e)}`);
@@ -558,7 +559,7 @@ void test('odin-gfx-rain R4: 毛毛雨程度（0.35 以下全套、0.8 以上不
 });
 
 void test('odin-gfx-rain R4: 水窪遮罩——水位 0 沒有；水位漲，淹過的地面起伏越多（從零星小點長成約 17%）；JS 和 GLSL 同一個式子', () => {
-  const rows = [[1, 0, 0], [1, -1, 0], [1, Number.NaN, 0], [1, undefined, 0], [1, 1, 1], [0.68, 1, 0], [0.71, 1, 1], [0.695, 1, 0.5], [1, 0.1, 0.4 * 1], [0.5, 1, 0]];
+  const rows = [[1, 0, 0], [1, -1, 0], [1, Number.NaN, 0], [1, undefined, 0], [1, 1, 1], [0.68, 1, 0], [0.71, 1, 1], [0.695, 1, 0.5], [1, 0.1, 0.4 * 1], [0.5, 1, 0], [0.7, 2, puddleMask(0.7, 1)], [0.7, 2, 20 / 27]]; // 水位 >1 當 1（0.7 在 0.68～0.71 的 2/3：smoothstep 20/27）
   for (const [n, p, v] of rows) assert.ok(Math.abs(puddleMask(n, p) - v) < 1e-9, `mask(${n}, ${p}) = ${puddleMask(n, p)}`);
   const T = puddleTable(), area = p => { let s = 0; for (const v of T) s += puddleMask(v / 255, p); return s / T.length; };
   const A = [0.02, 0.1, 0.25, 0.5, 0.75, 1].map(area);
@@ -577,6 +578,9 @@ void test('odin-gfx-rain R4 著色器: 毛毛雨（uLite 1）小環約少一半�
   assert.ok(full[3] > 0 && lite[3] === 0 && lite[4] === 0, `no droplets in drizzle ${lite}`);
   assert.ok(low[2] === 0 && lowHigh[2] > 0, `water level 0.2: only the high bumps are puddles ${low} / ${lowHigh}`);
   const [streakFull, streakLite] = await renderRain([{ drops: 1600, times }, { drops: 1600, times, lite: 1 }]);
+  // 俯視時雨絲朝下＝看成點，長度看不出來；強風把雨絲吹斜，長短才量得到（實測 ×0.69；只變細 ×0.83、只變短 ×0.80）
+  const [windFull, windLite] = await renderRain([{ drops: 1600, times, wind: 40 }, { drops: 1600, times, wind: 40, lite: 1 }]);
+  assert.ok(windLite.air < windFull.air * 0.75, `slanted by wind: drizzle streaks both thinner and shorter ${windFull.air} → ${windLite.air}`);
   assert.ok(streakLite.air < streakFull.air * 0.75, `drizzle streaks thinner (×0.75) and shorter (×0.6): area well under ×0.75 ${streakFull.air} → ${streakLite.air}`);
 });
 
@@ -632,8 +636,9 @@ void test('odin-gfx-smoke R4 對照 Legacy 真類別: 煙囪煙（EffectTable 44
     for (let i = 0; i < 3; i++) {
       const ours = rows[2 * i], leg = rows[2 * i + 1];
       assert.ok(Math.abs(ours.a - base[i].a * 0.15) < 1e-6, `alpha ×0.15 ${ours.a} vs ${base[i].a}`);
-      assert.ok(Math.abs(ours.z - base[i].z * 0.4) < 1e-6, `rise ×0.4 ${ours.z} vs ${base[i].z}`);
-      assert.ok(Math.abs((ours.x - 10) - (base[i].x - 10) * 1.8) < 1e-6, `sideways ×1.8 ${ours.x} vs ${base[i].x}`);
+      assert.ok(Math.abs(ours.z - base[i].z * 0.4) < 1e-5, // SpriteRenderer.position 是 Float32（10 附近 1 ulp ≈ 1e-6，乘倍率後會放大）
+         `rise ×0.4 ${ours.z} vs ${base[i].z}`);
+      assert.ok(Math.abs((ours.x - 10) - (base[i].x - 10) * 1.8) < 1e-5, `sideways ×1.8 ${ours.x} vs ${base[i].x}`);
       assert.ok(Math.abs(ours.r - 0.4) < 1e-6, `rainy night: darker ${ours.r}`);
       assert.deepEqual(leg, base[i], 'other effects untouched');
     }
@@ -646,4 +651,8 @@ void test('odin-gfx-smoke R4 對照 Legacy 真類別: 煙囪煙（EffectTable 44
   } finally { restore(); /* 包一層留在這支測試的 Legacy 類別上（本檔之後的測試不再用它） */ }
   assert.deepEqual(installSmoke({ ThreeDEffect: null, sprite: 'x', look: () => null }).diagnostics(), { on: false, drawn: 0 }, 'no Legacy class: nothing installed');
   assert.deepEqual(installSmoke({ ThreeDEffect: { prototype: { render() {} } }, sprite: '', look: () => null }).diagnostics(), { on: false, drawn: 0 }, 'no sprite name: nothing installed');
+  // 接線（odin-gfx-stage.mjs 要瀏覽器載 Legacy 全套，這裡查原文）：傳的是 EF_SMOKE（EffectConst.js:56＝44）那一列的精靈名
+  const dir = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+  assert.match(readFileSync(new URL('vendor/rbl/DB/Effects/EffectConst.js', dir), 'utf8'), /\bEF_SMOKE:\s*44,/);
+  assert.match(readFileSync(new URL('odin-gfx-stage.mjs', dir), 'utf8'), /smokeSprite: EffectTable\[44\]\?\.\[0\]\?\.spriteName,/);
 });

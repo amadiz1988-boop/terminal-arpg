@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GFX, LEVEL, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, LEVEL, puddleTable, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, rainSwell } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { RAIN, RAIN_FS, rainDrops } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
@@ -144,16 +144,16 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
 
 // ---- 假 gl＋假 Legacy 物件 ----
 function fakeGl() {
-  const on = new Set(), calls = [], u1f = [], u3f = []; // u1f：R10 記 uniform1f（名稱、值），不混進 calls
+  const on = new Set(), calls = [], u1f = [], u3f = [], u4f = [], tex = []; // u1f：R10 記 uniform1f（名稱、值），不混進 calls；u4f、tex：雨 R4 記 uniform4f 與貼圖上傳
   const fns = {
     drawArrays: () => { calls.push(['draw']); }, enable: k => { on.add(k); calls.push(['enable', k]); }, disable: k => { on.delete(k); calls.push(['disable', k]); }, isEnabled: k => on.has(k),
-    getParameter: k => (calls.push(['getParameter', k]), k === 'FRAMEBUFFER_BINDING' ? { fb: 'canvas' } : k === 'VIEWPORT' ? [0, 0, 390, 844] : null), getUniformLocation: (p, n) => ({ n }), uniform1f: (l, v) => { u1f.push([l?.n, v]); }, uniform3f: (l, ...v) => { u3f.push([l?.n, v]); }, getAttribLocation: () => 0, createTexture: () => ({}), createFramebuffer: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}),
+    getParameter: k => (calls.push(['getParameter', k]), k === 'FRAMEBUFFER_BINDING' ? { fb: 'canvas' } : k === 'VIEWPORT' ? [0, 0, 390, 844] : null), getUniformLocation: (p, n) => ({ n }), uniform1f: (l, v) => { u1f.push([l?.n, v]); }, uniform3f: (l, ...v) => { u3f.push([l?.n, v]); }, uniform4f: (l, ...v) => { u4f.push([l?.n, v]); }, texImage2D: (...a) => { tex.push(a); }, getAttribLocation: () => 0, createTexture: () => ({}), createFramebuffer: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}),
   };
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k in fns ? fns[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {}) });
-  return { gl, on, calls, u1f, u3f };
+  return { gl, on, calls, u1f, u3f, u4f, tex };
 }
 function rig({ performanceMode = false, compileFails = false, io = {} } = {}) {
-  const { gl, on, calls, u1f, u3f } = fakeGl();
+  const { gl, on, calls, u1f, u3f, u4f, tex } = fakeGl();
   let t = 1000, mods = [];
   const sources = { groundVs, groundFs, modelsVs, modelsFs, spriteFs }; // R10：加 modelsVs（模型那支要兩個原文都對才注入）
   const WebGL = { createShaderProgram(g, vs, fs) { if (compileFails && fs.includes('uG211Grade')) throw new Error('compile'); /* 只有注入版有調色 */ return { vs, fs, uniform: {}, attribute: { aPosition: 0 } }; } };
@@ -166,7 +166,7 @@ function rig({ performanceMode = false, compileFails = false, io = {} } = {}) {
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }), ...io });
   const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs) };
   const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };
-  return { gl, on, calls, u1f, u3f, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
+  return { gl, on, calls, u1f, u3f, u4f, tex, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
 }
 
 void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，不會黑畫面）', () => {
@@ -694,11 +694,17 @@ void test('odin-gfx 雨 R4: 毛毛雨不打雷（中雨、暴雨照原廠打）�
     r.gfx.forceWeather('drizzle'); fx(); fx();
     assert.ok(Math.abs(r.gfx.diagnostics().rain.amount - 0.35 * sw) < 1e-3, `drizzle amount 0.35 × swell ${r.gfx.diagnostics().rain.amount}`);
     assert.equal(r.gfx.diagnostics().puddle, 0, 'drizzle: no puddles'); assert.ok(r.gfx.diagnostics().rain.lite > 0.9, 'drizzle look');
+    const u1 = n => r.u1f.filter(([k]) => k === n).at(-1)?.[1], pud = () => r.u4f.filter(([k]) => k === 'uG211Pud').at(-1)?.[1];
+    assert.ok(u1('uLite') > 0.9 && u1('uWet') === 0 && pud()[0] === 0, `drizzle: rain shader gets lite ${u1('uLite')} and water level ${u1('uWet')}; ground level ${pud()}`);
+    const rg = r.tex.find(a => a[2] === 'RG8'), T = puddleTable(); // 雜訊貼圖：R＝雲、G＝水窪起伏（雨和地面都讀 G）
+    assert.ok(rg && T.every((v, i) => rg.at(-1)[2 * i + 1] === v), 'noise texture G channel = puddleTable');
     r.gfx.forceThunder(); for (let i = 0; i < 30 * 60; i++) fx(); assert.equal(spam.length, 0, 'drizzle: no thunder even when forced, none in 30 s');
     r.gfx.forceWeather('rain'); r.gfx.forceThunder(); fx(); assert.equal(spam.length, 1, 'rain: thunder (Legacy schedule)');
     for (let i = 0; i < 26 * 60; i++) fx(); assert.ok(spam.length >= 2, 'rain keeps thundering');
     r.gfx.forceWeather('storm'); const n = spam.length; r.gfx.forceThunder(); fx(); assert.equal(spam.length, n + 1, 'storm: thunder');
     assert.equal(r.gfx.diagnostics().puddle, 1, 'forced storm: full puddles'); assert.equal(r.gfx.diagnostics().rain.lite, 0);
+    assert.ok(u1('uLite') === 0 && u1('uWet') === 1 && pud()[0] === 1, `storm: rain splashes and ground see full puddles ${u1('uLite')} ${u1('uWet')} ${pud()}`);
+    r.gfx.forceLevel(LEVEL.LEGACY); fx(); assert.equal(pud()[0], 0, 'level 4 (sky off): ground gets no puddles');
     const mv = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1]); r.u3f.length = 0;
     r.Ground.render(r.gl, mv, new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] });
     assert.deepEqual(r.u3f.filter(([k]) => k === 'uG211Eye').at(-1)[1], [-3, -4, -5], 'eye = −Rᵀt');
