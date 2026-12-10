@@ -71,7 +71,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   const pad = doc.createElement('div');
   pad.className = 'odin-drone-pad'; pad.hidden = true;
-  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i>${name === 'home' || name === 'gyro' ? `<span>${label}</span>` : ''}</button>`).join('');
+  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${name === 'sens' ? '' : svg(icon)}</i></button>`).join('');
   win.append(pad);
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape

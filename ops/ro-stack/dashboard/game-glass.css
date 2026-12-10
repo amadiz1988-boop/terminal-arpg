@@ -1080,7 +1080,7 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }
 .odin-explore-zone { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(var(--bottom-reserve, 0px) + 28px); width: 120px; height: 120px; border-radius: 50%;
   pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* 12/05 user (odin_joystick_c_floating_ghost_v2, fixed): a 1 px white ring and knob, nothing behind them; .6 at rest, 1 while held. */
-.odin-explore-stick { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; border: 1px solid rgb(255 255 255 / 38%); opacity: 0.6; transition: opacity 180ms ease; }
+.odin-explore-stick { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; border: 1px solid rgb(255 255 255 / 38%); background-color: color-mix(in srgb, var(--glass-icon-fill) 50%, transparent); opacity: 0.6; transition: opacity 180ms ease; }
 .odin-explore-stick.is-active { opacity: 1; transition: none; }
 .odin-explore-knob { position: absolute; left: 37px; top: 37px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%;
   border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 6%); transition: transform 180ms ease; }
