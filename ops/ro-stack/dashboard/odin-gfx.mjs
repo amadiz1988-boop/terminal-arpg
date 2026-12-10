@@ -176,12 +176,10 @@ export function cloudAt(table, x, z, offset, amount = GFX.cloud, scale = GFX.clo
   return 1 - amount * sampleRepeat(table, 256, x * scale + offset[0], z * scale + offset[1]);
 }
 const LUM = [0.2126, 0.7152, 0.0722], lum = c => c[0] * LUM[0] + c[1] * LUM[1] + c[2] * LUM[2];
-const NIGHT_WARMTH = [1.10, 1.14, 0.80];
-// Legacy 留藍、削紅綠；深夜補少量紅綠，不疊第二層藍光。正規化亮度，只保留色溫。
+// Legacy ScreenEffectManager.js:250-268 已決定深夜色；增強只保留晨昏色溫，不另為深夜加色。
 export function lightTemperature(rgb, night) {
   const level = lum(rgb), day = 1 - night;
-  const warmth = lum(NIGHT_WARMTH);
-  return rgb.map((c, i) => day * c / level + night * NIGHT_WARMTH[i] / warmth);
+  return rgb.map(c => day * c / level + night);
 }
 // 地面用的太陽色與天空色（已乘仰角；亮度倍率在烘焙圖的 B 通道，每塊地各自一個，烘焙腳本用同一組光色算）。
 // comp：雲影的平均遮光補回來（cloudMean），地面整體平均亮度才不會因為加了雲而變暗（R4 亮度差 ≤5%）。

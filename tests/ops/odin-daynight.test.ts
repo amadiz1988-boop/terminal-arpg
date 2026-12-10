@@ -21,10 +21,12 @@ it('畫面增強只改色溫：去掉第二次壓暗，且深夜不再疊藍紫'
   expect(lightTemperature([1, 1, 1], 0)).toEqual([1, 1, 1]);
   for (const rgb of [[0.36, 0.43, 0.64], [0.46, 0.52, 0.70], [0.68, 0.72, 0.88]]) {
     for (const night of [0, 0.5, 1]) expect(luma(lightTemperature(rgb, night))).toBeCloseTo(1, 10);
-    const [r, g, b] = lightTemperature(rgb, 1);
-    expect(r / b).toBeGreaterThan(1);
-    expect(g / b).toBeGreaterThan(1);
+    // Legacy 夜晚的 RGB 已由 diffuse/env 決定；增強不再另為深夜加暖或加藍。
+    expect(lightTemperature(rgb, 1)).toEqual([1, 1, 1]);
   }
+  const [red, , blue] = lightTemperature([1.03, 0.93, 0.8], 0.5);
+  expect(red).toBeGreaterThan(1);
+  expect(blue).toBeLessThan(1);
 });
 
 function map(base = [1, 0.8, 0.7]) {
