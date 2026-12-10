@@ -9,7 +9,8 @@
 // - 雨後（陰天）靜止水點在亮的石板路上也看得出：亮底上，邊緣區「看得出的點」比例要夠（G1 的暗邊／亮點強度只有一半左右）；
 // - 起霧：邊緣變、主角那一圈不變（霧 0%）；清晨光暈：太陽那側（右上）變亮、主角那一圈的變化比邊緣小很多（亮霧 30%、鬼影 0%）；
 // - 傷害數字在清晨光暈下也不被改到；晴朗夜晚（溫帶）＝不跑、逐像素原樣。
-// r4（使用者 12/10）：雨後靜止水點大小不均（大小差 3 倍以上）；第二段的落葉／花瓣速度約原來 1/4、陣風變時不瞬移。
+// r4（使用者 12/10）：雨後靜止水點大小不均（大小差 3 倍以上）；第二段的落葉／花瓣陣風變時不瞬移。
+// r5（使用者 12/10）：花瓣速度約原版 1/2、下落為主、偶爾一陣快平時慢、不原地漂、不亂竄。
 // 每條規則下面都有變異，各自要讓某一條變紅。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -86,9 +87,9 @@ async function measure(glassSource = SOURCE, exploreSource = EXPLORE, glslSource
       const rainNow = [51.7, 63.1].map(x => bigField(x, 1, 1)), i0 = DROPS_FS.indexOf('float StaticDrops'), i1 = DROPS_FS.indexOf('void main() {');
       const ref = createShaderProgram(gl, GLASS_VS, DROPS_FS.slice(0, i0) + HEARTFELT_STATIC + DROPS_FS.slice(i1)), keep = dp; dp = ref;
       res.heartfelt = { ours: rainNow, ref: [51.7, 63.1].map(x => bigField(x, 1, 1)) }; dp = keep;
-      // 第二段的落葉／花瓣（odin-gfx-glsl PARTICLE_VS／FS，種類 4 花瓣）：每顆單獨畫到 390×844（手機），量重心；t＝2000 秒（開了半小時）
+      // 第二段的落葉／花瓣（odin-gfx-glsl PARTICLE_VS／FS，種類 4 花瓣）：每顆單獨畫到手機比例的畫布，量重心；t＝2000 秒（開了半小時）
       const { PARTICLE_VS, PARTICLE_FS, PARTICLE } = await import('/odin-gfx-glsl.mjs');
-      const pp = createShaderProgram(gl, PARTICLE_VS, PARTICLE_FS), pvao = gl.createVertexArray(), PW = 390, PH = 844, pfb = big(PW, PH);
+      const pp = createShaderProgram(gl, PARTICLE_VS, PARTICLE_FS), pvao = gl.createVertexArray(), PW = 195, PH = 422, pfb = big(PW, PH); // 手機 390×844 的一半（r5：48 秒軌跡要畫近千次，省時間）
       const at = (i, time, wx) => { gl.bindFramebuffer(gl.FRAMEBUFFER, pfb); gl.viewport(0, 0, PW, PH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND);
         gl.useProgram(pp); gl.bindVertexArray(pvao); gl.uniform4f(gl.getUniformLocation(pp, 'uG211P'), time, PARTICLE.petal, PW / PH, wx); gl.uniform1f(gl.getUniformLocation(pp, 'uG211A'), 1);
         const tint = gl.getUniformLocation(pp, 'uG211PTint'); if (tint) gl.uniform3f(tint, 1, 1, 1); // R9 分支加的時段色（main 上沒有）
@@ -97,7 +98,9 @@ async function measure(glassSource = SOURCE, exploreSource = EXPLORE, glslSource
         let s = 0, sx = 0, sy = 0; for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const a = px[(y * PW + x) * 4 + 3]; if (a) { s += a; sx += a * x; sy += a * y; } }
         return s ? [sx / s / PW * 2 - 1, sy / s / PH * 2 - 1] : null; }; // 重心（clip 座標）；不在畫面上＝null
       res.petals = [];
-      for (let i = 0; i < 9; i++) res.petals.push({ a: at(i, 2000, 0.3), sec: at(i, 2001, 0.3), gust: at(i, 2000 + 1 / 60, 0.3035) }); // 一秒後；下一幀＋陣風（每幀最多變約 0.0035）
+      for (let i = 0; i < 9; i++) { // r5：每 0.5 秒一點、48 秒（約 6 陣風）的軌跡；同一幀只換風（陣風每幀最多變約 0.0035）
+        const path = []; for (let j = 0; j <= 96; j++) path.push(at(i, 2000 + j * 0.5, 0.3));
+        res.petals.push({ path, a: at(i, 2000 + 1 / 60, 0.3), gust: at(i, 2000 + 1 / 60, 0.3035) }); }
       // 擦／轉：odin-explore 的鏡頭拖曳
       const { createOdinExplore } = await import('/odin-explore.mjs');
       const looks = []; let wipe = false;
@@ -147,12 +150,24 @@ function sizes(m) {
   d.sort((a, b) => a - b); const q = f => d[Math.min(d.length - 1, Math.floor(d.length * f))];
   return { n: d.length, spread: d.length ? q(0.9) / q(0.1) : 0, p10: q(0.1), p90: q(0.9), tiny: d.filter(v => v <= 1.2).length / Math.max(1, d.length) };
 }
-// 花瓣：畫面上（一秒前後都看得到）的那幾顆，最快的速度（clip／秒）；下一幀＋小陣風的位移（clip）。
-// 上限出處：使用者 12/10「速度降到約 1/4」：舊式往下 0.05～0.09＋晃動 0.04（粒子座標，×2.2＝clip：0.11～0.2＋0.09／秒）→ 1/4 約 0.03～0.05，加上很慢的晃動上限 0.07；陣風每幀最多變 0.0035，一幀正常只走約 0.0007
-const PETAL_SPEED = 0.07, PETAL_JUMP = 0.003;
+// 花瓣（r5，使用者 12/10：r3「像蒼蠅」、r4「慢動作」→ 速度約原版 1/2，下落為主、偶爾一陣快、平時慢，不原地漂、不亂竄）。
+// 每 0.5 秒一步（畫面上下出界回到另一邊的 2.2 個 clip 扣掉），速度單位 clip／秒。出處：原版往下 0.05～0.09＋晃動 0.04（粒子座標，×2.2＝clip）：
+// 往下平均的一半＝0.055～0.099（r4 是 0.039、r3 0.154）；最快不超過原版的正常上限（0.09＋0.04）×2.2＝0.29。快慢以「這片花瓣自己的平均速度」為 1。
+const PETAL_FALL = [0.055, 0.1], PETAL_MAX = 0.29, PETAL_JUMP = 0.003;
 function petalMotion(list) {
-  const on = list.filter(p => p.a && p.sec && p.gust && [p.a, p.sec, p.gust].every(([x, y]) => Math.abs(x) < 0.98 && Math.abs(y) < 0.98));
-  return { n: on.length, speed: Math.max(0, ...on.map(p => Math.hypot(p.sec[0] - p.a[0], p.sec[1] - p.a[1]))), jump: Math.max(0, ...on.map(p => Math.hypot(p.gust[0] - p.a[0], p.gust[1] - p.a[1]))) };
+  const w = d => d - 2.2 * Math.round(d / 2.2), falls = [], norm = [];
+  let max = 0, minFall = Infinity, jump = 0;
+  for (const p of list) {
+    const st = [];
+    for (let j = 1; j < p.path.length; j++) { const a = p.path[j - 1], b = p.path[j]; if (a && b) st.push([w(b[0] - a[0]) / 0.5, w(b[1] - a[1]) / 0.5]); }
+    if (st.length < 10) continue;
+    const sp = st.map(([x, y]) => Math.hypot(x, y)), mean = sp.reduce((a, v) => a + v, 0) / sp.length;
+    for (const [, y] of st) { falls.push(-y); minFall = Math.min(minFall, -y); }
+    for (const v of sp) { norm.push(v / mean); max = Math.max(max, v); }
+    if (p.a && p.gust) jump = Math.max(jump, Math.hypot(p.gust[0] - p.a[0], p.gust[1] - p.a[1]));
+  }
+  norm.sort((a, b) => a - b); const q = f => norm[Math.min(norm.length - 1, Math.floor(norm.length * f))] ?? 0;
+  return { n: falls.length, fall: falls.reduce((a, v) => a + v, 0) / Math.max(1, falls.length), minFall, max, median: q(0.5), p95: q(0.95), fast: norm.filter(v => v > 1.5).length / Math.max(1, norm.length), jump };
 }
 const AFTER_MIN = 0.024; // 亮石板路上雨後靜止水點「看得出的點」比例下限：12/10 暗邊加深後 0.037、G1 原強度 0.016（REPORT 有兩次量測）
 function check(r) {
@@ -171,8 +186,12 @@ function check(r) {
   if (!(sz.spread >= SIZE_SPREAD)) bad.push(`after rain: the still drops are all about one size (p90/p10 diameter ${sz.spread.toFixed(2)} < ${SIZE_SPREAD}; n ${sz.n})`);
   if (!(sz.tiny <= TINY_MAX)) bad.push(`after rain: too many tiny specks (${sz.tiny.toFixed(3)} > ${TINY_MAX}; looks like dirt, not drops)`);
   const pm = petalMotion(r.petals);
-  if (!(pm.n >= 3)) bad.push(`petals: too few on screen to measure (${pm.n})`);
-  if (!(pm.speed <= PETAL_SPEED)) bad.push(`petals: too fast (${pm.speed.toFixed(4)} clip/s > ${PETAL_SPEED})`);
+  if (!(pm.n >= 200)) bad.push(`petals: too few steps on screen to measure (${pm.n})`);
+  if (!(pm.fall >= PETAL_FALL[0] && pm.fall <= PETAL_FALL[1])) bad.push(`petals: average fall ${pm.fall.toFixed(4)} clip/s is not about half the original (${PETAL_FALL.join("～")})`);
+  if (!(pm.minFall >= 0.012)) bad.push(`petals: hover or rise (slowest fall ${pm.minFall.toFixed(4)} clip/s < 0.012)`);
+  if (!(pm.max <= PETAL_MAX)) bad.push(`petals: dart about (${pm.max.toFixed(4)} clip/s > ${PETAL_MAX})`);
+  if (!(pm.median <= 0.85 && pm.p95 >= 1.8)) bad.push(`petals: no gusts (usual ${pm.median.toFixed(2)} > 0.85 or fastest 5% ${pm.p95.toFixed(2)} < 1.8 × own average)`);
+  if (!(pm.fast >= 0.04 && pm.fast <= 0.4)) bad.push(`petals: fast ${(pm.fast * 100).toFixed(1)}% of the time (want now and then: 4～40%)`);
   if (!(pm.jump <= PETAL_JUMP)) bad.push(`petals: a small gust moves them (${pm.jump.toFixed(4)} clip in one frame > ${PETAL_JUMP})`);
   const d = diff(r.rain.px, r.off.px, inBox);
   if (d !== 0) bad.push(`rain: the damage numbers' box changed (${d.toFixed(2)})`);
@@ -204,7 +223,7 @@ function check(r) {
   return bad;
 }
 
-void test('odin-glass G1＋G2：真 WebGL 上編得過；下雨邊緣有水滴、中央不減量；雨後水點大小不均；花瓣慢、陣風不瞬移；雨後亮路看得出水點；霧在邊緣；清晨光暈在太陽側、中央少；傷害數字不被改；晴夜逐像素原樣；wipe 時不轉鏡頭', { timeout: 180000 }, async t => {
+void test('odin-glass G1＋G2：真 WebGL 上編得過；下雨邊緣有水滴、中央不減量；雨後水點大小不均；花瓣約原版一半速度、陣風一陣一陣、不漂不竄、風變不瞬移；雨後亮路看得出水點；霧在邊緣；清晨光暈在太陽側、中央少；傷害數字不被改；晴夜逐像素原樣；wipe 時不轉鏡頭', { timeout: 180000 }, async t => {
   const r = await measure();
   t.diagnostic(`edge ${diff(r.rain.px, r.off.px, edge).toFixed(2)} centre ${diff(r.rain.px, r.off.px, centre).toFixed(2)} looks free ${r.turnFree.length} wipe ${r.turnWipe.length}`);
   t.diagnostic(`big centre ${JSON.stringify(bigCentre(r.big.rain))} still sizes ${JSON.stringify(sizes(r.big.still))} petals ${JSON.stringify(petalMotion(r.petals))}`);
@@ -219,9 +238,17 @@ const MUTANTS = {
   stillOneSize: ['glsl', 'mix(.1, .38, pow(fract(n.y * 31.7), 2.))', '.3'],
   sizesInRain: ['glsl', 'float r = mix(.3, mix(.1, .38, pow(fract(n.y * 31.7), 2.)), frozen);', 'float r = mix(.1, .38, pow(fract(n.y * 31.7), 2.));'],
   stillRandomBrightness: ['glsl', 'step(.7, fract(n.z * 10.))', 'fract(n.z * 10.)'],
-  petalFast: ['gfxglsl', "v = vec2(0.01 * (r2 - 0.5), -0.0125 - 0.01 * r3);", "v = vec2(0.04 * (r2 - 0.5), -0.05 - 0.04 * r3);"],
-  petalWindInSpeed: ['gfxglsl', "v = vec2(0.01 * (r2 - 0.5), -0.0125 - 0.01 * r3);", "v = vec2(0.01 * (r2 - 0.5) + wx * 0.03, -0.0125 - 0.01 * r3);"],
-  petalWobbleInSpeed: ['gfxglsl', "-0.0125 - 0.01 * r3);", "-0.0125 - 0.01 * r3 + 0.006 * sin(t * 0.575 + f * 3.0));"],
+  petalFast: ['gfxglsl', 'float m = 0.025 + 0.02 * r3,', 'float m = 0.05 + 0.04 * r3,'],
+  petalR4Slow: ['gfxglsl', 'float m = 0.025 + 0.02 * r3,', 'float m = 0.0125 + 0.01 * r3,'],
+  petalWindInSpeed: ['gfxglsl', 'v = vec2(0.01 * (r2 - 0.5), -0.7 * m);', 'v = vec2(0.01 * (r2 - 0.5) + wx * 0.03, -0.7 * m);'],
+  petalWobbleInSpeed: ['gfxglsl', 'v = vec2(0.01 * (r2 - 0.5), -0.7 * m);', 'v = vec2(0.01 * (r2 - 0.5), -0.7 * m + 0.006 * sin(t * 0.575 + f * 3.0));'],
+  petalNoGust: ['gfxglsl', '- 2.4 * m * (n + s); }', '- 2.4 * m * u; }'],
+  petalGustLost: ['gfxglsl', '- 2.4 * m * (n + s); }', '- 2.4 * m * s; }'],
+  petalNoBase: ['gfxglsl', 'v = vec2(0.01 * (r2 - 0.5), -0.7 * m);', 'v = vec2(0.01 * (r2 - 0.5), 0.0);'],
+  petalSharpGust: ['gfxglsl', 'w = 0.25 + 0.15 * h(n + 0.5)', 'w = 0.04 + 0.15 * h(n + 0.5)'],
+  petalGustAllTime: ['gfxglsl', 's = smoothstep(a0, a0 + w, fract(u))', 's = smoothstep(0.0, 1.0, fract(u))'],
+  petalGustInWind: ['gfxglsl', 'wx * (0.05 + 0.06 * b)', 'wx * (0.05 + 6.0 * (n + s))'],
+  petalWobbleFast: ['gfxglsl', '0.036 * sin(t * 0.55 + f)', '0.036 * sin(t * 4.4 + f)'],
   dryStillRuns: ['glass', '&& params.on &&', '&&'],
   wipeIgnored: ['explore', '    if (wipe(event.clientX, event.clientY)) return; // the glass\'s finger: no turn\n', ''],
   wipeAlways: ['explore', 'if (wipe(event.clientX, event.clientY)) return;', 'if (true) return;'],
