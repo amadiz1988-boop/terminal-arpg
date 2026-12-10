@@ -544,7 +544,7 @@ void test('R2 smog: 工業霧＝原廠 cloud3——霧團顏色與不透明度 [
     r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame(fog); r.frame(fog); return { fog, mist: r.u4f.filter(u => u[0] === 'uMist').at(-1)?.[1] }; };
   const smog = fogOf('smog'), thick = fogOf('fog');
   assert.deepEqual(smog.mist.map(v => +v.toFixed(3)), [0.47, 0.43, 0.39, 0.78], '霧團＝原廠 PROFILE 233');
-  assert.ok(smog.fog.exist && smog.fog.near < 1 && Math.abs(smog.fog.far - 130) < 1, `霧起訖 ${smog.fog.near}～${smog.fog.far}`);
+  assert.ok(smog.fog.exist && smog.fog.near < 1 && Math.abs(smog.fog.far - 150) < 1, `霧起訖 ${smog.fog.near}～${smog.fog.far}`);
   assert.ok(smog.fog.color[0] > smog.fog.color[2] + 0.05, `霧色灰褐 ${[...smog.fog.color].map(v => v.toFixed(2))}`);
   assert.ok(Math.abs(thick.fog.near - 24) < 1 && Math.abs(thick.fog.far - 150) < 1, `濃霧照舊 ${thick.fog.near}～${thick.fog.far}`);
   assert.ok(thick.mist[3] < 0.5 && thick.mist[2] > thick.mist[0], '濃霧霧團照舊（白、淡）');

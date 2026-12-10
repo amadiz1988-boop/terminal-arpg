@@ -65,7 +65,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '    }',
   '  }',
   '  shade /= max(field, 1e-4); float dens = field - 0.3; // a lump alone ends at |e| = 0.78; far from every lump the field is ~0: no cloud',
-  '  float fringe = fbm(uv * 5.0 + 3.7) - 0.5, cover = smoothstep(0.0, 0.3, dens + fringe * 0.9) * smoothstep(0.015, 0.16, h) * (1.0 - 0.55 * uLook.y); // thinner at night',
+  '  float fringe = fbm(uv * 5.0 + 3.7) - 0.5, cover = smoothstep(0.0, 0.3, dens + fringe * 0.9 * smoothstep(0.03, 0.2, field)) * smoothstep(0.015, 0.16, h) * (1.0 - 0.55 * uLook.y); // the fringe only roughens a lump edge (never cloud on its own); thinner at night',
   '  float lit = clamp(0.3 + 0.6 * shade + 0.5 * clamp(dens, 0.0, 0.6) + 0.3 * fringe, 0.0, 1.0);',
   '  vec3 cloud = mix(mix(vec3(0.66, 0.71, 0.82), zenith, 0.3) * uLook.w, vec3(1.0, 0.99, 0.97) * uLook.w + uGlow * (0.8 + 0.6 * pow(sun, 2.0)), lit); // shaded side takes the sky, the lit side the dusk glow (pink-orange, not brown)',
   '  sky = mix(sky, cloud, cover * 0.95);',
