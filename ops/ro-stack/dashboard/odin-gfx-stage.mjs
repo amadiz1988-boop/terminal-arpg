@@ -19,6 +19,7 @@ import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
+import ScreenEffectManager from './vendor/rbl/Renderer/ScreenEffectManager.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
 import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 import SnowWeather from './vendor/rbl/Renderer/Effects/SnowWeather.js';
@@ -28,6 +29,8 @@ import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { installGfx } from './odin-gfx.mjs';
 
 export function installStageGfx(gl, enabled) {
+  // 在首張地圖前接管兩種 SKE，避免原廠 interval 和台北日夜同時寫地圖光。
+  ScreenEffectManager.setNight = () => {};
   return installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera,
     sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()),
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組

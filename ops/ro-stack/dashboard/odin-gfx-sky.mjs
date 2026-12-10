@@ -26,9 +26,10 @@ export function sunVector(elevDeg, azDeg) {
   const e = elevDeg * RAD, a = azDeg * RAD;
   return [Math.sin(a) * Math.cos(e), -Math.sin(e), Math.cos(a) * Math.cos(e)];
 }
-// 台灣日期（UTC+8）的日出、日落（仰角 −0.833°，含大氣折射與日面半徑），回 ms；測試與報告用。
+const taipeiMidnight = ms => Math.floor((ms + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3;
+// 台灣日期（UTC+8）的日出、日落（仰角 −0.833°，含大氣折射與日面半徑），回 ms。
 export function sunTimes(ms) {
-  const day0 = Math.floor((ms + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3, at = t => sunPosition(t).elev + 0.833;
+  const day0 = taipeiMidnight(ms), at = t => sunPosition(t).elev + 0.833;
   const cross = (a, b) => { for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (Math.sign(at(m)) === Math.sign(at(a))) a = m; else b = m; } return Math.round((a + b) / 2); };
   const noon = day0 + 12 * 3600e3;
   return { sunrise: cross(day0, noon), sunset: cross(noon, day0 + 86400e3) };
@@ -36,6 +37,27 @@ export function sunTimes(ms) {
 
 const mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
 const clamp01 = x => Math.min(1, Math.max(0, x));
+const TWILIGHT_HALF = 30 * 60_000;
+
+// Legacy ScreenEffectManager.js:240-278：保留地圖原光與紅綠底線；改用日出日沒，而非 SKE 的 8ms 計步。
+export function mapDaylight() {
+  let day, times, previousDiffuse, previousNight;
+  return (ms, outdoor, { diffuse, light }) => {
+    if (!light || !diffuse) return; // Legacy 卸圖時會清掉地圖光。
+    const today = taipeiMidnight(ms);
+    if (outdoor && day !== today) { times = sunTimes(ms); day = today; }
+    const x = outdoor ? clamp01(0.5 + Math.max(times.sunrise - ms, ms - times.sunset) / (2 * TWILIGHT_HALF)) : 0;
+    const night = x * x * (3 - 2 * x);
+    if (previousDiffuse === diffuse && previousNight === night) return;
+    previousDiffuse = diffuse;
+    previousNight = night;
+    for (let i = 0; i < 2; i++) {
+      const base = light.diffuse[i];
+      diffuse[i] = mix(base, Math.min(base, 0.5), night);
+    }
+    for (let i = 0; i < 3; i++) light.env[i] = 1 - (1 - diffuse[i]) * (1 - light.ambient[i]);
+  };
+}
 // 時段色（依太陽仰角內插）：sun＝烘焙地面「太陽那一份」的顏色倍率（夜裡換成月光：方向同一個，烘焙影子才對得上）、sky＝天空那一份、
 // tint＝整個場景（地面、模型）最後乘的顏色、sprite＝角色／怪物（比場景亮：夜裡角色要比背景清楚，使用者 12/08 底線）、
 // night＝夜燈與窗戶亮的程度、rim＝邊緣光顏色。正午全是 1＝R5 已校準的畫面。

@@ -10,7 +10,7 @@
 // 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
 import { badWindow } from './odin-dof.mjs';
 import { BAKE_LIGHT, BAKE_ROOT, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch } from './odin-gfx-glsl.mjs';
-import { WEATHER, environment, gust, nightSeed, sunVector, windowsLit } from './odin-gfx-sky.mjs';
+import { WEATHER, climateOf, environment, gust, mapDaylight, nightSeed, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 
 export const GFX = Object.freeze({
   cloud: 0.42, cloudScale: 0.0035, wind: Object.freeze([0.0025, 0.0012]), // 雲：遮掉太陽光的比例、每格幾個雜訊單位、每秒飄多少
@@ -176,6 +176,13 @@ export function cloudAt(table, x, z, offset, amount = GFX.cloud, scale = GFX.clo
   return 1 - amount * sampleRepeat(table, 256, x * scale + offset[0], z * scale + offset[1]);
 }
 const LUM = [0.2126, 0.7152, 0.0722], lum = c => c[0] * LUM[0] + c[1] * LUM[1] + c[2] * LUM[2];
+const NIGHT_WARMTH = [1.10, 1.14, 0.80];
+// Legacy 留藍、削紅綠；深夜補少量紅綠，不疊第二層藍光。正規化亮度，只保留色溫。
+export function lightTemperature(rgb, night) {
+  const level = lum(rgb), day = 1 - night;
+  const warmth = lum(NIGHT_WARMTH);
+  return rgb.map((c, i) => day * c / level + night * NIGHT_WARMTH[i] / warmth);
+}
 // 地面用的太陽色與天空色（已乘仰角；亮度倍率在烘焙圖的 B 通道，每塊地各自一個，烘焙腳本用同一組光色算）。
 // comp：雲影的平均遮光補回來（cloudMean），地面整體平均亮度才不會因為加了雲而變暗（R4 亮度差 ≤5%）。
 export function bakeColors(entry, L, comp = 1) {
@@ -236,11 +243,14 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   };
   const noise = tex2d(256, 256, table, gl.RED, gl.R8, gl.REPEAT);
   // 2) 烘焙檔：換圖時（Ground.init）查 manifest，有這張圖就載入；載好之前照原廠
-  let manifest = null, bake = null, mapName = '', scene = null, bakeError = null;
+  let manifest = null, bake = null, mapName = '', scene = null, bakeError = null, outdoor = false;
+  const updateDaylight = mapDaylight();
   const init = Ground.init;
   Ground.init = function (g, data) {
     const r = init.apply(this, arguments);
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
+    outdoor = climateOf(mapName) !== 'indoor';
+    envAt = -Infinity;
     if (bake?.texture) g.deleteTexture(bake.texture);
     bake = null; scene = null; fogBase = null; freeVtx(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
     void loadBake(mapName);
@@ -285,8 +295,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (!state.bake || !bake || !light) f = shadowFactor.call(this, x, y);
     else {
       const s = bakeAt(x + 0.5, y + 0.5), col = bakeColors(bake.entry, light, comp), cl = cloudAt(table, x + 0.5, y + 0.5, cloudOffset, cloudAmount);
-      const sunK = env && state.sky ? lum(env.tod.sun) * env.weather.sunDim : 1, skyK = env && state.sky ? lum(env.tod.sky) : 1;
-      f = Math.min(1, Math.max(0.6, (lum(col.sun) * sunK * s[0] * cl + lum(col.sky) * skyK * s[1]) * s[2])); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
+      const sunK = env && state.sky ? env.weather.sunDim : 1;
+      f = Math.min(1, Math.max(0.6, (lum(col.sun) * sunK * s[0] * cl + lum(col.sky) * s[1]) * s[2])); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
     }
     if (!lightsNow.length) return f;
     return Math.min(1.35, f + 1.1 * lightAt(lightsNow, x + 0.5, -Altitude.getCellHeight(x, y) - 1, y + 0.5)); // R6：火把、夜燈照到的角色變亮（和地面同一組光）；R9 火把改暖橘後亮度（luma）變低，0.8→1.1 讓角色亮度回到 R8（夜裡角色要看得清楚）
@@ -294,9 +304,15 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // R6) 環境（台灣時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
   let env = null, envAt = -Infinity, forcedTime = null, forcedWeather = null, forcedWind = null, windNow = 0, cloudPos = [0, 0], cloudAmount = GFX.cloud, prevT = 0;
   const clockMs = () => forcedTime ?? serverNow() ?? Date.now(); // 伺服器時刻（app.js 從 state SSE full 的 ts 校正）；還沒收到就用裝置的 UTC 時刻
+  let tint, spriteTint, sunTint, skyTint;
   function refreshEnv(t) {
     if (env && t - envAt < 1000) return;
     envAt = t; env = environment(mapName, clockMs(), forcedWeather);
+    const tod = env.tod;
+    tint = lightTemperature(tod.tint, tod.night);
+    spriteTint = lightTemperature(tod.sprite, tod.night);
+    sunTint = lightTemperature(tod.sun, tod.night);
+    skyTint = lightTemperature(tod.sky, tod.night);
   }
   // 點光源（火把、夜燈）：每幀挑，地面與模型著色器同一組
   let lightsNow = [];
@@ -309,7 +325,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
-    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
+    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? tint : undefined });
   }
   function pointUniforms(p) {
     lp.fill(0); lc.fill(0);
@@ -363,7 +379,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   function lightUniforms(p) {
     const has = Boolean(state.bake && bake), col = has ? bakeColors(bake.entry, light, comp) : { sun: [0, 0, 0], sky: [0, 0, 0] };
-    const sky = state.sky && env, sunK = sky ? env.tod.sun.map(c => c * env.weather.sunDim) : [1, 1, 1], skyK = sky ? env.tod.sky : [1, 1, 1]; // R6 時段色＋天氣
+    const sky = state.sky && env, sunK = sky ? sunTint.map(c => c * env.weather.sunDim) : [1, 1, 1], skyK = sky ? skyTint : [1, 1, 1]; // 色溫與既有天氣遮光
     put(p, 'uG211On', gl.uniform1f, state.bake || state.cloud ? 1 : 0); put(p, 'uG211HasBake', gl.uniform1f, has ? 1 : 0);
     put(p, 'uG211Rect', gl.uniform4f, ...(has ? bake.entry.rect : [0, 0, 1, 1])); put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, ...cloudOffset);
     put(p, 'uG211Comp', gl.uniform1f, state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', gl.uniform3f, ...col.sun.map((c, i) => c * sunK[i])); put(p, 'uG211Sky', gl.uniform3f, ...col.sky.map((c, i) => c * skyK[i]));
@@ -401,26 +417,25 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     collectLights(t);
     if (!vtx && modelsData) buildVtx();
     Entity.prototype.hideShadow = state.newShadow ? true : shadowWas; // 原廠開關（Entity.js:654 預設 false）
-    const prev = glState.program, tint = sky ? tintD(env.tod.tint) : [0, 0, 0];
+    const prev = glState.program, sceneTintD = sky ? tintD(tint) : [0, 0, 0];
     const gray = sky ? overcast(env) : 0; // R10 陰雨天降飽和；角色只降一半（看得清）
-    const tintM = sky ? tintD(env.tod.tint.map(c => c * modelNight(env.tod.night))) : tint; // R10：模型／動畫模型沒有烘焙的月光那一份，夜裡另外壓（和地面一樣暗）
     if (programs.ground) {
       const p = programs.ground; gl.useProgram(p); lightUniforms(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0);
-      put(p, 'uG211TintD', gl.uniform3f, ...tint); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p); // R10：雨夜地面一樣濕（不再夜裡打折）
+      put(p, 'uG211TintD', gl.uniform3f, ...sceneTintD); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p); // R10：雨夜地面一樣濕（不再夜裡打折）
     }
     if (programs.models) {
       const p = programs.models, ms = clockMs(), night = sky && state.wind && !env.indoor ? env.tod.night : 0, dir = sky ? env.weather.windDir : [1, 0];
-      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tintM); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p);
+      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...sceneTintD); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p);
       put(p, 'uG211Night', gl.uniform4f, night, windowsLit(ms, night), nightSeed(ms), night * 0.9);
       put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
       if (vtx?.tex) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
     }
-    if (programs.anim) { gl.useProgram(programs.anim); put(programs.anim, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(programs.anim, 'uG211TintD', gl.uniform3f, ...tintM); put(programs.anim, 'uG211Gray', gl.uniform1f, gray); }
+    if (programs.anim) { gl.useProgram(programs.anim); put(programs.anim, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(programs.anim, 'uG211TintD', gl.uniform3f, ...sceneTintD); put(programs.anim, 'uG211Gray', gl.uniform1f, gray); }
     if (programs.sprite) {
       const S = sunL, p = programs.sprite, m = modelView, v = [m[0] * S[0] + m[4] * S[1] + m[8] * S[2], m[1] * S[0] + m[5] * S[1] + m[9] * S[2]], n = Math.hypot(...v) || 1;
       const k = sky ? Math.max(env.weather.sunDim, 0.85 * env.tod.night, 0.9 * (1 - lum(env.tod.sun))) : 1; // 夜裡、晨昏的邊緣光（月光／斜陽）不減：角色對背景的對比不比正午低（使用者 12/08）
-      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(env.tod.sprite) : [0, 0, 0])); put(p, 'uG211Gray', gl.uniform1f, gray * 0.5);
+      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(spriteTint) : [0, 0, 0])); put(p, 'uG211Gray', gl.uniform1f, gray * 0.5);
       put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim * k : 0, state.light ? GFX.side * k : 0); put(p, 'uG211RimColor', gl.uniform3f, ...(sky ? env.tod.rim : GFX.rimColor));
     }
     gl.useProgram(prev);
@@ -463,6 +478,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   let viewNow = null;
   Ground.render = function (g, modelView, projection, normalMat, fog, mapLight) {
     const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）
+    updateDaylight(clockMs(), outdoor, MapRenderer); // 原廠地面先畫；開關畫面增強都走這裡。
     step(modelView, L, fog); viewNow = modelView;
     if (programs.ground) bindLight();
     const r = render.apply(this, arguments);
