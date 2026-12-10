@@ -510,7 +510,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const ms = clockMs();
     if (ms - showAt >= 1000 || (show && ms >= show.show.end)) { showAt = ms; const s = forcedShow && forcedShow.start + now() - forcedPerf < forcedShow.end ? forcedShow : fireworksAt(mapName, ms); show = s ? (show?.show === s ? show : { show: s, bursts: fireworkBursts(s) }) : null; } // 每秒查一次這張圖有沒有在放
     const vendor = vendorWeather();
-    const hideFoliage = vendor || v.sakura || w.rain > 0.02 || w.kind === 'rain' || w.kind === 'storm';
+    const hideFoliage = vendor || v.sakura || w.rain > 0.02 || WEATHER[w.kind].rain > 0;
     // 場景標記沿用 R6；比照 Legacy SakuraWeatherEffect.js:280-394，用同一個世界座標批次，不疊加排程花葉。
     const ambient = (w.kind === 'clear' || w.kind === 'cloudy') && !w.petal && !w.leaf ? scene?.particle : null;
     return { tier, target: { snow: vendor || v.snow ? 0 : w.snow, petal: hideFoliage ? 0 : w.petal + (ambient === 'petal' ? 0.18 : 0), leaf: hideFoliage ? 0 : w.leaf + (ambient === 'leaf' ? 0.18 : 0), mist: v.cloud ? 0 : w.mist },

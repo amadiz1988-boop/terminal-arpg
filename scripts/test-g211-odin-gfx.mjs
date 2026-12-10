@@ -449,7 +449,7 @@ void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火
 });
 
 void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次，雨中不殘留、不疊原廠', async () => {
-  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['prt_fild08', null, null, 0]]) {
+  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
     let vendor = false;
     const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }), vendorWeather: () => vendor } });
@@ -487,6 +487,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     if (map === 'prontera') {
       r.gfx.forceWeather(null);
       for (const [time, kind, count] of [
+        ['2026-12-09T08:37:30.211Z', 'storm', 0], // 暴雨段已開始、混合雨量還是零
         ['2026-12-10T07:24:11.329Z', 'rain', 0], // 雨段已開始、混合雨量還是零
         ['2026-12-10T07:55:30.000Z', 'cloudy', 0], // 陰天段已開始、雨絲仍在
         ['2026-12-10T08:00:00.000Z', 'cloudy', 58], // 雨絲消失、花瓣恢復
@@ -496,7 +497,16 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
         assert.equal(r.gfx.diagnostics().env.weather, kind);
       }
     }
-    assert.ok(screen.every(k => k === PARTICLE.rain || k === PARTICLE.sand), '螢幕空間只剩雨與沙');
+    const fading = { payon: ['2026-12-09T04:05:11.818Z', 120], amatsu: ['2026-12-09T10:00:19.715Z', 160] }[map];
+    if (fading) {
+      r.gfx.forceWeather(null); r.gfx.forceTime(Date.parse(fading[0]));
+      assert.equal(draw(null, 5), fading[1], '排程花葉淡出時，不再加一份場景密度');
+    }
+    if (map === 'amatsu') {
+      r.gfx.forceTime(Date.parse('2026-12-09T05:51:32.317Z'));
+      assert.equal(draw(), 0, '櫻花段轉入雨段即停，即使雨絲尚未淡入');
+    }
+    assert.ok(screen.length > 0 && screen.every(k => k === PARTICLE.rain || k === PARTICLE.sand), '螢幕空間只剩雨與沙');
   }
 });
 
