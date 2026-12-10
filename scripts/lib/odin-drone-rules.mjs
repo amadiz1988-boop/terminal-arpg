@@ -3,7 +3,18 @@
 // §3.3（Hmax 式、vFov 45、far＝max(1000, 1.3·Hmax)）、§3.4（速度曲線）；近裁面 1（Legacy Renderer.js:321）；畫面投影用狩獵導演的 project（odin-hunt-director.mjs，
 // 同 Legacy 的針孔投影，跟這裡的 forward 無關，獨立出處）；遠裁面用原廠 gl-matrix 的 mat4.perspective（vendor/rbl/Vendors/gl-matrix.js）。
 import assert from 'node:assert/strict';
-import { project } from '../../ops/ro-stack/dashboard/odin-hunt-director.mjs';
+// backport（正式機 fc1ebf22 沒有 #823 的 odin-hunt-director.mjs）：同一個針孔投影 project 與 bearing（main odin-hunt-director.mjs:32-37、odin-hunt-flight.mjs:176-179）逐字放在這裡，只給測試用。
+const DEG = Math.PI / 180;
+function bearing(view) {
+  const dx = view.aim[0] - view.eye[0], dy = view.aim[1] - view.eye[1], dz = view.aim[2] - view.eye[2], flat = Math.hypot(dx, dy);
+  return [Math.atan2(dx, dy) / DEG, Math.atan2(-dz, flat) / DEG, Math.hypot(flat, dz)];
+}
+function project(view, p, aspect) {
+  const [yaw, pitch] = bearing(view), cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG), cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG);
+  const f = [sy * cp, cy * cp, -sp], r = [cy, -sy, 0], u = [sy * sp, cy * sp, cp];
+  const d = [p[0] - view.eye[0], p[1] - view.eye[1], p[2] - view.eye[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], k = Math.tan((view.fov / 2) * DEG);
+  return z > 0.5 ? { z, sx: (d[0] * r[0] + d[1] * r[1]) / (z * k * aspect), sy: (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / (z * k), size: 1.6 / (2 * z * k) } : { z, sx: 9, sy: 9, size: 0 };
+}
 
 const W = 80, H = 80;
 // 合併頂點（Loaders/MapLoader.js:539-604 的格式：每頂點 9 個 float、[x, −高, y]、GL 座標＝實體＋0.5）：一個實心長方體 [x0, x1]×[y0, y1]×[0, top]（實體座標）。
