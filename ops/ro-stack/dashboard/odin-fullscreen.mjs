@@ -75,7 +75,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${name === 'sens' ? '' : svg(icon)}</i></button>`).join('');
   win.append(pad);
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
-  const tour = createDroneTour({ doc, store: view.localStorage, flying: () => flying() !== null }); // 第一次空拍機的線條引導：只讀畫面，不送任何指令
+  const tour = createDroneTour({ doc, store: view.localStorage, flying: () => flying() !== null, gyroOn: () => gyro !== null });
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
   let directed = false; // 沉浸模式 is on
   const store = view.localStorage;
@@ -307,12 +307,18 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     if (typeof view.DeviceMotionEvent !== 'function') { showHint('nogyro'); return; }
     // iOS 13+：兩個都要在點擊這一下同步呼叫（之後才 await），否則沒有使用者手勢會被拒
     const asks = [view.DeviceMotionEvent, view.DeviceOrientationEvent].filter(E => typeof E?.requestPermission === 'function').map(E => { try { return Promise.resolve(E.requestPermission()); } catch (error) { return Promise.reject(error); } });
-    if (!asks.length) { gyroStart(flying()); return; }
+    const guide = tour.gyroAttempt();
+    if (!asks.length) { gyroStart(flying()); guide?.('on'); return; }
     gyroAsking = true;
     void Promise.all(asks).then(all => all.every(v => v === 'granted'), () => false).then(ok => {
       gyroAsking = false;
       const p = flying();
-      if (!ok) showHint('gyro'); else if (p && !gyro) gyroStart(p); // 問的時候空拍機已經結束：不開
+      if (!ok) {
+        if (!guide?.('denied')) showHint('gyro');
+      } else if (p && !gyro) { // 問的時候空拍機已經結束：不開
+        gyroStart(p);
+        guide?.('on');
+      }
     });
   }
   function paintGyro() {

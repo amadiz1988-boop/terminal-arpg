@@ -1,20 +1,22 @@
 // G8L-211 空拍機第一次使用的線條引導（使用者 12/10：「前面一小段時間可以有線條引導的教學，簡單的引導玩家該怎麼飛行」）。
-// 4 步、每步 2.8 秒（共 11.2 秒）：①搖桿＝白細線圈＋手指虛影往上推 ②畫面＝拖曳軌跡線 ③雙指張開的兩條線 ④上升／下降鈕（含體感鈕）外圈脈動。
+// 4 個基本動作各 2.8 秒，第 5 步留最多 4.8 秒示範體感。
 // 只畫細線＋一行短字，不遮畫面、不擋手勢：疊層 pointer-events 全關（只有「略過」可按），偵測手勢用 document 捕獲階段的被動監聽，不 preventDefault、不 stopPropagation。
 // 玩家做出該步動作就提早進下一步；看完或按「略過」寫 localStorage（之後不再自動播）；提示字旁的「?」發 odin-drone-tour 事件可重播。
 // 教學期間不碰角色：這裡沒有 post、沒有 drone 控制面，只讀螢幕上的元件位置（0 筆角色指令）。
 // 原廠／業界對照見 REPORT：roBrowserLegacy 沒有教學層（Mobile.js 只有手勢，無引導），所以照業界 coach mark／ghost hand 做法自寫。
 export const TOUR = Object.freeze({ key: 'ghost-island.odin-drone-tour.v1', stepMs: 2800, event: 'odin-drone-tour',
-  texts: Object.freeze(['推動搖桿飛行', '拖曳轉視角', '雙指縮放', '升降高度・歪手機也能轉']) });
+  texts: Object.freeze(['推動搖桿飛行', '拖曳轉視角', '雙指縮放', '升降高度', '點這裡開體感']) });
+const GYRO_STEP = 4, GYRO_INVITE_MS = 2000;
+const GYRO_TEXT = { on: '歪手機轉視角（左右轉＝左右看，前傾＝往下看）', denied: '需允許動作與方向' };
 
 const NS = 'http://www.w3.org/2000/svg';
 const MOVE = 10, DRAG = 24, SPREAD = 24; // px a finger must go for the step to count as done
 
 // doc: the page; store: localStorage (or null); flying(): true while the drone is on (never its controls: the tour sends nothing).
-export function createDroneTour({ doc = globalThis.document, store = null, flying = () => false }) {
+export function createDroneTour({ doc = globalThis.document, store = null, flying = () => false, gyroOn = () => false }) {
   const view = doc.defaultView;
   let step = -1, timer = null, played = false; // played: the tour has run (or been skipped) in this page already, so a storage that cannot keep it does not replay on every toggle
-  let root = null;
+  let root = null, gyroTip, deadline;
   const fingers = new Map(); // pointerId -> { kind, x0, y0, x, y }
   let gap0 = 0;
   const seen = () => { try { return store?.getItem(TOUR.key) === '1'; } catch { return false; } };
@@ -26,9 +28,18 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
     const w = view.innerWidth, h = view.innerHeight, svg = root.querySelector('svg');
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.replaceChildren();
     const finger = (x, y, cls) => { const g = el('g', { class: `t-finger ${cls}`, transform: `translate(${x} ${y})` }); g.append(el('circle', { r: 14 })); return g; };
+    const ring = ({ x, y }, radius) => {
+      // Fit the peak pulse (1.18× in odin-eye.css) including its stroke, without shifting the target.
+      const r = Math.min(radius, (Math.min(x, y, w - x, h - y) - 2) / 1.18);
+      if (r > 0) svg.append(el('circle', { class: 't-ring', cx: x, cy: y, r }));
+    };
     if (step === 0) {
       const s = rect('.odin-explore-stick');
-      if (s) { svg.append(el('circle', { class: 't-ring', cx: s.x, cy: s.y, r: s.r + 6 }), el('line', { class: 't-trail', x1: s.x, y1: s.y, x2: s.x, y2: s.y - s.r * 0.7 }), finger(s.x, s.y, 't-push')); svg.lastChild.style.setProperty('--dy', `${-s.r * 0.7}px`); }
+      if (s) {
+        ring(s, s.r + 6);
+        svg.append(el('line', { class: 't-trail', x1: s.x, y1: s.y, x2: s.x, y2: s.y - s.r * 0.7 }), finger(s.x, s.y, 't-push'));
+        svg.lastChild.style.setProperty('--dy', `${-s.r * 0.7}px`);
+      }
     } else if (step === 1) {
       const x = w * 0.34, y = h * 0.44, dx = w * 0.3, dy = -h * 0.05;
       svg.append(el('line', { class: 't-trail t-draw', x1: x, y1: y, x2: x + dx, y2: y + dy }), finger(x, y, 't-drag'));
@@ -36,17 +47,44 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
     } else if (step === 2) {
       const x = w / 2, y = h * 0.42;
       svg.append(el('line', { class: 't-trail', x1: x - 14, y1: y + 14, x2: x - 62, y2: y + 62 }), el('line', { class: 't-trail', x1: x + 14, y1: y - 14, x2: x + 62, y2: y - 62 }), finger(x - 14, y + 14, 't-spread-a'), finger(x + 14, y - 14, 't-spread-b'));
-    } else {
-      for (const name of ['up', 'down', 'gyro']) { const b = rect(`.odin-drone-${name}`); if (b) svg.append(el('circle', { class: 't-ring', cx: b.x, cy: b.y, r: 28 })); }
+    } else if (gyroTip === 'on') {
+      const centre = el('g', { transform: `translate(${w / 2} ${h * 0.42})` });
+      const phone = el('g', { class: 't-phone' });
+      phone.append(el('rect', { x: -23, y: -39, width: 46, height: 78, rx: 8 }), el('path', { d: 'M -6 -31 H 6 M -7 31 H 7' }));
+      centre.append(phone); svg.append(centre);
+    } else if (!gyroTip) {
+      for (const name of step === GYRO_STEP ? ['gyro'] : ['up', 'down']) {
+        const b = rect(`.odin-drone-${name}`);
+        if (b) ring(b, 28);
+      }
     }
-    root.querySelector('.odin-tour-text').textContent = TOUR.texts[step];
+    root.querySelector('.odin-tour-text').textContent = GYRO_TEXT[gyroTip] ?? TOUR.texts[step];
     root.querySelector('.odin-tour-step').textContent = `${step + 1}/${TOUR.texts.length}`;
   }
+  function schedule(ms) {
+    view.clearTimeout(timer);
+    timer = view.setTimeout(() => show(step + 1), ms);
+  }
   function show(next) {
-    view.clearTimeout(timer); timer = null; fingers.clear();
     if (next >= TOUR.texts.length) { stop(true); return; }
-    step = next; drawStep();
-    timer = view.setTimeout(() => show(step + 1), TOUR.stepMs);
+    fingers.clear(); step = next;
+    gyroTip = next === GYRO_STEP && gyroOn() ? 'on' : undefined;
+    if (next === GYRO_STEP) deadline = view.performance.now() + GYRO_INVITE_MS + TOUR.stepMs;
+    drawStep();
+    schedule(next === GYRO_STEP && !gyroTip ? GYRO_INVITE_MS : TOUR.stepMs);
+  }
+  function gyroAttempt() {
+    if (step !== GYRO_STEP || gyroTip) return null;
+    const session = root;
+    schedule(deadline - view.performance.now());
+    return result => {
+      const left = deadline - view.performance.now();
+      if (session !== root || left <= 0) return false;
+      gyroTip = result;
+      drawStep();
+      schedule(Math.min(TOUR.stepMs, left));
+      return true;
+    };
   }
   function mount() {
     root = doc.createElement('div');
@@ -98,6 +136,6 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
   function replay() { start(true); }
   const droneEvent = event => { if (!event.detail?.on) stop(false); else start(); };
   doc.addEventListener('odin-drone', droneEvent); doc.addEventListener(TOUR.event, replay);
-  return { active: () => step >= 0, step: () => step,
+  return { active: () => step >= 0, step: () => step, gyroAttempt,
     destroy() { stop(false); doc.removeEventListener('odin-drone', droneEvent); doc.removeEventListener(TOUR.event, replay); } };
 }

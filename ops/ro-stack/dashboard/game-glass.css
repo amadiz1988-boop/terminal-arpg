@@ -14,7 +14,7 @@ body:has(#game:not(.hidden)) {
   }
 }
 
-#game, #worldMapOverlay, #worldMapConfirm {
+#game, #worldMapOverlay, #worldMapConfirm, .odin-explore {
   --glass-fill: rgb(255 255 255 / 58%);
   --glass-line: rgb(255 255 255 / 62%);
   --glass-ink: #1c2a3a;
@@ -1086,7 +1086,7 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }
   border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 6%); transition: transform 180ms ease; }
 .odin-explore-stick.is-active .odin-explore-knob { transition: none; }
 .odin-explore-hintrow { position: absolute; left: 0; bottom: 132px; display: flex; align-items: flex-end; gap: 6px; }
-.odin-explore-hint { box-sizing: border-box; width: max-content; max-width: calc(100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right)); /* 右側 64px 留給空拍機按鈕欄（44px 鈕＋10px 邊）：提示字換行，不壓到鈕 */ padding: 4px 10px; border-radius: 12px; background: var(--glass-chip-fill); color: #fff; font-size: 13px; pointer-events: none; }
+.odin-explore-hint { box-sizing: border-box; width: max-content; max-width: calc(100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right)); /* 右側 64px 留給空拍機按鈕欄（44px 鈕＋10px 邊）：提示字換行，不壓到鈕 */ padding: 4px 10px; border-radius: 12px; background: rgb(0 0 0 / 70%); color: #fff; font-size: 13px; pointer-events: none; }
 .odin-explore-hint[hidden] { display: none; }
 .odin-explore-help { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgb(255 255 255 / 55%); background: var(--glass-chip-fill); color: #fff; font: 600 14px/1 var(--glass-font, system-ui); pointer-events: auto; touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .odin-explore-help[hidden] { display: none; }
