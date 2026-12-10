@@ -9,6 +9,9 @@
 // 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：5 秒內超過 10% 的幀 >25 ms 就降一級、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C（A、D 不花執行時間，留著）。
 // 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
 import { badWindow } from './odin-dof.mjs';
+import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
+import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
+import { setSkyLook } from './odin-sky.mjs';
 import { BAKE_LIGHT, BAKE_ROOT, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch } from './odin-gfx-glsl.mjs';
 import { WEATHER, environment, gust, nightSeed, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 
@@ -324,7 +327,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const f = state.sky && env ? env.weather.fog : 0;
     if (f <= 0.01) { if (fog.near !== fogBase.near || fog.exist !== fogBase.exist) { fog.exist = fogBase.exist; fog.near = fogBase.near; fog.far = fogBase.far; fog.color.set(fogBase.color); } return; }
     const n = env.tod.night, day = [0.8, 0.82, 0.86], night = [0.38, 0.44, 0.58], sand = [0.8, 0.68, 0.5], sd = env.weather.sand;
-    const col = day.map((c, i) => (c + (night[i] - c) * n) * (1 - sd) + sand[i] * sd);
+    const smog = [0.47, 0.43, 0.39], sm = env.weather.smog ?? 0; // 天氣補齊：工業霧＝原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）
+    const col = day.map((c, i) => { const base = (c + (night[i] - c) * n) * (1 - sd) + sand[i] * sd; return base + (smog[i] * (1 - 0.6 * n) - base) * sm; });
     const from = fogBase.exist ? fogBase : { near: 400, far: 700 };
     fog.use = true; fog.exist = true; fog.near = from.near + (GFX.fogNear - from.near) * f; fog.far = from.far + (GFX.fogFar - from.far) * f;
     fog.color.set(fogBase.exist ? fogBase.color.map((c, i) => c + (col[i] - c) * f) : col);
@@ -478,7 +482,6 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const w = env.weather, P = GFX.particles, out = [];
     const vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
     if (w.rain > 0.02 && !vendor) out.push([PARTICLE.rain, P.rain * Math.min(w.rain, 1.6), Math.min(1, w.rain)]);
-    if (w.snow > 0.02 && !vendor) out.push([PARTICLE.snow, P.snow * w.snow, w.snow]);
     if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
     const kind = scene?.particle, calm = 1 - Math.min(1, w.rain + w.snow);
     if ((kind === 'leaf' || kind === 'petal') && calm > 0) out.push([PARTICLE[kind], P[kind] * Math.min(1, windNow * 1.4) * calm, 1]);
@@ -493,17 +496,45 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     for (const [kind, n, a] of list) { gl.uniform4f(uni(particleP, 'uG211P'), (now() / 1000) % 3600, kind, gl.canvas.width / Math.max(1, gl.canvas.height), wx); gl.uniform1f(uni(particleP, 'uG211A'), a); gl.uniform3f(uni(particleP, 'uG211PTint'), ...(state.sky ? env.tod.tint : [1, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, Math.round(n) * 6); }
     gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
   }
+  // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、貼地霧團、煙火走 GPU（odin-gfx-weather.mjs，取代上面螢幕空間的雪）；空拍機的天空跟台北時刻與天氣。
+  // 原廠在跑同一種（Legacy 地圖表／伺服器送的 SnowWeather、SakuraWeatherEffect、CloudWeatherEffect、PokJukWeatherEffect）就照原廠畫、我們不疊（同雨 R7 B3）。
+  const weather = installWeather({ gl, glState, WebGL, Altitude, noise, now });
+  let vendorFx = () => ({}), forcedShow = null, forcedPerf = 0, show = null, showAt = -Infinity, lookAt = -Infinity;
+  const groundInit = Ground.init;
+  Ground.init = function (...args) { const r = groundInit.apply(this, args); weather.onMap(); show = null; showAt = -Infinity; return r; };
+  let projW = null; const groundRender = Ground.render;
+  Ground.render = function (...args) { projW = args[2]; return groundRender.apply(this, args); }; // 這一幀的投影（同 viewNow 取法）
+  function weatherPlan() {
+    if (!state.sky || !env || env.indoor) return null;
+    const tier = weatherTier(level, GraphicsSettings.performanceMode), v = vendorFx() ?? {}, w = env.weather;
+    const ms = clockMs();
+    if (ms - showAt >= 1000 || (show && ms >= show.show.end)) { showAt = ms; const s = forcedShow && forcedShow.start + now() - forcedPerf < forcedShow.end ? forcedShow : fireworksAt(mapName, ms); show = s ? (show?.show === s ? show : { show: s, bursts: fireworkBursts(s) }) : null; } // 每秒查一次這張圖有沒有在放
+    return { tier, target: { snow: vendorWeather() || v.snow ? 0 : w.snow, petal: v.sakura ? 0 : w.petal, leaf: v.sakura ? 0 : w.leaf, mist: v.cloud ? 0 : w.mist },
+      fireworks: show && !v.pokjuk ? { ...show, nowMs: show.show === forcedShow ? forcedShow.start + now() - forcedPerf : ms } : null }; // 強制放的那一場照真的時間走（forceTime 固定時刻時也會炸開）
+  }
+  function drawWeather() {
+    const plan = weatherPlan(), me = hero(), d = env?.weather.windDir ?? [1, 0], wv = windNow * 3, sm = env?.weather.smog ?? 0;
+    const mist = [0.84 + (0.5 - 0.84) * sm, 0.86 + (0.45 - 0.86) * sm, 0.9 + (0.4 - 0.9) * sm, 0.3 + 0.12 * sm];
+    weather.frame(plan && { ...plan, view: viewNow, proj: projW, center: me?.position ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * wv, d[1] * wv], tint: env.tod.tint, mist });
+    const t = now();
+    if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62]) : null); } // 天空每秒換一次（時段、雲量）
+  }
+  const weatherList = () => { const p = weatherPlan(); return p ? [['snow', PARTICLE.snow], ['petal', PARTICLE.petal], ['leaf', PARTICLE.leaf]].filter(([k]) => p.target[k] > 0.02).map(([k, id]) => [id, p.target[k] * 100]) : []; }; // 診斷：我們這一刻要畫的雪／花／葉
+  const fxWeather = EffectManager.render;
+  EffectManager.render = function (...args) { const r = fxWeather.apply(this, args); if (!args[5]) drawWeather(); return r; }; // 角色之後那一次（args[5]＝beforeEntities）
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) drawParticles(); return r; }; // args[5]＝beforeEntities
   return {
     level: () => level,
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
-      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: particleList().map(([k, n]) => [k, Math.round(n)]) }),
+      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
     forceLevel(n) { const was = level; level = n; if (was >= LEVEL.LEGACY && n < LEVEL.LEGACY && !bake && mapName) void loadBake(mapName); }, // 診斷／驗收用；從第 4 級拉回來時補載烘焙圖
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
     forceTime(ms) { forcedTime = Number.isFinite(ms) ? ms : null; envAt = -Infinity; }, // 截圖／驗收用：固定某個時刻（null 回到伺服器時刻）
     forceWeather(kind) { forcedWeather = WEATHER[kind] ? kind : null; envAt = -Infinity; },
+    forceFireworks(sec) { const ms = clockMs(); forcedShow = Number(sec) > 0 ? { map: mapName, slot: -1 - Math.floor(ms / 1000), start: ms, end: ms + Number(sec) * 1000 } : null; forcedPerf = now(); showAt = -Infinity; }, // 驗收影片用：現在就放一場（sec 秒）
+    useVendorFx(fn) { vendorFx = typeof fn === 'function' ? fn : () => ({}); }, // odin-gfx-stage：原廠雪／櫻花落葉／雲霧／煙火在跑嗎
   };
 }
 

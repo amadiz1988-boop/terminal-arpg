@@ -26,9 +26,19 @@ import Session from './vendor/rbl/Engine/SessionStorage.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { installGfx } from './odin-gfx.mjs';
+import { fixCloudEffectId } from './odin-gfx-weather.mjs';
+import SakuraWeatherEffect from './vendor/rbl/Renderer/Effects/SakuraWeatherEffect.js';
+import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
+import PokJukWeatherEffect from './vendor/rbl/Renderer/Effects/PokJukWeatherEffect.js';
 
 export function installStageGfx(gl, enabled) {
   return installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera,
     sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()),
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
+}
+// G8L-211 天氣補齊（g211-gfx-weather）：原廠雲霧大小寫 bug 外包一層修（不改原廠檔）；原廠雪／櫻花落葉／雲霧／煙火在跑時，我們同一種不疊。
+export function installStageWeather(gfx) {
+  fixCloudEffectId(CloudWeatherEffect);
+  gfx?.useVendorFx?.(() => ({ snow: !!SnowWeather.isActive(), sakura: !!SakuraWeatherEffect.isActive(), cloud: !!CloudWeatherEffect.isActive(), pokjuk: !!PokJukWeatherEffect.isActive() }));
+  return gfx;
 }
