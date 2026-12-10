@@ -23,6 +23,7 @@
 // The clip's sound (12/06 user: it had none): what the player hears, from the page (sound(), app.js pageAudioCopy), added to the canvas stream as Web
 // MediaRecorder takes one stream (video + audio tracks). Legacy has no video (only Controls/ScreenShot.js), so no counterpart; a browser whose recorder
 // refuses the sound records the picture alone, as before.
+import { createDroneTour } from './odin-drone-tour.mjs';
 export const MAX_RECORD_MS = 60000; // DESIGN §17: one clip stops and saves itself after 60 s
 const VIDEO_TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
 export const HINT_MS = 4000; // the turn hint goes away by itself (or on the phone's turn, or a second press)
@@ -74,6 +75,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${name === 'sens' ? '' : svg(icon)}</i></button>`).join('');
   win.append(pad);
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
+  const tour = createDroneTour({ doc, store: view.localStorage, flying: () => flying() !== null }); // 第一次空拍機的線條引導：只讀畫面，不送任何指令
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
   let directed = false; // 沉浸模式 is on
   const store = view.localStorage;
@@ -349,7 +351,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
       doc.removeEventListener('fullscreenchange', screenChanged); doc.removeEventListener('webkitfullscreenchange', screenChanged);
       win.removeEventListener('pointerdown', down); win.removeEventListener('pointermove', moved);
       for (const type of ['pointerup', 'pointercancel']) win.removeEventListener(type, up);
-      doc.removeEventListener('odin-drone', droneChanged); gyroStop();
+      doc.removeEventListener('odin-drone', droneChanged); gyroStop(); tour.destroy();
       set('off'); showHint(null); showSheet(null); bar.remove(); pad.remove();
     },
   };
