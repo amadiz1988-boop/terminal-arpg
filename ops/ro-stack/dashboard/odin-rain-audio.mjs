@@ -7,6 +7,12 @@
 //   - free（:1166-1185）：停 LFO 與噪音、關 AudioContext。→ 雨停（雨量回 0）或換成原廠雨時同樣收掉。
 // 原廠雨（伺服器送 EF_RAIN）在跑時原廠自己有雨聲，呼叫端（odin-gfx.mjs）傳雨量 0，這裡就淡出關掉，不會兩套雨聲疊在一起。
 export const RAIN_VOLUME = 0.03; // 原廠 :49
+// 雷聲（R3，原廠 triggerThunderSound :641-689）：延遲＝距離×35 ms（夾 50～4000）、低通 max(80, 350 − 3×距離) Hz（越遠越悶）、
+// 音量 0.9 × max(0.15, 1 − 距離/70) × 玩家音量、2.5 秒指數退到 0.005 × 玩家音量；聲音本身是 3 秒、時間常數 0.8 秒衰減的白噪音。
+export function thunderSound(dist) {
+  const d = Math.max(0, Number(dist) || 0);
+  return { delayMs: Math.min(4000, Math.max(50, d * 35)), lowpass: Math.max(80, 350 - d * 3), gain: 0.9 * Math.max(0.15, 1 - d / 70) };
+}
 
 // sound：Legacy Preferences/Audio.js 的 Sound（{ play, volume }）；AudioCtx：建構子（測試傳假的）；random：亂數（測試固定）。
 export function createRainAudio({ sound, AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext, random = Math.random } = {}) {
@@ -48,7 +54,20 @@ export function createRainAudio({ sound, AudioCtx = globalThis.AudioContext || g
     src.connect(band); band.connect(g); g.connect(ctx.destination); src.start(now);
     src.onended = () => { try { src.disconnect(); band.disconnect(); g.disconnect(); } catch { /* ignore */ } };
   }
+  function thunder(dist) { // 原廠 :641-689。原廠用 setTimeout 延遲；這裡直接排在音訊時間軸上（start(現在＋延遲)），同樣的延遲、不用計時器
+    if (!ctx || !sound?.play) return false;
+    const S = thunderSound(dist), vol = Number(sound.volume) || 0, at = ctx.currentTime + S.delayMs / 1000, n = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, n, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < n; i++) data[i] = (random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.8));
+    const src = ctx.createBufferSource(); src.buffer = buffer;
+    const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = S.lowpass;
+    const g = ctx.createGain(); g.gain.setValueAtTime(S.gain * vol, at); g.gain.exponentialRampToValueAtTime(Math.max(1e-4, 0.005 * vol), at + 2.5);
+    src.connect(low); low.connect(g); g.connect(ctx.destination); src.start(at);
+    src.onended = () => { try { src.disconnect(); low.disconnect(); g.disconnect(); } catch { /* ignore */ } };
+    return true;
+  }
   return {
+    thunder,
     // 每幀：amount＝畫出來的雨量（0～1.6），dt 秒。玩家關音效、雨量回 0 → 關掉。
     update(amount, dt) {
       const want = sound?.play && amount > 0.01 && Boolean(AudioCtx);

@@ -5,8 +5,9 @@
 // - 雨聲：假 AudioContext 驗照原廠 initRainSound 的圖（:507-588）、音量跟雨量、關音效／雨停就關掉。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RAIN, RAIN_FS, RAIN_TIERS, RAIN_VS, buildSurface, gustBurst, rainDrops, rainTier, rampRain, surfaceSteps, installRain } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
-import { RAIN_VOLUME, createRainAudio } from '../ops/ro-stack/dashboard/odin-rain-audio.mjs';
+import { RAIN, RAIN_FS, RAIN_TIERS, RAIN_VS, buildSurface, gustBurst, heavyRain, rainAlpha, rainDrops, rainTier, rampRain, ringScale, surfaceSteps, installRain } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
+import { RAIN_VOLUME, createRainAudio, thunderSound } from '../ops/ro-stack/dashboard/odin-rain-audio.mjs';
+import { THUNDER, THUNDER_FS, THUNDER_VS, boltAlpha, createThunderClock, drawBolt, flashAlpha, installThunder } from '../ops/ro-stack/dashboard/odin-gfx-thunder.mjs';
 
 void test('odin-gfx-rain: 降級分級 L0～L3——畫面增強第 1～3 級對 L0～L2、效能模式 L3、第 4 級（全部原廠）不畫', () => {
   const rows = [ // [level, performanceMode, tier]（odin-gfx.mjs LEVEL：1 全開、2 關技能光、3 原廠影子、4 全部原廠）
@@ -35,8 +36,8 @@ void test('odin-gfx-rain: 雨量漸變——變大每秒 +0.25、變小每秒 �
 
 void test('odin-gfx-rain: 滴數——跟雨量成比例（暴雨 1.6 滿）、陣風最多 +45% 但不超過這一級上限；雨量 0 或不存在的級＝0', () => {
   const rows = [ // [tier, amount, burst, 期望]
-    [0, 1.6, 0, 1600], [0, 1, 0, 1000], [0, 0.5, 0, 500], [0, 3, 0, 1600], [0, 1, 1, 1450], [0, 1.6, 1, 1600], [0, 1, -1, 1000],
-    [1, 1, 0, 688], [2, 1, 0, 438], [3, 1, 0, 263], [3, 1.6, 0, 420],
+    [0, 1.6, 0, 2400], [0, 1, 0, 1000], [0, 0.5, 0, 500], [0, 3, 0, 2400], [0, 1, 1, 1450], [0, 1.6, 1, 2400], [0, 1, -1, 1000],
+    [1, 1, 0, 688], [2, 1, 0, 438], [3, 1, 0, 263], [3, 1.6, 0, 630],
     [0, 0, 0, 0], [0, 0.005, 0, 0], [0, -1, 0, 0], [0, Number.NaN, 0, 0], [0, undefined, 0, 0], [-1, 1, 0, 0], [4, 1, 0, 0], [undefined, 1, 0, 0],
   ];
   for (const [tier, amount, burst, want] of rows) assert.equal(rainDrops(tier, amount, burst), want, `tier ${tier} amount ${amount} burst ${burst}`);
@@ -295,4 +296,145 @@ void test('odin-rain-audio: 照原廠雨聲接法（粉紅噪音循環＋2.8 kHz
   const none = createRainAudio({ sound, AudioCtx: undefined }); none.update(1, 0.016); assert.ok(!none.active(), 'no Web Audio: silent');
   const broken = createRainAudio({ sound, AudioCtx: class { constructor() { throw new Error('blocked'); } } }); broken.update(1, 0.016); assert.ok(!broken.active(), 'blocked AudioContext: silent');
   const noPref = createRainAudio({ AudioCtx: Ctx }); noPref.update(1, 0.016); assert.ok(!noPref.active(), 'no sound preference: silent');
+});
+
+// ==== R3：大雨加密／加亮、廣角水花加大、打雷閃電（照原廠 RainWeather.js） ====
+void test('odin-gfx-rain R3: 大雨（雨量 ≥1.4，暴雨 1.6）雨絲加密 1.5 倍、亮 1.3 倍；雨（1）以下不變；1.2～1.4 平滑', () => {
+  const bad = [undefined, null, Number.NaN, 0, '', false, 'toString', '__proto__', 'constructor', -1];
+  for (const x of bad) { assert.equal(heavyRain(x), 0, `heavy ${String(x)}`); assert.ok(rainAlpha(Number(x) || 0) <= 1, `alpha ${String(x)}`); }
+  const rows = [[0.5, 0], [1, 0], [1.2, 0], [1.3, 0.5], [1.4, 1], [1.6, 1], [3, 1]]; // [雨量, 大雨程度]（工作單：雨量 ≥ 大雨門檻；WEATHER rain 1／storm 1.6）
+  for (const [a, h] of rows) assert.ok(Math.abs(heavyRain(a) - h) < 1e-9, `heavy(${a}) = ${heavyRain(a)}`);
+  for (let a = 1.2; a < 1.4; a += 0.01) assert.ok(heavyRain(a + 0.01) >= heavyRain(a) && heavyRain(a + 0.01) - heavyRain(a) < 0.1, `smooth at ${a}`);
+  assert.equal(rainDrops(0, 1.6), Math.round(1600 * 1.5), 'storm at L0: 1.5 × the r2 count');
+  for (const t of [0, 1, 2, 3]) { assert.equal(rainDrops(t, 1.6), Math.round(RAIN_TIERS[t].drops * 1.5), `tier ${t} storm`); assert.equal(rainDrops(t, 1), Math.min(RAIN_TIERS[t].drops, Math.round(RAIN_TIERS[t].drops / 1.6)), `tier ${t} rain unchanged`); }
+  assert.ok(Math.abs(rainAlpha(1.6) - 1.3) < 1e-9 && rainAlpha(1) === 1 && Math.abs(rainAlpha(0.5) - 0.775) < 1e-9, 'brighter only when heavy');
+  assert.deepEqual({ ...RAIN.heavy }, { from: 1.2, to: 1.4, drops: 1.5, bright: 1.3 });
+});
+
+void test('odin-gfx-rain R3: 水花環廣角加大——Legacy 鏡頭 zoom 125（預設）＝1、325（最遠）＝1.5，中間線性；缺值當近鏡頭', () => {
+  const rows = [[125, 1], [100, 1], [65, 1], [225, 1.25], [325, 1.5], [3000, 1.5], [undefined, 1], [null, 1], [Number.NaN, 1], [0, 1], ['', 1], [false, 1], ['toString', 1], ['__proto__', 1], ['constructor', 1]];
+  for (const [z, w] of rows) assert.ok(Math.abs(ringScale(z) - w) < 1e-9, `zoom ${String(z)}: ${ringScale(z)}`);
+  assert.match(RAIN_VS, /RG\[l\] \* \(1\.0 \+ uTier\.w\)/, 'ring radius × (1 + extra)');
+});
+
+void test('odin-gfx-rain R3 著色器: 廣角（額外放大 0.5）水花環明顯變大；近鏡頭（0）同 r2', { timeout: 120000 }, async () => {
+  const times = Array.from({ length: 16 }, (_, i) => 20 + i * 0.111), base = { drops: 1600, times, streak: 0, tier: [0, 1, 0] };
+  const [near, wide] = await renderRain([base, { ...base, tier: [0, 1, 0, 0.5] }]);
+  assert.ok(wide.ground > near.ground * 1.5 && wide.roof > near.roof * 1.3, `rings ×1.5 radius ${JSON.stringify([near, wide])}`);
+  assert.equal(wide.under, 0, 'still nothing under the roof');
+});
+
+void test('odin-gfx-thunder: 閃光照原廠 :858-903——單閃 40 ms 亮到 0.6、350 ms 退；連閃先 0.45 在 80 ms 退、停到 160 ms 再單閃一次；閃完 null', () => {
+  const single = [[0, 0], [20, 0.3], [40, 0.6], [215, 0.3], [389.9, 0.6 * (1 - 349.9 / 350)], [390, null], [1000, null]];
+  for (const [e, a] of single) { const v = flashAlpha(e, false); assert.ok(a === null ? v === null : Math.abs(v - a) < 1e-9, `single ${e}: ${v}`); }
+  const double = [[0, 0.45], [40, 0.225], [80, 0], [159, 0], [160, 0], [180, 0.3], [200, 0.6], [375, 0.3], [549.9, 0.6 * (1 - 349.9 / 350)], [550, null]];
+  for (const [e, a] of double) { const v = flashAlpha(e, true); assert.ok(a === null ? v === null : Math.abs(v - a) < 1e-9, `double ${e}: ${v}`); }
+  for (const e of [-1, undefined, null, Number.NaN, '', 'toString', '__proto__', 'constructor']) assert.equal(flashAlpha(e, false), e === null || e === '' ? 0 : null, `elapsed ${String(e)}`);
+  const bolt = [[0, 1], [60, 1], [100, 0.5], [139, 1 / 80], [140, 0], [500, 0], [-1, 0], [undefined, 0], [Number.NaN, 0]];
+  for (const [e, a] of bolt) assert.ok(Math.abs(boltAlpha(e) - a) < 1e-9, `bolt ${e}: ${boltAlpha(e)}`);
+  assert.deepEqual([...THUNDER.interval, ...THUNDER.dist, THUNDER.double, THUNDER.fadeIn, THUNDER.fadeOut, THUNDER.peak, THUNDER.effectId, THUNDER.effectMs, THUNDER.bolt.lift], [6000, 25000, 15, 55, 0.4, 40, 350, 0.6, 30, 60, 8]);
+  assert.deepEqual(THUNDER.bolt.size.map(x => +x.toFixed(4)), [0.5143, 1.0286], 'SpriteRenderer size 18×36 / 175 × xSize 5');
+});
+
+const lcg = (seed = 7) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+void test('odin-gfx-thunder 排程: 下雨就打——開雨 6～25 秒後第一次、之後每次間隔 6～25 秒、落點 15～55 格、四成連閃；雨停清掉、再下雨重新等', () => {
+  const c = createThunderClock(lcg(11)), strikes = [];
+  let t = 0;
+  for (; t < 2 * 3600e3; t += 16) { const s = c.update(t, true); if (s) strikes.push(s); }
+  assert.ok(strikes[0].at >= 6000 && strikes[0].at <= 25016, `first strike ${strikes[0].at}`);
+  const gaps = strikes.slice(1).map((s, i) => s.at - strikes[i].at);
+  assert.ok(gaps.every(g => g >= 6000 && g <= 25000 + 550 + 16), `gaps ${Math.min(...gaps)}..${Math.max(...gaps)}`);
+  assert.ok(strikes.length > 7200e3 / 16500 * 0.85 && strikes.length < 7200e3 / 15500 * 1.15, `about one per 15.5 s: ${strikes.length}`);
+  assert.ok(strikes.every(s => s.dist >= 15 && s.dist <= 55 && s.angle >= 0 && s.angle < 2 * Math.PI));
+  const dbl = strikes.filter(s => s.double).length / strikes.length; assert.ok(dbl > 0.33 && dbl < 0.47, `double flashes ${dbl}`);
+  assert.equal(c.update(t, false), null); assert.equal(c.current(), null, 'rain stopped: flash cleared');
+  let again = null; for (let u = t; !again; u += 16) again = c.update(u, true) && u; assert.ok(again - t >= 6000, `rain again: waits ${again - t} ms`);
+  const d = createThunderClock(lcg(3)); d.update(0, true); d.force(100); assert.ok(d.update(100, true), 'forced'); assert.equal(d.update(116, true), null, 'no second strike while flashing');
+  const off = createThunderClock(lcg(5)); for (let u = 0; u < 60e3; u += 16) assert.equal(off.update(u, false), null, 'no rain: no thunder');
+});
+
+function thunderRig({ tier = 0 } = {}) {
+  const calls = [], spam = [], made = { tex: 0, canvas: 0 }; let t = 0;
+  const gl = new Proxy({}, { get: (o, k) => (k === 'drawArrays' ? (...a) => calls.push(['draw', ...a]) : k === 'createTexture' ? () => (made.tex++, {}) : k === 'isEnabled' ? () => true
+    : k === 'uniform4f' ? (l, ...v) => calls.push(['u4', l, ...v]) : k === 'getUniformLocation' ? (p, n) => n : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
+  const canvas = () => (made.canvas++, { width: 256, height: 512, getContext: () => new Proxy({}, { get: () => () => {} }) });
+  const th = installThunder({ gl, glState: { blend: [1, 2, 3, 4], program: null, depthMask: true }, WebGL: { createShaderProgram: () => ({}) }, Altitude: { getCellHeight: (x, y) => x + y }, EffectManager: { spam: p => spam.push(p) }, makeCanvas: canvas, random: lcg(9), now: () => t });
+  const frame = (on = true, ms = 16) => { t += ms; return th.frame({ on, tier, hero: [100, 100, 0], view: new Float32Array(16), proj: new Float32Array(16), tick: t }); };
+  return { th, calls, spam, made, frame, at: () => t };
+}
+void test('odin-gfx-thunder install: 打雷＝EffectManager.spam 雷暴特效 30（落點地面高度、60 ms）＋全畫面閃光＋閃電看板；貼圖整局只產生一次；L3 不打', () => {
+  const r = thunderRig(), strikes = [];
+  for (let i = 0; i < 225000; i++) { const n = r.calls.length, x = r.frame(); if (x.strike) strikes.push({ x, draws: r.calls.slice(n).filter(c => c[0] === 'draw') }); }
+  assert.ok(strikes.length > 180, `strikes in an hour (16 ms frames): ${strikes.length}`);
+  assert.equal(r.spam.length, strikes.length, 'one thunderstorm effect per strike');
+  for (const p of r.spam) {
+    const d = Math.hypot(p.position[0] - 100, p.position[1] - 100);
+    assert.ok(d >= 15 - 1e-9 && d <= 55 + 1e-9, `15～55 cells from the hero: ${d}`);
+    assert.equal(p.position[2], p.position[0] + p.position[1], 'height = Altitude.getCellHeight at the strike');
+    assert.equal(p.effectId, 30); assert.equal(p.duration, 60); assert.equal(typeof p.startTick, 'number');
+  }
+  assert.equal(r.made.tex, 1, 'bolt texture made once'); assert.equal(r.made.canvas, 1, 'bolt drawn once');
+  const first = strikes[0].draws; assert.ok(first.length >= 1 && first.length <= 2 && first.every(c => c[1] === 'TRIANGLES' && c[2] === 0 && c[3] === 6), `strike frame: flash and/or bolt ${JSON.stringify(first)}`);
+  const quiet = thunderRig(); quiet.frame(); const n = quiet.calls.length; for (let i = 0; i < 300; i++) quiet.frame(); assert.equal(quiet.calls.length, n, 'no flash: no draw call');
+  const l3 = thunderRig({ tier: 3 }); for (let i = 0; i < 3600; i++) l3.frame(); assert.equal(l3.spam.length, 0, 'L3: no thunder'); assert.equal(l3.made.tex, 0);
+  const off = thunderRig(); for (let i = 0; i < 3600; i++) off.frame(false); assert.equal(off.spam.length, 0, 'not raining: no thunder');
+  const f = thunderRig(); f.frame(); f.th.force(); const s = f.frame(); assert.ok(s.strike, 'forceThunder: next frame');
+  const peak = []; for (let i = 0; i < 40; i++) peak.push(f.frame().flash); assert.ok(Math.max(...peak) <= 0.6 + 1e-9 && Math.max(...peak) > 0.5, `flash peak ${Math.max(...peak)}`);
+});
+
+void test('odin-gfx-thunder 貼圖: 照原廠 :262-294 中點位移——白線 3.5 寬、藍光暈 18、從上中 (128,10) 往下到 500 列', () => {
+  const ops = [], set = {};
+  const ctx = new Proxy({}, { get: (o, k) => (k in set ? set[k] : (...a) => ops.push([k, ...a])), set: (o, k, v) => { set[k] = v; return true; } });
+  drawBolt({ width: 256, height: 512, getContext: () => ctx }, lcg(2));
+  const moves = ops.filter(o => o[0] === 'moveTo'), lines = ops.filter(o => o[0] === 'lineTo');
+  assert.deepEqual(moves[0].slice(1), [128, 10]); assert.equal(lines.at(-1)[2], 500);
+  assert.ok(Math.abs(lines.at(-1)[1] - 128) <= 20, 'ends within ±20 of the centre');
+  assert.ok(moves.length >= 32 && ops.filter(o => o[0] === 'stroke').length === moves.length, `${moves.length} segments`);
+  assert.deepEqual([set.strokeStyle, set.lineWidth, set.shadowColor, set.shadowBlur], ['#ffffff', 3.5, '#80bfff', 18]);
+});
+
+void test('odin-rain-audio 雷聲: 照原廠 :641-689——延遲 距離×35 ms（50～4000）、低通 350−3×距離（≥80）、音量 0.9×max(0.15, 1−距離/70)×玩家音量；排在音訊時間軸上', () => {
+  const rows = [[0, 50, 350, 0.9], [1, 50, 347, 0.9 * (69 / 70)], [15, 525, 305, 0.9 * (55 / 70)], [55, 1925, 185, 0.9 * (15 / 70)], [100, 3500, 80, 0.135], [200, 4000, 80, 0.135],
+    [undefined, 50, 350, 0.9], [null, 50, 350, 0.9], [Number.NaN, 50, 350, 0.9], ['', 50, 350, 0.9], [-5, 50, 350, 0.9], ['toString', 50, 350, 0.9]];
+  for (const [d, ms, hz, g] of rows) { const s = thunderSound(d); assert.ok(s.delayMs === ms && s.lowpass === hz && Math.abs(s.gain - g) < 1e-9, `${String(d)}: ${JSON.stringify(s)}`); }
+  const { Ctx, made, log } = fakeAudio(), sound = { play: true, volume: 0.5 };
+  const a = createRainAudio({ sound, AudioCtx: Ctx, random: () => 0.75 });
+  assert.equal(a.thunder(30), false, 'no rain sound running: silent (Legacy needs its audioCtx too, :645)');
+  a.update(1, 0.016); const ctx = made[0]; ctx.currentTime = 10;
+  const starts = []; const src0 = ctx.createBufferSource; ctx.createBufferSource = () => { const n = src0.call(ctx); n.start = at => starts.push(at); return n; };
+  log.gains.length = 0;
+  assert.equal(a.thunder(30), true);
+  assert.ok(Math.abs(starts[0] - (10 + 1.05)) < 1e-9, `starts after 30 × 35 ms: ${starts[0]}`);
+  assert.equal(ctx.filters.at(-1).type, 'lowpass'); assert.equal(ctx.filters.at(-1).frequency.value, 260);
+  assert.ok(Math.abs(log.gains.at(-1)[1] - 0.9 * (40 / 70) * 0.5) < 1e-9, `volume ${log.gains.at(-1)[1]}`);
+  sound.play = false; assert.equal(a.thunder(30), false, 'sound off');
+});
+
+void test('odin-gfx-thunder 著色器: 全畫面閃光＝原廠顏色×強度蓋滿；閃電看板只在落點那一塊、畫布第 0 列（閃電起點）朝上', { timeout: 120000 }, async () => {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage();
+    const r = await page.evaluate(({ vs, fs }) => {
+      const S = 64, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+      const gl = cv.getContext('webgl2', { premultipliedAlpha: true });
+      const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+      const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
+      const U = n => gl.getUniformLocation(p, n), read = () => { const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+      gl.viewport(0, 0, S, S); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1i(U('uMode'), 0); gl.uniform4f(U('uColor'), 0.85, 0.92, 1.0, 0.6); gl.drawArrays(gl.TRIANGLES, 0, 6);
+      const f = read(), corners = [0, S - 1, S * (S - 1), S * S - 1].map(i => [f[i * 4], f[i * 4 + 1], f[i * 4 + 2]]);
+      const tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, tex); // 2×2：第 0 列不透明白、第 1 列透明
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0]));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1i(U('uMode'), 1); gl.uniform1i(U('uTex'), 12); gl.uniformMatrix4fv(U('uMV'), false, I); gl.uniformMatrix4fv(U('uP'), false, I);
+      gl.uniform3f(U('uAt'), 0, 0, 0); gl.uniform2f(U('uSize'), 1, 1); gl.uniform4f(U('uColor'), 0.9, 0.95, 1.0, 1); gl.drawArrays(gl.TRIANGLES, 0, 6);
+      const b = read(), lit = (x, y) => b[(y * S + x) * 4] > 100; // readPixels 第 0 列在畫面底
+      return { corners, top: lit(32, 40), bottom: lit(32, 24), outside: [lit(4, 32), lit(60, 32), lit(32, 4), lit(32, 60)] };
+    }, { vs: THUNDER_VS, fs: THUNDER_FS });
+    for (const c of r.corners) assert.deepEqual(c.map(v => Math.abs(v - Math.round(255 * 0.6 * [0.85, 0.92, 1][c.indexOf(v)])) <= 2), [true, true, true], `flash covers the screen ${JSON.stringify(r.corners)}`);
+    assert.ok(r.top && !r.bottom, `canvas row 0 at the top of the billboard ${JSON.stringify(r)}`);
+    assert.deepEqual(r.outside, [false, false, false, false], 'bolt only on its billboard');
+  } finally { await browser.close(); }
 });

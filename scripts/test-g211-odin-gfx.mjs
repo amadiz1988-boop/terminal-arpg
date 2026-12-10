@@ -609,7 +609,7 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
   r.Ground.init(r.gl, {}); assert.equal(r.gfx.diagnostics().rain.grid, null, 'map change: the old roof grid is dropped');
   const low = rig({ performanceMode: true, io: { hero: () => ({ position: [10, 10, 0] }) } }); low.Ground.init(low.gl, {});
   low.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); low.gfx.forceWeather('storm'); low.advance(1500); low.frame(); low.EffectManager.render(low.gl, null, null, null, 0, false);
-  assert.equal(low.gfx.diagnostics().rain.drawn, 420, 'performance mode: L3 (storm 1.6 = its full 420)');
+  assert.equal(low.gfx.diagnostics().rain.drawn, 630, 'performance mode: L3 (storm 1.6 = its full 420)');
 });
 
 void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {
@@ -651,4 +651,26 @@ void test('odin-gfx 雨 R2: 換圖時 Models.init 的頂點拿去建「頭上最
   fx(); assert.equal(ctxs, 1, 'and stays off');
   vendor = false; fx(); fx(); assert.equal(ctxs, 2);
   sound.play = false; fx(); assert.equal(closed, 2, 'player turned sound off');
+});
+
+void test('odin-gfx 雷 R3: 下雨時照原廠打雷（spam 雷暴特效 30、帶 Legacy tick、雷聲接上）；原廠 EF_RAIN 在跑、晴天、效能模式（L3）都不打', () => {
+  let vendor = false; const spam = [], thunders = [];
+  class Ctx { constructor() { this.sampleRate = 100; this.currentTime = 0; this.destination = {}; }
+    createBuffer(c, n) { const d = new Float32Array(n); return { getChannelData: () => d }; } close() {}
+    createBufferSource() { return this.node(); } createBiquadFilter() { return this.node(); } createGain() { return this.node(); } createOscillator() { return this.node(); }
+    node() { return { connect() {}, disconnect() {}, start: at => { if (at > 0) thunders.push(at); }, stop() {}, frequency: {}, Q: {}, gain: { setValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} } }; } }
+  const EffectManager = { add() {}, render() {}, spam: p => spam.push(p) };
+  const doc = globalThis.document; globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) }; // 閃電貼圖的 2D 畫布
+  try {
+  const mk = (performanceMode = false) => { const r = rig({ performanceMode, io: { hero: () => ({ position: [50, 50, 0] }), vendorWeather: () => vendor, EffectManager, sound: { play: true, volume: 1 }, AudioCtx: Ctx } }); r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); return r; };
+  const r = mk(), fx = (x = r) => { x.frame(); EffectManager.render(x.gl, null, null, null, 4242, false); };
+  r.gfx.forceWeather('rain'); fx(); fx();
+  r.gfx.forceThunder(); fx();
+  assert.equal(spam.length, 1, 'forced strike'); assert.equal(spam[0].effectId, 30); assert.equal(spam[0].startTick, 4242, 'Legacy tick from EffectManager.render args[4]');
+  assert.equal(thunders.length, 1, 'thunder sound scheduled'); assert.equal(r.gfx.diagnostics().thunder.strikes, 1);
+  for (let i = 0; i < 26 * 60; i++) fx(); assert.ok(spam.length >= 2, `rain keeps thundering every 6～25 s: ${spam.length}`);
+  vendor = true; const n = spam.length; r.gfx.forceThunder(); for (let i = 0; i < 26 * 60; i++) fx(); assert.equal(spam.length, n, 'Legacy rain running: it thunders itself, ours does not');
+  vendor = false; r.gfx.forceWeather('clear'); r.gfx.forceThunder(); for (let i = 0; i < 60; i++) fx(); assert.equal(spam.length, n, 'no rain: no thunder');
+  const low = mk(true); low.gfx.forceWeather('storm'); fx(low); low.gfx.forceThunder(); for (let i = 0; i < 26 * 60; i++) fx(low); assert.equal(spam.length, n, 'L3 (performance mode): no thunder');
+  } finally { globalThis.document = doc; }
 });
