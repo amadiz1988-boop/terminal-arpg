@@ -571,14 +571,14 @@ void test('R2 snow: 遠小清、近大糊（SNOW_LAYERS 表＋真的 WebGL2 畫�
   }
   assert.ok(SNOW_LAYERS.at(-1)[1] >= SNOW_LAYERS[0][2] * 3, '近的至少是遠的 3 倍大');
   assert.equal(SNOW_LAYERS[0][3], 0, '最遠一層清楚');
-  assert.ok(FLAKES.petal.size[0] >= 0.4, '花瓣至少 0.4 格（0.26～0.36 在手機上只是粉點）');
+  assert.deepEqual([...FLAKES.petal.size], [0.11, 0.155], '花瓣尺寸＝r3 的 1/4（使用者 12/10 R4）');
   const cam = { view: [...lookAt([100.5, -14, 116], [100.5, -1, 100.5])], proj: [...perspective(0.9, 130 / 280, 0.5, 400)] };
   const out = await inChrome(renderHist, { vs: FLAKE_VS, fs: FLAKE_FS, ...cam, cases: [flakeCase([900, 900, 900, 900]), flakeCase([0, 320, 320, 320])] });
   const [snow, petal] = out;
   assert.ok(snow.crisp > 60, `遠的：實心亮點 ${snow.crisp}`);
   assert.ok(snow.soft > snow.crisp * 5, `近的：半透明糊團面積遠大於實心點 ${snow.soft} vs ${snow.crisp}（正常約 9 倍；近層不糊、不分層大小、不分層透明度都掉到 3 倍以下）`);
   assert.ok(snow.lit > 1300, `近層夠多：有畫到 ${snow.lit}（正常約 1600；近層比例反了約 1000）`);
-  assert.ok(petal.lit > 900, `花瓣夠大（${petal.lit} 像素）`);
+  assert.ok(petal.lit > 60 && petal.lit < 300, `花瓣縮 1/4 後的像素數（${petal.lit}；正常約 101，r3 尺寸約 1600）`);
 });
 // 讀回亮度直方：crisp＝很亮（實心）、soft＝半透明（糊）、lit＝有畫到
 function renderHist(arg) {

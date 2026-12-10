@@ -17,7 +17,7 @@ const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold 
 // 四種落下物：speed 落速（格/秒）、top 生成高度（格）、box 主角周圍盒子半邊長（格）、size 大小（格）、rest 落地後留幾秒、sway 搖擺幅度（格）、swayHz、drift 受風比例。
 export const FLAKES = Object.freeze({
   snow: Object.freeze({ speed: Object.freeze([3.2, 4.8]), top: Object.freeze([14, 22]), box: 16, size: Object.freeze([0.12, 0.2]), rest: 1.4, sway: 0.35, swayHz: 0.5, drift: 0.8 }),
-  petal: Object.freeze({ speed: Object.freeze([2.6, 4.0]), top: Object.freeze([14, 24]), box: 15, size: Object.freeze([0.44, 0.62]), rest: 5, sway: 0.9, swayHz: 0.45, drift: 1 }), // R2：0.26～0.36 在手機上只是粉點，放大到看得出花瓣形
+  petal: Object.freeze({ speed: Object.freeze([2.6, 4.0]), top: Object.freeze([14, 24]), box: 15, size: Object.freeze([0.11, 0.155]), rest: 5, sway: 0.9, swayHz: 0.45, drift: 1 }), // R4（使用者 12/10）：r3 的 0.44～0.62 先縮 1/4；原廠花瓣約 22～36 像素寬（sakura01 45px × size 0.5～0.8）
   leaf: Object.freeze({ speed: Object.freeze([1.6, 3.0]), top: Object.freeze([12, 20]), box: 15, size: Object.freeze([0.28, 0.4]), rest: 6, sway: 0.6, swayHz: 0.3, drift: 0.9 }),
   mist: Object.freeze({ speed: Object.freeze([0, 0]), top: Object.freeze([0.4, 1.8]), box: 20, size: Object.freeze([5, 9]), rest: 0, sway: 0, swayHz: 0, drift: 0.5 }),
 });
