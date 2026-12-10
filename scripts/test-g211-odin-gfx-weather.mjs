@@ -411,7 +411,7 @@ function renderSky({ vertex, fragment, shots }) {
 }
 const skyShot = (yaw, look, time = 40, zenith = false) => { // 空拍機抬頭 20°（手機直式），odin-sky draw 同一套 uRay／uToWorld；zenith：正上方廣角（雲平面的格線在畫面上是水平／垂直線）
   const y = yaw * Math.PI / 180, eye = [100, -20, 100], at = zenith ? [100, -21, 100] : [100 + Math.sin(y), -20 - Math.tan(20 * Math.PI / 180), 100 + Math.cos(y)];
-  const v = zenith ? lookAt(eye, at, [0, 0, 1]) : lookAt(eye, at), P = perspective(zenith ? 2.0 : 0.9, 120 / 260, 1, 800), toWorld = new Array(9);
+  const v = zenith ? lookAt(eye, at, [0, 0, 1]) : lookAt(eye, at), P = perspective(zenith ? 2.0 : 0.9, 120 / 260, 1, 800), toWorld = Array.from({ length: 9 });
   for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) toWorld[col * 3 + row] = v[row * 4 + col];
   return { toWorld, ray: [1 / P[0], 1 / P[5], P[8] / P[0], P[9] / P[5]], look, time };
 };
@@ -454,11 +454,11 @@ void test('R2 sky: 雲是一朵朵有邊界的雲團——沒有上下貫穿的�
   for (const [i, o] of zen.entries()) { // 正上方（雲平面的格線在畫面上是水平／垂直線）：亮度不准沿著一條垂直線跳（雲團沿 x 排，跨的是 x 格線；水平的平底是積雲本來的樣子）
     const W = 120, H = 260; let best = 0;
     for (let x = 0; x < W - 1; x++) { let run = 0; for (let y = 0; y < H; y++) { run = Math.abs(v(o, y * W + x) - v(o, y * W + x + 1)) > 0.3 ? run + 1 : 0; best = Math.max(best, run); } }
-    assert.ok(best < 16, `正上方第 ${i} 張：直線切邊 ${best} 像素（雲團圓弧端約 10）`);
+    assert.ok(best < 12, `正上方第 ${i} 張：直線切邊 ${best} 像素（雲團圓弧端最多 10；只看自己那格時被格線切成 11～15）`);
   }
   for (const o of zen.slice(0, 4)) { // 晴天：雲外是乾淨的天空（雲團外沒有霧帶）
     let any = 0, core = 0; for (let i = 0; i < 120 * 260; i++) { const x = v(o, i); if (x > 0.04) any++; if (x > 0.6) core++; }
-    assert.ok(any < core * 1.5 + 50, `雲外沒有霧帶（有畫到 ${any}、雲心 ${core}）`);
+    assert.ok(any < core * 1.3 + 50, `雲外沒有霧帶（有畫到 ${any}、雲心 ${core}；正常約 1.2 倍，雲團外也長雲時約 1.45 倍）`);
   }
   // 黃昏／夜裡：雲的位置跟中午一樣（同一時刻），取中午雲心（最白）那些像素看顏色
   const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -516,11 +516,21 @@ function renderExtent(arg) {
     for (const [name, kind, v] of c.u) gl[`uniform${kind}`](U(name), ...v);
     gl.drawArrays(gl.TRIANGLES, 0, c.verts);
     const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    let n = 0, y0 = 9, y1 = -9;
-    for (let i = 0; i < W * H; i++) if (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] > 60) { n++; const y = (Math.floor(i / W) + 0.5) / H * 2 - 1; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    return { n, y0, y1 };
+    let n = 0, y0 = 9, y1 = -9, cy = 0;
+    for (let i = 0; i < W * H; i++) if (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] > 60) { n++; const y = (Math.floor(i / W) + 0.5) / H * 2 - 1; y0 = Math.min(y0, y); y1 = Math.max(y1, y); cy += y; }
+    return { n, y0, y1, cy: cy / Math.max(n, 1) };
   });
 }
+
+void test('R2 fireworks: 放大時重力跟著放大——整朵等比例變大（下垂量也加倍），不會越大越不垂', { timeout: 120000 }, async () => {
+  const b = fireworkBursts({ map: 'prontera', slot: 7, start: 0, end: 40e3 })[0], cam = CAMS.god, a = burstAnchor(cam.view, cam.proj, b.sx, b.sy, 0, b.height), asc = a[3] / FIREWORK.rise;
+  const c = ndcOf(cam.view, cam.proj, a[0], a[2] + a[3], a[1])[1]; // 炸開點在畫面上的高度
+  const at = s => ({ verts: 151 * 6, u: [['uB', '4fv', [[a[0], a[1], a[2], asc + 1.3, 0, 0, 0, 0]]], ['uB2', '4fv', [[a[3], b.color + b.color2 * 8, s, b.j, 0, 0, 0, 0]]], ['uCount', '2i', [1, 150]], ['uV', '3f', [130, 280, 280 / 844]]] });
+  const [small, big] = await inChrome(renderExtent, { vs: FIREWORK_VS, fs: FIREWORK_FS, view: [...cam.view], proj: [...cam.proj], cases: [at(a[4] * 0.5), at(a[4])] });
+  const drop = o => c - o.cy, k = drop(big) / drop(small);
+  assert.ok(drop(small) > 0.01, `炸開 1.3 秒火花往下垂（${drop(small).toFixed(3)}）`);
+  assert.ok(k > 1.6 && k < 2.4, `大小 2 倍，下垂量也約 2 倍（${k.toFixed(2)}）`);
+});
 
 void test('R2 fireworks: 存活時間照這一發實際升多高算（抬頭鏡頭炸開點常被推高，不能炸開 0.3 秒就剔掉）', () => {
   const b = { j: 0, at: 0, height: 14 }, asc = 28 / FIREWORK.rise;
@@ -535,7 +545,8 @@ void test('R2 fireworks: 存活時間照這一發實際升多高算（抬頭鏡�
   r.w.frame(r.plan({ target: {}, ...cam, fireworks: fw((H / FIREWORK.rise + 1.0) * 1000) }));
   const first = r.w.diagnostics().fireworks[0];
   assert.ok(first && first[4] === H && Math.abs(first[3] - (H / FIREWORK.rise + 1.0)) < 0.02, `第 0 發炸開 1 秒後還在畫 ${JSON.stringify(first)}`);
-  assert.ok(first[5] > 0, '診斷帶大小倍率');
+  const want = bursts[0].scale * burstAnchor(cam.view, cam.proj, bursts[0].sx, bursts[0].sy, 0, bursts[0].height)[4];
+  assert.ok(Math.abs(first[5] - want) < 0.002, `畫的大小＝排程倍率 × 畫面比例倍率（${first[5]} ≈ ${want.toFixed(3)}，排程 ${bursts[0].scale.toFixed(3)}）`);
 });
 
 // ---- 3. 工業霧：照原廠 cloud3（灰褐、0.78），俯視鏡頭看得出 ----
@@ -545,7 +556,7 @@ void test('R2 smog: 工業霧＝原廠 cloud3——霧團顏色與不透明度 [
   const smog = fogOf('smog'), thick = fogOf('fog');
   assert.deepEqual(smog.mist.map(v => +v.toFixed(3)), [0.47, 0.43, 0.39, 0.78], '霧團＝原廠 PROFILE 233');
   assert.ok(smog.fog.exist && smog.fog.near < 1 && Math.abs(smog.fog.far - 150) < 1, `霧起訖 ${smog.fog.near}～${smog.fog.far}`);
-  assert.ok(smog.fog.color[0] > smog.fog.color[2] + 0.05, `霧色灰褐 ${[...smog.fog.color].map(v => v.toFixed(2))}`);
+  assert.ok(smog.fog.color[0] > smog.fog.color[2] + 0.05, `霧色灰褐 ${[...smog.fog.color].map(v => v.toFixed(2)).join(', ')}`);
   assert.ok(Math.abs(thick.fog.near - 24) < 1 && Math.abs(thick.fog.far - 150) < 1, `濃霧照舊 ${thick.fog.near}～${thick.fog.far}`);
   assert.ok(thick.mist[3] < 0.5 && thick.mist[2] > thick.mist[0], '濃霧霧團照舊（白、淡）');
   assert.equal(WEATHER.smog.fog, 1); assert.equal(WEATHER.smog.mist, 1);
@@ -555,7 +566,7 @@ void test('R2 smog: 工業霧＝原廠 cloud3——霧團顏色與不透明度 [
 void test('R2 snow: 遠小清、近大糊（SNOW_LAYERS 表＋真的 WebGL2 畫出實心小點與半透明大糊團）；櫻花放大', { timeout: 120000 }, async () => {
   assert.equal(SNOW_LAYERS.at(-1)[0], 1);
   for (let i = 1; i < SNOW_LAYERS.length; i++) {
-    const [p0, lo0, hi0, s0] = SNOW_LAYERS[i - 1], [p1, lo1, hi1, s1] = SNOW_LAYERS[i];
+    const [p0, , hi0, s0] = SNOW_LAYERS[i - 1], [p1, lo1, hi1, s1] = SNOW_LAYERS[i];
     assert.ok(p1 > p0 && lo1 >= hi0 && hi1 > hi0 && s1 > s0, `第 ${i} 層比前一層大、比較糊`);
   }
   assert.ok(SNOW_LAYERS.at(-1)[1] >= SNOW_LAYERS[0][2] * 3, '近的至少是遠的 3 倍大');
@@ -565,7 +576,8 @@ void test('R2 snow: 遠小清、近大糊（SNOW_LAYERS 表＋真的 WebGL2 畫�
   const out = await inChrome(renderHist, { vs: FLAKE_VS, fs: FLAKE_FS, ...cam, cases: [flakeCase([900, 900, 900, 900]), flakeCase([0, 320, 320, 320])] });
   const [snow, petal] = out;
   assert.ok(snow.crisp > 60, `遠的：實心亮點 ${snow.crisp}`);
-  assert.ok(snow.soft > snow.crisp * 1.5, `近的：半透明糊團面積大 ${snow.soft} vs ${snow.crisp}`);
+  assert.ok(snow.soft > snow.crisp * 5, `近的：半透明糊團面積遠大於實心點 ${snow.soft} vs ${snow.crisp}（正常約 9 倍；近層不糊、不分層大小、不分層透明度都掉到 3 倍以下）`);
+  assert.ok(snow.lit > 1300, `近層夠多：有畫到 ${snow.lit}（正常約 1600；近層比例反了約 1000）`);
   assert.ok(petal.lit > 900, `花瓣夠大（${petal.lit} 像素）`);
 });
 // 讀回亮度直方：crisp＝很亮（實心）、soft＝半透明（糊）、lit＝有畫到
