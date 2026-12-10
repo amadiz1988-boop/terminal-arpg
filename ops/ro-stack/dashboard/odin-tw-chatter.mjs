@@ -150,14 +150,16 @@ export function createTwChatter({ each, hero, emit, release = () => {}, rand = M
 // pass(event) / admit(now) -> the events to hand to Legacy, in order. R7: loaded(event) true (its look already decoded: preloadLooks) is let in at
 // once, with no gap: nothing is fetched or decoded for it. r5 (中控 12/09, R7 changed): `each` of them per frame at most (21 at once were one 0.5-0.9 s
 // first frame at 4x CPU, runs/r4/N-prof), so their first draws spread over frames under the arrival veil (Background settled: waiting() is false).
-export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW_ADMIT_EACH, loaded = () => false }) {
-  const shown = new Set(), held = new Map();
+// r9 (r8.9 point 4): decode(event, done) given, the nearest undecoded one is not let in on the gap: its look is decoded first (the stage: preloadLooks
+// at an idle moment, lookIdle), then it comes in as a decoded one; a look that did not decode (done, still not loaded) comes in on the gap as before.
+export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW_ADMIT_EACH, loaded = () => false, decode = null }) {
+  const shown = new Set(), held = new Map(), asked = new Map(); // asked: id -> false while its look decodes, true once tried
   let lastIn = -Infinity;
   const nearest = () => {
     const at = hero()?.position;
     let best = null, far = Infinity;
     for (const event of held.values()) {
-      if (loaded(event)) continue; // r5: decoded ones come in `each` a frame, not on the gap
+      if (loaded(event) || asked.get(event.id) === false) continue; // r5: decoded ones come in `each` a frame, not on the gap; r9: nor one decoding
       const d = at ? cells([event.x, event.y], at) : 0;
       if (d < far) { best = event; far = d; }
     }
@@ -171,7 +173,7 @@ export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW
         return [];
       }
       if (held.has(event?.id)) {
-        if (event.e === 'out') held.delete(event.id);
+        if (event.e === 'out') { held.delete(event.id); asked.delete(event.id); }
         return [];
       }
       if (event?.e === 'out') shown.delete(event.id);
@@ -179,13 +181,14 @@ export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW
     },
     admit(now) {
       const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, Math.min(each, cap - shown.size)));
-      for (const event of out) { held.delete(event.id); shown.add(event.id); }
+      for (const event of out) { held.delete(event.id); asked.delete(event.id); shown.add(event.id); }
       if (shown.size >= cap || now - lastIn < gap) return out;
       const next = nearest();
       if (!next) return out; // nobody (undecoded) waiting
-      held.delete(next.id);
-      shown.add(next.id);
       lastIn = now;
+      if (decode && !asked.has(next.id)) { asked.set(next.id, false); decode(next, () => { if (asked.has(next.id)) asked.set(next.id, true); }); return out; }
+      held.delete(next.id); asked.delete(next.id);
+      shown.add(next.id);
       return [...out, next];
     },
     counts: () => ({ shown: shown.size, held: held.size }),

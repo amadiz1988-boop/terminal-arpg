@@ -369,6 +369,28 @@ void test('odin-gfx R5: 烘焙圖背景解碼（createImageBitmap，縮圖也由
   } finally { Object.assign(globalThis, saved); if (saved.createImageBitmap === undefined) delete globalThis.createImageBitmap; if (saved.OffscreenCanvas === undefined) delete globalThis.OffscreenCanvas; }
 });
 
+// web-perf-bisect r9（使用者 12/10：loading 頁蓋到同一份清單全好）：baking() 從換圖（Ground.init）到烘焙圖上傳、縮圖讀完都是 true；沒有檔、解不開也會回 false（不卡住揭露）。
+void test('odin-gfx r9: baking() 在烘焙圖載入／上傳期間為真，載完或失敗都歸零', async () => {
+  const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] };
+  const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
+  globalThis.createImageBitmap = async () => ({ close() {} });
+  globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }; } };
+  try {
+    let send; const r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: () => new Promise(ok => { send = ok; }) } });
+    assert.equal(r.gfx.baking(), false, '換圖前：沒有在烘焙');
+    r.Ground.init(r.gl, {});
+    await new Promise(res => setTimeout(res, 5));
+    assert.equal(r.gfx.baking(), true, '烘焙圖還在下載：baking');
+    send({ blob: async () => 'B' });
+    for (let i = 0; i < 50 && r.gfx.baking(); i++) await new Promise(res => setTimeout(res, 1));
+    assert.ok(r.gfx.diagnostics().bake, 'nonvacuous: 上傳完成');
+    assert.equal(r.gfx.baking(), false, '上傳、縮圖讀完：歸零');
+    const bad = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async () => { throw new Error('HTTP 404'); } } });
+    bad.Ground.init(bad.gl, {}); await new Promise(res => setTimeout(res, 5));
+    assert.equal(bad.gfx.baking(), false, '沒有檔：也歸零（照原廠光照，不卡揭露）');
+  } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
+});
+
 void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原廠（A／D 也關、原廠圓影、ground 走原式、不載也不留烘焙圖）；不回升', async () => {
   assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];

@@ -84,7 +84,7 @@ const MUTANTS = [
   ['gate: resend waits', '        if (shown.has(event.id)) return [event];\n', ''],
   ['gate: entry passes at once', '        held.set(event.id, event);\n        return [];', '        shown.add(event.id);\n        return [event];'],
   ['gate: held events pass', '      if (held.has(event?.id)) {', '      if (false) {'],
-  ['gate: held out kept', "        if (event.e === 'out') held.delete(event.id);\n", ''],
+  ['gate: held out kept', "        if (event.e === 'out') { held.delete(event.id); asked.delete(event.id); }\n", ''], // D31 r9: anchor text only
   ['gate: out keeps the seat', "      if (event?.e === 'out') shown.delete(event.id);\n", ''],
   ['gate: admit ignores gap', ' || now - lastIn < gap) return out;', ') return out;'],
   ['gate: gap inclusive', 'now - lastIn < gap', 'now - lastIn <= gap'],
@@ -92,7 +92,7 @@ const MUTANTS = [
   ['gate: admits with nobody waiting', '      if (!next) return out; // nobody (undecoded) waiting\n', ''],
   ['gate: farthest first', 'if (d < far)', 'if (d > far || !best)'],
   ['gate: ignores hero', 'at ? cells([event.x, event.y], at) : 0', '0'],
-  ['gate: admitted stays held', '      held.delete(next.id);\n', ''],
+  ['gate: admitted stays held', '      held.delete(next.id); asked.delete(next.id);\n', '      asked.delete(next.id);\n'], // D31 r9: anchor text only
   ['gate: admitted not counted', '      shown.add(next.id);\n', ''],
   // R7: freeLook
   ['freeLook: first file only', 'for (const file of files)', 'for (const file of files.slice(0, 1))'],
@@ -121,11 +121,21 @@ const MUTANTS = [
   // r5: `each` decoded ones per frame; waiting() for the arrival veil
   ['gate: decoded all at once', 'Math.min(each, cap - shown.size)', 'cap - shown.size'],
   ['gate: each 3', 'export const TW_ADMIT_EACH = 2;', 'export const TW_ADMIT_EACH = 3;'],
-  ['gate: gap takes a decoded one', '      if (loaded(event)) continue; // r5', '      if (false) continue; // r5'],
+  ['gate: gap takes a decoded one', '      if (loaded(event) || ', '      if (false || '], // D31 r9: anchor text only
   ['waiting: never', '    waiting: () => shown.size < cap && [...held.values()].some(event => loaded(event)),', '    waiting: () => false,'],
   ['waiting: full counts', 'waiting: () => shown.size < cap && ', 'waiting: () => '],
   ['waiting: undecoded counts', '[...held.values()].some(event => loaded(event))', 'held.size > 0'],
-  ['gate: decoded ones stay held', '      for (const event of out) { held.delete(event.id); shown.add(event.id); }\n', ''],
+  ['gate: decoded ones stay held', '      for (const event of out) { held.delete(event.id); asked.delete(event.id); shown.add(event.id); }\n', ''], // D31 r9: anchor text only
+  // r9: decode first
+  ['gate r9: a decoding one taken on the gap', ' || asked.get(event.id) === false) continue;', ') continue;'],
+  ['gate r9: never decoded first', 'if (decode && !asked.has(next.id))', 'if (false)'],
+  ['gate r9: asked again after a failure', 'if (decode && !asked.has(next.id))', 'if (decode && asked.get(next.id) !== false)'],
+  ['gate r9: done ignored', '{ if (asked.has(next.id)) asked.set(next.id, true); }', '{ }'],
+  ['gate r9: late done counts', '{ if (asked.has(next.id)) asked.set(next.id, true); }', '{ asked.set(next.id, true); }'],
+  ['gate r9: leaving keeps the ask', '{ held.delete(event.id); asked.delete(event.id); }\n', '{ held.delete(event.id); }\n'],
+  ['gate r9: decoded one keeps the ask', '{ held.delete(event.id); asked.delete(event.id); shown.add(event.id); }', '{ held.delete(event.id); shown.add(event.id); }'],
+  ['gate r9: gap one keeps the ask', '      held.delete(next.id); asked.delete(next.id);\n', '      held.delete(next.id);\n'],
+  ['gate r9: decoding one let in', 'asked.set(next.id, true); }); return out; }', 'asked.set(next.id, true); }); }'],
   ['gate: no gap one after the decoded', '      return [...out, next];', '      return out.length ? out : [next];'],
   ['preload: view wider', 'export const PRELOAD_VIEW = 14;', 'export const PRELOAD_VIEW = 15;'],
   ['preload: out of sight too', 'cells([row[1], row[2]], at) <= view && ', ''],

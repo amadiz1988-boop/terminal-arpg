@@ -498,7 +498,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.() && !texturesLoading(); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures
+  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.())); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures; r9: behind the eye's loading page, the looks in sight decoded (preloadLooks) and the bake on the GPU too
   Object.assign(Guild, { EntityManager, Texture });
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
@@ -640,7 +640,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       feed?.close();
       awaited = true;
       const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
-      let failed = null, gate = createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)) }); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once
+      const twGate = () => createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)), decode: (event, done, path = DB.getBodyPath(event.cls, 0)) => (path ? lookIdle(() => preloadLooks({ rows: [[event.cls, event.x, event.y, path]], at: [event.x, event.y], client: Client, pack: packLook, idle: lookIdle, done })) : done()) }); let failed = null, gate = twGate(); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once. r9: one coming into sight is decoded at an idle moment first
       const fail = error => {
         failed = error;
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
@@ -653,7 +653,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         feed(event, frame) {
           if (own !== feed || failed) return false;
           try {
-            if (event === undefined) { gate = createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)) }); enter(frame); return false; }
+            if (event === undefined) { gate = twGate(); enter(frame); return false; }
             if (map === null || parked) return false; // a kept or primed map is not this session's scene until a base enters it
             if (queue) { queue.push(event); return true; }
             return apply(event);
@@ -686,7 +686,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // True while Legacy's map is the eye's scene (entered or loading).
     active: () => map !== null && !parked,
     // G8L-211 odin-smooth B: a session is open and its first frame may still come (no base yet, or its map is loading): the eye holds its shatter for it.
-    waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0))),
+    waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0 && !Background.behind))), // r9: and through a reveal's hold behind the eye's loading page (Background behind)
     loadPercent: () => (ready ? 100 : Background.percent),
     // G8L-211 bridge-hold: the Heimdall film is Legacy's loading screen - Legacy loads the next map behind its picture, parsed and on the GPU, before the
     // picture goes (Renderer/MapRenderer.js:193-232, :630-650). The destination is loaded so while the film plays and kept as a closed eye keeps its map
@@ -705,7 +705,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     },
     // True once that map has loaded and Legacy has drawn it once: Legacy loads behind its loading image (MapRenderer.js:221-232) and draws the first
     // frames, with their set-up costs, before the image goes (:630-650). The eye has no loading image: its own picture stays until then (odin-eye.js legacy).
-    ready: () => map !== null && ready && drawn > 0,
+    ready: () => map !== null && ready && drawn > 0 && !Background.behind,
     // A map primed before the hero exists (app.js primeOdinMapEarly) has no self yet: nothing to dress. The look is not lost: the page keeps it
     // (lastState) and the base that makes the hero reads it (enter: selfLook), as Legacy dresses the player when its entity is made (MapEngine.js onLoad).
     updateSelfLook(look) {
@@ -794,7 +794,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       if (!on && Camera.target) Camera.init();
     },
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

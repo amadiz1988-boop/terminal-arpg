@@ -216,7 +216,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   };
   const noise = tex2d(256, 256, table, gl.RED, gl.R8, gl.REPEAT);
   // 2) 烘焙檔：換圖時（Ground.init）查 manifest，有這張圖就載入；載好之前照原廠
-  let manifest = null, bake = null, mapName = '', scene = null, bakeError = null;
+  let manifest = null, bake = null, mapName = '', scene = null, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
   const init = Ground.init;
   Ground.init = function (g, data) {
     const r = init.apply(this, arguments);
@@ -227,6 +227,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     return r;
   };
   async function loadBake(name) {
+    baking++;
     try {
       manifest ??= await fetchJson(`${BAKE_ROOT}manifest.json`).catch(() => null) ?? { maps: {} };
       const entry = manifest.maps?.[name];
@@ -246,7 +247,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       if (name !== mapName) { gl.deleteTexture(t); small.close(); return; }
       const c = new OffscreenCanvas(GFX.cpuRes, GFX.cpuRes), x2 = c.getContext('2d', { willReadFrequently: true }); x2.drawImage(small, 0, 0, GFX.cpuRes, GFX.cpuRes); small.close();
       bake = { entry, texture: t, cpu: x2.getImageData(0, 0, GFX.cpuRes, GFX.cpuRes).data };
-    } catch (error) { bake = null; bakeError = String(error?.message ?? error).slice(0, 120); } // 沒有檔或解不開：照原廠
+    } catch (error) { bake = null; bakeError = String(error?.message ?? error).slice(0, 120); } finally { baking--; } // 沒有檔或解不開：照原廠
   }
   const bakeAt = (x, z) => { // CPU 取烘焙值（角色明暗用）
     const r = bake.entry.rect, n = GFX.cpuRes, i = Math.min(n - 1, Math.max(0, Math.floor((x - r[0]) / r[2] * n))), j = Math.min(n - 1, Math.max(0, Math.floor((z - r[1]) / r[3] * n))), k = (j * n + i) * 4;
@@ -471,7 +472,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) drawParticles(); return r; }; // args[5]＝beforeEntities
   return {
-    level: () => level,
+    level: () => level, baking: () => baking > 0,
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: particleList().map(([k, n]) => [k, Math.round(n)]) }),

@@ -209,6 +209,33 @@ export const RULES = [
     one.pass(enter(1)); one.pass(enter(2));
     assert.deepEqual([one.admit(0).length, one.counts()], [1, { shown: 1, held: 1 }], 'decoded ones too: never over the cap');
   }],
+  // r9 (r8.9 point 4): with decode, one coming into sight undecoded is decoded first (the stage: preloadLooks at an idle moment) and comes in as a
+  // decoded one; a look that did not decode (done, still not loaded) comes in on the gap as before; leaving forgets it.
+  ['with decode: the nearest undecoded NPC is decoded before it is let in; one that failed comes in on the gap; leaving or entering forgets it', mod => {
+    const ready = new Set(), asked = [];
+    const gate = mod.createTwGate({ hero: () => ({ position: HERO }), loaded: event => ready.has(event.id), decode: (event, done) => asked.push([event.id, done]) });
+    const enter = (id, x = 100) => ({ e: 'in', kd: 'npc', id, cls: 19000 + id, x, y: 100 });
+    gate.pass(enter(1, 101)); gate.pass(enter(2, 105));
+    assert.deepEqual(gate.admit(0), [], 'nothing comes in undecoded');
+    assert.deepEqual(asked.map(a => a[0]), [1], 'the nearest is decoded first');
+    assert.deepEqual(gate.admit(100), [], 'the gap holds the next ask');
+    assert.deepEqual(gate.admit(300), [], 'the next one is asked, still nobody in');
+    assert.deepEqual(gate.admit(600), [], 'both decoding: none taken on the gap');
+    assert.deepEqual(asked.map(a => a[0]), [1, 2], 'one decoding is not asked again');
+    ready.add(1); asked[0][1]();
+    assert.deepEqual(gate.admit(601).map(event => event.id), [1], 'decoded: in at once');
+    asked[1][1](); // 2 did not decode
+    assert.deepEqual(gate.admit(900).map(event => event.id), [2], 'a look that did not decode comes in on the gap, as before');
+    assert.equal(asked.length, 2, 'not asked again');
+    gate.pass(enter(3)); gate.admit(1200);
+    gate.pass({ e: 'out', id: 3, why: 0 }); asked[2][1](); // left while decoding; its done comes late
+    gate.pass(enter(3)); gate.admit(1500);
+    assert.deepEqual(asked.map(a => a[0]), [1, 2, 3, 3], 'back in sight: decoded again (a late done does not count)');
+    for (const id of [1, 2]) gate.pass({ e: 'out', id, why: 0 });
+    ready.delete(1); gate.pass(enter(1)); gate.pass(enter(2, 102));
+    gate.admit(1800); gate.admit(2100);
+    assert.deepEqual(asked.slice(4).map(a => a[0]), [1, 2], 'shown, gone, back undecoded: decoded again');
+  }],
   // r5 (中控 12/09, R7 changed): decoded ones come in TW_ADMIT_EACH (2) per frame; waiting() tells the arrival veil (Background hold) one is still to come.
   ['decoded NPCs are let in two per frame, nearest-gap ones as before; waiting() is true while a decoded one is held and there is room', mod => {
     assert.equal(mod.TW_ADMIT_EACH, 2, '中控 12/09: one or two per frame');

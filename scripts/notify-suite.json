@@ -704,6 +704,7 @@
     "scripts/test-g211-odin-immersive-legacy.mjs",
     "scripts/test-g211-odin-tw-chatter.mjs",
     "scripts/test-g211-odin-tw-chatter-mutations.mjs",
+    "scripts/test-g211-game-background-idle.mjs",
     "scripts/test-g211-odin-hunt-director.mjs",
     "scripts/test-g211-odin-hunt-mutations.mjs",
     "scripts/test-g211-odin-tour-director.mjs",

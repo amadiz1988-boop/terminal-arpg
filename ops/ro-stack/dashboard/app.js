@@ -5232,6 +5232,9 @@ globalThis.roOdinEye?.mount({
   releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
+  // r9 (user 12/10): the loading page's bar is the travel hold's share (loadShare: the preload's real bytes and Legacy's own progress), 100 only once the
+  // stage shows the map (ready: loaded, drawn, its reveal's hold over).
+  scenePercent: () => (odinRblStage ? loadShare(odinRblStage, odinRblStage.ready()) : 0),
   // odin-smooth B: the open asked for is still on its way to a first frame (stage or lane loading, no base yet, map loading): the eye holds its shatter.
   sceneWait: () => odinSightWanted && odinRblLoad !== null && (odinSightLink === null || odinRblStage?.waiting() === true),
   // map-stuck 12/06: the wait screen has stood at 0% for 20 s (odin-eye.js stuckWatch): once, the intent goes off and on as the player's own close and
@@ -7466,14 +7469,16 @@ function travelHold(destination) {
 // The share is the larger of two real counts: Legacy's own load progress (files, then parse and GPU) and the destination's bytes already read by the
 // preload (roOpeningPreload, the same files; up to 90%: what is left after the download is Legacy's). It never goes back.
 let travelHoldShare = 0;
+function loadShare(stage, done) {
+  const p = globalThis.roOpeningPreload?.progress(), bytes = p?.sized && p.total > 0 ? p.loaded / p.total : 0;
+  return Math.max(done ? 100 : Math.min(99, Number(stage.loadPercent()) || 0), Math.floor(bytes * 90));
+}
 function paintTravelHold(on, stage, mapId, name) {
   const overlay = $('#worldMapTravelCinematic'), status = $('#worldMapTravelCinematicStatus');
   overlay.toggleAttribute('data-hold', on);
   status.classList.toggle('hidden', !on);
   if (!on) { travelHoldShare = 0; return; }
-  const p = globalThis.roOpeningPreload?.progress(), bytes = p?.sized && p.total > 0 ? p.loaded / p.total : 0;
-  const engine = stage.mapState(mapId) === 'ready' ? 100 : Math.min(99, Number(stage.loadPercent()) || 0);
-  travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));
+  travelHoldShare = Math.max(travelHoldShare, loadShare(stage, stage.mapState(mapId) === 'ready'));
   overlay.style.setProperty('--travel-load', String(travelHoldShare / 100));
   status.textContent = `正在進入 ${name}　${travelHoldShare}%`;
 }
