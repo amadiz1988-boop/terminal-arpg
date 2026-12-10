@@ -448,7 +448,59 @@ void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火
   assert.equal(reads, n, 'nobody moved this frame: no mesh rebuilt');
 });
 
-void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／SnowWeather 在跑）就不疊我們的雨雪粒子；落葉照舊', () => {
+void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次，雨中不殘留、不疊原廠', async () => {
+  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['prt_fild08', null, null, 0]]) {
+    const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
+    let vendor = false;
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }), vendorWeather: () => vendor } });
+    const screen = [];
+    r.gl.uniform4f = (loc, _, k) => { if (loc?.n === 'uG211P') screen.push(k); };
+    r.Ground.init(r.gl, {});
+    await new Promise(resolve => setImmediate(resolve)); // 場景 manifest 已完成，不靠牆鐘延遲
+    r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00'));
+    const draw = (weather, frames = 1) => {
+      if (weather) r.gfx.forceWeather(weather);
+      for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); }
+      const d = r.gfx.diagnostics();
+      return d.weather.counts[2] - d.weather.counts[0];
+    };
+    for (const weather of ['cloudy', 'clear']) {
+      assert.equal(draw(weather), n, `${map} ${weather}`);
+      if (kind) assert.deepEqual(r.gfx.diagnostics().particles.filter(([k]) => k === id), [[id, 18]], '只報一次世界粒子');
+    }
+    for (const weather of ['rain', 'storm', 'snow', 'fog', 'sand', 'smog']) {
+      assert.equal(draw('cloudy'), n);
+      r.gfx.forceWeather(weather); r.frame(16); r.EffectManager.render();
+      const d = r.gfx.diagnostics().weather.counts;
+      assert.equal(d[2] - d[0], 0, `${map} 切至 ${weather} 的第一幀就不再飄`);
+    }
+    assert.equal(draw('cloudy'), n);
+    r.gfx.useVendorFx(() => ({ sakura: true }));
+    assert.equal(draw(), 0, '不疊原廠櫻花／落葉');
+    r.gfx.useVendorFx(null);
+    assert.equal(draw('cloudy'), n);
+    vendor = true;
+    assert.equal(draw(), 0, '原廠雨雪啟動即停，不等下個排程段');
+    vendor = false;
+    assert.equal(draw('sakura', 5), 320, '排程櫻花仍可到最大密度，沒有另疊場景落葉');
+    assert.equal(draw('leaves', 5), 240, '排程落葉仍可到最大密度，沒有另疊場景花瓣');
+    if (map === 'prontera') {
+      r.gfx.forceWeather(null);
+      for (const [time, kind, count] of [
+        ['2026-12-10T07:24:11.329Z', 'rain', 0], // 雨段已開始、混合雨量還是零
+        ['2026-12-10T07:55:30.000Z', 'cloudy', 0], // 陰天段已開始、雨絲仍在
+        ['2026-12-10T08:00:00.000Z', 'cloudy', 58], // 雨絲消失、花瓣恢復
+      ]) {
+        r.gfx.forceTime(Date.parse(time));
+        assert.equal(draw(), count, time);
+        assert.equal(r.gfx.diagnostics().env.weather, kind);
+      }
+    }
+    assert.ok(screen.every(k => k === PARTICLE.rain || k === PARTICLE.sand), '螢幕空間只剩雨與沙');
+  }
+});
+
+void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／SnowWeather 在跑）就不疊我們的雨雪粒子', () => {
   let vendor = false;
   const r = rig({ io: { vendorWeather: () => vendor } });
   r.Ground.init(r.gl, {}); // 進圖（prt_fild08：溫帶戶外）

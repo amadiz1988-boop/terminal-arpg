@@ -27,7 +27,7 @@ export const GFX = Object.freeze({
   // R10（使用者 12/10：夢羅克的火把太大）：半徑 5.5→3.3 格（60%），他人 4.5→2.7；光心高度 1.6→1.2（半徑變小後腳下中心不會因離地太高而變淡，邊緣仍照 (1−d²/r²)² 漸淡）。
   torch: Object.freeze({ radius: 3.3, color: Object.freeze([1.0, 0.54, 0.2]), gain: 0.9, height: 1.2, hand: Object.freeze([0.6, 0.15]), flickerDepth: 1.5, others: 3, otherGain: 0.4, otherRadius: 2.7 }),
   lampGain: 0.95, lampReach: 32, // 夜燈亮度、離主角多遠以內的燈才挑（格）
-  particles: Object.freeze({ rain: 260, snow: 200, sand: 240, leaf: 36, petal: 28 }),
+  particles: Object.freeze({ rain: 260, sand: 240 }),
   vtxWidth: 2048, // 模型頂點資料表寬（gl_VertexID → 列、行）
   fogNear: 24, fogFar: 150, // 霧天（weather.fog＝1）時 Legacy 霧的起訖距離（視線距離）
   smogNear: 0, // 工業霧（weather.smog＝1）時的起點（終點同霧天 fogFar）：原廠 cloud3 是整個畫面蓋 0.78 的灰褐雲（overlay），手機俯視鏡頭離地面不到 24 格，起點要拉到 0 才看得出（R2）
@@ -485,8 +485,6 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
     if (w.rain > 0.02 && !vendor) out.push([PARTICLE.rain, P.rain * Math.min(w.rain, 1.6), Math.min(1, w.rain)]);
     if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
-    const kind = scene?.particle, calm = 1 - Math.min(1, w.rain + w.snow);
-    if ((kind === 'leaf' || kind === 'petal') && calm > 0) out.push([PARTICLE[kind], P[kind] * Math.min(1, windNow * 1.4) * calm, 1]);
     return out.filter(([, n]) => n >= 1);
   }
   function drawParticles() {
@@ -511,7 +509,11 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const tier = weatherTier(level, GraphicsSettings.performanceMode), v = vendorFx() ?? {}, w = env.weather;
     const ms = clockMs();
     if (ms - showAt >= 1000 || (show && ms >= show.show.end)) { showAt = ms; const s = forcedShow && forcedShow.start + now() - forcedPerf < forcedShow.end ? forcedShow : fireworksAt(mapName, ms); show = s ? (show?.show === s ? show : { show: s, bursts: fireworkBursts(s) }) : null; } // 每秒查一次這張圖有沒有在放
-    return { tier, target: { snow: vendorWeather() || v.snow ? 0 : w.snow, petal: v.sakura ? 0 : w.petal, leaf: v.sakura ? 0 : w.leaf, mist: v.cloud ? 0 : w.mist },
+    const vendor = vendorWeather();
+    const hideFoliage = vendor || v.sakura || w.rain > 0.02 || w.kind === 'rain' || w.kind === 'storm';
+    // 場景標記沿用 R6；比照 Legacy SakuraWeatherEffect.js:280-394，用同一個世界座標批次，不疊加排程花葉。
+    const ambient = (w.kind === 'clear' || w.kind === 'cloudy') && !w.petal && !w.leaf ? scene?.particle : null;
+    return { tier, target: { snow: vendor || v.snow ? 0 : w.snow, petal: hideFoliage ? 0 : w.petal + (ambient === 'petal' ? 0.18 : 0), leaf: hideFoliage ? 0 : w.leaf + (ambient === 'leaf' ? 0.18 : 0), mist: v.cloud ? 0 : w.mist },
       fireworks: show && !v.pokjuk ? { ...show, nowMs: show.show === forcedShow ? forcedShow.start + now() - forcedPerf : ms } : null }; // 強制放的那一場照真的時間走（forceTime 固定時刻時也會炸開）
   }
   function drawWeather() {

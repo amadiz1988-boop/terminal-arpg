@@ -301,6 +301,9 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     frame(plan) {
       const t = now(), dt = last === null ? 0 : (t - last) / 1000; last = t;
       for (const k of KINDS) { const goal = plan?.target?.[k] ?? 0; amounts[k] = dt === 0 && plan ? goal : ramp(amounts[k], goal, dt); } // 進圖第一幀就是那一刻的量（同 #841 雨）
+      // 花葉退出晴陰／排程或遇雨時立即消失；不能讓插值尾端和雨或原廠花葉重疊。
+      if (!plan?.target?.petal) amounts.petal = 0;
+      if (!plan?.target?.leaf) amounts.leaf = 0;
       counts = [0, 0, 0, 0]; bursts = 0; sparks = 0;
       if (!plan || !plan.view || !plan.proj || !plan.center) return 0;
       return drawFlakes(plan, t) + drawFireworks(plan);
