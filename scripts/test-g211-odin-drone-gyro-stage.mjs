@@ -253,12 +253,29 @@ const stored = async page => {
   near(wrap((await yawPitch(page))[0] - y0), 60, 1.5, '靈敏度 3：20° → 60°');
 };
 
-const SCENARIOS = { grant, deny, landscape, sens, stored };
+// G6 R2（使用者 12/10）：新手提示字（按住拖動移動…）不准和右下任何空拍機按鈕重疊。空拍機開、體感開（回到角色／體感／靈敏度／上升／下降全在），提示字顯示，量矩形。
+const rectsOf = page => page.evaluate(() => {
+  const box = n => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; };
+  const hint = document.querySelector('.odin-explore-hint');
+  return { hint: box(hint), buttons: [...document.querySelectorAll('.odin-drone-pad > button')].filter(b => !b.hidden).map(b => [b.className, box(b)]) };
+});
+const hintClear = async page => {
+  await fly(page);
+  await page.evaluate(() => window.ios('granted')); await tapGyro(page);
+  await page.evaluate(() => { document.querySelector('.odin-explore-hint').hidden = false; });
+  const { hint, buttons } = await rectsOf(page);
+  assert.ok(buttons.length >= 5, `按鈕欄五顆都在（${buttons.length}）`);
+  for (const [name, b] of buttons) assert.ok(hint[2] <= b[0] || b[2] <= hint[0] || hint[3] <= b[1] || b[3] <= hint[1], `提示字 ${hint} 與按鈕 ${name} ${b} 相交`);
+  assert.ok(hint[2] <= W, '提示字沒超出畫面右緣');
+};
+
+const SCENARIOS = { grant, deny, landscape, sens, stored, hintClear };
 const SETUP = { stored: () => localStorage.setItem('ghost-island.odin-drone-gyro.v1', '3') };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`drone gyro stage: ${name}`, { timeout: 180000 }, () => run({}, scenario, SETUP[name]));
 
 // [名稱, 檔, 原文（檔內恰一次）, 變異, 該殺它的情境]
 const MUTANTS = [
+  ['提示字不限寬（壓到按鈕）', 'game-glass.css', 'box-sizing: border-box; width: max-content; max-width: calc(100vw - 96px - env(safe-area-inset-left) - env(safe-area-inset-right));', 'white-space: nowrap;', 'hintClear'],
   ['不問 iOS 權限', FS, "const asks = [view.DeviceMotionEvent, view.DeviceOrientationEvent].filter(E => typeof E?.requestPermission === 'function')", 'const asks = [].filter(E => E)', 'grant'],
   ['只問 DeviceMotionEvent', FS, '[view.DeviceMotionEvent, view.DeviceOrientationEvent].filter', '[view.DeviceMotionEvent].filter', 'grant'],
   ['拒絕也開', FS, "if (!ok) showHint('gyro'); else if (p && !gyro) gyroStart(p);", "if (!ok) showHint('gyro'); if (p && !gyro) gyroStart(p);", 'deny'],
