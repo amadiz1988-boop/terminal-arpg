@@ -77,10 +77,11 @@ export function climateOf(map) {
   if (!m || INDOOR.test(m)) return 'indoor';
   return DESERT.test(m) ? 'desert' : SNOW.test(m) ? 'snow' : TROPIC.test(m) ? 'tropic' : 'temperate';
 }
-// 每種氣候的天氣權重（晴天最高）
+// 每種氣候的天氣權重（晴天最高）。雨 R4（使用者問大中小雨，中控定）：雨分三級 drizzle 毛毛雨／rain 中雨／storm 暴雨；temperate 原 rain 10 → drizzle 8＋rain 7，
+// tropic 同比例（rain 22 → 18＋15），其餘不變。
 export const WEATHER_WEIGHTS = Object.freeze({
-  temperate: Object.freeze({ clear: 58, cloudy: 22, rain: 10, fog: 7, storm: 3 }),
-  tropic: Object.freeze({ clear: 44, cloudy: 22, rain: 22, storm: 8, fog: 4 }),
+  temperate: Object.freeze({ clear: 58, cloudy: 22, drizzle: 8, rain: 7, fog: 7, storm: 3 }),
+  tropic: Object.freeze({ clear: 44, cloudy: 22, drizzle: 18, rain: 15, storm: 8, fog: 4 }),
   desert: Object.freeze({ clear: 62, cloudy: 18, sand: 20 }),
   snow: Object.freeze({ clear: 40, snow: 32, cloudy: 20, fog: 8 }),
   indoor: Object.freeze({ clear: 1 }),
@@ -89,6 +90,7 @@ export const WEATHER_WEIGHTS = Object.freeze({
 export const WEATHER = Object.freeze({
   clear: Object.freeze({ cloud: 0.42, sunDim: 1, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.25 }),
   cloudy: Object.freeze({ cloud: 0.75, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.45 }),
+  drizzle: Object.freeze({ cloud: 0.82, sunDim: 0.6, rain: 0.35, snow: 0, sand: 0, fog: 0.07, wind: 0.4 }), // R4 毛毛雨：雨量約 0.35、霧輕（中雨 0.15 的一半）
   rain: Object.freeze({ cloud: 0.9, sunDim: 0.55, rain: 1, snow: 0, sand: 0, fog: 0.15, wind: 0.6 }),
   storm: Object.freeze({ cloud: 0.95, sunDim: 0.45, rain: 1.6, snow: 0, sand: 0, fog: 0.25, wind: 1 }),
   fog: Object.freeze({ cloud: 0.6, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 1, wind: 0.08 }),
@@ -130,14 +132,35 @@ export function weatherOfSegment(map, k) {
   if (k % 2 === 0) return even(k);
   return pick(w, unit('w', map, k), new Set([even(k - 1), even(k + 1)]));
 }
+// R4：地面濕的程度依雨量（毛毛雨約六成濕；中雨以上全濕）。
+export const wetOf = rain => clamp01(rain / 0.6);
+const smooth01 = x => { const t = clamp01(x); return t * t * (3 - 2 * t); };
+// R4 水窪（三方比勝者：雨量累積的「水位」＋地面雜訊當高低起伏，水位淹過的地方才是水窪——低處先積、雨越久越多越大；原廠 RainWeather.js:742-805 逐滴長大／
+// :1101-1164 停雨蒸發的時間感照用）。full：雨量 ≥ full 的雨最高水位 1；毛毛雨（≤ none）不起水窪。fillMs：中雨（1）從乾到滿的時間，雨量越大越快。
+export const PUDDLE = Object.freeze({ none: 0.5, full: 1, fillMs: 8 * 60e3, dryMs: 15 * 60e3 });
+export function pool(rain, elapsedMs) {
+  const cap = clamp01((rain - PUDDLE.none) / (PUDDLE.full - PUDDLE.none));
+  return cap > 0 && elapsedMs > 0 ? cap * smooth01(elapsedMs * rain / PUDDLE.fillMs) : 0;
+}
+// R4 陣雨：同一場雨內雨量每 30～90 秒換一個目標（該級 ±25%），畫雨的地方用 rampRain 慢慢走過去（不跳）。和天氣同一套種子（地圖＋伺服器時刻），所有玩家同一陣。
+export const SWELL = Object.freeze({ every: 60e3, jitter: 15e3, range: 0.25 });
+export function rainSwell(map, ms) {
+  const edge = j => SEGMENT.anchor + j * SWELL.every + (unit('sb', map, j) * 2 - 1) * SWELL.jitter;
+  let j = Math.floor((ms - SEGMENT.anchor) / SWELL.every);
+  if (ms < edge(j)) j--; else if (ms >= edge(j + 1)) j++;
+  return 1 + SWELL.range * (unit('sw', map, j) * 2 - 1);
+}
 // 這一刻的天氣（含切換時 4 分鐘平滑過渡、雨停後 15 分鐘慢慢乾）與風。
 export function weatherAt(map, ms) {
   const k = segmentAt(ms), start = boundary(k), kind = weatherOfSegment(map, k), prevKind = weatherOfSegment(map, k - 1);
   const t = clamp01((ms - start) / SEGMENT.blendMs), s = t * t * (3 - 2 * t), a = WEATHER[prevKind], b = WEATHER[kind];
   const out = { kind, prevKind, blend: s, segment: k, startsAt: start, endsAt: boundary(k + 1) };
   for (const key of Object.keys(b)) out[key] = mix(a[key], b[key], s);
-  const rainNow = b.rain > 0 ? clamp01((ms - start) / (5 * 60e3)) : 0, rainBefore = a.rain > 0 ? clamp01(1 - (ms - start) / SEGMENT.dryMs) : 0;
-  out.wet = climateOf(map) === 'indoor' ? 0 : Math.max(rainNow, rainBefore);
+  const rainNow = b.rain > 0 ? clamp01((ms - start) / (5 * 60e3)) * wetOf(b.rain) : 0, rainBefore = a.rain > 0 ? clamp01(1 - (ms - start) / SEGMENT.dryMs) * wetOf(a.rain) : 0;
+  const indoor = climateOf(map) === 'indoor';
+  out.wet = indoor ? 0 : Math.max(rainNow, rainBefore);
+  // R4 水窪水位：這段在下雨就從 0 慢慢漲（雨越大越快）；上一段下雨、這段停了，就從上一段結束時的水位在 dryMs 內慢慢退
+  out.puddle = indoor ? 0 : Math.max(pool(b.rain, ms - start), pool(a.rain, start - boundary(k - 1)) * (1 - smooth01((ms - start) / PUDDLE.dryMs)));
   // 風向：每段一個方向（相鄰段平滑轉過去），雲影和落葉都往這邊走
   const ang = j => unit('d', map, j) * Math.PI * 2, a0 = ang(k - 1), a1 = ang(k), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), dir = a0 + da * s;
   out.windDir = [Math.cos(dir), Math.sin(dir)];
@@ -149,10 +172,10 @@ export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12
 // 整體環境：map＋伺服器時刻 → 太陽方向、時段色、天氣、風。室內＝正午、無天氣（照原廠樣子），只留玩家火把。
 export function environment(map, ms, forcedKind = null) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）
   const climate = climateOf(map);
-  if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
+  if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
   const sun = sunPosition(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
   let weather = weatherAt(map, ms);
-  if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: WEATHER[forcedKind].rain > 0 ? 1 : 0 };
+  if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: wetOf(WEATHER[forcedKind].rain), puddle: pool(WEATHER[forcedKind].rain, Infinity) };
   // R10：拿掉 R6「夜裡天氣遮光拉回」（為 65% 底線而設，雨夜只比雨天白天暗 9%）；雨夜照樣被雲雨再壓暗（中控 12/10）
   return { climate, indoor: false, sun, tod, weather, wind: gust(weather.wind, ms / 1000) };
 }

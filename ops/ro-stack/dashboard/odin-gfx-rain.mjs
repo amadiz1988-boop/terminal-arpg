@@ -34,7 +34,23 @@ export const RAIN = Object.freeze({
   // R3：落地水花環在廣角下加大約 1.5 倍、近鏡頭不變。Legacy 鏡頭距離 Camera.zoom：預設 125（Preferences/Camera.js:20），最遠＝高度範圍 65 × MAX_ZOOM 5＝325
   // （Camera.js:27、:118、:427），中間線性。
   ringZoom: Object.freeze({ near: 125, far: 325, gain: 1.5 }),
+  // R4 毛毛雨（雨量約 0.35，odin-gfx-sky WEATHER.drizzle）：雨絲細（×0.75）、短（×0.6）、半透明（×0.8；實機截圖 ×0.6／0.65 幾乎看不見），落地小環少一半、不彈水珠。雨量 ≤ from 全套用、≥ to 不套用
+  // （中雨 1 的陣雨漂移下限 0.75 已經幾乎不套用），中間平滑。
+  lite: Object.freeze({ from: 0.35, to: 0.8, width: 0.75, length: 0.6, alpha: 0.8, rings: 0.5 }),
+  thunderMin: 0.6, // R4：這一級的雨量（未漂移）≥ 0.6 才打雷——雨、暴雨照原廠打；毛毛雨不打
+  // R4 水窪起伏取樣：雜訊貼圖 G 通道（odin-gfx.mjs puddleTable）每格 1/768（最低一層起伏約 3 格一團），地面著色器與雨（水窪上的雙環）同一個式子。
+  puddleScale: 1 / 768,
 });
+// R4 水窪：水位 pool（odin-gfx-sky pool：0 乾～1 滿）決定門檻，起伏 n 高過門檻的地方是水；pool 0 → 門檻 1（沒有水窪）、1 → 0.68（約 17% 的地面）。
+// 邊緣 0.03 的軟邊；剛起的水窪（pool < 0.25）整體再淡一點，避免一冒出來就是深水。JS 與 GLSL 同一個式子（測試逐值比對）。
+export const PUDDLE_LEVEL = Object.freeze({ dry: 1, full: 0.68, edge: 0.03 });
+export function puddleMask(n, pool) {
+  if (!(pool > 0)) return 0;
+  const th = PUDDLE_LEVEL.dry + (PUDDLE_LEVEL.full - PUDDLE_LEVEL.dry) * Math.min(1, pool), u = Math.min(1, Math.max(0, (n - th) / PUDDLE_LEVEL.edge));
+  return u * u * (3 - 2 * u) * Math.min(1, pool * 4);
+}
+export const PUDDLE_GLSL = `float g211Pud(float n, float pool) { if (pool <= 0.0) return 0.0; float th = ${PUDDLE_LEVEL.dry.toFixed(4)} + ${(PUDDLE_LEVEL.full - PUDDLE_LEVEL.dry).toFixed(4)} * min(1.0, pool); return smoothstep(th, th + ${PUDDLE_LEVEL.edge.toFixed(4)}, n) * min(1.0, pool * 4.0); }`;
+export const PUDDLE_UV = `vec2(${RAIN.puddleScale.toFixed(8)})`;
 // 降級：L0～L3（odin-gfx.mjs 的 LEVEL 1～3＋效能模式）。drops＝暴雨（雨量 1.6）時的滴數；droplets＝落地彈起水珠的機率；farRings＝遠層落地也出環；puddle＝水窪雙環。
 export const RAIN_TIERS = Object.freeze([
   Object.freeze({ drops: 1600, droplets: 0.6, farRings: 1, puddle: 1 }),
@@ -47,6 +63,11 @@ export function rainTier(level, performanceMode) {
   if (!(level >= 1) || level >= 4) return -1;
   if (performanceMode) return 3;
   return level - 1;
+}
+// 毛毛雨程度 0～1（雨量 ≤ lite.from 是 1、≥ lite.to 是 0）。
+export function drizzleLite(amount) {
+  const D = RAIN.lite, u = Math.min(1, Math.max(0, ((Number(amount) || 0) - D.from) / (D.to - D.from)));
+  return 1 - u * u * (3 - 2 * u);
 }
 // 雨量漸變：畫出來的雨量往目標雨量走，變大每秒 +0.25（約 4 秒從無到中雨，原廠也是一滴一滴生出來、要落一陣子才滿）、變小每秒 −0.15（原廠停雨有 25 秒尾巴，:31）。
 export function rampRain(now, target, dt) {
@@ -66,7 +87,7 @@ export function rainDrops(tier, amount, burst = 0) {
 }
 // 雨絲透明度倍率：小雨淡一點（同 R2），大雨再亮 heavy.bright 倍。
 export function rainAlpha(amount) {
-  return Math.min(1, 0.55 + 0.45 * amount) * (1 + (RAIN.heavy.bright - 1) * heavyRain(amount));
+  return Math.min(1, 0.55 + 0.45 * amount) * (1 + (RAIN.heavy.bright - 1) * heavyRain(amount)) * (1 - (1 - RAIN.lite.alpha) * drizzleLite(amount));
 }
 // 水花環放大倍率：鏡頭距離 zoom（Legacy Camera.zoom）近 1、廣角 ringZoom.gain。
 export function ringScale(zoom) {
@@ -120,7 +141,9 @@ export const RAIN_VS = [
   'uniform vec4 uC; // (主角 x, 主角 z, 每參考像素幾個裝置像素, 鏡頭緯度)',
   'uniform vec2 uV; // 畫布寬高（裝置像素）',
   'uniform vec4 uTier; // (彈起水珠機率, 遠層出環, 水窪雙環, 水花環額外放大：近鏡頭 0、廣角 0.5)',
-  'uniform sampler2D uSurf; uniform ivec2 uGrid; uniform sampler2D uNoise; uniform float uWet;',
+  'uniform sampler2D uSurf; uniform ivec2 uGrid; uniform sampler2D uNoise; uniform float uWet; // uWet：水窪水位（odin-gfx-sky pool）',
+  'uniform float uLite; // 毛毛雨程度（drizzleLite）：雨絲細、短，小環少',
+  PUDDLE_GLSL,
   'out vec2 vQ; out float vA; flat out int vKind;',
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hf(uint x) { return float(hu(x) >> 8) / 16777216.0; }',
@@ -143,29 +166,29 @@ export const RAIN_VS = [
   '  vec2 wind = uT.yz;',
   '  if (part == 0) { // 雨絲：頭＝這一刻的位置，尾＝曝光時間之前的位置（動態模糊）',
   '    float tau = (1.0 - cp) * P; if (tau > fall) { hide(); return; }',
-  '    float t2 = min(tau + EXPO, fall);',
+  '    float t2 = min(tau + EXPO * (1.0 - ' + f(1 - RAIN.lite.length) + ' * uLite), fall);',
   '    vec4 a = clipOf(land - wind * tau, S.x + v * tau), b = clipOf(land - wind * t2, S.x + v * t2);',
   '    if (a.w < 0.5 || b.w < 0.5) { hide(); return; }',
   '    vec2 d = (a.xy / a.w - b.xy / b.w) * uV * 0.5; float n = length(d); vec2 dir = n > 1e-3 ? d / n : vec2(0.0, -1.0), side = vec2(-dir.y, dir.x);',
-  '    float w = mix(WD0[l], WD1[l], r5) * uC.z; vec4 p = q.y < 0.0 ? a : b;',
+  '    float w = mix(WD0[l], WD1[l], r5) * uC.z * (1.0 - ' + f(1 - RAIN.lite.width) + ' * uLite); vec4 p = q.y < 0.0 ? a : b;',
   '    vec2 off = (side * q.x * w * 0.5 + dir * -q.y * w * 0.5) / (uV * 0.5) * p.w;',
   '    gl_Position = p + vec4(off, 0.0, 0.0); vQ = q; vKind = 0;',
   '    vA = AL[l] * uT.w * smoothstep(0.0, 0.12, (fall - tau) / fall) * (0.9 + 0.1 * sin(uT.x * 9.0 + r5 * 40.0)); // 原廠依落下進度淡入（:1034）＋微閃（:1044）',
   '    return;',
   '  }',
   '  float age = cp * P; bool roof = S.y > 0.5;',
-  '  float pud = roof || uTier.z < 0.5 ? 0.0 : uWet * smoothstep(0.42, 0.68, textureLod(uNoise, land * 0.045 + vec2(0.37, 0.11), 0.0).r); // 和地面水窪同一張雜訊圖、同一個式子',
+  '  float pud = roof || uTier.z < 0.5 ? 0.0 : g211Pud(textureLod(uNoise, land * ' + PUDDLE_UV + ', 0.0).g, uWet); // 和地面水窪同一張起伏圖、同一個式子（R4）',
   '  bool big = pud > 0.5;',
   '  if (part <= 2) { // 貼地水花環（水窪：兩圈，第二圈晚 0.3）',
   '    float life = big ? LP : roof ? LR : LG, u = age / life - (part == 2 ? 0.3 : 0.0);',
-  '    if ((part == 2 && !big) || (l == 0 && uTier.y < 0.5) || u <= 0.0 || u >= 1.0) { hide(); return; }',
+  '    if ((part == 2 && !big) || (l == 0 && uTier.y < 0.5) || u <= 0.0 || u >= 1.0 || hf(s + 9u) < ' + f(RAIN.lite.rings) + ' * uLite) { hide(); return; } // 毛毛雨小環少一半',
   '    float R = RG[l] * (1.0 + uTier.w) * (big ? 1.7 : roof ? 0.7 : 1.0) * (0.8 + 0.4 * r5) * (0.25 + 0.95 * sqrt(u));',
   '    gl_Position = clipOf(land + q * R, S.x + 0.02); gl_Position.z -= 0.02 / uC.w; // 往鏡頭推一點深度：照原廠 MagicTarget.vs（同影子 SHADOW_VS）',
   '    vQ = q; vKind = 1; vA = (big ? 0.55 : 0.75) * (1.0 - u) * (1.0 - u); return;',
   '  }',
   '  // 彈起的小水珠（皇冠濺水，Lagarde）：落地點往外拋物線，屋頂上彈得多一點',
   '  uint sd = s + uint(part) * 11u; float u = age / LD;',
-  '  if (hf(sd + 3u) >= uTier.x * (roof ? 1.4 : 1.0) || u >= 1.0 || l == 0) { hide(); return; }',
+  '  if (hf(sd + 3u) >= uTier.x * (roof ? 1.4 : 1.0) * (1.0 - uLite) || u >= 1.0 || l == 0) { hide(); return; } // 毛毛雨不彈水珠',
   '  float th = 6.2832 * hf(sd + 4u), hs = (0.7 + 0.9 * hf(sd + 5u)) * (0.6 + 0.3 * float(l)), up = (2.2 + 1.6 * hf(sd + 6u)) * (0.7 + 0.25 * float(l));',
   '  float y = up * age - 11.0 * age * age; if (y < 0.0) { hide(); return; } // 重力 22 格/秒²（和原廠雨速同一個誇張比例）',
   '  vec4 p = clipOf(land + vec2(cos(th), sin(th)) * hs * age, S.x + y); if (p.w < 0.5) { hide(); return; }',
@@ -191,7 +214,7 @@ export const RAIN_FS = [
 export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), later = fn => { setTimeout(() => fn(), 0); }, budgetMs = 12 }) {
   const prog = WebGL.createShaderProgram.call(WebGL, gl, RAIN_VS, RAIN_FS), vao = gl.createVertexArray();
   const loc = new Map(), U = name => { if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog, name)); return loc.get(name); };
-  let models = null, surf = null, grid = null, job = null, gen = 0, amount = 0, last = null, drawn = 0, ring = 1, stat = { ms: null, cells: 0, covered: 0, slices: 0, maxSliceMs: 0 };
+  let models = null, surf = null, grid = null, job = null, gen = 0, amount = 0, last = null, drawn = 0, ring = 1, lite = 0, stat = { ms: null, cells: 0, covered: 0, slices: 0, maxSliceMs: 0 };
   const free = () => { if (surf) gl.deleteTexture(surf); surf = null; grid = null; job = null; gen++; };
   function upload(W, H, data, t0, slices, maxSliceMs = 0) {
     surf = gl.createTexture(); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, surf);
@@ -221,7 +244,7 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
     onMap() { free(); models = null; amount = 0; last = null; }, // Ground.init：新地圖
     onModels(data) { models = data; start(); }, // Models.init：模型頂點（只留到建完）
     amount: () => amount,
-    // plan＝null 不畫（雨量照樣往 0 走）。plan：{ tier, target, view, proj, center: [x, z], wind: [x, z], burst, tint, wet, lat, zoom }
+    // plan＝null 不畫（雨量照樣往 0 走）。plan：{ tier, target, view, proj, center: [x, z], wind: [x, z], burst, tint, puddle, lat, zoom }
     frame(plan) {
       const t = now(), dt = last === null ? 0 : (t - last) / 1000; last = t;
       amount = dt === 0 && plan ? plan.target : rampRain(amount, plan ? plan.target : 0, dt); drawn = 0; // 進圖第一幀就是那一刻的雨量（到的時候已經在下），之後的變化才漸變
@@ -235,7 +258,8 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
       gl.uniformMatrix4fv(U('uMV'), false, plan.view); gl.uniformMatrix4fv(U('uP'), false, plan.proj);
       gl.uniform4f(U('uT'), (t / 1000) % 3600, plan.wind[0], plan.wind[1], rainAlpha(amount));
       gl.uniform4f(U('uC'), plan.center[0], plan.center[1], ch / 844, plan.lat || 60); gl.uniform2f(U('uV'), cw, ch);
-      ring = ringScale(plan.zoom); gl.uniform4f(U('uTier'), T.droplets, T.farRings, T.puddle, ring - 1); gl.uniform2i(U('uGrid'), grid[0], grid[1]); gl.uniform1f(U('uWet'), plan.wet ?? 0);
+      ring = ringScale(plan.zoom); gl.uniform4f(U('uTier'), T.droplets, T.farRings, T.puddle, ring - 1); gl.uniform2i(U('uGrid'), grid[0], grid[1]); gl.uniform1f(U('uWet'), plan.puddle ?? 0);
+      lite = drizzleLite(amount); gl.uniform1f(U('uLite'), lite);
       gl.uniform3f(U('uG211PTint'), ...(plan.tint ?? [1, 1, 1]));
       gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, surf); gl.uniform1i(U('uSurf'), 10);
       gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, noise); gl.uniform1i(U('uNoise'), 11); gl.activeTexture(gl.TEXTURE0);
@@ -244,6 +268,6 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
       gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.useProgram(prev); gl.depthMask(mask); if (!depth) gl.disable(gl.DEPTH_TEST); if (!blend) gl.disable(gl.BLEND);
       return n;
     },
-    diagnostics: () => ({ amount: +amount.toFixed(3), drawn, heavy: +heavyRain(amount).toFixed(2), ring: +ring.toFixed(2), grid: grid ? [...grid] : null, building: Boolean(job), surface: { ...stat } }),
+    diagnostics: () => ({ amount: +amount.toFixed(3), drawn, heavy: +heavyRain(amount).toFixed(2), ring: +ring.toFixed(2), lite: +lite.toFixed(2), grid: grid ? [...grid] : null, building: Boolean(job), surface: { ...stat } }),
   };
 }

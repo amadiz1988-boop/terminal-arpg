@@ -9,8 +9,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GFX, LEVEL, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
-import { WEATHER } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { RAIN, RAIN_FS } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
+import { WEATHER, rainSwell } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { RAIN, RAIN_FS, rainDrops } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
+import { smokeLook } from '../ops/ro-stack/dashboard/odin-gfx-smoke.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
@@ -277,7 +278,7 @@ async function runShade(cases) {
       const gl = document.createElement('canvas').getContext('webgl2');
       const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nout vec3 vG211Pos; void main() { vG211Pos = vec3(0.5, 0.0, 0.5); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'));
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nuniform vec3 uPos; out vec3 vG211Pos; void main() { vG211Pos = uPos; gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'));
       gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : uMode < 2.5 ? g211Knee(uC) : uMode < 3.5 ? g211Grade(s) : uMode < 4.5 ? g211Grade(g211Knee(uC)) : g211Grade(g211Knee(uC * s) + g211Sheen), 1.0); }`)); // R10：3＝地面明暗乘完時段色、4＝壓亮後乘完時段色、5＝地面整串（貼圖×明暗→壓亮→水窪反光→調色）
       gl.linkProgram(p); gl.useProgram(p);
       const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); };
@@ -289,6 +290,7 @@ async function runShade(cases) {
         gl.uniform3fv(U('uG211Sun'), c.sun ?? [0.75, 0.6, 0.41]); gl.uniform3fv(U('uG211Sky'), c.sky ?? [0.38, 0.46, 0.6]); gl.uniform1f(U('uG211Comp'), 1);
         const L = c.light ?? [0, 0, 0, 1, 0, 0, 0]; gl.uniform4fv(U('uG211Lp[0]'), L.slice(0, 4)); gl.uniform4fv(U('uG211Lc[0]'), [...L.slice(4), 0]); gl.uniform1i(U('uG211Ln'), c.light ? 1 : 0);
         gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0); gl.uniform3fv(U('uG211TintD'), (c.tint ?? [1, 1, 1]).map(x => x - 1)); gl.uniform1f(U('uG211Wet'), c.wet ?? 0); gl.uniform1f(U('uG211Gray'), c.gray ?? 0);
+        gl.uniform4fv(U('uG211Pud'), c.pud ?? [0, 0, 0, 0]); gl.uniform3fv(U('uG211Eye'), c.eye ?? [0.5, -50, 0.5]); gl.uniform3fv(U('uPos'), c.pos ?? [0.5, 0, 0.5]); // R4：地面這一點的世界座標（預設同舊夾具） // 雨 R4 水窪：(水位, 雨量, 秒, 0)、眼睛（預設正上方）
         gl.drawArrays(gl.POINTS, 0, 1); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px[0] / 255, px[1] / 255, px[2] / 255];
       });
     }, { src: SHADE_FS, cases });
@@ -515,17 +517,18 @@ void test('odin-gfx-glsl R10 雨: 地面濕——整片變深、水窪更深帶�
   const out = await runShade([
     { ...base }, // 0 乾
     { ...base, wet: 1 }, // 1 濕、沒水窪（雜訊 0）
-    { ...base, wet: 1, noise: [255, 255, 255] }, // 2 濕、水窪
-    { ...base, wet: 0, noise: [255, 255, 255] }, // 3 乾、雜訊滿＝沒有水窪
-    { ...base, wet: 1, noise: [255, 255, 255], light: torch }, // 4 水窪＋火把
+    { ...base, wet: 1, noise: [255, 255, 255], pud: [1, 0, 0, 0] }, // 2 濕、水窪（R4：水位 1 淹過起伏 G＝1）
+    { ...base, wet: 0, noise: [255, 255, 255] }, // 3 乾、雜訊滿＝沒有水窪（R4：水位 0）
+    { ...base, wet: 1, noise: [255, 255, 255], light: torch, pud: [1, 0, 0, 0] }, // 4 水窪＋火把
     { ...base, wet: 1, light: torch }, // 5 濕地沒水窪＋火把
     { ...base, wet: 1, noise: [255, 255, 255], on: 0 }, // 6 設定關＝原廠
   ]);
   const Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], tol = 2 / 255;
   assert.ok(Math.abs(Y(out[1]) / Y(out[0]) - 0.74) < 0.02, `wet ground 26% darker ${out[1]} vs ${out[0]}`);
   out[3].forEach((ch, k) => assert.ok(Math.abs(ch - out[0][k]) <= tol, `dry = unchanged even where puddles would be ${out[3]}`));
-  const sheen = [0.5, 0.55, 0.64].map(x => x * 0.2), puddleBase = out[0].map(x => x * 0.62);
-  out[2].forEach((ch, k) => assert.ok(Math.abs(ch - (puddleBase[k] + sheen[k])) <= 3 / 255, `puddle = 38% darker + grey-blue sheen ${out[2]}`));
+  // R4 遷移（水窪改水位式＋天空倒影，工作單 R4-3）：水窪裡地面＝濕地 ×0.3（水面蓋掉七成紋理），倒影＝(天空光 ×0.9＋0.03)×0.6（正上方看，Fresnel 0）
+  const sheen = [0.38, 0.46, 0.6].map(x => (x * 0.9 + 0.03) * 0.6), puddleBase = out[0].map(x => x * 0.74 * 0.3);
+  out[2].forEach((ch, k) => assert.ok(Math.abs(ch - (puddleBase[k] + sheen[k])) <= 3 / 255, `puddle = wet ground × 0.3 + sky reflection ${out[2]}`));
   assert.ok(out[2][2] / out[2][0] > out[1][2] / out[1][0] + 0.05, `puddle reflects the sky (bluer) ${out[2]} vs ${out[1]}`);
   const sum = c => c[0] + c[1] + c[2], lift = (lit, dark) => sum(lit) - sum(dark);
   assert.ok(Math.max(...out[4]) < 0.99, 'not clipped');
@@ -597,11 +600,13 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
   r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('rain'); r.advance(1500); r.frame(); r.frame(); // 跳過第 0～2 秒那一陣陣風（gustBurst），滴數才是整數倍
   const draws = (before = false) => { const n = r.calls.length; r.frame(); r.EffectManager.render(r.gl, null, null, null, 0, before); return r.calls.slice(n).filter(c => c[0] === 'draw').length; };
   assert.equal(draws(), 1, 'one draw call for all rain (streaks, splashes, droplets)');
-  assert.equal(r.gfx.diagnostics().rain.drawn, 1000, 'rain 1 at L0: 1000 drops');
+  const sw = rainSwell(r.gfx.diagnostics().map, Date.parse('2026-12-09T12:00:00+08:00')); // R4 陣雨：該級 ±25%（遷移：原 1000／438／630 是雨量不漂移時的值）
+  assert.ok(sw >= 0.75 && sw <= 1.25 && sw !== 1, `swell ${sw}`);
+  assert.equal(r.gfx.diagnostics().rain.drawn, rainDrops(0, sw), 'rain 1 × swell at L0');
   assert.equal(draws(true), 0, 'not in the layer under the characters (MapRenderer.js:390)');
   vendor = true; assert.equal(draws(), 0, 'Legacy RainWeather running: ours off'); assert.equal(r.gfx.diagnostics().rain.drawn, 0);
   vendor = false; assert.equal(draws(), 1);
-  r.gfx.forceLevel(LEVEL.LEGACY_SHADOW); draws(); assert.equal(r.gfx.diagnostics().rain.drawn, 438, 'level 3 = L2');
+  r.gfx.forceLevel(LEVEL.LEGACY_SHADOW); draws(); assert.equal(r.gfx.diagnostics().rain.drawn, rainDrops(2, sw), 'level 3 = L2');
   r.gfx.forceLevel(LEVEL.LEGACY); assert.equal(draws(), 0, 'level 4: everything back to Legacy');
   r.gfx.forceLevel(LEVEL.FULL); r.gfx.forceWeather('clear'); assert.equal(draws(), 0, 'no rain'); assert.deepEqual(r.gfx.diagnostics().particles, []);
   r.settings.enabled = false; r.gfx.forceWeather('rain'); assert.equal(draws(), 0, 'setting off');
@@ -609,7 +614,7 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
   r.Ground.init(r.gl, {}); assert.equal(r.gfx.diagnostics().rain.grid, null, 'map change: the old roof grid is dropped');
   const low = rig({ performanceMode: true, io: { hero: () => ({ position: [10, 10, 0] }) } }); low.Ground.init(low.gl, {});
   low.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); low.gfx.forceWeather('storm'); low.advance(1500); low.frame(); low.EffectManager.render(low.gl, null, null, null, 0, false);
-  assert.equal(low.gfx.diagnostics().rain.drawn, 630, 'performance mode: L3 (storm 1.6 = its full 420)');
+  assert.equal(low.gfx.diagnostics().rain.drawn, rainDrops(3, 1.6 * sw), 'performance mode: L3 (storm 1.6 × swell)');
 });
 
 void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {
@@ -675,4 +680,87 @@ void test('odin-gfx 雷 R3: 下雨時照原廠打雷（spam 雷暴特效 30、�
   vendor = false; r.gfx.forceWeather('clear'); r.gfx.forceThunder(); for (let i = 0; i < 60; i++) fx(); assert.equal(spam.length, n, 'no rain: no thunder');
   const low = mk(true); low.gfx.forceWeather('storm'); fx(low); low.gfx.forceThunder(); for (let i = 0; i < 26 * 60; i++) fx(low); assert.equal(spam.length, n, 'L3 (performance mode): no thunder');
   } finally { globalThis.document = doc; }
+});
+
+// ---- 雨 R4：毛毛雨不打雷、陣雨漂移接到雨、水窪水位與眼睛位置送進地面、煙囪煙外包層接在畫出來的雨量上 ----
+void test('odin-gfx 雨 R4: 毛毛雨不打雷（中雨、暴雨照原廠打）；雨量＝該級×陣雨倍率；水窪水位照天氣；地面拿到眼睛位置（modelView 反推）', () => {
+  const spam = [], EffectManager = { add() {}, render() {}, spam: p => spam.push(p) };
+  const doc = globalThis.document; globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
+  try {
+    const ms = Date.parse('2026-12-09T12:00:00+08:00');
+    const r = rig({ io: { hero: () => ({ position: [50, 50, 0] }), EffectManager } }); r.Ground.init(r.gl, {}); r.gfx.forceTime(ms);
+    const fx = () => { r.frame(); EffectManager.render(r.gl, null, null, null, 1, false); };
+    const sw = rainSwell(r.gfx.diagnostics().map, ms);
+    r.gfx.forceWeather('drizzle'); fx(); fx();
+    assert.ok(Math.abs(r.gfx.diagnostics().rain.amount - 0.35 * sw) < 1e-3, `drizzle amount 0.35 × swell ${r.gfx.diagnostics().rain.amount}`);
+    assert.equal(r.gfx.diagnostics().puddle, 0, 'drizzle: no puddles'); assert.ok(r.gfx.diagnostics().rain.lite > 0.9, 'drizzle look');
+    r.gfx.forceThunder(); for (let i = 0; i < 30 * 60; i++) fx(); assert.equal(spam.length, 0, 'drizzle: no thunder even when forced, none in 30 s');
+    r.gfx.forceWeather('rain'); r.gfx.forceThunder(); fx(); assert.equal(spam.length, 1, 'rain: thunder (Legacy schedule)');
+    for (let i = 0; i < 26 * 60; i++) fx(); assert.ok(spam.length >= 2, 'rain keeps thundering');
+    r.gfx.forceWeather('storm'); const n = spam.length; r.gfx.forceThunder(); fx(); assert.equal(spam.length, n + 1, 'storm: thunder');
+    assert.equal(r.gfx.diagnostics().puddle, 1, 'forced storm: full puddles'); assert.equal(r.gfx.diagnostics().rain.lite, 0);
+    const mv = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1]); r.u3f.length = 0;
+    r.Ground.render(r.gl, mv, new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] });
+    assert.deepEqual(r.u3f.filter(([k]) => k === 'uG211Eye').at(-1)[1], [-3, -4, -5], 'eye = −Rᵀt');
+    const rot = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 2, 0, 0, 1]); r.u3f.length = 0; // 繞 y 轉 90°、平移 (2,0,0)
+    r.Ground.render(r.gl, rot, new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] });
+    const e = r.u3f.filter(([k]) => k === 'uG211Eye').at(-1)[1]; assert.deepEqual(e.map(v => Math.round(v * 1e6) / 1e6 + 0), [0, 0, 2], `rotated eye ${e}`);
+  } finally { globalThis.document = doc; }
+});
+
+void test('odin-gfx 雨 R4: 煙囪煙外包層跟著畫出來的雨量（漸變）——下雨變淡、雨停慢慢回原廠；畫面增強關、原廠雨在跑、第 4 級都回原廠；別的特效不動', () => {
+  const EM = () => ({ add() {}, render() {}, spam() {} }); // 雷會 spam（暴雨照原廠打雷）
+  const emR = EM(), emN = EM();
+  const doc = globalThis.document; globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) }; // 閃電貼圖的 2D 畫布
+  try {
+  let vendor = false; const SPRITE = '\xb1\xbc\xb6\xd2\xbf\xac\xb1\xe2', seen = [];
+  class ThreeDEffect { constructor(name) { Object.assign(this, { spriteName: name, alphaMax: 0.8, poszEnd: 20, posxEnd: 2, red: 1, green: 1, blue: 1 }); } render() { seen.push([this.spriteName, this.alphaMax, this.poszEnd, this.posxEnd, this.red]); } }
+  const r = rig({ io: { hero: () => ({ position: [50, 50, 0] }), vendorWeather: () => vendor, ThreeDEffect, smokeSprite: SPRITE, EffectManager: emR } }); r.Ground.init(r.gl, {});
+  const ms = Date.parse('2026-12-09T12:00:00+08:00'); r.gfx.forceTime(ms);
+  const smoke = new ThreeDEffect(SPRITE), other = new ThreeDEffect('fire'), fx = () => { r.frame(); emR.render(r.gl, null, null, null, 1, false); };
+  const draw = () => { seen.length = 0; smoke.render(null, 0); other.render(null, 0); return seen.slice(); };
+  r.gfx.forceWeather('clear'); fx(); assert.deepEqual(draw(), [[SPRITE, 0.8, 20, 2, 1], ['fire', 0.8, 20, 2, 1]], 'no rain: Legacy values');
+  r.gfx.forceWeather('storm'); for (let i = 0; i < 60 * 8; i++) fx(); // 雨量照 rampRain 每秒 +0.25 漲上去
+  const amt = r.gfx.diagnostics().rain.amount, L = smokeLook(amt, 0), [s, o] = draw();
+  assert.ok(amt > 1.1, `storm amount ${amt}`);
+  assert.deepEqual(s.map(v => (typeof v === 'number' ? +v.toFixed(6) : v)), [SPRITE, +(0.8 * L.alpha).toFixed(6), +(20 * L.rise).toFixed(6), +(2 * L.spread).toFixed(6), 1], 'storm at noon: thinner, lower, wider');
+  assert.deepEqual(o, ['fire', 0.8, 20, 2, 1], 'other effects untouched');
+  assert.deepEqual([smoke.alphaMax, smoke.poszEnd, smoke.posxEnd], [0.8, 20, 2], 'instance restored');
+  r.gfx.forceWeather('clear'); fx(); const a1 = draw()[0][1]; for (let i = 0; i < 120; i++) fx(); const a2 = draw()[0][1];
+  assert.ok(a1 < a2 && a2 < 0.8, `rain stops: smoke comes back gradually ${a1} → ${a2}`);
+  for (let i = 0; i < 60 * 15; i++) fx(); assert.equal(draw()[0][1], 0.8, 'fully back after the rain ramps out');
+  r.gfx.forceWeather('storm'); for (let i = 0; i < 60 * 8; i++) fx(); assert.ok(draw()[0][1] < 0.3, 'storm again');
+  r.settings.enabled = false; fx(); assert.equal(draw()[0][1], 0.8, 'setting off: Legacy smoke');
+  r.settings.enabled = true; vendor = true; for (let i = 0; i < 60 * 15; i++) fx(); assert.equal(draw()[0][1], 0.8, 'Legacy EF_RAIN running: Legacy smoke');
+  vendor = false; for (let i = 0; i < 60; i++) fx(); r.gfx.forceLevel(LEVEL.LEGACY); for (let i = 0; i < 60 * 15; i++) fx(); assert.equal(draw()[0][1], 0.8, 'level 4: Legacy smoke');
+  const night = rig({ io: { hero: () => ({ position: [50, 50, 0] }), ThreeDEffect, smokeSprite: SPRITE, EffectManager: emN } }); night.Ground.init(night.gl, {});
+  night.gfx.forceTime(Date.parse('2026-12-09T23:30:00+08:00')); night.gfx.forceWeather('rain'); night.frame(); emN.render(night.gl, null, null, null, 1, false); night.frame();
+  seen.length = 0; smoke.render(null, 0); assert.ok(seen[0][4] < 0.5, `rainy night: smoke darker, not glowing ${seen[0][4]}`);
+  } finally { globalThis.document = doc; }
+});
+
+void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；斜看倒影比俯看亮（Fresnel，真眼睛位置）；下雨才有漣漪、雨停水面靜；夜裡天色暗倒影跟著暗', { timeout: 120000 }, async () => {
+  const base = { mode: 5, a: 0.8, bake: [255, 255, 128], c: [0.5, 0.45, 0.4], wet: 1 }, high = [0, 255, 0], mid = [0, 200, 0];
+  const ts = Array.from({ length: 40 }, (_, i) => i * 0.083);
+  const cases = [
+    { ...base, noise: high, pud: [0, 0, 0, 0] }, // 0 水位 0：沒有水窪（只有濕）
+    { ...base, noise: mid, pud: [0.2, 0, 0, 0] }, // 1 水位 0.2、起伏 0.78：還淹不到
+    { ...base, noise: high, pud: [0.2, 0, 0, 0] }, // 2 水位 0.2、起伏 1：高處先積水
+    { ...base, noise: high, pud: [1, 0, 0, 0] }, // 3 滿水位、俯看
+    { ...base, noise: high, pud: [1, 0, 0, 0], eye: [60, -3, 0.5] }, // 4 滿水位、很斜地看
+    { ...base, noise: high, pud: [1, 0, 0, 0], sky: [0.02, 0.03, 0.06] }, // 5 夜（天空光很暗）
+    ...ts.map(t => ({ ...base, noise: high, pud: [1, 1, t, 0], pos: [0.1 + (t * 7.3) % 3, 0, 0.2 + (t * 3.1) % 3] })), // 6～45 下雨：漣漪（各點不同位置）
+    ...ts.map(t => ({ ...base, noise: high, pud: [1, 0, t, 0], pos: [0.1 + (t * 7.3) % 3, 0, 0.2 + (t * 3.1) % 3] })), // 46～85 同樣位置、雨停
+  ];
+  const out = await runShade(cases), Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], same = (a, b) => a.every((v, k) => Math.abs(v - b[k]) <= 1 / 255);
+  assert.ok(same(out[1], out[0]), `level 0.2 does not reach bump 0.78 ${out[1]} vs ${out[0]}`);
+  assert.ok(!same(out[2], out[0]), `level 0.2 floods the highest bumps ${out[2]}`);
+  assert.ok(out[3][2] / out[3][0] > out[0][2] / out[0][0] + 0.05, `puddle mirrors the (blue-grey) sky ${out[3]} vs ${out[0]}`);
+  assert.ok(Y(out[4]) > Y(out[3]) + 0.05, `grazing view reflects more (Fresnel) ${out[4]} vs ${out[3]}`);
+  assert.ok(Y(out[5]) < Y(out[3]) - 0.05, `night sky: dim reflection ${out[5]} vs ${out[3]}`);
+  const rain = out.slice(6, 46), calm = out.slice(46, 86);
+  assert.ok(calm.every(c => same(c, calm[0])), 'no rain: still water (same colour everywhere, any time)');
+  const lit = rain.filter(c => Y(c) > Y(calm[0]) + 0.02).length;
+  assert.ok(lit >= 3 && lit <= 30, `rain: ripple rings here and there, not everywhere (${lit}/40)`);
+  assert.ok(rain.every(c => Y(c) >= Y(calm[0]) - 1 / 255), 'ripples only add light');
 });

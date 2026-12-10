@@ -5,7 +5,10 @@
 // - 雨聲：假 AudioContext 驗照原廠 initRainSound 的圖（:507-588）、音量跟雨量、關音效／雨停就關掉。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RAIN, RAIN_FS, RAIN_TIERS, RAIN_VS, buildSurface, gustBurst, heavyRain, rainAlpha, rainDrops, rainTier, rampRain, ringScale, surfaceSteps, installRain } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
+import { PUDDLE_GLSL, PUDDLE_LEVEL, PUDDLE_UV, RAIN, RAIN_FS, RAIN_TIERS, RAIN_VS, buildSurface, drizzleLite, gustBurst, heavyRain, puddleMask, rainAlpha, rainDrops, rainTier, rampRain, ringScale, surfaceSteps, installRain } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
+import { SWELL, WEATHER, WEATHER_WEIGHTS, boundary, environment, pool, rainSwell, segmentAt, weatherAt, weatherOfSegment, wetOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { puddleTable } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { installSmoke, smokeLook } from '../ops/ro-stack/dashboard/odin-gfx-smoke.mjs';
 import { RAIN_VOLUME, createRainAudio, thunderSound } from '../ops/ro-stack/dashboard/odin-rain-audio.mjs';
 import { THUNDER, THUNDER_FS, THUNDER_VS, boltAlpha, createThunderClock, drawBolt, flashAlpha, installThunder } from '../ops/ro-stack/dashboard/odin-gfx-thunder.mjs';
 
@@ -131,12 +134,12 @@ async function renderRain(cases) {
         for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = (j * W + i) * 2; surf[k] = i < 32 ? 3 : 0; surf[k + 1] = i < 32 ? 1 : 0; }
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, W, H, 0, gl.RG, gl.FLOAT, surf);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([c.noise ?? 0]));
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array([c.noise ?? 0, c.noise ?? 0])); // R4：雲 R＋水窪起伏 G（odin-gfx.mjs puddleTable）
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         // 俯視正交：畫面 x＝(世界 x − 8)/24 − 1（世界 8～56）、畫面 y＝世界 z（−20～24，雨盒 ±22 格全收）；深度＝高度，只留高度窗 [h0, h1] 裡的東西（其餘被裁掉）。
         const a = 1 / 24, b = 2 / 44, U4 = (h0, h1) => { const k = 2 / (h1 - h0); return new Float32Array([a, 0, 0, 0, 0, 0, -k, 0, 0, b, 0, 0, -8 * a - 1, -1 + 20 * b, -1 - h0 * k, 1]); }; // 世界 y 往下為正 → 高度＝−Y
         gl.uniformMatrix4fv(U('uMV'), false, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-        gl.uniform4f(U('uC'), 32, 2, 1, 60); gl.uniform2f(U('uV'), S, S); gl.uniform4f(U('uTier'), ...(c.tier ?? [0.6, 1, 1]), 0); gl.uniform2i(U('uGrid'), W, H); gl.uniform1f(U('uWet'), c.wet ?? 0);
+        gl.uniform4f(U('uC'), 32, 2, 1, 60); gl.uniform2f(U('uV'), S, S); gl.uniform4f(U('uTier'), ...(c.tier ?? [0.6, 1, 1]), 0); gl.uniform2i(U('uGrid'), W, H); gl.uniform1f(U('uWet'), c.wet ?? 0); gl.uniform1f(U('uLite'), c.lite ?? 0);
         gl.uniform1i(U('uSurf'), 0); gl.uniform1i(U('uNoise'), 1); gl.uniform3f(U('uG211PTint'), 1, 1, 1);
         gl.viewport(0, 0, S, S); gl.clearColor(0, 0, 0, 0); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const count = (h0, h1) => {
@@ -184,10 +187,10 @@ async function visibleParts(cases) {
       return cases.map(c => {
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array([c.roof ?? 0, c.roof ?? 0])); // (面高度, 屋頂旗標)：屋頂＝1 格高
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([c.noise]));
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array([c.noise, c.noise])); // R4：雲 R＋水窪起伏 G
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); gl.uniformMatrix4fv(U('uMV'), false, I); gl.uniformMatrix4fv(U('uP'), false, I);
-        gl.uniform4f(U('uC'), 0, 0, 1, 60); gl.uniform2f(U('uV'), 256, 256); gl.uniform4f(U('uTier'), ...(c.tier ?? [0.6, 1, 1]), 0); gl.uniform2i(U('uGrid'), 1, 1); gl.uniform1f(U('uWet'), c.wet);
+        gl.uniform4f(U('uC'), 0, 0, 1, 60); gl.uniform2f(U('uV'), 256, 256); gl.uniform4f(U('uTier'), ...(c.tier ?? [0.6, 1, 1]), 0); gl.uniform2i(U('uGrid'), 1, 1); gl.uniform1f(U('uWet'), c.wet); gl.uniform1f(U('uLite'), c.lite ?? 0);
         gl.uniform1i(U('uSurf'), 0); gl.uniform1i(U('uNoise'), 1);
         const n = c.drops * 30, buf = gl.createBuffer(); gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, buf); gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, n * 16, gl.STREAM_READ);
         const out = [0, 0, 0, 0, 0, -Infinity]; // 每塊沒藏起來的頂點數；[5]＝水珠頂點最大的 y（單位矩陣下 y＝−高度，見 clipOf）
@@ -307,7 +310,7 @@ void test('odin-gfx-rain R3: 大雨（雨量 ≥1.4，暴雨 1.6）雨絲加密 
   for (let a = 1.2; a < 1.4; a += 0.01) assert.ok(heavyRain(a + 0.01) >= heavyRain(a) && heavyRain(a + 0.01) - heavyRain(a) < 0.1, `smooth at ${a}`);
   assert.equal(rainDrops(0, 1.6), Math.round(1600 * 1.5), 'storm at L0: 1.5 × the r2 count');
   for (const t of [0, 1, 2, 3]) { assert.equal(rainDrops(t, 1.6), Math.round(RAIN_TIERS[t].drops * 1.5), `tier ${t} storm`); assert.equal(rainDrops(t, 1), Math.min(RAIN_TIERS[t].drops, Math.round(RAIN_TIERS[t].drops / 1.6)), `tier ${t} rain unchanged`); }
-  assert.ok(Math.abs(rainAlpha(1.6) - 1.3) < 1e-9 && rainAlpha(1) === 1 && Math.abs(rainAlpha(0.5) - 0.775) < 1e-9, 'brighter only when heavy');
+  assert.ok(Math.abs(rainAlpha(1.6) - 1.3) < 1e-9 && rainAlpha(1) === 1 && Math.abs(rainAlpha(0.5) - 0.775 * (1 - 0.2 * (1 - 7 / 27))) < 1e-9, 'brighter only when heavy'); // R4 遷移：0.5 落在毛毛雨過渡（drizzleLite(0.5)＝1−(1/3)²(3−2/3)＝20/27），再淡 ×(1−0.2×20/27)
   assert.deepEqual({ ...RAIN.heavy }, { from: 1.2, to: 1.4, drops: 1.5, bright: 1.3 });
 });
 
@@ -472,10 +475,175 @@ void test('odin-gfx-rain R3 install: 雨絲亮度倍率（uT.w＝rainAlpha）與
   const r = installRain({ gl, glState: { blend: [1, 2, 3, 4], program: null, depthMask: true }, WebGL: { createShaderProgram: () => ({}) }, Altitude: { width: 4, height: 4, getCellHeight: () => 0 }, noise: {}, now: () => t, later: f => f(), budgetMs: 1e9 });
   const plan = { tier: 0, view: new Float32Array(16), proj: new Float32Array(16), center: [2, 2], wind: [0, 0], burst: 0, tint: [1, 1, 1], wet: 0, lat: 60 };
   const last = name => u4.filter(x => x[0] === name).at(-1).slice(1);
-  for (const [target, zoom, alpha, extra] of [[1.6, 125, 1.3, 0], [1, 325, 1, 0.5], [0.5, 225, 0.775, 0.25], [1.6, undefined, 1.3, 0]]) {
+  for (const [target, zoom, alpha, extra] of [[1.6, 125, 1.3, 0], [1, 325, 1, 0.5], [0.5, 225, 0.775 * (1 - 0.2 * 20 / 27), 0.25], [1.6, undefined, 1.3, 0]]) {
     r.onMap(); t += 16; r.frame({ ...plan, target, zoom });
     assert.ok(Math.abs(last('uT')[3] - alpha) < 1e-9, `rain ${target}: streak alpha ×${last('uT')[3]}`);
     assert.ok(Math.abs(last('uTier')[3] - extra) < 1e-9, `zoom ${zoom}: ring extra ${last('uTier')[3]}`);
     assert.equal(r.diagnostics().ring, +(1 + extra).toFixed(2));
   }
+});
+
+// ==== R4：雨量三級（毛毛雨／中雨／暴雨）、陣雨漂移、水窪水位、雨天煙囪煙 ====
+// 規則一句話：雨量決定雨的樣子與後果——毛毛雨（0.35）細短淡、小環少、不起水窪、不打雷；中雨、暴雨照 R3；同一場雨內雨量在該級 ±25% 慢慢漂；
+// 水窪水位隨下雨時間漲、雨停 15 分鐘退；煙囪煙依畫出來的雨量壓淡壓低、往旁邊散，雨夜再壓暗；雨停全部漸變回原樣。
+void test('odin-gfx-sky R4: 天氣表多一級毛毛雨（雨量 0.35、霧輕）；temperate drizzle 8／rain 7／storm 3、tropic 同比例 18／15／8，其餘不變；三級都會出現', () => {
+  assert.deepEqual({ ...WEATHER.drizzle }, { cloud: 0.82, sunDim: 0.6, rain: 0.35, snow: 0, sand: 0, fog: 0.07, wind: 0.4 });
+  assert.equal(WEATHER.rain.rain, 1); assert.equal(WEATHER.storm.rain, 1.6); // 中雨、暴雨不變
+  assert.ok(WEATHER.drizzle.fog < WEATHER.rain.fog && WEATHER.drizzle.fog > 0, 'drizzle fog is light');
+  assert.deepEqual({ ...WEATHER_WEIGHTS.temperate }, { clear: 58, cloudy: 22, drizzle: 8, rain: 7, fog: 7, storm: 3 });
+  assert.deepEqual({ ...WEATHER_WEIGHTS.tropic }, { clear: 44, cloudy: 22, drizzle: 18, rain: 15, storm: 8, fog: 4 });
+  for (const c of ['desert', 'snow', 'indoor']) assert.equal(WEATHER_WEIGHTS[c].drizzle, undefined, `${c}: no drizzle`);
+  const count = {}, k0 = segmentAt(Date.parse('2026-12-01T00:00:00+08:00'));
+  for (let k = k0; k < k0 + 4000; k++) { const w = weatherOfSegment('prontera', k); count[w] = (count[w] ?? 0) + 1; }
+  assert.ok(count.drizzle > count.rain && count.rain > count.storm && count.storm > 0, `drizzle > rain > storm ${JSON.stringify(count)}`);
+});
+
+void test('odin-gfx-sky R4: 地面濕依雨量（毛毛雨六成）；水窪水位——毛毛雨 0、下雨越久越高（暴雨較快）、雨停 15 分鐘退完；室內 0；強制天氣＝滿水位', () => {
+  const rowsWet = [[0, 0], [0.35, 0.35 / 0.6], [0.6, 1], [1, 1], [1.6, 1]];
+  for (const [r, w] of rowsWet) assert.ok(Math.abs(wetOf(r) - w) < 1e-9, `wetOf(${r})`);
+  const rowsPool = [ // [雨量, 經過 ms, 水位]（PUDDLE：none 0.5、full 1、fillMs 8 分；smooth01）
+    [0.35, 60 * 60e3, 0], [0.5, 60 * 60e3, 0], [0.75, Infinity, 0.5], [1, 0, 0], [1, -5, 0], [1, 4 * 60e3, 0.5], [1, 8 * 60e3, 1], [1.6, 2.5 * 60e3, 0.5], [1.6, 5 * 60e3, 1],
+    [undefined, 1e9, 0], [Number.NaN, 1e9, 0], [1, Number.NaN, 0],
+  ];
+  for (const [r, e, p] of rowsPool) assert.ok(Math.abs(pool(r, e) - p) < 1e-9, `pool(${r}, ${e}) = ${pool(r, e)}`);
+  for (let e = 0; e < 8 * 60e3; e += 30e3) assert.ok(pool(1, e + 30e3) >= pool(1, e) && pool(1.6, e) >= pool(1, e), `grows with time, storm faster (${e})`);
+  // 普隆德拉實際排程：找一段中雨／暴雨接不下雨、一段毛毛雨
+  const k0 = segmentAt(Date.parse('2026-12-10T00:00:00+08:00'));
+  let wet = null, dz = null;
+  for (let k = k0; k < k0 + 200 && !(wet && dz); k++) {
+    const w = weatherOfSegment('prontera', k), nx = weatherOfSegment('prontera', k + 1);
+    if (!wet && WEATHER[w].rain >= 1 && WEATHER[nx].rain === 0 && boundary(k + 1) - boundary(k) >= 8 * 60e3 / WEATHER[w].rain) wet = k;
+    if (!dz && w === 'drizzle' && WEATHER[weatherOfSegment('prontera', k - 1)].rain === 0) dz = k;
+  }
+  assert.ok(wet !== null && dz !== null, 'found segments');
+  const s = boundary(wet), e = boundary(wet + 1), at = ms => weatherAt('prontera', ms).puddle;
+  assert.equal(at(s), 0, 'rain just started: no puddles yet');
+  for (let t = s; t < e - 60e3; t += 60e3) assert.ok(at(t + 60e3) >= at(t), 'rising while it rains');
+  assert.ok(Math.abs(at(e - 1) - 1) < 1e-6, 'full after 8 min of rain');
+  for (let t = e; t < e + 15 * 60e3; t += 60e3) assert.ok(at(t + 60e3) <= at(t) + 1e-12, 'drying after the rain');
+  assert.ok(at(e + 5 * 60e3) > 0.5 && at(e + 15 * 60e3) === 0, `slow dry: ${at(e + 5 * 60e3)} at +5 min, 0 at +15 min`);
+  for (let t = boundary(dz); t < boundary(dz + 1); t += 60e3) { assert.equal(at(t), 0, 'drizzle: no puddles'); assert.ok(weatherAt('prontera', t).wet <= 0.35 / 0.6 + 1e-9, 'drizzle: ground ≤ 58% wet'); }
+  assert.equal(weatherAt('prt_in', s).puddle, 0, 'indoor map: none');
+  const ms = Date.parse('2026-12-09T12:00:00+08:00');
+  assert.equal(environment('prt_in', ms, 'storm').weather.puddle, 0, 'indoor: none');
+  assert.equal(environment('prontera', ms, 'storm').weather.puddle, 1); assert.equal(environment('prontera', ms, 'rain').weather.puddle, 1); assert.equal(environment('prontera', ms, 'drizzle').weather.puddle, 0);
+  assert.equal(environment('prontera', ms, 'clear').weather.puddle, 0);
+});
+
+void test('odin-gfx-sky R4: 陣雨——雨量倍率在 0.75～1.25、每 30～90 秒換一次、同一張圖同一刻大家一樣、不同圖不同步', () => {
+  const t0 = Date.parse('2026-12-10T15:00:00+08:00'), lens = []; let last = rainSwell('prontera', t0), from = t0, lo = 2, hi = 0;
+  for (let t = t0; t < t0 + 3 * 3600e3; t += 500) {
+    const v = rainSwell('prontera', t); lo = Math.min(lo, v); hi = Math.max(hi, v);
+    assert.ok(v >= 0.75 && v <= 1.25, `range ${v}`); assert.equal(v, rainSwell('prontera', t), 'deterministic');
+    if (v !== last) { if (from !== t0) lens.push((t - from) / 1000); from = t; last = v; }
+  }
+  assert.ok(lens.length > 100 && Math.min(...lens) >= 29.5 && Math.max(...lens) <= 90.5, `windows 30～90 s: ${Math.min(...lens)}～${Math.max(...lens)} (${lens.length})`);
+  assert.ok(lo < 0.8 && hi > 1.2, `uses the ±25% range: ${lo}～${hi}`);
+  let diff = 0; for (let t = t0; t < t0 + 3600e3; t += 60e3) if (rainSwell('payon', t) !== rainSwell('prontera', t)) diff++;
+  assert.ok(diff > 50, 'maps swell independently');
+  assert.deepEqual({ ...SWELL }, { every: 60e3, jitter: 15e3, range: 0.25 });
+  // 漂移不跳：畫的雨量用 rampRain 走過去（中雨 0.75→1.25 要 2 秒；暴雨 1.2→2.0 約 3.2 秒）
+  let a = 0.75; for (let i = 0; i < 60; i++) { const b = rampRain(a, 1.25, 1 / 60); assert.ok(b - a <= 0.25 / 60 + 1e-12); a = b; }
+});
+
+void test('odin-gfx-rain R4: 毛毛雨程度（0.35 以下全套、0.8 以上不套、中間平滑）；雨絲透明度再 ×0.8；中雨以上不變', () => {
+  const rows = [[0, 1], [0.35, 1], [0.575, 0.5], [0.8, 0], [1, 0], [1.6, 0], [undefined, 1], [null, 1], [Number.NaN, 1], ['', 1], [false, 1], ['toString', 1]];
+  for (const [a, v] of rows) assert.ok(Math.abs(drizzleLite(a) - v) < 1e-9, `lite(${String(a)}) = ${drizzleLite(a)}`);
+  for (let a = 0.35; a < 0.8; a += 0.01) assert.ok(drizzleLite(a + 0.01) <= drizzleLite(a) && drizzleLite(a) - drizzleLite(a + 0.01) < 0.04, `smooth ${a}`);
+  assert.ok(Math.abs(rainAlpha(0.35) - (0.55 + 0.45 * 0.35) * 0.8) < 1e-9, 'drizzle streaks: ×0.8');
+  assert.equal(rainAlpha(1), 1); assert.ok(Math.abs(rainAlpha(1.6) - 1.3) < 1e-9);
+  assert.deepEqual({ ...RAIN.lite }, { from: 0.35, to: 0.8, width: 0.75, length: 0.6, alpha: 0.8, rings: 0.5 });
+  assert.equal(RAIN.thunderMin, 0.6);
+  assert.ok(rainDrops(0, 0.35) < rainDrops(0, 1) / 2, 'fewer drops (and so fewer rings) in drizzle');
+});
+
+void test('odin-gfx-rain R4: 水窪遮罩——水位 0 沒有；水位漲，淹過的地面起伏越多（從零星小點長成約 17%）；JS 和 GLSL 同一個式子', () => {
+  const rows = [[1, 0, 0], [1, -1, 0], [1, Number.NaN, 0], [1, undefined, 0], [1, 1, 1], [0.68, 1, 0], [0.71, 1, 1], [0.695, 1, 0.5], [1, 0.1, 0.4 * 1], [0.5, 1, 0]];
+  for (const [n, p, v] of rows) assert.ok(Math.abs(puddleMask(n, p) - v) < 1e-9, `mask(${n}, ${p}) = ${puddleMask(n, p)}`);
+  const T = puddleTable(), area = p => { let s = 0; for (const v of T) s += puddleMask(v / 255, p); return s / T.length; };
+  const A = [0.02, 0.1, 0.25, 0.5, 0.75, 1].map(area);
+  for (let i = 1; i < A.length; i++) assert.ok(A[i] > A[i - 1], `area grows with the water level ${A.map(x => x.toFixed(3)).join(",")}`);
+  assert.ok(A[0] < 0.002 && A.at(-1) > 0.13 && A.at(-1) < 0.22, `few dots at first, ~17% when full ${A.map(x => x.toFixed(3)).join(",")}`);
+  assert.equal(PUDDLE_GLSL, 'float g211Pud(float n, float pool) { if (pool <= 0.0) return 0.0; float th = 1.0000 + -0.3200 * min(1.0, pool); return smoothstep(th, th + 0.0300, n) * min(1.0, pool * 4.0); }');
+  assert.deepEqual({ ...PUDDLE_LEVEL }, { dry: 1, full: 0.68, edge: 0.03 });
+  assert.ok(RAIN_VS.includes(PUDDLE_GLSL) && RAIN_VS.includes(`land * ${PUDDLE_UV}, 0.0).g, uWet)`), 'rain splashes use the same puddle mask (G channel)');
+});
+
+void test('odin-gfx-rain R4 著色器: 毛毛雨（uLite 1）小環約少一半、沒有彈起水珠、雨絲短；水位低時起伏不夠高的地方沒有水窪雙環', { timeout: 120000 }, async () => {
+  const times = Array.from({ length: 16 }, (_, i) => 20 + i * 0.111), base = { drops: 400, times, wet: 1, noise: 255 };
+  const [full, lite, low, lowHigh] = await visibleParts([base, { ...base, lite: 1 }, { ...base, noise: 200, wet: 0.2 }, { ...base, noise: 255, wet: 0.2 }]);
+  const ratio = lite[1] / full[1];
+  assert.ok(ratio > 0.35 && ratio < 0.65, `rings about half: ${full} / ${lite}`);
+  assert.ok(full[3] > 0 && lite[3] === 0 && lite[4] === 0, `no droplets in drizzle ${lite}`);
+  assert.ok(low[2] === 0 && lowHigh[2] > 0, `water level 0.2: only the high bumps are puddles ${low} / ${lowHigh}`);
+  const [streakFull, streakLite] = await renderRain([{ drops: 1600, times }, { drops: 1600, times, lite: 1 }]);
+  assert.ok(streakLite.air < streakFull.air * 0.75, `drizzle streaks thinner (×0.75) and shorter (×0.6): area well under ×0.75 ${streakFull.air} → ${streakLite.air}`);
+});
+
+void test('odin-gfx-smoke R4: 雨量 → 煙的倍率（毛毛雨濃度 ×0.6、雨 ×0.35、暴雨 ×0.15；上升 ×0.6／0.5／0.4；橫向散開；雨夜壓暗）；沒下雨 null', () => {
+  const rows = [ // [雨量, 夜, alpha, rise, spread, bright]
+    [0, 0, null], [0.005, 1, null], [undefined, 1, null], [Number.NaN, 0, null], ['', 0, null], [false, 0, null], ['toString', 0, null],
+    [0.35, 0, 0.6, 0.6, 1 + 0.8 * 0.4 / 0.6, 1], [1, 0, 0.35, 0.5, 1 + 0.8 * 0.5 / 0.6, 1], [1.6, 0, 0.15, 0.4, 1.8, 1], [2.5, 0, 0.15, 0.4, 1.8, 1],
+    [0.175, 0, 0.8, 0.8, 1 + 0.8 * 0.2 / 0.6, 1], [1.3, 0, 0.25, 0.45, 1 + 0.8 * 0.55 / 0.6, 1],
+    [1.6, 1, 0.15, 0.4, 1.8, 0.4], [1, 0.5, 0.35, 0.5, 1 + 0.8 * 0.5 / 0.6, 0.7], [0.175, 1, 0.8, 0.8, 1 + 0.8 * 0.2 / 0.6, 0.7], [1, 2, 0.35, 0.5, 1 + 0.8 * 0.5 / 0.6, 0.4], [1, -1, 0.35, 0.5, 1 + 0.8 * 0.5 / 0.6, 1], [1, Number.NaN, 0.35, 0.5, 1 + 0.8 * 0.5 / 0.6, 1],
+  ];
+  for (const [a, n, ...w] of rows) {
+    const L = smokeLook(a, n);
+    if (w[0] === null) { assert.equal(L, null, `rain ${String(a)}`); continue; }
+    assert.deepEqual([L.alpha, L.rise, L.spread, L.bright].map(x => +x.toFixed(9)), w.map(x => +x.toFixed(9)), `rain ${a} night ${n}`);
+  }
+  assert.equal(smokeLook(1).bright, 1, 'night defaults to day');
+});
+
+// Legacy 真類別：ThreeDEffect＋EffectTable[44]（煙囪煙）載入要 DOM，給最小替身；SpriteRenderer.render 換成記錄這一筆的透明度、顏色、高度、橫向位置。
+async function legacySmoke() {
+  const keep = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage };
+  const el = () => ({ getContext: () => new Proxy({}, { get: () => () => ({ data: new Uint8Array(4), width: 1 }), set: () => true }), style: {}, appendChild() {}, addEventListener() {}, setAttribute() {}, classList: { add() {} } });
+  Object.assign(globalThis, { document: { createElement: el, getElementById: () => null, addEventListener() {}, body: el(), head: el(), querySelector: () => null, documentElement: el() }, window: globalThis, localStorage: { getItem: () => null, setItem() {} } });
+  const restore = () => { for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
+  try {
+    const V = '../ops/ro-stack/dashboard/vendor/rbl/';
+    const [T, E, SR] = await Promise.all(['Renderer/Effects/ThreeDEffect.js', 'DB/Effects/EffectTable.js', 'Renderer/SpriteRenderer.js'].map(f => import(V + f).then(m => m.default)));
+    const got = []; SR.runWithDepth = (a, b, c, f) => f(); SR.render = () => got.push({ a: SR.color[3], r: SR.color[0], z: SR.position[2], x: SR.position[0] });
+    const make = row => { const fx = new T(row, { position: [10, 10, 0], startTick: 0, endTick: 10000, duplicateID: 0 }, { ownerAID: 1 }); fx.textureList = []; fx.ownerEntity = { action: 0, direction: 0 }; // 不經 EntityManager（它會去載精靈檔）
+      fx.spriteRessource = { frames: [{ texture: {}, width: 10, height: 10 }], rgba_index: 0, palette: null, old_rgba_index: 0 };
+      fx.actRessource = { actions: [{ delay: 100, animations: [{ layers: [{ index: 0, spr_type: 0, scale: [100, 100], color: [1, 1, 1, 1], angle: 0, pos: [0, 0], is_mirror: false }], pos: [] }] }] }; return fx; };
+    return { T, E, SR, got, make, restore };
+  } catch (e) { restore(); throw e; }
+}
+
+void test('odin-gfx-smoke R4 對照 Legacy 真類別: 煙囪煙（EffectTable 44）畫的透明度×倍率、上升高度×倍率、橫向×倍率、雨夜變暗；畫完實例值還原；別的特效、沒下雨照原廠', async () => {
+  const { T, E, SR, got, make, restore } = await legacySmoke(), gl = new Proxy({}, { get: (o, k) => (typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? k : () => {}) });
+  const sprite = E[44][0].spriteName, plain = make(E[44][0]); // EffectTable.js:1960-1965 EF_SMOKE 3D 精靈
+  let look = null, s;
+  try {
+  for (const tick of [2500, 5000, 7000]) plain.render(gl, tick);
+  const base = got.splice(0);
+  assert.ok(Math.abs(base[0].a - 0.8) < 1e-6, 'Legacy smoke alphaMax 0.8 (SpriteRenderer.color is Float32)'); assert.ok(base[1].z > base[0].z, 'Legacy smoke rises');
+  s = installSmoke({ ThreeDEffect: T, sprite, look: () => look });
+    const fx = make(E[44][0]), other = make({ ...E[44][0], spriteName: 'other' });
+    fx.posxEnd = other.posxEnd = plain.posxEnd; // 橫向終點原廠每個實例亂數（posxEndRand 3），對照時取同一個
+    for (const tick of [2500, 5000, 7000]) fx.render(gl, tick);
+    got.splice(0).forEach((g, i) => assert.deepEqual(g, base[i], 'no rain: exactly Legacy'));
+    look = smokeLook(1.6, 1); // 暴雨、深夜
+    const x0 = fx.posxEnd;
+    for (const tick of [2500, 5000, 7000]) { fx.render(gl, tick); other.render(gl, tick); }
+    const rows = got.splice(0);
+    for (let i = 0; i < 3; i++) {
+      const ours = rows[2 * i], leg = rows[2 * i + 1];
+      assert.ok(Math.abs(ours.a - base[i].a * 0.15) < 1e-6, `alpha ×0.15 ${ours.a} vs ${base[i].a}`);
+      assert.ok(Math.abs(ours.z - base[i].z * 0.4) < 1e-6, `rise ×0.4 ${ours.z} vs ${base[i].z}`);
+      assert.ok(Math.abs((ours.x - 10) - (base[i].x - 10) * 1.8) < 1e-6, `sideways ×1.8 ${ours.x} vs ${base[i].x}`);
+      assert.ok(Math.abs(ours.r - 0.4) < 1e-6, `rainy night: darker ${ours.r}`);
+      assert.deepEqual(leg, base[i], 'other effects untouched');
+    }
+    assert.deepEqual([fx.alphaMax, fx.poszEnd, fx.red, fx.green, fx.blue], [plain.alphaMax, plain.poszEnd, 1, 1, 1], 'instance values restored after each draw');
+    assert.equal(fx.posxEnd, x0, 'posxEnd restored');
+    const draw = SR.render; SR.render = () => { throw new Error('gl lost'); };
+    assert.throws(() => fx.render(gl, 5000), /gl lost/); SR.render = draw;
+    assert.deepEqual([fx.alphaMax, fx.poszEnd, fx.posxEnd, fx.red], [plain.alphaMax, plain.poszEnd, x0, 1], 'restored even when the Legacy draw throws');
+    assert.equal(s.diagnostics().on, true); assert.equal(s.diagnostics().drawn, 4); assert.deepEqual(s.diagnostics().look, { alpha: 0.15, rise: 0.4, spread: 1.8, bright: 0.4 });
+  } finally { restore(); /* 包一層留在這支測試的 Legacy 類別上（本檔之後的測試不再用它） */ }
+  assert.deepEqual(installSmoke({ ThreeDEffect: null, sprite: 'x', look: () => null }).diagnostics(), { on: false, drawn: 0 }, 'no Legacy class: nothing installed');
+  assert.deepEqual(installSmoke({ ThreeDEffect: { prototype: { render() {} } }, sprite: '', look: () => null }).diagnostics(), { on: false, drawn: 0 }, 'no sprite name: nothing installed');
 });
