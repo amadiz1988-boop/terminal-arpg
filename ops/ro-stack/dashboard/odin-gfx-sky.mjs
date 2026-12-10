@@ -110,7 +110,7 @@ export const WEATHER = Object.freeze({
   sand: W({ cloud: 0.3, sunDim: 0.75, sand: 1, fog: 0.45, wind: 0.9 }),
   sakura: W({ cloud: 0.45, sunDim: 0.95, petal: 1, wind: 0.4 }),
   leaves: W({ cloud: 0.5, sunDim: 0.9, leaf: 1, wind: 0.5 }),
-  smog: W({ cloud: 0.7, sunDim: 0.6, fog: 0.7, mist: 0.8, smog: 1, wind: 0.15 }),
+  smog: W({ cloud: 0.7, sunDim: 0.6, fog: 1, mist: 1, smog: 1, wind: 0.15 }), // R2：霧與霧團拉滿（原廠 cloud3 是全畫面 0.78 的灰褐雲，0.7／0.8 在俯視鏡頭看不出來）
 });
 
 // 整數雜湊（splitmix32 縮版），種子＝地圖名＋段號：同一張圖、同一段，每個玩家算出同一個數。
@@ -208,7 +208,7 @@ export function fireworkBursts(show) {
   const out = [], F = FIREWORKS, d = show.end - show.start;
   for (let t = 0, j = 0; t < d - 2500; j++) {
     const u = k => unit('fb', show.map, show.slot, j, k), finale = t > d - F.finaleMs - 2500;
-    out.push({ j, at: show.start + t, sx: (u(0) * 2 - 1) * 0.5, sy: 0.12 + u(1) * 0.5, height: 11 + u(2) * 7, color: Math.floor(u(3) * 5), color2: Math.floor(u(4) * 5), scale: 0.7 + u(5) * 0.4 }); // sx／sy：炸開點落在畫面哪裡（−1～1，上半部）
+    out.push({ j, at: show.start + t, sx: (u(0) * 2 - 1) * 0.3, sy: 0.68 + u(1) * 0.04, height: 11 + u(2) * 7, color: Math.floor(u(3) * 5), color2: Math.floor(u(4) * 5), scale: 0.85 + u(5) * 0.25 }); // sx／sy：炸開點落在畫面哪裡（−1～1；R2 炸開半徑約 0.38 NDC（直徑約主角 3 倍），中心放在上半部 0.68～0.72，下緣在主角頭頂（手機俯視約 0.21～0.26）之上）
     t += (finale ? 0.45 : F.every * (0.6 + 0.8 * u(6))) * 1000;
   }
   return out;

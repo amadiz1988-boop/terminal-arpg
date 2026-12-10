@@ -16,12 +16,14 @@ const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold 
 
 // 四種落下物：speed 落速（格/秒）、top 生成高度（格）、box 主角周圍盒子半邊長（格）、size 大小（格）、rest 落地後留幾秒、sway 搖擺幅度（格）、swayHz、drift 受風比例。
 export const FLAKES = Object.freeze({
-  snow: Object.freeze({ speed: Object.freeze([3.2, 4.8]), top: Object.freeze([14, 22]), box: 16, size: Object.freeze([0.1, 0.2]), rest: 1.4, sway: 0.35, swayHz: 0.5, drift: 0.8 }),
-  petal: Object.freeze({ speed: Object.freeze([2.6, 4.0]), top: Object.freeze([14, 24]), box: 15, size: Object.freeze([0.26, 0.36]), rest: 5, sway: 0.9, swayHz: 0.45, drift: 1 }),
+  snow: Object.freeze({ speed: Object.freeze([3.2, 4.8]), top: Object.freeze([14, 22]), box: 16, size: Object.freeze([0.12, 0.2]), rest: 1.4, sway: 0.35, swayHz: 0.5, drift: 0.8 }),
+  petal: Object.freeze({ speed: Object.freeze([2.6, 4.0]), top: Object.freeze([14, 24]), box: 15, size: Object.freeze([0.44, 0.62]), rest: 5, sway: 0.9, swayHz: 0.45, drift: 1 }), // R2：0.26～0.36 在手機上只是粉點，放大到看得出花瓣形
   leaf: Object.freeze({ speed: Object.freeze([1.6, 3.0]), top: Object.freeze([12, 20]), box: 15, size: Object.freeze([0.28, 0.4]), rest: 6, sway: 0.6, swayHz: 0.3, drift: 0.9 }),
   mist: Object.freeze({ speed: Object.freeze([0, 0]), top: Object.freeze([0.4, 1.8]), box: 20, size: Object.freeze([5, 9]), rest: 0, sway: 0, swayHz: 0, drift: 0.5 }),
 });
 export const KINDS = Object.freeze(['snow', 'petal', 'leaf', 'mist']);
+// R2 雪的遠近層次（中控 12/10：雪像散景圓點，要近大糊、遠小清）：[累計比例, 大小下限, 上限（格）, 糊（0 清～1 糊）, 不透明, 落速倍率（近的看起來快）]。
+export const SNOW_LAYERS = Object.freeze([Object.freeze([0.55, 0.05, 0.09, 0, 0.95, 1]), Object.freeze([0.88, 0.12, 0.2, 0.3, 0.85, 1]), Object.freeze([1, 0.34, 0.56, 1, 0.6, 1.35])]);
 // 降級 L0～L3（odin-gfx.mjs LEVEL 1～3＋效能模式）：各種最多幾顆；sparks＝煙火每發幾顆。
 export const WEATHER_TIERS = Object.freeze([
   Object.freeze({ snow: 900, petal: 320, leaf: 240, mist: 36, sparks: 150 }),
@@ -71,13 +73,15 @@ export const FLAKE_VS = [
   'uniform vec4 uC; // (主角 x, 主角 z, 主角腳下高度（往上為正）, 0)',
   'uniform ivec4 uN; // 累計終點：雪、櫻花、落葉、霧團',
   'uniform sampler2D uH; uniform vec2 uHO; // 主角周圍 64×64 格地面高度（往上為正）、左下角格號',
-  'out vec2 vQ; out float vA; flat out int vKind; out vec3 vCol; out vec2 vUV;',
+  'out vec2 vQ; out float vA; flat out int vKind; out vec3 vCol; out vec2 vUV; out float vSoft;',
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hf(uint x) { return float(hu(x) >> 8) / 16777216.0; }',
   `const float SP0[4] = ${arr(k => k.speed[0])}, SP1[4] = ${arr(k => k.speed[1])}, TP0[4] = ${arr(k => k.top[0])}, TP1[4] = ${arr(k => k.top[1])};`,
   `const float BX[4] = ${arr(k => k.box)}, SZ0[4] = ${arr(k => k.size[0])}, SZ1[4] = ${arr(k => k.size[1])}, REST[4] = ${arr(k => k.rest)};`,
   `const float SW[4] = ${arr(k => k.sway)}, SWF[4] = ${arr(k => k.swayHz)}, DR[4] = ${arr(k => k.drift)};`,
-  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(0.0); vKind = 0; vCol = vec3(0.0); vUV = vec2(0.0); }',
+  `const vec4 SL0 = vec4(${SNOW_LAYERS.map(l => f(l[0])).join(', ')}, 1.0), SLA = vec4(${SNOW_LAYERS.map(l => f(l[1])).join(', ')}, 0.0), SLB = vec4(${SNOW_LAYERS.map(l => f(l[2])).join(', ')}, 0.0);`,
+  `const vec4 SLS = vec4(${SNOW_LAYERS.map(l => f(l[3])).join(', ')}, 0.0), SLO = vec4(${SNOW_LAYERS.map(l => f(l[4])).join(', ')}, 0.0), SLV = vec4(${SNOW_LAYERS.map(l => f(l[5])).join(', ')}, 1.0);`,
+  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(0.0); vKind = 0; vCol = vec3(0.0); vUV = vec2(0.0); vSoft = 0.0; }',
   'float groundAt(vec2 xz) { ivec2 c = ivec2(floor(xz - uHO)); return all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, ivec2(64))) ? texelFetch(uH, c, 0).r : uC.z; }',
   'void main() {',
   '  int id = gl_VertexID, p = id / 6, c = id % 6;',
@@ -86,8 +90,9 @@ export const FLAKE_VS = [
   '  vec2 q = c == 0 ? vec2(-1.0, -1.0) : c == 1 ? vec2(1.0, -1.0) : c == 2 ? vec2(1.0, 1.0) : c == 3 ? vec2(-1.0, -1.0) : c == 4 ? vec2(1.0, 1.0) : vec2(-1.0, 1.0);',
   '  uint ui = uint(p) * 16u + uint(k) * 0x51ed27u;',
   '  float r0 = hf(ui), r1 = hf(ui + 1u), r2 = hf(ui + 2u), r3 = hf(ui + 3u), r4 = hf(ui + 4u), r5 = hf(ui + 5u);',
-  '  float top = mix(TP0[k], TP1[k], r2), size = mix(SZ0[k], SZ1[k], r5);',
-  '  float v = mix(SP0[k], SP1[k], r1), fall = k == 3 ? 0.0 : top / v, P = k == 3 ? 14.0 + 10.0 * r3 : (fall + REST[k]) * (1.05 + 0.25 * r3);',
+  '  float top = mix(TP0[k], TP1[k], r2), size = mix(SZ0[k], SZ1[k], r5), soft = 0.0, op = 1.0, vm = 1.0;',
+  '  if (k == 0) { int L = r5 < SL0.x ? 0 : r5 < SL0.y ? 1 : 2; float lo = L == 0 ? 0.0 : SL0[L - 1], u = (r5 - lo) / (SL0[L] - lo); size = mix(SLA[L], SLB[L], u); soft = SLS[L]; op = SLO[L]; vm = SLV[L]; } // 雪：遠小清、近大糊',
+  '  float v = vm * mix(SP0[k], SP1[k], r1), fall = k == 3 ? 0.0 : top / v, P = k == 3 ? 14.0 + 10.0 * r3 : (fall + REST[k]) * (1.05 + 0.25 * r3);',
   '  float ph = uT.x / P + r4, cyc = floor(ph), age = fract(ph) * P;',
   '  uint s = hu(ui + 7u + uint(max(cyc + 1.0, 0.0)) * 0x9e3779b9U);',
   '  float B = BX[k]; vec2 o = uC.xy - B, land = o + mod(vec2(hf(s), hf(s + 1u)) * 2.0 * B - o, 2.0 * B); // 跟世界格子對齊的盒子：主角走動時不跟著平移（同 #841 雨）',
@@ -111,19 +116,20 @@ export const FLAKE_VS = [
   '  if (onGround > 0.5) { gl_Position = uP * uMV * vec4(w.x + qr.x, -(w.y + 0.02), w.z + qr.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w; } // 平躺在地面（往鏡頭推一點深度，同 SHADOW_VS）',
   '  else { vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(qr, 0.0, 0.0)); }',
   '  float shade = k == 1 || k == 2 ? (cos(spin) > 0.0 || onGround > 0.5 ? 1.0 : 0.78) : 1.0; // 翻到背面暗一點',
-  '  vCol = k == 0 ? vec3(0.95, 0.97, 1.0) : k == 1 ? mix(vec3(1.0, 0.84, 0.9), vec3(0.97, 0.62, 0.74), r4) * shade',
+  '  vCol = k == 0 ? vec3(0.95, 0.97, 1.0) : k == 1 ? mix(vec3(1.0, 0.7, 0.8), vec3(0.94, 0.44, 0.6), r4) * shade',
   '    : k == 2 ? (r4 < 0.4 ? vec3(0.84, 0.3, 0.12) : r4 < 0.75 ? vec3(0.93, 0.52, 0.14) : vec3(0.9, 0.74, 0.22)) * shade : vec3(1.0);',
-  '  vQ = q; vKind = k; vA = a; vUV = land * 0.031 + q * 0.18 + vec2(r2, r5);',
+  '  vQ = q; vKind = k; vA = a * op; vSoft = soft; vUV = land * 0.031 + q * 0.18 + vec2(r2, r5);',
   '}',
 ].join(NL);
 export const FLAKE_FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vQ; in float vA; flat in int vKind; in vec3 vCol; in vec2 vUV; out vec4 o;',
+  'precision highp float; in vec2 vQ; in float vA; flat in int vKind; in vec3 vCol; in vec2 vUV; in float vSoft; out vec4 o;',
   'uniform vec3 uTint; uniform vec4 uMist; uniform sampler2D uNoise; // uTint 時段色；uMist＝霧團顏色＋濃度',
   'void main() {',
   '  float a; vec3 col = vCol;',
-  '  if (vKind == 0) { float d = length(vQ); a = vA * (1.0 - smoothstep(0.3, 1.0, d)); col *= 1.0 + 0.15 * (1.0 - d); }',
-  '  else if (vKind == 1) { float e = vQ.x * vQ.x / 0.36 + vQ.y * vQ.y, n = length(vQ - vec2(0.0, 1.08)); a = vA * (1.0 - smoothstep(0.82, 1.0, e)) * smoothstep(0.2, 0.32, n); col = mix(vec3(1.0, 0.95, 0.96), col, 0.4 + 0.6 * (vQ.y * 0.5 + 0.5)); } // 花瓣：橢圓＋尖端缺口，根部偏白',
+  '  if (vKind == 0) { float d = length(vQ); a = vA * mix(1.0 - smoothstep(0.62, 0.92, d), exp(-3.2 * d * d) * (1.0 - smoothstep(0.75, 1.0, d)), vSoft); } // 遠的清楚實心、近的高斯糊',
+  '  else if (vKind == 1) { float w = 0.36 * (0.55 + 0.45 * (vQ.y * 0.5 + 0.5)), e = vQ.x * vQ.x / w + vQ.y * vQ.y, n = length(vQ - vec2(0.0, 1.0)); a = vA * (1.0 - smoothstep(0.86, 1.0, e)) * smoothstep(0.24, 0.36, n);',
+  '    col = mix(vec3(1.0, 0.93, 0.95), col, 0.35 + 0.65 * (vQ.y * 0.5 + 0.5)) * (1.0 - 0.22 * smoothstep(0.55, 0.95, e)) * (1.0 - 0.16 * exp(-abs(vQ.x) * 30.0) * step(vQ.y, 0.55)); } // 花瓣：根部窄、尖端缺口、根部偏白、邊緣深一點、中線',
   '  else if (vKind == 2) { float r = length(vQ), th = atan(vQ.y, vQ.x), lobe = 0.38 + 0.6 * pow(abs(cos(2.5 * (th - 1.5708))), 2.5) + 0.06 * abs(sin(10.0 * th)); a = vA * (1.0 - smoothstep(lobe - 0.07, lobe, r)); col *= 1.0 - 0.3 * exp(-abs(vQ.x) * 28.0) * step(0.0, -vQ.y + 0.6); } // 楓葉：五裂＋葉脈',
   '  else { float n = texture(uNoise, vUV).r; a = vA * uMist.a * (1.0 - smoothstep(0.15, 1.0, length(vQ))) * smoothstep(0.25, 0.75, n); col = uMist.rgb; }',
   '  if (a <= 0.003) discard;',
@@ -133,44 +139,55 @@ export const FLAKE_FS = [
 
 // 煙火：每發 1＋S 段（上升的火箭＋S 顆火花），每段 6 頂點；uB／uB2 每發一組（最多 8 發同時在空中）。
 export const MAX_BURSTS = 8;
-export const FIREWORK = Object.freeze({ rise: 9, life: 1.5, speed: Object.freeze([4, 7.5]), gravity: 4.5, drag: 1.1, white: 0.55, streak: 0.06 });
+// ndc：R2（中控 12/10：俯視時只有角色一半大、抬頭幾乎看不見）——炸開半徑換算成畫面高度的固定比例（NDC 半徑），俯視、抬頭一樣大（約角色 2 倍以上）；
+// flash：炸開那一下的閃光（秒、NDC 半徑）；width：線寬（參考像素：彩色、白色火藥、火箭）。
+export const FIREWORK = Object.freeze({ rise: 9, life: 1.5, speed: Object.freeze([4, 7.5]), gravity: 4.5, drag: 1.1, white: 0.55, streak: 0.06, ndc: 0.38, flash: Object.freeze([0.3, 0.16]), width: Object.freeze([4.2, 2.6, 3.2]) });
+// 最快那顆火花在 0.6 倍壽命（最亮、最看得到的時候）飛多遠（世界格，大小倍率 1）：burstAnchor 用它把 ndc 換成世界大小。
+export const SPARK_REACH = FIREWORK.speed[1] * (1 - Math.exp(-FIREWORK.drag * FIREWORK.life * 0.6)) / FIREWORK.drag;
 const FW = FIREWORK;
 export const FIREWORK_VS = [
   '#version 300 es',
   'precision highp float; precision highp int;',
   'uniform mat4 uMV; uniform mat4 uP;',
   `uniform vec4 uB[${MAX_BURSTS}]; // (發射點 x, z, 地面高度（往上為正）, 發射後幾秒)`,
-  `uniform vec4 uB2[${MAX_BURSTS}]; // (炸開高度, 顏色 1＋顏色 2×8, 大小, 第幾發（種子：同一發的火花每幀一樣）)`,
+  `uniform vec4 uB2[${MAX_BURSTS}]; // (炸開高度, 顏色 1＋顏色 2×8, 世界大小倍率（burstAnchor 依距離換算）, 第幾發（種子：同一發的火花每幀一樣）)`,
   'uniform ivec2 uCount; // (幾發, 每發幾顆火花)',
   'uniform vec3 uV; // (畫布寬, 高, 每參考像素幾個裝置像素)',
-  'out vec2 vQ; out vec4 vC;',
+  'out vec2 vQ; out vec4 vC; flat out float vRound;',
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hf(uint x) { return float(hu(x) >> 8) / 16777216.0; }',
   'const vec3 PAL[6] = vec3[6](vec3(0.39, 0.63, 1.0), vec3(1.0, 0.39, 0.39), vec3(0.39, 1.0, 0.39), vec3(1.0, 1.0, 0.51), vec3(1.0, 0.51, 1.0), vec3(1.0, 1.0, 1.0)); // 原廠 PokJuk 5 色＋白色火藥',
   `const float RISE = ${f(FW.rise)}, LIFE = ${f(FW.life)}, S0 = ${f(FW.speed[0])}, S1 = ${f(FW.speed[1])}, G = ${f(FW.gravity)}, DRAG = ${f(FW.drag)}, WHITE = ${f(FW.white)}, STREAK = ${f(FW.streak)};`,
-  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vC = vec4(0.0); }',
+  `const float FLASH_T = ${f(FW.flash[0])}, FLASH_R = ${f(FW.flash[1])}, W_COL = ${f(FW.width[0])}, W_WHITE = ${f(FW.width[1])}, W_ROCKET = ${f(FW.width[2])};`,
+  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vC = vec4(0.0); vRound = 0.0; }',
   'vec4 clipOf(vec3 w) { return uP * uMV * vec4(w.x, -w.y, w.z, 1.0); }',
-  'vec3 sparkAt(vec3 c, vec3 d, float sp, float t) { float k = (1.0 - exp(-DRAG * t)) / DRAG; return c + d * sp * k - vec3(0.0, 0.5 * G * t * t, 0.0); } // 空氣阻力＋重力（原廠 vel.z -= 0.003／幀）',
+  'vec3 sparkAt(vec3 c, vec3 d, float sp, float t, float g) { float k = (1.0 - exp(-DRAG * t)) / DRAG; return c + d * sp * k - vec3(0.0, 0.5 * g * t * t, 0.0); } // 空氣阻力＋重力（原廠 vel.z -= 0.003／幀；重力跟大小倍率一起縮放，形狀不變）',
   'void main() {',
   '  int per = (uCount.y + 1) * 6, id = gl_VertexID, b = id / per, part = (id % per) / 6, c = id % 6;',
   '  if (b >= uCount.x) { hide(); return; }',
   '  vec2 q = c == 0 ? vec2(-1.0, -1.0) : c == 1 ? vec2(1.0, -1.0) : c == 2 ? vec2(1.0, 1.0) : c == 3 ? vec2(-1.0, -1.0) : c == 4 ? vec2(1.0, 1.0) : vec2(-1.0, 1.0);',
   '  vec4 B = uB[b], B2 = uB2[b]; float t = B.w, H = B2.x, asc = H / RISE; uint ui = uint(B2.w) * 7919u + uint(part) * 31u; int c1 = int(B2.y) % 8, c2 = int(B2.y) / 8;',
   '  vec3 base = vec3(B.x, B.z, B.y), top = base + vec3(0.0, H, 0.0);',
-  '  vec3 head, tail; vec3 col; float a, wpx;',
+  '  vec3 head, tail; vec3 col; float a, wpx; vRound = 0.0;',
+  '  if (part == 0 && t > asc) { // 炸開那一下的閃光（同一段頂點：火箭升到頂就換成閃光）',
+  '    float te = t - asc; if (te > FLASH_T) { hide(); return; }',
+  '    vec4 P = clipOf(top); if (P.w < 0.5) { hide(); return; }',
+  '    float u = te / FLASH_T; gl_Position = P + vec4(q * vec2(FLASH_R * uV.y / uV.x, FLASH_R) * (0.6 + 0.6 * u) * P.w, 0.0, 0.0);',
+  '    vQ = q; vRound = 1.0; vC = vec4(mix(vec3(1.0, 0.97, 0.9), PAL[c1], 0.35), 0.95 * (1.0 - u) * (1.0 - u)); return;',
+  '  }',
   '  if (part == 0) { // 上升的火箭（原廠上升段；尾巴拉長）',
-  '    if (t < 0.0 || t > asc) { hide(); return; }',
+  '    if (t < 0.0) { hide(); return; }',
   '    head = base + vec3(0.0, RISE * t, 0.0); tail = base + vec3(0.0, RISE * max(t - 0.12, 0.0), 0.0);',
-  '    col = vec3(1.0, 0.86, 0.6); a = 0.9; wpx = 2.2;',
+  '    col = vec3(1.0, 0.86, 0.6); a = 0.9; wpx = W_ROCKET;',
   '  } else {',
   '    float te = t - asc; uint s = ui + 101u;',
   '    float life = LIFE * (0.7 + 0.5 * hf(s + 5u)); if (te < 0.0 || te > life) { hide(); return; }',
   '    float z = hf(s) * 2.0 - 1.0, ang = 6.2832 * hf(s + 1u); vec3 d = vec3(sqrt(1.0 - z * z) * cos(ang), z, sqrt(1.0 - z * z) * sin(ang));',
   '    bool white = hf(s + 2u) < WHITE; float sp = (white ? 0.5 : 1.0) * mix(S0, S1, hf(s + 3u)) * B2.z;',
-  '    head = sparkAt(top, d, sp, te); tail = sparkAt(top, d, sp, max(te - STREAK * (white ? 0.5 : 1.0), 0.0));',
+  '    head = sparkAt(top, d, sp, te, G * B2.z); tail = sparkAt(top, d, sp, max(te - STREAK * (white ? 0.5 : 1.0), 0.0), G * B2.z);',
   '    int ci = white ? 5 : (hf(s + 4u) < 0.5 ? c1 : c2);',
-  '    float u = te / life; col = PAL[ci] * (white ? 1.0 : 1.25); a = (white ? 0.75 : 1.0) * pow(1.0 - u, 1.4) * (white ? 0.55 + 0.45 * step(0.5, fract(te * 23.0 + hf(s + 6u))) : 1.0); // 白色火藥閃爍',
-  '    wpx = white ? 1.6 : 2.6;',
+  '    float u = te / life; col = PAL[ci] * (white ? 1.0 : 1.25); a = (white ? 0.75 : 1.0) * pow(1.0 - u, 0.9) * (white ? 0.55 + 0.45 * step(0.5, fract(te * 23.0 + hf(s + 6u))) : 1.0); // 白色火藥閃爍',
+  '    wpx = white ? W_WHITE : W_COL;',
   '  }',
   '  vec4 A = clipOf(head), Bt = clipOf(tail);',
   '  if (A.w < 0.5 || Bt.w < 0.5) { hide(); return; }',
@@ -182,15 +199,16 @@ export const FIREWORK_VS = [
 ].join(NL);
 export const FIREWORK_FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vQ; in vec4 vC; out vec4 o;',
-  'void main() { float a = vC.a * (1.0 - smoothstep(0.2, 1.0, abs(vQ.x))) * mix(0.35, 1.0, vQ.y * 0.5 + 0.5); if (a <= 0.003) discard; o = vec4(vC.rgb * a, a); } // 疊加（原廠 SRC_ALPHA, ONE）',
+  'precision highp float; in vec2 vQ; in vec4 vC; flat in float vRound; out vec4 o;',
+  'void main() { float r = length(vQ), a = vC.a * (vRound > 0.5 ? exp(-5.0 * r * r) * (1.0 - smoothstep(0.8, 1.0, r)) : (1.0 - smoothstep(0.2, 1.0, abs(vQ.x))) * mix(0.35, 1.0, vQ.y * 0.5 + 0.5)); if (a <= 0.003) discard; o = vec4(vC.rgb * a, a); } // 疊加（原廠 SRC_ALPHA, ONE）；閃光是圓的',
 ].join(NL);
 
 // 這一刻在空中的發（最多 MAX_BURSTS）：bursts＝odin-gfx-sky fireworkBursts(show)，nowMs＝伺服器時刻；anchor(j)＝第 j 發的發射點（主角當時位置附近，原廠 :114-116）。
-export function activeBursts(bursts, nowMs, max = MAX_BURSTS) {
+// heightOf(b)：這一發實際升多高（burstAnchor 的炸開高度；R2：抬頭鏡頭常把炸開點推到 30 格高，用排程的 11～18 格算升空時間，炸開 0.3 秒就被剔掉）。
+export function activeBursts(bursts, nowMs, max = MAX_BURSTS, heightOf = b => b.height) {
   const out = [];
   for (const b of bursts ?? []) {
-    const t = (nowMs - b.at) / 1000, asc = b.height / FIREWORK.rise;
+    const t = (nowMs - b.at) / 1000, asc = heightOf(b) / FIREWORK.rise;
     if (t >= 0 && t <= asc + FIREWORK.life * 1.2) out.push({ ...b, t });
     if (out.length >= max) break;
   }
@@ -199,8 +217,9 @@ export function activeBursts(bursts, nowMs, max = MAX_BURSTS) {
 
 // 第一次看到這發時決定發射點（之後固定在世界上，同原廠「在主角附近」:114-116）：照這一刻的鏡頭，讓炸開點落在畫面上 (sx, sy)、離地 height 格。
 // 原廠固定炸在主角頭上 8 格，手機直式鏡頭（尤其空拍機）常常在畫面外；所以沿那個畫面點的視線找「高度＝地面＋height」的位置（距離夾在 near～far 格；太近火花會佔滿畫面、像下雨）。
-// view／proj：Legacy 的 modelView／projection（世界 y 往下為正）；groundUp＝主角腳下高度。回 [x, z, 發射點高度, 炸開高度]。
-export function burstAnchor(view, proj, sx, sy, groundUp, height, near = 35, far = 70) {
+// view／proj：Legacy 的 modelView／projection（世界 y 往下為正）；groundUp＝主角腳下高度。回 [x, z, 發射點高度, 炸開高度, 世界大小倍率]；
+// 大小倍率（R2）：最遠的火花投影到畫面上是 ndc（畫面高度的比例），不管鏡頭遠近、俯視或抬頭（clip w＝炸開點的眼睛深度）。
+export function burstAnchor(view, proj, sx, sy, groundUp, height, near = 35, far = 70, ndc = FIREWORK.ndc) {
   const ex = sx / proj[0] + proj[8] / proj[0], ey = sy / proj[5] + proj[9] / proj[5]; // 視線（眼睛座標，往 −z）：odin-sky.mjs uRay 同一個式子
   const d = [0, 1, 2].map(i => view[i * 4] * ex + view[i * 4 + 1] * ey - view[i * 4 + 2]), n = Math.hypot(...d) || 1; // 轉回世界（R 的轉置）
   const t = view.subarray ? view : Float32Array.from(view), eye = [0, 1, 2].map(i => -(t[i * 4] * t[12] + t[i * 4 + 1] * t[13] + t[i * 4 + 2] * t[14]));
@@ -208,7 +227,8 @@ export function burstAnchor(view, proj, sx, sy, groundUp, height, near = 35, far
   let D = Math.abs(up) > 1e-3 ? (want - eyeUp) / up : far;
   if (!(D >= near && D <= far)) D = Math.min(far, Math.max(near, Number.isFinite(D) && D > 0 ? D : far));
   const x = eye[0] + d[0] / n * D, z = eye[2] + d[2] / n * D, top = eyeUp + up * D;
-  return [x, z, Math.min(groundUp, top - 4), Math.max(4, top - Math.min(groundUp, top - 4))];
+  const depth = -(t[2] * x + t[6] * -top + t[10] * z + t[14]); // 炸開點的眼睛深度（世界 y 往下：-top）
+  return [x, z, Math.min(groundUp, top - 4), Math.max(4, top - Math.min(groundUp, top - 4)), ndc * Math.max(depth, 1) / Math.abs(proj[5]) / SPARK_REACH];
 }
 
 // gl、glState（odin-gfx trackGlState）、WebGL（Legacy Utils/WebGL.js）、Altitude（Legacy Map/Altitude.js）、noise（odin-gfx 的雜訊貼圖）。
@@ -255,13 +275,13 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     if (!fw) { anchors = new Map(); showKey = null; return 0; }
     const key = `${fw.show.map}:${fw.show.slot}`;
     if (key !== showKey) { anchors = new Map(); showKey = key; }
-    const list = activeBursts(fw.bursts, fw.nowMs), T = WEATHER_TIERS[plan.tier];
+    const list = activeBursts(fw.bursts, fw.nowMs, MAX_BURSTS, b => anchors.get(b.j)?.[3] ?? b.height), T = WEATHER_TIERS[plan.tier];
     if (!list.length || !T) return 0;
     ub.fill(0); ub2.fill(0);
     list.forEach((b, i) => {
       let a = anchors.get(b.j);
       if (!a || b.t < a[3] / FIREWORK.rise) { a = burstAnchor(plan.view, plan.proj, b.sx, b.sy, Altitude.getCellHeight(Math.floor(plan.center[0]), Math.floor(plan.center[1])), b.height); anchors.set(b.j, a); } // 發射點：升空時跟著鏡頭（換鏡頭也在畫面裡），炸開後固定在世界上
-      ub.set([a[0], a[1], a[2], b.t], i * 4); ub2.set([a[3], b.color + b.color2 * 8, b.scale, b.j], i * 4);
+      ub.set([a[0], a[1], a[2], b.t], i * 4); ub2.set([a[3], b.color + b.color2 * 8, b.scale * a[4], b.j], i * 4);
     });
     if (anchors.size > 64) for (const j of anchors.keys()) { if (j < list[0].j) anchors.delete(j); }
     const s = saved(), cw = gl.canvas.width, ch = gl.canvas.height;
@@ -271,7 +291,7 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     gl.drawArrays(gl.TRIANGLES, 0, list.length * (T.sparks + 1) * 6);
     restore(s);
-    bursts = list.length; sparks = list.length * T.sparks; drawnBursts = list.map((b, i) => [...Array.from(ub.subarray(i * 4, i * 4 + 4), v => Math.round(v * 100) / 100), ub2[i * 4]]);
+    bursts = list.length; sparks = list.length * T.sparks; drawnBursts = list.map((b, i) => [...Array.from(ub.subarray(i * 4, i * 4 + 4), v => Math.round(v * 100) / 100), ub2[i * 4], Math.round(ub2[i * 4 + 2] * 1000) / 1000]); // 診斷：[x, z, 發射點高度, 秒, 炸開高度, 世界大小倍率]
     return bursts;
   }
   return {

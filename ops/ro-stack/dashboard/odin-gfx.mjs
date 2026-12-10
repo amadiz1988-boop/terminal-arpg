@@ -30,6 +30,7 @@ export const GFX = Object.freeze({
   particles: Object.freeze({ rain: 260, snow: 200, sand: 240, leaf: 36, petal: 28 }),
   vtxWidth: 2048, // 模型頂點資料表寬（gl_VertexID → 列、行）
   fogNear: 24, fogFar: 150, // 霧天（weather.fog＝1）時 Legacy 霧的起訖距離（視線距離）
+  smogNear: 0, smogFar: 130, // 工業霧（weather.smog＝1）時的起訖：原廠 cloud3 是整個畫面蓋 0.78 的灰褐雲（overlay），手機俯視鏡頭離地面不到 24 格，起點要拉到 0 才看得出（R2）
 });
 // R5：第 4 級＝全部還給原廠。R4 以為 A／D「不花執行時間」，但手機條件（CPU 4×）同頁開關對照，烘焙光＋雲影＋調色開著時
 // 主執行緒等 GPU 的時間（Profiler 的 (program)）多 30～45%（proto/r5/out/ab-*、prof-hub-*）；第 3 級量起來還是慢，就照同一條規則再降一級。
@@ -330,7 +331,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const smog = [0.47, 0.43, 0.39], sm = env.weather.smog ?? 0; // 天氣補齊：工業霧＝原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）
     const col = day.map((c, i) => { const base = (c + (night[i] - c) * n) * (1 - sd) + sand[i] * sd; return base + (smog[i] * (1 - 0.6 * n) - base) * sm; });
     const from = fogBase.exist ? fogBase : { near: 400, far: 700 };
-    fog.use = true; fog.exist = true; fog.near = from.near + (GFX.fogNear - from.near) * f; fog.far = from.far + (GFX.fogFar - from.far) * f;
+    fog.use = true; fog.exist = true; const near = GFX.fogNear + (GFX.smogNear - GFX.fogNear) * sm, far = GFX.fogFar + (GFX.smogFar - GFX.fogFar) * sm;
+    fog.near = from.near + (near - from.near) * f; fog.far = from.far + (far - from.far) * f;
     fog.color.set(fogBase.exist ? fogBase.color.map((c, i) => c + (col[i] - c) * f) : col);
   }
   // 模型頂點資料表（風、窗、燈）：Legacy 給模型頂點時（Models.init）留著，等這張圖的場景清單也到了就建表、上傳到單元 8，然後放掉頂點。
@@ -498,7 +500,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   }
   // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、貼地霧團、煙火走 GPU（odin-gfx-weather.mjs，取代上面螢幕空間的雪）；空拍機的天空跟台北時刻與天氣。
   // 原廠在跑同一種（Legacy 地圖表／伺服器送的 SnowWeather、SakuraWeatherEffect、CloudWeatherEffect、PokJukWeatherEffect）就照原廠畫、我們不疊（同雨 R7 B3）。
-  const weather = installWeather({ gl, glState, WebGL, Altitude, noise, now });
+  const weather = installWeather({ gl, glState, WebGL, Altitude, noise, now }), SMOG_MIST_ALPHA = 0.78;
   let vendorFx = () => ({}), forcedShow = null, forcedPerf = 0, show = null, showAt = -Infinity, lookAt = -Infinity;
   const groundInit = Ground.init;
   Ground.init = function (...args) { const r = groundInit.apply(this, args); weather.onMap(); show = null; showAt = -Infinity; return r; };
@@ -514,7 +516,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   }
   function drawWeather() {
     const plan = weatherPlan(), me = hero(), d = env?.weather.windDir ?? [1, 0], wv = windNow * 3, sm = env?.weather.smog ?? 0;
-    const mist = [0.84 + (0.5 - 0.84) * sm, 0.86 + (0.45 - 0.86) * sm, 0.9 + (0.4 - 0.9) * sm, 0.3 + 0.12 * sm];
+    const mist = [0.84 + (0.47 - 0.84) * sm, 0.86 + (0.43 - 0.86) * sm, 0.9 + (0.39 - 0.9) * sm, 0.3 + (SMOG_MIST_ALPHA - 0.3) * sm]; // 工業霧霧團＝原廠 cloud3 顏色與不透明度（CloudWeatherEffect.js:28 PROFILE 233 [0.47, 0.43, 0.39, 0.78]；R2：0.42 看不出來）
     weather.frame(plan && { ...plan, view: viewNow, proj: projW, center: me?.position ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * wv, d[1] * wv], tint: env.tod.tint, mist });
     const t = now();
     if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62]) : null); } // 天空每秒換一次（時段、雲量）
