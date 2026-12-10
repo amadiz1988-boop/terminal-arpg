@@ -22,6 +22,7 @@ import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
 import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 import SnowWeather from './vendor/rbl/Renderer/Effects/SnowWeather.js';
+import AudioPreferences from './vendor/rbl/Preferences/Audio.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
@@ -29,6 +30,6 @@ import { installGfx } from './odin-gfx.mjs';
 
 export function installStageGfx(gl, enabled) {
   return installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera,
-    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()),
+    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
 }

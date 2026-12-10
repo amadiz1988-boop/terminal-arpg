@@ -11,6 +11,8 @@
 import { badWindow } from './odin-dof.mjs';
 import { BAKE_LIGHT, BAKE_ROOT, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch } from './odin-gfx-glsl.mjs';
 import { WEATHER, environment, gust, nightSeed, sunVector, windowsLit } from './odin-gfx-sky.mjs';
+import { gustBurst, installRain, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
+import { createRainAudio } from './odin-rain-audio.mjs';
 
 export const GFX = Object.freeze({
   cloud: 0.42, cloudScale: 0.0035, wind: Object.freeze([0.0025, 0.0012]), // 雲：遮掉太陽光的比例、每格幾個雜訊單位、每秒飄多少
@@ -24,7 +26,7 @@ export const GFX = Object.freeze({
   // R10（使用者 12/10：夢羅克的火把太大）：半徑 5.5→3.3 格（60%），他人 4.5→2.7；光心高度 1.6→1.2（半徑變小後腳下中心不會因離地太高而變淡，邊緣仍照 (1−d²/r²)² 漸淡）。
   torch: Object.freeze({ radius: 3.3, color: Object.freeze([1.0, 0.54, 0.2]), gain: 0.9, height: 1.2, hand: Object.freeze([0.6, 0.15]), flickerDepth: 1.5, others: 3, otherGain: 0.4, otherRadius: 2.7 }),
   lampGain: 0.95, lampReach: 32, // 夜燈亮度、離主角多遠以內的燈才挑（格）
-  particles: Object.freeze({ rain: 260, snow: 200, sand: 240, leaf: 36, petal: 28 }),
+  particles: Object.freeze({ snow: 200, sand: 240, leaf: 36, petal: 28 }),
   vtxWidth: 2048, // 模型頂點資料表寬（gl_VertexID → 列、行）
   fogNear: 24, fogFar: 150, // 霧天（weather.fog＝1）時 Legacy 霧的起訖距離（視線距離）
 });
@@ -209,8 +211,9 @@ export function trackGlState(gl) {
 // Legacy pieces: { gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, sources: { groundVs, groundFs,
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
+// 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
 export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, sources,
-  serverNow = () => null, vendorWeather = () => false, enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
+  serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
@@ -242,7 +245,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const r = init.apply(this, arguments);
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    bake = null; scene = null; fogBase = null; freeVtx(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
+    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
     void loadBake(mapName);
     return r;
   };
@@ -353,7 +356,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   }
   if (Models?.init) {
     const modelsInit = Models.init;
-    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); dropVtx(); modelsData = data; buildVtx(); return r; };
+    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); dropVtx(); modelsData = data; buildVtx(); rain.onModels(data); return r; }; // 雨 R2：頭上最高面（屋頂、樹冠）
   }
   // 4) 每幀：Ground.render 是每幀第一個畫的東西
   const shadowP = WebGL.createShaderProgram.call(WebGL, gl, SHADOW_VS, SHADOW_FS);
@@ -460,10 +463,10 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     gl.blendFuncSeparate(...func); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND);
   }
   const render = Ground.render;
-  let viewNow = null;
+  let viewNow = null, projNow = null;
   Ground.render = function (g, modelView, projection, normalMat, fog, mapLight) {
     const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）
-    step(modelView, L, fog); viewNow = modelView;
+    step(modelView, L, fog); viewNow = modelView; projNow = projection;
     if (programs.ground) bindLight();
     const r = render.apply(this, arguments);
     drawShadows(modelView, projection, sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）
@@ -477,13 +480,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (!state.wind || !env || env.indoor) return [];
     const w = env.weather, P = GFX.particles, out = [];
     const vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
-    if (w.rain > 0.02 && !vendor) out.push([PARTICLE.rain, P.rain * Math.min(w.rain, 1.6), Math.min(1, w.rain)]);
     if (w.snow > 0.02 && !vendor) out.push([PARTICLE.snow, P.snow * w.snow, w.snow]);
     if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
     const kind = scene?.particle, calm = 1 - Math.min(1, w.rain + w.snow);
     if ((kind === 'leaf' || kind === 'petal') && calm > 0) out.push([PARTICLE[kind], P[kind] * Math.min(1, windNow * 1.4) * calm, 1]);
     return out.filter(([, n]) => n >= 1);
   }
+  const rainList = () => { const p = rainPlan(); return p ? [[PARTICLE.rain, rainDrops(p.tier, p.target)]] : []; }; // 診斷：我們這一刻要畫的雨（滴數）
   function drawParticles() {
     const list = particleList();
     if (!list.length || !viewNow) return;
@@ -493,13 +496,29 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     for (const [kind, n, a] of list) { gl.uniform4f(uni(particleP, 'uG211P'), (now() / 1000) % 3600, kind, gl.canvas.width / Math.max(1, gl.canvas.height), wx); gl.uniform1f(uni(particleP, 'uG211A'), a); gl.uniform3f(uni(particleP, 'uG211PTint'), ...(state.sky ? env.tod.tint : [1, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, Math.round(n) * 6); }
     gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
   }
+  // 雨 R2（g211-gfx-rain）：我們自己的 GPU 雨（odin-gfx-rain.mjs，取代 260 條螢幕空間雨絲）。伺服器送了原廠 EF_RAIN（RainWeather 在跑）照原廠畫、我們不疊，
+  // 和雪同一條（R7 B3）；第 4 級（全部還給原廠）不畫。雨量、陣風、時段色、地面濕都跟畫面增強同一份環境。
+  const rain = installRain({ gl, glState, WebGL, Altitude, noise, now }), rainAudio = createRainAudio({ sound, AudioCtx });
+  function rainPlan() {
+    if (!state.sky || !env || !(env.weather.rain > 0.02) || vendorWeather()) return null; // 室內的天氣固定晴（odin-gfx-sky environment）
+    const tier = rainTier(level, GraphicsSettings.performanceMode);
+    return tier < 0 ? null : { tier, target: env.weather.rain };
+  }
+  let rainAt = null;
+  function drawRain() {
+    const plan = rainPlan(), me = hero(), t = now(), dt = rainAt === null ? 0 : (t - rainAt) / 1000; rainAt = t;
+    const burst = plan ? gustBurst(t / 1000) : 0, w = windNow * RAIN.windCells * (1 + 1.3 * burst), d = env?.weather.windDir ?? [1, 0];
+    rain.frame(plan && { ...plan, burst, view: viewNow, proj: projNow, center: me ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * w, d[1] * w],
+      tint: state.sky ? env.tod.tint : [1, 1, 1], wet: env.weather.wet, lat: Camera ? Camera.getLatitude() : 60 }); // 實體座標 +0.5＝世界座標（同影子 cx）
+    rainAudio.update(plan ? rain.amount() : 0, dt);
+  }
   const fxOuter = EffectManager.render;
-  EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) drawParticles(); return r; }; // args[5]＝beforeEntities
+  EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(); drawParticles(); } return r; }; // args[5]＝beforeEntities
   return {
     level: () => level,
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
-      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: particleList().map(([k, n]) => [k, Math.round(n)]) }),
+      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics() }),
     forceLevel(n) { const was = level; level = n; if (was >= LEVEL.LEGACY && n < LEVEL.LEGACY && !bake && mapName) void loadBake(mapName); }, // 診斷／驗收用；從第 4 級拉回來時補載烘焙圖
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
     forceTime(ms) { forcedTime = Number.isFinite(ms) ? ms : null; envAt = -Infinity; }, // 截圖／驗收用：固定某個時刻（null 回到伺服器時刻）
@@ -535,7 +554,19 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     const T = ensure(gl.canvas.width, gl.canvas.height);
     frameFx = frames; gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     snap(fb, T.before);
-    const r = fxRender.apply(this, arguments);
+    // 雨 R2 順修（煙囪煙過曝）：只有疊加混色（目的因子 ONE：技能光、火焰、魔法）才算自發光。煙、霧這類一般混色的特效也同一筆畫進「之前」那張快照，
+    // 前後相減就消掉，不會被當成光源擴散成一大團白（R1 ③④、R10 普隆德拉煙囪）。畫的是 1/4 快照、只在 C 有更新的那幀。
+    const dA = gl.drawArrays, dE = gl.drawElements, vp = [0, 0, 0, 0];
+    const twin = (draw, args) => {
+      if (glState.fb !== fb || (gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) return; // 特效自己畫到別的畫布（離屏）時不動
+      for (let i = 0; i < 4; i++) vp[i] = glState.viewport[i];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.before.fb); gl.viewport(0, 0, T.before.w, T.before.h); draw.apply(gl, args);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(vp[0], vp[1], vp[2], vp[3]);
+    };
+    gl.drawArrays = function (...a) { dA.apply(gl, a); twin(dA, a); };
+    gl.drawElements = function (...a) { dE.apply(gl, a); twin(dE, a); };
+    let r;
+    try { r = fxRender.apply(this, arguments); } finally { gl.drawArrays = dA; gl.drawElements = dE; }
     const after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, glState.buffer, [...glState.viewport], [...glState.blend], glState.depthMask];
     snap(fb, T.after);
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);

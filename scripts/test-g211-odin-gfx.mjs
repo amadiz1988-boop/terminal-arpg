@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GFX, LEVEL, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, PARTICLE_VS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { RAIN, RAIN_FS } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
@@ -551,12 +552,12 @@ void test('odin-gfx-glsl R10 雨: 天色轉陰——降飽和、亮度不變、�
   assert.ok(sat(out[4]) > sat(out[3]) * 1.5, `lit ground keeps the fire colour ${out[4]} vs ${out[3]}`);
 });
 
-void test('odin-gfx-glsl R10 雨: 雨絲在手機直式 432 寬至少約 2.5 像素寬、不透明度 ≥0.42（R6 約 1 像素、0.2）', () => {
-  const m = PARTICLE_VS.match(/if \(k < 0\.5\) \{[^}]*size = vec2\(([\d.]+), ([\d.]+) \+ ([\d.]+) \* r3\); col = vec4\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+) \+ ([\d.]+) \* r3\);/);
-  assert.ok(m, 'rain branch');
-  const [w, , , r, g, b, a] = m.slice(1).map(Number), aspect = 432 / 936, px = 2 * w / aspect * 432 / 2; // 全寬（q −1～1）÷ 直式長寬比，換成像素
-  assert.ok(px >= 2.5 * 2, `rain streak width ${px.toFixed(1)} px (full, soft edges)`);
-  assert.ok(a >= 0.42 && Math.min(r, g, b) >= 0.85, `bright, opaque enough ${[r, g, b, a]}`);
+void test('odin-gfx-glsl R10 雨: 雨絲在手機直式畫布上看得見——寬（遠層 ≥3、近層 ≥8 像素）、不透明度 ≥0.42、顏色亮（雨 R2：雨絲改由 odin-gfx-rain.mjs 畫）', () => {
+  const k = 2115 / 844; // 手機 390×844 外網實拍的畫布高（g211-gfx-rain R2 proto/r2/out/s1.json：1152×2115）÷ 參考高
+  assert.ok(RAIN.layers[0].width[0] * k >= 3 && RAIN.layers[2].width[0] * k >= 8, `rain streak width far ${RAIN.layers[0].width[0] * k} near ${RAIN.layers[2].width[0] * k} px`);
+  const m = RAIN_FS.match(/vKind == 0 \? vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)/); assert.ok(m, 'rain streak colour');
+  const [r, g, b] = m.slice(1).map(Number);
+  assert.ok(RAIN.layers.every(l => l.alpha >= 0.42) && Math.min(r, g, b) >= 0.85, `bright, opaque enough ${String([r, g, b])} ${String(RAIN.layers.map(l => l.alpha))}`);
 });
 
 void test('odin-gfx install R10 雨: 雨天地面濕（夜裡不打折）、陰雨降飽和（角色只降一半）、關掉全 0', () => {
@@ -575,7 +576,7 @@ void test('odin-gfx install R10 雨: 雨天地面濕（夜裡不打折）、陰�
 });
 
 void test('odin-gfx R10 雨: 雨絲乘時段色——雨夜是暗藍的雨、白天照原色；亮著的窗與燈罩不被陰雨洗灰', () => {
-  const r = rig(); r.Ground.init(r.gl, {});
+  const r = rig({ io: { hero: () => ({ position: [10, 10, 0] }) } }); r.Ground.init(r.gl, {}); // 雨 R2：雨在主角周圍畫（沒有主角不畫）
   const tints = () => r.u3f.filter(([n]) => n === 'uG211PTint').map(([, v]) => v);
   r.gfx.forceWeather('rain'); r.gfx.forceTime(Date.parse('2026-12-09T23:30:00+08:00')); r.frame(); r.EffectManager.render();
   assert.ok(tints().length >= 1, 'rain drawn');
@@ -587,4 +588,67 @@ void test('odin-gfx R10 雨: 雨絲乘時段色——雨夜是暗藍的雨、白
   assert.ok(fs.includes('float k = glow * uG211Night.x; g211GrayK = 1.0 - k;'), 'lit window keeps its colour');
   assert.ok(fs.includes('vec3 lamp = vec3(1.0, 0.78, 0.45); g211GrayK = 1.0 - min(1.0, uG211Night.w);'), 'lamp glass keeps its colour');
   assert.ok(fs.indexOf('g211Emit(g211Base') < fs.indexOf('fragColor.rgb = g211Grade(fragColor.rgb)'), 'emit runs before the grade reads g211GrayK');
+});
+
+// ---- 雨 R2（g211-gfx-rain）：我們的 GPU 雨接在角色之後那層、一次 draw call；原廠雨在跑／第 4 級／晴天不畫；技能光不把煙當成光 ----
+void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call；角色腳下那層、原廠 EF_RAIN 在跑、第 4 級、晴天都不畫；效能模式＝L3', () => {
+  let vendor = false;
+  const r = rig({ io: { hero: () => ({ position: [10, 10, 0] }), vendorWeather: () => vendor } }); r.Ground.init(r.gl, {});
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('rain'); r.advance(1500); r.frame(); r.frame(); // 跳過第 0～2 秒那一陣陣風（gustBurst），滴數才是整數倍
+  const draws = (before = false) => { const n = r.calls.length; r.frame(); r.EffectManager.render(r.gl, null, null, null, 0, before); return r.calls.slice(n).filter(c => c[0] === 'draw').length; };
+  assert.equal(draws(), 1, 'one draw call for all rain (streaks, splashes, droplets)');
+  assert.equal(r.gfx.diagnostics().rain.drawn, 1000, 'rain 1 at L0: 1000 drops');
+  assert.equal(draws(true), 0, 'not in the layer under the characters (MapRenderer.js:390)');
+  vendor = true; assert.equal(draws(), 0, 'Legacy RainWeather running: ours off'); assert.equal(r.gfx.diagnostics().rain.drawn, 0);
+  vendor = false; assert.equal(draws(), 1);
+  r.gfx.forceLevel(LEVEL.LEGACY_SHADOW); draws(); assert.equal(r.gfx.diagnostics().rain.drawn, 438, 'level 3 = L2');
+  r.gfx.forceLevel(LEVEL.LEGACY); assert.equal(draws(), 0, 'level 4: everything back to Legacy');
+  r.gfx.forceLevel(LEVEL.FULL); r.gfx.forceWeather('clear'); assert.equal(draws(), 0, 'no rain'); assert.deepEqual(r.gfx.diagnostics().particles, []);
+  r.settings.enabled = false; r.gfx.forceWeather('rain'); assert.equal(draws(), 0, 'setting off');
+  r.settings.enabled = true; assert.equal(draws(), 1);
+  r.Ground.init(r.gl, {}); assert.equal(r.gfx.diagnostics().rain.grid, null, 'map change: the old roof grid is dropped');
+  const low = rig({ performanceMode: true, io: { hero: () => ({ position: [10, 10, 0] }) } }); low.Ground.init(low.gl, {});
+  low.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); low.gfx.forceWeather('storm'); low.advance(1500); low.frame(); low.EffectManager.render(low.gl, null, null, null, 0, false);
+  assert.equal(low.gfx.diagnostics().rain.drawn, 420, 'performance mode: L3 (storm 1.6 = its full 420)');
+});
+
+void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {
+  const fx = { blend: true, dst: 'ONE_MINUS_SRC_ALPHA' };
+  const EffectManager = { add() {}, render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } };
+  const r = rig({ io: { EffectManager } }); r.gfx.forceWeather('clear'); r.frame(); r.frame();
+  const drawArrays = r.gl.drawArrays;
+  const run = () => { r.mods()[0].isActive(); const n = r.calls.length; EffectManager.render(r.gl, null, null, null, 0, false); return { draws: r.calls.slice(n).filter(c => c[0] === 'draw').length, fresh: r.gfx.diagnostics().light.fresh }; };
+  EffectManager.add();
+  let x = run(); if (!x.fresh) x = run();
+  assert.equal(x.draws, 1 + 1 + 1, 'smoke: drawn + drawn again into the before snapshot + the emit pass');
+  fx.dst = 'ONE'; x = run(); if (!x.fresh) x = run();
+  assert.equal(x.draws, 1 + 1, 'additive glow: drawn once + the emit pass (it is light)');
+  fx.blend = false; x = run(); if (!x.fresh) x = run();
+  assert.equal(x.draws, 3, 'opaque draw (blend off) is not light either');
+  assert.equal(r.gl.drawArrays, drawArrays, 'drawArrays restored after the effect layer');
+  x = run(); assert.equal(x.fresh, false); assert.equal(x.draws, 1, 'frames without a snapshot: untouched');
+  fx.offscreen = true; x = run(); if (!x.fresh) x = run(); assert.equal(x.draws, 1 + 1, 'an effect drawing into its own offscreen target is left alone'); fx.offscreen = false;
+  r.advance(GFX.holdMs + 1); fx.dst = 'ONE_MINUS_SRC_ALPHA'; fx.blend = true; x = run(); x = run(); assert.equal(x.draws, 1, 'light pass off: untouched');
+});
+
+void test('odin-gfx 雨 R2: 換圖時 Models.init 的頂點拿去建「頭上最高面」（屋頂、樹冠）；雨聲照玩家音效開關、原廠雨在跑時我們的雨聲關掉（不疊兩套）', () => {
+  let vendor = false, ctxs = 0, closed = 0;
+  class Ctx { constructor() { ctxs++; this.sampleRate = 100; this.currentTime = 0; this.destination = {}; }
+    createBuffer(c, n) { const d = new Float32Array(n); return { getChannelData: () => d }; } close() { closed++; }
+    createBufferSource() { return this.node(); } createBiquadFilter() { return this.node(); } createGain() { return this.node(); } createOscillator() { return this.node(); }
+    node() { return { connect() {}, disconnect() {}, start() {}, stop() {}, frequency: {}, Q: {}, gain: { setValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} } }; } }
+  const Models = { init() {} }, sound = { play: true, volume: 1 };
+  const Altitude = { width: 8, height: 8, getCellHeight: () => 0 };
+  const r = rig({ io: { hero: () => ({ position: [3, 3, 0] }), vendorWeather: () => vendor, Models, Altitude, sound, AudioCtx: Ctx } });
+  r.Ground.init(r.gl, {});
+  const v = (x, up, z) => [x, -up, z, 0, 0, 0, 0, 0, 0];
+  Models.init(r.gl, { buffer: new Float32Array([...v(1, 3, 1), ...v(4, 3, 1), ...v(4, 3, 4), ...v(1, 3, 1), ...v(4, 3, 4), ...v(1, 3, 4)]), infos: [] });
+  assert.equal(r.gfx.diagnostics().rain.surface.covered, 9, 'roof over cells 1..3 × 1..3');
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('rain'); r.frame();
+  const fx = () => { r.frame(); r.EffectManager.render(r.gl, null, null, null, 0, false); };
+  fx(); fx(); assert.equal(ctxs, 1, 'rain sound on');
+  vendor = true; fx(); assert.equal(closed, 1, 'Legacy rain (with its own sound) running: ours closed');
+  fx(); assert.equal(ctxs, 1, 'and stays off');
+  vendor = false; fx(); fx(); assert.equal(ctxs, 2);
+  sound.play = false; fx(); assert.equal(closed, 2, 'player turned sound off');
 });

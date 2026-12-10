@@ -268,6 +268,7 @@ export function injectAnimated(fs) {
 
 // R6 天氣粒子（雨絲、雪、沙、落葉、花瓣）：螢幕空間，位置全由 gl_VertexID 算（不用頂點緩衝），每個粒子 2 個三角形。
 // uG211P＝(秒, 種類, 長寬比, 風往右的量)；種類 0 雨 1 雪 2 沙 3 落葉 4 花瓣。畫在特效層之後（角色之後、介面之下）。
+// 雨 R2（g211-gfx-rain）：雨改由 odin-gfx-rain.mjs 的世界座標 GPU 雨畫（三層、落地水花、屋頂遮蔽），這裡不再有雨的分支；PARTICLE.rain 留著當診斷代號。
 export const PARTICLE = Object.freeze({ rain: 0, snow: 1, sand: 2, leaf: 3, petal: 4 });
 export const PARTICLE_VS = [
   '#version 300 es',
@@ -280,13 +281,12 @@ export const PARTICLE_VS = [
   '  vec2 q = c == 0 ? vec2(-1.0, -1.0) : c == 1 ? vec2(1.0, -1.0) : c == 2 ? vec2(1.0, 1.0) : c == 3 ? vec2(-1.0, -1.0) : c == 4 ? vec2(1.0, 1.0) : vec2(-1.0, 1.0);',
   '  float f = float(i), r1 = h(f + 1.3), r2 = h(f * 1.7 + 4.1), r3 = h(f * 2.3 + 7.7), t = uG211P.x, k = uG211P.y, wx = uG211P.w;',
   '  vec2 v; vec2 size; vec4 col;',
-  '  if (k < 0.5) { v = vec2(wx * 0.5, -1.0) * (1.5 + 0.9 * r3); size = vec2(0.0055, 0.05 + 0.035 * r3); col = vec4(0.88, 0.92, 1.0, 0.42 + 0.18 * r3); } // R10：雨絲加粗加亮（手機 432 寬約 3 像素，R6 是 1 像素看不見）',
-  '  else if (k < 1.5) { v = vec2(wx * 0.25 + 0.03 * sin(t * 1.3 + f), -0.09 - 0.06 * r3); size = vec2(0.004 + 0.004 * r3); col = vec4(1.0, 1.0, 1.0, 0.75); }',
+  '  if (k < 1.5) { v = vec2(wx * 0.25 + 0.03 * sin(t * 1.3 + f), -0.09 - 0.06 * r3); size = vec2(0.004 + 0.004 * r3); col = vec4(1.0, 1.0, 1.0, 0.75); }',
   '  else if (k < 2.5) { v = vec2(sign(wx + 1e-3) * (0.35 + 0.35 * r3), -0.03 + 0.05 * sin(t * 2.0 + f)); size = vec2(0.003 + 0.002 * r3); col = vec4(0.86, 0.72, 0.5, 0.45); }',
   '  else { v = vec2(wx * (0.12 + 0.1 * r3) + 0.04 * sin(t * 1.1 + f), -0.05 - 0.04 * r3 + 0.025 * sin(t * 2.3 + f * 3.0)); size = vec2(0.007 + 0.005 * r3, 0.0045 + 0.003 * r3);',
   '    col = k < 3.5 ? mix(vec4(0.86, 0.52, 0.18, 0.9), vec4(0.62, 0.66, 0.2, 0.9), r2) : vec4(1.0, 0.76, 0.84, 0.9); }',
   '  vec2 p = fract(vec2(r1, r2) + v * t) * 2.2 - 1.1; // 每個粒子自己的起點，跟時間往風的方向走，出畫面就從另一邊回來',
-  '  vec2 ax = k < 0.5 ? normalize(vec2(v.x, v.y * uG211P.z)) : vec2(cos(t * 2.0 + f), sin(t * 2.0 + f)); // 雨絲沿落下方向拉長，其他的會轉',
+  '  vec2 ax = vec2(cos(t * 2.0 + f), sin(t * 2.0 + f)); // 雪、沙、落葉、花瓣會轉（雨 R2 改由 odin-gfx-rain.mjs 畫）',
   '  vec2 o = (vec2(ax.y, -ax.x) * q.x * size.x + ax * q.y * size.y);',
   '  vQ = q; vC = col;',
   '  gl_Position = vec4(p + vec2(o.x / uG211P.z, o.y), 0.0, 1.0);',
