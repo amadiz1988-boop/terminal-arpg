@@ -16,7 +16,7 @@ export function thunderSound(dist) {
 
 // sound：Legacy Preferences/Audio.js 的 Sound（{ play, volume }）；AudioCtx：建構子（測試傳假的）；random：亂數（測試固定）。
 export function createRainAudio({ sound, AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext, random = Math.random } = {}) {
-  let ctx = null, gain = null, nodes = [], acc = 0, level = 0;
+  let ctx = null, gain = null, nodes = [], acc = 0, level = 0, rumble = null; // rumble：雷聲噪音（每個 AudioContext 只產生一次）
   const volume = () => RAIN_VOLUME * (Number(sound?.volume) || 0);
   function start() { // 原廠 initRainSound（:507-588）
     try { ctx = new AudioCtx(); } catch { ctx = null; return; }
@@ -43,7 +43,7 @@ export function createRainAudio({ sound, AudioCtx = globalThis.AudioContext || g
   }
   function stop() { // 原廠 free（:1166-1185）
     try { for (const n of nodes) { n.stop(); n.disconnect(); } ctx?.close(); } catch { /* ignore（同原廠） */ }
-    ctx = null; gain = null; nodes = []; acc = 0; level = 0;
+    ctx = null; gain = null; nodes = []; acc = 0; level = 0; rumble = null;
   }
   function drop() { // 原廠 triggerRainDropSound（:590-635）
     const now = ctx.currentTime, n = Math.floor(ctx.sampleRate * 0.02), buffer = ctx.createBuffer(1, n, ctx.sampleRate), data = buffer.getChannelData(0);
@@ -54,12 +54,16 @@ export function createRainAudio({ sound, AudioCtx = globalThis.AudioContext || g
     src.connect(band); band.connect(g); g.connect(ctx.destination); src.start(now);
     src.onended = () => { try { src.disconnect(); band.disconnect(); g.disconnect(); } catch { /* ignore */ } };
   }
-  function thunder(dist) { // 原廠 :641-689。原廠用 setTimeout 延遲；這裡直接排在音訊時間軸上（start(現在＋延遲)），同樣的延遲、不用計時器
+  // 原廠 :641-689。原廠用 setTimeout 延遲；這裡直接排在音訊時間軸上（start(現在＋延遲)），同樣的延遲、不用計時器。
+  // 原廠每次打雷重算 3 秒衰減噪音（48 kHz 14 萬次 Math.exp，手機 CPU 4× 約 15 ms 卡一幀）；這裡同一個式子只算一次、之後每次重用（同閃電貼圖）。
+  function thunder(dist) {
     if (!ctx || !sound?.play) return false;
-    const S = thunderSound(dist), vol = Number(sound.volume) || 0, at = ctx.currentTime + S.delayMs / 1000, n = ctx.sampleRate * 3;
-    const buffer = ctx.createBuffer(1, n, ctx.sampleRate), data = buffer.getChannelData(0);
-    for (let i = 0; i < n; i++) data[i] = (random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.8));
-    const src = ctx.createBufferSource(); src.buffer = buffer;
+    const S = thunderSound(dist), vol = Number(sound.volume) || 0, at = ctx.currentTime + S.delayMs / 1000;
+    if (!rumble) {
+      const n = ctx.sampleRate * 3; rumble = ctx.createBuffer(1, n, ctx.sampleRate); const data = rumble.getChannelData(0);
+      for (let i = 0; i < n; i++) data[i] = (random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.8));
+    }
+    const src = ctx.createBufferSource(); src.buffer = rumble;
     const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = S.lowpass;
     const g = ctx.createGain(); g.gain.setValueAtTime(S.gain * vol, at); g.gain.exponentialRampToValueAtTime(Math.max(1e-4, 0.005 * vol), at + 2.5);
     src.connect(low); low.connect(g); g.connect(ctx.destination); src.start(at);
