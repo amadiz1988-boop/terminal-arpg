@@ -134,13 +134,15 @@ async function finger(page, x, y, steps = [], hold = 50) {
   await page.clock.runFor(hold);
   await page.mouse.up(); await page.clock.runFor(200);
 }
-const LOWER = [120, 650], UPPER = [300, 250]; // the stick's area (lower left) and the picture above it
+// backport（正式機 fc1ebf22）：沒有 #809 浮動搖桿，搖桿是固定的 .odin-explore-zone（game-glass.css:1080）；手指放它的中心（同正式機 test-g211-odin-explore.mjs:62 的 zone）。
+const UPPER = [300, 250]; // the picture above the stick
+const stickAt = page => page.evaluate(() => { const r = document.querySelector('.odin-explore-zone').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
 
 // D1 (驗收 10) flying sends no character command: the stick and the keys drive the drone (a vector, screen right/down), a tap walks nobody, a drag
 // and two fingers are the drone's; Space / Shift lift it, the pad's 上升 / 下降 too. The recorder of the command channel stays empty.
 const noCommands = async page => {
   await fly(page);
-  await finger(page, ...LOWER, [[0, -20], [0, -60]], 400);
+  await finger(page, ...(await stickAt(page)), [[0, -20], [0, -60]], 400);
   const sticks = await page.evaluate(() => window.pads.filter(p => p[0] === 'stick'));
   assert.ok(sticks.some(([, x, y]) => x === 0 && y < -0.5), `the stick drove the drone forward: ${JSON.stringify(sticks)}`);
   assert.deepEqual(sticks.at(-1), ['stick', 0, 0], 'let go: the drone stops');
@@ -180,7 +182,7 @@ const restores = async page => {
     assert.deepEqual(await cam(page), was, `${how}: and it stays (no reset to the map entry)`);
     assert.equal(await press(page, '.odin-fs-close'), true); await page.clock.runFor(100);
   }
-  await finger(page, ...LOWER, [[0, -20], [0, -60]], 400);
+  await finger(page, ...(await stickAt(page)), [[0, -20], [0, -60]], 400);
   assert.ok((await page.evaluate(() => window.sent)).some(s => s.action === 'explore_move'), 'landed: the stick walks the hero again');
 };
 // D3 (PLAN §5.2) not exploring (掛機中, another device): the button is the hunt director as before, no pad. Exploring taken away while flying:
