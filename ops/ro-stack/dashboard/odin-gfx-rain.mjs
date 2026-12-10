@@ -191,7 +191,7 @@ export const RAIN_FS = [
 export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), later = fn => { setTimeout(() => fn(), 0); }, budgetMs = 12 }) {
   const prog = WebGL.createShaderProgram.call(WebGL, gl, RAIN_VS, RAIN_FS), vao = gl.createVertexArray();
   const loc = new Map(), U = name => { if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog, name)); return loc.get(name); };
-  let models = null, surf = null, grid = null, job = null, gen = 0, amount = 0, last = null, drawn = 0, stat = { ms: null, cells: 0, covered: 0, slices: 0, maxSliceMs: 0 };
+  let models = null, surf = null, grid = null, job = null, gen = 0, amount = 0, last = null, drawn = 0, ring = 1, stat = { ms: null, cells: 0, covered: 0, slices: 0, maxSliceMs: 0 };
   const free = () => { if (surf) gl.deleteTexture(surf); surf = null; grid = null; job = null; gen++; };
   function upload(W, H, data, t0, slices, maxSliceMs = 0) {
     surf = gl.createTexture(); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, surf);
@@ -235,7 +235,7 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
       gl.uniformMatrix4fv(U('uMV'), false, plan.view); gl.uniformMatrix4fv(U('uP'), false, plan.proj);
       gl.uniform4f(U('uT'), (t / 1000) % 3600, plan.wind[0], plan.wind[1], rainAlpha(amount));
       gl.uniform4f(U('uC'), plan.center[0], plan.center[1], ch / 844, plan.lat || 60); gl.uniform2f(U('uV'), cw, ch);
-      gl.uniform4f(U('uTier'), T.droplets, T.farRings, T.puddle, ringScale(plan.zoom) - 1); gl.uniform2i(U('uGrid'), grid[0], grid[1]); gl.uniform1f(U('uWet'), plan.wet ?? 0);
+      ring = ringScale(plan.zoom); gl.uniform4f(U('uTier'), T.droplets, T.farRings, T.puddle, ring - 1); gl.uniform2i(U('uGrid'), grid[0], grid[1]); gl.uniform1f(U('uWet'), plan.wet ?? 0);
       gl.uniform3f(U('uG211PTint'), ...(plan.tint ?? [1, 1, 1]));
       gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, surf); gl.uniform1i(U('uSurf'), 10);
       gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, noise); gl.uniform1i(U('uNoise'), 11); gl.activeTexture(gl.TEXTURE0);
@@ -244,6 +244,6 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
       gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.useProgram(prev); gl.depthMask(mask); if (!depth) gl.disable(gl.DEPTH_TEST); if (!blend) gl.disable(gl.BLEND);
       return n;
     },
-    diagnostics: () => ({ amount: +amount.toFixed(3), drawn, heavy: +heavyRain(amount).toFixed(2), grid: grid ? [...grid] : null, building: Boolean(job), surface: { ...stat } }),
+    diagnostics: () => ({ amount: +amount.toFixed(3), drawn, heavy: +heavyRain(amount).toFixed(2), ring: +ring.toFixed(2), grid: grid ? [...grid] : null, building: Boolean(job), surface: { ...stat } }),
   };
 }
