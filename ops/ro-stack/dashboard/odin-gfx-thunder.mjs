@@ -123,9 +123,9 @@ export function installThunder({ gl, glState, WebGL, Altitude, EffectManager, ma
     return tex;
   }
   return {
-    // 每幀（雨畫完之後）：on＝在下我們的雨、tier＝雨的降級；hero＝主角實體座標 [x, y, z]；tick＝Legacy Renderer.tick（spam 的 startTick）。回 { strike, flash }。
-    frame({ on, tier, hero, view, proj, tick }) {
-      const t = now(), go = Boolean(on && hero && tier < THUNDER.tier), s = clock.update(t, go);
+    // 每幀（雨畫完之後）：tier＝這一刻我們的雨的降級（沒在下我們的雨＝−1）；hero＝主角實體座標 [x, y, z]；tick＝Legacy Renderer.tick（spam 的 startTick）。回 { strike, flash }。
+    frame({ tier, hero, view, proj, tick }) {
+      const t = now(), go = Boolean(hero) && tier >= 0 && tier < THUNDER.tier, s = clock.update(t, go);
       if (s) { // 打雷：落點、雷擊特效、雷聲（雷聲由呼叫端接 odin-rain-audio thunder）
         const x = hero[0] + Math.cos(s.angle) * s.dist, y = hero[1] + Math.sin(s.angle) * s.dist;
         at = [x, y, Altitude.getCellHeight(x, y)]; strikes++;

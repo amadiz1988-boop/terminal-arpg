@@ -513,7 +513,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     rain.frame(plan && { ...plan, burst, view: viewNow, proj: projNow, center: me ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * w, d[1] * w],
       tint: state.sky ? env.tod.tint : [1, 1, 1], wet: env.weather.wet, lat: Camera ? Camera.getLatitude() : 60, zoom: Camera ? Camera.zoom : 125 }); // 實體座標 +0.5＝世界座標（同影子 cx）
     rainAudio.update(plan ? rain.amount() : 0, dt);
-    const bolt = thunder.frame({ on: Boolean(plan), tier: plan ? plan.tier : 3, hero: me ? me.position : null, view: viewNow, proj: projNow, tick });
+    const bolt = thunder.frame({ tier: plan ? plan.tier : -1, hero: me ? me.position : null, view: viewNow, proj: projNow, tick });
     if (bolt.strike) rainAudio.thunder(bolt.strike.dist);
   }
   const fxOuter = EffectManager.render;

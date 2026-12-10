@@ -302,7 +302,7 @@ void test('odin-rain-audio: 照原廠雨聲接法（粉紅噪音循環＋2.8 kHz
 void test('odin-gfx-rain R3: 大雨（雨量 ≥1.4，暴雨 1.6）雨絲加密 1.5 倍、亮 1.3 倍；雨（1）以下不變；1.2～1.4 平滑', () => {
   const bad = [undefined, null, Number.NaN, 0, '', false, 'toString', '__proto__', 'constructor', -1];
   for (const x of bad) { assert.equal(heavyRain(x), 0, `heavy ${String(x)}`); assert.ok(rainAlpha(Number(x) || 0) <= 1, `alpha ${String(x)}`); }
-  const rows = [[0.5, 0], [1, 0], [1.2, 0], [1.3, 0.5], [1.4, 1], [1.6, 1], [3, 1]]; // [雨量, 大雨程度]（工作單：雨量 ≥ 大雨門檻；WEATHER rain 1／storm 1.6）
+  const rows = [[0.5, 0], [1, 0], [1.2, 0], [1.25, 0.15625], [1.3, 0.5], [1.4, 1], [1.6, 1], [3, 1]]; // [雨量, 大雨程度]（工作單：雨量 ≥ 大雨門檻；WEATHER rain 1／storm 1.6）
   for (const [a, h] of rows) assert.ok(Math.abs(heavyRain(a) - h) < 1e-9, `heavy(${a}) = ${heavyRain(a)}`);
   for (let a = 1.2; a < 1.4; a += 0.01) assert.ok(heavyRain(a + 0.01) >= heavyRain(a) && heavyRain(a + 0.01) - heavyRain(a) < 0.1, `smooth at ${a}`);
   assert.equal(rainDrops(0, 1.6), Math.round(1600 * 1.5), 'storm at L0: 1.5 × the r2 count');
@@ -349,24 +349,39 @@ void test('odin-gfx-thunder 排程: 下雨就打——開雨 6～25 秒後第一
   const dbl = strikes.filter(s => s.double).length / strikes.length; assert.ok(dbl > 0.33 && dbl < 0.47, `double flashes ${dbl}`);
   assert.equal(c.update(t, false), null); assert.equal(c.current(), null, 'rain stopped: flash cleared');
   let again = null; for (let u = t; !again; u += 16) again = c.update(u, true) && u; assert.ok(again - t >= 6000, `rain again: waits ${again - t} ms`);
-  const d = createThunderClock(lcg(3)); d.update(0, true); d.force(100); assert.ok(d.update(100, true), 'forced'); assert.equal(d.update(116, true), null, 'no second strike while flashing');
+  const d = createThunderClock(lcg(3)); d.update(0, true); d.force(100); assert.ok(d.update(100, true), 'forced'); assert.equal(d.update(116, true), null, 'no second strike while flashing'); d.force(120); assert.equal(d.update(130, true), null, 'forced during a flash: waits for it to end (Legacy !isFlashing, :832)'); assert.ok(d.update(700, true), 'then strikes');
   const off = createThunderClock(lcg(5)); for (let u = 0; u < 60e3; u += 16) assert.equal(off.update(u, false), null, 'no rain: no thunder');
 });
 
-function thunderRig({ tier = 0 } = {}) {
+function thunderRig({ tier = 0, hero = [100, 100, 0] } = {}) {
   const calls = [], spam = [], made = { tex: 0, canvas: 0 }; let t = 0;
-  const gl = new Proxy({}, { get: (o, k) => (k === 'drawArrays' ? (...a) => calls.push(['draw', ...a]) : k === 'createTexture' ? () => (made.tex++, {}) : k === 'isEnabled' ? () => true
-    : k === 'uniform4f' ? (l, ...v) => calls.push(['u4', l, ...v]) : k === 'getUniformLocation' ? (p, n) => n : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
+  const rec = k => (...a) => calls.push([k, ...a]);
+  const gl = new Proxy({}, { get: (o, k) => (['drawArrays', 'enable', 'disable', 'blendFuncSeparate', 'useProgram', 'uniform4f', 'uniform3f', 'depthMask'].includes(k) ? rec(k === 'drawArrays' ? 'draw' : k)
+    : k === 'createTexture' ? () => (made.tex++, {}) : k === 'isEnabled' ? () => true : k === 'getUniformLocation' ? (p, n) => n : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
   const canvas = () => (made.canvas++, { width: 256, height: 512, getContext: () => new Proxy({}, { get: () => () => {} }) });
-  const th = installThunder({ gl, glState: { blend: [1, 2, 3, 4], program: null, depthMask: true }, WebGL: { createShaderProgram: () => ({}) }, Altitude: { getCellHeight: (x, y) => x + y }, EffectManager: { spam: p => spam.push(p) }, makeCanvas: canvas, random: lcg(9), now: () => t });
-  const frame = (on = true, ms = 16) => { t += ms; return th.frame({ on, tier, hero: [100, 100, 0], view: new Float32Array(16), proj: new Float32Array(16), tick: t }); };
+  const th = installThunder({ gl, glState: { blend: [1, 2, 3, 4], program: 'prev', depthMask: true }, WebGL: { createShaderProgram: () => ({}) }, Altitude: { getCellHeight: (x, y) => x + y }, EffectManager: { spam: p => spam.push(p) }, makeCanvas: canvas, random: lcg(9), now: () => t });
+  const frame = (on = true, ms = 16, view = new Float32Array(16)) => { t += ms; return th.frame({ tier: on ? tier : -1, hero, view, proj: view, tick: t }); };
   return { th, calls, spam, made, frame, at: () => t };
 }
 void test('odin-gfx-thunder install: 打雷＝EffectManager.spam 雷暴特效 30（落點地面高度、60 ms）＋全畫面閃光＋閃電看板；貼圖整局只產生一次；L3 不打', () => {
-  const r = thunderRig(), strikes = [];
-  for (let i = 0; i < 225000; i++) { const n = r.calls.length, x = r.frame(); if (x.strike) strikes.push({ x, draws: r.calls.slice(n).filter(c => c[0] === 'draw') }); }
-  assert.ok(strikes.length > 180, `strikes in an hour (16 ms frames): ${strikes.length}`);
-  assert.equal(r.spam.length, strikes.length, 'one thunderstorm effect per strike');
+  const r = thunderRig(); let start = null, strikes = 0, frames = 0;
+  for (let i = 0; i < 225000; i++) {
+    const n = r.calls.length, x = r.frame(), c = r.calls.slice(n), draws = c.filter(k => k[0] === 'draw');
+    if (x.strike) { start = r.at(); strikes++; }
+    const bolt = start === null ? 0 : boltAlpha(r.at() - start), want = (x.flash > 0 ? 1 : 0) + (bolt > 0 ? 1 : 0);
+    assert.equal(draws.length, want, `frame ${i}: flash ${x.flash} bolt ${bolt}`);
+    if (!draws.length) continue;
+    frames++;
+    assert.ok(draws.every(d => d[1] === 'TRIANGLES' && d[2] === 0 && d[3] === 6));
+    const u4 = c.filter(k => k[0] === 'uniform4f' && k[1] === 'uColor');
+    if (x.flash > 0) assert.deepEqual(u4[0].slice(2), [...THUNDER.flash, x.flash], 'flash colour × alpha (:906-911)');
+    if (bolt > 0) { assert.deepEqual(u4.at(-1).slice(2), [...THUNDER.bolt.color, bolt]); const p = r.spam.at(-1).position; assert.deepEqual(c.find(k => k[0] === 'uniform3f' && k[1] === 'uAt').slice(2), [p[0] + 0.5, -(p[2] + 8), p[1] + 0.5], 'bolt 8 above the strike (:953)'); }
+    const tail = c.slice(c.findLastIndex(k => k[0] === 'draw') + 1);
+    assert.deepEqual(tail.find(k => k[0] === 'blendFuncSeparate').slice(1), [1, 2, 3, 4], 'blend restored'); assert.deepEqual(tail.find(k => k[0] === 'useProgram').slice(1), ['prev']);
+    assert.deepEqual(tail.find(k => k[0] === 'depthMask').slice(1), [true]); assert.ok(tail.some(k => k[0] === 'enable' && k[1] === 'DEPTH_TEST'), 'depth test back on');
+  }
+  assert.ok(strikes > 180 && frames > strikes * 20, `strikes in an hour (16 ms frames): ${strikes}, frames drawn ${frames}`);
+  assert.equal(r.spam.length, strikes, 'one thunderstorm effect per strike');
   for (const p of r.spam) {
     const d = Math.hypot(p.position[0] - 100, p.position[1] - 100);
     assert.ok(d >= 15 - 1e-9 && d <= 55 + 1e-9, `15～55 cells from the hero: ${d}`);
@@ -374,11 +389,12 @@ void test('odin-gfx-thunder install: 打雷＝EffectManager.spam 雷暴特效 30
     assert.equal(p.effectId, 30); assert.equal(p.duration, 60); assert.equal(typeof p.startTick, 'number');
   }
   assert.equal(r.made.tex, 1, 'bolt texture made once'); assert.equal(r.made.canvas, 1, 'bolt drawn once');
-  const first = strikes[0].draws; assert.ok(first.length >= 1 && first.length <= 2 && first.every(c => c[1] === 'TRIANGLES' && c[2] === 0 && c[3] === 6), `strike frame: flash and/or bolt ${JSON.stringify(first)}`);
-  const quiet = thunderRig(); quiet.frame(); const n = quiet.calls.length; for (let i = 0; i < 300; i++) quiet.frame(); assert.equal(quiet.calls.length, n, 'no flash: no draw call');
   const l3 = thunderRig({ tier: 3 }); for (let i = 0; i < 3600; i++) l3.frame(); assert.equal(l3.spam.length, 0, 'L3: no thunder'); assert.equal(l3.made.tex, 0);
-  const off = thunderRig(); for (let i = 0; i < 3600; i++) off.frame(false); assert.equal(off.spam.length, 0, 'not raining: no thunder');
-  const f = thunderRig(); f.frame(); f.th.force(); const s = f.frame(); assert.ok(s.strike, 'forceThunder: next frame');
+  const l2 = thunderRig({ tier: 2 }); l2.frame(); l2.th.force(); assert.ok(l2.frame().strike, 'L2 still thunders');
+  const off = thunderRig(); for (let i = 0; i < 3600; i++) off.frame(false); assert.equal(off.spam.length, 0, 'not raining (tier −1): no thunder');
+  const lost = thunderRig({ hero: null }); lost.frame(); lost.th.force(); assert.equal(lost.frame().strike, null, 'no hero: no thunder');
+  const f = thunderRig(); f.frame(); f.th.force(); assert.ok(f.frame().strike, 'forceThunder: next frame');
+  const n = f.calls.length; f.frame(true, 16, null); assert.equal(f.calls.slice(n).filter(k => k[0] === 'draw').length, 0, 'no camera yet: nothing drawn');
   const peak = []; for (let i = 0; i < 40; i++) peak.push(f.frame().flash); assert.ok(Math.max(...peak) <= 0.6 + 1e-9 && Math.max(...peak) > 0.5, `flash peak ${Math.max(...peak)}`);
 });
 
@@ -389,7 +405,7 @@ void test('odin-gfx-thunder 貼圖: 照原廠 :262-294 中點位移——白線 
   const moves = ops.filter(o => o[0] === 'moveTo'), lines = ops.filter(o => o[0] === 'lineTo');
   assert.deepEqual(moves[0].slice(1), [128, 10]); assert.equal(lines.at(-1)[2], 500);
   assert.ok(Math.abs(lines.at(-1)[1] - 128) <= 20, 'ends within ±20 of the centre');
-  assert.ok(moves.length >= 32 && ops.filter(o => o[0] === 'stroke').length === moves.length, `${moves.length} segments`);
+  assert.ok(moves.length > 32 && ops.filter(o => o[0] === 'stroke').length === moves.length, `${moves.length} segments`);
   assert.deepEqual([set.strokeStyle, set.lineWidth, set.shadowColor, set.shadowBlur], ['#ffffff', 3.5, '#80bfff', 18]);
 });
 
@@ -402,8 +418,9 @@ void test('odin-rain-audio 雷聲: 照原廠 :641-689——延遲 距離×35 ms�
   assert.equal(a.thunder(30), false, 'no rain sound running: silent (Legacy needs its audioCtx too, :645)');
   a.update(1, 0.016); const ctx = made[0]; ctx.currentTime = 10;
   const starts = []; const src0 = ctx.createBufferSource; ctx.createBufferSource = () => { const n = src0.call(ctx); n.start = at => starts.push(at); return n; };
-  log.gains.length = 0;
+  log.gains.length = 0; const ramps = []; const g0 = ctx.createGain; ctx.createGain = () => { const g = g0.call(ctx); g.gain.exponentialRampToValueAtTime = (v, at) => ramps.push([v, at]); return g; };
   assert.equal(a.thunder(30), true);
+  assert.deepEqual(ramps.at(-1).map(v => +v.toFixed(6)), [0.0025, 13.55], 'fades to 0.005 × volume over 2.5 s (:684)');
   assert.ok(Math.abs(starts[0] - (10 + 1.05)) < 1e-9, `starts after 30 × 35 ms: ${starts[0]}`);
   assert.equal(ctx.filters.at(-1).type, 'lowpass'); assert.equal(ctx.filters.at(-1).frequency.value, 260);
   assert.ok(Math.abs(log.gains.at(-1)[1] - 0.9 * (40 / 70) * 0.5) < 1e-9, `volume ${log.gains.at(-1)[1]}`);
@@ -437,4 +454,18 @@ void test('odin-gfx-thunder 著色器: 全畫面閃光＝原廠顏色×強度蓋
     assert.ok(r.top && !r.bottom, `canvas row 0 at the top of the billboard ${JSON.stringify(r)}`);
     assert.deepEqual(r.outside, [false, false, false, false], 'bolt only on its billboard');
   } finally { await browser.close(); }
+});
+
+void test('odin-gfx-rain R3 install: 雨絲亮度倍率（uT.w＝rainAlpha）與水花環額外放大（uTier.w＝ringScale−1）照雨量、鏡頭距離送進著色器', () => {
+  const u4 = []; let t = 0;
+  const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k === 'uniform4f' ? (l, ...v) => u4.push([l, ...v]) : k === 'isEnabled' ? () => false : k === 'getUniformLocation' ? (p, n) => n : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
+  const r = installRain({ gl, glState: { blend: [1, 2, 3, 4], program: null, depthMask: true }, WebGL: { createShaderProgram: () => ({}) }, Altitude: { width: 4, height: 4, getCellHeight: () => 0 }, noise: {}, now: () => t, later: f => f(), budgetMs: 1e9 });
+  const plan = { tier: 0, view: new Float32Array(16), proj: new Float32Array(16), center: [2, 2], wind: [0, 0], burst: 0, tint: [1, 1, 1], wet: 0, lat: 60 };
+  const last = name => u4.filter(x => x[0] === name).at(-1).slice(1);
+  for (const [target, zoom, alpha, extra] of [[1.6, 125, 1.3, 0], [1, 325, 1, 0.5], [0.5, 225, 0.775, 0.25], [1.6, undefined, 1.3, 0]]) {
+    r.onMap(); t += 16; r.frame({ ...plan, target, zoom });
+    assert.ok(Math.abs(last('uT')[3] - alpha) < 1e-9, `rain ${target}: streak alpha ×${last('uT')[3]}`);
+    assert.ok(Math.abs(last('uTier')[3] - extra) < 1e-9, `zoom ${zoom}: ring extra ${last('uTier')[3]}`);
+    assert.equal(r.diagnostics().ring, +(1 + extra).toFixed(2));
+  }
 });

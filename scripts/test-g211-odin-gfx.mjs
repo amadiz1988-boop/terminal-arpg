@@ -662,9 +662,11 @@ void test('odin-gfx 雷 R3: 下雨時照原廠打雷（spam 雷暴特效 30、�
   const EffectManager = { add() {}, render() {}, spam: p => spam.push(p) };
   const doc = globalThis.document; globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) }; // 閃電貼圖的 2D 畫布
   try {
-  const mk = (performanceMode = false) => { const r = rig({ performanceMode, io: { hero: () => ({ position: [50, 50, 0] }), vendorWeather: () => vendor, EffectManager, sound: { play: true, volume: 1 }, AudioCtx: Ctx } }); r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); return r; };
+  const Camera = { getLatitude: () => 60, zoom: 325 }; // Legacy 鏡頭拉到最遠（廣角）
+  const mk = (performanceMode = false) => { const r = rig({ performanceMode, io: { hero: () => ({ position: [50, 50, 0] }), vendorWeather: () => vendor, EffectManager, Camera, sound: { play: true, volume: 1 }, AudioCtx: Ctx } }); r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); return r; };
   const r = mk(), fx = (x = r) => { x.frame(); EffectManager.render(x.gl, null, null, null, 4242, false); };
   r.gfx.forceWeather('rain'); fx(); fx();
+  assert.equal(r.gfx.diagnostics().rain.ring, 1.5, 'Camera.zoom 325 (wide): rings ×1.5'); Camera.zoom = 125; fx(); assert.equal(r.gfx.diagnostics().rain.ring, 1, 'default zoom: as r2');
   r.gfx.forceThunder(); fx();
   assert.equal(spam.length, 1, 'forced strike'); assert.equal(spam[0].effectId, 30); assert.equal(spam[0].startTick, 4242, 'Legacy tick from EffectManager.render args[4]');
   assert.equal(thunders.length, 1, 'thunder sound scheduled'); assert.equal(r.gfx.diagnostics().thunder.strikes, 1);
