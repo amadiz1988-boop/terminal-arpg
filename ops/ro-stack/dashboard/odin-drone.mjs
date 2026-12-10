@@ -311,6 +311,46 @@ export const footK = (aspect, fov = DRONE.fov) => 1.03 * Math.hypot(...halfTan(f
 export const liftK = topAgl => Math.max(0.05, Math.log((Math.max(DRONE.clear, topAgl) + DRONE.liftBase) / (DRONE.clear + DRONE.liftBase)) / DRONE.liftTime);
 const wrap180 = a => ((((a + 180) % 360) + 360) % 360) - 180;
 
+// ---- 體感（G8L-211 drone-gyro；使用者 12/10「歪手機轉鏡頭」）：只產生「這一下要加多少偏航／俯仰」，加進同一個雲台目標（turn），之後照舊走 follow（限速限加速度、roll 0）。
+// 原廠對照：Legacy 沒有體感；它的轉鏡頭是輸入改 Camera.angleFinal（目標）、update 再追過去（Camera.js:361、:384），這裡同型：體感只改 yawT／pitchT。
+// 演算法照 GyroWiki（Jibb Smart）：角速度（devicemotion rotationRate，不用 alpha 絕對角＝避開 iOS 指南針）；Player Space（blog:player-space-gyro-and-alternatives-explained：
+// worldYaw＝ω 的 yaw、roll 兩軸與「上」的內積，yaw＝sign(worldYaw)·min(|worldYaw|·1.41, |(ω.y, ω.z)|)，pitch＝ω.x）；tightening（blog:good-gyro-controls-part-1：
+// 小於門檻的輸入按 |v|÷門檻 壓低，沒有延遲）；靈敏度＝自然倍率（1＝手機轉 1°、鏡頭轉 1°）。
+// 偏離（量過才改，REPORT 網格表）：|v| 用最近 0.25 秒的平均角速度（GyroWiki tiered smoothing「看近況決定」的精神），壓的仍是這一筆原始值（不延遲）；只看瞬間 |v| 時
+// 10 Hz 生理顫抖＋雜訊會讓 |v| 一直越過門檻、把慢晃整段帶過去（合成手抖 7.45 px）。門檻 8°/s（JoyShockMapper 範例 5°/s 是手把；這裡直式水平視角 26.6°、每度 17.8 px，
+// 5°/s 最差 2.0 px），刻意的 10°/s 慢轉 1 秒仍過 86%；瞬間 ≥ 2 倍門檻直接用瞬間值（tiered smoothing「高於上門檻直通」），快轉開頭不被壓。
+// 座標：W3C DeviceOrientation 裝置座標 x 右、y 上、z 出螢幕；rotationRate.beta／gamma／alpha 是繞 x／y／z（°/s）。「上」由 deviceorientation 的 beta、gamma 算
+// （跨平台一致，不用 accelerationIncludingGravity：iOS 與 Android 正負號相反）。螢幕座標＝裝置座標繞 z 轉 screen.orientation.angle（three.js DeviceOrientationControls 的 screenTransform 同理）。
+export const GYRO = Object.freeze({ relax: 1.41, tight: 8, smooth: 0.25, gap: 0.25, sens: 1, steps: [0.5, 1, 1.5, 2, 3, 4], key: 'ghost-island.odin-drone-gyro.v1' });
+const toScreen = ([x, y, z], angle) => { const a = (Number(angle) || 0) * DEG, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c, z]; };
+// beta、gamma（°）→ 裝置座標裡的「上」（Z-X'-Y'' 歐拉角的 Rᵀ·ẑ；alpha 只轉水平，不影響「上」）
+export const upOf = (beta, gamma) => { const b = beta * DEG, g = gamma * DEG; return [-Math.sin(g) * Math.cos(b), Math.sin(b), Math.cos(g) * Math.cos(b)]; };
+// rate：rotationRate；up：upOf 的結果（null＝還沒收到方向：當作手機直立，上＝螢幕上）；angle：螢幕轉角。回傳 [偏航, 俯仰] 角速度（°/s，偏航往左正、俯仰抬頭正）。
+export function gyroRates(rate, up, angle) {
+  const w = toScreen([Number(rate?.beta) || 0, Number(rate?.gamma) || 0, Number(rate?.alpha) || 0], angle), u = up ? toScreen(up, angle) : [0, 1, 0];
+  const n = Math.hypot(u[0], u[1], u[2]) || 1, world = (w[1] * u[1] + w[2] * u[2]) / n; // GyroWiki：「dot product but just yaw and roll」
+  return [Math.sign(world) * Math.min(Math.abs(world) * GYRO.relax, Math.hypot(w[1], w[2])), w[0]];
+}
+// m：拿來比門檻的大小（預設這一筆自己的；createGyro 給最近 0.125 秒平均的）
+export function tighten(yaw, pitch, m = Math.hypot(yaw, pitch), thr = GYRO.tight) { return m < thr ? [(yaw * m) / thr, (pitch * m) / thr] : [yaw, pitch]; }
+// 一支手機的體感狀態：orient(beta, gamma) 記「上」；motion(rate, t 毫秒, angle) 回傳這一下要加的 [Δ偏航, Δ俯仰]（°，Legacy 寫法：俯仰變大＝往下看）。
+export function createGyro(sens = GYRO.sens) {
+  let up = null, last = null, avg = [0, 0];
+  return {
+    sens: v => { if (v > 0) sens = v; return sens; },
+    orient(beta, gamma) { if (Number.isFinite(beta) && Number.isFinite(gamma)) up = upOf(beta, gamma); },
+    motion(rate, t, angle) {
+      // 第一筆只記時間；沒資料（rotationRate null 或三軸都 null：沒有陀螺儀，Chromium 加監聽時也會先送一筆）不記時間；間隔 > 0.25 s（切走再回來、感測器停過）當重新開始，不補算
+      if (![rate?.alpha, rate?.beta, rate?.gamma].some(Number.isFinite)) { last = null; return [0, 0]; } // Chromium 的空資料是三軸都 null 的物件
+      const gap = last === null ? Infinity : (t - last) / 1000, dt = gap > GYRO.gap ? 0 : Math.max(0, gap); last = t;
+      const raw = gyroRates(rate, up, angle), k = 1 - Math.exp(-dt / GYRO.smooth);
+      avg = [avg[0] + (raw[0] - avg[0]) * k, avg[1] + (raw[1] - avg[1]) * k];
+      const now = Math.hypot(raw[0], raw[1]), [y, p] = tighten(raw[0], raw[1], now >= 2 * GYRO.tight ? now : Math.hypot(avg[0], avg[1])); // 刻意快轉（≥ 2 倍門檻）當下就全量，不等平均追上
+      return [y * sens * dt, -p * sens * dt];
+    },
+  };
+}
+
 // ---- 控制器（舞台用；狀態在這裡，世界與時間由呼叫端給）
 // world()：上面那個 world 少 hTop、gMax 以外的部分＋{ gMax }（地面最高）；aspect()：畫面寬÷高。回傳 { on, start, stop, stick, lift, look, dolly, frame, optics, diagnostics }。
 // frame(tick) 回傳 { view: { eye, aim, fov }, far, notice }；notice：這一幀第一次貼上邊界（每次貼上只一次，離開緩衝帶才重新計次）。
@@ -352,6 +392,12 @@ export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
       drag = { x, y };
     },
     dolly(px) { dollyPx += Number(px) || 0; },
+    // 體感（createGyro 的輸出）：加進拖曳用的同一個雲台目標（疊加，不另開鏡頭路徑）。回傳實際加上的 [Δ偏航, Δ俯仰]（俯仰會被夾），關掉時減回去＝歸零。
+    turn(dYaw, dPitch) {
+      if (!on) return [0, 0];
+      const p = pitchT; yawT += Number(dYaw) || 0; pitchT = clamp(pitchT + (Number(dPitch) || 0), DRONE.pitchMin, DRONE.pitchMax);
+      return [Number(dYaw) || 0, pitchT - p];
+    },
     frame(tick) {
       if (!on || !pose) return null;
       const dt = last ? (tick - last) / 1000 : 0; last = tick;

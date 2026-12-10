@@ -14,7 +14,7 @@ import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { eyeProjection } from './odin-immersive.mjs';
-import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop } from './odin-drone.mjs';
+import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO } from './odin-drone.mjs';
 
 const DEG = Math.PI / 180;
 // #823 odin-hunt-director.mjs legacyCamera：畫面 { eye, aim } → Legacy 相機讀的量。俯仰 180 是平視、大於 180 是俯看（Camera.js:26-37 的寫法）。
@@ -172,7 +172,8 @@ export function installHunt({ director, panel, exploring = () => false }) {
       director.set(on, tick);
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
-    pad: () => (drone.on() ? { stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => droneEnd(true) } : null),
+    // 體感（drone-gyro）：turn 加進雲台目標（同拖曳），gyro(靈敏度) 給一支手機的換算器（純計算在 odin-drone.mjs，頁面不另外 import）。
+    pad: () => (drone.on() ? { stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => droneEnd(true), turn: (dy, dp) => drone.turn(dy, dp), gyro: createGyro, GYRO } : null),
     // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
     look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
     zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },

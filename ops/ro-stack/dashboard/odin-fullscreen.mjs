@@ -33,9 +33,11 @@ export const TAP_MS = 300, TAP_SLOP = 10;
 // chat-dock.mjs ghost-island.chat-dock.v1).
 export const FOLD_KEY = 'ghost-island.odin-fs-fold.v1';
 const FOLDABLE = new Set(['eye', 'immersive', 'rec', 'photo', 'wide', 'tall']);
-const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手機轉成直向' };
+const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手機轉成直向', gyro: '體感沒有開：需要允許「動作與方向」存取', nogyro: '這台裝置沒有體感' }; // gyro／nogyro：空拍機體感鈕（drone-gyro）
 const DRONE_BUTTONS = [ // [name, label, icon]：空拍機的三顆鈕（PLAN §5.1 新鈕）
   ['home', '回到角色', '<circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>'],
+  ['gyro', '體感', '<rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4 9a8 8 0 0 0 0 6M20 9a8 8 0 0 1 0 6"/>'], // drone-gyro：歪手機轉鏡頭（預設關）
+  ['sens', '體感靈敏度', ''], // 體感開著才出現：點一下換下一檔（GYRO.steps），存 localStorage
   ['up', '上升', '<path d="m6 15 6-6 6 6"/>'],
   ['down', '下降', '<path d="m6 9 6 6 6-6"/>'],
 ];
@@ -69,7 +71,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   const pad = doc.createElement('div');
   pad.className = 'odin-drone-pad'; pad.hidden = true;
-  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i>${name === 'home' ? `<span>${label}</span>` : ''}</button>`).join('');
+  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i>${name === 'home' || name === 'gyro' ? `<span>${label}</span>` : ''}</button>`).join('');
   win.append(pad);
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
@@ -277,8 +279,55 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(type, liftEnd);
   }
   pad.querySelector('.odin-drone-home').addEventListener('click', () => { if (directed) direct(); });
+  // 體感（drone-gyro）：按下開（iOS 13+ 要在這一下裡問權限，拒絕＝提示、保持關），開的當下＝正前方；再按關，體感加過的角度減回去（歸零）。
+  // 每筆 devicemotion 換成這一下的偏航／俯仰（舞台 pad.gyro＝odin-drone.mjs createGyro），加進雲台目標（pad.turn，跟拖曳同一個），限速限加速度照舊。
+  let gyro = null, gyroSum = [0, 0], gyroAsking = false, sens = null;
+  const screenAngle = () => Number(view.screen?.orientation?.angle) || 0; // iOS 16.4 起有；更舊的沒有＝當直式（window.orientation 已棄用、lint 擋）
+  const onOrient = event => gyro?.orient(event.beta, event.gamma);
+  const onMotion = event => {
+    const p = flying(); if (!gyro || !p) return;
+    const got = p.turn(...gyro.motion(event.rotationRate, view.performance.now(), screenAngle()));
+    gyroSum[0] += got[0]; gyroSum[1] += got[1];
+  };
+  function gyroStop() {
+    if (!gyro) return;
+    gyro = null; view.removeEventListener('devicemotion', onMotion); view.removeEventListener('deviceorientation', onOrient);
+    flying()?.turn(-gyroSum[0], -gyroSum[1]); gyroSum = [0, 0]; paintGyro();
+  }
+  function gyroStart(p) {
+    if (sens === null) { sens = p.GYRO.sens; try { const v = Number(store?.getItem(p.GYRO.key)); if (p.GYRO.steps.includes(v)) sens = v; } catch { /* storage unavailable: default */ } }
+    gyro = p.gyro(sens); gyroSum = [0, 0];
+    view.addEventListener('deviceorientation', onOrient); view.addEventListener('devicemotion', onMotion); paintGyro();
+  }
+  function gyroPress() {
+    if (gyro) { gyroStop(); return; }
+    if (gyroAsking || !flying()) return;
+    if (typeof view.DeviceMotionEvent !== 'function') { showHint('nogyro'); return; }
+    // iOS 13+：兩個都要在點擊這一下同步呼叫（之後才 await），否則沒有使用者手勢會被拒
+    const asks = [view.DeviceMotionEvent, view.DeviceOrientationEvent].filter(E => typeof E?.requestPermission === 'function').map(E => { try { return Promise.resolve(E.requestPermission()); } catch (error) { return Promise.reject(error); } });
+    if (!asks.length) { gyroStart(flying()); return; }
+    gyroAsking = true;
+    void Promise.all(asks).then(all => all.every(v => v === 'granted'), () => false).then(ok => {
+      gyroAsking = false;
+      const p = flying();
+      if (!ok) showHint('gyro'); else if (p && !gyro) gyroStart(p); // 問的時候空拍機已經結束：不開
+    });
+  }
+  function paintGyro() {
+    pad.querySelector('.odin-drone-gyro').setAttribute('aria-pressed', String(gyro !== null));
+    const node = pad.querySelector('.odin-drone-sens');
+    node.hidden = gyro === null; node.querySelector('i').textContent = `${sens ?? 1}×`;
+  }
+  pad.querySelector('.odin-drone-gyro').addEventListener('click', gyroPress);
+  pad.querySelector('.odin-drone-sens').addEventListener('click', () => {
+    const p = flying(); if (!gyro || !p) return;
+    const steps = p.GYRO.steps; sens = steps[(steps.indexOf(sens) + 1) % steps.length]; gyro.sens(sens);
+    try { store?.setItem(p.GYRO.key, String(sens)); } catch { /* not kept */ }
+    paintGyro();
+  });
+  paintGyro();
   function droneChanged(event) {
-    if (!event.detail?.on) liftEnd();
+    if (!event.detail?.on) { liftEnd(); gyroStop(); }
     if (event.detail?.auto && directed) direct(); else paint();
   }
   doc.addEventListener('odin-drone', droneChanged);
@@ -300,7 +349,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
       doc.removeEventListener('fullscreenchange', screenChanged); doc.removeEventListener('webkitfullscreenchange', screenChanged);
       win.removeEventListener('pointerdown', down); win.removeEventListener('pointermove', moved);
       for (const type of ['pointerup', 'pointercancel']) win.removeEventListener(type, up);
-      doc.removeEventListener('odin-drone', droneChanged);
+      doc.removeEventListener('odin-drone', droneChanged); gyroStop();
       set('off'); showHint(null); showSheet(null); bar.remove(); pad.remove();
     },
   };

@@ -690,6 +690,8 @@
     "scripts/test-g211-odin-drone.mjs",
     "scripts/test-g211-odin-drone-mutations.mjs",
     "scripts/test-g211-odin-drone-stage.mjs",
+    "scripts/test-g211-odin-drone-gyro.mjs",
+    "scripts/test-g211-odin-drone-gyro-stage.mjs",
     "scripts/test-g211-odin-full-cover.mjs",
     "scripts/test-g211-odin-fullscreen-ios.mjs",
     "scripts/test-g211-odin-fullscreen.mjs",
