@@ -37,7 +37,7 @@ const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手�
 const DRONE_BUTTONS = [ // [name, label, icon]：空拍機的三顆鈕（PLAN §5.1 新鈕）
   ['home', '回到角色', '<circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>'],
   ['gyro', '體感', '<rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4 9a8 8 0 0 0 0 6M20 9a8 8 0 0 1 0 6"/>'], // drone-gyro：歪手機轉鏡頭（預設關）
-  ['sens', '體感靈敏度', ''], // 體感開著才出現：點一下換下一檔（GYRO.steps），存 localStorage
+  ['sens', '速度', ''], // R3 速度檔：飛行＋轉視角＋體感共用，點一下循環 1×／1.5×／2×（SPEED.steps），存 localStorage
   ['up', '上升', '<path d="m6 15 6-6 6 6"/>'],
   ['down', '下降', '<path d="m6 9 6 6 6-6"/>'],
 ];
@@ -282,6 +282,12 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   // 體感（drone-gyro）：按下開（iOS 13+ 要在這一下裡問權限，拒絕＝提示、保持關），開的當下＝正前方；再按關，體感加過的角度減回去（歸零）。
   // 每筆 devicemotion 換成這一下的偏航／俯仰（舞台 pad.gyro＝odin-drone.mjs createGyro），加進雲台目標（pad.turn，跟拖曳同一個），限速限加速度照舊。
   let gyro = null, gyroSum = [0, 0], gyroAsking = false, sens = null;
+  // R3 速度檔：第一次用到才讀存檔（不在清單內＝1×）；每次空拍機開始、換檔、開體感都套到舞台。
+  const level = p => {
+    if (sens === null) { sens = p.SPEED.steps[0]; try { const v = Number(store?.getItem(p.SPEED.key)); if (p.SPEED.steps.includes(v)) sens = v; } catch { /* storage unavailable: default */ } }
+    return sens;
+  };
+  const applySpeed = () => { const p = flying(); if (!p?.SPEED) return; p.speed(level(p)); gyro?.sens(p.GYRO.sens * level(p)); };
   const screenAngle = () => Number(view.screen?.orientation?.angle) || 0; // iOS 16.4 起有；更舊的沒有＝當直式（window.orientation 已棄用、lint 擋）
   const onOrient = event => gyro?.orient(event.beta, event.gamma);
   const onMotion = event => {
@@ -295,8 +301,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     flying()?.turn(-gyroSum[0], -gyroSum[1]); gyroSum = [0, 0]; paintGyro();
   }
   function gyroStart(p) {
-    if (sens === null) { sens = p.GYRO.sens; try { const v = Number(store?.getItem(p.GYRO.key)); if (p.GYRO.steps.includes(v)) sens = v; } catch { /* storage unavailable: default */ } }
-    gyro = p.gyro(sens); gyroSum = [0, 0];
+    gyro = p.gyro(p.GYRO.sens * (p.SPEED ? level(p) : 1)); gyroSum = [0, 0];
     view.addEventListener('deviceorientation', onOrient); view.addEventListener('devicemotion', onMotion); paintGyro();
   }
   function gyroPress() {
@@ -315,19 +320,18 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   }
   function paintGyro() {
     pad.querySelector('.odin-drone-gyro').setAttribute('aria-pressed', String(gyro !== null));
-    const node = pad.querySelector('.odin-drone-sens');
-    node.hidden = gyro === null; node.querySelector('i').textContent = `${sens ?? 1}×`;
+    pad.querySelector('.odin-drone-sens > i').textContent = `${sens ?? 1}×`;
   }
   pad.querySelector('.odin-drone-gyro').addEventListener('click', gyroPress);
   pad.querySelector('.odin-drone-sens').addEventListener('click', () => {
-    const p = flying(); if (!gyro || !p) return;
-    const steps = p.GYRO.steps; sens = steps[(steps.indexOf(sens) + 1) % steps.length]; gyro.sens(sens);
-    try { store?.setItem(p.GYRO.key, String(sens)); } catch { /* not kept */ }
+    const p = flying(); if (!p?.SPEED) return;
+    const steps = p.SPEED.steps; sens = steps[(steps.indexOf(level(p)) + 1) % steps.length]; applySpeed();
+    try { store?.setItem(p.SPEED.key, String(sens)); } catch { /* not kept */ }
     paintGyro();
   });
   paintGyro();
   function droneChanged(event) {
-    if (!event.detail?.on) { liftEnd(); gyroStop(); }
+    if (!event.detail?.on) { liftEnd(); gyroStop(); } else { applySpeed(); paintGyro(); }
     if (event.detail?.auto && directed) direct(); else paint();
   }
   doc.addEventListener('odin-drone', droneChanged);
