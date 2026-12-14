@@ -6,7 +6,7 @@
 //   - 靜止手抖畫面偏差 ≤ 1 px：工作單驗收；手抖模型＝慢晃 0.5 Hz ±0.1°＋生理顫抖 10 Hz ±0.03°（≈1.3°/s RMS，手機靜持陀螺儀文獻量級 0.5～1.5°/s，INFERENCE）＋雜訊 σ 0.3°/s（固定亂數種子）。
 //   - 直式／橫式：W3C DeviceOrientation 裝置座標（x 右、y 上、z 出螢幕；rotationRate.beta/gamma/alpha 繞 x/y/z）＋ screen.orientation.angle（逆時針轉 90＝橫式），
 //     測試自己用旋轉矩陣把「螢幕座標的轉動」換回裝置座標（獨立於產品的 toScreen）。
-//   - 限速限加速度照舊：DRONE.yawRate 20°/s、turnAccel 40°/s²（既有雲台的上限，GUIDE §3／§9.1）。
+//   - 限速限加速度照舊：DRONE.yawRate 30°/s、turnAccel 60°/s²（R3 ×1.5；原 20／40）（既有雲台的上限，GUIDE §3／§9.1）。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -145,15 +145,15 @@ export const GYRO_RULES = [
     assert.equal(g.sens(2), 2); near(g.motion(rate([0, 30, 0]), 100, 0)[0], 6, 1e-9, '靈敏度 2');
     assert.equal(g.sens(0), 2); assert.equal(g.sens(-1), 2); assert.equal(g.sens(NaN), 2);
   }],
-  ['G10 turn 加進雲台目標、跟拖曳疊加：拖曳往右 1/9 畫面寬（偏航 −10°）＋手機往左轉 30° → 偏航 +20', mod => {
+  ['G10 turn 加進雲台目標、跟拖曳疊加：拖曳往右 1/9 畫面寬（R3 135°/寬 → 偏航 −15°）＋手機往左轉 30° → 偏航 +15', mod => {
     const drag = (d, k) => { if (k === 30) d.look(100, 400, W); if (k === 31) d.look(100 + W / 9, 400, W); if (k === 32) d.look(null); };
-    near(wrap(bearing(fly(mod, { spin: turnBy([0, 1, 0], 30), T: 8, drag }).last()).yaw), 20, 0.3, '疊加');
+    near(wrap(bearing(fly(mod, { spin: turnBy([0, 1, 0], 30), T: 8, drag }).last()).yaw), 15, 0.3, '疊加');
   }],
-  ['G11 限速限加速度照舊：手機一秒猛轉 90°（90°/s）時鏡頭每幀偏航角速度 ≤ 20°/s、角加速度 ≤ 40°/s²，最後轉到 90', mod => {
+  ['G11 限速限加速度照舊：手機一秒猛轉 90°（90°/s）時鏡頭每幀偏航角速度 ≤ 30°/s、角加速度 ≤ 60°/s²（R3 ×1.5），最後轉到 90', mod => {
     const { views } = fly(mod, { spin: turnBy([0, 1, 0], 90), T: 9 }), ys = views.map(v => bearing(v).yaw), dt = 1 / HZ;
     let vPrev = 0, vMax = 0, aMax = 0;
     for (let k = 1; k < ys.length; k++) { const v = wrap(ys[k] - ys[k - 1]) / dt; vMax = Math.max(vMax, Math.abs(v)); aMax = Math.max(aMax, Math.abs(v - vPrev) / dt); vPrev = v; }
-    assert.ok(vMax <= 20 + 1e-6, `角速度 ${vMax}`); assert.ok(aMax <= 40 + 1e-3, `角加速度 ${aMax}`);
+    assert.ok(vMax <= 30 + 1e-6, `角速度 ${vMax}`); assert.ok(aMax <= 60 + 1e-3, `角加速度 ${aMax}`);
     near(wrap(ys.at(-1)), 90, 0.5, '最後還是轉到 90');
   }],
   ['G12 歸零：體感加過的（turn 實際加上的）減回去，鏡頭回到開的當下；俯仰被夾時只減實際加的', mod => {
@@ -187,8 +187,8 @@ const MUTANTS = [
   ['直通門檻沒有乘 2（顫抖峰值也直通）', 'now >= 2 * GYRO.tight ? now :', 'now >= GYRO.tight / 4 ? now :'],
   ['平均不更新', '      avg = [avg[0] + (raw[0] - avg[0]) * k, avg[1] + (raw[1] - avg[1]) * k];\n', ''],
   ['平均只看偏航', 'Math.hypot(avg[0], avg[1]));', 'Math.abs(avg[0]));'],
-  ['間隔不設上限（切走再回來會補算一大段）', 'gap: 0.25, sens: 1,', 'gap: 99, sens: 1,'],
-  ['間隔門檻太小（正常 4 Hz 以上都被丟）', 'gap: 0.25, sens: 1,', 'gap: 0.2, sens: 1,'],
+  ['間隔不設上限（切走再回來會補算一大段）', 'gap: 0.25, sens: 1.5,', 'gap: 99, sens: 1.5,'],
+  ['間隔門檻太小（正常 4 Hz 以上都被丟）', 'gap: 0.25, sens: 1.5,', 'gap: 0.2, sens: 1.5,'],
   ['空資料不重設時間', '{ last = null; return [0, 0]; }', '{ return [0, 0]; }'],
   ['空資料只認 null（三軸 null 的物件照樣記時間）', 'if (![rate?.alpha, rate?.beta, rate?.gamma].some(Number.isFinite))', 'if (!rate)'],
   ['空資料只要一軸 null 就丟', '].some(Number.isFinite)) { last = null;', '].every(Number.isFinite)) { last = null;'],

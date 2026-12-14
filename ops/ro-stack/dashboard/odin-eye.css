@@ -199,7 +199,7 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 #game .combat-window > .odin-drone-pad > .odin-drone-home > i { width: 40px; height: 40px; background-color: rgb(196 150 60 / 78%); }
 #game .combat-window > .odin-drone-pad > .odin-drone-home > span { padding: 4px 8px; border-radius: 10px; background: rgb(0 0 0 / 35%); text-shadow: 0 1px 2px #000; }
 #game .combat-window > .odin-drone-pad > button:active > i { filter: brightness(1.35); }
-/* drone-gyro：體感鈕（開著＝亮色）與靈敏度檔位（體感開著才出現，字在圓裡） */
+/* drone-gyro：體感鈕（開著＝亮色）與速度檔（R3：飛行＋轉視角＋體感共用，一直在，字在圓裡） */
 #game .combat-window > .odin-drone-pad > .odin-drone-gyro, #game .combat-window > .odin-drone-pad > .odin-drone-sens { flex-direction: row-reverse; }
 #game .combat-window > .odin-drone-pad > .odin-drone-gyro > span { padding: 4px 8px; border-radius: 10px; background: rgb(0 0 0 / 35%); text-shadow: 0 1px 2px #000; }
 #game .combat-window > .odin-drone-pad > .odin-drone-gyro[aria-pressed="true"] > i { background-color: rgb(60 150 196 / 82%); }
