@@ -508,10 +508,10 @@ const BAD = {
   barStuck: [mutant(EYE, 'waitBar(waiting ? Math.round(', 'waitBar(st.opened ? Math.round('), null, firstOpen],
   barNoProgress: [mutant(EYE, "button.style?.setProperty?.('--odin-eye-load', String(Math.max(4, pct) / 100));", "button.style?.setProperty?.('--odin-eye-load', '0.04');"), null, firstOpen],
   noBusy: [mutant(EYE, "if (pct >= 0) button.setAttribute('aria-busy', 'true'); else button.removeAttribute?.('aria-busy');", ''), null, firstOpen],
-  waitsAfterFirstFrame: [mutant(STAGE, 'waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0))),', 'waiting: () => feed !== null,'), null, firstOpen],
-  noWaitBeforeBase: [mutant(STAGE, '(awaited || (map !== null && !(ready && drawn > 0)))', '(map !== null && !(ready && drawn > 0))'), null, reopen],
-  noWaitWhileLoading: [mutant(STAGE, '(awaited || (map !== null && !(ready && drawn > 0)))', 'awaited'), null, firstOpen],
-  awaitedStuck: [mutant(STAGE, '    awaited = false;\n', ''), null, firstOpen],
+  waitsAfterFirstFrame: [mutant(STAGE, 'waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0 && !Background.behind))),', 'waiting: () => feed !== null,'), null, firstOpen], // D31 r9: anchor text only
+  noWaitBeforeBase: [mutant(STAGE, '(awaited || (map !== null && !(ready && drawn > 0 && !Background.behind)))', '(map !== null && !(ready && drawn > 0 && !Background.behind))'), null, reopen], // D31 r9: anchor text only
+  noWaitWhileLoading: [mutant(STAGE, '(awaited || (map !== null && !(ready && drawn > 0 && !Background.behind)))', 'awaited'), null, firstOpen], // D31 r9: anchor text only
+  awaitedStuck: [mutant(STAGE, 'const opening = awaited; awaited = false;', 'const opening = awaited;'), null, firstOpen], // D31 r9: anchor text only (#836 folded the line into enter's first line; the anchor had been missing since)
   capShowsNoPicture: [mutant(EYE, "const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null;", 'const art = null;'), null, capped],
   pictureWithoutWait: [mutant(EYE, "const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null;", 'const art = safe(() => options.legacyScene?.()?.loadingImage?.());'), NO_WAIT, noWait],
   holdLocksButton: [mutant(EYE, 'const busy = () => st.hold === null && (', 'const busy = () => (true) && ('), null, closeWhileHolding],
@@ -520,18 +520,18 @@ const BAD = {
   // bridge-hold R4
   primeUnscoped: [mutant(STAGE, "if (!scope?.maps?.includes(name) || map === name) return;", 'if (map === name) return;'), null, primeUnknown],
   primeFeedsOld: [mutant(STAGE, 'if (map === null || parked) return false;', 'if (map === null) return false;'), null, primeThenBase],
-  primeKeepsRendering: [mutant(STAGE, 'queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); });', ''), null, primeThenBase],
-  primeNoHero: [mutant(STAGE, '      Session.Entity ??= new Entity();', '      void 0;'), null, primeFresh],
+  primeKeepsRendering: [mutant(STAGE, 'queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); if (covered) Background.cover(); });', ''), null, primeThenBase], // D31 r9: anchor text only (stale since #838)
+  primeNoHero: [mutant(STAGE, '    Session.Entity ??= new Entity();', '    void 0;'), null, primeFresh], // D31 r9: anchor text only (stale since #838)
   primeKeepsDrawn: [mutant(STAGE, 'parked = true; drawn = 0; // ready()', 'parked = true; // ready()'), null, primeThenBase],
   primeNotParked: [mutant(STAGE, 'map = name; ready = false; parked = true;', 'map = name; ready = false; parked = false;'), null, primeFresh],
-  primeNeverReady: [mutant(STAGE, '        ready = true;\n        // onMapComplete', '        // onMapComplete'), null, primeThenBase],
-  primeFadesToBlack: [mutant(STAGE, '      Background.reveal = true; // nothing', '      Background.reveal = false; // nothing'), null, primeThenBase],
+  primeNeverReady: [mutant(STAGE, '      ready = true; looks = preloadLooks({ rows: name', '      looks = preloadLooks({ rows: name'), null, primeThenBase], // D31 r9: anchor text only (stale since #838)
+  primeFadesToBlack: [mutant(STAGE, '    Background.reveal = true; // nothing', '    Background.reveal = false; // nothing'), null, primeThenBase], // D31 r9: anchor text only (stale since #838)
   otherLoadKept: [mutant(STAGE, '    if (MapRenderer.loading && map !== frame.map) MapRenderer.cancelLoad();\n', ''), null, otherBaseWhilePriming],
   stateIgnoresMap: [mutant(STAGE, "mapState: name => (map !== name ? null :", 'mapState: name => (false ? null :'), null, primeUnknown],
   loadingNever: [mutant(STAGE, 'loading: () => MapRenderer.loading === true,', 'loading: () => false,'), null, primeThenBase],
   loadingAlways: [mutant(STAGE, 'loading: () => MapRenderer.loading === true,', 'loading: () => true,'), null, primeThenBase],
   primeLookNoSelf: [mutant(STAGE, 'if (map === null || !self) return;', 'if (map === null) return;'), null, primeLookBeforeHero],
-  stateReadyEarly: [mutant(STAGE, "ready ? 'ready' : 'loading'", "'ready'"), null, primeThenBase],
+  stateReadyEarly: [mutant(STAGE, "ready && !looks ? 'ready' : 'loading'", "'ready'"), null, primeThenBase], // D31 r9: anchor text only (stale since R7 added !looks)
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {

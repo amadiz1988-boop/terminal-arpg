@@ -785,10 +785,11 @@ const HOLD_MUTANTS = {
   holdNotPassed: ['media.play(destination, hold)', 'media.play(destination)'],
   holdWhenClosed: ["  if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null;", "  if (!odinEyeSeen && destination?.mapId !== 'g8l_hub') return null;"],
   holdIgnoresLoading: ["ready: () => stage.mapState(mapId) !== 'loading'", 'ready: () => true'],
-  shareGoesBack: ['travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));', 'travelHoldShare = Math.max(engine, Math.floor(bytes * 90));'],
-  shareNoBytes: ['travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));', 'travelHoldShare = Math.max(travelHoldShare, engine);'],
+  shareGoesBack: ['travelHoldShare = Math.max(travelHoldShare, loadShare(', 'travelHoldShare = Math.max(0, loadShare('], // D31 r9: anchor text only (paintTravelHold's share is loadShare now, shared with the eye's loading page)
+  shareNoBytes: [', Math.floor(bytes * 90));', ');'], // D31 r9: anchor text only
   shareBytesWhole: ['Math.floor(bytes * 90)', 'Math.floor(bytes * 100)'],
-  readyNot100: ["stage.mapState(mapId) === 'ready' ? 100 :", "false ? 100 :"],
+  readyNot100: ["loadShare(stage, stage.mapState(mapId) === 'ready')", 'loadShare(stage, false)'], // D31 r9: anchor text only
+  doneNot100: ['done ? 100 :', 'false ? 100 :'], // r9: loadShare itself
   engine100Early: ['Math.min(99, Number(stage.loadPercent()) || 0)', '(Number(stage.loadPercent()) || 0)'],
   shareNotReset: ['  if (!on) { travelHoldShare = 0; return; }', '  if (!on) return;'],
   statusStays: ["  status.classList.toggle('hidden', !on);\n", ''],

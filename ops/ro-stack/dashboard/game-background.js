@@ -29,7 +29,7 @@
   syncScene();
   const build = () => {
     const settings = document.querySelector('.game-background-settings');
-    if (!settings || settings.dataset.gameBackground || !settings.getClientRects().length) return;
+    if (!settings || settings.dataset.gameBackground) return;
     settings.dataset.gameBackground = '1';
     settings.className = 'game-background-settings';
     const current = read();
@@ -52,7 +52,6 @@
     grid.className = 'game-bg-grid';
     grid.append(...tiles);
     settings.replaceChildren(title, grid);
-    settingsObserver.disconnect();
     grid.addEventListener('click', (e) => {
       const tile = e.target.closest('.game-bg-tile');
       if (!tile) return;
@@ -61,7 +60,8 @@
       apply(tile.dataset.scene);
     });
   };
-  const settingsObserver = new MutationObserver(build);
-  settingsObserver.observe(game, { attributes: true, attributeFilter: ['class', 'hidden'], subtree: true });
-  build();
+  // web-perf-bisect r9 (r8.9 point 2): built once, at an idle moment after the page starts (behind the logo / the eye's loading page), not on
+  // every class change under #game: that observer forced a style and layout pass (getClientRects) on each, the arrival's 239-283 ms at 4x CPU.
+  // The tiles' pictures are loading="lazy": nothing is fetched until the settings panel shows them.
+  if ('requestIdleCallback' in window) requestIdleCallback(build, { timeout: 3000 }); else setTimeout(build, 1500);
 })();

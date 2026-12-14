@@ -78,7 +78,8 @@ function eyePage() {
 ${[...scripts, 'odin-eye.js'].map(file => `<script src="/${file}"></script>`).join('')}
 <script>
 window.wait = true; window.pct = 0; window.stuck = 0;
-window.eye = window.roOdinEye.mount({ storage: null, legacyScene: () => ({ active: () => false, loadPercent: () => window.pct }), sceneWait: () => window.wait, sceneStuck: () => { window.stuck++; } });
+window.eye = window.roOdinEye.mount({ storage: null, legacyScene: () => ({ active: () => false, loadPercent: () => window.pct }), sceneWait: () => window.wait, sceneStuck: () => { window.stuck++; },
+  scenePercent: window.SHARE ? () => window.share : undefined }); // web-perf-bisect r9: the page's share (app.js scenePercent) where a case gives one
 window.hide = on => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); };
 </script></body></html>`;
 }
@@ -88,6 +89,7 @@ async function stuckCase(steps, sources = {}) {
   try {
     await serve(context, { root: eyePage(), sources });
     const page = await context.newPage();
+    if (steps.share) await page.addInitScript(() => { window.SHARE = true; window.share = 0; });
     await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); // 暫停：時間只由測試推進（不暫停的話真實經過的毫秒也會算進去，負載下提早觸發）
     await page.goto('http://localhost/', { waitUntil: 'load' });
     await page.evaluate(() => window.eye.open(true));
@@ -136,6 +138,11 @@ const STUCK_MUTANTS = {
   hiddenCounts: [eyeMutant('st.sightAt = null; st.hold = null; stuckAt = null;', 'st.sightAt = null; st.hold = null;'), 'hidden'],
 };
 // 同一次等待裡進度來回兩次：仍只重試一次（rearmedByProgress 專用）
+// r9（使用者 12/10）：loading 頁的讀條＝頁面的份額（app.js scenePercent：預載真實位元組＋Legacy 進度，同 paintTravelHold）；頁面給了就用它，沒給照舊讀 Legacy 的 loadPercent。
+STUCK_CASES.share = Object.assign([['set', { share: 37 }], ['run', 60000], ['expect', 0, '頁面份額 37%（Legacy 仍 0%）：讀條用份額，不算卡在 0%']], { share: true });
+void test('r9 讀條：頁面給了份額（scenePercent）就用份額', { timeout: 120000 }, () => stuckCase(STUCK_CASES.share));
+STUCK_MUTANTS.shareIgnored = [eyeMutant('(options.scenePercent ? options.scenePercent() : options.legacyScene', '(false ? options.scenePercent() : options.legacyScene'), 'share'];
+STUCK_MUTANTS.noFallback = [eyeMutant('(options.scenePercent ? options.scenePercent() : options.legacyScene?.()?.loadPercent?.())', '(options.scenePercent ? options.scenePercent() : 0)'), 'nonZero'];
 STUCK_CASES.progressTwice = [['run', 21000], ['expect', 1, '重試一次'], ['set', { pct: 5 }], ['run', 1000], ['set', { pct: 0 }], ['run', 30000], ['expect', 1, '同一次等待有進度又回 0%：不再重試']];
 void test('保險 progressTwice：同一次等待有進度又回 0% 不再重試', { timeout: 120000 }, () => stuckCase(STUCK_CASES.progressTwice));
 void test('變異（規則 2，眼）必須紅', { timeout: 900000 }, async () => {

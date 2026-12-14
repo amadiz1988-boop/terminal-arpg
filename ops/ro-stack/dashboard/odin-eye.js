@@ -285,7 +285,7 @@
     }
     function holdShatter(t) {
       const waiting = st.opened && safe(options.sceneWait) === true;
-      waitBar(waiting ? Math.round(Number(safe(() => options.legacyScene?.()?.loadPercent?.())) || 0) : -1);
+      waitBar(waiting ? Math.round(Number(safe(() => (options.scenePercent ? options.scenePercent() : options.legacyScene?.()?.loadPercent?.()))) || 0) : -1); // r9: the page's share (app.js scenePercent) where it gives one
       stuckWatch(t, st.waitPct);
       if (st.hold === null) return;
       if (waiting && t - st.hold < HOLD_MAX_MS) { st.t0 = t; motionAt = t; return; }
