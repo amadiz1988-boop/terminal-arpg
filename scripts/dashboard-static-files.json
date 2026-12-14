@@ -349,6 +349,7 @@
     "odin-dof.mjs",
     "odin-drone.mjs",
     "odin-drone-worker.mjs",
+    "odin-drone-tour.mjs",
     "odin-hunt-stage.mjs",
     "odin-film.mjs",
     "odin-sky.mjs",
