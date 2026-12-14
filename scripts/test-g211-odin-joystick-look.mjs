@@ -85,8 +85,9 @@ const outside = async page => {
     assert.deepEqual(await look(page), REST, `press at (${x},${y})`);
     await page.mouse.up();
   }
-  await page.evaluate(([x, y]) => document.querySelector('.odin-explore-zone').dispatchEvent(new PointerEvent('pointerdown',
-    { bubbles: true, cancelable: true, pointerId: 9, clientX: x, clientY: y })), [CX + 55, CY + 55]);
+  // 12/10 stick-stuck: a made-up pointerId cannot be captured (InvalidStateError) and owns nothing, so the corner press gets a capture that works (the zone is round: a real mouse never hits the corner).
+  await page.evaluate(([x, y]) => { const zone = document.querySelector('.odin-explore-zone'); zone.setPointerCapture = () => {};
+    zone.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 9, clientX: x, clientY: y })); }, [CX + 55, CY + 55]);
   assert.equal(await page.evaluate(() => window.x.diagnostics().pointer), null, "the ring's square corner does not take the finger");
   await page.clock.runFor(200);
   assert.deepEqual(await moves(page), [], 'nothing sent');
