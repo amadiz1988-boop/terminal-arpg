@@ -23,6 +23,7 @@
 // The clip's sound (12/06 user: it had none): what the player hears, from the page (sound(), app.js pageAudioCopy), added to the canvas stream as Web
 // MediaRecorder takes one stream (video + audio tracks). Legacy has no video (only Controls/ScreenShot.js), so no counterpart; a browser whose recorder
 // refuses the sound records the picture alone, as before.
+import { createDroneTour } from './odin-drone-tour.mjs';
 export const MAX_RECORD_MS = 60000; // DESIGN §17: one clip stops and saves itself after 60 s
 const VIDEO_TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
 export const HINT_MS = 4000; // the turn hint goes away by itself (or on the phone's turn, or a second press)
@@ -71,9 +72,10 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   const pad = doc.createElement('div');
   pad.className = 'odin-drone-pad'; pad.hidden = true;
-  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i>${name === 'home' || name === 'gyro' ? `<span>${label}</span>` : ''}</button>`).join('');
+  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${name === 'sens' ? '' : svg(icon)}</i></button>`).join('');
   win.append(pad);
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
+  const tour = createDroneTour({ doc, store: view.localStorage, flying: () => flying() !== null, gyroOn: () => gyro !== null });
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
   let directed = false; // 沉浸模式 is on
   const store = view.localStorage;
@@ -310,12 +312,18 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     if (typeof view.DeviceMotionEvent !== 'function') { showHint('nogyro'); return; }
     // iOS 13+：兩個都要在點擊這一下同步呼叫（之後才 await），否則沒有使用者手勢會被拒
     const asks = [view.DeviceMotionEvent, view.DeviceOrientationEvent].filter(E => typeof E?.requestPermission === 'function').map(E => { try { return Promise.resolve(E.requestPermission()); } catch (error) { return Promise.reject(error); } });
-    if (!asks.length) { gyroStart(flying()); return; }
+    const guide = tour.gyroAttempt();
+    if (!asks.length) { gyroStart(flying()); guide?.('on'); return; }
     gyroAsking = true;
     void Promise.all(asks).then(all => all.every(v => v === 'granted'), () => false).then(ok => {
       gyroAsking = false;
       const p = flying();
-      if (!ok) showHint('gyro'); else if (p && !gyro) gyroStart(p); // 問的時候空拍機已經結束：不開
+      if (!ok) {
+        if (!guide?.('denied')) showHint('gyro');
+      } else if (p && !gyro) { // 問的時候空拍機已經結束：不開
+        gyroStart(p);
+        guide?.('on');
+      }
     });
   }
   function paintGyro() {
@@ -353,7 +361,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
       doc.removeEventListener('fullscreenchange', screenChanged); doc.removeEventListener('webkitfullscreenchange', screenChanged);
       win.removeEventListener('pointerdown', down); win.removeEventListener('pointermove', moved);
       for (const type of ['pointerup', 'pointercancel']) win.removeEventListener(type, up);
-      doc.removeEventListener('odin-drone', droneChanged); gyroStop();
+      doc.removeEventListener('odin-drone', droneChanged); gyroStop(); tour.destroy();
       set('off'); showHint(null); showSheet(null); bar.remove(); pad.remove();
     },
   };

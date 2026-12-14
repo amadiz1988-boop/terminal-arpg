@@ -887,6 +887,8 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/krm-frozen-shared.mjs","key":"raf::frameId = requestAnimationFrame(() => {","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/krm-frozen-shared.mjs","key":"raf::frameId = requestAnimationFrame(sync);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/krm-frozen-shared.mjs","key":"trigger::const resize = new ResizeObserver(() => {","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-drone-tour.mjs","key":"timeout::timer = view.setTimeout(() => show(step + 1), ms);","flow":"UI","note":"G8L-211 空拍機教學換步與體感權限等候期限；不讀網路。"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-drone-tour.mjs","key":"trigger::doc.addEventListener('odin-drone', droneEvent); doc.addEventListener(TOUR.event, replay);","flow":"UI","note":"G8L-211 本機空拍機生命週期與玩家手動重播；不讀網路。"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-fullscreen.mjs","key":"timeout::view.setTimeout(() => view.URL.revokeObjectURL(url), 10000);","flow":"UI","note":"G8L-211 W3 拍照／錄影下載後釋放本機 blob URL；一次性，不讀狀態、不連網"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-fullscreen.mjs","key":"timeout::recorder = { rec, timer: view.setTimeout(stopRecording, MAX_RECORD_MS) };","flow":"UI","note":"G8L-211 W3 錄影單段上限 60 秒自動停存（DESIGN §17）；停止／離開橫向時清除，無輪詢"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-fullscreen.mjs","key":"timeout::peekTimer = view.setTimeout(() => button('eye').classList.remove('is-peek'), PEEK_MS);","flow":"UI","note":"G8L-211 全螢幕隱藏介面：輕點叫出的眼睛按鈕 3 秒後淡出（12/06 使用者規格）；再點一次重新計時，無輪詢、不連網"},
