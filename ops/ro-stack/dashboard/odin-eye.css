@@ -219,18 +219,46 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 .odin-fs-sheet button { min-width: 88px; min-height: 40px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 20px; background: var(--glass-icon-fill, rgb(12 20 38 / 58%)); color: #fff; font: inherit; }
 
 /* G8L-211 城鎮空拍機（odin-fullscreen.mjs 的 .odin-drone-pad、odin-hunt-stage.mjs 的 .odin-drone-notice；g211-drone-cam PLAN §5.1、§3.2）：
-   右下一欄 回到角色／上升／下降（右手拇指；左下是搖桿），樣式同全螢幕鈕列的玻璃圓（液態玻璃色 --glass-icon-fill）；字卡在畫面上方正中、不擋操作。 */
-#game .combat-window > .odin-drone-pad { position: absolute; z-index: 4; right: calc(10px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 10px; }
+   右下一欄 回到角色／上升／下降（右手拇指；左下是搖桿），樣式與全螢幕鈕列（.odin-fs-bar）同一套：44px 熱區、32px 玻璃圓、白線條圖示、金色啟用，不另寫顏色；字卡在畫面上方正中、不擋操作。 */
+#game .combat-window > .odin-drone-pad { background: transparent !important; position: absolute; z-index: 4; right: calc(10px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 4px; }
 #game .combat-window > .odin-drone-pad[hidden] { display: none; }
-#game .combat-window > .odin-drone-pad > button { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent !important; color: var(--glass-icon-ink, #fff); font: 500 13px/1 var(--glass-font, sans-serif); cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-#game .combat-window > .odin-drone-pad > button > i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background-color: var(--glass-icon-fill, rgb(12 20 38 / 58%)); }
-#game .combat-window > .odin-drone-pad > .odin-drone-home { flex-direction: row-reverse; }
-#game .combat-window > .odin-drone-pad > .odin-drone-home > i { width: 40px; height: 40px; background-color: rgb(196 150 60 / 78%); }
-#game .combat-window > .odin-drone-pad > .odin-drone-home > span { padding: 4px 8px; border-radius: 10px; background: rgb(0 0 0 / 35%); text-shadow: 0 1px 2px #000; }
+#game .combat-window > .odin-drone-pad > button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent !important; color: var(--glass-icon-ink); cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+#game .combat-window > .odin-drone-pad > button > i { display: grid; place-items: center; margin: 6px; font: 600 13px/1 var(--glass-font, system-ui); font-style: normal; background-color: var(--glass-icon-fill); }
 #game .combat-window > .odin-drone-pad > button:active > i { filter: brightness(1.35); }
-.odin-drone-pad svg { width: 24px; height: 24px; }
+/* 啟用＝工具列那個金色（沉浸模式鈕開著：.odin-fs-immersive[aria-pressed="true"]）；體感開著＝金。速度檔（.odin-drone-sens，一直顯示、字 1×／1.5×／2× 在 32px 圓裡）與其他鈕同尺寸同底色，沒有文字膠囊。 */
+#game .combat-window > .odin-drone-pad > .odin-drone-gyro[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }
+#game .combat-window > .odin-drone-pad > .odin-drone-sens[hidden] { display: none; }
+.odin-drone-pad svg { width: 18px; height: 18px; }
 #game .combat-window > .odin-drone-notice { position: absolute; z-index: 3; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; background: rgb(0 0 0 / 55%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); pointer-events: none; white-space: nowrap; }
 #game .combat-window > .odin-drone-notice[hidden] { display: none; }
+/* G8L-211 空拍機第一次使用的線條引導（odin-drone-tour.mjs）：白細線＋深色半透明短字，疊層不吃觸控（只有「略過」可按），動畫只動 transform／opacity。 */
+.odin-tour { position: fixed; inset: 0; z-index: 41; pointer-events: none; font-family: var(--glass-font, system-ui); }
+.odin-tour-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.odin-tour-svg .t-ring { fill: none; stroke: rgb(255 255 255 / 90%); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: odin-tour-pulse 1.1s ease-in-out infinite; }
+.odin-tour-svg .t-trail { stroke: rgb(255 255 255 / 70%); stroke-width: 1.5; stroke-dasharray: 6 6; stroke-linecap: round; }
+.odin-tour-svg .t-finger > circle { fill: rgb(255 255 255 / 30%); stroke: rgb(255 255 255 / 90%); stroke-width: 1.5; }
+.odin-tour-svg .t-push { animation: odin-tour-push 1.4s ease-in-out infinite; }
+.odin-tour-svg .t-drag { animation: odin-tour-drag 1.4s ease-in-out infinite; }
+.odin-tour-svg .t-spread-a { animation: odin-tour-spread-a 1.4s ease-in-out infinite; }
+.odin-tour-svg .t-spread-b { animation: odin-tour-spread-b 1.4s ease-in-out infinite; }
+.odin-tour-bar { position: absolute; left: 50%; top: calc(112px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 4px 6px 4px 14px; border-radius: 16px; background: rgb(0 0 0 / 70%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); }
+.odin-tour-skip { flex-shrink: 0; }
+.odin-tour-svg .t-phone { fill: rgb(0 0 0 / 70%); stroke: #fff; stroke-width: 2; stroke-linecap: round; transform-box: fill-box; transform-origin: center; animation: odin-tour-tilt 2.4s ease-in-out infinite; }
+@keyframes odin-tour-tilt {
+  0%, 40%, 100% { transform: none; }
+  15% { transform: scaleX(0.72) skewY(-16deg); }
+  30% { transform: scaleX(0.72) skewY(16deg); }
+  60% { transform: scaleY(0.72) skewX(-12deg); }
+  80% { transform: scaleY(0.72) skewX(12deg); }
+}
+.odin-tour-step { opacity: 0.6; font-size: 12px; }
+.odin-tour-skip { pointer-events: auto; min-width: 44px; min-height: 32px; padding: 0 10px; border: 1px solid rgb(255 255 255 / 55%); border-radius: 16px; background: transparent; color: #fff; font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@keyframes odin-tour-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: 0.45; } }
+@keyframes odin-tour-push { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: 0 var(--dy); opacity: 1; } 100% { translate: 0 var(--dy); opacity: 0; } }
+@keyframes odin-tour-drag { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: var(--dx) var(--dy); opacity: 1; } 100% { translate: var(--dx) var(--dy); opacity: 0; } }
+@keyframes odin-tour-spread-a { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: -48px 48px; opacity: 1; } 100% { translate: -48px 48px; opacity: 0; } }
+@keyframes odin-tour-spread-b { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: 48px -48px; opacity: 1; } 100% { translate: 48px -48px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .odin-tour-svg * { animation: none !important; } }
 
 /* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
    顏色：<100 綠、100～250 黃、>250 紅；細字、半透明底、單行。 */

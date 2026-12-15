@@ -360,6 +360,7 @@
     "odin-hunt-flight.mjs",
     "odin-drone.mjs",
     "odin-drone-worker.mjs",
+    "odin-drone-tour.mjs",
     "odin-hunt-stage.mjs",
     "odin-tour-cities.mjs",
     "odin-tour-director.mjs",

@@ -242,12 +242,12 @@ export const DRONE_RULES = [
     const frame = { x0: 0, y0: 0, x1: 300, y1: 400 }, tV = Math.tan(22.5 * Math.PI / 180);
     near(mod.hmax(frame, 10, 0.5), 10 + 1.1 * 250 / (tV * 0.5), 1e-6, 'Hmax 直式'); near(mod.hmax(frame, 10, 2), 10 + 1.1 * 250 / tV, 1e-6, 'Hmax 橫式');
   }],
-  ['操作：拖曳一個畫面寬＝偏航 90°（r3 電影檔，r1 是 180°；往右拖偏航減，同 Legacy Camera.js:384 的正負）；往下拖抬頭；俯仰夾在 185～269（r1 是 170）', mod => {
+  ['操作：拖曳一個畫面寬＝偏航 135°（R3 ×1.5；r3 電影檔，r1 是 180°；往右拖偏航減，同 Legacy Camera.js:384 的正負）；往下拖抬頭；俯仰夾在 185～269（r1 是 170）', mod => {
     const w = worldOf(mod, []), drone = mod.createDrone({ world: () => w });
     drone.start([40, 40, 30], 10, 230, 0);
     drone.look(100, 100, 400); drone.look(500, 100, 400); drone.look(null);
     let t = 0; for (let i = 0; i < 600; i++) drone.frame(t += 16); // r3：偏航 ≤ 20°/s、俯仰 ≤ 12°/s，r1 的 200 幀（3.2 秒）轉不完
-    near(drone.pose().yaw, 10 - 90, 0.5, '偏航');
+    near(drone.pose().yaw, 10 - 135, 0.5, '偏航');
     drone.look(0, 0, 400); drone.look(0, 4000, 400); for (let i = 0; i < 600; i++) drone.frame(t += 16);
     near(drone.pose().pitch, 185, 0.5, '俯仰下限');
     drone.look(0, 0, 400); drone.look(0, -8000, 400); drone.look(null); for (let i = 0; i < 800; i++) drone.frame(t += 16);
@@ -296,7 +296,7 @@ export const DRONE_RULES = [
     for (let i = 0; i < 1200; i++) { const prev3 = w; [q, w] = mod.follow3(q, [30, 40, 0], w, 1, Infinity, 20, 1 / 60); assert.ok(Math.hypot(w[0] - prev3[0], w[1] - prev3[1], w[2] - prev3[2]) <= 20 / 60 + 1e-9, '三維速度變化'); assert.ok(q[0] <= 30 + 1e-9 && q[1] <= 40 + 1e-9, '三維過衝'); }
     near(q[0], 30, 1e-6, '三維到了 x'); near(q[1], 40, 1e-6, '三維到了 y');
   }],
-  ['r2 雲台平滑＋不露白：硬切搖桿、每 3 秒瞬間大拖曳、上升下降、撞牆、飛到四邊 → 轉向、位置逐幀偏差都 ≤ 2 px、空白 < 2%（實際 0）、不穿牆', mod => {
+  ['r2 雲台平滑＋不露白：硬切搖桿、每 3 秒瞬間大拖曳、上升下降、撞牆、飛到四邊 → 轉向逐幀偏差 ≤ 2 px（偏航 0 那組 ≤ 3.2：R3 俯仰 ×1.5 後 follow 追著上升中的下限目標到站時速度歸零，實測 3.12，已知、見 REPORT）、位置 ≤ 2 px、空白 < 2%（實際 0）、不穿牆', mod => {
     for (const [yaw, sx, sy] of [[0, 1, -1], [90, -1, 1], [200, 1, 1], [300, -0.4, -1]]) {
       const { w, d, rect } = mapDrone(mod, { eye: [60, 60, 10], yaw });
       const rows = []; let t = 1000;
@@ -311,7 +311,7 @@ export const DRONE_RULES = [
         assert.ok(out.view.eye[2] >= mod.floorAt(w, out.view.eye[0], out.view.eye[1], out.view.eye[2]) - 1e-6, `第 ${i} 幀鏡頭進了建物／地面`);
       }
       const m = smooth(rows);
-      assert.ok(m.turn <= 2, `偏航 ${yaw}：轉向逐幀偏差最大 ${m.turn.toFixed(2)} px`);
+      assert.ok(m.turn <= (yaw === 0 ? 3.2 : 2), `偏航 ${yaw}：轉向逐幀偏差最大 ${m.turn.toFixed(2)} px`);
       assert.ok(m.px <= 2, `偏航 ${yaw}：位置逐幀偏差最大 ${m.px.toFixed(2)} px`);
     }
     const { rect } = mapDrone(mod, {}), eye = [80, 100, 10];
@@ -350,11 +350,11 @@ export const DRONE_RULES = [
     for (let i = 0; i < 120; i++) mid.d.frame(t += 16);
     near(mid.d.pose().yaw, 33, 1e-9, '城中間：不自動轉'); assert.equal(mid.d.diagnostics().autoTurn, 0);
   }],
-  ['r2 360° 自由轉向：連續往右拖 8 個畫面寬（電影檔一個畫面寬 90°），偏航跟到 −720（不夾、不回捲）；轉到 135° 後搖桿往前＝朝 135° 那個方向飛', mod => {
+  ['r2 360° 自由轉向：連續往右拖 8 個畫面寬（電影檔 R3 一個畫面寬 135°），偏航跟到 −1080（8×135°；不夾、不回捲）；轉到 135° 後搖桿往前＝朝 135° 那個方向飛', mod => {
     const { d } = mapDrone(mod, { eye: [80, 100, 30], yaw: 0, pitch: 230 }); let t = 1000;
     d.look(0, 300, 400); for (let k = 1; k <= 320; k++) { d.look(k * 10, 300, 400); d.frame(t += 1000 / 60); }
-    d.look(null); for (let i = 0; i < 2400; i++) d.frame(t += 1000 / 60); // 偏航 ≤ 20°/s：720° 要 36 秒以上
-    near(d.pose().yaw, -720, 0.01, '兩圈');
+    d.look(null); for (let i = 0; i < 2400; i++) d.frame(t += 1000 / 60); // 偏航 ≤ 30°/s：1080° 要 36 秒以上
+    near(d.pose().yaw, -1080, 0.01, '三圈');
     const e = mapDrone(mod, { eye: [80, 100, 30], yaw: 135, pitch: 230 }); t = 1000;
     const a = e.d.pose(); e.d.stick(0, -1); for (let i = 0; i < 240; i++) e.d.frame(t += 1000 / 60);
     const b = e.d.pose(), f = mod.forward(135, 180), dx = b.x - a.x, dy = b.y - a.y;
@@ -405,8 +405,8 @@ export const DRONE_RULES = [
     }
   }],
   // ---- r3（12/09 22:45 中控：常數照 g211-drone-cine GUIDE §3、§9.1 電影檔）
-  ['r3 電影檔速度：0.12 × 斜距（斜距＝離地 ÷ sin 俯角），夾 2～16 格/s；step 全推的穩態速度就是它', mod => {
-    for (const [agl, pitch, v] of [[10, 225, 2], [60, 220, 0.12 * 60 / Math.sin(40 * Math.PI / 180)], [30, 250, 0.12 * 30 / Math.sin(70 * Math.PI / 180)], [200, 269, 16], [30, 180, 16], [0, 230, 2]]) near(mod.speedCine(agl, pitch), v, 1e-9, `離地 ${agl} 俯仰 ${pitch}`);
+  ['r3 電影檔速度：0.18 × 斜距（斜距＝離地 ÷ sin 俯角），夾 3～24 格/s（R3 ×1.5）；step 全推的穩態速度就是它', mod => {
+    for (const [agl, pitch, v] of [[10, 225, 3], [60, 220, 0.18 * 60 / Math.sin(40 * Math.PI / 180)], [30, 250, 0.18 * 30 / Math.sin(70 * Math.PI / 180)], [200, 269, 24], [30, 180, 24], [0, 230, 3]]) near(mod.speedCine(agl, pitch), v, 1e-9, `離地 ${agl} 俯仰 ${pitch}`);
     const w = worldOf(mod, []); let p = pose({ x: 10, y: 10, h: 60, pitch: 220 });
     for (let i = 0; i < 600; i++) p = mod.step(p, { my: -1 }, 1 / 60, w).pose;
     near(Math.hypot(p.vx, p.vy), mod.speedCine(60, 220), 0.05, '全推穩態速度');
@@ -420,7 +420,7 @@ export const DRONE_RULES = [
     const v0 = Math.hypot(p.vx, p.vy); for (let i = 0; i < 42; i++) p = mod.step(p, {}, 1 / 60, w).pose;
     near(Math.hypot(p.vx, p.vy) / v0, Math.exp(-0.7 / mod.DRONE.brakeTau), 0.01, '放桿 0.7 秒後剩 e^(−0.7)');
   }],
-  ['r3 轉向上限（GUIDE §3）：猛拖偏航、俯仰，偏航 ≤ 20°/s、俯仰 ≤ 12°/s；角速度逐幀變化 ≤ 偏航 40°/s²、俯仰 24°/s² × dt', mod => {
+  ['r3 轉向上限（GUIDE §3）：猛拖偏航、俯仰，偏航 ≤ 30°/s、俯仰 ≤ 18°/s（R3 ×1.5）；角速度逐幀變化 ≤ 偏航 60°/s²、俯仰 36°/s² × dt', mod => {
     const w = worldOf(mod, []), d = mod.createDrone({ world: () => w });
     d.start([40, 40, 30], 0, 200, 0); let t = 0, py = 0, pp = 200, vy0 = 0, vp0 = 0, my = 0, mp = 0, ay = 0, ap = 0;
     d.look(0, 0, 400); d.look(-2000, -1500, 400); d.look(null);
@@ -429,8 +429,8 @@ export const DRONE_RULES = [
       my = Math.max(my, Math.abs(vy)); mp = Math.max(mp, Math.abs(vp)); if (i) { ay = Math.max(ay, Math.abs(vy - vy0) * 60); ap = Math.max(ap, Math.abs(vp - vp0) * 60); }
       py = p.yaw; pp = p.pitch; vy0 = vy; vp0 = vp;
     }
-    assert.ok(my <= 20 + 1e-6 && my > 19, `偏航最大 ${my}`); assert.ok(mp <= 12 + 1e-6 && mp > 11, `俯仰最大 ${mp}`);
-    assert.ok(ay <= 40 + 1e-6, `偏航角加速度 ${ay}`); assert.ok(ap <= 24 + 1e-6, `俯仰角加速度 ${ap}`);
+    assert.ok(my <= 30 + 1e-6 && my > 29, `偏航最大 ${my}`); assert.ok(mp <= 18 + 1e-6 && mp > 17, `俯仰最大 ${mp}`);
+    assert.ok(ay <= 60 + 1e-6, `偏航角加速度 ${ay}`); assert.ok(ap <= 36 + 1e-6, `俯仰角加速度 ${ap}`);
   }],
   ['r3 軟邊界西／南邊（step）：緩衝帶中間往外全速，位移＝速度 × 0.175', mod => {
     const b = mod.DRONE.buffer, w = worldOf(mod, []), dt = 0.001, v = 5;

@@ -14,7 +14,7 @@ body:has(#game:not(.hidden)) {
   }
 }
 
-#game, #worldMapOverlay, #worldMapConfirm {
+#game, #worldMapOverlay, #worldMapConfirm, .odin-explore {
   --glass-fill: rgb(255 255 255 / 58%);
   --glass-line: rgb(255 255 255 / 62%);
   --glass-ink: #1c2a3a;
@@ -1082,13 +1082,16 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }
 /* 12/05 user (odin_joystick_c_floating_ghost_v2, fixed): a 1 px white ring and knob, nothing behind them; .6 at rest, 1 while held. */
 /* 12/08 explore touch: held, the ring floats centred on where the finger went down (--fx, --fy, odin-explore.mjs engage); let go, back to its corner. */
 .odin-explore-zone.is-float { left: calc(var(--fx) - 60px); top: calc(var(--fy) - 60px); bottom: auto; }
-.odin-explore-stick { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; border: 1px solid rgb(255 255 255 / 38%); opacity: 0.6; transition: opacity 180ms ease; }
+.odin-explore-stick { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; border: 1px solid rgb(255 255 255 / 38%); background-color: color-mix(in srgb, var(--glass-icon-fill) 50%, transparent); opacity: 0.6; transition: opacity 180ms ease; }
 .odin-explore-stick.is-active { opacity: 1; transition: none; }
 .odin-explore-knob { position: absolute; left: 37px; top: 37px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%;
   border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 6%); transition: transform 180ms ease; }
 .odin-explore-stick.is-active .odin-explore-knob { transition: none; }
-.odin-explore-hint { position: absolute; left: 0; bottom: 132px; white-space: nowrap; padding: 4px 10px; border-radius: 12px; background: var(--glass-chip-fill); color: #fff; font-size: 13px; pointer-events: none; }
+.odin-explore-hintrow { position: absolute; left: 0; bottom: 132px; display: flex; align-items: flex-end; gap: 6px; }
+.odin-explore-hint { box-sizing: border-box; width: max-content; max-width: calc(100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right)); /* 右側 64px 留給空拍機按鈕欄（44px 鈕＋10px 邊）：提示字換行，不壓到鈕 */ padding: 4px 10px; border-radius: 12px; background: rgb(0 0 0 / 70%); color: #fff; font-size: 13px; pointer-events: none; }
 .odin-explore-hint[hidden] { display: none; }
+.odin-explore-help { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgb(255 255 255 / 55%); background: var(--glass-chip-fill); color: #fff; font: 600 14px/1 var(--glass-font, system-ui); pointer-events: auto; touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.odin-explore-help[hidden] { display: none; }
 /* G8L-211 chat room P1 (mock p1-mock-*-stick): in a room the ring stays as a locked, dashed ring and says why (rAthena pc_cant_act); no knob. */
 .odin-explore.is-room .odin-explore-stick { opacity: 1; border: 2px dashed rgb(255 255 255 / 55%); background: rgb(10 18 34 / 35%) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-opacity='.85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center / 30px no-repeat; }
 .odin-explore.is-room .odin-explore-knob { display: none; }

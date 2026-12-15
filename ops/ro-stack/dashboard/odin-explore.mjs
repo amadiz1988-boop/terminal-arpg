@@ -96,7 +96,7 @@ const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // The stick stays in the bottom-left corner (12/05 user): only a press inside its ring steers; a thin white ring and knob, no glass, no fill.
-const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-room" hidden></div><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div></div>
+const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-room" hidden></div><div class="odin-explore-hintrow"><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div><button type="button" class="odin-explore-help" aria-label="飛行教學" title="飛行教學" hidden>?</button></div></div>
 <button type="button" class="odin-explore-enter" hidden><span class="odin-explore-shadow"></span><span class="odin-explore-slab">
 <span class="odin-explore-edge r"></span><span class="odin-explore-edge b"></span><span class="odin-explore-face"></span>
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;
@@ -119,7 +119,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   layer.className = 'odin-explore'; layer.hidden = true; layer.innerHTML = MARKUP;
   doc.body.append(layer);
   const $ = selector => layer.querySelector(selector);
-  const zone = $('.odin-explore-zone'), stick = $('.odin-explore-stick'), knob = $('.odin-explore-knob'), hint = $('.odin-explore-hint');
+  const zone = $('.odin-explore-zone'), stick = $('.odin-explore-stick'), knob = $('.odin-explore-knob'), hint = $('.odin-explore-hint'), help = $('.odin-explore-help');
   const enter = $('.odin-explore-enter'), label = $('.odin-explore-t2');
   // loading: Legacy's stage loads another map (mapLoading); upstream has no stick then (MapRenderer.js:153 removeComponents, JoystickUI.js:28-30).
   let full = false, allowed = false, loading = false, near = [], shown = false, locked = false, scrollY = 0;
@@ -131,7 +131,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
   // walkUntil / walkName: the other arm, a held walk near an open warp (Native #325 steps the body onto it); kept past the stick until it runs out or a map loads.
   let walkUntil = 0, walkName = '';
-  let pointer = null, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false;
+  let pointer = null, captured = false, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false;
   // pincher: a second finger on the picture (12/06 2nd package); ax/ay, bx/by: the two fingers now; gap: their distance last zoomed at; pinched:
   // this press has pinched, so the finger left does not turn (Legacy's gesture ends with a finger lifted, Mobile.js:280-284).
   let pincher = null, ax = 0, ay = 0, bx = 0, by = 0, gap = 0, zooming = false, pinched = false;
@@ -245,14 +245,19 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   // MobileUI.js:1208-1221); only a changed direction is sent (DESIGN §1: Native keeps walking the one it has).
   function beat() {
     const on = pointer !== null || keys.size > 0;
-    if (on && beatTimer === null) beatTimer = view.setInterval(() => { if (fly()) return; const dir = held(); if (dir !== want) steer(dir); }, TURN_MS);
+    // The browser lets go of a finger's capture whenever the finger ends or is taken (up, cancel, a system gesture), even if no event reaches us;
+    // a pointer we hold without its capture is a finger that is gone: let go (the stick-stuck fix, reads the truth every beat as Legacy polls).
+    if (on && beatTimer === null) beatTimer = view.setInterval(() => { if (pointer !== null && captured && capture.hasPointerCapture?.(pointer) === false) { release(); return; } if (fly()) return; const dir = held(); if (dir !== want) steer(dir); }, TURN_MS);
     else if (!on && beatTimer !== null) { view.clearInterval(beatTimer); beatTimer = null; }
   }
+  // 12/10 stick stuck (user: 搖桿固定在卡死前的方位): the owner is cleared FIRST, so nothing below (a throwing releasePointerCapture or trace) can leave
+  // `pointer` set - a set pointer ignores every later press. Legacy keeps no per-finger id either: it reads the current touch list each time
+  // (Core/Mobile.js:271-273 touches.length === 0; :401 touchcancel), so a lost id can never outlive the finger.
   function release() {
-    if (pointer !== null && capture.hasPointerCapture?.(pointer)) capture.releasePointerCapture(pointer);
-    if (pointer !== null) trace.end();
-    if (press !== null && press.el.hasPointerCapture?.(press.id)) press.el.releasePointerCapture(press.id);
-    pointer = null; origin = null; press = null; tapper = null;
+    const id = pointer, el = capture, p = press;
+    pointer = null; captured = false; origin = null; press = null; tapper = null;
+    if (id !== null) { try { if (el.hasPointerCapture?.(id)) el.releasePointerCapture(id); } catch { /* the finger is gone already */ } trace.end(); }
+    if (p !== null) { try { if (p.el.hasPointerCapture?.(p.id)) p.el.releasePointerCapture(p.id); } catch { /* the finger is gone already */ } }
     zone.classList.remove('is-float');
     stick.classList.remove('is-active'); stick.classList.add('is-rest'); knobAt(0, 0);
     if (lifts.size) { lifts.clear(); pad()?.lift(0); } // 放手（含失焦、切走）時升降也歸零
@@ -321,6 +326,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       if (!show) { keys.clear(); release(); navShow(true); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
     marker(show ? walkTo : null); // 掛機中 (not allowed) or a loading map: no marker, as no stick
+    help.hidden = !(show && !room && pad()); // 「?」：空拍機開著才有，重播飛行教學
     layer.classList.toggle('is-room', room);
     roomNote.hidden = !(show && room);
     if (room) hint.hidden = true; // the room note takes the hint's place
@@ -336,17 +342,18 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   const observer = win ? new view.MutationObserver(eyeChanged) : null;
   observer?.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
 
+  help.addEventListener('click', () => doc.dispatchEvent(new CustomEvent('odin-drone-tour')));
   // A finger down for the stick (the resting ring, or the picture's lower left): it holds its capture and becomes the stick once it drags.
   function pressStart(event, el) {
     event.preventDefault(); event.stopPropagation();
     press = { id: event.pointerId, x: (ax = event.clientX), y: (ay = event.clientY), t: now(), el };
     tapper = { id: press.id, x: press.x, y: press.y, t: press.t };
-    el.setPointerCapture?.(press.id);
+    try { el.setPointerCapture?.(press.id); } catch { /* the finger is gone already: its press stays unowned till the beat or a new finger */ }
     hint.hidden = true;
   }
   // The press dragged past DRAG_SLOP: the stick, centred where the finger went down (the ring floats there until it lets go).
   function engage() {
-    pointer = press.id; capture = press.el; origin = { x: press.x, y: press.y }; press = null; tapper = null;
+    pointer = press.id; capture = press.el; captured = capture.hasPointerCapture ? capture.hasPointerCapture(pointer) : false; origin = { x: press.x, y: press.y }; press = null; tapper = null;
     zone.style.setProperty('--fx', `${origin.x}px`); zone.style.setProperty('--fy', `${origin.y}px`); zone.classList.add('is-float');
     trace.press();
     stick.classList.remove('is-rest'); stick.classList.add('is-active');
@@ -372,13 +379,17 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     } else if (event.pointerId === pointer) release();
   }
   zone.addEventListener('pointerdown', event => {
-    if (!shown || room || pointer !== null || press !== null) return; // the first finger owns the stick until it lifts
+    if (!shown || room) return;
+    if (pointer === event.pointerId || press?.id === event.pointerId) return;
+    // Another finger on the ring while one is held (or still waits as a press): that one may be a ghost (its up never came), and a stick that
+    // ignored this press could never be taken back. The newest finger takes it; the old id's later events are ignored by the id check.
     const box = zone.getBoundingClientRect(), centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     if (Math.hypot(event.clientX - centre.x, event.clientY - centre.y) > box.width / 2) return; // the ring only, not its square's corners
+    if (pointer !== null || press !== null) release();
     // The resting ring is the stick where it rests, at once (as before 12/08): no drag to wait for, so its feel is the measured one.
     event.preventDefault(); event.stopPropagation();
+    try { zone.setPointerCapture?.(event.pointerId); captured = zone.hasPointerCapture ? zone.hasPointerCapture(event.pointerId) : false; } catch { return; } // a finger that cannot be captured is already gone: do not own the stick for it
     pointer = event.pointerId; capture = zone;
-    zone.setPointerCapture?.(pointer);
     hint.hidden = true;
     origin = centre; trace.press();
     stick.classList.remove('is-rest'); stick.classList.add('is-active');
@@ -395,6 +406,8 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   }
   zone.addEventListener('pointermove', pressMove);
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, event => pressEnd(event, type));
+  const docUp = event => { if (event.pointerId === pointer || event.pointerId === press?.id) release(); }; // the up landed off the zone (capture lost)
+  for (const type of ['pointerup', 'pointercancel']) doc.addEventListener(type, docUp);
   // Camera drag (12/06, g211-camera-drag-eval PLAN §3; 12/06 user: in full screen only, html.odin-fs, exploring or watching; the window never
   // turns and leaving full screen puts the camera back, odin-fullscreen.mjs left -> the stage's cameraReset): one finger on the eye's picture
   // (its LOG area, win > .console; not the title bar, a battle panel's log, the minimap or the full-screen bar, and not within EDGE px of a screen side, Safari's back swipe) turns the camera,
@@ -482,7 +495,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   const hidden = () => { if (doc.visibilityState === 'hidden') letGo(); };
   doc.addEventListener('keydown', onKey); doc.addEventListener('keyup', onKey);
   view.addEventListener('resize', fit);
-  view.addEventListener('blur', letGo); doc.addEventListener('visibilitychange', hidden);
+  view.addEventListener('blur', letGo); view.addEventListener('pagehide', letGo); doc.addEventListener('visibilitychange', hidden);
   eyeChanged();
 
   return {
@@ -510,7 +523,8 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     destroy() {
       observer?.disconnect(); unsubscribe?.();
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey); doc.removeEventListener('odin-drone', droneChanged);
-      view.removeEventListener('blur', letGo); doc.removeEventListener('visibilitychange', hidden);
+      view.removeEventListener('blur', letGo); view.removeEventListener('pagehide', letGo); doc.removeEventListener('visibilitychange', hidden);
+      for (const type of ['pointerup', 'pointercancel']) doc.removeEventListener(type, docUp);
       full = false; render(); navShow(true); view.removeEventListener('resize', fit); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove(); trace.remove();
     },
   };
