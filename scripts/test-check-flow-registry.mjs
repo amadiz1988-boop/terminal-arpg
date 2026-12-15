@@ -120,6 +120,20 @@ const codes = (result) => result.problems.map((p) => `${p.code}:${p.kind ?? ''}`
 const app = (add) => ({ 'ops/ro-stack/dashboard/app.js': FILES['ops/ro-stack/dashboard/app.js'] + add });
 const server = (add) => ({ 'ops/ro-stack/dashboard.mjs': FILES['ops/ro-stack/dashboard.mjs'] + add });
 
+test('push-sweep V7: a generated bundle that production imports is not walked into; the same code in any other file still is', () => {
+  const body = "fetch('/api/state'); setTimeout(() => {}, 5);\n";
+  const extra = { ...app("\nimport('./odin-rbl-bundle/stage.js'); import('./plain/stage.js');\n"),
+    'ops/ro-stack/dashboard/odin-rbl-bundle/stage.js': body, 'ops/ro-stack/dashboard/plain/stage.js': body };
+  withRepo(extra, (root) => {
+    const files = new Set(scanRepo(root, NATIVE(root)).entries.map((e) => e.file));
+    assert.ok(files.has('ops/ro-stack/dashboard/plain/stage.js'), 'an imported ordinary file is scanned');
+    assert.ok(!files.has('ops/ro-stack/dashboard/odin-rbl-bundle/stage.js'), 'the generated bundle is a leaf of the import walk');
+    const bundled = new Set(scanRepo(root, { ...NATIVE(root), generated: [] }).entries.map((e) => e.file));
+    assert.ok(bundled.has('ops/ro-stack/dashboard/odin-rbl-bundle/stage.js'), 'without the rule the same file is scanned (the rule is what hides it)');
+    assert.deepEqual(guard.GENERATED_BUNDLES, ['(^|/)dashboard/odin-rbl-bundle/'], 'only the rbl bundle directory is a generated leaf');
+  });
+});
+
 test('fixture inventory: every kind is found, tests/comments/DOM listeners are not', () => withRepo({}, (root) => {
   const { entries, nativeSkipped } = scanRepo(root, NATIVE(root));
   assert.equal(nativeSkipped, false);

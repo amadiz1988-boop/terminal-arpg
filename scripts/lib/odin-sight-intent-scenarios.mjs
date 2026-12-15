@@ -1,7 +1,7 @@
 // G8L-211 S11-A (R4, M57, M51): only the player's close clears the stored intent; Native closing a wanted eye asks again, within a limit.
 import assert from 'node:assert/strict';
 import {mob} from './odin-sight-browser.mjs';
-import {GAVE_UP_TEXT, LOST, clockAhead, crowd, runFor, sceneComes, stored, traces} from './odin-sight-lifecycle-scenarios.mjs';
+import {GAVE_UP_TEXT, LOST, clockAhead, crowd, maintenanceButton, recoverStream, runFor, sceneComes, stored, traces} from './odin-sight-lifecycle-scenarios.mjs';
 
 // Native's answer to the count-th post: receipt, eye on, and the base that ends the request.
 async function answerLast(s, count) {
@@ -121,6 +121,12 @@ export const INTENT_SCENARIOS = [
     assert.equal(await stored(s), '1');
     await runFor(s, 10000);
     assert.equal(s.posts.length, 4, 'pressure off: nothing goes until someone asks');
+    assert.equal(await maintenanceButton(s), true, 'retries used up: 維護中');
+    await s.click();
+    await runFor(s, 600);
+    assert.equal(s.posts.length, 4, 'a press during 維護中 asks nothing');
+    await recoverStream(s);
+    assert.equal(await maintenanceButton(s), false, 'the connection is back');
     await s.click();
     await runFor(s, 500);
     await s.waitPosts(5);
@@ -158,6 +164,15 @@ export const INTENT_SCENARIOS = [
     await runFor(s, 1000);
     await runFor(s, 10000);
     assert.equal(s.posts.length, 4, 'at the limit nothing more goes');
+    assert.equal(await maintenanceButton(s), true, 'the limit is used up: 維護中');
+    await s.click();
+    await runFor(s, 600);
+    assert.equal(s.posts.length, 4, 'a press during 維護中 asks nothing');
+    // Back by Native's own eye being pushed on (no new stream, so the stream's reset of the count is not what the check below sees), then off again.
+    s.eye(true);
+    await s.until('maintenance over', async () => (await maintenanceButton(s)) === false);
+    s.eye(false);
+    await s.settled();
     await s.click();
     assert.equal(await s.isOpen(), false, 'Native closed: the click only asks');
     await runFor(s, 500);

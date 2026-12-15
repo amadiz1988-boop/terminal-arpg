@@ -251,6 +251,7 @@ the existing heartbeat / change-check timers).
 | --- | --- | --- | --- |
 | `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | **`true` (r14d)** | Either `delta:false` or `enabled:false` closes existing streams and refuses new ones. No alternative transport or read is started. |
 | `safetyNetMs` | same file | 5000 (always clamped 5000–10000) | Cadence of the log-only safety net (see below). |
+| `odinEyeMaintenance` | same file | `false` | `true` = 奧丁之眼全服維護：每個 `heartbeat` 事件多帶 `eyeMaint:1`（約 10 秒內到每個玩家，5 秒內由 broker 讀到設定），頁面把所有人的眼按鈕變「維護中」（眼收起、按了只跳「奧丁之眼維護中」、不送任何意圖）；改回 `false` 或刪掉欄位，下一個心跳起自動回正常。只有布林 `true` 才算開；檔案壞掉＝整條串流關（不會誤開維護）。 |
 | `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset (no default port) | Hub TCP port; recommended **39112**. Unset = relay absent, `delta` has no effect. Must differ from `PERSISTENT_AGENT_WAKE_PORT` (UDP 39110) and `PERSISTENT_AGENT_RESULT_WAKE_PORT` (UDP 39111); 39110, 39111 and the configured wake ports are refused (`PA_NOTIFY_PORT_COLLISION` warning, relay stays absent). |
 | `PA_NOTIFY_HOST` | Dashboard env | `127.0.0.1` | Hub host. |
 

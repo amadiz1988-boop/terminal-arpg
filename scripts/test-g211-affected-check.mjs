@@ -96,3 +96,28 @@ test('end to end in a scratch git repo: PASS while anchors hold, FAIL (rc 1, nam
     assert.doesNotMatch(r.stdout, /test-retired-mutations/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('push-sweep V8: a red check-flow-registry makes the pre-push check FAIL (named flow-registry); green lets it PASS', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'affected-flow-'));
+  try {
+    const g = (...a) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'pipe' });
+    const put = (rel, text) => { mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); writeFileSync(path.join(root, rel), text); };
+    g('init', '-q', '-b', 'main');
+    put('scripts/check-flow-registry.mjs', 'process.exit(0);\n');
+    put('README.md', 'base\n');
+    g('add', '-A'); g('commit', '-q', '-m', 'base');
+    g('checkout', '-q', '-b', 'feature');
+    put('README.md', 'changed\n'); g('commit', '-qam', 'change');
+    const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'g211-affected-check.mjs');
+    const run = () => spawnSync(process.execPath, [script, '--repo', root, '--base', 'main', '--static-only', '--no-related'], { encoding: 'utf8' });
+    let r = run();
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /\[PASS\] flow-registry/);
+    put('scripts/check-flow-registry.mjs', 'console.error("UNREGISTERED_FLOW x"); process.exit(1);\n');
+    r = run();
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /\[FAIL\] flow-registry/);
+    assert.match(r.stdout, /UNREGISTERED_FLOW x/);
+    assert.match(r.stdout, /AFFECTED_CHECK FAIL failures=\["flow-registry"\]/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

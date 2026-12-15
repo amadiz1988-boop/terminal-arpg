@@ -3211,7 +3211,8 @@ async function queueOwnershipCommand(
     // command row (the hub's MOVE line carries a direction only), as explore_enter does.
     const direct = enter || tap ? 'db' : moveDirect.route(charId, body);
     if (direct === 'busy') throw new HttpError(503, 'MOVE_HUB_BUSY', 0, 'MOVE_HUB_BUSY', 'refused');
-    if (direct === 'sent') return buildCommandView({ commandId, charId, action, status: 'CONFIRMED', reasonCode: null,
+    // 12/15 ruling V2: Web declares no terminal here (M1). rAthena clif_parse_WalkToXY (clif.cpp:11410) has no ACK either: ACCEPTED = taken, no result frame.
+    if (direct === 'sent') return buildCommandView({ commandId, charId, action, status: 'ACCEPTED', reasonCode: null,
       expectedRevision: 0, resultingRevision: null, confirmedAt: null }, '');
   }
   else if (serverResolvedPayload) {

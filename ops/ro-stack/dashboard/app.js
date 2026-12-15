@@ -5078,6 +5078,8 @@ new ResizeObserver(() => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
 let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
+// push-sweep V4: the server-wide 奧丁之眼維護 switch (state-sse-rollout.json odinEyeMaintenance), carried by the state stream's heartbeat (eyeMaint).
+let odinEyeMaintFlag = false;
 // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs), the eye's only scene (R3: the self-written one is archived). No index (the tree is not
 // deployed) or a failed load leaves the eye's 地圖準備中, and the Legacy modules are not even fetched.
 // G8L-211 A1: the page reads the tree's scope.json (the scope, guardians and Legacy's lazyInit rows; tens of KiB), never the path index the server
@@ -5201,6 +5203,9 @@ function odinSightIntent(on) {
       commands: globalThis.StateDelta?.commands,
       eye: () => odinDamageView, selfLv: () => lastState?.character?.baseLevel, // S16-B: state cues go to the mounted eye; the own level is the state push's (PLAN 1.12)
       rbl: () => odinRblStage?.open() ?? null, // plan B: each session's packet feed; its close leaves and frees Legacy's map
+      brokenChanged: () => odinDamageView?.maintenanceChanged?.(),
+      // retries used up (was: the player pressed 重試, 'map_wait_retry'): once per give-up, so Control sees how often it happens
+      gaveUp: () => globalThis.playerWebObservability?.record('ODIN_SIGHT', 'map_wait_retry', 1, 'count', { exhausted: true, loading: odinRblStage?.loading?.() === true }),
     });
     odinSightLink.setWanted(odinSightWanted);
   }).catch(error => {
@@ -5218,6 +5223,8 @@ globalThis.roOdinSight = Object.freeze({
   frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
   streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); odinRoomState(null); },
   exploreAllowed: () => odinExploreField?.allowed === true, // chat-room.mjs: a room opens where Native allows exploring (standby, eye open)
+  // push-sweep V4: the heartbeat's switch; a change closes an open eye and flips the button (odin-eye.js maintenanceChanged).
+  maintenanceFlag: on => { if (on === odinEyeMaintFlag) return; odinEyeMaintFlag = on; odinDamageView?.maintenanceChanged?.(); },
   diagnostics: () => odinSightLink?.diagnostics() ?? null,
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
@@ -5235,9 +5242,10 @@ globalThis.roOdinEye?.mount({
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
   // odin-smooth B: the open asked for is still on its way to a first frame (stage or lane loading, no base yet, map loading): the eye holds its shatter.
   sceneWait: () => odinSightWanted && odinRblLoad !== null && (odinSightLink === null || odinRblStage?.waiting() === true),
-  // map-stuck 12/06: the wait screen has stood at 0% for 20 s (odin-eye.js stuckWatch): once, the intent goes off and on as the player's own close and
-  // open would (the lane and its session are built again, a lane never loaded is loaded), and it is recorded.
-  sceneStuck: () => { globalThis.playerWebObservability?.record('ODIN_SIGHT', 'map_wait_retry', 1, 'count', { link: odinSightLink !== null, loading: odinRblStage?.loading?.() === true }); odinSightIntent(false); odinSightIntent(true); },
+  // push-sweep V4 (12/15 ruling, user R3): no button and nothing sent on its own. The wait screen says what the sight link is really doing
+  // (odin-sight-link status: 連線中 / 重新連線中（第 N 次）); retries used up or the server-wide switch on -> 維護中 (odin-eye.js maintenance).
+  sceneStatus: () => (odinSightWanted ? (odinSightLink?.status() ?? '連線中') : null),
+  maintenance: () => odinEyeMaintFlag || odinSightLink?.broken() === true,
   playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
   soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,
   selfId: () => gameEntryBootstrap?.character?.accountId,
@@ -5536,6 +5544,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = seen('heartbeat', event);
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
+      globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1); // 12/15: the server-wide 奧丁之眼維護 switch rides the heartbeat
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
       }

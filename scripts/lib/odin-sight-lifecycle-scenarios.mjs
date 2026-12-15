@@ -10,6 +10,15 @@ const REFUSED_RATE = {status: 409, body: {code: 'ODIN_EYE_RATE_LIMITED', error: 
 export const LOST = {status: 500, body: {error: 'internal'}};
 export const GAVE_UP_TEXT = '奧丁之眼暫時打不開，請稍後再試';
 export const crowd = (from, count) => Array.from({length: count}, (_, i) => ({e: 'stop', id: from + i, x: 1, y: 1, at: 1}));
+export const maintenanceButton = s => s.evaluate(() => document.querySelector('#odinEyeToggle').classList.contains('is-maintenance'));
+export const hintText = s => s.evaluate(() => { const h = document.querySelector('.odin-eye-hint'); return h && !h.hidden ? h.textContent : null; });
+// 維護中 ends with the connection: a new stream's first push (odin-sight-link broken).
+export async function recoverStream(s) {
+  const streams = s.streams();
+  s.dropStream();
+  await s.until('reconnected', async () => { await s.page.clock.runFor(1000); return s.streams() > streams && s.viewerCount() >= 1; });
+  await s.settled();
+}
 export const stored = s => s.evaluate(() => localStorage.getItem('ghostIsland.odinEye.open'));
 export const traces = async (s, metric) => (await s.probe()).traces.filter(row => row[1] === metric).length;
 // Base + more items than the hold takes: opening finds a lossy hold and asks Native for a new base. The eye ends up open with no scene.
@@ -110,11 +119,68 @@ export const LIFECYCLE_SCENARIOS = [
     s.eye(false);
     await runFor(s, 10000);
     assert.equal(s.posts.length, 5, 'nothing more without a new request');
+    // User 12/15 R3: retries used up = 維護中. The button is dimmed, a press only says so (no request, no open), and it does not ask again by itself.
+    assert.equal((await s.diag()).broken, true);
+    assert.equal(await maintenanceButton(s), true);
+    for (let i = 0; i < 3; i++) { await s.click(); await runFor(s, 600); }
+    assert.equal(s.posts.length, 5, 'a press during 維護中 sends nothing');
+    assert.equal(await hintText(s), '奧丁之眼維護中');
+    assert.equal((await s.eyeState()).open, false);
+    // The connection comes back (a new stream's first push): the button is normal again and the next press really works.
+    await recoverStream(s);
+    assert.equal((await s.diag()).broken, false);
+    assert.equal(await maintenanceButton(s), false);
     await s.click();
     await runFor(s, 500);
     await s.waitPosts(6);
     assert.equal(s.posts[5].on, true);
     await sceneComes(s, s.posts[5]);
+  }},
+  {name: 'sight status: 連線中, then 重新連線中 (第 1 次) (第 2 次) as each try times out, then nothing (維護中), and no try is sent by anything but the link', deps: 'send:failure retry status', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    assert.equal((await s.diag()).status, '連線中');
+    await runFor(s, 5000); // The first try brought no base within 5 s.
+    assert.equal((await s.diag()).status, '重新連線中（第 1 次）');
+    await runFor(s, 1000);
+    await s.waitPosts(2);
+    assert.equal((await s.diag()).status, '重新連線中（第 1 次）', 'the retry in flight is still the first retry');
+    await runFor(s, 5000);
+    assert.equal((await s.diag()).status, '重新連線中（第 2 次）');
+    await runFor(s, 1000);
+    await s.waitPosts(3);
+    await runFor(s, 5000);
+    const gone = await s.diag();
+    assert.equal(gone.status, null, 'given up: no wait text, the button says 維護中');
+    assert.equal(gone.broken, true);
+    assert.deepEqual(s.posts.slice(0, 3).map(row => row.on), [true, true, true], 'three tries and no more');
+    await runFor(s, 10000);
+    assert.equal(s.posts.filter(row => row.on === true).length, 3, 'nothing asks again by itself');
+    // A base arriving at last (Native answered late) ends it: the picture is open and the status is gone.
+    s.receipt(s.posts[2]); s.eye(true); s.base(0);
+    await s.settled();
+    assert.equal((await s.diag()).broken, false, 'a base ends 維護中');
+  }},
+  {name: 'server-wide 維護 switch: the heartbeat closes every eye, a press only says so, and the switch off brings it back', deps: 'maintenance flag', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.openEye();
+    assert.equal((await s.eyeState()).open, true);
+    const before = s.posts.length;
+    s.raw('heartbeat', JSON.stringify({timestamp: Date.now(), eyeMaint: 1}));
+    await s.until('maintenance shown', () => maintenanceButton(s));
+    assert.equal((await s.eyeState()).open, false, 'the open eye closes');
+    assert.equal(await stored(s), '1', 'the remembered level stays: the switch is not the player close');
+    await s.click();
+    await runFor(s, 600);
+    assert.equal(await hintText(s), '奧丁之眼維護中');
+    assert.equal(s.posts.filter(row => row.on === true).length, 1, 'no new open request while the switch is on');
+    s.raw('heartbeat', JSON.stringify({timestamp: Date.now()}));
+    await s.until('maintenance gone', async () => !(await maintenanceButton(s)));
+    await s.click();
+    await runFor(s, 500);
+    await s.waitPosts(before + 2);
+    assert.equal(s.posts.at(-1).on, true, 'after the switch, a press opens again');
   }},
   {name: 'request failed with the session open: a refusal closes at once and says why, and asking again works', deps: 'send:failure session:open final', clock: true, async run(s) {
     await clockAhead(s);

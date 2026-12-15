@@ -92,6 +92,7 @@ test('every way of loosening a pin is caught', () => {
   const clone = () => JSON.parse(JSON.stringify(now));
   const cases = [
     ['until later', (n) => { n.gaps.known[0].until = '2099-12-31'; }, 'PIN_GAP_UNTIL_LATER'],
+    ['deferred gap past the J-D date', (n) => { n.gaps.known[0].until = '2027-02-01'; }, 'PIN_GAP_UNTIL_LATER'],
     ['owner removed', (n) => { n.gaps.known[0].owner = ''; }, 'PIN_GAP_OWNER'],
     ['gap deleted', (n) => { n.gaps.known.shift(); }, 'PIN_GAP_REMOVED'],
     ['gap moved to fixed without a real test', (n) => { n.gaps.fixed.push({ id: n.gaps.known.shift().id, test: 'no such test' }); }, 'PIN_GAP_FIXED_UNPROVEN'],
@@ -102,7 +103,7 @@ test('every way of loosening a pin is caught', () => {
     ['allow rate raised', (n) => { n.registry.runtime.allow[0].perSecond = 1; }, 'PIN_RUNTIME_ALLOW_WIDENED'],
     ['allow match widened', (n) => { n.registry.runtime.allow[0].match = { origin: 'server-timer' }; }, 'PIN_RUNTIME_ALLOW_WIDENED'],
     ['residual added', (n) => { n.registry.runtime.residual.push({ id: 'R-9', match: { endpoint: 'GET /api/state' }, until: '2026-11-01', owner: 'o', reason: 'r' }); }, 'PIN_RESIDUAL_ADDED'],
-    ['residual until later', (n) => { n.registry.runtime.residual[0].until = '2027-01-01'; }, 'PIN_RESIDUAL_WIDENED'],
+    ['residual until later', (n) => { n.registry.runtime.residual[0].until = '2027-02-01'; }, 'PIN_RESIDUAL_WIDENED'],
     ['leave event added', (n) => { n.registry.runtime.leaveEvents.push('visibilitychange'); }, 'PIN_LEAVE_EVENT_ADDED'],
     ['idle window shortened', (n) => { n.registry.runtime.idleSeconds = 30; }, 'PIN_IDLE_SHORTER'],
   ];
@@ -112,6 +113,11 @@ test('every way of loosening a pin is caught', () => {
   }
   const fixedOk = clone(); fixedOk.gaps.fixed.push({ id: fixedOk.gaps.known.shift().id, test: titles[0] });
   assert.deepEqual(comparePins(now, fixedOk, { testTitles: titles }), [], 'a gap moved to FIXED_GAPS with a real test title is fine');
+  // 12/15 中控裁：GAP-1～4 與 R-1 可延到 2027-01-31（併 J-D 收尾），別的規則不放寬
+  const deferred = clone(); for (const g of deferred.gaps.known) g.until = '2027-01-31'; deferred.registry.runtime.residual[0].until = '2027-01-31';
+  assert.deepEqual(comparePins(AT_INTRODUCTION, deferred, { testTitles: titles }), [], 'the five J-D items may move to 2027-01-31');
+  const stillTight = clone(); stillTight.registry.runtime.residual[0].match = { endpoint: 'GET /api/x' }; stillTight.registry.runtime.residual[0].until = '2027-01-31';
+  assert.ok(comparePins(AT_INTRODUCTION, stillTight, { testTitles: titles }).some((p) => p.startsWith('PIN_RESIDUAL_WIDENED')), 'a wider match is still caught');
   const tighter = clone(); tighter.gaps.known[0].until = '2026-11-01'; tighter.registry.runtime.exceptions.pop(); tighter.limits.untriagedMax -= 1;
   assert.deepEqual(comparePins(now, tighter, { testTitles: titles }), [], 'tightening is always allowed');
 });
