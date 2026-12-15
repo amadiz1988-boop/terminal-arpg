@@ -2543,6 +2543,24 @@ body.world-map-open {
   animation: bifrost-status-pulse 1.6s ease-in-out infinite;
 }
 .world-map-travel-cinematic-status.hidden { display: none; }
+/* The one Heimdall film skip (heimdall-media.mjs createFilmSkip): shared by the World Map travel film and the service-entry film; hidden until the server confirmed arrival and nothing is left to load. */
+.heimdall-skip {
+  position: absolute;
+  z-index: 3;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid #ecc97c;
+  border-radius: 22px;
+  background: rgb(0 0 0 / 55%);
+  color: #ecc97c;
+  font: inherit;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+.heimdall-skip[hidden] { display: none; }
 /* G8L-211 bridge-hold R4（使用者裁定，示意圖 shots-heimdall/E-3.5s-stern.png）：影片停在 3.5 秒等地圖時的讀取進度條——金色、底部 12%，
    上方一行「正在進入 <地圖>　NN%」（沿用過場狀態字，不閃）；app.js paintTravelHold 寫 data-hold 與 --travel-load。 */
 .world-map-travel-cinematic[data-hold] .world-map-travel-cinematic-status { bottom: calc(12% + 16px); animation: none; white-space: nowrap; }

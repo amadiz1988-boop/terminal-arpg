@@ -995,8 +995,6 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry-heimdall.mjs","key":"timeout::loadTimer = setTimeout(failed, timing.load);","flow":"F178"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry-heimdall.mjs","key":"timeout::loginTimer=setTimeout(()=>{loginTimer=null;if(stillVisible())void preload();},timing.login ?? 2500);","flow":"F178"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry-heimdall.mjs","key":"timeout::timer = setTimeout(failed, timing.playback);","flow":"F178"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry-heimdall.mjs","key":"alias::getAudio = () => ({muted:true, volume:0}), pickFilm = pickServiceFilm, schedule = setTimeout, unschedule = clearTimeout} = {}) {","flow":"UI"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry-heimdall.mjs","key":"timeout::slowTimer = schedule(normalSpeed, Math.max(0, (target - video.currentTime) / SERVICE_FILM_HURRY_RATE * 1000));","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"loop::}).catch(error => {if(isCurrent()){view.openingFailed=true;paint('ERROR',error.message);}});","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"loop::if(isCurrent())paint('ERROR',error.message);throw error;","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"timeout::request.timer=setTimeout(()=>{","flow":"F105"},

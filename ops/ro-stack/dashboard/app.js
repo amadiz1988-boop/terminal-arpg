@@ -7391,6 +7391,7 @@ async function ensureWorldMapTravelPresentation() {
     const accepted = acceptArrival(...args);
     // R5: Native's arrival comes 0.03-0.2 s after the confirm (R82 frames): releasing here cut the film at once, so the 3.5 s hold never came and the eye
     // showed 地圖準備中 instead (the user's report). A film that waits for the eye's map plays on; its end completes the arrival (finish: ARRIVED).
+    if (accepted) heimdallMedia?.arrived(); // the film's one skip (heimdall-media.mjs) may show once the destination is loaded
     if (accepted && !travelFilmHeld) {
       clearWorldMapTravelBlockTimer();
       if (worldMapTravelPresentation.isTransitionActive()) releaseWorldMapTravelBlock();
@@ -7406,9 +7407,9 @@ let heimdallMediaPromise;
 let heimdallMedia;
 let worldMapTravelFilmTarget = '';
 function ensureHeimdallMedia() {
-  return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia }) => {
+  return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia, filmSkipButton }) => {
     heimdallMedia = createHeimdallMedia({
-      video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'),
+      video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'), skipButton: filmSkipButton($('#worldMapTravelCinematic')),
       status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'),
       getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
         volume: audioPrefs.soundVolume / 100 * masterGain() }),
@@ -7456,6 +7457,8 @@ globalThis.roWorldTreeAhead = () => {
 // 回世界樹 keeps its travel overlay until Legacy has the World Tree and those looks (world-tree-return.mjs), as Legacy's loading screen stays until the map is
 // in (Renderer/MapRenderer.js:193-232): at most 15 s, none for a stage not loading it (mapState null: none, failed, Save-Data)
 // and none for a closed eye (nothing of it is on the screen; its load goes on behind).
+// 1 while Legacy still loads that map behind a film (what roWorldTreeReady and travelHold wait for too), else 0: the film's skip button waits for 0.
+globalThis.roMapLoadPending = mapId => (odinRblStage?.mapState?.(mapId) === 'loading' && odinSightWanted ? 1 : 0);
 globalThis.roWorldTreeReady = () => new Promise(resolve => { const end = Date.now() + 15000, check = () => (odinRblStage?.mapState?.('g8l_hub') === 'loading' && odinSightWanted && Date.now() < end ? setTimeout(check, 100) : resolve()); check(); });
 function travelHold(destination) {
   if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null; // R7: the World Tree's NPCs are decoded before the film goes

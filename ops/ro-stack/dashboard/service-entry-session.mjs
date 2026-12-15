@@ -74,7 +74,7 @@ export class ServiceEntrySession {
   emit(state, detail) { this.state = state; this.update(state, detail); }
   detach() { this.generation++; this.waitAbort.abort(); this.busy = false; this.openingIntent = null; }
   // owns(): the caller's World Tree lock token is still held; checked before every side-effect POST.
-  async enter(serviceKind, charId, play, {restore = false, retryOpening = false, controllerHint = null, owns = () => true, signal = null, hurry = () => {}} = {}) {
+  async enter(serviceKind, charId, play, {restore = false, retryOpening = false, controllerHint = null, owns = () => true, signal = null, arrived = () => {}} = {}) {
     if (this.busy || !SERVICE_KINDS.includes(serviceKind)) return false;
     this.busy = true;
     this.waitAbort.abort(); this.waitAbort = new AbortController();
@@ -296,7 +296,7 @@ export class ServiceEntrySession {
             // A new entry needs the validated same-Hub receipt to waive its film.
             // A settled view only reopens after the original receipt and the service readback match.
             if (!settled && command.receipt.entryMode !== 'SAME_MAP') startMedia();
-            if (media) hurry(); // server arrival is confirmed: the film only has to show its closing black (G8L-211 load-opt 5)
+            if (media) arrived(); // server arrival is confirmed: the film's skip may show once nothing is left to load (G8L-211 load-opt 5)
             await media; // the film plays in the TRANSITION state
             if (!current()) return false;
             if (!media) mediaResult = settled ? 'restored' : 'local';

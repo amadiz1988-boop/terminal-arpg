@@ -11,7 +11,7 @@ import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server.mjs';
-import {createServiceMedia, SERVICE_FILM_CLOSE_S, SERVICE_FILM_HURRY_RATE, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, SERVICE_HEIMDALL_MEDIA, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {createServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, SERVICE_HEIMDALL_MEDIA, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
 // G8L-86: service entry plays the Heim-Musk-dall films (random ending per transfer).
 const MUSK_FILMS = [...Object.values(HEIMDALL_ASSETS.videos), ...Object.values(HEIMDALL_ASSETS.wideVideos)].map(a => a.url);
 const SERVICE_FILM = HEIMDALL_ASSETS.videos.stern.url;
@@ -367,37 +367,33 @@ test('narrow A2 media uses one preload and waits for real ended; bounded stall f
   // Each finished transfer loads the next random ending once; a stalled play still fails bounded.
   assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.src));assert.notEqual(v.src,firstFilm);
 });
-// G8L-211 load-opt 5: once the server confirmed arrival the film runs fast (muted) up to its closing flash+black, which still plays at normal speed.
-const manualTimers=()=>{const list=[];return {list,schedule:(fn,ms)=>{list.push({fn,ms,live:true});return list.length-1;},unschedule:id=>{if(list[id])list[id].live=false;}};};
-test('hurry plays the rest of the film fast and muted until its last 1.2 s, then restores speed and sound; the next film is normal',async()=>{
-  const t=manualTimers(),v=new Video();v.duration=7.337;v.currentTime=0;v.playbackRate=1;v.muted=false;
-  const m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},getAudio:()=>({muted:false,volume:1}),schedule:t.schedule,unschedule:t.unschedule});
-  const p=m.play();await flush();assert.equal(v.playbackRate,1,'no hurry yet: normal speed');
-  v.currentTime=0.4;m.hurry();m.hurry();
-  assert.equal(v.playbackRate,SERVICE_FILM_HURRY_RATE);assert.equal(v.muted,true);assert.equal(t.list.length,1,'one slow-down timer, however often hurry is asked');
-  assert.ok(Math.abs(t.list[0].ms-(7.337-SERVICE_FILM_CLOSE_S-0.4)/SERVICE_FILM_HURRY_RATE*1000)<1e-6);
-  t.list[0].fn();assert.equal(v.playbackRate,1);assert.equal(v.muted,false,'sound restored for the closing');
-  v.ended=true;v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
-  const q=m.play();await flush();assert.equal(v.playbackRate,1,'hurry does not leak into the next film');v.dispatchEvent(new Event('error'));await q;m.dispose();
+// G8L-211 load-opt 5 R2 (使用者 12/15): the film plays out; its one skip shows only when the server confirmed arrival AND nothing is left to load.
+const skipFake=()=>Object.assign(new EventTarget(),{hidden:true});
+test('service film skip: hidden before arrival and while data is pending; shown when both hold; a press ends the film as ended; the next film starts clean',async()=>{
+  const button=skipFake();let pending=1;
+  const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},skipButton:button,pending:()=>pending});
+  const p=m.play();await flush();v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,true,'playing, server not confirmed');
+  m.arrived();assert.equal(button.hidden,true,'arrived but data pending');
+  pending=0;v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,false,'arrived and nothing pending');
+  button.dispatchEvent(new Event('click'));assert.equal(await p,'ended');assert.equal(button.hidden,true);assert.equal(v.hidden,true);
+  const q=m.play();await flush();v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,true,'arrival does not leak into the next film');
+  v.dispatchEvent(new Event('ended'));assert.equal(await q,'ended');m.dispose();
 });
-test('hurry asked before the film starts applies when it starts; stop restores speed; unknown duration or the closing part never speeds up',async()=>{
-  const t=manualTimers(),v=new Video();v.duration=7.337;v.currentTime=0;v.playbackRate=1;v.muted=false;
-  const m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},getAudio:()=>({muted:false,volume:1}),schedule:t.schedule,unschedule:t.unschedule});
-  m.hurry();assert.equal(v.playbackRate,1,'no film playing yet');
-  const p=m.play();await flush();assert.equal(v.playbackRate,SERVICE_FILM_HURRY_RATE);m.stop();assert.equal(await p,'cancelled');
-  assert.equal(v.playbackRate,1);assert.equal(v.muted,false);
-  const w=new Video();w.currentTime=0;w.playbackRate=1;const n=createServiceMedia(w,{timing:{readiness:2,load:5,playback:50},schedule:t.schedule,unschedule:t.unschedule});
-  const q=n.play();await flush();n.hurry();assert.equal(w.playbackRate,1,'unknown duration keeps the whole film');n.stop();await q;
-  const x=new Video();x.duration=7.337;x.currentTime=6.5;x.playbackRate=1;const o=createServiceMedia(x,{timing:{readiness:2,load:5,playback:50},schedule:t.schedule,unschedule:t.unschedule});
-  const r=o.play();await flush();x.currentTime=6.5;o.hurry();assert.equal(x.playbackRate,1,'already in the closing');o.stop();await r;
+test('service film skip: arrival confirmed before the film starts shows it when the film starts; a film nobody skips plays to its real end',async()=>{
+  const button=skipFake(),v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},skipButton:button});
+  m.arrived();assert.equal(button.hidden,true,'no film yet');
+  const p=m.play();await flush();assert.equal(button.hidden,false);
+  v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended','not pressed: plays out');assert.equal(button.hidden,true);
+  const w=new Video(),n=createServiceMedia(w,{timing:{readiness:2,load:5,playback:50}});
+  const q=n.play();await flush();n.arrived();w.dispatchEvent(new Event('ended'));assert.equal(await q,'ended','no skip wired: arrived() is harmless');
 });
-test('session asks the film to hurry once arrival is confirmed, only when a film is playing for a new teleporting entry',async()=>{
-  let hurries=0;const f=fixture();
-  assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended',{hurry:()=>{hurries++;}}),true);assert.equal(hurries,1);
+test('session tells the film the server confirmed arrival, only when a film plays for a new teleporting entry',async()=>{
+  let arrivals=0;const f=fixture();
+  assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended',{arrived:()=>{arrivals++;}}),true);assert.equal(arrivals,1);
   const sameMap={...receipt,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR'};
   const g=fixture({push:{command:{...command,receipt:sameMap},snapshot:{...snapshot,map:'g8l_hub'},controller:{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}}});
   const hub={...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}};
-  assert.equal(await g.session.enter('MERCHANT',7,async()=>'ended',{controllerHint:hub,hurry:()=>{hurries++;}}),true);assert.equal(hurries,1,'a local SAME_MAP entry plays no film, so nothing to hurry');
+  assert.equal(await g.session.enter('MERCHANT',7,async()=>'ended',{controllerHint:hub,arrived:()=>{arrivals++;}}),true);assert.equal(arrivals,1,'a local SAME_MAP entry plays no film, so no skip');
 });
 test('service film follows layout and never repeats the previous ending',()=>{
   for(const wide of [true,false])for(const previous of ['stern','wave','salute']){
