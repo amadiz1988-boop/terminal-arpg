@@ -172,7 +172,7 @@ const MUTANTS = [
   // --- The request lifecycle (MAJOR-1, MAJOR-2, MINOR-1): one judgement, one mutant.
   ['request: a timer outlives the request', LINK, `    if (requestTimer !== null) clearTimeout(requestTimer);\n`, ``, 'closed while the retry'],
   ['request: timer check inverted', LINK, `if (requestTimer !== null) clearTimeout(requestTimer);`, `if (requestTimer === null) clearTimeout(requestTimer);`, 'closed while the retry'],
-  ['request: the base does not end it', LINK, `  function baseArrived() {\n    setBroken(false);\n    clearRequest();\n`, `  function baseArrived() {\n    setBroken(false);\n`, 'the base stops'],
+  ['request: the base does not end it', LINK, `  function baseArrived() {\n    clearRequest();\n`, `  function baseArrived() {\n`, 'the base stops'],
   ['request: the base does not refill the tries', LINK, `    clearRequest();\n    attempts = 0;\n  }`, `    clearRequest();\n  }`, 'the base stops'],
   ['request: a base from the hold does not end it', LINK, `    if (base) baseArrived();\n`, ``, 'a base from the hold'],
   ['request: any base ends it, refused or not', LINK, `if (accepted && frame.k === 'base') baseArrived();`, `if (frame.k === 'base') baseArrived();`, 'a base the timeline'],
@@ -195,7 +195,6 @@ const MUTANTS = [
   ['maintenance: giving up is not broken', LINK, `    if (!final) setBroken(true);`, ``, 'sight status'],
   ['maintenance: the Native-close limit is not broken', LINK, `      notify(GAVE_UP_CODE);\n      setBroken(true);`, `      notify(GAVE_UP_CODE);`, 'Native closing again'],
   ['maintenance: a new stream does not end it', LINK, `if (broken && (afterStreamClose || (pushed && nativeEye))) setBroken(false);`, `if (broken && (pushed && nativeEye)) setBroken(false);`, 'request failed with the session open: lost three times'],
-  ['maintenance: a base does not end it', LINK, `  function baseArrived() {\n    setBroken(false);\n`, `  function baseArrived() {\n`, 'sight status'],
   ['status: the retry in flight is counted one too many', LINK, `const retries = retryGap ? attempts : attempts - 1;`, `const retries = attempts;`, 'sight status'],
   ['status: no wait text for the first try', LINK, `: '連線中';\n  }`, `: null;\n  }`, 'sight status'],
   ['maintenance flag: the heartbeat is not read', APP, `globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1);`, ``, 'server-wide'],

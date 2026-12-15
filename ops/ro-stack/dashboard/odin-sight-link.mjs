@@ -126,7 +126,6 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     requestTimer = null;
   }
   function baseArrived() {
-    setBroken(false);
     clearRequest();
     attempts = 0;
   }

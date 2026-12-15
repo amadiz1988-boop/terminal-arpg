@@ -168,7 +168,11 @@ export const INTENT_SCENARIOS = [
     await s.click();
     await runFor(s, 600);
     assert.equal(s.posts.length, 4, 'a press during 維護中 asks nothing');
-    await recoverStream(s);
+    // Back by Native's own eye being pushed on (no new stream, so the stream's reset of the count is not what the check below sees), then off again.
+    s.eye(true);
+    await s.until('maintenance over', async () => (await maintenanceButton(s)) === false);
+    s.eye(false);
+    await s.settled();
     await s.click();
     assert.equal(await s.isOpen(), false, 'Native closed: the click only asks');
     await runFor(s, 500);
