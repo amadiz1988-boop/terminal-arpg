@@ -784,6 +784,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-drone.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-drone-worker.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-tour-cities.mjs",
     "kind": "前端需要"
   },
@@ -849,6 +857,10 @@
   },
   {
     "path": "odin-rbl-bundle/granny-ro.wasm.esm.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-bundle/odin-drone-worker.js",
     "kind": "前端需要"
   },
   {

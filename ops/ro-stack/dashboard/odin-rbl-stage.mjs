@@ -763,7 +763,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and
     // afterwards Mouse.screen is the shell again, as it was. KEYS.SHIFT / CTRL false: a plain drag turns, never tilts or zooms (12/06 §7-1).
-    cameraLook(x, y) {
+    cameraLook(x, y) { if (immersive.look(x, y)) return; // G8L-211 空拍機：拖曳是它的偏航／俯仰（g211-drone-cam PLAN §5.1），不轉 Legacy 的鏡頭
       if (x === null) { Camera.rotate(false); if (lookHeld) { Mouse.screen = idleScreen; Mouse.intersect = lookHeld.intersect; lookHeld = null; } return; }
       lookHeld ??= { intersect: Mouse.intersect };
       immersive.hold(Renderer.tick); // the player's finger: the director lets go
@@ -782,17 +782,19 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 2nd package (12/06 user: full screen only, odin-explore.mjs zoom): two fingers spread by px (closer: negative) zoom Legacy's camera in by
     // Camera.setZoom (Camera.js:421-434: its bounds, altitude range x MIN_ZOOM .. MAX_ZOOM or MAX_ZOOM_INDOOR, and its save), at the rate of its
     // drag zoom (Camera.js:373: zoomStep / 10 per px). Legacy's phone pinch is Mobile.js:355-363. The save is taken back by cameraReset.
-    cameraZoom(px) {
+    cameraZoom(px) { if (immersive.zoom(px)) return; // G8L-211 空拍機：雙指是沿視線推拉（PLAN §5.1），不改 Legacy 的 zoom
       if (!Camera.target) return; // no map yet (setZoom ignores 0 / NaN itself: Camera.js:422)
       zoomHome ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom };
       immersive.hold(Renderer.tick);
       Camera.setZoom(-px / 10);
     },
     // 沉浸模式's switch (odin-fullscreen.mjs, full screen only). Off is a cut back to Legacy's own view, as a map entry puts it (Camera.init).
-    immersive(on) {
+    immersive(on) { const flew = immersive.flying() || immersive.landed(); // G8L-211 空拍機（odin-hunt-stage.mjs）結束時已把鏡頭還原成進入前的樣子（PLAN 驗收 16），不重設
       immersive.set(on, Renderer.tick);
+      if (flew) return;
       if (!on && Camera.target) Camera.init();
     },
+    drone: () => immersive.pad(), // 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, // the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），G3 擦痕上線前一律 false
     diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, glass: glass?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
