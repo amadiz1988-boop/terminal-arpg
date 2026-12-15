@@ -765,6 +765,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request('/api/auction/snapshot","flow":"F075"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request(`/api/ro/agents/:param/ownership/commands/:param`","flow":"F076","note":"信件開窗／手動重新整理：pending（含 following／CHECKING）只查原 commandId 一次；後續仍等統推，不自動重送或輪詢"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request(path","flow":"F076","note":"既有共用 POST 包裝：Native 交易與 F072/F078 Web-own；結果仍走同一 command bus"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"refresh(filter","flow":"F075","note":"J-D3 S4 R2：玩家按「上架／交貨」而該格只從 live 推送得知（缺 itemIdentity）時，當下讀一次既有快照補識別再送；不自動、不重試"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"alias::characterLive = false, resync = () => {}, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {","flow":"F076","note":"J-D3 S4：終態帶值後等角色 live 推送（一次性期限 30 秒，不讀 API/DB、不重排程）；期限到只顯示結果未定並觸發一次 Q1 重新進場"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"timeout::if (ms !== null) timer = setTimer(() => done(null), ms);","flow":"F076","note":"J-D3 S4：終態帶值後等角色 live 推送（一次性期限 30 秒，不讀 API/DB、不重排程）；期限到只顯示結果未定並觸發一次 Q1 重新進場"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-shell.mjs","key":"/api/auction/mail/summary","flow":"F071"},

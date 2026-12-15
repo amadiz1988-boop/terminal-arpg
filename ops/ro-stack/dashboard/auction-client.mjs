@@ -88,6 +88,8 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
   // G8L-211 J-D3 S4: Native after-values. live = the pushed character side; valuesApplied keeps one application per commandId.
   let live = null;
   const liveWaiters = new Set(), valuesApplied = new Set();
+  // A list whose order/paging the values cannot place (a new row, a row leaving a full or later page) is read once when shown.
+  const stale = new Set();
   function acceptLive(state) {
     const zeny = state?.character?.zeny ?? state?.derived?.zeny, revision = state?.automationNative?.revision, gen = state?.inventoryGeneration;
     live = {...live, ...(zeny !== undefined ? {zeny} : {}), ...(revision !== undefined && revision !== null ? {revision} : {}),
@@ -193,6 +195,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     if (life !== generation || !owner() || signal?.aborted) return null;
     if (sections && raw && (value.charId !== raw.charId || value.accountId !== raw.accountId)) return null;
     if (serial === latestRead) {
+      if (!sections) stale.clear();
       raw = sections ? {...(raw ?? {consistent: false, market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []}),
         accountId: value.accountId, charId: value.charId, mail: value.mail, attachments: value.attachments, mailSummary: value.mailSummary,
         items: {...raw?.items, ...value.items}, fetchedAt: value.fetchedAt} : value;
@@ -239,7 +242,12 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
       const values = ['CONFIRMED', 'REJECTED'].includes(outcome) ? parseAuctionValues(command.values, p.action) : null;
       if (values && !valuesApplied.has(command.commandId)) {
         valuesApplied.add(command.commandId); if (valuesApplied.size > 256) valuesApplied.delete(valuesApplied.values().next().value);
+        const before = {market: raw.market?.length, orders: raw.orders?.length}, paged = Number(raw.offset) > 0;
         if (applyAuctionValues(raw, values)) latestRead += 1; // an opening read begun before these values must not overwrite them
+        const shrank = field => raw[field]?.length < before[field] && (paged || before[field] >= 100);
+        if (p.action === 'service_auction_list' || shrank('market')) stale.add('market');
+        if (p.action === 'service_auction_order_create' || shrank('orders') || (filter?.orders?.mine && values.gen !== undefined)) stale.add('orders');
+        if (paged && values.mails?.length) stale.add('mail');
       }
       let state = outcome === 'UNCERTAIN' ? 'UNCERTAIN' : outcome === 'REJECTED' ? 'REJECTED' : !values ? auctionCompletion(command, receipt, raw)
         : !characterLive || auctionValuesComplete(command, values, live) ? 'CONFIRMED' : 'AWAITING_READBACK';
@@ -273,7 +281,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
           onDeadline: () => { update(result); stall(); }});
         if (!current()) return null;
         if (done) result = project(row);
-      }
+      } else if (row && row !== command && ['AWAITING_READBACK', 'AWAITING_RECORD_READBACK'].includes(result.state)) stall(); // Q1: a pushed terminal without its values
       if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage.removeItem(pendingKey);
       if (!META_CELLS[p.action] || result.state !== 'CONFIRMED') update(result);
     } catch (error) {
@@ -333,7 +341,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
   }
   return {
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
-    get following() { return !!active && !active.signal.aborted; },
+    get following() { return !!active && !active.signal.aborted; }, get stale() { return new Set(stale); },
     acceptPush, acceptLive, detach, setUpdate(callback) { update = callback; },
     acceptMailEvent(detail) {
       if (detail?.snapshot) return acceptPush(detail.snapshot);
@@ -370,6 +378,13 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     },
     async command(action, fields) {
       if ((busy && !busy.signal.aborted) || pending()) throw new Error('AUCTION_COMMAND_PENDING');
+      if (fields && 'itemIdentity' in fields && !fields.itemIdentity) {
+        // A bag slot known only from the live push has no identity (the push has no uniqueId): the player's press reads the snapshot once.
+        await refresh(filter);
+        const slot = raw?.inventory?.find(v => v.inventoryIndex === fields.inventoryIndex && Number(v.itemId) === Number(fields.itemId));
+        fields = {...fields, itemIdentity: slot?.itemIdentity ?? null, ...(slot ? {inventoryGeneration: slot.inventoryGeneration} : {})};
+        if (!fields.itemIdentity) throw new Error('AUCTION_READ_MODEL_STALE');
+      }
       if (!raw?.consistent) throw new Error('AUCTION_READ_MODEL_STALE');
       if (raw.map !== 'g8l_hub') throw new Error('AUCTION_WORLD_TREE_REQUIRED');
       const body = { ...fields, action, commandId: uuid(), expectedRevision: raw.revision };

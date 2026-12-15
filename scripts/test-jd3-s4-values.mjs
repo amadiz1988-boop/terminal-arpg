@@ -4,8 +4,9 @@
 // Real auction client + real command bus (state-delta.js) + real command-result-push; fake timers; no Native/DB/runtime.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import '../ops/ro-stack/dashboard/command-wait.mjs';
-import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {createAuctionClient, auctionProjection} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {parseAuctionValues, applyAuctionValues} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import {createCommandResultPush, buildCommandView, buildCommandFrame} from '../ops/ro-stack/command-result-push.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
@@ -70,18 +71,21 @@ function rig({characterLive = true} = {}) {
   loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus = ctx.StateDelta.createCommandBus({setTimer, clearTimer});
   globalThis.StateDelta = {commands: bus};
-  const calls = [], updates = []; let resyncs = 0, view = snapshot(), postReply = null;
+  const calls = [], updates = []; let resyncs = 0, view = snapshot(), postReply = null, commandReply = null;
   const client = createAuctionClient({storage: storage(), uuid: () => uuidOf(next++), characterLive, setTimer, clearTimer,
     update: value => updates.push(structuredClone(value)), resync: () => { resyncs += 1; },
     fetcher: async (url, options) => {
-      calls.push({url, method: options?.method ?? 'GET'});
+      calls.push({url, method: options?.method ?? 'GET', body: options?.body});
       if (options?.method === 'POST') return {ok: true, status: 202, json: async () => ({command: postReply ?? {commandId: JSON.parse(options.body).commandId, charId: 7, action: JSON.parse(options.body).action, status: 'QUEUED', reasonCode: null}})};
+      if (url.includes('/ownership/commands/')) return {ok: true, status: 200, json: async () => ({command: structuredClone(commandReply)})};
       return {ok: true, status: 200, json: async () => structuredClone(view)};
     }});
   const fire = ms => { for (const [id, t] of [...timers]) if (t.ms === ms) { timers.delete(id); t.fn(); } };
   const terminal = (c, commandId, extra = {}) => ({commandId, charId: 7, action: c.action, status: 'CONFIRMED', reasonCode: null,
     resultingRevision: 11, receipt: receiptOf(c, commandId), values: structuredClone(c.values), ...extra});
   return {bus, client, calls, updates, fire, terminal, resyncs: () => resyncs, reply: value => { postReply = value; },
+    serve: value => { view = value; }, serveCommand: value => { commandReply = value; },
+    posts: () => calls.filter(c => c.method === 'POST'),
     reads: () => calls.filter(c => c.method === 'GET').map(c => c.url),
     async send(c) { const result = client.command(c.action, structuredClone(c.fields)); await flush(); return {result, commandId: client.pending.commandId}; }};
 }
@@ -129,6 +133,150 @@ test('cancel_mail_refund_completes_without_record_readback', async () => {
   h.bus.deliver({command: {...h.terminal(c, commandId), values: undefined, recordReadback: true}});
   assert.equal((await result).state, 'AWAITING_RECORD_READBACK');
   assert.equal(h.client.pending.commandId, commandId); assert.equal(h.reads().length, 1);
+});
+
+// ---- R2 (12/16 中控): what the player sees stays as on main; only faster. ----
+const listing = ACTIONS.find(a => a.action === 'service_auction_list'), claim = ACTIONS.find(a => a.action === 'service_mail_claim');
+const sold = ACTIONS.find(a => a.action === 'service_auction_buy'), cancelListing = ACTIONS.find(a => a.action === 'auction_cancel');
+const orderCreate = ACTIONS.find(a => a.action === 'service_auction_order_create');
+async function complete(h, c, values = c.values, live = cancel(c.action) ? null : liveOf(values.zeny, values.gen)) {
+  if (live) h.client.acceptLive(live);
+  const {result, commandId} = await h.send({...c, values});
+  h.bus.deliver({command: {...h.terminal(c, commandId), values: structuredClone(values)}}); await flush();
+  return Promise.race([result, flush().then(() => ({state: 'NOT_SETTLED'}))]); // a hang is a failure, never a timeout
+}
+
+test('pushed_slot_without_identity_lists_after_one_read_on_the_press', async () => {
+  const h = rig();
+  await h.client.refresh();
+  assert.equal((await complete(h, claim)).state, 'CONFIRMED');
+  const pushed = h.client.raw.inventory.find(v => v.inventoryIndex === 3);
+  assert.equal(pushed.itemIdentity, null, 'the claimed item is known only from the live push');
+  const identity909 = {itemId: 909, uniqueId: '77'};
+  h.serve({...snapshot(), revision: 11, zeny: 1000, inventoryGeneration: 6, slots: 2, inventory: [...snapshot().inventory,
+    {inventoryIndex: 3, inventoryGeneration: 7, itemId: 909, amount: 1, itemIdentity: identity909}]});
+  const reads = h.reads().length;
+  const sending = h.client.command('service_auction_list', {itemId: 909, quantity: 1, inventoryIndex: 3, inventoryGeneration: 6,
+    itemIdentity: pushed.itemIdentity, unitPrice: 100, expectedFee: 10}).catch(error => ({state: error.message}));
+  await flush();
+  assert.equal(h.reads().length, reads + 1, 'the press reads the existing snapshot once');
+  assert.equal(h.posts().length, 2, 'then the same press goes on to list (claim POST + list POST)');
+  const body = JSON.parse(h.posts().at(-1).body);
+  assert.deepEqual([body.action, body.itemIdentity, body.inventoryGeneration], ['service_auction_list', identity909, 7], 'listed with the read identity and generation');
+  h.bus.deliver({command: {...h.terminal(listing, body.commandId)}}); await flush();
+  h.client.acceptLive(liveOf(990, 6));
+  assert.equal((await sending).state, 'CONFIRMED');
+  // a press whose slot the read no longer holds (another item there now) stops with the existing message, nothing sent
+  h.serve({...snapshot(), inventory: [{inventoryIndex: 3, inventoryGeneration: 7, itemId: 501, amount: 1, itemIdentity: identity}]});
+  await assert.rejects(h.client.command('service_auction_list', {itemId: 909, quantity: 1, inventoryIndex: 3, inventoryGeneration: 6,
+    itemIdentity: null, unitPrice: 100, expectedFee: 10}), /AUCTION_READ_MODEL_STALE/);
+  assert.equal(h.posts().length, 2);
+  // the sell grid no longer blocks such a slot with a new text
+  assert.doesNotMatch(readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/app.js', import.meta.url), 'utf8'), /請重新整理後再上架/);
+});
+
+test('own_new_listing_and_order_reach_their_market_list_once_shown', async () => {
+  const h = rig();
+  await h.client.refresh();
+  assert.equal((await complete(h, listing)).state, 'CONFIRMED');
+  assert.equal(h.reads().length, 1, 'no read at completion');
+  assert.ok(h.client.raw.myListings.some(r => r.id === '20'), 'my listings show it at once');
+  assert.deepEqual([...(h.client.stale ?? [])], ['market'], 'the market page cannot place it: read when shown');
+  h.serve({...snapshot(), market: [{id: '20', version: '2', state: 'ACTIVE', itemId: 501, amount: 1, unitPrice: 100}, ...snapshot().market]});
+  await h.client.refresh();
+  assert.ok(h.client.raw.market.some(r => r.id === '20'), 'shown with the same filter/sort/page as the server read');
+  assert.deepEqual([...(h.client.stale ?? [])], [], 'one read clears it');
+  const o = rig(); await o.client.refresh();
+  assert.equal((await complete(o, orderCreate)).state, 'CONFIRMED');
+  assert.deepEqual([...(o.client.stale ?? [])], ['orders']);
+});
+
+test('cancel_and_sale_leave_both_lists_and_the_card_counts', async () => {
+  const withCards = () => ({...snapshot(), market: [{id: '9', version: '3', state: 'ACTIVE', itemId: 501, amount: 1, unitPrice: 100, itemJson: '{"cards":[4001,4001,4002,0]}'}],
+    myListings: [{id: '9', version: '3', state: 'ACTIVE', own: true, itemId: 501, itemJson: '{"cards":[4001,4001,4002,0]}'}],
+    marketCards: [{itemId: 501, cardId: 4001, count: 2}, {itemId: 501, cardId: 4002, count: 1}, {itemId: 502, cardId: 4001, count: 1}]});
+  for (const c of [cancelListing, sold]) {
+    const h = rig(); h.serve(withCards()); await h.client.refresh();
+    assert.equal((await complete(h, c)).state, 'CONFIRMED');
+    assert.equal(h.client.raw.market.length, 0, `${c.action}: gone from the market list`);
+    assert.notEqual(h.client.raw.myListings[0].state, 'ACTIVE', `${c.action}: my listing shows its closed state as the read does`);
+    assert.deepEqual(h.client.raw.marketCards, [{itemId: 501, cardId: 4001, count: 1}, {itemId: 502, cardId: 4001, count: 1}], 'one listing, one count');
+    assert.deepEqual([...(h.client.stale ?? [])], [], 'nothing left to read');
+    assert.equal(h.reads().length, 1);
+  }
+  // a row leaving a full page lets the next row in on the server page: read when shown
+  const full = rig(); full.serve({...snapshot(), market: Array.from({length: 100}, (_, n) => ({id: String(n + 9), version: '3', state: 'ACTIVE', itemId: 501, amount: 1, unitPrice: 100}))});
+  await full.client.refresh();
+  await complete(full, sold);
+  assert.deepEqual([...(full.client.stale ?? [])], ['market']);
+  // a later page: rows shift across pages and a new mail belongs to page one
+  const later = rig(); later.serve({...snapshot(), offset: 100}); await later.client.refresh();
+  await complete(later, sold);
+  assert.deepEqual([...(later.client.stale ?? [])].sort((a, b) => a.localeCompare(b)), ['mail', 'market']);
+  // the 只看我能交貨 order filter depends on the bag: a bag change reads it when shown
+  const mine = rig(); await mine.client.refresh({orders: {mine: true}});
+  await complete(mine, claim);
+  assert.deepEqual([...(mine.client.stale ?? [])], ['orders']);
+  const all = rig(); await all.client.refresh({orders: {}});
+  await complete(all, claim);
+  assert.deepEqual([...(all.client.stale ?? [])], []);
+});
+
+test('lists_keep_the_read_page_size', async () => {
+  const many = n => Array.from({length: n}, (_, k) => k);
+  const h = rig();
+  h.serve({...snapshot(), myListings: many(100).map(k => ({id: String(1000 - k), version: '2', state: 'SOLD', own: true})),
+    myOrders: many(100).map(k => ({id: String(1000 - k), version: '2', state: 'FILLED', own: true})),
+    mail: many(100).map(k => ({id: String(1000 - k), sender_kind: 'SYSTEM', title: '@auction.x', body: '{}', read: 1, createdAt: 1, protected: false})),
+    attachments: [{id: '5', mailId: '901', kind: 'ZENY', itemId: 0, amount: 0, zeny: 1, state: 'CLAIMED', version: '3'}]});
+  await h.client.refresh();
+  await complete(h, listing);
+  assert.equal(h.client.raw.myListings.length, 100); assert.equal(h.client.raw.myListings[0].id, '20');
+  const o = rig(); o.serve(h.client.raw); await o.client.refresh();
+  await complete(o, orderCreate);
+  assert.equal(o.client.raw.myOrders.length, 100); assert.equal(o.client.raw.myOrders[0].id, '40');
+  const m = rig(); m.serve({...h.client.raw, market: [{id: '9', version: '3', state: 'ACTIVE', itemId: 501, amount: 1, unitPrice: 100}]}); await m.client.refresh();
+  await complete(m, sold);
+  assert.equal(m.client.raw.mail.length, 100, 'the newest page of mail');
+  assert.equal(m.client.raw.mail[0].id, '30'); assert.ok(!m.client.raw.mail.some(x => x.id === '901'));
+  assert.ok(!m.client.raw.attachments.some(a => a.mailId === '901'), 'a mail off the page takes its attachments');
+  assert.ok(m.client.raw.attachments.some(a => a.mailId === '30'));
+});
+
+test('mail_claim_wallet_shows_the_live_push', async () => {
+  const h = rig();
+  await h.client.refresh();
+  const zenyClaim = {...claim, values: {...claim.values, zeny: 1070}};
+  h.client.acceptLive(liveOf(1000, 5)); // the push before the claim: the old wallet
+  const {result, commandId} = await h.send(zenyClaim);
+  h.bus.deliver({command: {...h.terminal(zenyClaim, commandId)}}); await flush();
+  h.client.acceptLive(liveOf(1070, 6));
+  assert.equal((await result).state, 'CONFIRMED');
+  assert.equal(auctionProjection(h.client.raw).zeny, 1070, 'the wallet on screen is the pushed one, never the old value');
+  assert.equal(h.reads().length, 1);
+});
+
+test('close_without_values_resyncs_once_and_the_players_read_settles_it', async () => {
+  const h = rig();
+  await h.client.refresh();
+  const {result, commandId} = await h.send(cancelListing);
+  const bare = {...h.terminal(cancelListing, commandId), values: undefined};
+  h.bus.deliver({command: bare}); await flush();
+  assert.equal((await result).state, 'AWAITING_RECORD_READBACK', 'the existing checking text');
+  assert.equal(h.resyncs(), 1, 'Q1: one full re-sync for a terminal without its values');
+  assert.equal(h.reads().length, 1, 'no automatic GET');
+  // a read that does not show this listing closed (another one is) keeps the checking text, and asks no second re-sync
+  h.serveCommand(bare);
+  h.serve({...snapshot(), myListings: [{id: '8', version: '4', state: 'CANCELLED', own: true}, {id: '9', version: '3', state: 'ACTIVE', own: true}]});
+  await h.client.refresh();
+  assert.equal((await h.client.reconcile()).state, 'AWAITING_RECORD_READBACK');
+  assert.equal(h.client.pending.commandId, commandId);
+  // the player's 重新整理: the read shows the closed listing, the saved command is read once and closes.
+  h.serve({...snapshot(), market: [], myListings: [{id: '9', version: '4', state: 'CANCELLED', own: true}]});
+  await h.client.refresh();
+  assert.equal((await h.client.reconcile()).state, 'CONFIRMED');
+  assert.equal(h.client.pending, null, 'the next trade is not blocked');
+  assert.equal(h.resyncs(), 1);
 });
 
 test('receipt_first_fields_first_old_epoch_owner_and_duplicate', async () => {
@@ -250,6 +398,7 @@ test('truncated_receipt_never_fakes_values_complete', async () => {
     assert.equal((await result).state, 'AWAITING_READBACK');
     assert.equal(h.client.pending.commandId, commandId); assert.equal(h.client.raw.market.length, 1);
     h.fire(30_000); await flush(); assert.equal(h.reads().length, 1, 'no automatic GET');
+    assert.equal(h.resyncs(), 1, 'Q1 once for the missing values');
   }
   // values without the character side: one existing full re-entry at the deadline (Q1), then the old text; never CONFIRMED.
   {

@@ -49,6 +49,14 @@ function liveFilterChanged() {
   if (key === liveFilterKey) return; liveFilterKey = key; S.liveOffset = 0;
   clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);
 }
+// J-D3 S4: a list the trade's values could not place (client.stale) is read once when the player shows it.
+let staleReading = false;
+function readIfStale(section) {
+  if (!LIVE || staleReading || !LIVE.client.stale.has(section)) return;
+  staleReading = true;
+  LIVE.client.refresh(liveFilter()).then(value => { if (value && LIVE.isCurrent?.() !== false) { liveApply(); render(); } }, () => {})
+    .finally(() => { staleReading = false; });
+}
 function liveApply() { const data = LIVE.project(); FX.items = data.items; FX.me = data.me; FX.guildLeader = data.guildLeader; Object.assign(S, data); }
 if (LIVE) window.addEventListener('auction:native-update', () => {if (LIVE.isCurrent?.() === false) return; liveApply(); render();});
 if (LIVE) LIVE.applyMetadata = result => {
@@ -341,6 +349,7 @@ function renderWatch(p, head) {
 }
 function renderMarket(p) {
   const f = S.filter, view = S.mview || 'all';
+  if (view === 'all') readIfStale('market');
   const head = '<nav class="seg small" role="tablist" id="mview"><button role="tab" data-v="all" aria-selected="' + (view === 'all') + '">全部商品</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.watchCounts?.market ?? (S.watch || []).length) + '/' + WATCH_MAX + '</button></nav>';
   const bindView = () => p.querySelectorAll('#mview button').forEach((b) => (b.onclick = () => { S.mview = b.dataset.v; save(); renderMarket(p); }));
   if (view === 'watch') { renderWatch(p, head); bindView(); bindMarketRows(p); return; }
@@ -417,7 +426,6 @@ function sellBlock(inv) {
   if (it.restricted) return '無法交易';
   if (inv.equipped) return '裝備中';
   if (inv.bound) return '已綁定';
-  if (LIVE && !inv.itemIdentity) return '請重新整理後再上架'; // a slot known only from the live push (J-D3 S4)
   return '';
 }
 function renderSell(p) {
@@ -485,6 +493,7 @@ function toggleOWatch(o) {
 }
 function renderOrders(p) {
   const view = S.orderView || 'market';
+  if (view === 'market') readIfStale('orders');
   p.innerHTML = '<nav class="seg small" role="tablist" id="oview"><button role="tab" data-v="market" aria-selected="' + (view === 'market') + '">收購市場</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.watchCounts?.orders ?? (S.owatch || []).length) + '/' + OWATCH_MAX + '</button><button role="tab" data-v="mine" aria-selected="' + (view === 'mine') + '">我的收購</button></nav>' +
     (view === 'mine' ? '<div class="actions"><button class="pill primary" id="newOrder" type="button">刊登收購</button></div><div class="list">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, 'mine')).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
       : view === 'watch' ? orderWatchHtml()
@@ -647,6 +656,7 @@ function mailBadge() {
   if (LIVE && parent !== window) parent.postMessage({ type: 'auction:mail-summary', count: n, unread: u }, location.origin);
 }
 function renderMail(p) {
+  readIfStale('mail');
   const n = LIVE ? LIVE.client.raw.mailSummary[0].count : S.mails.length, list = S.mails.slice().sort((a, b) => b.at - a.at);
   p.innerHTML = (n >= MAIL_CAP ? '<div class="banner alert">信箱已滿（' + n + ' / 100）。新郵件仍會寄達，最舊的未加星號信件會被自動刪除；有附件未領的信不會刪除。</div>' : n >= MAIL_WARN ? '<div class="banner">信箱 ' + n + ' / 100。超過 100 封後，最舊的未加星號信件會被自動刪除。</div>' : '') +
     (() => { const atts = pendingAtts(), adm = claimAdmission(atts); return '<div class="card claim-all"><span class="hint">' + bagLine() + '</span><button class="pill primary" id="claimAll" type="button"' + (atts.length && adm.ok ? '' : ' disabled') + '>全部領取' + (atts.length ? '（' + atts.length + '）' : '') + '</button>' + (atts.length && !adm.ok ? '<p class="err">' + esc(adm.reason) + '，請先整理背包，或逐封領取。</p>' : '') + '</div>'; })() +

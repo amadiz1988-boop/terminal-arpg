@@ -73,8 +73,12 @@ export function auctionCompletion(command, receipt, snapshot) {
       command.charId !== receipt.charId) return 'PENDING';
   if (receipt.outcome === 'UNCERTAIN') return 'UNCERTAIN';
   if (receipt.outcome === 'REJECTED') return 'REJECTED';
-  // A cancellation receipt without its values (rt:1 / older Native) stays in checking: no record readback (J-D3 S4).
-  if (receipt.schema === 'g8l-auction-close-v1') return 'AWAITING_RECORD_READBACK';
+  // A cancellation receipt without its values (Native store_auction.cpp:29–33 cache full / a pre-values row): no record readback;
+  // a snapshot the player read that shows the closed record settles it (J-D3 S4 R2), else it stays in checking.
+  if (receipt.schema === 'g8l-auction-close-v1') {
+    const rows = receipt.action === 'auction_cancel' ? snapshot?.myListings : snapshot?.myOrders;
+    return Array.isArray(rows) && rows.some((row) => String(row.id) === String(receipt.targetId) && row.state === 'CANCELLED') ? 'CONFIRMED' : 'AWAITING_RECORD_READBACK';
+  }
   if (command.status !== 'CONFIRMED' || command.resultingRevision !== receipt.resultingRevision ||
       snapshot?.consistent !== true || snapshot.charId !== receipt.charId || snapshot.accountId !== receipt.accountId ||
       !integer(snapshot.revision, receipt.resultingRevision) ||
@@ -104,6 +108,17 @@ export function parseAuctionValues(values, action) {
   if ((values.zeny !== undefined && !integer(values.zeny)) || (values.gen !== undefined && !integer(values.gen))) return null;
   return values;
 }
+const PAGE_ROWS = 100; // = auction-read-model.mjs MAX_AUCTION_READ_ROWS: one read page per list
+// A listing leaving the market leaves the card filter's counts (the read's COUNT(DISTINCT listing_id) per item+card).
+function leaveCardCounts(raw, listing) {
+  if (!Array.isArray(raw.marketCards)) return;
+  let cards = [];
+  try { cards = JSON.parse(listing.itemJson ?? '{}').cards ?? []; } catch {}
+  for (const card of new Set((Array.isArray(cards) ? cards : []).map(Number).filter((c) => c > 0))) {
+    raw.marketCards = raw.marketCards.flatMap((r) => Number(r.itemId) === Number(listing.itemId) && Number(r.cardId) === card
+      ? (r.count > 1 ? [{ ...r, count: r.count - 1 }] : []) : [r]);
+  }
+}
 // Apply each row by its own key/version (a stale or repeated row never overwrites a newer one). Returns true when something changed.
 export function applyAuctionValues(raw, values) {
   if (!object(raw) || !object(values)) return false;
@@ -124,21 +139,28 @@ export function applyAuctionValues(raw, values) {
   };
   const active = (row) => row.state === 'ACTIVE';
   for (const row of values.listings ?? []) {
+    const prior = ['market', 'myListings', 'watchListings'].map((field) => raw[field]?.find?.((r) => String(r.id) === row.id)).find(Boolean);
+    if (prior && active(prior) && !active(row) && newer(prior, row)) leaveCardCounts(raw, prior);
     merge('market', row, active); merge('watchListings', row);
     if (!merge('myListings', row) && row.itemId !== undefined && Array.isArray(raw.myListings)) {
-      raw.myListings = [{ ...row, own: true }, ...raw.myListings]; changed = true;
+      raw.myListings = [{ ...row, own: true }, ...raw.myListings].slice(0, PAGE_ROWS); changed = true;
     }
   }
   for (const row of values.orders ?? []) {
     merge('orders', row, active); merge('watchOrders', row);
     if (!merge('myOrders', row) && row.itemId !== undefined && Array.isArray(raw.myOrders)) {
-      raw.myOrders = [{ ...row, own: true }, ...raw.myOrders]; changed = true;
+      raw.myOrders = [{ ...row, own: true }, ...raw.myOrders].slice(0, PAGE_ROWS); changed = true;
     }
   }
   const summary = { ...(raw.mailSummary?.[0] ?? {}) };
   const bump = (key, by) => { if (Number.isSafeInteger(summary[key])) summary[key] = Math.max(0, summary[key] + by); };
   for (const mail of values.mails ?? []) if (Array.isArray(raw.mail) && !raw.mail.some((m) => String(m.id) === mail.id)) {
     raw.mail = [mail, ...raw.mail]; bump('count', 1); if (!mail.read) bump('unread', 1); changed = true;
+    if (raw.mail.length > PAGE_ROWS) { // the read page holds the newest PAGE_ROWS mails and only their attachments
+      const gone = new Set(raw.mail.slice(PAGE_ROWS).map((m) => String(m.id)));
+      raw.mail = raw.mail.slice(0, PAGE_ROWS);
+      if (Array.isArray(raw.attachments)) raw.attachments = raw.attachments.filter((a) => !gone.has(String(a.mailId)));
+    }
   }
   for (const att of values.attachments ?? []) {
     if (!Array.isArray(raw.attachments)) continue;
