@@ -2460,6 +2460,8 @@ async function preloadCharacterShowcase() {
   if (!characterShowcase.manifest) await loadCharacterShowcase({ preload: false });
   const c = characterShowcase.character;
   if (!characterShowcase.manifest || !c) return;
+  const body = $('#paperdollBody');
+  if (body) window.RoPaperdollFit?.setFallbackBody?.(body, c, noviceFallbackAllowed(c), paperdollAsset);
   const signature = `${c.classId}|${c.sex}|${c.hair}|${JSON.stringify(c.look)}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
   const generation = ++characterShowcase.preloadGeneration;
   if (characterShowcase.loadedSignature === signature) {
@@ -6493,7 +6495,7 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   if (c.look) c = {...c, hair:c.look.hair, hairColor:c.look.hairColor, sex:c.look.sex === 0 ? 'F' : 'M'};
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  if (!window.RoAppearanceEnabled) window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
+  if (!window.RoAppearanceEnabled && !characterShowcase.manifest) window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
   characterShowcase.equipment = items;
   if (window.RoAppearanceEnabled) renderCharacterShowcase();
@@ -9700,6 +9702,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       .forEach((element) => element.classList.remove('active'));
     button.classList.add('active');
     $(`#${button.dataset.tab}`).classList.add('active');
+    if (button.dataset.tab === 'equipment') void preloadCharacterShowcase();
     const nextInterest = currentWebInterest();
     void reportWebPresence();
     restartCombatDelivery();
@@ -9732,14 +9735,20 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       void loadMapInfo().catch((error) => {
         $('#mapInfoSource').textContent = error.message;
       });
-    if (button.dataset.tab === 'equipment') void preloadCharacterShowcase();
-    if (button.dataset.tab === 'rankings' && (!rankingState.loaded || !characterShowcase.manifest)) {
-      const currentClassId = Number(
-        lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
-      );
-      if (rankingJobIds.includes(currentClassId))
-        $('#rankingJob').value = String(currentClassId);
-      void loadRanking();
+    if (button.dataset.tab === 'rankings') {
+      if (!rankingState.loaded) {
+        const currentClassId = Number(
+          lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
+        );
+        if (rankingJobIds.includes(currentClassId))
+          $('#rankingJob').value = String(currentClassId);
+        void loadRanking();
+      } else if (!characterShowcase.manifest) {
+        const scope = captureClassicAccountScope();
+        void loadCharacterShowcase({ preload: false }).then((manifest) => {
+          if (manifest && scope.isCurrent() && !rankingState.loading) renderRanking();
+        });
+      }
     }
   }),
 );
