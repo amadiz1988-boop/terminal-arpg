@@ -286,6 +286,10 @@ test('G8L-211 gfx day/night weather test has both scheduling and explicit regist
 test('G8L-211 gfx GPU rain test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   const file = 'scripts/test-g211-odin-gfx-rain.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
 test('G8L-211 gfx weather effects test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   const file = 'scripts/test-g211-odin-gfx-weather.mjs';
