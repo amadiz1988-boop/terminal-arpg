@@ -133,7 +133,7 @@
     const glow = root.roOdinEyeGlow?.create(makeCanvas, RF); // 盧恩／碎片發光小圖（odin-eye-glow.js）；沒載入就照原樣每幀畫陰影
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, hold: null, waitPct: -1, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 } };
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, hold: null, hint: null, hintTimer: null, waitPct: -1, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 } };
     let damageActive = false, damageIdentity = '';
     function resetDamageWindow() { damageActive = false; safe(options.clearDamage); }
     function syncDamageWindow() {
@@ -173,11 +173,28 @@
     // R1d（使用者 12/06）：可探索地圖（Native explore.mapExplorable）鎖全開，按鈕停用；進城就把記住的層級寫成全開
     let locked = false;
     const remember = (level) => writeStored(storage, level);
+    // 維護中（使用者 12/15 R3）：全服維護開關（心跳帶來）或視野連線重試用盡；兩者任一為真，眼不開、按鈕只提示。恢復時 maintenanceChanged 讓按鈕自己回正常。
+    const MAINT_TEXT = '奧丁之眼維護中', HINT_MS = 2500;
+    const maintenance = () => safe(options.maintenance) === true;
+    function showHint(text) {
+      if (!st.hint) { st.hint = doc.createElement('div'); st.hint.className = 'odin-eye-hint'; st.hint.setAttribute('role', 'status'); log.after?.(st.hint); }
+      st.hint.textContent = text; st.hint.hidden = false;
+      if (st.hintTimer !== null) root.clearTimeout?.(st.hintTimer);
+      st.hintTimer = root.setTimeout?.(() => { st.hintTimer = null; if (st.hint) st.hint.hidden = true; }, HINT_MS) ?? null;
+    }
+    function maintenanceChanged() {
+      if (st.destroyed) return;
+      if (maintenance() && (st.opened || st.wanted)) { const kept = readStored(storage); close(); remember(kept); } // 不是玩家關的：記住的層級留著，維護結束後玩家自己按開
+      paintButton(null);
+    }
     function paintButton(th) {
       const on = st.opened || st.wanted, lock = locked || busy();
       if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
-      button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null || st.hold !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
+      button.title = maintenance() ? MAINT_TEXT : !on ? '打開奧丁之眼' : st.full || st.closeAt !== null || st.hold !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
+      const maint = maintenance(); // 維護中：眼收著、按了只跳短提示（不 disabled，點擊還要收得到）
+      button.classList.toggle('is-maintenance', maint); button.setAttribute('aria-disabled', maint ? 'true' : 'false');
+      if (maint) button.title = MAINT_TEXT;
       button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
       if (th && th !== st.buttonTheme && button.style?.setProperty) { st.buttonTheme = th; // 換階才寫；變數只有按鈕用（odin-eye.css:34-44）：掛在按鈕，每幀不讓整個戰鬥窗（LOG 每列）重算樣式
         button.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
@@ -270,7 +287,7 @@
       const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null; // 原廠的 loading 圖（鋪滿、置中裁切）
       if (art) { const k = Math.max(W / art.naturalWidth, st.field.H / art.naturalHeight); ctx.drawImage(art, (W - art.naturalWidth * k) / 2, (st.field.H - art.naturalHeight * k) / 2, art.naturalWidth * k, art.naturalHeight * k); }
       ctx.font = '14px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText(stuck ? '結果確認中' : '地圖準備中', W - (st.waitPct >= 0 ? 56 : 16), 26);
+      ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText(safe(options.sceneStatus) || '地圖準備中', W - (st.waitPct >= 0 ? 56 : 16), 26);
       if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(W - 136, 40, 120, 3); ctx.fillStyle = '#fff'; ctx.fillRect(W - 136, 40, 1.2 * p, 3); }
       ctx.restore();
     }
@@ -279,7 +296,6 @@
     const HOLD_MAX_MS = 8000;
     function waitBar(pct) {
       if (pct === st.waitPct) return; st.waitPct = pct; // 只在數字變動時寫樣式
-      if (pct < 0) setStuck(false); // 不在等了（地圖出來、關眼）：確認中的字與重試鈕一起收
       button.classList.toggle('is-waiting', pct >= 0);
       if (pct >= 0) button.setAttribute('aria-busy', 'true'); else button.removeAttribute?.('aria-busy');
       button.style?.setProperty?.('--odin-eye-load', String(Math.max(4, pct) / 100));
@@ -287,34 +303,14 @@
     function holdShatter(t) {
       const waiting = st.opened && safe(options.sceneWait) === true;
       waitBar(waiting ? Math.round(Number(safe(() => options.legacyScene?.()?.loadPercent?.())) || 0) : -1);
-      stuckWatch(t, st.waitPct);
       if (st.hold === null) return;
       if (waiting && t - st.hold < HOLD_MAX_MS) { st.t0 = t; motionAt = t; return; }
       st.hold = null; postStart();
     }
-    // G8L-211 map-stuck（12/06）→ 統推掃尾 V4（中控 12/15 裁定）：等待畫面停在 0% 滿 STUCK_MS，頁面**不再自己關再開視野意圖**（那等於自動重送指令，鐵律 8）。
-    // 恢復只靠視野連線自己的退避重連（odin-sight-link.mjs：每個開啟意圖最多 3 次請求、間隔 1 s、5 s 沒底圖算失敗，共 17 s，用盡就關眼並說明）；
-    // 20 秒比它長，所以走到這裡＝連線那邊已經用盡或卡在地圖載入。此時洞裡改寫「結果確認中」並出現「重試」鈕，由玩家按（options.sceneRetry：
-    // 重接視野並回報，等於玩家自己關眼再開）；按下才重送，同一次等待沒有自動的第二次。分頁隱藏的時間不算（pause）。
+    // G8L-211 map-stuck（12/06）→ 統推掃尾 V4（中控 12/15 裁定、使用者 R3 改版）：頁面**不再自己關再開視野意圖**（那等於自動重送指令，鐵律 8），也不出任何按鈕。
+    // 等待畫面直接寫真實狀態（options.sceneStatus：視野連線自己的狀態，連線中／重新連線中（第 N 次）；沒有就是「地圖準備中」）。
+    // 視野連線退避重連用盡 → 連線那邊關眼（closeView）並進維護：按鈕變「維護中」、按了只跳短提示、不做事（options.maintenance，見 cycle／maintenanceChanged）。
     // 原廠對照：載入失敗是錯誤框停在 loading（MapRenderer.js:600-603），沒有自動重試；重連由連線層退避（NetworkManager.js 的 reconnect 屬使用者操作）。
-    const STUCK_MS = 20000;
-    let stuckAt = null, stuck = false, retry = null;
-    function setStuck(on) {
-      if (on === stuck) return; stuck = on;
-      if (on && !retry) {
-        retry = doc.createElement('button'); retry.type = 'button'; retry.className = 'odin-eye-retry ro-ui-primitive'; // ro-ui-primitive: opts out of the glass button skin (game-glass.css:147, hunt-settings.css:8 convention)
-        retry.textContent = '重試';
-        retry.setAttribute('aria-label', '重新連線奧丁之眼視野');
-        retry.addEventListener('click', () => { setStuck(false); stuckAt = null; safe(options.sceneRetry); });
-        log.after?.(retry);
-      }
-      if (retry) { retry.hidden = !on; if (on) retry.style.top = `${st.layout.top + 46}px`; }
-    }
-    function stuckWatch(t, pct) {
-      if (pct !== 0) { stuckAt = null; setStuck(false); return; }
-      stuckAt ??= t;
-      if (!stuck && t - stuckAt >= STUCK_MS) setStuck(true);
-    }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
     function drawUnder(t) {
@@ -499,7 +495,7 @@
     function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
     function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free (a sound already waiting still plays, :735). The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
     function pause() {
-      st.sightAt = null; st.hold = null; stuckAt = null; // 隱藏時不再等：回來直接是開好的樣子
+      st.sightAt = null; st.hold = null; // 隱藏時不再等：回來直接是開好的樣子
       resetDamageWindow();
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();
@@ -623,7 +619,7 @@
       win.classList.add('odin-eye-full'); showBattle(); schedule(); paintButton(null);
     }
     function open(animate = true) {
-      if (st.destroyed || st.opened) return; // closing → reverse (#566); destroyed stays shut (#567)
+      if (st.destroyed || st.opened || maintenance()) return; // 維護中不開、不送視野意圖 // closing → reverse (#566); destroyed stays shut (#567)
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
       remember(st.full ? 2 : 1); safe(() => options.onIntent?.(true));
       if (st.closeAt !== null) {
@@ -681,13 +677,13 @@
       finishClose(); fx?.destroy();
       button.removeEventListener?.('click', cycle);
       for (const k of ['pointerdown', 'mousedown']) bar?.removeEventListener?.(k, tapped, true);
-      for (const node of [st.under, st.over, st.fx, st.damage, retry]) node?.remove?.();
+      for (const node of [st.under, st.over, st.fx, st.damage, st.hint]) node?.remove?.();
       st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
       st.rbl?.remove?.(); st.rbl = null;
     }
     // 不播過場回到某層級：全開先標 st.full，start(false) 依它把時間軸與碎片算到全開終點
     function restore(level) {
-      if (st.destroyed || level === 0) return;
+      if (st.destroyed || level === 0 || maintenance()) return;
       if (st.closeAt !== null) finishClose();
       st.full = level === 2;
       open(false);
@@ -705,7 +701,7 @@
       paintButton(null);
     }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
-    function cycle() { if (locked) return; const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null && st.hold === null) full(); else toggle(); }
+    function cycle() { if (maintenance()) { showHint(MAINT_TEXT); return; } if (locked) return; const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null && st.hold === null) full(); else toggle(); }
     // 鎖住時 disabled 按鈕收不到 click（瀏覽器仍送 pointerdown 並冒泡；有的觸控模擬只把 mousedown 給父層）：在父層記下落在按鈕範圍的這一下
     function tapped(e) {
       if (!button.disabled) return; // 沒鎖：這一下交給 click → cycle 記
@@ -720,6 +716,7 @@
     else (options.idle ?? root.requestIdleCallback?.bind(root) ?? ((fn) => root.setTimeout?.(fn, 1500)))?.(() => { if (!st.destroyed && !st.opened && st.closeAt === null && laidOut() && st.layout.w > 40 && st.layout.h > 40) warm(st.layout); }); // 按下前先算網格；iOS Safari 沒有 requestIdleCallback
     const api = {
       toggle, cycle, full, open, close, destroy,
+      maintenanceChanged,
       closeKeepingIntent: () => { const kept = readStored(storage); close(); remember(kept); }, // Not the player's close: the stored level stays.
       lockFull, // R1d: the page passes Native's explore.mapExplorable
       isOpen: () => st.opened,

@@ -24,10 +24,13 @@ const encoder = new TextEncoder();
 
 // eye / selfLv (S16-B): the mounted eye controller (effect, stop, sound, fxEra) and the own base level of the state push.
 // mapCellsFetch (G8L-211 P1): the fetch the map-cells loader uses (odin-map-cells.mjs; the page's own fetch by default).
+// brokenChanged / gaveUp (統推掃尾 V4, user 12/15): the retries ran out (requestFailed, nativeClosed) -> broken, which the eye shows as 維護中 and the
+// page counts once; broken ends when a base arrives, Native's eye is seen on, or the next stream's first push (the connection is a new one).
 // rbl (G8L-211 07): the plan B packet feed of the session being built (odin-rbl-feed.mjs createRblFeed), or null; it is told of every event
 // the timeline applies, one call each (a base as (undefined, frame)), and closed with the session (odin-rbl-stage.mjs open: Legacy's map is left and freed).
 export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands, eye = () => null, selfLv = () => null,
-  mapCellsFetch, rbl = () => null }) {
+  mapCellsFetch, rbl = () => null, brokenChanged = () => {}, gaveUp = () => {} }) {
+  let broken = false, afterStreamClose = false, retryGap = false;
   let wanted = false, session = null, nativeEye = null, lossy = false, states = null, cells = null, feed = null;
   // A map whose cells did not load walks on all-walkable cells (odin-map-cells FALLBACK_TYPE): said here, in the eye's own diagnostics and trace.
   let cellsFallback = null;
@@ -118,13 +121,20 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
   }
 
   function clearRequest() {
-    request = null;
+    request = null; retryGap = false;
     if (requestTimer !== null) clearTimeout(requestTimer);
     requestTimer = null;
   }
   function baseArrived() {
+    setBroken(false);
     clearRequest();
     attempts = 0;
+  }
+  function setBroken(on) {
+    if (broken === on) return;
+    broken = on; afterStreamClose = false;
+    if (on) gaveUp();
+    brokenChanged(on);
   }
   function flushSend() {
     sendTimer = null;
@@ -163,8 +173,9 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       return;
     }
     if (!final && attempts < REQUEST_MAX_ATTEMPTS) {
+      retryGap = true;
       requestTimer = setTimeout(() => {
-        requestTimer = null;
+        requestTimer = null; retryGap = false;
         if (session === null) buildSession();
         requestSend(true);
       }, REQUEST_RETRY_GAP_MS);
@@ -174,6 +185,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     attempts = 0;
     closeLocally();
     notify(final ? code : GAVE_UP_CODE);
+    if (!final) setBroken(true); // after the close: the eye's own close (maintenanceChanged) must not send an off of its own
     if (nativeEye === true) requestSend(false);
   }
   // Native closed the eye, or the page stopped asking: the same local close. Only the player's own close clears the stored intent.
@@ -196,6 +208,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       mark('request_gave_up');
       closeLocally();
       notify(GAVE_UP_CODE);
+      setBroken(true);
       return;
     }
     reasks += 1;
@@ -213,6 +226,13 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     else if (request.on) request.answered = true;
     else clearRequest();
   }) ?? null;
+
+  // The wait screen's honest line (odin-eye.js sceneStatus): null when the link has nothing of its own to say (open, closed, or given up: 維護中).
+  function statusText() {
+    if (!wanted || broken || session?.isOpen() === true) return null;
+    const retries = retryGap ? attempts : attempts - 1; // the 1 s wait before a retry already counts as that retry
+    return retries >= 1 ? `重新連線中（第 ${retries} 次）` : '連線中';
+  }
 
   return {
     setWanted(on) {
@@ -235,6 +255,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     state(fields) {
       const pushed = Boolean(fields) && Object.hasOwn(fields, 'eye') && fields.eye !== null;
       if (pushed) nativeEye = fields.eye?.on === true;
+      if (broken && (afterStreamClose || (pushed && nativeEye))) setBroken(false); // a new stream's first push, or Native's eye on (opened elsewhere)
       if (!wanted) {
         // Closed and Native still on: this push is the chance to say so. flushSend drops it if the off is already out, so it is once per failure, not a poll.
         if (nativeEye === true && attempts < REQUEST_MAX_ATTEMPTS) requestSend(false);
@@ -273,6 +294,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       clearRequest();
       destroySession();
       sentOn = null; nativeEye = null; attempts = 0; reasks = 0; reaskWindowFrom = -Infinity;
+      afterStreamClose = broken;
     },
     // Called from the eye's existing rAF. S11 consumes no cue (combat-timeline schedules numbers and sound), but undrained cues would fill the queue.
     tick(t) {
@@ -291,13 +313,15 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       return whole(view);
     },
     accepting: () => session !== null,
+    broken: () => broken,
+    status: statusText,
     // web-perf-bisect r7: the stage left this session's map for a travel's destination (odin-rbl-stage prime) and the travel did not come (refused,
     // timed out): a new session, its base the map the hero is on, as after a Native close (nativeClosed).
     rebase() { if (!wanted || session === null) return; destroySession(); buildSession(); requestSend(true); },
     stateDiagnostics: () => states?.diagnostics() ?? null,
     isOpen: () => session?.isOpen() === true,
     diagnostics: () => ({ wanted, session: session !== null, held: held.length, heldBytes, heldItems, holding: holdTimer !== null,
-      sentOn, nativeEye, lossy, request: request === null ? null : { on: request.on, answered: request.answered }, attempts, reasks, ...counts, result: session?.diagnostics().result ?? null,
+      sentOn, nativeEye, lossy, broken, status: statusText(), request: request === null ? null : { on: request.on, answered: request.answered }, attempts, reasks, ...counts, result: session?.diagnostics().result ?? null,
       mapCells: cells?.state() ?? null, mapCellsFallback: cellsFallback }),
     destroy() {
       unsubscribe?.();

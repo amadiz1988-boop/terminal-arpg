@@ -3,9 +3,11 @@ import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: /api/state SSE broker + three-label #status writer.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { StateSseBroker, stateHash } from '../ops/ro-stack/state-sse.mjs';
+import { StateSseBroker, StateSseRollout, stateHash } from '../ops/ro-stack/state-sse.mjs';
 
 function managedBroker(t, options) {
   const broker = new StateSseBroker(options);
@@ -216,6 +218,39 @@ test('M2: a healthy Native mirror keeps heartbeats without a periodic read', {ti
   const count = response.writes.filter((w) => w.includes('event: heartbeat')).length;
   await sleep(150);
   assert.ok(response.writes.filter((w) => w.includes('event: heartbeat')).length > count, 'Native transport stays healthy');
+  broker.close([...broker.viewers][0]);
+});
+
+test('G8L-211 維護 switch: heartbeats carry eyeMaint only while state-sse-rollout.json odinEyeMaintenance is true', {timeout: 120000}, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sse-maint-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const configPath = join(dir, 'state-sse-rollout.json');
+  const rollout = new StateSseRollout({ configPath, cacheMs: 0 });
+  assert.notEqual((await rollout.settings()).odinEyeMaintenance, true, 'no file: off');
+  writeFileSync(configPath, JSON.stringify({ odinEyeMaintenance: true }));
+  assert.equal((await rollout.settings()).odinEyeMaintenance, true);
+  writeFileSync(configPath, JSON.stringify({ odinEyeMaintenance: 'yes' }));
+  assert.notEqual((await rollout.settings()).odinEyeMaintenance, true, 'only the boolean true turns it on');
+  writeFileSync(configPath, '{broken');
+  assert.notEqual((await rollout.settings()).odinEyeMaintenance, true, 'a broken file never turns maintenance on (the stream is off)');
+  const beats = (response) => response.writes.filter((w) => w.includes('event: heartbeat'));
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
+    minimumLoadIntervalMs: 0, refreshMs: 40, heartbeatMs: 30, changeCheckMs: 10, maximumFailures: 1000, checkChanges: changing(),
+    loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }),
+  });
+  const response = sub(broker);
+  await sleep(100);
+  assert.ok(beats(response).length > 0 && beats(response).every((w) => !w.includes('eyeMaint')), 'off: the frame is unchanged');
+  broker.applySettings({ enabled: true, delta: true, odinEyeMaintenance: true });
+  const from = response.writes.length;
+  await sleep(100);
+  const on = response.writes.slice(from).filter((w) => w.includes('event: heartbeat'));
+  assert.ok(on.length > 0 && on.every((w) => w.includes('"eyeMaint":1')), 'on: every heartbeat says so');
+  broker.applySettings({ enabled: true, delta: true });
+  const back = response.writes.length;
+  await sleep(100);
+  const off = response.writes.slice(back).filter((w) => w.includes('event: heartbeat'));
+  assert.ok(off.length > 0 && off.every((w) => !w.includes('eyeMaint')), 'switch off: gone again');
   broker.close([...broker.viewers][0]);
 });
 

@@ -241,20 +241,19 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 #game .log-titlebar > .log-ping[data-level='warn'] { color: #f2d36b; }
 #game .log-titlebar > .log-ping[data-level='bad'] { color: #ff7b72; }
 
-/* 統推掃尾 V4：等待畫面停在 0% 太久，洞裡寫「結果確認中」，右上角出現玩家手動的「重試」鈕（odin-eye.js setStuck）。 */
-#game .combat-window > button.odin-eye-retry {
+/* 統推掃尾 V4（使用者 R3）：奧丁之眼維護中——按鈕變淡（不 disabled，點擊要收得到），按下在眼的位置跳一行短提示（odin-eye.js showHint）。 */
+#game .log-titlebar .odin-eye-toggle.is-maintenance { opacity: 0.45; filter: grayscale(0.7); }
+#game .combat-window > .odin-eye-hint {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   right: 12px;
-  min-width: 56px;
-  min-height: 44px;
-  padding: 0 14px;
+  top: 52px;
+  padding: 8px 14px;
   border: 1px solid rgba(223, 240, 255, 0.55);
   border-radius: 8px;
-  background: rgba(21, 19, 30, 0.88) !important;
-  color: #eaf6ff !important;
+  background: rgba(21, 19, 30, 0.92);
+  color: #eaf6ff;
   font: 14px "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  touch-action: manipulation;
-  cursor: pointer;
+  pointer-events: none;
 }
-#game .combat-window > button.odin-eye-retry[hidden] { display: none; }
+#game .combat-window > .odin-eye-hint[hidden] { display: none; }

@@ -19,8 +19,9 @@ export function stateHash(value) {
 }
 
 // A named event (not a comment) so EventSource can see it and judge staleness.
-export const heartbeatFrame = (timestamp, mirror = null) =>
-  encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
+// eyeMaint: 1 only while the server-wide 奧丁之眼維護 switch is on (state-sse-rollout.json odinEyeMaintenance); absent otherwise, so the frame is unchanged.
+export const heartbeatFrame = (timestamp, mirror = null, eyeMaint = false) =>
+  encodeSseEvent({ event: 'heartbeat', data: { timestamp, ...(mirror ? { epoch: mirror.epoch, seq: mirror.seq } : {}), ...(eyeMaint ? { eyeMaint: 1 } : {}) } });
 
 // Same field order as readStateSseFingerprints in dashboard.mjs; null when the mirror lacks a field.
 // The tail is current HP, SP, zeny, weight and (when emitted) the farm-session kills.

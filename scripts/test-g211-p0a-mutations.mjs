@@ -19,7 +19,7 @@ const MUTANTS = [
   ['m5 cap 16 KiB', SSE, `maximumViewerBufferBytes = 512 * 1024,`, `maximumViewerBufferBytes = 16 * 1024,`, [STORM]],
   ['m6 cap halved', SSE, `maximumViewerBufferBytes = 512 * 1024,`, `maximumViewerBufferBytes = 256 * 1024,`, [LIMIT]],
   ['m7 reconnect forwards the full twice', SSE, `        this.hotFull(viewer, event, viewer.wantFull ?? event.reason);`, `        this.hotFull(viewer, event, viewer.wantFull ?? event.reason); this.hotFull(viewer, event, 'again');`, [LIMIT]],
-  ['m8 drain does not flush a dirty viewer', SSE, `        if (!viewer.closed && viewer.dirty) void this.flush([viewer]);\n`, ``, [LIMIT]],
+  ['m8 drain does not flush a dirty viewer', SSE, `        if (viewer.dirty) void this.flush([viewer]);\n`, ``, [LIMIT]],
   ['m9 reset() forgets the backoff again', DELTA, `      reset() { clearTimer(timer); timer = null; paused = false; retryAt = 0;`, `      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0;`, [CONVERGE]],
   ['m10 no drop limit', DELTA, `++drops > maxDrops`, `++drops > Infinity`, [CONVERGE]],
   ['m11 stable judgement reversed', DELTA, `attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt);`, `attempt = now() - upAt < stableMs ? 0 : Math.max(1, attempt);`, [CONVERGE]],

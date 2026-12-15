@@ -223,7 +223,7 @@ export class StateSseBroker {
     if (events) {
       for (const event of events) this.write(viewer, this.deltaFrame(event, viewer));
       // Also acknowledge an empty replay so the client can restore hot authority immediately.
-      this.write(viewer, heartbeatFrame(this.clock(), position));
+      this.write(viewer, heartbeatFrame(this.clock(), position, this.settings.odinEyeMaintenance));
       this.metrics.replayed += events.length;
       viewer.dirty = false;
       viewer.lastLoadAt = this.clock();
@@ -359,6 +359,7 @@ export class StateSseBroker {
       enabled: settings?.enabled !== false && settings?.delta !== false,
       delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
+      odinEyeMaintenance: settings?.odinEyeMaintenance === true,
     };
     // Existing streams stop too. No load or alternative transport is started.
     if (!this.settings.enabled) for (const viewer of [...this.viewers]) this.close(viewer);
@@ -431,7 +432,7 @@ export class StateSseBroker {
           // A dead hub is transport fact (rA set_eof): only the live hub vouches, never a recent write.
           const vouched = this.relay.healthy === true;
           if (vouched && viewer.stalledAt === null) {
-            try { this.write(viewer, heartbeatFrame(now, position)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
+            try { this.write(viewer, heartbeatFrame(now, position, this.settings.odinEyeMaintenance)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
       }, this.heartbeatMs);
