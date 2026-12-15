@@ -726,8 +726,9 @@ const show = (el, on = true) => {
   if (el.id === 'game' && !on) globalThis.TopBar?.closeSheets();
   if (el.id === 'game' && on) {
     syncMinimapCanvas($('#minimap'));
-    void ensureHeimdallMedia().then(media =>
-      media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
+    // first-visit (b): the film is only needed when a trip starts; it is asked for once the page can be used (the opening preload's operable), not while the logo's files and the first eye are still loading.
+    void ensureHeimdallMedia().then(media => (globalThis.roOpeningPreload?.operable?.() ?? Promise.resolve()).then(() =>
+      media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden'))));
   }
 };
 async function readClassicAsset(url, options = {}) { return globalThis.CommandTracking.readClassicAsset(url, options); }
