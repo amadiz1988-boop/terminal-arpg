@@ -113,19 +113,40 @@ export function createBackdropSync({ video, backdrop, wide = heimdallWideLayout,
   };
 }
 
+// The one skip button of every Heimdall film (service entry: service-entry-heimdall.mjs; World Map travel: createHeimdallMedia below).
+// 使用者 12/15: the film plays out unless the player chooses to skip, and the button only exists once there is nothing left to wait for:
+// the server confirmed arrival (arrived) AND nothing this trip still has to load (pending() === 0). Before that there is no button at all.
+export const filmSkipReady = ({ arrived, pending }) => arrived === true && pending === 0;
+export const FILM_SKIP_LABEL = '跳過';
+// button: the element (hidden until ready). check() is called from the film's own timeupdate/frame ticks: no timer of its own.
+export function createFilmSkip({ button, pending = () => 0, onSkip }) {
+  let arrived = false;
+  button.hidden = true;
+  const check = () => { button.hidden = !filmSkipReady({ arrived, pending: pending() }); };
+  button.addEventListener('click', () => { if (!button.hidden) onSkip(); });
+  return { button, check, arrive() { arrived = true; check(); }, reset() { arrived = false; button.hidden = true; } };
+}
+export function filmSkipButton(parent) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'heimdall-skip'; button.textContent = FILM_SKIP_LABEL; button.hidden = true;
+  parent.append(button); return button;
+}
+
 // One retained video element and one retained preload promise per page.
 // No gameplay requests, map changes, arrival assumptions or legacy sound cues.
 export function createHeimdallMedia({ video, overlay, status, body = document.body,
   getAudio = () => ({ muted: false, volume: 1 }), createImage = () => new Image(),
   timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, random = Math.random,
-  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms,
+  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms, skipButton = null,
   frame = fn => requestAnimationFrame(fn), cancelFrame = id => cancelAnimationFrame(id), clock = () => performance.now() }) {
   let state = 'NOT_REQUESTED', promise, image, backdropImages = [], loadTimer, loginTimer;
   let generation = 0, accepted = false, stopPlayback, unlockPending = false;
-  let ending = null, played = false;
+  let ending = null, played = false, arrivedAsked = false, playing = false, endFilm = null, heldBy = null;
   const sync = backdropSync || (backdrop ? createBackdropSync({ video, backdrop }) : null);
   const emit = () => { overlay.dataset.mediaState = state; };
   emit();
+  const skip = skipButton ? createFilmSkip({ button: skipButton, pending: () => (heldBy && !heldBy.ready() ? 1 : 0), onSkip: () => endFilm?.() }) : null;
+  video.addEventListener('timeupdate', () => skip?.check());
   function preload(priority = 'low') {
     if (priority === 'high') video.setAttribute('fetchpriority', 'high');
     if (promise) return promise;
@@ -174,7 +195,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     status.classList.remove('hidden');
   }
   function stop() {
-    accepted = false; generation++;
+    accepted = false; generation++; arrivedAsked = false; skip?.reset();
     stopPlayback?.(); stopPlayback = undefined;
     video.pause(); sync?.stop(); overlay.classList.add('hidden'); overlay.setAttribute('aria-hidden', 'true');
     status.classList.add('hidden'); body.classList.remove('heimdall-transfer-active');
@@ -197,7 +218,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     video.volume = Math.max(0, Math.min(1, audio.volume));
     video.currentTime = 0; video.classList.remove('hidden');
     overlay.dataset.presentation = 'playing';
-    played = true;
+    played = true; heldBy = hold; playing = true;
     sync?.start();
     return new Promise(resolve => {
       let timer, settled = false, watching = 0, heldAt = null;
@@ -205,6 +226,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
         if (settled) return;
         settled = true; clearTimeout(timer); if (watching) cancelFrame(watching);
         if (heldAt !== null) hold.paint(false);
+        playing = false; endFilm = null; heldBy = null; skip?.reset();
         video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
         stopPlayback = undefined;
         if (ticket === generation && result !== 'cancelled') showFallback(destination);
@@ -212,11 +234,12 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
       };
       const ended = () => finish('ended');
       const failed = () => { state = 'FAILED'; emit(); finish('fallback'); };
-      stopPlayback = () => finish('cancelled');
+      stopPlayback = () => finish('cancelled'); endFilm = () => finish('ended');
       video.addEventListener('ended', ended); video.addEventListener('error', failed);
       // Also bounds stalled playback and play promises that never settle; not counted while held.
       const run = () => { timer = setTimeout(failed, timing.playback); try { Promise.resolve(video.play()).catch(failed); } catch { failed(); } };
       const watch = () => {
+        skip?.check();
         if (hold.ready() || (heldAt !== null && clock() - heldAt >= timing.hold)) {
           if (heldAt !== null) { heldAt = null; hold.paint(false); run(); }
           return;
@@ -227,10 +250,13 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
       };
       run();
       if (hold) watching = frame(watch);
+      if (arrivedAsked) skip?.arrive(); // arrival came before the film started
     });
   }
   return {
     get state() { return state; }, preload, play, stop, showFallback,
+    // Server arrival confirmed (idempotent; asked before the film starts it applies when it starts; stop() forgets it).
+    arrived() { arrivedAsked = true; if (playing) skip?.arrive(); },
     scheduleLogin(connection, stillVisible = () => true) {
       if (loginTimer || promise || deferHeimdallPreload(connection)) return;
       loginTimer = setTimeout(() => {

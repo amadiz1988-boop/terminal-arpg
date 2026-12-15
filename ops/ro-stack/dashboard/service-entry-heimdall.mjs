@@ -1,6 +1,6 @@
 // Service entry plays the same Heim-Musk-dall film set as the Rainbow Bridge (heimdall-media.mjs):
 // one random ending per transfer, the 16:9 film on wide desktop layouts and the portrait film on phones.
-import {HEIMDALL_ASSETS as MUSK_ASSETS, pickHeimdallEnding, heimdallWideLayout} from './heimdall-media.mjs';
+import {HEIMDALL_ASSETS as MUSK_ASSETS, pickHeimdallEnding, heimdallWideLayout, createFilmSkip} from './heimdall-media.mjs';
 // Earlier A2 service media stays servable for cached pages; new playback never selects it.
 export const LEGACY_HEIMDALL_ASSETS = Object.freeze({
   art: {url:'/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp', sha256:'06cd03910777132dbd2591e9eb10b22d7c295c13c41a1ea202e97f7f52832fd0'},
@@ -16,8 +16,11 @@ export function pickServiceFilm(wide = heimdallWideLayout(), previous = null, ra
 }
 export const deferHeimdallPreload = connection => Boolean(connection?.saveData || ['slow-2g','2g','3g'].includes(connection?.effectiveType));
 export function createServiceMedia(video, {timing = {login:2500, readiness:800, load:12000, playback:12000},
-  getAudio = () => ({muted:true, volume:0}), pickFilm = pickServiceFilm} = {}) {
-  let promise, playbackPromise, state = 'NOT_REQUESTED', loadTimer, loginTimer, stopPlayback, generation = 0, accepted = false, unlockPending = false, lastEnding = null;
+  getAudio = () => ({muted:true, volume:0}), pickFilm = pickServiceFilm, skipButton = null, pending = () => 0} = {}) {
+  let promise, playbackPromise, state = 'NOT_REQUESTED', loadTimer, loginTimer, stopPlayback, generation = 0, accepted = false, unlockPending = false, lastEnding = null, arrivedAsked = false, playing = false;
+  // The shared skip (heimdall-media.mjs createFilmSkip): shown only when the server confirmed arrival and pending() (this trip's own loading) is 0.
+  const skip = skipButton ? createFilmSkip({button:skipButton, pending, onSkip:() => stopPlayback?.('ended')}) : null;
+  video.addEventListener('timeupdate', () => skip?.check());
   function preload() {
     clearTimeout(loginTimer);loginTimer=null;
     if (promise) return promise;
@@ -55,7 +58,7 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
         const finish = result => {
           if (settled) return; settled = true; clearTimeout(timer);
           video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
-          stopPlayback = null; video.pause(); video.hidden = true; resolve(result);
+          stopPlayback = null; playing = false; skip?.reset(); video.pause(); video.hidden = true; resolve(result);
         };
         const ended = () => {if(video.ended!==false)finish('ended');}, failed = () => finish('failed');
         stopPlayback = finish; video.addEventListener('ended', ended); video.addEventListener('error', failed);
@@ -67,10 +70,13 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
           try{Promise.resolve(video.play()).catch(failed);}catch{failed();}
         };
         try { Promise.resolve(video.play()).catch(mutedRetry); } catch { mutedRetry(); }
+        playing = true; if (arrivedAsked) skip?.arrive(); // arrival was confirmed before the film started
       });
   }
   return {
     preload, stop,
+    // Server arrival confirmed (idempotent; asked before the film starts it applies when it starts; the end of this film forgets it).
+    arrived() { arrivedAsked = true; if (playing) skip?.arrive(); },
     scheduleLogin(connection, stillVisible = () => true) {
       if(loginTimer || promise || deferHeimdallPreload(connection))return;
       loginTimer=setTimeout(()=>{loginTimer=null;if(stillVisible())void preload();},timing.login ?? 2500);
@@ -87,7 +93,7 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
     play() {
       if(playbackPromise)return playbackPromise;
       // After each finished transfer the next one loads a new random ending.
-      const current=playOnce().finally(()=>{if(playbackPromise===current){playbackPromise=null;accepted=false;
+      const current=playOnce().finally(()=>{if(playbackPromise===current){playbackPromise=null;accepted=false;arrivedAsked=false;
         if(state==='READY'){promise=null;state='NOT_REQUESTED';}}});
       playbackPromise=current;return current;
     },

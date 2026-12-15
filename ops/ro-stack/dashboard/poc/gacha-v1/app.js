@@ -154,7 +154,7 @@ function decoys(key, count) {
 
 // ---------- reveal: reel timing and endings reused from G8L-106 card-synthesis-reveal.mjs ----------
 const jitter = (v, a) => v + (Math.random() * 2 - 1) * a;
-const MIN_SPIN_MS = 2000, REEL_MS = 15000, MAX_LANES = 8, TEASE_FROM = 0.46, ENDING_WAIT_MS = 4000;
+const MIN_SPIN_MS = 2000, REEL_MS = 15000, MAX_LANES = 8, TEASE_FROM = 0.46, ENDING_WAIT_MS = 4000, RESULT_PAUSE_MS = 300; // RESULT_PAUSE_MS: after the landing rays end, was 900 (load-opt 5: card synthesis waits 1000, here nothing else is pending)
 const RUN = [[0, 14], [0.12, 10], [0.28, 6.5], [0.46, 3]];
 const ENDINGS = [
   () => [[0.62, jitter(1.2, 0.15)], [0.77, jitter(0.2, 0.05)], [0.88, jitter(-0.55, 0.12)], [0.95, -0.18], [1, 0]],
@@ -225,7 +225,7 @@ class GachaReveal {
       this.state = 'SETTLED'; this.status.textContent = '';
       // Let the landing rays and EFF33 finish (as card synthesis does); a blocked sound never holds the result.
       const endings = Promise.race([Promise.all(this.endings), new Promise((r) => this.timers.push(setTimeout(r, ENDING_WAIT_MS)))]);
-      endings.then(() => { if (this.state === 'SETTLED') this.timers.push(setTimeout(() => this.show(0), 900)); });
+      endings.then(() => { if (this.state === 'SETTLED') this.timers.push(setTimeout(() => this.show(0), RESULT_PAUSE_MS)); });
     }
   }
   skip() {
@@ -337,11 +337,14 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
 async function settleLive(command, {scope = captureLiveScope(), late = false} = {}) {
   if (!currentLiveScope(scope)) return '';
   // A late terminal row closes only from its validated Native receipt; an expired intent cannot read back or reveal.
-  if (!late && commandOutcome(command) === 'CONFIRMED' && !await refreshEntry(scope)) return '';
-  if (!currentLiveScope(scope)) return '';
-  if (client.closeUnknown(command)) { wallet(); return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED; }
   const draw = command?.receipt?.operation === 'GACHA_DRAW';
-  if (!client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: late})) return '原指令仍待收據與權威資料確認，可按「查詢原指令」';
+  // Load-opt 5: a draw is first checked against the snapshot the Native push already holds (same check, same source); the entry is read once only if that snapshot is older than the command or does not match.
+  let settledEarly = !late && draw && commandOutcome(command) === 'CONFIRMED' && Number.isSafeInteger(liveEntry?.native?.revision) && Number.isSafeInteger(command.resultingRevision) && liveEntry.native.revision >= command.resultingRevision &&
+    client.settle(command, liveEntry.accountId, liveEntry.native, {terminalOnly: false});
+  if (!settledEarly && !late && commandOutcome(command) === 'CONFIRMED' && !await refreshEntry(scope)) return '';
+  if (!currentLiveScope(scope)) return '';
+  if (!settledEarly && client.closeUnknown(command)) { wallet(); return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED; }
+  if (!settledEarly && !client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: late})) return '原指令仍待收據與權威資料確認，可按「查詢原指令」';
   if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt?.reason);
   if (!draw) return '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta;
   wallet();

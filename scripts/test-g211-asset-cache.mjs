@@ -15,7 +15,7 @@ import { runInNewContext } from 'node:vm';
 import { createHash, webcrypto } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createOpeningPreload } from '../ops/ro-stack/dashboard/opening-preload.mjs';
-import { clearAssetCache, cachedAsset, registerAssetCache, ASSET_CACHES } from '../ops/ro-stack/dashboard/asset-cache.mjs';
+import { clearAssetCache, cachedAsset, registerAssetCache, warmVersions, ASSET_CACHES } from '../ops/ro-stack/dashboard/asset-cache.mjs';
 
 const DASH = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => fs.readFileSync(path.join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
@@ -154,12 +154,13 @@ function fakeCaches() {
   };
   return { stores, open, delete: async name => stores.delete(name), match: async () => undefined };
 }
-function swWorld(net, source = SW) {
+function swWorld(net, source = SW, hold = null) {
   const handlers = {}, calls = [], caches = fakeCaches();
   const fetch = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url, ORIGIN);
     const range = typeof input === 'string' ? init.headers?.range : input.headers?.get?.('range');
     calls.push({ path: url.pathname + url.search, cache: init.cache, range: range ?? null });
+    if (hold) await hold(url);
     const answer = net(url, range);
     return answer instanceof Response ? answer : new Response(null, { status: 404 });
   };
@@ -176,7 +177,8 @@ function swWorld(net, source = SW) {
     await Promise.all(waits.splice(0)); await settle();
     return response;
   }
-  return { request, calls, caches, handlers };
+  async function message(data) { await handlers.message({ data, waitUntil: p => waits.push(p) }); await Promise.all(waits.splice(0)); await settle(); }
+  return { request, calls, caches, handlers, message };
 }
 // 一台假的伺服器：table = { key: 內容 }，版本＝內容的 sha 前 16；?v= 對才帶 x-asset-v。
 function fakeServer(contents, { untracked = new Set(), redirected = new Set() } = {}) {
@@ -294,6 +296,52 @@ async function swRules(source = SW) {
   assert.equal(music.caches.stores.get('g8-assets-1').has('/ro/client/bgm/track.mp3'), true, 'audio stored whole in the background');
 }
 
+// 讀取優化 ③（C）：頁面交來這次要載的路徑，SW 先併發取它們用得到的版本片（去重、有上限的併發），之後每個檔不再各自等一次片；壞輸入不報錯、不取。
+async function warmRules(source = SW) {
+  const names = Array.from({ length: 40 }, (_, i) => `/ro/client/rbl/data/sprite/f${i}.spr`);
+  const contents = Object.fromEntries(names.map(name => [name, name]));
+  contents['/ro/client/hashed/icon.0123456789abcdef.png'] = 'h';
+  for (const key of ['/api/session', '7', 'null']) contents[key] = 'x'; // these keys exist in the table: only the page's scope check keeps them out
+  let inflight = 0, peak = 0;
+  const hold = async url => { if (!url.pathname.startsWith('/ro/asset-versions/')) return; peak = Math.max(peak, ++inflight); await settle(); inflight--; };
+  const world = swWorld(fakeServer(contents), source, hold);
+  await world.request('/', { mode: 'navigate' });
+  const pieces = () => world.calls.filter(call => /^\/ro\/asset-versions\/[0-9a-f]{2}\./.test(call.path)).map(call => call.path);
+  const ids = new Set(await Promise.all(names.map(async name => createHash('sha256').update(name, 'utf8').digest('hex').slice(0, 2))));
+  world.calls.length = 0;
+  await world.message({ type: 'warm-versions', paths: [...names.map(name => name.toUpperCase().replace('/RO/CLIENT/RBL/DATA/SPRITE/', '/ro/client/rbl/data/SPRITE/')), ...names, '/api/session', '/ro/client/hashed/icon.0123456789abcdef.png', 7, null] });
+  assert.equal(pieces().length, ids.size, 'one request for each distinct shard the list needs, none for out-of-scope, hash-named or bad entries');
+  assert.equal(new Set(pieces()).size, ids.size, 'no shard twice');
+  assert.equal(peak > 1 && peak <= 4, true, `shards fetched side by side, at most 4 at once (peak ${peak})`);
+  assert.equal(world.calls.some(call => call.path.startsWith('/ro/client/')), false, 'warming downloads no asset');
+  // 之後用這些檔：不再取片，只下載檔本身。
+  world.calls.length = 0;
+  assert.equal(await (await world.request(names[3])).text(), names[3]);
+  assert.deepEqual(world.calls.map(call => call.path.split('?')[0]), [names[3]], 'the file asks no shard of its own');
+  // 一個請求同時來（暖身還在飛）：同一片共用，不重複取。
+  const twice = swWorld(fakeServer(contents), source, hold);
+  await twice.request('/', { mode: 'navigate' }); twice.calls.length = 0;
+  await Promise.all([twice.message({ type: 'warm-versions', paths: names }), twice.request(names[0]), twice.message({ type: 'warm-versions', paths: names })]);
+  assert.equal(twice.calls.filter(call => call.path.startsWith('/ro/asset-versions/')).length, ids.size, 'in-flight shards are shared');
+  // 只有不合格的項目、或不是這個訊息：一片都不取。
+  const idle = swWorld(fakeServer(contents), source, hold);
+  await idle.request('/', { mode: 'navigate' }); idle.calls.length = 0;
+  await idle.message({ type: 'warm-versions', paths: ['/api/session', '/ro/client/hashed/icon.0123456789abcdef.png', 7, null, '/ro/client/%E0%A4%A'] });
+  await idle.message({ type: 'other', paths: names });
+  assert.deepEqual(idle.calls, [], 'out-of-scope, hash-named, non-string, malformed entries and other messages ask for no shard');
+  // 不是這個訊息、沒有路徑、片取不到：不報錯，檔照舊自己處理。
+  for (const data of [undefined, { type: 'other', paths: names }, { type: 'warm-versions' }, { type: 'warm-versions', paths: 'x' }]) await world.message(data);
+  const broken = swWorld((url, range) => (url.pathname.startsWith('/ro/asset-versions/') && url.pathname !== '/ro/asset-versions.json' ? null : fakeServer(contents)(url, range)), source);
+  await broken.request('/', { mode: 'navigate' });
+  await broken.message({ type: 'warm-versions', paths: names });
+  assert.equal((await broken.request(names[1])).status, 200, 'shards unavailable: the file still comes as before');
+  // 根表沒有（離線第一次）：不取。
+  const dead = swWorld(() => { throw new TypeError('offline'); }, source);
+  await dead.message({ type: 'warm-versions', paths: names });
+  assert.equal(dead.calls.length > 0, true); // only the root was tried
+  assert.equal(dead.calls.every(call => call.path === '/ro/asset-versions.json'), true, 'no root: no shard asked');
+}
+
 // SW 與伺服器的 key 一致（同一張表才查得到）。
 async function keyParity(mod, source = SW) {
   const context = { self: { addEventListener() {}, location: { origin: ORIGIN } }, caches: fakeCaches(), crypto: webcrypto, TextEncoder, URL, decodeURIComponent, String };
@@ -316,6 +364,7 @@ test('service worker: same version from the store with no request, changed file 
   await swRules();
 });
 
+test('service worker: the page-listed files\' version shards are fetched side by side once (warm-versions)', { timeout: 60_000 }, async () => { await warmRules(); });
 test('service worker and server name a URL the same way', { timeout: 30_000 }, async () => {
   await keyParity(await import('../ops/ro-stack/dashboard/asset-versions.mjs'));
 });
@@ -368,6 +417,21 @@ async function preloadRules(createOpeningPreload) {
   for (let i = 0; i < 50 && !paged.progress().done; i++) await settle();
   delete globalThis.roAssetCached;
   assert.deepEqual([...new Set(viaPage)], ['/ro/client/npcs/c.jpg'], 'default asks asset-cache.mjs roAssetCached');
+  // 讀取優化 ③：沒在本機的檔的網址，在開始下載前交給 roAssetWarm（SW 先併發取版本片）；它壞了也不影響下載。
+  const told = [], order = [];
+  globalThis.roAssetWarm = urls => { told.push(urls); order.push('warm'); };
+  const warmed = createOpeningPreload({ fetch: async url => { order.push(`GET ${url}`); return new Response('abcd', { headers: { 'content-length': '4' } }); }, list, cached: async url => stored.has(url), now: () => true, loaded: () => Promise.resolve(), saveData: () => false });
+  warmed.map('prontera');
+  for (let i = 0; i < 50 && !warmed.progress().done; i++) await settle();
+  assert.deepEqual(told, [['/ro/client/npcs/c.jpg']], 'only files not in the store are announced, once');
+  assert.equal(order[0], 'warm', 'announced before the first download');
+  globalThis.roAssetWarm = () => { throw new Error('boom'); };
+  const hurt = [];
+  const sturdy = createOpeningPreload({ fetch: async url => { hurt.push(url); return new Response('abcd', { headers: { 'content-length': '4' } }); }, list, now: () => true, loaded: () => Promise.resolve(), saveData: () => false });
+  sturdy.map('prontera');
+  for (let i = 0; i < 50 && !sturdy.progress().done; i++) await settle();
+  delete globalThis.roAssetWarm;
+  assert.equal(new Set(hurt).size, 3, 'a failing warm does not stop the downloads');
 }
 
 test('page: the opening preload skips files already in the store (no GET, no HEAD); clear deletes both caches; persist is asked', { timeout: 30_000 }, async () => {
@@ -386,6 +450,13 @@ test('page: the opening preload skips files already in the store (no GET, no HEA
   await registerAssetCache(nav);
   assert.deepEqual(asked.toSorted(byText), ['/asset-sw.js', 'persist']);
   assert.equal(registerAssetCache({}), null, 'no service worker support: nothing');
+  const posted = [];
+  const ready = { serviceWorker: { ready: Promise.resolve({ active: { postMessage: data => posted.push(data) } }) } };
+  assert.equal(await warmVersions(['/ro/client/a.spr?x=1', 'https://h/ro/client/a.spr', '/ro/client/b.spr'], ready, 'https://h/'), true);
+  assert.deepEqual(posted, [{ type: 'warm-versions', paths: ['/ro/client/a.spr', '/ro/client/b.spr'] }], 'paths, no query, no duplicates');
+  assert.equal(await warmVersions([], ready), false, 'nothing to say: no message');
+  assert.equal(await warmVersions(['/x'], {}), false, 'no service worker: nothing');
+  assert.equal(await warmVersions(['/x'], { serviceWorker: { ready: Promise.reject(new Error('x')) } }), false, 'failure is quiet');
 });
 
 // ── 變異：每個判斷點刪掉或改條件，測試必須轉紅 ─────────────────────────
@@ -412,6 +483,13 @@ const SW_MUTANTS = [
   ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));', ''],
   ['rbl key case', ".replace(/[A-Z]/g, c => c.toLowerCase())", ''],
   ['redirect stored', '&& !response.redirected', ''],
+  ['warm message type', "data?.type === 'warm-versions' && Array.isArray(data.paths)", 'Array.isArray(data?.paths)'],
+  ['warm scope', "if (!SCOPE.test(pathname) || HASHED.test(pathname)) continue;", "if (HASHED.test(pathname)) continue;"],
+  ['warm hashed', "if (!SCOPE.test(pathname) || HASHED.test(pathname)) continue;", "if (!SCOPE.test(pathname)) continue;"],
+  ['warm no dedupe', 'const ids = new Set();\n  for (const pathname of paths', 'const ids = [];\n  for (const pathname of paths'],
+  ['warm serial', 'Array.from({ length: WARM_LANES }', 'Array.from({ length: 1 }'],
+  ['warm lanes unbounded', 'Array.from({ length: WARM_LANES }', 'Array.from({ length: 99 }'],
+  ['warm key null', 'if (key) ids.add(await shardOf(key));', 'ids.add(await shardOf(key));'],
 ];
 const SERVER_MUTANTS = [
   ['verify ignores value', 'return (await table()).lookup.get(shardOf(key))?.[key] === v;', 'return (await table()).lookup.get(shardOf(key))?.[key] !== undefined;'],
@@ -439,7 +517,7 @@ test('mutants: every decision in asset-sw.js and asset-versions.mjs is held by a
   for (const [name, from, to] of SW_MUTANTS) {
     const source = swap(SW, from, to);
     const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
-    try { await swRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
+    try { await swRules(source); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
   }
   for (const [name, from, to] of SERVER_MUTANTS) {
     let mod;
@@ -447,7 +525,7 @@ test('mutants: every decision in asset-sw.js and asset-versions.mjs is held by a
     try { await serverRules(mod); pinRules(mod); await keyParity(mod); survived.push(`server: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`server: ${name} (${error.message})`); }
   }
   const PRELOAD = read('opening-preload.mjs');
-  for (const [name, from, to] of [['preload skip dropped', 'items = unseen.filter((item, at) => !stored[at]);', 'items = unseen;'], ['preload default', 'cached = url => globalThis.roAssetCached?.(url) ?? false,', 'cached = () => false,']]) {
+  for (const [name, from, to] of [['preload skip dropped', 'items = unseen.filter((item, at) => !stored[at]);', 'items = unseen;'], ['preload default', 'cached = url => globalThis.roAssetCached?.(url) ?? false,', 'cached = () => false,'], ['preload warm dropped', 'try { void warm(items.map(item => item.url)); }', 'try { }'], ['preload warm all', 'warm(items.map(item => item.url))', 'warm(unseen.map(item => item.url))'], ['preload warm default', 'warm = urls => globalThis.roAssetWarm?.(urls),', 'warm = () => {},']]) {
     const { createOpeningPreload: mutated } = await import(`data:text/javascript;base64,${Buffer.from(swap(PRELOAD, from, to)).toString('base64')}`);
     try { await preloadRules(mutated); survived.push(`preload: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`preload: ${name} (${error.message})`); }
   }

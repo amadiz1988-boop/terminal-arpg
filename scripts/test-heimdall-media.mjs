@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHeimdallMedia, deferHeimdallPreload, HEIMDALL_ASSETS, HEIMDALL_ENDINGS, HEIMDALL_CLOSEUP,
-  pickHeimdallEnding, closeupMix, createBackdropSync, prefetchHeimdallFilms } from '../ops/ro-stack/dashboard/heimdall-media.mjs';
+  pickHeimdallEnding, closeupMix, createBackdropSync, prefetchHeimdallFilms, createFilmSkip, filmSkipReady } from '../ops/ro-stack/dashboard/heimdall-media.mjs';
 const videoUrls = Object.values(HEIMDALL_ASSETS.videos).map(v => v.url);
 const tick = ms => new Promise(r => setTimeout(r,ms));
 class Element extends EventTarget {
@@ -9,13 +9,13 @@ class Element extends EventTarget {
   classList = {add: c=>this.classes.add(c),remove:c=>this.classes.delete(c),contains:c=>this.classes.has(c)};
   setAttribute(k,v){this.attrs[k]=v;}
 }
-function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false,prefetch = ()=>{}}={}) {
+function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false,prefetch = ()=>{},skipButton,frame}={}) {
   const video = new Element(), overlay = new Element(), status = new Element(), body = new Element();
   let loads=0,plays=0;
   Object.assign(video,{readyState:ready?4:0,currentTime:0,paused:true,
     load(){loads++;}, pause(){this.paused=true;}, play(){plays++;this.paused=false;return reject?Promise.reject(Error('NotAllowedError')):hang?new Promise(()=>{}):Promise.resolve();}});
   const media=createHeimdallMedia({video,overlay,status,body,createImage:()=>({}),wide,
-    timing:{login:10,readiness:15,load:40,playback:50},prefetch,...(random?{random}:{})});
+    timing:{login:10,readiness:15,load:40,playback:50},prefetch,...(random?{random}:{}),...(skipButton?{skipButton}:{}),...(frame?{frame,cancelFrame:()=>{}}:{})});
   return {media,video,overlay,status,body,loads:()=>loads,plays:()=>plays};
 }
 test('one preload identity, priority escalation and repeated opens do not reload',async()=>{
@@ -112,4 +112,44 @@ test('unlock stays silent/hidden and does not rewind an accepted playing film',a
 test('dispose during readiness wait cannot reveal a stale overlay',async()=>{
   const f=fixture({ready:false});const p=f.media.play({mapId:'geffen'});f.media.dispose();
   assert.equal(await p,'cancelled');assert.equal(f.overlay.classList.contains('hidden'),true);await tick(45);
+});
+
+// G8L-211 load-opt 5 R2 (使用者 12/15): one skip button for every Heimdall film; shown only when arrival is confirmed AND nothing is left to load.
+const skipFake=()=>Object.assign(new EventTarget(),{hidden:true});
+test('film skip is ready only for arrived===true and pending===0 (every other input hides it)',()=>{
+  assert.equal(filmSkipReady({arrived:true,pending:0}),true);
+  for(const [arrived,pending] of [[false,0],[true,1],[false,1],[undefined,0],[true,undefined],[true,'0'],['true',0],[1,0],[null,0],[true,null],[true,-1],[true,NaN],[{},{}]])
+    assert.equal(filmSkipReady({arrived,pending}),false,JSON.stringify([arrived,pending]));
+  assert.equal(filmSkipReady({}),false);assert.equal(filmSkipReady({arrived:true,pending:0,toString:1}),true);
+});
+test('createFilmSkip: no button before arrival, none while data is pending, shown when both hold, click ends once, reset hides',()=>{
+  const button=skipFake();let pending=1,skips=0;
+  const skip=createFilmSkip({button,pending:()=>pending,onSkip:()=>{skips++;}});
+  assert.equal(button.hidden,true);skip.check();assert.equal(button.hidden,true,'not arrived');
+  button.dispatchEvent(new Event('click'));assert.equal(skips,0,'a hidden button cannot skip');
+  skip.arrive();assert.equal(button.hidden,true,'arrived but data pending');
+  pending=0;skip.check();assert.equal(button.hidden,false,'arrived and nothing pending');
+  button.dispatchEvent(new Event('click'));assert.equal(skips,1);
+  skip.reset();assert.equal(button.hidden,true);pending=0;skip.check();assert.equal(button.hidden,true,'reset forgets the arrival');
+});
+test('travel film: skip appears only after arrival, a press ends the film at once; arrival asked early applies at start; stop forgets it',async()=>{
+  const button=skipFake(),f=fixture({skipButton:button});
+  const p=f.media.play({name:'吉芬'});await tick(1);
+  f.video.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,true,'playing, not arrived');
+  f.media.arrived();assert.equal(button.hidden,false,'arrived, no pending load');
+  button.dispatchEvent(new Event('click'));assert.equal(await p,'ended');assert.equal(button.hidden,true);
+  f.media.stop();
+  f.media.arrived();assert.equal(button.hidden,true,'no film playing: nothing to show');
+  const q=f.media.play({name:'吉芬'});await tick(1);assert.equal(button.hidden,false,'arrival came before the film started');
+  f.media.stop();assert.equal(await q,'cancelled');assert.equal(button.hidden,true);
+  const r=f.media.play({name:'吉芬'});await tick(1);assert.equal(button.hidden,true,'stop() forgot the old arrival');f.media.stop();await r;f.media.dispose();
+});
+test('travel film held for the destination map: no skip until that map is loaded, then it shows on the next frame',async()=>{
+  const button=skipFake(),frames=[];let loaded=false;
+  const f=fixture({skipButton:button,frame:fn=>{frames.push(fn);return frames.length;}});
+  const p=f.media.play({name:'吉芬'},{ready:()=>loaded,paint(){}});await tick(1);
+  f.media.arrived();assert.equal(button.hidden,true,'arrived but the map is still loading');
+  frames.shift()();assert.equal(button.hidden,true);
+  loaded=true;frames.shift()?.();assert.equal(button.hidden,false,'map loaded');
+  button.dispatchEvent(new Event('click'));assert.equal(await p,'ended');f.media.dispose();
 });

@@ -367,6 +367,34 @@ test('narrow A2 media uses one preload and waits for real ended; bounded stall f
   // Each finished transfer loads the next random ending once; a stalled play still fails bounded.
   assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.src));assert.notEqual(v.src,firstFilm);
 });
+// G8L-211 load-opt 5 R2 (使用者 12/15): the film plays out; its one skip shows only when the server confirmed arrival AND nothing is left to load.
+const skipFake=()=>Object.assign(new EventTarget(),{hidden:true});
+test('service film skip: hidden before arrival and while data is pending; shown when both hold; a press ends the film as ended; the next film starts clean',async()=>{
+  const button=skipFake();let pending=1;
+  const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},skipButton:button,pending:()=>pending});
+  const p=m.play();await flush();v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,true,'playing, server not confirmed');
+  m.arrived();assert.equal(button.hidden,true,'arrived but data pending');
+  pending=0;v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,false,'arrived and nothing pending');
+  button.dispatchEvent(new Event('click'));assert.equal(await p,'ended');assert.equal(button.hidden,true);assert.equal(v.hidden,true);
+  const q=m.play();await flush();v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,true,'arrival does not leak into the next film');
+  v.dispatchEvent(new Event('ended'));assert.equal(await q,'ended');m.dispose();
+});
+test('service film skip: arrival confirmed before the film starts shows it when the film starts; a film nobody skips plays to its real end',async()=>{
+  const button=skipFake(),v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},skipButton:button});
+  m.arrived();assert.equal(button.hidden,true,'no film yet');
+  const p=m.play();await flush();assert.equal(button.hidden,false);
+  v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended','not pressed: plays out');assert.equal(button.hidden,true);
+  const w=new Video(),n=createServiceMedia(w,{timing:{readiness:2,load:5,playback:50}});
+  const q=n.play();await flush();n.arrived();w.dispatchEvent(new Event('ended'));assert.equal(await q,'ended','no skip wired: arrived() is harmless');
+});
+test('session tells the film the server confirmed arrival, only when a film plays for a new teleporting entry',async()=>{
+  let arrivals=0;const f=fixture();
+  assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended',{arrived:()=>{arrivals++;}}),true);assert.equal(arrivals,1);
+  const sameMap={...receipt,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR'};
+  const g=fixture({push:{command:{...command,receipt:sameMap},snapshot:{...snapshot,map:'g8l_hub'},controller:{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}}});
+  const hub={...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}};
+  assert.equal(await g.session.enter('MERCHANT',7,async()=>'ended',{controllerHint:hub,arrived:()=>{arrivals++;}}),true);assert.equal(arrivals,1,'a local SAME_MAP entry plays no film, so no skip');
+});
 test('service film follows layout and never repeats the previous ending',()=>{
   for(const wide of [true,false])for(const previous of ['stern','wave','salute']){
     const film=pickServiceFilm(wide,previous);assert.notEqual(film.ending,previous);
