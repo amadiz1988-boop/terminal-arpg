@@ -551,6 +551,21 @@ void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／
   assert.ok(kinds().includes(PARTICLE.snow));
 });
 
+// R41 整合遷移：玻璃層 r4 的螢幕花葉（odin-gfx-glsl PARTICLE_VS 種類 3／4）已由天氣補齊 b1298075e 退休、改走 odin-gfx-weather.mjs 世界座標批次；
+// 意圖（使用者 12/10「少一點、不能閃」＝數量不跟陣風增減）改驗世界座標的場景花葉。
+void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「少一點、慢一點、不能閃」；R41 遷移到世界座標場景花葉）：數量不跟陣風增減', async () => {
+  for (const [map, kind] of [['prontera', 'petal'], ['payon', 'leaf']]) {
+    const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }) } });
+    r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
+    r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('clear');
+    const counts = new Set();
+    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
+    assert.equal(counts.size, 1, `${kind}: the same count every frame ${[...counts]}`);
+    assert.ok([...counts][0] > 0, `${kind}: scene ${kind}s are drawn`);
+  }
+});
+
 void test('odin-gfx R7: 影子網格快取 — 沒動就沿用（不再讀地面），走動／換圖就重算', () => {
   let reads = 0, sent = null;
   const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0] };

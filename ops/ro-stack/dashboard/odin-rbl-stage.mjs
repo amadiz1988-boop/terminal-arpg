@@ -42,7 +42,7 @@ import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
-import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
+import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -291,7 +291,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let booted = false, loadFailed = null, gfx = null, gfxOn = () => true; // gfxOn: the page's 畫面增強 setting (createRblStage enhance)
+let booted = false, loadFailed = null, gfx = null, gfxOn = () => true, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -375,7 +375,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn())); // before the first map: Legacy compiles the ground / model / sprite shaders once
+  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn())); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -720,7 +720,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // The eye's panel (CSS px), its device pixel ratio and where in it the hero stands (cx, cy; the middle by default). Kept until Legacy has
     // its context (the first covered base), then applied; an unchanged panel costs a comparison.
     size(width, height, dpr, cx = width / 2, cy = height / 2, scaleH = height) {
-      panel.width = width; panel.height = height; panel.dpr = dpr > 0 ? dpr : 1; panel.cx = cx; panel.cy = cy; panel.scaleH = scaleH;
+      panel.width = width; panel.height = height; panel.dpr = dpr > 0 ? dpr : 1; panel.cx = cx; panel.cy = cy; panel.scaleH = scaleH; if (width > 0 && height > 0) heroUv = [cx / width, 1 - cy / height];
       fit();
     },
     // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.
@@ -793,8 +793,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       immersive.set(on, Renderer.tick);
       if (!on && Camera.target) Camera.init();
     },
-    minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, // the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），G3 擦痕上線前一律 false
+    diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, glass: glass?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

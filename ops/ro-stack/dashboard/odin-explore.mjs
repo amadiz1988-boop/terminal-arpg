@@ -106,9 +106,10 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // look(x, y): a finger on the picture turns Legacy's camera (the stage's cameraLook; null lets go). zoom(px): two fingers on it spread by px
 // (closer: negative) zoom it in (the stage's cameraZoom). nav(): the page's bottom bar (mobile-nav.js #gameNavigation), slid away while steering.
 // pick(x, y): the map cell {x, y} under a point of the screen (the stage's explorePick; null: none). mark(cell): the stage draws Legacy's GridSelector
-// on Native's walk cell (exploreMark; null takes it away).
+// on Native's walk cell (exploreMark; null takes it away). wipe(x, y): the lens glass (odin-glass, the user's 12/09 ①) has fog / water under a press
+// there, so that finger wipes the glass and does not turn the camera (the stage's glassClaims; false until the wipe ships, G3).
 export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
-  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), pick = () => null, mark = () => {} }) {
+  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), pick = () => null, mark = () => {}, wipe = () => false }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
   layer.className = 'odin-explore'; layer.hidden = true; layer.innerHTML = MARKUP;
@@ -390,6 +391,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (!screen() || pincher !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
     if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;
     if (looker !== null) { pinchStart(event); return; }
+    if (wipe(event.clientX, event.clientY)) return; // the glass's finger: no turn
     looker = event.pointerId; lookX = ax = event.clientX; lookY = ay = event.clientY; turning = false;
     win.setPointerCapture?.(looker);
   });
