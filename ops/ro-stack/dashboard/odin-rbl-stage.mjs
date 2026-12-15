@@ -549,7 +549,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
-    const opening = awaited; awaited = false; if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // r4: the tree's looks are this map's now; Legacy's 30 s rule again
+    const opening = awaited; awaited = false; gfx?.prefetchBake?.(frame?.map); if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // R2e G: the bake first, high priority (odin-gfx prefetchBake) // r4: the tree's looks are this map's now; Legacy's 30 s rule again
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) {
@@ -613,7 +613,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     texturesReset(); try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }
   function prime(name, covered = false) { // covered (r7): a travel sent from the page has covered the eye (travelSent): leave takes the cover down, it goes back up
-    if (!scope?.maps?.includes(name) || map === name) return;
+    if (!scope?.maps?.includes(name) || map === name) return; gfx?.prefetchBake?.(name); // R2e G: a trip sent: its bake first
     boot(mapAlias);
     const lobby = held; held = null; // the film has paused the lobby's music (app.js pauseBgm): it stays held, not played over the film
     leave(true); if (covered) Background.cover();

@@ -358,6 +358,27 @@ void test('odin-gfx r9: baking() 在烘焙圖載入／上傳期間為真，載�
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
 });
 
+void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖，loadBake 拿同一份不再抓；換目的地只留最新；已在這張圖上不再抓', async () => {
+  const entry = { file: 'prt_fild08.webp', sha256: 'abcdef0123456789', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, hub = { ...entry, file: 'g8l_hub.webp', sha256: '0123456789abcdef' }, asked = [];
+  const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas, tick = (ms = 5) => new Promise(res => setTimeout(res, ms));
+  globalThis.createImageBitmap = async () => ({ close() {} });
+  globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }; } };
+  try {
+    const r = rig({ io: { MapRenderer: { currentMap: 'prt_fild08.gat' }, fetchJson: async () => ({ maps: { prt_fild08: entry, g8l_hub: hub } }), fetchBlob: async (url, init) => (asked.push([url, init?.priority ?? null]), { blob: async () => 'B' }) } });
+    r.gfx.prefetchBake('g8l_hub'); await tick(); r.gfx.prefetchBake('prt_fild08'); await tick();
+    assert.deepEqual(asked, [['/ro/client/gfx-bake/g8l_hub.webp?v=0123456789ab', 'high'], ['/ro/client/gfx-bake/prt_fild08.webp?v=abcdef012345', 'high']], 'the destination first, high priority');
+    r.gfx.prefetchBake('prt_fild08'); await tick();
+    assert.equal(asked.length, 2, 'the same destination twice: once');
+    r.Ground.init(r.gl, {}); await tick();
+    assert.ok(r.gfx.diagnostics().bake, 'loaded'); assert.equal(asked.length, 2, 'loadBake takes the early copy: no second fetch');
+    r.gfx.prefetchBake('prt_fild08'); await tick();
+    assert.equal(asked.length, 2, 'the map in place with its bake: not fetched again');
+    r.gfx.prefetchBake('g8l_hub'); await tick(); r.gfx.prefetchBake('prt_fild08'); await tick(); // 另一個目的地又換掉：前一張不留
+    r.Ground.init(r.gl, {}); await tick();
+    assert.deepEqual(asked.slice(2).map(([url, p]) => [url.split('?')[0], p]), [['/ro/client/gfx-bake/g8l_hub.webp', 'high'], ['/ro/client/gfx-bake/prt_fild08.webp', null]], 'only the latest is kept; the same map again loads as before');
+  } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
+});
+
 void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原廠（A／D 也關、原廠圓影、ground 走原式、不載也不留烘焙圖）；不回升', async () => {
   assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];

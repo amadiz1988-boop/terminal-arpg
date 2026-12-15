@@ -14,9 +14,9 @@
  },
  "maps": {
   "g8l_hub": {
-   "file": "g8l_hub.png",
-   "sha256": "0f4afb5af5baf1f71953a1e568454bf2fb7258cea8dcf6546762d1227e25cdb3",
-   "bytes": 4907293,
+   "file": "g8l_hub.webp",
+   "sha256": "1a84cd6991da17dc3e499caa501e71a01b86ae1412510d849e8da2b5ef473461",
+   "bytes": 2256770,
    "res": 2048,
    "rect": [
     0,
@@ -4340,9 +4340,9 @@
    }
   },
   "prontera": {
-   "file": "prontera.png",
-   "sha256": "56a9d521cabfdb4c0561080bc86bf17e5bb7e9f77eeefb78b6c7cfba85403990",
-   "bytes": 4429462,
+   "file": "prontera.webp",
+   "sha256": "7edd23fff0b298da55def7d9c223a12315e14cc445de3b37045512a5a859d673",
+   "bytes": 2042018,
    "res": 2048,
    "rect": [
     0,
