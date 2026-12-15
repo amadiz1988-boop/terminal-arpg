@@ -8,10 +8,14 @@ const RBL = '/ro/client/rbl/';
 // the whole list; what does not fit is left to load when it is used. R7 (user 12/08 19:45, every NPC of the World Tree at the logo): 25 -> 50 MB,
 // the hub's NPCs are 22 MB (290 TW looks + 6, odin-hub-npcs.mjs) beside its map files, bake and films.
 export const BUDGET_BYTES = 50 * 1024 * 1024;
-const LANES = 2; // files fetched at a time, never more: measured, more than two take the line from the lobby's own first requests when the player enters at once
-// R5 (12/06): Legacy's own requests come first (R82: six urgent lanes beside Legacy's own six, MapLoader.js:37, made the bridge slower). While Legacy
-// loads a map (busy()) no file is started; one under way finishes. The browser's HTTP/1.1 limit is 6 connections a host and the page's push stream
-// holds one: two lanes leave Legacy at least three.
+// Files fetched at a time, never more. R5 (12/06): Legacy's own requests come first (R82: six urgent lanes beside Legacy's own six, MapLoader.js:37,
+// made the bridge slower). While Legacy loads a map (busy()) no file is started; one under way finishes. The browser's HTTP/1.1 limit is 6
+// connections a host and the page's push stream holds one: on HTTP/1.1 two lanes leave Legacy at least three (R82 was measured on 127.0.0.1, HTTP/1.1).
+// g211-load-http2 (12/15): the public entry speaks h3/h2 (Caddy protocols h1 h2 h3), one connection carries every request, so there is no connection
+// to take: Legacy's own 6 (roBrowserLegacy Loaders/MapLoader.js:37 parallelDownload = 6). Measured on the public line (Fast 4G, CPU 4x, 3 rounds
+// alternating): the World Tree map's 41 files 5.0 s on 2 lanes, 2.3 s on 6, 2.1-2.4 s on 8; eye open with Legacy loading the same map 2 vs 6 no change.
+export const lanesFor = protocol => protocol === 'http/1.1' ? 2 : 6;
+const pageProtocol = () => globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.nextHopProtocol ?? '';
 const YIELD_MS = 200;
 const LOBBY_PARTS = new Set(['lobby', 'npc', 'service']); // the logo's run only (web-perf-bisect); 'map' and 'bake' are the map's own
 const LIST_SCHEMA = 'odin-rbl-prefetch/2'; // the first-frame part only (scripts/generate-odin-rbl-prefetch.mjs); an older list is not read
@@ -87,7 +91,7 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 // cached(url): G8L-211 asset-cache: the file is already in the page's own store (asset-sw.js, asked through asset-cache.mjs roAssetCached): skipped, no request and no revalidation (also no HEAD).
 // R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it. web-perf-bisect r2 (使用者 12/09): no time cap on the
 // logo any more; it waits for this list and goes only when nothing has moved for a while (idle-splash.js STALL).
-export function createOpeningPreload({ busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
+export function createOpeningPreload({ lanes = lanesFor(pageProtocol()), busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
@@ -126,7 +130,7 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
       for (const item of items) if (item.bytes >= 0 && mine.total + item.bytes <= budget) { fits.push(item); mine.total += item.bytes; } // in priority order; one too big is skipped
       mine.sized = true;
       let next = 0;
-      await Promise.all(Array.from({ length: LANES }, async () => {
+      await Promise.all(Array.from({ length: lanes }, async () => {
         while (next < fits.length && !signal.aborted) {
           if (busy()) { await pause(); continue; }
           const item = fits[next++];
