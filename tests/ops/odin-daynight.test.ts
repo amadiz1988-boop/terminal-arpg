@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { lightTemperature } from '../../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { mapDaylight, sunTimes } from '../../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { NIGHT_SCENE, mapDaylight, sceneLevel, sunPosition, sunTimes, timeOfDay } from '../../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 
 const time = (day: string, hhmm: string) => Date.parse(`${day}T${hhmm}:00+08:00`);
 
@@ -38,7 +38,8 @@ it('同一台北時刻首幀和跨圖得到正確地圖光；室內與原本低�
   const noon = time('2026-12-22', '12:00'), late = time('2026-12-22', '23:00');
   update(late, true, a);
   expect([...a.diffuse]).toEqual([0.5, 0.5, Math.fround(0.7)]);
-  expect([...a.light.env]).toEqual([0.6, 0.65, 0.82].map(Math.fround));
+  // 環境光＋直射光的原廠合成值（1-(1-d)(1-a)）再乘深夜場景倍率。
+  [0.6, 0.65, 0.82].forEach((v, i) => expect(a.light.env[i]).toBeCloseTo(v * NIGHT_SCENE, 6));
   update(late, true, b);
   expect([...b.diffuse]).toEqual([0.2, 0.5, 0.8].map(Math.fround));
   update(late, false, b);
@@ -90,4 +91,54 @@ it('地圖與日夜進度沒變，不重寫環境光', () => {
   update(late, true, a);
   Object.defineProperty(a.light, 'env', { value: Object.freeze([...a.light.env]) });
   expect(() => update(late + 1000, true, a)).not.toThrow();
+});
+
+it('場景亮度倍率：正午 1、深夜 0.35；日出與日沒前後連續、單調，且不離原廠色差', () => {
+  const day = '2026-12-22', { sunrise, sunset } = sunTimes(time(day, '12:00'));
+  expect(NIGHT_SCENE).toBeGreaterThanOrEqual(0.3); // R10：場景約正午 30～40%
+  expect(NIGHT_SCENE).toBeLessThanOrEqual(0.4);
+  expect(sceneLevel(time(day, '12:00'))).toBe(1);
+  expect(sceneLevel(time(day, '23:30'))).toBe(NIGHT_SCENE);
+  expect(sceneLevel(sunrise)).toBeGreaterThan(0.8); // 日出日沒當下介於深夜與正午之間，偏亮的一側
+  expect(sceneLevel(sunrise)).toBeLessThan(1);
+  for (const [from, to, sign] of [[sunrise - 3 * 3600e3, sunrise + 3 * 3600e3, 1], [sunset - 3 * 3600e3, sunset + 3 * 3600e3, -1]]) {
+    let prev = sceneLevel(from);
+    for (let t = from + 30e3; t <= to; t += 30e3) {
+      const v = sceneLevel(t);
+      expect((v - prev) * sign).toBeGreaterThanOrEqual(-1e-12);
+      expect(Math.abs(v - prev)).toBeLessThan(0.01);
+      expect(v).toBeGreaterThanOrEqual(NIGHT_SCENE);
+      expect(v).toBeLessThanOrEqual(1);
+      prev = v;
+    }
+  }
+});
+
+it('環境光逐秒漸變不跳，日落前後 env 單調下降；室內與正午仍是原廠 env', () => {
+  const update = mapDaylight(), a = map(), { sunset } = sunTimes(time('2026-12-22', '12:00'));
+  const env = () => a.light.env[1] as number;
+  update(time('2026-12-22', '12:00'), true, a);
+  expect(a.light.env[1]).toBeCloseTo(1 - (1 - 0.8) * (1 - 0.3), 6);
+  let prev = env();
+  for (let t = sunset - 3 * 3600e3; t <= sunset + 3 * 3600e3; t += 5e3) {
+    update(t, true, a);
+    expect(env()).toBeLessThanOrEqual(prev + 1e-7);
+    expect(prev - env()).toBeLessThan(0.002);
+    prev = env();
+  }
+  expect(prev).toBeCloseTo(0.5 * 0 + (1 - (1 - 0.5) * (1 - 0.3)) * NIGHT_SCENE, 6);
+  const indoor = map();
+  update(time('2026-12-22', '23:30'), false, indoor);
+  expect(indoor.light.env[1]).toBeCloseTo(1 - (1 - 0.8) * (1 - 0.3), 6);
+});
+
+it('場景倍率上午用晨光那組時段色、下午用黃昏那組（R9 兩組亮度不同）', () => {
+  const day = '2026-12-22', luma = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const night = luma(timeOfDay(-30).tint), expected = (ms: number) => {
+    const sun = sunPosition(ms);
+    return NIGHT_SCENE + (1 - NIGHT_SCENE) * (luma(timeOfDay(sun.elev, sun.az < 180).tint) - night) / (1 - night);
+  };
+  const { sunrise, sunset } = sunTimes(time(day, '12:00'));
+  for (const ms of [sunrise - 10 * 60e3, sunrise + 10 * 60e3, sunset - 10 * 60e3, sunset + 10 * 60e3]) expect(sceneLevel(ms)).toBeCloseTo(expected(ms), 10);
+  expect(sceneLevel(sunrise + 10 * 60e3)).not.toBeCloseTo(sceneLevel(sunset - 10 * 60e3), 3);
 });

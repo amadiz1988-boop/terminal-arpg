@@ -38,24 +38,33 @@ export function sunTimes(ms) {
 const mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
 const clamp01 = x => Math.min(1, Math.max(0, x));
 const TWILIGHT_HALF = 30 * 60_000;
+const LUMA = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+// 場景亮度倍率：太陽越低越暗，深夜剩 35%（R10：場景降到正午約 30～40%）；曲線形狀取 R10 時段色 tint 的亮度，
+// 只量亮度、不借它的顏色（顏色仍由 Legacy 紅綠底線決定），所以不另疊第二層夜色。
+export const NIGHT_SCENE = 0.35;
+export function sceneLevel(ms) {
+  const sun = sunPosition(ms), NIGHT_TINT = LUMA(KEYS[0].tint), t = (LUMA(timeOfDay(sun.elev, sun.az < 180).tint) - NIGHT_TINT) / (1 - NIGHT_TINT);
+  return NIGHT_SCENE + (1 - NIGHT_SCENE) * t;
+}
 
 // Legacy ScreenEffectManager.js:240-278：保留地圖原光與紅綠底線；改用日出日沒，而非 SKE 的 8ms 計步。
 export function mapDaylight() {
-  let day, times, previousDiffuse, previousNight;
+  let day, times, previousDiffuse, previousNight, previousLevel;
   return (ms, outdoor, { diffuse, light }) => {
     if (!light || !diffuse) return; // Legacy 卸圖時會清掉地圖光。
     const today = taipeiMidnight(ms);
     if (outdoor && day !== today) { times = sunTimes(ms); day = today; }
     const x = outdoor ? clamp01(0.5 + Math.max(times.sunrise - ms, ms - times.sunset) / (2 * TWILIGHT_HALF)) : 0;
-    const night = x * x * (3 - 2 * x);
-    if (previousDiffuse === diffuse && previousNight === night) return;
+    const night = x * x * (3 - 2 * x), level = outdoor ? sceneLevel(ms) : 1;
+    if (previousDiffuse === diffuse && previousNight === night && previousLevel === level) return;
     previousDiffuse = diffuse;
     previousNight = night;
+    previousLevel = level;
     for (let i = 0; i < 2; i++) {
       const base = light.diffuse[i];
       diffuse[i] = mix(base, Math.min(base, 0.5), night);
     }
-    for (let i = 0; i < 3; i++) light.env[i] = 1 - (1 - diffuse[i]) * (1 - light.ambient[i]);
+    for (let i = 0; i < 3; i++) light.env[i] = level * (1 - (1 - diffuse[i]) * (1 - light.ambient[i])); // env 乘進環境光＋直射光的總和（著色器 color × env）
   };
 }
 // 時段色（依太陽仰角內插）：sun＝烘焙地面「太陽那一份」的顏色倍率（夜裡換成月光：方向同一個，烘焙影子才對得上）、sky＝天空那一份、
