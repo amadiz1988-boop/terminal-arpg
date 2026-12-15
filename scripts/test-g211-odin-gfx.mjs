@@ -7,11 +7,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GFX, LEVEL, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { GFX, LEVEL, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, PARTICLE_VS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { WEATHER } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
+import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
@@ -140,18 +142,18 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
 
 // ---- 假 gl＋假 Legacy 物件 ----
 function fakeGl() {
-  const on = new Set(), calls = [];
+  const on = new Set(), calls = [], u1f = [], u3f = []; // u1f：R10 記 uniform1f（名稱、值），不混進 calls
   const fns = {
     drawArrays: () => { calls.push(['draw']); }, enable: k => { on.add(k); calls.push(['enable', k]); }, disable: k => { on.delete(k); calls.push(['disable', k]); }, isEnabled: k => on.has(k),
-    getParameter: k => (calls.push(['getParameter', k]), k === 'FRAMEBUFFER_BINDING' ? { fb: 'canvas' } : k === 'VIEWPORT' ? [0, 0, 390, 844] : null), getUniformLocation: () => ({}), getAttribLocation: () => 0, createTexture: () => ({}), createFramebuffer: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}),
+    getParameter: k => (calls.push(['getParameter', k]), k === 'FRAMEBUFFER_BINDING' ? { fb: 'canvas' } : k === 'VIEWPORT' ? [0, 0, 390, 844] : null), getUniformLocation: (p, n) => ({ n }), uniform1f: (l, v) => { u1f.push([l?.n, v]); }, uniform3f: (l, ...v) => { u3f.push([l?.n, v]); }, getAttribLocation: () => 0, createTexture: () => ({}), createFramebuffer: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}),
   };
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k in fns ? fns[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {}) });
-  return { gl, on, calls };
+  return { gl, on, calls, u1f, u3f };
 }
 function rig({ performanceMode = false, compileFails = false, io = {} } = {}) {
-  const { gl, on, calls } = fakeGl();
+  const { gl, on, calls, u1f, u3f } = fakeGl();
   let t = 1000, mods = [];
-  const sources = { groundVs, groundFs, modelsFs, spriteFs };
+  const sources = { groundVs, groundFs, modelsVs, modelsFs, spriteFs }; // R10：加 modelsVs（模型那支要兩個原文都對才注入）
   const WebGL = { createShaderProgram(g, vs, fs) { if (compileFails && fs.includes('uG211Grade')) throw new Error('compile'); /* 只有注入版有調色 */ return { vs, fs, uniform: {}, attribute: { aPosition: 0 } }; } };
   const Ground = { init() {}, render() {}, getShadowFactor: () => 0.77 };
   const EffectManager = { add() {}, render() {} };
@@ -162,7 +164,7 @@ function rig({ performanceMode = false, compileFails = false, io = {} } = {}) {
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }), ...io });
   const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs) };
   const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };
-  return { gl, on, calls, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
+  return { gl, on, calls, u1f, u3f, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
 }
 
 void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，不會黑畫面）', () => {
@@ -275,16 +277,17 @@ async function runShade(cases) {
       const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nout vec3 vG211Pos; void main() { vG211Pos = vec3(0.5, 0.0, 0.5); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'));
-      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { o = vec4(uMode < 0.5 ? g211Shade(uA) : g211Grade(uC), 1.0); }`));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : uMode < 2.5 ? g211Knee(uC) : uMode < 3.5 ? g211Grade(s) : uMode < 4.5 ? g211Grade(g211Knee(uC)) : g211Grade(g211Knee(uC * s) + g211Sheen), 1.0); }`)); // R10：3＝地面明暗乘完時段色、4＝壓亮後乘完時段色、5＝地面整串（貼圖×明暗→壓亮→水窪反光→調色）
       gl.linkProgram(p); gl.useProgram(p);
       const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); };
       gl.viewport(0, 0, 1, 1);
       return cases.map(c => {
-        tex(0, [...c.bake ?? [0, 0, 128], 255]); tex(1, [0, 0, 0, 255]);
+        tex(0, [...c.bake ?? [0, 0, 128], 255]); tex(1, [...c.noise ?? [0, 0, 0], 255]);
         gl.uniform1i(U('uG211Bake'), 0); gl.uniform1i(U('uG211Noise'), 1);
         gl.uniform1f(U('uG211On'), c.on ?? 1); gl.uniform1f(U('uG211HasBake'), 1); gl.uniform4f(U('uG211Rect'), 0, 0, 1, 1); gl.uniform4f(U('uG211Cloud'), 0, 1, 0, 0);
         gl.uniform3fv(U('uG211Sun'), c.sun ?? [0.75, 0.6, 0.41]); gl.uniform3fv(U('uG211Sky'), c.sky ?? [0.38, 0.46, 0.6]); gl.uniform1f(U('uG211Comp'), 1);
-        gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0);
+        const L = c.light ?? [0, 0, 0, 1, 0, 0, 0]; gl.uniform4fv(U('uG211Lp[0]'), L.slice(0, 4)); gl.uniform4fv(U('uG211Lc[0]'), [...L.slice(4), 0]); gl.uniform1i(U('uG211Ln'), c.light ? 1 : 0);
+        gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0); gl.uniform3fv(U('uG211TintD'), (c.tint ?? [1, 1, 1]).map(x => x - 1)); gl.uniform1f(U('uG211Wet'), c.wet ?? 0); gl.uniform1f(U('uG211Gray'), c.gray ?? 0);
         gl.drawArrays(gl.POINTS, 0, 1); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px[0] / 255, px[1] / 255, px[2] / 255];
       });
     }, { src: SHADE_FS, cases });
@@ -319,6 +322,22 @@ void test('odin-gfx-glsl R5: 淡調色（GFX.grade）在亮部（亮度 ≥0.5�
   assert.ok(Math.abs(mean) <= 0.0025, `亮部平均偏移 ${(mean * 100).toFixed(3)}%`);
   const off = await runShade([{ mode: 1, c: [0.8, 0.7, 0.5], grade: 0 }]);
   off[0].forEach((ch, k) => assert.ok(Math.abs(ch - [0.8, 0.7, 0.5][k]) <= 1 / 255, 'grade 0 = original colour'));
+});
+
+void test('odin-gfx-glsl R9: 地面注入在明暗之後接保色壓亮', () => {
+  assert.ok(injectGround(groundVs, groundFs).fs.includes('textureSample.rgb *= g211Shade(lightmap.a);' + String.fromCharCode(10) + '    textureSample.rgb = g211Knee(textureSample.rgb);'));
+});
+
+void test('odin-gfx-glsl R9: 火把保色壓亮 — 被點光源照到又接近過曝的像素三色等比往下壓（不洗成白），沒點光源／暗像素／關掉＝原值', { timeout: 120000 }, async () => {
+  const torch = [0.5, -1, 0.5, 5.5, 1.1, 0.55, 0.2], bright = [0.98, 0.9, 0.6], hot = [1.25, 1.1, 0.7], dim = [0.5, 0.3, 0.2], edge = [0.5, -1, 5.7, 5.5, 1.1, 0.55, 0.2]; // edge：像素在光圈最邊上
+  const out = await runShade([{ mode: 2, c: bright }, { mode: 2, c: hot, light: torch }, { mode: 2, c: dim, light: torch }, { mode: 2, c: bright, light: torch, on: 0 }, { mode: 2, c: hot, light: edge }]); // hot＝淺色石板＋火把，不壓會截成 [1,1,0.7] 偏白
+  const near = (a, b, t = 1.5 / 255) => a.every((x, k) => Math.abs(x - b[k]) <= t);
+  assert.ok(near(out[0], bright), `no point light = unchanged ${out[0]}`);
+  assert.ok(Math.max(...out[1]) < 0.99 && Math.max(...out[1]) >= 0.8, `lit over-exposed pixel compressed below clipping ${out[1]}`);
+  assert.ok(Math.abs(out[1][1] / out[1][0] - hot[1] / hot[0]) < 0.02 && Math.abs(out[1][2] / out[1][0] - hot[2] / hot[0]) < 0.02, `hue kept (not washed to white) ${out[1]}`);
+  assert.ok(near(out[2], dim), `dim pixel unchanged ${out[2]}`);
+  assert.ok(near(out[3], bright), `setting off = unchanged ${out[3]}`);
+  const sum = c => c[0] + c[1] + c[2]; assert.ok(sum(out[4]) > sum(out[1]) + 0.1, `faint light at the rim compresses less (no seam) ${out[4]} vs ${out[1]}`);
 });
 
 void test('opening-preload R5: 烘焙檔排進預載（地圖檔之後），網址和執行時 loadBake 同一個（bakeImageUrl）；設定關、沒有這張圖、沒部署都不列', async () => {
@@ -417,6 +436,40 @@ void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原�
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
 });
 
+void test('odin-gfx R9: 主角火把光心偏右手、影子在火把光裡淡掉；天亮了濃度回來（網格不重算，只改濃度）', () => {
+  let reads = 0, sent = null;
+  const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 };
+  const r = rig({ io: { EntityManager: { forEach(cb) { cb(ent); } }, Altitude: { getCellHeight: (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? 0 : (reads++, 0)) }, hero: () => ent } }); // 只數影子網格的角（非整數座標）
+  r.gl.bufferSubData = (t, o, data, from, len) => { sent = Array.from(data.subarray(from, from + len)); };
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T21:00:00+08:00')); r.gfx.forceWeather('clear');
+  r.frame(); r.frame();
+  const torch = r.gfx.diagnostics().lightList[0];
+  assert.deepEqual([torch[0], torch[2]], [10.5 + GFX.torch.hand[0], 20.5 + GFX.torch.hand[1]], 'facing north: right hand = east, a bit forward');
+  const lit = r.Ground.getShadowFactor(10, 20), want = Math.min(1.35, 0.77 + 1.1 * lightAt(r.gfx.diagnostics().lightList, 10.5, -1, 20.5)); // 原廠明暗 0.77（rig）＋火把
+  assert.ok(Math.abs(lit - want) < 0.02 && lit > 1.1, `hero lit by own torch ${lit} vs ${want}`);
+  const night = sent.filter((_, i) => i % 6 === 5);
+  assert.ok(night.length && night.every(a => a < GFX.shadow * 0.5), `moon shadow faded under the torch ${night[0]}`);
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.advance(1100); r.frame(); r.frame();
+  const n = reads; r.frame();
+  assert.equal(reads, n, 'noon, standing still: mesh not rebuilt');
+  assert.ok(sent.filter((_, i) => i % 6 === 5).every(a => Math.abs(a - GFX.shadow) < 1e-6), 'noon: full shadow again (float32)');
+});
+
+void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火把走開），站著的 NPC 網格沿用、濃度回到滿', () => {
+  let reads = 0, sent = null;
+  const A = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, B = { ...A, objecttype: 6, position: [12, 20, 0] };
+  const r = rig({ io: { EntityManager: { forEach(cb) { cb(A); cb(B); } }, Altitude: { getCellHeight: (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? 0 : (reads++, 0)) }, hero: () => A } });
+  r.gl.bufferSubData = (t, o, data, from, len) => { sent = Array.from(data.subarray(from, from + len)); };
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T21:00:00+08:00')); r.gfx.forceWeather('clear');
+  r.frame(); r.frame();
+  const ofB = () => { const out = []; for (let i = 0; i < sent.length; i += 6) if (sent[i] >= 8 && sent[i] <= 17) out.push(sent[i + 5]); return out; };
+  assert.ok(ofB().length && ofB().every(a => a < GFX.shadow - 0.05), `NPC next to the torch: faded ${ofB()[0]}`);
+  A.position = [60, 20, 0]; r.frame();
+  const n = reads; r.frame();
+  assert.ok(ofB().every(a => Math.abs(a - GFX.shadow) < 1e-6), `torch gone: NPC shadow full again ${ofB()[0]}`);
+  assert.equal(reads, n, 'nobody moved this frame: no mesh rebuilt');
+});
+
 void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／SnowWeather 在跑）就不疊我們的雨雪粒子；落葉照舊', () => {
   let vendor = false;
   const r = rig({ io: { vendorWeather: () => vendor } });
@@ -470,4 +523,110 @@ void test('odin-gfx r5: 第一次出現的實體一幀最多建 4 個影子網�
   const per = b / 6;
   ents.unshift(...[0, 1, 2, 3, 4].map(i => ({ objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10 + i * 10, 60, 0] }))); r.frame();
   assert.equal(sent, 10 * per, '5 個新的排在前面：建 4 個，第 5 個這幀跳過，後面 6 個已有網格的照畫');
+});
+
+// ---- R10（使用者 12/10：晚上要明顯變暗，火把／窗燈／燈籠變成焦點）----
+const NIGHT_TINT = [0.36, 0.43, 0.64];
+void test('odin-gfx-glsl R10: 夜裡場景乘偏藍 tint，但先除掉 tint 的燈光不被截暗（調色上限 2、光的上限算在乘完 tint 之後、壓亮門檻看最後亮度）', { timeout: 120000 }, async () => {
+  const t = NIGHT_TINT, tol = 3 / 255;
+  const out = await runShade([
+    { mode: 1, c: [1.6, 1.2, 0.6], grade: GFX.grade, tint: t }, // 0 除掉 tint 的暖光，調色後乘回
+    { mode: 3, a: 0, bake: [0, 0, 128], light: [0.5, 0, 0.5, 5, 3, 3, 3], tint: t }, // 1 很亮的燈疊起來：上限 0.9 算在最後
+    { mode: 4, c: [2.0, 1.6, 0.9], light: [0.5, 0, 0.5, 5, 2, 1, 0.3], tint: t }, // 2 乘完 tint 才 0.72：不壓
+    { mode: 4, c: [3.0, 2.4, 1.2], light: [0.5, 0, 0.5, 5, 2, 1, 0.3], tint: t }, // 3 乘完 tint 1.08：壓、保色
+    { mode: 1, c: [0.5, 0.4, 0.3], grade: 0, tint: t }, // 4 一般像素：乘 tint
+  ]);
+  assert.ok(out[0][0] > t[0] + 0.15 && out[0][1] > t[1] + 0.05, `warm light survives the night tint ${out[0]}`);
+  assert.ok(out[0][0] >= 1.6 * t[0] * 0.99, `S-curve only below 1 (lights above 1 are not dimmed) ${out[0]}`);
+  out[1].forEach(ch => assert.ok(Math.abs(ch - 0.9) <= tol, `light cap after tint ${out[1]}`));
+  [2.0, 1.6, 0.9].forEach((c, k) => assert.ok(Math.abs(out[2][k] - c * t[k]) <= tol, `no knee under 0.78 after tint ${out[2]}`));
+  assert.ok(Math.max(...out[3]) < 1.0 && out[3][0] > out[3][2], `knee keeps the colour ${out[3]}`);
+  [0.5, 0.4, 0.3].forEach((c, k) => assert.ok(Math.abs(out[4][k] - c * t[k]) <= tol, `plain pixel × tint ${out[4]}`));
+});
+
+void test('odin-gfx-glsl R10: 窗光、燈罩是自發光——除掉 tint（最後 g211Grade 乘回）', () => {
+  const fs = injectModels(modelsFs);
+  assert.ok(fs.includes('vec3 inv = 1.0 / max(vec3(1.0) + uG211TintD, vec3(0.25));'));
+  for (const k of ['warm * (1.05 + 0.3 * (1.0 - l)) * inv', 'halo * uG211Night.x * 0.6 * inv', 'lamp * (1.05 + 0.35 * l) * inv', 'lamp * inv * smoothstep(0.5, 0.78, l)']) assert.ok(fs.includes(k), k);
+});
+
+// ---- R10（中控補 2，使用者 12/10）：雨要更有感覺——雨絲看得見、地面濕、天色轉陰 ----
+void test('odin-gfx-glsl R10 雨: 地面濕——整片變深、水窪更深帶灰藍反光、燈光映在水窪；乾的時候和原本一樣', { timeout: 120000 }, async () => {
+  const tex = [0.7, 0.65, 0.55], base = { mode: 5, a: 0.8, bake: [255, 255, 128], c: tex }, torch = [0.5, 0, 0.5, 5, 0.35, 0.18, 0.07];
+  const out = await runShade([
+    { ...base }, // 0 乾
+    { ...base, wet: 1 }, // 1 濕、沒水窪（雜訊 0）
+    { ...base, wet: 1, noise: [255, 255, 255] }, // 2 濕、水窪
+    { ...base, wet: 0, noise: [255, 255, 255] }, // 3 乾、雜訊滿＝沒有水窪
+    { ...base, wet: 1, noise: [255, 255, 255], light: torch }, // 4 水窪＋火把
+    { ...base, wet: 1, light: torch }, // 5 濕地沒水窪＋火把
+    { ...base, wet: 1, noise: [255, 255, 255], on: 0 }, // 6 設定關＝原廠
+  ]);
+  const Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], tol = 2 / 255;
+  assert.ok(Math.abs(Y(out[1]) / Y(out[0]) - 0.74) < 0.02, `wet ground 26% darker ${out[1]} vs ${out[0]}`);
+  out[3].forEach((ch, k) => assert.ok(Math.abs(ch - out[0][k]) <= tol, `dry = unchanged even where puddles would be ${out[3]}`));
+  const sheen = [0.5, 0.55, 0.64].map(x => x * 0.2), puddleBase = out[0].map(x => x * 0.62);
+  out[2].forEach((ch, k) => assert.ok(Math.abs(ch - (puddleBase[k] + sheen[k])) <= 3 / 255, `puddle = 38% darker + grey-blue sheen ${out[2]}`));
+  assert.ok(out[2][2] / out[2][0] > out[1][2] / out[1][0] + 0.05, `puddle reflects the sky (bluer) ${out[2]} vs ${out[1]}`);
+  const sum = c => c[0] + c[1] + c[2], lift = (lit, dark) => sum(lit) - sum(dark);
+  assert.ok(Math.max(...out[4]) < 0.99, 'not clipped');
+  assert.ok(lift(out[4], out[2]) > lift(out[5], out[1]) + 0.1, `torch mirrored in the puddle ${out[4]} / ${out[5]}`);
+  out[6].forEach((ch, k) => assert.ok(Math.abs(ch - tex[k] * 0.8) <= tol, `off = Legacy ${out[6]}`));
+  const NL = String.fromCharCode(10); // 注入：反光加在壓亮之後、調色之前
+  assert.ok(injectGround(groundVs, groundFs).fs.includes('textureSample.rgb = g211Knee(textureSample.rgb);' + NL + '    textureSample.rgb += g211Sheen;'));
+});
+
+void test('odin-gfx-glsl R10 雨: 天色轉陰——降飽和、亮度不變、偏一點冷；燈光照到的地面不洗灰；0＝原色', { timeout: 120000 }, async () => {
+  const c = [0.75, 0.45, 0.25], Y = x => 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2], sat = x => Math.max(...x) - Math.min(...x);
+  const torch = [0.5, 0, 0.5, 5, 1.2, 0.6, 0.25];
+  const out = await runShade([
+    { mode: 1, c, gray: 0 }, { mode: 1, c, gray: 0.55 }, { mode: 1, c, gray: 0.55, grade: GFX.grade },
+    { mode: 5, a: 0.8, bake: [255, 255, 128], c, gray: 0.55 }, { mode: 5, a: 0.8, bake: [255, 255, 128], c, gray: 0.55, light: torch }, { mode: 5, a: 0.8, bake: [255, 255, 128], c, gray: 0 },
+  ]);
+  out[0].forEach((ch, k) => assert.ok(Math.abs(ch - c[k]) <= 1 / 255, 'gray 0 = original'));
+  assert.ok(sat(out[1]) < sat(c) * 0.55, `desaturated ${out[1]}`);
+  assert.ok(Math.abs(Y(out[1]) / Y(c) - 1) < 0.04, `brightness kept ${out[1]}`);
+  const l = Y(c), plain = c.map(x => x * 0.45 + l * 0.55); // 只降飽和、不偏冷的結果
+  assert.ok(out[1][2] / out[1][0] > plain[2] / plain[0] + 0.03, `slightly cooler than plain desaturation ${out[1]} vs ${plain}`);
+  assert.ok(sat(out[2]) < sat(c) * 0.6, 'also with the grade on');
+  assert.ok(sat(out[3]) < sat(out[5]) * 0.6, `ground goes grey ${out[3]} vs ${out[5]}`);
+  assert.ok(sat(out[4]) > sat(out[3]) * 1.5, `lit ground keeps the fire colour ${out[4]} vs ${out[3]}`);
+});
+
+void test('odin-gfx-glsl R10 雨: 雨絲在手機直式 432 寬至少約 2.5 像素寬、不透明度 ≥0.42（R6 約 1 像素、0.2）', () => {
+  const m = PARTICLE_VS.match(/if \(k < 0\.5\) \{[^}]*size = vec2\(([\d.]+), ([\d.]+) \+ ([\d.]+) \* r3\); col = vec4\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+) \+ ([\d.]+) \* r3\);/);
+  assert.ok(m, 'rain branch');
+  const [w, , , r, g, b, a] = m.slice(1).map(Number), aspect = 432 / 936, px = 2 * w / aspect * 432 / 2; // 全寬（q −1～1）÷ 直式長寬比，換成像素
+  assert.ok(px >= 2.5 * 2, `rain streak width ${px.toFixed(1)} px (full, soft edges)`);
+  assert.ok(a >= 0.42 && Math.min(r, g, b) >= 0.85, `bright, opaque enough ${[r, g, b, a]}`);
+});
+
+void test('odin-gfx install R10 雨: 雨天地面濕（夜裡不打折）、陰雨降飽和（角色只降一半）、關掉全 0', () => {
+  const r = rig(); r.WebGL.createShaderProgram(r.gl, modelsVs, modelsFs); r.Ground.init(r.gl, {});
+  const last = name => r.u1f.filter(([n]) => n === name).map(([, v]) => v);
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('rain'); r.frame(); r.frame();
+  const env = { weather: WEATHER.rain, tod: { night: 0 } };
+  assert.equal(last('uG211Wet').at(-1), 1, 'rain = wet');
+  const grays = last('uG211Gray');
+  assert.equal(grays.filter(v => v === overcast(env)).length, 2, `ground and models grey ${grays}`);
+  assert.equal(grays.filter(v => v === overcast(env) / 2).length, 1, `sprites half ${grays}`);
+  r.gfx.forceTime(Date.parse('2026-12-09T23:30:00+08:00')); r.frame(); r.frame();
+  assert.equal(last('uG211Wet').at(-1), 1, 'rainy night is just as wet');
+  r.settings.enabled = false; r.frame(); r.frame();
+  assert.equal(last('uG211Wet').at(-1), 0); assert.equal(last('uG211Gray').at(-1), 0);
+});
+
+void test('odin-gfx R10 雨: 雨絲乘時段色——雨夜是暗藍的雨、白天照原色；亮著的窗與燈罩不被陰雨洗灰', () => {
+  const r = rig(); r.Ground.init(r.gl, {});
+  const tints = () => r.u3f.filter(([n]) => n === 'uG211PTint').map(([, v]) => v);
+  r.gfx.forceWeather('rain'); r.gfx.forceTime(Date.parse('2026-12-09T23:30:00+08:00')); r.frame(); r.EffectManager.render();
+  assert.ok(tints().length >= 1, 'rain drawn');
+  tints().at(-1).forEach((c, k) => assert.ok(Math.abs(c - NIGHT_TINT[k]) < 0.02, `night rain ${tints().at(-1)}`));
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.frame(); r.EffectManager.render();
+  tints().at(-1).forEach(c => assert.ok(Math.abs(c - 1) < 0.03, `day rain ${tints().at(-1)}`));
+  assert.match(PARTICLE_FS, /o = vec4\(vC\.rgb \* uG211PTint \* a, a\)/);
+  const fs = injectModels(modelsFs);
+  assert.ok(fs.includes('float k = glow * uG211Night.x; g211GrayK = 1.0 - k;'), 'lit window keeps its colour');
+  assert.ok(fs.includes('vec3 lamp = vec3(1.0, 0.78, 0.45); g211GrayK = 1.0 - min(1.0, uG211Night.w);'), 'lamp glass keeps its colour');
+  assert.ok(fs.indexOf('g211Emit(g211Base') < fs.indexOf('fragColor.rgb = g211Grade(fragColor.rgb)'), 'emit runs before the grade reads g211GrayK');
 });

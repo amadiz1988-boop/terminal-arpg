@@ -20,7 +20,10 @@ export const GFX = Object.freeze({
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
-  torch: Object.freeze({ radius: 5.5, color: Object.freeze([1.0, 0.66, 0.36]), gain: 1.3, height: 1.6, others: 3, otherGain: 0.45, otherRadius: 4.5 }),
+  // R9（使用者 12/09：現在像手電筒，要一看就是火把）：舊版 1.3 倍淡黃白光，中心超過著色器上限 0.9 被截平＝一塊實心亮盤；夜裡再乘偏藍時段色變淡黃白。
+  //   改成暖橘、淺色地面接近過曝時保色壓亮（odin-gfx-glsl.mjs g211Knee）（邊緣照 (1−d²/r²)² 自然柔掉）、顏色先除掉時段色（火光不被月光染藍）、光心偏到持火把那側（hand：往右手 0.6 格、往前 0.15 格）。
+  // R10（使用者 12/10：夢羅克的火把太大）：半徑 5.5→3.3 格（60%），他人 4.5→2.7；光心高度 1.6→1.2（半徑變小後腳下中心不會因離地太高而變淡，邊緣仍照 (1−d²/r²)² 漸淡）。
+  torch: Object.freeze({ radius: 3.3, color: Object.freeze([1.0, 0.54, 0.2]), gain: 0.9, height: 1.2, hand: Object.freeze([0.6, 0.15]), flickerDepth: 1.5, others: 3, otherGain: 0.4, otherRadius: 2.7 }),
   lampGain: 0.95, lampReach: 32, // 夜燈亮度、離主角多遠以內的燈才挑（格）
   particles: Object.freeze({ rain: 260, snow: 200, sand: 240, leaf: 36, petal: 28 }),
   vtxWidth: 2048, // 模型頂點資料表寬（gl_VertexID → 列、行）
@@ -38,23 +41,41 @@ export function parts(on, level) {
     light: any && level === LEVEL.FULL, lamps: any && level === LEVEL.FULL };
 }
 // 火把要點多亮（0～1）：夜裡、室內全亮；陰天、下雨時天色暗，點一部分（使用者 12/08：夜晚、陰天和室內）。
+// R10：模型（房屋、樹、世界樹大葉子）夜裡多乘的倍率。地面是 烘焙(太陽→月光 × 天空) × tint，模型只有 tint，夜裡會比地面亮一截；
+// 用 night² 讓晨昏（night ≤ 0.35）幾乎不變（06:40 清晨使用者說不改）。
+export const modelNight = night => 1 - 0.38 * night * night;
+// R10（中控 12/10：雨天天色轉陰）：降飽和的量，跟雲量走（晴 0、陰約 0.38、雨／暴風 0.55）；夜裡畫面本來就暗藍，降到 40%（燈與窗不洗灰）。
+export const overcast = env => 0.55 * Math.min(1, Math.max(0, (env.weather.cloud - 0.42) / 0.48)) * (1 - 0.6 * env.tod.night);
 export function torchAmount(env) {
   if (env.indoor) return 1;
   return Math.min(1, Math.max(env.tod.night, (1 - env.weather.sunDim) * 1.1 - 0.25));
 }
-// 閃動（每盞燈自己的相位）：1 ± 約 8%
-export const flicker = (t, phase) => 1 + 0.05 * Math.sin(t * 11.3 + phase) + 0.03 * Math.sin(t * 23.7 + phase * 2.1) + 0.02 * Math.sin(t * 5.1 + phase * 0.7);
+// 閃動（每盞燈自己的相位）：1 ± 約 8%。R9：頻率放慢（舊版 1.8／3.8 Hz 疊起來像在抖）→ 0.5～2 Hz，看得出火在跳但不晃眼
+export const flicker = (t, phase) => 1 + 0.04 * Math.sin(t * 7.3 + phase) + 0.025 * Math.sin(t * 12.1 + phase * 2.1) + 0.015 * Math.sin(t * 3.1 + phase * 0.7);
+// 火把在角色哪一側（世界 x、z 的位移）：RO 方向 0 南、2 西、4 北、6 東（Legacy EntityWalk.js:139），面向 f＝(−sin, −cos)，右手＝(f.z, −f.x)。
+export function torchOffset(direction) {
+  const a = (Number(direction) || 0) * Math.PI / 4, fx = -Math.sin(a), fz = -Math.cos(a), [r, f] = GFX.torch.hand;
+  return [fz * r + fx * f, -fx * r + fz * f];
+}
 // 這一幀的點光源（最多 MAX_LIGHTS 盞）：主角火把一定在、其他玩家最近的幾個（淡、有上限）、夜燈挑離主角最近的。回 [x, y, z, 半徑, r, g, b] 陣列。
 // hero／others：{ x, y, z }（世界座標，y 向上是負）；mapLights：manifest scene.lights。
-export function pickLights({ hero, others = [], mapLights = [], torch = 0, night = 0, t = 0, max = MAX_LIGHTS }) {
-  const out = [], T = GFX.torch;
-  if (hero && torch > 0) { const f = flicker(t, 0) * T.gain * torch; out.push([hero.x, hero.y, hero.z, T.radius, ...T.color.map(c => c * f)]); }
-  if (hero && torch > 0) for (const o of others.slice(0, T.others)) { const f = flicker(t, o.x * 1.7 + o.z) * T.otherGain * torch; out.push([o.x, o.y, o.z, T.otherRadius, ...T.color.map(c => c * f)]); }
+// R9：火把閃得比路燈深（flickerDepth；特寫片量到 ±8% 在畫面上只剩 ±2.4%，看不出在跳）。
+// tint＝這一刻場景最後乘的時段色（夜裡偏藍）：火把顏色先除掉它，畫出來才是暖橘。
+export function pickLights({ hero, others = [], mapLights = [], torch = 0, night = 0, t = 0, max = MAX_LIGHTS, tint = [1, 1, 1] }) {
+  const out = [], T = GFX.torch, col = T.color.map((c, i) => c / tint[i]);
+  const fire = (p, phase, gain, radius) => { const f = 1 + (flicker(t, phase) - 1) * T.flickerDepth; out.push([p.x, p.y, p.z, radius, ...col.map(c => c * f * gain * torch)]); };
+  if (hero && torch > 0) fire(hero, 0, T.gain, T.radius);
+  if (hero && torch > 0) for (const o of others.slice(0, T.others)) fire(o, o.x * 1.7 + o.z, T.otherGain, T.otherRadius);
   if (night > 0 && hero && mapLights.length) {
     const near = mapLights.map(l => [l, (l[0] - hero.x) ** 2 + (l[2] - hero.z) ** 2]).filter(([, d]) => d < GFX.lampReach ** 2).sort((a, b) => a[1] - b[1]);
-    for (const [l] of near) { if (out.length >= max) break; const f = flicker(t, l[0] * 0.37 + l[2] * 0.11) * GFX.lampGain * night; out.push([l[0], l[1], l[2], l[3], l[4] * f, l[5] * f, l[6] * f]); }
+    for (const [l] of near) { if (out.length >= max) break; const f = flicker(t, l[0] * 0.37 + l[2] * 0.11) * GFX.lampGain * night; out.push([l[0], l[1], l[2], l[3], l[4] * f / tint[0], l[5] * f / tint[1], l[6] * f / tint[2]]); } // R10：夜燈也除掉時段色——夜裡場景壓暗，燈不跟著暗
   }
   return out.slice(0, max);
+}
+// R9（藝術審查 L2「月光影子壓在火把光上」：主角腳下最亮的地方有一條深色影子，暗色乘在橘光上還偏橄欖綠）：站在火把／夜燈光裡的角色，
+// 太陽／月亮的影子照被照亮的程度淡掉（近處的燈把那塊地照亮了，遠方月光的影子就看不出來）。量化到 0.1，閃動不會每幀改。
+export function shadowAlpha(lights, x, y, z) {
+  return Math.round(GFX.shadow * (1 - 0.8 * Math.min(1, lightAt(lights, x, y, z) * 1.6)) * 10) / 10;
 }
 // 某一點被這些光照到的亮度（角色明暗用，和著色器 g211Lights 同一個衰減）
 export function lightAt(lights, x, y, z) {
@@ -270,7 +291,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       f = Math.min(1, Math.max(0.6, (lum(col.sun) * sunK * s[0] * cl + lum(col.sky) * skyK * s[1]) * s[2])); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
     }
     if (!lightsNow.length) return f;
-    return Math.min(1.35, f + 0.8 * lightAt(lightsNow, x + 0.5, -Altitude.getCellHeight(x, y) - 1, y + 0.5)); // R6：火把、夜燈照到的角色變亮（和地面同一組光）
+    return Math.min(1.35, f + 1.1 * lightAt(lightsNow, x + 0.5, -Altitude.getCellHeight(x, y) - 1, y + 0.5)); // R6：火把、夜燈照到的角色變亮（和地面同一組光）；R9 火把改暖橘後亮度（luma）變低，0.8→1.1 讓角色亮度回到 R8（夜裡角色要看得清楚）
   };
   // R6) 環境（台灣時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
   let env = null, envAt = -Infinity, forcedTime = null, forcedWeather = null, forcedWind = null, windNow = 0, cloudPos = [0, 0], cloudAmount = GFX.cloud, prevT = 0;
@@ -285,12 +306,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function collectLights(t) {
     lightsNow = [];
     if (!state.lamps || !env) return;
-    const h = hero(), at = e => { const x = e.position[0] + 0.5, z = e.position[1] + 0.5; return { x, z, y: -Altitude.getCellHeight(e.position[0], e.position[1]) - GFX.torch.height }; };
+    const h = hero(), at = e => { const [ox, oz] = torchOffset(e.direction), x = e.position[0] + 0.5 + ox, z = e.position[1] + 0.5 + oz; return { x, z, y: -Altitude.getCellHeight(e.position[0], e.position[1]) - GFX.torch.height }; };
     if (!h?.position) return;
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
-    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000 });
+    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
   }
   function pointUniforms(p) {
     lp.fill(0); lc.fill(0);
@@ -383,23 +404,25 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (!vtx && modelsData) buildVtx();
     Entity.prototype.hideShadow = state.newShadow ? true : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = glState.program, tint = sky ? tintD(env.tod.tint) : [0, 0, 0];
+    const gray = sky ? overcast(env) : 0; // R10 陰雨天降飽和；角色只降一半（看得清）
+    const tintM = sky ? tintD(env.tod.tint.map(c => c * modelNight(env.tod.night))) : tint; // R10：模型／動畫模型沒有烘焙的月光那一份，夜裡另外壓（和地面一樣暗）
     if (programs.ground) {
       const p = programs.ground; gl.useProgram(p); lightUniforms(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0);
-      put(p, 'uG211TintD', gl.uniform3f, ...tint); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet * (1 - 0.6 * env.tod.night) : 0); pointUniforms(p);
+      put(p, 'uG211TintD', gl.uniform3f, ...tint); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p); // R10：雨夜地面一樣濕（不再夜裡打折）
     }
     if (programs.models) {
       const p = programs.models, ms = clockMs(), night = sky && state.wind && !env.indoor ? env.tod.night : 0, dir = sky ? env.weather.windDir : [1, 0];
-      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tint); pointUniforms(p);
+      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tintM); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p);
       put(p, 'uG211Night', gl.uniform4f, night, windowsLit(ms, night), nightSeed(ms), night * 0.9);
       put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
       if (vtx?.tex) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
     }
-    if (programs.anim) { gl.useProgram(programs.anim); put(programs.anim, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(programs.anim, 'uG211TintD', gl.uniform3f, ...tint); }
+    if (programs.anim) { gl.useProgram(programs.anim); put(programs.anim, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(programs.anim, 'uG211TintD', gl.uniform3f, ...tintM); put(programs.anim, 'uG211Gray', gl.uniform1f, gray); }
     if (programs.sprite) {
       const S = sunL, p = programs.sprite, m = modelView, v = [m[0] * S[0] + m[4] * S[1] + m[8] * S[2], m[1] * S[0] + m[5] * S[1] + m[9] * S[2]], n = Math.hypot(...v) || 1;
       const k = sky ? Math.max(env.weather.sunDim, 0.85 * env.tod.night, 0.9 * (1 - lum(env.tod.sun))) : 1; // 夜裡、晨昏的邊緣光（月光／斜陽）不減：角色對背景的對比不比正午低（使用者 12/08）
-      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(env.tod.sprite) : [0, 0, 0]));
+      gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(env.tod.sprite) : [0, 0, 0])); put(p, 'uG211Gray', gl.uniform1f, gray * 0.5);
       put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim * k : 0, state.light ? GFX.side * k : 0); put(p, 'uG211RimColor', gl.uniform3f, ...(sky ? env.tod.rim : GFX.rimColor));
     }
     gl.useProgram(prev);
@@ -415,10 +438,14 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       if (!castsShadow(e)) return;
       const r = e.boundingRect, h = r ? r.y2 - r.y1 : 0;
       const { dir, len, width } = shadowShape(L, refH && h > 0 ? h / refH : 1);
-      const cx = e.position[0] + 0.5, cz = e.position[1] + 0.5, c = meshCache.get(e); // 站著不動的 NPC＋太陽每秒才換一次 → 上一幀的網格直接用（R7 世界樹 4 倍降速：每幀重算 1.0 ms）
-      if (c && c.cx === cx && c.cz === cz && c.d0 === dir[0] && c.d1 === dir[1] && c.len === len && c.width === width) { if (at + c.data.length > verts.length) return false; verts.set(c.data, at); at += c.data.length; n++; return; }
+      const cx = e.position[0] + 0.5, cz = e.position[1] + 0.5, c = meshCache.get(e), a = lightsNow.length ? shadowAlpha(lightsNow, cx, -Altitude.getCellHeight(e.position[0], e.position[1]) - 1, cz) : GFX.shadow; // 沒有點光源（白天）＝不讀地面 // 站著不動的 NPC＋太陽每秒才換一次 → 上一幀的網格直接用（R7 世界樹 4 倍降速：每幀重算 1.0 ms）
+      if (c && c.cx === cx && c.cz === cz && c.d0 === dir[0] && c.d1 === dir[1] && c.len === len && c.width === width) {
+        if (at + c.data.length > verts.length) return false;
+        if (c.data[5] !== Math.fround(a)) for (let k = 5; k < c.data.length; k += 6) c.data[k] = a; // 只有濃度變（火把、夜燈靠近）：改那一欄，不重算網格
+        verts.set(c.data, at); at += c.data.length; n++; return;
+      }
       if (!c && ++fresh > GFX.shadowFirst) return; // r5：第一次出現的分幀建（這幀先不畫它的影子）
-      const from = at; at = shadowMesh(verts, at, cx, cz, dir, len, width, GFX.shadow, corner);
+      const from = at; at = shadowMesh(verts, at, cx, cz, dir, len, width, a, corner);
       meshCache.set(e, { cx, cz, d0: dir[0], d1: dir[1], len, width, data: verts.slice(from, at) });
       n++;
     });
@@ -466,7 +493,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const m = viewNow, d = env.weather.windDir, wx = (m[0] * d[0] + m[8] * d[1]) * windNow;
     const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prog = glState.program, mask = glState.depthMask;
     gl.useProgram(particleP); gl.bindVertexArray(particleVao); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    for (const [kind, n, a] of list) { gl.uniform4f(uni(particleP, 'uG211P'), (now() / 1000) % 3600, kind, gl.canvas.width / Math.max(1, gl.canvas.height), wx); gl.uniform1f(uni(particleP, 'uG211A'), a); gl.drawArrays(gl.TRIANGLES, 0, Math.round(n) * 6); }
+    for (const [kind, n, a] of list) { gl.uniform4f(uni(particleP, 'uG211P'), (now() / 1000) % 3600, kind, gl.canvas.width / Math.max(1, gl.canvas.height), wx); gl.uniform1f(uni(particleP, 'uG211A'), a); gl.uniform3f(uni(particleP, 'uG211PTint'), ...(state.sky ? env.tod.tint : [1, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, Math.round(n) * 6); }
     gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
   }
   const fxOuter = EffectManager.render;

@@ -39,21 +39,32 @@ const clamp01 = x => Math.min(1, Math.max(0, x));
 // 時段色（依太陽仰角內插）：sun＝烘焙地面「太陽那一份」的顏色倍率（夜裡換成月光：方向同一個，烘焙影子才對得上）、sky＝天空那一份、
 // tint＝整個場景（地面、模型）最後乘的顏色、sprite＝角色／怪物（比場景亮：夜裡角色要比背景清楚，使用者 12/08 底線）、
 // night＝夜燈與窗戶亮的程度、rim＝邊緣光顏色。正午全是 1＝R5 已校準的畫面。
-// 夜晚亮度底線（使用者 12/08）：整體平均亮度 ≥ 正午 65%，偏藍月光（實拍數字見 REPORT R6）。
+// R10 夜晚（使用者 12/10：「晚上超級不像晚上、太亮」，取代 12/08 的 65% 底線）：場景整體降到正午約 30～40%、偏藍月光（業界夜景：環境光約白天 25～35%、色溫偏冷），
+// 火把、窗燈、燈籠因此變成焦點（那些光在著色器裡除掉 tint，不跟著變暗）；角色 sprite 只降到約 0.7，加上火把光，輪廓與名字仍清楚（火把處 ≥ 正午 50%）。
 const KEYS = [
-  { e: -14, sun: [0.54, 0.6, 0.74], sky: [0.7, 0.76, 0.9], tint: [0.8, 0.86, 1.0], sprite: [0.96, 0.98, 1.03], night: 1, rim: [0.66, 0.78, 1.0] },
-  { e: -5, sun: [0.54, 0.56, 0.74], sky: [0.72, 0.76, 0.94], tint: [0.87, 0.88, 1.0], sprite: [0.97, 0.97, 1.01], night: 0.85, rim: [0.85, 0.74, 0.9] },
+  { e: -14, sun: [0.46, 0.52, 0.7], sky: [0.6, 0.68, 0.86], tint: [0.36, 0.43, 0.64], sprite: [0.68, 0.72, 0.88], night: 1, rim: [0.66, 0.78, 1.0] },
+  { e: -5, sun: [0.5, 0.52, 0.72], sky: [0.66, 0.7, 0.9], tint: [0.6, 0.62, 0.82], sprite: [0.84, 0.84, 0.94], night: 0.85, rim: [0.85, 0.74, 0.9] },
   { e: 1, sun: [0.96, 0.82, 0.68], sky: [0.9, 0.86, 0.9], tint: [0.99, 0.96, 0.95], sprite: [1.0, 0.97, 0.95], night: 0.35, rim: [1.0, 0.7, 0.46] },
   { e: 9, sun: [1.03, 0.93, 0.8], sky: [0.96, 0.93, 0.93], tint: [1.01, 0.99, 0.96], sprite: [1.01, 0.99, 0.97], night: 0, rim: [1.0, 0.8, 0.56] },
   { e: 26, sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], sprite: [1, 1, 1], night: 0, rim: [1.0, 0.86, 0.62] },
 ];
-export function timeOfDay(elev) {
-  if (elev <= KEYS[0].e) return { ...KEYS[0], elev };
-  for (let i = 1; i < KEYS.length; i++) if (elev <= KEYS[i].e) {
-    const a = KEYS[i - 1], b = KEYS[i], t = (elev - a.e) / (b.e - a.e);
+// R9（使用者 12/09：清晨 06:40 和黃昏 17:00 都是濃橘分不出來）：上午用另一組——偏冷、偏淡的晨光（淡金太陽＋帶青的天空與陰影），
+// 下午／黃昏維持上面那組橘紅。深夜（−14°）與正午（26°）兩端兩組相同，換組時不跳色。
+const KEYS_AM = [
+  KEYS[0],
+  { e: -5, sun: [0.56, 0.62, 0.78], sky: [0.7, 0.8, 0.94], tint: [0.64, 0.7, 0.84], sprite: [0.86, 0.88, 0.94], night: 0.7, rim: [0.78, 0.88, 1.0] }, // R10：天亮前跟著夜晚變暗（06:40 那格不變）
+  { e: 1, sun: [0.94, 0.95, 0.86], sky: [0.8, 0.95, 1.04], tint: [0.94, 1.0, 1.03], sprite: [0.99, 1.0, 1.0], night: 0.15, rim: [1.0, 0.94, 0.78] },
+  { e: 9, sun: [1.02, 0.99, 0.9], sky: [0.95, 0.99, 1.01], tint: [1.0, 1.0, 1.0], sprite: [1.01, 1.0, 0.99], night: 0, rim: [1.0, 0.9, 0.68] },
+  KEYS[4],
+];
+export function timeOfDay(elev, morning = false) {
+  const K = morning ? KEYS_AM : KEYS;
+  if (elev <= K[0].e) return { ...K[0], elev };
+  for (let i = 1; i < K.length; i++) if (elev <= K[i].e) {
+    const a = K[i - 1], b = K[i], t = (elev - a.e) / (b.e - a.e);
     return { sun: mix3(a.sun, b.sun, t), sky: mix3(a.sky, b.sky, t), tint: mix3(a.tint, b.tint, t), sprite: mix3(a.sprite, b.sprite, t), night: mix(a.night, b.night, t), rim: mix3(a.rim, b.rim, t), elev };
   }
-  return { ...KEYS.at(-1), elev };
+  return { ...K.at(-1), elev };
 }
 
 // 地圖氣候：室內與地城沒有天氣、不受日夜影響（使用者 12/08）；沙漠起沙不下雨；冷的地圖下雪；其餘溫帶。
@@ -139,10 +150,10 @@ export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12
 export function environment(map, ms, forcedKind = null) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）
   const climate = climateOf(map);
   if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
-  const sun = sunPosition(ms), tod = timeOfDay(sun.elev);
+  const sun = sunPosition(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
   let weather = weatherAt(map, ms);
   if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: WEATHER[forcedKind].rain > 0 ? 1 : 0 };
-  weather.sunDim += (1 - weather.sunDim) * tod.night * 0.7; // 夜裡本來就只剩月光，雲雨再壓會低於正午 65%（使用者 12/08 下限）：夜越深、天氣遮光越少
+  // R10：拿掉 R6「夜裡天氣遮光拉回」（為 65% 底線而設，雨夜只比雨天白天暗 9%）；雨夜照樣被雲雨再壓暗（中控 12/10）
   return { climate, indoor: false, sun, tod, weather, wind: gust(weather.wind, ms / 1000) };
 }
 // 夜裡亮窗的比例（使用者 12/08：黃昏漸亮、深夜部分熄燈、清晨漸熄）：台灣時刻的小時（0～24）＋時段的 night。

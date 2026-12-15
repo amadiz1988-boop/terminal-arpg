@@ -1,16 +1,16 @@
 // G8L-211 畫面增強 R6（第二段）：日夜、天氣、火把／夜燈、風擺頂點表、場景清單的純規則。
 // - 太陽：台北日出日落和外部天文表對照（sunrisesunset.io／中央氣象署同日數字，差 ≤5 分鐘）。
 // - 天氣：每段 20～60 分鐘、相鄰段不同、晴天最多、室內沒有天氣、同一時刻同一張圖結果固定（大家看到同一個天氣）。
-// - 夜晚亮度下限的源頭：夜裡天氣遮光被拉回（使用者 12/08 夜晚 ≥ 正午 65%）。
+// - 夜晚亮度（R10 使用者 12/10：晚上要明顯變暗，取代 12/08 的 65% 底線）：場景約正午 30～40%、角色較亮；雨夜不再被拉回。
 // - 伺服器時刻優先於裝置時鐘（app.js state SSE full 的 ts）。
 // - 點光源上限、頂點表只標有分類的貼圖、場景分類用原廠 RSM 韓文名。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SEGMENT, WEATHER, boundary, climateOf, environment, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { GFX, pickLights, lightAt, vertexTable, torchAmount, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, modelNight, overcast, pickLights, lightAt, vertexTable, torchAmount, torchOffset, shadowAlpha, flicker, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
-import { classOf, isLampGlass, lampGlassOf, sceneOf, townStyle, windowRects, windowsWanted, windowsOf } from './bake-odin-gfx-scene.mjs';
+import { HOUSE_LIGHT, TOWN_LIGHT, classOf, dedupeLights, isLampGlass, lampGlassOf, sceneOf, townStyle, windowRects, windowsWanted, windowsOf } from './bake-odin-gfx-scene.mjs';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import animFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
 
@@ -62,10 +62,10 @@ void test('sky: 室內不下雨、不受日夜影響（正午、無風、乾）�
   assert.equal(climateOf('morocc'), 'desert'); assert.equal(climateOf('lutie'), 'snow'); assert.equal(climateOf('prontera'), 'temperate');
 });
 
-void test('sky: 夜裡天氣遮光拉回（雨夜不比晴夜暗太多）；強制天氣走同一條', () => {
+void test('sky R10: 雨夜照樣被雲雨壓暗（不再為 65% 底線拉回）；強制天氣走同一條', () => {
   const night = environment('prontera', tw('2026-12-09', '23:30'), 'rain'), noon = environment('prontera', tw('2026-12-09', '12:00'), 'rain');
   assert.ok(Math.abs(noon.weather.sunDim - WEATHER.rain.sunDim) < 0.02, 'noon rain keeps its dimming');
-  assert.ok(night.weather.sunDim >= WEATHER.rain.sunDim + (1 - WEATHER.rain.sunDim) * 0.69, `night rain sunDim ${night.weather.sunDim}`);
+  assert.ok(Math.abs(night.weather.sunDim - WEATHER.rain.sunDim) < 0.02, `night rain sunDim ${night.weather.sunDim}`);
   assert.equal(night.weather.kind, 'rain'); assert.equal(night.weather.wet, 1);
 });
 
@@ -88,7 +88,7 @@ void test('sky: 亮窗 — 白天 0、入夜 75%、深夜部分熄燈；同一�
 });
 
 void test('gfx: 點光源 — 主角火把半徑 5～6 格、其他玩家較暗且有上限、總數 ≤ MAX_LIGHTS', () => {
-  assert.ok(GFX.torch.radius >= 5 && GFX.torch.radius <= 6);
+  assert.ok(Math.abs(GFX.torch.radius - 5.5 * 0.6) < 0.05 && Math.abs(GFX.torch.otherRadius - 4.5 * 0.6) < 0.05, 'R10: 火把半徑縮到 R9 的 60%');
   const others = Array.from({ length: 20 }, (_, i) => ({ x: i, y: 0, z: 0 })), mapLights = Array.from({ length: 40 }, (_, i) => [i, -3, 1, 8, 1, 0.7, 0.4]);
   const l = pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 1, night: 1, t: 3 });
   assert.equal(l.length, MAX_LIGHTS);
@@ -142,6 +142,81 @@ void test('scene R8: 人工排除名單 — 藝術審查 R7-B2 表上 20 張普�
   for (const n of [`${P}pron_min04_01.bmp`, `${P}prontrade_02.bmp`, `${P}al-hou-sw1.bmp`, `${P}wepon-wall-1.bmp`, `${P}pron-house-4.bmp`, `${P}pron-tl1.bmp`, 'pron-ch3.bmp', 'pron-ch10.bmp', `${P}xpron-ch1.bmp`])
     assert.equal(windowRects(synth(), 128, 128, undefined, n).length, 2, `kept: ${n}`);
 });
+void test('sky R9: 清晨和黃昏分得出 — 上午偏冷偏淡（淡金帶青）、下午橘紅；深夜與正午兩組相同；太陽在東半邊＝上午', () => {
+  const rb = c => c[0] / c[2];
+  for (const e of [-3, 1, 5]) {
+    const am = timeOfDay(e, true), pm = timeOfDay(e, false);
+    assert.ok(rb(am.sun) < rb(pm.sun) - (e > 0 ? 0.1 : 0.03), `sun e=${e} ${am.sun} vs ${pm.sun}`); // 日出前兩組都偏藍，差距小
+    assert.ok(am.sky[1] > am.sky[0] && am.sky[2] > am.sky[0] && am.tint[2] >= am.tint[0], `morning sky/tint lean cyan e=${e} ${am.sky}`);
+    assert.ok(rb(pm.tint) > rb(am.tint), `dusk tint redder e=${e}`);
+    assert.ok(am.rim[2] > pm.rim[2], `morning rim paler e=${e}`);
+  }
+  for (const e of [-30, -14, 26, 60]) assert.deepEqual(timeOfDay(e, true), timeOfDay(e, false), `same at e=${e}`);
+  assert.deepEqual(timeOfDay(1), timeOfDay(1, false), 'default = afternoon set (R8 behaviour)');
+  const dawn = environment('prontera', tw('2026-12-09', '06:40'), 'clear'), dusk = environment('prontera', tw('2026-12-09', '17:00'), 'clear');
+  assert.ok(dawn.sun.az < 180 && dusk.sun.az > 180);
+  assert.deepEqual(dawn.tod, timeOfDay(dawn.sun.elev, true)); assert.deepEqual(dusk.tod, timeOfDay(dusk.sun.elev, false));
+  assert.ok(rb(dusk.tod.tint) > rb(dawn.tod.tint) + 0.05, `06:40 vs 17:00 tint ${dawn.tod.tint} / ${dusk.tod.tint}`);
+  assert.ok(dawn.tod.night < 0.3, 'dawn torch/lamps already fading');
+});
+
+void test('gfx R9: 火把像火把 — 暖橘、顏色除掉時段色、光心偏右手、閃動 0.5～2 Hz 比燈深', () => {
+  const T = GFX.torch, [r, g, b] = T.color;
+  assert.ok(r === 1 && g <= 0.6 && b <= 0.25, `warm orange, not pale yellow ${String(T.color)}`);
+  assert.ok(T.gain < 1.3, 'below the R8 1.3 that clipped into a white disc');
+  const night = [0.8, 0.86, 1.0], l = pickLights({ hero: { x: 0, y: 0, z: 0 }, torch: 1, t: 0.3, tint: night })[0], f = 1 + (flicker(0.3, 0) - 1) * T.flickerDepth;
+  assert.ok(Math.abs(flicker(0.3, 0) - 1) > 0.01, 'sample a moment that flickers');
+  [r, g, b].forEach((c, i) => assert.ok(Math.abs(l[4 + i] - c / night[i] * T.gain * f) < 1e-9, `channel ${i} divided by the night tint`));
+  assert.ok(Math.abs(l[4] * night[0] / (l[6] * night[2]) - r / b) < 1e-9, 'after the scene tint it is the torch colour again');
+  const noTint = pickLights({ hero: { x: 0, y: 0, z: 0 }, torch: 1, t: 0.3 })[0]; assert.ok(Math.abs(noTint[4] - r * T.gain * f) < 1e-9, 'no tint given = plain colour');
+  // 右手（RO 方向 0 南、2 西、4 北、6 東；Legacy EntityWalk.js:139）
+  const close = (a, b2) => a.every((x, i) => Math.abs(x - b2[i]) < 1e-9);
+  const [h, fw] = T.hand;
+  assert.ok(close(torchOffset(4), [h, fw]), `facing north: right = east ${String(torchOffset(4))}`);
+  assert.ok(close(torchOffset(0), [-h, -fw]), 'facing south: right = west');
+  assert.ok(close(torchOffset(6), [fw, -h]), 'facing east: right = south');
+  assert.ok(close(torchOffset(2), [-fw, h]), 'facing west: right = north');
+  assert.ok(close(torchOffset(undefined), torchOffset(0)) && close(torchOffset('x'), torchOffset(0)), 'unknown direction = south');
+  assert.ok(Math.hypot(...torchOffset(3)) < 1, 'only slightly off centre');
+  let lo = Infinity, hi = -Infinity; for (let t = 0; t < 30; t += 0.01) { const v = flicker(t, 0); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  assert.ok(hi - 1 <= 0.085 && 1 - lo <= 0.085, `lamp flicker within ±8.5% (${lo}, ${hi})`);
+  assert.ok(T.flickerDepth > 1 && (hi - 1) * T.flickerDepth <= 0.13, 'torch flickers deeper than lamps but ≤ ±13%');
+  const others = pickLights({ hero: { x: 0, y: 0, z: 0 }, others: [{ x: 1, y: 0, z: 0 }], torch: 1, t: 0 });
+  assert.ok(others[1][4] < others[0][4] && others[1][3] === T.otherRadius, 'other players dimmer');
+});
+
+void test('gfx R9: 影子在火把／夜燈光裡淡掉（藝術審查 L2）', () => {
+  assert.equal(shadowAlpha([], 0, 0, 0), GFX.shadow, 'no light = full shadow');
+  const torch = [[0, -1.6, 0, 5.5, 1.1, 0.55, 0.2]];
+  assert.ok(shadowAlpha(torch, 0, -1, 0) <= 0.35, `under the torch ${shadowAlpha(torch, 0, -1, 0)}`);
+  assert.equal(shadowAlpha(torch, 8, -1, 0), GFX.shadow, 'outside the radius = full shadow');
+  const mid = shadowAlpha(torch, 3.5, -1, 0); assert.ok(mid > shadowAlpha(torch, 0, -1, 0) && mid < GFX.shadow, `fades with distance ${mid}`);
+  assert.equal(Math.round(mid * 10) / 10, mid, 'quantised to 0.1 (flicker does not rewrite meshes every frame)');
+  assert.ok(shadowAlpha(torch, 0, -1, 0) >= GFX.shadow * 0.2 - 1e-9, 'never fully removed');
+});
+
+void test('scene R9: 沙漠城／燈籠城每棟房屋正面一盞暖光；其他城不加；重複光源合併；夢羅克 4 張標不準的窗排除', () => {
+  const house = rsm('a\\민가.rsm'), lamp = rsm('a\\가로등.rsm');
+  const boxless = rsm('a\\민가2.rsm');
+  const raw = { rsm: { [boxless]: { tex: ['wall2.bmp'] }, [house]: { tex: ['wall.bmp'], box: { min: [-40, -20, -20], max: [40, 0, 40] } }, [lamp]: { tex: ['lamp.bmp'], box: { min: [0, -10, 0], max: [0, 0, 0] } } },
+    inst: [{ f: boxless, x: 60, y: 0, z: 60, s: [1, 1, 1] }, { f: house, x: 100, y: 0, z: 50, s: [0.2, 0.2, 0.2] }, { f: lamp, x: 10, y: 0, z: 20, s: [1, 1, 1] }, { f: lamp, x: 10.5, y: 0, z: 20.5, s: [1, 1, 1] }], lights: [] };
+  const desert = sceneOf('morocc', raw).lights, half = 60 / 2 * 0.2; // 短邊 60（z，x 是 80）× 縮放；沒有外框的房屋不放
+  assert.equal(townStyle('morocc'), 'desert'); assert.equal(townStyle('moc_fild01'), 'default', 'fields stay default'); assert.equal(townStyle('morocc_in'), 'default'); assert.equal(townStyle('veins'), 'desert');
+  const H = desert.filter(l => l[3] === HOUSE_LIGHT.radius);
+  assert.equal(H.length, 1);
+  assert.deepEqual(H[0].slice(0, 3), [100, -HOUSE_LIGHT.height, 50 - half - HOUSE_LIGHT.out], 'in front (south, camera side) of the wall');
+  assert.deepEqual(H[0].slice(4), TOWN_LIGHT.desert.map(c => Math.round(c * HOUSE_LIGHT.gain * 100) / 100));
+  assert.equal(sceneOf('payon', raw).lights.filter(l => l[3] === HOUSE_LIGHT.radius).length, 1, 'lantern towns too');
+  for (const m of ['prontera', 'g8l_hub', 'geffen', 'prt_fild08']) assert.equal(sceneOf(m, raw).lights.filter(l => l[3] === HOUSE_LIGHT.radius).length, 0, m);
+  assert.equal(sceneOf('prontera', raw).lights.length, 1, 'two lamps 0.7 apart = one light');
+  assert.equal(dedupeLights([[0, 0, 0, 8, 1, 1, 1], [1.6, 0, 0, 8, 1, 1, 1]]).length, 2, '1.6 apart kept');
+  assert.equal(dedupeLights([[0, 0, 0, 8, 1, 1, 1], [1, 0, 0, 8, 0.5, 1, 1]]).length, 2, 'different colour kept');
+  assert.equal(dedupeLights([[0, 0, 0, 8, 1, 1, 1], [0, 5, 1, 8, 1, 1, 1]]).length, 1, 'height ignored (same spot on the map)');
+  const P = '¸ð·ÎÄÚ\\';
+  for (const n of ['moh2-r', 'mo-shop2', 'mo-house-wall1', 'mo-house-wall2']) assert.deepEqual(windowRects(synth(), 128, 128, undefined, `${P}${n}.bmp`), [], n);
+  for (const n of ['moh2-w1', 'mo-house-wall3', 'mo-shop1', 'moh2-rr', 'mo-house-wall12']) assert.equal(windowRects(synth(), 128, 128, undefined, `${P}${n}.bmp`).length, 2, `kept: ${n}`);
+});
+
 void test('scene/gfx R7: 燈罩玻璃 —整張偏白低彩度才算；頂點表把燈罩標 1、其他燈的貼圖 0', () => {
   const tex = c => { const px = new Uint8Array(64 * 64 * 4); for (let i = 0; i < px.length; i += 4) px.set([...c, 255], i); return px; };
   assert.equal(isLampGlass(tex([235, 230, 215]), 64, 64), true, 'white shade');
@@ -205,4 +280,40 @@ void test('glsl: 模型頂點／前景動畫模型注入 — 原文全留', () =
   assert.ok(vs.includes('vec4( g211Sway(aPosition), 1.0);'), 'only the position goes through sway');
   assert.match(vs, /if \(uG211VtxOn < 0\.5\) return p;|uG211VtxOn/, 'off switch');
   const a = injectAnimated(animFs); assert.ok(a); keepsOriginal(animFs, a);
+});
+
+void test('sky R10: 夜晚場景明顯變暗、偏藍；角色比場景亮；清晨 06:40／黃昏不變', () => {
+  const Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], n = timeOfDay(-30);
+  const scene = Y(n.tint) * Y(n.sun);
+  assert.ok(Y(n.tint) >= 0.3 && Y(n.tint) <= 0.5, `night tint luma ${Y(n.tint)}`);
+  assert.ok(scene <= 0.3, `night scene (tint × moon) ${scene}`);
+  assert.ok(n.tint[2] / n.tint[0] >= 1.6, 'cold moonlight');
+  assert.ok(Y(n.sprite) >= 0.65 && Y(n.sprite) <= 0.8 && Y(n.sprite) > Y(n.tint) + 0.2, `sprites readable but still night ${Y(n.sprite)}`);
+  assert.deepEqual(timeOfDay(1.8, true).tint.map(x => +x.toFixed(4)), [0.946, 1, 1.027].map(x => +x.toFixed(4)), 'R9 dawn 06:40 unchanged');
+  assert.deepEqual(timeOfDay(2, false).tint.map(x => +x.toFixed(4)), timeOfDay(2).tint.map(x => +x.toFixed(4)));
+  const dusk = timeOfDay(2); assert.ok(Math.abs(dusk.tint[0] - (0.99 + (1.01 - 0.99) / 8)) < 1e-9, 'R9 dusk unchanged');
+});
+
+void test('gfx R10: 夜燈也除掉時段色（夜裡不跟著場景變暗）', () => {
+  const tint = [0.36, 0.43, 0.64], lamp = [5, -3, 5, 8, 1, 0.7, 0.4];
+  const l = pickLights({ hero: { x: 0, y: 0, z: 0 }, mapLights: [lamp], torch: 0, night: 1, t: 2, tint })[0], f = flicker(2, 5 * 0.37 + 5 * 0.11) * GFX.lampGain;
+  [4, 5, 6].forEach((k, i) => assert.ok(Math.abs(l[k] - lamp[k] * f / tint[i]) < 1e-9, `channel ${i}`));
+  const plain = pickLights({ hero: { x: 0, y: 0, z: 0 }, mapLights: [lamp], torch: 0, night: 1, t: 2 })[0];
+  assert.ok(Math.abs(plain[4] - lamp[4] * f) < 1e-9, 'no tint = unchanged');
+});
+
+void test('gfx R10: 模型夜裡多壓一截（和地面月光同暗），晨昏幾乎不變', () => {
+  assert.equal(modelNight(0), 1);
+  assert.ok(Math.abs(modelNight(1) - 0.62) < 1e-9);
+  assert.ok(modelNight(0.135) > 0.99, 'dawn 06:40 ~ unchanged');
+  assert.ok(modelNight(0.5) < modelNight(0.3) && modelNight(0.3) < 1);
+});
+
+void test('gfx R10 雨: 陰雨降飽和的量跟雲量走——晴 0、陰天中間、雨／暴風最多；夜裡降到 40%', () => {
+  const at = (kind, night = 0) => overcast({ weather: WEATHER[kind], tod: { night } });
+  assert.equal(at('clear'), 0);
+  assert.ok(at('cloudy') > 0.3 && at('cloudy') < at('rain'), `cloudy ${at('cloudy')}`);
+  assert.ok(Math.abs(at('rain') - 0.55) < 1e-9 && Math.abs(at('storm') - 0.55) < 1e-9);
+  assert.ok(Math.abs(at('rain', 1) - 0.22) < 1e-9, 'night: picture is already dark blue');
+  assert.ok(at('sand') === 0, 'desert sand storm keeps its colour');
 });
