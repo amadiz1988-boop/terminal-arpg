@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { TIMEOUT_POLL_BODY, callBody } from './check-no-state-polling.mjs';
 import { astEntries, guardDecides, internalRouteHandlers, lineAt, normalizePath, parseScript, sseTextSends, subRouteEntries } from './flow-ast.mjs';
 import { validateRuntime } from './g211-flow-probe.mjs';
+import { checkNativeFrames, readNotifyEvents } from './native-events-pairing.mjs';
 
 export const REGISTRY_PATH = 'docs/g211/flow-registry.json';
 export const SERVER_ENTRY = 'ops/ro-stack/dashboard.mjs';
@@ -437,7 +438,7 @@ export function scanRepo(root, opts = {}) {
     if (!it.multi) { if (seen.has(id)) continue; seen.add(id); }
     entries.push({ kind: it.kind, file: it.file, key: it.key });
   }
-  return { entries, nativeSkipped, internal: internalGuard(serverTexts) };
+  return { entries, nativeSkipped, internal: internalGuard(serverTexts), notifyEvents: readNotifyEvents(readText) };
 }
 
 // ---- registry <-> scan ----
@@ -495,7 +496,7 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
   // SSE pairing: sent <-> listened on the Web side; a Native aux type the relay forwards <-> a Native producer (needs NATIVE_REPO).
   const orphanOk = new Set((registry.entries ?? []).filter((e) => String(e.orphan ?? '').trim()).map(idOf));
   const names = (prefix, kind = 'sse-event') => new Set(scan.entries.filter((e) => e.kind === kind && e.key.startsWith(prefix)).map((e) => e.key.slice(prefix.length)));
-  const sent = names('send:'); const heard = names('listen:'); const produced = names('frame:', 'native-frame');
+  const sent = names('send:'); const heard = names('listen:');
   const orphan = (e, detail) => { if (!orphanOk.has(idOf(e))) problems.push({ code: 'SSE_ORPHAN', kind: e.kind, file: e.file, key: e.key, detail }); };
   const once = new Set();
   for (const e of scan.entries) {
@@ -503,8 +504,8 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
     once.add(idOf(e));
     if (e.kind === 'sse-event' && e.key.startsWith('send:') && !heard.has(e.key.slice(5))) orphan(e, 'sent, but no client listens; add the listener or orphan:"reason"');
     if (e.kind === 'sse-event' && e.key.startsWith('listen:') && !sent.has(e.key.slice(7)) && !EVENTSOURCE_BUILTIN.has(e.key.slice(7))) orphan(e, 'listened, but no server sends it; add the sender or orphan:"reason"');
-    if (!scan.nativeSkipped && e.kind === 'relay-frame' && e.key.startsWith('aux:') && !produced.has(e.key.slice(4))) orphan(e, 'the relay forwards this Native aux type, but Native never sends it; orphan:"reason"');
   }
+  if (scan.notifyEvents !== undefined) problems.push(...checkNativeFrames({ table: scan.notifyEvents, entries: scan.entries, registry }));
   problems.push(...(scan.internal ?? []));
 
   // Flows that still have no code row (follow-up registration): the count may only go down, like UNTRIAGED.
