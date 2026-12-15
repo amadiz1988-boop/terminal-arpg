@@ -73,8 +73,7 @@ export function auctionCompletion(command, receipt, snapshot) {
       command.charId !== receipt.charId) return 'PENDING';
   if (receipt.outcome === 'UNCERTAIN') return 'UNCERTAIN';
   if (receipt.outcome === 'REJECTED') return 'REJECTED';
-  // Cancellation receipts lack inventory revisions: read the original record
-  // and ledger via its authenticated owner route before showing a refund.
+  // A cancellation receipt without its values (rt:1 / older Native) stays in checking: no record readback (J-D3 S4).
   if (receipt.schema === 'g8l-auction-close-v1') return 'AWAITING_RECORD_READBACK';
   if (command.status !== 'CONFIRMED' || command.resultingRevision !== receipt.resultingRevision ||
       snapshot?.consistent !== true || snapshot.charId !== receipt.charId || snapshot.accountId !== receipt.accountId ||
@@ -82,6 +81,96 @@ export function auctionCompletion(command, receipt, snapshot) {
       !integer(snapshot.inventoryGeneration, receipt.inventoryGenerationAfter) || !integer(snapshot.zeny) ||
       (snapshot.revision === receipt.resultingRevision && snapshot.zeny !== receipt.ops.at(-1)?.zenyAfter)) return 'AWAITING_READBACK';
   return 'CONFIRMED';
+}
+
+// G8L-211 J-D3 S4 (D04-SPEC §3–§4): the terminal's own after-values. Domain rows carry id/version/state (BIGINT as decimal
+// strings); the character side is only `gen` (bag generation) and `zeny` (the last op's after), never a copy of the bag.
+const decimalId = (v) => typeof v === 'string' && /^[1-9][0-9]{0,19}$/.test(v) && BigInt(v) <= 18446744073709551615n;
+const VALUE_ROWS = Object.freeze({ listings: true, orders: true, attachments: true, mails: false }); // true: versioned
+const VALUE_ROW_OF = Object.freeze({ service_auction_list: 'listings', service_auction_buy: 'listings', auction_cancel: 'listings',
+  service_auction_order_create: 'orders', service_auction_order_fill: 'orders', auction_order_cancel: 'orders', service_mail_claim: 'attachments' });
+export function parseAuctionValues(values, action) {
+  if (!object(values) || !Object.hasOwn(VALUE_ROW_OF, action ?? '') ||
+      Object.keys(values).some((key) => !['listings', 'orders', 'mails', 'attachments', 'mailsPruned', 'zeny', 'gen'].includes(key))) return null;
+  for (const [key, versioned] of Object.entries(VALUE_ROWS)) {
+    const rows = values[key];
+    if (rows !== undefined && (!Array.isArray(rows) || rows.length > 20 || rows.some((row) => !object(row) || !decimalId(row.id) ||
+        (versioned && (!decimalId(row.version) || typeof row.state !== 'string')) ||
+        (row.mailId !== undefined && !decimalId(row.mailId))))) return null;
+  }
+  const pruned = values.mailsPruned;
+  if (pruned !== undefined && (!object(pruned) || !Array.isArray(pruned.ids) || pruned.ids.length > 16 ||
+      pruned.ids.some((id) => !decimalId(id)) || typeof pruned.more !== 'boolean')) return null;
+  if ((values.zeny !== undefined && !integer(values.zeny)) || (values.gen !== undefined && !integer(values.gen))) return null;
+  return values;
+}
+// Apply each row by its own key/version (a stale or repeated row never overwrites a newer one). Returns true when something changed.
+export function applyAuctionValues(raw, values) {
+  if (!object(raw) || !object(values)) return false;
+  let changed = false;
+  const newer = (row, next) => !row.version || BigInt(next.version) > BigInt(row.version);
+  const merge = (field, next, keep = () => true) => {
+    if (!Array.isArray(raw[field])) return false;
+    let seen = false;
+    raw[field] = raw[field].flatMap((row) => {
+      if (String(row.id) !== next.id) return [row];
+      seen = true;
+      if (!newer(row, next)) return [row];
+      changed = true;
+      const merged = { ...row, ...next };
+      return keep(merged) ? [merged] : [];
+    });
+    return seen;
+  };
+  const active = (row) => row.state === 'ACTIVE';
+  for (const row of values.listings ?? []) {
+    merge('market', row, active); merge('watchListings', row);
+    if (!merge('myListings', row) && row.itemId !== undefined && Array.isArray(raw.myListings)) {
+      raw.myListings = [{ ...row, own: true }, ...raw.myListings]; changed = true;
+    }
+  }
+  for (const row of values.orders ?? []) {
+    merge('orders', row, active); merge('watchOrders', row);
+    if (!merge('myOrders', row) && row.itemId !== undefined && Array.isArray(raw.myOrders)) {
+      raw.myOrders = [{ ...row, own: true }, ...raw.myOrders]; changed = true;
+    }
+  }
+  const summary = { ...(raw.mailSummary?.[0] ?? {}) };
+  const bump = (key, by) => { if (Number.isSafeInteger(summary[key])) summary[key] = Math.max(0, summary[key] + by); };
+  for (const mail of values.mails ?? []) if (Array.isArray(raw.mail) && !raw.mail.some((m) => String(m.id) === mail.id)) {
+    raw.mail = [mail, ...raw.mail]; bump('count', 1); if (!mail.read) bump('unread', 1); changed = true;
+  }
+  for (const att of values.attachments ?? []) {
+    if (!Array.isArray(raw.attachments)) continue;
+    const before = raw.attachments.find((a) => String(a.id) === att.id);
+    if (merge('attachments', att)) {
+      if (before.state === 'UNCLAIMED' && att.state !== 'UNCLAIMED' && newer(before, att)) bump('unclaimed', -1);
+    } else if (att.mailId !== undefined) {
+      raw.attachments = [...raw.attachments, att]; if (att.state === 'UNCLAIMED') bump('unclaimed', 1); changed = true;
+    }
+  }
+  const pruned = new Set(values.mailsPruned?.ids ?? []);
+  if (pruned.size && Array.isArray(raw.mail)) {
+    const kept = raw.mail.filter((m) => !pruned.has(String(m.id)));
+    if (kept.length !== raw.mail.length) changed = true;
+    raw.mail = kept;
+    if (Array.isArray(raw.attachments)) raw.attachments = raw.attachments.filter((a) => !pruned.has(String(a.mailId)));
+    bump('count', -pruned.size);
+  }
+  if (Array.isArray(raw.mail) && Array.isArray(raw.attachments)) // protected = an unclaimed attachment (the read model's EXISTS)
+    raw.mail = raw.mail.map((m) => { const own = raw.attachments.filter((a) => String(a.mailId) === String(m.id));
+      return own.length ? { ...m, protected: own.some((a) => a.state !== 'CLAIMED') } : m; });
+  if (raw.mailSummary?.[0]) raw.mailSummary = [summary];
+  return changed;
+}
+// The character side of a CONFIRMED terminal is on screen only once the live push holds it: the bag generation reached `gen`
+// and the revision passed the result (or equals it with the same zeny). Cancels move no wallet/bag (refund and goods are mail).
+export function auctionValuesComplete(command, values, live) {
+  if (['auction_cancel', 'auction_order_cancel'].includes(command?.action)) return true;
+  const revision = command?.resultingRevision;
+  return integer(values?.gen) && integer(values.zeny) && integer(revision, 1) && object(live) &&
+    integer(live.gen) && live.gen >= values.gen && integer(live.revision) && integer(live.zeny) &&
+    (live.revision > revision || (live.revision === revision && live.zeny === values.zeny));
 }
 
 // Return plain text only. Render with textContent, including player/admin text.

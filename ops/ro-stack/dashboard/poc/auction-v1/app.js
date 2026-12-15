@@ -417,6 +417,7 @@ function sellBlock(inv) {
   if (it.restricted) return '無法交易';
   if (inv.equipped) return '裝備中';
   if (inv.bound) return '已綁定';
+  if (LIVE && !inv.itemIdentity) return '請重新整理後再上架'; // a slot known only from the live push (J-D3 S4)
   return '';
 }
 function renderSell(p) {

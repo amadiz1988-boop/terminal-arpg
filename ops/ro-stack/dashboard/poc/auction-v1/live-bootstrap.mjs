@@ -3,7 +3,9 @@ import { connectServicePush } from '../../service-push.mjs';
 import {stateFetch} from '../../state-write.mjs';
 import {ReasonText} from '../../reason-text.generated.mjs';
 import {readResponseJson, requestResponseJson} from '../../http-read.mjs';
-const client = createAuctionClient({update: showResult});
+// G8L-211 J-D3 S4: a trade completes from Native's pushed values and this page's live push (no automatic readback);
+// a result still missing at its deadline asks the service connection for its existing one full re-entry (Q1).
+const client = createAuctionClient({update: showResult, characterLive: true, resync: () => push?.resync?.()});
 const messages = {
   READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
   READ_CANCELLED: '已停止讀取。',
@@ -57,6 +59,7 @@ async function open() {
   push = connectServicePush({characterId: client.raw.charId, accountId: client.raw.accountId,
     onMail: data => {if (owns() && client.acceptMailEvent(data)) window.dispatchEvent(new Event('auction:native-update'));},
     onService: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onState: state => {if (owns()) client.acceptLive(state);},
     onTimeout: () => {if (owns()) {suspend('disconnected'); location.assign('/?disconnected=1');}},
     onTaken: () => { taken = true; suspend('taken'); document.querySelector('#auction').inert = true; },
     onLock: ({locked}) => {if (owns()) document.querySelector('#auction').inert = locked;}});
