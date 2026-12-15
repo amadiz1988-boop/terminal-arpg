@@ -42,7 +42,7 @@ import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
-import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
+import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -375,7 +375,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  Renderer.init(); gfx = installStageGfx(Renderer.gl, () => gfxOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once
+  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn())); // before the first map: Legacy compiles the ground / model / sprite shaders once
   scopeOverlays();
   EntityEngine();
   SkillEngine();

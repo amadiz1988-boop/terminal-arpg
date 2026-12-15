@@ -68,34 +68,52 @@ export function timeOfDay(elev, morning = false) {
 }
 
 // 地圖氣候：室內與地城沒有天氣、不受日夜影響（使用者 12/08）；沙漠起沙不下雨；冷的地圖下雪；其餘溫帶。
+// 天氣補齊（g211-gfx-weather，12/10）圖→天氣候選表，來源（PLAN.md「圖→天氣候選表」）：
+//   polar／industrial：Legacy 客戶端自帶地圖天氣表 DB/Effects/WeatherEffect.js:34-36（xmas.rsw 下雪、einbroch.rsw cloud3 工業霧）——原廠就是整張圖固定這種天氣；
+//   blossom／autumn／misty：rAthena 有 snow／sakura／leaves／fog 地圖旗標（src/map/clif.cpp:1590-1621 clif_weather_check），但本服 npc/ 沒有任何一張圖設
+//   （git grep 0 筆），所以照台服常識：天津（amatsu）、崑崙、洛陽＝櫻花；斐揚（payon）、斐揚森林、休格（hugel）＝楓葉；尼芙菲姆、古城外圍＝濃霧。
 const INDOOR = /(?:_in\d*$|^in_|_in_|_dun\d*$|_dun_|^.+_tower\d*$|_cas\d+$|^que_|^job_|^gld_dun|^alde_alche|^sec_|^tha_t\d|_maze|_church$|_castle$)/;
 const DESERT = /^(?:morocc|moc_|veins|ve_fild|cmd_fild0[5-9])/;
 const SNOW = /^(?:xmas|rachel|ra_fild|ra_temple|odin_tem|lutie|ice_)/;
 const TROPIC = /^(?:comodo|cmd_fild|umbala|um_fild|ayothaya|ayo_fild|amatsu|ama_fild|brasilis|bra_fild|dewata|dew_fild|malaya|ma_fild)/;
+const POLAR = /^xmas/, INDUSTRIAL = /^(?:einbroch|einbech|ein_fild)/, MISTY = /^(?:niflheim|nif_fild|glast_01)/;
+const BLOSSOM = /^(?:amatsu|ama_fild|gonryun|gon_fild|louyang|lou_fild)/, AUTUMN = /^(?:payon|pay_fild|pay_arche|hugel|hu_fild)/;
 export function climateOf(map) {
   const m = String(map ?? '').toLowerCase();
   if (!m || INDOOR.test(m)) return 'indoor';
+  for (const [name, re] of [['polar', POLAR], ['industrial', INDUSTRIAL], ['misty', MISTY], ['blossom', BLOSSOM], ['autumn', AUTUMN]]) if (re.test(m)) return name;
   return DESERT.test(m) ? 'desert' : SNOW.test(m) ? 'snow' : TROPIC.test(m) ? 'tropic' : 'temperate';
 }
-// 每種氣候的天氣權重（晴天最高）。雨 R4（使用者問大中小雨，中控定）：雨分三級 drizzle 毛毛雨／rain 中雨／storm 暴雨；temperate 原 rain 10 → drizzle 8＋rain 7，
+// 每種氣候的天氣權重（晴天最高；polar 照 Legacy 固定下雪＝只有一種）；
+// 雨 R4（使用者問大中小雨，中控定）：雨分三級 drizzle 毛毛雨／rain 中雨／storm 暴雨；temperate 原 rain 10 → drizzle 8＋rain 7，
 // tropic 同比例（rain 22 → 18＋15），其餘不變。
 export const WEATHER_WEIGHTS = Object.freeze({
   temperate: Object.freeze({ clear: 58, cloudy: 22, drizzle: 8, rain: 7, fog: 7, storm: 3 }),
   tropic: Object.freeze({ clear: 44, cloudy: 22, drizzle: 18, rain: 15, storm: 8, fog: 4 }),
   desert: Object.freeze({ clear: 62, cloudy: 18, sand: 20 }),
   snow: Object.freeze({ clear: 40, snow: 32, cloudy: 20, fog: 8 }),
+  polar: Object.freeze({ snow: 1 }),
+  blossom: Object.freeze({ clear: 42, sakura: 26, cloudy: 16, rain: 10, fog: 6 }),
+  autumn: Object.freeze({ clear: 44, leaves: 26, cloudy: 14, rain: 10, fog: 6 }),
+  industrial: Object.freeze({ smog: 46, cloudy: 26, rain: 14, clear: 14 }),
+  misty: Object.freeze({ fog: 40, cloudy: 30, clear: 18, rain: 12 }),
   indoor: Object.freeze({ clear: 1 }),
 });
 // 每種天氣的參數：cloud 雲遮光比例、sunDim 太陽那一份剩多少、rain／snow／sand 粒子量、fog 霧、wind 風力（0～1）
+// 天氣補齊：petal 櫻花、leaf 落葉、mist 貼地霧團（GPU，odin-gfx-weather.mjs）、smog 霧色偏原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）。
+const W = o => Object.freeze({ rain: 0, snow: 0, sand: 0, fog: 0, petal: 0, leaf: 0, mist: 0, smog: 0, ...o });
 export const WEATHER = Object.freeze({
-  clear: Object.freeze({ cloud: 0.42, sunDim: 1, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.25 }),
-  cloudy: Object.freeze({ cloud: 0.75, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.45 }),
-  drizzle: Object.freeze({ cloud: 0.82, sunDim: 0.6, rain: 0.35, snow: 0, sand: 0, fog: 0.07, wind: 0.4 }), // R4 毛毛雨：雨量約 0.35、霧輕（中雨 0.15 的一半）
-  rain: Object.freeze({ cloud: 0.9, sunDim: 0.55, rain: 1, snow: 0, sand: 0, fog: 0.15, wind: 0.6 }),
-  storm: Object.freeze({ cloud: 0.95, sunDim: 0.45, rain: 1.6, snow: 0, sand: 0, fog: 0.25, wind: 1 }),
-  fog: Object.freeze({ cloud: 0.6, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 1, wind: 0.08 }),
-  snow: Object.freeze({ cloud: 0.8, sunDim: 0.55, rain: 0, snow: 1, sand: 0, fog: 0.2, wind: 0.35 }),
-  sand: Object.freeze({ cloud: 0.3, sunDim: 0.75, rain: 0, snow: 0, sand: 1, fog: 0.45, wind: 0.9 }),
+  clear: W({ cloud: 0.42, sunDim: 1, wind: 0.25 }),
+  cloudy: W({ cloud: 0.75, sunDim: 0.55, wind: 0.45 }),
+  drizzle: W({ cloud: 0.82, sunDim: 0.6, rain: 0.35, fog: 0.07, wind: 0.4 }), // R4 毛毛雨：雨量約 0.35、霧輕（中雨 0.15 的一半）
+  rain: W({ cloud: 0.9, sunDim: 0.55, rain: 1, fog: 0.15, wind: 0.6 }),
+  storm: W({ cloud: 0.95, sunDim: 0.45, rain: 1.6, fog: 0.25, wind: 1 }),
+  fog: W({ cloud: 0.6, sunDim: 0.55, fog: 1, mist: 1, wind: 0.08 }),
+  snow: W({ cloud: 0.8, sunDim: 0.55, snow: 1, fog: 0.2, wind: 0.35 }),
+  sand: W({ cloud: 0.3, sunDim: 0.75, sand: 1, fog: 0.45, wind: 0.9 }),
+  sakura: W({ cloud: 0.45, sunDim: 0.95, petal: 1, wind: 0.4 }),
+  leaves: W({ cloud: 0.5, sunDim: 0.9, leaf: 1, wind: 0.5 }),
+  smog: W({ cloud: 0.7, sunDim: 0.6, fog: 1, mist: 1, smog: 1, wind: 0.15 }), // R2：霧與霧團拉滿（原廠 cloud3 是全畫面 0.78 的灰褐雲，0.7／0.8 在俯視鏡頭看不出來）
 });
 
 // 整數雜湊（splitmix32 縮版），種子＝地圖名＋段號：同一張圖、同一段，每個玩家算出同一個數。
@@ -188,3 +206,34 @@ export function windowsLit(ms, night) {
 }
 // 同一晚固定（同一扇窗整晚亮或不亮）：以「台灣日期，中午換日」當種子。
 export const nightSeed = ms => Math.floor((ms + 8 * 3600e3 - 12 * 3600e3) / 86400e3) % 997 / 997;
+
+// 煙火（使用者 12/10：「偶爾在晴天晚上放」「不用等活動」）：每 60 分鐘一格，每格 80% 機率放一場、每場 30～60 秒、開場時刻在格內隨機；
+// 只在台北時間日落後～23:00、開場與收場時這張圖都是晴天（不在過渡中）才放。種子＝地圖名＋格號（同一張圖所有玩家同一刻看到同一場，同天氣段做法）。
+// 原廠：Legacy PokJukWeatherEffect（煙火，rAthena fireworks 旗標／Legacy WeatherEffect.js:35 comodo 常駐）沒有時刻表，這是本專案的排程。
+export const FIREWORKS = Object.freeze({ slotMs: 60 * 60e3, chance: 0.8, minMs: 30e3, maxMs: 60e3, endHour: 23, every: 1.6, finaleMs: 6e3 });
+const twDay0 = ms => Math.floor((ms + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3;
+export function fireworksShow(map, k) {
+  const c = climateOf(map), F = FIREWORKS;
+  if (c === 'indoor' || Object.keys(WEATHER_WEIGHTS[c]).length < 3 || unit('fw', map, k) >= F.chance) return null;
+  const dur = F.minMs + unit('fwd', map, k) * (F.maxMs - F.minMs), start = SEGMENT.anchor + k * F.slotMs + unit('fws', map, k) * (F.slotMs - dur), end = start + dur;
+  if (start < sunTimes(start).sunset || end > twDay0(start) + F.endHour * 3600e3) return null;
+  const a = weatherAt(map, start), b = weatherAt(map, end);
+  if (a.kind !== 'clear' || a.blend < 1 || b.kind !== 'clear') return null; // 相鄰兩段天氣一定不同（weatherOfSegment）→ 開場收場都晴＝同一段、整場晴
+  return { map, slot: k, start, end };
+}
+// 這一刻正在放的那一場（沒有＝null）
+export function fireworksAt(map, ms) {
+  const k = Math.floor((ms - SEGMENT.anchor) / FIREWORKS.slotMs);
+  const s = fireworksShow(map, k);
+  return s && ms >= s.start && ms < s.end ? s : null;
+}
+// 一場裡第 j 發：發射時刻（ms）、炸開點在畫面上的位置、炸開高度、顏色（原廠 5 色，PokJukWeatherEffect.js:259-289）、大小；最後 6 秒連發（收尾）。
+export function fireworkBursts(show) {
+  const out = [], F = FIREWORKS, d = show.end - show.start;
+  for (let t = 0, j = 0; t < d - 2500; j++) {
+    const u = k => unit('fb', show.map, show.slot, j, k), finale = t > d - F.finaleMs - 2500;
+    out.push({ j, at: show.start + t, sx: (u(0) * 2 - 1) * 0.3, sy: 0.68 + u(1) * 0.04, height: 11 + u(2) * 7, color: Math.floor(u(3) * 5), color2: Math.floor(u(4) * 5), scale: 0.85 + u(5) * 0.25 }); // sx／sy：炸開點落在畫面哪裡（−1～1；R2 炸開半徑約 0.38 NDC（直徑約主角 3 倍），中心放在上半部 0.68～0.72，下緣在主角頭頂（手機俯視約 0.21～0.26）之上）
+    t += (finale ? 0.45 : F.every * (0.6 + 0.8 * u(6))) * 1000;
+  }
+  return out;
+}

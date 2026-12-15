@@ -488,7 +488,7 @@ void test('odin-gfx-rain R3 install: 雨絲亮度倍率（uT.w＝rainAlpha）與
 // 規則一句話：雨量決定雨的樣子與後果——毛毛雨（0.35）細短淡、小環少、不起水窪、不打雷；中雨、暴雨照 R3；同一場雨內雨量在該級 ±25% 慢慢漂；
 // 水窪水位隨下雨時間漲、雨停 15 分鐘退；煙囪煙依畫出來的雨量壓淡壓低、往旁邊散，雨夜再壓暗；雨停全部漸變回原樣。
 void test('odin-gfx-sky R4: 天氣表多一級毛毛雨（雨量 0.35、霧輕）；temperate drizzle 8／rain 7／storm 3、tropic 同比例 18／15／8，其餘不變；三級都會出現', () => {
-  assert.deepEqual({ ...WEATHER.drizzle }, { cloud: 0.82, sunDim: 0.6, rain: 0.35, snow: 0, sand: 0, fog: 0.07, wind: 0.4 });
+  assert.deepEqual({ ...WEATHER.drizzle }, { cloud: 0.82, sunDim: 0.6, rain: 0.35, snow: 0, sand: 0, fog: 0.07, petal: 0, leaf: 0, mist: 0, smog: 0, wind: 0.4 }); // R41 整合：天氣補齊的 W() 每種天氣多 petal／leaf／mist／smog（毛毛雨都是 0）
   assert.equal(WEATHER.rain.rain, 1); assert.equal(WEATHER.storm.rain, 1.6); // 中雨、暴雨不變
   assert.ok(WEATHER.drizzle.fog < WEATHER.rain.fog && WEATHER.drizzle.fog > 0, 'drizzle fog is light');
   assert.deepEqual({ ...WEATHER_WEIGHTS.temperate }, { clear: 58, cloudy: 22, drizzle: 8, rain: 7, fog: 7, storm: 3 });
