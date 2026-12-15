@@ -79,7 +79,12 @@ void test('every import in the vendor tree resolves to a vendored file (no vite 
 // D31 (control 11/29): the dashboard's browser modules (ops/ro-stack/dashboard/) may import the vendor tree; node modules still may not,
 // including the server-only modules that live in that folder (tests/ops/dashboard-file-inventory.json kind 伺服器專用).
 void test('the vendor tree is browser-only: no node module imports it (import-time side effects, LESSONS 11/03 #529)', () => {
-  const skip = new Set(['scripts/gen-rbl-vendor.mjs', 'scripts/test-g211-rbl-vendor.mjs']);
+  // Offline tools and tests that load vendor modules on purpose (data tables, shader text, or inside a page.evaluate); none is a runtime module.
+  const skip = new Set(['scripts/gen-rbl-vendor.mjs', 'scripts/test-g211-rbl-vendor.mjs', 'scripts/bake-odin-gfx-light.mjs', 'scripts/bake-odin-gfx-scene.mjs',
+    'scripts/gen-odin-hub-npcs.mjs', 'scripts/generate-odin-rbl-assets.mjs', 'scripts/lib/odin-rbl-closure.mjs', 'scripts/lib/odin-rbl-universe.mjs',
+    'scripts/lib/odin-tw-chatter-rules.mjs', 'scripts/test-g211-odin-camera-drag.mjs', 'scripts/test-g211-odin-dof-oneway-browser.mjs',
+    'scripts/test-g211-odin-gfx-sky.mjs', 'scripts/test-g211-odin-gfx.mjs', 'scripts/test-g211-odin-immersive-legacy.mjs',
+    'scripts/test-g211-odin-rbl-assets.mjs', 'scripts/test-g211-odin-rbl-look-scope.mjs']);
   const serverOnly = new Set(JSON.parse(readFileSync(join(repo, 'tests/ops/dashboard-file-inventory.json'), 'utf8'))
     .filter(entry => entry.kind === '伺服器專用').map(entry => `ops/ro-stack/dashboard/${entry.path}`));
   const browser = path => path.startsWith('ops/ro-stack/dashboard/') && !serverOnly.has(path);
@@ -116,6 +121,8 @@ void test('browser smoke: the module graph loads, Legacy registers its packet ho
   const server = createServer((req, res) => {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (url === '/') { res.writeHead(200, { 'content-type': TYPES['.html'] }); res.end(PAGE); return; }
+    // #748 R3: the Background stub reads the private loading list on load; this smoke has no assets, so the list is empty (not a 404).
+    if (url === '/api/auction/assets/loading/loading-manifest.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('[]'); return; }
     const file = join(OUT, url);
     if (!file.startsWith(OUT) || !/\.js$/.test(file)) { res.writeHead(404); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': TYPES['.js'] }); res.end(body); } catch { res.writeHead(404); res.end(); }

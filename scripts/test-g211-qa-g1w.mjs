@@ -22,7 +22,7 @@ function screen() {
   const $ = selector => {if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector);};
   let clock;
   const context = vm.createContext({setTimeout, clearTimeout, $, document: {createElement: element, activeElement: null},
-    localizedItemDisplayName: item => item.name, console: {warn() {}, error() {}}, window: {dispatchEvent() {}}, Event,
+    localizedItemDisplayName: item => item.name, bindItemName: (node, item, format) => {node.textContent = format ? format(item.name) : item.name;}, console: {warn() {}, error() {}}, window: {dispatchEvent() {}}, Event,
     statCommandQueue: [], optimisticItemActions: new Map(), taskInProgress: () => false,
     fetch: () => assert.fail('displaying a pushed counter must not fetch'),
     setInterval: callback => {clock = callback;}, performance: {now: () => 0}, nativeLogSyncedAt: 0, lastEventAt: 0});
@@ -30,7 +30,7 @@ function screen() {
     'syncAutomationControls', 'setCharacter', 'renderMinimap', 'setMusicContext', 'setInventory', 'setEquipment',
     'setServices', 'setSupplyCycle', 'syncGrindTargetSummary']) context[name] = () => {};
   loadDashboardCore({files: ['state-delta', 'state-delta-view', 'state-apply'], autoRequires: false, context: context});
-  vm.runInContext('let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning, lastQuestFullRevision;' +
+  vm.runInContext('let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning, lastQuestFullRevision, gameEntryBootstrap = null, odinRblStage = null, odinEyeSeen = false;' +
     ['duration', 'lootEmptyPlaceholder', 'setLoot', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
       'stateDomainForLiveField', 'lastInvalidCharacterStatSignature', 'finiteNumber', 'reportInvalidCharacterStatPayload',
       'mergeDomainRevisions', 'stateDomainIsFresh', 'pushedValueOmitted', 'withoutOmittedFields', 'mergeProjectedDerived',

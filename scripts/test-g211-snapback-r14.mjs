@@ -151,7 +151,7 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
   const entered = [], calls = [];
   const state = { health, session };
   const location = { search }; // replaceState drops the marker, as in a browser
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null, gameEntryBootstrap: null /* api() reads lastState, else the entered character (R2), for the request owner */, settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null, odinSightWanted: false, primeHubLooksEarly() {}, odinEyeSeen: false, odinRblStage: null, gameEntryBootstrap: null /* api() reads lastState, else the entered character (R2), for the request owner */, settlePushedStateWaiters(){},
     $, URLSearchParams, location, history: { replaceState() { location.search = ''; } }, document: { title: '', querySelector: () => ({}) }, sessionStorage: { removeItem() {}, getItem: () => null }, releaseReauthPendingKey: 'k', window: {},
     api: async (url, options) => {
       calls.push([url, options?.method ?? 'GET']);
@@ -288,7 +288,7 @@ function entryTimeoutContext() {
     ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, show: (t, on = true) => shows.push([t, on]), resetNativeLog() {}, resetCompletedQuestSection() {}, applyGameEntryBootstrap() {}, activateDeferredGameImages() {},
     loadGameplayModules: async () => {}, loadOfficialDamageAssets() {}, applyChatReadiness() {}, selectChatChannel() {}, selectChatSendChannel() {}, currentChatChannel: 'a', currentChatSendChannel: 'a', gameEntryBootstrap: {},
     applyGameEntryLeanState: (x) => x, normalizeGameEntryState: (x) => x, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, sessionStorage: { removeItem() {}, setItem() {} }, releaseReauthPendingKey: 'k',
-    refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, loadSocialOnce() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {},
+    refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, loadSocialOnce() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {}, loadDeferredScript: async () => {}, scheduleOdinRblWarmup() {}, refreshCharacterResetInfo: async () => {},
     accountPreferences: null, window: {}, streamWatchdog: null, eventTimer: null, socialTimer: null, eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null, eventPollFailures: 0, socialPollFailures: 0,
   });
   runClassic(FAST(slice('let connectionLock = null;', 'const characterBaseStatKeys')), c);

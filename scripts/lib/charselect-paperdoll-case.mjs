@@ -40,7 +40,7 @@ export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop
   const equipmentGate=new Promise(resolve=>{equipmentComplete=resolve;});
   let current=true;
   const context={$,console,window:{RoAppearanceEnabled:appearanceEnabled,RoAppearanceReady:Promise.resolve(),RoAppearanceModule:{mountAppearancePaperdoll:()=>stage}},globalThis:null,
-    characterShowcase:{},gameEntryBootstrap:null,authenticated:false,disconnectedReturn:false,sessionResume:false,accountCredentials:{},characterAutonomyEligible:false,characterReleaseUsed:false,
+    characterShowcase:{},odinSightWanted:false,primeOdinMapEarly(){},primeHubLooksEarly(){},gameEntryBootstrap:null,authenticated:false,disconnectedReturn:false,sessionResume:false,accountCredentials:{},characterAutonomyEligible:false,characterReleaseUsed:false,
     releaseReauthVerified:false,jobNames:{},LOGIN_REQUEST_TIMEOUT_MS:1000,
     beginClassicAuthIntent:()=>({isCurrent:()=>current}),captureClassicAccountScope:()=>({isCurrent:()=>current}),
     api:async path=>{calls.push(path);if(path==='/api/session?view=entry')return structuredClone(session);assert.equal(path,'/api/session?view=equipment');await equipmentGate;return {account:{characterId:7,classId:0,look:look(0,1,0)},equipment:[{itemId:999}]};},

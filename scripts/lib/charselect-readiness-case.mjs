@@ -45,7 +45,7 @@ export async function runMountFailureCase(scenario, appSource = source) {
   }};
   const character = {charId:7,name:'fixture',classId:12,sex:'M',look,baseLevel:63,jobLevel:11,baseExp:0,jobExp:0,zeny:0,hp:40,maxHp:40,sp:10,maxSp:10,str:1,agi:1,vit:1,int:1,dex:1,luk:1,map:'izlude'};
   const context = {$,console,window,characterShowcase:{},captureClassicAccountScope:()=>({isCurrent:()=>true}),beginClassicAuthIntent:()=>({isCurrent:()=>true}),
-    gameEntryBootstrap:null,authenticated:false,disconnectedReturn:false,sessionResume:false,accountCredentials:{},characterAutonomyEligible:false,characterReleaseUsed:false,releaseReauthVerified:false,jobNames:{},LOGIN_REQUEST_TIMEOUT_MS:1000,
+    odinSightWanted:false,primeOdinMapEarly(){},primeHubLooksEarly(){},gameEntryBootstrap:null,authenticated:false,disconnectedReturn:false,sessionResume:false,accountCredentials:{},characterAutonomyEligible:false,characterReleaseUsed:false,releaseReauthVerified:false,jobNames:{},LOGIN_REQUEST_TIMEOUT_MS:1000,
     api:async path => {assert.equal(path,'/api/session?view=entry');return {account:{characterId:7,characterName:'fixture'},character,equipment:[]};},
     readLoginHealth:async()=>({ok:true}),oauthReturnNotice:()=>null,show:(n,on=true)=>{n.hidden=!on;},sessionStorage:{getItem:()=>null}};
   for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio','hydrateCharacterSelectionEquipment']) context[name]=()=>{};

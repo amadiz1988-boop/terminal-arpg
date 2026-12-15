@@ -16,13 +16,8 @@ function fixture({module, fetch} = {}) {
   });
   context.window = context;
   vm.runInContext(source('command-tracking.js').replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()'), context);
-  const app = source('app.js'), start = app.indexOf('async function readClassicAsset(');
-  const end = app.indexOf('\nasync function loadItemIconManifest', start);
-  assert.ok(start >= 0 && end > start);
-  const code = app.slice(start, end).replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()');
-  vm.runInContext(code, context);
   return {timers, get calls() {return calls;}, get imports() {return imports;}, get signal() {return signal;},
-    load(options = {}) {return context.readClassicAsset('/asset', {setTimer: context.setTimeout, clearTimer: context.clearTimeout, ...options});},
+    load(options = {}) {return context.CommandTracking.readClassicAsset('/asset', {setTimer: context.setTimeout, clearTimer: context.clearTimeout, ...options});},
     deadline() {const first = timers.values().next().value; assert.ok(first); assert.ok(first.delay > 0 && first.delay <= 12000); first.callback();},
   };
 }
