@@ -24,7 +24,7 @@ const mutants = [
   ['lose last-hit death synchronization', actors, 'target.deathSyncAt = Math.max(target.deathSyncAt ?? 0, event.at + plan.lastHitDelay);', 'target.deathSyncAt = 0;'],
   ['duplicate lane frames admitted', core, 'frame.ss <= ss', 'frame.ss < ss'],
   ['epoch isolation lost', core, 'frame.epoch !== epoch || frame.cid !== cid', 'frame.cid !== cid'],
-  ['playback delay lost', core, 'delayMs = 300', 'delayMs = 0'],
+  ['playback delay lost', core, 'delayMs = COMBAT_TIMELINE.playbackDelayMs', 'delayMs = 0'],
   ['delete base application call', core, 'store.base(item.frame);', ''],
   ['epoch keeps old watermark', core, 'serverClock.reset(); renderedAt = -Infinity;', 'serverClock.reset();'],
   ['PC corpse retained on reentry', actors, "if (old.id === event.id && old.kd === 'pc') retired.delete(old);", 'if (false) retired.delete(old);'],

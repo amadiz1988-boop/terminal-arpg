@@ -17,7 +17,7 @@ const RBL = {
   MAX_ATTACK: 864, // Entity.js:100
   MOTION: 6, // DBManager.js getPCAttackMotion default
 };
-const PLAY_DELAY = 300; // decision q6
+const PLAY_DELAY = 200; // decision q6 (12/15: 300 -> 200)
 const HISTORY = 5000; // native-log-presentation.js:115 threshold, decision q2
 const SELF = 2000001, MOB = 110000123, PORING = 1002, CID = 150001;
 const monsterName = id => (id === PORING ? '波利' : '');
