@@ -55,7 +55,8 @@ export function deferHeimdallPreload(connection) {
 }
 // 12/06 asset-speed: on a phone (portrait films) the endings the element is not loading go into the HTTP cache too, at an idle moment and at
 // low priority, so whichever ending a teleport draws is already here (the films are immutable, so the element's range requests reuse them).
-const whenIdle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 10000 }) : setTimeout(() => fn(), 0));
+// oxlint-disable-next-line typescript/no-implied-eval -- fn is a callback function, not a string
+const whenIdle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 10000 }) : setTimeout(fn, 0));
 export function prefetchHeimdallFilms(except, { fetchImpl = globalThis.fetch?.bind(globalThis), idle = whenIdle } = {}) {
   if (!fetchImpl) return;
   idle(() => {
