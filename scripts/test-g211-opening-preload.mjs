@@ -621,7 +621,6 @@ void test('變異 mapChangeUngated（沒開過眼也預抓）必須紅', { timeo
   assert.rejects(() => eyeGate(swap(APP, 'if (state.character?.map && odinEyeSeen) globalThis', 'if (state.character?.map) globalThis')), red('mapChangeUngated')));
 void test('變異 eyeNeverSeen（開眼不記下）必須紅', { timeout: 240000 }, () =>
   assert.rejects(() => eyeGate(swap(APP, '  if (on) odinEyeSeen = true;\n', '')), red('eyeNeverSeen')));
-
 // R3／R2g：海姆達爾過場一開始（彩虹橋兩條送出路徑都在 preflightAccepted 開始過場，app.js ensureWorldMapTravelPresentation）就預載目的地地圖
 // （同一套預載、急件）；沒開過眼、省流量模式不抓。走真頁面的真過場狀態機（open → beginSubmission → preflightAccepted）。
 // bridge-hold R4（取代 R3 過場上的白色細線，使用者裁定）：同一刻也讓引擎先載目的地（舞台 prime；眼開著一律、關著只在不省流量時）；
