@@ -82,6 +82,7 @@ function fit(canvas) { // same box and clip as the eye's canvas (odin-eye.js sho
   if (covered !== null) veil.hidden = false; // r6: a travel's cover is up over the eye's box whatever it shows
   return true;
 }
+const onScreen = () => (typeof own.shown === 'function' ? own.shown() === true : Boolean(own.host?.()?.parentNode)); // r9: the eye shows Legacy's canvas (the stage's want); no eye: a canvas on the page is the screen
 function drop() { if (covered === null) veil?.remove(); } // r6: a travel's cover stays up till the next map's reveal or uncover
 // animateElement (Utils/HtmlHelper.js:83-117): linear opacity from where it is now, a cancelled run never calls back.
 function fade(to, done) {
@@ -99,7 +100,9 @@ function fade(to, done) {
 // web-perf-bisect r5 (中控 12/09, upstream Renderer/MapRenderer.js:630-650: the first frames, with their set-up costs, are drawn before anyone can see
 // them): a reveal stays black till the stage says what comes in with the map is in (`settled`, the decoded TW NPCs let in) and two frames in a row
 // came under HOLD.smooth ms (the first draws' spike is over), HOLD.frames frames at least, HOLD.max at most. `held`: the last hold's ms (measured).
-const HOLD = { frames: 3, smooth: 50, max: 2500 }; // max: 21 decoded TW NPCs at 2 a frame are ~11 frames of 150-190 ms at 4x CPU (runs/r5): all in before it lifts (中控 12/09)
+const HOLD = { frames: 3, smooth: 50, max: 2500, behind: 20000 }; // max: 21 decoded TW NPCs at 2 a frame are ~11 frames of 150-190 ms at 4x CPU (runs/r5): all in before it lifts (中控 12/09)
+// behind (r9, user 12/10: the loading page stays till the list is all ready; its seconds are only recorded): a cold cache at 10 Mbps + 120 ms took 15.6 s
+// after the map for the arrival's looks (web-perf-bisect runs/r9/dbg-cold-N9); past 20 s the map shows and what is left comes in as Legacy's own.
 function hold(done) {
   const t0 = performance.now(), run = { cancelled: false };
   let n = 0, last = t0, calm = 0;
@@ -108,7 +111,7 @@ function hold(done) {
     const now = performance.now(); // the frame's own time: a long task before it shows as a long gap
     fit(own.host?.());
     calm = now - last < HOLD.smooth ? calm + 1 : 0; last = now; n++;
-    if (now - t0 >= HOLD.max || (n >= HOLD.frames && calm >= 2 && own.settled())) { own.held = now - t0; done(); } else requestAnimationFrame(step);
+    if (now - t0 >= (own.behind ? HOLD.behind : HOLD.max) || (n >= HOLD.frames && calm >= 2 && own.settled())) { own.held = now - t0; done(); } else requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
   return run;
@@ -127,6 +130,7 @@ const own = {
   cut: false, // the next remove() is a same-map teleport 沉浸模式 cuts (R20): no veil at all
   settled: null, // () => what the map brings in is in (odin-rbl-stage: no decoded TW NPC waiting); unset: a reveal fades at once
   held: 0, // ms the last reveal stayed black (r5)
+  behind: false, // r9: a reveal's hold runs behind the eye's loading page (remove): the map is not shown till it ends
   percent: 0, // the map load's progress, 0-100 (:380 setPercent)
   sync() { if (anim) fit(own.host?.()); },
   // One of the loading pictures for the eye's own wait screen (odin-eye.js preparing), null until it has loaded.
@@ -148,6 +152,7 @@ const own = {
   remove(cb) {
     if (!veil || typeof requestAnimationFrame !== 'function' || !own.host?.()) { dropScreen(); cb?.(); return; }
     if (anim) anim.cancelled = true;
+    const took = covered !== null; // r9: a travel's cover is up: its black stays through the hold; none, and the canvas not on the screen (the eye's loading page shows): behind
     clearTimeout(covered); covered = null; // r6: the map's own transition takes the cover over (a reveal stays black, its hold lifts it)
     if (!veil.parentNode) veil.style.opacity = '0.01';
     const reveal = own.reveal && !screen; // a loading picture is up (explore): upstream's whole transition takes it away in the dark
@@ -156,8 +161,11 @@ const own = {
     if (cut) { own.cancel(); cb?.(); return; } // 沉浸模式: a hard cut (an earlier fade under way goes too)
     if (reveal) {
       veil.style.opacity = '1';
-      const out = () => { anim = fade(0.01, () => { anim = null; drop(); return true; }); };
-      if (typeof own.settled === 'function') anim = hold(out); else out();
+      // r9 (user 12/10: what the logo could not load is covered by the eye's loading page till it is all ready): a map entered while the eye shows
+      // its loading page, not Legacy (no travel cover), stays behind that page through the hold (`behind`: the stage's ready() waits for it); then
+      // the map comes up from black as before.
+      const out = () => { own.behind = false; anim = fade(0.01, () => { anim = null; drop(); return true; }); };
+      if (typeof own.settled === 'function') { own.behind = !took && !onScreen(); anim = hold(out); } else out();
       cb?.(); // upstream's callback only lets the next map in (:657-665); one that starts it cancels this fade
       return;
     }
@@ -199,7 +207,7 @@ const own = {
   },
   refused(commandId) { if (commandId === coverId) { coverId = null; own.uncover(); } }, // only the send that covered: its refusal takes the black away
   // The map is left (eye closed) or replaced: no callback after this, no veil left on the page - but a travel's cover stays (r6: the next map is coming under it).
-  cancel() { if (anim) anim.cancelled = true; anim = null; drop(); dropScreen(); if (veil && covered === null) veil.style.opacity = '0.01'; },
+  cancel() { own.behind = false; if (anim) anim.cancelled = true; anim = null; drop(); dropScreen(); if (veil && covered === null) veil.style.opacity = '0.01'; },
 };
 own.ready = load() ?? Promise.resolve();
 const Background = new Proxy(own, { get: (o, k) => (k in o ? o[k] : rest[k]), set: (o, k, v) => { o[k] = v; return true; } });

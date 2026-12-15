@@ -484,7 +484,7 @@ const MUTANTS = {
   noThrottle: [mutate(EXPLORE, 'if (wait <= 0) flush(); else timer = view.setTimeout(flush, wait);', 'flush();'), throttle],
   noKeepalive: [mutate(EXPLORE, 'KEEPALIVE_MS = 5000', 'KEEPALIVE_MS = 50000'), throttle],
   releaseKeepsWalking: [mutate(EXPLORE, '    steer(keys.size ? keysDir(keys, camera()) : null);\n', ''), throttle],
-  noPointerCapture: [mutate(EXPLORE, 'zone.setPointerCapture?.(pointer);', ''), releases],
+  noPointerCapture: [mutate(EXPLORE, 'zone.setPointerCapture?.(event.pointerId);', ''), releases],
   hiddenTabWalks: [mutate(EXPLORE, "if (doc.visibilityState === 'hidden') letGo();", ''), releases],
   noRateRetry: [mutate(EXPLORE, 'if (code === RATE_LIMITED) request(); else', 'if (false) request(); else'), releases],
   typingWalks: [mutate(EXPLORE, "(!shown || room || typing(event.target))", '(!shown || room)'), keyboard],

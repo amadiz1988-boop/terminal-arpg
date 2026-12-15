@@ -20,14 +20,21 @@ export const ENTRY = join(DASH, 'odin-rbl-stage.mjs');
 // the bundle (odin-rbl-env/granny-ro-js-wasm.js), the first time a 3D monster is drawn. Legacy's release build has it inside Online.js
 // (GR2ModelRenderer.js:51); kept apart here so a map without a 3D monster does not load it.
 export const GRANNY_FILE = 'granny-ro.wasm.esm.js';
-export const FILES = Object.freeze(['ThreadEventHandler.js', GRANNY_FILE, 'odin-rbl-stage.js']);
+// G8L-211 城鎮空拍機：odin-hunt-stage.mjs 的 new Worker(new URL('./odin-drone-worker.mjs', import.meta.url)) 同 Legacy Thread.js:109 的寫法，vite 另打成旁邊的 odin-drone-worker.js。
+export const FILES = Object.freeze(['ThreadEventHandler.js', GRANNY_FILE, 'odin-drone-worker.js', 'odin-rbl-stage.js']);
 const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
+
+// G8L-211 R41 R2e A：Worker 入口最前面接上 odin-rbl-worker-loads.mjs（新的一次地圖載入關掉上一次的檔案佇列）；vendor 檔不動。
+const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
+  if (!id.replaceAll('\\', '/').endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport { oneLoadAtATime } from '../../../odin-rbl-worker-loads.mjs';\noneLoadAtATime(G8lMapLoader);\n${code}`;
+} };
 
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
     configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false,
-    worker: { format: 'es', rollupOptions: { output: { entryFileNames: '[name].js' } } },
+    worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
       // keepNames (G8L-211 R2): Legacy keys its effect lists by constructor.name (Renderer/EffectManager.js:411); the minifier wrote 47 classes as

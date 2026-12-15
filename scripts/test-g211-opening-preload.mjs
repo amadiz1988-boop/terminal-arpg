@@ -521,7 +521,7 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     await context.addInitScript(() => { window.pcts = []; new MutationObserver(() => { const pct = document.getElementById('splash')?.dataset.pct; if (pct !== undefined && Number(pct) !== window.pcts.at(-1)) window.pcts.push(Number(pct)); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pct'] }); });
     const page = await context.newPage();
     // 烘焙光照（G8L-211 畫面增強）不在這裡驗：本機 public/ 有沒有烘焙 PNG 不該改變這裡的位元組（烘焙預載見 test-g211-odin-gfx.mjs）
-    await context.route('**/ro/client/gfx-bake/manifest.json', route => route.fulfill({ contentType: 'application/json', body: '{"maps":{}}' }));
+    await context.route('**/ro/client/gfx-bake/manifest.json*', route => route.fulfill({ contentType: 'application/json', body: '{"maps":{}}' }));
     await context.route('**/ro/client/rbl/prefetch/*.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema: 'odin-rbl-prefetch/2', files: [['data/g8l_hub.rsw', 3000], ['data/texture/hub.bmp', 2000]] }) }));
     // R7：世界樹的 NPC（odin-hub-npcs.mjs）換成一組小夾具：清單排在地圖三檔之後（act 先、spr 後）
     await context.route('**/odin-hub-npcs.mjs*', route => route.fulfill({ contentType: 'text/javascript', body: "export const HUB_NPCS = { map: 'g8l_hub', arrival: [200, 170], npcs: [[19017, 200, 170, 'data/sprite/npc/tw_t', 100, 50]] };" }));
@@ -560,7 +560,7 @@ const wired = async app => {
   const run = await realPage({ splashOn: true, app });
   assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], 'logo 期間抓了自己角色地圖清單裡的檔；世界樹整包 NPC 不列（web-perf-cold：視野內的由舞台 prime 載）');
   assert.ok(run.requests.every(r => r.splash === true), `請求發出時 logo 還在播 ${JSON.stringify(run.requests)}`);
-  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3353200, 3353200, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 2932957＋415243）');
+  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3443546, 3443546, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3023182＋415391（R41 整合後打包檔））');
   assert.ok(run.pcts.length > 0 && run.pcts.at(-1) === 100 && run.pcts.every((p, i) => i === 0 || p >= run.pcts[i - 1]), `百分比單調遞增到 100：${run.pcts}`);
 };
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {
@@ -621,7 +621,6 @@ void test('變異 mapChangeUngated（沒開過眼也預抓）必須紅', { timeo
   assert.rejects(() => eyeGate(swap(APP, 'if (state.character?.map && odinEyeSeen) globalThis', 'if (state.character?.map) globalThis')), red('mapChangeUngated')));
 void test('變異 eyeNeverSeen（開眼不記下）必須紅', { timeout: 240000 }, () =>
   assert.rejects(() => eyeGate(swap(APP, '  if (on) odinEyeSeen = true;\n', '')), red('eyeNeverSeen')));
-
 // R3／R2g：海姆達爾過場一開始（彩虹橋兩條送出路徑都在 preflightAccepted 開始過場，app.js ensureWorldMapTravelPresentation）就預載目的地地圖
 // （同一套預載、急件）；沒開過眼、省流量模式不抓。走真頁面的真過場狀態機（open → beginSubmission → preflightAccepted）。
 // bridge-hold R4（取代 R3 過場上的白色細線，使用者裁定）：同一刻也讓引擎先載目的地（舞台 prime；眼開著一律、關著只在不省流量時）；
@@ -786,10 +785,11 @@ const HOLD_MUTANTS = {
   holdNotPassed: ['media.play(destination, hold)', 'media.play(destination)'],
   holdWhenClosed: ["  if ((!odinEyeSeen || !odinSightWanted) && destination?.mapId !== 'g8l_hub') return null;", "  if (!odinEyeSeen && destination?.mapId !== 'g8l_hub') return null;"],
   holdIgnoresLoading: ["ready: () => stage.mapState(mapId) !== 'loading'", 'ready: () => true'],
-  shareGoesBack: ['travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));', 'travelHoldShare = Math.max(engine, Math.floor(bytes * 90));'],
-  shareNoBytes: ['travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));', 'travelHoldShare = Math.max(travelHoldShare, engine);'],
+  shareGoesBack: ['travelHoldShare = Math.max(travelHoldShare, loadShare(', 'travelHoldShare = Math.max(0, loadShare('], // D31 r9: anchor text only (paintTravelHold's share is loadShare now, shared with the eye's loading page)
+  shareNoBytes: [', Math.floor(bytes * 90));', ');'], // D31 r9: anchor text only
   shareBytesWhole: ['Math.floor(bytes * 90)', 'Math.floor(bytes * 100)'],
-  readyNot100: ["stage.mapState(mapId) === 'ready' ? 100 :", "false ? 100 :"],
+  readyNot100: ["loadShare(stage, stage.mapState(mapId) === 'ready')", 'loadShare(stage, false)'], // D31 r9: anchor text only
+  doneNot100: ['done ? 100 :', 'false ? 100 :'], // r9: loadShare itself
   engine100Early: ['Math.min(99, Number(stage.loadPercent()) || 0)', '(Number(stage.loadPercent()) || 0)'],
   shareNotReset: ['  if (!on) { travelHoldShare = 0; return; }', '  if (!on) return;'],
   statusStays: ["  status.classList.toggle('hidden', !on);\n", ''],

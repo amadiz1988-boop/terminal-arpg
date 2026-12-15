@@ -101,7 +101,7 @@ async function ranged(hit, request) {
 // 存進本機：本體已解壓，去掉 content-encoding／content-length。
 function storable(response) {
   const headers = new Headers(response.headers);
-  headers.delete('content-encoding'); headers.delete('content-length');
+  headers.delete('content-encoding'); headers.delete('content-length'); headers.delete('content-range');
   return new Response(response.body, { status: 200, headers });
 }
 async function download(cache, pathname, v, signal) {
@@ -110,6 +110,24 @@ async function download(cache, pathname, v, signal) {
   const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);
   if (ok) await cache.put(pathname, storable(response.clone()));
   return response;
+}
+
+// R41 R2c（冷快取 netlog：01-title.mp3、transfer-wave.mp4 各下載兩份）：媒體元素從頭要（bytes=0-）時，向伺服器要 ?v= 那份從頭串流給它，
+// 同一份順手整檔存進本機；這段期間同一檔的整檔請求（開場預載）等它存好，不另抓一份。中途要的段（bytes=N-）照舊走網路。
+const filling = new Map(); // pathname -> 這次整檔存好（或放棄）時 resolve
+async function streamAndKeep(event, cache, pathname, v) {
+  let release; const kept = new Promise(resolve => { release = resolve; });
+  filling.set(pathname, kept); event.waitUntil(kept);
+  void kept.then(() => { if (filling.get(pathname) === kept) filling.delete(pathname); });
+  try {
+    const response = await fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: 'same-origin', headers: { range: 'bytes=0-' } });
+    const span = /^bytes 0-([0-9]+)[/]([0-9]+)$/.exec(response.headers.get('content-range') ?? '');
+    const whole = (response.status === 200 || (response.status === 206 && span && Number(span[1]) + 1 === Number(span[2])))
+      && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);
+    if (whole) cache.put(pathname, storable(response.clone())).catch(() => {}).then(release);
+    else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {})); }
+    return response;
+  } catch (error) { release(); throw error; }
 }
 
 async function answer(event, url) {
@@ -122,10 +140,13 @@ async function answer(event, url) {
     const hit = await cache.match(pathname);
     if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);
     if (request.headers.has('range')) {
+      if (/^bytes=0-$/.test(request.headers.get('range').trim())) return await streamAndKeep(event, cache, pathname, v);
       // 媒體元素只要一段：這次照舊走網路，音樂另在背景整首存一次，下次就從本機給。
       if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));
       return await fetch(request);
     }
+    const pending = filling.get(pathname);
+    if (pending) { await pending; const kept = await cache.match(pathname); if (kept) return kept; }
     const response = await download(cache, pathname, v, request.signal);
     return response;
   } catch {
