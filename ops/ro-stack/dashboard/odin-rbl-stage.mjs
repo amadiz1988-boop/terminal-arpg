@@ -270,7 +270,7 @@ if (typeof globalThis.requestIdleCallback !== 'function') {
 }
 
 // web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
-MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
+MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager), unwornLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
 // r3: a look decoded ahead (preloadLooks) is packed into the sprite atlas then, not on its first draw, as SpriteBatch does on first use (open :250 init,
 // atlasFor :289 frame -> pack); batching off or no instancing: nothing. lookIdle: an idle moment (Legacy's cleanChunk; its timeout fallback, NetworkManager.js:92-97).
 function packLook(spr) {
@@ -428,7 +428,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
   const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring }); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）
-  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager) }); // G8L-211 R4/R6 odin-tw-chatter.mjs
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
     chatter.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
@@ -537,7 +537,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
     if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); armPark(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
     else {
-      map = null; looks?.(); looks = null;
+      map = null; chatter.flush(); looks?.(); looks = null;
       if (MapRenderer.loading) MapRenderer.cancelLoad();
       Renderer.stop();
       MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
@@ -619,7 +619,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     leave(true); if (covered) Background.cover();
     held = lobby;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
-    looks?.(); looks = null; map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
+    looks?.(); looks = null; chatter.flush(); map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
     Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
     MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
       ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
