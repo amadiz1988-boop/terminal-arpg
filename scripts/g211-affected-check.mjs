@@ -204,6 +204,7 @@ export async function main(argv = process.argv.slice(2)) {
   // 1. cheap checks, always (the same scripts the CI fast job runs)
   const node = process.execPath, cheap = [
     ['structure-budget', ['scripts/check-structure-budget.mjs']],
+    ['flow-registry', ['scripts/check-flow-registry.mjs']], // push-sweep V8: the P-GUARD flow registry must be green before a push (CI runs it too; on main it had been red unnoticed)
     ['dashboard-static-files', ['scripts/generate-dashboard-static-files.mjs', '--check']],
     ['service-media-manifest', ['scripts/build-service-media-manifest.mjs', '--check']],
     ['ci-change-classifier', ['scripts/ci-change-classifier.mjs', '--base', o.base]],

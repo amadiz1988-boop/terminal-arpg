@@ -3,8 +3,10 @@
 //   1. 眼記住開啟的頁面一載入就要開始接視野（去要 odin-sight-link.mjs），跟手動按下去走同一條路；記住關著的頁面不要（沒開過眼不多載東西）。
 //      原廠是模組全部定義完才開始跑（roBrowserLegacy src/Engine/GameEngine.js:91-145 init 在 require 完成後）；app.js 是一支由上往下執行的腳本，
 //      掛載（roOdinEye.mount）在中段，記住開啟時會當場呼叫 odinSightIntent，它碰到的變數都得在那之前就能用。
-//   2. 保險：等待畫面停在 0% 滿 20 秒（比視野請求自己的三次重試 3×5 s＋2×1 s＝17 s 長，odin-sight-link.mjs:18）自動重試一次並回報；
-//      有進度就重新計時；同一次等待只重試一次；等待結束後的下一次等待可以再重試一次。原廠載入失敗是跳錯誤框停在 loading（Renderer/MapRenderer.js:600-603），沒有重試。
+//   2. 卡在 0%（統推掃尾 V4，中控 12/15 裁定；原本是 12/06 的「滿 20 秒自動關再開視野意圖」）：頁面**不再自己重送任何東西**。等待畫面停在 0% 滿 20 秒
+//      （比視野請求自己的三次重試 3×5 s＋2×1 s＝17 s 長，odin-sight-link.mjs:18，連線層的退避重連已經走完）才把洞裡的字換成「結果確認中」並出現「重試」鈕；
+//      玩家按了才重送（關再開視野意圖並記 ODIN_SIGHT/map_wait_retry）。有進度就收起來並重新計時；分頁隱藏的時間不算。
+//      原廠載入失敗是跳錯誤框停在 loading（Renderer/MapRenderer.js:600-603），沒有自動重試。
 // 真 Chromium＋真 index.html＋真 app.js 與全部真前端檔（API 一律 404，不需要伺服器）；規則 2 用真 odin-eye.js＋Playwright 手動時鐘（不 sleep）。
 // 變異在記憶體內改送出的原始碼，不寫檔進產品目錄。
 import assert from 'node:assert/strict';
@@ -65,29 +67,33 @@ void test('變異（規則 1）必須紅', { timeout: 240000 }, async () => {
   await assert.rejects(async () => assert.deepEqual(await pageLoad('0', swap('app.js', 'var odinEyeSeen = odinEyeSeen === true;', 'var odinEyeSeen = odinEyeSeen !== true;')), { asked: false, seen: false }), red('seenWithoutOpen'));
 });
 
-// ── 規則 2：卡在 0% 的保險（真 odin-eye.js，手動時鐘）──────────────────────────
+// ── 規則 2：卡在 0%：結果確認中＋手動重試鈕（真 odin-eye.js，手動時鐘）──────────────────────────
 function eyePage() {
   const index = read('index.html');
   const sheets = [...index.matchAll(/<link rel="stylesheet" href="\/([^"?]+\.css)[^"]*"/g)].map(m => m[1]);
   const combat = /<section class="window combat-window"[\s\S]*?id="log">/.exec(index)?.[0];
   const scripts = [...index.matchAll(/<script src="\/(odin-eye[^"?]*\.js)/g)].map(m => m[1]).filter(file => file !== 'odin-eye.js');
   assert.ok(combat && sheets.includes('odin-eye.css') && scripts.length, 'index.html anchors moved');
-  // 頁面（app.js）的三個接點由測試扮演：sceneWait＝還在等第一幀、loadPercent＝載圖進度、sceneStuck＝保險叫頁面重試。
+  // 頁面（app.js）的三個接點由測試扮演：sceneWait＝還在等第一幀、loadPercent＝載圖進度、sceneRetry＝玩家按了「重試」。
   return `<!doctype html><html><head><meta charset="utf-8">${sheets.map(file => `<link rel="stylesheet" href="/${file}">`).join('')}</head><body>
 <main id="game" class="desktop"><section id="hunt" class="panel active" style="display:block">${combat}</div></section></section></main>
 ${[...scripts, 'odin-eye.js'].map(file => `<script src="/${file}"></script>`).join('')}
 <script>
-window.wait = true; window.pct = 0; window.stuck = 0;
-window.eye = window.roOdinEye.mount({ storage: null, legacyScene: () => ({ active: () => false, loadPercent: () => window.pct }), sceneWait: () => window.wait, sceneStuck: () => { window.stuck++; } });
+window.wait = true; window.pct = 0; window.retried = 0;
+window.eye = window.roOdinEye.mount({ storage: null, legacyScene: () => ({ active: () => false, loadPercent: () => window.pct }), sceneWait: () => window.wait, sceneRetry: () => { window.retried++; } });
 window.hide = on => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); };
 </script></body></html>`;
 }
-// steps：[動作, 參數]…；'run' 推時鐘（毫秒）、'set' 改頁面狀態、'hide' 分頁隱藏／回來、'expect' 核對到目前為止叫頁面重試了幾次。
+const retryShown = page => page.evaluate(() => { const b = document.querySelector('.odin-eye-retry'); return Boolean(b) && !b.hidden && getComputedStyle(b).display !== 'none'; });
+// steps：[動作, 參數]…；'run' 推時鐘（毫秒）、'set' 改頁面狀態、'hide' 分頁隱藏／回來、'click' 玩家按「重試」、'expect' 核對頁面被叫去重送的次數、
+// 'btn' 核對「重試」鈕有沒有出現、'close' 玩家關眼、'shot' 存 390 寬截圖（EYE_STUCK_SHOTS=<dir>）。
 async function stuckCase(steps, sources = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     await serve(context, { root: eyePage(), sources });
     const page = await context.newPage();
+    const sent = []; // 頁面主動發的請求（樣式附屬的圖不算）：這條規則下，等再久也不該有任何一筆
+    page.on('request', request => { if (['fetch', 'xhr', 'eventsource'].includes(request.resourceType())) sent.push(new URL(request.url()).pathname); });
     await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); // 暫停：時間只由測試推進（不暫停的話真實經過的毫秒也會算進去，負載下提早觸發）
     await page.goto('http://localhost/', { waitUntil: 'load' });
     await page.evaluate(() => window.eye.open(true));
@@ -99,52 +105,63 @@ async function stuckCase(steps, sources = {}) {
       if (action === 'run') { await page.clock.fastForward(value - 100); await page.clock.runFor(100); }
       else if (action === 'set') { await page.evaluate(state => Object.assign(window, state), value); await frames(); }
       else if (action === 'hide') { await page.evaluate(on => window.hide(on), value); await frames(); }
-      else assert.equal(await page.evaluate(() => window.stuck), value, note);
+      else if (action === 'click') { await page.evaluate(() => document.querySelector('.odin-eye-retry').click()); await frames(); }
+      else if (action === 'close') { await page.evaluate(() => window.eye.close()); await page.clock.runFor(2000); }
+      else if (action === 'shot') { if (process.env.EYE_STUCK_SHOTS) await page.screenshot({ path: join(process.env.EYE_STUCK_SHOTS, value) }); }
+      else if (action === 'btn') assert.equal(await retryShown(page), value, note);
+      else assert.equal(await page.evaluate(() => window.retried), value, note);
     }
+    assert.deepEqual(sent, [], '等待期間頁面自己沒發任何請求');
   } finally { await context.close(); }
 }
 const STUCK_CASES = {
-  // 20 秒整才動、只動一次
-  once: [['run', 19800], ['expect', 0, '0% 還不到 20 秒：不重試'], ['run', 300], ['expect', 1, '0% 滿 20 秒：重試一次'], ['run', 60000], ['expect', 1, '同一次等待只重試一次']],
-  // 有進度就重新計時；停在別的百分比不是這條保險的事
-  progress: [['run', 15000], ['set', { pct: 5 }], ['run', 1000], ['set', { pct: 0 }], ['run', 15000], ['expect', 0, '中途有進度：從回到 0% 那刻重新算'], ['run', 6000], ['expect', 1, '回到 0% 又滿 20 秒'],],
-  nonZero: [['set', { pct: 37 }], ['run', 60000], ['expect', 0, '停在 37% 不算卡在 0%']],
-  // 沒在等（地圖已出、或頁面沒接 sceneWait）不計時；等待結束後的下一次等待可以再重試一次
-  idle: [['set', { wait: false }], ['run', 60000], ['expect', 0, '沒在等：不重試']],
-  rearm: [['run', 21000], ['expect', 1, '第一次等待重試一次'], ['set', { wait: false }], ['run', 1000], ['set', { wait: true }], ['run', 19000], ['expect', 1, '新的等待重新算 20 秒'], ['run', 2000], ['expect', 2, '新的等待可以再重試一次']],
+  // 20 秒整才出現；出現後等再久也不自己重送（V4 的核心）
+  once: [['run', 19800], ['btn', false, '0% 還不到 20 秒：沒有重試鈕'], ['run', 300], ['btn', true, '0% 滿 20 秒：出現重試鈕'], ['shot', 'eye-stuck-390x844.png'],
+    ['run', 120000], ['expect', 0, '不管等多久，頁面都不自己重送'], ['btn', true, '鈕留著等玩家']],
+  // 玩家按下才重送；按下後重新計 20 秒，再卡再出現，仍然只有玩家按才重送
+  click: [['run', 21000], ['click'], ['expect', 1, '玩家按下：重送一次'], ['btn', false, '按下後鈕收起來'], ['run', 19000], ['btn', false, '重新計 20 秒'],
+    ['run', 2000], ['btn', true, '又卡滿 20 秒：鈕再出現'], ['expect', 1, '沒按就不重送'], ['click'], ['expect', 2, '再按再送']],
+  // 有進度就收起來並重新計時；停在別的百分比不是這條的事
+  progress: [['run', 21000], ['btn', true], ['set', { pct: 5 }], ['btn', false, '有進度：鈕收起來'], ['run', 1000], ['set', { pct: 0 }], ['run', 15000], ['btn', false, '回到 0% 重新算'], ['run', 6000], ['btn', true, '回到 0% 又滿 20 秒'], ['expect', 0]],
+  nonZero: [['set', { pct: 37 }], ['run', 60000], ['btn', false, '停在 37% 不算卡在 0%'], ['expect', 0]],
+  // 沒在等（地圖已出、或頁面沒接 sceneWait）不計時；眼關掉鈕跟著收
+  idle: [['set', { wait: false }], ['run', 60000], ['btn', false, '沒在等：沒有鈕'], ['expect', 0]],
+  closes: [['run', 21000], ['btn', true], ['close'], ['btn', false, '關眼：鈕收起來'], ['expect', 0]],
+  // 分頁隱藏時關眼：畫面幀都停了，鈕要靠關眼那一刻自己收，不能等下一幀
+  closesHidden: [['run', 21000], ['btn', true], ['hide', true], ['close'], ['btn', false, '隱藏中關眼：鈕也收起來'], ['expect', 0]],
   // 分頁隱藏的時間不算（隱藏時畫面不跑，回來重新算）
-  hidden: [['run', 10000], ['hide', true], ['run', 30000], ['hide', false], ['run', 15000], ['expect', 0, '隱藏的 30 秒不算'], ['run', 6000], ['expect', 1, '回來後滿 20 秒才重試']],
+  hidden: [['run', 10000], ['hide', true], ['run', 30000], ['hide', false], ['run', 15000], ['btn', false, '隱藏的 30 秒不算'], ['run', 6000], ['btn', true, '回來後滿 20 秒才出現'], ['expect', 0]],
 };
-for (const [name, steps] of Object.entries(STUCK_CASES)) void test(`保險 ${name}：等待畫面停在 0% 滿 20 秒重試一次`, { timeout: 120000 }, () => stuckCase(steps));
+for (const [name, steps] of Object.entries(STUCK_CASES)) void test(`卡在 0% ${name}：滿 20 秒出現重試鈕、不自動重送`, { timeout: 120000 }, () => stuckCase(steps));
 
 const eyeMutant = (from, to) => () => swap('odin-eye.js', from, to); // 跑到才取錨點
-// 被改函式（stuckWatch、holdShatter 的呼叫、pause 的歸零）每個判斷／比較／敘述各一個；每個變異指定會紅的情境。
+// 被改函式（setStuck、stuckWatch、holdShatter 的呼叫、pause 的歸零、waitBar 的收鈕）每個判斷／比較／敘述各一個；每個變異指定會紅的情境。
 const STUCK_MUTANTS = {
-  progressKeepsClock: [eyeMutant('if (pct !== 0) { stuckAt = null;', 'if (pct < 0) { stuckAt = null;'), 'nonZero'], // 有進度也照算
-  progressNoReset: [eyeMutant('if (pct !== 0) { stuckAt = null;', 'if (pct !== 0) {'), 'progress'], // 進度不歸零時鐘
-  neverRearmed: [eyeMutant(' if (pct < 0) stuckRetried = false;', ''), 'rearm'],
-  rearmedByProgress: [eyeMutant(' if (pct < 0) stuckRetried = false;', ' stuckRetried = false;'), 'progressTwice'], // 有進度就重新武裝：同一次等待會重試第二次
+  autoRetry: [eyeMutant('if (!stuck && t - stuckAt >= STUCK_MS) setStuck(true);', 'if (!stuck && t - stuckAt >= STUCK_MS) { setStuck(true); safe(options.sceneRetry); }'), 'once'], // 舊行為：自己重送
+  autoRetryOnShow: [eyeMutant("retry.hidden = !on; if (on)", "retry.hidden = !on; if (on) safe(options.sceneRetry); if (on)"), 'once'],
+  progressKeepsClock: [eyeMutant('if (pct !== 0) { stuckAt = null; setStuck(false); return; }', 'if (pct < 0) { stuckAt = null; setStuck(false); return; }'), 'nonZero'],
+  progressNoReset: [eyeMutant('if (pct !== 0) { stuckAt = null; setStuck(false); return; }', 'if (pct !== 0) { setStuck(false); return; }'), 'progress'],
+  progressKeepsButton: [eyeMutant('if (pct !== 0) { stuckAt = null; setStuck(false); return; }', 'if (pct !== 0) { stuckAt = null; return; }'), 'progress'],
   clockRestartsEachFrame: [eyeMutant('stuckAt ??= t;', 'stuckAt = t;'), 'once'],
-  retriesForever: [eyeMutant('if (stuckRetried || t - stuckAt < STUCK_MS) return;', 'if (t - stuckAt < STUCK_MS) return;'), 'once'],
-  compareFlipped: [eyeMutant('t - stuckAt < STUCK_MS) return;', 't - stuckAt > STUCK_MS) return;'), 'once'],
+  compareFlipped: [eyeMutant('t - stuckAt >= STUCK_MS) setStuck(true)', 't - stuckAt <= STUCK_MS) setStuck(true)'), 'once'],
   tooSoon: [eyeMutant('const STUCK_MS = 20000;', 'const STUCK_MS = 2000;'), 'once'],
   tooLate: [eyeMutant('const STUCK_MS = 20000;', 'const STUCK_MS = 200000;'), 'once'],
-  notMarked: [eyeMutant('stuckRetried = true; safe(options.sceneStuck);', 'safe(options.sceneStuck);'), 'once'],
-  pageNotTold: [eyeMutant('stuckRetried = true; safe(options.sceneStuck);', 'stuckRetried = true;'), 'once'],
+  clickNotTold: [eyeMutant("setStuck(false); stuckAt = null; safe(options.sceneRetry); });", "setStuck(false); stuckAt = null; });"), 'click'],
+  clickNoClock: [eyeMutant("setStuck(false); stuckAt = null; safe(options.sceneRetry); });", "setStuck(false); safe(options.sceneRetry); });"), 'click'],
+  clickKeepsButton: [eyeMutant("setStuck(false); stuckAt = null; safe(options.sceneRetry); });", "stuckAt = null; safe(options.sceneRetry); });"), 'click'],
+  buttonNeverHidden: [eyeMutant('retry.hidden = !on;', 'retry.hidden = false;'), 'progress'],
   watchNotCalled: [eyeMutant('stuckWatch(t, st.waitPct);', ''), 'once'],
   idleCounts: [eyeMutant('stuckWatch(t, st.waitPct);', 'stuckWatch(t, Math.max(0, st.waitPct));'), 'idle'], // 沒在等（-1）也當成 0%
+  closeKeepsButton: [eyeMutant('if (pct < 0) setStuck(false);', ''), 'closesHidden'],
   hiddenCounts: [eyeMutant('st.sightAt = null; st.hold = null; stuckAt = null;', 'st.sightAt = null; st.hold = null;'), 'hidden'],
 };
-// 同一次等待裡進度來回兩次：仍只重試一次（rearmedByProgress 專用）
-STUCK_CASES.progressTwice = [['run', 21000], ['expect', 1, '重試一次'], ['set', { pct: 5 }], ['run', 1000], ['set', { pct: 0 }], ['run', 30000], ['expect', 1, '同一次等待有進度又回 0%：不再重試']];
-void test('保險 progressTwice：同一次等待有進度又回 0% 不再重試', { timeout: 120000 }, () => stuckCase(STUCK_CASES.progressTwice));
 void test('變異（規則 2，眼）必須紅', { timeout: 900000 }, async () => {
   for (const [name, [sources, scenario]] of Object.entries(STUCK_MUTANTS)) await assert.rejects(() => stuckCase(STUCK_CASES[scenario], sources()), red(name));
 });
 
 // ── 規則 2：頁面接線（真 index.html＋真 app.js＋真眼＋真舞台模組；視野連線換成只記錄呼叫的替身）──────────
-// 沒有狀態推送的頁面上，眼記住開啟→視野開了一個永遠等不到 base 的 session→等待畫面停在 0%。滿 20 秒後頁面要：
-//   關掉再重開視野意圖（跟玩家手動關眼再開走同一條路：setWanted(false)→setWanted(true)），並記一筆 ODIN_SIGHT/map_wait_retry。
+// 沒有狀態推送的頁面上，眼記住開啟→視野開了一個永遠等不到 base 的 session→等待畫面停在 0%。滿 20 秒後頁面：視野意圖**原封不動**（不關再開），出現「重試」鈕；
+// 玩家按下才關掉再重開視野意圖（跟玩家手動關眼再開走同一條路：setWanted(false)→setWanted(true)），並記一筆 ODIN_SIGHT/map_wait_retry。
 const LANE_DOUBLE = `export function createOdinSightLink({ rbl }) { let feed = null; const calls = globalThis.__lane = [];
   return { setWanted(on) { calls.push(on); feed?.close(); feed = on ? rbl() : null; }, state() {}, frame() { return false; }, streamClosed() {}, tick() {}, view() {}, accepting: () => false, isOpen: () => false, diagnostics: () => null, stateDiagnostics: () => null }; }`;
 async function stuckPage(sources = {}) {
@@ -161,32 +178,47 @@ async function stuckPage(sources = {}) {
     await page.evaluate(() => { document.querySelector('#game').classList.remove('hidden'); document.querySelector('[data-tab="hunt"]').click(); });
     const until = async (what, done) => { for (let i = 0; i < 300; i++) { await page.clock.runFor(50); if (await page.evaluate(done)) return; } assert.fail(`等不到：${what}`); };
     await until('視野替身收到開啟、眼開著', () => globalThis.__lane?.length === 1 && document.querySelector('#log').closest('.combat-window').dataset.odinEye === 'open');
-    await until('等待畫面在 0%', () => document.querySelector('#odinEyeToggle').classList.contains('is-waiting'));
-    await page.clock.fastForward(19000); await page.clock.runFor(100);
-    assert.deepEqual(await page.evaluate(() => globalThis.__lane), [true], '0% 還不到 20 秒：頁面不動視野');
-    await page.clock.fastForward(1500); await page.clock.runFor(100);
-    assert.deepEqual(await page.evaluate(() => globalThis.__lane), [true, false, true], '0% 滿 20 秒：視野意圖關掉再開一次');
+    // 等待從「等待畫面出現」那一幀起算；每 50 ms 看一次，記下第一次看到時的（手動時鐘）時間，之後的快轉都從這個點量（機器忙時前面的輪詢可能跑很多輪，不能用固定秒數）。
+    let waitSeen = null;
+    for (let i = 0; i < 300 && waitSeen === null; i++) {
+      await page.clock.runFor(50);
+      if (await page.evaluate(() => document.querySelector('#odinEyeToggle').classList.contains('is-waiting'))) waitSeen = await page.evaluate(() => Date.now());
+    }
+    assert.notEqual(waitSeen, null, '等不到：等待畫面在 0%');
+    const sinceWait = async ms => { const now = await page.evaluate(() => Date.now()); if (waitSeen + ms > now) await page.clock.fastForward(waitSeen + ms - now); await page.clock.runFor(100); };
+    const shown = () => page.evaluate(() => { const b = document.querySelector('.odin-eye-retry'); return Boolean(b) && !b.hidden; });
+    await sinceWait(19000);
+    assert.equal(await shown(), false, '0% 還不到 20 秒：沒有重試鈕');
+    await sinceWait(21500);
+    assert.equal(await shown(), true, '0% 滿 20 秒：出現重試鈕');
+    await sinceWait(141500);
+    assert.deepEqual(await page.evaluate(() => globalThis.__lane), [true], '等再久頁面都不動視野意圖（V4：不自動重送）');
+    assert.deepEqual((await page.evaluate(() => globalThis.__rum)).filter(row => row.domain === 'ODIN_SIGHT'), [], '沒按之前不記重試');
+    await page.evaluate(() => document.querySelector('.odin-eye-retry').click()); await page.clock.runFor(100);
+    assert.deepEqual(await page.evaluate(() => globalThis.__lane), [true, false, true], '玩家按下重試：視野意圖關掉再開一次');
     const rows = (await page.evaluate(() => globalThis.__rum)).filter(row => row.domain === 'ODIN_SIGHT');
     assert.deepEqual(rows.map(row => [row.metric, row.value, row.unit]), [['map_wait_retry', 1, 'count']], '記一筆 ODIN_SIGHT/map_wait_retry');
     return rows[0];
   } finally { await context.close(); }
 }
-void test('保險接線：真頁面卡在 0% 滿 20 秒，視野意圖關再開一次並記 ODIN_SIGHT/map_wait_retry；伺服器收這個事件', { timeout: 180000 }, async () => {
+void test('接線：真頁面卡在 0% 滿 20 秒只出現重試鈕，玩家按下視野意圖才關再開一次並記 ODIN_SIGHT/map_wait_retry；伺服器收這個事件', { timeout: 180000 }, async () => {
   await observatoryTakes(await stuckPage(), await import('../ops/ro-stack/web-experience/player-web-observatory.mjs'));
 });
 async function observatoryTakes(row, { createPlayerWebObservatory }) {
   const result = createPlayerWebObservatory({}).ingest({ ...row, kind: 'WEB_OBSERVABILITY', timestamp: Date.now(), sessionId: 's1', correlationId: 'c1', route: '/', visibility: 'visible' });
   assert.equal(result.ok, true, `觀測站收下頁面送的這一筆：${result.error}`);
 }
-const STUCK_WIRING = '  sceneStuck: () => { globalThis.playerWebObservability?.record(\'ODIN_SIGHT\', \'map_wait_retry\', 1, \'count\', { link: odinSightLink !== null, loading: odinRblStage?.loading?.() === true }); odinSightIntent(false); odinSightIntent(true); },\n';
+const RETRY_WIRING = '  sceneRetry: () => { globalThis.playerWebObservability?.record(\'ODIN_SIGHT\', \'map_wait_retry\', 1, \'count\', { link: odinSightLink !== null, loading: odinRblStage?.loading?.() === true }); odinSightIntent(false); odinSightIntent(true); },\n';
 void test('變異（規則 2，頁面接線）必須紅', { timeout: 600000 }, async () => {
-  const wiring = (from, to) => swap('app.js', STUCK_WIRING, STUCK_WIRING.replace(from, to));
+  const wiring = (from, to) => swap('app.js', RETRY_WIRING, RETRY_WIRING.replace(from, to));
   for (const [name, sources] of Object.entries({
-    notWired: swap('app.js', STUCK_WIRING, ''),
+    notWired: swap('app.js', RETRY_WIRING, ''),
     notRecorded: wiring(/globalThis\.playerWebObservability\?\.record\([^;]*; /, ''),
     offOnly: wiring(' odinSightIntent(true);', ''),
     onOnly: wiring(' odinSightIntent(false);', ''), // 視野已存在時 setWanted(true) 不會重建 session
     onThenOff: wiring('odinSightIntent(false); odinSightIntent(true);', 'odinSightIntent(true); odinSightIntent(false);'),
+    // 舊行為：眼一卡住頁面就自己重送（這次改成只有玩家按才送）
+    autoOnStuck: swap('odin-eye.js', 'if (!stuck && t - stuckAt >= STUCK_MS) setStuck(true);', 'if (!stuck && t - stuckAt >= STUCK_MS) { setStuck(true); safe(options.sceneRetry); }'),
   })) await assert.rejects(() => stuckPage(sources), red(name));
   // 伺服器白名單沒有這個事件名：頁面送了也被丟掉。
   const file = '../ops/ro-stack/web-experience/player-web-observatory.mjs', source = readFileSync(join(import.meta.dirname, file), 'utf8');

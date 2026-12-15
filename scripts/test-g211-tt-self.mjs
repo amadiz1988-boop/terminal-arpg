@@ -121,6 +121,11 @@ test('A3a-d: relay bytes, cells, Chinese text, UNCERTAIN, duplicates (real relay
     pageOptions: { mutateDelta: source => mutateText(source, REPLACE_DEDUPE,
       REPLACE_DEDUPE.replace('return false;', 'for (const listener of [...(waiters.get(id) ?? [])]) listener(command); return true;')) } })), 'A3_DUP:');
 });
+test('A3 webReasons on a native row (push-sweep V3): a Web-only refusal is measured for its wording; a Native-unknown code in `reasons` is still A3_KIND', async () => {
+  await passes(checkA3({ ...ROW, webReasons: ['MOVE_HUB_BUSY'] }, EXAMPLES, real)); // Chinese wording exists in reason-text.json
+  await fails(checkA3({ ...ROW, webReasons: ['MOVE_HUB_BUSY'] }, EXAMPLES, createRealEnv({ kinds: KINDS, pageOptions: { text: command => command.reasonCode } })), 'A3_TEXT:'); // it is really measured: a page that shows the code fails
+  await fails(checkA3({ ...ROW, reasons: [...ROW.reasons, 'MOVE_HUB_BUSY'] }, EXAMPLES, real), 'A3_KIND:'); // only webReasons may name a code Native does not know
+});
 // A4 runs the P-GUARD page fixture (scripts/g211-page-fixture.mjs, scenario `command`): the REAL dashboard page, one command press, the
 // result pushed on the state stream, then 5 virtual seconds. Bad pages are the real app.js with one line changed in memory.
 const APP = 'ops/ro-stack/dashboard/app.js';

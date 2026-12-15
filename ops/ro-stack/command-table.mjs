@@ -148,10 +148,13 @@ export const COMMAND_TABLE = Object.freeze([
   // one INSERT, no revision compared); the walk is pushed on the sight lane and the explore field, the result only says CONFIRMED or why not.
   // direct: 'hub' (G8L-211 move direct W1, PLAN A′ §3.4): with PERSISTENT_AGENT_MOVE_DIRECT=1 on both sides the input is a hub MOVE line (0 SQL,
   // persistent-agent/move-direct.mjs); switch off or Native not declaring it, this row's DB path above runs unchanged.
+  // noResultFrame (12/15 ruling V2, push-sweep): explore_move has no result frame of its own and the direct answer is ACCEPTED, never a terminal: the result is the
+  // explore field (PHASE|SIGHT) and the sight position push, as rAthena's clif_parse_WalkToXY (clif.cpp:11410) has no ACK (the walk is clif_walkok, clif.cpp:2070,
+  // and the position packets). MOVE_HUB_BUSY (V3) is Web's own 503 backpressure refusal when the hub write is blocked (webReasons: reason-text.json wording, not a Native code).
   ...['explore_move', 'explore_enter'].map(action => Object.freeze({id: `explore.${action.slice(8)}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}),
     kind: 'native', native: action, entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
-    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null, ...(action === 'explore_move' ? {direct: 'hub'} : {})})),
+    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null, ...(action === 'explore_move' ? {direct: 'hub', webReasons: Object.freeze(['MOVE_HUB_BUSY']), noResultFrame: 'explore field + sight position'} : {})})),
   row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '2027-01-31', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '2027-01-31', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
 ]);

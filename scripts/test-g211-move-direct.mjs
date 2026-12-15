@@ -13,6 +13,7 @@ import { commandWriteGrant, enqueueCommand, withRegisteredCommand, createSession
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
+import { commandOutcome, isTerminalOutcome } from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { TcpHubTransport, PaNotifyRelay, createPaNotifyRelayFromEnv } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createMoveDirect } from '../ops/ro-stack/persistent-agent/move-direct.mjs';
@@ -116,7 +117,7 @@ test('route table: switch, declaration and body decide; direct = one MOVE line +
       assert.equal(q.calls.length, 0, `${name}: 0 SQL, no register, no wake`);
       assert.deepEqual(moves(h.writes), [line], name);
       assert.deepEqual(h.datagrams, [['PA_HUB_V1', HUB_PORT, '127.0.0.1']], `${name}: the read hint goes to the hub's own port`);
-      assert.equal(view.status, 'CONFIRMED', `${name}: a terminal view closes the page's command journal`);
+      assert.equal(view.status, 'ACCEPTED', `${name}: taken, no terminal (12/15 ruling V2: clif_parse_WalkToXY has no ACK)`);
       assert.equal(view.action, 'explore_move');
     } else {
       assert.equal(inserts(q.calls), 1, `${name}: the DB path (one INSERT)`);
@@ -125,6 +126,19 @@ test('route table: switch, declaration and body decide; direct = one MOVE line +
       assert.equal(view.status, 'QUEUED', name);
     }
   }
+});
+
+test('V2: an accepted direct move carries no terminal - Web never declares CONFIRMED, the result is the explore field and the position push', async () => {
+  const h = hub();
+  h.say('CAPS MOVE');
+  const q = await queue({ enabled: true, relay: h.relay });
+  const view = await q.submit({ action: 'explore_move', dir: 3, n: 1 });
+  assert.equal(view.status, 'ACCEPTED');
+  assert.equal(view.reasonCode, null);
+  assert.equal(view.resultingRevision, null);
+  assert.equal(view.confirmedAt, null, 'no completion time: nothing was confirmed');
+  assert.equal(isTerminalOutcome(commandOutcome(view)), false, 'the page-side classifier sees a command still open, not a settled one');
+  assert.equal(q.calls.length, 0, 'still 0 SQL, nothing registered for a result push');
 });
 
 test('declared but the node is blocked: 503 MOVE_HUB_BUSY refused, nothing written, nothing queued, 0 SQL', async () => {

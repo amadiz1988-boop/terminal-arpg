@@ -35,6 +35,10 @@ export const KNOWN_GAPS = Object.freeze([
 // A gap that is closed: it leaves KNOWN_GAPS only through here, naming the unit test that now fails its sample.
 export const FIXED_GAPS = Object.freeze([]);
 // Owned here, not by the registry (a registry `exclude` fails). A file that production code imports is scanned anyway.
+// G8L-211 push-sweep V7: build output of a tree that is already registered. odin-rbl-bundle/ is scripts/gen-odin-rbl-bundle.mjs's minified copy of
+// vendor/rbl (the same roBrowser code, ~1900 rows of fragments that change on every regeneration); app.js imports it, so DEFAULT_EXCLUDE cannot
+// skip it (imports always win). The import walk stops at these files: the registered source rows are the truth, the runtime layer sees the rest.
+export const GENERATED_BUNDLES = Object.freeze(['(^|/)dashboard/odin-rbl-bundle/']);
 export const DEFAULT_EXCLUDE = Object.freeze([
   '(^|/)test-[^/]*$', '\\.test\\.mjs$', '(^|/)tests/', '(^|/)krm-[^/]*$', '(^|/)deploy[^/]*(/|$)', '(^|/)dev-console/', '/poc/[^/]+/preview-server\\.mjs$',
   // G8L-211 B1: roBrowserLegacy verbatim (GPL-3, browser side, not wired into any page yet); B3 wiring gets its own flow review.
@@ -371,6 +375,7 @@ function parsed(rel, text) {
 export function scanRepo(root, opts = {}) {
   const skip = (opts.exclude ?? DEFAULT_EXCLUDE).map((s) => new RegExp(s));
   const excluded = (rel) => skip.some((re) => re.test(rel));
+  const generated = (opts.generated ?? GENERATED_BUNDLES).map((x) => new RegExp(x));
   const readText = opts.readText ?? ((rel) => readFileSync(join(root, rel), 'utf8'));
   const registryFile = join(root, REGISTRY_PATH);
   const rules = opts.rules ?? rulesOf(opts.registry ?? (existsSync(registryFile) ? JSON.parse(readFileSync(registryFile, 'utf8')) : null));
@@ -396,7 +401,7 @@ export function scanRepo(root, opts = {}) {
     const seen = new Set(); const queue = [...roots];
     while (queue.length) {
       const rel = queue.shift();
-      if (seen.has(rel) || !SCRIPT_FILE.test(rel) || !existsSync(join(root, rel))) continue;
+      if (seen.has(rel) || !SCRIPT_FILE.test(rel) || generated.some((re) => re.test(rel)) || !existsSync(join(root, rel))) continue;
       seen.add(rel); queue.push(...refsOf(rel).refs);
     }
     return [...seen];

@@ -27,8 +27,11 @@ const webOwnControl = row => row.kind === 'web' && row.protocol === 'web-own' &&
   COMMAND_TABLE.some(registered => registered.id === row.id && registered.protocol === 'web-own' &&
     writeActionsOf(registered).every(action => /^web_[a-z_]+$/.test(action)) && same(writeActionsOf(row), writeActionsOf(registered)));
 const actionOf = row => webOwnControl(row) ? writeActionsOf(row)[0] : abandonControl(row) ? 'abandon' : nativeActionsOf(row)[0] ?? 'web';
-const reasonsOf = (row, env) => [...expandReasons(row, env), ...(webOwnControl(row) ? row.webReasons ?? [] : [])];
-const kindOf = (row, env, code) => webOwnControl(row) && row.webReasons?.includes(code) ? 'REJECT' : env.kindOf(code);
+// webReasons: a Web-owned refusal of a web-own control, or (push-sweep V3) of a native row whose Web side refuses before Native is asked
+// (explore.move MOVE_HUB_BUSY, the hub backpressure 503).
+const ownsWebReasons = row => webOwnControl(row) || row.kind === 'native';
+const reasonsOf = (row, env) => [...expandReasons(row, env), ...(ownsWebReasons(row) ? row.webReasons ?? [] : [])];
+const kindOf = (row, env, code) => ownsWebReasons(row) && row.webReasons?.includes(code) ? 'REJECT' : env.kindOf(code);
 const bytesOf = value => Buffer.byteLength(JSON.stringify(value));
 
 // ---------- environment ----------

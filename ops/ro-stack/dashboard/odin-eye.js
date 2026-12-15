@@ -270,7 +270,7 @@
       const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null; // 原廠的 loading 圖（鋪滿、置中裁切）
       if (art) { const k = Math.max(W / art.naturalWidth, st.field.H / art.naturalHeight); ctx.drawImage(art, (W - art.naturalWidth * k) / 2, (st.field.H - art.naturalHeight * k) / 2, art.naturalWidth * k, art.naturalHeight * k); }
       ctx.font = '14px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText('地圖準備中', W - (st.waitPct >= 0 ? 56 : 16), 26);
+      ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText(stuck ? '結果確認中' : '地圖準備中', W - (st.waitPct >= 0 ? 56 : 16), 26);
       if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(W - 136, 40, 120, 3); ctx.fillStyle = '#fff'; ctx.fillRect(W - 136, 40, 1.2 * p, 3); }
       ctx.restore();
     }
@@ -279,6 +279,7 @@
     const HOLD_MAX_MS = 8000;
     function waitBar(pct) {
       if (pct === st.waitPct) return; st.waitPct = pct; // 只在數字變動時寫樣式
+      if (pct < 0) setStuck(false); // 不在等了（地圖出來、關眼）：確認中的字與重試鈕一起收
       button.classList.toggle('is-waiting', pct >= 0);
       if (pct >= 0) button.setAttribute('aria-busy', 'true'); else button.removeAttribute?.('aria-busy');
       button.style?.setProperty?.('--odin-eye-load', String(Math.max(4, pct) / 100));
@@ -291,16 +292,28 @@
       if (waiting && t - st.hold < HOLD_MAX_MS) { st.t0 = t; motionAt = t; return; }
       st.hold = null; postStart();
     }
-    // G8L-211 map-stuck（12/06 保險）：等待畫面停在 0% 滿 STUCK_MS 就請頁面重試一次（options.sceneStuck：重接視野並回報），玩家不必自己關眼再開。
-    // 20 秒：比視野請求自己的三次重試（3×5 s＋2×1 s＝17 s，odin-sight-link.mjs:18）長，只在沒有任何既有恢復在跑時才動；有進度就重新計時，
-    // 同一次等待只重試一次，分頁隱藏的時間不算（pause）。原廠載入失敗是錯誤框停在 loading（MapRenderer.js:600-603）、沒有重試；眼沒有那個框，所以補這一次。
+    // G8L-211 map-stuck（12/06）→ 統推掃尾 V4（中控 12/15 裁定）：等待畫面停在 0% 滿 STUCK_MS，頁面**不再自己關再開視野意圖**（那等於自動重送指令，鐵律 8）。
+    // 恢復只靠視野連線自己的退避重連（odin-sight-link.mjs：每個開啟意圖最多 3 次請求、間隔 1 s、5 s 沒底圖算失敗，共 17 s，用盡就關眼並說明）；
+    // 20 秒比它長，所以走到這裡＝連線那邊已經用盡或卡在地圖載入。此時洞裡改寫「結果確認中」並出現「重試」鈕，由玩家按（options.sceneRetry：
+    // 重接視野並回報，等於玩家自己關眼再開）；按下才重送，同一次等待沒有自動的第二次。分頁隱藏的時間不算（pause）。
+    // 原廠對照：載入失敗是錯誤框停在 loading（MapRenderer.js:600-603），沒有自動重試；重連由連線層退避（NetworkManager.js 的 reconnect 屬使用者操作）。
     const STUCK_MS = 20000;
-    let stuckAt = null, stuckRetried = false;
+    let stuckAt = null, stuck = false, retry = null;
+    function setStuck(on) {
+      if (on === stuck) return; stuck = on;
+      if (on && !retry) {
+        retry = doc.createElement('button'); retry.type = 'button'; retry.className = 'odin-eye-retry ro-ui-primitive'; // ro-ui-primitive: opts out of the glass button skin (game-glass.css:147, hunt-settings.css:8 convention)
+        retry.textContent = '重試';
+        retry.setAttribute('aria-label', '重新連線奧丁之眼視野');
+        retry.addEventListener('click', () => { setStuck(false); stuckAt = null; safe(options.sceneRetry); });
+        log.after?.(retry);
+      }
+      if (retry) { retry.hidden = !on; if (on) retry.style.top = `${st.layout.top + 46}px`; }
+    }
     function stuckWatch(t, pct) {
-      if (pct !== 0) { stuckAt = null; if (pct < 0) stuckRetried = false; return; }
+      if (pct !== 0) { stuckAt = null; setStuck(false); return; }
       stuckAt ??= t;
-      if (stuckRetried || t - stuckAt < STUCK_MS) return;
-      stuckRetried = true; safe(options.sceneStuck);
+      if (!stuck && t - stuckAt >= STUCK_MS) setStuck(true);
     }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
@@ -668,7 +681,7 @@
       finishClose(); fx?.destroy();
       button.removeEventListener?.('click', cycle);
       for (const k of ['pointerdown', 'mousedown']) bar?.removeEventListener?.(k, tapped, true);
-      for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();
+      for (const node of [st.under, st.over, st.fx, st.damage, retry]) node?.remove?.();
       st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
       st.rbl?.remove?.(); st.rbl = null;
     }

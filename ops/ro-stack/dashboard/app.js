@@ -5234,9 +5234,10 @@ globalThis.roOdinEye?.mount({
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
   // odin-smooth B: the open asked for is still on its way to a first frame (stage or lane loading, no base yet, map loading): the eye holds its shatter.
   sceneWait: () => odinSightWanted && odinRblLoad !== null && (odinSightLink === null || odinRblStage?.waiting() === true),
-  // map-stuck 12/06: the wait screen has stood at 0% for 20 s (odin-eye.js stuckWatch): once, the intent goes off and on as the player's own close and
-  // open would (the lane and its session are built again, a lane never loaded is loaded), and it is recorded.
-  sceneStuck: () => { globalThis.playerWebObservability?.record('ODIN_SIGHT', 'map_wait_retry', 1, 'count', { link: odinSightLink !== null, loading: odinRblStage?.loading?.() === true }); odinSightIntent(false); odinSightIntent(true); },
+  // map-stuck 12/06 -> push-sweep V4 (12/15 ruling): the wait screen stood at 0% for 20 s and says 結果確認中 with a 重試 button (odin-eye.js setStuck).
+  // Nothing is sent on its own; only the player's press runs this: the intent goes off and on as the player's own close and open would (the lane and
+  // its session are built again, a lane never loaded is loaded), and it is recorded.
+  sceneRetry: () => { globalThis.playerWebObservability?.record('ODIN_SIGHT', 'map_wait_retry', 1, 'count', { link: odinSightLink !== null, loading: odinRblStage?.loading?.() === true }); odinSightIntent(false); odinSightIntent(true); },
   playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
   soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,
   selfId: () => gameEntryBootstrap?.character?.accountId,
@@ -5535,6 +5536,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = seen('heartbeat', event);
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
+      globalThis.roLogPing?.heartbeat(data.timestamp); // 12/15 V5: the eye's latency is this heartbeat's age, no request of its own (log-ping.js)
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
       }

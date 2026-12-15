@@ -72,6 +72,7 @@
   "EXPLORE_WARP_TOO_FAR": "再靠近一點",
   "EXPLORE_EYE_CLOSED": "請先全開奧丁之眼再探索",
   "EXPLORE_RATE_LIMITED": "移動太頻繁，請稍候",
+  "MOVE_HUB_BUSY": "移動指令太多，請稍候再試",
   "EXPLORE_WARP_UNKNOWN": "這個入口目前不能進入",
   "WORLD_MAP_TELEPORT_COOLDOWN": "傳送冷卻中，請稍候幾秒再重試。",
   "WORLD_MAP_BUSY": "角色正在進行其他傳送或行動，請等目前動作結束後再重試。",

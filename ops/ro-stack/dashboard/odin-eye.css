@@ -240,3 +240,21 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 #game .log-titlebar > .log-ping[data-level='good'] { color: #7ee08a; }
 #game .log-titlebar > .log-ping[data-level='warn'] { color: #f2d36b; }
 #game .log-titlebar > .log-ping[data-level='bad'] { color: #ff7b72; }
+
+/* 統推掃尾 V4：等待畫面停在 0% 太久，洞裡寫「結果確認中」，右上角出現玩家手動的「重試」鈕（odin-eye.js setStuck）。 */
+#game .combat-window > button.odin-eye-retry {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(223, 240, 255, 0.55);
+  border-radius: 8px;
+  background: rgba(21, 19, 30, 0.88) !important;
+  color: #eaf6ff !important;
+  font: 14px "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+#game .combat-window > button.odin-eye-retry[hidden] { display: none; }
