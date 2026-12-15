@@ -118,5 +118,6 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   windowImpl.addEventListener('pagehide', pagehide);
   windowImpl.addEventListener('pageshow', pageshow);
   lock.admission(); retry.closed(); open();
-  return {stop, isLocked: () => lock.isLocked()};
+  // G8L-211 J-D3 S4 (Q1): the existing re-entry (a reconnect: its full, then C8's one read of each pending command), on request once.
+  return {stop, isLocked: () => lock.isLocked(), resync: () => {if (!stopped && stream) lost();}};
 }

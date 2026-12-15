@@ -92,5 +92,6 @@ test('內部呼叫者都用解析版讀取（不是 command view）', () => {
     `readCommand: \\(account, id\\) => ${name}\\(account, account\\.characterId, id\\)`, // admin test route
     `queueCommand: queueOwnershipCommand, readCommand: ${name},`, // admin rescue
   ]) assert.match(source, new RegExp(site), site);
-  assert.match(extract(reader), /command\.recordReadback = await auctionService\.closeReadback\(account, command\.receipt\)/);
+  // G8L-211 J-D3 S4 (D31 sync): the auction cancel record readback is retired; the cancel completes from its pushed values.
+  assert.doesNotMatch(extract(reader), /closeReadback|recordReadback/);
 });

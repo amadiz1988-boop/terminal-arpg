@@ -3096,8 +3096,6 @@ async function readOwnershipCommand(account, charId, commandId) {
       command.receipt = parseAuctionReceipt(JSON.parse(decodeHexText(receiptHex)), {
         commandId, action: command.action, charId, accountId: Number(account.accountId) });
     } catch { command.receipt = null; }
-    if (command.receipt?.schema === 'g8l-auction-close-v1')
-      command.recordReadback = await auctionService.closeReadback(account, command.receipt);
   }
   if (['CONFIRMED', 'REJECTED', 'CANCELLED', 'ABANDONED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
   return command;
@@ -3114,12 +3112,9 @@ async function getOwnershipCommandView(account, charId, commandId) {
   if (WEB_OWN_ACTIONS.includes(command.action) && command.status === 'QUEUED') void auctionService.kick(charId);
   return ownershipCommandReadback(account, charId, command);
 }
+// G8L-211 J-D3 S4: an auction cancel completes from its pushed values; the record readback (closeReadback) is retired.
 async function ownershipCommandReadback(account, charId, command) {
   if (!command) return null;
-  const commandId = command.commandId;
-  let closed = null; // auction close keeps its server-side record readback (C5); the parsed receipt stays on the server
-  try { closed = Object.hasOwn(AUCTION_ACTIONS, command.action) && command.receipt ? parseAuctionReceipt(structuredClone(command.receipt), { commandId, action: command.action, charId, accountId: Number(account.accountId) }) : null; } catch {}
-  if (closed?.schema === 'g8l-auction-close-v1') command.recordReadback = await auctionService.closeReadback(account, closed);
   return command;
 }
 

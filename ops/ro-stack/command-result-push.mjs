@@ -41,6 +41,12 @@ const ACTION_NAME = /^[a-z][a-z0-9_]{0,47}$/;
 // Web's own terminal for an abandon that Native never received: Native cannot push it, so it is not a compared result.
 const isAbandonTombstone = (row) => row.action === 'abandon' && row.status === 'ABANDONED' && row.reasonCode === 'COMMAND_NOT_DELIVERED';
 const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+// G8L-211 J-D3 S4 (D04-SPEC §4, Native notify_command_result): a terminal's `values` leave the receipt for command.values,
+// whole or not at all (≤ 3072 bytes); outside a terminal they are dropped. The Web view repeats Native's lift.
+export const VALUES_ACTIONS = Object.freeze(Object.keys(AUCTION_ACTIONS));
+export const COMMAND_VALUES_MAX_BYTES = 3072;
+const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+  ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
 const quoted = (values) => values.map((value) => `'${value}'`).join(',');
 
 // One SELECT for the ids; ids and action names are validated, never escaped user text. accountId adds the GET's
@@ -92,6 +98,11 @@ export function buildCommandView(row, rawResultJson, receiptActions = STATIC_REC
       .map((key) => [key, receipt[key]]));
     receipt = Object.keys(kept).length ? kept : null;
   }
+  let values = null;
+  if (receipt && VALUES_ACTIONS.includes(row.action) && Object.hasOwn(receipt, 'values')) {
+    if (['CONFIRMED', 'REJECTED'].includes(row.status) && bytes(receipt.values) <= COMMAND_VALUES_MAX_BYTES) values = receipt.values;
+    delete receipt.values;
+  }
   const omit = receipt ? RECEIPT_OMIT_KEYS[row.action] : null;
   if (omit) for (const key of omit) delete receipt[key];
   // Public intent is a classification, never the stored route, policy or account payload.
@@ -106,7 +117,7 @@ export function buildCommandView(row, rawResultJson, receiptActions = STATIC_REC
   return { commandId: row.commandId, charId: row.charId, action: row.action, status: row.status, reasonCode: row.reasonCode,
     expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision, confirmedAt: row.confirmedAt, receipt,
     ...(stage ? { stage } : {}), ...(Number.isSafeInteger(row.seq) && row.seq > 0 ? { seq: row.seq } : {}),
-    ...(payload ? { payload } : {}), ...(omit ? { rx: [...omit] } : {}) };
+    ...(payload ? { payload } : {}), ...(omit ? { rx: [...omit] } : {}), ...(values ? { values } : {}) };
 }
 
 // Whole line ≤ 4096 bytes and receipt ≤ 3584 bytes; otherwise receipt:null + rt:1 (never a partial receipt).
@@ -130,12 +141,25 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   let count = 0;
   const metrics = { registered: 0, registerRejected: 0, expired: 0, wakes: 0, queries: 0, rows: 0, frames: 0,
     receiptTruncated: 0, unregisteredReasons: 0, errors: 0,
-    sourceMatched: 0, sourceMismatch: 0, webOnly: 0, nativeOnly: 0, sourceRejected: 0, nativeToWebMs: null };
+    sourceMatched: 0, sourceMismatch: 0, webOnly: 0, nativeOnly: 0, sourceRejected: 0, sourceUncomparable: 0, nativeToWebMs: null,
+    coverage: {} };
   let rejectLogged = 0, rejectWindowAt = 0;
   // G8L-211 W-RESULT-b1 (m1-plan §3.3): both-period evidence. commandId -> { action, since, web, native, settled }: each side's
   // first terminal (status, reasonCode), memory only, capped at globalLimit; no read, no wait, no resend. Deleted with J4.
   const sources = new Map();
-  let sourceLogged = 0, sourceWindowAt = 0;
+  // J-D3 S4 (D-05): a compared entry has done its work, so it is the first to give its slot to a new id (the cap is unchanged);
+  // until then it still absorbs a repeated side. coverage: per action, every settled id lands in exactly one bucket.
+  const compared = new Set();
+  let sourceLogged = 0, sourceWindowAt = 0, coverageAt = clock(), coverageDirty = false;
+  const COVERAGE_ACTIONS_MAX = 256;
+  function tally(action, bucket) {
+    const key = Object.hasOwn(metrics.coverage, action) || Object.keys(metrics.coverage).length < COVERAGE_ACTIONS_MAX ? action : '(other)';
+    const row = metrics.coverage[key] ??= { matched: 0, mismatch: 0, uncomparable: 0, webOnly: 0, nativeOnly: 0 };
+    row[bucket] += 1; coverageDirty = true;
+  }
+  // Canonical projection of one side: owner/action, terminal, reason and the direct after-values; transport fields are not compared.
+  const project = (command) => ({ charId: Number(command.charId), action: command.action, values: command.values === undefined ? undefined :
+    JSON.stringify(canonical(command.values)) });
   const active = () => (broker.settings?.commandSource ?? 'web') !== 'native';
   const comparing = () => (broker.settings?.commandSource ?? 'web') !== 'web';
   const viewers = (cid) => [...(broker.byCharacter?.get(cid) ?? [])].filter((viewer) => viewer.delta && !viewer.closed);
@@ -166,11 +190,16 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   function sweep(now) {
     for (const [id, entry] of sources) {
       if (now - entry.since < ttlMs) break;
-      sources.delete(id);
+      sources.delete(id); compared.delete(id);
       if (entry.web && !entry.native) {
-        metrics.webOnly += 1;
+        metrics.webOnly += 1; tally(entry.action, 'webOnly');
         sourceLog(`COMMAND_SOURCE_WEB_ONLY ${JSON.stringify({ commandId: id, action: entry.action })}`, now);
-      } else if (entry.native && !entry.web) metrics.nativeOnly += 1;
+      } else if (entry.native && !entry.web) { metrics.nativeOnly += 1; tally(entry.action, 'nativeOnly'); }
+    }
+    // Event-driven, at most once per TTL window and only after a change (no timer): the observation window's denominator.
+    if (coverageDirty && now - coverageAt >= ttlMs) {
+      coverageAt = now; coverageDirty = false;
+      log(`COMMAND_COVERAGE ${JSON.stringify({ rejected: metrics.sourceRejected, open: sources.size, actions: metrics.coverage })}`);
     }
   }
   // One terminal per side per commandId; the second side compares. Returns the entry, or null when not comparing or full.
@@ -182,20 +211,32 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
     if (Number.isFinite(command.confirmedAt) && now - command.confirmedAt >= ttlMs) return null;
     let entry = sources.get(id);
     if (!entry) {
+      if (sources.size >= globalLimit && compared.size) { const oldest = compared.values().next().value; compared.delete(oldest); sources.delete(oldest); }
       if (sources.size >= globalLimit) { metrics.sourceRejected += 1; return null; }
       entry = { action: command.action, since: now, web: null, native: null, settled: false };
       sources.set(id, entry);
     }
     if (entry[side]) return entry;
-    entry[side] = { status: command.status, reasonCode: command.reasonCode ?? null, at: now };
+    entry[side] = { status: command.status, reasonCode: command.reasonCode ?? null, at: now, view: project(command) };
     const { web, native } = entry;
     if (!web || !native) return entry;
+    compared.add(id);
     metrics.nativeToWebMs = web.at - native.at;
-    if (web.status === native.status && web.reasonCode === native.reasonCode) metrics.sourceMatched += 1;
-    else {
-      metrics.sourceMismatch += 1;
+    const same = web.status === native.status && web.reasonCode === native.reasonCode;
+    const owner = web.view.charId === native.view.charId && web.view.action === native.view.action;
+    // A value present on one side only cannot be compared: a coverage gap, never a match.
+    const field = !same ? null : !owner ? 'owner' : web.view.values === native.view.values ? null
+      : web.view.values === undefined || native.view.values === undefined ? 'uncomparable' : 'values';
+    if (same && !field) { metrics.sourceMatched += 1; tally(entry.action, 'matched'); }
+    else if (field === 'uncomparable') {
+      metrics.sourceUncomparable += 1; tally(entry.action, 'uncomparable');
+      sourceLog(`COMMAND_SOURCE_UNCOMPARABLE ${JSON.stringify({ commandId: id, action: entry.action,
+        web: web.view.values !== undefined, native: native.view.values !== undefined })}`, now);
+    } else {
+      metrics.sourceMismatch += 1; tally(entry.action, 'mismatch');
       sourceLog(`COMMAND_SOURCE_MISMATCH ${JSON.stringify({ commandId: id, action: entry.action,
-        web: { status: web.status, reasonCode: web.reasonCode }, native: { status: native.status, reasonCode: native.reasonCode } })}`, now);
+        web: { status: web.status, reasonCode: web.reasonCode }, native: { status: native.status, reasonCode: native.reasonCode },
+        ...(field ? { field } : {}) })}`, now);
     }
     return entry;
   }
@@ -244,11 +285,13 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
     metrics.frames += 1;
     broker.publish(frame);
   }
-  function settle(row) {
+  function settle(row, raw = '') {
     remove(row.charId, row.commandId);
     broker.clearWake?.(row.charId, row.commandId);
     // W2 fix16: lets the caller end memory-only bookkeeping for a command that reached a terminal state (never throws into the push).
-    settledOnce(row, 'web');
+    // The compared Web side is the same view a frame/GET carries (values lifted from the stored result, no extra read).
+    const values = raw && comparing() ? buildCommandView(row, raw, allowed).values : undefined;
+    settledOnce(values ? { ...row, values } : row, 'web');
   }
   function handleRows(text) {
     for (const { row, raw } of parseCommandViewRows(text)) {
@@ -264,7 +307,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
         entry.rank = rank;
         publish(row, raw);
       }
-      if (isTerminalOutcome(outcome)) settle(row);
+      if (isTerminalOutcome(outcome)) settle(row, raw);
     }
   }
   async function query(ids, cid = null) {
@@ -368,7 +411,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
         const tombstone = isAbandonTombstone(hit.row);
         if (hit.row.charId !== cid || Number(columns[12]) !== Number(account.accountId) ||
             (!abandon && !tombstone && columns[11] !== expectedHash)) throw conflictError();
-        if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
+        if (isTerminalOutcome(classify(hit.row))) settle(hit.row, hit.raw);
         else if (!alreadyWatching) {
           register(cid, id, hit.row.action);
           // A real hint during first/re-entry lookup owes one targeted read;
@@ -389,7 +432,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
       if (!hit) { remove(cid, id); return null; }
       const entry = inflight.get(cid)?.get(id);
       if (entry) entry.action = hit.row.action;
-      if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
+      if (isTerminalOutcome(classify(hit.row))) settle(hit.row, hit.raw);
       return buildCommandView(hit.row, hit.raw, allowed);
     },
   };

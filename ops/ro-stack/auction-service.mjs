@@ -100,16 +100,6 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
       return { ...snapshot, ...data, items, watches, watchListings, watchOrders, offset, fetchedAt: Date.now(),
         capabilities: { textMail: false, hubEntry: true } };
     },
-    async closeReadback(account, receipt) {
-      validate(account);
-      if (!Number.isSafeInteger(receipt.targetId) || receipt.charId !== account.characterId) return false;
-      const listing = receipt.action === 'auction_cancel', cid = account.characterId;
-      const table = listing ? 'g8l_auction_listing' : 'g8l_auction_order', key = listing ? 'listing_id' : 'order_id';
-      const owner = listing ? 'seller_char_id' : 'buyer_char_id', operation = listing ? 'AUCTION_LIST_CANCEL' : 'AUCTION_ORDER_CANCEL';
-      if (!/^[0-9a-f-]{36}$/.test(receipt.commandId)) return false;
-      const value = await sql(`SELECT COUNT(*) FROM ${table} t JOIN g8l_ledger g ON g.command_id='${receipt.commandId}' AND g.operation='${operation}' JOIN \`char\` c ON c.char_id=t.${owner} AND c.account_id=${account.accountId} WHERE t.${key}=${receipt.targetId} AND t.${owner}=${cid} AND t.state='CANCELLED' AND g.from_kind='ESCROW' AND g.to_kind='MAIL' AND g.from_ref='${listing ? 'L' : 'O'}:${receipt.targetId}' AND g.to_ref='C:${cid}'`);
-      return Number(value) > 0;
-    },
   };
 }
 

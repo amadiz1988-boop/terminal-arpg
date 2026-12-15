@@ -14,15 +14,14 @@ const directory = mkdtempSync(join(scratchpad, 'auction-get-mutations-'));
 const auction = new URL('../ops/ro-stack/dashboard/auction-client.mjs', import.meta.url).href;
 const mail = new URL('../ops/ro-stack/dashboard/mail-panel.mjs', import.meta.url).href;
 const bootstrap = new URL('../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs', import.meta.url).href;
+// G8L-211 J-D3 S4 (D31 sync): readback-timeout-no-update / readback-canceled-generation-emits / readback-timeout-clears-pending
+// guarded the automatic snapshot readback, which is retired (a receipt without values now waits with zero automatic GET).
 const mutants = [
   ['unbounded-get', auction, 'else ({response, data} = await readResponseJson(fetcher, url, {signal: signal ?? readSignal()}));', 'else { response = await fetcher(url, {}); data = await response.json(); }'],
   ['detach-leaks-get', auction, 'reads?.abort(); reads = null;', 'reads = null;'],
   ['result-signal-lost', auction, 'null, scope.signal);', 'null);'],
   ['timeout-code-leaks', mail, "ReasonText.display(code, 'mail', ReasonText.GENERIC) || ReasonText.GENERIC", 'code'],
   ['http-code-lost', auction, 'data.code || data.error || `HTTP_${response.status}`', 'data.error || `HTTP_${response.status}`'],
-  ['readback-timeout-no-update', auction, 'result.reason = error.message; update(result);', 'result.reason = error.message;'],
-  ['readback-canceled-generation-emits', auction, 'if (!current()) return null;\n      result.reason = error.message;', 'result.reason = error.message;'],
-  ['readback-timeout-clears-pending', auction, 'result.reason = error.message; update(result);', 'storage.removeItem(pendingKey); result.reason = error.message; update(result);'],
   ['opening-timeout-no-manual-button', bootstrap, "if (error.code === 'READ_TIMEOUT') {", 'if (false) {'],
   ['opening-clicks-not-coalesced', bootstrap, 'if (opening || !current()) return;', 'if (!current()) return;'],
   ['opening-busy-not-visible', bootstrap, 'if (retryButton) retryButton.disabled = true;', 'if (retryButton) retryButton.disabled = false;'],
