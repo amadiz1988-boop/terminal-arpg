@@ -684,6 +684,7 @@
     "scripts/test-g211-legacy-parity-paperdoll.mjs",
     "scripts/test-g211-merchant-quick-trade.mjs",
     "scripts/test-g211-move-direct.mjs",
+    "scripts/test-g211-native-events-pins.mjs",
     "scripts/test-g211-native-reconnect.mjs",
     "scripts/test-g211-odin-audio-w4-wiring-mutations.mjs",
     "scripts/test-g211-odin-cinema-pack1.mjs",

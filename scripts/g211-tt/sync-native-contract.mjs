@@ -9,7 +9,7 @@ import { sha256 } from '../lib/g211-tt/pins.mjs';
 
 // persistent_agent_commands.json is Native's own command registry (its "add ONE entry to commands[]" list, conf/): the Native action names a
 // table row may use are measured against it (review M1). The others are generated files of tools/pa-command-contract/.
-export const CONTRACT_FILES = Object.freeze(['command-actions.json', 'notify-fields.json', 'persistent_agent_commands.json', 'reason-codes.json', 'reject-sites.json', 'result-sites.json', 'standby-reasons.json']);
+export const CONTRACT_FILES = Object.freeze(['command-actions.json', 'notify-events.json', 'notify-fields.json', 'persistent_agent_commands.json', 'reason-codes.json', 'reject-sites.json', 'result-sites.json', 'standby-reasons.json']);
 const NATIVE_DIR = 'tools/pa-command-contract';
 export const nativePath = name => (name === 'persistent_agent_commands.json' ? `conf/${name}` : `${NATIVE_DIR}/${name}`);
 export const COPY_DIR = new URL('../../docs/g211/native-contract/', import.meta.url);
