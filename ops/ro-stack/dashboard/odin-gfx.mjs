@@ -259,8 +259,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // 2) 烘焙檔：換圖時（Ground.init）查 manifest，有這張圖就載入；載好之前照原廠
   let manifest = null, bake = null, mapName = '', scene = null, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
   const init = Ground.init;
-  Ground.init = function (g, data) {
-    const r = init.apply(this, arguments);
+  Ground.init = function (g, _data) {
+    const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
     bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
@@ -313,7 +313,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   let lastEffect = -Infinity, cloudOffset = [0, 0], light = null, frame = 0;
   const shadowWas = Entity.prototype.hideShadow;
   const add = EffectManager.add;
-  EffectManager.add = function () { lastEffect = now(); return add.apply(this, arguments); };
+  EffectManager.add = function () { lastEffect = now(); return add.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
   // 角色明暗：原廠用光照圖平均（Ground.getShadowFactor，EntityRender.js:301）；有烘焙檔時換成同一點的新光照（含雲）
   const shadowFactor = Ground.getShadowFactor;
   Ground.getShadowFactor = function (x, y) {
@@ -506,7 +506,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）
     step(modelView, L, fog); viewNow = modelView; projNow = projection;
     if (programs.ground) bindLight();
-    const r = render.apply(this, arguments);
+    const r = render.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     drawShadows(modelView, projection, sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）
     return r;
   };
@@ -622,7 +622,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
     const fb = on && !beforeEntities && frames % 2 === 0 ? glState.fb : null;
-    if (!fb) return fxRender.apply(this, arguments);
+    if (!fb) return fxRender.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     const T = ensure(gl.canvas.width, gl.canvas.height);
     frameFx = frames; gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     snap(fb, T.before);
@@ -638,7 +638,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     gl.drawArrays = function (...a) { dA.apply(gl, a); twin(dA, a); };
     gl.drawElements = function (...a) { dE.apply(gl, a); twin(dE, a); };
     let r;
-    try { r = fxRender.apply(this, arguments); } finally { gl.drawArrays = dA; gl.drawElements = dE; }
+    try { r = fxRender.apply(this, arguments); } finally { gl.drawArrays = dA; gl.drawElements = dE; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     const after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, glState.buffer, [...glState.viewport], [...glState.blend], glState.depthMask];
     snap(fb, T.after);
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -684,7 +684,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   // 我們在下一幀（地圖已載完）補登記，排在 Legacy 的最後一個之後（odin-dof 同位置）
   let registered = false;
   const clean = PostProcess.clean;
-  PostProcess.clean = function () { registered = false; return clean.apply(this, arguments); };
+  PostProcess.clean = function () { registered = false; return clean.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
   return {
     register() { if (!registered) { registered = true; PostProcess.register(Module, gl); } },
     diagnostics: () => ({ active: on, targets: Boolean(targets), registered, fresh: frameFx === frames }),

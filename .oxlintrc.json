@@ -32,6 +32,8 @@
     "next-env.d.ts",
     "ops/ro-stack/dashboard/vendor/robrowser-legacy/**",
     "ops/ro-stack/dashboard/vendor/rbl/**",
+    "ops/ro-stack/dashboard/vendor/animejs/**",
+    "ops/ro-stack/dashboard/odin-rbl-bundle/**",
     "ops/ro-stack/dashboard/archive/**"
   ],
   "rules": {

@@ -6,7 +6,7 @@ import * as resolver from '../../ops/ro-stack/ro-asset-resolver.mjs';
 
 type Look = {
   kind: string; value: unknown; valid: boolean; found: boolean; spriteId: number | null; space: string | null;
-  itemId?: number | null; weaponType?: number | null; invisible?: boolean; diagnosticCode: string | null;
+  itemId?: number | null; weaponType?: number | null; invisible?: boolean; diagnosticCode: string | null; clientView?: 'tw' | 'kr';
 };
 type ItemView = {
   found: boolean; itemId: number; kind: string | null; type?: string | null; viewId: number | null;

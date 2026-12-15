@@ -219,7 +219,7 @@ test('mail: recovered auction command reports a neutral completion, not a claime
  const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
  const saved=storage(),host=new MailElement();
  saved.setItem('auction-command:8:7',JSON.stringify({commandId:id,action:'auction_order_cancel'}));
- const client=createAuctionClient({storage:saved,fetcher:async url=>response(url.includes('/ownership/commands/')?{command:{...row('CONFIRMED'),recordReadback:true,receipt:{schema:'g8l-auction-close-v1',commandId:id,charId:7,action:'auction_order_cancel',outcome:'CONFIRMED',targetId:5}}}:mailSnapshot())});
+ const client=createAuctionClient({storage:saved,fetcher:async url=>response(url.includes('/ownership/commands/')?{command:{...row('CONFIRMED'),values:{orders:[{id:'5',version:'3',state:'CANCELLED',depositRemaining:0}]},receipt:{schema:'g8l-auction-close-v1',commandId:id,charId:7,action:'auction_order_cancel',outcome:'CONFIRMED',targetId:5}}}:mailSnapshot())});
  try{const panel=createMailPanel({host,client});await panel.load();await flush();
    assert.equal(host.querySelector('.mail-status').textContent,'原指令已完成');assert.equal(client.pending,null);
  }finally{client.detach();delete globalThis.document;}

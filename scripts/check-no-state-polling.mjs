@@ -24,8 +24,10 @@ export const ALLOWLIST = Object.freeze([
 ]);
 
 // G8L-211 B1: roBrowserLegacy code is vendored verbatim under dashboard/vendor/rbl/ (GPL-3, browser side, not a state poll).
-// The whole directory is out of scope; wiring it into the page (B3) gets its own review. Only this one path is excluded.
-export const EXCLUDED_DIRS = Object.freeze(['ops/ro-stack/dashboard/vendor/rbl']);
+// The whole directory is out of scope; wiring it into the page (B3) gets its own review.
+// odin-rbl-bundle/ is generated (scripts/gen-odin-rbl-bundle.mjs: vendor/rbl + odin-rbl-stage.mjs and its imports, minified); its hand-written
+// sources are scanned where they live, so only the generated copy is excluded.
+export const EXCLUDED_DIRS = Object.freeze(['ops/ro-stack/dashboard/vendor/rbl', 'ops/ro-stack/dashboard/odin-rbl-bundle']);
 const isExcluded = (path) => {
   const norm = path.replace(/\\/g, '/');
   return EXCLUDED_DIRS.some((dir) => norm === dir || norm.endsWith(`/${dir}`));
@@ -122,6 +124,11 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/player-web-observability.js::frameRunning = true; requestAnimationFrame(frame); setInterval(flushFrames, FLUSH_MS); installPerformanceObservers();",
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);",
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs::saveTimer = setTimeout(() => {",
+  // 02cb60a9d 背景音樂止血：<audio> 過早 ended／error 時退避重試一次 bgm.load()（換圖即清掉）；只動音樂元素，不讀狀態、不打 /api。
+  "timeout-poll::ops/ro-stack/dashboard/app.js::musicRetryTimer = setTimeout(() => { // a new map clears it (setMusicContext)",
+  // ede597695 探索浮動搖桿：按住時每 TURN_MS 比對方向、變了才轉向（放開即 clearInterval）；本機輸入，不讀狀態、不發請求。
+  // R41（空拍機／搖桿卡死修復）同一個計時器另外放掉遺失的 pointer capture、空拍機飛行時不轉向；仍是本機輸入。
+  "interval::ops/ro-stack/dashboard/odin-explore.mjs::if (on && beatTimer === null) beatTimer = view.setInterval(() => { if (pointer !== null && captured && capture.hasPointerCapture?.(pointer) === false) { release",
 ]);
 
 // ---- (3) server side: per-viewer timer rereads in state-sse.mjs ----
@@ -181,6 +188,9 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/kafra-ui.mjs": 3,
   // +1 G8L-211 #537 眾神殿：貢獻鈕的代幣圖 img src（靜態素材，同 top-bar.css 那張），不是狀態讀取、沒有計時器。
   "ops/ro-stack/dashboard/lobby-stage.mjs": 1,
+  // #760 奧丁之眼全開的延遲 ms：照原廠 NetworkManager.js:639-644 每 10 秒 CZ_REQUEST_TIME 量往返，改用 0 DB 的 GET /api/probe；
+  // 只在全開且頁面看得見時、同時一個在途；不讀玩家狀態（probe URL 字面值 2 處：Resource Timing 比對＋送出）。
+  "ops/ro-stack/dashboard/log-ping.js": 2,
   "ops/ro-stack/dashboard/login-register.mjs": 2,
   "ops/ro-stack/dashboard/merchant-ui.mjs": 5,
   "ops/ro-stack/dashboard/player-web-observability.js": 2,
@@ -188,9 +198,16 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs": 2,
   "ops/ro-stack/dashboard/poc/gacha-v1/app.js": 5,
   "ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs": 2,
+  // 本機 preview 伺服器端的路由比對（pathname === '/api/ro-assets'／'/api/ro-item-names'，#722），不是頁面發的請求。
+  "ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs": 2,
   "ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js": 4,
+  // odin-rbl-env 外殼：Legacy 讀取畫面背景圖的靜態素材路徑前綴（LOADING），不是狀態讀取、沒有計時器。
+  "ops/ro-stack/dashboard/odin-rbl-env/Background.js": 1,
+  // 伺服器端靜態路由判斷私有圖示前綴（#818 startsWith('/api/gacha/assets/')），不是頁面發的請求。
+  "ops/ro-stack/dashboard/rbl-client-static.mjs": 1,
   "ops/ro-stack/dashboard/refine-session.mjs": 3,
-  "ops/ro-stack/dashboard/ro-asset-resolver.js": 1,
+  // +2：#722 道具名稱、21e8f204d 道具說明，畫到該道具時按需各抓一次（名稱批次去抖），不是計時器重讀狀態。
+  "ops/ro-stack/dashboard/ro-asset-resolver.js": 3,
   "ops/ro-stack/dashboard/service-entry-session.mjs": 10,
   // +1 G8L-211 W2-B C8 (指令結果推送合約 v0.4 §9.2): one GET of each pending command per reconnect / new epoch / cr:1 full;
   // triggered by the stream lifecycle, never by a timer (the panel-refresh pattern this count guards against).

@@ -160,7 +160,7 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
     unidentifiedDisplayName: unidName.replace(/_/g, ' '), unidentifiedResourceName: unidRes, identifiedDisplayName: idName.replace(/_/g, ' '),
     identifiedResourceName: idRes, unidentifiedDescriptionName: [], identifiedDescriptionName: [] };
-  const getMessage = DB.getMessage; // MsgStringTable (:277) is filled by DB.init only; its rows answer getMessage (:3099-3105)
+  const getMessage = DB.getMessage; // oxlint-disable-line typescript/unbound-method -- called as getMessage.call(DB); MsgStringTable (:277) is filled by DB.init only; its rows answer getMessage (:3099-3105)
   DB.getMessage = (id, defaultText) => (Object.hasOwn(msg, id) ? msg[id] : getMessage.call(DB, id, defaultText));
 }
 
@@ -474,7 +474,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     BGM.init(); // BGM.js:46-49: the element loops
     AudioPreferences.BGM.play = false;
     BGM.audio.addEventListener('playing', () => { if (want) holdLobby(true); }); // rests only once the original really sounds: a refused or missing track leaves the lobby's
-    const getMap = DB.getMap;
+    const getMap = DB.getMap; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .call/.apply(this)
     DB.getMap = function (name) {
       const info = getMap.call(this, name);
       const mp3 = music.track?.(String(name).replace(/\.gat$/i, '.rsw'));

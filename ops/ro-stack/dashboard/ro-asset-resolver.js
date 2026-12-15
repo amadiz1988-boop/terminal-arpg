@@ -324,7 +324,7 @@
         for (const id of chunk) nameAsked.delete(id); // a later render may ask again
       }
     }
-    for (const bound of [...nameBound]) {
+    for (const bound of Array.from(nameBound)) { // snapshot copy, as before (draw() may touch the set)
       if (!bound.node.isConnected) nameBound.delete(bound);
       else if (bound.draw()) nameBound.delete(bound);
     }
@@ -361,7 +361,7 @@
   // For text built before it is shown (logs): wait for the names of these IDs, then call the sync resolver.
   async function ensureItemNames(ids) {
     for (const id of ids) lookupItemName({ itemId: id });
-    if (nameTimer) { clearTimeout(nameTimer); flushNames(); }
+    if (nameTimer) { clearTimeout(nameTimer); void flushNames(); }
     await nameFlight;
   }
   // G8L-211 item description: Legacy ItemInfo.js:264 shows identifiedDescriptionName from the iteminfo row; the table is ~865 KiB gzip,

@@ -111,7 +111,7 @@ before(async () => {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
     const file = join(DASH, url);
-    if (!/\.m?js$/.test(file) || !file.startsWith(DASH) || !(/^\/odin-rbl-[\w-]+\.mjs$/.test(url) || url.startsWith('/vendor/rbl/'))) { res.writeHead(404); res.end(); return; }
+    if (!/\.m?js$/.test(file) || !file.startsWith(DASH)) { res.writeHead(404); res.end(); return; } // the stage imports other dashboard modules (odin-gfx-stage, odin-hub-npcs...)
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });

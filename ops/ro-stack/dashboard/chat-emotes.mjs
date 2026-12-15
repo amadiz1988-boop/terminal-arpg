@@ -277,6 +277,7 @@ export function mountChatPad(host) {
     const done = Math.round(100 * (1 - left / coolTotal));
     ring.setAttribute('aria-valuenow', String(done));
     ring.style.setProperty('--chat-pad-cool', String(done));
+    // oxlint-disable-next-line typescript/no-implied-eval -- fn is a callback function, not a string
     frame = (host.win?.requestAnimationFrame ?? ((fn) => setTimeout(fn, 50)))(tick);
   }
   function cool(ms) {

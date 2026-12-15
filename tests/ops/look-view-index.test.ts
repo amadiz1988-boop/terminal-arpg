@@ -153,11 +153,12 @@ describe('generator mutants are all killed', () => {
     t('splice replaces', () => { const again = m.spliceIndex(next, m.buildViewIndex({ head: { tw: [1, 2, 8], krOnly: [3] }, robe: { tw: [4], krOnly: [] } }, sources)); return again.split(KEY_AT).length === 2 && JSON.parse(again).clientViewIndex.head.tw.length === 3; });
     t('splice shape', () => throws(() => m.spliceIndex('{"entries": []}', index), /EQUIPMENT_JSON_SHAPE/));
     t('splice duplicate', () => throws(() => m.spliceIndex(`${next.slice(0, -3)}${KEY_AT}{}\n}\n`, index), /duplicate view index key/));
-    const probe = (mutate: (i: Record<string, any>) => void) => { const i = structuredClone(index) as Record<string, any>; mutate(i); return m.validateIndex(i).length > 0; };
+    type Probe = { schema?: unknown; head: { tw: unknown; krOnly: unknown }; robe: { tw: unknown }; provenance: { sources: unknown } };
+    const probe = (mutate: (i: Probe) => void) => { const i = structuredClone(index) as unknown as Probe; mutate(i); return m.validateIndex(i as Parameters<Lib['validateIndex']>[0]).length > 0; };
     t('validate undefined', () => m.validateIndex(undefined).length > 0);
     t('validate schema', () => probe((i) => { i.schema = 'x'; }));
-    t('validate head missing', () => probe((i) => { delete i.head; }));
-    t('validate robe missing', () => probe((i) => { delete i.robe; }));
+    t('validate head missing', () => probe((i) => { delete (i as Partial<Probe>).head; }));
+    t('validate robe missing', () => probe((i) => { delete (i as Partial<Probe>).robe; }));
     t('validate tw empty', () => probe((i) => { i.robe.tw = []; }));
     t('validate tw not array', () => probe((i) => { i.robe.tw = 'ab'; }));
     t('validate unsorted', () => probe((i) => { i.head.tw = [2, 1]; }));
@@ -168,7 +169,7 @@ describe('generator mutants are all killed', () => {
     t('validate overlap', () => probe((i) => { i.head.krOnly = [2]; }));
     t('validate sources empty', () => probe((i) => { i.provenance.sources = {}; }));
     t('validate sources sha', () => probe((i) => { i.provenance.sources = { a: 'zz' }; }));
-    t('validate sources absent', () => probe((i) => { delete i.provenance; }));
+    t('validate sources absent', () => probe((i) => { delete (i as Partial<Probe>).provenance; }));
     t('validate krOnly may be empty', () => m.validateIndex(m.buildViewIndex({ head: { tw: [1], krOnly: [] }, robe: { tw: [1], krOnly: [] } }, sources)).length === 0);
     return bad;
   };

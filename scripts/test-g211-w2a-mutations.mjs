@@ -18,7 +18,7 @@ const MUTANTS = [
   ['internal callers keep the parsed reader', 'dashboard.mjs', 'G211_DASHBOARD', INTERNAL, 'const getOwnershipCommand = readOwnershipCommand;', 'const getOwnershipCommand = getOwnershipCommandView;'],
   ['QUEUED/ACCEPTED(NULL) not pushed', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, "const quiet = row.status === 'QUEUED' || (row.status === 'ACCEPTED' && row.reasonCode === null);", 'const quiet = false;'],
   ['(status, reason) dedupe', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, '(entry.lastSent?.status !== row.status || entry.lastSent?.reason !== row.reasonCode)', 'true'],
-  ['terminal leaves the list', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (isTerminalOutcome(outcome)) settle(row);', ''],
+  ['terminal leaves the list', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (isTerminalOutcome(outcome)) settle(row, raw);', ''],
   ['m1 rank guard (a lower rank never overwrites)', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'rank >= (entry.rank ?? 0) && ', ''],
   ['m3 register-rejected log written', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (rejectLogged < REGISTER_REJECT_LOG_MAX) {', 'if (false) {'],
   ['m3 register-rejected log capped', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (rejectLogged < REGISTER_REJECT_LOG_MAX) {', 'if (true) {'],

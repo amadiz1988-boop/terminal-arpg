@@ -51,8 +51,8 @@ export const COMMON = Object.freeze({
   death: [{ id: 'rise', p: 262, z: 190, lean: 0, yaw: 'keep', via: 'move', min: 2000 }], // 死亡: a slow rise to overhead
   // The kit's signature, first beat: the draw (the aim) seen from the front. Legacy's arrow flies 192 ms (Renderer/Effects/ArrowFlight.js:19-22),
   // too short to ride; a gun has no draw, so its beat is shorter.
-  bowFront: [{ id: 'bow-front', p: 198, z: 70, lean: 0, yaw: 'behind', off: 180, via: 'cut', insert: true, max: 1100, then: 'engage' }],
-  gunFront: [{ id: 'gun-front', p: 198, z: 70, lean: 0, yaw: 'behind', off: 180, via: 'cut', insert: true, max: 800, then: 'engage' }],
+  bowFront: [{ id: 'bow-front', p: 198, z: 70, lean: 0, yaw: 'behind', off: 180, via: 'cut', insert: true, max: 1100, then: 'engage' }], // oxlint-disable-line unicorn/no-thenable -- shot-plan data key (next beat), never awaited
+  gunFront: [{ id: 'gun-front', p: 198, z: 70, lean: 0, yaw: 'behind', off: 180, via: 'cut', insert: true, max: 800, then: 'engage' }], // oxlint-disable-line unicorn/no-thenable -- shot-plan data key (next beat), never awaited
   // 法系: a push in through the cast (the magic circle), the wide on the release (the area spell seen whole).
   castPush: [{ id: 'cast-push', p: 208, z: 110, lean: 0.2, yaw: 'keep', via: 'move', push: 18, pz: 74 }],
   castWide: [{ id: 'cast-wide', p: 240, z: 170, lean: 0.8, yaw: 'keep', via: 'cut' }],
