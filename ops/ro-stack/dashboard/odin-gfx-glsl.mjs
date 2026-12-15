@@ -1,4 +1,5 @@
 // G8L-211 畫面增強（g211-gfx-style R4）的著色器片段與注入。只有字串處理，沒有 WebGL：node 測試直接拿 Legacy 真的著色器原文驗。
+import { PUDDLE_GLSL, PUDDLE_UV } from './odin-gfx-rain.mjs';
 // 注入照原廠做法：Legacy 自己用 OccluderFade.injectShader 在 Models／AnimatedModels 的片段著色器原文裡換一行（Renderer/Map/OccluderFade.js:25,87；
 // Models.js:100），我們在同一個入口（WebGL.createShaderProgram）對 Ground、SpriteBatch、Models 三支原文各換固定錨點。錨點不唯一或找不到就回 null，
 // 呼叫端照用原文（畫面＝原廠），不會編出半套。每段加的程式都由 uniform 開關：全關時算式和原廠逐項相同（uG211On＝0 走原式、uG211Grade＝0 原色）。
@@ -58,16 +59,35 @@ const POINT = [
   '}',
 ].join(NL);
 
+// 雨 R4 水窪（三方比勝者，PLAN／REPORT「水窪」節）：水位 uG211Pud.x 淹過地面起伏（雜訊 G 通道）的地方是水；水面照原廠 RainWeather.fs:17-55 的
+// 同心波＋Fresnel＋假天空反射，但改在地面著色器每個像素算（原廠每個水窪一次 draw call、CPU 逐滴找最近水窪），而且：
+//   - 天空反射用這一刻的天空光色（uG211Sky，已乘時段色：夜裡自然變暗，不會像原廠固定 (0.88,0.92,1) 白金色在夜裡發亮）＋點光源（燈、火把倒影）；
+//   - Fresnel 用真正的眼睛位置（uG211Eye，從 modelView 反推；原廠傳的 Camera.position 是負的主角座標，不是眼睛，Camera.js:280-282）；
+//   - 同心波：水面上兩層、每層每 0.5 格一個雨點，各自隨機位置與時機擴一圈（Lagarde 的漣漪貼圖做法，程序產生、不用貼圖），只在下雨時（uG211Pud.y 雨量）。
+const PUDDLE_SHADE = [
+  'in vec3 vG211Pos; uniform vec4 uG211Pud; uniform vec3 uG211Eye; // (水位, 這一刻的雨量, 秒, 0)、眼睛世界座標',
+  PUDDLE_GLSL,
+  'float g211Ring(vec2 p, float t) { vec2 c = floor(p), f = fract(p); vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);',
+  '  float u = fract(t * 0.9 + h.x), d = length(f - (0.3 + 0.4 * h)); return exp(-pow((d - 0.28 * u) / 0.05, 2.0)) * (1.0 - u); } // 圈最大 0.28 格內、不出格子（不會被格線切斷）',
+  'vec3 g211Puddle(float pud, vec3 L) {',
+  '  vec3 e = normalize(uG211Eye - vG211Pos); float fr = pow(1.0 - abs(e.y), 3.5); // 原廠 :36 pow 3.5（俯看 0、斜看變亮）',
+  '  float rip = uG211Pud.y > 0.01 ? (g211Ring(vG211Pos.xz * 2.0, uG211Pud.z) + g211Ring(vG211Pos.xz * 2.0 + 0.5, uG211Pud.z + 0.37)) * min(1.0, uG211Pud.y) : 0.0;',
+  // 水面是鏡子：地面紋理被蓋掉七成（g211Shade 的 wet），換成天空倒影（底 0.6＋Fresnel 0.5）與燈影；白天是平滑的灰藍水面，夜裡天暗就是暗水面＋燈影
+  '  return ((uG211Sky * 0.9 + vec3(0.03)) * (0.6 + 0.5 * fr + 0.35 * rip) + L * (0.45 + 0.3 * rip)) * pud;',
+  '}',
+].join(NL);
+
 // 地面：原廠 textureSample.rgb *= lightmap.a（Ground.fs）換成「太陽×可見度×雲＋天空×可見度」；沒有烘焙檔的地圖只疊雲影。
 const GROUND_SHADE = [
-  'in vec3 vG211Pos; uniform float uG211Wet; vec3 g211L = vec3(0.0); vec3 g211Sheen = vec3(0.0);',
+  'uniform float uG211Wet; vec3 g211L = vec3(0.0); vec3 g211Sheen = vec3(0.0);',
   'vec3 g211Shade(float a) {',
   '  if (uG211On < 0.5) return vec3(a);',
   '  g211L = g211Lights(vG211Pos); g211GrayK = 1.0 - clamp(max(g211L.r, max(g211L.g, g211L.b)) * 3.0, 0.0, 1.0);',
   // R10（中控 12/10：雨天地面要濕）：整片變深 26%，雜訊圖固定位置取出的水窪再深 12%、帶一點天空的灰藍反光，燈光也映在水窪裡；乾的時候（uG211Wet＝0）全是 0
-  '  float pud = uG211Wet * smoothstep(0.42, 0.68, texture(uG211Noise, vG211Pos.xz * 0.045 + vec2(0.37, 0.11)).r);',
-  '  float cl = g211Cloud(vG211Pos.xz), wet = 1.0 - 0.26 * uG211Wet - 0.12 * pud;',
-  '  g211Sheen = (vec3(0.5, 0.55, 0.64) * 0.2 + g211L * 0.3) * pud;',
+  // R4：水窪改成水位淹起伏（PUDDLE_SHADE）；水窪裡地面只剩三成（水面蓋掉紋理；實機 R4 截圖四成太淡），其餘換成倒影（g211Sheen）
+  '  float pud = g211Pud(texture(uG211Noise, vG211Pos.xz * ' + PUDDLE_UV + ').g, uG211Pud.x);',
+  '  float cl = g211Cloud(vG211Pos.xz), wet = (1.0 - 0.26 * uG211Wet) * (1.0 - 0.7 * pud);',
+  '  g211Sheen = pud > 0.0 ? g211Puddle(pud, g211L) : vec3(0.0);',
   '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211L;',
   '  vec3 s = g211Bake(vG211Pos.xz);',
   `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)})) * wet + g211L;`,
@@ -87,7 +107,7 @@ export function injectGround(vs, fs) {
     ['vTextureCoord   = aTextureCoord;', `vTextureCoord   = aTextureCoord;${NL}    vG211Pos = aPosition;`],
   ]);
   const f = chain(fs, [
-    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${GROUND_SHADE}${NL}vec3 posterize(vec3 c) {`],
+    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
@@ -268,6 +288,7 @@ export function injectAnimated(fs) {
 
 // R6 天氣粒子（雨絲、雪、沙、落葉、花瓣）：螢幕空間，位置全由 gl_VertexID 算（不用頂點緩衝），每個粒子 2 個三角形。
 // uG211P＝(秒, 種類, 長寬比, 風往右的量)；種類 0 雨 1 雪 2 沙 3 落葉 4 花瓣。畫在特效層之後（角色之後、介面之下）。
+// 雨 R2（g211-gfx-rain）：雨改由 odin-gfx-rain.mjs 的世界座標 GPU 雨畫（三層、落地水花、屋頂遮蔽），這裡不再有雨的分支；PARTICLE.rain 留著當診斷代號。
 export const PARTICLE = Object.freeze({ rain: 0, snow: 1, sand: 2, leaf: 3, petal: 4 });
 export const PARTICLE_VS = [
   '#version 300 es',
@@ -280,13 +301,12 @@ export const PARTICLE_VS = [
   '  vec2 q = c == 0 ? vec2(-1.0, -1.0) : c == 1 ? vec2(1.0, -1.0) : c == 2 ? vec2(1.0, 1.0) : c == 3 ? vec2(-1.0, -1.0) : c == 4 ? vec2(1.0, 1.0) : vec2(-1.0, 1.0);',
   '  float f = float(i), r1 = h(f + 1.3), r2 = h(f * 1.7 + 4.1), r3 = h(f * 2.3 + 7.7), t = uG211P.x, k = uG211P.y, wx = uG211P.w;',
   '  vec2 v; vec2 size; vec4 col;',
-  '  if (k < 0.5) { v = vec2(wx * 0.5, -1.0) * (1.5 + 0.9 * r3); size = vec2(0.0055, 0.05 + 0.035 * r3); col = vec4(0.88, 0.92, 1.0, 0.42 + 0.18 * r3); } // R10：雨絲加粗加亮（手機 432 寬約 3 像素，R6 是 1 像素看不見）',
-  '  else if (k < 1.5) { v = vec2(wx * 0.25 + 0.03 * sin(t * 1.3 + f), -0.09 - 0.06 * r3); size = vec2(0.004 + 0.004 * r3); col = vec4(1.0, 1.0, 1.0, 0.75); }',
+  '  if (k < 1.5) { v = vec2(wx * 0.25 + 0.03 * sin(t * 1.3 + f), -0.09 - 0.06 * r3); size = vec2(0.004 + 0.004 * r3); col = vec4(1.0, 1.0, 1.0, 0.75); }',
   '  else if (k < 2.5) { v = vec2(sign(wx + 1e-3) * (0.35 + 0.35 * r3), -0.03 + 0.05 * sin(t * 2.0 + f)); size = vec2(0.003 + 0.002 * r3); col = vec4(0.86, 0.72, 0.5, 0.45); }',
   '  else { v = vec2(wx * (0.12 + 0.1 * r3) + 0.04 * sin(t * 1.1 + f), -0.05 - 0.04 * r3 + 0.025 * sin(t * 2.3 + f * 3.0)); size = vec2(0.007 + 0.005 * r3, 0.0045 + 0.003 * r3);',
   '    col = k < 3.5 ? mix(vec4(0.86, 0.52, 0.18, 0.9), vec4(0.62, 0.66, 0.2, 0.9), r2) : vec4(1.0, 0.76, 0.84, 0.9); }',
   '  vec2 p = fract(vec2(r1, r2) + v * t) * 2.2 - 1.1; // 每個粒子自己的起點，跟時間往風的方向走，出畫面就從另一邊回來',
-  '  vec2 ax = k < 0.5 ? normalize(vec2(v.x, v.y * uG211P.z)) : vec2(cos(t * 2.0 + f), sin(t * 2.0 + f)); // 雨絲沿落下方向拉長，其他的會轉',
+  '  vec2 ax = vec2(cos(t * 2.0 + f), sin(t * 2.0 + f)); // 雪、沙、落葉、花瓣會轉（雨 R2 改由 odin-gfx-rain.mjs 畫）',
   '  vec2 o = (vec2(ax.y, -ax.x) * q.x * size.x + ax * q.y * size.y);',
   '  vQ = q; vC = col;',
   '  gl_Position = vec4(p + vec2(o.x / uG211P.z, o.y), 0.0, 1.0);',
