@@ -4,7 +4,7 @@
 import { createOdinSightLink } from '../../ops/ro-stack/dashboard/odin-sight-link.mjs';
 
 const SERVER = 1_700_000_000_000; // Native's clock: ts = SERVER + the fixture's now, so rift-core's offset is fixed
-export const DELAY = 300; // rift-core createTimeline delayMs: an event plays this long after its at
+export const DELAY = 200; // rift-core createTimeline delayMs: an event plays this long after its at
 
 export function laneOn(t, mountWired, scene, { eyeOf = eye => eye } = {}) {
   let h = null, wrapped = null, ss = 0, failing = false;

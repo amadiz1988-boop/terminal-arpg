@@ -6,7 +6,7 @@
 import { attackActFacts } from './player-combat-event.mjs';
 
 export const COMBAT_TIMELINE = Object.freeze({
-  playbackDelayMs: 300, // decision q6; equals Odin's Eye DESIGN §3.4 playback delay
+  playbackDelayMs: 200, // decision q6 (was 300; 12/15 prod hunt: needed buffer p99 247 ms, jitter p99 200 ms). LOG, sound and the eye (rift-core createTimeline) all read this one value so the three stay in step.
   historyMs: 5000, // native-log-presentation.js historical threshold; also decision q2 (resume replays only 5 s)
   clockWindowMs: 30000, clockSamples: 400, // ST rift-core.js createServerClock (e4902ed21 :131-147)
 });
