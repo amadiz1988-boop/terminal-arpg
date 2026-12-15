@@ -61,6 +61,22 @@ function shard(root, id) {
   })().catch(() => { shards.delete(url); return null; }));
   return shards.get(url);
 }
+// G8L-211 讀取優化 ③（中控 12/15 選 C）：頁面（開場預載）把這次要載的素材路徑交來，這裡先併發取它們會用到的版本片（只取用得到的、去重、
+// 同一片已在飛的共用 shard() 的 promise），之後那些檔的 versionOf 不必再各自串列等一次來回。原廠 patcher 是一次拿整份清單；本專案整份約 1 MB，
+// 冷快取只取這張圖用得到的片。缺片／失敗：什麼都不做，versionOf 照舊自己取。
+const WARM_LANES = 4, WARM_MAX = 5000;
+async function warm(paths) {
+  const root = await (rootLoad ?? loadRoot());
+  if (!root) return;
+  const ids = new Set();
+  for (const pathname of paths.slice(0, WARM_MAX)) {
+    if (!SCOPE.test(pathname) || HASHED.test(pathname)) continue;
+    const key = assetKey(pathname);
+    if (key) ids.add(await shardOf(key));
+  }
+  const queue = [...ids];
+  await Promise.all(Array.from({ length: WARM_LANES }, async () => { while (queue.length) await shard(root, queue.shift()); }));
+}
 async function versionOf(pathname) {
   const root = await (rootLoad ?? loadRoot());
   const key = root && assetKey(pathname);
@@ -143,6 +159,10 @@ async function sweep(before, after) {
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('message', event => {
+  const data = event.data;
+  if (data?.type === 'warm-versions' && Array.isArray(data.paths)) event.waitUntil(warm(data.paths).catch(() => {}));
+});
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.mode === 'navigate') { event.waitUntil(loadRoot().catch(() => null)); return; }
