@@ -752,11 +752,12 @@ const arrivalRule = async app => {
   const { loading, loaded, closed: shut } = interest;
   assert.notEqual(loading[1], loaded[1], `nonvacuous：關世界地圖前後關注頁面不同 ${JSON.stringify(interest)}`);
   assert.deepEqual([loading[0], loaded[0], shut[1]], [0, 1, loaded[1]], `眼開著：地圖載完才在影片後換關注頁面（重開串流一次），片尾不再換 ${JSON.stringify(interest)}`);
-  const closed = await bridge(app, { playing: true, arrive: true, closed: true });
-  assert.deepEqual([closed.ok, closed.stops > 0, closed.waiting], [true, true, 'true'], `眼關著：抵達照舊收片、放鎖 ${JSON.stringify(closed)}`);
+  const { interest: shutInterest, ...closed } = await bridge(app, { playing: true, arrive: true, closed: true });
+  assert.deepEqual([closed.ok, closed.stops, closed.waiting], [true, 0, null], `眼關著：抵達也不收片（使用者 12/15 全域規則：影片播完或玩家按跳過）${JSON.stringify(closed)}`);
+  assert.equal(shutInterest.loaded[0], 0, `眼關著：不是等地圖的影片，不在片後面先換關注頁面 ${JSON.stringify(shutInterest)}`);
 };
-void test('真頁面：彩虹橋——眼開著時 Native 抵達不收片（定格才到得了），眼關著照舊', { timeout: 240000 }, () => arrivalRule(null));
-for (const [name, from, to] of [['arrivalCutsHeld', 'if (accepted && !travelFilmHeld) {', 'if (accepted) {'], ['heldNeverSet', 'travelFilmHeld = hold !== null; travelInterestEarly', 'travelInterestEarly'], ['heldAlways', 'travelFilmHeld = hold !== null;', 'travelFilmHeld = true;'],
+void test('真頁面：彩虹橋——Native 抵達一律不收片（眼開著定格才到得了；眼關著也播完，使用者 12/15）', { timeout: 240000 }, () => arrivalRule(null));
+for (const [name, from, to] of [['arrivalCutsHeld', "if (accepted && !travelFilmHeld && $('#worldMapTravelCinematic').classList.contains('hidden')) {", 'if (accepted) {'], ['arrivalCutsClosedEye', " && $('#worldMapTravelCinematic').classList.contains('hidden')) {", ') {'], ['heldNeverSet', 'travelFilmHeld = hold !== null; travelInterestEarly', 'travelInterestEarly'], ['heldAlways', 'travelFilmHeld = hold !== null;', 'travelFilmHeld = true;'],
   ['earlyNever', ' else if (accepted) switchInterestBehindFilm(args[0]);', ''],
   ['earlyWhileLoading', "  if (odinRblStage?.mapState?.(mapId) === 'loading') { setTimeout(switchInterestBehindFilm, 100, mapId); return; }\n", ''],
   ['earlyIgnored', "$('#worldMapOverlay').classList.contains('hidden') || travelInterestEarly)", "$('#worldMapOverlay').classList.contains('hidden'))"]])
