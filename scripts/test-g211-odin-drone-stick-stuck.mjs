@@ -94,16 +94,16 @@ for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`drone stick
 
 const mutate = (from, to) => () => { const source = read(EXPLORE); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [EXPLORE]: source.replace(from, () => to) }; };
 const MUTANTS = {
-  noLiveness: [mutate('zone.hasPointerCapture?.(pointer) === false) { release(); return; }', 'false) { release(); return; }'), lostRelease],
-  firstFingerOwns: [mutate('    if (pointer !== null) release();\n    event.preventDefault();', '    if (pointer !== null) return;\n    event.preventDefault();'), retake],
+  noLiveness: [mutate('capture.hasPointerCapture?.(pointer) === false) { release(); return; }', 'false) { release(); return; }'), lostRelease],
+  firstFingerOwns: [mutate('    if (pointer !== null || press !== null) release();\n', '    if (pointer !== null || press !== null) return;\n'), retake], // R41 整合：錨點跟上 main #809 浮動搖桿（未成形的 press 也接手）
   captureThrowOwns: [mutate('catch { return; } // a finger', 'catch { /* kept */ } // a finger'), refused],
-  ownerClearedLast: [mutate('    const id = pointer;\n    pointer = null; captured = false; origin = null;\n    if (id !== null) {', '    const id = pointer;\n    if (id !== null) {'), throwingRelease],
+  ownerClearedLast: [mutate('    const id = pointer, el = capture, p = press;\n    pointer = null; captured = false; origin = null; press = null; tapper = null;\n    if (id !== null) {', '    const id = pointer, el = capture, p = press;\n    if (id !== null) {'), throwingRelease],
 };
 // ownerClearedLast: the owner is cleared after the throwing call, as before the fix
 MUTANTS.ownerClearedLast = [() => {
-  const source = read(EXPLORE), from = '    const id = pointer;\n    pointer = null; captured = false; origin = null;\n    if (id !== null) { try { if (zone.hasPointerCapture?.(id)) zone.releasePointerCapture(id); } catch { /* the finger is gone already */ } trace.end(); }';
+  const source = read(EXPLORE), from = '    const id = pointer, el = capture, p = press;\n    pointer = null; captured = false; origin = null; press = null; tapper = null;\n    if (id !== null) { try { if (el.hasPointerCapture?.(id)) el.releasePointerCapture(id); } catch { /* the finger is gone already */ } trace.end(); }'; // R41 整合：錨點跟上浮動搖桿（capture 元素）
   assert.equal(source.split(from).length, 2, 'mutation anchor: release');
-  return { [EXPLORE]: source.replace(from, () => '    const id = pointer;\n    if (id !== null && zone.hasPointerCapture?.(id)) zone.releasePointerCapture(id);\n    pointer = null; captured = false; origin = null;') };
+  return { [EXPLORE]: source.replace(from, () => '    const id = pointer, el = capture, p = press;\n    if (id !== null && el.hasPointerCapture?.(id)) el.releasePointerCapture(id);\n    pointer = null; captured = false; origin = null; press = null; tapper = null;') };
 }, throwingRelease];
 for (const [name, [overrides, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 60000 }, async () => {
   await assert.rejects(run(overrides(), scenario), error => error?.code === 'ERR_ASSERTION', `survived: ${name}`);
