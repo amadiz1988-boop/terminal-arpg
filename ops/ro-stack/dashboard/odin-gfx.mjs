@@ -6,9 +6,9 @@
 //   C 會動的光：技能特效那一層的自發光擴散成光場，照亮地面與角色＋泛光（原廠後製模組格式，PostProcess.js:27）；角色迎光邊緣光與受光面（精靈著色器）。
 // 注入入口：WebGL.createShaderProgram（Legacy 的 Models 也在這裡注入 OccluderFade，Map/Models.js:100）；每幀入口：Ground.render（MapRenderer.js:333，
 //   地面是每幀第一個畫的東西）、EffectManager.render（:390、:403 前後各留一張 1/4 快照）。都是 Legacy 預設匯出物件上的屬性，包一層、原函式照呼叫。
-// 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：5 秒內超過 10% 的幀 >25 ms 就降一級、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C（A、D 不花執行時間，留著）。
+// 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：連續兩個 5 秒窗都超過 10% 的幀 >45 ms 就降一級（R1b）、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C＝省電（A、D、天氣留著）。
 // 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
-import { badWindow } from './odin-dof.mjs';
+import { badWindow, gfxMode } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { setSkyLook } from './odin-sky.mjs';
@@ -25,6 +25,7 @@ export const GFX = Object.freeze({
   shadow: 0.9, shadowHeight: 2.0, maxShadows: 96, shadowCells: 3072, // 新影子濃度、標準身高（格）、一幀最多幾個、貼地網格最多幾格（R7）
   shadowFirst: 4, // 一幀最多幫幾個「第一次出現」的實體建影子網格（web-perf-bisect r5：抵達世界樹 21 個 NPC 同一幀建網格，4 倍降速 204 ms；其餘下一幀再建）
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
+  slowMs: 45, slowWindows: 2, // R1b（使用者 iPhone 12/16：下雨不卡卻被關掉）：單幀 >45 ms 占比 >10%、連續兩個 5 秒窗才降一級（穩定 30 fps 不降；odin-dof 的 25 ms 不動）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
   // R9（使用者 12/09：現在像手電筒，要一看就是火把）：舊版 1.3 倍淡黃白光，中心超過著色器上限 0.9 被截平＝一塊實心亮盤；夜裡再乘偏藍時段色變淡黃白。
@@ -37,6 +38,7 @@ export const GFX = Object.freeze({
   fogNear: 24, fogFar: 150, // 霧天（weather.fog＝1）時 Legacy 霧的起訖距離（視線距離）
   smogNear: 0, // 工業霧（weather.smog＝1）時的起點（終點同霧天 fogFar）：原廠 cloud3 是整個畫面蓋 0.78 的灰褐雲（overlay），手機俯視鏡頭離地面不到 24 格，起點要拉到 0 才看得出（R2）
 });
+// 12/16 三段設定：標準＝第 1 級起、自動最低到第 3 級；省電＝固定第 3 級；關＝原廠（同第 4 級，不留烘焙圖）。第 4 級不再由自動降級到達（只剩診斷 forceLevel）。
 // R5：第 4 級＝全部還給原廠。R4 以為 A／D「不花執行時間」，但手機條件（CPU 4×）同頁開關對照，烘焙光＋雲影＋調色開著時
 // 主執行緒等 GPU 的時間（Profiler 的 (program)）多 30～45%（proto/r5/out/ab-*、prof-hub-*）；第 3 級量起來還是慢，就照同一條規則再降一級。
 export const LEVEL = Object.freeze({ FULL: 1, NO_LIGHT: 2, LEGACY_SHADOW: 3, LEGACY: 4 });
@@ -230,7 +232,7 @@ export function trackGlState(gl) {
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
 export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
-  serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
+  serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, onLevel = () => {}, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
@@ -271,7 +273,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // odin-rbl-stage prime；新地圖的畫面到了：enter）就以高優先序先抓，loadBake 拿同一份回應。只留最新一張（換了目的地就丟前一張）。
   let early = null; // { url, res: Promise<Response|null> }
   function prefetchBake(name) {
-    if (!name || level >= LEVEL.LEGACY || (name === mapName && (bake || baking))) return;
+    if (!name || toLegacy() || (name === mapName && (bake || baking))) return;
     void (async () => {
       manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
       const entry = manifest.maps?.[name]; if (!entry?.file) return;
@@ -285,7 +287,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
       const entry = manifest.maps?.[name];
       if (name === mapName) { scene = entry?.scene ?? null; buildVtx(); } // R6 場景清單（植物／房屋／燈、夜燈位置）
-      if (!entry?.file || name !== mapName || level >= LEVEL.LEGACY) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
+      if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖
       // 在手機條件（CPU 4×）是一個 0.8～1.1 秒的長任務（proto/r5/cache-local-*.json）。同一個網址（bakeImageUrl），預載過就從 HTTP 快取拿。
       const url = bakeImageUrl(entry), mine = early?.url === url ? early : null; if (mine) early = null;
@@ -309,7 +311,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     return [bake.cpu[k] / 255, bake.cpu[k + 1] / 255, bake.cpu[k + 2] / 255 * 2];
   };
   // 3) 狀態：設定、降級、雲的位置
-  let level = GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL, state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0;
+  // enabled()：畫面增強設定（關／省電／標準，或舊布林；gfxMode）。標準的起點：效能模式（低階機）第 3 級，其他第 1 級。
+  const startLevel = () => (GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL);
+  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0;
+  const toLegacy = () => mode === 'off' || level >= LEVEL.LEGACY; // 全部還給原廠：不載、不留烘焙圖
+  let wasLegacy = toLegacy();
+  const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁）
   let lastEffect = -Infinity, cloudOffset = [0, 0], light = null, frame = 0;
   const shadowWas = Entity.prototype.hideShadow;
   const add = EffectManager.add;
@@ -417,15 +424,24 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   let sunL = null; // 這一刻太陽（夜裡＝月亮，同一個方向反過來）的方向：新影子、邊緣光用
   const tintD = c => c.map(x => x - 1);
   function step(modelView, L, fog) {
-    const t = now(), on = Boolean(enabled());
-    if (on && last && t - last < 1000 && t >= settle) { // 降級量測（odin-dof 同一條規則）；切出頁面回來的長間隔不算
+    const t = now(), m = gfxMode(enabled()), on = m !== 'off';
+    if (m !== mode) { mode = m; if (m === 'save') level = LEVEL.LEGACY_SHADOW; else if (m === 'std') { level = startLevel(); hold(); } } // 切設定立即生效；回標準從頭量
+    if (last && t - last >= 1000) hold(); // R1b：切出頁面回來（之後幾秒的長幀也不算）
+    if (mode === 'std' && last && t - last < 1000 && t >= settle) { // 降級量測（odin-dof 同一條規則，門檻 GFX.slowMs、連續 GFX.slowWindows 窗）；切出頁面回來的長間隔不算；省電不量
       if (!windowFrom) windowFrom = t;
       intervals.push(t - last);
-      if (t - windowFrom >= 5000) { if (badWindow(intervals) && level < LEVEL.LEGACY) level++; intervals = []; windowFrom = t; } // odin-dof nextLevel 同一條，只是多一級
+      if (t - windowFrom >= 5000) {
+        slowRun = badWindow(intervals, GFX.slowMs) ? slowRun + 1 : 0;
+        if (slowRun >= GFX.slowWindows && level < LEVEL.LEGACY_SHADOW) { level++; slowRun = 0; onLevel(level); } // 最低到第 3 級（省電），不再自動全關
+        intervals = []; windowFrom = t;
+      }
     }
     last = t; frame++; post.register();
     state = parts(on, level);
-    if (level >= LEVEL.LEGACY && bake?.texture) { gl.deleteTexture(bake.texture); bake = null; } // 退回原廠：放掉烘焙貼圖（約 21 MB 含 mipmap）
+    const legacyNow = toLegacy();
+    if (legacyNow && bake?.texture) { gl.deleteTexture(bake.texture); bake = null; } // 退回原廠：放掉烘焙貼圖（約 21 MB 含 mipmap）
+    if (wasLegacy && !legacyNow && !bake && mapName) void loadBake(mapName); // 從關切回來：補載
+    wasLegacy = legacyNow;
     light = L;
     refreshEnv(t);
     const dt = prevT ? Math.min(0.25, (t - prevT) / 1000) : 0; prevT = t;
@@ -515,7 +531,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // R6) 天氣粒子：特效層之後（包在技能光那層外面，雨絲不會被當成技能的自發光）
   const particleP = WebGL.createShaderProgram.call(WebGL, gl, PARTICLE_VS, PARTICLE_FS), particleVao = gl.createVertexArray();
   function particleList() {
-    if (!state.wind || !env || env.indoor) return [];
+    if (!state.sky || !env || env.indoor) return []; // 12/16：沙塵是天氣，省電（第 3 級）照下（舊：跟 wind 在第 3 級就停）
     const w = env.weather, P = GFX.particles, out = [];
     const vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
     if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
@@ -584,11 +600,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    level: () => level, baking: () => baking > 0, prefetchBake,
+    level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    degraded: () => mode === 'std' && level > startLevel(), // 設定頁那行字：標準被自動降過
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
-    forceLevel(n) { const was = level; level = n; if (was >= LEVEL.LEGACY && n < LEVEL.LEGACY && !bake && mapName) void loadBake(mapName); }, // 診斷／驗收用；從第 4 級拉回來時補載烘焙圖
+    forceLevel(n) { level = n; }, // 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）
     forceThunder() { thunder.force(); }, // 驗收影片用：下一幀就打雷（之後照原廠 6～25 秒）
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
     forceTime(ms) { forcedTime = Number.isFinite(ms) ? ms : null; envAt = -Infinity; }, // 截圖／驗收用：固定某個時刻（null 回到伺服器時刻）

@@ -46,7 +46,9 @@ export const DOF = Object.freeze({ rounds: 2, radius: 1.6, near: 1, far: 1000, w
 export const LEVEL = Object.freeze({ BOTH: 1, TILT: 2, NONE: 3 });
 
 // One window of frame intervals (ms): is it bad (more than slowShare of them over slowMs)?
-export function badWindow(intervals) { return intervals.length > 0 && intervals.filter(ms => ms > DOF.slowMs).length / intervals.length > DOF.slowShare; }
+export function badWindow(intervals, slowMs = DOF.slowMs) { return intervals.length > 0 && intervals.filter(ms => ms > slowMs).length / intervals.length > DOF.slowShare; } // slowMs：畫面增強自己的門檻（odin-gfx GFX.slowMs，R1b）
+// 畫面增強三段設定（使用者 12/16）：關／省電／標準；舊的布林照搬（false＝關、true 或沒設＝標準），其他值＝標準。odin-gfx、odin-glass、app.js 同一條。
+export const gfxMode = v => (v === false || v === 'off' ? 'off' : v === 'save' ? 'save' : 'std');
 // The degrade rule over windows: one bad window steps the level down once; nothing steps it up.
 export function nextLevel(level, bad) { return bad && level < LEVEL.NONE ? level + 1 : level; }
 export const median = list => { const s = [...list].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };

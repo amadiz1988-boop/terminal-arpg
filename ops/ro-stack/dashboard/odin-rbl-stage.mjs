@@ -290,7 +290,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let booted = false, loadFailed = null, gfx = null, gfxOn = () => true, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
+let booted = false, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', gfxLevel = () => {}, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -374,7 +374,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn())); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
+  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), level => gfxLevel(level))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv, () => glassOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -411,8 +411,8 @@ function boot(aliases) {
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS); g8l_hub is a copy of splendide (G8L-211 hub-splendide), same size and cells.
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153,
 // MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
-export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, enhance = null, exploring = () => false }) {
-  missing.report = diagnose; if (enhance) gfxOn = enhance; // 畫面增強 setting
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, enhance = null, glassStrength = null, onGfxLevel = null, exploring = () => false }) {
+  missing.report = diagnose; if (enhance) gfxOn = enhance; if (glassStrength) glassOn = glassStrength; if (onGfxLevel) gfxLevel = onGfxLevel; // 畫面增強／擋風玻璃 settings; onGfxLevel: 標準 stepped down (the settings line)
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's

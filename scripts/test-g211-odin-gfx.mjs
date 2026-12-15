@@ -169,10 +169,10 @@ void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定�
   assert.equal(low.gfx.diagnostics().parts.light, false);
 });
 
-void test('odin-gfx install: 降級照 odin-dof — 5 秒內 >10% 的幀 >25 ms 降一級、不回升；切頁回來的長間隔不算', () => {
+void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% 的幀 >45 ms 降一級（R1b）、不回升；切頁回來的長間隔不算', () => {
   const r = rig();
   r.frame();
-  for (let i = 0; i < 400; i++) r.frame(i % 8 === 0 ? 40 : 16.7); // 12.5% slow
+  for (let i = 0; i < 800; i++) r.frame(i % 8 === 0 ? 50 : 16.7); // 12.5% slow（R1b 遷移：門檻 25→45 ms、要兩窗：40 ms×400 幀 → 50 ms×800 幀）
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT);
   for (let i = 0; i < 400; i++) r.frame(16.7);
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, 'never steps back up');
@@ -385,7 +385,7 @@ void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖�
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
 });
 
-void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原廠（A／D 也關、原廠圓影、ground 走原式、不載也不留烘焙圖）；不回升', async () => {
+void test('odin-gfx R5→12/16: 一直慢也只降到第 3 級（烘焙圖留著）；第 4 級（診斷 forceLevel）＝全部還給原廠（A／D 也關、原廠圓影、不載也不留烘焙圖）；不回升', async () => {
   assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];
   const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
@@ -397,9 +397,10 @@ void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原�
     r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));
     assert.ok(r.gfx.diagnostics().bake, 'loaded at level 1');
     r.frame(); r.advance(3100); // 換圖後 3 秒不量
-    for (let i = 0; i < 2000 && r.gfx.level() < LEVEL.LEGACY; i++) r.frame(40); // 一直慢
-    assert.equal(r.gfx.level(), LEVEL.LEGACY);
-    r.frame(16.7);
+    for (let i = 0; i < 2000; i++) r.frame(60); // 一直慢（12/16 遷移：自動最低到第 3 級，40 ms 改 60 ms＝R1b 門檻 45 ms 以上）
+    assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW, 'auto stops at level 3');
+    assert.ok(r.gfx.diagnostics().bake, 'level 3 keeps the bake');
+    r.gfx.forceLevel(LEVEL.LEGACY); r.frame(16.7);
     assert.equal(r.gfx.diagnostics().bake, null, 'bake texture released');
     assert.equal(deleted.length, 1);
     assert.equal(r.Entity.prototype.hideShadow, false, 'Legacy round shadow back');
