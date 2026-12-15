@@ -8,11 +8,16 @@ const RBL = '/ro/client/rbl/';
 // the whole list; what does not fit is left to load when it is used. R7 (user 12/08 19:45, every NPC of the World Tree at the logo): 25 -> 50 MB,
 // the hub's NPCs are 22 MB (290 TW looks + 6, odin-hub-npcs.mjs) beside its map files, bake and films.
 export const BUDGET_BYTES = 50 * 1024 * 1024;
-const LANES = 2; // files fetched at a time, never more: measured, more than two take the line from the lobby's own first requests when the player enters at once
-// R5 (12/06): Legacy's own requests come first (R82: six urgent lanes beside Legacy's own six, MapLoader.js:37, made the bridge slower). While Legacy
-// loads a map (busy()) no file is started; one under way finishes. The browser's HTTP/1.1 limit is 6 connections a host and the page's push stream
-// holds one: two lanes leave Legacy at least three.
+// Files fetched at a time, never more. R5 (12/06): Legacy's own requests come first (R82: six urgent lanes beside Legacy's own six, MapLoader.js:37,
+// made the bridge slower). While Legacy loads a map (busy()) no file is started; one under way finishes. The browser's HTTP/1.1 limit is 6
+// connections a host and the page's push stream holds one: on HTTP/1.1 two lanes leave Legacy at least three (R82 was measured on 127.0.0.1, HTTP/1.1).
+// g211-load-http2 (12/15): the public entry speaks h3/h2 (Caddy protocols h1 h2 h3), one connection carries every request, so there is no connection
+// to take: Legacy's own 6 (roBrowserLegacy Loaders/MapLoader.js:37 parallelDownload = 6). Measured on the public line (Fast 4G, CPU 4x, 3 rounds
+// alternating): the World Tree map's 41 files 5.0 s on 2 lanes, 2.3 s on 6, 2.1-2.4 s on 8; eye open with Legacy loading the same map 2 vs 6 no change.
+export const lanesFor = protocol => protocol === 'http/1.1' ? 2 : 6;
+const pageProtocol = () => globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.nextHopProtocol ?? '';
 const YIELD_MS = 200;
+const OPERABLE_POLL_MS = 500; // how often the logo's end and the run's end are looked at (neither has an event)
 const LOBBY_PARTS = new Set(['lobby', 'npc', 'service']); // the logo's run only (web-perf-bisect); 'map' and 'bake' are the map's own
 const LIST_SCHEMA = 'odin-rbl-prefetch/2'; // the first-frame part only (scripts/generate-odin-rbl-prefetch.mjs); an older list is not read
 
@@ -59,14 +64,27 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
   return HUB_NPCS.npcs.flatMap(([, , , path, spr, act]) => [{ url: `${RBL}${path}.act`, bytes: act }, { url: `${RBL}${path}.spr`, bytes: spr }]);
 }
 
+// G8L-211 first-visit (a): Legacy's stage (odin-rbl-bundle/, the file app.js loadOdinRblStage imports, with the worker beside it that its Thread.init starts),
+// by the very URLs the page asks (no query: the import and `new URL('ThreadEventHandler.js', import.meta.url)`), so the first eye finds them in the HTTP cache.
+// bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
+// scripts/test-g211-first-visit.mjs compares these two numbers with the files, so a rebuilt bundle cannot leave them stale.
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 2932957], ['odin-rbl-bundle/ThreadEventHandler.js', 415243]]);
+export const stageMedia = () => STAGE_FILES.map(([file, bytes]) => ({ url: `/${file}`, bytes }));
+// The page's own wiring of the list: the stage first (a), and the service films (seen only when a service opens) marked 'late': the logo does not wait for
+// them (createOpeningPreload fetches them once the page can be used, at an idle moment). The lobby's own film is not late: the page asks for it itself the moment
+// the lobby mounts, so a late copy would be fetched twice (measured: 2.1 MB twice).
+export const pageList = options => openingPreloadList({ stage: stageMedia, ...options }).then(items => items.map(item => (item.part === 'service' ? { ...item, part: 'late' } : item)));
+
 // The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobbyMedia above; a player
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
 // its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, npcs = null, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
+  // (a) the stage goes ahead of everything (the first eye needs it before the lobby's films), and only for a player who can enter
+  if (entered && stage) try { items.unshift(...(await stage()).filter(item => !items.some(have => have.url === item.url)).map(item => ({ url: item.url, bytes: item.bytes, part: 'stage' }))); } catch { /* no stage listed: it loads when the first eye opens */ }
   if (map) try {
     const response = await fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`);
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
@@ -82,16 +100,23 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 
 // saveData: the player asked for less data (navigator.connection.saveData): nothing is fetched and progress() is null.
 // now(): true while the logo plays, so the run starts at once; otherwise it waits for an idle moment.
+// warm(urls): G8L-211 讀取優化 ③: tells the page's store which files are coming so it can fetch their version shards at once (asset-cache.mjs warmVersions).
 // loaded(): settles once the document's own files are in (window load): the page's start is never made to share the line with this.
 // busy(): Legacy is loading a map (its requests are under way): no file is started meanwhile.
 // cached(url): G8L-211 asset-cache: the file is already in the page's own store (asset-sw.js, asked through asset-cache.mjs roAssetCached): skipped, no request and no revalidation (also no HEAD).
 // R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it. web-perf-bisect r2 (使用者 12/09): no time cap on the
 // logo any more; it waits for this list and goes only when nothing has moved for a while (idle-splash.js STALL).
-export function createOpeningPreload({ busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
+export function createOpeningPreload({ lanes = lanesFor(pageProtocol()), busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, warm = urls => globalThis.roAssetWarm?.(urls), fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
   let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, rush = null, lobbyDone = false, held = () => false;
+  const later = []; let lateRun = null; // first-visit (b): 'late' files wait here until the page can be used
+  // The page can be used: the logo is gone and the latest run has finished (or none was ever started), then one idle moment. Resolves for whoever waits (late files, the Heimdall film).
+  const operable = () => new Promise(resolve => {
+    const check = () => (!now() && (run === null || state.done) ? idle(resolve) : setTimeout(check, OPERABLE_POLL_MS)?.unref?.()); // unref: a poll never keeps a Node process (tests) alive
+    check();
+  });
   async function pull(item, mine, signal) {
     let got = 0;
     try {
@@ -111,13 +136,17 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
   const pause = () => new Promise(resolve => setTimeout(resolve, YIELD_MS));
   async function start(map, urgent = false, logo = false) {
     run?.abort();
+    lateRun?.abort();
     wanted = running = map;
     const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && logo; // R7: an urgent run (eye, trip) is the map only. web-perf-bisect (R34 rollback): the lobby part (lobby, World Tree NPCs, films) is the logo's run only; an idle run is the map only too (on a phone line the logo's run had not started when the player reached the World Tree, and the idle run there downloaded all 290 NPCs while the player walked). What did not come loads when it is used (Legacy's own)
     if (urgent) rush = mine;
     try {
       await loaded();
-      const listed = await list({ map, lobby: withLobby ? undefined : null, fetch }), unseen = listed.filter(item => !fetched.has(item.url));
+      const everything = await list({ map, lobby: withLobby ? undefined : null, fetch }), listed = everything.filter(item => item.part !== 'late'), unseen = listed.filter(item => !fetched.has(item.url));
+      // first-visit (b): 'late' files are not part of this run (not in the logo's bar, budget or sizing); they wait for operable()
+      for (const item of everything) if (item.part === 'late' && !fetched.has(item.url)) later.push(item);
       const stored = await Promise.all(unseen.map(item => cached(item.url))), items = unseen.filter((item, at) => !stored[at]);
+      try { void warm(items.map(item => item.url)); } catch { /* no store: each file asks for its own shard */ } // G8L-211 讀取優化 ③: the shards this list needs, fetched side by side now (asset-sw.js warm)
       // A size the list does not carry is the server's own (HEAD Content-Length; these files are served as they are stored).
       await Promise.all(items.filter(item => item.bytes === null).map(async item => {
         try { const response = await fetch(item.url, { method: 'HEAD', priority: 'low', signal }); item.bytes = response.ok ? Number(response.headers.get('content-length')) || -1 : -1; } catch { item.bytes = -1; }
@@ -126,7 +155,7 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
       for (const item of items) if (item.bytes >= 0 && mine.total + item.bytes <= budget) { fits.push(item); mine.total += item.bytes; } // in priority order; one too big is skipped
       mine.sized = true;
       let next = 0;
-      await Promise.all(Array.from({ length: LANES }, async () => {
+      await Promise.all(Array.from({ length: lanes }, async () => {
         while (next < fits.length && !signal.aborted) {
           if (busy()) { await pause(); continue; }
           const item = fits[next++];
@@ -135,7 +164,25 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
         }
       }));
       if (!signal.aborted && listed.some(item => item.part === 'lobby')) lobbyDone = true; // a run with no lobby (not logged in yet) leaves it for the next
-    } finally { mine.sized = true; mine.done = true; }
+    } finally { mine.sized = true; mine.done = true; if (!signal.aborted) void fetchLate(); }
+  }
+  // Once the page can be used, one file at a time (the eye's own requests come first: busy()); a new run stops it and its end starts it again.
+  async function fetchLate() {
+    lateRun?.abort();
+    if (!later.length) return;
+    const control = lateRun = new AbortController(), { signal } = control;
+    await operable();
+    while (!signal.aborted && later.length) {
+      while (busy() && !signal.aborted) await pause();
+      if (signal.aborted) break;
+      const item = later.shift();
+      if (fetched.has(item.url)) continue;
+      if (await cached(item.url)) continue; // already in the page's own store
+      if (item.bytes === null) try { item.bytes = Number((await fetch(item.url, { method: 'HEAD', priority: 'low', signal })).headers.get('content-length')) || -1; } catch { item.bytes = -1; }
+      if (item.bytes < 0) continue; // size unknown: the file loads when it is used
+      await pull(item, { loaded: 0, total: item.bytes }, signal);
+      if (signal.aborted && !fetched.has(item.url)) later.unshift(item); // stopped by a new run: still owed
+    }
   }
   // The map to hold in the cache (null: none known). The same map again does nothing; another map stops the run under way (one at a time).
   // urgent: the player has just opened the eye, so not at an idle moment but now.
@@ -152,9 +199,10 @@ export function createOpeningPreload({ busy = () => false, cached = url => globa
     // { loaded, total, sized, done } of the latest run, bytes read from the response streams; sized false until the list and its sizes are known.
     // held(): true while the stage builds the map, or { loaded, total } bytes of the work it does behind the logo (r4: NPC looks), added to the bar.
     progress: () => { if (saveData()) return null; const work = held(); return !work ? state : work === true ? { ...state, done: false } : { ...state, loaded: state.loaded + work.loaded, total: state.total + work.total, done: false }; },
+    operable, // resolves when the page can be used (see above); the Heimdall film waits for it (app.js)
     yieldTo(fn) { busy = fn; }, // the page's Legacy stage, once it exists (app.js)
     hold(fn) { held = fn; }, // R1c: true while the remembered eye's map is still being built (app.js primeOdinMapEarly)
   };
 }
 
-if (globalThis.document) globalThis.roOpeningPreload = createOpeningPreload({ now: () => globalThis.document.getElementById('splash') !== null });
+if (globalThis.document) globalThis.roOpeningPreload = createOpeningPreload({ now: () => globalThis.document.getElementById('splash') !== null, list: pageList });

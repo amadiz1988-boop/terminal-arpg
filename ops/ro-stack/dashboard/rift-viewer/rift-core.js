@@ -1,6 +1,6 @@
 // Structured successor of e4902ed21 rift-core: no LOG parser, snapshots or polling.
 // The ST minimum-offset clock already lives in combat-timeline; keep one implementation.
-import { createServerClock } from '../combat-timeline.mjs';
+import { COMBAT_TIMELINE, createServerClock } from '../combat-timeline.mjs';
 import { commandOutcome } from '../command-outcome.mjs';
 import { createEntityStore } from '../odin-entities.js';
 export { createServerClock };
@@ -18,7 +18,7 @@ export function applySightEvent(store, event) {
 // frame's view also carries `events`: every cast / use / gnd applied since the last due(), in Native's lane order, two of a frame both there.
 export const ONE_SHOT = Object.freeze(new Set(['cast', 'use', 'gnd']));
 const NO_EVENTS = Object.freeze([]);
-export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock(), states = null, cells = null } = {}) {
+export function createTimeline({ delayMs = COMBAT_TIMELINE.playbackDelayMs, maxQueued = 4096, serverClock = createServerClock(), states = null, cells = null } = {}) {
   maxQueued = Number.isSafeInteger(maxQueued) && maxQueued > 0 ? Math.min(maxQueued, 4096) : 4096;
   const store = createEntityStore({ cells });
   let epoch = null, cid = null, ss = -1, blocked = true;

@@ -12,7 +12,7 @@ const cases = [
   { name: 'no-offset-correction', pattern: '^C8 page clock', edits: [['toLocal: serverMs => offset === null ? null : serverMs + offset,', 'toLocal: serverMs => serverMs,']] },
   { name: 'receipt-time-for-atMs', pattern: '^C10 two attacks', edits: [['const local = serverClock.toLocal(event.atMs);', 'const local = receivedAt - 40;']] },
   { name: 'left-hand-200', pattern: '^C3 dual wield', edits: [["if (left) hit(left, attackMT + C_MULTIHIT_DELAY * 1.75, 'left', on);", "if (left) hit(left, attackMT + C_MULTIHIT_DELAY, 'left', on);"]] },
-  { name: 'no-playback-delay', pattern: '^C1 thief', edits: [['playbackDelayMs: 300,', 'playbackDelayMs: 0,']] },
+  { name: 'no-playback-delay', pattern: '^C1 thief', edits: [['playbackDelayMs: 200,', 'playbackDelayMs: 0,']] },
   { name: 'sound-at-zero', pattern: '^C1 thief', edits: [["cues.push({ kind: 'sound', at: m.at + ms,", "cues.push({ kind: 'sound', at: m.at,"]] },
   { name: 'first-layer-only', pattern: '^C1 thief', edits: [['for (const layer of ACT_SOUND_LAYERS) {', 'for (const layer of ACT_SOUND_LAYERS.slice(0, 1)) {']] },
   { name: 'weapon-layer-ignored', pattern: '^C1 thief', edits: [["export const ACT_SOUND_LAYERS = Object.freeze(['body', 'head', 'accessory1', 'accessory2', 'accessory3', 'weapon', ", "export const ACT_SOUND_LAYERS = Object.freeze(['body', 'head', 'accessory1', 'accessory2', 'accessory3', "]] },

@@ -12,6 +12,13 @@ export async function cachedAsset(url, storage = globalThis.caches) {
   } catch { return false; }
 }
 
+// G8L-211 讀取優化 ③（C）：把這次要載的網址交給 SW，讓它先併發取用得到的版本片（asset-sw.js warm）。沒有 SW 或失敗：什麼都不做。
+export function warmVersions(urls, navigator = globalThis.navigator, base = globalThis.location?.href ?? 'http://localhost/') {
+  const paths = [...new Set(urls.map(url => { try { return new URL(url, base).pathname; } catch { return null; } }).filter(Boolean))];
+  if (!paths.length || !navigator?.serviceWorker?.ready) return Promise.resolve(false);
+  return navigator.serviceWorker.ready.then(registration => { registration.active?.postMessage({ type: 'warm-versions', paths }); return Boolean(registration.active); }).catch(() => false);
+}
+
 // 目前占用（MB，一位小數；量不到回 null）。
 export async function assetCacheUsageMb(storage = globalThis.navigator?.storage) {
   try { const { usage } = await storage.estimate(); return Number.isFinite(usage) ? Math.round(usage / 1048576 * 10) / 10 : null; } catch { return null; }
@@ -42,6 +49,7 @@ function mountSettings(document) {
 
 if (globalThis.document && globalThis.navigator) {
   void registerAssetCache();
+  globalThis.roAssetWarm = urls => warmVersions(urls);
   globalThis.roAssetCached = cachedAsset; // opening-preload.mjs（不 import：它的測試以 data: URL 載入原始碼）
   if (globalThis.document.readyState === 'loading') globalThis.document.addEventListener('DOMContentLoaded', () => mountSettings(globalThis.document), { once: true });
   else mountSettings(globalThis.document);
