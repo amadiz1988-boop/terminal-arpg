@@ -219,24 +219,23 @@ async function lobbyAfterLogin({ createOpeningPreload }) {
   await drain();
   assert.deepEqual([asked, net.gets()], [['lobby', 'lobby', 'no-lobby'], ['/lobby.mp4', '/m1', '/m2']], '大廳抓過之後不再問大廳');
 }
-// R5（R82 回歸：急件 6 路與 Legacy 自己的 6 路搶同主機連線）：不論有沒有人在等，同時最多 2 個。
-async function lanesRule({ createOpeningPreload }) {
-  const files = {}, gate = new Promise(() => {});
-  for (let i = 0; i < 10; i++) files[`/f${i}`] = { size: 10, gate };
-  for (const [urgent, want] of [[false, 2], [true, 2]]) {
-    const net = fakeNet(files);
-    const pre = createOpeningPreload({ fetch: net.fetch, list: async () => Object.keys(files).map(url => ({ url, bytes: 10 })), now: () => true, saveData: () => false });
-    pre.map('m', urgent);
-    await drain();
-    assert.equal(net.gets().length, want, `${urgent ? '有人在等' : 'logo 期間'}：同時 ${want} 個`);
-  }
+// R5（R82：急件 6 路與 Legacy 6 路搶 HTTP/1.1 每主機 6 條連線）：HTTP/1.1 最多 2 個。g211-load-http2（12/15）：h3／h2 一條連線多工，照原廠
+// Legacy 6 個（roBrowserLegacy Loaders/MapLoader.js:37）；協定不明也算多工；預設讀頁面 navigation 的 nextHopProtocol。
+async function lanesRule({ createOpeningPreload, lanesFor }) {
+  const gate = new Promise(() => {}), files = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`/f${i}`, { size: 10, gate }]));
+  const count = async (options, urgent) => { const net = fakeNet(files); createOpeningPreload({ fetch: net.fetch, list: async () => Object.keys(files).map(url => ({ url, bytes: 10 })), now: () => true, saveData: () => false, ...options }).map('m', urgent); await drain(); return net.gets().length; };
+  for (const [protocol, want] of [['http/1.1', 2], ['h2', 6], ['h3', 6], ['', 6]]) for (const urgent of [false, true])
+    assert.equal(await count({ lanes: lanesFor(protocol) }, urgent), want, `${protocol || '協定不明'}${urgent ? '（有人在等）' : '（logo 期間）'}：同時 ${want} 個`);
+  const perf = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  try { for (const [protocol, want] of [['http/1.1', 2], ['h3', 6]]) { Object.defineProperty(globalThis, 'performance', { configurable: true, value: { getEntriesByType: type => type === 'navigation' ? [{ nextHopProtocol: protocol }] : [] } }); assert.equal(await count({}, true), want, `預設讀頁面協定 ${protocol}：同時 ${want} 個`); } }
+  finally { Object.defineProperty(globalThis, 'performance', perf); }
 }
-void test('同時抓幾個：一律最多 2 個', () => load(PRELOAD).then(lanesRule));
+void test('同時抓幾個：HTTP/1.1 最多 2 個，h2／h3 最多 6 個', () => load(PRELOAD).then(lanesRule));
 // R5：Legacy 在載地圖（busy）時不開新檔；正在抓的那個不中斷；Legacy 載完才接著抓。yieldTo 換上頁面的判斷。
 async function yieldRule({ createOpeningPreload }) {
   let legacy = true, open; const gate = new Promise(resolve => { open = resolve; });
   const net = fakeNet({ '/a': { size: 10, gate }, '/b': { size: 10, gate }, '/c': 10, '/d': 10 });
-  const pre = createOpeningPreload({ fetch: net.fetch, list: async () => ['/a', '/b', '/c', '/d'].map(url => ({ url, bytes: 10 })), now: () => true, saveData: () => false });
+  const pre = createOpeningPreload({ fetch: net.fetch, list: async () => ['/a', '/b', '/c', '/d'].map(url => ({ url, bytes: 10 })), now: () => true, saveData: () => false, lanes: 2 }); // 讓路與條數無關：用 HTTP/1.1 的 2 條
   pre.map('m');
   await drain();
   assert.deepEqual(net.gets(), ['/a', '/b'], 'nonvacuous：還沒換上判斷時照抓兩個（/a、/b 卡著）');
@@ -298,8 +297,9 @@ const PRELOAD_BAD = {
   urgentLobby: [swap(PRELOAD, 'withLobby = !lobbyDone && logo;', 'withLobby = !lobbyDone;'), runRules],
   idleOverRush: [swap(PRELOAD, ' && rush?.done !== false) void start(name);', ') void start(name);'), runRules],
   sameMapKeepsIdle: [swap(PRELOAD, '    if (name === running) { wanted = name; return; }', '    if (name === running) return;'), runRules],
-  sixLanes: [swap(PRELOAD, 'const LANES = 2;', 'const LANES = 6;'), lanesRule],
-  urgentSixLanes: [swap(PRELOAD, 'Array.from({ length: LANES }', 'Array.from({ length: Math.max(LANES, 6) }'), lanesRule],
+  h1SixLanes: [swap(PRELOAD, "protocol === 'http/1.1' ? 2 : 6", "protocol === 'http/1.1' ? 6 : 6"), lanesRule], h2TwoLanes: [swap(PRELOAD, "protocol === 'http/1.1' ? 2 : 6", "protocol === 'http/1.1' ? 2 : 2"), lanesRule], h2EightLanes: [swap(PRELOAD, "protocol === 'http/1.1' ? 2 : 6", "protocol === 'http/1.1' ? 2 : 8"), lanesRule],
+  protocolIgnored: [swap(PRELOAD, 'lanes = lanesFor(pageProtocol())', 'lanes = lanesFor()'), lanesRule], protocolNotNavigation: [swap(PRELOAD, "getEntriesByType?.('navigation')", "getEntriesByType?.('resource')"), lanesRule],
+  lanesIgnored: [swap(PRELOAD, 'Array.from({ length: lanes }', 'Array.from({ length: 6 }'), lanesRule], urgentMoreLanes: [swap(PRELOAD, 'Array.from({ length: lanes }', 'Array.from({ length: Math.max(lanes, 8) }'), lanesRule],
   oldListRead: [swap(PRELOAD, 'if (listed?.schema === LIST_SCHEMA) for', 'if (listed) for'), listRules],
   listSchemaLoose: [swap(PRELOAD, 'if (listed?.schema === LIST_SCHEMA) for', 'if (listed?.schema !== undefined) for'), listRules],
   noYield: [swap(PRELOAD, '          if (busy()) { await pause(); continue; }\n', ''), yieldRule],
@@ -560,7 +560,7 @@ const wired = async app => {
   const run = await realPage({ splashOn: true, app });
   assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], 'logo 期間抓了自己角色地圖清單裡的檔；世界樹整包 NPC 不列（web-perf-cold：視野內的由舞台 prime 載）');
   assert.ok(run.requests.every(r => r.splash === true), `請求發出時 logo 還在播 ${JSON.stringify(run.requests)}`);
-  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [5000, 5000, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC）');
+  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3353200, 3353200, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 2932957＋415243）');
   assert.ok(run.pcts.length > 0 && run.pcts.at(-1) === 100 && run.pcts.every((p, i) => i === 0 || p >= run.pcts[i - 1]), `百分比單調遞增到 100：${run.pcts}`);
 };
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {
@@ -752,11 +752,12 @@ const arrivalRule = async app => {
   const { loading, loaded, closed: shut } = interest;
   assert.notEqual(loading[1], loaded[1], `nonvacuous：關世界地圖前後關注頁面不同 ${JSON.stringify(interest)}`);
   assert.deepEqual([loading[0], loaded[0], shut[1]], [0, 1, loaded[1]], `眼開著：地圖載完才在影片後換關注頁面（重開串流一次），片尾不再換 ${JSON.stringify(interest)}`);
-  const closed = await bridge(app, { playing: true, arrive: true, closed: true });
-  assert.deepEqual([closed.ok, closed.stops > 0, closed.waiting], [true, true, 'true'], `眼關著：抵達照舊收片、放鎖 ${JSON.stringify(closed)}`);
+  const { interest: shutInterest, ...closed } = await bridge(app, { playing: true, arrive: true, closed: true });
+  assert.deepEqual([closed.ok, closed.stops, closed.waiting], [true, 0, null], `眼關著：抵達也不收片（使用者 12/15 全域規則：影片播完或玩家按跳過）${JSON.stringify(closed)}`);
+  assert.equal(shutInterest.loaded[0], 0, `眼關著：不是等地圖的影片，不在片後面先換關注頁面 ${JSON.stringify(shutInterest)}`);
 };
-void test('真頁面：彩虹橋——眼開著時 Native 抵達不收片（定格才到得了），眼關著照舊', { timeout: 240000 }, () => arrivalRule(null));
-for (const [name, from, to] of [['arrivalCutsHeld', 'if (accepted && !travelFilmHeld) {', 'if (accepted) {'], ['heldNeverSet', 'travelFilmHeld = hold !== null; travelInterestEarly', 'travelInterestEarly'], ['heldAlways', 'travelFilmHeld = hold !== null;', 'travelFilmHeld = true;'],
+void test('真頁面：彩虹橋——Native 抵達一律不收片（眼開著定格才到得了；眼關著也播完，使用者 12/15）', { timeout: 240000 }, () => arrivalRule(null));
+for (const [name, from, to] of [['arrivalCutsHeld', "if (accepted && !travelFilmHeld && $('#worldMapTravelCinematic').classList.contains('hidden')) {", 'if (accepted) {'], ['arrivalCutsClosedEye', " && $('#worldMapTravelCinematic').classList.contains('hidden')) {", ') {'], ['heldNeverSet', 'travelFilmHeld = hold !== null; travelInterestEarly', 'travelInterestEarly'], ['heldAlways', 'travelFilmHeld = hold !== null;', 'travelFilmHeld = true;'],
   ['earlyNever', ' else if (accepted) switchInterestBehindFilm(args[0]);', ''],
   ['earlyWhileLoading', "  if (odinRblStage?.mapState?.(mapId) === 'loading') { setTimeout(switchInterestBehindFilm, 100, mapId); return; }\n", ''],
   ['earlyIgnored', "$('#worldMapOverlay').classList.contains('hidden') || travelInterestEarly)", "$('#worldMapOverlay').classList.contains('hidden'))"]])

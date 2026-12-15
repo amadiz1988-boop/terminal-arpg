@@ -231,6 +231,34 @@ test('real page settles a draw only after refresh, updates wallet, reveals Nativ
   assert.equal(client.pending,null);assert.match(page.message(),/抽卡完成/);assert.equal(page.busy(),true);
   reveals[0].onClose();assert.equal(page.busy(),false);await page.queryPending();assert.equal(reveals.length,1);
 });
+// G8L-211 load-opt 5: the draw result no longer waits for a second entry read when the pushed snapshot already reached the command's revision.
+async function drawWithHeldSnapshot(heldRevision) {
+  const r=receipt(10), e=entry(), store=storage();let refreshes=0,reveals=[];
+  const client=createGachaClient({storage:store,newId:() => id,request:async () => ({ok:true,json:async () => ({command:command(r)})})});
+  await client.submit('draw',e,r.request);
+  e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter},revision:heldRevision}; // what the Native push put in hand after the submit
+  const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js',import.meta.url),'utf8');
+  const code=source.slice(source.indexOf('async function settleLive('),source.indexOf('function renderPages()'));
+  const scope=source.slice(source.indexOf('let liveScope'),source.indexOf('async function refreshEntry('));
+  const page=runInNewContext(`(() => {let busy=false,revealOpen=false,transactionMessage='';${scope}${code};return {liveTransaction};})()`,{
+    client,liveEntry:e,redeemSnapshot:null,refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};return true;},
+    page:'gacha',AbortController,addEventListener(){},commandAdmissionRefused,commandOutcome,isTerminalOutcome,COMMAND_OUTCOME_TEXT,waitPastDeadline,commandResults:(() => {const bus=globalThis.StateDelta.createCommandBus();return () => bus;})(),
+    canRetryPending:()=>true,canTransact:()=>true,StateDelta:globalThis.StateDelta,
+    wallet:() => {},renderPages(){},pools:{machines:{refine:{label:'x',prizes:[{id:6635,n:'y'}]}}},
+    GachaReveal:class {constructor(value){reveals.push(value);}},Object,setTimeout,
+  });
+  await page.liveTransaction('draw',r.request);
+  return {refreshes,reveals:reveals.length,pending:client.pending};
+}
+test('draw result reveals without a second read when the pushed snapshot is at the command revision; older snapshot still reads once', async () => {
+  const fresh=await drawWithHeldSnapshot(7);assert.deepEqual([fresh.refreshes,fresh.reveals,fresh.pending],[0,1,null]);
+  const older=await drawWithHeldSnapshot(6);assert.deepEqual([older.refreshes,older.reveals,older.pending],[1,1,null]);
+});
+test('gacha result pause after the landing rays is the short constant, not 900 ms', () => {
+  const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js',import.meta.url),'utf8');
+  const pause=Number(/RESULT_PAUSE_MS = ([0-9]+)/.exec(source)?.[1]);assert.ok(pause>0&&pause<=300,'pause '+pause);
+  assert.ok(source.includes('setTimeout(() => this.show(0), RESULT_PAUSE_MS)'));
+});
 test('actual draw refresh uses gacha inventory without waiting for Kafra; exchange still refreshes storage', async () => {
   const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js',import.meta.url),'utf8');
   const code=source.slice(source.indexOf('let liveScope'),source.indexOf('async function settleLive('));

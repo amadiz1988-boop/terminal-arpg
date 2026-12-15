@@ -30,7 +30,7 @@ function extract(name) {
 // ---- RBL rules and client data, independent of the product ----
 const RBL = { MULTIHIT: 200, DEATH_SYNC: 200, DIR: 4, MOTION: 6 }; // Entity.js:96-97; Renderer/Entity/Entity.js:227; DBManager.js:1574
 const ACTION = { ATTACK1: 5, ATTACK2: 10, ATTACK3: 11, HURT: 6, MOB_ATTACK: 2, MOB_HURT: 3, MOB_DIE: 4 }; // EntityAction.js:159-174, :222-230
-const PLAY_DELAY = 300; // decision q6
+const PLAY_DELAY = 200; // decision q6 (12/15: 300 -> 200)
 const layers = json('docs/ro-asset-index/layer-act-sounds.json');
 const weaponAction = json('docs/ro-asset-index/weapon-action.json');
 const mobSounds = json('docs/ro-asset-index/mob-act-sounds.json').monsters;

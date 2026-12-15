@@ -25,8 +25,11 @@ function ensureMedia() {
   video = el('video', 'service-entry-film'); video.hidden = true;
   video.setAttribute('playsinline',''); video.setAttribute('disablepictureinpicture','');
   cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;cinematic.append(video);document.body.append(cinematic);
-  media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0}});
+  media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0},
+    skipButton:skipButton(), pending:() => globalThis.roMapLoadPending?.('g8l_hub') ?? 0});
 }
+// The one Heimdall film skip (heimdall-media.mjs createFilmSkip drives it); hidden until arrival is confirmed and nothing is left to load.
+function skipButton(){const b=el('button','heimdall-skip','跳過');b.type='button';b.hidden=true;cinematic.append(b);return b;}
 function stopMedia(){mediaViewGeneration++;media?.stop();if(cinematic)cinematic.hidden=true;document.body.classList.remove('service-entry-film-active');}
 async function playMedia(){
   const ticket=++mediaViewGeneration;
@@ -154,7 +157,7 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     globalThis.roWorldTreeAhead?.(); // G8L-211 R7: off the World Tree this is a trip into it: its NPCs load behind the film (app.js)
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-      {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal});};
+      {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal,arrived:()=>media?.arrived()});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(view.panel.dataset.serviceState!=='CLOSED' &&

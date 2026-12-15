@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
 import { applySightEvent, createTimeline, createServerClock, createSightSession } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { createLegacyWorld } from './lib/rbl-entity-legacy.mjs';
+import { COMBAT_TIMELINE } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 
 const unit = (id = 2, kd = 'mob') => ({ e: 'in', at: 1000, id, kd, cls: kd === 'mob' ? 1002 : 0,
   x: 0, y: 0, dir: 0, st: 0, spd: 100, opt: 0, lv: 7, nm: '波利', src: 'sight' });
@@ -221,6 +222,15 @@ test('base clears actors, corpses, units, recovery and pending cues; end clears 
   assert.equal(timeline.view(9400).entities.length, 0);
 });
 
+test('load-buffer: the eye, LOG and sound share one playback delay, 200 ms (prod hunt: 3 of 125 events late at 200, jump <= 98 ms; 12/15)', () => {
+  assert.equal(COMBAT_TIMELINE.playbackDelayMs, 200);
+  const timeline = createTimeline(); // default delay = the combat timeline's, so picture, LOG and sound cannot drift apart
+  timeline.ingest(base());
+  timeline.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(2), { ...unit(3), at: 1000 }] });
+  assert.equal(timeline.view(1199).entities.length, 1, 'not before at + 200');
+  assert.equal(timeline.view(1200).entities.length, 3, 'at + 200');
+});
+
 test('act/skl schedule ordered motion and numbers from the existing combat planner, exactly once', () => {
   for (const event of [attack(), { ...attack(), e: 'skl', sk: 28, lv: 2 }]) {
     const timeline = createTimeline({ delayMs: 300 });
@@ -302,18 +312,18 @@ test('new epoch resets playback watermark as well as the clock', () => {
   assert.equal(t.view(2000).entities.length, 2);
 });
 
-test('clock offset and 300 ms delay govern playback; queue exhaustion waits for a new base', () => {
+test('clock offset and the 200 ms delay (COMBAT_TIMELINE.playbackDelayMs, was 300) govern playback; queue exhaustion waits for a new base', () => {
   const t = createTimeline({ maxQueued: 2 });
   t.ingest(base(), 1500);
   assert.equal(t.view(1500).entities.length, 1, 'a base is applied as it arrives (odin-smooth R2-2)');
   assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit()] }, 1500), true);
-  assert.equal(t.view(1799).entities.length, 1);
-  assert.equal(t.view(1800).entities.length, 2, 'an event plays 300 ms after its own time on the offset clock');
+  assert.equal(t.view(1699).entities.length, 1);
+  assert.equal(t.view(1700).entities.length, 2, 'an event plays 200 ms after its own time on the offset clock');
   assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [unit(3), unit(4), unit(5)] }, 1500), false);
   assert.equal(t.view(2000).entities.length, 0);
   assert.equal(t.ingest({ ...base(), k: 'ev', ss: 3, ev: [unit()] }), false);
   assert.equal(t.ingest(base({ ts: 2000 }), 2500), true);
-  assert.equal(t.view(2800).entities.length, 1);
+  assert.equal(t.view(2700).entities.length, 1);
 });
 
 test('expanded attack cues share the queue cap and expose loss while awaiting base', () => {
