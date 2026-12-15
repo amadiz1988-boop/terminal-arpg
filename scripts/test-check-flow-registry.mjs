@@ -103,6 +103,7 @@ const registryFrom = (scanned, over = {}) => ({
   flows: [{ id: 'F001', domain: 'x', name: 'x', owner: 'x' }],
   entries: toRegistryEntries(scanned.entries, () => 'F001'),
   allow: [],
+  nativeEvents: { 'reset.x': { flow: 'F001', ignored: 'fixture event' } },
   rules: RULES,
   runtime: RUNTIME,
   ...over,
@@ -417,11 +418,14 @@ test('SSE pairing: a sent event nobody listens to (or the reverse) needs orphan:
   const withTable = (frames, fn) => { const keep = readFileSync(join(root, table), 'utf8'); writeFileSync(join(root, table), JSON.stringify({ frames })); try { return fn(); } finally { writeFileSync(join(root, table), keep); } };
   const pinned = (extra, over) => registryFrom(scanRepo(root, NATIVE(root)), { entries: toRegistryEntries(scanRepo(root, NATIVE(root)).entries, () => 'F001').map((e) => (extra(e) ? { ...e, ...over } : e)) });
   const pairing = (opts = {}) => checkRegistry(scanRepo(root, opts), pinned((e) => e.key === 'aux:reset', opts.orphan ? { orphan: 'x' } : {}), { today: TODAY });
+  const pairCodes = (result) => codes(result).filter((c) => !/^NATIVE_EVENT_(STALE|UNREGISTERED)/.test(c)); // the per-event rules have their own assertions below
   assert.equal(pairing().ok, true, 'without NATIVE_REPO the table still pairs the relay aux type');
-  assert.deepEqual(codes(withTable({}, () => pairing())), ['SSE_ORPHAN:relay-frame'], 'aux type the table does not have');
-  assert.deepEqual(codes(pairing({ orphan: true })), ['ORPHAN_STALE:relay-frame'], 'orphan reason while the table has the frame');
-  assert.deepEqual(codes(withTable({ reset: { events: [] }, ghost: { events: [] } }, () => pairing())), ['NATIVE_FRAME_DROPPED:native-event'], 'Native frame the relay forwards nowhere');
-  assert.deepEqual(codes(withTable({}, () => checkRegistry(scanRepo(root, {}), pinned((e) => e.key === 'aux:reset', { orphan: 'reserved' }), { today: TODAY }))), [], 'an orphan reason is honoured when the table lacks the frame');
+  assert.deepEqual(pairCodes(withTable({}, () => pairing())), ['SSE_ORPHAN:relay-frame'], 'aux type the table does not have');
+  assert.deepEqual(pairCodes(pairing({ orphan: true })), ['ORPHAN_STALE:relay-frame'], 'orphan reason while the table has the frame');
+  assert.deepEqual(pairCodes(withTable({ reset: { events: [] }, ghost: { events: [] } }, () => pairing())), ['NATIVE_FRAME_DROPPED:native-event'], 'Native frame the relay forwards nowhere');
+  assert.deepEqual(pairCodes(withTable({}, () => checkRegistry(scanRepo(root, {}), pinned((e) => e.key === 'aux:reset', { orphan: 'reserved' }), { today: TODAY }))), [], 'an orphan reason is honoured when the table lacks the frame');
+  assert.deepEqual(codes(withTable({ reset: { events: [{ kind: 'x' }, { kind: 'y' }] } }, () => pairing())), ['NATIVE_EVENT_UNREGISTERED:native-event'], 'a new table event without a registry row is red');
+  assert.deepEqual(codes(withTable({ reset: { events: [] } }, () => pairing())), ['NATIVE_EVENT_STALE:native-event'], 'a registry row for an event the table dropped is red');
   rmSync(join(root, table));
   assert.deepEqual(codes(pairing()), ['NATIVE_EVENTS_MISSING:native-event'], 'no pinned table is a failure, never a skip');
 }));

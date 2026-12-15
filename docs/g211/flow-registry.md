@@ -47,7 +47,7 @@
 
 - 掃到、登記表沒有 → `UNREGISTERED_FLOW`；登記了、程式已沒有 → `STALE_REGISTRY`（刪功能要同時刪登記）。
 - `UNKNOWN_FLOW`、`UNTRIAGED_OVER_BASELINE`（`UNTRIAGED` 總數超過 `LIMITS.untriagedMax`，只減不增）、`RESIDUAL_EXPIRED`、`ALLOW_*`、`RULES_MISSING`、`RUNTIME_MISSING`、`RUNTIME_*_INVALID`／`RUNTIME_RESIDUAL_EXPIRED`。
-- SSE 配對：`send:x` 要有人 `listen:x`、`listen:x` 要有人 `send:x`（EventSource 內建的 open／error／message 除外）；設了 `NATIVE_REPO` 時，relay 轉送的 `aux:x` 還要有 Native `frame:x` 產生者。不成對＝`SSE_ORPHAN`，要在那一列寫 `orphan: "理由"`；空理由＝`ORPHAN_REASON_MISSING`。
+- SSE 配對：`send:x` 要有人 `listen:x`、`listen:x` 要有人 `send:x`（EventSource 內建的 open／error／message 除外）；relay 轉送的 `aux:x` 還要是釘選表 `docs/g211/native-contract/notify-events.json`（Native 產生）的外框 x（CI 也檢查，不需要 `NATIVE_REPO`）。不成對＝`SSE_ORPHAN`；表有外框 x 卻還留著 orphan 理由＝`ORPHAN_STALE`；表有外框 x 但 relay 不轉送＝`NATIVE_FRAME_DROPPED`，要在那一列寫 `orphan: "理由"`；空理由＝`ORPHAN_REASON_MISSING`。
 - internal-guard：loopback 函式本身要排除 `cf-*`（`startsWith('cf-')` 或同時擋 `cf-ray`／`cf-connecting-ip`），或呼叫一個這樣的函式；否則 `INTERNAL_GUARD_UNSAFE`。`/api/internal/…` 路由的處理範圍是測它路徑的那個 `if`（AST）：名稱像 loopback 的 guard 的答案必須**決定**東西（if／?: 條件、`&&`／`||`、return，或存進變數後被這些讀到）；繼承安全、自己判斷並回應答的 helper（如 `queryCounterResponse`）結果有被使用即可。`guard(request);`、`await guard(request);`、`const ok = guard(r); return …` 都不算。否則 `INTERNAL_UNGUARDED`。
 - `UNTRIAGED_CEILING_SLACK`、`FLOWS_WITHOUT_ENTRIES_OVER_BASELINE`／`FLOWS_WITHOUT_ENTRIES_CEILING_SLACK`：上限只能往下（CLI 才檢查）；單元測試另比對 origin/main 的 `LIMITS`。
 - `KNOWN_GAP_EXPIRED`／`KNOWN_GAP_INVALID`：每個已知缺口都要有 `until` 與 `owner`，過期 FAIL。
@@ -73,7 +73,9 @@
 - GAP-3（G8L-211 P-GUARD，2027-01-31）：internal-guard 靠名字認 loopback helper（`*loopback*Request`／`*local*Request`）；不在 if 裡的路由（switch case、查表）只讀起頭 6 行。
 - GAP-4（G8L-211 P-GUARD，2027-01-31）：整包載入函式與網路包裝以外的函式掛到使用者 DOM 事件（click、input…）不留列（使用者動作本來就允許讀；它引起的讀取由執行期層計數）。
 
-另：Native aux 產生者檢查需要 `NATIVE_REPO`；CI 沒有 Native checkout，所以 CI 只做 Web 端送收配對（沒設時守門印 WARN）。
+另：Native 外框／事件的配對讀釘選表，CI 照跑；`native-frame` 列（`NATIVE_REPO` 才掃的 Native 原始碼）仍只在本機檢查（沒設時守門印 WARN）。
+
+`nativeEvents`（頂層物件）：釘選表每一種事件（id＝`<外框>.<種類>`，例 `sight.e.petstate`、`social.chatroom.kick`）各一列 `{flow, consumer:[檔…]}` 或 `{flow, ignored:"理由"}`。表多一種沒列＝`NATIVE_EVENT_UNREGISTERED`；列的事件表已沒有＝`NATIVE_EVENT_STALE`；consumer 檔不存在或沒有該種類名＝`NATIVE_EVENT_CONSUMER`；flow 不存在＝`NATIVE_EVENT_FLOW`。Web 自產、與 Native 同名的 SSE（`send:social` 聊天就緒）在該列標 `"source":"web"`，不改名。Web 手抄 Native 常數（`combat-frame.mjs`、`pa-notify-relay.mjs` GACHA_HINT_KEYS、`odin-entities.js` fields）由 `scripts/test-g211-native-events-pins.mjs` 對齊釘選表。
 
 ## 殘留路由
 

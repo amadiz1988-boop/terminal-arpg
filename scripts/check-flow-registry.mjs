@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { TIMEOUT_POLL_BODY, callBody } from './check-no-state-polling.mjs';
 import { astEntries, guardDecides, internalRouteHandlers, lineAt, normalizePath, parseScript, sseTextSends, subRouteEntries } from './flow-ast.mjs';
 import { validateRuntime } from './g211-flow-probe.mjs';
-import { checkNativeFrames, readNotifyEvents } from './native-events-pairing.mjs';
+import { checkNativeEvents, checkNativeFrames, readNotifyEvents } from './native-events-pairing.mjs';
 
 export const REGISTRY_PATH = 'docs/g211/flow-registry.json';
 export const SERVER_ENTRY = 'ops/ro-stack/dashboard.mjs';
@@ -438,7 +438,7 @@ export function scanRepo(root, opts = {}) {
     if (!it.multi) { if (seen.has(id)) continue; seen.add(id); }
     entries.push({ kind: it.kind, file: it.file, key: it.key });
   }
-  return { entries, nativeSkipped, internal: internalGuard(serverTexts), notifyEvents: readNotifyEvents(readText) };
+  return { entries, nativeSkipped, internal: internalGuard(serverTexts), notifyEvents: readNotifyEvents(readText), root };
 }
 
 // ---- registry <-> scan ----
@@ -506,6 +506,7 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
     if (e.kind === 'sse-event' && e.key.startsWith('listen:') && !sent.has(e.key.slice(7)) && !EVENTSOURCE_BUILTIN.has(e.key.slice(7))) orphan(e, 'listened, but no server sends it; add the sender or orphan:"reason"');
   }
   if (scan.notifyEvents !== undefined) problems.push(...checkNativeFrames({ table: scan.notifyEvents, entries: scan.entries, registry }));
+  if (scan.notifyEvents && scan.root) problems.push(...checkNativeEvents({ table: scan.notifyEvents, registry, root: scan.root }));
   problems.push(...(scan.internal ?? []));
 
   // Flows that still have no code row (follow-up registration): the count may only go down, like UNTRIAGED.
