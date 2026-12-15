@@ -80,7 +80,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   }
   // A subject for a close still: where its face is, and how tall (px) its body is on the screen now.
   const subject = entity => { const lift = entity === Session.Entity ? 1.9 : 0.6, a = place(entity, 0), b = place(entity, lift + 0.4); return a && b ? { at: place(entity, lift), tall: Math.max(8, Math.abs(a[1] - b[1])) } : null; };
-  const legacyRender = Renderer._render;
+  const legacyRender = Renderer._render; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .call/.apply(this)
   if (film) Renderer._render = function (time) {
     try { return legacyRender.call(this, time); } finally {
       if (holdNext) { film.hold(holdNext); holdNext = 0; }
@@ -99,7 +99,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   };
   // 包 1 Legacy's damage numbers are world-sized sprites (Damage.js:574-653): a close view makes them cover the screen. While the director's view is
   // close they are drawn at optics().damage of their size (the size Damage.render sets, scaled in SpriteRenderer.runWithDepth's call, :785).
-  const legacyDamage = Damage.render, legacyDepth = SpriteRenderer.runWithDepth;
+  const legacyDamage = Damage.render, legacyDepth = SpriteRenderer.runWithDepth; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .call/.apply(this)
   Damage.render = function (...args) {
     const k = director().on() ? director().optics().damage : 1;
     if (k >= 1) return legacyDamage.apply(this, args);

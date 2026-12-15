@@ -369,7 +369,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
   if (!rootUrl || !stage) return null;
   let canvas = stage.querySelector(canvasSelector);
   if (!canvas) {
-    canvas = documentRef.createElement('canvas'); canvasSelector[0] === '#' ? canvas.id = canvasSelector.slice(1) : canvas.className = canvasSelector.slice(1); stage.append(canvas);
+    canvas = documentRef.createElement('canvas'); if (canvasSelector[0] === '#') canvas.id = canvasSelector.slice(1); else canvas.className = canvasSelector.slice(1); stage.append(canvas);
   }
   canvas.hidden = false;
   stage.classList.remove('showcase-fallback');

@@ -216,7 +216,7 @@ test('自譯名稱：旗標／來源／無韓文無英文詞、照 glossary、�
     for (const w of e.name.match(/[A-Za-z]+/g) ?? []) expect(w).toMatch(/^(Lv|No|[A-Z]{1,6}|[IVX]+)$/);
   }
   // glossary terms are binding (alt = other official spellings of the same term)
-  const tokens = (s: string) => s.match(/[가-힯]+/gu) ?? [];
+  const tokens = (s: string): string[] => s.match(/[가-힯]+/gu) ?? [];
   const bad = glossary.entries.filter(g => g.category !== 'name' && g.category !== 'self-term').flatMap(g => self
     .filter(e => tokens(e.nameKr).includes(g.kr) && ![g.tw, ...(g.alt ?? [])].some(t => e.name.includes(t))).map(e => `${g.kr}=${g.tw} ${e.itemId} ${e.name}`));
   expect(bad).toEqual([]);

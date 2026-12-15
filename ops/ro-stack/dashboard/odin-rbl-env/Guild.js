@@ -32,7 +32,7 @@ const own = {
       for (const [done] of list) done(emblem.image, null);
       repaint();
     };
-    Promise.resolve().then(() => own.fetch(own.url(guild_id, version))).then(r => (r.ok ? r.blob() : null)).catch(() => null).then(blob => {
+    void Promise.resolve().then(() => own.fetch(own.url(guild_id, version))).then(r => (r.ok ? r.blob() : null)).catch(() => null).then(blob => {
       if (!blob) return give(null);
       own.Texture.load(URL.createObjectURL(blob), function (ok) { give(ok ? this : null); }); // Texture.load revokes the blob URL
     });

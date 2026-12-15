@@ -21,7 +21,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       noops: ['applyObservationPolicy', 'applyWebExperienceTelemetry', 'syncSupportDebugBanner', 'syncDiscordUi', 'syncGoogleUi',
         'restartWebActivityHeartbeat', 'applyCombatStreamState', 'setAuthLoading', 'setMusicContext', 'renderCharacterSelectionSummary',
         'setCharacterSelectState', 'loadAccountAudio', 'scheduleGameplayModuleWarmup', 'paintRankingCharacter',
-        'persistRememberedAccount', 'completeLatencyInteraction'],
+        'persistRememberedAccount', 'completeLatencyInteraction', 'primeHubLooksEarly'],
       prepareCharacterSelectionCore: async () => false,
       fixedReturns: { oauthReturnNotice: null, beginLatencyInteraction: null },
       selectors: Object.fromEntries(['#loginServerStatus', '#characterAutonomyNotice', '#selectPaperdoll', '#selectCharacterName',

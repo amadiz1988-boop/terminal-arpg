@@ -77,7 +77,7 @@ const IMPORT_MODULES = {
   'persistent-agent/': 'admin-fixture-navigation await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
-    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content handler-native-wait-context handler-native-wait-source kafra-content map-route ' +
+    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content handler-native-wait-context handler-native-wait-source kafra-content map-route move-direct ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
     'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
@@ -153,6 +153,11 @@ const IMPORT_RE = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom\s*(['"])([^'"\r\n]+)
 export function staticImportSpecifiers(text) {
   return [...String(text).matchAll(IMPORT_RE)].map(m => m[2] ?? m[4] ?? m[6]);
 }
+// granny-ro-js-wasm.js is bundled into odin-rbl-bundle/ and its run-time import stays external beside the bundle
+// (scripts/gen-odin-rbl-bundle.mjs GRANNY_FILE), so it resolves there, not beside the source.
+const BUNDLE_RUNTIME_IMPORTS = Object.freeze({
+  'ops/ro-stack/dashboard/odin-rbl-env/granny-ro.wasm.esm.js': 'ops/ro-stack/dashboard/odin-rbl-bundle/granny-ro.wasm.esm.js',
+});
 // Path-classified files plus every module they statically import (transitively).
 // Fails closed listing each import that is absent, excluded or outside the boundary.
 export function webRuntimeReleasePaths(paths, read) {
@@ -162,7 +167,8 @@ export function webRuntimeReleasePaths(paths, read) {
     const from = queue.shift();
     for (const spec of staticImportSpecifiers(read(from).toString('utf8'))) {
       if (!/^\.\.?\//.test(spec)) continue;
-      const to = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec.replace(/[?#].*$/, '')));
+      const at = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec.replace(/[?#].*$/, '')));
+      const to = BUNDLE_RUNTIME_IMPORTS[at] ?? at;
       const why = !tree.has(to) ? 'MISSING' : excluded(to) ? 'EXCLUDED' : !webRuntimeReleaseClass(to) ? 'OUTSIDE_BOUNDARY' : null;
       if (why) { errors.push(`${why} ${from} -> ${spec}`); continue; }
       if (out.has(to)) continue;

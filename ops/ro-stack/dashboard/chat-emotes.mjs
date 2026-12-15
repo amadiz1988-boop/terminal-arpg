@@ -277,7 +277,7 @@ export function mountChatPad(host) {
     const done = Math.round(100 * (1 - left / coolTotal));
     ring.setAttribute('aria-valuenow', String(done));
     ring.style.setProperty('--chat-pad-cool', String(done));
-    frame = (host.win?.requestAnimationFrame ?? ((fn) => setTimeout(fn, 50)))(tick);
+    frame = (host.win?.requestAnimationFrame ?? ((fn) => setTimeout(() => fn(), 50)))(tick);
   }
   function cool(ms) {
     coolTotal = ms;
