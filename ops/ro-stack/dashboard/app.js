@@ -88,7 +88,7 @@ function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
-      if (typeof characterShowcase !== 'undefined') {
+      if (typeof characterShowcase !== 'undefined' && characterShowcase.manifest) {
         if (characterShowcase.character) await preloadCharacterShowcase();
       }
       await Promise.all([
@@ -6497,7 +6497,7 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
   characterShowcase.character = c;
   characterShowcase.equipment = items;
   if (window.RoAppearanceEnabled) renderCharacterShowcase();
-  else void preloadCharacterShowcase();
+  else if (characterShowcase.manifest) void preloadCharacterShowcase(); // Legacy Client.js:115–120: reuse the view's loaded assets on updates.
   $('#paperdollName').textContent = c.name;
   $('#appearanceMeta').textContent =
     `${job} · ${c.sex === 'F' ? '女性' : '男性'}`;
@@ -9732,7 +9732,8 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       void loadMapInfo().catch((error) => {
         $('#mapInfoSource').textContent = error.message;
       });
-    if (button.dataset.tab === 'rankings' && !rankingState.loaded) {
+    if (button.dataset.tab === 'equipment') void preloadCharacterShowcase();
+    if (button.dataset.tab === 'rankings' && (!rankingState.loaded || !characterShowcase.manifest)) {
       const currentClassId = Number(
         lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
       );
