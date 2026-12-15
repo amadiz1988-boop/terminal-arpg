@@ -544,6 +544,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   function New-MapConsoleProcess {
     param($FilePath,$WorkingDirectory,$StandardOutput,$StandardError)
     Require ($mock.mode -eq 'launcher' -and $FilePath -eq $mapExe -and $WorkingDirectory -eq $native) 'DIRECT_OR_UNSAFE_PROCESS_START'
+    $mock.wakeFlags=@($env:PERSISTENT_AGENT_CMD_HINT,$env:PERSISTENT_AGENT_WAKE_MODE,$env:PERSISTENT_AGENT_POLL_TRACE)
     $mock.started=$true
     $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
     [IO.File]::WriteAllText($StandardOutput,$ready);[IO.File]::WriteAllText($StandardError,'')
@@ -582,6 +583,38 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Reset-Entry;$mock.mode='launcher';$mock.started=$true
     $mock.mapProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe}
     Expect-Error 'MAP_ALREADY_RUNNING_OR_PORT_BUSY' {& $fixtureLauncher -ReadyTimeoutMilliseconds 60}
+  }
+  $fixtureConfig=Join-Path (Split-Path $fixtureLauncher) 'stack.config.psd1'
+  foreach($case in @(
+    @{name='enabled';settings=';PersistentAgentCmdHint=$true;PersistentAgentWakeMode=''pickup'';PersistentAgentPollTrace=$true';want='1,pickup,1'},
+    @{name='disabled';settings=';PersistentAgentCmdHint=$false;PersistentAgentWakeMode=''poll'';PersistentAgentPollTrace=$false';want='0,poll,0'},
+    @{name='missing';settings='';want='0,poll,0'},
+    @{name='mixed';settings=';PersistentAgentWakeMode=''pickup'';PersistentAgentPollTrace=$true';want='0,pickup,1'},
+    @{name='invalid';settings=';PersistentAgentWakeMode=''hint'''},
+    @{name='uppercase';settings=';PersistentAgentWakeMode=''PICKUP'''},
+    @{name='empty';settings=';PersistentAgentWakeMode='''''},
+    @{name='null';settings=';PersistentAgentWakeMode=$null'},
+    @{name='array';settings=';PersistentAgentWakeMode=@(''pickup'',''poll'')'}
+  )){
+    Assert-Case ('actual-launcher-wake-flags-'+$case.name) {
+      Reset-Entry;$mock.mode='launcher'
+      [IO.File]::WriteAllText($fixtureConfig,('@{MapPort=5122;CharacterPort=6122'+$case.settings+'}'))
+      $env:PERSISTENT_AGENT_CMD_HINT='stale';$env:PERSISTENT_AGENT_WAKE_MODE='stale';$env:PERSISTENT_AGENT_POLL_TRACE='stale'
+      if($case.want){
+        & $fixtureLauncher -ReadyTimeoutMilliseconds 1000|Out-Null
+        $actual=$mock.wakeFlags -join ','
+        Require ($actual -ceq $case.want) "WAKE_FLAG_PROJECTION: expected=$($case.want) actual=$actual"
+      }else{
+        Expect-Error 'INVALID_PERSISTENT_AGENT_WAKE_MODE' {& $fixtureLauncher -ReadyTimeoutMilliseconds 1000}
+        Require (-not $mock.started) 'INVALID_WAKE_MODE_STARTED_MAP'
+      }
+    }
+  }
+  Assert-Case 'stack-config-wake-flags-default-off' {
+    $defaults=Import-PowerShellDataFile -LiteralPath (Join-Path (Split-Path $launcherEntry) 'stack.config.psd1')
+    Require ($defaults.PersistentAgentCmdHint -is [bool] -and -not $defaults.PersistentAgentCmdHint) 'CMD_HINT_DEFAULT_NOT_FALSE'
+    Require ($defaults.PersistentAgentWakeMode -ceq 'poll') 'WAKE_MODE_DEFAULT_NOT_POLL'
+    Require ($defaults.PersistentAgentPollTrace -is [bool] -and -not $defaults.PersistentAgentPollTrace) 'POLL_TRACE_DEFAULT_NOT_FALSE'
   }
   # .bak retention: only the newest 2 `map-server.exe.<32hex>.bak` stay; other files and failed runs are untouched.
   function Get-Baks {@(Get-ChildItem -LiteralPath $native -File|Where-Object {$_.Name -match '^map-server\.exe\.[0-9a-f]{32}\.bak$'}|Sort-Object LastWriteTimeUtc -Descending)}
