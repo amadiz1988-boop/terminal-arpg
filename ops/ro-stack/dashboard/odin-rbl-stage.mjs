@@ -56,7 +56,6 @@ import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
 import Ground from './vendor/rbl/Renderer/Map/Ground.js';
 import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
-
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
 // directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
 // packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
@@ -794,8 +793,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       if (flew) return;
       if (!on && Camera.target) Camera.init();
     },
-    drone: () => immersive.pad(), // 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null
-    minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, // the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），G3 擦痕上線前一律 false
+    drone: () => immersive.pad(), minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, // drone: 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null; the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），G3 擦痕上線前一律 false
     diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, glass: glass?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
