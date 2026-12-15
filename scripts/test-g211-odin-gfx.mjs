@@ -5,10 +5,11 @@
 // - 降級（odin-dof 同一條規則）、hideShadow 用原廠開關、後製模組把 Legacy 的 BLEND／DEPTH_TEST 還回去、換圖被 PostProcess.clean 清掉後下一幀補登記：
 //   假 gl＋假 Legacy 物件跑 installGfx。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GFX, LEVEL, puddleTable, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { BAKE_FLOOR, BAKE_LIGHT, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_FLOOR, BAKE_LIGHT, BAKE_MANIFEST, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, rainSwell } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { RAIN, RAIN_FS, rainDrops } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import { smokeLook } from '../ops/ro-stack/dashboard/odin-gfx-smoke.mjs';
@@ -288,20 +289,25 @@ void test('odin-gfx-glsl R9: 火把保色壓亮 — 被點光源照到又接近�
   const sum = c => c[0] + c[1] + c[2]; assert.ok(sum(out[4]) > sum(out[1]) + 0.1, `faint light at the rim compresses less (no seam) ${out[4]} vs ${out[1]}`);
 });
 
+void test('odin-gfx-glsl: 光影清單網址的 ?v= 就是清單檔內容的 sha256（改清單沒改版本＝快取一直給舊清單）', () => {
+  const bytes = readFileSync(new URL('../public/ro/client/gfx-bake/manifest.json', import.meta.url));
+  assert.equal(BAKE_MANIFEST, `${BAKE_ROOT}manifest.json?v=${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}`);
+});
+
 void test('opening-preload R5: 烘焙檔排進預載（地圖檔之後），網址和執行時 loadBake 同一個（bakeImageUrl）；設定關、沒有這張圖、沒部署都不列', async () => {
   const { bakeMedia, openingPreloadList } = await import('../ops/ro-stack/dashboard/opening-preload.mjs');
   const entry = { file: 'prt_fild08.png', sha256: 'abcdef0123456789ff', bytes: 4619273 };
-  const fetchOf = (manifest, status = 200) => { const asked = []; return { asked, fetch: async (url, init) => { asked.push([url, init?.cache ?? null]); if (url === `${BAKE_ROOT}manifest.json`) return { ok: status === 200, status, json: async () => manifest }; if (url.endsWith('prt_fild08.json')) return { ok: true, json: async () => ({ schema: 'odin-rbl-prefetch/2', files: [['data/prt_fild08.rsw', 10]] }) }; return { ok: false, status: 404 }; } }; };
+  const fetchOf = (manifest, status = 200) => { const asked = []; return { asked, fetch: async (url, init) => { asked.push([url, init?.cache ?? null]); if (url === BAKE_MANIFEST) return { ok: status === 200, status, json: async () => manifest }; if (url.endsWith('prt_fild08.json')) return { ok: true, json: async () => ({ schema: 'odin-rbl-prefetch/2', files: [['data/prt_fild08.rsw', 10]] }) }; return { ok: false, status: 404 }; } }; };
   const net = fetchOf({ maps: { prt_fild08: entry } });
-  assert.deepEqual(await bakeMedia('prt_fild08', { fetch: net.fetch, enabled: () => true }), [{ url: `${BAKE_ROOT}manifest.json`, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }]);
+  assert.deepEqual(await bakeMedia('prt_fild08', { fetch: net.fetch, enabled: () => true }), [{ url: BAKE_MANIFEST, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }]);
   assert.equal(bakeImageUrl(entry), '/ro/client/gfx-bake/prt_fild08.png?v=abcdef012345', 'the stage asks this very URL (odin-gfx.mjs loadBake)');
-  assert.deepEqual(net.asked[0], [`${BAKE_ROOT}manifest.json`, 'force-cache']);
+  assert.deepEqual(net.asked[0], [BAKE_MANIFEST, 'force-cache']);
   assert.deepEqual(await bakeMedia('prt_fild08', { fetch: fetchOf({ maps: { prt_fild08: entry } }).fetch, enabled: () => false }), [], '畫面增強關：不抓');
   const off = fetchOf({ maps: {} }); assert.deepEqual(await bakeMedia('prt_fild08', { fetch: off.fetch, enabled: () => true }), [], '沒有這張圖');
   assert.deepEqual(await bakeMedia('prt_fild08', { fetch: fetchOf(null, 404).fetch, enabled: () => true }), [], '沒部署 manifest（404）');
   assert.deepEqual(await bakeMedia('prt_fild08', { fetch: fetchOf({ maps: { prt_fild08: { ...entry, bytes: '4' } } }).fetch, enabled: () => true }), [], '大小不明：不列（預算算不了）');
   const list = await openingPreloadList({ map: 'prt_fild08', lobby: null, services: null, fetch: net.fetch, bake: (m, o) => bakeMedia(m, { ...o, enabled: () => true }) });
-  assert.deepEqual(list.map(i => [i.url, i.part]), [['/ro/client/rbl/data/prt_fild08.rsw', 'map'], [`${BAKE_ROOT}manifest.json`, 'bake'], [bakeImageUrl(entry), 'bake']]);
+  assert.deepEqual(list.map(i => [i.url, i.part]), [['/ro/client/rbl/data/prt_fild08.rsw', 'map'], [BAKE_MANIFEST, 'bake'], [bakeImageUrl(entry), 'bake']]);
   assert.deepEqual((await openingPreloadList({ map: 'prt_fild08', lobby: null, services: null, fetch: net.fetch, bake: async () => { throw new Error('x'); } })).map(i => i.part), ['map'], '烘焙那段失敗：其餘照列');
   assert.deepEqual(await openingPreloadList({ map: null, lobby: null, services: null, fetch: net.fetch, bake: async () => [{ url: '/x', bytes: 1 }] }), [], '沒有地圖：不列烘焙檔');
   globalThis.localStorage = { getItem: () => JSON.stringify({ gfxEnhance: false }) };

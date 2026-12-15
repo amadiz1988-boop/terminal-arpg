@@ -12,6 +12,7 @@ export const BAKE_LIGHT = Object.freeze({ sun: Object.freeze([1.06, 0.86, 0.58])
 export const BAKE_FLOOR = 0.7;
 // 烘焙檔的網址：執行時載入（odin-gfx.mjs loadBake）和開場／彩虹橋預載（opening-preload.mjs）用同一個，才會命中瀏覽器快取。
 export const BAKE_ROOT = '/ro/client/gfx-bake/';
+export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=79014608df15`; // 內容 sha256 前 12 碼（test-g211-odin-gfx.mjs 比對）：不帶版本會一直拿到邊緣與瀏覽器快取的舊清單
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 
 // 錨點換一次；不是恰好一處就回 null。

@@ -521,7 +521,7 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     await context.addInitScript(() => { window.pcts = []; new MutationObserver(() => { const pct = document.getElementById('splash')?.dataset.pct; if (pct !== undefined && Number(pct) !== window.pcts.at(-1)) window.pcts.push(Number(pct)); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pct'] }); });
     const page = await context.newPage();
     // 烘焙光照（G8L-211 畫面增強）不在這裡驗：本機 public/ 有沒有烘焙 PNG 不該改變這裡的位元組（烘焙預載見 test-g211-odin-gfx.mjs）
-    await context.route('**/ro/client/gfx-bake/manifest.json', route => route.fulfill({ contentType: 'application/json', body: '{"maps":{}}' }));
+    await context.route('**/ro/client/gfx-bake/manifest.json*', route => route.fulfill({ contentType: 'application/json', body: '{"maps":{}}' }));
     await context.route('**/ro/client/rbl/prefetch/*.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema: 'odin-rbl-prefetch/2', files: [['data/g8l_hub.rsw', 3000], ['data/texture/hub.bmp', 2000]] }) }));
     // R7：世界樹的 NPC（odin-hub-npcs.mjs）換成一組小夾具：清單排在地圖三檔之後（act 先、spr 後）
     await context.route('**/odin-hub-npcs.mjs*', route => route.fulfill({ contentType: 'text/javascript', body: "export const HUB_NPCS = { map: 'g8l_hub', arrival: [200, 170], npcs: [[19017, 200, 170, 'data/sprite/npc/tw_t', 100, 50]] };" }));
@@ -560,7 +560,7 @@ const wired = async app => {
   const run = await realPage({ splashOn: true, app });
   assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], 'logo 期間抓了自己角色地圖清單裡的檔；世界樹整包 NPC 不列（web-perf-cold：視野內的由舞台 prime 載）');
   assert.ok(run.requests.every(r => r.splash === true), `請求發出時 logo 還在播 ${JSON.stringify(run.requests)}`);
-  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3443573, 3443573, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3023182＋415391（R41 整合後打包檔））');
+  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3443546, 3443546, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3023182＋415391（R41 整合後打包檔））');
   assert.ok(run.pcts.length > 0 && run.pcts.at(-1) === 100 && run.pcts.every((p, i) => i === 0 || p >= run.pcts[i - 1]), `百分比單調遞增到 100：${run.pcts}`);
 };
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {

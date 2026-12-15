@@ -45,7 +45,7 @@ export async function serviceMedia(modules = () => Promise.all([import('./krm-fr
 export const gfxEnhanceOn = () => { try { return JSON.parse(globalThis.localStorage?.getItem('ro-audio') || '{}').gfxEnhance !== false; } catch { return true; } };
 export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs') } = {}) {
   if (!enabled()) return [];
-  const { BAKE_ROOT, bakeImageUrl } = await module(), manifestUrl = `${BAKE_ROOT}manifest.json`;
+  const { BAKE_MANIFEST: manifestUrl, bakeImageUrl } = await module();
   const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), entry = response.ok ? (await response.json())?.maps?.[map] : null;
   return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
@@ -68,7 +68,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (no query: the import and `new URL('ThreadEventHandler.js', import.meta.url)`), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // scripts/test-g211-first-visit.mjs compares these two numbers with the files, so a rebuilt bundle cannot leave them stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3023182], ['odin-rbl-bundle/ThreadEventHandler.js', 415391]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3023155], ['odin-rbl-bundle/ThreadEventHandler.js', 415391]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };

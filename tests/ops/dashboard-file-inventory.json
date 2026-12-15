@@ -2697,11 +2697,11 @@
   },
   {
     "path": "vendor/rbl/__stubs__/npm/granny-ro-js/granny-ro.wasm.esm.js",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "vendor/rbl/__stubs__/npm/granny-ro-js/wasm.js",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "vendor/rbl/__stubs__/npm/lodash.js",
@@ -2781,38 +2781,118 @@
   },
   {
     "path": "odin-gfx-rain.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-gfx-smoke.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-gfx-thunder.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-gfx-weather.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-glass-glsl.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-glass-stage.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-glass.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-rain-audio.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-rbl-textures.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-sky.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hunt-comic.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-tw-chatter.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Engine/MapEngine/Item.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Engine/MapEngine/Pet.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/ItemObject.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/ItemObtain/ItemObtain.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/MakeItemSelection/ItemListWindowSelection.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/MakeItemSelection/MakeItemSelection.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/PetEvolution/PetEvolution.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/PetInformations/PetInformations.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/PlayerViewEquip/PlayerViewEquip.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Refine/Refine.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/SlotMachine/SlotMachine.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Storage/Storage.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/SwitchEquip/SwitchEquip.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hub-npcs.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-recovery.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-sound-guard.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-worker-loads.mjs",
     "kind": "伺服器專用"
   }
 ]

@@ -12,7 +12,7 @@ import { badWindow } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { setSkyLook } from './odin-sky.mjs';
-import { BAKE_LIGHT, BAKE_ROOT, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch } from './odin-gfx-glsl.mjs';
+import { BAKE_LIGHT, BAKE_MANIFEST, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch } from './odin-gfx-glsl.mjs';
 import { WEATHER, environment, gust, nightSeed, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 import { gustBurst, installRain, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
@@ -273,7 +273,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function prefetchBake(name) {
     if (!name || level >= LEVEL.LEGACY || (name === mapName && (bake || baking))) return;
     void (async () => {
-      manifest ??= await fetchJson(`${BAKE_ROOT}manifest.json`).catch(() => null) ?? { maps: {} };
+      manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
       const entry = manifest.maps?.[name]; if (!entry?.file) return;
       const url = bakeImageUrl(entry); if (early?.url === url) return;
       early = { url, res: fetchBlob(url, { priority: 'high' }).catch(() => null) };
@@ -282,7 +282,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   async function loadBake(name) {
     baking++;
     try {
-      manifest ??= await fetchJson(`${BAKE_ROOT}manifest.json`).catch(() => null) ?? { maps: {} };
+      manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
       const entry = manifest.maps?.[name];
       if (name === mapName) { scene = entry?.scene ?? null; buildVtx(); } // R6 場景清單（植物／房屋／燈、夜燈位置）
       if (!entry?.file || name !== mapName || level >= LEVEL.LEGACY) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
