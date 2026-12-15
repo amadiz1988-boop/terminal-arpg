@@ -7,6 +7,10 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'map-console.lib.ps1')
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $config=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')
+if (-not $config.ContainsKey('PersistentAgentCmdHint')) { $config.PersistentAgentCmdHint = $false }
+if (-not $config.ContainsKey('PersistentAgentWakeMode')) { $config.PersistentAgentWakeMode = 'poll' }
+if (-not $config.ContainsKey('PersistentAgentPollTrace')) { $config.PersistentAgentPollTrace = $false }
+if ($config.PersistentAgentWakeMode -cnotin @('poll','pickup')) { throw 'INVALID_PERSISTENT_AGENT_WAKE_MODE' }
 $runtime=Join-Path $projectRoot '.local\ro-stack'
 $rathenaRoot=Join-Path $runtime 'rathena'
 $mapExe=Join-Path $rathenaRoot 'map-server.exe'
@@ -43,6 +47,9 @@ $paMap = [ordered]@{
   PERSISTENT_AGENT_NOTIFY_ENABLED             = 'PersistentAgentNotifyEnabled'
   PERSISTENT_AGENT_NOTIFY_PORT                = 'PersistentAgentNotifyPort'
   PERSISTENT_AGENT_MOVE_DIRECT                = 'PersistentAgentMoveDirect'
+  PERSISTENT_AGENT_CMD_HINT                   = 'PersistentAgentCmdHint'
+  PERSISTENT_AGENT_WAKE_MODE                  = 'PersistentAgentWakeMode'
+  PERSISTENT_AGENT_POLL_TRACE                 = 'PersistentAgentPollTrace'
   PERSISTENT_AGENT_POLL_MS                    = 'PersistentAgentPollMilliseconds'
   PERSISTENT_AGENT_FARM_MAPS                  = 'PersistentAgentFarmMapAllowlist'
   PERSISTENT_AGENT_FARM_MOBS                  = 'PersistentAgentFarmMobAllowlist'
