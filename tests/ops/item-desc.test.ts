@@ -33,17 +33,27 @@ async function browser(answer?: (ids: string[]) => unknown) {
 }
 
 // 詳情窗：用 ro-ui-kit.js 真碼，假 DOM 只記節點。
+type FakeText = { tag: string; textContent: string; children?: undefined; style?: undefined };
+type FakeEl = { tag: string; children: FakeNode[]; style: Record<string, string>; textContent: string;
+  querySelector?: (selector: string) => FakeEl | null;
+  append(...n: FakeNode[]): void; appendChild(n: FakeNode): void; replaceChildren(...n: FakeNode[]): void };
+type FakeNode = FakeEl | FakeText;
+type ItemDetail = {
+  buildModel(item: unknown, view: unknown): { description: string };
+  loadIndexedDescription(root: FakeEl | null, model: unknown, load: () => Promise<string[] | null>, current: () => boolean): Promise<boolean>;
+  renderDescription(root: FakeEl, lines: string[]): void;
+};
 function kit() {
-  const make = (tag: string): any => ({ tag, children: [] as any[], style: {} as Record<string, string>, textContent: '',
-    append(...n: any[]) { this.children.push(...n); }, appendChild(n: any) { this.children.push(n); },
-    replaceChildren(...n: any[]) { this.children = n; this.textContent = ''; } });
+  const make = (tag: string): FakeEl => ({ tag, children: [] as FakeNode[], style: {} as Record<string, string>, textContent: '',
+    append(...n: FakeNode[]) { this.children.push(...n); }, appendChild(n: FakeNode) { this.children.push(n); },
+    replaceChildren(...n: FakeNode[]) { this.children = n; this.textContent = ''; } });
   const document = { addEventListener() {}, createElement: make, createTextNode: (text: string) => ({ tag: '#text', textContent: text }) };
-  const window: any = { document, location: { search: '' } };
+  const window: { document: typeof document; location: { search: string }; window?: unknown; RoOriginalUiKit?: { RoItemDetail: ItemDetail } } = { document, location: { search: '' } };
   window.window = window;
   vm.runInContext(readFileSync(new URL('ro-ui-kit.js', dashboard), 'utf8'), vm.createContext({ window, document, console, globalThis: window, self: window }));
-  return { detail: window.RoOriginalUiKit.RoItemDetail, make };
+  return { detail: window.RoOriginalUiKit!.RoItemDetail, make };
 }
-const flat = (node: any): string => node.tag === '#text' ? node.textContent : node.tag === 'br' ? '\n' : (node.children ?? []).map(flat).join('') || node.textContent;
+const flat = (node: FakeNode): string => node.tag === '#text' ? node.textContent : node.tag === 'br' ? '\n' : (node.children ?? []).map(flat).join('') || node.textContent;
 
 test('詳情窗：台服說明蓋過「資料不足」與目錄文字；沒有台服說明（null）時維持原文；窗已換件或已關就不寫', async () => {
   const { detail, make } = kit();
@@ -112,7 +122,7 @@ test('色碼：照 Legacy formatMsgToHtml，^RRGGBB 轉成顏色節點，^000000
   const { detail, make } = kit();
   const root = make('p');
   detail.renderDescription(root, ['將紅色藥草搗碎製成的體力恢復劑, ^000088HP恢復45^000000。', '<b>系列</b> : ^777777拳刃^000000']);
-  const spans = (n: any): any[] => (n.children ?? []).flatMap((c: any) => [c, ...spans(c)]).filter((c: any) => c.style?.color);
+  const spans = (n: FakeNode): FakeEl[] => (n.children ?? []).flatMap((c): FakeNode[] => [c, ...spans(c)]).filter((c): c is FakeEl => Boolean(c.style?.color));
   expect(spans(root).map(s => [s.style.color, s.textContent || flat(s)])).toEqual([['#000088', 'HP恢復45'], ['#777777', '拳刃']]);
   const text = flat(root);
   expect(text).toBe('將紅色藥草搗碎製成的體力恢復劑, HP恢復45。\n<b>系列</b> : 拳刃');

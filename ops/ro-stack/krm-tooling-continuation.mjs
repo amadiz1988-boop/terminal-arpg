@@ -40,8 +40,9 @@ export function classifyToolingDiff(changedPaths,d,schema=TOOLING_CONTINUATION_S
   }
   return {tooling_only:rejected.length===0,rejected};
 }
+// shortcut: the pin..HEAD binary diff is buffered (163 MB on 2026-12-16, over 64 MB since #673); stream-hash it if it nears 1 GB.
 function gitRun(root,args,encoding='utf8'){
-  const r=spawnSync('git',args,{cwd:root,encoding,windowsHide:true,timeout:30000,maxBuffer:64*1024*1024});
+  const r=spawnSync('git',args,{cwd:root,encoding,windowsHide:true,timeout:30000,maxBuffer:1024*1024*1024});
   if(r.error)throw Error('V2_GIT_AUTHORITY_UNAVAILABLE');return r;
 }
 // A head is published when the remote ref equals it or already contains it.

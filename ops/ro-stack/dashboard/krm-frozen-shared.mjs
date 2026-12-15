@@ -26,7 +26,7 @@ export function openSurface(scene, host){
   return surface;
 }
 export function displayItem(row){
- const resolved=window.roAssetResolver?.resolveItemAsset(row);
+ window.roAssetResolver?.resolveItemAsset(row);
  return {...row,name:itemNameOf(row),refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
 }
 const FORGE_FILM = Object.freeze({
