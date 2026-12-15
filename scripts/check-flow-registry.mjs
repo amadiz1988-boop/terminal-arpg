@@ -27,10 +27,10 @@ export const LIMITS = Object.freeze({ untriagedMax: 0, allowMax: 0, flowsWithout
 // owner. The unit test compares this list with origin/main's: an `until` may only move earlier, a gap may only leave by
 // moving to FIXED_GAPS with the test that proves it (docs/g211/flow-registry.md lists the same ids).
 export const KNOWN_GAPS = Object.freeze([
-  { id: 'GAP-1', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'a global object handed away as a plain value and read by a computed name elsewhere (Object.getOwnPropertyDescriptor(window, k)) or code fetched as text: the runtime layer sees it when that code runs' },
-  { id: 'GAP-2', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'server-timer sql/needsViewer columns (sql>0 without a viewer -> FAIL) are not checked statically; the runtime layer checks server-timer SQL in node tests (SERVER_TIMER_SQL); G8L-211 follow-up' },
-  { id: 'GAP-3', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'internal-guard knows a loopback helper by its name (*loopback*Request / *local*Request); a route outside an if (switch/case, a lookup table) is read by its first 6 lines' },
-  { id: 'GAP-4', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'a function other than a whole-state loader or network wrapper handed to a user DOM event (click, input...) is not a flow row (user actions are allowed reads; the runtime layer counts what they cause)' },
+  { id: 'GAP-1', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'a global object handed away as a plain value and read by a computed name elsewhere (Object.getOwnPropertyDescriptor(window, k)) or code fetched as text: the runtime layer sees it when that code runs；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
+  { id: 'GAP-2', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'server-timer sql/needsViewer columns (sql>0 without a viewer -> FAIL) are not checked statically; the runtime layer checks server-timer SQL in node tests (SERVER_TIMER_SQL); G8L-211 follow-up；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
+  { id: 'GAP-3', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'internal-guard knows a loopback helper by its name (*loopback*Request / *local*Request); a route outside an if (switch/case, a lookup table) is read by its first 6 lines；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
+  { id: 'GAP-4', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'a function other than a whole-state loader or network wrapper handed to a user DOM event (click, input...) is not a flow row (user actions are allowed reads; the runtime layer counts what they cause)；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
 ]);
 // A gap that is closed: it leaves KNOWN_GAPS only through here, naming the unit test that now fails its sample.
 export const FIXED_GAPS = Object.freeze([]);
@@ -533,13 +533,16 @@ export function gapsFromSource(text) {
 }
 export const limitsFromSource = (text) => Object.fromEntries([...(/export const LIMITS = Object\.freeze\(\{([^}]*)\}\)/.exec(text)?.[1] ?? '').matchAll(/(\w+):\s*(\d+)/g)].map((m) => [m[1], Number(m[2])]));
 // base/now: { gaps: {known, fixed}, limits, registry }. testTitles: the unit-test titles a FIXED gap may name.
+// 12/15 中控裁：這 5 項（GAP-1～4、runtime R-1）併 J-D 收尾，可放寬到此日；其他規則與日期不放寬。
+export const JD_DEFERRED = Object.freeze({ until: '2027-01-31', ids: Object.freeze(['GAP-1', 'GAP-2', 'GAP-3', 'GAP-4', 'R-1']) });
+const deferredOk = (id, until) => JD_DEFERRED.ids.includes(id) && until <= JD_DEFERRED.until;
 export function comparePins(base, now, { testTitles = [] } = {}) {
   const out = [];
   const nowGap = new Map(now.gaps.known.map((g) => [g.id, g]));
   const nowFixed = new Map(now.gaps.fixed.map((g) => [g.id, g]));
   for (const g of base.gaps.known) {
     const n = nowGap.get(g.id);
-    if (n) { if (!n.until || (g.until && n.until > g.until)) out.push(`PIN_GAP_UNTIL_LATER ${g.id}: until ${n.until} is later than ${g.until}`); if (!String(n.owner ?? '').trim()) out.push(`PIN_GAP_OWNER ${g.id}: owner removed`); continue; }
+    if (n) { if (!n.until || (g.until && n.until > g.until && !deferredOk(g.id, n.until))) out.push(`PIN_GAP_UNTIL_LATER ${g.id}: until ${n.until} is later than ${g.until}`); if (!String(n.owner ?? '').trim()) out.push(`PIN_GAP_OWNER ${g.id}: owner removed`); continue; }
     const f = nowFixed.get(g.id);
     if (!f) out.push(`PIN_GAP_REMOVED ${g.id}: a known gap leaves only through FIXED_GAPS with the test that proves it`);
     else if (!f.test || !testTitles.includes(f.test)) out.push(`PIN_GAP_FIXED_UNPROVEN ${g.id}: FIXED_GAPS test "${f.test}" is not a unit test title`);
@@ -559,7 +562,7 @@ export function comparePins(base, now, { testTitles = [] } = {}) {
   for (const r of nr.runtime?.residual ?? []) {
     const b = bres.get(r.id);
     if (!b) out.push(`PIN_RESIDUAL_ADDED ${r.id}: a new violation is fixed, not listed`);
-    else if (r.until > b.until || JSON.stringify(r.match) !== JSON.stringify(b.match)) out.push(`PIN_RESIDUAL_WIDENED ${r.id}: until/match may only tighten`);
+    else if ((r.until > b.until && !deferredOk(r.id, r.until)) || JSON.stringify(r.match) !== JSON.stringify(b.match)) out.push(`PIN_RESIDUAL_WIDENED ${r.id}: until/match may only tighten`);
   }
   for (const e of nr.runtime?.leaveEvents ?? []) if (!(br.runtime?.leaveEvents ?? []).includes(e)) out.push(`PIN_LEAVE_EVENT_ADDED ${e}: the idle page fires every lifecycle event but these`);
   if ((nr.runtime?.idleSeconds ?? 0) < (br.runtime?.idleSeconds ?? 0)) out.push(`PIN_IDLE_SHORTER ${nr.runtime?.idleSeconds} < ${br.runtime?.idleSeconds}`);

@@ -33,7 +33,7 @@
    {"id":"state-sse-safety-net","exception":"safety-net","match":{"origin":"server-timer","file":"ops/ro-stack/state-sse.mjs"},"perSecond":0.2,"reason":"StateSseBroker.tick 的抓漏安全網：safetyNetMs 5 秒一輪、一輪 1 句 checkChanges、只在有推送中的觀看者時跑","by":"G8L-211"}
   ],
   "residual": [
-   {"id":"R-1","match":{"endpoint":"GET /api/state-stream","event":"visibilitychange"},"until":"2026-11-30","owner":"G8L-211 F013/F015","reason":"app.js restartStatePolling：分頁隱藏時 HIDDEN statePollMs=0 關 SSE，回前景再開一次（每次切頁籤重開 SSE）；鐵律 1 禁止，F013/F015 的 owner 已定案改為背景保持 SSE"}
+   {"id":"R-1","match":{"endpoint":"GET /api/state-stream","event":"visibilitychange"},"until":"2027-01-31","owner":"G8L-211 F013/F015","reason":"12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）。app.js restartStatePolling：分頁隱藏時 HIDDEN statePollMs=0 關 SSE，回前景再開一次（每次切頁籤重開 SSE）；鐵律 1 禁止，F013/F015 的 owner 已定案改為背景保持 SSE"}
   ]
  },
  "allow": [],
@@ -472,11 +472,11 @@
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"DELETE /api/account","flow":"F021"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/admin/characters","flow":"F125"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/admin/support-sessions","flow":"F126"},
-  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/auction","flow":"P-RETIRE","residual":"2026-11-30"},
+  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/auction","flow":"P-RETIRE","residual":"2027-01-31","reason":"12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/auction/mail/summary","flow":"F071"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/auction/snapshot","flow":"F075"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/card_synthesis","flow":"F086"},
-  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/combat-snapshot","flow":"F147","residual":"2026-11-30"},
+  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/combat-snapshot","flow":"F147","residual":"2027-01-31","reason":"12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/combat-stream","flow":"F026"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/config","flow":"F109"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/farm-map-availability","flow":"F104"},
