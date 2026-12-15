@@ -15,9 +15,26 @@ export function pickServiceFilm(wide = heimdallWideLayout(), previous = null, ra
   return {ending, layout: wide ? 'wide' : 'portrait', url: (wide ? MUSK_ASSETS.wideVideos : MUSK_ASSETS.videos)[ending].url};
 }
 export const deferHeimdallPreload = connection => Boolean(connection?.saveData || ['slow-2g','2g','3g'].includes(connection?.effectiveType));
+// The film closes with a flash that fades to black over its last 1.2 s (measured on all three endings: luma 221 at end-1.2, 42 at end-0.8, 0 at end-0.4).
+// When the server has already confirmed arrival, hurry() plays the rest of the film at HURRY_RATE (muted) up to that closing, then at normal speed again:
+// the guard (black screen + the arrival status line) stays and the closing itself is never skipped. Fast playback instead of a seek: a seek past the downloaded
+// part makes the browser fetch a new range, and the film stalled there for the whole 12 s playback bound on a cold cache (measured on the public site).
+export const SERVICE_FILM_CLOSE_S = 1.2, SERVICE_FILM_HURRY_RATE = 4;
 export function createServiceMedia(video, {timing = {login:2500, readiness:800, load:12000, playback:12000},
-  getAudio = () => ({muted:true, volume:0}), pickFilm = pickServiceFilm} = {}) {
-  let promise, playbackPromise, state = 'NOT_REQUESTED', loadTimer, loginTimer, stopPlayback, generation = 0, accepted = false, unlockPending = false, lastEnding = null;
+  getAudio = () => ({muted:true, volume:0}), pickFilm = pickServiceFilm, schedule = setTimeout, unschedule = clearTimeout} = {}) {
+  let promise, playbackPromise, state = 'NOT_REQUESTED', loadTimer, loginTimer, stopPlayback, generation = 0, accepted = false, unlockPending = false, lastEnding = null, hurried = false;
+  let slowTimer, savedMuted = null;
+  function normalSpeed() {
+    unschedule(slowTimer); slowTimer = undefined;
+    if (video.playbackRate !== 1) video.playbackRate = 1;
+    if (savedMuted !== null) { video.muted = savedMuted; savedMuted = null; }
+  }
+  function speedUp() {
+    const end = video.duration, target = end - SERVICE_FILM_CLOSE_S;
+    if (!hurried || !stopPlayback || slowTimer !== undefined || !Number.isFinite(end) || end <= SERVICE_FILM_CLOSE_S || !(video.currentTime < target)) return;
+    savedMuted = video.muted; video.muted = true; video.playbackRate = SERVICE_FILM_HURRY_RATE;
+    slowTimer = schedule(normalSpeed, Math.max(0, (target - video.currentTime) / SERVICE_FILM_HURRY_RATE * 1000));
+  }
   function preload() {
     clearTimeout(loginTimer);loginTimer=null;
     if (promise) return promise;
@@ -54,8 +71,8 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
         let settled = false, timer;
         const finish = result => {
           if (settled) return; settled = true; clearTimeout(timer);
-          video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
-          stopPlayback = null; video.pause(); video.hidden = true; resolve(result);
+          video.removeEventListener('ended', ended); video.removeEventListener('error', failed); normalSpeed();
+          stopPlayback = null; hurried = false; video.pause(); video.hidden = true; resolve(result);
         };
         const ended = () => {if(video.ended!==false)finish('ended');}, failed = () => finish('failed');
         stopPlayback = finish; video.addEventListener('ended', ended); video.addEventListener('error', failed);
@@ -67,10 +84,13 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
           try{Promise.resolve(video.play()).catch(failed);}catch{failed();}
         };
         try { Promise.resolve(video.play()).catch(mutedRetry); } catch { mutedRetry(); }
+        speedUp(); // hurry() asked before the film started: it applies from its first frame on
       });
   }
   return {
     preload, stop,
+    // Server arrival is confirmed: let the playing film run fast up to its closing (idempotent; a film that has not started yet gets it when it starts).
+    hurry() { hurried = true; speedUp(); },
     scheduleLogin(connection, stillVisible = () => true) {
       if(loginTimer || promise || deferHeimdallPreload(connection))return;
       loginTimer=setTimeout(()=>{loginTimer=null;if(stillVisible())void preload();},timing.login ?? 2500);
@@ -87,7 +107,7 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
     play() {
       if(playbackPromise)return playbackPromise;
       // After each finished transfer the next one loads a new random ending.
-      const current=playOnce().finally(()=>{if(playbackPromise===current){playbackPromise=null;accepted=false;
+      const current=playOnce().finally(()=>{if(playbackPromise===current){playbackPromise=null;accepted=false;hurried=false;
         if(state==='READY'){promise=null;state='NOT_REQUESTED';}}});
       playbackPromise=current;return current;
     },
