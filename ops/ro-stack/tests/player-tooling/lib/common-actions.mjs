@@ -89,6 +89,8 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
     a.file.endsWith('/app.js') && a.callbackSource?.includes("querySelectorAll('[data-tab],.panel')"));
   if (tabAction) for (const tab of ['inventory', 'equipment', 'quests', 'hunt']) {
     const bindings = stateScreenBindings();
+    // Showcase asset reads are exercised by test-showcase-manifest-demand.mjs.
+    if (tab === 'equipment') bindings.noops.push('preloadCharacterShowcase');
     const response = { ...stateAfter(), startedAt: Date.now(), running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0 };
     const interest = tab === 'hunt' ? 'COMBAT_PAGE' : tab === 'quests' ? 'QUEST_PAGE' : 'INVENTORY_PAGE';
     const exchanges = tab === 'hunt' ? [] : [

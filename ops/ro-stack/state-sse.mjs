@@ -55,7 +55,7 @@ export class StateSseBroker {
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
-    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web' };
+    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web', wakeReread: true };
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
     // characterId -> count of installed bodies (wake reads and ordinary loads); a read that straddles a newer install is dropped.
@@ -360,6 +360,7 @@ export class StateSseBroker {
       delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
       odinEyeMaintenance: settings?.odinEyeMaintenance === true,
+      wakeReread: settings?.wakeReread !== false,
     };
     // Existing streams stop too. No load or alternative transport is started.
     if (!this.settings.enabled) for (const viewer of [...this.viewers]) this.close(viewer);
@@ -508,6 +509,9 @@ export class StateSseBroker {
   // that have an unexpired expectWake hint; wake({characterId}) reaches that character's viewers. Both go through byCharacter.
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
+    // J-D3 S5 (F168/F169): with Native values the wake is only a hint; the Native delta already carries the values, like
+    // rAthena clif_* sending the changed field itself (no client re-read). Hints stay for a rollback to wakeReread=true.
+    if (!this.settings.wakeReread) return;
     const now = this.clock();
     // An identified wake (V2) touches that character only: no scan of the hints. A bare one visits the unexpired hints (expired
     // ones are dropped by the regular tick, not here).
@@ -553,6 +557,7 @@ export class StateSseBroker {
   async runWakeRead(characterId) {
     const state = this.wakeReads.get(characterId);
     if (!state || state.running) return;
+    if (!this.settings.wakeReread) { clearTimeout(state.timer); this.wakeReads.delete(characterId); this.wakeQueue.delete(characterId); return; }
     const readers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => this.wakeReadable(viewer));
     if (!readers.length) {
       this.wakeQueue.delete(characterId);
@@ -713,6 +718,7 @@ export class StateSseBroker {
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.stalledAt !== null || viewer.gone) return;
+    if (!this.settings.wakeReread) { viewer.dirty = false; this.pendingLoads.delete(viewer); return; } // J-D3 S5: drain reads nothing
     const wait = viewer.lastLoadAt + stateLoadInterval(this, viewer) - this.clock();
     if (!hasStateLoadSlot(this)) { this.pendingLoads.add(viewer); return; }
     if (wait > 0) {
