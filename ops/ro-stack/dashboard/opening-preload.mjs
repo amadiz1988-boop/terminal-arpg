@@ -68,7 +68,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (no query: the import and `new URL('ThreadEventHandler.js', import.meta.url)`), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // scripts/test-g211-first-visit.mjs compares these two numbers with the files, so a rebuilt bundle cannot leave them stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 2932957], ['odin-rbl-bundle/ThreadEventHandler.js', 415243]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3022406], ['odin-rbl-bundle/ThreadEventHandler.js', 415243]]);
 export const stageMedia = () => STAGE_FILES.map(([file, bytes]) => ({ url: `/${file}`, bytes }));
 // The page's own wiring of the list: the stage first (a), and the service films (seen only when a service opens) marked 'late': the logo does not wait for
 // them (createOpeningPreload fetches them once the page can be used, at an idle moment). The lobby's own film is not late: the page asks for it itself the moment
