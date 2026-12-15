@@ -7392,7 +7392,8 @@ async function ensureWorldMapTravelPresentation() {
     // R5: Native's arrival comes 0.03-0.2 s after the confirm (R82 frames): releasing here cut the film at once, so the 3.5 s hold never came and the eye
     // showed 地圖準備中 instead (the user's report). A film that waits for the eye's map plays on; its end completes the arrival (finish: ARRIVED).
     if (accepted) heimdallMedia?.arrived(); // the film's one skip (heimdall-media.mjs) may show once the destination is loaded
-    if (accepted && !travelFilmHeld) {
+    // 使用者 12/15 (global rule): an arrival never cuts a film that is on screen, held or not: it plays out (or the player skips it), and its end completes the arrival.
+    if (accepted && !travelFilmHeld && $('#worldMapTravelCinematic').classList.contains('hidden')) {
       clearWorldMapTravelBlockTimer();
       if (worldMapTravelPresentation.isTransitionActive()) releaseWorldMapTravelBlock();
     } else if (accepted) switchInterestBehindFilm(args[0]);
