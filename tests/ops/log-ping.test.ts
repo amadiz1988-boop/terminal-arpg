@@ -1,31 +1,29 @@
-// G8L-211 奧丁之眼全開時的延遲 ms（log-ping.js）。12/15 統推掃尾 V5：延遲由既有 SSE 心跳的伺服器時間戳算，不發請求、不排計時器。
-// 期望值出處：中控 12/15 裁定 V5（拿掉每 10 秒 GET /api/probe，改用既有 SSE 心跳／推送時間戳，不新增請求）；
-// 顏色分界與沒資料 -- ms 沿用工作單 g211-eye-hud（<100 綠、100～250 黃、>250 紅）；原廠 roBrowserLegacy 的 ping 走同一條遊戲連線（NetworkManager.js:639-644）。
+// G8L-211 奧丁之眼全開時的延遲 ms（log-ping.js）：RTT 計算、顏色分界、在途保護、離開全開後回來的舊回應不寫。
+// 期望值出處：工作單 g211-eye-hud（<100 綠、100～250 黃、>250 紅；沒資料 -- ms）；Legacy MapEngine.js:225（上一個沒回不再送）、
+// NetworkManager.js:644（10 秒）。
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
-type Handle = { paint: () => void; destroy: () => void };
 type Ping = {
-  delay: (a: number, b: number) => number | null; level: (ms: number | null) => string; label: (ms: number | null) => string;
-  heartbeat: (ts: unknown, o?: { wall?: number; now?: number }) => number | null; mount: (o: object) => Handle | null; FRESH_MS: number;
+  rtt: (a: number, b: number) => number | null; level: (ms: number | null) => string; label: (ms: number | null) => string; INTERVAL_MS: number;
+  mount: (o: object) => { sync: () => void; destroy: () => void } | null;
 };
-const SRC = readFileSync(new URL('../../ops/ro-stack/dashboard/log-ping.js', import.meta.url), 'utf8');
-const load = (src = SRC): Ping => {
-  const ctx = vm.createContext({ Date: { now: () => 0 }, performance: { now: () => 0 } });
-  vm.runInContext(src, ctx);
+const load = (): Ping => {
+  const ctx = vm.createContext({});
+  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/log-ping.js', import.meta.url), 'utf8'), ctx);
   return ctx.roLogPing as Ping;
 };
 
-describe('延遲與顯示', () => {
+describe('RTT 與顯示', () => {
   const ping = load();
-  it('延遲＝收到時間 − 伺服器送出時間，四捨五入；負值（時鐘不準）或非數字＝沒資料', () => {
-    expect(ping.delay(1000, 1042.4)).toBe(42);
-    expect(ping.delay(1000, 1042.6)).toBe(43);
-    expect(ping.delay(1000, 1000)).toBe(0);
-    expect(ping.delay(1000, 999)).toBeNull();
-    expect(ping.delay(Number.NaN, 5)).toBeNull();
-    expect(ping.delay(0, Number.POSITIVE_INFINITY)).toBeNull();
+  it('RTT＝收到時間 − 送出時間，四捨五入；負值或非數字＝沒資料', () => {
+    expect(ping.rtt(1000, 1042.4)).toBe(42);
+    expect(ping.rtt(1000, 1042.6)).toBe(43);
+    expect(ping.rtt(1000, 1000)).toBe(0);
+    expect(ping.rtt(1000, 999)).toBeNull();
+    expect(ping.rtt(Number.NaN, 5)).toBeNull();
+    expect(ping.rtt(0, Number.POSITIVE_INFINITY)).toBeNull();
   });
   it('顏色分界：<100 綠、100～250 黃、>250 紅；沒資料 none', () => {
     expect([0, 99, 100, 250, 251, 5000].map(ping.level)).toEqual(['good', 'good', 'warn', 'warn', 'bad', 'bad']);
@@ -35,113 +33,165 @@ describe('延遲與顯示', () => {
     expect(ping.label(87)).toBe('87 ms');
     expect(ping.label(null)).toBe('-- ms');
   });
+  it('週期照 Legacy 10 秒', () => expect(ping.INTERVAL_MS).toBe(10000));
 });
 
-describe('心跳驅動：全開才顯示，0 請求、0 計時器', () => {
-  function harness() {
-    const api = load();
+describe('全開才量、同時一個在途', () => {
+  function harness(hidden = false) {
     const classes = new Set<string>();
     const el = { textContent: '', dataset: {} as Record<string, string> };
     const win = { classList: { contains: (c: string) => classes.has(c) } };
-    let observer: (() => void) | null = null, clock = 0;
-    const touched: string[] = [];
-    // 任何請求或計時器入口被碰就記下來（行為證據：這支檔不該碰）。
-    const trap = (name: string) => () => { touched.push(name); return 1; };
-    const handle = api.mount({
-      document: { hidden: false }, element: el, window: win, now: () => clock,
+    let observer: (() => void) | null = null, clock = 0, timer: (() => void) | null = null;
+    const pending: Array<(r: { ok: boolean }) => void> = [];
+    const fetches: string[] = [];
+    const api = load().mount({
+      document: { hidden }, element: el, window: win, now: () => clock,
       MutationObserver: class { constructor(cb: () => void) { observer = cb; } observe() {} disconnect() {} },
-      fetch: trap('fetch'), setInterval: trap('setInterval'), setTimeout: trap('setTimeout'), PerformanceObserver: trap('PerformanceObserver'),
+      fetch: (url: string) => { fetches.push(url); return new Promise(r => pending.push(r)); },
+      setInterval: (fn: () => void) => { timer = fn; return 1; }, clearInterval: () => { timer = null; },
     });
     const set = (full: boolean) => { if (full) classes.add('odin-eye-full'); else classes.delete('odin-eye-full'); observer?.(); };
-    return { api, handle, el, set, touched, advance: (ms: number) => { clock += ms; },
-      beat: (serverAt: number, wallAt: number) => api.heartbeat(serverAt, { wall: wallAt, now: clock }) };
+    const flush = () => new Promise(r => setTimeout(r, 0));
+    return { api, el, set, fetches, pending, tick: () => timer?.(), hasTimer: () => timer !== null, advance: (ms: number) => { clock += ms; }, flush };
   }
-  it('全開時一拍心跳就寫 ms 與顏色', () => {
+  it('全開：立刻送一次 GET /api/probe，回來寫 ms 與顏色', async () => {
     const h = harness();
     expect(h.el.textContent).toBe('-- ms');
     h.set(true);
-    h.beat(10000, 10180);
+    expect(h.fetches).toEqual(['/api/probe']);
+    h.advance(180); h.pending.shift()!({ ok: true }); await h.flush();
     expect(h.el).toMatchObject({ textContent: '180 ms', dataset: { level: 'warn' } });
-    h.beat(20000, 20030);
-    expect(h.el).toMatchObject({ textContent: '30 ms', dataset: { level: 'good' } });
   });
-  it('沒全開（半開、關眼）心跳不寫畫面；進全開時帶入 30 秒內最近一拍', () => {
+  it('上一個沒回不再送；回了才送下一個', async () => {
     const h = harness();
-    h.beat(10000, 10040);
+    h.set(true); h.tick(); h.tick();
+    expect(h.fetches.length).toBe(1);
+    h.pending.shift()!({ ok: true }); await h.flush();
+    h.tick();
+    expect(h.fetches.length).toBe(2);
+  });
+  it('離開全開：停計時、回 -- ms；之後才回來的舊回應不寫', async () => {
+    const h = harness();
+    h.set(true); h.set(false);
+    expect(h.hasTimer()).toBe(false);
     expect(h.el.textContent).toBe('-- ms');
-    h.advance(5000); h.set(true);
-    expect(h.el).toMatchObject({ textContent: '40 ms', dataset: { level: 'good' } });
-  });
-  it('超過 30 秒沒新心跳的舊值不顯示', () => {
-    const h = harness();
-    h.beat(10000, 10040);
-    h.advance(h.api.FRESH_MS + 1); h.set(true);
+    h.advance(30); h.pending.shift()!({ ok: true }); await h.flush();
     expect(h.el.textContent).toBe('-- ms');
   });
-  it('離開全開：回 -- ms（下次全開不帶舊的顯示）', () => {
+  it('已顯示數字時離開全開：回 -- ms（下次全開不帶舊值）', async () => {
     const h = harness();
-    h.set(true); h.beat(1000, 1040);
+    h.set(true); h.advance(40); h.pending.shift()!({ ok: true }); await h.flush();
     expect(h.el.textContent).toBe('40 ms');
     h.set(false);
     expect(h.el).toMatchObject({ textContent: '-- ms', dataset: { level: 'none' } });
   });
-  it('時鐘差讓心跳算出負值或心跳沒帶時間戳：-- ms，不猜', () => {
+  it('失敗回應顯示 -- ms；背景頁不送', async () => {
     const h = harness();
-    h.set(true);
-    h.beat(5000, 4900);
-    expect(h.el.textContent).toBe('-- ms');
-    for (const bad of [undefined, null, '12', Number.NaN]) { h.api.heartbeat(bad, { wall: 99, now: 0 }); expect(h.el.textContent).toBe('-- ms'); }
+    h.set(true); h.pending.shift()!({ ok: false }); await h.flush();
+    expect(h.el).toMatchObject({ textContent: '-- ms', dataset: { level: 'none' } });
+    const hidden = harness(true);
+    hidden.set(true); hidden.tick();
+    expect(hidden.fetches.length).toBe(0);
   });
-  it('整個過程沒有 fetch、setInterval、setTimeout、PerformanceObserver（V5：不新增請求）', () => {
-    const h = harness();
-    h.set(true); h.beat(1000, 1050); h.set(false); h.set(true); h.beat(2000, 2060); h.handle?.destroy();
-    expect(h.touched).toEqual([]);
-    expect(/\bfetch\b|setInterval|setTimeout|api\/probe|PerformanceObserver/.test(SRC.replace(/\/\/.*$/gm, ''))).toBe(false);
+});
+
+// 12/06 iPhone 實測 300～400 ms：顯示改成真正的網路往返（Resource Timing requestStart→responseStart），主執行緒忙的時間不算進去（記在 data-wall）。
+// 期望值出處：工作單 g211-fs-ios E（PerformanceResourceTiming 量真正網路時間）；W3C Resource Timing（requestStart、responseStart、duration）。
+describe('網路往返＝Resource Timing，不含主執行緒', () => {
+  const SRC = readFileSync(new URL('../../ops/ro-stack/dashboard/log-ping.js', import.meta.url), 'utf8');
+  const loadSrc = (src: string): Ping & { net: (e: object | null) => number | null } => {
+    const ctx = vm.createContext({ URL });
+    vm.runInContext(src, ctx);
+    return ctx.roLogPing as Ping & { net: (e: object | null) => number | null };
+  };
+  const PROBE = 'https://game.example/api/probe';
+  // 頁面：fetch 回來前牆鐘已過 wall ms（手機忙）；瀏覽器那一筆 timing 由 deliver 送給 PerformanceObserver。
+  function timedHarness(src = SRC, { types = ['resource'] as string[] } = {}) {
+    const el = { textContent: '', dataset: {} as Record<string, string> };
+    const classes = new Set<string>(), win = { classList: { contains: (c: string) => classes.has(c) } };
+    let observer: (() => void) | null = null, clock = 0;
+    const timers: Array<() => void> = [], observers: Array<{ cb: (l: object) => void; live: boolean }> = [];
+    const pending: Array<(r: object) => void> = [];
+    class Timing {
+      static supportedEntryTypes = types;
+      o: { cb: (l: object) => void; live: boolean };
+      constructor(cb: (l: object) => void) { this.o = { cb, live: false }; observers.push(this.o); }
+      observe() { this.o.live = true; }
+      disconnect() { this.o.live = false; }
+    }
+    const api = loadSrc(src).mount({
+      document: { hidden: false, baseURI: 'https://game.example/play' }, element: el, window: win, now: () => clock,
+      MutationObserver: class { constructor(cb: () => void) { observer = cb; } observe() {} disconnect() {} },
+      PerformanceObserver: Timing, fetch: () => new Promise(r => pending.push(r)),
+      setInterval: () => 1, clearInterval: () => {}, setTimeout: (fn: () => void) => { timers.push(fn); return 1; },
+    });
+    const deliver = (...entries: object[]) => { for (const o of observers.filter(x => x.live)) o.cb({ getEntries: () => entries, getEntriesByName: (n: string) => entries.filter(e => (e as { name: string }).name === n) }); };
+    const open = () => { classes.add('odin-eye-full'); observer?.(); };
+    const answer = (wall: number, ok = true) => { clock += wall; pending.shift()!({ ok, arrayBuffer: () => Promise.resolve(new ArrayBuffer(2)) }); };
+    const flush = () => new Promise(r => setTimeout(r, 0));
+    return { api, el, open, answer, deliver, flush, timers, observers };
+  }
+  const entry = (requestStart: number, responseStart: number, duration = 999, name = PROBE) => ({ name, requestStart, responseStart, duration });
+
+  it('net：requestStart→responseStart；requestStart 隱藏（0）或倒序用 duration', () => {
+    const { net } = loadSrc(SRC);
+    expect(net(entry(100, 138.4))).toBe(38);
+    expect(net(entry(0, 0, 61.6))).toBe(62);
+    expect(net(entry(100, 0, 75))).toBe(75);
+    expect(net(null)).toBeNull();
   });
-  it('destroy 後心跳不再寫畫面', () => {
-    const h = harness();
-    h.set(true); h.handle?.destroy();
-    h.beat(1000, 1090);
+  it('手機忙 380 ms、網路 42 ms：顯示 42 ms 綠，data-wall 記 380', async () => {
+    const h = timedHarness();
+    h.open(); h.answer(380); h.deliver(entry(1000, 1042)); await h.flush(); await h.flush();
+    expect(h.el).toMatchObject({ textContent: '42 ms', dataset: { level: 'good', wall: '380' } });
+  });
+  it('只認 /api/probe 那一筆（同批的別的資源不算）', async () => {
+    const h = timedHarness();
+    h.open(); h.answer(300);
+    h.deliver(entry(1000, 1290, 999, 'https://game.example/app.js')); h.deliver(entry(1000, 1020)); await h.flush(); await h.flush();
+    expect(h.el.textContent).toBe('20 ms');
+  });
+  it('瀏覽器不支援 resource 類別：退回舊算法（牆鐘）', async () => {
+    const h = timedHarness(SRC, { types: [] });
+    h.open(); h.answer(120); await h.flush();
+    expect(h.el.textContent).toBe('120 ms');
+  });
+  it('timing 一直沒來：3 秒後退回牆鐘，不卡住下一次', async () => {
+    const h = timedHarness();
+    h.open(); h.answer(150); await h.flush(); await h.flush();
     expect(h.el.textContent).toBe('-- ms');
+    for (const fn of h.timers) fn();
+    await h.flush(); await h.flush();
+    expect(h.el.textContent).toBe('150 ms');
+    expect(h.observers.every(o => !o.live)).toBe(true);
+  });
+  it('失敗回應：-- ms，不等 timing', async () => {
+    const h = timedHarness();
+    h.open(); h.answer(50, false); await h.flush();
+    expect(h.el).toMatchObject({ textContent: '-- ms', dataset: { level: 'none' } });
   });
 
   // 變異：每個判斷點一個，必須讓上面某一條變紅。
-  const MUTANTS: Array<[string, string, string]> = [
-    ['負值也顯示', 'Number.isFinite(ms) && ms >= 0 ? Math.round(ms) : null', 'Number.isFinite(ms) ? Math.round(ms) : null'],
-    ['不四捨五入', 'Math.round(ms) : null', 'ms : null'],
-    ['非數字時間戳也算', 'Number.isFinite(timestamp) ? delay(timestamp, options.wall ?? wall()) : null', 'delay(timestamp, options.wall ?? wall())'],
-    ['沒全開也顯示', 'if (!isFull()) return show(null);', ''],
-    ['舊值永不過期', 'latest && now() - latest.at <= FRESH_MS ? latest.ms : null', 'latest ? latest.ms : null'],
-    ['心跳不重畫', 'mounted?.paint();', ''],
-    ['destroy 不解除', 'if (mounted === handle) mounted = null;', ''],
-    ['顏色分界 100', 'ms < 100 ?', 'ms < 101 ?'],
+  const MUTANTS: Array<[string, string, string, string]> = [
+    ['顯示牆鐘', 'ms = net(await watch.entry) ?? wall;', 'ms = wall;', '手機忙 380 ms'],
+    ['net 只用 duration', 'entry.requestStart > 0 && entry.responseStart >= entry.requestStart ?', 'false ?', 'net：'],
+    ['net 不看 requestStart', 'entry.requestStart > 0 && entry.responseStart', 'entry.responseStart', 'net：'],
+    ['net 不看倒序', ' && entry.responseStart >= entry.requestStart ?', ' ?', 'net：'],
+    ['不查支援類別', "typeof Timing === 'function' && (Timing.supportedEntryTypes ?? []).includes('resource')", "typeof Timing === 'function'", '瀏覽器不支援'],
+    ['不篩名稱', 'list.getEntriesByName(probeUrl).at(-1)', 'list.getEntries().at(0)', '只認 /api/probe'],
+    ['沒有 3 秒退路', 'later?.(() => resolve(null), 3000);', '', 'timing 一直沒來'],
+    ['不記 data-wall', 'if (wall !== null) el.dataset.wall = String(wall);', '', '手機忙 380 ms'],
+    ['不收 observer', 'finally { watch.stop(); inFlight = false; }', 'finally { inFlight = false; }', 'timing 一直沒來'],
   ];
-  const run = async (src: string) => {
-    const ping = load(src);
-    expect([ping.delay(1000, 1042.6), ping.delay(1000, 999), ping.delay(0, Number.POSITIVE_INFINITY)]).toEqual([43, null, null]);
-    expect(ping.level(100)).toBe('warn');
-    const h = (() => {
-      const classes = new Set<string>(); const el = { textContent: '', dataset: {} as Record<string, string> };
-      let obs: (() => void) | null = null, clock = 0;
-      const handle = ping.mount({ document: {}, element: el, window: { classList: { contains: (c: string) => classes.has(c) } }, now: () => clock,
-        MutationObserver: class { constructor(cb: () => void) { obs = cb; } observe() {} disconnect() {} } });
-      return { el, handle, full: (on: boolean) => { if (on) classes.add('odin-eye-full'); else classes.delete('odin-eye-full'); obs?.(); }, tick: (ms: number) => { clock += ms; } };
-    })();
-    ping.heartbeat(10000, 10040, { now: 0 } as never);
-    ping.heartbeat(10000, { wall: 10040, now: 0 } as never);
-    expect(h.el.textContent).toBe('-- ms'); // 沒全開
-    h.full(true); expect(h.el.textContent).toBe('40 ms');
-    ping.heartbeat(Number.NaN, { wall: 1, now: 0 }); expect(h.el.textContent).toBe('-- ms');
-    ping.heartbeat(10000, { wall: 10040, now: 0 });
-    for (const bad of [null, '12', undefined]) { ping.heartbeat(bad, { wall: 10040, now: 0 }); expect(h.el.textContent, String(bad)).toBe('-- ms'); }
-    ping.heartbeat(10000, { wall: 10040, now: 0 }); expect(h.el.textContent).toBe('40 ms');
-    h.tick(ping.FRESH_MS + 1); h.full(false); h.full(true); expect(h.el.textContent).toBe('-- ms');
-    ping.heartbeat(10000, { wall: 10040, now: 0 }); h.handle!.destroy(); h.el.textContent = 'untouched';
-    ping.heartbeat(5000, { wall: 5090, now: 0 }); expect(h.el.textContent).toBe('untouched');
+  const CASES: Record<string, (src: string) => Promise<void>> = {
+    '手機忙 380 ms': async src => { const h = timedHarness(src); h.open(); h.answer(380); h.deliver(entry(1000, 1042)); await h.flush(); await h.flush(); expect(h.el).toMatchObject({ textContent: '42 ms', dataset: { wall: '380' } }); },
+    'net：': async src => { const { net } = loadSrc(src); expect([net(entry(100, 138.4)), net(entry(0, 0, 61.6)), net(entry(100, 0, 75))]).toEqual([38, 62, 75]); },
+    '瀏覽器不支援': async src => { const h = timedHarness(src, { types: [] }); h.open(); h.answer(120); await h.flush(); expect(h.el.textContent).toBe('120 ms'); },
+    '只認 /api/probe': async src => { const h = timedHarness(src); h.open(); h.answer(300); h.deliver(entry(1000, 1290, 999, 'https://game.example/app.js'), entry(1000, 1020)); await h.flush(); await h.flush(); expect(h.el.textContent).toBe('20 ms'); },
+    'timing 一直沒來': async src => { const h = timedHarness(src); h.open(); h.answer(150); await h.flush(); await h.flush(); for (const fn of h.timers) fn(); await h.flush(); await h.flush(); expect(h.el.textContent).toBe('150 ms'); expect(h.observers.every(o => !o.live)).toBe(true); },
   };
-  it('基準（未變異）通過', async () => { await run(SRC); });
-  for (const [name, from, to] of MUTANTS) it(`變異被殺：${name}`, async () => {
+  for (const [name, from, to, key] of MUTANTS) it(`變異被殺：${name}`, async () => {
     expect(SRC.includes(from), `錨點不在：${from}`).toBe(true);
-    await expect(run(SRC.replace(from, to))).rejects.toThrow();
+    await expect(CASES[key](SRC.replace(from, to))).rejects.toThrow();
   });
 });

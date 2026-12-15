@@ -5544,7 +5544,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
       globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1); // 12/15: the server-wide 奧丁之眼維護 switch rides the heartbeat
-      globalThis.roLogPing?.heartbeat(data.timestamp); // 12/15 V5: the eye's latency is this heartbeat's age, no request of its own (log-ping.js)
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
       }
