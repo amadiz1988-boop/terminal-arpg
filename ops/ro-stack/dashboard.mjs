@@ -197,7 +197,7 @@ import {
   createControllerStatus,
   createLiveStatusView,
   createUnavailableControllerStatus,
-  resolveFarmTarget,
+  resolveFarmIntent,
   stoppableAgentModes,
 } from './persistent-agent/web-canary.mjs';
 import {
@@ -660,13 +660,14 @@ async function playerWorldMapAvailability(account) {
     return { maps: [], towns: [], worldMap: playerWorldMapProjection.worldMap,
       destinationList: playerWorldMapProjection.destinationList,
       player: null, cooldownSeconds: 60 };
+  // G8L-211 單一真相：等級、Zeny、儲存據點只讀 Native 推送（f.lv／f.zeny／authoritativeSavePoint），沒有就未知／未設定，不回退 DB。
+  // PK-N6：冷卻到期也讀推送（f.tpAt）；只有還沒推這欄的舊 Native 才走原本那一句 char_reg_num（每次開窗一次，不輪詢）。
+  const pushed = pushReadModel.snapshot(account);
+  const pushedAvailableAt = Number.isSafeInteger(pushed?.teleportAvailableAt) ? pushed.teleportAvailableAt : null;
   const [cooldown, live] = await Promise.all([
-    sql(`SELECT COALESCE(r.value,0) FROM \`char\` c LEFT JOIN char_reg_num r ON r.char_id=c.char_id AND r.\`key\`='world_teleport_available_at' AND r.\`index\`=0 WHERE c.char_id=${charId} AND c.account_id=${Number(account.accountId)} LIMIT 1;`),
+    pushedAvailableAt ?? sql(`SELECT COALESCE(r.value,0) FROM \`char\` c LEFT JOIN char_reg_num r ON r.char_id=c.char_id AND r.\`key\`='world_teleport_available_at' AND r.\`index\`=0 WHERE c.char_id=${charId} AND c.account_id=${Number(account.accountId)} LIMIT 1;`),
     readPersistentAgentLiveStatusView(charId),
   ]);
-  // G8L-211 單一真相：等級、Zeny、儲存據點只讀 Native 推送（f.lv／f.zeny／authoritativeSavePoint），沒有就未知／未設定，不回退 DB。
-  // 缺口：冷卻（world_teleport_available_at）Native 沒推，上面的 SQL 只讀這一欄的 char_reg_num。
-  const pushed = pushReadModel.snapshot(account);
   const nativeInt = value => Number.isSafeInteger(value) ? value : null;
   const baseLevel = nativeInt(pushed?.baseLevel), zeny = nativeInt(pushed?.zeny);
   const { map: savedMap, x: savedX, y: savedY } = pushReadModel.savePoint(charId) ?? {};
@@ -1739,7 +1740,7 @@ async function readCharacterControllerStatus(
     if (includeFarmTarget && rollout.allowed) {
       const persistedTarget = await readGrindTarget(account);
       const policyTarget = await ensureDefaultGrindTarget(account, persistedTarget);
-      farmTarget = resolveFarmTarget({
+      farmTarget = resolveFarmIntent({
         stateRow,
         grindTarget: policyTarget,
         allowFarmTargetFallback,

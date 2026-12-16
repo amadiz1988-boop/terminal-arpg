@@ -4,7 +4,7 @@
 import './dashboard/skill-family.js';
 import './dashboard/state-delta.js';
 import { noteWorldRead } from './command-request-intent.mjs';
-const {nativeSlot, nativeLook, supplyOverlay, levelMaxedFromNext, project, skillModel} = globalThis.StateDelta;
+const {nativeSlot, nativeLook, farmTargetDisplay, supplyOverlay, levelMaxedFromNext, project, skillModel} = globalThis.StateDelta;
 
 // classify(itemId) -> the item facts (inventoryItemFacts: category, name, aegisName, slotCount, equipLocations, equipTarget) a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, classify = () => undefined}) {
@@ -48,7 +48,7 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
       domainRevisions: {...state?.domainRevisions, live: f.rev ?? live.seq}};
     for (const [key, value] of Object.entries({jobId: state?.character?.classId, baseLevel: state?.character?.baseLevel,
       jobLevel: state?.character?.jobLevel, baseExp: state?.character?.baseExp, jobExp: state?.character?.jobExp,
-      map: f.map, playerX: f.x, playerY: f.y, zeny: f.zeny, runtimePhase: f.phase,
+      map: f.map, playerX: f.x, playerY: f.y, zeny: f.zeny, runtimePhase: f.phase, teleportAvailableAt: f.tpAt, // PK-N6
       // P-ASYNC-1 fix1: Native's supply owner flag; the merged mirror holds the last one, a full replaces it.
       supplyFlowOwns: typeof f.supplyOwns === 'boolean' ? f.supplyOwns : null,
       supplyItemId: f.supply?.item, supplyItemAmount: f.supply?.amount})) if (value !== undefined) result[key] = value;
@@ -64,7 +64,8 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
     if (f.skp !== undefined && f.skp !== null) result.skillPoint = f.skp;
     const look = nativeLook(f.look) ?? extra(id)?.look;
     if (look) result.look = look;
-    if (typeof f.grind?.map === 'string' && f.grind.map) result.grindMap = f.grind.map; // Native's farm target (the screen's 目標)
+    const shownTarget = farmTargetDisplay(f); // Native's farm target (the screen's 目標)
+    if (shownTarget) result.grindMap = shownTarget;
     Object.assign(result, project({farm: f.farm}, id).derived);
     Object.assign(result, levelMaxedFromNext(f.nxt)); // I-22: the same Native sentinels, no SQL query
     for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])

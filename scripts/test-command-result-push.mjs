@@ -282,6 +282,20 @@ test('大小上限：收據超過 3584 bytes 時推送帶 receipt:null、rt:1；
   } finally { h.close(); }
 });
 
+// PK-W4: replaces the old "0 viewers → 0 reads" wake case (reads are gone); 沒人看＝0 負擔 still holds for the Web's own results.
+test('成本：沒有人看的角色，Web 自己的終態不打包、不推送，但照樣離開名單', async () => {
+  need();
+  const h = rig();
+  try {
+    h.push.register(7, ID(11), 'web_mail_read');
+    h.push.publishSettled({commandId: ID(11), charId: 7, action: 'web_mail_read', status: 'CONFIRMED', reasonCode: null,
+      expectedRevision: 1, resultingRevision: 2, confirmedAt: 5}, '');
+    assert.equal(h.push.metrics.frames, 0, '0 viewers → 0 frames');
+    assert.equal(h.push.has(7, ID(11)), false, 'the terminal still ends the entry');
+    assert.equal(h.db.calls.length, 0);
+  } finally { h.close(); }
+});
+
 test('成本：時鐘前進 10 分鐘 0 讀取（沒有計時器）；TTL 150 秒到期安靜移除', async () => {
   need();
   const h = rig();
