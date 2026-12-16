@@ -5602,7 +5602,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.full(data);
-      if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); reportHuntDiary(); }
+      if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); if (typeof reportHuntDiary === 'function') reportHuntDiary(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
