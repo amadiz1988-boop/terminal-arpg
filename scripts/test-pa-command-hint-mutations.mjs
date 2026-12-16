@@ -7,10 +7,44 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const mutants = [
-  ['CMD enters OWNER pending', 'pa-notify-relay.mjs',
-    'if (this.blocked) { this.metrics.hintsDropped += 1; return false; }', ''],
-  ['affected reversed', 'dashboard.mjs', "if (affected === '1') {", "if (affected === '0') {"],
-  ['cid omitted', 'dashboard.mjs', 'notifyPersistentAgentCommand(charId);', 'notifyPersistentAgentCommand();'],
+  // G8L-211 PK-N1 (D31-WEB.md): the old 'CMD enters OWNER pending' / 'affected reversed' mutants guarded the drop-on-blocked
+  // and fresh-row-only rules this package reverses; these guard the new rules.
+  ['blocked CMD dropped again', 'pa-notify-relay.mjs',
+    "    if (this.connected && this.socket) return this.send(line);",
+    "    if (this.connected && this.socket) { if (this.blocked) { this.metrics.hintsDropped += 1; return false; } return this.send(line); }"],
+  ['no-viewer hint not held (back to: Native polls)', 'pa-notify-relay.mjs',
+    "    if (this.stopped) return false; // Native's startup sweep reads the row", '    return false;'],
+  ['hint-only connection never sends the held lines', 'pa-notify-relay.mjs',
+    '    for (const line of this.hintLines.values()) this.send(line);\n', ''],
+  ['last viewer leaving loses a backpressured CMD', 'pa-notify-relay.mjs',
+    "      if (verb === 'CMD' && (this.hintLines.has", "      if (false && (this.hintLines.has"],
+  ['overflow drops rows without a fresh accept', 'pa-notify-relay.mjs',
+    '      this.destroySocket(); this.open();', '      this.hintOverflow = false;'],
+  ['CMD shares the OWNER pending key', 'pa-notify-relay.mjs',
+    "(verb === 'SNAP' || verb === 'CMD' ? verb + ':' : 'OWNER:')", "(verb === 'SNAP' ? 'SNAP:' : 'OWNER:')"],
+  ['commandId not validated', 'pa-notify-relay.mjs',
+    "typeof commandId === 'string' && HUB_TOKEN.test(commandId) ?", 'commandId ?'],
+  ['CMD sent before the INSERT settled', 'dashboard.mjs',
+    '  let writeResult;\n  try { writeResult',
+    '  let writeResult;\n  notifyPersistentAgentCommand(charId, commandId);\n  try { writeResult'],
+  ['resend (affected 0) not hinted', 'dashboard.mjs',
+    "  if (affected !== '1') notifyPersistentAgentCommand(charId, commandId);\n  if (!command)", '  if (!command)'],
+  ['failed admission read not hinted', 'dashboard.mjs',
+    "    if (affected !== '1') notifyPersistentAgentCommand(charId, commandId); // G8L-211 PK-N1: a stored copy may be QUEUED", ''],
+  ['409 resend hinted', 'dashboard.mjs',
+    '    if (error?.statusCode === 409) {\n      if (!wasWatching)',
+    '    notifyPersistentAgentCommand(charId, commandId);\n    if (error?.statusCode === 409) {\n      if (!wasWatching)'],
+  ['maybe-stored failure not hinted', 'dashboard.mjs',
+    '    notifyPersistentAgentCommand(charId, commandId); // G8L-211 PK-N1: the INSERT settled', '    // G8L-211 PK-N1: the INSERT settled'],
+  ['queue-full failure hinted', 'dashboard.mjs',
+    '    if (databaseQueueFull(error)) throw error;\n    notifyPersistentAgentCommand(charId, commandId);',
+    '    notifyPersistentAgentCommand(charId, commandId);\n    if (databaseQueueFull(error)) throw error;'],
+  ['cid omitted', 'dashboard.mjs',
+    "expectWake(charId, commandId);\n    notifyPersistentAgentCommand(charId, commandId);",
+    "expectWake(charId, commandId);\n    notifyPersistentAgentCommand(undefined, commandId);"],
+  ['commandId omitted', 'dashboard.mjs',
+    "expectWake(charId, commandId);\n    notifyPersistentAgentCommand(charId, commandId);",
+    "expectWake(charId, commandId);\n    notifyPersistentAgentCommand(charId);"],
 ];
 const hook = (file, from, to) => `import fs from 'node:fs';
 import {registerHooks,syncBuiltinESMExports} from 'node:module';

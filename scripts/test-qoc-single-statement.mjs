@@ -186,7 +186,7 @@ test('Q3 a resend (ROW_COUNT 0) pays the one W2 admission read and gets the stor
   assert.equal(h.db.rows.size, 1);
   assert.equal(again.status, 'CONFIRMED');
   assert.equal(again.expectedRevision, 3);
-  assert.equal(h.spies.wakes, 1, 'a resend does not wake Native again');
+  assert.equal(h.spies.wakes, 2, 'PK-N1: a resend hints Native once more (its row may still be QUEUED); it stores nothing');
 });
 
 test('Q4 the same id with another body is 409 idempotency_conflict and changes nothing', async () => {
@@ -254,7 +254,7 @@ test('Q8 a ROW_COUNT that is neither 0 nor 1 never yields a memory view: the W2 
   const id = randomUUID();
   await assert.rejects(failing.accept(account, equipBody({ commandId: id, expectedRevision: 5 }), equipPayload), /write failed/);
   assert.equal(failing.push.has(7, id), false, 'a failed INSERT unregisters its observation');
-  assert.equal(failing.spies.wakes, 0);
+  assert.equal(failing.spies.wakes, 1, 'PK-N1: a failed INSERT may have committed, so Native is told to read');
 });
 
 test('Q9 the relay generation is checked again right before the INSERT: a new epoch is a refused 503 and no write', async () => {

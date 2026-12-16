@@ -11,7 +11,7 @@
 - 同一個 deploy id 只能用一次（`BACKUP_DIR_ALREADY_EXISTS`）；備份不會被刪。
 
 ## 檢查（verify.ps1，唯讀；exit 0＝全 PASS）
-UDP 39110 已綁定 · TCP 3307／5122／6122／6901／8788 在聽（含 owner） · `GET /api/health`＝200 且 `ok:true` · `persistent_agent_state` 的 `runtime_state='ACTIVE'` 筆數＝`-ExpectedActive`（預設 41；單一 SELECT，密碼只在子程序的 `MYSQL_PWD`，不印） · 與 `-BaselineFile` 的 map log item_db 總數相同。
+TCP 3307／5122／6122／6901／8788／39112（Native notify hub）在聽（含 owner） · `GET /api/health`＝200 且 `ok:true` · `persistent_agent_state` 的 `runtime_state='ACTIVE'` 筆數＝`-ExpectedActive`（預設 41；單一 SELECT，密碼只在子程序的 `MYSQL_PWD`，不印） · 與 `-BaselineFile` 的 map log item_db 總數相同。
 
 ## 執行版本紀錄（record-version.ps1，唯讀）
 login／char／map 的 PROD 路徑程序：PID、啟動時間、session、exe SHA256、內嵌 SVNVERSION、開機印出的 revision、啟動後 exe 有無被換；Dashboard：listener PID、命令列、後端檔 hash 與「啟動後是否被改」、實際送出的 bundle hash。部署會寫 `version-before.json`／`version-after.json`。

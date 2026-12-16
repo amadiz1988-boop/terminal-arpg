@@ -820,6 +820,7 @@
     "scripts/test-odin-seam-gap.mjs",
     "scripts/test-pa-command-hint.mjs",
     "scripts/test-pa-command-wakeup.mjs",
+    "scripts/test-pa-hub-notify.mjs",
     "scripts/test-pa-notify-relay-reject.mjs",
     "scripts/test-pa-notify-relay.mjs",
     "scripts/test-pa-notify-takeover.mjs",
