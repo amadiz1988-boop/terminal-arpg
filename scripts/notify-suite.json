@@ -642,6 +642,7 @@
     "scripts/test-character-backup-mutations.mjs",
     "scripts/test-character-backup.mjs",
     "scripts/test-check-flow-registry.mjs",
+    "scripts/test-check-no-state-polling-ext.mjs",
     "scripts/test-check-no-state-polling.mjs",
     "scripts/test-check-private-assets-shared.mjs",
     "scripts/test-ci-isolation-mutations.mjs",
