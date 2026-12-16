@@ -119,3 +119,9 @@ test('CLI --json (the debug-tool entry) fails on a new server poll too, not only
   assert.equal(report.result, 'FAIL');
   assert.ok(report.unexpected.some((line) => line.startsWith('new-poll::srv-timer::')), report.unexpected.join('\n'));
 });
+
+test('the real tree: every server timer / loop / TTL reread the server loads is listed, and every listed one still exists', async () => {
+  const allow = await import('./no-polling-allowlist.mjs');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  assert.deepEqual(checkClassified(scanServer(root), allow.SERVER_POLL_ALLOWLIST, TODAY), []);
+});

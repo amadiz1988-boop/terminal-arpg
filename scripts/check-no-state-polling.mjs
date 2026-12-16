@@ -232,7 +232,8 @@ export function findRemovedReads(text, file) {
   const found = [];
   const patterns = file.endsWith('/app.js') && !file.includes('/poc/')
     ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/]
-    : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/]
+    : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/,
+      /\bsettingsProvider\b/] // G8L-211 PK-W5: the broker never re-reads the rollout file (config-reload applies it)
     : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/]
     : [];
   for (const pattern of patterns) if (pattern.test(text)) found.push(`removed-read::${file}::${pattern}`);

@@ -46,13 +46,13 @@ export async function readPersistentAgentRollout(sql, accountId, charId, {
 }
 
 // G8L-211 P-ASYNC-Q: the rollout gate shared by every command acceptance, so a command costs no rollout SQL. The policy
-// row is one per server: read on use when older than policyTtlMs (no timer; one read shared by concurrent callers), so
-// emergency_disabled takes effect within policyTtlMs. Only "allowed" (aid,cid) results are kept, at most allowlistLimit
+// row is one per server: read once on first use (one read shared by concurrent callers) and again only on reload()
+// (POST /api/internal/config-reload, G8L-211 PK-W5), so emergency_disabled takes effect on that reload. Only "allowed" (aid,cid) results are kept, at most allowlistLimit
 // (oldest dropped); "not allowed" is read every time. The kept results belong to one policy revision: ro-stack.ps1 setup
-// rebuilds the allowlist in the same statement that bumps the revision, so a removed entry stops counting within
-// policyTtlMs. Native checks the allowlist again for every gated command. A manual allowlist change must bump the policy
+// rebuilds the allowlist in the same statement that bumps the revision, so a removed entry stops counting after
+// that reload. Native checks the allowlist again for every gated command. A manual allowlist change must bump the policy
 // revision in the same statement (as ro-stack.ps1 does); otherwise a cached "allowed" pair stays until it is evicted.
-export function createRolloutGate({ sql, now = Date.now, policyTtlMs = 5_000, allowlistLimit = 4_096 }) {
+export function createRolloutGate({ sql, now = Date.now, allowlistLimit = 4_096 }) {
   let policy = null, policyAt = -Infinity, policyRead = null, allowedRevision = null;
   const allowed = new Map();
   const stats = { policyReads: 0, allowlistReads: 0, allowlistDropped: 0 };
@@ -69,7 +69,7 @@ export function createRolloutGate({ sql, now = Date.now, policyTtlMs = 5_000, al
     }
   }
   async function currentPolicy() {
-    if (now() - policyAt < policyTtlMs) return policy;
+    if (policyAt > -Infinity) return policy;
     policyRead ??= (async () => {
       stats.policyReads += 1;
       const read = parsePolicy(await sql("SELECT global_enabled,eden_course_a_enabled,emergency_disabled,revision,updated_at FROM persistent_agent_rollout_policy WHERE policy_id=1 LIMIT 1;"));
@@ -113,7 +113,9 @@ export function createRolloutGate({ sql, now = Date.now, policyTtlMs = 5_000, al
     const aid = integer(accountId), cid = integer(charId);
     if (aid > 0 && cid > 0 && allowedRevision !== null) remember(aid, cid);
   }
-  return { read, allow, stats: () => ({ ...stats, allowed: allowed.size, policyAgeMs: now() - policyAt }) };
+  // An explicit reload: the next read re-reads the policy row (a revision change also drops the kept allowlist answers).
+  async function reload() { policyAt = -Infinity; return currentPolicy(); }
+  return { read, allow, reload, stats: () => ({ ...stats, allowed: allowed.size, policyAgeMs: now() - policyAt }) };
 }
 
 export async function recordRolloutEvent(sql, {

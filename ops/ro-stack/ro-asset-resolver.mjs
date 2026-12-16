@@ -9,9 +9,7 @@ const indexFiles = Object.freeze({
   monsters: runtimeDocUrl('monsters'), npcs: runtimeDocUrl('npcs'), maps: runtimeDocUrl('maps'),
   paperDoll: runtimeDocUrl('paperDoll'),
 });
-const refreshIntervalMs = 5000;
 let cache = null;
-let lastCheckedAt = 0;
 
 function normalized(value) {
   return String(value ?? '').trim().toLocaleLowerCase('zh-Hant');
@@ -47,12 +45,10 @@ function signature() {
     return `${name}:${info.size}:${info.mtimeMs}`;
   }).join('|');
 }
+// G8L-211 PK-W5: built once; a deploy of new index files takes effect on reloadRoAssetIndexes() (POST /api/internal/config-reload).
 function loadIndexes(force = false) {
-  const now = Date.now();
-  if (!force && cache && now - lastCheckedAt < refreshIntervalMs) return cache;
-  lastCheckedAt = now;
+  if (!force && cache) return cache;
   const sourceSignature = signature();
-  if (!force && cache?.sourceSignature === sourceSignature) return cache;
   const indexes = {};
   const lookups = {};
   const byItemId = { items: new Map(), equipment: new Map() };
