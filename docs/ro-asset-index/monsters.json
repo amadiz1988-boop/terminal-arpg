@@ -34530,13 +34530,13 @@
       "mobId": 3932,
       "aegisName": "TW_SCORPION",
       "internalName": "TW_SCORPION",
-      "zhHantName": "蠍子",
-      "canonicalZhHant": "蠍子",
+      "zhHantName": "TW蠍子",
+      "canonicalZhHant": "TW蠍子",
       "enName": "TW Scorpion",
       "aliases": [
         "TW Scorpion",
         "TW_SCORPION",
-        "蠍子"
+        "TW蠍子"
       ],
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
@@ -34545,7 +34545,7 @@
         {
           "tier": 1,
           "sourceType": "talesweaver-client",
-          "sourcePath": "d_monster_inittab enemyCharacter 2100053 (蝎子; zh-Hant by character conversion, G8L-211 12/16)",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100053 (蝎子; zh-Hant by character conversion, G8L-211 12/16; named TW蠍子 by the owner, RO mob 1001 is also 蠍子)",
           "verifiedAt": "2026-12-16"
         },
         {
