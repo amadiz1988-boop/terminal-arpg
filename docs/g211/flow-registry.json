@@ -490,6 +490,7 @@
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/config","flow":"F109"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/events","flow":"F027"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/health","flow":"F020"},
+  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/internal/config-reload","flow":"F143","note":"G8L-211 PK-W5: explicit reload of the read-once settings (loopback only)"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/internal/health","flow":"F143"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/internal/probe","flow":"F143"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/internal/state-sse-stats","flow":"F143"},

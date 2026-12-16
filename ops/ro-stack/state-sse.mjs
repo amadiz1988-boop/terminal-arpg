@@ -45,7 +45,6 @@ export class StateSseBroker {
     maximumFailures = 3,
     clock = Date.now,
     relay = null, live = undefined, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
-    settingsProvider = null,
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
@@ -54,7 +53,6 @@ export class StateSseBroker {
     this.congestedCloseMs = congestedCloseMs; this.maximumViewerBufferBytes = maximumViewerBufferBytes;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
-    this.settingsProvider = settingsProvider;
     this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web', wakeReread: true };
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
@@ -73,7 +71,6 @@ export class StateSseBroker {
     this.loadState = loadState;
     this.checkChanges = checkChanges;
     this.onViewerHeartbeat = onViewerHeartbeat;
-    this.lastSettingsAt = 0;
     this.heartbeatMs = heartbeatMs;
     this.changeCheckMs = changeCheckMs;
     this.refreshMs = refreshMs;
@@ -626,11 +623,7 @@ export class StateSseBroker {
     try {
       const startedAt = this.clock();
       confirmSafetyPending.call(this);
-      // The rollout file is read once per subscribe (dashboard.mjs route) and on the safety-net cadence, not every tick.
-      if (this.settingsProvider && startedAt - this.lastSettingsAt >= Math.max(this.settings.safetyNetMs, 5_000)) {
-        this.lastSettingsAt = startedAt;
-        this.applySettings(await this.settingsProvider());
-      }
+      // The rollout settings are applied on subscribe and by POST /api/internal/config-reload (G8L-211 PK-W5), never re-read here.
       // The only periodic work is the budgeted, log-only safety net for pushed characters: every safetyNetMs it compares at most
       // safetyBudget characters (a rotating slice, so the cost per tick is fixed whatever the viewer count) and only logs; it never
       // reaches the screen. No viewers, no run. There is no change check, reload or session check for any viewer (legacy ones included).

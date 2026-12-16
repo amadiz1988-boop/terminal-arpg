@@ -234,7 +234,8 @@ export function findRemovedReads(text, file) {
     ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/,
       // G8L-211 PK-W1: arrival / foreground-resume / diary reads that the push already covers
       /showWorldMapArrival\([^)]*\);\s*void refresh\(/, /latencyTrace:\s*resumeTrace\b/, /\brefreshPersistentLife\b/]
-    : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/]
+    : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/,
+      /\bsettingsProvider\b/] // G8L-211 PK-W5: the broker never re-reads the rollout file (config-reload applies it)
     : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/, /\/api\/combat-snapshot\b/]
     : file.endsWith('/gacha-shell.mjs') ? [/^\s+entry = await readEntry\(\)/m]
     : [];

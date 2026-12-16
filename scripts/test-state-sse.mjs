@@ -225,14 +225,17 @@ test('G8L-211 維護 switch: heartbeats carry eyeMaint only while state-sse-roll
   const dir = mkdtempSync(join(tmpdir(), 'sse-maint-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const configPath = join(dir, 'state-sse-rollout.json');
-  const rollout = new StateSseRollout({ configPath, cacheMs: 0 });
+  // G8L-211 PK-W5: the file is read once; a change is taken by reload() (POST /api/internal/config-reload), never by time
+  const rollout = new StateSseRollout({ configPath });
   assert.notEqual((await rollout.settings()).odinEyeMaintenance, true, 'no file: off');
   writeFileSync(configPath, JSON.stringify({ odinEyeMaintenance: true }));
-  assert.equal((await rollout.settings()).odinEyeMaintenance, true);
+  assert.notEqual((await rollout.settings()).odinEyeMaintenance, true, 'not re-read without a reload');
+  assert.equal((await rollout.reload()).odinEyeMaintenance, true);
+  assert.equal((await rollout.settings()).odinEyeMaintenance, true, 'the reload is kept');
   writeFileSync(configPath, JSON.stringify({ odinEyeMaintenance: 'yes' }));
-  assert.notEqual((await rollout.settings()).odinEyeMaintenance, true, 'only the boolean true turns it on');
+  assert.notEqual((await rollout.reload()).odinEyeMaintenance, true, 'only the boolean true turns it on');
   writeFileSync(configPath, '{broken');
-  assert.notEqual((await rollout.settings()).odinEyeMaintenance, true, 'a broken file never turns maintenance on (the stream is off)');
+  assert.notEqual((await rollout.reload()).odinEyeMaintenance, true, 'a broken file never turns maintenance on (the stream is off)');
   const beats = (response) => response.writes.filter((w) => w.includes('event: heartbeat'));
   const broker = managedBroker(t, { relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, refreshMs: 40, heartbeatMs: 30, changeCheckMs: 10, maximumFailures: 1000, checkChanges: changing(),
