@@ -34,10 +34,7 @@ import Texture from './vendor/rbl/Utils/Texture.js';
 import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js'; import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js'; import { installTwDamage, loadTwDamage, uploadTwDamage, twMobIds } from './odin-tw-damage.mjs'; // G8L-211 TW damage numbers
-import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
-import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js'; import TwoDEffect from './vendor/rbl/Renderer/Effects/TwoDEffect.js'; import Cylinder from './vendor/rbl/Renderer/Effects/Cylinder.js'; import GroundAura from './vendor/rbl/Renderer/Effects/GroundAura.js';
-import Level99Bubble from './vendor/rbl/Renderer/Effects/Level99Bubble.js'; import MagicRing from './vendor/rbl/Renderer/Effects/MagicRing.js'; import PropertyGround from './vendor/rbl/Renderer/Effects/PropertyGround.js'; import SwirlingAura from './vendor/rbl/Renderer/Effects/SwirlingAura.js';
-import { freeOwnTextures } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture is deleted when it ends (Legacy leaves it)
+import EffectManager from './vendor/rbl/Renderer/EffectManager.js'; import { installEffectFree } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture goes when it ends
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
@@ -366,8 +363,7 @@ function shareAudioContext(provide) {
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
 function boot(aliases) {
   if (booted) return;
-  for (const E of [ThreeDEffect, TwoDEffect, GroundAura, Level99Bubble, MagicRing, PropertyGround, SwirlingAura]) freeOwnTextures(E); freeOwnTextures(Cylinder, { buffers: ['buffer'] }); // odin-rbl-effect-free.mjs
-  installSoundGuard({ prefix: `${ASSET_ROOT}data/wav/` }); // a wav the tree lacks or a browser cannot decode: asked once, no page error
+  installEffectFree(); installSoundGuard({ prefix: `${ASSET_ROOT}data/wav/` }); // a wav the tree lacks or a browser cannot decode: asked once, no page error
   Thread.init();
   const send = Thread.send;
   Thread.send = (type, data, callback) => send(type, data, type === 'LOAD_MAP' && callback ? watchMapLoad(callback, MapRenderer._loadId) : callback);

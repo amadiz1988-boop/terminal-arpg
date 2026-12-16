@@ -16,9 +16,9 @@ const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
 try {
   const wrap = new URLSearchParams(location.search).get('wrap') === '1';
   const N = ${N};
-  const [{ default: Client }, { default: ThreeDEffect }, { default: TwoDEffect }, { default: Cylinder }] = await Promise.all(['/rbl/Core/Client.js',
-    '/rbl/Renderer/Effects/ThreeDEffect.js', '/rbl/Renderer/Effects/TwoDEffect.js', '/rbl/Renderer/Effects/Cylinder.js'].map(u => import(u)));
-  if (wrap) { const { freeOwnTextures } = await import('/odin-rbl-effect-free.mjs'); freeOwnTextures(ThreeDEffect); freeOwnTextures(TwoDEffect); freeOwnTextures(Cylinder, { buffers: ['buffer'] }); }
+  const [{ default: Client }, { default: ThreeDEffect }, { default: TwoDEffect }, { default: Cylinder }] = await Promise.all(['/vendor/rbl/Core/Client.js',
+    '/vendor/rbl/Renderer/Effects/ThreeDEffect.js', '/vendor/rbl/Renderer/Effects/TwoDEffect.js', '/vendor/rbl/Renderer/Effects/Cylinder.js'].map(u => import(u)));
+  if (wrap) (await import('/odin-rbl-effect-free.mjs')).installEffectFree(); // 舞台 boot 呼叫的同一個
   const gl = document.createElement('canvas').getContext('webgl2');
   const live = { tex: 0, buf: 0 }, dead = new WeakSet();
   for (const [k, c, d] of [['tex', 'createTexture', 'deleteTexture'], ['buf', 'createBuffer', 'deleteBuffer']]) {
@@ -64,7 +64,7 @@ before(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
-    const file = normalize(path.startsWith('/rbl/') ? join(DASH, 'vendor/rbl', path.slice(5)) : join(DASH, path.slice(1)));
+    const file = normalize(join(DASH, path.slice(1)));
     if (!file.startsWith(normalize(DASH))) { res.writeHead(403); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
   });

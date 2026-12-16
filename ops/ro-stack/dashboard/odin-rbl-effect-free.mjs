@@ -9,6 +9,21 @@
 // - 還在載就被 free（怪死了、換圖）：載好那一刻直接刪，不留在實例上。
 // - buffers：init 另外建、free 也不刪的頂點緩衝（Cylinder.js:181 this.buffer）。
 
+import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js';
+import TwoDEffect from './vendor/rbl/Renderer/Effects/TwoDEffect.js';
+import Cylinder from './vendor/rbl/Renderer/Effects/Cylinder.js';
+import GroundAura from './vendor/rbl/Renderer/Effects/GroundAura.js';
+import Level99Bubble from './vendor/rbl/Renderer/Effects/Level99Bubble.js';
+import MagicRing from './vendor/rbl/Renderer/Effects/MagicRing.js';
+import PropertyGround from './vendor/rbl/Renderer/Effects/PropertyGround.js';
+import SwirlingAura from './vendor/rbl/Renderer/Effects/SwirlingAura.js';
+
+// odin-rbl-stage.mjs boot：每個 init 建自己貼圖、free 不刪的原廠特效類別都包一次。
+export function installEffectFree() {
+  for (const Effect of [ThreeDEffect, TwoDEffect, GroundAura, Level99Bubble, MagicRing, PropertyGround, SwirlingAura]) freeOwnTextures(Effect);
+  freeOwnTextures(Cylinder, { buffers: ['buffer'] });
+}
+
 export function freeOwnTextures(Effect, { buffers = [] } = {}) {
   const proto = Effect?.prototype, free = proto?.free;
   if (typeof free !== 'function' || free.ownTextures) return;
