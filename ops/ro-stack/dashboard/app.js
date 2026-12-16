@@ -467,8 +467,8 @@ const ObservationInterest = Object.freeze({
     HIDDEN: 'HIDDEN',
     NO_WEB: 'NO_WEB',
   }),
-  // G8L-211: the client reads nothing on a timer. statePollMs is now only the stream on/off switch and the watchdog cadence
-  // (0 = no stream); the former event/social/position poll cadences are gone (server keys of the same names are ignored).
+  // G8L-211: the client reads nothing on a timer. statePollMs is now only the watchdog cadence (0 = no watchdog: a hidden
+  // page keeps its stream, PK-W3; the server sends it fewer heartbeats). The former poll cadences are gone (server keys ignored).
   DEFAULT_OBSERVATION_POLICY = Object.freeze({
     COMBAT_PAGE: { statePollMs: 5000 },
     QUEST_PAGE: { statePollMs: 5000 },
@@ -5328,7 +5328,6 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
 
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,
-  stateStreamInterest = null,
   stateStreamSeenAt = 0,
   stateStreamSeenStream = null;
   // One active web connection per character; 'taken' means another window took the character over.
@@ -5467,10 +5466,6 @@ function reopenStateStream(lastId) {
   }
   openStateStream(lastId);
 }
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && stateStream && !stateStreamSession.isTaken() && !connectionLock?.isLocked())
-    reopenStateStream(stateDeltaClient?.lastId() ?? null);
-});
 // Hidden pauses recovery; foreground resumes once, respecting Retry-After.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -5511,7 +5506,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
   if (document.hidden && connectionLock?.isLocked()) return;
-  if (stateStream && (stateStreamWaiting.waiting() || stateStreamInterest === interest)) return;
+  // PK-W3: an interest change (tab, character sheet, world map, hidden/shown) is POST /api/web-presence on this same stream.
+  if (stateStream) return;
   closeStateStreamTemporarily();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
     stateStreamResubscribe?.reset();
@@ -5530,7 +5526,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   );
   stateStream = stream;
   stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
-  stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
   const heard = () => {
     stateStreamSeenAt = Date.now();
@@ -5720,7 +5715,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
     return closeStateStream();
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
   const interval = policyForInterest().statePollMs;
-  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : closeStateStreamTemporarily();
+  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : undefined; // hidden: the stream stays, no watchdog
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
@@ -9683,29 +9678,10 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
     button.classList.add('active');
     $(`#${button.dataset.tab}`).classList.add('active');
     if (button.dataset.tab === 'equipment') void preloadCharacterShowcase();
-    const nextInterest = currentWebInterest();
+    // PK-W3: the bag and the equipment are pushed fields already on screen; a tab is never a read (the quest page: restartStatePolling).
     void reportWebPresence();
     restartCombatDelivery();
     restartStatePolling();
-    if (
-      [
-        ObservationInterest.QUEST_PAGE,
-        ObservationInterest.INVENTORY_PAGE,
-      ].includes(nextInterest)
-    ) {
-      try {
-        await refresh({ full: true, latencyTrace });
-      } catch (error) {
-        if (latencyTrace)
-          void completeLatencyInteraction(latencyTrace, {
-            visibleTarget: button.dataset.tab,
-            success: false,
-            error: true,
-            reject: error.status === 409,
-          });
-        throw error;
-      }
-    }
     if (latencyTrace)
       void completeLatencyInteraction(latencyTrace, {
         visibleTarget: button.dataset.tab,
@@ -9744,7 +9720,6 @@ window.addEventListener('top-bar:character', async ({ detail }) => {
   void reportWebPresence();
   restartCombatDelivery();
   restartStatePolling();
-  if (detail.open) await refresh({ full: true });
 });
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) webLatencyTrace.hiddenAt = performance.now();
@@ -9754,6 +9729,8 @@ document.addEventListener('visibilitychange', async () => {
       })
     : null;
   await reportWebPresence(currentWebInterest(), document.hidden);
+  // PK-W3: the hidden stream got a heartbeat a minute; the watchdog's silence window starts again from being shown.
+  if (!document.hidden && stateStream) { stateStream.heard = false; stateStream.openedAt = Date.now(); }
   restartCombatDelivery();
   restartStatePolling();
   if (resumeTrace)
