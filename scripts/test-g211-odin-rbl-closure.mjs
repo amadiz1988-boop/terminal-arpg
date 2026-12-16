@@ -111,7 +111,9 @@ void test('the page\'s first read is scope.json: the scope, the guardians and th
   assert.ok(Buffer.byteLength(scope) <= 512 * 1024, `scope.json ${Buffer.byteLength(scope)} bytes`);
   assert.ok(Buffer.byteLength(index) > 512 * 1024, 'the index is what the page must not load');
   assert.equal(parsed.files, undefined);
-  for (const kind of ['hat', 'robe', 'classNum']) assert.equal(typeof parsed.tables[kind], 'object', kind);
+  for (const kind of ['hat', 'robe', 'classNum']) assert.equal(typeof parsed.tables[kind], 'object', kind);  // R4b: the page asks scope.json?v=<first 12 hex of its sha256> (app.js loadOdinRblStage), so a new tree is not served from the hour-long /ro/ cache
+  const asked = [...readFileSync(join(repo, 'ops/ro-stack/dashboard/app.js'), 'utf8').matchAll(/fetch\('\/ro\/client\/rbl\/scope\.json(\?v=[0-9a-f]*)?'\)/g)].map(m => m[1]);
+  assert.deepEqual(asked, [`?v=${sha256(Buffer.from(scope)).slice(0, 12)}`], 'one read, by the content hash of this scope.json');
 });
 
 void test('the route answers a br client with obj/<sha>.bin.br (the same bytes) and any other with the .bin', async () => {
@@ -284,7 +286,7 @@ void test('TW NPC looks: readTwNpcs refuses an id outside 19000-19998 or a non t
 void test('TW monsters: every mob row is a monster id Legacy draws from data/sprite/몬스터/<row>, held from tw-dec2026, named in Chinese', async () => {
   const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
   const rows = readTwMobs(repo), npcs = readTwNpcs(repo);
-  assert.deepEqual(Object.keys(rows).map(Number), [3931, 3932, 3933, 3934, 3935]);
+  assert.deepEqual(Object.keys(rows).map(Number), [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935]); // 12/17 batch 1: +16
   const vendored = new Set(Object.keys(tables.MonsterTable).map(Number));
   const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
   for (const [id, name] of Object.entries(rows)) {
