@@ -725,7 +725,7 @@ function renderExchange() {
 }
 document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => {
   if (busy) return; abortLiveScope(true); page = b.dataset.page; renderPages();
-  if (LIVE) void (cardCatalog ? refreshEntry() : loadGachaPage()).then(ready => { if (ready) renderPages(); }).catch(() => {});
+  if (LIVE && (!cardCatalog || !liveEntry || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot))) void (cardCatalog ? refreshEntry() : loadGachaPage()).then(ready => { if (ready) renderPages(); }).catch(() => {}); // PK-W3 (W-C-52): read once, then the push; a page switch reads only what is lacking
 }));
 
 // LIVE reads /api/gacha once (refreshEntry, which also opens this page's push); later World Tree changes come from the push.

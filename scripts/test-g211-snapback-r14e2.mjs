@@ -480,7 +480,7 @@ test('r14e2: combat-only recovery is absent; stat reconciliation consumes pushed
   assert.equal(stats.lastState.derived.str, 1, 'matching receipt settles without changing Native field values');
   assert.equal(stats.lastState.derived.statusPoint, 100);
 });
-test('r14e2: standalone service pages receive command/mail/service pushes and preserve hidden-tab lock/recovery', async () => {
+test('r14e2: standalone service pages receive command/mail/service pushes, keep the stream while hidden (PK-W3) and recover a real drop', async () => {
   const streams = [], timers = [], documentHandlers = {}, windowHandlers = {}, applied = [];
   const setTimer = (fn, ms) => {const t = {fn, ms, live: true}; timers.push(t); return t;};
   const clearTimer = t => {if (t) t.live = false;};
@@ -499,14 +499,14 @@ test('r14e2: standalone service pages receive command/mail/service pushes and pr
     assert.equal((await waiting).status, 'CONFIRMED');
     fire('mail', {cid: 7, summary: {unread: 2}}); fire('service', {cid: 7}); assert.deepEqual(applied, [2, 'service']);
     documentImpl.hidden = true; documentHandlers.visibilitychange();
-    assert.equal(streams[0].closed, true); assert.equal(control.isLocked(), true);
+    assert.equal(streams[0].closed, undefined, 'PK-W3: hidden keeps the stream'); assert.equal(control.isLocked(), false, 'PK-W3: hidden is no lock');
     assert.equal(timers.filter(t => t.live && t.ms === 30_000).length, 0);
-    documentImpl.hidden = false; documentHandlers.visibilitychange(); assert.equal(streams.length, 2, 'one immediate foreground connect');
-    assert.ok(streams[1].url.includes('resume=1'));
-    streams[1].onerror(); assert.equal(control.isLocked(), true);
+    documentImpl.hidden = false; documentHandlers.visibilitychange(); assert.equal(streams.length, 1, 'PK-W3: shown on the same stream, no foreground connect');
+    streams[0].onerror(); assert.equal(control.isLocked(), true, 'a real drop locks');
     const reconnect = timers.findLast(t => t.live && t.ms < 30_000); reconnect.fn();
+    assert.equal(streams.length, 2); assert.ok(streams[1].url.includes('resume=1'));
     fire('full', {v: 1, cid: 7, epoch: 'e1', seq: 2, f: {}}); assert.equal(control.isLocked(), false);
-    windowHandlers.pagehide({persisted: true}); windowHandlers.pageshow({persisted: true}); assert.equal(streams.length, 4);
+    windowHandlers.pagehide({persisted: true}); windowHandlers.pageshow({persisted: true}); assert.equal(streams.length, 3);
     fire('taken', {cid: 7}); assert.equal(control.isLocked(), true);
     const count = streams.length; documentHandlers.visibilitychange(); assert.equal(streams.length, count, 'taken never auto-reclaims');
   } finally {control.stop();}

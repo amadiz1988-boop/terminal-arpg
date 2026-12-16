@@ -388,3 +388,33 @@ export function createItemFacts(itemFacts, version = null, cap = ITEM_FACTS_CACH
   };
 }
 
+// PK-W3 (F013/F015): a hidden page keeps its stream (POST /api/web-presence says hidden / shown). While hidden its Native deltas
+// and the visual-only combat / sight frames are held, not written; command results, social, mail, service, gone, reject, resync and
+// fulls still go out, and heartbeats come once a minute (start()). Shown again it gets one catch-up on this same stream: the held
+// deltas from the relay ring when they are no bigger than its last full, otherwise Native's full. Never more than a reopen sent.
+export function showViewer(broker, viewer, hidden) {
+  if (viewer.closed || viewer.hidden === hidden) return;
+  viewer.hidden = hidden;
+  if (hidden) return;
+  const held = viewer.held, position = broker.relay.position(viewer.characterId);
+  viewer.held = null;
+  if (held) {
+    const events = broker.relay.replay(viewer.characterId, held.epoch, held.seq); // null: another epoch or out of the ring
+    const frames = events?.map((event) => broker.deltaFrame(event, viewer));
+    if (!frames || frames.reduce((n, frame) => n + Buffer.byteLength(frame), 0) > viewer.fullBytes) {
+      broker.requireFull(viewer, 'resume');
+      broker.relay.requestSnapshot(viewer.characterId, { connect: true });
+      return;
+    }
+    for (const frame of frames) broker.write(viewer, frame);
+    broker.metrics.replayed += frames.length;
+  }
+  // Shown: the page's watchdog counts from now, so it hears from this stream at once.
+  if (broker.relay.healthy === true && viewer.stalledAt === null && !viewer.wantFull) broker.write(viewer, heartbeatFrame(broker.clock(), position, broker.settings.odinEyeMaintenance));
+}
+// A hidden viewer that holds a baseline skips this frame (showViewer catches it up); the first held delta marks where.
+export function holdsFrame(viewer, event) {
+  if (!viewer.hidden || viewer.wantFull || viewer.gone || !['delta', 'combat', 'sight'].includes(event.type)) return false;
+  if (event.type === 'delta' && !viewer.held) viewer.held = { epoch: event.epoch, seq: event.seq - 1 };
+  return true;
+}

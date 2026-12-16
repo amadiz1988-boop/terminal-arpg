@@ -123,6 +123,7 @@ function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
       for (const fn of documentClicks) fn({target:nested ? badge : tabs[tab]});
       await Promise.all(pending); await tick();
     },
+    leave(type) { for (const fn of events.get(type) ?? []) fn(); },
     async pushMail(title='伺服器推送信件',owner={}) {
       const snapshot={...raw,...owner,mail:raw.mail.map(row=>({...row,title}))};
       for(const fn of events.get('native:mail')??[])fn({detail:{characterId:7,snapshot}});await tick();
@@ -140,10 +141,15 @@ for (const serviceContext of [true, false]) test('mail activates and loads the i
   assert.deepEqual(f.navigations, serviceContext ? ['mail'] : []);
   assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '面板測試信件');
 });
-test('nested mail badge clicks and repeated opens still activate and reload the mail panel', async () => {
+// PK-W3 (W-C-51): the window is read once when first opened, then follows the push; leaving the page drops that copy.
+test('nested mail badge clicks and repeated opens activate the mail panel and read it once; after pagehide once more', async () => {
   const f = mailTabFixture();
-  await f.click('mail', true); await f.click('hunt'); await f.click('mail', true);
-  assert.equal(f.loads, 2); assert.equal(f.panels.mail.classList.contains('active'), true);
+  await f.click('mail', true); await f.click('hunt'); await f.click('mail', true); await f.click('hunt'); await f.click('mail');
+  assert.equal(f.loads, 1); assert.equal(f.panels.mail.classList.contains('active'), true);
+  f.leave('pagehide'); await f.click('hunt'); await f.click('mail');
+  assert.equal(f.loads, 2, 'a page left (or a command scope ended) reads once on the next opening');
+  f.leave('g211-command-scope-end'); await f.click('mail');
+  assert.equal(f.loads, 3);
   assert.equal(f.host.children.length, 3);
   assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '面板測試信件');
 });

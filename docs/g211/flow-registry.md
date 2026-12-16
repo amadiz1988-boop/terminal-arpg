@@ -41,7 +41,7 @@
 
 - 情境：`game`（登入、進遊戲一次＝使用者動作，之後閒置）、`login`（未登入的登入頁閒置）、`drop`（同 game，閒置中伺服器斷掉串流一次：重新進場一次合法、重連風暴不合法）、`actions`（閒置中快速改 5 次音量＝一次 debounce 寫入；兩次分開的按鈕各讀一次）。閒置期間每 15 秒心跳、每 10 秒 Native delta、每 5 秒輪流觸發一個生命週期事件（每個至少兩次）與 BroadcastChannel 訊息；MutationObserver 只在被觀察的元素真的變動時觸發。
 - 判定（`IDLE_REPEAT_READ`）：閒置後的 API 讀取（GET／HEAD、EventSource、WebSocket、換頁）依「客戶端＋端點＋來源」分組，≥2 次＝FAIL。來源＝閒置（計時器、事件、推送）或某一次使用者動作（動作後 5 秒內它引起的讀取，含 debounce）。`entry-read`（進場讀一次）與 `user-action`（每次動作自成一組）這兩條例外**只有登記表列名時才生效**。另有 `STRING_TIMER`（字串計時器）、`REQUEST_STORM`（超過 2000 次請求）、`SERVER_TIMER_SQL`（伺服器計時器跑 SQL 而沒有具名 allow；抓漏安全網以 `state-sse-safety-net` 列名，每秒 ≤0.2 句）。
-- `runtime.residual` 現有 1 筆：`R-1` 分頁隱藏時關 SSE、回前景重開（每次切頁籤重開 SSE，F013／F015），期限 2027-01-31。只吸收它指名的那些讀取（`visibilitychange` 直接引起的 `GET /api/state-stream`），同端點別的重複照樣 FAIL。
+- `runtime.residual` 現有 0 筆：`R-1`（分頁隱藏時關 SSE、回前景重開，F013／F015）已由 PK-W3（12/16）刪除：背景保持 SSE、切頁籤／角色面板／世界地圖只 POST `/api/web-presence`，page-fixture `lifecycle` 情境證明 0 次額外 GET、0 次重開。釘選只准減少，不准再加。
 
 ## 判定
 
