@@ -16,7 +16,8 @@ const positive = value => Number.isSafeInteger(value) && value > 0;
 export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date.now, log = console.warn,
   executorConcurrency = 4, recoverMax = 2000, webOwnExpireMs = 15 * 60 * 1000, retentionDays = 7 } = {}) {
   if (![executorConcurrency, recoverMax, webOwnExpireMs, retentionDays].every(positive)) throw Error('invalid_web_own_limits');
-  const chains = new Map(), waiting = [], idleWaiters = [];
+  // failed: characters whose last drain threw; their next schedule scans instead of trusting handed rows (PK-W4 W-S-13).
+  const chains = new Map(), waiting = [], idleWaiters = [], failed = new Set();
   let running = 0;
   const metrics = { executed: 0, rejected: 0, expired: 0, errors: 0, retries: 0, recovered: 0, cleaned: 0, peakConcurrency: 0 };
   const report = (code, error) => log(`${code} ${String(error?.code ?? error?.message ?? error).slice(0, 160)}`);
@@ -134,12 +135,13 @@ export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date
       const [cid, state] = waiting.shift();
       running++;
       metrics.peakConcurrency = Math.max(metrics.peakConcurrency, running);
-      void drainCharacter(cid, state).catch(error => { metrics.errors++; report('WEB_OWN_EXECUTE_FAILED', error); })
+      void drainCharacter(cid, state).catch(error => { if (failed.size < 4096) failed.add(cid); metrics.errors++; report('WEB_OWN_EXECUTE_FAILED', error); })
         .finally(() => { running--; chains.delete(cid); state.resolve(); pump(); finishIdle(); });
     }
   }
   function schedule(cid, rows = null) {
     if (!positive(cid)) return Promise.resolve();
+    if (failed.delete(cid)) rows = null;
     const prior = chains.get(cid);
     if (prior) { prior.again = true; return prior.promise; }
     // The queue is only a wake list. A rejected wake never discards its durable intent.
@@ -150,7 +152,9 @@ export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date
     return state.promise;
   }
   const kick = cid => schedule(Number(cid));
-  return { kick, drain: kick, metrics,
+  // G8L-211 PK-W4 W-S-13: the HTTP edge hands over the row it just inserted (execute re-reads it FOR UPDATE), no QUEUED scan.
+  const submit = (cid, commandId) => schedule(Number(cid), [[commandId, Number(cid)]]);
+  return { kick, submit, drain: kick, metrics,
     idle: () => chains.size ? new Promise(resolve => idleWaiters.push(resolve)) : Promise.resolve(),
     async recover() {
       const rows = await query(`SELECT ${scanFields} FROM persistent_agent_command WHERE command_status='QUEUED' AND action IN (${actionSql()}) ORDER BY command_seq LIMIT ?`, [recoverMax]);

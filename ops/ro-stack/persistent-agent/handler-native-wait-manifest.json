@@ -150,22 +150,6 @@
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
-          "at": "(account,charId,command.commandId)",
-          "targetKind": "waitForResetCommand",
-          "scope": "queueCharacterReset",
-          "branch": "",
-          "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand\", \"(account,charId,command.commandId)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, command.commandId))"
-        },
-        {
-          "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
-          "at": "(account,charId,commandId) @if(prior)",
-          "targetKind": "waitForResetCommand",
-          "scope": "queueCharacterReset",
-          "branch": "if(prior)",
-          "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand\", \"(account,charId,commandId) @if(prior)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, commandId))"
-        },
-        {
-          "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
           "at": "(account,charId,stop.commandId) @if(state.agentMode!=='PERSI)",
           "targetKind": "waitForResetCommand",
           "scope": "queueCharacterReset",
@@ -471,15 +455,7 @@
           "edges": [
             {
               "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
-              "at": "(account,charId,commandId) @if(prior)"
-            },
-            {
-              "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
               "at": "(account,charId,stop.commandId) @if(state.agentMode!=='PERSI)"
-            },
-            {
-              "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
-              "at": "(account,charId,command.commandId)"
             }
           ]
         },

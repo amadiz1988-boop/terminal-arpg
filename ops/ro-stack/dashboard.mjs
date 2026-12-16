@@ -81,7 +81,6 @@ import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
-import { WEB_OWN_ACTIONS } from './web-own-command-executor.mjs';
 import { AUCTION_ASSET_PATH, handleAuctionAssetRequest } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -2791,7 +2790,6 @@ async function getOwnershipCommandView(account, charId, commandId) {
     throw new HttpError(403, 'ownership_conflict');
   const command = await commandResultPush.readView(account, charId, commandId);
   if (!command) throw new HttpError(404, 'command_not_found');
-  if (WEB_OWN_ACTIONS.includes(command.action) && command.status === 'QUEUED') void auctionService.kick(charId);
   return ownershipCommandReadback(account, charId, command);
 }
 // G8L-211 J-D3 S4: an auction cancel completes from its pushed values; the record readback (closeReadback) is retired.
@@ -5320,7 +5318,7 @@ async function queueCharacterReset(account, type, commandId) {
     const action = type === 'stat' ? 'reset_character_stat' : 'reset_character_skill';
     if (prior) {
       if (prior.action !== action) throw new HttpError(409, 'idempotency_conflict');
-      return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,commandId) @if(prior)", "waitForResetCommand", () => waitForResetCommand(account, charId, commandId)) };
+      return { command: prior }; // G8L-211 PK-W4 W-S-11: a resend answers with the stored row; the result arrives by push.
     }
     const controller = await readCharacterControllerStatus(account, charId, {
       includeFarmTarget: false,
@@ -5346,7 +5344,7 @@ async function queueCharacterReset(account, type, commandId) {
     const command = await queueOwnershipCommand(account, charId, {
       action, expectedRevision: Number(state.revision), commandId,
     });
-    return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,command.commandId)", "waitForResetCommand", () => waitForResetCommand(account, charId, command.commandId)) };
+    return { command }; // 202 + the Native command frame (no wait for Native, rule 2)
   });
 }
 
@@ -8045,8 +8043,9 @@ async function handleDashboardRequest(request, response) {
     if (reply) {
       response.admissionVerdict = admissionVerdict(reply);
       const sent = json(response, reply.status, reply.data, reply.headers);
-      if (reply.status === 202 && ['/api/auction/watch', '/api/auction/mail/meta'].includes(url.pathname))
-        void auctionService.kick(account.characterId);
+      // G8L-211 PK-W4 W-S-13: hand the inserted row to the executor after the 202 (no QUEUED re-scan; GET never kicks, rule 12).
+      if (reply.status === 202 && ['/api/auction/watch', '/api/auction/mail/meta'].includes(url.pathname) && reply.data?.command?.status === 'QUEUED')
+        void auctionService.submit(account.characterId, reply.data.command.commandId);
       return sent;
     }
   } catch (error) {

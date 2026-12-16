@@ -183,6 +183,6 @@ export function harness(options = {}, executorOptions = {}) {
   const service = createAuctionService({pool:f.pool,sql:f.sql,push,executor,catalog:()=>({}),character:async()=>{throw Error('no read-model call in admission');}});
   const gate = createCommandGate({mode:'enforce'});
   const submit = (method,body,who=account) => gate.dispatch({method:'POST',path:method==='watch'?'/api/auction/watch':'/api/auction/mail/meta',body},()=>service[method](who,body));
-  const run = async (method,body,who=account) => { const view = await submit(method,body,who); service.kick(who.characterId); await service.idle(); return view; };
+  const run = async (method,body,who=account) => { const view = await submit(method,body,who); service.submit(who.characterId, view.commandId); await service.idle(); return view; };
   return {...f,push,executor,service,gate,submit,run};
 }
