@@ -24,7 +24,7 @@ import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { assertHandlerNativeWaitAllowed, runWithHandlerNativeWaitContext, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const source = read('../ops/ro-stack/dashboard.mjs');
+const source = read('../ops/ro-stack/dashboard.mjs') + '\n' + read('../ops/ro-stack/social-chat.mjs') + '\n' + read('../ops/ro-stack/character-query.mjs');
 const rolloutModule = await import('../ops/ro-stack/persistent-agent/rollout-gate.mjs');
 function between(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
@@ -326,27 +326,28 @@ function gate(db, options = {}) {
   return { g, advance: (ms) => { t += ms; } };
 }
 
-test('R1 policy is read at most once per 5 s; allowed (aid,cid) answers come from memory', async () => {
+// G8L-211 PK-W5: the 5 s policy TTL is gone; the policy is read once and again only on reload() (POST /api/internal/config-reload).
+test('R1 policy is read once (time passing never re-reads it), again only on reload(); allowed (aid,cid) answers come from memory', async () => {
   const db = rolloutDb(), { g, advance } = gate(db);
   assert.equal((await g.read(1, 7)).allowed, true);
   assert.equal(db.calls.length, 2);
   for (let i = 0; i < 10; i += 1) assert.equal((await g.read(1, 7)).allowed, true);
-  advance(4_999);
+  advance(3_600_000);
   assert.equal((await g.read(1, 7)).allowed, true);
   assert.equal(db.calls.length, 2);
-  advance(2);
+  await g.reload();
   await g.read(1, 7);
   assert.equal(db.calls.length, 3);
   assert.match(db.calls[2], /FROM persistent_agent_rollout_policy/);
 });
 
-test('R2 emergency_disabled set in the DB takes effect within 5 s, not before the policy is re-read', async () => {
+test('R2 emergency_disabled set in the DB takes effect on the explicit reload, not before', async () => {
   const db = rolloutDb(), { g, advance } = gate(db);
   await g.read(1, 7);
   db.policy = [1, 1, 1, 3];
-  advance(4_000);
+  advance(3_600_000);
   assert.equal((await g.read(1, 7)).allowed, true);
-  advance(1_001);
+  await g.reload();
   assert.deepEqual(await g.read(1, 7).then((r) => [r.allowed, r.reason]), [false, 'emergency_disabled']);
 });
 
@@ -359,7 +360,7 @@ test('R3 "not allowlisted" is never cached; a policy revision change drops the c
   assert.equal((await g.read(1, 7)).allowed, true);
   db.allow.clear();
   db.policy = [1, 1, 0, 4];
-  advance(5_001);
+  await g.reload();
   assert.equal((await g.read(1, 7)).reason, 'rollout_not_allowlisted');
 });
 

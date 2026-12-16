@@ -386,14 +386,16 @@ export function readNative(root) {
   const native = Object.fromEntries(Object.entries(NATIVE_FILES).map(([k, p]) => { const t = read(p); if (t === null) throw Error(`Native file missing: ${p}`); return [k, t]; }));
   const itemPaths = [...native.items.matchAll(/^\s*- Path: (\S+)/gm)].map(m => m[1]).concat('db/import/item_db.yml');
   native.itemFiles = itemPaths.map(p => [p, read(p)]).filter(([, t]) => t !== null);
-  native.mobFiles = ['db/re/mob_db.yml', 'db/import/mob_db.yml'].map(p => [p, read(p)]).filter(([, t]) => t !== null);
-  native.mobIds = new Set(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)/gm)].map(m => Number(m[1]))));
-  native.mobAegis = new Map(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)\r?\n {4}AegisName: (\S+)/gm)].map(m => [m[2], Number(m[1])])));
+  // G8L-211 TW monsters: db/import/mob_db.yml's own Footer Imports (db/import/mob_db_tw.yml) load after it (YamlDatabase::parseImports).
+  const mobPaths = ['db/re/mob_db.yml', ...(read('db/import/mob_db.yml') === null ? [] : dbChain(read, 'db/import/mob_db.yml').map(([p]) => p))];
+  native.mobFiles = mobPaths.map(p => [p, read(p)]).filter(([, t]) => t !== null);
+  native.mobIds = new Set(mobPaths.flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)/gm)].map(m => Number(m[1]))));
+  native.mobAegis = new Map(mobPaths.flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)\r?\n {4}AegisName: (\S+)/gm)].map(m => [m[2], Number(m[1])])));
   native.companionFiles = Object.fromEntries(Object.entries(COMPANION_DBS).map(([kind, base]) => [kind, dbChain(read, base)]));
   const npcSeen = new Map();
   native.readNpc = p => { if (!npcSeen.has(p)) npcSeen.set(p, read(p)); return npcSeen.get(p); };
   const companionPaths = Object.values(native.companionFiles).flatMap(files => files.map(([p]) => p));
-  native.digest = () => sha256([...Object.values(NATIVE_FILES), ...itemPaths, 'db/re/mob_db.yml', 'db/import/mob_db.yml', ...companionPaths, ...npcSeen.keys()]
+  native.digest = () => sha256([...Object.values(NATIVE_FILES), ...itemPaths, ...mobPaths, ...companionPaths, ...npcSeen.keys()]
     .sort(byText).map(p => `${p}\0${sha256(read(p) ?? '')}\n`).join(''));
   return native;
 }

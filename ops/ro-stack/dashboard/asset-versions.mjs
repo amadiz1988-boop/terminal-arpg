@@ -50,9 +50,11 @@ function plainKey(prefix, parts) {
 
 // rblIndex(): rbl-client-static.mjs 已讀進記憶體的 index（{ files: Map<key, sha> }，null＝沒有部署）。
 // roots: [{ dir, prefix, skip }] 要掃的素材資料夾；skip(第一層名) 為 true 的子資料夾不掃。
-export function createAssetVersions({ rblIndex, roots, rescanMs = 5 * 60_000, now = Date.now } = {}) {
-  const plain = new Map(); // key -> { size, mtimeMs, v }
-  let built = null, scanning = null, scannedAt = -Infinity, plainVersion = 0, builtFrom = null;
+// G8L-211 PK-W5: scanned at boot and on scan() (POST /api/internal/config-reload after a deploy), never on a TTL. A file replaced
+// since the scan is not pinned immutable (verify() compares its size/mtime), so a deploy without a reload costs caching, never content.
+export function createAssetVersions({ rblIndex, roots } = {}) {
+  const plain = new Map(); // key -> { size, mtimeMs, v, file }
+  let built = null, scanning = null, plainVersion = 0, builtFrom = null;
 
   async function walk(dir, parts, root, seen) {
     let entries;
@@ -68,7 +70,7 @@ export function createAssetVersions({ rblIndex, roots, rescanMs = 5 * 60_000, no
       try {
         const info = await stat(file), prev = plain.get(key);
         if (prev && prev.size === info.size && prev.mtimeMs === info.mtimeMs) continue;
-        plain.set(key, { size: info.size, mtimeMs: info.mtimeMs, v: await hashFile(file) });
+        plain.set(key, { size: info.size, mtimeMs: info.mtimeMs, v: await hashFile(file), file });
         plainVersion++;
       } catch { /* 掃描中被換掉的檔：下一輪再算 */ }
     }
@@ -76,7 +78,6 @@ export function createAssetVersions({ rblIndex, roots, rescanMs = 5 * 60_000, no
   // 背景掃描：一次一檔、依序，不並行；沒變的檔只 stat。
   function scan() {
     if (scanning) return scanning;
-    scannedAt = now();
     return (scanning = (async () => {
       const seen = new Set();
       for (const root of roots ?? []) await walk(root.dir, [], root, seen);
@@ -110,7 +111,11 @@ export function createAssetVersions({ rblIndex, roots, rescanMs = 5 * 60_000, no
   async function verify(pathname, v) {
     const key = assetKey(pathname);
     if (key === null) return false;
-    return (await table()).lookup.get(shardOf(key))?.[key] === v;
+    if ((await table()).lookup.get(shardOf(key))?.[key] !== v) return false;
+    const entry = plain.get(key);
+    if (!entry) return true; // the rbl tree: its own index is the truth
+    const info = await stat(entry.file).catch(() => null);
+    return info !== null && info.size === entry.size && info.mtimeMs === entry.mtimeMs;
   }
 
   // GET /ro/asset-versions.json（每次驗證，ETag）與 /ro/asset-versions/<片>.<雜湊>.json（不變）。null：不是這裡的網址。
@@ -118,7 +123,6 @@ export function createAssetVersions({ rblIndex, roots, rescanMs = 5 * 60_000, no
     const shard = SHARD_PATH.exec(pathname);
     if (pathname !== VERSIONS_PATH && !shard) return null;
     if (!['GET', 'HEAD'].includes(request.method)) return false;
-    if (now() - scannedAt >= rescanMs) void scan();
     const current = await table();
     const head = request.method === 'HEAD';
     if (!shard) {

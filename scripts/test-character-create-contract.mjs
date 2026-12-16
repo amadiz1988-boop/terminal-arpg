@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 import { newCharacterSql } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
-const source = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
+const source = (readFileSync('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + readFileSync('ops/ro-stack/dashboard-db.mjs', 'utf8')).replace(/\r\n/g, '\n');
 const start = source.indexOf('const renewalStartStatusPoints = 48;');
 const end = source.indexOf('// Fresh-Web-character SERVER_AGENT bootstrap');
 assert.ok(start > 0 && end > start, 'createCharacter source block not found');
@@ -18,8 +18,6 @@ const pick = (pattern) => {
   return match[0];
 };
 const characterPatternSource = pick(/const characterPattern = .*;/);
-const allowedJobsSource = pick(/const allowedFirstJobs = new Set\(\[[\s\S]*?\]\);/);
-const startPointsSource = pick(/const renewalStartPoints = Object\.freeze\(\[[\s\S]*?\]\);/);
 const allowList = source.slice(source.indexOf('function publicErrorMessage'), source.indexOf("    : '伺服器操作失敗';"));
 
 class HttpError extends Error {
@@ -37,7 +35,7 @@ function harness({ accountChars = '', nameTaken = '', delayMs = 0 } = {}) {
   };
   const factory = new Function(
     'sql', 'escapeSql', 'HttpError', 'randomInt', 'Buffer', 'newCharacterSql',
-    [characterPatternSource, allowedJobsSource, startPointsSource, block, 'return createCharacter;'].join('\n'),
+    [characterPatternSource, block, 'return createCharacter;'].join('\n'),
   );
   return { create: factory(sql, escapeSql, HttpError, randomInt, Buffer, newCharacterSql), writes };
 }

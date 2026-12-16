@@ -38,7 +38,7 @@ export function defaultHuntView() {
   return {
     combat: { style: 'MELEE_DAMAGE', potionHp: 50, potionOrder: 'cheap', flySearch: true,
       attackSkills: [], recoverySkills: [],
-      butterfly: { on: true, hp: 20 }, flyMob: { on: true, count: 3 }, mvpAvoid: true, avoid: [],
+      butterfly: { on: true, hp: 20 }, flyMob: { on: true, count: 3 }, mvpAvoid: true, avoid: [], priority: [],
       deathGuard: { on: true, count: 3, window: 10 }, buffs: { 645: false, 656: false, 657: false } },
     supply: { potionBelow: 10, weight: 80,
       buy: { 501: 100, 502: 0, 503: 0, 504: 0, 645: 0, 656: 0, 657: 0 },
@@ -73,6 +73,7 @@ export function viewFromConfig(config) {
     count: safety.mobbedEscapeCount > 0 ? safety.mobbedEscapeCount : 3 };
   view.combat.mvpAvoid = safety.mvpAvoid > 0;
   view.combat.avoid = [...(safety.avoidMobIds ?? [])];
+  view.combat.priority = [...(safety.priorityMobIds ?? [])];
   view.combat.deathGuard = safety.deathGuard
     ? { on: true, count: safety.deathGuard.count, window: safety.deathGuard.windowMinutes }
     : { on: false, count: 3, window: 10 };
@@ -179,9 +180,12 @@ export function applyViewToConfig(config, view, { huntSafety = false } = {}) {
       buffItems: HUNT_SAFETY_BUFF_ITEMS.filter((id) => c.buffs?.[id] === true),
     };
     // Same sanitising as the validator: distinct positive ints, at most AVOID_MOB_LIMIT. Empty leaves the key out.
-    const avoid = [...new Set((c.avoid ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id >= 1 && id <= 2147483647))]
+    const mobIds = (list) => [...new Set((list ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id >= 1 && id <= 2147483647))]
       .slice(0, AVOID_MOB_LIMIT);
+    const avoid = mobIds(c.avoid), priority = mobIds(c.priority);
     if (avoid.length) combat.huntSafety.avoidMobIds = avoid;
+    // The page moves a mob between the lists with a notice; an overlap reaching here is refused by the validator, not dropped.
+    if (priority.length) combat.huntSafety.priorityMobIds = priority;
   }
 
   const keepExtra = [...new Set((view.supply.keepExtra ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];

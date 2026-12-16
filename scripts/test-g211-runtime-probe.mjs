@@ -193,6 +193,32 @@ test('this repo: the page left idle (game, login page, a real drop, user actions
   for (const r of RUNTIME.residual) assert.ok(used.has(r.id), `RUNTIME_RESIDUAL_STALE ${r.id}: no scenario shows it any more; remove it from runtime.residual`);
 });
 
+// PK-W3 (R-1, W-C-03/05/47/48): tabs, the background and the 角色 sheet are interest changes on the open stream, never a read or a reopen.
+// The same scenario on app.js with one of the removed lines put back must count it (so a 0 here is the page, not a blind fixture).
+test('PK-W3: 5 tab clicks, 3 trips to the background, the 角色 sheet opened and closed 3 times: 0 extra GET, 0 stream reopened', async () => {
+  const app = readFileSync(join(REPO, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+  const dir = mkdtempSync(join(tmpdir(), 'pkw3-'));
+  const variant = (name, from, to) => {
+    assert.equal(app.split(from).length, 2, `anchor ${name}`);
+    const f = join(dir, `${name}.json`); writeFileSync(f, JSON.stringify({ 'ops/ro-stack/dashboard/app.js': app.replace(from, to) })); return `--files=${f}`;
+  };
+  try {
+    const cases = [[], [variant('reopen', '  if (stateStream) return;', '  if (stateStream && stateStreamWaiting.waiting()) return;')],
+      [variant('sheet-read', '  characterSheetOpen = detail.open;', '  characterSheetOpen = detail.open; if (detail.open) void refresh({ full: true });')],
+      // (no-grace: the foreground grace now matters only for a stream waiting for Native's full; test-g211-pk-w3-shown-probe.mjs)
+      [variant('tab-read', '    // PK-W3: the bag and the equipment are pushed fields already on screen; a tab is never a read (the quest page: restartStatePolling).', '    void refresh({ full: true, latencyTrace });')],
+      [variant('hidden-close', 'stateStreamWaiting.waiting() ? openStateStream() : undefined;', 'stateStreamWaiting.waiting() ? openStateStream() : closeStateStreamTemporarily();')],
+    ];
+    const runs = await pool(cases, (extra) => page('--scenario=lifecycle', ...extra));
+    const [now, reopen, sheet, tab, hidden] = cases.map((c) => runs.get(c).lifecycle);
+    assert.deepEqual([now.gets, now.reopened, now.open], [[], 0, 1], `this page: ${JSON.stringify(now)}`);
+    assert.ok(reopen.reopened > 0, 'reopen on an interest change is counted');
+    assert.ok(sheet.gets.some((g) => g.path.split('?')[0] === '/api/state'), 'a full read on opening the sheet is counted');
+    assert.ok(tab.gets.some((g) => g.path.split('?')[0] === '/api/state'), 'a full read on a tab click is counted');
+    assert.ok(hidden.reopened >= 3, 'closing the stream when hidden (and so reopening when shown) is counted');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('runtime samples of the bypass corpus FAIL on the real page', async () => {
   const runtimeSamples = SAMPLES.filter((s) => s.runtime);
   assert.ok(runtimeSamples.length >= 20);
@@ -210,4 +236,16 @@ test('runtime config mutations are caught: without user-action the actions scena
     assert.equal(actions.ok, false, 'user-action removed');
     assert.equal(game.ok, false, 'entry-read removed');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// GAP-1 (PK-G 12/16): the static layer cannot follow a global handed away as a plain value and read by a computed name elsewhere, or
+// code that arrives as text. The runtime layer does not need to: whatever name or text the code used, the read it makes is counted.
+test('GAP-1: a global read through a descriptor by a computed name, a global handed away as a value, and code fetched as text are all caught when they run', async () => {
+  const writings = [
+    "const k = ['set', 'Interval'].join(''), f = 'fe' + 'tch'; const run = Object.getOwnPropertyDescriptor(globalThis, k).value; run(() => Object.getOwnPropertyDescriptor(globalThis, f).value('/api/x'), 3000);",
+    "const box = { w: globalThis }; const pick = (o, n) => o.w[n]; pick(box, 'setInterval')(() => pick(box, 'fetch')('/api/x'), 3000);",
+    "const text = ['setInterval(() => fetch(', \"'/api/x'\", '), 3000)'].join(''); (0, eval)(text);",
+    "Promise.resolve(\"setInterval(() => fetch('/api/x'), 3000)\").then((code) => new Function(code)());",
+  ];
+  for (const code of writings) assert.ok(codes(await idleRun(code)).includes('IDLE_REPEAT_READ'), `not caught: ${code}`);
 });

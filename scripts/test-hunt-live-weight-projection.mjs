@@ -14,7 +14,7 @@ import {buildCommandView, createCommandResultPush} from '../ops/ro-stack/command
 
 // Live weight: the real push read model projects an accepted Native frame. --ammo: the real
 // Dashboard command functions run against SQL / broker doubles; neither starts a service.
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/character-query.mjs', import.meta.url), 'utf8');
 function actualFunction(name) {
   const match = source.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));
   assert.ok(match, `missing Dashboard function ${name}`);

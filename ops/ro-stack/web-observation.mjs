@@ -439,6 +439,7 @@ export class SseViewerRegistry {
       const query = new URLSearchParams(viewer.query);
       query.set('interest', normalizeObservationInterest(interest));
       viewer.query = query.toString();
+      this.broker().setHidden?.(viewer, this.interest(viewer) === ObservationInterest.HIDDEN); // PK-W3: same stream, fewer frames
     }
     return this.demand(characterId);
   }

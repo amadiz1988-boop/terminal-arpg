@@ -1,5 +1,5 @@
 {
- "note": "G8L-211 TalesWeaver NPC looks: class id -> data/sprite/npc/<name>.spr/.act (ro-client-full/tw-dec2026, scripts/lib/odin-rbl-tw.mjs). Native names the same ids in db/import/const.yml (TW_*). Full table: tw-dec2026/ids.json.",
+ "note": "G8L-211 TalesWeaver NPC looks: class id -> data/sprite/npc/<name>.spr/.act (ro-client-full/tw-dec2026, scripts/lib/odin-rbl-tw.mjs). Native names the same ids in db/import/const.yml (TW_*). Full table: tw-dec2026/ids.json. mob: G8L-211 TalesWeaver monsters, mob id -> data/sprite/몬스터/<name>.spr/.act (Native db/import/mob_db_tw.yml).",
  "npc": {
   "19000": "tw_2000000",
   "19001": "tw_2000001",
@@ -291,5 +291,12 @@
   "19367": "tw_47873",
   "19368": "tw_52782",
   "19369": "tw_60955"
+ },
+ "mob": {
+  "3931": "tw_greenleaf_jelly",
+  "3932": "tw_scorpion",
+  "3933": "tw_bubu",
+  "3934": "tw_maneater_flower",
+  "3935": "tw_dudu"
  }
 }

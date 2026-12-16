@@ -38,7 +38,7 @@ const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手�
 const DRONE_BUTTONS = [ // [name, label, icon]：空拍機的三顆鈕（PLAN §5.1 新鈕）
   ['home', '回到角色', '<circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>'],
   ['gyro', '體感', '<rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4 9a8 8 0 0 0 0 6M20 9a8 8 0 0 1 0 6"/>'], // drone-gyro：歪手機轉鏡頭（預設關）
-  ['sens', '速度', ''], // R3 速度檔：飛行＋轉視角＋體感共用，點一下循環 1×／1.5×／2×（SPEED.steps），存 localStorage
+  ['level', '回正', '<path d="M4 12h16"/><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>'], // drone-easy：體感開著才出現，俯仰回平視下 20°（R3 的速度檔收掉：推得越滿越快）
   ['up', '上升', '<path d="m6 15 6-6 6 6"/>'],
   ['down', '下降', '<path d="m6 9 6 6 6-6"/>'],
 ];
@@ -60,8 +60,8 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
 // left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only).
 // immersive(on): 沉浸模式's switch (the stage's director); left() ends it as well.
 // sound(): for one clip, a copy of what the player hears ({ stream, close }, app.js pageAudioCopy) or null; 12/06 user: the clip had no sound.
-// drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { lift(v), home() }，否則 null。開著時畫面右下出現 上升／下降（長按）
-// 與 回到角色 三顆鈕；回到角色＝放開沉浸鈕。舞台自己結束空拍機（odin-drone 事件 auto：不能探索了、換圖、Esc）時沉浸鈕也放開。Legacy 沒有空拍機，無原廠對應。
+// drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { lift(v), home() }，否則 null。開著時畫面右下出現 上升／下降（長按）、體感（開著時多一顆回正）
+// 與 回到角色（drone-easy R2 7：只留這幾顆）；回到角色＝放開沉浸鈕。舞台自己結束空拍機（odin-drone 事件 auto：不能探索了、換圖、Esc）時沉浸鈕也放開。Legacy 沒有空拍機，無原廠對應。
 export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, immersive = () => {}, sound = () => null, drone = () => null }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   const touch = view.matchMedia('(pointer: coarse)'), wide = view.matchMedia('(orientation: landscape)');
@@ -72,7 +72,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   const button = name => bar.querySelector(`.odin-fs-${name}`);
   const pad = doc.createElement('div');
   pad.className = 'odin-drone-pad'; pad.hidden = true;
-  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${name === 'sens' ? '' : svg(icon)}</i></button>`).join('');
+  pad.innerHTML = DRONE_BUTTONS.map(([name, label, icon]) => `<button type="button" class="odin-drone-${name} ro-ui-primitive" aria-label="${label}" title="${label}"><i>${svg(icon)}</i></button>`).join('');
   win.append(pad);
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
   const tour = createDroneTour({ doc, store: view.localStorage, flying: () => flying() !== null, gyroOn: () => gyro !== null });
@@ -282,14 +282,8 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   }
   pad.querySelector('.odin-drone-home').addEventListener('click', () => { if (directed) direct(); });
   // 體感（drone-gyro）：按下開（iOS 13+ 要在這一下裡問權限，拒絕＝提示、保持關），開的當下＝正前方；再按關，體感加過的角度減回去（歸零）。
-  // 每筆 devicemotion 換成這一下的偏航／俯仰（舞台 pad.gyro＝odin-drone.mjs createGyro），加進雲台目標（pad.turn，跟拖曳同一個），限速限加速度照舊。
-  let gyro = null, gyroSum = [0, 0], gyroAsking = false, sens = null;
-  // R3 速度檔：第一次用到才讀存檔（不在清單內＝1×）；每次空拍機開始、換檔、開體感都套到舞台。
-  const level = p => {
-    if (sens === null) { sens = p.SPEED.steps[0]; try { const v = Number(store?.getItem(p.SPEED.key)); if (p.SPEED.steps.includes(v)) sens = v; } catch { /* storage unavailable: default */ } }
-    return sens;
-  };
-  const applySpeed = () => { const p = flying(); if (!p?.SPEED) return; p.speed(level(p)); gyro?.sens(p.GYRO.sens * level(p)); };
+  // 每筆 devicemotion 換成這一下的偏航／俯仰（舞台 pad.gyro＝odin-drone.mjs createGyro，1:1＋去手抖），加進雲台目標（pad.turn，跟拖曳同一個，可同時用）。
+  let gyro = null, gyroSum = [0, 0], gyroAsking = false;
   const screenAngle = () => Number(view.screen?.orientation?.angle) || 0; // iOS 16.4 起有；更舊的沒有＝當直式（window.orientation 已棄用、lint 擋）
   const onOrient = event => gyro?.orient(event.beta, event.gamma);
   const onMotion = event => {
@@ -303,7 +297,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     flying()?.turn(-gyroSum[0], -gyroSum[1]); gyroSum = [0, 0]; paintGyro();
   }
   function gyroStart(p) {
-    gyro = p.gyro(p.GYRO.sens * (p.SPEED ? level(p) : 1)); gyroSum = [0, 0];
+    gyro = p.gyro(p.GYRO.sens); gyroSum = [0, 0];
     view.addEventListener('deviceorientation', onOrient); view.addEventListener('devicemotion', onMotion); paintGyro();
   }
   function gyroPress() {
@@ -328,18 +322,13 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   }
   function paintGyro() {
     pad.querySelector('.odin-drone-gyro').setAttribute('aria-pressed', String(gyro !== null));
-    pad.querySelector('.odin-drone-sens > i').textContent = `${sens ?? 1}×`;
+    pad.querySelector('.odin-drone-level').hidden = gyro === null;
   }
   pad.querySelector('.odin-drone-gyro').addEventListener('click', gyroPress);
-  pad.querySelector('.odin-drone-sens').addEventListener('click', () => {
-    const p = flying(); if (!p?.SPEED) return;
-    const steps = p.SPEED.steps; sens = steps[(steps.indexOf(level(p)) + 1) % steps.length]; applySpeed();
-    try { store?.setItem(p.SPEED.key, String(sens)); } catch { /* not kept */ }
-    paintGyro();
-  });
+  pad.querySelector('.odin-drone-level').addEventListener('click', () => { flying()?.level(); gyroSum = [0, 0]; }); // 回正之後關體感不再把角度減回去
   paintGyro();
   function droneChanged(event) {
-    if (!event.detail?.on) { liftEnd(); gyroStop(); } else { applySpeed(); paintGyro(); }
+    if (!event.detail?.on) { liftEnd(); gyroStop(); } else paintGyro();
     if (event.detail?.auto && directed) direct(); else paint();
   }
   doc.addEventListener('odin-drone', droneChanged);

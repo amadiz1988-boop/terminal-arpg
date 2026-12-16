@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rblKey } from '../../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { sha256 } from './odin-rbl-assets.mjs';
+import { cp949Latin1 } from './odin-rbl-kr.mjs';
 
 export const TW_DIR = 'tw-dec2026';
 export const TW_NPC_PATH = 'docs/project-control/odin-rbl-tw-npc.json';
@@ -24,6 +25,17 @@ export function readTwNpcs(repo) {
   return npc;
 }
 
+// G8L-211 TW monsters (12/16): mob id -> data/sprite/몬스터/<name>.spr/.act, the same MonsterTable merge as the npc rows (Native
+// tools/tw-monsters/tw_monsters.json, db/import/mob_db_tw.yml). Legacy DB.isMonster takes 1001-3999 (DBManager.js:1180), so no head layer.
+export const TW_MOB_MIN = 1001, TW_MOB_MAX = 3999;
+export function readTwMobs(repo) {
+  const { mob = {} } = JSON.parse(readFileSync(join(repo, TW_NPC_PATH), 'utf8'));
+  for (const [id, name] of Object.entries(mob)) {
+    if (!(Number(id) >= TW_MOB_MIN && Number(id) <= TW_MOB_MAX) || !/^tw_[0-9a-z_]+$/.test(name)) throw new Error(`bad TW mob row ${id}: ${name}`);
+  }
+  return mob;
+}
+
 // Adds the TW rows whose key the manifest lacks and folds MANIFEST-TW.csv into manifest.sha256 / count, as addKoreanRows does.
 export function addTwRows(manifest, clientRoot) {
   const root = join(clientRoot, TW_DIR);
@@ -33,7 +45,7 @@ export function addTwRows(manifest, clientRoot) {
     if (!line) continue;
     const [path, size, sha] = line.split(',');
     manifest.count++;
-    const key = rblKey(path);
+    const key = rblKey(cp949Latin1(path) ?? path); // Legacy asks for 몬스터 as its cp949 bytes (addKoreanRows); ASCII paths are unchanged
     if (manifest.rows.has(key)) continue;
     manifest.rows.set(key, { path, safe: null, source: TW_DIR, size: Number(size), sha256: sha, winner: true, file: join(root, ...path.split('/')) });
     added++;

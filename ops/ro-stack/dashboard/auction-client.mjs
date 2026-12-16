@@ -94,7 +94,8 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     const zeny = state?.character?.zeny ?? state?.derived?.zeny, revision = state?.automationNative?.revision, gen = state?.inventoryGeneration;
     live = {...live, ...(zeny !== undefined ? {zeny} : {}), ...(revision !== undefined && revision !== null ? {revision} : {}),
       ...(gen !== undefined ? {gen, inventory: state.inventory} : {}), ...(state?.derived?.weight !== undefined ? {weight: state.derived.weight} : {})};
-    for (const wake of [...liveWaiters]) wake();
+    const wakes = [...liveWaiters]; // copy: a waiter may re-register while being woken
+    for (const wake of wakes) wake();
   }
   // The bag keeps the opening read's identity only where the same item still holds the same slot; a new slot is shown, not tradable.
   function foldLive() {
@@ -251,6 +252,8 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
       }
       let state = outcome === 'UNCERTAIN' ? 'UNCERTAIN' : outcome === 'REJECTED' ? 'REJECTED' : !values ? auctionCompletion(command, receipt, raw)
         : !characterLive || auctionValuesComplete(command, values, live) ? 'CONFIRMED' : 'AWAITING_READBACK';
+      // Every confirmed command moved the ownership revision (a cancel too): the next command on this page must expect the new one.
+      if (values && state === 'CONFIRMED' && command.resultingRevision > raw.revision) raw.revision = command.resultingRevision;
       if (values?.zeny !== undefined && state === 'CONFIRMED') foldLive(); // a cancel moves no wallet/bag: nothing to fold
       // No values (rt:1, older Native, a dropped value set): checking stays; the player's 重新整理 reads the command once.
       if (state === 'PENDING') state = 'AWAITING_READBACK';

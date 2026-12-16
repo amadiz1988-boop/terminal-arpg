@@ -100,8 +100,6 @@ function violations(files: Record<string, string>): string[] {
     for (const [id] of [...OPEN, ...LEGACY, ...EXTRA]) if (!ids.includes(id)) out.push(`ranking lacks ${id}`);
     for (const [id] of MOUNT) if (ids.includes(id)) out.push(`ranking offers mount id ${id}`);
   }
-  const firstJobIds = idList(files[DASH], 'const allowedFirstJobIds');
-  if (firstJobIds.includes(21) || !firstJobIds.includes(4046)) out.push(`allowedFirstJobIds ${firstJobIds.join()}`);
   if (!/job-table:begin legacy\n\s*23, 24, 25, 4046\n/.test(files[PERL])) out.push('perl eden legacy ids');
 
   const jobs = loadJobTable();
@@ -189,7 +187,6 @@ describe('G8L-211 job id table', () => {
       ['resolver keys 21', RESOLVER, "    21: 'crusader',", "    21: 'taekwon',"],
       ['job-change-ui monk name', CHANGE_UI, "15: '武道家'", "15: '武僧'"],
       ['dashboard ranking offers 21', DASH, '  0, 1, 2, 3, 4, 5, 6, 7,', '  0, 1, 2, 3, 4, 5, 6, 21, 7,'],
-      ['first-job ids keep 21', DASH, '  1, 2, 3, 4, 5, 6, 23,', '  1, 2, 3, 4, 5, 6, 21, 23,'],
       ['perl eden keeps 21', PERL, '    23, 24, 25, 4046\n', '    21, 23, 24, 25, 4046\n'],
     ];
     for (const [label, file, from, to] of mutants) {

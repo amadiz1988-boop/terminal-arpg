@@ -239,11 +239,11 @@ void test('the record holds the files of every effect id the maps place (bubble%
 // getBodyPath (DBManager.js:1446-1492, after the npcidentity rows DB.init merges into MonsterTable :669-697) sends to its sprite, the tree holds
 // that sprite from the TW root, scope.json hands the rows to the stage (installLookTables npc), and the generator draws them (actors.npcs).
 void test('TW NPC looks: every row is an NPC id Legacy draws from data/sprite/npc/<row>, held in the tree from tw-dec2026 and handed to the stage', async () => {
-  const { readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
+  const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
   const rows = readTwNpcs(repo);
   assert.ok(Object.keys(rows).length > 0);
   const { npc = {} } = record.paperdoll.tables ?? {};
-  assert.deepEqual(npc, rows, 'scope tables carry the rows (installLookTables npc)');
+  assert.deepEqual(npc, { ...rows, ...readTwMobs(repo) }, 'scope tables carry the rows (installLookTables npc), the TW monster rows too');
   assert.equal(JSON.parse(payloadOf(record).scope).tables.npc[Object.keys(rows)[0]], Object.values(rows)[0], 'scope.json too');
   const before = Object.fromEntries(Object.keys(rows).map(id => [id, DB.getBodyPath(Number(id), 0)]));
   for (const path of Object.values(before)) assert.equal(path, 'data/sprite/npc/1_etc_01', 'without the rows Legacy draws its placeholder');
@@ -276,5 +276,43 @@ void test('TW NPC looks: readTwNpcs refuses an id outside 19000-19998 or a non t
     assert.equal(manifest.rows.get('data/sprite/npc/1_etc_01.spr'), kept, 'a name the client holds stays the client\'s');
     assert.deepEqual({ ...manifest.rows.get('data/sprite/npc/tw_1.spr'), file: null }, { path: 'data/sprite/npc/tw_1.spr', safe: null, source: TW_DIR, size: 10, sha256: 'aa', winner: true, file: null });
     assert.equal(manifest.rows.get('data/sprite/npc/tw_1.spr').file, join(dir, TW_DIR, 'data', 'sprite', 'npc', 'tw_1.spr'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// G8L-211 TW monsters (12/16): each mob row is a Native mob id (db/import/mob_db_tw.yml) Legacy's getBodyPath sends to data/sprite/몬스터/<row>
+// (DBManager.js:1551, cp949 bytes), held in the tree from tw-dec2026, drawn by the generator (actors.mobs) and named in the asset index.
+void test('TW monsters: every mob row is a monster id Legacy draws from data/sprite/몬스터/<row>, held from tw-dec2026, named in Chinese', async () => {
+  const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
+  const rows = readTwMobs(repo), npcs = readTwNpcs(repo);
+  assert.deepEqual(Object.keys(rows).map(Number), [3931, 3932, 3933, 3934, 3935]);
+  const vendored = new Set(Object.keys(tables.MonsterTable).map(Number));
+  const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
+  for (const [id, name] of Object.entries(rows)) {
+    assert.ok(!vendored.has(Number(id)) && !(id in npcs), `${id} is a new id`);
+    assert.match(names.get(Number(id))?.canonicalZhHant ?? '', /^(TW)?[㐀-鿿]+$/u, `${id} has a Chinese name`); // TW蠍子: same name as RO mob 1001 without the prefix (owner, 12/16)
+    assert.ok(record.scope.mobs.includes(Number(id)) && !record.scope.mobsAbsent.includes(Number(id)), `${id} is drawn, not a stand-in`);
+    Object.assign(tables.MonsterTable, { [id]: name });
+    try {
+      const path = DB.getBodyPath(Number(id), 0);
+      assert.equal(path, `data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/${name}`);
+      for (const ext of ['spr', 'act']) assert.equal(record.files.find(file => file.key === `${path}.${ext}`)?.source, TW_DIR, `${path}.${ext} from ${TW_DIR}`);
+    } finally { delete tables.MonsterTable[id]; }
+  }
+});
+
+void test('TW monsters: readTwMobs refuses an id outside 1001-3999 or a non tw_ name; addTwRows keys 몬스터 by its cp949 bytes', async () => {
+  const { readTwMobs, addTwRows, TW_DIR, TW_NPC_PATH } = await import('./lib/odin-rbl-tw.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'tw-mob-'));
+  try {
+    mkdirSync(join(dir, 'docs/project-control'), { recursive: true });
+    const spec = mob => { writeFileSync(join(dir, TW_NPC_PATH), JSON.stringify({ npc: {}, mob })); return () => readTwMobs(dir); };
+    assert.deepEqual(spec({ 1001: 'tw_a', 3999: 'tw_b_2' })(), { 1001: 'tw_a', 3999: 'tw_b_2' });
+    for (const bad of [{ 1000: 'tw_a' }, { 4000: 'tw_a' }, { 19000: 'tw_a' }, { 3931: 'poring' }, { 3931: 'TW_A' }, { 3931: 'tw_a/../x' }]) assert.throws(spec(bad), /bad TW mob row/, JSON.stringify(bad));
+    mkdirSync(join(dir, TW_DIR));
+    writeFileSync(join(dir, TW_DIR, 'MANIFEST-TW.csv'), 'path,size,sha256\ndata/sprite/몬스터/tw_a.spr,10,aa\n');
+    const manifest = { sha256: 'm', count: 0, rows: new Map() };
+    assert.deepEqual(addTwRows(manifest, dir), { added: 1 });
+    assert.equal(manifest.rows.get('data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/tw_a.spr')?.path, 'data/sprite/몬스터/tw_a.spr', 'the key is the name Legacy asks for');
+    assert.equal(manifest.rows.get('data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/tw_a.spr').file, join(dir, TW_DIR, 'data', 'sprite', '몬스터', 'tw_a.spr'));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

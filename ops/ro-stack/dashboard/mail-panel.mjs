@@ -223,11 +223,13 @@ if (typeof document !== 'undefined') {
   const host = document.querySelector('#mailPanel');
   if (host) {
     const panel = createMailPanel({host});
-    window.addEventListener('pagehide', () => panel.detach());
-    window.addEventListener('g211-command-scope-end', () => panel.detach());
+    // PK-W3 (W-C-51): the mail window is read once when it is first opened; after that it follows the push (native:mail).
+    // Leaving the page or the command scope drops that copy, so the next opening reads once again.
     let loaded = false;
+    window.addEventListener('pagehide', () => { loaded = false; panel.detach(); });
+    window.addEventListener('g211-command-scope-end', () => { loaded = false; panel.detach(); });
     document.addEventListener('click', event => {
-      if (event.target?.closest?.('[data-tab="mail"]')) { loaded = true; void panel.load(); }
+      if (event.target?.closest?.('[data-tab="mail"]') && !loaded) { loaded = true; void panel.load(); }
     });
     if (document.querySelector('#mail.active')) { loaded = true; void panel.load(); }
     window.addEventListener('native:mail', ({detail}) => {

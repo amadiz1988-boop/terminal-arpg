@@ -34497,6 +34497,156 @@
       ]
     },
     {
+      "mobId": 3931,
+      "aegisName": "TW_GREENLEAF_JELLY",
+      "internalName": "TW_GREENLEAF_JELLY",
+      "zhHantName": "綠葉果凍雞",
+      "canonicalZhHant": "綠葉果凍雞",
+      "enName": "TW Greenleaf Jelly",
+      "aliases": [
+        "TW Greenleaf Jelly",
+        "TW_GREENLEAF_JELLY",
+        "綠葉果凍雞"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100022 (绿叶果冻鸡; zh-Hant by character conversion, G8L-211 12/16)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3932,
+      "aegisName": "TW_SCORPION",
+      "internalName": "TW_SCORPION",
+      "zhHantName": "TW蠍子",
+      "canonicalZhHant": "TW蠍子",
+      "enName": "TW Scorpion",
+      "aliases": [
+        "TW Scorpion",
+        "TW_SCORPION",
+        "TW蠍子"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100053 (蝎子; zh-Hant by character conversion, G8L-211 12/16; named TW蠍子 by the owner, RO mob 1001 is also 蠍子)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3933,
+      "aegisName": "TW_BUBU",
+      "internalName": "TW_BUBU",
+      "zhHantName": "布布",
+      "canonicalZhHant": "布布",
+      "enName": "TW Bubu",
+      "aliases": [
+        "TW Bubu",
+        "TW_BUBU",
+        "布布"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100045 (布布; zh-Hant by character conversion, G8L-211 12/16)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3934,
+      "aegisName": "TW_MANEATER_FLOWER",
+      "internalName": "TW_MANEATER_FLOWER",
+      "zhHantName": "食人花妖",
+      "canonicalZhHant": "食人花妖",
+      "enName": "TW Maneater Flower",
+      "aliases": [
+        "TW Maneater Flower",
+        "TW_MANEATER_FLOWER",
+        "食人花妖"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100020 (食人花妖; zh-Hant by character conversion, G8L-211 12/16)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3935,
+      "aegisName": "TW_DUDU",
+      "internalName": "TW_DUDU",
+      "zhHantName": "嘟嘟",
+      "canonicalZhHant": "嘟嘟",
+      "enName": "TW Dudu",
+      "aliases": [
+        "TW Dudu",
+        "TW_DUDU",
+        "嘟嘟"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100186 (嘟嘟; zh-Hant by character conversion, G8L-211 12/16)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
       "mobId": 20255,
       "aegisName": "ILL_TEDDY_BEAR_R",
       "internalName": "ILL_TEDDY_BEAR_R",

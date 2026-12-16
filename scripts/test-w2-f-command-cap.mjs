@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { createItemActionAdmission, createPlayerCommandCap } from '../ops/ro-stack/item-action-admission.mjs';
 import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const source = (readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
 const HttpError = runInNewContext(source.slice(source.indexOf('class HttpError extends Error {'), source.indexOf('\nconst serviceEntryAdmission')) + '\nHttpError', { Error });
 const at = source.indexOf('function consumeRateLimit(');
 const consume = runInNewContext('(' + source.slice(at, source.indexOf('\n}\n', at) + 2) + ')');

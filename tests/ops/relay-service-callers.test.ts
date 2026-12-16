@@ -9,10 +9,11 @@ import {readFileSync} from 'node:fs';
 // connectServicePush, StateEventSource, the delta client, nor C8 replay is substituted.
 const run = promisify(execFile);
 const root = fileURLToPath(new URL('../../', import.meta.url));
-it('service combat receiver has its exact F028 registry row and F147 residual route remains', () => {
+it('service combat receiver has its exact F028 registry row and the F147 residual route is retired (G8L-211 PK-W1)', () => {
   const registry = JSON.parse(readFileSync(new URL('../../docs/g211/flow-registry.json', import.meta.url), 'utf8'));
   expect(registry.entries).toContainEqual({kind:'sse-event', file:'ops/ro-stack/dashboard/service-push.mjs', key:'listen:combat', flow:'F028'});
-  expect(registry.entries).toContainEqual({kind:'route',file:'ops/ro-stack/dashboard.mjs',key:'GET /api/combat-snapshot',flow:'F147',residual:'2026-11-30'});
+  expect(registry.entries.filter((e: {key: string; flow: string}) => e.flow === 'F147' || /combat-snapshot/.test(e.key))).toEqual([]);
+  expect(registry.retiredFlows).toContainEqual(expect.objectContaining({id: 'F147', owner: 'PK-W1'}));
 });
 const mutations = [
   {name: 'native-default', file: '/service-push.mjs',

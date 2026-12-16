@@ -30,7 +30,7 @@ import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
 import { OPENKORE_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8');
 const DashboardHttpError = vm.runInNewContext(source.slice(source.indexOf('class HttpError extends Error {'), source.indexOf('\nconst serviceEntryAdmission')) + '\nHttpError', { Error });
 class HttpError extends DashboardHttpError { get status() { return this.statusCode; } }
 const account = { accountId: 20, characterId: 30 };

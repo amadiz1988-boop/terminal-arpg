@@ -1,8 +1,8 @@
 // G8L-211 空拍機體感（drone-gyro；使用者 12/10「歪手機轉鏡頭」）against the real sources in real Chromium (390x844, touch)：odin-rbl-stage.mjs＋vendored Legacy
 // Camera／MapRenderer、odin-hunt-stage.mjs、odin-drone.mjs、odin-explore.mjs、odin-fullscreen.mjs、odin-eye.css，接法同 test-g211-odin-drone-stage.mjs（同一段頁面，
 // 逐字沿用；唯一差別：錄音機包 pad 時其餘成員（turn、gyro、GYRO）照 app.js 原樣透傳）。手機用合成的 deviceorientation／devicemotion 事件（60 Hz、Playwright 假時鐘）；iOS 13+ 的 requestPermission 用頁面裝上的替身（記下是否在使用者手勢裡被呼叫）。
-// 指令通道是錄音機（post）：體感操作送出的角色指令必須 0 筆。期望值出處：工作單（預設關、iOS 在點擊裡問、拒絕提示保持關、開的當下＝正前方、再按歸零、靈敏度存
-// localStorage、直式／橫式）＋GyroWiki 自然靈敏度（手機轉 θ、鏡頭轉 θ×靈敏度）；橫式的裝置軸照 W3C DeviceOrientation（screen.orientation.angle 90＝逆時針）。
+// 指令通道是錄音機（post）：體感操作送出的角色指令必須 0 筆。期望值出處：工作單（預設關、iOS 在點擊裡問、拒絕提示保持關、開的當下＝正前方、再按歸零、直式／橫式）
+// ＋drone-easy R2 5（手機轉多少畫面轉多少＝1:1、回正鍵、速度檔收掉）＋R2 7（教學 ≤ 3 步）＋GyroWiki 自然靈敏度；橫式的裝置軸照 W3C DeviceOrientation（screen.orientation.angle 90＝逆時針）。
 // 每條規則有變異，每個都必須讓一個情境變紅。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -60,8 +60,8 @@ try {
   Models.init(null, { buffer: new Float32Array(roof) });
   GraphicsSettings.occluderFade = 'fade'; // the player's own setting (Legacy's default is off): the drone turns it off and must give it back
   // The drone's controls as the page gets them (stage.drone()), with a recorder in between: what the stick, the keys and the lift buttons sent it.
-  window.pads = []; window.speeds = []; window.speedSeen = () => window.speeds.at(-1);
-  const drone = () => { const p = stage.drone(); return p && { ...p, stick: (x, y) => { window.pads.push(['stick', x, y]); p.stick(x, y); }, lift: v => { window.pads.push(['lift', v]); p.lift(v); }, home: () => { window.pads.push(['home']); p.home(); }, speed: v => { window.speeds.push(v); return p.speed(v); } }; };
+  window.pads = [];
+  const drone = () => { const p = stage.drone(); return p && { ...p, stick: (x, y) => { window.pads.push(['stick', x, y]); p.stick(x, y); }, lift: v => { window.pads.push(['lift', v]); p.lift(v); }, home: () => { window.pads.push(['home']); p.home(); } }; };
   window.sent = []; window.events = [];
   document.addEventListener('odin-drone', e => window.events.push(e.detail));
   window.x = createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok', storage: null, drone,
@@ -86,8 +86,8 @@ try {
   let rr = { alpha: 0, beta: 0, gamma: 0 };
   setInterval(() => window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate: rr, interval: 16 })), 16);
   window.spin = (r, ms) => { rr = r; setTimeout(() => { rr = { alpha: 0, beta: 0, gamma: 0 }; }, ms); };
-  window.gy = () => { const b = document.querySelector('.odin-drone-gyro'), s = document.querySelector('.odin-drone-sens'), h = document.querySelector('.odin-fs-hint');
-    return { shown: Boolean(b) && !b.closest('[hidden]'), pressed: b?.getAttribute('aria-pressed') ?? null, sens: !s || s.hidden ? null : s.textContent, hint: h?.textContent ?? null }; };
+  window.gy = () => { const b = document.querySelector('.odin-drone-gyro'), l = document.querySelector('.odin-drone-level'), h = document.querySelector('.odin-fs-hint');
+    return { shown: Boolean(b) && !b.closest('[hidden]'), pressed: b?.getAttribute('aria-pressed') ?? null, level: Boolean(l) && !l.hidden, hint: h?.textContent ?? null }; };
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
 </script>`;
@@ -161,23 +161,24 @@ const turnLeft = async (page, rate, ms = 1000, rr = { alpha: 0, beta: 0, gamma: 
 const wrap = a => ((((a + 180) % 360) + 360) % 360) - 180;
 const near = (a, b, eps, label) => assert.ok(Math.abs(a - b) <= eps, `${label}: ${a} 不是 ${b}（±${eps}）`);
 
-// G1 iOS 允許：預設關；按下在這一下裡問兩個權限 → 開；手機往左轉 30° → 鏡頭往左 30°（靈敏度 1）、俯仰不動；再按 → 關、鏡頭回開的當下（歸零）、之後再轉不動。
+// G1 iOS 允許：預設關；按下在這一下裡問兩個權限 → 開（回正鍵跟著出現）；手機往左轉 30° → 鏡頭往左 30°（1:1）、俯仰不動；再按 → 關、鏡頭回開的當下（歸零）、之後再轉不動。
 // 全程沒有角色指令。
 const grant = async page => {
   await fly(page);
-  assert.deepEqual(await gy(page), { shown: true, pressed: 'false', sens: '1×', hint: null }, '空拍機開著：體感鈕在、預設關；速度檔（R3 起一直在）1×');
+  assert.deepEqual(await gy(page), { shown: true, pressed: 'false', level: false, hint: null }, '空拍機開著：體感鈕在、預設關；回正鍵只在體感開著時出現');
+  assert.equal(await page.evaluate(() => document.querySelector('.odin-drone-sens')), null, 'drone-easy R2 7：速度檔鈕拿掉');
   await page.evaluate(() => window.ios('granted'));
   await tapGyro(page);
   assert.deepEqual(await page.evaluate(() => window.asked), [['DeviceMotionEvent', true], ['DeviceOrientationEvent', true]], 'iOS：兩個權限都在點擊手勢裡問');
-  assert.deepEqual(await gy(page), { shown: true, pressed: 'true', sens: '1×', hint: null }, '允許 → 開');
+  assert.deepEqual(await gy(page), { shown: true, pressed: 'true', level: true, hint: null }, '允許 → 開、回正鍵出現');
   assert.deepEqual(await page.evaluate(() => window.listening), { devicemotion: 1, deviceorientation: 1 }, '開：兩個監聽');
   await page.evaluate(() => window.hold(90, 0));
   const [y0, p0] = await yawPitch(page);
   await turnLeft(page, 30); await page.clock.runFor(4000);
   const [y1, p1] = await yawPitch(page);
-  near(wrap(y1 - y0), 45, 1, '手機往左 30° → 鏡頭偏航 +45（R3：1× ＝ 體感基準 1.5）'); near(p1, p0, 0.3, '俯仰不動');
+  near(wrap(y1 - y0), 30, 1, '手機往左 30° → 鏡頭偏航 +30（drone-easy 1:1；R3 是 ×1.5＝45）'); near(p1, p0, 0.3, '俯仰不動');
   await tapGyro(page); await page.clock.runFor(4000);
-  assert.equal((await gy(page)).pressed, 'false', '再按：關');
+  assert.deepEqual(await gy(page), { shown: true, pressed: 'false', level: false, hint: null }, '再按：關、回正鍵收起');
   assert.deepEqual(await page.evaluate(() => window.listening), { devicemotion: 0, deviceorientation: 0 }, '關：監聽拆乾淨');
   near(wrap((await yawPitch(page))[0] - y0), 0, 0.5, '歸零：回到開的當下');
   await turnLeft(page, 30); await page.clock.runFor(2000);
@@ -198,7 +199,7 @@ const deny = async page => {
   assert.deepEqual(await page.evaluate(() => window.sent), []);
 };
 // G3 橫式（screen.orientation.angle 90，手機逆時針轉、頂端朝左；Android：沒有 requestPermission，按下就開）：繞世界上方（＝裝置 x 軸）往左轉 30° → 偏航 +30；
-// 往前傾 20°（繞螢幕 −x＝裝置 +y；往後仰會先碰到既有的不露白俯仰下限）→ 低頭 20（俯仰 +20）。
+// 往前傾 20°（繞螢幕 −x＝裝置 +y）→ 低頭 20（俯仰 +20）。1:1（drone-easy；R3 是 ×1.5）。
 // 最後躺著（螢幕朝下）再往左轉 30°：player space 仍是偏航 +30。
 const landscape = async page => {
   const cdp = await page.context().newCDPSession(page);
@@ -212,63 +213,38 @@ const landscape = async page => {
   const [y0, p0] = await yawPitch(page);
   await turnLeft(page, 30, 1000, { alpha: 0, beta: 30, gamma: 0 }); await page.clock.runFor(4000);
   const [y1, p1] = await yawPitch(page);
-  near(wrap(y1 - y0), 45, 1, '橫式：往左 30° → 偏航 +45（R3）'); near(p1, p0, 0.3, '橫式：偏航時俯仰不動');
+  near(wrap(y1 - y0), 30, 1, '橫式：往左 30° → 偏航 +30'); near(p1, p0, 0.3, '橫式：偏航時俯仰不動');
   await turnLeft(page, 20, 1000, { alpha: 0, beta: 0, gamma: 20 }); await page.clock.runFor(4000);
   const [y2, p2] = await yawPitch(page);
-  near(p2 - p1, 30, 1, '橫式：往前傾 20° → 低頭 30（R3）'); near(wrap(y2 - y1), 0, 0.3, '橫式：俯仰時偏航不動');
+  near(p2 - p1, 20, 1, '橫式：往前傾 20° → 低頭 20'); near(wrap(y2 - y1), 0, 0.3, '橫式：俯仰時偏航不動');
   // 躺著舉在臉上（螢幕朝下，裝置的「上」＝ −z）：繞世界上方往左轉 30°＝繞裝置 −z，player space 仍是偏航 +30（不看方向事件就變 0）
   await page.evaluate(() => window.hold(180, 0));
   await turnLeft(page, 30, 1000, { alpha: -30, beta: 0, gamma: 0 }); await page.clock.runFor(4000);
-  near(wrap((await yawPitch(page))[0] - y2), 45, 1, '橫式躺著：往左 30° → 偏航 +45（R3）');
+  near(wrap((await yawPitch(page))[0] - y2), 30, 1, '橫式躺著：往左 30° → 偏航 +30');
 };
-// G4 速度檔（R3）：點一下換下一檔（1 → 1.5），存 localStorage；往左轉 30° → 67.5°（1.5 × 1.5）。回到角色：體感跟著關；再飛一次預設關、檔位還在。
-const sens = async page => {
+// G4 回正（drone-easy R2 5「體感（含回正）」）：開體感、往後仰 20°（抬頭）並往左轉 30°，按回正 → 俯仰回 home（平視下 20°）、偏航不動；
+// 之後關體感不再把角度減回去（回正後的畫面就是新的正前方）。回到角色：體感跟著關；再飛一次預設關、回正鍵收著。
+const level = async page => {
   await fly(page);
   await page.evaluate(() => window.android());
-  await tapGyro(page); await tapGyro(page, '.odin-drone-sens');
-  assert.equal((await gy(page)).sens, '1.5×');
-  assert.equal(await page.evaluate(() => localStorage.getItem('ghost-island.odin-drone-speed.v1')), '1.5', '存 localStorage');
+  await tapGyro(page);
   await page.evaluate(() => window.hold(90, 0));
-  const [y0] = await yawPitch(page);
-  await turnLeft(page, 30); await page.clock.runFor(5000);
-  near(wrap((await yawPitch(page))[0] - y0), 67.5, 1.5, '速度 1.5：30° → 67.5°');
+  await turnLeft(page, 30); await turnLeft(page, 20, 1000, { alpha: 0, beta: 20, gamma: 0 }); await page.clock.runFor(2000);
+  const [y1] = await yawPitch(page);
+  await tapGyro(page, '.odin-drone-level'); await page.clock.runFor(1000);
+  const [y2, p2] = await yawPitch(page);
+  near(p2, 200, 0.3, '回正：俯仰 200'); near(wrap(y2 - y1), 0, 0.3, '回正：偏航不動');
+  await tapGyro(page); await page.clock.runFor(1000);
+  const [y3, p3] = await yawPitch(page);
+  near(wrap(y3 - y2), 0, 0.3, '回正後關體感：偏航不跳回'); near(p3, 200, 0.3, '回正後關體感：俯仰不跳回');
+  await tapGyro(page);
   assert.equal(await press(page, '.odin-drone-home'), true); await page.clock.runFor(200);
   assert.equal((await d(page)).on, false);
+  assert.deepEqual(await page.evaluate(() => window.listening), { devicemotion: 0, deviceorientation: 0 }, '回到角色：體感跟著關、監聽拆乾淨');
   await turnLeft(page, 30); // 空拍機結束後的事件：不丟錯、不動 Legacy 鏡頭
   assert.equal(await press(page, '.odin-fs-close'), true); await page.clock.runFor(100);
   await fly(page);
-  assert.deepEqual(await gy(page), { shown: true, pressed: 'false', sens: '1.5×', hint: null }, '再飛：體感預設關、速度檔還在');
-  await tapGyro(page);
-  assert.equal((await gy(page)).sens, '1.5×', '檔位還在');
-};
-// G5 存過的檔位（上次 2×）：新頁面讀回來；往左 20°/s 轉 1 秒 → 60°（20 × 1.5 × 2）。
-const stored = async page => {
-  await fly(page);
-  await page.evaluate(() => window.ios('granted'));
-  await tapGyro(page);
-  assert.equal((await gy(page)).sens, '2×', '讀回 localStorage');
-  await page.evaluate(() => window.hold(90, 0));
-  const [y0] = await yawPitch(page);
-  await turnLeft(page, 20); await page.clock.runFor(7000);
-  near(wrap((await yawPitch(page))[0] - y0), 60, 1.5, '速度 2：20° → 60°');
-};
-
-// G6 速度檔不靠體感（R3）：沒開體感也在；點一下循環 1× → 1.5× → 2× → 1×；存 localStorage；舞台的空拍機收到同一檔。
-const speed = async page => {
-  await fly(page);
-  assert.equal((await gy(page)).sens, '1×', '沒開體感也看得到速度檔');
-  const labels = [];
-  for (let i = 0; i < 4; i++) { await tapGyro(page, '.odin-drone-sens'); labels.push((await gy(page)).sens); }
-  assert.deepEqual(labels, ['1.5×', '2×', '1×', '1.5×'], '循環 1 → 1.5 → 2 → 1');
-  assert.equal(await page.evaluate(() => localStorage.getItem('ghost-island.odin-drone-speed.v1')), '1.5', '存 localStorage');
-  assert.equal(await page.evaluate(() => window.speedSeen()), 1.5, '舞台的空拍機收到同一檔（飛行＋轉視角共用）');
-};
-
-// G7 存過 2×：一開空拍機（沒碰任何鈕）鈕上就是 2×，舞台的空拍機也已經是 2×。
-const resume = async page => {
-  await fly(page);
-  assert.equal((await gy(page)).sens, '2×', '存過的檔位一開就在');
-  assert.equal(await page.evaluate(() => window.speedSeen()), 2, '舞台的空拍機一開就是 2×');
+  assert.deepEqual(await gy(page), { shown: true, pressed: 'false', level: false, hint: null }, '再飛：體感預設關、回正鍵收著');
 };
 
 // G6 R2（使用者 12/10）：新手提示字（按住拖動移動…）不准和右下任何空拍機按鈕重疊。空拍機開、體感開（回到角色／體感／靈敏度／上升／下降全在），提示字顯示，量矩形。
@@ -308,10 +284,10 @@ const hintClear = async page => {
   for (const [name, b] of [...buttons, ['hint', hint]]) assert.ok(help.box[2] <= b[0] || b[2] <= help.box[0] || help.box[3] <= b[1] || b[3] <= help.box[1], `「?」${help.box} 與 ${name} ${b} 相交`);
 };
 
-// 第一次空拍機的 5 步線條引導（共 ≤16 秒）；做出動作提早下一步；略過；看完或略過寫 localStorage；「?」重播；
+// 第一次空拍機的 3 步線條引導（drone-easy R2 7：≤ 3 步，共 ≤ 10.4 秒）；做出動作提早下一步；略過；看完或略過寫 localStorage；「?」重播；
 // 教學期間 0 筆角色指令、不擋原本手勢（拖曳照樣轉 Legacy 鏡頭）。
-const TEXTS = ['推動搖桿飛行', '拖曳轉視角', '雙指縮放', '升降高度', '點這裡開體感'];
-const TILT = '歪手機轉視角（左右轉＝左右看，前傾＝往下看）';
+const TEXTS = ['推搖桿飛行（會自己越過建築）', '拖曳看四周、往下拖看天空', '點這裡開體感'];
+const TILT = '手機轉多少、畫面就轉多少（往後仰＝看天空）';
 const ringBounds = page => page.evaluate(() => document.querySelectorAll('.odin-tour-svg .t-ring').length > 0 &&
   Array.from(document.querySelectorAll('.odin-tour-svg .t-ring')).every(ring => {
     const r = ring.getBoundingClientRect();
@@ -336,13 +312,14 @@ const tourOnce = async page => {
   await fly(page);
   assert.equal(await tourText(page), TEXTS[0], '第一次進空拍機：自動播第 1 步');
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.odin-tour')).pointerEvents), 'none', '疊層不吃觸控');
-  for (let i = 1; i < 4; i++) { await page.clock.runFor(2800); assert.equal(await tourText(page), TEXTS[i], `第 ${i + 1} 步`); }
+  await page.clock.runFor(2800); assert.equal(await tourText(page), TEXTS[1], '第 2 步');
   await noCommands(page);
   await page.clock.runFor(2800);
-  assert.equal(await tourText(page), TEXTS[4], '第五步先邀請開體感');
+  assert.equal(await tourText(page), TEXTS[2], '第 3 步（最後一步）邀請開體感');
+  assert.equal(await page.evaluate(() => document.querySelector('.odin-tour-step').textContent), '3/3', '總共 3 步');
   await checkPulse(page);
   await page.clock.runFor(2000);
-  assert.equal(await tourText(page), null, '不開體感也會在 16 秒內結束');
+  assert.equal(await tourText(page), null, '不開體感也會在 10.4 秒內結束');
   assert.equal(await stored1(page), '1', '看完寫 localStorage');
   await reFly(page);
   assert.equal(await tourText(page), null, '之後不再自動播');
@@ -369,30 +346,19 @@ const tourEarly = async page => {
   await finger(page, ...UPPER, [[20, 0], [60, 0]]); // 拖曳畫面：教學不擋，鏡頭照轉
   assert.notEqual((await cam(page)).angle[1], before, '教學期間拖曳照樣轉鏡頭');
   assert.equal(await tourText(page), TEXTS[2], '拖曳了：提早進第 3 步');
-  const cdp = await page.context().newCDPSession(page);
-  const pts = (a, b) => [{ x: 180 - a, y: 300 + a, id: 1 }, { x: 210 + b, y: 330 - b, id: 2 }];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(0, 0) });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(40, 40) });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.clock.runFor(100);
-  assert.equal(await tourText(page), TEXTS[3], '雙指張開：提早進第 4 步');
-  assert.equal(await page.evaluate(() => document.querySelectorAll('.odin-tour-svg .t-ring').length), 2, '只圈住上升、下降');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.odin-tour-svg .t-ring').length), 1, '只圈住體感鈕');
   await checkPulse(page);
-  const [x, y] = await centre('.odin-drone-up');
-  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(100);
-  assert.equal(await tourText(page), TEXTS[4], '按了上升：提早到第 5 步');
-  // 速度檔鈕一直在：第 5 步教學字條不蓋任何右下鈕（含速度檔）、體感鈕沒被別的鈕蓋住、圈圈中心落在體感鈕上。
+  // 第 3 步教學字條不蓋任何右下鈕、體感鈕沒被別的鈕蓋住、圈圈中心落在體感鈕上。
   const tourBox = await page.evaluate(() => {
     const box = n => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
-    const g = document.querySelector('.odin-drone-gyro'), s = document.querySelector('.odin-drone-sens'), gb = box(g), cx = (gb[0] + gb[2]) / 2, cy = (gb[1] + gb[3]) / 2;
+    const g = document.querySelector('.odin-drone-gyro'), gb = box(g), cx = (gb[0] + gb[2]) / 2, cy = (gb[1] + gb[3]) / 2;
     const ring = document.querySelector('.odin-tour-svg .t-ring').getBoundingClientRect();
-    return { bar: box(document.querySelector('.odin-tour-bar')), sens: box(s), sensShown: !s.hidden, top: g.contains(document.elementFromPoint(cx, cy)), ring: [(ring.left + ring.right) / 2, (ring.top + ring.bottom) / 2], gb };
+    return { bar: box(document.querySelector('.odin-tour-bar')), buttons: [...document.querySelectorAll('.odin-drone-pad > button')].filter(b => !b.hidden).map(box), top: g.contains(document.elementFromPoint(cx, cy)), ring: [(ring.left + ring.right) / 2, (ring.top + ring.bottom) / 2], gb };
   });
   const apart = (a, b) => a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
-  assert.equal(tourBox.sensShown, true, '第 5 步速度檔鈕在');
-  assert.ok(apart(tourBox.bar, tourBox.sens), `教學字條 ${tourBox.bar} 不蓋速度檔鈕 ${tourBox.sens}`);
-  assert.ok(tourBox.top, '體感鈕在最上層，沒被速度檔鈕擋住');
-  assert.ok(Math.abs(tourBox.ring[0] - (tourBox.gb[0] + tourBox.gb[2]) / 2) < 1 && Math.abs(tourBox.ring[1] - (tourBox.gb[1] + tourBox.gb[3]) / 2) < 1, '圈圈圈在體感鈕上，不是速度檔鈕');
+  for (const b of tourBox.buttons) assert.ok(apart(tourBox.bar, b), `教學字條 ${tourBox.bar} 不蓋按鈕 ${b}`);
+  assert.ok(tourBox.top, '體感鈕在最上層');
+  assert.ok(Math.abs(tourBox.ring[0] - (tourBox.gb[0] + tourBox.gb[2]) / 2) < 1 && Math.abs(tourBox.ring[1] - (tourBox.gb[1] + tourBox.gb[3]) / 2) < 1, '圈圈圈在體感鈕上');
   await page.evaluate(() => window.ios('granted'));
   await tapGyro(page);
   assert.equal(await tourText(page), TILT, '真正開啟後立刻顯示轉動方式');
@@ -412,8 +378,8 @@ const tourStopsWithDrone = async page => { // 空拍機中途結束：教學收�
 
 const tourDenied = async page => {
   await fly(page);
-  await page.clock.runFor(11200);
-  assert.equal(await tourText(page), TEXTS[4]);
+  await page.clock.runFor(5600);
+  assert.equal(await tourText(page), TEXTS[2]);
   await page.evaluate(() => window.ios('denied'));
   await tapGyro(page);
   assert.equal(await tourText(page), '需允許動作與方向');
@@ -425,26 +391,25 @@ const tourDenied = async page => {
 };
 const tourPending = async page => {
   await fly(page);
-  await page.clock.runFor(11200);
+  await page.clock.runFor(5600);
   await page.evaluate(() => {
     const held = new Promise(resolve => { window.finishPermission = resolve; });
     for (const E of [DeviceMotionEvent, DeviceOrientationEvent]) E.requestPermission = () => held;
   });
   await tapGyro(page);
   await page.clock.runFor(1600);
-  assert.equal(await tourText(page), TEXTS[4], '等權限期間不提前示範');
+  assert.equal(await tourText(page), TEXTS[2], '等權限期間不提前示範');
   await page.clock.runFor(2800);
-  assert.equal(await tourText(page), null, '權限一直沒回也不超過 16 秒');
+  assert.equal(await tourText(page), null, '權限一直沒回也不超過 10.4 秒');
   assert.equal(await stored1(page), '1');
   await page.evaluate(() => document.querySelector('.odin-explore-help').click());
-  await page.clock.runFor(11200);
+  await page.clock.runFor(5600);
   await page.evaluate(() => window.finishPermission('denied'));
-  assert.equal(await tourText(page), TEXTS[4], '過期的權限結果不改寫重播的教學');
+  assert.equal(await tourText(page), TEXTS[2], '過期的權限結果不改寫重播的教學');
   await noCommands(page);
 };
-const SCENARIOS = { grant, deny, landscape, sens, stored, speed, resume, hintClear, tourOnce, tourSkip, tourEarly, tourStopsWithDrone, tourDenied, tourPending };
-const SETUP = { stored: () => localStorage.setItem('ghost-island.odin-drone-speed.v1', '2'), resume: () => localStorage.setItem('ghost-island.odin-drone-speed.v1', '2') };
-for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`drone gyro stage: ${name}`, { timeout: 180000 }, () => run({}, scenario, SETUP[name]));
+const SCENARIOS = { grant, deny, landscape, level, hintClear, tourOnce, tourSkip, tourEarly, tourStopsWithDrone, tourDenied, tourPending };
+for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`drone gyro stage: ${name}`, { timeout: 180000 }, () => run({}, scenario));
 
 // [名稱, 檔, 原文（檔內恰一次）, 變異, 該殺它的情境]
 const MUTANTS = [
@@ -461,9 +426,8 @@ const MUTANTS = [
   ['略過鈕沒作用', 'odin-drone-tour.mjs', "addEventListener('click', () => stop(true))", "addEventListener('click', () => {})", 'tourSkip'],
   ['推搖桿不提早進下一步', 'odin-drone-tour.mjs', 'gone >= MOVE) show(1);', 'gone >= MOVE) {}', 'tourEarly'],
   ['拖曳不提早進下一步', 'odin-drone-tour.mjs', 'gone >= DRAG) show(2);', 'gone >= DRAG) {}', 'tourEarly'],
-  ['雙指不提早進下一步', 'odin-drone-tour.mjs', '>= SPREAD) show(3);', '>= SPREAD) {}', 'tourEarly'],
-  ['按升降不提早進第五步', 'odin-drone-tour.mjs', "{ show(4); return; }", '{ return; }', 'tourEarly'],
-  ['第 4 步仍圈住體感', 'odin-drone-tour.mjs', "['gyro'] : ['up', 'down']", "['gyro'] : ['up', 'down', 'gyro']", 'tourEarly'],
+  ['教學又多一步（R2 7 ≤ 3 步）', 'odin-drone-tour.mjs', "'拖曳看四周、往下拖看天空', ", "'拖曳看四周、往下拖看天空', '升降高度', ", 'tourOnce'],
+  ['體感步沒圈體感鈕', 'odin-drone-tour.mjs', "const b = rect('.odin-drone-gyro');", "const b = rect('.odin-drone-up');", 'tourEarly'],
   ['開體感不進動畫', FS, "        guide?.('on');", '', 'tourEarly'],
   ['拒絕未顯示教學提示', FS, "if (!guide?.('denied')) showHint('gyro');", "showHint('gyro');", 'tourDenied'],
   ['底部提示對比不足', 'game-glass.css', '12px; background: rgb(0 0 0 / 70%);', '12px; background: rgb(0 0 0 / 20%);', 'hintClear'],
@@ -475,17 +439,14 @@ const MUTANTS = [
   ['中途結束也寫 localStorage', 'odin-drone-tour.mjs', 'const droneEvent = event => { if (!event.detail?.on) stop(false);', 'const droneEvent = event => { if (!event.detail?.on) stop(true);', 'tourStopsWithDrone'],
   ['「?」不重播', 'odin-explore.mjs', "doc.dispatchEvent(new CustomEvent('odin-drone-tour'))", '0', 'tourOnce'],
   ['不收方向事件', FS, "const onOrient = event => gyro?.orient(event.beta, event.gamma);", 'const onOrient = () => {};', 'landscape'],
-  ['速度檔不換', FS, 'sens = steps[(steps.indexOf(level(p)) + 1) % steps.length]; applySpeed();', '', 'speed'],
-  ['速度檔不存', FS, "    try { store?.setItem(p.SPEED.key, String(sens)); } catch { /* not kept */ }\n", '', 'sens'],
-  ['換檔不套用到體感', FS, 'gyro?.sens(p.GYRO.sens * level(p));', '', 'sens'],
-  ['換檔不套用到空拍機（飛行＋轉視角）', FS, 'p.speed(level(p));', '', 'speed'],
-  ['空拍機開始不套用存過的檔', FS, 'else { applySpeed(); paintGyro(); }', 'else { paintGyro(); }', 'resume'],
-  ['空拍機結束不關體感', FS, 'if (!event.detail?.on) { liftEnd(); gyroStop(); }', 'if (!event.detail?.on) { liftEnd(); }', 'sens'],
-  ['不讀存過的檔位', FS, 'if (p.SPEED.steps.includes(v)) sens = v;', '', 'stored'],
+  ['回正鍵沒接', FS, "flying()?.level(); gyroSum = [0, 0];", 'gyroSum = [0, 0];', 'level'],
+  ['回正後關體感又減回去', FS, "flying()?.level(); gyroSum = [0, 0];", 'flying()?.level();', 'level'],
+  ['回正鍵一直在（不跟體感）', FS, "pad.querySelector('.odin-drone-level').hidden = gyro === null;", '', 'grant'],
+  ['空拍機結束不關體感', FS, 'if (!event.detail?.on) { liftEnd(); gyroStop(); }', 'if (!event.detail?.on) { liftEnd(); }', 'level'],
   ['舞台不給 turn（體感接不上雲台）', HUNT, ', turn: (dy, dp) => drone.turn(dy, dp),', ', turn: () => [0, 0],', 'grant'],
 ];
 for (const [name, file, from, to, scenario] of MUTANTS) void test(`mutant killed: ${name}`, { timeout: 180000 }, async () => {
   const source = read(file);
   assert.equal(source.split(from).length, 2, `anchor must be in ${file} exactly once: ${from}`);
-  await assert.rejects(run({ [file]: source.replace(from, () => to) }, SCENARIOS[scenario], SETUP[scenario]), `SURVIVED: ${name}`);
+  await assert.rejects(run({ [file]: source.replace(from, () => to) }, SCENARIOS[scenario]), `SURVIVED: ${name}`);
 });

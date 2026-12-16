@@ -32,10 +32,17 @@ export const M1_EXECUTOR_PATHS = Object.freeze([
 export const huntSafetyCommandEnabled = () =>
   typeof process !== 'undefined' && process.env?.PA_HUNT_SAFETY_V1_ENABLED === '1';
 export const HUNT_SAFETY_PATH = 'combat.huntSafety';
+// G8L-287: the Native in production ignores an unknown huntSafety key on start_farm and rejects it on the live edit
+// (CONTRACT.md), so priorityMobIds is neither sent nor shown until the matching Native build is attested here.
+export const huntPriorityCommandEnabled = () =>
+  typeof process !== 'undefined' && process.env?.PA_HUNT_PRIORITY_V1_ENABLED === '1';
+export const HUNT_PRIORITY_PATH = 'combat.huntSafety.priorityMobIds';
 
-export function m1ConfigExecutionCapabilities(rolloutEnabled, controllerReady, huntSafety = huntSafetyCommandEnabled(), weightReady = false) {
+export function m1ConfigExecutionCapabilities(rolloutEnabled, controllerReady, huntSafety = huntSafetyCommandEnabled(), weightReady = false,
+  huntPriority = huntPriorityCommandEnabled()) {
   if (!rolloutEnabled || !controllerReady) return {};
   return Object.fromEntries([...M1_EXECUTOR_PATHS, ...(huntSafety ? [HUNT_SAFETY_PATH] : []),
+    ...(huntSafety && huntPriority ? [HUNT_PRIORITY_PATH] : []),
     ...(weightReady && supplyWeightCommandEnabled() ? ['supply.potionWeights', 'supply.services.withdraw.enabled', 'supply.services.withdraw.rules'] : [])]
     .map((path) => [path, 'SUPPORTED']));
 }

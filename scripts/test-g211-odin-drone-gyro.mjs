@@ -1,12 +1,13 @@
-// G8L-211 空拍機體感（drone-gyro；使用者 12/10「歪手機轉鏡頭」）：純計算 odin-drone.mjs 的 gyroRates／tighten／createGyro／turn，經過真的 createDrone（雲台 follow：
-// 限速限加速度、roll 0）看畫面。餵合成的 rotationRate 序列（60 Hz）、假時鐘，沒有瀏覽器、沒有牆鐘。下半部：同一張規則表在記憶體內殺變異（data: URL，不寫檔，LESSONS C8）。
+// G8L-211 空拍機體感（drone-gyro；使用者 12/10「歪手機轉鏡頭」）：純計算 odin-drone.mjs 的 gyroRates／createGyro（One Euro）／turn，經過真的 createDrone（drone-easy：
+// 雲台 aimTau 一階平滑、roll 0）看畫面。餵合成的 rotationRate 序列（60 Hz）、假時鐘，沒有瀏覽器、沒有牆鐘。下半部：同一張規則表在記憶體內殺變異（data: URL，不寫檔，LESSONS C8）。
 // 期望值出處（不是程式自己的常數）：
-//   - 手機轉 θ（繞世界「上」）→ 鏡頭偏航 θ×靈敏度：GyroWiki「natural sensitivity」（1＝實際轉 37.5° 鏡頭也轉 37.5°）；方向照「魔術窗」：手機背面朝哪、鏡頭就轉向哪（往左轉＝畫面往左）。
+//   - 手機轉 θ（繞世界「上」）→ 鏡頭偏航 θ（1:1，drone-easy R2 5「手機轉多少畫面轉多少」，誤差 ≤ 5%）：GyroWiki「natural sensitivity」（1＝實際轉 37.5° 鏡頭也轉 37.5°）；方向照「魔術窗」：手機背面朝哪、鏡頭就轉向哪（往左轉＝畫面往左）。
 //   - Player space：GyroWiki blog:player-space-gyro-and-alternatives-explained（以重力定義偏航；躺著、斜拿時繞世界「上」轉一樣是偏航；繞螢幕法線的 roll 在直立時不轉鏡頭）。
-//   - 靜止手抖畫面偏差 ≤ 1 px：工作單驗收；手抖模型＝慢晃 0.5 Hz ±0.1°＋生理顫抖 10 Hz ±0.03°（≈1.3°/s RMS，手機靜持陀螺儀文獻量級 0.5～1.5°/s，INFERENCE）＋雜訊 σ 0.3°/s（固定亂數種子）。
+//   - 靜止手抖不晃（R2 驗收「手抖 ±0.3° 不晃」）：生理顫抖 8～12 Hz 三個正弦合起來峰值 ±0.3°（偏航、俯仰兩軸，頻率與相位用固定種子抽），畫面離「手機真實角度的平均」≤ 1 px。
+//     （drone-gyro 時期的 0.5 Hz ±0.1° 慢晃不再當手抖：1:1 之後那是真的手在動，畫面該跟。）
 //   - 直式／橫式：W3C DeviceOrientation 裝置座標（x 右、y 上、z 出螢幕；rotationRate.beta/gamma/alpha 繞 x/y/z）＋ screen.orientation.angle（逆時針轉 90＝橫式），
 //     測試自己用旋轉矩陣把「螢幕座標的轉動」換回裝置座標（獨立於產品的 toScreen）。
-//   - 限速限加速度照舊：DRONE.yawRate 30°/s、turnAccel 60°/s²（R3 ×1.5；原 20／40）（既有雲台的上限，GUIDE §3／§9.1）。
+//   - 跟手（R2 驗收「50% 反應 ≤ 80 ms」）：drone-easy 拿掉雲台限速（原 30°/s、60°/s²）。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,41 +41,37 @@ function fly(mod, { sens = 1, angle = 0, up = [0, 1, 0], spin, T = 5, orient = t
   return { d, views, sum, last: () => d.frame(1000 + T * HZ * STEP + STEP).view };
 }
 const bearing = v => { const f = v.aim.map((a, i) => a - v.eye[i]), n = Math.hypot(...f); return { yaw: Math.atan2(-f[0], f[1]) / DEG, pitch: 180 + Math.asin(-f[2] / n) / DEG }; };
-// 針孔投影（獨立寫：roll 0 時右向量＝f × ẑ），回傳畫面像素
-function px(view, p) {
-  const f = view.aim.map((a, i) => a - view.eye[i]), n = Math.hypot(...f); f.forEach((_, i) => { f[i] /= n; });
-  const r = [f[1], -f[0], 0], rn = Math.hypot(r[0], r[1]); r[0] /= rn; r[1] /= rn;
-  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], d = p.map((c, i) => c - view.eye[i]);
-  const z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], tV = Math.tan(22.5 * DEG), tH = tV * (W / H);
-  return [((d[0] * r[0] + d[1] * r[1]) / z / tH) * (W / 2), ((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z / tV) * (H / 2)];
-}
 const wrap = a => ((((a + 180) % 360) + 360) % 360) - 180;
 const near = (a, b, eps, label) => assert.ok(Math.abs(a - b) <= eps, `${label}: ${a} 不是 ${b}（±${eps}）`);
 // 固定種子亂數（mulberry32）＋ Box-Muller
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// 手抖：每軸 3 個 8～12 Hz 正弦（振幅各 0.1° → 峰值 ±0.3°；不加白雜訊：積分後是隨機漫步、手機真的在漂，不能拿平均比）；只在俯仰（x）、偏航（y）兩軸（直立時 roll 不轉鏡頭）。同種子每次叫出來的序列一樣。
 function shaky(seed) {
-  const r = rng(seed), gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
-  const sway = (t, ph) => 0.1 * 2 * Math.PI * 0.5 * Math.cos(2 * Math.PI * 0.5 * t + ph), trem = (t, ph) => 0.03 * 2 * Math.PI * 10 * Math.cos(2 * Math.PI * 10 * t + ph);
-  return t => [sway(t, 0) + trem(t, 1) + 0.3 * gauss(), sway(t, 2) + trem(t, 3) + 0.3 * gauss(), sway(t, 4) + trem(t, 5) + 0.3 * gauss()];
+  const r = rng(seed);
+  const parts = [0, 1].map(() => [0, 1, 2].map(() => ({ f: 8 + 4 * r(), ph: 2 * Math.PI * r() })));
+  return t => [0, 1].map(a => parts[a].reduce((sum, q) => sum + 0.1 * 2 * Math.PI * q.f * Math.cos(2 * Math.PI * q.f * t + q.ph), 0)).concat(0);
 }
 // 轉 θ 度：用 1 秒等速（之前之後靜止）
 const turnBy = (axis, deg, at = 0.2) => t => (t >= at && t < at + 1 ? axis.map(c => c * deg) : [0, 0, 0]);
 const ORIENTATIONS = [['直式', 0, [0, 1, 0]], ['橫式（逆時針 90）', 90, [0, 1, 0]], ['橫式（順時針 90）', 270, [0, 1, 0]], ['橫式 −90 寫法', -90, [0, 1, 0]]];
 
 export const GYRO_RULES = [
-  ['G1 靜止手抖：直式與橫式、靈敏度 0.5 與預設 1、10 個亂數種子，10 秒內畫面中心那一點偏差 ≤ 1 px', mod => {
-    for (const [name, angle] of [['直式', 0], ['橫式', 90]]) for (const sens of [0.5, 1]) for (let seed = 1; seed <= 10; seed++) {
-      const { views } = fly(mod, { sens, angle, spin: shaky(seed), T: 10 }), v0 = views[0], f = v0.aim.map((a, i) => a - v0.eye[i]), P = v0.eye.map((e, i) => e + f[i] * 5);
-      const c = px(v0, P); let worst = 0;
-      for (const v of views) { const q = px(v, P); worst = Math.max(worst, Math.hypot(q[0] - c[0], q[1] - c[1])); }
-      assert.ok(worst <= 1, `${String(name)} 靈敏度 ${sens} 種子 ${seed}：手抖畫面偏差 ${worst.toFixed(3)} px > 1`);
+  ['G1 靜止手抖（±0.3°、8～12 Hz）：直式與橫式、10 個種子，0.5 秒後畫面離手機真實角度的平均 ≤ 1 px（直式 844 高：1° ≈ 17.8 px）', mod => {
+    const PX = (H / 2) / Math.tan(22.5 * DEG) * DEG;
+    for (const [name, angle] of [['直式', 0], ['橫式', 90]]) for (let seed = 1; seed <= 10; seed++) {
+      const { views } = fly(mod, { angle, spin: shaky(seed), T: 4 }), again = shaky(seed), phone = [0, 0], track = [];
+      for (let k = 1; k <= 4 * HZ; k++) { const w = again((k * STEP) / 1000); if (k > 1) { phone[0] += w[1] / HZ; phone[1] += w[0] / HZ; } if (k > HZ / 2) track.push([...phone]); } // 手機真實角度（測試自己積；第一筆只記時間，G8）
+      const mean = [0, 1].map(i => track.reduce((a, b) => a + b[i], 0) / track.length);
+      const worst = Math.max(...views.slice(HZ / 2).map(v => { const b = bearing(v); return Math.hypot(wrap(b.yaw) - mean[0], (230 - b.pitch) - mean[1]); }));
+      assert.ok(worst * PX <= 1, `${String(name)} 種子 ${seed}：手抖畫面偏差 ${(worst * PX).toFixed(3)} px > 1`);
     }
   }],
-  ['G2 轉 30°（繞世界上方，往左）→ 鏡頭偏航 +30°×靈敏度（往左）、俯仰不動；靈敏度 0.5／1／2', mod => {
-    for (const sens of [0.5, 1, 2]) {
-      const { last } = fly(mod, { sens, spin: turnBy([0, 1, 0], 30), T: 8 }), b = bearing(last());
-      near(wrap(b.yaw), 30 * sens, 0.3, `靈敏度 ${sens} 偏航`); near(b.pitch, 230, 0.05, `靈敏度 ${sens} 俯仰`);
+  ['G2 1:1（R2 5）：繞世界上方往左轉 5／15／30／60° → 鏡頭偏航同樣度數（誤差 ≤ 5%、最多 0.3°）、俯仰不動；createGyro(2) 照乘', mod => {
+    for (const deg of [5, 15, 30, 60]) {
+      const b = bearing(fly(mod, { spin: turnBy([0, 1, 0], deg), T: 8 }).last());
+      assert.ok(Math.abs(wrap(b.yaw) - deg) <= Math.min(0.05 * deg, 0.3), `${deg}° → ${wrap(b.yaw).toFixed(3)}`); near(b.pitch, 230, 0.05, `${deg}° 俯仰`);
     }
+    near(wrap(bearing(fly(mod, { sens: 2, spin: turnBy([0, 1, 0], 15), T: 8 }).last()).yaw), 30, 0.3, '靈敏度 2'); assert.equal(mod.GYRO.sens, 1, '預設 1:1');
   }],
   ['G3 往後仰 20°（繞螢幕 x，手機頂端朝自己）→ 抬頭 20°（俯仰 −20，Legacy 寫法 180 平視），偏航不動', mod => {
     const { last } = fly(mod, { spin: turnBy([1, 0, 0], 20), T: 6 }), b = bearing(last());
@@ -108,53 +105,42 @@ export const GYRO_RULES = [
   ['G6 還沒收到方向（deviceorientation 沒到）：當作直立，繞螢幕 y 轉 30° 是偏航 +30', mod => {
     near(wrap(bearing(fly(mod, { orient: false, spin: turnBy([0, 1, 0], 30), T: 8 }).last()).yaw), 30, 0.3, '偏航');
   }],
-  ['G7 tightening（GyroWiki GetTightenedInput）：門檻 8°/s 以下按 |v|÷8 壓低（2°/s → 0.5），以上原樣、在門檻連續；比門檻的大小可另給；快轉沒有延遲（第一筆就是全量）', mod => {
-    assert.deepEqual(mod.tighten(2, 0), [0.5, 0]); assert.deepEqual(mod.tighten(0, -4), [0, -2]);
-    assert.deepEqual(mod.tighten(30, 4), [30, 4]); near(mod.tighten(7.999, 0)[0], 8, 0.01, '門檻下緣'); assert.deepEqual(mod.tighten(8, 0), [8, 0]);
-    assert.deepEqual(mod.tighten(3, 4), [1.875, 2.5], '用兩軸合起來的大小（3,4 → 5）'); assert.deepEqual(mod.tighten(6, 8), [6, 8]);
-    assert.deepEqual(mod.tighten(3, 0, 4), [1.5, 0], '給的大小 4'); assert.deepEqual(mod.tighten(3, 0, 8), [3, 0], '給的大小到門檻');
-    const slow = mod.createGyro(1); slow.orient(90, 0); slow.motion(rate([0, 0, 0]), 0, 0);
-    let got = 0; for (let k = 1; k <= 600; k++) got = slow.motion(rate([0, 2, 0]), k * STEP, 0)[0];
-    near(got * HZ, 0.5, 0.01, '穩定 2°/s 久了（平均追上）→ 0.5°/s');
-    const tilt = mod.createGyro(1); tilt.orient(90, 0); tilt.motion(rate([0, 0, 0]), 0, 0); let gp = 0;
-    for (let k = 1; k <= 600; k++) gp = tilt.motion(rate([2, 0, 0]), k * STEP, 0)[1];
-    near(-gp * HZ, 0.5, 0.01, '只有俯仰 2°/s 也一樣（平均看兩軸）');
-    near(slow.motion(rate([0, 15, 0]), 601 * STEP, 0)[0] * HZ, (15 * (2 + 13 * (1 - Math.exp(-1 / HZ / 0.25)))) / 8, 0.05, '15°/s（< 16）看平均：平均 2 往 15 追一步（0.25 秒時間常數）');
+  ['G7 慢轉不被壓（R2 5；drone-gyro 的 tightening 把 2°/s 壓成 0.5°/s）：30° 用 3 秒轉 → 30（±0.3）；2°/s 轉 5 秒 → 10（±0.2）；快轉 60°/s 第一個 1/60 秒就有 ≥ 0.15°（原值 1°；One Euro 快的時候截止頻率升高，實測 0.18；固定 1 Hz 低通只有 0.095）', mod => {
+    near(wrap(bearing(fly(mod, { spin: t => (t > 0.21 && t < 3.21 ? [0, 10, 0] : [0, 0, 0]), T: 6 }).last()).yaw), 30, 0.3, '30° 用 3 秒');
+    near(wrap(bearing(fly(mod, { spin: t => (t > 0.21 && t < 5.21 ? [0, 2, 0] : [0, 0, 0]), T: 8 }).last()).yaw), 10, 0.2, '2°/s 5 秒');
     const g = mod.createGyro(1); g.orient(90, 0); g.motion(rate([0, 0, 0]), 0, 0);
-    near(g.motion(rate([0, 60, 0]), 1000 / 60, 0)[0], 1, 1e-9, '60°/s 第一個 1/60 秒就是 1°');
+    assert.ok(g.motion(rate([0, 60, 0]), 1000 / 60, 0)[0] >= 0.15, '60°/s 第一個 1/60 秒');
   }],
-  ['G8 時間：第一筆只記時間（0）；間隔照時間戳；間隔 > 0.25 秒當重新開始（0，不補算）；時間倒退算 0；沒資料（null）不記時間', mod => {
-    const g = mod.createGyro(1); g.orient(90, 0);
-    assert.deepEqual(g.motion(rate([0, 30, 0]), 5000, 0).map(Math.abs), [0, 0], '第一筆');
+  ['G8 時間（看濾完收斂後的累積角度）：第一筆只記時間（0）；間隔照時間戳；間隔 > 0.25 秒當重新開始（0，不補算）；時間倒退算 0；沒資料（null）不記時間', mod => {
+    const settle = (g, t0) => { let sum = 0; for (let k = 1; k <= 180; k++) sum += g.motion(rate([0, 0, 0]), t0 + k * STEP, 0)[0]; return sum; };
+    const g = mod.createGyro(1); g.orient(90, 0); let sum = 0; const add = (r, t) => { const d = g.motion(r, t, 0); sum += d[0]; return d; };
+    assert.deepEqual(add(rate([0, 30, 0]), 5000).map(Math.abs), [0, 0], '第一筆');
     const fresh = mod.createGyro(1); fresh.orient(90, 0);
     assert.deepEqual(fresh.motion(rate([0, 30, 0]), 100, 0).map(Math.abs), [0, 0], '頁面剛開（performance.now 100 ms）的第一筆也只記時間');
-    near(g.motion(rate([0, 30, 0]), 5020, 0)[0], 0.6, 1e-9, '20 ms');
-    near(g.motion(rate([0, 30, 0]), 5270, 0)[0], 7.5, 1e-9, '250 ms（門檻上，照算）');
-    assert.deepEqual(g.motion(rate([0, 30, 0]), 9000, 0).map(Math.abs), [0, 0], '3.7 秒沒資料（切走再回來）：重新開始，不補算');
-    near(g.motion(rate([0, 30, 0]), 9020, 0)[0], 0.6, 1e-9, '接著照常');
-    assert.deepEqual(g.motion(rate([0, 30, 0]), 8000, 0).map(Math.abs), [0, 0], '倒退');
-    assert.deepEqual(g.motion(null, 8020, 0).map(Math.abs), [0, 0], 'rotationRate 是 null（沒有陀螺儀）');
-    assert.deepEqual(g.motion(rate([0, 30, 0]), 8100, 0).map(Math.abs), [0, 0], 'null 之後第一筆：只記時間（不從 null 那筆起算）');
-    near(g.motion(rate([0, 30, 0]), 8120, 0)[0], 0.6, 1e-9, 'null 之後照常');
-    assert.deepEqual(g.motion({ alpha: null, beta: null, gamma: null }, 8140, 0).map(Math.abs), [0, 0], '三軸都 null（Chromium 沒感測器時送的）');
-    assert.deepEqual(g.motion(rate([0, 30, 0]), 8240, 0).map(Math.abs), [0, 0], '三軸 null 之後第一筆：只記時間');
-    near(g.motion({ alpha: null, beta: null, gamma: 30 }, 8260, 0)[0], 0.6, 1e-9, '只有一軸有值：照算（其他當 0）');
-  }],
-  ['G9 靈敏度可換（sens(v)），0 與負數不收', mod => {
-    const g = mod.createGyro(1); g.orient(90, 0); g.motion(rate([0, 0, 0]), 0, 0);
-    assert.equal(g.sens(2), 2); near(g.motion(rate([0, 30, 0]), 100, 0)[0], 6, 1e-9, '靈敏度 2');
-    assert.equal(g.sens(0), 2); assert.equal(g.sens(-1), 2); assert.equal(g.sens(NaN), 2);
+    near(settle(fresh, 100), 0, 1e-9, '剛開那筆之後都靜止：0');
+    add(rate([0, 30, 0]), 5020); add(rate([0, 30, 0]), 5270); // 0.6 ＋ 7.5（250 ms，門檻上照算）
+    assert.deepEqual(add(rate([0, 30, 0]), 9000).map(Math.abs), [0, 0], '3.7 秒沒資料（切走再回來）：重新開始，不補算');
+    add(rate([0, 30, 0]), 9020); // 0.6
+    assert.deepEqual(add(rate([0, 30, 0]), 8000).map(Math.abs), [0, 0], '倒退');
+    assert.deepEqual(add(null, 8020).map(Math.abs), [0, 0], 'rotationRate 是 null（沒有陀螺儀）');
+    assert.deepEqual(add(rate([0, 30, 0]), 8100).map(Math.abs), [0, 0], 'null 之後第一筆：只記時間（不從 null 那筆起算）');
+    add(rate([0, 30, 0]), 8120); // 0.6
+    assert.deepEqual(add({ alpha: null, beta: null, gamma: null }, 8140).map(Math.abs), [0, 0], '三軸都 null（Chromium 沒感測器時送的）');
+    assert.deepEqual(add(rate([0, 30, 0]), 8240).map(Math.abs), [0, 0], '三軸 null 之後第一筆：只記時間');
+    add({ alpha: null, beta: null, gamma: 30 }, 8260); // 只有一軸有值：照算（其他當 0）0.6
+    near(sum + settle(g, 8260), 0.6 + 7.5 + 0.6 + 0.6 + 0.6, 0.01, '收斂後總共＝各段照時間戳算的和');
   }],
   ['G10 turn 加進雲台目標、跟拖曳疊加：拖曳往右 1/9 畫面寬（R3 135°/寬 → 偏航 −15°）＋手機往左轉 30° → 偏航 +15', mod => {
     const drag = (d, k) => { if (k === 30) d.look(100, 400, W); if (k === 31) d.look(100 + W / 9, 400, W); if (k === 32) d.look(null); };
     near(wrap(bearing(fly(mod, { spin: turnBy([0, 1, 0], 30), T: 8, drag }).last()).yaw), 15, 0.3, '疊加');
   }],
-  ['G11 限速限加速度照舊：手機一秒猛轉 90°（90°/s）時鏡頭每幀偏航角速度 ≤ 30°/s、角加速度 ≤ 60°/s²（R3 ×1.5），最後轉到 90', mod => {
-    const { views } = fly(mod, { spin: turnBy([0, 1, 0], 90), T: 9 }), ys = views.map(v => bearing(v).yaw), dt = 1 / HZ;
-    let vPrev = 0, vMax = 0, aMax = 0;
-    for (let k = 1; k < ys.length; k++) { const v = wrap(ys[k] - ys[k - 1]) / dt; vMax = Math.max(vMax, Math.abs(v)); aMax = Math.max(aMax, Math.abs(v - vPrev) / dt); vPrev = v; }
-    assert.ok(vMax <= 30 + 1e-6, `角速度 ${vMax}`); assert.ok(aMax <= 60 + 1e-3, `角加速度 ${aMax}`);
-    near(wrap(ys.at(-1)), 90, 0.5, '最後還是轉到 90');
+  ['G11 跟手不限速（R2 驗收 50% ≤ 80 ms；drone-gyro 時期限 30°/s）：手機 0.15 秒轉 5／30／90°，畫面到一半比手機到一半晚 ≤ 80 ms，最後轉到（±0.5）', mod => {
+    for (const deg of [5, 30, 90]) {
+      const { views } = fly(mod, { spin: t => (t > 0.2 && t <= 0.35 ? [0, deg / 0.15, 0] : [0, 0, 0]), T: 3 }), ys = views.map(v => wrap(bearing(v).yaw));
+      const k = ys.findIndex(y => y >= deg / 2), phoneHalf = 0.2 + 0.075; // 手機等速，0.275 秒到一半
+      assert.ok(k >= 0 && (k + 1) / HZ - phoneHalf <= 0.08 + 1e-9, `${deg}°：畫面到一半在 ${((k + 1) / HZ).toFixed(3)} s（手機 ${phoneHalf}）`);
+      near(ys.at(-1), deg, 0.5, `${deg}° 最後`);
+    }
   }],
   ['G12 歸零：體感加過的（turn 實際加上的）減回去，鏡頭回到開的當下；俯仰被夾時只減實際加的', mod => {
     const a = fly(mod, { spin: t => (t < 1 ? [10, 25, 0] : [0, 0, 0]), T: 2 });
@@ -180,15 +166,15 @@ async function verdict(mod) {
 }
 const MUTANTS = [
   ['relax 1.41 → 1（斜拿時偏航變小）', 'relax: 1.41,', 'relax: 1,'],
-  ['tightening 門檻 0（不去手抖）', 'tight: 8,', 'tight: 0,'],
-  ['tightening 門檻回 5°/s', 'tight: 8,', 'tight: 5,'],
-  ['平均時間 0（只看瞬間，被顫抖抖開）', 'smooth: 0.25,', 'smooth: 1e-9,'],
-  ['快轉不直通（開頭被平均壓）', 'now >= 2 * GYRO.tight ? now :', 'false ? now :'],
-  ['直通門檻沒有乘 2（顫抖峰值也直通）', 'now >= 2 * GYRO.tight ? now :', 'now >= GYRO.tight / 4 ? now :'],
-  ['平均不更新', '      avg = [avg[0] + (raw[0] - avg[0]) * k, avg[1] + (raw[1] - avg[1]) * k];\n', ''],
-  ['平均只看偏航', 'Math.hypot(avg[0], avg[1]));', 'Math.abs(avg[0]));'],
-  ['間隔不設上限（切走再回來會補算一大段）', 'gap: 0.25, sens: 1.5,', 'gap: 99, sens: 1.5,'],
-  ['間隔門檻太小（正常 4 Hz 以上都被丟）', 'gap: 0.25, sens: 1.5,', 'gap: 0.2, sens: 1.5,'],
+  ['One Euro 靜止截止 1 → 20 Hz（手抖沒濾）', 'minCut: 1,', 'minCut: 20,'],
+  ['One Euro 速度係數 0（快轉也被低通壓、落後）', 'beta: 0.2,', 'beta: 0,'],
+  ['One Euro 不濾（直接用原值）', '    x0 += (x - x0) * lowK(GYRO.minCut + GYRO.beta * Math.abs(dx), dt);\n', '    x0 = x;\n'],
+  ['One Euro 截止頻率不隨速度升（少了 |dx|）', 'GYRO.beta * Math.abs(dx)', 'GYRO.beta'],
+  ['One Euro 導數不更新', '    dx += ((x - x0) / dt - dx) * lowK(GYRO.dCut, dt);\n', ''],
+  ['回傳沒有扣上一次（給累積角度不是增量）', '      out = next;\n', ''],
+  ['間隔不設上限（切走再回來會補算一大段）', 'gap: 0.25, sens: 1,', 'gap: 99, sens: 1,'],
+  ['間隔門檻太小（正常 4 Hz 以上都被丟）', 'gap: 0.25, sens: 1,', 'gap: 0.2, sens: 1,'],
+  ['預設倍率不是 1:1', 'gap: 0.25, sens: 1,', 'gap: 0.25, sens: 1.5,'],
   ['空資料不重設時間', '{ last = null; return [0, 0]; }', '{ return [0, 0]; }'],
   ['空資料只認 null（三軸 null 的物件照樣記時間）', 'if (![rate?.alpha, rate?.beta, rate?.gamma].some(Number.isFinite))', 'if (!rate)'],
   ['空資料只要一軸 null 就丟', '].some(Number.isFinite)) { last = null;', '].every(Number.isFinite)) { last = null;'],
@@ -205,15 +191,11 @@ const MUTANTS = [
   ['偏航大小只用 worldYaw（不乘 relax、不封頂）', 'Math.min(Math.abs(world) * GYRO.relax, Math.hypot(w[1], w[2]))', 'Math.abs(world)'],
   ['偏航正負號反', 'return [Math.sign(world) * Math.min(', 'return [-Math.sign(world) * Math.min('],
   ['俯仰用 roll 軸', ', Math.hypot(w[1], w[2])), w[0]];', ', Math.hypot(w[1], w[2])), w[2]];'],
-  ['tightening 門檻含等號以上也壓', 'return m < thr ?', 'return m <= thr * 2 ?'],
-  ['tightening 用線性死區（不是按比例）', '[(yaw * m) / thr, (pitch * m) / thr]', '[0, 0]'],
-  ['tightening 只看偏航大小', 'm = Math.hypot(yaw, pitch), thr', 'm = Math.abs(yaw), thr'],
-  ['sens 收 0／負數', 'sens: v => { if (v > 0) sens = v; return sens; },', 'sens: v => { if (v !== undefined) sens = v; return sens; },'],
   ['不記方向（orient 無效）', 'if (Number.isFinite(beta) && Number.isFinite(gamma)) up = upOf(beta, gamma);', ''],
   ['第一筆也算時間（從 0 起算）', 'const gap = last === null ? Infinity :', 'const gap = last === null ? t / 1000 :'],
   ['時間倒退不擋', ': Math.max(0, gap); last = t;', ': gap; last = t;'],
-  ['不乘靈敏度', 'return [y * sens * dt, -p * sens * dt];', 'return [y * dt, -p * dt];'],
-  ['俯仰正負號反（往後仰變低頭）', 'return [y * sens * dt, -p * sens * dt];', 'return [y * sens * dt, p * sens * dt];'],
+  ['不乘靈敏度', 'raw = [raw[0] + w[0] * sens * dt, raw[1] - w[1] * sens * dt];', 'raw = [raw[0] + w[0] * dt, raw[1] - w[1] * dt];'],
+  ['俯仰正負號反（往後仰變低頭）', 'raw[1] - w[1] * sens * dt];', 'raw[1] + w[1] * sens * dt];'],
   ['turn：空拍機沒開也加', '      if (!on) return [0, 0];\n      const p = pitchT;', '      const p = pitchT;'],
   ['turn：偏航沒加進目標', 'yawT += Number(dYaw) || 0; pitchT', 'pitchT'],
   ['turn：俯仰不夾', 'pitchT = clamp(pitchT + (Number(dPitch) || 0), DRONE.pitchMin, DRONE.pitchMax);', 'pitchT += Number(dPitch) || 0;'],

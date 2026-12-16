@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { classify } from './ci-change-classifier.mjs';
 import * as guard from './check-flow-registry.mjs';
 
-const { KNOWN_GAPS = [], LIMITS, checkRegistry, run, scanRepo, toRegistryEntries } = guard;
+const { KNOWN_GAPS = [], FIXED_GAPS = [], LIMITS, checkRegistry, run, scanRepo, toRegistryEntries } = guard;
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TODAY = '2026-10-17';
@@ -339,24 +339,26 @@ test('review #260 r2: an /api/internal route that calls the guard but ignores it
 }));
 
 test('known gaps are printed as WARN on every run, each is listed in the docs, and one past its date fails', () => withRepo({}, (root) => {
-  assert.ok(KNOWN_GAPS.length > 0);
+  // PK-G 12/16: GAP-1～4 all left through FIXED_GAPS; the WARN / --json / expiry mechanism is checked with a sample gap.
+  assert.deepEqual(KNOWN_GAPS, []);
+  assert.deepEqual(FIXED_GAPS.map((gap) => gap.id), ['GAP-1', 'GAP-2', 'GAP-3', 'GAP-4']);
   const doc = readFileSync(join(REPO, 'docs/g211/flow-registry.md'), 'utf8');
-  for (const gap of KNOWN_GAPS) {
+  for (const gap of FIXED_GAPS) {
     assert.match(gap.id, /^GAP-\d+$/);
     assert.ok(doc.includes(gap.id), `${gap.id} is not in docs/g211/flow-registry.md`);
-    assert.ok(!gap.until || /^\d{4}-\d{2}-\d{2}$/.test(gap.until), gap.id);
   }
-  assert.ok(KNOWN_GAPS.some((gap) => /sql/.test(gap.text) && gap.until && /G8L-\d+/.test(gap.text)), 'the server-timer sql gap carries a G8L id and a date');
+  const knownGaps = [{ id: 'GAP-9', owner: 'G8L-211 sample', until: '2027-01-15', text: 'sample gap (G8L-211)' }];
   mkdirSync(join(root, 'docs/g211'), { recursive: true });
   writeFileSync(join(root, 'docs/g211/flow-registry.json'), JSON.stringify(registryFrom(scanRepo(root, NATIVE(root)))));
   const env = { NATIVE_REPO: join(root, 'native') };
-  const out = run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 } });
+  const out = run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 }, knownGaps });
   assert.equal(out.code, 0, out.out);
-  for (const gap of KNOWN_GAPS) assert.ok(out.out.includes(`WARN known gap ${gap.id}`), `${gap.id} not printed`);
-  assert.deepEqual(JSON.parse(run({ root, args: ['--json'], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 } }).out).knownGaps, KNOWN_GAPS.map((g) => g.id));
-  const dated = KNOWN_GAPS.filter((g) => g.until).map((g) => g.until).sort()[0];
+  for (const gap of knownGaps) assert.ok(out.out.includes(`WARN known gap ${gap.id}`), `${gap.id} not printed`);
+  assert.deepEqual(JSON.parse(run({ root, args: ['--json'], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 }, knownGaps }).out).knownGaps, knownGaps.map((g) => g.id));
+  const dated = knownGaps.filter((g) => g.until).map((g) => g.until).sort()[0];
   const late = new Date(Date.parse(dated) + 86400000).toISOString().slice(0, 10);
-  const expired = run({ root, args: [], env, today: late, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 } });
+  const expired = run({ root, args: [], env, today: late, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 }, knownGaps });
+  assert.doesNotMatch(run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 } }).out, /WARN known gap/, 'the real list is empty');
   assert.equal(expired.code, 1);
   assert.match(expired.out, /KNOWN_GAP_EXPIRED/);
 }));

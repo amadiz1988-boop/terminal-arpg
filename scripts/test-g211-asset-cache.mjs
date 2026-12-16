@@ -109,6 +109,9 @@ async function serverRules(mod) {
   await new Promise(resolve => setTimeout(resolve, 20));
   t.put('client/npcs/freyja/anim.mp4', 'film-2-longer');
   fs.unlinkSync(path.join(t.dir, 'client/sfx/_hit_권총.wav')); // rmSync silently keeps a non-ASCII name on Windows (Node 24)
+  // G8L-211 PK-W5: before the explicit rescan the table still names the old version, but the replaced / deleted file is not pinned to it
+  assert.equal(await versions.verify(key, v('film-1')), false, 'replaced since the scan: not pinned to the old version');
+  assert.equal(await versions.verify(`/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, v('sound')), false, 'deleted since the scan: not pinned');
   await versions.scan();
   assert.equal(await versions.verify(key, v('film-1')), false, 'old version after change');
   assert.equal(await versions.verify(key, v('film-2-longer')), true, 'new version after change');
@@ -116,6 +119,8 @@ async function serverRules(mod) {
   const after = fakeResponse();
   await versions.serve('/ro/asset-versions.json', after, get('', { 'if-none-match': root.headers.etag }), {});
   assert.equal(after.status, 200, 'changed table is a new root');
+  const gone = '/ro/client/sfx/_hit_권총.wav', goneShard = mod.shardOf(gone), goneHash = JSON.parse(after.body).shards[goneShard];
+  if (goneHash) { const piece = fakeResponse(); await versions.serve(`/ro/asset-versions/${goneShard}.${goneHash}.json`, piece, get(), {}); assert.equal(JSON.parse(piece.body)[gone], undefined, 'a deleted file leaves the table on the rescan'); }
   const changed = Object.keys(list.shards).filter(s => JSON.parse(after.body).shards[s] !== list.shards[s]);
   assert.ok(changed.includes(id) && changed.length <= 2, `only the changed shards move: ${changed.join(",")}`);
   fs.rmSync(t.dir, { recursive: true, force: true });
@@ -243,7 +248,8 @@ async function swRules(source = SW) {
   assert.equal(await (await world.request('/ro/client/rbl/data/SPRITE/A.SPR')).text(), 'spr'); // Legacy asks one spelling
   assert.deepEqual(assetCalls(world.calls), [], 'rbl name from the store');
   // 不攔：API、頁面、程式、帶查詢字串、表裡沒有的（照舊走網路、不存）。
-  for (const pathname of ['/api/session', '/app.js', '/ro/client/npcs/freyja/anim.mp4?x=1', '/ro/data/skill-trees.json']) assert.equal(await world.request(pathname), null, `not intercepted: ${pathname}`);
+  for (const pathname of ['/api/session', '/app.js', '/ro/client/npcs/freyja/anim.mp4?x=1', '/ro/data/skill-trees.json',
+    '/ro/client/appearance/root.0123456789abcdef.json', '/ro/client/appearance/obj/0123456789abcdef.rap']) assert.equal(await world.request(pathname), null, `not intercepted: ${pathname}`);
   assert.equal(await world.request('/ro/client/npcs/freyja/anim.mp4', { method: 'POST' }), null, 'POST');
   world.calls.length = 0;
   const absent = await world.request('/ro/client/npcs/none.mp4');
@@ -507,6 +513,7 @@ const SW_MUTANTS = [
   ['sweep keeps old versions', "if (table && hit && table[key] !== hit.headers.get('x-asset-v')) await cache.delete(request);", ''],
   ['hashed old versions kept', 'if (latest.has(name)) await cache.delete(latest.get(name));', ''],
   ['query strings intercepted', '|| url.search ||', '||'],
+  ['paper doll stored', '(?!appearance\\/)', ''],
   ['scope widened', "if (url.origin !== self.location.origin || url.search || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
   ['POST intercepted', "if (request.method !== 'GET') return;", ''],
   ['hashed regex', 'const HASHED = /\\.[0-9a-f]{16}\\.[a-z0-9.]+$|', 'const HASHED = /\\.[0-9a-f]{99}\\.[a-z0-9.]+$|'],
@@ -530,7 +537,9 @@ const SW_MUTANTS = [
   ['warm key null', 'if (key) ids.add(await shardOf(key));', 'ids.add(await shardOf(key));'],
 ];
 const SERVER_MUTANTS = [
-  ['verify ignores value', 'return (await table()).lookup.get(shardOf(key))?.[key] === v;', 'return (await table()).lookup.get(shardOf(key))?.[key] !== undefined;'],
+  ['verify ignores value', 'if ((await table()).lookup.get(shardOf(key))?.[key] !== v) return false;', 'if ((await table()).lookup.get(shardOf(key))?.[key] === undefined) return false;'],
+  // G8L-211 PK-W5: no TTL rescan, so a file replaced since the scan must not be pinned to its old version
+  ['verify ignores a replaced file', 'return info !== null && info.size === entry.size && info.mtimeMs === entry.mtimeMs;', 'return true;'],
   ['hashed names in table', '|| HASHED_NAME.test(name)', ''],
   ['catalogs in table', 'if (!VERSIONED_EXT.test(name) || ', 'if ('],
   ['mp3 in table', "if (!key.endsWith('.mp3')) put(", 'put('],

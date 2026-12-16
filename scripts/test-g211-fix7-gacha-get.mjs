@@ -228,3 +228,16 @@ test('all app-owned JSON GETs use the bounded helper, including bootstrap manife
   assert.doesNotMatch(app, /\bfetch\(/, 'no direct unbounded JSON GET remains in this controller');
   assert.match(app, /readJson\(fetch,\s*['"]\/card-synthesis-pools\.json/);
 });
+
+// PK-W3 (W-C-52): the entry was read once when the page opened and the push keeps it; switching pages reads only what is missing
+// (the exchange page on the World Tree needs its storage readback once), never the entry again.
+for (const onHub of [false, true]) test(`PK-W3: 5 page switches on an opened page (World Tree ${onHub}) read nothing but, on the World Tree, the exchange page's one readback`, async () => {
+  const h = rig({onHub, request: url => Promise.resolve(reply(url === '/api/kafra' ? {charId: 7, accountId: 8, consistent: true} : {charId: 7, accountId: 8, onHub, available: true}))});
+  h.ctx.cardCatalog = {};
+  const buttons = ['gacha', 'exchange'].map(page => ({dataset: {page}}));
+  h.ctx.document = {querySelectorAll: () => buttons};
+  runInNewContext(slice("document.querySelectorAll('#pages button').forEach((b) => (b.onclick", '// LIVE reads'), h.ctx);
+  for (const page of ['exchange', 'gacha', 'exchange', 'gacha', 'exchange']) {buttons.find(b => b.dataset.page === page).onclick(); await flush();}
+  assert.deepEqual(h.requests.map(r => r.url), onHub ? ['/api/gacha', '/api/kafra'] : [], onHub ? 'the readback the exchange page lacked, once' : 'nothing');
+  if (onHub) assert.equal(h.ctx.redeemSnapshot?.consistent, true);
+});

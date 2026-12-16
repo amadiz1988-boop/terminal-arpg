@@ -473,8 +473,8 @@ const ObservationInterest = Object.freeze({
     HIDDEN: 'HIDDEN',
     NO_WEB: 'NO_WEB',
   }),
-  // G8L-211: the client reads nothing on a timer. statePollMs is now only the stream on/off switch and the watchdog cadence
-  // (0 = no stream); the former event/social/position poll cadences are gone (server keys of the same names are ignored).
+  // G8L-211: the client reads nothing on a timer. statePollMs is now only the watchdog cadence (0 = no watchdog: a hidden
+  // page keeps its stream, PK-W3; the server sends it fewer heartbeats). The former poll cadences are gone (server keys ignored).
   DEFAULT_OBSERVATION_POLICY = Object.freeze({
     COMBAT_PAGE: { statePollMs: 5000 },
     QUEST_PAGE: { statePollMs: 5000 },
@@ -1054,6 +1054,17 @@ function reportPushApplyFailure(errorCode, error) {
       headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [{ actionId: 'state_push_apply_failed',
         success: false, errorCode, authoritySource: 'STATE_STREAM', detail: String(error?.message ?? error).slice(0, 200) }] }) }).catch(() => {});
   } catch {}
+}
+// G8L-211 immersive-hunt-crash：上次狩獵沉浸留在手機上的真機紀錄（odin-hunt-diary.mjs），每次開頁第一個有效 full 之後送一次就清掉；同上，每個帳號都送。
+let huntDiaryReported = false;
+function reportHuntDiary() {
+  if (huntDiaryReported) return;
+  huntDiaryReported = true;
+  import('./odin-hunt-diary.mjs').then(({ takeHuntDiary }) => {
+    const diag = takeHuntDiary(globalThis.localStorage);
+    if (diag) void sendClassicTelemetry('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
+      headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [diag] }) }).catch(() => {});
+  }).catch(() => {});
 }
 function payloadByteSize(payload) {
   try {
@@ -5346,7 +5357,6 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
 
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,
-  stateStreamInterest = null,
   stateStreamSeenAt = 0,
   stateStreamSeenStream = null;
   // One active web connection per character; 'taken' means another window took the character over.
@@ -5402,16 +5412,26 @@ function stateStreamHealthy() {
 }
 function closeStateStream() {
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
+  if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // tests that lift these functions alone have no probe
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
   globalThis.roOdinSight?.streamClosed?.();
 }
 function closeStateStreamTemporarily() {
+  if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
   globalThis.roOdinSight?.streamClosed?.();
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
 });
+// PK-W3 R3: shown and still silent after shownMs, the stream the phone cut while hidden is dropped as the watchdog drops a quiet
+// one: lock, then the backoff's reconnect with full=1 (once; the backoff owns any further try). Armed only on a live stream; every
+// close (takeover included) clears it.
+const stateStreamShown = globalThis.StateDelta.createShownProbe({ onSilent: () => {
+  stateDeltaClient?.suspend();
+  closeStateStreamTemporarily();
+  connectionDropped();
+} });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
@@ -5485,13 +5505,10 @@ function reopenStateStream(lastId) {
   }
   openStateStream(lastId);
 }
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && stateStream && !stateStreamSession.isTaken() && !connectionLock?.isLocked())
-    reopenStateStream(stateDeltaClient?.lastId() ?? null);
-});
 // Hidden pauses recovery; foreground resumes once, respecting Retry-After.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    stateStreamShown.clear();
     stateStreamResubscribe?.hidden();
     connectionLock?.pause();
   } else if (!stateStreamSession.isTaken()) {
@@ -5503,6 +5520,7 @@ document.addEventListener('visibilitychange', () => {
       if (retryRemaining > 0) stateStreamResubscribe?.start(retryRemaining);
       else openStateStream(stateDeltaClient?.lastId() ?? null);
     } else if (!stateStream) stateStreamResubscribe?.visible();
+    else if (!stateStreamWaiting.waiting()) stateStreamShown.shown(); // a waiting stream keeps the watchdog's 30 s, as before PK-W3
   }
 });
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
@@ -5529,7 +5547,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
   if (document.hidden && connectionLock?.isLocked()) return;
-  if (stateStream && (stateStreamWaiting.waiting() || stateStreamInterest === interest)) return;
+  // PK-W3: an interest change (tab, character sheet, world map, hidden/shown) is POST /api/web-presence on this same stream.
+  if (stateStream) return;
   closeStateStreamTemporarily();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
     stateStreamResubscribe?.reset();
@@ -5548,12 +5567,12 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   );
   stateStream = stream;
   stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
-  stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
   const heard = () => {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
     stream.heard = true;
+    if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // any frame: the stream is alive
   };
   // Before the entry body lands (pageshow opened the stream first) lastState has no character yet: the entered one is the
   // bootstrap's, as for combat/sight (nativeLogCharacterId). Dropping that first full left the page loading for good (R86c ⑥).
@@ -5609,7 +5628,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.full(data);
-      if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
+      if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); if (typeof reportHuntDiary === 'function') reportHuntDiary(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
@@ -5738,7 +5757,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
     return closeStateStream();
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
   const interval = policyForInterest().statePollMs;
-  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : closeStateStreamTemporarily();
+  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : undefined; // hidden: the stream stays, no watchdog
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
@@ -6648,6 +6667,7 @@ const supplyStageLabels = Object.freeze({
 // keeps the existing neutral label instead of inventing supply activity.
 const supplyPhaseLabels = Object.freeze({
   SUPPLY: '補給中',
+  SUPPLY_REST: '補給中', // G8L-287: resting in the World Tree without Zeny for potions
   RETURN_TO_FARM: '返回練功地圖',
   // M1_INVENTORY_MAINTENANCE_V1 authoritative Native phases.
   INVENTORY_MAINTENANCE: '背包整理中（存倉／販售）',
@@ -6660,6 +6680,7 @@ const supplyPhaseLabels = Object.freeze({
 // a running task (activeTask) pauses AFK and is shown as standby.
 const afkStatusSupplyPhases = Object.freeze([
   'SUPPLY',
+  'SUPPLY_REST',
   'INVENTORY_MAINTENANCE',
   'RETURN_TO_FARM',
 ]);
@@ -7400,7 +7421,6 @@ async function ensureWorldMapTravelPresentation() {
       $('#worldMapConfirm').classList.add('hidden');
       closeWorldMap();
       showWorldMapArrival(name || mapId);
-      void refresh({ full: false });
     },
     onFailure: (error) => {
       showWorldMapTravelFilm(false);
@@ -8661,17 +8681,6 @@ function persistentLifeEventText(event) {
   return `${identity ? `${identity}｜` : ''}${occurredAt}｜${label}${map}${type}${source}${persistentLifeFactsText(event.facts)}`;
 }
 
-function renderPersistentLifeLoading() {
-  const container = $('#persistentLifeWindow');
-  if (!container) return;
-  container.hidden = false;
-  $('#persistentLifeStatus').textContent = '讀取中';
-  $('#persistentLifeSummary').textContent = '正在讀取離線足跡……';
-  $('#persistentLifeHighlights').replaceChildren();
-  $('#persistentLifeTimeline').replaceChildren();
-  $('#persistentLifeTimeline').hidden = true;
-}
-
 function renderPersistentLife() {
   const container = $('#persistentLifeWindow');
   if (!container) return;
@@ -8716,23 +8725,6 @@ function renderPersistentLife() {
     ? '收起足跡'
     : '查看完整足跡';
   container.hidden = false;
-}
-
-async function refreshPersistentLife(charId) {
-  const id = Number(charId);
-  if (!Number.isSafeInteger(id) || id <= 0) return;
-  persistentLifeState.charId = id;
-  renderPersistentLifeLoading();
-  try {
-    persistentLifeState.data = await api(
-      `/api/ro/agents/${id}/persistent-life/latest`,
-    );
-    renderPersistentLife();
-  } catch (error) {
-    persistentLifeState.data = null;
-    renderPersistentLife();
-    console.error('PERSISTENT_LIFE_LOAD_FAILED', error);
-  }
 }
 
 async function dismissPersistentLife() {
@@ -9730,29 +9722,10 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
     button.classList.add('active');
     $(`#${button.dataset.tab}`).classList.add('active');
     if (button.dataset.tab === 'equipment') void preloadCharacterShowcase();
-    const nextInterest = currentWebInterest();
+    // PK-W3: the bag and the equipment are pushed fields already on screen; a tab is never a read (the quest page: restartStatePolling).
     void reportWebPresence();
     restartCombatDelivery();
     restartStatePolling();
-    if (
-      [
-        ObservationInterest.QUEST_PAGE,
-        ObservationInterest.INVENTORY_PAGE,
-      ].includes(nextInterest)
-    ) {
-      try {
-        await refresh({ full: true, latencyTrace });
-      } catch (error) {
-        if (latencyTrace)
-          void completeLatencyInteraction(latencyTrace, {
-            visibleTarget: button.dataset.tab,
-            success: false,
-            error: true,
-            reject: error.status === 409,
-          });
-        throw error;
-      }
-    }
     if (latencyTrace)
       void completeLatencyInteraction(latencyTrace, {
         visibleTarget: button.dataset.tab,
@@ -9791,7 +9764,6 @@ window.addEventListener('top-bar:character', async ({ detail }) => {
   void reportWebPresence();
   restartCombatDelivery();
   restartStatePolling();
-  if (detail.open) await refresh({ full: true });
 });
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) webLatencyTrace.hiddenAt = performance.now();
@@ -9801,10 +9773,10 @@ document.addEventListener('visibilitychange', async () => {
       })
     : null;
   await reportWebPresence(currentWebInterest(), document.hidden);
+  // PK-W3: the hidden stream got a heartbeat a minute; the watchdog's silence window starts again from being shown.
+  if (!document.hidden && stateStream) { stateStream.heard = false; stateStream.openedAt = Date.now(); }
   restartCombatDelivery();
   restartStatePolling();
-  if (!document.hidden && !connectionLock?.isLocked())
-    await refresh({ full: false, latencyTrace: resumeTrace });
   if (resumeTrace)
     void completeLatencyInteraction(resumeTrace, {
       visibleTarget: 'fresh-state',

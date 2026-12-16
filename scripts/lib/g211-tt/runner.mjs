@@ -12,6 +12,8 @@ import { reasonText as defaultReasonText } from './reason-text.mjs';
 import { mutant } from './mutant.mjs';
 import { COMMAND_TABLE, nativeActionsOf, writeActionsOf } from '../../../ops/ro-stack/command-table.mjs';
 import { runCommandPage as runCommandPageProcess } from './command-page.mjs';
+import { checkClassified } from '../../check-no-state-polling.mjs';
+import { A4_LEGACY_ALLOWLIST } from '../../no-polling-allowlist.mjs';
 
 export const ACCOUNT = Object.freeze({ accountId: 3, characterId: CID });
 const CJK = /[一-鿿]/;
@@ -454,10 +456,15 @@ export function checkC4({ native, web, webOnly = [] }, { knownGaps = [] } = {}) 
   return failures;
 }
 
-// A wired row runs the whole A suite; a legacy row is not run here (table-model.mjs measures its reasons). This is the single loop
-// every row goes through: a row added to the table is tested the moment it exists, with no list to update.
-export async function runRow(row, ex, env, entryFactory) {
-  if (row.status !== 'wired') return [];
+// A wired row runs the whole A suite; a legacy row runs A4 only (no read after the result; table-model.mjs measures its other reasons).
+// A legacy A4 failure already there on 12/16 is listed in A4_LEGACY_ALLOWLIST (key "<code>:<row>", pkg + until, only shrinks; same
+// rules as the poll allowlist). This is the single loop every row goes through: a row added to the table is tested the moment it exists.
+export async function runRow(row, ex, env, entryFactory, { a4Allow = A4_LEGACY_ALLOWLIST, today } = {}) {
+  if (row.status !== 'wired') {
+    const failures = await checkA4(row, ex, env), keyOf = (line) => `${line.slice(0, line.indexOf(':'))}:${row.id}`;
+    const problems = checkClassified(failures.map(keyOf), a4Allow.filter((entry) => entry.key.endsWith(`:${row.id}`)), today);
+    return problems.map((p) => p.startsWith('new-poll::') ? failures.find((line) => keyOf(line) === p.slice(10)) : `A4_ALLOW:${p}`);
+  }
   if (!entryFactory) return [`ENTRY_MISSING:${row.id} no entry adapter for ${JSON.stringify(row.entry)}`];
   return [...await checkA1(row, ex, entryFactory), ...await checkA2(row, ex, entryFactory), ...await checkA3(row, ex, env), ...await checkA4(row, ex, env), ...await checkA3e(row, ex, env)];
 }

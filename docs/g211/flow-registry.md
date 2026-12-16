@@ -41,7 +41,7 @@
 
 - 情境：`game`（登入、進遊戲一次＝使用者動作，之後閒置）、`login`（未登入的登入頁閒置）、`drop`（同 game，閒置中伺服器斷掉串流一次：重新進場一次合法、重連風暴不合法）、`actions`（閒置中快速改 5 次音量＝一次 debounce 寫入；兩次分開的按鈕各讀一次）。閒置期間每 15 秒心跳、每 10 秒 Native delta、每 5 秒輪流觸發一個生命週期事件（每個至少兩次）與 BroadcastChannel 訊息；MutationObserver 只在被觀察的元素真的變動時觸發。
 - 判定（`IDLE_REPEAT_READ`）：閒置後的 API 讀取（GET／HEAD、EventSource、WebSocket、換頁）依「客戶端＋端點＋來源」分組，≥2 次＝FAIL。來源＝閒置（計時器、事件、推送）或某一次使用者動作（動作後 5 秒內它引起的讀取，含 debounce）。`entry-read`（進場讀一次）與 `user-action`（每次動作自成一組）這兩條例外**只有登記表列名時才生效**。另有 `STRING_TIMER`（字串計時器）、`REQUEST_STORM`（超過 2000 次請求）、`SERVER_TIMER_SQL`（伺服器計時器跑 SQL 而沒有具名 allow；抓漏安全網以 `state-sse-safety-net` 列名，每秒 ≤0.2 句）。
-- `runtime.residual` 現有 1 筆：`R-1` 分頁隱藏時關 SSE、回前景重開（每次切頁籤重開 SSE，F013／F015），期限 2027-01-31。只吸收它指名的那些讀取（`visibilitychange` 直接引起的 `GET /api/state-stream`），同端點別的重複照樣 FAIL。
+- `runtime.residual` 現有 0 筆：`R-1`（分頁隱藏時關 SSE、回前景重開，F013／F015）已由 PK-W3（12/16）刪除：背景保持 SSE、切頁籤／角色面板／世界地圖只 POST `/api/web-presence`，page-fixture `lifecycle` 情境證明 0 次額外 GET、0 次重開。釘選只准減少，不准再加。
 
 ## 判定
 
@@ -68,10 +68,11 @@
 
 清單寫死在 `scripts/check-flow-registry.mjs` 的 `KNOWN_GAPS`，守門每次都印 `WARN known gap GAP-n: …`（`--json` 的 `knownGaps`／`knownGapDates`）。每項都有期限與負責項，過期 FAIL；單元測試核對本節與程式兩邊編號一致，並比對 origin/main 防止延期或偷刪。
 
-- GAP-1（G8L-211 P-GUARD，2027-01-31）：全域物件被當普通值交出去、在別處用算出來的名字讀（`Object.getOwnPropertyDescriptor(window, k)`），或從網路抓來的程式文字，靜態層看不到；那段程式真的執行時，執行期層看得到。
-- GAP-2（G8L-211 P-GUARD，2027-01-31）：server-timer 的 `sql`／`needsViewer` 欄（規格 sql>0 沒標 viewer → FAIL）靜態層尚未實作；執行期層在 node 測試裡檢查伺服器計時器的 SQL（`SERVER_TIMER_SQL`）。
-- GAP-3（G8L-211 P-GUARD，2027-01-31）：internal-guard 靠名字認 loopback helper（`*loopback*Request`／`*local*Request`）；不在 if 裡的路由（switch case、查表）只讀起頭 6 行。
-- GAP-4（G8L-211 P-GUARD，2027-01-31）：整包載入函式與網路包裝以外的函式掛到使用者 DOM 事件（click、input…）不留列（使用者動作本來就允許讀；它引起的讀取由執行期層計數）。
+目前沒有已知缺口（`KNOWN_GAPS` 為空）。PK-G（12/16 輪詢盤點）把四項全部移到 `FIXED_GAPS`，各附證明測試：
+- GAP-1（已關）：全域物件被當普通值交出去、用算出來的名字讀、或程式文字執行，靜態層看不到；執行期層照樣抓到（`scripts/test-g211-runtime-probe.mjs`「GAP-1: …」）。
+- GAP-2（已關）：伺服器計時器改由 `scripts/check-no-state-polling.mjs` 第 (5) 段管：正式伺服器載入的每個計時器／別名／迴圈／TTL 重讀都要在 `scripts/no-polling-allowlist.mjs` 有分類，否則紅（`scripts/test-check-no-state-polling-ext.mjs`「violation 1: …」）。
+- GAP-3（已關）：每條 `/api/internal` 路由用穿隧請求實跑，不論守門函式叫什麼名字都必須先回 404、不碰別的東西；不在自己 if 裡的路由直接紅（`scripts/test-g211-internal-loopback.mjs`「GAP-3: …」）。
+- GAP-4（已關）：使用者動作後的讀取由 TT A4 計，A4 從只跑 wired 列擴到全部 legacy 列；既有違規只准在 `A4_LEGACY_ALLOWLIST`（帶 pkg＋until，只減不增）（`scripts/test-g211-tt-commands.mjs`「legacy A4: …」）。
 
 另：Native 外框／事件的配對讀釘選表，CI 照跑；`native-frame` 列（`NATIVE_REPO` 才掃的 Native 原始碼）仍只在本機檢查（沒設時守門印 WARN）。
 
@@ -79,7 +80,7 @@
 
 ## 殘留路由
 
-P-RETIRE 尚待處理的 2 條路由（`/api/combat-snapshot`、`GET /api/auction`）登記成 `flow: P-RETIRE` 加 `residual: 2027-01-31`；到期沒拆就 FAIL。`/api/live-position`（F148）、`/api/character-reset-command`（F150）、PA_EVT_V1（F154）與無 Native producer 的 aux reset consumer（F155）已在第二包移除；QUEST_PAGE 僅投影、不推進。角色重置指令與 command-result 保留。確認無 caller 並拆掉時同時刪那一列。`GET /api/quest-sequence`（F149）已在 P-RETIRE redo 移除，連同專用 helper 與登記列一併刪除；其他任務流程未因此退休。`GET /api/auction`（F151）仍由 `auction-shell.mjs` → `ServiceEntrySession` 的動態 `serviceSnapshotPath('AUCTION')` 在進場後呼叫，本包保留原路由、helper、安全測試及登記，不以只搜尋完整 URL 判定死碼。
+P-RETIRE 尚待處理的 1 條路由（`GET /api/auction`；`/api/combat-snapshot` 已於 12/16 PK-W1 刪除，F147 退休）登記成 `flow: P-RETIRE` 加 `residual: 2027-01-31`；到期沒拆就 FAIL。`/api/live-position`（F148）、`/api/character-reset-command`（F150）、PA_EVT_V1（F154）與無 Native producer 的 aux reset consumer（F155）已在第二包移除；QUEST_PAGE 僅投影、不推進。角色重置指令與 command-result 保留。確認無 caller 並拆掉時同時刪那一列。`GET /api/quest-sequence`（F149）已在 P-RETIRE redo 移除，連同專用 helper 與登記列一併刪除；其他任務流程未因此退休。`GET /api/auction`（F151）仍由 `auction-shell.mjs` → `ServiceEntrySession` 的動態 `serviceSnapshotPath('AUCTION')` 在進場後呼叫，本包保留原路由、helper、安全測試及登記，不以只搜尋完整 URL 判定死碼。
 
 ## 目前登記
 
