@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 it('service combat receiver has its exact F028 registry row and F147 residual route remains', () => {
   const registry = JSON.parse(readFileSync(new URL('../../docs/g211/flow-registry.json', import.meta.url), 'utf8'));
   expect(registry.entries).toContainEqual({kind:'sse-event', file:'ops/ro-stack/dashboard/service-push.mjs', key:'listen:combat', flow:'F028'});
-  expect(registry.entries).toContainEqual({kind:'route',file:'ops/ro-stack/dashboard.mjs',key:'GET /api/combat-snapshot',flow:'F147',residual:'2026-11-30'});
+  expect(registry.entries).toContainEqual({kind:'route',file:'ops/ro-stack/dashboard.mjs',key:'GET /api/combat-snapshot',flow:'F147',residual:'2027-01-31', reason: expect.any(String)});
 });
 const mutations = [
   {name: 'native-default', file: '/service-push.mjs',
