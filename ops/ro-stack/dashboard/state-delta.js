@@ -71,6 +71,16 @@
       out = {supplyCycle: null, supplyPhase: null};
     return out;
   }
+  // G8L-211 PK-N6: the shown farm target (顯示目標) is Native's pushed grind.map only, undefined without it. The player's intent that
+  // steers a start (玩家意圖) is the server's resolveFarmIntent (persistent-agent/web-canary.mjs) and is never shown.
+  // G8L-211 PK-N6: seconds left of Native's pushed teleport cooldown (derived.teleportAvailableAt, server epoch s) on the server clock
+  // (roServerTime: the last full's ts and the monotonic clock then), never the phone's Date.now(). null without either (an older Native).
+  function teleportCooldownLeft(derived, clock = root.roServerTime, perfNow = root.performance?.now()) {
+    const at = derived?.teleportAvailableAt;
+    if (!Number.isSafeInteger(at) || !Number.isFinite(clock?.serverMs) || !Number.isFinite(clock?.localMs) || !Number.isFinite(perfNow)) return null;
+    return Math.max(0, Math.ceil(at - (clock.serverMs + perfNow - clock.localMs) / 1000));
+  }
+  function farmTargetDisplay(f) { return typeof f?.grind?.map === 'string' && f.grind.map ? f.grind.map : undefined; }
   // LOOK-CONTRACT §1.2: packet order; invalid tuples never partially overwrite a prior look.
   function nativeLook(value) {
     if (!Array.isArray(value) || value.length !== 12 || !Array.from(value).every(Number.isInteger)) return undefined;
@@ -93,6 +103,7 @@
     pair(f.weight, 'weight', 'maxWeight', derived);
     if (f.zeny !== undefined) { character.zeny = f.zeny; derived.zeny = f.zeny; }
     if (f.wallet !== undefined) derived.wallet = f.wallet;
+    if (Number.isSafeInteger(f.tpAt)) derived.teleportAvailableAt = f.tpAt; // PK-N6: Native's teleport cooldown deadline (server epoch s, 0 = none)
     if (f.map !== undefined) character.map = f.map;
     if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
@@ -125,7 +136,8 @@
     }
     // Native's farm target (grind.map, null while no farm session runs): the only source of the screen's 目標. A null never clears it,
     // so a supply trip does not blank the target; the next non-null frame (a map change) replaces it.
-    if (typeof f.grind?.map === 'string' && f.grind.map) derived.grindMap = f.grind.map;
+    const shownTarget = farmTargetDisplay(f);
+    if (shownTarget) derived.grindMap = shownTarget;
     if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles}; if (typeof f.supplyOwns === 'boolean') derived.supplyFlowOwns = f.supplyOwns; else if (full) derived.supplyFlowOwns = null; // P-ASYNC-1: Native's supply owner flag (supply-travel-guard.js); a full without it clears an older one
     // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
     const overlay = supplyOverlay(f, full, previous?.derived?.supplyCycle);
@@ -810,5 +822,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code, state?.derived?.fieldSupply) ?? '';
   }
-  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createShownProbe, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, farmTargetDisplay, teleportCooldownLeft, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createShownProbe, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

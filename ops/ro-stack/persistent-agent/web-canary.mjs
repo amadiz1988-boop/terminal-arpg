@@ -332,11 +332,14 @@ export function createControllerStatus({
 // Server-side resolution of the canary farm target. The browser never sends a
 // map/mob for the SERVER_AGENT path; the target comes from persisted agent
 // intent first, then from the dashboard-owned grind target config.
+// G8L-211 PK-N6: this is the player's intent (玩家意圖) and steers control only
+// (start_farm payload, the world-map adopt check). The shown target (顯示目標)
+// is Native's pushed grind.map (StateDelta.farmTargetDisplay); never show this.
 //
 // MOB_SELECTION_REMOVED: the player farm target is map-only. Any legacy mobId
 // in persisted state (`targetRules.mobId`) or grind config (`grindTarget.mobId`)
 // is ignored, never a filter, and never used to reject or rewrite the map.
-export function resolveFarmTarget({ stateRow = null, grindTarget = null } = {}) {
+export function resolveFarmIntent({ stateRow = null, grindTarget = null } = {}) {
   const savedMap = String(grindTarget?.mapId ?? '');
   const savedSource = farmMapSourceSet.has(String(grindTarget?.source ?? ''))
     ? String(grindTarget.source)
