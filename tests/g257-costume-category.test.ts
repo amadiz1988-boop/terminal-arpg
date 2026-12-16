@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { resolveItemAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/character-query.mjs', import.meta.url), 'utf8');
 const fn = (name: string) => source.match(new RegExp(`^function ${name}\\([^]*?^}`, 'm'))![0];
 const context = {
   resolveItemAsset,
