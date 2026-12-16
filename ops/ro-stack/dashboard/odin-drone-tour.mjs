@@ -1,16 +1,17 @@
 // G8L-211 空拍機第一次使用的線條引導（使用者 12/10：「前面一小段時間可以有線條引導的教學，簡單的引導玩家該怎麼飛行」）。
-// 4 個基本動作各 2.8 秒，第 5 步留最多 4.8 秒示範體感。
+// drone-easy（12/16）：最多 3 步——推搖桿飛（高度自動越過建築）、拖曳看四周、開體感；各 2.8 秒，第 3 步留最多 4.8 秒示範體感。
+// 拿掉「雙指縮放」「升降高度」兩步（不按也能玩，手勢照舊）。
 // 只畫細線＋一行短字，不遮畫面、不擋手勢：疊層 pointer-events 全關（只有「略過」可按），偵測手勢用 document 捕獲階段的被動監聽，不 preventDefault、不 stopPropagation。
 // 玩家做出該步動作就提早進下一步；看完或按「略過」寫 localStorage（之後不再自動播）；提示字旁的「?」發 odin-drone-tour 事件可重播。
 // 教學期間不碰角色：這裡沒有 post、沒有 drone 控制面，只讀螢幕上的元件位置（0 筆角色指令）。
 // 原廠／業界對照見 REPORT：roBrowserLegacy 沒有教學層（Mobile.js 只有手勢，無引導），所以照業界 coach mark／ghost hand 做法自寫。
 export const TOUR = Object.freeze({ key: 'ghost-island.odin-drone-tour.v1', stepMs: 2800, event: 'odin-drone-tour',
-  texts: Object.freeze(['推動搖桿飛行', '拖曳轉視角', '雙指縮放', '升降高度', '點這裡開體感']) });
-const GYRO_STEP = 4, GYRO_INVITE_MS = 2000;
-const GYRO_TEXT = { on: '歪手機轉視角（左右轉＝左右看，前傾＝往下看）', denied: '需允許動作與方向' };
+  texts: Object.freeze(['推搖桿飛行（會自己越過建築）', '拖曳看四周、往下拖看天空', '點這裡開體感']) });
+const GYRO_STEP = 2, GYRO_INVITE_MS = 2000;
+const GYRO_TEXT = { on: '手機轉多少、畫面就轉多少（往後仰＝看天空）', denied: '需允許動作與方向' };
 
 const NS = 'http://www.w3.org/2000/svg';
-const MOVE = 10, DRAG = 24, SPREAD = 24; // px a finger must go for the step to count as done
+const MOVE = 10, DRAG = 24; // px a finger must go for the step to count as done
 
 // doc: the page; store: localStorage (or null); flying(): true while the drone is on (never its controls: the tour sends nothing).
 export function createDroneTour({ doc = globalThis.document, store = null, flying = () => false, gyroOn = () => false }) {
@@ -18,7 +19,6 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
   let step = -1, timer = null, played = false; // played: the tour has run (or been skipped) in this page already, so a storage that cannot keep it does not replay on every toggle
   let root = null, gyroTip, deadline;
   const fingers = new Map(); // pointerId -> { kind, x0, y0, x, y }
-  let gap0 = 0;
   const seen = () => { try { return store?.getItem(TOUR.key) === '1'; } catch { return false; } };
   const remember = () => { played = true; try { store?.setItem(TOUR.key, '1'); } catch { /* not kept */ } };
   const rect = selector => { const r = doc.querySelector(selector)?.getBoundingClientRect(); return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.max(r.width, r.height) / 2 } : null; };
@@ -44,19 +44,14 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
       const x = w * 0.34, y = h * 0.44, dx = w * 0.3, dy = -h * 0.05;
       svg.append(el('line', { class: 't-trail t-draw', x1: x, y1: y, x2: x + dx, y2: y + dy }), finger(x, y, 't-drag'));
       svg.lastChild.style.setProperty('--dx', `${dx}px`); svg.lastChild.style.setProperty('--dy', `${dy}px`);
-    } else if (step === 2) {
-      const x = w / 2, y = h * 0.42;
-      svg.append(el('line', { class: 't-trail', x1: x - 14, y1: y + 14, x2: x - 62, y2: y + 62 }), el('line', { class: 't-trail', x1: x + 14, y1: y - 14, x2: x + 62, y2: y - 62 }), finger(x - 14, y + 14, 't-spread-a'), finger(x + 14, y - 14, 't-spread-b'));
     } else if (gyroTip === 'on') {
       const centre = el('g', { transform: `translate(${w / 2} ${h * 0.42})` });
       const phone = el('g', { class: 't-phone' });
       phone.append(el('rect', { x: -23, y: -39, width: 46, height: 78, rx: 8 }), el('path', { d: 'M -6 -31 H 6 M -7 31 H 7' }));
       centre.append(phone); svg.append(centre);
     } else if (!gyroTip) {
-      for (const name of step === GYRO_STEP ? ['gyro'] : ['up', 'down']) {
-        const b = rect(`.odin-drone-${name}`);
-        if (b) ring(b, 28);
-      }
+      const b = rect('.odin-drone-gyro');
+      if (b) ring(b, 28);
     }
     root.querySelector('.odin-tour-text').textContent = GYRO_TEXT[gyroTip] ?? TOUR.texts[step];
     root.querySelector('.odin-tour-step').textContent = `${step + 1}/${TOUR.texts.length}`;
@@ -117,11 +112,8 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
     const target = event.target?.closest?.bind(event.target);
     const kind = !target ? 'picture' : target('.odin-explore-zone') ? 'stick' : target('.odin-tour, .odin-explore-help, .odin-drone-pad > button') ? 'button' : 'picture';
     fingers.set(event.pointerId, { kind, x0: event.clientX, y0: event.clientY, x: event.clientX, y: event.clientY });
-    if (step === 3 && target?.('.odin-drone-up, .odin-drone-down')) { show(4); return; }
-    if (step === 2) gap0 = pictureGap();
   }
   const pictureFingers = () => [...fingers.values()].filter(f => f.kind === 'picture');
-  const pictureGap = () => { const [a, b] = pictureFingers(); return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   function moved(event) {
     const f = fingers.get(event.pointerId);
     if (!f) return;
@@ -129,7 +121,6 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
     const gone = Math.hypot(f.x - f.x0, f.y - f.y0);
     if (step === 0 && f.kind === 'stick' && gone >= MOVE) show(1);
     else if (step === 1 && f.kind === 'picture' && pictureFingers().length === 1 && gone >= DRAG) show(2);
-    else if (step === 2 && pictureFingers().length >= 2 && Math.abs(pictureGap() - gap0) >= SPREAD) show(3);
   }
   const up = event => { fingers.delete(event.pointerId); };
 
