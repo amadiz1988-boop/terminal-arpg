@@ -123,7 +123,6 @@ import {
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
 import {
   isApprovedIsolatedDatabaseName,
-  isIsolatedTestMode,
   isolatedWorkerStartRejection,
   normalizeRuntimeMode,
   parseIdentityAllowlist,
@@ -290,7 +289,6 @@ import {
   runWithWebLatencyTrace,
   withWebLatencyStage,
   webHotPathDiagnosticEnabled,
-  webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
   getRoAssetIndexVersion,
@@ -372,11 +370,6 @@ const firstJobContentPath = join(
 );
 const port = Number(process.env.RO_DASHBOARD_PORT ?? 8788);
 const host = process.env.RO_DASHBOARD_HOST ?? '127.0.0.1';
-const isolatedLatencyTrace =
-  webLatencyTraceEnabled &&
-  /^(?:1|true|on)$/i.test(
-    String(process.env.WEB_LATENCY_TRACE_ISOLATED ?? '').trim(),
-  );
 // Isolated test runtime mode. Unset means production: every existing behaviour
 // is preserved. RO_RUNTIME_MODE=isolated-test separates cloned fixture DATA
 // from execution INTENT so copied desired_running / state.json never launches
@@ -384,7 +377,6 @@ const isolatedLatencyTrace =
 // Enable only after the matching native command is deployed and accepted.
 const nativeSupplyPolicyCommandEnabled = process.env.PA_NATIVE_SUPPLY_POLICY_ENABLED === '1';
 const runtimeMode = normalizeRuntimeMode(process.env.RO_RUNTIME_MODE);
-const isolatedTestMode = isIsolatedTestMode(runtimeMode);
 const isolatedAutomationAccountAllowlist = parseIdentityAllowlist(
   process.env.RO_ISOLATED_AUTOMATION_ALLOWLIST,
 );
@@ -420,7 +412,6 @@ const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
 const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
-const mapPlayerCountCache = new Map();
 const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
@@ -4801,39 +4792,6 @@ async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
   });
 }
 
-async function queryMapPlayerCount(mapName) {
-  const map = String(mapName ?? '').trim();
-  if (!map) return 0;
-  const now = Date.now();
-  const cached = mapPlayerCountCache.get(map);
-  if (cached && now - cached.at < 1000) return cached.value;
-  if (cached?.pending) return await cached.pending;
-  const pending = sql(
-    `SELECT COUNT(*) FROM \`char\` WHERE online=1 AND last_map='${escapeSql(map)}';`,
-  )
-    .then((output) => Number(output || 0))
-    .then((value) => {
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    })
-    .catch(() => {
-      const value = mapPlayerCountCache.get(map)?.value ?? 0;
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    });
-  mapPlayerCountCache.set(map, {
-    at: cached?.at ?? 0,
-    value: cached?.value ?? 0,
-    pending,
-  });
-  return await pending;
-}
-
-async function withMapPlayerCount(live) {
-  if (!live || !Object.hasOwn(live, 'map')) return live;
-  return { ...live, mapPlayerCount: await queryMapPlayerCount(live.map) };
-}
-
 // A SERVER_AGENT-owned character has no OpenKore worker text log, and the
 // The retired combat SSE loader read only that text-log
 // projection. The native Event Ledger is delivered through /api/events
@@ -6070,30 +6028,6 @@ async function queueItemAction(account, input) {
 const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
 // G8L-211 chat room P1: session-bound social_chatroom_create / _join / _leave PA command (chat-room-contract.mjs).
 const submitChatroom = createChatroomSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
-const allowedFirstJobs = new Set([
-  'swordman',
-  'mage',
-  'archer',
-  'acolyte',
-  'merchant',
-  'thief',
-  'supernovice',
-  'taekwon',
-  'gunslinger',
-  'ninja',
-]);
-const allowedFirstJobIds = new Set([
-  // job-table:begin first-job
-  1, 2, 3, 4, 5, 6, 23, 24, 25, 4046,
-  // job-table:end first-job
-]);
-const renewalStartPoints = Object.freeze([
-  { map: 'iz_int', x: 18, y: 26 },
-  { map: 'iz_int01', x: 18, y: 26 },
-  { map: 'iz_int02', x: 18, y: 26 },
-  { map: 'iz_int03', x: 18, y: 26 },
-  { map: 'iz_int04', x: 18, y: 26 },
-]);
 // G8L-108: saveFirstJobTarget (the only terminal_target_job$ writer) was removed with the
 // retired creation-time first-job intent. Historical rows are only read, never written.
 function enforceSocialRateLimit(accountId, action) {

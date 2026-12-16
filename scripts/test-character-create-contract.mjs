@@ -18,8 +18,6 @@ const pick = (pattern) => {
   return match[0];
 };
 const characterPatternSource = pick(/const characterPattern = .*;/);
-const allowedJobsSource = pick(/const allowedFirstJobs = new Set\(\[[\s\S]*?\]\);/);
-const startPointsSource = pick(/const renewalStartPoints = Object\.freeze\(\[[\s\S]*?\]\);/);
 const allowList = source.slice(source.indexOf('function publicErrorMessage'), source.indexOf("    : '伺服器操作失敗';"));
 
 class HttpError extends Error {
@@ -37,7 +35,7 @@ function harness({ accountChars = '', nameTaken = '', delayMs = 0 } = {}) {
   };
   const factory = new Function(
     'sql', 'escapeSql', 'HttpError', 'randomInt', 'Buffer', 'newCharacterSql',
-    [characterPatternSource, allowedJobsSource, startPointsSource, block, 'return createCharacter;'].join('\n'),
+    [characterPatternSource, block, 'return createCharacter;'].join('\n'),
   );
   return { create: factory(sql, escapeSql, HttpError, randomInt, Buffer, newCharacterSql), writes };
 }

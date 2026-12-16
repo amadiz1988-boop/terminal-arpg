@@ -20,14 +20,13 @@ export const FORMATS = {
   names: (jobs, indent) => jobs.map((job) => `${indent}${job.id}: '${job.zh}',`),
   keys: (jobs, indent) => jobs.map((job) => `${indent}${job.id}: '${job.key}',`),
   ranking: (jobs, indent) => [`${indent}${ids(jobs, (job) => job.kind !== 'mount')},`],
-  'first-job': (jobs, indent) => [`${indent}${ids(jobs, (job) => (job.id >= 1 && job.id <= 6) || job.kind === 'legacy')},`],
   fallback: (jobs, indent) => jobs.filter((job) => job.base !== undefined).map((job) => `${indent}${job.id}: ${job.base},`),
   legacy: (jobs, indent) => [`${indent}${ids(jobs, (job) => job.kind === 'legacy')}`],
 };
 
 export const TARGETS = [
   ['ops/ro-stack/dashboard/app.js', ['names', 'keys', 'ranking']],
-  ['ops/ro-stack/dashboard.mjs', ['ranking', 'first-job']],
+  ['ops/ro-stack/dashboard.mjs', ['ranking']],
   ['ops/ro-stack/dashboard/ro-asset-resolver.js', ['keys']],
   ['ops/ro-stack/dashboard/job-change-ui.mjs', ['names']],
   ['ops/ro-stack/dashboard/appearance-paperdoll.mjs', ['fallback']],
