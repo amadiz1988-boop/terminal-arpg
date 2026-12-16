@@ -94,7 +94,8 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     const zeny = state?.character?.zeny ?? state?.derived?.zeny, revision = state?.automationNative?.revision, gen = state?.inventoryGeneration;
     live = {...live, ...(zeny !== undefined ? {zeny} : {}), ...(revision !== undefined && revision !== null ? {revision} : {}),
       ...(gen !== undefined ? {gen, inventory: state.inventory} : {}), ...(state?.derived?.weight !== undefined ? {weight: state.derived.weight} : {})};
-    for (const wake of [...liveWaiters]) wake();
+    const wakes = [...liveWaiters]; // copy: a waiter may re-register while being woken
+    for (const wake of wakes) wake();
   }
   // The bag keeps the opening read's identity only where the same item still holds the same slot; a new slot is shown, not tradable.
   function foldLive() {
