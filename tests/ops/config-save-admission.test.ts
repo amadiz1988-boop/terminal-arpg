@@ -19,7 +19,7 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 import { defaultCanonicalConfig } from '../../ops/ro-stack/dashboard/config-schema.mjs';
 import { createFetchAdapter } from '../../ops/ro-stack/dashboard/supply-weight-api.mjs';
 
-const source = readRepo('ops/ro-stack/dashboard.mjs');
+const source = readRepo('ops/ro-stack/dashboard.mjs') + '\n' + readRepo('ops/ro-stack/web-auth-session.mjs');
 type Json = Record<string, unknown>;
 type Reply = { status: number, body: Json };
 type Server = { put: (body: unknown) => Promise<Reply>, db: { sql: number, saves: number } };

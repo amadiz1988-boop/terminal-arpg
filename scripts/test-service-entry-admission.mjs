@@ -31,7 +31,7 @@ import { WEB_OWN_ACTIONS } from '../ops/ro-stack/web-own-command-executor.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8');
 function between(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `source seam: ${start}`);

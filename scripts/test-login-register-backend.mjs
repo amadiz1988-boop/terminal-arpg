@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { codedErrorBody, passwordAccountRejection, passwordLoginEnabledFrom } from '../ops/ro-stack/password-account-gate.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const source = (readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/account-admission.mjs', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const slice = (start, end) => {
   const a = source.indexOf(start);
   assert.ok(a >= 0, `missing ${start}`);
