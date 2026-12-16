@@ -777,7 +777,7 @@
     return !text || ReasonText.codeLike(text) ? AUTOMATION_REASON_FALLBACK : text;
   }
   // field: Native pa_field_supply is on, so the storage reasons speak of the 9 storages (reason-text.json scope fieldSupply).
-  const knownReasonText = (code, field = false) => ReasonText.known(code, field === true ? 'fieldStandby' : 'base');
+  const knownReasonText = (code, field) => ReasonText.known(code, field ? 'fieldStandby' : 'base');
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
     if (!controller || state?.derived?.runtimePhase === 'OFFLINE') return null;
     const native = state?.automationNative, cid = state?.character?.charId;

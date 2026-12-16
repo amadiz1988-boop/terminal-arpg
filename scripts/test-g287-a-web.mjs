@@ -144,7 +144,7 @@ function surface(snapshot) {
     ...kafra, create, roWindow: () => create('section'), resizeKafraBag: () => () => {},
     resolveKafraTheme: () => null, readPreference: () => null, savePreference() {},
     KAFRA_ROTATION_STORAGE_KEY: 'fixture', isKafraFilmTheme: () => false, takeKafraImage: () => null,
-    window: { roAssetResolver: { resolveItemAsset: () => ({ type: 'Healing' }) } }, requestAnimationFrame() {},
+    window: { roAssetResolver: { resolveItemAsset: row => ({ type: row?.itemId === 4001 ? 'Card' : 'Healing' }) } }, requestAnimationFrame() {},
     displayItem: row => ({ ...row, name: `品${row.itemId}` }), itemIcon: () => create('img'),
   });
   const controller = { state: 'READY', snapshot, busy: false, pending: null, staleSnapshot: null, detail: null, open() {}, check() {}, submit() { throw Error('no submit'); } };
@@ -170,11 +170,22 @@ test('2 surface: extensions merged read only with total and per-storage usage; w
   assert.deepEqual(rows.slice(0, 2).map(e => [e.tag, e.dataset.operation]), [['button', 'WITHDRAW'], ['button', 'WITHDRAW']]);
   for (const row of rows.slice(2)) {
     assert.equal(row.tag, 'div'); assert.equal(row.dataset.operation, undefined); assert.equal(row.handlers.click, undefined);
+    assert.match(row.className, /(^| )is-readonly( |$)/);
     assert.match(row.title, /^擴充倉 [15]｜/);
   }
   assert.deepEqual([...new Set(rows.slice(2).map(e => e.dataset.storId))], ['1', '5']);
   assert.equal(nodes(merged.scene).filter(e => e.dataset.operation === 'WITHDRAW').length, 2, 'no withdraw control for extension storages');
   assert.doesNotMatch(merged.breakdown.textContent + merged.count.textContent, NO_ENGLISH);
+});
+
+test('2 surface: extension rows follow the category tab; an unverified snapshot shows no extension storage', () => {
+  const mixed = surface(kafraSnapshot(kafraInput([extRow(1, 2), extRow(2, 1, { entries: extEntries(1, 4001) })])));
+  assert.equal(mixed.count.textContent, '數量 5 / 1800');
+  assert.deepEqual(mixed.list.children.filter(e => e.dataset.storId).map(e => e.dataset.storId), ['1', '1'], 'the card in 擴充倉 2 is not a 消耗 row');
+  const unverified = surface({ ...kafraSnapshot(kafraInput([extRow(1, 2)])), consistent: false });
+  assert.equal(unverified.all.filter(e => /is-readonly/.test(e.className)).length, 0);
+  assert.equal(unverified.breakdown.hidden, true);
+  assert.doesNotMatch(unverified.count.textContent, /^數量 /);
 });
 
 // The real readKafraSnapshot (dashboard.mjs) with fake SQL: one extra read of stor_id 1..8, a damaged row is dropped alone.
@@ -217,9 +228,13 @@ test('3 supply wording: off (and absent) is today\'s text; on says field supply,
   assert.match(on.storeLootSub, /野外/); assert.doesNotMatch(on.storeLootSub, /回世界樹/);
   assert.match(on.zenySub, /回原地繼續掛機/); assert.doesNotMatch(on.zenySub, /停止掛機/);
   for (const text of Object.values(on)) assert.doesNotMatch(text, NO_ENGLISH);
+  assert.equal(on.zenyCtl, '休息'); assert.doesNotMatch(on.summaryTail, /回世界樹/); assert.match(on.summaryTail, /就地/);
   // The page reads the flag per render and has no sell control in either mode.
   const page = read('ops/ro-stack/dashboard/hunt-settings.js');
   assert.equal((page.match(/supplyCopy\(ctx\(\)\.fieldSupply\)/g) ?? []).length, 2);
+  for (const use of ['sub: copy.zenySub', 'ctl: copy.zenyCtl', 'sub: copy.storeLootSub', "'<p class=\"hs-note\">' + copy.note + '</p>'", '.summaryTail'])
+    assert.ok(page.includes(use), use);
+  for (const text of Object.values(supplyCopy(false)).filter(text => text.length > 2)) assert.ok(!page.includes(text), `no fixed copy left in the page: ${text}`);
   assert.doesNotMatch(page, /services\.sell|data-k="supply\.sell|sw\('supply\.sell/);
   assert.match(read('ops/ro-stack/dashboard/app.js'), /fieldSupply: lastState\?\.derived\?\.fieldSupply === true,/);
 });
@@ -304,6 +319,25 @@ test('4 character-backup: a pet egg in an extension storage refuses the account 
     f.add('storage_ext2', [{ id: '42', account_id: '10', card0: '256', card1: '5', card2: '0' }], ['id']);
     offline(f);
     await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup', includeAccount: true }), /PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED/);
+  });
+});
+test('4 character-backup: an extension storage is a value table that must be transactional, like storage', async () => {
+  await backupSetup(async f => {
+    f.add('storage_ext6', [{ id: '46', account_id: '10', value: 'e6' }], ['id']);
+    const catalog = structuredClone(f.catalog);
+    for (const t of catalog.tables) if (t.name === 'storage' || t.name === 'storage_ext6') t.engine = 'MyISAM';
+    const tables = inspectCharacterCatalog(catalog, false).tables;
+    for (const name of ['storage', 'storage_ext6']) assert.equal(tables.find(t => t.name === name).engineRequired, true, name);
+  });
+});
+test('4 character-backup: an egg of this character held in another account\'s extension storage refuses backup, like storage', async () => {
+  await backupSetup(async f => {
+    f.sql.exec("UPDATE inventory SET card0='256', card1='9', card2='0' WHERE id='1'");
+    f.add('pet', [{ pet_id: '9', account_id: '0', char_id: '0', incubate: '1', name: '蛋' }], ['pet_id']);
+    f.add('storage_ext4', [{ id: '44', account_id: '11', card0: '256', card1: '9', card2: '0', card3: '0' }], ['id']);
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup', file: join(f.dir, 'held.json') }), /PET_EGG_HELD_ELSEWHERE/);
+    f.sql.exec("UPDATE storage_ext4 SET card0='0'");
+    assert.equal((await runCharacterBackup({ ...f.options, action: 'backup', file: join(f.dir, 'clear.json') })).status, 'BACKED_UP');
   });
 });
 test('4 admin rescue backup: storage brings the existing extension tables by account; none exist = same tables as before', async () => {

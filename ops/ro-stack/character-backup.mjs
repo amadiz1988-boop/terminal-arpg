@@ -297,7 +297,7 @@ export async function runCharacterBackup(options) {
     const currentChar = identity(data, charId, accountId);
     const storagePlan = Object.fromEntries(ACCOUNT_STORAGE.filter(name => catalog.tables.some(t => t.name === name))
       .map(name => [name, [{ account_id: [enc(accountId)] }]]));
-    const storage = Object.keys(storagePlan).length ? await db.scan(catalog, storagePlan, true) : {};
+    const storage = await db.scan(catalog, storagePlan, true);
     const sharedPlan = {};
     if (catalog.tables.some(t => t.name === 'vip_storage')) sharedPlan.vip_storage = [{ account_id: [enc(accountId)] }];
     if (catalog.tables.some(t => t.name === 'guild_storage')) {

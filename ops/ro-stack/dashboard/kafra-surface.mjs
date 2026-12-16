@@ -87,7 +87,7 @@ export function kafraSurface(controller,manifest){
   const notice=create('p','town-service-notice');notice.id='kafraStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const check=create('button','','檢查交易結果');check.type='button';check.hidden=true;check.className='kafra-check';
   // G8L-287 A: per-storage usage of the main + extension storages; stays hidden while Native exports no extension storage.
-  const breakdown=create('p','kafra-storage-breakdown');breakdown.hidden=true;
+  const breakdown=create('p','kafra-storage-breakdown');
   body.append(categoryTabs,list);frame.append(body,breakdown,foot,notice,check);bagFrame.append(grid,bagFoot);scene.append(frame,bagFrame);
   const disposeResize=resizeKafraBag(scene,bagFrame);
   let selectedCategory='item',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;

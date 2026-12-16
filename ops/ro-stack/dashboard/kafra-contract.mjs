@@ -48,7 +48,7 @@ export function kafraExtensionStorages(rows, accountId) {
   return (Array.isArray(rows) ? rows : []).filter(r => {
     const v = r?.snapshot;
     if (!int(r?.storId, 1) || r.storId > 8 || seen.has(r.storId) || v?.schemaVersion !== 1 || v.accountId !== accountId ||
-        v.storId !== r.storId || !int(v.capacity, 1) || !int(v.usedSlots) || !validRows(v.entries, 'storageIndex') ||
+        v.storId !== r.storId || !int(v.capacity, 1) || !validRows(v.entries, 'storageIndex') ||
         v.entries.length !== v.usedSlots) return false;
     seen.add(r.storId); return true;
   }).sort((a, b) => a.storId - b.storId)
