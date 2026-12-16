@@ -49,10 +49,10 @@ describe('numeric itemId lookups never hit another entry\'s viewId', () => {
     expect(resolveItemAsset({ itemId: unknown, viewId: 2107 }).itemId).toBeUndefined();
   });
 
-  it('merchant projection metadata matches every one of the 348 offers', () => {
+  it('merchant projection metadata matches every one of the 361 offers', () => {
     const native = categoryFixture();
     const offered: number[] = native.shops[0].buy.map((row: { itemId: number }) => row.itemId);
-    expect(offered).toHaveLength(348);
+    expect(offered).toHaveLength(361);
     const byId = new Map([...equipment, ...items].reverse().map((entry) => [entry.itemId, entry]));
     const seen: { id: number; itemId?: number }[] = [];
     const rows: Row[] = [];
@@ -64,7 +64,7 @@ describe('numeric itemId lookups never hit another entry\'s viewId', () => {
       });
       rows.push(...result.shops[0].buy);
     }
-    expect(rows).toHaveLength(348);
+    expect(rows).toHaveLength(361);
     expect(rows.filter((row) => String(row.name ?? '').startsWith('(服飾)'))).toEqual([]);
     // Indexed ids resolve to themselves; ids the catalog does not contain stay missing, never a lookalike.
     expect(seen.filter((row) => (byId.has(row.id) ? row.itemId !== row.id : row.itemId !== undefined))).toEqual([]);

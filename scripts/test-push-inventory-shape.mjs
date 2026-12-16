@@ -257,6 +257,8 @@ test('pushed equip list fills the paper doll with unequip identity (real setEqui
     document: { querySelectorAll: () => [...slots.values()],
       querySelector: (selector) => slots.get(selector.match(/data-slot="([^"]+)"/)[1]), createElement: () => ({}) },
     equipmentTooltip: () => '裝備資訊',
+    localizedItemDisplayName: (item) => item.name,
+    bindItemName: (node, item, format = (name) => name) => { node.textContent = format(item.name); return node; },
     inventoryIdentityOf: (entry) => entry ?? {}, hasInventoryIdentity: (entry) => Number.isInteger(entry.inventoryIndex),
   });
   vm.runInContext(constant(client, 'equipmentSlotBits') + '\n' +

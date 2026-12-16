@@ -35,9 +35,9 @@ describe('Q10 merchant product identity, not sprite identity', () => {
     expect(rows.some(row => row.itemId === 31503 || /回歸二週年紀念氣球/.test(row.name ?? ''))).toBe(false);
   });
 
-  it('all 348 merchant names and icons belong to their own item, with no event costume substitutions', () => {
+  it('all 361 merchant names and icons belong to their own item, with no event costume substitutions', () => {
     const rows = catalogRows();
-    expect(rows).toHaveLength(348);
+    expect(rows).toHaveLength(361);
     for (const row of rows) {
       const entry = expected.get(row.itemId);
       if (entry) {
