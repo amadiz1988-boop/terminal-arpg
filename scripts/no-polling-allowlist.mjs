@@ -1,4 +1,4 @@
-// G8L-211 poll-audit 12/16 seed (scripts/no-polling-allowlist.mjs). Entries may only be removed; n may only go down; until may only move earlier.
+// G8L-211 poll-audit 12/16 seed (scripts/no-polling-allowlist.mjs). ①② entries may only be removed, n may only go down, until may only move earlier. ③～⑥ may be added with a reason (ahead: '<Native PR>' until the Native pin is bumped).
 // cls: ①真輪詢 ②通知後重讀 ③有界等待／逾時 ④純畫面／遊戲計時 ⑤原廠 ⑥維運。①② must carry pkg + until <= 2027-01-15 (keep = user ruling).
 export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"srv-loop::ops/ro-stack/admin-access-auth.mjs::for (;;) {","cls":"③","reason":"讀回應 body 的迴圈"},
