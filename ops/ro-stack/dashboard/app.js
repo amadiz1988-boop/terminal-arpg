@@ -3373,7 +3373,7 @@ function syncGfxControls() {
   document.querySelectorAll('input[name="gfxEnhance"]').forEach((input) => { input.checked = input.value === mode; });
   document.querySelectorAll('input[name="glassStrength"]').forEach((input) => { input.checked = input.value === glass; });
   if ($('#glassStrengthMode')) $('#glassStrengthMode').disabled = mode === 'off';
-  if ($('#gfxEnhanceStatus')) $('#gfxEnhanceStatus').textContent = mode === 'std' && gfxStepped ? '手機較吃力，已自動切到省電' : `目前：${GFX_LABEL[mode]}`;
+  if ($('#gfxEnhanceStatus')) $('#gfxEnhanceStatus').textContent = gfxStepped ? '手機較吃力，已自動切到省電' : `目前：${GFX_LABEL[mode]}`;
 }
 function syncAudioControls() {
   window.dispatchEvent(new CustomEvent('ro-audio-change'));
