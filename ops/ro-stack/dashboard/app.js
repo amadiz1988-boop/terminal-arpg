@@ -24,6 +24,7 @@ const huntSettingsContext = () => ({
   skills: skillPresentationRows(),
   inventory: lastState?.inventory ?? [],
   grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
+  fieldSupply: lastState?.derived?.fieldSupply === true, // G8L-287 A: Native supply.field; the supply page words the field supply
 });
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
@@ -331,8 +332,14 @@ const jobNames = {
     damageFloatPositionX: 72,
     damageFloatPositionY: 72,
     damageFloatArc: 100,
-    gfxEnhance: true, // 畫面增強 (odin-gfx.mjs), on by default (g211-gfx-style R4)
+    gfxEnhance: 'std', // 畫面增強 (odin-gfx.mjs) 關／省電／標準, 標準 by default (使用者 12/16; was a boolean: gfxSetting)
+    glassStrength: 'std', // 擋風玻璃 (odin-glass.mjs) 關／淡／標準 (使用者 12/16)
   };
+// 12/16: the stored value as the settings page shows it, the rule of odin-dof gfxMode (old true / unset = 標準, false = 關); the glass's of odin-glass glassStrength.
+const gfxSetting = v => (v === false || v === 'off' ? 'off' : v === 'save' ? 'save' : 'std');
+const glassSetting = v => (v === 'off' || v === 'light' ? v : 'std');
+const GFX_LABEL = Object.freeze({ off: '關', save: '省電', std: '標準' });
+let gfxStepped = false, gfxShown = null; // 標準 stepped down since the setting last changed (the stage's onGfxLevel; any change starts 標準 from level 1 again, odin-gfx)
 const damageFloatFontFamilies = Object.freeze({
   classic: 'Tahoma, Arial, sans-serif',
   traditional: '"Microsoft JhengHei", "Noto Sans TC", sans-serif',
@@ -467,8 +474,8 @@ const ObservationInterest = Object.freeze({
     HIDDEN: 'HIDDEN',
     NO_WEB: 'NO_WEB',
   }),
-  // G8L-211: the client reads nothing on a timer. statePollMs is now only the stream on/off switch and the watchdog cadence
-  // (0 = no stream); the former event/social/position poll cadences are gone (server keys of the same names are ignored).
+  // G8L-211: the client reads nothing on a timer. statePollMs is now only the watchdog cadence (0 = no watchdog: a hidden
+  // page keeps its stream, PK-W3; the server sends it fewer heartbeats). The former poll cadences are gone (server keys ignored).
   DEFAULT_OBSERVATION_POLICY = Object.freeze({
     COMBAT_PAGE: { statePollMs: 5000 },
     QUEST_PAGE: { statePollMs: 5000 },
@@ -619,7 +626,8 @@ let farmMapAvailabilityLoadedAt = 0;
 let worldMapCooldownTimer = null;
 function worldMapCooldownLeft(row) {
   if (row?.buttonState !== 'WORLD_MAP_TELEPORT_COOLDOWN') return 0;
-  return Math.max(0, Math.ceil(Number(row.cooldownRemaining ?? 0) -
+  // G8L-211 PK-N6: Native's pushed deadline on the server clock (StateDelta.teleportCooldownLeft); an older Native: the snapshot.
+  return globalThis.StateDelta?.teleportCooldownLeft?.(lastState?.derived) ?? Math.max(0, Math.ceil(Number(row.cooldownRemaining ?? 0) -
     (Date.now() - farmMapAvailabilityLoadedAt) / 1000));
 }
 async function reloadWorldMapAvailability() {
@@ -3370,6 +3378,16 @@ const statCost = (value) =>
     ? 2 + Math.floor((value - 1) / 10)
     : 16 + 4 * Math.floor((value - 100) / 5);
 
+// 畫面增強／擋風玻璃 (12/16): the choices, the glass greyed out while 畫面增強 is 關, and one line of where 標準 is now (the stage's level, read here:
+// the settings page opening and the stage stepping down, no timer).
+function syncGfxControls() {
+  const mode = gfxSetting(audioPrefs.gfxEnhance), glass = glassSetting(audioPrefs.glassStrength);
+  if (mode !== gfxShown) { if (gfxShown !== null) gfxStepped = false; gfxShown = mode; }
+  document.querySelectorAll('input[name="gfxEnhance"]').forEach((input) => { input.checked = input.value === mode; });
+  document.querySelectorAll('input[name="glassStrength"]').forEach((input) => { input.checked = input.value === glass; });
+  if ($('#glassStrengthMode')) $('#glassStrengthMode').disabled = mode === 'off';
+  if ($('#gfxEnhanceStatus')) $('#gfxEnhanceStatus').textContent = gfxStepped ? '手機較吃力，已自動切到省電' : `目前：${GFX_LABEL[mode]}`;
+}
 function syncAudioControls() {
   window.dispatchEvent(new CustomEvent('ro-audio-change'));
   for (const id of ['authMusicVolume', 'musicVolume'])
@@ -3382,7 +3400,7 @@ function syncAudioControls() {
   $('#musicToggle').checked = audioPrefs.musicEnabled;
   $('#soundToggle').checked = audioPrefs.soundEnabled;
   $('#damageFloatToggle').checked = audioPrefs.damageFloatsEnabled;
-  if ($('#gfxEnhanceToggle')) $('#gfxEnhanceToggle').checked = audioPrefs.gfxEnhance !== false;
+  syncGfxControls();
   $('#damageFloatScale').value = audioPrefs.damageFloatScale;
   $('#damageFloatOpacity').value = audioPrefs.damageFloatOpacity;
   $('#damageFloatWeight').value = String(audioPrefs.damageFloatWeight);
@@ -3968,6 +3986,8 @@ async function loadAccountAudio() {
       ...(typeof localPrefs.muted === 'boolean'
         ? { muted: localPrefs.muted }
         : {}),
+      ...(localPrefs.gfxEnhance !== undefined ? { gfxEnhance: localPrefs.gfxEnhance } : {}), // 12/16: this device's choice, kept as muted is (the account row has no such column)
+      ...(localPrefs.glassStrength !== undefined ? { glassStrength: localPrefs.glassStrength } : {}),
     };
     window.PetCompanionSettings?.hydrateFromApi(data.preferences);
     localStorage.setItem('ro-audio', JSON.stringify(audioPrefs));
@@ -5112,7 +5132,7 @@ function loadOdinRblStage() {
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
-      enhance: () => audioPrefs.gfxEnhance !== false, // 畫面增強: the stage reads it each frame (odin-gfx.mjs)
+      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, onGfxLevel: () => { gfxStepped = true; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
     .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
@@ -5339,7 +5359,6 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
 
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,
-  stateStreamInterest = null,
   stateStreamSeenAt = 0,
   stateStreamSeenStream = null;
   // One active web connection per character; 'taken' means another window took the character over.
@@ -5395,16 +5414,26 @@ function stateStreamHealthy() {
 }
 function closeStateStream() {
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
+  if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // tests that lift these functions alone have no probe
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
   globalThis.roOdinSight?.streamClosed?.();
 }
 function closeStateStreamTemporarily() {
+  if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
   globalThis.roOdinSight?.streamClosed?.();
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
 });
+// PK-W3 R3: shown and still silent after shownMs, the stream the phone cut while hidden is dropped as the watchdog drops a quiet
+// one: lock, then the backoff's reconnect with full=1 (once; the backoff owns any further try). Armed only on a live stream; every
+// close (takeover included) clears it.
+const stateStreamShown = globalThis.StateDelta.createShownProbe({ onSilent: () => {
+  stateDeltaClient?.suspend();
+  closeStateStreamTemporarily();
+  connectionDropped();
+} });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
@@ -5478,13 +5507,10 @@ function reopenStateStream(lastId) {
   }
   openStateStream(lastId);
 }
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && stateStream && !stateStreamSession.isTaken() && !connectionLock?.isLocked())
-    reopenStateStream(stateDeltaClient?.lastId() ?? null);
-});
 // Hidden pauses recovery; foreground resumes once, respecting Retry-After.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    stateStreamShown.clear();
     stateStreamResubscribe?.hidden();
     connectionLock?.pause();
   } else if (!stateStreamSession.isTaken()) {
@@ -5496,6 +5522,7 @@ document.addEventListener('visibilitychange', () => {
       if (retryRemaining > 0) stateStreamResubscribe?.start(retryRemaining);
       else openStateStream(stateDeltaClient?.lastId() ?? null);
     } else if (!stateStream) stateStreamResubscribe?.visible();
+    else if (!stateStreamWaiting.waiting()) stateStreamShown.shown(); // a waiting stream keeps the watchdog's 30 s, as before PK-W3
   }
 });
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
@@ -5522,7 +5549,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
   if (document.hidden && connectionLock?.isLocked()) return;
-  if (stateStream && (stateStreamWaiting.waiting() || stateStreamInterest === interest)) return;
+  // PK-W3: an interest change (tab, character sheet, world map, hidden/shown) is POST /api/web-presence on this same stream.
+  if (stateStream) return;
   closeStateStreamTemporarily();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
     stateStreamResubscribe?.reset();
@@ -5541,12 +5569,12 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   );
   stateStream = stream;
   stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
-  stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
   const heard = () => {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
     stream.heard = true;
+    if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // any frame: the stream is alive
   };
   // Before the entry body lands (pageshow opened the stream first) lastState has no character yet: the entered one is the
   // bootstrap's, as for combat/sight (nativeLogCharacterId). Dropping that first full left the page loading for good (R86c ⑥).
@@ -5731,7 +5759,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
     return closeStateStream();
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
   const interval = policyForInterest().statePollMs;
-  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : closeStateStreamTemporarily();
+  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : undefined; // hidden: the stream stays, no watchdog
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
@@ -7875,6 +7903,12 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     check();
   });
   signal.throwIfAborted();
+  // PK-N6 (W-C-08 retired): the cooldown is pushed, so the arrival reads nothing; only an older Native without f.tpAt keeps the one read.
+  if ((globalThis.StateDelta?.teleportCooldownLeft?.(lastState?.derived) ?? null) !== null) {
+    if (!current()) throw new Error('COMMAND_SCOPE_STALE');
+    return { ...farmMapAvailabilityData,
+      player: { ...farmMapAvailabilityData?.player, currentMap: player.currentMap, phase: player.phase ?? farmMapAvailabilityData?.player?.phase } };
+  }
   const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix11');
   if (!current()) throw new Error('COMMAND_SCOPE_STALE');
   const {response, data: state} = await readResponseJson(fetch, '/api/farm-map-availability', {cache: 'no-store', signal, isCurrent: current});
@@ -9365,8 +9399,10 @@ $('#soundToggle').onchange = (event) =>
   setAudio({ soundEnabled: event.target.checked });
 $('#damageFloatToggle').onchange = (event) =>
   setAudio({ damageFloatsEnabled: event.target.checked });
-$('#gfxEnhanceToggle').onchange = (event) =>
-  setAudio({ gfxEnhance: event.target.checked });
+$('#gfxEnhanceMode').onchange = (event) => setAudio({ gfxEnhance: event.target.value });
+$('#glassStrengthMode').onchange = (event) => setAudio({ glassStrength: event.target.value });
+// The settings opened / closed, 戰鬥顯示 shown: the line read again; their long frames are not counted as the phone being slow (odin-gfx hold, R1b).
+for (const node of [$('#topBarMore'), document.querySelector('[data-subtab="combat-display"]')]) node?.addEventListener('click', () => { window.dispatchEvent(new CustomEvent('odin-gfx-hold')); syncGfxControls(); });
 $('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted });
 document.addEventListener('pointerdown', () => unlockAudio(true));
 document.addEventListener('keydown', () => unlockAudio(true));
@@ -9694,29 +9730,10 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
     button.classList.add('active');
     $(`#${button.dataset.tab}`).classList.add('active');
     if (button.dataset.tab === 'equipment') void preloadCharacterShowcase();
-    const nextInterest = currentWebInterest();
+    // PK-W3: the bag and the equipment are pushed fields already on screen; a tab is never a read (the quest page: restartStatePolling).
     void reportWebPresence();
     restartCombatDelivery();
     restartStatePolling();
-    if (
-      [
-        ObservationInterest.QUEST_PAGE,
-        ObservationInterest.INVENTORY_PAGE,
-      ].includes(nextInterest)
-    ) {
-      try {
-        await refresh({ full: true, latencyTrace });
-      } catch (error) {
-        if (latencyTrace)
-          void completeLatencyInteraction(latencyTrace, {
-            visibleTarget: button.dataset.tab,
-            success: false,
-            error: true,
-            reject: error.status === 409,
-          });
-        throw error;
-      }
-    }
     if (latencyTrace)
       void completeLatencyInteraction(latencyTrace, {
         visibleTarget: button.dataset.tab,
@@ -9755,7 +9772,6 @@ window.addEventListener('top-bar:character', async ({ detail }) => {
   void reportWebPresence();
   restartCombatDelivery();
   restartStatePolling();
-  if (detail.open) await refresh({ full: true });
 });
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) webLatencyTrace.hiddenAt = performance.now();
@@ -9765,6 +9781,8 @@ document.addEventListener('visibilitychange', async () => {
       })
     : null;
   await reportWebPresence(currentWebInterest(), document.hidden);
+  // PK-W3: the hidden stream got a heartbeat a minute; the watchdog's silence window starts again from being shown.
+  if (!document.hidden && stateStream) { stateStream.heard = false; stateStream.openedAt = Date.now(); }
   restartCombatDelivery();
   restartStatePolling();
   if (resumeTrace)

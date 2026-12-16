@@ -126,6 +126,9 @@ test('A-R4 actual page restart carries last id through broker and sends Native-c
     vm.runInContext('restartStatePolling()',h.c);
     h.streams[0].listeners.full({data:JSON.stringify(full(10))});
     h.c.interest='INVENTORY_PAGE'; vm.runInContext('restartStatePolling()',h.c);
+    assert.equal(h.streams.length,1,'PK-W3: an interest change stays on the same stream');
+    vm.runInContext('closeStateStreamTemporarily(); openStateStream()',h.c); // a real restart (reopenStateStream's two steps): carries the last id
+    assert.equal(h.streams.length,2);
     const query=new URL(h.streams.at(-1).url,'http://fixture').searchParams;
     assert.equal(query.get('lastEventId'),'e1:10'); assert.equal(query.get('lastCid'),'7');
     broker.subscribe({response:response(),accountId:7,characterId:7,optIn:true,token:query.get('token'),resume:query.get('resume')==='1',lastEventId:query.get('lastEventId')});

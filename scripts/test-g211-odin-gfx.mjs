@@ -169,10 +169,10 @@ void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定�
   assert.equal(low.gfx.diagnostics().parts.light, false);
 });
 
-void test('odin-gfx install: 降級照 odin-dof — 5 秒內 >10% 的幀 >25 ms 降一級、不回升；切頁回來的長間隔不算', () => {
+void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% 的幀 >45 ms 降一級（R1b）、不回升；切頁回來的長間隔不算', () => {
   const r = rig();
   r.frame();
-  for (let i = 0; i < 400; i++) r.frame(i % 8 === 0 ? 40 : 16.7); // 12.5% slow
+  for (let i = 0; i < 800; i++) r.frame(i % 8 === 0 ? 50 : 16.7); // 12.5% slow（R1b 遷移：門檻 25→45 ms、要兩窗：40 ms×400 幀 → 50 ms×800 幀）
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT);
   for (let i = 0; i < 400; i++) r.frame(16.7);
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, 'never steps back up');
@@ -375,7 +375,7 @@ void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖�
     assert.deepEqual(asked, [['/ro/client/gfx-bake/g8l_hub.webp?v=0123456789ab', 'high'], ['/ro/client/gfx-bake/prt_fild08.webp?v=abcdef012345', 'high']], 'the destination first, high priority');
     r.gfx.prefetchBake('prt_fild08'); await tick();
     assert.equal(asked.length, 2, 'the same destination twice: once');
-    r.Ground.init(r.gl, {}); await tick();
+    r.Ground.init(r.gl, {}); await tick(); while (r.gfx.baking()) await tick(1); // 等載完（不靠 5 ms 牆鐘，12/16 gfx-setting 偶發紅）
     assert.ok(r.gfx.diagnostics().bake, 'loaded'); assert.equal(asked.length, 2, 'loadBake takes the early copy: no second fetch');
     r.gfx.prefetchBake('prt_fild08'); await tick();
     assert.equal(asked.length, 2, 'the map in place with its bake: not fetched again');
@@ -385,7 +385,7 @@ void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖�
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
 });
 
-void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原廠（A／D 也關、原廠圓影、ground 走原式、不載也不留烘焙圖）；不回升', async () => {
+void test('odin-gfx R5→12/16: 一直慢也只降到第 3 級（烘焙圖留著）；第 4 級（診斷 forceLevel）＝全部還給原廠（A／D 也關、原廠圓影、不載也不留烘焙圖）；不回升', async () => {
   assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];
   const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
@@ -394,12 +394,13 @@ void test('odin-gfx R5: 第 3 級還是慢就降到第 4 級＝全部還給原�
   try {
     const r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }) } });
     const deleted = []; r.gl.deleteTexture = t => deleted.push(t);
-    r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));
+    r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5)); while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1)); // 等載完（不靠牆鐘）
     assert.ok(r.gfx.diagnostics().bake, 'loaded at level 1');
     r.frame(); r.advance(3100); // 換圖後 3 秒不量
-    for (let i = 0; i < 2000 && r.gfx.level() < LEVEL.LEGACY; i++) r.frame(40); // 一直慢
-    assert.equal(r.gfx.level(), LEVEL.LEGACY);
-    r.frame(16.7);
+    for (let i = 0; i < 2000; i++) r.frame(60); // 一直慢（12/16 遷移：自動最低到第 3 級，40 ms 改 60 ms＝R1b 門檻 45 ms 以上）
+    assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW, 'auto stops at level 3');
+    assert.ok(r.gfx.diagnostics().bake, 'level 3 keeps the bake');
+    r.gfx.forceLevel(LEVEL.LEGACY); r.frame(16.7);
     assert.equal(r.gfx.diagnostics().bake, null, 'bake texture released');
     assert.equal(deleted.length, 1);
     assert.equal(r.Entity.prototype.hideShadow, false, 'Legacy round shadow back');
@@ -483,24 +484,24 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     assert.equal(draw('leaves', 5), 240, '排程落葉仍可到最大密度，沒有另疊場景花瓣');
     if (map === 'prontera') {
       r.gfx.forceWeather(null);
-      for (const [time, kind, count] of [
-        ['2026-12-09T08:37:30.211Z', 'storm', 0], // 暴雨段已開始、混合雨量還是零
-        ['2026-12-10T07:24:11.329Z', 'rain', 0], // 雨段已開始、混合雨量還是零
-        ['2026-12-10T07:55:30.000Z', 'cloudy', 0], // 陰天段已開始、雨絲仍在
-        ['2026-12-10T08:00:00.000Z', 'cloudy', 58], // 雨絲消失、花瓣恢復
+      for (const [time, kind, count] of [ // 12/16 天氣同步：種子改成氣候，時刻改用新種子下同樣的前後段（段開始後 <1 ms／+29 s／+299 s，同舊值）
+        ['2026-12-08T23:52:09.025Z', 'storm', 0], // 暴雨段已開始、混合雨量還是零
+        ['2026-12-09T10:47:13.768Z', 'rain', 0], // 雨段已開始、混合雨量還是零
+        ['2026-12-09T11:30:22.200Z', 'cloudy', 0], // 陰天段已開始、雨絲仍在
+        ['2026-12-09T11:34:52.200Z', 'cloudy', 58], // 雨絲消失、花瓣恢復
       ]) {
         r.gfx.forceTime(Date.parse(time));
         assert.equal(draw(), count, time);
         assert.equal(r.gfx.diagnostics().env.weather, kind);
       }
     }
-    const fading = { payon: ['2026-12-09T04:05:11.818Z', 120], amatsu: ['2026-12-09T10:00:19.715Z', 160] }[map];
+    const fading = { payon: ['2026-12-09T05:24:49.020Z', 120], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
     if (fading) {
       r.gfx.forceWeather(null); r.gfx.forceTime(Date.parse(fading[0]));
       assert.equal(draw(null, 5), fading[1], '排程花葉淡出時，不再加一份場景密度');
     }
     if (map === 'amatsu') {
-      r.gfx.forceTime(Date.parse('2026-12-09T05:51:32.317Z'));
+      r.gfx.forceTime(Date.parse('2026-12-09T15:51:40.490Z'));
       assert.equal(draw(), 0, '櫻花段轉入雨段即停，即使雨絲尚未淡入');
     }
     assert.ok(screen.length > 0 && screen.every(k => k === PARTICLE.rain || k === PARTICLE.sand), '螢幕空間只剩雨與沙');

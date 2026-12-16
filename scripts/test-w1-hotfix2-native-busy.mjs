@@ -30,8 +30,8 @@ const unhandled = [];
 process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.stack ?? reason)); });
 
 const stack = resolve(process.env.W1_HF2_STACK ?? join(import.meta.dirname, '../ops/ro-stack'));
-const source = readFileSync(join(stack, 'dashboard.mjs'), 'utf8').replaceAll('\r\n', '\n');
-const { createControllerStatus, resolveFarmTarget } = await import(pathToFileURL(join(stack, 'persistent-agent/web-canary.mjs')).href);
+const source = (readFileSync(join(stack, 'dashboard.mjs'), 'utf8') + '\n' + readFileSync(join(stack, 'player-settings.mjs'), 'utf8')).replaceAll('\r\n', '\n');
+const { createControllerStatus, resolveFarmIntent } = await import(pathToFileURL(join(stack, 'persistent-agent/web-canary.mjs')).href);
 function between(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `source seam: ${start}`);
@@ -208,7 +208,7 @@ for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM', 'NAVIGATING']) {
 // 選掛機圖傳送（帶 farmRules）：玩家的掛機目標同步成該圖，與 Native 到站開掛的 farmRules.targetMap 一致。
 // W3-HF3：先提交目標再 INSERT；依 DECISIONS「M2 補充裁定」，只在同請求入列失敗時還原，Native 拒絕保留選擇。
 for (const entry of ['rainbow-idle', 'rainbow-farming', 'supply-branch']) {
-  test(`W3-HF2 ${entry}：選圖後掛機目標同步成該圖，真 resolveFarmTarget 不再被舊 PLAYER_OVERRIDE 壓住`, async () => {
+  test(`W3-HF2 ${entry}：選圖後掛機目標同步成該圖，真 resolveFarmIntent 不再被舊 PLAYER_OVERRIDE 壓住`, async () => {
     const mode = entry === 'rainbow-farming' ? 'AUTO_FARM' : 'PERSISTENT_IDLE';
     // the manual path reads the controller with includeFarmTarget:false, so farmTarget is null there
     const w = world({ mode, supply: entry === 'supply-branch',
@@ -223,7 +223,7 @@ for (const entry of ['rainbow-idle', 'rainbow-farming', 'supply-branch']) {
     assert.equal(written.queuedBefore.includes(queued), false, 'Native 可以在 INSERT 當下完成：之前就必須寫好新目標');
     assert.equal(written.value.mapId, FARM);
     assert.equal(written.value.source, 'PLAYER_OVERRIDE');
-    const target = resolveFarmTarget({ stateRow: { agentMode: 'PERSISTENT_IDLE', targetMap: 'prt_fild06' }, grindTarget: written.value });
+    const target = resolveFarmIntent({ stateRow: { agentMode: 'PERSISTENT_IDLE', targetMap: 'prt_fild06' }, grindTarget: written.value });
     assert.equal(target.targetMap, FARM, '畫面目標＝實際去的圖');
   });
 }

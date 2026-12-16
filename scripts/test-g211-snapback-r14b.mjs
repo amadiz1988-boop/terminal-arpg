@@ -435,7 +435,8 @@ test('C2 [F7]: a degraded / gone event while hidden does not reconnect either', 
     assert.equal(h.streams.length, before);
     assert.equal(h.live().length, 0, 'healthy waiting has no deadline; gone has no hidden retry');
     h.setVisible(true);
-    assert.equal(h.streams.length, before + (type === 'heartbeat' ? 0 : 1), 'waiting preserves its transport across visibility');
+    assert.equal(h.streams.length, before, 'PK-W3: shown again on the same transport (waiting and gone alike), no reopen');
+    assert.notEqual(h.streams.at(-1).closed, true, 'PK-W3: hidden never closed it');
   }
 });
 

@@ -163,24 +163,50 @@ test('T-F012-4: service pages: the page closing its own stream (load, hidden) is
     fullNow();
     for (let n = 0; n < 10; n += 1) { documentImpl.hidden = true; handlers.visibilitychange(); run(now + 1000); documentImpl.hidden = false; handlers.visibilitychange(); fullNow(); run(now + 1000); }
     assert.equal(timeouts, 0, 'ten quick background/foreground switches are no drops');
+    assert.equal(streams.length, 1, 'PK-W3: ten background/foreground switches keep the one stream');
     for (let n = 1; n <= 7 && !timeouts; n += 1) {
       run(now + 2000);
       const count = streams.length;
       streams.at(-1).onerror();
       if (n === 7) break;
       for (let waited = 0; streams.length === count && waited < 30_000; waited += 100) run(now + 100);
-      if (n === 6) {
-        assert.equal(timeouts, 1, 'drop 6: recovery deadline cancels the 30s backoff');
-        assert.equal(streams.length, count, 'no reconnect at the recovery deadline');
-      } else {
-        assert.equal(streams.length, count + 1, `drop ${n}: reopened by the backoff`);
-        fullNow();
-      }
+      // PK-W3: background/foreground no longer close and reopen, so the flapping run starts with a clean backoff: drops 1-6
+      // each reopen (the 6th backoff is 16-24 s, inside the 30 s deadline) and the 7th drop is past the drop limit (maxDrops 6).
+      assert.equal(timeouts, 0, `drop ${n}: no exit yet`);
+      assert.equal(streams.length, count + 1, `drop ${n}: reopened by the backoff`);
+      fullNow();
     }
     assert.equal(timeouts, 1, 'a flapping server exits once at the recovery deadline or drop limit');
     const count = streams.length;
     run(now + 120_000);
     assert.equal(streams.length, count, 'no reconnect after the exit');
+  } finally { control.stop(); }
+});
+
+test('T-F012-4b: service pages: reconnect tries that keep failing (no full) end at the 30 s recovery deadline, which cancels the pending backoff', async () => {
+  // PK-W3 (D31): T-F012-4 used to reach this through the hide/show reopens; background/foreground no longer reopen, so it is its own case.
+  const { connectServicePush } = await import('../ops/ro-stack/dashboard/service-push.mjs');
+  let now = 0, serial = 0, timeouts = 0;
+  const timers = new Map(), streams = [];
+  const setTimer = (fn, ms) => { timers.set(++serial, { fn, at: now + ms }); return serial; };
+  const clearTimer = (id) => timers.delete(id);
+  const run = (until) => { for (;;) { const next = [...timers].filter(([, t]) => t.at <= until).sort((a, b) => a[1].at - b[1].at)[0]; if (!next) break; now = next[1].at; timers.delete(next[0]); next[1].fn(); } now = until; };
+  const documentImpl = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  const stateDelta = { ...D, commands: D.createCommandBus({ setTimer, clearTimer }) };
+  const control = connectServicePush({ characterId: 7, documentImpl, windowImpl: { addEventListener() {}, removeEventListener() {} }, stateDelta, setTimer, clearTimer, now: () => now, newToken: () => 'service-7',
+    onTimeout: () => { timeouts += 1; }, readCommand: async () => null,
+    EventSourceImpl: class { constructor(url) { this.url = url; this.handlers = {}; streams.push(this); } addEventListener(k, f) { this.handlers[k] = f; } close() { this.closed = true; } } });
+  try {
+    streams.at(-1).handlers.full({ data: JSON.stringify({ v: 1, cid: 7, epoch: 'e1', seq: 1, f: {} }) });
+    run(now + 20_000);
+    const dropped = now;
+    streams.at(-1).onerror();
+    for (let step = 0; step < 600 && !timeouts; step += 1) { const count = streams.length; run(now + 100); if (streams.length > count) streams.at(-1).onerror(); } // fake clock, 60 s max
+    assert.equal(timeouts, 1, 'the recovery deadline ends the failing tries');
+    assert.ok(now - dropped <= 30_100, `ended at the 30 s deadline (${now - dropped} ms)`);
+    const count = streams.length;
+    run(now + 120_000);
+    assert.equal(streams.length, count, 'no reconnect at the recovery deadline');
   } finally { control.stop(); }
 });
 

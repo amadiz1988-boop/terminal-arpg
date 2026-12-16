@@ -23,7 +23,7 @@ if (process.argv.includes('--json')) {
     scope: 'OFFLINE_ADAPTER_REPLAY', output: run.stdout, error: run.stderr }));
   process.exit(run.status === 0 ? 0 : 1);
 }
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
 function fn(name) {
   const asyncStart = source.indexOf(`async function ${name}(`);
   const start = asyncStart >= 0 ? asyncStart : source.indexOf(`function ${name}(`);

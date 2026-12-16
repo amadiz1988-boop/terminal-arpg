@@ -6,7 +6,7 @@ import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from '../ops/ro-stack/persi
 const dashboard = await readFile(
   new URL('../ops/ro-stack/dashboard.mjs', import.meta.url),
   'utf8',
-);
+) + '\n' + await readFile(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
 
 // Supply Navigation remains a city-local service leg. Farm return uses the
 // separate authoritative World Map teleport command.

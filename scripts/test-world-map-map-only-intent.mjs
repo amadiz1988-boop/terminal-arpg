@@ -5,7 +5,7 @@ import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-ope
 import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
-const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
 const start = source.indexOf('async function queuePlayerWorldMapTeleport(');
 const end = source.indexOf('\n// ---------------------------------------------------------------------------', start);
 assert.ok(start >= 0 && end > start);

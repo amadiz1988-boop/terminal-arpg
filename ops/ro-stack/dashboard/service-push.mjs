@@ -31,13 +31,20 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   };
   const visible = () => !documentImpl.hidden;
   const session = stateDelta.createStreamSession(newToken);
+  // PK-W3: hidden keeps the stream; the server is told on POST /api/web-presence (fewer frames while hidden, one catch-up when shown).
+  const viewerId = newToken(), interest = () => visible() ? 'IDLE_PAGE' : 'HIDDEN';
+  const presence = () => fetchImpl('/api/web-presence', {method: 'POST', keepalive: true, cache: 'no-store', credentials: 'same-origin',
+    headers: {'content-type': 'application/json', 'x-state-token': session.connect().token}, body: JSON.stringify({viewerId, interest: interest()})}).catch(() => {});
   const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout: () => {close(); retry.reset(); onTimeout();}, admissionPolicy: globalThis.CommandTracking.streamAdmission});
   const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});
-  const close = (temporary = false) => {clearTimer(silence); silence = null; replay?.closed(temporary); stream?.close(); stream = null;};
+  // PK-W3 R3 (StateDelta.createShownProbe): shown and silent for shownMs, a stream the phone cut while hidden is dropped (lost) once.
+  const shown = stateDelta.createShownProbe({onSilent: () => lost(), setTimer, clearTimer});
+  const close = (temporary = false) => {clearTimer(silence); silence = null; shown.clear(); replay?.closed(temporary); stream?.close(); stream = null;};
   // G8L-211 P0 F012: once the lock has given up (30 s rule or too many drops) onTimeout leaves the page; no reconnect is scheduled.
   const drop = (retryMs, capacity = false) => {if (stopped || session.isTaken()) return; close(true); client.suspend(); if (capacity) lock.capacity(); else lock.lost(); if (!lock.isExpired()) retry.start(retryMs);};
   const lost = () => drop(0);
-  const seen = () => {clearTimer(silence); silence = setTimer(lost, stateDelta.connectionHealth.silenceMs);};
+  // The silence window runs only while shown: the server beats a hidden viewer once a minute (PK-W3); shown, it starts again.
+  const seen = () => {clearTimer(silence); shown.clear(); silence = visible() ? setTimer(lost, stateDelta.connectionHealth.silenceMs) : null;};
   const taken = () => {if (stopped || session.isTaken()) return; session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); lock.lost(); onTaken();};
   // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
   // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
@@ -73,7 +80,7 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     if (stopped || session.isTaken() || !visible() || stream || retry.waiting()) return;
     close(true);
     const connection = session.connect();
-    const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
+    const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1', viewer: viewerId, interest: interest()});
     if (connection.resume) query.set('resume', '1');
     const current = stream = new EventSourceImpl('/api/state-stream?' + query, {fetcher: fetchImpl});
     opens += 1; firstFull = true; onOpen(); seen();
@@ -105,8 +112,10 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     current.onerror = error => {if (stream === current) drop(error?.retryAfterMs ?? 0, error?.status === 429 || error?.status === 503);};
   }
   const visibility = () => {
-    if (!visible()) {close(true); retry.hidden(); retry.closed(); if (!lock.isLocked()) lock.lost(); lock.pause();}
-    else if (!stopped && !session.isTaken() && !lock.isExpired()) {const remaining = retry.retryRemaining(); lock.resume(); retry.reset(); if (remaining > 0) retry.start(remaining); else open();}
+    if (stopped || session.isTaken()) return;
+    if (stream) {void presence(); seen(); if (visible()) shown.shown(); return;}
+    if (!visible()) {retry.hidden(); lock.pause();}
+    else if (!lock.isExpired()) {const remaining = retry.retryRemaining(); lock.resume(); retry.reset(); if (remaining > 0) retry.start(remaining); else open();}
   };
   const pagehide = event => {close(event?.persisted === true); retry.hidden(); retry.closed(); if (!lock.isLocked()) lock.lost(); lock.pause();};
   const pageshow = event => {if (event.persisted && !stopped && visible() && !session.isTaken() && !lock.isExpired()) visibility();};

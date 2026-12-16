@@ -20,6 +20,8 @@ export function combatEventLine(event, { monsterName = () => '', itemName = item
     ? `攻擊 ${monsterName(f.tc) || `怪物 #${f.tc}`} (${f.t}) 造成 ${damageExpression(f)} 傷害` : null;
   if (event.eventType === 'MONSTER_KILL') return `擊倒 ${name} (${f.entityId})`;
   if (event.eventType === 'MONSTER_ZENY') return `[拾取] ${name}：獲得 ${f.amount.toLocaleString('en-US')} Zeny`;
+  if (event.eventType === 'FIELD_STORAGE_DEPOSIT') return `隨身倉庫：存入 ${f.amount} 件`;
+  if (event.eventType === 'FIELD_SUPPLY_BUY') return `補給：${itemName(f.itemId)} ×${f.amount}`;
   if (event.eventType === 'LOOT_ACQUIRED') return `拾取 ${itemName(f.itemId)} (${f.itemId}) × ${f.amount}`;
   return null;
 }

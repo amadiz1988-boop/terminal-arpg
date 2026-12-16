@@ -39,6 +39,7 @@ export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"srv-timer::ops/ro-stack/dashboard/public-world-health.mjs::socket.setTimeout(500, () => done(false, 'TCP_TIMEOUT_500MS'));","cls":"③","reason":"登入頁健康燈 TCP 探測 500ms（例外 login-health）"},
   {"key":"timer-alias::ops/ro-stack/dashboard/state-delta.js::function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, ","cls":"③","reason":"斷線退避重連（例外 heartbeat／第 10 條）"},
   {"key":"timer-alias::ops/ro-stack/dashboard/state-delta.js::function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = connectionHealth.recoveryMs, stableMs = 1","cls":"③","reason":"斷線鎖 30 秒期限"},
+  {"key":"timer-alias::ops/ro-stack/dashboard/state-delta.js::function createShownProbe({ onSilent, setTimer = setTimeout, clearTimer = clearTimeout, ms = connectionHealth.shownMs }) {","cls":"③","reason":"回前景 3 秒一次性探針：同一條串流沒有訊框就重連一次（看門狗，PK-W3 R3），不讀 API"},
   {"key":"timer-alias::ops/ro-stack/dashboard/state-delta.js::function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {","cls":"③","reason":"指令匯流排期限，不讀資料"},
   {"key":"ttl-reread::ops/ro-stack/dashboard/state-delta.js::if (!down) { down = true; attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt); }","cls":"③","reason":"連穩才歸零退避"},
   {"key":"ttl-reread::ops/ro-stack/dashboard/state-delta.js::const stable = !down && now() - upAt >= stableMs;","cls":"③","reason":"連穩才歸零退避"},
@@ -84,9 +85,10 @@ export const NATIVE_POLL_ALLOWLIST = Object.freeze([
   {"key":"native-timer::src/map/persistent_agent_sched.cpp::persistent_agent_pickup_pass","cls":"③","fixedBy":"PK-N1","reason":"CMD／補掃事件觸發的一次性撿取；讀失敗才 1 秒一次性重試","pkg":"PK-N1","until":"2027-01-15"},
   {"key":"native-timer::src/map/persistent_agent_sched.cpp::row.tick","cls":"④","reason":"N-20～N-23 代管 AI 子系統 tick；其中 service tick 內的 N-07～N-10 由 PK-N2 刪（本鍵分不出，見 AUDIT 守門限制）","n":2},
   {"key":"native-timer::src/map/persistent_agent_service_auction.cpp::persistent_agent_auction_expiry","cls":"①","reason":"N-11 同上（自我重排）","pkg":"PK-N3","until":"2027-01-15"},
+  {"key":"native-timer::src/map/persistent_agent_service_auction.cpp::persistent_agent_auction_row_expiry","cls":"③","reason":"N-11 修後：每筆拍賣一個到期 timer（原廠同法），只在那筆到期時觸發一次","ahead":true},
   {"key":"native-timer::src/map/persistent_agent_travel.cpp::explore_timer","cls":"④","reason":"N-24 探索每步 100ms，無 SQL","n":2},
 ]);
 // TT A4 on legacy command rows (scripts/lib/g211-tt/runner.mjs runRow): key "<A4 code>:<row id>", the failures there on 12/16.
 export const A4_LEGACY_ALLOWLIST = Object.freeze([
-  {"key":"A4_RESULT:farm.start","cls":"②","reason":"開始掛機：頁面沒採用推送的指令結果（StateDelta.commands.latest 與推送狀態不符），結果後 0 次讀取；原因未查（INFERENCE：hunt 由 settleAutomationCommand 另行結算）","pkg":"W-HUNT","until":"2027-01-15"},
+  {"key":"A4_RESULT:farm.start","cls":"②","reason":"開始掛機：頁面沒採用推送的指令結果（StateDelta.commands.latest 與推送狀態不符），結果後 0 次讀取；原因未查（INFERENCE：hunt 由 settleAutomationCommand 另行結算）","pkg":"PK-W4","until":"2027-01-15"},
 ]);

@@ -219,4 +219,18 @@ export function changedSettingCount(before, after) {
   return count;
 }
 
+// G8L-287 A: the supply page's wording. Native pa_field_supply on (pushed as supply.field) supplies in the field and only buys
+// (user 12/03, 12/16); off, or an older Native that does not push the flag, keeps today's wording.
+export function supplyCopy(field) {
+  return field === true ? {
+    storeLootSub: '在野外原地依序存入主倉與 8 個擴充倉',
+    zenySub: '買不起補給品時回世界樹休息回滿，再免費回原地繼續掛機', zenyCtl: '休息',
+    note: '補給在野外原地完成，只買不賣。要賣東西請自行到商店。', summaryTail: '瓶就地補給',
+  } : {
+    storeLootSub: '回世界樹時一併存入倉庫',
+    zenySub: '買不起補給品就停止掛機，留在世界樹待機', zenyCtl: '待機',
+    note: '自動補給只存倉、不販售。要賣東西請自行到商店。', summaryTail: '瓶回世界樹補給',
+  };
+}
+
 export { getConfigPath };

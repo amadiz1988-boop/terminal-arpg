@@ -64,8 +64,12 @@ export function createRescueStorage({ sql, instancesRoot, outputRoot }) {
     async backup({ charId, requestId, beforeState, tables: tableNames = ['char', 'persistent_agent_state', 'inventory', 'storage', 'persistent_agent_command'] }) {
       const accountId = beforeState.accountId;
       const tables = {};
+      // G8L-287 A: the account's extension storages 1..8 go with storage, once their tables exist (none before the upgrade SQL).
+      const extension = /^storage_ext[1-8]$/;
+      if (tableNames.includes('storage')) tableNames = [...tableNames, ...String(await sql(`SELECT TABLE_NAME FROM information_schema.TABLES
+          WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('storage_ext1','storage_ext2','storage_ext3','storage_ext4','storage_ext5','storage_ext6','storage_ext7','storage_ext8') ORDER BY TABLE_NAME;`) ?? '').split('\n').filter(name => extension.test(name))];
       for (const table of tableNames) {
-        const key = table === 'storage' ? `account_id=${accountId}` : `char_id=${charId}`;
+        const key = table === 'storage' || extension.test(table) ? `account_id=${accountId}` : `char_id=${charId}`;
         const columns = await sql(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
           WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='${table}' ORDER BY ORDINAL_POSITION;`);
         tables[table] = { columns: columns.split('\n'), rowsTsv: await sql(`SELECT * FROM \`${table}\` WHERE ${key};`) };

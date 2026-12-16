@@ -89,7 +89,14 @@ test('推送缺 lv（null／0 之外的缺值）不被 Number(null)=0 當成 0 �
   assert.equal(result.player.zeny, null);
 });
 
-test('缺口：冷卻 Native 沒推，僅此一欄仍讀 char_reg_num，且不再選 DB 的等級／Zeny／存檔點', async () => {
+// PK-N6（D31 授權）：原「缺口：冷卻」改正向驗證——Native 推冷卻到期（f.tpAt）後 0 句 SQL；舊 Native 沒帶時仍只讀這一欄。
+test('冷卻：Native 推送到期時間為準，0 句 SQL；DB 的到期時間不介入', async () => {
+  const { queries, result } = await availability({ push: { ...NATIVE, teleportAvailableAt: Math.floor(Date.now() / 1000) + 40 },
+    savePoint: SAVE, cooldown: '0' });
+  assert.equal(queries.length, 0);
+  assert.equal(result.maps[0].buttonState, 'WORLD_MAP_TELEPORT_COOLDOWN');
+});
+test('冷卻：舊 Native 沒帶 tpAt，僅此一欄讀 char_reg_num 一次，且不選 DB 的等級／Zeny／存檔點', async () => {
   const { queries, result } = await availability({ push: NATIVE, savePoint: SAVE, cooldown: String(Math.floor(Date.now() / 1000) + 40) });
   assert.equal(queries.length, 1);
   assert.match(queries[0], /world_teleport_available_at/);

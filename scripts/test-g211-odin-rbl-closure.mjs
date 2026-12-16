@@ -289,7 +289,7 @@ void test('TW monsters: every mob row is a monster id Legacy draws from data/spr
   const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
   for (const [id, name] of Object.entries(rows)) {
     assert.ok(!vendored.has(Number(id)) && !(id in npcs), `${id} is a new id`);
-    assert.match(names.get(Number(id))?.canonicalZhHant ?? '', /^[㐀-鿿]+$/u, `${id} has a Chinese name`);
+    assert.match(names.get(Number(id))?.canonicalZhHant ?? '', /^(TW)?[㐀-鿿]+$/u, `${id} has a Chinese name`); // TW蠍子: same name as RO mob 1001 without the prefix (owner, 12/16)
     assert.ok(record.scope.mobs.includes(Number(id)) && !record.scope.mobsAbsent.includes(Number(id)), `${id} is drawn, not a stand-in`);
     Object.assign(tables.MonsterTable, { [id]: name });
     try {

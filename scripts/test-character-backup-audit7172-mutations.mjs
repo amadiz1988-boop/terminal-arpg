@@ -18,7 +18,7 @@ const specs = [
   ['log-chat-src-undeclared', "chatlog: ['src_charid']", "chatlog: []", 'registered rAthena log tables are classified'],
   ['egg-join-dropped', 'const eggs = [\'inventory\', \'cart_inventory\'].flatMap(owned).filter(r => r.card0 === enc(256));', 'const eggs = [];', 'an inventory pet egg restores with its pet'],
   ['egg-delete-dropped', 'plan.pet = [...(plan.pet ?? []), { pet_id: pendingEggs, char_id: [enc(0)], account_id: [enc(0)], incubate: [enc(1)] }];', 'void pendingEggs;', 'an inventory pet egg restores with its pet'],
-  ['storage-egg-allowed', 'if ((includeAccount ? data.storage ?? [] : []).some(r => r.card0 === enc(256))) fail(\'PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED\');', '', 'a pet egg in the cart is restored and a storage egg stays refused'],
+  ['storage-egg-allowed', 'if ((includeAccount ? ACCOUNT_STORAGE.flatMap(name => data[name] ?? []) : []).some(r => r.card0 === enc(256))) fail(\'PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED\');', '', 'a pet egg in the cart is restored and a storage egg stays refused'],
   // The holder scan refuses before DELETE. Dropping it and also reducing the DELETE to pet_id
   // alone is what would overwrite B. Both have to stay; this mutation removes both.
   ['egg-delete-pet-id-only',

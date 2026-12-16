@@ -34,7 +34,7 @@ process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.sta
 after(() => assert.deepEqual(unhandled, []));
 
 const stack = resolve(process.env.W3_HF4_STACK ?? join(import.meta.dirname, '../ops/ro-stack'));
-const source = readFileSync(join(stack, 'dashboard.mjs'), 'utf8').replaceAll('\r\n', '\n');
+const source = (readFileSync(join(stack, 'dashboard.mjs'), 'utf8') + '\n' + readFileSync(join(stack, 'player-settings.mjs'), 'utf8')).replaceAll('\r\n', '\n');
 const { createControllerStatus } = await import(pathToFileURL(join(stack, 'persistent-agent/web-canary.mjs')).href);
 const { createCommandResultPush, buildCommandView } = await import(pathToFileURL(join(stack, 'command-result-push.mjs')).href);
 function between(start, end) {

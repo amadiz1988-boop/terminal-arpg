@@ -170,7 +170,7 @@ describe('G8L-220 administrator rescue', () => {
     expect(kafraItemStorable(row(99999),undefined)).toBe(true);
   });
   it('wires storable into the readKafraSnapshot inventory rows', async () => {
-    const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+    const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8')+'\n'+await readFile(new URL('../../ops/ro-stack/player-settings.mjs',import.meta.url),'utf8');
     expect(source).toContain('row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId))');
   });
   it('requires confirmed revision and authoritative idle readback for a stop result', async () => {
@@ -293,7 +293,7 @@ describe('offline quarantine Native boundary', () => {
 
 describe('rescue files and missing player instance', () => {
   it('rejects an admin map revision race before clearing or writing pending travel',async()=>{
-    const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+    const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8')+'\n'+await readFile(new URL('../../ops/ro-stack/player-settings.mjs',import.meta.url),'utf8');
     const start=source.indexOf('async function queueManualRainbowIntentOnce(');
     const end=source.indexOf('\nasync function queuePlayerWorldMapTeleport',start);
     let writes=0, cancellations=0;
@@ -311,7 +311,7 @@ describe('rescue files and missing player instance', () => {
     expect(cancellations).toBe(0);
   });
   it('creates nested instance folders for the shared atomic writer used by both farm paths',async()=>{
-    const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+    const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8')+'\n'+await readFile(new URL('../../ops/ro-stack/player-settings.mjs',import.meta.url),'utf8');
     const start=source.indexOf('async function writeJsonAtomic('),end=source.indexOf('\nfunction applySupplyHub',start);
     const writer=runInNewContext(source.slice(start,end)+'\nwriteJsonAtomic',{writeFile,rename,mkdir,dirname,randomUUID});
     const root=await mkdtemp(join(tmpdir(),'g8l220-instance-'));

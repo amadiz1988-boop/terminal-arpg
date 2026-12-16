@@ -11,7 +11,7 @@ import { encodeSseEvent } from './combat-sse.mjs';
 import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import { createLiveProjection } from './pa-live-projection.mjs';
 import {
-  stateHash, heartbeatFrame, validToken, freshestPosition, coldBody, parseEventId,
+  stateHash, heartbeatFrame, validToken, freshestPosition, coldBody, parseEventId, showViewer, holdsFrame,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, createItemFacts,
@@ -22,6 +22,9 @@ export {
   WAKE_HINT_GRACE_MS, diffBody, SAFETY_MISS_EVENT, SAFETY_KEYS, SAFETY_FIELD_PATHS,
   safetyMissLine, WAKE_POOL_HEADROOM, wakeLoadLimit, MAXIMUM_WAKE_LOADS,
 } from './state-sse-helpers.mjs';
+
+// PK-W3: a hidden viewer's heartbeat every 6th beat (60 s at 10 s): under a proxy's idle cut (100 s), fewer bytes than a reopen.
+const HIDDEN_BEAT_EVERY = 6;
 
 export class StateSseBroker {
   constructor({
@@ -146,6 +149,7 @@ export class StateSseBroker {
       optIn, token, resume, forceFull, sessionHash, presenceId,
       dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, failures: 0, trailing: null, closed: false,
       delta, wantFull: null, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
+      hidden: new URLSearchParams(query).get('interest') === 'HIDDEN', held: null, hiddenBeats: 0, fullBytes: 0,
     };
     let retained = false;
     try {
@@ -292,8 +296,14 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
+    const frame = this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } });
+    viewer.held = null; viewer.fullBytes = Buffer.byteLength(frame);
+    this.write(viewer, frame);
   }
+
+  // PK-W3 (F013/F015): a hidden page keeps its stream; see showViewer / holdsFrame in state-sse-helpers.mjs.
+  setHidden(viewer, hidden) { showViewer(this, viewer, hidden); }
+  holds(viewer, event) { return holdsFrame(viewer, event); }
 
   // Cheap when `trace` is off: one property test.
   sample(hop, ms) {
@@ -321,7 +331,7 @@ export class StateSseBroker {
     const targets = this.byCharacter.get(event.cid);
     if (!targets) return;
     for (const viewer of targets) {
-      if (!viewer.delta || viewer.closed) continue;
+      if (!viewer.delta || viewer.closed || this.holds(viewer, event)) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (['combat','sight','command','social','voice','gameplay','service','mail','diary'].includes(event.type)) {
         // Combat included: written as it comes like every frame (no hold or skip for a slow reader; past the cap it is closed).
@@ -425,7 +435,9 @@ export class StateSseBroker {
         for (const viewer of [...this.viewers]) {
           if (viewer.presenceId && this.onViewerHeartbeat) { try { this.onViewerHeartbeat(viewer); } catch {} }
           // While a full is pending the relay seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
-          const position = viewer.delta && !viewer.wantFull ? this.relay.position(viewer.characterId) : null;
+          if (viewer.hidden && (viewer.hiddenBeats++ % HIDDEN_BEAT_EVERY) !== 0) continue;
+          // Held deltas: the position the page has (a later one is a tail gap, none at all reads as waiting for a full).
+          const position = viewer.delta && !viewer.wantFull ? viewer.held ?? this.relay.position(viewer.characterId) : null;
           // Healthy waiting (including gone) is not transport failure. Omit seq/epoch until a baseline is held.
           // A dead hub is transport fact (rA set_eof): only the live hub vouches, never a recent write.
           const vouched = this.relay.healthy === true;

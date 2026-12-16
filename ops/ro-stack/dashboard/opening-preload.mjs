@@ -41,8 +41,8 @@ export async function serviceMedia(modules = () => Promise.all([import('./krm-fr
 
 // ②b G8L-211 畫面增強 R5: the map's offline-baked light (odin-gfx.mjs loadBake), the manifest and the picture by the very URLs the stage asks
 // (odin-gfx-glsl.mjs bakeImageUrl), so the stage finds them in the cache (each picture about 4.8 MB). None when the player turned 畫面增強 off
-// (app.js audioPrefs, localStorage ro-audio) or the map has no bake.
-export const gfxEnhanceOn = () => { try { return JSON.parse(globalThis.localStorage?.getItem('ro-audio') || '{}').gfxEnhance !== false; } catch { return true; } };
+// (app.js audioPrefs, localStorage ro-audio) or the map has no bake. 12/16: 關／省電／標準 (odin-dof gfxMode); only 關 (or the old false) skips it: 省電 keeps the bake.
+export const gfxEnhanceOn = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem('ro-audio') || '{}').gfxEnhance; return v !== false && v !== 'off'; } catch { return true; } };
 export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs') } = {}) {
   if (!enabled()) return [];
   const { BAKE_MANIFEST: manifestUrl, bakeImageUrl } = await module();
@@ -68,7 +68,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (no query: the import and `new URL('ThreadEventHandler.js', import.meta.url)`), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // scripts/test-g211-first-visit.mjs compares these two numbers with the files, so a rebuilt bundle cannot leave them stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3034047], ['odin-rbl-bundle/ThreadEventHandler.js', 415391]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3040343], ['odin-rbl-bundle/ThreadEventHandler.js', 415391]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };

@@ -271,8 +271,12 @@ export function economyCandidateCensus(options = {}) {
     source: 'Login and Native bounded normal-player candidate census' };
 }
 
-export function fixedDbRead(kind, id, { root = PRODUCTION_ROOT, env = process.env } = {}) {
+export function fixedDbRead(kind, id, { root = PRODUCTION_ROOT, env = process.env, read = boundedSqlRead } = {}) {
   const charId = safeId(id);
+  // G8L-287 A: potions in the extension storages 1..8 count with storage once their tables exist (none before the upgrade SQL).
+  const storages = kind !== 'economyState' ? [] : ['storage', ...read("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('storage_ext1','storage_ext2','storage_ext3','storage_ext4','storage_ext5','storage_ext6','storage_ext7','storage_ext8') ORDER BY TABLE_NAME", { root, env })
+    .map(row => row[0]).filter(name => /^storage_ext[1-8]$/.test(name))];
+  const stored = itemId => storages.map(table => `(SELECT COALESCE(SUM(amount),0) FROM ${table} WHERE account_id=c.account_id AND nameid=${itemId})`).join('+');
   const queries = {
     events: `SELECT event_id,UNIX_TIMESTAMP(occurred_at),event_type,COALESCE(map,''),COALESCE(source,'') FROM persistent_life_event WHERE char_id=${charId} ORDER BY occurred_at DESC,event_id DESC LIMIT 20`,
     commands: `SELECT command_id,action,command_status,COALESCE(reason_code,''),UNIX_TIMESTAMP(requested_at) FROM persistent_agent_command WHERE char_id=${charId} ORDER BY requested_at DESC LIMIT 20`,
@@ -281,13 +285,13 @@ export function fixedDbRead(kind, id, { root = PRODUCTION_ROOT, env = process.en
     economyState: `SELECT c.char_id,c.account_id,c.zeny,COALESCE(s.revision,0),COALESCE(s.resident,0),` +
       `(SELECT COALESCE(SUM(amount),0) FROM persistent_agent_live_inventory WHERE char_id=c.char_id AND item_id=502),` +
       `(SELECT COALESCE(SUM(amount),0) FROM persistent_agent_live_inventory WHERE char_id=c.char_id AND item_id=503),` +
-      `(SELECT COALESCE(SUM(amount),0) FROM storage WHERE account_id=c.account_id AND nameid=502),` +
-      `(SELECT COALESCE(SUM(amount),0) FROM storage WHERE account_id=c.account_id AND nameid=503) ` +
+      `${stored(502)},` +
+      `${stored(503)} ` +
       `FROM \`char\` c LEFT JOIN persistent_agent_live_status s ON s.char_id=c.char_id ` +
       `WHERE c.char_id=${charId} AND c.account_id=2000163 LIMIT 1`,
   };
   if (!queries[kind]) fail('NOT_ELIGIBLE', 'unsupported_db_read');
-  const records = boundedSqlRead(queries[kind], { root, env }).map(row => {
+  const records = read(queries[kind], { root, env }).map(row => {
     if (kind === 'liveInventory') return parseLiveInventoryRow(row);
     if (kind === 'economyEligibility') return parseEconomyEligibilityRow(row);
     if (kind === 'economyState') return { charId: Number(row[0]), accountId: Number(row[1]),
