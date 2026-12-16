@@ -152,7 +152,7 @@ export function applyAuctionValues(raw, values) {
       raw.myOrders = [{ ...row, own: true }, ...raw.myOrders].slice(0, PAGE_ROWS); changed = true;
     }
   }
-  const summary = { ...(raw.mailSummary?.[0] ?? {}) };
+  const summary = { ...raw.mailSummary?.[0] };
   const bump = (key, by) => { if (Number.isSafeInteger(summary[key])) summary[key] = Math.max(0, summary[key] + by); };
   for (const mail of values.mails ?? []) if (Array.isArray(raw.mail) && !raw.mail.some((m) => String(m.id) === mail.id)) {
     raw.mail = [mail, ...raw.mail]; bump('count', 1); if (!mail.read) bump('unread', 1); changed = true;
