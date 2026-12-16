@@ -3251,6 +3251,7 @@ body.world-map-open {
   cursor: not-allowed;
 }
 .combat-visual-settings .gfx-status {
+  display: block; /* 設定選單在 .brand 裡（.brand small 會藏起來） */
   grid-column: 1 / -1;
   margin: -2px 0 0 94px;
   color: #52606d;

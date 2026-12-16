@@ -22,13 +22,13 @@ async function withBake(fn) {
   try { return await fn(); } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
 }
 const puddle = r => { r.gfx.forceWeather('rain'); r.frame(); const v = r.u4f.filter(([n]) => n === 'uG211Pud').at(-1)[1][0]; r.gfx.forceWeather('drizzle'); return v; }; // 地面水窪水位（只畫地面，不跑打雷）
-const settle = () => new Promise(res => setTimeout(res, 5));
+const settle = async (r = null) => { for (let i = 0; i < 50; i++) await new Promise(res => setImmediate(res)); while (r?.gfx.baking()) await new Promise(res => setImmediate(res)); }; // 等烘焙圖載完（不靠牆鐘）
 // 下雨的 rig，烘焙圖可載；mode：settings.enabled 的初值（布林或三段字串）
 async function rainy(mode = 'std', extra = {}) {
   const asked = [], deleted = [];
   const r = rig({ ...extra, io: { hero: () => ({ position: [10, 10, 0] }), fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }), ...extra.io } });
   r.settings.enabled = mode; r.gl.deleteTexture = t => deleted.push(t);
-  r.Ground.init(r.gl, {}); await settle();
+  r.Ground.init(r.gl, {}); await settle(r);
   r.gfx.forceTime(NOON); r.gfx.forceWeather('drizzle'); // 毛毛雨：不打雷（打雷要 DOM 畫布，odin-gfx-thunder）
   const fx = (ms = 16.7) => { r.frame(ms); r.EffectManager.render(r.gl, null, null, null, 0, false); };
   return { r, asked, deleted, fx, rain: () => r.gfx.diagnostics().rain.drawn };
@@ -114,7 +114,7 @@ void test('關：原廠（全部關、原廠圓影、沒有雨）且放掉烘焙
   assert.deepEqual(Object.values(r.gfx.diagnostics().parts), Array(8).fill(false));
   assert.equal(r.gfx.diagnostics().bake, null); assert.equal(deleted.length, 1); assert.equal(rain(), 0); assert.equal(r.Entity.prototype.hideShadow, false);
   const n = asked.length; r.Ground.init(r.gl, {}); await settle(); assert.equal(asked.length, n, '關著換圖不抓烘焙圖');
-  r.settings.enabled = 'save'; fx(); r.settings.enabled = 'std'; fx(); await settle(); fx();
+  r.settings.enabled = 'save'; fx(); r.settings.enabled = 'std'; fx(); await settle(r); fx();
   assert.ok(r.gfx.diagnostics().bake, 'bake back'); assert.equal(asked.length, n + 1, 'loaded once');
   assert.equal(r.gfx.level(), LEVEL.FULL);
   for (let i = 0; i < 2900 / 60; i++) fx(60); for (let i = 0; i < 4000 / 16.7; i++) fx();
@@ -128,7 +128,7 @@ void test('切換：標準降過→省電→標準 回第 1 級；舊布林 fals
   r.settings.enabled = 'save'; fx(); assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW);
   r.settings.enabled = 'std'; fx(); assert.equal(r.gfx.level(), LEVEL.FULL); assert.equal(r.gfx.degraded(), false);
   r.settings.enabled = false; fx(); assert.equal(r.gfx.diagnostics().bake, null);
-  r.settings.enabled = true; fx(); await settle(); fx(); assert.ok(r.gfx.diagnostics().bake);
+  r.settings.enabled = true; fx(); await settle(r); fx(); assert.ok(r.gfx.diagnostics().bake);
   const low = await rainy('std', { performanceMode: true });
   assert.equal(low.r.gfx.level(), LEVEL.LEGACY_SHADOW, '低階機（效能模式）標準也從第 3 級開始'); assert.equal(low.r.gfx.degraded(), false);
 }));
@@ -140,4 +140,31 @@ void test('擋風玻璃：關／淡／標準 照 STRENGTH；畫面增強關時�
   assert.equal(w.enabled(), true); assert.equal(w.strength(), 0.5);
   s = 'off'; assert.equal(w.strength(), 0);
   for (const [v, on] of [['off', false], [false, false], ['save', true], ['std', true], [true, true], [undefined, true]]) { g = v; assert.equal(w.enabled(), on, String(v)); }
+});
+
+void test('關：預抓也不抓；一開始就是省電／關（安裝時讀設定）；關著再慢也不降、不報', () => withBake(async () => {
+  const levels = [], { r, fx, asked } = await rainy('off', { io: { onLevel: lv => levels.push(lv) } });
+  fx(); const n = asked.length;
+  r.gfx.prefetchBake('g8l_hub'); await settle(r); assert.equal(asked.length, n, 'prefetch skipped while 關');
+  for (let i = 0; i < 30000 / 60; i++) fx(60);
+  assert.deepEqual(levels, []); assert.equal(r.gfx.degraded(), false);
+  const save = rig({ io: { enabled: () => 'save' } }); assert.equal(save.gfx.level(), LEVEL.LEGACY_SHADOW, 'installed in 省電: level 3 before the first frame');
+  const off = rig({ io: { enabled: () => 'off', fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }) } });
+  const k = asked.length; off.Ground.init(off.gl, {}); await settle(off); off.frame(); off.frame(); await settle(off);
+  assert.equal(asked.length, k, 'installed in 關: no bake'); assert.equal(off.gfx.diagnostics().bake, null);
+}));
+
+void test('app.js syncGfxControls：勾選、玻璃停用、狀態字（標準／自動降過／省電／關）', () => {
+  const src = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const pick = re => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
+  const code = [pick(/^const gfxSetting = .*$/m), pick(/^const glassSetting = .*$/m), pick(/^const GFX_LABEL = .*$/m), pick(/^function syncGfxControls\(\) \{[\s\S]*?\n\}$/m)].join('\n');
+  const radios = name => ['off', name === 'glassStrength' ? 'light' : 'save', 'std'].map(value => ({ value, checked: false }));
+  const el = { gfx: radios('gfxEnhance'), glass: radios('glassStrength'), fieldset: { disabled: false }, status: { textContent: '' } };
+  const c = vm.createContext({ audioPrefs: {}, gfxStepped: false, document: { querySelectorAll: q => (q.includes('gfxEnhance') ? el.gfx : el.glass) }, $: q => (q === '#glassStrengthMode' ? el.fieldset : q === '#gfxEnhanceStatus' ? el.status : null) });
+  vm.runInContext(`${code}\nthis.sync = syncGfxControls;`, c);
+  const run = (prefs, stepped = false) => { c.audioPrefs = prefs; c.gfxStepped = stepped; vm.runInContext('this.sync()', c); return [el.gfx.find(i => i.checked)?.value, el.glass.find(i => i.checked)?.value, el.fieldset.disabled, el.status.textContent]; };
+  assert.deepEqual(run({}), ['std', 'std', false, '目前：標準']);
+  assert.deepEqual(run({ gfxEnhance: true }, true), ['std', 'std', false, '手機較吃力，已自動切到省電']);
+  assert.deepEqual(run({ gfxEnhance: 'save', glassStrength: 'light' }, true), ['save', 'light', false, '目前：省電']);
+  assert.deepEqual(run({ gfxEnhance: false, glassStrength: 'off' }), ['off', 'off', true, '目前：關']);
 });
