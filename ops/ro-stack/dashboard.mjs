@@ -57,7 +57,7 @@ import { createServerAgentStatQueue, waitForCommandResult } from './persistent-a
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
-const notifyPersistentAgentCommand = createCommandWakeNotifier(undefined, { relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
+const notifyPersistentAgentCommand = createCommandWakeNotifier({ relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
 const moveDirect = createMoveDirect({ relay: () => stateSseBroker.relay }); // G8L-211 move direct W1: explore_move over the hub, 0 SQL
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
@@ -3176,7 +3176,9 @@ async function queueOwnershipCommand(
   try { writeResult = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision), 'player_required', `char:${charId}`)).trim(); }
   catch (error) {
     commandResultPush.unregister(charId, commandId);
-    throw databaseQueueFull(error) ? error : Object.assign(error, { commandMayBeStored: true });
+    if (databaseQueueFull(error)) throw error;
+    notifyPersistentAgentCommand(charId, commandId); // G8L-211 PK-N1: the INSERT settled and may have stored the row
+    throw Object.assign(error, { commandMayBeStored: true });
   }
   // LAST_INSERT_ID is session-stale after INSERT IGNORE=0: use it only for a fresh row.
   const [affected, insertedSeq] = writeResult.split('\t');
@@ -3184,7 +3186,7 @@ async function queueOwnershipCommand(
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (affected === '1') {
     stateSseBroker.expectWake(charId, commandId);
-    notifyPersistentAgentCommand(charId);
+    notifyPersistentAgentCommand(charId, commandId);
   }
   // G8L-211 P-ASYNC-Q (design v3.2 §2.8): ROW_COUNT 1 means this request stored the row just now, so its first view is
   // known without reading it back (QUEUED, same fields as the W2 view). Native moves it on through the result push,
@@ -3211,8 +3213,11 @@ async function queueOwnershipCommand(
       }).catch(() => {});
       throw error; // the row under this UUID is another request's: this payload is not stored
     }
+    if (affected !== '1') notifyPersistentAgentCommand(charId, commandId); // G8L-211 PK-N1: a stored copy may be QUEUED
     throw Object.assign(error, { commandMayBeStored: true }); // ROW_COUNT 0: a copy is stored, its read failed
   }
+  // G8L-211 PK-N1: a resend that is ours (not 409) hints too, since its row may still be QUEUED and Native no longer polls.
+  if (affected !== '1') notifyPersistentAgentCommand(charId, commandId);
   if (!command) throw Object.assign(new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN'), { commandMayBeStored: true });
   return ownershipCommandReadback(account, charId, command);
 }
