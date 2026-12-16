@@ -231,10 +231,13 @@ export function checkPanelFetches(counts, baseline = PANEL_FETCH_BASELINE) {
 export function findRemovedReads(text, file) {
   const found = [];
   const patterns = file.endsWith('/app.js') && !file.includes('/poc/')
-    ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/]
+    ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/,
+      // G8L-211 PK-W1: arrival / foreground-resume / diary reads that the push already covers
+      /showWorldMapArrival\([^)]*\);\s*void refresh\(/, /latencyTrace:\s*resumeTrace\b/, /\brefreshPersistentLife\b/]
     : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/,
       /\bsettingsProvider\b/] // G8L-211 PK-W5: the broker never re-reads the rollout file (config-reload applies it)
-    : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/]
+    : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/, /\/api\/combat-snapshot\b/]
+    : file.endsWith('/gacha-shell.mjs') ? [/^\s+entry = await readEntry\(\)/m]
     : [];
   for (const pattern of patterns) if (pattern.test(text)) found.push(`removed-read::${file}::${pattern}`);
   return found;
@@ -247,7 +250,7 @@ export function scanAll(root) {
   const server = [];
   for (const file of SERVER_SCAN_FILES) server.push(...findServerRereads(readFileSync(join(root, file), 'utf8'), file));
   const removed = [];
-  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', ...SERVER_SCAN_FILES])
+  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/gacha-shell.mjs', ...SERVER_SCAN_FILES])
     removed.push(...findRemovedReads(readFileSync(join(root, file), 'utf8'), file));
   return { statePolls: scan(root), timers, server, removed, panelFetches: countApiLiterals(root) };
 }

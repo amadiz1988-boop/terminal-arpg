@@ -9148,31 +9148,6 @@ async function handleDashboardRequest(request, response) {
       }
       return json(response, 200, await readPersistentLifeDiary(account, charId));
     }
-    if (
-      url.pathname === '/api/combat-snapshot' &&
-      request.method === 'GET'
-    ) {
-      const id = instanceId(account.accountId),
-        [logSession, rawLive] = await Promise.all([
-          refreshLogProjection(id),
-          currentCharacterLiveSnapshot(
-            account,
-            id,
-            OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-          ),
-        ]),
-        combatStream = await combatStreamState(account, logSession, rawLive);
-      return json(response, 200, {
-        characterId: Number(account.characterId),
-        cursor: combatStream.cursor,
-        combatRevision: combatStream.combatRevision,
-        combatStream,
-        live: withLiveFreshness(
-          projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
-          rawLive,
-        ),
-      });
-    }
     if (url.pathname === '/api/state-stream' && request.method === 'GET') {
       const stateSseSettings = await stateSseRollout.settings();
       if (!account.characterId || !stateSseSettings.enabled || !stateSseSettings.delta || !stateSseBroker.relay || url.searchParams.get('delta') !== '1')
