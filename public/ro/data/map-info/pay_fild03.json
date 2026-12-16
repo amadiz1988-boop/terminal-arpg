@@ -3,11 +3,11 @@
   "name": "斐揚森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 213,
-  "normalMonsterCount": 213,
+  "totalMonsters": 413,
+  "normalMonsterCount": 413,
   "levelRange": {
-    "min": 1,
-    "max": 8
+    "min": 6,
+    "max": 6
   },
   "fullLevelRange": {
     "min": 1,
@@ -22,16 +22,10 @@
       "count": 130
     },
     {
-      "id": 1002,
-      "name": "波利",
-      "level": 1,
-      "count": 25
-    },
-    {
-      "id": 1010,
-      "name": "樹精",
-      "level": 8,
-      "count": 25
+      "id": 3890,
+      "name": "魔鏡葉子精",
+      "level": 6,
+      "count": 130
     }
   ],
   "resourceMonsters": [
@@ -420,6 +414,32 @@
       ]
     },
     {
+      "id": 3931,
+      "aegisName": "TW_GREENLEAF_JELLY",
+      "name": "綠葉果凍雞",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 1,
+      "hp": 55,
+      "baseExp": 150,
+      "jobExp": 40,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 2,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1008,
       "aegisName": "PUPA",
       "name": "蛹",
@@ -541,6 +561,32 @@
           "description": "MHP+700\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3891,
+      "aegisName": "TW_LEAF_SPRITE_3891",
+      "name": "葉子精",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 4,
+      "hp": 51,
+      "baseExp": 157,
+      "jobExp": 55,
+      "attackMin": 1,
+      "attackMax": 3,
+      "defense": 24,
+      "magicDefense": 2,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1007,
@@ -789,6 +835,32 @@
       ]
     },
     {
+      "id": 3890,
+      "aegisName": "TW_MIRROR_LEAF_SPRITE_3890",
+      "name": "魔鏡葉子精",
+      "count": 130,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 6,
+      "hp": 59,
+      "baseExp": 158,
+      "jobExp": 65,
+      "attackMin": 1,
+      "attackMax": 3,
+      "defense": 24,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1010,
       "aegisName": "WILOW",
       "name": "樹精",
@@ -910,6 +982,32 @@
           "description": "MSP+80\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3832,
+      "aegisName": "TW_MANEATER_FLOWER_3832",
+      "name": "食人花妖",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 8,
+      "hp": 78,
+      "baseExp": 160,
+      "jobExp": 75,
+      "attackMin": 1,
+      "attackMax": 5,
+      "defense": 38,
+      "magicDefense": 2,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     }
   ]
 }

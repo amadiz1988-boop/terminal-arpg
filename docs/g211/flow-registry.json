@@ -1278,7 +1278,7 @@
   {"kind":"udp","file":"ops/ro-stack/persistent-agent/command-wakeup.mjs","key":"PA_RESULT_V2","flow":"F135"},
   {"kind":"udp","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PA_HUB_V1","flow":"F183"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"fetch('/ro/client/rbl/index.json'","flow":"P-ODIN-RBL","note":"G8L-211 方案 B：開眼時讀一次素材樹 index（無 index＝未部署→不載 Legacy、眼睛維持原畫面），0 SQL／0 遊戲狀態讀取／0 timer"},
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"fetch('/ro/client/rbl/scope.json'","flow":"P-ODIN-RBL","note":"G8L-211 A1 R3：開眼時先讀一次 scope.json（全部地圖、地圖別名、怪物外觀；無則退回 index.json），0 SQL／0 遊戲狀態讀取／0 timer"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"fetch('/ro/client/rbl/scope.json","flow":"P-ODIN-RBL","note":"G8L-211 A1 R3：開眼時先讀一次 scope.json（網址帶 ?v=內容雜湊，換樹即重讀；全部地圖、地圖別名、怪物外觀；無則退回 index.json），0 SQL／0 遊戲狀態讀取／0 timer"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::inventoryItemClickTimer = setTimeout(() => {","flow":"UI","note":"純畫面計時（動畫／延後執行），不讀狀態、不發請求、0 SQL"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"loop::paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());","flow":"UI","note":"純畫面計時（動畫／延後執行），不讀狀態、不發請求、0 SQL"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"idle::if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 3000 });","flow":"UI","note":"純畫面計時（動畫／延後執行），不讀狀態、不發請求、0 SQL"},
