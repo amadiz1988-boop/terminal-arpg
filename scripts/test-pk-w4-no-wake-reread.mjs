@@ -22,7 +22,7 @@ const frame = (n, cid = 7, epoch = 'e1', status = 'CONFIRMED') =>
   ({v: 1, t: 'command', cid, epoch, command: {commandId: ID(n), charId: cid, action: 'item_use', status}});
 
 function rig(t, settings = {}) {
-  const now = {t: 1_000_000}, loads = [], sql = [];
+  const now = {t: 1_000_000}, loads = [], sql = [], settled = [];
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, clock: () => now.t});
   transport.up();
   // loadState is offered as the old wiring did: a broker that still reads on a wake or a drain shows up in `loads`.
@@ -30,7 +30,8 @@ function rig(t, settings = {}) {
     minimumLoadIntervalMs: 0, wakeLoadIntervalMs: 0, congestedCloseMs: 30_000, log() {},
     loadState: async (viewer) => { loads.push(viewer.characterId); return {status: 200, body: {character: {charId: viewer.characterId}, hp: [1, 10]}}; }});
   broker.applySettings({delta: true, safetyNetMs: 5000, ...settings});
-  const push = createCommandResultPush({sql: async (s) => { sql.push(s); return ''; }, broker, clock: () => now.t, log() {}});
+  const push = createCommandResultPush({sql: async (s) => { sql.push(s); return ''; }, broker, clock: () => now.t, log() {},
+    onSettled: (row) => settled.push(`${row.charId}:${row.commandId}:${row.status}`)});
   const page = () => Object.assign(new EventEmitter(), {writes: [], ok: true, writableLength: 0, writeHead() {},
     write(x) { this.writes.push(String(x)); return this.ok; }, end() { this.writableEnded = true; this.emit('close'); }});
   const open = (cid = 7, extra = {}) => {
@@ -44,7 +45,7 @@ function rig(t, settings = {}) {
   const admit = (n, cid = 7) => { push.register(cid, ID(n), 'item_use'); broker.expectWake?.(cid, ID(n)); };
   const resultWake = async (cid = 7) => { broker.wake?.({characterId: cid}); await push.wake?.({characterId: cid}); await new Promise(setImmediate); };
   t.after(() => { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); });
-  return {now, loads, sql, transport, relay, broker, push, open, viewer, admit, resultWake};
+  return {now, loads, sql, settled, transport, relay, broker, push, open, viewer, admit, resultWake};
 }
 
 test('result_wake_and_drain_read_nothing_with_default_settings', async (t) => {
@@ -76,6 +77,9 @@ for (const source of [undefined, 'web', 'both', 'native', 'bogus']) {
     assert.deepEqual(parsed(response, 'command').map((c) => `${c.command.commandId}:${c.command.status}`), [`${ID(1)}:CONFIRMED`],
       'exactly one command frame, Native\'s');
     assert.deepEqual(h.sql, [], 'no Web read of the command table on the wake');
+    // The server's own bookkeeping (start_farm activation, in-flight list) ends on that frame too, once, in every mode.
+    h.transport.emit(frame(1));
+    assert.deepEqual(h.settled, [`7:${ID(1)}:CONFIRMED`], 'the Native terminal settles the caller exactly once');
   });
 }
 
