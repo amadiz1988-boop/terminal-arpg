@@ -39,6 +39,8 @@
  "nativeEvents": {
   "combat.eventType.ATTACK_ACT": {"flow":"F001","consumer":["ops/ro-stack/dashboard/combat-frame.mjs"]},
   "combat.eventType.COMBAT_HIT": {"flow":"F001","consumer":["ops/ro-stack/dashboard/combat-frame.mjs"]},
+  "combat.eventType.FIELD_STORAGE_DEPOSIT": {"flow":"F001","consumer":["ops/ro-stack/dashboard/combat-frame.mjs"]},
+  "combat.eventType.FIELD_SUPPLY_BUY": {"flow":"F001","consumer":["ops/ro-stack/dashboard/combat-frame.mjs"]},
   "combat.eventType.LOOT_ACQUIRED": {"flow":"F001","consumer":["ops/ro-stack/dashboard/combat-frame.mjs"]},
   "combat.eventType.MONSTER_KILL": {"flow":"F001","consumer":["ops/ro-stack/dashboard/combat-frame.mjs"]},
   "combat.eventType.MONSTER_ZENY": {"flow":"F001","consumer":["ops/ro-stack/dashboard/combat-frame.mjs"]},

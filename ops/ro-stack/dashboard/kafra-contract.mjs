@@ -40,7 +40,22 @@ export function kafraItemStorable(row, asset) {
   return !row?.itemIdentity?.equip;
 }
 
-export function kafraSnapshot({ accountId, charId, state, live, model, storageRow, service, now = Date.now() }) {
+// G8L-287 A: Native exports the extension storages 1..8 (rAthena premiumStorage, inter_server.yml Storages) to the same
+// live_storage table once saved and closed, in the main storage's snapshot format with storId = its number. Read only:
+// no Native command moves items out of them yet, so a row that fails the main storage's own checks is left out, never shown.
+export function kafraExtensionStorages(rows, accountId) {
+  const seen = new Set();
+  return (Array.isArray(rows) ? rows : []).filter(r => {
+    const v = r?.snapshot;
+    if (!int(r?.storId, 1) || r.storId > 8 || seen.has(r.storId) || v?.schemaVersion !== 1 || v.accountId !== accountId ||
+        v.storId !== r.storId || !int(v.capacity, 1) || !int(v.usedSlots) || !validRows(v.entries, 'storageIndex') ||
+        v.entries.length !== v.usedSlots) return false;
+    seen.add(r.storId); return true;
+  }).sort((a, b) => a.storId - b.storId)
+    .map(({ storId, snapshot: v }) => ({ storId, capacity: v.capacity, usedSlots: v.usedSlots, storage: v.entries }));
+}
+
+export function kafraSnapshot({ accountId, charId, state, live, model, storageRow, service, extensionRows, now = Date.now() }) {
   const unavailable = reason => ({ accountId, charId, available: false, consistent: false, reason });
   if (state?.accountId !== accountId || state?.charId !== charId || !state.agentEnabled ||
       state.controlOwner !== 'SERVER_AGENT' || state.ownershipState !== 'SERVER_AGENT')
@@ -60,11 +75,12 @@ export function kafraSnapshot({ accountId, charId, state, live, model, storageRo
     return unavailable('KAFRA_READBACK_STALE');
   const available = storageRow.available === true && !storageRow.activeCommandId && Boolean(service) &&
     state.agentMode === 'PERSISTENT_IDLE';
+  const extensions = kafraExtensionStorages(extensionRows, accountId);
   return { accountId, charId, storId: 0, revision, inventoryGeneration,
     storageGeneration: storageRow.generation, inventory: model.inventory,
     storage: value.entries, capacity: value.capacity, usedSlots: value.usedSlots,
     map: live.map, service, consistent: true, available,
-    reason: available ? null : 'KAFRA_SERVICE_UNAVAILABLE' };
+    reason: available ? null : 'KAFRA_SERVICE_UNAVAILABLE', ...(extensions.length ? { extensions } : {}) };
 }
 
 export function normalizeKafraPayload(body, accountId, charId) {

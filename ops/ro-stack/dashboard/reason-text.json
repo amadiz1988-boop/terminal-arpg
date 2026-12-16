@@ -32,7 +32,8 @@
   "kafra": ["kafra"],
   "worldTree": ["worldTree"],
   "mail": ["mail"],
-  "supplyWeight": ["supplyWeight"]
+  "supplyWeight": ["supplyWeight"],
+  "fieldStandby": ["fieldSupply","base","standby"]
  },
  "text": {
   "WATCH_LIMIT": "每類最多關注 10 筆，請先移除其他關注",
@@ -1004,6 +1005,9 @@
    "CONFIG_EXECUTOR_UNAVAILABLE": "伺服器尚未支援百分比補給，設定未啟用",
    "SUPPLY_WEIGHT_NATIVE_UNAVAILABLE": "遊戲伺服器尚未支援百分比補給，為避免改用瓶數採購已拒絕儲存",
    "SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE": "無法取得角色資料，舊的瓶數設定維持原狀"
+  },
+  "fieldSupply": {
+   "STORAGE_FULL": "9 個倉庫都滿了，請整理倉庫"
   }
  }
 }

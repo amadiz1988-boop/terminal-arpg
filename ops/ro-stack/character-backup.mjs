@@ -11,7 +11,11 @@ const PA = new Set(('persistent_agent_state persistent_agent_save_ledger persist
 const AUDIT = new Set(('persistent_agent_command persistent_agent_combat_event persistent_agent_rollout_event persistent_life_event persistent_life_session').split(' '));
 const ADMIN = new Set(['persistent_agent_rollout_allowlist', 'character_meta']);
 const restorable = rows => Object.fromEntries(Object.entries(rows).filter(([name]) => !AUDIT.has(name) && !ADMIN.has(name)));
-const ACCOUNT = new Set(('storage acc_reg_num acc_reg_str global_acc_reg_num global_acc_reg_str').split(' '));
+// G8L-287 A: rAthena premiumStorage 1..8 (inter_server.yml Storages, Native upgrade_20261216_pa_storage_ext.sql: LIKE storage)
+// are account storages exactly like storage; a catalog without them (tables not created yet) is unchanged.
+const STORAGE_EXT = Array.from({ length: 8 }, (_, i) => `storage_ext${i + 1}`);
+const ACCOUNT_STORAGE = ['storage', ...STORAGE_EXT];
+const ACCOUNT = new Set([...ACCOUNT_STORAGE, ...'acc_reg_num acc_reg_str global_acc_reg_num global_acc_reg_str'.split(' ')]);
 const INDIRECT = new Set(['pet', 'mail', 'mail_attachments', 'g8l_mail', 'g8l_mail_attachment', 'skill_homunculus', 'skillcooldown_homunculus', 'skillcooldown_mercenary']);
 // Explicit schema registration (rAthena main/upgrades + project reference/015 DDL).
 // Excluded: shared ownership, authentication, administration or append-only evidence; never restore.
@@ -36,7 +40,7 @@ const CHAR_COLUMNS = {
 const EXCLUDED_CHAR = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings merchant_configs char_configs character_meta_audit web_admin_quarantine_recovery_events web_voice_messages g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 const BOUNDARY = { auction: ['seller_id', 'buyer_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],
   g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'], g8l_boundary_intent: ['char_id'], mail: ['send_id'] };
-const VALUE_TABLES = new Set(('inventory cart_inventory storage vip_storage guild_storage mail_attachments auction g8l_auction_listing g8l_mail_attachment g8l_auction_item_hold').split(' '));
+const VALUE_TABLES = new Set([...('inventory cart_inventory storage vip_storage guild_storage mail_attachments auction g8l_auction_listing g8l_mail_attachment g8l_auction_item_hold').split(' '), ...STORAGE_EXT]);
 const RELATIONS = ['party_id', 'guild_id', 'clan_id', 'partner_id', 'father', 'mother', 'child'];
 const fail = code => { throw new Error(code); };
 const enc = value => Buffer.from(String(value)).toString('hex').toUpperCase();
@@ -57,7 +61,7 @@ export const selected = (row, conditions = []) => conditions.some(condition =>
 // Live holders of card0..3 in sql-files/main.sql (b2448676): inventory, cart_inventory, storage,
 // guild_storage, mail_attachments, auction. guild_storage_log has the columns but is append-only
 // evidence (EXCLUDED); it is not a current holder of the egg.
-const EGG_HOLDERS = ['inventory', 'cart_inventory', 'storage', 'guild_storage', 'mail_attachments', 'auction'];
+const EGG_HOLDERS = ['inventory', 'cart_inventory', 'storage', 'guild_storage', 'mail_attachments', 'auction', ...STORAGE_EXT];
 function eggPetId(row) {
   const lo = Number(text(row.card1)), hi = Number(text(row.card2));
   if (!Number.isSafeInteger(lo) || lo < 0 || lo > 0xffff || !Number.isSafeInteger(hi) || hi < 0 || hi > 0xffff) fail('PET_EGG_OWNER_MISMATCH');
@@ -190,7 +194,7 @@ export function scopes(catalog, data, charId, accountId, includeAccount = false)
   // Hatched pets stay on char_id. An incubating egg's pet row is char_id 0, so it is a separate OR
   // clause. An account storage egg has no character key, so it stays refused.
   const eggs = ['inventory', 'cart_inventory'].flatMap(owned).filter(r => r.card0 === enc(256));
-  if ((includeAccount ? data.storage ?? [] : []).some(r => r.card0 === enc(256))) fail('PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED');
+  if ((includeAccount ? ACCOUNT_STORAGE.flatMap(name => data[name] ?? []) : []).some(r => r.card0 === enc(256))) fail('PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED');
   const incubating = new Set(eggs.map(eggPetId));
   if (data.pet) {
     const eggOnly = [...incubating].filter(id => (data.pet ?? []).some(r => r.pet_id === id && r.account_id === enc(0) && r.char_id === enc(0) && r.incubate === enc(1)) &&
@@ -291,8 +295,9 @@ export async function runCharacterBackup(options) {
     const data = await db.readScope(catalog, charId, accountId, includeAccount);
     validateRows(catalog, data);
     const currentChar = identity(data, charId, accountId);
-    const storage = catalog.tables.some(t => t.name === 'storage')
-      ? await db.scan(catalog, { storage: [{ account_id: [enc(accountId)] }] }, true) : {};
+    const storagePlan = Object.fromEntries(ACCOUNT_STORAGE.filter(name => catalog.tables.some(t => t.name === name))
+      .map(name => [name, [{ account_id: [enc(accountId)] }]]));
+    const storage = Object.keys(storagePlan).length ? await db.scan(catalog, storagePlan, true) : {};
     const sharedPlan = {};
     if (catalog.tables.some(t => t.name === 'vip_storage')) sharedPlan.vip_storage = [{ account_id: [enc(accountId)] }];
     if (catalog.tables.some(t => t.name === 'guild_storage')) {

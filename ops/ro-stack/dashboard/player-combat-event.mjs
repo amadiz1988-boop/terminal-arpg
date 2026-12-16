@@ -1,6 +1,6 @@
 // Shared pure projection. Pushed frames may carry aid=0 and no test-account flag.
 const commandIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export const PLAYER_COMBAT_EVENT_TYPES = Object.freeze(['COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED','MONSTER_ZENY','ATTACK_ACT']);
+export const PLAYER_COMBAT_EVENT_TYPES = Object.freeze(['COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED','MONSTER_ZENY','ATTACK_ACT','FIELD_STORAGE_DEPOSIT','FIELD_SUPPLY_BUY']);
 const uint64Max = 18446744073709551615n;
 export function combatCursor(value) {
   // Accept legacy safe integers at the function boundary; never round a BIGINT.
@@ -9,7 +9,9 @@ export function combatCursor(value) {
 }
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
-const sources = {COMBAT_HIT:'rathena.status.damage',MONSTER_KILL:'rathena.mob.dead',LOOT_ACQUIRED:'rathena.inventory.pickup',MONSTER_ZENY:'rathena.mob.drop'};
+const sources = {COMBAT_HIT:'rathena.status.damage',MONSTER_KILL:'rathena.mob.dead',LOOT_ACQUIRED:'rathena.inventory.pickup',MONSTER_ZENY:'rathena.mob.drop',
+  // G8L-287 A: the field supply's two log lines (Native persistent_agent_types_combat_facts.hpp field_storage_deposit / field_supply_buy).
+  FIELD_STORAGE_DEPOSIT:'rathena.pa.field_supply',FIELD_SUPPLY_BUY:'rathena.pa.field_supply'};
 // ATTACK_ACT (odin-audio DESIGN 4.1) is the ZC_NOTIFY_ACT / ZC_NOTIFY_SKILL packet as Native sends it from
 // clif_damage / clif_skill_damage: ids, bl kinds, mob classes, speeds, damages, div, type, skill.
 const attackSources = {'rathena.clif.damage':false,'rathena.clif.skill_damage':true};
@@ -60,6 +62,13 @@ export function projectPlayerCombatEvent(event, lineForEvent, { pushed = false }
     if (!positive(facts.mobId) || !positive(facts.entityId) || !positive(facts.amount) ||
         facts.attribution!=='SINGLE_DROP_OWNER_DIRECT_CREDIT_V1' || facts.evidenceKind!=='MOB_DROP_ZENY_CREDITED') return null;
     keys=['mobId','entityId','amount','attribution','evidenceKind'];
+  } else if (event.eventType==='FIELD_STORAGE_DEPOSIT') {
+    // storId 0 is the main storage, 1..8 the extension storages (rAthena inter_server.yml Storages).
+    if (!positive(facts.amount) || !nonnegative(facts.storId) || facts.storId>8) return null;
+    keys=['amount','storId'];
+  } else if (event.eventType==='FIELD_SUPPLY_BUY') {
+    if (!positive(facts.itemId) || !positive(facts.amount)) return null;
+    keys=['itemId','amount'];
   } else if (event.eventType==='ATTACK_ACT') {
     cleanFacts=validAttackFacts(facts);
     if (!cleanFacts) return null;

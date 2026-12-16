@@ -804,6 +804,7 @@
     "scripts/test-g211-wake-bound.mjs",
     "scripts/test-g211-weapon-fill-coverage.mjs",
     "scripts/test-g285-combat-push.mjs",
+    "scripts/test-g287-a-web.mjs",
     "scripts/test-gacha-pulled-for-assets.mjs",
     "scripts/test-jd1-allocation-boundary.mjs",
     "scripts/test-jd1-stat-amount.mjs",

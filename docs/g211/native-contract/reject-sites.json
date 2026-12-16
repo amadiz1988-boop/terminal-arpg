@@ -282,7 +282,7 @@
    "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
   },
   {
-   "key": "src/map/persistent_agent_service.cpp::persistent_agent_service_tick::fail_service::runtime.service_walk_started ? \"SERVICE_NPC_DISAPPEARED\" : \"SERVICE_NPC_UNAVAILABLE\"",
+   "key": "src/map/persistent_agent_service.cpp::persistent_agent_service_tick::fail_service::runtime.service.service_walk_started ? \"SERVICE_NPC_DISAPPEARED\" : \"SERVICE_NPC_UNAVAILABLE\"",
    "rule": "R1:MOVE",
    "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
   },

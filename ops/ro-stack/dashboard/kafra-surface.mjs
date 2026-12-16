@@ -86,7 +86,9 @@ export function kafraSurface(controller,manifest){
   const foot=create('div','town-service-foot'),count=create('span'),refresh=create('button','','更新');refresh.type='button';foot.append(count,refresh);
   const notice=create('p','town-service-notice');notice.id='kafraStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const check=create('button','','檢查交易結果');check.type='button';check.hidden=true;check.className='kafra-check';
-  body.append(categoryTabs,list);frame.append(body,foot,notice,check);bagFrame.append(grid,bagFoot);scene.append(frame,bagFrame);
+  // G8L-287 A: per-storage usage of the main + extension storages; stays hidden while Native exports no extension storage.
+  const breakdown=create('p','kafra-storage-breakdown');breakdown.hidden=true;
+  body.append(categoryTabs,list);frame.append(body,breakdown,foot,notice,check);bagFrame.append(grid,bagFoot);scene.append(frame,bagFrame);
   const disposeResize=resizeKafraBag(scene,bagFrame);
   let selectedCategory='item',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
@@ -102,8 +104,16 @@ export function kafraSurface(controller,manifest){
     const dialog=scene.querySelector('.town-service-quantity-body');
     const details=create('small','kafra-item-details',itemLabel({...row,name:item.name}));dialog.append(details);
   };
+  // Extension storages 1..8 are shown read only: no Native command takes items out of them yet, so a row is no button,
+  // carries no operation and can never reach transfer() (the main storage's withdraw command).
+  const extensionRows=extensions=>extensions.flatMap(ext=>ext.storage.filter(row=>category(row)===selectedCategory).map(row=>{
+    const item=displayItem(row),line=create('div','town-service-storage-row is-readonly'),tag=create('small','kafra-ext-tag',`擴${ext.storId}`);
+    line.dataset.storId=String(ext.storId);line.title=`擴充倉 ${ext.storId}｜${itemLabel({...row,name:item.name})}`;tag.setAttribute('aria-label',`擴充倉 ${ext.storId}`);
+    line.append(itemIcon(item),create('span','town-service-storage-name',`${item.refine?`+${item.refine} `:''}${item.name}`),tag,create('b','',String(row.amount)));return line;
+  }));
   const paint=()=>{
     const snapshot=controller.snapshot,disabled=blocked(),reading=controller.state==='IDLE'&&controller.busy;
+    const extensions=(snapshot?.consistent&&snapshot.extensions)||[],storages=[snapshot,...extensions];
     const needsSnapshot=!snapshot?.consistent,needsCheck=needsSnapshot||Boolean(controller.staleSnapshot);
     for(const tab of categoryTabs.children)tab.setAttribute('aria-selected',String(tab.dataset.category===selectedCategory));
     const rows=(snapshot?.consistent?snapshot.storage:[])||[];
@@ -111,7 +121,7 @@ export function kafraSurface(controller,manifest){
       const item=displayItem(row),button=create('button','town-service-storage-row');button.type='button';button.disabled=disabled;button.dataset.index=String(row.storageIndex);button.dataset.operation='WITHDRAW';
       button.title=itemLabel({...row,name:item.name});button.setAttribute('aria-label',`領出 ${item.refine?`+${item.refine} `:''}${item.name}，倉庫格 ${row.storageIndex}`);
       button.append(itemIcon(item),create('span','town-service-storage-name',`${item.refine?`+${item.refine} `:''}${item.name}`),create('b','',String(row.amount)));button.addEventListener('click',()=>transfer(row,'WITHDRAW'));return button;
-    }));
+    }),...extensionRows(extensions));
     if(!list.children.length)list.append(create('span','town-service-empty',needsSnapshot?(reading?'讀取中':'尚無可顯示的倉庫資料，請核對'):'此分類沒有道具'));
     const inventory=(snapshot?.consistent?snapshot.inventory:[])||[];
     grid.replaceChildren(...inventory.map(row=>{
@@ -119,7 +129,9 @@ export function kafraSurface(controller,manifest){
       button.title=itemLabel({...row,name:item.name});button.setAttribute('aria-label',`存入 ${item.refine?`+${item.refine} `:''}${item.name}，背包格 ${row.inventoryIndex}`);
       button.append(itemIcon(item),create('b','',row.amount>1?String(row.amount):''));button.addEventListener('click',()=>transfer(row,'DEPOSIT'));return button;
     }));
-    count.textContent=needsSnapshot?(reading?'讀取中':'倉庫資料尚未核對'):`數量 ${snapshot.usedSlots} / ${snapshot.capacity}`;
+    count.textContent=needsSnapshot?(reading?'讀取中':'倉庫資料尚未核對'):`數量 ${storages.reduce((n,s)=>n+s.usedSlots,0)} / ${storages.reduce((n,s)=>n+s.capacity,0)}`;
+    breakdown.hidden=needsSnapshot||!extensions.length;
+    breakdown.textContent=breakdown.hidden?'':[`主倉 ${snapshot.usedSlots}/${snapshot.capacity}`,...extensions.map(e=>`擴充倉 ${e.storId} ${e.usedSlots}/${e.capacity}`)].join('・');
     bagFoot.textContent=needsSnapshot?(reading?'讀取中':'道具資料尚未核對'):`道具 ${inventory.length} 種 · 點選後輸入數量`;
     refresh.textContent=needsCheck?'核對':'更新';
     refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending;check.disabled=controller.busy;

@@ -1992,9 +1992,11 @@ async function readKafraSnapshot(account) {
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
-    const [state, liveRow, model, out] = await Promise.all([
+    const [state, liveRow, model, out, extOut] = await Promise.all([
       readAgentStateRow(charId), readPersistentAgentLiveStatusRow(charId), readServerAgentReadModel(charId, true),
       sql(`SELECT revision,storage_generation,available,COALESCE(active_command_id,''),ROUND(UNIX_TIMESTAMP(updated_at)*1000),HEX(snapshot_json) FROM persistent_agent_live_storage WHERE account_id=${accountId} AND stor_id=0 LIMIT 1;`),
+      // G8L-287 A: extension storages 1..8, shown read only; none until Native exports one.
+      sql(`SELECT stor_id,HEX(snapshot_json) FROM persistent_agent_live_storage WHERE account_id=${accountId} AND stor_id BETWEEN 1 AND 8 AND available=1 ORDER BY stor_id LIMIT 8;`),
     ]);
     if (!out) return unavailable('KAFRA_READBACK_STALE');
     const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
@@ -2003,8 +2005,13 @@ async function readKafraSnapshot(account) {
     const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
       service: kafraServiceProjection(live.map, storageSnapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null),
       storageRow: { revision: Number(revision), generation: Number(generation), available: available === '1',
-        activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot } });
-    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage])
+        activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot },
+      // A damaged extension row is dropped alone; it never makes the main storage unreadable.
+      extensionRows: String(extOut ?? '').split('\n').filter(Boolean).map(line => {
+        const [storId, extHex] = line.split('\t');
+        try { return { storId: Number(storId), snapshot: JSON.parse(decodeHexText(extHex)) }; } catch { return null; }
+      }) });
+    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
       row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
     if (snapshot.consistent) for (const row of snapshot.inventory)
       row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));

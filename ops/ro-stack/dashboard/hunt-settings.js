@@ -3,7 +3,7 @@
 import { AVOID_MOB_LIMIT, clone } from './config-schema.mjs';
 import { itemNameOf } from './item-name.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
-  changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
+  changedSettingCount, defaultHuntView, supplyCopy, viewFromConfig } from './hunt-settings-model.mjs';
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
@@ -225,7 +225,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const inventoryName = (id) => itemNameOf(ctx().inventory?.find((item) => Number(item.itemId) === Number(id)) ?? { itemId: id });
 
   function supplyPanel() {
-    const s = view.supply; const ammo = ammoForClass(ctx().classId);
+    const s = view.supply; const ammo = ammoForClass(ctx().classId); const copy = supplyCopy(ctx().fieldSupply);
     const buyRows = weightsEnabled() ? weightSection(weightState(), weightPotions(), { ico, esc })
       : [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({
         icon: itemIconPath(potion.id), title: potion.name,
@@ -240,13 +240,13 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       group('補給清單 · 瓶數'),
       buyRows,
       '<p class="hs-note">' + '依瓶數補給。' + '</p>',
-      safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
+      safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: copy.zenySub, cls: 'is-locked', ctl: copy.zenyCtl }) : '',
       group('固定持有 · 不需購買'),
       row({ icon: itemIconPath(601), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗', cls: 'is-locked', ctl: '持有 ✓' }),
       row({ icon: itemIconPath(602), title: '蝴蝶翅膀', sub: '伺服器配發・不消耗', cls: 'is-locked', ctl: '持有 ✓' }),
       ammo ? row({ icon: itemIconPath(ammo.itemId), title: ammo.name, sub: '不消耗・至少持有 1 個並裝備', cls: 'is-locked', ctl: '需裝備' }) : '',
       group('戰利品'),
-      row({ sym: '▣', title: '其他戰利品自動存倉', sub: '回世界樹時一併存入倉庫', ctl: sw('supply.storeLoot') }),
+      row({ sym: '▣', title: '其他戰利品自動存倉', sub: copy.storeLootSub, ctl: sw('supply.storeLoot') }),
       '<div class="hs-row is-stack"><span class="hs-ico is-sym">✓</span><div class="hs-txt"><b>不存倉（自動保留）</b><small>補給品與戰鬥用品</small></div><div></div><div class="hs-below"><div class="hs-chips">' + keepChips() + '</div></div></div>',
     ].join('');
     const adv = [
@@ -255,7 +255,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         '</small></div><div class="hs-ctl"><button type="button" class="hs-pill ' + B + '" data-sheet="keep">選擇</button></div>' + (extra ? '<div class="hs-below"><div class="hs-chips">' + extra + '</div></div>' : '') + '</div>',
       group('其他補給條件'),
       row({ sym: '▦', title: '背包物品格數達到', sub: '背包上限 100 格', ctl: sw('supply.slotOn'), below: s.slotOn ? slider('supply.slots', LIMITS.slots, ' 格') : '' }),
-      '<p class="hs-note">自動補給只存倉、不販售。要賣東西請自行到商店。</p>',
+      '<p class="hs-note">' + copy.note + '</p>',
     ].join('');
     return card('一般設定', '', general) + advanced('supply', '存倉・背包', adv);
   }
@@ -263,7 +263,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   function summary() {
     const c = view.combat; const s = view.supply;
     const parts = ['HP&lt;<b>' + c.potionHp + '%</b> 喝水'];
-    parts.push('藥水&lt;<b>' + s.potionBelow + '</b> 瓶回世界樹補給');
+    parts.push('藥水&lt;<b>' + s.potionBelow + '</b> ' + supplyCopy(ctx().fieldSupply).summaryTail);
     return parts.join('・');
   }
 
