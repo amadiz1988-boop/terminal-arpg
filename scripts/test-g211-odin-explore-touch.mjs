@@ -41,7 +41,7 @@ try {
   window.grids = [];
   Ground.render = function () {};
   GridSelector.render = (gl, modelView, projection, fog, x, y) => window.grids.push([x, y]);
-  window.frame = () => { window.grids.length = 0; Ground.render(null, Camera.modelView, Camera.projection, null, {}, null); return window.grids.slice(); };
+  window.frame = () => { window.grids.length = 0; Ground.render(null, Camera.modelView, Camera.projection, null, { use: false, exist: true, far: 30, near: 180, factor: 1, color: [1, 1, 1] }, { direction: [-0.5, -0.707, -0.5] }); return window.grids.slice(); };
   const stage = window.stage = createRblStage({ scope: { maps: ['prontera'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
   Object.assign(stage.canvas.style, { position: 'absolute', left: '${CX}px', top: '${CY}px', width: '${PW}px', height: '${PH}px', pointerEvents: 'none' });
   document.getElementById('win').append(stage.canvas);

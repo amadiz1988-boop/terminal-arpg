@@ -44,7 +44,7 @@ if (mutant) {
   });
   process.on('exit', () => { if (hits !== 1) { console.error(`MUTANT ANCHOR ${mutant}: ${hits} hits`); process.exitCode = 3; } });
 }
-const { createRblFeed, COORDS, ROUTES } = await import(`../${FEED}`);
+const { createRblFeed, ROUTES } = await import(`../${FEED}`);
 const { createEntityStore } = await import(`../${STORE}`);
 const { ITEM_SPRITE, messages, msgCsv, msgTxt } = await import(`../${ITEMS}`);
 const { dropRows } = await import(`../${UNIVERSE}`);
@@ -53,10 +53,10 @@ const { rblKey } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs
 const at = 1700000000000;
 const item = (extra = {}) => ({ e: 'item', at, id: 700, nid: 909, idf: 1, x: 31, y: 41, sx: 3, sy: 9, n: 2, src: 'fall', eff: 1, mode: 2, ...extra });
 const NAMES = ['ITEM_ENTRY', 'ITEM_FALL_ENTRY3', 'ITEM_DISAPPEAR'];
-function feedOf(shift = () => null) {
+function feedOf() {
   const got = [];
   const hooks = new Map(NAMES.map(name => [name, pkt => got.push([name, pkt])]));
-  return { got, feed: createRblFeed({ hooks, PACKET: { ZC: Object.fromEntries(NAMES.map(name => [name, name])) }, shift }) };
+  return { got, feed: createRblFeed({ hooks, PACKET: { ZC: Object.fromEntries(NAMES.map(name => [name, name])) } }) };
 }
 const legacy = { ITAID: 700, ITID: 909, IsIdentified: 1, xPos: 31, yPos: 41, subX: 3, subY: 9, count: 2 };
 
@@ -78,12 +78,9 @@ test('pickup, expiry and leaving sight are 0xa1 ITEM_DISAPPEAR of that item', ()
   assert.deepEqual(got, [['ITEM_DISAPPEAR', { ITAID: 700 }]]);
 });
 
-test('on a borrowed map the item cell is moved into Legacy\'s map like every other cell; removal has none', () => {
-  const { got, feed } = feedOf(() => ({ dx: 100, dy: 50 }));
-  feed.feed(item());
-  assert.deepEqual([got[0][1].xPos, got[0][1].yPos, got[0][1].subX, got[0][1].subY], [131, 91, 3, 9]);
-  assert.deepEqual(COORDS.itemdel, []);
-  for (const key of ['item', 'itemdel']) assert.ok(Object.hasOwn(ROUTES, key) && Object.hasOwn(COORDS, key), `ROUTES and COORDS rows for ${key}`);
+// 3dd3945d1（#790 世界樹搬到斯普蘭蒂）拿掉 mapShift 與 COORDS：別名地圖用 Native 原座標，借圖平移整條退役（同 PR 刪了 hub-jawaii 測試）；這裡只留仍有效的路由列。
+test('item and itemdel have their ROUTES rows', () => {
+  for (const key of ['item', 'itemdel']) assert.ok(Object.hasOwn(ROUTES, key), `ROUTES row for ${key}`);
 });
 
 test('the store validates items (every packet field an integer, src fall | sight, optional integer effect) and keeps none: they are Legacy\'s', () => {

@@ -305,7 +305,10 @@ test('S17 shipped page: an open eye takes the hit target cell from the real sigh
     assert.equal(await s.evaluate(() => globalThis.__s17Faults.length), 0, 'a missing sight link is not a fault');
     await s.evaluate(() => { globalThis.roOdinSight = globalThis.__s17Sight; });
 
-    await s.click(); await s.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
+    // 三段（12/01）：半開 → 全開 → 關。beee85a61（#762）起過場中或 0.4 s 內連按不換段：等全開過場走完（按鈕下一按＝關、不再鎖）再按
+    await s.click();
+    await s.until('eye full, button free', () => s.evaluate(() => { const b = document.getElementById('odinEyeToggle'); return b.title === '關閉奧丁之眼' && !b.disabled; }));
+    await s.click();
     await s.until('eye closed', () => s.evaluate(() => odinDamageView.isOpen() === false));
     near(await hit(), master, 'closed eye');
     assert.deepEqual(s.errors, []);

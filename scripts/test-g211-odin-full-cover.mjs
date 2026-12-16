@@ -146,7 +146,8 @@ async function scenario(browser, server, viewport, css, shots) {
     for (let t = 0; t < 8000; t += 250) { await step(250); await legacy(); }
     const full = await look(page, `${name}-full`, shots);
     if (shots) await page.screenshot({ path: join(shots, `${name}-full-page.png`) });
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // 使用者捲到底
+    // 使用者捲到底。7d3801c2f（#787 R-版面2，使用者 12/06）：手機狩獵頁由 #hunt 自己捲；捲動者的找法同 chat-dock-browser-checks.mjs
+    await page.evaluate(() => { const p = document.querySelector('#game > .panel.active'); (p && ['auto', 'scroll'].includes(getComputedStyle(p).overflowY) ? p : document.scrollingElement).scrollTop = 1e9; });
     const statsScrolled = await look(page, `${name}-full-stats`, shots);
     if (shots) await page.screenshot({ path: join(shots, `${name}-full-stats-page.png`) });
     return { name, errors, half, full, statsScrolled };

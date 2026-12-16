@@ -126,6 +126,9 @@ async function scenario(browser, server, viewport, css, shots) {
     for (let t = 0; t < 5000; t += 250) { await step(250); await legacy(); } // 開眼過場照播（崩解＋光束淡入）
     const before = await page.evaluate(() => window.eye.state());
     const open = await look(page, `${name}-open-end`, shots);
+    // 44ffeb2a8（#695）按鈕三段：半開 → 全開 → 關；beee85a61（#762）過場中或 0.4 s 內連按不換段。所以先全開、等全開過場走完（同 full-cover 8 s），再按一次才關
+    await page.click('#odinEyeToggle');
+    for (let t = 0; t < 8000; t += 250) { await step(250); await legacy(); }
     await page.click('#odinEyeToggle');
     const closing = [];
     for (let t = 0; t < 900; t += 300) { await step(300); closing.push((await page.evaluate(() => window.eye.state())).phase); }

@@ -40,6 +40,7 @@ try {
   const { default: Camera } = await import(V + 'Renderer/Camera.js');
   const { default: SpriteRenderer } = await import(V + 'Renderer/SpriteRenderer.js');
   const { default: Damage } = await import(V + 'Renderer/Effects/Damage.js');
+  const { default: Events } = await import(V + 'Core/Events.js');
   const { default: SPR } = await import(V + 'Loaders/Sprite.js');
   // Damage.init builds its skin in one go from the three sprites (Damage.js:158-247): frames read = 10 numbers (no K/M suffix: Damage.js:121) + 6 msg + 6 bluemsg.
   let skinFrames = 0;
@@ -62,9 +63,11 @@ try {
   SpriteRenderer.init(gl);
   Damage.init(gl); // MapRenderer.js:624, the load step the held-back map would have run
   const fog = { use: false, near: 0, far: 1, color: [0, 0, 0] };
-  // One frame of MapRenderer.onRender (MapRenderer.js:380-406): camera, entities, damages.
+  // One frame of Renderer.render (Renderer.js:394-404: tick, then Events.process) and MapRenderer.onRender (MapRenderer.js:380-406): camera,
+  // entities, damages. Legacy's own loop also runs once the stage has a map (e5ec99445 #761: Renderer.render(minimapFrame)); both keep Events' clock.
   const frame = () => {
     Renderer.tick = Date.now();
+    Events.process(Renderer.tick);
     Camera.update(Renderer.tick);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -83,6 +86,7 @@ try {
     return { label, canvas: rect(canvas), cast: rect(cast), dialog: rect(dialog), scroll: [scrollX, scrollY], inner: [innerWidth, innerHeight] };
   };
   // Fire Bolt (SKID 19) with a 3 s cast, as the sight lane sends it (odin-rbl-feed cast -> USESKILL_ACK3).
+  await frames(() => true); // the loop is already running when the packet comes (Events' clock is now, as in the game)
   feed.feed({ e: 'cast', at: 1, s: 10, t: 10, x: 170, y: 370, sk: 19, ms: 3000, el: 3 });
   await frames(() => document.querySelector('.entity-cast')?.isConnected && document.querySelector('.entity-dialog')?.isConnected);
   out.looks = [look('placed')];
@@ -159,7 +163,7 @@ function checkMiss(out) {
 
 // Each mutant removes one fix; its scenario check must fail.
 const MUTANTS = {
-  windowSized: ['    drawing = true;\n', '', checkOverlays],
+  windowSized: ['    drawing = true; drawn++;\n', '    drawn++;\n', checkOverlays], // 800333a11 (#712) put drawn++ on that line; the mutant still only drops drawing = true
   bodyLayer: ['    placeOverlay(Renderer.canvas);\n', '', checkOverlays],
 };
 
