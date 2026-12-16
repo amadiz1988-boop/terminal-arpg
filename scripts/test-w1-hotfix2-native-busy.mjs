@@ -30,7 +30,7 @@ const unhandled = [];
 process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.stack ?? reason)); });
 
 const stack = resolve(process.env.W1_HF2_STACK ?? join(import.meta.dirname, '../ops/ro-stack'));
-const source = readFileSync(join(stack, 'dashboard.mjs'), 'utf8').replaceAll('\r\n', '\n');
+const source = (readFileSync(join(stack, 'dashboard.mjs'), 'utf8') + '\n' + readFileSync(join(stack, 'player-settings.mjs'), 'utf8')).replaceAll('\r\n', '\n');
 const { createControllerStatus, resolveFarmTarget } = await import(pathToFileURL(join(stack, 'persistent-agent/web-canary.mjs')).href);
 function between(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);

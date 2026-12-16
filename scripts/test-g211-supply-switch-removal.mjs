@@ -22,7 +22,7 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 const migration = () => import('../ops/ro-stack/dashboard/supply-switch-migration.mjs');
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const dashboardSource = read('../ops/ro-stack/dashboard.mjs');
+const dashboardSource = read('../ops/ro-stack/dashboard.mjs') + '\n' + read('../ops/ro-stack/player-settings.mjs');
 const appSource = read('../ops/ro-stack/dashboard/app.js');
 const indexHtml = read('../ops/ro-stack/dashboard/index.html');
 const sha = (buffer) => createHash('sha256').update(buffer).digest('hex');

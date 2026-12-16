@@ -6,7 +6,7 @@ const plugin = await readFile(
   'ops/ro-stack/openkore-plugins/status-export/status-export.pl',
   'utf8',
 );
-const dashboard = await readFile('ops/ro-stack/dashboard.mjs', 'utf8');
+const dashboard = await readFile('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + await readFile('ops/ro-stack/player-settings.mjs', 'utf8');
 const dashboardHtml = await readFile(
   'ops/ro-stack/dashboard/index.html',
   'utf8',
