@@ -380,7 +380,7 @@ test('visibility switches and duplicate degraded create no healthy failure deadl
   await b.advance(1); assert.deepEqual(b.redirects, []);
   assert.equal(resumed.readyState, 1);
 });
-test('waiting 20s -> background -> Native full at 25s applies on the same SSE, then background policy resumes without login', async () => {
+test('waiting 20s -> background -> Native full at 25s applies on the same SSE, then the same SSE stays open (PK-W3) without login', async () => {
   const h = await rig(); try {
     await h.b.advance(1500, h.broker);
     h.b.source.emit('heartbeat', {timestamp: h.b.now()}); // existing transport healthy-wait signal
@@ -393,25 +393,26 @@ test('waiting 20s -> background -> Native full at 25s applies on the same SSE, t
     assert.equal(h.b.c.inspect().state.derived.hp, 4);
     assert.equal(h.b.c.inspect().waiting, false);
     assert.equal(h.b.sources.length, 1, 'wait uses the original SSE');
-    assert.equal(h.b.source.readyState, 2, 'full ends wait and restores background close policy');
-    assert.equal(h.transport.subs.has(7), false);
+    assert.equal(h.b.source.readyState, 1, 'PK-W3: full ends wait; the hidden page keeps the same SSE (no background close)');
+    assert.equal(h.transport.subs.has(7), true);
     await h.b.advance(60_000, h.broker);
     assert.deepEqual(h.b.redirects, []);
     h.b.c.visibility(false);
-    assert.equal(h.b.sources.length, 2, 'foreground can open normally after waiting ends');
+    assert.equal(h.b.sources.length, 1, 'PK-W3: foreground resumes on the same SSE, no reopen');
+    assert.equal(h.b.source.readyState, 1);
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });
-test('waiting tab/interest switches retain the SSE without a failure deadline, then apply the latest interest after full', async () => {
+test('waiting tab/interest switches retain the SSE without a failure deadline, and keep it after full (PK-W3)', async () => {
   const b = browser(); b.source.emit('heartbeat', { timestamp: 1 });
   await b.advance(20_000); b.c.interest('inventory'); b.c.interest('none');
   assert.equal(b.source.readyState, 1); assert.equal(b.sources.length, 1);
   await b.advance(5000); b.source.emit('full', full(1, { hp: [4, 10] }));
   assert.equal(b.c.inspect().state.derived.hp, 4);
   assert.equal(b.c.inspect().waiting, false);
-  assert.equal(b.source.readyState, 2, 'NO_WEB policy restored after full');
+  assert.equal(b.source.readyState, 1, 'PK-W3: full ends wait; an interest change never closes the SSE');
   await b.advance(60_000); assert.deepEqual(b.redirects, []);
-  b.c.interest('inventory'); assert.equal(b.sources.length, 2);
+  b.c.interest('inventory'); assert.equal(b.sources.length, 1, 'PK-W3: interest switch stays on the same SSE');
 });
 test('quest without a revision: degraded then Native full at 25s restores SSE/watchdog with zero state requests', async () => {
   const b = browser('quest');

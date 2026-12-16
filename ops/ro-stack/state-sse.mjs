@@ -11,7 +11,7 @@ import { encodeSseEvent } from './combat-sse.mjs';
 import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import { createLiveProjection } from './pa-live-projection.mjs';
 import {
-  stateHash, heartbeatFrame, validToken, freshestPosition, coldBody, parseEventId,
+  stateHash, heartbeatFrame, validToken, freshestPosition, coldBody, parseEventId, showViewer, holdsFrame,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, createItemFacts,
@@ -301,36 +301,9 @@ export class StateSseBroker {
     this.write(viewer, frame);
   }
 
-  // PK-W3 (F013/F015): a hidden page keeps its stream (POST /api/web-presence says hidden / shown). While hidden its Native deltas
-  // and the visual-only combat / sight frames are held, not written; command results, social, mail, service, gone, reject, resync and
-  // fulls still go out, and heartbeats come once a minute (start()). Shown again it gets one catch-up on this same stream: the held
-  // deltas from the relay ring when they are no bigger than its last full, otherwise Native's full. Never more than a reopen sent.
-  setHidden(viewer, hidden) {
-    if (viewer.closed || viewer.hidden === hidden) return;
-    viewer.hidden = hidden;
-    if (hidden) return;
-    const held = viewer.held, position = this.relay.position(viewer.characterId);
-    viewer.held = null;
-    if (held) {
-      const events = this.relay.replay(viewer.characterId, held.epoch, held.seq); // null: another epoch or out of the ring
-      const frames = events?.map((event) => this.deltaFrame(event, viewer));
-      if (!frames || frames.reduce((n, frame) => n + Buffer.byteLength(frame), 0) > viewer.fullBytes) {
-        this.requireFull(viewer, 'resume');
-        this.relay.requestSnapshot(viewer.characterId, { connect: true });
-        return;
-      }
-      for (const frame of frames) this.write(viewer, frame);
-      this.metrics.replayed += frames.length;
-    }
-    // Shown: the page's watchdog counts from now, so it hears from this stream at once.
-    if (this.relay.healthy === true && viewer.stalledAt === null && !viewer.wantFull) this.write(viewer, heartbeatFrame(this.clock(), position, this.settings.odinEyeMaintenance));
-  }
-  // A hidden viewer that holds a baseline skips this frame (setHidden catches it up); the first held delta marks where.
-  holds(viewer, event) {
-    if (!viewer.hidden || viewer.wantFull || viewer.gone || !['delta', 'combat', 'sight'].includes(event.type)) return false;
-    if (event.type === 'delta' && !viewer.held) viewer.held = { epoch: event.epoch, seq: event.seq - 1 };
-    return true;
-  }
+  // PK-W3 (F013/F015): a hidden page keeps its stream; see showViewer / holdsFrame in state-sse-helpers.mjs.
+  setHidden(viewer, hidden) { showViewer(this, viewer, hidden); }
+  holds(viewer, event) { return holdsFrame(viewer, event); }
 
   // Cheap when `trace` is off: one property test.
   sample(hop, ms) {

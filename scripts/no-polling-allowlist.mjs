@@ -89,5 +89,5 @@ export const NATIVE_POLL_ALLOWLIST = Object.freeze([
 ]);
 // TT A4 on legacy command rows (scripts/lib/g211-tt/runner.mjs runRow): key "<A4 code>:<row id>", the failures there on 12/16.
 export const A4_LEGACY_ALLOWLIST = Object.freeze([
-  {"key":"A4_RESULT:farm.start","cls":"②","reason":"開始掛機：頁面沒採用推送的指令結果（StateDelta.commands.latest 與推送狀態不符），結果後 0 次讀取；原因未查（INFERENCE：hunt 由 settleAutomationCommand 另行結算）","pkg":"W-HUNT","until":"2027-01-15"},
+  {"key":"A4_RESULT:farm.start","cls":"②","reason":"開始掛機：頁面沒採用推送的指令結果（StateDelta.commands.latest 與推送狀態不符），結果後 0 次讀取；原因未查（INFERENCE：hunt 由 settleAutomationCommand 另行結算）","pkg":"PK-W4","until":"2027-01-15"},
 ]);

@@ -171,7 +171,7 @@ test('the failed immediate try never extends the 30 s deadline, even when it fai
   time.tick(1); assert.deepEqual(pages, ['login'], 'login page 30 s after the FIRST drop, not 30 s after the failed try');
 });
 
-test('service pages: back from hidden, a failed reconnect is followed by the counted 1 s backoff (no second immediate try)', () => {
+test('service pages: back from hidden on the same stream (PK-W3); a real drop reconnects once at once, a failed reconnect is followed by the counted 1 s backoff (no second immediate try)', () => {
   const time = clock(), streams = [], shown = [], handlers = {};
   const documentImpl = {hidden: false, addEventListener(type, fn) {handlers[type] = fn;}, removeEventListener() {}};
   const windowImpl = {addEventListener() {}, removeEventListener() {}};
@@ -185,12 +185,14 @@ test('service pages: back from hidden, a failed reconnect is followed by the cou
     documentImpl.hidden = true; handlers.visibilitychange();
     time.tick(60_000);
     documentImpl.hidden = false; handlers.visibilitychange();
-    const opened = streams.length;
-    streams.at(-1).onerror(); // the foreground try failed
+    assert.equal(streams.length, 1, 'PK-W3: hidden and shown keep the one stream (no foreground try)');
+    streams.at(-1).onerror(); // a real drop after being shown: the first reconnect is immediate
+    time.tick(100); const opened = streams.length; assert.equal(opened, 2, 'the first reconnect (0-100 ms jitter)');
+    streams.at(-1).onerror(); // that try failed
     time.tick(999); assert.equal(streams.length, opened, 'no second immediate try');
     time.tick(501); assert.equal(streams.length, opened + 1, 'the 1 s backoff try');
     streams.at(-1).onerror();
-    assert.deepEqual(shown, [1, 0, 1, 2, 3], 'locked at load, unlocked, locked on hide, then every failed try counted');
+    assert.deepEqual(shown, [1, 0, 1, 2], 'locked at load, unlocked, never locked by hide/show (PK-W3), then every real drop counted');
   } finally {control.stop();}
 });
 
