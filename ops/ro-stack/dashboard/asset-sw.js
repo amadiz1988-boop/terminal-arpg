@@ -8,7 +8,9 @@
 // 停用開關：把這支換成只 unregister 的版本（瀏覽器每次開頁都會不經 HTTP 快取檢查這支有沒有更新）。
 const CACHE = 'g8-assets-1', META = 'g8-asset-versions-1';
 const ROOT = '/ro/asset-versions.json';
-const SCOPE = /^\/(?:ro\/client|assets)\//;
+// 紙娃娃（appearance/）不經這裡：載入器要核對 br 與 Content-Length（appearance-loader.mjs），存進本機的那份沒有這兩個檔頭，第二次開頁就整組失敗；
+// 它的檔名都帶雜湊、伺服器回一年 immutable，瀏覽器自己的 HTTP 快取就夠。
+const SCOPE = /^\/(?:ro\/client\/(?!appearance\/)|assets\/)/;
 const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$/;
 const RBL = '/ro/client/rbl/';
 const AUDIO = /\.(?:mp3|m4a|ogg)$/i;
