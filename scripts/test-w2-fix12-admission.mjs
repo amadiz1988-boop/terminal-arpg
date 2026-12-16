@@ -18,7 +18,7 @@ import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
 import { entryFactoryFor } from './g211-tt/entries.mjs';
 import { createMemoryDb } from './lib/g211-tt/memory-db.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const source = (readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/social-chat.mjs', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
