@@ -3198,6 +3198,65 @@ body.world-map-open {
 .combat-visual-settings .visual-select {
   grid-template-columns: 90px minmax(100px, 1fr);
 }
+/* 畫面增強／擋風玻璃（12/16）：建角頁的分段選擇（character-create-glass.css .ro-create-segment）同一種做法，配設定頁的顏色 */
+.combat-visual-settings .gfx-segment {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 90px repeat(3, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.combat-visual-settings .gfx-segment legend {
+  float: left;
+  padding: 0;
+  font-weight: bold;
+}
+.combat-visual-settings .gfx-segment label {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.combat-visual-settings .gfx-segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.combat-visual-settings .gfx-segment span {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  border: 1px solid #7c8994;
+  background: #fff;
+  color: #263746;
+  font-weight: bold;
+}
+.combat-visual-settings .gfx-segment input:checked + span {
+  border-color: #3f69a8;
+  background: linear-gradient(#6f9ad6, #3f69a8);
+  color: #fff;
+}
+.combat-visual-settings .gfx-segment input:focus-visible + span {
+  outline: 2px solid #3f69a8;
+  outline-offset: 1px;
+}
+.combat-visual-settings .gfx-segment:disabled span {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.combat-visual-settings .gfx-status {
+  display: block; /* 設定選單在 .brand 裡（.brand small 會藏起來） */
+  grid-column: 1 / -1;
+  margin: -2px 0 0 94px;
+  color: #52606d;
+  font-size: 12px;
+}
 .pet-settings .pet-size-setting {
   grid-column: 1 / -1;
 }

@@ -82,6 +82,7 @@ export const NATIVE_POLL_ALLOWLIST = Object.freeze([
   {"key":"native-timer::src/map/persistent_agent_sched.cpp::persistent_agent_pickup_pass","cls":"②","reason":"N-15 撿取有進展再全域重讀","pkg":"PK-N1","until":"2027-01-15"},
   {"key":"native-timer::src/map/persistent_agent_sched.cpp::row.tick","cls":"④","reason":"N-20～N-23 代管 AI 子系統 tick；其中 service tick 內的 N-07～N-10 由 PK-N2 刪（本鍵分不出，見 AUDIT 守門限制）","n":2},
   {"key":"native-timer::src/map/persistent_agent_service_auction.cpp::persistent_agent_auction_expiry","cls":"①","reason":"N-11 同上（自我重排）","pkg":"PK-N3","until":"2027-01-15"},
+  {"key":"native-timer::src/map/persistent_agent_service_auction.cpp::persistent_agent_auction_row_expiry","cls":"③","reason":"N-11 修後：每筆拍賣一個到期 timer（原廠同法），只在那筆到期時觸發一次","ahead":true},
   {"key":"native-timer::src/map/persistent_agent_travel.cpp::explore_timer","cls":"④","reason":"N-24 探索每步 100ms，無 SQL","n":2},
 ]);
 // TT A4 on legacy command rows (scripts/lib/g211-tt/runner.mjs runRow): key "<A4 code>:<row id>", the failures there on 12/16.

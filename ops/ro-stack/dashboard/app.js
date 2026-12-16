@@ -332,8 +332,14 @@ const jobNames = {
     damageFloatPositionX: 72,
     damageFloatPositionY: 72,
     damageFloatArc: 100,
-    gfxEnhance: true, // 畫面增強 (odin-gfx.mjs), on by default (g211-gfx-style R4)
+    gfxEnhance: 'std', // 畫面增強 (odin-gfx.mjs) 關／省電／標準, 標準 by default (使用者 12/16; was a boolean: gfxSetting)
+    glassStrength: 'std', // 擋風玻璃 (odin-glass.mjs) 關／淡／標準 (使用者 12/16)
   };
+// 12/16: the stored value as the settings page shows it, the rule of odin-dof gfxMode (old true / unset = 標準, false = 關); the glass's of odin-glass glassStrength.
+const gfxSetting = v => (v === false || v === 'off' ? 'off' : v === 'save' ? 'save' : 'std');
+const glassSetting = v => (v === 'off' || v === 'light' ? v : 'std');
+const GFX_LABEL = Object.freeze({ off: '關', save: '省電', std: '標準' });
+let gfxStepped = false, gfxShown = null; // 標準 stepped down since the setting last changed (the stage's onGfxLevel; any change starts 標準 from level 1 again, odin-gfx)
 const damageFloatFontFamilies = Object.freeze({
   classic: 'Tahoma, Arial, sans-serif',
   traditional: '"Microsoft JhengHei", "Noto Sans TC", sans-serif',
@@ -3371,6 +3377,16 @@ const statCost = (value) =>
     ? 2 + Math.floor((value - 1) / 10)
     : 16 + 4 * Math.floor((value - 100) / 5);
 
+// 畫面增強／擋風玻璃 (12/16): the choices, the glass greyed out while 畫面增強 is 關, and one line of where 標準 is now (the stage's level, read here:
+// the settings page opening and the stage stepping down, no timer).
+function syncGfxControls() {
+  const mode = gfxSetting(audioPrefs.gfxEnhance), glass = glassSetting(audioPrefs.glassStrength);
+  if (mode !== gfxShown) { if (gfxShown !== null) gfxStepped = false; gfxShown = mode; }
+  document.querySelectorAll('input[name="gfxEnhance"]').forEach((input) => { input.checked = input.value === mode; });
+  document.querySelectorAll('input[name="glassStrength"]').forEach((input) => { input.checked = input.value === glass; });
+  if ($('#glassStrengthMode')) $('#glassStrengthMode').disabled = mode === 'off';
+  if ($('#gfxEnhanceStatus')) $('#gfxEnhanceStatus').textContent = gfxStepped ? '手機較吃力，已自動切到省電' : `目前：${GFX_LABEL[mode]}`;
+}
 function syncAudioControls() {
   window.dispatchEvent(new CustomEvent('ro-audio-change'));
   for (const id of ['authMusicVolume', 'musicVolume'])
@@ -3383,7 +3399,7 @@ function syncAudioControls() {
   $('#musicToggle').checked = audioPrefs.musicEnabled;
   $('#soundToggle').checked = audioPrefs.soundEnabled;
   $('#damageFloatToggle').checked = audioPrefs.damageFloatsEnabled;
-  if ($('#gfxEnhanceToggle')) $('#gfxEnhanceToggle').checked = audioPrefs.gfxEnhance !== false;
+  syncGfxControls();
   $('#damageFloatScale').value = audioPrefs.damageFloatScale;
   $('#damageFloatOpacity').value = audioPrefs.damageFloatOpacity;
   $('#damageFloatWeight').value = String(audioPrefs.damageFloatWeight);
@@ -3969,6 +3985,8 @@ async function loadAccountAudio() {
       ...(typeof localPrefs.muted === 'boolean'
         ? { muted: localPrefs.muted }
         : {}),
+      ...(localPrefs.gfxEnhance !== undefined ? { gfxEnhance: localPrefs.gfxEnhance } : {}), // 12/16: this device's choice, kept as muted is (the account row has no such column)
+      ...(localPrefs.glassStrength !== undefined ? { glassStrength: localPrefs.glassStrength } : {}),
     };
     window.PetCompanionSettings?.hydrateFromApi(data.preferences);
     localStorage.setItem('ro-audio', JSON.stringify(audioPrefs));
@@ -5113,7 +5131,7 @@ function loadOdinRblStage() {
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
-      enhance: () => audioPrefs.gfxEnhance !== false, // 畫面增強: the stage reads it each frame (odin-gfx.mjs)
+      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, onGfxLevel: () => { gfxStepped = true; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
     .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
@@ -9374,8 +9392,10 @@ $('#soundToggle').onchange = (event) =>
   setAudio({ soundEnabled: event.target.checked });
 $('#damageFloatToggle').onchange = (event) =>
   setAudio({ damageFloatsEnabled: event.target.checked });
-$('#gfxEnhanceToggle').onchange = (event) =>
-  setAudio({ gfxEnhance: event.target.checked });
+$('#gfxEnhanceMode').onchange = (event) => setAudio({ gfxEnhance: event.target.value });
+$('#glassStrengthMode').onchange = (event) => setAudio({ glassStrength: event.target.value });
+// The settings opened / closed, 戰鬥顯示 shown: the line read again; their long frames are not counted as the phone being slow (odin-gfx hold, R1b).
+for (const node of [$('#topBarMore'), document.querySelector('[data-subtab="combat-display"]')]) node?.addEventListener('click', () => { window.dispatchEvent(new CustomEvent('odin-gfx-hold')); syncGfxControls(); });
 $('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted });
 document.addEventListener('pointerdown', () => unlockAudio(true));
 document.addEventListener('keydown', () => unlockAudio(true));

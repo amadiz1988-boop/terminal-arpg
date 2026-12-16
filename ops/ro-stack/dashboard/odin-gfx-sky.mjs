@@ -146,9 +146,9 @@ function pick(weights, r, exclude) {
 export function weatherOfSegment(map, k) {
   const climate = climateOf(map), w = WEATHER_WEIGHTS[climate];
   if (Object.keys(w).length < 3) return Object.keys(w)[0];
-  const even = j => pick(w, unit('w', map, j), new Set());
+  const even = j => pick(w, unit('w', climate, j), new Set()); // 12/16：種子＝氣候（同氣候的圖同一刻同天氣，使用者核准）
   if (k % 2 === 0) return even(k);
-  return pick(w, unit('w', map, k), new Set([even(k - 1), even(k + 1)]));
+  return pick(w, unit('w', climate, k), new Set([even(k - 1), even(k + 1)]));
 }
 // R4：地面濕的程度依雨量（毛毛雨約六成濕；中雨以上全濕）。
 export const wetOf = rain => clamp01(rain / 0.6);
@@ -163,10 +163,10 @@ export function pool(rain, elapsedMs) {
 // R4 陣雨：同一場雨內雨量每 30～90 秒換一個目標（該級 ±25%），畫雨的地方用 rampRain 慢慢走過去（不跳）。和天氣同一套種子（地圖＋伺服器時刻），所有玩家同一陣。
 export const SWELL = Object.freeze({ every: 60e3, jitter: 15e3, range: 0.25 });
 export function rainSwell(map, ms) {
-  const edge = j => SEGMENT.anchor + j * SWELL.every + (unit('sb', map, j) * 2 - 1) * SWELL.jitter;
+  const c = climateOf(map), edge = j => SEGMENT.anchor + j * SWELL.every + (unit('sb', c, j) * 2 - 1) * SWELL.jitter;
   let j = Math.floor((ms - SEGMENT.anchor) / SWELL.every);
   if (ms < edge(j)) j--; else if (ms >= edge(j + 1)) j++;
-  return 1 + SWELL.range * (unit('sw', map, j) * 2 - 1);
+  return 1 + SWELL.range * (unit('sw', c, j) * 2 - 1);
 }
 // 這一刻的天氣（含切換時 4 分鐘平滑過渡、雨停後 15 分鐘慢慢乾）與風。
 export function weatherAt(map, ms) {
@@ -175,12 +175,12 @@ export function weatherAt(map, ms) {
   const out = { kind, prevKind, blend: s, segment: k, startsAt: start, endsAt: boundary(k + 1) };
   for (const key of Object.keys(b)) out[key] = mix(a[key], b[key], s);
   const rainNow = b.rain > 0 ? clamp01((ms - start) / (5 * 60e3)) * wetOf(b.rain) : 0, rainBefore = a.rain > 0 ? clamp01(1 - (ms - start) / SEGMENT.dryMs) * wetOf(a.rain) : 0;
-  const indoor = climateOf(map) === 'indoor';
+  const climate = climateOf(map), indoor = climate === 'indoor';
   out.wet = indoor ? 0 : Math.max(rainNow, rainBefore);
   // R4 水窪水位：這段在下雨就從 0 慢慢漲（雨越大越快）；上一段下雨、這段停了，就從上一段結束時的水位在 dryMs 內慢慢退
   out.puddle = indoor ? 0 : Math.max(pool(b.rain, ms - start), pool(a.rain, start - boundary(k - 1)) * (1 - smooth01((ms - start) / PUDDLE.dryMs)));
   // 風向：每段一個方向（相鄰段平滑轉過去），雲影和落葉都往這邊走
-  const ang = j => unit('d', map, j) * Math.PI * 2, a0 = ang(k - 1), a1 = ang(k), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), dir = a0 + da * s;
+  const ang = j => unit('d', climate, j) * Math.PI * 2, a0 = ang(k - 1), a1 = ang(k), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), dir = a0 + da * s;
   out.windDir = [Math.cos(dir), Math.sin(dir)];
   return out;
 }
