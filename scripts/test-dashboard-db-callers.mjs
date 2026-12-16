@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { formatMysqlResult } from '../ops/ro-stack/dashboard-db.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const source = (readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const header = { affectedRows: 1, insertId: 0 };
 class HttpError extends Error {
   constructor(statusCode, message, retryAfter) {
