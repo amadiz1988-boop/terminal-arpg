@@ -1,7 +1,7 @@
 // G8L-211 mem-growth：原廠特效（vendor/rbl ThreeDEffect／TwoDEffect／Cylinder…）每個實例在 init 用 WebGL.texture 建自己的貼圖，free 不刪；
 // 狩獵與地圖環境特效每播一次漏一張（正式機 prt_fild08 自動狩獵約 +145 張／分，REPORT.md）。odin-rbl-effect-free.mjs 外包 free 刪掉。
 // 在真的 WebGL2（無頭 Chromium）裡用原廠類別本身跑：同一批特效播 N 次（init → 載好 → free），存活貼圖數要回到原水位；
-// 對照組不包，數字證明原廠會漏 N 張。另外守：共用貼圖列（sharedTexture）、精靈幀貼圖不被誤刪；還在載就被 free 的，載好時就刪。
+// 對照組不包，數字證明原廠會漏 N 張；WebGL.createShaderProgram 每連結一次留 2 個 shader，同樣要回水位。另外守：共用貼圖列（sharedTexture）、精靈幀貼圖不被誤刪；還在載就被 free 的，載好時就刪。
 // 檔案載入（Client.loadFile）換成回一張 2×2 TGA（Texture.load 的 TGA 路徑），其餘全是原廠碼。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,6 +54,15 @@ try {
   // 精靈幀貼圖（MemoryManager 的）不是這個特效的
   { const spr = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, spr); const e = new ThreeDEffect({ type: '3D', spriteName: 'x', duration: 1000 }, Inst(), Init); e.init(gl); await flush();
     e.spriteRessource = { frames: [{ texture: spr }] }; e.texture = spr; e.free(gl); out.spriteAlive = gl.isTexture(spr); }
+  // 程式：建了再刪（後製通道、特效類別重編），shader 也要跟著走；刪了 shader 的程式照樣畫得出來
+  { const { default: WebGL } = await import('/vendor/rbl/Utils/WebGL.js'); let sh = 0; const cs = gl.createShader.bind(gl), ds = gl.deleteShader.bind(gl), gone = new WeakSet();
+    gl.createShader = t => { sh++; return cs(t); }; gl.deleteShader = x => { if (x && !gone.has(x)) { gone.add(x); sh--; } return ds(x); };
+    const VS = '#version 300 es\\nin vec2 aPosition;\\nvoid main(){gl_Position=vec4(aPosition,0.0,1.0);}', FS = '#version 300 es\\nprecision mediump float;\\nout vec4 o;\\nvoid main(){o=vec4(1.0,0.0,0.0,1.0);}';
+    for (let i = 0; i < N; i++) gl.deleteProgram(WebGL.createShaderProgram(gl, VS, FS));
+    const p = WebGL.createShaderProgram(gl, VS, FS); out.shaders = sh;
+    gl.canvas.width = gl.canvas.height = 4; gl.viewport(0, 0, 4, 4); gl.useProgram(p); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3); const px = new Uint8Array(4); gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); out.drawn = [...px]; }
   out.pending = pending;
   window.__out = out;
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
@@ -91,6 +100,8 @@ const WANT_LEAK = { '3D file': { tex: N, buf: 0 }, '3D fileList': { tex: 3 * N, 
 test('Legacy as it is: every effect played leaves its own texture (and a cylinder its buffer) behind', { timeout: 120000 }, async () => {
   const out = await run(false);
   for (const [label, want] of Object.entries(WANT_LEAK)) assert.deepEqual(out.rows[label].played, want, label);
+  assert.equal(out.shaders, 2 * (N + 1), 'Legacy keeps both shaders of every program it links');
+  assert.deepEqual(out.drawn, [255, 0, 0, 255]);
 });
 
 test(`wrapped: after ${N} plays of each effect the live texture and buffer count is back where it was`, { timeout: 120000 }, async () => {
@@ -101,4 +112,6 @@ test(`wrapped: after ${N} plays of each effect the live texture and buffer count
   }
   assert.equal(out.sharedAlive, true, 'a shared texture another instance still uses is not deleted');
   assert.equal(out.spriteAlive, true, 'a sprite frame texture (MemoryManager) is not deleted');
+  assert.equal(out.shaders, 0, `${N} programs made and deleted, and the live one, leave no shader behind`);
+  assert.deepEqual(out.drawn, [255, 0, 0, 255], 'a program whose shaders were deleted after linking still draws');
 });

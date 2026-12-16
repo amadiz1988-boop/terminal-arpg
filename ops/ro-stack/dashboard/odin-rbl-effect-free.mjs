@@ -8,6 +8,9 @@
 // - 3D 特效有精靈（spriteRessource）時 this.texture 是 MemoryManager 的精靈幀貼圖（ThreeDEffect.js:535-537），不碰；特效表沒有同時有 file 與精靈的 3D 列。
 // - 還在載就被 free（怪死了、換圖）：載好那一刻直接刪，不留在實例上。
 // - buffers：init 另外建、free 也不刪的頂點緩衝（Cylinder.js:181 this.buffer）。
+// 同一類：WebGL.createShaderProgram 連結成功後不刪兩個 shader（Utils/WebGL.js createShaderProgram，只在失敗時刪）；後製通道與特效類別在
+// 檔位切換、最後一個實例結束時刪程式（PostProcess 各通道 static clean、EffectManager.js:592-595 constructor.free）、下次再重編，shader 每輪留 2 個
+// （實測下雨自動狩獵 15 分鐘 +126 個）。連結成功後就標記刪除：WebGL 規格上程式照常可用，程式刪掉時才一起釋放。
 
 import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js';
 import TwoDEffect from './vendor/rbl/Renderer/Effects/TwoDEffect.js';
@@ -17,11 +20,25 @@ import Level99Bubble from './vendor/rbl/Renderer/Effects/Level99Bubble.js';
 import MagicRing from './vendor/rbl/Renderer/Effects/MagicRing.js';
 import PropertyGround from './vendor/rbl/Renderer/Effects/PropertyGround.js';
 import SwirlingAura from './vendor/rbl/Renderer/Effects/SwirlingAura.js';
+import WebGL from './vendor/rbl/Utils/WebGL.js';
 
 // odin-rbl-stage.mjs boot：每個 init 建自己貼圖、free 不刪的原廠特效類別都包一次。
 export function installEffectFree() {
   for (const Effect of [ThreeDEffect, TwoDEffect, GroundAura, Level99Bubble, MagicRing, PropertyGround, SwirlingAura]) freeOwnTextures(Effect);
   freeOwnTextures(Cylinder, { buffers: ['buffer'] });
+  freeLinkedShaders(WebGL);
+}
+
+export function freeLinkedShaders(api) {
+  const create = api?.createShaderProgram;
+  if (typeof create !== 'function' || create.freesShaders) return;
+  const wrapped = function (gl, ...rest) {
+    const program = create.call(this, gl, ...rest);
+    for (const shader of (program && gl.getAttachedShaders(program)) || []) gl.deleteShader(shader);
+    return program;
+  };
+  wrapped.freesShaders = true;
+  api.createShaderProgram = wrapped;
 }
 
 export function freeOwnTextures(Effect, { buffers = [] } = {}) {
