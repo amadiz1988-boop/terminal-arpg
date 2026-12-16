@@ -26,7 +26,7 @@ import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
-import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
+import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
@@ -51,7 +51,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
   let pip = null, pipShown = false, pipAt = null, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
   // 每個頂點 9 個 float、前 3 個是世界座標 [x, −高, y]，同 Altitude.js:219 的換算）。導演用它判樹冠與近物（tops），取代「可走格估」。包 init 不改 vendor。
-  let top = null, topW = 0;
+  let top = null, topW = 0, cave = false; // cave：這張圖是不是洞穴類（enclosed，換圖時算一次，Altitude 已就緒）
   const init = Models.init;
   Models.init = function hookedInit(gl, data) {
     try {
@@ -60,6 +60,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       top = w > 0 && w <= 2048 && h <= 2048 ? new Float32Array(w * h).fill(-1e9) : null; topW = w;
       if (top) for (let i = 0; i + 2 < b.length; i += 9) { const x = Math.round(b[i]), y = Math.round(b[i + 2]); if (x >= 0 && y >= 0) { const k = y * w + x; if (-b[i + 1] > top[k]) top[k] = -b[i + 1]; } }
     } catch { top = null; }
+    try { cave = enclosed(Altitude.width, Altitude.height, (x, y) => Altitude.getCellHeight(x, y), (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)); } catch { cave = false; }
     droneJob(data?.buffer);
     return init.call(this, gl, data);
   };
@@ -165,7 +166,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     walkable: (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE),
     size: () => [Altitude.width || 400, Altitude.height || 400],
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
-    reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide, pip: () => pacer.available(),
+    reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), cave: () => cave, hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide, pip: () => pacer.available(),
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
     panels: () => (guard.allowed(Renderer.tick) ? [0, 5, 3, 0][pacer.level()] : 0), tops, // 漫畫分格的格數上限照子畫面同一個量幀器（DESIGN-B §5.6.6：每幀最多多畫一格；降一級只剩 3 格、每 3 幀一次；再降不出）
   });
@@ -298,6 +299,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }
       const rect = show.comic ? comicDraw(show.comic, tick, gl) : null;
       if (!show.comic) comicHide();
+      if (show.lift > 0) fogUp(show.lift); else if (!drone.on()) fogDown(); // 洞穴俯瞰：霧往後推（同空拍機 fogUp；Legacy 的霧從眼睛算，飛高了地面全在霧裡）
       write(show.main);
       if (rect || shifted) project(show.main.fov, rect); else lens(show.main.fov);
     } else { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); if (shifted) project(Renderer.vFov); }
@@ -320,7 +322,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       if (!on && drone.on()) { droneEnd(false); return; }
       director.set(on, tick); cinema.set(Boolean(on)); guard.reset(); comicWas = false;
       if (on) { diary.enter(tick); panes.prepare(Renderer.getContext()); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
-      if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
+      if (!on) { fogDown(); if (pip) { pip.hidden = true; pipShown = false; } comicHide(); panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
     // 體感（drone-gyro）：turn 加進雲台目標（同拖曳），gyro(靈敏度) 給一支手機的換算器（純計算在 odin-drone.mjs，頁面不另外 import）。

@@ -5,7 +5,7 @@
 // 只輸出「鏡頭位置＋注視點＋鏡片」，由舞台（odin-hunt-stage.mjs）寫進 Legacy 的 Camera。借鏡：Legacy 第一人稱隱藏自己的精靈、注視點抬高
 // （Camera.js:436-483）、視野 15／30／50；事件判讀與「同一事件只走一條管線」同 odin-rbl-feed 的 ROUTES。
 // 純邏輯：世界由 hooks 給，node 可測，不 import vendor。
-import { planDeparture, pace, bearing, turnTo, flowCap, fitAim, nearCap, FLIGHT } from './odin-hunt-flight.mjs';
+import { planDeparture, planOverlook, pace, bearing, turnTo, flowCap, fitAim, nearCap, FLIGHT } from './odin-hunt-flight.mjs';
 import { createComic, roleView, lensOf, bbox, ROLES, COMIC } from './odin-hunt-comic.mjs';
 
 export const HUNT = Object.freeze({
@@ -44,6 +44,19 @@ export function eyeProjection(perspective, out, vFov, { width, height, cx, cy, s
   projection[9] -= 1 - 2 * cy / height;
   projection[0] *= scaleH / height; projection[5] *= scaleH / height;
   return projection;
+}
+// 洞穴判斷（g211-hunt-cave-cam，用實際幾何、不寫地圖名）：每個可走格（每 2 格取一個）周圍 21×21 格裡，地面比它高 3 格以上（牆、岩壁）的比例，
+// 全圖中位數 ≥ 0.1＝洞穴類。門檻出處：改前量測 tools/wall-all.mjs 掃素材範圍 465 張圖——野外 156 張 0 張達標、地下城類 309 張 110 張達標
+// （gef_dun00 0.215、pay_dun00 0.281、prt_fild08 0）。原廠的室內旗標（DB.isIndoor，indoorrswtable.txt）只列建築室內，洞穴不在表上，所以另算。
+export function enclosed(W, H, height, walkable) {
+  const v = [];
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+    if (!walkable(x, y)) continue;
+    const c = height(x, y); let n = 0, m = 0;
+    for (let yy = Math.max(0, y - 10); yy <= Math.min(H - 1, y + 10); yy += 2) for (let xx = Math.max(0, x - 10); xx <= Math.min(W - 1, x + 10); xx += 2) { m++; if (height(xx, yy) - c >= 3) n++; }
+    v.push(n / m);
+  }
+  return v.length > 0 && v.sort((a, b) => a - b)[v.length >> 1] >= 0.1;
 }
 const inSafe = at => Math.abs(at.sx) <= HUNT.safe.x && at.sy <= HUNT.safe.up && at.sy >= HUNT.safe.down;
 
@@ -89,7 +102,7 @@ export function createPipPacer() {
 // 對的是模型真正的外形；「入框＝真的看得見」以它為準（機位選好之前只能用可走格估，播出後由它驗，擋住就換機）。
 // 第 2 包：panels()：這支手機現在可以出幾格漫畫分格（0＝不出；舞台由子畫面的量幀器給 5／3／0）；tops(x, y)：那一格上的地物（原廠 MAP_MODELS 的模型頂點）最高離地幾格，0＝沒有。
 export function createHuntDirector({ hero, entity, selfId, mobs = () => [], ground = () => 0, walkable = () => true, size = () => [400, 400], aspect = () => 0.46,
-  reduced = () => false, indoor = () => false, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0 }) {
+  reduced = () => false, indoor = () => false, cave = () => false, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0 }) {
   let on = false, lastTick = 0, holdUntil = 0, since = 0, shown = null, last = null; // shown：最後輸出的節目；last：最後寫出的主畫面（防暈的基準）
   let foe = null, struck = false, lastAct = -1e9, lastHit = -1e9, dead = false, attackers = new Map(), wings = [];
   let take = null, takeAt = 0, wantCut = false, lineRun = 0, opening = 3, side = 1, arc = 0, badSince = null;
@@ -98,7 +111,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   let comic = null, comicEnd = -1e9, comics = 0; const comicLog = []; // 漫畫分格：進行中的序列、上一段結束的時間、每段 [起, 迄]
   const sour = {}; // 剛被地物擋過的機（rig → 到什麼時候先別回去）
   const cuts = [], ledger = [], seenAt = {}, firstBlow = new Map(), ttk = new Map();
-  const counts = { cuts: 0, forced: 0, shots: {}, rigs: {}, rejected: {}, reframes: 0, swaps: 0, pipOn: 0, pipOff: 0, pipMoves: 0, variants: [], comicAsk: [] };
+  const counts = { cuts: 0, forced: 0, shots: {}, rigs: {}, rejected: {}, reframes: 0, departSkip: 0, swaps: 0, pipOn: 0, pipOff: 0, pipMoves: 0, variants: [], comicAsk: [] };
   const optic = { fov: 15, dof: DEEP, damage: 1 };
 
   const pos = id => { const p = (id === 'hero' ? hero() : entity(id))?.position; return p ? [p[0], p[1], p[2]] : null; };
@@ -158,10 +171,26 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     return mk(high ? 'N4-high' : 'N4', 'A', 'B4', 30, { len: high ? 4000 : 4200, view: () => { const a = pos('hero') ?? h, b = pos(foe) ?? f; return { eye, aim: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + 1] }; }, needs: () => [pos('hero'), pos(foe)] });
   }
   function n1(h, f) { // B 人物機：貼肩（N1）。對焦：遠焦｜目標（約 5.8 格）｜糊近：主角的肩｜#7 越肩、R4：肩是框，要看的是他看到的
+    if (cave()) return follow(h, f);
     const d = f ? axis(h, f) : facing(h), off = [-d[0] * 3.5 - d[1] * 1.7 * side, -d[1] * 3.5 + d[0] * 1.7 * side, 2.6], target = foe;
     return mk('N1', 'B', 'B1', 40, { view: () => { const a = pos('hero') ?? h, b = pos(target); return { eye: liftEye([a[0] + off[0], a[1] + off[1], a[2] + off[2]]), aim: b && flat(a, b) < 14 ? up(b, 0.8) : [a[0] + d[0] * 2, a[1] + d[1] * 2, a[2] + 0.8] }; },
       dof: () => (pos(target) ? { mode: 2, a: target, b: target, rack: 0, strength: 0.8, dir: 'far', range: 0.35 } : DEEP), needs: () => [pos(target)], edge: () => pos('hero') }); // 主角在畫面邊緣當前景（§5.2 N1）
   }
+  // 洞穴的近身跟拍（取代越肩；使用者 12/16「洞穴內很常看不到主角」，改前量測 N1 出框佔 15～23%）：主角背後 4.2 格、高 3 格，注視點是主角往目標 1.5 格，
+  // 主角必須在安全框內、看得見（needs）。對焦：全清楚｜主角是主體不是前景框，#7 不適用｜R1 預設。
+  // 窄通道裡正後方常是牆：機位繞主角轉 0、±34°、±69° 依序試，取第一個驗得過的（注視點仍朝目標）；都不過回正後方那個（由排鏡照常驗退）。
+  function follow(h, f) {
+    const d = f ? axis(h, f) : facing(h); let first = null;
+    for (const k of [0, 1, -1, 2, -2]) {
+      const c = Math.cos(k * 0.6), s = Math.sin(k * 0.6), b = [d[0] * c - d[1] * s, d[0] * s + d[1] * c], off = [-b[0] * 4.2 - b[1] * 1.0 * side, -b[1] * 4.2 + b[0] * 1.0 * side, 3];
+      const t = mk('N1', 'B', 'B1', 40, { view: () => { const a = pos('hero') ?? h; return { eye: liftEye([a[0] + off[0], a[1] + off[1], a[2] + off[2]]), aim: [a[0] + d[0] * 1.5, a[1] + d[1] * 1.5, a[2] + 1.0] }; }, needs: () => [pos('hero')] });
+      first ??= t; const r = why(t, lastTick); if (r === '' || r === 'sour') return t;
+    }
+    return first;
+  }
+  // 洞穴裡鏡頭被擋之後回近身跟拍（R2 第 2 點：遠景中途被擋就切回近身）；跟拍也排不進就照排。野外照排。
+  // 被擋的那台記成 sour（6 秒別回去）；近身跟拍是另一個機位，不受同一台 B 機的 sour 限制——除非被擋的就是跟拍本身。
+  const fallback = now => { const h = pos('hero'), t = cave() && h && take?.id !== 'N1' ? follow(h, pos(foe)) : null, r = t && why(t, now); return t && (r === '' || r === 'sour') ? t : choose(now); };
   function n3(h, f) { // B 人物機：反打正面（N3）。對焦：遠焦｜主角（5.8 格）｜糊近：前景怪的背影｜#5 例外（主角前面有東西擋）、R4：怪是框，背景清楚
     const d = axis(h, f), eye = liftEye([f[0] + d[0] * 4.2 + d[1] * 1.3 * side, f[1] + d[1] * 4.2 - d[0] * 1.3 * side, f[2] + 0.8]);
     return mk('N3', 'B', 'B3', 40, { view: () => ({ eye, aim: up(pos('hero') ?? h, 1.4) }), dof: () => ({ mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.9, dir: 'far', range: 0.25 }), needs: () => [pos('hero')] });
@@ -232,6 +261,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6 && !reduced() && predict(foe) - spent >= HUNT.povMs) list.push(n6(h, f)); // 牠還活得過這一鏡才進牠的眼睛
     } else { list.push(n5(h, false), n5(h, true), arcFrom(h, false, now), n1(h, null)); if (cp) list.push(n7(h, cp, c)); }
     let ok = list.filter(t => { const r = why(t, now, true); if (r) counts.rejected[`${t.id}:${r}`] = (counts.rejected[`${t.id}:${r}`] ?? 0) + 1; return !r; });
+    const near = !ok.length && cave() ? follow(h, f) : null; // 洞穴：都驗不過時先用近身跟拍（升高的機位在窄通道裡多半在牆後）
+    if (near && !why(near, now)) ok = [near];
     if (!ok.length) { // 都驗不過：升高成高位鏡（§3.2 A 的「驗不過時」）——兩側都試，挑驗得過的；都不過就挑主角至少在框內的那一側
       const lift = () => (f ? n4(h, f, true) : n5(h, true)), one = lift(); side = -side; const two = lift();
       ok = [[one, two].find(t => !why(t, now)) ?? [one, two].find(t => why(t, now) !== 'frame') ?? two];
@@ -312,8 +343,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   }
   function depart(now) {
     const h = pos('hero');
-    const plan = planDeparture({ world: { size: size(), ground, walkable }, hero: h, from: shown.main, n: departures, aspect: aspect() });
-    if (!plan) { lastDepart = now; return; }
+    const plan = (cave() ? planOverlook : planDeparture)({ world: { size: size(), ground, walkable }, hero: h, from: shown.main, n: departures, aspect: aspect() });
+    if (!plan) { lastDepart = now; counts.departSkip++; return; }
     unhide();
     dep = { plan, clip: 0, u: 0, from: now, hero0: h, delta: [0, 0, 0], pip: false, swapUntil: 0, nearMs: 0, turnMs: 0, coolMs: 0, anchor: [...h], cam: null, camAt: 0, camK: -1, badMs: 0 };
     take = null; departures++; counts.variants.push(plan.variant); if (counts.variants.length > 8) counts.variants.shift();
@@ -499,10 +530,12 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         const actionCut = killAt > takeAt && killBeat === 1 && tick - killAt < 200 && (take.id === 'N1' || take.id === 'N2a') && age >= take.min;
         const povOver = Boolean(take.pov) && age >= HUNT.povMs; // POV 每次 ≤ 2.4 秒是硬上限：配額滿了也照切（記為世界的切）
         const due = comic ? false : povOver || (take.id === 'K' && killAt < takeAt && age >= take.min) || age >= take.len || (wantCut && age >= take.min) || actionCut || (badSince !== null && tick - badSince >= 400 && age >= HUNT.subBeatMs) || (killAt > takeAt && tick - killAt >= 1500 && age >= take.min);
+        // 洞穴：主角被擋 0.4 秒以上的換機不等配額（記為世界的切，同出事回主機；改前量測洞穴被擋多在等配額的那幾秒）
         const room = cutsIn10(tick) < HUNT.cutsPer10s;
-        if ((calm && due && room && (quiet(tick) || actionCut)) || povOver) {
+        const stuck = cave() && badSince !== null && tick - badSince >= 400;
+        if ((calm && due && (room || stuck) && (quiet(tick) || actionCut)) || povOver) {
           const hp = pos('hero');
-          start(take.pov ? afterPov(hp, tick) : actionCut && foeAt ? n3(hp, foeAt) : choose(tick), tick, !room);
+          start(take.pov ? afterPov(hp, tick) : actionCut && foeAt ? n3(hp, foeAt) : badSince !== null ? fallback(tick) : choose(tick), tick, !room);
         }
         view = frameOf(take, tick); key = take.key; if (take.th) arc = take.th(tick);
       }
@@ -510,7 +543,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       note(key, tick);
       optic.fov = main.fov; optic.dof = dep || !take ? DEEP : take.dof(tick); optic.damage = take?.damage ?? clamp(Math.hypot(main.eye[0] - h[0], main.eye[1] - h[1], main.eye[2] - h[2]) / 28, 0.3, 1); // 近鏡頭把世界大小的傷害數字縮小（Damage.js:574-653）
       lastTick = tick;
-      shown = { main, pip: pipOut, comic: panelsOut, cut: cutNow, fly: dep && !dep.swapUntil ? main.eye : dep ? shown?.fly ?? main.eye : main.eye, corner: 'tr' };
+      shown = { main, pip: pipOut, comic: panelsOut, cut: cutNow, fly: dep && !dep.swapUntil ? main.eye : dep ? shown?.fly ?? main.eye : main.eye, corner: 'tr', lift: dep?.plan.variant === 'cave' ? Math.max(0, main.eye[2] - h[2]) : 0 }; // lift：洞穴俯瞰時霧往後推多少（舞台 fogUp，同空拍機）
       return shown;
     },
     optics: () => optic,
