@@ -723,7 +723,7 @@ void test('odin-gfx 雨 R4: 煙囪煙外包層跟著畫出來的雨量（漸變�
   let vendor = false; const SPRITE = '\xb1\xbc\xb6\xd2\xbf\xac\xb1\xe2', seen = [];
   class ThreeDEffect { constructor(name) { Object.assign(this, { spriteName: name, alphaMax: 0.8, poszEnd: 20, posxEnd: 2, red: 1, green: 1, blue: 1 }); } render() { seen.push([this.spriteName, this.alphaMax, this.poszEnd, this.posxEnd, this.red]); } }
   const r = rig({ io: { hero: () => ({ position: [50, 50, 0] }), vendorWeather: () => vendor, ThreeDEffect, smokeSprite: SPRITE, EffectManager: emR } }); r.Ground.init(r.gl, {});
-  const ms = Date.parse('2026-12-09T12:00:00+08:00'); r.gfx.forceTime(ms);
+  const ms = Date.parse('2026-12-01T12:00:00+08:00'); r.gfx.forceTime(ms); // 12/16 天氣同步：種子改成氣候，換一個陣雨倍率和舊值相近的中午（舊 12/09 1.14；新 12/01 1.13）
   const smoke = new ThreeDEffect(SPRITE), other = new ThreeDEffect('fire'), fx = () => { r.frame(); emR.render(r.gl, null, null, null, 1, false); };
   const draw = () => { seen.length = 0; smoke.render(null, 0); other.render(null, 0); return seen.slice(); };
   r.gfx.forceWeather('clear'); fx(); assert.deepEqual(draw(), [[SPRITE, 0.8, 20, 2, 1], ['fire', 0.8, 20, 2, 1]], 'no rain: Legacy values');

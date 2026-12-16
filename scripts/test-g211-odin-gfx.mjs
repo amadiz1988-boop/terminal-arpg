@@ -484,24 +484,24 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     assert.equal(draw('leaves', 5), 240, '排程落葉仍可到最大密度，沒有另疊場景花瓣');
     if (map === 'prontera') {
       r.gfx.forceWeather(null);
-      for (const [time, kind, count] of [
-        ['2026-12-09T08:37:30.211Z', 'storm', 0], // 暴雨段已開始、混合雨量還是零
-        ['2026-12-10T07:24:11.329Z', 'rain', 0], // 雨段已開始、混合雨量還是零
-        ['2026-12-10T07:55:30.000Z', 'cloudy', 0], // 陰天段已開始、雨絲仍在
-        ['2026-12-10T08:00:00.000Z', 'cloudy', 58], // 雨絲消失、花瓣恢復
+      for (const [time, kind, count] of [ // 12/16 天氣同步：種子改成氣候，時刻改用新種子下同樣的前後段（段開始後 <1 ms／+29 s／+299 s，同舊值）
+        ['2026-12-08T23:52:09.025Z', 'storm', 0], // 暴雨段已開始、混合雨量還是零
+        ['2026-12-09T10:47:13.768Z', 'rain', 0], // 雨段已開始、混合雨量還是零
+        ['2026-12-09T11:30:22.200Z', 'cloudy', 0], // 陰天段已開始、雨絲仍在
+        ['2026-12-09T11:34:52.200Z', 'cloudy', 58], // 雨絲消失、花瓣恢復
       ]) {
         r.gfx.forceTime(Date.parse(time));
         assert.equal(draw(), count, time);
         assert.equal(r.gfx.diagnostics().env.weather, kind);
       }
     }
-    const fading = { payon: ['2026-12-09T04:05:11.818Z', 120], amatsu: ['2026-12-09T10:00:19.715Z', 160] }[map];
+    const fading = { payon: ['2026-12-09T05:24:49.020Z', 120], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
     if (fading) {
       r.gfx.forceWeather(null); r.gfx.forceTime(Date.parse(fading[0]));
       assert.equal(draw(null, 5), fading[1], '排程花葉淡出時，不再加一份場景密度');
     }
     if (map === 'amatsu') {
-      r.gfx.forceTime(Date.parse('2026-12-09T05:51:32.317Z'));
+      r.gfx.forceTime(Date.parse('2026-12-09T15:51:40.490Z'));
       assert.equal(draw(), 0, '櫻花段轉入雨段即停，即使雨絲尚未淡入');
     }
     assert.ok(screen.length > 0 && screen.every(k => k === PARTICLE.rain || k === PARTICLE.sand), '螢幕空間只剩雨與沙');
