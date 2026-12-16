@@ -35,7 +35,7 @@
     },
     {
       "id": 3932,
-      "name": "蠍子",
+      "name": "TW蠍子",
       "level": 6,
       "count": 77
     },
@@ -1386,7 +1386,7 @@
     {
       "id": 3932,
       "aegisName": "TW_SCORPION",
-      "name": "蠍子",
+      "name": "TW蠍子",
       "count": 77,
       "respawnMinMs": 5000,
       "respawnMaxMs": 15000,
