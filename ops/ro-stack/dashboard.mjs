@@ -1803,53 +1803,6 @@ function decodeHexText(value) {
   return Buffer.from(hex, 'hex').toString('utf8');
 }
 
-function splitNativeDialogMenu(options) {
-  const text = String(options ?? '');
-  if (!text) return [];
-  return text
-    .split(':')
-    .map((part) => part.replace(/\^[0-9A-Fa-f]{6}/g, '').trim())
-    .filter((part) => part.length > 0);
-}
-
-// Map the authoritative dialog row to the same browser-facing shape the page
-// already renders for OpenKore (`npcDialog.active/stage/message/responses`).
-// `source` lets the UI route the buttons through the SERVER_AGENT dialog
-// command instead of the legacy OpenKore `.cmd` path.
-function serverAgentNpcDialog(dialog) {
-  if (!dialog) return { active: false, source: 'persistent_agent' };
-  const responses = splitNativeDialogMenu(dialog.menuOptions);
-  if (!dialog.active)
-    return {
-      active: false,
-      source: 'persistent_agent',
-      npcName: dialog.npcName,
-      npcMap: dialog.npcMap,
-      phase: dialog.phase,
-    };
-  const stage =
-    dialog.waitingForInput && responses.length > 0
-      ? 'select'
-      : dialog.canNext
-        ? 'next'
-        : 'close';
-  return {
-    active: true,
-    source: 'persistent_agent',
-    npcId: dialog.npcId,
-    npcName: dialog.npcName,
-    npcMap: dialog.npcMap,
-    phase: dialog.phase,
-    message: dialog.message,
-    responses,
-    menuCount: dialog.menuCount,
-    canNext: dialog.canNext,
-    canClose: dialog.canClose,
-    waitingForInput: dialog.waitingForInput,
-    stage,
-  };
-}
-
 async function readServerAgentReadModel(charId, includeItemIdentity = false) {
   try {
     const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
@@ -2204,10 +2157,6 @@ async function readLatestNoviceCommand(charId, action) {
     `SELECT command_id,action,payload,command_status,COALESCE(reason_code,'') FROM persistent_agent_command WHERE char_id=${Number(charId)} AND action='${escapeSql(action)}' ORDER BY requested_at DESC LIMIT 1;`,
   );
   return parseNoviceCommandRow(output);
-}
-
-function commandStatusIsLive(command) {
-  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
 }
 
 const farmOperations = createFarmOperationLifecycle();
@@ -3796,9 +3745,6 @@ const webAuthSession = createWebAuthSession({
   loginClientAttempts,
   loginFailures,
 });
-function allowLogin(request, username) {
-  return webAuthSession.allowLogin(request, username);
-}
 function registrationClientHash(client) {
   return createHmac('sha256', secrets.databasePassword)
     .update(String(client))
@@ -4612,14 +4558,6 @@ async function bootstrapServerAgentOwnership(account, charId) {
     expectedRevision: Number(row?.revision ?? 0),
   });
   return { commandId: command.commandId };
-}
-
-async function accountCredentials(accountId) {
-  const output = await sql(
-    `SELECT userid,user_pass FROM login WHERE account_id=${Number(accountId)} LIMIT 1;`,
-  );
-  const row = output.split('\t');
-  return { username: row[0], password: row[1] };
 }
 
 const relevantLogPattern =
@@ -6132,20 +6070,6 @@ async function queueItemAction(account, input) {
 const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
 // G8L-211 chat room P1: session-bound social_chatroom_create / _join / _leave PA command (chat-room-contract.mjs).
 const submitChatroom = createChatroomSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
-const allowedSocialChannels = new Set([
-  'public',
-  'private',
-  'party',
-  'guild',
-  'clan',
-  'battleground',
-  'map',
-  'global',
-  'trade',
-  'support',
-  'ally',
-]);
-const socialTargetPattern = /^[\p{L}\p{N}_ ]{2,24}$/u;
 const allowedFirstJobs = new Set([
   'swordman',
   'mage',
@@ -6256,22 +6180,6 @@ async function readPublicChatFeed(account, cursorText) {
     return [commandId, charId, at, text, action];
   });
   return selectPublicChatFeed(rows, viewer, cursorText);
-}
-
-// P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a
-// Web quest action has no native SERVER_AGENT path yet, fail explicitly with a
-// bounded code so the gap stays visible instead of silently regressing.
-async function assertNotServerAgentOpenKoreFallback(account, charId, code) {
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
-  if (controller.available && controller.controller === SERVER_AGENT_OWNER)
-    throw new HttpError(501, code);
-  if (
-    !controller.available &&
-    controller.unavailableReason === 'agent_status_unavailable'
-  )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 }
 
 async function queueJobChangeAction(account, input) {
@@ -6488,29 +6396,12 @@ async function readSocialEvents(id, fallbackSender = '') {
     );
 }
 
-async function socialEventRevision(id) {
-  try {
-    const metadata = await stat(join(instancesRoot, id, 'social.jsonl'));
-    return `${metadata.size}:${Math.trunc(metadata.mtimeMs)}`;
-  } catch {
-    return 'missing';
-  }
-}
-
 const baseStats = new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']);
-const statCommandConfirmationTimeoutMs = 5_000;
 const statCommandResultCacheMs = 60_000;
 function statusPointCost(value) {
   return value < 100
     ? 2 + Math.floor((value - 1) / 10)
     : 16 + 4 * Math.floor((value - 100) / 5);
-}
-function spentStatusPoints(character) {
-  let total = 0;
-  for (const statName of baseStats)
-    for (let value = 1; value < Number(character[statName]); value++)
-      total += statusPointCost(value);
-  return total;
 }
 function validateCharacterCommandRevision(
   input,
@@ -7577,20 +7468,7 @@ function isolatedWorkerLaunchRejection(account) {
     characterAllowlist: isolatedAutomationCharacterAllowlist,
   });
 }
-// Fail fast, never silently fall back. Production mode returns null here, so
-// the default path is byte-for-byte unchanged.
-function authorizeWorkerLaunch(account) {
-  const rejection = isolatedWorkerLaunchRejection(account);
-  if (!rejection) return;
-  const error = new Error(`${rejection.code}: ${rejection.reason}`);
-  error.code = rejection.code;
-  console.error(error.message);
-  throw error;
-}
 async function startWorker() {
-  openKoreWebControlRetired();
-}
-async function startWorkerOnce() {
   openKoreWebControlRetired();
 }
 async function stopWorker() {
