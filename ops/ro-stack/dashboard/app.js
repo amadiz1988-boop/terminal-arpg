@@ -338,7 +338,7 @@ const jobNames = {
 const gfxSetting = v => (v === false || v === 'off' ? 'off' : v === 'save' ? 'save' : 'std');
 const glassSetting = v => (v === 'off' || v === 'light' ? v : 'std');
 const GFX_LABEL = Object.freeze({ off: '關', save: '省電', std: '標準' });
-let gfxStepped = false; // 標準 stepped down since the last choice (the stage's onGfxLevel; a choice starts 標準 from level 1 again, odin-gfx)
+let gfxStepped = false, gfxShown = null; // 標準 stepped down since the setting last changed (the stage's onGfxLevel; any change starts 標準 from level 1 again, odin-gfx)
 const damageFloatFontFamilies = Object.freeze({
   classic: 'Tahoma, Arial, sans-serif',
   traditional: '"Microsoft JhengHei", "Noto Sans TC", sans-serif',
@@ -3369,6 +3369,7 @@ const statCost = (value) =>
 // the settings page opening and the stage stepping down, no timer).
 function syncGfxControls() {
   const mode = gfxSetting(audioPrefs.gfxEnhance), glass = glassSetting(audioPrefs.glassStrength);
+  if (mode !== gfxShown) { if (gfxShown !== null) gfxStepped = false; gfxShown = mode; }
   document.querySelectorAll('input[name="gfxEnhance"]').forEach((input) => { input.checked = input.value === mode; });
   document.querySelectorAll('input[name="glassStrength"]').forEach((input) => { input.checked = input.value === glass; });
   if ($('#glassStrengthMode')) $('#glassStrengthMode').disabled = mode === 'off';
@@ -9398,7 +9399,7 @@ $('#soundToggle').onchange = (event) =>
   setAudio({ soundEnabled: event.target.checked });
 $('#damageFloatToggle').onchange = (event) =>
   setAudio({ damageFloatsEnabled: event.target.checked });
-$('#gfxEnhanceMode').onchange = (event) => { gfxStepped = false; setAudio({ gfxEnhance: event.target.value }); };
+$('#gfxEnhanceMode').onchange = (event) => setAudio({ gfxEnhance: event.target.value });
 $('#glassStrengthMode').onchange = (event) => setAudio({ glassStrength: event.target.value });
 // The settings opened / closed, 戰鬥顯示 shown: the line read again; their long frames are not counted as the phone being slow (odin-gfx hold, R1b).
 for (const node of [$('#topBarMore'), document.querySelector('[data-subtab="combat-display"]')]) node?.addEventListener('click', () => { window.dispatchEvent(new CustomEvent('odin-gfx-hold')); syncGfxControls(); });

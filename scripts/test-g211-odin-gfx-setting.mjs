@@ -160,13 +160,16 @@ void test('app.js syncGfxControls：勾選、玻璃停用、狀態字（標準�
   const code = [pick(/^const gfxSetting = .*$/m), pick(/^const glassSetting = .*$/m), pick(/^const GFX_LABEL = .*$/m), pick(/^function syncGfxControls\(\) \{[\s\S]*?\n\}$/m)].join('\n');
   const radios = name => ['off', name === 'glassStrength' ? 'light' : 'save', 'std'].map(value => ({ value, checked: false }));
   const el = { gfx: radios('gfxEnhance'), glass: radios('glassStrength'), fieldset: { disabled: false }, status: { textContent: '' } };
-  const c = vm.createContext({ audioPrefs: {}, gfxStepped: false, document: { querySelectorAll: q => (q.includes('gfxEnhance') ? el.gfx : el.glass) }, $: q => (q === '#glassStrengthMode' ? el.fieldset : q === '#gfxEnhanceStatus' ? el.status : null) });
+  const c = vm.createContext({ audioPrefs: {}, gfxStepped: false, gfxShown: null, document: { querySelectorAll: q => (q.includes('gfxEnhance') ? el.gfx : el.glass) }, $: q => (q === '#glassStrengthMode' ? el.fieldset : q === '#gfxEnhanceStatus' ? el.status : null) });
   vm.runInContext(`${code}\nthis.sync = syncGfxControls;`, c);
   const run = (prefs, stepped = false) => { c.audioPrefs = prefs; c.gfxStepped = stepped; vm.runInContext('this.sync()', c); return [el.gfx.find(i => i.checked)?.value, el.glass.find(i => i.checked)?.value, el.fieldset.disabled, el.status.textContent]; };
   assert.deepEqual(run({}), ['std', 'std', false, '目前：標準']);
   assert.deepEqual(run({ gfxEnhance: true }, true), ['std', 'std', false, '手機較吃力，已自動切到省電']);
   assert.deepEqual(run({ gfxEnhance: 'save', glassStrength: 'light' }, true), ['save', 'light', false, '目前：省電']);
   assert.deepEqual(run({ gfxEnhance: false, glassStrength: 'off' }), ['off', 'off', true, '目前：關']);
+  const keep = prefs => { c.audioPrefs = prefs; vm.runInContext('this.sync()', c); return el.status.textContent; }; // 不動 gfxStepped：設定一變就清
+  run({}); c.gfxStepped = true; assert.equal(keep({ gfxEnhance: 'std' }), '手機較吃力，已自動切到省電', 'same setting: kept');
+  assert.equal(keep({ gfxEnhance: 'save' }), '目前：省電'); assert.equal(keep({ gfxEnhance: 'std' }), '目前：標準', 'changed and back: 標準 starts over');
 });
 
 void test('標準（R1b）：視窗對齊後（hold）— 慢窗中間隔一個快窗不算連續；hold 清掉慢窗連數、重給 settle；回標準也重給 settle', () => withBake(async () => {
