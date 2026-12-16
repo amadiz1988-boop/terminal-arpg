@@ -1,0 +1,85 @@
+// G8L-211 immersive-hunt-crash（任務條件 R4）：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）。
+// 規則：拷的是預設緩衝（最後成像：PostProcess.js:52/:73/:94）；每格只開外接框大小（舊 2D 畫布的座標，dpr 上限 2）；動到的 GL 狀態原樣還原；
+// 分格結束／離開沉浸時刪貼圖（全部刪完連拷貝用的那張也刪）；context lost 後不碰舊 handle、下次用到時整套重建。
+// 期望值出處：任務條件 R4 原文；GL 參數名照 WebGL2 規格。假 context 記下每個物件的配置與刪除、每個綁定與開關。
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createPanes } from '../ops/ro-stack/dashboard/odin-hunt-panes.mjs';
+
+const W = 1170, H = 2532;
+function fakeGl() {
+  let id = 0, lost = false;
+  const live = new Map(), calls = [];
+  const s = { READ_FRAMEBUFFER_BINDING: 'legacyRead', DRAW_FRAMEBUFFER_BINDING: 'legacyDraw', ACTIVE_TEXTURE: 'TEXTURE3', TEXTURE_BINDING_2D: 'legacyTex', SAMPLER_BINDING: null,
+    CURRENT_PROGRAM: 'legacyProg', VERTEX_ARRAY_BINDING: 'legacyVao', ARRAY_BUFFER_BINDING: 'legacyBuf', VIEWPORT: [0, 0, W, H], COLOR_WRITEMASK: [true, true, true, true], COLOR_CLEAR_VALUE: [0.1, 0.2, 0.3, 1] };
+  const on = { BLEND: true, DEPTH_TEST: true, CULL_FACE: false, SCISSOR_TEST: false, STENCIL_TEST: false };
+  const tex = { TEXTURE0: 'legacyTex', TEXTURE3: 'legacyTex3' };
+  const make = kind => { const o = { kind, id: ++id }; live.set(o, 0); return o; };
+  let boundTex = null;
+  const fns = {
+    getParameter: k => (k === 'TEXTURE_BINDING_2D' ? tex[s.ACTIVE_TEXTURE] : s[k]),
+    isEnabled: k => on[k], enable: k => { on[k] = true; }, disable: k => { on[k] = false; },
+    activeTexture: u => { s.ACTIVE_TEXTURE = u; }, bindTexture: (_, t) => { tex[s.ACTIVE_TEXTURE] = t; boundTex = t; },
+    bindFramebuffer: (target, f) => { if (target !== 'DRAW_FRAMEBUFFER') s.READ_FRAMEBUFFER_BINDING = f; if (target !== 'READ_FRAMEBUFFER') s.DRAW_FRAMEBUFFER_BINDING = f; },
+    bindSampler: (_, x) => { s.SAMPLER_BINDING = x; }, useProgram: p => { s.CURRENT_PROGRAM = p; }, bindVertexArray: v => { s.VERTEX_ARRAY_BINDING = v; }, bindBuffer: (_, b) => { s.ARRAY_BUFFER_BINDING = b; },
+    viewport: (...v) => { s.VIEWPORT = v; }, colorMask: (...v) => { s.COLOR_WRITEMASK = v; }, clearColor: (...v) => { s.COLOR_CLEAR_VALUE = v; },
+    createTexture: () => make('tex'), createFramebuffer: () => make('fb'), createBuffer: () => make('buf'), createVertexArray: () => make('vao'), createProgram: () => make('prog'), createShader: () => make('shader'),
+    texImage2D: (_t, _l, _f, w, h) => { live.set(boundTex, w * h * 4); calls.push(['texImage2D', w, h]); },
+    deleteTexture: t => { if (lost) calls.push(['deleteAfterLost']); live.delete(t); },
+    copyTexSubImage2D: (...a) => calls.push(['copy', s.READ_FRAMEBUFFER_BINDING, ...a.slice(2)]),
+    drawArrays: () => calls.push(['draw', s.DRAW_FRAMEBUFFER_BINDING, on.BLEND, on.DEPTH_TEST, s.CURRENT_PROGRAM?.kind]),
+    getProgramParameter: () => true, getUniformLocation: (_, k) => k, getAttribLocation: () => 0, isContextLost: () => lost,
+  };
+  const gl = new Proxy({ drawingBufferWidth: W, drawingBufferHeight: H }, { get: (t, k) => (k in t ? t[k] : fns[k] ?? (typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {})) });
+  const snapshot = () => JSON.stringify({ s, on, tex });
+  return { gl, live, calls, snapshot, lose: () => { lost = true; }, restore: () => { lost = false; } };
+}
+const texBytes = f => [...f.live].filter(([o]) => o.kind === 'tex').reduce((a, [, b]) => a + b, 0);
+// 一格 5 格分格的小格：主畫布 dpr 3，舊 2D 畫布 dpr 2（780×1688），目的框＝那一格的外接框
+const CELL = { crop: [300.6, 900.3, 420.9, 600.45], dest: [400.4, 200.2, 280.9, 400.3], L: [780, 1688], R: [0, 0, W, H] };
+
+void test('panes: the copy reads the default framebuffer, sized to the box only; every GL binding and switch is given back as found', () => {
+  const f = fakeGl(), p = createPanes(), before = f.snapshot();
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R);
+  assert.equal(f.snapshot(), before, 'state after take');
+  const copy = f.calls.find(c => c[0] === 'copy');
+  assert.deepEqual(copy, ['copy', null, 0, 0, 300, H - 1501, 422, 601], 'default framebuffer (null), the crop rounded out (x 300..722, rows 1031..1632 bottom-up)');
+  assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').at(-1), ['texImage2D', 282, 401], 'the cell\'s own texture: its box in the old 2D canvas (dpr 2), not the screen');
+  p.show('c1', [[10, 10], [500, 10], [500, 900], [10, 900]]);
+  p.draw(f.gl);
+  assert.equal(f.snapshot(), before, 'state after draw');
+  assert.deepEqual(f.calls.filter(c => c[0] === 'draw').at(-1), ['draw', null, false, false, 'prog'], 'pasted on the screen, no blend, no depth test');
+});
+
+void test('panes: hidden or not yet taken is not pasted; the comic ending frees every texture, the scratch one too', () => {
+  const f = fakeGl(), p = createPanes();
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); p.take(f.gl, 'c2', CELL.crop, CELL.dest, CELL.L, CELL.R);
+  const draws = () => f.calls.filter(c => c[0] === 'draw' && c[1] === null).length;
+  p.draw(f.gl); assert.equal(draws(), 0, 'nothing shown yet');
+  p.show('c1', [[0, 0], [1, 0], [1, 1]]); p.show('c3', [[0, 0], [1, 0], [1, 1]]); p.draw(f.gl); assert.equal(draws(), 1, 'only the taken and shown one');
+  p.show('c1', null); p.draw(f.gl); assert.equal(draws(), 1, 'hidden: not pasted');
+  assert.ok(texBytes(f) > 0);
+  p.drop(f.gl, 'c1'); assert.equal(p.count(), 1);
+  p.drop(f.gl, 'c2'); assert.equal(p.count(), 0); assert.equal(texBytes(f), 0, 'all gone, the scratch copy too');
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); p.drop(f.gl); assert.equal(texBytes(f), 0, 'drop() with no key: everything (leaving immersive)');
+});
+
+void test('panes: 10 comics on and off end at the same bytes; a box of another size gets a new texture, the old one freed', () => {
+  const f = fakeGl(), p = createPanes(), base = texBytes(f);
+  for (let i = 0; i < 10; i++) { for (const k of ['c1', 'c2', 'c3', 'c4']) p.take(f.gl, k, CELL.crop, CELL.dest, CELL.L, CELL.R); p.drop(f.gl); assert.equal(texBytes(f), base, `round ${i + 1}`); }
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); const one = texBytes(f);
+  p.take(f.gl, 'c1', CELL.crop, [400.4, 200.2, 100, 100], CELL.L, CELL.R);
+  assert.ok(texBytes(f) < one, 'smaller box: the larger texture freed');
+});
+
+void test('panes: after a context loss the old handles are never touched, and the next take builds everything again', () => {
+  const f = fakeGl(), p = createPanes();
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R);
+  const progs = () => [...f.live.keys()].filter(o => o.kind === 'prog').length;
+  f.lose(); p.drop(f.gl, 'c1'); // lost but the event not handled yet (it comes as a task)
+  p.lost(); p.drop(f.gl);
+  assert.equal(f.calls.filter(c => c[0] === 'deleteAfterLost').length, 0, 'no delete on dead handles');
+  f.restore(); const n = progs();
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); p.show('c1', [[0, 0], [1, 0], [1, 1]]); p.draw(f.gl);
+  assert.equal(progs(), n + 1, 'a new program'); assert.equal(p.count(), 1);
+});

@@ -350,6 +350,7 @@ const browserFiles = [
   "odin-hunt-diary.mjs",
   "odin-hunt-director.mjs",
   "odin-hunt-flight.mjs",
+  "odin-hunt-panes.mjs",
   "odin-hunt-stage.mjs",
   "odin-immersive.mjs",
   "odin-map-cells.mjs",
