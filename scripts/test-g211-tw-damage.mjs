@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { CRIT_CAP, DIGIT_FRAMES, MISS_CAP, PER_PACKET, TW_DAMAGE_ON, TW_DAMAGE_SHA256, TW_DAMAGE_URL, TW_RECTS, criticalPose, installTwDamage, rootPosition, twMobIds }
+import { ASK_CAP, RETRY_MS, CRIT_CAP, DIGIT_FRAMES, MISS_CAP, PER_PACKET, TW_DAMAGE_ON, TW_DAMAGE_SHA256, TW_DAMAGE_URL, TW_RECTS, criticalPose, installTwDamage, rootPosition, twMobIds }
   from '../ops/ro-stack/dashboard/odin-tw-damage.mjs';
 import { readTwMobs, readTwNpcs } from './lib/odin-rbl-tw.mjs';
 
@@ -22,7 +22,8 @@ const ZC = { NOTIFY_ACT: 1, NOTIFY_ACT2: 2, NOTIFY_ACT3: 3, NOTIFY_ACT_POSITION:
 const TW_MOB = 3931, RO_MOB = 1002, PC = 1, MOB = 5;
 class Entity { static TYPE_PC = PC; constructor(GID, type, job) { Object.assign(this, { GID, objecttype: type, _job: job, position: [GID, 0, 0], isGuard: false }); } }
 
-function rig({ enabled = () => true, fail = false } = {}) {
+function rig({ enabled = () => true } = {}) {
+  const clock = { t: 0 };
   const legacy = [], draws = [], sounds = [], loads = [], rendered = [], entities = new Map();
   const Damage = { TYPE, add(...args) { legacy.push(args); }, render(...args) { rendered.push(args); }, free() { legacy.push(['free']); } };
   const SpriteRenderer = { position: new Float32Array(3), size: new Float32Array(2), offset: new Float32Array(2), color: new Float32Array(4), image: {},
@@ -32,7 +33,7 @@ function rig({ enabled = () => true, fail = false } = {}) {
   let resolve, reject;
   const load = () => { loads.push(1); return new Promise((y, n) => { resolve = y; reject = n; }); };
   const tw = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: { playPosition: (f, p) => sounds.push([f, p]) }, DB: { getWeaponHitSound: w => `hit${w}.wav` },
-    isTw: e => e?.objecttype === MOB && e._job === TW_MOB, load, upload: (_gl, image) => `T:${image}`, enabled, rand: () => 0 });
+    isTw: e => e?.objecttype === MOB && e._job === TW_MOB, load, upload: (_gl, image) => `T:${image}`, enabled, rand: () => 0, now: () => clock.t });
   const hooks = new Map();
   // Legacy's handlers, the calls Entity.js makes (miss on the attacker, critical type, leftDamage / multi-hit as more adds).
   const act = pkt => { const src = entities.get(pkt.GID), dst = entities.get(pkt.targetGID), target = pkt.damage ? dst : src, type = pkt.action === 10 ? TYPE.CRIT : null;
@@ -44,7 +45,7 @@ function rig({ enabled = () => true, fail = false } = {}) {
   const spawn = (GID, type, job) => { const e = new Entity(GID, type, job); EntityManager.add(e); return e; };
   const ready = async () => { resolve(Object.fromEntries(Object.keys(TW_RECTS).map(k => [k, k]))); await new Promise(r => setImmediate(r)); };
   const frame = tick => { draws.length = 0; Damage.render('gl', 'mv', 'pj', 'fog', tick); return draws.slice(); };
-  return { Damage, SpriteRenderer, hooks, tw, legacy, draws, sounds, loads, rendered, spawn, ready, frame, fail: () => reject(new Error('x')), hit: (name, pkt) => hooks.get(ZC[name])(pkt) };
+  return { clock, Damage, SpriteRenderer, hooks, tw, legacy, draws, sounds, loads, rendered, spawn, ready, frame, fail: () => reject(new Error('x')), hit: (name, pkt) => hooks.get(ZC[name])(pkt) };
 }
 const texOf = draws => draws.map(d => d.tex);
 
@@ -170,14 +171,19 @@ void test('splash: the normal-attack splash skill packets (skill 0) on ten TW mo
   assert.equal(new Set(f.map(d => d.pos[0])).size, 10, 'each on its own monster');
 });
 
-void test('before the atlas is decoded every number is Legacy; a failed load is asked again', async () => {
+void test('before the atlas is decoded every number is Legacy; a failed load is asked again 30 s later by a TW monster, at most 3 times', async () => {
   const r = rig(); r.spawn(1, PC, 0); r.spawn(2, MOB, TW_MOB);
   r.hit('NOTIFY_ACT', { GID: 1, targetGID: 2, damage: 7, action: 10, tick: 0 });
   r.hit('NOTIFY_ACT', { GID: 1, targetGID: 2, damage: 0, action: 0, tick: 0 });
-  assert.equal(r.legacy.length, 2); assert.equal(r.frame(0).length, 0); assert.equal(r.loads.length, 1);
-  r.fail(); await new Promise(x => setImmediate(x));
-  r.hit('NOTIFY_ACT', { GID: 1, targetGID: 2, damage: 7, action: 0, tick: 0 });
-  assert.equal(r.loads.length, 2);
+  assert.equal(r.legacy.length, 2); assert.equal(r.frame(0).length, 0); assert.equal(r.loads.length, 1, 'one ask while it is in flight');
+  const fail = async () => { r.fail(); await new Promise(x => setImmediate(x)); };
+  await fail(); r.clock.t = RETRY_MS - 1;
+  r.hit('NOTIFY_ACT', { GID: 1, targetGID: 2, damage: 7, action: 0, tick: 0 }); r.spawn(3, MOB, TW_MOB);
+  assert.equal(r.loads.length, 1, 'not before 30 s');
+  r.clock.t = RETRY_MS; r.spawn(4, MOB, TW_MOB); assert.equal(r.loads.length, 2, 'a TW monster entering asks again');
+  await fail(); r.clock.t += RETRY_MS; r.hit('NOTIFY_ACT', { GID: 1, targetGID: 2, damage: 7, action: 0, tick: 0 }); assert.equal(r.loads.length, ASK_CAP, 'a TW hit asks again');
+  await fail(); r.clock.t += RETRY_MS * 10; r.spawn(5, MOB, TW_MOB); r.hit('NOTIFY_ACT', { GID: 1, targetGID: 2, damage: 7, action: 0, tick: 0 });
+  assert.equal(r.loads.length, ASK_CAP, 'never a fourth time'); assert.equal(r.legacy.length, 5, 'Legacy all along');
 });
 
 void test('no TW monster on the map: nothing is asked', () => {

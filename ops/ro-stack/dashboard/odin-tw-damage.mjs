@@ -37,6 +37,8 @@ export const DIGIT_SPACING = 14, DIGIT_MS = 826, TICK_MS = 33, PER_PACKET = 6;
 export const CRIT_MS = 210, CRIT_CAP = 64, MISS_MS = 1000, MISS_GAP = 100, MISS_CAP = 20, MISS_RISE = 100;
 // world_damage.gd:65 / combat_popups.gd:59: the height TalesWeaver takes for an actor without a measured sprite.
 export const TW_HEIGHT = 100;
+// A failed atlas request (404, offline) is asked again only by a later TW monster, at least RETRY_MS later, at most ASK_CAP times a page (CONNECTION rule 10).
+export const ASK_CAP = 3, RETRY_MS = 30000;
 const TW_MOB_MIN = 1001, TW_MOB_MAX = 3999; // Legacy DB.isMonster (DBManager.js:1180), scripts/lib/odin-rbl-tw.mjs TW_MOB_MIN / MAX
 
 // The TW monster ids among the scope's npc rows (scope.json tables.npc = readTwNpcs + readTwMobs, scripts/generate-odin-rbl-assets.mjs): the
@@ -67,14 +69,14 @@ export function criticalPose(t) {
 
 // Legacy: Damage, SpriteRenderer, EntityManager, Sound (Audio/SoundManager), DB (weapon hit sound). isTw(entity): a TW monster.
 // load(): Promise of { name: drawable } for TW_RECTS (the page's fetch + createImageBitmap); upload(gl, drawable): a texture.
-export function installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound, DB, isTw, load, upload, enabled = () => TW_DAMAGE_ON, rand = Math.random }) {
+export function installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound, DB, isTw, load, upload, enabled = () => TW_DAMAGE_ON, rand = Math.random, now = () => Date.now() }) {
   const T = Damage.TYPE, list = [], lastMiss = new Map(), frame = { type: 1 }, color = new Float32Array(4);
-  let ctx = null, images = null, asked = false, textures = null, texGl = null;
+  let ctx = null, images = null, asked = false, textures = null, texGl = null, failedAt = -Infinity;
   const stats = { tw: 0, legacy: 0, dropped: 0, asked: 0 };
   const want = () => {
-    if (asked || !enabled()) return;
+    if (asked || !enabled() || stats.asked >= ASK_CAP || now() - failedAt < RETRY_MS) return;
     asked = true; stats.asked++;
-    load().then(got => { images = got; }, () => { asked = false; }); // a failed ask may be asked again by the next TW monster
+    load().then(got => { images = got; }, () => { asked = false; failedAt = now(); });
   };
   const add = Damage.add, render = Damage.render, free = Damage.free; // oxlint-disable-line typescript/unbound-method -- saved originals, called with .apply(this)
   const entityAdd = EntityManager.add;
