@@ -1,0 +1,104 @@
+// G8L-211 mem-growth：原廠特效（vendor/rbl ThreeDEffect／TwoDEffect／Cylinder…）每個實例在 init 用 WebGL.texture 建自己的貼圖，free 不刪；
+// 狩獵與地圖環境特效每播一次漏一張（正式機 prt_fild08 自動狩獵約 +145 張／分，REPORT.md）。odin-rbl-effect-free.mjs 外包 free 刪掉。
+// 在真的 WebGL2（無頭 Chromium）裡用原廠類別本身跑：同一批特效播 N 次（init → 載好 → free），存活貼圖數要回到原水位；
+// 對照組不包，數字證明原廠會漏 N 張。另外守：共用貼圖列（sharedTexture）、精靈幀貼圖不被誤刪；還在載就被 free 的，載好時就刪。
+// 檔案載入（Client.loadFile）換成回一張 2×2 TGA（Texture.load 的 TGA 路徑），其餘全是原廠碼。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join, normalize } from 'node:path';
+import test, { after, before } from 'node:test';
+import { chromium } from 'playwright';
+
+const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard');
+const N = 20;
+const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
+try {
+  const wrap = new URLSearchParams(location.search).get('wrap') === '1';
+  const N = ${N};
+  const [{ default: Client }, { default: ThreeDEffect }, { default: TwoDEffect }, { default: Cylinder }] = await Promise.all(['/rbl/Core/Client.js',
+    '/rbl/Renderer/Effects/ThreeDEffect.js', '/rbl/Renderer/Effects/TwoDEffect.js', '/rbl/Renderer/Effects/Cylinder.js'].map(u => import(u)));
+  if (wrap) { const { freeOwnTextures } = await import('/odin-rbl-effect-free.mjs'); freeOwnTextures(ThreeDEffect); freeOwnTextures(TwoDEffect); freeOwnTextures(Cylinder, { buffers: ['buffer'] }); }
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const live = { tex: 0, buf: 0 }, dead = new WeakSet();
+  for (const [k, c, d] of [['tex', 'createTexture', 'deleteTexture'], ['buf', 'createBuffer', 'deleteBuffer']]) {
+    const C = gl[c].bind(gl), D = gl[d].bind(gl);
+    gl[c] = () => { live[k]++; return C(); };
+    gl[d] = o => { if (o && !dead.has(o)) { dead.add(o); live[k]--; } return D(o); };
+  }
+  const tga = new Uint8Array([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, ...new Array(16).fill(200)]).buffer;
+  let pending = 0; const loads = [];
+  Client.loadFile = (name, onload) => { pending++; loads.push(() => { pending--; onload(tga.slice(0)); }); };
+  const flush = async () => { while (loads.length) loads.shift()(); await new Promise(r => setTimeout(r, 0)); };
+  const Inst = () => ({ position: [0, 0, 0], otherPosition: [0, 0, 0], startTick: 0, endTick: 1000, duration: 1000 }), Init = { ownerAID: 1 };
+  const make = {
+    '3D file': () => new ThreeDEffect({ type: '3D', file: 'effect/x.tga', duration: 1000 }, Inst(), Init),
+    '3D fileList': () => new ThreeDEffect({ type: '3D', fileList: ['a.tga', 'b.tga', 'c.tga'], duration: 1000 }, Inst(), Init),
+    '2D': () => new TwoDEffect({ type: '2D', file: 'effect/x.tga', duration: 1000 }, Inst(), Init),
+    'Cylinder': () => new Cylinder({ type: 'CYLINDER', textureName: 'x', duration: 1000, totalCircleSides: 8, circleSides: 8, repeatTextureX: 1, topSize: 1, bottomSize: 1, height: 1 }, Inst(), Init),
+  };
+  const out = { wrap, rows: {} };
+  for (const [label, mk] of Object.entries(make)) {
+    const base = { ...live };
+    for (let i = 0; i < N; i++) { const e = mk(); e.init(gl); await flush(); e.free(gl); }
+    const played = { tex: live.tex - base.tex, buf: live.buf - base.buf };
+    // 還在載就被 free（怪死了、換圖）：回呼之後才回來
+    const b2 = { ...live };
+    for (let i = 0; i < N; i++) { const e = mk(); e.init(gl); e.free(gl); await flush(); }
+    out.rows[label] = { played, early: { tex: live.tex - b2.tex, buf: live.buf - b2.buf } };
+  }
+  // 共用貼圖列（原廠 EndureEffect 那種）：兩個實例共用一張，先結束的那個不能刪到別人的
+  { const row = { type: '3D', file: 'effect/shared.tga', sharedTexture: true, duration: 1000 };
+    const a = new ThreeDEffect(row, Inst(), Init), b = new ThreeDEffect(row, Inst(), Init); a.init(gl); b.init(gl); await flush();
+    a.free(gl); out.sharedAlive = gl.isTexture(b.texture); b.free(gl); }
+  // 精靈幀貼圖（MemoryManager 的）不是這個特效的
+  { const spr = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, spr); const e = new ThreeDEffect({ type: '3D', spriteName: 'x', duration: 1000 }, Inst(), Init); e.init(gl); await flush();
+    e.spriteRessource = { frames: [{ texture: spr }] }; e.texture = spr; e.free(gl); out.spriteAlive = gl.isTexture(spr); }
+  out.pending = pending;
+  window.__out = out;
+} catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
+</script>`;
+
+let server, browser;
+before(async () => {
+  server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+    const file = normalize(path.startsWith('/rbl/') ? join(DASH, 'vendor/rbl', path.slice(5)) : join(DASH, path.slice(1)));
+    if (!file.startsWith(normalize(DASH))) { res.writeHead(403); res.end(); return; }
+    try { const body = readFileSync(file); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  browser = await chromium.launch({ headless: true });
+}, { timeout: 120000 });
+after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
+
+async function run(wrap) {
+  const page = await browser.newPage();
+  try {
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/?wrap=${wrap ? 1 : 0}`);
+    const out = await (await page.waitForFunction(() => window.__out, null, { timeout: 60000 })).jsonValue();
+    assert.equal(out.error, undefined, out.error);
+    assert.deepEqual(errors, [], 'no page error');
+    assert.equal(out.pending, 0, 'every load came back');
+    return out;
+  } finally { await page.close(); }
+}
+
+const WANT_LEAK = { '3D file': { tex: N, buf: 0 }, '3D fileList': { tex: 3 * N, buf: 0 }, '2D': { tex: N, buf: 0 }, 'Cylinder': { tex: N, buf: N } };
+
+test('Legacy as it is: every effect played leaves its own texture (and a cylinder its buffer) behind', { timeout: 120000 }, async () => {
+  const out = await run(false);
+  for (const [label, want] of Object.entries(WANT_LEAK)) assert.deepEqual(out.rows[label].played, want, label);
+});
+
+test(`wrapped: after ${N} plays of each effect the live texture and buffer count is back where it was`, { timeout: 120000 }, async () => {
+  const out = await run(true);
+  for (const label of Object.keys(WANT_LEAK)) {
+    assert.deepEqual(out.rows[label].played, { tex: 0, buf: 0 }, `${label}: played and freed`);
+    assert.deepEqual(out.rows[label].early, { tex: 0, buf: 0 }, `${label}: freed while its texture was loading`);
+  }
+  assert.equal(out.sharedAlive, true, 'a shared texture another instance still uses is not deleted');
+  assert.equal(out.spriteAlive, true, 'a sprite frame texture (MemoryManager) is not deleted');
+});
