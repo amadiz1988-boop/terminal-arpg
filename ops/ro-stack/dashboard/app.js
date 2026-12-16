@@ -5144,13 +5144,15 @@ function loadOdinExplore() {
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
     canvas: () => odinRblStage?.canvas ?? null, left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); },
-    immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); }, sound: pageAudioCopy })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
+    immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); }, sound: pageAudioCopy, drone: () => odinRblStage?.drone?.() ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
       camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: (ms, name) => odinRblStage?.exploreLoading?.(ms, name),
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
+      drone: () => odinRblStage?.drone?.() ?? null, // G8L-211 城鎮空拍機：開著時搖桿／WASD 送空拍機，不送角色指令（odin-explore.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
+      wipe: (x, y) => odinRblStage?.glassClaims?.(x, y) ?? false, // G8L-211 鏡頭玻璃層：起點在霧／水上＝擦、不轉鏡頭
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
     odinExplore.update(odinExploreField);
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
@@ -5242,6 +5244,9 @@ globalThis.roOdinEye?.mount({
   releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
+  // r9 (user 12/10): the loading page's bar is the travel hold's share (loadShare: the preload's real bytes and Legacy's own progress), 100 only once the
+  // stage shows the map (ready: loaded, drawn, its reveal's hold over).
+  scenePercent: () => (odinRblStage ? loadShare(odinRblStage, odinRblStage.ready()) : 0),
   // odin-smooth B: the open asked for is still on its way to a first frame (stage or lane loading, no base yet, map loading): the eye holds its shatter.
   sceneWait: () => odinSightWanted && odinRblLoad !== null && (odinSightLink === null || odinRblStage?.waiting() === true),
   // push-sweep V4 (12/15 ruling, user R3): no button and nothing sent on its own. The wait screen says what the sight link is really doing
@@ -7482,14 +7487,16 @@ function travelHold(destination) {
 // The share is the larger of two real counts: Legacy's own load progress (files, then parse and GPU) and the destination's bytes already read by the
 // preload (roOpeningPreload, the same files; up to 90%: what is left after the download is Legacy's). It never goes back.
 let travelHoldShare = 0;
+function loadShare(stage, done) {
+  const p = globalThis.roOpeningPreload?.progress(), bytes = p?.sized && p.total > 0 ? p.loaded / p.total : 0;
+  return Math.max(done ? 100 : Math.min(99, Number(stage.loadPercent()) || 0), Math.floor(bytes * 90));
+}
 function paintTravelHold(on, stage, mapId, name) {
   const overlay = $('#worldMapTravelCinematic'), status = $('#worldMapTravelCinematicStatus');
   overlay.toggleAttribute('data-hold', on);
   status.classList.toggle('hidden', !on);
   if (!on) { travelHoldShare = 0; return; }
-  const p = globalThis.roOpeningPreload?.progress(), bytes = p?.sized && p.total > 0 ? p.loaded / p.total : 0;
-  const engine = stage.mapState(mapId) === 'ready' ? 100 : Math.min(99, Number(stage.loadPercent()) || 0);
-  travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));
+  travelHoldShare = Math.max(travelHoldShare, loadShare(stage, stage.mapState(mapId) === 'ready'));
   overlay.style.setProperty('--travel-load', String(travelHoldShare / 100));
   status.textContent = `正在進入 ${name}　${travelHoldShare}%`;
 }

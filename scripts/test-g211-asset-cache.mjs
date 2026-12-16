@@ -192,7 +192,8 @@ function fakeServer(contents, { untracked = new Set(), redirected = new Set() } 
     const decoded = decodeURIComponent(url.pathname), key = decoded.startsWith('/ro/client/rbl/') ? decoded.toLowerCase() : decoded, text = contents[key];
     if (text === undefined) return null;
     const v = url.searchParams.get('v'), ok = v === sha(text).slice(0, 16);
-    if (range) { const [, a, b] = /bytes=(\d+)-(\d*)/.exec(range); return new Response(text.slice(Number(a), b ? Number(b) + 1 : undefined), { status: 206 }); }
+    if (range) { const [, a, b] = /bytes=(\d+)-(\d*)/.exec(range), part = text.slice(Number(a), b ? Number(b) + 1 : undefined); // 同 asset-versions.mjs:145：?v= 對的 206 也帶 x-asset-v
+      return new Response(part, { status: 206, headers: { 'content-range': `bytes ${a}-${Number(a) + part.length - 1}/${text.length}`, ...(ok ? { 'x-asset-v': v } : {}) } }); }
     const response = new Response(text, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-encoding': 'br', ...(ok ? { 'x-asset-v': v } : {}) } });
     if (redirected.has(key)) Object.defineProperty(response, 'redirected', { value: true });
     return response;
@@ -294,6 +295,34 @@ async function swRules(source = SW) {
   await music.request('/', { mode: 'navigate' });
   assert.equal((await music.request('/ro/client/bgm/track.mp3', { range: 'bytes=0-' })).status, 206);
   assert.equal(music.caches.stores.get('g8-assets-1').has('/ro/client/bgm/track.mp3'), true, 'audio stored whole in the background');
+  // R41 R2c：從頭要（bytes=0-）只抓一份 ?v=：串流給元素、同一份存進本機（206 存成 200、不帶 content-range）；同時來的整檔請求等它，不另抓。
+  const trackCalls = music.calls.filter(call => call.path.startsWith('/ro/client/bgm/track.mp3'));
+  assert.equal(trackCalls.length, 1, 'one download for the stream and the store'); assert.match(trackCalls[0].path, /[?]v=/);
+  const kept = music.caches.stores.get('g8-assets-1').get('/ro/client/bgm/track.mp3');
+  assert.equal(kept.status, 200); assert.equal(kept.headers.get('content-range'), null); assert.equal(await kept.clone().text(), 'music-bytes');
+  contents['/ro/client/npcs/film.mp4'] = 'film-bytes!';
+  const film = swWorld(fakeServer(contents), source, url => (url.pathname === '/ro/client/npcs/film.mp4' ? new Promise(resolve => setTimeout(resolve, 30)) : null));
+  await film.request('/', { mode: 'navigate' });
+  const [played, listed] = await Promise.all([film.request('/ro/client/npcs/film.mp4', { range: 'bytes=0-' }), film.request('/ro/client/npcs/film.mp4')]);
+  assert.equal(played.status, 206); assert.equal(await played.text(), 'film-bytes!'); assert.equal(await listed.text(), 'film-bytes!');
+  assert.equal(film.calls.filter(call => call.path.startsWith('/ro/client/npcs/film.mp4')).length, 1, 'the preload waits for the stream\'s copy');
+  // 伺服器沒確認版本、只回一部分、或轉址：串流照給，不存這份；音樂改在背景整首抓一次存（原本的做法）。
+  for (const [name, bend] of [['unconfirmed', r => { r.headers.delete('x-asset-v'); return r; }],
+    ['partial', r => new Response('musi', { status: 206, headers: { 'content-range': 'bytes 0-3/11', 'x-asset-v': r.headers.get('x-asset-v') } })],
+    ['redirected', r => Object.defineProperty(r, 'redirected', { value: true })]]) {
+    const odd = swWorld((url, range) => { const r = fakeServer(contents)(url, range); return r && range && url.pathname === '/ro/client/bgm/track.mp3' ? bend(r) : r; }, source);
+    await odd.request('/', { mode: 'navigate' });
+    assert.equal((await odd.request('/ro/client/bgm/track.mp3', { range: 'bytes=0-' })).status, 206);
+    assert.equal(odd.calls.filter(call => call.path.startsWith('/ro/client/bgm/track.mp3')).length, 2, `${name}: the stream is not kept, the whole track is fetched`);
+    assert.equal(await odd.caches.stores.get('g8-assets-1').get('/ro/client/bgm/track.mp3').clone().text(), 'music-bytes', `${name}: the stored copy is the whole confirmed track`);
+  }
+  // 中途的段（bytes=N-）照舊走網路，不存。
+  const mid = swWorld(fakeServer(contents), source);
+  await mid.request('/', { mode: 'navigate' });
+  assert.equal(await (await mid.request('/ro/client/npcs/film.mp4', { range: 'bytes=5-' })).text(), 'bytes!');
+  assert.equal(mid.caches.stores.get('g8-assets-1')?.has('/ro/client/npcs/film.mp4') ?? false, false, 'a middle range is not stored');
+  assert.equal(await (await mid.request('/ro/client/bgm/track.mp3', { range: 'bytes=6-' })).text(), 'bytes');
+  assert.equal(mid.caches.stores.get('g8-assets-1').has('/ro/client/bgm/track.mp3'), true, 'music asked from the middle: stored whole in the background');
 }
 
 // 讀取優化 ③（C）：頁面交來這次要載的路徑，SW 先併發取它們用得到的版本片（去重、有上限的併發），之後每個檔不再各自等一次片；壞輸入不報錯、不取。
@@ -463,8 +492,9 @@ test('page: the opening preload skips files already in the store (no GET, no HEA
 const SW_MUTANTS = [
   ['same version served without request', "if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);", ''],
   ['version check dropped', "hit.headers.get('x-asset-v') === v)) return await ranged", "true)) return await ranged"],
-  ['store without server confirmation', "(v ? response.headers.get('x-asset-v') === v : true)", 'true'],
-  ['download without ?v=', 'v ? `${pathname}?v=${v}` : pathname', 'pathname'],
+  ['store without server confirmation', "const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true)", 'const ok = response.status === 200 && !response.redirected && true'],
+  ['download without ?v=', 'fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: \'same-origin\', signal })', 'fetch(pathname, { credentials: \'same-origin\', signal })'],
+  ['stream without ?v=', 'fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: \'same-origin\', headers', 'fetch(pathname, { credentials: \'same-origin\', headers'],
   ['not in table still cached', "if (!hashed && !v) return await fetch(request);", ''],
   ['no range slicing', "if (!range || (!range[1] && !range[2])) return hit;", 'return hit;'],
   ['suffix range', 'Math.max(0, size - Number(range[2]))', '0'],
@@ -480,9 +510,17 @@ const SW_MUTANTS = [
   ['scope widened', "if (url.origin !== self.location.origin || url.search || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
   ['POST intercepted', "if (request.method !== 'GET') return;", ''],
   ['hashed regex', 'const HASHED = /\\.[0-9a-f]{16}\\.[a-z0-9.]+$|', 'const HASHED = /\\.[0-9a-f]{99}\\.[a-z0-9.]+$|'],
-  ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));', ''],
+  ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));\n      return await fetch(request);', 'return await fetch(request);'],
+  ['stream fallback not stored', "else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {})); }", 'else release();'],
+  ['stream not kept', "if (/^bytes=0-$/.test(request.headers.get('range').trim())) return await streamAndKeep(event, cache, pathname, v);", ''],
+  ['stream kept unconfirmed', "&& !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);\n    if (whole)", "&& true;\n    if (whole)"],
+  ['partial 206 kept', 'Number(span[1]) + 1 === Number(span[2])', 'true'],
+  ['middle range kept', '/^bytes=0-$/.test(', '/^bytes=[0-9]+-$/.test('],
+  ['content-range kept', " headers.delete('content-range');", ''],
+  ['preload does not wait', 'if (pending) { await pending;', 'if (false) { await pending;'],
   ['rbl key case', ".replace(/[A-Z]/g, c => c.toLowerCase())", ''],
-  ['redirect stored', '&& !response.redirected', ''],
+  ['redirect stored', 'response.status === 200 && !response.redirected', 'response.status === 200'],
+  ['stream redirect kept', '      && !response.redirected && (v ?', '      && (v ?'],
   ['warm message type', "data?.type === 'warm-versions' && Array.isArray(data.paths)", 'Array.isArray(data?.paths)'],
   ['warm scope', "if (!SCOPE.test(pathname) || HASHED.test(pathname)) continue;", "if (HASHED.test(pathname)) continue;"],
   ['warm hashed', "if (!SCOPE.test(pathname) || HASHED.test(pathname)) continue;", "if (!SCOPE.test(pathname)) continue;"],

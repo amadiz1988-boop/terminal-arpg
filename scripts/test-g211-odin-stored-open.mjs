@@ -83,12 +83,13 @@ ${[...scripts, 'odin-eye.js'].map(file => `<script src="/${file}"></script>`).jo
 window.texts = []; const ft = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...rest) { window.texts.push(String(t)); return ft.call(this, t, ...rest); };
 window.wait = true; window.pct = 0; window.linkStatus = null; window.maint = location.hash === '#maint'; window.intents = []; window.writes = [];
 window.eye = window.roOdinEye.mount({ storage: location.hash === '#maint' ? { getItem: () => '2', setItem: (k, v) => window.writes.push(v), removeItem() {} } : null, legacyScene: () => ({ active: () => false, loadPercent: () => window.pct }),
-  sceneWait: () => window.wait, sceneStatus: () => window.linkStatus, maintenance: () => window.maint, onIntent: on => window.intents.push(on) });
+  sceneWait: () => window.wait, sceneStatus: () => window.linkStatus, maintenance: () => window.maint, onIntent: on => window.intents.push(on),
+  scenePercent: window.SHARE ? () => window.share : undefined }); // web-perf-bisect r9: the page's share (app.js scenePercent) where a case gives one
 window.setMaint = on => { window.maint = on; window.eye.maintenanceChanged(); };
 </script></body></html>`;
 }
 // steps：'run' 推時鐘（毫秒）、'set' 改頁面狀態、'status' 把等待狀態設成某句並核對畫出的字、'maint' 開關維護、'press' 玩家按眼鈕、
-// 'expect' 核對眼的狀態（open／intents／hint／class）、'shot' 存 390 寬截圖（EYE_STUCK_SHOTS=<dir>）。
+// 'expect' 核對眼的狀態（open／intents／hint／class）、'shot' 存 390 寬截圖（EYE_STUCK_SHOTS=<dir>）、'pct' 核對讀條畫出的百分比。
 async function stuckCase(steps, sources = {}, hash = '') {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
@@ -96,6 +97,7 @@ async function stuckCase(steps, sources = {}, hash = '') {
     const page = await context.newPage();
     const sent = []; // 頁面主動發的請求（樣式附屬的圖不算）：這條規則下，等再久也不該有任何一筆
     page.on('request', request => { if (['fetch', 'xhr', 'eventsource'].includes(request.resourceType())) sent.push(new URL(request.url()).pathname); });
+    if (steps.share) await page.addInitScript(() => { window.SHARE = true; window.share = 0; });
     await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); // 暫停：時間只由測試推進
     await page.goto(`http://localhost/${hash}`, { waitUntil: 'load' });
     if (!hash) await page.evaluate(() => window.eye.open(true));
@@ -112,6 +114,7 @@ async function stuckCase(steps, sources = {}, hash = '') {
       else if (action === 'open') { await page.evaluate(() => window.eye.open(true)); await frames(); } // 不經按鈕直接要開（進城鎖全開 lockFull 走的就是這條）
       else if (action === 'shot') { if (process.env.EYE_STUCK_SHOTS) await page.screenshot({ path: join(process.env.EYE_STUCK_SHOTS, value) }); }
       else if (action === 'expect') { const got = await info(); for (const [key, want] of Object.entries(value)) assert.deepEqual(got[key], want, `${note}（${key}）`); }
+      else if (action === 'pct') { await page.evaluate(() => { window.texts.length = 0; }); await page.clock.runFor(400); assert.equal(await page.evaluate(() => [...window.texts].reverse().find(t => /^\d+%$/.test(t)) ?? null), value, note); }
       else if (action === 'nolabel') { await page.evaluate(() => { window.texts.length = 0; }); await page.clock.runFor(500); assert.ok(!/連線/.test((await label()) ?? ''), note); }
     }
     assert.deepEqual(sent, [], '等待期間頁面自己沒發任何請求');
@@ -146,6 +149,14 @@ const STUCK_MUTANTS = {
   restoreIgnoresMaint: [eyeMutant('if (st.destroyed || level === 0 || maintenance()) return;', 'if (st.destroyed || level === 0) return;'), 'boot'],
   maintNeverClears: [eyeMutant("const maintenance = () => safe(options.maintenance) === true;", "const maintenance = () => safe(options.maintenance) === true || st.hint !== null;"), 'maintenance'],
 };
+// r9（使用者 12/10）：loading 頁的讀條＝頁面的份額（app.js scenePercent：預載真實位元組＋Legacy 進度，同 paintTravelHold）；頁面給了就用它，沒給照舊讀 Legacy 的 loadPercent。
+// 合併註記（G8L-211 r41→main）：來源原本用「卡 0% 重試次數」間接驗份額，main V4 拿掉了那條重試；改成直接核對等待畫面畫出的百分比。
+STUCK_CASES.share = Object.assign([['run', 9000], ['set', { share: 37 }], ['pct', '37%', '頁面份額 37%（Legacy 仍 0%）：讀條用份額']], { share: true });
+STUCK_CASES.legacyPct = [['run', 9000], ['set', { pct: 37 }], ['pct', '37%', '頁面沒給份額：照舊讀 Legacy 的 37%']];
+void test('r9 讀條：頁面給了份額（scenePercent）就用份額', { timeout: 120000 }, () => stuckCase(STUCK_CASES.share));
+void test('r9 讀條：頁面沒給份額就讀 Legacy 的 loadPercent', { timeout: 120000 }, () => stuckCase(STUCK_CASES.legacyPct));
+STUCK_MUTANTS.shareIgnored = [eyeMutant('(options.scenePercent ? options.scenePercent() : options.legacyScene', '(false ? options.scenePercent() : options.legacyScene'), 'share'];
+STUCK_MUTANTS.noFallback = [eyeMutant('(options.scenePercent ? options.scenePercent() : options.legacyScene?.()?.loadPercent?.())', '(options.scenePercent ? options.scenePercent() : 0)'), 'legacyPct'];
 void test('變異（規則 2，眼）必須紅', { timeout: 900000 }, async () => {
   for (const [name, [sources, scenario]] of Object.entries(STUCK_MUTANTS)) await assert.rejects(() => stuckCase(STUCK_CASES[scenario], sources(), scenario === 'boot' ? '#maint' : ''), red(name));
 });

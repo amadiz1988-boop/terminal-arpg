@@ -166,17 +166,31 @@ const held = async page => {
   assert.equal(await veil(page), null, '停黑中關眼／換圖：遮罩拆掉、不再回來');
 };
 void test('r5 抵達遮罩：剛進圖停黑到 settled＋畫順（至少 3 幀、連 2 幀 <50ms），最多 2.5 秒', () => run(SHELL, held));
+// web-perf-bisect r9：揭露停黑「在 loading 頁後面」（behind，舞台的 ready() 等它）只在畫布不在畫面上、也沒有傳送黑幕接手時成立；停黑結束、cancel 都歸零。
+const behindShell = async page => {
+  const a = await page.evaluate(() => { document.getElementById('c').hidden = true; window.B.shown = () => false; window.ok = false; window.B.settled = () => window.ok; window.B.reveal = true; window.B.remove(() => {}); return window.B.behind; });
+  assert.equal(a, true, '畫布藏著、沒有傳送黑幕：behind');
+  await page.evaluate(() => { window.ok = true; });
+  await tick(page, 200);
+  assert.equal(await page.evaluate(() => window.B.behind), false, '停黑結束：歸零');
+  await page.evaluate(() => { window.ok = false; window.B.reveal = true; window.B.remove(() => {}); window.B.cancel(); });
+  assert.equal(await page.evaluate(() => window.B.behind), false, 'cancel 歸零');
+  const b = await page.evaluate(() => { window.B.cover(); window.B.reveal = true; window.B.remove(() => {}); return window.B.behind; });
+  assert.equal(b, false, '傳送黑幕接手的揭露：黑幕蓋著，不是 behind');
+};
+void test('r9 behind：只在 loading 頁後面；停黑結束、cancel 歸零', () => run(SHELL, behindShell));
 
 // 變異：每個改壞外殼一處，對應的判定必須紅。
 const BAD = {
-  holdIgnored: [mutate("if (typeof own.settled === 'function') anim = hold(out); else out();", 'out();'), held],
+  holdIgnored: [mutate("if (typeof own.settled === 'function') { own.behind = !took && !onScreen(); anim = hold(out); } else out();", 'out();'), held], // D31 r9: anchor text only
+  behindOverLegacy: [mutate('own.behind = !took && !onScreen();', 'own.behind = !took;'), held], // r9: a canvas on the screen is not behind the loading page (2.5 s cap, black fade)
   holdNoSettled: [mutate('calm >= 2 && own.settled())', 'calm >= 2)'), held],
   holdNoCalm: [mutate('calm >= 2 && own.settled())', 'own.settled())'), held],
   holdCalmNotReset: [mutate('calm = now - last < HOLD.smooth ? calm + 1 : 0;', 'calm++;'), held],
   holdNoFrames: [mutate('(n >= HOLD.frames && calm', '(calm'), held],
-  holdNoCap: [mutate('now - t0 >= HOLD.max || ', ''), held],
-  holdCap3s: [mutate('max: 2500 }', 'max: 3000 }'), held],
-  holdCap2s: [mutate('max: 2500 }', 'max: 2000 }'), held],
+  holdNoCap: [mutate('now - t0 >= (own.behind ? HOLD.behind : HOLD.max) || ', ''), held], // D31 r9: anchor text only
+  holdCap3s: [mutate('max: 2500,', 'max: 3000,'), held], // D31 r9: anchor text only
+  holdCap2s: [mutate('max: 2500,', 'max: 2000,'), held], // D31 r9: anchor text only
   holdNotRecorded: [mutate('own.held = now - t0; done();', 'done();'), held],
   holdCancelIgnored: [mutate('    if (run.cancelled) return;\n    const now = performance.now();', '    const now = performance.now();'), held],
   instant: [mutate("typeof requestAnimationFrame !== 'function' ||", 'true ||'), timeline],
@@ -184,7 +198,10 @@ const BAD = {
   noFadeOut: [mutate('anim = fade(0.01, () => { anim = null; drop(); });', 'anim = null; drop();'), timeline],
   shortFade: [mutate('const DURATION = 500;', 'const DURATION = 100;'), timeline],
   wholePage: [mutate('canvas.after(veil);', 'document.body.append(veil);'), timeline],
-  cancelKeepsCallback: [mutate('cancel() { if (anim) anim.cancelled = true; anim = null; drop();', 'cancel() { anim = null; drop();'), closed],
+  cancelKeepsCallback: [mutate('cancel() { own.behind = false; if (anim) anim.cancelled = true; anim = null; drop();', 'cancel() { own.behind = false; anim = null; drop();'), closed], // D31 r9: anchor text only
+  cancelKeepsBehind: [mutate('cancel() { own.behind = false; ', 'cancel() { '), behindShell], // r9
+  behindUnderCover: [mutate('own.behind = !took && !onScreen();', 'own.behind = !onScreen();'), behindShell], // r9
+  behindNotEnded: [mutate('const out = () => { own.behind = false; ', 'const out = () => { '), behindShell], // r9
   keepsFirstCallback: [mutate('    if (anim) anim.cancelled = true;\n', ''), twice],
   cutIgnored: [mutate('    if (cut) { own.cancel(); cb?.(); return; }', '    if (false) { own.cancel(); cb?.(); return; }'), hardCut],
   cutSticks: [mutate('    own.reveal = own.cut = false;', '    own.reveal = false;'), hardCut],
@@ -259,7 +276,7 @@ try {
     return { veil: veil ? +veil.style.opacity : null, veilShown: Boolean(veil && !veil.hidden && veil.parentNode === rbl?.parentNode), rblShown: Boolean(rbl && !rbl.hidden),
       preparing: window.preparing, hero: (hero => hero && [...hero.position].slice(0, 2).map(Math.round))(EntityManager.get(Session.AID)), rendering: Renderer.rendering };
   };
-  window.eye = window.roOdinEye.mount({ storage: null, legacyScene: () => stage,
+  window.eye = window.roOdinEye.mount({ storage: null, legacyScene: () => stage, sceneWait: () => window.sceneWait?.() ?? null, // r9: the page's sceneWait (app.js) where a scenario sets it
     onIntent: on => { if (on) { feed = stage.open(); window.base('prt_fild08', 170, 370); } else { feed?.close(); feed = null; } } });
 } catch (error) { out.error = String(error?.stack ?? error); }
 out.done = true;
@@ -286,6 +303,7 @@ async function withEyeServer(fn) {
       if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(eyePage(server.css ?? EYE_CSS)); return; }
       if (url.pathname === '/ro/client/rbl/index.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(readFileSync(join(root, 'ro/client/rbl/index.json'))); return; }
       if (url.pathname === '/odin-rbl-stage.mjs' && server.stage) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(server.stage); return; }
+      if (url.pathname.startsWith('/r8-tex/')) { (server.tex ??= new Map()).set(url.pathname, res); return; } // r8: an image the test answers (texSend) or never
       if (server.files?.[url.pathname] !== undefined) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(server.files[url.pathname]); return; } // r7: a mutated copy (Background stub)
       const ours = rblKeyOfPath(url.pathname) && await serveRbl(url.pathname, res, req, {});
       if (ours) return;
@@ -437,6 +455,73 @@ const arrivalVeil = async server => {
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 };
+// web-perf-bisect r8（中控 12/10；R39 暖快取收幕後 0.7 秒 336 ms）：Legacy 的地圖貼圖（Models.js:127、Water.js:103 經 WebGL.texture → Texture.load）
+// 在地圖載完後才陸續到、到了才去洋紅＋上傳，原廠不等。揭露也等它們：還有貼圖在載就停黑（2.5 秒上限內），到齊才收；
+// 換下一張圖時，上一張圖沒到的貼圖（Texture.load 沒有 onerror）不拖住新圖的揭露。
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64');
+const texSend = async (server, path) => { for (let i = 0; i < 200 && !server.tex?.has(path); i++) await new Promise(ok => setTimeout(ok, 25)); const res = server.tex?.get(path); assert.ok(res, `texture request ${path} reached the server`); res.writeHead(200, { 'content-type': 'image/png' }); res.end(PNG); };
+const texLoad = (page, path) => page.evaluate(async path => { const { default: Texture } = await import('/vendor/rbl/Utils/Texture.js'); window.texDone ??= {}; Texture.load(path, ok => { window.texDone[path] = ok; }); }, path);
+const arrivalTextures = async server => {
+  const { page, ctx, errors } = await openEye(server, server.source);
+  try {
+    await page.evaluate(() => window.base('pay_fild01', 100, 100));
+    await tick(page, 100);
+    await texLoad(page, '/r8-tex/model.png'); // 這張圖的模型貼圖：地圖載完時還沒到
+    assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+    const seen = [];
+    for (let t = 16; t <= 1600; t += 16) { await tick(page, 16); seen.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    const brief = () => seen.map(s => `${s.t}:${s.veil === null ? '-' : s.veil.toFixed(2)}`).join(' ');
+    const from = seen.findIndex(s => s.veil !== null);
+    assert.ok(from >= 0 && seen.slice(from).every(s => s.veil >= 0.99), `貼圖還在載：揭露停在全黑（不在載完前收）：${brief()}`);
+    await texSend(server, '/r8-tex/model.png');
+    await page.waitForFunction(() => window.texDone?.['/r8-tex/model.png'] === true, null, { timeout: 10000 });
+    for (let t = 1616; t <= 2400; t += 16) { await tick(page, 16); seen.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    assert.ok(seen.find(s => s.t > 1600 && s.veil === null)?.rblShown, `貼圖到齊：停黑結束、淡出收掉，Legacy 畫面在（2.5 秒上限前）：${brief()}`);
+    // 上一張圖沒到的貼圖（永遠不回）不拖住下一張圖：換圖後照常 1 秒內收。
+    await texLoad(page, '/r8-tex/never.png');
+    await page.evaluate(() => window.base('prt_fild08', 170, 370));
+    await tick(page, 100);
+    assert.equal(await page.evaluate(() => window.loadMap()), 'prt_fild08.rsw');
+    const next = [];
+    for (let t = 16; t <= 1600; t += 16) { await tick(page, 16); next.push({ t, ...(await page.evaluate(() => window.look())) }); }
+    const at = next.findIndex(s => s.veil !== null), gone = next.slice(at).find(s => s.veil === null);
+    assert.ok(at >= 0 && gone && gone.rblShown && gone.t <= next[at].t + 1000, `換圖：上一張圖沒到的貼圖不算，1 秒內收：${next.map(s => `${s.t}:${s.veil === null ? '-' : s.veil.toFixed(2)}`).join(' ')}`);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+};
+// web-perf-bisect r9（使用者 12/10：logo 讀不到的一律由奧丁之眼 loading 頁蓋住，直到同一份清單全好、停黑條件成立才揭露）：
+// 眼還在 loading 頁（第一次開眼、地圖在途）時進的圖，地圖載完後的停黑期間眼仍是 loading 頁——不顯示 Legacy、loading 頁上不蓋黑幕；
+// 地圖貼圖到了、停黑條件成立才換成 Legacy 畫面（之後照既有規則從全黑淡入）。烘焙（odin-gfx baking）這個測試台沒有地圖資料、Ground.init 不跑，在 test-g211-odin-gfx 測。
+const loadingPage = async server => {
+  server.stage = server.source === STAGE ? null : server.source;
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.clock.install({ time: 0 });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.waitForFunction(() => window.__out?.done, null, { timeout: 120000 });
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await page.evaluate(() => { window.sceneWait = () => window.stage.waiting(); }); // as app.js sceneWait once the lane is up
+    await page.click('#odinEyeToggle');
+    await tick(page, 100);
+    await texLoad(page, '/r8-tex/r9-first.png'); // 這張圖的一張貼圖：地圖載完時還沒到
+    assert.equal(await page.evaluate(() => window.loadMap()), 'prt_fild08.rsw');
+    const held = await sample(page, 3000);
+    const brief = list => list.map(s => `${s.t}:${s.rblShown ? 'L' : 'p'}${s.veilShown ? `/${s.veil.toFixed(2)}` : ''}`).join(' ');
+    const bar = () => page.evaluate(() => document.getElementById('odinEyeToggle').classList.contains('is-waiting'));
+    assert.ok(held.every(s => !s.rblShown && !s.veilShown), `貼圖未到：眼一直是 loading 頁、上面沒有黑幕：${brief(held)}`);
+    assert.equal(await bar(), true, 'loading 頁停黑期間仍是「等待中」：讀條（眼的 sceneWait／stage.waiting）');
+    await texSend(server, '/r8-tex/r9-first.png');
+    await page.waitForFunction(() => window.texDone?.['/r8-tex/r9-first.png'] === true, null, { timeout: 10000 });
+    const after = await sample(page, 2000, 16), shown = after.findIndex(s => s.rblShown);
+    assert.ok(shown >= 0 && after[shown].t <= 1000, `清單全好：1 秒內換成 Legacy 畫面：${brief(after)}`);
+    assert.ok(after[shown].veilShown && after[shown].veil >= 0.85, `換上那一幀從全黑開始（既有規則）：${brief(after)}`);
+    assert.deepEqual(errors, []);
+  } finally { server.tex?.clear(); await ctx.close(); }
+};
+const BG_PATH = '/vendor/rbl/__stubs__/UI/Background.js', BG = dash(BG_PATH.slice(1));
+const bgMutant = (from, to) => { assert.equal(BG.split(from).length, 2, `Background mutation anchor: ${from}`); return BG.replace(from, () => to); };
 const stageMutant = (from, to) => { assert.equal(STAGE.split(from).length, 2, `stage mutation anchor: ${from}`); return STAGE.replace(from, () => to); };
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
 const STAGE_BAD = {
@@ -446,7 +531,11 @@ const STAGE_BAD = {
   notReadyKept: [stageMutant('const teleport = ready && map === frame.map;', 'const teleport = map === frame.map;'), sameMapTeleport],
   immersiveFades: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = false;'), immersiveTeleport], // R20
   godViewCuts: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = true;'), sameMapTeleport],
-  settledUnset: [stageMutant(' Background.settled = () => !feed?.twWaiting?.();', ''), arrivalVeil], // r5
+  settledUnset: [stageMutant(' Background.settled = () => !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.()));', ''), arrivalVeil], // r5 (D31 r9: anchor text only)
+  texturesUnwaited: [stageMutant(' && !texturesLoading() && (', ' && ('), arrivalTextures], // r8 (D31 r9: anchor text only)
+  readyBehind: [stageMutant('    ready: () => map !== null && ready && drawn > 0 && !Background.behind,', '    ready: () => map !== null && ready && drawn > 0,'), loadingPage], // r9
+  waitingBehind: [stageMutant('!(ready && drawn > 0 && !Background.behind))), //', '!(ready && drawn > 0))), //'), loadingPage], // r9: the page stops waiting (no picture, no bar) while the hold runs
+  texturesKept: [stageMutant('    texturesReset(); try { MapRenderer.setMap(`${frame.map}.gat`); }', '    try { MapRenderer.setMap(`${frame.map}.gat`); }'), arrivalTextures], // r8
   alwaysWaiting: [stageMutant('twWaiting: () => gate.waiting(),', 'twWaiting: () => true,'), arrivalVeil],
 };
 void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0→1→0；不同圖照舊；過場中關眼收乾淨；R20 沉浸模式硬切；舞台變異必須紅', { timeout: 600000 }, () => withEyeServer(async server => {
@@ -455,11 +544,21 @@ void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0�
   await closeMidFade(server);
   await immersiveTeleport(server);
   await arrivalVeil(server);
+  await arrivalTextures(server);
+  await loadingPage(server);
   for (const [name, [source, check]] of Object.entries(STAGE_BAD)) {
     server.source = source;
     await assert.rejects(() => check(server), red(name), `stage mutant ${name} survived`);
   }
   server.source = STAGE;
+  for (const [name, source] of Object.entries({ // r9: the Background shell's two changes
+    behindOff: bgMutant('{ own.behind = !took && !onScreen(); anim = hold(out); }', '{ own.behind = false; anim = hold(out); }'),
+    behindCapShort: bgMutant('behind: 20000 }', 'behind: 2500 }'), // the loading page's cap is not the black's 2.5 s
+  })) {
+    server.files = { [BG_PATH]: source };
+    await assert.rejects(() => loadingPage(server), red(name), `Background mutant ${name} survived`);
+  }
+  server.files = undefined;
   const glass = '#game .combat-window > .odin-eye-veil {\n  background: #000 !important;\n}\n';
   assert.equal(EYE_CSS.split(glass).length, 2, 'css mutation anchor');
   server.css = EYE_CSS.replace(glass, ''); // 黑幕吃到 LOG 煙燻玻璃（game-glass.css:180-183）

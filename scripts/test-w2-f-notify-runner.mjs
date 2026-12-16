@@ -282,3 +282,41 @@ test('G8L-211 gfx day/night weather test has both scheduling and explicit regist
   assert.equal(stages.flat().filter(arg => arg === file).length, 1);
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
+
+test('G8L-211 gfx GPU rain test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-gfx-rain.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
+test('G8L-211 gfx weather effects test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-gfx-weather.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
+test('G8L-211 gfx lens glass tests have both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-glass.mjs', 'scripts/test-g211-odin-glass-browser.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1, file);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1, file);
+  }
+});
+
+test('G8L-211 town drone tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-drone.mjs', 'scripts/test-g211-odin-drone-mutations.mjs', 'scripts/test-g211-odin-drone-stage.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
+test('G8L-211 drone gyro tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-drone-gyro.mjs', 'scripts/test-g211-odin-drone-gyro-stage.mjs', 'scripts/test-g211-odin-drone-stick-stuck.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
