@@ -2781,6 +2781,9 @@
    3631,
    3632,
    3633,
+   3686,
+   3687,
+   3688,
    3736,
    3737,
    3738,
@@ -2808,6 +2811,14 @@
    3763,
    3764,
    3765,
+   3776,
+   3777,
+   3778,
+   3779,
+   3780,
+   3781,
+   3782,
+   3783,
    3787,
    3788,
    3792,
@@ -2823,6 +2834,11 @@
    3802,
    3803,
    3804,
+   3831,
+   3832,
+   3833,
+   3890,
+   3891,
    3931,
    3932,
    3933,
@@ -3368,8 +3384,8 @@
   "mobsAbsent": []
  },
  "client": {
-  "manifestSha256": "012d0dc9b7e980b6a5dedf1e7368e1b5d3438130f14d156bd3558ae55b645d97",
-  "manifestRows": 489684
+  "manifestSha256": "4d4bc8514ee372053f0a7ba15a9a3c1aa5cbd32d9426c08383ffe40e18adb821",
+  "manifestRows": 489704
  },
  "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
  "world": {
@@ -31304,6 +31320,9 @@
    3631,
    3632,
    3633,
+   3686,
+   3687,
+   3688,
    3736,
    3737,
    3738,
@@ -31331,6 +31350,14 @@
    3763,
    3764,
    3765,
+   3776,
+   3777,
+   3778,
+   3779,
+   3780,
+   3781,
+   3782,
+   3783,
    3787,
    3788,
    3792,
@@ -31346,6 +31373,11 @@
    3802,
    3803,
    3804,
+   3831,
+   3832,
+   3833,
+   3890,
+   3891,
    3931,
    3932,
    3933,
@@ -36325,6 +36357,26 @@
    "data/sprite/¸ó½ºÅÍ/tristan_3rd.spr",
    "data/sprite/¸ó½ºÅÍ/turtle_general.act",
    "data/sprite/¸ó½ºÅÍ/turtle_general.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100019.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100019.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100035.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100035.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100037.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100037.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100042.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100042.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100044.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100044.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100057.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100057.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100060.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100060.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100185.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100185.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100187.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100187.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2100501.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2100501.spr",
    "data/sprite/¸ó½ºÅÍ/tw_bubu.act",
    "data/sprite/¸ó½ºÅÍ/tw_bubu.spr",
    "data/sprite/¸ó½ºÅÍ/tw_dudu.act",
@@ -159225,6 +159277,22 @@
     "183": "%s : %d 個"
    },
    "npc": {
+    "3686": "tw_scorpion",
+    "3687": "tw_2100037",
+    "3688": "tw_2100042",
+    "3776": "tw_2100035",
+    "3777": "tw_2100044",
+    "3778": "tw_maneater_flower",
+    "3779": "tw_2100185",
+    "3780": "tw_2100187",
+    "3781": "tw_2100019",
+    "3782": "tw_2100037",
+    "3783": "tw_2100037",
+    "3831": "tw_2100060",
+    "3832": "tw_maneater_flower",
+    "3833": "tw_2100057",
+    "3890": "tw_2100501",
+    "3891": "tw_2100057",
     "3931": "tw_greenleaf_jelly",
     "3932": "tw_scorpion",
     "3933": "tw_bubu",
@@ -167367,10 +167435,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "74fecd2fda3008478972ea02f0b0b20959ea3b67f738013d8f8aa75a76898bc6",
- "fileCount": 108448,
- "objectCount": 76901,
- "totalBytes": 9850221235,
+ "treeSha256": "0f072d134539853a6e254914bda0ceec00d144858a9d6d27b3ab4e6d1c72e197",
+ "fileCount": 108468,
+ "objectCount": 76921,
+ "totalBytes": 9852318622,
  "missing": [],
  "files": [
   {
@@ -722321,46 +722389,186 @@
    "sha256": "7bb045c5cb8b1079ae6cb9915b838a09dcc21b23e5b58703d4efee165f1de979"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100019.act",
+   "path": "data/sprite/몬스터/tw_2100019.act",
+   "source": "tw-dec2026",
+   "bytes": 35284,
+   "sha256": "347deed05763b993db042bdb62ccc8a42bbb4ca9d5bf796229000de79200aa96"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100019.spr",
+   "path": "data/sprite/몬스터/tw_2100019.spr",
+   "source": "tw-dec2026",
+   "bytes": 102895,
+   "sha256": "cdc902551e7aa28530a18653ed95d70054114dd3f79ac97dd2029a57ec569365"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100035.act",
+   "path": "data/sprite/몬스터/tw_2100035.act",
+   "source": "tw-dec2026",
+   "bytes": 33620,
+   "sha256": "095ecaf1a80181cb61a452fb12218ff62e99fa6ff2dae85220c3c29db12b25fa"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100035.spr",
+   "path": "data/sprite/몬스터/tw_2100035.spr",
+   "source": "tw-dec2026",
+   "bytes": 441076,
+   "sha256": "44ed1974a5ab200e637759fd601373257cc5fadf42be2799d2996df9165305ac"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100037.act",
+   "path": "data/sprite/몬스터/tw_2100037.act",
+   "source": "tw-dec2026",
+   "bytes": 35284,
+   "sha256": "6f9fd97e7852ca9641cc75c2a5cb31b5aec09299fc10c8b5811e25bbedc57f10"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100037.spr",
+   "path": "data/sprite/몬스터/tw_2100037.spr",
+   "source": "tw-dec2026",
+   "bytes": 115486,
+   "sha256": "6af799c117b20602eb7ee64317360fb79aa24bcd6b6826522ed2fc773cbbea17"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100042.act",
+   "path": "data/sprite/몬스터/tw_2100042.act",
+   "source": "tw-dec2026",
+   "bytes": 39444,
+   "sha256": "72c042b92af57bdec50e681533732fee1aac3646cbd7b0324de02dd7dfc178e1"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100042.spr",
+   "path": "data/sprite/몬스터/tw_2100042.spr",
+   "source": "tw-dec2026",
+   "bytes": 260048,
+   "sha256": "b47160ed6fe4a2f67006d2e9ae94fa76dcf04032dc599fa0de58ce6ce4cf5391"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100044.act",
+   "path": "data/sprite/몬스터/tw_2100044.act",
+   "source": "tw-dec2026",
+   "bytes": 31748,
+   "sha256": "7f106f750205a784a682c328f2027d4e3e750db650160f513287ac7f19735a3c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100044.spr",
+   "path": "data/sprite/몬스터/tw_2100044.spr",
+   "source": "tw-dec2026",
+   "bytes": 372293,
+   "sha256": "8eba8b614fe84e23579214d1f56b4541a9b6382fde5f6532c0526a316857b1ab"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100057.act",
+   "path": "data/sprite/몬스터/tw_2100057.act",
+   "source": "tw-dec2026",
+   "bytes": 41108,
+   "sha256": "029287dc0bb9cf842e1b5543592f2caaec8619f7ce78c3255e13c88e3daaa1e5"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100057.spr",
+   "path": "data/sprite/몬스터/tw_2100057.spr",
+   "source": "tw-dec2026",
+   "bytes": 343937,
+   "sha256": "3af9b9b81233e60709449f2362fa13376db21735067eb6ad8a07d8390b3bbb86"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100060.act",
+   "path": "data/sprite/몬스터/tw_2100060.act",
+   "source": "tw-dec2026",
+   "bytes": 44436,
+   "sha256": "5a3ccffca341571638ca0ef768c0fbb7758fa86384186f28faa9cc7ee3112a99"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100060.spr",
+   "path": "data/sprite/몬스터/tw_2100060.spr",
+   "source": "tw-dec2026",
+   "bytes": 74917,
+   "sha256": "2f26c6aca4ec93c23aeed1a0812af9a33a94d749cb5c5387110f1d317947ce02"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100185.act",
+   "path": "data/sprite/몬스터/tw_2100185.act",
+   "source": "tw-dec2026",
+   "bytes": 38612,
+   "sha256": "5a48a926fd367b7f434a34cd82b7fe6e553b85ed8b25e07ae55c8056e132eefe"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100185.spr",
+   "path": "data/sprite/몬스터/tw_2100185.spr",
+   "source": "tw-dec2026",
+   "bytes": 111114,
+   "sha256": "32d97fbdd41b99677bb063bee40954c6793753679b5225ab8732d785622958a2"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100187.act",
+   "path": "data/sprite/몬스터/tw_2100187.act",
+   "source": "tw-dec2026",
+   "bytes": 33620,
+   "sha256": "ab76e28258e3d015751a116a406276adb07d0bbb813c0131c48582e8527c88a0"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100187.spr",
+   "path": "data/sprite/몬스터/tw_2100187.spr",
+   "source": "tw-dec2026",
+   "bytes": 432537,
+   "sha256": "3d33554de7f43733e21d1f6da9e13fb056597db4dce7b1524473c2ce34d63432"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100501.act",
+   "path": "data/sprite/몬스터/tw_2100501.act",
+   "source": "tw-dec2026",
+   "bytes": 55044,
+   "sha256": "ce6e339b60783583b991764ba47b76e93e6da25db8cf45556f464b14861e1d5f"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2100501.spr",
+   "path": "data/sprite/몬스터/tw_2100501.spr",
+   "source": "tw-dec2026",
+   "bytes": 18484,
+   "sha256": "c6e8b3f33836627146146baf06f4f09dd9299e41c400fb354a73dce0a9038557"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/tw_bubu.act",
    "path": "data/sprite/몬스터/tw_bubu.act",
    "source": "tw-dec2026",
    "bytes": 49428,
-   "sha256": "75ee356395e9939b72c532dcfd024997ffa6c3d0b162acb106f565a166812c7d"
+   "sha256": "7140c3f54308bd6fe96afc17d80f747067a7a94f0e58826c917747c25a339041"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_bubu.spr",
    "path": "data/sprite/몬스터/tw_bubu.spr",
    "source": "tw-dec2026",
-   "bytes": 389317,
-   "sha256": "423f7798e650a747b9f88b302255b3090e03ffcfea4437e319922b6667a93490"
+   "bytes": 225889,
+   "sha256": "a8acafadd3c21f0fde51ac359d593aa7142ad55f45ab5e054aea08da73a4d0a0"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_dudu.act",
    "path": "data/sprite/몬스터/tw_dudu.act",
    "source": "tw-dec2026",
    "bytes": 49428,
-   "sha256": "667cfa78c8697179dc6502059ed1656938f6f8e2538240d52c15ed7b938268bb"
+   "sha256": "2570e3ca8c5f3e51e69af477f4d60f4aed6212b7c3adc70f240f0cf6cf08f75d"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_dudu.spr",
    "path": "data/sprite/몬스터/tw_dudu.spr",
    "source": "tw-dec2026",
-   "bytes": 389317,
-   "sha256": "fc53575f0fdb84b1e80c19ec053433df224b3a6827f9627b7a493b5fb4e8bd5c"
+   "bytes": 225889,
+   "sha256": "af80277d453c7c3d06d709ec8b2722c2d0ec0af0dfe4133ff79a32dfa2a3283d"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_greenleaf_jelly.act",
    "path": "data/sprite/몬스터/tw_greenleaf_jelly.act",
    "source": "tw-dec2026",
    "bytes": 51092,
-   "sha256": "e603f3d21aac10c8a0016b83134058b86eb2da78bb76e699f3e85739e2b5fa8e"
+   "sha256": "bdf38900bbd43c9b0d9d46f09eecb0bdff0150a2ab06070fd1765c5b3be89b2d"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_greenleaf_jelly.spr",
    "path": "data/sprite/몬스터/tw_greenleaf_jelly.spr",
    "source": "tw-dec2026",
-   "bytes": 366959,
-   "sha256": "a56d3de51d44541a074f2b25aec24f1bb2ba9e786400cfcd5b13bb1ae29f1d6a"
+   "bytes": 379291,
+   "sha256": "f212bf4cdd5b54373971940a08ae2b4c0916fa5864440972a55ae50344fc3218"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_maneater_flower.act",
@@ -722381,14 +722589,14 @@
    "path": "data/sprite/몬스터/tw_scorpion.act",
    "source": "tw-dec2026",
    "bytes": 45268,
-   "sha256": "e3d87633cacec0e2ef79e32b3692ad01b333c0a8c446f99b6a23a7f5dfaf42a2"
+   "sha256": "283886706d6e2bd0836a11e4eaa8f31ae6b0c040aecee8b9460d3641f64dd176"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_scorpion.spr",
    "path": "data/sprite/몬스터/tw_scorpion.spr",
    "source": "tw-dec2026",
-   "bytes": 393351,
-   "sha256": "eaa4ed93277a8ebe00988f3b122df3aec20f50c68afa9f8b2faeffad1c1acf6a"
+   "bytes": 144275,
+   "sha256": "13d394a3bf654c1cc452693b444c4e759b8229764a60b227c7d9a6e261e532d7"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/ungoliant.act",

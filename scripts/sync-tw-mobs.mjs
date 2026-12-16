@@ -1,0 +1,97 @@
+// G8L-211 TW monsters: the Web side of Native tools/tw-monsters (one source: plan.csv + tw_monsters.json -> db/import/mob_db_tw.yml).
+// Writes, from the Native tree, the two Web tables every later batch only re-runs:
+//   docs/project-control/odin-rbl-tw-npc.json  mob: id -> look file (data/sprite/몬스터/<file>.spr/.act; many ids may share one look)
+//   docs/ro-asset-index/monsters.json          one zh-Hant entry per TW id (TW name by character conversion; "TW" prefix only when
+//                                              an RO monster already has the same name, as 3932 TW蠍子, owner 12/16 #880)
+// Existing TW entries are kept as they are (names the owner already saw); only ids the Native batch adds are appended.
+// Usage: node scripts/sync-tw-mobs.mjs <native tree> [--check]
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TW_NPC_PATH, TW_MOB_MIN, TW_MOB_MAX } from './lib/odin-rbl-tw.mjs';
+
+const MONSTERS_PATH = 'docs/ro-asset-index/monsters.json';
+// Legacy's own monster table: an id it already names is a kRO monster Legacy draws, not a free TW id (Native may only have it commented out)
+const LEGACY_MONSTERS = 'ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js';
+export const legacyMobIds = (text) => new Set([...text.matchAll(/^\s*(\d+)\s*:/gm)].map((m) => Number(m[1])));
+
+// plan.csv is plain CSV written by Python csv (no quoting in practice; a quoted cell is still read right)
+export function parseCsv(text) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) continue;
+    const cells = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true; else if (c === ',') { cells.push(cur); cur = ''; } else cur += c;
+    }
+    cells.push(cur); rows.push(cells);
+  }
+  const [head, ...body] = rows;
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
+// mob_db_tw.yml: Id / AegisName / Name of each entry
+export function readTwMobDb(text) {
+  const out = new Map(); let cur = null;
+  for (const line of text.split(/\r?\n/)) {
+    let m;
+    if ((m = /^  - Id: (\d+)\s*$/.exec(line))) out.set(Number(m[1]), (cur = { id: Number(m[1]) }));
+    else if (cur && (m = /^    (AegisName|Name): (.+?)\s*$/.exec(line))) cur[m[1] === 'Name' ? 'name' : 'aegis'] = m[2];
+  }
+  return out;
+}
+
+export function build(native, repo) {
+  const db = readTwMobDb(readFileSync(join(native, 'db/import/mob_db_tw.yml'), 'utf8'));
+  const plan = parseCsv(readFileSync(join(native, 'tools/tw-monsters/plan.csv'), 'utf8'));
+  const look = new Map();
+  for (const r of plan) {
+    const id = Number(r.mob_id);
+    if (db.has(id) && !look.has(id)) look.set(id, { file: r.look, zh: r.tw_zh, tw: r.tw_id });
+  }
+  const legacy = legacyMobIds(readFileSync(join(repo, LEGACY_MONSTERS), 'utf8'));
+  for (const id of db.keys()) {
+    if (!look.has(id)) throw new Error(`mob ${id} has no plan row`);
+    if (legacy.has(id)) throw new Error(`mob ${id} is already a Legacy monster (${LEGACY_MONSTERS}): renumber it in Native tools/tw-monsters/tw_monsters.json idRemap`);
+    if (!(id >= TW_MOB_MIN && id <= TW_MOB_MAX)) throw new Error(`mob ${id} outside ${TW_MOB_MIN}-${TW_MOB_MAX}`);
+  }
+  const twnpc = JSON.parse(readFileSync(join(repo, TW_NPC_PATH), 'utf8'));
+  const mob = { ...(twnpc.mob ?? {}) };
+  for (const [id, l] of look) {
+    if (mob[id] && mob[id] !== l.file) throw new Error(`mob ${id} look ${mob[id]} != plan ${l.file}`);
+    mob[id] = l.file;
+  }
+  twnpc.mob = Object.fromEntries(Object.entries(mob).sort(([a], [b]) => Number(a) - Number(b)));
+  const monsters = JSON.parse(readFileSync(join(repo, MONSTERS_PATH), 'utf8'));
+  const have = new Set(monsters.entries.map((e) => e.mobId));
+  // RO names: every entry that is not a TW id (TW ids may share a name with each other: one look, several RO pairs)
+  const roNames = new Set(monsters.entries.filter((e) => !db.has(e.mobId)).flatMap((e) => [e.canonicalZhHant, e.zhHantName]));
+  const today = new Date().toISOString().slice(0, 10);
+  for (const [id, l] of [...look].sort(([a], [b]) => a - b)) {
+    if (have.has(id)) continue;
+    const d = db.get(id);
+    const zh = roNames.has(l.zh) ? `TW${l.zh}` : l.zh;
+    monsters.entries.push({
+      mobId: id, aegisName: d.aegis, internalName: d.aegis, zhHantName: zh, canonicalZhHant: zh, enName: d.name,
+      aliases: [d.name, d.aegis, zh], translationStatus: 'verified-zh-hant', assetStatus: 'missing', verificationGrade: 'B',
+      provenance: [
+        { tier: 1, sourceType: 'talesweaver-client', sourcePath: `d_monster_inittab enemyCharacter ${l.tw} (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv${zh === l.zh ? '' : '; TW prefix: an RO monster has the same name'})`, verifiedAt: today },
+        { tier: 2, sourceType: 'rathena', sourcePath: 'db/import/mob_db_tw.yml', verifiedAt: today },
+      ],
+    });
+  }
+  return { [TW_NPC_PATH]: JSON.stringify(twnpc, null, 1) + '\n', [MONSTERS_PATH]: JSON.stringify(monsters, null, 2) + '\n' };
+}
+
+if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('sync-tw-mobs.mjs')) {
+  const [native, flag] = process.argv.slice(2);
+  const repo = process.cwd();
+  let stale = 0;
+  for (const [rel, text] of Object.entries(build(native, repo))) {
+    const cur = readFileSync(join(repo, rel), 'utf8');
+    if (cur === text) continue;
+    if (flag === '--check') { console.log('STALE', rel); stale = 1; } else { writeFileSync(join(repo, rel), text); console.log('WROTE', rel); }
+  }
+  process.exit(stale);
+}
