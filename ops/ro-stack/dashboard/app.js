@@ -24,6 +24,7 @@ const huntSettingsContext = () => ({
   skills: skillPresentationRows(),
   inventory: lastState?.inventory ?? [],
   grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
+  fieldSupply: lastState?.derived?.fieldSupply === true, // G8L-287 A: Native supply.field; the supply page words the field supply
 });
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
