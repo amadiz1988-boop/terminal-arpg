@@ -1,23 +1,35 @@
 // Thin command adapter. The persisted player config selects the already
 // accepted GI profile; rAthena remains the skill and attack authority.
+import { isDeepStrictEqual } from 'node:util';
 import { resolveHpPotionProfile } from './hp-potion-profile.mjs';
 import { resolveAttackSkillProfile } from './attack-skill-profile.mjs';
 import { resolveSelfRecoverySkillProfile } from './self-recovery-skill-profile.mjs';
 import { resolveHuntSafety } from './config-schema.mjs';
-import { huntSafetyCommandEnabled } from './config-capabilities.mjs';
+import { huntPriorityCommandEnabled, huntSafetyCommandEnabled } from './config-capabilities.mjs';
 
 // HUNT_SETTINGS_V3 Native start_farm.huntSafety projection.
-export function huntSafetyPayload(config) {
+export function huntSafetyPayload(config, { priority = huntPriorityCommandEnabled() } = {}) {
   const value = resolveHuntSafety(config);
   return { butterflyBelowPercent: value.butterflyBelowPercent, mobbedEscapeCount: value.mobbedEscapeCount,
     mvpAvoid: value.mvpAvoid, buffItems: [...value.buffItems],
     ...(value.deathGuard ? { deathGuard: { count: value.deathGuard.count,
       windowMs: value.deathGuard.windowMinutes * 60000 } } : {}),
     // Empty/missing list is today's behaviour, so it is left out (an older Native never sees the key).
-    ...(value.avoidMobIds?.length ? { avoidMobIds: [...value.avoidMobIds] } : {}) };
+    ...(value.avoidMobIds?.length ? { avoidMobIds: [...value.avoidMobIds] } : {}),
+    // G8L-287: same rule; also never sent before the Native attests it (CONTRACT.md).
+    ...(priority && value.priorityMobIds?.length ? { priorityMobIds: [...value.priorityMobIds] } : {}) };
 }
 // Minimal start_farm payload for a save while AUTO_FARM is running (Native REPORT §五): nothing but the map and the list.
-export const avoidMobsEditPayload = (targetMap, avoidMobIds) => ({ targetMap, huntSafety: { avoidMobIds: [...avoidMobIds] } });
+export const avoidMobsEditPayload = (targetMap, avoidMobIds, priorityMobIds) => ({ targetMap, huntSafety: { avoidMobIds: [...avoidMobIds],
+  ...(priorityMobIds ? { priorityMobIds: [...priorityMobIds] } : {}) } });
+// Live edit for the saved lists, or null when Native already runs them. priorityMobIds rides along only when attested and
+// non-empty on either side, so with an empty list the edit is byte-for-byte today's {avoidMobIds} (CONTRACT.md).
+export function huntListEditRules(targetMap, saved, running, { priority = huntPriorityCommandEnabled() } = {}) {
+  const avoid = saved?.avoidMobIds ?? [], ranked = saved?.priorityMobIds ?? [], nativeRanked = running?.priorityMobIds ?? [];
+  const sendRanked = priority && (ranked.length > 0 || nativeRanked.length > 0);
+  if (isDeepStrictEqual(avoid, running?.avoidMobIds ?? []) && (!sendRanked || isDeepStrictEqual(ranked, nativeRanked))) return null;
+  return avoidMobsEditPayload(targetMap, avoid, sendRanked ? ranked : undefined);
+}
 
 export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = huntSafetyCommandEnabled() } = {}) {
   const profile = config?.combat?.profile;
