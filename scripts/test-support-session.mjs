@@ -82,7 +82,7 @@ assert.equal(supportCli.supportSession, true);
 assert.equal(supportCli.supportMode, 'PLAYER_ACTIONS');
 assert.equal(supportCli.supportTtlMinutes, 15);
 
-const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../ops/ro-stack/dashboard-db.mjs', import.meta.url), 'utf8');
 const runner = await readFile(new URL('./player-scenario-runner.mjs', import.meta.url), 'utf8');
 assert.match(dashboard, /ADD COLUMN IF NOT EXISTS support_session_id CHAR\(36\) NULL/);
 assert.match(dashboard, /supportRequestContext = supportContextFromAccount\(await resolveRequestAccount\(\)\)/);

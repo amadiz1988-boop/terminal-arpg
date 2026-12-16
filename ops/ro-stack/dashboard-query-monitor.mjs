@@ -1,4 +1,5 @@
 import {withStateLoadSignal} from './state-load-context.mjs';
+import {ObservationInterest} from './web-observation.mjs';
 
 // G8L-211: process-local counts, grouped by SQL operation/table, never by values.
 export function queryType(statement) {
@@ -91,3 +92,96 @@ export function queryCounterResponse(request, counter, localAdmin) {
   if (!localAdmin(request)) return {status: 403, body: {error: 'admin_auth_required'}};
   return {status: 200, body: {queries: counter.snapshot()}};
 }
+
+// G8L-211 W2 M5: request-rate and latency metrics, moved verbatim from dashboard.mjs.
+function newRateBuckets() {
+  return Array.from({ length: 60 }, () => ({ second: -1, count: 0, bytes: 0 }));
+}
+
+function recordRate(buckets, count = 1, bytes = 0, now = Date.now()) {
+  const second = Math.floor(now / 1_000),
+    bucket = buckets[second % buckets.length];
+  if (bucket.second !== second) {
+    bucket.second = second;
+    bucket.count = 0;
+    bucket.bytes = 0;
+  }
+  bucket.count += count;
+  bucket.bytes += bytes;
+}
+
+function summarizeRate(buckets, seconds = 10, now = Date.now()) {
+  const currentSecond = Math.floor(now / 1_000),
+    active = buckets.filter(
+      (bucket) =>
+        bucket.second >= currentSecond - seconds + 1 &&
+        bucket.second <= currentSecond,
+    ),
+    count = active.reduce((sum, bucket) => sum + bucket.count, 0),
+    bytes = active.reduce((sum, bucket) => sum + bucket.bytes, 0);
+  return {
+    requestsPerSecond: count / seconds,
+    bytesPerSecond: bytes / seconds,
+  };
+}
+
+function percentile(values, ratio) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((left, right) => left - right);
+  return sorted[Math.max(0, Math.ceil(sorted.length * ratio) - 1)];
+}
+
+function metricDomain(url) {
+  const pathname = url?.pathname ?? '';
+  if (pathname === '/api/combat-stream') return 'combat-stream';
+  if (pathname === '/api/state-stream') return 'state-stream';
+  if (pathname === '/api/events') return 'combat';
+  if (/inventory|equipment|item/.test(pathname)) return 'inventory';
+  if (pathname === '/api/status-point') return 'stat';
+  if (/ownership|persistent-agent/.test(pathname)) return 'ownership';
+  if (/social|voice/.test(pathname)) return 'social';
+  if (/journal/.test(pathname)) return 'journal';
+  if (/quest|eden|onboarding/.test(pathname)) return 'quest';
+  if (pathname === '/api/state') {
+    const interest = String(url.searchParams.get('interest') ?? '');
+    if (interest === ObservationInterest.COMBAT_PAGE) return 'combat';
+    if (interest === ObservationInterest.QUEST_PAGE) return 'quest';
+    if (interest === ObservationInterest.INVENTORY_PAGE) return 'inventory';
+    if (interest === ObservationInterest.SOCIAL_PAGE) return 'social';
+  }
+  return pathname.startsWith('/api/') ? 'other' : 'static';
+}
+
+function newRequestMetric() {
+  return { total: 0, errors: 0, bytes: 0, rates: newRateBuckets(), latencies: [] };
+}
+
+const requestMetrics = new Map();
+function recordRequestMetric(domain, statusCode, durationMs, bytes) {
+  const metric = requestMetrics.get(domain) ?? newRequestMetric();
+  requestMetrics.set(domain, metric);
+  metric.total += 1;
+  metric.errors += statusCode >= 400 ? 1 : 0;
+  metric.bytes += bytes;
+  metric.latencies.push(durationMs);
+  if (metric.latencies.length > 2_048)
+    metric.latencies.splice(0, metric.latencies.length - 2_048);
+  recordRate(metric.rates, 1, bytes);
+}
+
+function requestMetricsSummary() {
+  return Object.fromEntries(
+    [...requestMetrics.entries()].map(([domain, metric]) => [
+      domain,
+      {
+        total: metric.total,
+        errors: metric.errors,
+        ...summarizeRate(metric.rates),
+        p50Ms: percentile(metric.latencies, 0.5),
+        p95Ms: percentile(metric.latencies, 0.95),
+        p99Ms: percentile(metric.latencies, 0.99),
+      },
+    ]),
+  );
+}
+export {newRateBuckets, recordRate, summarizeRate, percentile, metricDomain, recordRequestMetric, requestMetricsSummary};
