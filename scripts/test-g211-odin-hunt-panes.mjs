@@ -43,7 +43,7 @@ void test('panes: the copy reads the default framebuffer, sized to the box only;
   p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R);
   assert.equal(f.snapshot(), before, 'state after take');
   const copy = f.calls.find(c => c[0] === 'copy');
-  assert.deepEqual(copy, ['copy', null, 0, 0, 300, H - 1501, 422, 601], 'default framebuffer (null), the crop rounded out (x 300..722, rows 1031..1632 bottom-up)');
+  assert.deepEqual(copy, ['copy', null, 0, 0, 299, H - 1502, 424, 603], 'default framebuffer (null), the crop rounded out plus 1 px each side (x 299..723, rows 1030..1633 bottom-up): a fractional edge samples the real neighbour row');
   assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').at(-1), ['texImage2D', 282, 401], 'the cell\'s own texture: its box in the old 2D canvas (dpr 2), not the screen');
   p.show('c1', [[10, 10], [500, 10], [500, 900], [10, 900]]);
   p.draw(f.gl);

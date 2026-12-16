@@ -67,8 +67,9 @@ export function createPanes() {
   // key：哪一格（子畫面的畫布、或小格序號）。crop：從主畫布取的那一塊（畫布像素，上到下，可帶小數）；dest：舊 2D 畫布上的目的框；
   // L：舊 2D 畫布大小；R：舊 2D 畫布在主畫布上的版面框（畫布像素）。
   function take(g, key, crop, dest, L, R) {
-    const H = g.drawingBufferHeight, x0 = Math.max(0, Math.floor(crop[0])), x1 = Math.min(g.drawingBufferWidth, Math.ceil(crop[0] + crop[2]));
-    const y0 = Math.max(0, Math.floor(H - crop[1] - crop[3])), y1 = Math.min(H, Math.ceil(H - crop[1])), cw = x1 - x0, ch = y1 - y0;
+    // 四邊各多拷 1 像素：裁切框是小數時，邊上的線性內插要讀到主畫布真正的鄰列（drawImage 的取樣不夾在來源框內），不是 scratch 上次留下的。
+    const H = g.drawingBufferHeight, x0 = Math.max(0, Math.floor(crop[0]) - 1), x1 = Math.min(g.drawingBufferWidth, Math.ceil(crop[0] + crop[2]) + 1);
+    const y0 = Math.max(0, Math.floor(H - crop[1] - crop[3]) - 1), y1 = Math.min(H, Math.ceil(H - crop[1]) + 1), cw = x1 - x0, ch = y1 - y0;
     const O = [Math.floor(dest[0]), Math.floor(dest[1])]; O.push(Math.max(1, Math.ceil(dest[0] + dest[2]) - O[0]), Math.max(1, Math.ceil(dest[1] + dest[3]) - O[1]));
     if (cw < 1 || ch < 1) return;
     kept(g, () => {
