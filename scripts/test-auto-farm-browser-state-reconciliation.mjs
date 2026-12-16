@@ -145,7 +145,7 @@ assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|�
   assert.equal(afkStatusLabel(st(true, 'IDLE', 'mapRoute'), true), '待機中');
   assert.equal(afkStatusLabel(st(true, 'AUTO_FARM')), '掛機中');
   assert.equal(afkStatusLabel({ running: true }), '待機中', 'statistics without an authoritative phase cannot claim farming');
-  for (const phase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM'])
+  for (const phase of ['SUPPLY', 'SUPPLY_REST', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM'])
     assert.equal(afkStatusLabel(st(true, phase)), '補給中');
   for (const stage of ['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'])
     assert.equal(afkStatusLabel(st(true, 'IDLE', stage)), '補給中');
@@ -158,6 +158,11 @@ assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|�
   for (const p of ['DEATH_TOWN_MAINTENANCE', 'STUCK', 'RESPAWNING', 'DEAD'])
     assert.equal(afkStatusLabel(sp(p)), '待機中', 'death/recovery cannot claim active supply');
   assert.equal(afkStatusLabel(sp(null)), '待機中');
+  // G8L-287: Native pushes only phase=SUPPLY_REST (no supply block) while resting in the World Tree; from the frame to the title it is 補給中.
+  const { loadDashboardCore } = await import('../ops/ro-stack/dashboard-core-loader.mjs');
+  const rest = loadDashboardCore({ files: ['state-delta'] }).StateDelta.project({ phase: 'SUPPLY_REST' }, 7, { character: { charId: 7 }, derived: {} });
+  assert.equal(rest.running, true);
+  assert.equal(afkStatusLabel(rest), '補給中');
   // Town fly / 回世界樹 / butterfly wing: the server stops the farm first (stop_farm, then
   // world_map_teleport), so running=false and the character idles in town/hub -> standby.
   for (const map of ['g8l_hub', 'prontera', 'payon'])

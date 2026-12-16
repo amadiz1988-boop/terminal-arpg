@@ -6630,6 +6630,7 @@ const supplyStageLabels = Object.freeze({
 // keeps the existing neutral label instead of inventing supply activity.
 const supplyPhaseLabels = Object.freeze({
   SUPPLY: '補給中',
+  SUPPLY_REST: '補給中', // G8L-287: resting in the World Tree without Zeny for potions
   RETURN_TO_FARM: '返回練功地圖',
   // M1_INVENTORY_MAINTENANCE_V1 authoritative Native phases.
   INVENTORY_MAINTENANCE: '背包整理中（存倉／販售）',
@@ -6642,6 +6643,7 @@ const supplyPhaseLabels = Object.freeze({
 // a running task (activeTask) pauses AFK and is shown as standby.
 const afkStatusSupplyPhases = Object.freeze([
   'SUPPLY',
+  'SUPPLY_REST',
   'INVENTORY_MAINTENANCE',
   'RETURN_TO_FARM',
 ]);
