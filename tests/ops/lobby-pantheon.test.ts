@@ -46,7 +46,8 @@ it('the key is 眾神殿 with the temple icon, and the panel holds only 清單',
 it('the list has no 隨機 row and no pool rings', async () => {
   await withFolderLobby(async (page: Page) => {
     await openFolders(page);
-    assert.equal(await page.getByText('隨機').count(), 0);
+    // R41 整合：#840 起遊戲內背景設定（含它自己的「隨機」磚）在閒置時預先建在隱藏面板裡；這裡只看玩家看得到的清單。
+    assert.equal(await page.getByText('隨機').filter({visible: true}).count(), 0);
     assert.equal(await page.locator('.lobby-check, .lobby-random').count(), 0);
   }, options);
 }, 120000);

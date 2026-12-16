@@ -11,15 +11,17 @@ const HERO = [100, 100, 0];
 const tw = (GID, x = 100, y = 100, job = 19000) => ({ GID, job, position: [x, y, 0], animation: { tick: 1_000_000 } });
 
 // Runs the chatter from `from` to `to` (ms, every 50 ms) over `list` (a function of the tick, or an array); returns [tick, event] per emotion.
-function run(mod, list, { to = 60000, r = 0, from = 0, hero = HERO, released = [] } = {}) {
+function run(mod, list, { to = 60000, r = 0, from = 0, hero = HERO, released = [], keep, held = null, step = 50, chatterOut = null } = {}) {
   const out = [];
   let now = from, entities = [];
   const chatter = mod.createTwChatter({
     each: cb => entities.forEach(cb), hero: () => (hero ? { position: hero } : null), emit: event => out.push([now, event]),
-    release: job => released.push([now, job]),
+    release: job => released.push([now, job]), hold: (job, on) => { if (held) { if (on) { assert.ok(!held.has(job), 'held once'); held.add(job); } else { assert.ok(held.has(job), 'let go only when held'); held.delete(job); } } },
+    ...(keep === undefined ? {} : { keep }),
     rand: typeof r === 'function' ? r : () => r,
   });
-  for (; now <= to; now += 50) {
+  if (chatterOut) chatterOut.chatter = chatter;
+  for (; now <= to; now += step) {
     entities = typeof list === 'function' ? list(now) : list;
     const back = chatter.frame(now);
     if (back !== null) assert.deepEqual(back, out.at(-1)[1], 'frame returns the event it emitted');
@@ -102,8 +104,41 @@ export const RULES = [
     const released = [];
     const list = now => (now < 1000 ? [tw(1, 100, 100, 19001), tw(2, 100, 100, 19001), tw(3, 100, 100, 19002), tw(4, 100, 100, 1002)]
       : now < 2000 ? [tw(2, 100, 100, 19001)] : []);
-    run(mod, list, { r: 0, to: 3000, released });
+    run(mod, list, { r: 0, to: 3000, released, keep: 0 });
     assert.deepEqual(released, [[1000, 19002], [2000, 19001]]);
+  }],
+  // R41 R2i (中控 12/16): a look out of sight waits decoded (held from Legacy's 30 s clean) and is freed only past TW_KEEP, least recently worn first.
+  // A walk of N laps past L looks, one look in sight at a time: loads = the times a look is worn while not in memory (first sight, or after its release).
+  ['R41 R2i: laps along a route of looks within TW_KEEP: from the second lap on no look is loaded again; past TW_KEEP at most TW_KEEP wait, the oldest freed', mod => {
+    assert.equal(mod.TW_KEEP, 24, 'TW_KEEP is 24 (中控 12/16)');
+    const lap = (L, laps) => {
+      const released = [], held = new Set(), inMem = new Set(); let loads = 0, seen = 0, worn = null;
+      const list = now => { while (seen < released.length) inMem.delete(released[seen++][1]); const k = Math.floor(now / 1000); if (k >= L * laps) return []; const job = 19000 + (k % L); if (job !== worn) { worn = job; if (!inMem.has(job)) { loads++; inMem.add(job); } } return [tw(k + 1, 100, 100, job)]; };
+      run(mod, list, { r: 0.99, to: L * laps * 1000 + 500, released, held, step: 250 });
+      while (seen < released.length) inMem.delete(released[seen++][1]);
+      return { loads, released, held, waiting: held.size, inMem: inMem.size };
+    };
+    const small = lap(6, 4);
+    assert.equal(small.loads, 6, 'six looks, four laps: each loaded once');
+    assert.deepEqual(small.released, [], 'none freed while within TW_KEEP');
+    assert.equal(small.waiting, 6, 'all six wait, held from Legacy\'s clean');
+    const big = lap(30, 2);
+    assert.equal(big.waiting, 24, 'past TW_KEEP: 24 wait');
+    assert.ok(big.inMem <= 24, 'in memory at the end: at most TW_KEEP');
+    assert.deepEqual(big.released.slice(0, 2).map(([, job]) => job), [19000, 19001], 'the least recently worn freed first');
+    assert.equal(big.loads, 60, '30 looks > TW_KEEP on one lap: each lap loads them again (the cap holds)');
+  }],
+  ['R41 R2i: a look worn again stops waiting; flush (a new map) frees all that wait', mod => {
+    const released = [], held = new Set(), box = {};
+    const list = now => (now < 1000 ? [tw(1, 100, 100, 19001), tw(2, 100, 100, 19002)] : now < 2000 ? [] : now < 3000 ? [tw(3, 100, 100, 19001)] : []);
+    run(mod, list, { r: 0.99, to: 3500, released, held, chatterOut: box });
+    assert.deepEqual(released, [], 'nothing freed under TW_KEEP');
+    assert.deepEqual([...held].sort(), [19001, 19002], 'both wait again at the end');
+    assert.deepEqual(box.chatter.unworn(), [19002, 19001], '19001 worn again went to the back');
+    box.chatter.flush();
+    assert.deepEqual(released.map(([, job]) => job), [19002, 19001], 'flush frees all, oldest first');
+    assert.equal(held.size, 0, 'and lets go of them');
+    assert.deepEqual(box.chatter.unworn(), [], 'none wait after flush');
   }],
   // freeLook (R7): the release above, through Legacy's real MemoryManager. A stand-in GL counts gl.isTexture, the synchronous GPU query that
   // MemoryManager.remove asks per frame (Core/MemoryManager.js:228, :233) and that cost up to 1.4 s a TW look (g211-tw-extract R7 profile).
@@ -208,6 +243,33 @@ export const RULES = [
     const one = mod.createTwGate({ hero: () => null, cap: 1, loaded: () => true });
     one.pass(enter(1)); one.pass(enter(2));
     assert.deepEqual([one.admit(0).length, one.counts()], [1, { shown: 1, held: 1 }], 'decoded ones too: never over the cap');
+  }],
+  // r9 (r8.9 point 4): with decode, one coming into sight undecoded is decoded first (the stage: preloadLooks at an idle moment) and comes in as a
+  // decoded one; a look that did not decode (done, still not loaded) comes in on the gap as before; leaving forgets it.
+  ['with decode: the nearest undecoded NPC is decoded before it is let in; one that failed comes in on the gap; leaving or entering forgets it', mod => {
+    const ready = new Set(), asked = [];
+    const gate = mod.createTwGate({ hero: () => ({ position: HERO }), loaded: event => ready.has(event.id), decode: (event, done) => asked.push([event.id, done]) });
+    const enter = (id, x = 100) => ({ e: 'in', kd: 'npc', id, cls: 19000 + id, x, y: 100 });
+    gate.pass(enter(1, 101)); gate.pass(enter(2, 105));
+    assert.deepEqual(gate.admit(0), [], 'nothing comes in undecoded');
+    assert.deepEqual(asked.map(a => a[0]), [1], 'the nearest is decoded first');
+    assert.deepEqual(gate.admit(100), [], 'the gap holds the next ask');
+    assert.deepEqual(gate.admit(300), [], 'the next one is asked, still nobody in');
+    assert.deepEqual(gate.admit(600), [], 'both decoding: none taken on the gap');
+    assert.deepEqual(asked.map(a => a[0]), [1, 2], 'one decoding is not asked again');
+    ready.add(1); asked[0][1]();
+    assert.deepEqual(gate.admit(601).map(event => event.id), [1], 'decoded: in at once');
+    asked[1][1](); // 2 did not decode
+    assert.deepEqual(gate.admit(900).map(event => event.id), [2], 'a look that did not decode comes in on the gap, as before');
+    assert.equal(asked.length, 2, 'not asked again');
+    gate.pass(enter(3)); gate.admit(1200);
+    gate.pass({ e: 'out', id: 3, why: 0 }); asked[2][1](); // left while decoding; its done comes late
+    gate.pass(enter(3)); gate.admit(1500);
+    assert.deepEqual(asked.map(a => a[0]), [1, 2, 3, 3], 'back in sight: decoded again (a late done does not count)');
+    for (const id of [1, 2]) gate.pass({ e: 'out', id, why: 0 });
+    ready.delete(1); gate.pass(enter(1)); gate.pass(enter(2, 102));
+    gate.admit(1800); gate.admit(2100);
+    assert.deepEqual(asked.slice(4).map(a => a[0]), [1, 2], 'shown, gone, back undecoded: decoded again');
   }],
   // r5 (中控 12/09, R7 changed): decoded ones come in TW_ADMIT_EACH (2) per frame; waiting() tells the arrival veil (Background hold) one is still to come.
   ['decoded NPCs are let in two per frame, nearest-gap ones as before; waiting() is true while a decoded one is held and there is room', mod => {

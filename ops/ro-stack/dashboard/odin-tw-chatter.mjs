@@ -18,6 +18,7 @@ export const CHATTER = Object.freeze({ max: 3, gap: 600, show: 3000, every: [800
 // Emotion types (Legacy DB/Emotions.js): in a group ! ? ♪ aha ... thx heh hmm gg ok; alone ♪ ... hmm aha.
 export const TALK = Object.freeze([0, 1, 2, 5, 9, 15, 18, 20, 29, 33]);
 export const ALONE = Object.freeze([2, 9, 20, 5]);
+export const TW_KEEP = 24; // R41 R2i (中控 12/16): looks no entity wears are kept decoded and packed (hold) up to this many, the least recently worn freed past it: walking back is no new fetch, decode or pack (each one raised the renderer's memory for good)
 export const TW_CAP = 24; // the most TW NPCs seen at once anywhere on the world tree is 23 (r5 placement, AREA_SIZE 14): a safety net, not a cut
 export const TW_ADMIT_GAP = 300; // ms between two TW NPCs let into Legacy (createTwGate admit)
 export const TW_ADMIT_EACH = 2; // decoded TW NPCs let in per Legacy frame (r5, 中控 12/09: under the arrival veil, so all are in before it lifts)
@@ -95,8 +96,10 @@ export function aheadLooks(kept, { client, ...options }) {
 // The look at path (DB.getBodyPath) is decoded in Legacy's memory: both files loaded (exist first: MemoryManager.get makes a slot for a file it lacks).
 export const lookDecoded = (memory, path) => ['.spr', '.act'].every(ext => memory.exist(path + ext) && Boolean(memory.get(path + ext)));
 
-// each(callback): Legacy's EntityManager.forEach; hero(): Session.Entity; emit(event): the feed; release(job): free that look; rand: [0, 1).
-export function createTwChatter({ each, hero, emit, release = () => {}, rand = Math.random }) {
+// each(callback): Legacy's EntityManager.forEach; hero(): Session.Entity; emit(event): the feed; release(job): free that look; hold(job, on): keep that
+// look from Legacy's 30 s clean while it waits unworn (on) or not any more; keep: how many wait (TW_KEEP); rand: [0, 1). flush(): free all that wait (a new map).
+export function createTwChatter({ each, hero, emit, release = () => {}, hold = () => {}, keep = TW_KEEP, rand = Math.random }) {
+  const unworn = []; // looks no entity wears, least recently worn first
   const next = new Map(); // GID -> the tick its next emotion is due
   const shows = []; // end ticks of the emotions still up, oldest first
   const looks = new Set(); // TW jobs some entity in Legacy's list wore at the last check
@@ -120,8 +123,9 @@ export function createTwChatter({ each, hero, emit, release = () => {}, rand = M
         if (at && entity.position && cells(entity.position, at) <= CHATTER.view) near.push(entity);
       });
       for (const gid of next.keys()) if (!seen.has(gid)) next.delete(gid);
-      for (const job of looks) if (!worn.has(job)) { looks.delete(job); release(job); }
-      for (const job of worn) looks.add(job);
+      for (const job of looks) if (!worn.has(job)) { looks.delete(job); unworn.push(job); hold(job, true); }
+      for (const job of worn) { looks.add(job); const i = unworn.indexOf(job); if (i >= 0) { unworn.splice(i, 1); hold(job, false); } }
+      while (unworn.length > keep) { const job = unworn.shift(); hold(job, false); release(job); }
       while (shows.length && shows[0] <= now) shows.shift();
       if (shows.length >= CHATTER.max || now - last < CHATTER.gap) return null;
       const due = near.filter(entity => next.get(entity.GID) <= now);
@@ -140,6 +144,8 @@ export function createTwChatter({ each, hero, emit, release = () => {}, rand = M
       emit(event);
       return event;
     },
+    flush() { for (const job of unworn.splice(0)) { hold(job, false); release(job); } },
+    unworn: () => [...unworn],
   };
 }
 
@@ -150,14 +156,16 @@ export function createTwChatter({ each, hero, emit, release = () => {}, rand = M
 // pass(event) / admit(now) -> the events to hand to Legacy, in order. R7: loaded(event) true (its look already decoded: preloadLooks) is let in at
 // once, with no gap: nothing is fetched or decoded for it. r5 (中控 12/09, R7 changed): `each` of them per frame at most (21 at once were one 0.5-0.9 s
 // first frame at 4x CPU, runs/r4/N-prof), so their first draws spread over frames under the arrival veil (Background settled: waiting() is false).
-export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW_ADMIT_EACH, loaded = () => false }) {
-  const shown = new Set(), held = new Map();
+// r9 (r8.9 point 4): decode(event, done) given, the nearest undecoded one is not let in on the gap: its look is decoded first (the stage: preloadLooks
+// at an idle moment, lookIdle), then it comes in as a decoded one; a look that did not decode (done, still not loaded) comes in on the gap as before.
+export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW_ADMIT_EACH, loaded = () => false, decode = null }) {
+  const shown = new Set(), held = new Map(), asked = new Map(); // asked: id -> false while its look decodes, true once tried
   let lastIn = -Infinity;
   const nearest = () => {
     const at = hero()?.position;
     let best = null, far = Infinity;
     for (const event of held.values()) {
-      if (loaded(event)) continue; // r5: decoded ones come in `each` a frame, not on the gap
+      if (loaded(event) || asked.get(event.id) === false) continue; // r5: decoded ones come in `each` a frame, not on the gap; r9: nor one decoding
       const d = at ? cells([event.x, event.y], at) : 0;
       if (d < far) { best = event; far = d; }
     }
@@ -171,7 +179,7 @@ export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW
         return [];
       }
       if (held.has(event?.id)) {
-        if (event.e === 'out') held.delete(event.id);
+        if (event.e === 'out') { held.delete(event.id); asked.delete(event.id); }
         return [];
       }
       if (event?.e === 'out') shown.delete(event.id);
@@ -179,13 +187,14 @@ export function createTwGate({ hero, cap = TW_CAP, gap = TW_ADMIT_GAP, each = TW
     },
     admit(now) {
       const out = [...held.values()].filter(event => loaded(event)).slice(0, Math.max(0, Math.min(each, cap - shown.size)));
-      for (const event of out) { held.delete(event.id); shown.add(event.id); }
+      for (const event of out) { held.delete(event.id); asked.delete(event.id); shown.add(event.id); }
       if (shown.size >= cap || now - lastIn < gap) return out;
       const next = nearest();
       if (!next) return out; // nobody (undecoded) waiting
-      held.delete(next.id);
-      shown.add(next.id);
       lastIn = now;
+      if (decode && !asked.has(next.id)) { asked.set(next.id, false); decode(next, () => { if (asked.has(next.id)) asked.set(next.id, true); }); return out; }
+      held.delete(next.id); asked.delete(next.id);
+      shown.add(next.id);
       return [...out, next];
     },
     counts: () => ({ shown: shown.size, held: held.size }),

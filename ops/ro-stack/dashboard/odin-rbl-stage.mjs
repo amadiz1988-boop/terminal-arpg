@@ -31,6 +31,7 @@ import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
 import Background from './vendor/rbl/__stubs__/UI/Background.js';
 import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211 guild emblem (odin-rbl-env/Guild.js)
 import Texture from './vendor/rbl/Utils/Texture.js';
+import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
@@ -41,7 +42,7 @@ import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
-import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx } from './odin-gfx-stage.mjs'; // G8L-211 畫面增強
+import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -55,7 +56,6 @@ import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
 import Ground from './vendor/rbl/Renderer/Map/Ground.js';
 import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
-
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
 // directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
 // packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
@@ -127,7 +127,6 @@ export function spawnGuardian(owner, look) {
   };
   return guardian;
 }
-
 
 // The raw client tree (scripts/generate-odin-rbl-assets.mjs) and its scope: Legacy asks for data/... under the root (FileManager.getHTTP
 // remoteClient + path); the dashboard resolves each path through the tree's index (rbl-client-static.mjs).
@@ -271,7 +270,7 @@ if (typeof globalThis.requestIdleCallback !== 'function') {
 }
 
 // web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
-MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
+MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager), unwornLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
 // r3: a look decoded ahead (preloadLooks) is packed into the sprite atlas then, not on its first draw, as SpriteBatch does on first use (open :250 init,
 // atlasFor :289 frame -> pack); batching off or no instancing: nothing. lookIdle: an idle moment (Legacy's cleanChunk; its timeout fallback, NetworkManager.js:92-97).
 function packLook(spr) {
@@ -291,7 +290,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let booted = false, loadFailed = null, gfx = null, gfxOn = () => true; // gfxOn: the page's 畫面增強 setting (createRblStage enhance)
+let booted = false, loadFailed = null, gfx = null, gfxOn = () => true, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -375,7 +374,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  Renderer.init(); gfx = installStageGfx(Renderer.gl, () => gfxOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once
+  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn())); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -429,7 +428,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
   const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring }); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）
-  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager) }); // G8L-211 R4/R6 odin-tw-chatter.mjs
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
     chatter.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
@@ -498,7 +497,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.(); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold)
+  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.())); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures; r9: behind the eye's loading page, the looks in sight decoded (preloadLooks) and the bake on the GPU too
   Object.assign(Guild, { EntityManager, Texture });
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
@@ -538,7 +537,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
     if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); armPark(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
     else {
-      map = null; looks?.(); looks = null;
+      map = null; chatter.flush(); looks?.(); looks = null;
       if (MapRenderer.loading) MapRenderer.cancelLoad();
       Renderer.stop();
       MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
@@ -550,7 +549,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
-    const opening = awaited; awaited = false; if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // r4: the tree's looks are this map's now; Legacy's 30 s rule again
+    const opening = awaited; awaited = false; gfx?.prefetchBake?.(frame?.map); if (frame?.map === HUB_NPCS.map) keptLooks.clear(); // R2e G: the bake first, high priority (odin-gfx prefetchBake) // r4: the tree's looks are this map's now; Legacy's 30 s rule again
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) {
@@ -611,16 +610,16 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     const parent = canvas.parentNode, next = canvas.nextSibling;
     if (!teleport) onLoading?.(true);
     canvas.remove();
-    try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
+    texturesReset(); try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }
   function prime(name, covered = false) { // covered (r7): a travel sent from the page has covered the eye (travelSent): leave takes the cover down, it goes back up
-    if (!scope?.maps?.includes(name) || map === name) return;
+    if (!scope?.maps?.includes(name) || map === name) return; gfx?.prefetchBake?.(name); // R2e G: a trip sent: its bake first
     boot(mapAlias);
     const lobby = held; held = null; // the film has paused the lobby's music (app.js pauseBgm): it stays held, not played over the film
     leave(true); if (covered) Background.cover();
     held = lobby;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
-    looks?.(); looks = null; map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
+    looks?.(); looks = null; chatter.flush(); map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
     Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
     MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
       ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
@@ -630,7 +629,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     Background.reveal = true; // nothing is on the screen to fade away
     const parent = canvas.parentNode, next = canvas.nextSibling;
     canvas.remove();
-    try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
+    texturesReset(); try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }
   return {
     canvas,
@@ -640,7 +639,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       feed?.close();
       awaited = true;
       const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
-      let failed = null, gate = createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)) }); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once
+      const twGate = () => createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)), decode: (event, done, path = DB.getBodyPath(event.cls, 0)) => (path ? lookIdle(() => preloadLooks({ rows: [[event.cls, event.x, event.y, path]], at: [event.x, event.y], client: Client, pack: packLook, idle: lookIdle, done })) : done()) }); let failed = null, gate = twGate(); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once. r9: one coming into sight is decoded at an idle moment first
       const fail = error => {
         failed = error;
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
@@ -653,7 +652,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         feed(event, frame) {
           if (own !== feed || failed) return false;
           try {
-            if (event === undefined) { gate = createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)) }); enter(frame); return false; }
+            if (event === undefined) { gate = twGate(); enter(frame); return false; }
             if (map === null || parked) return false; // a kept or primed map is not this session's scene until a base enters it
             if (queue) { queue.push(event); return true; }
             return apply(event);
@@ -686,7 +685,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // True while Legacy's map is the eye's scene (entered or loading).
     active: () => map !== null && !parked,
     // G8L-211 odin-smooth B: a session is open and its first frame may still come (no base yet, or its map is loading): the eye holds its shatter for it.
-    waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0))),
+    waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0 && !Background.behind))), // r9: and through a reveal's hold behind the eye's loading page (Background behind)
     loadPercent: () => (ready ? 100 : Background.percent),
     // G8L-211 bridge-hold: the Heimdall film is Legacy's loading screen - Legacy loads the next map behind its picture, parsed and on the GPU, before the
     // picture goes (Renderer/MapRenderer.js:193-232, :630-650). The destination is loaded so while the film plays and kept as a closed eye keeps its map
@@ -705,7 +704,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     },
     // True once that map has loaded and Legacy has drawn it once: Legacy loads behind its loading image (MapRenderer.js:221-232) and draws the first
     // frames, with their set-up costs, before the image goes (:630-650). The eye has no loading image: its own picture stays until then (odin-eye.js legacy).
-    ready: () => map !== null && ready && drawn > 0,
+    ready: () => map !== null && ready && drawn > 0 && !Background.behind,
     // A map primed before the hero exists (app.js primeOdinMapEarly) has no self yet: nothing to dress. The look is not lost: the page keeps it
     // (lastState) and the base that makes the hero reads it (enter: selfLook), as Legacy dresses the player when its entity is made (MapEngine.js onLoad).
     updateSelfLook(look) {
@@ -720,7 +719,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // The eye's panel (CSS px), its device pixel ratio and where in it the hero stands (cx, cy; the middle by default). Kept until Legacy has
     // its context (the first covered base), then applied; an unchanged panel costs a comparison.
     size(width, height, dpr, cx = width / 2, cy = height / 2, scaleH = height) {
-      panel.width = width; panel.height = height; panel.dpr = dpr > 0 ? dpr : 1; panel.cx = cx; panel.cy = cy; panel.scaleH = scaleH;
+      panel.width = width; panel.height = height; panel.dpr = dpr > 0 ? dpr : 1; panel.cx = cx; panel.cy = cy; panel.scaleH = scaleH; if (width > 0 && height > 0) heroUv = [cx / width, 1 - cy / height];
       fit();
     },
     // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.
@@ -763,7 +762,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and
     // afterwards Mouse.screen is the shell again, as it was. KEYS.SHIFT / CTRL false: a plain drag turns, never tilts or zooms (12/06 §7-1).
-    cameraLook(x, y) {
+    cameraLook(x, y) { if (immersive.look(x, y)) return; // G8L-211 空拍機：拖曳是它的偏航／俯仰（g211-drone-cam PLAN §5.1），不轉 Legacy 的鏡頭
       if (x === null) { Camera.rotate(false); if (lookHeld) { Mouse.screen = idleScreen; Mouse.intersect = lookHeld.intersect; lookHeld = null; } return; }
       lookHeld ??= { intersect: Mouse.intersect };
       immersive.hold(Renderer.tick); // the player's finger: the director lets go
@@ -782,19 +781,20 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 2nd package (12/06 user: full screen only, odin-explore.mjs zoom): two fingers spread by px (closer: negative) zoom Legacy's camera in by
     // Camera.setZoom (Camera.js:421-434: its bounds, altitude range x MIN_ZOOM .. MAX_ZOOM or MAX_ZOOM_INDOOR, and its save), at the rate of its
     // drag zoom (Camera.js:373: zoomStep / 10 per px). Legacy's phone pinch is Mobile.js:355-363. The save is taken back by cameraReset.
-    cameraZoom(px) {
+    cameraZoom(px) { if (immersive.zoom(px)) return; // G8L-211 空拍機：雙指是沿視線推拉（PLAN §5.1），不改 Legacy 的 zoom
       if (!Camera.target) return; // no map yet (setZoom ignores 0 / NaN itself: Camera.js:422)
       zoomHome ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom };
       immersive.hold(Renderer.tick);
       Camera.setZoom(-px / 10);
     },
     // 沉浸模式's switch (odin-fullscreen.mjs, full screen only). Off is a cut back to Legacy's own view, as a map entry puts it (Camera.init).
-    immersive(on) {
+    immersive(on) { const flew = immersive.flying() || immersive.landed(); // G8L-211 空拍機（odin-hunt-stage.mjs）結束時已把鏡頭還原成進入前的樣子（PLAN 驗收 16），不重設
       immersive.set(on, Renderer.tick);
+      if (flew) return;
       if (!on && Camera.target) Camera.init();
     },
-    minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    drone: () => immersive.pad(), minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, // drone: 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null; the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），G3 擦痕上線前一律 false
+    diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, glass: glass?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

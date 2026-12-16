@@ -159,7 +159,8 @@
 #topBar .top-bar-icon::before,
 #topBar .quick-audio::before,
 .chat-dock-icon,
-.odin-fs-bar > button > i {
+.odin-fs-bar > button > i,
+.odin-drone-pad > button > i {
   width: 32px;
   height: 32px;
   border: 1px solid rgb(255 255 255 / 50%);

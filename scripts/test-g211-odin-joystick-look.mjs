@@ -1,5 +1,5 @@
 // G8L-211 joystick look (12/05 user, odin_joystick_c_floating_ghost_v2 then its correction): the stick stays in the bottom-left corner, a 120 px
-// ring of a 1 px white line at 38 % and a 44 px knob (line 55 %, fill 6 %), no glass and no fill behind it, opacity .6 at rest and 1 while held,
+// ring of a 1 px white line at 38 % and a 44 px knob (line 55 %, fill 6 %), no backdrop glass behind it and only the toolbar's faint dark disc (#843), opacity .6 at rest and 1 while held,
 // the knob goes 38 px at most and goes back in .18 s. Only a press inside the ring steers; a press beside it (anywhere else, either half of the
 // screen) neither steers nor moves the stick. In real Chromium on the real sources at a phone's 390 x 844, Playwright's manual clock.
 // Expected values come from the user's spec in the task (G8L-211 R2 and its correction), not from the code.
@@ -58,8 +58,10 @@ const look = page => page.evaluate(() => {
     fill: [getComputedStyle(nodes[0]).backgroundColor, s.backgroundColor] };
 });
 const moves = page => page.evaluate(() => window.sent.filter(s => s.action === 'explore_move').map(s => s.dir ?? null));
+// 12/11 drone-ui-unify (#843, user: one style with the toolbar): the ring's disc is the toolbar's dark glass (--glass-icon-fill rgb(12 20 38 / 58%), game-glass.css:22) at half strength = rgb(12 20 38 / 29%); no backdrop-filter or image, so `glass` stays false.
+const STICK_FILL = 'color(srgb 0.0470588 0.0784314 0.14902 / 0.29)';
 const REST = { left: 24, bottom: 28, size: [120, 120], opacity: 0.6, ring: '1px rgba(255, 255, 255, 0.38)',
-  knob: [44, '1px rgba(255, 255, 255, 0.55)', 'rgba(255, 255, 255, 0.06)'], knobBack: '0.18s', at: [0, 0], glass: false, fill: ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'] };
+  knob: [44, '1px rgba(255, 255, 255, 0.55)', 'rgba(255, 255, 255, 0.06)'], knobBack: '0.18s', at: [0, 0], glass: false, fill: ['rgba(0, 0, 0, 0)', STICK_FILL] };
 const CX = 24 + 60, CY = H - 73 - 28 - 60; // the ring's centre at rest: 28 px above the 73 px bottom bar (asserted in REST)
 
 // L1 rest: bottom-left, visible (.6), thin white ring and knob, no glass, no fill.
@@ -85,8 +87,9 @@ const outside = async page => {
     assert.deepEqual(await look(page), REST, `press at (${x},${y})`);
     await page.mouse.up();
   }
-  await page.evaluate(([x, y]) => document.querySelector('.odin-explore-zone').dispatchEvent(new PointerEvent('pointerdown',
-    { bubbles: true, cancelable: true, pointerId: 9, clientX: x, clientY: y })), [CX + 55, CY + 55]);
+  // 12/10 stick-stuck: a made-up pointerId cannot be captured (InvalidStateError) and owns nothing, so the corner press gets a capture that works (the zone is round: a real mouse never hits the corner).
+  await page.evaluate(([x, y]) => { const zone = document.querySelector('.odin-explore-zone'); zone.setPointerCapture = () => {};
+    zone.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 9, clientX: x, clientY: y })); }, [CX + 55, CY + 55]);
   assert.equal(await page.evaluate(() => window.x.diagnostics().pointer), null, "the ring's square corner does not take the finger");
   await page.clock.runFor(200);
   assert.deepEqual(await moves(page), [], 'nothing sent');
@@ -102,7 +105,7 @@ const MUTANTS = {
   travel40: [mutate(EXPLORE, 'TRAVEL = 38', 'TRAVEL = 40'), inside],
   cornerTakes: [mutate(EXPLORE, 'if (Math.hypot(event.clientX - centre.x, event.clientY - centre.y) > box.width / 2) return;', ''), outside],
   halfScreenZone: [mutate(CSS, 'bottom: calc(var(--bottom-reserve, 0px) + 28px); width: 120px; height: 120px;', 'bottom: var(--bottom-reserve, 0px); width: 50%; height: 40%;'), outside],
-  restOpaque: [mutate(CSS, 'border: 1px solid rgb(255 255 255 / 38%); opacity: 0.6;', 'border: 1px solid rgb(255 255 255 / 38%); opacity: 1;'), rest],
+  restOpaque: [mutate(CSS, 'transparent); opacity: 0.6;', 'transparent); opacity: 1;'), rest],
   heldDim: [mutate(CSS, '.odin-explore-stick.is-active { opacity: 1; transition: none; }', ''), inside],
   glassBack: [mutate(EXPLORE, '<div class="odin-explore-stick is-rest">', '<div class="odin-explore-stick glass-pane is-rest">'), rest],
   knobSnapsBack: [mutate(CSS, 'background: rgb(255 255 255 / 6%); transition: transform 180ms ease;', 'background: rgb(255 255 255 / 6%);'), rest],

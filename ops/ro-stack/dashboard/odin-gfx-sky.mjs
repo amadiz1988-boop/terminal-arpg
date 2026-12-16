@@ -39,50 +39,81 @@ const clamp01 = x => Math.min(1, Math.max(0, x));
 // 時段色（依太陽仰角內插）：sun＝烘焙地面「太陽那一份」的顏色倍率（夜裡換成月光：方向同一個，烘焙影子才對得上）、sky＝天空那一份、
 // tint＝整個場景（地面、模型）最後乘的顏色、sprite＝角色／怪物（比場景亮：夜裡角色要比背景清楚，使用者 12/08 底線）、
 // night＝夜燈與窗戶亮的程度、rim＝邊緣光顏色。正午全是 1＝R5 已校準的畫面。
-// 夜晚亮度底線（使用者 12/08）：整體平均亮度 ≥ 正午 65%，偏藍月光（實拍數字見 REPORT R6）。
+// R10 夜晚（使用者 12/10：「晚上超級不像晚上、太亮」，取代 12/08 的 65% 底線）：場景整體降到正午約 30～40%、偏藍月光（業界夜景：環境光約白天 25～35%、色溫偏冷），
+// 火把、窗燈、燈籠因此變成焦點（那些光在著色器裡除掉 tint，不跟著變暗）；角色 sprite 只降到約 0.7，加上火把光，輪廓與名字仍清楚（火把處 ≥ 正午 50%）。
 const KEYS = [
-  { e: -14, sun: [0.54, 0.6, 0.74], sky: [0.7, 0.76, 0.9], tint: [0.8, 0.86, 1.0], sprite: [0.96, 0.98, 1.03], night: 1, rim: [0.66, 0.78, 1.0] },
-  { e: -5, sun: [0.54, 0.56, 0.74], sky: [0.72, 0.76, 0.94], tint: [0.87, 0.88, 1.0], sprite: [0.97, 0.97, 1.01], night: 0.85, rim: [0.85, 0.74, 0.9] },
+  { e: -14, sun: [0.46, 0.52, 0.7], sky: [0.6, 0.68, 0.86], tint: [0.36, 0.43, 0.64], sprite: [0.68, 0.72, 0.88], night: 1, rim: [0.66, 0.78, 1.0] },
+  { e: -5, sun: [0.5, 0.52, 0.72], sky: [0.66, 0.7, 0.9], tint: [0.6, 0.62, 0.82], sprite: [0.84, 0.84, 0.94], night: 0.85, rim: [0.85, 0.74, 0.9] },
   { e: 1, sun: [0.96, 0.82, 0.68], sky: [0.9, 0.86, 0.9], tint: [0.99, 0.96, 0.95], sprite: [1.0, 0.97, 0.95], night: 0.35, rim: [1.0, 0.7, 0.46] },
   { e: 9, sun: [1.03, 0.93, 0.8], sky: [0.96, 0.93, 0.93], tint: [1.01, 0.99, 0.96], sprite: [1.01, 0.99, 0.97], night: 0, rim: [1.0, 0.8, 0.56] },
   { e: 26, sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], sprite: [1, 1, 1], night: 0, rim: [1.0, 0.86, 0.62] },
 ];
-export function timeOfDay(elev) {
-  if (elev <= KEYS[0].e) return { ...KEYS[0], elev };
-  for (let i = 1; i < KEYS.length; i++) if (elev <= KEYS[i].e) {
-    const a = KEYS[i - 1], b = KEYS[i], t = (elev - a.e) / (b.e - a.e);
+// R9（使用者 12/09：清晨 06:40 和黃昏 17:00 都是濃橘分不出來）：上午用另一組——偏冷、偏淡的晨光（淡金太陽＋帶青的天空與陰影），
+// 下午／黃昏維持上面那組橘紅。深夜（−14°）與正午（26°）兩端兩組相同，換組時不跳色。
+const KEYS_AM = [
+  KEYS[0],
+  { e: -5, sun: [0.56, 0.62, 0.78], sky: [0.7, 0.8, 0.94], tint: [0.64, 0.7, 0.84], sprite: [0.86, 0.88, 0.94], night: 0.7, rim: [0.78, 0.88, 1.0] }, // R10：天亮前跟著夜晚變暗（06:40 那格不變）
+  { e: 1, sun: [0.94, 0.95, 0.86], sky: [0.8, 0.95, 1.04], tint: [0.94, 1.0, 1.03], sprite: [0.99, 1.0, 1.0], night: 0.15, rim: [1.0, 0.94, 0.78] },
+  { e: 9, sun: [1.02, 0.99, 0.9], sky: [0.95, 0.99, 1.01], tint: [1.0, 1.0, 1.0], sprite: [1.01, 1.0, 0.99], night: 0, rim: [1.0, 0.9, 0.68] },
+  KEYS[4],
+];
+export function timeOfDay(elev, morning = false) {
+  const K = morning ? KEYS_AM : KEYS;
+  if (elev <= K[0].e) return { ...K[0], elev };
+  for (let i = 1; i < K.length; i++) if (elev <= K[i].e) {
+    const a = K[i - 1], b = K[i], t = (elev - a.e) / (b.e - a.e);
     return { sun: mix3(a.sun, b.sun, t), sky: mix3(a.sky, b.sky, t), tint: mix3(a.tint, b.tint, t), sprite: mix3(a.sprite, b.sprite, t), night: mix(a.night, b.night, t), rim: mix3(a.rim, b.rim, t), elev };
   }
-  return { ...KEYS.at(-1), elev };
+  return { ...K.at(-1), elev };
 }
 
 // 地圖氣候：室內與地城沒有天氣、不受日夜影響（使用者 12/08）；沙漠起沙不下雨；冷的地圖下雪；其餘溫帶。
+// 天氣補齊（g211-gfx-weather，12/10）圖→天氣候選表，來源（PLAN.md「圖→天氣候選表」）：
+//   polar／industrial：Legacy 客戶端自帶地圖天氣表 DB/Effects/WeatherEffect.js:34-36（xmas.rsw 下雪、einbroch.rsw cloud3 工業霧）——原廠就是整張圖固定這種天氣；
+//   blossom／autumn／misty：rAthena 有 snow／sakura／leaves／fog 地圖旗標（src/map/clif.cpp:1590-1621 clif_weather_check），但本服 npc/ 沒有任何一張圖設
+//   （git grep 0 筆），所以照台服常識：天津（amatsu）、崑崙、洛陽＝櫻花；斐揚（payon）、斐揚森林、休格（hugel）＝楓葉；尼芙菲姆、古城外圍＝濃霧。
 const INDOOR = /(?:_in\d*$|^in_|_in_|_dun\d*$|_dun_|^.+_tower\d*$|_cas\d+$|^que_|^job_|^gld_dun|^alde_alche|^sec_|^tha_t\d|_maze|_church$|_castle$)/;
 const DESERT = /^(?:morocc|moc_|veins|ve_fild|cmd_fild0[5-9])/;
 const SNOW = /^(?:xmas|rachel|ra_fild|ra_temple|odin_tem|lutie|ice_)/;
 const TROPIC = /^(?:comodo|cmd_fild|umbala|um_fild|ayothaya|ayo_fild|amatsu|ama_fild|brasilis|bra_fild|dewata|dew_fild|malaya|ma_fild)/;
+const POLAR = /^xmas/, INDUSTRIAL = /^(?:einbroch|einbech|ein_fild)/, MISTY = /^(?:niflheim|nif_fild|glast_01)/;
+const BLOSSOM = /^(?:amatsu|ama_fild|gonryun|gon_fild|louyang|lou_fild)/, AUTUMN = /^(?:payon|pay_fild|pay_arche|hugel|hu_fild)/;
 export function climateOf(map) {
   const m = String(map ?? '').toLowerCase();
   if (!m || INDOOR.test(m)) return 'indoor';
+  for (const [name, re] of [['polar', POLAR], ['industrial', INDUSTRIAL], ['misty', MISTY], ['blossom', BLOSSOM], ['autumn', AUTUMN]]) if (re.test(m)) return name;
   return DESERT.test(m) ? 'desert' : SNOW.test(m) ? 'snow' : TROPIC.test(m) ? 'tropic' : 'temperate';
 }
-// 每種氣候的天氣權重（晴天最高）
+// 每種氣候的天氣權重（晴天最高；polar 照 Legacy 固定下雪＝只有一種）；
+// 雨 R4（使用者問大中小雨，中控定）：雨分三級 drizzle 毛毛雨／rain 中雨／storm 暴雨；temperate 原 rain 10 → drizzle 8＋rain 7，
+// tropic 同比例（rain 22 → 18＋15），其餘不變。
 export const WEATHER_WEIGHTS = Object.freeze({
-  temperate: Object.freeze({ clear: 58, cloudy: 22, rain: 10, fog: 7, storm: 3 }),
-  tropic: Object.freeze({ clear: 44, cloudy: 22, rain: 22, storm: 8, fog: 4 }),
+  temperate: Object.freeze({ clear: 58, cloudy: 22, drizzle: 8, rain: 7, fog: 7, storm: 3 }),
+  tropic: Object.freeze({ clear: 44, cloudy: 22, drizzle: 18, rain: 15, storm: 8, fog: 4 }),
   desert: Object.freeze({ clear: 62, cloudy: 18, sand: 20 }),
   snow: Object.freeze({ clear: 40, snow: 32, cloudy: 20, fog: 8 }),
+  polar: Object.freeze({ snow: 1 }),
+  blossom: Object.freeze({ clear: 42, sakura: 26, cloudy: 16, rain: 10, fog: 6 }),
+  autumn: Object.freeze({ clear: 44, leaves: 26, cloudy: 14, rain: 10, fog: 6 }),
+  industrial: Object.freeze({ smog: 46, cloudy: 26, rain: 14, clear: 14 }),
+  misty: Object.freeze({ fog: 40, cloudy: 30, clear: 18, rain: 12 }),
   indoor: Object.freeze({ clear: 1 }),
 });
 // 每種天氣的參數：cloud 雲遮光比例、sunDim 太陽那一份剩多少、rain／snow／sand 粒子量、fog 霧、wind 風力（0～1）
+// 天氣補齊：petal 櫻花、leaf 落葉、mist 貼地霧團（GPU，odin-gfx-weather.mjs）、smog 霧色偏原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）。
+const W = o => Object.freeze({ rain: 0, snow: 0, sand: 0, fog: 0, petal: 0, leaf: 0, mist: 0, smog: 0, ...o });
 export const WEATHER = Object.freeze({
-  clear: Object.freeze({ cloud: 0.42, sunDim: 1, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.25 }),
-  cloudy: Object.freeze({ cloud: 0.75, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 0, wind: 0.45 }),
-  rain: Object.freeze({ cloud: 0.9, sunDim: 0.55, rain: 1, snow: 0, sand: 0, fog: 0.15, wind: 0.6 }),
-  storm: Object.freeze({ cloud: 0.95, sunDim: 0.45, rain: 1.6, snow: 0, sand: 0, fog: 0.25, wind: 1 }),
-  fog: Object.freeze({ cloud: 0.6, sunDim: 0.55, rain: 0, snow: 0, sand: 0, fog: 1, wind: 0.08 }),
-  snow: Object.freeze({ cloud: 0.8, sunDim: 0.55, rain: 0, snow: 1, sand: 0, fog: 0.2, wind: 0.35 }),
-  sand: Object.freeze({ cloud: 0.3, sunDim: 0.75, rain: 0, snow: 0, sand: 1, fog: 0.45, wind: 0.9 }),
+  clear: W({ cloud: 0.42, sunDim: 1, wind: 0.25 }),
+  cloudy: W({ cloud: 0.75, sunDim: 0.55, wind: 0.45 }),
+  drizzle: W({ cloud: 0.82, sunDim: 0.6, rain: 0.35, fog: 0.07, wind: 0.4 }), // R4 毛毛雨：雨量約 0.35、霧輕（中雨 0.15 的一半）
+  rain: W({ cloud: 0.9, sunDim: 0.55, rain: 1, fog: 0.15, wind: 0.6 }),
+  storm: W({ cloud: 0.95, sunDim: 0.45, rain: 1.6, fog: 0.25, wind: 1 }),
+  fog: W({ cloud: 0.6, sunDim: 0.55, fog: 1, mist: 1, wind: 0.08 }),
+  snow: W({ cloud: 0.8, sunDim: 0.55, snow: 1, fog: 0.2, wind: 0.35 }),
+  sand: W({ cloud: 0.3, sunDim: 0.75, sand: 1, fog: 0.45, wind: 0.9 }),
+  sakura: W({ cloud: 0.45, sunDim: 0.95, petal: 1, wind: 0.4 }),
+  leaves: W({ cloud: 0.5, sunDim: 0.9, leaf: 1, wind: 0.5 }),
+  smog: W({ cloud: 0.7, sunDim: 0.6, fog: 1, mist: 1, smog: 1, wind: 0.15 }), // R2：霧與霧團拉滿（原廠 cloud3 是全畫面 0.78 的灰褐雲，0.7／0.8 在俯視鏡頭看不出來）
 });
 
 // 整數雜湊（splitmix32 縮版），種子＝地圖名＋段號：同一張圖、同一段，每個玩家算出同一個數。
@@ -119,14 +150,35 @@ export function weatherOfSegment(map, k) {
   if (k % 2 === 0) return even(k);
   return pick(w, unit('w', map, k), new Set([even(k - 1), even(k + 1)]));
 }
+// R4：地面濕的程度依雨量（毛毛雨約六成濕；中雨以上全濕）。
+export const wetOf = rain => clamp01(rain / 0.6);
+const smooth01 = x => { const t = clamp01(x); return t * t * (3 - 2 * t); };
+// R4 水窪（三方比勝者：雨量累積的「水位」＋地面雜訊當高低起伏，水位淹過的地方才是水窪——低處先積、雨越久越多越大；原廠 RainWeather.js:742-805 逐滴長大／
+// :1101-1164 停雨蒸發的時間感照用）。full：雨量 ≥ full 的雨最高水位 1；毛毛雨（≤ none）不起水窪。fillMs：中雨（1）從乾到滿的時間，雨量越大越快。
+export const PUDDLE = Object.freeze({ none: 0.5, full: 1, fillMs: 8 * 60e3, dryMs: 15 * 60e3 });
+export function pool(rain, elapsedMs) {
+  const cap = clamp01((rain - PUDDLE.none) / (PUDDLE.full - PUDDLE.none));
+  return cap > 0 && elapsedMs > 0 ? cap * smooth01(elapsedMs * rain / PUDDLE.fillMs) : 0;
+}
+// R4 陣雨：同一場雨內雨量每 30～90 秒換一個目標（該級 ±25%），畫雨的地方用 rampRain 慢慢走過去（不跳）。和天氣同一套種子（地圖＋伺服器時刻），所有玩家同一陣。
+export const SWELL = Object.freeze({ every: 60e3, jitter: 15e3, range: 0.25 });
+export function rainSwell(map, ms) {
+  const edge = j => SEGMENT.anchor + j * SWELL.every + (unit('sb', map, j) * 2 - 1) * SWELL.jitter;
+  let j = Math.floor((ms - SEGMENT.anchor) / SWELL.every);
+  if (ms < edge(j)) j--; else if (ms >= edge(j + 1)) j++;
+  return 1 + SWELL.range * (unit('sw', map, j) * 2 - 1);
+}
 // 這一刻的天氣（含切換時 4 分鐘平滑過渡、雨停後 15 分鐘慢慢乾）與風。
 export function weatherAt(map, ms) {
   const k = segmentAt(ms), start = boundary(k), kind = weatherOfSegment(map, k), prevKind = weatherOfSegment(map, k - 1);
   const t = clamp01((ms - start) / SEGMENT.blendMs), s = t * t * (3 - 2 * t), a = WEATHER[prevKind], b = WEATHER[kind];
   const out = { kind, prevKind, blend: s, segment: k, startsAt: start, endsAt: boundary(k + 1) };
   for (const key of Object.keys(b)) out[key] = mix(a[key], b[key], s);
-  const rainNow = b.rain > 0 ? clamp01((ms - start) / (5 * 60e3)) : 0, rainBefore = a.rain > 0 ? clamp01(1 - (ms - start) / SEGMENT.dryMs) : 0;
-  out.wet = climateOf(map) === 'indoor' ? 0 : Math.max(rainNow, rainBefore);
+  const rainNow = b.rain > 0 ? clamp01((ms - start) / (5 * 60e3)) * wetOf(b.rain) : 0, rainBefore = a.rain > 0 ? clamp01(1 - (ms - start) / SEGMENT.dryMs) * wetOf(a.rain) : 0;
+  const indoor = climateOf(map) === 'indoor';
+  out.wet = indoor ? 0 : Math.max(rainNow, rainBefore);
+  // R4 水窪水位：這段在下雨就從 0 慢慢漲（雨越大越快）；上一段下雨、這段停了，就從上一段結束時的水位在 dryMs 內慢慢退
+  out.puddle = indoor ? 0 : Math.max(pool(b.rain, ms - start), pool(a.rain, start - boundary(k - 1)) * (1 - smooth01((ms - start) / PUDDLE.dryMs)));
   // 風向：每段一個方向（相鄰段平滑轉過去），雲影和落葉都往這邊走
   const ang = j => unit('d', map, j) * Math.PI * 2, a0 = ang(k - 1), a1 = ang(k), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), dir = a0 + da * s;
   out.windDir = [Math.cos(dir), Math.sin(dir)];
@@ -138,11 +190,11 @@ export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12
 // 整體環境：map＋伺服器時刻 → 太陽方向、時段色、天氣、風。室內＝正午、無天氣（照原廠樣子），只留玩家火把。
 export function environment(map, ms, forcedKind = null) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）
   const climate = climateOf(map);
-  if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
-  const sun = sunPosition(ms), tod = timeOfDay(sun.elev);
+  if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
+  const sun = sunPosition(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
   let weather = weatherAt(map, ms);
-  if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: WEATHER[forcedKind].rain > 0 ? 1 : 0 };
-  weather.sunDim += (1 - weather.sunDim) * tod.night * 0.7; // 夜裡本來就只剩月光，雲雨再壓會低於正午 65%（使用者 12/08 下限）：夜越深、天氣遮光越少
+  if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: wetOf(WEATHER[forcedKind].rain), puddle: pool(WEATHER[forcedKind].rain, Infinity) };
+  // R10：拿掉 R6「夜裡天氣遮光拉回」（為 65% 底線而設，雨夜只比雨天白天暗 9%）；雨夜照樣被雲雨再壓暗（中控 12/10）
   return { climate, indoor: false, sun, tod, weather, wind: gust(weather.wind, ms / 1000) };
 }
 // 夜裡亮窗的比例（使用者 12/08：黃昏漸亮、深夜部分熄燈、清晨漸熄）：台灣時刻的小時（0～24）＋時段的 night。
@@ -154,3 +206,34 @@ export function windowsLit(ms, night) {
 }
 // 同一晚固定（同一扇窗整晚亮或不亮）：以「台灣日期，中午換日」當種子。
 export const nightSeed = ms => Math.floor((ms + 8 * 3600e3 - 12 * 3600e3) / 86400e3) % 997 / 997;
+
+// 煙火（使用者 12/10：「偶爾在晴天晚上放」「不用等活動」）：每 60 分鐘一格，每格 80% 機率放一場、每場 30～60 秒、開場時刻在格內隨機；
+// 只在台北時間日落後～23:00、開場與收場時這張圖都是晴天（不在過渡中）才放。種子＝地圖名＋格號（同一張圖所有玩家同一刻看到同一場，同天氣段做法）。
+// 原廠：Legacy PokJukWeatherEffect（煙火，rAthena fireworks 旗標／Legacy WeatherEffect.js:35 comodo 常駐）沒有時刻表，這是本專案的排程。
+export const FIREWORKS = Object.freeze({ slotMs: 60 * 60e3, chance: 0.8, minMs: 30e3, maxMs: 60e3, endHour: 23, every: 1.6, finaleMs: 6e3 });
+const twDay0 = ms => Math.floor((ms + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3;
+export function fireworksShow(map, k) {
+  const c = climateOf(map), F = FIREWORKS;
+  if (c === 'indoor' || Object.keys(WEATHER_WEIGHTS[c]).length < 3 || unit('fw', map, k) >= F.chance) return null;
+  const dur = F.minMs + unit('fwd', map, k) * (F.maxMs - F.minMs), start = SEGMENT.anchor + k * F.slotMs + unit('fws', map, k) * (F.slotMs - dur), end = start + dur;
+  if (start < sunTimes(start).sunset || end > twDay0(start) + F.endHour * 3600e3) return null;
+  const a = weatherAt(map, start), b = weatherAt(map, end);
+  if (a.kind !== 'clear' || a.blend < 1 || b.kind !== 'clear') return null; // 相鄰兩段天氣一定不同（weatherOfSegment）→ 開場收場都晴＝同一段、整場晴
+  return { map, slot: k, start, end };
+}
+// 這一刻正在放的那一場（沒有＝null）
+export function fireworksAt(map, ms) {
+  const k = Math.floor((ms - SEGMENT.anchor) / FIREWORKS.slotMs);
+  const s = fireworksShow(map, k);
+  return s && ms >= s.start && ms < s.end ? s : null;
+}
+// 一場裡第 j 發：發射時刻（ms）、炸開點在畫面上的位置、炸開高度、顏色（原廠 5 色，PokJukWeatherEffect.js:259-289）、大小；最後 6 秒連發（收尾）。
+export function fireworkBursts(show) {
+  const out = [], F = FIREWORKS, d = show.end - show.start;
+  for (let t = 0, j = 0; t < d - 2500; j++) {
+    const u = k => unit('fb', show.map, show.slot, j, k), finale = t > d - F.finaleMs - 2500;
+    out.push({ j, at: show.start + t, sx: (u(0) * 2 - 1) * 0.3, sy: 0.68 + u(1) * 0.04, height: 11 + u(2) * 7, color: Math.floor(u(3) * 5), color2: Math.floor(u(4) * 5), scale: 0.85 + u(5) * 0.25 }); // sx／sy：炸開點落在畫面哪裡（−1～1；R2 炸開半徑約 0.38 NDC（直徑約主角 3 倍），中心放在上半部 0.68～0.72，下緣在主角頭頂（手機俯視約 0.21～0.26）之上）
+    t += (finale ? 0.45 : F.every * (0.6 + 0.8 * u(6))) * 1000;
+  }
+  return out;
+}
