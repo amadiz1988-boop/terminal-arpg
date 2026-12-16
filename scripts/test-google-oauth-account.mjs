@@ -109,7 +109,7 @@ test('character autonomy needs both Google and Discord linked', () => {
   assert.equal(characterAutonomyEligibility({}).implemented, false);
 });
 test('dashboard gates password self-registration and wires both providers', () => {
-  const source = (readFileSync('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + readFileSync('ops/ro-stack/dashboard-db.mjs', 'utf8')).replace(/\r\n/g, '\n');
+  const source = (readFileSync('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + readFileSync('ops/ro-stack/dashboard-db.mjs', 'utf8') + '\n' + readFileSync('ops/ro-stack/account-admission.mjs', 'utf8')).replace(/\r\n/g, '\n');
   assert.match(source, /passwordAccountRejection\(\{\n\s+enabled: passwordLoginEnabled, accountExists: false, password, passwordConfirm,/);
   assert.match(source, /function developerRegistrationAllowed\(request\) \{\n\s+if \(adminActorFromRequest\(request\)\) return true;/);
   assert.match(source, /function developerRegistrationAllowed\(request\) \{\n\s+if \(adminActorFromRequest\(request\)\) return true;\n\s+return loopbackRequest\(request\);/);
