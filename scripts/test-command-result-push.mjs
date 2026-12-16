@@ -1,7 +1,8 @@
 // G8L-211 W2-A（指令結果推送合約 v0.4 §7、§2、§12.1）：Web 伺服器端過渡版。
-// F1 收到 PA_RESULT 後推出 CONFIRMED／REJECTED command frame；F3 relay R1＋commandSource；F7 在途名單不綁 viewer、
-// dashboard 重啟後 GET 重新登記；收據白名單（TP 一律 null、Kafra 用 JSON_REMOVE＋rx）；L5 配點 UNKNOWN_CLOSED；
-// 成本：0 人看 0 讀取、每次 wake 每個角色最多 1 次查詢、沒有計時器。不連 DB、不連 Native。
+// F1 GET 讀到的 command view 與它的 frame 格式（§2.1/§2.2）；F3 relay R1＋commandSource；F7 在途名單不綁 viewer、
+// dashboard 重啟後 GET 重新登記、終態由 Native command frame 送到；收據白名單（TP 一律 null、Kafra 用 JSON_REMOVE＋rx）；
+// L5 配點 UNKNOWN_CLOSED；成本：沒有計時器、TTL 安靜移除。G8L-211 PK-W4：收到 PA_RESULT wake 不再讀指令表、結果只由
+// Native command frame 送到（wake 0 讀由 test-pk-w4-no-wake-reread.mjs 守）。不連 DB、不連 Native。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -59,68 +60,58 @@ function rig({now = {t: 1_000_000}, settings = {}} = {}) {
 const events = (response, name) => response.writes.map((block) => block.split('\n')).filter((lines) => lines.includes(`event: ${name}`))
   .map((lines) => JSON.parse(lines.find((l) => l.startsWith('data: ')).slice(6)));
 
-test('F1: PA_RESULT_V2 之後推出恰好 1 筆 CONFIRMED command frame（格式符合 §2.1）', async () => {
+// PK-W4: the Web no longer builds a frame from a wake read. The same view is the GET answer; buildCommandFrame (publishSettled) wraps it.
+test('F1: GET 讀到的 CONFIRMED command view 與它的 frame 格式符合 §2.1；終態離開名單', async () => {
   need();
   const h = rig();
   try {
-    const v = h.viewer();
     assert.equal(h.push.register(7, ID(1), 'service_enter'), true);
     h.db.rows.set(ID(1), row(1, {expectedRevision: 64, status: 'CONFIRMED', resultingRevision: 66, confirmedAt: 1792208772782,
       resultJson: JSON.stringify({operation: 'SERVICE_ENTER', status: 'CONFIRMED', commandId: ID(1), serviceKind: 'MERCHANT'})}));
-    await h.push.wake({characterId: 7});
-    const got = events(v, 'command');
-    assert.equal(got.length, 1);
-    const frame = got[0];
-    assert.equal(frame.v, 1); assert.equal(frame.t, 'command'); assert.equal(frame.cid, 7); assert.equal(frame.characterId, 7);
+    const view = await h.push.readView({accountId: 1, characterId: 7}, 7, ID(1));
+    const {frame, truncated} = push.buildCommandFrame(view, {epoch: null, aid: 1, ts: 1792208772800, mt: view.confirmedAt});
+    assert.equal(truncated, false);
+    assert.equal(frame.v, 1); assert.equal(frame.t, 'command'); assert.equal(frame.cid, 7);
     assert.equal(frame.aid, 1); assert.equal(typeof frame.ts, 'number'); assert.equal(frame.mt, 1792208772782);
     assert.ok(!('seq' in frame) && !('controller' in frame) && !('snapshot' in frame) && !('rt' in frame));
     assert.deepEqual(Object.keys(frame.command).sort(), ['action', 'charId', 'commandId', 'confirmedAt', 'expectedRevision', 'reasonCode', 'receipt', 'resultingRevision', 'status']);
     assert.deepEqual({...frame.command, receipt: undefined}, {commandId: ID(1), charId: 7, action: 'service_enter', status: 'CONFIRMED',
       reasonCode: null, expectedRevision: 64, resultingRevision: 66, confirmedAt: 1792208772782, receipt: undefined});
     assert.equal(frame.command.receipt.serviceKind, 'MERCHANT');
-    // Terminal: removed, so a later wake costs nothing.
-    const calls = h.db.calls.length;
-    await h.push.wake({characterId: 7});
-    assert.equal(h.db.calls.length, calls);
-    assert.equal(events(v, 'command').length, 1);
+    assert.equal(h.push.has(7, ID(1)), false, '終態離開名單');
+    assert.equal(h.db.calls.length, 1, 'GET 恰好 1 次讀');
   } finally { h.close(); }
 });
 
-test('F1: REJECTED 帶原因推出；ACCEPTED(NULL) 不推；PROGRESS 每變一次推一次；UNCERTAIN 推出但保留觀察', async () => {
+// PK-W4: the per-(status, reason) push dedupe ran on the deleted wake read (retired). What GET still answers: the value, and
+// that only a terminal leaves the list (UNCERTAIN keeps observing).
+test('F1: GET 讀到 REJECTED 帶原因並離開名單；ACCEPTED(NULL)／UNCERTAIN 保留觀察；CANCELLED 離開', async () => {
   need();
   const h = rig();
   try {
-    const v = h.viewer();
+    const read = (n) => h.push.readView({accountId: 1, characterId: 7}, 7, ID(n));
     h.push.register(7, ID(2), 'service_enter');
     h.db.rows.set(ID(2), row(2, {status: 'ACCEPTED'}));
-    await h.push.wake({characterId: 7});
-    assert.equal(events(v, 'command').length, 0, 'QUEUED→ACCEPTED(NULL) 不推');
+    const accepted = await read(2);
+    assert.deepEqual([accepted.status, accepted.reasonCode], ['ACCEPTED', null]);
+    assert.equal(h.push.has(7, ID(2)), true, 'ACCEPTED(NULL) 不是終態');
     h.db.rows.set(ID(2), row(2, {status: 'REJECTED', reasonCode: 'SERVICE_ENTRY_ACTIVITY_BUSY'}));
-    await h.push.wake({characterId: 7});
-    assert.deepEqual(events(v, 'command').map((f) => [f.command.status, f.command.reasonCode]), [['REJECTED', 'SERVICE_ENTRY_ACTIVITY_BUSY']]);
-
-    const kafra = (status, reasonCode) => row(3, {action: 'service_storage_deposit', status, reasonCode, resultJson: JSON.stringify({operation: 'DEPOSIT', sourceIndex: 3})});
-    h.push.register(7, ID(3), 'service_storage_deposit');
-    for (const [status, reason] of [['ACCEPTED', 'STORAGE_EXECUTING'], ['ACCEPTED', 'STORAGE_EXECUTING'], ['ACCEPTED', 'STORAGE_SAVE_PENDING'], ['CONFIRMED', null]]) {
-      h.db.rows.set(ID(3), kafra(status, reason));
-      await h.push.wake({characterId: 7});
-    }
-    assert.deepEqual(events(v, 'command').filter((f) => f.command.commandId === ID(3)).map((f) => f.command.reasonCode ?? f.command.status),
-      ['STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'CONFIRMED'], '同一個 (status, reason) 只推一次');
+    const rejected = await read(2);
+    assert.deepEqual([rejected.status, rejected.reasonCode], ['REJECTED', 'SERVICE_ENTRY_ACTIVITY_BUSY']);
+    assert.equal(h.push.has(7, ID(2)), false);
 
     h.push.register(7, ID(4), 'service_refine_item');
     h.db.rows.set(ID(4), row(4, {action: 'service_refine_item', reasonCode: 'REFINE_RESULT_UNKNOWN'}));
-    await h.push.wake({characterId: 7});
+    assert.equal((await read(4)).status, 'ACCEPTED');
     assert.equal(h.push.has(7, ID(4)), true, 'UNCERTAIN 不是終態，名單保留');
     h.db.rows.set(ID(4), row(4, {action: 'service_refine_item', status: 'CANCELLED', reasonCode: 'REFINE_RESULT_UNKNOWN'}));
-    await h.push.wake({characterId: 7});
-    assert.deepEqual(events(v, 'command').filter((f) => f.command.commandId === ID(4)).map((f) => f.command.status), ['ACCEPTED', 'CANCELLED']);
+    assert.equal((await read(4)).status, 'CANCELLED');
     assert.equal(h.push.has(7, ID(4)), false);
   } finally { h.close(); }
 });
 
-test('F1: dashboard 接線：PA_RESULT 接到推送、INSERT 之前登記、瀏覽器路徑回 command view、內部呼叫者用 readOwnershipCommand', () => {
-  assert.match(dashboardSource, /persistentAgentResultWake\.listen\(\(hint\) => (?:\{[\s\S]{0,200}?)?void commandResultPush\.wake\(hint\)/);
+test('F1: dashboard 接線：PA_RESULT 不接到推送讀取、INSERT 之前登記、瀏覽器路徑回 command view、內部呼叫者用 readOwnershipCommand', () => {
+  assert.doesNotMatch(dashboardSource, /commandResultPush\.wake\(/, 'PK-W4：PA_RESULT wake 不再觸發指令表讀取');
   const queue = dashboardSource.slice(dashboardSource.indexOf('async function queueOwnershipCommand('));
   const register = queue.indexOf('commandResultPush.register(charId, commandId, action)');
   assert.ok(register > 0 && register < queue.indexOf('await sql(buildAgentCommandInsertSql('), 'INSERT 之前登記');
@@ -143,7 +134,7 @@ test('F3: commandSource=both 時，awaitingFull／gone／換 epoch 期間的 Nat
   assert.equal(got[0].cid, 7);
 });
 
-test('F3: R1 只看格式，不合格 drop 並計數、不斷線；commandSource=web（預設）丟掉 Native frame', () => {
+test('F3: R1 只看格式，不合格 drop 並計數、不斷線；commandSource=web（預設）也轉送 Native frame（PK-W4：唯一結果路徑）', () => {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, commandSource: 'native'});
   const got = [];
   relay.onEvent((event) => { if (event.type === 'command') got.push(event); });
@@ -167,11 +158,14 @@ test('F3: R1 只看格式，不合格 drop 並計數、不斷線；commandSource
   webTransport.emit(full(1));
   webTransport.emit({...base, command: good});
   assert.equal(web.commandSource, 'web');
-  assert.equal(webGot.length, 0);
-  assert.equal(web.metrics.droppedCommands, 1);
+  assert.equal(webGot.length, 1);
+  assert.equal(web.metrics.droppedCommands, 0);
   web.setCommandSource('both');
   webTransport.emit({...base, command: good});
-  assert.equal(webGot.length, 1);
+  assert.equal(webGot.length, 2);
+  webTransport.emit({...base, command: {...good, charId: 8}});
+  assert.equal(webGot.length, 2, 'web 一樣照 R1 丟不合格的 frame');
+  assert.equal(web.metrics.droppedCommands, 1);
 });
 
 test('F3: rollout 的 commandSource 經 broker 傳到 relay；不認得的值當 web', () => {
@@ -184,21 +178,22 @@ test('F3: rollout 的 commandSource 經 broker 傳到 relay；不認得的值當
   relay.stop();
 });
 
-test('F7: viewer 關閉後名單保留；重連的新 viewer 在下一個 wake 收到終態', async () => {
+// PK-W4: the terminal reaches the page only as Native's command frame (relay → broker.publish), never a Web read.
+const nativeCommand = (n, status, cid = 7) => ({v: 1, t: 'command', cid, epoch: 'e1', command: {commandId: ID(n), charId: cid, action: 'service_enter', status}});
+
+test('F7: viewer 關閉後名單保留；重連的新 viewer 收到 Native 送來的終態', async () => {
   need();
   const h = rig();
   try {
     const first = h.viewer();
     h.push.register(7, ID(5), 'service_enter');
     h.broker.close([...h.broker.viewers][0]);
-    h.db.rows.set(ID(5), row(5, {status: 'CONFIRMED', resultingRevision: 9}));
-    await h.push.wake({characterId: 7});
-    assert.equal(h.db.calls.length, 0, '沒人看就不讀');
     assert.equal(h.push.has(7, ID(5)), true, '名單不跟 viewer 綁在一起');
     const second = h.viewer();
-    await h.push.wake({characterId: 7});
-    assert.deepEqual(events(second, 'command').map((f) => f.command.status), ['CONFIRMED']);
+    h.transport.emit(nativeCommand(5, 'CONFIRMED'));
+    assert.deepEqual(events(second, 'command').map((f) => `${f.command.commandId}:${f.command.status}`), [`${ID(5)}:CONFIRMED`]);
     assert.equal(events(first, 'command').length, 0);
+    assert.equal(h.db.calls.length, 0, '送到結果不讀 DB');
   } finally { h.close(); }
 });
 
@@ -213,9 +208,10 @@ test('F7: dashboard 重啟（新的推送實例）後，GET 讀到非終態就�
     assert.equal(view.status, 'ACCEPTED');
     assert.equal(restarted.has(7, ID(6)), true);
     assert.match(h.db.calls.at(-1), /s\.account_id=1\b/, 'GET 仍以帳號權限讀');
-    h.db.rows.set(ID(6), row(6, {status: 'CONFIRMED', action: 'service_storage_withdraw'}));
-    await restarted.wake({characterId: 7});
-    assert.deepEqual(events(v, 'command').map((f) => f.command.status), ['CONFIRMED']);
+    const reads = h.db.calls.length;
+    h.transport.emit(nativeCommand(6, 'CONFIRMED'));
+    assert.deepEqual(events(v, 'command').map((f) => `${f.command.commandId}:${f.command.status}`), [`${ID(6)}:CONFIRMED`]);
+    assert.equal(h.db.calls.length, reads, '終態由 Native frame 送到，不再讀');
     h.db.rows.set(ID(7), row(7, {status: 'REJECTED', reasonCode: 'X'}));
     await restarted.readView({accountId: 1, characterId: 7}, 7, ID(7));
     assert.equal(restarted.has(7, ID(7)), false);
@@ -275,76 +271,36 @@ test('大小上限：收據超過 3584 bytes 時推送帶 receipt:null、rt:1；
     h.db.rows.set(ID(8), row(8, {action: 'service_gacha_draw', status: 'CONFIRMED', resultJson: JSON.stringify({rewards: 'x'.repeat(3600)})}));
     const view = await h.push.readView({accountId: 1, characterId: 7}, 7, ID(8));
     assert.equal(view.receipt.rewards.length, 3600);
-    h.push.register(7, ID(8), 'service_gacha_draw');
-    await h.push.wake({characterId: 7});
+    // PK-W4: the Web pushes only its own settled results (publishSettled); the same cap applies there.
+    h.push.publishSettled({commandId: ID(9), charId: 7, action: 'web_mail_read', status: 'CONFIRMED', reasonCode: null,
+      expectedRevision: 1, resultingRevision: 2, confirmedAt: 5}, JSON.stringify({rewards: 'x'.repeat(3600)}));
     const [frame] = events(v, 'command');
+    assert.equal(frame.command.commandId, ID(9));
     assert.equal(frame.command.receipt, null); assert.equal(frame.rt, 1);
     assert.ok(Buffer.byteLength(JSON.stringify(frame)) <= 4096);
     assert.equal(h.push.metrics.receiptTruncated, 1);
   } finally { h.close(); }
 });
 
-test('成本：0 人看 0 讀取；沒有在途 0 讀取；時鐘前進 10 分鐘 0 讀取；TTL 150 秒到期安靜移除', async () => {
+test('成本：時鐘前進 10 分鐘 0 讀取（沒有計時器）；TTL 150 秒到期安靜移除', async () => {
   need();
   const h = rig();
   try {
     h.push.register(7, ID(10), 'service_enter');
-    for (let i = 0; i < 50; i += 1) { await h.push.wake({characterId: 7}); await h.push.wake(null); }
-    assert.equal(h.db.calls.length, 0, '0 人看');
     h.viewer();
-    await h.push.wake({characterId: 8});
-    assert.equal(h.db.calls.length, 0, '別的角色、沒有在途');
     h.now.t += 10 * 60_000;
     await sleep(5);
     assert.equal(h.db.calls.length, 0, '沒有計時器');
-    await h.push.wake({characterId: 7});
-    assert.equal(h.db.calls.length, 0, 'TTL 到期不讀，直接移除');
-    assert.equal(h.push.has(7, ID(10)), false);
+    assert.equal(h.push.has(7, ID(10)), false, 'TTL 到期不讀，直接移除');
+    assert.equal(h.db.calls.length, 0);
     assert.equal(push.COMMAND_PUSH_TTL_MS, 150_000);
   } finally { h.close(); }
 });
 
-test('成本：每次 wake 每個角色最多 1 次查詢；查詢中再來的 wake 合併成最多 1 次', async () => {
+test('上限：每角色 16、全域 4096', async () => {
   need();
   const h = rig();
   try {
-    h.viewer();
-    for (const n of [11, 12, 13]) { h.push.register(7, ID(n), 'service_enter'); h.db.rows.set(ID(n), row(n)); }
-    await h.push.wake({characterId: 7});
-    assert.equal(h.db.calls.length, 1, '3 筆在途也只查 1 次');
-    const open = h.db.hold();
-    const first = h.push.wake({characterId: 7});
-    const more = [1, 2, 3, 4, 5].map(() => h.push.wake({characterId: 7}));
-    await sleep(5);
-    open();
-    await Promise.all([first, ...more]);
-    await sleep(5);
-    assert.equal(h.db.calls.length, 3, '查詢中 5 個 wake → 最多再 1 次');
-  } finally { h.close(); }
-});
-
-test('V1：只讀 30 秒內的在途、每次 ≤256 列、新的優先；上限：每角色 16、全域 4096', async () => {
-  need();
-  const h = rig();
-  try {
-    h.viewer();
-    const wide = h.make({perCharacterLimit: 400});
-    for (let n = 1; n <= 5; n += 1) wide.register(7, ID(1000 + n), 'service_enter');
-    h.now.t += 40_000;
-    for (let n = 1; n <= 300; n += 1) { wide.register(7, ID(n), 'service_enter'); h.now.t += 1; }
-    await wide.wake(null);
-    assert.equal(h.db.calls.length, 1);
-    const ids = [...h.db.calls[0].matchAll(/'([0-9a-f]{8}-[0-9a-f-]{27})'/g)].map((m) => m[1]);
-    assert.equal(ids.length, 256);
-    assert.equal(ids[0], ID(300));
-    assert.ok(!ids.some((id) => id.endsWith('1001') || id.endsWith('1005')), '30 秒以前的不讀');
-    const windowed = h.make();
-    for (let n = 1; n <= 5; n += 1) windowed.register(7, ID(2000 + n), 'service_enter');
-    h.now.t += 40_000;
-    for (let n = 1; n <= 3; n += 1) windowed.register(7, ID(3000 + n), 'service_enter');
-    await windowed.wake(null);
-    assert.deepEqual([...h.db.calls.at(-1).matchAll(/'([0-9a-f]{8}-[0-9a-f-]{27})'/g)].map((m) => m[1]).sort(), [ID(3001), ID(3002), ID(3003)]);
-
     const capped = h.make({globalLimit: 20});
     for (let n = 1; n <= 17; n += 1) assert.equal(capped.register(7, ID(n), 'service_enter'), n <= 16);
     for (let n = 1; n <= 5; n += 1) capped.register(8, ID(100 + n), 'service_enter');
@@ -353,66 +309,6 @@ test('V1：只讀 30 秒內的在途、每次 ≤256 列、新的優先；上限
     assert.equal(capped.size(), 20);
     assert.equal(push.createCommandResultPush({sql: h.db.sql, broker: h.broker}).limits.globalLimit, 4096);
     assert.equal(push.createCommandResultPush({sql: h.db.sql, broker: h.broker}).limits.perCharacterLimit, 16);
-  } finally { h.close(); }
-});
-
-test('V1 單飛：沒有在途時的喚醒（同步跑完）之後，下一次有在途的 V1 喚醒一定讀 DB 並推送（預演 BLOCKER）', async () => {
-  need();
-  const h = rig();
-  try {
-    await h.push.wake(null); // 0 人看：recentIds() 空
-    const v = h.viewer();
-    await h.push.wake(null); // 有人看、沒有在途：recentIds() 空
-    assert.equal(h.db.calls.length, 0);
-    h.push.register(7, ID(40), 'service_enter');
-    h.db.rows.set(ID(40), row(40, {status: 'CONFIRMED', resultingRevision: 2, confirmedAt: 1}));
-    await h.push.wake(null);
-    assert.equal(h.db.calls.length, 1, '空喚醒之後的 V1 喚醒要讀 1 次');
-    assert.equal(events(v, 'command').length, 1, '而且推出 1 筆 command frame');
-    assert.equal(h.push.has(7, ID(40)), false);
-    // 查詢中的 V1 喚醒照常合併，跑完後再空喚醒、再有在途，仍然會讀。
-    for (const n of [41, 42]) { h.push.register(7, ID(n), 'service_enter'); h.db.rows.set(ID(n), row(n)); }
-    const open = h.db.hold();
-    const first = h.push.wake(null);
-    const more = [1, 2, 3].map(() => h.push.wake(null));
-    await sleep(5);
-    open();
-    await Promise.all([first, ...more]);
-    assert.equal(h.db.calls.length, 3, '查詢中 3 個 V1 wake → 最多再 1 次');
-    for (const n of [41, 42]) h.push.unregister(7, ID(n));
-    await h.push.wake(null);
-    h.push.register(7, ID(43), 'service_enter');
-    h.db.rows.set(ID(43), row(43, {status: 'REJECTED', reasonCode: 'SERVICE_ENTRY_ORIGIN_CHANGED'}));
-    await h.push.wake(null);
-    assert.equal(h.db.calls.length, 4);
-    assert.equal(events(v, 'command').at(-1).command.commandId, ID(43));
-  } finally { h.close(); }
-});
-
-test('m1: 同一指令 UNCERTAIN 之後晚到的 PENDING 不推；等級不下降才推；終態照常（拿掉守門會 FAIL）', async () => {
-  need();
-  const h = rig();
-  try {
-    const v = h.viewer();
-    const kafra = (status, reasonCode) => row(5, {action: 'service_storage_deposit', status, reasonCode, resultJson: JSON.stringify({operation: 'DEPOSIT', sourceIndex: 3})});
-    h.push.register(7, ID(5), 'service_storage_deposit');
-    h.db.rows.set(ID(5), kafra('ACCEPTED', 'STORAGE_RESULT_UNKNOWN'));
-    await h.push.wake({characterId: 7});
-    h.db.rows.set(ID(5), kafra('ACCEPTED', 'STORAGE_EXECUTING')); // a stale read arriving late
-    await h.push.wake({characterId: 7});
-    assert.deepEqual(events(v, 'command').map((f) => f.command.reasonCode), ['STORAGE_RESULT_UNKNOWN'], '舊狀態不倒退');
-    assert.equal(h.push.has(7, ID(5)), true, '名單仍保留觀察');
-    h.db.rows.set(ID(5), kafra('CONFIRMED', null));
-    await h.push.wake({characterId: 7});
-    assert.deepEqual(events(v, 'command').map((f) => f.command.status), ['ACCEPTED', 'CONFIRMED']);
-    assert.equal(h.push.has(7, ID(5)), false);
-    // Equal rank still pushes when (status, reason) changes.
-    h.push.register(7, ID(6), 'service_storage_deposit');
-    for (const reason of ['STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING']) {
-      h.db.rows.set(ID(6), {...kafra('ACCEPTED', reason), commandId: ID(6)});
-      await h.push.wake({characterId: 7});
-    }
-    assert.deepEqual(events(v, 'command').filter((f) => f.command.commandId === ID(6)).map((f) => f.command.reasonCode), ['STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING']);
   } finally { h.close(); }
 });
 
@@ -440,26 +336,13 @@ test('m3: 名單滿了 register 被拒時寫有上限的 log（比照 COMMAND_RE
   } finally { h.close(); }
 });
 
-test('m4: V2 讀取的 SQL 帶 char 過濾；V1 不帶（拿掉過濾會 FAIL）', async () => {
-  need();
-  const h = rig();
-  try {
-    h.viewer();
-    h.push.register(7, ID(1), 'service_enter');
-    await h.push.wake({characterId: 7});
-    assert.match(h.db.calls.at(-1), /c\.char_id=7(?!\d)/, 'V2 查詢必須限定角色');
-    await h.push.wake(null);
-    assert.doesNotMatch(h.db.calls.at(-1), /c\.char_id=/, 'V1 沒有角色提示，不帶過濾');
-  } finally { h.close(); }
-});
-
-test('commandSource=native：W2 不登記也不讀取', async () => {
+test('commandSource=native：W2 不登記', async () => {
   need();
   const h = rig({settings: {commandSource: 'native'}});
   try {
     h.viewer();
     assert.equal(h.push.register(7, ID(20), 'service_enter'), false);
-    await h.push.wake({characterId: 7});
+    assert.equal(h.push.has(7, ID(20)), false);
     assert.equal(h.db.calls.length, 0);
   } finally { h.close(); }
 });

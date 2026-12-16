@@ -13,14 +13,6 @@
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay\", \"(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)\", \"awaitLiveRevisionOnRelay\", () => awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,\n    { onAbort: wake => farmOperations.onSuperseded(wake), live: stateSseBroker.live }))"
         },
         {
-          "site": "ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen",
-          "at": "",
-          "targetKind": "commandResultWake.listen",
-          "scope": "commandResultPush>listen",
-          "branch": "",
-          "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen\", \"\", \"commandResultWake.listen\", () => persistentAgentResultWake.listen(callback))"
-        },
-        {
           "site": "ops/ro-stack/dashboard.mjs::configureSavedNativeSupplyPolicy::call:waitForResetCommand",
           "at": "(account,charId,command.commandId) @try",
           "targetKind": "waitForResetCommand",
@@ -237,14 +229,6 @@
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision\", \"(charId,confirmedRevision) @loop>if(confirmedRevision!==null)\", \"awaitLiveRevision\", () => awaitLiveRevision(charId, confirmedRevision))"
         },
         {
-          "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
-          "at": "(charId,current.revision) @loop>if(confirmedRevision!==null)",
-          "targetKind": "awaitLiveRevision",
-          "scope": "queueManualRainbowIntentPrepared",
-          "branch": "loop>if(confirmedRevision!==null)",
-          "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision\", \"(charId,current.revision) @loop>if(confirmedRevision!==null)\", \"awaitLiveRevision\", () => awaitLiveRevision(charId, current.revision))"
-        },
-        {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:queuePlayerWorldMapTeleport",
           "at": "(account,fresh,mapId,kind,{requestId}) @try",
           "targetKind": "queuePlayerWorldMapTeleport",
@@ -356,15 +340,6 @@
             {
               "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay",
               "at": "(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)"
-            }
-          ]
-        },
-        {
-          "scope": "commandResultPush>listen",
-          "edges": [
-            {
-              "site": "ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen",
-              "at": ""
             }
           ]
         },
@@ -561,10 +536,6 @@
             {
               "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
               "at": "(charId,confirmedRevision) @loop>if(confirmedRevision!==null)"
-            },
-            {
-              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
-              "at": "(charId,current.revision) @loop>if(confirmedRevision!==null)"
             },
             {
               "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",

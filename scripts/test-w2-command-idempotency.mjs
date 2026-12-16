@@ -110,7 +110,7 @@ function queueFixture() {
     db.responseBytes += Buffer.byteLength(String(value)); return value;
   };
   const mutable = () => { noteWorldRead(); db.mutableReads++; if (db.selectionGone) throw new HttpError(409, 'SELECTION_CHANGED'); return {}; };
-  const commandResultPush = createCommandResultPush({ sql, broker: { clearWake() {}, byCharacter: new Map() } });
+  const commandResultPush = createCommandResultPush({ sql, broker: { byCharacter: new Map() } });
   const register = commandResultPush.register;
   commandResultPush.register = (cid, id, action) => { db.registered.push([cid, id]); return register(cid, id, action); };
   const bindings = [account, { accountId: 4, characterId: 8 }];
@@ -338,7 +338,7 @@ test('admission concurrent original/resend retains original response while origi
 
 test('actual known-ID GET recovery is owner-scoped, returns authority and never enqueues', async () => {
   const id = randomUUID(); let reads = 0;
-  const broker = { expectWake() {}, clearWake() {}, viewers: new Set() };
+  const broker = { expectWake() {}, viewers: new Set() };
   const commandResultPush = createCommandResultPush({ broker, sql: async query => {
     reads++; assert.match(query, /JOIN persistent_agent_state/);
     assert.match(query, /c\.command_id IN/);
@@ -418,23 +418,20 @@ test('legacy canonical hashes conservatively conflict: one no-op write plus one 
   assert.equal(f.db.rolloutEvents, 1); assert.ok(f.db.queries.at(-1).startsWith('INSERT INTO persistent_agent_rollout_event'));
 });
 
-// m3: the replay lookup is one SELECT, plus one targeted read only when a result wake for this character arrived
-// while it was in flight. It is event-driven (never a timer) and bounded by the two marked resends per command.
-test('replay lookup: one SELECT; a real wake hint during it owes exactly one more targeted read', async () => {
-  for (const hinted of [false, true]) {
-    const id = randomUUID(), hash = 'a'.repeat(64); let queries = 0, listener = null;
-    const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', '', 301, ''];
-    const push = createCommandResultPush({
-      resultWake: { listen(fn) { listener = fn; return () => { listener = null; }; } },
-      broker: { byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 3 }])]]), publish() {}, clearWake() {} },
-      sql: async () => { queries++; if (queries === 1 && hinted) listener({ characterId: 7 }); return queries === 1 ? [...row('QUEUED'), hash, 3].join('\t') : row('CONFIRMED').join('\t'); },
-    });
-    const replay = createCommandReplay({ HttpError, readAdmission: (viewer, cid, commandId, expected) => push.readAdmission(viewer, cid, commandId, expected) });
-    const body = { commandId: id, stat: 'str' };
-    const reply = await withRequestIntent({ accountId: 3, charId: 7, commandId: id, hash }, () => replay(account, body, '/api/status-point'));
-    assert.equal(reply.status, 202);
-    assert.equal(queries, hinted ? 2 : 1, hinted ? 'SELECT + the owed targeted read' : 'SELECT only');
-  }
+// m3: the replay lookup is one SELECT, bounded by the two marked resends per command. G8L-211 PK-W4: a result wake
+// during it no longer owes a targeted read (the result is Native's frame), so it is exactly one SELECT.
+test('replay lookup: exactly one SELECT', async () => {
+  const id = randomUUID(), hash = 'a'.repeat(64); let queries = 0;
+  const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', '', 301, ''];
+  const push = createCommandResultPush({
+    broker: { byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 3 }])]]), publish() {} },
+    sql: async () => { queries++; return queries === 1 ? [...row('QUEUED'), hash, 3].join('\t') : row('CONFIRMED').join('\t'); },
+  });
+  const replay = createCommandReplay({ HttpError, readAdmission: (viewer, cid, commandId, expected) => push.readAdmission(viewer, cid, commandId, expected) });
+  const body = { commandId: id, stat: 'str' };
+  const reply = await withRequestIntent({ accountId: 3, charId: 7, commandId: id, hash }, () => replay(account, body, '/api/status-point'));
+  assert.equal(reply.status, 202);
+  assert.equal(queries, 1, 'SELECT only');
 });
 
 for (const mode of ['throw', 'HTTP envelope']) {
@@ -486,7 +483,7 @@ test('internal prerequisite UUIDs retain canonical hashes instead of stealing th
 
 test('durable replay renews a pending observation after the old in-flight TTL expired', async () => {
   const id = randomUUID(), hash = 'b'.repeat(64); let now = 0, reads = 0;
-  const push = createCommandResultPush({ clock: () => now, ttlMs: 10, broker: { clearWake() {} },
+  const push = createCommandResultPush({ clock: () => now, ttlMs: 10, broker: {},
     sql: async () => { reads++; return [id, 7, 'allocate_stat_point', 20, 'QUEUED', '', '', '', '', 301, '', hash, 3].join('\t'); } });
   push.register(7, id, 'allocate_stat_point'); now = 11;
   await push.readAdmission(account, 7, id, hash);
@@ -496,35 +493,32 @@ test('durable replay renews a pending observation after the old in-flight TTL ex
   now = 22; assert.equal(push.has(7, id), true, 'a verified pending replay renews its observation, not just its HTTP ACK');
 });
 
-for (const existing of [false, true]) {
-  test(`private admission lookup retains a result wake during its SELECT; existing observer=${existing}`, async () => {
-    const id = randomUUID(), hash = 'a'.repeat(64), frames = [];
-    let queries = 0, listener = null;
-    const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', '', 301, ''];
-    const push = createCommandResultPush({
-      resultWake: { listen(fn) { listener = fn; return () => { listener = null; }; } },
-      broker: { byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 3 }])]]),
-        publish(frame) { frames.push(frame); }, clearWake() {} },
-      sql: async query => {
-        queries++;
-        if (queries === 1) {
-          assert.match(query, /LEFT JOIN.*c\.payload_hash|c\.payload_hash.*LEFT JOIN/);
-          listener({ characterId: 7 });
-          await push.wake({ characterId: 7 });
-          return [...row('QUEUED'), hash, 3].join('\t');
-        }
-        return row('CONFIRMED').join('\t');
-      },
-    });
-    if (existing) push.register(7, id, 'allocate_stat_point');
-    const view = await push.readAdmission(account, 7, id, hash);
-    assert.equal(queries, 2, 'one explicit read plus the actual targeted result hint, never a timer');
-    assert.equal(frames.length, 1); assert.equal(frames[0].command.status, 'CONFIRMED');
-    assert.equal(push.size(), 0, 'do not resurrect a terminal observation from the stale pending read');
-    assert.equal(listener, null, 'request-scoped receiver listener is always removed');
-    assert.equal(Object.hasOwn(view, 'hash'), false); assert.equal(Object.hasOwn(view, 'accountId'), false);
+// G8L-211 PK-W4: a result wake no longer reads during the admission SELECT (the "owed read" case is retired). The guard it
+// exercised stays: an existing observer that a concurrent read settles while the SELECT returns an older pending row is not resurrected.
+test('private admission lookup does not resurrect an observer settled during its SELECT', async () => {
+  const id = randomUUID(), hash = 'a'.repeat(64), frames = [];
+  let queries = 0;
+  const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', '', 301, ''];
+  const push = createCommandResultPush({
+    broker: { byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 3 }])]]),
+      publish(frame) { frames.push(frame); } },
+    sql: async query => {
+      queries++;
+      if (queries === 1) {
+        assert.match(query, /LEFT JOIN.*c\.payload_hash|c\.payload_hash.*LEFT JOIN/);
+        assert.equal((await push.readView(account, 7, id)).status, 'CONFIRMED'); // a concurrent GET reads the terminal
+        return [...row('QUEUED'), hash, 3].join('\t');
+      }
+      return row('CONFIRMED').join('\t');
+    },
   });
-}
+  push.register(7, id, 'allocate_stat_point');
+  const view = await push.readAdmission(account, 7, id, hash);
+  assert.equal(queries, 2, 'the admission SELECT plus the concurrent GET, never a timer');
+  assert.equal(frames.length, 0, 'no Web-built result frame');
+  assert.equal(push.size(), 0, 'do not resurrect a terminal observation from the stale pending read');
+  assert.equal(Object.hasOwn(view, 'hash'), false); assert.equal(Object.hasOwn(view, 'accountId'), false);
+});
 
 for (const [path, kind] of [['/api/grind-target', 'farm'], ['/api/world-map-teleport', 'town']]) {
   test(`actual travel route ${kind}: commandId-only request retains the known recovery id`, async () => {

@@ -1,18 +1,15 @@
-import {nativeTestRelay} from './g211-notify-fixtures.mjs';
-import { wakeForAction } from './g211-notify-fixtures.mjs';
-// G8L-211 snapback r4: Native send time vs relay receive time, client position watermark, wake received during a read.
+// G8L-211 snapback r4: Native send time vs relay receive time, client position watermark.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
-import { StateSseBroker, freshestPosition } from '../ops/ro-stack/state-sse.mjs';
+import { freshestPosition } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
 loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('a delayed Native full remains authoritative over a newer API body timestamp', () => {
   const T = 1_800_000_000_000;
@@ -27,28 +24,5 @@ test('a delayed Native full remains authoritative over a newer API body timestam
   const picked = freshestPosition(live.mirror(7), body);
   assert.deepEqual([picked.f.x, picked.f.y, picked.pt], [97, 174, T + 1500], 'body timestamps never confer Native position authority');
 });
-
-test('identified wake received while an unchanged read is in flight keeps a fast reload: worst latency < 1000 ms with 300 ms loads', { timeout: 15_000 }, async () => {
-  let version = 0;
-  const frames = [];
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
-    heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200,
-    loadState: async () => { const snapshot = version; await sleep(300); return { status: 200, body: { character: { charId: 1 }, state: snapshot } }; },
-    log: () => {},
-  });
-  const response = { writeHead() {}, end() {}, once() {}, write(chunk) { if (String(chunk).includes('event: patch')) frames.push({ at: Date.now(), body: String(chunk) }); return true; } };
-  broker.applySettings({delta: true}); broker.subscribe({ response, accountId: 1, characterId: 1, optIn: true, token: 'tok-1-aaaaaa' });
-  await sleep(1500);
-  wakeForAction(broker, 1); // W1: the read starts and finds nothing new
-  await sleep(150);
-  version = 1; // the change lands after that read took its snapshot
-  const changedAt = Date.now();
-  wakeForAction(broker, 1); // W2 arrives during the in-flight read
-  await sleep(1800);
-  const frame = frames.find((f) => f.at >= changedAt && f.body.includes('"state":1}'));
-  assert.ok(frame, 'the changed state was pushed');
-  const latency = frame.at - changedAt;
-  console.log('R4 wake-during-load latency', latency);
-  assert.ok(latency < 1000, `latency ${latency} ms`);
-  for (const viewer of [...broker.viewers]) broker.close(viewer);
-});
+// PK-W4: 'identified wake received while an unchanged read is in flight keeps a fast reload' removed: the result-wake /api/state
+// read it timed is retired (the Native delta/command frame is the update; see scripts/test-pk-w4-no-wake-reread.mjs).

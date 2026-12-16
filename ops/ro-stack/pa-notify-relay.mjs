@@ -14,7 +14,8 @@ const MAX_LINE_BYTES = 64 * 1024;
 
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
 // R1 (指令結果推送合約 v0.4 §2.4): a command frame is not part of the state mirror, so awaitingFull/gone/epoch do not
-// apply; only its shape is checked. commandSource: web (W2 pushes, Native frames dropped) | both | native.
+// apply; only its shape is checked. commandSource: web | both | native only decides the W2 comparison; since G8L-211 PK-W4 the Native
+// frame is the only result path (the Web no longer reads results on a wake), so no source drops it.
 export const COMMAND_SOURCES = Object.freeze(['web', 'both', 'native']);
 const COMMAND_STATUSES = new Set(['ACCEPTED', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -530,7 +531,7 @@ export class PaNotifyRelay {
       return;
     }
     if (channel && event.t === 'command') {
-      if (this.commandSource === 'web' || !validCommandFrame(event, channel.cid)) { this.metrics.droppedCommands += 1; return; }
+      if (!validCommandFrame(event, channel.cid)) { this.metrics.droppedCommands += 1; return; }
       this.metrics.commandEvents += 1;
       this.emit({ ...event, type: 'command', cid: channel.cid });
       return;

@@ -148,7 +148,6 @@ for (const count of [512, 1000]) test('B-F1/F2: ' + count + ' connect/resync ful
   const h = brokerFixture({ maximumViewers: count, loadState: async v => { await new Promise(resolve => setTimeout(resolve, 20)); return { status: 200, body: { character: { charId: v.characterId } } }; } });
   try {
     const responses = Array.from({ length: count }, (_, i) => h.open(i + 1));
-    let recomputes = 0; const original = h.broker.recompute.bind(h.broker); h.broker.recompute = v => { recomputes++; return original(v); };
     const parser = new TcpHubTransport({ port: 1 });
     parser.onEvent(event => h.transport.emit(event));
     for (const phase of ['connect', 'resync']) {
@@ -159,8 +158,9 @@ for (const count of [512, 1000]) test('B-F1/F2: ' + count + ' connect/resync ful
         const latest = frames(responses[i - 1], 'full').at(-1); assert.equal(latest.seq, phase === 'connect' ? 1 : 10);
         times.push(performance.now() - started);
       }
-      const p95 = times[Math.ceil(count * .95) - 1]; console.log(JSON.stringify({ phase, count, p95Ms: p95, maxMs: times.at(-1), recomputes }));
-      assert.ok(p95 < 1000); assert.ok(times.at(-1) < 1000); assert.ok(recomputes <= count * 2);
+      const p95 = times[Math.ceil(count * .95) - 1]; console.log(JSON.stringify({ phase, count, p95Ms: p95, maxMs: times.at(-1), loads: h.loads() }));
+      // PK-W4: the broker has no recompute/API read any more; a full is forwarded as it is (0 loads, stricter than <= 2 per viewer).
+      assert.ok(p95 < 1000); assert.ok(times.at(-1) < 1000); assert.equal(h.loads(), 0);
     }
   } finally { h.close(); }
   await settle();
@@ -187,9 +187,11 @@ test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async
   const h = brokerFixture({ clock: () => now, fullWaitMs: 0, minimumLoadIntervalMs: 0, heartbeatMs: 5 });
   try {
     const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; h.transport.emit(full(1));
-    const size = r.writes.length; for (let i = 0; i < 100; i++) { v.dirty = true; await h.broker.flush(); }
+    // PK-W4: flush/dirty are gone; the broker's only periodic entry (tick) and the drain must still write and read nothing.
+    const size = r.writes.length; for (let i = 0; i < 100; i++) await h.broker.tick();
     assert.equal(r.writes.length, size, 'no read / patch while waiting for drain'); assert.notEqual(v.stalledAt, null);
     r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.stalledAt, null);
+    assert.equal(r.writes.length, size, 'the drain writes nothing'); assert.equal(h.loads(), 0, 'no API read on drain');
     r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.notEqual(v.stalledAt, null, 'heartbeat also tracks false');
     now += 30001; h.broker.sweepStale(); assert.equal(h.broker.viewers.size, 0); assert.equal(h.transport.subs.size, 0);
   } finally { h.close(); }
