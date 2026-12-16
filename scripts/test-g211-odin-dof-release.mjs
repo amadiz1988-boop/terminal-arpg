@@ -10,7 +10,7 @@ import { installDof, LEVEL } from '../ops/ro-stack/dashboard/odin-dof.mjs';
 const W = 1170, H = 2532; // 390×844 × DPR 3
 const BPP = { DEPTH_COMPONENT24: 4, DEPTH_COMPONENT16: 2, RGBA8: 4, RGB: 4 };
 
-function world() {
+function world(opts = {}) {
   const live = new Map(), state = { tex: null, rb: null, fb: null, attach: new Map() };
   let id = 0;
   const make = kind => { const o = { kind, id: ++id }; live.set(o, 0); return o; };
@@ -54,11 +54,13 @@ function world() {
   const depthOf = fbo => state.attach.get(`${fbo.framebuffer.id}:DEPTH_ATTACHMENT`);
   // Legacy's PostProcess.validateBuffers: two full-size ping-pong buffers.
   const fbos = [PostProcess.createFramebuffer(gl, W, H, null), PostProcess.createFramebuffer(gl, W, H, null)];
+  const untold = state.attach.get(`${fbos[0].framebuffer.id}:DEPTH_ATTACHMENT`)?.kind; // before the stage's first set(): as before R2
+  if (!opts.untold) dof.set(false); // the stage: installed on its first on/off (odin-cinema-stage.mjs:154-155)
   const frame = (mode = 2) => { dof.aim({ mode, strength: mode ? 1 : 0 }); pass.render(gl, fbos[0].texture, null); };
   // a bad 5 s window (every frame 40 ms) steps the level down once
   let tick = 1;
   const badWindow = () => { for (let i = 0; i <= 130; i++) dof.sample(40, (tick += 40)); };
-  return { gl, live, dof, pass, fbos, bytes, depthOf, frame, badWindow };
+  return { gl, live, dof, pass, fbos, bytes, depthOf, frame, badWindow, untold };
 }
 
 const depth24 = W * H * 4, depth16 = W * H * 2, halves = 2 * Math.ceil(W / 2) * Math.ceil(H / 2) * 4;
@@ -109,4 +111,13 @@ void test('dof release: a buffer Legacy freed itself (restart / clean) is let go
   assert.equal(w.depthOf(w.fbos[0]), before, 'the freed buffer is not rewired');
   assert.equal(w.depthOf(w.fbos[1]).kind, 'rb', 'the live one is');
   assert.equal([...w.live.keys()].filter(o => o.kind === 'tex' && w.live.get(o) === W * H * 4 && o !== w.fbos[1].texture).length, 0, 'its depth texture freed with it');
+});
+
+void test('dof release: before the stage first says on or off, Legacy buffers get the depth texture as before (a caller that draws depth first still reads it)', () => {
+  const w = world({ untold: true });
+  assert.equal(w.untold, 'tex');
+  w.dof.set(true); w.frame(2);
+  assert.equal(w.depthOf(w.fbos[0]).kind, 'tex', 'on: the same depth texture, its content kept');
+  w.dof.set(false);
+  assert.equal(w.depthOf(w.fbos[0]).kind, 'rb', 'off: released from then on');
 });

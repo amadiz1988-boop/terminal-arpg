@@ -58,7 +58,8 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   // G8L-211 immersive-hunt-crash：每個經過包裝的緩衝（顏色貼圖 -> { fbo, w, h }）。深度貼圖只在「景深真的要讀深度」時掛（沉浸開著且還沒降到移軸），
   // 其餘時間換回 Legacy 自己的 DEPTH16 renderbuffer（PostProcess.js:292-296 同三行）：DEPTH24 貼圖是它的兩倍大，手機上不畫景深時沒有理由留著。
   const fbos = new Map();
-  const wantDepth = () => resident && level < LEVEL.TILT;
+  // 舞台第一次 set() 之前照舊掛（odin-cinema-stage.mjs:154-155 裝好就 set(on)，正式版沒有這段空檔；直接裝來畫的呼叫端照舊讀得到深度）。
+  const wantDepth = () => (resident || !told) && level < LEVEL.TILT;
   function toTexture(g, fbo, w, h) {
     const d = g.createTexture();
     g.bindFramebuffer(g.FRAMEBUFFER, fbo.framebuffer);
@@ -102,7 +103,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     return fbo;
   };
   const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5], dist: [0, 0], tilt: true };
-  let resident = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
+  let resident = false, told = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -158,7 +159,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   let windowFrom = 0, intervals = [], probe = null;
   return {
     // On while 沉浸模式 is on (resident); off gives Legacy's own path back (no pass, the scene straight to the screen).
-    set(on) { resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } settle(gl); },
+    set(on) { told = true; resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } settle(gl); },
     // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up, dir 'near' | 'far').
     aim(spec) { Object.assign(want, spec); },
     level: () => level,
