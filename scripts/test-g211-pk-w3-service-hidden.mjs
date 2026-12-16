@@ -47,7 +47,7 @@ test('hidden and shown 3 times: one stream, never closed, no lock; each change i
   } finally { p.control.stop(); }
 });
 
-test('the silence watchdog sleeps while hidden and wakes when shown: a really silent stream is dropped 30 s after being shown, once', () => {
+test('the silence watchdog sleeps while hidden and wakes when shown: a stream that answers being shown, then goes silent, is dropped 30 s later, once', () => {
   const p = page();
   try {
     p.frame('full', { f: {} });
@@ -57,6 +57,7 @@ test('the silence watchdog sleeps while hidden and wakes when shown: a really si
     p.run(10 * 60_000);
     assert.equal(p.streams.length, 1, '10 silent hidden minutes: kept');
     p.visibility(false);
+    p.frame('heartbeat'); // the server's one frame for being shown (R3: without it the shown probe drops at 3 s, see below)
     p.run(29_000);
     assert.equal(p.streams.length, 1, 'shown: the window starts now');
     p.run(2_000);

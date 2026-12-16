@@ -5394,16 +5394,26 @@ function stateStreamHealthy() {
 }
 function closeStateStream() {
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
+  if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // tests that lift these functions alone have no probe
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
   globalThis.roOdinSight?.streamClosed?.();
 }
 function closeStateStreamTemporarily() {
+  if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
   globalThis.roOdinSight?.streamClosed?.();
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
 });
+// PK-W3 R3: shown and still silent after shownMs, the stream the phone cut while hidden is dropped as the watchdog drops a quiet
+// one: lock, then the backoff's reconnect with full=1 (once; the backoff owns any further try). Armed only on a live stream; every
+// close (takeover included) clears it.
+const stateStreamShown = globalThis.StateDelta.createShownProbe({ onSilent: () => {
+  stateDeltaClient?.suspend();
+  closeStateStreamTemporarily();
+  connectionDropped();
+} });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
@@ -5480,6 +5490,7 @@ function reopenStateStream(lastId) {
 // Hidden pauses recovery; foreground resumes once, respecting Retry-After.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    stateStreamShown.clear();
     stateStreamResubscribe?.hidden();
     connectionLock?.pause();
   } else if (!stateStreamSession.isTaken()) {
@@ -5491,6 +5502,7 @@ document.addEventListener('visibilitychange', () => {
       if (retryRemaining > 0) stateStreamResubscribe?.start(retryRemaining);
       else openStateStream(stateDeltaClient?.lastId() ?? null);
     } else if (!stateStream) stateStreamResubscribe?.visible();
+    else if (!stateStreamWaiting.waiting()) stateStreamShown.shown(); // a waiting stream keeps the watchdog's 30 s, as before PK-W3
   }
 });
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
@@ -5542,6 +5554,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
     stream.heard = true;
+    if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // any frame: the stream is alive
   };
   // Before the entry body lands (pageshow opened the stream first) lastState has no character yet: the entered one is the
   // bootstrap's, as for combat/sight (nativeLogCharacterId). Dropping that first full left the page loading for good (R86c ⑥).

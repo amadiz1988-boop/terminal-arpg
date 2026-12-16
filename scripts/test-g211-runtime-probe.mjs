@@ -205,16 +205,15 @@ test('PK-W3: 5 tab clicks, 3 trips to the background, the 角色 sheet opened an
   try {
     const cases = [[], [variant('reopen', '  if (stateStream) return;', '  if (stateStream && stateStreamWaiting.waiting()) return;')],
       [variant('sheet-read', '  characterSheetOpen = detail.open;', '  characterSheetOpen = detail.open; if (detail.open) void refresh({ full: true });')],
-      [variant('no-grace', '  if (!document.hidden && stateStream) { stateStream.heard = false; stateStream.openedAt = Date.now(); }', '')],
+      // (no-grace: the foreground grace now matters only for a stream waiting for Native's full; test-g211-pk-w3-shown-probe.mjs)
       [variant('tab-read', '    // PK-W3: the bag and the equipment are pushed fields already on screen; a tab is never a read (the quest page: restartStatePolling).', '    void refresh({ full: true, latencyTrace });')],
       [variant('hidden-close', 'stateStreamWaiting.waiting() ? openStateStream() : undefined;', 'stateStreamWaiting.waiting() ? openStateStream() : closeStateStreamTemporarily();')],
     ];
     const runs = await pool(cases, (extra) => page('--scenario=lifecycle', ...extra));
-    const [now, reopen, sheet, grace, tab, hidden] = cases.map((c) => runs.get(c).lifecycle);
+    const [now, reopen, sheet, tab, hidden] = cases.map((c) => runs.get(c).lifecycle);
     assert.deepEqual([now.gets, now.reopened, now.open], [[], 0, 1], `this page: ${JSON.stringify(now)}`);
     assert.ok(reopen.reopened > 0, 'reopen on an interest change is counted');
     assert.ok(sheet.gets.some((g) => g.path.split('?')[0] === '/api/state'), 'a full read on opening the sheet is counted');
-    assert.ok(grace.reopened > 0, 'without the foreground grace a silent hidden minute reads as a dead stream: counted');
     assert.ok(tab.gets.some((g) => g.path.split('?')[0] === '/api/state'), 'a full read on a tab click is counted');
     assert.ok(hidden.reopened >= 3, 'closing the stream when hidden (and so reopening when shown) is counted');
   } finally { rmSync(dir, { recursive: true, force: true }); }

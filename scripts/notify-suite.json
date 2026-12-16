@@ -762,6 +762,7 @@
     "scripts/test-g211-p4-quest-web-close.mjs",
     "scripts/test-g211-pk-w3-hidden-stream.mjs",
     "scripts/test-g211-pk-w3-service-hidden.mjs",
+    "scripts/test-g211-pk-w3-shown-probe.mjs",
     "scripts/test-g211-position-single-source-mutations.mjs",
     "scripts/test-g211-qa-g1w-mutations.mjs",
     "scripts/test-g211-qa-g1w.mjs",

@@ -478,13 +478,21 @@
   }
   // Transport receipt is not a Native baseline. Silence starts at open/receipt; recovery starts only at lost().
   const connectionHealth = Object.freeze({
-    silenceMs: 30_000, recoveryMs: 30_000,
+    silenceMs: 30_000, recoveryMs: 30_000, shownMs: 3_000,
     receive(type, raw, characterId) {
       const data = JSON.parse(raw);
       if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
       return type === 'heartbeat' || type === 'itemfacts' || Number(data.cid ?? data.characterId) === Number(characterId) ? data : null;
     },
   });
+  // PK-W3 R3: a phone can cut a hidden page's stream with no error (readyState stays 1). Shown again, the page tells the server
+  // (POST /api/web-presence) and the server writes this stream one frame at once (catch-up, full or heartbeat). No frame within
+  // shownMs: one reconnect. One-shot, armed only by being shown; any frame, hiding again or closing clears it. Never a poll.
+  function createShownProbe({ onSilent, setTimer = setTimeout, clearTimer = clearTimeout, ms = connectionHealth.shownMs }) {
+    let timer = null;
+    const clear = () => { if (timer !== null) clearTimer(timer); timer = null; };
+    return { shown() { clear(); timer = setTimer(() => { timer = null; onSilent(); }, ms); }, clear };
+  }
   // Real disconnect deadlines/drop history stay here; healthy admission is factored into command-tracking.js.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = connectionHealth.recoveryMs, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {}, admissionPolicy = (...args) => root.CommandTracking.streamAdmission(...args) } = {}) {
     let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false, capacity = false;
@@ -799,5 +807,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createShownProbe, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
