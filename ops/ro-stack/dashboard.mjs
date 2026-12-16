@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, metricDomain, newRateBuckets, percentile, queryCounterResponse, queueFullResponse, recordRate, recordRequestMetric, requestMetricsSummary, summarizeRate} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -48,7 +48,7 @@ import {
 import { execFile } from 'node:child_process';
 import { ensureGuardedColumn } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
-import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createDashboardDatabase, ensureDashboardSchema } from './dashboard-db.mjs';
 import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
@@ -97,8 +97,6 @@ import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import {
   mkdir,
-  open as openFile,
-  readdir,
   rename,
   stat,
   unlink,
@@ -123,7 +121,6 @@ import {
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
 import {
   isApprovedIsolatedDatabaseName,
-  isIsolatedTestMode,
   isolatedWorkerStartRejection,
   normalizeRuntimeMode,
   parseIdentityAllowlist,
@@ -265,6 +262,7 @@ import {
 import {
   playerGameplayLiveStatus,
   readPlayerGameplayCommands,
+  createPersistentLifeDiary,
 } from './player-gameplay-log.mjs';
 import {
   CombatSseBroker,
@@ -290,7 +288,6 @@ import {
   runWithWebLatencyTrace,
   withWebLatencyStage,
   webHotPathDiagnosticEnabled,
-  webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
   getRoAssetIndexVersion,
@@ -372,11 +369,6 @@ const firstJobContentPath = join(
 );
 const port = Number(process.env.RO_DASHBOARD_PORT ?? 8788);
 const host = process.env.RO_DASHBOARD_HOST ?? '127.0.0.1';
-const isolatedLatencyTrace =
-  webLatencyTraceEnabled &&
-  /^(?:1|true|on)$/i.test(
-    String(process.env.WEB_LATENCY_TRACE_ISOLATED ?? '').trim(),
-  );
 // Isolated test runtime mode. Unset means production: every existing behaviour
 // is preserved. RO_RUNTIME_MODE=isolated-test separates cloned fixture DATA
 // from execution INTENT so copied desired_running / state.json never launches
@@ -384,7 +376,6 @@ const isolatedLatencyTrace =
 // Enable only after the matching native command is deployed and accepted.
 const nativeSupplyPolicyCommandEnabled = process.env.PA_NATIVE_SUPPLY_POLICY_ENABLED === '1';
 const runtimeMode = normalizeRuntimeMode(process.env.RO_RUNTIME_MODE);
-const isolatedTestMode = isIsolatedTestMode(runtimeMode);
 const isolatedAutomationAccountAllowlist = parseIdentityAllowlist(
   process.env.RO_ISOLATED_AUTOMATION_ALLOWLIST,
 );
@@ -420,7 +411,6 @@ const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
 const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
-const mapPlayerCountCache = new Map();
 const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
@@ -743,209 +733,9 @@ function localizedItemName(itemId, fallback) {
   return `道具 #${itemId}`;
 }
 
-// PL1-A factual diary projection. This is a read model over the authoritative
-// Persistent Life tables; it does not create lifecycle facts or narrative text.
-const persistentLifeEventTypes = new Set([
-  'SESSION_STARTED',
-  'SESSION_ENDED',
-  'FARM_SESSION_STARTED',
-  'FARM_SESSION_STOPPED',
-  'MONSTER_KILL',
-  'LOOT_ACQUIRED',
-  'MAP_CHANGED',
-  'NPC_INTERACTION',
-  'PLAYER_DEATH',
-]);
-const persistentLifeEmptyCounts = () => ({
-  total: 0,
-  kills: 0,
-  loot: 0,
-  npcInteractions: 0,
-  mapChanges: 0,
-  deaths: 0,
+const { readPersistentLifeDiary, persistentLifeFactsFromHex } = createPersistentLifeDiary({
+  sql, escapeSql, localizedItemName, mapRoutingIndex, resolveMonsterDisplayName,
 });
-const persistentLifeProjectionLimit = 120;
-const persistentLifeHighlightLimit = 5;
-
-function persistentLifeSchemaUnavailable(error) {
-  return /persistent_life_(?:session|event).*(?:doesn't exist|does not exist)|Unknown table/i.test(
-    String(error?.message ?? error),
-  );
-}
-
-function persistentLifeMapLabel(mapId) {
-  const id = String(mapId ?? '').trim();
-  if (!id) return '';
-  return String(mapRoutingIndex.maps?.[id]?.name ?? id);
-}
-
-function persistentLifeEventLabel(event) {
-  const facts = event.facts ?? {};
-  const map = persistentLifeMapLabel(event.map || facts.map);
-  switch (event.eventType) {
-    case 'SESSION_STARTED':
-      return '角色開始活動';
-    case 'SESSION_ENDED':
-      return '角色結束活動';
-    case 'FARM_SESSION_STARTED':
-      return '開始自動狩獵';
-    case 'FARM_SESSION_STOPPED':
-      return '結束自動狩獵';
-    case 'MONSTER_KILL': {
-      const mobId = Number(facts.mobId);
-      const name = Number.isSafeInteger(mobId) && mobId > 0
-        ? resolveMonsterDisplayName({ mobId })
-        : '';
-      return name ? `擊敗${name}` : '擊敗怪物';
-    }
-    case 'LOOT_ACQUIRED': {
-      const itemId = Number(facts.itemId);
-      const name = Number.isSafeInteger(itemId) && itemId > 0
-        ? localizedItemName(itemId, facts.itemName)
-        : '取得物品';
-      return `取得${name}`;
-    }
-    case 'MAP_CHANGED':
-      return map ? `移動至${map}` : '地圖變更';
-    case 'NPC_INTERACTION': {
-      const npc = String(facts.npc ?? facts.npcName ?? '').trim();
-      return npc ? `與${npc}互動` : 'NPC 互動';
-    }
-    case 'PLAYER_DEATH':
-      return '角色死亡';
-    default:
-      return '';
-  }
-}
-
-function persistentLifeFactsFromHex(hex) {
-  const value = String(hex ?? '').trim();
-  if (!value) return {};
-  if (value.length > 8192) return {};
-  return parseLifeEventFacts(Buffer.from(value, 'hex').toString('utf8'));
-}
-
-function persistentLifeEventOrder(left, right) {
-  return left.sequence - right.sequence || left.eventId - right.eventId;
-}
-
-function projectPersistentLifeEvent(row, sessionId) {
-  const event = {
-    eventId: Number(row[0]),
-    sequence: Number(row[1]),
-    occurredAt: row[2] || null,
-    eventType: row[3] || '',
-    map: row[4] || null,
-    facts: persistentLifeFactsFromHex(row[5]),
-    importance: Number(row[6] ?? 0),
-    source: row[7] || '',
-    sessionId,
-  };
-  if (!persistentLifeEventTypes.has(event.eventType)) return null;
-  const label = persistentLifeEventLabel(event);
-  if (!label) return null;
-  return {
-    eventId: event.eventId,
-    sequence: event.sequence,
-    occurredAt: event.occurredAt,
-    eventType: event.eventType,
-    map: event.map,
-    facts: event.facts,
-    source: event.source,
-    label,
-    importance: event.importance,
-  };
-}
-
-function persistentLifeEmptyProjection() {
-  return {
-    available: true,
-    session: null,
-    counts: persistentLifeEmptyCounts(),
-    highlights: [],
-    events: [],
-  };
-}
-
-async function readPersistentLifeDiary(account, charId) {
-  const accountId = Number(account.accountId);
-  const id = Number(charId);
-  try {
-    const sessionOutput = await sql(
-      `SELECT session_id,status,DATE_FORMAT(started_at,'%Y-%m-%d %H:%i:%s.%f'),` +
-        `COALESCE(DATE_FORMAT(ended_at,'%Y-%m-%d %H:%i:%s.%f'),'') AS ended_at,` +
-        `COALESCE(start_map,''),COALESCE(end_map,''),event_count,` +
-        `IF(seen_at IS NULL,0,1),` +
-        `DATE_FORMAT(seen_at,'%Y-%m-%d %H:%i:%s.%f') AS seen_at ` +
-        `FROM persistent_life_session ` +
-        `WHERE char_id=${id} AND account_id=${accountId} ` +
-        `AND status IN ('ACTIVE','COMPLETED','INTERRUPTED') ` +
-        `ORDER BY IF(status='ACTIVE',0,1),started_at DESC,session_id DESC LIMIT 1;`,
-    );
-    if (!sessionOutput) return persistentLifeEmptyProjection();
-    const sessionRow = sessionOutput.split('\t');
-    const sessionId = sessionRow[0];
-    const eventOutput = await sql(
-      `SELECT event_id,sequence,DATE_FORMAT(occurred_at,'%Y-%m-%d %H:%i:%s.%f'),` +
-        `event_type,COALESCE(map,''),HEX(COALESCE(facts,'')),importance,source ` +
-        `FROM persistent_life_event e JOIN persistent_life_session s ` +
-        `ON s.session_id=e.session_id AND s.char_id=e.char_id ` +
-        `WHERE e.session_id='${escapeSql(sessionId)}' AND e.char_id=${id} ` +
-        `AND ((s.seen_at IS NULL AND e.occurred_at>=s.started_at) ` +
-        `OR (s.seen_at IS NOT NULL AND e.occurred_at>s.seen_at)) ` +
-        `ORDER BY sequence ASC,event_id ASC LIMIT ${persistentLifeProjectionLimit};`,
-    );
-    const seenSequences = new Set();
-    const events = (eventOutput ? eventOutput.split(/\r?\n/) : [])
-      .filter(Boolean)
-      .map((line) => projectPersistentLifeEvent(line.split('\t'), sessionId))
-      .filter((event) => {
-        if (!event || seenSequences.has(event.sequence)) return false;
-        seenSequences.add(event.sequence);
-        return true;
-      })
-      .sort(persistentLifeEventOrder);
-    const counts = events.reduce((result, event) => {
-      result.total += 1;
-      if (event.eventType === 'MONSTER_KILL') result.kills += 1;
-      if (event.eventType === 'LOOT_ACQUIRED') result.loot += 1;
-      if (event.eventType === 'NPC_INTERACTION') result.npcInteractions += 1;
-      if (event.eventType === 'MAP_CHANGED') result.mapChanges += 1;
-      if (event.eventType === 'PLAYER_DEATH') result.deaths += 1;
-      return result;
-    }, persistentLifeEmptyCounts());
-    const highlights = events
-      .slice()
-      .sort((left, right) => right.importance - left.importance || persistentLifeEventOrder(left, right))
-      .slice(0, persistentLifeHighlightLimit)
-      .sort(persistentLifeEventOrder)
-      .map(({ importance, ...event }) => event);
-    // An ACTIVE session remains the current lifecycle owner, but an empty
-    // acknowledgement window must not reopen an already-read Diary.
-    if (events.length === 0 && sessionRow[1] === 'ACTIVE')
-      return persistentLifeEmptyProjection();
-    return {
-      available: true,
-      session: {
-        sessionId,
-        status: sessionRow[1],
-        startedAt: sessionRow[2] || null,
-        endedAt: sessionRow[3] || null,
-        startMap: sessionRow[4] || null,
-        endMap: sessionRow[5] || null,
-        eventCount: Number(sessionRow[6] ?? 0),
-        seen: events.length === 0 ? sessionRow[7] === '1' : false,
-      },
-      counts,
-      highlights,
-      events: events.map(({ importance, ...event }) => event),
-    };
-  } catch (error) {
-    if (persistentLifeSchemaUnavailable(error))
-      return { ...persistentLifeEmptyProjection(), available: false };
-    throw error;
-  }
-}
 
 class HttpError extends Error {
   // admission: 'refused' only where the throw site knows nothing was stored (W2 fix11; see command-admission-mark.mjs);
@@ -1079,97 +869,6 @@ const gcObserver = new PerformanceObserver((list) => {
   }
 });
 gcObserver.observe({ entryTypes: ['gc'] });
-
-function newRateBuckets() {
-  return Array.from({ length: 60 }, () => ({ second: -1, count: 0, bytes: 0 }));
-}
-
-function recordRate(buckets, count = 1, bytes = 0, now = Date.now()) {
-  const second = Math.floor(now / 1_000),
-    bucket = buckets[second % buckets.length];
-  if (bucket.second !== second) {
-    bucket.second = second;
-    bucket.count = 0;
-    bucket.bytes = 0;
-  }
-  bucket.count += count;
-  bucket.bytes += bytes;
-}
-
-function summarizeRate(buckets, seconds = 10, now = Date.now()) {
-  const currentSecond = Math.floor(now / 1_000),
-    active = buckets.filter(
-      (bucket) =>
-        bucket.second >= currentSecond - seconds + 1 &&
-        bucket.second <= currentSecond,
-    ),
-    count = active.reduce((sum, bucket) => sum + bucket.count, 0),
-    bytes = active.reduce((sum, bucket) => sum + bucket.bytes, 0);
-  return {
-    requestsPerSecond: count / seconds,
-    bytesPerSecond: bytes / seconds,
-  };
-}
-
-function percentile(values, ratio) {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((left, right) => left - right);
-  return sorted[Math.max(0, Math.ceil(sorted.length * ratio) - 1)];
-}
-
-function metricDomain(url) {
-  const pathname = url?.pathname ?? '';
-  if (pathname === '/api/combat-stream') return 'combat-stream';
-  if (pathname === '/api/state-stream') return 'state-stream';
-  if (pathname === '/api/events') return 'combat';
-  if (/inventory|equipment|item/.test(pathname)) return 'inventory';
-  if (pathname === '/api/status-point') return 'stat';
-  if (/ownership|persistent-agent/.test(pathname)) return 'ownership';
-  if (/social|voice/.test(pathname)) return 'social';
-  if (/journal/.test(pathname)) return 'journal';
-  if (/quest|eden|onboarding/.test(pathname)) return 'quest';
-  if (pathname === '/api/state') {
-    const interest = String(url.searchParams.get('interest') ?? '');
-    if (interest === ObservationInterest.COMBAT_PAGE) return 'combat';
-    if (interest === ObservationInterest.QUEST_PAGE) return 'quest';
-    if (interest === ObservationInterest.INVENTORY_PAGE) return 'inventory';
-    if (interest === ObservationInterest.SOCIAL_PAGE) return 'social';
-  }
-  return pathname.startsWith('/api/') ? 'other' : 'static';
-}
-
-function newRequestMetric() {
-  return { total: 0, errors: 0, bytes: 0, rates: newRateBuckets(), latencies: [] };
-}
-
-const requestMetrics = new Map();
-function recordRequestMetric(domain, statusCode, durationMs, bytes) {
-  const metric = requestMetrics.get(domain) ?? newRequestMetric();
-  requestMetrics.set(domain, metric);
-  metric.total += 1;
-  metric.errors += statusCode >= 400 ? 1 : 0;
-  metric.bytes += bytes;
-  metric.latencies.push(durationMs);
-  if (metric.latencies.length > 2_048)
-    metric.latencies.splice(0, metric.latencies.length - 2_048);
-  recordRate(metric.rates, 1, bytes);
-}
-
-function requestMetricsSummary() {
-  return Object.fromEntries(
-    [...requestMetrics.entries()].map(([domain, metric]) => [
-      domain,
-      {
-        total: metric.total,
-        errors: metric.errors,
-        ...summarizeRate(metric.rates),
-        p50Ms: percentile(metric.latencies, 0.5),
-        p95Ms: percentile(metric.latencies, 0.95),
-        p99Ms: percentile(metric.latencies, 0.99),
-      },
-    ]),
-  );
-}
 
 function eventLoopLagSummary({ reset = false } = {}) {
   const summary = {
@@ -1803,53 +1502,6 @@ function decodeHexText(value) {
   return Buffer.from(hex, 'hex').toString('utf8');
 }
 
-function splitNativeDialogMenu(options) {
-  const text = String(options ?? '');
-  if (!text) return [];
-  return text
-    .split(':')
-    .map((part) => part.replace(/\^[0-9A-Fa-f]{6}/g, '').trim())
-    .filter((part) => part.length > 0);
-}
-
-// Map the authoritative dialog row to the same browser-facing shape the page
-// already renders for OpenKore (`npcDialog.active/stage/message/responses`).
-// `source` lets the UI route the buttons through the SERVER_AGENT dialog
-// command instead of the legacy OpenKore `.cmd` path.
-function serverAgentNpcDialog(dialog) {
-  if (!dialog) return { active: false, source: 'persistent_agent' };
-  const responses = splitNativeDialogMenu(dialog.menuOptions);
-  if (!dialog.active)
-    return {
-      active: false,
-      source: 'persistent_agent',
-      npcName: dialog.npcName,
-      npcMap: dialog.npcMap,
-      phase: dialog.phase,
-    };
-  const stage =
-    dialog.waitingForInput && responses.length > 0
-      ? 'select'
-      : dialog.canNext
-        ? 'next'
-        : 'close';
-  return {
-    active: true,
-    source: 'persistent_agent',
-    npcId: dialog.npcId,
-    npcName: dialog.npcName,
-    npcMap: dialog.npcMap,
-    phase: dialog.phase,
-    message: dialog.message,
-    responses,
-    menuCount: dialog.menuCount,
-    canNext: dialog.canNext,
-    canClose: dialog.canClose,
-    waitingForInput: dialog.waitingForInput,
-    stage,
-  };
-}
-
 async function readServerAgentReadModel(charId, includeItemIdentity = false) {
   try {
     const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
@@ -2204,10 +1856,6 @@ async function readLatestNoviceCommand(charId, action) {
     `SELECT command_id,action,payload,command_status,COALESCE(reason_code,'') FROM persistent_agent_command WHERE char_id=${Number(charId)} AND action='${escapeSql(action)}' ORDER BY requested_at DESC LIMIT 1;`,
   );
   return parseNoviceCommandRow(output);
-}
-
-function commandStatusIsLive(command) {
-  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
 }
 
 const farmOperations = createFarmOperationLifecycle();
@@ -3529,198 +3177,7 @@ await sql(`CREATE TABLE IF NOT EXISTS web_sessions (
   expires_at BIGINT UNSIGNED NOT NULL,
   INDEX account_idx (account_id), INDEX expiry_idx (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`ALTER TABLE web_sessions
-  ADD COLUMN IF NOT EXISTS support_session_id CHAR(36) NULL,
-  ADD COLUMN IF NOT EXISTS actor_admin_id VARCHAR(128) NULL,
-  ADD COLUMN IF NOT EXISTS effective_char_id INT UNSIGNED NULL,
-  ADD COLUMN IF NOT EXISTS support_reason VARCHAR(256) NULL,
-  ADD COLUMN IF NOT EXISTS support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NULL,
-  ADD COLUMN IF NOT EXISTS created_from VARCHAR(64) NULL,
-  ADD COLUMN IF NOT EXISTS support_revoked_at BIGINT UNSIGNED NULL,
-  ADD UNIQUE KEY IF NOT EXISTS support_session_idx (support_session_id);`);
-await sql(`CREATE TABLE IF NOT EXISTS web_support_session_events (
-  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  event_type ENUM('SUPPORT_SESSION_CREATED','SUPPORT_SESSION_USED','SUPPORT_SESSION_REVOKED','SUPPORT_SESSION_EXPIRED') NOT NULL,
-  support_session_id CHAR(36) NOT NULL,
-  actor_admin_id VARCHAR(128) NOT NULL,
-  effective_account_id INT UNSIGNED NOT NULL,
-  effective_char_id INT UNSIGNED NOT NULL,
-  reason VARCHAR(256) NOT NULL,
-  support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NOT NULL,
-  created_from VARCHAR(64) NOT NULL,
-  trace_id VARCHAR(96) NULL,
-  occurred_at BIGINT UNSIGNED NOT NULL,
-  KEY support_session_event_idx (support_session_id,occurred_at),
-  KEY event_type_idx (event_type,occurred_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_support_session_action_events (
-  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  support_session_id CHAR(36) NOT NULL,
-  actor_admin_id VARCHAR(128) NOT NULL,
-  effective_account_id INT UNSIGNED NOT NULL,
-  effective_char_id INT UNSIGNED NOT NULL,
-  action_key VARCHAR(96) NOT NULL,
-  resource VARCHAR(192) NOT NULL,
-  command_id VARCHAR(96) NULL,
-  result VARCHAR(32) NOT NULL,
-  error_code VARCHAR(96) NULL,
-  trace_id VARCHAR(96) NULL,
-  occurred_at BIGINT UNSIGNED NOT NULL,
-  KEY support_action_event_idx (support_session_id,occurred_at),
-  KEY action_result_idx (action_key,result,occurred_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_account_activity (
-  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
-  last_web_login_at BIGINT UNSIGNED NOT NULL,
-  updated_at BIGINT UNSIGNED NOT NULL,
-  INDEX last_login_idx (last_web_login_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`INSERT INTO web_account_activity (account_id,last_web_login_at,updated_at)
-SELECT account_id,MAX(created_at),${Date.now()} FROM web_sessions GROUP BY account_id
-ON DUPLICATE KEY UPDATE
-last_web_login_at=GREATEST(last_web_login_at,VALUES(last_web_login_at)),
-updated_at=VALUES(updated_at);`);
-await sql(`CREATE TABLE IF NOT EXISTS web_automation (
-  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
-  desired_running TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
-  updated_at BIGINT UNSIGNED NOT NULL,
-  INDEX desired_idx (desired_running)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_accounts (
-  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
-  password_salt CHAR(32) NOT NULL,
-  password_hash CHAR(128) NOT NULL,
-  migrated_at BIGINT UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS account_external_identity (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  account_id INT UNSIGNED NOT NULL,
-  provider VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  provider_user_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  display_name VARCHAR(128) NOT NULL,
-  avatar_url VARCHAR(512) NULL,
-  linked_at BIGINT UNSIGNED NOT NULL,
-  last_login_at BIGINT UNSIGNED NULL,
-  UNIQUE KEY uq_external_provider_user (provider,provider_user_id),
-  UNIQUE KEY uq_external_account_provider (account_id,provider)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_oauth_state (
-  state_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
-  browser_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  session_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  provider VARCHAR(32) NOT NULL,
-  intent ENUM('LOGIN','LINK') NOT NULL,
-  account_id INT UNSIGNED NULL,
-  redirect_uri VARCHAR(512) NOT NULL,
-  created_at BIGINT UNSIGNED NOT NULL,
-  expires_at BIGINT UNSIGNED NOT NULL,
-  consumed_at BIGINT UNSIGNED NULL,
-  KEY ix_oauth_state_expiry (expires_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-// REAUTH (2026-10-02): an OAuth-only account confirms 刪除角色 by signing in again.
-await ensureGuardedColumn(sql, 'oauthIntent');
-await sql(`CREATE TABLE IF NOT EXISTS web_account_reauth (
-  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
-  provider VARCHAR(32) NOT NULL,
-  verified_at BIGINT UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_account_flags (
-  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
-  is_test TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
-  updated_at BIGINT UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_rate_limit_locks (
-  limit_name VARCHAR(32) NOT NULL PRIMARY KEY,
-  touched_at BIGINT UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_registration_events (
-  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  client_hash CHAR(64) NOT NULL,
-  created_at BIGINT UNSIGNED NOT NULL,
-  INDEX client_time_idx (client_hash,created_at),
-  INDEX created_idx (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`INSERT IGNORE INTO web_rate_limit_locks (limit_name,touched_at)
-VALUES ('registration',${Date.now()});`);
-await sql(`INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at)
-SELECT account_id,1,${Date.now()} FROM login
-WHERE userid REGEXP '^(jobtest_|gate2_)';`);
-await sql(`ALTER TABLE \`char\`
-  ADD INDEX IF NOT EXISTS ranking_class_level_idx
-  (\`class\`,base_level,job_level,base_exp,job_exp,char_id);`);
-await sql(`CREATE TABLE IF NOT EXISTS web_preferences (
-  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
-  music_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  sound_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  music_volume TINYINT UNSIGNED NOT NULL DEFAULT 40,
-  sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 70,
-  master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100,
-  damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14,
-  damage_float_scale SMALLINT UNSIGNED NOT NULL DEFAULT 500,
-  damage_float_opacity TINYINT UNSIGNED NOT NULL DEFAULT 100,
-  damage_float_weight SMALLINT UNSIGNED NOT NULL DEFAULT 800,
-  damage_float_font VARCHAR(16) NOT NULL DEFAULT 'classic',
-  damage_float_position_x TINYINT UNSIGNED NOT NULL DEFAULT 72,
-  damage_float_position_y TINYINT UNSIGNED NOT NULL DEFAULT 72,
-  damage_float_arc SMALLINT UNSIGNED NOT NULL DEFAULT 100,
-  pet_companion_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  pet_companion_species VARCHAR(32) NOT NULL DEFAULT 'bulbasaur',
-  pet_companion_size SMALLINT UNSIGNED NOT NULL DEFAULT 72,
-  pet_activity_level VARCHAR(8) NOT NULL DEFAULT 'normal',
-  pet_idle_sleep_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  pet_reduce_activity_in_log TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  show_pet_in_profile TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
-  show_pet_in_ranking TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
-  updated_at BIGINT UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`ALTER TABLE web_preferences WAIT 5
-  ADD COLUMN IF NOT EXISTS master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100, ALGORITHM=INSTANT, LOCK=NONE;`);
-await sql(`ALTER TABLE web_preferences
-  ADD COLUMN IF NOT EXISTS damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER sound_volume,
-  ADD COLUMN IF NOT EXISTS damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14 AFTER damage_floats_enabled,
-  ADD COLUMN IF NOT EXISTS damage_float_scale SMALLINT UNSIGNED NOT NULL DEFAULT 500 AFTER damage_float_size,
-  ADD COLUMN IF NOT EXISTS damage_float_opacity TINYINT UNSIGNED NOT NULL DEFAULT 100 AFTER damage_float_scale,
-  ADD COLUMN IF NOT EXISTS damage_float_weight SMALLINT UNSIGNED NOT NULL DEFAULT 800 AFTER damage_float_opacity,
-  ADD COLUMN IF NOT EXISTS damage_float_font VARCHAR(16) NOT NULL DEFAULT 'classic' AFTER damage_float_weight,
-  ADD COLUMN IF NOT EXISTS damage_float_position_x TINYINT UNSIGNED NOT NULL DEFAULT 72 AFTER damage_float_font,
-  ADD COLUMN IF NOT EXISTS damage_float_position_y TINYINT UNSIGNED NOT NULL DEFAULT 72 AFTER damage_float_position_x,
-  ADD COLUMN IF NOT EXISTS damage_float_arc SMALLINT UNSIGNED NOT NULL DEFAULT 100 AFTER damage_float_position_y;`);
-await ensureGuardedColumn(sql, 'damageFloatScale');
-await sql(`ALTER TABLE web_preferences
-  ADD COLUMN IF NOT EXISTS pet_companion_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER damage_float_arc,
-  ADD COLUMN IF NOT EXISTS pet_companion_species VARCHAR(32) NOT NULL DEFAULT 'bulbasaur' AFTER pet_companion_enabled,
-  ADD COLUMN IF NOT EXISTS pet_companion_size SMALLINT UNSIGNED NOT NULL DEFAULT 72 AFTER pet_companion_enabled,
-  ADD COLUMN IF NOT EXISTS pet_activity_level VARCHAR(8) NOT NULL DEFAULT 'normal' AFTER pet_companion_size,
-  ADD COLUMN IF NOT EXISTS pet_idle_sleep_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER pet_activity_level,
-  ADD COLUMN IF NOT EXISTS pet_reduce_activity_in_log TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER pet_idle_sleep_enabled,
-  ADD COLUMN IF NOT EXISTS show_pet_in_profile TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 AFTER pet_reduce_activity_in_log,
-  ADD COLUMN IF NOT EXISTS show_pet_in_ranking TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 AFTER show_pet_in_profile;`);
-await ensureGuardedColumn(sql, 'petCompanionSize');
-// VOLUNTARY_RELEASE ledger (docs/roadmap/character-autonomy-player-agency.md).
-// One permanent row per released character; the character row itself is kept
-// and moved out of the account's playable slots, never deleted. Each account may
-// release at most once in its lifetime (user decision 2026-10-02, anti-reroll),
-// enforced by the unique account key.
-await sql(`CREATE TABLE IF NOT EXISTS web_character_releases (
-  char_id INT UNSIGNED NOT NULL PRIMARY KEY,
-  account_id INT UNSIGNED NOT NULL,
-  release_kind VARCHAR(32) NOT NULL,
-  ownership VARCHAR(32) NOT NULL,
-  char_name VARCHAR(30) NOT NULL,
-  class_id INT UNSIGNED NOT NULL,
-  base_level SMALLINT UNSIGNED NOT NULL,
-  previous_char_num TINYINT NOT NULL,
-  released_char_num TINYINT NOT NULL,
-  released_at BIGINT UNSIGNED NOT NULL,
-  UNIQUE KEY account_once (account_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_character_grants (
-  char_id INT UNSIGNED NOT NULL,
-  grant_key VARCHAR(64) NOT NULL,
-  granted_at BIGINT UNSIGNED NOT NULL,
-  PRIMARY KEY (char_id,grant_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await ensureDashboardSchema(sql);
 // G8L-244: voice storage, feed, playback, report, block list and retention.
 const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot, requestBinary, requestBody,
   enforceSocialRateLimit, readPublicChatCapability, queueOwnershipCommand, randomUUID, json, securityHeaders,
@@ -3796,9 +3253,6 @@ const webAuthSession = createWebAuthSession({
   loginClientAttempts,
   loginFailures,
 });
-function allowLogin(request, username) {
-  return webAuthSession.allowLogin(request, username);
-}
 function registrationClientHash(client) {
   return createHmac('sha256', secrets.databasePassword)
     .update(String(client))
@@ -4614,205 +4068,28 @@ async function bootstrapServerAgentOwnership(account, charId) {
   return { commandId: command.commandId };
 }
 
-async function accountCredentials(accountId) {
-  const output = await sql(
-    `SELECT userid,user_pass FROM login WHERE account_id=${Number(accountId)} LIMIT 1;`,
-  );
-  const row = output.split('\t');
-  return { username: row[0], password: row[1] };
+// G8L-211 D3: the OpenKore worker log projection is retired. Nothing writes the per-instance state.json or
+// .out.log worker logs any more (every OpenKore entry answers 409), so production always took the empty path; the routes
+// keep exactly that empty session and summary.
+const emptyLogProjectionSession = Object.freeze({
+  running: false,
+  startedAt: null,
+  projection: Object.freeze({ cursor: 0, lines: Object.freeze([]) }),
+});
+const emptyLogProjectionSummary = Object.freeze({
+  lines: Object.freeze([]),
+  visitedTargetMap: false,
+  kills: 0,
+  items: Object.freeze([]),
+  deaths: 0,
+  baseExpGained: 0,
+  jobExpGained: 0,
+});
+async function refreshLogProjection() {
+  return await withWebLatencyStage('bridge', async () => emptyLogProjectionSession);
 }
-
-const relevantLogPattern =
-  /Map Change|You attack|You use|attacks you|attacking Monster|gained|You are now (?:job )?level|Item Appeared|added to inventory|died|respawn|random route|Moving to|Auto-(?:storaging|selling|buying|storage|sell|buy)|Storage opened|Storage closed|Sold:|Bought:|storage/;
-const logProjectionCache = new Map();
-const logProjectionPromises = new Map();
-const logProjectionSessionCache = new Map();
-const logProjectionMetrics = {
-  bytesRead: 0,
-  fullScans: 0,
-  incrementalReads: 0,
-};
-
-async function currentWorkerState(id) {
-  const folder = join(instancesRoot, id);
-  let state;
-  try {
-    state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8'));
-  } catch {
-    return { running: false, startedAt: null, pid: null, stdout: null };
-  }
-  const pid = Number(state.pid);
-  let running = false;
-  if (Number.isSafeInteger(pid) && pid > 0) {
-    try {
-      process.kill(pid, 0);
-      running = true;
-    } catch {}
-  }
-  const stdout = String(state.stdout ?? '');
-  const normalizedStdout = normalize(stdout);
-  const stdoutRelative = relative(folder, normalizedStdout);
-  const safeStdout = stdout && !stdoutRelative.startsWith('..') && !isAbsolute(stdoutRelative)
-    ? normalizedStdout
-    : null;
-  return {
-    running,
-    startedAt: Number(state.startedAt) || null,
-    pid: Number.isSafeInteger(pid) && pid > 0 ? pid : null,
-    stdout: safeStdout,
-  };
-}
-
-async function latestWorkerLog(id, worker) {
-  if (worker.stdout) {
-    const info = await stat(worker.stdout).catch(() => null);
-    if (info?.isFile()) return { path: worker.stdout, info };
-  }
-  const cached = logProjectionCache.get(id);
-  if (cached?.path) {
-    const info = await stat(cached.path).catch(() => null);
-    if (info?.isFile()) return { path: cached.path, info };
-  }
-  const logs = join(instancesRoot, id, 'logs');
-  const files = (await readdir(logs).catch(() => [])).filter((name) =>
-    name.endsWith('.out.log'),
-  );
-  const ranked = await Promise.all(
-    files.map(async (name) => ({
-      path: join(logs, name),
-      info: await stat(join(logs, name)),
-    })),
-  );
-  ranked.sort((a, b) => b.info.mtimeMs - a.info.mtimeMs);
-  return ranked[0] ?? null;
-}
-
-function newLogProjection(path) {
-  return {
-    path,
-    offset: 0,
-    cursor: 0,
-    lines: [],
-    loot: new Map(),
-    visitedTargetMap: false,
-    kills: 0,
-    deaths: 0,
-    baseExpGained: 0,
-    jobExpGained: 0,
-    liveBase: 0,
-    liveJob: 0,
-  };
-}
-
-function ingestRelevantLogLine(projection, rawLine) {
-  const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
-  if (!relevantLogPattern.test(line)) return;
-  projection.cursor += 1;
-  projection.lines.push(line);
-  if (projection.lines.length > logProjectionLineLimit)
-    projection.lines.splice(
-      0,
-      projection.lines.length - logProjectionLineLimit,
-    );
-  const item = line.match(/Item added to inventory: (.+?) \(\d+\) x (\d+)/);
-  if (item)
-    projection.loot.set(
-      item[1],
-      (projection.loot.get(item[1]) ?? 0) + Number(item[2]),
-    );
-  const exp = line.match(/You have gained (\d+)\/(\d+)/);
-  if (exp) {
-    projection.baseExpGained += Number(exp[1]);
-    projection.jobExpGained += Number(exp[2]);
-    if (exp[1] !== '0' || exp[2] !== '0') projection.kills += 1;
-  }
-  if (line.includes('Map Change: prt_fild08'))
-    projection.visitedTargetMap = true;
-  if (line.includes('You have died')) projection.deaths += 1;
-  const baseLevel = line.match(/You are now level (\d+)/);
-  if (baseLevel) projection.liveBase = Number(baseLevel[1]);
-  const jobLevel = line.match(/You are now job level (\d+)/);
-  if (jobLevel) projection.liveJob = Number(jobLevel[1]);
-}
-
-async function refreshLogProjectionOnce(id) {
-  const worker = await currentWorkerState(id);
-  const selected = await latestWorkerLog(id, worker);
-  if (!selected)
-    return { ...worker, projection: newLogProjection(null) };
-  let projection = logProjectionCache.get(id);
-  const reset = !projection || projection.path !== selected.path || selected.info.size < projection.offset;
-  if (reset) {
-    projection = newLogProjection(selected.path);
-    logProjectionCache.set(id, projection);
-    if (selected.info.size > 0) logProjectionMetrics.fullScans += 1;
-  } else if (selected.info.size > projection.offset) {
-    logProjectionMetrics.incrementalReads += 1;
-  }
-  if (selected.info.size > projection.offset) {
-    const handle = await openFile(selected.path, 'r');
-    try {
-      const chunk = Buffer.allocUnsafe(1024 * 1024);
-      while (projection.offset < selected.info.size) {
-        const length = Math.min(chunk.length, selected.info.size - projection.offset);
-        const { bytesRead } = await handle.read(
-          chunk,
-          0,
-          length,
-          projection.offset,
-        );
-        if (!bytesRead) break;
-        const lastNewline = chunk.lastIndexOf(10, bytesRead - 1);
-        if (lastNewline < 0) break;
-        const consumed = lastNewline + 1;
-        logProjectionMetrics.bytesRead += consumed;
-        const text = chunk.subarray(0, consumed).toString('utf8');
-        for (const line of text.split('\n'))
-          if (line) ingestRelevantLogLine(projection, line);
-        projection.offset += consumed;
-      }
-    } finally {
-      await handle.close();
-    }
-  }
-  return { ...worker, projection };
-}
-
-async function refreshLogProjection(id) {
-  return await withWebLatencyStage('bridge', async () => {
-  const cachedSession = logProjectionSessionCache.get(id);
-  if (
-    cachedSession &&
-    Date.now() - cachedSession.at < OBSERVATION_POLICY.requestCoalescingMs
-  )
-    return cachedSession.value;
-  const pending = logProjectionPromises.get(id);
-  if (pending) return await pending;
-  const task = refreshLogProjectionOnce(id);
-  logProjectionPromises.set(id, task);
-  try {
-    const value = await task;
-    logProjectionSessionCache.set(id, { at: Date.now(), value });
-    return value;
-  } finally {
-    if (logProjectionPromises.get(id) === task)
-      logProjectionPromises.delete(id);
-  }
-  });
-}
-
-function logProjectionSummary(projection) {
-  return {
-    lines: projection.lines.slice(-logProjectionInitialLines),
-    visitedTargetMap: projection.visitedTargetMap,
-    kills: projection.kills,
-    items: [...projection.loot.entries()]
-      .map(([name, amount]) => ({ name, amount }))
-      .sort((a, b) => b.amount - a.amount),
-    deaths: projection.deaths,
-    baseExpGained: projection.baseExpGained,
-    jobExpGained: projection.jobExpGained,
-  };
+function logProjectionSummary() {
+  return emptyLogProjectionSummary;
 }
 async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
   // P2-OPENKORE-EXIT-MAINLINE (row 38): OpenKore status.json is not an authority
@@ -4861,39 +4138,6 @@ async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
       statusSnapshotReadState.set(id, { at: Date.now(), pending: null });
   }
   });
-}
-
-async function queryMapPlayerCount(mapName) {
-  const map = String(mapName ?? '').trim();
-  if (!map) return 0;
-  const now = Date.now();
-  const cached = mapPlayerCountCache.get(map);
-  if (cached && now - cached.at < 1000) return cached.value;
-  if (cached?.pending) return await cached.pending;
-  const pending = sql(
-    `SELECT COUNT(*) FROM \`char\` WHERE online=1 AND last_map='${escapeSql(map)}';`,
-  )
-    .then((output) => Number(output || 0))
-    .then((value) => {
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    })
-    .catch(() => {
-      const value = mapPlayerCountCache.get(map)?.value ?? 0;
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    });
-  mapPlayerCountCache.set(map, {
-    at: cached?.at ?? 0,
-    value: cached?.value ?? 0,
-    pending,
-  });
-  return await pending;
-}
-
-async function withMapPlayerCount(live) {
-  if (!live || !Object.hasOwn(live, 'map')) return live;
-  return { ...live, mapPlayerCount: await queryMapPlayerCount(live.map) };
 }
 
 // A SERVER_AGENT-owned character has no OpenKore worker text log, and the
@@ -6132,44 +5376,6 @@ async function queueItemAction(account, input) {
 const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
 // G8L-211 chat room P1: session-bound social_chatroom_create / _join / _leave PA command (chat-room-contract.mjs).
 const submitChatroom = createChatroomSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
-const allowedSocialChannels = new Set([
-  'public',
-  'private',
-  'party',
-  'guild',
-  'clan',
-  'battleground',
-  'map',
-  'global',
-  'trade',
-  'support',
-  'ally',
-]);
-const socialTargetPattern = /^[\p{L}\p{N}_ ]{2,24}$/u;
-const allowedFirstJobs = new Set([
-  'swordman',
-  'mage',
-  'archer',
-  'acolyte',
-  'merchant',
-  'thief',
-  'supernovice',
-  'taekwon',
-  'gunslinger',
-  'ninja',
-]);
-const allowedFirstJobIds = new Set([
-  // job-table:begin first-job
-  1, 2, 3, 4, 5, 6, 23, 24, 25, 4046,
-  // job-table:end first-job
-]);
-const renewalStartPoints = Object.freeze([
-  { map: 'iz_int', x: 18, y: 26 },
-  { map: 'iz_int01', x: 18, y: 26 },
-  { map: 'iz_int02', x: 18, y: 26 },
-  { map: 'iz_int03', x: 18, y: 26 },
-  { map: 'iz_int04', x: 18, y: 26 },
-]);
 // G8L-108: saveFirstJobTarget (the only terminal_target_job$ writer) was removed with the
 // retired creation-time first-job intent. Historical rows are only read, never written.
 function enforceSocialRateLimit(accountId, action) {
@@ -6256,22 +5462,6 @@ async function readPublicChatFeed(account, cursorText) {
     return [commandId, charId, at, text, action];
   });
   return selectPublicChatFeed(rows, viewer, cursorText);
-}
-
-// P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a
-// Web quest action has no native SERVER_AGENT path yet, fail explicitly with a
-// bounded code so the gap stays visible instead of silently regressing.
-async function assertNotServerAgentOpenKoreFallback(account, charId, code) {
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
-  if (controller.available && controller.controller === SERVER_AGENT_OWNER)
-    throw new HttpError(501, code);
-  if (
-    !controller.available &&
-    controller.unavailableReason === 'agent_status_unavailable'
-  )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 }
 
 async function queueJobChangeAction(account, input) {
@@ -6488,29 +5678,12 @@ async function readSocialEvents(id, fallbackSender = '') {
     );
 }
 
-async function socialEventRevision(id) {
-  try {
-    const metadata = await stat(join(instancesRoot, id, 'social.jsonl'));
-    return `${metadata.size}:${Math.trunc(metadata.mtimeMs)}`;
-  } catch {
-    return 'missing';
-  }
-}
-
 const baseStats = new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']);
-const statCommandConfirmationTimeoutMs = 5_000;
 const statCommandResultCacheMs = 60_000;
 function statusPointCost(value) {
   return value < 100
     ? 2 + Math.floor((value - 1) / 10)
     : 16 + 4 * Math.floor((value - 100) / 5);
-}
-function spentStatusPoints(character) {
-  let total = 0;
-  for (const statName of baseStats)
-    for (let value = 1; value < Number(character[statName]); value++)
-      total += statusPointCost(value);
-  return total;
 }
 function validateCharacterCommandRevision(
   input,
@@ -7577,20 +6750,7 @@ function isolatedWorkerLaunchRejection(account) {
     characterAllowlist: isolatedAutomationCharacterAllowlist,
   });
 }
-// Fail fast, never silently fall back. Production mode returns null here, so
-// the default path is byte-for-byte unchanged.
-function authorizeWorkerLaunch(account) {
-  const rejection = isolatedWorkerLaunchRejection(account);
-  if (!rejection) return;
-  const error = new Error(`${rejection.code}: ${rejection.reason}`);
-  error.code = rejection.code;
-  console.error(error.message);
-  throw error;
-}
 async function startWorker() {
-  openKoreWebControlRetired();
-}
-async function startWorkerOnce() {
   openKoreWebControlRetired();
 }
 async function stopWorker() {
@@ -8767,8 +7927,10 @@ async function handleDashboardRequest(request, response) {
             signal: 'state.json + pid',
           },
           logProjection: {
-            ...logProjectionMetrics,
-            cachedWorkers: logProjectionCache.size,
+            bytesRead: 0,
+            fullScans: 0,
+            incrementalReads: 0,
+            cachedWorkers: 0,
             lineLimit: logProjectionLineLimit,
           },
           webPresence: webPresenceSummary(),

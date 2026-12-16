@@ -424,6 +424,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       if (!on) return;
       unhide(); dep = null; foe = null; struck = false; dead = false; attackers = new Map(); take = null; last = null; opening = 3;
     },
+    // 分格保護（R3）：舞台量到分格中嚴重卡住時呼叫，走跟遮擋、逾時同一個合格收尾（合回單格）。
+    fold(tick = Date.now()) { comic?.seq.end(tick); },
     hold(tick = Date.now()) { if (on) { holdUntil = tick + HUNT.holdMs; if (dep) { dep = null; lastDepart = tick; } unhide(); take = null; } },
     // 一則視野事件（只讀 id、種類、格子）。
     event(event, tick = Date.now()) {

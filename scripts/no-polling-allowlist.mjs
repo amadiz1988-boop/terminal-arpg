@@ -1,4 +1,4 @@
-// G8L-211 poll-audit 12/16 seed (scripts/no-polling-allowlist.mjs). Entries may only be removed; n may only go down; until may only move earlier.
+// G8L-211 poll-audit 12/16 seed (scripts/no-polling-allowlist.mjs). ①② entries may only be removed, n may only go down, until may only move earlier. ③～⑥ may be added with a reason (ahead: '<Native PR>' until the Native pin is bumped).
 // cls: ①真輪詢 ②通知後重讀 ③有界等待／逾時 ④純畫面／遊戲計時 ⑤原廠 ⑥維運。①② must carry pkg + until <= 2027-01-15 (keep = user ruling).
 export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"srv-loop::ops/ro-stack/admin-access-auth.mjs::for (;;) {","cls":"③","reason":"讀回應 body 的迴圈"},
@@ -24,7 +24,6 @@ export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"srv-timer::ops/ro-stack/dashboard.mjs::setTimeout(() => { if (!dashboardShuttingDown) relayServer.listen(port, relayHost); }, 5000).unref();","cls":"③","reason":"W-S-29 WireGuard 位址未就緒時重試 listen"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::const recent = (store.get(key) ?? []).filter((time) => now - time < windowMs);","cls":"③","reason":"登入／指令頻率限制窗，記憶體"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::if (!attempts.some((time) => now - time < windowMs))","cls":"③","reason":"登入／指令頻率限制窗，記憶體"},
-  {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::Date.now() - cachedSession.at < OBSERVATION_POLICY.requestCoalescingMs","cls":"③","reason":"同一請求合併窗，不定時重讀"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::now - priorRead.at < OBSERVATION_POLICY.requestCoalescingMs","cls":"③","reason":"同一請求合併窗，不定時重讀"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::if (cached && now - cached.generatedAt < rankingCacheDurationMs)","cls":"③","reason":"排行榜快取：玩家開窗才讀（U）"},
   {"key":"srv-timer::ops/ro-stack/dashboard/command-tracking.js::timer = setTimeout(active.abort, 12_000);","cls":"③","reason":"單次請求／素材 12 秒期限","n":2},
