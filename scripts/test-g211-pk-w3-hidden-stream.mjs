@@ -40,11 +40,15 @@ test('hidden then shown: every change made while hidden lands in one catch-up on
   try {
     h.transport.emit(full(1, { hp: [10, 10], exp: [0, 100] }));
     await settle();
+    const before = h.response.writes.length;
     h.show('HIDDEN');
+    assert.equal(h.response.writes.length, before, 'hiding writes nothing');
     for (let seq = 2; seq <= 6; seq += 1) h.transport.emit(delta(seq, { hp: [10 - seq, 10] }));
     h.transport.emit(delta(7, { exp: [42, 100] }));
-    const whileHidden = h.frames().filter((f) => f.event === 'delta');
-    assert.equal(whileHidden.length, 0, 'nothing of the hidden minutes is written while hidden');
+    h.broker.publish({ type: 'combat', v: 1, t: 'combat', cid: 7, events: [{ k: 'hit' }] });
+    h.broker.publish({ type: 'sight', v: 1, t: 'sight', cid: 7, mobs: [] });
+    const whileHidden = h.frames().filter((f) => ['delta', 'combat', 'sight'].includes(f.event));
+    assert.equal(whileHidden.length, 0, 'nothing of the hidden minutes (state, combat, sight) is written while hidden');
     h.show('INVENTORY_PAGE');
     const deltas = h.frames().filter((f) => f.event === 'delta');
     assert.deepEqual(deltas.map((f) => f.data.seq), [2, 3, 4, 5, 6, 7], 'the held deltas, contiguous from the page\'s last seq');
@@ -56,19 +60,24 @@ test('hidden then shown: every change made while hidden lands in one catch-up on
     assert.equal(h.transport.snapshots.length, 1, 'small catch-up: no full asked for (the one SNAP is the connect)');
     h.transport.emit(delta(8, { hp: [9, 10] }));
     assert.equal(h.frames().at(-1).data.seq, 8, 'shown: deltas flow again');
+    const shown = h.response.writes.length;
+    for (const to of ['COMBAT_PAGE', 'QUEST_PAGE', 'OTHER_GAME_PAGE', 'INVENTORY_PAGE']) h.show(to);
+    assert.equal(h.response.writes.length, shown, 'a tab / sheet / map change between shown interests writes nothing on the stream');
   } finally { h.close(); }
 });
 
 test('hidden long: when the held deltas outweigh a full, or the ring no longer has them, one Native full on the same stream', async () => {
-  for (const lose of ['bigger', 'ring']) {
+  for (const lose of ['bigger', 'overflow', 'ring']) {
     const h = rig();
     try {
       h.transport.emit(full(1));
       await settle();
       h.show('HIDDEN');
       const asked = h.transport.snapshots.length; // the connect SNAP
-      const last = lose === 'bigger' ? 200 : 3;
-      for (let seq = 2; seq <= last; seq += 1) h.transport.emit(delta(seq, { hp: [seq % 10, 10], exp: [seq, 1000] }));
+      // bigger: 20 bag changes, still inside the relay ring (64) but heavier than one full; overflow: past the ring.
+      const last = lose === 'bigger' ? 21 : lose === 'overflow' ? 200 : 3;
+      const bag = (seq) => Array.from({ length: 12 }, (_, i) => [i, 501 + i, (seq + i) % 30]);
+      for (let seq = 2; seq <= last; seq += 1) h.transport.emit(delta(seq, lose === 'bigger' ? { inv: bag(seq) } : { hp: [seq % 10, 10], exp: [seq, 1000] }));
       if (lose === 'ring') h.transport.emit(delta(9, { hp: [1, 10] }, 'e2')); // a new Native epoch: the ring cannot bridge e1
       h.show('COMBAT_PAGE');
       assert.equal(h.transport.snapshots.length - asked, 1, `${lose}: Native asked once for a full`);
@@ -121,6 +130,22 @@ test('hidden heartbeats: one a minute at the page\'s own position (no tail gap, 
     assert.equal(h.frames().slice(after).filter((f) => f.event === 'heartbeat').length, 3, 'shown: every 10 s again');
     assert.equal(h.frames().at(-1).data.seq, 4);
   } finally { h.close(); mock.timers.reset(); }
+});
+
+test('a Native full that arrives while hidden (a map change) is the new baseline: shown, nothing older than it is replayed', async () => {
+  const h = rig();
+  try {
+    h.transport.emit(full(1));
+    await settle();
+    h.show('HIDDEN');
+    h.transport.emit(delta(2, { hp: [2, 10] }));
+    h.transport.emit({ ...full(3, { map: 'prt_fild08' }), r: 'MAP' });
+    h.transport.emit(delta(4, { hp: [4, 10] }));
+    const fulls = h.frames().filter((f) => f.event === 'full');
+    assert.equal(fulls.at(-1).data.seq, 3, 'the full goes out while hidden');
+    h.show('IDLE_PAGE');
+    assert.deepEqual(h.frames().filter((f) => f.event === 'delta').map((f) => f.data.seq), [4], 'only what came after that full');
+  } finally { h.close(); }
 });
 
 test('a page that connects hidden is hidden from its first frame; no hold before its baseline', async () => {

@@ -271,7 +271,7 @@ function scriptsOf(html) {
 // game, and the server ends the stream once in the idle window: one re-entry is allowed, a reconnect storm is not).
 export const A4_SECONDS = 5;
 // Scenario `lifecycle` (PK-W3): after entry, the player clicks a page tab 5 times, sends the page to the background 3 times and opens
-// and closes the 角色 sheet 3 times, with Native deltas and heartbeats arriving all along. `lifecycle` counts what that cost: every
+// and closes the 角色 sheet 3 times, with Native deltas and heartbeats arriving while it is shown. `lifecycle` counts what that cost: every
 // GET of an API path after entry and every state-stream connection opened after entry (the rule: none of either).
 const LIFECYCLE_TABS = ['inventory', 'hunt', 'quests', 'equipment', 'mail'];
 export async function runPage({ root = REPO, files = {}, runtime = null, scenario = 'game', idleSeconds = null, stepSeconds = 5, extraEvents = true, trace = false, command = null } = {}) {
@@ -444,7 +444,9 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
       probe.user(() => { active.dataset.tab = tab; dom.fire(dom.element(`[data-tab="${tab}"]`), 'click', {}); });
       await step();
     }
-    for (let i = 0; i < 3; i += 1) { visibility('hidden'); await step(); await step(); visibility('visible'); await step(); }
+    // A background trip is a silent minute (the server holds a hidden viewer's frames and beats it once a minute), and the first
+    // frame after coming back can take a few seconds: the page's watchdog must not call that a dead stream.
+    for (let i = 0; i < 3; i += 1) { visibility('hidden'); await probe.advance(60_000); visibility('visible'); await probe.advance(6_000); await step(); }
     for (const open of [true, false, true, false, true, false]) {
       probe.user(() => fireWindow('top-bar:character', { detail: { open } }));
       await step();

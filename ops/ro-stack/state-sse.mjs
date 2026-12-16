@@ -307,12 +307,12 @@ export class StateSseBroker {
   // deltas from the relay ring when they are no bigger than its last full, otherwise Native's full. Never more than a reopen sent.
   setHidden(viewer, hidden) {
     if (viewer.closed || viewer.hidden === hidden) return;
-    viewer.hidden = hidden; viewer.hiddenBeats = 0;
+    viewer.hidden = hidden;
     if (hidden) return;
     const held = viewer.held, position = this.relay.position(viewer.characterId);
     viewer.held = null;
     if (held) {
-      const events = position && position.epoch === held.epoch ? this.relay.replay(viewer.characterId, held.epoch, held.seq) : null;
+      const events = this.relay.replay(viewer.characterId, held.epoch, held.seq); // null: another epoch or out of the ring
       const frames = events?.map((event) => this.deltaFrame(event, viewer));
       if (!frames || frames.reduce((n, frame) => n + Buffer.byteLength(frame), 0) > viewer.fullBytes) {
         this.requireFull(viewer, 'resume');
@@ -327,7 +327,7 @@ export class StateSseBroker {
   }
   // A hidden viewer that holds a baseline skips this frame (setHidden catches it up); the first held delta marks where.
   holds(viewer, event) {
-    if (!viewer.hidden || viewer.wantFull || viewer.gone || !viewer.fullId || !['delta', 'combat', 'sight'].includes(event.type)) return false;
+    if (!viewer.hidden || viewer.wantFull || viewer.gone || !['delta', 'combat', 'sight'].includes(event.type)) return false;
     if (event.type === 'delta' && !viewer.held) viewer.held = { epoch: event.epoch, seq: event.seq - 1 };
     return true;
   }

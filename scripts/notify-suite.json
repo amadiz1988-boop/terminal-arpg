@@ -756,6 +756,8 @@
     "scripts/test-g211-odin-tw-chatter.mjs",
     "scripts/test-g211-opening-preload-logo-only.mjs",
     "scripts/test-g211-p4-quest-web-close.mjs",
+    "scripts/test-g211-pk-w3-hidden-stream.mjs",
+    "scripts/test-g211-pk-w3-service-hidden.mjs",
     "scripts/test-g211-position-single-source-mutations.mjs",
     "scripts/test-g211-qa-g1w-mutations.mjs",
     "scripts/test-g211-qa-g1w.mjs",
