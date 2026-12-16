@@ -251,7 +251,7 @@ jobs:
     # 切點把 vitest 2/2（353 秒）算進 lane a、vitest 1/2（186 秒）算進 lane b。
     # 11/12 白天負載下 lane b 的 notify 2/2 從約 45 分拉長到 70 分，run 43172748557 與 #624 在 80 分被砍，
     # 兩次都還在出結果，不是卡死。上限是防卡死用的，改成 110（約 2 倍深夜實測 47 分），不當效能閘門。
-    timeout-minutes: 110
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
