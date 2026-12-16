@@ -29,6 +29,7 @@ export const MUTANTS = [
   ['row version unchecked', CONTRACT, [['(versioned && (!decimalId(row.version) || typeof row.state !== \'string\')) ||', '']]],
   ['pruned list unbounded', CONTRACT, [['pruned.ids.length > 16 ||', '']]],
   ['zeny/gen unchecked', CONTRACT, [['if ((values.zeny !== undefined && !integer(values.zeny)) || (values.gen !== undefined && !integer(values.gen))) return null;', '']]],
+  ['confirmed revision not adopted', CLIENT, [['if (values && state === \'CONFIRMED\' && command.resultingRevision > raw.revision) raw.revision = command.resultingRevision;', '']]],
   ['live not folded', CLIENT, [["if (values?.zeny !== undefined && state === 'CONFIRMED') foldLive();", '']]],
   ['cancel folds the wallet', CLIENT, [["if (values?.zeny !== undefined && state === 'CONFIRMED') foldLive();", "if (state === 'CONFIRMED') foldLive();"]]],
   ['identity across a changed slot', CLIENT, [['itemIdentity: same ? old.itemIdentity : null,', 'itemIdentity: old?.itemIdentity,']]],
