@@ -97,6 +97,16 @@ test('pins vs origin/main: no new key, no larger n, no later until, no reclassif
   assert.deepEqual(compareAllowlists([poll], [poll]), []);
   assert.deepEqual(compareAllowlists([poll], []), [], 'removing is always allowed');
   assert.match(compareAllowlists([], [poll])[0], /^pin-added::/);
+  const once = { key: 'srv-timer::a.mjs::setTimeout(() => {', cls: '③', reason: '單次逾時' };
+  assert.deepEqual(compareAllowlists([], [once]), [], 'a bounded one-shot timer may be registered with its reason');
+  assert.deepEqual(compareAllowlists([once], [{ ...once, n: 2 }]), []);
+  assert.match(compareAllowlists([], [{ ...once, reason: '' }])[0], /^pin-added::/);
+  assert.match(compareAllowlists([], [{ ...once, keep: true }])[0], /^pin-added::/);
+  assert.match(compareAllowlists([], [{ ...once, cls: '②' }])[0], /^pin-added::/);
+  const ahead = { key: 'native-timer::src/map/a.cpp::cb', cls: '③', reason: '單次', ahead: '#1' };
+  assert.deepEqual(checkClassified([], [ahead]), [], 'a Native timer newer than the Web pin is not stale');
+  assert.match(checkClassified([], [{ ...ahead, ahead: undefined }])[0], /^allow-stale::/);
+  assert.match(checkClassified([], [{ ...ahead, cls: '①', pkg: 'P', until: '2027-01-15' }], '2026-12-16')[0], /^allow-invalid::/);
   assert.match(compareAllowlists([poll], [{ ...poll, n: 2 }])[0], /^pin-widened::/);
   assert.match(compareAllowlists([poll], [{ ...poll, until: '2027-01-15T1' }])[0], /^pin-postponed::/);
   assert.match(compareAllowlists([poll], [{ ...poll, until: undefined }])[0], /^pin-postponed::/);

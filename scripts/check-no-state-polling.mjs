@@ -357,19 +357,22 @@ export function scanNative(repo, ref = 'HEAD') {
 }
 
 // Allowlists for (5)/(6). Object form so each entry carries its class; ①② must name a package and end by POLL_DEADLINE.
-// The seed lists live in no-polling-allowlist.mjs (generated once from AUDIT.md, then edited by hand: entries may only be removed).
+// The seed lists live in no-polling-allowlist.mjs (generated once from AUDIT.md, then edited by hand: ①② entries may only be removed; a ③～⑥ entry may be added with a reason).
 export function checkClassified(found, allowlist, today = new Date().toISOString().slice(0, 10)) {
   const problems = [], counts = new Map();
   for (const entry of allowlist) {
     if (!/^[①②③④⑤⑥]$/.test(entry.cls ?? '') || !entry.reason) problems.push(`allow-invalid::${entry.key}::needs cls ①～⑥ and reason`);
     // keep: a user ruling that keeps a ① for good (only the 10/16 safety net); it can never be added later (pin-added).
     if (/[①②]/.test(entry.cls ?? '') && !entry.keep && (!entry.pkg || !entry.until || entry.until > POLL_DEADLINE)) problems.push(`allow-invalid::${entry.key}::①② need pkg and until <= ${POLL_DEADLINE}`);
+    if (entry.ahead && (!/^[③④⑤⑥]$/.test(entry.cls ?? '') || !entry.key.startsWith('native-'))) problems.push(`allow-invalid::${entry.key}::ahead is only for a ③～⑥ Native entry`);
     if (entry.until && entry.until < today) problems.push(`allow-expired::${entry.key}::until ${entry.until} (${entry.pkg ?? 'no pkg'})`);
     counts.set(entry.key, (counts.get(entry.key) ?? 0) + (entry.n ?? 1));
   }
   const left = new Map(counts);
   for (const key of found) { const n = left.get(key) ?? 0; if (n > 0) left.set(key, n - 1); else problems.push(`new-poll::${key}`); }
-  for (const [key, n] of left) if (n > 0) problems.push(`allow-stale::${key}::${n} allowed but not found (fixed? delete the entry)`);
+  // ahead: a ③～⑥ Native timer whose Native PR is newer than this repo's pin (manifest nativeSha); drop the mark with the pin bump.
+  const ahead = new Set(allowlist.filter((e) => e.ahead).map((e) => e.key));
+  for (const [key, n] of left) if (n > 0 && !ahead.has(key)) problems.push(`allow-stale::${key}::${n} allowed but not found (fixed? delete the entry)`);
   return problems;
 }
 // Pin against origin/main: a key may not be added, n may not grow, until may not move later (the 7 deferred gaps never move again).
@@ -377,12 +380,13 @@ export function compareAllowlists(base, head) {
   const byKey = new Map(base.map((e) => [e.key, e])), problems = [];
   for (const e of head) {
     const b = byKey.get(e.key);
-    if (!b) problems.push(`pin-added::${e.key}`);
-    else if ((e.n ?? 1) > (b.n ?? 1)) problems.push(`pin-widened::${e.key}::n ${b.n ?? 1} -> ${e.n}`);
+    const legit = /^[③④⑤⑥]$/.test(e.cls ?? '') && !!e.reason; // a one-shot timeout, animation, vendor or ops timer: reviewed by its reason
+    if (!b) { if (!legit || e.keep) problems.push(`pin-added::${e.key}`); }
+    else if ((e.n ?? 1) > (b.n ?? 1) && !(legit && e.cls === b.cls)) problems.push(`pin-widened::${e.key}::n ${b.n ?? 1} -> ${e.n}`);
     // A ①② whose timer stays after the fix (e.g. the notify tick keeps its outbound flush) may drop to ③④⑥ only with fixedBy = its pkg.
     else if (/[①②]/.test(b.cls ?? '') && !b.keep && !/[①②]/.test(e.cls ?? '')) { if (e.fixedBy !== b.pkg) problems.push(`pin-reclassified::${e.key}::${b.cls} -> ${e.cls} needs fixedBy "${b.pkg}"`); }
     else if ((e.until ?? '') > (b.until ?? '') || (b.until && !e.until)) problems.push(`pin-postponed::${e.key}::${b.until} -> ${e.until ?? 'none'}`);
-    if (e.keep && !b.keep) problems.push(`pin-keep-added::${e.key}`);
+    if (e.keep && !b?.keep) problems.push(`pin-keep-added::${e.key}`);
   }
   return problems;
 }
