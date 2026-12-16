@@ -27,14 +27,16 @@ export const LIMITS = Object.freeze({ untriagedMax: 0, allowMax: 0, flowsWithout
 // What this guard does not see yet. Every run prints each as a WARN; one past `until` fails (KNOWN_GAP_EXPIRED). Each has an
 // owner. The unit test compares this list with origin/main's: an `until` may only move earlier, a gap may only leave by
 // moving to FIXED_GAPS with the test that proves it (docs/g211/flow-registry.md lists the same ids).
-export const KNOWN_GAPS = Object.freeze([
-  { id: 'GAP-1', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'a global object handed away as a plain value and read by a computed name elsewhere (Object.getOwnPropertyDescriptor(window, k)) or code fetched as text: the runtime layer sees it when that code runs；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
-  { id: 'GAP-2', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'server-timer sql/needsViewer columns (sql>0 without a viewer -> FAIL) are not checked statically; the runtime layer checks server-timer SQL in node tests (SERVER_TIMER_SQL); G8L-211 follow-up；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
-  { id: 'GAP-3', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'internal-guard knows a loopback helper by its name (*loopback*Request / *local*Request); a route outside an if (switch/case, a lookup table) is read by its first 6 lines；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
-  { id: 'GAP-4', owner: 'G8L-211 P-GUARD', until: '2027-01-31', text: 'a function other than a whole-state loader or network wrapper handed to a user DOM event (click, input...) is not a flow row (user actions are allowed reads; the runtime layer counts what they cause)；12/15 中控裁：併 J-D 收尾（DECISIONS 12/15）' },
-]);
+export const KNOWN_GAPS = Object.freeze([]);
 // A gap that is closed: it leaves KNOWN_GAPS only through here, naming the unit test that now fails its sample.
-export const FIXED_GAPS = Object.freeze([]);
+// PK-G 12/16 (G8L-211 poll-audit): GAP-2 -> check-no-state-polling (5) server section; GAP-4 -> TT A4 on every legacy row;
+// GAP-1 and GAP-3 -> proven covered at run time (probe: any name or text; every internal route run with a tunnelled request).
+export const FIXED_GAPS = Object.freeze([
+  { id: 'GAP-1', test: 'GAP-1: a global read through a descriptor by a computed name, a global handed away as a value, and code fetched as text are all caught when they run' },
+  { id: 'GAP-2', test: 'violation 1: a new server-side reread timer in a module the server loads (state-sse* was the only server scope before)' },
+  { id: 'GAP-3', test: 'GAP-3: every /api/internal route the server loads, run with a tunnelled loopback request, answers 404 and touches nothing else' },
+  { id: 'GAP-4', test: 'legacy A4: a failure outside the allow table is red with its own text, a listed one passes, a fixed or expired entry is red' },
+]);
 // Owned here, not by the registry (a registry `exclude` fails). A file that production code imports is scanned anyway.
 // G8L-211 push-sweep V7: build output of a tree that is already registered. odin-rbl-bundle/ is scripts/gen-odin-rbl-bundle.mjs's minified copy of
 // vendor/rbl (the same roBrowser code, ~1900 rows of fragments that change on every regeneration); app.js imports it, so DEFAULT_EXCLUDE cannot
@@ -451,7 +453,7 @@ export function toRegistryEntries(entries, flowFor = () => 'UNTRIAGED') {
     .sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || a.file.localeCompare(b.file) || a.key.localeCompare(b.key))
     .map(({ n, ...e }) => ({ ...e, ...(n > 1 ? { n } : {}), flow: flowFor(e) }));
 }
-export function checkRegistry(scan, registry, { today = new Date().toISOString().slice(0, 10), limits = LIMITS, tight = false } = {}) {
+export function checkRegistry(scan, registry, { today = new Date().toISOString().slice(0, 10), limits = LIMITS, tight = false, knownGaps = KNOWN_GAPS } = {}) {
   const problems = [];
   if (registry.exclude !== undefined) problems.push({ code: 'EXCLUDE_IN_REGISTRY', detail: 'exclude is owned by DEFAULT_EXCLUDE in scripts/check-flow-registry.mjs; remove it from the registry' });
   const flowIds = new Set(['UI', 'UNTRIAGED', ...(registry.flows ?? []).map((f) => f.id)]);
@@ -517,7 +519,7 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
     if (n > limits.flowsWithoutEntriesMax) problems.push({ code: 'FLOWS_WITHOUT_ENTRIES_OVER_BASELINE', detail: `${n} flows have no code row, ceiling ${limits.flowsWithoutEntriesMax}; register their code rows` });
     if (tight && n < limits.flowsWithoutEntriesMax) problems.push({ code: 'FLOWS_WITHOUT_ENTRIES_CEILING_SLACK', detail: `${n} flows have no code row < ceiling ${limits.flowsWithoutEntriesMax}; lower LIMITS.flowsWithoutEntriesMax to ${n}` });
   }
-  for (const gap of KNOWN_GAPS) {
+  for (const gap of knownGaps) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(gap.until ?? '') || !String(gap.owner ?? '').trim()) problems.push({ code: 'KNOWN_GAP_INVALID', key: gap.id, detail: 'every known gap needs until (YYYY-MM-DD) and an owner' });
     else if (today > gap.until) problems.push({ code: 'KNOWN_GAP_EXPIRED', key: gap.id, detail: `${gap.text} (until ${gap.until}, owner ${gap.owner})` });
   }
@@ -572,7 +574,7 @@ export function comparePins(base, now, { testTitles = [] } = {}) {
 }
 export const formatProblem = (p) => [p.code, p.kind && `kind=${p.kind}`, p.file && `file=${p.file}`, p.key && `key=${p.key}`, p.detail].filter(Boolean).join(' ');
 
-export function run({ root, args = [], env = process.env, today, limits = LIMITS }) {
+export function run({ root, args = [], env = process.env, today, limits = LIMITS, knownGaps = KNOWN_GAPS }) {
   const lines = [];
   const registryFile = join(root, REGISTRY_PATH);
   const registry = existsSync(registryFile) ? JSON.parse(readFileSync(registryFile, 'utf8')) : null;
@@ -581,14 +583,14 @@ export function run({ root, args = [], env = process.env, today, limits = LIMITS
   try { scan = scanRepo(root, { registry, nativeRepo: env.NATIVE_REPO, nativeRef: env.NATIVE_REF || 'origin/main' }); }
   catch (error) { if (error.code !== 'RULES_MISSING') throw error; return { code: 1, out: args.includes('--json') ? JSON.stringify({ result: 'FAIL', firstBrokenLayer: 'RULES_MISSING', unexpected: [error.message] }) : `FLOW_REGISTRY: ${error.message}` }; }
   if (args.includes('--print-inventory')) return { code: 0, out: scan.entries.map((e) => `${e.kind}\t${e.file}\t${e.key}`).join('\n') };
-  const result = checkRegistry(scan, registry, { today, limits, tight: true });
+  const result = checkRegistry(scan, registry, { today, limits, tight: true, knownGaps });
   const messages = result.problems.map(formatProblem);
   // These flows still need their code rows (follow-up registration, see docs/g211/flow-registry.md); the count is capped.
   const flowsWithoutEntries = result.flowsWithoutEntries ?? [];
   if (args.includes('--json'))
-    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30), flowsWithoutEntries, knownGaps: KNOWN_GAPS.map((g) => g.id), knownGapDates: Object.fromEntries(KNOWN_GAPS.map((g) => [g.id, g.until])) }) };
+    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30), flowsWithoutEntries, knownGaps: knownGaps.map((g) => g.id), knownGapDates: Object.fromEntries(knownGaps.map((g) => [g.id, g.until])) }) };
   if (scan.nativeSkipped) lines.push('WARN native frames not checked: NATIVE_REPO is not set (CI has no Native checkout)');
-  for (const gap of KNOWN_GAPS) lines.push(`WARN known gap ${gap.id}: ${gap.text} (until ${gap.until}, owner ${gap.owner})`);
+  for (const gap of knownGaps) lines.push(`WARN known gap ${gap.id}: ${gap.text} (until ${gap.until}, owner ${gap.owner})`);
   if (flowsWithoutEntries.length) lines.push(`WARN ${flowsWithoutEntries.length} flows have no code rows yet: ${flowsWithoutEntries.join(', ')}`);
   if (!result.ok) {
     lines.push('FLOW_REGISTRY: the code and docs/g211/flow-registry.json disagree. Register the flow (kind/file/key + flow id F###, P-xxx or UI) or remove the stale row; see docs/g211/flow-registry.md.');
