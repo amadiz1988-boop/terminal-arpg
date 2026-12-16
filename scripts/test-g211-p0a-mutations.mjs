@@ -13,13 +13,12 @@ const SSE = 'ops/ro-stack/state-sse.mjs', DELTA = 'ops/ro-stack/dashboard/state-
 const LIMIT = 'scripts/test-g211-viewer-limit.mjs', CONVERGE = 'scripts/test-g211-reconnect-converge.mjs', STORM = 'scripts/test-g211-full-storm.mjs', FACTS = 'scripts/test-g211-itemfacts-storm.mjs';
 const MUTANTS = [
   ['m1 over the cap: no close', SSE, `      this.close(viewer);\n      return false;\n    }\n    let accepted;`, `      return false;\n    }\n    let accepted;`, [LIMIT]],
-  ['m2 drain re-sends a full again', SSE, `        viewer.stalledAt = null;\n`, `        viewer.stalledAt = null;\n        if (!viewer.closed && this.live.mirror(viewer.characterId)) this.hotFull(viewer, this.live.mirror(viewer.characterId), 'drain');\n`, [LIMIT, STORM]],
+  ['m2 drain re-sends a full again', SSE, `viewer.onDrain = () => { viewer.stalledAt = null; };`, `viewer.onDrain = () => { viewer.stalledAt = null; if (!viewer.closed && this.live.mirror(viewer.characterId)) this.hotFull(viewer, this.live.mirror(viewer.characterId), 'drain'); };`, [LIMIT, STORM]],
   ['m3 cap boundary > becomes >=', SSE, `if (pending + bytes > this.maximumViewerBufferBytes)`, `if (pending + bytes >= this.maximumViewerBufferBytes)`, [LIMIT]],
   ['m4 frames dropped while waiting for drain', SSE, `    let accepted;\n    try { accepted = response.write(frame); }`, `    if (viewer.stalledAt !== null) return false;\n    let accepted;\n    try { accepted = response.write(frame); }`, [LIMIT, 'scripts/test-state-sse-command-replay.mjs']],
   ['m5 cap 16 KiB', SSE, `maximumViewerBufferBytes = 512 * 1024,`, `maximumViewerBufferBytes = 16 * 1024,`, [STORM]],
   ['m6 cap halved', SSE, `maximumViewerBufferBytes = 512 * 1024,`, `maximumViewerBufferBytes = 256 * 1024,`, [LIMIT]],
   ['m7 reconnect forwards the full twice', SSE, `        this.hotFull(viewer, event, viewer.wantFull ?? event.reason);`, `        this.hotFull(viewer, event, viewer.wantFull ?? event.reason); this.hotFull(viewer, event, 'again');`, [LIMIT]],
-  ['m8 drain does not flush a dirty viewer', SSE, `        if (viewer.dirty) void this.flush([viewer]);\n`, ``, [LIMIT]],
   ['m9 reset() forgets the backoff again', DELTA, `      reset() { clearTimer(timer); timer = null; paused = false; retryAt = 0;`, `      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0;`, [CONVERGE]],
   ['m10 no drop limit', DELTA, `++drops > maxDrops`, `++drops > Infinity`, [CONVERGE]],
   ['m11 stable judgement reversed', DELTA, `attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt);`, `attempt = now() - upAt < stableMs ? 0 : Math.max(1, attempt);`, [CONVERGE]],
@@ -28,7 +27,7 @@ const MUTANTS = [
   // G8L-211: 429 now carries Retry-After alongside 503 (app.js stream.onerror, the capacity flag). The mutant drops the 429,
   // so a capacity refusal reconnects at once instead of waiting out its Retry-After.
   ['m13 only 503 carries Retry-After', APP, `connectionDropped(error?.retryAfterMs ?? 0, error?.status === 429 || error?.status === 503);`, `connectionDropped(error?.status === 503 ? error.retryAfterMs : 0, error?.status === 503);`, ['scripts/test-g211-stream-waiting.mjs']],
-  ['m14 drain does not clear the wait', SSE, `        viewer.stalledAt = null;\n`, ``, ['scripts/test-state-sse-takeover.mjs']],
+  ['m14 drain does not clear the wait', SSE, `viewer.onDrain = () => { viewer.stalledAt = null; };`, `viewer.onDrain = () => {};`, ['scripts/test-state-sse-takeover.mjs']],
   ['m15 no keepalive', SSE, `response.socket?.setKeepAlive?.(true, 15_000); `, ``, ['scripts/test-state-sse.mjs']],
   ['m16 service page reconnects after giving up', PUSH, `onTimeout: () => {close(); retry.reset(); onTimeout();}`, `onTimeout: () => {close(); onTimeout();}`, [CONVERGE], 'no reconnect at the recovery deadline'],
   ['m17 hidden drops counted', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && !locked && ++drops > maxDrops)`, [CONVERGE]],
@@ -37,7 +36,6 @@ const MUTANTS = [
   ['m21 failed tries counted as drops', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && isVisible() && ++drops > maxDrops)`, [CONVERGE, 'scripts/test-g211-snapback-r13b.mjs']],
   ['m22 coming back from the background keeps the backoff', DELTA, `      hidden() { attempt = 0; if`, `      hidden() { if`, ['scripts/test-g211-snapback-r14.mjs']],
   ['m24 close keeps the socket of a reader waiting for drain', SSE, `    if (viewer.stalledAt !== null) viewer.response.destroy?.();`, ``, [LIMIT]],
-  ['m25 wake read skips a waiting viewer without owing it', SSE, `{ if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true; continue; }`, `continue;`, [LIMIT]],
   ['m20 stall rule not closing', SSE, `now - viewer.stalledAt >= this.congestedCloseMs`, `now - viewer.stalledAt >= Infinity`, ['scripts/test-state-sse-takeover.mjs', 'scripts/test-g211-sub-storm.mjs']],
   // Merge with #256 (itemfacts): the sent-set follows the write, never a frame the cap cut off.
   ['m26 itemfacts never registered as sent', SSE, `    this.facts.commit(viewer);

@@ -191,7 +191,8 @@ test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async
     const size = r.writes.length; for (let i = 0; i < 100; i++) await h.broker.tick();
     assert.equal(r.writes.length, size, 'no read / patch while waiting for drain'); assert.notEqual(v.stalledAt, null);
     r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.stalledAt, null);
-    assert.equal(r.writes.length, size, 'the drain writes nothing'); assert.equal(h.loads(), 0, 'no API read on drain');
+    // Heartbeats (heartbeatMs 5) may land during settle(); the drain itself must write no event.
+    assert.equal(r.writes.slice(size).filter(w => String(w).includes('event:') && !String(w).includes('event: heartbeat')).length, 0, 'the drain writes nothing'); assert.equal(h.loads(), 0, 'no API read on drain');
     r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.notEqual(v.stalledAt, null, 'heartbeat also tracks false');
     now += 30001; h.broker.sweepStale(); assert.equal(h.broker.viewers.size, 0); assert.equal(h.transport.subs.size, 0);
   } finally { h.close(); }
