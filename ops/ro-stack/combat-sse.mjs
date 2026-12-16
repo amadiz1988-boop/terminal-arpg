@@ -38,10 +38,9 @@ function normalizedConfig(value = {}) {
 }
 
 export class CombatSseRollout {
-  constructor({ configPath, clock = Date.now, cacheMs = 1_000 } = {}) {
+  // G8L-211 PK-W5: read once; read({ force: true }) is the explicit reload (POST /api/internal/config-reload). No TTL reread.
+  constructor({ configPath } = {}) {
     this.configPath = configPath;
-    this.clock = clock;
-    this.cacheMs = cacheMs;
     this.cached = null;
   }
 
@@ -56,9 +55,7 @@ export class CombatSseRollout {
   }
 
   async read({ force = false } = {}) {
-    const now = this.clock();
-    if (!force && this.cached && now - this.cached.at < this.cacheMs)
-      return this.cached.value;
+    if (!force && this.cached) return this.cached.value;
     let value = this.environmentDefault();
     if (this.configPath) {
       try {
@@ -68,7 +65,7 @@ export class CombatSseRollout {
         if (error.code !== 'ENOENT') throw error;
       }
     }
-    this.cached = { at: now, value };
+    this.cached = { value };
     return value;
   }
 

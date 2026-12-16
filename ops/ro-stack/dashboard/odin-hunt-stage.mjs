@@ -30,7 +30,7 @@ import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect, eye
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
-import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO, SPEED } from './odin-drone.mjs';
+import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO } from './odin-drone.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
@@ -324,7 +324,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
     // 體感（drone-gyro）：turn 加進雲台目標（同拖曳），gyro(靈敏度) 給一支手機的換算器（純計算在 odin-drone.mjs，頁面不另外 import）。
-    pad: () => (drone.on() ? { stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => droneEnd(true), turn: (dy, dp) => drone.turn(dy, dp), speed: v => drone.speed(v), gyro: createGyro, GYRO, SPEED } : null),
+    pad: () => (drone.on() ? { stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => droneEnd(true), turn: (dy, dp) => drone.turn(dy, dp), level: () => drone.level(), gyro: createGyro, GYRO } : null),
     // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
     look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
     zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },

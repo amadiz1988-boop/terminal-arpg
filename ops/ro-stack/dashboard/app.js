@@ -6641,6 +6641,7 @@ const supplyStageLabels = Object.freeze({
 // keeps the existing neutral label instead of inventing supply activity.
 const supplyPhaseLabels = Object.freeze({
   SUPPLY: '補給中',
+  SUPPLY_REST: '補給中', // G8L-287: resting in the World Tree without Zeny for potions
   RETURN_TO_FARM: '返回練功地圖',
   // M1_INVENTORY_MAINTENANCE_V1 authoritative Native phases.
   INVENTORY_MAINTENANCE: '背包整理中（存倉／販售）',
@@ -6653,6 +6654,7 @@ const supplyPhaseLabels = Object.freeze({
 // a running task (activeTask) pauses AFK and is shown as standby.
 const afkStatusSupplyPhases = Object.freeze([
   'SUPPLY',
+  'SUPPLY_REST',
   'INVENTORY_MAINTENANCE',
   'RETURN_TO_FARM',
 ]);
@@ -7393,7 +7395,6 @@ async function ensureWorldMapTravelPresentation() {
       $('#worldMapConfirm').classList.add('hidden');
       closeWorldMap();
       showWorldMapArrival(name || mapId);
-      void refresh({ full: false });
     },
     onFailure: (error) => {
       showWorldMapTravelFilm(false);
@@ -8654,17 +8655,6 @@ function persistentLifeEventText(event) {
   return `${identity ? `${identity}｜` : ''}${occurredAt}｜${label}${map}${type}${source}${persistentLifeFactsText(event.facts)}`;
 }
 
-function renderPersistentLifeLoading() {
-  const container = $('#persistentLifeWindow');
-  if (!container) return;
-  container.hidden = false;
-  $('#persistentLifeStatus').textContent = '讀取中';
-  $('#persistentLifeSummary').textContent = '正在讀取離線足跡……';
-  $('#persistentLifeHighlights').replaceChildren();
-  $('#persistentLifeTimeline').replaceChildren();
-  $('#persistentLifeTimeline').hidden = true;
-}
-
 function renderPersistentLife() {
   const container = $('#persistentLifeWindow');
   if (!container) return;
@@ -8709,23 +8699,6 @@ function renderPersistentLife() {
     ? '收起足跡'
     : '查看完整足跡';
   container.hidden = false;
-}
-
-async function refreshPersistentLife(charId) {
-  const id = Number(charId);
-  if (!Number.isSafeInteger(id) || id <= 0) return;
-  persistentLifeState.charId = id;
-  renderPersistentLifeLoading();
-  try {
-    persistentLifeState.data = await api(
-      `/api/ro/agents/${id}/persistent-life/latest`,
-    );
-    renderPersistentLife();
-  } catch (error) {
-    persistentLifeState.data = null;
-    renderPersistentLife();
-    console.error('PERSISTENT_LIFE_LOAD_FAILED', error);
-  }
 }
 
 async function dismissPersistentLife() {
@@ -9794,8 +9767,6 @@ document.addEventListener('visibilitychange', async () => {
   await reportWebPresence(currentWebInterest(), document.hidden);
   restartCombatDelivery();
   restartStatePolling();
-  if (!document.hidden && !connectionLock?.isLocked())
-    await refresh({ full: false, latencyTrace: resumeTrace });
   if (resumeTrace)
     void completeLatencyInteraction(resumeTrace, {
       visibleTarget: 'fresh-state',

@@ -211,3 +211,15 @@ test('runtime config mutations are caught: without user-action the actions scena
     assert.equal(game.ok, false, 'entry-read removed');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// GAP-1 (PK-G 12/16): the static layer cannot follow a global handed away as a plain value and read by a computed name elsewhere, or
+// code that arrives as text. The runtime layer does not need to: whatever name or text the code used, the read it makes is counted.
+test('GAP-1: a global read through a descriptor by a computed name, a global handed away as a value, and code fetched as text are all caught when they run', async () => {
+  const writings = [
+    "const k = ['set', 'Interval'].join(''), f = 'fe' + 'tch'; const run = Object.getOwnPropertyDescriptor(globalThis, k).value; run(() => Object.getOwnPropertyDescriptor(globalThis, f).value('/api/x'), 3000);",
+    "const box = { w: globalThis }; const pick = (o, n) => o.w[n]; pick(box, 'setInterval')(() => pick(box, 'fetch')('/api/x'), 3000);",
+    "const text = ['setInterval(() => fetch(', \"'/api/x'\", '), 3000)'].join(''); (0, eval)(text);",
+    "Promise.resolve(\"setInterval(() => fetch('/api/x'), 3000)\").then((code) => new Function(code)());",
+  ];
+  for (const code of writings) assert.ok(codes(await idleRun(code)).includes('IDLE_REPEAT_READ'), `not caught: ${code}`);
+});

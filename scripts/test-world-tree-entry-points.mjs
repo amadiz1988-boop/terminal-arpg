@@ -90,8 +90,10 @@ const gacha = read(dash, 'gacha-shell.mjs');
 assert.equal(dashboardModuleUrl(gacha.match(/from '([^']*world-tree-return\.mjs[^']*)'/)[1], html, '/gacha-shell.mjs'),
   dashboardModuleScriptUrl(html, 'world-tree-return.mjs'), 'GACHA_RETURN_MODULE_VERSION_MISMATCH');
 assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.html'\); return; \}/.test(gacha));
-assert.ok(/worldTreeReturn\.run\(currentCharId\(\)\)[\s\S]*entry = await readEntry\(\);\s*if \(entry\?\.onHub\)/.test(gacha),
-  'GACHA_OPENS_ONLY_AFTER_SERVER_ONHUB');
+// G8L-211 PK-W1: the pushed arrival is the answer; the entry is read once, before the travel, never again after it.
+assert.ok(/worldTreeReturn\.run\(currentCharId\(\)\);\s*if \(\['ARRIVED', 'ALREADY_ON_HUB'\]\.includes\(travel\.status\)\) \{ location\.assign\('\/poc\/gacha-v1\/live\.html'\); return; \}/.test(gacha),
+  'GACHA_OPENS_ON_THE_PUSHED_ARRIVAL');
+assert.equal((gacha.match(/await readEntry\(\)/g) ?? []).length, 1, 'GACHA_NO_READ_AFTER_ARRIVAL');
 const hunt = html.slice(html.indexOf('<section id="hunt"'), html.indexOf('<section class="window combat-window"'));
 assert.match(hunt, /<button id="openMapInfo" type="button" class="hunt-action" data-tab="mapInfo">地圖情報<\/button>/);
 assert.ok(!/回世界樹/.test(hunt), 'the hunt toolbar no longer carries 回世界樹');

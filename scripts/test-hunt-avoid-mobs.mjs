@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { defaultCanonicalConfig, validateCanonicalConfig, validateHuntSafety, resolveHuntSafety, HUNT_SAFETY_DEFAULTS, clone } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
 import { applyViewToConfig, viewFromConfig, defaultHuntView } from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
-import { avoidMobsEditPayload, huntSafetyPayload, resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
+import { avoidMobsEditPayload, huntListEditRules, huntSafetyPayload, resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 
 const range = (n, from = 1000) => Array.from({ length: n }, (_, i) => from + i);
@@ -89,7 +89,7 @@ function avoidServer({ ownership, flag = true, queue = async (_a, _c, body) => (
   assert.ok(start > 0 && end > start, '找不到 queueActiveFarmAvoidUpdate');
   const calls = [];
   const run = runInNewContext(dashboardSource.slice(start, end) + '\nqueueActiveFarmAvoidUpdate', {
-    huntSafetyCommandEnabled: () => flag, isDeepStrictEqual, avoidMobsEditPayload, randomUUID: () => '22222222-2222-4222-8222-222222222222',
+    huntSafetyCommandEnabled: () => flag, isDeepStrictEqual, avoidMobsEditPayload, huntListEditRules, randomUUID: () => '22222222-2222-4222-8222-222222222222',
     getOwnershipStatus: async () => ownership,
     queueOwnershipCommand: async (...args) => { calls.push(args); return queue(...args); },
   });

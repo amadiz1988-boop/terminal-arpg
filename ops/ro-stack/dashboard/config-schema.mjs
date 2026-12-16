@@ -27,10 +27,13 @@ export const HUNT_SAFETY_DEFAULTS = Object.freeze({ butterflyBelowPercent: 20, m
 export const AVOID_MOB_LIMIT = 64;
 export const validAvoidMobIds = (ids) => Array.isArray(ids) && ids.length <= AVOID_MOB_LIMIT && new Set(ids).size === ids.length &&
   ids.every((id) => Number.isInteger(id) && id >= 1 && id <= 2147483647);
+// G8L-287 priority list: huntSafety.priorityMobIds, same shape and limit as avoid; order is rank (OpenKore priority.txt,
+// first = highest). A mob is either avoided or preferred, never both (CONTRACT.md).
+export const validPriorityMobIds = (ids, avoid = []) => validAvoidMobIds(ids) && !ids.some((id) => avoid.includes(id));
 export function validateHuntSafety(value) {
   const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const keys = ['butterflyBelowPercent', 'mobbedEscapeCount', 'mvpAvoid', 'deathGuard', 'buffItems', 'avoidMobIds'];
+  const keys = ['butterflyBelowPercent', 'mobbedEscapeCount', 'mvpAvoid', 'deathGuard', 'buffItems', 'avoidMobIds', 'priorityMobIds'];
   if (Object.keys(value).some((key) => !keys.includes(key))) return false;
   if (!(value.butterflyBelowPercent === 0 || isInt(value.butterflyBelowPercent, 5, 50))) return false;
   if (!(value.mobbedEscapeCount === 0 || isInt(value.mobbedEscapeCount, 2, 8))) return false;
@@ -39,6 +42,7 @@ export function validateHuntSafety(value) {
   if (guard !== null && !(guard && typeof guard === 'object' && isInt(guard.count, 2, 5) && [5, 10, 30].includes(guard.windowMinutes) &&
     Object.keys(guard).length === 2)) return false;
   if (Object.hasOwn(value, 'avoidMobIds') && !validAvoidMobIds(value.avoidMobIds)) return false;
+  if (Object.hasOwn(value, 'priorityMobIds') && !validPriorityMobIds(value.priorityMobIds, value.avoidMobIds)) return false;
   const items = value.buffItems;
   return Array.isArray(items) && items.length <= 3 && new Set(items).size === items.length &&
     items.every((id) => HUNT_SAFETY_BUFF_ITEMS.includes(id));

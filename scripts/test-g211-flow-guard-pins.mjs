@@ -10,6 +10,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { mainBaselineSha } from './lib/main-baseline.mjs';
 import { FIXED_GAPS, KNOWN_GAPS, LIMITS, comparePins, gapsFromSource, limitsFromSource } from './check-flow-registry.mjs';
+import { compareAllowlists } from './check-no-state-polling.mjs';
+import * as pollAllow from './no-polling-allowlist.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GUARD = 'scripts/check-flow-registry.mjs';
@@ -55,7 +57,9 @@ const AT_INTRODUCTION = Object.freeze({
   },
   },
 });
-const testTitles = () => [...['scripts/test-check-flow-registry.mjs', 'scripts/test-g211-flow-bypass-corpus.mjs', 'scripts/test-g211-runtime-probe.mjs'].map(read).join('\n').matchAll(/\btest\(\s*(['"`])((?:(?!\1).)+)\1/g)].map((m) => m[2]);
+// PK-G 12/16: the GAP-1～4 proofs live in the runtime probe, the internal-loopback run, the poll guard's server section and TT A4.
+const testTitles = () => [...['scripts/test-check-flow-registry.mjs', 'scripts/test-g211-flow-bypass-corpus.mjs', 'scripts/test-g211-runtime-probe.mjs',
+  'scripts/test-g211-internal-loopback.mjs', 'scripts/test-check-no-state-polling-ext.mjs', 'scripts/test-g211-tt-commands.mjs'].map(read).join('\n').matchAll(/\btest\(\s*(['"`])((?:(?!\1).)+)\1/g)].map((m) => m[2]);
 const current = () => ({ gaps: gapsFromSource(read(GUARD)), limits: limitsFromSource(read(GUARD)), registry: JSON.parse(read(REGISTRY)) });
 
 test('the committed guard and registry only tighten against origin/main (or the shipped snapshot while main has none)', () => {
@@ -89,6 +93,8 @@ test('docs/g211/flow-registry.md and KNOWN_GAPS list the same gap ids, both ways
 
 test('every way of loosening a pin is caught', () => {
   const now = current(); const titles = testTitles();
+  // PK-G 12/16: the real KNOWN_GAPS is empty; the gap cases run on a sample known gap (the base has it too)
+  if (!now.gaps.known.length) now.gaps.known.push({ id: 'GAP-9', until: '2027-01-15', owner: 'G8L-211 sample', test: null });
   const clone = () => JSON.parse(JSON.stringify(now));
   const cases = [
     ['until later', (n) => { n.gaps.known[0].until = '2099-12-31'; }, 'PIN_GAP_UNTIL_LATER'],
@@ -120,4 +126,15 @@ test('every way of loosening a pin is caught', () => {
   assert.ok(comparePins(AT_INTRODUCTION, stillTight, { testTitles: titles }).some((p) => p.startsWith('PIN_RESIDUAL_WIDENED')), 'a wider match is still caught');
   const tighter = clone(); tighter.gaps.known[0].until = '2026-11-01'; tighter.registry.runtime.exceptions.pop(); tighter.limits.untriagedMax -= 1;
   assert.deepEqual(comparePins(now, tighter, { testTitles: titles }), [], 'tightening is always allowed');
+});
+
+// PK-G 12/16: the poll allowlists (server, Native, TT A4 legacy) only shrink against main: no new key, no larger n, no later until,
+// a ①② leaves its class only with fixedBy = its package, no new keep. Until main has the file, this PR's copy is the base.
+test('the poll allowlists (scripts/no-polling-allowlist.mjs) only tighten against origin/main', async () => {
+  const mainText = onMain('scripts/no-polling-allowlist.mjs');
+  const base = mainText ? await import(`data:text/javascript,${encodeURIComponent(mainText)}`) : pollAllow;
+  for (const list of ['SERVER_POLL_ALLOWLIST', 'NATIVE_POLL_ALLOWLIST', 'A4_LEGACY_ALLOWLIST']) {
+    assert.ok(Array.isArray(pollAllow[list]), list);
+    assert.deepEqual(compareAllowlists(base[list] ?? [], pollAllow[list]), [], list);
+  }
 });

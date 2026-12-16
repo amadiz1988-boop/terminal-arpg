@@ -21,22 +21,28 @@ export const DRONE = Object.freeze({
   sub: 0.5, dtMax: 0.1, // 子步每步 ≤ 0.5 格；dt 上限 0.1 秒
   // r3（12/09 22:45 中控：常數照 g211-drone-cine GUIDE §3、§9.1 電影檔，空拍沉浸預設）：r1 是 tau 0.25／拖曳 0.125、拖一個畫面寬 180°、可仰到水平上 10°，
   // GUIDE §0：「拖一個畫面寬就轉 180°、平移反應只有 0.25 秒，飛起來像玩具」；直式水平視角只有 26.6°，同樣轉速看起來快 2.8 倍。
-  tau: 0.7, brakeTau: 1, dragTau: 0.35, lookTau: 0.6, // 平移時間常數 0.7 s、放桿滑停 1.0 s（DJI Cine 滑停）；轉向：拖曳中 0.35 s、放開 0.6 s（DJI Yaw Smoothness）
-  pitchMin: 185, pitchMax: 269, yawPerWidth: 135, // Legacy 俯仰 180 平視、>180 俯看；電影檔俯 5～89°；拖曳一個畫面寬＝偏航 135°（R3 12/15 使用者「太慢」：原 90° ×1.5；GUIDE §9.1）
+  // drone-easy（12/16 使用者「難度很高…要專心駕駛…不能好好看風景」）：改成 DJI Normal 檔的手感——推桿 0.4 s 到速、放桿 0.08 s 煞停懸停（鏡頭連同追隨約 0.48 s 內剩 5%，規則「drone-easy 放手就停」）；
+  // 視線（拖曳、體感）不再限速、不再 0.35～0.6 s 追隨，只留 aimTau 0.04 s 的一階平滑（去逐幀鋸齒，50% 反應約 30 ms；Google Earth／Apple 地圖行動版拖曳即跟手）。
+  tau: 0.4, brakeTau: 0.08, aimTau: 0.04,
+  pitchMin: 150, pitchMax: 269, yawPerWidth: 135, // Legacy 俯仰 180 平視、<180 仰看、>180 俯看；drone-easy：可仰 30°（看天空，原 185＝最多平視下 5°）～俯 89°；拖曳一個畫面寬＝偏航 135°
   expo: 0.35, flowK: 0.18, flowMin: 3, flowMax: 24, // 搖桿曲線 x·0.65＋x³·0.35（DJI EXP）；平移速度＝0.18 × 斜距，夾 3～24 格/s（R3：原 0.12／2～16 ×1.5）
   dolly: 0.04, // 雙指每 px 沿視線推多少格（再乘離地高度的倍率）
   aimDist: 10, // 寫給 Legacy 的注視點在眼睛前方幾格（只決定 zoom，畫面相同）
   noticeMs: 1500, touch: 0.5, // 貼邊字卡 1.5 秒；離邊界 0.5 格內算貼上（減速帶最後一段每秒只走 0.05 倍，不等它真的碰到）
   // ---- r2 雲台（12/09 使用者：「不要晃動機身…正常空拍機都有穩定鏡頭的裝置」）：鏡頭姿態和機身分開，水平線鎖平（Legacy 鏡頭沒有 roll 這個量，
-  // Camera.js:530-532 只轉 X、Y），俯仰／偏航只跟玩家輸入，用「限速限加速度的臨界阻尼追隨」follow()；鏡頭位置也用同一種追隨跟機身（碰撞、沿牆滑、
+  // Camera.js:530-532 只轉 X、Y），俯仰／偏航只跟玩家輸入（drone-easy 起是 aimTau 一階平滑，不再限速）；鏡頭位置也用同一種追隨跟機身（碰撞、沿牆滑、
   // 邊界只影響機身），所以機身被牆擋住的急停、沿牆滑的逐格修正，在畫面上都是緩停。上限出處見 REPORT「穩定度門檻」：
-  yawRate: 30, pitchRate: 18, turnAccel: 60, pitchAccel: 36, floorLead: 4, // r3 電影檔（GUIDE §3／§9.1）原 偏航 20°/s／40°/s²、俯仰 12°/s／24°/s²；R3 12/15 使用者「太慢」×1.5＝30／60、18／36；
-  // 俯仰目標比不露白下限多留 4°，彈簧先跟上、硬夾很少用到（硬夾那一幀角速度會跳）
-  camTime: 1, camRamp: 0.45, // 鏡頭位置追機身：平滑時間 1 s（穩態落後 0.5 s 的路程）；加速度 ≤ 當下速度上限 ÷ 0.45 s（從靜止到全速 ≥ 0.45 s；
-  //   落後量必須 ≥ 煞車距離，鏡頭才不會在機身撞牆急停時衝過去：落後 v/ω ≥ v²/a ⇔ a ≥ v·ω＝2v，取 v÷0.45＝2.2v）
+  floorLead: 4, // 俯仰目標比不露白下限多留 4°（drone-easy 拿掉 r3 的偏航 30°/s、俯仰 18°/s 與角加速度上限：那是「轉不動」的主因，見 REPORT 改前表）
+  camTime: 0.2, camRamp: 0.09, // 鏡頭位置追機身：平滑時間 0.2 s（drone-easy：原 1 s，放手後鏡頭還要滑 1 秒多）；加速度 ≤ 速度上限 ÷ 0.09 s
+  //   （落後量必須 ≥ 煞車距離，機身急停時鏡頭才不衝過去：落後 v/ω ≥ v²/a ⇔ a ≥ v·ω＝10v，取 v÷0.09＝11.1v）
   autoTurn: 8, // 貼邊自動轉回城內：每秒 ≤ 8°（GUIDE §9.1「轉回角速度 ≤ 8°/s」；r2 是 20）
   liftTime: 6, liftBase: 10, // 上升（r2 中控 ①）：速度＝c·(離地＋10)，c 照 6 秒算；加上 r3 平移時間常數 0.7 s 與鏡頭追機身的落後，實測「離地 2 → 上限 90%」約 8 秒（指數爬升：越高越快）
   blankInset: 0.5, // 畫面不露地圖外（r2 中控 ②）：視線要落在地圖內縮 0.5 格裡（地面網格畫到 −0.5…W−0.5，Legacy Ground 每格中心是整數）
+  // drone-easy 高度自動照顧（DJI APAS「遇障礙爬升越過」）：沿搖桿要去的方向看 0.25～2 秒後的位置，地面＋建物需要多高就提前爬；沒擋了以 descend 秒的時間常數
+  // 降回玩家的離地高度（按過升降就以按完的高度為準）；只在推桿時降，放手原地懸停。
+  ahead: Object.freeze([0.25, 0.5, 1, 1.5, 2]), descend: 2,
+  haze: 15, // 看天空時地平線那圈霧色最寬幾度（seen；12／15／25 的取捨與截圖見 REPORT「天空」節）
+  home: 200, // 回正：平視下 20°（偏航不動）
 });
 export const EMPTY = -32768; // 柱子上沒有模型
 const DEG = Math.PI / 180;
@@ -190,7 +196,8 @@ export function farClip(m, near, far) { const nf = 1 / (near - far); m[10] = (fa
 export const speedH = agl => clamp(8 + 0.08 * agl, 8, 80);
 export const speedV = agl => clamp(6 + 0.05 * agl, 6, 60);
 // r3 電影檔（GUIDE §9.1）：水平速度跟斜距走，畫面流速固定約 0.12 rad/s，不論高低；斜距＝離地 ÷ sin(俯角)，俯角 < 5° 當 5°。speedH 留給巡航檔（本包沒有切檔 UI）。
-export const speedCine = (agl, pitch) => clamp(DRONE.flowK * Math.max(1, agl) / Math.sin(Math.max(5, pitch - 180) * DEG), DRONE.flowMin, DRONE.flowMax);
+// drone-easy：俯角最少算 home 的 20°（原 5°）——視線立刻跟手後，抬頭看天空不會讓速度瞬間衝到上限（低空 24 格/秒），速度目標也不隨拖曳跳。
+export const speedCine = (agl, pitch) => clamp(DRONE.flowK * Math.max(1, agl) / Math.sin(Math.max(DRONE.home - 180, pitch - 180) * DEG), DRONE.flowMin, DRONE.flowMax);
 // 搖桿曲線（DJI EXP 0.35）：小幅推桿更細，推到底仍是 1。
 export const expo = v => v * (1 - DRONE.expo) + v * v * v * DRONE.expo;
 // 緩衝帶內往外的速度倍率（Cinemachine Confiner3D :106-110）：(d/b)³ + 0.05，帶外 1；取 min(1, …) 讓帶緣連續（偏離理由見 REPORT）。
@@ -258,21 +265,12 @@ export function step(pose, input, dt, world) {
 }
 
 // ---- r2 雲台與畫面（12/09 使用者：「鏡頭為什麼這麼不穩」「畫面大半是天空／地圖外空白」）
-// 限速限加速度的臨界阻尼追隨（一維）：想要的速度＝誤差×ω（ω＝2÷平滑時間，臨界阻尼的指數收尾），大誤差時平滑過渡到煞車曲線 √(a·|誤差|)，再不超過 vMax
-// （用一半加速度規畫煞車，收尾需要的減速剛好 ≤ a，不會過衝）；速度每幀變化 ≤ a·dt。業界：Unity SmoothDamp（maxSpeed）、camera-controls smoothDamp
-// （CameraControls.ts:2650-2721）只限速不限加速度，這裡多限加速度（角速度逐幀變化有上限＝r2 驗收的 jerk）。回傳 [新值, 新速度]。
-export function follow(cur, target, vel, time, vMax, aMax, dt) { // dt 0：速度變化 0、位移 0，原地（不用另外判）
-  // r3：想要的速度用一條平滑曲線 k·|e| ÷ √(1＋k²·|e|÷a)（小誤差＝k·e、大誤差→√(a·|e|)，兩者都不超過＝不過衝）。r2 取 min(k·e, √(a·e))，
-  // 兩段在 v＝a÷k（拖曳時約 7°/s）交接有折角，速度斜率跳一階＝角加速度逐幀跳（樣片實測 jerk p99 2132°/s³ > GUIDE §3 的 600）。
-  const e = target - cur, k = 2 / Math.max(1e-3, time), m = Math.abs(e), want = Math.sign(e) * Math.min(vMax, (k * m) / Math.sqrt(1 + (k * k * m) / aMax));
-  const v = vel + clamp(want - vel, -aMax * dt, aMax * dt), out = cur + v * dt;
-  if (e === 0 ? v === 0 : (out - target) * e >= 0) return [target, 0]; // 到了（或這一步會越過）：停在目標，不過衝
-  return [out, v];
-}
-// 三維版（鏡頭位置追機身）：同上，誤差、速度用向量長度（直線還是直線，不會一軸先到）。p、v、t 都是 [x, y, h]。
+// drone-easy：一維 follow（限速限加速度的雲台追隨）拿掉了——視線改成 aimTau 一階平滑（createDrone frame）；鏡頭位置追機身仍用下面的 follow3。
+// 限速限加速度的臨界阻尼追隨（三維，鏡頭位置追機身）：想要的速度＝誤差×ω（ω＝2÷平滑時間）、大誤差平滑過渡到煞車曲線 √(a·|誤差|)，再不超過 vMax；
+// 速度每幀變化 ≤ a·dt；誤差、速度用向量長度（直線還是直線）。業界：Unity SmoothDamp、camera-controls smoothDamp（CameraControls.ts:2650-2721）。p、v、t 都是 [x, y, h]。
 export function follow3(p, t, v, time, vMax, aMax, dt) {
   const e = [t[0] - p[0], t[1] - p[1], t[2] - p[2]], n = Math.hypot(...e);
-  const w = 2 / Math.max(1e-3, time), lim = Math.min(vMax, (w * n) / Math.sqrt(1 + (w * w * n) / aMax)), want = e.map(c => (n > 0 ? (c / n) * lim : 0)); // 同 follow 的平滑曲線
+  const w = 2 / Math.max(1e-3, time), lim = Math.min(vMax, (w * n) / Math.sqrt(1 + (w * w * n) / aMax)), want = e.map(c => (n > 0 ? (c / n) * lim : 0)); // k·|e| ÷ √(1＋k²·|e|÷a)：小誤差＝k·e、大誤差→√(a·|e|)，不過衝
   const d = want.map((c, i) => c - v[i]), dn = Math.hypot(...d), k = dn > aMax * dt ? (aMax * dt) / dn : 1, nv = v.map((c, i) => c + d[i] * k), out = p.map((c, i) => c + nv[i] * dt);
   if (n > 0 && (out[0] - t[0]) * e[0] + (out[1] - t[1]) * e[1] + (out[2] - t[2]) * e[2] >= 0) return [[...t], [0, 0, 0]];
   return [out, nv];
@@ -289,19 +287,27 @@ function lands(eye, d, z0, rect) {
   const t = (z0 - eye[2]) / d[2], x = eye[0] + d[0] * t, y = eye[1] + d[1] * t;
   return x >= rect.x0 && x <= rect.x1 && y >= rect.y0 && y <= rect.y1;
 }
-// 畫面空白佔比（r2 中控 ② 的斷言）：把畫面切 cols×rows 格，每格中心的視線打不到地圖內的地面（天空、地圖外）就算空白。z0 取全圖最低地面（保守：
-// 平面越低、視線落點越遠）。建物擋住的天空也算空白（保守）。
+// drone-easy 看天空（使用者 12/16）：比水平下 haze 度還高的視線不算空白——那裡是沉浸模式的天空穹頂（odin-sky.mjs：水平以上畫天空、以下畫地圖的霧色，
+// 跟 Legacy 的霧同色），這一圈霧色就是遠方的地平線；只要同一方位水平下 haze 度那條視線還落在地圖內，霧帶就不超過 haze 度。更低的視線照舊要落在地圖內。
+export function seen(eye, d, z0, rect) {
+  const n = Math.hypot(d[0], d[1], d[2]), lo = -Math.sin(DRONE.haze * DEG), flat = Math.hypot(d[0], d[1]);
+  if (d[2] / n <= lo || !(flat > 0)) return lands(eye, d, z0, rect);
+  const c = Math.cos(DRONE.haze * DEG) / flat;
+  return lands(eye, [d[0] * c, d[1] * c, lo], z0, rect);
+}
+// 畫面空白佔比（r2 中控 ② 的斷言）：把畫面切 cols×rows 格，每格中心的視線不 seen 就算空白（地圖外的地面、比霧帶更寬的霧）。z0 取全圖最低地面（保守：
+// 平面越低、視線落點越遠）。
 export function blankFrac(eye, yaw, pitch, aspect, rect, z0, cols = 24, rows = 42, fov = DRONE.fov) {
   let n = 0;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (!lands(eye, ray(yaw, pitch, ((i + 0.5) / cols) * 2 - 1, 1 - ((j + 0.5) / rows) * 2, aspect, fov), z0, rect)) n++;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (!seen(eye, ray(yaw, pitch, ((i + 0.5) / cols) * 2 - 1, 1 - ((j + 0.5) / rows) * 2, aspect, fov), z0, rect)) n++;
   return n / (cols * rows);
 }
 // 俯仰下限：從 eye 朝 yaw 看，畫面四角的視線都落在 rect 裡的最小俯仰（Legacy 寫法，180 平視）。地圖 rect 是凸的、平面上畫面是凸四邊形，
 // 四角在裡面＝整個畫面在裡面（空白 0）。往下壓越多四角越收（正下方時腳印最小），二分搜尋；正下方都不行回 pitchMax（飛行框內縮保證不會發生）。
 export function pitchFloor(eye, yaw, aspect, rect, z0, fov = DRONE.fov) {
-  const ok = pitch => [[-1, 1], [1, 1], [-1, -1], [1, -1]].every(([sx, sy]) => lands(eye, ray(yaw, pitch, sx, sy, aspect, fov), z0, rect));
+  const ok = pitch => [[-1, 1], [1, 1], [-1, -1], [1, -1]].every(([sx, sy]) => seen(eye, ray(yaw, pitch, sx, sy, aspect, fov), z0, rect));
   if (!ok(DRONE.pitchMax)) return DRONE.pitchMax;
-  let lo = 180, hi = DRONE.pitchMax;
+  let lo = DRONE.pitchMin, hi = DRONE.pitchMax;
   for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
   return hi;
 }
@@ -311,18 +317,16 @@ export const footK = (aspect, fov = DRONE.fov) => 1.03 * Math.hypot(...halfTan(f
 export const liftK = topAgl => Math.max(0.05, Math.log((Math.max(DRONE.clear, topAgl) + DRONE.liftBase) / (DRONE.clear + DRONE.liftBase)) / DRONE.liftTime);
 const wrap180 = a => ((((a + 180) % 360) + 360) % 360) - 180;
 
-// ---- 體感（G8L-211 drone-gyro；使用者 12/10「歪手機轉鏡頭」）：只產生「這一下要加多少偏航／俯仰」，加進同一個雲台目標（turn），之後照舊走 follow（限速限加速度、roll 0）。
+// ---- 體感（G8L-211 drone-gyro；使用者 12/10「歪手機轉鏡頭」）：只產生「這一下要加多少偏航／俯仰」，加進同一個雲台目標（turn），之後跟拖曳一樣只過 aimTau 一階平滑（drone-easy 起不限速；roll 0）。
 // 原廠對照：Legacy 沒有體感；它的轉鏡頭是輸入改 Camera.angleFinal（目標）、update 再追過去（Camera.js:361、:384），這裡同型：體感只改 yawT／pitchT。
 // 演算法照 GyroWiki（Jibb Smart）：角速度（devicemotion rotationRate，不用 alpha 絕對角＝避開 iOS 指南針）；Player Space（blog:player-space-gyro-and-alternatives-explained：
-// worldYaw＝ω 的 yaw、roll 兩軸與「上」的內積，yaw＝sign(worldYaw)·min(|worldYaw|·1.41, |(ω.y, ω.z)|)，pitch＝ω.x）；tightening（blog:good-gyro-controls-part-1：
-// 小於門檻的輸入按 |v|÷門檻 壓低，沒有延遲）；靈敏度＝自然倍率（1＝手機轉 1°、鏡頭轉 1°）。
-// 偏離（量過才改，REPORT 網格表）：|v| 用最近 0.25 秒的平均角速度（GyroWiki tiered smoothing「看近況決定」的精神），壓的仍是這一筆原始值（不延遲）；只看瞬間 |v| 時
-// 10 Hz 生理顫抖＋雜訊會讓 |v| 一直越過門檻、把慢晃整段帶過去（合成手抖 7.45 px）。門檻 8°/s（JoyShockMapper 範例 5°/s 是手把；這裡直式水平視角 26.6°、每度 17.8 px，
-// 5°/s 最差 2.0 px），刻意的 10°/s 慢轉 1 秒仍過 86%；瞬間 ≥ 2 倍門檻直接用瞬間值（tiered smoothing「高於上門檻直通」），快轉開頭不被壓。
+// worldYaw＝ω 的 yaw、roll 兩軸與「上」的內積，yaw＝sign(worldYaw)·min(|worldYaw|·1.41, |(ω.y, ω.z)|)，pitch＝ω.x）；靈敏度＝自然倍率（1＝手機轉 1°、鏡頭轉 1°）。
+// drone-easy（12/16 使用者「手機往前傾、往後仰，鏡頭沒有跟著變化很多」）：拿掉 tightening（慢轉被壓掉一截）與 ×1.5 倍率，改成 1:1；去手抖改用
+// One Euro filter（Casiez、Roussel、Vogel，CHI 2012；VR／AR 追蹤去抖的通用做法）濾累積角度：慢的時候截止頻率低（抖動濾掉）、快的時候截止頻率隨速度升高
+// （跟手），停下後收斂到真值（不留偏差＝1:1）。之後不再經雲台限速，只過畫面的 aimTau 平滑。
 // 座標：W3C DeviceOrientation 裝置座標 x 右、y 上、z 出螢幕；rotationRate.beta／gamma／alpha 是繞 x／y／z（°/s）。「上」由 deviceorientation 的 beta、gamma 算
 // （跨平台一致，不用 accelerationIncludingGravity：iOS 與 Android 正負號相反）。螢幕座標＝裝置座標繞 z 轉 screen.orientation.angle（three.js DeviceOrientationControls 的 screenTransform 同理）。
-export const GYRO = Object.freeze({ relax: 1.41, tight: 8, smooth: 0.25, gap: 0.25, sens: 1.5, key: 'ghost-island.odin-drone-gyro.v1' }); // sens＝1× 檔的體感倍率（R3：原 1 ×1.5）；實際＝sens × 速度檔
-export const SPEED = Object.freeze({ steps: [1, 1.5, 2], key: 'ghost-island.odin-drone-speed.v1' }); // R3 12/15：飛行＋轉視角＋體感共用的速度檔（1× 即新預設）
+export const GYRO = Object.freeze({ relax: 1.41, gap: 0.25, sens: 1, minCut: 1, beta: 0.2, dCut: 1 }); // One Euro：靜止截止 1 Hz、速度係數 0.2、導數截止 1 Hz（work/tune-gyro.mjs 網格：落後 ≤ 58 ms、手抖 0.36 px、1 秒後誤差 0）
 const toScreen = ([x, y, z], angle) => { const a = (Number(angle) || 0) * DEG, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c, z]; };
 // beta、gamma（°）→ 裝置座標裡的「上」（Z-X'-Y'' 歐拉角的 Rᵀ·ẑ；alpha 只轉水平，不影響「上」）
 export const upOf = (beta, gamma) => { const b = beta * DEG, g = gamma * DEG; return [-Math.sin(g) * Math.cos(b), Math.sin(b), Math.cos(g) * Math.cos(b)]; };
@@ -332,22 +336,32 @@ export function gyroRates(rate, up, angle) {
   const n = Math.hypot(u[0], u[1], u[2]) || 1, world = (w[1] * u[1] + w[2] * u[2]) / n; // GyroWiki：「dot product but just yaw and roll」
   return [Math.sign(world) * Math.min(Math.abs(world) * GYRO.relax, Math.hypot(w[1], w[2])), w[0]];
 }
-// m：拿來比門檻的大小（預設這一筆自己的；createGyro 給最近 0.125 秒平均的）
-export function tighten(yaw, pitch, m = Math.hypot(yaw, pitch), thr = GYRO.tight) { return m < thr ? [(yaw * m) / thr, (pitch * m) / thr] : [yaw, pitch]; }
+// One Euro filter 一個軸（Casiez 2012 原式）：x 新值、dt 秒；回傳濾過的值。
+const lowK = (fc, dt) => 1 / (1 + 1 / (2 * Math.PI * fc * dt));
+function oneEuro() {
+  let x0 = null, dx = 0;
+  return (x, dt) => {
+    if (x0 === null || !(dt > 0)) { x0 ??= x; return x0; }
+    dx += ((x - x0) / dt - dx) * lowK(GYRO.dCut, dt);
+    x0 += (x - x0) * lowK(GYRO.minCut + GYRO.beta * Math.abs(dx), dt);
+    return x0;
+  };
+}
 // 一支手機的體感狀態：orient(beta, gamma) 記「上」；motion(rate, t 毫秒, angle) 回傳這一下要加的 [Δ偏航, Δ俯仰]（°，Legacy 寫法：俯仰變大＝往下看）。
 export function createGyro(sens = GYRO.sens) {
-  let up = null, last = null, avg = [0, 0];
+  let up = null, last = null, raw = [0, 0], out = [0, 0];
+  const fy = oneEuro(), fp = oneEuro();
   return {
-    sens: v => { if (v > 0) sens = v; return sens; },
     orient(beta, gamma) { if (Number.isFinite(beta) && Number.isFinite(gamma)) up = upOf(beta, gamma); },
     motion(rate, t, angle) {
       // 第一筆只記時間；沒資料（rotationRate null 或三軸都 null：沒有陀螺儀，Chromium 加監聽時也會先送一筆）不記時間；間隔 > 0.25 s（切走再回來、感測器停過）當重新開始，不補算
       if (![rate?.alpha, rate?.beta, rate?.gamma].some(Number.isFinite)) { last = null; return [0, 0]; } // Chromium 的空資料是三軸都 null 的物件
       const gap = last === null ? Infinity : (t - last) / 1000, dt = gap > GYRO.gap ? 0 : Math.max(0, gap); last = t;
-      const raw = gyroRates(rate, up, angle), k = 1 - Math.exp(-dt / GYRO.smooth);
-      avg = [avg[0] + (raw[0] - avg[0]) * k, avg[1] + (raw[1] - avg[1]) * k];
-      const now = Math.hypot(raw[0], raw[1]), [y, p] = tighten(raw[0], raw[1], now >= 2 * GYRO.tight ? now : Math.hypot(avg[0], avg[1])); // 刻意快轉（≥ 2 倍門檻）當下就全量，不等平均追上
-      return [y * sens * dt, -p * sens * dt];
+      const w = gyroRates(rate, up, angle);
+      raw = [raw[0] + w[0] * sens * dt, raw[1] - w[1] * sens * dt];
+      const next = [fy(raw[0], dt), fp(raw[1], dt)], d = [next[0] - out[0], next[1] - out[1]];
+      out = next;
+      return d;
     },
   };
 }
@@ -357,7 +371,7 @@ export function createGyro(sens = GYRO.sens) {
 // frame(tick) 回傳 { view: { eye, aim, fov }, far, notice }；notice：這一幀第一次貼上邊界（每次貼上只一次，離開緩衝帶才重新計次）。
 export const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength: 0, dir: 'far', range: 0.16 }); // 全清楚（FOCUS-RULES 第 42 列：空拍／鳥瞰＝全清楚）
 export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
-  let spd = 1, on = false, pose = null, last = 0, mx = 0, my = 0, lift = 0, dollyPx = 0, drag = null, yawT = 0, pitchT = 0, yawV = 0, pitchV = 0, armed = true, notices = 0;
+  let on = false, pose = null, last = 0, mx = 0, my = 0, lift = 0, dollyPx = 0, drag = null, yawT = 0, pitchT = 0, hold = 0, armed = true, notices = 0; // hold：玩家要的離地高度
   let cam = null, camV = [0, 0, 0], view = null; // r2：鏡頭（雲台）位置與速度；pose 是機身（碰撞解算的那一個），yaw／pitch 是雲台的
   const stats = { frames: 0, edges: 0, floorHits: 0, autoTurn: 0 };
   function worldNow() {
@@ -374,13 +388,26 @@ export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
     return { ...w, hTop: top, rect, g0, k, boxAt, ceilAt, liftK: liftK(top - (w.gMax ?? 0)), hBand: DRONE.topBand * Math.max(1, top - (w.gMax ?? 0)) };
   }
   const look = (eye, yaw, pitch) => { const f = forward(yaw, pitch); return { eye, aim: eye.map((v, i) => v + f[i] * DRONE.aimDist), fov: DRONE.fov }; };
+  // drone-easy 高度自動照顧（DRONE.ahead 註解）：回傳給 step 的 { mx, my, lift }。按著升降＝玩家自己管，放開那一刻的離地高度記成 hold；
+  // 推桿時沿要去的方向看 0.25～2 秒後，算「要及時越過」的爬升速度，爬不及就把搖桿等比放慢（不撞停）；前面沒擋就以 descend 秒降回 hold。放手不動高度（懸停）。
+  function care(w, body, agl) {
+    hold ??= agl;
+    if (lift) { hold = agl; return { mx, my, lift }; }
+    if (!mx && !my) return { mx, my, lift: 0 };
+    const sh = speedCine(agl, pose.pitch), sv = w.liftK > 0 ? w.liftK * (agl + DRONE.liftBase) : speedV(agl);
+    const yr = pose.yaw * DEG, fx = -Math.sin(yr), fy = Math.cos(yr), ex = expo(mx), ey = expo(my), dx = (fy * ex - fx * ey) * sh, dy = (-fx * ex - fy * ey) * sh;
+    let up = (w.ground(pose.x, pose.y) + hold - pose.h) / DRONE.descend;
+    for (const s of DRONE.ahead) up = Math.max(up, (Math.min(body.hTop, floorAt(w, pose.x + dx * s, pose.y + dy * s, -Infinity) + 1) - pose.h) / s);
+    const slow = up > sv ? sv / up : 1;
+    return { mx: mx * slow, my: my * slow, lift: clamp(up / sv, -1, 1) };
+  }
   return {
     on: () => on,
     // 進場：眼睛、偏航、俯仰從 Legacy 當下的鏡頭來（無縫接上）。
     start(eye, yaw, pitch, tick = 0) {
       on = true; last = tick; mx = my = lift = dollyPx = 0; drag = null; armed = true;
       const p = clamp(Number(pitch) || 220, DRONE.pitchMin, DRONE.pitchMax), y = Number(yaw) || 0;
-      pose = { x: eye[0], y: eye[1], h: eye[2], yaw: y, pitch: p, vx: 0, vy: 0, vh: 0 }; yawT = y; pitchT = p; yawV = pitchV = 0;
+      pose = { x: eye[0], y: eye[1], h: eye[2], yaw: y, pitch: p, vx: 0, vy: 0, vh: 0 }; yawT = y; pitchT = p; hold = null;
       cam = [eye[0], eye[1], eye[2]]; camV = [0, 0, 0]; view = null;
     },
     stop() { on = false; pose = null; cam = null; view = null; drag = null; mx = my = lift = dollyPx = 0; },
@@ -389,11 +416,9 @@ export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
     // 單指拖曳：(x, y) 螢幕座標、width 畫面寬；null 放開。往右拖＝偏航減（同 Legacy Camera.js:384 的正負），往下拖＝抬頭。偏航不夾（360° 自由轉）。
     look(x, y, width = 1) {
       if (x === null) { drag = null; return; }
-      if (drag) { yawT -= ((x - drag.x) / Math.max(1, width)) * DRONE.yawPerWidth * spd; pitchT = clamp(pitchT - ((y - drag.y) / Math.max(1, width)) * DRONE.yawPerWidth * spd, DRONE.pitchMin, DRONE.pitchMax); }
+      if (drag) { yawT -= ((x - drag.x) / Math.max(1, width)) * DRONE.yawPerWidth; pitchT = clamp(pitchT - ((y - drag.y) / Math.max(1, width)) * DRONE.yawPerWidth, DRONE.pitchMin, DRONE.pitchMax); }
       drag = { x, y };
     },
-    // R3 速度檔（1／1.5／2）：飛行與轉視角共用的倍率，乘在新預設上；不影響搖桿放開歸零等輸入狀態。
-    speed(v) { if (Number(v) > 0) spd = Number(v); return spd; },
     dolly(px) { dollyPx += Number(px) || 0; },
     // 體感（createGyro 的輸出）：加進拖曳用的同一個雲台目標（疊加，不另開鏡頭路徑）。回傳實際加上的 [Δ偏航, Δ俯仰]（俯仰會被夾），關掉時減回去＝歸零。
     turn(dYaw, dPitch) {
@@ -401,24 +426,25 @@ export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
       const p = pitchT; yawT += Number(dYaw) || 0; pitchT = clamp(pitchT + (Number(dPitch) || 0), DRONE.pitchMin, DRONE.pitchMax);
       return [Number(dYaw) || 0, pitchT - p];
     },
+    level() { if (on) pitchT = DRONE.home; }, // 回正：俯仰回平視下 20°，偏航不動
     frame(tick) {
       if (!on || !pose) return null;
       const dt = last ? (tick - last) / 1000 : 0; last = tick;
       const w = worldNow();
       if (w) {
-        const t = clamp(dt, 0, DRONE.dtMax), time = drag ? DRONE.dragTau : DRONE.lookTau;
+        const t = clamp(dt, 0, DRONE.dtMax);
         // 1. 機身：搖桿跟雲台偏航；碰撞、沿牆滑、邊界只在這裡（r1 的 step 原封不動）。r2 ②：上限用這一點的局部上限、水平框用這個高度的框。
         const agl = Math.max(0, pose.h - w.ground(pose.x, pose.y)), dolly = dollyPx * DRONE.dolly * Math.max(1, agl / 10); dollyPx = 0;
         const ceil = w.boxAt ? Math.max(w.ceilAt(pose.x, pose.y), Math.min(w.hTop, pose.h)) : 0;
         // 帶寬：全圖上限的 10%，但不超過這一點可升高度的 30%（貼邊時上限很低，整段都在減速帶裡會升不上去）
         const body = w.boxAt ? { ...w, hTop: ceil, box: w.boxAt(pose.h), hBand: Math.min(w.hBand, Math.max(1, 0.3 * (ceil - (w.gMax ?? 0)))) } : w;
-        const out = step(pose, { mx, my, lift, dolly, speed: spd }, dt, body);
+        const out = step(pose, { ...care(w, body, agl), dolly }, dt, body);
         pose = out.pose;
         let notice = false;
         if (out.edge && armed) { armed = false; notice = true; notices++; } else if (!out.inBand) armed = true;
         stats.frames++; if (out.edge) stats.edges++;
         // 2. 鏡頭位置追機身（限速限加速度），再過一次同一套碰撞（鏡頭落後機身、走的是機身走過的路，只有切彎角時才會用到）。
-        const ag = Math.max(0, pose.h - w.ground(pose.x, pose.y)), vCap = spd * Math.max(speedCine(ag, pose.pitch), w.liftK > 0 ? w.liftK * (ag + DRONE.liftBase) : speedV(ag));
+        const ag = Math.max(0, pose.h - w.ground(pose.x, pose.y)), vCap = Math.max(speedCine(ag, pose.pitch), w.liftK > 0 ? w.liftK * (ag + DRONE.liftBase) : speedV(ag));
         const [want, nv] = follow3(cam, [pose.x, pose.y, pose.h], camV, DRONE.camTime, Infinity, vCap / DRONE.camRamp, t);
         const camWorld = { ...body, box: w.boxAt ? w.boxAt(Math.min(cam[2], want[2])) : w.box, hTop: Math.max(body.hTop, cam[2], want[2]) };
         const m = move({ x: cam[0], y: cam[1], h: cam[2] }, want[0] - cam[0], want[1] - cam[1], want[2] - cam[2], camWorld);
@@ -430,16 +456,16 @@ export function createDrone({ world = () => null, aspect = () => 1 } = {}) {
           const sOff = clamp((Math.abs(off) - 45) / 45, 0, 1), turn = DRONE.autoTurn * band * sOff * sOff * (3 - 2 * sOff) * t;
           if (turn > 0) { yawT -= Math.sign(off) * turn; stats.autoTurn++; } // 夾角 ≤ 45° 時 turn 是 0，不會轉過頭
         }
-        [pose.yaw, yawV] = follow(pose.yaw, yawT, yawV, time, DRONE.yawRate * spd, DRONE.turnAccel * spd, t);
+        const k = 1 - Math.exp(-t / DRONE.aimTau); // 視線：一階平滑跟上目標（drone-easy：不限速、不限加速度）
+        pose.yaw += (yawT - pose.yaw) * k;
         const floorP = w.rect ? pitchFloor(cam, pose.yaw, aspect(), w.rect, w.g0) : DRONE.pitchMin;
-        // 預判：轉向、爬升中下限會一直漲（轉向地圖角落時每秒可漲 60°），俯仰目標取「現在、0.25／0.5／1／2 秒後（r3 加 2 秒：上升加快後 1 秒追不上）（照當下角速度、鏡頭速度外推）、偏航目標」
-        // 幾個姿態裡最高的下限再加 4°，彈簧提前壓低；硬夾只在預判也追不上時用。
+        // 預判：爬升中下限會一直漲，俯仰目標取「現在、0.25／0.5／1／2 秒後（照鏡頭速度外推）、偏航目標」幾個姿態裡最高的下限再加 4°，提前壓低；硬夾只在預判也追不上時用。
         let ahead = floorP;
-        if (w.rect) for (const k of [0.25, 0.5, 1, 2]) ahead = Math.max(ahead, pitchFloor(cam.map((c, i) => c + camV[i] * k), pose.yaw + yawV * k, aspect(), w.rect, w.g0));
+        if (w.rect) for (const s of [0.25, 0.5, 1, 2]) ahead = Math.max(ahead, pitchFloor(cam.map((c, i) => c + camV[i] * s), yawT, aspect(), w.rect, w.g0));
         if (w.rect) ahead = Math.max(ahead, pitchFloor(cam, yawT, aspect(), w.rect, w.g0));
         const lead = w.rect ? DRONE.floorLead : 0; if (pitchT < ahead + lead) pitchT = Math.min(DRONE.pitchMax, ahead + lead); // 目標也夾（留 4°）：往上拖到底再往下拖立刻有反應（沒有死區）
-        [pose.pitch, pitchV] = follow(pose.pitch, pitchT, pitchV, time, DRONE.pitchRate * spd, DRONE.pitchAccel * spd, t);
-        if (pose.pitch < floorP) { pose.pitch = floorP; pitchV = Math.max(0, pitchV); stats.floorHits++; } // 追不上下限（剛飛近邊）那幾幀：硬夾（下限本身隨位置連續變）
+        pose.pitch += (pitchT - pose.pitch) * k;
+        if (pose.pitch < floorP) { pose.pitch = floorP; stats.floorHits++; } // 追不上下限（剛飛近邊）那幾幀：硬夾（下限本身隨位置連續變）
         view = look([...cam], pose.yaw, pose.pitch);
         return { view, far: farOf(w.hTop), notice };
       }

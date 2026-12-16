@@ -8,7 +8,7 @@
   const skillKeys = ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint'];
   const hasSkillFacts = body => ['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body?.[part] ?? {}, key)));
   const withoutSkillFacts = body => hasSkillFacts(body) ? skillFamily().withoutSkillFacts(body) : body;
-  const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
+  const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'SUPPLY_REST', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
   // I-22: pc_nextbaseexp / pc_nextjobexp return these sentinels exactly when pc_is_maxbaselv / pc_is_maxjoblv
   // (src/map/pc.cpp, src/config/const.hpp). The notify frame carries that pair as nxt. No nxt means unknown.
@@ -300,7 +300,7 @@
     const lastCid = () => (epoch === null ? null : cid);
     const noteCycles = (f) => {
       const supply = f.cycles?.supply;
-      if (f.phase === 'SUPPLY' || f.phase === 'INVENTORY_MAINTENANCE') sawSupplyPhase = true;
+      if (f.phase === 'SUPPLY' || f.phase === 'SUPPLY_REST' || f.phase === 'INVENTORY_MAINTENANCE') sawSupplyPhase = true;
       if (Number.isFinite(supply)) {
         if (supplyCycles !== null && supply > supplyCycles && !sawSupplyPhase) flashSupply?.();
         supplyCycles = supply;
