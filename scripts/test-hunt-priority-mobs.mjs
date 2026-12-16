@@ -120,7 +120,7 @@ test('掛機中即時套用的 payload：空清單時恰為現在的 {avoidMobId
 });
 
 // ---- 伺服器：存檔後立即生效（真函式從 dashboard.mjs 切出來跑，Native 只換成記錄用替身）----
-const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
 function server(ownership) {
   const start = dashboardSource.indexOf('async function queueActiveFarmAvoidUpdate(');
   const end = dashboardSource.indexOf('\n}\n', start) + 3;

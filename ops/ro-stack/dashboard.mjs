@@ -174,6 +174,10 @@ import {
   saveSupplyCycle,
 } from './player-settings.mjs';
 import {
+  configurePlayerConfig,
+  queueActiveFarmAvoidUpdate,
+} from './player-settings.mjs';
+import {
   configureAccountAdmission,
   serializedLoginOrRegister,
 } from './account-admission.mjs';
@@ -273,8 +277,8 @@ import {
   readPreparedCanonicalConfig,
   saveCanonicalConfig,
 } from './dashboard/config-storage.mjs';
-import { huntListEditRules, resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
-import { configWriteAdmission, huntSafetyCommandEnabled, m1ConfigExecutionCapabilities } from './dashboard/config-capabilities.mjs';
+import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
+import { configWriteAdmission, m1ConfigExecutionCapabilities } from './dashboard/config-capabilities.mjs';
 import {
   CharacterProjectionCache,
   SseViewerRegistry,
@@ -5147,27 +5151,7 @@ const queueServerAgentStatPoint = createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, queueOwnershipCommand, STATE_REVISION,
 });
 
-// G8L-211 avoid-mob list, "effective on save": while AUTO_FARM runs, the saved list goes to Native through the existing
-// start_farm with the minimal payload (Native REPORT §三: targetMap + huntSafety.avoidMobIds[, priorityMobIds]). Queue only, no wait: the
-// result (CONFIRMED / FARM_ALL_MONSTERS_AVOIDED / STALE_REVISION ...) arrives on the command push, so the page gets the commandId.
-// A standby character needs nothing: its next start_farm carries the list. The saved config stays valid whatever happens here.
-async function queueActiveFarmAvoidUpdate(account, config) {
-  if (!huntSafetyCommandEnabled()) return null;
-  try {
-    const charId = Number(account.characterId);
-    const ownership = await getOwnershipStatus(account, charId);
-    if (ownership.agentMode !== 'AUTO_FARM' || !ownership.targetMap) return null;
-    const rules = huntListEditRules(ownership.targetMap, config.combat?.huntSafety, ownership.targetRules?.huntSafety);
-    if (!rules) return null;
-    const commandId = randomUUID();
-    const command = await queueOwnershipCommand(account, charId,
-      { action: 'start_farm', targetMap: ownership.targetMap, expectedRevision: ownership.revision, commandId }, null,
-      { avoidEdit: true, rules });
-    return { commandId: command.commandId, charId, status: command.status };
-  } catch (error) {
-    return { commandId: null, error: error?.publicCode || error?.message || 'AVOID_APPLY_FAILED' };
-  }
-}
+configurePlayerConfig({ getOwnershipStatus, queueOwnershipCommand });
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
 // revalidates the job skill tree, prerequisites, available points and maximum

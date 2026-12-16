@@ -82,7 +82,7 @@ test('文案：FARM_ALL_MONSTERS_AVOIDED 有繁中句（玩家看不到英文代
 });
 
 // ---- 伺服器：掛機中存檔 → 排入最小 start_farm（真函式從 dashboard.mjs 切出來跑，Native 只換成記錄用替身）----
-const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
 function avoidServer({ ownership, flag = true, queue = async (_a, _c, body) => ({ commandId: body.commandId, status: 'QUEUED' }) }) {
   const start = dashboardSource.indexOf('async function queueActiveFarmAvoidUpdate(');
   const end = dashboardSource.indexOf('\n}\n', start) + 3;

@@ -6,6 +6,8 @@ import { nearestSupplyHubForMap, supplyHubs } from './grind-hub-routing.mjs';
 import { FARM_MAP_SOURCE } from './persistent-agent/web-canary.mjs';
 import { readFile } from './static-file-content-cache.mjs';
 import { instanceId } from './web-auth-session.mjs';
+import { huntSafetyCommandEnabled } from './dashboard/config-capabilities.mjs';
+import { huntListEditRules } from './dashboard/farm-execution-profile.mjs';
 
 // G8L-211 W2 M9a: the player's hunting target (grind-target.json) and supply cycle (supply-cycle.json), B15, moved verbatim
 // from dashboard.mjs together with the observation config cache both read through.
@@ -481,4 +483,35 @@ async function saveSupplyCycle(account, input) {
   });
   await queueCharacterCommand(account, 'supply_cycle_reload', '1');
   return settings;
+}
+
+// G8L-211 W2 M9b: applying the saved avoid list to a running farm (B15 settings) moved verbatim from dashboard.mjs. The rest of
+// the settings and preferences stay there: their source-slice tests end on savePlayerConfig, configureSavedNativeSupplyPolicy
+// and safeTarget, which do not move. dashboard.mjs calls configurePlayerConfig once at boot.
+let getOwnershipStatus, queueOwnershipCommand;
+export function configurePlayerConfig(deps) {
+  ({ getOwnershipStatus, queueOwnershipCommand } = deps);
+}
+export { queueActiveFarmAvoidUpdate };
+
+// G8L-211 avoid-mob list, "effective on save": while AUTO_FARM runs, the saved list goes to Native through the existing
+// start_farm with the minimal payload (Native REPORT §三: targetMap + huntSafety.avoidMobIds[, priorityMobIds]). Queue only, no wait: the
+// result (CONFIRMED / FARM_ALL_MONSTERS_AVOIDED / STALE_REVISION ...) arrives on the command push, so the page gets the commandId.
+// A standby character needs nothing: its next start_farm carries the list. The saved config stays valid whatever happens here.
+async function queueActiveFarmAvoidUpdate(account, config) {
+  if (!huntSafetyCommandEnabled()) return null;
+  try {
+    const charId = Number(account.characterId);
+    const ownership = await getOwnershipStatus(account, charId);
+    if (ownership.agentMode !== 'AUTO_FARM' || !ownership.targetMap) return null;
+    const rules = huntListEditRules(ownership.targetMap, config.combat?.huntSafety, ownership.targetRules?.huntSafety);
+    if (!rules) return null;
+    const commandId = randomUUID();
+    const command = await queueOwnershipCommand(account, charId,
+      { action: 'start_farm', targetMap: ownership.targetMap, expectedRevision: ownership.revision, commandId }, null,
+      { avoidEdit: true, rules });
+    return { commandId: command.commandId, charId, status: command.status };
+  } catch (error) {
+    return { commandId: null, error: error?.publicCode || error?.message || 'AVOID_APPLY_FAILED' };
+  }
 }
