@@ -23,7 +23,7 @@ const FS = ['#version 300 es', 'precision highp float;',
 const ENABLES = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
 
 export function createPanes() {
-  let prog = null, vao = null, buf = null, fbo = null, scratch = null, sw = 0, sh = 0, u = null;
+  let prog = null, vao = null, buf = null, fbo = null, fboRead = null, scratch = null, sw = 0, sh = 0, u = null;
   const panes = new Map(); // key -> { tex, w, h, O, L, R, poly, round }
   function build(g) {
     const shader = (type, src) => { const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); return s; };
@@ -34,7 +34,7 @@ export function createPanes() {
     buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, buf);
     const at = g.getAttribLocation(prog, 'aPos'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0);
     g.bindVertexArray(null);
-    fbo = g.createFramebuffer();
+    fbo = g.createFramebuffer(); fboRead = g.createFramebuffer();
   }
   // 格式 RGB：Legacy 的畫布沒有 alpha（Utils/WebGL.js:31 alpha: false），WebGL2 不准從 RGB 緩衝拷進 RGBA 貼圖（ES 3.0 CopyTexImage 的格式規則）。
   const texture = (g, w, h) => {
@@ -48,7 +48,7 @@ export function createPanes() {
     const at = g.getParameter(g.ACTIVE_TEXTURE); g.activeTexture(g.TEXTURE0);
     const s = { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
       prog: g.getParameter(g.CURRENT_PROGRAM), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), arr: g.getParameter(g.ARRAY_BUFFER_BINDING), view: g.getParameter(g.VIEWPORT),
-      on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE) };
+      on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE), scissor: g.getParameter(g.SCISSOR_BOX) };
     try {
       if (!prog) build(g);
       ENABLES.forEach(k => g.disable(g[k])); g.colorMask(true, true, true, true); g.bindSampler(0, null);
@@ -56,7 +56,7 @@ export function createPanes() {
       fn();
     } finally {
       g.bindFramebuffer(g.READ_FRAMEBUFFER, s.read); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, s.draw); g.bindTexture(g.TEXTURE_2D, s.tex); g.bindSampler(0, s.sampler); g.activeTexture(at);
-      g.useProgram(s.prog); g.bindVertexArray(s.vao); g.bindBuffer(g.ARRAY_BUFFER, s.arr); g.viewport(...s.view); g.colorMask(...s.mask); g.clearColor(...s.clear);
+      g.useProgram(s.prog); g.bindVertexArray(s.vao); g.bindBuffer(g.ARRAY_BUFFER, s.arr); g.viewport(...s.view); g.colorMask(...s.mask); g.clearColor(...s.clear); g.scissor(...s.scissor);
       ENABLES.forEach((k, i) => (s.on[i] ? g.enable(g[k]) : g.disable(g[k])));
     }
   }
@@ -75,27 +75,42 @@ export function createPanes() {
       if (!scratch || sw < cw || sh < ch) { if (scratch) g.deleteTexture(scratch); sw = Math.max(sw, cw); sh = Math.max(sh, ch); scratch = texture(g, sw, sh); }
       g.bindTexture(g.TEXTURE_2D, scratch); g.bindFramebuffer(g.READ_FRAMEBUFFER, null);
       g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, x0, y0, cw, ch);
+      // 舊 2D 畫布整個分格期間都在：目的框外的像素留著上一次畫的（變形時露出來），每次只清目的框（clearRect(dest)）。
+      // 所以這一格的貼圖只增不減：新的框超出時開聯集大小，舊內容原位 blit 過去。分格結束才刪（drop）。
       let p = panes.get(key);
-      if (p && (p.w !== O[2] || p.h !== O[3])) { g.deleteTexture(p.tex); p = null; }
-      if (!p) { p = { tex: texture(g, O[2], O[3]), w: O[2], h: O[3], poly: null, round: 0 }; panes.set(key, p); }
-      Object.assign(p, { O, L, R, ready: true });
+      const U = p ? [Math.min(p.O[0], O[0]), Math.min(p.O[1], O[1])] : O.slice(0, 2);
+      if (p) U.push(Math.max(p.O[0] + p.w, O[0] + O[2]) - U[0], Math.max(p.O[1] + p.h, O[1] + O[3]) - U[1]); else U.push(O[2], O[3]);
+      if (!p || U.some((v, i) => v !== p.O[i])) {
+        const tex = texture(g, U[2], U[3]);
+        g.bindFramebuffer(g.DRAW_FRAMEBUFFER, fbo); g.framebufferTexture2D(g.DRAW_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
+        if (p) {
+          const dx = p.O[0] - U[0], dy = p.O[1] - U[1];
+          g.bindFramebuffer(g.READ_FRAMEBUFFER, fboRead); g.framebufferTexture2D(g.READ_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, p.tex, 0);
+          g.blitFramebuffer(0, 0, p.w, p.h, dx, dy, dx + p.w, dy + p.h, g.COLOR_BUFFER_BIT, g.NEAREST);
+          g.framebufferTexture2D(g.READ_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, null, 0); g.deleteTexture(p.tex);
+        }
+        p = Object.assign(p ?? { poly: null, round: null }, { tex, O: U, w: U[2], h: U[3] }); panes.set(key, p);
+      }
+      Object.assign(p, { L, R, ready: true });
       g.bindTexture(g.TEXTURE_2D, scratch); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, fbo);
       g.framebufferTexture2D(g.DRAW_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, p.tex, 0);
-      g.viewport(0, 0, O[2], O[3]); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
-      // 這一道：貼圖像素 (i, j) ＝ 舊畫布 (O.x+i, O.y+j)；來源取樣框：裁切那一塊在 scratch 的位置（scratch 第 0 列＝畫布由下往上的 y0）。
-      g.uniform1f(u.uFlip, 0); g.uniform1f(u.uH, O[3]); g.uniform4f(u.uR, -O[0], -O[1], 1, 1); g.uniform2f(u.uL, 1, 1); g.uniform1f(u.uRadius, 0);
+      g.viewport(0, 0, p.w, p.h); g.clearColor(0, 0, 0, 0);
+      g.enable(g.SCISSOR_TEST); g.scissor(O[0] - p.O[0], O[1] - p.O[1], O[2], O[3]); g.clear(g.COLOR_BUFFER_BIT); g.disable(g.SCISSOR_TEST);
+      // 這一道：貼圖像素 (i, j) ＝ 舊畫布 (p.O.x+i, p.O.y+j)；目的框外 discard（留著舊的）；來源取樣框：裁切那一塊在 scratch 的位置（scratch 第 0 列＝畫布由下往上的 y0）。
+      g.uniform1f(u.uFlip, 0); g.uniform1f(u.uH, p.h); g.uniform4f(u.uR, -p.O[0], -p.O[1], 1, 1); g.uniform2f(u.uL, 1, 1); g.uniform1f(u.uRadius, 0);
       g.uniform4f(u.uD, ...dest); g.uniform4f(u.uSrc, (crop[0] - x0) / sw, (H - crop[1] - y0) / sh, crop[2] / sw, -crop[3] / sh);
-      quad(g, [[0, 0], [O[2], 0], [O[2], O[3]], [0, O[3]]], O[2], O[3]);
+      quad(g, [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]], p.w, p.h);
       g.framebufferTexture2D(g.DRAW_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, null, 0);
     });
   }
   return {
     take,
     // 這一幀這一格露出來的四邊形（主畫布像素、上到下）；round：圓角框 [x0, y0, x1, y1, 半徑]。null＝不貼。
-    show(key, poly, round = null) { const p = panes.get(key); if (p) { p.poly = poly; p.round = round; } },
+    // z：疊的順序，小的先貼（變形時格會重疊：舊 2D 畫布各自 canvas.after 插在主畫布後面，越早建的越上面）。
+    show(key, poly, round = null, z = 0) { const p = panes.get(key); if (p) { p.poly = poly; p.round = round; p.z = z; } },
     // 主畫面畫完之後：每一格貼回畫布（預設緩衝）。
     draw(g) {
-      const list = [...panes.values()].filter(p => p.ready && p.poly);
+      const list = [...panes.values()].filter(p => p.ready && p.poly).sort((a, b) => a.z - b.z);
       if (!list.length) return;
       const W = g.drawingBufferWidth, H = g.drawingBufferHeight;
       kept(g, () => {
@@ -113,7 +128,7 @@ export function createPanes() {
       if (!panes.size && scratch) { if (!g.isContextLost()) g.deleteTexture(scratch); scratch = null; sw = sh = 0; }
     },
     // context lost：handle 都作廢，不刪（刪不了），下次 take 時整套重建。
-    lost() { panes.clear(); prog = vao = buf = fbo = scratch = u = null; sw = sh = 0; },
+    lost() { panes.clear(); prog = vao = buf = fbo = fboRead = scratch = u = null; sw = sh = 0; },
     count: () => panes.size,
     bytes: () => [...panes.values()].reduce((a, p) => a + p.w * p.h * 4, 0) + sw * sh * 4,
   };

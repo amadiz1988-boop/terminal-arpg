@@ -11,7 +11,7 @@ function fakeGl() {
   let id = 0, lost = false;
   const live = new Map(), calls = [];
   const s = { READ_FRAMEBUFFER_BINDING: 'legacyRead', DRAW_FRAMEBUFFER_BINDING: 'legacyDraw', ACTIVE_TEXTURE: 'TEXTURE3', TEXTURE_BINDING_2D: 'legacyTex', SAMPLER_BINDING: null,
-    CURRENT_PROGRAM: 'legacyProg', VERTEX_ARRAY_BINDING: 'legacyVao', ARRAY_BUFFER_BINDING: 'legacyBuf', VIEWPORT: [0, 0, W, H], COLOR_WRITEMASK: [true, true, true, true], COLOR_CLEAR_VALUE: [0.1, 0.2, 0.3, 1] };
+    CURRENT_PROGRAM: 'legacyProg', VERTEX_ARRAY_BINDING: 'legacyVao', ARRAY_BUFFER_BINDING: 'legacyBuf', VIEWPORT: [0, 0, W, H], COLOR_WRITEMASK: [true, true, true, true], COLOR_CLEAR_VALUE: [0.1, 0.2, 0.3, 1], SCISSOR_BOX: [5, 6, 7, 8] };
   const on = { BLEND: true, DEPTH_TEST: true, CULL_FACE: false, SCISSOR_TEST: false, STENCIL_TEST: false };
   const tex = { TEXTURE0: 'legacyTex', TEXTURE3: 'legacyTex3' };
   const make = kind => { const o = { kind, id: ++id }; live.set(o, 0); return o; };
@@ -22,12 +22,12 @@ function fakeGl() {
     activeTexture: u => { s.ACTIVE_TEXTURE = u; }, bindTexture: (_, t) => { tex[s.ACTIVE_TEXTURE] = t; boundTex = t; },
     bindFramebuffer: (target, f) => { if (target !== 'DRAW_FRAMEBUFFER') s.READ_FRAMEBUFFER_BINDING = f; if (target !== 'READ_FRAMEBUFFER') s.DRAW_FRAMEBUFFER_BINDING = f; },
     bindSampler: (_, x) => { s.SAMPLER_BINDING = x; }, useProgram: p => { s.CURRENT_PROGRAM = p; }, bindVertexArray: v => { s.VERTEX_ARRAY_BINDING = v; }, bindBuffer: (_, b) => { s.ARRAY_BUFFER_BINDING = b; },
-    viewport: (...v) => { s.VIEWPORT = v; }, colorMask: (...v) => { s.COLOR_WRITEMASK = v; }, clearColor: (...v) => { s.COLOR_CLEAR_VALUE = v; },
+    viewport: (...v) => { s.VIEWPORT = v; }, scissor: (...v) => { s.SCISSOR_BOX = v; }, clear: () => calls.push(['clear', on.SCISSOR_TEST, [...s.SCISSOR_BOX]]), blitFramebuffer: (...a) => calls.push(['blit', ...a.slice(0, 8)]), colorMask: (...v) => { s.COLOR_WRITEMASK = v; }, clearColor: (...v) => { s.COLOR_CLEAR_VALUE = v; },
     createTexture: () => make('tex'), createFramebuffer: () => make('fb'), createBuffer: () => make('buf'), createVertexArray: () => make('vao'), createProgram: () => make('prog'), createShader: () => make('shader'),
     texImage2D: (_t, _l, _f, w, h) => { live.set(boundTex, w * h * 4); calls.push(['texImage2D', w, h]); },
     deleteTexture: t => { if (lost) calls.push(['deleteAfterLost']); live.delete(t); },
     copyTexSubImage2D: (...a) => calls.push(['copy', s.READ_FRAMEBUFFER_BINDING, ...a.slice(2)]),
-    drawArrays: () => calls.push(['draw', s.DRAW_FRAMEBUFFER_BINDING, on.BLEND, on.DEPTH_TEST, s.CURRENT_PROGRAM?.kind]),
+    drawArrays: () => calls.push(['draw', s.DRAW_FRAMEBUFFER_BINDING, on.BLEND, on.DEPTH_TEST, s.CURRENT_PROGRAM?.kind, tex.TEXTURE0]),
     getProgramParameter: () => true, getUniformLocation: (_, k) => k, getAttribLocation: () => 0, isContextLost: () => lost,
   };
   const gl = new Proxy({ drawingBufferWidth: W, drawingBufferHeight: H }, { get: (t, k) => (k in t ? t[k] : fns[k] ?? (typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {})) });
@@ -48,7 +48,7 @@ void test('panes: the copy reads the default framebuffer, sized to the box only;
   p.show('c1', [[10, 10], [500, 10], [500, 900], [10, 900]]);
   p.draw(f.gl);
   assert.equal(f.snapshot(), before, 'state after draw');
-  assert.deepEqual(f.calls.filter(c => c[0] === 'draw').at(-1), ['draw', null, false, false, 'prog'], 'pasted on the screen, no blend, no depth test');
+  assert.deepEqual(f.calls.filter(c => c[0] === 'draw').at(-1).slice(0, 5), ['draw', null, false, false, 'prog'], 'pasted on the screen, no blend, no depth test');
 });
 
 void test('panes: hidden or not yet taken is not pasted; the comic ending frees every texture, the scratch one too', () => {
@@ -64,12 +64,17 @@ void test('panes: hidden or not yet taken is not pasted; the comic ending frees 
   p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); p.drop(f.gl); assert.equal(texBytes(f), 0, 'drop() with no key: everything (leaving immersive)');
 });
 
-void test('panes: 10 comics on and off end at the same bytes; a box of another size gets a new texture, the old one freed', () => {
+void test('panes: 10 comics on and off end at the same bytes; a cell keeps what it showed outside a new box (the old 2D canvas did), growing to the union only', () => {
   const f = fakeGl(), p = createPanes(), base = texBytes(f);
   for (let i = 0; i < 10; i++) { for (const k of ['c1', 'c2', 'c3', 'c4']) p.take(f.gl, k, CELL.crop, CELL.dest, CELL.L, CELL.R); p.drop(f.gl); assert.equal(texBytes(f), base, `round ${i + 1}`); }
-  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); const one = texBytes(f);
-  p.take(f.gl, 'c1', CELL.crop, [400.4, 200.2, 100, 100], CELL.L, CELL.R);
-  assert.ok(texBytes(f) < one, 'smaller box: the larger texture freed');
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); const one = texBytes(f), made = f.calls.filter(c => c[0] === 'texImage2D').length;
+  p.take(f.gl, 'c1', CELL.crop, [450, 250, 100, 100], CELL.L, CELL.R);
+  assert.deepEqual(f.calls.filter(c => c[0] === 'clear').at(-1), ['clear', true, [50, 50, 100, 100]], 'only its box is cleared (clearRect(dest)); the rest keeps what it showed');
+  assert.equal(texBytes(f), one, 'a box inside: the same texture'); assert.equal(f.calls.filter(c => c[0] === 'texImage2D').length, made);
+  p.take(f.gl, 'c1', CELL.crop, [300, 200.2, 100, 100], CELL.L, CELL.R);
+  assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').at(-1), ['texImage2D', 382, 401], 'grown to the union (x 300..682, y 200..601)');
+  assert.deepEqual(f.calls.filter(c => c[0] === 'blit').at(-1), ['blit', 0, 0, 282, 401, 100, 0, 382, 401], 'what it showed, moved over at its place');
+  assert.equal(texBytes(f), one + 100 * 401 * 4 + 0, 'the smaller one freed (one cell texture + the scratch copy)');
 });
 
 void test('panes: after a context loss the old handles are never touched, and the next take builds everything again', () => {
@@ -82,4 +87,14 @@ void test('panes: after a context loss the old handles are never touched, and th
   f.restore(); const n = progs();
   p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); p.show('c1', [[0, 0], [1, 0], [1, 1]]); p.draw(f.gl);
   assert.equal(progs(), n + 1, 'a new program'); assert.equal(p.count(), 1);
+});
+
+void test('panes: overlapping cells while they morph: the first cell goes on last (on top), as the old 2D canvases stacked (each canvas.after the scene)', () => {
+  const f = fakeGl(), p = createPanes(), tri = [[0, 0], [1, 0], [1, 1]];
+  for (const k of ['c3', 'c1', 'c2']) p.take(f.gl, k, CELL.crop, CELL.dest, CELL.L, CELL.R); // taken in the director's order, not the cells'
+  const texOf = k => { const before = f.calls.length; p.show(k, tri, null, 0); p.draw(f.gl); const d = f.calls.slice(before).filter(c => c[0] === 'draw' && c[1] === null); p.show(k, null); return d.at(-1)[5]; };
+  const ids = Object.fromEntries(['c1', 'c2', 'c3'].map(k => [k, texOf(k)]));
+  p.show('c1', tri, null, -0); p.show('c2', tri, null, -1); p.show('c3', tri, null, -2);
+  const from = f.calls.length; p.draw(f.gl);
+  assert.deepEqual(f.calls.slice(from).filter(c => c[0] === 'draw' && c[1] === null).map(c => c[5]), [ids.c3, ids.c2, ids.c1]);
 });
