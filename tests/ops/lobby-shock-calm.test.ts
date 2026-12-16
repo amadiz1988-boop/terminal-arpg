@@ -113,7 +113,8 @@ const nearShockPulse = (page: Page, time: number) => page.evaluate(t => {
   return {time: v.currentTime, paused: v.paused};
 }, time);
 const legacyMount = async (page: Page, media: {poster: Buffer, films: unknown}, group: string, id: string, filmClass: string) => {
-    await page.route('**/assets/{ui-themes,kafra-themes}/**', route => {
+    // #818 asset-sw.js fetches hashed /assets/ files; only context routes see service-worker requests.
+    await page.context().route('**/assets/{ui-themes,kafra-themes}/**', route => {
       if (!/\.mp4(?:\?|$)/.test(route.request().url())) return route.fulfill({contentType: 'image/jpeg', body: media.poster});
       const body = (media.films as Record<string, Buffer>)['npcs/makeup-v2/glam.mp4'];
       const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
