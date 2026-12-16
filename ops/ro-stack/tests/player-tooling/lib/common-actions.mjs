@@ -91,19 +91,17 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
     const bindings = stateScreenBindings();
     // Showcase asset reads are exercised by test-showcase-manifest-demand.mjs.
     if (tab === 'equipment') bindings.noops.push('preloadCharacterShowcase');
-    const response = { ...stateAfter(), startedAt: Date.now(), running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0 };
     const interest = tab === 'hunt' ? 'COMBAT_PAGE' : tab === 'quests' ? 'QUEST_PAGE' : 'INVENTORY_PAGE';
-    const exchanges = tab === 'hunt' ? [] : [
-      { request: { url: `/api/state?view=full&interest=${interest}`, method: 'GET', body: null }, response }];
+    // PK-W3 (W-C-47): the click handler reads nothing (the quest page's one load is restartStatePolling's, started after the
+    // click: test-g211-runtime-probe.mjs lifecycle). The bag on screen is the pushed one.
+    const exchanges = [];
     definitions.push({ actionId: tabAction.id, sourceHash: tabAction.sourceHash, status: 'READY', name: `玩家頁籤 ${tab}`, group: 'navigation',
       declarations: screenDeclarations, bindings,
       initialize: `const button=$('#tab'); button.dataset.tab='${tab}';
         document.querySelectorAll=()=>[button,$('#inventory'),$('#equipment'),$('#quests'),$('#hunt')];
         document.querySelector=()=>button;`, exchanges,
       stateChecks: [{ expression: `$('#${tab}').classList.contains('active')`, equals: true },
-        { expression: 'currentWebInterest()', equals: interest },
-        ...(tab === 'hunt' ? [] : [{ expression: 'inventoryItems[0].inventoryGeneration', equals: 8 },
-          { expression: "$('#inventoryTotal').textContent", equals: '1 種' }])],
+        { expression: 'currentWebInterest()', equals: interest }],
       evidenceLimit: '頁籤本機呈現及權威狀態投影；presence／音效／DOM繪製與其他排程另列未涵蓋' });
   }
   // G8L-211/285: log lines, chat events and service state arrive as pushed state-stream events, not polled reads. The auxiliary

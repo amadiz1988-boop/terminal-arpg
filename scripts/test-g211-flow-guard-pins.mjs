@@ -95,6 +95,8 @@ test('every way of loosening a pin is caught', () => {
   const now = current(); const titles = testTitles();
   // PK-G 12/16: the real KNOWN_GAPS is empty; the gap cases run on a sample known gap (the base has it too)
   if (!now.gaps.known.length) now.gaps.known.push({ id: 'GAP-9', until: '2027-01-15', owner: 'G8L-211 sample', test: null });
+  // PK-W3 12/16: R-1, the last runtime residual, is gone; the residual cases run on it as a sample (the base has it too)
+  if (!now.registry.runtime.residual.length) now.registry.runtime.residual.push({ id: 'R-1', match: { endpoint: 'GET /api/state-stream', event: 'visibilitychange' }, until: '2027-01-15', owner: 'G8L-211 sample', reason: 'r' });
   const clone = () => JSON.parse(JSON.stringify(now));
   const cases = [
     ['until later', (n) => { n.gaps.known[0].until = '2099-12-31'; }, 'PIN_GAP_UNTIL_LATER'],

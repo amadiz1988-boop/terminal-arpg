@@ -36,7 +36,7 @@ const FRAMES = JSON.parse(readFileSync(join(REPO, 'scripts/fixtures/g211-native-
 const ROOTS = new Set(['document', 'html', 'body']);
 const CHILD_CHANGES = new Set(['append', 'prepend', 'appendChild', 'insertBefore', 'replaceChildren', 'replaceChild', 'removeChild', 'remove', 'before', 'after', 'insertAdjacentHTML', 'insertAdjacentElement', 'replaceWith']);
 const NULLS = new Set(['parentElement', 'parentNode', 'firstElementChild', 'lastElementChild', 'nextElementSibling', 'previousElementSibling', 'firstChild', 'lastChild', 'offsetParent', 'content']);
-function domFactory(probe) {
+function domFactory(probe, { tabs = [] } = {}) {
   const elements = new Map();
   const labels = new WeakMap();
   const listenersOf = new WeakMap();
@@ -91,7 +91,10 @@ function domFactory(probe) {
       case 'dispatchEvent': return (event) => { fire(self, event?.type, event); return true; };
       case 'querySelector': case 'getElementById': return (sel) => element(`${key === 'getElementById' ? '#' : ''}${sel}`);
       case 'closest': return () => null;
-      case 'querySelectorAll': case 'getElementsByClassName': case 'getElementsByTagName': case 'getElementsByName': case 'getAnimations': case 'getClientRects': return () => [];
+      // Scenario lifecycle: the page's [data-tab] buttons exist, so their click listeners are real.
+      case 'querySelectorAll': if (tabs.length) return (sel) => (sel === '[data-tab]' ? tabs.map((tab) => { const b = element(`[data-tab="${tab}"]`); b.dataset.tab = tab; return b; }) : []);
+      // falls through
+      case 'getElementsByClassName': case 'getElementsByTagName': case 'getElementsByName': case 'getAnimations': case 'getClientRects': return () => [];
       case 'getAttribute': return (name) => (store.has(`@${name}`) ? store.get(`@${name}`) : null);
       case 'setAttribute': return (name, value) => { store.set(`@${name}`, String(value)); mutated(self, { type: 'attributes', attributeName: String(name) }); };
       case 'removeAttribute': return (name) => { store.delete(`@${name}`); mutated(self, { type: 'attributes', attributeName: String(name) }); };
@@ -158,7 +161,8 @@ function domFactory(probe) {
 // ---- the fake server: one handler for every transport, wrapped by the probe (that is the server-side count) ----
 function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
   const streams = new Set();
-  let seq = frame.seq;
+  let seq = frame.seq, opened = 0, hidden = false, degraded = false, muted = false;
+  const urls = [], held = [];
   const encoder = new TextEncoder();
   const account = { accountId: 2000001, characterId: frame.cid, characterName: 'Fixture', sex: 'M' };
   const character = { charId: frame.cid, name: 'Fixture', classId: 0, baseLevel: 1, jobLevel: 1, baseExp: 0, jobExp: 0, zeny: 0, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, map: 'prontera', x: 150, y: 150, hp: 40, maxHp: 40, sp: 10, maxSp: 10 };
@@ -174,11 +178,18 @@ function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
     if (url.pathname === '/api/state-stream') {
       let controller;
       const stream = new ReadableStream({ start(c) { controller = c; }, cancel() { streams.delete(entry); } });
-      const entry = { send: (event, data) => { try { controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch {} }, close: () => { try { controller.close(); } catch {} streams.delete(entry); } };
-      streams.add(entry);
+      const entry = { send: (event, data) => { if (entry.cut) return; try { controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch {} }, close: () => { try { controller.close(); } catch {} streams.delete(entry); } };
+      streams.add(entry); opened += 1; urls.push(String(request.url));
       request.signal?.addEventListener?.('abort', () => entry.close(), { once: true });
-      queueMicrotask(() => entry.send('full', { ...frame, seq, reason: 'connect' }));
+      if (muted) held.push(entry); else queueMicrotask(() => entry.send('full', { ...frame, seq, reason: 'connect' }));
       return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    // Shown again (HIDDEN -> another interest), the server writes the open stream one frame at once (showViewer, state-sse-helpers.mjs).
+    if (url.pathname === '/api/web-presence' && request.method === 'POST') {
+      let interest = null;
+      try { interest = JSON.parse(request.body ?? '{}').interest; } catch {}
+      if (hidden && !degraded && !muted && interest !== 'HIDDEN') for (const s of streams) s.send('heartbeat', { v: 1, t: 'heartbeat', cid: frame.cid, at: probe.now() });
+      hidden = interest === 'HIDDEN';
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') return Response.json({ ok: true, accepted: true }, { status: 202 });
     return Response.json(body(url.pathname, url));
@@ -196,6 +207,18 @@ function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
     // The server side ends every open stream (a real disconnect: relay restart, network drop).
     drop: () => { for (const s of [...streams]) s.close(); },
     get streams() { return streams.size; },
+    // A phone that cut the stream while hidden: the server has closed its viewer (sends nothing, not counted) and the page got no
+    // error (its stream still reads open). Shown again, the presence POST finds no viewer, so no frame comes (PK-W3 R3).
+    // The hub is down: the server beats with its own clock only (no epoch/seq: the page waits for Native's full) and, the relay not
+    // healthy, writes nothing for being shown (showViewer).
+    degrade: () => { degraded = true; for (const s of streams) s.send('heartbeat', { v: 1, timestamp: probe.now() }); },
+    // Until release() the server writes nothing for being shown and a new connection gets no full (Native is slow): only the page's
+    // own timers decide meanwhile.
+    mute: () => { muted = true; },
+    release: () => { muted = false; for (const s of held.splice(0)) s.send('full', { ...frame, seq, reason: 'connect' }); },
+    cut: () => { for (const s of [...streams]) { s.cut = true; streams.delete(s); } },
+    get opened() { return opened; },
+    get urls() { return urls; },
   };
 }
 
@@ -266,6 +289,10 @@ function scriptsOf(html) {
 // Scenarios: `game` (logged in, enters the game, then idle), `login` (no session: the login page left open), `drop` (as
 // game, and the server ends the stream once in the idle window: one re-entry is allowed, a reconnect storm is not).
 export const A4_SECONDS = 5;
+// Scenario `lifecycle` (PK-W3): after entry, the player clicks a page tab 5 times, sends the page to the background 3 times and opens
+// and closes the 角色 sheet 3 times, with Native deltas and heartbeats arriving while it is shown. `lifecycle` counts what that cost: every
+// GET of an API path after entry and every state-stream connection opened after entry (the rule: none of either).
+const LIFECYCLE_TABS = ['inventory', 'hunt', 'quests', 'equipment', 'mail'];
 export async function runPage({ root = REPO, files = {}, runtime = null, scenario = 'game', idleSeconds = null, stepSeconds = 5, extraEvents = true, trace = false, command = null } = {}) {
   const read = (rel) => (rel in files ? files[rel] : readFileSync(join(root, rel), 'utf8'));
   const registry = JSON.parse(read('docs/g211/flow-registry.json'));
@@ -276,7 +303,7 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
   // A page promise nobody catches is the page's error, not the fixture's crash.
   const unhandled = (e) => probe.errors.push({ kind: 'unhandledRejection', message: String(e?.message ?? e).slice(0, 200) });
   process.on('unhandledRejection', unhandled);
-  const dom = domFactory(probe);
+  const dom = domFactory(probe, { tabs: scenario === 'lifecycle' ? LIFECYCLE_TABS : [] });
   const server = fakeServer(probe, { loggedIn: scenario !== 'login' });
   const enterGame = scenario !== 'login';
   const net = network(probe, server, dom);
@@ -425,8 +452,57 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
       afterResult: probe.requests.filter((r) => r.t > resultAt && READ_METHODS.includes(r.method) && (API_PATH.test(r.path) || r.transport === 'navigation'))
         .map((r) => ({ t: r.t, method: r.method, path: r.path, origin: r.origin, event: r.event })) };
   }
-  if (scenario !== 'command') probe.startIdle();
-  const steps = scenario === 'command' ? 0 : Math.ceil(idleMs / (stepSeconds * 1000));
+  let lifecycle = null;
+  if (scenario === 'lifecycle') {
+    probe.startIdle();
+    const since = probe.elapsed(), opened = server.opened;
+    const active = dom.element('[data-tab].active');
+    const step = async () => { probe.event('sse:delta', () => server.delta()); await probe.advance(2_500); probe.event('sse:heartbeat', () => server.heartbeat()); await probe.advance(2_500); };
+    const visibility = (state) => probe.event('visibilitychange', () => { document.hidden = state === 'hidden'; document.visibilityState = state; fireWindow('visibilitychange'); dom.fire(document, 'visibilitychange', {}); });
+    for (const tab of ['inventory', 'hunt', 'inventory', 'mail', 'inventory']) {
+      probe.user(() => { active.dataset.tab = tab; dom.fire(dom.element(`[data-tab="${tab}"]`), 'click', {}); });
+      await step();
+    }
+    // A background trip is a silent minute (the server holds a hidden viewer's frames and beats it once a minute); shown again, the
+    // server's one frame answers the presence POST, then 6 s pass before the next Native frame: neither is a dead stream.
+    for (let i = 0; i < 3; i += 1) { visibility('hidden'); await probe.advance(60_000); visibility('visible'); await probe.advance(6_000); await step(); }
+    for (const open of [true, false, true, false, true, false]) {
+      probe.user(() => fireWindow('top-bar:character', { detail: { open } }));
+      await step();
+    }
+    lifecycle = { gets: probe.requests.filter((r) => r.t > since && r.method === 'GET' && API_PATH.test(r.path) && !r.path.startsWith('/api/state-stream')).map((r) => ({ t: r.t, path: r.path, event: r.event })),
+      reopened: server.opened - opened, open: server.streams };
+  }
+  // Scenarios shown-* (PK-W3 R3): a background minute, then shown once. flap: hidden and shown 10 times, 300 ms apart; rehide: shown
+  // 1 s, hidden another minute, shown again; drop: shown (the server slow: no frame for it), 300 ms later a real drop, and the new
+  // connection hears nothing until 3.3 s;
+  // waiting: the hub is down (degrade); cut: the server lost the stream while hidden (server.cut). Counted: stream connections at
+  // 2.7 s and 3.3 s after the last show and after a further minute of frames, and the full= flag of each new connection.
+  let shown = null;
+  if (scenario.startsWith('shown-')) {
+    probe.startIdle();
+    const opened = server.opened, urlsBefore = server.urls.length;
+    const waiting = scenario === 'shown-waiting'; // the page waits for Native's full (hub down): beats every 15 s, nothing for being shown
+    let beats = 0;
+    const step = waiting ? async () => { await probe.advance(5_000); if (++beats % 3 === 0) probe.event('sse:degraded', () => server.degrade()); }
+      : async () => { probe.event('sse:delta', () => server.delta()); await probe.advance(2_500); probe.event('sse:heartbeat', () => server.heartbeat()); await probe.advance(2_500); };
+    const visibility = (state) => probe.event('visibilitychange', () => { document.hidden = state === 'hidden'; document.visibilityState = state; fireWindow('visibilitychange'); dom.fire(document, 'visibilitychange', {}); });
+    if (waiting) { probe.event('sse:degraded', () => server.degrade()); await probe.advance(1_000); }
+    const rehide = scenario.includes('rehide'), trips = scenario.includes('flap') ? 10 : rehide ? 2 : 1;
+    visibility('hidden'); await probe.advance(60_000);
+    if (scenario.endsWith('-cut')) probe.event('server-cut', () => server.cut());
+    if (scenario === 'shown-drop') server.mute();
+    for (let i = 0; i < trips; i += 1) { if (i) { visibility('hidden'); await probe.advance(rehide ? 60_000 : 300); } visibility('visible'); await probe.advance(rehide && i < trips - 1 ? 1_000 : 300); }
+    if (scenario === 'shown-drop') probe.event('server-drop', () => server.drop());
+    await probe.advance(2_400); const early = server.opened - opened;
+    await probe.advance(600); const late = server.opened - opened;
+    if (scenario === 'shown-drop') probe.event('sse:full', () => server.release());
+    for (let i = 0; i < 12; i += 1) await step();
+    shown = { early, late, reopened: server.opened - opened, open: server.streams,
+      full: server.urls.slice(urlsBefore).map((u) => new URL(u, 'http://fixture.invalid').searchParams.get('full')) };
+  }
+  if (scenario !== 'command' && scenario !== 'lifecycle' && !scenario.startsWith('shown-')) probe.startIdle();
+  const steps = scenario === 'command' || scenario === 'lifecycle' || scenario.startsWith('shown-') ? 0 : Math.ceil(idleMs / (stepSeconds * 1000));
   for (let i = 0; i < steps; i += 1) {
     if (i % 3 === 0) probe.event('sse:heartbeat', () => server.heartbeat());
     if (scenario === 'drop' && i === 4) probe.event('server-drop', () => server.drop());
@@ -448,7 +524,7 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
   if (document.hidden) { probe.event('visibilitychange', () => { document.hidden = false; document.visibilityState = 'visible'; fireWindow('visibilitychange'); dom.fire(document, 'visibilitychange', {}); }); await probe.advance(1000); }
   process.off('unhandledRejection', unhandled);
   const report = probe.report();
-  return { ...report, a4, loaded, skipped, failed, booted: { streamsBeforeEnter: inGameBefore, streamsAfterEnter: streamOpen, streamsAtEnd: server.streams },
+  return { ...report, a4, lifecycle, shown, loaded, skipped, failed, booted: { streamsBeforeEnter: inGameBefore, streamsAfterEnter: streamOpen, streamsAtEnd: server.streams },
     requests: probe.requests, errors: probe.errors };
 }
 
@@ -462,10 +538,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (!s) throw new Error(`no sample ${arg('sample')}`);
     files = applySample(s, (rel) => (existsSync(join(REPO, rel)) ? readFileSync(join(REPO, rel), 'utf8') : null)).files;
   }
+  // --files=<file.json> ({ rel: text }) replaces those page files (a test runs a scenario on a changed app.js).
+  if (arg('files')) Object.assign(files, JSON.parse(readFileSync(arg('files'), 'utf8')));
   // --runtime=<file.json> replaces the registry runtime (a test checks that removing a named exception fails).
   const runtime = arg('runtime') ? JSON.parse(readFileSync(arg('runtime'), 'utf8')) : null;
   const result = await runPage({ files, runtime, scenario: arg('scenario') ?? 'game', idleSeconds: arg('idle') ? Number(arg('idle')) : null });
-  const out = process.argv.includes('--json') ? JSON.stringify({ ok: result.ok, violations: result.violations, residuals: result.residuals, residualsUsed: result.residualsUsed, waived: result.waived, booted: result.booted, failed: result.failed, skipped: result.skipped, loaded: result.loaded.length, reads: result.reads, idleMs: result.idleMs,
+  const out = process.argv.includes('--json') ? JSON.stringify({ ok: result.ok, lifecycle: result.lifecycle, shown: result.shown, violations: result.violations, residuals: result.residuals, residualsUsed: result.residualsUsed, waived: result.waived, booted: result.booted, failed: result.failed, skipped: result.skipped, loaded: result.loaded.length, reads: result.reads, idleMs: result.idleMs,
     requests: result.requests.filter((r) => r.phase !== 'boot').map((r) => ({ t: r.t, endpoint: r.endpoint, origin: r.origin, originId: r.originId, event: r.event })) })
     : [`page-fixture: ${result.ok ? 'PASS' : 'FAIL'} loaded ${result.loaded.length} scripts, ${result.reads} requests after boot, stream ${JSON.stringify(result.booted)}`,
       ...result.violations.map((v) => `  ${v.code} ${v.endpoint ?? v.label} x${v.count} origin=${v.origin}`), ...result.failed.map((f) => `  SCRIPT_FAILED ${f.rel}: ${f.message}`), ...result.skipped.map((s) => `  SKIPPED ${s.rel}: ${s.why}`)].join('\n');

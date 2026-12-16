@@ -46,7 +46,7 @@ const MUTANTS = [
 `, `    this.facts.commit(viewer);
     const response = viewer.response;
 `, [FACTS]],
-  ['m28 hotFull sends no itemfacts ahead of the full', SSE, `this.write(viewer, this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full'`, `this.write(viewer, encodeSseEvent({ event: 'full'`, [FACTS]],
+  ['m28 hotFull sends no itemfacts ahead of the full', SSE, `const frame = this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full'`, `const frame = encodeSseEvent({ event: 'full'`, [FACTS]],
 ];
 const filter = process.argv[2] ?? '';
 const run = (tests, hook = null) => {

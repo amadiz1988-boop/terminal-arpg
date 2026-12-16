@@ -288,7 +288,9 @@ it('standalone stream callers preserve nine obligations through a drop/hidden/bf
     if (path === 'stop') push.stop();
     if (path === 'taken') streams.at(-1)!.emit('taken', {cid: 7});
     const temporary = ['drop', 'hidden', 'bfcache'].includes(path);
-    if (temporary) {expect(streams).toHaveLength(2); full();}
+    // PK-W3 (W-C-04): hidden then shown keeps the one stream (the obligations stay on it); a drop and bfcache reopen and re-enter.
+    if (path === 'hidden') expect(streams).toHaveLength(1);
+    else if (temporary) {expect(streams).toHaveLength(2); full();}
     await drain(); expect(reads).toEqual([]);
     response.resolve(); await Promise.all(posts); await drain();
     expect([...reads].sort()).toEqual(temporary ? ids : []);
