@@ -22,6 +22,7 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('ANY /api/internal/probe', 'loopback-only probe: answers {ok:true}'),
   route('ANY /api/internal/state-sse-stats', 'loopback-only read of the push broker statistics (stateSseBroker.stats())'),
   route('ANY /api/internal/health', 'loopback-only service/runtime health read'),
+  route('POST /api/internal/config-reload', 'loopback-only reload of rollout, policy and asset version settings (PK-W5); queues no game command'),
   route('ANY /api/admin/web-experience/summary', 'admin surface: web-experience telemetry snapshot (read)'),
   route('ANY /api/admin/web-experience/observatory', 'admin surface: player web observatory snapshot (read)'),
   route('ANY /api/admin/web-experience/health', 'admin surface: web-experience health snapshot (read)'),
