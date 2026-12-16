@@ -97,8 +97,6 @@ import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import {
   mkdir,
-  open as openFile,
-  readdir,
   rename,
   stat,
   unlink,
@@ -4551,197 +4549,28 @@ async function bootstrapServerAgentOwnership(account, charId) {
   return { commandId: command.commandId };
 }
 
-const relevantLogPattern =
-  /Map Change|You attack|You use|attacks you|attacking Monster|gained|You are now (?:job )?level|Item Appeared|added to inventory|died|respawn|random route|Moving to|Auto-(?:storaging|selling|buying|storage|sell|buy)|Storage opened|Storage closed|Sold:|Bought:|storage/;
-const logProjectionCache = new Map();
-const logProjectionPromises = new Map();
-const logProjectionSessionCache = new Map();
-const logProjectionMetrics = {
-  bytesRead: 0,
-  fullScans: 0,
-  incrementalReads: 0,
-};
-
-async function currentWorkerState(id) {
-  const folder = join(instancesRoot, id);
-  let state;
-  try {
-    state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8'));
-  } catch {
-    return { running: false, startedAt: null, pid: null, stdout: null };
-  }
-  const pid = Number(state.pid);
-  let running = false;
-  if (Number.isSafeInteger(pid) && pid > 0) {
-    try {
-      process.kill(pid, 0);
-      running = true;
-    } catch {}
-  }
-  const stdout = String(state.stdout ?? '');
-  const normalizedStdout = normalize(stdout);
-  const stdoutRelative = relative(folder, normalizedStdout);
-  const safeStdout = stdout && !stdoutRelative.startsWith('..') && !isAbsolute(stdoutRelative)
-    ? normalizedStdout
-    : null;
-  return {
-    running,
-    startedAt: Number(state.startedAt) || null,
-    pid: Number.isSafeInteger(pid) && pid > 0 ? pid : null,
-    stdout: safeStdout,
-  };
+// G8L-211 D3: the OpenKore worker log projection is retired. Nothing writes the per-instance state.json or
+// .out.log worker logs any more (every OpenKore entry answers 409), so production always took the empty path; the routes
+// keep exactly that empty session and summary.
+const emptyLogProjectionSession = Object.freeze({
+  running: false,
+  startedAt: null,
+  projection: Object.freeze({ cursor: 0, lines: Object.freeze([]) }),
+});
+const emptyLogProjectionSummary = Object.freeze({
+  lines: Object.freeze([]),
+  visitedTargetMap: false,
+  kills: 0,
+  items: Object.freeze([]),
+  deaths: 0,
+  baseExpGained: 0,
+  jobExpGained: 0,
+});
+async function refreshLogProjection() {
+  return await withWebLatencyStage('bridge', async () => emptyLogProjectionSession);
 }
-
-async function latestWorkerLog(id, worker) {
-  if (worker.stdout) {
-    const info = await stat(worker.stdout).catch(() => null);
-    if (info?.isFile()) return { path: worker.stdout, info };
-  }
-  const cached = logProjectionCache.get(id);
-  if (cached?.path) {
-    const info = await stat(cached.path).catch(() => null);
-    if (info?.isFile()) return { path: cached.path, info };
-  }
-  const logs = join(instancesRoot, id, 'logs');
-  const files = (await readdir(logs).catch(() => [])).filter((name) =>
-    name.endsWith('.out.log'),
-  );
-  const ranked = await Promise.all(
-    files.map(async (name) => ({
-      path: join(logs, name),
-      info: await stat(join(logs, name)),
-    })),
-  );
-  ranked.sort((a, b) => b.info.mtimeMs - a.info.mtimeMs);
-  return ranked[0] ?? null;
-}
-
-function newLogProjection(path) {
-  return {
-    path,
-    offset: 0,
-    cursor: 0,
-    lines: [],
-    loot: new Map(),
-    visitedTargetMap: false,
-    kills: 0,
-    deaths: 0,
-    baseExpGained: 0,
-    jobExpGained: 0,
-    liveBase: 0,
-    liveJob: 0,
-  };
-}
-
-function ingestRelevantLogLine(projection, rawLine) {
-  const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
-  if (!relevantLogPattern.test(line)) return;
-  projection.cursor += 1;
-  projection.lines.push(line);
-  if (projection.lines.length > logProjectionLineLimit)
-    projection.lines.splice(
-      0,
-      projection.lines.length - logProjectionLineLimit,
-    );
-  const item = line.match(/Item added to inventory: (.+?) \(\d+\) x (\d+)/);
-  if (item)
-    projection.loot.set(
-      item[1],
-      (projection.loot.get(item[1]) ?? 0) + Number(item[2]),
-    );
-  const exp = line.match(/You have gained (\d+)\/(\d+)/);
-  if (exp) {
-    projection.baseExpGained += Number(exp[1]);
-    projection.jobExpGained += Number(exp[2]);
-    if (exp[1] !== '0' || exp[2] !== '0') projection.kills += 1;
-  }
-  if (line.includes('Map Change: prt_fild08'))
-    projection.visitedTargetMap = true;
-  if (line.includes('You have died')) projection.deaths += 1;
-  const baseLevel = line.match(/You are now level (\d+)/);
-  if (baseLevel) projection.liveBase = Number(baseLevel[1]);
-  const jobLevel = line.match(/You are now job level (\d+)/);
-  if (jobLevel) projection.liveJob = Number(jobLevel[1]);
-}
-
-async function refreshLogProjectionOnce(id) {
-  const worker = await currentWorkerState(id);
-  const selected = await latestWorkerLog(id, worker);
-  if (!selected)
-    return { ...worker, projection: newLogProjection(null) };
-  let projection = logProjectionCache.get(id);
-  const reset = !projection || projection.path !== selected.path || selected.info.size < projection.offset;
-  if (reset) {
-    projection = newLogProjection(selected.path);
-    logProjectionCache.set(id, projection);
-    if (selected.info.size > 0) logProjectionMetrics.fullScans += 1;
-  } else if (selected.info.size > projection.offset) {
-    logProjectionMetrics.incrementalReads += 1;
-  }
-  if (selected.info.size > projection.offset) {
-    const handle = await openFile(selected.path, 'r');
-    try {
-      const chunk = Buffer.allocUnsafe(1024 * 1024);
-      while (projection.offset < selected.info.size) {
-        const length = Math.min(chunk.length, selected.info.size - projection.offset);
-        const { bytesRead } = await handle.read(
-          chunk,
-          0,
-          length,
-          projection.offset,
-        );
-        if (!bytesRead) break;
-        const lastNewline = chunk.lastIndexOf(10, bytesRead - 1);
-        if (lastNewline < 0) break;
-        const consumed = lastNewline + 1;
-        logProjectionMetrics.bytesRead += consumed;
-        const text = chunk.subarray(0, consumed).toString('utf8');
-        for (const line of text.split('\n'))
-          if (line) ingestRelevantLogLine(projection, line);
-        projection.offset += consumed;
-      }
-    } finally {
-      await handle.close();
-    }
-  }
-  return { ...worker, projection };
-}
-
-async function refreshLogProjection(id) {
-  return await withWebLatencyStage('bridge', async () => {
-  const cachedSession = logProjectionSessionCache.get(id);
-  if (
-    cachedSession &&
-    Date.now() - cachedSession.at < OBSERVATION_POLICY.requestCoalescingMs
-  )
-    return cachedSession.value;
-  const pending = logProjectionPromises.get(id);
-  if (pending) return await pending;
-  const task = refreshLogProjectionOnce(id);
-  logProjectionPromises.set(id, task);
-  try {
-    const value = await task;
-    logProjectionSessionCache.set(id, { at: Date.now(), value });
-    return value;
-  } finally {
-    if (logProjectionPromises.get(id) === task)
-      logProjectionPromises.delete(id);
-  }
-  });
-}
-
-function logProjectionSummary(projection) {
-  return {
-    lines: projection.lines.slice(-logProjectionInitialLines),
-    visitedTargetMap: projection.visitedTargetMap,
-    kills: projection.kills,
-    items: [...projection.loot.entries()]
-      .map(([name, amount]) => ({ name, amount }))
-      .sort((a, b) => b.amount - a.amount),
-    deaths: projection.deaths,
-    baseExpGained: projection.baseExpGained,
-    jobExpGained: projection.jobExpGained,
-  };
+function logProjectionSummary() {
+  return emptyLogProjectionSummary;
 }
 async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
   // P2-OPENKORE-EXIT-MAINLINE (row 38): OpenKore status.json is not an authority
@@ -8579,8 +8408,10 @@ async function handleDashboardRequest(request, response) {
             signal: 'state.json + pid',
           },
           logProjection: {
-            ...logProjectionMetrics,
-            cachedWorkers: logProjectionCache.size,
+            bytesRead: 0,
+            fullScans: 0,
+            incrementalReads: 0,
+            cachedWorkers: 0,
             lineLimit: logProjectionLineLimit,
           },
           webPresence: webPresenceSummary(),

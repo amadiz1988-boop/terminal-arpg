@@ -24,7 +24,6 @@ export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"srv-timer::ops/ro-stack/dashboard.mjs::setTimeout(() => { if (!dashboardShuttingDown) relayServer.listen(port, relayHost); }, 5000).unref();","cls":"③","reason":"W-S-29 WireGuard 位址未就緒時重試 listen"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::const recent = (store.get(key) ?? []).filter((time) => now - time < windowMs);","cls":"③","reason":"登入／指令頻率限制窗，記憶體"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::if (!attempts.some((time) => now - time < windowMs))","cls":"③","reason":"登入／指令頻率限制窗，記憶體"},
-  {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::Date.now() - cachedSession.at < OBSERVATION_POLICY.requestCoalescingMs","cls":"③","reason":"同一請求合併窗，不定時重讀"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::now - priorRead.at < OBSERVATION_POLICY.requestCoalescingMs","cls":"③","reason":"同一請求合併窗，不定時重讀"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::if (cached && now - cached.generatedAt < rankingCacheDurationMs)","cls":"③","reason":"排行榜快取：玩家開窗才讀（U）"},
   {"key":"srv-timer::ops/ro-stack/dashboard/command-tracking.js::timer = setTimeout(active.abort, 12_000);","cls":"③","reason":"單次請求／素材 12 秒期限","n":2},
