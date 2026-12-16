@@ -33,7 +33,7 @@ import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211
 import Texture from './vendor/rbl/Utils/Texture.js';
 import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
-import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
+import Damage from './vendor/rbl/Renderer/Effects/Damage.js'; import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js'; import { installTwDamage, loadTwDamage, uploadTwDamage, twMobIds } from './odin-tw-damage.mjs'; // G8L-211 TW damage numbers
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
@@ -290,7 +290,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let booted = false, loadFailed = null, gfx = null, gfxOn = () => true, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
+let twDamage = null, booted = false, loadFailed = null, gfx = null, gfxOn = () => true, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -390,7 +390,7 @@ function boot(aliases) {
   hooks.set(PACKET.ZC.NOTIFY_PLAYERMOVE, pkt => Session.Entity.walkTo(
     pkt.MoveData[0], pkt.MoveData[1], pkt.MoveData[2], pkt.MoveData[3], undefined, pkt.moveStartTime, pkt.moveEndTime || pkt.moveServerEndTime));
   // ZC_RECOVERY: Legacy registers it in MapEngine/Main.js (not vendored), so its handler is registered here beside the engines (#658).
-  installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
+  installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer }); twDamage?.hook(hooks, PACKET); // G8L-211 TW numbers: each attack packet knows whether its target is a TW monster (odin-tw-damage.mjs)
   const ground = Ground.render;
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
@@ -427,7 +427,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   const minimapAt = { map: '', x: 0, y: 0, dir: 0, width: 0, height: 0 };
   // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
-  const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring }); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）
+  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring }); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
