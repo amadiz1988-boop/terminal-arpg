@@ -517,7 +517,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function particleList() {
     if (!state.wind || !env || env.indoor) return [];
     const w = env.weather, P = GFX.particles, out = [];
-    const vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
+    const _vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
     if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
     return out.filter(([, n]) => n >= 1);
   }
