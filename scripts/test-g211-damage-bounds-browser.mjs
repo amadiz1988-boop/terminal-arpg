@@ -123,7 +123,7 @@ test('damage numbers stay inside the frame at RBL size in a real browser', { tim
   const fixture = await createDashboardFixture();
   try {
     for (const [name, viewport] of Object.entries(VIEWPORTS)) {
-      const page = await fixture.browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.mobile, hasTouch: viewport.mobile });
+      const page = await fixture.browser.newPage({ serviceWorkers: 'block', viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.mobile, hasTouch: viewport.mobile });
       page.errors = [];
       page.on('pageerror', error => page.errors.push(error.message));
       await serveAssets(page);
@@ -181,7 +181,7 @@ test('damage numbers stay inside the frame at RBL size in a real browser', { tim
 test('font cache: fallback, applied family/weight/size, preferences and loadingdone all refit without clipping', { timeout: 35000 }, async () => {
   const fixture = await createDashboardFixture();
   try {
-    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await fixture.browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     const result = await page.evaluate(async () => {
@@ -249,7 +249,7 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
 test('real page: a new number forces no layout and only appears on its frame; a placed eye number outlives its entity', { timeout: 35000 }, async () => {
   const fixture = await createDashboardFixture();
   try {
-    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await fixture.browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await serveAssets(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => !!document.getElementById('game'));
@@ -325,7 +325,7 @@ test('real page: a new number forces no layout and only appears on its frame; a 
 test('style-only font size changes (inline, class, ancestor variable) refit from the next frame without any resize or preference event', { timeout: 35000 }, async () => {
   const fixture = await createDashboardFixture();
   try {
-    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await fixture.browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     const result = await page.evaluate(async () => {
@@ -387,7 +387,7 @@ test('style-only font size changes (inline, class, ancestor variable) refit from
 test('dirty numbers are re-measured at most 8 per frame and a frame never reads layout', { timeout: 35000 }, async () => {
   const fixture = await createDashboardFixture();
   try {
-    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await fixture.browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     // Count only once the dashboard itself has settled: goto's networkidle can resolve while the document is still 'interactive',
@@ -449,7 +449,7 @@ test('dirty numbers are re-measured at most 8 per frame and a frame never reads 
 test('media-query font size change refits through the layer resize event', { timeout: 35000 }, async () => {
   const fixture = await createDashboardFixture();
   try {
-    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await fixture.browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     const measureIn = () => page.evaluate(async () => {
@@ -504,7 +504,7 @@ const G1_CASES = [
 test('G1 real browser: MISS and both backdrops are painted from their original frames, a backdrop darkened exactly once', { timeout: 60000 }, async () => {
   const fixture = await createDashboardFixture();
   try {
-    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await fixture.browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     page.errors = [];
     page.on('pageerror', error => page.errors.push(error.message));
     await serveAssets(page);

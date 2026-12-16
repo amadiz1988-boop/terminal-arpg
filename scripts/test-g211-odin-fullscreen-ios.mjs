@@ -122,7 +122,7 @@ const turnPhone = async (page, wide) => {
   await page.setViewportSize(wide ? { width: 844, height: 390 } : { width: 390, height: 664 });
   await page.evaluate(() => window.turned);
 };
-const WINDOW = ['全螢幕'], PORTRAIT = ['隱藏介面', '沉浸模式', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '沉浸模式', '拍照', '轉直向', '關閉全螢幕']; // 12/06 portrait has 拍照／錄影 too; 12/06 隱藏介面 first
+const WINDOW = ['全螢幕'], PORTRAIT = ['隱藏介面', '沉浸模式', '拍照', '轉橫向', '收起工具列', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '沉浸模式', '拍照', '轉直向', '收起工具列', '關閉全螢幕']; // 12/06 portrait has 拍照／錄影 too; 12/06 隱藏介面 first // a9f06f8b8 (#797 R4b): 收起工具列 left of close
 const PORTRAIT_REC = [...PORTRAIT.slice(0, 2), '錄影', ...PORTRAIT.slice(2)], LANDSCAPE_REC = [...LANDSCAPE.slice(0, 2), '錄影', ...LANDSCAPE.slice(2)];
 const toLandscape = async page => { await press(page, '全螢幕'); await turnPhone(page, true); };
 const shot = async (page, name) => {

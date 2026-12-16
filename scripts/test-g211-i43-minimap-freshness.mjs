@@ -96,7 +96,8 @@ function rig() {
   vm.runInContext(slice('const characterBaseStatKeys', 'let lastInvalidCharacterStatSignature'), c, { filename: 'app.js#domains' });
   vm.runInContext(slice('function mergeDomainRevisions(', '// G8L-211 hotfix: the push merge guard'), c, { filename: 'app.js#revisions' });
   vm.runInContext(slice('function mergeProjectedDerived(', 'function mergePartialCharacter('), c, { filename: 'app.js#merge' });
-  vm.runInContext(slice('function sampleMinimapTrack(', 'function syncMinimapCanvas('), c, { filename: 'app.js#minimap' });
+  vm.runInContext(slice('const hasHan = ', 'function mapDisplayLabel('), c, { filename: 'app.js#mapDisplayName' }); // ac2bd79cd: the minimap line names the map in Chinese
+  vm.runInContext(slice('const trackAt = ', 'function syncMinimapCanvas('), c, { filename: 'app.js#minimap' }); // 91a4b7655 (#651): sampleMinimapTrackInto and its scratch sit before the old shell
   vm.runInContext(slice('function renderMinimap(', '\n}\n') + '\n}\n', c, { filename: 'app.js#renderMinimap' });
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c, { filename: 'app.js#stream-health' });
   // applyStateBody's minimap part (app.js applyStateBody): merge the derived block, then renderMinimap with combatObserved.
