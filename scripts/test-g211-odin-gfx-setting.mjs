@@ -145,7 +145,7 @@ void test('擋風玻璃：關／淡／標準 照 STRENGTH；畫面增強關時�
 void test('關：預抓也不抓；一開始就是省電／關（安裝時讀設定）；關著再慢也不降、不報', () => withBake(async () => {
   const levels = [], { r, fx, asked } = await rainy('off', { io: { onLevel: lv => levels.push(lv) } });
   fx(); const n = asked.length;
-  r.gfx.prefetchBake('g8l_hub'); await settle(r); assert.equal(asked.length, n, 'prefetch skipped while 關');
+  r.gfx.prefetchBake('prt_fild08'); await settle(r); assert.equal(asked.length, n, 'prefetch skipped while 關');
   for (let i = 0; i < 30000 / 60; i++) fx(60);
   assert.deepEqual(levels, []); assert.equal(r.gfx.degraded(), false);
   const save = rig({ io: { enabled: () => 'save' } }); assert.equal(save.gfx.level(), LEVEL.LEGACY_SHADOW, 'installed in 省電: level 3 before the first frame');
@@ -168,3 +168,17 @@ void test('app.js syncGfxControls：勾選、玻璃停用、狀態字（標準�
   assert.deepEqual(run({ gfxEnhance: 'save', glassStrength: 'light' }, true), ['save', 'light', false, '目前：省電']);
   assert.deepEqual(run({ gfxEnhance: false, glassStrength: 'off' }), ['off', 'off', true, '目前：關']);
 });
+
+void test('標準（R1b）：視窗對齊後（hold）— 慢窗中間隔一個快窗不算連續；hold 清掉慢窗連數、重給 settle；回標準也重給 settle', () => withBake(async () => {
+  const { r, fx } = await rainy('std');
+  const slow = ms => { for (let s = 0; s < ms; s += 60) fx(60); }, fast = ms => { for (let s = 0; s < ms; s += 16.7) fx(); };
+  const align = () => { r.gfx.hold(); fast(3100); }; // settle 之後第一幀起算視窗
+  align(); slow(5000); fast(5000); slow(5000); fast(6000);
+  assert.equal(r.gfx.level(), LEVEL.FULL, 'slow, fast, slow: not two in a row');
+  align(); slow(5000); r.gfx.hold(); slow(7900); fast(6000);
+  assert.equal(r.gfx.level(), LEVEL.FULL, 'hold clears the run and gives 3 s again (the 7.9 s slow is one window after it)');
+  r.settings.enabled = 'save'; fx(); r.settings.enabled = 'std'; slow(7900); fast(6000);
+  assert.equal(r.gfx.level(), LEVEL.FULL, 'back to 標準: 3 s again');
+  align(); slow(10100);
+  assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, 'control: two slow windows in a row do step down');
+}));
