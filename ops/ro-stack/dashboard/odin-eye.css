@@ -225,9 +225,9 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 #game .combat-window > .odin-drone-pad > button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent !important; color: var(--glass-icon-ink); cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 #game .combat-window > .odin-drone-pad > button > i { display: grid; place-items: center; margin: 6px; font: 600 13px/1 var(--glass-font, system-ui); font-style: normal; background-color: var(--glass-icon-fill); }
 #game .combat-window > .odin-drone-pad > button:active > i { filter: brightness(1.35); }
-/* 啟用＝工具列那個金色（沉浸模式鈕開著：.odin-fs-immersive[aria-pressed="true"]）；體感開著＝金。速度檔（.odin-drone-sens，一直顯示、字 1×／1.5×／2× 在 32px 圓裡）與其他鈕同尺寸同底色，沒有文字膠囊。 */
+/* 啟用＝工具列那個金色（沉浸模式鈕開著：.odin-fs-immersive[aria-pressed="true"]）；體感開著＝金。回正（.odin-drone-level）只在體感開著時出現，與其他鈕同尺寸同底色。 */
 #game .combat-window > .odin-drone-pad > .odin-drone-gyro[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }
-#game .combat-window > .odin-drone-pad > .odin-drone-sens[hidden] { display: none; }
+#game .combat-window > .odin-drone-pad > .odin-drone-level[hidden] { display: none; }
 .odin-drone-pad svg { width: 18px; height: 18px; }
 #game .combat-window > .odin-drone-notice { position: absolute; z-index: 3; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; background: rgb(0 0 0 / 55%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); pointer-events: none; white-space: nowrap; }
 #game .combat-window > .odin-drone-notice[hidden] { display: none; }
@@ -239,8 +239,6 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 .odin-tour-svg .t-finger > circle { fill: rgb(255 255 255 / 30%); stroke: rgb(255 255 255 / 90%); stroke-width: 1.5; }
 .odin-tour-svg .t-push { animation: odin-tour-push 1.4s ease-in-out infinite; }
 .odin-tour-svg .t-drag { animation: odin-tour-drag 1.4s ease-in-out infinite; }
-.odin-tour-svg .t-spread-a { animation: odin-tour-spread-a 1.4s ease-in-out infinite; }
-.odin-tour-svg .t-spread-b { animation: odin-tour-spread-b 1.4s ease-in-out infinite; }
 .odin-tour-bar { position: absolute; left: 50%; top: calc(112px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 4px 6px 4px 14px; border-radius: 16px; background: rgb(0 0 0 / 70%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); }
 .odin-tour-skip { flex-shrink: 0; }
 .odin-tour-svg .t-phone { fill: rgb(0 0 0 / 70%); stroke: #fff; stroke-width: 2; stroke-linecap: round; transform-box: fill-box; transform-origin: center; animation: odin-tour-tilt 2.4s ease-in-out infinite; }
@@ -256,8 +254,6 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 @keyframes odin-tour-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: 0.45; } }
 @keyframes odin-tour-push { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: 0 var(--dy); opacity: 1; } 100% { translate: 0 var(--dy); opacity: 0; } }
 @keyframes odin-tour-drag { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: var(--dx) var(--dy); opacity: 1; } 100% { translate: var(--dx) var(--dy); opacity: 0; } }
-@keyframes odin-tour-spread-a { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: -48px 48px; opacity: 1; } 100% { translate: -48px 48px; opacity: 0; } }
-@keyframes odin-tour-spread-b { 0%, 10% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: 48px -48px; opacity: 1; } 100% { translate: 48px -48px; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .odin-tour-svg * { animation: none !important; } }
 
 /* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
