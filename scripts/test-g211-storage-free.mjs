@@ -56,7 +56,7 @@ test('saving another setting retains an old minimum-Zeny value without changing 
 });
 
 test('existing supply-cycle writer clears the old fee instead of preserving 40', async () => {
-  const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
   const body = source.slice(source.indexOf('async function saveSupplyCycle('), source.indexOf('  const buyBlock', source.indexOf('async function saveSupplyCycle(')));
   const entries = body.slice(body.indexOf('for (const [name, value] of [') + 'for (const [name, value] of ['.length, body.indexOf('  ])'));
   // Execute the actual writer entry list; do not start Dashboard or read a real config.
