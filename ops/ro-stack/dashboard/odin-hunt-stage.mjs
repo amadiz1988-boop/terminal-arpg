@@ -319,7 +319,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       if (on && exploring() && droneStart(tick)) return;
       if (!on && drone.on()) { droneEnd(false); return; }
       director.set(on, tick); cinema.set(Boolean(on)); guard.reset(); comicWas = false;
-      if (on) diary.enter(tick); else diary.note('exit');
+      if (on) { diary.enter(tick); panes.prepare(Renderer.getContext()); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
       if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。

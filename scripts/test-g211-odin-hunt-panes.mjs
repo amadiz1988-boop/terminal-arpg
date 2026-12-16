@@ -28,7 +28,7 @@ function fakeGl() {
     deleteTexture: t => { if (lost) calls.push(['deleteAfterLost']); live.delete(t); },
     copyTexSubImage2D: (...a) => calls.push(['copy', s.READ_FRAMEBUFFER_BINDING, ...a.slice(2)]),
     drawArrays: () => calls.push(['draw', s.DRAW_FRAMEBUFFER_BINDING, on.BLEND, on.DEPTH_TEST, s.CURRENT_PROGRAM?.kind, tex.TEXTURE0]),
-    getProgramParameter: () => true, getUniformLocation: (_, k) => k, getAttribLocation: () => 0, isContextLost: () => lost,
+    getProgramParameter: () => { calls.push(['linkStatus']); return true; }, linkProgram: () => calls.push(['link']), getUniformLocation: (_, k) => k, getAttribLocation: () => 0, isContextLost: () => lost,
   };
   const gl = new Proxy({ drawingBufferWidth: W, drawingBufferHeight: H }, { get: (t, k) => (k in t ? t[k] : fns[k] ?? (typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {})) });
   const snapshot = () => JSON.stringify({ s, on, tex });
@@ -98,4 +98,14 @@ void test('panes: overlapping cells while they morph: the first cell goes on las
   p.show('c1', tri, null, -0); p.show('c2', tri, null, -1); p.show('c3', tri, null, -2);
   const from = f.calls.length; p.draw(f.gl);
   assert.deepEqual(f.calls.slice(from).filter(c => c[0] === 'draw' && c[1] === null).map(c => c[5]), [ids.c3, ids.c2, ids.c1]);
+});
+
+void test('panes: prepare (entering immersive) only sends the compile and link; the first take asks for the result once and does not compile again', () => {
+  const f = fakeGl(), p = createPanes(), n = k => f.calls.filter(c => c[0] === k).length;
+  p.prepare(f.gl);
+  assert.deepEqual([n('link'), n('linkStatus')], [1, 0], 'no wait for the link while entering');
+  p.prepare(f.gl); assert.equal(n('link'), 1, 'once');
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R);
+  assert.deepEqual([n('link'), n('linkStatus')], [1, 1], 'first use: the result, no second compile');
+  p.lost(); p.prepare(f.gl); assert.equal(n('link'), 2, 'context lost: compiled again on the next entry');
 });

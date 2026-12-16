@@ -25,9 +25,14 @@ const ENABLES = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TE
 export function createPanes() {
   let prog = null, vao = null, buf = null, fbo = null, fboRead = null, scratch = null, sw = 0, sh = 0, u = null;
   const panes = new Map(); // key -> { tex, w, h, O, L, R, poly, round }
-  function build(g) {
+  // 編譯分兩段：start 只送出 compile／link（瀏覽器在背景做，不等），build 第一次用到時才查結果。進沉浸時就 start（prepare），
+  // 第一次分格不必當場等編譯（A/B 實測：當場編譯讓第一次分格前後約 2 秒出現 >50 ms 長任務）。
+  function start(g) {
     const shader = (type, src) => { const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); return s; };
     prog = g.createProgram(); g.attachShader(prog, shader(g.VERTEX_SHADER, VS)); g.attachShader(prog, shader(g.FRAGMENT_SHADER, FS)); g.linkProgram(prog);
+  }
+  function build(g) {
+    if (!prog) start(g);
     if (!g.getProgramParameter(prog, g.LINK_STATUS)) throw new Error(`odin panes: ${g.getProgramInfoLog(prog)}`);
     u = Object.fromEntries(['uView', 'uTex', 'uFlip', 'uH', 'uRadius', 'uR', 'uD', 'uSrc', 'uRound', 'uL'].map(k => [k, g.getUniformLocation(prog, k)]));
     vao = g.createVertexArray(); g.bindVertexArray(vao);
@@ -50,7 +55,7 @@ export function createPanes() {
       prog: g.getParameter(g.CURRENT_PROGRAM), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), arr: g.getParameter(g.ARRAY_BUFFER_BINDING), view: g.getParameter(g.VIEWPORT),
       on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE), scissor: g.getParameter(g.SCISSOR_BOX) };
     try {
-      if (!prog) build(g);
+      if (!u) build(g);
       ENABLES.forEach(k => g.disable(g[k])); g.colorMask(true, true, true, true); g.bindSampler(0, null);
       g.useProgram(prog); g.bindVertexArray(vao); g.bindBuffer(g.ARRAY_BUFFER, buf); g.uniform1i(u.uTex, 0);
       fn();
@@ -106,6 +111,7 @@ export function createPanes() {
     });
   }
   return {
+    prepare(g) { if (g && !prog && !g.isContextLost()) start(g); },
     take,
     // 這一幀這一格露出來的四邊形（主畫布像素、上到下）；round：圓角框 [x0, y0, x1, y1, 半徑]。null＝不貼。
     // z：疊的順序，小的先貼（變形時格會重疊：舊 2D 畫布各自 canvas.after 插在主畫布後面，越早建的越上面）。
