@@ -100,7 +100,6 @@ for (const token of [
   'target_unresolved',
   'inventory_full',
   'command_rejected',
-  'allowedFirstJobIds',
 ])
   assert.ok(dashboard.includes(token), `dashboard contract missing: ${token}`);
 for (const token of [

@@ -97,8 +97,6 @@ import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import {
   mkdir,
-  open as openFile,
-  readdir,
   rename,
   stat,
   unlink,
@@ -123,7 +121,6 @@ import {
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
 import {
   isApprovedIsolatedDatabaseName,
-  isIsolatedTestMode,
   isolatedWorkerStartRejection,
   normalizeRuntimeMode,
   parseIdentityAllowlist,
@@ -290,7 +287,6 @@ import {
   runWithWebLatencyTrace,
   withWebLatencyStage,
   webHotPathDiagnosticEnabled,
-  webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
   getRoAssetIndexVersion,
@@ -372,11 +368,6 @@ const firstJobContentPath = join(
 );
 const port = Number(process.env.RO_DASHBOARD_PORT ?? 8788);
 const host = process.env.RO_DASHBOARD_HOST ?? '127.0.0.1';
-const isolatedLatencyTrace =
-  webLatencyTraceEnabled &&
-  /^(?:1|true|on)$/i.test(
-    String(process.env.WEB_LATENCY_TRACE_ISOLATED ?? '').trim(),
-  );
 // Isolated test runtime mode. Unset means production: every existing behaviour
 // is preserved. RO_RUNTIME_MODE=isolated-test separates cloned fixture DATA
 // from execution INTENT so copied desired_running / state.json never launches
@@ -384,7 +375,6 @@ const isolatedLatencyTrace =
 // Enable only after the matching native command is deployed and accepted.
 const nativeSupplyPolicyCommandEnabled = process.env.PA_NATIVE_SUPPLY_POLICY_ENABLED === '1';
 const runtimeMode = normalizeRuntimeMode(process.env.RO_RUNTIME_MODE);
-const isolatedTestMode = isIsolatedTestMode(runtimeMode);
 const isolatedAutomationAccountAllowlist = parseIdentityAllowlist(
   process.env.RO_ISOLATED_AUTOMATION_ALLOWLIST,
 );
@@ -420,7 +410,6 @@ const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
 const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
-const mapPlayerCountCache = new Map();
 const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
@@ -1803,53 +1792,6 @@ function decodeHexText(value) {
   return Buffer.from(hex, 'hex').toString('utf8');
 }
 
-function splitNativeDialogMenu(options) {
-  const text = String(options ?? '');
-  if (!text) return [];
-  return text
-    .split(':')
-    .map((part) => part.replace(/\^[0-9A-Fa-f]{6}/g, '').trim())
-    .filter((part) => part.length > 0);
-}
-
-// Map the authoritative dialog row to the same browser-facing shape the page
-// already renders for OpenKore (`npcDialog.active/stage/message/responses`).
-// `source` lets the UI route the buttons through the SERVER_AGENT dialog
-// command instead of the legacy OpenKore `.cmd` path.
-function serverAgentNpcDialog(dialog) {
-  if (!dialog) return { active: false, source: 'persistent_agent' };
-  const responses = splitNativeDialogMenu(dialog.menuOptions);
-  if (!dialog.active)
-    return {
-      active: false,
-      source: 'persistent_agent',
-      npcName: dialog.npcName,
-      npcMap: dialog.npcMap,
-      phase: dialog.phase,
-    };
-  const stage =
-    dialog.waitingForInput && responses.length > 0
-      ? 'select'
-      : dialog.canNext
-        ? 'next'
-        : 'close';
-  return {
-    active: true,
-    source: 'persistent_agent',
-    npcId: dialog.npcId,
-    npcName: dialog.npcName,
-    npcMap: dialog.npcMap,
-    phase: dialog.phase,
-    message: dialog.message,
-    responses,
-    menuCount: dialog.menuCount,
-    canNext: dialog.canNext,
-    canClose: dialog.canClose,
-    waitingForInput: dialog.waitingForInput,
-    stage,
-  };
-}
-
 async function readServerAgentReadModel(charId, includeItemIdentity = false) {
   try {
     const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
@@ -2204,10 +2146,6 @@ async function readLatestNoviceCommand(charId, action) {
     `SELECT command_id,action,payload,command_status,COALESCE(reason_code,'') FROM persistent_agent_command WHERE char_id=${Number(charId)} AND action='${escapeSql(action)}' ORDER BY requested_at DESC LIMIT 1;`,
   );
   return parseNoviceCommandRow(output);
-}
-
-function commandStatusIsLive(command) {
-  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
 }
 
 const farmOperations = createFarmOperationLifecycle();
@@ -3796,9 +3734,6 @@ const webAuthSession = createWebAuthSession({
   loginClientAttempts,
   loginFailures,
 });
-function allowLogin(request, username) {
-  return webAuthSession.allowLogin(request, username);
-}
 function registrationClientHash(client) {
   return createHmac('sha256', secrets.databasePassword)
     .update(String(client))
@@ -4614,205 +4549,28 @@ async function bootstrapServerAgentOwnership(account, charId) {
   return { commandId: command.commandId };
 }
 
-async function accountCredentials(accountId) {
-  const output = await sql(
-    `SELECT userid,user_pass FROM login WHERE account_id=${Number(accountId)} LIMIT 1;`,
-  );
-  const row = output.split('\t');
-  return { username: row[0], password: row[1] };
+// G8L-211 D3: the OpenKore worker log projection is retired. Nothing writes the per-instance state.json or
+// .out.log worker logs any more (every OpenKore entry answers 409), so production always took the empty path; the routes
+// keep exactly that empty session and summary.
+const emptyLogProjectionSession = Object.freeze({
+  running: false,
+  startedAt: null,
+  projection: Object.freeze({ cursor: 0, lines: Object.freeze([]) }),
+});
+const emptyLogProjectionSummary = Object.freeze({
+  lines: Object.freeze([]),
+  visitedTargetMap: false,
+  kills: 0,
+  items: Object.freeze([]),
+  deaths: 0,
+  baseExpGained: 0,
+  jobExpGained: 0,
+});
+async function refreshLogProjection() {
+  return await withWebLatencyStage('bridge', async () => emptyLogProjectionSession);
 }
-
-const relevantLogPattern =
-  /Map Change|You attack|You use|attacks you|attacking Monster|gained|You are now (?:job )?level|Item Appeared|added to inventory|died|respawn|random route|Moving to|Auto-(?:storaging|selling|buying|storage|sell|buy)|Storage opened|Storage closed|Sold:|Bought:|storage/;
-const logProjectionCache = new Map();
-const logProjectionPromises = new Map();
-const logProjectionSessionCache = new Map();
-const logProjectionMetrics = {
-  bytesRead: 0,
-  fullScans: 0,
-  incrementalReads: 0,
-};
-
-async function currentWorkerState(id) {
-  const folder = join(instancesRoot, id);
-  let state;
-  try {
-    state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8'));
-  } catch {
-    return { running: false, startedAt: null, pid: null, stdout: null };
-  }
-  const pid = Number(state.pid);
-  let running = false;
-  if (Number.isSafeInteger(pid) && pid > 0) {
-    try {
-      process.kill(pid, 0);
-      running = true;
-    } catch {}
-  }
-  const stdout = String(state.stdout ?? '');
-  const normalizedStdout = normalize(stdout);
-  const stdoutRelative = relative(folder, normalizedStdout);
-  const safeStdout = stdout && !stdoutRelative.startsWith('..') && !isAbsolute(stdoutRelative)
-    ? normalizedStdout
-    : null;
-  return {
-    running,
-    startedAt: Number(state.startedAt) || null,
-    pid: Number.isSafeInteger(pid) && pid > 0 ? pid : null,
-    stdout: safeStdout,
-  };
-}
-
-async function latestWorkerLog(id, worker) {
-  if (worker.stdout) {
-    const info = await stat(worker.stdout).catch(() => null);
-    if (info?.isFile()) return { path: worker.stdout, info };
-  }
-  const cached = logProjectionCache.get(id);
-  if (cached?.path) {
-    const info = await stat(cached.path).catch(() => null);
-    if (info?.isFile()) return { path: cached.path, info };
-  }
-  const logs = join(instancesRoot, id, 'logs');
-  const files = (await readdir(logs).catch(() => [])).filter((name) =>
-    name.endsWith('.out.log'),
-  );
-  const ranked = await Promise.all(
-    files.map(async (name) => ({
-      path: join(logs, name),
-      info: await stat(join(logs, name)),
-    })),
-  );
-  ranked.sort((a, b) => b.info.mtimeMs - a.info.mtimeMs);
-  return ranked[0] ?? null;
-}
-
-function newLogProjection(path) {
-  return {
-    path,
-    offset: 0,
-    cursor: 0,
-    lines: [],
-    loot: new Map(),
-    visitedTargetMap: false,
-    kills: 0,
-    deaths: 0,
-    baseExpGained: 0,
-    jobExpGained: 0,
-    liveBase: 0,
-    liveJob: 0,
-  };
-}
-
-function ingestRelevantLogLine(projection, rawLine) {
-  const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
-  if (!relevantLogPattern.test(line)) return;
-  projection.cursor += 1;
-  projection.lines.push(line);
-  if (projection.lines.length > logProjectionLineLimit)
-    projection.lines.splice(
-      0,
-      projection.lines.length - logProjectionLineLimit,
-    );
-  const item = line.match(/Item added to inventory: (.+?) \(\d+\) x (\d+)/);
-  if (item)
-    projection.loot.set(
-      item[1],
-      (projection.loot.get(item[1]) ?? 0) + Number(item[2]),
-    );
-  const exp = line.match(/You have gained (\d+)\/(\d+)/);
-  if (exp) {
-    projection.baseExpGained += Number(exp[1]);
-    projection.jobExpGained += Number(exp[2]);
-    if (exp[1] !== '0' || exp[2] !== '0') projection.kills += 1;
-  }
-  if (line.includes('Map Change: prt_fild08'))
-    projection.visitedTargetMap = true;
-  if (line.includes('You have died')) projection.deaths += 1;
-  const baseLevel = line.match(/You are now level (\d+)/);
-  if (baseLevel) projection.liveBase = Number(baseLevel[1]);
-  const jobLevel = line.match(/You are now job level (\d+)/);
-  if (jobLevel) projection.liveJob = Number(jobLevel[1]);
-}
-
-async function refreshLogProjectionOnce(id) {
-  const worker = await currentWorkerState(id);
-  const selected = await latestWorkerLog(id, worker);
-  if (!selected)
-    return { ...worker, projection: newLogProjection(null) };
-  let projection = logProjectionCache.get(id);
-  const reset = !projection || projection.path !== selected.path || selected.info.size < projection.offset;
-  if (reset) {
-    projection = newLogProjection(selected.path);
-    logProjectionCache.set(id, projection);
-    if (selected.info.size > 0) logProjectionMetrics.fullScans += 1;
-  } else if (selected.info.size > projection.offset) {
-    logProjectionMetrics.incrementalReads += 1;
-  }
-  if (selected.info.size > projection.offset) {
-    const handle = await openFile(selected.path, 'r');
-    try {
-      const chunk = Buffer.allocUnsafe(1024 * 1024);
-      while (projection.offset < selected.info.size) {
-        const length = Math.min(chunk.length, selected.info.size - projection.offset);
-        const { bytesRead } = await handle.read(
-          chunk,
-          0,
-          length,
-          projection.offset,
-        );
-        if (!bytesRead) break;
-        const lastNewline = chunk.lastIndexOf(10, bytesRead - 1);
-        if (lastNewline < 0) break;
-        const consumed = lastNewline + 1;
-        logProjectionMetrics.bytesRead += consumed;
-        const text = chunk.subarray(0, consumed).toString('utf8');
-        for (const line of text.split('\n'))
-          if (line) ingestRelevantLogLine(projection, line);
-        projection.offset += consumed;
-      }
-    } finally {
-      await handle.close();
-    }
-  }
-  return { ...worker, projection };
-}
-
-async function refreshLogProjection(id) {
-  return await withWebLatencyStage('bridge', async () => {
-  const cachedSession = logProjectionSessionCache.get(id);
-  if (
-    cachedSession &&
-    Date.now() - cachedSession.at < OBSERVATION_POLICY.requestCoalescingMs
-  )
-    return cachedSession.value;
-  const pending = logProjectionPromises.get(id);
-  if (pending) return await pending;
-  const task = refreshLogProjectionOnce(id);
-  logProjectionPromises.set(id, task);
-  try {
-    const value = await task;
-    logProjectionSessionCache.set(id, { at: Date.now(), value });
-    return value;
-  } finally {
-    if (logProjectionPromises.get(id) === task)
-      logProjectionPromises.delete(id);
-  }
-  });
-}
-
-function logProjectionSummary(projection) {
-  return {
-    lines: projection.lines.slice(-logProjectionInitialLines),
-    visitedTargetMap: projection.visitedTargetMap,
-    kills: projection.kills,
-    items: [...projection.loot.entries()]
-      .map(([name, amount]) => ({ name, amount }))
-      .sort((a, b) => b.amount - a.amount),
-    deaths: projection.deaths,
-    baseExpGained: projection.baseExpGained,
-    jobExpGained: projection.jobExpGained,
-  };
+function logProjectionSummary() {
+  return emptyLogProjectionSummary;
 }
 async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
   // P2-OPENKORE-EXIT-MAINLINE (row 38): OpenKore status.json is not an authority
@@ -4861,39 +4619,6 @@ async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
       statusSnapshotReadState.set(id, { at: Date.now(), pending: null });
   }
   });
-}
-
-async function queryMapPlayerCount(mapName) {
-  const map = String(mapName ?? '').trim();
-  if (!map) return 0;
-  const now = Date.now();
-  const cached = mapPlayerCountCache.get(map);
-  if (cached && now - cached.at < 1000) return cached.value;
-  if (cached?.pending) return await cached.pending;
-  const pending = sql(
-    `SELECT COUNT(*) FROM \`char\` WHERE online=1 AND last_map='${escapeSql(map)}';`,
-  )
-    .then((output) => Number(output || 0))
-    .then((value) => {
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    })
-    .catch(() => {
-      const value = mapPlayerCountCache.get(map)?.value ?? 0;
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    });
-  mapPlayerCountCache.set(map, {
-    at: cached?.at ?? 0,
-    value: cached?.value ?? 0,
-    pending,
-  });
-  return await pending;
-}
-
-async function withMapPlayerCount(live) {
-  if (!live || !Object.hasOwn(live, 'map')) return live;
-  return { ...live, mapPlayerCount: await queryMapPlayerCount(live.map) };
 }
 
 // A SERVER_AGENT-owned character has no OpenKore worker text log, and the
@@ -6132,44 +5857,6 @@ async function queueItemAction(account, input) {
 const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
 // G8L-211 chat room P1: session-bound social_chatroom_create / _join / _leave PA command (chat-room-contract.mjs).
 const submitChatroom = createChatroomSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
-const allowedSocialChannels = new Set([
-  'public',
-  'private',
-  'party',
-  'guild',
-  'clan',
-  'battleground',
-  'map',
-  'global',
-  'trade',
-  'support',
-  'ally',
-]);
-const socialTargetPattern = /^[\p{L}\p{N}_ ]{2,24}$/u;
-const allowedFirstJobs = new Set([
-  'swordman',
-  'mage',
-  'archer',
-  'acolyte',
-  'merchant',
-  'thief',
-  'supernovice',
-  'taekwon',
-  'gunslinger',
-  'ninja',
-]);
-const allowedFirstJobIds = new Set([
-  // job-table:begin first-job
-  1, 2, 3, 4, 5, 6, 23, 24, 25, 4046,
-  // job-table:end first-job
-]);
-const renewalStartPoints = Object.freeze([
-  { map: 'iz_int', x: 18, y: 26 },
-  { map: 'iz_int01', x: 18, y: 26 },
-  { map: 'iz_int02', x: 18, y: 26 },
-  { map: 'iz_int03', x: 18, y: 26 },
-  { map: 'iz_int04', x: 18, y: 26 },
-]);
 // G8L-108: saveFirstJobTarget (the only terminal_target_job$ writer) was removed with the
 // retired creation-time first-job intent. Historical rows are only read, never written.
 function enforceSocialRateLimit(accountId, action) {
@@ -6256,22 +5943,6 @@ async function readPublicChatFeed(account, cursorText) {
     return [commandId, charId, at, text, action];
   });
   return selectPublicChatFeed(rows, viewer, cursorText);
-}
-
-// P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a
-// Web quest action has no native SERVER_AGENT path yet, fail explicitly with a
-// bounded code so the gap stays visible instead of silently regressing.
-async function assertNotServerAgentOpenKoreFallback(account, charId, code) {
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
-  if (controller.available && controller.controller === SERVER_AGENT_OWNER)
-    throw new HttpError(501, code);
-  if (
-    !controller.available &&
-    controller.unavailableReason === 'agent_status_unavailable'
-  )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 }
 
 async function queueJobChangeAction(account, input) {
@@ -6488,29 +6159,12 @@ async function readSocialEvents(id, fallbackSender = '') {
     );
 }
 
-async function socialEventRevision(id) {
-  try {
-    const metadata = await stat(join(instancesRoot, id, 'social.jsonl'));
-    return `${metadata.size}:${Math.trunc(metadata.mtimeMs)}`;
-  } catch {
-    return 'missing';
-  }
-}
-
 const baseStats = new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']);
-const statCommandConfirmationTimeoutMs = 5_000;
 const statCommandResultCacheMs = 60_000;
 function statusPointCost(value) {
   return value < 100
     ? 2 + Math.floor((value - 1) / 10)
     : 16 + 4 * Math.floor((value - 100) / 5);
-}
-function spentStatusPoints(character) {
-  let total = 0;
-  for (const statName of baseStats)
-    for (let value = 1; value < Number(character[statName]); value++)
-      total += statusPointCost(value);
-  return total;
 }
 function validateCharacterCommandRevision(
   input,
@@ -7577,20 +7231,7 @@ function isolatedWorkerLaunchRejection(account) {
     characterAllowlist: isolatedAutomationCharacterAllowlist,
   });
 }
-// Fail fast, never silently fall back. Production mode returns null here, so
-// the default path is byte-for-byte unchanged.
-function authorizeWorkerLaunch(account) {
-  const rejection = isolatedWorkerLaunchRejection(account);
-  if (!rejection) return;
-  const error = new Error(`${rejection.code}: ${rejection.reason}`);
-  error.code = rejection.code;
-  console.error(error.message);
-  throw error;
-}
 async function startWorker() {
-  openKoreWebControlRetired();
-}
-async function startWorkerOnce() {
   openKoreWebControlRetired();
 }
 async function stopWorker() {
@@ -8767,8 +8408,10 @@ async function handleDashboardRequest(request, response) {
             signal: 'state.json + pid',
           },
           logProjection: {
-            ...logProjectionMetrics,
-            cachedWorkers: logProjectionCache.size,
+            bytesRead: 0,
+            fullScans: 0,
+            incrementalReads: 0,
+            cachedWorkers: 0,
             lineLimit: logProjectionLineLimit,
           },
           webPresence: webPresenceSummary(),
