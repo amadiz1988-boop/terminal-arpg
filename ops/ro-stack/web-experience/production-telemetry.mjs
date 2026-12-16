@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { normalizeRotateDiag } from "../dashboard/lobby-rotate-diag.mjs";
+import { normalizeHuntDiag } from "../dashboard/odin-hunt-diary.mjs";
 import {
   appendFile,
   mkdir,
@@ -358,6 +359,16 @@ export function createProductionTelemetry({
       const startedAt = performance.now();
       try {
         counters.received += 1;
+        // G8L-211 immersive-hunt-crash：狩獵沉浸的真機紀錄，每個帳號都收（卡死回報的玩家不一定在 canary 名單）；白名單正規化、不帶帳號，同一個有界佇列與滾動檔。
+        if (enabled && input?.actionId === "immersive_hunt_diag") {
+          const event = normalizeHuntDiag(input);
+          if (!event || closed || pendingRotateDiag >= 100) { counters.rejected += 1; return { accepted: false, errors: [event ? "DIAG_QUEUE_FULL" : "INVALID_HUNT_DIAG"] }; }
+          pendingRotateDiag += 1;
+          enqueue([{ ...event, deploymentId: deployment.deploymentId }]);
+          void writeQueue.finally(() => { pendingRotateDiag -= 1; });
+          counters.accepted += 1;
+          return { accepted: true, emitted: 1, errors: [] };
+        }
         if (!isEligible(identity))
           return { accepted: false, dropped: false, reason: enabled ? "CANARY_NOT_ELIGIBLE" : "CANARY_DISABLED" };
         // 暫時診斷，取證後刪。Same bounded rolling sink, no action sampling and no account-derived key.

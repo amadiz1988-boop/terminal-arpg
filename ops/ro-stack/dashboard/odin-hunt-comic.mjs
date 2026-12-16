@@ -133,3 +133,25 @@ export function createComic({ now, left, n, land, reduced = false, can = () => t
     },
   };
 }
+
+// 分格保護（任務條件 R3；使用者 12/16 核准「手機嚴重卡住時自動收回成一個畫面，平常照樣有分格」，DECISIONS.md 末列）。只看分格進行中的幀：
+// 單幀 ≥ oneMs，或連續 runN 幀都 ≥ runMs ＝嚴重卡住，回 true（舞台叫導演走既有的合格收尾 seq.end）。30 fps（33 ms）穩定不算。
+// 換圖、切回前景後 quietMs 內不算（那一幀的間隔是載入或背景暫停，不是分格造成的）。觸發一次：這次沉浸停用分格 offMs 再試；第二次：停到離開沉浸（reset）。
+export const GUARD = Object.freeze({ oneMs: 250, runMs: 100, runN: 3, quietMs: 1000, offMs: 300000 });
+export function createComicGuard() {
+  let run = 0, quietUntil = -Infinity, trips = 0, offUntil = -Infinity;
+  return {
+    reset() { run = 0; quietUntil = -Infinity; trips = 0; offUntil = -Infinity; },
+    quiet(now) { quietUntil = now + GUARD.quietMs; run = 0; },
+    allowed: now => now >= offUntil,
+    // ms：上一幀的間隔；comicOn：上一幀畫的是分格。
+    sample(ms, now, comicOn) {
+      if (!comicOn || now < quietUntil) { run = 0; return false; }
+      run = ms >= GUARD.runMs ? run + 1 : 0;
+      if (ms < GUARD.oneMs && run < GUARD.runN) return false;
+      run = 0; trips++; offUntil = trips >= 2 ? Infinity : now + GUARD.offMs;
+      return true;
+    },
+    trips: () => trips,
+  };
+}

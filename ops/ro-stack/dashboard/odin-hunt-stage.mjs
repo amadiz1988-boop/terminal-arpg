@@ -26,7 +26,8 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
-import { inset, bbox } from './odin-hunt-comic.mjs';
+import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
+import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO, SPEED } from './odin-drone.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
@@ -37,6 +38,12 @@ export function installHunt({ lens, panel, exploring = () => false }) {
   const flyer = { on: () => true, optics: () => drone.optics() };
   const cinema = installCinema({ director: () => (drone.on() ? flyer : director), lens, film: false });
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
+  // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
+  const guard = createComicGuard(); let comicWas = false, resumed = false;
+  // 真機紀錄（odin-hunt-diary.mjs）：只在狩獵沉浸中記；context lost 不論何時都記一筆。
+  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { dofLevel: cinema.diagnostics().dof?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
+  try { Renderer.canvas?.addEventListener('webglcontextlost', () => diary.note('lost')); } catch { /* no canvas yet */ }
+  try { globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumed = true; }); } catch { /* no DOM */ }
   let pip = null, pipShown = false, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
   // 每個頂點 9 個 float、前 3 個是世界座標 [x, −高, y]，同 Altitude.js:219 的換算）。導演用它判樹冠與近物（tops），取代「可走格估」。包 init 不改 vendor。
@@ -156,7 +163,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
     reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide, pip: () => pacer.available(),
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
-    panels: () => [0, 5, 3, 0][pacer.level()], tops, // 漫畫分格的格數上限照子畫面同一個量幀器（DESIGN-B §5.6.6：每幀最多多畫一格；降一級只剩 3 格、每 3 幀一次；再降不出）
+    panels: () => (guard.allowed(Renderer.tick) ? [0, 5, 3, 0][pacer.level()] : 0), tops, // 漫畫分格的格數上限照子畫面同一個量幀器（DESIGN-B §5.6.6：每幀最多多畫一格；降一級只剩 3 格、每 3 幀一次；再降不出）
   });
   // 投影：Legacy Renderer.resize 那一行（eyeProjection）；rect＝把畫面中心移到主格外接框的中心、以它的高為基準（分格時主畫布只露出主格）。
   let shifted = false;
@@ -255,6 +262,11 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
     if (flown) { pacer.idle(tick); if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {
+      if (resumed) { resumed = false; guard.quiet(tick); }
+      if (lastTick) diary.frame(tick, tick - lastTick, comicWas);
+      if (lastTick && guard.sample(tick - lastTick, tick, comicWas)) { director.fold(tick); diary.note('fold'); }
+      if (comicWas !== Boolean(show.comic)) diary.note(show.comic ? 'comicStart' : 'comicEnd');
+      comicWas = Boolean(show.comic);
       if (show.pip || show.comic) { if (lastTick) pacer.sample(tick - lastTick, tick); } else pacer.idle(tick);
       if (show.pip && pacer.due()) { const a = place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height], a); }
       if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }
@@ -276,7 +288,8 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       wanted = Boolean(on);
       if (on && exploring() && droneStart(tick)) return;
       if (!on && drone.on()) { droneEnd(false); return; }
-      director.set(on, tick); cinema.set(Boolean(on));
+      director.set(on, tick); cinema.set(Boolean(on)); guard.reset(); comicWas = false;
+      if (on) diary.enter(tick); else diary.note('exit');
       if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
@@ -285,7 +298,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
     look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
     zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },
-    map(tick, teleport) { droneEnd(true); director.map(tick, teleport); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）
+    map(tick, teleport) { droneEnd(true); director.map(tick, teleport); guard.quiet(tick); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）
     event: (event, tick) => director.event(event, tick),
     hold: tick => director.hold(tick),
     frame: tick => cinema.frame(tick), // 每幀畫完之後：鏡片與景深（焦點在誰由導演逐鏡給，含 dir）

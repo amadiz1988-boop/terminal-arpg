@@ -347,6 +347,7 @@ const browserFiles = [
   "odin-glass.mjs",
   "odin-hub-npcs.mjs",
   "odin-hunt-comic.mjs",
+  "odin-hunt-diary.mjs",
   "odin-hunt-director.mjs",
   "odin-hunt-flight.mjs",
   "odin-hunt-stage.mjs",
