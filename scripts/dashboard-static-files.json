@@ -848,6 +848,7 @@
     "odin-rain-audio.mjs",
     "odin-rbl-textures.mjs",
     "odin-tw-chatter.mjs",
+    "odin-tw-damage.mjs",
     "vendor/rbl/Engine/MapEngine/Item.js",
     "vendor/rbl/Engine/MapEngine/Pet.js",
     "vendor/rbl/Renderer/ItemObject.js",
