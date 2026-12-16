@@ -33,6 +33,13 @@ const AVOID_REASONS = { STALE_REVISION: '角色狀態剛更新，避開清單尚
   INVALID_TRANSITION: '角色目前不在掛機中，避開清單會在下次開始掛機時生效',
   invalid_transition: '角色目前不在掛機中，避開清單會在下次開始掛機時生效' };
 const avoidReasonText = (code) => AVOID_REASONS[code] ?? globalThis.StateDelta?.knownReasonText?.(code) ?? '避開清單尚未套用，請稍後再試';
+// G8L-287: a mob sits in at most one list; picking it in the other one moves it and says so (CONTRACT.md).
+const MOB_LISTS = {
+  avoid: { other: 'priority', title: '選擇避開的怪物', note: '避開＝不主動攻擊；被怪物鎖定時仍會還手。', keep: '已避開的怪物', name: '避開的怪物',
+    inOther: '目前在優先攻擊，選了會移到避開' },
+  priority: { other: 'avoid', title: '選擇優先攻擊的怪物', note: '優先攻擊＝同時有好幾隻怪時先打清單上的，越早加入越優先；正在攻擊你的怪物仍會先處理。',
+    keep: '已選的怪物', name: '優先攻擊', inOther: '目前在避開清單，選了會移到優先攻擊' },
+};
 const mounts = new WeakMap();
 const executionScopeText = (execution) => '戰鬥設定下次開始掛機時生效；' +
   (execution?.applied === true ? '補給設定已由伺服器確認' : '補給設定尚未經伺服器確認');
@@ -78,6 +85,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     (execution?.applied === true || execution?.editable === true);
   // HUNT_SETTINGS_V3 Native safety is attested separately by the server.
   const safety = () => editable() && execution?.capabilities?.['combat.huntSafety'] === 'SUPPORTED';
+  // G8L-287 priority list: shown (inside the safety() block) only once the server attests the Native that reads it.
+  const ranked = () => execution?.capabilities?.['combat.huntSafety.priorityMobIds'] === 'SUPPORTED';
   // G8L-211: the weight system is retired (Native MaxWeight 100M); the potion-% sliders are weight based, so the bottle stepper is the only UI.
   const weightsEnabled = () => false;
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
@@ -117,6 +126,12 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     '<div class="hs-row' + (below ? ' is-stack' : '') + (cls ? ' ' + cls : '') + '">' + ico(icon, sym) +
     '<div class="hs-txt"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' +
     '<div class="hs-ctl">' + ctl + '</div>' + (below ? '<div class="hs-below">' + below + '</div>' : '') + '</div>';
+  // Avoid and priority lists share the row, chips and picker; data-un<kind> removes a chip.
+  const mobListRow = (kind, sym, title, sub) => { const list = view.combat[kind];
+    return row({ sym, title, sub: '已選 ' + list.length + ' / ' + AVOID_MOB_LIMIT + ' 種・' + sub,
+      ctl: '<button type="button" class="hs-pill ' + B + '" data-sheet="' + kind + '">選擇</button>',
+      below: list.length ? '<div class="hs-chips">' + list.map((id) => '<button type="button" class="hs-chip ' + B + '" data-un' + kind + '="' + id + '" aria-pressed="true">' +
+        (monsterIconPath(id) ? '<img src="' + esc(monsterIconPath(id)) + '" alt="" data-hs-ico>' : '') + esc(monsterName(id, mobInfo.get(id)?.name)) + ' ✕</button>').join('') + '</div>' : '' }); };
   const sw = (path) => '<label class="hs-switch"><input type="checkbox" data-k="' + path + '"' + (get(path) ? ' checked' : '') + '><span></span></label>';
   const paintRange = (input) => input.style.setProperty('--p', ((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100 + '%');
   const slider = (path, [min, max, step], unit) => {
@@ -151,10 +166,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         row({ icon: itemIconPath(601), title: '被圍攻時用蒼蠅翅膀', sub: '同時攻擊我的怪物達到數量', ctl: sw('combat.flyMob.on'),
           below: c.flyMob.on ? stepper('combat.flyMob.count', LIMITS.mobCount, ' 隻') : '' }),
         row({ sym: '☠', title: '遇到 MVP 自動避開', sub: '不攻擊 MVP，被 MVP 盯上時瞬移', ctl: sw('combat.mvpAvoid') }),
-        row({ sym: '⛔', title: '避開的怪物', sub: '已選 ' + c.avoid.length + ' / ' + AVOID_MOB_LIMIT + ' 種・不主動攻擊，被怪物鎖定時仍會還手',
-          ctl: '<button type="button" class="hs-pill ' + B + '" data-sheet="avoid">選擇</button>',
-          below: c.avoid.length ? '<div class="hs-chips">' + c.avoid.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unavoid="' + id + '" aria-pressed="true">' +
-            (monsterIconPath(id) ? '<img src="' + esc(monsterIconPath(id)) + '" alt="" data-hs-ico>' : '') + esc(monsterName(id, mobInfo.get(id)?.name)) + ' ✕</button>').join('') + '</div>' : '' }),
+        mobListRow('avoid', '⛔', '避開的怪物', '不主動攻擊，被怪物鎖定時仍會還手'),
+        ...(ranked() ? [mobListRow('priority', '🎯', '優先攻擊的怪物', '先打清單上的怪，越前面越優先；正在攻擊你的怪物仍會先處理')] : []),
       ] : []),
       group('死亡處理'),
       row({ sym: '✝', title: '死亡後自動回補', sub: '回世界樹補給後返回掛機地圖', cls: 'is-locked', ctl: '固定' }),
@@ -266,19 +279,22 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
           row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned, ctl: '<span class="hs-check"></span>' }) + '</button>');
       if (!items.length) items = ['<p class="hs-note">沒有可加入的技能。</p>'];
-    } else if (ui.sheet === 'avoid') {
-      title = '選擇避開的怪物';
-      const picked = new Set(view.combat.avoid); const full = picked.size >= AVOID_MOB_LIMIT;
+    } else if (MOB_LISTS[ui.sheet]) {
+      const kind = ui.sheet, other = MOB_LISTS[kind].other;
+      title = MOB_LISTS[kind].title;
+      const picked = new Set(view.combat[kind]); const full = picked.size >= AVOID_MOB_LIMIT;
       const { map, rows, failed } = ui.mobs;
-      items = ['<p class="hs-note">避開＝不主動攻擊；被怪物鎖定時仍會還手。MVP 由「遇到 MVP 自動避開」開關控制。已選 ' + picked.size + ' / ' + AVOID_MOB_LIMIT + ' 種，清單所有地圖共用。</p>'];
-      if (!map) items.push('<p class="hs-note">尚未選定掛機地圖，選好地圖後這裡會列出該地圖的怪物；已避開的怪物仍可在設定頁移除。</p>');
+      items = ['<p class="hs-note">' + MOB_LISTS[kind].note + 'MVP 由「遇到 MVP 自動避開」開關控制。已選 ' + picked.size + ' / ' + AVOID_MOB_LIMIT + ' 種，清單所有地圖共用。</p>'];
+      if (ui.moved) items.push('<p class="hs-note">' + esc(ui.moved) + '</p>');
+      if (!map) items.push('<p class="hs-note">尚未選定掛機地圖，選好地圖後這裡會列出該地圖的怪物；' + MOB_LISTS[kind].keep + '仍可在設定頁移除。</p>');
       else if (failed) items.push('<p class="hs-note">怪物資料讀取失敗，請關閉後再開一次。</p>');
       else if (!rows) items.push('<p class="hs-note">正在讀取怪物資料…</p>');
       else if (!rows.length) items.push('<p class="hs-note">這張地圖沒有怪物資料。</p>');
       for (const mob of rows ?? []) {
         const on = picked.has(mob.id); const locked = mob.isMvp; const blocked = !on && full;
-        const tags = [mob.isMvp ? 'MVP・由「遇到 MVP 自動避開」控制' : '', mob.isBoss && !mob.isMvp ? 'Boss' : '', mob.isResource ? '植物／資源怪' : '', blocked ? '已達上限' : ''].filter(Boolean);
-        items.push('<button type="button" class="hs-pick ' + B + '" data-pick="avoid" data-id="' + mob.id + '"' + (locked || blocked ? ' disabled' : '') + '>' +
+        const tags = [mob.isMvp ? 'MVP・由「遇到 MVP 自動避開」控制' : '', mob.isBoss && !mob.isMvp ? 'Boss' : '', mob.isResource ? '植物／資源怪' : '', blocked ? '已達上限' : '',
+          !locked && view.combat[other].includes(mob.id) ? MOB_LISTS[kind].inOther : ''].filter(Boolean);
+        items.push('<button type="button" class="hs-pick ' + B + '" data-pick="' + kind + '" data-id="' + mob.id + '"' + (locked || blocked ? ' disabled' : '') + '>' +
           row({ icon: monsterIconPath(mob.id), sym: '•', title: esc(monsterName(mob.id, mob.name)), sub: 'Lv ' + mob.level + '・' + mob.count + ' 隻' + (tags.length ? '・' + tags.map(esc).join('・') : ''),
             ctl: '<span class="hs-check' + (on ? ' is-on' : '') + '">' + (on ? '✓' : locked ? '🔒' : '') + '</span>' }) + '</button>');
       }
@@ -370,18 +386,20 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   }
 
   // Saved while farming: the server queued the minimal start_farm; its result comes on the command push (no polling).
-  async function followAvoidApply(apply, scope) {
-    if (!apply.commandId) { status = '已儲存，但' + avoidReasonText(apply.error); tone = 'is-warn'; return; }
-    status = '已儲存；正在套用避開清單…'; render();
+  // lists: which list the player changed (G8L-287 priority list rides on the same command).
+  async function followAvoidApply(apply, scope, lists = '避開清單') {
+    const say = (text, next) => { status = text.replaceAll('避開清單', lists); tone = next; };
+    if (!apply.commandId) { say('已儲存，但' + avoidReasonText(apply.error), 'is-warn'); return; }
+    say('已儲存；正在套用避開清單…', tone); render();
     try {
       const { commandResults, commandOutcome, waitForCommand } = await import('./command-wait.mjs');
       const row = await waitForCommand(commandResults(), apply.commandId, { charId: apply.charId, signal: scope.signal, timeoutMs: 30000 });
       if (!scope.isCurrent()) return;
       const outcome = row ? commandOutcome(row) : 'PENDING';
-      if (outcome === 'CONFIRMED') { status = '已儲存；避開清單已立即生效（其餘戰鬥設定下次開始掛機時生效）'; tone = 'is-ok'; }
-      else if (outcome === 'REJECTED') { status = '已儲存，但' + avoidReasonText(row.reasonCode); tone = 'is-warn'; }
-      else { status = '已儲存；避開清單已送出，尚未收到確認'; tone = 'is-warn'; }
-    } catch { if (scope.isCurrent()) { status = '已儲存；避開清單已送出，尚未收到確認'; tone = 'is-warn'; } }
+      if (outcome === 'CONFIRMED') say('已儲存；避開清單已立即生效（其餘戰鬥設定下次開始掛機時生效）', 'is-ok');
+      else if (outcome === 'REJECTED') say('已儲存，但' + avoidReasonText(row.reasonCode), 'is-warn');
+      else say('已儲存；避開清單已送出，尚未收到確認', 'is-warn');
+    } catch { if (scope.isCurrent()) say('已儲存；避開清單已送出，尚未收到確認', 'is-warn'); }
   }
 
   async function save() {
@@ -389,6 +407,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     serial++;
     const scope = requestScope();
     const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety() });
+    const lists = JSON.stringify(view.combat.priority) === JSON.stringify(saved.combat.priority) ? '避開清單'
+      : JSON.stringify(view.combat.avoid) === JSON.stringify(saved.combat.avoid) ? '優先攻擊清單' : '避開與優先攻擊清單';
     // Legacy bottle-count settings stay as stored until the player sets a percentage.
     const writeWeights = weightsEnabled() && (Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights));
     if (writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
@@ -406,7 +426,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       status = '已儲存；' + executionScopeText(body.execution);
       if (notices.includes('NO_ATTACK_SKILL_FALLBACK_MELEE')) status += '；沒有啟用的攻擊技能，已改為只用普攻';
       tone = 'is-ok';
-      if (body.avoidApply) await followAvoidApply(body.avoidApply, scope);
+      if (body.avoidApply) await followAvoidApply(body.avoidApply, scope, lists);
     } catch (error) {
       if (!scope.isCurrent()) return;
       const unknown = !error.status || error.status >= 500;
@@ -462,15 +482,24 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (d.tab) ui.tab = d.tab;
     else if (d.step) set(d.k, Math.min(Number(d.max), Math.max(Number(d.min), get(d.k) + Number(d.step))));
     else if (d.v !== undefined && d.k) set(d.k, d.n === '1' ? Number(d.v) : d.v);
-    else if (d.sheet) { ui.sheet = d.sheet; if (d.sheet === 'avoid') void loadAvoidRows(); }
+    else if (d.sheet) { ui.sheet = d.sheet; ui.moved = ''; if (MOB_LISTS[d.sheet]) void loadAvoidRows(); }
     else if (d.closeSheet !== undefined) ui.sheet = null;
     else if (d.remove) view.combat[d.remove].splice(Number(d.index), 1);
     else if (d.unkeep) view.supply.keepExtra = view.supply.keepExtra.filter((id) => id !== Number(d.unkeep));
     else if (d.pick === 'attack') { view.combat.attackSkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, sp: 30 }); ui.sheet = null; }
     else if (d.pick === 'recovery') { view.combat.recoverySkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, hp: 60 }); ui.sheet = null; }
     else if (d.unavoid) view.combat.avoid = view.combat.avoid.filter((id) => id !== Number(d.unavoid));
-    else if (d.pick === 'avoid') { const id = Number(d.id); const list = view.combat.avoid; const at = list.indexOf(id);
-      if (at >= 0) list.splice(at, 1); else if (list.length < AVOID_MOB_LIMIT && !mobInfo.get(id)?.isMvp) list.push(id); }
+    else if (d.unpriority) view.combat.priority = view.combat.priority.filter((id) => id !== Number(d.unpriority));
+    else if (MOB_LISTS[d.pick]) { const id = Number(d.id); const list = view.combat[d.pick]; const at = list.indexOf(id);
+      const other = MOB_LISTS[d.pick].other; ui.moved = '';
+      if (at >= 0) list.splice(at, 1);
+      else if (list.length < AVOID_MOB_LIMIT && !mobInfo.get(id)?.isMvp) {
+        list.push(id);
+        if (view.combat[other].includes(id)) {
+          view.combat[other] = view.combat[other].filter((entry) => entry !== id);
+          ui.moved = '「' + monsterName(id, mobInfo.get(id)?.name) + '」已從' + MOB_LISTS[other].name + '移到' + MOB_LISTS[d.pick].name + '（同一隻怪只能在其中一邊）';
+        }
+      } }
     else if (d.pick === 'keep') { const id = Number(d.id); const list = view.supply.keepExtra; const at = list.indexOf(id); if (at >= 0) list.splice(at, 1); else list.push(id); }
     else if (d.reset !== undefined) view = withWeights(defaultHuntView(), {});
     else if (d.save !== undefined) { void save(); return; }
