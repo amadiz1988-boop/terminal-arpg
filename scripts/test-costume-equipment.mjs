@@ -22,7 +22,7 @@ import { commandWriteGrant, createCommandGate } from '../ops/ro-stack/command-ga
 const gate = createCommandGate({ mode: 'enforce' });
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const source = read('ops/ro-stack/dashboard.mjs');
+const source = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
 const client = read('ops/ro-stack/dashboard/app.js');
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
 const pool = readPool(read('docs/ro-asset-index/gacha-costume-pool.tsv'));

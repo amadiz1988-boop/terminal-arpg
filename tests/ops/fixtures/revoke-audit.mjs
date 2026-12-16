@@ -80,7 +80,7 @@ registerHooks({
   },
   load(url, context, next) {
     if (url !== 'revoke-audit:dashboard') return next(url, context);
-    let source = readFileSync(new URL('../../../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+    let source = readFileSync(new URL('../../../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../../../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8');
     if (mutation) {
       const loop = '  for (const [hash, cached] of sessionCache)\n    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);\n';
       assert.equal(source.split(loop).length, 2, 'unique mutation target');

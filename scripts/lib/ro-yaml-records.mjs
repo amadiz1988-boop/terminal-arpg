@@ -60,3 +60,23 @@ export function rathenaFarmMonsterFlags(mob) {
     mob?.Modes?.IgnoreRanged === true;
   return { isMvp, isBoss, isResource };
 }
+
+// G8L-211 TW monsters: the mob_db files map-server loads in Renewal, in load order — db/re/mob_db.yml, db/import/mob_db.yml and that file's own
+// Footer Imports (rAthena db/mob_db.yml Footer Imports; YamlDatabase::parseImports src/common/database.cpp:229 follows each imported file's Footer).
+// read(path) -> text, or null when the file is absent. Later records win in a Map built from the joined text, as a later import overrides.
+export async function readMobDbText(read) {
+  const texts = [];
+  for (const path of ['db/re/mob_db.yml', 'db/import/mob_db.yml']) {
+    const text = await read(path);
+    if (text === null || text === undefined) continue;
+    texts.push(text);
+    if (path !== 'db/import/mob_db.yml') continue;
+    const footer = text.slice(text.search(/^Footer:/m) >= 0 ? text.search(/^Footer:/m) : text.length);
+    for (const m of footer.matchAll(/^ {2}- Path: (\S+)(?:\r?\n {4}Mode: (\S+))?/gm)) {
+      if (m[2] && m[2] !== 'Renewal') continue;
+      const imported = await read(m[1]);
+      if (imported !== null && imported !== undefined) texts.push(imported);
+    }
+  }
+  return texts.join('\n');
+}

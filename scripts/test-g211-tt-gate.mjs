@@ -286,7 +286,7 @@ test('GATE_CASE: admin UUID routes admit the uppercase spelling the handler alre
   }
 });
 
-const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/social-chat.mjs', import.meta.url), 'utf8');
 function extractProductionHelper(name, end, context) {
   const start = dashboardSource.indexOf('async function ' + name + '(');
   const finish = dashboardSource.indexOf(end, start);

@@ -24,7 +24,7 @@ import { mapEffectIds, waterfallPaths } from './lib/odin-rbl-mapfx.mjs';
 import { actorNames, bodyPath, borrowedAliases, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
-import { addTwRows, readTwNpcs } from './lib/odin-rbl-tw.mjs';
+import { addTwRows, readTwMobs, readTwNpcs } from './lib/odin-rbl-tw.mjs';
 import MonsterTable from '../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js';
 import { paperdollNames, tables as legacyTables } from './lib/odin-rbl-paperdoll.mjs';
 import { applyLookTables, clientNameTables, lookTables, readUniverse, universeNames } from './lib/odin-rbl-universe.mjs';
@@ -150,8 +150,9 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const manifest = readClientManifest(clientRoot);
   const korean = addKoreanRows(manifest, clientRoot); // R3: Taiwan first, then the Korean client (scripts/lib/odin-rbl-kr.mjs)
   // G8L-211 TW NPC looks: then the TalesWeaver root, and its npcidentity rows into MonsterTable as DB.init merges them (scripts/lib/odin-rbl-tw.mjs).
-  const tw = addTwRows(manifest, clientRoot), twNpcs = readTwNpcs(repo);
-  Object.assign(MonsterTable, twNpcs);
+  // G8L-211 TW monsters: their mob rows the same way (data/sprite/몬스터/tw_*), so the npc table handed to the stage carries both.
+  const tw = addTwRows(manifest, clientRoot), twNpcs = readTwNpcs(repo), twMobs = readTwMobs(repo);
+  Object.assign(MonsterTable, twNpcs, twMobs);
   const { maps, spawns, jobs } = worldScope(repo);
   const resnames = manifest.rows.get('data/resnametable.txt');
   // g8l_hub is a copy of splendide: its alias rows (odin-rbl-closure BORROWED_MAPS).
@@ -186,7 +187,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   applyLookTables(legacyTables, looks);
   const everyLook = universeNames({ universe, manifest });
   const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...everyLook.found, ...guardians.found, ...guardians.generated.map(file => file.key)])],
-    absent: everyLook.absent, tables: { ...looks, sources: { ...sources, ...items.sources }, items: items.items, msg: items.msg, npc: twNpcs } };
+    absent: everyLook.absent, tables: { ...looks, sources: { ...sources, ...items.sources }, items: items.items, msg: items.msg, npc: { ...twNpcs, ...twMobs } } };
   const skills = skillNames(manifest, clientRoot, mapEffects.ids);
   // G8L-211 A4: the hat effects Native can send (look-universe hatfx): Legacy's lub tables, each STR with its textures, the sprite effects of the numeric ids.
   const hatEffects = hatEffectNames({ universe, manifest, clientRoot, effectFiles: hatEffectFiles(manifest, clientRoot) });

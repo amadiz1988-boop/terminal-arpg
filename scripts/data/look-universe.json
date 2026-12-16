@@ -1,7 +1,7 @@
 {
   "schema": "look-universe-v1",
   "sources": {
-    "native": "2a95a766e22fc283eb657971f020765586b5875c0dc3e45ddcbdaba1b03db379",
+    "native": "38cbdbbe6a9fd9c1e1d6a1d530152f61660390a33b81cc0ba0777c86977b8b28",
     "client": "0877cbe2e075bfe2985bd9e7f01f9795d647d2caa0c93c23644749e25534440a",
     "legacy": "bce2bfdc0a045165e12d9b719ec4c811b921620cf5b5ef15d5a4c8accdf6713b"
   },
@@ -34,7 +34,7 @@
     "headMid": 583,
     "headLow": 689,
     "robe": 286,
-    "monster": 1559,
+    "monster": 1564,
     "model3d": 80,
     "hatfx": 148,
     "npc": 971,
@@ -4752,6 +4752,11 @@
     {"id":3802,"kind":"spawn","at":"npc/re/mobs/dungeons/tur_dun.txt:59"},
     {"id":3803,"kind":"spawn","at":"npc/re/mobs/dungeons/tur_dun.txt:66"},
     {"id":3804,"kind":"script","at":"npc/re/mobs/dungeons/tur_dun.txt:87"},
+    {"id":3931,"kind":"spawn","at":"npc/custom/g8l_tw_monsters.txt:4"},
+    {"id":3932,"kind":"spawn","at":"npc/custom/g8l_tw_monsters.txt:6"},
+    {"id":3933,"kind":"spawn","at":"npc/custom/g8l_tw_monsters.txt:5"},
+    {"id":3934,"kind":"spawn","at":"npc/custom/g8l_tw_monsters.txt:23"},
+    {"id":3935,"kind":"spawn","at":"npc/custom/g8l_tw_monsters.txt:24"},
     {"id":20255,"kind":"spawn","at":"npc/re/mobs/dungeons/ein_dun.txt:57"},
     {"id":20256,"kind":"spawn","at":"npc/re/mobs/dungeons/ein_dun.txt:58"},
     {"id":20257,"kind":"spawn","at":"npc/re/mobs/dungeons/ein_dun.txt:59"},

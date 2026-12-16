@@ -19,7 +19,7 @@ function functionsNamed(names) {
 }
 
 // Extract actual functions without importing Dashboard's DB/server startup.
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/account-admission.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const declarations = ast.statements.filter(n => ts.isFunctionDeclaration(n) && ['sql', 'executeSql'].includes(n.name?.text))
   .map(n => source.slice(n.getStart(ast), n.end)).join('\n');

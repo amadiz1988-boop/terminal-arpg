@@ -14,7 +14,7 @@ import { resolveItemAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const server = read('ops/ro-stack/dashboard.mjs');
+const server = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
 const app = read('ops/ro-stack/dashboard/app.js');
 const CID = 7, GEN = 41;
 const fn = (text, name) => {

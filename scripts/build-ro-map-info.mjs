@@ -1,8 +1,9 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { parseTwroMapNames } from './ro-map-name-normalize.mjs';
-import { parseYamlRecords, rathenaFarmMonsterFlags } from './lib/ro-yaml-records.mjs';
+import { parseYamlRecords, rathenaFarmMonsterFlags, readMobDbText } from './lib/ro-yaml-records.mjs';
 import sharp from 'sharp';
+import { readTwMobs } from './lib/odin-rbl-tw.mjs';
 
 const root = process.cwd();
 const rathena = process.env.RO_RATHENA_ROOT ?? join(root, '.local', 'ro-stack', 'rathena');
@@ -125,6 +126,12 @@ const monsterNames = {
 const officialMonsterNames = new Map(
   Object.entries(JSON.parse(await readFile(monsterNamePath, 'utf8')).names ?? {}),
 );
+// G8L-211 TW monsters: the client has no row for them; their Chinese name is the asset index's (docs/ro-asset-index/monsters.json).
+const twMobIds = new Set(Object.keys(readTwMobs(root)).map(Number));
+const twMonsterNames = new Map(
+  JSON.parse(await readFile(join(root, 'docs', 'ro-asset-index', 'monsters.json'), 'utf8')).entries
+    .filter((entry) => twMobIds.has(entry.mobId)).map((entry) => [entry.mobId, entry.canonicalZhHant]),
+);
 const elementNames = {
   Neutral: '無', Water: '水', Earth: '地', Fire: '火', Wind: '風',
   Poison: '毒', Holy: '聖', Dark: '暗', Ghost: '念', Undead: '不死',
@@ -221,7 +228,7 @@ const [
   scriptPaths,
 ] =
   await Promise.all([
-    readFile(join(rathena, 'db', 're', 'mob_db.yml'), 'utf8'),
+    readMobDbText((path) => readFile(join(rathena, path), 'utf8').catch(() => null)), // G8L-211: re + import chain (TW monsters)
     readFile(join(openkore, 'tables', 'twRO', 'items.txt'), 'utf8'),
     readFile(join(openkore, 'tables', 'twRO', 'itemsdescriptions.txt'), 'utf8'),
     readFile(join(openkore, 'tables', 'twRO', 'maps.txt'), 'utf8'),
@@ -314,7 +321,7 @@ function monsterRecord(mobId, spawn) {
     id: mobId,
     aegisName: mob.AegisName,
     name: localizedEntityName(
-      monsterNames[mobId] ?? officialMonsterNames.get(mob.AegisName) ?? mob.Name,
+      monsterNames[mobId] ?? officialMonsterNames.get(mob.AegisName) ?? twMonsterNames.get(mobId) ?? mob.Name,
       '怪物',
       mobId,
     ),
