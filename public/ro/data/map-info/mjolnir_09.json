@@ -3,10 +3,10 @@
   "name": "妙勒妙勒尼山脈 南邊山麓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 240,
-  "normalMonsterCount": 240,
+  "totalMonsters": 467,
+  "normalMonsterCount": 467,
   "levelRange": {
-    "min": 8,
+    "min": 14,
     "max": 14
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 159
     },
     {
-      "id": 1010,
-      "name": "樹精",
-      "level": 8,
-      "count": 34
-    },
-    {
-      "id": 1004,
-      "name": "蜂兵",
-      "level": 11,
-      "count": 34
+      "id": 3831,
+      "name": "小花貓",
+      "level": 14,
+      "count": 159
     }
   ],
   "resourceMonsters": [
@@ -291,6 +285,32 @@
       ]
     },
     {
+      "id": 3832,
+      "aegisName": "TW_MANEATER_FLOWER_3832",
+      "name": "食人花妖",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 8,
+      "hp": 78,
+      "baseExp": 160,
+      "jobExp": 75,
+      "attackMin": 1,
+      "attackMax": 5,
+      "defense": 38,
+      "magicDefense": 2,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1004,
       "aegisName": "HORNET",
       "name": "蜂兵",
@@ -412,6 +432,32 @@
           "description": "STR+1。\nATK+3。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3833,
+      "aegisName": "TW_LEAF_SPRITE_3833",
+      "name": "葉子精",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 11,
+      "hp": 85,
+      "baseExp": 158,
+      "jobExp": 90,
+      "attackMin": 2,
+      "attackMax": 3,
+      "defense": 7,
+      "magicDefense": 1,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1167,
@@ -658,6 +704,32 @@
           "description": "攻擊敵人時,有5%的機率使敵人陷入暈眩狀態。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3831,
+      "aegisName": "TW_LITTLE_FLOWER_CAT_3831",
+      "name": "小花貓",
+      "count": 159,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 14,
+      "hp": 127,
+      "baseExp": 172,
+      "jobExp": 105,
+      "attackMin": 5,
+      "attackMax": 6,
+      "defense": 22,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     }
   ]
 }

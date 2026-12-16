@@ -161,7 +161,7 @@ page('eye', 'hub-bgm: the eye is told the World Tree and the South Gate are the 
   const no = ['yggdrasil01', 'prontera', 'pay_fild01', 'title', '', '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'G8L_HUB', 'g8l_hub.rsw', 'null', 'undefined'];
   assert.deepEqual(options, [['g8l_hub', true], ['prt_fild08', true], ...no.map(name => [name, false])]);
 }, async s => {
-  await s.page.route('**/ro/client/rbl/scope.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ scope: { maps: [] } }) }));
+  await s.page.route(url => url.pathname === '/ro/client/rbl/scope.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ scope: { maps: [] } }) }));
   const recorder = `export function createRblStage(options) { globalThis.__stageOptions = options;
     return new Proxy({}, { get: (_, key) => (key === 'then' || key === 'canvas' ? undefined : () => undefined) }); }`;
   await s.page.route('**/odin-rbl-bundle/odin-rbl-stage.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: recorder }));
@@ -200,7 +200,7 @@ page('immersive', 'tw-bgm: 沉浸模式 plays 01, 04, 10 on the World Tree, the 
   await toggle(true);
   assert.deepEqual(await bgm(s), { src: tour[0], loop: false, onended: 'function' }, 'on again mid-list: the tour from 01');
 }, async s => {
-  await s.page.route('**/ro/client/rbl/scope.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ scope: { maps: [] } }) }));
+  await s.page.route(url => url.pathname === '/ro/client/rbl/scope.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ scope: { maps: [] } }) }));
   const stage = `export function createRblStage(options) { globalThis.__stageOptions = options; globalThis.__stageCalls = [];
     return new Proxy({}, { get: (_, key) => (key === 'then' || key === 'canvas' ? undefined : () => { globalThis.__stageCalls.push(String(key)); }) }); }`;
   await s.page.route('**/odin-rbl-bundle/odin-rbl-stage.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: stage }));

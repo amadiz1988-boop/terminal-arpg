@@ -5116,12 +5116,14 @@ let odinEyeMaintFlag = false;
 // deployed) or a failed load leaves the eye's 地圖準備中, and the Legacy modules are not even fetched.
 // G8L-211 A1: the page reads the tree's scope.json (the scope, guardians and Legacy's lazyInit rows; tens of KiB), never the path index the server
 // answers paths from (plan B.5, first load <= 512 KiB); a tree deployed before it has only index.json, read as before.
+// ?v= is the first 12 hex of sha256(scope.json) (payloadOf(record).scope; test-g211-odin-rbl-closure.mjs checks it): the server keeps /ro/ for an hour
+// (static-content.mjs) and asset-sw.js lets a URL with a query through, so a new tree is read at once; the bare name still answers.
 // 12/02 C: the stage is one file (odin-rbl-bundle/, scripts/gen-odin-rbl-bundle.mjs: roBrowserLegacy's own release build, builder-web.mjs:102-160) and
 // is asked once the game screen is up and the page is idle (scheduleOdinRblWarmup), with its worker and WebGL context; the unbundled modules stay
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=3aa623ff6a7a')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
