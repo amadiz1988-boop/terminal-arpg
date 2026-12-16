@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 import { newCharacterSql } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
-const source = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
+const source = (readFileSync('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + readFileSync('ops/ro-stack/dashboard-db.mjs', 'utf8')).replace(/\r\n/g, '\n');
 const start = source.indexOf('const renewalStartStatusPoints = 48;');
 const end = source.indexOf('// Fresh-Web-character SERVER_AGENT bootstrap');
 assert.ok(start > 0 && end > start, 'createCharacter source block not found');

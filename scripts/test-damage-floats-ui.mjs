@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
-const dashboardSource = await readFile('ops/ro-stack/dashboard.mjs', 'utf8');
+const dashboardSource = await readFile('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + await readFile('ops/ro-stack/dashboard-db.mjs', 'utf8');
 const clientSource = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
 const dashboardHtml = await readFile('ops/ro-stack/dashboard/index.html', 'utf8');
 if (!dashboardSource.includes('damageFloatScale: 500'))
