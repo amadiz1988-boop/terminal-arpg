@@ -9,7 +9,7 @@
 // 降級（中控 12/10 裁定：只看玻璃自己的成本，不因遊戲本身慢就關玻璃）：玻璃那一趟的 GPU 時間（EXT_disjoint_timer_query_webgl2）每 gpuSamples 個取中位數，
 // 超過 gpuMs 就降一級、不回升（odin-dof nextLevel）：1 全部 → 2 輕量（水滴場 1/6、不做模糊）→ 3 關。瀏覽器沒有這個擴充＝量不到＝不自動降級。
 // 零卡頓（12/09 使用者）：四支程式在 stage boot（logo 期間的 warm，odin-rbl-stage.mjs boot）建立並各畫一次（瀏覽器第一次畫才真正編譯，odin-dof R16 的教訓）。
-import { median, nextLevel } from './odin-dof.mjs';
+import { gfxMode, median, nextLevel } from './odin-dof.mjs';
 import { WEATHER, boundary, environment, segmentAt, weatherOfSegment } from './odin-gfx-sky.mjs';
 import { BLUR_FS } from './odin-gfx-glsl.mjs';
 import { COMP_FS, DIRT_FS, DROPS_FS, GLASS_VS } from './odin-glass-glsl.mjs';
@@ -25,6 +25,9 @@ export const GLASS = Object.freeze({
 export const LEVEL = Object.freeze({ FULL: 1, LITE: 2, NONE: 3 });
 export const STRENGTH = Object.freeze({ off: 0, light: 0.5, std: 1 }); // 使用者 12/09 ⑤：關／淡／標準
 export const DEFAULT_STRENGTH = 'std'; // 使用者 12/10：預設標準（設定 UI 在 G3，之前用這個常數）
+// 設定（12/16）：玩家選的 關／淡／標準 → 強度（其他值＝標準）；畫面增強選「關」時玻璃也關。gfx()、glass()：app.js audioPrefs 的原值。
+export const glassStrength = v => STRENGTH[Object.hasOwn(STRENGTH, v) ? v : DEFAULT_STRENGTH];
+export const glassSettings = (gfx, glass) => ({ enabled: () => gfxMode(gfx()) !== 'off', strength: () => glassStrength(glass()) });
 const clamp01 = x => Math.min(1, Math.max(0, x));
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => a.map((x, i) => mix(x, b[i], t));

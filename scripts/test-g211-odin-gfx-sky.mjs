@@ -7,8 +7,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { SEGMENT, WEATHER, boundary, climateOf, environment, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { SEGMENT, WEATHER, boundary, climateOf, environment, rainSwell, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { GFX, modelNight, overcast, pickLights, lightAt, vertexTable, torchAmount, torchOffset, shadowAlpha, flicker, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { glassWet } from '../ops/ro-stack/dashboard/odin-glass.mjs';
 import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { HOUSE_LIGHT, TOWN_LIGHT, classOf, dedupeLights, isLampGlass, lampGlassOf, sceneOf, townStyle, windowRects, windowsWanted, windowsOf } from './bake-odin-gfx-scene.mjs';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
@@ -52,6 +53,24 @@ void test('sky: 天氣段 20～60 分鐘、相鄰段不同、晴天最多、結�
   assert.equal(segmentAt(ms) >= 0 && ms >= boundary(segmentAt(ms)) && ms < boundary(segmentAt(ms) + 1), true);
   assert.deepEqual(weatherAt('prontera', ms), weatherAt('prontera', ms), 'same server time + map = same weather for everyone');
   assert.ok(SEGMENT.every - SEGMENT.jitter * 2 >= 20 * 60e3 && SEGMENT.every + SEGMENT.jitter * 2 <= 60 * 60e3);
+});
+
+// 12/16 天氣同步（使用者 22:39 核准）：同一種氣候的地圖，同一時刻天氣、陣雨強弱、風向相同（種子＝氣候，不是地圖名）；各氣候權重表不變。
+void test('sky 12/16: 同氣候地圖同一刻天氣／陣雨／風向相同（g8l_hub＝prt_fild08，500 個時刻）；不同氣候不全同；同一段仍不連續重複', () => {
+  assert.equal(climateOf('g8l_hub'), climateOf('prt_fild08'));
+  const t0 = tw('2026-12-01', '00:00'), step = 30 * 86400e3 / 500 + 7919; // 30 天裡 500 個不整齊的時刻
+  const pick = (map, ms) => { const w = weatherAt(map, ms); return { kind: w.kind, rain: w.rain, swell: rainSwell(map, ms), windDir: w.windDir, glass: glassWet(map, ms) }; };
+  let rainy = 0, diffClimate = 0;
+  for (let i = 0; i < 500; i++) {
+    const ms = t0 + i * step, a = pick('g8l_hub', ms);
+    assert.deepEqual(pick('prt_fild08', ms), a, `t=${new Date(ms).toISOString()}`);
+    if (a.rain > 0) rainy++;
+    const o = pick('morocc', ms); if (o.kind !== a.kind || o.swell !== a.swell || o.windDir[0] !== a.windDir[0]) diffClimate++;
+  }
+  assert.ok(rainy > 0, 'the sample has rain');
+  assert.ok(diffClimate > 0, 'another climate is not the same');
+  const k0 = segmentAt(t0);
+  for (let k = k0; k < k0 + 500; k++) assert.notEqual(weatherOfSegment('prt_fild08', k), weatherOfSegment('prt_fild08', k + 1), `segments ${k}/${k + 1}`);
 });
 
 void test('sky: 室內不下雨、不受日夜影響（正午、無風、乾）；氣候分類', () => {
