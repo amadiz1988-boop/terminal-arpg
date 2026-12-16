@@ -1049,6 +1049,17 @@ function reportPushApplyFailure(errorCode, error) {
         success: false, errorCode, authoritySource: 'STATE_STREAM', detail: String(error?.message ?? error).slice(0, 200) }] }) }).catch(() => {});
   } catch {}
 }
+// G8L-211 immersive-hunt-crash：上次狩獵沉浸留在手機上的真機紀錄（odin-hunt-diary.mjs），每次開頁第一個有效 full 之後送一次就清掉；同上，每個帳號都送。
+let huntDiaryReported = false;
+function reportHuntDiary() {
+  if (huntDiaryReported) return;
+  huntDiaryReported = true;
+  import('./odin-hunt-diary.mjs').then(({ takeHuntDiary }) => {
+    const diag = takeHuntDiary(globalThis.localStorage);
+    if (diag) void sendClassicTelemetry('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
+      headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [diag] }) }).catch(() => {});
+  }).catch(() => {});
+}
 function payloadByteSize(payload) {
   try {
     return JSON.stringify(payload).length;
@@ -5591,7 +5602,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.full(data);
-      if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
+      if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); if (typeof reportHuntDiary === 'function') reportHuntDiary(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {

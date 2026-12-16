@@ -55,12 +55,12 @@ export const median = list => { const s = [...list].sort((a, b) => a - b); retur
 // createProgram(gl, vs, fs): Legacy's WebGL.createShaderProgram (program.attribute / program.uniform maps).
 export function installDof({ gl, PostProcess, standDown = () => false, createProgram }) {
   const depthOf = new Map(); // colour texture -> its depth texture
-  const create = PostProcess.createFramebuffer;
-  PostProcess.createFramebuffer = function (g, w, h, old) {
-    for (const [colour, depth] of depthOf) if (!g.isTexture(colour)) { g.deleteTexture(depth); depthOf.delete(colour); } // freed by Legacy (restart / clean)
-    if (old && depthOf.has(old.texture)) { g.deleteTexture(depthOf.get(old.texture)); depthOf.delete(old.texture); }
-    const fbo = create.call(this, g, w, h, old);
-    if (!fbo) return fbo;
+  // G8L-211 immersive-hunt-crash：每個經過包裝的緩衝（顏色貼圖 -> { fbo, w, h }）。深度貼圖只在「景深真的要讀深度」時掛（沉浸開著且還沒降到移軸），
+  // 其餘時間換回 Legacy 自己的 DEPTH16 renderbuffer（PostProcess.js:292-296 同三行）：DEPTH24 貼圖是它的兩倍大，手機上不畫景深時沒有理由留著。
+  const fbos = new Map();
+  // 舞台第一次 set() 之前照舊掛（odin-cinema-stage.mjs:154-155 裝好就 set(on)，正式版沒有這段空檔；直接裝來畫的呼叫端照舊讀得到深度）。
+  const wantDepth = () => (resident || !told) && level < LEVEL.TILT;
+  function toTexture(g, fbo, w, h) {
     const d = g.createTexture();
     g.bindFramebuffer(g.FRAMEBUFFER, fbo.framebuffer);
     g.bindTexture(g.TEXTURE_2D, d);
@@ -71,10 +71,39 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     if (complete) { g.deleteRenderbuffer(fbo.rbo); fbo.rbo = null; depthOf.set(fbo.texture, d); }
     else { g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, fbo.rbo); g.deleteTexture(d); } // the renderbuffer back: Legacy's own buffer
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, null);
+  }
+  function toRenderbuffer(g, fbo, w, h) {
+    const rbo = g.createRenderbuffer();
+    g.bindRenderbuffer(g.RENDERBUFFER, rbo);
+    g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT16, w, h);
+    g.bindFramebuffer(g.FRAMEBUFFER, fbo.framebuffer);
+    g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, rbo);
+    g.deleteTexture(depthOf.get(fbo.texture)); depthOf.delete(fbo.texture); fbo.rbo = rbo; // Legacy frees fbo.rbo itself (PostProcess.js:148/160/205/217/268)
+    g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindRenderbuffer(g.RENDERBUFFER, null);
+  }
+  // 開關沉浸、降級時：掛或拆深度貼圖；景深整個不畫（關著或降到 NONE）時，半解析度模糊緩衝也放掉（render 用到時會重建，:116）。
+  function settle(g) {
+    for (const [colour, row] of fbos) {
+      if (!g.isTexture(colour)) { if (depthOf.has(colour)) g.deleteTexture(depthOf.get(colour)); depthOf.delete(colour); fbos.delete(colour); continue; } // freed by Legacy (restart / clean)
+      if (wantDepth() && !depthOf.has(colour)) toTexture(g, row.fbo, row.w, row.h);
+      else if (!wantDepth() && depthOf.has(colour)) toRenderbuffer(g, row.fbo, row.w, row.h);
+    }
+    if (!resident || level >= LEVEL.NONE) Module.clean(g);
+  }
+  const create = PostProcess.createFramebuffer;
+  PostProcess.createFramebuffer = function (g, w, h, old) {
+    for (const [colour, depth] of depthOf) if (!g.isTexture(colour)) { g.deleteTexture(depth); depthOf.delete(colour); } // freed by Legacy (restart / clean)
+    for (const colour of fbos.keys()) if (!g.isTexture(colour)) fbos.delete(colour);
+    if (old && depthOf.has(old.texture)) { g.deleteTexture(depthOf.get(old.texture)); depthOf.delete(old.texture); }
+    if (old) fbos.delete(old.texture);
+    const fbo = create.call(this, g, w, h, old);
+    if (!fbo) return fbo;
+    fbos.set(fbo.texture, { fbo, w, h });
+    if (wantDepth()) toTexture(g, fbo, w, h);
     return fbo;
   };
   const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5], dist: [0, 0], tilt: true };
-  let resident = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
+  let resident = false, told = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -130,7 +159,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   let windowFrom = 0, intervals = [], probe = null;
   return {
     // On while 沉浸模式 is on (resident); off gives Legacy's own path back (no pass, the scene straight to the screen).
-    set(on) { resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } },
+    set(on) { told = true; resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } settle(gl); },
     // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up, dir 'near' | 'far').
     aim(spec) { Object.assign(want, spec); },
     level: () => level,
@@ -140,7 +169,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
       if (probe) { if (tick - probe.from < DOF.probeMs) probe.tilt.push(ms); else if (tick - probe.from < 2 * DOF.probeMs) probe.depth.push(ms); else probe.done ??= tick; return; }
       if (!windowFrom) windowFrom = tick;
       intervals.push(ms);
-      if (tick - windowFrom >= DOF.windowMs) { level = nextLevel(level, badWindow(intervals)); intervals = []; windowFrom = tick; }
+      if (tick - windowFrom >= DOF.windowMs) { const was = level; level = nextLevel(level, badWindow(intervals)); intervals = []; windowFrom = tick; if (level !== was) settle(gl); }
     },
     // The phone check (§6.1): 30 s of tilt then 30 s of depth, held whatever the director wants; then the result, for a card. No report, no request.
     probe(tick) { probe = { from: tick, tilt: [], depth: [], done: null }; },

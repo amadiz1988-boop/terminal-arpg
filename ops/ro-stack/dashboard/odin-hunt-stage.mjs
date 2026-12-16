@@ -19,6 +19,7 @@ import Effects from './vendor/rbl/Renderer/Map/Effects.js';
 import Sounds from './vendor/rbl/Renderer/Map/Sounds.js';
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
+import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Models from './vendor/rbl/Renderer/Map/Models.js';
 import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
@@ -26,7 +27,9 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { createHuntDirector, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
-import { inset, bbox } from './odin-hunt-comic.mjs';
+import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
+import { createHuntDiary } from './odin-hunt-diary.mjs';
+import { createPanes } from './odin-hunt-panes.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO } from './odin-drone.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
@@ -37,7 +40,15 @@ export function installHunt({ lens, panel, exploring = () => false }) {
   const flyer = { on: () => true, optics: () => drone.optics() };
   const cinema = installCinema({ director: () => (drone.on() ? flyer : director), lens, film: false });
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
-  let pip = null, pipShown = false, lastTick = 0, drawn = 0;
+  // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
+  const guard = createComicGuard(); let comicWas = false, resumed = false;
+  // 真機紀錄（odin-hunt-diary.mjs）：只在狩獵沉浸中記；context lost 不論何時都記一筆。
+  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { dofLevel: cinema.diagnostics().dof?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
+  // R4：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）；context lost 時 handle 全作廢，下次用到時重建。
+  const panes = createPanes();
+  try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); }); } catch { /* no canvas yet */ }
+  try { globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumed = true; }); } catch { /* no DOM */ }
+  let pip = null, pipShown = false, pipAt = null, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
   // 每個頂點 9 個 float、前 3 個是世界座標 [x, −高, y]，同 Altitude.js:219 的換算）。導演用它判樹冠與近物（tops），取代「可走格估」。包 init 不改 vendor。
   let top = null, topW = 0;
@@ -156,7 +167,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
     reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide, pip: () => pacer.available(),
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
-    panels: () => [0, 5, 3, 0][pacer.level()], tops, // 漫畫分格的格數上限照子畫面同一個量幀器（DESIGN-B §5.6.6：每幀最多多畫一格；降一級只剩 3 格、每 3 幀一次；再降不出）
+    panels: () => (guard.allowed(Renderer.tick) ? [0, 5, 3, 0][pacer.level()] : 0), tops, // 漫畫分格的格數上限照子畫面同一個量幀器（DESIGN-B §5.6.6：每幀最多多畫一格；降一級只剩 3 格、每 3 幀一次；再降不出）
   });
   // 投影：Legacy Renderer.resize 那一行（eyeProjection）；rect＝把畫面中心移到主格外接框的中心、以它的高為基準（分格時主畫布只露出主格）。
   let shifted = false;
@@ -174,8 +185,11 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     if (!pip) { pip = document.createElement('canvas'); pip.className = 'odin-hunt-pip'; pip.setAttribute('aria-hidden', 'true'); }
     if (pip.parentNode !== canvas.parentNode) canvas.after(pip);
     const w = Math.round(r[2] * p.width), h = Math.round(r[3] * p.height), dpr = Math.min(p.dpr || 1, 2);
+    // R4：外框放在整數 CSS 像素（整數 dpr 時也是整數裝置像素），瀏覽器排版和 GL 貼內容用同一個位置（小數位置時 Chrome 的 1/64 精度與取整和 Math.round 差 1 像素）
+    const lx = Math.round(r[0] * p.width), ly = Math.round(r[1] * p.height);
     if (pip.width !== Math.round(w * dpr) || pip.height !== Math.round(h * dpr)) { pip.width = Math.round(w * dpr); pip.height = Math.round(h * dpr); }
-    Object.assign(pip.style, { left: `${canvas.offsetLeft + r[0] * p.width}px`, top: `${canvas.offsetTop + r[1] * p.height}px`, width: `${w}px`, height: `${h}px` });
+    Object.assign(pip.style, { left: `${canvas.offsetLeft + lx}px`, top: `${canvas.offsetTop + ly}px`, width: `${w}px`, height: `${h}px` });
+    pipAt = [lx, ly, w, h]; // 外框（CSS px）；內容框在 second() 算
     return w / Math.max(1, h);
   }
   const legacy = MapRenderer.onRender.bind(MapRenderer);
@@ -190,29 +204,35 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     SKIPS.forEach(([owner, name]) => { owner[name] = () => {}; });
     try { write(view); project(crop.fov); cinema.sharp(() => legacy(tick, gl)); }
     finally { SKIPS.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }
-    const g = target.getContext('2d'); g.clearRect(...dest); g.drawImage(Renderer.canvas, crop.x * dpr, crop.y * dpr, crop.w * dpr, crop.h * dpr, ...dest);
+    // R4：不再 drawImage 到 2D 畫布；拷進這一格自己的貼圖（舊 2D 畫布同大小的座標），主畫面畫完再貼回（odin-hunt-panes.mjs）。
+    // 子畫面的版面框：瀏覽器把外框對齊整數裝置像素，再內縮 2 px 線（odin-eye.css .odin-hunt-pip：border-box）＝舊畫布放大到的內容框
+    const b = pipAt?.map(v => v * dpr), bx = b && Math.round(b[0]), by = b && Math.round(b[1]);
+    const R = target === pip ? [bx + 2 * dpr, by + 2 * dpr, Math.round(b[0] + b[2]) - bx - 4 * dpr, Math.round(b[1] + b[3]) - by - 4 * dpr] : [0, 0, Renderer.canvas.width, Renderer.canvas.height];
+    panes.take(gl, target, [crop.x * dpr, crop.y * dpr, crop.w * dpr, crop.h * dpr], dest, [target.width, target.height], R);
+    if (target === pip) panes.show(pip, [[R[0], R[1]], [R[0] + R[2], R[1]], [R[0] + R[2], R[1] + R[3]], [R[0], R[1] + R[3]]], [R[0], R[1], R[0] + R[2], R[1] + R[3], 4 * dpr]); // 內圓角＝6 px 外圓角減 2 px 線
     drawn++;
   }
-  // ---- 漫畫分格（第 2 包，DESIGN-B §5.6.7）：每個小格一張全畫面大小的畫布（變形時不重設大小，不閃），CSS clip-path 裁成那一格的四邊形；
+  // ---- 漫畫分格（第 2 包，DESIGN-B §5.6.7）：每個小格一個全畫面大小的座標（R4 起不再是 2D 畫布：貼圖在 odin-hunt-panes.mjs），用那一格的四邊形貼回主畫布；
   // 一張疊層畫格間距（米白，5 px）與格緣（深色 2 px）。主格就是 Legacy 的主畫布（投影中心移到主格）。疊層的寫法同子畫面（不吃煙燻玻璃，odin-eye.css）。
-  const cells = [], drawnRole = []; let frameLayer = null, rr = 0, comicShown = false, lastPolys = '';
+  const cells = [], drawnRole = []; let frameLayer = null, rr = 0, comicShown = false, lastPolys = '', cellPolys = null;
   const layer = cls => { const c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); return c; };
+  const dropCells = () => { const g = Renderer.getContext(); for (const c of cells) panes.drop(g, c); };
   function comicLayers(count) {
     const canvas = Renderer.canvas, p = panel(), dpr = Math.min(p.dpr || 1, 2), W = Math.round(p.width * dpr), H = Math.round(p.height * dpr);
-    while (cells.length < count) cells.push(layer('odin-hunt-comic'));
+    while (cells.length < count) cells.push({ width: 0, height: 0 });
+    for (const c of cells) { c.width = W; c.height = H; }
     frameLayer ??= layer('odin-hunt-comic-frame');
-    for (const c of [...cells, frameLayer]) {
+    for (const c of [frameLayer]) {
       if (c.parentNode !== canvas.parentNode) canvas.after(c);
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
       Object.assign(c.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${p.width}px`, height: `${p.height}px` });
     }
   }
-  function comicHide() { if (!comicShown) return; comicShown = false; for (const c of [...cells, frameLayer]) if (c) c.hidden = true; drawnRole.length = 0; lastPolys = ''; }
+  function comicHide() { cellPolys = null; if (!comicShown) return; comicShown = false; if (frameLayer) frameLayer.hidden = true; dropCells(); drawnRole.length = 0; lastPolys = ''; }
   function comicDraw(comic, tick, gl) {
     const p = panel(), n = comic.panels.length, polys = comic.panels.map(x => inset(x.poly, 2.5, p.width, p.height));
     comicLayers(n - 1);
-    if (!comicShown) { comicShown = true; for (const c of cells) c.getContext('2d').clearRect(0, 0, c.width, c.height); drawnRole.length = 0; }
-    cells.forEach((c, i) => { const on = i < n - 1; if (c.hidden === on) c.hidden = !on; if (on) { const pts = polys[i + 1].map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`).join(','); c.style.clipPath = `polygon(${pts})`; c.dataset.poly = JSON.stringify(polys[i + 1]); } });
+    if (!comicShown) { comicShown = true; dropCells(); drawnRole.length = 0; }
     frameLayer.hidden = false;
     const key = JSON.stringify(polys);
     if (key !== lastPolys) { // 格間距與格緣：整張塗米白，挖掉每一格（內縮後的）四邊形，再描格緣
@@ -231,6 +251,9 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       if (x?.view && c) { const [x0, y0, x1, y1] = bbox(polys[i]), dest = [x0 * c.width, y0 * c.height, Math.max(1, (x1 - x0) * c.width), Math.max(1, (y1 - y0) * c.height)];
         second(x.view, tick, gl, c, dest, dest[2] / dest[3], x.place); drawnRole[i] = x.role; }
     }
+    const CW = Renderer.canvas.width, CH = Renderer.canvas.height; // 這一幀每格露出的四邊形（舊 clip-path 同一個），沒有的格不貼
+    cells.forEach((c, i) => panes.show(c, i < n - 1 ? polys[i + 1].map(([x, y]) => [x * CW, y * CH]) : null, null, -i)); // 第 1 格最後貼（最上面），同舊的 DOM 順序
+    cellPolys = polys.slice(1, Math.min(n, cells.length + 1));
     const [x0, y0, x1, y1] = bbox(comic.panels[0].poly), [px, py] = comic.panels[0].place ?? [0.5, 0.5]; // 主格的投影：注視點放在主格外接框的 place、以框高為基準
     return { cx: (x0 + (x1 - x0) * px) * p.width, cy: (y0 + (y1 - y0) * py) * p.height, scaleH: Math.max(1, (y1 - y0) * p.height) };
   }
@@ -250,11 +273,26 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     if (out.notice) notice();
     return true;
   }
+  // R4：Legacy 的 DOM 疊層（名字、血條、技能名、對話泡泡；EntityOverlay，z-index 0）以前被子畫面與小格的 2D 畫布（z-index 2）蓋住；
+  // 現在它們畫在主畫布裡，疊層就在那些地方挖洞（evenodd 路徑，同舊畫布的範圍：子畫面整個外框、小格的四邊形）。主畫布自己有裁切（揭露中）時不挖。
+  function holes() {
+    const layer = EntityOverlay.layer, own = Renderer.canvas.style.clipPath, p = panel();
+    if (!layer) return;
+    const list = (cellPolys ?? []).map(q => q.map(([x, y]) => [x * p.width, y * p.height]));
+    if (pipShown && pipAt) { const [x, y, w, h] = pipAt; list.push([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); }
+    const path = list.length && (!own || own === 'none') ? `path(evenodd, "M0 0H${p.width}V${p.height}H0Z${list.map(q => `M${q.map(([x, y]) => `${+x.toFixed(2)} ${+y.toFixed(2)}`).join('L')}Z`).join('')}")` : '';
+    if (layer.dataset.holes !== path) { layer.dataset.holes = path; layer.style.clipPath = path || own; }
+  }
   MapRenderer.onRender = function huntRender(tick, gl) {
     const flown = drone.on() && droneFrame();
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
     if (flown) { pacer.idle(tick); if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {
+      if (resumed) { resumed = false; guard.quiet(tick); }
+      if (lastTick) diary.frame(tick, tick - lastTick, comicWas);
+      if (lastTick && guard.sample(tick - lastTick, tick, comicWas)) { director.fold(tick); diary.note('fold'); }
+      if (comicWas !== Boolean(show.comic)) diary.note(show.comic ? 'comicStart' : 'comicEnd');
+      comicWas = Boolean(show.comic);
       if (show.pip || show.comic) { if (lastTick) pacer.sample(tick - lastTick, tick); } else pacer.idle(tick);
       if (show.pip && pacer.due()) { const a = place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height], a); }
       if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }
@@ -264,7 +302,11 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       if (rect || shifted) project(show.main.fov, rect); else lens(show.main.fov);
     } else { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); if (shifted) project(Renderer.vFov); }
     lastTick = tick;
-    return legacy(tick, gl);
+    const out = legacy(tick, gl);
+    if (!pipShown) panes.drop(gl, pip); // 子畫面收起：刪它的貼圖
+    panes.draw(gl); // R4：主畫面整幀（含後製）畫完，子畫面與小格貼回同一張畫布
+    holes();
+    return out;
   };
   return {
     on: () => wanted,
@@ -276,8 +318,9 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       wanted = Boolean(on);
       if (on && exploring() && droneStart(tick)) return;
       if (!on && drone.on()) { droneEnd(false); return; }
-      director.set(on, tick); cinema.set(Boolean(on));
-      if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
+      director.set(on, tick); cinema.set(Boolean(on)); guard.reset(); comicWas = false;
+      if (on) { diary.enter(tick); panes.prepare(Renderer.getContext()); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
+      if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
     // 體感（drone-gyro）：turn 加進雲台目標（同拖曳），gyro(靈敏度) 給一支手機的換算器（純計算在 odin-drone.mjs，頁面不另外 import）。
@@ -285,11 +328,11 @@ export function installHunt({ lens, panel, exploring = () => false }) {
     // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
     look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
     zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },
-    map(tick, teleport) { droneEnd(true); director.map(tick, teleport); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）
+    map(tick, teleport) { droneEnd(true); director.map(tick, teleport); guard.quiet(tick); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）
     event: (event, tick) => director.event(event, tick),
     hold: tick => director.hold(tick),
     frame: tick => cinema.frame(tick), // 每幀畫完之後：鏡片與景深（焦點在誰由導演逐鏡給，含 dir）
     // camera：r2 量測用，Legacy 這一幀實際用的 modelView／projection（量測腳本自己反推水平線傾角與畫面空白，不經空拍機的計算）。
-    diagnostics: () => ({ drone: { ...drone.diagnostics(), camera: drone.on() ? { mv: Array.from(Camera.modelView), pj: Array.from(Camera.projection) } : null, ready: Boolean(col), topMax: col?.topMax ?? null, animated: anims.length, box: col?.box ?? null, gMax: col?.gMax ?? null, W: col?.W ?? null, H: col?.H ?? null, worker: Boolean(worker), ...jobStats }, immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown }, ...cinema.diagnostics() }),
+    diagnostics: () => ({ drone: { ...drone.diagnostics(), camera: drone.on() ? { mv: Array.from(Camera.modelView), pj: Array.from(Camera.projection) } : null, ready: Boolean(col), topMax: col?.topMax ?? null, animated: anims.length, box: col?.box ?? null, gMax: col?.gMax ?? null, W: col?.W ?? null, H: col?.H ?? null, worker: Boolean(worker), ...jobStats }, immersive: { ...director.diagnostics(Renderer.tick), pipLevel: pacer.level(), pipDrawn: drawn, pipShown, panes: panes.count(), paneBytes: panes.bytes() }, ...cinema.diagnostics() }),
   };
 }
