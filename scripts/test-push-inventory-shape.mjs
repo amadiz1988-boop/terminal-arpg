@@ -19,7 +19,7 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const source = read('ops/ro-stack/dashboard.mjs');
+const source = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
 const client = read('ops/ro-stack/dashboard/app.js');
 const plain = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const pick = (item, keys) => Object.fromEntries(keys.map((key) => [key, plain(item?.[key])]));

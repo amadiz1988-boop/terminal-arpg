@@ -10,7 +10,7 @@ import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from 
 
 // Execute the real HTTP route and item handler without Dashboard startup SQL/runtime.
 // Only authenticated account, authoritative inventory input and the Native queue boundary are fixtures.
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/character-query.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true);
 const functions = new Map(ast.statements.filter(ts.isFunctionDeclaration).map(node => [node.name.text, node]));
 function route(path) {

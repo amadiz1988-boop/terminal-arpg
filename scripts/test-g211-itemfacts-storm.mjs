@@ -10,7 +10,7 @@ import { resolveItemAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 
 const HWM = 16 * 1024, CID = 7;
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const server = read('ops/ro-stack/dashboard.mjs');
+const server = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
 const fn = (name) => {
   const start = server.search(new RegExp(`^function ${name}\\(`, 'm'));
   assert.ok(start >= 0, name);

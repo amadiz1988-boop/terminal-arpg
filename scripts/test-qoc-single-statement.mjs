@@ -24,7 +24,7 @@ import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { assertHandlerNativeWaitAllowed, runWithHandlerNativeWaitContext, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const source = read('../ops/ro-stack/dashboard.mjs') + '\n' + read('../ops/ro-stack/social-chat.mjs');
+const source = read('../ops/ro-stack/dashboard.mjs') + '\n' + read('../ops/ro-stack/social-chat.mjs') + '\n' + read('../ops/ro-stack/character-query.mjs');
 const rolloutModule = await import('../ops/ro-stack/persistent-agent/rollout-gate.mjs');
 function between(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
