@@ -63,7 +63,7 @@ assert.equal(starts(uncertain).length, 0, 'uncertain admission never auto-resend
 
 // The production command boundary must fence again after asynchronous policy
 // resolution; the VM command stub does not stand in for SQL/Native acceptance.
-const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
 assert.doesNotMatch(source, /async function (?:reconcilePersistedRelocations|reconcileDeferredFarmRestores|reconcileRelocations)\(/);
 assert.match(source, /farmOperations\.assertCurrent\(\);\s*if \(action === 'start_farm'\) farmOperations\.recordActivation\(charId, commandId\);/);
 // TypeScript parses the real write call: no suspension may intervene between the final fence and SQL invocation.

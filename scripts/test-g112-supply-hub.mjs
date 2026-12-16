@@ -8,7 +8,7 @@ import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 // Execute the actual Dashboard functions without starting services or writing fixtures.
-const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
 const start = source.indexOf('async function buildCanonicalFarmRules(');
 const end = source.indexOf('// True when the character is owned', start);
 assert.ok(start > 0 && end > start);
