@@ -3,11 +3,11 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 292,
-  "normalMonsterCount": 292,
+  "totalMonsters": 575,
+  "normalMonsterCount": 575,
   "levelRange": {
     "min": 11,
-    "max": 21
+    "max": 11
   },
   "fullLevelRange": {
     "min": 11,
@@ -22,16 +22,10 @@
       "count": 199
     },
     {
-      "id": 1048,
-      "name": "盜蟲卵",
-      "level": 20,
-      "count": 42
-    },
-    {
-      "id": 1051,
-      "name": "盜蟲",
-      "level": 21,
-      "count": 42
+      "id": 3686,
+      "name": "TW蠍子",
+      "level": 11,
+      "count": 199
     }
   ],
   "resourceMonsters": [
@@ -543,6 +537,32 @@
       ]
     },
     {
+      "id": 3686,
+      "aegisName": "TW_SCORPION_3686",
+      "name": "TW蠍子",
+      "count": 199,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 11,
+      "hp": 85,
+      "baseExp": 158,
+      "jobExp": 90,
+      "attackMin": 2,
+      "attackMax": 3,
+      "defense": 7,
+      "magicDefense": 1,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1048,
       "aegisName": "THIEF_BUG_EGG",
       "name": "盜蟲卵",
@@ -666,6 +686,32 @@
       ]
     },
     {
+      "id": 3687,
+      "aegisName": "TW_RED_CAT_3687",
+      "name": "紅貓",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 20,
+      "hp": 290,
+      "baseExp": 181,
+      "jobExp": 135,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 64,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1051,
       "aegisName": "THIEF_BUG",
       "name": "盜蟲",
@@ -787,6 +833,32 @@
           "description": "AGI+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3688,
+      "aegisName": "TW_KUROMINO_3688",
+      "name": "庫洛米濃",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 238,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 5,
+      "defense": 24,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     }
   ]
 }

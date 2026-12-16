@@ -3,11 +3,11 @@
   "name": "吉芬原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 238,
-  "normalMonsterCount": 238,
+  "totalMonsters": 466,
+  "normalMonsterCount": 466,
   "levelRange": {
-    "min": 1,
-    "max": 6
+    "min": 5,
+    "max": 5
   },
   "fullLevelRange": {
     "min": 1,
@@ -22,16 +22,10 @@
       "count": 160
     },
     {
-      "id": 1002,
-      "name": "波利",
-      "level": 1,
-      "count": 34
-    },
-    {
-      "id": 1007,
-      "name": "綠棉蟲",
-      "level": 6,
-      "count": 34
+      "id": 3778,
+      "name": "怪物 #3778",
+      "level": 5,
+      "count": 160
     }
   ],
   "resourceMonsters": [
@@ -420,6 +414,32 @@
       ]
     },
     {
+      "id": 3931,
+      "aegisName": "TW_GREENLEAF_JELLY",
+      "name": "綠葉果凍雞",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 1,
+      "hp": 55,
+      "baseExp": 150,
+      "jobExp": 40,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 2,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1011,
       "aegisName": "CHONCHON",
       "name": "蒼蠅",
@@ -666,6 +686,32 @@
       ]
     },
     {
+      "id": 3778,
+      "aegisName": "TW_MANEATER_FLOWER_3778",
+      "name": "怪物 #3778",
+      "count": 160,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 5,
+      "hp": 48,
+      "baseExp": 150,
+      "jobExp": 60,
+      "attackMin": 1,
+      "attackMax": 3,
+      "defense": 27,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1007,
       "aegisName": "FABRE",
       "name": "綠棉蟲",
@@ -787,6 +833,32 @@
           "description": "VIT+1。\nMHP+100\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3777,
+      "aegisName": "TW_BEE_3777",
+      "name": "怪物 #3777",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 6,
+      "hp": 59,
+      "baseExp": 158,
+      "jobExp": 65,
+      "attackMin": 1,
+      "attackMax": 3,
+      "defense": 24,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     }
   ]
 }

@@ -3,10 +3,10 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 230,
-  "normalMonsterCount": 230,
+  "totalMonsters": 443,
+  "normalMonsterCount": 443,
   "levelRange": {
-    "min": 1,
+    "min": 6,
     "max": 6
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 149
     },
     {
-      "id": 1002,
-      "name": "波利",
-      "level": 1,
-      "count": 32
-    },
-    {
-      "id": 1063,
-      "name": "瘋兔",
-      "level": 3,
-      "count": 32
+      "id": 3932,
+      "name": "TW蠍子",
+      "level": 6,
+      "count": 149
     }
   ],
   "resourceMonsters": [
@@ -291,6 +285,32 @@
       ]
     },
     {
+      "id": 3931,
+      "aegisName": "TW_GREENLEAF_JELLY",
+      "name": "綠葉果凍雞",
+      "count": 32,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 1,
+      "hp": 55,
+      "baseExp": 150,
+      "jobExp": 40,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 2,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1063,
       "aegisName": "LUNATIC",
       "name": "瘋兔",
@@ -412,6 +432,32 @@
           "description": "LUK+1。\n必殺攻擊+1。\n完全迴避+1。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3933,
+      "aegisName": "TW_BUBU",
+      "name": "布布",
+      "count": 32,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 3,
+      "hp": 48,
+      "baseExp": 150,
+      "jobExp": 50,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 18,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1007,
@@ -658,6 +704,32 @@
           "description": "VIT+1。\nMHP+100\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3932,
+      "aegisName": "TW_SCORPION",
+      "name": "TW蠍子",
+      "count": 149,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 6,
+      "hp": 59,
+      "baseExp": 158,
+      "jobExp": 65,
+      "attackMin": 1,
+      "attackMax": 3,
+      "defense": 24,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch1.txt"
+      ],
+      "drops": []
     }
   ]
 }
