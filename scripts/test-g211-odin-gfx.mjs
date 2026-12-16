@@ -375,7 +375,7 @@ void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖�
     assert.deepEqual(asked, [['/ro/client/gfx-bake/g8l_hub.webp?v=0123456789ab', 'high'], ['/ro/client/gfx-bake/prt_fild08.webp?v=abcdef012345', 'high']], 'the destination first, high priority');
     r.gfx.prefetchBake('prt_fild08'); await tick();
     assert.equal(asked.length, 2, 'the same destination twice: once');
-    r.Ground.init(r.gl, {}); await tick();
+    r.Ground.init(r.gl, {}); await tick(); while (r.gfx.baking()) await tick(1); // 等載完（不靠 5 ms 牆鐘，12/16 gfx-setting 偶發紅）
     assert.ok(r.gfx.diagnostics().bake, 'loaded'); assert.equal(asked.length, 2, 'loadBake takes the early copy: no second fetch');
     r.gfx.prefetchBake('prt_fild08'); await tick();
     assert.equal(asked.length, 2, 'the map in place with its bake: not fetched again');
@@ -394,7 +394,7 @@ void test('odin-gfx R5→12/16: 一直慢也只降到第 3 級（烘焙圖留著
   try {
     const r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }) } });
     const deleted = []; r.gl.deleteTexture = t => deleted.push(t);
-    r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));
+    r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5)); while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1)); // 等載完（不靠牆鐘）
     assert.ok(r.gfx.diagnostics().bake, 'loaded at level 1');
     r.frame(); r.advance(3100); // 換圖後 3 秒不量
     for (let i = 0; i < 2000; i++) r.frame(60); // 一直慢（12/16 遷移：自動最低到第 3 級，40 ms 改 60 ms＝R1b 門檻 45 ms 以上）
