@@ -16,13 +16,13 @@ const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? n
 void test('diary: one water-level row every 10 s of frames, with fps, the worst frame and the worst frame inside a comic', () => {
   const storage = memory(), d = createHuntDiary({ storage, snap: () => ({ dofLevel: 3, pipLevel: 2, canvasM: 2.96, comics: 4, shot: 'N7' }) });
   d.enter(0);
-  for (let t = 16; t < 10000; t += 16) d.frame(t, t === 4000 ? 120 : t === 6000 ? 300 : 16, t > 5000);
+  for (let t = 16; t < 10000; t += 16) d.frame(t, t === 4000 ? 400 : t === 6000 ? 300 : 16, t > 5000); // the 400 ms frame is outside a comic
   let rows = JSON.parse(storage.getItem(DIARY.key));
   assert.deepEqual(rows.map(r => r.kind), ['enter'], 'nothing before 10 s');
   d.frame(10000, 16, false);
   rows = JSON.parse(storage.getItem(DIARY.key));
   const tick = rows.at(-1);
-  assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 300); assert.equal(tick.comicMaxMs, 300); assert.equal(tick.dofLevel, 3); assert.equal(tick.shot, 'N7');
+  assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 400); assert.equal(tick.comicMaxMs, 300, 'only the frames inside a comic'); assert.equal(tick.dofLevel, 3); assert.equal(tick.shot, 'N7');
   assert.ok(tick.fps > 55 && tick.fps < 65, `fps ${tick.fps}`);
 });
 
