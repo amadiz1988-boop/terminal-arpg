@@ -1,12 +1,17 @@
 // G8L-211: rollout switches for the state SSE stream (moved out of state-sse.mjs unchanged; state-sse.mjs re-exports it).
 import { readFile } from 'node:fs/promises';
 
+// G8L-211 PK-W5: read once (rAthena battle_config_read at boot); a change takes effect on reload() — POST /api/internal/config-reload
+// (loopback) — like rAthena @reloadbattleconf. No TTL reread, no timer.
 export class StateSseRollout {
-  constructor({ configPath, clock = Date.now, cacheMs = 1_000 } = {}) {
+  constructor({ configPath } = {}) {
     this.configPath = configPath;
-    this.clock = clock;
-    this.cacheMs = cacheMs;
     this.cached = null;
+  }
+
+  reload() {
+    this.cached = null;
+    return this.settings();
   }
 
   async enabled() {
@@ -15,8 +20,7 @@ export class StateSseRollout {
 
   // Either switch disables the stream. There is no fingerprint transport.
   async settings() {
-    const now = this.clock();
-    if (this.cached && now - this.cached.at < this.cacheMs) return this.cached.value;
+    if (this.cached) return this.cached.value;
     let value = { enabled: true, delta: true, safetyNetMs: 5_000 };
     try {
       const file = JSON.parse(await readFile(this.configPath, 'utf8'));
@@ -30,7 +34,7 @@ export class StateSseRollout {
     } catch (error) {
       if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: 5_000 };
     }
-    this.cached = { at: now, value };
+    this.cached = { value };
     return value;
   }
 }

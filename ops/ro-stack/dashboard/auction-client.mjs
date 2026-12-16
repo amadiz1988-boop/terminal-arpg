@@ -252,6 +252,8 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
       }
       let state = outcome === 'UNCERTAIN' ? 'UNCERTAIN' : outcome === 'REJECTED' ? 'REJECTED' : !values ? auctionCompletion(command, receipt, raw)
         : !characterLive || auctionValuesComplete(command, values, live) ? 'CONFIRMED' : 'AWAITING_READBACK';
+      // Every confirmed command moved the ownership revision (a cancel too): the next command on this page must expect the new one.
+      if (values && state === 'CONFIRMED' && command.resultingRevision > raw.revision) raw.revision = command.resultingRevision;
       if (values?.zeny !== undefined && state === 'CONFIRMED') foldLive(); // a cancel moves no wallet/bag: nothing to fold
       // No values (rt:1, older Native, a dropped value set): checking stays; the player's 重新整理 reads the command once.
       if (state === 'PENDING') state = 'AWAITING_READBACK';

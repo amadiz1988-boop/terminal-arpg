@@ -135,6 +135,21 @@ test('cancel_mail_refund_completes_without_record_readback', async () => {
   assert.equal(h.client.pending.commandId, commandId); assert.equal(h.reads().length, 1);
 });
 
+// R43 prod (12/16): cancel CONFIRMED, then a claim on the same page was refused stale_revision until a reload.
+test('a_command_after_a_confirmed_one_expects_the_resulting_revision', async () => {
+  const next = ACTIONS.find(a => a.action === 'service_mail_claim');
+  for (const c of ACTIONS) for (const characterLive of [true, false]) {
+    const h = rig({characterLive});
+    await h.client.refresh();
+    assert.equal((await complete(h, c)).state, 'CONFIRMED');
+    assert.equal(JSON.parse(h.posts()[0].body).expectedRevision, 10);
+    h.client.command(next.action, structuredClone(next.fields)).catch(() => {}); await flush();
+    assert.equal(JSON.parse(h.posts()[1].body).expectedRevision, 11, `${c.action} characterLive=${characterLive}`);
+    assert.equal(h.reads().length, 1, 'no readback');
+    h.client.detach?.();
+  }
+});
+
 // ---- R2 (12/16 中控): what the player sees stays as on main; only faster. ----
 const listing = ACTIONS.find(a => a.action === 'service_auction_list'), claim = ACTIONS.find(a => a.action === 'service_mail_claim');
 const sold = ACTIONS.find(a => a.action === 'service_auction_buy'), cancelListing = ACTIONS.find(a => a.action === 'auction_cancel');

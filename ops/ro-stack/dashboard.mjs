@@ -294,6 +294,7 @@ import {
 } from './web-latency-trace.mjs';
 import {
   getRoAssetIndexVersion,
+  reloadRoAssetIndexes,
   getRoAssetPublicSnapshot,
   getItemNames,
   getItemDescriptions,
@@ -447,7 +448,6 @@ const stateSseBroker = new StateSseBroker({
   relay: createPaNotifyRelayFromEnv(),
   itemFacts: inventoryItemFacts,
   itemFactsVersion: getRoAssetIndexVersion,
-  settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumViewers: process.env.STATE_SSE_MAXIMUM_VIEWERS,
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
@@ -8716,6 +8716,20 @@ async function handleDashboardRequest(request, response) {
         return json(response, 404, { error: 'not_found' });
       return json(response, 200, { ...stateSseBroker.stats(), commandGate: commandGate.stats() });
     }
+    // G8L-211 PK-W5: rollout files, the rollout policy, the item index and the asset version table are read once (rAthena reads its
+    // conf at boot, battle.cpp battle_config_read); a change takes effect here, asked by the operator or the deploy (rAthena
+    // @reloadbattleconf, atcommand.cpp). No TTL reread, no timer.
+    if (url.pathname === '/api/internal/config-reload' && request.method === 'POST') {
+      if (!loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      const stateSse = await stateSseRollout.reload();
+      stateSseBroker.applySettings(stateSse);
+      const combat = await combatSseRollout.read({ force: true });
+      const itemIndexVersion = reloadRoAssetIndexes();
+      await assetVersions.scan();
+      const policy = await rolloutGate.reload();
+      return json(response, 200, { ok: true, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
+    }
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
@@ -9133,31 +9147,6 @@ async function handleDashboardRequest(request, response) {
         );
       }
       return json(response, 200, await readPersistentLifeDiary(account, charId));
-    }
-    if (
-      url.pathname === '/api/combat-snapshot' &&
-      request.method === 'GET'
-    ) {
-      const id = instanceId(account.accountId),
-        [logSession, rawLive] = await Promise.all([
-          refreshLogProjection(id),
-          currentCharacterLiveSnapshot(
-            account,
-            id,
-            OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-          ),
-        ]),
-        combatStream = await combatStreamState(account, logSession, rawLive);
-      return json(response, 200, {
-        characterId: Number(account.characterId),
-        cursor: combatStream.cursor,
-        combatRevision: combatStream.combatRevision,
-        combatStream,
-        live: withLiveFreshness(
-          projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
-          rawLive,
-        ),
-      });
     }
     if (url.pathname === '/api/state-stream' && request.method === 'GET') {
       const stateSseSettings = await stateSseRollout.settings();

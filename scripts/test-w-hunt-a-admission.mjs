@@ -56,7 +56,7 @@ function realQueue(rig) {
     HttpError, JSON, Number, String, Object, Array, Symbol, Error, Set, createHash, randomUUID, allocationPayload, SERVER_AGENT_OWNER,
     STATE_REVISION: Symbol('push-mirror.revision'), serviceEntryAdmission: {}, farmOperations: { assertCurrent() {}, recordActivation() {} },
     ownershipActions: new Set(['world_map_teleport', 'stop_farm']), runtimeMode: 'production',
-    // the real shared rollout gate (policy TTL 5 s, allowlist kept per character); its SQL lands in the same counter
+    // the real shared rollout gate (policy read once, re-read on reload — G8L-211 PK-W5; allowlist kept per character); its SQL lands in the same counter
     rolloutGate: createRolloutGate({ now: () => rig.now, sql: async text => {
       const policy = /rollout_policy/.test(text);
       rig.sql.push(policy ? 'policy' : 'allowlist');
@@ -103,7 +103,7 @@ async function rig({ capability = { controlOwner: SERVER_AGENT, ownershipState: 
     refuse: (status, code, mark) => Object.assign(new Error(code), { statusCode: status, code, mark }) });
   const gate = createCommandGate({ mode: 'enforce' });
   const press = (id, path, body) => gate.dispatch({ method: 'POST', path, body }, () => admission.admitCommandRow(row(id), ACCOUNT, body));
-  return { state, cache, admission, press };
+  return { state, cache, admission, press, reloadRollout: () => queue.rolloutGate.reload() };
 }
 const refused = async (promise, status, code, mark) => {
   await assert.rejects(promise, error => error.statusCode === status && error.code === code && (mark === undefined || error.mark === mark));
@@ -137,11 +137,11 @@ test('hunt key: one `hunt {intentVersion:2, farmProfile}` INSERT, 0 world reads,
   assert.deepEqual(r.state.sql, ['INSERT'], 'a warm press: one SQL, the INSERT (rollout from the shared gate memory)');
 });
 
-test('an emergency disable reaches a connected player within the gate TTL although the cache said allowed', async () => {
+test('an emergency disable reaches a connected player on the explicit config reload although the cache said allowed (G8L-211 PK-W5)', async () => {
   const r = await rig();
   await r.press('farm.start', '/api/automation', { action: 'start', commandId: ID });
   r.state.policy = '1\t1\t1\t4\t2026-10-22';
-  r.state.now += 5_000;
+  await r.reloadRollout();
   for (const [id, path, body] of [['farm.start', '/api/automation', { action: 'start' }], ['hunt.target', '/api/grind-target', { mapId: 'pay_fild01' }]])
     await refused(r.press(id, path, { ...body, commandId: '123e4567-e89b-42d3-a456-000000000005' }), 403, 'emergency_disabled');
   assert.equal(r.state.inserts.length, 1);

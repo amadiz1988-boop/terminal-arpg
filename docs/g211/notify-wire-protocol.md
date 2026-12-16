@@ -249,11 +249,13 @@ the existing heartbeat / change-check timers).
 
 | Flag | Where | Default | Effect |
 | --- | --- | --- | --- |
-| `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | **`true` (r14d)** | Either `delta:false` or `enabled:false` closes existing streams and refuses new ones. No alternative transport or read is started. |
+| `delta` | `runtime/dashboard/state-sse-rollout.json` (read once at start; a change takes effect on `POST /api/internal/config-reload`, see below) | **`true` (r14d)** | Either `delta:false` or `enabled:false` closes existing streams and refuses new ones. No alternative transport or read is started. |
 | `safetyNetMs` | same file | 5000 (always clamped 5000–10000) | Cadence of the log-only safety net (see below). |
-| `odinEyeMaintenance` | same file | `false` | `true` = 奧丁之眼全服維護：每個 `heartbeat` 事件多帶 `eyeMaint:1`（約 10 秒內到每個玩家，5 秒內由 broker 讀到設定），頁面把所有人的眼按鈕變「維護中」（眼收起、按了只跳「奧丁之眼維護中」、不送任何意圖）；改回 `false` 或刪掉欄位，下一個心跳起自動回正常。只有布林 `true` 才算開；檔案壞掉＝整條串流關（不會誤開維護）。 |
+| `odinEyeMaintenance` | same file | `false` | `true` = 奧丁之眼全服維護：每個 `heartbeat` 事件多帶 `eyeMaint:1`（打一次 `POST /api/internal/config-reload` 後，約 10 秒內到每個玩家），頁面把所有人的眼按鈕變「維護中」（眼收起、按了只跳「奧丁之眼維護中」、不送任何意圖）；改回 `false` 或刪掉欄位，下一個心跳起自動回正常。只有布林 `true` 才算開；檔案壞掉＝整條串流關（不會誤開維護）。 |
 | `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset (no default port) | Hub TCP port; recommended **39112**. Unset = relay absent, `delta` has no effect. Must differ from `PERSISTENT_AGENT_WAKE_PORT` (UDP 39110) and `PERSISTENT_AGENT_RESULT_WAKE_PORT` (UDP 39111); 39110, 39111 and the configured wake ports are refused (`PA_NOTIFY_PORT_COLLISION` warning, relay stays absent). |
 | `PA_NOTIFY_HOST` | Dashboard env | `127.0.0.1` | Hub host. |
+
+**Reload (G8L-211 PK-W5, 12/16)**: the rollout files (`state-sse-rollout.json`, `combat-sse-rollout.json`), the rollout policy row (`persistent_agent_rollout_policy`, incl. `emergency_disabled`), the item index and the asset version table are read once when the Dashboard starts — no TTL re-read, no timer (rAthena reads its conf at boot and re-reads it only on `@reloadbattleconf`). After editing one of them, or after a deploy that changes `/ro/client/` or `/assets/` media without restarting the Dashboard, run on the server itself: `curl -X POST http://127.0.0.1:8788/api/internal/config-reload` (loopback only; tunnelled requests get 404). A restart also reloads everything. Until then a replaced media file is served correctly but is not pinned immutable.
 
 `delta` defaults ON (r14d). A missing `state-sse-rollout.json` means enabled and delta on; only an explicit `"delta": false` turns push off, and an unreadable file turns the stream off (`enabled:false`).
 
