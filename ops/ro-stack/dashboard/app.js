@@ -626,7 +626,8 @@ let farmMapAvailabilityLoadedAt = 0;
 let worldMapCooldownTimer = null;
 function worldMapCooldownLeft(row) {
   if (row?.buttonState !== 'WORLD_MAP_TELEPORT_COOLDOWN') return 0;
-  return Math.max(0, Math.ceil(Number(row.cooldownRemaining ?? 0) -
+  // G8L-211 PK-N6: Native's pushed deadline on the server clock (StateDelta.teleportCooldownLeft); an older Native: the snapshot.
+  return globalThis.StateDelta?.teleportCooldownLeft?.(lastState?.derived) ?? Math.max(0, Math.ceil(Number(row.cooldownRemaining ?? 0) -
     (Date.now() - farmMapAvailabilityLoadedAt) / 1000));
 }
 async function reloadWorldMapAvailability() {
@@ -7904,6 +7905,12 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     check();
   });
   signal.throwIfAborted();
+  // PK-N6 (W-C-08 retired): the cooldown is pushed, so the arrival reads nothing; only an older Native without f.tpAt keeps the one read.
+  if ((globalThis.StateDelta?.teleportCooldownLeft?.(lastState?.derived) ?? null) !== null) {
+    if (!current()) throw new Error('COMMAND_SCOPE_STALE');
+    return { ...farmMapAvailabilityData,
+      player: { ...farmMapAvailabilityData?.player, currentMap: player.currentMap, phase: player.phase ?? farmMapAvailabilityData?.player?.phase } };
+  }
   const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix11');
   if (!current()) throw new Error('COMMAND_SCOPE_STALE');
   const {response, data: state} = await readResponseJson(fetch, '/api/farm-map-availability', {cache: 'no-store', signal, isCurrent: current});
