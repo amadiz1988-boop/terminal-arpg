@@ -1224,6 +1224,11 @@ function liveStatusViewOf(_charId, row) {
 async function readPersistentAgentLiveStatusView(charId) {
   return liveStatusViewOf(charId, await pushedLiveStatusRow(charId));
 }
+// PK-N5 1a: admin and test-fixture tools act on characters nobody views, so the push mirror has no row for them; they keep
+// the export read until PK-N5 1b/2 gives an admin a viewer-independent source (PLAN D3). Player paths never call this.
+async function readAdminLiveStatusView(charId) {
+  return liveStatusViewOf(charId, await readPersistentAgentLiveStatusRow(charId));
+}
 // M1 map-switch admission reads Native's supply decision. The native stop_farm and teleport commands recheck it;
 // this read only prevents an avoidable stop when service is already required.
 // PK-N5 1a: from the push mirror (CAPACITY slots/weight, SUPPLY required/reason; one Native frame, one revision), 0 SQL.
@@ -1721,7 +1726,7 @@ async function currentCharacterLiveSnapshot(account, _id, _maximumAgeMs) {
 async function readCharacterControllerStatus(
   account,
   charId,
-  { includeFarmTarget = false, allowFarmTargetFallback = true } = {},
+  { includeFarmTarget = false, allowFarmTargetFallback = true, adminExport = false } = {},
 ) {
   try {
     // One concurrent read wave: state, rollout and the live-status view are
@@ -1733,7 +1738,9 @@ async function readCharacterControllerStatus(
       rolloutGate.read(account.accountId, charId),
       readNativeFarmStats(charId),
     ]);
-    const liveStatus = liveStatusViewOf(charId, pushedLiveStatusRowWithRules(charId, stateRow)); // PK-N5 1a: 0 SQL
+    // PK-N5 1a: players read the push mirror (0 SQL); only admin tools pass adminExport (readAdminLiveStatusView).
+    const liveStatus = adminExport ? await readAdminLiveStatusView(charId)
+      : liveStatusViewOf(charId, pushedLiveStatusRowWithRules(charId, stateRow));
     let farmTarget = null;
     if (includeFarmTarget && rollout.allowed) {
       const persistedTarget = await readGrindTarget(account);
@@ -4232,8 +4239,11 @@ async function readAdminCharacterIdentity(charId) {
 }
 
 async function readAdminAgentSnapshot(charId) {
-  const stateRow = await readAgentStateRow(charId);
-  return { stateRow, live: liveStatusViewOf(charId, pushedLiveStatusRowWithRules(charId, stateRow)) }; // PK-N5 1a
+  const [stateRow, live] = await Promise.all([
+    readAgentStateRow(charId),
+    readAdminLiveStatusView(charId),
+  ]);
+  return { stateRow, live };
 }
 
 function adminAgentStatusPayload(charId, snapshot) {
@@ -6037,7 +6047,7 @@ const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminAc
   isAdminSurfaceHost: accessVerifiedRequest });
 const handleCrSupplyConfigTest = withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0", "", "createCrSupplyConfigTestRoute", () => createCrSupplyConfigTestRoute({ instancesRoot,
   readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
-  readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId),
+  readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId, { adminExport: true }),
     ownership: await getOwnershipStatus(account, account.characterId) }),
   readCommand: (account, id) => readOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
   resolveAdminContext: adminTestFixtureTransportContext, requestBody, json }));
@@ -6262,7 +6272,7 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
   viewerDemand: characterId => webViewerRegistry.demand(characterId),
   maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,
   readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,
-  readLive: readPersistentAgentLiveStatusView, readKafra: readKafraSnapshot,
+  readLive: readAdminLiveStatusView, readKafra: readKafraSnapshot,
   readConfig: (account) => loadCanonicalConfig({ instancesRoot,
     accountId: account.accountId, characterId: account.characterId, persistMigration: false }),
   saveConfig: (account, body) => saveCanonicalConfig({ instancesRoot,
