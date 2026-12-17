@@ -162,6 +162,37 @@ export const LIFECYCLE_SCENARIOS = [
     await s.settled();
     assert.equal((await s.diag()).broken, false, 'a base ends 維護中');
   }},
+  // G8L-211 ui-fixes (R44-R49): given up during a long map change, the page's own off closes Native's eye (the last frame end why:CLOSE), so no eye:on
+  // ever comes back and 維護中 stayed till a reload. Native's push of the hero on another map is the fresh start (Legacy MapEngine.js onMapChange).
+  {name: 'map change ends 維護中: given up, Native closes the eye, the same map pushed again keeps it, another map ends it, nothing is sent by itself', deps: 'send:failure retry status map', clock: true, async run(s) {
+    await clockAhead(s);
+    s.delta({map: 'prt_fild08'});
+    await s.click();
+    await s.waitPosts(1);
+    s.receipt(s.posts[0]); s.eye(true); // Native opened the eye, but no base comes (the hero is between maps)
+    for (let tries = 1; tries <= 3; tries++) { await runFor(s, 5000); if (tries < 3) { await runFor(s, 1000); await s.waitPosts(tries + 1); s.receipt(s.posts[tries]); } }
+    await runFor(s, 500);
+    await s.settled();
+    assert.equal((await s.diag()).broken, true);
+    assert.equal(s.posts.at(-1).on, false, 'the page closes the eye it gave up on');
+    s.receipt(s.posts.at(-1)); s.eye(false); s.end(0);
+    s.delta({map: 'prt_fild08'}); s.delta({x: 30}); s.delta({map: ''}); s.delta({map: null});
+    await s.settled();
+    assert.equal((await s.diag()).broken, true, 'the same map, no map or another field is no fresh start');
+    assert.equal(await maintenanceButton(s), true);
+    const sent = s.posts.length;
+    s.delta({map: 'gef_fild07', x: 40, y: 40});
+    await s.settled();
+    assert.equal((await s.diag()).broken, false, 'the hero on another map ends 維護中');
+    assert.equal(await maintenanceButton(s), false);
+    await runFor(s, 10000);
+    assert.equal(s.posts.length, sent, 'it does not open or ask by itself');
+    await s.click();
+    await runFor(s, 500);
+    await s.waitPosts(sent + 1);
+    assert.equal(s.posts[sent].on, true, 'the next press really asks');
+    await sceneComes(s, s.posts[sent]);
+  }},
   {name: 'server-wide 維護 switch: the heartbeat closes every eye, a press only says so, and the switch off brings it back', deps: 'maintenance flag', clock: true, async run(s) {
     await clockAhead(s);
     await s.openEye();

@@ -321,3 +321,32 @@ test('round9 an earlier viewer attaching cannot claim a later viewer admission',
   assert.equal(h.domainCalls(), 4);
   assert.equal(h.authCalls(), 3);
 });
+
+// G8L-211 ui-fixes (R52): the reset cooldown was read once per admission, so after a CONFIRMED reset the page's single
+// re-read still said 可立即重置. Native's CONFIRMED frame (confirmedAt) now moves only that cooldown; 0 SQL, no timer.
+test('ui-fixes: a confirmed stat/skill reset frame starts that cooldown in the shared baseline without SQL', async () => {
+  const cooldownSeconds = 8 * 60 * 60, idle = {lastResetAt: 0, availableAt: 0, remainingSeconds: 0, available: true};
+  let clock = 5_000_000, loads = 0;
+  const cache = createConnectionObservationCache({now: () => clock, state: () => null,
+    load: async () => { loads += 1; return {reset: {cooldownSeconds, serverNow: 5000, stat: {...idle}, skill: {...idle}}}; }});
+  const a = {accountId: 1, characterId: 7}, other = {accountId: 2, characterId: 8};
+  await cache.connect(a); await cache.connect(other);
+  const frame = (command, cid = 7) => cache.accept({type: 'command', v: 1, cid,
+    command: {commandId: '11111111-2222-4333-8444-555555555555', charId: cid, status: 'CONFIRMED', confirmedAt: 5_000_900, ...command}});
+  const ignored = [{action: 'reset_character_skill', status: 'REJECTED'}, {action: 'reset_character_skill', status: 'ACCEPTED'},
+    {action: 'allocate_skill_point'}, {action: 'toString'}, {action: '__proto__'}, {action: 'constructor'}, {action: ''}, {action: undefined},
+    {action: 'reset_character_skill', confirmedAt: null}, {action: 'reset_character_skill', confirmedAt: undefined},
+    {action: 'reset_character_skill', confirmedAt: 0}, {action: 'reset_character_skill', confirmedAt: ''}, {action: 'reset_character_skill', confirmedAt: false}];
+  for (const command of ignored) frame(command);
+  cache.accept({type: 'service', cid: 7, command: {action: 'reset_character_skill', status: 'CONFIRMED', confirmedAt: 5_000_900}});
+  assert.deepEqual((await cache.read(a)).reset.skill, idle, 'only a CONFIRMED reset command frame moves the cooldown');
+  frame({action: 'reset_character_skill'});
+  clock += 2000;
+  const view = (await cache.read(a)).reset;
+  assert.deepEqual(view.skill, {lastResetAt: 5000, availableAt: 5000 + cooldownSeconds, remainingSeconds: cooldownSeconds - 2, available: false});
+  assert.deepEqual(view.stat, {...idle}, 'the other reset type keeps its cooldown');
+  assert.deepEqual((await cache.read(other)).reset.skill, idle, 'another character is untouched');
+  frame({action: 'reset_character_stat'});
+  assert.equal((await cache.read(a)).reset.stat.available, false);
+  assert.equal(loads, 2, 'no reload: the frame is the source');
+});

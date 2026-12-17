@@ -24,6 +24,7 @@ const DOCS = [
   'docs/ro-asset-index/skills.json', 'docs/ro-asset-index/monsters.json',
   'docs/ro-asset-index/npcs.json', 'docs/ro-asset-index/maps.json',
   'docs/ro-asset-index/paper-doll.json',
+  'docs/ro-asset-index/item-icons.json', // gacha-media.mjs RUNTIME_FS_READS.itemIcons (#721)
   'docs/project-control/world-tree-gacha-v1-private-assets.json',
   'docs/project-control/world-tree-auction-v1-private-assets.json',
   'docs/project-control/canonical-test-fixtures.json',

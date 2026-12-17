@@ -355,7 +355,9 @@ function lockedReaders() {
     connectionLock: { isLocked: () => state.locked }, stateRefreshInFlight: null, stateRefreshInFlightFull: false,
     stateStreamSession: { isTaken: () => false, generation: () => 0, isRejected: () => false },
     stateStreamWaiting: { expireIfDue: () => false, waiting: () => false },
-    stateDeltaClient: { version: () => 0, authoritative: (x) => x }, currentWebInterest: () => 'COMBAT_PAGE',
+    stateDeltaClient: { version: () => 0, authoritative: (x) => x }, // QUEST_PAGE: since the push-only resume (app.js restartStatePolling) the quest page's one load is the only read a resume makes,
+    // so the locked checks run where a read would otherwise happen and the unlocked control can see one.
+    currentWebInterest: () => 'QUEST_PAGE',
     api: async (url) => { urls.push(url); return { startedAt: 0, needsCharacter: true }; },
     lastState: { grindTarget: { mapId: 'zz' } }, Date, performance, setTimeout, Promise,
     authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE', COMBAT_PAGE: 'COMBAT_PAGE' },
@@ -365,6 +367,7 @@ function lockedReaders() {
     document: { hidden: false, addEventListener: (type, fn) => handlers.push(fn) },
     reportWebActivityPresence() {}, reportWebPresence: async () => {}, beginLatencyInteraction: () => null, completeLatencyInteraction() {},
     webLatencyTrace: {}, restartCombatDelivery() {}, combatStreamAvailable: () => false, recoverCombatStream: async () => {},
+    stateStream: null, // app.js: the resume handler resets the open stream's watchdog (PK-W3); no stream is open here
   });
   runClassic(slice('function restartStatePolling(', 'function setCharacterHeader'), c);
   runClassic(slice('async function refreshOnce(', 'function applyGameEntryLeanState'), c);
