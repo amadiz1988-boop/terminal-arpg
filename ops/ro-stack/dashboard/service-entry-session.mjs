@@ -322,7 +322,8 @@ export class ServiceEntrySession {
             const openingCurrent = () => ticket === this.generation && liveVerdict(command, bus?.live?.(charId) ?? live) === 'READY';
             // Native already confirmed arrival. Each service reads its own list once on open;
             // that later list cannot veto this receipt. F090's job menu stays in the receipt.
-            if (!settled && serviceKind !== 'JOB_CHANGE') {
+            // PK-W2: a settled auction reopens the same way; its page's own /api/auction/snapshot is the one opening read.
+            if ((!settled || serviceKind === 'AUCTION') && serviceKind !== 'JOB_CHANGE') {
               this.localCharId = command.receipt.targetMap === 'g8l_hub' ? charId : null;
               this.storage.setItem(readyKey(charId), JSON.stringify(intent));
               this.storage.removeItem(key(charId));

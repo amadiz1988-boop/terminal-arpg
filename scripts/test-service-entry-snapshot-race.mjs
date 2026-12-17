@@ -12,7 +12,7 @@ import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mutant = process.env.SVC_RACE_MUTANT;
 const mutations = {
-  'fresh-readback': ['service-entry-session.mjs', "if (!settled && serviceKind !== 'JOB_CHANGE') {", "if (false && !settled && serviceKind !== 'JOB_CHANGE') {"],
+  'fresh-readback': ['service-entry-session.mjs', "if ((!settled || serviceKind === 'AUCTION') && serviceKind !== 'JOB_CHANGE') {", "if (false && (!settled || serviceKind === 'AUCTION') && serviceKind !== 'JOB_CHANGE') {"],
   'list-consistency': ['service-entry-contract.mjs', '!snapshot?.available', '!snapshot?.consistent || !snapshot.available'],
   'entry-map': ['service-entry-contract.mjs', ' || snapshot.map !== r.targetMap) return false;', ') return false;'],
   'ui-retry': ['service-entry.mjs', "view.retry.hidden = !['ERROR','CLOSED','CHECKING'].includes(state)", "view.retry.hidden = !['ERROR','CLOSED'].includes(state)"],
@@ -116,7 +116,8 @@ for (const kind of kinds.filter(k => k !== 'JOB_CHANGE')) {
     const f = fixture({kind, restoring: true});
     assert.equal(await f.enter(async () => { films++; return 'ended'; }), true);
     assert.equal(f.session.state, 'READY');
-    assert.equal(f.reads().length, 1);
+    // PK-W2: GET /api/auction is retired; a settled auction reopens from its receipt and its page reads /api/auction/snapshot once.
+    assert.equal(f.reads().length, kind === 'AUCTION' ? 0 : 1);
     assert.equal(f.posts().length, 0);
     assert.equal(films, 0);
     assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId, commandId);

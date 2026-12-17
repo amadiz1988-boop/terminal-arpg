@@ -109,8 +109,6 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/idle-splash.js::var iv=setInterval(function(){var n=performance.now(),t=n-t0,pv=pre(),busy=!!pv&&!pv.done,s=pv?pv.loaded+\"/\"+pv.total+\"/\"+pv.sized:\"\";if(s!==sig||d.readyState!=",
   // R7e（11/05）：本機 bitmap 回收、不讀狀態、不發請求；原廠 MapRenderer.js:375-376 每幀觸發 MemoryManager.js:111-155 的 10 秒節流掃表／idle 分批回收；保留 rAF 外計時器以守 M52 每幀工作量上限。
   "interval::ops/ro-stack/dashboard/appearance-raw-loader.mjs::if(autoCollect){timer=setInterval(()=>scheduleCollect(),10000);timer.unref?.();}",
-  // O5(b)：hint 事件觸發去抖一次、非輪詢；DECISIONS.md:1922；原廠 intif.cpp:2663-2666。
-  "timeout-poll::ops/ro-stack/dashboard/mail-panel.mjs::hintTimer = setTimeout(() => {",
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(() => {",
@@ -239,6 +237,7 @@ export function findRemovedReads(text, file) {
       /\b(?:runWakeRead|loadStateSsePayload|wakeReread|recompute)\b/] // G8L-211 PK-W4: no /api/state read on a result wake or drain
     : file.endsWith('/command-result-push.mjs') ? [/\b(?:wakeCharacter|wakeAll|recentIds)\b/] // PK-W4 W-S-10: no command SELECT on a wake
     : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/, /\/api\/combat-snapshot\b/,
+      /\breadAuctionEntry\b/, // G8L-211 PK-W2: GET /api/auction retired (F151)
       /\b(?:runWakeRead|loadStateSsePayload)\b/, /\bcommandResultPush\.wake\s*\(/] // G8L-211 PK-W4
     : file.endsWith('/gacha-shell.mjs') ? [/^\s+entry = await readEntry\(\)/m]
     : [];

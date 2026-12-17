@@ -4,8 +4,8 @@ import {stateFetch} from '../../state-write.mjs';
 import {ReasonText} from '../../reason-text.generated.mjs';
 import {readResponseJson, requestResponseJson} from '../../http-read.mjs';
 // G8L-211 J-D3 S4: a trade completes from Native's pushed values and this page's live push (no automatic readback);
-// a result still missing at its deadline asks the service connection for its existing one full re-entry (Q1).
-const client = createAuctionClient({update: showResult, characterLive: true, resync: () => push?.resync?.()});
+// a result still missing at its deadline stays checking (Q1); the player's 重新整理 reads it once.
+const client = createAuctionClient({update: showResult, characterLive: true});
 const messages = {
   READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
   READ_CANCELLED: '已停止讀取。',

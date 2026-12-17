@@ -4,10 +4,11 @@
 // - 著色器在真的 WebGL2（無頭 Chromium、SwiftShader）裡畫，讀回像素：有量才有東西、顏色對、煙火炸在指定的畫面位置。
 // - 接線：一幀一次 drawArrays；原廠同一種天氣在跑時不疊；原廠雲霧 effectID／effectId 大小寫 bug 外包修。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, sunTimes, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, GAME_SUNSET, gameDay, gameHour, FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
-import { CLOUDS, DEFAULT_LOOK, SKY_SHADERS, setSkyLook, skyLook } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { DEFAULT_LOOK, PHOTO, SKY_PHOTOS, createSky, photoOf, setSkyLook, skyLook, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
@@ -15,6 +16,8 @@ import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shad
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 
+// 遊戲時刻（12/17：一天＝現實 2 小時）：第 day 個遊戲日的 hm → 現實 ms
+const gt = (day, hm) => { const [h, m] = hm.split(':').map(Number); return GAME_EPOCH + (day + (h + m / 60) / 24) * GAME_DAY; };
 const tw = (date, hm) => Date.parse(`${date}T${hm}:00+08:00`);
 const twHour = ms => ((ms + 8 * 3600e3) % 86400e3) / 3600e3;
 const ODD = [null, undefined, 0, '', false, 'toString', '__proto__', 'constructor', 'hasOwnProperty'];
@@ -43,8 +46,9 @@ void test('weather: 圖→天氣候選表（Legacy 地圖表＋台服常識）�
   assert.ok(WEATHER_WEIGHTS.blossom.clear > WEATHER_WEIGHTS.blossom.sakura && WEATHER_WEIGHTS.autumn.clear > WEATHER_WEIGHTS.autumn.leaves, '晴天仍最多');
   const keys = Object.keys(WEATHER.clear).sort();
   for (const [k, w] of Object.entries(WEATHER)) assert.deepEqual(Object.keys(w).sort(), keys, `${k} 每個欄位都有（沒有 undefined 混進著色器）`);
-  assert.equal(WEATHER.sakura.petal, 1); assert.equal(WEATHER.leaves.leaf, 1); assert.equal(WEATHER.fog.mist, 1); assert.equal(WEATHER.smog.smog, 1);
+  assert.equal(WEATHER.sakura.petal, 1); assert.equal(WEATHER.leaves.leaf, 1); assert.equal(WEATHER.smog.smog, 1);
   for (const k of ['clear', 'cloudy', 'rain', 'storm', 'snow', 'sand']) assert.equal(WEATHER[k].petal + WEATHER[k].leaf + WEATHER[k].mist + WEATHER[k].smog, 0, `${k} 不帶新粒子`);
+  for (const k of Object.keys(WEATHER)) assert.equal(WEATHER[k].mist, 0, `${k} 不畫貼地霧團（使用者 12/17：白色網斑不自然）`);
 });
 
 void test('weather: 每圖隨機天氣真的會輪到櫻花／落葉／工業霧／濃霧；xmas 永遠下雪', () => {
@@ -58,33 +62,30 @@ void test('weather: 每圖隨機天氣真的會輪到櫻花／落葉／工業霧
 });
 
 // ---- 煙火排程 ----
-void test('fireworks: 只在台北日落後～23:00、這張圖晴天時放；每場 30～60 秒；約每 1～3 小時（晴夜時段）一場', () => {
+void test('fireworks: 只在遊戲時刻日落後～23:00、這張圖晴天時放；每場 30～60 秒；每個遊戲晚上最多一場', () => {
   const from = tw('2026-12-01', '00:00'), days = 60;
   for (const map of ['prontera', 'payon', 'amatsu', 'geffen', 'alberta', 'einbroch']) {
     const shows = [];
-    for (let k = Math.floor((from - SEGMENT.anchor) / FIREWORKS.slotMs), end = k + days * 24; k < end; k++) { const s = fireworksShow(map, k); if (s) shows.push(s); }
+    for (let k = gameDay(from), end = k + days * 12; k < end; k++) { const s = fireworksShow(map, k); if (s) shows.push(s); }
     for (const s of shows) {
-      const dur = s.end - s.start, h0 = twHour(s.start), h1 = twHour(s.end);
+      const dur = s.end - s.start, h0 = gameHour(s.start), h1 = gameHour(s.end);
       assert.ok(dur >= FIREWORKS.minMs && dur <= FIREWORKS.maxMs, `${map} 長度 ${dur}`);
-      assert.ok(s.start >= sunTimes(s.start).sunset, `${map} 日落後 ${new Date(s.start).toISOString()}`);
-      assert.ok(h1 <= 23 && h0 >= 16, `${map} 23:00 前 ${h0.toFixed(2)}～${h1.toFixed(2)}`);
+      assert.ok(h0 >= GAME_SUNSET, `${map} 日落後 ${h0}`);
+      assert.ok(h1 <= 23, `${map} 23:00 前 ${h0.toFixed(2)}～${h1.toFixed(2)}`);
       const a = weatherAt(map, s.start), b = weatherAt(map, s.end);
       assert.ok(a.kind === 'clear' && b.kind === 'clear' && a.blend === 1 && a.segment === b.segment, `${map} 晴天整場`);
       for (const ms of [s.start, s.start + dur / 2, s.end - 1]) assert.deepEqual(fireworksAt(map, ms), s, '正在放');
       assert.equal(fireworksAt(map, s.end), null); assert.equal(fireworksAt(map, s.start - 1), null);
     }
-    if (map === 'einbroch') { assert.ok(shows.length < days, '工業霧圖少很多（晴天只佔 14%）'); continue; }
-    let clearNight = 0; // 晴天夜晚（日落～23:00）總時數
-    for (let t = from; t < from + days * 86400e3; t += 5 * 60e3) { const h = twHour(t); if (t >= sunTimes(t).sunset && h < 23 && weatherAt(map, t).kind === 'clear') clearNight += 5 / 60; }
-    const every = clearNight / shows.length;
-    assert.ok(shows.length >= 20 && every >= 1 && every <= 3, `${map} ${shows.length} 場、晴夜每 ${every.toFixed(2)} 小時一場`);
+    if (map === 'einbroch') { assert.ok(shows.length < days * 2.5, '工業霧圖少很多（晴天只佔 14%；720 個晚上）'); continue; }
+    assert.ok(shows.length >= days && shows.length <= days * 12 * 0.5, `${map} ${days} 天 ${shows.length} 場：偶爾才有`);
   }
-  for (const map of ['xmas', 'prt_in', 'payon_in01', null, undefined, '']) for (let k = 0; k < 24 * 10; k++) assert.equal(fireworksShow(map, Math.floor((from - SEGMENT.anchor) / FIREWORKS.slotMs) + k), null, `${map} 不放（室內、只下雪的圖）`);
-  assert.equal(fireworksAt('prontera', tw('2026-12-10', '12:00')), null, '白天不放');
+  for (const map of ['xmas', 'prt_in', 'payon_in01', null, undefined, '']) for (let k = 0; k < 24 * 10; k++) assert.equal(fireworksShow(map, gameDay(from) + k), null, `${map} 不放（室內、只下雪的圖）`);
+  assert.equal(fireworksAt('prontera', gt(10, '12:00')), null, '白天不放');
 });
 
 void test('fireworks: 同一張圖同一刻大家看到同一場、同樣的每一發；不同圖不同場', () => {
-  const k0 = Math.floor((tw('2026-12-01', '18:00') - SEGMENT.anchor) / FIREWORKS.slotMs);
+  const k0 = gameDay(tw('2026-12-01', '18:00'));
   let a = null; for (let k = k0; !a && k < k0 + 24 * 30; k++) a = fireworksShow('prontera', k);
   assert.ok(a);
   assert.deepEqual(fireworksShow('prontera', a.slot), a);
@@ -190,9 +191,9 @@ void test('weather: 原廠雲霧 effectID／effectId 大小寫 bug 外包一層�
 
 // ---- 空拍機的天空 ----
 void test('sky: 抬頭看到的天空跟時段與天氣（白天藍、黃昏橘、夜裡深藍有星星月亮、陰天灰、工業霧灰褐）', () => {
-  const at = (map, hm, kind) => environment(map, tw('2026-12-10', hm), kind), sun = [0.5, -0.5, 0.7];
+  const at = (map, hm, kind) => environment(map, gt(10, hm), kind), sun = [0.5, -0.5, 0.7];
   const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  const day = skyLookOf(at('prontera', '12:00', 'clear'), sun), dusk = skyLookOf(at('prontera', '17:05', 'clear'), sun), night = skyLookOf(at('prontera', '21:00', 'clear'), sun);
+  const day = skyLookOf(at('prontera', '12:00', 'clear'), sun), dusk = skyLookOf(at('prontera', '17:57', 'clear'), sun), night = skyLookOf(at('prontera', '21:00', 'clear'), sun);
   const cloudy = skyLookOf(at('prontera', '12:00', 'rain'), sun), smog = skyLookOf(at('einbroch', '12:00', 'smog'), sun);
   assert.ok(day.zenith[2] > day.zenith[0] * 3 && day.night === 0 && day.sunVisible === 1 && day.cover === 0, `白天藍 ${day.zenith}`);
   assert.ok(dusk.glow[0] > 0.3 && dusk.horizon[0] > dusk.horizon[2], `黃昏天邊橘 ${dusk.horizon}`);
@@ -279,11 +280,11 @@ void test('installWeather: 煙火每幀一次 drawArrays；發射點升空時跟
 });
 
 // ---- 接線：installGfx ----
-function gfxRig(map, vendor = {}) {
+function gfxRig(map, vendor = {}, Camera = null) {
   const f = fakeGl(), WebGL = { createShaderProgram: (g, vs, fs) => ({ vs, fs, uniform: {}, attribute: { aPosition: 0 } }) };
   let t = 1000, rain = false;
   const Ground = { init() {}, render() {}, getShadowFactor: () => 0.77 }, EffectManager = { add() {}, render() {} };
-  const gfx = installGfx({ gl: f.gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity: { prototype: {} }, Altitude: { width: 300, height: 300, getCellHeight: () => 0 },
+  const gfx = installGfx({ gl: f.gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity: { prototype: {} }, Altitude: { width: 300, height: 300, getCellHeight: () => 0 }, Camera,
     PostProcess: { register(m, g) { m.init(g); }, clean() {}, beforeRenderPass() {}, afterRenderPass() {} }, GraphicsSettings: { performanceMode: false }, MapRenderer: { currentMap: `${map}.gat` },
     sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, now: () => t, fetchJson: async () => ({ maps: {} }), hero: () => ({ position: [100, 100] }), vendorWeather: () => rain });
   gfx.useVendorFx(() => vendor); Ground.init(f.gl, {}); // 進圖（mapName 在這時候定）
@@ -293,18 +294,19 @@ function gfxRig(map, vendor = {}) {
 }
 
 void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原廠同一種在跑就不疊；室內不畫', () => {
-  for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2], ['niflheim', 'fog', 3]]) {
-    const r = gfxRig(map); r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame();
+  for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2]]) {
+    const r = gfxRig(map); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame();
     const c = r.gfx.diagnostics().weather.counts;
     assert.ok(c[idx] > (idx ? c[idx - 1] : 0), `${map} ${kind} ${c.join(',')}`);
     assert.equal(r.ours().length, 1, '一幀一次');
   }
   for (const { vendor, kind } of [{ vendor: { snow: true }, kind: 'snow' }, { vendor: { sakura: true }, kind: 'sakura' }, { vendor: { sakura: true }, kind: 'leaves' }, { vendor: { cloud: true }, kind: 'fog' }]) {
-    const r = gfxRig('prontera', vendor); r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame();
+    const r = gfxRig('prontera', vendor); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame();
     assert.deepEqual(r.gfx.diagnostics().weather.counts, [0, 0, 0, 0], `原廠 ${Object.keys(vendor).join(',')} 在跑，不疊 ${kind}`);
   }
   const rain = gfxRig('xmas'); rain.setRain(true); rain.gfx.forceWeather('snow'); rain.frame();
   assert.equal(rain.gfx.diagnostics().weather.counts[0], 0, '伺服器送了原廠雨雪（地圖旗標）時不疊');
+  const fog = gfxRig('niflheim'); fog.gfx.forceWeather('fog'); fog.frame(); assert.equal(fog.ours().length, 0, '霧天不畫霧團（使用者 12/17）');
   const indoor = gfxRig('prt_in'); indoor.gfx.forceWeather('snow'); indoor.frame();
   assert.equal(indoor.ours().length, 0, '室內不畫');
   const low = gfxRig('xmas'); low.gfx.forceLevel(4); low.gfx.forceWeather('snow'); low.frame();
@@ -312,7 +314,7 @@ void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原�
 });
 
 void test('odin-gfx 接線：晴天晚上排到的那一場自動放；原廠煙火在跑就不疊；forceFireworks 驗收用', () => {
-  const k0 = Math.floor((tw('2026-12-01', '18:00') - SEGMENT.anchor) / FIREWORKS.slotMs);
+  const k0 = gameDay(tw('2026-12-01', '18:00'));
   let s = null; for (let k = k0; !s && k < k0 + 24 * 30; k++) s = fireworksShow('prontera', k);
   const r = gfxRig('prontera'); r.gfx.forceTime(s.start + 300); r.frame();
   assert.deepEqual(r.gfx.diagnostics().weather.show, { start: s.start, end: s.end, bursts: fireworkBursts(s).length });
@@ -396,88 +398,153 @@ void test('glsl: 煙火在真的 WebGL2 畫出來——升空只有火箭、炸�
 });
 
 // ======== R2（中控 12/10 自看 summary-2s／fireworks-1s 打回的四點）========
-// ---- 1. 空拍機抬頭的雲：一朵朵有邊界的雲團，沒有直條、直線切邊；中午看得出藍天白雲 ----
-function renderSky({ vertex, fragment, shots }) {
-  const W = 120, H = 260, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const gl = cv.getContext('webgl2');
-  const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
-  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vertex)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fragment)); gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  gl.useProgram(p); const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const at = gl.getAttribLocation(p, 'aPos'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  const U = n => gl.getUniformLocation(p, n); gl.viewport(0, 0, W, H);
-  return shots.map(({ toWorld, ray, look, time }) => {
-    gl.uniform4f(U('uRay'), ...ray); gl.uniformMatrix3fv(U('uToWorld'), false, toWorld); gl.uniform1f(U('uTime'), time); gl.uniform3f(U('uHaze'), 0.62, 0.74, 0.8);
-    gl.uniform3f(U('uSun'), ...look.sun); gl.uniform3f(U('uZenith'), ...look.zenith); gl.uniform3f(U('uHorizon'), ...look.horizon);
-    gl.uniform4f(U('uLook'), look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(U('uGlow'), ...look.glow);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    return { W, H, px: Array.from(px) };
-  });
+// ---- 1. 空拍機抬頭的天空：照片天空（使用者 12/17「天空很假」→ 真實全景照，取代 R2 的程式畫雲）----
+// 真的 createSky 在真的 WebGL2 裡畫（模組原文用 data: URL 載進頁面），照片用合成全景（顏色編碼 u、v），讀回像素。
+const SKY_SRC = readFileSync(new URL('../ops/ro-stack/dashboard/odin-sky.mjs', import.meta.url), 'utf8');
+async function skyRun({ src, patterns, steps }) {
+  const W = 120, H = 260, mod = await import(`data:text/javascript;base64,${btoa(unescape(encodeURIComponent(src)))}`);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const gl = cv.getContext('webgl2'); let made = 0, freed = 0;
+  const ct = gl.createTexture.bind(gl), dt = gl.deleteTexture.bind(gl); gl.createTexture = () => { made++; return ct(); }; gl.deleteTexture = t => { freed++; return dt(t); };
+  const pano = kind => { // 256×64 合成全景：grad＝R、B 繞 u 一圈（無縫）、G＝v；solid＝單色；dot＝黑底、(u, 0.7) 一個白點
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'), img = x.createImageData(256, 64);
+    for (let y = 0; y < 64; y++) for (let i = 0; i < 256; i++) {
+      const u = (i + 0.5) / 256, v = (y + 0.5) / 64, k = (y * 256 + i) * 4; let p;
+      if (kind.type === 'grad') p = [128 + 100 * Math.sin(2 * Math.PI * u), v * 255, 128 + 100 * Math.cos(2 * Math.PI * u)];
+      else if (kind.type === 'dot') { const du = Math.abs(((u - kind.u + 1.5) % 1) - 0.5) * 4, dv = v - 0.7; p = Math.hypot(du, dv) < 0.08 ? [255, 255, 255] : [0, 0, 0]; } else p = kind.rgb;
+      img.data.set([...p, 255], k);
+    }
+    x.putImageData(img, 0, 0); return createImageBitmap(c);
+  };
+  const urls = [], sky = mod.createSky({ small: () => false, load: url => {
+    urls.push(url); const file = url.split('/').pop().split(/[-.]4k|\.webp/)[0], kind = Object.keys(mod.SKY_PHOTOS).find(k => mod.SKY_PHOTOS[k].file === file), p = patterns[kind];
+    return p === 'fail' ? Promise.reject(new Error('HTTP 404')) : p === 'hang' ? new Promise(() => {}) : pano(p);
+  } });
+  gl.viewport(0, 0, W, H); const out = [];
+  for (const s of steps) {
+    mod.setSkyLook(s.look); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
+    let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(px); }
+    if (s.flush) await new Promise(r => setTimeout(r, 30));
+    out.push({ px, diag: sky.diagnostics(), made, freed });
+  }
+  return { W, H, out, urls };
 }
-const skyShot = (yaw, look, time = 40, zenith = false) => { // 空拍機抬頭 20°（手機直式），odin-sky draw 同一套 uRay／uToWorld；zenith：正上方廣角（雲平面的格線在畫面上是水平／垂直線）
-  const y = yaw * Math.PI / 180, eye = [100, -20, 100], at = zenith ? [100, -21, 100] : [100 + Math.sin(y), -20 - Math.tan(20 * Math.PI / 180), 100 + Math.cos(y)];
-  const v = zenith ? lookAt(eye, at, [0, 0, 1]) : lookAt(eye, at), P = perspective(zenith ? 2.0 : 0.9, 120 / 260, 1, 800), toWorld = Array.from({ length: 9 });
-  for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) toWorld[col * 3 + row] = v[row * 4 + col];
-  return { toWorld, ray: [1 / P[0], 1 / P[5], P[8] / P[0], P[9] / P[5]], look, time };
+const skyCam = (yaw, pitch = 30) => { // 從 (100, -20, 100) 往水平角 yaw、仰角 pitch 看（世界 y 往下）；手機直式 120×260
+  const y = yaw * Math.PI / 180, p = pitch * Math.PI / 180, eye = [100, -20, 100];
+  return { mv: [...lookAt(eye, [100 + Math.sin(y) * Math.cos(p), -20 - Math.sin(p), 100 + Math.cos(y) * Math.cos(p)])], proj: [...perspective(0.9, 120 / 260, 1, 800)] };
 };
-// 雲＝白（中午）：亮、不偏藍。回遮罩、覆蓋率、連通塊（4 鄰）。
-function cloudMask({ W, H, px }, isCloud) {
-  const m = new Uint8Array(W * H); let n = 0;
-  for (let i = 0; i < W * H; i++) if (isCloud(px[i * 4] / 255, px[i * 4 + 1] / 255, px[i * 4 + 2] / 255)) { m[i] = 1; n++; }
-  const seen = new Uint8Array(W * H), blobs = [];
-  for (let i = 0; i < W * H; i++) if (m[i] && !seen[i]) {
-    const st = [i]; seen[i] = 1; let size = 0, y0 = H, y1 = -1, x0 = W, x1 = -1;
-    while (st.length) { const k = st.pop(), x = k % W, y = (k / W) | 0; size++; y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy, j = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < H && m[j] && !seen[j]) { seen[j] = 1; st.push(j); } } }
-    blobs.push({ size, y0, y1, x0, x1 });
-  }
-  return { m, cover: n / (W * H), blobs };
-}
-const whiteCloud = (r, g, b) => r > 0.82 && g > 0.82 && b - r < 0.12;
+const sunAt = az => [Math.sin(az * Math.PI / 180) * Math.cos(0.47), -Math.sin(0.47), Math.cos(az * Math.PI / 180) * Math.cos(0.47)]; // 仰角 27°（白點的 v＝0.7）
+const lookWith = (o = {}) => ({ ...DEFAULT_LOOK, ...o });
+const T = 1200e3; // 讀圖的時刻＝PHOTO.period 的整數倍：飄移 sin＝0
+// 上傳：一幀一條，PHOTO.strips 幀傳完（最後一幀開始混）
+const upSteps = (look, cam, tick, last = {}) => Array.from({ length: PHOTO.strips }, (_, i) => ({ look, tick, ...cam, ...(i === PHOTO.strips - 1 ? last : {}) }));
+// 看完 kind 的一套步驟：開始下載 → 下載、切條 → 逐幀上傳、開始混 → 混完（T）讀圖
+const showSteps = (look, cam, t0 = T - 7000) => [{ look, tick: t0, ...cam, flush: true }, ...upSteps(look, cam, t0 + 1), { look, tick: T, ...cam, read: true }];
+const pxAt = (r, W, x, y) => { const k = ((r.H ?? 260) - 1 - y) * W + x; return [r.px[k * 4], r.px[k * 4 + 1], r.px[k * 4 + 2]]; }; // y 從畫面上緣算
+const decodeU = c => (Math.atan2(c[0] - 128, c[2] - 128) / (2 * Math.PI) + 1) % 1; // 8 位元量化：單次讀約 ±0.0015
+const du = (a, b) => Math.abs(((a - b + 1.5) % 1) - 0.5);
 
-void test('R2 sky: 雲是一朵朵有邊界的雲團——沒有上下貫穿的直條；中午看得出藍天白雲；陰天更多；黃昏粉橘不發褐；夜裡淡（真的 WebGL2）', { timeout: 120000 }, async () => {
-  const at = (hm, kind) => environment('prontera', tw('2026-12-10', hm), kind), sun = [0.5, -0.5, 0.7];
-  const dark = l => ({ ...l, zenith: [0, 0, 0], horizon: [0, 0, 0], sunVisible: 0, glow: [0, 0, 0], cloud: 1 }); // 天空塗黑：只剩雲（看邊緣、霧帶、切邊）
-  const noon = skyLookOf(at('12:00', 'clear'), sun), dusk = skyLookOf(at('17:05', 'clear'), sun), night = skyLookOf(at('21:00', 'clear'), sun), grey = skyLookOf(at('12:00', 'cloudy'), sun);
-  const yaws = [0, 60, 120, 180, 240, 300];
-  const shots = [...yaws.map(y => skyShot(y, noon)), ...yaws.map(y => skyShot(y, grey)), ...yaws.map(y => skyShot(y, dusk)), ...yaws.map(y => skyShot(y, night)), skyShot(0, noon, 41.5), ...[0, 100, 200, 300].map(t => skyShot(0, dark(noon), t, true)), ...[0, 100, 200, 300].map(t => skyShot(0, dark(grey), t, true))];
-  const out = await inChrome(renderSky, { ...SKY_SHADERS, shots });
-  const N = yaws.length, noonM = out.slice(0, N).map(o => cloudMask(o, whiteCloud)), greyM = out.slice(N, 2 * N).map(o => cloudMask(o, (r, g, b) => r > 0.55 && Math.abs(r - b) < 0.12 && Math.abs(r - g) < 0.08));
-  const cover = noonM.reduce((s, m) => s + m.cover, 0) / N;
-  assert.ok(cover > 0.08 && cover < 0.55, `中午晴天：看得出白雲也看得出藍天（白雲佔 ${(cover * 100).toFixed(1)}%）`);
-  const blobs = noonM.flatMap(m => m.blobs.filter(b => b.size >= 12));
-  assert.ok(blobs.length >= 4, `一朵一朵（${blobs.length} 朵）`);
-  for (const [i, m] of noonM.entries()) for (const b of m.blobs) assert.ok(b.y1 - b.y0 < 260 * 0.8, `yaw ${yaws[i]}：沒有上下貫穿畫面的直條（高 ${b.y1 - b.y0}）`);
-  for (const [i, m] of noonM.entries()) for (let x = 0; x < 120; x++) { // 直線切邊：同一欄上下連續 40 格以上都是雲的邊（左右一邊是雲、一邊不是）
-    let run = 0, best = 0;
-    for (let y = 0; y < 260; y++) { const k = y * 120 + x, edge = x > 0 && x < 119 && m.m[k] !== m.m[k + 1] && m.m[k - 1] === m.m[k]; run = edge ? run + 1 : 0; best = Math.max(best, run); }
-    assert.ok(best < 40, `yaw ${yaws[i]} 第 ${x} 欄：直線切邊 ${best} 格`);
+void test('photo sky: photoOf 只看 setSkyLook 的 look（陰雨＞黃昏＞夜＞多雲＞晴）；網址帶 sha 前 12 碼；4k／2048 都 ≤400 KB；奇怪輸入＝晴', () => {
+  const at = (hm, kind, map = 'prontera') => skyLookOf(environment(map, gt(10, hm), kind), [0.5, -0.5, 0.7]);
+  assert.equal(photoOf(at('12:00', 'clear')), 'clear'); assert.equal(photoOf(at('17:57', 'clear')), 'dusk'); assert.equal(photoOf(at('21:00', 'clear')), 'night'); assert.equal(photoOf(at('18:50', 'clear')), 'night'); assert.equal(photoOf(at('16:00', 'clear')), 'clear');
+  assert.equal(photoOf(at('12:00', 'rain')), 'overcast'); assert.equal(photoOf(at('21:00', 'rain')), 'overcast', '雨夜：陰天照片壓暗（不出月亮）');
+  const L = o => lookWith(o);
+  assert.equal(photoOf(L({ cover: 0.32 })), 'clear'); assert.equal(photoOf(L({ cover: 0.33 })), 'cloudy'); assert.equal(photoOf(L({ cover: 0.66 })), 'cloudy'); assert.equal(photoOf(L({ cover: 0.67 })), 'overcast');
+  assert.equal(photoOf(L({ night: 0.49 })), 'clear'); assert.equal(photoOf(L({ night: 0.5 })), 'night'); assert.equal(photoOf(L({ night: 0.5, cover: 0.67 })), 'overcast');
+  assert.equal(photoOf(L({ glow: [0.29, 0, 0] })), 'clear'); assert.equal(photoOf(L({ glow: [0.3, 0, 0] })), 'dusk'); assert.equal(photoOf(L({ glow: [0.3, 0, 0], night: 0.5 })), 'night'); assert.equal(photoOf(L({ glow: [0.3, 0, 0], cover: 0.5 })), 'dusk'); assert.equal(photoOf(L({ glow: [0.6, 0, 0], night: 0.6 })), 'dusk', '日落後紅還比夜深'); assert.equal(photoOf(L({ glow: [0.6, 0, 0], night: 0.61 })), 'night');
+  for (const x of [...ODD, {}, [], { cover: 'x', night: null, glow: null }]) assert.equal(photoOf(x), 'clear', `奇怪輸入 ${String(x)}`);
+  assert.deepEqual(Object.keys(SKY_PHOTOS).sort(), ['clear', 'cloudy', 'dusk', 'night', 'overcast']);
+  for (const [k, p] of Object.entries(SKY_PHOTOS)) for (const [small, f] of [[false, p.big], [true, p.small]]) {
+    assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes > 0 && f.bytes <= 400 * 1024, `${k} ${f.bytes} B ≤ 400 KB`);
+    assert.equal(skyPhotoUrl(k, small), `/ro/client/sky/${p.file}${small ? '' : '-4k'}.webp?v=${f.sha256.slice(0, 12)}`);
+    assert.ok(p.sun >= 0 && p.sun < 1);
   }
-  const gcover = greyM.reduce((s, m) => s + m.cover, 0) / N;
-  assert.ok(gcover > cover * 1.6, `陰天雲更多（${gcover.toFixed(3)} > 1.6 × ${cover.toFixed(3)}）`);
-  const zen = out.slice(4 * N + 1), v = (o, i) => Math.max(o.px[i * 4], o.px[i * 4 + 1], o.px[i * 4 + 2]) / 255;
-  for (const [i, o] of zen.entries()) { // 正上方（雲平面的格線在畫面上是水平／垂直線）：亮度不准沿著一條垂直線跳（雲團沿 x 排，跨的是 x 格線；水平的平底是積雲本來的樣子）
-    const W = 120, H = 260; let best = 0;
-    for (let x = 0; x < W - 1; x++) { let run = 0; for (let y = 0; y < H; y++) { run = Math.abs(v(o, y * W + x) - v(o, y * W + x + 1)) > 0.3 ? run + 1 : 0; best = Math.max(best, run); } }
-    assert.ok(best < 12, `正上方第 ${i} 張：直線切邊 ${best} 像素（雲團圓弧端最多 10；只看自己那格時被格線切成 11～15）`);
+  assert.ok(PHOTO.fade > 0 && PHOTO.retry >= 30000 && PHOTO.drift > 0 && PHOTO.drift <= 0.02, '雲慢慢擺、太陽不跑遠');
+  assert.ok(PHOTO.night.every(g => g > 0.2 && g < 0.45), '夜景壓到約 0.3');
+});
+
+void test('photo sky: 沒畫天空就不下載；畫了才下載同一張一次；效能模式或顯示卡收不下 4096 用 2048 版', () => {
+  const asked = []; createSky({ load: url => { asked.push(url); return new Promise(() => {}); } });
+  assert.deepEqual(asked, [], '只建不畫（沉浸沒開）：不下載');
+  const fakeGl = max => new Proxy({ getParameter: () => max, createVertexArray: () => ({}), getShaderParameter: () => true, getProgramParameter: () => true, getUniformLocation: () => ({}), getAttribLocation: () => 0, isContextLost: () => false }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 1 : () => ({})) });
+  const run = (max, small) => { const urls = []; const s = createSky({ small: () => small, load: url => { urls.push(url); return new Promise(() => {}); } }); const gl = fakeGl(max); for (let i = 0; i < 5; i++) s.draw(gl, new Float32Array(16), new Float32Array(16).fill(1), i * 1000); return urls; };
+  setSkyLook(null);
+  assert.deepEqual(run(8192, false), [skyPhotoUrl('clear', false)], '畫了五幀：只抓一次');
+  assert.deepEqual(run(8192, true), [skyPhotoUrl('clear', true)], '效能模式：2048 版');
+  assert.deepEqual(run(2048, false), [skyPhotoUrl('clear', true)], '顯示卡最大 2048：2048 版');
+});
+
+void test('photo sky: 真的 WebGL2——上緣取到照片、方位對 uSun、地平線與 u 的接縫看不出來、照片有太陽就不疊程式太陽（chromium）', { timeout: 120000 }, async () => {
+  const sun = sunAt(40), look = lookWith({ sun }), grad = { type: 'grad' };
+  const cams = [skyCam(40, 30), skyCam(130, 50), skyCam(180, 20), skyCam(180, 0)];
+  const steps = [...showSteps(look, cams[0]), ...cams.slice(1).map(c => ({ look, tick: T, ...c, read: true })), { look, tick: T + PHOTO.period * 250, ...cams[0], read: true }];
+  const { W, out, urls } = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: grad }, steps });
+  assert.deepEqual(urls, [skyPhotoUrl('clear', false)]);
+  const shots = out.filter(o => o.px).map(o => ({ ...o, H: 260 }));
+  for (const [i, [yaw, pitch]] of [[40, 30], [130, 50]].entries()) { // 畫面中央：照片的 (u, v)
+    const c = pxAt(shots[i], W, 60, 130), wantU = (yaw / 360 + SKY_PHOTOS.clear.sun - 40 / 360 + 1) % 1, wantV = 1 - pitch / 90;
+    assert.ok(du(decodeU(c), wantU) < 0.01, `yaw ${yaw}：u ${decodeU(c).toFixed(3)}≈${wantU.toFixed(3)}（照片的太陽轉到 uSun 方位）`);
+    assert.ok(Math.abs(c[1] / 255 - wantV) < 0.02, `pitch ${pitch}：v ${(c[1] / 255).toFixed(3)}≈${wantV.toFixed(3)}`);
+    const top = pxAt(shots[i], W, 60, 0); assert.ok(top[1] / 255 < wantV - 0.05 && Math.hypot(top[0] - 128, top[2] - 128) > 80, `上緣也是照片（越往上 v 越小）${top}`);
   }
-  for (const o of zen.slice(0, 4)) { // 晴天：雲外是乾淨的天空（雲團外沒有霧帶）
-    let any = 0, core = 0; for (let i = 0; i < 120 * 260; i++) { const x = v(o, i); if (x > 0.04) any++; if (x > 0.6) core++; }
-    assert.ok(any < core * 1.3 + 50, `雲外沒有霧帶（有畫到 ${any}、雲心 ${core}；正常約 1.2 倍，雲團外也長雲時約 1.45 倍）`);
-  }
-  // 黃昏／夜裡：雲的位置跟中午一樣（同一時刻），取中午雲心（最白）那些像素看顏色
-  const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const core = (shot, mask, j) => { const { px } = shot, acc = [0, 0, 0]; let n = 0; for (let i = 0; i < mask.m.length; i++) if (mask.m[i] && out[j].px[i * 4] > 240) { for (let c = 0; c < 3; c++) acc[c] += px[i * 4 + c] / 255; n++; } return n ? acc.map(v => v / n) : null; };
-  const duskCore = noonM.map((m, j) => core(out[2 * N + j], m, j)).filter(Boolean), nightAll = noonM.map((m, j) => core(out[3 * N + j], m, j)), nightCore = nightAll.filter(Boolean);
-  assert.ok(duskCore.length >= 3 && nightCore.length >= 3);
-  for (const c of duskCore) assert.ok(c[0] >= c[2] && lum(...c) > 0.5, `黃昏雲亮面偏粉橘、不發褐 ${c.map(v => v.toFixed(2))}`);
-  for (const c of nightCore) assert.ok(lum(...c) < 0.3, `夜裡雲暗淡 ${c.map(v => v.toFixed(2))}`);
-  const nightSky = noonM.map((m, j) => { const { px } = out[3 * N + j], acc = [0, 0, 0]; let n = 0; for (let i = 0; i < m.m.length; i++) if (!m.m[i] && out[j].px[i * 4 + 2] > 0) { for (let c = 0; c < 3; c++) acc[c] += px[i * 4 + c] / 255; n++; } return acc.map(v => v / n); });
-  for (const [j, c] of nightAll.entries()) if (c) assert.ok(Math.abs(lum(...c) - lum(...nightSky[j])) < 0.06, `夜裡雲淡淡的（跟夜空亮度差 ${(lum(...c) - lum(...nightSky[j])).toFixed(3)}）`);
-  assert.notDeepEqual(out[4 * N].px, out[0].px, '雲會飄');
-  assert.ok(CLOUDS.chance > 0 && CLOUDS.chance < 1);
+  const seam = shots[2]; let worst = 0; // 看 u 的 0／1 交界（水平角 180°－太陽換算後）：左右相鄰像素差
+  for (let y = 0; y < 260; y++) for (let x = 0; x < W - 1; x++) { const a = pxAt(seam, W, x, y), b = pxAt(seam, W, x + 1, y); worst = Math.max(worst, ...a.map((v, j) => Math.abs(v - b[j]))); }
+  const seamU = (180 / 360 + SKY_PHOTOS.clear.sun - 40 / 360) % 1; // 畫面中央的 u；交界在 u＝0（±0.07 內就在畫面裡）
+  assert.ok(du(seamU, 0) < 0.03, `u 的 0／1 交界和 atan 的 ±180° 交界都在畫面裡（中央 u ${seamU.toFixed(3)}）`);
+  assert.ok(worst <= 6, `左右相鄰最大差 ${worst}（無縫）`);
+  const drift = decodeU(pxAt(shots[4], W, 60, 130)) - decodeU(pxAt(shots[0], W, 60, 130));
+  assert.ok(Math.abs(drift - PHOTO.drift) < 0.003, `雲慢慢飄：四分之一週期後整張照片移了 ${drift.toFixed(4)}（${PHOTO.drift}）`);
+  const flat = shots[3]; let jump = 0, hz = -1; // 平視：地平線在中央；照片底列→霧色是連續的
+  for (let y = 100; y < 160; y++) { const a = pxAt(flat, W, 60, y), b = pxAt(flat, W, 60, y + 1); const d = Math.max(...a.map((v, j) => Math.abs(v - b[j]))); if (d > jump) { jump = d; hz = y; } }
+  assert.ok(jump <= 6, `地平線上下相鄰最大差 ${jump}（第 ${hz} 列）`);
+  assert.ok(Math.abs(pxAt(flat, W, 60, 259)[0] - 128) < 30 && Math.abs(pxAt(flat, W, 60, 259)[1] - 153) < 30, `下緣是地圖霧色 ${pxAt(flat, W, 60, 259)}`);
+  // 照片有太陽：正對 uSun 看，畫面＝照片（黑底白點），沒有疊程式太陽；下載不到時才有程式太陽
+  const dot = { type: 'dot', u: SKY_PHOTOS.clear.sun }, cam = skyCam(40, 27);
+  const withPhoto = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: showSteps(look, cam) })).out.at(-1);
+  const c = pxAt(withPhoto, W, 60, 130); assert.ok(c.every(v => v > 200), `照片的白點在 uSun 方位 ${c}`);
+  const off = pxAt(withPhoto, W, 60, 60); assert.ok(Math.max(...off) < 30, `白點旁邊是照片的黑，沒有程式太陽的光暈 ${off}`);
+  const side = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: showSteps(look, skyCam(130, 27)) })).out.at(-1);
+  assert.ok(Math.max(...pxAt(side, W, 60, 130)) < 30, '別的方位沒有太陽');
+});
+
+void test('photo sky: 真的 WebGL2——混合到一半、下載失敗只畫漸層不畫雲、換 20 次天氣貼圖建立刪除平衡且最多兩張（chromium）', { timeout: 120000 }, async () => {
+  const red = { type: 'solid', rgb: [255, 0, 0] }, blue = { type: 'solid', rgb: [0, 0, 255] }, cam = skyCam(0, 40);
+  const clear = lookWith(), grey = lookWith({ cover: 0.8 });
+  const half = T + 1 + PHOTO.fade * 500;
+  const steps = [...showSteps(clear, cam), { look: grey, tick: T, ...cam, flush: true }, ...upSteps(grey, cam, T + 1, { read: true }), { look: grey, tick: half, ...cam, read: true }, { look: grey, tick: T + 1 + PHOTO.fade * 1000, ...cam, read: true }];
+  const mixRun = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: red, overcast: blue }, steps });
+  const [fullA, start, mid, fullB] = mixRun.out.filter(o => o.px).map(o => pxAt({ ...o, H: 260 }, mixRun.W, 60, 130));
+  assert.deepEqual(fullA, [255, 0, 0]); assert.deepEqual(start, [255, 0, 0], '剛下載好：還是舊的');
+  assert.ok(Math.abs(mid[0] - 128) <= 3 && Math.abs(mid[2] - 128) <= 3 && mid[1] === 0, `混合到一半 ${mid}`);
+  assert.deepEqual(fullB, [0, 0, 255]);
+  const mixDiag = mixRun.out.map(o => o.diag);
+  const up = mixDiag.slice(PHOTO.strips + 3, 2 * PHOTO.strips + 3); // showSteps（strips＋2 步）、換陰天那一步之後的上傳幀
+  assert.ok(up.slice(0, -1).every(d => d.alive === 2 && d.incoming === null && d.loading === 'overcast'), '上傳中：新貼圖已建、還沒開始混（舊的照畫）');
+  assert.equal(up.at(-1).incoming, 'overcast', '最後一條傳完才開始混'); assert.equal(up.at(-1).alive, 2, '混合中兩張'); assert.equal(mixDiag.at(-1).alive, 1, '混完刪掉舊的'); assert.equal(mixRun.out.at(-1).made - mixRun.out.at(-1).freed, 1, '顯示卡上真的剩一張');
+  // 下載失敗：只畫漸層（和還沒載完一樣、不畫雲），沒有建貼圖；60 秒內不再抓
+  const failSteps = [{ look: clear, tick: T - 7000, ...cam, flush: true }, { look: clear, tick: T, ...cam, read: true }, { look: clear, tick: T - 7000 + PHOTO.retry - 1, ...cam }, { look: clear, tick: T - 7000 + PHOTO.retry, ...cam, flush: true }];
+  const fail = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: 'fail' }, steps: failSteps }), hang = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: 'hang' }, steps: [{ look: clear, tick: T, ...cam, read: true }] });
+  assert.deepEqual(fail.out[1].px, hang.out[0].px, '下載失敗＝沒載完：同一張漸層');
+  assert.equal(fail.out.at(-1).made, 0, '沒建貼圖'); assert.equal(fail.urls.length, 2, `失敗後 ${PHOTO.retry / 1000} 秒才再試一次`);
+  const g = { ...fail.out[1], H: 260 }; let worst = 0, white = 0;
+  for (let y = 0; y < 260; y++) for (let x = 0; x < fail.W - 1; x++) { const a = pxAt(g, fail.W, x, y), b = pxAt(g, fail.W, x + 1, y); worst = Math.max(worst, ...a.map((v, j) => Math.abs(v - b[j]))); if (a[0] > 200 && a[1] > 200 && a[2] > 200) white++; }
+  assert.ok(worst <= 3 && white === 0, `漸層：沒有雲（左右最大差 ${worst}、白 ${white}）`);
+  const top = pxAt(g, fail.W, 60, 0); assert.ok(top[2] > top[0] + 60, `晴天藍 ${top}`);
+  // 換 20 次天氣（晴→陰→晴…）：每次下載、混完；任何時候顯示卡上最多兩張，最後剩一張
+  const cycle = []; let t = 0;
+  for (let i = 0; i < 20; i++) { const l = i % 2 ? grey : clear; cycle.push({ look: l, tick: t, ...cam, flush: true }, ...upSteps(l, cam, t + 1), { look: l, tick: t + 1 + PHOTO.fade * 500, ...cam }, { look: l, tick: t + 2 + PHOTO.fade * 1000, ...cam }); t += 10000; }
+  const rep = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: red, overcast: blue }, steps: cycle });
+  for (const o of rep.out) { assert.ok(o.made - o.freed <= 2, `顯示卡上 ${o.made - o.freed} 張`); assert.equal(o.diag.alive, o.made - o.freed); }
+  const end = rep.out.at(-1); assert.equal(end.made, 20); assert.equal(end.freed, 19); assert.equal(rep.urls.length, 20, '換天氣才抓');
+  // 混合中第二張用它自己的方位（陰天照片的太陽轉到 uSun）：晴＝全黑、陰＝黑底白點，正對 uSun 看，一半時白點半亮
+  const black = { type: 'solid', rgb: [0, 0, 0] }, look27 = lookWith({ sun: sunAt(40) }), grey27 = lookWith({ sun: sunAt(40), cover: 0.8 }), c27 = skyCam(40, 27);
+  const twoRun = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: black, overcast: { type: 'dot', u: SKY_PHOTOS.overcast.sun } }, steps: [...showSteps(look27, c27), { look: grey27, tick: T, ...c27, flush: true }, ...upSteps(grey27, c27, T + 1), { look: grey27, tick: half, ...c27, read: true }] });
+  const halfDot = pxAt({ ...twoRun.out.at(-1), H: 260 }, twoRun.W, 60, 130); assert.ok(halfDot.every(v => Math.abs(v - 128) <= 4), `第二張的白點在 uSun 方位、半亮 ${halfDot}`);
+  // 夜裡壓暗（PHOTO.night）：白色照片在夜深＝PHOTO.night×255，白天不變
+  const allWhite = { type: 'solid', rgb: [255, 255, 255] }, nightLook = lookWith({ night: 1 }), dayLook = lookWith({ cover: 0.8 });
+  const [dark, day] = await Promise.all([[nightLook, 'night'], [dayLook, 'overcast']].map(([l, k]) => inChrome(skyRun, { src: SKY_SRC, patterns: { [k]: allWhite }, steps: showSteps(l, cam) })));
+  const dk = pxAt({ ...dark.out.at(-1), H: 260 }, dark.W, 60, 130); assert.ok(dk.every((v, j) => Math.abs(v - PHOTO.night[j] * 255) <= 2), `夜景壓到約 0.3：${dk}`);
+  assert.deepEqual(pxAt({ ...day.out.at(-1), H: 260 }, day.W, 60, 130), [255, 255, 255], '白天照片原色');
 });
 
 // ---- 2. 煙火：大小依畫面比例（俯視、抬頭一樣大，至少主角 2 倍），炸在上半部不壓主角；抬頭時整場都看得到 ----
@@ -557,16 +624,26 @@ void test('R2 fireworks: 存活時間照這一發實際升多高算（抬頭鏡�
 });
 
 // ---- 3. 工業霧：照原廠 cloud3（灰褐、0.78），俯視鏡頭看得出 ----
-void test('R2 smog: 工業霧＝原廠 cloud3——霧團顏色與不透明度 [0.47, 0.43, 0.39, 0.78]、Legacy 霧起點拉到 0（濃霧不變）', () => {
+void test('R2 smog: 工業霧＝原廠 cloud3 灰褐、Legacy 霧起點拉到 0（濃霧不變）', () => {
   const fogOf = kind => { const r = gfxRig('einbroch'), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };
-    r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame(fog); r.frame(fog); return { fog, mist: r.u4f.filter(u => u[0] === 'uMist').at(-1)?.[1] }; };
+    r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame(fog); r.frame(fog); return { fog }; };
   const smog = fogOf('smog'), thick = fogOf('fog');
-  assert.deepEqual(smog.mist.map(v => +v.toFixed(3)), [0.47, 0.43, 0.39, 0.78], '霧團＝原廠 PROFILE 233');
   assert.ok(smog.fog.exist && smog.fog.near < 1 && Math.abs(smog.fog.far - 150) < 1, `霧起訖 ${smog.fog.near}～${smog.fog.far}`);
   assert.ok(smog.fog.color[0] > smog.fog.color[2] + 0.05, `霧色灰褐 ${[...smog.fog.color].map(v => v.toFixed(2)).join(', ')}`);
   assert.ok(Math.abs(thick.fog.near - 24) < 1 && Math.abs(thick.fog.far - 150) < 1, `濃霧照舊 ${thick.fog.near}～${thick.fog.far}`);
-  assert.ok(thick.mist[3] < 0.5 && thick.mist[2] > thick.mist[0], '濃霧霧團照舊（白、淡）');
-  assert.equal(WEATHER.smog.fog, 1); assert.equal(WEATHER.smog.mist, 1);
+  assert.equal(WEATHER.smog.fog, 1);
+});
+
+void test('地下水道、螞蟻洞等代號沒有 _dun 的洞穴也算室內：沒有天氣（使用者 12/17 地下水道起霧）', () => {
+  for (const m of ['prt_sewb1', 'prt_sewb4', 'anthell01', 'orcsdun02', 'moc_pryd01', 'moc_prydb1', 'gl_prison1', 'gl_sew01', 'gl_knt02', 'treasure01', 'iz_d04_i', 'prt_mz03_i', 'tur_d04ia', 'abbey02', 'abyss_03', 'juperos_01', 'ra_san03', 'thor_v01'])
+    assert.equal(climateOf(m), 'indoor', m);
+  for (const m of ['prt_fild08', 'mjolnir_01', 'glast_01', 'gl_chyard', 'moc_ruins', 'rachel', 'thor_camp', 'izlude', 'izlu2dun', 'prontera', 'mid_camp', 'moc_fild01']) assert.notEqual(climateOf(m), 'indoor', m);
+});
+void test('起霧＋鏡頭拉到最遠不會整片白：霧的起訖跟著鏡頭往後推，主角身上的霧和預設鏡頭一樣濃（使用者 12/17）', () => {
+  const heroFog = zoom => { const r = gfxRig('prt_fild08', {}, { zoom, getLatitude: () => 60 }), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };
+    r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather('fog'); r.frame(fog); r.frame(fog); return (zoom / 2 - fog.near) / (fog.far - fog.near); }; // Camera.js:538 距離＝zoom/2
+  assert.ok(Math.abs(heroFog(325) - heroFog(125)) < 0.01 && heroFog(325) < 0.4, `${heroFog(325)} vs ${heroFog(125)}`);
+  assert.ok(heroFog(65) < heroFog(125), '拉近不變濃');
 });
 
 // ---- 4. 雪的遠近層次、櫻花看得出花瓣 ----

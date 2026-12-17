@@ -16,6 +16,7 @@ const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImm
 const response = data => ({ok: true, status: 200, json: async () => structuredClone(data)});
 const snapshot = () => ({accountId: 8, charId: 7, consistent: true, revision: 10, map: 'g8l_hub', mail: [], attachments: [], items: {},
   mailSummary: [{count: 0, unread: 0, unclaimed: 0}], market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []});
+const row = (id, extra = {}) => ({cid: 7, mid: id, values: {mails: [{id, sender_kind: 'SYSTEM', sender_name: '@auction', title: '@auction.sold', body: '{}', read: 0, starred: 0, createdAt: 1, protected: true}], attachments: [{id: '9' + id, mailId: id, kind: 'ZENY', zeny: 100, state: 'UNCLAIMED', version: '1'}]}, ...extra});
 function storage() { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k)}; }
 class Element extends EventTarget {
   constructor() { super(); this.children = []; this.dataset = {}; this.textContent = ''; this.className = ''; this.classList = {contains: () => false}; }
@@ -67,25 +68,17 @@ function rig(t, {panel = false, auction = false} = {}) {
     }};
 }
 
-test('U2 in-flight hints merge into exactly one trailing read without a timer or loop', async t => {
+test('U2 PK-W2 hints after the opening read add no read; a pushed row is shown', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   const pending = [];
   h.read(() => new Promise(resolve => pending.push(resolve)));
   h.clickMail(); await flush(); assert.equal(h.requests.length, 1);
-  h.emit({cid: 7, mid: '1'}); h.emit({cid: 7, lost: 2});
-  t.mock.timers.tick(100); await flush(); assert.equal(h.requests.length, 1);
   pending.shift()(response(snapshot())); await flush();
-  assert.equal(h.requests.length, 2, 'U2_INFLIGHT_TRAILING_READ');
-  assert.deepEqual(JSON.parse(new URL(h.requests[1].url, 'https://example.invalid').searchParams.get('filter')).sections,
-    ['mail', 'attachments', 'mailSummary'], 'U2_TRAILING_MAIL_SECTIONS');
-  // Even hints arriving in the supplemental read cannot form a read loop.
-  h.emit({cid: 7, mid: '2'}); t.mock.timers.tick(100); await flush();
-  pending.shift()(response({...snapshot(), mailSummary: [{count: 2, unread: 2}]})); await flush();
+  h.emit({cid: 7, mid: '1'}); h.emit({cid: 7, lost: 2}); h.emit(row('2'));
   t.mock.timers.tick(60_000); await flush();
-  assert.equal(h.requests.length, 2, 'U2_TRAILING_BOUNDED');
-  assert.match(h.elements.get('#mailPanel').querySelector('.mail-toolbar').children[0].textContent, /2 封信/);
+  assert.equal(h.requests.length, 1, 'U2_HINT_ZERO_GET');
+  assert.equal(h.elements.get('#mailPanel').querySelector('.mail-list').children[0].dataset.mailId, '2', 'U2_ROW_APPLIED');
 });
-
 for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 dirty hint cannot follow a load after ${ended}`, async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   let complete;
@@ -114,34 +107,27 @@ for (const closedFirst of [false, true]) test(`U2 stale summary preserves newer 
   assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '1');
 });
 
-test('U2 stale trailing summary preserves a hint received during the supplemental read', async t => {
+test('U2 PK-W2 a hint received during the opening read is kept on the badge with no supplemental read', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   const pending = [];
   h.read(() => new Promise(resolve => pending.push(resolve)));
-  h.clickMail(); await flush(); h.emit({cid: 7, mid: '1'});
-  pending.shift()(response(snapshot())); await flush();
-  assert.equal(h.requests.length, 2, 'one immediate trailing read');
-  const primaryBadge = h.elements.get('#mainMailBadge').textContent;
-  h.emit({cid: 7, lost: 2});
+  h.clickMail(); await flush(); h.emit({cid: 7, mid: '1'}); h.emit({cid: 7, lost: 2});
   pending.shift()(response(snapshot())); await flush(); t.mock.timers.tick(60_000); await flush();
-  assert.equal(h.requests.length, 2, 'supplemental read cannot chain or schedule');
+  assert.equal(h.requests.length, 1, 'no supplemental read');
   assert.equal(h.elements.get('#mainMailBadge').textContent, '●', 'R2_PROBE_TRAILING_STALE_CLEARS_BADGE');
-  assert.equal(primaryBadge, '●', 'stale primary summary preserves hint');
   assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '1');
 });
-
 test('U2 stale protection ignores malformed and other-character hints during a fresh read', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   let complete;
   h.read(() => new Promise(resolve => {complete = resolve;}));
-  h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(100); await flush();
+  h.clickMail(); await flush();
   h.emit({cid: 8, mid: '2'}); h.emit({cid: 7, mid: 'x'}); h.emit({cid: 7, lost: 0});
   complete(response(snapshot())); await flush(); t.mock.timers.tick(60_000); await flush();
   assert.equal(h.requests.length, 1);
   assert.equal(h.elements.get('#mainMailBadge').textContent, '', 'invalid hints cannot block authoritative correction');
   assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '0');
 });
-
 test('U2 authoritative load summary replaces the hint lower bound on the badge', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   const pending = [], summaries = [];
@@ -149,45 +135,24 @@ test('U2 authoritative load summary replaces the hint lower bound on the badge',
   h.window.addEventListener('auction:mail-summary', event => summaries.push(event.detail));
   h.emit({cid: 7, mid: '1'}); assert.equal(h.elements.get('#mainMailBadge').textContent, '●');
   t.mock.timers.tick(100); await flush();
-  pending.shift()(response(snapshot())); await flush();
-  assert.equal(h.elements.get('#mainMailBadge').textContent, '', 'U2_AUTHORITY_BADGE_CLEAR');
-  assert.deepEqual(summaries.at(-1), {count: 0, unread: 0});
+  assert.equal(h.requests.length, 0, 'U2_HINT_ZERO_GET');
   h.clickMail(); await flush();
   pending.shift()(response({...snapshot(), mailSummary: [{count: 7, unread: 3, unclaimed: 2}]})); await flush();
-  assert.equal(h.elements.get('#game').dataset.auctionMailCount, '7');
+  assert.equal(h.elements.get('#game').dataset.auctionMailCount, '7', 'U2_AUTHORITY_BADGE_CLEAR');
   assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '3');
-  assert.deepEqual(summaries, [{count: 1, unread: 1}, {count: 0, unread: 0}, {count: 7, unread: 3}]);
-  assert.equal(h.requests.length, 2, 'summary correction needs no additional GET');
+  assert.deepEqual(summaries, [{count: 1, unread: 1}, {count: 7, unread: 3}]);
+  assert.equal(h.requests.length, 1, 'only the opening read');
 });
-
-test('U2 hint read requests only mail sections and executes three mailbox SQL statements', async t => {
+test('U2 PK-W2 a new-mail push with its row shows it in the open list: no GET, no SQL, once per id', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
-  const {createAuctionService} = await import('../ops/ro-stack/auction-service.mjs');
-  const queries = []; let characterReads = 0;
-  const hex = row => Buffer.from(JSON.stringify(row)).toString('hex');
-  const mail = {id: '31', sender_kind: 'SYSTEM', sender_name: '系統', title: '新信', body: '', createdAt: 1, read: false, starred: false};
-  const service = createAuctionService({pool: {}, catalog: () => ({}), character: async () => {characterReads++; return snapshot();}, sql: async query => {
-    queries.push(query);
-    if (query.includes("'count',COUNT(*)")) return hex({count: 1, unread: 1, unclaimed: 1});
-    if (query.includes('FROM g8l_mail m WHERE')) return hex(mail);
-    if (query.includes('FROM g8l_mail_attachment a JOIN')) return hex({id: '41', mailId: '31', kind: 'ZENY', zeny: 100, state: 'UNCLAIMED', version: '1'});
-    return '';
-  }});
-  h.read(async url => response(await service.snapshot({accountId: 8, characterId: 7}, JSON.parse(new URL(url, 'https://example.invalid').searchParams.get('filter')))));
-  h.clickMail(); await flush();
-  assert.equal(characterReads, 1, 'manual opening keeps the complete snapshot');
-  assert.ok(queries.some(query => query.includes('UNION ALL')), 'manual opening retains marketCards');
-  const before = queries.length;
-  h.emit({cid: 7, mid: '31'}); t.mock.timers.tick(100); await flush();
-  const filter = JSON.parse(new URL(h.requests.at(-1).url, 'https://example.invalid').searchParams.get('filter'));
-  assert.deepEqual(filter.sections, ['mail', 'attachments', 'mailSummary'], 'U2_HINT_MAIL_SECTIONS');
-  assert.equal(queries.length - before, 3, 'U2_HINT_THREE_SQL');
-  assert.equal(characterReads, 1, 'hint does not reread character');
-  assert.ok(queries.slice(before).every(query => !/g8l_auction_listing|g8l_auction_order|web_auction_watch|UNION ALL/.test(query)), 'U2_HINT_NO_MARKET_SQL');
-  assert.equal(h.elements.get('#mailPanel').querySelector('.mail-list').children[0].dataset.mailId, '31');
-  assert.equal(h.requests.length, 2);
+  h.clickMail(); await flush(); assert.equal(h.requests.length, 1);
+  h.emit(row('31')); h.emit(row('31')); await flush(); t.mock.timers.tick(60_000); await flush();
+  assert.equal(h.requests.length, 1, 'U2_HINT_ZERO_GET');
+  const list = h.elements.get('#mailPanel').querySelector('.mail-list').children;
+  assert.equal(list[0].dataset.mailId, '31', 'U2_ROW_APPLIED');
+  assert.equal(list.filter(n => n.dataset.mailId === '31').length, 1, 'U2_ROW_ONCE');
+  assert.match(h.elements.get('#mailPanel').querySelector('.mail-toolbar').children[0].textContent, /1 封信/, 'U2_ROW_COUNTED_ONCE');
 });
-
 test('U2 attachment scope survives equivalent owner SQL formatting in hint and full reads', async () => {
   const {createAuctionService} = await import('../ops/ro-stack/auction-service.mjs');
   const hex = row => Buffer.from(JSON.stringify(row)).toString('hex');
@@ -258,15 +223,13 @@ test('U2 mailbox section selection rejects widening and empty inbox uses two SQL
   assert.deepEqual(Object.keys(value).sort(), ['accountId', 'attachments', 'charId', 'fetchedAt', 'items', 'mail', 'mailSummary']);
 });
 
-test('U2 hint read does not reconcile saved auction commands or trigger their full snapshot', async t => {
+test('U2 PK-W2 a pushed row does not reconcile saved auction commands or read anything', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   h.clickMail(); await flush();
   sessionStorage.setItem('auction-command:8:7', JSON.stringify({commandId: 'saved', action: 'auction_buy'}));
-  h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(100); await flush();
-  assert.equal(h.requests.length, 2, 'U2_HINT_NO_COMMAND_RECONCILE');
-  assert.ok(h.requests.every(request => request.url.startsWith('/api/auction/snapshot?filter=')));
+  h.emit(row('1')); t.mock.timers.tick(100); await flush();
+  assert.equal(h.requests.length, 1, 'U2_HINT_NO_COMMAND_RECONCILE');
 });
-
 test('U2 mid hint lights badge, dispatches summary, and repeated hints never add counts or GET', async t => {
   const h = rig(t); await h.load(); const summaries = [];
   h.window.addEventListener('auction:mail-summary', e => summaries.push(e.detail));
@@ -300,23 +263,18 @@ test('U2 ignores malformed hints and keeps exact summary precedence', async t =>
   assert.equal(h.elements.get('#mainMailBadge').textContent, ''); assert.equal(h.requests.length, 0);
 });
 
-test('U2 open panel debounces hints into exactly one load; closed panel performs zero GET', async t => {
+test('U2 PK-W2 hints never read, open or closed (the next opening reads once)', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load();
   h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(1000); await flush();
   assert.equal(h.requests.length, 0, 'U2_CLOSED_ZERO_GET');
   h.open(true);
-  h.emit({cid: 7, mid: '1'}); await flush(); t.mock.timers.tick(60);
-  h.emit({cid: 7, mid: '2'}); await flush(); t.mock.timers.tick(60);
-  h.emit({cid: 7, lost: 3}); await flush();
-  assert.equal(h.requests.length, 0, 'U2_DEBOUNCE_NO_EARLY_GET');
-  t.mock.timers.tick(100); await flush();
+  h.emit({cid: 7, mid: '1'}); h.emit({cid: 7, mid: '2'}); h.emit({cid: 7, lost: 3}); h.emit(row('4'));
+  t.mock.timers.tick(60_000); await flush();
+  assert.equal(h.requests.length, 0, 'U2_HINT_ZERO_GET');
+  h.clickMail(); await flush();
   assert.equal(h.requests.length, 1, 'U2_OPEN_ONE_LOAD');
   assert.match(h.requests[0].url, /^\/api\/auction\/snapshot\?filter=/);
-  t.mock.timers.tick(60_000); await flush(); assert.equal(h.requests.length, 1, 'hint never polls');
-  h.open(false); h.emit({cid: 7, mid: '3'}); t.mock.timers.tick(1000); await flush();
-  assert.equal(h.requests.length, 1, 'previously opened is not currently open');
 });
-
 for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 queued hint cannot read after ${ended}`, async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   h.emit({cid: 7, mid: '3'});
@@ -330,13 +288,15 @@ for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 queued 
 
 test('U2 open panel ignores other characters and malformed hints; snapshot/summary do not GET', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  h.clickMail(); await flush();
   h.emit({cid: 8, mid: '3'}); h.emit({cid: 7, mid: {}}); h.emit({cid: 7, mid: 'x'});
   h.emit({characterId: 7, snapshot: snapshot(), mid: '3'}); h.emit({cid: 7, summary: {count: 0, unread: 0}, mid: '3'});
-  t.mock.timers.tick(1000); await flush(); assert.equal(h.requests.length, 0);
-  h.emit({characterId: 7, mid: '3'}); t.mock.timers.tick(100); await flush();
-  assert.equal(h.requests.length, 1, 'legacy characterId is still accepted');
+  h.emit({characterId: 7, mid: '3'});
+  h.emit(row('5', {cid: 8})); h.emit(row('6', {values: {mails: [{id: '6'}], bogus: 1}}));
+  t.mock.timers.tick(1000); await flush(); assert.equal(h.requests.length, 1, 'U2_HINT_ZERO_GET');
+  const ids = h.elements.get('#mailPanel').querySelector('.mail-list')?.children.map(n => n.dataset.mailId) ?? [];
+  assert.ok(!ids.includes('5'), 'U2_OTHER_CHARACTER_ROW'); assert.ok(!ids.includes('6'), 'malformed values are not applied');
 });
-
 test('U2 auction live consumes mid/lost hints through real service mail events without GET', async t => {
   const h = rig(t, {auction: true}); await h.load();
   assert.equal(h.streams.length, 1);

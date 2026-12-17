@@ -190,20 +190,19 @@ test('pushed_slot_without_identity_lists_after_one_read_on_the_press', async () 
   assert.doesNotMatch(readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/app.js', import.meta.url), 'utf8'), /請重新整理後再上架/);
 });
 
-test('own_new_listing_and_order_reach_their_market_list_once_shown', async () => {
+test('own_new_listing_and_order_reach_their_market_list_on_the_players_read', async () => {
   const h = rig();
   await h.client.refresh();
   assert.equal((await complete(h, listing)).state, 'CONFIRMED');
   assert.equal(h.reads().length, 1, 'no read at completion');
   assert.ok(h.client.raw.myListings.some(r => r.id === '20'), 'my listings show it at once');
-  assert.deepEqual([...(h.client.stale ?? [])], ['market'], 'the market page cannot place it: read when shown');
+  assert.ok(!h.client.raw.market.some(r => r.id === '20'), 'PK-W2 W-C-14: the market page is not re-read on its own');
   h.serve({...snapshot(), market: [{id: '20', version: '2', state: 'ACTIVE', itemId: 501, amount: 1, unitPrice: 100}, ...snapshot().market]});
   await h.client.refresh();
-  assert.ok(h.client.raw.market.some(r => r.id === '20'), 'shown with the same filter/sort/page as the server read');
-  assert.deepEqual([...(h.client.stale ?? [])], [], 'one read clears it');
+  assert.ok(h.client.raw.market.some(r => r.id === '20'), 'a player read shows it with the server filter/sort/page');
   const o = rig(); await o.client.refresh();
   assert.equal((await complete(o, orderCreate)).state, 'CONFIRMED');
-  assert.deepEqual([...(o.client.stale ?? [])], ['orders']);
+  assert.equal(o.reads().length, 1, 'PK-W2 W-C-14: no read of its own');
 });
 
 test('cancel_and_sale_leave_both_lists_and_the_card_counts', async () => {
@@ -216,25 +215,22 @@ test('cancel_and_sale_leave_both_lists_and_the_card_counts', async () => {
     assert.equal(h.client.raw.market.length, 0, `${c.action}: gone from the market list`);
     assert.notEqual(h.client.raw.myListings[0].state, 'ACTIVE', `${c.action}: my listing shows its closed state as the read does`);
     assert.deepEqual(h.client.raw.marketCards, [{itemId: 501, cardId: 4001, count: 1}, {itemId: 502, cardId: 4001, count: 1}], 'one listing, one count');
-    assert.deepEqual([...(h.client.stale ?? [])], [], 'nothing left to read');
     assert.equal(h.reads().length, 1);
   }
-  // a row leaving a full page lets the next row in on the server page: read when shown
+  // PK-W2 W-C-14: a full page, a later page, the 只看我能交貨 filter: the values apply, nothing is re-read on its own
   const full = rig(); full.serve({...snapshot(), market: Array.from({length: 100}, (_, n) => ({id: String(n + 9), version: '3', state: 'ACTIVE', itemId: 501, amount: 1, unitPrice: 100}))});
   await full.client.refresh();
   await complete(full, sold);
-  assert.deepEqual([...(full.client.stale ?? [])], ['market']);
-  // a later page: rows shift across pages and a new mail belongs to page one
+  assert.equal(full.reads().length, 1);
   const later = rig(); later.serve({...snapshot(), offset: 100}); await later.client.refresh();
   await complete(later, sold);
-  assert.deepEqual([...(later.client.stale ?? [])].sort((a, b) => a.localeCompare(b)), ['mail', 'market']);
-  // the 只看我能交貨 order filter depends on the bag: a bag change reads it when shown
+  assert.equal(later.reads().length, 1);
   const mine = rig(); await mine.client.refresh({orders: {mine: true}});
   await complete(mine, claim);
-  assert.deepEqual([...(mine.client.stale ?? [])], ['orders']);
+  assert.equal(mine.reads().length, 1);
   const all = rig(); await all.client.refresh({orders: {}});
   await complete(all, claim);
-  assert.deepEqual([...(all.client.stale ?? [])], []);
+  assert.equal(all.reads().length, 1);
 });
 
 test('lists_keep_the_read_page_size', async () => {
@@ -271,16 +267,16 @@ test('mail_claim_wallet_shows_the_live_push', async () => {
   assert.equal(h.reads().length, 1);
 });
 
-test('close_without_values_resyncs_once_and_the_players_read_settles_it', async () => {
+test('close_without_values_stays_checking_and_the_players_read_settles_it', async () => {
   const h = rig();
   await h.client.refresh();
   const {result, commandId} = await h.send(cancelListing);
   const bare = {...h.terminal(cancelListing, commandId), values: undefined};
   h.bus.deliver({command: bare}); await flush();
   assert.equal((await result).state, 'AWAITING_RECORD_READBACK', 'the existing checking text');
-  assert.equal(h.resyncs(), 1, 'Q1: one full re-sync for a terminal without its values');
+  assert.equal(h.resyncs(), 0, 'Q1 / PK-W2 W-C-13: a terminal without its values asks no re-entry');
   assert.equal(h.reads().length, 1, 'no automatic GET');
-  // a read that does not show this listing closed (another one is) keeps the checking text, and asks no second re-sync
+  // a read that does not show this listing closed (another one is) keeps the checking text
   h.serveCommand(bare);
   h.serve({...snapshot(), myListings: [{id: '8', version: '4', state: 'CANCELLED', own: true}, {id: '9', version: '3', state: 'ACTIVE', own: true}]});
   await h.client.refresh();
@@ -291,7 +287,7 @@ test('close_without_values_resyncs_once_and_the_players_read_settles_it', async 
   await h.client.refresh();
   assert.equal((await h.client.reconcile()).state, 'CONFIRMED');
   assert.equal(h.client.pending, null, 'the next trade is not blocked');
-  assert.equal(h.resyncs(), 1);
+  assert.equal(h.resyncs(), 0);
 });
 
 test('receipt_first_fields_first_old_epoch_owner_and_duplicate', async () => {
@@ -413,9 +409,9 @@ test('truncated_receipt_never_fakes_values_complete', async () => {
     assert.equal((await result).state, 'AWAITING_READBACK');
     assert.equal(h.client.pending.commandId, commandId); assert.equal(h.client.raw.market.length, 1);
     h.fire(30_000); await flush(); assert.equal(h.reads().length, 1, 'no automatic GET');
-    assert.equal(h.resyncs(), 1, 'Q1 once for the missing values');
+    assert.equal(h.resyncs(), 0, 'Q1 / PK-W2 W-C-13: no re-entry for the missing values');
   }
-  // values without the character side: one existing full re-entry at the deadline (Q1), then the old text; never CONFIRMED.
+  // values without the character side: the deadline keeps the old checking text, no re-entry (Q1); never CONFIRMED.
   {
     const h = rig();
     await h.client.refresh();
@@ -423,22 +419,22 @@ test('truncated_receipt_never_fakes_values_complete', async () => {
     let done = false; result.then(() => { done = true; });
     h.bus.deliver({command: h.terminal(buy, commandId)}); await flush();
     h.fire(30_000); await flush();
-    assert.equal(h.resyncs(), 1); assert.equal(done, false);
+    assert.equal(h.resyncs(), 0); assert.equal(done, false);
     assert.equal(h.updates.at(-1).state, 'AWAITING_READBACK', 'the existing checking text');
-    h.fire(30_000); await flush(); assert.equal(h.resyncs(), 1, 'the re-entry is asked once');
+    h.fire(30_000); await flush(); assert.equal(h.resyncs(), 0, 'still no re-entry');
     h.client.acceptLive?.(liveOf(900, 5));
     assert.equal((await result).state, 'CONFIRMED'); assert.equal(h.reads().length, 1);
   }
-  // no terminal by the deadline: the same single re-entry, and the existing 結果確認中.
+  // no terminal by the deadline: no re-entry, the existing 結果確認中.
   {
     const h = rig();
     await h.client.refresh();
     const {result, commandId} = await h.send(buy);
     h.fire(30_000); await flush();
-    assert.equal(h.resyncs(), 1); assert.equal(h.updates.at(-1).state, 'CHECKING');
+    assert.equal(h.resyncs(), 0); assert.equal(h.updates.at(-1).state, 'CHECKING');
     h.bus.deliver({command: h.terminal(buy, commandId)}); await flush();
     h.fire(30_000); await flush();
-    assert.equal(h.resyncs(), 1, 'one re-entry per command, even when its values then wait too');
+    assert.equal(h.resyncs(), 0, 'none when its values then wait too');
     h.client.acceptLive?.(liveOf(900, 5));
     assert.equal((await result).state, 'CONFIRMED'); assert.equal(h.reads().length, 1);
   }
@@ -478,4 +474,26 @@ test('parse_values_rejects_malformed_or_foreign_values', () => {
   applyAuctionValues(raw, structuredClone(values)); applyAuctionValues(raw, structuredClone(values));
   assert.deepEqual([raw.mail.filter(m => m.id === '30').length, raw.attachments.filter(a => a.id === '31').length], [1, 1]);
   assert.equal(applyAuctionValues(null, values), false); assert.equal(applyAuctionValues(raw, null), false);
+});
+
+// PK-W2 W-C-12: a pushed new-mail row is shown with no read, and an opening read begun before it cannot take it away.
+test('pushed_mail_row_survives_an_opening_read_begun_before_it', async () => {
+  let hold = null;
+  const reads = [];
+  const client = createAuctionClient({storage: storage(), uuid: () => uuidOf(1), fetcher: async url => {
+    reads.push(url);
+    if (hold) await hold.promise;
+    return {ok: true, status: 200, json: async () => snapshot()};
+  }});
+  await client.refresh();
+  const mail = {id: '77', sender_kind: 'SYSTEM', sender_name: '@auction', title: '@auction.sold', body: '{}', read: 0, starred: 0, createdAt: 1, protected: true};
+  hold = Promise.withResolvers();
+  const opening = client.refresh();
+  await flush();
+  assert.equal(client.acceptMailEvent({cid: 7, mid: '77', values: {mails: [mail], attachments: []}}), true);
+  assert.ok(client.raw.mail.some(m => m.id === '77'), 'the pushed row is shown at once');
+  hold.resolve(); await opening;
+  assert.ok(client.raw.mail.some(m => m.id === '77'), 'the older read does not overwrite it');
+  assert.equal(client.acceptMailEvent({cid: 7, mid: '77', values: {mails: [mail], attachments: []}}), false, 'the same row is applied once');
+  assert.equal(reads.length, 2, 'the opening read and the read already in flight: no read for the push');
 });

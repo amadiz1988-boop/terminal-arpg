@@ -1,4 +1,4 @@
-import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
+import { applyKafraValues, kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
 import { followCommand, waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT, isNotDelivered } from './command-outcome.mjs';
 import { itemNameOf } from './item-name.mjs';
@@ -172,7 +172,11 @@ export class KafraController {
     if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
     // A refusal changes no items. Keep the last authoritative rows, even when the read model is unavailable.
     if (outcome === 'REJECTED') { this.reject(command.reasonCode || parseKafraReceipt(command.receipt)?.reason); return 'stop'; }
-    await this.readback();
+    // PK-W2 (W-C-15): a CONFIRMED result with its changed slots is applied as pushed; without them (older Native, rt:1,
+    // values over the cap) the window reads once, as an opening read.
+    const applied = outcome === 'CONFIRMED' ? applyKafraValues(this.snapshot, command.values, intent) : null;
+    if (applied) this.snapshot = applied;
+    else await this.readback();
     if (!isCurrent() || generation !== this.generation || this.pending !== intent) return 'stop';
     const receipt = parseKafraReceipt(command.receipt);
     if (outcome === 'CONFIRMED') {

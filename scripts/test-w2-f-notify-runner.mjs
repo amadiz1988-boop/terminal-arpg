@@ -183,6 +183,14 @@ test('G8L-211 PK-N1 hub notify CLI test has both scheduling and explicit registr
   }
 });
 
+test('G8L-211 PK-W2 Kafra values tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-pkw2-kafra-values.mjs', 'scripts/test-g211-pkw2-kafra-values-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('CI wiring fixture expands only the connected real runner, preserving all arguments and outer steps', () => {
   const expanded = stages.map(args => args.join(' ')).join(' && ');
   assert.equal(expandNotifyCommand('node scripts/run-notify-suite.mjs'), expanded);

@@ -80,7 +80,7 @@
 
 ## 殘留路由
 
-P-RETIRE 尚待處理的 1 條路由（`GET /api/auction`；`/api/combat-snapshot` 已於 12/16 PK-W1 刪除，F147 退休）登記成 `flow: P-RETIRE` 加 `residual: 2027-01-31`；到期沒拆就 FAIL。`/api/live-position`（F148）、`/api/character-reset-command`（F150）、PA_EVT_V1（F154）與無 Native producer 的 aux reset consumer（F155）已在第二包移除；QUEST_PAGE 僅投影、不推進。角色重置指令與 command-result 保留。確認無 caller 並拆掉時同時刪那一列。`GET /api/quest-sequence`（F149）已在 P-RETIRE redo 移除，連同專用 helper 與登記列一併刪除；其他任務流程未因此退休。`GET /api/auction`（F151）仍由 `auction-shell.mjs` → `ServiceEntrySession` 的動態 `serviceSnapshotPath('AUCTION')` 在進場後呼叫，本包保留原路由、helper、安全測試及登記，不以只搜尋完整 URL 判定死碼。
+P-RETIRE 殘留路由已清空（`/api/combat-snapshot` 已於 12/16 PK-W1 刪除，F147 退休；`GET /api/auction` 已於 12/17 PK-W2 刪除，F151 退休）；之後再有殘留路由，照例登記成 `flow: P-RETIRE` 加 `residual` 期限，到期沒拆就 FAIL。`/api/live-position`（F148）、`/api/character-reset-command`（F150）、PA_EVT_V1（F154）與無 Native producer 的 aux reset consumer（F155）已在第二包移除；QUEST_PAGE 僅投影、不推進。角色重置指令與 command-result 保留。確認無 caller 並拆掉時同時刪那一列。`GET /api/quest-sequence`（F149）已在 P-RETIRE redo 移除，連同專用 helper 與登記列一併刪除；其他任務流程未因此退休。`GET /api/auction`（F151）原由 `ServiceEntrySession` 重開已結案進場時的動態 `serviceSnapshotPath('AUCTION')` 呼叫；PK-W2 改為拍賣重開也走收據直開，路由、`readAuctionEntry` 與登記一起刪除。
 
 ## 目前登記
 
