@@ -175,6 +175,7 @@ const out = window.__out = { ready: false };
 try {
   const { installGlass } = await import('/odin-glass.mjs');
   const { default: PostProcess } = await import('/vendor/rbl/Renderer/Effects/PostProcess.js');
+  const { installLazyPost } = await import('/odin-rbl-post-lazy.mjs'); window.lazy = installLazyPost({ PostProcess }); // 同舞台（odin-rbl-stage.mjs）：#916 後製緩衝用到才建，在玻璃之前裝
   const { createShaderProgram } = await import('/vendor/rbl/Utils/WebGL.js');
   const canvas = document.querySelector('canvas'); canvas.width = ${CW}; canvas.height = ${CH};
   const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
@@ -271,13 +272,30 @@ async function windowSwipe(page, touch, on) {
   await page.waitForTimeout(300);
   return r;
 }
+// R6（#916 後製用到才建、沒效果時放掉）：玻璃關 700 幀＝後製緩衝與擦痕貼圖都放掉；再開照樣擦得開；天氣 霧→晴→雨→霧 換來換去，每次都擦得開
+async function lazyRun(page) {
+  const run = n => page.evaluate(k => { for (let i = 0; i < k; i++) window.frame(); }, n);
+  const shot = async () => { await run(2); return page.evaluate(() => window.pixels()); };
+  const set = (w, on) => page.evaluate(([w2, o]) => { window.glassOn = o; window.glass.force({ weather: w2, ms: Date.parse('2026-12-10T23:00:00+08:00'), wet: w2 === 'rain' ? 1 : 0 }); }, [w, on]);
+  const state = () => page.evaluate(() => ({ live: window.lazy.live, wipe: window.glass.diagnostics().wipe, targets: window.glass.diagnostics().targets }));
+  const rub = async pts => { await page.evaluate(p => window.glass.rub('lz', ...p), pts[0]); for (let k = 1; k <= 20; k++) await page.evaluate(([x, y]) => { window.glass.rub('lz', x, y); window.frame(); }, [pts[0][0] + (pts[1][0] - pts[0][0]) * k / 20, pts[0][1] + (pts[1][1] - pts[0][1]) * k / 20]); await page.evaluate(() => window.glass.rub('lz', null)); };
+  const r = { steps: [] };
+  await set('fog', true); await rub([[CX + 6, CY + 150], [CX + 6, CY + 450]]); await run(3); r.on = await state();
+  await set('fog', false); await run(700); r.off = await state();
+  for (const w of ['fog', 'clear', 'rain', 'fog']) {
+    const pts = w === 'rain' ? [[CX + 30, CY + 200], [CX + PW - 30, CY + 200]] : [[CX + 6, CY + 150], [CX + 6, CY + 450]];
+    await set(w, false); const off = await shot(); await set(w, true); const before = await shot();
+    await rub(pts); r.steps.push({ w, pts, off, before, now: await shot(), ...(await state()) });
+  }
+  return r;
+}
 const SAND_TERM = 'uSand * (1.0 - 0.8 * fogGone)';
 export async function measure(served = {}) {
   const r = await withPage(served, async (page, touch) => {
     const on = await gestures(page, touch, true), off = await gestures(page, touch, false);
     Object.assign(on, await windowSwipe(page, touch, true)); Object.assign(off, await windowSwipe(page, touch, false));
     const listeners = await page.evaluate(() => window.listeners.filter(l => l.rubs)), glassCalls = await page.evaluate(() => window.glassCalls);
-    return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog', 'sand']) };
+    return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog', 'sand']), lazy: await lazyRun(page) };
   });
   // 無沙玻璃：同一道沙天擦痕，著色器只把沙那一項設 0（原檔，不吃變異）
   r.px.sand.g0 = (await withPage({ 'odin-glass-glsl.mjs': read('odin-glass-glsl.mjs').replace(SAND_TERM, '0.0') }, async page => ({ px: await pixelRun(page, ['sand']) }))).px.sand;
@@ -364,6 +382,14 @@ export function check(r) {
     if (w === 'fog') ok(s2 < was * 0.2 && s8 < was * 0.35, `fog: back too soon (2 s ${s2.toFixed(2)}, 8 s ${s8.toFixed(2)} of ${was.toFixed(2)})`);
     if (w === 'rain') ok(s8 > was * 0.6, `rain: drops not back by 8 s (${s8.toFixed(2)} of ${was.toFixed(2)})`);
     ok(s14 > was * 0.75, `${w}: not back after 14.5 s (${s14.toFixed(2)} of ${was.toFixed(2)})`);
+  }
+  // R6 #916：開著有一張後製緩衝＋擦痕貼圖；關 700 幀全放掉；換天氣後霧／雨照樣擦得開（晴天沒東西可擦，只看不報錯）
+  const z = r.lazy;
+  ok(z.on.live >= 1 && z.on.wipe && z.on.targets, `lazy post: glass on but no buffer/wipe ${JSON.stringify(z.on)}`);
+  ok(z.off.live === 0 && !z.off.wipe && !z.off.targets, `lazy post: glass off 700 frames still holds ${JSON.stringify(z.off)}`);
+  for (const st of z.steps.filter(s => s.w !== 'clear')) {
+    const band = near(st.pts, 12), was = region(st.before, st.off, band), now = st.w === 'rain' ? texture(st.now, box4(st.off), band) : region(st.now, box4(st.off), band);
+    ok(was > 3 && now < was * 0.12 && st.live >= 1, `lazy post: ${st.w} after off/on and weather change not wiped (${now.toFixed(2)} of ${was.toFixed(2)}, live ${st.live})`);
   }
   return bad;
 }

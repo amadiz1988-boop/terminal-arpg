@@ -245,7 +245,11 @@ test('WebGL 環境被收、一直沒有 restored：自己重建，3 秒內畫面
   assert.deepEqual([b.rebases, b.loads], [1, 2], '回到前景才換新環境、地圖整張重進');
 })));
 // 中控 #911 審查：沒被收過時熱路徑不經過轉發殼（每幀上千次的陣列配置＋apply）；被收後殼裝回、照樣畫得出來
-const native = page => page.evaluate(() => Object.fromEntries(['drawElements', 'drawArraysInstanced', 'uniformMatrix4fv', 'bindTexture'].map(k => [k, window.Renderer.gl[k] === WebGL2RenderingContext.prototype[k] && !Object.hasOwn(window.Renderer.gl, k)])));
+// iphone-hang：bindTexture 有 odin-rbl-textures lazyFrames 包在外面（SpriteBatch 開時，延後上傳精靈格），它往下那一層向殼登記（GL_LOW）：
+// 沒被收過＝往下直接是原生（direct），換過環境＝往下轉到殼（改前：bindTexture 本身是原型上的原生方法）
+const native = page => page.evaluate(async () => { const gl = window.Renderer.gl, { shellStats } = await import('/odin-rbl-context.mjs'), st = shellStats(gl);
+  const bare = k => gl[k] === WebGL2RenderingContext.prototype[k] && !Object.hasOwn(gl, k);
+  return Object.fromEntries(['drawElements', 'drawArraysInstanced', 'uniformMatrix4fv', 'bindTexture'].map(k => [k, bare(k) || (k === 'bindTexture' && st.low.includes(k) && st.direct)])); });
 test('沒被收過：熱路徑 GL 呼叫是原生方法（不經過轉發殼）；被收後殼裝回、畫得出來', { timeout: 300000 }, () => withServer(server => hunting(server, async (page, before) => {
   assert.deepEqual(await native(page), { drawElements: true, drawArraysInstanced: true, uniformMatrix4fv: true, bindTexture: true }, 'boot 後是原型上的原生方法');
   await lose(page);

@@ -22,7 +22,7 @@ const window = ({ ua = IPHONE, standalone = false } = {}) => {
   const win = new EventTarget();
   win.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
   win.navigator = { userAgent: ua, maxTouchPoints: 5, standalone };
-  win.screen = { width: 393, height: 852 }; win.devicePixelRatio = 3; win.performance = { now: () => 42000 };
+  win.screen = { width: 393, height: 852 }; win.devicePixelRatio = 3; win.performance = { now: () => 120000 }; // G8L-211 iphone-hang：過了開頁前 90 秒（那段每 5 秒一筆，另測），這裡測之後的每 10 秒
   win.hide = () => { win.document.visibilityState = 'hidden'; win.document.dispatchEvent(new Event('visibilitychange')); };
   win.show = () => { win.document.visibilityState = 'visible'; win.document.dispatchEvent(new Event('visibilitychange')); };
   return win;
@@ -40,9 +40,67 @@ void test('diary: one water-level row every 10 s of map frames, with fps, the wo
   const tick = rows(storage).at(-1);
   assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 400); assert.equal(tick.comicMaxMs, 300, 'only the frames inside a comic'); assert.equal(tick.dofLevel, 3); assert.equal(tick.shot, 'N7');
   assert.ok(tick.fps > 55 && tick.fps < 65, `fps ${tick.fps}`);
-  assert.equal(tick.map, 'prt_fild08'); assert.equal(tick.mode, 'immersive'); assert.equal(tick.gfx, 2); assert.equal(tick.up, 42, 'seconds since the page opened');
+  assert.equal(tick.map, 'prt_fild08'); assert.equal(tick.mode, 'immersive'); assert.equal(tick.gfx, 2); assert.equal(tick.up, 120, 'seconds since the page opened');
   assert.equal(tick.heapMB, undefined, 'no JS heap on this browser: not recorded'); assert.equal(typeof tick.tex, 'number'); assert.equal(typeof tick.buf, 'number');
   assert.deepEqual(JSON.parse(storage.getItem(`${DIARY.key}.dev`)), { os: 'ios', browser: 'Safari', screen: '393x852', ver: 18, dpr: 3 });
+});
+
+void test('diary (iphone-hang): the first 90 s of the page one row every 5 s, then every 10 s; texture and canvas MB in the row', () => {
+  let now = 30000;
+  const storage = memory(), win = Object.assign(window(), { performance: { now: () => now } });
+  const d = createHuntDiary({ storage, win, snap: () => ({ canvasM: 3, canvasMB: 11.4 }) });
+  d.frame(0, 16, false); play(d, 16, 4992);
+  assert.deepEqual(rows(storage), [], 'nothing before 5 s');
+  d.frame(5000, 16, false);
+  assert.equal(rows(storage).length, 1, 'a row at 5 s while the page is under 90 s old');
+  const r = rows(storage)[0];
+  assert.equal(r.canvasMB, 11.4); assert.equal(typeof r.texMB, 'number');
+  now = 95000; play(d, 5016, 14984);
+  assert.equal(rows(storage).length, 1, 'past 90 s: no row 5 s later');
+  d.frame(15000, 16, false);
+  assert.equal(rows(storage).length, 2, 'the next one 10 s later');
+});
+
+void test('live counts (iphone-hang): texture MB from uploads (level 0, mipmaps a third more, storage by layers), taken back on delete', () => {
+  const T2 = 0x8069, TA = 0x8c1d, bound = { [T2]: null, [TA]: null };
+  const gl = { TEXTURE_2D: 0x0de1, TEXTURE_2D_ARRAY: 0x8c1a, TEXTURE_BINDING_2D: T2, TEXTURE_BINDING_2D_ARRAY: TA, RGBA: 0x1908, LUMINANCE: 0x1909, R8: 0x8229,
+    createTexture: () => ({}), deleteTexture() {}, createBuffer: () => ({}), deleteBuffer() {}, getParameter: k => bound[k],
+    texImage2D() {}, texStorage3D() {}, generateMipmap() {} };
+  const start = live.texBytes;
+  countGl(gl);
+  const a = gl.createTexture(), b = gl.createTexture();
+  bound[T2] = a; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1024, 1024, 0, gl.RGBA, 0x1401, null);
+  assert.equal(live.texBytes - start, 4 * 1048576);
+  gl.texImage2D(gl.TEXTURE_2D, 1, gl.RGBA, 512, 512, 0, gl.RGBA, 0x1401, null);
+  assert.equal(live.texBytes - start, 4 * 1048576, 'a lower level is not counted again');
+  gl.generateMipmap(gl.TEXTURE_2D);
+  assert.equal(live.texBytes - start, 4 * 1048576 * 4 / 3);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, 0x1401, { width: 0, height: 0 });
+  assert.equal(live.texBytes - start, 0, 'given back to 0x0: counted as nothing');
+  bound[TA] = b; gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, 2048, 2048, 2);
+  assert.equal(live.texBytes - start, 8 * 1048576, 'R8 one byte a texel');
+  gl.deleteTexture(b); gl.deleteTexture(b);
+  assert.equal(live.texBytes - start, 0, 'deleted: taken back once');
+});
+
+void test('diary (iphone-hang 17:15): the press is written at once with the texture and canvas MB, each entry step after it, context restored too; the server keeps them', () => {
+  const storage = memory(), d = createHuntDiary({ storage, win: window(), snap: () => ({ canvasMB: 13.7 }) });
+  d.mark('enterPress', 'press'); d.mark('step', 'director'); d.mark('step', 'panes'); d.note('restored');
+  const got = rows(storage);
+  assert.deepEqual(got.map(r => [r.kind, r.step ?? null]), [['enterPress', 'press'], ['step', 'director'], ['step', 'panes'], ['restored', null]]);
+  assert.equal(got[0].canvasMB, 13.7); assert.equal(typeof got[0].texMB, 'number'); assert.equal(got[0].up, 120);
+  const kept = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [...got, { kind: 'step', step: 'Bad Step!' }] });
+  assert.deepEqual(kept.rows.map(r => [r.kind, r.step ?? null]), [['enterPress', 'press'], ['step', 'director'], ['step', 'panes'], ['restored', null], ['step', null]], 'a step word outside [a-z0-9] is dropped, the row kept');
+});
+
+void test('report (iphone-hang 18:00): the page that sends it says how it was opened (reload = the system took the page and reloaded it) and how long after the last row; samples kept in a row', () => {
+  const p = phone(), d = createHuntDiary({ storage: p.page(), win: window(), snap: () => ({ samples: 4 }) });
+  d.frame(0, 16, false); play(d, 16, 10016);
+  const last = Date.now(), sent = takeHuntDiary(p.page(), last + 29000, 'reload');
+  assert.equal(sent.nav, 'reload'); assert.ok(Math.abs(sent.gapS - 29) < 1, `gapS ${sent.gapS}`);
+  assert.equal(sent.rows.at(-1).samples, 4);
+  const odd = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], nav: 'evil<script>', gapS: 'x' });
+  assert.equal(odd.nav, undefined); assert.equal(odd.gapS, undefined);
 });
 
 void test('diary: only the last 20 rows are kept', () => {
