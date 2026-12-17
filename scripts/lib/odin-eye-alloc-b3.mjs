@@ -86,15 +86,9 @@ const appText = readFileSync(new URL('../../ops/ro-stack/dashboard/app.js', impo
 const cut = name => { const at = appText.indexOf(`function ${name}(`); assert.ok(at >= 0, name); return appText.slice(at, appText.indexOf('\n}\n', at) + 2); };
 export function appForms() {
   const sandbox = vm.createContext({});
-  vm.runInContext(['layerAnchorOffset', 'layerAnchorOffsetInto', 'sampleMinimapTrackInto', 'sampleMinimapTrack'].map(cut).join('\n') + '\nthis.f={layerAnchorOffset,layerAnchorOffsetInto,sampleMinimapTrackInto,sampleMinimapTrack};', sandbox);
-  const { layerAnchorOffset, layerAnchorOffsetInto, sampleMinimapTrackInto, sampleMinimapTrack } = sandbox.f;
+  vm.runInContext(['sampleMinimapTrackInto', 'sampleMinimapTrack'].map(cut).join('\n') + '\nthis.f={sampleMinimapTrackInto,sampleMinimapTrack};', sandbox);
+  const { sampleMinimapTrackInto, sampleMinimapTrack } = sandbox.f;
   const norm = value => JSON.parse(JSON.stringify(value));
-  const sheet = { anchors: [[{ offsetX: 3, offsetY: 4 }, { offsetX: 5, offsetY: -6 }], []] };
-  for (const [asset, reference, dir, frame, refFrame] of [[sheet, sheet, 0, 1, 0], [sheet, sheet, 0, 3, 3], [sheet, sheet, 1, 0, 0], [sheet, null, 0, 0, 0], [null, sheet, 0, 0, 0], [sheet, sheet, 0, 5, undefined]]) {
-    const out = { x: 99, y: 99 };
-    assert.equal(layerAnchorOffsetInto(out, asset, reference, dir, frame, refFrame), out);
-    assert.deepEqual(norm(out), norm(layerAnchorOffset(asset, reference, dir, frame, refFrame)), JSON.stringify([dir, frame, refFrame]));
-  }
   const track = { fromX: 1, fromY: 2, toX: 5, toY: 10, since: 100, until: 200 };
   for (const [tr, now] of [[track, 50], [track, 100], [track, 150], [track, 200], [track, 999], [undefined, 5], [null, 5], [{ ...track, until: 100 }, 100]]) {
     const out = { x: 99, y: 99 };
@@ -122,7 +116,7 @@ export const B3_SCOPE = [
   { file: 'odin-eye.js', names: ['hero', 'drawGround', 'positionInto'] },
   { file: 'archive/self-written/odin-ground.js', names: ['draw'] },
   { file: 'archive/self-written/odin-a0-combat.mjs', names: ['draw'] },
-  { file: 'app.js', names: ['sampleMinimapTrackInto', 'layerAnchorOffsetInto'] },
+  { file: 'app.js', names: ['sampleMinimapTrackInto'] },
 ];
 export const B3_ALLOWED = new Map([
   ['odin-eye.js#hero#ObjectLiteral#1', 'the argument default `= {}`: only when the caller passes none (the legacy marker path); the scene path passes its one heroArgs'],

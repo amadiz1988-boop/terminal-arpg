@@ -25,7 +25,7 @@ export const FORMATS = {
 };
 
 export const TARGETS = [
-  ['ops/ro-stack/dashboard/app.js', ['names', 'keys', 'ranking']],
+  ['ops/ro-stack/dashboard/app.js', ['names', 'ranking']],
   ['ops/ro-stack/dashboard.mjs', ['ranking']],
   ['ops/ro-stack/dashboard/ro-asset-resolver.js', ['keys']],
   ['ops/ro-stack/dashboard/job-change-ui.mjs', ['names']],

@@ -1691,94 +1691,6 @@ const paperdollAsset = (sex, hair = 1) => {
   const style = Math.max(1, Math.min(42, Number(hair) || 1));
   return `/ro/client/paperdoll/novice-${sex === 'F' ? 'female' : 'male'}-hair-${style}.png`;
 };
-const showcaseJobKeys = Object.freeze({
-  // job-table:begin keys
-  0: 'novice',
-  1: 'swordsman',
-  2: 'mage',
-  3: 'archer',
-  4: 'acolyte',
-  5: 'merchant',
-  6: 'thief',
-  7: 'knight',
-  8: 'priest',
-  9: 'wizard',
-  10: 'blacksmith',
-  11: 'hunter',
-  12: 'assassin',
-  13: 'knight',
-  14: 'crusader',
-  15: 'monk',
-  16: 'sage',
-  17: 'rogue',
-  18: 'alchemist',
-  19: 'bard',
-  20: 'dancer',
-  21: 'crusader',
-  23: 'supernovice',
-  24: 'gunslinger',
-  25: 'ninja',
-  4001: 'novice',
-  4002: 'swordsman',
-  4003: 'mage',
-  4004: 'archer',
-  4005: 'acolyte',
-  4006: 'merchant',
-  4007: 'thief',
-  4008: 'lordknight',
-  4009: 'highpriest',
-  4010: 'highwizard',
-  4011: 'whitesmith',
-  4012: 'sniper',
-  4013: 'assassincross',
-  4014: 'lordknight',
-  4015: 'paladin',
-  4016: 'champion',
-  4017: 'professor',
-  4018: 'stalker',
-  4019: 'creator',
-  4020: 'clown',
-  4021: 'gypsy',
-  4022: 'paladin',
-  4046: 'taekwon',
-  4047: 'stargladiator',
-  4049: 'soullinker',
-  4054: 'runeknight',
-  4055: 'warlock',
-  4056: 'ranger',
-  4057: 'archbishop',
-  4058: 'mechanic',
-  4059: 'guillotinecross',
-  4060: 'runeknight',
-  4061: 'warlock',
-  4062: 'ranger',
-  4063: 'archbishop',
-  4064: 'mechanic',
-  4065: 'guillotinecross',
-  4066: 'royalguard',
-  4067: 'sorcerer',
-  4068: 'minstrel',
-  4069: 'wanderer',
-  4070: 'sura',
-  4071: 'genetic',
-  4072: 'shadowchaser',
-  4073: 'royalguard',
-  4074: 'sorcerer',
-  4075: 'minstrel',
-  4076: 'wanderer',
-  4077: 'sura',
-  4078: 'genetic',
-  4079: 'shadowchaser',
-  4080: 'runeknight',
-  4081: 'runeknight',
-  4082: 'royalguard',
-  4083: 'royalguard',
-  4084: 'ranger',
-  4085: 'ranger',
-  4086: 'mechanic',
-  4087: 'mechanic',
-  // job-table:end keys
-});
 const showcaseActionLabels = Object.freeze({
   stand: '站立',
   walk: '走路',
@@ -2477,21 +2389,6 @@ function layerAnchorOffset(
   return own && target
     ? { x: target.offsetX - own.offsetX, y: target.offsetY - own.offsetY }
     : { x: 0, y: 0 };
-}
-
-// The same answer written into the caller's own object: the eye's per-frame layers take this one (nothing built per layer).
-function layerAnchorOffsetInto(out, asset, reference, direction, layerFrame, referenceFrame = layerFrame) {
-  const ownFrames = asset?.anchors?.[direction];
-  const referenceFrames = reference?.anchors?.[direction];
-  const own = ownFrames?.length
-    ? ownFrames[layerFrame % ownFrames.length]
-    : null;
-  const target = referenceFrames?.length
-    ? referenceFrames[referenceFrame % referenceFrames.length]
-    : null;
-  if (own && target) { out.x = target.offsetX - own.offsetX; out.y = target.offsetY - own.offsetY; }
-  else { out.x = 0; out.y = 0; }
-  return out;
 }
 
 function paintShowcaseLayer(element, asset, pose, source = asset?.src) {
@@ -4159,12 +4056,6 @@ function playInterfaceEventSound(line) {
   }
   if (/heal|healed|恢復|治癒/i.test(line))
     playCombatSound('heal', 0, '', 0, 0.52);
-}
-function monsterNameFromLine(line, suffix) {
-  const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
-  if (native) return native[1];
-  const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
-  return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
 }
 function createDamageFloat(
   text,
@@ -6878,13 +6769,6 @@ function syncGrindTargetSummary(state = lastState) {
   $('#grindTargetSummary').textContent = valid
     ? `目標：${mapInfoData?.maps?.[targetMap]?.name ?? targetMap}`
     : '目標：尚未設定';
-}
-// A non-JSON reply to the farm-target press: one read of the state shows whether the server did take the target (no retry loop).
-async function reconcileFarmTargetAfterNonJsonResponse(mapId) {
-  const targetMap = String(mapId ?? '');
-  if (connectionLock?.isLocked()) return null;
-  await refresh({ full: false });
-  return String(lastState?.grindTarget?.mapId ?? '') === targetMap ? lastState.grindTarget : null;
 }
 function renderWorldMapNodes() {
   const view = farmMapAvailabilityData?.worldMap;

@@ -371,7 +371,6 @@ function lockedReaders() {
   });
   runClassic(slice('function restartStatePolling(', 'function setCharacterHeader'), c);
   runClassic(slice('async function refreshOnce(', 'function applyGameEntryLeanState'), c);
-  runClassic(slice('async function reconcileFarmTargetAfterNonJsonResponse(', 'function '), c);
 
   runClassic(slice("document.addEventListener('visibilitychange', async () => {", "window.addEventListener('pagehide'"), c);
   return { c, urls, state, handlers };
@@ -402,7 +401,6 @@ test('lock: an action finally refresh() / waitForState / reconcile loop request 
   const h = lockedReaders();
   await runClassic('(async () => { try { throw new Error("x"); } catch {} finally { await refresh({ full: false }); } })()', h.c);
   assert.equal(runClassic('typeof waitForState', h.c), 'undefined');
-  assert.equal(await runClassic("reconcileFarmTargetAfterNonJsonResponse('m', 300)", h.c), null);
   assert.deepEqual(h.urls, [], 'zero /api/state while locked');
   h.state.locked = false;
   await runClassic('refresh({full:false})', h.c);
