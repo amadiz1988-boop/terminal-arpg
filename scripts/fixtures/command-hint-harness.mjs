@@ -11,8 +11,8 @@ import { SERVER_AGENT_OWNER } from '../../ops/ro-stack/persistent-agent/web-cana
 import { TcpHubTransport, PaNotifyRelay } from '../../ops/ro-stack/pa-notify-relay.mjs';
 import { createCommandWakeNotifier } from '../../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 
-export function channel({ connected = true, commandHint = '1', port = 39110 } = {}) {
-  const writes = [], datagrams = [], timers = [];
+export function channel({ connected = true } = {}) {
+  const writes = [], timers = [];
   let opens = 0;
   const socket = Object.assign(new EventEmitter(), {
     write: line => { writes.push(line); return true; }, destroy() { this.emit('close'); },
@@ -23,12 +23,13 @@ export function channel({ connected = true, commandHint = '1', port = 39110 } = 
   const relay = new PaNotifyRelay({ transport, clock: () => 1000, setTimer: () => assert.fail('no relay retry'), clearTimer() {} });
   transport.start();
   if (connected) { transport.subscribe(7, 'owner'); socket.emit('connect'); writes.length = 0; }
-  const notify = createCommandWakeNotifier(port, { relay: () => relay, commandHint,
-    createSocket: () => ({ on() {}, unref() {}, send: (...args) => datagrams.push(args.slice(0, 3)) }) });
-  return { transport, relay, socket, writes, datagrams, notify, timers, opens: () => opens };
+  const notify = createCommandWakeNotifier({ relay: () => relay });
+  return { transport, relay, socket, writes, notify, timers, opens: () => opens };
 }
 
-export async function dashboardQueue(notify, { affected = '1\t301', failInsert = false } = {}) {
+// G8L-211 PK-N1: `insert` runs inside the INSERT call (before it settles); queueFull makes the failure a pool queue-full.
+export async function dashboardQueue(notify, { affected = '1\t301', failInsert = false, queueFull = false, insert = async () => {},
+  readAdmission = async () => ({ status: 'QUEUED' }) } = {}) {
   const source = readFileSync(new URL('../../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const start = source.indexOf('function buildAgentCommandInsertSql(');
   const end = source.indexOf('\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (', start);
@@ -39,17 +40,18 @@ export async function dashboardQueue(notify, { affected = '1\t301', failInsert =
   await sessionCapabilities.connect(account);
   class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
   const queue = runInNewContext(source.slice(start, end) + '\nqueueOwnershipCommand', {
-    HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
+    HttpError, createHash, randomUUID, recordRolloutEvent: async () => {}, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
     allocationPayload, SERVER_AGENT_OWNER, sessionCapabilities, escapeSql: String,
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
     commandIdPattern: /^[0-9a-f-]{36}$/, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'send_voice',
     isKafraAction: () => false, isGachaAction: () => false, farmOperations: { assertCurrent() {} },
     stateSseBroker: { expectWake() {}, clearWake() {} },
-    commandResultPush: { has: () => false, register() {}, unregister() {}, readAdmission: async () => ({ status: 'QUEUED' }) },
+    commandResultPush: { has: () => false, register() {}, unregister() {}, readAdmission },
     ownershipCommandReadback: async (_account, _cid, command) => command,
-    sql: async statement => { calls.push(statement); if (failInsert) throw Error('INSERT_FAILED'); return affected; },
-    databaseQueueFull: () => false, notifyPersistentAgentCommand: notify,
+    sql: async statement => { calls.push(statement); await insert(); if (failInsert) throw Error('INSERT_FAILED'); return affected; },
+    databaseQueueFull: () => queueFull, notifyPersistentAgentCommand: notify,
   });
-  return { calls, submit: () => withRegisteredCommand('allocate_stat_point', () => queue(account, 7,
-    { action: 'allocate_stat_point', commandId: randomUUID() }, { stat: 'str' })) };
+  const commandId = randomUUID();
+  return { calls, commandId, submit: () => withRegisteredCommand('allocate_stat_point', () => queue(account, 7,
+    { action: 'allocate_stat_point', commandId }, { stat: 'str' })) };
 }

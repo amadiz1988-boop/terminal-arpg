@@ -233,7 +233,7 @@ test('SEQ H1: actual POST 202 includes pending.seq on first accept, exactly one 
   assert.ok(Number.isSafeInteger(response.data.command.seq) && response.data.command.seq > 0);
 });
 
-test('SEQ H2: ignored INSERT never returns stale session LAST_INSERT_ID or wakes Native; replay SELECT returns original seq', async () => {
+test('SEQ H2: ignored INSERT never returns stale session LAST_INSERT_ID; replay SELECT returns original seq', async () => {
   const h = harness();
   await h.post(body(id(21))); // stored seq 301
   await h.post(body(id(22))); // session LAST_INSERT_ID is now 302
@@ -243,7 +243,8 @@ test('SEQ H2: ignored INSERT never returns stale session LAST_INSERT_ID or wakes
   assert.equal(replay.status, 202);
   assert.equal(replay.data.command.status, 'CONFIRMED', 'ROW_COUNT=0 must go through the original admission view');
   assert.equal(h.db.calls.length - before, 2, 'same existing INSERT + one admission SELECT, no extra seq query');
-  assert.equal(h.db.nativeWakes, 2, 'duplicate does not wake Native');
+  // G8L-211 PK-N1: the resend hints Native once more (its row may still be QUEUED); Native's QUEUED claim keeps it single.
+  assert.equal(h.db.nativeWakes, 3, 'duplicate hints once, stores nothing');
   assert.equal(replay.data.command.seq, 301);
   assert.notEqual(replay.data.command.seq, h.db.lastInsertId);
 });
@@ -345,7 +346,7 @@ for (const [index, semantic] of semanticCases.entries()) {
     const replay = await h.submit(request, { intentVersion: 2, kind: 'town', nextFarmMap: 'another_map' });
     assert.equal(replay.status, 'CONFIRMED');
     assert.equal(h.db.calls.length - before, 2, 'one duplicate INSERT plus the existing single admission SELECT');
-    assert.equal(h.db.nativeWakes, 1, 'duplicate never wakes Native'); assert.deepEqual(h.violations, []);
+    assert.equal(h.db.nativeWakes, 2, 'PK-N1: the duplicate hints once, stores nothing'); assert.deepEqual(h.violations, []);
     publicIntent(replay, semantic.expected);
     assert.equal(replay.seq, stored.seq); assert.notEqual(replay.seq, h.db.lastInsertId);
   });
@@ -404,7 +405,7 @@ for (const [index, semantic] of semanticCases.slice(1).entries()) {
     const replay = await h.reply('/api/grind-target', browserBody, resolve);
     assert.equal(replay.status, 202); assert.equal(replay.data.command.status, 'CONFIRMED');
     assert.equal(h.db.calls.length, 3, 'replay adds only duplicate INSERT + existing admission SELECT');
-    assert.equal(h.db.nativeWakes, 1); assert.deepEqual(h.violations, []);
+    assert.equal(h.db.nativeWakes, 2, 'PK-N1: the replay hints once'); assert.deepEqual(h.violations, []);
     for (const response of [first, replay]) {
       publicIntent(response.data.command, semantic.expected);
       assert.equal(response.data.command.seq, h.db.rows.get(commandId).seq);

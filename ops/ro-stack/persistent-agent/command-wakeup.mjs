@@ -1,30 +1,13 @@
 import { assertHandlerNativeWaitAllowed } from './handler-native-wait-context.mjs';
 import { createSocket } from 'node:dgram';
 
-export function createCommandWakeNotifier(value = process.env.PERSISTENT_AGENT_WAKE_PORT, {
-  relay = () => null, commandHint = process.env.PERSISTENT_AGENT_CMD_HINT,
-  createSocket: socketFactory = createSocket,
-} = {}) {
-  const port = /^\d+$/.test(String(value ?? '')) ? Number(value) : 0;
-  const enabled = Number.isSafeInteger(port) && port >= 1 && port <= 65535;
-  let socket;
-  const notify = (cid) => {
-    // A hint is disposable: never let its failure prevent the incumbent UDP wake.
-    if (commandHint !== '0') { try { relay()?.hintCommand(cid); } catch {} }
-    if (!enabled) return;
-    try {
-      if (!socket) {
-        socket = socketFactory('udp4');
-        socket.on('error', () => {});
-        socket.unref();
-      }
-      socket.send('PA_WAKE_V1', port, '127.0.0.1', () => {});
-    } catch {
-      // The committed DB command remains authoritative; polling is the fallback.
-    }
+// G8L-211 PK-N1: the hub line `CMD <cid> <commandId>` is the only command wake (no UDP, no switch). It is sent only after the
+// INSERT settled; a hint lost with the connection is recovered by Native's sweep when the relay connects again.
+export function createCommandWakeNotifier({ relay = () => null } = {}) {
+  const notify = (cid, commandId) => {
+    try { relay()?.hintCommand(cid, commandId); } catch {} // a hint is disposable: the committed DB row is the truth
   };
-  // Health reads this so a launcher that forgot PERSISTENT_AGENT_WAKE_PORT is visible instead of silently slow.
-  return Object.assign(notify, { enabled });
+  return Object.assign(notify, { enabled: true });
 }
 
 // V1 'PA_RESULT_V1' carries no identity; V2 'PA_RESULT_V2 <char_id>' names the character. Neither carries a result:

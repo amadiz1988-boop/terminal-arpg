@@ -178,22 +178,23 @@ function queueFixture() {
 // more to fetch the original result; a refusal by an in-memory check never touches SQL.
 const mutableCases = new Set(['merchant', 'refine', 'card synthesis']); // resolvers that re-read a changeable world
 for (const [name, action, payload] of cases) {
-  test(`actual enqueue ${name}: concurrent resend retains one durable UUID and wakes Native once`, async () => {
+  test(`actual enqueue ${name}: concurrent resend retains one durable UUID; each settled INSERT hints Native`, async () => {
     const f = queueFixture(), id = randomUUID();
     const replies = await Promise.all([f.enqueue(action, payload, id), f.enqueue(action, payload, id, account, { resend: true })]);
     assert.equal(f.db.inserts, 1);
-    assert.equal(f.db.wakes, 1, 'the losing INSERT IGNORE (affected rows 0) never wakes Native');
+    assert.equal(f.db.wakes, 2, 'PK-N1: the losing INSERT IGNORE (affected rows 0) hints too; it stores nothing');
     assert.ok(replies.every(reply => reply.commandId === id));
   });
-  test(`actual enqueue ${name}: terminal replay (resend) does not re-admit, wake or keep an observer`, async () => {
+  test(`actual enqueue ${name}: terminal replay (resend) does not re-admit or keep an observer`, async () => {
     const f = queueFixture(), id = randomUUID();
     await f.enqueue(action, payload, id);
     f.db.rows.get(id).status = 'CONFIRMED';
-    const before = { rows: f.db.inserts, wakes: f.db.wakes };
+    const before = { rows: f.db.inserts, wakes: f.db.wakes, statements: f.db.insertStatements };
     const reply = await f.enqueue(action, payload, id, account, { resend: true });
     assert.equal(reply.status, 'CONFIRMED');
     assert.equal(f.db.inserts, before.rows, 'INSERT IGNORE affected no row');
-    assert.equal(f.db.wakes, before.wakes, 'do not wake Native for an existing command');
+    // PK-N1: a resend that reaches the INSERT hints once (its row may still be QUEUED); one that never writes does not.
+    assert.equal(f.db.wakes - before.wakes, f.db.insertStatements - before.statements, 'one hint per settled own INSERT');
     assert.equal(f.commandResultPush.has(7, id), false, 'a settled original leaves no observer');
   });
   test(`actual enqueue ${name}: first attempt costs one write plus one verified read; a refusal in memory costs none`, async () => {
