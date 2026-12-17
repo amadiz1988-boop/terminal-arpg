@@ -74,6 +74,9 @@
         "StateDelta": "readonly",
         "applyChatFilter": "readonly",
         "applyChatReadiness": "readonly",
+        "applyWebExperienceTelemetry": "readonly",
+        "beginExperienceTrace": "readonly",
+        "beginLatencyInteraction": "readonly",
         "bindItemName": "readonly",
         "chatCapabilityReady": "readonly",
         "chatChannelBadges": "readonly",
@@ -88,11 +91,13 @@
         "combatAudioContext": "writable",
         "combatAudioCursor": "readonly",
         "combatSounds": "readonly",
+        "completeLatencyInteraction": "readonly",
         "createWebViewerId": "readonly",
         "damageFloatFontFamilies": "readonly",
         "defaultAudio": "readonly",
         "defaultVisibleChatChannels": "readonly",
         "firstJobs": "readonly",
+        "flushWebExperienceTelemetry": "readonly",
         "gfxSetting": "readonly",
         "gfxShown": "writable",
         "gfxStepped": "writable",
@@ -101,6 +106,13 @@
         "localizedItemDisplayName": "readonly",
         "mapMusicSource": "readonly",
         "mapNames": "readonly",
+        "markExperienceAuthoritative": "readonly",
+        "markExperienceRequest": "readonly",
+        "markExperienceResponse": "readonly",
+        "minimapFreshnessTelemetryLastAt": "writable",
+        "minimapMotionRumSnapshot": "readonly",
+        "minimapTelemetryLastAt": "writable",
+        "minimapTelemetryLastPosition": "writable",
         "musicAudible": "readonly",
         "musicContext": "writable",
         "musicFailures": "writable",
@@ -110,16 +122,25 @@
         "musicResting": "writable",
         "musicRetryTimer": "writable",
         "names": "readonly",
+        "noteMinimapDeliveryGap": "readonly",
+        "observeVisibleChange": "readonly",
         "officialCombatSoundRoot": "readonly",
         "officialDamageSources": "readonly",
+        "parseServerTiming": "readonly",
         "renderChatChannelSettings": "readonly",
+        "reportHuntDiary": "readonly",
+        "reportPushApplyFailure": "readonly",
         "selectChatChannel": "readonly",
         "selectChatSendChannel": "readonly",
+        "sendWebExperienceTelemetry": "readonly",
         "setMusicImmersive": "readonly",
+        "settleExperienceTrace": "readonly",
         "travelCueKeys": "readonly",
         "travelCueSessions": "readonly",
         "userMapPlaylist": "readonly",
-        "userMapPlaylists": "readonly"
+        "userMapPlaylists": "readonly",
+        "webExperienceTelemetry": "readonly",
+        "webLatencyTrace": "readonly"
       }
     },
     {
@@ -184,6 +205,19 @@
         "setMusicContext": "readonly"
       }
     },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/player-telemetry.js"
+      ],
+      "globals": {
+        "authenticated": "readonly",
+        "minimapMotionGaps": "readonly",
+        "minimapMotionLastAuthoritativeAt": "writable",
+        "minimapMotionLastMap": "writable",
+        "minimapMotionLastReceivedAt": "writable",
+        "stateStreamSession": "readonly"
+      }
+    },
     { "files": ["__scripts/classic-script-globals.json-end__"] },
     {
       "files": [
@@ -207,6 +241,7 @@
     {
       "files": [
         "ops/ro-stack/dashboard/player-tables.js",
+        "ops/ro-stack/dashboard/player-telemetry.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

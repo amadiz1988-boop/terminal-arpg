@@ -468,6 +468,168 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "minimapMotionGaps",
+      "files": ["ops/ro-stack/dashboard/player-telemetry.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSession",
+      "files": ["ops/ro-stack/dashboard/player-telemetry.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "authenticated",
+      "files": ["ops/ro-stack/dashboard/player-telemetry.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapMotionLastMap",
+      "files": ["ops/ro-stack/dashboard/player-telemetry.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapMotionLastReceivedAt",
+      "files": ["ops/ro-stack/dashboard/player-telemetry.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapMotionLastAuthoritativeAt",
+      "files": ["ops/ro-stack/dashboard/player-telemetry.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "observeVisibleChange",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapTelemetryLastAt",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "sendWebExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "applyWebExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "completeLatencyInteraction",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapFreshnessTelemetryLastAt",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "noteMinimapDeliveryGap",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "settleExperienceTrace",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "flushWebExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "parseServerTiming",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapTelemetryLastPosition",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "webLatencyTrace",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "reportHuntDiary",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "markExperienceAuthoritative",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "beginLatencyInteraction",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapMotionRumSnapshot",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "webExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "markExperienceRequest",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "markExperienceResponse",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "beginExperienceTrace",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "reportPushApplyFailure",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
     }
   ]
 }
