@@ -9,8 +9,8 @@
     "floorLabel": "5樓",
     "order": 5
   },
-  "totalMonsters": 153,
-  "normalMonsterCount": 152,
+  "totalMonsters": 261,
+  "normalMonsterCount": 260,
   "levelRange": {
     "min": 50,
     "max": 72
@@ -21,6 +21,18 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21550,
+      "name": "星槌鴨戰士",
+      "level": 68,
+      "count": 42
+    },
+    {
+      "id": 21551,
+      "name": "幽靈死神",
+      "level": 68,
+      "count": 41
+    },
     {
       "id": 1110,
       "name": "土人",
@@ -38,18 +50,6 @@
       "name": "九尾狐",
       "level": 72,
       "count": 30
-    },
-    {
-      "id": 1016,
-      "name": "邪骸弓箭手",
-      "level": 50,
-      "count": 15
-    },
-    {
-      "id": 1277,
-      "name": "將軍魔碑",
-      "level": 55,
-      "count": 15
     }
   ],
   "resourceMonsters": [
@@ -575,6 +575,32 @@
       ]
     },
     {
+      "id": 21155,
+      "aegisName": "TW_GHOST_REAPER_21155",
+      "name": "幽靈死神",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 50,
+      "hp": 1458,
+      "baseExp": 436,
+      "jobExp": 327,
+      "attackMin": 101,
+      "attackMax": 23,
+      "defense": 47,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1277,
       "aegisName": "GREATEST_GENERAL",
       "name": "將軍魔碑",
@@ -1065,6 +1091,58 @@
           "description": "可將鎧甲的屬性轉變為風屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21550,
+      "aegisName": "TW_2100047_21550",
+      "name": "星槌鴨戰士",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 68,
+      "hp": 2561,
+      "baseExp": 651,
+      "jobExp": 595,
+      "attackMin": 161,
+      "attackMax": 30,
+      "defense": 85,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21551,
+      "aegisName": "TW_GHOST_REAPER_21551",
+      "name": "幽靈死神",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 68,
+      "hp": 2561,
+      "baseExp": 651,
+      "jobExp": 595,
+      "attackMin": 161,
+      "attackMax": 30,
+      "defense": 85,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1180,

@@ -3,8 +3,8 @@
   "name": "莫斯科森林深處",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 111,
-  "normalMonsterCount": 111,
+  "totalMonsters": 221,
+  "normalMonsterCount": 221,
   "levelRange": {
     "min": 81,
     "max": 87
@@ -26,6 +26,18 @@
       "name": "樹林哥布靈",
       "level": 81,
       "count": 35
+    },
+    {
+      "id": 21558,
+      "name": "南瓜",
+      "level": 81,
+      "count": 35
+    },
+    {
+      "id": 21577,
+      "name": "殺手娃娃",
+      "level": 82,
+      "count": 31
     },
     {
       "id": 1882,
@@ -159,6 +171,32 @@
           "description": "對水屬性、地屬性敵人的物理攻擊力+5%。遭受水屬性、地屬性敵人的物理傷害+5%。\n精煉+9以上時, 對水屬性、地屬性敵人的物理攻擊力再+5%。\n系列 : 卡片\n裝備 : 鎧甲\n重量 : 1"
         }
       ]
+    },
+    {
+      "id": 21558,
+      "aegisName": "TW_2100034_21558",
+      "name": "南瓜",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 4720,
+      "baseExp": 1001,
+      "jobExp": 889,
+      "attackMin": 346,
+      "attackMax": 15,
+      "defense": 144,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1881,
@@ -407,6 +445,58 @@
       ]
     },
     {
+      "id": 21559,
+      "aegisName": "TW_2100339_21559",
+      "name": "艾力克",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 82,
+      "hp": 4809,
+      "baseExp": 1018,
+      "jobExp": 905,
+      "attackMin": 356,
+      "attackMax": 30,
+      "defense": 123,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21577,
+      "aegisName": "TW_2100013_21577",
+      "name": "殺手娃娃",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 82,
+      "hp": 4809,
+      "baseExp": 1018,
+      "jobExp": 905,
+      "attackMin": 356,
+      "attackMax": 30,
+      "defense": 123,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1883,
       "aegisName": "UZHAS",
       "name": "樹林女巫",
@@ -530,6 +620,32 @@
       ]
     },
     {
+      "id": 21579,
+      "aegisName": "TW_2100015_21579",
+      "name": "怪手",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 85,
+      "hp": 5545,
+      "baseExp": 1018,
+      "jobExp": 953,
+      "attackMin": 257,
+      "attackMax": 35,
+      "defense": 49,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1882,
       "aegisName": "VAVAYAGA",
       "name": "芭芭亞卡",
@@ -651,6 +767,32 @@
           "description": "裝備的鞋精煉每+1時FLEE+2。\n系列 : 卡片\n裝備 : 鞋子\n重量 : 1"
         }
       ]
+    },
+    {
+      "id": 21578,
+      "aegisName": "TW_2100015_21578",
+      "name": "怪手",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 87,
+      "hp": 6134,
+      "baseExp": 1052,
+      "jobExp": 987,
+      "attackMin": 270,
+      "attackMax": 71,
+      "defense": 63,
+      "magicDefense": 60,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

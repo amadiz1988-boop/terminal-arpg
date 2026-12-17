@@ -1,6 +1,6 @@
 // G8L-211 R3/R5 天翼怪受擊音效。原作（TalesWeaver）怪物被命中時只播通用命中音 game_hit_1..11（Config/audio/sfx.json:112-122；
 // world_damage.gd:54-59、216-234；game_audio.gd:45-50）；d2a 裡的怪物音效記錄客戶端不播（d2a_parser.gd:74-76、117-123），所以不拿別的聲音冒充。
-// 播放照 RO 原廠的路：音效掛在怪物 ACT 受擊動作的事件上（素材工具 E:/codex-task-data/g211-tw-monster/tools/act_hit_sound.py），
+// 播放照 RO 原廠的路：音效掛在怪物 ACT 受擊動作的事件上（素材工具 ghost-island-rathena tools/tw-monsters/twconv.py finish_act），
 // Legacy EntityRender.js:810-811 → EntitySound → SoundManager 播；同音 100 ms、同時 10 個的上限是 SoundManager.js:22-23 的。
 // 本檔只負責「進場就備好」，不播任何聲音：
 //  - 第一隻天翼怪進場（EntityManager.add）就把 11 個命中音交給 Client.loadFile，讀進 MemoryManager；第一次被打時

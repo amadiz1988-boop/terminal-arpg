@@ -3,10 +3,10 @@
   "name": "莫斯科森林最深處",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 153,
-  "normalMonsterCount": 153,
+  "totalMonsters": 277,
+  "normalMonsterCount": 277,
   "levelRange": {
-    "min": 84,
+    "min": 85,
     "max": 87
   },
   "fullLevelRange": {
@@ -22,16 +22,16 @@
       "count": 68
     },
     {
+      "id": 21587,
+      "name": "芙莉塔",
+      "level": 87,
+      "count": 68
+    },
+    {
       "id": 1883,
       "name": "樹林女巫",
       "level": 85,
       "count": 39
-    },
-    {
-      "id": 1884,
-      "name": "森林妖精",
-      "level": 84,
-      "count": 17
     }
   ],
   "resourceMonsters": [
@@ -549,6 +549,32 @@
       ]
     },
     {
+      "id": 21589,
+      "aegisName": "TW_2100997_21589",
+      "name": "幼蟲惡靈",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 84,
+      "hp": 4990,
+      "baseExp": 1052,
+      "jobExp": 937,
+      "attackMin": 375,
+      "attackMax": 60,
+      "defense": 98,
+      "magicDefense": 58,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1883,
       "aegisName": "UZHAS",
       "name": "樹林女巫",
@@ -670,6 +696,58 @@
           "description": "對惡魔型怪的魔法攻擊力+10%；頭具精煉+9時, 對惡魔型怪的魔法攻擊力再+5%。\n系列 : 卡片\n裝備 : 頭具\n重量 : 1"
         }
       ]
+    },
+    {
+      "id": 21588,
+      "aegisName": "TW_2100999_21588",
+      "name": "TW巫婆",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 85,
+      "hp": 5545,
+      "baseExp": 1018,
+      "jobExp": 953,
+      "attackMin": 257,
+      "attackMax": 35,
+      "defense": 49,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21590,
+      "aegisName": "TW_2100998_21590",
+      "name": "芙莉塔",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 85,
+      "hp": 5545,
+      "baseExp": 1018,
+      "jobExp": 953,
+      "attackMin": 257,
+      "attackMax": 35,
+      "defense": 49,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1882,
@@ -916,6 +994,32 @@
           "description": "裝備的鞋精煉每+1時FLEE+2。\n系列 : 卡片\n裝備 : 鞋子\n重量 : 1"
         }
       ]
+    },
+    {
+      "id": 21587,
+      "aegisName": "TW_2100998_21587",
+      "name": "芙莉塔",
+      "count": 68,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 87,
+      "hp": 6134,
+      "baseExp": 1052,
+      "jobExp": 987,
+      "attackMin": 270,
+      "attackMax": 71,
+      "defense": 63,
+      "magicDefense": 60,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

@@ -3,11 +3,11 @@
   "name": "啟 海伊洛別墅",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 317,
-  "normalMonsterCount": 317,
+  "totalMonsters": 602,
+  "normalMonsterCount": 602,
   "levelRange": {
-    "min": 75,
-    "max": 83
+    "min": 81,
+    "max": 81
   },
   "fullLevelRange": {
     "min": 75,
@@ -22,16 +22,10 @@
       "count": 185
     },
     {
-      "id": 1369,
-      "name": "七彩大嘴鳥",
-      "level": 75,
-      "count": 50
-    },
-    {
-      "id": 1376,
-      "name": "鳥人哈比",
-      "level": 83,
-      "count": 50
+      "id": 21244,
+      "name": "咕嚕咕布布",
+      "level": 81,
+      "count": 185
     }
   ],
   "resourceMonsters": [
@@ -525,6 +519,32 @@
       ]
     },
     {
+      "id": 21256,
+      "aegisName": "TW_COOL_FLYING_PI_21256",
+      "name": "酷力飛天豬",
+      "count": 50,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3084,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 56,
+      "defense": 95,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "動物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1386,
       "aegisName": "SLEEPER",
       "name": "沙妖",
@@ -771,6 +791,32 @@
       ]
     },
     {
+      "id": 21244,
+      "aegisName": "TW_GURUGU_BUBU_21244",
+      "name": "咕嚕咕布布",
+      "count": 185,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 4505,
+      "baseExp": 1001,
+      "jobExp": 889,
+      "attackMin": 332,
+      "attackMax": 48,
+      "defense": 101,
+      "magicDefense": 29,
+      "size": "中型",
+      "race": "無形",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1376,
       "aegisName": "HARPY",
       "name": "鳥人哈比",
@@ -880,6 +926,58 @@
           "description": "對無屬性攻擊的抗性+15%。\n心靈爆破的傷害,+5%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21257,
+      "aegisName": "TW_2100043_21257",
+      "name": "惡魔騎士",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 83,
+      "hp": 4454,
+      "baseExp": 986,
+      "jobExp": 921,
+      "attackMin": 305,
+      "attackMax": 41,
+      "defense": 69,
+      "magicDefense": 44,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21258,
+      "aegisName": "TW_2100003_21258",
+      "name": "芙莉塔",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 83,
+      "hp": 4454,
+      "baseExp": 986,
+      "jobExp": 921,
+      "attackMin": 305,
+      "attackMax": 41,
+      "defense": 69,
+      "magicDefense": 44,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

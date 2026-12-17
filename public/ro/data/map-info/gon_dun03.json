@@ -3,10 +3,10 @@
   "name": "崑崙武陵道院",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 148,
-  "normalMonsterCount": 148,
+  "totalMonsters": 281,
+  "normalMonsterCount": 281,
   "levelRange": {
-    "min": 90,
+    "min": 96,
     "max": 97
   },
   "fullLevelRange": {
@@ -22,16 +22,22 @@
       "count": 67
     },
     {
+      "id": 21616,
+      "name": "殭屍鴨嘴獸",
+      "level": 97,
+      "count": 67
+    },
+    {
       "id": 1412,
       "name": "惡雲仙人",
       "level": 96,
       "count": 40
     },
     {
-      "id": 1413,
-      "name": "人蔘精",
-      "level": 90,
-      "count": 26
+      "id": 21598,
+      "name": "刺客娃娃",
+      "level": 96,
+      "count": 40
     }
   ],
   "resourceMonsters": [
@@ -291,6 +297,58 @@
       ]
     },
     {
+      "id": 21617,
+      "aegisName": "TW_2100503_21617",
+      "name": "特種花蕾",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 4381,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 325,
+      "attackMax": 71,
+      "defense": 56,
+      "magicDefense": 62,
+      "size": "小型",
+      "race": "植物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21618,
+      "aegisName": "TW_2100125_21618",
+      "name": "刺客娃娃",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 4381,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 325,
+      "attackMax": 71,
+      "defense": 56,
+      "magicDefense": 62,
+      "size": "小型",
+      "race": "植物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1412,
       "aegisName": "EVIL_CLOUD_HERMIT",
       "name": "惡雲仙人",
@@ -412,6 +470,32 @@
           "description": "每次擊殺植物型怪時,有機率得到'憂鬱的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21598,
+      "aegisName": "TW_2100125_21598",
+      "name": "刺客娃娃",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 96,
+      "hp": 9727,
+      "baseExp": 1311,
+      "jobExp": 1240,
+      "attackMin": 456,
+      "attackMax": 30,
+      "defense": 66,
+      "magicDefense": 46,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1416,
@@ -658,6 +742,32 @@
           "description": "INT+1,MAXSP+50\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21616,
+      "aegisName": "TW_2100099_21616",
+      "name": "殭屍鴨嘴獸",
+      "count": 67,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 97,
+      "hp": 9832,
+      "baseExp": 1330,
+      "jobExp": 1259,
+      "attackMin": 382,
+      "attackMax": 128,
+      "defense": 46,
+      "magicDefense": 45,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

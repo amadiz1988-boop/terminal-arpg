@@ -3,11 +3,11 @@
   "name": "無名島",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 101,
-  "normalMonsterCount": 101,
+  "totalMonsters": 179,
+  "normalMonsterCount": 179,
   "levelRange": {
     "min": 61,
-    "max": 130
+    "max": 61
   },
   "fullLevelRange": {
     "min": 61,
@@ -22,28 +22,10 @@
       "count": 40
     },
     {
-      "id": 1866,
-      "name": "地獄貴賓狗",
-      "level": 115,
-      "count": 17
-    },
-    {
-      "id": 1867,
-      "name": "惡耗女妖",
-      "level": 130,
-      "count": 16
-    },
-    {
-      "id": 1865,
-      "name": "襤褸腐屍",
-      "level": 123,
-      "count": 12
-    },
-    {
-      "id": 1864,
-      "name": "屠殺腐屍",
-      "level": 124,
-      "count": 12
+      "id": 21184,
+      "name": "幽靈死神",
+      "level": 61,
+      "count": 20
     }
   ],
   "resourceMonsters": [],
@@ -296,6 +278,58 @@
       ]
     },
     {
+      "id": 21183,
+      "aegisName": "TW_SCYTHE_DARK_21183",
+      "name": "鐮刀手達克",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2429,
+      "baseExp": 620,
+      "jobExp": 480,
+      "attackMin": 157,
+      "attackMax": 29,
+      "defense": 78,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21184,
+      "aegisName": "TW_GHOST_REAPER_21184",
+      "name": "幽靈死神",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2429,
+      "baseExp": 620,
+      "jobExp": 480,
+      "attackMin": 157,
+      "attackMax": 29,
+      "defense": 78,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1866,
       "aegisName": "HELL_POODLE",
       "name": "地獄貴賓狗",
@@ -407,6 +441,32 @@
       ]
     },
     {
+      "id": 21626,
+      "aegisName": "TW_GHOST_REAPER_21626",
+      "name": "幽靈死神",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 18319,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 614,
+      "attackMax": 145,
+      "defense": 86,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1869,
       "aegisName": "FLAME_SKULL",
       "name": "火焰骷髏頭",
@@ -492,6 +552,32 @@
           "description": "對暈眩、詛咒、暗黑、石化的抗性+30%；\n受到近距離物理攻擊時,有機率對敵人觸發暈眩、詛咒、暗黑、石化中一項。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21625,
+      "aegisName": "TW_2100047_21625",
+      "name": "星槌鴨戰士",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 121,
+      "hp": 20150,
+      "baseExp": 2743,
+      "jobExp": 3076,
+      "attackMin": 815,
+      "attackMax": 135,
+      "defense": 93,
+      "magicDefense": 40,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1865,
@@ -617,6 +703,32 @@
       ]
     },
     {
+      "id": 21623,
+      "aegisName": "TW_GHOST_REAPER_21623",
+      "name": "幽靈死神",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 123,
+      "hp": 34833,
+      "baseExp": 3404,
+      "jobExp": 2818,
+      "attackMin": 953,
+      "attackMax": 130,
+      "defense": 85,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1864,
       "aegisName": "ZOMBIE_SLAUGHTER",
       "name": "屠殺腐屍",
@@ -740,6 +852,32 @@
       ]
     },
     {
+      "id": 21624,
+      "aegisName": "TW_2100579_21624",
+      "name": "妖火",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 124,
+      "hp": 34981,
+      "baseExp": 3430,
+      "jobExp": 2841,
+      "attackMin": 977,
+      "attackMax": 117,
+      "defense": 100,
+      "magicDefense": 45,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1867,
       "aegisName": "BANSHEE",
       "name": "惡耗女妖",
@@ -849,6 +987,32 @@
           "description": "魔法師系列時SP+100, HP -100；\n技能聖靈召喚, 心靈爆破, 念力連擊的傷害+20%。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21627,
+      "aegisName": "TW_GHOST_REAPER_21627",
+      "name": "幽靈死神",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 130,
+      "hp": 40950,
+      "baseExp": 3739,
+      "jobExp": 3598,
+      "attackMin": 1014,
+      "attackMax": 703,
+      "defense": 73,
+      "magicDefense": 96,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

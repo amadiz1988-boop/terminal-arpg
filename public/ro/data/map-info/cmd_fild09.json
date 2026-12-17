@@ -3,8 +3,8 @@
   "name": "要塞都市 山特樂曼南區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 215,
-  "normalMonsterCount": 215,
+  "totalMonsters": 428,
+  "normalMonsterCount": 428,
   "levelRange": {
     "min": 55,
     "max": 55
@@ -18,6 +18,12 @@
     {
       "id": 1058,
       "name": "重金屬蝗蟲",
+      "level": 55,
+      "count": 155
+    },
+    {
+      "id": 21209,
+      "name": "普伊德",
       "level": 55,
       "count": 155
     }
@@ -371,6 +377,32 @@
       ]
     },
     {
+      "id": 21191,
+      "aegisName": "TW_2100688_21191",
+      "name": "酷酷蟻",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 32,
+      "hp": 508,
+      "baseExp": 259,
+      "jobExp": 198,
+      "attackMin": 37,
+      "attackMax": 20,
+      "defense": 57,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1095,
       "aegisName": "ANDRE",
       "name": "白蟻",
@@ -492,6 +524,32 @@
           "description": "ATK+20\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21192,
+      "aegisName": "TW_2100585_21192",
+      "name": "朱古八腳蟲",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 33,
+      "hp": 537,
+      "baseExp": 265,
+      "jobExp": 204,
+      "attackMin": 40,
+      "attackMax": 21,
+      "defense": 55,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1058,
@@ -738,6 +796,32 @@
           "description": "攻擊敵人時,有5%的機率使敵人陷入沉默狀態。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21209,
+      "aegisName": "TW_2100689_21209",
+      "name": "普伊德",
+      "count": 155,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1487,
+      "baseExp": 466,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 41,
+      "defense": 72,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

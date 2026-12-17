@@ -3,8 +3,8 @@
   "name": "克雷斯特漢姆古城 修道院",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 177,
-  "normalMonsterCount": 177,
+  "totalMonsters": 352,
+  "normalMonsterCount": 352,
   "levelRange": {
     "min": 77,
     "max": 80
@@ -22,10 +22,22 @@
       "count": 85
     },
     {
+      "id": 21382,
+      "name": "幽靈死神",
+      "level": 80,
+      "count": 85
+    },
+    {
       "id": 1192,
       "name": "惡靈",
       "level": 77,
       "count": 78
+    },
+    {
+      "id": 21381,
+      "name": "幽靈死神",
+      "level": 77,
+      "count": 70
     }
   ],
   "resourceMonsters": [],
@@ -252,6 +264,58 @@
           "description": "每次擊殺不死型怪時,有機率得到'啼笑的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21380,
+      "aegisName": "TW_SCYTHE_DARK_21380",
+      "name": "鐮刀手達克",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 77,
+      "hp": 4415,
+      "baseExp": 906,
+      "jobExp": 723,
+      "attackMin": 286,
+      "attackMax": 61,
+      "defense": 80,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21381,
+      "aegisName": "TW_GHOST_REAPER_21381",
+      "name": "幽靈死神",
+      "count": 70,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 77,
+      "hp": 4415,
+      "baseExp": 906,
+      "jobExp": 723,
+      "attackMin": 286,
+      "attackMax": 61,
+      "defense": 80,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1117,
@@ -486,6 +550,32 @@
           "description": "可將鎧甲的屬性轉變為不死屬性。\nINT+1。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21382,
+      "aegisName": "TW_GHOST_REAPER_21382",
+      "name": "幽靈死神",
+      "count": 85,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 4720,
+      "baseExp": 955,
+      "jobExp": 766,
+      "attackMin": 309,
+      "attackMax": 68,
+      "defense": 88,
+      "magicDefense": 45,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

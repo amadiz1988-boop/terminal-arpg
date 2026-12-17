@@ -3,11 +3,11 @@
   "name": "妙勒妙勒尼山脈南區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 289,
-  "normalMonsterCount": 289,
+  "totalMonsters": 565,
+  "normalMonsterCount": 565,
   "levelRange": {
     "min": 47,
-    "max": 59
+    "max": 47
   },
   "fullLevelRange": {
     "min": 47,
@@ -22,16 +22,10 @@
       "count": 194
     },
     {
-      "id": 1494,
-      "name": "巨象甲蟲",
-      "level": 55,
-      "count": 41
-    },
-    {
-      "id": 1118,
-      "name": "噬人花",
-      "level": 59,
-      "count": 41
+      "id": 21091,
+      "name": "鐳射葉子精",
+      "level": 47,
+      "count": 194
     }
   ],
   "resourceMonsters": [
@@ -543,6 +537,32 @@
       ]
     },
     {
+      "id": 21091,
+      "aegisName": "TW_LASER_LEAF_SPR_21091",
+      "name": "鐳射葉子精",
+      "count": 194,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1300,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 97,
+      "attackMax": 33,
+      "defense": 58,
+      "magicDefense": 8,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1494,
       "aegisName": "KIND_OF_BEETLE",
       "name": "巨象甲蟲",
@@ -640,6 +660,32 @@
           "description": "每當用近距離物理攻擊打死魚貝系怪物時,SP可恢復到5\n卸除裝備時,SP會-5\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21089,
+      "aegisName": "TW_CROWNED_LEAF_W_21089",
+      "name": "冠葉蚯",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1487,
+      "baseExp": 489,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 52,
+      "defense": 79,
+      "magicDefense": 8,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1118,
@@ -763,6 +809,32 @@
           "description": "對魚貝系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21090,
+      "aegisName": "TW_2100236_21090",
+      "name": "飛蛾怪",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 174,
+      "attackMax": 31,
+      "defense": 99,
+      "magicDefense": 29,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

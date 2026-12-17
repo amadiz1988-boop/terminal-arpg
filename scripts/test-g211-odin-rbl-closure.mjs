@@ -286,9 +286,13 @@ void test('TW NPC looks: readTwNpcs refuses an id outside 19000-19998 or a non t
 void test('TW monsters: every mob row is a monster id Legacy draws from data/sprite/몬스터/<row>, held from tw-dec2026, named in Chinese', async () => {
   const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
   const rows = readTwMobs(repo), npcs = readTwNpcs(repo);
-  assert.deepEqual(Object.keys(rows).map(Number), [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935,
+  const ids = Object.keys(rows).map(Number);
+  // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34; R6 batch 3 (field) + batch 4 (cave): +676 → 731 (count from the Native mob_db_tw.yml)
+  for (const id of [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935,
     20695, 20736, 20738, 20739, 20740, 20741, 20742, 20751, 20752, 20754, 20755, 20757, 20758, 20759, 20760, 20785, 20786, 20791, 20792, 20793, 20794, 20795,
-    20829, 20832, 20878, 20879, 20881, 20882, 20883, 20884, 20885, 20886, 20887, 20888]); // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34
+    20829, 20832, 20878, 20879, 20881, 20882, 20883, 20884, 20885, 20886, 20887, 20888]) assert.ok(ids.includes(id), `${id} still a TW monster`);
+  assert.equal(ids.length, 731);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
   const vendored = new Set(Object.keys(tables.MonsterTable).map(Number));
   const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
   for (const [id, name] of Object.entries(rows)) {

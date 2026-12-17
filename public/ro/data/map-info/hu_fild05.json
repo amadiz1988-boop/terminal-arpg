@@ -3,11 +3,11 @@
   "name": "毀葛深淵湖水",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 187,
-  "normalMonsterCount": 187,
+  "totalMonsters": 372,
+  "normalMonsterCount": 372,
   "levelRange": {
     "min": 84,
-    "max": 119
+    "max": 84
   },
   "fullLevelRange": {
     "min": 84,
@@ -22,16 +22,10 @@
       "count": 130
     },
     {
-      "id": 1715,
-      "name": "諾博斯",
-      "level": 90,
-      "count": 35
-    },
-    {
-      "id": 1721,
-      "name": "龍蛋",
-      "level": 119,
-      "count": 20
+      "id": 21271,
+      "name": "酷力飛天豬",
+      "level": 84,
+      "count": 130
     }
   ],
   "resourceMonsters": [],
@@ -111,6 +105,32 @@
           "description": "HP+500, HP恢復力+10%。\n當和妖仙女, 鳥人哈比, 米雅畢, 血蝴蝶卡片一起裝備時,崩裂術, 雷爆術的傷害+10%, Int+3。\n賢者裝備時,魔法反射機率增加20%, 當每次殺掉怪物時以較低的機率掉落紅色魔力礦石, 黃色魔力礦石.變動詠唱時間-20%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21271,
+      "aegisName": "TW_COOL_FLYING_PI_21271",
+      "name": "酷力飛天豬",
+      "count": 130,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 84,
+      "hp": 4084,
+      "baseExp": 1002,
+      "jobExp": 937,
+      "attackMin": 282,
+      "attackMax": 48,
+      "defense": 88,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "龍族",
+      "element": "無 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1715,
@@ -263,6 +283,32 @@
       ]
     },
     {
+      "id": 21272,
+      "aegisName": "TW_FLYING_PIG_21272",
+      "name": "飛天豬",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 5257,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 325,
+      "attackMax": 57,
+      "defense": 95,
+      "magicDefense": 48,
+      "size": "小型",
+      "race": "龍族",
+      "element": "無 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1721,
       "aegisName": "DRAGON_EGG",
       "name": "龍蛋",
@@ -384,6 +430,32 @@
           "description": "當抓到龍族怪物時,有機率掉落藥草蜂蜜茶\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21281,
+      "aegisName": "TW_2100054_21281",
+      "name": "陸行雞",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 119,
+      "hp": 27826,
+      "baseExp": 2629,
+      "jobExp": 2521,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 172,
+      "magicDefense": 85,
+      "size": "中型",
+      "race": "龍族",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

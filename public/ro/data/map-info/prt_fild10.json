@@ -3,8 +3,8 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 243,
-  "normalMonsterCount": 243,
+  "totalMonsters": 466,
+  "normalMonsterCount": 466,
   "levelRange": {
     "min": 34,
     "max": 34
@@ -18,6 +18,12 @@
     {
       "id": 1033,
       "name": "長老樹精",
+      "level": 34,
+      "count": 157
+    },
+    {
+      "id": 20957,
+      "name": "南瓜",
       "level": 34,
       "count": 157
     }
@@ -408,6 +414,32 @@
       ]
     },
     {
+      "id": 20786,
+      "aegisName": "TW_LEAF_POISON_JE_20786",
+      "name": "綠葉毒果凍雞",
+      "count": 22,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 30,
+      "hp": 489,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 31,
+      "attackMax": 20,
+      "defense": 36,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1128,
       "aegisName": "HORN",
       "name": "鍬形蟲",
@@ -529,6 +561,32 @@
           "description": "遠距離物理攻擊傷害減低35%。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20956,
+      "aegisName": "TW_2100061_20956",
+      "name": "毒蠍子",
+      "count": 22,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 32,
+      "hp": 564,
+      "baseExp": 259,
+      "jobExp": 198,
+      "attackMin": 40,
+      "attackMax": 11,
+      "defense": 52,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1033,
@@ -777,6 +835,32 @@
       ]
     },
     {
+      "id": 20957,
+      "aegisName": "TW_2100034_20957",
+      "name": "南瓜",
+      "count": 157,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 535,
+      "baseExp": 259,
+      "jobExp": 210,
+      "attackMin": 43,
+      "attackMax": 14,
+      "defense": 45,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1104,
       "aegisName": "COCO",
       "name": "松鼠",
@@ -898,6 +982,58 @@
           "description": "對沉睡的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20919,
+      "aegisName": "TW_2100024_20919",
+      "name": "武鬥虎",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 37,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20958,
+      "aegisName": "TW_HORNET_20958",
+      "name": "馬蜂",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 37,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

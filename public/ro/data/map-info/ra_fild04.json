@@ -3,10 +3,10 @@
   "name": "拉赫 阿巫敦拉草原",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 239,
-  "normalMonsterCount": 239,
+  "totalMonsters": 475,
+  "normalMonsterCount": 475,
   "levelRange": {
-    "min": 95,
+    "min": 101,
     "max": 101
   },
   "fullLevelRange": {
@@ -22,10 +22,10 @@
       "count": 155
     },
     {
-      "id": 1782,
-      "name": "土狼",
-      "level": 95,
-      "count": 35
+      "id": 21329,
+      "name": "飛天豬",
+      "level": 101,
+      "count": 155
     }
   ],
   "resourceMonsters": [],
@@ -192,6 +192,58 @@
           "description": "FLEE+5, 完全回避+3,\n對水屬性怪物造成物理傷害加10%,對魚貝怪物 CRI+15\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21285,
+      "aegisName": "TW_COOL_FLYING_PI_21285",
+      "name": "酷力飛天豬",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 406,
+      "attackMax": 35,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21286,
+      "aegisName": "TW_BEE_21286",
+      "name": "蜜蜂",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 366,
+      "attackMax": 18,
+      "defense": 7,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1680,
@@ -392,6 +444,32 @@
       ]
     },
     {
+      "id": 21329,
+      "aegisName": "TW_FLYING_PIG_21329",
+      "name": "飛天豬",
+      "count": 155,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 11179,
+      "baseExp": 1545,
+      "jobExp": 1467,
+      "attackMin": 471,
+      "attackMax": 67,
+      "defense": 90,
+      "magicDefense": 37,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1106,
       "aegisName": "DESERT_WOLF",
       "name": "沙漠之狼",
@@ -513,6 +591,58 @@
           "description": "對小型的傷害+15%。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21330,
+      "aegisName": "TW_2100024_21330",
+      "name": "武鬥虎",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 103,
+      "hp": 10244,
+      "baseExp": 1585,
+      "jobExp": 1507,
+      "attackMin": 511,
+      "attackMax": 59,
+      "defense": 114,
+      "magicDefense": 47,
+      "size": "中型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21331,
+      "aegisName": "TW_COOL_FLYING_PI_21331",
+      "name": "酷力飛天豬",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 103,
+      "hp": 10244,
+      "baseExp": 1585,
+      "jobExp": 1507,
+      "attackMin": 511,
+      "attackMax": 59,
+      "defense": 114,
+      "magicDefense": 47,
+      "size": "中型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

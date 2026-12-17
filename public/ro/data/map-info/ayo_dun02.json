@@ -3,10 +3,10 @@
   "name": "哎喲泰雅 古神殿內部",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 164,
-  "normalMonsterCount": 164,
+  "totalMonsters": 326,
+  "normalMonsterCount": 326,
   "levelRange": {
-    "min": 46,
+    "min": 73,
     "max": 73
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 116
     },
     {
-      "id": 1179,
-      "name": "白幽靈",
-      "level": 46,
-      "count": 23
-    },
-    {
-      "id": 1587,
-      "name": "克萊本",
-      "level": 70,
-      "count": 23
+      "id": 21552,
+      "name": "幽靈死神",
+      "level": 73,
+      "count": 96
     }
   ],
   "resourceMonsters": [],
@@ -135,6 +129,58 @@
           "description": "受念屬性怪物攻擊時,會+50%的傷害。\n迴避+20\n系列: 卡片\n裝置: 披挂用\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21544,
+      "aegisName": "TW_2100005_21544",
+      "name": "混亂惡魔",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 46,
+      "hp": 796,
+      "baseExp": 325,
+      "jobExp": 328,
+      "attackMin": 77,
+      "attackMax": 55,
+      "defense": 20,
+      "magicDefense": 40,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21553,
+      "aegisName": "TW_GHOST_REAPER_21553",
+      "name": "幽靈死神",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 46,
+      "hp": 796,
+      "baseExp": 325,
+      "jobExp": 328,
+      "attackMin": 77,
+      "attackMax": 55,
+      "defense": 20,
+      "magicDefense": 40,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1587,
@@ -258,6 +304,32 @@
           "description": "受到物理傷害時,有機率讓敵人陷入黑暗。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21554,
+      "aegisName": "TW_2100125_21554",
+      "name": "刺客娃娃",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2159,
+      "baseExp": 610,
+      "jobExp": 654,
+      "attackMin": 211,
+      "attackMax": 45,
+      "defense": 108,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "無形",
+      "element": "念 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1584,
@@ -480,6 +552,58 @@
           "description": "盾擊和迴旋盾擊,傷害+10%,DEF+2。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21552,
+      "aegisName": "TW_GHOST_REAPER_21552",
+      "name": "幽靈死神",
+      "count": 96,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 73,
+      "hp": 3717,
+      "baseExp": 766,
+      "jobExp": 706,
+      "attackMin": 232,
+      "attackMax": 37,
+      "defense": 63,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21556,
+      "aegisName": "TW_2100012_21556",
+      "name": "惡魔痞子",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 73,
+      "hp": 3717,
+      "baseExp": 766,
+      "jobExp": 706,
+      "attackMin": 232,
+      "attackMax": 37,
+      "defense": 63,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

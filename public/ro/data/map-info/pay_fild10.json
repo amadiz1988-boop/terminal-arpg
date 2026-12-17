@@ -3,8 +3,8 @@
   "name": "斐揚森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 277,
-  "normalMonsterCount": 277,
+  "totalMonsters": 534,
+  "normalMonsterCount": 534,
   "levelRange": {
     "min": 55,
     "max": 59
@@ -22,8 +22,20 @@
       "count": 129
     },
     {
+      "id": 21098,
+      "name": "瓶蓋果凍雞",
+      "level": 55,
+      "count": 129
+    },
+    {
       "id": 1494,
       "name": "巨象甲蟲",
+      "level": 55,
+      "count": 64
+    },
+    {
+      "id": 21099,
+      "name": "粉色力塞拉",
       "level": 55,
       "count": 64
     },
@@ -642,6 +654,58 @@
       ]
     },
     {
+      "id": 21098,
+      "aegisName": "TW_2101490_21098",
+      "name": "瓶蓋果凍雞",
+      "count": 129,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1405,
+      "baseExp": 466,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 26,
+      "defense": 114,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "無形",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21099,
+      "aegisName": "TW_2101496_21099",
+      "name": "粉色力塞拉",
+      "count": 64,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1487,
+      "baseExp": 489,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 52,
+      "defense": 79,
+      "magicDefense": 8,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1166,
       "aegisName": "SAVAGE",
       "name": "野豬",
@@ -763,6 +827,32 @@
           "description": "VIT+3。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21100,
+      "aegisName": "TW_2101492_21100",
+      "name": "和服貓",
+      "count": 64,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2158,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 181,
+      "attackMax": 23,
+      "defense": 126,
+      "magicDefense": 3,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

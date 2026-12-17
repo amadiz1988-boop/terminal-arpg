@@ -3,10 +3,10 @@
   "name": "普隆德拉迷宮森林 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 42,
-  "normalMonsterCount": 42,
+  "totalMonsters": 82,
+  "normalMonsterCount": 82,
   "levelRange": {
-    "min": 29,
+    "min": 30,
     "max": 30
   },
   "fullLevelRange": {
@@ -22,10 +22,16 @@
       "count": 32
     },
     {
-      "id": 1060,
-      "name": "大腳熊",
-      "level": 29,
-      "count": 6
+      "id": 21124,
+      "name": "綠葉毒果凍雞",
+      "level": 30,
+      "count": 17
+    },
+    {
+      "id": 21142,
+      "name": "毒果凍雞",
+      "level": 30,
+      "count": 17
     }
   ],
   "resourceMonsters": [],
@@ -153,6 +159,32 @@
           "description": "受到昆蟲型怪攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21140,
+      "aegisName": "TW_2100989_21140",
+      "name": "酷力飛天豬",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 506,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 33,
+      "attackMax": 12,
+      "defense": 55,
+      "magicDefense": 7,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1031,
@@ -399,6 +431,58 @@
           "description": "可使用[解毒]Lv.1技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21124,
+      "aegisName": "TW_2100988_21124",
+      "name": "綠葉毒果凍雞",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 900000,
+      "level": 30,
+      "hp": 489,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 31,
+      "attackMax": 20,
+      "defense": 36,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21142,
+      "aegisName": "TW_2100987_21142",
+      "name": "毒果凍雞",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 900000,
+      "level": 30,
+      "hp": 489,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 31,
+      "attackMax": 20,
+      "defense": 36,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1243,

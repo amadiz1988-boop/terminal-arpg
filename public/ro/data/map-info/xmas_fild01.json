@@ -3,11 +3,11 @@
   "name": "薑餅城原野",
   "category": "NORMAL_FIELD",
   "dungeon": null,
-  "totalMonsters": 76,
-  "normalMonsterCount": 76,
+  "totalMonsters": 151,
+  "normalMonsterCount": 151,
   "levelRange": {
     "min": 37,
-    "max": 72
+    "max": 37
   },
   "fullLevelRange": {
     "min": 37,
@@ -16,16 +16,16 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21198,
+      "name": "冰凍果凍雞",
+      "level": 37,
+      "count": 75
+    },
+    {
       "id": 1242,
       "name": "冰波利",
       "level": 37,
       "count": 65
-    },
-    {
-      "id": 1243,
-      "name": "雪熊",
-      "level": 72,
-      "count": 9
     }
   ],
   "resourceMonsters": [],
@@ -276,6 +276,32 @@
           "description": "每次擊殺怪物時,有機率會掉落傑勒比結晶或是巨大傑勒比結晶。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21198,
+      "aegisName": "TW_2100780_21198",
+      "name": "冰凍果凍雞",
+      "count": 75,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 37,
+      "hp": 844,
+      "baseExp": 279,
+      "jobExp": 230,
+      "attackMin": 42,
+      "attackMax": 14,
+      "defense": 32,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1243,

@@ -3,10 +3,10 @@
   "name": "汶巴拉卡拉拉森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 209,
-  "normalMonsterCount": 209,
+  "totalMonsters": 400,
+  "normalMonsterCount": 400,
   "levelRange": {
-    "min": 64,
+    "min": 76,
     "max": 76
   },
   "fullLevelRange": {
@@ -16,28 +16,16 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21463,
+      "name": "冠葉蚯",
+      "level": 76,
+      "count": 133
+    },
+    {
       "id": 1500,
       "name": "苗娃佩瑞絲",
       "level": 76,
       "count": 121
-    },
-    {
-      "id": 1495,
-      "name": "石砲火樹",
-      "level": 64,
-      "count": 30
-    },
-    {
-      "id": 1498,
-      "name": "伍坦彈弓手",
-      "level": 67,
-      "count": 20
-    },
-    {
-      "id": 1499,
-      "name": "伍坦戰士",
-      "level": 67,
-      "count": 20
     }
   ],
   "resourceMonsters": [
@@ -543,6 +531,32 @@
       ]
     },
     {
+      "id": 21453,
+      "aegisName": "TW_CROWNED_LEAF_W_21453",
+      "name": "冠葉蚯",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 64,
+      "hp": 1840,
+      "baseExp": 600,
+      "jobExp": 544,
+      "attackMin": 175,
+      "attackMax": 53,
+      "defense": 88,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1498,
       "aegisName": "WOOTAN_SHOOTER",
       "name": "伍坦彈弓手",
@@ -789,6 +803,32 @@
       ]
     },
     {
+      "id": 21456,
+      "aegisName": "TW_2100527_21456",
+      "name": "冰靈",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 67,
+      "hp": 2618,
+      "baseExp": 669,
+      "jobExp": 582,
+      "attackMin": 221,
+      "attackMax": 35,
+      "defense": 91,
+      "magicDefense": 21,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1500,
       "aegisName": "PARASITE",
       "name": "苗娃佩瑞絲",
@@ -1033,6 +1073,58 @@
           "description": "DEF+1。\n受到無屬性的攻擊減少5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21462,
+      "aegisName": "TW_RED_PEPPER_FLO_21462",
+      "name": "紅椒花",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 76,
+      "hp": 3155,
+      "baseExp": 809,
+      "jobExp": 749,
+      "attackMin": 253,
+      "attackMax": 45,
+      "defense": 63,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "植物",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21463,
+      "aegisName": "TW_CROWNED_LEAF_W_21463",
+      "name": "冠葉蚯",
+      "count": 133,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 76,
+      "hp": 3155,
+      "baseExp": 809,
+      "jobExp": 749,
+      "attackMin": 253,
+      "attackMax": 45,
+      "defense": 63,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "植物",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

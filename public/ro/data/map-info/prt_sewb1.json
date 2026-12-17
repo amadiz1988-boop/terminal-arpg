@@ -3,8 +3,8 @@
   "name": "普隆德拉地下水道 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 226,
-  "normalMonsterCount": 226,
+  "totalMonsters": 451,
+  "normalMonsterCount": 451,
   "levelRange": {
     "min": 20,
     "max": 24
@@ -22,16 +22,22 @@
       "count": 106
     },
     {
+      "id": 21116,
+      "name": "馬蜂",
+      "level": 20,
+      "count": 106
+    },
+    {
       "id": 1005,
       "name": "吸血蝙蝠",
       "level": 24,
       "count": 66
     },
     {
-      "id": 1051,
-      "name": "盜蟲",
-      "level": 21,
-      "count": 40
+      "id": 21118,
+      "name": "章頭鼠目",
+      "level": 24,
+      "count": 66
     }
   ],
   "resourceMonsters": [],
@@ -161,6 +167,32 @@
       ]
     },
     {
+      "id": 21116,
+      "aegisName": "TW_2100996_21116",
+      "name": "馬蜂",
+      "count": 106,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 20,
+      "hp": 290,
+      "baseExp": 181,
+      "jobExp": 135,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 64,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1051,
       "aegisName": "THIEF_BUG",
       "name": "盜蟲",
@@ -284,6 +316,32 @@
       ]
     },
     {
+      "id": 21119,
+      "aegisName": "TW_2100997_21119",
+      "name": "幼蟲惡靈",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 238,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 5,
+      "defense": 24,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1175,
       "aegisName": "TAROU",
       "name": "白鼠",
@@ -393,6 +451,32 @@
           "description": "STR+2。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21120,
+      "aegisName": "TW_2100994_21120",
+      "name": "紅貓",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 22,
+      "hp": 285,
+      "baseExp": 192,
+      "jobExp": 144,
+      "attackMin": 13,
+      "attackMax": 6,
+      "defense": 23,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1005,
@@ -639,6 +723,32 @@
           "description": "攻擊敵人時,有5%的機率使敵人陷入黑暗狀態。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21118,
+      "aegisName": "TW_2100993_21118",
+      "name": "章頭鼠目",
+      "count": 66,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 24,
+      "hp": 330,
+      "baseExp": 200,
+      "jobExp": 152,
+      "attackMin": 17,
+      "attackMax": 9,
+      "defense": 26,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

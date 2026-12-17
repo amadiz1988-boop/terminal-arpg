@@ -3,11 +3,11 @@
   "name": "毀葛原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 198,
-  "normalMonsterCount": 198,
+  "totalMonsters": 378,
+  "normalMonsterCount": 378,
   "levelRange": {
-    "min": 73,
-    "max": 119
+    "min": 84,
+    "max": 90
   },
   "fullLevelRange": {
     "min": 73,
@@ -22,22 +22,16 @@
       "count": 100
     },
     {
-      "id": 1368,
-      "name": "邪惡向日葵",
-      "level": 73,
-      "count": 30
+      "id": 21271,
+      "name": "酷力飛天豬",
+      "level": 84,
+      "count": 100
     },
     {
-      "id": 1715,
-      "name": "諾博斯",
+      "id": 21272,
+      "name": "飛天豬",
       "level": 90,
-      "count": 30
-    },
-    {
-      "id": 1721,
-      "name": "龍蛋",
-      "level": 119,
-      "count": 20
+      "count": 50
     }
   ],
   "resourceMonsters": [
@@ -414,6 +408,32 @@
       ]
     },
     {
+      "id": 21246,
+      "aegisName": "TW_MANEATER_FLOWE_21246",
+      "name": "食人花妖",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 73,
+      "hp": 3408,
+      "baseExp": 804,
+      "jobExp": 706,
+      "attackMin": 278,
+      "attackMax": 82,
+      "defense": 158,
+      "magicDefense": 42,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1718,
       "aegisName": "NOVUS_",
       "name": "黃諾博斯",
@@ -487,6 +507,32 @@
           "description": "HP+500, HP恢復力+10%。\n當和妖仙女, 鳥人哈比, 米雅畢, 血蝴蝶卡片一起裝備時,崩裂術, 雷爆術的傷害+10%, Int+3。\n賢者裝備時,魔法反射機率增加20%, 當每次殺掉怪物時以較低的機率掉落紅色魔力礦石, 黃色魔力礦石.變動詠唱時間-20%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21271,
+      "aegisName": "TW_COOL_FLYING_PI_21271",
+      "name": "酷力飛天豬",
+      "count": 100,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 84,
+      "hp": 4084,
+      "baseExp": 1002,
+      "jobExp": 937,
+      "attackMin": 282,
+      "attackMax": 48,
+      "defense": 88,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "龍族",
+      "element": "無 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1715,
@@ -637,6 +683,32 @@
           "description": "當受到物理攻擊時,以較高的機率給敵人和自己施法混亂\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21272,
+      "aegisName": "TW_FLYING_PIG_21272",
+      "name": "飛天豬",
+      "count": 50,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 5257,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 325,
+      "attackMax": 57,
+      "defense": 95,
+      "magicDefense": 48,
+      "size": "小型",
+      "race": "龍族",
+      "element": "無 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1721,

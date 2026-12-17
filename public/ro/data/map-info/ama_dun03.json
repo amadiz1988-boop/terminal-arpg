@@ -3,10 +3,10 @@
   "name": "天津町 地下神舍",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 190,
-  "normalMonsterCount": 190,
+  "totalMonsters": 378,
+  "normalMonsterCount": 378,
   "levelRange": {
-    "min": 88,
+    "min": 95,
     "max": 98
   },
   "fullLevelRange": {
@@ -16,8 +16,20 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21611,
+      "name": "幽靈死神",
+      "level": 98,
+      "count": 88
+    },
+    {
       "id": 1401,
       "name": "火忍西怒畢",
+      "level": 95,
+      "count": 65
+    },
+    {
+      "id": 21610,
+      "name": "星槌鴨戰士",
       "level": 95,
       "count": 65
     },
@@ -26,18 +38,6 @@
       "name": "天狗",
       "level": 98,
       "count": 65
-    },
-    {
-      "id": 1403,
-      "name": "武士火槍兵",
-      "level": 88,
-      "count": 29
-    },
-    {
-      "id": 1375,
-      "name": "紙妖",
-      "level": 97,
-      "count": 23
     }
   ],
   "resourceMonsters": [],
@@ -401,6 +401,58 @@
       ]
     },
     {
+      "id": 21582,
+      "aegisName": "TW_SCYTHE_DARK_21582",
+      "name": "鐮刀手達克",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 88,
+      "hp": 6513,
+      "baseExp": 1175,
+      "jobExp": 951,
+      "attackMin": 345,
+      "attackMax": 45,
+      "defense": 72,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21584,
+      "aegisName": "TW_GHOST_REAPER_21584",
+      "name": "幽靈死神",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 88,
+      "hp": 6513,
+      "baseExp": 1175,
+      "jobExp": 951,
+      "attackMin": 345,
+      "attackMax": 45,
+      "defense": 72,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1401,
       "aegisName": "SHINOBI",
       "name": "火忍西怒畢",
@@ -647,6 +699,32 @@
       ]
     },
     {
+      "id": 21610,
+      "aegisName": "TW_2100047_21610",
+      "name": "星槌鴨戰士",
+      "count": 65,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 8087,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 366,
+      "attackMax": 51,
+      "defense": 49,
+      "magicDefense": 45,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1375,
       "aegisName": "THE_PAPER",
       "name": "紙妖",
@@ -867,6 +945,32 @@
           "description": "每次擊殺怪物時,有機率會掉落恢復物品。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21611,
+      "aegisName": "TW_GHOST_REAPER_21611",
+      "name": "幽靈死神",
+      "count": 88,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 10390,
+      "baseExp": 1416,
+      "jobExp": 1278,
+      "attackMin": 540,
+      "attackMax": 83,
+      "defense": 134,
+      "magicDefense": 46,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

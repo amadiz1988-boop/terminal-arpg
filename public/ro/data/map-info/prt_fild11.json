@@ -3,11 +3,11 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 244,
-  "normalMonsterCount": 244,
+  "totalMonsters": 475,
+  "normalMonsterCount": 475,
   "levelRange": {
     "min": 48,
-    "max": 66
+    "max": 56
   },
   "fullLevelRange": {
     "min": 44,
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21025,
+      "name": "芙莉塔",
+      "level": 49,
+      "count": 131
+    },
     {
       "id": 1126,
       "name": "刺錘哥布靈",
@@ -28,16 +34,16 @@
       "count": 50
     },
     {
+      "id": 21095,
+      "name": "南瓜",
+      "level": 48,
+      "count": 50
+    },
+    {
       "id": 1258,
       "name": "弓箭哥布靈",
       "level": 55,
       "count": 50
-    },
-    {
-      "id": 1280,
-      "name": "噴射哥布靈",
-      "level": 66,
-      "count": 30
     }
   ],
   "resourceMonsters": [
@@ -420,6 +426,58 @@
       ]
     },
     {
+      "id": 21096,
+      "aegisName": "TW_2100048_21096",
+      "name": "鴨戰士",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 1047,
+      "baseExp": 344,
+      "jobExp": 293,
+      "attackMin": 77,
+      "attackMax": 33,
+      "defense": 47,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21097,
+      "aegisName": "TW_2100018_21097",
+      "name": "羅克貝克",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 943,
+      "baseExp": 344,
+      "jobExp": 293,
+      "attackMin": 77,
+      "attackMax": 28,
+      "defense": 52,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1122,
       "aegisName": "GOBLIN_1",
       "name": "刺刀哥布靈",
@@ -789,6 +847,58 @@
       ]
     },
     {
+      "id": 20998,
+      "aegisName": "TW_2100003_20998",
+      "name": "芙莉塔",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 1107,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 93,
+      "attackMax": 34,
+      "defense": 56,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21095,
+      "aegisName": "TW_2100034_21095",
+      "name": "南瓜",
+      "count": 50,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 1290,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 102,
+      "attackMax": 40,
+      "defense": 57,
+      "magicDefense": 34,
+      "size": "大型",
+      "race": "無形",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1125,
       "aegisName": "GOBLIN_4",
       "name": "榔頭哥布靈",
@@ -910,6 +1020,58 @@
           "description": "對喵族、動物型的傷害+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21021,
+      "aegisName": "TW_2100043_21021",
+      "name": "惡魔騎士",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 49,
+      "hp": 1277,
+      "baseExp": 407,
+      "jobExp": 337,
+      "attackMin": 106,
+      "attackMax": 22,
+      "defense": 70,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21025,
+      "aegisName": "TW_2100003_21025",
+      "name": "芙莉塔",
+      "count": 131,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 49,
+      "hp": 1277,
+      "baseExp": 407,
+      "jobExp": 337,
+      "attackMin": 106,
+      "attackMax": 22,
+      "defense": 70,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1308,

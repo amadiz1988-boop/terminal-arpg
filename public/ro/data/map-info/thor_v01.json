@@ -3,8 +3,8 @@
   "name": "菲音斯 托爾火山洞穴 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 117,
-  "normalMonsterCount": 40,
+  "totalMonsters": 155,
+  "normalMonsterCount": 78,
   "levelRange": {
     "min": 110,
     "max": 129
@@ -22,8 +22,20 @@
       "count": 27
     },
     {
+      "id": 21736,
+      "name": "混沌守衛",
+      "level": 129,
+      "count": 27
+    },
+    {
       "id": 1836,
       "name": "岩漿波利",
+      "level": 110,
+      "count": 11
+    },
+    {
+      "id": 21721,
+      "name": "火元素",
       "level": 110,
       "count": 11
     }
@@ -129,6 +141,32 @@
           "description": "ATK+5,對地屬性怪的物理傷害+10%,\n對喵族、動物型、植物型的CRI+15。\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21721,
+      "aegisName": "TW_2100096_21721",
+      "name": "火元素",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 110,
+      "hp": 10919,
+      "baseExp": 1908,
+      "jobExp": 1822,
+      "attackMin": 591,
+      "attackMax": 44,
+      "defense": 190,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "無形",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1837,
@@ -252,6 +290,32 @@
           "description": "技能火箭術的變動詠唱時間-25%,傷害值增加25%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21736,
+      "aegisName": "TW_2100338_21736",
+      "name": "混沌守衛",
+      "count": 27,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 129,
+      "hp": 25971,
+      "baseExp": 3714,
+      "jobExp": 3573,
+      "attackMin": 991,
+      "attackMax": 406,
+      "defense": 56,
+      "magicDefense": 75,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1830,

@@ -3,11 +3,11 @@
   "name": "菲音斯原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 242,
-  "normalMonsterCount": 242,
+  "totalMonsters": 472,
+  "normalMonsterCount": 472,
   "levelRange": {
     "min": 95,
-    "max": 105
+    "max": 101
   },
   "fullLevelRange": {
     "min": 95,
@@ -22,16 +22,16 @@
       "count": 128
     },
     {
+      "id": 21290,
+      "name": "壞壞格拉斯",
+      "level": 95,
+      "count": 128
+    },
+    {
       "id": 1781,
       "name": "捕蟲草",
       "level": 101,
       "count": 64
-    },
-    {
-      "id": 1780,
-      "name": "吃人草",
-      "level": 105,
-      "count": 38
     }
   ],
   "resourceMonsters": [
@@ -414,6 +414,32 @@
       ]
     },
     {
+      "id": 21290,
+      "aegisName": "TW_2100602_21290",
+      "name": "壞壞格拉斯",
+      "count": 128,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6984,
+      "baseExp": 1356,
+      "jobExp": 1221,
+      "attackMin": 426,
+      "attackMax": 51,
+      "defense": 129,
+      "magicDefense": 36,
+      "size": "小型",
+      "race": "無形",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1781,
       "aegisName": "DROSERA",
       "name": "捕蟲草",
@@ -537,6 +563,58 @@
       ]
     },
     {
+      "id": 21291,
+      "aegisName": "TW_2100690_21291",
+      "name": "別摸我",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 11179,
+      "baseExp": 1622,
+      "jobExp": 1467,
+      "attackMin": 518,
+      "attackMax": 54,
+      "defense": 86,
+      "magicDefense": 52,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21326,
+      "aegisName": "TW_2100688_21326",
+      "name": "酷酷蟻",
+      "count": 44,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 11179,
+      "baseExp": 1622,
+      "jobExp": 1467,
+      "attackMin": 518,
+      "attackMax": 54,
+      "defense": 86,
+      "magicDefense": 52,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1780,
       "aegisName": "MUSCIPULAR",
       "name": "吃人草",
@@ -658,6 +736,32 @@
           "description": "受到近距離物理傷害時有機率對自己發動治癒術 Lv.1, 敏捷性增加Lv.1\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21325,
+      "aegisName": "TW_2100688_21325",
+      "name": "酷酷蟻",
+      "count": 38,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 11589,
+      "baseExp": 1706,
+      "jobExp": 1547,
+      "attackMin": 606,
+      "attackMax": 76,
+      "defense": 114,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

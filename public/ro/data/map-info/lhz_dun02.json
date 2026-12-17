@@ -3,8 +3,8 @@
   "name": "活體實驗研究所 地下 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 334,
-  "normalMonsterCount": 324,
+  "totalMonsters": 467,
+  "normalMonsterCount": 457,
   "levelRange": {
     "min": 132,
     "max": 136
@@ -302,6 +302,32 @@
           "description": "物理攻擊時,有機率使用卸除鎧甲 1技能\n當和瓢蟲, 邪骸浪人, 狂暴野貓,火忍西怒畢卡片一起裝備時,STR+6, AGI+4, 背刺傷害+10%, 當在學習卸除鎧甲5技能時,可使用自動念咒、卸除鎧甲5技能\n流氓在裝備時,及技能使用時Sp消耗率-20%. 不能使用脅持、自動念咒\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21680,
+      "aegisName": "TW_2100100_21680",
+      "name": "彈跳侏儒",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 132,
+      "hp": 43191,
+      "baseExp": 3311,
+      "jobExp": 3115,
+      "attackMin": 1414,
+      "attackMax": 144,
+      "defense": 114,
+      "magicDefense": 66,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "毒 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1655,
@@ -673,6 +699,58 @@
       ]
     },
     {
+      "id": 21678,
+      "aegisName": "TW_2100385_21678",
+      "name": "粉紅侏儒",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 133,
+      "hp": 42764,
+      "baseExp": 3159,
+      "jobExp": 2998,
+      "attackMin": 937,
+      "attackMax": 552,
+      "defense": 106,
+      "magicDefense": 99,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "聖 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21679,
+      "aegisName": "TW_2100296_21679",
+      "name": "暴走鴨戰士",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 133,
+      "hp": 40282,
+      "baseExp": 2925,
+      "jobExp": 3613,
+      "attackMin": 668,
+      "attackMax": 1032,
+      "defense": 76,
+      "magicDefense": 180,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "念 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1654,
       "aegisName": "ARMAIA",
       "name": "闇●商人",
@@ -794,6 +872,32 @@
           "description": "當抓到魚貝類怪物時,有機率會掉落蛤蜊湯\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21682,
+      "aegisName": "TW_2100100_21682",
+      "name": "彈跳侏儒",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 134,
+      "hp": 46878,
+      "baseExp": 3182,
+      "jobExp": 3898,
+      "attackMin": 1390,
+      "attackMax": 155,
+      "defense": 199,
+      "magicDefense": 4,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1656,
@@ -1040,6 +1144,58 @@
           "description": "基本屬性Agi90 以上時,對沉默 、暈眩的抵抗+30%。\n基本屬性Vit80  以上時,對石化、睡眠的抗性+50%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21681,
+      "aegisName": "TW_2100100_21681",
+      "name": "彈跳侏儒",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 135,
+      "hp": 43079,
+      "baseExp": 3467,
+      "jobExp": 3481,
+      "attackMin": 1195,
+      "attackMax": 129,
+      "defense": 86,
+      "magicDefense": 48,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21756,
+      "aegisName": "TW_2100012_21756",
+      "name": "惡魔痞子",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 135,
+      "hp": 43079,
+      "baseExp": 3467,
+      "jobExp": 3481,
+      "attackMin": 1195,
+      "attackMax": 129,
+      "defense": 86,
+      "magicDefense": 48,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1652,

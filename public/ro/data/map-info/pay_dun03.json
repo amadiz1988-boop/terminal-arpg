@@ -9,10 +9,10 @@
     "floorLabel": "4樓",
     "order": 4
   },
-  "totalMonsters": 139,
-  "normalMonsterCount": 139,
+  "totalMonsters": 252,
+  "normalMonsterCount": 252,
   "levelRange": {
-    "min": 34,
+    "min": 64,
     "max": 64
   },
   "fullLevelRange": {
@@ -22,16 +22,16 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21180,
+      "name": "星槌鴨戰士",
+      "level": 64,
+      "count": 73
+    },
+    {
       "id": 1170,
       "name": "鬼女",
       "level": 64,
       "count": 70
-    },
-    {
-      "id": 1068,
-      "name": "海葵",
-      "level": 34,
-      "count": 17
     }
   ],
   "resourceMonsters": [
@@ -1239,6 +1239,58 @@
       ]
     },
     {
+      "id": 21178,
+      "aegisName": "TW_SCYTHE_DARK_21178",
+      "name": "鐮刀手達克",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 58,
+      "hp": 2002,
+      "baseExp": 548,
+      "jobExp": 422,
+      "attackMin": 141,
+      "attackMax": 30,
+      "defense": 77,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21179,
+      "aegisName": "TW_GHOST_REAPER_21179",
+      "name": "幽靈死神",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 58,
+      "hp": 2002,
+      "baseExp": 548,
+      "jobExp": 422,
+      "attackMin": 141,
+      "attackMax": 30,
+      "defense": 77,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1188,
       "aegisName": "BON_GUN",
       "name": "妖道",
@@ -1360,6 +1412,32 @@
           "description": "物理攻擊時,有機率自動念咒、狂擊1技能。\n當使用狂擊技能時,讓敵人退移5格。\n從殭屍受到的傷害,+100%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21181,
+      "aegisName": "TW_GHOST_REAPER_21181",
+      "name": "幽靈死神",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 561,
+      "jobExp": 432,
+      "attackMin": 146,
+      "attackMax": 29,
+      "defense": 88,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1170,
@@ -1606,6 +1684,32 @@
           "description": "MSP+15%。\nSP恢復力3% 增加\n系列: 卡片\n裝置: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21180,
+      "aegisName": "TW_2100047_21180",
+      "name": "星槌鴨戰士",
+      "count": 73,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 14400000,
+      "level": 64,
+      "hp": 2528,
+      "baseExp": 600,
+      "jobExp": 544,
+      "attackMin": 140,
+      "attackMax": 30,
+      "defense": 61,
+      "magicDefense": 21,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1186,

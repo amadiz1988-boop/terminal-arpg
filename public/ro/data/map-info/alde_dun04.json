@@ -3,11 +3,11 @@
   "name": "艾爾帕蘭鐘塔 地下 4樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 80,
-  "normalMonsterCount": 80,
+  "totalMonsters": 159,
+  "normalMonsterCount": 159,
   "levelRange": {
-    "min": 46,
-    "max": 90
+    "min": 86,
+    "max": 86
   },
   "fullLevelRange": {
     "min": 46,
@@ -16,22 +16,16 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21569,
+      "name": "星槌鴨戰士",
+      "level": 86,
+      "count": 68
+    },
+    {
       "id": 1102,
       "name": "巫婆",
       "level": 86,
       "count": 57
-    },
-    {
-      "id": 1179,
-      "name": "白幽靈",
-      "level": 46,
-      "count": 11
-    },
-    {
-      "id": 1131,
-      "name": "裘卡",
-      "level": 90,
-      "count": 11
     }
   ],
   "resourceMonsters": [],
@@ -383,6 +377,32 @@
       ]
     },
     {
+      "id": 21569,
+      "aegisName": "TW_2100047_21569",
+      "name": "星槌鴨戰士",
+      "count": 68,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 86,
+      "hp": 6040,
+      "baseExp": 1035,
+      "jobExp": 970,
+      "attackMin": 297,
+      "attackMax": 96,
+      "defense": 61,
+      "magicDefense": 89,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1131,
       "aegisName": "JOKER",
       "name": "裘卡",
@@ -504,6 +524,32 @@
           "description": "可使用[偷竊]Lv.1 技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21570,
+      "aegisName": "TW_2100295_21570",
+      "name": "邪惡芙莉塔",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 6425,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 397,
+      "attackMax": 60,
+      "defense": 64,
+      "magicDefense": 76,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "風 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

@@ -3,11 +3,11 @@
   "name": "達納托斯塔台下層部 博物館",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 176,
-  "normalMonsterCount": 172,
+  "totalMonsters": 346,
+  "normalMonsterCount": 342,
   "levelRange": {
-    "min": 56,
-    "max": 115
+    "min": 74,
+    "max": 112
   },
   "fullLevelRange": {
     "min": 56,
@@ -22,16 +22,16 @@
       "count": 80
     },
     {
-      "id": 1191,
-      "name": "邪惡箱",
-      "level": 56,
-      "count": 30
+      "id": 21613,
+      "name": "刺客娃娃",
+      "level": 112,
+      "count": 60
     },
     {
-      "id": 1697,
-      "name": "藍色等離子體",
-      "level": 115,
-      "count": 20
+      "id": 21385,
+      "name": "刺客娃娃",
+      "level": 74,
+      "count": 35
     }
   ],
   "resourceMonsters": [],
@@ -280,6 +280,58 @@
       ]
     },
     {
+      "id": 21385,
+      "aegisName": "TW_2100125_21385",
+      "name": "刺客娃娃",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 74,
+      "hp": 2855,
+      "baseExp": 780,
+      "jobExp": 720,
+      "attackMin": 216,
+      "attackMax": 22,
+      "defense": 61,
+      "magicDefense": 38,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21396,
+      "aegisName": "TW_2100083_21396",
+      "name": "克拉多",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 74,
+      "hp": 2855,
+      "baseExp": 780,
+      "jobExp": 720,
+      "attackMin": 216,
+      "attackMax": 22,
+      "defense": 61,
+      "magicDefense": 38,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1377,
       "aegisName": "ELDER",
       "name": "邪靈魔導士",
@@ -403,6 +455,32 @@
       ]
     },
     {
+      "id": 21612,
+      "aegisName": "TW_2100047_21612",
+      "name": "星槌鴨戰士",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7780,
+      "baseExp": 1238,
+      "jobExp": 1167,
+      "attackMin": 416,
+      "attackMax": 802,
+      "defense": 72,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1275,
       "aegisName": "ALICE",
       "name": "愛麗絲女僕",
@@ -524,6 +602,32 @@
           "description": "從Boss級怪物受到的傷害,-40%。\n從一般怪物受到的傷害+40%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21581,
+      "aegisName": "TW_2100295_21581",
+      "name": "邪惡芙莉塔",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 98,
+      "defense": 93,
+      "magicDefense": 73,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1699,
@@ -772,6 +876,58 @@
       ]
     },
     {
+      "id": 21613,
+      "aegisName": "TW_2100125_21613",
+      "name": "刺客娃娃",
+      "count": 60,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 19778,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 770,
+      "attackMax": 84,
+      "defense": 100,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21629,
+      "aegisName": "TW_2100082_21629",
+      "name": "賽門",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 19778,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 770,
+      "attackMax": 84,
+      "defense": 100,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1698,
       "aegisName": "DEATHWORD",
       "name": "死亡魔書",
@@ -895,6 +1051,32 @@
       ]
     },
     {
+      "id": 21614,
+      "aegisName": "TW_2100125_21614",
+      "name": "刺客娃娃",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 114,
+      "hp": 18205,
+      "baseExp": 2224,
+      "jobExp": 2128,
+      "attackMin": 744,
+      "attackMax": 125,
+      "defense": 68,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1697,
       "aegisName": "PLASMA_B",
       "name": "藍色等離子體",
@@ -980,6 +1162,32 @@
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21628,
+      "aegisName": "TW_2100125_21628",
+      "name": "刺客娃娃",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 20151,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 537,
+      "attackMax": 70,
+      "defense": 51,
+      "magicDefense": 18,
+      "size": "小型",
+      "race": "無形",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1702,

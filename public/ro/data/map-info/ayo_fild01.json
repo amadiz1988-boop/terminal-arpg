@@ -3,8 +3,8 @@
   "name": "哎喲泰雅原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 132,
-  "normalMonsterCount": 132,
+  "totalMonsters": 252,
+  "normalMonsterCount": 252,
   "levelRange": {
     "min": 29,
     "max": 38
@@ -30,6 +30,18 @@
     {
       "id": 1104,
       "name": "松鼠",
+      "level": 38,
+      "count": 40
+    },
+    {
+      "id": 21195,
+      "name": "鴨嘴蛙",
+      "level": 38,
+      "count": 40
+    },
+    {
+      "id": 21197,
+      "name": "鴨嘴蛙",
       "level": 38,
       "count": 40
     }
@@ -414,6 +426,58 @@
       ]
     },
     {
+      "id": 21194,
+      "aegisName": "TW_2100498_21194",
+      "name": "櫻花之熊",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 414,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 29,
+      "attackMax": 11,
+      "defense": 26,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21196,
+      "aegisName": "TW_DUCKBILL_FROG_21196",
+      "name": "鴨嘴蛙",
+      "count": 22,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 414,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 29,
+      "attackMax": 11,
+      "defense": 26,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1057,
       "aegisName": "YOYO",
       "name": "溜溜猴",
@@ -658,6 +722,58 @@
           "description": "對沉睡的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21195,
+      "aegisName": "TW_DUCKBILL_FROG_21195",
+      "name": "鴨嘴蛙",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 40,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21197,
+      "aegisName": "TW_DUCKBILL_FROG_21197",
+      "name": "鴨嘴蛙",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 37,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

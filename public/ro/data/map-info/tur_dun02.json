@@ -3,11 +3,11 @@
   "name": "烏龜島 密穴",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 119,
-  "normalMonsterCount": 119,
+  "totalMonsters": 236,
+  "normalMonsterCount": 236,
   "levelRange": {
-    "min": 89,
-    "max": 94
+    "min": 90,
+    "max": 92
   },
   "fullLevelRange": {
     "min": 89,
@@ -22,22 +22,22 @@
       "count": 41
     },
     {
+      "id": 21594,
+      "name": "幼蟲惡靈",
+      "level": 90,
+      "count": 41
+    },
+    {
       "id": 1316,
       "name": "岩石龜",
       "level": 92,
       "count": 41
     },
     {
-      "id": 1319,
-      "name": "水靈龜",
-      "level": 94,
-      "count": 20
-    },
-    {
-      "id": 1256,
-      "name": "單眼蟲",
-      "level": 89,
-      "count": 15
+      "id": 21596,
+      "name": "大尾蛇狐",
+      "level": 92,
+      "count": 24
     }
   ],
   "resourceMonsters": [],
@@ -153,6 +153,32 @@
           "description": "受到物理傷害時,有機率讓敵人陷入石化。\nINT77以上時,有較高機率,讓敵人得到石化。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21572,
+      "aegisName": "TW_2100056_21572",
+      "name": "大尾蛇狐",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 89,
+      "hp": 5752,
+      "baseExp": 1086,
+      "jobExp": 1021,
+      "attackMin": 283,
+      "attackMax": 48,
+      "defense": 55,
+      "magicDefense": 33,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1314,
@@ -276,6 +302,32 @@
           "description": "受到暗屬性、不死屬性的攻擊減少15%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21594,
+      "aegisName": "TW_2100007_21594",
+      "name": "幼蟲惡靈",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 5841,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 361,
+      "attackMax": 56,
+      "defense": 144,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "動物",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1316,
@@ -524,6 +576,58 @@
       ]
     },
     {
+      "id": 21593,
+      "aegisName": "TW_2100117_21593",
+      "name": "海苔多多熊",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7426,
+      "baseExp": 1299,
+      "jobExp": 1167,
+      "attackMin": 435,
+      "attackMax": 40,
+      "defense": 206,
+      "magicDefense": 58,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21596,
+      "aegisName": "TW_2100056_21596",
+      "name": "大尾蛇狐",
+      "count": 24,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7426,
+      "baseExp": 1299,
+      "jobExp": 1167,
+      "attackMin": 435,
+      "attackMax": 40,
+      "defense": 206,
+      "magicDefense": 58,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1319,
       "aegisName": "FREEZER",
       "name": "水靈龜",
@@ -645,6 +749,32 @@
           "description": "MAXHP+300,精練值9以上時,使用狂擊時傷害,+10%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21595,
+      "aegisName": "TW_2100994_21595",
+      "name": "紅貓",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 94,
+      "hp": 8346,
+      "baseExp": 1274,
+      "jobExp": 1203,
+      "attackMin": 318,
+      "attackMax": 150,
+      "defense": 127,
+      "magicDefense": 38,
+      "size": "中型",
+      "race": "動物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

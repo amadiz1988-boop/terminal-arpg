@@ -3,8 +3,8 @@
   "name": "達納托斯塔台上層部 絕望之房",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 46,
-  "normalMonsterCount": 7,
+  "totalMonsters": 51,
+  "normalMonsterCount": 12,
   "levelRange": {
     "min": 116,
     "max": 125
@@ -18,6 +18,12 @@
     {
       "id": 1695,
       "name": "綠色等離子體",
+      "level": 116,
+      "count": 5
+    },
+    {
+      "id": 21704,
+      "name": "刺客娃娃",
       "level": 116,
       "count": 5
     },
@@ -160,6 +166,32 @@
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21704,
+      "aegisName": "TW_2100125_21704",
+      "name": "刺客娃娃",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 116,
+      "hp": 22647,
+      "baseExp": 2688,
+      "jobExp": 2452,
+      "attackMin": 868,
+      "attackMax": 112,
+      "defense": 120,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "無形",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1702,

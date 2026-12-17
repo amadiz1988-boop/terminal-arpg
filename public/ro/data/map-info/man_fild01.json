@@ -3,8 +3,8 @@
   "name": "魔怒克原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 208,
-  "normalMonsterCount": 208,
+  "totalMonsters": 414,
+  "normalMonsterCount": 414,
   "levelRange": {
     "min": 114,
     "max": 118
@@ -22,8 +22,20 @@
       "count": 148
     },
     {
+      "id": 21507,
+      "name": "愛莉娃",
+      "level": 114,
+      "count": 148
+    },
+    {
       "id": 1999,
       "name": "變異蜈蚣幼蟲",
+      "level": 118,
+      "count": 42
+    },
+    {
+      "id": 21508,
+      "name": "特使蜻蜓",
       "level": 118,
       "count": 42
     }
@@ -278,6 +290,32 @@
       ]
     },
     {
+      "id": 21507,
+      "aegisName": "TW_2100552_21507",
+      "name": "愛莉娃",
+      "count": 148,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 114,
+      "hp": 18205,
+      "baseExp": 2224,
+      "jobExp": 2128,
+      "attackMin": 744,
+      "attackMax": 125,
+      "defense": 25,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1999,
       "aegisName": "CENTIPEDE_LARVA",
       "name": "變異蜈蚣幼蟲",
@@ -387,6 +425,32 @@
           "description": "INT+1, MATK+3.\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21508,
+      "aegisName": "TW_2100549_21508",
+      "name": "特使蜻蜓",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 118,
+      "hp": 20592,
+      "baseExp": 2606,
+      "jobExp": 2498,
+      "attackMin": 752,
+      "attackMax": 88,
+      "defense": 98,
+      "magicDefense": 17,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1989,
@@ -510,6 +574,32 @@
           "description": "ATK+25.\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21509,
+      "aegisName": "TW_2100529_21509",
+      "name": "酷猴小皮",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 123,
+      "hp": 26126,
+      "baseExp": 3249,
+      "jobExp": 2972,
+      "attackMin": 953,
+      "attackMax": 102,
+      "defense": 83,
+      "magicDefense": 11,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1987,

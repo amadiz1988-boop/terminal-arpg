@@ -3,11 +3,11 @@
   "name": "普隆德拉迷宮森林 3樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 224,
-  "normalMonsterCount": 220,
+  "totalMonsters": 280,
+  "normalMonsterCount": 276,
   "levelRange": {
     "min": 30,
-    "max": 84
+    "max": 70
   },
   "fullLevelRange": {
     "min": 18,
@@ -1580,6 +1580,58 @@
       ]
     },
     {
+      "id": 21186,
+      "aegisName": "TW_2100091_21186",
+      "name": "冰之惡魔",
+      "count": 8,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 5000,
+      "level": 57,
+      "hp": 1763,
+      "baseExp": 488,
+      "jobExp": 435,
+      "attackMin": 110,
+      "attackMax": 33,
+      "defense": 70,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21187,
+      "aegisName": "TW_2100015_21187",
+      "name": "怪手",
+      "count": 15,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 5000,
+      "level": 57,
+      "hp": 1763,
+      "baseExp": 488,
+      "jobExp": 435,
+      "attackMin": 110,
+      "attackMax": 33,
+      "defense": 70,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1035,
       "aegisName": "HUNTER_FLY",
       "name": "赤蒼蠅",
@@ -1701,6 +1753,32 @@
           "description": "用3%的機率  給敵人的傷害中15%會吸收到HP裡。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21189,
+      "aegisName": "TW_2100034_21189",
+      "name": "南瓜",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 63,
+      "hp": 1902,
+      "baseExp": 588,
+      "jobExp": 532,
+      "attackMin": 153,
+      "attackMax": 20,
+      "defense": 46,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1139,
@@ -1949,6 +2027,32 @@
       ]
     },
     {
+      "id": 21185,
+      "aegisName": "TW_2100126_21185",
+      "name": "暴炎蜘蛛",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 60000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 90,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1037,
       "aegisName": "SIDE_WINDER",
       "name": "黑蛇",
@@ -2070,6 +2174,32 @@
           "description": "可使用[二刀連擊]Lv.1技能。\n遠距離武器無法使用。\n當習得二刀連擊技能後,因技能等級的不同,啟動二刀連擊的機率也將有所不同。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21188,
+      "aegisName": "TW_2100126_21188",
+      "name": "暴炎蜘蛛",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 300000,
+      "level": 70,
+      "hp": 2698,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 211,
+      "attackMax": 30,
+      "defense": 101,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1215,

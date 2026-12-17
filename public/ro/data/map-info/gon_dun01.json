@@ -3,8 +3,8 @@
   "name": "崑崙西王母神殿",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 160,
-  "normalMonsterCount": 160,
+  "totalMonsters": 291,
+  "normalMonsterCount": 291,
   "levelRange": {
     "min": 90,
     "max": 94
@@ -22,6 +22,12 @@
       "count": 60
     },
     {
+      "id": 21599,
+      "name": "水晶蜘蛛",
+      "level": 94,
+      "count": 60
+    },
+    {
       "id": 1410,
       "name": "猴桃木",
       "level": 92,
@@ -30,6 +36,12 @@
     {
       "id": 1417,
       "name": "拉鏈熊",
+      "level": 90,
+      "count": 33
+    },
+    {
+      "id": 21608,
+      "name": "暗黑使徒",
       "level": 90,
       "count": 33
     }
@@ -537,6 +549,32 @@
       ]
     },
     {
+      "id": 21608,
+      "aegisName": "TW_2100390_21608",
+      "name": "暗黑使徒",
+      "count": 33,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 6425,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 325,
+      "attackMax": 57,
+      "defense": 130,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1410,
       "aegisName": "LIVE_PEACH_TREE",
       "name": "猴桃木",
@@ -658,6 +696,58 @@
           "description": "物理攻擊時,自動念咒對自己使用治癒術1技能,假如已習得治癒術。\n10技能時,可以使用10技能的治癒術。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21597,
+      "aegisName": "TW_2100503_21597",
+      "name": "特種花蕾",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7426,
+      "baseExp": 1299,
+      "jobExp": 1167,
+      "attackMin": 435,
+      "attackMax": 72,
+      "defense": 109,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21602,
+      "aegisName": "TW_2100125_21602",
+      "name": "刺客娃娃",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7426,
+      "baseExp": 1299,
+      "jobExp": 1167,
+      "attackMin": 435,
+      "attackMax": 72,
+      "defense": 109,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1408,
@@ -904,6 +994,32 @@
           "description": "詠唱時間不會被中斷\n詠唱時間+30%。\n火焰之壁傷害+5%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21599,
+      "aegisName": "TW_2100040_21599",
+      "name": "水晶蜘蛛",
+      "count": 60,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 94,
+      "hp": 6896,
+      "baseExp": 1274,
+      "jobExp": 1203,
+      "attackMin": 397,
+      "attackMax": 67,
+      "defense": 79,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

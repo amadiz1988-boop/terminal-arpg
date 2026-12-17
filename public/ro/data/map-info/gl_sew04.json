@@ -3,10 +3,10 @@
   "name": "克雷斯特漢姆古城 地下水道 4樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 165,
-  "normalMonsterCount": 165,
+  "totalMonsters": 328,
+  "normalMonsterCount": 328,
   "levelRange": {
-    "min": 100,
+    "min": 109,
     "max": 109
   },
   "fullLevelRange": {
@@ -22,10 +22,10 @@
       "count": 126
     },
     {
-      "id": 1253,
-      "name": "蝙蝠弓箭手",
-      "level": 100,
-      "count": 25
+      "id": 21642,
+      "name": "大頭鯊",
+      "level": 109,
+      "count": 126
     }
   ],
   "resourceMonsters": [],
@@ -264,6 +264,58 @@
           "description": "打死昆蟲型怪時,有機率會得到'打雷的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21643,
+      "aegisName": "TW_2100999_21643",
+      "name": "TW巫婆",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 89,
+      "defense": 98,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21644,
+      "aegisName": "TW_2100998_21644",
+      "name": "芙莉塔",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 89,
+      "defense": 98,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1206,
@@ -510,6 +562,32 @@
           "description": "受到物理傷害時,自動念咒心神凝聚1技能。\n假如正在習得心神凝聚10技能時,會替用心神凝聚10技能。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21642,
+      "aegisName": "TW_2101000_21642",
+      "name": "大頭鯊",
+      "count": 126,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 109,
+      "hp": 16615,
+      "baseExp": 1887,
+      "jobExp": 1801,
+      "attackMin": 508,
+      "attackMax": 110,
+      "defense": 61,
+      "magicDefense": 11,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

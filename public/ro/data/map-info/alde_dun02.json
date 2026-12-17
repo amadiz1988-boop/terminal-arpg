@@ -3,8 +3,8 @@
   "name": "艾爾帕蘭鐘塔 地下 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 112,
-  "normalMonsterCount": 112,
+  "totalMonsters": 148,
+  "normalMonsterCount": 148,
   "levelRange": {
     "min": 71,
     "max": 107
@@ -38,6 +38,12 @@
       "name": "捲甲蟲",
       "level": 107,
       "count": 20
+    },
+    {
+      "id": 21410,
+      "name": "邪惡芙莉塔",
+      "level": 81,
+      "count": 16
     }
   ],
   "resourceMonsters": [],
@@ -153,6 +159,32 @@
           "description": "受到物理傷害時,有機率讓敵人陷入沉默。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21411,
+      "aegisName": "TW_2100040_21411",
+      "name": "水晶蜘蛛",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 71,
+      "hp": 2366,
+      "baseExp": 738,
+      "jobExp": 678,
+      "attackMin": 197,
+      "attackMax": 33,
+      "defense": 93,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1189,
@@ -276,6 +308,58 @@
           "description": "每次擊殺人類型怪時,有機率得到'暈眩的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21412,
+      "aegisName": "TW_2100213_21412",
+      "name": "幽關獸",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 78,
+      "hp": 3474,
+      "baseExp": 880,
+      "jobExp": 779,
+      "attackMin": 293,
+      "attackMax": 43,
+      "defense": 67,
+      "magicDefense": 31,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21413,
+      "aegisName": "TW_2100295_21413",
+      "name": "邪惡芙莉塔",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 78,
+      "hp": 3474,
+      "baseExp": 880,
+      "jobExp": 779,
+      "attackMin": 293,
+      "attackMax": 43,
+      "defense": 67,
+      "magicDefense": 31,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1213,
@@ -524,6 +608,32 @@
       ]
     },
     {
+      "id": 21410,
+      "aegisName": "TW_2100295_21410",
+      "name": "邪惡芙莉塔",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 4077,
+      "baseExp": 954,
+      "jobExp": 889,
+      "attackMin": 317,
+      "attackMax": 50,
+      "defense": 101,
+      "magicDefense": 45,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1194,
       "aegisName": "ARCLOUSE",
       "name": "捲甲蟲",
@@ -645,6 +755,32 @@
           "description": "當精練+5以下時,DEF+2,MDEF+3。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21402,
+      "aegisName": "TW_2100390_21402",
+      "name": "暗黑使徒",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 107,
+      "hp": 14944,
+      "baseExp": 1937,
+      "jobExp": 1759,
+      "attackMin": 681,
+      "attackMax": 40,
+      "defense": 101,
+      "magicDefense": 36,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }
