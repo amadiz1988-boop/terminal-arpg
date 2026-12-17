@@ -377,6 +377,7 @@ const browserFiles = [
   "odin-tour-director.mjs",
   "odin-tw-chatter.mjs",
   "odin-tw-damage.mjs",
+  "odin-tw-mob-sound.mjs",
   "opening-preload.mjs",
   "original-minimap.js",
   "panel-subtabs.js",

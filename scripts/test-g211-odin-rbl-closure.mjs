@@ -304,6 +304,13 @@ void test('TW monsters: every mob row is a monster id Legacy draws from data/spr
   }
 });
 
+void test('TW monsters: the 11 TalesWeaver hit sounds their ACTs play are in the record, from the TW tree (odin-tw-mob-sound.mjs readies them)', async () => {
+  const { TW_HIT_WAVS } = await import('../ops/ro-stack/dashboard/odin-tw-mob-sound.mjs');
+  const { TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
+  for (const name of TW_HIT_WAVS) assert.equal(record.files.find(file => file.key === `data/wav/${name}`)?.source, TW_DIR, `data/wav/${name} from ${TW_DIR}`);
+  assert.deepEqual(record.files.filter(file => /^data\/wav\/tw_/.test(file.key)).map(file => file.key).sort(), TW_HIT_WAVS.map(name => `data/wav/${name}`).sort(), 'no other tw_ wav');
+});
+
 void test('TW monsters: readTwMobs refuses an id outside 1001-3999 / 20021-20833 / 20852-22300 or a non tw_ name; addTwRows keys 몬스터 by its cp949 bytes', async () => {
   const { readTwMobs, addTwRows, TW_DIR, TW_NPC_PATH } = await import('./lib/odin-rbl-tw.mjs');
   const dir = mkdtempSync(join(tmpdir(), 'tw-mob-'));
