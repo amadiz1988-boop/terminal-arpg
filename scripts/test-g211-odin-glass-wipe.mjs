@@ -134,6 +134,9 @@ export async function nodeChecks(mod) {
   ok(big >= 4 && sim.list.some(b => b.top !== null && b.y < y0), `push: ${big} big drops, none flows down`);
   for (let k = 0; k < 600; k++) sim.step(1 / 60, asp);
   ok(sim.list.length === 0, `push: ${sim.list.length} drops left after 11 s`);
+  const lone = mod.pushedDrops(); lone.push(0.5, 0.7, 0.5 + R / asp, 0.7, R, asp); lone.end(); // 短短一下：沒聚滿的水珠留在原地，4 秒後淡掉（被新雨蓋掉）
+  const left = lone.list.length; for (let k = 0; k < 180; k++) lone.step(1 / 60, asp); const at3 = lone.list.length; for (let k = 0; k < 180; k++) lone.step(1 / 60, asp);
+  ok(left > 0 && at3 === left && lone.list.length === 0, `push: leftover drops ${left} → 3 s ${at3} → 6 s ${lone.list.length} (want kept, then gone after 4～5 s)`);
   const fb = rig(mod); drag(fb, 10, [[4, 300], [4, 500]]); ok(fb.g.diagnostics().beads === 0, 'fog: water pushed on a dry glass');
   w.setMap('prt_fild08'); w.frame(); ok(w.g.diagnostics().beads === 0, 'map change: pushed drops kept');
   // N11 放開的那一幀：收到的點先畫完才放掉手指（R2：原本會丟最後一段）
@@ -419,7 +422,8 @@ const BROWSER_MUTANTS = {
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
 const picked = name => !process.env.GLASS_WIPE_MUTANTS || process.env.GLASS_WIPE_MUTANTS.split(',').includes(name);
-void test('G3 擦痕：每個變異都讓某一條變紅', { timeout: 1800000 }, async t => {
+void test('G3 擦痕：每個變異都讓某一條變紅', { timeout: 3000000 }, async t => {
+  const survived = []; // 跑完全部才報（一次看到所有存活的）
   const files = ['odin-glass.mjs', 'odin-dof.mjs', 'odin-gfx-sky.mjs', 'odin-gfx-glsl.mjs', 'odin-gfx-rain.mjs', 'odin-glass-glsl.mjs'];
   for (const [name, [file, from, to]] of Object.entries(NODE_MUTANTS)) {
     if (!picked(name)) continue;
@@ -429,13 +433,14 @@ void test('G3 擦痕：每個變異都讓某一條變紅', { timeout: 1800000 },
       for (const f of files) cpSync(join(DASH, f), join(dir, f));
       writeFileSync(join(dir, file), src.replace(from, () => to));
       const bad = await nodeChecks(await import(pathToFileURL(join(dir, 'odin-glass.mjs')).href));
-      assert.ok(bad.length > 0, `${name}: survived`); t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`);
+      if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`); else survived.push(name);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
   for (const [name, [file, from, to]] of Object.entries(BROWSER_MUTANTS)) {
     if (!picked(name)) continue;
     const src = read(file); assert.equal(src.split(from).length - 1, 1, `${name}: its text is in ${file} once`);
     const bad = check(await measure({ [file]: src.replace(from, () => to) }));
-    assert.ok(bad.length > 0, `${name}: survived`); t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`);
+    if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`); else survived.push(name);
   }
+  assert.deepEqual(survived, [], 'survived');
 });

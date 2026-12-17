@@ -13,6 +13,6 @@ export const MUTANTS = {
   '天氣：雲霧不刪貼圖': ['odin-rbl-effect-free.mjs', '  freeCloudTextures(CloudWeatherEffect);\n', '', 'A'],
   '後製：不刪通道 program': ['odin-rbl-effect-free.mjs', '  freePassPrograms(PostProcess, WebGL);\n', '', 'A'],
   '光場：不刪 quad 緩衝': ['odin-gfx.mjs', 'g.deleteBuffer(quad); quad = null;', '', 'A'],
-  '玻璃擦痕：換圖不刪擦痕貼圖': ['odin-glass.mjs', 'const dropWipe = () => { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = null;', 'const dropWipe = () => { wipeTex = mask = null;', 'A'],
+  '玻璃擦痕：換圖不刪擦痕貼圖': ['odin-glass.mjs', 'const dropWipe = () => { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = beads = null;', 'const dropWipe = () => { wipeTex = mask = beads = null;', 'A'],
   '天翼傷害：lastMiss 回到 Map': ['odin-tw-damage.mjs', 'let lastMiss = new WeakMap();', 'let lastMiss = new Map();', 'C'],
 };
