@@ -136,10 +136,14 @@ export async function nodeChecks(mod) {
   ok(sim.list.length === 0, `push: ${sim.list.length} drops left after 11 s`);
   const fb = rig(mod); drag(fb, 10, [[4, 300], [4, 500]]); ok(fb.g.diagnostics().beads === 0, 'fog: water pushed on a dry glass');
   w.setMap('prt_fild08'); w.frame(); ok(w.g.diagnostics().beads === 0, 'map change: pushed drops kept');
+  // N10 換 WebGL 環境（#911 contextRestored）：擦痕貼圖是 boot 之後建的、殼不重放：下一幀在新環境重建並整張重傳（這一幀沒有淡出也要傳）
+  const cr = rig(mod); drag(cr, 11, [[4, 300], [4, 500]]); cr.frame(70); const st = cr.log.storage, sb = cr.log.sub;
+  cr.g.contextRestored(); cr.frame(1);
+  ok(cr.log.storage === st + 1 && cr.log.sub === sb + 1 && cr.u.uWipeOn?.[0] === 1, `context restored: wipe texture not rebuilt (storage +${cr.log.storage - st}, upload +${cr.log.sub - sb})`);
   return bad;
 }
 
-void test('G3 擦痕（node）：手指寬、霧維持 8～12 秒後從邊緣長回、水滴依雨量 2～5 秒補回；claims 規則表（整片起霧、淡霧區、連筆）；點一下不擦；一幀多點；推水；擦痕貼圖用完就還；沙不算霧', async () => {
+void test('G3 擦痕（node）：換 WebGL 環境重建擦痕貼圖；手指寬、霧維持 8～12 秒後從邊緣長回、水滴依雨量 2～5 秒補回；claims 規則表（整片起霧、淡霧區、連筆）；點一下不擦；一幀多點；推水；擦痕貼圖用完就還；沙不算霧', async () => {
   assert.deepEqual(await nodeChecks(await import('../ops/ro-stack/dashboard/odin-glass.mjs')), []);
 });
 
@@ -250,14 +254,23 @@ async function windowSwipe(page, touch, on) {
   await page.waitForTimeout(300);
   return r;
 }
+const SAND_TERM = 'uSand * (1.0 - 0.8 * fogGone)';
 export async function measure(served = {}) {
-  return withPage(served, async (page, touch) => {
+  const r = await withPage(served, async (page, touch) => {
     const on = await gestures(page, touch, true), off = await gestures(page, touch, false);
     Object.assign(on, await windowSwipe(page, touch, true)); Object.assign(off, await windowSwipe(page, touch, false));
     const listeners = await page.evaluate(() => window.listeners.filter(l => l.rubs)), glassCalls = await page.evaluate(() => window.glassCalls);
-    // 真 WebGL 像素：雨夜擦一道橫的（畫布上 1/3 高），霧天擦左邊一道直的，沙天同樣；擦前、擦完當下、2 秒、8 秒、14.5 秒，和玻璃關比
+    return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog', 'sand']) };
+  });
+  // 無沙玻璃：同一道沙天擦痕，著色器只把沙那一項設 0（原檔，不吃變異）
+  r.px.sand.g0 = (await withPage({ 'odin-glass-glsl.mjs': read('odin-glass-glsl.mjs').replace(SAND_TERM, '0.0') }, async page => ({ px: await pixelRun(page, ['sand']) }))).px.sand;
+  return r;
+}
+async function pixelRun(page, kinds) {
+  {
+    // 真 WebGL 像素：雨夜擦一道橫的（畫布上 1/3 高），霧天擦左邊一道直的，沙天同樣（沙另跑一頁「只把沙那一項設 0」的同一份著色器當無沙玻璃：反光等擦不掉的玻璃層不算沙）；擦前、擦完當下、2 秒、8 秒、14.5 秒，和玻璃關比
     const px = {};
-    for (const [w, ms, pts] of [['rain', '23:00', [[CX + 30, CY + 200], [CX + PW - 30, CY + 200]]], ['fog', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]], ['sand', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]]]) {
+    for (const [w, ms, pts] of [['rain', '23:00', [[CX + 30, CY + 200], [CX + PW - 30, CY + 200]]], ['fog', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]], ['sand', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]]].filter(([w]) => kinds.includes(w))) {
       const at = Date.parse(`2026-12-10T${ms}:00+08:00`);
       const shot = async () => { await page.evaluate(() => { window.frame(); window.frame(); }); return page.evaluate(() => window.pixels()); };
       await page.evaluate(([w2, a]) => { window.glassOn = false; window.glass.force({ weather: w2, ms: a, wet: w2 === 'rain' ? 1 : 0 }); }, [w, at]);
@@ -273,11 +286,14 @@ export async function measure(served = {}) {
       await run(6500);
       px[w] = { off: off2, before, now, s2, s8, s14: await shot(), pts };
     }
-    return { on, off, listeners, glassCalls, px };
-  });
+    return px;
+  }
 }
 
 // 區域平均差（0～255）：畫布緩衝座標（readPixels 從下往上），fn(x, y) 用 CSS 座標判斷
+// 去掉整片均勻差之後的平均差：擦過的濕玻璃那層薄水痕（R2 ③，整片一樣亮一點）不算，只看還剩的水滴紋理
+const texture = (a, b, fn) => { const m = [0, 0, 0]; let n = 0; const each = f => { for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const cx = CX + (x + 0.5) * PW / CW, cy = CY + PH - (y + 0.5) * PH / CH; if (fn(cx, cy)) f((y * CW + x) * 4); } };
+  each(i => { for (let k = 0; k < 3; k++) m[k] += a[i + k] - b[i + k]; n++; }); let s = 0; each(i => { for (let k = 0; k < 3; k++) s += Math.abs(a[i + k] - b[i + k] - m[k] / n); }); return s / n / 3; };
 const region = (a, b, fn) => { let s = 0, n = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const cx = CX + (x + 0.5) * PW / CW, cy = CY + PH - (y + 0.5) * PH / CH; if (!fn(cx, cy)) continue; const i = (y * CW + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } return s / n / 3; };
 // 擦痕裡看到的場景＝COMP_FS 的 4 個雙線性取樣（-1.5、+0.5 像素）＝以 (x-2..x+1, y-2..y+1) 的 4×4 平均（去原廠遮擋物網點）；邊緣照 CLAMP_TO_EDGE
 const box4 = a => { const o = a.slice(), c = (v, n) => Math.min(n - 1, Math.max(0, v)); for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) for (let k = 0; k < 3; k++) { let t = 0; for (let j = -2; j <= 1; j++) for (let i = -2; i <= 1; i++) t += a[(c(y + j, CH) * CW + c(x + i, CW)) * 4 + k]; o[(y * CW + x) * 4 + k] = t / 16; } return o; };
@@ -315,7 +331,10 @@ export function check(r) {
     const outside = (x, y) => !near(p.pts, 60)(x, y) && (w === 'rain' ? Math.abs(y - p.pts[0][1]) < 120 : x < CX + 20 && y > CY + 470);
     const keep = region(p.now, p.off, outside), keepWas = region(p.before, p.off, outside);
     ok(was > 3, `${w}: nothing on the glass to wipe (${was.toFixed(2)})`);
-    if (w === 'sand') ok(now > was * 0.1 && now < was * 0.35, `sand: about 20% left after the wipe (${(now / was).toFixed(2)})`);
+    if (w === 'sand') { const sWas = region(p.before, p.g0.before, band), sNow = region(p.now, p.g0.now, band); // 沙：和無沙玻璃（同一道擦痕）比
+      ok(sWas > 3 && sNow > sWas * 0.1 && sNow < sWas * 0.35, `sand: about 20% left after the wipe (${(sNow / sWas).toFixed(2)} of ${sWas.toFixed(2)})`); }
+    else if (w === 'rain') { const tex = texture(p.now, soft, band); // 雨：水滴紋理擦掉；擦過處留一層薄水痕（R2 ③），均勻、淡（< 三成）
+      ok(tex < was * 0.12 && now < was * 0.3, `rain: the wiped band is not clear (texture ${tex.toFixed(2)}, film ${now.toFixed(2)} of ${was.toFixed(2)})`); }
     else ok(now < was * 0.12, `${w}: the wiped band is not clear (${now.toFixed(2)} of ${was.toFixed(2)})`);
     ok(keep > keepWas * 0.6, `${w}: outside the stroke was wiped too (${keep.toFixed(2)} of ${keepWas.toFixed(2)})`);
     if (w === 'fog') ok(s2 < was * 0.2 && s8 < was * 0.35, `fog: back too soon (2 s ${s2.toFixed(2)}, 8 s ${s8.toFixed(2)} of ${was.toFixed(2)})`);
@@ -327,7 +346,7 @@ export function check(r) {
 
 void test('G3 擦痕（瀏覽器）：PLAN §6 三項驗證＋全螢幕／一般視窗都能擦、一般視窗照捲；淡霧區轉鏡頭、純點一下照原本、連筆；擦痕裡清楚、霧維持 8 秒、14.5 秒長回、水滴補回、沙剩 20%', { timeout: 400000 }, async t => {
   const r = await measure();
-  for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12), soft = box4(p.off); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, soft, band).toFixed(2)} 2s ${region(p.s2, soft, band).toFixed(2)} 8s ${region(p.s8, soft, band).toFixed(2)} 14.5s ${region(p.s14, p.off, band).toFixed(2)}`); }
+  for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12), soft = box4(p.off); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, soft, band).toFixed(2)} texture ${texture(p.now, soft, band).toFixed(2)}${w === 'sand' ? ` sandLeft ${(region(p.now, p.g0.now, band) / region(p.before, p.g0.before, band)).toFixed(2)}` : ''} 2s ${region(p.s2, soft, band).toFixed(2)} 8s ${region(p.s8, soft, band).toFixed(2)} 14.5s ${region(p.s14, p.off, band).toFixed(2)}`); }
   t.diagnostic(`scroll ${r.on.scroll}/${r.off.scroll} rubs fog ${r.on.fog.rubs} window ${r.on.window.rubs} listeners ${r.listeners.length}`);
   assert.deepEqual(check(r), []);
 });
@@ -350,9 +369,9 @@ const NODE_MUTANTS = {
   pushNeverFlows: ['odin-glass.mjs', 'if (b.r >= 0.75 * R) { b.go = true; cur[k] = null; }', ''],
   pushNeverLeaves: ['odin-glass.mjs', 'if (!b.go && b.age > 4) b.a -= dt;', ''],
   pushOnDryGlass: ['odin-glass.mjs', 'water = Math.max(params.rain, params.wet) > 0.2;', 'water = true;'],
-  wideFinger: ['odin-glass.mjs', 'r: 18,', 'r: 30,'],
+  wideFinger: ['odin-glass.mjs', 'r: 15,', 'r: 30,'],
   sandNotMisted: ['odin-glass.mjs', '((p?.fog ?? 0) + (p?.sand ?? 0))', '(p?.fog ?? 0)'],
-  flatStroke: ['odin-glass.mjs', 'const k = d < 1 ? 1 - 0.1 * d * d : 0.9 * clamp01((1.3 - d) / 0.3)', 'const k = d < 1 ? 1 : 0'],
+  flatStroke: ['odin-glass.mjs', 'const k = d < 1 ? 1 - 0.1 * d * d : 0.9 * smooth(1.6, 1, d)', 'const k = d < 1 ? 1 : 0'],
   fogSlow: ['odin-glass.mjs', 'fogS: 14,', 'fogS: 18,'],
   fogFast: ['odin-glass.mjs', 'fogS: 14,', 'fogS: 8,'],
   dropsNotByRain: ['odin-glass.mjs', 'mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain))', 'GLASS.rub.rainS[0]'],
@@ -360,9 +379,12 @@ const NODE_MUTANTS = {
   noFade: ['odin-glass.mjs', '    if (mask && t - fadeAt >= GLASS.rub.fadeMs) {', '    if (false) {'],
   keepsTexture: ['odin-glass.mjs', '    if (mask && !mask.live()) { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = null; }', ''],
   mapKeepsWipe: ['odin-glass.mjs', 'envAt = -Infinity; dropWipe(); }', 'envAt = -Infinity; }'],
-  freeKeepsWipe: ['odin-glass.mjs', 'T = null; dropWipe(); };', 'T = null; };'],
+  freeKeepsWipe: ['odin-glass.mjs', 'const free = () => { freeT(); dropWipe(); };', 'const free = () => { freeT(); };'],
   noUpload: ['odin-glass.mjs', '    if (!mask || !bytes) return wipeTex;', '    if (!mask || !bytes || wipeTex) return wipeTex;'],
   wipeNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uWipeOn, wt ? 1 : 0);', 'g.uniform1f(c.uWipeOn, 0);'],
+  resizeDropsWipe: ['odin-glass.mjs', '    freeT(); T = { a: target(w, h)', '    free(); T = { a: target(w, h)'],
+  restoredKeepsWipe: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; }'],
+  restoredNoUpload: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; wipeTex = null; }'],
   sandNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uSand, p.sand);', ''],
   claimsAnyPoint: ['odin-glass.mjs', "if (!b || x < b.left || x > b.right || y < b.top || y > b.bottom) return false;", 'if (!b) return false;'],
 };

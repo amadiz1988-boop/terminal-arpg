@@ -126,6 +126,7 @@ export function wipeMask(w, h) {
       }
     },
     fade(by) { if (!live) return; live = false; dirty = true; for (let n = 0; n < val.length; n++) if (val[n] > 0) { val[n] = Math.max(0, val[n] - by); live ||= val[n] > 0; } },
+    again() { dirty = live; }, // 換了新的 WebGL 環境：整張重新上傳
     take() { if (!dirty) return null; dirty = false; for (let n = 0; n < val.length; n++) bytes[n] = val[n] * 255 + 0.5; return bytes; }, // Uint8Array 存值時截掉小數＝四捨五入
   };
 }
@@ -186,7 +187,8 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   let mask = null, wipeTex = null, fadeAt = 0, beads = null, beadAt = 0, lastRub = -Infinity; const rubs = new Map();
   const P4 = new Float32Array(GLASS.rub.push * 4), PT = new Float32Array(GLASS.rub.push);
   const dropWipe = () => { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = beads = null; rubs.clear(); };
-  const free = () => { if (T) for (const t of [T.a, T.b, T.d]) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } T = null; dropWipe(); };
+  const freeT = () => { if (T) for (const t of [T.a, T.b, T.d]) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } T = null; };
+  const free = () => { freeT(); dropWipe(); };
   const box = () => { const b = gl.canvas?.getBoundingClientRect?.(); return b && b.width > 0 && b.height > 0 ? b : null; }; // 畫布在頁面上的位置（client px）
   function stamp(t) { // 這一幀：每根擦著的手指從上次的點蓋到現在的點（一指一個膠囊；雨天兩側推出水珠）；擦痕 15 Hz 淡一次
     const moving = [...rubs.values()].some(r => r.to.length), b = moving || beads ? box() : null, water = Math.max(params.rain, params.wet) > 0.2;
@@ -221,7 +223,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   const ensure = (W, H, div) => {
     const w = Math.max(1, Math.round(W / div)), h = Math.max(1, Math.round(H / div));
     if (T && T.d.w === w && T.d.h === h) return T;
-    free(); T = { a: target(w, h), b: target(w, h), d: target(w, h), div }; return T;
+    freeT(); T = { a: target(w, h), b: target(w, h), d: target(w, h), div }; return T; // 尺寸變了／換了環境：只換目標，擦痕留著（轉向由 stamp 判）
   };
   const draw = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
 
@@ -327,7 +329,8 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     return r;
   };
   return {
-    contextRestored() { T = null; query = null; }, // G8L-211 resume-freeze：換了新的 WebGL 環境（odin-rbl-context.mjs）：模糊／水滴的目標下一幀照尺寸重建；程式、髒污圖、四邊形由殼重放
+    contextRestored() { T = null; query = null; wipeTex = null; mask?.again(); }, // G8L-211 resume-freeze：換了新的 WebGL 環境（odin-rbl-context.mjs）：模糊／水滴的目標下一幀照尺寸重建；程式、髒污圖、四邊形由殼重放；
+    // 擦痕貼圖是 boot 之後才建的（殼不重放）：舊環境的丟掉、下一幀在新環境重建並整張重傳；推開的水珠走 uniform，沒有貼圖
     level: () => level,
     params: () => ({ ...params, slantNow: slant }),
     // 頁面的手指（client px）：claims＝起點在霧／水上（擦、不轉鏡頭）；rub(id, x, y)＝那根手指移到 (x, y)（第一次＝按下的點；x null＝放開）
