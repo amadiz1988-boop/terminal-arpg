@@ -34,7 +34,7 @@ import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false }) {
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}) }) {
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() };
@@ -42,8 +42,8 @@ export function installHunt({ lens, panel, exploring = () => false }) {
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
   // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
   const guard = createComicGuard(); let comicWas = false, resumed = false;
-  // 真機紀錄（odin-hunt-diary.mjs）：只在狩獵沉浸中記；context lost 不論何時都記一筆。
-  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { dofLevel: cinema.diagnostics().dof?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
+  // 真機紀錄（odin-hunt-diary.mjs，G8L-211 crash-report）：地圖畫面每一幀都記（每 10 秒一筆水位）；where()：舞台給地圖與畫面增強等級；模式在這裡判。
+  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', dofLevel: cinema.diagnostics().dof?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
   // R4：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）；context lost 時 handle 全作廢，下次用到時重建。
   const panes = createPanes();
   try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); }); } catch { /* no canvas yet */ }
@@ -286,10 +286,10 @@ export function installHunt({ lens, panel, exploring = () => false }) {
   MapRenderer.onRender = function huntRender(tick, gl) {
     const flown = drone.on() && droneFrame();
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
+    if (lastTick) diary.frame(tick, tick - lastTick, comicWas); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
     if (flown) { pacer.idle(tick); if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {
       if (resumed) { resumed = false; guard.quiet(tick); }
-      if (lastTick) diary.frame(tick, tick - lastTick, comicWas);
       if (lastTick && guard.sample(tick - lastTick, tick, comicWas)) { director.fold(tick); diary.note('fold'); }
       if (comicWas !== Boolean(show.comic)) diary.note(show.comic ? 'comicStart' : 'comicEnd');
       comicWas = Boolean(show.comic);
@@ -319,7 +319,7 @@ export function installHunt({ lens, panel, exploring = () => false }) {
       if (on && exploring() && droneStart(tick)) return;
       if (!on && drone.on()) { droneEnd(false); return; }
       director.set(on, tick); cinema.set(Boolean(on)); guard.reset(); comicWas = false;
-      if (on) { diary.enter(tick); panes.prepare(Renderer.getContext()); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
+      if (on) { diary.note('enter'); panes.prepare(Renderer.getContext()); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
       if (!on) { if (pip) { pip.hidden = true; pipShown = false; } comicHide(); panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。

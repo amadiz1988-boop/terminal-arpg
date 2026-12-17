@@ -1,82 +1,181 @@
-// G8L-211 immersive-hunt-crash（任務條件 R2 第 2 點，FINDINGS #6）：狩獵沉浸的真機紀錄。
-// 規則：沉浸中每 10 秒一筆水位；進出沉浸、分格開始／結束、收回、context lost 各一筆；localStorage 只留最近 20 筆；下次開頁取出一次就清掉；
-// 最後一筆不是 exit＝上次沒有正常離開。只送白名單欄位（不帶帳號、金鑰、聊天）。伺服器：每個帳號都收（不限 canary），總開關關著不收；寫進既有滾動檔。
-// 期望值出處：任務條件 R2 第 2 點原文（10 秒、20 筆、送一次清掉、辨識沒正常離開、不記帳號金鑰聊天、不加新端點）。
+// G8L-211 immersive-hunt-crash → crash-report：遊戲頁的真機紀錄（odin-hunt-diary.mjs）。
+// 規則：地圖畫面每 10 秒一筆水位；進出沉浸、分格、收回、context lost、未捕捉錯誤、切背景（hide）與回來（show）各一筆；localStorage 只留最近 20 筆；
+// pagehide／切背景／連線被接管＝正常（最後一筆 hide）；下次開頁時上一頁最後一筆不是 hide（可見中沒有正常離開）才送一次，送完就沒了。
+// 只送白名單欄位（不帶帳號、金鑰、聊天）。伺服器：每個帳號都收（不限 canary），總開關關著不收；寫進既有滾動檔，加角色、是否測試帳號、收到時間。
+// 期望值出處：immersive-hunt-crash 任務條件 R2 第 2 點（10 秒、20 筆、送一次清掉、不記帳號金鑰聊天、不加新端點）；
+// g211-crash-report prompt.txt a～c（整頁、pagehide／背景＝正常、可見中沒離開＝疑似當機、部署重新整理／接管／登出＝正常、欄位清單、角色與 is_test／G211TEST）。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createHuntDiary, takeHuntDiary, normalizeHuntDiag, DIARY } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
+const page = globalThis[Symbol.for('odin.hunt.diary')] ?? {};
+import { createHuntDiary, takeHuntDiary, normalizeHuntDiag, pauseDiary, deviceOf, countGl, live, DIARY } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
 import { createProductionTelemetry } from '../ops/ro-stack/web-experience/production-telemetry.mjs';
 
-const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), size: () => m.size }; };
+// 一台手機的 localStorage：page() 是一次開頁看到的 Storage（同一份資料，每次開頁一個新物件）。
+const phone = () => { const m = new Map(); return { page: () => ({ getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), size: () => m.size }), map: m }; };
+const memory = () => phone().page();
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const window = ({ ua = IPHONE, standalone = false } = {}) => {
+  const win = new EventTarget();
+  win.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  win.navigator = { userAgent: ua, maxTouchPoints: 5, standalone };
+  win.screen = { width: 393, height: 852 }; win.devicePixelRatio = 3; win.performance = { now: () => 42000 };
+  win.hide = () => { win.document.visibilityState = 'hidden'; win.document.dispatchEvent(new Event('visibilitychange')); };
+  win.show = () => { win.document.visibilityState = 'visible'; win.document.dispatchEvent(new Event('visibilitychange')); };
+  return win;
+};
+const rows = storage => JSON.parse(storage.getItem(DIARY.key) ?? '[]');
+const play = (d, from, to) => { for (let t = from; t <= to; t += 16) d.frame(t, 16, false); };
 
-void test('diary: one water-level row every 10 s of frames, with fps, the worst frame and the worst frame inside a comic', () => {
-  const storage = memory(), d = createHuntDiary({ storage, snap: () => ({ dofLevel: 3, pipLevel: 2, canvasM: 2.96, comics: 4, shot: 'N7' }) });
-  d.enter(0);
+void test('diary: one water-level row every 10 s of map frames, with fps, the worst frame, the worst frame inside a comic and the page fields', () => {
+  const storage = memory(), win = window();
+  const d = createHuntDiary({ storage, win, snap: () => ({ dofLevel: 3, pipLevel: 2, canvasM: 2.96, comics: 4, shot: 'N7', map: 'prt_fild08', mode: 'immersive', gfx: 2 }) });
+  d.frame(0, 16, false); // the first frame opens the window
   for (let t = 16; t < 10000; t += 16) d.frame(t, t === 4000 ? 400 : t === 6000 ? 300 : 16, t > 5000); // the 400 ms frame is outside a comic
-  let rows = JSON.parse(storage.getItem(DIARY.key));
-  assert.deepEqual(rows.map(r => r.kind), ['enter'], 'nothing before 10 s');
+  assert.deepEqual(rows(storage), [], 'nothing before 10 s');
   d.frame(10000, 16, false);
-  rows = JSON.parse(storage.getItem(DIARY.key));
-  const tick = rows.at(-1);
+  const tick = rows(storage).at(-1);
   assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 400); assert.equal(tick.comicMaxMs, 300, 'only the frames inside a comic'); assert.equal(tick.dofLevel, 3); assert.equal(tick.shot, 'N7');
   assert.ok(tick.fps > 55 && tick.fps < 65, `fps ${tick.fps}`);
+  assert.equal(tick.map, 'prt_fild08'); assert.equal(tick.mode, 'immersive'); assert.equal(tick.gfx, 2); assert.equal(tick.up, 42, 'seconds since the page opened');
+  assert.equal(tick.heapMB, undefined, 'no JS heap on this browser: not recorded'); assert.equal(typeof tick.tex, 'number'); assert.equal(typeof tick.buf, 'number');
+  assert.deepEqual(JSON.parse(storage.getItem(`${DIARY.key}.dev`)), { os: 'ios', browser: 'Safari', screen: '393x852', ver: 18, dpr: 3 });
 });
 
 void test('diary: only the last 20 rows are kept', () => {
-  const storage = memory(), d = createHuntDiary({ storage });
-  d.enter(0); for (let i = 0; i < 50; i++) d.note('comicStart');
-  assert.equal(JSON.parse(storage.getItem(DIARY.key)).length, 20);
+  const storage = memory(), d = createHuntDiary({ storage, win: window() });
+  for (let i = 0; i < 50; i++) d.note('comicStart');
+  assert.equal(rows(storage).length, 20);
 });
 
-void test('diary: taken once at the next page open, then gone; a last row other than exit is an unclean end', () => {
-  const s1 = memory(), d1 = createHuntDiary({ storage: s1 });
-  d1.enter(0); d1.note('comicStart');
-  const unclean = takeHuntDiary(s1);
-  assert.equal(unclean.actionId, 'immersive_hunt_diag'); assert.equal(unclean.unclean, true); assert.deepEqual(unclean.rows.map(r => r.kind), ['enter', 'comicStart']);
-  assert.equal(takeHuntDiary(s1), null, 'cleared: nothing the second time'); assert.equal(s1.size(), 0);
-  const s2 = memory(), d2 = createHuntDiary({ storage: s2 });
-  d2.enter(0); d2.note('exit');
-  assert.equal(takeHuntDiary(s2).unclean, false, 'left the normal way');
+void test('crash: visible and never left (killed) is sent once at the next page open; a normal end sends nothing', () => {
+  const p = phone();
+  const killed = createHuntDiary({ storage: p.page(), win: window() }); killed.frame(0, 16, false); play(killed, 16, 20016); // page 1: visible, then the process dies
+  const next = p.page(), sent = takeHuntDiary(next);
+  assert.equal(sent.actionId, 'immersive_hunt_diag'); assert.equal(sent.unclean, true); assert.deepEqual(sent.rows.map(r => r.kind), ['tick', 'tick']);
+  assert.equal(sent.dev.os, 'ios');
+  assert.equal(takeHuntDiary(next), null, 'sent once: nothing the second time on the same page');
+  assert.equal(takeHuntDiary(p.page()), null, 'and nothing on the page after');
+  for (const [name, end] of [['pagehide (closed, reload after a deploy, logout: all navigations)', win => { win.dispatchEvent(new Event('pagehide')); }], ['to the background', win => { win.hide(); }],
+    ['taken over by another window (the page stays and keeps drawing; the director still notes)', () => { pauseDiary(true); page.current.note('comicStart'); return true; }]]) {
+    const q = phone(), win = window(), d = createHuntDiary({ storage: q.page(), win });
+    d.frame(0, 16, false); play(d, 16, 10016); d.note('enter'); if (end(win)) play(d, 10032, 30000); // no frames after a pagehide or in the background
+    assert.equal(takeHuntDiary(q.page()), null, name); // the page died while it was taken: a normal end
+    pauseDiary(false); // the next case starts unpaused
+  }
   assert.equal(takeHuntDiary(memory()), null, 'nothing recorded: nothing sent');
+});
+
+void test("crash: the open page's own rows are never taken as the last page's", () => {
+  const p = phone(), win = window();
+  const before = createHuntDiary({ storage: p.page(), win }); before.frame(0, 16, false); play(before, 16, 10016); win.dispatchEvent(new Event('pagehide')); // last page ended normally
+  const open = p.page(), d = createHuntDiary({ storage: open, win: window() }); d.frame(0, 16, false); play(d, 16, 20016); // this page draws first
+  assert.equal(takeHuntDiary(open), null, 'the report (after the first full) is about the last page only');
+  assert.equal(rows(open).length, 2, 'this page keeps its own rows for the next open');
+});
+
+void test('crash: back from the background and killed while visible is a crash; the paused gap is not the worst frame', () => {
+  const p = phone(), win = window(), d = createHuntDiary({ storage: p.page(), win });
+  d.frame(0, 16, false); play(d, 16, 10016); win.hide(); win.show();
+  d.frame(90000, 80000, false); play(d, 90016, 100016); // the first frame back spans the pause
+  const sent = takeHuntDiary(p.page());
+  assert.deepEqual(sent.rows.map(r => r.kind), ['tick', 'hide', 'show', 'tick']);
+  assert.equal(sent.rows.at(-1).worstMs, 16, 'the pause is not a slow frame');
+});
+
+void test('crash: continuing here after a takeover records again', () => {
+  const p = phone(), win = window(), d = createHuntDiary({ storage: p.page(), win });
+  pauseDiary(true); play(d, 0, 20000); pauseDiary(false); d.frame(20016, 16, false); play(d, 20032, 31000);
+  assert.deepEqual(takeHuntDiary(p.page()).rows.map(r => r.kind), ['hide', 'show', 'tick']);
+});
+
+void test('crash: a context lost and an uncaught error each leave one row (the same error every frame only once; message cut, file name only)', () => {
+  const p = phone(), win = window(), d = createHuntDiary({ storage: p.page(), win });
+  d.note('lost');
+  for (let i = 0; i < 3; i++) win.dispatchEvent(Object.assign(new Event('error'), { message: 'x is <b>undefined</b>\nat', filename: 'https://play.g8land.com/odin-hunt-stage.mjs?v=1#a' }));
+  win.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: new Error('boom') }));
+  const sent = takeHuntDiary(p.page()).rows;
+  assert.deepEqual(sent.map(r => r.kind), ['lost', 'error', 'error']);
+  assert.deepEqual(sent[1], { kind: 'error', t: sent[1].t, msg: 'x is  b undefined /b  at', file: 'odin-hunt-stage.mjs' });
+  assert.equal(sent[2].msg, 'boom');
 });
 
 void test('diary: a storage that throws never stops the game', () => {
   const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('full'); }, removeItem() { throw new Error('denied'); } };
-  const d = createHuntDiary({ storage: bad });
-  assert.doesNotThrow(() => { d.enter(0); d.frame(20000, 16, true); d.note('lost'); });
+  const d = createHuntDiary({ storage: bad, win: window() });
+  assert.doesNotThrow(() => { d.note('enter'); d.frame(0, 16, true); d.frame(20000, 16, true); d.note('lost'); });
   assert.equal(takeHuntDiary(bad), null);
-  assert.doesNotThrow(() => createHuntDiary({ storage: null }).enter(0));
+  assert.doesNotThrow(() => createHuntDiary({ storage: null, win: window() }).note('enter'));
 });
 
-void test('diary: only the allowlisted kinds and numbers leave the phone (no account, token, chat or text)', () => {
+void test('diary: only the allowlisted kinds, numbers and words leave the phone (no account, token, chat or text)', () => {
   const out = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, unclean: true, account: 'x', token: 'y',
-    rows: [{ kind: 'tick', fps: 30, chat: 'hello', accountId: 2000038, shot: 'N7' }, { kind: 'whatever', fps: 1 }, { kind: 'lost', shot: '<script>' }] });
-  assert.deepEqual(out, { actionId: 'immersive_hunt_diag', timestamp: 1, unclean: true, rows: [{ kind: 'tick', fps: 30, shot: 'N7' }, { kind: 'lost' }] });
+    rows: [{ kind: 'tick', fps: 30, chat: 'hello', accountId: 2000038, shot: 'N7', map: 'prt_fild08', mode: 'hunt', tex: 120, cpu: 80 }, { kind: 'whatever', fps: 1 },
+      { kind: 'lost', shot: '<script>', map: '../x', mode: 'god' }, { kind: 'error', msg: 'a'.repeat(121), file: 'a/b.js' }],
+    dev: { os: 'ios', browser: 'Safari', ver: 18, home: true, screen: '393x852', dpr: 3, web: 'web-0123456789abcdef', ua: 'Mozilla', account: 'x', memoryGB: 4 } });
+  assert.deepEqual(out, { actionId: 'immersive_hunt_diag', timestamp: 1, unclean: true,
+    rows: [{ kind: 'tick', fps: 30, tex: 120, shot: 'N7', map: 'prt_fild08', mode: 'hunt' }, { kind: 'lost' }, { kind: 'error' }],
+    dev: { os: 'ios', browser: 'Safari', screen: '393x852', web: 'web-0123456789abcdef', ver: 18, dpr: 3, home: true } });
   assert.equal(normalizeHuntDiag({ actionId: 'other', timestamp: 1, rows: [{ kind: 'tick' }] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', rows: [{ kind: 'tick' }] }), null, 'no timestamp');
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 40 }, () => ({ kind: 'tick' })) }).rows.length, 20);
+  for (const dev of [undefined, null, 0, '', false, 'ios', { home: 1 }, { home: 'yes' }, { os: 'mac', browser: 'Chrome 1', screen: '1x1', web: '<x>', toString: 'x', constructor: 'x' }])
+    assert.equal(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], dev }).dev ?? {}), '{}', `dev ${typeof dev} ${JSON.stringify(dev)}`);
+  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'toString' }, { kind: '__proto__' }, { kind: 'constructor' }] }), null);
 });
 
-void test('server: any account\'s diary is written to the existing rolling file (not only canary); the off switch still stops it', async () => {
+void test('device: iOS / Android / desktop, the browser and its major version, the home screen app, screen and DPR', () => {
+  const of = (ua, extra = {}) => { const w = window({ ua }); w.navigator = { userAgent: ua, maxTouchPoints: extra.touch ?? 0, standalone: extra.standalone }; w.matchMedia = q => ({ matches: extra.display === true && q === '(display-mode: standalone)' }); return deviceOf(w.navigator, w); };
+  assert.deepEqual([of(IPHONE, { standalone: true }).os, of(IPHONE).browser, of(IPHONE).ver, of(IPHONE, { standalone: true }).home], ['ios', 'Safari', 18, true]);
+  assert.deepEqual(of('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1'), { os: 'ios', browser: 'CriOS', screen: '393x852', ver: 131, dpr: 3 });
+  assert.equal(of('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15', { touch: 5 }).os, 'ios', 'an iPad asking for the desktop site');
+  assert.equal(of('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15').os, 'desktop');
+  const android = of('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', { display: true });
+  assert.deepEqual([android.os, android.browser, android.ver, android.home], ['android', 'Chrome', 131, true]);
+  const edge = of('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.2903.70');
+  assert.deepEqual([edge.os, edge.browser, edge.ver, edge.home], ['desktop', 'Edg', 131, undefined]);
+  assert.deepEqual([of('curl/8').browser, of('curl/8').ver], ['other', undefined]);
+  globalThis.__webExperienceTelemetryConfig = { web: 'web-0123456789abcdef' };
+  try { assert.equal(of(IPHONE).web, 'web-0123456789abcdef', 'the page version the server gave'); } finally { delete globalThis.__webExperienceTelemetryConfig; }
+});
+
+void test('live counts: textures and buffers made minus deleted, a double delete counted once, wrapped once', () => {
+  const made = [], gl = { createTexture: () => ({}), deleteTexture: o => made.push(o), createBuffer: () => ({}), deleteBuffer() {} };
+  const start = { ...live };
+  countGl(gl); countGl(gl);
+  const lost = { createTexture: () => null, deleteTexture() {}, createBuffer: () => null, deleteBuffer() {} }; countGl(lost); lost.createTexture(); lost.createBuffer();
+  assert.deepEqual([live.tex - start.tex, live.buf - start.buf], [0, 0], 'a lost context makes nothing');
+  const a = gl.createTexture(), b = gl.createTexture(), c = gl.createBuffer();
+  assert.deepEqual([live.tex - start.tex, live.buf - start.buf], [2, 1]);
+  gl.deleteTexture(a); gl.deleteTexture(a); gl.deleteTexture(null); gl.deleteBuffer(c);
+  assert.deepEqual([live.tex - start.tex, live.buf - start.buf], [1, 0]);
+  assert.equal(made.length, 3, 'every delete still reaches WebGL'); void b;
+  assert.doesNotThrow(() => countGl(null));
+});
+
+void test('server: any account\'s report is written to the existing rolling file (not only canary) with the character, test flags and the time; the off switch still stops it', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'hunt-diary-'));
   try {
     const registry = JSON.parse(readFileSync(new URL('../ops/ro-stack/web-experience/action-registry.json', import.meta.url), 'utf8'));
     const file = path.join(dir, 'web-experience-telemetry.ndjson');
-    const sink = createProductionTelemetry({ registry, enabled: true, canaryAccountIds: [3], rollingFilePath: file });
+    const sink = createProductionTelemetry({ registry, enabled: true, canaryAccountIds: [3], rollingFilePath: file, now: () => 777 });
     const diag = { actionId: 'immersive_hunt_diag', timestamp: 5, unclean: true, rows: [{ kind: 'enter' }, { kind: 'tick', fps: 12, worstMs: 900, accountId: 2000038 }] };
     assert.equal(sink.record(diag, { accountId: 2000038 }).accepted, true, 'a player outside the canary list');
+    assert.equal(sink.record(diag, { accountId: 2000039, characterId: 150105, isTest: true, testUa: true }).accepted, true);
     assert.equal(sink.record({ ...diag, rows: [{ kind: 'nope' }] }, { accountId: 2000038 }).accepted, false, 'nothing allowlisted: rejected');
     await sink.close?.();
     const written = (await readdir(dir)).filter(n => n.startsWith('web-experience-telemetry-')); // the sink day-stamps the file name
     assert.equal(written.length, 1);
     const lines = (await readFile(path.join(dir, written[0]), 'utf8')).trim().split('\n').map(l => JSON.parse(l)).filter(l => l.actionId === 'immersive_hunt_diag');
-    assert.equal(lines.length, 1); assert.equal(lines[0].unclean, true); assert.deepEqual(lines[0].rows, [{ kind: 'enter' }, { kind: 'tick', fps: 12, worstMs: 900 }]);
+    assert.equal(lines.length, 2); assert.equal(lines[0].unclean, true); assert.deepEqual(lines[0].rows, [{ kind: 'enter' }, { kind: 'tick', fps: 12, worstMs: 900 }]);
     assert.ok(!JSON.stringify(lines[0]).includes('2000038'), 'no account in the line');
+    assert.deepEqual([lines[0].at, lines[0].charId, lines[0].isTest, lines[0].testUa], [777, null, null, false], 'unknown test flag stays unknown');
+    assert.deepEqual([lines[1].charId, lines[1].isTest, lines[1].testUa], [150105, true, true]);
+    assert.ok(!JSON.stringify(lines[1]).includes('2000039'), 'no account in the line');
     const off = createProductionTelemetry({ registry, enabled: false, rollingFilePath: path.join(dir, 'off.ndjson') });
     assert.equal(off.record(diag, { accountId: 3 }).accepted, false, 'telemetry off: not written');
     await off.close?.();
