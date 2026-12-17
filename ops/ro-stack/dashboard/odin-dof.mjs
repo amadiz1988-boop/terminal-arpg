@@ -62,26 +62,33 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   const fbos = new Map();
   // 舞台第一次 set() 之前照舊掛（odin-cinema-stage.mjs:154-155 裝好就 set(on)，正式版沒有這段空檔；直接裝來畫的呼叫端照舊讀得到深度）。
   const wantDepth = () => (resident || !told) && level < LEVEL.TILT;
+  // G8L-211 iphone-hang 17:15（一按沉浸就卡死）：換深度時先卸下並刪掉舊的、再建新的（舊寫法先建後刪，全螢幕兩組各多一份深度，約 +27 MB 的瞬間峰值）。
   function toTexture(g, fbo, w, h) {
-    const d = g.createTexture();
     g.bindFramebuffer(g.FRAMEBUFFER, fbo.framebuffer);
+    g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, null); g.deleteRenderbuffer(fbo.rbo); fbo.rbo = null;
+    const d = g.createTexture();
     g.bindTexture(g.TEXTURE_2D, d);
     g.texImage2D(g.TEXTURE_2D, 0, g.DEPTH_COMPONENT24, w, h, 0, g.DEPTH_COMPONENT, g.UNSIGNED_INT, null);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.NEAREST], [g.TEXTURE_MAG_FILTER, g.NEAREST], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
     g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, d, 0);
     const complete = g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE;
-    if (complete) { g.deleteRenderbuffer(fbo.rbo); fbo.rbo = null; depthOf.set(fbo.texture, d); }
-    else { g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, fbo.rbo); g.deleteTexture(d); } // the renderbuffer back: Legacy's own buffer
-    g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, null);
+    g.bindTexture(g.TEXTURE_2D, null);
+    if (complete) depthOf.set(fbo.texture, d);
+    else { g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, null, 0); g.deleteTexture(d); attachRenderbuffer(g, fbo, w, h); } // a renderbuffer back: Legacy's own buffer
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
   }
   function toRenderbuffer(g, fbo, w, h) {
+    g.bindFramebuffer(g.FRAMEBUFFER, fbo.framebuffer);
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, null, 0); g.deleteTexture(depthOf.get(fbo.texture)); depthOf.delete(fbo.texture);
+    attachRenderbuffer(g, fbo, w, h);
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
+  }
+  function attachRenderbuffer(g, fbo, w, h) { // the framebuffer bound; Legacy frees fbo.rbo itself (PostProcess.js:148/160/205/217/268)
     const rbo = g.createRenderbuffer();
     g.bindRenderbuffer(g.RENDERBUFFER, rbo);
     g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT16, w, h);
-    g.bindFramebuffer(g.FRAMEBUFFER, fbo.framebuffer);
     g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, rbo);
-    g.deleteTexture(depthOf.get(fbo.texture)); depthOf.delete(fbo.texture); fbo.rbo = rbo; // Legacy frees fbo.rbo itself (PostProcess.js:148/160/205/217/268)
-    g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindRenderbuffer(g.RENDERBUFFER, null);
+    fbo.rbo = rbo; g.bindRenderbuffer(g.RENDERBUFFER, null);
   }
   // 開關沉浸、降級時：掛或拆深度貼圖；景深整個不畫（關著或降到 NONE）時，半解析度模糊緩衝也放掉（render 用到時會重建，:116）。
   function settle(g) {
@@ -161,6 +168,8 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   let windowFrom = 0, intervals = [], probe = null;
   return {
     // On while 沉浸模式 is on (resident); off gives Legacy's own path back (no pass, the scene straight to the screen).
+    // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-context.mjs）：程式由殼重放；四邊形與半解析度模糊緩衝是之後建的、不重放：放掉舊的、重建四邊形
+    contextRestored() { half = []; quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW); },
     set(on) { told = true; resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } settle(gl); },
     // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up, dir 'near' | 'far').
     aim(spec) { Object.assign(want, spec); },
