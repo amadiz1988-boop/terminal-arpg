@@ -87,7 +87,7 @@ export function photoOf(l) {
   if (night >= 0.5) return 'night';
   return cover >= 0.33 ? 'cloudy' : 'clear';
 }
-const gainOf = l => PHOTO.night.map(g => 1 + (g - 1) * Math.min(1, Math.max(0, Number(l.night) || 0))); // 越晚越暗（夜景照片在夜深＝PHOTO.night；雨夜的陰天照片也是）
+const gainOf = l => PHOTO.night.map(g => 1 + (g - 1) * (Number(l.night) || 0)); // 越晚越暗（night 0～1，skyLookOf；夜景照片在夜深＝PHOTO.night，雨夜的陰天照片也是）
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
