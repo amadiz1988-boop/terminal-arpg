@@ -149,7 +149,7 @@ function page(broker) {
     let lastState = null, inventoryLoading = true, inventoryItems = [], optimisticItemActions = new Map(), inventoryItemClickTimer = null;
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, streamWatchdog = null, connectionLock = null;
     let stateRefreshInFlight = null, stateRefreshInFlightFull = false, stateRefreshInFlightEntry = false, sessionStartedAt, sessionEndedAt, currentRunning = false;
-    let statCommandQueue = [];
+    let lastQuestFullRevision = null, statCommandQueue = [];
     const authenticated = true, webViewerId = 'viewer', stateStreamHeartbeatMs = 15_000;
     const ObservationInterest = { NO_WEB: 'NO_WEB', HIDDEN: 'HIDDEN', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE',
       INVENTORY_PAGE: 'INVENTORY_PAGE', OTHER_GAME_PAGE: 'OTHER_GAME_PAGE', IDLE_PAGE: 'IDLE_PAGE' };

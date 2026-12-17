@@ -31,7 +31,7 @@ function screen() {
     'syncAutomationControls', 'setCharacter', 'renderMinimap', 'setMusicContext', 'setInventory', 'setEquipment',
     'setServices', 'setSupplyCycle', 'syncGrindTargetSummary']) context[name] = () => {};
   loadDashboardCore({files: ['state-delta', 'state-delta-view', 'state-apply'], autoRequires: false, context: context});
-  vm.runInContext('let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning;' +
+  vm.runInContext('let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning, lastQuestFullRevision;' +
     ['duration', 'lootEmptyPlaceholder', 'setLoot', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
       'stateDomainForLiveField', 'lastInvalidCharacterStatSignature', 'finiteNumber', 'reportInvalidCharacterStatPayload',
       'mergeDomainRevisions', 'stateDomainIsFresh', 'pushedValueOmitted', 'withoutOmittedFields', 'mergeProjectedDerived',

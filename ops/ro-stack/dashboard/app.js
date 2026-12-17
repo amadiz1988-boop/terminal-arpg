@@ -530,6 +530,7 @@ let authenticated = false,
   chatCapabilities = null,
   pendingChatRows = new Map(),
   taskCommandPendingUntil = 0,
+  lastQuestFullRevision = null,
   mediaRecorder = null,
   voiceStream = null,
   voiceChunks = [],
@@ -7968,6 +7969,8 @@ function applyStateBody(incoming) {
   lastState = state;
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
+  if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
+    lastQuestFullRevision = state.derived.domainRevisions.quest;
   if (state.needsCharacter) {
     show($('#auth'));
     show($('#loginForm'), false);
