@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { setImmediate as turn } from 'node:timers/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { parse } from 'acorn';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const app = new URL('../ops/ro-stack/dashboard/app.js', import.meta.url);
-const source = readFileSync(app, 'utf8');
+const source = playerPageSource();
 const path = '/ro/client/showcase/manifest.json';
 const manifest = { version: 'fixture', body: {}, hair: {} };
 const character = { charId: 7, classId: 0, name: '測試角色' };

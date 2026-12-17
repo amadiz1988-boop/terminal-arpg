@@ -16,6 +16,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import test, { after, before } from 'node:test';
 import { VIEWPORTS, eyeScripts, launch, productSource, seamPage } from './lib/odin-seam-gap-browser.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const STAGE_FILE = 'odin-rbl-stage.mjs';
@@ -172,7 +173,7 @@ test('mutant of rule 7 fails', { timeout: 180000 }, async () => {
 });
 
 // 規則 6（C）：bundle 與原始碼一致（產生器 --check，逐位元組）；app.js 先載 bundle、散檔備援；進遊戲畫面後排閒置預熱；舞台提供 warm。
-const APP = readFileSync(join(DASH, 'app.js'), 'utf8');
+const APP = playerPageSource();
 test('rule 6: the Legacy stage bundle is current, loaded first, warmed at idle', { timeout: 300000 }, () => {
   const run = spawnSync(process.execPath, [join(DASH, '../../../scripts/gen-odin-rbl-bundle.mjs'), '--check'], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stdout + run.stderr);

@@ -5,7 +5,8 @@ import {readFileSync} from 'node:fs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+import { playerPageSource } from './lib/player-page-source.mjs';
+const app = playerPageSource();
 const section = (start, end) => {
   const at = app.indexOf(start), until = app.indexOf(end, at);
   assert.ok(at >= 0 && until > at, start);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const start = source.indexOf("      if (viewMode === 'entry') {");
@@ -32,7 +33,7 @@ test('I-07 entry returns the exact cached world projection, including unhealthy 
 });
 
 test('I-07 actual entry renderer applies incoming world once and keeps the lamp when world is omitted', () => {
-  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   const start = app.indexOf('function applyGameEntryLeanState(');
   const body = app.slice(start, app.indexOf('\n}', start) + 2);
   const nodes = new Map(), worlds = [];

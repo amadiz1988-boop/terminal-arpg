@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import '../ops/ro-stack/dashboard/world-map-grid.js';
 import { createWorldMapTeleportPresentation } from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
 import { NATIVE_COMBAT_EVENT_TYPES, nativeLifeEventLine } from '../ops/ro-stack/web-observation.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 function fixture(rejectMedia = false) {
   const calls = []; let end;
@@ -62,7 +63,7 @@ test('native Fly ledger projects success only, not rejection', () => {
 });
 
 test('browser wiring retains authoritative and nonconsumable gates', async () => {
-  const source = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+  const source = await playerPageSource();
   assert.match(source, /worldMapTravelPresentation\.preflightAccepted/);
   assert.match(source, /worldMapTravelPresentation\.authoritativeArrival\(arrival\.player\.currentMap/);
   assert.doesNotMatch(source, /authoritativePositionChanged/, 'R3：道具指令只看本 commandId 的 Native 結果，不從背包或位置推定');
@@ -98,7 +99,7 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
 
 test('destination list omits unknown town levels and preserves real and wild levels',async()=>{
  const core=globalThis.RainbowWorldMap;
- const source=await readFile('ops/ro-stack/dashboard/app.js','utf8');
+ const source=await playerPageSource();
  const html=await readFile('ops/ro-stack/dashboard/index.html','utf8');
  assert.doesNotMatch(html,/id="worldMapSaveCurrentTown"/);
  assert.doesNotMatch(source,/worldMapSaveCurrentTown|saveCurrentWorldMapTown|worldMapSavePending|api\('\/api\/saved-town'/);

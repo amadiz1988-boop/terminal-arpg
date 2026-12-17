@@ -4,9 +4,10 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import { projectLiveSnapshot } from '../ops/ro-stack/web-observation.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 function actual(source, name) {
   const match = source.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));
   assert.ok(match, `missing function ${name}`);

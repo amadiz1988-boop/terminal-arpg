@@ -9,12 +9,13 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = (name) => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout, AbortController, console };
 context.globalThis = context;
 loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
-const app = dash('app.js').replaceAll('\r\n', '\n');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const a = app.indexOf('function rejectAppCommand('), b = app.indexOf('async function waitAppCommandAcrossPages(');
 assert.ok(a >= 0 && b > a, 'production seam: rejectAppCommand');
 const rejectAppCommand = runInNewContext(app.slice(a, b) + '\nrejectAppCommand', context);

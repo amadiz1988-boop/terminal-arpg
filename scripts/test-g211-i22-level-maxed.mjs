@@ -9,10 +9,11 @@ import vm from 'node:vm';
 import test from 'node:test';
 import { projectLiveSnapshot } from '../ops/ro-stack/web-observation.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const MAX_LEVEL_BASE_EXP = 99999999;
 const MAX_LEVEL_JOB_EXP = 999999999;
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 
 function actual(source, name) {
   const match = source.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));

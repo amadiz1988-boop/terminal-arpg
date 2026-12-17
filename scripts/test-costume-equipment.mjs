@@ -19,11 +19,12 @@ import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { commandWriteGrant, createCommandGate } from '../ops/ro-stack/command-gate.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const gate = createCommandGate({ mode: 'enforce' });
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const source = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
-const client = read('ops/ro-stack/dashboard/app.js');
+const client = playerPageSource();
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
 const pool = readPool(read('docs/ro-asset-index/gacha-costume-pool.tsv'));
 const plain = (value) => JSON.parse(JSON.stringify(value));

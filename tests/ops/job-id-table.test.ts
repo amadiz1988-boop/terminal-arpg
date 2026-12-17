@@ -87,12 +87,10 @@ function violations(files: Record<string, string>): string[] {
   if (table.length !== expected.length) out.push('extra table rows');
 
   const names = objectAfter(files[APP], 'const jobNames = {', '  firstJobs = {');
-  const appKeys = objectAfter(files[APP], 'const showcaseJobKeys = Object.freeze({', 'const showcaseActionLabels');
   const resolverKeys = objectAfter(files[RESOLVER], 'const jobBodyKeys = Object.freeze({', '  const normalize');
   const uiNames = objectAfter(files[CHANGE_UI], 'export const JOB_NAMES = Object.freeze({', 'export const jobName');
   for (const [id, zh, key] of expected) {
     if (names[id] !== zh) out.push(`app.js jobNames[${id}]=${String(names[id])}`);
-    if (appKeys[id] !== key) out.push(`app.js showcaseJobKeys[${id}]=${String(appKeys[id])}`);
     if (resolverKeys[id] !== key) out.push(`resolver jobBodyKeys[${id}]=${String(resolverKeys[id])}`);
     if (uiNames[id] !== zh) out.push(`job-change-ui JOB_NAMES[${id}]=${String(uiNames[id])}`);
   }
@@ -181,7 +179,6 @@ describe('G8L-211 job id table', () => {
     const base = readAll();
     const mutants: [string, string, string, string][] = [
       ['table 21 key', TABLE, '"enum": "JOB_CRUSADER2",\n      "key": "crusader"', '"enum": "JOB_CRUSADER2",\n      "key": "taekwon"'],
-      ['app.js keys 21', APP, "  21: 'crusader',", "  21: 'taekwon',"],
       ['app.js names 21', APP, "    21: '十字軍',", "    21: '跆拳',"],
       ['app.js names lose a second job', APP, "    15: '武道家',\n", ''],
       ['resolver keys 21', RESOLVER, "    21: 'crusader',", "    21: 'taekwon',"],

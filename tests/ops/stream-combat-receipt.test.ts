@@ -1,14 +1,14 @@
 import {expect, it} from 'vitest';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {createCombatLog} from '../../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {base, events, item} from '../../scripts/fixtures/g285-combat-frame.mjs';
 import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 // Combat has its own character/generation, including before the state full arrives.
 function client(character: number | null, {delay = false, renderFails = false, nativeCharacter = 150001} = {}) {
-  const app = readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
+  const app = playerPageSource();
   const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s) &&
     ['openStateStream', 'closeStateStream', 'closeStateStreamTemporarily'].includes(s.name!.text));

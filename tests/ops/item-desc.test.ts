@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import * as resolverModule from '../../ops/ro-stack/ro-asset-resolver.mjs';
 import { locateDescription } from '../../scripts/lib/item-description.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 // 急救箱 12110：正式機 R57 說明欄顯示「【資料不足，無法確認】」；它不在 items.json／equipment.json，台服 iteminfo 有說明。
 const FIRST_AID = 12110;
@@ -183,7 +184,7 @@ test('索引檔：每筆都是繁中、無韓文、無色碼以外的怪字、�
 
 test('接線：app.js 開窗呼叫 loadIndexedDescription；dashboard.mjs 有 /api/ro-item-desc 路由並走 getItemDescriptions', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  expect(read('../../ops/ro-stack/dashboard/app.js')).toMatch(/roItemDetail\.loadIndexedDescription\(preview, model, \(id\) => window\.roAssetResolver\.loadItemDescription\(id\)/u);
+  expect(playerPageSource()).toMatch(/roItemDetail\.loadIndexedDescription\(preview, model, \(id\) => window\.roAssetResolver\.loadItemDescription\(id\)/u);
   expect(read('../../ops/ro-stack/dashboard.mjs')).toMatch(/url\.pathname === '\/api\/ro-item-desc' && request\.method === 'GET'[\s\S]{0,300}getItemDescriptions\(ids\)/u);
 });
 

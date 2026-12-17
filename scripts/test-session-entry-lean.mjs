@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dashboard = await readFile('ops/ro-stack/dashboard.mjs', 'utf8');
-const app = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+const app = await playerPageSource();
 
 assert.match(dashboard, /const entryView = sessionView === 'entry';/);
 assert.match(app, /api\('\/api\/session\?view=entry'/);

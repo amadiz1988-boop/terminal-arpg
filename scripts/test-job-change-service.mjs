@@ -9,6 +9,7 @@ import {jobChangeSurface, levelGaps, jobName} from '../ops/ro-stack/dashboard/jo
 import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import {waitJoinPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 let checks = 0;
 const test = async (name, fn) => { await fn(); ++checks; console.log('PASS', name); };
 const id = '11111111-2222-4333-8444-555555555555';
@@ -423,7 +424,7 @@ await test('confirmation cancel and Escape never POST; success updates lv withou
   ui.scene.render('CONFIRMED',{receipt,live:readback,freshTransition:true});assert.equal(ui.shocks(),1);ui.scene.dispose();assert.equal(ui.h.bus.pending().length,0);
   const restored=surface();restored.scene.render('CONFIRMED',{receipt,live:readback,freshTransition:false});assert.equal(restored.shocks(),0);restored.scene.dispose();
 });
-const source=readFileSync(new URL('../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
+const source=playerPageSource();
 const soundCode=source.slice(source.indexOf('let pendingJobChangeSound ='),source.indexOf('function preloadShowcaseSource('));
 const listeners={},sounds=[];
 const audio=vm.createContext({document:{addEventListener:(name,fn)=>listeners[name]=fn},playCombatSound:(...args)=>sounds.push(args)});

@@ -13,10 +13,11 @@ import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = file => process.env.G211_R14E8_BASELINE === '1'
   ? execFileSync('git', ['show', `2c8dbe83:${file}`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const dashboard = read('ops/ro-stack/dashboard.mjs'), app = read('ops/ro-stack/dashboard/app.js');
+const dashboard = read('ops/ro-stack/dashboard.mjs'), app = process.env.G211_R14E8_BASELINE === '1' ? read('ops/ro-stack/dashboard/app.js') : playerPageSource();
 const D = loadDashboardCore({files: ['state-delta'], autoRequires: false, context: {setTimeout, clearTimeout, AbortController, TextDecoder}}).StateDelta;
 const slice = (start, end) => {
   const a = dashboard.indexOf(start), b = dashboard.indexOf(end, a);

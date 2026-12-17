@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 test('gacha and auction close to /?return=world-tree', () => {
   assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /location\.assign\('\/\?return=world-tree'\)/);
@@ -11,7 +12,7 @@ test('gacha and auction close to /?return=world-tree', () => {
     assert.doesNotMatch(read('ops/ro-stack/dashboard/' + p), /location\.assign\('\/(\?tab=quests)?'\)/);
 });
 test('dashboard consumes ?return=world-tree and opens the 世界樹 (quests) tab after entering the game', () => {
-  const app = read('ops/ro-stack/dashboard/app.js');
+  const app = playerPageSource();
   assert.match(app, /params\.get\('return'\) !== 'world-tree'/);
   assert.match(app, /await enterGame\(\)/);
   assert.match(app, /\[data-tab="quests"\]/);

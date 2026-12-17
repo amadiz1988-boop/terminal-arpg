@@ -13,6 +13,7 @@ import {ownershipActionsFrom} from '../ops/ro-stack/command-table.mjs';
 import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 let checks = 0;
 const fixtureOnly = process.argv.includes('--diagnostic-fixture');
 const t = (name, fn) => { if (!fixtureOnly) { fn(); checks++; console.log('PASS', name); } };
@@ -406,7 +407,7 @@ await at('loading window mounts before fresh GET and starts reels only after con
     await new Promise(r => setImmediate(r));
     assert.equal(partial.c.snapshot.inventoryGeneration, 8, 'notice checks materials even with no pending command');
     assert.equal(partial.c.inventoryBlocked, false);
-    const app = readFileSync(file('ops/ro-stack/dashboard/app.js'), 'utf8');
+    const app = playerPageSource();
     const page = {window: {dispatchEvent: event => inventoryEvents.dispatchEvent(event)}, Event, CustomEvent, setTimeout, clearTimeout, structuredClone,
       lastState: {character: {charId: 9}, inventory: after.inventory, inventoryGeneration: 8}, resetAppCommandScope() {}};
     runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), page);

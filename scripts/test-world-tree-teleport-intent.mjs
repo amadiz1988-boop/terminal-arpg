@@ -12,6 +12,7 @@ import {createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, tele
 import {worldMapTeleportCost, worldMapTeleportDecision} from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
 import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import {createLiveStatusView, stoppableAgentModes} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const dash = (file) => read(`../ops/ro-stack/dashboard/${file}`);
@@ -133,7 +134,7 @@ test('free return: any World Tree return to g8l_hub costs 0 and the Web shows no
     }
   }
   assert.doesNotMatch(dash('world-tree-return.mjs'), /費用|Zeny|cost/i, '「回世界樹」 shows no fee');
-  assert.match(dash('app.js'), /\$\('#worldMapConfirmCost'\)\.textContent = '傳送費用：免費';/, 'town confirm says free');
+  assert.match(playerPageSource().replace(/\r\n/g, '\n'), /\$\('#worldMapConfirmCost'\)\.textContent = '傳送費用：免費';/, 'town confirm says free');
   assert.match(read('../ops/ro-stack/dashboard.mjs'),
     /cost: decision\.cost \?\? worldMapTeleportCost\(\{ kind: row\.kind, currentMap, baseLevel, minLevel: row\.minLevel \}\)/);
 });
@@ -155,7 +156,7 @@ test('paid departure: hub -> monster map charges exactly once on success, 0 on f
 });
 
 test('every teleport launcher sends a request id and the server threads it into every step', () => {
-  const app = dash('app.js'), dashboard = read('../ops/ro-stack/dashboard.mjs'), back = dash('world-tree-return.mjs');
+  const app = playerPageSource().replace(/\r\n/g, '\n'), dashboard = read('../ops/ro-stack/dashboard.mjs'), back = dash('world-tree-return.mjs');
   // B2: each World Map press mints one command id, sent as both requestId and commandId (app.js 6963/8704: farm via
   // /api/grind-target, town via /api/world-map-teleport).
   assert.equal((app.match(/body: JSON\.stringify\(\{mapId, requestId: commandId, commandId\}\)/g) ?? []).length, 2,
@@ -221,7 +222,7 @@ function dashboardWorld() {
       readPersistedRelocation: async () => world.marker,
       clearPersistedRelocation: async () => { world.marker = null; },
       readCharacterControllerStatus: async () => status(),
-      readPersistentAgentLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
+      pushedLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
         runtimePhase: world.phase}),
       readAgentStateRow: async () => null, sleep: async () => {},
       getOwnershipCommand: async (_, charId, commandId) => {

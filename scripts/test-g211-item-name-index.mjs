@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const catalog = (file) => JSON.parse(read(`../docs/ro-asset-index/${file}`)).entries;
@@ -105,7 +106,7 @@ test('the bound fails on the linear scan (before) and on an index-less mutation 
 });
 
 test('setLoot never looks up the empty-list placeholder as an item name', () => {
-  const app = read('../ops/ro-stack/dashboard/app.js');
+  const app = playerPageSource();
   const body = app.slice(app.indexOf('const lootEmptyPlaceholder'), app.indexOf('const supplyStageLabels'));
   assert.ok(body.includes('function setLoot'), 'setLoot source slice');
   const run = (source, items) => {

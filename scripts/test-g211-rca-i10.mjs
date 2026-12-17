@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
 import {createContext, runInContext} from 'node:vm';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const lockFixture = () => createTeleportLock({root: {querySelectorAll: () => [], addEventListener() {}}});
 const storageFixture = () => {
@@ -27,7 +28,7 @@ test('I-10 blocked hub return reports current holders without submitting or rele
   assert.deepEqual(lock.reasons, ['world-map']);
 });
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 const extract = name => {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0);

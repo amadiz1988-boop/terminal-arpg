@@ -4,14 +4,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { decodeAct } from './lib/ro-client-image.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const repo = process.cwd();
 const root = join(repo, 'public', 'ro', 'client', 'showcase');
 const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
-const app = readFileSync(
-  join(repo, 'ops', 'ro-stack', 'dashboard', 'app.js'),
-  'utf8',
-);
+const app = playerPageSource();
 const html = readFileSync(
   join(repo, 'ops', 'ro-stack', 'dashboard', 'index.html'),
   'utf8',

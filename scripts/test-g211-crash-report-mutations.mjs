@@ -14,11 +14,11 @@ const D = 'ops/ro-stack/dashboard/odin-hunt-diary.mjs', P = 'ops/ro-stack/web-ex
 const DIARY_TEST = path.join(root, 'scripts/test-g211-odin-hunt-diary.mjs'), CLI_TEST = path.join(root, 'scripts/test-g211-player-crash-report.mjs');
 const MUTANTS = [
   // ---- odin-hunt-diary.mjs: kinds and words
-  ['hide-not-a-kind', D, "'show', 'hide']);", "'show']);"],
+  ['hide-not-a-kind', D, "'show', 'hide', 'enterPress',", "'show', 'enterPress',"], // iphone-hang：KINDS 後面多了 enterPress／step／restored
   ['mode-any-word', D, 'mode: /^(?:hunt|immersive|explore|full)$/', 'mode: /^\\w+$/'],
   ['map-any-text', D, 'map: /^[A-Za-z0-9@._-]{1,24}$/', 'map: /^.{1,24}$/'],
   ['msg-any-text', D, 'msg: /^[^<>\\n]{1,120}$/', 'msg: /^[^]{1,999}$/'],
-  ['dev-dropped', D, ', ...(dev && { dev }) }', ' }'],
+  ['dev-dropped', D, ', ...(dev && { dev }), ...reopen }', ', ...reopen }'], // iphone-hang 18:00：後面多了 nav／gapS（reopen）
   ['home-truthy', D, "input.home === true && { home: true }", "input.home && { home: true }"],
   // ---- deviceOf
   ['ipad-desktop-site-missed', D, " || (/Macintosh/.test(ua) && nav?.maxTouchPoints > 1)", ''],
@@ -49,7 +49,7 @@ const MUTANTS = [
   ['error-ignored', D, "on(win, 'error', e => fault(e?.message, e?.filename));", ''],
   ['rejection-ignored', D, "on(win, 'unhandledrejection', e => fault(e?.reason?.message ?? e?.reason));", ''],
   ['first-frame-counted', D, 'from = tick; frames = 0; worst = 0; comicMax = 0; return; }', 'from = tick; frames = 0; worst = 0; comicMax = 0; }'],
-  ['live-not-recorded', D, '...snap(), ...live,', '...snap(),'],
+  ['live-not-recorded', D, '...snap(), tex: live.tex, buf: live.buf,', '...snap(),'], // iphone-hang：live 多了 texBytes，改成逐欄寫
   ['up-not-recorded', D, "note('tick', { up: (win.performance?.now?.() ?? NaN) / 1000,", "note('tick', {"],
   // ---- production-telemetry.mjs: the crash line
   ['server-no-time', P, 'at: now(), charId', 'charId'],

@@ -7,12 +7,13 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const runClassic = (source, context) => runClassicAppInContext(source, context, appSource);
 
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: deltaContext, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
-const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const appSource = playerPageSource({ 'app.js': process.env.G211_APP_JS && new URL(process.env.G211_APP_JS, import.meta.url) });
 const css = readFileSync(new URL(process.env.G211_STYLES ?? '../ops/ro-stack/dashboard/styles.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL(process.env.G211_INDEX ?? '../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
 const slice = (from, to) => {
@@ -371,7 +372,6 @@ function lockedReaders() {
   });
   runClassic(slice('function restartStatePolling(', 'function setCharacterHeader'), c);
   runClassic(slice('async function refreshOnce(', 'function applyGameEntryLeanState'), c);
-  runClassic(slice('async function reconcileFarmTargetAfterNonJsonResponse(', 'function '), c);
 
   runClassic(slice("document.addEventListener('visibilitychange', async () => {", "window.addEventListener('pagehide'"), c);
   return { c, urls, state, handlers };
@@ -402,7 +402,6 @@ test('lock: an action finally refresh() / waitForState / reconcile loop request 
   const h = lockedReaders();
   await runClassic('(async () => { try { throw new Error("x"); } catch {} finally { await refresh({ full: false }); } })()', h.c);
   assert.equal(runClassic('typeof waitForState', h.c), 'undefined');
-  assert.equal(await runClassic("reconcileFarmTargetAfterNonJsonResponse('m', 300)", h.c), null);
   assert.deepEqual(h.urls, [], 'zero /api/state while locked');
   h.state.locked = false;
   await runClassic('refresh({full:false})', h.c);

@@ -7,13 +7,14 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
 const root = process.env.DS_ROOT ? resolve(process.env.DS_ROOT) : here;
 const stack = join(root, 'ops/ro-stack');
 const read = file => readFileSync(join(stack, file), 'utf8').replaceAll('\r\n', '\n');
 const dash = read('dashboard.mjs');
-const app = read('dashboard/app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const { worldMapTeleportDecision, worldMapTeleportCost } =
   await import(pathToFileURL(join(here, 'ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs')));
 const { projectNativeFarmStats } = await import(pathToFileURL(join(stack, 'web-observation.mjs')) + (process.env.DS_ROOT ? `?r=${Date.now()}` : ''));

@@ -1,11 +1,11 @@
 import {expect, it} from 'vitest';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {parse} from 'acorn';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 // Real app.js boot statement + the resolver loaders it uses (AST extraction), run in a fake page realm where
 // the paperdoll module resolves BEFORE the classic ro-asset-resolver.js script defines window.roAssetResolver.
-const source = readFileSync(new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const source = playerPageSource();
 const ast = parse(source, {ecmaVersion: 'latest', sourceType: 'script'});
 const slice = (node: {start: number; end: number}) => source.slice(node.start, node.end);
 function bootSource(mutate?: (code: string) => string) {

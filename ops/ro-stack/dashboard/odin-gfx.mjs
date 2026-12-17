@@ -211,19 +211,53 @@ export function cloudMean(table, amount = GFX.cloud) {
 
 // 我們要還原的幾個 GL 狀態：在 gl 上包一層記下來，不用 gl.getParameter 查（Chrome 的 getParameter 要和 GPU 程序同步：R4 實量手機 4 倍降速下
 // 每幀約 2.7 ms，是整個畫面增強最大的成本）。只記值、照原樣呼叫，Legacy 的行為不變。初值在安裝時查一次。
-export function trackGlState(gl) {
-  const s = { fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), program: gl.getParameter(gl.CURRENT_PROGRAM), buffer: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
-    viewport: [...(gl.getParameter(gl.VIEWPORT) ?? [0, 0, 0, 0])], blend: [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)), depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) ?? true };
+// G8L-211 iphone-hang 18:00（沉浸分格每幀每格查約 18 個 GL 狀態，odin-hunt-panes kept）：同一個 gl 只包一次（tracked），分格要還原的也記在這裡：
+// 讀取緩衝、目前貼圖單元與各單元的 2D 貼圖、0 號 sampler、VAO、開關（TRACKED_CAPS）、顏色遮罩、清除色、裁切框。刪掉的物件照 GL 規則回到 null（刪掉綁著的＝解除綁定）。
+const tracked = new WeakMap();
+export const GL_LOW = Symbol.for('odin.gl.low'); // odin-rbl-context.mjs 的殼掛在 gl 上的鉤子（沒有殼就沒有）
+export const TRACKED_CAPS = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
+export function trackGlState(gl, full = false) {
+  if (tracked.has(gl)) { const s = tracked.get(gl); if (full) s.extend(); return s; }
+  const read = () => ({ fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), program: gl.getParameter(gl.CURRENT_PROGRAM), buffer: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
+    viewport: [...(gl.getParameter(gl.VIEWPORT) ?? [0, 0, 0, 0])], blend: [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)), depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) ?? true,
+    readFb: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) ?? null, unit: gl.getParameter(gl.ACTIVE_TEXTURE) ?? gl.TEXTURE0, tex2d: new Map(), sampler0: gl.getParameter(gl.SAMPLER_BINDING) ?? null, vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) ?? null,
+    on: Object.fromEntries(TRACKED_CAPS.map(k => [gl[k], Boolean(gl.isEnabled?.(gl[k]))])), mask: [...(gl.getParameter(gl.COLOR_WRITEMASK) ?? [true, true, true, true])], clear: [...(gl.getParameter(gl.COLOR_CLEAR_VALUE) ?? [0, 0, 0, 0])], scissor: [...(gl.getParameter(gl.SCISSOR_BOX) ?? [0, 0, 0, 0])] });
+  // 換了新的 WebGL 環境（odin-rbl-context.mjs）：記的都是舊環境的狀態，照新環境重查一次（installGfx 的 contextRestored）
+  const s = {}, reread = () => { Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); };
+  reread();
+  Object.defineProperty(s, 'reread', { value: reread }); // 不可列舉：測試比對 s 的欄位不受影響
+  tracked.set(gl, s);
   // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）
-  const bindFramebuffer = gl.bindFramebuffer.bind(gl), useProgram = gl.useProgram.bind(gl), bindBuffer = gl.bindBuffer.bind(gl), viewport = gl.viewport.bind(gl);
-  const blendFunc = gl.blendFunc.bind(gl), blendFuncSeparate = gl.blendFuncSeparate.bind(gl), depthMask = gl.depthMask.bind(gl);
-  gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; bindFramebuffer(t, fb); };
-  gl.useProgram = p => { s.program = p; useProgram(p); };
-  gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; bindBuffer(t, b); };
-  gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; viewport(x, y, w, h); };
-  gl.blendFunc = (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; blendFunc(a, b); };
-  gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; blendFuncSeparate(a, b, c, d); };
-  gl.depthMask = m => { s.depthMask = m; depthMask(m); };
+  // 往下呼叫的那一層放在 low：舞台的轉發殼（odin-rbl-context.mjs）boot 結束時換成原生方法、換新環境時換回殼（GL_LOW），熱路徑不多繞一層。
+  const low = {}, hook = gl[GL_LOW];
+  const below = name => { const fn = gl[name]; if (typeof fn !== 'function') return false; low[name] = fn.bind(gl); hook?.(name, fn, f => { low[name] = f; }); return true; };
+  for (const name of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask']) below(name);
+  gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; if (t !== gl.DRAW_FRAMEBUFFER) s.readFb = fb; low.bindFramebuffer(t, fb); };
+  gl.useProgram = p => { s.program = p; low.useProgram(p); };
+  gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; low.bindBuffer(t, b); };
+  gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.viewport(x, y, w, h); };
+  gl.blendFunc = (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; low.blendFunc(a, b); };
+  gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; low.blendFuncSeparate(a, b, c, d); };
+  gl.depthMask = m => { s.depthMask = m; low.depthMask(m); };
+  // 新加的（iphone-hang）：分格要還原的（full，第一次進沉浸時才裝：平常不多付每次呼叫的記錄）；裝的時候照 GL 重查一次。沒有這個方法的 context（測試替身）就不包
+  let extended = false;
+  Object.defineProperty(s, 'extend', { value: () => { if (extended) return; extended = true; reread(); extend(); } });
+  const wrapGl = (name, fn) => { if (below(name)) gl[name] = fn; };
+  const extend = () => {
+    wrapGl('activeTexture', u => { s.unit = u; low.activeTexture(u); });
+    wrapGl('bindTexture', (t, tex) => { if (t === gl.TEXTURE_2D) s.tex2d.set(s.unit, tex); low.bindTexture(t, tex); });
+    wrapGl('bindSampler', (u, smp) => { if (u === 0) s.sampler0 = smp; low.bindSampler(u, smp); });
+    wrapGl('bindVertexArray', v => { s.vao = v; low.bindVertexArray(v); });
+    wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });
+    wrapGl('disable', c => { if (c in s.on) s.on[c] = false; low.disable(c); });
+    wrapGl('colorMask', (r, g, b, a) => { const v = s.mask; v[0] = r; v[1] = g; v[2] = b; v[3] = a; low.colorMask(r, g, b, a); });
+    wrapGl('clearColor', (r, g, b, a) => { const v = s.clear; v[0] = r; v[1] = g; v[2] = b; v[3] = a; low.clearColor(r, g, b, a); });
+    wrapGl('scissor', (x, y, w, h) => { const v = s.scissor; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.scissor(x, y, w, h); });
+    wrapGl('deleteTexture', t => { if (t) for (const [u, x] of s.tex2d) if (x === t) s.tex2d.set(u, null); low.deleteTexture(t); });
+    wrapGl('deleteFramebuffer', fb => { if (fb && s.fb === fb) s.fb = null; if (fb && s.readFb === fb) s.readFb = null; low.deleteFramebuffer(fb); });
+    wrapGl('deleteVertexArray', v => { if (v && s.vao === v) s.vao = null; low.deleteVertexArray(v); });
+  };
+  if (full) s.extend();
   return s;
 }
 
@@ -268,6 +302,14 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
     void loadBake(mapName);
     return r;
+  };
+  // 記憶體第三批 6：完整離圖（MapRenderer.free → Ground.free，MapRenderer.js:281）放掉這張圖的烘焙貼圖與 CPU 縮圖，同原廠 free 放地面；
+  // 在途的 loadBake 看到 mapName 換了自己收掉。同圖停泊不 free，照留；再進來由 Ground.init 重載（同網址，HTTP 快取）。
+  const groundFree = Ground.free;
+  Ground.free = function (g) {
+    if (bake?.texture) (g ?? gl).deleteTexture(bake.texture);
+    bake = null; mapName = '';
+    return groundFree.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
   };
   // R41 R2e G（冷快取 netlog：g8l_hub 烘焙圖在 Ground.init 才開始抓，排在地形與貼圖後面，傳送後 63.7 秒才到、擋住揭露）：目的地一確定（頁面送出傳送：
   // odin-rbl-stage prime；新地圖的畫面到了：enter）就以高優先序先抓，loadBake 拿同一份回應。只留最新一張（換了目的地就丟前一張）。
@@ -602,6 +644,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
     level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    contextRestored() { sent.clear(); thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     degraded: () => mode === 'std' && level > startLevel(), // 設定頁那行字：標準被自動降過
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,

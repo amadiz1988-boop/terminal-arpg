@@ -771,42 +771,6 @@ function decorateOfficialDamage(node) {
     node.prepend(background);
   }
 }
-function createOfficialHitRays(container, motion, delay = 0) {
-  if (!officialDamageAssetsReady) return;
-  const rays = document.createElement('span');
-  rays.className = 'official-hit-rays';
-  rays.style.left = `${motion.originX}px`;
-  rays.style.top = `${motion.originY}px`;
-  rays.style.setProperty('--hit-ray-delay', `${delay}ms`);
-  const angleRanges = [
-    [0, 35],
-    [50, 85],
-    [100, 135],
-    [150, 185],
-    [200, 235],
-    [255, 290],
-    [300, 335],
-    [340, 360],
-  ];
-  for (let index = 0; index < angleRanges.length; index += 1) {
-    const ray = document.createElement('img');
-    const [minimum, maximum] = angleRanges[index];
-    ray.src = officialDamageSources.rays[index % 2];
-    ray.alt = '';
-    ray.setAttribute('aria-hidden', 'true');
-    ray.style.setProperty(
-      '--hit-ray-angle',
-      `${minimum + Math.random() * (maximum - minimum)}deg`,
-    );
-    ray.style.setProperty(
-      '--hit-ray-duration',
-      `${200 + Math.round(Math.random() * 150)}ms`,
-    );
-    rays.append(ray);
-  }
-  container.append(rays);
-  setTimeout(() => rays.remove(), delay + 450);
-}
 async function loadOfficialDamageAssets() {
   const status = $('#damageAssetStatus');
   try {
@@ -1007,8 +971,6 @@ function telemetryAuthorityDuration(trace) {
 // transport. Never one HTTP request per frame; telemetry never blocks gameplay.
 const webExperienceTelemetryQueue = [];
 const WEB_EXPERIENCE_QUEUE_LIMIT = 24;
-const WEB_EXPERIENCE_BATCH_AT = 8;
-const WEB_EXPERIENCE_FLUSH_MS = 1500;
 // The telemetry endpoint enforces an 8 KiB request body cap. Batch by BYTES as
 // well as count so a realistic burst can never turn into a rejected 413 batch.
 const WEB_EXPERIENCE_BATCH_BYTES = 6000;
@@ -1724,120 +1686,12 @@ function characterCommandMeta(domain) {
       : {}),
   };
 }
-function cloneDashboardState(state) {
-  return state
-    ? {
-        ...state,
-        character: state.character ? { ...state.character } : state.character,
-        derived: state.derived
-          ? {
-              ...state.derived,
-              domainRevisions: {
-                ...(state.derived.domainRevisions ?? {}),
-              },
-              skills: state.derived.skills?.map((skill) => ({ ...skill })),
-              inventory: state.derived.inventory?.map((item) => ({ ...item })),
-            }
-          : state.derived,
-        inventory: state.inventory?.map((item) => ({ ...item })),
-        equipment: state.equipment?.map((item) => ({ ...item })),
-      }
-    : state;
-}
 const bodyAsset = (c) =>
   `/ro/client/paperdoll/novice-${c.sex === 'F' ? 'female' : 'male'}.png`;
 const paperdollAsset = (sex, hair = 1) => {
   const style = Math.max(1, Math.min(42, Number(hair) || 1));
   return `/ro/client/paperdoll/novice-${sex === 'F' ? 'female' : 'male'}-hair-${style}.png`;
 };
-const showcaseJobKeys = Object.freeze({
-  // job-table:begin keys
-  0: 'novice',
-  1: 'swordsman',
-  2: 'mage',
-  3: 'archer',
-  4: 'acolyte',
-  5: 'merchant',
-  6: 'thief',
-  7: 'knight',
-  8: 'priest',
-  9: 'wizard',
-  10: 'blacksmith',
-  11: 'hunter',
-  12: 'assassin',
-  13: 'knight',
-  14: 'crusader',
-  15: 'monk',
-  16: 'sage',
-  17: 'rogue',
-  18: 'alchemist',
-  19: 'bard',
-  20: 'dancer',
-  21: 'crusader',
-  23: 'supernovice',
-  24: 'gunslinger',
-  25: 'ninja',
-  4001: 'novice',
-  4002: 'swordsman',
-  4003: 'mage',
-  4004: 'archer',
-  4005: 'acolyte',
-  4006: 'merchant',
-  4007: 'thief',
-  4008: 'lordknight',
-  4009: 'highpriest',
-  4010: 'highwizard',
-  4011: 'whitesmith',
-  4012: 'sniper',
-  4013: 'assassincross',
-  4014: 'lordknight',
-  4015: 'paladin',
-  4016: 'champion',
-  4017: 'professor',
-  4018: 'stalker',
-  4019: 'creator',
-  4020: 'clown',
-  4021: 'gypsy',
-  4022: 'paladin',
-  4046: 'taekwon',
-  4047: 'stargladiator',
-  4049: 'soullinker',
-  4054: 'runeknight',
-  4055: 'warlock',
-  4056: 'ranger',
-  4057: 'archbishop',
-  4058: 'mechanic',
-  4059: 'guillotinecross',
-  4060: 'runeknight',
-  4061: 'warlock',
-  4062: 'ranger',
-  4063: 'archbishop',
-  4064: 'mechanic',
-  4065: 'guillotinecross',
-  4066: 'royalguard',
-  4067: 'sorcerer',
-  4068: 'minstrel',
-  4069: 'wanderer',
-  4070: 'sura',
-  4071: 'genetic',
-  4072: 'shadowchaser',
-  4073: 'royalguard',
-  4074: 'sorcerer',
-  4075: 'minstrel',
-  4076: 'wanderer',
-  4077: 'sura',
-  4078: 'genetic',
-  4079: 'shadowchaser',
-  4080: 'runeknight',
-  4081: 'runeknight',
-  4082: 'royalguard',
-  4083: 'royalguard',
-  4084: 'ranger',
-  4085: 'ranger',
-  4086: 'mechanic',
-  4087: 'mechanic',
-  // job-table:end keys
-});
 const showcaseActionLabels = Object.freeze({
   stand: '站立',
   walk: '走路',
@@ -2538,21 +2392,6 @@ function layerAnchorOffset(
     : { x: 0, y: 0 };
 }
 
-// The same answer written into the caller's own object: the eye's per-frame layers take this one (nothing built per layer).
-function layerAnchorOffsetInto(out, asset, reference, direction, layerFrame, referenceFrame = layerFrame) {
-  const ownFrames = asset?.anchors?.[direction];
-  const referenceFrames = reference?.anchors?.[direction];
-  const own = ownFrames?.length
-    ? ownFrames[layerFrame % ownFrames.length]
-    : null;
-  const target = referenceFrames?.length
-    ? referenceFrames[referenceFrame % referenceFrames.length]
-    : null;
-  if (own && target) { out.x = target.offsetX - own.offsetX; out.y = target.offsetY - own.offsetY; }
-  else { out.x = 0; out.y = 0; }
-  return out;
-}
-
 function paintShowcaseLayer(element, asset, pose, source = asset?.src) {
   if (!element) return false;
   if (!asset || !source) {
@@ -2755,26 +2594,6 @@ async function loadCharacterShowcase({ preload = true } = {}) {
   const manifest = characterShowcase.manifest ?? (await characterShowcase.loading);
   if (preload && manifest) await preloadCharacterShowcase();
   return manifest;
-}
-
-async function preloadCharacterSelectionFrame(character) {
-  if (!characterShowcase.manifest) return false;
-  const layers = rankingLayerAsset(
-    {
-      classId: character.classId,
-      appearance: character,
-      equipment: character.equipment ?? [],
-    },
-    'stand',
-  );
-  if (!layers.body?.src || !layers.hair?.src) return false;
-  const sources = new Set();
-  for (const asset of Object.values(layers)) {
-    for (const source of [asset?.src, asset?.backSrc, asset?.frontSrc])
-      if (source) sources.add(source);
-  }
-  await Promise.all([...sources].map(preloadShowcaseSource));
-  return true;
 }
 
 function setAuthLoading(visible, message = '登入中，請稍候……') {
@@ -4292,22 +4111,6 @@ function damageEvent(line) {
     miss: false,
   };
 }
-function playerCombatVoice(event) {
-  if (lastState?.character?.sex !== 'F')
-    return event === 'death' ? 'playerDieMale' : 'playerDamageMale';
-  const job =
-      {
-        0: 'Novice',
-        1: 'Swordman',
-        2: 'Magician',
-        3: 'Archer',
-        4: 'Acolyte',
-        5: 'Merchant',
-        6: 'Thief',
-      }[Number(lastState?.character?.classId)] ?? 'Novice',
-    prefix = event === 'death' ? 'playerDie' : 'playerDamage';
-  return `${prefix}${job}Female`;
-}
 function playInterfaceEventSound(line) {
   if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
     if (worldMapTravelPresentation?.isTransitionActive()) return;
@@ -4324,12 +4127,6 @@ function playInterfaceEventSound(line) {
   }
   if (/heal|healed|恢復|治癒/i.test(line))
     playCombatSound('heal', 0, '', 0, 0.52);
-}
-function monsterNameFromLine(line, suffix) {
-  const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
-  if (native) return native[1];
-  const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
-  return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
 }
 function createDamageFloat(
   text,
@@ -5136,6 +4933,8 @@ function loadOdinRblStage() {
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
       enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, onGfxLevel: () => { gfxStepped = true; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
+      // G8L-211 resume-freeze: a new WebGL context after iOS took the old one (odin-rbl-context.mjs) wants a fresh base; no context at all reloads the page
+      rebase: () => odinSightLink?.rebase?.(), onDead: () => location.reload(),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
     .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
@@ -7029,17 +6828,6 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
 function levelRangeText(range) {
   return range ? `Lv. ${range.min}～${range.max}` : '無一般怪物等級資料';
 }
-// Other screens retain the complete map catalog; the Player World Map receives
-// only destinations admitted by the server-side player projection.
-function isFarmableMapSummary(summary) {
-  if (!summary) return false;
-  return (
-    Number(summary.normalMonsterCount ?? 0) > 0 ||
-    Number(summary.combatMonsterCount ?? 0) > 0 ||
-    Number(summary.bossCount ?? 0) > 0 ||
-    (summary.primaryMonsters?.length ?? 0) > 0
-  );
-}
 // 目標 shows only Native's farm target (derived.grindMap, from the pushed grind.map). The Web-saved grindTarget is never shown, and
 // without a Native value the line says 尚未設定 instead of falling back to another map.
 function syncGrindTargetSummary(state = lastState) {
@@ -7054,13 +6842,6 @@ function syncGrindTargetSummary(state = lastState) {
   $('#grindTargetSummary').textContent = valid
     ? `目標：${mapInfoData?.maps?.[targetMap]?.name ?? targetMap}`
     : '目標：尚未設定';
-}
-// A non-JSON reply to the farm-target press: one read of the state shows whether the server did take the target (no retry loop).
-async function reconcileFarmTargetAfterNonJsonResponse(mapId) {
-  const targetMap = String(mapId ?? '');
-  if (connectionLock?.isLocked()) return null;
-  await refresh({ full: false });
-  return String(lastState?.grindTarget?.mapId ?? '') === targetMap ? lastState.grindTarget : null;
 }
 function renderWorldMapNodes() {
   const view = farmMapAvailabilityData?.worldMap;

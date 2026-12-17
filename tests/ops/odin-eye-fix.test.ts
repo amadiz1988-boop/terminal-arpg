@@ -1,6 +1,7 @@
 // G8L-94: rollback regressions. Expectations: prompt items 1–5, roBrowser renderElement / scene cleanup.
 import { readFileSync as readSource } from 'node:fs';
 import { mutateOdinSource } from '../../scripts/lib/odin-eye-fix-mutation.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 const readFileSync = (file: URL, encoding: 'utf8') => mutateOdinSource(readSource(file, encoding), file.pathname);
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +9,7 @@ import ts from 'typescript';
 import { fixture } from './odin-eye-fixture';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const appSource = ts.createSourceFile('app.js', readFileSync(new URL('app.js', dashboard), 'utf8'), ts.ScriptTarget.Latest, true);
+const appSource = ts.createSourceFile('app.js', playerPageSource(), ts.ScriptTarget.Latest, true);
 function appFunction(name: string) {
   return appSource.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name)!.getText(appSource);
 }
@@ -18,7 +19,7 @@ function game(read: () => Promise<unknown>) {
   const characterShowcase = { manifest: null, loading: null, character: { classId: 3, sex: 'M', hair: 1 }, equipment: [] };
   const ctx = vm.createContext({ ...p.globals, characterShowcase, readClassicAsset: read, preloadCharacterShowcase: () => Promise.resolve(),
     minimapLive: p.options.live(), minimapCombatObserved: true, minimapPlayerStale: false, minimapTracks: new Map(), mapField: null,
-    performance: { now: () => 1000 }, layerAnchorOffset: () => ({ x: 0, y: 0 }), layerAnchorOffsetInto: (out: { x: number; y: number }) => { out.x = 0; out.y = 0; return out; },
+    performance: { now: () => 1000 }, layerAnchorOffset: () => ({ x: 0, y: 0 }),
     document: p.document, requestAnimationFrame: p.options.requestAnimationFrame, cancelAnimationFrame: p.options.cancelAnimationFrame });
   vm.runInContext('globalThis.window = globalThis', ctx);
   vm.runInContext(readFileSync(new URL('ro-asset-resolver.js', dashboard), 'utf8'), ctx);

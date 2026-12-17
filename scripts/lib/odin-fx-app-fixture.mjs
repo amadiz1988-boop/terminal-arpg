@@ -11,6 +11,7 @@ import * as combatProfile from '../../ops/ro-stack/dashboard/combat-act-profile.
 import * as damageFx from '../../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createPlayerWebObservatory } from '../../ops/ro-stack/web-experience/player-web-observatory.mjs';
 import { realData } from './odin-fx-fixture.mjs';
+import { playerPageSource } from './player-page-source.mjs';
 
 const appPath = new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url);
 const telemetryPath = new URL('../../ops/ro-stack/dashboard/player-web-observability.js', import.meta.url);
@@ -46,7 +47,7 @@ function line(app, pattern) {
 // live: the state push's minimap snapshot (app.js minimapLive), null until a state arrives; a closed eye reads its cells (Q4).
 // bootstrap: app.js gameEntryBootstrap as a whole (null before the game is entered); the default carries accountId.
 export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, look = null, lookAsset = () => ({ valid: false }), mounted = true, accountId = 10, live = null, bootstrap = { character: { accountId } } } = {}) {
-  const app = readFileSync(appPath, 'utf8'); // read through fs so memory mutants can alter it
+  const app = playerPageSource(); // read through fs so memory mutants can alter it
   const prefs = { soundEnabled: true, muted: false, soundVolume, damageFloatsEnabled: true, master };
   const urls = [], starts = [], gains = [], reports = [], forwarded = [], records = [], telemetry = realTelemetry(h.now);
   const context = { state: 'running', currentTime: 5, destination: {},
