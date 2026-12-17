@@ -303,8 +303,9 @@ export class TcpHubTransport {
       this.resubQueue = new Set(this.subscriptions.keys());
       this.pumpSubs();
       // Ask what this hub accepts; an older Native ignores the unknown verb, so moveDirect and svc stay false (DB path). PK-N5 1b:
-      // asked on every connection (SVC); MOVE still counts only with the Web switch (askCaps).
-      this.send('CAPS');
+      // asked on every connection that carries a viewer (SVC); a hint-only one (CMD lines, then closed) has no window to fill.
+      // MOVE still counts only with the Web switch (askCaps), which asks as before.
+      if (this.askCaps || this.subscriptions.size) this.send('CAPS');
       this.flushHints(socket);
     });
     socket.on('drain', () => this.drain(socket));

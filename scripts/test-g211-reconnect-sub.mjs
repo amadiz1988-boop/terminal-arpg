@@ -36,7 +36,7 @@ test('resume intent sends SUB without a seq to a Native-compatible unknown-comma
   try {
     h.transport.subscribe(7, 'page.a', true, 42);
     h.sockets[0].emit('connect');
-    assert.deepEqual(h.commands, ['SUB 7 page.a']);
+    assert.deepEqual(h.commands, ['SUB 7 page.a', 'CAPS'], 'PK-N5 1b: a viewer connection also asks CAPS (SVC)');
     assert.equal(h.owners.get('7'), 'page.a');
     h.transport.send('RESUME 8 ignored 1');
     assert.equal(h.owners.has('8'), false, 'fixture must not implement future Native RESUME');
@@ -51,7 +51,7 @@ test('TCP reconnect re-sends SUB for every entry, including full, gone and uncon
     h.sockets[0].emit('data', JSON.stringify(full(11)) + '\n');
     h.sockets[0].emit('data', JSON.stringify({ v: 1, t: 'gone', cid: 8, epoch: 'e1', seq: 12 }) + '\n');
     const before = h.commands.length; h.reconnect();
-    assert.deepEqual(h.commands.slice(before), ['SUB 7 page.a', 'SUB 8 page.b', 'SUB 9 page.c']);
+    assert.deepEqual(h.commands.slice(before), ['SUB 7 page.a', 'SUB 8 page.b', 'SUB 9 page.c', 'CAPS']);
     assert.equal(h.owners.size, 3);
   } finally { h.transport.stop(); }
 });
