@@ -361,6 +361,7 @@ const browserFiles = [
   "odin-rbl-bundle/granny-ro.wasm.esm.js",
   "odin-rbl-bundle/odin-drone-worker.js",
   "odin-rbl-bundle/odin-rbl-stage.js",
+  "odin-rbl-effect-free.mjs",
   "odin-rbl-feed.mjs",
   "odin-rbl-recovery.mjs",
   "odin-rbl-sound-guard.mjs",
