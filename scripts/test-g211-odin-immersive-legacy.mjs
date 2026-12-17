@@ -399,3 +399,43 @@ void test('包 1 eyeProjection is the vendored mat4.perspective for a centred pa
   const legacy = perspective(15, W / H, 1, 1000, new Float32Array(16));
   assert.ok(Math.abs(shifted[9] - (legacy[9] - 0.2)) < 1e-6 && Math.abs(shifted[5] - legacy[5] * 0.8) < 1e-6 && shifted[8] === legacy[8], 'centre up 10 %, picture x 0.8');
 });
+
+// M21（g211-mem-idle R4）：漫畫分格的格框疊層（.odin-hunt-comic-frame，全畫面 RGBA）退出沉浸後縮成 0×0，再進沉浸、再分格時換回大小並重畫格框。
+// 導演換成真導演外包一層：window.comicOn 時每幀加一組左右兩格（右格拍主畫面同一個機位）；其他照真導演。變異：拿掉歸零那句必須紅。
+const DIRECTOR = 'odin-hunt-director.mjs', SPLIT = 'comicHide(); if (frameLayer) frameLayer.width = frameLayer.height = 0; panes.drop';
+const forcedComic = {
+  [DIRECTOR]: `import { createHuntDirector as real } from './real-director.mjs';
+export * from './real-director.mjs';
+const L = [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], R = [[0.5, 0], [1, 0], [1, 1], [0.5, 1]];
+export function createHuntDirector(o) { const d = real(o), frame = d.frame;
+  d.frame = function (t) { const s = frame.call(this, t); return s && window.comicOn ? { ...s, comic: { panels: [{ poly: L, role: 'main' }, { poly: R, role: 'side', view: s.main }] } } : s; };
+  return d; }`,
+  'real-director.mjs': read(DIRECTOR),
+};
+const frameLayer = page => page.evaluate(() => { const c = document.querySelector('.odin-hunt-comic-frame'); if (!c) return null;
+  const px = c.width ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data] : null; return { w: c.width, h: c.height, hidden: c.hidden, px }; });
+async function comicInOut(served) {
+  const seen = {};
+  await run(served, async page => {
+    await directorOn(page);
+    await page.evaluate(() => { window.comicOn = true; }); await page.clock.runFor(1000);
+    seen.first = await frameLayer(page);
+    await page.evaluate(() => window.direct(false)); await page.clock.runFor(200);
+    seen.out = await frameLayer(page);
+    await page.evaluate(() => window.direct(true)); await page.clock.runFor(1000);
+    seen.again = await frameLayer(page);
+  });
+  return seen;
+}
+void test('M21 the comic frame layer is 0 x 0 after leaving immersion and comes back drawn', { timeout: 180000 }, async () => {
+  const stage = read('odin-hunt-stage.mjs');
+  assert.equal(stage.split(SPLIT).length, 2, 'anchor once');
+  const seen = await comicInOut(forcedComic);
+  console.log(`M21 ${JSON.stringify(seen)}`);
+  const beige = [244, 241, 230, 255]; // #f4f1e6：左右兩格中線上的格間距
+  assert.deepEqual(seen.first, { w: W, h: H, hidden: false, px: beige }, 'in a comic: full-panel frame layer with the gutter drawn');
+  assert.deepEqual([seen.out.w, seen.out.h, seen.out.hidden], [0, 0, true], 'left immersion: 0 x 0, hidden');
+  assert.deepEqual(seen.again, seen.first, 'back in a comic: same size, gutter drawn again');
+  const kept = await comicInOut({ ...forcedComic, 'odin-hunt-stage.mjs': stage.replace(SPLIT, 'comicHide(); panes.drop') });
+  assert.deepEqual([kept.out.w, kept.out.h], [W, H], 'mutant (no reset) keeps the full-size layer: the check above must catch it');
+});
