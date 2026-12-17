@@ -417,7 +417,7 @@ void test('odin-gfx R9: 主角火把光心偏右手、影子在火把光裡淡�
   const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 };
   const r = rig({ io: { EntityManager: { forEach(cb) { cb(ent); } }, Altitude: { getCellHeight: (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? 0 : (reads++, 0)) }, hero: () => ent } }); // 只數影子網格的角（非整數座標）
   r.gl.bufferSubData = (t, o, data, from, len) => { sent = Array.from(data.subarray(from, from + len)); };
-  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T21:00:00+08:00')); r.gfx.forceWeather('clear');
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T20:00:00+08:00')); r.gfx.forceWeather('clear');
   r.frame(); r.frame();
   const torch = r.gfx.diagnostics().lightList[0];
   assert.deepEqual([torch[0], torch[2]], [10.5 + GFX.torch.hand[0], 20.5 + GFX.torch.hand[1]], 'facing north: right hand = east, a bit forward');
@@ -425,7 +425,7 @@ void test('odin-gfx R9: 主角火把光心偏右手、影子在火把光裡淡�
   assert.ok(Math.abs(lit - want) < 0.02 && lit > 1.1, `hero lit by own torch ${lit} vs ${want}`);
   const night = sent.filter((_, i) => i % 6 === 5);
   assert.ok(night.length && night.every(a => a < GFX.shadow * 0.5), `moon shadow faded under the torch ${night[0]}`);
-  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.advance(1100); r.frame(); r.frame();
+  r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.advance(1100); r.frame(); r.frame();
   const n = reads; r.frame();
   assert.equal(reads, n, 'noon, standing still: mesh not rebuilt');
   assert.ok(sent.filter((_, i) => i % 6 === 5).every(a => Math.abs(a - GFX.shadow) < 1e-6), 'noon: full shadow again (float32)');
@@ -436,7 +436,7 @@ void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火
   const A = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, B = { ...A, objecttype: 6, position: [12, 20, 0] };
   const r = rig({ io: { EntityManager: { forEach(cb) { cb(A); cb(B); } }, Altitude: { getCellHeight: (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? 0 : (reads++, 0)) }, hero: () => A } });
   r.gl.bufferSubData = (t, o, data, from, len) => { sent = Array.from(data.subarray(from, from + len)); };
-  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T21:00:00+08:00')); r.gfx.forceWeather('clear');
+  r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T20:00:00+08:00')); r.gfx.forceWeather('clear');
   r.frame(); r.frame();
   const ofB = () => { const out = []; for (let i = 0; i < sent.length; i += 6) if (sent[i] >= 8 && sent[i] <= 17) out.push(sent[i + 5]); return out; };
   assert.ok(ofB().length && ofB().every(a => a < GFX.shadow - 0.05), `NPC next to the torch: faded ${ofB()[0]}`);
@@ -512,7 +512,7 @@ void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／
   let vendor = false;
   const r = rig({ io: { vendorWeather: () => vendor } });
   r.Ground.init(r.gl, {}); // 進圖（prt_fild08：溫帶戶外）
-  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00'));
+  r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00'));
   r.gfx.forceWeather('rain'); r.frame(); r.frame();
   const kinds = () => r.gfx.diagnostics().particles.map(([k]) => k);
   assert.ok(kinds().includes(PARTICLE.rain), 'our rain when Legacy rain is not running');
@@ -658,13 +658,13 @@ void test('odin-gfx-glsl R10 雨: 雨絲在手機直式畫布上看得見——�
 void test('odin-gfx install R10 雨: 雨天地面濕（夜裡不打折）、陰雨降飽和（角色只降一半）、關掉全 0', () => {
   const r = rig(); r.WebGL.createShaderProgram(r.gl, modelsVs, modelsFs); r.Ground.init(r.gl, {});
   const last = name => r.u1f.filter(([n]) => n === name).map(([, v]) => v);
-  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('rain'); r.frame(); r.frame();
+  r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('rain'); r.frame(); r.frame();
   const env = { weather: WEATHER.rain, tod: { night: 0 } };
   assert.equal(last('uG211Wet').at(-1), 1, 'rain = wet');
   const grays = last('uG211Gray');
   assert.equal(grays.filter(v => v === overcast(env)).length, 2, `ground and models grey ${grays}`);
   assert.equal(grays.filter(v => v === overcast(env) / 2).length, 1, `sprites half ${grays}`);
-  r.gfx.forceTime(Date.parse('2026-12-09T23:30:00+08:00')); r.frame(); r.frame();
+  r.gfx.forceTime(Date.parse('2026-12-09T22:00:00+08:00')); r.frame(); r.frame();
   assert.equal(last('uG211Wet').at(-1), 1, 'rainy night is just as wet');
   r.settings.enabled = false; r.frame(); r.frame();
   assert.equal(last('uG211Wet').at(-1), 0); assert.equal(last('uG211Gray').at(-1), 0);
@@ -673,10 +673,10 @@ void test('odin-gfx install R10 雨: 雨天地面濕（夜裡不打折）、陰�
 void test('odin-gfx R10 雨: 雨絲乘時段色——雨夜是暗藍的雨、白天照原色；亮著的窗與燈罩不被陰雨洗灰', () => {
   const r = rig({ io: { hero: () => ({ position: [10, 10, 0] }) } }); r.Ground.init(r.gl, {}); // 雨 R2：雨在主角周圍畫（沒有主角不畫）
   const tints = () => r.u3f.filter(([n]) => n === 'uG211PTint').map(([, v]) => v);
-  r.gfx.forceWeather('rain'); r.gfx.forceTime(Date.parse('2026-12-09T23:30:00+08:00')); r.frame(); r.EffectManager.render();
+  r.gfx.forceWeather('rain'); r.gfx.forceTime(Date.parse('2026-12-09T22:00:00+08:00')); r.frame(); r.EffectManager.render();
   assert.ok(tints().length >= 1, 'rain drawn');
   tints().at(-1).forEach((c, k) => assert.ok(Math.abs(c - NIGHT_TINT[k]) < 0.02, `night rain ${tints().at(-1)}`));
-  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.frame(); r.EffectManager.render();
+  r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.frame(); r.EffectManager.render();
   tints().at(-1).forEach(c => assert.ok(Math.abs(c - 1) < 0.03, `day rain ${tints().at(-1)}`));
   assert.match(PARTICLE_FS, /o = vec4\(vC\.rgb \* uG211PTint \* a, a\)/);
   const fs = injectModels(modelsFs);
@@ -689,10 +689,10 @@ void test('odin-gfx R10 雨: 雨絲乘時段色——雨夜是暗藍的雨、白
 void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call；角色腳下那層、原廠 EF_RAIN 在跑、第 4 級、晴天都不畫；效能模式＝L3', () => {
   let vendor = false;
   const r = rig({ io: { hero: () => ({ position: [10, 10, 0] }), vendorWeather: () => vendor } }); r.Ground.init(r.gl, {});
-  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('rain'); r.advance(1500); r.frame(); r.frame(); // 跳過第 0～2 秒那一陣陣風（gustBurst），滴數才是整數倍
+  r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('rain'); r.advance(1500); r.frame(); r.frame(); // 跳過第 0～2 秒那一陣陣風（gustBurst），滴數才是整數倍
   const draws = (before = false) => { const n = r.calls.length; r.frame(); r.EffectManager.render(r.gl, null, null, null, 0, before); return r.calls.slice(n).filter(c => c[0] === 'draw').length; };
   assert.equal(draws(), 1, 'one draw call for all rain (streaks, splashes, droplets)');
-  const sw = rainSwell(r.gfx.diagnostics().map, Date.parse('2026-12-09T12:00:00+08:00')); // R4 陣雨：該級 ±25%（遷移：原 1000／438／630 是雨量不漂移時的值）
+  const sw = rainSwell(r.gfx.diagnostics().map, Date.parse('2026-12-09T13:00:00+08:00')); // R4 陣雨：該級 ±25%（遷移：原 1000／438／630 是雨量不漂移時的值）
   assert.ok(sw >= 0.75 && sw <= 1.25 && sw !== 1, `swell ${sw}`);
   assert.equal(r.gfx.diagnostics().rain.drawn, rainDrops(0, sw), 'rain 1 × swell at L0');
   assert.equal(draws(true), 0, 'not in the layer under the characters (MapRenderer.js:390)');
@@ -705,7 +705,7 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
   r.settings.enabled = true; assert.equal(draws(), 1);
   r.Ground.init(r.gl, {}); assert.equal(r.gfx.diagnostics().rain.grid, null, 'map change: the old roof grid is dropped');
   const low = rig({ performanceMode: true, io: { hero: () => ({ position: [10, 10, 0] }) } }); low.Ground.init(low.gl, {});
-  low.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); low.gfx.forceWeather('storm'); low.advance(1500); low.frame(); low.EffectManager.render(low.gl, null, null, null, 0, false);
+  low.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); low.gfx.forceWeather('storm'); low.advance(1500); low.frame(); low.EffectManager.render(low.gl, null, null, null, 0, false);
   assert.equal(low.gfx.diagnostics().rain.drawn, rainDrops(3, 1.6 * sw), 'performance mode: L3 (storm 1.6 × swell)');
 });
 
@@ -741,7 +741,7 @@ void test('odin-gfx 雨 R2: 換圖時 Models.init 的頂點拿去建「頭上最
   const v = (x, up, z) => [x, -up, z, 0, 0, 0, 0, 0, 0];
   Models.init(r.gl, { buffer: new Float32Array([...v(1, 3, 1), ...v(4, 3, 1), ...v(4, 3, 4), ...v(1, 3, 1), ...v(4, 3, 4), ...v(1, 3, 4)]), infos: [] });
   assert.equal(r.gfx.diagnostics().rain.surface.covered, 9, 'roof over cells 1..3 × 1..3');
-  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('rain'); r.frame();
+  r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('rain'); r.frame();
   const fx = () => { r.frame(); r.EffectManager.render(r.gl, null, null, null, 0, false); };
   fx(); fx(); assert.equal(ctxs, 1, 'rain sound on');
   vendor = true; fx(); assert.equal(closed, 1, 'Legacy rain (with its own sound) running: ours closed');
@@ -754,6 +754,6 @@ void test('天氣 R3：南門晴天，沒輪到落葉的天氣段一片都不畫
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: 'leaf' } };
   const r = rig({ io: { MapRenderer: { currentMap: 'prt_fild08.gat' }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { prt_fild08: entry } }) } });
   r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve));
-  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('clear'); r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render();
+  r.gfx.forceTime(Date.parse('2026-12-09T09:00:00+08:00')); r.gfx.forceWeather('clear'); r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render();
   const c = r.gfx.diagnostics().weather.counts; assert.equal(c[2] - c[0], 0);
 });

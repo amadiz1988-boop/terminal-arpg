@@ -177,7 +177,7 @@ function manual({ stepCommand = () => null, teleportThrows = null, controller = 
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
     readCharacterControllerStatus: async () => controller ?? { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prontera' } },
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, map: 'prontera', runtimePhase: 'IDLE' }),
+    pushedLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, map: 'prontera', runtimePhase: 'IDLE' }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
     // W2 fix23 (review22 M-1): the position the teleport uses is the same-revision live row's, turned into a view by this production helper
     liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',

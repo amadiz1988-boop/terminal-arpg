@@ -102,7 +102,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     },
     readCharacterControllerStatus: async () => controller(),
     getOwnershipStatus: async () => ({ controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT' }),
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 0, revision, hp: 100, runtimePhase: phase }),
+    pushedLiveStatusRow: async () => ({ resident: true, ageMs: 0, revision, hp: 100, runtimePhase: phase }),
     readPersistentAgentLiveStatusView: async () => ({ fresh: true, map }),
     liveStatusViewOf: (_c, row) => ({ fresh: true, map, revision: row?.revision }),
     readAgentStateRow: async () => ({ revision }),

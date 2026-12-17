@@ -264,7 +264,7 @@ test('Dashboard shared live-status read returns the unmodified Native projection
   const row = { resident: true, ageMs: 0, runtimePhase: 'IDLE', agentMode: 'PERSISTENT_IDLE' };
   const read = vm.runInNewContext(code + '; readPersistentAgentLiveStatusView', {
     createLiveStatusView, LIVE_STATUS_MAX_AGE_MS: 15000,
-    readPersistentAgentLiveStatusRow: async () => row,
+    pushedLiveStatusRow: async () => row,
   });
   assert.deepEqual(await read(2), createLiveStatusView(row, { maxAgeMs: 15000 }));
   row.targetRules = { _pendingFarmSwitch: pending };

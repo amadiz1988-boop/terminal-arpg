@@ -43,7 +43,7 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
     },
     readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT', revision: state.revision, agentMode: state.mode,
       liveStatus: { fresh: true, map: 'g8l_hub' } }),
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...(stopRows.size ? liveExtra : {}) }),
+    pushedLiveStatusRow: async () => ({ resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...(stopRows.size ? liveExtra : {}) }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     awaitLiveRevision: async (_charId, revision) => { waits.push(revision); const next = pushes.shift(); if (next) live = { ...live, ...next }; return Boolean(next); },
     liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',

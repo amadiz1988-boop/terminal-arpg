@@ -18,7 +18,7 @@ const MUTANTS = [
   ['mode-any-word', D, 'mode: /^(?:hunt|immersive|explore|full)$/', 'mode: /^\\w+$/'],
   ['map-any-text', D, 'map: /^[A-Za-z0-9@._-]{1,24}$/', 'map: /^.{1,24}$/'],
   ['msg-any-text', D, 'msg: /^[^<>\\n]{1,120}$/', 'msg: /^[^]{1,999}$/'],
-  ['dev-dropped', D, ', ...(dev && { dev }) }', ' }'],
+  ['dev-dropped', D, ', ...(dev && { dev }), ...reopen }', ', ...reopen }'], // iphone-hang 18:00：後面多了 nav／gapS（reopen）
   ['home-truthy', D, "input.home === true && { home: true }", "input.home && { home: true }"],
   // ---- deviceOf
   ['ipad-desktop-site-missed', D, " || (/Macintosh/.test(ua) && nav?.maxTouchPoints > 1)", ''],

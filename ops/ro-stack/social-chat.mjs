@@ -46,12 +46,13 @@ async function submitPublicChat(account, body) {
   }, request.target === null ? { message: request.message } : { target: request.target, message: request.message });
   return { commandId: command.commandId, status: command.status, transport: 'persistent_agent_command' };
 }
-// Inbound reads Native-confirmed receipts of resident senders (plus the viewer)
+// Inbound reads Native-confirmed receipts of online Persistent Agent senders (plus the viewer; PK-N5: char.online, not the
+// retired live export's resident flag)
 // through the (char_id,command_status,requested_at) index, bounded by time.
 async function readPublicChatFeed(account, cursorText) {
   const viewer = Number(account.characterId);
   const output = await sql(
-    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),c.action FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (s.resident=1 OR s.char_id=${viewer}) AND c.action IN (${enabledChatActions().map((action) => `'${action}'`).join(',')}) AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
+    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),c.action FROM persistent_agent_state s JOIN \`char\` ch ON ch.char_id=s.char_id STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (ch.online=1 OR s.char_id=${viewer}) AND c.action IN (${enabledChatActions().map((action) => `'${action}'`).join(',')}) AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
   );
   const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map((line) => {
     const [commandId, charId, at, hex, action] = line.split('\t');
