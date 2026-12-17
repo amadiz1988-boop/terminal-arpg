@@ -912,6 +912,138 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "playConfirmedJobChangeSound",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "noviceFallbackAllowed",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "paperdollAsset",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "preloadShowcaseSource",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "characterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "currentShowcaseLayers",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "loadCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "captureClassicAccountScope",
+      "files": ["ops/ro-stack/dashboard/player-showcase.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "setAuthLoading",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "rankingState",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "preloadCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "showcaseAsset",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "showcaseDirectionLabels",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "showcaseCycleDuration",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "rankingJobIds",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "renderCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "showcasePreloads",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "prepareCharacterSelectionCore",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "setupCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "renderCharacterSelectionSummary",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "layerAnchorOffset",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
     }
   ]
 }

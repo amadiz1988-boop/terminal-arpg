@@ -116,6 +116,7 @@
         "inventoryIdentityOf": "readonly",
         "inventoryMatchesIdentity": "readonly",
         "jobNames": "readonly",
+        "layerAnchorOffset": "readonly",
         "localizedItemDisplayName": "readonly",
         "mapMusicSource": "readonly",
         "mapNames": "readonly",
@@ -142,6 +143,12 @@
         "officialDamageSources": "readonly",
         "openCardMergeDialog": "readonly",
         "parseServerTiming": "readonly",
+        "preloadCharacterShowcase": "readonly",
+        "prepareCharacterSelectionCore": "readonly",
+        "rankingJobIds": "readonly",
+        "rankingState": "readonly",
+        "renderCharacterSelectionSummary": "readonly",
+        "renderCharacterShowcase": "readonly",
         "renderChatChannelSettings": "readonly",
         "renderInventory": "readonly",
         "reportHuntDiary": "readonly",
@@ -150,13 +157,19 @@
         "selectChatSendChannel": "readonly",
         "selectedCardIdentity": "readonly",
         "sendWebExperienceTelemetry": "readonly",
+        "setAuthLoading": "readonly",
         "setInventory": "readonly",
         "setInventoryLoading": "readonly",
         "setMusicImmersive": "readonly",
         "settleExperienceTrace": "readonly",
         "setupCardArtPreview": "readonly",
         "setupCardMergeDialog": "readonly",
+        "setupCharacterShowcase": "readonly",
+        "showcaseAsset": "readonly",
+        "showcaseCycleDuration": "readonly",
+        "showcaseDirectionLabels": "readonly",
         "showcaseLayersFor": "readonly",
+        "showcasePreloads": "readonly",
         "syncAdminSurfaceLink": "readonly",
         "taskInProgress": "readonly",
         "travelCueKeys": "readonly",
@@ -249,6 +262,22 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-showcase.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "captureClassicAccountScope": "readonly",
+        "characterShowcase": "readonly",
+        "currentShowcaseLayers": "readonly",
+        "loadCharacterShowcase": "readonly",
+        "noviceFallbackAllowed": "readonly",
+        "paperdollAsset": "readonly",
+        "playConfirmedJobChangeSound": "readonly",
+        "preloadShowcaseSource": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-tables.js"
       ],
       "globals": {
@@ -297,6 +326,7 @@
         "ops/ro-stack/dashboard/player-tables.js",
         "ops/ro-stack/dashboard/player-telemetry.js",
         "ops/ro-stack/dashboard/player-items.js",
+        "ops/ro-stack/dashboard/player-showcase.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

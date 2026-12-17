@@ -47,7 +47,7 @@ const MOUNT: [number, string, string][] = [[13, '騎士', 'knight'], [21, '十�
 
 const root = new URL('../../', import.meta.url);
 const TARGET_LIST = TARGETS as [string, string[]][];
-const APP = 'ops/ro-stack/dashboard/app.js';
+const SHOWCASE = 'ops/ro-stack/dashboard/player-showcase.js';
 const TABLES = 'ops/ro-stack/dashboard/player-tables.js';
 const DASH = 'ops/ro-stack/dashboard.mjs';
 const RESOLVER = 'ops/ro-stack/dashboard/ro-asset-resolver.js';
@@ -95,7 +95,7 @@ function violations(files: Record<string, string>): string[] {
     if (resolverKeys[id] !== key) out.push(`resolver jobBodyKeys[${id}]=${String(resolverKeys[id])}`);
     if (uiNames[id] !== zh) out.push(`job-change-ui JOB_NAMES[${id}]=${String(uiNames[id])}`);
   }
-  for (const ids of [idList(files[APP], 'const rankingJobIds'), idList(files[DASH], 'const rankingClassIds')]) {
+  for (const ids of [idList(files[SHOWCASE], 'const rankingJobIds'), idList(files[DASH], 'const rankingClassIds')]) {
     for (const [id] of [...OPEN, ...LEGACY, ...EXTRA]) if (!ids.includes(id)) out.push(`ranking lacks ${id}`);
     for (const [id] of MOUNT) if (ids.includes(id)) out.push(`ranking offers mount id ${id}`);
   }
