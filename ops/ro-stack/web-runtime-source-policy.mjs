@@ -74,13 +74,13 @@ const IMPORT_MODULES = {
     'service-entry-admission session-capability-cache social-chat static-file-content-cache state-load-context state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation web-own-command-admission web-own-command-executor',
   'config/': 'voice-limits',
-  'persistent-agent/': 'admin-fixture-navigation await-live-revision canonical-route-capability-filter ' +
+  'persistent-agent/': 'admin-fixture-navigation admin-live await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
     'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content handler-native-wait-context handler-native-wait-source kafra-content map-route move-direct ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
-    'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
+    'service-snapshots south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
     'world-map-teleport-catalog world-map-teleport-policy',
   'web-experience/': 'action-labels experience-health health-thresholds.json player-web-observatory ' +
     'production-telemetry telemetry-aggregator',

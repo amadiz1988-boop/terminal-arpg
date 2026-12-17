@@ -80,7 +80,8 @@
   "social.chatroom.kick": {"flow":"F061","consumer":["ops/ro-stack/dashboard/chat-room.mjs"]},
   "social.chatroom.member": {"flow":"F061","consumer":["ops/ro-stack/dashboard/chat-room.mjs"]},
   "social.chatroom.owner": {"flow":"F061","consumer":["ops/ro-stack/dashboard/chat-room.mjs"]},
-  "social.chatroom.status": {"flow":"F061","consumer":["ops/ro-stack/dashboard/chat-room.mjs"]}
+  "social.chatroom.status": {"flow":"F061","consumer":["ops/ro-stack/dashboard/chat-room.mjs"]},
+  "svcsnap.snapshot": {"flow":"F099","consumer":["ops/ro-stack/pa-notify-relay.mjs","ops/ro-stack/persistent-agent/service-snapshots.mjs"]}
  },
  "flows": [
   {"id":"F001","domain":"狀態/連線","name":"主畫面推送串流","mechanism":"推送（每分頁一條長連線）","owner":"保留 SSE；連線只做 1 句查 session；切頁籤不重開。G8L-211 外部 Node 消費端 ops/ro-stack/tests/player-tooling/lib/game-client.mjs 共用此串流；F010/F019/F021/F103/F110 的請求與單次計時器逐項登記於 docs/testing/G211_GAME_CLI.md〈流程登記〉。管理登入外部消費端 ops/ro-stack/tests/player-tooling/admin-game-cli.mjs 的 F126、指令表 flows 與 timer 登記於 docs/testing/G211_ADMIN_GAME_CLI.md〈外部消費端流程登記〉。CLI 非 dashboard 掃描根，沒有新增或豁免 entries；守門範圍不變"},
@@ -1142,7 +1143,7 @@
   {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,","flow":"F166"},
   {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs, stableMs, su","flow":"F166","n":2},
   {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web', rand","flow":"F003"},
-  {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer, random });","flow":"F003"},
+  {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer, random, svcsnapTimeoutMs });","flow":"F003"},
   {"kind":"server-timer","file":"ops/ro-stack/persistent-agent/await-live-revision.mjs","key":"alias::{ setTimer = setTimeout, clearTimer = clearTimeout, onAbort = null, live = null } = {}) {","flow":"F136"},
   {"kind":"server-timer","file":"ops/ro-stack/persistent-agent/await-live-revision.mjs","key":"timer = setTimer(() => finish(false), Math.max(0, Number(timeoutMs) || 0));","flow":"F136"},
   {"kind":"server-timer","file":"ops/ro-stack/persistent-agent/command-wakeup.mjs","key":"timer = setTimeout(() => { resolveWait = undefined; resolve(); }, ms);","flow":"F132"},
@@ -1222,9 +1223,11 @@
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"full","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"gone","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"sight","flow":"F002"},
+  {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"svcsnap","flow":"F099","note":"PK-N5 1b：Native 開服務視窗時推一次（base64 分片 ≤8 KB、≤32 片、全有或全無或 lost）；relay 組片（逾時丟棄、lost 回報），只存本機記憶體（service-snapshots.mjs），不轉給瀏覽器；能力旗標 CAPS … SVC"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"OWNER:","flow":"F009"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"CMD","flow":"F132","note":"PK-N1：CMD <cid> [<commandId>] 指令喚醒；背壓時排 pending 的 CMD:<cid>"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"CAPS","flow":"F183"},
+  {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"SVC","flow":"F099","note":"PK-N5 1b：CAPS 回覆含 SVC＝此 hub 開窗會送 svcsnap；沒有就照舊讀匯出（PK-N5 2 刪）"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"MOVE","flow":"F183"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PING","flow":"F006"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PONG","flow":"F006"},

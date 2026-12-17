@@ -46,9 +46,10 @@ export const stoppableAgentModes = new Set([
 
 const mapIdPattern = /^[a-z0-9_]{1,31}$/;
 
-// Live-status READ MODEL source. The Dashboard reads `persistent_agent_live_status`
-// (written by the map-server Persistent Agent from authoritative rAthena state)
-// and normalizes it here for presentation. Freshness is explicit: a missing
+// Live-status READ MODEL source. The Dashboard takes the live row from Native's push
+// (PK-N5: the relay mirror, a service window's snapshot, or an admin tool's first full;
+// the row keeps the `persistent_agent_live_status` shape and this source value is the
+// unchanged /api contract) and normalizes it here for presentation. Freshness is explicit: a missing
 // row, a non-resident character, or an old `updated_at` is never rendered as a
 // live value. The browser never writes this model.
 export const LIVE_STATUS_SOURCE = 'rathena.persistent_agent.live_status';
@@ -99,7 +100,7 @@ function parseTimestampMs(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-// `row` is a parsed `persistent_agent_live_status` row (or null/undefined when
+// `row` is a live row in the `persistent_agent_live_status` shape (or null/undefined when
 // the char has no row). Returns a render-only view with explicit freshness.
 export function createLiveStatusView(row, { now = Date.now(), maxAgeMs = LIVE_STATUS_MAX_AGE_MS } = {}) {
   if (!row) {

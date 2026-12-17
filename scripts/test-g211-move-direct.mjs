@@ -195,7 +195,8 @@ test('the switch is PERSISTENT_AGENT_MOVE_DIRECT exactly "1"; stop() closes the 
   assert.equal(h.udpClosed(), 1);
 });
 
-test('switch off, the hub wire is unchanged (no CAPS); PERSISTENT_AGENT_MOVE_DIRECT exactly "1" asks CAPS on connect', () => {
+// G8L-211 PK-N5 1b (D31, R3): CAPS is now asked on every connection (the SVC capability, Native PR #388); the switch decides MOVE only.
+test('switch off, MOVE is never declared even when the hub answers CAPS MOVE; PERSISTENT_AGENT_MOVE_DIRECT exactly "1" lets it count', () => {
   for (const [value, asks] of [[undefined, false], ['0', false], ['', false], ['true', false], ['1', true]]) {
     const writes = [];
     const socket = Object.assign(new EventEmitter(), { write: line => { writes.push(line); return true; }, destroy() {} });
@@ -203,7 +204,9 @@ test('switch off, the hub wire is unchanged (no CAPS); PERSISTENT_AGENT_MOVE_DIR
     const relay = createPaNotifyRelayFromEnv(env, { connect: () => socket, setTicker: () => 1, clearTicker() {}, setTimer: () => 1, clearTimer() {} });
     relay.subscribe(7, TOKEN);
     socket.emit('connect');
-    assert.equal(writes.includes('CAPS\n'), asks, `switch ${String(value)}`);
+    assert.equal(writes.includes('CAPS\n'), true, `switch ${String(value)}: CAPS asked`);
+    socket.emit('data', 'CAPS MOVE SVC\n');
+    assert.equal(relay.moveDirect, asks, `switch ${String(value)}`);
     relay.transport.stop();
   }
 });
