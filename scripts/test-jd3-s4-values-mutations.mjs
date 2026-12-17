@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const file = name => new URL(`../ops/ro-stack/${name}`, import.meta.url).href;
 const CONTRACT = file('dashboard/auction-contract.mjs'), CLIENT = file('dashboard/auction-client.mjs'), PUSH = file('command-result-push.mjs');
 export const MUTANTS = [
-  // consumer: values application, completion, live fold, wait, Q1 re-entry, no GET
+  // consumer: values application, completion, live fold, wait, no GET
   ['values not applied', CLIENT, [['if (applyAuctionValues(raw, values)) latestRead += 1;', 'latestRead += 1;']]],
   ['values applied twice', CLIENT, [['if (values && !valuesApplied.has(command.commandId)) {', 'if (values) {']]],
   ['row version ignored', CONTRACT, [['const newer = (row, next) => !row.version || BigInt(next.version) > BigInt(row.version);', 'const newer = () => true;']]],
@@ -36,24 +36,18 @@ export const MUTANTS = [
   ['receipt-first does not wait for the push', CLIENT, [['      if (values) {\n        const ready', '      if (false) {\n        const ready']]],
   ['receipt-first reads the snapshot again', CLIENT, [['      if (values) {\n        const ready', '      if (values) { await refresh(filter, {signal: scope.signal});\n        const ready']]],
   ['complete without values', CLIENT, [[": !characterLive || auctionValuesComplete(command, values, live) ? 'CONFIRMED' : 'AWAITING_READBACK';", ": 'CONFIRMED';"]]],
-  ['re-entry repeated', CLIENT, [['if (!resynced) { resynced = true; resync(); }', 'resync();']]],
-  ['no re-entry when no terminal', CLIENT, [['update(result); } stall(); }', 'update(result); } }']]],
-  ['no re-entry when values wait', CLIENT, [['onDeadline: () => { update(result); stall(); }', 'onDeadline: () => { update(result); }']]],
-  // R2 (12/16): identity read on the press, lists the values cannot place, card counts, page size, old close-v1
+  // PK-W2 W-C-13/14: a missing result or value keeps checking (Q1), and no list is read on its own; each read added back is killed
+  ['deadline without a terminal reads', CLIENT, [['update(result); } }\n', 'update(result); } void refresh(filter); }\n']]],
+  ['deadline of waiting values reads', CLIENT, [['onDeadline: () => update(result)});', 'onDeadline: () => { update(result); void refresh(filter); }});']]],
+  ['terminal without values reads', CLIENT, [["      }\n      if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage", "      } else if (row && row !== command) await refresh(filter);\n      if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage"]]],
+  ['pushed mail row overwritten by an older read', CLIENT, [['latestRead += 1; // an opening read begun before this row must not overwrite it', 'void 0;']]],
+  ['list read after the values', CLIENT, [['if (applyAuctionValues(raw, values)) latestRead += 1;', 'if (applyAuctionValues(raw, values)) { latestRead += 1; void refresh(filter); }']]],
+  // R2 (12/16): identity read on the press, card counts, page size, old close-v1
   ['press sends without reading', CLIENT, [['        await refresh(filter);\n        const slot', '        const slot']]],
   ['slot matched by index only', CLIENT, [['v.inventoryIndex === fields.inventoryIndex && Number(v.itemId) === Number(fields.itemId)', 'v.inventoryIndex === fields.inventoryIndex']]],
   ['read generation dropped', CLIENT, [['...(slot ? {inventoryGeneration: slot.inventoryGeneration} : {})', '']]],
   ['missing identity sent on', CLIENT, [["if (!fields.itemIdentity) throw new Error('AUCTION_READ_MODEL_STALE');", '']]],
   ['identity read skipped', CLIENT, [["if (fields && 'itemIdentity' in fields && !fields.itemIdentity) {", 'if (false) {']]],
-  ['new listing not marked for the market', CLIENT, [["if (p.action === 'service_auction_list' || shrank('market'))", "if (shrank('market'))"]]],
-  ['new order not marked for the orders list', CLIENT, [["if (p.action === 'service_auction_order_create' || shrank('orders') ||", "if (shrank('orders') ||"]]],
-  ['full page shrink not marked', CLIENT, [['(paged || before[field] >= 100)', 'paged']]],
-  ['every shrink marked', CLIENT, [['(paged || before[field] >= 100)', 'true']]],
-  ['later page not marked', CLIENT, [['(paged || before[field] >= 100)', 'before[field] >= 100']]],
-  ['later page mail not marked', CLIENT, [["if (paged && values.mails?.length) stale.add('mail');", '']]],
-  ['bag filter not marked', CLIENT, [['|| (filter?.orders?.mine && values.gen !== undefined)', '']]],
-  ['bag filter always marked', CLIENT, [['(filter?.orders?.mine && values.gen !== undefined)', '(values.gen !== undefined)']]],
-  ['a read leaves the mark', CLIENT, [['if (!sections) stale.clear();', '']]],
   ['card counts kept', CONTRACT, [['if (prior && active(prior) && !active(row) && newer(prior, row)) leaveCardCounts(raw, prior);', '']]],
   ['card counted per slot', CONTRACT, [['new Set((Array.isArray(cards) ? cards : []).map(Number).filter((c) => c > 0))', '(Array.isArray(cards) ? cards : []).map(Number).filter((c) => c > 0)']]],
   ['card counts across items', CONTRACT, [['Number(r.itemId) === Number(listing.itemId) && Number(r.cardId) === card', 'Number(r.cardId) === card']]],
@@ -66,9 +60,6 @@ export const MUTANTS = [
   ['old close settles on any row', CONTRACT, [["String(row.id) === String(receipt.targetId) && row.state === 'CANCELLED'", "row.state === 'CANCELLED'"]]],
   ['old close settles on an open row', CONTRACT, [["String(row.id) === String(receipt.targetId) && row.state === 'CANCELLED'", 'String(row.id) === String(receipt.targetId)']]],
   ['old close reads the wrong list', CONTRACT, [["receipt.action === 'auction_cancel' ? snapshot?.myListings : snapshot?.myOrders", 'snapshot?.myOrders']]],
-  ['no Q1 without values', CLIENT, [["} else if (row && row !== command && ['AWAITING_READBACK', 'AWAITING_RECORD_READBACK'].includes(result.state)) stall();", '}']]],
-  ['Q1 again on the player read', CLIENT, [['row && row !== command && [', 'row && [']]],
-  ['no Q1 for a missing receipt', CLIENT, [["['AWAITING_READBACK', 'AWAITING_RECORD_READBACK'].includes(result.state)) stall();", "result.state === 'AWAITING_RECORD_READBACK') stall();"]]],
   // Web values lift
   ['values lifted outside a terminal', PUSH, [["if (['CONFIRMED', 'REJECTED'].includes(row.status) && bytes(receipt.values) <= COMMAND_VALUES_MAX_BYTES) values = receipt.values;", 'if (bytes(receipt.values) <= COMMAND_VALUES_MAX_BYTES) values = receipt.values;']]],
   ['oversized values cut through', PUSH, [['bytes(receipt.values) <= COMMAND_VALUES_MAX_BYTES', 'true']]],

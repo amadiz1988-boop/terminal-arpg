@@ -202,3 +202,30 @@ export function kafraReadbackReady(snapshot, receipt, intent) {
     (snapshot.inventoryGeneration > r.inventoryGenerationAfter || sideMatches(snapshot, r, 'inventory')) &&
     (snapshot.storageGeneration > r.storageGenerationAfter || sideMatches(snapshot, r, 'storage')));
 }
+// G8L-211 PK-W2 (W-C-15): Native's CONFIRMED storage result carries the slots it changed (roBrowser Storage.js:206-211
+// ADD_ITEM_TO_STORE / DELETE_ITEM_FROM_STORE). Returns the snapshot with them applied, or null (not this character, not
+// newer than what is shown, malformed): the caller then reads /api/kafra once, as before. Never mutates its input.
+export function applyKafraValues(snapshot, values, intent) {
+  const v = values;
+  if (!snapshot?.consistent || !v || typeof v !== 'object' || v.storId !== 0 || snapshot.storId !== 0 ||
+      v.charId !== intent?.charId || v.accountId !== intent.accountId ||
+      snapshot.charId !== v.charId || snapshot.accountId !== v.accountId ||
+      !int(v.revision, 1) || !int(v.inventoryGeneration, 1) || !int(v.storageGeneration, 1) ||
+      v.revision <= snapshot.revision || v.inventoryGeneration < snapshot.inventoryGeneration ||
+      v.storageGeneration < snapshot.storageGeneration || !Array.isArray(v.inventory) || !Array.isArray(v.storage)) return null;
+  const merge = (rows, cells, index, extra) => {
+    if (!cells.every(c => int(c?.[index]) && int(c.amount) &&
+        (c.amount === 0 || int(c.itemId, 1) && validItemIdentity(c.itemIdentity) && c.itemIdentity.itemId === c.itemId))) return null;
+    const touched = new Set(cells.map(c => c[index]));
+    if (touched.size !== cells.length) return null;
+    const kept = rows.filter(r => !touched.has(r[index])).map(r => ({...r, ...extra}));
+    const added = cells.filter(c => c.amount > 0).map(c => ({[index]: c[index], itemId: c.itemId, amount: c.amount,
+      itemIdentity: c.itemIdentity, ...extra}));
+    return [...kept, ...added].sort((a, b) => a[index] - b[index]);
+  };
+  const inventory = merge(snapshot.inventory ?? [], v.inventory, 'inventoryIndex', {inventoryGeneration: v.inventoryGeneration});
+  const storage = merge(snapshot.storage ?? [], v.storage, 'storageIndex', {});
+  if (!inventory || !storage) return null;
+  return {...snapshot, revision: v.revision, inventoryGeneration: v.inventoryGeneration,
+    storageGeneration: v.storageGeneration, inventory, storage, usedSlots: storage.length};
+}

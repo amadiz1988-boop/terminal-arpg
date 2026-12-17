@@ -4,12 +4,12 @@
   "src/map/clif_sight.inc": "fe5a0b72f1ac1059efddeeaa5421fb8ede554d504adcbf54f6dd6f25cc78c5fc",
   "src/map/clif_social.inc": "10c31d257b334ae2bbe9fa5369c8defcde19baccb0619ab57426a896d4ac48be",
   "src/map/persistent_agent_chatroom.hpp": "99d08c7023a554fc583069466e80287f2f246378ab72d0eed02949fef0ad5cc2",
-  "src/map/persistent_agent_command_result.hpp": "44b295747a4eedb2311db0a40770a5feec401dff7943dbb3890ba1346db59048",
-  "src/map/persistent_agent_entry.cpp": "ffdfad9f747a3aa9777152f1213b29c85d9b7da107e775a4b47709ab49184493",
+  "src/map/persistent_agent_command_result.hpp": "48ab626c8c722bf43dfdc829c34c4cdb8f753c77dbae2a67becd226cf013797d",
+  "src/map/persistent_agent_entry.cpp": "8fc4006987a76604f58c0b99142c67db3743dfb7e5073202ad172648f990fa74",
   "src/map/persistent_agent_farm.cpp": "a5ff6fa742ce16f72e71852e85a3c54982a385841bbdc3383a2b1d4daf542d95",
   "src/map/persistent_agent_gacha_hint.hpp": "85bb3d66bc9f2fdf3d68575989ac4c37098d0d28b74204e93ec49e0dd996346a",
-  "src/map/persistent_agent_notify.cpp": "9ce45137bd95bf51140326e59c22be6c94f871c694241eae13da6f8bd4c5b864",
-  "src/map/persistent_agent_notify.hpp": "187d3a21af0cedee49802af6654fde6e2385746ac034906b506615da3618dc1f",
+  "src/map/persistent_agent_notify.cpp": "5ed8b13673f934241f3ab61cddc949e9671da9e349852e4e74dab8f577003c13",
+  "src/map/persistent_agent_notify.hpp": "ba7efdea0cc97588d08f982f34a1be6e4cd6895639d4dd708c0d1c24c5448475",
   "src/map/persistent_agent_sight.hpp": "6f5169a49a953f88f48e8766edf4e16d2be92b8748e2d12e3508bef32c5b6149",
   "src/map/persistent_agent_sight_glue.inc": "d7b2d3e05f7bba9b535651c595f869c57e7931f9dfbede1b93f5e69f32cb3139",
   "src/map/persistent_agent_types_combat_facts.hpp": "0b8b2b3737f5f4db32139c58fad6380f78c5f698034a76047455502227ea8d08"
@@ -168,6 +168,37 @@
    "kinds": [],
    "events": [],
    "see": "result-sites.json",
+   "limits": {
+    "lineBytes": 4096
+   }
+  },
+  "mail": {
+   "builder": "src/map/persistent_agent_notify.hpp::mail",
+   "seq": false,
+   "envelope": [
+    "cid",
+    "epoch",
+    "mid",
+    "t",
+    "ts",
+    "v",
+    "values"
+   ],
+   "kinds": [],
+   "events": [
+    {
+     "kind": "mails",
+     "fields": [
+      "mails",
+      "attachments",
+      "mailsPruned"
+     ],
+     "carriesValue": true,
+     "producers": [
+      "src/map/persistent_agent_notify.cpp::notify_mail"
+     ]
+    }
+   ],
    "limits": {
     "lineBytes": 4096
    }
