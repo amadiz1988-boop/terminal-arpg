@@ -92,7 +92,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   if (film) Renderer._renderBound = undefined; // Renderer.js:347-349 binds it again from the wrapped one
   // 包 1 the sky dome (odin-sky.mjs, from p2) at the step where Legacy draws its own sky (MapRenderer.js:374 Sky.render), while 沉浸模式 is on: the
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
-  const skyDome = createSky(), legacySky = Sky.render;
+  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render; // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
     if (director().on()) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined);
     legacySky(gl, modelView, projection, fog, tick);
