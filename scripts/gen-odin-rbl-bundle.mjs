@@ -25,10 +25,22 @@ export const FILES = Object.freeze(['ThreadEventHandler.js', GRANNY_FILE, 'odin-
 const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 
 // G8L-211 R41 R2e A：Worker 入口最前面接上 odin-rbl-worker-loads.mjs（新的一次地圖載入關掉上一次的檔案佇列）；vendor 檔不動。
+// G8L-211 M09：Ground.js compile 的網格與水面先數再直接填 Float32Array（odin-rbl-worker-loads.mjs groundFloats）；三處錨點，移動就讓打包失敗。
+export const GROUND_SWAPS = Object.freeze([
+  [/const water = \[\],\s*mesh = \[\];/, 'const { water, mesh } = g8lGroundFloats(this, WATER_LEVEL, WATER_HEIGHT);'],
+  [/mesh: new Float32Array\(mesh\),/, 'mesh: mesh.done(),'],
+  [/waterMesh: new Float32Array\(water\),/, 'waterMesh: water.done(),'],
+]);
+export function groundFill(code) {
+  for (const [anchor] of GROUND_SWAPS) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`Ground.js: anchor moved ${anchor}`);
+  return `import { groundFloats as g8lGroundFloats } from '../../../odin-rbl-worker-loads.mjs';\n${GROUND_SWAPS.reduce((c, [a, b]) => c.replace(a, () => b), code)}`;
+}
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
-  if (!id.replaceAll('\\', '/').endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
-  // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）
-  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks } from '../../../odin-rbl-worker-loads.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\n${code}`;
+  const file = id.replaceAll('\\', '/');
+  if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
+  if (!file.endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
+  // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned } from '../../../odin-rbl-worker-loads.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntransferOwned(self);\n${code}`;
 } };
 
 // G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用
@@ -48,10 +60,20 @@ export const damageMsgCanvas = { name: 'g8l-damage-msg-canvas', transform(code, 
   return code.replace(anchor, 'canvas: { width: canvas.width, height: canvas.height }\n');
 } };
 
+// G8L-211 M43：換 WebGL 環境（odin-rbl-context.mjs watchContext）後單畫路徑（傷害數字、雲、2D 技能特效、天氣…）畫不出來：RenderCanvas3D 只在值變了
+// 才上傳 uniform（SpriteRenderer.js:64、:83、:105、:119 的 _shadow／_angle／_depth／_usepal），新環境的 program 這些 uniform 都是 0，快取卻以為設好了
+// （旋轉矩陣全 0，四邊形縮成一點）。照 SpriteBatch.contextRestored（SpriteBatch.js:308）加一個 contextRestored：清掉快取，下一張照原廠重設。vendor 檔不動。
+export const spriteRestore = { name: 'g8l-sprite-restore', transform(code, id) {
+  if (!id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/SpriteRenderer.js')) return null;
+  const anchor = /\n\tstatic init\(gl\) \{/g;
+  if (code.match(anchor)?.length !== 1) throw new Error('SpriteRenderer.js: init anchor moved');
+  return code.replace(anchor, '\n\tstatic contextRestored() {\n\t\t_shadow = _angle = _depth = _usepal = null;\n\t}\n\tstatic init(gl) {');
+} };
+
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
