@@ -122,6 +122,7 @@
     "scripts/test-g211-odin-rbl-look-scope.mjs",
     "scripts/test-g211-odin-rbl-music.mjs",
     "scripts/test-g211-odin-rbl-oneshot.mjs",
+    "scripts/test-g211-odin-rbl-effect-free.mjs",
     "scripts/test-g211-odin-realpage-events.mjs",
     "scripts/test-g211-odin-sight-item.mjs",
     "scripts/test-g211-odin-sight-mutations.mjs",
