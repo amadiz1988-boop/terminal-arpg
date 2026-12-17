@@ -353,7 +353,7 @@ const MUTANTS = {
   eyeLeavingKeepsScreen: [mutate(FS, "if (!full) set('off');", "if (!full) return;"), eyeLeaves],
   noIphoneFallback: [mutate(FS, "try { return Promise.resolve(html.requestFullscreen ? html.requestFullscreen({ navigationUI: 'hide' }) : html.webkitRequestFullscreen()).catch(() => {}); } catch { return Promise.resolve(); }", "return Promise.resolve(html.requestFullscreen ? html.requestFullscreen({ navigationUI: 'hide' }) : html.webkitRequestFullscreen()).catch(() => {});"), noApi],
   closeNotLast: [mutate(FS, "</i></button>`).join('');", "</i></button>`).reverse().join('');"), toPortrait],
-  photoNotPng: [mutate(FS, "deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url);", "deliver(new view.File([bytes], fileName('jpg'), { type: 'image/jpeg' }), url);"), photo],
+  photoNotPng: [mutate(FS, "deliver(new view.File([blob], fileName('png'), { type: 'image/png' }));", "deliver(new view.File([blob], fileName('jpg'), { type: 'image/jpeg' }));"), photo], // M26：錨點隨 toBlob 改
   recordNeverStops: [mutate(FS, 'timer: view.setTimeout(stopRecording, MAX_RECORD_MS)', 'timer: 0'), video],
   recordShownUnsupported: [mutate(FS, " || (node === button('rec') && !recordable())", ''), noRecorder],
   recordSurvivesTurn: [mutate(FS, '    stopRecording(); // 12/06', '    if (next !== \'portrait\') stopRecording(); // 12/06'), video],
