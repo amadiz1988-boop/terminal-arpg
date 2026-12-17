@@ -24,10 +24,11 @@ const DOCS = [
   'docs/ro-asset-index/skills.json', 'docs/ro-asset-index/monsters.json',
   'docs/ro-asset-index/npcs.json', 'docs/ro-asset-index/maps.json',
   'docs/ro-asset-index/paper-doll.json',
-  'docs/ro-asset-index/item-icons.json', // gacha-media.mjs RUNTIME_FS_READS.itemIcons (#721)
   'docs/project-control/world-tree-gacha-v1-private-assets.json',
   'docs/project-control/world-tree-auction-v1-private-assets.json',
   'docs/project-control/canonical-test-fixtures.json',
+  // gacha-media.mjs RUNTIME_FS_READS.itemIcons / itemDescriptions (#721 and after); appended so DOCS[8] stays the auction record
+  'docs/ro-asset-index/item-icons.json', 'docs/ro-asset-index/item-descriptions.json',
 ];
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', windowsHide:true}).trim();
 function run(repo, target, base, ...extra) {
