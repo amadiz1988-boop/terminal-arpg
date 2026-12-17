@@ -20,11 +20,12 @@ import { parseRecoveryCharId } from './dashboard/admin-quarantine-recovery.mjs';
 export const NEVER_AUTO_RECOVER = new Set([150069]);
 const STATE_LIMIT = 500;
 
+// G8L-211 PK-N5 (#12): Native writes QUARANTINED to persistent_agent_state (lifecycle.cpp quarantine ->
+// persistent_agent_state_mark_quarantined) with its rollout event, so the state row alone finds it; the live export is not read.
 export const QUARANTINE_SQL = `SELECT s.char_id, c.name, s.account_id, s.revision, COALESCE(f.is_test,0) is_test,
   q.event_id q_event_id, q.created_at q_at, COALESCE(q.error_code, s.last_error_code) reason,
   a.event_id ack_event_id, p.action ack_action, p.result_json ack_result
 FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id
-LEFT JOIN persistent_agent_live_status l ON l.char_id=s.char_id
 LEFT JOIN web_account_flags f ON f.account_id=s.account_id
 LEFT JOIN persistent_agent_rollout_event q ON q.event_id=(SELECT MAX(e.event_id) FROM persistent_agent_rollout_event e
   WHERE e.char_id=s.char_id AND e.event_type='QUARANTINED')
@@ -32,7 +33,7 @@ LEFT JOIN persistent_agent_rollout_event a ON a.event_id=(SELECT MAX(e.event_id)
   WHERE e.char_id=s.char_id AND e.event_type='COMMAND_UNKNOWN_ACKNOWLEDGED' AND e.error_code='GACHA_RESULT_UNKNOWN'
   AND e.event_id>COALESCE(q.event_id,0))
 LEFT JOIN persistent_agent_command p ON p.command_id=a.command_id AND p.char_id=s.char_id
-WHERE 'QUARANTINED' IN (s.ownership_state, s.runtime_state, l.ownership_state, l.runtime_state)
+WHERE 'QUARANTINED' IN (s.ownership_state, s.runtime_state)
 ORDER BY s.char_id`;
 
 const int = (v) => Number.isSafeInteger(v);

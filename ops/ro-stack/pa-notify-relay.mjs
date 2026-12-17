@@ -30,6 +30,21 @@ const uint = (n) => Number.isSafeInteger(n) && n >= 0;
 export const validGachaHint = (event) => Object.keys(event).every((key) => GACHA_HINT_KEYS.has(key)) &&
   uint(event.rev) && uint(event.gen) && uint(event.ts) && (event.lost === undefined || (Number.isSafeInteger(event.lost) && event.lost >= 1));
 
+// G8L-211 PK-N5 1b: a service window's content, sent once by Native when the window opens (persistent_agent_notify.hpp
+// Notifier::service_snapshot; rAthena storage_storageopen -> clif_storagelist). Base64 parts of 5,880 raw bytes (7,840 base64
+// characters), at most 32, all or nothing; or one line without d that says it was lost. No seq: not part of full/delta/gone.
+export const SVCSNAP_PARTS_MAX = 32;
+export const SVCSNAP_PART_CHARS = 7840;
+const SVCSNAP_KEYS = new Set(['v', 't', 'cid', 'epoch', 'serviceKind', 'sid', 'rev', 'gen', 'ts', 'part', 'parts', 'd', 'lost']);
+const SVCSNAP_KIND = /^[A-Z0-9_]{1,32}$/;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+export const validSvcsnap = (event) => Object.keys(event).every((key) => SVCSNAP_KEYS.has(key)) && SVCSNAP_KIND.test(event.serviceKind ?? '') &&
+  Number.isSafeInteger(event.sid) && event.sid >= 1 && uint(event.rev) && uint(event.gen) && uint(event.ts) && (event.parts === 0
+    ? event.part === 0 && event.d === undefined && Number.isSafeInteger(event.lost) && event.lost >= 1
+    : Number.isSafeInteger(event.parts) && event.parts >= 1 && event.parts <= SVCSNAP_PARTS_MAX && Number.isSafeInteger(event.part) &&
+      event.part >= 1 && event.part <= event.parts && event.lost === undefined && typeof event.d === 'string' && event.d.length > 0 &&
+      event.d.length <= SVCSNAP_PART_CHARS && event.d.length % 4 === 0 && BASE64.test(event.d));
+
 // Native hub token grammar (valid_token): what a `CMD <cid> <commandId>` may carry.
 const HUB_TOKEN = /^[A-Za-z0-9._:-]{1,64}$/;
 const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
@@ -45,6 +60,8 @@ export class TcpHubTransport {
     // G8L-211 move direct: true only after this connection's hub answered `CAPS MOVE` (Native PERSISTENT_AGENT_MOVE_DIRECT=1). CAPS is
     // asked only when askCaps (the Web switch PERSISTENT_AGENT_MOVE_DIRECT=1): switch off, the wire is exactly as before.
     this.moveDirect = false;
+    // G8L-211 PK-N5 1b: true only after this connection's hub answered CAPS with SVC (it sends t:"svcsnap" when a service window opens).
+    this.svc = false;
     this.udp = null;
     this.ticker = null;
     this.lastRxAt = 0;
@@ -255,6 +272,7 @@ export class TcpHubTransport {
 
   clearOutput() {
     this.moveDirect = false; // a new connection asks CAPS again
+    this.svc = false;
     // A CMD still queued behind backpressure is kept for the next connection (lost socket or last viewer gone).
     for (const line of this.pending.values()) {
       const [verb, cid] = line.split(' ');
@@ -284,8 +302,9 @@ export class TcpHubTransport {
       this.emitState(true);
       this.resubQueue = new Set(this.subscriptions.keys());
       this.pumpSubs();
-      // Ask what this hub accepts; an older Native ignores the unknown verb, so moveDirect stays false (DB path).
-      if (this.askCaps) this.send('CAPS');
+      // Ask what this hub accepts; an older Native ignores the unknown verb, so moveDirect and svc stay false (DB path). PK-N5 1b:
+      // asked on every connection (SVC); MOVE still counts only with the Web switch (askCaps).
+      this.send('CAPS');
       this.flushHints(socket);
     });
     socket.on('drain', () => this.drain(socket));
@@ -383,7 +402,7 @@ export class TcpHubTransport {
       start = index + 1;
       if (!line) continue;
       if (line === 'PONG') continue;
-      if (line === 'CAPS' || line.startsWith('CAPS ')) { this.moveDirect = line.split(' ').includes('MOVE'); continue; }
+      if (line === 'CAPS' || line.startsWith('CAPS ')) { const caps = line.split(' '); this.moveDirect = this.askCaps && caps.includes('MOVE'); this.svc = caps.includes('SVC'); continue; }
       const control = /^(TAKEN|REJECT) (\d+) ([A-Za-z0-9._:-]{1,64})$/.exec(line);
       if (control) {
         const cid = Number(control[2]), token = control[3];
@@ -412,12 +431,13 @@ export class TcpHubTransport {
 }
 
 export class PaNotifyRelay {
-  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web', random = Math.random }) {
-    Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer, random });
+  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web', random = Math.random,
+    svcsnapTimeoutMs = 5_000 }) {
+    Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer, random, svcsnapTimeoutMs });
     this.channels = new Map();
     this.listeners = new Set();
     this.healthy = false;
-    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0, gachaHints: 0, rejects: 0 };
+    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0, gachaHints: 0, rejects: 0, svcsnaps: 0, svcsnapLost: 0 };
     this.setCommandSource(commandSource);
     transport.onEvent((event) => this.handle(event));
     transport.onState((up) => this.hubState(up));
@@ -457,6 +477,7 @@ export class PaNotifyRelay {
   unsubscribe(characterId) {
     const channel = this.channels.get(characterId);
     if (!channel || --channel.refs > 0) return;
+    this.dropSvcsnap(channel);
     this.channels.delete(characterId);
     this.transport.unsubscribe(characterId, channel.token);
     // trusted: the channel was in step when it closed, so a consumer may keep its last pushed position for a moment.
@@ -467,6 +488,7 @@ export class PaNotifyRelay {
   handleTaken({ cid, token }) {
     const channel = this.channels.get(cid);
     if (channel && channel.token === token) {
+      this.dropSvcsnap(channel);
       this.channels.delete(cid);
       this.transport.drop?.(cid);
       this.emit({ type: 'released', cid });
@@ -480,6 +502,7 @@ export class PaNotifyRelay {
   handleReject({ cid, token }) {
     const channel = this.channels.get(cid);
     if (!channel || channel.token !== token) return;
+    this.dropSvcsnap(channel);
     this.channels.delete(cid);
     this.transport.drop?.(cid);
     this.metrics.rejects += 1;
@@ -520,6 +543,8 @@ export class PaNotifyRelay {
 
   // G8L-211 move direct: the hub of this connection declared MOVE (CAPS MOVE); sendMove false = not written (not declared / blocked).
   get moveDirect() { return this.transport.moveDirect === true; }
+  // G8L-211 PK-N5 1b: the hub of this connection sends service snapshots (CAPS ... SVC). Until PK-N5 2 a Web without it reads as before.
+  get serviceSnapshots() { return this.transport.svc === true; }
   sendMove(characterId, token, n, dir) { return this.transport.sendMove?.(characterId, token, n, dir) === true; }
 
   requestSnapshot(characterId, { connect = false } = {}) {
@@ -537,13 +562,49 @@ export class PaNotifyRelay {
     this.healthy = up;
     // Events are lost while the hub is away, so the position is untrusted from the moment it drops
     // (position() is null, viewers fall back to the legacy state frame) until the hub answers the re-SUB with a full.
-    for (const channel of this.channels.values()) { channel.awaitingFull = true; channel.lastSnapshotAt = 0; }
+    for (const channel of this.channels.values()) { channel.awaitingFull = true; channel.lastSnapshotAt = 0; this.dropSvcsnap(channel); }
+  }
+
+  // G8L-211 PK-N5 1b: one service snapshot, put back together. Its parts come back to back (Native publishes all of them in one
+  // pass), so a part out of order, another sid, a timeout or a body that is not this character's JSON object is lost, never
+  // half: the consumer gets {type:'svcsnap', body} or {type:'svcsnap', lost}. The same owner checks as the other side frames.
+  handleSvcsnap(channel, event) {
+    if (!validSvcsnap(event) || channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
+    const kind = event.serviceKind, head = { type: 'svcsnap', cid: channel.cid, epoch: event.epoch, serviceKind: kind, sid: event.sid, rev: event.rev, gen: event.gen, ts: event.ts };
+    const lost = (bytes, sid = event.sid) => { this.metrics.svcsnapLost += 1; this.emit({ ...head, sid, lost: bytes }); };
+    channel.svc ??= new Map();
+    let partial = channel.svc.get(kind);
+    if (partial && (partial.sid !== event.sid || event.part !== partial.chunks.length + 1)) { this.clearTimer(partial.timer); channel.svc.delete(kind); lost(0, partial.sid); partial = null; }
+    if (event.parts === 0) { lost(event.lost); return; }
+    if (!partial) {
+      if (event.part !== 1) { lost(0); return; }
+      partial = { sid: event.sid, parts: event.parts, chunks: [], timer: null };
+      channel.svc.set(kind, partial);
+      if (event.parts > 1) partial.timer = this.setTimer(() => { if (channel.svc?.get(kind) === partial) { channel.svc.delete(kind); lost(0); } }, this.svcsnapTimeoutMs);
+    }
+    if (event.parts !== partial.parts) { this.clearTimer(partial.timer); channel.svc.delete(kind); lost(0); return; }
+    partial.chunks.push(event.d);
+    if (partial.chunks.length < partial.parts) return;
+    this.clearTimer(partial.timer);
+    channel.svc.delete(kind);
+    let body = null;
+    try { body = JSON.parse(Buffer.from(partial.chunks.join(''), 'base64').toString('utf8')); } catch {}
+    if (!isObject(body) || body.charId !== channel.cid || body.serviceKind !== kind) { lost(0); return; }
+    this.metrics.svcsnaps += 1;
+    this.emit({ ...head, body });
+  }
+
+  // Partial snapshots of a channel that ends or can no longer be trusted: dropped unsent (their timers too).
+  dropSvcsnap(channel) {
+    for (const partial of channel.svc?.values() ?? []) this.clearTimer(partial.timer);
+    channel.svc?.clear();
   }
 
   emit(event) { for (const listener of this.listeners) listener(event); }
 
   resync(channel, reason, expected, got) {
     channel.awaitingFull = true;
+    this.dropSvcsnap(channel);
     channel.ring = [];
     this.emit({ type: 'resync', cid: channel.cid, epoch: channel.epoch, expected, got, reason });
   }
@@ -555,6 +616,7 @@ export class PaNotifyRelay {
     this.metrics.events += 1;
     const r = typeof event.r === 'string' && event.r ? event.r : undefined;
     Object.assign(channel, { awaitingFull: true, gone: true, goneReason: r, epoch: event.epoch, seq: event.seq, ring: [] });
+    this.dropSvcsnap(channel);
     this.emit({ type: 'gone', cid: channel.cid, epoch: event.epoch, seq: event.seq, r });
   }
 
@@ -570,6 +632,7 @@ export class PaNotifyRelay {
       this.emit({ ...event, type: 'combat', cid: channel.cid });
       return;
     }
+    if (channel && event.v === 1 && event.t === 'svcsnap') { this.handleSvcsnap(channel, event); return; }
     if (channel && event.t === 'command') {
       if (!validCommandFrame(event, channel.cid)) { this.metrics.droppedCommands += 1; return; }
       this.metrics.commandEvents += 1;

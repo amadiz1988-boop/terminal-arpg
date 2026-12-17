@@ -12,7 +12,7 @@
 //    snapshot is retained and labelled STALE/ERROR with an age.
 //  - Freshness of live character state is NOT recomputed here. This module only
 //    derives a presentation mapping (LIVE/STALE/OFFLINE) from the existing
-//    authoritative persistent_agent_live_status timestamp.
+//    Native push hub link (pushFreshness, PK-N5 #13).
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { connect } from 'node:net';
@@ -82,6 +82,13 @@ function tcpCheck(port, host = '127.0.0.1', timeoutMs = 800) {
   });
 }
 
+export function pushFreshness(relay, now) {
+  const transport = relay?.transport;
+  if (!transport?.connected) return { readModelAgeMs: null, liveState: 'OFFLINE' };
+  const ageMs = Math.max(0, now - Number(transport.lastRxAt));
+  return { readModelAgeMs: ageMs, liveState: ageMs <= LIVE_STATUS_MAX_AGE_MS ? 'LIVE' : 'STALE' };
+}
+
 export function createOpsControlPlane({
   root,
   canonicalRathenaRoot,
@@ -92,6 +99,7 @@ export function createOpsControlPlane({
   sql,
   intervalMs = 5_000,
   clock = () => Date.now(),
+  relay = () => null,
 }) {
   const logPrefix = '[ops-control-plane]';
   const canonicalExe = new Map(); // lowercase exe path -> server name
@@ -202,20 +210,11 @@ export function createOpsControlPlane({
     return proc ? HEALTH.HEALTHY : HEALTH.DOWN;
   }
 
+  // G8L-211 PK-N5 #13: the persistent agent is live when Native's push hub is (the relay's connection and its last byte; the hub
+  // pings, so a silent link is a stale one), not when the live-status export was last written (D1=(b): transitions only,
+  // so an idle world looked STALE). 0 SQL.
   async function queryReadModelFreshness() {
-    try {
-      const out = await sql(
-        'SELECT ROUND(TIMESTAMPDIFF(MICROSECOND,MAX(updated_at),CURRENT_TIMESTAMP(3))/1000) FROM persistent_agent_live_status;',
-      );
-      const ageMs = Number(String(out).trim());
-      if (!Number.isFinite(ageMs)) return { readModelAgeMs: null, liveState: 'OFFLINE' };
-      // Presentation mapping only; the timestamp + LIVE_STATUS_MAX_AGE_MS are the
-      // existing authoritative semantics (persistent-agent/web-canary.mjs).
-      const liveState = ageMs <= LIVE_STATUS_MAX_AGE_MS ? 'LIVE' : 'STALE';
-      return { readModelAgeMs: Math.max(0, ageMs), liveState };
-    } catch {
-      return { readModelAgeMs: null, liveState: 'OFFLINE' };
-    }
+    return pushFreshness(relay(), clock());
   }
 
   async function buildConnectivity() {
