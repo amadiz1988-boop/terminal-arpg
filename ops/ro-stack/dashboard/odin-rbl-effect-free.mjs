@@ -42,18 +42,18 @@ export function installEffectFree() {
 export function freePassPrograms(Pass, api) {
   const register = Pass?.register;
   if (typeof register !== 'function' || register.freesPrograms) return;
-  Pass.register = Object.assign(function (module) {
+  Pass.register = Object.assign(function (module, ...rest) {
     if (module && typeof module.init === 'function' && typeof module.clean === 'function' && !module.init.ownPrograms) {
       const init = module.init, clean = module.clean;
       let made = [];
-      module.init = Object.assign(function () {
+      module.init = Object.assign(function (...args) {
         const create = api.createShaderProgram;
-        api.createShaderProgram = function () { const program = create.apply(this, arguments); if (program) made.push(program); return program; };
-        try { return init.apply(this, arguments); } finally { api.createShaderProgram = create; }
+        api.createShaderProgram = function (...args) { const program = create.apply(this, args); if (program) made.push(program); return program; };
+        try { return init.apply(this, args); } finally { api.createShaderProgram = create; }
       }, { ownPrograms: true });
-      module.clean = function (gl) { const result = clean.apply(this, arguments); for (const program of made) gl?.deleteProgram(program); made = []; return result; };
+      module.clean = function (gl, ...rest) { const result = clean.call(this, gl, ...rest); for (const program of made) gl?.deleteProgram(program); made = []; return result; };
     }
-    return register.apply(this, arguments);
+    return register.call(this, module, ...rest);
   }, { freesPrograms: true });
 }
 
@@ -65,8 +65,8 @@ export function freeDroppedWeather(W) {
   const start = W?.startOrRestart, render = W?.renderAll;
   if (typeof start !== 'function' || typeof render !== 'function' || start.freesDropped) return;
   let live = null;
-  W.startOrRestart = Object.assign(function () { const inst = start.apply(this, arguments); if (live && live !== inst) live.free(); live = inst; return inst; }, { freesDropped: true });
-  W.renderAll = function () { const result = render.apply(this, arguments); if (live && W.isActive() !== live) { live.free(); live = null; } return result; };
+  W.startOrRestart = Object.assign(function (...args) { const inst = start.apply(this, args); if (live && live !== inst) live.free(); live = inst; return inst; }, { freesDropped: true });
+  W.renderAll = function (...args) { const result = render.apply(this, args); if (live && W.isActive() !== live) { live.free(); live = null; } return result; };
 }
 
 // 雲霧實例自己的 3 張貼圖（loadCloudTexture 寫進 this._textures，CloudWeatherEffect.js:136-142）：free 時刪；還在載就被 free 的，載好那一刻刪。
@@ -74,11 +74,11 @@ export function freeDroppedWeather(W) {
 export function freeCloudTextures(Cloud) {
   const proto = Cloud?.prototype, free = proto?.free;
   if (typeof free !== 'function' || free.ownTextures) return;
-  proto.free = Object.assign(function () {
+  proto.free = Object.assign(function (...args) {
     if (this.g211Freed) return undefined;
     this.g211Freed = true;
     const gl = Renderer.getContext(), own = Array.isArray(this._textures) ? this._textures : [];
-    const result = free.apply(this, arguments);
+    const result = free.apply(this, args);
     for (const t of own) if (t) gl.deleteTexture(t);
     this._textures = new Proxy([], { set: (list, key, t) => { if (t && typeof t === 'object') gl.deleteTexture(t); else list[key] = t; return true; } });
     return result;
