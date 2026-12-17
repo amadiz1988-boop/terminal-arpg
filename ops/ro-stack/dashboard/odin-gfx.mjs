@@ -293,7 +293,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const pudT = puddleTable(), rg = new Uint8Array(table.length * 2); for (let i = 0; i < table.length; i++) { rg[2 * i] = table[i]; rg[2 * i + 1] = pudT[i]; }
   const noise = tex2d(256, 256, rg, gl.RG, gl.RG8, gl.REPEAT); // R＝雲（cloudTable）、G＝水窪起伏（puddleTable，雨 R4）
   // 2) 烘焙檔：換圖時（Ground.init）查 manifest，有這張圖就載入；載好之前照原廠
-  let manifest = null, bake = null, mapName = '', scene = null, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
+  let manifest = null, bake = null, mapName = '', scene = null, sceneSet = false, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
   const init = Ground.init;
   Ground.init = function (g, _data) {
     const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
@@ -328,7 +328,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     try {
       manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
       const entry = manifest.maps?.[name];
-      if (name === mapName) { scene = entry?.scene ?? null; buildVtx(); } // R6 場景清單（植物／房屋／燈、夜燈位置）
+      if (name === mapName) { scene = entry?.scene ?? null; sceneSet = true; buildVtx(); } // R6 場景清單（植物／房屋／燈、夜燈位置）
       if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖
       // 在手機條件（CPU 4×）是一個 0.8～1.1 秒的長任務（proto/r5/cache-local-*.json）。同一個網址（bakeImageUrl），預載過就從 HTTP 快取拿。
@@ -422,6 +422,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const dropVtx = () => { if (vtx?.tex) gl.deleteTexture(vtx.tex); if (vtx?.win) gl.deleteTexture(vtx.win); vtx = null; };
   const freeVtx = () => { dropVtx(); modelsData = null; };
   function buildVtx() {
+    if (sceneSet && !scene) modelsData = null; // M24：這張圖確定沒有場景清單（清單外的圖）＝頂點表不建，頂點不留到換圖；還沒到的照留
     if (vtx || !modelsData || !scene || !Altitude.width) return;
     let built;
     const t0 = now();
