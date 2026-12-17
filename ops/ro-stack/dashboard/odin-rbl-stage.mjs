@@ -285,7 +285,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let twDamage = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', gfxLevel = () => {}, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
+let twDamage = null, hunt = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', gfxLevel = () => {}, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -389,7 +389,7 @@ function boot(aliases) {
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
   };
-  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
+  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage, hunt], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
   booted = true;
 }
 
@@ -421,7 +421,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
   if (!twSound) { const twMobs = twMobIds(tables?.npc); twSound = installTwMobSound({ EntityManager, Client, each: cb => EntityManager.forEach(cb), isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job) }); } // G8L-211 R5 天翼怪受擊音效進場就備好（odin-tw-mob-sound.mjs）
-  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }) }); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
+  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } const immersive = (hunt = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }) })); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);

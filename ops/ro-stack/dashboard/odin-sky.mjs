@@ -142,6 +142,8 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
   }
   const offset = (kind, sun, tick) => SKY_PHOTOS[kind].sun - Math.atan2(sun[0], sun[2]) / (2 * Math.PI) + PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period);
   return {
+    // G8L-211 iphone-hang（接 #911 換新 WebGL 環境）：頂點陣列與照片貼圖是舊環境的，下一次畫時整套重建、照片重新下載
+    contextRestored() { program = null; shown = incoming = pending = loading = null; },
     // Inside MapRenderer.onRender, where Legacy draws its sky. Legacy's state (Renderer.js:179-182: depth test LEQUAL, blending) is left as found.
     draw(gl, modelView, projection, tick, haze = DEFAULT_HAZE) {
       if (failed || typeof gl.createVertexArray !== 'function') return;

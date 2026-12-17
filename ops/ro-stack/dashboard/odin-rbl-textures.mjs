@@ -79,7 +79,8 @@ const store = (gl, frame, data) => { const f = frame.type ? gl.RGBA : gl.LUMINAN
 const UNPACK = gl => [gl.UNPACK_ALIGNMENT, gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL];
 // One per context (releases below): the context's bindTexture uploads a waiting frame; the returned release(frames) sends a file's frames back.
 function lazyFrames(gl) {
-  const bind = gl.bindTexture;
+  let bind = gl.bindTexture;
+  gl[Symbol.for('odin.gl.low')]?.('bindTexture', bind, f => { bind = f; }); // 舞台的轉發殼（odin-rbl-context.mjs）：換新環境時往下改呼叫殼
   gl.bindTexture = function (target, t) {
     bind.call(this, target, t);
     const wait = t && target === this.TEXTURE_2D ? unsent.get(t) : undefined;

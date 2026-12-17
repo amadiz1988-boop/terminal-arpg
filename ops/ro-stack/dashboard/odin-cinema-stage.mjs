@@ -152,6 +152,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
     // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
     // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。
     warm() { if (!dof && install()) dof.set(false); },
+    contextRestored() { dof?.contextRestored(); skyDome.contextRestored(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs parts）
     set(on) {
       film?.set(on);
       if (on) film?.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)

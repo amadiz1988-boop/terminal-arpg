@@ -51,7 +51,7 @@ export function createPanes({ track = null } = {}) {
   };
   // 動到的 GL 狀態：記下 → fn → 還原。
   function kept(g, fn) {
-    const t = track?.(g);
+    const t = track?.(g, true);
     const at = t ? t.unit : g.getParameter(g.ACTIVE_TEXTURE); g.activeTexture(g.TEXTURE0);
     const s = t ? { read: t.readFb, draw: t.fb, tex: t.tex2d.has(g.TEXTURE0) ? t.tex2d.get(g.TEXTURE0) : t.tex2d.set(g.TEXTURE0, g.getParameter(g.TEXTURE_BINDING_2D)).get(g.TEXTURE0), sampler: t.sampler0, prog: t.program, vao: t.vao, arr: t.buffer, view: [...t.viewport], on: ENABLES.map(k => t.on[g[k]]), mask: [...t.mask], clear: [...t.clear], scissor: [...t.scissor] } : { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
       prog: g.getParameter(g.CURRENT_PROGRAM), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), arr: g.getParameter(g.ARRAY_BUFFER_BINDING), view: g.getParameter(g.VIEWPORT),

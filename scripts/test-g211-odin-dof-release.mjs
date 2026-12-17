@@ -135,3 +135,14 @@ void test('dof release: before the stage first says on or off, Legacy buffers ge
   w.dof.set(false);
   assert.equal(w.depthOf(w.fbos[0]).kind, 'rb', 'off: released from then on');
 });
+
+// iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-context.mjs）：舊環境的物件全不在了；contextRestored 放掉半解析度模糊緩衝、重建四邊形，下一幀照常重建
+void test('dof release (iphone-hang): a new context (#911) -> contextRestored lets the old blur buffers go and makes a new quad; the next frame builds the blur again', () => {
+  const w = world();
+  w.dof.set(true); w.frame(2);
+  w.live.clear(); // the phone took the context back: nothing of the old one is alive
+  w.dof.contextRestored();
+  assert.deepEqual([...w.live.keys()].map(o => o.kind), ['buf'], 'a new quad, nothing else yet');
+  w.frame(2);
+  assert.equal(w.bytes(), halves, 'the two half-size blur buffers made again in the new context');
+});

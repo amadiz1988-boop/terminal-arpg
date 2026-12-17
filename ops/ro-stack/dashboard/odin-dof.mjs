@@ -168,6 +168,8 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   let windowFrom = 0, intervals = [], probe = null;
   return {
     // On while 沉浸模式 is on (resident); off gives Legacy's own path back (no pass, the scene straight to the screen).
+    // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-context.mjs）：程式由殼重放；四邊形與半解析度模糊緩衝是之後建的、不重放：放掉舊的、重建四邊形
+    contextRestored() { half = []; quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW); },
     set(on) { told = true; resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } settle(gl); },
     // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up, dir 'near' | 'far').
     aim(spec) { Object.assign(want, spec); },
