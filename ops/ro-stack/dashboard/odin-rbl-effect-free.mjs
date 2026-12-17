@@ -25,6 +25,9 @@ import Renderer from './vendor/rbl/Renderer/Renderer.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
 import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
+import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
+import Water from './vendor/rbl/Renderer/Map/Water.js';
+import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
 
 // odin-rbl-stage.mjs boot：每個 init 建自己貼圖、free 不刪的原廠特效類別都包一次。
 export function installEffectFree() {
@@ -34,6 +37,20 @@ export function installEffectFree() {
   freeCloudTextures(CloudWeatherEffect);
   for (const W of [CloudWeatherEffect, RainWeather]) freeDroppedWeather(W);
   freePassPrograms(PostProcess, WebGL);
+  freeMapData({ MapRenderer, Water, Altitude });
+}
+
+// G8L-211 記憶體第三批 6：地圖上傳之後不再用的 CPU 資料（原廠檔不改）。
+// - water.mesh：Water.init 傳成自己的 _buffer 後（Water.js:93-95），只剩 MapRenderer.water.mesh 掛著（MapRenderer.js:512）；沒有別的讀者，
+//   原廠情境恢復也不重傳水面（Renderer.js:214-251）。
+// - Altitude 格表：原廠 free 不清（Altitude.js 沒有 free；MapRenderer.js:273-300），離圖後舊圖的格表與 PathFinding 的型別表還在。free 之後用
+//   公開的 init 換成空表：查詢都有邊界檢查（高度 0、型別 NONE，Altitude.js:70-100），換圖時新圖的 init 照常蓋過。
+const EMPTY_GAT = Object.freeze({ cells: new Float32Array(0), width: 0, height: 0 });
+export function freeMapData({ MapRenderer, Water, Altitude }) {
+  if (Water.init.dropsMesh) return;
+  const init = Water.init, free = MapRenderer.free;
+  Water.init = Object.assign(function (gl, water) { const r = init.apply(this, arguments); if (water) water.mesh = null; return r; }, { dropsMesh: true }); // oxlint-disable-line prefer-rest-params
+  MapRenderer.free = function () { const r = free.apply(this, arguments); Altitude.init(EMPTY_GAT); return r; }; // oxlint-disable-line prefer-rest-params
 }
 
 // G8L-211 leak-guard：後製通道（Effects/Shaders/*.js、odin-gfx 光場…）每次登記都在 init 編新 program，clean 只把參照設 null、不 deleteProgram

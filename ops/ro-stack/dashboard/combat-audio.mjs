@@ -13,6 +13,10 @@ export const COMBAT_AUDIO = Object.freeze({
   maxSoundInstances: 10, // RBL SoundManager.js:22 C_MAX_SOUND_INSTANCES
   lateCueMs: 5000, // decision q2: a cue later than this is not replayed
   weaponTypeMax: 103, // RBL WeaponType.MAX; sprite numbers between 31 and this go through WEAPON_TYPE_EXPANSION
+  // Decoded PCM kept (length x channels x 4 B). Over it, a file unused for coldMs and not playing is let go, oldest use first:
+  // RBL frees its decoded sounds by scene (SoundManager.stop, MapRenderer.js:171/290) and a file unused 30 s (MemoryManager.js:27).
+  bufferBytes: 16 * 1024 * 1024,
+  coldMs: 30_000,
 });
 
 // RBL SoundManager.js:191-192 playPosition. Cells are [x, y]; 25 cells away is the 0.1 floor.
@@ -44,13 +48,29 @@ export function stateSoundView(live, selfId) {
 export function createSoundOutput({ context, loadBuffer, now, volume, snapshot = () => null, listener = () => null, stateView = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
+  const kept = new Map(); // file -> { bytes, usedAt } of a decoded buffer, least recently used first
+  let keptBytes = 0;
+  function keep(file, buffer) {
+    const bytes = buffer.length * buffer.numberOfChannels * 4 || 0;
+    kept.set(file, { bytes, usedAt: now() }); keptBytes += bytes;
+    for (const [cold, entry] of kept) {
+      if (keptBytes <= COMBAT_AUDIO.bufferBytes || now() - entry.usedAt < COMBAT_AUDIO.coldMs) break;
+      if (playing.get(cold)?.instances.length) continue;
+      kept.delete(cold); buffers.delete(cold); playing.delete(cold); keptBytes -= entry.bytes;
+    }
+  }
   function bufferOf(file) {
+    const used = kept.get(file);
+    if (used) { kept.delete(file); used.usedAt = now(); kept.set(file, used); }
     if (!buffers.has(file)) {
       let absent = false;
       const loading = Promise.resolve(loadBuffer(file)).catch(error => { absent = error?.status === 404; return null; });
       // A failed load is not kept, the next play retries (RBL SoundManager.js:94-98). A file the server does not have (404) is kept as
       // null: this page does not ask for it again (bgm-loop R2; Legacy's Client.loadFile answers a failed file from its memory, Core/Client.js:116, MemoryManager.js:98-99).
-      void loading.then(buffer => { if (!buffer && !absent && buffers.get(file) === loading) buffers.delete(file); });
+      void loading.then(buffer => {
+        if (buffer) keep(file, buffer);
+        if (!buffer && !absent && buffers.get(file) === loading) buffers.delete(file);
+      });
       buffers.set(file, loading);
     }
     return buffers.get(file);
@@ -106,7 +126,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, snapshot =
       onStart({ file, whenMs, gain, tag });
     });
   }
-  return { playAt };
+  return { playAt, diagnostics: () => ({ files: kept.size, bytes: keptBytes }) };
 }
 
 // RBL EntityState.js plays its state sounds with Sound.playPosition, except the cloaking sound of Camouflage / Stealth Field (:460)
