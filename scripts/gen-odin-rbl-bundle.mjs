@@ -30,10 +30,19 @@ const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport { oneLoadAtATime } from '../../../odin-rbl-worker-loads.mjs';\noneLoadAtATime(G8lMapLoader);\n${code}`;
 } };
 
+// G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用
+// （命中走 useEntry 的貼圖；renderCanvas 只在 2D 才畫那張畫布，而 GL 才會進 end）。GL 條目共用一張暫存畫布；沒有 gl 時照原廠各建。vendor 檔不動。
+export const composerCanvas = { name: 'g8l-composer-canvas', transform(code, id) {
+  if (!id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/Entity/EntityComposer.js')) return null;
+  const anchor = "canvas: document.createElement('canvas'),";
+  if (code.split(anchor).length !== 2) throw new Error('EntityComposer.js: composite canvas anchor moved');
+  return `let g8lComposeCanvas = null;\n${code.replace(anchor, "canvas: gl ? (g8lComposeCanvas ??= document.createElement('canvas')) : document.createElement('canvas'),")}`;
+} };
+
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false,
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
