@@ -11338,12 +11338,12 @@
     "gef_fild05": {
       "id": "gef_fild05",
       "name": "冷豔舞姬村",
-      "totalMonsters": 220,
-      "monsterTypes": 7,
-      "normalMonsterCount": 220,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 205,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 423,
+      "monsterTypes": 12,
+      "normalMonsterCount": 423,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 408,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 15,
       "levelRange": {
         "min": 23,
@@ -11357,6 +11357,12 @@
         {
           "id": 1018,
           "name": "克瑞米",
+          "level": 23,
+          "count": 143
+        },
+        {
+          "id": 20791,
+          "name": "鐳射葉子精",
           "level": 23,
           "count": 143
         }
@@ -18309,22 +18315,28 @@
     "mjo_dun01": {
       "id": "mjo_dun01",
       "name": "妙勒尼廢礦 1樓",
-      "totalMonsters": 117,
-      "monsterTypes": 4,
-      "normalMonsterCount": 117,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 117,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 232,
+      "monsterTypes": 5,
+      "normalMonsterCount": 232,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 232,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 22,
-        "max": 39
+        "max": 24
       },
       "fullLevelRange": {
         "min": 22,
         "max": 39
       },
       "primaryMonsters": [
+        {
+          "id": 20888,
+          "name": "變異蚯蚓",
+          "level": 22,
+          "count": 115
+        },
         {
           "id": 1175,
           "name": "白鼠",
@@ -18336,12 +18348,6 @@
           "name": "吸血蝙蝠",
           "level": 24,
           "count": 31
-        },
-        {
-          "id": 1145,
-          "name": "土撥鼠",
-          "level": 39,
-          "count": 21
         }
       ],
       "bossCount": 0,
@@ -18495,12 +18501,12 @@
     "mjolnir_01": {
       "id": "mjolnir_01",
       "name": "妙勒妙勒尼山脈北區",
-      "totalMonsters": 255,
-      "monsterTypes": 8,
-      "normalMonsterCount": 255,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 238,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 491,
+      "monsterTypes": 13,
+      "normalMonsterCount": 491,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 474,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 17,
       "levelRange": {
         "min": 25,
@@ -18514,6 +18520,12 @@
         {
           "id": 1103,
           "name": "刺蝟蟲",
+          "level": 25,
+          "count": 167
+        },
+        {
+          "id": 20829,
+          "name": "鴨嘴蛙",
           "level": 25,
           "count": 167
         }
@@ -18787,15 +18799,15 @@
     "mjolnir_06": {
       "id": "mjolnir_06",
       "name": "妙勒妙勒尼山脈南區",
-      "totalMonsters": 213,
-      "monsterTypes": 6,
-      "normalMonsterCount": 213,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 203,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 413,
+      "monsterTypes": 10,
+      "normalMonsterCount": 413,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 403,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 10,
       "levelRange": {
-        "min": 23,
+        "min": 26,
         "max": 29
       },
       "fullLevelRange": {
@@ -18810,16 +18822,22 @@
           "count": 100
         },
         {
+          "id": 20882,
+          "name": "鐳射葉子精",
+          "level": 26,
+          "count": 100
+        },
+        {
           "id": 1056,
           "name": "狸貓",
           "level": 29,
           "count": 70
         },
         {
-          "id": 1018,
-          "name": "克瑞米",
-          "level": 23,
-          "count": 30
+          "id": 20884,
+          "name": "小花貓",
+          "level": 29,
+          "count": 50
         }
       ],
       "bossCount": 0,
@@ -19215,12 +19233,12 @@
     "moc_fild01": {
       "id": "moc_fild01",
       "name": "蘇克拉特沙漠",
-      "totalMonsters": 339,
-      "monsterTypes": 5,
-      "normalMonsterCount": 339,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 329,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 665,
+      "monsterTypes": 7,
+      "normalMonsterCount": 665,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 655,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 10,
       "levelRange": {
         "min": 23,
@@ -19232,6 +19250,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 20758,
+          "name": "嘉莉娃",
+          "level": 23,
+          "count": 233
+        },
+        {
           "id": 1055,
           "name": "摩卡",
           "level": 23,
@@ -19240,6 +19264,12 @@
         {
           "id": 1019,
           "name": "大嘴鳥",
+          "level": 25,
+          "count": 93
+        },
+        {
+          "id": 20759,
+          "name": "蛇妖引導者",
           "level": 25,
           "count": 93
         }
@@ -19271,12 +19301,12 @@
     "moc_fild02": {
       "id": "moc_fild02",
       "name": "蘇克拉特沙漠",
-      "totalMonsters": 238,
-      "monsterTypes": 6,
-      "normalMonsterCount": 238,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 224,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 460,
+      "monsterTypes": 8,
+      "normalMonsterCount": 460,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 446,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 14,
       "levelRange": {
         "min": 23,
@@ -19292,6 +19322,18 @@
           "name": "大嘴鳥",
           "level": 25,
           "count": 153
+        },
+        {
+          "id": 20759,
+          "name": "蛇妖引導者",
+          "level": 25,
+          "count": 153
+        },
+        {
+          "id": 20758,
+          "name": "嘉莉娃",
+          "level": 23,
+          "count": 69
         },
         {
           "id": 1055,
@@ -21699,12 +21741,12 @@
     "pay_dun00": {
       "id": "pay_dun00",
       "name": "斐揚洞穴 1樓",
-      "totalMonsters": 125,
-      "monsterTypes": 7,
-      "normalMonsterCount": 125,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 107,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 156,
+      "monsterTypes": 10,
+      "normalMonsterCount": 156,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 138,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 18,
       "levelRange": {
         "min": 17,
@@ -21726,6 +21768,12 @@
           "name": "骷髏",
           "level": 27,
           "count": 35
+        },
+        {
+          "id": 20886,
+          "name": "幽靈死神",
+          "level": 27,
+          "count": 19
         },
         {
           "id": 1005,
@@ -22119,15 +22167,15 @@
     "pay_fild02": {
       "id": "pay_fild02",
       "name": "斐揚森林",
-      "totalMonsters": 213,
-      "monsterTypes": 6,
-      "normalMonsterCount": 213,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 205,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 415,
+      "monsterTypes": 9,
+      "normalMonsterCount": 415,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 407,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 8,
       "levelRange": {
-        "min": 17,
+        "min": 18,
         "max": 18
       },
       "fullLevelRange": {
@@ -22142,16 +22190,10 @@
           "count": 142
         },
         {
-          "id": 1024,
-          "name": "森靈",
-          "level": 17,
-          "count": 30
-        },
-        {
-          "id": 1014,
-          "name": "魔菇",
+          "id": 20752,
+          "name": "小花貓",
           "level": 18,
-          "count": 30
+          "count": 142
         }
       ],
       "bossCount": 0,
@@ -22237,16 +22279,16 @@
     "pay_fild04": {
       "id": "pay_fild04",
       "name": "蘇克拉特沙漠",
-      "totalMonsters": 222,
-      "monsterTypes": 11,
-      "normalMonsterCount": 218,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 212,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 432,
+      "monsterTypes": 12,
+      "normalMonsterCount": 428,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 422,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 6,
       "levelRange": {
         "min": 30,
-        "max": 37
+        "max": 30
       },
       "fullLevelRange": {
         "min": 1,
@@ -22254,16 +22296,16 @@
       },
       "primaryMonsters": [
         {
+          "id": 20881,
+          "name": "嘉莉娃",
+          "level": 30,
+          "count": 210
+        },
+        {
           "id": 1031,
           "name": "波波利",
           "level": 30,
           "count": 141
-        },
-        {
-          "id": 1242,
-          "name": "冰波利",
-          "level": 37,
-          "count": 32
         }
       ],
       "bossCount": 4,
@@ -22293,16 +22335,16 @@
     "pay_fild06": {
       "id": "pay_fild06",
       "name": "斐揚森林",
-      "totalMonsters": 222,
-      "monsterTypes": 7,
-      "normalMonsterCount": 222,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 203,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 422,
+      "monsterTypes": 10,
+      "normalMonsterCount": 422,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 403,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 19,
       "levelRange": {
         "min": 17,
-        "max": 18
+        "max": 17
       },
       "fullLevelRange": {
         "min": 17,
@@ -22316,16 +22358,10 @@
           "count": 140
         },
         {
-          "id": 1014,
-          "name": "魔菇",
-          "level": 18,
-          "count": 30
-        },
-        {
-          "id": 1025,
-          "name": "青蛇",
-          "level": 18,
-          "count": 30
+          "id": 20751,
+          "name": "毒果凍雞",
+          "level": 17,
+          "count": 140
         }
       ],
       "bossCount": 0,
@@ -22355,15 +22391,15 @@
     "pay_fild07": {
       "id": "pay_fild07",
       "name": "斐揚森林",
-      "totalMonsters": 276,
-      "monsterTypes": 6,
-      "normalMonsterCount": 276,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 268,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 542,
+      "monsterTypes": 11,
+      "normalMonsterCount": 542,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 534,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 8,
       "levelRange": {
-        "min": 25,
+        "min": 29,
         "max": 29
       },
       "fullLevelRange": {
@@ -22378,10 +22414,10 @@
           "count": 174
         },
         {
-          "id": 1103,
-          "name": "刺蝟蟲",
-          "level": 25,
-          "count": 40
+          "id": 20879,
+          "name": "小花貓",
+          "level": 29,
+          "count": 154
         }
       ],
       "bossCount": 0,
@@ -22411,15 +22447,15 @@
     "pay_fild08": {
       "id": "pay_fild08",
       "name": "斐揚森林",
-      "totalMonsters": 221,
-      "monsterTypes": 5,
-      "normalMonsterCount": 221,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 210,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 431,
+      "monsterTypes": 9,
+      "normalMonsterCount": 431,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 420,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 11,
       "levelRange": {
-        "min": 17,
+        "min": 18,
         "max": 18
       },
       "fullLevelRange": {
@@ -22434,16 +22470,10 @@
           "count": 148
         },
         {
-          "id": 1024,
-          "name": "森靈",
-          "level": 17,
-          "count": 31
-        },
-        {
-          "id": 1025,
-          "name": "青蛇",
+          "id": 20754,
+          "name": "綠葉毒果凍雞",
           "level": 18,
-          "count": 31
+          "count": 148
         }
       ],
       "bossCount": 0,
@@ -22764,12 +22794,12 @@
     "prt_fild00": {
       "id": "prt_fild00",
       "name": "普隆德拉原野",
-      "totalMonsters": 268,
-      "monsterTypes": 6,
-      "normalMonsterCount": 268,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 262,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 528,
+      "monsterTypes": 9,
+      "normalMonsterCount": 528,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 522,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 6,
       "levelRange": {
         "min": 13,
@@ -22787,8 +22817,20 @@
           "count": 169
         },
         {
+          "id": 20736,
+          "name": "飛天豬",
+          "level": 13,
+          "count": 169
+        },
+        {
           "id": 1094,
           "name": "蝸牛",
+          "level": 19,
+          "count": 65
+        },
+        {
+          "id": 20695,
+          "name": "馬蜂",
           "level": 19,
           "count": 65
         }
@@ -22876,16 +22918,16 @@
     "prt_fild02": {
       "id": "prt_fild02",
       "name": "普隆德拉原野",
-      "totalMonsters": 275,
-      "monsterTypes": 6,
-      "normalMonsterCount": 274,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 271,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 543,
+      "monsterTypes": 9,
+      "normalMonsterCount": 542,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 539,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 3,
       "levelRange": {
         "min": 21,
-        "max": 30
+        "max": 21
       },
       "fullLevelRange": {
         "min": 21,
@@ -22899,16 +22941,10 @@
           "count": 188
         },
         {
-          "id": 1018,
-          "name": "克瑞米",
-          "level": 23,
-          "count": 40
-        },
-        {
-          "id": 1031,
-          "name": "波波利",
-          "level": 30,
-          "count": 40
+          "id": 20760,
+          "name": "馬蜂",
+          "level": 21,
+          "count": 188
         }
       ],
       "bossCount": 1,
@@ -23000,15 +23036,15 @@
     "prt_fild04": {
       "id": "prt_fild04",
       "name": "普隆德拉原野",
-      "totalMonsters": 146,
-      "monsterTypes": 5,
-      "normalMonsterCount": 146,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 141,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 285,
+      "monsterTypes": 9,
+      "normalMonsterCount": 285,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 280,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 5,
       "levelRange": {
-        "min": 13,
+        "min": 19,
         "max": 19
       },
       "fullLevelRange": {
@@ -23023,10 +23059,22 @@
           "count": 111
         },
         {
-          "id": 1012,
-          "name": "羅達蛙",
-          "level": 13,
-          "count": 27
+          "id": 20695,
+          "name": "馬蜂",
+          "level": 19,
+          "count": 38
+        },
+        {
+          "id": 3782,
+          "name": "紅貓",
+          "level": 19,
+          "count": 37
+        },
+        {
+          "id": 20755,
+          "name": "TW蠍子",
+          "level": 19,
+          "count": 37
         }
       ],
       "bossCount": 0,
@@ -23168,12 +23216,12 @@
     "prt_fild07": {
       "id": "prt_fild07",
       "name": "普隆德拉原野",
-      "totalMonsters": 277,
-      "monsterTypes": 5,
-      "normalMonsterCount": 277,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 274,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 548,
+      "monsterTypes": 9,
+      "normalMonsterCount": 548,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 545,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 3,
       "levelRange": {
         "min": 14,
@@ -23189,6 +23237,24 @@
           "name": "蝗蟲",
           "level": 15,
           "count": 203
+        },
+        {
+          "id": 20739,
+          "name": "TW蠍子",
+          "level": 15,
+          "count": 68
+        },
+        {
+          "id": 20741,
+          "name": "紅貓",
+          "level": 15,
+          "count": 68
+        },
+        {
+          "id": 20742,
+          "name": "庫洛米濃",
+          "level": 15,
+          "count": 68
         },
         {
           "id": 1167,

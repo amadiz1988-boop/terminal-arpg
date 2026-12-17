@@ -2888,6 +2888,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rbl-effect-free.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-sound-guard.mjs",
     "kind": "前端需要"
   },

@@ -7,7 +7,7 @@
 // Usage: node scripts/sync-tw-mobs.mjs <native tree> [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TW_NPC_PATH, TW_MOB_MIN, TW_MOB_MAX } from './lib/odin-rbl-tw.mjs';
+import { TW_NPC_PATH, TW_MOB_RANGES, isTwMobId } from './lib/odin-rbl-tw.mjs';
 
 const MONSTERS_PATH = 'docs/ro-asset-index/monsters.json';
 // Legacy's own monster table: an id it already names is a kRO monster Legacy draws, not a free TW id (Native may only have it commented out)
@@ -54,7 +54,7 @@ export function build(native, repo) {
   for (const id of db.keys()) {
     if (!look.has(id)) throw new Error(`mob ${id} has no plan row`);
     if (legacy.has(id)) throw new Error(`mob ${id} is already a Legacy monster (${LEGACY_MONSTERS}): renumber it in Native tools/tw-monsters/tw_monsters.json idRemap`);
-    if (!(id >= TW_MOB_MIN && id <= TW_MOB_MAX)) throw new Error(`mob ${id} outside ${TW_MOB_MIN}-${TW_MOB_MAX}`);
+    if (!isTwMobId(id)) throw new Error(`mob ${id} outside ${JSON.stringify(TW_MOB_RANGES)}`);
   }
   const twnpc = JSON.parse(readFileSync(join(repo, TW_NPC_PATH), 'utf8'));
   const mob = { ...(twnpc.mob ?? {}) };
@@ -69,8 +69,12 @@ export function build(native, repo) {
   const roNames = new Set(monsters.entries.filter((e) => !db.has(e.mobId)).flatMap((e) => [e.canonicalZhHant, e.zhHantName]));
   const today = new Date().toISOString().slice(0, 10);
   for (const [id, l] of [...look].sort(([a], [b]) => a - b)) {
-    if (have.has(id)) continue;
     const d = db.get(id);
+    if (have.has(id)) { // kept as it is, except an AegisName Native cut to 23 characters (R5: mob.cpp:5149 warns on longer ones)
+      const e = monsters.entries.find((x) => x.mobId === id);
+      if (e.aegisName !== d.aegis) { e.aliases = e.aliases.map((a) => (a === e.aegisName ? d.aegis : a)); e.aegisName = e.internalName = d.aegis; }
+      continue;
+    }
     const zh = roNames.has(l.zh) ? `TW${l.zh}` : l.zh;
     monsters.entries.push({
       mobId: id, aegisName: d.aegis, internalName: d.aegis, zhHantName: zh, canonicalZhHant: zh, enName: d.name,

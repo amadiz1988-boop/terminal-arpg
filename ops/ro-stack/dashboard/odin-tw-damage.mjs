@@ -39,13 +39,14 @@ export const CRIT_MS = 210, CRIT_CAP = 64, MISS_MS = 1000, MISS_GAP = 100, MISS_
 export const TW_HEIGHT = 100;
 // A failed atlas request (404, offline) is asked again only by a later TW monster, at least RETRY_MS later, at most ASK_CAP times a page (CONNECTION rule 10).
 export const ASK_CAP = 3, RETRY_MS = 30000;
-const TW_MOB_MIN = 1001, TW_MOB_MAX = 3999; // Legacy DB.isMonster (DBManager.js:1180), scripts/lib/odin-rbl-tw.mjs TW_MOB_MIN / MAX
+// Legacy DB.isMonster (DBManager.js:1180) monster ranges the TW monster ids use: scripts/lib/odin-rbl-tw.mjs TW_MOB_RANGES (from batch 2 on, 20021+)
+const TW_MOB_RANGES = [[1001, 3999], [20021, 20833], [20852, 22300]];
 
 // The TW monster ids among the scope's npc rows (scope.json tables.npc = readTwNpcs + readTwMobs, scripts/generate-odin-rbl-assets.mjs): the
 // rows in the monster range are readTwMobs' own, so the list grows with the generator's table and is never written here.
 export function twMobIds(npcRows) {
   const ids = new Set();
-  for (const id of Object.keys(npcRows ?? {})) if (Number(id) >= TW_MOB_MIN && Number(id) <= TW_MOB_MAX) ids.add(Number(id));
+  for (const id of Object.keys(npcRows ?? {})) if (TW_MOB_RANGES.some(([lo, hi]) => Number(id) >= lo && Number(id) <= hi)) ids.add(Number(id));
   return ids;
 }
 

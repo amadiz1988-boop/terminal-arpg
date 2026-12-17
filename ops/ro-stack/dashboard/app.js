@@ -966,7 +966,7 @@ function applyWebExperienceTelemetry(config = {}) {
     Array.isArray(config.actions) ? config.actions : [],
   );
   webExperienceTelemetry.deploymentId = config.deploymentId ?? null;
-  globalThis.__webExperienceTelemetryConfig = { enabled: webExperienceTelemetry.enabled, eligible: webExperienceTelemetry.eligible };
+  globalThis.__webExperienceTelemetryConfig = { enabled: webExperienceTelemetry.enabled, eligible: webExperienceTelemetry.eligible, web: webExperienceTelemetry.deploymentId }; // web: the crash diary's page version (odin-hunt-diary.mjs deviceOf)
   if (webExperienceTelemetry.enabled && webExperienceTelemetry.eligible && !globalThis.__playerWebObservabilityInitialRouteRecorded) {
     const navigation = performance.getEntriesByType('navigation')[0];
     const routeMs = Number(navigation?.loadEventEnd || navigation?.duration);
@@ -1057,7 +1057,7 @@ function reportPushApplyFailure(errorCode, error) {
         success: false, errorCode, authoritySource: 'STATE_STREAM', detail: String(error?.message ?? error).slice(0, 200) }] }) }).catch(() => {});
   } catch {}
 }
-// G8L-211 immersive-hunt-crash：上次狩獵沉浸留在手機上的真機紀錄（odin-hunt-diary.mjs），每次開頁第一個有效 full 之後送一次就清掉；同上，每個帳號都送。
+// G8L-211 immersive-hunt-crash／crash-report：上一頁在可見中沒有正常離開（疑似當機）時留在手機上的真機紀錄（odin-hunt-diary.mjs），每次開頁第一個有效 full 之後送一次就清掉；同上，每個帳號都送。
 let huntDiaryReported = false;
 function reportHuntDiary() {
   if (huntDiaryReported) return;
@@ -5124,7 +5124,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=3aa623ff6a7a')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=1f7bbb91a589')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -5380,6 +5380,7 @@ function stateStreamTakenOver() {
   resetAppCommandScope();
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   stateStreamSession.markTaken(); stateStreamWaiting.cancel();
+  import('./odin-hunt-diary.mjs').then(({ pauseDiary }) => pauseDiary(true)).catch(() => {}); // taken by another window: a normal end for the crash diary (odin-hunt-diary.mjs), not a crash
   closeStateStream();
   stateStreamResubscribe?.reset();
   connectionLock?.restored();
@@ -5392,6 +5393,7 @@ function stateStreamTakenOver() {
 function continueHere() {
   if (!stateStreamSession.isTaken()) return;
   stateStreamSession.takeOver();
+  import('./odin-hunt-diary.mjs').then(({ pauseDiary }) => pauseDiary(false)).catch(() => {});
   stateDeltaClient?.suspend();
   showStateStreamTaken(false);
   restartStatePolling();
