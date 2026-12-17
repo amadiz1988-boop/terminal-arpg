@@ -68,9 +68,10 @@ void test('glass wet: 往回找一定會停（每種氣候都有不是陰／霧�
 
 const T = h => Date.parse(`2026-12-10T${h}:00+08:00`), NIGHT = T('23:00'); // 12/10 台北：日出約 06:30（方位 ~116°）、正午仰角 ~42°、日落約 17:05（~244°）
 const env = (map, kind, ms = NIGHT) => environment(map, ms, kind);
-void test('glass params: 沒東西＝不跑（晴朗夜晚、乾、室內、強度關）；下雨、玻璃濕才跑', () => {
-  assert.equal(glassParams(env('prontera', 'clear'), 0).on, false);
-  assert.equal(glassParams(env('morocc', 'clear'), 0).on, false, 'desert clear night');
+void test('glass params: 室內、強度關＝不跑；室外一律跑（使用者 12/17：平常也要淡淡看得到玻璃）', () => {
+  const n = glassParams(env('prontera', 'clear'), 0), c = glassParams(env('prontera', 'cloudy', T('12:00')), 0);
+  assert.equal(n.on, true, 'dry clear night'); assert.ok(Math.abs(n.pane - GLASS.pane.night) < 1e-9 && Math.abs(c.pane - GLASS.pane.day) < 1e-9, `pane ${n.pane} ${c.pane}`);
+  assert.equal(glassParams(env('prontera', 'cloudy'), 1).pane, 0, 'wet: the water shows the glass'); assert.equal(glassParams(env('prt_in', 'clear'), 0).pane, 0, 'indoor');
   assert.equal(glassParams(env('prt_in', 'rain'), 1).on, false, 'indoor');
   assert.equal(glassParams(env('prontera', 'rain'), 1, { strength: STRENGTH.off }).on, false, 'off');
   assert.equal(glassParams(null, 1).on, false);
@@ -160,8 +161,8 @@ void test('install: 四支程式在安裝時建立並各畫一次（logo 期間�
   assert.equal(s.made(), 4, 'not compiled again');
 });
 
-void test('install: 晴朗夜晚乾玻璃＝模組不啟用、沒有目標貼圖、傷害數字照原廠順序（在後製之前）', () => {
-  const s = setup();
+void test('install: 室內＝模組不啟用、沒有目標貼圖、傷害數字照原廠順序（在後製之前）', () => {
+  const s = setup({ map: () => 'prt_in' });
   s.g.force({ weather: 'clear', wet: 0 });
   for (let i = 0; i < 4; i++) s.frame();
   assert.equal(s.g.diagnostics().active, false);
@@ -253,7 +254,7 @@ void test('install: GPU 時間量不到就不降級：沒有擴充、GPU 中斷�
   for (let i = 0; i < 180; i++) m.frame(16); // 換圖後 2.9 秒（貼圖還在上傳）：很慢也不算
   cost = 0.5; for (let i = 0; i < 3 * GLASS.gpuSamples; i++) m.frame(16);
   assert.equal(m.g.level(), LEVEL.FULL);
-  const d = rainRig({ gpuMs: () => 5 }); d.g.force({ weather: 'clear', wet: 0 }); d.advance(GLASS.settleMs);
+  const d = rainRig({ gpuMs: () => 5 }, { map: () => 'prt_in' }); d.g.force({ weather: 'clear', wet: 0 }); d.advance(GLASS.settleMs);
   for (let i = 0; i < 3 * GLASS.gpuSamples; i++) d.frame(16); // 玻璃沒開＝沒畫＝沒有量測
   assert.equal(d.g.level(), LEVEL.FULL);
 });
@@ -282,15 +283,15 @@ void test('install: 強度關／淡／標準 → 合成的 uK（0 不跑、0.5�
   }
 });
 
-void test('install: 雨停轉晴（夜裡）乾了＝放掉目標貼圖；強制 wet（截圖用）蓋過天氣；環境每秒才算一次', () => {
+void test('install: 走進室內＝放掉目標貼圖；強制 wet（截圖用）蓋過天氣；環境每秒才算一次', () => {
   let clockCalls = 0;
-  const s = setup({ clock: () => { clockCalls++; return NIGHT; } }); // 晴朗夜晚：乾了就沒東西
+  let map = 'prontera'; const s = setup({ map: () => map, clock: () => { clockCalls++; return NIGHT; } });
   s.g.force({ weather: 'rain' }); s.frame(); s.frame();
   assert.notEqual(s.g.diagnostics().targets, null);
-  s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame();
+  map = 'prt_in'; s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame();
   assert.equal(s.g.diagnostics().targets, null);
   assert.equal(s.log.textures.size, 1, "only the dirt texture");
-  s.g.force({ weather: 'cloudy', wet: 1 }); s.frame(1100); s.frame();
+  map = 'prontera'; s.g.force({ weather: 'cloudy', wet: 1 }); s.frame(1100); s.frame();
   assert.equal(s.g.diagnostics().active, true, 'forced wet glass under clouds');
   s.g.force(); clockCalls = 0; s.frame(1100);
   for (let i = 0; i < 100; i++) s.frame(16);

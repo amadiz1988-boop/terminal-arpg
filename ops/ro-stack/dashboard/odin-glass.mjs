@@ -20,6 +20,7 @@ export const GLASS = Object.freeze({
   settleMs: 3000, envMs: 1000, // 換圖後幾毫秒不量降級（odin-gfx settleMs）、環境幾毫秒算一次
   gpuMs: 1.5, gpuSamples: 60, // 玻璃 GPU 時間上限（中控規格「三段合計每幀 ≤3 ms」的一半）、幾個量測取一次中位數
   wipe: false, // G3 擦痕上線前：玻璃不搶手指（claims 一律 false），拖曳照原廠轉鏡頭
+  pane: Object.freeze({ day: 0.9, night: 0.32 }), // 使用者 12/17「平常沒下雨也要淡淡看得到玻璃」：乾玻璃的斜反光；玻璃越濕越讓給水
   slantMs: 1500, dirt: [256, 448], behind: 0.85, // 斜流角度追上風向／鏡頭轉向的時間常數；髒污貼圖大小（logo 期間畫一次）；太陽在鏡頭背後時光暈留多少（glassParams；使用者 12/10：預設鏡頭下晨昏也要明顯，0.6→0.85）
 });
 export const LEVEL = Object.freeze({ FULL: 1, LITE: 2, NONE: 3 });
@@ -52,7 +53,7 @@ export function cameraAxes(cam) {
   return { right: (cam && unit2(cam[0], cam[8])) || [1, 0], up: (cam && unit2(cam[1], cam[9])) || [0, 1] }; // 缺值／全 0＝NaN 或 0 長＝朝北
 }
 const FOG_CLIMATE = Object.freeze({ snow: 1.4, tropic: 1.2, desert: 0.5 }); // 冷、濕的地圖霧厚，沙漠薄（PLAN §3、§4）
-const NONE = Object.freeze({ facing: 0, fog: 0, flare: 0, ghost: 0, dirt: 0, sheen: 0, bokeh: 0, slant: 0, sun: [0.5, 1.6], sunCol: [1, 1, 1], fogCol: [0.86, 0.85, 0.83] });
+const NONE = Object.freeze({ facing: 0, fog: 0, flare: 0, ghost: 0, dirt: 0, sheen: 0, pane: 0, bokeh: 0, slant: 0, sun: [0.5, 1.6], sunCol: [1, 1, 1], fogCol: [0.86, 0.85, 0.83] });
 
 // 這一刻玻璃要畫什麼（PLAN §3 天氣 × 時段表；外觀數字＝r2 靜態樣張「標準」那一欄）：
 // rain 雨量（0～1）、wet 留在玻璃上的水、k 強度、on 要不要跑後製（沒東西＝成本 0）；
@@ -79,11 +80,11 @@ export function glassParams(env, wet, { vendor = false, strength = STRENGTH[DEFA
   const slant = rain > 0 ? sx * W.wind * 0.5 : 0; // 風力：雨 0.6、雷雨 1（第二段 WEATHER）＝雷雨斜得多
   const out = {
     rain, wet: w, k: Math.min(1, strength), fog, flare, ghost: flare * mix(1, 0.6, noon), dirt: sunUp * clearSky * (0.03 + 0.07 * noon),
-    sheen: sunUp * (0.3 + 0.7 * noon * clearSky), bokeh: night, slant, facing,
+    sheen: sunUp * (0.3 + 0.7 * noon * clearSky), pane: (1 - w) * mix(GLASS.pane.day, GLASS.pane.night, night), bokeh: night, slant, facing,
     sun: [0.5 + 0.38 * (right[0] * sh[0] + right[1] * sh[1]), 0.9 + 0.49 * noon], sunCol, // 使用者 12/10 方案 b：晨昏的太陽移進畫面上緣內（預設鏡頭也看得到光暈與鬼影），正午照舊在上緣外
     fogCol: mix3(mix3([0.86, 0.85, 0.83], [0.45, 0.5, 0.62], night), sunCol.map(c => c * 0.92), 0.25 * flare),
   };
-  out.on = rain > 0.005 || w > 0.005 || fog > 0.02 || out.sheen > 0.02; // 太陽在地平線上就有反光（≥ 光暈、髒污出現的範圍）
+  out.on = rain > 0.005 || w > 0.005 || fog > 0.02 || out.sheen > 0.02 || out.pane > 0.02; // 太陽在地平線上就有反光（≥ 光暈、髒污出現的範圍）
   return out;
 }
 
@@ -165,7 +166,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, dirt.tex); g.uniform1i(c.uDirt, 3);
     g.uniform2f(c.uDropStep, 1 / X.d.w, 1 / X.d.h); g.uniform2f(c.uHero, h[0], h[1]); g.uniform1f(c.uDropsOn, water ? 1 : 0); g.uniform1f(c.uRain, p.rain); g.uniform1f(c.uWet, p.wet);
     g.uniform1f(c.uRefract, GLASS.refract); g.uniform1f(c.uAspect, W / Math.max(1, H)); g.uniform1f(c.uCenterRefract, GLASS.centreRefract); g.uniform1f(c.uK, p.k);
-    for (const [n, v] of [['uFog', p.fog], ['uFlare', p.flare], ['uGhost', p.ghost], ['uDirtK', p.dirt], ['uSheen', p.sheen], ['uBokeh', lv === LEVEL.FULL ? p.bokeh : 0]]) g.uniform1f(c[n], v);
+    for (const [n, v] of [['uFog', p.fog], ['uFlare', p.flare], ['uGhost', p.ghost], ['uDirtK', p.dirt], ['uSheen', p.sheen], ['uPane', p.pane], ['uBokeh', lv === LEVEL.FULL ? p.bokeh : 0]]) g.uniform1f(c[n], v);
     g.uniform2f(c.uSun, p.sun[0], p.sun[1]); g.uniform3f(c.uSunCol, ...p.sunCol); g.uniform3f(c.uFogCol, ...p.fogCol);
     draw(P.comp);
     for (const i of [3, 2, 1]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, null); } g.activeTexture(g.TEXTURE0);
@@ -219,7 +220,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     force({ ms = null, weather = null, wet = null } = {}) { forced = { ms: Number.isFinite(ms) ? ms : null, weather: WEATHER[weather] ? weather : null, wet: Number.isFinite(wet) ? clamp01(wet) : null }; envAt = -Infinity; },
     forceLevel(n) { level = n; },
     diagnostics: () => ({ level, active, gpu: timer ? gpuMedian : 'n/a', registered, drawn: drawn === frames, map: mapName, targets: T ? [T.d.w, T.d.h] : null, rain: +params.rain.toFixed(2), wet: +params.wet.toFixed(2), k: params.k, weather: env?.weather?.kind ?? null,
-      fog: +params.fog.toFixed(2), flare: +params.flare.toFixed(2), ghost: +params.ghost.toFixed(2), dirt: +params.dirt.toFixed(3), sheen: +params.sheen.toFixed(2), bokeh: +params.bokeh.toFixed(2),
+      fog: +params.fog.toFixed(2), flare: +params.flare.toFixed(2), ghost: +params.ghost.toFixed(2), dirt: +params.dirt.toFixed(3), sheen: +params.sheen.toFixed(2), pane: +params.pane.toFixed(2), bokeh: +params.bokeh.toFixed(2),
       slant: +slant.toFixed(2), facing: +(params.facing ?? 0).toFixed(2), sun: params.sun.map(x => +x.toFixed(2)), elev: env ? +(env.sun?.elev ?? 0).toFixed(1) : null }),
   };
 }

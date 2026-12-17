@@ -81,7 +81,7 @@ export const COMP_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
   'uniform sampler2D uScene, uBlur, uDrops, uDirt; uniform vec2 uDropStep, uHero, uSun; uniform vec3 uFogCol, uSunCol;',
-  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uBokeh;',
+  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uPane, uBokeh;',
   'void main() {',
   '  vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
   '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));', // 0＝主角那一圈、1＝外面
@@ -117,6 +117,10 @@ export const COMP_FS = [
   '    add += g * uGhost * 0.3 * edge; }', // 使用者 12/10：預設鏡頭下晨昏鬼影圓要明顯（0.22→0.3）
   '  add += uSunCol * dirt.r * 1.6 * (exp(-sd * 1.6) * uFlare * 1.6 + uDirtK) * 0.28;',
   '  if (uSheen > 0.001) add += vec3(0.85, 0.92, 1.0) * smoothstep(0.18, 0.0, abs(dot(q - 0.5 * asp, vec2(0.8762, 0.4819)) - 0.05)) * (0.6 + 0.4 * dirt.g) * uSheen * 0.07;',
+  // 使用者 12/17（平常也要看得出隔著玻璃）：右上一寬一窄、左下一條，邊緣清楚的斜反光；往兩端淡掉，主角那一圈不畫
+  '  if (uPane > 0.001) { float s = dot(q - 0.5 * asp, vec2(0.8762, 0.4819)), e = 0.004, len = 1.0 - smoothstep(0.1, 0.5, abs(dot(q - 0.5 * asp, vec2(-0.4819, 0.8762))));',
+  '    float pane = smoothstep(0.19, 0.19 + e, s) * smoothstep(0.285, 0.285 - e, s) + 0.7 * smoothstep(0.302, 0.302 + e, s) * smoothstep(0.322, 0.322 - e, s) + 0.6 * smoothstep(-0.30, -0.30 + e, s) * smoothstep(-0.262, -0.262 - e, s);',
+  '    add += vec3(0.85, 0.92, 1.0) * pane * len * (0.75 + 0.5 * dirt.g) * uPane * 0.11 * edge; }',
   '  col += add * uK * mix(0.3, 1.0, edge);',
   '  o = vec4(min(col, vec3(1.0)), 1.0); }',
 ].join(NL);
