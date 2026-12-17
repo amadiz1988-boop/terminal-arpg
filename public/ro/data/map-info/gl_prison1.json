@@ -69,54 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 650,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -164,6 +116,24 @@
           "slots": 0,
           "description": "用3%的機率  給敵人的傷害中15%會吸收到HP裡。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 650
+        }
       ]
     },
     {
@@ -192,78 +162,6 @@
       ],
       "drops": [
         {
-          "itemId": 7007,
-          "aegisName": "Claw_Of_Rat",
-          "name": "巨鼠指甲",
-          "ratePerTenThousand": 2328,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "巨大的老鼠指甲。有數萬隻病菌藏在裡頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 528,
-          "aegisName": "Monster's_Feed",
-          "name": "魔物飼料",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "魔物們最喜愛的加工食品,可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 726,
-          "aegisName": "Blue_Jewel",
-          "name": "藍寶石",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出藍色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 746,
-          "aegisName": "Glass_Bead",
-          "name": "玻璃珠",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用玻璃做成的小珠子,小朋友們常拿來當玩具。\n\n重量: 5"
-        },
-        {
-          "itemId": 568,
-          "aegisName": "Lemon",
-          "name": "檸檬",
-          "ratePerTenThousand": 125,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "屬橢圓形,成熟時變成黃色有香味的水果,光用想像的,嘴裡就有一股酸溜溜的感覺而產生口水!恢復少量的SP\n\n重量: 4"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 35,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -286,6 +184,32 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺怪物時,有機率得到一定量的金幣,裝備白鼠卡片時,STR+3。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 374,
+          "ratePerTenThousand": 2328
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 525,
+          "ratePerTenThousand": 55
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 35
         }
       ]
     },
@@ -315,30 +239,6 @@
       ],
       "drops": [
         {
-          "itemId": 1098,
-          "aegisName": "Manacles",
-          "name": "手銬",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了限制犯人行動藉以防止他們逃跑而在犯人們的手上戴上的手銬。可向收集商人購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7016,
-          "aegisName": "Spoon_Stub",
-          "name": "老舊湯匙",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "嚴重折損成一字型的湯匙。用來暗喻表示是在監獄中的犯人用來挖洞逃獄時所使用的工具。\n\n重量 :2"
-        },
-        {
           "itemId": 2320,
           "aegisName": "Formal_Suit",
           "name": "西裝外套",
@@ -349,30 +249,6 @@
           "defense": 40,
           "slots": 1,
           "description": "穿上後行動還算方便的男用衣。\n系列: 鎧甲  防禦: 40\n重量: 30\n裝備: 初學者以外的全職業"
-        },
-        {
-          "itemId": 716,
-          "aegisName": "Red_Gemstone",
-          "name": "紅色魔力礦石",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量 : 0.1"
-        },
-        {
-          "itemId": 930,
-          "aegisName": "Rotten_Bandage",
-          "name": "腐爛繃帶",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老舊看起來沒有任何價值的繃帶。可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 2408,
@@ -387,18 +263,6 @@
           "description": "為了防止罪犯以及奴隸逃跑用來銬在他們腳上的物品。雙腳腳踝上還懸掛著重物,讓他們行動不便。\n系列: 鞋類  防禦: 18\n重量: 300\n裝備: 全職業"
         },
         {
-          "itemId": 934,
-          "aegisName": "Mementos",
-          "name": "亡者遺物",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "亡者要赴黃泉時相伴一起埋葬的寶物,大部分的價值都相當高。\n\n重量: 1"
-        },
-        {
           "itemId": 4222,
           "aegisName": "Skel_Prisoner_Card",
           "name": "邪骸戰俘卡片",
@@ -409,6 +273,28 @@
           "defense": 0,
           "slots": 0,
           "description": "受到物理傷害時,有機率讓敵人陷入睡眠。\n當裝備邪骸戰士卡片時,有更高的的機率讓敵人得到睡眠。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 329,
+          "ratePerTenThousand": 1750
+        },
+        {
+          "amount": 1250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 175,
+          "ratePerTenThousand": 1750
+        },
+        {
+          "amount": 300,
+          "ratePerTenThousand": 750
         }
       ]
     },
@@ -502,42 +388,6 @@
       ],
       "drops": [
         {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
           "itemId": 2313,
           "aegisName": "Padded_Armor_",
           "name": "鐵製鎧甲",
@@ -548,30 +398,6 @@
           "defense": 35,
           "slots": 1,
           "description": "用堅硬的金屬做成的鎧甲。\n系列: 鎧甲  防禦: 35\n重量: 280\n裝備: 劍士系列/商人系列/盜賊系列"
-        },
-        {
-          "itemId": 2316,
-          "aegisName": "Plate_Armor",
-          "name": "鋼鐵鎧甲",
-          "ratePerTenThousand": 1,
-          "type": "防具",
-          "weight": 450,
-          "attack": 0,
-          "defense": 70,
-          "slots": 0,
-          "description": "用金屬整體打造的鎧甲,特點為有優秀的防禦力。\n系列: 鎧甲  防禦: 70\n重量: 450\n要求等級: 40\n裝備: 劍士系列"
-        },
-        {
-          "itemId": 660,
-          "aegisName": "Prohibition_Red_Candle",
-          "name": "紅色蠟燭",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知道用在什麼用途上的蠟燭,試著用在怪物艾斯恩魔女身上吧\n種類: 認養寵物之物品\n重量: 5"
         },
         {
           "itemId": 28007,
@@ -596,6 +422,28 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時,有機率,對敵人施展自動念咒、音速投擲1技能。\n裝備艾斯恩魔女卡片時,ATK+20,LUK+3。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 1750
+        },
+        {
+          "amount": 40000,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 10000,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -625,42 +473,6 @@
       ],
       "drops": [
         {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 8750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
           "itemId": 2313,
           "aegisName": "Padded_Armor_",
           "name": "鐵製鎧甲",
@@ -673,42 +485,6 @@
           "description": "用堅硬的金屬做成的鎧甲。\n系列: 鎧甲  防禦: 35\n重量: 280\n裝備: 劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 2316,
-          "aegisName": "Plate_Armor",
-          "name": "鋼鐵鎧甲",
-          "ratePerTenThousand": 5,
-          "type": "防具",
-          "weight": 450,
-          "attack": 0,
-          "defense": 70,
-          "slots": 0,
-          "description": "用金屬整體打造的鎧甲,特點為有優秀的防禦力。\n系列: 鎧甲  防禦: 70\n重量: 450\n要求等級: 40\n裝備: 劍士系列"
-        },
-        {
-          "itemId": 660,
-          "aegisName": "Prohibition_Red_Candle",
-          "name": "紅色蠟燭",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知道用在什麼用途上的蠟燭,試著用在怪物艾斯恩魔女身上吧\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 28007,
-          "aegisName": "Scarlet_Katar",
-          "name": "緋紅色拳刃",
-          "ratePerTenThousand": 250,
-          "type": "武器",
-          "weight": 130,
-          "attack": 130,
-          "defense": 0,
-          "slots": 2,
-          "description": "刀刃上散發著紅光的拳刃。\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 拳刃 攻擊: 130\n重量: 130\n武器等級: 3\n要求等級: 70\n裝備: 刺客系列"
-        },
-        {
           "itemId": 4268,
           "aegisName": "Injustice_Card",
           "name": "邪惡使者卡片",
@@ -719,6 +495,32 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時,有機率,對敵人施展自動念咒、音速投擲1技能。\n裝備艾斯恩魔女卡片時,ATK+20,LUK+3。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 8750
+        },
+        {
+          "amount": 40000,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 10000,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -780,66 +582,6 @@
       ],
       "drops": [
         {
-          "itemId": 1015,
-          "aegisName": "Thin_N'_Long_Tongue",
-          "name": "細長舌頭",
-          "ratePerTenThousand": 1940,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "又細又長的舌頭,粘稠,令人看了很不舒服。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7017,
-          "aegisName": "Executioner's_Mitten",
-          "name": "行刑者手套",
-          "ratePerTenThousand": 2,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "執行死刑時行刑人所戴的手套。可向收集商人購買。\n\n重量 :3"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 900,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
-          "itemId": 6216,
-          "aegisName": "Oil_Bottle",
-          "name": "油瓶",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裝滿油的瓶子, 不可食用\n重量: 0.1"
-        },
-        {
-          "itemId": 1008,
-          "aegisName": "Frozen_Heart",
-          "name": "泯滅之心",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "暗殺者用來抹滅人類情感的物品。\n\n重量: 10"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -852,18 +594,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 709,
-          "aegisName": "Izidor",
-          "name": "迷幻藥",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著強烈香味的花做為部份料理當香料使用,假如過量使用它的話會有幻覺的現象發生。\n\n重量: 1"
-        },
-        {
           "itemId": 4194,
           "aegisName": "Rybio_Card",
           "name": "瑞比歐卡片",
@@ -874,6 +604,32 @@
           "defense": 0,
           "slots": 0,
           "description": "受到物理傷害時,有機率讓敵人陷入暈眩。\nDEX77以上時,有較高機率讓敵人得到暈眩。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 264,
+          "ratePerTenThousand": 1940
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 900
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 15
         }
       ]
     },
@@ -935,42 +691,6 @@
       ],
       "drops": [
         {
-          "itemId": 1015,
-          "aegisName": "Thin_N'_Long_Tongue",
-          "name": "細長舌頭",
-          "ratePerTenThousand": 1940,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "又細又長的舌頭,粘稠,令人看了很不舒服。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7017,
-          "aegisName": "Executioner's_Mitten",
-          "name": "行刑者手套",
-          "ratePerTenThousand": 2,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "執行死刑時行刑人所戴的手套。可向收集商人購買。\n\n重量 :3"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 900,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -995,18 +715,6 @@
           "description": "流著電流的鞭, 請注意不要自己觸到電!\n系列: 鞭    攻擊: 110\n重量: 70 屬性: 風\n武器等級: 3\n要求等級: 30\n裝備: 舞孃"
         },
         {
-          "itemId": 6216,
-          "aegisName": "Oil_Bottle",
-          "name": "油瓶",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裝滿油的瓶子, 不可食用\n重量: 0.1"
-        },
-        {
           "itemId": 4329,
           "aegisName": "Phendark_Card",
           "name": "阿修羅狂戰士卡片",
@@ -1017,6 +725,24 @@
           "defense": 0,
           "slots": 0,
           "description": "以近距離物理攻擊獵殺玩家人類型、人類型時,SP可恢復到5。\n卸除裝備時,SP減到-5\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 264,
+          "ratePerTenThousand": 1940
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 900
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -1078,18 +804,6 @@
       ],
       "drops": [
         {
-          "itemId": 7017,
-          "aegisName": "Executioner's_Mitten",
-          "name": "行刑者手套",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "執行死刑時行刑人所戴的手套。可向收集商人購買。\n\n重量 :3"
-        },
-        {
           "itemId": 10037,
           "aegisName": "Black_Butterfly_Mask",
           "name": "黑蝶假面具",
@@ -1100,18 +814,6 @@
           "defense": 0,
           "slots": 0,
           "description": "讓人聯想到巨大黑色蝴蝶翅膀的面具, 上有優雅的紋路裝飾。\n種類: 寵物裝備\n裝備: 惡魔女僕"
-        },
-        {
-          "itemId": 7293,
-          "aegisName": "Rose_Quartz",
-          "name": "玫瑰石英",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "淡紅色石英,是一小塊的樣子, 在空氣中放久了會變成青色的礦物。\n增加自己的能力。\n\n重量: 10"
         },
         {
           "itemId": 2331,
@@ -1172,6 +874,16 @@
           "defense": 0,
           "slots": 0,
           "description": "LUK+2,纏箭投擲和樂器攻擊的傷害,+10%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 750
         }
       ]
     }

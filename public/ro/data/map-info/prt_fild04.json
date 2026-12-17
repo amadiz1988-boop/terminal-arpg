@@ -76,90 +76,6 @@
       ],
       "drops": [
         {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 3500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 7934,
-          "aegisName": "Poison_Herb_Makulata",
-          "name": "毒香草",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 小葉子有點像綠茶葉, 但味道卻不同。\n\n重量: 1"
-        },
-        {
-          "itemId": 621,
-          "aegisName": "Bitter_Herb",
-          "name": "苦味草",
-          "ratePerTenThousand": 10,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常苦的草,是怪物波波利最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 906,
-          "aegisName": "Pointed_Scale",
-          "name": "鱗片梗",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著鱗片的梗,是從怪物森靈身上得來的,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 704,
-          "aegisName": "Aloe",
-          "name": "蘆薈",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只在森林深處開花的植物, 因為一年中只在特定的季節開花,所以不是那麼容易可以碰得到。\n\n重量: 1"
-        },
-        {
-          "itemId": 521,
-          "aegisName": "Leaflet_Of_Aloe",
-          "name": "蘆薈葉子",
-          "ratePerTenThousand": 25,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蘆薈的葉子剪下收集在一起,可恢復定量的HP。\n\n重量: 2"
-        },
-        {
           "itemId": 2270,
           "aegisName": "Centimental_Leaf",
           "name": "草葉",
@@ -170,6 +86,36 @@
           "defense": 0,
           "slots": 0,
           "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 3500
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 34,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 25
         }
       ]
     },
@@ -199,66 +145,6 @@
       ],
       "drops": [
         {
-          "itemId": 918,
-          "aegisName": "Sticky_Webfoot",
-          "name": "粘糊的蹼",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "割下有蹼的怪物的後腳得來的物品。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 908,
-          "aegisName": "Spawn",
-          "name": "青蛙蛋",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物羅達蛙取下來的卯,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 300,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 721,
-          "aegisName": "Azure_Jewel",
-          "name": "綠寶石",
-          "ratePerTenThousand": 8,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出綠色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4014,
           "aegisName": "Roda_Frog_Card",
           "name": "羅達蛙卡片",
@@ -269,6 +155,28 @@
           "defense": 0,
           "slots": 0,
           "description": "MHP+400\nMSP+50\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 70,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 8
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -342,66 +250,6 @@
           "description": "年老者戴的帽子,可以讓人回想起年少時期的歡樂時光。\n系列: 頭具  防禦: 5\n位置: 上  重量: 40\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 940,
-          "aegisName": "Grasshopper's_Leg",
-          "name": "蝗蟲後腿",
-          "ratePerTenThousand": 4000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物搖滾蝗蟲的後腿。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 721,
-          "aegisName": "Azure_Jewel",
-          "name": "綠寶石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出綠色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 752,
-          "aegisName": "Grasshopper_Doll",
-          "name": "搖滾蝗蟲娃娃",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "按照在草原上蹦蹦跳跳悠閒的拉著弦樂器的怪物搖滾蝗蟲的模樣所製做來的玩偶,\n雖然它們不和諧的音樂經常引起收割的農人不滿,但因為搖滾蝗蟲的外型看起來相當的討喜, 因此成為買氣相當旺盛的人氣商品。\n\n重量: 10"
-        },
-        {
-          "itemId": 2420,
-          "aegisName": "Angel's_Arrival",
-          "name": "天使之降臨",
-          "ratePerTenThousand": 500,
-          "type": "防具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 8,
-          "slots": 1,
-          "description": "負責超級初學者的天使之便鞋, 穿上便鞋跳躍時感覺會飛上天去。\nMHP+100\n系列: 鞋類 防禦: 8\n重量: 30\n要求等級: 25\n裝備: 初學者系列"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 1917,
           "aegisName": "Guitar_Of_Gentle_Breeze",
           "name": "涼風的吉他",
@@ -424,6 +272,28 @@
           "defense": 0,
           "slots": 0,
           "description": "MDEF+3。\n當裝備搖滾蝗蟲卡片時,迴避率+18\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 18,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 2000,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -453,66 +323,6 @@
       ],
       "drops": [
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 946,
-          "aegisName": "Snail's_Shell",
-          "name": "蝸牛殼",
-          "ratePerTenThousand": 8000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬的蝸牛外殼。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 910,
-          "aegisName": "Garlet",
-          "name": "加勒結晶",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 935,
-          "aegisName": "Shell",
-          "name": "堅硬外殼",
-          "ratePerTenThousand": 3000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外殼,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -525,18 +335,6 @@
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
         },
         {
-          "itemId": 1002,
-          "aegisName": "Iron_Ore",
-          "name": "鐵礦石",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有鐵成分的礦石,提煉的話可得到鐵。\n\n重量: 15"
-        },
-        {
           "itemId": 4032,
           "aegisName": "Ambernite_Card",
           "name": "蝸牛卡片",
@@ -547,6 +345,32 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+2。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 32,
+          "ratePerTenThousand": 8000
+        },
+        {
+          "amount": 15,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 200
         }
       ]
     },
@@ -576,66 +400,6 @@
       ],
       "drops": [
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 946,
-          "aegisName": "Snail's_Shell",
-          "name": "蝸牛殼",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬的蝸牛外殼。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 910,
-          "aegisName": "Garlet",
-          "name": "加勒結晶",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 935,
-          "aegisName": "Shell",
-          "name": "堅硬外殼",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外殼,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -648,18 +412,6 @@
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
         },
         {
-          "itemId": 1002,
-          "aegisName": "Iron_Ore",
-          "name": "鐵礦石",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有鐵成分的礦石,提煉的話可得到鐵。\n\n重量: 15"
-        },
-        {
           "itemId": 4032,
           "aegisName": "Ambernite_Card",
           "name": "蝸牛卡片",
@@ -670,6 +422,32 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+2。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 32,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 15,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 1000
         }
       ]
     },

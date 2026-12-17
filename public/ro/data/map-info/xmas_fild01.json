@@ -63,78 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 910,
-          "aegisName": "Garlet",
-          "name": "加勒結晶",
-          "ratePerTenThousand": 1600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 700,
-          "aegisName": "Cold_Scroll_2_1",
-          "name": "冰凍術等級1",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著水屬性的魔法,可使用等級1的冰凍術。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 38,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
-          "itemId": 529,
-          "aegisName": "Candy",
-          "name": "糖果",
-          "ratePerTenThousand": 175,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道甜美的糖果,可恢復45點HP。\n\n重量: 3"
-        },
-        {
           "itemId": 5035,
           "aegisName": "Poring_Hat",
           "name": "波利帽",
@@ -157,6 +85,32 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落傑勒比結晶或是巨大傑勒比結晶。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 15,
+          "ratePerTenThousand": 1600
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 38
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 175
         }
       ]
     },
@@ -186,78 +140,6 @@
       ],
       "drops": [
         {
-          "itemId": 910,
-          "aegisName": "Garlet",
-          "name": "加勒結晶",
-          "ratePerTenThousand": 8000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 3750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 700,
-          "aegisName": "Cold_Scroll_2_1",
-          "name": "冰凍術等級1",
-          "ratePerTenThousand": 250,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著水屬性的魔法,可使用等級1的冰凍術。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 190,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
-          "itemId": 529,
-          "aegisName": "Candy",
-          "name": "糖果",
-          "ratePerTenThousand": 875,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道甜美的糖果,可恢復45點HP。\n\n重量: 3"
-        },
-        {
           "itemId": 5035,
           "aegisName": "Poring_Hat",
           "name": "波利帽",
@@ -280,6 +162,32 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落傑勒比結晶或是巨大傑勒比結晶。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 15,
+          "ratePerTenThousand": 8000
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 3750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 190
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 875
         }
       ]
     },
@@ -373,42 +281,6 @@
       ],
       "drops": [
         {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 375,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 400,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
-          "itemId": 949,
-          "aegisName": "Feather",
-          "name": "柔毛",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "相當柔軟的毛,可用來製作高級衣物。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 5030,
           "aegisName": "Panda_Cap",
           "name": "熊貓帽",
@@ -419,30 +291,6 @@
           "defense": 6,
           "slots": 0,
           "description": "長的很像熊貓的帽子,裝載的同時, 好像可以發現自己正在啃食竹葉,非常可愛很受女性們的歡迎\n系列: 頭具 防禦: 6\n位置: 頭上 重量: 80\n要求等級: 40\n裝載: 除了初學者之外, 全職業"
-        },
-        {
-          "itemId": 948,
-          "aegisName": "Bear's_Foot",
-          "name": "熊掌",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "熊的腳掌,聽說有著相當特殊的風味。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 727,
-          "aegisName": "White_Jewel",
-          "name": "白寶石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出白色光芒的寶石。\n\n重量: 10"
         },
         {
           "itemId": 757,
@@ -467,6 +315,28 @@
           "defense": 0,
           "slots": 0,
           "description": "受到物理傷害時,有機率讓敵人陷入冰凍。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 375
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 87,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 15
         }
       ]
     },
@@ -528,66 +398,6 @@
       ],
       "drops": [
         {
-          "itemId": 7270,
-          "aegisName": "Milk_Bottle",
-          "name": "嬰兒的奶瓶",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了方便餵食嬰兒的瓶子,裡面有牛奶。\n\n重量: 1"
-        },
-        {
-          "itemId": 7269,
-          "aegisName": "Bib",
-          "name": "圍兜兜",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了防止嬰兒的口水和牛奶不要沾在衣服上,用來放在下巴下面的小塊柔軟的布。\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 2183,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
-          "itemId": 749,
-          "aegisName": "Frozen_Rose",
-          "name": "冰雕玫瑰",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用冰塊雕刻而成的,是一位住在寒冷地方相當知名的雕刻家的作品,是具有異國風味的禮物。\n\n重量: 1"
-        },
-        {
-          "itemId": 12000,
-          "aegisName": "Cold_Scroll_2_5",
-          "name": "冰凍術等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著水屬性的魔法,可使用等級5的冰凍術。\n\n重量: 1"
-        },
-        {
           "itemId": 4323,
           "aegisName": "Garm_Baby_Card",
           "name": "卡崙寶寶卡片",
@@ -598,6 +408,28 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時有機率,施展自動念咒、冰凍術3技能。\n卡崙卡片一起裝備時,自動念咒、冰凍術啟動機率大幅度的增加。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 550,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 480,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 2183
+        },
+        {
+          "amount": 17500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },

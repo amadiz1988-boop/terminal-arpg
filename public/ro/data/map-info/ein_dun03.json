@@ -94,54 +94,6 @@
           "description": "所有灰塵凝結在一起而凝固了。\n可賣給蒐集品商人。\n重量: 0.1"
         },
         {
-          "itemId": 7001,
-          "aegisName": "Mould_Powder",
-          "name": "黴菌粉末",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黴菌柔軟的粉末。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 7320,
-          "aegisName": "Air_Pollutant",
-          "name": "粉塵",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "分佈在空氣中的小小物質,是大氣污染的物質,讓呼吸困難或是眼睛疼痛都是這個原因。\n\n重量: 1"
-        },
-        {
-          "itemId": 605,
-          "aegisName": "Anodyne",
-          "name": "曼特療傷藥",
-          "ratePerTenThousand": 25,
-          "type": "延遲消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以名為曼特的植物為原料製作而成的藥品,可以讓人暫時忘卻苦痛的鎮痛劑。\n\n重量: 10"
-        },
-        {
-          "itemId": 7119,
-          "aegisName": "Spawns",
-          "name": "菌絲",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在香菇或是黴菌類身上,所組成的組織\n\n重量: 1"
-        },
-        {
           "itemId": 25728,
           "aegisName": "Shadowdecon_Ore",
           "name": "影子神秘原石",
@@ -177,6 +129,24 @@
           "slots": 0,
           "description": "對毒屬性敵人的物理攻擊力+25%。\n搭配黃蛇卡片時，對毒屬性敵人的物理攻擊力再+15%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 233,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 128,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 512,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
@@ -205,18 +175,6 @@
       ],
       "drops": [
         {
-          "itemId": 7312,
-          "aegisName": "Jubilee",
-          "name": "朱畢雷",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物身上可以獲得的結晶,上面寫著 '慶祝'這兩個字。\n\n重量: 1"
-        },
-        {
           "itemId": 25815,
           "aegisName": "Ein_SOLIDDUST",
           "name": "硬化的灰塵",
@@ -227,42 +185,6 @@
           "defense": 0,
           "slots": 0,
           "description": "所有灰塵凝結在一起而凝固了。\n可賣給蒐集品商人。\n重量: 0.1"
-        },
-        {
-          "itemId": 928,
-          "aegisName": "Insect_Feeler",
-          "name": "昆蟲觸角",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從部份怪物或昆蟲身上得來的觸鬚。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1052,
-          "aegisName": "Single_Cell",
-          "name": "單細胞",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "單細胞。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7326,
-          "aegisName": "Fluorescent_Liquid",
-          "name": "螢光色的液體",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常刺眼的色彩,有著黏稠的液體,晚上看的話非常亮眼的東西。\n\n重量: 1"
         },
         {
           "itemId": 25728,
@@ -277,18 +199,6 @@
           "description": "可以打造影子神秘金屬的原石, 可以提煉用於製作特殊裝備的影子神祕金屬。\n\n重量 : 1"
         },
         {
-          "itemId": 7154,
-          "aegisName": "Poison_Powder",
-          "name": "毒粉",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把有毒的毒素做成粉末。把它泡在水喝了,當喝的時候讓人一定會很痛苦的。\n\n重量: 1"
-        },
-        {
           "itemId": 300002,
           "aegisName": "Toxious_Card",
           "name": "絕命毒霧卡片",
@@ -299,6 +209,28 @@
           "defense": 0,
           "slots": 0,
           "description": "MHP+10%、受到的遠距離物理攻擊傷害-5%。 \n搭配廢氣魔卡片時，MHP+5%、受到的遠距離物理攻擊傷害再-10%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 16,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 57,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 356,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 80,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -328,54 +260,6 @@
       ],
       "drops": [
         {
-          "itemId": 7312,
-          "aegisName": "Jubilee",
-          "name": "朱畢雷",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物身上可以獲得的結晶,上面寫著 '慶祝'這兩個字。\n\n重量: 1"
-        },
-        {
-          "itemId": 928,
-          "aegisName": "Insect_Feeler",
-          "name": "昆蟲觸角",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從部份怪物或昆蟲身上得來的觸鬚。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1052,
-          "aegisName": "Single_Cell",
-          "name": "單細胞",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "單細胞。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7326,
-          "aegisName": "Fluorescent_Liquid",
-          "name": "螢光色的液體",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常刺眼的色彩,有著黏稠的液體,晚上看的話非常亮眼的東西。\n\n重量: 1"
-        },
-        {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
           "name": "鍺金原石",
@@ -400,18 +284,6 @@
           "description": "在深淵的地下發現的具有未知力量的橘色礦石。\n重量: 0.5"
         },
         {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 300003,
           "aegisName": "Porcellio_W_Card",
           "name": "白色三葉鐵甲蟲卡片",
@@ -422,6 +294,28 @@
           "defense": 0,
           "slots": 0,
           "description": "ATK+20、搭配三葉鐵甲蟲卡片時，ATK+10。\n鞋子精煉每+1，ATK+1。\n系列: 卡片\n裝備: 鞋子\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 16,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 57,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 356,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -450,18 +344,6 @@
         "npc/re/mobs/dungeons/ein_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7321,
-          "aegisName": "Fragment_Of_Crystal",
-          "name": "水晶碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小兒漂亮的水晶碎片,仔細看的話中間有劃著眼睛般的圖騰。\n\n重量: 1"
-        },
         {
           "itemId": 25810,
           "aegisName": "Ein_RINDIUM",
@@ -523,18 +405,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
         },
         {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -545,6 +415,16 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+30、搭配礦石魔卡片時，DEF+20。\n披肩精煉每+1，DEF+3。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -573,18 +453,6 @@
         "npc/re/mobs/dungeons/ein_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7321,
-          "aegisName": "Fragment_Of_Crystal",
-          "name": "水晶碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小兒漂亮的水晶碎片,仔細看的話中間有劃著眼睛般的圖騰。\n\n重量: 1"
-        },
         {
           "itemId": 25809,
           "aegisName": "Ein_REDIUM",
@@ -646,18 +514,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
         },
         {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -668,6 +524,16 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+30、搭配礦石魔卡片時，DEF+20。\n披肩精煉每+1，DEF+3。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -696,18 +562,6 @@
         "npc/re/mobs/dungeons/ein_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7321,
-          "aegisName": "Fragment_Of_Crystal",
-          "name": "水晶碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小兒漂亮的水晶碎片,仔細看的話中間有劃著眼睛般的圖騰。\n\n重量: 1"
-        },
         {
           "itemId": 25813,
           "aegisName": "Ein_WHIDIUM",
@@ -769,18 +623,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
         },
         {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -791,6 +633,16 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+30、搭配礦石魔卡片時，DEF+20。\n披肩精煉每+1，DEF+3。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -819,18 +671,6 @@
         "npc/re/mobs/dungeons/ein_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7321,
-          "aegisName": "Fragment_Of_Crystal",
-          "name": "水晶碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小兒漂亮的水晶碎片,仔細看的話中間有劃著眼睛般的圖騰。\n\n重量: 1"
-        },
         {
           "itemId": 25812,
           "aegisName": "Ein_PURDIUM",
@@ -892,18 +732,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
         },
         {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -914,6 +742,16 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+30、搭配礦石魔卡片時，DEF+20。\n披肩精煉每+1，DEF+3。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -942,18 +780,6 @@
         "npc/re/mobs/dungeons/ein_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7318,
-          "aegisName": "Old_Pick",
-          "name": "老舊的十字鎬",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "挖掘僵硬的土地時所使用的道具,有工人的汗水殘留在上面似的。\n\n重量: 1"
-        },
         {
           "itemId": 25728,
           "aegisName": "Shadowdecon_Ore",
@@ -991,42 +817,6 @@
           "description": "在深淵的地下發現的具有未知力量的橘色礦石。\n重量: 0.5"
         },
         {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 1041,
-          "aegisName": "Lantern",
-          "name": "手提燈",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了能在暗夜也能像白天一樣看的清楚所發明的手提燈。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7327,
-          "aegisName": "Headlamp",
-          "name": "懷中電燈",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "戴在礦山帽前的小的電燈,在黑暗的洞穴裡照亮眼前的事物,是非常有用的物品。\n\n重量: 1"
-        },
-        {
           "itemId": 300005,
           "aegisName": "Abyss_Man_Card",
           "name": "深淵礦工魔卡片",
@@ -1037,6 +827,24 @@
           "defense": 0,
           "slots": 0,
           "description": "HP+10%、大地墳場傷害+10%。\n搭配礦工魔卡片時，大地墳場傷害再+10%、依鞋子精練值而大地墳場傷害再+1%。\n系列: 卡片\n裝備: 鞋子\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 256,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 512,
+          "ratePerTenThousand": 40
         }
       ]
     },
@@ -1065,66 +873,6 @@
         "npc/re/mobs/dungeons/ein_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7316,
-          "aegisName": "Long_Limb",
-          "name": "昆蟲的長腿",
-          "ratePerTenThousand": 2250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "長長的昆蟲的腿,彎彎的部份好像類似武器一樣磨的精光。\n\n重量: 1"
-        },
-        {
-          "itemId": 1014,
-          "aegisName": "Jaws_Of_Ant",
-          "name": "螞蟻下巴",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "昆蟲的尖銳且堅硬的下巴。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1013,
-          "aegisName": "Colorful_Shell",
-          "name": "彩色昆蟲外殼",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "花花綠綠的昆蟲外殼。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7289,
-          "aegisName": "Olivine",
-          "name": "橄欖石",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "部分也被稱為綠色的'貴橄欖石',被認為是很貴重的礦物。\n內心的修養及智慧。\n\n重量: 10"
-        },
-        {
-          "itemId": 7326,
-          "aegisName": "Fluorescent_Liquid",
-          "name": "螢光色的液體",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常刺眼的色彩,有著黏稠的液體,晚上看的話非常亮眼的東西。\n\n重量: 1"
-        },
         {
           "itemId": 25728,
           "aegisName": "Shadowdecon_Ore",
@@ -1160,6 +908,28 @@
           "defense": 0,
           "slots": 0,
           "description": "近距離物理攻擊時，有機率觸發自動念咒超自然波 1Lv。\n搭配溫古力安特卡片時，無屬性魔法傷害+30%。\n系列: 卡片\n裝備: 飾品(左)\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 329,
+          "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 1750
+        },
+        {
+          "amount": 45,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 356,
+          "ratePerTenThousand": 1250
         }
       ]
     },

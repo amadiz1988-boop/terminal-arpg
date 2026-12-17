@@ -69,42 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 7340,
-          "aegisName": "Will_Of_Darkness",
-          "name": "黑暗的意志",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "橢圓的型態有7個紅色眼睛的黑色石,應該是部份怪物的核心\n重量: 5"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 719,
-          "aegisName": "Violet_Jewel",
-          "name": "紫寶石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出紫色光芒的寶石。\n\n重量: 10"
-        },
-        {
           "itemId": 2406,
           "aegisName": "Boots_",
           "name": "戰士長靴",
@@ -151,6 +115,20 @@
           "defense": 0,
           "slots": 0,
           "description": "當抓到動物型怪時,有機率會掉落爆炸牛排\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 367,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -212,42 +190,6 @@
       ],
       "drops": [
         {
-          "itemId": 576,
-          "aegisName": "Prickly_Fruit",
-          "name": "榴槤",
-          "ratePerTenThousand": 1500,
-          "type": "恢復道具",
-          "weight": 6,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有香味的有尖銳凸出物的果子,可恢復少量的HP和SP\n重量: 6"
-        },
-        {
-          "itemId": 605,
-          "aegisName": "Anodyne",
-          "name": "曼特療傷藥",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以名為曼特的植物為原料製作而成的藥品,可以讓人暫時忘卻苦痛的鎮痛劑。\n\n重量: 10"
-        },
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -282,6 +224,20 @@
           "defense": 0,
           "slots": 0,
           "description": "可使用取消施法 1 技能\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 270,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -375,30 +331,6 @@
       ],
       "drops": [
         {
-          "itemId": 587,
-          "aegisName": "Prickly_Fruit_",
-          "name": "紅色榴槤",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 6,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著香噴噴的香氣非常好吃般的榴槤, 可以恢復少量的HP和 SP\n重量: 6"
-        },
-        {
-          "itemId": 7340,
-          "aegisName": "Will_Of_Darkness",
-          "name": "黑暗的意志",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "橢圓的型態有7個紅色眼睛的黑色石,應該是部份怪物的核心\n重量: 5"
-        },
-        {
           "itemId": 2406,
           "aegisName": "Boots_",
           "name": "戰士長靴",
@@ -409,42 +341,6 @@
           "defense": 16,
           "slots": 1,
           "description": "用堅硬的布料做成的長靴。\n系列: 鞋類  防禦: 16\n重量: 60\n裝備: 劍士系列/弓箭手系列/商人系列/盜賊系列/跆拳/拳聖/神槍手"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
-        },
-        {
-          "itemId": 1061,
-          "aegisName": "Starsand_Of_Witch",
-          "name": "魔女之星沙",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像星星的一角會閃閃發光的沙子,從魔女騎乘的掃把尾端得來的。可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 2426,
@@ -469,6 +365,28 @@
           "defense": 0,
           "slots": 0,
           "description": "受到小,中,大型怪物的物理/魔法傷害-15%。\n受到物理, 魔法傷害時以一定比率10秒鐘完全回避+30\n系列: 卡片\n裝置: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 440,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 367,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -530,42 +448,6 @@
       ],
       "drops": [
         {
-          "itemId": 7568,
-          "aegisName": "White_Mask",
-          "name": "白色假面",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺氣氛很不好的假面, 為了要遮蔽本尊的樣子\n\n重量: 1"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
-        },
-        {
           "itemId": 5172,
           "aegisName": "Beret",
           "name": "貝雷帽",
@@ -590,18 +472,6 @@
           "description": "短小輕巧又非常銳利的刀, 最適當用於切割人的皮膚。\n當攻擊時, 讓敵人有機率出血。\n系列: 短劍    攻擊: 120\n重量: 50\n武器等級: 4\n要求等級: 55\n裝備: 進階劍士/魔法師/弓箭手/商人/盜賊系列"
         },
         {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
-        },
-        {
           "itemId": 2883,
           "aegisName": "Ur_Seal",
           "name": "烏魯印鑑",
@@ -624,6 +494,24 @@
           "defense": 0,
           "slots": 0,
           "description": "STR+2. 物理攻擊時以一定比率5秒鐘 CRI+100\n系列: 卡片\n裝置: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 530,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -685,18 +573,6 @@
       ],
       "drops": [
         {
-          "itemId": 7568,
-          "aegisName": "White_Mask",
-          "name": "白色假面",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺氣氛很不好的假面, 為了要遮蔽本尊的樣子\n\n重量: 1"
-        },
-        {
           "itemId": 2422,
           "aegisName": "High_Fashion_Sandals",
           "name": "高級輕便鞋",
@@ -707,18 +583,6 @@
           "defense": 7,
           "slots": 1,
           "description": "有著金色線條和寶石做過特殊處理的高級輕便鞋, 做成為可方便穿戴的模樣\nMDEF+10。\n系列: 鞋類 防禦: 7\n重量: 20\n要求等級: 40\n裝備: 魔法師系列/服事系列/悟靈士"
-        },
-        {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
         },
         {
           "itemId": 2610,
@@ -745,18 +609,6 @@
           "description": "讓使用者的力量增強,有神秘魔力的戒指。\nSTR+2。\n系列: 飾品\n防禦: 0  重量: 10\n要求等級: 20\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
-        },
-        {
           "itemId": 2883,
           "aegisName": "Ur_Seal",
           "name": "烏魯印鑑",
@@ -779,6 +631,20 @@
           "defense": 0,
           "slots": 0,
           "description": "INT+2,魔法攻擊時以一定機率5秒內,變動詠唱時間-50%,FLEE+30\n系列: 卡片\n裝置: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 530,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -808,30 +674,6 @@
       ],
       "drops": [
         {
-          "itemId": 587,
-          "aegisName": "Prickly_Fruit_",
-          "name": "紅色榴槤",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 6,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著香噴噴的香氣非常好吃般的榴槤, 可以恢復少量的HP和 SP\n重量: 6"
-        },
-        {
-          "itemId": 7340,
-          "aegisName": "Will_Of_Darkness",
-          "name": "黑暗的意志",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "橢圓的型態有7個紅色眼睛的黑色石,應該是部份怪物的核心\n重量: 5"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -842,30 +684,6 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 1061,
-          "aegisName": "Starsand_Of_Witch",
-          "name": "魔女之星沙",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像星星的一角會閃閃發光的沙子,從魔女騎乘的掃把尾端得來的。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
         },
         {
           "itemId": 1375,
@@ -890,6 +708,24 @@
           "defense": 0,
           "slots": 0,
           "description": "可以使用技能石化術 Lv.1,對石化的抗性+30%,MDEF+10。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 440,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 367,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -919,18 +755,6 @@
       ],
       "drops": [
         {
-          "itemId": 7568,
-          "aegisName": "White_Mask",
-          "name": "白色假面",
-          "ratePerTenThousand": 6250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺氣氛很不好的假面, 為了要遮蔽本尊的樣子\n\n重量: 1"
-        },
-        {
           "itemId": 2422,
           "aegisName": "High_Fashion_Sandals",
           "name": "高級輕便鞋",
@@ -941,18 +765,6 @@
           "defense": 7,
           "slots": 1,
           "description": "有著金色線條和寶石做過特殊處理的高級輕便鞋, 做成為可方便穿戴的模樣\nMDEF+10。\n系列: 鞋類 防禦: 7\n重量: 20\n要求等級: 40\n裝備: 魔法師系列/服事系列/悟靈士"
-        },
-        {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
         },
         {
           "itemId": 2610,
@@ -979,18 +791,6 @@
           "description": "讓使用者的力量增強,有神秘魔力的戒指。\nSTR+2。\n系列: 飾品\n防禦: 0  重量: 10\n要求等級: 20\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7563,
-          "aegisName": "Bloody_Rune",
-          "name": "血光的盧恩",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "感覺連想到如血紅般的紅色閃爍, 裡面刻有著盧恩的字樣\n\n重量: 1"
-        },
-        {
           "itemId": 2883,
           "aegisName": "Ur_Seal",
           "name": "烏魯印鑑",
@@ -1013,6 +813,20 @@
           "defense": 0,
           "slots": 0,
           "description": "INT+2,魔法攻擊時以一定機率5秒內,變動詠唱時間-50%,FLEE+30\n系列: 卡片\n裝置: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 530,
+          "ratePerTenThousand": 6250
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 1008,
+          "ratePerTenThousand": 250
         }
       ]
     },

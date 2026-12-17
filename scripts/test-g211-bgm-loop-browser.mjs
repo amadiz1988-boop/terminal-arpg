@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import { closeSharedBrowser, openSightPage } from './lib/odin-sight-browser.mjs';
 import { OUTPUT_PATH, readOutput } from './gen-map-bgm-table.mjs';
-import { playerPageSource } from './lib/player-page-source.mjs';
+import { playerPageSource, routePlayerPage } from './lib/player-page-source.mjs';
 
 after(closeSharedBrowser);
 const repo = new URL('../', import.meta.url);
@@ -72,7 +72,7 @@ async function open({ prefs = null, fail = () => false, debug = false, clock = f
   if (mutant) {
     const [from, to] = MUTANTS[mutant], source = playerPageSource();
     assert.equal(source.split(from).length, 2, `mutation anchor ${mutant}`);
-    await s.page.route(url => url.pathname === '/app.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: source.replace(from, () => to) }));
+    await routePlayerPage(s.page, source.replace(from, () => to));
   }
   try { await s.enter({}); } catch (error) { await s.close(); throw error; }
   return s;

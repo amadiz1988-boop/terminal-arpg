@@ -15,7 +15,7 @@ import { createFlowProbe, evaluate, validateRuntime, USER_WINDOW_MS } from './g2
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
-import { playerPageSource } from './lib/player-page-source.mjs';
+import { PLAYER_PAGE_FILES, playerPageSource, readPlayerPage } from './lib/player-page-source.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRY = JSON.parse(readFileSync(join(REPO, 'docs/g211/flow-registry.json'), 'utf8'));
@@ -201,7 +201,9 @@ test('PK-W3: 5 tab clicks, 3 trips to the background, the 角色 sheet opened an
   const dir = mkdtempSync(join(tmpdir(), 'pkw3-'));
   const variant = (name, from, to) => {
     assert.equal(app.split(from).length, 2, `anchor ${name}`);
-    const f = join(dir, `${name}.json`); writeFileSync(f, JSON.stringify({ 'ops/ro-stack/dashboard/app.js': app.replace(from, to) })); return `--files=${f}`;
+    // the page file that holds the anchor is the one replaced (G8L-211 M1-M14: app.js's declarations live in player-*.js too)
+    const file = PLAYER_PAGE_FILES.find((name) => readPlayerPage([name]).includes(from));
+    const f = join(dir, `${name}.json`); writeFileSync(f, JSON.stringify({ [`ops/ro-stack/dashboard/${file}`]: readPlayerPage([file]).replace(from, to) })); return `--files=${f}`;
   };
   try {
     const cases = [[], [variant('reopen', '  if (stateStream) return;', '  if (stateStream && stateStreamWaiting.waiting()) return;')],

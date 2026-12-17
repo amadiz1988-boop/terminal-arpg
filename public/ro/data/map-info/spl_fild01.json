@@ -75,78 +75,6 @@
       ],
       "drops": [
         {
-          "itemId": 7100,
-          "aegisName": "Sharp_Leaf",
-          "name": "尖銳的葉子",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "類似刀刃一樣,有點銳利綠光的葉子,被割傷的話真的很痛。\n\n重量: 1"
-        },
-        {
-          "itemId": 7198,
-          "aegisName": "Great_Leaf",
-          "name": "巨大葉子",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "下雨的時候,可以放在頭上當雨具用的大葉子。\n\n重量: 1"
-        },
-        {
-          "itemId": 7188,
-          "aegisName": "Browny_Root",
-          "name": "褐色樹根",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "附帶著泥土呈現著褐色的植物根。\n\n重量: 1"
-        },
-        {
-          "itemId": 972,
-          "aegisName": "Karvodailnirol",
-          "name": "卡勒波迪藥水",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Karvodailnirol的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成混合劑。\n\n重量: 3"
-        },
-        {
-          "itemId": 6086,
-          "aegisName": "Withered_Flower",
-          "name": "枯花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以枯死的花, 盛開時應該會很美\n\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
           "itemId": 2148,
           "aegisName": "Rotha_Shield",
           "name": "薔薇鋼盾",
@@ -169,6 +97,32 @@
           "defense": 0,
           "slots": 0,
           "description": "ATK+10,擊倒敵人時有機率掉落毒植物。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 403,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 305,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 280,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 445,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 750
         }
       ]
     },
@@ -198,78 +152,6 @@
       ],
       "drops": [
         {
-          "itemId": 7100,
-          "aegisName": "Sharp_Leaf",
-          "name": "尖銳的葉子",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "類似刀刃一樣,有點銳利綠光的葉子,被割傷的話真的很痛。\n\n重量: 1"
-        },
-        {
-          "itemId": 7198,
-          "aegisName": "Great_Leaf",
-          "name": "巨大葉子",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "下雨的時候,可以放在頭上當雨具用的大葉子。\n\n重量: 1"
-        },
-        {
-          "itemId": 7188,
-          "aegisName": "Browny_Root",
-          "name": "褐色樹根",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "附帶著泥土呈現著褐色的植物根。\n\n重量: 1"
-        },
-        {
-          "itemId": 972,
-          "aegisName": "Karvodailnirol",
-          "name": "卡勒波迪藥水",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Karvodailnirol的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成混合劑。\n\n重量: 3"
-        },
-        {
-          "itemId": 6086,
-          "aegisName": "Withered_Flower",
-          "name": "枯花",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以枯死的花, 盛開時應該會很美\n\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 3750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
           "itemId": 2148,
           "aegisName": "Rotha_Shield",
           "name": "薔薇鋼盾",
@@ -292,6 +174,32 @@
           "defense": 0,
           "slots": 0,
           "description": "ATK+10,擊倒敵人時有機率掉落毒植物。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 403,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 305,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 280,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 445,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 3750
         }
       ]
     },
@@ -401,18 +309,6 @@
           "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
         },
         {
-          "itemId": 936,
-          "aegisName": "Scales_Shell",
-          "name": "鱗片皮膚",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "覆著鱗片的皮膚, 可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2862,
           "aegisName": "Forest_Orb",
           "name": "叢林王靈球",
@@ -447,6 +343,12 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時,對魚貝系敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 233,
+          "ratePerTenThousand": 1750
         }
       ]
     },
@@ -532,30 +434,6 @@
           "description": "具有神聖意涵之戒指, 會受特定能量感應而更強化其能力,\nINT+2、 DEX+1；\n使用治癒術、藥水投擲、光耀之堂技能後, 有有機率觸發了戒指的能力時, 有3秒鐘治癒術、藥水投擲、光耀之堂技能的HP恢復效果+20%；MDEF+2。\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 70\n裝備: 進階2轉"
         },
         {
-          "itemId": 6023,
-          "aegisName": "Mystic_Horn",
-          "name": "魔力長角",
-          "ratePerTenThousand": 4000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有強大魔力之白色美麗的長角, 可高價賣給收集商人\n\n重量: 1"
-        },
-        {
-          "itemId": 7063,
-          "aegisName": "Soft_Feather",
-          "name": "柔軟的羽毛",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在凌晨不想起床的時候,類似溫暖的被窩圍繞在自己身邊, 有著誘惑魔力的羽毛\n重量: 1"
-        },
-        {
           "itemId": 6224,
           "aegisName": "Bradium",
           "name": "鈽鐳礦石",
@@ -602,6 +480,16 @@
           "defense": 0,
           "slots": 0,
           "description": "受到聖屬性怪物的物理/魔法傷害-20%,\n對聖屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 140,
+          "ratePerTenThousand": 1500
         }
       ]
     },

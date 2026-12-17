@@ -122,7 +122,8 @@ test('A0 dependent robe/palette values are retained without inventing unavailabl
   assert.equal(result.layers.hair.key,'hair-1');
 });
 function declarations(path) {
-  const source = read(path), ast = ts.createSourceFile(path,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+  // G8L-211：玩家頁宣告分在 PLAYER_PAGE_FILES 各檔，依名稱找函式要讀整頁
+  const source = path === 'ops/ro-stack/dashboard/app.js' ? playerPageSource() : read(path), ast = ts.createSourceFile(path,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
   return {source,ast,fn:name => ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name)?.getText(ast)};
 }
 test('/api/state entry, projected and full character assembly all carry the read-model look', () => {

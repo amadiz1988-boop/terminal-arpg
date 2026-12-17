@@ -82,90 +82,6 @@
       ],
       "drops": [
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 712,
-          "aegisName": "Flower",
-          "name": "花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "沒有名稱的花。沒有香味也沒有荊棘。\n\n重量: 1"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7935,
-          "aegisName": "Poison_Herb_Seratum",
-          "name": "蛇足毒草",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 不像美麗的外表, 卻沒有香味。\n\n重量: 1"
-        },
-        {
-          "itemId": 707,
-          "aegisName": "Singing_Plant",
-          "name": "哀唱草",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一到有滿月的夜晚就會獨自唱著哀傷的歌曲的神秘植物,傳說以前有位少女,她唱著歌思念離開很久的戀人,但是心愛的他終究沒有歸來,等著等著她就這樣化成了一株草。\n\n重量: 1"
-        },
-        {
-          "itemId": 914,
-          "aegisName": "Fluff",
-          "name": "毛",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小型怪身上的毛,可以用來做衣服的原料,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2269,
           "aegisName": "Centimental_Flower",
           "name": "花葉",
@@ -176,6 +92,36 @@
           "defense": 0,
           "slots": 0,
           "description": "小小的花葉,含在嘴裡會讓人有幸福浪漫的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 20,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 4,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -205,30 +151,6 @@
       ],
       "drops": [
         {
-          "itemId": 7171,
-          "aegisName": "Leopard_Skin",
-          "name": "花豹外皮",
-          "ratePerTenThousand": 2600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著花花綠綠的花紋的豹皮,聽說也有過穿著用豹皮做成的內衣,在密林裡發號誓令的人。\n\n重量: 1"
-        },
-        {
-          "itemId": 7172,
-          "aegisName": "Leopard_Talon",
-          "name": "花豹指甲",
-          "ratePerTenThousand": 1600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從豹身上拔掉的尖銳腳指甲。被捅到一定很痛。\n\n重量: 1"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -239,18 +161,6 @@
           "defense": 0,
           "slots": 0,
           "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
-          "itemId": 517,
-          "aegisName": "Meat",
-          "name": "肉",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道很棒。可恢復少量的HP。\n\n重量: 15"
         },
         {
           "itemId": 1214,
@@ -275,6 +185,20 @@
           "defense": 0,
           "slots": 0,
           "description": "LUK+3。\n當商人系列角色裝備時,鎧甲是不會受破損的。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 141,
+          "ratePerTenThousand": 2600
+        },
+        {
+          "amount": 145,
+          "ratePerTenThousand": 1600
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -336,66 +260,6 @@
       ],
       "drops": [
         {
-          "itemId": 7164,
-          "aegisName": "Hard_Peach",
-          "name": "石榴桃",
-          "ratePerTenThousand": 2183,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常堅固,連刀刃都會彈出去似的桃子。雖然不能吃但被它打到肯定會很痛。\n\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 604,
-          "aegisName": "Branch_Of_Dead_Tree",
-          "name": "枯樹枝",
-          "ratePerTenThousand": 200,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "經過極為長久歲月帶有魔力的樹枝,它的神秘力量可以召喚來任何有生命的東西。\n(此物品限定部分地圖使用)\n\n重量: 5"
-        },
-        {
-          "itemId": 532,
-          "aegisName": "Banana_Juice",
-          "name": "香蕉汁",
-          "ratePerTenThousand": 50,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "香蕉所壓榨成的果汁,食用時較為方便,恢復的速度會比直接食用還要快。\n\n重量: 4"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -408,18 +272,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 23187,
-          "aegisName": "Sap_Jelly",
-          "name": "樹液果凍",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 0,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從枯木流出來的樹液凝固成果凍狀。 \n裡面似乎有紅光的東西。\n是九尾狐的最愛。\n活動怪、小兵怪則無法認養。 \n種類 : 認養寵物物品 \n重量 : 0"
-        },
-        {
           "itemId": 4217,
           "aegisName": "Live_Peach_Tree_Card",
           "name": "猴桃木卡片",
@@ -430,6 +282,32 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時,自動念咒對自己使用治癒術1技能,假如已習得治癒術。\n10技能時,可以使用10技能的治癒術。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 200,
+          "ratePerTenThousand": 2183
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -459,66 +337,6 @@
       ],
       "drops": [
         {
-          "itemId": 7164,
-          "aegisName": "Hard_Peach",
-          "name": "石榴桃",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常堅固,連刀刃都會彈出去似的桃子。雖然不能吃但被它打到肯定會很痛。\n\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 2500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 604,
-          "aegisName": "Branch_Of_Dead_Tree",
-          "name": "枯樹枝",
-          "ratePerTenThousand": 1000,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "經過極為長久歲月帶有魔力的樹枝,它的神秘力量可以召喚來任何有生命的東西。\n(此物品限定部分地圖使用)\n\n重量: 5"
-        },
-        {
-          "itemId": 532,
-          "aegisName": "Banana_Juice",
-          "name": "香蕉汁",
-          "ratePerTenThousand": 250,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "香蕉所壓榨成的果汁,食用時較為方便,恢復的速度會比直接食用還要快。\n\n重量: 4"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -541,6 +359,28 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時,自動念咒對自己使用治癒術1技能,假如已習得治癒術。\n10技能時,可以使用10技能的治癒術。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 200,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -634,42 +474,6 @@
       ],
       "drops": [
         {
-          "itemId": 7163,
-          "aegisName": "Sharp_Feeler",
-          "name": "銳利的觸角",
-          "ratePerTenThousand": 2304,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常堅固又銳利的觸角。尖銳的尾端像似刀刃般練磨的很好。\n\n重量: 1"
-        },
-        {
-          "itemId": 7168,
-          "aegisName": "Great_Wing",
-          "name": "巨大翅膀",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "巨大的蝴蝶翅膀。不過好像沒有像蝴蝶翅膀般神奇的技能。\n\n重量: 1"
-        },
-        {
-          "itemId": 924,
-          "aegisName": "Powder_Of_Butterfly",
-          "name": "蝴蝶翅膀粉末",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蝴蝶翅膀上掉落下來的粉末,可向收集商高價販賣。價值不菲。\n\n重量: 1"
-        },
-        {
           "itemId": 1839,
           "aegisName": "Scarlet_Knuckle",
           "name": "緋紅色拳套",
@@ -728,6 +532,20 @@
           "defense": 0,
           "slots": 0,
           "description": "詠唱時間不會被中斷\n詠唱時間+30%。\n火焰之壁傷害+5%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 285,
+          "ratePerTenThousand": 2304
+        },
+        {
+          "amount": 307,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 45,
+          "ratePerTenThousand": 2750
         }
       ]
     },
@@ -789,42 +607,6 @@
       ],
       "drops": [
         {
-          "itemId": 7162,
-          "aegisName": "Cloud_Piece",
-          "name": "片雲",
-          "ratePerTenThousand": 2328,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把片雲裝在瓶子裡,看著這些瓶子裡的片雲變成幾何的樣子就令人入迷。\n\n重量: 1"
-        },
-        {
-          "itemId": 548,
-          "aegisName": "Cheese",
-          "name": "起士",
-          "ratePerTenThousand": 2800,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "補充部份SP的,獨特香味特徵的小吃\n\n重量: 5"
-        },
-        {
-          "itemId": 550,
-          "aegisName": "Popped_Rice",
-          "name": "仙貝",
-          "ratePerTenThousand": 2250,
-          "type": "恢復道具",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "吃下去還是有點空虛感,女性們為了減肥時經常食用,幾乎沒有什麼營養價值\n\n重量: 1"
-        },
-        {
           "itemId": 553,
           "aegisName": "Bun",
           "name": "包子",
@@ -861,18 +643,6 @@
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
         },
         {
-          "itemId": 693,
-          "aegisName": "Wind_Scroll_1_5",
-          "name": "雷擊術等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著風屬性的魔法,可使用等級5的雷擊術。\n\n重量: 1"
-        },
-        {
           "itemId": 4262,
           "aegisName": "Evil_Cloud_Hermit_Card",
           "name": "惡雲仙人卡片",
@@ -883,6 +653,24 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺植物型怪時,有機率得到'憂鬱的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 195,
+          "ratePerTenThousand": 2328
+        },
+        {
+          "amount": 1400,
+          "ratePerTenThousand": 2800
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
