@@ -3,7 +3,7 @@
 // 畫出來要和 Legacy 轉 RGBA 的畫法（EntityView.js:415、605 to_rgba → Sprite.js switchToRGBA、Client.js:318-347 LINEAR）一樣。
 // A. 真 Chromium WebGL2＋真 vendor 模組（Sprite 載入器、SpriteRenderer、SpriteBatch、SpriteAtlas）：同一張合成 SPR（透明邊、內部洞、255 號色）
 //    分別以 RGBA 與索引＋g211Smooth 畫，逐像素比；情境表：批次（圖集）／單畫（自己的貼圖）× 原尺寸、放大（Boss）、縮小、染色＋半透明（變身 effectColor）、
-//    鏡像、超出圖集的大圖（自己的貼圖＋自己的調色盤）、調色盤列滿（自己的調色盤）。對照組：不標 g211Smooth（Legacy 玩家的半格內插）一定要比得出差。
+//    鏡像、超出圖集的大圖（自己的貼圖＋自己的調色盤）、調色盤列滿（自己的調色盤）、邊緣不透明（格位 clamp）。對照組：不標 g211Smooth（Legacy 玩家的半格內插）一定要比得出差。
 // B. node：Worker 端只換怪物／NPC 資料夾、to_rgba 的 .spr；調色盤有洋紅照原樣轉 RGBA；著色器錨點。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,15 +22,15 @@ const TIMEOUT = { timeout: 120000 };
 export const CASES = [
   { name: '原尺寸', scale: 1 }, { name: 'Boss 放大', scale: 2.6 }, { name: '非整數放大', scale: 1.37 }, { name: '縮小', scale: 0.6 },
   { name: '染色＋半透明（變身 effectColor）', scale: 1.5, color: [1, 0.45, 0.3, 0.7] }, { name: '鏡像', scale: 1.2, mirror: true },
-  { name: '超出圖集的大圖', scale: 1, frame: 1 }, { name: '調色盤列滿', scale: 1.8, fullPalettes: true },
+  { name: '超出圖集的大圖', scale: 1, frame: 1 }, { name: '調色盤列滿', scale: 1.8, fullPalettes: true }, { name: '邊緣不透明（格位 clamp）', scale: 2.6, frame: 2 },
 ];
 
 // SPR 2.0（不壓縮，Sprite.js readIndexedImage）：兩格索引圖＋調色盤
 function makeSpr() {
   let s = 11; const rnd = () => (s = (s * 1103515245 + 12345) >>> 0) / 4294967296;
-  const frames = [[40, 30], [2100, 6]].map(([w, h]) => {
+  const frames = [[40, 30], [2100, 6], [20, 16]].map(([w, h], f) => {
     const d = new Uint8Array(w * h);
-    for (let i = 0; i < d.length; i++) { const x = i % w, y = (i / w) | 0; d[i] = x < 2 || y < 2 || x >= w - 3 || rnd() < 0.12 ? 0 : 1 + ((rnd() * 255) | 0); }
+    for (let i = 0; i < d.length; i++) { const x = i % w, y = (i / w) | 0; d[i] = f < 2 && (x < 2 || y < 2 || x >= w - 3 || rnd() < 0.12) ? 0 : 1 + ((rnd() * 255) | 0); } // 第 3 格四邊不透明：越界要 clamp 到邊上的色
     d[w * 5 + 7] = 255; // 255 號色（RGBA 版就是 255 號，不繞回 0）
     return { w, h, d };
   });
@@ -186,6 +186,8 @@ test('B3. 著色器錨點：原文與 odin-gfx 注入後都認得，只注入一
   for (const fs of [batchFs, injectSpriteBatch(batchFs)]) {
     const x = injectBatch(fs);
     assert.ok(x && x.includes('g211Linear') && x.includes(`fract(vSource.z) - ${MARK.toFixed(2)}`), '批次著色器注入');
+    // 權重量化到 1/256（GPU LINEAR 的子像素精度）：swiftshader 的 ≤2 門檻看不出這 1/255，改用錨點守住
+    assert.ok(x.includes('f = floor(fract(p) * 256.0 + 0.5) / 256.0'), '權重量化');
     for (const line of fs.split('\n')) assert.ok(x.includes(line.trim()), `原文每行都在：${line}`);
     assert.equal(injectBatch(x), null, '不重複注入');
   }

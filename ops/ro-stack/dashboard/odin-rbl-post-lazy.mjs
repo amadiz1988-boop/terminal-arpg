@@ -56,7 +56,6 @@ export function installLazyPost({ PostProcess }) {
     ours--;
     const w = Math.floor(width * factor), h = Math.floor(height * factor);
     if (fbo && fbo.width === w && fbo.height === h) return fbo;
-    if (fbo && !proxies.has(fbo)) drop(gl, fbo); // 裝之前 Legacy 建的
     if (fbo) proxies.delete(fbo);
     if (size && (size[0] !== w || size[1] !== h)) { for (const p of proxies) p.slot = null; for (const r of pool) r.taken = false; free(gl, () => false); } // 改尺寸：舊尺寸的全放掉
     size = [w, h];
