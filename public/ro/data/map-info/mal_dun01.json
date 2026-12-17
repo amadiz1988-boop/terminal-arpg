@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 287,
-  "normalMonsterCount": 286,
+  "normalMonsterCount": 285,
   "levelRange": {
     "min": 87,
     "max": 91
@@ -19,7 +19,7 @@
       "id": 21568,
       "name": "魔法水晶",
       "level": 87,
-      "count": 61
+      "count": 60
     },
     {
       "id": 2197,
@@ -29,7 +29,7 @@
     },
     {
       "id": 21566,
-      "name": "章頭虎目",
+      "name": "巨毒水母",
       "level": 91,
       "count": 58
     },
@@ -45,6 +45,13 @@
     {
       "id": 2208,
       "name": "野貓騎士",
+      "level": 95,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22263,
+      "name": "彩蛋雞王",
       "level": 95,
       "count": 1,
       "isMvp": false
@@ -407,7 +414,7 @@
       "id": 21568,
       "aegisName": "TW_2100291_21568",
       "name": "魔法水晶",
-      "count": 61,
+      "count": 60,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 87,
@@ -623,8 +630,8 @@
     },
     {
       "id": 21566,
-      "aegisName": "TW_2100238_21566",
-      "name": "章頭虎目",
+      "aegisName": "TW_2101134_21566",
+      "name": "巨毒水母",
       "count": 58,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -723,6 +730,38 @@
         {
           "amount": 1500,
           "ratePerTenThousand": 500
+        }
+      ]
+    },
+    {
+      "id": 22263,
+      "aegisName": "TW_2100239_22263",
+      "name": "彩蛋雞王",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 33300,
+      "baseExp": 4150,
+      "jobExp": 1650,
+      "attackMin": 1320,
+      "attackMax": 330,
+      "defense": 480,
+      "magicDefense": 22,
+      "size": "大型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 198,
+          "ratePerTenThousand": 10000
         }
       ]
     }

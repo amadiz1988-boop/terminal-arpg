@@ -22,8 +22,8 @@
       "count": 100
     },
     {
-      "id": 21268,
-      "name": "南瓜",
+      "id": 21254,
+      "name": "中秋月兔(白)",
       "level": 84,
       "count": 100
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21270,
-      "name": "咕嚕咕布布",
+      "name": "中秋月兔(粉)",
       "level": 92,
       "count": 40
     }
@@ -272,9 +272,9 @@
       ]
     },
     {
-      "id": 21259,
-      "aegisName": "TW_LEAF_POISON_JE_21259",
-      "name": "綠葉毒果凍雞",
+      "id": 21122,
+      "aegisName": "TW_2100034_21122",
+      "name": "南瓜",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -482,9 +482,9 @@
       ]
     },
     {
-      "id": 21268,
-      "aegisName": "TW_2100034_21268",
-      "name": "南瓜",
+      "id": 21254,
+      "aegisName": "TW_2107288_21254",
+      "name": "中秋月兔(白)",
       "count": 100,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -583,9 +583,9 @@
       ]
     },
     {
-      "id": 21267,
-      "aegisName": "TW_KUROMINO_21267",
-      "name": "庫洛米濃",
+      "id": 21256,
+      "aegisName": "TW_2102955_21256",
+      "name": "火山岩泥人",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -672,9 +672,9 @@
       ]
     },
     {
-      "id": 21269,
-      "aegisName": "TW_2100018_21269",
-      "name": "羅克貝克",
+      "id": 21263,
+      "aegisName": "TW_2102938_21263",
+      "name": "阿修德",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -806,8 +806,8 @@
     },
     {
       "id": 21270,
-      "aegisName": "TW_GURUGU_BUBU_21270",
-      "name": "咕嚕咕布布",
+      "aegisName": "TW_2107287_21270",
+      "name": "中秋月兔(粉)",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

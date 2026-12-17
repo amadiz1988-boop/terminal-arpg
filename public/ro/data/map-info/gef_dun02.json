@@ -348,9 +348,9 @@
       ]
     },
     {
-      "id": 21183,
-      "aegisName": "TW_SCYTHE_DARK_21183",
-      "name": "鐮刀手達克",
+      "id": 21906,
+      "aegisName": "TW_2100580_21906",
+      "name": "妖靈",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -380,9 +380,9 @@
       ]
     },
     {
-      "id": 21184,
-      "aegisName": "TW_GHOST_REAPER_21184",
-      "name": "幽靈死神",
+      "id": 21908,
+      "aegisName": "TW_2100360_21908",
+      "name": "骸靈戰士",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -598,9 +598,9 @@
       ]
     },
     {
-      "id": 21182,
-      "aegisName": "TW_GHOST_REAPER_21182",
-      "name": "幽靈死神",
+      "id": 21907,
+      "aegisName": "TW_2100580_21907",
+      "name": "妖靈",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -740,8 +740,8 @@
     },
     {
       "id": 21384,
-      "aegisName": "TW_GHOST_REAPER_21384",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100580_21384",
+      "name": "妖靈",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -966,8 +966,8 @@
     },
     {
       "id": 21383,
-      "aegisName": "TW_2100047_21383",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100593_21383",
+      "name": "赤色怨鬼",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

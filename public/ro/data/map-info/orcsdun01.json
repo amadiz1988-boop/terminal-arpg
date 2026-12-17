@@ -23,7 +23,7 @@
     },
     {
       "id": 21166,
-      "name": "殭屍鴨嘴獸",
+      "name": "幽靈海星",
       "level": 51,
       "count": 25
     }
@@ -414,8 +414,8 @@
     },
     {
       "id": 21164,
-      "aegisName": "TW_2100007_21164",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_2100101_21164",
+      "name": "水晶蝴蝶",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -552,8 +552,8 @@
     },
     {
       "id": 21163,
-      "aegisName": "TW_2100103_21163",
-      "name": "怨靈祭司",
+      "aegisName": "TW_2106242_21163",
+      "name": "大副的遺骸",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -584,8 +584,8 @@
     },
     {
       "id": 21166,
-      "aegisName": "TW_2100099_21166",
-      "name": "殭屍鴨嘴獸",
+      "aegisName": "TW_2101022_21166",
+      "name": "幽靈海星",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -705,8 +705,8 @@
     },
     {
       "id": 21165,
-      "aegisName": "TW_2100099_21165",
-      "name": "殭屍鴨嘴獸",
+      "aegisName": "TW_2101022_21165",
+      "name": "幽靈海星",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

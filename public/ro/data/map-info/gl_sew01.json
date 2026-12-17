@@ -23,7 +23,7 @@
     },
     {
       "id": 21375,
-      "name": "蝙蝠惡靈",
+      "name": "戰鬥船員遺骸",
       "level": 46,
       "count": 66
     },
@@ -34,8 +34,8 @@
       "count": 49
     },
     {
-      "id": 21379,
-      "name": "蝙蝠惡靈",
+      "id": 21925,
+      "name": "戰鬥船員遺骸",
       "level": 100,
       "count": 46
     }
@@ -199,8 +199,8 @@
     },
     {
       "id": 21375,
-      "aegisName": "TW_2100388_21375",
-      "name": "蝙蝠惡靈",
+      "aegisName": "TW_2106246_21375",
+      "name": "戰鬥船員遺骸",
       "count": 66,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -327,10 +327,10 @@
       ]
     },
     {
-      "id": 21376,
-      "aegisName": "TW_2100005_21376",
-      "name": "混亂惡魔",
-      "count": 19,
+      "id": 21925,
+      "aegisName": "TW_2106246_21925",
+      "name": "戰鬥船員遺骸",
+      "count": 46,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 100,
@@ -359,10 +359,10 @@
       ]
     },
     {
-      "id": 21379,
-      "aegisName": "TW_2100388_21379",
-      "name": "蝙蝠惡靈",
-      "count": 46,
+      "id": 21926,
+      "aegisName": "TW_2106244_21926",
+      "name": "水手的遺骸",
+      "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 100,

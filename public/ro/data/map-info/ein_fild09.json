@@ -34,8 +34,8 @@
       "count": 41
     },
     {
-      "id": 21259,
-      "name": "綠葉毒果凍雞",
+      "id": 21122,
+      "name": "南瓜",
       "level": 81,
       "count": 41
     }
@@ -338,9 +338,9 @@
       ]
     },
     {
-      "id": 21259,
-      "aegisName": "TW_LEAF_POISON_JE_21259",
-      "name": "綠葉毒果凍雞",
+      "id": 21122,
+      "aegisName": "TW_2100034_21122",
+      "name": "南瓜",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -22,8 +22,8 @@
       "count": 5
     },
     {
-      "id": 21628,
-      "name": "刺客娃娃",
+      "id": 22163,
+      "name": "卡薩德",
       "level": 115,
       "count": 5
     },
@@ -138,9 +138,9 @@
       ]
     },
     {
-      "id": 21628,
-      "aegisName": "TW_2100125_21628",
-      "name": "刺客娃娃",
+      "id": 22163,
+      "aegisName": "TW_2104321_22163",
+      "name": "卡薩德",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

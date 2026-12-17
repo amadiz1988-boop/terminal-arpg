@@ -35,7 +35,7 @@
     },
     {
       "id": 21435,
-      "name": "大尾蛇狐",
+      "name": "幼蟲惡靈",
       "level": 82,
       "count": 24
     }
@@ -122,8 +122,8 @@
     },
     {
       "id": 21435,
-      "aegisName": "TW_2100056_21435",
-      "name": "大尾蛇狐",
+      "aegisName": "TW_2100997_21435",
+      "name": "幼蟲惡靈",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -348,8 +348,8 @@
     },
     {
       "id": 21376,
-      "aegisName": "TW_2100005_21376",
-      "name": "混亂惡魔",
+      "aegisName": "TW_2100999_21376",
+      "name": "TW巫婆",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

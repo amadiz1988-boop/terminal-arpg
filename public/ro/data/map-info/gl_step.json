@@ -22,14 +22,14 @@
       "count": 138
     },
     {
-      "id": 21398,
-      "name": "妖靈",
+      "id": 21401,
+      "name": "殭屍希培林",
       "level": 80,
       "count": 72
     },
     {
-      "id": 21401,
-      "name": "妖火",
+      "id": 21564,
+      "name": "殭屍鴨嘴獸",
       "level": 80,
       "count": 72
     }
@@ -305,9 +305,9 @@
       ]
     },
     {
-      "id": 21398,
-      "aegisName": "TW_2100580_21398",
-      "name": "妖靈",
+      "id": 21401,
+      "aegisName": "TW_2103631_21401",
+      "name": "殭屍希培林",
       "count": 72,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -337,9 +337,9 @@
       ]
     },
     {
-      "id": 21401,
-      "aegisName": "TW_2100579_21401",
-      "name": "妖火",
+      "id": 21564,
+      "aegisName": "TW_2100099_21564",
+      "name": "殭屍鴨嘴獸",
       "count": 72,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -475,8 +475,8 @@
     },
     {
       "id": 21399,
-      "aegisName": "TW_2100579_21399",
-      "name": "妖火",
+      "aegisName": "TW_2103631_21399",
+      "name": "殭屍希培林",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

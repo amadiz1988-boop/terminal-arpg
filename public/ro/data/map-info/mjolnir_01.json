@@ -23,7 +23,7 @@
     },
     {
       "id": 20829,
-      "name": "鴨嘴蛙",
+      "name": "小花貓",
       "level": 25,
       "count": 167
     }
@@ -335,8 +335,8 @@
     },
     {
       "id": 20832,
-      "aegisName": "TW_CROWNED_LEAF_W_20832",
-      "name": "冠葉蚯",
+      "aegisName": "TW_2100236_20832",
+      "name": "飛蛾怪",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -452,8 +452,8 @@
     },
     {
       "id": 20791,
-      "aegisName": "TW_LASER_LEAF_SPR_20791",
-      "name": "鐳射葉子精",
+      "aegisName": "TW_2100066_20791",
+      "name": "跳跳菇",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -686,8 +686,8 @@
     },
     {
       "id": 20829,
-      "aegisName": "TW_DUCKBILL_FROG_20829",
-      "name": "鴨嘴蛙",
+      "aegisName": "TW_LITTLE_FLOWER_20829",
+      "name": "小花貓",
       "count": 167,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -803,8 +803,8 @@
     },
     {
       "id": 20878,
-      "aegisName": "TW_DODO_BEAR_20878",
-      "name": "多多熊",
+      "aegisName": "TW_2100498_20878",
+      "name": "櫻花之熊",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -835,8 +835,8 @@
     },
     {
       "id": 20879,
-      "aegisName": "TW_LITTLE_FLOWER_20879",
-      "name": "小花貓",
+      "aegisName": "TW_2100124_20879",
+      "name": "武鬥白虎",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

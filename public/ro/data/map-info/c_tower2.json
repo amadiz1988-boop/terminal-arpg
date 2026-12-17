@@ -22,8 +22,8 @@
       "count": 55
     },
     {
-      "id": 21404,
-      "name": "刺客娃娃",
+      "id": 21565,
+      "name": "美因茨",
       "level": 81,
       "count": 55
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21408,
-      "name": "刺客娃娃",
+      "name": "美因茨",
       "level": 82,
       "count": 39
     }
@@ -141,9 +141,9 @@
       ]
     },
     {
-      "id": 21406,
-      "aegisName": "TW_2100125_21406",
-      "name": "刺客娃娃",
+      "id": 21895,
+      "aegisName": "TW_2105190_21895",
+      "name": "美因茨",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -274,9 +274,9 @@
       ]
     },
     {
-      "id": 21385,
-      "aegisName": "TW_2100125_21385",
-      "name": "刺客娃娃",
+      "id": 21396,
+      "aegisName": "TW_2105190_21396",
+      "name": "美因茨",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -460,9 +460,9 @@
       ]
     },
     {
-      "id": 21404,
-      "aegisName": "TW_2100125_21404",
-      "name": "刺客娃娃",
+      "id": 21565,
+      "aegisName": "TW_2105190_21565",
+      "name": "美因茨",
       "count": 55,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -574,8 +574,8 @@
     },
     {
       "id": 21407,
-      "aegisName": "TW_2100503_21407",
-      "name": "特種花蕾",
+      "aegisName": "TW_2104318_21407",
+      "name": "前奏",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -606,8 +606,8 @@
     },
     {
       "id": 21408,
-      "aegisName": "TW_2100125_21408",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2105190_21408",
+      "name": "美因茨",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

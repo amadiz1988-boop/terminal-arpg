@@ -28,8 +28,8 @@
       "count": 56
     },
     {
-      "id": 21341,
-      "name": "魔法水晶",
+      "id": 21349,
+      "name": "綠藻精",
       "level": 34,
       "count": 32
     }
@@ -115,12 +115,12 @@
       ]
     },
     {
-      "id": 21341,
-      "aegisName": "TW_2100291_21341",
-      "name": "魔法水晶",
-      "count": 32,
+      "id": 21343,
+      "aegisName": "TW_2100234_21343",
+      "name": "布套機",
+      "count": 6,
       "respawnMinMs": 90000,
-      "respawnMaxMs": 300000,
+      "respawnMaxMs": 270000,
       "level": 34,
       "hp": 661,
       "baseExp": 259,
@@ -147,12 +147,12 @@
       ]
     },
     {
-      "id": 21343,
-      "aegisName": "TW_2100102_21343",
-      "name": "水晶石人",
-      "count": 6,
+      "id": 21349,
+      "aegisName": "TW_2101033_21349",
+      "name": "綠藻精",
+      "count": 32,
       "respawnMinMs": 90000,
-      "respawnMaxMs": 270000,
+      "respawnMaxMs": 300000,
       "level": 34,
       "hp": 661,
       "baseExp": 259,
@@ -248,9 +248,9 @@
       ]
     },
     {
-      "id": 21342,
-      "aegisName": "TW_2100238_21342",
-      "name": "章頭虎目",
+      "id": 21943,
+      "aegisName": "TW_2105561_21943",
+      "name": "觸手",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

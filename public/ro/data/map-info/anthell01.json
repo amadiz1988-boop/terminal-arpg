@@ -124,8 +124,8 @@
     },
     {
       "id": 21136,
-      "aegisName": "TW_2100122_21136",
-      "name": "嗜血大頭鯊",
+      "aegisName": "TW_2105550_21136",
+      "name": "腐化蜘蛛",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -224,9 +224,9 @@
       ]
     },
     {
-      "id": 21131,
-      "aegisName": "TW_2100096_21131",
-      "name": "火元素",
+      "id": 21193,
+      "aegisName": "TW_2100189_21193",
+      "name": "虎魚武士",
       "count": 26,
       "respawnMinMs": 30000,
       "respawnMaxMs": 60000,
@@ -410,9 +410,9 @@
       ]
     },
     {
-      "id": 21133,
-      "aegisName": "TW_2100550_21133",
-      "name": "拳擊手葛拉斯",
+      "id": 21886,
+      "aegisName": "TW_2100339_21886",
+      "name": "艾力克",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -519,9 +519,9 @@
       ]
     },
     {
-      "id": 21132,
-      "aegisName": "TW_2100299_21132",
-      "name": "赤血蟻",
+      "id": 21884,
+      "aegisName": "TW_2100128_21884",
+      "name": "閃電蠕蟲",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -628,9 +628,9 @@
       ]
     },
     {
-      "id": 21138,
-      "aegisName": "TW_2100126_21138",
-      "name": "暴炎蜘蛛",
+      "id": 21888,
+      "aegisName": "TW_2100120_21888",
+      "name": "草莓哈尼貝爾",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -738,8 +738,8 @@
     },
     {
       "id": 21139,
-      "aegisName": "TW_2100382_21139",
-      "name": "楓葉精",
+      "aegisName": "TW_2100992_21139",
+      "name": "千年樹妖",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

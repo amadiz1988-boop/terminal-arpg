@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21455,
-      "name": "鐳射葉子精",
+      "name": "扭扭蛋",
       "level": 68,
       "count": 102
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21453,
-      "name": "冠葉蚯",
+      "name": "鋼管稻草人",
       "level": 64,
       "count": 40
     }
@@ -343,8 +343,8 @@
     },
     {
       "id": 21453,
-      "aegisName": "TW_CROWNED_LEAF_W_21453",
-      "name": "冠葉蚯",
+      "aegisName": "TW_2100554_21453",
+      "name": "鋼管稻草人",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -544,38 +544,6 @@
       ]
     },
     {
-      "id": 21452,
-      "aegisName": "TW_2100551_21452",
-      "name": "尤博",
-      "count": 11,
-      "respawnMinMs": 5000,
-      "respawnMaxMs": 5000,
-      "level": 67,
-      "hp": 2120,
-      "baseExp": 638,
-      "jobExp": 582,
-      "attackMin": 193,
-      "attackMax": 36,
-      "defense": 103,
-      "magicDefense": 8,
-      "size": "中型",
-      "race": "Demihuman",
-      "element": "火 2",
-      "isBoss": false,
-      "isMvp": false,
-      "isResource": false,
-      "sourceFiles": [
-        "npc/custom/g8l_tw_batch3.txt"
-      ],
-      "drops": [],
-      "zeny": [
-        {
-          "amount": 142,
-          "ratePerTenThousand": 10000
-        }
-      ]
-    },
-    {
       "id": 21456,
       "aegisName": "TW_2100527_21456",
       "name": "冰靈",
@@ -593,6 +561,38 @@
       "size": "中型",
       "race": "Demihuman",
       "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 142,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21853,
+      "aegisName": "TW_2102926_21853",
+      "name": "黃土士兵",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 67,
+      "hp": 2120,
+      "baseExp": 638,
+      "jobExp": 582,
+      "attackMin": 193,
+      "attackMax": 36,
+      "defense": 103,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 2",
       "isBoss": false,
       "isMvp": false,
       "isResource": false,
@@ -779,8 +779,8 @@
     },
     {
       "id": 21455,
-      "aegisName": "TW_LASER_LEAF_SPR_21455",
-      "name": "鐳射葉子精",
+      "aegisName": "TW_2100518_21455",
+      "name": "扭扭蛋",
       "count": 102,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -896,8 +896,8 @@
     },
     {
       "id": 21457,
-      "aegisName": "TW_MANEATER_FLOWE_21457",
-      "name": "食人花妖",
+      "aegisName": "TW_2102912_21457",
+      "name": "地之精靈",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

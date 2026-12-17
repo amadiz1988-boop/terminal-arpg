@@ -29,13 +29,13 @@
     },
     {
       "id": 21740,
-      "name": "邪惡芙莉塔",
+      "name": "飛天寶貝",
       "level": 128,
       "count": 40
     },
     {
-      "id": 21706,
-      "name": "飛天寶貝",
+      "id": 21969,
+      "name": "怨念獸",
       "level": 126,
       "count": 27
     }
@@ -200,9 +200,9 @@
       ]
     },
     {
-      "id": 21701,
-      "aegisName": "TW_2100125_21701",
-      "name": "刺客娃娃",
+      "id": 21968,
+      "aegisName": "TW_2105170_21968",
+      "name": "巴哈姆特",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -450,10 +450,10 @@
       ]
     },
     {
-      "id": 21706,
-      "aegisName": "TW_2100093_21706",
-      "name": "飛天寶貝",
-      "count": 27,
+      "id": 21739,
+      "aegisName": "TW_2100359_21739",
+      "name": "死亡騎士",
+      "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 126,
@@ -482,10 +482,10 @@
       ]
     },
     {
-      "id": 21739,
-      "aegisName": "TW_2100504_21739",
-      "name": "墮天使",
-      "count": 15,
+      "id": 21969,
+      "aegisName": "TW_2100495_21969",
+      "name": "怨念獸",
+      "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 126,
@@ -644,8 +644,8 @@
     },
     {
       "id": 21728,
-      "aegisName": "TW_2100093_21728",
-      "name": "飛天寶貝",
+      "aegisName": "TW_2100495_21728",
+      "name": "怨念獸",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -676,8 +676,8 @@
     },
     {
       "id": 21740,
-      "aegisName": "TW_2100295_21740",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2100093_21740",
+      "name": "飛天寶貝",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

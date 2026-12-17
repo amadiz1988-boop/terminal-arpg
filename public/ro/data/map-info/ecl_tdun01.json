@@ -29,13 +29,13 @@
     },
     {
       "id": 21797,
-      "name": "暗黑使徒",
+      "name": "水晶蜘蛛",
       "level": 146,
       "count": 8
     },
     {
       "id": 21798,
-      "name": "刺客娃娃",
+      "name": "賽門",
       "level": 148,
       "count": 7
     }
@@ -203,8 +203,8 @@
     },
     {
       "id": 21797,
-      "aegisName": "TW_2100390_21797",
-      "name": "暗黑使徒",
+      "aegisName": "TW_2100040_21797",
+      "name": "水晶蜘蛛",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -300,8 +300,8 @@
     },
     {
       "id": 21799,
-      "aegisName": "TW_2100125_21799",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2100082_21799",
+      "name": "賽門",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -397,8 +397,8 @@
     },
     {
       "id": 21798,
-      "aegisName": "TW_2100125_21798",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2100082_21798",
+      "name": "賽門",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -494,8 +494,8 @@
     },
     {
       "id": 21796,
-      "aegisName": "TW_2100125_21796",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2100082_21796",
+      "name": "賽門",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

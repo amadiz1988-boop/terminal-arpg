@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21701,
-      "name": "刺客娃娃",
+      "name": "格尼爾",
       "level": 119,
       "count": 18
     },
@@ -459,8 +459,8 @@
     },
     {
       "id": 21702,
-      "aegisName": "TW_2100083_21702",
-      "name": "克拉多",
+      "aegisName": "TW_2107142_21702",
+      "name": "雷吉",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -491,8 +491,8 @@
     },
     {
       "id": 21703,
-      "aegisName": "TW_2100125_21703",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107143_21703",
+      "name": "格尼爾",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -580,8 +580,8 @@
     },
     {
       "id": 21628,
-      "aegisName": "TW_2100125_21628",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107143_21628",
+      "name": "格尼爾",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -669,8 +669,8 @@
     },
     {
       "id": 21704,
-      "aegisName": "TW_2100125_21704",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107143_21704",
+      "name": "格尼爾",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -888,8 +888,8 @@
     },
     {
       "id": 21701,
-      "aegisName": "TW_2100125_21701",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107143_21701",
+      "name": "格尼爾",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1013,8 +1013,8 @@
     },
     {
       "id": 21706,
-      "aegisName": "TW_2100093_21706",
-      "name": "飛天寶貝",
+      "aegisName": "TW_2100298_21706",
+      "name": "邪惡騎士",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1142,8 +1142,8 @@
     },
     {
       "id": 21705,
-      "aegisName": "TW_2100093_21705",
-      "name": "飛天寶貝",
+      "aegisName": "TW_2100298_21705",
+      "name": "邪惡騎士",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

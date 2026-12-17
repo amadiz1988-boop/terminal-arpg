@@ -218,10 +218,10 @@
       ]
     },
     {
-      "id": 21154,
-      "aegisName": "TW_SCYTHE_DARK_21154",
-      "name": "鐮刀手達克",
-      "count": 20,
+      "id": 21157,
+      "aegisName": "TW_GHOST_REAPER_21157",
+      "name": "幽靈死神",
+      "count": 31,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 34,
@@ -250,10 +250,10 @@
       ]
     },
     {
-      "id": 21157,
-      "aegisName": "TW_GHOST_REAPER_21157",
-      "name": "幽靈死神",
-      "count": 31,
+      "id": 21960,
+      "aegisName": "TW_2100360_21960",
+      "name": "骸靈戰士",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 34,
@@ -687,8 +687,8 @@
     },
     {
       "id": 21353,
-      "aegisName": "TW_2100579_21353",
-      "name": "妖火",
+      "aegisName": "TW_2100595_21353",
+      "name": "毒眼精靈",
       "count": 31,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -804,8 +804,8 @@
     },
     {
       "id": 21354,
-      "aegisName": "TW_2100047_21354",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100504_21354",
+      "name": "墮天使",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

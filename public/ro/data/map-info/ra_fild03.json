@@ -22,8 +22,8 @@
       "count": 154
     },
     {
-      "id": 21289,
-      "name": "陸行雞",
+      "id": 21840,
+      "name": "重金屬",
       "level": 101,
       "count": 154
     }
@@ -198,10 +198,10 @@
       ]
     },
     {
-      "id": 21285,
-      "aegisName": "TW_COOL_FLYING_PI_21285",
-      "name": "酷力飛天豬",
-      "count": 15,
+      "id": 21327,
+      "aegisName": "TW_2107370_21327",
+      "name": "羊駝",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 95,
@@ -230,10 +230,10 @@
       ]
     },
     {
-      "id": 21327,
-      "aegisName": "TW_DODO_BEAR_21327",
-      "name": "多多熊",
-      "count": 20,
+      "id": 21841,
+      "aegisName": "TW_2107372_21841",
+      "name": "諾格",
+      "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 95,
@@ -356,8 +356,8 @@
     },
     {
       "id": 21328,
-      "aegisName": "TW_2100038_21328",
-      "name": "墨鏡貓",
+      "aegisName": "TW_2107371_21328",
+      "name": "阿狸",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -525,9 +525,9 @@
       ]
     },
     {
-      "id": 21289,
-      "aegisName": "TW_2100054_21289",
-      "name": "陸行雞",
+      "id": 21840,
+      "aegisName": "TW_2106449_21840",
+      "name": "重金屬",
       "count": 154,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

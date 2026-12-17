@@ -22,8 +22,8 @@
       "count": 5
     },
     {
-      "id": 21701,
-      "name": "刺客娃娃",
+      "id": 21968,
+      "name": "巴哈姆特",
       "level": 119,
       "count": 5
     },
@@ -139,9 +139,9 @@
       ]
     },
     {
-      "id": 21701,
-      "aegisName": "TW_2100125_21701",
-      "name": "刺客娃娃",
+      "id": 21968,
+      "aegisName": "TW_2105170_21968",
+      "name": "巴哈姆特",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

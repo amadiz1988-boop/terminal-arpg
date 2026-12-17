@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 297,
-  "normalMonsterCount": 294,
+  "normalMonsterCount": 293,
   "levelRange": {
     "min": 105,
     "max": 118
@@ -25,7 +25,7 @@
       "id": 21697,
       "name": "刺客娃娃",
       "level": 105,
-      "count": 43
+      "count": 42
     },
     {
       "id": 1390,
@@ -59,6 +59,13 @@
     {
       "id": 1203,
       "name": "弒神者",
+      "level": 130,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22277,
+      "name": "橡膠樹",
       "level": 130,
       "count": 1,
       "isMvp": false
@@ -369,10 +376,10 @@
       ]
     },
     {
-      "id": 21693,
-      "aegisName": "TW_2100083_21693",
-      "name": "克拉多",
-      "count": 20,
+      "id": 21697,
+      "aegisName": "TW_2100125_21697",
+      "name": "刺客娃娃",
+      "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 105,
@@ -401,10 +408,10 @@
       ]
     },
     {
-      "id": 21697,
-      "aegisName": "TW_2100125_21697",
-      "name": "刺客娃娃",
-      "count": 43,
+      "id": 21909,
+      "aegisName": "TW_2100503_21909",
+      "name": "特種花蕾",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 105,
@@ -736,12 +743,12 @@
       ]
     },
     {
-      "id": 21695,
-      "aegisName": "TW_2100086_21695",
-      "name": "混沌惡魔",
-      "count": 1,
+      "id": 21698,
+      "aegisName": "TW_2100088_21698",
+      "name": "塞特",
+      "count": 21,
       "respawnMinMs": 5000,
-      "respawnMaxMs": 5000,
+      "respawnMaxMs": 3600000,
       "level": 117,
       "hp": 22763,
       "baseExp": 2583,
@@ -768,12 +775,12 @@
       ]
     },
     {
-      "id": 21698,
-      "aegisName": "TW_2100295_21698",
-      "name": "邪惡芙莉塔",
-      "count": 21,
+      "id": 21910,
+      "aegisName": "TW_2100097_21910",
+      "name": "影武者",
+      "count": 1,
       "respawnMinMs": 5000,
-      "respawnMaxMs": 3600000,
+      "respawnMaxMs": 5000,
       "level": 117,
       "hp": 22763,
       "baseExp": 2583,
@@ -1019,8 +1026,8 @@
     },
     {
       "id": 21700,
-      "aegisName": "TW_2100295_21700",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2100088_21700",
+      "name": "塞特",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1144,8 +1151,8 @@
     },
     {
       "id": 21699,
-      "aegisName": "TW_2100295_21699",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2100088_21699",
+      "name": "塞特",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1285,8 +1292,8 @@
     },
     {
       "id": 21696,
-      "aegisName": "TW_2100295_21696",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2100088_21696",
+      "name": "塞特",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1413,6 +1420,38 @@
         {
           "amount": 1,
           "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 22277,
+      "aegisName": "TW_2105165_22277",
+      "name": "橡膠樹",
+      "count": 1,
+      "respawnMinMs": 7200000,
+      "respawnMaxMs": 10800000,
+      "level": 130,
+      "hp": 70000,
+      "baseExp": 5147,
+      "jobExp": 2742,
+      "attackMin": 1079,
+      "attackMax": 567,
+      "defense": 73,
+      "magicDefense": 61,
+      "size": "大型",
+      "race": "無形",
+      "element": "暗 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 268,
+          "ratePerTenThousand": 10000
         }
       ]
     }

@@ -22,8 +22,8 @@
       "count": 30
     },
     {
-      "id": 21744,
-      "name": "幻影殭屍",
+      "id": 21627,
+      "name": "毒眼精靈",
       "level": 130,
       "count": 30
     },
@@ -34,8 +34,8 @@
       "count": 25
     },
     {
-      "id": 21745,
-      "name": "廢柴殭屍",
+      "id": 21625,
+      "name": "幻影殭屍",
       "level": 121,
       "count": 25
     }
@@ -125,9 +125,9 @@
       ]
     },
     {
-      "id": 21745,
-      "aegisName": "TW_2100598_21745",
-      "name": "廢柴殭屍",
+      "id": 21625,
+      "aegisName": "TW_2100597_21625",
+      "name": "幻影殭屍",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -246,9 +246,9 @@
       ]
     },
     {
-      "id": 21744,
-      "aegisName": "TW_2100597_21744",
-      "name": "幻影殭屍",
+      "id": 21627,
+      "aegisName": "TW_2100595_21627",
+      "name": "毒眼精靈",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

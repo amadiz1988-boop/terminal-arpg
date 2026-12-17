@@ -281,9 +281,9 @@
       ]
     },
     {
-      "id": 21337,
-      "aegisName": "TW_2100996_21337",
-      "name": "馬蜂",
+      "id": 21119,
+      "aegisName": "TW_2100126_21119",
+      "name": "暴炎蜘蛛",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -390,9 +390,9 @@
       ]
     },
     {
-      "id": 21338,
-      "aegisName": "TW_2100994_21338",
-      "name": "紅貓",
+      "id": 21123,
+      "aegisName": "TW_2100128_21123",
+      "name": "閃電蠕蟲",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

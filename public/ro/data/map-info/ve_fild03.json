@@ -23,7 +23,7 @@
     },
     {
       "id": 21496,
-      "name": "嘉莉娃",
+      "name": "泥漿黏黏怪",
       "level": 110,
       "count": 141
     }
@@ -252,10 +252,10 @@
       ]
     },
     {
-      "id": 21291,
-      "aegisName": "TW_2100690_21291",
-      "name": "別摸我",
-      "count": 20,
+      "id": 21326,
+      "aegisName": "TW_2100602_21326",
+      "name": "壞壞格拉斯",
+      "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 101,
@@ -284,10 +284,10 @@
       ]
     },
     {
-      "id": 21326,
-      "aegisName": "TW_2100688_21326",
-      "name": "酷酷蟻",
-      "count": 18,
+      "id": 21863,
+      "aegisName": "TW_2102954_21863",
+      "name": "堅硬拳頭高原泥人",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 101,
@@ -386,8 +386,8 @@
     },
     {
       "id": 21325,
-      "aegisName": "TW_2100688_21325",
-      "name": "酷酷蟻",
+      "aegisName": "TW_2100602_21325",
+      "name": "壞壞格拉斯",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -532,8 +532,8 @@
     },
     {
       "id": 21496,
-      "aegisName": "TW_GALIVA_21496",
-      "name": "嘉莉娃",
+      "aegisName": "TW_2100600_21496",
+      "name": "泥漿黏黏怪",
       "count": 141,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -22,8 +22,8 @@
       "count": 104
     },
     {
-      "id": 21543,
-      "name": "水晶蜘蛛",
+      "id": 21211,
+      "name": "和服貓",
       "level": 64,
       "count": 104
     },
@@ -34,8 +34,8 @@
       "count": 48
     },
     {
-      "id": 21184,
-      "name": "幽靈死神",
+      "id": 21183,
+      "name": "殭屍戈露愛",
       "level": 61,
       "count": 48
     }
@@ -238,9 +238,9 @@
       ]
     },
     {
-      "id": 21184,
-      "aegisName": "TW_GHOST_REAPER_21184",
-      "name": "幽靈死神",
+      "id": 21183,
+      "aegisName": "TW_2103639_21183",
+      "name": "殭屍戈露愛",
       "count": 48,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -408,9 +408,9 @@
       ]
     },
     {
-      "id": 21543,
-      "aegisName": "TW_2100040_21543",
-      "name": "水晶蜘蛛",
+      "id": 21211,
+      "aegisName": "TW_2101492_21211",
+      "name": "和服貓",
       "count": 104,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -526,8 +526,8 @@
     },
     {
       "id": 21545,
-      "aegisName": "TW_2100083_21545",
-      "name": "克拉多",
+      "aegisName": "TW_2100694_21545",
+      "name": "石巨人",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

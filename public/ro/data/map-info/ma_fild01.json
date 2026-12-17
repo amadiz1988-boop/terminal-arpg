@@ -29,13 +29,13 @@
     },
     {
       "id": 21497,
-      "name": "酷猴小皮",
+      "name": "青綠沼澤蛇",
       "level": 115,
       "count": 67
     },
     {
       "id": 21501,
-      "name": "彈跳殭屍",
+      "name": "怒威爾",
       "level": 105,
       "count": 47
     },
@@ -116,8 +116,8 @@
     },
     {
       "id": 21499,
-      "aegisName": "TW_2100552_21499",
-      "name": "愛莉娃",
+      "aegisName": "TW_2100554_21499",
+      "name": "鋼管稻草人",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -228,8 +228,8 @@
     },
     {
       "id": 21498,
-      "aegisName": "TW_2100527_21498",
-      "name": "冰靈",
+      "aegisName": "TW_2101557_21498",
+      "name": "沼澤死屍",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -260,8 +260,8 @@
     },
     {
       "id": 21501,
-      "aegisName": "TW_2100519_21501",
-      "name": "彈跳殭屍",
+      "aegisName": "TW_2101558_21501",
+      "name": "怒威爾",
       "count": 47,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -353,8 +353,8 @@
     },
     {
       "id": 21497,
-      "aegisName": "TW_2100529_21497",
-      "name": "酷猴小皮",
+      "aegisName": "TW_2101556_21497",
+      "name": "青綠沼澤蛇",
       "count": 67,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

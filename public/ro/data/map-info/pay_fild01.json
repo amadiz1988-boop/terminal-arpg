@@ -23,7 +23,7 @@
     },
     {
       "id": 3832,
-      "name": "食人花妖",
+      "name": "魔鏡葉子精",
       "level": 8,
       "count": 181
     }
@@ -177,9 +177,9 @@
       ]
     },
     {
-      "id": 3931,
-      "aegisName": "TW_GREENLEAF_JELLY",
-      "name": "綠葉果凍雞",
+      "id": 3174,
+      "aegisName": "TW_2104977_3174",
+      "name": "寶物箱子",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -287,8 +287,8 @@
     },
     {
       "id": 3890,
-      "aegisName": "TW_MIRROR_LEAF_SPR_3890",
-      "name": "魔鏡葉子精",
+      "aegisName": "TW_MANEATER_FLOWER_3890",
+      "name": "食人花妖",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -457,8 +457,8 @@
     },
     {
       "id": 3832,
-      "aegisName": "TW_MANEATER_FLOWER_3832",
-      "name": "食人花妖",
+      "aegisName": "TW_MIRROR_LEAF_SPR_3832",
+      "name": "魔鏡葉子精",
       "count": 181,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

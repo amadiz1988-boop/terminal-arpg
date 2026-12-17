@@ -23,7 +23,7 @@
     },
     {
       "id": 21736,
-      "name": "混沌守衛",
+      "name": "彈跳侏儒",
       "level": 129,
       "count": 27
     },
@@ -34,8 +34,8 @@
       "count": 11
     },
     {
-      "id": 21721,
-      "name": "火元素",
+      "id": 22166,
+      "name": "岩漿泡泡",
       "level": 110,
       "count": 11
     }
@@ -137,9 +137,9 @@
       ]
     },
     {
-      "id": 21721,
-      "aegisName": "TW_2100096_21721",
-      "name": "火元素",
+      "id": 22166,
+      "aegisName": "TW_2100262_22166",
+      "name": "岩漿泡泡",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -271,8 +271,8 @@
     },
     {
       "id": 21736,
-      "aegisName": "TW_2100338_21736",
-      "name": "混沌守衛",
+      "aegisName": "TW_2100100_21736",
+      "name": "彈跳侏儒",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

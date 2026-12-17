@@ -40,8 +40,8 @@
       "count": 30
     },
     {
-      "id": 21348,
-      "name": "章頭鼠目",
+      "id": 21942,
+      "name": "妖魅虎魚",
       "level": 45,
       "count": 30
     }
@@ -194,9 +194,9 @@
       ]
     },
     {
-      "id": 21349,
-      "aegisName": "TW_2101033_21349",
-      "name": "綠藻精",
+      "id": 21343,
+      "aegisName": "TW_2100234_21343",
+      "name": "布套機",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -295,9 +295,9 @@
       ]
     },
     {
-      "id": 21346,
-      "aegisName": "TW_2100291_21346",
-      "name": "魔法水晶",
+      "id": 21944,
+      "aegisName": "TW_2100992_21944",
+      "name": "千年樹妖",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -461,38 +461,6 @@
       ]
     },
     {
-      "id": 21342,
-      "aegisName": "TW_2100238_21342",
-      "name": "章頭虎目",
-      "count": 25,
-      "respawnMinMs": 5000,
-      "respawnMaxMs": 5000,
-      "level": 42,
-      "hp": 962,
-      "baseExp": 328,
-      "jobExp": 277,
-      "attackMin": 50,
-      "attackMax": 28,
-      "defense": 33,
-      "magicDefense": 23,
-      "size": "小型",
-      "race": "魚貝",
-      "element": "水 1",
-      "isBoss": false,
-      "isMvp": false,
-      "isResource": false,
-      "sourceFiles": [
-        "npc/custom/g8l_tw_batch4.txt"
-      ],
-      "drops": [],
-      "zeny": [
-        {
-          "amount": 92,
-          "ratePerTenThousand": 10000
-        }
-      ]
-    },
-    {
       "id": 21347,
       "aegisName": "TW_2100102_21347",
       "name": "水晶石人",
@@ -510,6 +478,38 @@
       "size": "小型",
       "race": "植物",
       "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 92,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21943,
+      "aegisName": "TW_2105561_21943",
+      "name": "觸手",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 42,
+      "hp": 962,
+      "baseExp": 328,
+      "jobExp": 277,
+      "attackMin": 50,
+      "attackMax": 28,
+      "defense": 33,
+      "magicDefense": 23,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
       "isBoss": false,
       "isMvp": false,
       "isResource": false,
@@ -695,9 +695,9 @@
       ]
     },
     {
-      "id": 21348,
-      "aegisName": "TW_2100237_21348",
-      "name": "章頭鼠目",
+      "id": 21942,
+      "aegisName": "TW_2101020_21942",
+      "name": "妖魅虎魚",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -4,7 +4,7 @@
   "category": "NORMAL_DUNGEON",
   "dungeon": null,
   "totalMonsters": 358,
-  "normalMonsterCount": 356,
+  "normalMonsterCount": 355,
   "levelRange": {
     "min": 35,
     "max": 37
@@ -17,9 +17,9 @@
   "primaryMonsters": [
     {
       "id": 21332,
-      "name": "彈跳侏儒",
+      "name": "暗影",
       "level": 35,
-      "count": 122
+      "count": 121
     },
     {
       "id": 1265,
@@ -46,6 +46,13 @@
     {
       "id": 1096,
       "name": "天使波利",
+      "level": 77,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22265,
+      "name": "挖土機怪",
       "level": 77,
       "count": 1,
       "isMvp": false
@@ -269,8 +276,8 @@
     },
     {
       "id": 21334,
-      "aegisName": "TW_2100127_21334",
-      "name": "金剛克拉多",
+      "aegisName": "TW_2107146_21334",
+      "name": "布偶",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -455,9 +462,9 @@
     },
     {
       "id": 21332,
-      "aegisName": "TW_2100100_21332",
-      "name": "彈跳侏儒",
-      "count": 122,
+      "aegisName": "TW_2104189_21332",
+      "name": "暗影",
+      "count": 121,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 35,
@@ -641,8 +648,8 @@
     },
     {
       "id": 21333,
-      "aegisName": "TW_2100012_21333",
-      "name": "惡魔痞子",
+      "aegisName": "TW_2103098_21333",
+      "name": "狗頭妖精鬥劍士",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -673,8 +680,8 @@
     },
     {
       "id": 21335,
-      "aegisName": "TW_2100296_21335",
-      "name": "暴走鴨戰士",
+      "aegisName": "TW_2100116_21335",
+      "name": "藍影巫婆",
       "count": 29,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1020,6 +1027,38 @@
         {
           "amount": 1,
           "ratePerTenThousand": 20
+        }
+      ]
+    },
+    {
+      "id": 22265,
+      "aegisName": "TW_2100416_22265",
+      "name": "挖土機怪",
+      "count": 1,
+      "respawnMinMs": 1800000,
+      "respawnMaxMs": 3600000,
+      "level": 77,
+      "hp": 19800,
+      "baseExp": 1683,
+      "jobExp": 1346,
+      "attackMin": 391,
+      "attackMax": 145,
+      "defense": 72,
+      "magicDefense": 238,
+      "size": "中型",
+      "race": "天使",
+      "element": "聖 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 162,
+          "ratePerTenThousand": 10000
         }
       ]
     }

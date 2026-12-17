@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 121,
-  "normalMonsterCount": 120,
+  "normalMonsterCount": 119,
   "levelRange": {
     "min": 34,
     "max": 48
@@ -37,7 +37,7 @@
       "id": 21342,
       "name": "章頭虎目",
       "level": 42,
-      "count": 18
+      "count": 17
     }
   ],
   "resourceMonsters": [],
@@ -45,6 +45,13 @@
     {
       "id": 1120,
       "name": "幽靈波利",
+      "level": 90,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22262,
+      "name": "佩刀領主",
       "level": 90,
       "count": 1,
       "isMvp": false
@@ -130,8 +137,8 @@
     },
     {
       "id": 21341,
-      "aegisName": "TW_2100291_21341",
-      "name": "魔法水晶",
+      "aegisName": "TW_RED_PEPPER_FLO_21341",
+      "name": "紅椒花",
       "count": 5,
       "respawnMinMs": 100000,
       "respawnMaxMs": 300000,
@@ -233,7 +240,7 @@
       "id": 21342,
       "aegisName": "TW_2100238_21342",
       "name": "章頭虎目",
-      "count": 18,
+      "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 42,
@@ -340,8 +347,8 @@
     },
     {
       "id": 21352,
-      "aegisName": "TW_2100078_21352",
-      "name": "批茲魔",
+      "aegisName": "TW_2103415_21352",
+      "name": "充滿怨恨的海盜船長",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -901,6 +908,38 @@
         {
           "amount": 1000,
           "ratePerTenThousand": 50
+        }
+      ]
+    },
+    {
+      "id": 22262,
+      "aegisName": "TW_2100241_22262",
+      "name": "佩刀領主",
+      "count": 1,
+      "respawnMinMs": 1200000,
+      "respawnMaxMs": 1980000,
+      "level": 90,
+      "hp": 26700,
+      "baseExp": 2368,
+      "jobExp": 2233,
+      "attackMin": 385,
+      "attackMax": 162,
+      "defense": 88,
+      "magicDefense": 72,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "念 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 188,
+          "ratePerTenThousand": 10000
         }
       ]
     }

@@ -23,7 +23,7 @@
     },
     {
       "id": 21442,
-      "name": "魔法水晶",
+      "name": "冰冰小子",
       "level": 98,
       "count": 76
     }
@@ -122,8 +122,8 @@
     },
     {
       "id": 21443,
-      "aegisName": "TW_2100101_21443",
-      "name": "水晶蝴蝶",
+      "aegisName": "TW_2103410_21443",
+      "name": "冰翼獨角獸",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -316,8 +316,8 @@
     },
     {
       "id": 21442,
-      "aegisName": "TW_2100291_21442",
-      "name": "魔法水晶",
+      "aegisName": "TW_2103421_21442",
+      "name": "冰冰小子",
       "count": 76,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -417,9 +417,9 @@
     },
     {
       "id": 21444,
-      "aegisName": "TW_2100102_21444",
-      "name": "水晶石人",
-      "count": 7,
+      "aegisName": "TW_2103408_21444",
+      "name": "雪地蚯蚓",
+      "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 105,
@@ -537,6 +537,38 @@
         {
           "amount": 50,
           "ratePerTenThousand": 250
+        }
+      ]
+    },
+    {
+      "id": 22252,
+      "aegisName": "TW_2103416_22252",
+      "name": "古肋骨尼亞",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 106,
+      "hp": 15539,
+      "baseExp": 1824,
+      "jobExp": 1738,
+      "attackMin": 458,
+      "attackMax": 68,
+      "defense": 71,
+      "magicDefense": 21,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 220,
+          "ratePerTenThousand": 10000
         }
       ]
     }

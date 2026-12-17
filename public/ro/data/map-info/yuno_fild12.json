@@ -22,8 +22,8 @@
       "count": 68
     },
     {
-      "id": 21231,
-      "name": "庫洛米濃",
+      "id": 21864,
+      "name": "拉菲克",
       "level": 73,
       "count": 68
     },
@@ -34,8 +34,8 @@
       "count": 34
     },
     {
-      "id": 21233,
-      "name": "馬蜂",
+      "id": 21219,
+      "name": "漂白",
       "level": 65,
       "count": 34
     }
@@ -121,9 +121,9 @@
       ]
     },
     {
-      "id": 21233,
-      "aegisName": "TW_HORNET_21233",
-      "name": "馬蜂",
+      "id": 21219,
+      "aegisName": "TW_2107375_21219",
+      "name": "漂白",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -303,9 +303,9 @@
       ]
     },
     {
-      "id": 21231,
-      "aegisName": "TW_KUROMINO_21231",
-      "name": "庫洛米濃",
+      "id": 21864,
+      "aegisName": "TW_2107373_21864",
+      "name": "拉菲克",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

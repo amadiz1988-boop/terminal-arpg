@@ -22,8 +22,8 @@
       "count": 177
     },
     {
-      "id": 21326,
-      "name": "酷酷蟻",
+      "id": 21861,
+      "name": "枯樹精",
       "level": 101,
       "count": 157
     }
@@ -398,9 +398,9 @@
       ]
     },
     {
-      "id": 21291,
-      "aegisName": "TW_2100690_21291",
-      "name": "別摸我",
+      "id": 21859,
+      "aegisName": "TW_2101145_21859",
+      "name": "哥布林軍團",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -430,9 +430,9 @@
       ]
     },
     {
-      "id": 21326,
-      "aegisName": "TW_2100688_21326",
-      "name": "酷酷蟻",
+      "id": 21861,
+      "aegisName": "TW_2101144_21861",
+      "name": "枯樹精",
       "count": 157,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -531,9 +531,9 @@
       ]
     },
     {
-      "id": 21325,
-      "aegisName": "TW_2100688_21325",
-      "name": "酷酷蟻",
+      "id": 21860,
+      "aegisName": "TW_2101144_21860",
+      "name": "枯樹精",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

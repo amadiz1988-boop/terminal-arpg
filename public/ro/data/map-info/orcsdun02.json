@@ -271,9 +271,9 @@
       ]
     },
     {
-      "id": 21176,
-      "aegisName": "TW_2100056_21176",
-      "name": "大尾蛇狐",
+      "id": 21152,
+      "aegisName": "TW_2100993_21152",
+      "name": "章頭鼠目",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -372,9 +372,9 @@
       ]
     },
     {
-      "id": 21164,
-      "aegisName": "TW_2100007_21164",
-      "name": "幼蟲惡靈",
+      "id": 21973,
+      "aegisName": "TW_2100992_21973",
+      "name": "千年樹妖",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -583,8 +583,8 @@
     },
     {
       "id": 21174,
-      "aegisName": "TW_2100075_21174",
-      "name": "骷髏蠕蟲",
+      "aegisName": "TW_2106243_21174",
+      "name": "舵手的遺骸",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -615,8 +615,8 @@
     },
     {
       "id": 21177,
-      "aegisName": "TW_2100388_21177",
-      "name": "蝙蝠惡靈",
+      "aegisName": "TW_2106245_21177",
+      "name": "魔法船員遺骸",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -720,8 +720,8 @@
     },
     {
       "id": 21175,
-      "aegisName": "TW_2100047_21175",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100080_21175",
+      "name": "邪惡戰士",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

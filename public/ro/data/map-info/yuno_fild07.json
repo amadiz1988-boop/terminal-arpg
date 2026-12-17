@@ -22,8 +22,8 @@
       "count": 90
     },
     {
-      "id": 21245,
-      "name": "黑貓",
+      "id": 21871,
+      "name": "陸行雞",
       "level": 80,
       "count": 90
     },
@@ -331,9 +331,9 @@
       ]
     },
     {
-      "id": 21251,
-      "aegisName": "TW_2100024_21251",
-      "name": "武鬥虎",
+      "id": 21242,
+      "aegisName": "TW_2100038_21242",
+      "name": "墨鏡貓",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -364,8 +364,8 @@
     },
     {
       "id": 21252,
-      "aegisName": "TW_BLACK_CAT_21252",
-      "name": "黑貓",
+      "aegisName": "TW_2100054_21252",
+      "name": "陸行雞",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -525,9 +525,9 @@
       ]
     },
     {
-      "id": 21245,
-      "aegisName": "TW_BLACK_CAT_21245",
-      "name": "黑貓",
+      "id": 21871,
+      "aegisName": "TW_2100054_21871",
+      "name": "陸行雞",
       "count": 90,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -28,14 +28,14 @@
       "count": 60
     },
     {
-      "id": 21351,
-      "name": "尖刺海膽",
+      "id": 21945,
+      "name": "獨角螺",
       "level": 48,
       "count": 60
     },
     {
       "id": 21356,
-      "name": "章頭虎目",
+      "name": "針刺海馬",
       "level": 53,
       "count": 41
     },
@@ -302,8 +302,8 @@
     },
     {
       "id": 21355,
-      "aegisName": "TW_2100237_21355",
-      "name": "章頭鼠目",
+      "aegisName": "TW_2101024_21355",
+      "name": "咕嘟嘟",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -503,9 +503,9 @@
       ]
     },
     {
-      "id": 21351,
-      "aegisName": "TW_2101019_21351",
-      "name": "尖刺海膽",
+      "id": 21945,
+      "aegisName": "TW_2101023_21945",
+      "name": "獨角螺",
       "count": 60,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -621,8 +621,8 @@
     },
     {
       "id": 21356,
-      "aegisName": "TW_2100238_21356",
-      "name": "章頭虎目",
+      "aegisName": "TW_2101021_21356",
+      "name": "針刺海馬",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

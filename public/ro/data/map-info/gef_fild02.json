@@ -23,7 +23,7 @@
     },
     {
       "id": 20958,
-      "name": "馬蜂",
+      "name": "明庫斯",
       "level": 38,
       "count": 152
     }
@@ -384,9 +384,9 @@
       ]
     },
     {
-      "id": 20974,
-      "aegisName": "TW_KUROMINO_20974",
-      "name": "庫洛米濃",
+      "id": 20786,
+      "aegisName": "TW_LEAF_POISON_JE_20786",
+      "name": "綠葉毒果凍雞",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -501,9 +501,9 @@
       ]
     },
     {
-      "id": 20956,
-      "aegisName": "TW_2100061_20956",
-      "name": "毒蠍子",
+      "id": 20912,
+      "aegisName": "TW_HORNET_20912",
+      "name": "馬蜂",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -611,8 +611,8 @@
     },
     {
       "id": 20957,
-      "aegisName": "TW_2100034_20957",
-      "name": "南瓜",
+      "aegisName": "TW_2100025_20957",
+      "name": "羽翼水晶",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -813,8 +813,8 @@
     },
     {
       "id": 20919,
-      "aegisName": "TW_2100024_20919",
-      "name": "武鬥虎",
+      "aegisName": "TW_2100004_20919",
+      "name": "哈尼貝爾",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -845,8 +845,8 @@
     },
     {
       "id": 20958,
-      "aegisName": "TW_HORNET_20958",
-      "name": "馬蜂",
+      "aegisName": "TW_2100188_20958",
+      "name": "明庫斯",
       "count": 152,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
