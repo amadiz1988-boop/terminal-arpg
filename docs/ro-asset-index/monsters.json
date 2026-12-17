@@ -41140,8 +41140,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/blazzer_mj.webp",
+        "webSha256": "84647014628da3f6f1d50368502ea81b68c564797ee702c0e709a77acc873b63",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41178,8 +41178,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/nightmare_terror_mj.webp",
+        "webSha256": "dc6707f48da4417c187a57adc396639d5118a783c2971f4b99f850a7b02c7909",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41216,8 +41216,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/deleter1_mj.webp",
+        "webSha256": "0c5fc46c47620813d822db2c2ba57ccf5aa4ffe093c3c98ae075f9403261a969",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41254,8 +41254,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/deleter2_mj.webp",
+        "webSha256": "9d2587a50ceb1a32fae0aa218dacc16329cb96e2e69770ce999aa1825746d006",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41292,8 +41292,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/explosion_mj.webp",
+        "webSha256": "c53fe99b0699d49b758d86cde115fe162b03b70227a72a345d43ad85571fdde6",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41330,8 +41330,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/kaho_mj.webp",
+        "webSha256": "3b6a4942ad2aa448aa1f80916807786a06875e2cfe417179f8825486d18e205c",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41368,8 +41368,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/lava_golem_mj.webp",
+        "webSha256": "4ebbf3edff509e2f090145b1f297397c755ac3933aadf75fe33af4b24083bff3",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41616,8 +41616,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/poisonous_z.webp",
+        "webSha256": "b2efe54fccf0d1ec9c39c35d59e40e2d1eb00737be6b6f85f382a50d6481d952",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41654,8 +41654,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/toxious_z.webp",
+        "webSha256": "8c434de0045155af1bac6aa8ed1137d426c0d5e0c427efa9a16263e584f2f388",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41692,8 +41692,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/mineral_g_mj.webp",
+        "webSha256": "031aa1c4d3279936cf0efd2d27821d71225ec5bd64c016a2fe614052e19d126d",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41730,8 +41730,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/mineral_r_mj.webp",
+        "webSha256": "cdfac0ae4cb14fb6291b10b70cc790e1bf1e14d4799c5c478dbe8d1f24687648",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41768,8 +41768,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/mineral_w_mj.webp",
+        "webSha256": "ffb69de7e891b92094b3fc4de7af1734e0e742f4b1442d70e9d5ec630f36af2d",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41806,8 +41806,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/mineral_p_mj.webp",
+        "webSha256": "92979ac157d3c25e9261381887ef5d5e3f2fe23c715af7fb567c5e2c48b8bc36",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41844,8 +41844,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/jeweliant_mj.webp",
+        "webSha256": "34d1a430ca57ebcec9b7f6ecbd022a94e53a5cc1fdfc070af7dffd56d56ee2d6",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41882,8 +41882,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/jewel_mj.webp",
+        "webSha256": "b1181f584c7e12baec10060b5a0215d07f60721a4b3ffd6d02c853f6939b91e4",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41950,8 +41950,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/porcellio_mj.webp",
+        "webSha256": "4c622285aa244148b7e39623eacc5638def74db8d795487006355240728fd639",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -41988,8 +41988,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/abyssman_mj.webp",
+        "webSha256": "88ee3e643a87686165846ecbeb20f58c8e153e0d12b2edf7c438542f629af402",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44696,8 +44696,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_ash_toad.webp",
+        "webSha256": "59e9a36632707d42b09de581dbed8d4058b19bbff894cc13133de918ebeacead",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44734,8 +44734,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_rakehand.webp",
+        "webSha256": "c9414b9d35e0df7a25ace894c5756b83ab97210243af712217b737a41ed9670d",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44772,8 +44772,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_spark.webp",
+        "webSha256": "2e5b28a3c011a5bf94ad16e118d4cbadf24890f571a7d2178498403186613ba3",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44810,8 +44810,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_hot_molar.webp",
+        "webSha256": "62053e0533c0367efabebc37f7889f70779d7aadbf0895cdab2cb8bb36f61772",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44848,8 +44848,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_volcaring.webp",
+        "webSha256": "4531fde2f631b37e95b137b3bd39555501a20965cb15bc2290178d27ceffde08",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44886,8 +44886,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_lava_toad.webp",
+        "webSha256": "2e1688533fa6a73bddba9f2d99fe1bed1bd845d537a1927819512beabf7990ad",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44954,8 +44954,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_ashhopper.webp",
+        "webSha256": "e017a5702371e6543bfa978cdec78c7c04b1ddd904c1839fd033f60c1afa9a25",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -44992,8 +44992,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_ashring.webp",
+        "webSha256": "86b3460c37a5bec32e266dba688608912c0287cc0bd7c16b196b76acfd9ac389",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -45030,8 +45030,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_grey_wolf.webp",
+        "webSha256": "2a25b2f4db27cad3281f246f898c185d95b0fa7a84a06a04c2bc6584ff8ea0b9",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -45068,8 +45068,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_tumble_ring.webp",
+        "webSha256": "25ad79a65f4601cd9e2ffe79d0c47257d71abc2cdc1c862a9a12b757a3f55e02",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -45106,8 +45106,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_firewind_kite.webp",
+        "webSha256": "9ef2c36ec6ac1f71abac07281815526a0903121e7d8c0bb90d21e0a8ca7e20d8",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -45144,8 +45144,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_phantom_wolf.webp",
+        "webSha256": "2ffa0fdbfe0838e085ea05202c7264a816e4a42af06d7e741dc71748c9ea2bb1",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -45182,8 +45182,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_grey_goat.webp",
+        "webSha256": "33666e25c7f0360c265a5059f96702038256a5dd65ecd233897c9305c4b47f33",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
@@ -45220,8 +45220,8 @@
         }
       ],
       "thumbnail": {
-        "webPath": "/ro/client/monsters/scorpion.webp",
-        "webSha256": "65b3f303b1e6d69679e67e2cb9df264fa749468b135d6719e068aeb27e47707c",
+        "webPath": "/ro/client/monsters/ep18_grey_wolf_baby.webp",
+        "webSha256": "0bc827b6cc4c8e2310cb6fba91c2020dfa4682e06dcfa943c98d94786901c1e6",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",

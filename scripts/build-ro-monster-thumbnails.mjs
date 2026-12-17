@@ -5,7 +5,7 @@
 // Sprite path: RO = the client's own rule (roBrowser DB.getBodyPath through scripts/lib/odin-rbl-paperdoll.mjs) in the
 // authorized client tree; TW = the live TW tree (tw-dec2026, docs/project-control/odin-rbl-tw-npc.json mob names).
 // One file per look (same SPR+ACT bytes = same file; a look an existing portrait already shows reuses it).
-// A monster without a 2D sprite (3D .gr2 model, no file) gets no portrait and is listed in the record's `missing`;
+// A monster without a 2D sprite of its own (3D .gr2 model, or no row in either client table) gets no portrait and is listed in the record's `missing`;
 // no other monster's picture stands in.
 // node scripts/build-ro-monster-thumbnails.mjs --client <ro-client-full> [--out <webp dir>] [--write]
 // Without --write: builds in memory and exits 1 when monsters.json or the record differ from the committed ones.
@@ -15,7 +15,7 @@ import { join, posix } from 'node:path';
 import sharp from 'sharp';
 import { decodeAct, decodeSpr } from './lib/ro-client-image.mjs';
 import { composeLayers } from './lib/ro-act-compose.mjs';
-import { DB } from './lib/odin-rbl-paperdoll.mjs';
+import { DB, tables } from './lib/odin-rbl-paperdoll.mjs';
 import { readTwMobs, TW_DIR } from './lib/odin-rbl-tw.mjs';
 
 const repo = join(import.meta.dirname, '..');
@@ -48,6 +48,41 @@ const mapInfoMob = new Map();
 for (const file of readdirSync(join(repo, 'public/ro/data/map-info')).filter((n) => n.endsWith('.json')))
   for (const m of JSON.parse(readFileSync(join(repo, 'public/ro/data/map-info', file), 'utf8')).monsters) mapInfoMob.set(m.id, m);
 
+// The official client's own id -> body table: npcidentity.lub (JT_X = id) and jobname.lub ([jobtbl.JT_X] = "sprite"), Lua 5.1
+// bytecode. Replays the main chunk's LOADK / GETGLOBAL / GETTABLE / NEWTABLE / MOVE / SETTABLE (lopcodes.h) to read the pairs.
+function lubPairs(file) {
+  const b = readFileSync(file);
+  if (b.readUInt32BE(0) !== 0x1b4c7561 || b[4] !== 0x51 || b[8] !== 4) throw new Error(`not Lua 5.1 (32-bit size_t): ${file}`);
+  let p = 12;
+  const i32 = () => { const v = b.readInt32LE(p); p += 4; return v; };
+  const str = () => { const n = b.readUInt32LE(p); p += 4; const v = n ? b.subarray(p, p + n - 1) : null; p += n; return v; };
+  const fn = () => {
+    str(); i32(); i32(); p += 4;
+    const code = []; for (let n = i32(); n > 0; n--) code.push(i32() >>> 0);
+    const ks = [];
+    for (let n = i32(); n > 0; n--) {
+      const t = b[p++];
+      if (t === 0) ks.push(null); else if (t === 1) ks.push(!!b[p++]); else if (t === 3) { ks.push(b.readDoubleLE(p)); p += 8; } else if (t === 4) ks.push(str());
+    }
+    for (let n = i32(); n > 0; n--) fn();
+    for (let n = i32(); n > 0; n--) i32();
+    for (let n = i32(); n > 0; n--) { str(); i32(); i32(); }
+    for (let n = i32(); n > 0; n--) str();
+    return { code, ks };
+  };
+  const { code, ks } = fn(), R = new Map(), out = [];
+  const rk = (x) => (x >= 256 ? { k: ks[x - 256] } : R.get(x));
+  for (const ins of code) {
+    const op = ins & 0x3f, a = (ins >>> 6) & 0xff, c = (ins >>> 14) & 0x1ff, bb = (ins >>> 23) & 0x1ff, bx = ins >>> 14;
+    if (op === 0) R.set(a, R.get(bb)); else if (op === 1) R.set(a, { k: ks[bx] }); else if (op === 5) R.set(a, { g: ks[bx] });
+    else if (op === 6) R.set(a, { field: rk(c) }); else if (op === 10) R.set(a, {}); else if (op === 9) out.push([rk(bb), rk(c)]);
+  }
+  return out;
+}
+const lubDir = join(client, 'kr-feb2026/raw/data/luafiles514/lua files/datainfo');
+const jtOfId = new Map(lubPairs(join(lubDir, 'npcidentity.lub')).filter(([k, v]) => Buffer.isBuffer(k?.k) && typeof v?.k === 'number').map(([k, v]) => [v.k, k.k.toString('latin1')]));
+const bodyOfJt = new Map(lubPairs(join(lubDir, 'jobname.lub')).filter(([k, v]) => Buffer.isBuffer(k?.field?.k) && Buffer.isBuffer(v?.k)).map(([k, v]) => [k.field.k.toString('latin1'), new TextDecoder('euc-kr').decode(v.k)]));
+
 const dirCache = new Map();
 function findFile(root, logical) { // case-insensitive, like the GRF
   const dir = posix.dirname(logical), want = posix.basename(logical).toLowerCase();
@@ -62,7 +97,12 @@ function sourceOf(id) {
     const base = join(client, TW_DIR, 'data/sprite/\uBAAC\uC2A4\uD130', tw[id]);
     return existsSync(base + '.spr') && existsSync(base + '.act') ? { spr: base + '.spr', act: base + '.act', name: tw[id] } : { missing: 'tw-file-missing' };
   }
-  const logical = new TextDecoder('euc-kr').decode(Buffer.from(DB.getBodyPath(id, 0), 'latin1'));
+  // An id MonsterTable lacks makes Legacy fall back to another monster's body (MonsterTable[1001], scorpion); never use that.
+  // That id takes the official client's own table instead (npcidentity.lub + jobname.lub, what MonsterTable is derived from).
+  const official = bodyOfJt.get(jtOfId.get(id));
+  const logical = Object.hasOwn(tables.MonsterTable, id) ? new TextDecoder('euc-kr').decode(Buffer.from(DB.getBodyPath(id, 0), 'latin1'))
+    : official ? `data/sprite/몬스터/${official}` : null;
+  if (!logical) return { missing: 'not-in-client-tables' };
   if (/\.gr2$/i.test(logical)) return { missing: '3d-model-gr2', detail: logical };
   const root = join(client, 'kr-feb2026/raw');
   const spr = findFile(root, logical + '.spr'), act = findFile(root, logical + '.act');
