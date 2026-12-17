@@ -290,6 +290,9 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       }
       const accepted = session.ingest(frame, at);
       if (accepted && frame.k === 'base') baseArrived();
+      // A hole in the lane (the server writes no sight frame to a hidden page: state-sse-helpers holdsFrame; a dropped or refused frame) leaves the timeline
+      // waiting for a base, and Native does not know: ask for one. Only while frames still arrive, and not sooner than one request may take to answer.
+      else if (!accepted && request === null && performance.now() - lastSentAt >= REQUEST_SETTLE_MS && session.timeline.blocked()) requestSend(true);
       return accepted;
     },
     streamClosed() {
