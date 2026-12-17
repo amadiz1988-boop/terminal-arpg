@@ -46,20 +46,15 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.type = 'button'; return b; };
 export function createMailPanel({host, client = createAuctionClient()}) {
   let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '', generation = 0, identity = null;
-  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintTimer = null, hintDirty = false, hintSeq = 0;
-  const isOpen = () => !!document.querySelector('#mail.active') && !document.hidden && !document.querySelector('#game')?.classList.contains('hidden');
-  function detach() { clearTimeout(hintTimer); hintTimer = null; hintDirty = false; generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
+  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintSeq = 0;
+  function detach() { generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
+  // PK-W2 (W-C-12): a new-mail push is applied from its row; nothing is read. A bare hint (older Native, a row over the
+  // line cap) only lights the badge (auction-shell); the next opening reads the mailbox once.
   function hint(detail) {
     if (!mailHintSummary(detail)) return false;
     hintSeq += 1;
-    if (!isOpen() || lifetime.signal.aborted || !lifetimeOwner()) return false;
-    const owner = lifetimeOwner, started = generation;
-    clearTimeout(hintTimer);
-    if (loading) { hintTimer = null; hintDirty = true; return true; }
-    hintTimer = setTimeout(() => {
-      hintTimer = null;
-      if (isOpen() && !lifetime.signal.aborted && owner() && started === generation) void load({mailOnly: true});
-    }, 100);
+    if (lifetime.signal.aborted || !lifetimeOwner() || !client.acceptMailEvent(detail)) return false;
+    projectSnapshot(); render();
     return true;
   }
   const say = text => { status = text || ''; const s = host.querySelector('.mail-status'); if (s) s.textContent = status; };
@@ -81,13 +76,13 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     else if (result.state === 'CHECKING') say('結果確認中');
     else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');
   });
-  async function load({trailing = false, mailOnly = false} = {}) {
-    if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; hintDirty = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
+  async function load() {
+    if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING); render();
     let started = generation; const startedHintSeq = hintSeq, owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
     const current = () => !scope.signal.aborted && owner() && started === generation;
     try {
-      await client.refresh(undefined, {signal: scope.signal, ...(mailOnly ? {sections: ['mail', 'attachments', 'mailSummary']} : {})});
+      await client.refresh(undefined, {signal: scope.signal});
       if (!current() || !client.raw) return;
       const changed = projectSnapshot();
       if (changed) started = generation;
@@ -95,22 +90,17 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
-      if (!mailOnly) {
-        if (client.pending) void act(async current => {
-          const result = await client.reconcile({followExisting: true});
-          if (!result || !current()) return null;
-          say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
-          return result;
-        });
-      }
+      if (client.pending) void act(async current => {
+        const result = await client.reconcile({followExisting: true});
+        if (!result || !current()) return null;
+        say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
+        return result;
+      });
     }
     catch (error) { if (current()) say(mailMessage(error.message)); }
     finally {
-      const follow = current() && hintDirty && !trailing && isOpen();
-      if (current()) { loading = false; hintDirty = false; render(); }
+      if (current()) { loading = false; render(); }
       scope.abort();
-      // Coalesce the in-flight edge once; the supplemental read cannot chain.
-      if (follow) await load({trailing: true, mailOnly: true});
     }
   }
   async function act(fn, done) {

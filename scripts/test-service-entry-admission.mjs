@@ -453,9 +453,10 @@ test('AUCTION actual POST retains HUNT fence, dedupe and strict route intent',as
   assert.equal((await blocked.post(body)).statusCode,409);assert.equal(blocked.db.inserts,0);
   const invalid=dashboard();assert.equal((await invalid.post({...body,targetMap:'g8l_hub'})).statusCode,422);assert.equal(invalid.db.inserts,0);
 });
-test('AUCTION GET projection is authenticated, account-bound and no-store',async()=>{
+// PK-W2 (F151 retired): the old auction entry projection route is gone; a settled auction reopens from its receipt.
+test('AUCTION GET projection route is retired: no entry read for anyone',async()=>{
   const f=dashboard();
   async function get(actor){const request=Readable.from([]);Object.assign(request,{url:'/api/auction',method:'GET',headers:{host:'fixture.test'},account:actor});const response=new EventEmitter();await f.handleDashboardRequest(request,response);return response;}
-  assert.equal((await get(null)).statusCode,401);assert.equal(f.db.entryActors,undefined);
-  const reply=await get(account);assert.equal(reply.statusCode,200);assert.deepEqual(f.db.entryActors,[account]);assert.equal(reply.headers['cache-control'],'private, no-store');assert.equal(reply.body.available,false);
+  assert.equal((await get(null)).statusCode,401);
+  const reply=await get(account);assert.equal(reply.statusCode,404);assert.equal(f.db.entryActors,undefined);
 });
