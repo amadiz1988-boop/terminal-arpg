@@ -1,9 +1,13 @@
 // G8L-211 鏡頭玻璃層 G3「手指擦霧」（g211-gfx-glass PLAN.md §6；使用者 12/09 ①、12/17「把擋風玻璃上面的霧擦掉」）。
-// 規則（一句話）：手指起點落在玻璃上有霧／水／沙的地方＝那根手指只擦、不轉鏡頭；擦過的地方露出清楚的畫面，霧 4～6 秒從擦痕邊緣長回、水滴依雨量 2～5 秒補回、
-// 沙剩 20%；監聽全部 passive，搖桿、點地、點 UI、轉鏡頭（起點在乾淨處）、雙指縮放、一般視窗上下滑頁面收到的事件和沒有玻璃時一樣；玻璃關＝不擦、成本 0。
-// 期望值出處：PLAN §6（痕跡恢復時間、三項驗證：① passive／preventDefault＝0、② 搖桿軌跡與轉鏡頭開關相同、③ 點地／點 NPC 開關相同）、
-// 使用者 12/09 ①（起點在霧／水上＝只擦、乾淨處＝轉鏡頭）、工作單 12/17（全螢幕與一般視窗都能擦、一般視窗上下滑不被擋、沙剩 20%）。
-// 霧「全回」的門檻 0.045＝著色器 fogGone 的下緣（0.02＋0.05×髒污 G 平均 0.5）；水滴「補回」＝擦痕值低於 uDropBack。
+// 規則（一句話）：手指起點落在玻璃上有霧／水／沙的地方＝那根手指只擦、不轉鏡頭；擦過的地方露出清楚的畫面，霧畫完維持 8～12 秒再從擦痕邊緣長回（R2 ④，可以畫畫寫字）、
+// 水滴依雨量 2～5 秒補回、沙剩 20%；霧天整片起霧（R2 ①，主角周圍的淡霧區起手照轉鏡頭）；放開一筆 1.5 秒內的下一筆起點在擦乾淨處也接著擦（連筆寫字）；
+// 雨天手指兩側推出水珠、聚大往下流（R2 ③）；監聽全部 passive，搖桿、點地、點 UI、轉鏡頭（起點在乾淨處）、雙指縮放、一般視窗上下滑頁面收到的事件和沒有玻璃時一樣；
+// 玻璃關＝不擦、成本 0。
+// 期望值出處：PLAN §6（三項驗證：① passive／preventDefault＝0、② 搖桿軌跡與轉鏡頭開關相同、③ 點地／點 NPC 開關相同）、
+// 使用者 12/09 ①（起點在霧／水上＝只擦、乾淨處＝轉鏡頭）、工作單 12/17（全螢幕與一般視窗都能擦、一般視窗上下滑不被擋、沙剩 20%）、
+// R2 12/17 17:10（整片起霧、手指寬、推水聚滴、畫畫寫字 8～12 秒、連筆 1.5 秒、霧 R2 取代「4～6 秒」，雨維持 2～5 秒）。
+// 霧「開始糊」＝擦痕值低於 0.165（fogGone 上緣 0.14＋0.05×髒污 G 平均 0.5）、「全回」＝低於 0.045（下緣 0.02＋0.025）；
+// 水滴「補回」＝擦痕值減錯開量（0.25×髒污 G，平均 0.125）低於 uDropBack，量膠囊邊（0.9）。
 // node：純算式＋假 GL；瀏覽器：真 Chromium、真 odin-explore.mjs＋odin-glass.mjs＋Legacy PostProcess（SwiftShader WebGL2），接法照 app.js（wipe→claims、rub→rub）。
 // 每條規則下面都有變異，各自要讓某一條變紅。
 import assert from 'node:assert/strict';
@@ -18,7 +22,7 @@ const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = f => readFileSync(join(DASH, f), 'utf8');
 const T = h => Date.parse(`2026-12-10T${h}:00+08:00`);
 const RECT = { left: 0, top: 0, right: 393, bottom: 805, width: 393, height: 805 };
-const FOG_BACK = 0.045;
+const FOG_BACK = 0.045, FOG_BLUR = 0.165;
 
 // ---- node：在假 GL 上（mod＝odin-glass.mjs 模組，變異時換成改過的那份） ----
 function rig(mod, { weather = 'fog', ms = T('12:00'), map = 'prontera', on = () => true, wet = null } = {}) {
@@ -55,17 +59,23 @@ const backAfter = (mod, value, below) => { let v = value, t = 0; const step = mo
 
 export async function nodeChecks(mod) {
   const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
-  // N1 擦痕的形狀與霧長回的時間：中線 1、半徑處較低（邊緣先長回）、外面淡到 0；霧全回：邊緣 ≥4 秒、中線 ≤6 秒（PLAN §6「霧 4～6 秒，從邊緣先長回」）
+  // N1 擦痕的形狀與霧長回的時間：中線 1、半徑處較低（邊緣先長回）、外面淡到 0；R2 ④：邊緣 8～12 秒才開始糊、中線 14 秒內長滿
   const m = mod.wipeMask(64, 128), cu = 32.5 / 64, cv = 64.5 / 128, r = 4 / 128;
   m.stroke(cu, cv, cu, cv, r, 0.5);
-  const mid = m.at(cu, cv), rim = m.at(cu, cv + r), out = m.at(cu, cv + 1.4 * r);
+  const mid = m.at(cu, cv), rim = m.at(cu, cv + r), out = m.at(cu, cv + 1.8 * r);
   ok(mid === 1, `mask: the centre line is not fully wiped (${mid})`);
   ok(rim > 0.5 && rim < mid, `mask: the stroke's edge is not lower than its centre (${rim})`);
   ok(out === 0, `mask: outside the stroke is wiped (${out})`);
-  const tMid = backAfter(mod, mid, FOG_BACK), tRim = backAfter(mod, rim, FOG_BACK);
-  ok(tRim >= 4 && tRim < tMid && tMid <= 6, `fog back: edge ${tRim.toFixed(2)} s, centre ${tMid.toFixed(2)} s (want 4 ≤ edge < centre ≤ 6)`);
+  const tMid = backAfter(mod, mid, FOG_BACK), tRim = backAfter(mod, rim, FOG_BLUR);
+  ok(tRim >= 8 && tRim <= 12 && tRim < tMid && tMid <= 14, `fog back: edge blurs at ${tRim.toFixed(2)} s, centre back at ${tMid.toFixed(2)} s (want 8 ≤ edge ≤ 12, edge < centre ≤ 14)`);
+  // 手指寬（R2 ②）：看得見的寬（擦痕值 > 0.14）在直式手機 393 寬上約 40～48 CSS px
+  const wm = mod.wipeMask(393, 805); wm.stroke(0.5, 0.2, 0.5, 0.8, mod.GLASS.rub.r / 805, 393 / 805);
+  let wide = 0; for (let x = 0; x < 393; x++) if (wm.at((x + 0.5) / 393, 0.5) > 0.14) wide++;
+  ok(wide >= 40 && wide <= 48, `finger width: ${wide} px (want 40～48)`);
   // N2 claims 規則表（使用者 ①）：霧／沙只在邊緣那一圈、水滴滿畫面；擦過的地方＝乾淨（照轉鏡頭）；畫布外、晴天、玻璃關＝不搶
   const rows = [
+    ['fog whole pane (R2 ①)', { weather: 'fog' }, [196, 120], true], ['fog light zone around the hero (R2: turns)', { weather: 'fog' }, [196, 275], false],
+    ['cloudy has no whole-pane fog', { weather: 'cloudy', wet: 0 }, [196, 120], false],
     ['fog edge', { weather: 'fog' }, [4, 400], true], ['fog inner edge band', { weather: 'fog' }, [90, 150], true], ['fog centre', { weather: 'fog' }, [196, 402], false], ['fog band beside the hero (PLAN §5: no fog around the hero)', { weather: 'fog' }, [90, 400], false],
     ['rain centre', { weather: 'rain', ms: T('23:00') }, [196, 402], true], ['after rain, cloudy (wet)', { weather: 'cloudy', wet: 1, ms: T('23:00') }, [196, 300], true],
     ['clear noon', { weather: 'clear', wet: 0 }, [4, 400], false], ['sand edge', { weather: 'sand', map: 'morocc' }, [4, 400], true], ['sand centre', { weather: 'sand', map: 'morocc' }, [196, 402], false],
@@ -80,17 +90,20 @@ export async function nodeChecks(mod) {
   drag(s, 2, [[4, 300], [4, 500]]);
   ok(s.log.storage === 1 && s.tex.size === s.base + 1, `drag: no wipe texture (${s.log.storage}, ${s.tex.size - s.base})`);
   ok(s.u.uWipeOn?.[0] === 1, 'drag: the composite does not read the wipe');
-  ok(s.g.claims(4, 400) === false, 'wiped: the finger still wipes there (should turn the camera)');
+  ok(s.g.claims(4, 400) === true, 'wiped just now: the next stroke there does not go on writing (R2 ④ 1.5 s)');
+  ok(s.g.claims(196, 402) === false, 'writing: the hero\'s light zone is claimed (only wiped places go on writing)');
   ok(s.g.claims(4, 700) === true, 'not wiped: the finger does not wipe');
-  s.run(2000);
-  ok(s.g.claims(4, 400) === false, 'wiped 2 s ago: fog is back already');
-  s.run(4500);
-  ok(s.g.claims(4, 400) === true, 'wiped 6.5 s ago: the fog did not come back');
+  s.run(1600);
+  ok(s.g.claims(4, 400) === false, 'wiped 1.6 s ago: the finger still wipes there (should turn the camera)');
+  s.run(6400);
+  ok(s.g.claims(4, 400) === false, 'wiped 8 s ago: fog is back already (R2 ④ holds 8～12 s)');
+  s.run(7000);
+  ok(s.g.claims(4, 400) === true, 'wiped 15 s ago: the fog did not come back');
   ok(s.tex.size === s.base && s.g.diagnostics().wipe === null && s.u.uWipeOn?.[0] === 0, 'faded: the wipe texture is kept');
   ok(s.log.sub >= 2, `the mask is uploaded while it fades (${s.log.sub})`);
-  // N4 水滴補回：雨越大越快（PLAN §6「依雨量 2～5 秒」）；中線（擦痕值 1）低於 uDropBack 的時間
+  // N4 水滴補回：雨越大越快（PLAN §6「依雨量 2～5 秒」）；膠囊邊（0.9）減平均錯開量（0.125）低於 uDropBack 的時間
   for (const [name, o, lo, hi] of [['storm', { weather: 'storm', ms: T('23:00') }, 1.8, 2.3], ['still drops after rain', { weather: 'cloudy', wet: 1, ms: T('23:00') }, 4.7, 5.2]]) {
-    const r2 = rig(mod, o), back = r2.u.uDropBack?.[0], tb = back === undefined ? NaN : backAfter(mod, 1, back);
+    const r2 = rig(mod, o), back = r2.u.uDropBack?.[0], tb = back === undefined ? NaN : backAfter(mod, 0.775, back);
     ok(tb >= lo && tb <= hi, `drops back ${name}: ${tb.toFixed?.(2)} s (want ${lo}～${hi})`);
   }
   // N5 回收：換圖、玻璃關（變晴）時擦痕貼圖立刻還回去；擦著的手指也放掉（下一次移動才重新開始）
@@ -103,10 +116,30 @@ export async function nodeChecks(mod) {
   // N6 沙：沙天邊緣有沙（不算霧）、合成拿到 uSand
   const sd = rig(mod, { weather: 'sand', map: 'morocc' });
   ok(sd.g.params().sand > 0.3 && sd.g.params().fog === 0 && sd.u.uSand?.[0] > 0.3, `sand: ${sd.g.params().sand} fog ${sd.g.params().fog}`);
+  // N7 整片起霧（R2 ①）：霧天有、合成拿到 uMist；陰天、沙天沒有
+  const fg = rig(mod), cl = rig(mod, { weather: 'cloudy', wet: 0 });
+  ok(fg.g.params().mist > 0.5 && fg.u.uMist?.[0] > 0.5 && cl.g.params().mist === 0 && sd.g.params().mist === 0, `mist: fog ${fg.g.params().mist} sent ${fg.u.uMist?.[0]} cloudy ${cl.g.params().mist} sand ${sd.g.params().mist}`);
+  // N8 一幀收到好幾個點：每一段都蓋（不是只連到最後一點）：L 形一幀畫完，轉角前的橫段也擦到
+  const l = rig(mod);
+  l.g.rub(8, 30, 200); l.g.rub(8, 60, 200); l.g.rub(8, 120, 200); l.g.rub(8, 120, 330); l.frame(); l.g.rub(8, null); l.run(1600);
+  ok(l.g.claims(70, 200) === false && l.g.claims(120, 300) === false, `one frame, many points: the first leg is not wiped (${l.g.claims(70, 200)}, ${l.g.claims(120, 300)})`);
+  // N9 推水（R2 ③）：雨天擦一道，兩側有水珠、合成前送進水滴場；長大的往下流、會把下面的吃掉、幾秒內流走；霧天不推；換圖清掉
+  const w = rig(mod, { weather: 'rain', ms: T('23:00') });
+  drag(w, 9, [[40, 400], [120, 402], [200, 404], [280, 406], [360, 408]]);
+  const nb = w.g.diagnostics().beads; ok(nb >= 4 && nb <= mod.GLASS.rub.push && w.u.uPushN?.[0] === nb, `rain push: ${nb} beads, sent ${w.u.uPushN?.[0]}`);
+  const sim = mod.pushedDrops(), R = 18 / 805, asp = 393 / 805;
+  for (let i = 0; i < 30; i++) sim.push(0.1 + i * 0.025, 0.7, 0.1 + (i + 1) * 0.025, 0.7, R, asp);
+  sim.end(); const big = sim.list.filter(b => b.r >= 0.75 * R).length, y0 = Math.min(...sim.list.map(b => b.y));
+  for (let k = 0; k < 60; k++) sim.step(1 / 60, asp);
+  ok(big >= 4 && sim.list.some(b => b.top !== null && b.y < y0), `push: ${big} big drops, none flows down`);
+  for (let k = 0; k < 600; k++) sim.step(1 / 60, asp);
+  ok(sim.list.length === 0, `push: ${sim.list.length} drops left after 11 s`);
+  const fb = rig(mod); drag(fb, 10, [[4, 300], [4, 500]]); ok(fb.g.diagnostics().beads === 0, 'fog: water pushed on a dry glass');
+  w.setMap('prt_fild08'); w.frame(); ok(w.g.diagnostics().beads === 0, 'map change: pushed drops kept');
   return bad;
 }
 
-void test('G3 擦痕（node）：擦痕形狀、霧 4～6 秒從邊緣長回、水滴依雨量 2～5 秒補回；claims 規則表；點一下不擦；擦痕貼圖用完就還；沙不算霧', async () => {
+void test('G3 擦痕（node）：手指寬、霧維持 8～12 秒後從邊緣長回、水滴依雨量 2～5 秒補回；claims 規則表（整片起霧、淡霧區、連筆）；點一下不擦；一幀多點；推水；擦痕貼圖用完就還；沙不算霧', async () => {
   assert.deepEqual(await nodeChecks(await import('../ops/ro-stack/dashboard/odin-glass.mjs')), []);
 });
 
@@ -181,7 +214,7 @@ async function stroke(page, touch, pts) {
   for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12)); for (let k = 1; k <= n; k++) { await touch('touchMove', [[a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]]); await page.clock.runFor(16); } }
   await touch('touchEnd', []); await page.clock.runFor(300);
 }
-const FOG_EDGE = [CX + 6, 330], CLEAN = [CX + PW / 2 + 40, CY + PH / 2 - 60], STICK = [70, 700], TAP = [200, 250]; // 點地：畫面中間偏上（霧只在邊緣那一圈）
+const FOG_EDGE = [CX + 6, 330], CLEAN = [CX + PW / 2 + 40, CY + PH / 2 - 60], STICK = [70, 700], TAP = [200, 250]; // CLEAN：主角旁的淡霧區（R2：起手轉鏡頭）；TAP：整片霧上（純點一下照原本）
 // 同一套手勢，玻璃開／關各跑一次：送出的移動指令、轉鏡頭、縮放、點 UI、一般視窗捲動、擦痕
 async function gestures(page, touch, on) {
   await page.evaluate(v => { window.scrollTo(0, 0); window.glassOn = v; window.glass.force({ weather: 'fog', ms: Date.parse('2026-12-10T12:00:00+08:00') }); window.frame(); window.frame(); window.x.update({ allowed: true, dir: null, near: [] }); }, on);
@@ -198,6 +231,11 @@ async function gestures(page, touch, on) {
   await touch('touchEnd', []); await page.clock.runFor(300); r.pinch = await take();
   await touch('touchStart', [TAP]); await page.clock.runFor(80); await touch('touchEnd', []); await page.clock.runFor(700); r.tap = await take(); // ③ 點地
   await page.tap('#npc'); await page.clock.runFor(700); r.npc = await take(); // ③ 點 NPC／UI
+  // R2 ④ 連筆：A 擦一道（跑幾幀蓋上擦痕），放開後馬上從 A 上起手＝接著擦、不轉；再過 1.6 秒從同一點起手＝擦乾淨處，轉鏡頭
+  const frames = n => page.evaluate(k => { for (let i = 0; i < k; i++) window.frame(); }, n);
+  await stroke(page, touch, [[CX + 40, CY + 120], [CX + 200, CY + 120]]); await frames(3); await take();
+  await stroke(page, touch, [[CX + 120, CY + 120], [CX + 120, CY + 180]]); r.chain = await take(); await frames(100);
+  await stroke(page, touch, [[CX + 120, CY + 120], [CX + 200, CY + 180]]); r.after = await take();
   return r;
 }
 // 一般視窗（不是全螢幕、搖桿沒出）：起點在霧上往上滑
@@ -212,12 +250,12 @@ async function windowSwipe(page, touch, on) {
   await page.waitForTimeout(300);
   return r;
 }
-async function measure(served = {}) {
+export async function measure(served = {}) {
   return withPage(served, async (page, touch) => {
     const on = await gestures(page, touch, true), off = await gestures(page, touch, false);
     Object.assign(on, await windowSwipe(page, touch, true)); Object.assign(off, await windowSwipe(page, touch, false));
     const listeners = await page.evaluate(() => window.listeners.filter(l => l.rubs)), glassCalls = await page.evaluate(() => window.glassCalls);
-    // 真 WebGL 像素：雨夜擦一道橫的（畫布上 1/3 高），霧天擦左邊一道直的，沙天同樣；擦前、擦完當下、2 秒、6.5 秒，和玻璃關比
+    // 真 WebGL 像素：雨夜擦一道橫的（畫布上 1/3 高），霧天擦左邊一道直的，沙天同樣；擦前、擦完當下、2 秒、8 秒、14.5 秒，和玻璃關比
     const px = {};
     for (const [w, ms, pts] of [['rain', '23:00', [[CX + 30, CY + 200], [CX + PW - 30, CY + 200]]], ['fog', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]], ['sand', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]]]) {
       const at = Date.parse(`2026-12-10T${ms}:00+08:00`);
@@ -229,11 +267,11 @@ async function measure(served = {}) {
       await page.evaluate(p => { window.glass.rub('px', ...p[0]); }, pts);
       for (let k = 1; k <= 20; k++) { const [a, b] = pts; await page.evaluate(([x, y]) => { window.glass.rub('px', x, y); window.frame(); }, [a[0] + (b[0] - a[0]) * k / 20, a[1] + (b[1] - a[1]) * k / 20]); }
       await page.evaluate(() => window.glass.rub('px', null));
-      const now = await shot();
-      await page.evaluate(() => { for (let i = 0; i < 2000 / 16; i++) window.frame(); });
-      const s2 = await shot();
-      await page.evaluate(() => { for (let i = 0; i < 4500 / 16; i++) window.frame(); });
-      px[w] = { off: off2, before, now, s2, s6: await shot(), pts };
+      const now = await shot(), run = ms2 => page.evaluate(n => { for (let i = 0; i < n; i++) window.frame(); }, Math.round(ms2 / 16));
+      await run(2000); const s2 = await shot();
+      await run(6000); const s8 = await shot();
+      await run(6500);
+      px[w] = { off: off2, before, now, s2, s8, s14: await shot(), pts };
     }
     return { on, off, listeners, glassCalls, px };
   });
@@ -241,6 +279,8 @@ async function measure(served = {}) {
 
 // 區域平均差（0～255）：畫布緩衝座標（readPixels 從下往上），fn(x, y) 用 CSS 座標判斷
 const region = (a, b, fn) => { let s = 0, n = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const cx = CX + (x + 0.5) * PW / CW, cy = CY + PH - (y + 0.5) * PH / CH; if (!fn(cx, cy)) continue; const i = (y * CW + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } return s / n / 3; };
+// 擦痕裡看到的場景＝COMP_FS 的 4 個雙線性取樣（-1.5、+0.5 像素）＝以 (x-2..x+1, y-2..y+1) 的 4×4 平均（去原廠遮擋物網點）；邊緣照 CLAMP_TO_EDGE
+const box4 = a => { const o = a.slice(), c = (v, n) => Math.min(n - 1, Math.max(0, v)); for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) for (let k = 0; k < 3; k++) { let t = 0; for (let j = -2; j <= 1; j++) for (let i = -2; i <= 1; i++) t += a[(c(y + j, CH) * CW + c(x + i, CW)) * 4 + k]; o[(y * CW + x) * 4 + k] = t / 16; } return o; };
 const near = (pts, d) => (x, y) => { const [[ax, ay], [bx, by]] = pts, dx = bx - ax, dy = by - ay, s = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - s * dx, y - ay - s * dy) < d; };
 export function check(r) {
   const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
@@ -255,7 +295,8 @@ export function check(r) {
   ok(on.pinch.zooms > 0 && on.pinch.zooms === off.pinch.zooms, `pinch: zooms on ${on.pinch.zooms} off ${off.pinch.zooms}`);
   ok(on.pinch.rubs <= 2, `pinch: the first finger kept wiping (${on.pinch.rubs} rub calls; a pinch is not a wipe)`);
   // ③ 點地、點 NPC／UI：開／關相同
-  ok(on.tap.sent.length === 1 && JSON.stringify(on.tap) === JSON.stringify(off.tap), `tap: on ${JSON.stringify(on.tap)} off ${JSON.stringify(off.tap)}`);
+  const tapOf = x => JSON.stringify({ sent: x.sent, looks: x.looks, zooms: x.zooms, clicks: x.clicks }); // 點在霧上：玻璃收到按下／放開（不擦），移動指令與鏡頭照原本
+  ok(on.tap.sent.length === 1 && tapOf(on.tap) === tapOf(off.tap), `tap: on ${JSON.stringify(on.tap)} off ${JSON.stringify(off.tap)}`);
   ok(on.npc.clicks === 1 && JSON.stringify(on.npc) === JSON.stringify(off.npc), `npc: on ${JSON.stringify(on.npc)} off ${JSON.stringify(off.npc)}`);
   // 使用者 ①：起點在霧上＝擦、不轉鏡頭；玻璃關＝照原廠轉
   ok(on.fog.rubs > 3 && !on.fog.looks.some(p => p !== null), `fog start, glass on: rubs ${on.fog.rubs} looks ${JSON.stringify(on.fog.looks)}`);
@@ -264,26 +305,29 @@ export function check(r) {
   // 捲動量含慣性（看事件之間的真實時間），開／關不會逐 px 相同：兩邊都要真的捲、差不超過三成（被擋住＝0）
   ok(on.scroll > 100 && off.scroll > 100 && Math.abs(on.scroll - off.scroll) < 0.3 * Math.max(on.scroll, off.scroll), `window scroll: on ${on.scroll} off ${off.scroll}`);
   ok(on.window.rubs > 3 && off.window.rubs === 0, `window wipe: on ${on.window.rubs} off ${off.window.rubs}`);
-  ok(on.stick.rubs === 0 && on.tap.rubs === 0 && on.clean.rubs === 0 && on.npc.rubs === 0, `rubs where it should not: stick ${on.stick.rubs} tap ${on.tap.rubs} clean ${on.clean.rubs}`);
-  // 像素：擦完當下擦痕裡＝玻璃關的畫面（清楚）、擦痕外照舊；2 秒還沒全回；6.5 秒回來（雨：水滴補回、霧：長回）；沙剩約 20%
+  ok(on.stick.rubs === 0 && on.tap.rubs <= 2 && on.clean.rubs === 0 && on.npc.rubs === 0, `rubs where it should not: stick ${on.stick.rubs} tap ${on.tap.rubs} (press＋let go only) clean ${on.clean.rubs}`);
+  // R2 ④ 連筆：1.5 秒內從剛擦乾淨處起手＝接著擦、不轉；1.6 秒後＝轉鏡頭
+  ok(on.chain.rubs > 3 && !on.chain.looks.some(p => p !== null), `chain: rubs ${on.chain.rubs} looks ${JSON.stringify(on.chain.looks)}`);
+  ok(on.after.rubs === 0 && on.after.looks.some(p => p !== null), `after 1.6 s on the wiped place: rubs ${on.after.rubs}, turned ${on.after.looks.length}`);
+  // 像素：擦完當下擦痕裡＝玻璃關的畫面（清楚；比的是做過 4×4 平均的玻璃關畫面，box4）、擦痕外照舊；霧 2 秒、8 秒還清楚（R2 ④ 維持 8～12 秒）；雨 8 秒水滴補回；14.5 秒全回；沙剩約 20%
   for (const w of ['rain', 'fog', 'sand']) {
-    const p = r.px[w], band = near(p.pts, 12), was = region(p.before, p.off, band), now = region(p.now, p.off, band), s2 = region(p.s2, p.off, band), s6 = region(p.s6, p.off, band);
+    const p = r.px[w], band = near(p.pts, 12), soft = box4(p.off), was = region(p.before, p.off, band), now = region(p.now, soft, band), s2 = region(p.s2, soft, band), s8 = region(p.s8, soft, band), s14 = region(p.s14, p.off, band);
     const outside = (x, y) => !near(p.pts, 60)(x, y) && (w === 'rain' ? Math.abs(y - p.pts[0][1]) < 120 : x < CX + 20 && y > CY + 470);
     const keep = region(p.now, p.off, outside), keepWas = region(p.before, p.off, outside);
     ok(was > 3, `${w}: nothing on the glass to wipe (${was.toFixed(2)})`);
     if (w === 'sand') ok(now > was * 0.1 && now < was * 0.35, `sand: about 20% left after the wipe (${(now / was).toFixed(2)})`);
     else ok(now < was * 0.12, `${w}: the wiped band is not clear (${now.toFixed(2)} of ${was.toFixed(2)})`);
     ok(keep > keepWas * 0.6, `${w}: outside the stroke was wiped too (${keep.toFixed(2)} of ${keepWas.toFixed(2)})`);
-    if (w === 'fog') ok(s2 < was * 0.7, `fog: back within 2 s (${s2.toFixed(2)} of ${was.toFixed(2)})`);
-    if (w === 'rain') ok(s2 > now, `rain: no drops back by 2 s (${s2.toFixed(2)})`);
-    ok(s6 > was * 0.75, `${w}: not back after 6.5 s (${s6.toFixed(2)} of ${was.toFixed(2)})`);
+    if (w === 'fog') ok(s2 < was * 0.2 && s8 < was * 0.35, `fog: back too soon (2 s ${s2.toFixed(2)}, 8 s ${s8.toFixed(2)} of ${was.toFixed(2)})`);
+    if (w === 'rain') ok(s8 > was * 0.6, `rain: drops not back by 8 s (${s8.toFixed(2)} of ${was.toFixed(2)})`);
+    ok(s14 > was * 0.75, `${w}: not back after 14.5 s (${s14.toFixed(2)} of ${was.toFixed(2)})`);
   }
   return bad;
 }
 
-void test('G3 擦痕（瀏覽器）：PLAN §6 三項驗證＋全螢幕／一般視窗都能擦、一般視窗照捲；擦痕裡清楚、霧 6 秒內長回、水滴補回、沙剩 20%', { timeout: 300000 }, async t => {
+void test('G3 擦痕（瀏覽器）：PLAN §6 三項驗證＋全螢幕／一般視窗都能擦、一般視窗照捲；淡霧區轉鏡頭、純點一下照原本、連筆；擦痕裡清楚、霧維持 8 秒、14.5 秒長回、水滴補回、沙剩 20%', { timeout: 400000 }, async t => {
   const r = await measure();
-  for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, p.off, band).toFixed(2)} 2s ${region(p.s2, p.off, band).toFixed(2)} 6.5s ${region(p.s6, p.off, band).toFixed(2)}`); }
+  for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12), soft = box4(p.off); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, soft, band).toFixed(2)} 2s ${region(p.s2, soft, band).toFixed(2)} 8s ${region(p.s8, soft, band).toFixed(2)} 14.5s ${region(p.s14, p.off, band).toFixed(2)}`); }
   t.diagnostic(`scroll ${r.on.scroll}/${r.off.scroll} rubs fog ${r.on.fog.rubs} window ${r.on.window.rubs} listeners ${r.listeners.length}`);
   assert.deepEqual(check(r), []);
 });
@@ -291,14 +335,26 @@ void test('G3 擦痕（瀏覽器）：PLAN §6 三項驗證＋全螢幕／一般
 // 變異：node 的換 odin-glass.mjs（暫存目錄，同目錄的相依檔照抄）；瀏覽器的換頁面拿到的原始碼。原文必須剛好出現一次。
 const NODE_MUTANTS = {
   wipeOff: ['odin-glass.mjs', '  wipe: true,', '  wipe: false,'],
-  claimsIgnoresWiped: ['odin-glass.mjs', ' && !wiped(x, y));', ');'],
-  claimsIgnoresFog: ['odin-glass.mjs', ' || misted(x, y) > 0.1)', ')'],
-  fogEverywhere: ['odin-glass.mjs', 'return ((p?.fog ?? 0) + (p?.sand ?? 0)) * (p?.k ?? 0) * smooth(0.23, 0, ed) * edge;', 'return ((p?.fog ?? 0) + (p?.sand ?? 0)) * (p?.k ?? 0);'],
-  fogNotSpareHero: ['odin-glass.mjs', ' * smooth(0.23, 0, ed) * edge;', ' * smooth(0.23, 0, ed);'],
+  claimsIgnoresWiped: ['odin-glass.mjs', 'return wiped(x, y) ? Boolean(writing) :', 'return false ? Boolean(writing) :'],
+  chainIgnored: ['odin-glass.mjs', 'return wiped(x, y) ? Boolean(writing) :', 'return wiped(x, y) ? false :'],
+  chainForever: ['odin-glass.mjs', 'now() - lastRub < GLASS.rub.chain', 'true'],
+  claimsIgnoresFog: ['odin-glass.mjs', ' || misted(x, y) > 0.1;', ';'],
+  fogEverywhere: ['odin-glass.mjs', ' * smooth(0.23, 0, ed) + (p?.mist', ' + (p?.mist'],
+  fogNotSpareHero: ['odin-glass.mjs', ' * (p?.k ?? 0) * edge;', ' * (p?.k ?? 0);'],
+  mistNotSpareHero: ['odin-glass.mjs', '(p?.mist ?? 0) * smooth(0.5, 0.8, edge)', '(p?.mist ?? 0)'],
+  mistOff: ['odin-glass.mjs', 'mist: GLASS.mist * smooth(0.5, 1, W.fog)', 'mist: 0'],
+  mistNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uMist, p.mist);', ''],
+  lastPointOnly: ['odin-glass.mjs', 'for (const to of r.to.splice(0))', 'for (const to of r.to.splice(0).slice(-1))'],
+  noPush: ['odin-glass.mjs', ' if (water) (beads ??= pushedDrops()).push(...seg, R, asp);', ''],
+  pushNotSent: ['odin-glass.mjs', 'g.uniform1i(u.uPushN, nb);', 'g.uniform1i(u.uPushN, 0);'],
+  pushNeverFlows: ['odin-glass.mjs', 'if (b.r >= 0.75 * R) { b.go = true; cur[k] = null; }', ''],
+  pushNeverLeaves: ['odin-glass.mjs', 'if (!b.go && b.age > 4) b.a -= dt;', ''],
+  pushOnDryGlass: ['odin-glass.mjs', 'water = Math.max(params.rain, params.wet) > 0.2;', 'water = true;'],
+  wideFinger: ['odin-glass.mjs', 'r: 18,', 'r: 30,'],
   sandNotMisted: ['odin-glass.mjs', '((p?.fog ?? 0) + (p?.sand ?? 0))', '(p?.fog ?? 0)'],
-  flatStroke: ['odin-glass.mjs', 'const k = d < 1 ? 1 - 0.28 * d * d : 0.72 * clamp01((1.3 - d) / 0.3)', 'const k = d < 1 ? 1 : 0'],
-  fogSlow: ['odin-glass.mjs', 'fogS: 6,', 'fogS: 9,'],
-  fogFast: ['odin-glass.mjs', 'fogS: 6,', 'fogS: 3,'],
+  flatStroke: ['odin-glass.mjs', 'const k = d < 1 ? 1 - 0.1 * d * d : 0.9 * clamp01((1.3 - d) / 0.3)', 'const k = d < 1 ? 1 : 0'],
+  fogSlow: ['odin-glass.mjs', 'fogS: 14,', 'fogS: 18,'],
+  fogFast: ['odin-glass.mjs', 'fogS: 14,', 'fogS: 8,'],
   dropsNotByRain: ['odin-glass.mjs', 'mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain))', 'GLASS.rub.rainS[0]'],
   tapWipes: ['odin-glass.mjs', 'Math.hypot(x - r.x, y - r.y) > GLASS.rub.slop', 'true'],
   noFade: ['odin-glass.mjs', '    if (mask && t - fadeAt >= GLASS.rub.fadeMs) {', '    if (false) {'],
@@ -313,14 +369,16 @@ const NODE_MUTANTS = {
 const BROWSER_MUTANTS = {
   rubNotPassive: ['odin-explore.mjs', 'const passive = { passive: true };', 'const passive = { passive: false };'],
   rubPrevents: ['odin-explore.mjs', "  win?.addEventListener('touchmove', event => { for (const t of event.changedTouches)", "  win?.addEventListener('touchmove', event => { event.preventDefault(); for (const t of event.changedTouches)"],
-  rubberTurns: ['odin-explore.mjs', 'if (pinched || rubber) return;', 'if (pinched) return;'],
+  rubberTurns: ['odin-explore.mjs', 'if (!rubber) look(event.clientX, event.clientY);', 'look(event.clientX, event.clientY);'],
   claimedNoPinch: ['odin-explore.mjs', '    rubber = wipe(event.clientX, event.clientY); // the glass', '    if (wipe(event.clientX, event.clientY)) return; rubber = false; // the glass'],
   rubInStick: ['odin-explore.mjs', "&& !(shown && !room && stickArea(x, y, view.innerWidth, view.innerHeight)) && wipe(x, y)", '&& wipe(x, y)'],
   pinchKeepsRub: ['odin-explore.mjs', 'if (event.touches.length > 1) { for (const id of rubbing) rubEnd(id); return; }', ''],
   noTouchRub: ['odin-explore.mjs', "for (const t of event.changedTouches) rubStart(`t${t.identifier}`, t.clientX, t.clientY, event.target);", ''],
   rubFromUi: ['odin-explore.mjs', "if (target?.closest?.('.console')?.parentElement === win && ", 'if ('],
   fogNotWiped: ['odin-glass-glsl.mjs', "'    float fogM = (uFog * (1.0 - fogGone) + uSand * (1.0 - 0.8 * fogGone))", "'    float fogM = (uFog + uSand * (1.0 - 0.8 * fogGone))"],
-  dropsNotWiped: ['odin-glass-glsl.mjs', "'    d *= 1.0 - dropGone; trail *= 1.0 - dropGone; n *= 1.0 - dropGone; }',", "'    }',"],
+  dropsNotWiped: ['odin-glass-glsl.mjs', 'float keep = 1.0 - dropGone;', 'float keep = 1.0;'],
+  mistNotWiped: ['odin-glass-glsl.mjs', '* (0.85 + 0.3 * dirt.g) * (1.0 - fogGone);', '* (0.85 + 0.3 * dirt.g);'],
+  rubberTapLost: ['odin-explore.mjs', 'if (tap && !turning) look(lookX, lookY);', 'if (tap && !turning && !rubber) look(lookX, lookY);'],
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）

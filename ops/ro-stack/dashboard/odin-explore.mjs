@@ -272,7 +272,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   function lookEnd(tap) {
     if (looker === null) return;
     for (const id of [looker, pincher]) if (id !== null && win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
-    if (tap && !turning && !rubber) look(lookX, lookY);
+    if (tap && !turning) look(lookX, lookY);
     look(null);
     looker = pincher = null; turning = pinched = rubber = false;
   }
@@ -445,10 +445,10 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       zooming = true; zoom(now - gap); gap = now;
       return;
     }
-    if (pinched || rubber) return;
+    if (pinched) return;
     if (!turning && Math.abs(event.clientX - lookX) <= LOOK_SLOP && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;
-    turning = true;
-    look(event.clientX, event.clientY);
+    turning = true; // the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
+    if (!rubber) look(event.clientX, event.clientY);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => {
     pressEnd(event, type);
