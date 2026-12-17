@@ -3,10 +3,10 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 146,
-  "normalMonsterCount": 146,
+  "totalMonsters": 285,
+  "normalMonsterCount": 285,
   "levelRange": {
-    "min": 13,
+    "min": 19,
     "max": 19
   },
   "fullLevelRange": {
@@ -22,10 +22,22 @@
       "count": 111
     },
     {
-      "id": 1012,
-      "name": "羅達蛙",
-      "level": 13,
-      "count": 27
+      "id": 20695,
+      "name": "馬蜂",
+      "level": 19,
+      "count": 38
+    },
+    {
+      "id": 3782,
+      "name": "紅貓",
+      "level": 19,
+      "count": 37
+    },
+    {
+      "id": 20755,
+      "name": "TW蠍子",
+      "level": 19,
+      "count": 37
     }
   ],
   "resourceMonsters": [
@@ -259,6 +271,32 @@
           "description": "MHP+400\nMSP+50\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3783,
+      "aegisName": "TW_RED_CAT_3783",
+      "name": "紅貓",
+      "count": 27,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 13,
+      "hp": 140,
+      "baseExp": 162,
+      "jobExp": 100,
+      "attackMin": 4,
+      "attackMax": 4,
+      "defense": 12,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1088,
@@ -628,6 +666,84 @@
           "description": "DEF+2。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 3782,
+      "aegisName": "TW_RED_CAT_3782",
+      "name": "紅貓",
+      "count": 37,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 19,
+      "hp": 265,
+      "baseExp": 178,
+      "jobExp": 130,
+      "attackMin": 9,
+      "attackMax": 11,
+      "defense": 28,
+      "magicDefense": 0,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20695,
+      "aegisName": "TW_HORNET_20695",
+      "name": "馬蜂",
+      "count": 38,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 19,
+      "hp": 265,
+      "baseExp": 178,
+      "jobExp": 130,
+      "attackMin": 9,
+      "attackMax": 11,
+      "defense": 28,
+      "magicDefense": 0,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20755,
+      "aegisName": "TW_SCORPION_20755",
+      "name": "TW蠍子",
+      "count": 37,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 19,
+      "hp": 265,
+      "baseExp": 178,
+      "jobExp": 130,
+      "attackMin": 9,
+      "attackMax": 11,
+      "defense": 28,
+      "magicDefense": 0,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     }
   ]
 }

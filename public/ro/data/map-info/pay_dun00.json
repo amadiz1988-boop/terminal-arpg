@@ -9,8 +9,8 @@
     "floorLabel": "1樓",
     "order": 1
   },
-  "totalMonsters": 125,
-  "normalMonsterCount": 125,
+  "totalMonsters": 156,
+  "normalMonsterCount": 156,
   "levelRange": {
     "min": 17,
     "max": 30
@@ -32,6 +32,12 @@
       "name": "骷髏",
       "level": 27,
       "count": 35
+    },
+    {
+      "id": 20886,
+      "name": "幽靈死神",
+      "level": 27,
+      "count": 19
     },
     {
       "id": 1005,
@@ -531,6 +537,58 @@
       ]
     },
     {
+      "id": 20885,
+      "aegisName": "TW_SCYTHE_DARK_20885",
+      "name": "鐮刀手達克",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 17,
+      "hp": 204,
+      "baseExp": 189,
+      "jobExp": 112,
+      "attackMin": 8,
+      "attackMax": 12,
+      "defense": 20,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20887,
+      "aegisName": "TW_GHOST_REAPER_20887",
+      "name": "幽靈死神",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 17,
+      "hp": 204,
+      "baseExp": 189,
+      "jobExp": 112,
+      "attackMin": 8,
+      "attackMax": 12,
+      "defense": 20,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1005,
       "aegisName": "FARMILIAR",
       "name": "吸血蝙蝠",
@@ -775,6 +833,32 @@
           "description": "攻擊敵人時,有2%的機率使敵人陷入暈眩狀態。\nATK+10。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20886,
+      "aegisName": "TW_GHOST_REAPER_20886",
+      "name": "幽靈死神",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 27,
+      "hp": 445,
+      "baseExp": 235,
+      "jobExp": 156,
+      "attackMin": 25,
+      "attackMax": 24,
+      "defense": 21,
+      "magicDefense": 2,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1031,

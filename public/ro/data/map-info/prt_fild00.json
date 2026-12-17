@@ -3,8 +3,8 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 268,
-  "normalMonsterCount": 268,
+  "totalMonsters": 528,
+  "normalMonsterCount": 528,
   "levelRange": {
     "min": 13,
     "max": 19
@@ -22,8 +22,20 @@
       "count": 169
     },
     {
+      "id": 20736,
+      "name": "飛天豬",
+      "level": 13,
+      "count": 169
+    },
+    {
       "id": 1094,
       "name": "蝸牛",
+      "level": 19,
+      "count": 65
+    },
+    {
+      "id": 20695,
+      "name": "馬蜂",
       "level": 19,
       "count": 65
     }
@@ -489,6 +501,32 @@
       ]
     },
     {
+      "id": 20736,
+      "aegisName": "TW_FLYING_PIG_20736",
+      "name": "飛天豬",
+      "count": 169,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 13,
+      "hp": 140,
+      "baseExp": 162,
+      "jobExp": 100,
+      "attackMin": 4,
+      "attackMax": 4,
+      "defense": 12,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1167,
       "aegisName": "SAVAGE_BABE",
       "name": "小野豬",
@@ -612,6 +650,32 @@
       ]
     },
     {
+      "id": 20738,
+      "aegisName": "TW_COOL_FLYING_PI_20738",
+      "name": "酷力飛天豬",
+      "count": 26,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 14,
+      "hp": 127,
+      "baseExp": 172,
+      "jobExp": 105,
+      "attackMin": 5,
+      "attackMax": 6,
+      "defense": 22,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1094,
       "aegisName": "AMBERNITE",
       "name": "蝸牛",
@@ -733,6 +797,32 @@
           "description": "DEF+2。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20695,
+      "aegisName": "TW_HORNET_20695",
+      "name": "馬蜂",
+      "count": 65,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 19,
+      "hp": 265,
+      "baseExp": 178,
+      "jobExp": 130,
+      "attackMin": 9,
+      "attackMax": 11,
+      "defense": 28,
+      "magicDefense": 0,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     }
   ]
 }

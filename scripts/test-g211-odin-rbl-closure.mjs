@@ -286,7 +286,9 @@ void test('TW NPC looks: readTwNpcs refuses an id outside 19000-19998 or a non t
 void test('TW monsters: every mob row is a monster id Legacy draws from data/sprite/몬스터/<row>, held from tw-dec2026, named in Chinese', async () => {
   const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
   const rows = readTwMobs(repo), npcs = readTwNpcs(repo);
-  assert.deepEqual(Object.keys(rows).map(Number), [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935]); // 12/17 batch 1: +16
+  assert.deepEqual(Object.keys(rows).map(Number), [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935,
+    20695, 20736, 20738, 20739, 20740, 20741, 20742, 20751, 20752, 20754, 20755, 20757, 20758, 20759, 20760, 20785, 20786, 20791, 20792, 20793, 20794, 20795,
+    20829, 20832, 20878, 20879, 20881, 20882, 20883, 20884, 20885, 20886, 20887, 20888]); // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34
   const vendored = new Set(Object.keys(tables.MonsterTable).map(Number));
   const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
   for (const [id, name] of Object.entries(rows)) {
@@ -302,14 +304,15 @@ void test('TW monsters: every mob row is a monster id Legacy draws from data/spr
   }
 });
 
-void test('TW monsters: readTwMobs refuses an id outside 1001-3999 or a non tw_ name; addTwRows keys 몬스터 by its cp949 bytes', async () => {
+void test('TW monsters: readTwMobs refuses an id outside 1001-3999 / 20021-20833 / 20852-22300 or a non tw_ name; addTwRows keys 몬스터 by its cp949 bytes', async () => {
   const { readTwMobs, addTwRows, TW_DIR, TW_NPC_PATH } = await import('./lib/odin-rbl-tw.mjs');
   const dir = mkdtempSync(join(tmpdir(), 'tw-mob-'));
   try {
     mkdirSync(join(dir, 'docs/project-control'), { recursive: true });
     const spec = mob => { writeFileSync(join(dir, TW_NPC_PATH), JSON.stringify({ npc: {}, mob })); return () => readTwMobs(dir); };
     assert.deepEqual(spec({ 1001: 'tw_a', 3999: 'tw_b_2' })(), { 1001: 'tw_a', 3999: 'tw_b_2' });
-    for (const bad of [{ 1000: 'tw_a' }, { 4000: 'tw_a' }, { 19000: 'tw_a' }, { 3931: 'poring' }, { 3931: 'TW_A' }, { 3931: 'tw_a/../x' }]) assert.throws(spec(bad), /bad TW mob row/, JSON.stringify(bad));
+    assert.deepEqual(spec({ 20021: 'tw_a', 20833: 'tw_b', 20852: 'tw_c', 22300: 'tw_d' })(), { 20021: 'tw_a', 20833: 'tw_b', 20852: 'tw_c', 22300: 'tw_d' }); // R5 (12/17): batch 2 on
+    for (const bad of [{ 1000: 'tw_a' }, { 4000: 'tw_a' }, { 19000: 'tw_a' }, { 20020: 'tw_a' }, { 20834: 'tw_a' }, { 20851: 'tw_a' }, { 22301: 'tw_a' }, { 3931: 'poring' }, { 3931: 'TW_A' }, { 3931: 'tw_a/../x' }]) assert.throws(spec(bad), /bad TW mob row/, JSON.stringify(bad));
     mkdirSync(join(dir, TW_DIR));
     writeFileSync(join(dir, TW_DIR, 'MANIFEST-TW.csv'), 'path,size,sha256\ndata/sprite/몬스터/tw_a.spr,10,aa\n');
     const manifest = { sha256: 'm', count: 0, rows: new Map() };

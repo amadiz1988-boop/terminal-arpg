@@ -3,8 +3,8 @@
   "name": "妙勒妙勒尼山脈北區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 255,
-  "normalMonsterCount": 255,
+  "totalMonsters": 491,
+  "normalMonsterCount": 491,
   "levelRange": {
     "min": 25,
     "max": 25
@@ -18,6 +18,12 @@
     {
       "id": 1103,
       "name": "刺蝟蟲",
+      "level": 25,
+      "count": 167
+    },
+    {
+      "id": 20829,
+      "name": "鴨嘴蛙",
       "level": 25,
       "count": 167
     }
@@ -537,6 +543,32 @@
       ]
     },
     {
+      "id": 20832,
+      "aegisName": "TW_CROWNED_LEAF_W_20832",
+      "name": "冠葉蚯",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 212,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 9,
+      "defense": 22,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1018,
       "aegisName": "CREAMY",
       "name": "克瑞米",
@@ -658,6 +690,32 @@
           "description": "可使用[瞬間移動]Lv.1技能。\n目前版本尚未開放。 \n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20791,
+      "aegisName": "TW_LASER_LEAF_SPR_20791",
+      "name": "鐳射葉子精",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 23,
+      "hp": 247,
+      "baseExp": 196,
+      "jobExp": 148,
+      "attackMin": 16,
+      "attackMax": 1,
+      "defense": 28,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1103,
@@ -906,6 +964,32 @@
       ]
     },
     {
+      "id": 20829,
+      "aegisName": "TW_DUCKBILL_FROG_20829",
+      "name": "鴨嘴蛙",
+      "count": 167,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 25,
+      "hp": 319,
+      "baseExp": 214,
+      "jobExp": 156,
+      "attackMin": 21,
+      "attackMax": 9,
+      "defense": 39,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1060,
       "aegisName": "BIGFOOT",
       "name": "大腳熊",
@@ -1027,6 +1111,58 @@
           "description": "受到昆蟲型怪攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20878,
+      "aegisName": "TW_DODO_BEAR_20878",
+      "name": "多多熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 506,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 33,
+      "attackMax": 12,
+      "defense": 55,
+      "magicDefense": 7,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20879,
+      "aegisName": "TW_LITTLE_FLOWER_20879",
+      "name": "小花貓",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 506,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 33,
+      "attackMax": 12,
+      "defense": 55,
+      "magicDefense": 7,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     }
   ]
 }
