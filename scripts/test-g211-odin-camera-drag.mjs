@@ -559,7 +559,7 @@ const MUTANTS = {
   neverLetGo: [mutate(STAGE, 'if (x === null) { Camera.rotate(false);', 'if (x === null) {'), letGo],
   slopZero: [mutate(EXPLORE, 'LOOK_SLOP = 10', 'LOOK_SLOP = 0'), straighten],
   slopWide: [mutate(EXPLORE, 'LOOK_SLOP = 10', 'LOOK_SLOP = 40'), turns],
-  tapNotHanded: [mutate(EXPLORE, 'if (tap && !turning) look(lookX, lookY);', ''), straighten],
+  tapNotHanded: [mutate(EXPLORE, 'if (tap && !turning && !rubber) look(lookX, lookY);', ''), straighten],
   noEdge: [mutate(EXPLORE, 'if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;', ''), others],
   noRightEdge: [mutate(EXPLORE, ' || event.clientX > view.innerWidth - EDGE) return;', ') return;'), others],
   slopXOnly: [mutate(EXPLORE, ' && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;', ') return;'), vertical],
