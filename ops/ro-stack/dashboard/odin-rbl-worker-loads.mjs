@@ -59,10 +59,9 @@ export function transferOwned(scope) {
 // 數錯時照樣加長（不會寫壞），done() 回傳剛好長度的陣列。打包時由 gen-odin-rbl-bundle 改 Ground.js 的三處錨點（vendor 檔不動）。
 class Floats {
   constructor(size) { this.a = new Float32Array(size); this.length = 0; }
-  push() {
-    const n = arguments.length;
-    if (this.length + n > this.a.length) { const a = new Float32Array(Math.max(this.a.length * 2, this.length + n)); a.set(this.a); this.a = a; }
-    for (let i = 0; i < n; i++) this.a[this.length++] = arguments[i];
+  push(...v) {
+    if (this.length + v.length > this.a.length) { const a = new Float32Array(Math.max(this.a.length * 2, this.length + v.length)); a.set(this.a); this.a = a; }
+    this.a.set(v, this.length); this.length += v.length;
   }
   done() { return this.length === this.a.length ? this.a : this.a.slice(0, this.length); }
 }
