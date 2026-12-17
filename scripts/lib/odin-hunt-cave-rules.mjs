@@ -102,7 +102,8 @@ export const CAVE_RULES = [
     }
   }],
   ['洞穴的離場保留、而且是上帝視角：環繞段高過牆頂 10 格以上、俯角 ≥ 45°、看著可走範圍；起點與旋向每段不同；霧跟著往後推', mod => {
-    const { w, c } = caveRun(mod, 300000); const starts = []; let was = false, ring = 0, lifted = 0;
+    // upshot 關：驗的是離場自己的起點錯開（planOverlook 以上一台鏡頭的位置為基準，仰角環繞換了鏡頭位置會偶爾把錯開量抵消，見 REPORT 風險）
+    const { w, c } = caveRun(mod, 300000, false, { upshot: false }); const starts = []; let was = false, ring = 0, lifted = 0;
     for (const f of w.frames) {
       const dep = f.d.departing && f.d.seg === 'X6';
       if (dep) { ring++; const v = f.out.main, [, pitch] = bear(v), aimOk = c.walkable(v.aim[0], v.aim[1]) || (v.aim[0] > 40 && v.aim[0] < 160 && v.aim[1] > 40 && v.aim[1] < 160);

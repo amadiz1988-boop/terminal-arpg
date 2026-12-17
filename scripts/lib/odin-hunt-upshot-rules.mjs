@@ -84,9 +84,13 @@ export const UPSHOT_RULES = [
     const rock = field(mod, { walkable: (x, y) => Math.hypot(x - 200, y - 200) < 3.5 }); assert.equal(share(rock), 0, '主角周圍 3.5 格外都是岩石');
     assert.ok(share(field(mod)) > 0.05, '對照：空地照排');
     // 靜止的場面（一隻打不死的怪在 (203, 201)、每 650 ms 出手）：中間隔著 0.75 格高的土堤（視線離地不到 0.1 格：擦地）、主角前方每格降 0.4 的下坡（怪低 1 格：出安全框下緣）都不排；平地對照會排
-    const still = ground => { const w = world(mod, { ground }); w.mob(101, 203, 201); w.director.set(true, w.tick); let next = 0; w.run(90000, tick => { if (tick >= next) { w.hit(1, 101); next = tick + 650; } }); return share(w); };
+    const still = (ground, o = {}) => { const w = world(mod, { ground, ...o }); w.mob(101, 203, 201); w.director.set(true, w.tick); let next = 0; w.run(90000, tick => { if (tick >= next) { w.hit(1, 101); next = tick + 650; } }); return share(w); };
     assert.ok(still(() => 0) > 0.05, '對照：靜止平地照排');
     assert.equal(still((x, y) => { const r = Math.hypot(x - 201.5, y - 200.5); return r > 3.2 && r < 4.2 ? 0.75 : 0; }), 0, '隔著土堤（視線擦地）');
+    // 天空：鏡頭朝向的正前方遠處（主角前 7 格起）是 30 格高的岩壁＝畫面上方看不到天，不排；兩側 5 格外有 9 格高的牆（上方仍看得到天）照排
+    assert.equal(still(() => 0, { tops: x => (x >= 207 ? 30 : 0) }), 0, '正前方遠處是高牆（看不到天）');
+    assert.ok(still(() => 0, { tops: (x, y) => (Math.abs(y - 200) >= 5 ? 9 : 0) }) > 0.05, '兩側有牆、上方看得到天：照排');
+    assert.ok(still(() => 0, { tops: x => (x >= 207 ? 15 : 0) }) > 0.05, '正前方 15 格高的牆：下排的線被擋、上方仍看得到天：照排');
     assert.ok(still(x => -0.38 * Math.max(0, x - 200.5)) > 0.05, '下坡每格 0.38：5 格處怪出框時改 6／4 格照排');
     assert.equal(still(x => -0.4 * Math.max(0, x - 200.5)), 0, '主角前方下坡、怪站得低（排得進主角卻排不進怪：出安全框下緣）');
   }],
