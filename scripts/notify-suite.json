@@ -802,6 +802,7 @@
     "scripts/test-g211-telemetry-413.mjs",
     "scripts/test-g211-tt-base-ref.mjs",
     "scripts/test-g211-tw-damage.mjs",
+    "scripts/test-g211-tw-mob-sound.mjs",
     "scripts/test-g211-w-look.mjs",
     "scripts/test-g211-w2b-asset-versions.mjs",
     "scripts/test-g211-w6a-state-apply.mjs",
