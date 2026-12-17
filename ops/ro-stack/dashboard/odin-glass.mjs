@@ -327,6 +327,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     return r;
   };
   return {
+    contextRestored() { T = null; query = null; }, // G8L-211 resume-freeze：換了新的 WebGL 環境（odin-rbl-context.mjs）：模糊／水滴的目標下一幀照尺寸重建；程式、髒污圖、四邊形由殼重放
     level: () => level,
     params: () => ({ ...params, slantNow: slant }),
     // 頁面的手指（client px）：claims＝起點在霧／水上（擦、不轉鏡頭）；rub(id, x, y)＝那根手指移到 (x, y)（第一次＝按下的點；x null＝放開）

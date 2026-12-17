@@ -1,9 +1,8 @@
 // G8L-211 plan B (B3, first map): Legacy's own screen — Renderer, MapRenderer (ground and altitude; no model is in the asset tree, 11/04),
 // EntityManager, Damage, EffectManager, SoundManager — mounted as the eye's one visible scene where the private raw tree covers it.
-// Boot, map entry and leave follow Legacy's engine: Thread.init / Renderer.init (Engine/GameEngine.js:137,145), the handlers register themselves
-// (EntityEngine / SkillEngine), MapRenderer.onLoad adds the hero and aims the camera (Engine/MapEngine.js:626-700), MapRenderer.setMap; leaving
-// is Renderer.stop + MapRenderer.free (which stops SoundManager; Engine/MapEngine.js:864-866) and a cleared currentMap so the next entry loads the
-// map again (:169). Packets come one by one from the sight lane (odin-rbl-feed.mjs); this module only gives them a stage.
+// Boot, map entry and leave follow Legacy's engine: Thread.init / Renderer.init (Engine/GameEngine.js:137,145), the handlers register themselves (EntityEngine /
+// SkillEngine), MapRenderer.onLoad adds the hero and aims the camera (Engine/MapEngine.js:626-700), MapRenderer.setMap; leaving is Renderer.stop + MapRenderer.free
+// (which stops SoundManager; Engine/MapEngine.js:864-866) and a cleared currentMap so the next entry loads the map again (:169). Packets come one by one from the sight lane (odin-rbl-feed.mjs); this module only gives them a stage.
 // Browser only: the vendor tree has import-time side effects (test-g211-rbl-vendor).
 import Thread from './vendor/rbl/Core/Thread.js'; import Client from './vendor/rbl/Core/Client.js'; import { HUB_NPCS } from './odin-hub-npcs.mjs'; // R7 preloadLooks
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
@@ -38,6 +37,7 @@ import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
+import { shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
@@ -55,13 +55,11 @@ import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
 import Ground from './vendor/rbl/Renderer/Map/Ground.js';
 import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
-// G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
-// directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
-// packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
+// G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and directions, on by default
+// (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
 //   Legacy does this for its companions in the hero's walk step: Renderer/Entity/EntityWalk.js:849 entitiesWalkProcess (called each frame from
 //   EntityRender.js:121) walks the falcon and wug entities after their owner (:918-1000, every second at most, A* walkTo first and a straight
-//   walkToNonWalkableGround when the path fails). Those two are tied to their own entity types and sprites, so the guardian, a player-sprite
-//   entity, gets the same step from here: the hero's entitiesWalkProcess is wrapped once, the follow is the wug branch's.
+//   walkToNonWalkableGround when the path fails). Those two are tied to their own entity types and sprites, so the guardian, a player-sprite entity, gets the same step from here: the hero's entitiesWalkProcess is wrapped once, the follow is the wug branch's.
 //   Half size is Legacy's own Mini size: Entity xSize/ySize 5 -> 2.5 (DB/Effects/EffectTable.js:9458-9478).
 
 export const GUARDIAN_SIZE = 2.5; // half of Legacy's 5
@@ -142,8 +140,7 @@ function stateLook(look, job) {
 // accname / spriterobename (DBManager.js:647-666 Object.assign(HatTable / RobeTable)) and iteminfo's ClassNum (:5921-5934), as JSON rows because
 // the eye does not run Lua (plan B.5). The tree holds the paths those rows name; once per page, before Legacy draws anyone.
 // hatEffects: HatEffectInfo rows by effect id (G8L-211 A4).
-// items: iteminfo AddItem rows by item id, [unidentified name, unidentified resource, identified name, identified resource] (G8L-211 H3, the ground
-// items ItemObject.add draws: DB.getItemInfo / getItemPath); msg: msgstringtable rows by id (183, the ground item's name "%s: %d ea").
+// items: iteminfo AddItem rows by item id, [unidentified name, unidentified resource, identified name, identified resource] (G8L-211 H3, the ground items ItemObject.add draws: DB.getItemInfo / getItemPath); msg: msgstringtable rows by id (183, the ground item's name "%s: %d ea").
 let tablesSet = false;
 export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {}, npc = {} } = {}) {
   if (tablesSet) return;
@@ -227,8 +224,7 @@ export const STAND_IN_JOB = 1002;
 // G8L-211 12/03 (browser froze on iz_dun03): an effect that is already over when it is added is not repeated. Legacy's StrEffect removes an effect
 // none of whose files exist (Renderer/Effects/StrEffect.js:274-286), but a load the memory already knows failed answers at once (Core/Client.js:115-121,
 // Core/MemoryItem.js:90-95), so the copy is born with needCleanUp; a persistent one (a map effect, Map/Effects.js:60-69) is then repeated at the
-// same tick (EffectManager.js:299-323) and render takes the copy in the same pass (:576 size += repeatEffect): one frame that never ends. The tree
-// has bubble%d_1.str, not the bubble%d.str EffectTable.js:3506-3513 asks for map effect 109, so every map with it hung. Legacy's own lever,
+// same tick (EffectManager.js:299-323) and render takes the copy in the same pass (:576 size += repeatEffect): one frame that never ends. The tree has bubble%d_1.str, not the bubble%d.str EffectTable.js:3506-3513 asks for map effect 109, so every map with it hung. Legacy's own lever,
 // _AlreadyRepeated (:286,:323), marks such a copy as having no successor; a copy that loads or fails later is repeated as Legacy does.
 let endingCopy = false; // set while a chain's third copy of a frame is made (below)
 const addEffect = EffectManager.add.bind(EffectManager);
@@ -289,7 +285,7 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-let twDamage = null, twSound = null, booted = false, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', gfxLevel = () => {}, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
+let twDamage = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', gfxLevel = () => {}, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -304,10 +300,9 @@ function watchMapLoad(callback, loadId) {
 }
 // Legacy's DOM overlays (name, life bar, cast bar, emblem, chat bubble: Renderer/Entity/EntityCast.js:139-153, EntityDisplay.js:408-422,
 // EntityDialog.js:178-192, EntityLife.js:178-200, EntityEmblem.js:93-107, EntityRoom.js:153-167) take window.innerWidth/innerHeight as the
-// scene's size and go into EntityOverlay's layer, a position:fixed box over the whole window (Renderer/Entity/EntityOverlay.js:28-47): Legacy's
-// canvas is the window. The eye's canvas is the LOG's box, so while Legacy draws its entities (EntityManager.render, the one caller of those
-// renders: EntityRender.js:198-218) the window's size reads as the scene's own (Renderer.width/height, the size the projection is built for, fit
-// below), and the layer is a box laid on the canvas: same place, size and reveal clip, clipped like Legacy's. Outside that call nothing changes.
+// scene's size and go into EntityOverlay's layer, a position:fixed box over the whole window (Renderer/Entity/EntityOverlay.js:28-47): Legacy's canvas is the window.
+// The eye's canvas is the LOG's box, so while Legacy draws its entities (EntityManager.render, the one caller of those renders: EntityRender.js:198-218) the window's size
+// reads as the scene's own (Renderer.width/height, the size the projection is built for, fit below), and the layer is a box laid on the canvas: same place, size and reveal clip, clipped like Legacy's. Outside that call nothing changes.
 const overlay = globalThis.document?.createElement('div');
 const PARK_HIDDEN_MS = 5 * 60 * 1000; // a closed eye's kept map is freed once the tab has been hidden this long (phones are short of memory)
 let drawing = false, drawn = 0; // drawn: Legacy frames since the current map's onLoad (createRblStage ready)
@@ -371,7 +366,7 @@ function boot(aliases) {
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
-  Renderer.gl = getContext(Renderer.canvas); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
+  Renderer.gl = shellGl(getContext(Renderer.canvas)); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), level => gfxLevel(level))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv, () => glassOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
@@ -394,13 +389,13 @@ function boot(aliases) {
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
   };
+  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
   booted = true;
 }
 
 // guardians: index.guardians (the roster's looks and the name rows Legacy lacks); guardian(): the lobby's current guardian version id, or null.
 // music (G8L-211 11/30, the user: "開眼換原版"): while Legacy is the eye's scene, Legacy's own BGM plays the map's original track and the lobby's music rests.
-//   music.track(name): the map's track from the page's copy of the client's mp3nametable (name is the .rsw, as DBManager.js:3137 getMap is asked); music.volume(): 0..1
-//   from the page's music setting, 0 when it is off or muted; music.lobby(): the page's own music element; music.audio(): an element the page unlocked in the open click.
+//   music.track(name): the map's track from the page's copy of the client's mp3nametable (name is the .rsw, as DBManager.js:3137 getMap is asked); music.volume(): 0..1 from the page's music setting, 0 when it is off or muted; music.lobby(): the page's own music element; music.audio(): an element the page unlocked in the open click.
 //   music.lobbyOwns(map) (G8L-211 hub-bgm, the user's 10/04 and 10/09 lists): true on a map whose music is the lobby's own list (app.js userMapPlaylists):
 //   Legacy's switch stays off there (no file is asked) and the lobby is not held, eye open or not.
 // Legacy does the playing: MapRenderer.js:607 asks BGM.play(mapInfo.mp3) when a map has loaded, :183 and :291 BGM.stop when it is left; Audio/BGM.js loops (:46-49)
@@ -408,9 +403,8 @@ function boot(aliases) {
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS); g8l_hub is a copy of splendide (G8L-211 hub-splendide), same size and cells.
-// onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153,
-// MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
-export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, enhance = null, glassStrength = null, onGfxLevel = null, exploring = () => false }) {
+// onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153, MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, rebase = null, onDead = null, enhance = null, glassStrength = null, onGfxLevel = null, exploring = () => false }) {
   missing.report = diagnose; if (enhance) gfxOn = enhance; if (glassStrength) glassOn = glassStrength; if (onGfxLevel) gfxLevel = onGfxLevel; // 畫面增強／擋風玻璃 settings; onGfxLevel: 標準 stepped down (the settings line)
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
@@ -503,7 +497,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
   const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 }, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
   Object.assign(CameraPreferences, { zoom: 125, indoorZoom: 125 }); let lookHeld = null, zoomHome = null; // zoomHome: the saved zoom before the first pinch (cameraZoom), given back by every cameraReset; a page closed while pinched out in full screen never gave the zoom back: each page starts at Legacy's default
-  const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
+  let canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
   // the LOG's box and with it the reveal clip the other layers use.
@@ -525,6 +519,12 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 包 1 the lens: Legacy's own vFov (Renderer.js:125; 30 its third person, Camera.js:452-465) without its Renderer.resize to the window
   // (Camera.updateState, :436-483): only the projection is made again, the canvas (and the picture on it) is left as it is.
   function lens(fov) { if (Renderer.vFov !== fov) { Renderer.vFov = fov; project(); } }
+  // G8L-211 resume-freeze: the context taken back -> the map goes (the eye shows its wait screen); a new one (each part has rebuilt what it made once) -> an open session asks Native for a new base (rebase: the map enters anew); none to be had -> onDead
+  onContext = kind => {
+    if (kind === 'lost') leave();
+    else if (kind === 'dead') onDead?.();
+    else { canvas = Renderer.canvas; if (feed) rebase?.(); }
+  };
   // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
   function leave(keep = false) {
     if (map === null) return;
@@ -632,7 +632,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     texturesReset(); try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }
   return {
-    canvas,
+    get canvas() { return canvas; }, // a new one after the context was replaced (odin-rbl-context.mjs)
     // The packet feed of one sight session (odin-sight-link rbl): a base enters its map, every other event is a packet (odin-rbl-feed).
     // Closing it is the eye closing: Legacy stops and frees everything the session drew.
     open() {

@@ -70,7 +70,7 @@ function server({ relay = new FakeRelay(), exportDelayMs = 20, push = true, afte
     readCharacterControllerStatus: async () => { reads.controller++; return controller(); },
     // P-ASYNC-1 supply guard at the route entry: never supplying here (test-town-reset-supply-guard covers it).
     refuseWhileSupplying: () => {},
-    readPersistentAgentLiveStatusRow: async () => { reads.live++;
+    pushedLiveStatusRow: async () => { reads.live++;
       return { resident: true, ageMs: 0, revision: db.revision, hp: 100, runtimePhase: db.phase }; },
     readAgentStateRow: async () => null,
     readPersistedRelocation: async () => marker,
