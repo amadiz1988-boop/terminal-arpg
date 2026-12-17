@@ -22,6 +22,7 @@ import PropertyGround from './vendor/rbl/Renderer/Effects/PropertyGround.js';
 import SwirlingAura from './vendor/rbl/Renderer/Effects/SwirlingAura.js';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
+import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
 import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 
@@ -32,6 +33,28 @@ export function installEffectFree() {
   freeLinkedShaders(WebGL);
   freeCloudTextures(CloudWeatherEffect);
   for (const W of [CloudWeatherEffect, RainWeather]) freeDroppedWeather(W);
+  freePassPrograms(PostProcess, WebGL);
+}
+
+// G8L-211 leak-guard：後製通道（Effects/Shaders/*.js、odin-gfx 光場…）每次登記都在 init 編新 program，clean 只把參照設 null、不 deleteProgram
+// （CAS.js:47-75、Bloom.js:114-170 等，原廠快照 robrowser-b6ee6af5 同樣）；換圖時 PostProcess.clean 清掉、載完再登記（MapRenderer.js:294、:574-586），
+// 每換一次圖每個通道漏一個 program。外包 PostProcess.register：記下這個通道 init 時建的 program，它的 clean 之後刪掉（之後才登記的通道都包到）。
+export function freePassPrograms(Pass, api) {
+  const register = Pass?.register;
+  if (typeof register !== 'function' || register.freesPrograms) return;
+  Pass.register = Object.assign(function (module) {
+    if (module && typeof module.init === 'function' && typeof module.clean === 'function' && !module.init.ownPrograms) {
+      const init = module.init, clean = module.clean;
+      let made = [];
+      module.init = Object.assign(function () {
+        const create = api.createShaderProgram;
+        api.createShaderProgram = function () { const program = create.apply(this, arguments); if (program) made.push(program); return program; };
+        try { return init.apply(this, arguments); } finally { api.createShaderProgram = create; }
+      }, { ownPrograms: true });
+      module.clean = function (gl) { const result = clean.apply(this, arguments); for (const program of made) gl?.deleteProgram(program); made = []; return result; };
+    }
+    return register.apply(this, arguments);
+  }, { freesPrograms: true });
 }
 
 // G8L-211 leak-guard：原廠雲霧／雨是單例，換圖時直接把舊實例丟掉不叫 free（CloudWeatherEffect.js:73-76、:97-100；RainWeather.js:446-448、
