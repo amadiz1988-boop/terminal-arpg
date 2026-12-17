@@ -440,13 +440,13 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // want: the eye shows Legacy's screen (odin-eye showLegacy); ready: the map has loaded (so BGM.filename is this map's); held: the lobby element this stage paused.
   let want = false, ready = false, held = null, musicSet = false, looks = null, ahead = null; // looks: R7 preloadLooks under way (its stop); ahead: r4 primeLooks' progress
   // G8L-211 odin-smooth A: a closed eye keeps the one map it showed (parsed data and GL), as Legacy keeps the map it is on (Renderer/MapRenderer.js:180-181
-  // reloads nothing for the same map); another map (setMap frees the old one, :230) or the tab hidden for PARK_HIDDEN_MS frees it. awaited: the session
-  // opened has had no base yet.
-  let parked = false, parkTimer = null, awaited = false;
-  // Armed as the tab hides, and as the eye closes in a tab already hidden (no visibilitychange comes then).
+  // reloads nothing for the same map); another map (setMap frees the old one, :230) or the tab hidden for PARK_HIDDEN_MS frees it, or (G8L-211 mem-idle 4) the
+  // eye closed that long on a map played (a base entered it; never a primed one). awaited: the session opened has had no base yet.
+  let parked = false, parkTimer = null, awaited = false, played = false;
+  // Armed as the eye closes (played) or the tab hides, re-armed on every visibilitychange; one timeout, no polling (a base entering makes it a no-op: parked is false).
   const armPark = () => {
     clearTimeout(parkTimer);
-    if (parked && globalThis.document?.hidden) parkTimer = setTimeout(() => { if (parked) leave(); }, PARK_HIDDEN_MS);
+    if (parked && (played || globalThis.document?.hidden)) parkTimer = setTimeout(() => { if (parked) leave(); }, PARK_HIDDEN_MS);
   };
   globalThis.document?.addEventListener('visibilitychange', armPark);
   // The lobby's music rests while the original plays and comes back to the state it was in (playing or not) when that stops.
@@ -569,7 +569,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (!teleport) ready = false;
     Background.reveal = !teleport || parked; // nothing of this map is on the screen: its first frame comes up from black, with no fade to black first
     Background.cut = immersive.on(); // R20: 沉浸模式 cuts a same-map teleport, no black fade (Background.remove: a reveal - another map, a parked one - goes first); the god view keeps upstream's
-    if (parked) drawn = 0; // the kept map is shown again only once Legacy has drawn this session's frame
+    if (parked) drawn = 0; played = true; // the kept map is shown again only once Legacy has drawn this session's frame
     parked = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
     GraphicsSettings.occluderFade = 'dither';
@@ -619,7 +619,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     leave(true); if (covered) Background.cover();
     held = lobby;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
-    looks?.(); looks = null; chatter.flush(); map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
+    played = false; armPark(); looks?.(); looks = null; chatter.flush(); map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
     Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
     MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
       ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile

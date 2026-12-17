@@ -266,8 +266,8 @@ const reopen = async page => {
   await tick(page, 1500);
   const hide = hidden => page.evaluate(value => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => value }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
   await hide(false);
-  await tick(page, 6 * 60000);
-  assert.equal((await look(page)).parked, true, '看得見的分頁不釋放');
+  await tick(page, 4.9 * 60000); // D31（R3 中控授權，只此一條）：原「看得見 6 分鐘不釋放」→ 未滿 5 分鐘不釋放；滿 5 分鐘釋放見 closeWhileVisible
+  assert.equal((await look(page)).parked, true, '看得見的分頁關眼未滿 5 分鐘不釋放');
   await hide(true);
   await tick(page, 4 * 60000);
   assert.equal((await look(page)).parked, true, '隱藏 4 分鐘還留著');
@@ -294,6 +294,32 @@ const closeWhileHidden = async page => {
   await tick(page, 0.2 * 60000);
   const freed = await look(page);
   assert.deepEqual([freed.parked, freed.map], [false, null], `隱藏中關眼滿 5 分鐘也釋放 ${JSON.stringify(freed)}`);
+};
+// G8L-211 mem-idle 4：看得見的分頁關眼（玩過的圖）滿 5 分鐘也走同一條釋放路徑；未滿不放。
+const closeWhileVisible = async page => {
+  await openOnA(page);
+  await page.evaluate(() => window.eye.close());
+  await tick(page, 1500);
+  assert.equal((await look(page)).parked, true, 'nonvacuous: 看得見的分頁關眼先留著');
+  await tick(page, 4.9 * 60000);
+  assert.equal((await look(page)).parked, true, '看得見的分頁關眼 4.9 分鐘還留著');
+  await tick(page, 0.2 * 60000);
+  const freed = await look(page);
+  assert.deepEqual([freed.parked, freed.map], [false, null], `看得見的分頁關眼滿 5 分鐘釋放 ${JSON.stringify(freed)}`);
+};
+// mem-idle 4：預載（prime，還沒有 base 進來）不碰——玩過再關後改預載另一張，看得見的分頁 12 分鐘都留著（載入中與載好都一樣）。
+const primeVisibleKept = async page => {
+  await openOnA(page);
+  await page.evaluate(() => { window.eye.close(); window.autoBase = false; });
+  await tick(page, 1500);
+  await page.evaluate(() => window.stage.prime('pay_fild01'));
+  await tick(page, 6 * 60000);
+  const loading = await look(page);
+  assert.deepEqual([loading.parked, loading.map], [true, 'pay_fild01'], `預載載入中不釋放 ${JSON.stringify(loading)}`);
+  assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+  await tick(page, 6 * 60000);
+  const kept = await look(page);
+  assert.deepEqual([kept.parked, kept.map, kept.loads], [true, 'pay_fild01', 2], `預載載好也不釋放 ${JSON.stringify(kept)}`);
 };
 // R3 審查 2(a)：等第一幀（蓄力中）按鈕不鎖、不變淡；再按一下是關眼（不是全開）。
 const closeWhileHolding = async page => {
@@ -510,7 +536,11 @@ const BAD = {
   // 探針（logs/smooth-stale-probe.log）：原碼與變異 base 後 ready() 逐幀完全相同。#840 head 1a4ea8637 同樣存活。程式那行保留（behind 之外的保險）。
   // staleFrameAtBase: [mutant(STAGE, 'if (parked) drawn = 0;', ''), null, reopen],
   parkedForever: [mutant(STAGE, '    parked = false;\n    if (occluderWas === null)', '    if (occluderWas === null)'), null, reopen],
-  freesWhenVisible: [mutant(STAGE, 'if (parked && globalThis.document?.hidden) parkTimer', 'if (parked) parkTimer'), null, reopen],
+  freesWhenVisible: [mutant(STAGE, 'if (parked && (played || globalThis.document?.hidden)) parkTimer', 'if (parked) parkTimer'), null, primeVisibleKept], // D31 R3：錨點隨程式改，預載看得見不放
+  visibleNeverFrees: [mutant(STAGE, '(played || globalThis.document?.hidden)', 'globalThis.document?.hidden'), null, closeWhileVisible],
+  playedNeverSet: [mutant(STAGE, 'if (parked) drawn = 0; played = true;', 'if (parked) drawn = 0;'), null, closeWhileVisible],
+  primeKeepsPlayed: [mutant(STAGE, 'played = false; armPark(); looks', 'armPark(); looks'), null, primeVisibleKept],
+  primeKeepsTimer: [mutant(STAGE, 'played = false; armPark(); looks', 'played = false; looks'), null, primeVisibleKept],
   hiddenCloseNoTimer: [mutant(STAGE, 'BGM.stop(); armPark(); }', 'BGM.stop(); }'), null, closeWhileHidden],
   timerNotReset: [mutant(STAGE, '    clearTimeout(parkTimer);\n', ''), null, reopen],
   freesTooSoon: [mutant(STAGE, 'const PARK_HIDDEN_MS = 5 * 60 * 1000;', 'const PARK_HIDDEN_MS = 60 * 1000;'), null, reopen],
@@ -553,7 +583,7 @@ const BAD = {
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {
-  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, exploreDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileHolding], [null, primeThenBase], [null, baseWhilePriming], [null, otherBaseWhilePriming], [null, primeClosed], [null, primeUnknown], [null, primeFresh], [null, primeLookBeforeHero]]) {
+  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, exploreDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileVisible], [null, primeVisibleKept], [null, closeWhileHolding], [null, primeThenBase], [null, baseWhilePriming], [null, otherBaseWhilePriming], [null, primeClosed], [null, primeUnknown], [null, primeFresh], [null, primeLookBeforeHero]]) {
     if (process.env.ODIN_SMOOTH_ONLY && process.env.ODIN_SMOOTH_ONLY !== check.name) continue;
     const t0 = Date.now();
     await eye(server, null, setup, check);
