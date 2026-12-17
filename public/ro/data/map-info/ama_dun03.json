@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21611,
-      "name": "幽靈死神",
+      "name": "庭園-鐮刀守衛",
       "level": 98,
       "count": 88
     },
@@ -29,7 +29,7 @@
     },
     {
       "id": 21610,
-      "name": "星槌鴨戰士",
+      "name": "古肋骨尼亞看守",
       "level": 95,
       "count": 65
     },
@@ -312,8 +312,8 @@
     },
     {
       "id": 21582,
-      "aegisName": "TW_SCYTHE_DARK_21582",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2103457_21582",
+      "name": "黑暗守衛",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -343,10 +343,10 @@
       ]
     },
     {
-      "id": 21584,
-      "aegisName": "TW_GHOST_REAPER_21584",
-      "name": "幽靈死神",
-      "count": 15,
+      "id": 21883,
+      "aegisName": "TW_2107401_21883",
+      "name": "庭園-鐮刀守衛",
+      "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 88,
@@ -570,8 +570,8 @@
     },
     {
       "id": 21610,
-      "aegisName": "TW_2100047_21610",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2103451_21610",
+      "name": "古肋骨尼亞看守",
       "count": 65,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -670,6 +670,38 @@
       ]
     },
     {
+      "id": 22253,
+      "aegisName": "TW_2107395_22253",
+      "name": "廚房-切菜手",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 97,
+      "hp": 8939,
+      "baseExp": 1330,
+      "jobExp": 1259,
+      "attackMin": 424,
+      "attackMax": 110,
+      "defense": 32,
+      "magicDefense": 39,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 202,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
       "id": 1405,
       "aegisName": "TENGU",
       "name": "天狗",
@@ -756,8 +788,8 @@
     },
     {
       "id": 21611,
-      "aegisName": "TW_GHOST_REAPER_21611",
-      "name": "幽靈死神",
+      "aegisName": "TW_2107401_21611",
+      "name": "庭園-鐮刀守衛",
       "count": 88,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

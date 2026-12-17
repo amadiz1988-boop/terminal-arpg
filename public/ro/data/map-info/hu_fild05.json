@@ -23,7 +23,7 @@
     },
     {
       "id": 21271,
-      "name": "酷力飛天豬",
+      "name": "諾格",
       "level": 84,
       "count": 130
     }
@@ -86,8 +86,8 @@
     },
     {
       "id": 21271,
-      "aegisName": "TW_COOL_FLYING_PI_21271",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_2107372_21271",
+      "name": "諾格",
       "count": 130,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -223,9 +223,9 @@
       ]
     },
     {
-      "id": 21272,
-      "aegisName": "TW_FLYING_PIG_21272",
-      "name": "飛天豬",
+      "id": 21236,
+      "aegisName": "TW_2107375_21236",
+      "name": "漂白",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -333,8 +333,8 @@
     },
     {
       "id": 21281,
-      "aegisName": "TW_2100054_21281",
-      "name": "陸行雞",
+      "aegisName": "TW_2107371_21281",
+      "name": "阿狸",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

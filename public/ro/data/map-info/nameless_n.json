@@ -23,7 +23,7 @@
     },
     {
       "id": 21184,
-      "name": "幽靈死神",
+      "name": "殭屍雅奈絲",
       "level": 61,
       "count": 20
     }
@@ -203,8 +203,8 @@
     },
     {
       "id": 21183,
-      "aegisName": "TW_SCYTHE_DARK_21183",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2103639_21183",
+      "name": "殭屍戈露愛",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -235,8 +235,8 @@
     },
     {
       "id": 21184,
-      "aegisName": "TW_GHOST_REAPER_21184",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103708_21184",
+      "name": "殭屍雅奈絲",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -348,8 +348,8 @@
     },
     {
       "id": 21626,
-      "aegisName": "TW_GHOST_REAPER_21626",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103708_21626",
+      "name": "殭屍雅奈絲",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -452,9 +452,9 @@
       ]
     },
     {
-      "id": 21625,
-      "aegisName": "TW_2100047_21625",
-      "name": "星槌鴨戰士",
+      "id": 21875,
+      "aegisName": "TW_2103068_21875",
+      "name": "被活捉的黑翼惡魔",
       "count": 2,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -594,8 +594,8 @@
     },
     {
       "id": 21623,
-      "aegisName": "TW_GHOST_REAPER_21623",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103708_21623",
+      "name": "殭屍雅奈絲",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -718,9 +718,9 @@
       ]
     },
     {
-      "id": 21624,
-      "aegisName": "TW_2100579_21624",
-      "name": "妖火",
+      "id": 21874,
+      "aegisName": "TW_2103069_21874",
+      "name": "石像魔",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -839,9 +839,9 @@
       ]
     },
     {
-      "id": 21627,
-      "aegisName": "TW_GHOST_REAPER_21627",
-      "name": "幽靈死神",
+      "id": 21873,
+      "aegisName": "TW_2103708_21873",
+      "name": "殭屍雅奈絲",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

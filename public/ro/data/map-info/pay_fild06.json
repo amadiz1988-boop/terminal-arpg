@@ -23,7 +23,7 @@
     },
     {
       "id": 20751,
-      "name": "毒果凍雞",
+      "name": "愛莉娃",
       "level": 17,
       "count": 140
     }
@@ -419,8 +419,8 @@
     },
     {
       "id": 20751,
-      "aegisName": "TW_POISON_JELLY_20751",
-      "name": "毒果凍雞",
+      "aegisName": "TW_2100552_20751",
+      "name": "愛莉娃",
       "count": 140,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -605,8 +605,8 @@
     },
     {
       "id": 20752,
-      "aegisName": "TW_LITTLE_FLOWER_20752",
-      "name": "小花貓",
+      "aegisName": "TW_2100117_20752",
+      "name": "海苔多多熊",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -637,8 +637,8 @@
     },
     {
       "id": 20754,
-      "aegisName": "TW_LEAF_POISON_JE_20754",
-      "name": "綠葉毒果凍雞",
+      "aegisName": "TW_2100520_20754",
+      "name": "珍珠樹精",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

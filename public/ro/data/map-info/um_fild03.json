@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21463,
-      "name": "冠葉蚯",
+      "name": "鐳射葉子精",
       "level": 76,
       "count": 133
     },
@@ -330,9 +330,9 @@
       ]
     },
     {
-      "id": 21453,
-      "aegisName": "TW_CROWNED_LEAF_W_21453",
-      "name": "冠葉蚯",
+      "id": 21855,
+      "aegisName": "TW_LASER_LEAF_SPR_21855",
+      "name": "鐳射葉子精",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -532,9 +532,9 @@
       ]
     },
     {
-      "id": 21456,
-      "aegisName": "TW_2100527_21456",
-      "name": "冰靈",
+      "id": 21856,
+      "aegisName": "TW_2101562_21856",
+      "name": "暴加屯戰士",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -767,8 +767,8 @@
     },
     {
       "id": 21463,
-      "aegisName": "TW_CROWNED_LEAF_W_21463",
-      "name": "冠葉蚯",
+      "aegisName": "TW_LASER_LEAF_SPR_21463",
+      "name": "鐳射葉子精",
       "count": 133,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

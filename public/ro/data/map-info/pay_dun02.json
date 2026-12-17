@@ -982,9 +982,9 @@
       ]
     },
     {
-      "id": 21160,
-      "aegisName": "TW_2100580_21160",
-      "name": "妖靈",
+      "id": 21178,
+      "aegisName": "TW_2105048_21178",
+      "name": "殭屍貝雅",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1092,8 +1092,8 @@
     },
     {
       "id": 21161,
-      "aegisName": "TW_2100579_21161",
-      "name": "妖火",
+      "aegisName": "TW_2103633_21161",
+      "name": "殭屍蘭吉爾",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

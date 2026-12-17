@@ -29,7 +29,7 @@
     },
     {
       "id": 20999,
-      "name": "鴨戰士",
+      "name": "尤博",
       "level": 44,
       "count": 58
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 20998,
-      "name": "芙莉塔",
+      "name": "庭園-鐮刀守衛",
       "level": 48,
       "count": 58
     }
@@ -245,8 +245,8 @@
     },
     {
       "id": 20999,
-      "aegisName": "TW_2100048_20999",
-      "name": "鴨戰士",
+      "aegisName": "TW_2100551_20999",
+      "name": "尤博",
       "count": 58,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -277,8 +277,8 @@
     },
     {
       "id": 21017,
-      "aegisName": "TW_2100018_21017",
-      "name": "羅克貝克",
+      "aegisName": "TW_2107402_21017",
+      "name": "庭園-祭司",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -309,8 +309,8 @@
     },
     {
       "id": 21033,
-      "aegisName": "TW_2100003_21033",
-      "name": "芙莉塔",
+      "aegisName": "TW_2107401_21033",
+      "name": "庭園-鐮刀守衛",
       "count": 44,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -543,8 +543,8 @@
     },
     {
       "id": 20998,
-      "aegisName": "TW_2100003_20998",
-      "name": "芙莉塔",
+      "aegisName": "TW_2107401_20998",
+      "name": "庭園-鐮刀守衛",
       "count": 58,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -676,8 +676,8 @@
     },
     {
       "id": 21021,
-      "aegisName": "TW_2100043_21021",
-      "name": "惡魔騎士",
+      "aegisName": "TW_2102928_21021",
+      "name": "怨恨的黃土士兵",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -708,8 +708,8 @@
     },
     {
       "id": 21025,
-      "aegisName": "TW_2100003_21025",
-      "name": "芙莉塔",
+      "aegisName": "TW_2107401_21025",
+      "name": "庭園-鐮刀守衛",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 1800000,

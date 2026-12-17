@@ -230,9 +230,9 @@
       ]
     },
     {
-      "id": 21723,
-      "aegisName": "TW_2100125_21723",
-      "name": "刺客娃娃",
+      "id": 21994,
+      "aegisName": "TW_2100082_21994",
+      "name": "賽門",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -448,10 +448,10 @@
       ]
     },
     {
-      "id": 21741,
-      "aegisName": "TW_2100359_21741",
-      "name": "死亡騎士",
-      "count": 15,
+      "id": 21743,
+      "aegisName": "TW_2100093_21743",
+      "name": "飛天寶貝",
+      "count": 47,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 126,
@@ -480,10 +480,10 @@
       ]
     },
     {
-      "id": 21743,
-      "aegisName": "TW_2100093_21743",
-      "name": "飛天寶貝",
-      "count": 47,
+      "id": 21993,
+      "aegisName": "TW_2100295_21993",
+      "name": "邪惡芙莉塔",
+      "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 126,

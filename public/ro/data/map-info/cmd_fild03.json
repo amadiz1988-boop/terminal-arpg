@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 528,
-  "normalMonsterCount": 522,
+  "normalMonsterCount": 521,
   "levelRange": {
     "min": 57,
     "max": 59
@@ -22,16 +22,16 @@
       "count": 194
     },
     {
-      "id": 21215,
-      "name": "蟾蜍人",
-      "level": 57,
-      "count": 129
-    },
-    {
       "id": 21216,
       "name": "史旺蛇",
       "level": 57,
       "count": 129
+    },
+    {
+      "id": 21215,
+      "name": "鱷魚鳥",
+      "level": 57,
+      "count": 128
     },
     {
       "id": 1118,
@@ -52,6 +52,13 @@
     {
       "id": 1089,
       "name": "蛙王",
+      "level": 27,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22254,
+      "name": "虎魚武士",
       "level": 27,
       "count": 1,
       "isMvp": false
@@ -203,6 +210,38 @@
       ]
     },
     {
+      "id": 22254,
+      "aegisName": "TW_2100413_22254",
+      "name": "虎魚武士",
+      "count": 1,
+      "respawnMinMs": 1800000,
+      "respawnMaxMs": 3600000,
+      "level": 27,
+      "hp": 660,
+      "baseExp": 81,
+      "jobExp": 91,
+      "attackMin": 70,
+      "attackMax": 19,
+      "defense": 24,
+      "magicDefense": 6,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 62,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
       "id": 1271,
       "aegisName": "ALLIGATOR",
       "name": "鱷魚人",
@@ -342,9 +381,9 @@
     },
     {
       "id": 21215,
-      "aegisName": "TW_2101539_21215",
-      "name": "蟾蜍人",
-      "count": 129,
+      "aegisName": "TW_2101553_21215",
+      "name": "鱷魚鳥",
+      "count": 128,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 57,

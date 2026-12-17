@@ -23,7 +23,7 @@
     },
     {
       "id": 21273,
-      "name": "咕嚕咕布布",
+      "name": "蓋爾",
       "level": 87,
       "count": 100
     }
@@ -264,8 +264,8 @@
     },
     {
       "id": 21273,
-      "aegisName": "TW_GURUGU_BUBU_21273",
-      "name": "咕嚕咕布布",
+      "aegisName": "TW_2107376_21273",
+      "name": "蓋爾",
       "count": 100,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -296,8 +296,8 @@
     },
     {
       "id": 21274,
-      "aegisName": "TW_BUBU_21274",
-      "name": "布布",
+      "aegisName": "TW_DUDU_21274",
+      "name": "嘟嘟",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -587,8 +587,8 @@
     },
     {
       "id": 21269,
-      "aegisName": "TW_2100018_21269",
-      "name": "羅克貝克",
+      "aegisName": "TW_2102941_21269",
+      "name": "鋼鐵尾巴黃金阿修德",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -619,8 +619,8 @@
     },
     {
       "id": 21275,
-      "aegisName": "TW_DUDU_21275",
-      "name": "嘟嘟",
+      "aegisName": "TW_2102916_21275",
+      "name": "風之精靈",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -28,8 +28,8 @@
       "count": 40
     },
     {
-      "id": 21613,
-      "name": "刺客娃娃",
+      "id": 22130,
+      "name": "格尼爾",
       "level": 112,
       "count": 36
     }
@@ -315,9 +315,9 @@
       ]
     },
     {
-      "id": 21612,
-      "aegisName": "TW_2100047_21612",
-      "name": "星槌鴨戰士",
+      "id": 22054,
+      "aegisName": "TW_2104189_22054",
+      "name": "暗影",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -464,9 +464,9 @@
       ]
     },
     {
-      "id": 21613,
-      "aegisName": "TW_2100125_21613",
-      "name": "刺客娃娃",
+      "id": 22130,
+      "aegisName": "TW_2107143_22130",
+      "name": "格尼爾",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -573,10 +573,10 @@
       ]
     },
     {
-      "id": 21614,
-      "aegisName": "TW_2100125_21614",
-      "name": "刺客娃娃",
-      "count": 18,
+      "id": 21636,
+      "aegisName": "TW_2100694_21636",
+      "name": "石巨人",
+      "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 114,
@@ -605,10 +605,10 @@
       ]
     },
     {
-      "id": 21683,
-      "aegisName": "TW_2100083_21683",
-      "name": "克拉多",
-      "count": 19,
+      "id": 22121,
+      "aegisName": "TW_2107143_22121",
+      "name": "格尼爾",
+      "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 114,
@@ -695,8 +695,8 @@
     },
     {
       "id": 21628,
-      "aegisName": "TW_2100125_21628",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107143_21628",
+      "name": "格尼爾",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -905,9 +905,9 @@
       ]
     },
     {
-      "id": 21615,
-      "aegisName": "TW_2100125_21615",
-      "name": "刺客娃娃",
+      "id": 22090,
+      "aegisName": "TW_2107143_22090",
+      "name": "格尼爾",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

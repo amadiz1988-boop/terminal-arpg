@@ -29,7 +29,7 @@
     },
     {
       "id": 21138,
-      "name": "暴炎蜘蛛",
+      "name": "赤血蟻",
       "level": 33,
       "count": 27
     }
@@ -123,9 +123,9 @@
       ]
     },
     {
-      "id": 21136,
-      "aegisName": "TW_2100122_21136",
-      "name": "嗜血大頭鯊",
+      "id": 21118,
+      "aegisName": "TW_2101000_21118",
+      "name": "大頭鯊",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -225,8 +225,8 @@
     },
     {
       "id": 21131,
-      "aegisName": "TW_2100096_21131",
-      "name": "火元素",
+      "aegisName": "TW_2100220_21131",
+      "name": "布套機",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -443,8 +443,8 @@
     },
     {
       "id": 21132,
-      "aegisName": "TW_2100299_21132",
-      "name": "赤血蟻",
+      "aegisName": "TW_2100101_21132",
+      "name": "水晶蝴蝶",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -629,8 +629,8 @@
     },
     {
       "id": 21138,
-      "aegisName": "TW_2100126_21138",
-      "name": "暴炎蜘蛛",
+      "aegisName": "TW_2100299_21138",
+      "name": "赤血蟻",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -737,9 +737,9 @@
       ]
     },
     {
-      "id": 21139,
-      "aegisName": "TW_2100382_21139",
-      "name": "楓葉精",
+      "id": 21889,
+      "aegisName": "TW_2100381_21889",
+      "name": "武鬥玄虎",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

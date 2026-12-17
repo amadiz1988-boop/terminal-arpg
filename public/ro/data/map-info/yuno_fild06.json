@@ -28,14 +28,14 @@
       "count": 39
     },
     {
-      "id": 21247,
-      "name": "綠葉果凍雞",
+      "id": 21248,
+      "name": "中秋月兔(粉)",
       "level": 81,
       "count": 39
     },
     {
-      "id": 21248,
-      "name": "食人花妖",
+      "id": 21262,
+      "name": "蓋爾",
       "level": 81,
       "count": 39
     }
@@ -351,9 +351,9 @@
       ]
     },
     {
-      "id": 21246,
-      "aegisName": "TW_MANEATER_FLOWE_21246",
-      "name": "食人花妖",
+      "id": 21466,
+      "aegisName": "TW_2107287_21466",
+      "name": "中秋月兔(粉)",
       "count": 29,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -593,9 +593,9 @@
       ]
     },
     {
-      "id": 21247,
-      "aegisName": "TW_GREENLEAF_JELL_21247",
-      "name": "綠葉果凍雞",
+      "id": 21248,
+      "aegisName": "TW_2107287_21248",
+      "name": "中秋月兔(粉)",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -625,9 +625,9 @@
       ]
     },
     {
-      "id": 21248,
-      "aegisName": "TW_MANEATER_FLOWE_21248",
-      "name": "食人花妖",
+      "id": 21262,
+      "aegisName": "TW_2107376_21262",
+      "name": "蓋爾",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

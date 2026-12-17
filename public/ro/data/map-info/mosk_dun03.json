@@ -23,7 +23,7 @@
     },
     {
       "id": 21587,
-      "name": "芙莉塔",
+      "name": "被活捉的惡靈礦工",
       "level": 87,
       "count": 68
     },
@@ -333,8 +333,8 @@
     },
     {
       "id": 21589,
-      "aegisName": "TW_2100997_21589",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_2107334_21589",
+      "name": "腐化的寧芙",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -450,8 +450,8 @@
     },
     {
       "id": 21588,
-      "aegisName": "TW_2100999_21588",
-      "name": "TW巫婆",
+      "aegisName": "TW_2103094_21588",
+      "name": "狗頭妖精鬥劍士",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -482,8 +482,8 @@
     },
     {
       "id": 21590,
-      "aegisName": "TW_2100998_21590",
-      "name": "芙莉塔",
+      "aegisName": "TW_2103096_21590",
+      "name": "被活捉的惡靈礦工",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -668,8 +668,8 @@
     },
     {
       "id": 21587,
-      "aegisName": "TW_2100998_21587",
-      "name": "芙莉塔",
+      "aegisName": "TW_2103096_21587",
+      "name": "被活捉的惡靈礦工",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

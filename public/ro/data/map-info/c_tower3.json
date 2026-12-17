@@ -23,7 +23,7 @@
     },
     {
       "id": 21416,
-      "name": "刺客娃娃",
+      "name": "爆炸的隕石",
       "level": 88,
       "count": 90
     }
@@ -130,8 +130,8 @@
     },
     {
       "id": 21406,
-      "aegisName": "TW_2100125_21406",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2104335_21406",
+      "name": "爆炸的隕石",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -262,9 +262,9 @@
       ]
     },
     {
-      "id": 21385,
-      "aegisName": "TW_2100125_21385",
-      "name": "刺客娃娃",
+      "id": 21897,
+      "aegisName": "TW_2104335_21897",
+      "name": "爆炸的隕石",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -457,8 +457,8 @@
     },
     {
       "id": 21415,
-      "aegisName": "TW_2100503_21415",
-      "name": "特種花蕾",
+      "aegisName": "TW_2104321_21415",
+      "name": "卡薩德",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -489,8 +489,8 @@
     },
     {
       "id": 21416,
-      "aegisName": "TW_2100125_21416",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2104335_21416",
+      "name": "爆炸的隕石",
       "count": 90,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -597,9 +597,9 @@
       ]
     },
     {
-      "id": 21414,
-      "aegisName": "TW_2100125_21414",
-      "name": "刺客娃娃",
+      "id": 21896,
+      "aegisName": "TW_2104335_21896",
+      "name": "爆炸的隕石",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

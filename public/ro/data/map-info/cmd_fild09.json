@@ -22,8 +22,8 @@
       "count": 155
     },
     {
-      "id": 21209,
-      "name": "普伊德",
+      "id": 21093,
+      "name": "陸行雞",
       "level": 55,
       "count": 155
     }
@@ -582,9 +582,9 @@
       ]
     },
     {
-      "id": 21209,
-      "aegisName": "TW_2100689_21209",
-      "name": "普伊德",
+      "id": 21093,
+      "aegisName": "TW_2100054_21093",
+      "name": "陸行雞",
       "count": 155,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

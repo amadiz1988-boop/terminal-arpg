@@ -319,9 +319,9 @@
       ]
     },
     {
-      "id": 21256,
-      "aegisName": "TW_COOL_FLYING_PI_21256",
-      "name": "酷力飛天豬",
+      "id": 21242,
+      "aegisName": "TW_2100038_21242",
+      "name": "墨鏡貓",
       "count": 50,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -667,8 +667,8 @@
     },
     {
       "id": 21258,
-      "aegisName": "TW_2100003_21258",
-      "name": "芙莉塔",
+      "aegisName": "TW_2100551_21258",
+      "name": "尤博",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

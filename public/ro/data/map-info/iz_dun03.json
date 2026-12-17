@@ -127,9 +127,9 @@
       ]
     },
     {
-      "id": 21349,
-      "aegisName": "TW_2101033_21349",
-      "name": "綠藻精",
+      "id": 21946,
+      "aegisName": "TW_2100383_21946",
+      "name": "機械布套機",
       "count": 11,
       "respawnMinMs": 150000,
       "respawnMaxMs": 300000,
@@ -237,8 +237,8 @@
     },
     {
       "id": 21362,
-      "aegisName": "TW_2100102_21362",
-      "name": "水晶石人",
+      "aegisName": "TW_2100235_21362",
+      "name": "布套機",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -419,8 +419,8 @@
     },
     {
       "id": 21357,
-      "aegisName": "TW_2100237_21357",
-      "name": "章頭鼠目",
+      "aegisName": "TW_2100121_21357",
+      "name": "冰冷怪手",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -657,8 +657,8 @@
     },
     {
       "id": 21359,
-      "aegisName": "TW_2101020_21359",
-      "name": "妖魅虎魚",
+      "aegisName": "TW_2101019_21359",
+      "name": "尖刺海膽",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

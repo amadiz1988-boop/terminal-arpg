@@ -6409,13 +6409,13 @@
         },
         {
           "id": 21627,
-          "name": "幽靈死神",
+          "name": "毒眼精靈",
           "level": 130,
           "count": 76
         },
         {
-          "id": 21626,
-          "name": "幽靈死神",
+          "id": 21877,
+          "name": "毒眼精靈",
           "level": 115,
           "count": 63
         },
@@ -6538,8 +6538,8 @@
           "count": 30
         },
         {
-          "id": 21744,
-          "name": "幻影殭屍",
+          "id": 21627,
+          "name": "毒眼精靈",
           "level": 130,
           "count": 30
         },
@@ -6550,8 +6550,8 @@
           "count": 25
         },
         {
-          "id": 21745,
-          "name": "廢柴殭屍",
+          "id": 21625,
+          "name": "幻影殭屍",
           "level": 121,
           "count": 25
         }
@@ -6607,7 +6607,7 @@
         },
         {
           "id": 21674,
-          "name": "殺手娃娃",
+          "name": "綠葉毒果凍雞",
           "level": 112,
           "count": 41
         },
@@ -6674,8 +6674,8 @@
           "count": 60
         },
         {
-          "id": 21674,
-          "name": "殺手娃娃",
+          "id": 21878,
+          "name": "採礦機器人",
           "level": 112,
           "count": 50
         },
@@ -6736,8 +6736,8 @@
           "count": 60
         },
         {
-          "id": 21674,
-          "name": "殺手娃娃",
+          "id": 21879,
+          "name": "開採機器人",
           "level": 112,
           "count": 36
         }
@@ -6903,8 +6903,8 @@
           "count": 58
         },
         {
-          "id": 21402,
-          "name": "暗黑使徒",
+          "id": 21654,
+          "name": "艾力克",
           "level": 107,
           "count": 58
         },
@@ -6916,7 +6916,7 @@
         },
         {
           "id": 21403,
-          "name": "水晶蜘蛛",
+          "name": "餓鬼兔",
           "level": 47,
           "count": 47
         }
@@ -6990,7 +6990,7 @@
         },
         {
           "id": 21410,
-          "name": "邪惡芙莉塔",
+          "name": "墮天使",
           "level": 81,
           "count": 16
         }
@@ -7040,7 +7040,7 @@
       "primaryMonsters": [
         {
           "id": 21374,
-          "name": "水晶蜘蛛",
+          "name": "縫合",
           "level": 82,
           "count": 107
         },
@@ -7108,7 +7108,7 @@
       "primaryMonsters": [
         {
           "id": 21569,
-          "name": "星槌鴨戰士",
+          "name": "暗影",
           "level": 86,
           "count": 68
         },
@@ -7243,8 +7243,8 @@
           "count": 91
         },
         {
-          "id": 21583,
-          "name": "星槌鴨戰士",
+          "id": 21881,
+          "name": "古肋骨尼亞看守",
           "level": 85,
           "count": 91
         },
@@ -7255,8 +7255,8 @@
           "count": 63
         },
         {
-          "id": 21584,
-          "name": "幽靈死神",
+          "id": 21882,
+          "name": "殭屍波里斯",
           "level": 88,
           "count": 45
         }
@@ -7312,7 +7312,7 @@
         },
         {
           "id": 21584,
-          "name": "幽靈死神",
+          "name": "腐化骸骨",
           "level": 88,
           "count": 22
         },
@@ -7351,11 +7351,11 @@
       "id": "ama_dun03",
       "name": "天津町 地下神舍",
       "totalMonsters": 378,
-      "monsterTypes": 11,
+      "monsterTypes": 12,
       "normalMonsterCount": 378,
-      "normalMonsterTypes": 11,
+      "normalMonsterTypes": 12,
       "combatMonsterCount": 378,
-      "combatMonsterTypes": 11,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 95,
@@ -7368,7 +7368,7 @@
       "primaryMonsters": [
         {
           "id": 21611,
-          "name": "幽靈死神",
+          "name": "庭園-鐮刀守衛",
           "level": 98,
           "count": 88
         },
@@ -7380,7 +7380,7 @@
         },
         {
           "id": 21610,
-          "name": "星槌鴨戰士",
+          "name": "古肋骨尼亞看守",
           "level": 95,
           "count": 65
         },
@@ -7436,7 +7436,7 @@
       "primaryMonsters": [
         {
           "id": 21234,
-          "name": "瓶蓋果凍雞",
+          "name": "超級扭扭蛋",
           "level": 72,
           "count": 100
         },
@@ -7448,7 +7448,7 @@
         },
         {
           "id": 21235,
-          "name": "和服貓",
+          "name": "愛拉拉大頭鯊",
           "level": 83,
           "count": 60
         },
@@ -7615,7 +7615,7 @@
         },
         {
           "id": 21138,
-          "name": "暴炎蜘蛛",
+          "name": "赤血蟻",
           "level": 33,
           "count": 27
         }
@@ -7707,8 +7707,8 @@
           "count": 104
         },
         {
-          "id": 21543,
-          "name": "水晶蜘蛛",
+          "id": 21211,
+          "name": "和服貓",
           "level": 64,
           "count": 104
         },
@@ -7719,8 +7719,8 @@
           "count": 48
         },
         {
-          "id": 21184,
-          "name": "幽靈死神",
+          "id": 21183,
+          "name": "殭屍戈露愛",
           "level": 61,
           "count": 48
         }
@@ -7776,7 +7776,7 @@
         },
         {
           "id": 21552,
-          "name": "幽靈死神",
+          "name": "黑暗怪手",
           "level": 73,
           "count": 96
         }
@@ -7843,14 +7843,14 @@
           "count": 40
         },
         {
-          "id": 21195,
-          "name": "鴨嘴蛙",
+          "id": 3776,
+          "name": "多多熊",
           "level": 38,
           "count": 40
         },
         {
           "id": 21197,
-          "name": "鴨嘴蛙",
+          "name": "多多熊",
           "level": 38,
           "count": 40
         }
@@ -7943,7 +7943,7 @@
         },
         {
           "id": 21621,
-          "name": "蝙蝠惡靈",
+          "name": "被活捉的惡靈礦工",
           "level": 102,
           "count": 41
         },
@@ -8011,13 +8011,13 @@
         },
         {
           "id": 21548,
-          "name": "殺手娃娃",
+          "name": "羽翼水晶",
           "level": 68,
           "count": 46
         },
         {
           "id": 21549,
-          "name": "南瓜",
+          "name": "精靈花",
           "level": 65,
           "count": 22
         }
@@ -8073,7 +8073,7 @@
         },
         {
           "id": 21344,
-          "name": "章頭鼠目",
+          "name": "咕嘟嘟",
           "level": 40,
           "count": 47
         },
@@ -8090,8 +8090,8 @@
           "count": 30
         },
         {
-          "id": 21341,
-          "name": "魔法水晶",
+          "id": 21349,
+          "name": "綠藻精",
           "level": 34,
           "count": 22
         }
@@ -8141,7 +8141,7 @@
       "primaryMonsters": [
         {
           "id": 21520,
-          "name": "獸角不倒翁",
+          "name": "胖胖莫兒",
           "level": 140,
           "count": 72
         },
@@ -8202,8 +8202,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21520,
-          "name": "獸角不倒翁",
+          "id": 20740,
+          "name": "泡泡泥漿怪",
           "level": 140,
           "count": 68
         },
@@ -8501,7 +8501,7 @@
       "primaryMonsters": [
         {
           "id": 21397,
-          "name": "水晶蜘蛛",
+          "name": "布偶",
           "level": 82,
           "count": 109
         },
@@ -8518,8 +8518,8 @@
           "count": 107
         },
         {
-          "id": 21385,
-          "name": "刺客娃娃",
+          "id": 21898,
+          "name": "黑暗之屑",
           "level": 74,
           "count": 87
         }
@@ -8574,8 +8574,8 @@
           "count": 55
         },
         {
-          "id": 21404,
-          "name": "刺客娃娃",
+          "id": 21565,
+          "name": "美因茨",
           "level": 81,
           "count": 55
         },
@@ -8587,7 +8587,7 @@
         },
         {
           "id": 21408,
-          "name": "刺客娃娃",
+          "name": "美因茨",
           "level": 82,
           "count": 39
         }
@@ -8643,7 +8643,7 @@
         },
         {
           "id": 21416,
-          "name": "刺客娃娃",
+          "name": "爆炸的隕石",
           "level": 88,
           "count": 90
         }
@@ -8699,7 +8699,7 @@
         },
         {
           "id": 21414,
-          "name": "刺客娃娃",
+          "name": "前奏",
           "level": 90,
           "count": 34
         },
@@ -8761,7 +8761,7 @@
         },
         {
           "id": 21214,
-          "name": "多哈龍",
+          "name": "搗蛋忍猴仔",
           "level": 55,
           "count": 182
         },
@@ -8773,7 +8773,7 @@
         },
         {
           "id": 21213,
-          "name": "冠葉蚯",
+          "name": "沼澤食人者",
           "level": 59,
           "count": 67
         }
@@ -8862,10 +8862,10 @@
       "id": "cmd_fild03",
       "name": "克魔島基乃依沼澤地",
       "totalMonsters": 528,
-      "monsterTypes": 8,
-      "normalMonsterCount": 522,
+      "monsterTypes": 9,
+      "normalMonsterCount": 521,
       "normalMonsterTypes": 6,
-      "combatMonsterCount": 519,
+      "combatMonsterCount": 518,
       "combatMonsterTypes": 5,
       "resourceMonsterCount": 3,
       "levelRange": {
@@ -8884,16 +8884,16 @@
           "count": 194
         },
         {
-          "id": 21215,
-          "name": "蟾蜍人",
-          "level": 57,
-          "count": 129
-        },
-        {
           "id": 21216,
           "name": "史旺蛇",
           "level": 57,
           "count": 129
+        },
+        {
+          "id": 21215,
+          "name": "鱷魚鳥",
+          "level": 57,
+          "count": 128
         },
         {
           "id": 1118,
@@ -8902,8 +8902,8 @@
           "count": 64
         }
       ],
-      "bossCount": 6,
-      "bossTypes": 2,
+      "bossCount": 7,
+      "bossTypes": 3,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -9009,7 +9009,7 @@
         },
         {
           "id": 21217,
-          "name": "嘟嘟",
+          "name": "中秋月兔(粉)",
           "level": 61,
           "count": 165
         },
@@ -9020,8 +9020,8 @@
           "count": 55
         },
         {
-          "id": 21218,
-          "name": "TW蠍子",
+          "id": 21093,
+          "name": "陸行雞",
           "level": 55,
           "count": 55
         }
@@ -9077,7 +9077,7 @@
         },
         {
           "id": 21208,
-          "name": "虎魚拳擊手",
+          "name": "劍魚鴨戰士",
           "level": 48,
           "count": 116
         }
@@ -9126,8 +9126,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21192,
-          "name": "朱古八腳蟲",
+          "id": 21138,
+          "name": "赤血蟻",
           "level": 33,
           "count": 64
         },
@@ -9138,8 +9138,8 @@
           "count": 62
         },
         {
-          "id": 21190,
-          "name": "壞壞格拉斯",
+          "id": 21133,
+          "name": "拳擊手葛拉斯",
           "level": 31,
           "count": 62
         },
@@ -9150,8 +9150,8 @@
           "count": 62
         },
         {
-          "id": 21191,
-          "name": "酷酷蟻",
+          "id": 21132,
+          "name": "水晶蝴蝶",
           "level": 32,
           "count": 62
         }
@@ -9206,8 +9206,8 @@
           "count": 155
         },
         {
-          "id": 21209,
-          "name": "普伊德",
+          "id": 21093,
+          "name": "陸行雞",
           "level": 55,
           "count": 155
         }
@@ -9492,7 +9492,7 @@
         },
         {
           "id": 21468,
-          "name": "珍珠樹精",
+          "name": "櫻花山",
           "level": 80,
           "count": 100
         },
@@ -9503,8 +9503,8 @@
           "count": 75
         },
         {
-          "id": 21471,
-          "name": "特使蜻蜓",
+          "id": 21228,
+          "name": "粉色力塞拉",
           "level": 75,
           "count": 55
         }
@@ -9789,7 +9789,7 @@
         },
         {
           "id": 21511,
-          "name": "壞壞格拉斯",
+          "name": "劇毒的黃金蠍",
           "level": 125,
           "count": 60
         },
@@ -9800,8 +9800,8 @@
           "count": 30
         },
         {
-          "id": 21512,
-          "name": "酷酷蟻",
+          "id": 20974,
+          "name": "沙猴",
           "level": 118,
           "count": 30
         }
@@ -9868,8 +9868,8 @@
           "count": 38
         },
         {
-          "id": 21511,
-          "name": "壞壞格拉斯",
+          "id": 21099,
+          "name": "飢餓的曠野禿鷹",
           "level": 125,
           "count": 38
         }
@@ -9999,7 +9999,7 @@
         },
         {
           "id": 21531,
-          "name": "酷猴小皮",
+          "name": "呆呆鳥",
           "level": 141,
           "count": 73
         },
@@ -10011,7 +10011,7 @@
         },
         {
           "id": 21529,
-          "name": "特使蜻蜓",
+          "name": "冰蚯",
           "level": 143,
           "count": 73
         }
@@ -10073,13 +10073,13 @@
         },
         {
           "id": 21797,
-          "name": "暗黑使徒",
+          "name": "水晶蜘蛛",
           "level": 146,
           "count": 8
         },
         {
           "id": 21798,
-          "name": "刺客娃娃",
+          "name": "賽門",
           "level": 148,
           "count": 7
         }
@@ -10190,8 +10190,8 @@
           "count": 15
         },
         {
-          "id": 21798,
-          "name": "刺客娃娃",
+          "id": 21904,
+          "name": "爆炸的隕石",
           "level": 148,
           "count": 6
         },
@@ -10370,7 +10370,7 @@
         },
         {
           "id": 21430,
-          "name": "暴怒高登",
+          "name": "火元素",
           "level": 96,
           "count": 35
         },
@@ -10548,8 +10548,8 @@
           "count": 100
         },
         {
-          "id": 21275,
-          "name": "嘟嘟",
+          "id": 21160,
+          "name": "拉菲克",
           "level": 91,
           "count": 100
         }
@@ -10604,8 +10604,8 @@
           "count": 124
         },
         {
-          "id": 21274,
-          "name": "布布",
+          "id": 21142,
+          "name": "中秋月兔(粉)",
           "level": 87,
           "count": 124
         }
@@ -10661,7 +10661,7 @@
         },
         {
           "id": 21273,
-          "name": "咕嚕咕布布",
+          "name": "蓋爾",
           "level": 87,
           "count": 100
         }
@@ -10716,20 +10716,20 @@
           "count": 100
         },
         {
-          "id": 21264,
-          "name": "紅貓",
+          "id": 21127,
+          "name": "中秋月兔(黃)",
           "level": 85,
           "count": 34
         },
         {
           "id": 21265,
-          "name": "馬蜂",
+          "name": "中秋月兔(粉)",
           "level": 85,
           "count": 33
         },
         {
           "id": 21266,
-          "name": "TW蠍子",
+          "name": "阿狸",
           "level": 85,
           "count": 33
         },
@@ -10790,14 +10790,14 @@
           "count": 109
         },
         {
-          "id": 21259,
-          "name": "綠葉毒果凍雞",
+          "id": 21122,
+          "name": "南瓜",
           "level": 81,
           "count": 109
         },
         {
-          "id": 21263,
-          "name": "馬蜂",
+          "id": 21260,
+          "name": "毒蠍子",
           "level": 85,
           "count": 37
         },
@@ -10859,13 +10859,13 @@
         },
         {
           "id": 21259,
-          "name": "綠葉毒果凍雞",
+          "name": "毒果凍雞",
           "level": 81,
           "count": 70
         },
         {
           "id": 21261,
-          "name": "庫洛米濃",
+          "name": "綠葉果凍雞",
           "level": 81,
           "count": 69
         },
@@ -10876,8 +10876,8 @@
           "count": 41
         },
         {
-          "id": 21260,
-          "name": "毒蠍子",
+          "id": 21104,
+          "name": "黑貓",
           "level": 85,
           "count": 41
         }
@@ -10944,8 +10944,8 @@
           "count": 41
         },
         {
-          "id": 21259,
-          "name": "綠葉毒果凍雞",
+          "id": 21122,
+          "name": "南瓜",
           "level": 81,
           "count": 41
         }
@@ -11144,7 +11144,7 @@
       "primaryMonsters": [
         {
           "id": 21184,
-          "name": "幽靈死神",
+          "name": "殭屍雅奈絲",
           "level": 61,
           "count": 81
         },
@@ -11286,7 +11286,7 @@
         },
         {
           "id": 3778,
-          "name": "食人花妖",
+          "name": "蜜蜂",
           "level": 5,
           "count": 160
         }
@@ -11342,13 +11342,13 @@
         },
         {
           "id": 3781,
-          "name": "黑貓",
+          "name": "冰冷怪手",
           "level": 13,
           "count": 56
         },
         {
           "id": 3783,
-          "name": "紅貓",
+          "name": "酷力飛天豬",
           "level": 13,
           "count": 56
         }
@@ -11404,7 +11404,7 @@
         },
         {
           "id": 20958,
-          "name": "馬蜂",
+          "name": "明庫斯",
           "level": 38,
           "count": 152
         }
@@ -11460,13 +11460,13 @@
         },
         {
           "id": 20975,
-          "name": "芙莉塔",
+          "name": "黃土士兵",
           "level": 45,
           "count": 80
         },
         {
           "id": 20981,
-          "name": "鴨戰士",
+          "name": "尤博",
           "level": 45,
           "count": 80
         },
@@ -11478,7 +11478,7 @@
         },
         {
           "id": 20979,
-          "name": "芙莉塔",
+          "name": "黃土士兵",
           "level": 44,
           "count": 53
         }
@@ -11590,7 +11590,7 @@
         },
         {
           "id": 20791,
-          "name": "鐳射葉子精",
+          "name": "跳跳菇",
           "level": 23,
           "count": 143
         }
@@ -11646,7 +11646,7 @@
         },
         {
           "id": 21255,
-          "name": "酷力飛天豬",
+          "name": "紅貓",
           "level": 86,
           "count": 138
         }
@@ -11701,8 +11701,8 @@
           "count": 134
         },
         {
-          "id": 3776,
-          "name": "飛天豬",
+          "id": 3934,
+          "name": "食人花妖",
           "level": 4,
           "count": 134
         }
@@ -11758,7 +11758,7 @@
         },
         {
           "id": 21240,
-          "name": "陸行雞",
+          "name": "明庫斯",
           "level": 79,
           "count": 143
         }
@@ -11808,7 +11808,7 @@
       "primaryMonsters": [
         {
           "id": 20898,
-          "name": "陸行雞",
+          "name": "趴趴熊",
           "level": 38,
           "count": 122
         },
@@ -11869,14 +11869,14 @@
           "count": 179
         },
         {
-          "id": 20979,
-          "name": "芙莉塔",
+          "id": 21218,
+          "name": "土著人",
           "level": 44,
           "count": 80
         },
         {
           "id": 20980,
-          "name": "鴨戰士",
+          "name": "土著狩獵者",
           "level": 44,
           "count": 79
         },
@@ -11887,8 +11887,8 @@
           "count": 55
         },
         {
-          "id": 20975,
-          "name": "芙莉塔",
+          "id": 21209,
+          "name": "土著人",
           "level": 45,
           "count": 55
         }
@@ -11950,7 +11950,7 @@
         },
         {
           "id": 20999,
-          "name": "鴨戰士",
+          "name": "尤博",
           "level": 44,
           "count": 58
         },
@@ -11962,7 +11962,7 @@
         },
         {
           "id": 20998,
-          "name": "芙莉塔",
+          "name": "庭園-鐮刀守衛",
           "level": 48,
           "count": 58
         }
@@ -12032,10 +12032,10 @@
       "id": "gefenia01",
       "name": "葛帔尼亞",
       "totalMonsters": 297,
-      "monsterTypes": 19,
-      "normalMonsterCount": 294,
+      "monsterTypes": 20,
+      "normalMonsterCount": 293,
       "normalMonsterTypes": 16,
-      "combatMonsterCount": 294,
+      "combatMonsterCount": 293,
       "combatMonsterTypes": 16,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -12057,7 +12057,7 @@
           "id": 21697,
           "name": "刺客娃娃",
           "level": 105,
-          "count": 43
+          "count": 42
         },
         {
           "id": 1390,
@@ -12072,8 +12072,8 @@
           "count": 31
         }
       ],
-      "bossCount": 3,
-      "bossTypes": 3,
+      "bossCount": 4,
+      "bossTypes": 4,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -12100,10 +12100,10 @@
       "id": "gefenia02",
       "name": "葛帔尼亞",
       "totalMonsters": 268,
-      "monsterTypes": 18,
-      "normalMonsterCount": 265,
+      "monsterTypes": 19,
+      "normalMonsterCount": 264,
       "normalMonsterTypes": 15,
-      "combatMonsterCount": 265,
+      "combatMonsterCount": 264,
       "combatMonsterTypes": 15,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -12122,10 +12122,10 @@
           "count": 40
         },
         {
-          "id": 21694,
-          "name": "星槌鴨戰士",
+          "id": 21916,
+          "name": "邪惡芙莉塔",
           "level": 118,
-          "count": 34
+          "count": 33
         },
         {
           "id": 1371,
@@ -12140,8 +12140,8 @@
           "count": 30
         }
       ],
-      "bossCount": 3,
-      "bossTypes": 3,
+      "bossCount": 4,
+      "bossTypes": 4,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -12196,8 +12196,8 @@
           "count": 42
         },
         {
-          "id": 21694,
-          "name": "星槌鴨戰士",
+          "id": 21923,
+          "name": "黑暗怪手",
           "level": 118,
           "count": 42
         }
@@ -12422,10 +12422,10 @@
       "id": "gl_cas02",
       "name": "克雷斯特漢姆古城 2樓",
       "totalMonsters": 232,
-      "monsterTypes": 21,
-      "normalMonsterCount": 227,
+      "monsterTypes": 22,
+      "normalMonsterCount": 226,
       "normalMonsterTypes": 18,
-      "combatMonsterCount": 227,
+      "combatMonsterCount": 226,
       "combatMonsterTypes": 18,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -12456,8 +12456,8 @@
           "count": 29
         }
       ],
-      "bossCount": 5,
-      "bossTypes": 3,
+      "bossCount": 6,
+      "bossTypes": 4,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -12506,8 +12506,8 @@
           "count": 85
         },
         {
-          "id": 21382,
-          "name": "幽靈死神",
+          "id": 21419,
+          "name": "殭屍喬舒亞",
           "level": 80,
           "count": 85
         },
@@ -12518,8 +12518,8 @@
           "count": 78
         },
         {
-          "id": 21381,
-          "name": "幽靈死神",
+          "id": 21929,
+          "name": "殭屍喬舒亞",
           "level": 77,
           "count": 70
         }
@@ -12552,10 +12552,10 @@
       "id": "gl_chyard",
       "name": "克雷斯特漢姆古城 地下公墓",
       "totalMonsters": 349,
-      "monsterTypes": 11,
-      "normalMonsterCount": 348,
+      "monsterTypes": 12,
+      "normalMonsterCount": 347,
       "normalMonsterTypes": 10,
-      "combatMonsterCount": 348,
+      "combatMonsterCount": 347,
       "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -12575,13 +12575,13 @@
         },
         {
           "id": 21420,
-          "name": "妖火",
+          "name": "殭屍伊扎克",
           "level": 98,
-          "count": 75
+          "count": 74
         },
         {
-          "id": 21418,
-          "name": "廢柴殭屍",
+          "id": 21381,
+          "name": "殭屍鴨嘴獸",
           "level": 77,
           "count": 63
         },
@@ -12592,8 +12592,8 @@
           "count": 55
         }
       ],
-      "bossCount": 1,
-      "bossTypes": 1,
+      "bossCount": 2,
+      "bossTypes": 2,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -12643,7 +12643,7 @@
         },
         {
           "id": 21654,
-          "name": "暴炎蜘蛛",
+          "name": "艾力克",
           "level": 107,
           "count": 53
         },
@@ -12655,7 +12655,7 @@
         },
         {
           "id": 21656,
-          "name": "殺手娃娃",
+          "name": "開採機器人",
           "level": 104,
           "count": 29
         }
@@ -12704,8 +12704,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21653,
-          "name": "殭屍鴨嘴獸",
+          "id": 21376,
+          "name": "TW巫婆",
           "level": 100,
           "count": 59
         },
@@ -12829,7 +12829,7 @@
       "primaryMonsters": [
         {
           "id": 21630,
-          "name": "星槌鴨戰士",
+          "name": "古肋骨尼亞看守",
           "level": 115,
           "count": 127
         },
@@ -12841,7 +12841,7 @@
         },
         {
           "id": 21660,
-          "name": "幽靈死神",
+          "name": "庭園-鐮刀守衛",
           "level": 82,
           "count": 44
         }
@@ -12890,8 +12890,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21630,
-          "name": "星槌鴨戰士",
+          "id": 21931,
+          "name": "藍影巫婆",
           "level": 115,
           "count": 103
         },
@@ -12959,7 +12959,7 @@
         },
         {
           "id": 21426,
-          "name": "幽靈死神",
+          "name": "廢柴殭屍",
           "level": 89,
           "count": 36
         },
@@ -12971,7 +12971,7 @@
         },
         {
           "id": 21423,
-          "name": "幽靈死神",
+          "name": "廢柴殭屍",
           "level": 95,
           "count": 25
         },
@@ -13033,7 +13033,7 @@
         },
         {
           "id": 21423,
-          "name": "幽靈死神",
+          "name": "廢柴殭屍",
           "level": 95,
           "count": 38
         },
@@ -13045,7 +13045,7 @@
         },
         {
           "id": 21428,
-          "name": "幽靈死神",
+          "name": "廢柴殭屍",
           "level": 91,
           "count": 28
         }
@@ -13101,7 +13101,7 @@
         },
         {
           "id": 21375,
-          "name": "蝙蝠惡靈",
+          "name": "戰鬥船員遺骸",
           "level": 46,
           "count": 66
         },
@@ -13112,8 +13112,8 @@
           "count": 49
         },
         {
-          "id": 21379,
-          "name": "蝙蝠惡靈",
+          "id": 21925,
+          "name": "戰鬥船員遺骸",
           "level": 100,
           "count": 46
         }
@@ -13181,7 +13181,7 @@
         },
         {
           "id": 21435,
-          "name": "大尾蛇狐",
+          "name": "幼蟲惡靈",
           "level": 82,
           "count": 24
         }
@@ -13230,8 +13230,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21640,
-          "name": "魔法水晶",
+          "id": 21655,
+          "name": "時空守望者",
           "level": 104,
           "count": 135
         },
@@ -13299,7 +13299,7 @@
         },
         {
           "id": 21642,
-          "name": "大頭鯊",
+          "name": "妖魅虎魚",
           "level": 109,
           "count": 126
         }
@@ -13354,14 +13354,14 @@
           "count": 138
         },
         {
-          "id": 21398,
-          "name": "妖靈",
+          "id": 21401,
+          "name": "殭屍希培林",
           "level": 80,
           "count": 72
         },
         {
-          "id": 21401,
-          "name": "妖火",
+          "id": 21564,
+          "name": "殭屍鴨嘴獸",
           "level": 80,
           "count": 72
         }
@@ -13416,14 +13416,14 @@
           "count": 10
         },
         {
-          "id": 21646,
-          "name": "星槌鴨戰士",
+          "id": 21641,
+          "name": "批茲魔",
           "level": 100,
           "count": 6
         },
         {
-          "id": 21647,
-          "name": "幽靈死神",
+          "id": 21646,
+          "name": "冰之惡魔",
           "level": 100,
           "count": 6
         }
@@ -13478,8 +13478,8 @@
           "count": 60
         },
         {
-          "id": 21599,
-          "name": "水晶蜘蛛",
+          "id": 21935,
+          "name": "暗黑使徒",
           "level": 94,
           "count": 60
         },
@@ -13497,7 +13497,7 @@
         },
         {
           "id": 21608,
-          "name": "暗黑使徒",
+          "name": "冰翼獨角獸",
           "level": 90,
           "count": 33
         }
@@ -13559,7 +13559,7 @@
         },
         {
           "id": 21599,
-          "name": "水晶蜘蛛",
+          "name": "餓鬼兔",
           "level": 94,
           "count": 26
         },
@@ -13571,7 +13571,7 @@
         },
         {
           "id": 21598,
-          "name": "刺客娃娃",
+          "name": "蠍子守衛",
           "level": 96,
           "count": 26
         }
@@ -13627,7 +13627,7 @@
         },
         {
           "id": 21616,
-          "name": "殭屍鴨嘴獸",
+          "name": "飛天寶貝",
           "level": 97,
           "count": 67
         },
@@ -13638,8 +13638,8 @@
           "count": 40
         },
         {
-          "id": 21598,
-          "name": "刺客娃娃",
+          "id": 21937,
+          "name": "布偶",
           "level": 96,
           "count": 40
         }
@@ -13689,7 +13689,7 @@
       "primaryMonsters": [
         {
           "id": 21450,
-          "name": "鴨嘴蛙",
+          "name": "搗蛋忍猴仔",
           "level": 68,
           "count": 102
         },
@@ -13923,8 +13923,8 @@
           "count": 105
         },
         {
-          "id": 21272,
-          "name": "飛天豬",
+          "id": 21247,
+          "name": "阿狸",
           "level": 90,
           "count": 105
         },
@@ -13936,7 +13936,7 @@
         },
         {
           "id": 21271,
-          "name": "酷力飛天豬",
+          "name": "諾格",
           "level": 84,
           "count": 36
         }
@@ -13969,10 +13969,10 @@
       "id": "hu_fild02",
       "name": "毀葛原野",
       "totalMonsters": 455,
-      "monsterTypes": 10,
-      "normalMonsterCount": 452,
+      "monsterTypes": 11,
+      "normalMonsterCount": 451,
       "normalMonsterTypes": 9,
-      "combatMonsterCount": 452,
+      "combatMonsterCount": 451,
       "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -13992,13 +13992,13 @@
         },
         {
           "id": 21272,
-          "name": "飛天豬",
+          "name": "中秋月兔(黃)",
           "level": 90,
-          "count": 126
+          "count": 125
         }
       ],
-      "bossCount": 3,
-      "bossTypes": 1,
+      "bossCount": 4,
+      "bossTypes": 2,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -14047,14 +14047,14 @@
           "count": 100
         },
         {
-          "id": 21271,
-          "name": "酷力飛天豬",
+          "id": 21241,
+          "name": "中秋月兔(粉)",
           "level": 84,
           "count": 100
         },
         {
           "id": 21272,
-          "name": "飛天豬",
+          "name": "中秋月兔(黃)",
           "level": 90,
           "count": 50
         }
@@ -14110,7 +14110,7 @@
         },
         {
           "id": 21271,
-          "name": "酷力飛天豬",
+          "name": "諾格",
           "level": 84,
           "count": 130
         }
@@ -14177,8 +14177,8 @@
           "count": 35
         },
         {
-          "id": 21040,
-          "name": "維京虎魚",
+          "id": 21232,
+          "name": "虎魚拳擊手",
           "level": 43,
           "count": 35
         },
@@ -14254,11 +14254,11 @@
       "id": "ice_dun01",
       "name": "拉赫冰穴 1樓",
       "totalMonsters": 177,
-      "monsterTypes": 8,
+      "monsterTypes": 9,
       "normalMonsterCount": 177,
-      "normalMonsterTypes": 8,
+      "normalMonsterTypes": 9,
       "combatMonsterCount": 177,
-      "combatMonsterTypes": 8,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 98,
@@ -14277,7 +14277,7 @@
         },
         {
           "id": 21442,
-          "name": "魔法水晶",
+          "name": "冰冰小子",
           "level": 98,
           "count": 76
         }
@@ -14401,7 +14401,7 @@
         },
         {
           "id": 21657,
-          "name": "水晶娃娃",
+          "name": "冰冰小子",
           "level": 110,
           "count": 35
         },
@@ -14413,7 +14413,7 @@
         },
         {
           "id": 21658,
-          "name": "魔法水晶",
+          "name": "火元素",
           "level": 103,
           "count": 29
         }
@@ -14499,8 +14499,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21371,
-          "name": "蠍子守衛",
+          "id": 21940,
+          "name": "縫合",
           "level": 58,
           "count": 171
         },
@@ -14629,8 +14629,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21371,
-          "name": "蠍子守衛",
+          "id": 21940,
+          "name": "縫合",
           "level": 58,
           "count": 112
         },
@@ -14747,8 +14747,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21371,
-          "name": "蠍子守衛",
+          "id": 21940,
+          "name": "縫合",
           "level": 58,
           "count": 130
         },
@@ -15340,7 +15340,7 @@
         },
         {
           "id": 21346,
-          "name": "魔法水晶",
+          "name": "艾力克",
           "level": 40,
           "count": 88
         },
@@ -15419,8 +15419,8 @@
           "count": 30
         },
         {
-          "id": 21348,
-          "name": "章頭鼠目",
+          "id": 21942,
+          "name": "妖魅虎魚",
           "level": 45,
           "count": 30
         }
@@ -15481,14 +15481,14 @@
           "count": 60
         },
         {
-          "id": 21351,
-          "name": "尖刺海膽",
+          "id": 21945,
+          "name": "獨角螺",
           "level": 48,
           "count": 60
         },
         {
           "id": 21356,
-          "name": "章頭虎目",
+          "name": "針刺海馬",
           "level": 53,
           "count": 41
         },
@@ -15630,7 +15630,7 @@
       "primaryMonsters": [
         {
           "id": 21370,
-          "name": "魔法水晶",
+          "name": "綠藻精",
           "level": 51,
           "count": 124
         },
@@ -15710,13 +15710,13 @@
         },
         {
           "id": 21687,
-          "name": "章頭虎目",
+          "name": "毒刺河豚",
           "level": 110,
           "count": 41
         },
         {
           "id": 21688,
-          "name": "章頭鼠目",
+          "name": "咕嘟嘟",
           "level": 113,
           "count": 34
         },
@@ -16495,7 +16495,7 @@
       "primaryMonsters": [
         {
           "id": 21710,
-          "name": "彈跳侏儒",
+          "name": "暴走鴨戰士",
           "level": 119,
           "count": 70
         },
@@ -16717,7 +16717,7 @@
         },
         {
           "id": 21667,
-          "name": "粉紅侏儒",
+          "name": "混沌守衛",
           "level": 112,
           "count": 55
         },
@@ -16729,7 +16729,7 @@
         },
         {
           "id": 21668,
-          "name": "暴走鴨戰士",
+          "name": "古肋骨尼亞看守",
           "level": 100,
           "count": 30
         }
@@ -16778,8 +16778,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21672,
-          "name": "粉紅侏儒",
+          "id": 21949,
+          "name": "實驗室惡夢的西伯克",
           "level": 112,
           "count": 54
         },
@@ -16797,7 +16797,7 @@
         },
         {
           "id": 21691,
-          "name": "暴走鴨戰士",
+          "name": "怪手",
           "level": 115,
           "count": 24
         }
@@ -17176,7 +17176,7 @@
       "primaryMonsters": [
         {
           "id": 21676,
-          "name": "變異蚯蚓",
+          "name": "餓鬼兔",
           "level": 95,
           "count": 181
         },
@@ -17447,8 +17447,8 @@
           "count": 100
         },
         {
-          "id": 21268,
-          "name": "南瓜",
+          "id": 21254,
+          "name": "中秋月兔(白)",
           "level": 84,
           "count": 100
         },
@@ -17460,7 +17460,7 @@
         },
         {
           "id": 21270,
-          "name": "咕嚕咕布布",
+          "name": "中秋月兔(粉)",
           "level": 92,
           "count": 40
         }
@@ -17515,8 +17515,8 @@
           "count": 130
         },
         {
-          "id": 21270,
-          "name": "咕嚕咕布布",
+          "id": 21283,
+          "name": "嘟嘟",
           "level": 92,
           "count": 130
         }
@@ -17603,7 +17603,7 @@
       "primaryMonsters": [
         {
           "id": 21563,
-          "name": "幽靈死神",
+          "name": "毒眼精靈",
           "level": 80,
           "count": 98
         },
@@ -17659,7 +17659,7 @@
       "primaryMonsters": [
         {
           "id": 21561,
-          "name": "幽靈死神",
+          "name": "骸骨戰士",
           "level": 87,
           "count": 63
         },
@@ -17677,7 +17677,7 @@
         },
         {
           "id": 21179,
-          "name": "幽靈死神",
+          "name": "骸骨戰士",
           "level": 58,
           "count": 27
         }
@@ -17726,8 +17726,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21561,
-          "name": "幽靈死神",
+          "id": 21955,
+          "name": "腐化骸骨",
           "level": 87,
           "count": 48
         },
@@ -17745,7 +17745,7 @@
         },
         {
           "id": 21586,
-          "name": "星槌鴨戰士",
+          "name": "怪手",
           "level": 82,
           "count": 28
         },
@@ -17807,7 +17807,7 @@
         },
         {
           "id": 21464,
-          "name": "扭扭蛋",
+          "name": "中秋月兔(白)",
           "level": 83,
           "count": 60
         },
@@ -17825,7 +17825,7 @@
         },
         {
           "id": 21466,
-          "name": "珍珠樹精",
+          "name": "中秋月兔(粉)",
           "level": 73,
           "count": 28
         }
@@ -17986,13 +17986,13 @@
         },
         {
           "id": 21497,
-          "name": "酷猴小皮",
+          "name": "青綠沼澤蛇",
           "level": 115,
           "count": 67
         },
         {
           "id": 21501,
-          "name": "彈跳殭屍",
+          "name": "怒威爾",
           "level": 105,
           "count": 47
         },
@@ -18227,7 +18227,7 @@
         },
         {
           "id": 21648,
-          "name": "混沌守衛",
+          "name": "粉紅侏儒",
           "level": 107,
           "count": 41
         },
@@ -18346,10 +18346,10 @@
       "id": "mal_dun01",
       "name": "星光珊瑚地區",
       "totalMonsters": 287,
-      "monsterTypes": 10,
-      "normalMonsterCount": 286,
+      "monsterTypes": 11,
+      "normalMonsterCount": 285,
       "normalMonsterTypes": 9,
-      "combatMonsterCount": 286,
+      "combatMonsterCount": 285,
       "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -18365,7 +18365,7 @@
           "id": 21568,
           "name": "魔法水晶",
           "level": 87,
-          "count": 61
+          "count": 60
         },
         {
           "id": 2197,
@@ -18375,7 +18375,7 @@
         },
         {
           "id": 21566,
-          "name": "章頭虎目",
+          "name": "巨毒水母",
           "level": 91,
           "count": 58
         },
@@ -18386,8 +18386,8 @@
           "count": 45
         }
       ],
-      "bossCount": 1,
-      "bossTypes": 1,
+      "bossCount": 2,
+      "bossTypes": 2,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -18511,7 +18511,7 @@
         },
         {
           "id": 21507,
-          "name": "愛莉娃",
+          "name": "沼澤食人者",
           "level": 114,
           "count": 148
         },
@@ -18596,8 +18596,8 @@
           "count": 37
         },
         {
-          "id": 21515,
-          "name": "懶惰的狸貓",
+          "id": 21398,
+          "name": "烏帕魯帕",
           "level": 128,
           "count": 37
         }
@@ -18630,10 +18630,10 @@
       "id": "man_fild03",
       "name": "魔怒克原野",
       "totalMonsters": 200,
-      "monsterTypes": 9,
-      "normalMonsterCount": 199,
+      "monsterTypes": 10,
+      "normalMonsterCount": 198,
       "normalMonsterTypes": 8,
-      "combatMonsterCount": 199,
+      "combatMonsterCount": 198,
       "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -18652,12 +18652,6 @@
           "count": 33
         },
         {
-          "id": 21509,
-          "name": "酷猴小皮",
-          "level": 123,
-          "count": 33
-        },
-        {
           "id": 1987,
           "name": "變異蜈蚣",
           "level": 125,
@@ -18671,13 +18665,19 @@
         },
         {
           "id": 21515,
-          "name": "懶惰的狸貓",
+          "name": "愛拉拉大閘蟹",
           "level": 128,
           "count": 33
+        },
+        {
+          "id": 21337,
+          "name": "別碰我",
+          "level": 123,
+          "count": 32
         }
       ],
-      "bossCount": 1,
-      "bossTypes": 1,
+      "bossCount": 2,
+      "bossTypes": 2,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -18794,8 +18794,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 20888,
-          "name": "變異蚯蚓",
+          "id": 21120,
+          "name": "寶物青蛙",
           "level": 22,
           "count": 115
         },
@@ -18857,7 +18857,7 @@
       "primaryMonsters": [
         {
           "id": 21151,
-          "name": "彈跳侏儒",
+          "name": "蝙蝠惡靈",
           "level": 42,
           "count": 115
         },
@@ -18918,8 +18918,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21151,
-          "name": "彈跳侏儒",
+          "id": 21958,
+          "name": "粉紅侏儒",
           "level": 42,
           "count": 106
         },
@@ -18987,7 +18987,7 @@
         },
         {
           "id": 20829,
-          "name": "鴨嘴蛙",
+          "name": "小花貓",
           "level": 25,
           "count": 167
         }
@@ -19042,8 +19042,8 @@
           "count": 154
         },
         {
-          "id": 20911,
-          "name": "鐳射葉子精",
+          "id": 21653,
+          "name": "櫻花山",
           "level": 34,
           "count": 154
         }
@@ -19154,8 +19154,8 @@
           "count": 162
         },
         {
-          "id": 21224,
-          "name": "多哈龍",
+          "id": 21471,
+          "name": "格里芬莫多基",
           "level": 65,
           "count": 142
         }
@@ -19210,8 +19210,8 @@
           "count": 166
         },
         {
-          "id": 21228,
-          "name": "粉色力塞拉",
+          "id": 21607,
+          "name": "懶惰的狸貓",
           "level": 75,
           "count": 166
         }
@@ -19266,8 +19266,8 @@
           "count": 100
         },
         {
-          "id": 20882,
-          "name": "鐳射葉子精",
+          "id": 21128,
+          "name": "黑魔法教材",
           "level": 26,
           "count": 100
         },
@@ -19278,8 +19278,8 @@
           "count": 70
         },
         {
-          "id": 20884,
-          "name": "小花貓",
+          "id": 21194,
+          "name": "雪哈奇",
           "level": 29,
           "count": 50
         }
@@ -19334,8 +19334,8 @@
           "count": 161
         },
         {
-          "id": 21103,
-          "name": "多哈龍",
+          "id": 21465,
+          "name": "和服貓",
           "level": 59,
           "count": 141
         }
@@ -19503,7 +19503,7 @@
         },
         {
           "id": 21091,
-          "name": "鐳射葉子精",
+          "name": "櫻花之熊",
           "level": 47,
           "count": 194
         }
@@ -19738,14 +19738,14 @@
           "count": 153
         },
         {
-          "id": 20759,
-          "name": "蛇妖引導者",
+          "id": 21828,
+          "name": "沙猴",
           "level": 25,
           "count": 153
         },
         {
-          "id": 20758,
-          "name": "嘉莉娃",
+          "id": 21829,
+          "name": "壞壞格拉斯",
           "level": 23,
           "count": 69
         },
@@ -19807,13 +19807,13 @@
         },
         {
           "id": 20982,
-          "name": "蛇妖引導者",
+          "name": "普伊德",
           "level": 45,
           "count": 82
         },
         {
           "id": 20997,
-          "name": "獨眼忍狐",
+          "name": "酷酷蟻",
           "level": 45,
           "count": 82
         }
@@ -19869,7 +19869,7 @@
         },
         {
           "id": 20889,
-          "name": "壞壞格拉斯",
+          "name": "泥漿黏黏怪",
           "level": 2,
           "count": 214
         }
@@ -19924,8 +19924,8 @@
           "count": 137
         },
         {
-          "id": 20895,
-          "name": "普伊德",
+          "id": 21822,
+          "name": "花果山猴子",
           "level": 12,
           "count": 137
         },
@@ -19937,7 +19937,7 @@
         },
         {
           "id": 20896,
-          "name": "蛇妖引導者",
+          "name": "獨眼忍狐",
           "level": 14,
           "count": 137
         }
@@ -19993,7 +19993,7 @@
         },
         {
           "id": 20894,
-          "name": "朱古八腳蟲",
+          "name": "飢餓的曠野禿鷹",
           "level": 9,
           "count": 65
         },
@@ -20061,7 +20061,7 @@
         },
         {
           "id": 20996,
-          "name": "獨眼忍狐",
+          "name": "酷酷蟻",
           "level": 48,
           "count": 140
         }
@@ -20116,8 +20116,8 @@
           "count": 130
         },
         {
-          "id": 21446,
-          "name": "壞壞格拉斯",
+          "id": 21824,
+          "name": "泥漿黏黏怪",
           "level": 61,
           "count": 130
         }
@@ -20173,7 +20173,7 @@
         },
         {
           "id": 21445,
-          "name": "朱古八腳蟲",
+          "name": "沙猴",
           "level": 63,
           "count": 170
         }
@@ -20396,8 +20396,8 @@
           "count": 72
         },
         {
-          "id": 21127,
-          "name": "紅貓",
+          "id": 21136,
+          "name": "腐化蜘蛛",
           "level": 24,
           "count": 72
         },
@@ -20408,8 +20408,8 @@
           "count": 28
         },
         {
-          "id": 21124,
-          "name": "綠葉毒果凍雞",
+          "id": 21959,
+          "name": "廚房-甜點師",
           "level": 30,
           "count": 28
         }
@@ -20544,8 +20544,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21364,
-          "name": "幽靈死神",
+          "id": 21961,
+          "name": "妖靈",
           "level": 55,
           "count": 76
         },
@@ -20607,7 +20607,7 @@
       "primaryMonsters": [
         {
           "id": 21373,
-          "name": "幽靈死神",
+          "name": "毒眼精靈",
           "level": 59,
           "count": 69
         },
@@ -20618,8 +20618,8 @@
           "count": 62
         },
         {
-          "id": 21364,
-          "name": "幽靈死神",
+          "id": 21353,
+          "name": "毒眼精靈",
           "level": 55,
           "count": 49
         },
@@ -20754,8 +20754,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21366,
-          "name": "幽靈死神",
+          "id": 21963,
+          "name": "妖火",
           "level": 52,
           "count": 99
         },
@@ -21113,7 +21113,7 @@
         },
         {
           "id": 21558,
-          "name": "南瓜",
+          "name": "腐化的溫蒂妮",
           "level": 81,
           "count": 74
         },
@@ -21124,8 +21124,8 @@
           "count": 37
         },
         {
-          "id": 21185,
-          "name": "暴炎蜘蛛",
+          "id": 21965,
+          "name": "幼蟲惡靈",
           "level": 65,
           "count": 33
         }
@@ -21186,14 +21186,14 @@
           "count": 35
         },
         {
-          "id": 21558,
-          "name": "南瓜",
+          "id": 21967,
+          "name": "殺手娃娃",
           "level": 81,
           "count": 35
         },
         {
           "id": 21577,
-          "name": "殺手娃娃",
+          "name": "時空守望者",
           "level": 82,
           "count": 31
         },
@@ -21255,7 +21255,7 @@
         },
         {
           "id": 21587,
-          "name": "芙莉塔",
+          "name": "被活捉的惡靈礦工",
           "level": 87,
           "count": 68
         },
@@ -21316,8 +21316,8 @@
           "count": 56
         },
         {
-          "id": 21460,
-          "name": "和服貓",
+          "id": 21226,
+          "name": "多哈龍",
           "level": 70,
           "count": 56
         },
@@ -21328,8 +21328,8 @@
           "count": 42
         },
         {
-          "id": 21228,
-          "name": "粉色力塞拉",
+          "id": 21607,
+          "name": "懶惰的狸貓",
           "level": 75,
           "count": 42
         }
@@ -21385,7 +21385,7 @@
         },
         {
           "id": 21184,
-          "name": "幽靈死神",
+          "name": "殭屍雅奈絲",
           "level": 61,
           "count": 20
         }
@@ -21479,7 +21479,7 @@
       "primaryMonsters": [
         {
           "id": 21487,
-          "name": "冤魂",
+          "name": "殭屍伊斯萍",
           "level": 102,
           "count": 67
         },
@@ -21496,8 +21496,8 @@
           "count": 33
         },
         {
-          "id": 21481,
-          "name": "夜宵陵",
+          "id": 21834,
+          "name": "殭屍蒂琪愛兒",
           "level": 108,
           "count": 33
         }
@@ -21546,14 +21546,14 @@
       },
       "primaryMonsters": [
         {
-          "id": 21481,
-          "name": "夜宵陵",
+          "id": 21495,
+          "name": "殭屍美拉",
           "level": 108,
           "count": 31
         },
         {
-          "id": 21495,
-          "name": "冤魂",
+          "id": 21831,
+          "name": "殭屍伊扎克",
           "level": 108,
           "count": 31
         },
@@ -21615,7 +21615,7 @@
       "primaryMonsters": [
         {
           "id": 21479,
-          "name": "冤魂",
+          "name": "夜宵陵",
           "level": 101,
           "count": 52
         },
@@ -21633,7 +21633,7 @@
         },
         {
           "id": 21481,
-          "name": "夜宵陵",
+          "name": "冤魂",
           "level": 108,
           "count": 25
         }
@@ -21720,7 +21720,7 @@
       "primaryMonsters": [
         {
           "id": 21701,
-          "name": "刺客娃娃",
+          "name": "格尼爾",
           "level": 119,
           "count": 18
         },
@@ -21794,13 +21794,13 @@
         },
         {
           "id": 21740,
-          "name": "邪惡芙莉塔",
+          "name": "飛天寶貝",
           "level": 128,
           "count": 40
         },
         {
-          "id": 21706,
-          "name": "飛天寶貝",
+          "id": 21969,
+          "name": "怨念獸",
           "level": 126,
           "count": 27
         }
@@ -21856,7 +21856,7 @@
         },
         {
           "id": 21701,
-          "name": "刺客娃娃",
+          "name": "格尼爾",
           "level": 119,
           "count": 24
         }
@@ -21912,7 +21912,7 @@
         },
         {
           "id": 21166,
-          "name": "殭屍鴨嘴獸",
+          "name": "幽靈海星",
           "level": 51,
           "count": 25
         }
@@ -22203,7 +22203,7 @@
         },
         {
           "id": 20886,
-          "name": "幽靈死神",
+          "name": "沮喪菇",
           "level": 27,
           "count": 19
         },
@@ -22276,14 +22276,14 @@
           "count": 53
         },
         {
-          "id": 21155,
-          "name": "幽靈死神",
+          "id": 21975,
+          "name": "妖火",
           "level": 50,
           "count": 53
         },
         {
-          "id": 21157,
-          "name": "幽靈死神",
+          "id": 21976,
+          "name": "妖火",
           "level": 34,
           "count": 38
         },
@@ -22419,7 +22419,7 @@
       "primaryMonsters": [
         {
           "id": 21180,
-          "name": "星槌鴨戰士",
+          "name": "腐化骸骨",
           "level": 64,
           "count": 73
         },
@@ -22481,13 +22481,13 @@
       "primaryMonsters": [
         {
           "id": 21550,
-          "name": "星槌鴨戰士",
+          "name": "殭屍路西安",
           "level": 68,
           "count": 42
         },
         {
           "id": 21551,
-          "name": "幽靈死神",
+          "name": "妖火",
           "level": 68,
           "count": 41
         },
@@ -22567,7 +22567,7 @@
         },
         {
           "id": 3832,
-          "name": "食人花妖",
+          "name": "魔鏡葉子精",
           "level": 8,
           "count": 181
         }
@@ -22623,7 +22623,7 @@
         },
         {
           "id": 20752,
-          "name": "小花貓",
+          "name": "海苔多多熊",
           "level": 18,
           "count": 142
         }
@@ -22678,8 +22678,8 @@
           "count": 130
         },
         {
-          "id": 3890,
-          "name": "魔鏡葉子精",
+          "id": 3932,
+          "name": "TW蠍子",
           "level": 6,
           "count": 130
         }
@@ -22712,10 +22712,10 @@
       "id": "pay_fild04",
       "name": "蘇克拉特沙漠",
       "totalMonsters": 432,
-      "monsterTypes": 12,
-      "normalMonsterCount": 428,
+      "monsterTypes": 14,
+      "normalMonsterCount": 426,
       "normalMonsterTypes": 8,
-      "combatMonsterCount": 422,
+      "combatMonsterCount": 420,
       "combatMonsterTypes": 6,
       "resourceMonsterCount": 6,
       "levelRange": {
@@ -22728,10 +22728,10 @@
       },
       "primaryMonsters": [
         {
-          "id": 20881,
-          "name": "嘉莉娃",
+          "id": 20786,
+          "name": "綠葉毒果凍雞",
           "level": 30,
-          "count": 210
+          "count": 208
         },
         {
           "id": 1031,
@@ -22740,8 +22740,8 @@
           "count": 141
         }
       ],
-      "bossCount": 4,
-      "bossTypes": 4,
+      "bossCount": 6,
+      "bossTypes": 6,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -22791,7 +22791,7 @@
         },
         {
           "id": 20751,
-          "name": "毒果凍雞",
+          "name": "愛莉娃",
           "level": 17,
           "count": 140
         }
@@ -22846,8 +22846,8 @@
           "count": 174
         },
         {
-          "id": 20879,
-          "name": "小花貓",
+          "id": 21140,
+          "name": "鴨嘴蛙",
           "level": 29,
           "count": 154
         }
@@ -22903,7 +22903,7 @@
         },
         {
           "id": 20754,
-          "name": "綠葉毒果凍雞",
+          "name": "珍珠樹精",
           "level": 18,
           "count": 148
         }
@@ -22959,7 +22959,7 @@
         },
         {
           "id": 20912,
-          "name": "冠葉蚯",
+          "name": "馬蜂",
           "level": 32,
           "count": 181
         }
@@ -23015,7 +23015,7 @@
         },
         {
           "id": 21098,
-          "name": "瓶蓋果凍雞",
+          "name": "橡皮泡泡",
           "level": 55,
           "count": 129
         },
@@ -23026,8 +23026,8 @@
           "count": 64
         },
         {
-          "id": 21099,
-          "name": "粉色力塞拉",
+          "id": 21089,
+          "name": "冠葉蚯",
           "level": 55,
           "count": 64
         },
@@ -23256,7 +23256,7 @@
         },
         {
           "id": 20736,
-          "name": "飛天豬",
+          "name": "墨鏡貓",
           "level": 13,
           "count": 169
         },
@@ -23268,7 +23268,7 @@
         },
         {
           "id": 20695,
-          "name": "馬蜂",
+          "name": "蜜蜂",
           "level": 19,
           "count": 65
         }
@@ -23323,8 +23323,8 @@
           "count": 196
         },
         {
-          "id": 3933,
-          "name": "布布",
+          "id": 3780,
+          "name": "黑貓",
           "level": 3,
           "count": 196
         }
@@ -23357,10 +23357,10 @@
       "id": "prt_fild02",
       "name": "普隆德拉原野",
       "totalMonsters": 543,
-      "monsterTypes": 9,
-      "normalMonsterCount": 542,
+      "monsterTypes": 10,
+      "normalMonsterCount": 541,
       "normalMonsterTypes": 8,
-      "combatMonsterCount": 539,
+      "combatMonsterCount": 538,
       "combatMonsterTypes": 7,
       "resourceMonsterCount": 3,
       "levelRange": {
@@ -23382,11 +23382,11 @@
           "id": 20760,
           "name": "馬蜂",
           "level": 21,
-          "count": 188
+          "count": 187
         }
       ],
-      "bossCount": 1,
-      "bossTypes": 1,
+      "bossCount": 2,
+      "bossTypes": 2,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -23435,8 +23435,8 @@
           "count": 127
         },
         {
-          "id": 20961,
-          "name": "馬蜂",
+          "id": 20914,
+          "name": "紅貓",
           "level": 38,
           "count": 108
         }
@@ -23492,19 +23492,19 @@
         },
         {
           "id": 20695,
-          "name": "馬蜂",
+          "name": "蜜蜂",
           "level": 19,
           "count": 38
         },
         {
           "id": 3782,
-          "name": "紅貓",
+          "name": "酷力飛天豬",
           "level": 19,
           "count": 37
         },
         {
           "id": 20755,
-          "name": "TW蠍子",
+          "name": "黑貓",
           "level": 19,
           "count": 37
         }
@@ -23559,8 +23559,8 @@
           "count": 199
         },
         {
-          "id": 3686,
-          "name": "TW蠍子",
+          "id": 3833,
+          "name": "葉子精",
           "level": 11,
           "count": 199
         }
@@ -23672,19 +23672,19 @@
         },
         {
           "id": 20739,
-          "name": "TW蠍子",
+          "name": "安培卡",
           "level": 15,
           "count": 68
         },
         {
           "id": 20741,
-          "name": "紅貓",
+          "name": "阿狸",
           "level": 15,
           "count": 68
         },
         {
           "id": 20742,
-          "name": "庫洛米濃",
+          "name": "中秋月兔(黃)",
           "level": 15,
           "count": 68
         },
@@ -23888,7 +23888,7 @@
         },
         {
           "id": 20957,
-          "name": "南瓜",
+          "name": "羽翼水晶",
           "level": 34,
           "count": 157
         }
@@ -23937,8 +23937,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21025,
-          "name": "芙莉塔",
+          "id": 21021,
+          "name": "怨恨的黃土士兵",
           "level": 49,
           "count": 131
         },
@@ -23956,7 +23956,7 @@
         },
         {
           "id": 21095,
-          "name": "南瓜",
+          "name": "布布",
           "level": 48,
           "count": 50
         },
@@ -24011,8 +24011,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21145,
-          "name": "飛天豬",
+          "id": 20829,
+          "name": "小花貓",
           "level": 25,
           "count": 16
         }
@@ -24067,14 +24067,14 @@
           "count": 32
         },
         {
-          "id": 21124,
-          "name": "綠葉毒果凍雞",
+          "id": 20960,
+          "name": "南瓜",
           "level": 30,
           "count": 17
         },
         {
-          "id": 21142,
-          "name": "毒果凍雞",
+          "id": 21124,
+          "name": "魔力的沙漏",
           "level": 30,
           "count": 17
         }
@@ -24107,10 +24107,10 @@
       "id": "prt_maze03",
       "name": "普隆德拉迷宮森林 3樓",
       "totalMonsters": 280,
-      "monsterTypes": 25,
-      "normalMonsterCount": 276,
+      "monsterTypes": 27,
+      "normalMonsterCount": 274,
       "normalMonsterTypes": 21,
-      "combatMonsterCount": 249,
+      "combatMonsterCount": 247,
       "combatMonsterTypes": 15,
       "resourceMonsterCount": 27,
       "levelRange": {
@@ -24153,8 +24153,8 @@
           "count": 25
         }
       ],
-      "bossCount": 4,
-      "bossTypes": 4,
+      "bossCount": 6,
+      "bossTypes": 6,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -24278,7 +24278,7 @@
         },
         {
           "id": 21116,
-          "name": "馬蜂",
+          "name": "碧蠶寶寶",
           "level": 20,
           "count": 106
         },
@@ -24289,8 +24289,8 @@
           "count": 66
         },
         {
-          "id": 21118,
-          "name": "章頭鼠目",
+          "id": 21136,
+          "name": "腐化蜘蛛",
           "level": 24,
           "count": 66
         }
@@ -24531,14 +24531,14 @@
           "count": 145
         },
         {
-          "id": 21287,
-          "name": "飛天豬",
+          "id": 21331,
+          "name": "中秋月兔(白)",
           "level": 103,
           "count": 145
         },
         {
-          "id": 21285,
-          "name": "酷力飛天豬",
+          "id": 21277,
+          "name": "中秋月兔(粉)",
           "level": 95,
           "count": 55
         }
@@ -24593,8 +24593,8 @@
           "count": 154
         },
         {
-          "id": 21289,
-          "name": "陸行雞",
+          "id": 21840,
+          "name": "重金屬",
           "level": 101,
           "count": 154
         }
@@ -24650,7 +24650,7 @@
         },
         {
           "id": 21329,
-          "name": "飛天豬",
+          "name": "果子豬",
           "level": 101,
           "count": 155
         }
@@ -24706,7 +24706,7 @@
         },
         {
           "id": 21485,
-          "name": "芙莉塔",
+          "name": "沙漠鴨戰士",
           "level": 101,
           "count": 81
         },
@@ -24724,7 +24724,7 @@
         },
         {
           "id": 21483,
-          "name": "鴨戰士",
+          "name": "毀滅芙莉塔",
           "level": 107,
           "count": 81
         }
@@ -24780,7 +24780,7 @@
         },
         {
           "id": 21489,
-          "name": "芙莉塔",
+          "name": "鴨戰士",
           "level": 108,
           "count": 68
         }
@@ -24836,13 +24836,13 @@
         },
         {
           "id": 21288,
-          "name": "飛天豬",
+          "name": "漂白",
           "level": 100,
           "count": 159
         },
         {
           "id": 21285,
-          "name": "酷力飛天豬",
+          "name": "寶物青蛙",
           "level": 95,
           "count": 94
         },
@@ -25016,13 +25016,13 @@
         },
         {
           "id": 21277,
-          "name": "紅貓",
+          "name": "中秋月兔(粉)",
           "level": 95,
           "count": 120
         },
         {
           "id": 21280,
-          "name": "毒蠍子",
+          "name": "中秋月兔(白)",
           "level": 95,
           "count": 120
         }
@@ -25078,7 +25078,7 @@
         },
         {
           "id": 21730,
-          "name": "邪惡芙莉塔",
+          "name": "混沌守衛",
           "level": 123,
           "count": 72
         },
@@ -25139,8 +25139,8 @@
           "count": 110
         },
         {
-          "id": 21732,
-          "name": "飛天寶貝",
+          "id": 21989,
+          "name": "黑暗怪手",
           "level": 124,
           "count": 92
         },
@@ -25151,8 +25151,8 @@
           "count": 38
         },
         {
-          "id": 21730,
-          "name": "邪惡芙莉塔",
+          "id": 21987,
+          "name": "飛天寶貝",
           "level": 123,
           "count": 38
         }
@@ -25207,8 +25207,8 @@
           "count": 86
         },
         {
-          "id": 21726,
-          "name": "飛天寶貝",
+          "id": 21983,
+          "name": "魂之冤魔",
           "level": 122,
           "count": 66
         },
@@ -25220,7 +25220,7 @@
         },
         {
           "id": 21723,
-          "name": "刺客娃娃",
+          "name": "暴怒高登",
           "level": 124,
           "count": 57
         }
@@ -25331,8 +25331,8 @@
           "count": 84
         },
         {
-          "id": 21742,
-          "name": "飛天寶貝",
+          "id": 21995,
+          "name": "暗影",
           "level": 128,
           "count": 84
         }
@@ -25462,7 +25462,7 @@
         },
         {
           "id": 21510,
-          "name": "珍珠樹精",
+          "name": "高原劇毒蜘蛛",
           "level": 113,
           "count": 98
         },
@@ -25473,8 +25473,8 @@
           "count": 68
         },
         {
-          "id": 21503,
-          "name": "懶惰的狸貓",
+          "id": 21850,
+          "name": "大羽翼曠野禿鷹",
           "level": 117,
           "count": 68
         },
@@ -25581,10 +25581,10 @@
       "id": "spl_fild03",
       "name": "史波浪壯麗原野",
       "totalMonsters": 339,
-      "monsterTypes": 8,
-      "normalMonsterCount": 337,
+      "monsterTypes": 9,
+      "normalMonsterCount": 336,
       "normalMonsterTypes": 7,
-      "combatMonsterCount": 337,
+      "combatMonsterCount": 336,
       "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -25603,10 +25603,10 @@
           "count": 74
         },
         {
-          "id": 21490,
-          "name": "特使蜻蜓",
+          "id": 20757,
+          "name": "酷猴小皮",
           "level": 109,
-          "count": 74
+          "count": 73
         },
         {
           "id": 1992,
@@ -25615,8 +25615,8 @@
           "count": 52
         },
         {
-          "id": 21502,
-          "name": "酷猴小皮",
+          "id": 21849,
+          "name": "越獄鸚鵡",
           "level": 120,
           "count": 52
         },
@@ -25627,8 +25627,8 @@
           "count": 42
         }
       ],
-      "bossCount": 2,
-      "bossTypes": 1,
+      "bossCount": 3,
+      "bossTypes": 2,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -25708,8 +25708,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21581,
-          "name": "邪惡芙莉塔",
+          "id": 22039,
+          "name": "黑暗怪手",
           "level": 100,
           "count": 25
         },
@@ -25721,7 +25721,7 @@
         },
         {
           "id": 21406,
-          "name": "刺客娃娃",
+          "name": "爆炸的隕石",
           "level": 56,
           "count": 20
         },
@@ -25788,14 +25788,14 @@
           "count": 80
         },
         {
-          "id": 21613,
-          "name": "刺客娃娃",
+          "id": 22041,
+          "name": "黑暗之屑",
           "level": 112,
           "count": 60
         },
         {
-          "id": 21385,
-          "name": "刺客娃娃",
+          "id": 21898,
+          "name": "黑暗之屑",
           "level": 74,
           "count": 35
         }
@@ -25906,8 +25906,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21385,
-          "name": "刺客娃娃",
+          "id": 22086,
+          "name": "皮克",
           "level": 74,
           "count": 22
         },
@@ -25931,7 +25931,7 @@
         },
         {
           "id": 21612,
-          "name": "星槌鴨戰士",
+          "name": "光斑",
           "level": 92,
           "count": 20
         }
@@ -25992,8 +25992,8 @@
           "count": 40
         },
         {
-          "id": 21613,
-          "name": "刺客娃娃",
+          "id": 22130,
+          "name": "格尼爾",
           "level": 112,
           "count": 36
         }
@@ -26054,8 +26054,8 @@
           "count": 40
         },
         {
-          "id": 21613,
-          "name": "刺客娃娃",
+          "id": 22088,
+          "name": "皮克",
           "level": 112,
           "count": 39
         }
@@ -26116,14 +26116,14 @@
           "count": 10
         },
         {
-          "id": 21614,
-          "name": "刺客娃娃",
+          "id": 22137,
+          "name": "巴哈姆特",
           "level": 114,
           "count": 10
         },
         {
-          "id": 21613,
-          "name": "刺客娃娃",
+          "id": 21629,
+          "name": "巴哈姆特",
           "level": 112,
           "count": 7
         }
@@ -26184,14 +26184,14 @@
           "count": 10
         },
         {
-          "id": 21614,
-          "name": "刺客娃娃",
+          "id": 21636,
+          "name": "石巨人",
           "level": 114,
           "count": 10
         },
         {
-          "id": 21613,
-          "name": "刺客娃娃",
+          "id": 22162,
+          "name": "石巨人",
           "level": 112,
           "count": 7
         }
@@ -26246,8 +26246,8 @@
           "count": 5
         },
         {
-          "id": 21615,
-          "name": "刺客娃娃",
+          "id": 22165,
+          "name": "爆炸的隕石",
           "level": 118,
           "count": 5
         },
@@ -26308,8 +26308,8 @@
           "count": 5
         },
         {
-          "id": 21628,
-          "name": "刺客娃娃",
+          "id": 22163,
+          "name": "卡薩德",
           "level": 115,
           "count": 5
         },
@@ -26370,8 +26370,8 @@
           "count": 5
         },
         {
-          "id": 21704,
-          "name": "刺客娃娃",
+          "id": 22164,
+          "name": "美因茨",
           "level": 116,
           "count": 5
         },
@@ -26432,8 +26432,8 @@
           "count": 5
         },
         {
-          "id": 21701,
-          "name": "刺客娃娃",
+          "id": 21968,
+          "name": "巴哈姆特",
           "level": 119,
           "count": 5
         },
@@ -26495,7 +26495,7 @@
         },
         {
           "id": 21736,
-          "name": "混沌守衛",
+          "name": "彈跳侏儒",
           "level": 129,
           "count": 27
         },
@@ -26506,8 +26506,8 @@
           "count": 11
         },
         {
-          "id": 21721,
-          "name": "火元素",
+          "id": 22166,
+          "name": "岩漿泡泡",
           "level": 110,
           "count": 11
         }
@@ -26674,8 +26674,8 @@
           "count": 56
         },
         {
-          "id": 21341,
-          "name": "魔法水晶",
+          "id": 21349,
+          "name": "綠藻精",
           "level": 34,
           "count": 32
         }
@@ -26708,10 +26708,10 @@
       "id": "treasure02",
       "name": "艾爾貝塔沈船 2樓",
       "totalMonsters": 121,
-      "monsterTypes": 12,
-      "normalMonsterCount": 120,
+      "monsterTypes": 13,
+      "normalMonsterCount": 119,
       "normalMonsterTypes": 11,
-      "combatMonsterCount": 120,
+      "combatMonsterCount": 119,
       "combatMonsterTypes": 11,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -26745,11 +26745,11 @@
           "id": 21342,
           "name": "章頭虎目",
           "level": 42,
-          "count": 18
+          "count": 17
         }
       ],
-      "bossCount": 1,
-      "bossTypes": 1,
+      "bossCount": 2,
+      "bossTypes": 2,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -26867,7 +26867,7 @@
         },
         {
           "id": 21594,
-          "name": "幼蟲惡靈",
+          "name": "酷力飛天豬",
           "level": 90,
           "count": 41
         },
@@ -26879,7 +26879,7 @@
         },
         {
           "id": 21596,
-          "name": "大尾蛇狐",
+          "name": "虎魚",
           "level": 92,
           "count": 24
         }
@@ -26941,13 +26941,13 @@
         },
         {
           "id": 21609,
-          "name": "幼蟲惡靈",
+          "name": "大尾蛇狐",
           "level": 94,
           "count": 23
         },
         {
           "id": 21619,
-          "name": "星槌鴨戰士",
+          "name": "TW巫婆",
           "level": 100,
           "count": 21
         }
@@ -27002,8 +27002,8 @@
           "count": 42
         },
         {
-          "id": 21619,
-          "name": "星槌鴨戰士",
+          "id": 22183,
+          "name": "芙莉塔",
           "level": 100,
           "count": 42
         },
@@ -27014,8 +27014,8 @@
           "count": 33
         },
         {
-          "id": 21620,
-          "name": "酷力飛天豬",
+          "id": 22184,
+          "name": "幼蟲惡靈",
           "level": 98,
           "count": 33
         }
@@ -27064,8 +27064,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21609,
-          "name": "幼蟲惡靈",
+          "id": 21595,
+          "name": "紅貓",
           "level": 94,
           "count": 8
         },
@@ -27133,7 +27133,7 @@
       "primaryMonsters": [
         {
           "id": 21455,
-          "name": "鐳射葉子精",
+          "name": "扭扭蛋",
           "level": 68,
           "count": 102
         },
@@ -27151,7 +27151,7 @@
         },
         {
           "id": 21453,
-          "name": "冠葉蚯",
+          "name": "鋼管稻草人",
           "level": 64,
           "count": 40
         }
@@ -27200,8 +27200,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21453,
-          "name": "冠葉蚯",
+          "id": 21852,
+          "name": "菠蘿菠蘿蜜",
           "level": 64,
           "count": 93
         },
@@ -27263,7 +27263,7 @@
       "primaryMonsters": [
         {
           "id": 21463,
-          "name": "冠葉蚯",
+          "name": "鐳射葉子精",
           "level": 76,
           "count": 133
         },
@@ -27325,13 +27325,13 @@
         },
         {
           "id": 21459,
-          "name": "多哈龍",
+          "name": "搗蛋忍猴仔",
           "level": 70,
           "count": 38
         },
         {
           "id": 21453,
-          "name": "冠葉蚯",
+          "name": "鋼管稻草人",
           "level": 64,
           "count": 21
         },
@@ -27429,8 +27429,8 @@
           "count": 34
         },
         {
-          "id": 21290,
-          "name": "壞壞格拉斯",
+          "id": 21858,
+          "name": "中秋月兔(白)",
           "level": 95,
           "count": 34
         },
@@ -27448,7 +27448,7 @@
         },
         {
           "id": 21325,
-          "name": "酷酷蟻",
+          "name": "壞壞格拉斯",
           "level": 105,
           "count": 34
         }
@@ -27503,8 +27503,8 @@
           "count": 177
         },
         {
-          "id": 21326,
-          "name": "酷酷蟻",
+          "id": 21861,
+          "name": "枯樹精",
           "level": 101,
           "count": 157
         }
@@ -27560,7 +27560,7 @@
         },
         {
           "id": 21496,
-          "name": "嘉莉娃",
+          "name": "泥漿黏黏怪",
           "level": 110,
           "count": 141
         }
@@ -27615,8 +27615,8 @@
           "count": 110
         },
         {
-          "id": 21325,
-          "name": "酷酷蟻",
+          "id": 21860,
+          "name": "枯樹精",
           "level": 105,
           "count": 110
         },
@@ -27627,8 +27627,8 @@
           "count": 55
         },
         {
-          "id": 21326,
-          "name": "酷酷蟻",
+          "id": 21861,
+          "name": "枯樹精",
           "level": 101,
           "count": 35
         }
@@ -27721,7 +27721,7 @@
         },
         {
           "id": 21290,
-          "name": "壞壞格拉斯",
+          "name": "泥漿黏黏怪",
           "level": 95,
           "count": 128
         },
@@ -27938,7 +27938,7 @@
         },
         {
           "id": 21533,
-          "name": "沙漠鴨戰士",
+          "name": "燃燒魂",
           "level": 168,
           "count": 50
         }
@@ -28045,10 +28045,10 @@
       "id": "xmas_dun01",
       "name": "薑餅城玩具工廠倉庫",
       "totalMonsters": 358,
-      "monsterTypes": 15,
-      "normalMonsterCount": 356,
+      "monsterTypes": 16,
+      "normalMonsterCount": 355,
       "normalMonsterTypes": 13,
-      "combatMonsterCount": 356,
+      "combatMonsterCount": 355,
       "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
@@ -28062,9 +28062,9 @@
       "primaryMonsters": [
         {
           "id": 21332,
-          "name": "彈跳侏儒",
+          "name": "暗影",
           "level": 35,
-          "count": 122
+          "count": 121
         },
         {
           "id": 1265,
@@ -28079,8 +28079,8 @@
           "count": 49
         }
       ],
-      "bossCount": 2,
-      "bossTypes": 2,
+      "bossCount": 3,
+      "bossTypes": 3,
       "hasMvp": false,
       "dungeon": null,
       "category": "NORMAL_DUNGEON",
@@ -28123,8 +28123,8 @@
       },
       "primaryMonsters": [
         {
-          "id": 21332,
-          "name": "彈跳侏儒",
+          "id": 22247,
+          "name": "實驗室惡夢的西伯克",
           "level": 35,
           "count": 121
         },
@@ -28169,11 +28169,11 @@
       "id": "xmas_fild01",
       "name": "薑餅城原野",
       "totalMonsters": 151,
-      "monsterTypes": 5,
+      "monsterTypes": 8,
       "normalMonsterCount": 151,
-      "normalMonsterTypes": 5,
+      "normalMonsterTypes": 8,
       "combatMonsterCount": 151,
-      "combatMonsterTypes": 5,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 37,
@@ -28185,16 +28185,22 @@
       },
       "primaryMonsters": [
         {
-          "id": 21198,
-          "name": "冰凍果凍雞",
-          "level": 37,
-          "count": 75
-        },
-        {
           "id": 1242,
           "name": "冰波利",
           "level": 37,
           "count": 65
+        },
+        {
+          "id": 21287,
+          "name": "冰屋偷盜者",
+          "level": 37,
+          "count": 45
+        },
+        {
+          "id": 21198,
+          "name": "冰凍果凍雞",
+          "level": 37,
+          "count": 20
         }
       ],
       "bossCount": 0,
@@ -28284,8 +28290,8 @@
           "count": 75
         },
         {
-          "id": 21231,
-          "name": "庫洛米濃",
+          "id": 21864,
+          "name": "拉菲克",
           "level": 73,
           "count": 75
         },
@@ -28296,8 +28302,8 @@
           "count": 52
         },
         {
-          "id": 21232,
-          "name": "毒蠍子",
+          "id": 21220,
+          "name": "飛蛾怪",
           "level": 62,
           "count": 52
         },
@@ -28392,10 +28398,10 @@
       "id": "yuno_fild03",
       "name": "爾邁斯 瀑雷德",
       "totalMonsters": 587,
-      "monsterTypes": 14,
-      "normalMonsterCount": 585,
+      "monsterTypes": 16,
+      "normalMonsterCount": 583,
       "normalMonsterTypes": 12,
-      "combatMonsterCount": 535,
+      "combatMonsterCount": 533,
       "combatMonsterTypes": 7,
       "resourceMonsterCount": 50,
       "levelRange": {
@@ -28417,11 +28423,11 @@
           "id": 21249,
           "name": "鴨戰士",
           "level": 83,
-          "count": 174
+          "count": 172
         }
       ],
-      "bossCount": 2,
-      "bossTypes": 2,
+      "bossCount": 4,
+      "bossTypes": 4,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -28448,10 +28454,10 @@
       "id": "yuno_fild04",
       "name": "爾邁斯 瀑雷德",
       "totalMonsters": 445,
-      "monsterTypes": 12,
-      "normalMonsterCount": 443,
+      "monsterTypes": 14,
+      "normalMonsterCount": 441,
       "normalMonsterTypes": 10,
-      "combatMonsterCount": 413,
+      "combatMonsterCount": 411,
       "combatMonsterTypes": 7,
       "resourceMonsterCount": 30,
       "levelRange": {
@@ -28470,14 +28476,14 @@
           "count": 133
         },
         {
-          "id": 21249,
-          "name": "鴨戰士",
+          "id": 21258,
+          "name": "尤博",
           "level": 83,
-          "count": 133
+          "count": 131
         }
       ],
-      "bossCount": 2,
-      "bossTypes": 2,
+      "bossCount": 4,
+      "bossTypes": 4,
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
@@ -28532,14 +28538,14 @@
           "count": 39
         },
         {
-          "id": 21247,
-          "name": "綠葉果凍雞",
+          "id": 21248,
+          "name": "中秋月兔(粉)",
           "level": 81,
           "count": 39
         },
         {
-          "id": 21248,
-          "name": "食人花妖",
+          "id": 21262,
+          "name": "蓋爾",
           "level": 81,
           "count": 39
         }
@@ -28594,8 +28600,8 @@
           "count": 90
         },
         {
-          "id": 21245,
-          "name": "黑貓",
+          "id": 21871,
+          "name": "陸行雞",
           "level": 80,
           "count": 90
         },
@@ -28662,8 +28668,8 @@
           "count": 157
         },
         {
-          "id": 21242,
-          "name": "墨鏡貓",
+          "id": 21870,
+          "name": "諾格",
           "level": 75,
           "count": 157
         }
@@ -28775,7 +28781,7 @@
         },
         {
           "id": 21245,
-          "name": "黑貓",
+          "name": "重金屬",
           "level": 80,
           "count": 139
         },
@@ -28842,8 +28848,8 @@
           "count": 68
         },
         {
-          "id": 21231,
-          "name": "庫洛米濃",
+          "id": 21864,
+          "name": "拉菲克",
           "level": 73,
           "count": 68
         },
@@ -28854,8 +28860,8 @@
           "count": 34
         },
         {
-          "id": 21233,
-          "name": "馬蜂",
+          "id": 21219,
+          "name": "漂白",
           "level": 65,
           "count": 34
         }

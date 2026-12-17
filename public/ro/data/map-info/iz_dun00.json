@@ -29,7 +29,7 @@
     },
     {
       "id": 21346,
-      "name": "魔法水晶",
+      "name": "艾力克",
       "level": 40,
       "count": 88
     },
@@ -188,9 +188,9 @@
       ]
     },
     {
-      "id": 21349,
-      "aegisName": "TW_2101033_21349",
-      "name": "綠藻精",
+      "id": 21341,
+      "aegisName": "TW_RED_PEPPER_FLO_21341",
+      "name": "紅椒花",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -359,8 +359,8 @@
     },
     {
       "id": 21346,
-      "aegisName": "TW_2100291_21346",
-      "name": "魔法水晶",
+      "aegisName": "TW_2100339_21346",
+      "name": "艾力克",
       "count": 88,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -556,10 +556,10 @@
       ]
     },
     {
-      "id": 21347,
-      "aegisName": "TW_2100102_21347",
-      "name": "水晶石人",
-      "count": 20,
+      "id": 21350,
+      "aegisName": "TW_2100339_21350",
+      "name": "艾力克",
+      "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 42,
@@ -588,10 +588,10 @@
       ]
     },
     {
-      "id": 21350,
-      "aegisName": "TW_2100291_21350",
-      "name": "魔法水晶",
-      "count": 41,
+      "id": 21941,
+      "aegisName": "TW_2100987_21941",
+      "name": "毒果凍雞",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 42,

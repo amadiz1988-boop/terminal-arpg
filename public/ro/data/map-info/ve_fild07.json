@@ -23,7 +23,7 @@
     },
     {
       "id": 21290,
-      "name": "壞壞格拉斯",
+      "name": "泥漿黏黏怪",
       "level": 95,
       "count": 128
     },
@@ -277,8 +277,8 @@
     },
     {
       "id": 21290,
-      "aegisName": "TW_2100602_21290",
-      "name": "壞壞格拉斯",
+      "aegisName": "TW_2100600_21290",
+      "name": "泥漿黏黏怪",
       "count": 128,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -377,10 +377,10 @@
       ]
     },
     {
-      "id": 21291,
-      "aegisName": "TW_2100690_21291",
-      "name": "別摸我",
-      "count": 20,
+      "id": 21326,
+      "aegisName": "TW_2100602_21326",
+      "name": "壞壞格拉斯",
+      "count": 44,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 101,
@@ -409,10 +409,10 @@
       ]
     },
     {
-      "id": 21326,
-      "aegisName": "TW_2100688_21326",
-      "name": "酷酷蟻",
-      "count": 44,
+      "id": 21857,
+      "aegisName": "TW_2104324_21857",
+      "name": "火焰的導火線",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 101,
@@ -511,8 +511,8 @@
     },
     {
       "id": 21325,
-      "aegisName": "TW_2100688_21325",
-      "name": "酷酷蟻",
+      "aegisName": "TW_2100602_21325",
+      "name": "壞壞格拉斯",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

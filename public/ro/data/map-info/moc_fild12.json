@@ -23,7 +23,7 @@
     },
     {
       "id": 20894,
-      "name": "朱古八腳蟲",
+      "name": "飢餓的曠野禿鷹",
       "level": 9,
       "count": 65
     },
@@ -198,8 +198,8 @@
     },
     {
       "id": 20889,
-      "aegisName": "TW_2100602_20889",
-      "name": "壞壞格拉斯",
+      "aegisName": "TW_2100600_20889",
+      "name": "泥漿黏黏怪",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -310,9 +310,9 @@
       ]
     },
     {
-      "id": 20892,
-      "aegisName": "TW_GALIVA_20892",
-      "name": "嘉莉娃",
+      "id": 21793,
+      "aegisName": "TW_2100602_21793",
+      "name": "壞壞格拉斯",
       "count": 45,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -412,8 +412,8 @@
     },
     {
       "id": 20894,
-      "aegisName": "TW_2100585_20894",
-      "name": "朱古八腳蟲",
+      "aegisName": "TW_2102930_20894",
+      "name": "飢餓的曠野禿鷹",
       "count": 65,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

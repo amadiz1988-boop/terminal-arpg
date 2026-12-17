@@ -22,8 +22,8 @@
       "count": 134
     },
     {
-      "id": 3776,
-      "name": "飛天豬",
+      "id": 3934,
+      "name": "食人花妖",
       "level": 4,
       "count": 134
     }
@@ -387,9 +387,9 @@
       ]
     },
     {
-      "id": 3931,
-      "aegisName": "TW_GREENLEAF_JELLY",
-      "name": "綠葉果凍雞",
+      "id": 3174,
+      "aegisName": "TW_2104977_3174",
+      "name": "寶物箱子",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -504,9 +504,9 @@
       ]
     },
     {
-      "id": 3776,
-      "aegisName": "TW_FLYING_PIG_3776",
-      "name": "飛天豬",
+      "id": 3934,
+      "aegisName": "TW_MANEATER_FLOWER",
+      "name": "食人花妖",
       "count": 134,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -614,8 +614,8 @@
     },
     {
       "id": 3778,
-      "aegisName": "TW_MANEATER_FLOWER_3778",
-      "name": "食人花妖",
+      "aegisName": "TW_BEE_3778",
+      "name": "蜜蜂",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -723,8 +723,8 @@
     },
     {
       "id": 3777,
-      "aegisName": "TW_BEE_3777",
-      "name": "蜜蜂",
+      "aegisName": "TW_FLYING_PIG_3777",
+      "name": "飛天豬",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

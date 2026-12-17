@@ -28,14 +28,14 @@
       "count": 10
     },
     {
-      "id": 21614,
-      "name": "刺客娃娃",
+      "id": 22137,
+      "name": "巴哈姆特",
       "level": 114,
       "count": 10
     },
     {
-      "id": 21613,
-      "name": "刺客娃娃",
+      "id": 21629,
+      "name": "巴哈姆特",
       "level": 112,
       "count": 7
     }
@@ -197,9 +197,9 @@
       ]
     },
     {
-      "id": 21613,
-      "aegisName": "TW_2100125_21613",
-      "name": "刺客娃娃",
+      "id": 21629,
+      "aegisName": "TW_2105170_21629",
+      "name": "巴哈姆特",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -229,9 +229,9 @@
       ]
     },
     {
-      "id": 21629,
-      "aegisName": "TW_2100082_21629",
-      "name": "賽門",
+      "id": 22161,
+      "aegisName": "TW_2104321_22161",
+      "name": "卡薩德",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -338,9 +338,9 @@
       ]
     },
     {
-      "id": 21614,
-      "aegisName": "TW_2100125_21614",
-      "name": "刺客娃娃",
+      "id": 22137,
+      "aegisName": "TW_2105170_22137",
+      "name": "巴哈姆特",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

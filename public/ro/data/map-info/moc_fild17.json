@@ -23,7 +23,7 @@
     },
     {
       "id": 21445,
-      "name": "朱古八腳蟲",
+      "name": "沙猴",
       "level": 63,
       "count": 170
     }
@@ -277,8 +277,8 @@
     },
     {
       "id": 21448,
-      "aegisName": "TW_2100689_21448",
-      "name": "普伊德",
+      "aegisName": "TW_2101543_21448",
+      "name": "花果山猴子",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -402,8 +402,8 @@
     },
     {
       "id": 21446,
-      "aegisName": "TW_2100602_21446",
-      "name": "壞壞格拉斯",
+      "aegisName": "TW_GALIVA_21446",
+      "name": "嘉莉娃",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -604,8 +604,8 @@
     },
     {
       "id": 21445,
-      "aegisName": "TW_2100585_21445",
-      "name": "朱古八腳蟲",
+      "aegisName": "TW_2101542_21445",
+      "name": "沙猴",
       "count": 170,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

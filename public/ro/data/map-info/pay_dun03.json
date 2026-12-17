@@ -23,7 +23,7 @@
   "primaryMonsters": [
     {
       "id": 21180,
-      "name": "星槌鴨戰士",
+      "name": "腐化骸骨",
       "level": 64,
       "count": 73
     },
@@ -803,9 +803,9 @@
       ]
     },
     {
-      "id": 21178,
-      "aegisName": "TW_SCYTHE_DARK_21178",
-      "name": "鐮刀手達克",
+      "id": 21179,
+      "aegisName": "TW_2107336_21179",
+      "name": "骸骨戰士",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -835,9 +835,9 @@
       ]
     },
     {
-      "id": 21179,
-      "aegisName": "TW_GHOST_REAPER_21179",
-      "name": "幽靈死神",
+      "id": 21977,
+      "aegisName": "TW_2103637_21977",
+      "name": "殭屍伊斯萍",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -945,8 +945,8 @@
     },
     {
       "id": 21181,
-      "aegisName": "TW_GHOST_REAPER_21181",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103637_21181",
+      "name": "殭屍伊斯萍",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1179,8 +1179,8 @@
     },
     {
       "id": 21180,
-      "aegisName": "TW_2100047_21180",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2107337_21180",
+      "name": "腐化骸骨",
       "count": 73,
       "respawnMinMs": 5000,
       "respawnMaxMs": 14400000,

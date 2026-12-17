@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21561,
-      "name": "幽靈死神",
+      "id": 21955,
+      "name": "腐化骸骨",
       "level": 87,
       "count": 48
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21586,
-      "name": "星槌鴨戰士",
+      "name": "怪手",
       "level": 82,
       "count": 28
     },
@@ -254,8 +254,8 @@
     },
     {
       "id": 21585,
-      "aegisName": "TW_2100418_21585",
-      "name": "亞麥丁",
+      "aegisName": "TW_2107392_21585",
+      "name": "廚房-備料員",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 3000000,
@@ -286,8 +286,8 @@
     },
     {
       "id": 21586,
-      "aegisName": "TW_2100047_21586",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100015_21586",
+      "name": "怪手",
       "count": 28,
       "respawnMinMs": 5000,
       "respawnMaxMs": 3000000,
@@ -418,9 +418,9 @@
       ]
     },
     {
-      "id": 21561,
-      "aegisName": "TW_GHOST_REAPER_21561",
-      "name": "幽靈死神",
+      "id": 21955,
+      "aegisName": "TW_2107337_21955",
+      "name": "腐化骸骨",
       "count": 48,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

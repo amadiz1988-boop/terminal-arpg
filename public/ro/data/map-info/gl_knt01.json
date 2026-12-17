@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21630,
-      "name": "星槌鴨戰士",
+      "name": "古肋骨尼亞看守",
       "level": 115,
       "count": 127
     },
@@ -29,7 +29,7 @@
     },
     {
       "id": 21660,
-      "name": "幽靈死神",
+      "name": "庭園-鐮刀守衛",
       "level": 82,
       "count": 44
     }
@@ -385,8 +385,8 @@
     },
     {
       "id": 21660,
-      "aegisName": "TW_GHOST_REAPER_21660",
-      "name": "幽靈死神",
+      "aegisName": "TW_2107401_21660",
+      "name": "庭園-鐮刀守衛",
       "count": 44,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -728,8 +728,8 @@
     },
     {
       "id": 21630,
-      "aegisName": "TW_2100047_21630",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2103451_21630",
+      "name": "古肋骨尼亞看守",
       "count": 127,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -868,9 +868,9 @@
       ]
     },
     {
-      "id": 21662,
-      "aegisName": "TW_SCYTHE_DARK_21662",
-      "name": "鐮刀手達克",
+      "id": 21928,
+      "aegisName": "TW_2100596_21928",
+      "name": "暗之首領",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1010,8 +1010,8 @@
     },
     {
       "id": 21661,
-      "aegisName": "TW_2100418_21661",
-      "name": "亞麥丁",
+      "aegisName": "TW_2103459_21661",
+      "name": "冰霜巨人族廚房長",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

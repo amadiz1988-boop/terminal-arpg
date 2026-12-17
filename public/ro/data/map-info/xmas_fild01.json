@@ -16,16 +16,22 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21198,
-      "name": "冰凍果凍雞",
-      "level": 37,
-      "count": 75
-    },
-    {
       "id": 1242,
       "name": "冰波利",
       "level": 37,
       "count": 65
+    },
+    {
+      "id": 21287,
+      "name": "冰屋偷盜者",
+      "level": 37,
+      "count": 45
+    },
+    {
+      "id": 21198,
+      "name": "冰凍果凍雞",
+      "level": 37,
+      "count": 20
     }
   ],
   "resourceMonsters": [],
@@ -189,7 +195,39 @@
       "id": 21198,
       "aegisName": "TW_2100780_21198",
       "name": "冰凍果凍雞",
-      "count": 75,
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 37,
+      "hp": 844,
+      "baseExp": 279,
+      "jobExp": 230,
+      "attackMin": 42,
+      "attackMax": 14,
+      "defense": 32,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 82,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21287,
+      "aegisName": "TW_2100882_21287",
+      "name": "冰屋偷盜者",
+      "count": 45,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 37,
@@ -303,6 +341,38 @@
       ]
     },
     {
+      "id": 22250,
+      "aegisName": "TW_2100781_22250",
+      "name": "雪兔",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 72,
+      "hp": 3329,
+      "baseExp": 752,
+      "jobExp": 692,
+      "attackMin": 247,
+      "attackMax": 30,
+      "defense": 101,
+      "magicDefense": 28,
+      "size": "大型",
+      "race": "動物",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 152,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
       "id": 1515,
       "aegisName": "GARM_BABY",
       "name": "卡崙寶寶",
@@ -360,6 +430,38 @@
         {
           "amount": 1000,
           "ratePerTenThousand": 50
+        }
+      ]
+    },
+    {
+      "id": 22251,
+      "aegisName": "TW_2100783_22251",
+      "name": "冰晶豹",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 94,
+      "hp": 10016,
+      "baseExp": 933,
+      "jobExp": 874,
+      "attackMin": 498,
+      "attackMax": 61,
+      "defense": 62,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "動物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 196,
+          "ratePerTenThousand": 10000
         }
       ]
     }

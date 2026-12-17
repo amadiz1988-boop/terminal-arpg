@@ -23,7 +23,7 @@
     },
     {
       "id": 20912,
-      "name": "冠葉蚯",
+      "name": "馬蜂",
       "level": 32,
       "count": 181
     }
@@ -345,8 +345,8 @@
     },
     {
       "id": 20912,
-      "aegisName": "TW_CROWNED_LEAF_W_20912",
-      "name": "冠葉蚯",
+      "aegisName": "TW_HORNET_20912",
+      "name": "馬蜂",
       "count": 181,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -570,10 +570,10 @@
       ]
     },
     {
-      "id": 20899,
-      "aegisName": "TW_2100498_20899",
-      "name": "櫻花之熊",
-      "count": 20,
+      "id": 20919,
+      "aegisName": "TW_2100004_20919",
+      "name": "哈尼貝爾",
+      "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,
@@ -602,10 +602,10 @@
       ]
     },
     {
-      "id": 20901,
-      "aegisName": "TW_2100212_20901",
-      "name": "多哈龍",
-      "count": 18,
+      "id": 21197,
+      "aegisName": "TW_DODO_BEAR_21197",
+      "name": "多多熊",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,

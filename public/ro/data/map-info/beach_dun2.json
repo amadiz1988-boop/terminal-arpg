@@ -23,13 +23,13 @@
     },
     {
       "id": 21548,
-      "name": "殺手娃娃",
+      "name": "羽翼水晶",
       "level": 68,
       "count": 46
     },
     {
       "id": 21549,
-      "name": "南瓜",
+      "name": "精靈花",
       "level": 65,
       "count": 22
     }
@@ -209,8 +209,8 @@
     },
     {
       "id": 21549,
-      "aegisName": "TW_2100034_21549",
-      "name": "南瓜",
+      "aegisName": "TW_2100059_21549",
+      "name": "精靈花",
       "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -314,8 +314,8 @@
     },
     {
       "id": 21547,
-      "aegisName": "TW_2100126_21547",
-      "name": "暴炎蜘蛛",
+      "aegisName": "TW_2100128_21547",
+      "name": "閃電蠕蟲",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -532,8 +532,8 @@
     },
     {
       "id": 21546,
-      "aegisName": "TW_2100496_21546",
-      "name": "時空守望者",
+      "aegisName": "TW_2100071_21546",
+      "name": "魔毯怪",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -564,8 +564,8 @@
     },
     {
       "id": 21548,
-      "aegisName": "TW_2100013_21548",
-      "name": "殺手娃娃",
+      "aegisName": "TW_2101001_21548",
+      "name": "羽翼水晶",
       "count": 46,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

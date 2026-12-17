@@ -22,8 +22,8 @@
       "count": 75
     },
     {
-      "id": 21231,
-      "name": "庫洛米濃",
+      "id": 21864,
+      "name": "拉菲克",
       "level": 73,
       "count": 75
     },
@@ -34,8 +34,8 @@
       "count": 52
     },
     {
-      "id": 21232,
-      "name": "毒蠍子",
+      "id": 21220,
+      "name": "飛蛾怪",
       "level": 62,
       "count": 52
     },
@@ -490,9 +490,9 @@
       ]
     },
     {
-      "id": 21232,
-      "aegisName": "TW_2100061_21232",
-      "name": "毒蠍子",
+      "id": 21220,
+      "aegisName": "TW_2100236_21220",
+      "name": "飛蛾怪",
       "count": 52,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -600,8 +600,8 @@
     },
     {
       "id": 21233,
-      "aegisName": "TW_HORNET_21233",
-      "name": "馬蜂",
+      "aegisName": "TW_2106449_21233",
+      "name": "重金屬",
       "count": 52,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -781,9 +781,9 @@
       ]
     },
     {
-      "id": 21231,
-      "aegisName": "TW_KUROMINO_21231",
-      "name": "庫洛米濃",
+      "id": 21864,
+      "aegisName": "TW_2107373_21864",
+      "name": "拉菲克",
       "count": 75,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

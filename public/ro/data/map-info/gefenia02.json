@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 268,
-  "normalMonsterCount": 265,
+  "normalMonsterCount": 264,
   "levelRange": {
     "min": 105,
     "max": 118
@@ -22,10 +22,10 @@
       "count": 40
     },
     {
-      "id": 21694,
-      "name": "星槌鴨戰士",
+      "id": 21916,
+      "name": "邪惡芙莉塔",
       "level": 118,
-      "count": 34
+      "count": 33
     },
     {
       "id": 1371,
@@ -59,6 +59,13 @@
     {
       "id": 1203,
       "name": "弒神者",
+      "level": 130,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22278,
+      "name": "橡膠花",
       "level": 130,
       "count": 1,
       "isMvp": false
@@ -268,9 +275,9 @@
       ]
     },
     {
-      "id": 21697,
-      "aegisName": "TW_2100125_21697",
-      "name": "刺客娃娃",
+      "id": 21922,
+      "aegisName": "TW_2103077_21922",
+      "name": "採礦機器人",
       "count": 26,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -603,9 +610,9 @@
       ]
     },
     {
-      "id": 21695,
-      "aegisName": "TW_2100086_21695",
-      "name": "混沌惡魔",
+      "id": 21917,
+      "aegisName": "TW_2100298_21917",
+      "name": "邪惡騎士",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 3600000,
@@ -635,9 +642,9 @@
       ]
     },
     {
-      "id": 21698,
-      "aegisName": "TW_2100295_21698",
-      "name": "邪惡芙莉塔",
+      "id": 21919,
+      "aegisName": "TW_2100093_21919",
+      "name": "飛天寶貝",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -821,10 +828,10 @@
       ]
     },
     {
-      "id": 21694,
-      "aegisName": "TW_2100047_21694",
-      "name": "星槌鴨戰士",
-      "count": 34,
+      "id": 21916,
+      "aegisName": "TW_2100295_21916",
+      "name": "邪惡芙莉塔",
+      "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 118,
@@ -954,9 +961,9 @@
       ]
     },
     {
-      "id": 21700,
-      "aegisName": "TW_2100295_21700",
-      "name": "邪惡芙莉塔",
+      "id": 21920,
+      "aegisName": "TW_2100093_21920",
+      "name": "飛天寶貝",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1079,9 +1086,9 @@
       ]
     },
     {
-      "id": 21699,
-      "aegisName": "TW_2100295_21699",
-      "name": "邪惡芙莉塔",
+      "id": 21921,
+      "aegisName": "TW_2100093_21921",
+      "name": "飛天寶貝",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1220,9 +1227,9 @@
       ]
     },
     {
-      "id": 21696,
-      "aegisName": "TW_2100295_21696",
-      "name": "邪惡芙莉塔",
+      "id": 21918,
+      "aegisName": "TW_2100093_21918",
+      "name": "飛天寶貝",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1349,6 +1356,38 @@
         {
           "amount": 1,
           "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 22278,
+      "aegisName": "TW_2105166_22278",
+      "name": "橡膠花",
+      "count": 1,
+      "respawnMinMs": 14400000,
+      "respawnMaxMs": 18000000,
+      "level": 130,
+      "hp": 70000,
+      "baseExp": 5147,
+      "jobExp": 2742,
+      "attackMin": 1079,
+      "attackMax": 567,
+      "defense": 73,
+      "magicDefense": 61,
+      "size": "大型",
+      "race": "無形",
+      "element": "暗 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 268,
+          "ratePerTenThousand": 10000
         }
       ]
     }

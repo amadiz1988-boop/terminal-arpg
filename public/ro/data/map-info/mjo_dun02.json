@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21151,
-      "name": "彈跳侏儒",
+      "name": "蝙蝠惡靈",
       "level": 42,
       "count": 115
     },
@@ -326,8 +326,8 @@
     },
     {
       "id": 21151,
-      "aegisName": "TW_2100100_21151",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2100388_21151",
+      "name": "蝙蝠惡靈",
       "count": 115,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -560,8 +560,8 @@
     },
     {
       "id": 21152,
-      "aegisName": "TW_MUTANT_WORM_21152",
-      "name": "變異蚯蚓",
+      "aegisName": "TW_2100993_21152",
+      "name": "章頭鼠目",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
