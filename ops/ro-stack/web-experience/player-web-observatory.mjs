@@ -7,6 +7,8 @@ const DOMAINS = Object.freeze([
 const SEVERITIES = Object.freeze(['NORMAL', 'ELEVATED', 'DEGRADED', 'SEVERE', 'RECOVERED']);
 const MAX_CONTEXT_KEYS = 12;
 const MAX_EVIDENCE = 32;
+// G8L-211 leak-guard: route comes from the page, so keys, closed anomalies and one anomaly's evidence all need a cap (drop oldest, counted in dropped).
+const MAX_KEYS = 256, MAX_ANOMALIES = 256;
 const REPORT_MAX_CHARS = 40_000;
 const DEFAULT_WINDOW_MS = 15 * 60_000;
 const DEFAULT_COOLDOWN_MS = 60_000;
@@ -116,13 +118,19 @@ export function createPlayerWebObservatory(options = {}) {
   let sequence = 0;
 
   function keyOf(event) { return `${event.route}|${event.domain}|${event.metric}`; }
-  function listFor(key) { if (!samples.has(key)) samples.set(key, []); return samples.get(key); }
+  function listFor(key) {
+    if (!samples.has(key)) {
+      if (samples.size >= MAX_KEYS) { const oldest = samples.keys().next().value; samples.delete(oldest); active.delete(oldest); counters.dropped += 1; }
+      samples.set(key, []);
+    }
+    return samples.get(key);
+  }
   function baselineFor(key, at) { return stats(listFor(key).filter((entry) => entry.timestamp >= at - windowMs).map((entry) => entry.value)); }
   function closeAnomaly(key, at) {
     const current = active.get(key);
     if (!current) return null;
     current.endTime = at; current.active = false; current.recovery = 'RECOVERED'; current.severity = 'RECOVERED';
-    active.delete(key); anomalies.push(current); return current;
+    active.delete(key); anomalies.push(current); if (anomalies.length > MAX_ANOMALIES) { anomalies.splice(0, anomalies.length - MAX_ANOMALIES); counters.dropped += 1; } return current;
   }
   function ingest(raw) {
     counters.received += 1;
@@ -135,7 +143,7 @@ export function createPlayerWebObservatory(options = {}) {
     evidence.push(event); if (evidence.length > MAX_EVIDENCE) evidence.splice(0, evidence.length - MAX_EVIDENCE);
     const current = active.get(key);
     if (reason) {
-      if (current) { current.endTime = null; current.active = true; current.observed = Math.max(current.observed, event.value); if (severity === 'SEVERE') { current.severity = 'SEVERE'; current.peakSeverity = 'SEVERE'; } current.evidence.push(event); counters.deduped += 1; }
+      if (current) { current.endTime = null; current.active = true; current.observed = Math.max(current.observed, event.value); if (severity === 'SEVERE') { current.severity = 'SEVERE'; current.peakSeverity = 'SEVERE'; } current.evidence.push(event); if (current.evidence.length > MAX_EVIDENCE) current.evidence.splice(0, current.evidence.length - MAX_EVIDENCE); counters.deduped += 1; }
       else if (!anomalies.some((entry) => entry.key === key && at - Number(entry.endTime ?? entry.startTime) < cooldownMs)) {
         const anomaly = { anomalyId: `wa_${++sequence}`, key, startTime: at, endTime: null, active: true, route: event.route, domain: event.domain, metric: event.metric, observed: event.value, baselineP50: baseline.p50, baselineP95: baseline.p95, baselineP99: baseline.p99, baselineMax: baseline.max, severity, peakSeverity: severity, reason, session: event.sessionId, visibility: event.visibility, relatedHttp: event.domain === 'HTTP_API' ? [event.correlationId] : [], relatedSse: event.domain === 'SSE' ? [event.correlationId] : [], relatedJsError: event.domain === 'JS_RUNTIME_ERRORS' ? [event.correlationId] : [], relatedLongTask: event.domain === 'MAIN_THREAD_UI_STALL' ? [event.correlationId] : [], recovery: null, evidence: [event] };
         active.set(key, anomaly);
