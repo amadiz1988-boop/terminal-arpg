@@ -3,8 +3,8 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 277,
-  "normalMonsterCount": 277,
+  "totalMonsters": 548,
+  "normalMonsterCount": 548,
   "levelRange": {
     "min": 14,
     "max": 15
@@ -20,6 +20,24 @@
       "name": "蝗蟲",
       "level": 15,
       "count": 203
+    },
+    {
+      "id": 20739,
+      "name": "TW蠍子",
+      "level": 15,
+      "count": 68
+    },
+    {
+      "id": 20741,
+      "name": "紅貓",
+      "level": 15,
+      "count": 68
+    },
+    {
+      "id": 20742,
+      "name": "庫洛米濃",
+      "level": 15,
+      "count": 68
     },
     {
       "id": 1167,
@@ -285,6 +303,32 @@
       ]
     },
     {
+      "id": 20740,
+      "aegisName": "TW_BLACK_CAT_20740",
+      "name": "黑貓",
+      "count": 67,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 14,
+      "hp": 127,
+      "baseExp": 172,
+      "jobExp": 105,
+      "attackMin": 5,
+      "attackMax": 6,
+      "defense": 22,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1052,
       "aegisName": "ROCKER",
       "name": "蝗蟲",
@@ -529,6 +573,84 @@
           "description": "DEX+1。\nATK+5。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20739,
+      "aegisName": "TW_SCORPION_20739",
+      "name": "TW蠍子",
+      "count": 68,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 15,
+      "hp": 155,
+      "baseExp": 174,
+      "jobExp": 110,
+      "attackMin": 6,
+      "attackMax": 5,
+      "defense": 16,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20741,
+      "aegisName": "TW_RED_CAT_20741",
+      "name": "紅貓",
+      "count": 68,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 15,
+      "hp": 155,
+      "baseExp": 174,
+      "jobExp": 110,
+      "attackMin": 6,
+      "attackMax": 5,
+      "defense": 16,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20742,
+      "aegisName": "TW_KUROMINO_20742",
+      "name": "庫洛米濃",
+      "count": 68,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 15,
+      "hp": 155,
+      "baseExp": 174,
+      "jobExp": 110,
+      "attackMin": 6,
+      "attackMax": 5,
+      "defense": 16,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1088,

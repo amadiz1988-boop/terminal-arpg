@@ -3,11 +3,11 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 275,
-  "normalMonsterCount": 274,
+  "totalMonsters": 543,
+  "normalMonsterCount": 542,
   "levelRange": {
     "min": 21,
-    "max": 30
+    "max": 21
   },
   "fullLevelRange": {
     "min": 21,
@@ -22,16 +22,10 @@
       "count": 188
     },
     {
-      "id": 1018,
-      "name": "克瑞米",
-      "level": 23,
-      "count": 40
-    },
-    {
-      "id": 1031,
-      "name": "波波利",
-      "level": 30,
-      "count": 40
+      "id": 20760,
+      "name": "馬蜂",
+      "level": 21,
+      "count": 188
     }
   ],
   "resourceMonsters": [
@@ -422,6 +416,32 @@
       ]
     },
     {
+      "id": 20760,
+      "aegisName": "TW_HORNET_20760",
+      "name": "馬蜂",
+      "count": 188,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 212,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 9,
+      "defense": 22,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1018,
       "aegisName": "CREAMY",
       "name": "克瑞米",
@@ -545,6 +565,32 @@
       ]
     },
     {
+      "id": 20785,
+      "aegisName": "TW_RED_CAT_20785",
+      "name": "紅貓",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 23,
+      "hp": 247,
+      "baseExp": 196,
+      "jobExp": 148,
+      "attackMin": 16,
+      "attackMax": 1,
+      "defense": 28,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1031,
       "aegisName": "POPORING",
       "name": "波波利",
@@ -666,6 +712,32 @@
           "description": "可使用[解毒]Lv.1技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20786,
+      "aegisName": "TW_LEAF_POISON_JE_20786",
+      "name": "綠葉毒果凍雞",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 30,
+      "hp": 489,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 31,
+      "attackMax": 20,
+      "defense": 36,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1093,

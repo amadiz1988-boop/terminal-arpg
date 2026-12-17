@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { ASK_CAP, RETRY_MS, CRIT_CAP, DIGIT_FRAMES, MISS_CAP, PER_PACKET, TW_DAMAGE_ON, TW_DAMAGE_SHA256, TW_DAMAGE_URL, TW_RECTS, criticalPose, installTwDamage, rootPosition, twMobIds }
   from '../ops/ro-stack/dashboard/odin-tw-damage.mjs';
-import { readTwMobs, readTwNpcs } from './lib/odin-rbl-tw.mjs';
+import { readTwMobs, readTwNpcs, TW_MOB_RANGES } from './lib/odin-rbl-tw.mjs';
 
 const repo = new URL('..', import.meta.url), root = fileURLToPath(repo);
 const TYPE = { HEAL: 1, MISS: 2, DAMAGE: 4, ENEMY: 8, COMBO: 16, COMBO_FINAL: 32, SP: 64, CRIT: 128, LUCKY: 256, ENDURE: 512, COMBO_B: 1024 }; // Damage.js:686-698
@@ -67,6 +67,9 @@ void test('twMobIds: the scope npc rows in the monster range are exactly readTwM
   const npc = { ...readTwNpcs(root), ...readTwMobs(root) };
   assert.deepEqual([...twMobIds(npc)].sort(), Object.keys(readTwMobs(root)).map(Number).sort());
   assert.deepEqual([...twMobIds({ 1000: 'a', 1001: 'b', 3999: 'c', 4000: 'd', 19000: 'e' })], [1001, 3999]);
+  // R5 (12/17): batch 2 on takes Legacy's second monster range; 20834-20851 is not a monster in Legacy, 20020 / 22301 are outside
+  assert.deepEqual([...twMobIds({ 20020: 'a', 20021: 'b', 20833: 'c', 20834: 'd', 20851: 'e', 20852: 'f', 22300: 'g', 22301: 'h' })], [20021, 20833, 20852, 22300]);
+  assert.deepEqual([...twMobIds(Object.fromEntries(TW_MOB_RANGES.flat().map((id) => [id, 'x'])))], TW_MOB_RANGES.flat(), 'the same ranges as readTwMobs');
   assert.equal(twMobIds(undefined).size, 0);
 });
 

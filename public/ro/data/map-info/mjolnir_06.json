@@ -3,10 +3,10 @@
   "name": "妙勒妙勒尼山脈南區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 213,
-  "normalMonsterCount": 213,
+  "totalMonsters": 413,
+  "normalMonsterCount": 413,
   "levelRange": {
-    "min": 23,
+    "min": 26,
     "max": 29
   },
   "fullLevelRange": {
@@ -22,16 +22,22 @@
       "count": 100
     },
     {
+      "id": 20882,
+      "name": "鐳射葉子精",
+      "level": 26,
+      "count": 100
+    },
+    {
       "id": 1056,
       "name": "狸貓",
       "level": 29,
       "count": 70
     },
     {
-      "id": 1018,
-      "name": "克瑞米",
-      "level": 23,
-      "count": 30
+      "id": 20884,
+      "name": "小花貓",
+      "level": 29,
+      "count": 50
     }
   ],
   "resourceMonsters": [
@@ -420,6 +426,32 @@
       ]
     },
     {
+      "id": 20883,
+      "aegisName": "TW_CROWNED_LEAF_W_20883",
+      "name": "冠葉蚯",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 23,
+      "hp": 247,
+      "baseExp": 196,
+      "jobExp": 148,
+      "attackMin": 16,
+      "attackMax": 1,
+      "defense": 28,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1077,
       "aegisName": "POISON_SPORE",
       "name": "毒魔菇",
@@ -666,6 +698,32 @@
       ]
     },
     {
+      "id": 20882,
+      "aegisName": "TW_LASER_LEAF_SPR_20882",
+      "name": "鐳射葉子精",
+      "count": 100,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 26,
+      "hp": 379,
+      "baseExp": 209,
+      "jobExp": 161,
+      "attackMin": 23,
+      "attackMax": 15,
+      "defense": 40,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1056,
       "aegisName": "SMOKIE",
       "name": "狸貓",
@@ -787,6 +845,58 @@
           "description": "可使用[隱匿]Lv.1 技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20793,
+      "aegisName": "TW_DODO_BEAR_20793",
+      "name": "多多熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 414,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 29,
+      "attackMax": 11,
+      "defense": 26,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20884,
+      "aegisName": "TW_LITTLE_FLOWER_20884",
+      "name": "小花貓",
+      "count": 50,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 414,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 29,
+      "attackMax": 11,
+      "defense": 26,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     }
   ]
 }

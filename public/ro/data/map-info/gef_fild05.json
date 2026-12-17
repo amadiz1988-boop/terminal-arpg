@@ -3,8 +3,8 @@
   "name": "冷豔舞姬村",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 220,
-  "normalMonsterCount": 220,
+  "totalMonsters": 423,
+  "normalMonsterCount": 423,
   "levelRange": {
     "min": 23,
     "max": 23
@@ -18,6 +18,12 @@
     {
       "id": 1018,
       "name": "克瑞米",
+      "level": 23,
+      "count": 143
+    },
+    {
+      "id": 20791,
+      "name": "鐳射葉子精",
       "level": 23,
       "count": 143
     }
@@ -279,6 +285,32 @@
       ]
     },
     {
+      "id": 20794,
+      "aegisName": "TW_RED_PEPPER_FLO_20794",
+      "name": "紅椒花",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 20,
+      "hp": 290,
+      "baseExp": 181,
+      "jobExp": 135,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 64,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1051,
       "aegisName": "THIEF_BUG",
       "name": "盜蟲",
@@ -523,6 +555,58 @@
           "description": "對沉默的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20792,
+      "aegisName": "TW_LEAF_SPRITE_20792",
+      "name": "葉子精",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 212,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 9,
+      "defense": 22,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20795,
+      "aegisName": "TW_CROWNED_LEAF_W_20795",
+      "name": "冠葉蚯",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 238,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 5,
+      "defense": 24,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1018,
@@ -771,6 +855,32 @@
       ]
     },
     {
+      "id": 20791,
+      "aegisName": "TW_LASER_LEAF_SPR_20791",
+      "name": "鐳射葉子精",
+      "count": 143,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 23,
+      "hp": 247,
+      "baseExp": 196,
+      "jobExp": 148,
+      "attackMin": 16,
+      "attackMax": 1,
+      "defense": 28,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1056,
       "aegisName": "SMOKIE",
       "name": "狸貓",
@@ -892,6 +1002,32 @@
           "description": "可使用[隱匿]Lv.1 技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20793,
+      "aegisName": "TW_DODO_BEAR_20793",
+      "name": "多多熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 29,
+      "hp": 414,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 29,
+      "attackMax": 11,
+      "defense": 26,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     }
   ]
 }
