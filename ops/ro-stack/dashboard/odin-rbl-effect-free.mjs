@@ -21,12 +21,68 @@ import MagicRing from './vendor/rbl/Renderer/Effects/MagicRing.js';
 import PropertyGround from './vendor/rbl/Renderer/Effects/PropertyGround.js';
 import SwirlingAura from './vendor/rbl/Renderer/Effects/SwirlingAura.js';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
+import Renderer from './vendor/rbl/Renderer/Renderer.js';
+import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
+import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
+import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 
 // odin-rbl-stage.mjs boot：每個 init 建自己貼圖、free 不刪的原廠特效類別都包一次。
 export function installEffectFree() {
   for (const Effect of [ThreeDEffect, TwoDEffect, GroundAura, Level99Bubble, MagicRing, PropertyGround, SwirlingAura]) freeOwnTextures(Effect);
   freeOwnTextures(Cylinder, { buffers: ['buffer'] });
   freeLinkedShaders(WebGL);
+  freeCloudTextures(CloudWeatherEffect);
+  for (const W of [CloudWeatherEffect, RainWeather]) freeDroppedWeather(W);
+  freePassPrograms(PostProcess, WebGL);
+}
+
+// G8L-211 leak-guard：後製通道（Effects/Shaders/*.js、odin-gfx 光場…）每次登記都在 init 編新 program，clean 只把參照設 null、不 deleteProgram
+// （CAS.js:47-75、Bloom.js:114-170 等，原廠快照 robrowser-b6ee6af5 同樣）；換圖時 PostProcess.clean 清掉、載完再登記（MapRenderer.js:294、:574-586），
+// 每換一次圖每個通道漏一個 program。外包 PostProcess.register：記下這個通道 init 時建的 program，它的 clean 之後刪掉（之後才登記的通道都包到）。
+export function freePassPrograms(Pass, api) {
+  const register = Pass?.register;
+  if (typeof register !== 'function' || register.freesPrograms) return;
+  Pass.register = Object.assign(function (module, ...rest) {
+    if (module && typeof module.init === 'function' && typeof module.clean === 'function' && !module.init.ownPrograms) {
+      const init = module.init, clean = module.clean;
+      let made = [];
+      module.init = Object.assign(function (...args) {
+        const create = api.createShaderProgram;
+        api.createShaderProgram = function (...args) { const program = create.apply(this, args); if (program) made.push(program); return program; };
+        try { return init.apply(this, args); } finally { api.createShaderProgram = create; }
+      }, { ownPrograms: true });
+      module.clean = function (gl, ...rest) { const result = clean.call(this, gl, ...rest); for (const program of made) gl?.deleteProgram(program); made = []; return result; };
+    }
+    return register.call(this, module, ...rest);
+  }, { freesPrograms: true });
+}
+
+// G8L-211 leak-guard：原廠雲霧／雨是單例，換圖時直接把舊實例丟掉不叫 free（CloudWeatherEffect.js:73-76、:97-100；RainWeather.js:446-448、
+// :468-470，原廠快照同樣），只有自己播完（needCleanUp）才 free。雲霧每進一張有雲的圖多 3 張貼圖（free 也只設 null，:248-252）；
+// 雨每換一次圖多一個 AudioContext、雨聲還在響（free 才會 stop＋close，:1166-1180）。守門測試 test-g211-leak-guard.mjs 天氣情境實測。
+// 外包：記住目前的實例，被換掉（startOrRestart 回了別的）或被丟掉（renderAll 之後 isActive 不是它；ScreenEffectManager.js:223-227 每幀都呼叫）就補叫 free。
+export function freeDroppedWeather(W) {
+  const start = W?.startOrRestart, render = W?.renderAll;
+  if (typeof start !== 'function' || typeof render !== 'function' || start.freesDropped) return;
+  let live = null;
+  W.startOrRestart = Object.assign(function (...args) { const inst = start.apply(this, args); if (live && live !== inst) live.free(); live = inst; return inst; }, { freesDropped: true });
+  W.renderAll = function (...args) { const result = render.apply(this, args); if (live && W.isActive() !== live) { live.free(); live = null; } return result; };
+}
+
+// 雲霧實例自己的 3 張貼圖（loadCloudTexture 寫進 this._textures，CloudWeatherEffect.js:136-142）：free 時刪；還在載就被 free 的，載好那一刻刪。
+// 原廠 free 可能被呼叫兩次（自己播完一次、上面補一次），第二次不做事。
+export function freeCloudTextures(Cloud) {
+  const proto = Cloud?.prototype, free = proto?.free;
+  if (typeof free !== 'function' || free.ownTextures) return;
+  proto.free = Object.assign(function (...args) {
+    if (this.g211Freed) return undefined;
+    this.g211Freed = true;
+    const gl = Renderer.getContext(), own = Array.isArray(this._textures) ? this._textures : [];
+    const result = free.apply(this, args);
+    for (const t of own) if (t) gl.deleteTexture(t);
+    this._textures = new Proxy([], { set: (list, key, t) => { if (t && typeof t === 'object') gl.deleteTexture(t); else list[key] = t; return true; } });
+    return result;
+  }, { ownTextures: true });
 }
 
 export function freeLinkedShaders(api) {

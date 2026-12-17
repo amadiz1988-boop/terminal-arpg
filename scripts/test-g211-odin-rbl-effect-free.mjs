@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { join, normalize } from 'node:path';
 import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
+import { leakProbe } from './lib/leak-probe.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard');
 const N = 20;
@@ -20,12 +21,7 @@ try {
     '/vendor/rbl/Renderer/Effects/ThreeDEffect.js', '/vendor/rbl/Renderer/Effects/TwoDEffect.js', '/vendor/rbl/Renderer/Effects/Cylinder.js'].map(u => import(u)));
   if (wrap) (await import('/odin-rbl-effect-free.mjs')).installEffectFree(); // 舞台 boot 呼叫的同一個
   const gl = document.createElement('canvas').getContext('webgl2');
-  const live = { tex: 0, buf: 0 }, dead = new WeakSet();
-  for (const [k, c, d] of [['tex', 'createTexture', 'deleteTexture'], ['buf', 'createBuffer', 'deleteBuffer']]) {
-    const C = gl[c].bind(gl), D = gl[d].bind(gl);
-    gl[c] = () => { live[k]++; return C(); };
-    gl[d] = o => { if (o && !dead.has(o)) { dead.add(o); live[k]--; } return D(o); };
-  }
+  const L = window.__leak.live, live = { get tex() { return L.tex || 0; }, get buf() { return L.buf || 0; } }; // scripts/lib/leak-probe.mjs（共用攔截）
   const tga = new Uint8Array([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, ...new Array(16).fill(200)]).buffer;
   let pending = 0; const loads = [];
   Client.loadFile = (name, onload) => { pending++; loads.push(() => { pending--; onload(tga.slice(0)); }); };
@@ -55,11 +51,10 @@ try {
   { const spr = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, spr); const e = new ThreeDEffect({ type: '3D', spriteName: 'x', duration: 1000 }, Inst(), Init); e.init(gl); await flush();
     e.spriteRessource = { frames: [{ texture: spr }] }; e.texture = spr; e.free(gl); out.spriteAlive = gl.isTexture(spr); }
   // 程式：建了再刪（後製通道、特效類別重編），shader 也要跟著走；刪了 shader 的程式照樣畫得出來
-  { const { default: WebGL } = await import('/vendor/rbl/Utils/WebGL.js'); let sh = 0; const cs = gl.createShader.bind(gl), ds = gl.deleteShader.bind(gl), gone = new WeakSet();
-    gl.createShader = t => { sh++; return cs(t); }; gl.deleteShader = x => { if (x && !gone.has(x)) { gone.add(x); sh--; } return ds(x); };
+  { const { default: WebGL } = await import('/vendor/rbl/Utils/WebGL.js'); const sh0 = L.sh || 0;
     const VS = '#version 300 es\\nin vec2 aPosition;\\nvoid main(){gl_Position=vec4(aPosition,0.0,1.0);}', FS = '#version 300 es\\nprecision mediump float;\\nout vec4 o;\\nvoid main(){o=vec4(1.0,0.0,0.0,1.0);}';
     for (let i = 0; i < N; i++) gl.deleteProgram(WebGL.createShaderProgram(gl, VS, FS));
-    const p = WebGL.createShaderProgram(gl, VS, FS); out.shaders = sh;
+    const p = WebGL.createShaderProgram(gl, VS, FS); out.shaders = (L.sh || 0) - sh0;
     gl.canvas.width = gl.canvas.height = 4; gl.viewport(0, 0, 4, 4); gl.useProgram(p); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3); const px = new Uint8Array(4); gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); out.drawn = [...px]; }
@@ -86,6 +81,7 @@ async function run(wrap) {
   const page = await browser.newPage();
   try {
     const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(leakProbe);
     await page.goto(`http://127.0.0.1:${server.address().port}/?wrap=${wrap ? 1 : 0}`);
     const out = await (await page.waitForFunction(() => window.__out, null, { timeout: 60000 })).jsonValue();
     assert.equal(out.error, undefined, out.error);
