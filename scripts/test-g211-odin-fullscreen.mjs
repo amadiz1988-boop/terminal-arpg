@@ -89,7 +89,7 @@ const turn = async (page, width, height) => {
   page.turned = true;
   await settle(page);
 };
-const WINDOW = ['全螢幕'], PORTRAIT = ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉直向', '關閉全螢幕']; // 12/06 隱藏介面 first
+const WINDOW = ['全螢幕'], PORTRAIT = ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉橫向', '收起工具列', '關閉全螢幕'], LANDSCAPE = ['隱藏介面', '沉浸模式', '錄影', '拍照', '轉直向', '收起工具列', '關閉全螢幕']; // 12/06 隱藏介面 first
 const inWindow = async page => { await mount(page); await page.evaluate(() => window.eye(true, 'open')); await settle(page); };
 
 // T0 the eye's first two presses (closed, half) and its closing show no button; only fully open (class full, phase open) shows 全螢幕.
@@ -224,7 +224,7 @@ const noRecorder = async page => {
   await inWindow(page);
   await press(page, '全螢幕'); await settle(page);
   await press(page, '轉橫向'); await settle(page);
-  assert.deepEqual((await look(page)).buttons, ['隱藏介面', '沉浸模式', '拍照', '轉直向', '關閉全螢幕']);
+  assert.deepEqual((await look(page)).buttons, ['隱藏介面', '沉浸模式', '拍照', '轉直向', '收起工具列', '關閉全螢幕']);
 };
 
 // R1..R3 the real page (its own CSS) with the real eye fully open over a stand-in Legacy canvas (the size call is Legacy's Renderer.resize contract:
@@ -301,7 +301,7 @@ const realPortrait = async page => {
   const disc = ['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(12, 20, 38, 0.58)', 'blur(12px) saturate(1.6)'];
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar button:not([hidden])')].map(b => { const c = getComputedStyle(b), d = getComputedStyle(b.firstElementChild);
     return [b.getAttribute('aria-label'), c.borderTopWidth, c.backgroundColor, d.borderRadius, d.backgroundColor, d.backdropFilter]; })),
-  [['隱藏介面', ...disc], ['沉浸模式', ...disc], ['錄影', ...disc], ['拍照', ...disc], ['轉橫向', ...disc], ['關閉全螢幕', '0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(96, 30, 38, 0.72)', 'blur(12px) saturate(1.6)']],
+  [['隱藏介面', ...disc], ['沉浸模式', ...disc], ['錄影', ...disc], ['拍照', ...disc], ['轉橫向', ...disc], ['收起工具列', ...disc], ['關閉全螢幕', '0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(96, 30, 38, 0.72)', 'blur(12px) saturate(1.6)']],
   'the top bar glass disc (close: its red glass), no window button skin');
   assert.ok(u.stick && u.stickOnTop && u.zone?.[3] === 844 - 28 && u.zone[0] === 24 && u.enter, `the stick 28 px over the screen's bottom-left (#757; no bottom bar to keep clear) ${JSON.stringify(u)}`);
   await shot(page, 'portrait-390x844.png');

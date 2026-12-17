@@ -18,15 +18,20 @@ export function createAdminLive({ relay, live, fail, limit = ADMIN_LIVE_LIMIT, t
   const waiters = new Map(); // characterId -> Set(settle)
   relay?.onEvent?.((event) => {
     if (!['full', 'gone', 'released', 'reject'].includes(event?.type)) return;
-    for (const settle of waiters.get(Number(event.cid)) ?? []) settle(event.type);
+    const cid = Number(event.cid), set = waiters.get(cid);
+    if (!set) return;
+    // The row as this event left it, taken now for every waiter: one that finishes first may UNSUB (dropping the mirror)
+    // before another one resumes (PK-N5 1c).
+    const now = mirrorLiveRow({ relay, live }, cid, 0);
+    for (const settle of [...set]) settle(now);
   });
-  // The next full / gone / end of this character's channel, or the deadline.
+  // The row of the next full (null: gone / end of this character's channel), or the deadline.
   const next = (cid) => new Promise((resolve, reject) => {
     const set = waiters.get(cid) ?? new Set();
     waiters.set(cid, set);
-    const done = (type) => { clearTimer(timer); set.delete(settle); if (!set.size) waiters.delete(cid); return type; };
-    const settle = (type) => resolve(done(type));
-    const timer = setTimer(() => { done('timeout'); reject(fail(504, 'ADMIN_LIVE_TIMEOUT')); }, timeoutMs);
+    const done = () => { clearTimer(timer); set.delete(settle); if (!set.size) waiters.delete(cid); };
+    const settle = (row) => { done(); resolve(row); };
+    const timer = setTimer(() => { done(); reject(fail(504, 'ADMIN_LIVE_TIMEOUT')); }, timeoutMs);
     set.add(settle);
   });
   // The pushed live row (dashboard parsePersistentAgentLiveStatusRow fields the views use), or null: not resident.
@@ -35,15 +40,14 @@ export function createAdminLive({ relay, live, fail, limit = ADMIN_LIVE_LIMIT, t
     if (!relay) throw fail(503, 'ADMIN_LIVE_UNAVAILABLE');
     const now = mirrorLiveRow({ relay, live }, cid, 0);
     if (now) return now;
-    if (relay.watching(cid)) { await next(cid); return mirrorLiveRow({ relay, live }, cid, 0); }
+    if (relay.watching(cid)) return next(cid);
     if (active >= limit) throw fail(503, 'ADMIN_LIVE_BUSY');
     active += 1;
     const waiting = next(cid);
     relay.subscribe(cid, newToken());
     const channel = relay.channels?.get(cid);
     try {
-      await waiting;
-      return mirrorLiveRow({ relay, live }, cid, 0);
+      return await waiting;
     } finally {
       active -= 1;
       // Only this tool's own channel: one a player opened meanwhile (TAKEN, then a new SUB) is theirs.

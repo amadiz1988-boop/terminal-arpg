@@ -81,7 +81,7 @@ export function serviceReaders(snapshots, charId, kind, maxAgeMs, fallback) {
   if (!hit) return { ...fallback, snapshot: null };
   let state = null;
   const readState = (id) => (state ??= fallback.readState(id));
-  return { readState,
+  return { readState, ageMs: hit.ageMs,
     snapshot: hit.body, // the svcsnap frame's one event (notify-events.json svcsnap.snapshot): the whole window body
     readLive: async (id) => snapshotLiveRow(hit.body, hit.ageMs, await readState(id)),
     readModel: async (_id, includeItemIdentity = false) => snapshotReadModel(hit.body, includeItemIdentity) };
@@ -92,6 +92,32 @@ export const snapshotMerchantRow = (body) => body.shop === undefined ? null
   : { revision: body.revision, inventoryGeneration: body.inventoryGeneration, catalog: body.shop };
 export const snapshotRefineRow = (body, ageMs) => body.refine === undefined ? null
   : { revision: String(body.revision), inventoryGeneration: String(body.inventoryGeneration), catalog: body.refine, ageMs };
+
+// PK-N5 1c: dashboard.mjs readKafraSnapshot's rows (stor_id 0 as it is, 1..8 when available) from the KAFRA snapshot's storages
+// (Native persistent_agent_state_storage_rows: the same live_storage rows, read when the window opened). null = no usable main row
+// (an old Native without them, no row, a damaged one): the window reads as before. A damaged extension is dropped alone, as there.
+export function kafraSnapshotRows(body) {
+  const rows = Array.isArray(body?.storages) ? body.storages : null;
+  const main = rows?.find(r => r?.storId === 0);
+  if (!main || main.snapshot === null || typeof main.snapshot !== 'object' || !int(main.storageGeneration) || !int(main.updatedAt) ||
+      !int(main.revision) || typeof main.activeCommandId !== 'string') return null;
+  return {
+    storageRow: { revision: main.revision, generation: main.storageGeneration, available: main.available === true,
+      activeCommandId: main.activeCommandId, updatedAt: main.updatedAt, snapshot: main.snapshot },
+    extensionRows: rows.filter(r => int(r?.storId, 1) && r.storId <= 8 && r.available === true).map(r => r.snapshot && typeof r.snapshot === 'object'
+      ? { storId: r.storId, generation: r.storageGeneration, activeCommandId: r.activeCommandId, snapshot: r.snapshot } : null),
+  };
+}
+
+// PK-N5 1c: gacha-read-model.mjs readGachaNativeModel's export row from the GACHA snapshot: only a body that carries the window
+// (character: a 1b Native sent the read model alone) and whose read model is of the body's own revision and generation; null =
+// read as before. now (seconds) is this server's clock, as the export row's was the SQL server's on the same host.
+export function gachaSnapshotRow(body, ageMs, nowMs) {
+  const g = body?.gacha;
+  if (!body?.character || !g || typeof g !== 'object' || g.revision !== body.revision || g.inventoryGeneration !== body.inventoryGeneration)
+    return null;
+  return { revision: body.revision, generation: body.inventoryGeneration, ageMs, nowUnix: Math.floor(nowMs / 1000), snapshot: g };
+}
 
 // auction-service.mjs readAuctionCharacter: the live half of its row (status, character revision, inventory with identity) from
 // the snapshot; name, owner and guild leadership stay in the persistent tables (`saved`).
