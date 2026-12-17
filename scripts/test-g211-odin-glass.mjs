@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_STRENGTH, GLASS, LEVEL, STRENGTH, cameraAxes, claims, glassParams, glassWet, installGlass } from '../ops/ro-stack/dashboard/odin-glass.mjs';
-import { WEATHER, WEATHER_WEIGHTS, boundary, environment, weatherOfSegment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, WEATHER, WEATHER_WEIGHTS, boundary, environment, weatherOfSegment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { COMP_FS, DIRT_FS, DROPS_FS } from '../ops/ro-stack/dashboard/odin-glass-glsl.mjs';
 
 const rainy = k => WEATHER[k].rain > 0, HOLD = k => k === 'cloudy' || k === 'fog';
@@ -66,7 +66,7 @@ void test('glass wet: 往回找一定會停（每種氣候都有不是陰／霧�
   assert.equal(glassWet(map, boundary(c) + 5 * 60e3), 1, 'cloudy after rain: wet');
 });
 
-const T = h => Date.parse(`2026-12-10T${h}:00+08:00`), NIGHT = T('23:00'); // 12/10 台北：日出約 06:30（方位 ~116°）、正午仰角 ~42°、日落約 17:05（~244°）
+const T = h => { const [a, b] = h.split(':').map(Number); return GAME_EPOCH + (4100 + (a + b / 60) / 24) * GAME_DAY; }, NIGHT = T('23:00'); // 遊戲時刻（12/17：一天＝現實 2 小時）：日出約 06:00、正午仰角 ~65°、日落約 18:05
 const env = (map, kind, ms = NIGHT) => environment(map, ms, kind);
 void test('glass params: 室內、強度關＝不跑；室外一律跑（使用者 12/17：平常也要淡淡看得到玻璃）', () => {
   const n = glassParams(env('prontera', 'clear'), 0), c = glassParams(env('prontera', 'cloudy', T('12:00')), 0);
@@ -322,40 +322,40 @@ void test('G2 鏡頭軸：右＝m[0] m[8]、上＝m[1] m[9]（單位化）；沒
 });
 
 void test('G2 光暈（PLAN §3、中控「依太陽高度角、鏡頭前方」）：晨昏最強、正午淡但有（使用者 ②）、夜裡與陰雨霧沒有、室內沒有', () => {
-  const dawn = P('clear', '06:50'), noon = P('clear', '12:00'), dusk = P('clear', '16:50'), night = P('clear', '23:00');
+  const dawn = P('clear', '06:25'), noon = P('clear', '12:00'), dusk = P('clear', '17:40'), night = P('clear', '23:00');
   assert.ok(dawn.flare > 0.5 && dusk.flare > 0.5, `dawn ${dawn.flare} dusk ${dusk.flare}`);
   assert.ok(noon.flare > 0.1 && noon.flare < dawn.flare * 0.7, `noon ${noon.flare}`);
   assert.equal(night.flare, 0); assert.equal(night.ghost, 0);
-  for (const k of ['cloudy', 'rain', 'storm', 'fog']) assert.ok(P(k, '06:50').flare < 0.1, k);
-  assert.equal(P('clear', '06:50', 'prt_in').flare, 0, 'indoor');
-  assert.ok(P('clear', '06:20').flare < dawn.flare, 'before the sun is up: fading in');
-  assert.equal(P('clear', '06:00').flare, 0, 'sun below −3°');
+  for (const k of ['cloudy', 'rain', 'storm', 'fog']) assert.ok(P(k, '06:25').flare < 0.1, k);
+  assert.equal(P('clear', '06:25', 'prt_in').flare, 0, 'indoor');
+  assert.ok(P('clear', '06:00').flare < dawn.flare, 'before the sun is up: fading in');
+  assert.equal(P('clear', '05:30').flare, 0, 'sun below −3°');
   // 鬼影圓（使用者 ④）跟著光暈；正午淡到 60%
   assert.ok(Math.abs(dawn.ghost - dawn.flare) < 0.05, 'dawn ghosts = flare');
   assert.ok(Math.abs(noon.ghost / noon.flare - 0.6) < 0.05, `noon ghosts ${noon.ghost / noon.flare}`);
 });
 
 void test('G2 光暈的方向：面向太陽全亮、背對留 GLASS.behind；早上在右、黃昏在左（鏡頭朝北）；晨昏太陽在畫面上緣內（使用者 12/10 方案 b）、正午在上緣外', () => {
-  const az = environment('prontera', T('06:50')).sun.az;
-  const facing = P('clear', '06:50', 'prontera', { cam: camYaw(az) }), behind = P('clear', '06:50', 'prontera', { cam: camYaw(az + 180) });
+  const az = environment('prontera', T('06:25')).sun.az;
+  const facing = P('clear', '06:25', 'prontera', { cam: camYaw(az) }), behind = P('clear', '06:25', 'prontera', { cam: camYaw(az + 180) });
   assert.ok(facing.flare > 0.95, `facing the sun ${facing.flare}`);
   assert.ok(Math.abs(behind.flare / facing.flare - GLASS.behind) < 0.02, `behind ${behind.flare}`);
   assert.ok(Math.abs(facing.sun[0] - 0.5) < 0.02, 'facing: the sun is at the middle');
-  const am = P('clear', '06:50').sun, pm = P('clear', '16:50').sun, noon = P('clear', '12:00').sun;
+  const am = P('clear', '06:25').sun, pm = P('clear', '17:40').sun, noon = P('clear', '12:00').sun;
   assert.ok(am[0] > 0.75 && am[0] < 1, `morning, camera north: on the right (east), inside the picture (${am.join()})`);
   assert.ok(pm[0] < 0.25 && pm[0] > 0, `evening: on the left (west), inside (${pm.join()})`);
   assert.ok(am[1] < 1 && am[1] > 0.8 && pm[1] < 1, `dawn / dusk: just inside the top edge (${am[1]} ${pm[1]})`);
   assert.ok(noon[1] > 1.2, `noon: above the top edge (${noon[1]})`);
-  const side = P('clear', '06:50', 'prontera', { cam: camYaw(az - 90) });
+  const side = P('clear', '06:25', 'prontera', { cam: camYaw(az - 90) });
   assert.ok(Math.abs(side.sun[0] - 0.88) < 0.02, `sun 90° to the right: x 0.88 (${side.sun[0]})`);
-  // 夏至正午（台北仰角 ~88°，太陽在頭頂）：不分前後
-  const june = environment('prontera', Date.parse('2026-06-21T12:00:00+08:00'), 'clear');
+  // 太陽在頭頂（仰角 88°）：不分前後
+  const june = { ...environment('prontera', T('12:00'), 'clear'), sun: { elev: 88, az: 180 } };
   const a = glassParams(june, 0, { cam: camYaw(0) }).flare, b = glassParams(june, 0, { cam: camYaw(180) }).flare;
   assert.ok(june.sun.elev > 80 && a > 0 && Math.abs(a - b) < 0.02 * a, `overhead: ${a} ${b}`);
 });
 
 void test('G2 髒污、反光（使用者 ②）：白天才有、正午最明顯；陰雨天髒污沒有、反光剩一點；夜裡都沒有', () => {
-  const dawn = P('clear', '06:50'), noon = P('clear', '12:00'), rain = P('rain', '12:00'), night = P('clear', '23:00');
+  const dawn = P('clear', '06:25'), noon = P('clear', '12:00'), rain = P('rain', '12:00'), night = P('clear', '23:00');
   assert.ok(noon.dirt > dawn.dirt * 2 && dawn.dirt > 0, `dirt ${dawn.dirt} ${noon.dirt}`);
   assert.ok(noon.sheen > 0.9 && dawn.sheen < 0.5 && dawn.sheen > 0.2, `sheen ${dawn.sheen} ${noon.sheen}`);
   assert.equal(rain.dirt, 0); assert.ok(rain.sheen > 0.2 && rain.sheen < 0.4);
@@ -366,15 +366,15 @@ void test('G2 起霧（PLAN §3）：霧天最厚、陰雨薄、清晨一點晨�
   const fog = P('fog', '12:00').fog, rain = P('rain', '12:00').fog, cloudy = P('cloudy', '12:00').fog;
   assert.ok(fog > 0.65 && fog < 0.75, `fog weather: 0.7 of the full mist (使用者 12/10) ${fog}`); assert.ok(rain > 0.1 && rain < 0.5, `rain ${rain}`); assert.ok(cloudy > 0.1 && cloudy < fog, `cloudy ${cloudy}`);
   assert.equal(P('clear', '12:00').fog, 0, 'clear noon');
-  assert.ok(P('clear', '06:50').fog > 0.2, 'dawn mist');
-  assert.equal(P('clear', '16:50').fog, 0, 'no mist at dusk (only in the morning)');
+  assert.ok(P('clear', '06:25').fog > 0.2, 'dawn mist');
+  assert.equal(P('clear', '17:40').fog, 0, 'no mist at dusk (only in the morning)');
   assert.ok(P('clear', '10:30').fog < 0.02, 'the morning mist is gone by mid-morning');
   assert.ok(glassParams(environment('prontera', T('12:00'), 'cloudy'), 1).fog >= 0.3, 'wet glass after rain');
   assert.equal(P('clear', '23:00').fog, 0, 'temperate clear night');
   assert.ok(P('clear', '23:00', 'lutie').fog > 0.3, 'snow map night');
   assert.ok(P('clear', '23:00', 'comodo').fog > 0.2, 'tropic map night');
-  assert.ok(P('clear', '06:50', 'lutie').fog > P('clear', '06:50').fog, 'cold map: thicker');
-  assert.ok(P('clear', '06:50', 'morocc').fog < P('clear', '06:50').fog, 'desert: thinner');
+  assert.ok(P('clear', '06:25', 'lutie').fog > P('clear', '06:25').fog, 'cold map: thicker');
+  assert.ok(P('clear', '06:25', 'morocc').fog < P('clear', '06:25').fog, 'desert: thinner');
   assert.equal(P('sand', '12:00', 'morocc').fog, 0, 'sand is not fog on the glass (G3: sand)');
   assert.equal(P('fog', '12:00', 'prt_in').fog, 0, 'indoor');
 });
@@ -382,11 +382,11 @@ void test('G2 起霧（PLAN §3）：霧天最厚、陰雨薄、清晨一點晨�
 void test('G2 霧色、光色：白天灰白、夜裡偏藍；光色＝第二段邊緣光色（清晨暖），黃昏更紅，正午近白', () => {
   const d = P('fog', '12:00').fogCol, n = P('fog', '23:00').fogCol;
   assert.ok(n[2] > n[0] && d[0] > n[0], `fog ${d} ${n}`);
-  const dawn = P('clear', '06:50').sunCol, dusk = P('clear', '16:50').sunCol, noon = P('clear', '12:00').sunCol;
-  const e = environment('prontera', T('06:50'));
+  const dawn = P('clear', '06:25').sunCol, dusk = P('clear', '17:40').sunCol, noon = P('clear', '12:00').sunCol;
+  const e = environment('prontera', T('06:25'));
   assert.ok(Math.abs(dawn[1] - e.tod.rim[1]) < 0.06, 'dawn: tod.rim');
   assert.ok(dusk[2] < dawn[2] && dusk[1] < dawn[1], `dusk redder ${dusk} ${dawn}`);
-  const rim = environment('prontera', T('16:50')).tod.rim;
+  const rim = environment('prontera', T('17:40')).tod.rim;
   assert.ok(dusk[1] < rim[1] * 0.9 && dusk[2] < rim[2] * 0.85, `dusk: redder than the rim light ${dusk} ${rim}`);
   assert.ok(noon[1] > 0.95 && noon[2] > 0.85, `noon ${noon}`);
 });
@@ -428,7 +428,7 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
 void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水滴場、uDropsOn 0）；輕量級不做散景', () => {
-  const s = recordingSetup({ clock: () => T('06:50') }); s.g.force({ ms: T('06:50'), weather: 'clear', wet: 0 });
+  const s = recordingSetup({ clock: () => T('06:25') }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 });
   s.frame(); s.frame(); const before = s.log.draws; s.frame();
   assert.equal(s.g.diagnostics().active, true);
   assert.equal(s.u.uDropsOn[0], 0); assert.ok(s.u.uFlare[0] > 0.5); assert.ok(s.u.uGhost[0] > 0.5); assert.ok(s.u.uSun[0] > 0.75);
