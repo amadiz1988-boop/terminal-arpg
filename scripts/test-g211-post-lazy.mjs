@@ -61,11 +61,46 @@ try {
 out.done = true;
 </script>`;
 
+// 換 WebGL 環境（#911 odin-rbl-context.mjs）：真 shellGl＋watchContext。一個效果在跑時環境被收、換新畫布＋新環境、同尺寸 PostProcess.recreateFbo（renew 裡那一行），
+// 之後的畫面要和「沒換過環境」的同一串幀逐像素相同、0 個 GL 錯誤。lose=0 是對照（沒換環境）。
+const RENEW = `<!doctype html><meta charset="utf-8"><body><script type="module">
+const out = window.__out = { done: false };
+try {
+  const q = new URL(location.href).searchParams, lazyOn = q.get('lazy') === '1', lose = q.get('lose') === '1';
+  const [{ default: PostProcess }, { default: WebGL }, lazy, ctx] = await Promise.all(['/vendor/rbl/Renderer/Effects/PostProcess.js', '/vendor/rbl/Utils/WebGL.js', '/odin-rbl-post-lazy.mjs', '/odin-rbl-context.mjs'].map(u => import(u)));
+  if (lazyOn) lazy.installLazyPost({ PostProcess });
+  const opts = { preserveDrawingBuffer: true, antialias: false };
+  const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 64 }); document.body.append(canvas);
+  const gl = ctx.shellGl(canvas.getContext('webgl2', opts));
+  const VS = '#version 300 es\\nin vec2 aPosition; out vec2 uv; void main(){ uv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }';
+  const FS = '#version 300 es\\nprecision highp float; in vec2 uv; out vec4 o; uniform sampler2D uTex; void main(){ vec3 c = texture(uTex, uv).rgb; o = vec4(c.gbr * 0.8 + vec3(uv, 0.0) * 0.1, 1.0); }';
+  const prog = WebGL.createShaderProgram(gl, VS, FS), quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  PostProcess.register({ program: prog, isActive: () => true, init() {}, clean() {},
+    render(g, input, target) { PostProcess.beforeRenderPass(g, target); g.useProgram(prog); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(prog.uniform.uTex, 0);
+      g.bindBuffer(g.ARRAY_BUFFER, quad); g.enableVertexAttribArray(prog.attribute.aPosition); g.vertexAttribPointer(prog.attribute.aPosition, 2, g.FLOAT, false, 0, 0);
+      g.drawArrays(g.TRIANGLE_STRIP, 0, 4); PostProcess.afterRenderPass(g); } }, gl);
+  let renewed = null; const done = new Promise(resolve => { renewed = resolve; });
+  ctx.watchContext({ Renderer: { gl, canvas }, getContext: c => c.getContext('webgl2', opts), on: kind => { out.kinds = [...(out.kinds || []), kind]; if (kind !== 'lost') renewed(kind); } });
+  let f = 0, errors = 0;
+  const frame = () => { f++; PostProcess.prepare(gl); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); gl.scissor(10 + (f % 7), 8, 40, 30); gl.clearColor(0.2, 0.5 + (f % 3) * 0.1, 0.8, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); PostProcess.render(gl);
+    const px = new Uint8Array(96 * 64 * 4); gl.readPixels(0, 0, 96, 64, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let e = gl.getError(), i = 0; e !== gl.NO_ERROR && i < 64; e = gl.getError(), i++) errors++; return Array.from(px); };
+  out.before = [frame(), frame(), frame()];
+  if (lose) { gl.getExtension('WEBGL_lose_context').loseContext(); out.renewed = await done; }
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); // renew 照 Legacy restored 開了深度與混色（odin-rbl-context.mjs）；兩邊同狀態才比得了緩衝
+  errors = 0;
+  out.after = [frame(), frame(), frame(), frame()];
+  out.errors = errors; out.lit = out.after[3].filter((v, i) => (i & 3) < 3 && v > 0).length;
+} catch (e) { out.error = String(e?.stack || e); }
+out.done = true;
+</script>`;
+
 let server, browser, base;
 before(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+    if (path === '/renew') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(RENEW); return; }
     const file = normalize(join(DASH, path));
     if (!file.startsWith(DASH)) { res.writeHead(403); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': ['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream' }); res.end(body); }
@@ -77,10 +112,10 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
 
-async function run(lazy) {
+async function run(lazy, path = '', extra = '') {
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${base}?lazy=${lazy ? 1 : 0}`);
+  await page.goto(`${base}${path}?lazy=${lazy ? 1 : 0}${extra}`);
   await page.waitForFunction(() => window.__out?.done, null, { timeout: 90000 });
   const out = await page.evaluate(() => window.__out);
   await page.close();
@@ -104,4 +139,15 @@ test('C. 後製緩衝用到才建：畫面和 Legacy 逐像素相同，存活緩
   assert.equal(legacy.afterClean.after, 0);
   assert.deepEqual(mine.moduleFbo, { own: true, w: 40 }, '模組自己的 createFbo 照舊');
   assert.deepEqual(mine.state, { made: 3, released: 3, live: 0 }, '建 3 次（1、2、閒置放掉後再 1）、放 3 次（閒置）');
+});
+
+test('C2. 換 WebGL 環境（#911）：一個效果在跑時環境被收、同尺寸重建，之後的畫面和沒換過的相同、0 個 GL 錯誤', TIMEOUT, async () => {
+  const fresh = await run(true, 'renew', '&lose=0'), mine = await run(true, 'renew', '&lose=1'), legacy = await run(false, 'renew', '&lose=1');
+  assert.equal(mine.renewed, 'renewed', '真的換了新環境（不是 dead）');
+  assert.ok(fresh.lit > 1000, `對照組畫面有東西（${fresh.lit}）`);
+  assert.equal(mine.errors, 0, '換環境後 0 個 GL 錯誤');
+  const diff = (a, b) => a.reduce((n, v, k) => n + (v !== b[k] ? 1 : 0), 0); // 不用 deepEqual：兩萬多格的差異訊息會把 node 記憶體吃光
+  for (let i = 0; i < fresh.after.length; i++) assert.equal(diff(mine.after[i], fresh.after[i]), 0, `換環境後第 ${i} 幀和沒換過的相同（不同的位元組數）`);
+  // Legacy 自己（不裝）同情境：同尺寸 createFbo 回傳舊環境的緩衝（PostProcess.js:243-246），記下來寫進 REPORT，不當關卡
+  console.log('Legacy 換環境後：GL 錯誤', legacy.errors, '、和沒換過的相同幀數', legacy.after.filter((px, i) => px.join() === fresh.after[i].join()).length, '/', fresh.after.length);
 });

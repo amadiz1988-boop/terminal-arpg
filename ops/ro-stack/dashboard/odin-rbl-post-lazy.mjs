@@ -41,6 +41,13 @@ export function installLazyPost({ PostProcess }) {
   const wrap = (name, fn) => { const f = PostProcess[name]; if (typeof f === 'function') PostProcess[name] = function (...args) { return fn.call(this, f, args); }; };
   // 這兩處進去後的頭兩次 createFbo 就是那兩張乒乓緩衝（PostProcess.js:126-127、:180-181）；之後模組自己的（Bloom.js:140 recreateFbo）照舊
   for (const name of ['validateBuffers', 'recreateFbo']) wrap(name, function (f, args) { const was = ours; ours = 2; try { return f.apply(this, args); } finally { ours = was; } });
+  // 換 WebGL 環境（odin-rbl-context.mjs renew → 同尺寸 recreateFbo）：池裡是舊環境建的，新環境認不得（isFramebuffer 為 false）。丟掉、不對新環境刪舊物件；
+  // 代理不必換（同尺寸時 createFbo 回傳原代理，下一次借就在新環境建）。測試 test-g211-post-lazy C2。Legacy 自己同尺寸也回傳舊緩衝（PostProcess.js:243-246），裝了這裡一起補上。
+  wrap('recreateFbo', function (f, args) {
+    const gl = args[0];
+    if (gl) pool = pool.filter(r => { if (gl.isFramebuffer(r.real.framebuffer)) return true; state.live--; return false; }); // 借出狀態每幀 prepare 時清
+    return f.apply(this, args);
+  });
   // Legacy 自己刪（PostProcess.js:141-167、:200-224）：它讀到的是這幀借出的那幾張並刪掉；沒借出的照 Legacy 刪法放掉
   for (const name of ['clean', 'restartModules']) wrap(name, function (f, args) {
     tearing++;

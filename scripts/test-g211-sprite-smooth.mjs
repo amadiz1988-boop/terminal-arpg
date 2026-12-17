@@ -54,8 +54,14 @@ try {
   smooth.installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); // odin-rbl-stage.mjs:43 同一個呼叫
   const buf = await (await fetch('/sprite.spr')).arrayBuffer();
   const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 320 });
-  const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: false, depth: true });
+  const opts = { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: false, depth: true };
+  // renew=1：照舞台（odin-rbl-stage.mjs:369、:392）用 #911 的殼與 watchContext；之後讓環境被收、換新環境（odin-rbl-context.mjs）
+  const renewOn = new URL(location.href).searchParams.get('renew') === '1', ctxMod = renewOn ? await import('/odin-rbl-context.mjs') : null;
+  if (renewOn) document.body.append(canvas);
+  const gl = renewOn ? ctxMod.shellGl(canvas.getContext('webgl2', opts)) : canvas.getContext('webgl2', opts);
   SpriteRenderer.init(gl);
+  let renewed = null; const isRenewed = new Promise(resolve => { renewed = resolve; });
+  if (renewOn) ctxMod.watchContext({ Renderer: { gl, canvas }, getContext: c => c.getContext('webgl2', opts), on: kind => { if (kind !== 'lost') renewed(kind); } });
   // Core/Client.js:315-347 原樣：每格一張貼圖（RGBA LINEAR／索引 NEAREST），有索引格才上調色盤
   const upload = data => {
     for (const f of data.frames) {
@@ -68,9 +74,13 @@ try {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); }
     return data;
   };
-  const rgba = (() => { const s = new SPR(buf.slice(0)); s.switchToRGBA(); return upload(s.compile()); })();
+  let rgba, smoothSpr, legacySpr;
   const indexed = () => upload(new SPR(buf.slice(0)).compile());
-  const smoothSpr = Object.assign(indexed(), { g211Smooth: true }), legacySpr = indexed();
+  const uploadAll = () => { // 換環境後圖照 Legacy 重載（MemoryManager.forceClean 之後重新上傳）
+    rgba = (() => { const s = new SPR(buf.slice(0)); s.switchToRGBA(); return upload(s.compile()); })();
+    smoothSpr = Object.assign(indexed(), { g211Smooth: true }); legacySpr = indexed();
+  };
+  uploadAll();
   const mv = glMatrix.mat4.create(), pr = glMatrix.mat4.create(); glMatrix.mat4.ortho(pr, -2.2, 2.2, -2.2, 2.2, -50, 50);
   const fog = { use: false, exist: false, far: 30, near: 180, factor: 1, color: [1, 1, 1] };
   // Renderer/Entity/EntityRender.js:1060-1160 renderLayer 設的同一組欄位
@@ -91,10 +101,19 @@ try {
     const px = new Uint8Array(320 * 320 * 4); gl.readPixels(0, 0, 320, 320, gl.RGBA, gl.UNSIGNED_BYTE, px); return px;
   };
   const cmp = (a, b) => { let max = 0, n = 0, lit = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > max) max = d; if (d) n++; if ((i & 3) < 3 && a[i]) lit++; } return { max, n, lit }; };
-  out.rows = [];
-  for (const c of ${JSON.stringify(CASES)}) for (const batch of [true, false]) {
-    const ref = draw(rgba, c, batch), mine = draw(smoothSpr, c, batch), legacy = draw(legacySpr, c, batch);
-    out.rows.push({ name: c.name, batch, smooth: cmp(ref, mine), legacy: cmp(ref, legacy), err: gl.getError() });
+  const runRows = () => { const rows = [];
+    for (const c of ${JSON.stringify(CASES)}) for (const batch of [true, false]) {
+      const ref = draw(rgba, c, batch), mine = draw(smoothSpr, c, batch), legacy = draw(legacySpr, c, batch);
+      rows.push({ name: c.name, batch, smooth: cmp(ref, mine), legacy: cmp(ref, legacy), err: gl.getError() });
+    }
+    return rows; };
+  out.rows = runRows();
+  if (renewOn) {
+    out.hot = Object.getOwnPropertyNames(gl).filter(n => typeof gl[n] === 'function' && !/^(create|delete|shaderSource|compileShader|attachShader|bindAttribLocation|transformFeedbackVaryings|linkProgram|getUniformLocation)/.test(n)); // boot 後熱路徑不經過殼或我們的包裝
+    gl.getExtension('WEBGL_lose_context').loseContext(); out.renewed = await isRenewed;
+    while (gl.getError() !== gl.NO_ERROR) { /* renew 之前的 */ }
+    uploadAll();
+    out.rows2 = runRows();
   }
   out.state = { batch: smooth.spriteSmooth.batch, renderer: !!smooth.spriteSmooth.renderer, marked: smooth.spriteSmooth.marked, direct: smooth.spriteSmooth.direct };
   out.mem = { rgba: rgba.frames.reduce((n, f) => n + f.data.length, 0), indexed: smoothSpr.frames.reduce((n, f) => n + f.data.length, 0) };
@@ -196,4 +215,27 @@ test('B3. 著色器錨點：原文與 odin-gfx 注入後都認得，只注入一
   assert.equal(injectRenderer(r), null);
   for (const other of [rendererFs, '', null, undefined, 0, false, 'toString', '__proto__']) assert.equal(injectBatch(other), null);
   for (const other of [batchFs, '', null, undefined, 0, false, 'constructor']) assert.equal(injectRenderer(other), null);
+});
+
+test('B4. 換 WebGL 環境（#911）：boot 後熱路徑不多一層；環境被收、換新環境、圖重新上傳後，情境表照樣和 RGBA 相同（uG211Smooth 位置換新）', TIMEOUT, async () => {
+  const page = await browser.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(base + '?renew=1');
+  await page.waitForFunction(() => window.__out?.done, null, { timeout: 90000 });
+  const out = await page.evaluate(() => window.__out);
+  await page.close();
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(out.hot, [], 'boot 後 gl 上沒有任何熱路徑的包裝（uniform1i、draw…都是原生）');
+  assert.equal(out.renewed, 'renewed');
+  assert.equal(out.rows2.length, CASES.length * 2);
+  for (const r of out.rows2) {
+    const label = `換環境後 ${r.name}／${r.batch ? '批次' : '單畫'}`;
+    assert.ok(r.smooth.max <= 2, `${label}：最大色差 ${r.smooth.max}（${r.smooth.n} 個位元組不同）`);
+    assert.equal(r.err, 0, `${label}：GL 錯誤`);
+    if (!r.batch) continue; // 單畫路徑換環境後連 Legacy RGBA 也畫不出來（換環境前同一頁正常；#911 的範圍，已回報中控），只能比「和 Legacy 一樣」
+    assert.ok(r.smooth.lit > 500, `${label}：畫面上要有圖（lit ${r.smooth.lit}）`);
+    assert.ok(r.legacy.max > 8, `${label}：對照組應比得出差（平滑真的有作用），實際最大 ${r.legacy.max}`);
+  }
+  for (const r of out.rows.filter(x => !x.batch)) assert.ok(r.smooth.lit > 500 && r.smooth.max <= 2, `換環境前（殼底下）單畫 ${r.name} 有圖且相同`);
 });
