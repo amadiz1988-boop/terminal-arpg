@@ -27,17 +27,16 @@ export class Response extends EventEmitter {
 }
 export const frames = (response, type) => response.writes.join('').split('\n\n')
   .filter(frame => frame.includes(`event: ${type}\n`));
-export function harness(t, {capacity, assembled = false, loadState = async () => { throw Error('unexpected offline read'); }} = {}) {
+export function harness(t, {capacity, assembled = false} = {}) {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport});
   transport.up();
-  const options = {relay, loadState, heartbeatMs: 600_000, changeCheckMs: 600_000,
-    minimumLoadIntervalMs: 0, wakeLoadIntervalMs: 0};
+  const options = {relay, heartbeatMs: 600_000, changeCheckMs: 600_000};
   const env = capacity === undefined ? {} : {STATE_SSE_MAXIMUM_VIEWERS: capacity};
   const broker = assembled ? vm.runInNewContext(
     between(source, 'const stateSseBroker = new StateSseBroker({', '\n});') + '\n});\nstateSseBroker;', {
-      StateSseBroker, process: {env}, loadStateSsePayload: loadState, readStateSseFingerprints: null,
+      StateSseBroker, process: {env}, readStateSseFingerprints: null,
       createPaNotifyRelayFromEnv: () => relay, inventoryItemFacts: null, getRoAssetIndexVersion: null,
-      stateSseRollout: {settings: async () => ({delta: true})}, wakeLoadLimit: () => 2,
+      stateSseRollout: {settings: async () => ({delta: true})},
     }) : new StateSseBroker({...options, maximumViewers: capacity});
   broker.applySettings({delta: true});
   t.after(() => { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); });
@@ -64,6 +63,5 @@ export function census(h) {
     relayChannels: h.relay.channels.size, subscriptions: h.transport.subs.size,
     relayListeners: h.relay.listeners.size,
     timers: [h.broker.timer !== null, h.broker.heartbeatTimer !== null],
-    loads: h.broker.activeLoads + h.broker.activeWakeLoads,
   };
 }

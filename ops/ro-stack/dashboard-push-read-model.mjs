@@ -210,3 +210,17 @@ function advanceResetCooldown(info, elapsedMs) {
       available: info[type].availableAt <= serverNow};
   return out;
 }
+
+// G8L-211 PK-W4 (W-S-12): the live-status row shape (dashboard parsePersistentAgentLiveStatusRow) from the relay mirror, read after
+// awaitLiveRevision instead of a state/live SELECT. State and live fields come in one Native frame, so they share one revision.
+// Not healthy, no mirror, or a revision below minRevision = null (never a DB fallback). ageMs 0: while the relay is healthy every
+// change is pushed, so the mirror is current (the DB row's age measured its export lag).
+export function mirrorLiveRow({relay, live}, charId, minRevision) {
+  const f = relay?.healthy === true ? live?.mirror(Number(charId))?.f : null;
+  if (!f || !Number.isSafeInteger(f.rev) || !Number.isSafeInteger(minRevision) || f.rev < minRevision) return null;
+  const pair = (value, index) => Array.isArray(value) ? Number(value[index]) : null;
+  return {charId: Number(charId), revision: f.rev, resident: f.resident === true || f.resident === 1, hp: pair(f.hp, 0), maxHp: pair(f.hp, 1),
+    sp: pair(f.sp, 0), maxSp: pair(f.sp, 1), zeny: f.zeny ?? null, weight: pair(f.weight, 0), maxWeight: pair(f.weight, 1),
+    map: f.map || null, x: f.x ?? null, y: f.y ?? null, runtimePhase: f.phase || 'IDLE', supplyItemId: f.supply?.item ?? null,
+    supplyItemAmount: f.supply?.amount ?? null, controlOwner: f.owner ?? null, ownershipState: f.own ?? null, agentMode: f.mode ?? null, ageMs: 0};
+}

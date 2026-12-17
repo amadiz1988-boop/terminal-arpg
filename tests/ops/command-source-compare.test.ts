@@ -4,13 +4,14 @@ import {createCommandResultPush} from '../../ops/ro-stack/command-result-push.mj
 // G8L-211 W-RESULT-b1 (g211-m1-plan/PLAN.md §3.3, 283-299): one commandId, the Web terminal and the Native command frame each
 // count once; a different (status, reasonCode) is a bounded COMMAND_SOURCE_MISMATCH; a Web terminal with no Native frame by
 // the TTL is COMMAND_SOURCE_WEB_ONLY; the Native frame also ends onSettled (once). No mode reads, waits or resends for it.
+// G8L-211 PK-W4: the Web side is its one GET read (readView); a result wake no longer reads, and the Web builds no result frame.
 const CID = 7, TTL = 1000;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const hex = (value: string) => Buffer.from(value).toString('hex');
 const row = (commandId: string, status: string, reason = '') =>
   [commandId, CID, 'start_farm', 3, status, reason, '', '', hex(''), 5, hex('')].join('\t');
 // The module is plain JS (JSDoc infers onSettled/action as null); the test drives its public surface only.
-type Push = {register: (cid: number, id: string, action: string) => boolean, wake: (hint: object) => Promise<void>,
+type Push = {register: (cid: number, id: string, action: string) => boolean, readView: (account: object, cid: number, id: string) => Promise<unknown>,
   publishAbandoned: (row: object) => void, readAdmission: (account: object, cid: number, id: string, hash: string | null) => Promise<unknown>,
   has: (cid: number, id: string) => boolean, metrics: Record<string, number | null>};
 const create = createCommandResultPush as unknown as (options: Record<string, unknown>) => Push;
@@ -35,7 +36,7 @@ function harness(mode: string, globalLimit = 4096) {
     async web(n: number, outcome: Outcome) {
       push.register(CID, id(n), 'start_farm');
       pending.set(id(n), row(id(n), outcome.status, outcome.reasonCode ?? ''));
-      await push.wake({characterId: CID});
+      await push.readView({accountId: 9}, CID, id(n));
     },
     native(n: number, outcome: Outcome, extra = {}) {
       const command = {commandId: id(n), charId: CID, action: 'start_farm', ...outcome, ...extra};
@@ -75,23 +76,24 @@ for (const mode of ['web', 'both', 'native']) for (const scenario of scenarios) 
   }
   h.expire();
   const webSteps = scenario.steps.filter(([side]) => side === 'web').length;
-  // native mode: the Web synthesis neither reads nor publishes (W2 off), so only the Native side exists.
-  expect(h.sqlIds.length).toBe(mode === 'native' ? 0 : webSteps);
-  expect(h.frames.length).toBe(mode === 'native' ? 0 : webSteps);
-  const expected: Record<string, number> = mode === 'web' ? {} : mode === 'native' ? {nativeOnly: scenario.steps.some(([side]) => side === 'native') ? 1 : 0} : scenario.both;
+  // Each Web step is one GET read in every mode (W2 off in native mode stops registration, not the user's GET); the result frame
+  // is Native's, so the Web publishes none. native mode compares like both (comparing() is source !== 'web').
+  expect(h.sqlIds.length).toBe(webSteps);
+  expect(h.frames.length).toBe(0);
+  const expected: Record<string, number> = mode === 'web' ? {} : scenario.both;
   expect(Object.fromEntries(SOURCE_KEYS.map((key) => [key, h.push.metrics[key]])))
     .toEqual(Object.fromEntries(SOURCE_KEYS.map((key) => [key, expected[key] ?? 0])));
   // onSettled: web mode as before (Web terminals only); otherwise exactly once per commandId.
-  expect(h.settled).toEqual(mode === 'web' ? Array(webSteps).fill(id(1)) : mode === 'native' && !scenario.steps.some(([s]) => s === 'native') ? [] : [id(1)]);
+  expect(h.settled).toEqual(mode === 'web' ? Array(webSteps).fill(id(1)) : [id(1)]);
   const sourceLogs = h.logs.filter((line) => line.startsWith('COMMAND_SOURCE_'));
-  if (mode === 'both' && scenario.mismatch) {
+  if (mode !== 'web' && scenario.mismatch) {
     expect(sourceLogs).toHaveLength(1);
     const outcomeOf = (side: string) => scenario.steps.find(([name]) => name === side)![1];
     expect(JSON.parse(sourceLogs[0].slice('COMMAND_SOURCE_MISMATCH '.length))).toEqual({commandId: id(1), action: 'start_farm',
       web: outcomeOf('web'), native: outcomeOf('native')});
-  } else if (mode === 'both' && scenario.both.webOnly) expect(sourceLogs).toEqual([`COMMAND_SOURCE_WEB_ONLY {"commandId":"${id(1)}","action":"start_farm"}`]);
+  } else if (mode !== 'web' && scenario.both.webOnly) expect(sourceLogs).toEqual([`COMMAND_SOURCE_WEB_ONLY {"commandId":"${id(1)}","action":"start_farm"}`]);
   else expect(sourceLogs).toEqual([]);
-  if (mode === 'both' && scenario.both.sourceMatched) expect(h.push.metrics.nativeToWebMs).toBe(scenario.steps[0][0] === 'native' ? 10 : -10);
+  if (mode !== 'web' && scenario.both.sourceMatched) expect(h.push.metrics.nativeToWebMs).toBe(scenario.steps[0][0] === 'native' ? 10 : -10);
 });
 
 it('both × over the cap: new ids are counted, not stored; the cap frees on expiry', () => {

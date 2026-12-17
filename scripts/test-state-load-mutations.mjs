@@ -8,6 +8,7 @@ import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+// G8L-211 PK-W4: the broker's state loads (deadline, slot pools, wake queue) are retired with their mutation rows.
 const sourcePaths = ['ops/ro-stack/state-sse.mjs', 'ops/ro-stack/dashboard-db.mjs', 'ops/ro-stack/state-load-context.mjs'];
 const sources = sourcePaths.map(path => readFileSync(join(root, path), 'utf8'));
 const tests = ['scripts/test-state-load-cancellation.mjs', 'scripts/test-state-load-db-cancellation.mjs'];
@@ -16,18 +17,6 @@ const replace = (source, before, after) => {
   return source.replace(before, after);
 };
 const mutations = [
-  ['deadline-does-not-abort', 2, s => replace(s,
-    "controller.abort(Object.assign(new Error('state_load_timeout'), { timeout: true }));", '// no cancellation')],
-  ['late-result-installed', 2, s => replace(s, '    controller.signal.throwIfAborted();', '')],
-  ['context-not-propagated', 2, s => replace(s,
-    'await withStateLoadSignal(controller.signal,\n      () => broker.loadState(viewer, { signal: controller.signal }))',
-    'await broker.loadState(viewer, { signal: controller.signal })')],
-  ['independent-pools', 2, s => replace(s,
-    'return broker.activeLoads + broker.activeWakeLoads < broker.maximumConcurrentLoads;',
-    'return broker.activeLoads < broker.maximumConcurrentLoads;')],
-  ['slot-released-at-deadline', 2, s => replace(s,
-    '    broker.metrics.timeouts += 1;',
-    '    broker.metrics.timeouts += 1;\n    if (owner === viewer) broker.activeLoads--; else broker.activeWakeLoads--;')],
   ['sql-after-cancelled-acquire', 1, s => replace(s,
     'connection = await pool.getConnection({ signal });\n        signal?.throwIfAborted();',
     'connection = await pool.getConnection({ signal });')],
@@ -44,10 +33,6 @@ const mutations = [
     '      while (context.pending.size) await Promise.allSettled([...context.pending]);', '// release early')],
   ['sql-lifetime-not-tracked', 1, s => replace(s,
     'return trackStateLoadQuery(() => executeQueryText(statement, options));', 'return executeQueryText(statement, options);')],
-  ['stalled-queued-wake-forgotten', 0, s => replace(s,
-    '\n        if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true;', '')],
-  ['ordinary-queue-always-first', 0, s => replace(s,
-    '(this.preferWakeLoad || !this.pendingLoads.size)', '(!this.pendingLoads.size)')],
 ];
 const HARNESS_FAULT = /testTimeoutFailure|cancelledByParent/;
 const INVALID_MUTANT = /ERR_MODULE_NOT_FOUND|ENOENT|SyntaxError|ReferenceError/;

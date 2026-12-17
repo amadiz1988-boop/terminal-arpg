@@ -38,20 +38,6 @@ export const validToken = (value) => /^[A-Za-z0-9._:-]{1,64}$/.test(String(value
 
 const safetyFingerprint = (value) => value && typeof value === 'object' ? value.full ?? null : value ?? null;
 
-// A read /api/state body (DB export) is cold: its position keys are dropped where it enters a viewer, so neither a full, a patch
-// nor the change hash can carry or react to a DB coordinate. Position reaches the page only from Native (freshestPosition).
-const BODY_POSITION_KEYS = Object.freeze({ character: ['map', 'x', 'y'], derived: ['map', 'playerX', 'playerY'] });
-export function coldBody(body) {
-  if (!isObject(body)) return body;
-  const result = { ...body };
-  for (const [part, keys] of Object.entries(BODY_POSITION_KEYS)) {
-    if (!isObject(body[part])) continue;
-    result[part] = { ...body[part] };
-    for (const key of keys) delete result[part][key];
-  }
-  return result;
-}
-
 // Native alone supplies live position and its watermark. An action-read body supplies cold fields;
 // neither a newer body timestamp nor absent Native coordinates grants it live authority.
 export function freshestPosition(mirror, body) {
@@ -72,54 +58,12 @@ export const parseEventId = (value) => {
   return match ? { epoch: match[1], seq: Number(match[2]) } : null;
 };
 
-// A command-result hint outlives the longest command wait (12 s in stat-command-queue.mjs) with a margin.
-export const WAKE_HINT_TTL_MS = 17_000;
-export const WAKE_HINT_GRACE_MS = 1_000;
-const same = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-
-// G8L-211: only the changed fields of a re-read /api/state body, against what the viewer already has. character and
-// derived are compared key by key (their timestamps ride along only when something else changed); other top-level keys
-// as a whole. A key that disappeared is named in `del` ([key] or [part, key] paths) so the client removes it; it is never
-// silently kept. Returns { s, del } (either may be empty), or null when nothing changed.
-export function diffBody(previous, next) {
-  if (!isObject(previous) || !isObject(next)) return null;
-  const out = {}, del = [];
-  for (const key of Object.keys(next)) {
-    if (VOLATILE_KEYS.has(key)) continue;
-    if ((key === 'character' || key === 'derived') && isObject(previous[key]) && isObject(next[key])) {
-      const part = {};
-      for (const name of Object.keys(next[key])) if (!VOLATILE_KEYS.has(name) && !same(previous[key][name], next[key][name])) part[name] = next[key][name];
-      let removed = false;
-      for (const name of Object.keys(previous[key])) if (!VOLATILE_KEYS.has(name) && next[key][name] === undefined && previous[key][name] !== undefined) { del.push([key, name]); removed = true; }
-      if (Object.keys(part).length || removed) {
-        for (const name of VOLATILE_KEYS) if (next[key][name] !== undefined) part[name] = next[key][name];
-        if (Object.keys(part).length) out[key] = part;
-      }
-    } else if (!same(previous[key], next[key])) out[key] = next[key];
-  }
-  for (const key of Object.keys(previous)) if (!VOLATILE_KEYS.has(key) && next[key] === undefined && previous[key] !== undefined && !(key in out)) del.push([key]);
-  return Object.keys(out).length || del.length ? { s: out, del } : null;
-}
-export const patchFrame = (cid, ts, reason, changed) =>
-  encodeSseEvent({ event: 'patch', data: { v: 1, t: 'patch', cid, ts, reason, s: changed.s, ...(changed.del.length ? { del: changed.del } : {}) } });
-
 // Safety-net miss log: one JSON object per line and per field ({"event":"g211.safety_miss",...}); scripts/g211-export-safety-misses.mjs reads it.
 export const SAFETY_MISS_EVENT = 'g211.safety_miss';
 export const SAFETY_KEYS = Object.freeze(['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight', 'kills']);
 export const SAFETY_FIELD_PATHS = Object.freeze(['phase', 'mode', 'owner', 'own', 'character.map', 'supply.item', 'supply.amount', 'character.hp', 'character.sp', 'character.zeny', 'character.weight', 'state.kills']);
 export const safetyMissLine = ({ characterId, field, server, native, detectedAt, epoch, seq, serverVersion = null }) =>
   JSON.stringify({ event: SAFETY_MISS_EVENT, code: 'STATE_SSE_SAFETY_MISS', characterId, field, serverValueHash: createHash('sha256').update(String(server)).digest('hex').slice(0, 12), serverValue: String(server).slice(0, 40), nativeValue: String(native).slice(0, 40), detectedAt, epoch, seq, serverVersion, nativeVersion: { epoch, seq } });
-
-// Wake reads share the dashboard DB pool (dashboard-db.mjs: default 8, at most 16 connections) with every other query, so they
-// may use the pool size minus a headroom for those queries; never a fixed fan-out of their own.
-export const WAKE_POOL_HEADROOM = 3;
-const DEFAULT_DB_POOL_SIZE = 8, MAX_DB_POOL_SIZE = 16;
-export function wakeLoadLimit(poolSize = DEFAULT_DB_POOL_SIZE) {
-  const size = Math.min(MAX_DB_POOL_SIZE, Math.max(1, Math.floor(Number(poolSize)) || DEFAULT_DB_POOL_SIZE));
-  return Math.max(1, size - WAKE_POOL_HEADROOM);
-}
-export const MAXIMUM_WAKE_LOADS = wakeLoadLimit();
 
 // Another connection of this node holds the character with a different token.
 export function holderOf(characterId, token) {
@@ -290,41 +234,6 @@ export function confirmSafetyPending() {
     const still = entry.missed.filter((i) => current[i] === entry.native[i]);
     if (still.length) this.safetySuspect.set(id, { ...entry, missed: still });
   }
-}
-
-// A connect/action read supplies cold fields only alongside a trusted Native mirror.
-// A full is written only when one is required (a requested baseline, or no earlier body); otherwise only the changed fields.
-export function writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) {
-  const mirror = this.live.mirror(viewer.characterId);
-  let reason = viewer.wantFull;
-  if (!reason) {
-    if (hash === viewer.hash) { this.metrics.unchanged += 1; return true; }
-    reason = wakeAt ? 'wake' : 'refresh';
-  }
-  if (!mirror) {
-    // Keep the single connect read for the arriving full. Missing Native
-    // fulls never request another snapshot or API read on a timer.
-    return true;
-  }
-  if (!viewer.wantFull && viewer.fullId && previous) {
-    viewer.hash = hash;
-    const changed = diffBody(previous, body);
-    if (!changed) return true;
-    this.metrics.frames += 1;
-    this.metrics.patches += 1;
-    this.write(viewer, patchFrame(viewer.characterId, this.clock(), reason, changed));
-    return true;
-  }
-  viewer.wantFull = null;
-  viewer.hash = hash;
-  this.metrics.frames += 1;
-  this.metrics.fulls += 1;
-  const position = freshestPosition(mirror, body);
-  const data = { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, ts: this.clock(), pt: position.pt, reason, f: position.f, state: position.state };
-  viewer.fullId = `${mirror.epoch}:${mirror.seq}`;
-  viewer.initialBodyDelivered = true;
-  this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data }));
-  return true;
 }
 
 // The configured command-result source (web / both / native).

@@ -37,10 +37,11 @@ function rig({ clock = Date.now } = {}) {
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock });
   transport.up(true);
-  const live = { map: 'field', playerX: 97, playerY: 174, updatedAt: clock() };
+  const live = { map: 'field', playerX: 97, playerY: 174, updatedAt: clock(), loads: 0 };
+  // PK-W4: loadState is offered as the old wiring did; the broker must never call it (live.loads stays 0).
   const broker = new StateSseBroker({
     relay, clock, heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 0,
-    loadState: async () => ({ status: 200, body: { character: { charId: 7, x: live.playerX, y: live.playerY }, derived: { ...live }, n: live.updatedAt } }),
+    loadState: async () => { live.loads += 1; return { status: 200, body: { character: { charId: 7, x: live.playerX, y: live.playerY }, derived: { ...live }, n: live.updatedAt } }; },
     log: () => {},
   });
   broker.applySettings({ delta: true, safetyNetMs: 5000 });
@@ -61,24 +62,22 @@ function rig({ clock = Date.now } = {}) {
   return { broker, transport, live, view, response, close: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
 }
 
-test('Native deltas remain authoritative when action reads return newer, conflicting body positions', async () => {
+// PK-W4: the explicit-action /api/state read (requireFull + flush -> an 'action' full) is retired; the Native delta is the update.
+test('Native deltas remain authoritative when the API body holds newer, conflicting positions', async () => {
   let now = 1000;
-  const { broker, transport, live, view, response, close } = rig({ clock: () => now });
+  const { transport, live, view, response, close } = rig({ clock: () => now });
   try {
     assert.equal(view.history.at(-1), '97,174');
     for (let step = 1; step <= 6; step += 1) {
       now += 1000;
       transport.emit(delta(step + 1, { x: 97 + step, y: 174 + step }));
       Object.assign(live, { playerX: 10, playerY: 11, updatedAt: now + 500 });
-      const viewer = broker.viewers.values().next().value;
-      broker.requireFull(viewer, 'action');
-      viewer.dirty = true; // the retained explicit-action read, not a periodic refresh
-      await broker.flush();
+      await new Promise(setImmediate);
     }
-    const reads = response.writes.filter((chunk) => eventOf(chunk) === 'full' && dataOf(chunk).reason === 'action').map(dataOf);
-    assert.equal(reads.length, 6, 'each explicit action full was delivered');
-    assert.deepEqual(reads.map((frame) => [frame.f.x, frame.f.y, frame.pt]),
-      [[98, 175, 2000], [99, 176, 3000], [100, 177, 4000], [101, 178, 5000], [102, 179, 6000], [103, 180, 7000]]);
+    assert.equal(live.loads, 0, 'no /api/state read');
+    assert.deepEqual(response.writes.filter((chunk) => eventOf(chunk) === 'delta').map((chunk) => [dataOf(chunk).f.x, dataOf(chunk).f.y]),
+      [[98, 175], [99, 176], [100, 177], [101, 178], [102, 179], [103, 180]], 'each Native delta is forwarded once, in order');
+    assert.equal(response.writes.filter((chunk) => eventOf(chunk) === 'full').length, 1, 'no extra full built from the API body');
     const seen = view.history.map((entry) => entry.split(',').map(Number));
     for (let i = 1; i < seen.length; i += 1) assert.ok(seen[i][0] >= seen[i - 1][0], `x went back: ${view.history.join(' ')}`);
     assert.equal(view.history.at(-1), '103,180');
@@ -137,10 +136,6 @@ test('real publish path: a same-map teleport full beats the cached /api/state po
   await sleep(20);
   assert.equal(view.history.at(-1), '97,174');
   Object.assign(live, { updatedAt: 5000 }); // body is newer by wall clock, but has no live authority
-  const viewer = broker.viewers.values().next().value;
-  broker.requireFull(viewer, 'action');
-  viewer.dirty = true;
-  await broker.flush();
   now = 1100;
   transport.emit(full(2, { map: 'field', x: 90, y: 90 })); // Native teleport full; cached body is both conflicting and newer
   await sleep(20);
@@ -150,6 +145,7 @@ test('real publish path: a same-map teleport full beats the cached /api/state po
   assert.equal(last.state, undefined, 'Native full never repeats the cached API body');
   assert.equal(view.history.at(-1), '90,90', `client shows the teleport target: ${view.history}`);
   assert.ok(live.playerX === 97, 'live body was not the source');
-  assert.equal(broker.metrics.fulls >= 2, true);
+  assert.equal(live.loads, 0, 'no /api/state read');
+  assert.equal(broker.metrics.fulls, 2, 'connect full + teleport full, nothing built from the API body');
   close();
 });

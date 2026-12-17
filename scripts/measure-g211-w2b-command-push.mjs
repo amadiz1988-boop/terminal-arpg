@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // G8L-211 W2-B synthetic measurement (指令結果推送合約 v0.4 §12.1 W2-B 驗收量測). No Native, no DB, no browser, no production:
-// the REAL W2-A server push module (command-result-push.mjs: in-flight list, PA_RESULT wake, one PK read, view, frame) reads a
-// fake in-memory command table; its frames go through the real SSE encoder (combat-sse.mjs), are parsed back like EventSource
-// does, and reach the REAL browser bus + delta client (state-delta.js in a vm) and the REAL consumer modules. Native live fields
-// (full/delta) go through the real delta client. Timed from "Native wrote the row + PA_RESULT wake" (or "Native pushed the
-// arrival full") to the consumer's visible outcome. Browser rendering, network and real Native timing are NOT included.
+// G8L-211 PK-W4: the Web no longer reads the command table on a PA_RESULT wake; the result is Native's command frame. Here Native's
+// frame (built with the real view/frame builders of command-result-push.mjs from a fake in-memory command row) goes through the real
+// SSE encoder (combat-sse.mjs), is parsed back like EventSource does, and reaches the REAL browser bus + delta client (state-delta.js
+// in a vm) and the REAL consumer modules; the real push module keeps the in-flight list. Native live fields (full/delta) go through
+// the real delta client. Timed from "Native pushed the command frame" (or "Native pushed the arrival full") to the consumer's
+// visible outcome. Browser rendering, network and real Native timing are NOT included.
 //   node scripts/measure-g211-w2b-command-push.mjs [--rounds 30] [--json]
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { performance } from 'node:perf_hooks';
-import { createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandFrame, buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { encodeSseEvent } from '../ops/ro-stack/combat-sse.mjs';
 
 const args = process.argv.slice(2);
@@ -40,7 +41,7 @@ function world() {
   };
   // One viewer of CID; publish() → SSE bytes → parsed event → the page's listener (app.js / service-push.mjs behaviour).
   const viewer = { delta: true, closed: false, accountId: AID };
-  const broker = { settings: { commandSource: 'web' }, byCharacter: new Map([[CID, new Set([viewer])]]), clearWake() {},
+  const broker = { settings: { commandSource: 'web' }, byCharacter: new Map([[CID, new Set([viewer])]]),
     publish(frame) {
       const text = encodeSseEvent({ event: frame.type, data: { ...frame, characterId: frame.cid } });
       const data = JSON.parse(text.split('\n').find((line) => line.startsWith('data: ')).slice(6));
@@ -50,8 +51,14 @@ function world() {
   const client = SD.createDeltaClient({ apply() {}, fullState() {}, reconnect() {}, getState: () => null });
   let seq = 0;
   const live = (type, f) => client.handle(type, { v: 1, t: type, cid: CID, epoch: 'e1', seq: ++seq, f });
-  // Native: write the row, then send PA_RESULT_V2 <cid> (the push reads only in-flight ids).
-  const native = (commandId, patch) => { rows.set(commandId, { ...rows.get(commandId), ...patch }); return push.wake({ characterId: CID }); };
+  // Native: write the row, then push its command frame (relay → broker.publish); no Web read.
+  const native = async (commandId, patch) => {
+    const r = { ...rows.get(commandId), ...patch, reasonCode: patch.reasonCode ?? null };
+    rows.set(commandId, r);
+    const view = buildCommandView({ ...r, resultingRevision: r.resultingRevision ?? null, confirmedAt: r.confirmedAt ?? null },
+      r.receipt ? JSON.stringify(r.receipt) : '');
+    broker.publish({ ...buildCommandFrame(view, { epoch: 'e1', ts: Date.now(), mt: r.confirmedAt ?? Date.now() }).frame });
+  };
   const queue = (commandId, action, expectedRevision = 50) => {
     push.register(CID, commandId, action);
     rows.set(commandId, { commandId, charId: CID, action, expectedRevision, status: 'QUEUED', reasonCode: null });
