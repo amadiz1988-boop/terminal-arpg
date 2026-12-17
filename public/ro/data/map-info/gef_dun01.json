@@ -3,10 +3,10 @@
   "name": "吉芬地下密穴 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 173,
-  "normalMonsterCount": 173,
+  "totalMonsters": 296,
+  "normalMonsterCount": 296,
   "levelRange": {
-    "min": 17,
+    "min": 61,
     "max": 69
   },
   "fullLevelRange": {
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21184,
+      "name": "幽靈死神",
+      "level": 61,
+      "count": 81
+    },
     {
       "id": 1036,
       "name": "綠腐屍",
@@ -32,18 +38,6 @@
       "name": "夢魘",
       "level": 69,
       "count": 30
-    },
-    {
-      "id": 1015,
-      "name": "殭屍",
-      "level": 17,
-      "count": 25
-    },
-    {
-      "id": 1111,
-      "name": "紅蝙蝠",
-      "level": 47,
-      "count": 20
     }
   ],
   "resourceMonsters": [
@@ -918,6 +912,58 @@
       ]
     },
     {
+      "id": 21183,
+      "aegisName": "TW_SCYTHE_DARK_21183",
+      "name": "鐮刀手達克",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2429,
+      "baseExp": 620,
+      "jobExp": 480,
+      "attackMin": 157,
+      "attackMax": 29,
+      "defense": 78,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21184,
+      "aegisName": "TW_GHOST_REAPER_21184",
+      "name": "幽靈死神",
+      "count": 81,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2429,
+      "baseExp": 620,
+      "jobExp": 480,
+      "attackMin": 157,
+      "attackMax": 29,
+      "defense": 78,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1130,
       "aegisName": "JAKK",
       "name": "南瓜先生",
@@ -1162,6 +1208,32 @@
           "description": "可避免陷入睡眠的狀態。\nAGI+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21182,
+      "aegisName": "TW_GHOST_REAPER_21182",
+      "name": "幽靈死神",
+      "count": 24,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 69,
+      "hp": 2366,
+      "baseExp": 598,
+      "jobExp": 641,
+      "attackMin": 225,
+      "attackMax": 62,
+      "defense": 116,
+      "magicDefense": 15,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

@@ -3,11 +3,11 @@
   "name": "拉赫冰穴 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 144,
-  "normalMonsterCount": 144,
+  "totalMonsters": 221,
+  "normalMonsterCount": 221,
   "levelRange": {
     "min": 98,
-    "max": 106
+    "max": 103
   },
   "fullLevelRange": {
     "min": 98,
@@ -22,22 +22,16 @@
       "count": 70
     },
     {
+      "id": 21638,
+      "name": "水晶娃娃",
+      "level": 103,
+      "count": 50
+    },
+    {
       "id": 1776,
       "name": "小雪獸",
       "level": 98,
       "count": 30
-    },
-    {
-      "id": 1789,
-      "name": "冰柱",
-      "level": 100,
-      "count": 19
-    },
-    {
-      "id": 1778,
-      "name": "蓋俄斯提",
-      "level": 106,
-      "count": 15
     }
   ],
   "resourceMonsters": [],
@@ -153,6 +147,32 @@
           "description": "技能冰箭術的變動詠唱時間-25%,傷害值增加25%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21442,
+      "aegisName": "TW_2100291_21442",
+      "name": "魔法水晶",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 9940,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 304,
+      "attackMax": 100,
+      "defense": 64,
+      "magicDefense": 38,
+      "size": "小型",
+      "race": "無形",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1789,
@@ -276,6 +296,32 @@
           "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21639,
+      "aegisName": "TW_2100102_21639",
+      "name": "水晶石人",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 1012,
+      "baseExp": 98,
+      "jobExp": 80,
+      "attackMin": 553,
+      "attackMax": 1,
+      "defense": 2,
+      "magicDefense": 15,
+      "size": "小型",
+      "race": "無形",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1775,
@@ -522,6 +568,32 @@
           "description": "怪物死亡時以較高機率會掉落霜淇淋, 用霜淇淋恢復時恢復量+100%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21638,
+      "aegisName": "TW_2100341_21638",
+      "name": "水晶娃娃",
+      "count": 50,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 103,
+      "hp": 14227,
+      "baseExp": 1585,
+      "jobExp": 1507,
+      "attackMin": 460,
+      "attackMax": 82,
+      "defense": 121,
+      "magicDefense": 47,
+      "size": "大型",
+      "race": "無形",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2077,

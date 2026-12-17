@@ -3,11 +3,11 @@
   "name": "妙勒尼廢礦 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 160,
-  "normalMonsterCount": 160,
+  "totalMonsters": 318,
+  "normalMonsterCount": 318,
   "levelRange": {
     "min": 39,
-    "max": 47
+    "max": 42
   },
   "fullLevelRange": {
     "min": 39,
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21151,
+      "name": "彈跳侏儒",
+      "level": 42,
+      "count": 115
+    },
     {
       "id": 1145,
       "name": "土撥鼠",
@@ -26,18 +32,6 @@
       "name": "基爾瑟",
       "level": 42,
       "count": 41
-    },
-    {
-      "id": 1169,
-      "name": "邪骸礦工",
-      "level": 44,
-      "count": 23
-    },
-    {
-      "id": 1111,
-      "name": "紅蝙蝠",
-      "level": 47,
-      "count": 23
     }
   ],
   "resourceMonsters": [],
@@ -413,6 +407,32 @@
       ]
     },
     {
+      "id": 21151,
+      "aegisName": "TW_2100100_21151",
+      "name": "彈跳侏儒",
+      "count": 115,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 42,
+      "hp": 866,
+      "baseExp": 344,
+      "jobExp": 277,
+      "attackMin": 69,
+      "attackMax": 15,
+      "defense": 52,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1169,
       "aegisName": "SKEL_WORKER",
       "name": "邪骸礦工",
@@ -536,6 +556,32 @@
       ]
     },
     {
+      "id": 21153,
+      "aegisName": "TW_2100104_21153",
+      "name": "礦坑奴隸",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 1151,
+      "baseExp": 378,
+      "jobExp": 276,
+      "attackMin": 77,
+      "attackMax": 12,
+      "defense": 45,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1111,
       "aegisName": "DRAINLIAR",
       "name": "紅蝙蝠",
@@ -657,6 +703,32 @@
           "description": "對水屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21152,
+      "aegisName": "TW_MUTANT_WORM_21152",
+      "name": "變異蚯蚓",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1182,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 73,
+      "attackMax": 42,
+      "defense": 50,
+      "magicDefense": 15,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

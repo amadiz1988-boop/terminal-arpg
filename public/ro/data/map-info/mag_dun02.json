@@ -3,10 +3,10 @@
   "name": "朱諾 諾可羅德 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 171,
-  "normalMonsterCount": 171,
+  "totalMonsters": 221,
+  "normalMonsterCount": 221,
   "levelRange": {
-    "min": 101,
+    "min": 105,
     "max": 107
   },
   "fullLevelRange": {
@@ -22,6 +22,12 @@
       "count": 46
     },
     {
+      "id": 21648,
+      "name": "混沌守衛",
+      "level": 107,
+      "count": 41
+    },
+    {
       "id": 1385,
       "name": "七彩地龍",
       "level": 105,
@@ -32,12 +38,6 @@
       "name": "七彩飛龍",
       "level": 105,
       "count": 38
-    },
-    {
-      "id": 1367,
-      "name": "火焰妖",
-      "level": 101,
-      "count": 20
     }
   ],
   "resourceMonsters": [],
@@ -143,6 +143,32 @@
       ]
     },
     {
+      "id": 21651,
+      "aegisName": "TW_2100126_21651",
+      "name": "暴炎蜘蛛",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 6926,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 406,
+      "attackMax": 123,
+      "defense": 104,
+      "magicDefense": 53,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1367,
       "aegisName": "BLAZZER",
       "name": "火焰妖",
@@ -216,6 +242,32 @@
           "description": "每次擊殺怪物時,有機率會掉落食品類物品。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21649,
+      "aegisName": "TW_2100089_21649",
+      "name": "暴怒痞子",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 9503,
+      "baseExp": 1545,
+      "jobExp": 1467,
+      "attackMin": 471,
+      "attackMax": 94,
+      "defense": 116,
+      "magicDefense": 60,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1382,
@@ -807,6 +859,32 @@
           "description": "當受到物理傷害時,有機率讓敵人陷入詛咒。\n當裝備夢魘卡片時,有較高機率讓敵人得到詛咒。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21648,
+      "aegisName": "TW_2100338_21648",
+      "name": "混沌守衛",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 107,
+      "hp": 17079,
+      "baseExp": 1845,
+      "jobExp": 1759,
+      "attackMin": 593,
+      "attackMax": 226,
+      "defense": 78,
+      "magicDefense": 37,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

@@ -3,11 +3,11 @@
   "name": "亡者國都 尼芙菲姆",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 114,
-  "normalMonsterCount": 114,
+  "totalMonsters": 226,
+  "normalMonsterCount": 226,
   "levelRange": {
     "min": 100,
-    "max": 105
+    "max": 108
   },
   "fullLevelRange": {
     "min": 100,
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21479,
+      "name": "冤魂",
+      "level": 101,
+      "count": 52
+    },
     {
       "id": 1508,
       "name": "萬聖魔",
@@ -28,16 +34,10 @@
       "count": 35
     },
     {
-      "id": 1510,
-      "name": "兔斯拉",
-      "level": 102,
-      "count": 17
-    },
-    {
-      "id": 1503,
-      "name": "鬼娃樹",
-      "level": 105,
-      "count": 17
+      "id": 21481,
+      "name": "夜宵陵",
+      "level": 108,
+      "count": 25
     }
   ],
   "resourceMonsters": [],
@@ -141,6 +141,58 @@
           "description": "當初學者或是超級初學者裝備時,受到物理傷害時有機率,施展自動念咒、加速術1技能。\n南瓜魂卡片一起裝備時,MAXSP+60\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21480,
+      "aegisName": "TW_2101493_21480",
+      "name": "骷髏武士",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1525,
+      "jobExp": 1247,
+      "attackMin": 406,
+      "attackMax": 97,
+      "defense": 96,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21482,
+      "aegisName": "TW_2101494_21482",
+      "name": "冤魂",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1525,
+      "jobExp": 1247,
+      "attackMin": 406,
+      "attackMax": 97,
+      "defense": 96,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1509,
@@ -387,6 +439,32 @@
           "description": "當初學者或是超級初學者裝備時,受到物理傷害時,有20%的機率施展自動念咒、霸體1技能。\n萬聖魔卡片一起裝備時,MAXHP+300\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21479,
+      "aegisName": "TW_2101494_21479",
+      "name": "冤魂",
+      "count": 52,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 11179,
+      "baseExp": 1699,
+      "jobExp": 1390,
+      "attackMin": 424,
+      "attackMax": 78,
+      "defense": 90,
+      "magicDefense": 53,
+      "size": "小型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1510,
@@ -770,6 +848,32 @@
           "description": "必殺攻擊攻擊時,傷害+10%。\n對龍族怪物給予,必殺攻擊+7。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21481,
+      "aegisName": "TW_2101495_21481",
+      "name": "夜宵陵",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 108,
+      "hp": 16491,
+      "baseExp": 2052,
+      "jobExp": 1687,
+      "attackMin": 614,
+      "attackMax": 175,
+      "defense": 111,
+      "magicDefense": 38,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

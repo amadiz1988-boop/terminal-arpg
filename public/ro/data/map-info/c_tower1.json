@@ -3,8 +3,8 @@
   "name": "艾爾帕蘭鐘塔 地上1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 218,
-  "normalMonsterCount": 218,
+  "totalMonsters": 434,
+  "normalMonsterCount": 434,
   "levelRange": {
     "min": 74,
     "max": 82
@@ -16,6 +16,12 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21397,
+      "name": "水晶蜘蛛",
+      "level": 82,
+      "count": 109
+    },
+    {
       "id": 1195,
       "name": "飛行魔書",
       "level": 74,
@@ -26,6 +32,12 @@
       "name": "朽魔",
       "level": 82,
       "count": 107
+    },
+    {
+      "id": 21385,
+      "name": "刺客娃娃",
+      "level": 74,
+      "count": 87
     }
   ],
   "resourceMonsters": [],
@@ -278,6 +290,58 @@
       ]
     },
     {
+      "id": 21385,
+      "aegisName": "TW_2100125_21385",
+      "name": "刺客娃娃",
+      "count": 87,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 74,
+      "hp": 2855,
+      "baseExp": 780,
+      "jobExp": 720,
+      "attackMin": 216,
+      "attackMax": 22,
+      "defense": 61,
+      "magicDefense": 38,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21396,
+      "aegisName": "TW_2100083_21396",
+      "name": "克拉多",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 74,
+      "hp": 2855,
+      "baseExp": 780,
+      "jobExp": 720,
+      "attackMin": 216,
+      "attackMax": 22,
+      "defense": 61,
+      "magicDefense": 38,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1199,
       "aegisName": "PUNK",
       "name": "朽魔",
@@ -387,6 +451,32 @@
           "description": "受到物理傷害時,可施展泥沼地等級1。\n習得泥沼地5技能時,1技能泥沼地可代替施展5技能泥沼地。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21397,
+      "aegisName": "TW_2100040_21397",
+      "name": "水晶蜘蛛",
+      "count": 109,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 82,
+      "hp": 3498,
+      "baseExp": 970,
+      "jobExp": 905,
+      "attackMin": 268,
+      "attackMax": 54,
+      "defense": 68,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "植物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1102,

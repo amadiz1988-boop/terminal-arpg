@@ -3,8 +3,8 @@
   "name": "喀拉喀托火山島",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 102,
-  "normalMonsterCount": 102,
+  "totalMonsters": 160,
+  "normalMonsterCount": 160,
   "levelRange": {
     "min": 81,
     "max": 81
@@ -20,6 +20,12 @@
       "name": "科摩多龍",
       "level": 81,
       "count": 100
+    },
+    {
+      "id": 21571,
+      "name": "嗜血大頭鯊",
+      "level": 81,
+      "count": 58
     }
   ],
   "resourceMonsters": [],
@@ -198,6 +204,32 @@
           "description": "DEF+50,FLEE -25\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21571,
+      "aegisName": "TW_2100122_21571",
+      "name": "嗜血大頭鯊",
+      "count": 58,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 4291,
+      "baseExp": 954,
+      "jobExp": 889,
+      "attackMin": 289,
+      "attackMax": 42,
+      "defense": 92,
+      "magicDefense": 11,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

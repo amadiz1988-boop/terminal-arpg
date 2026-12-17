@@ -3,11 +3,11 @@
   "name": "菲音斯 托爾火山洞穴 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 89,
-  "normalMonsterCount": 86,
+  "totalMonsters": 159,
+  "normalMonsterCount": 156,
   "levelRange": {
-    "min": 98,
-    "max": 129
+    "min": 126,
+    "max": 126
   },
   "fullLevelRange": {
     "min": 98,
@@ -22,22 +22,10 @@
       "count": 55
     },
     {
-      "id": 1072,
-      "name": "卡浩",
-      "level": 98,
-      "count": 10
-    },
-    {
-      "id": 1836,
-      "name": "岩漿波利",
-      "level": 110,
-      "count": 10
-    },
-    {
-      "id": 1837,
-      "name": "炙燄魔",
-      "level": 129,
-      "count": 10
+      "id": 21720,
+      "name": "混沌守衛",
+      "level": 126,
+      "count": 54
     }
   ],
   "resourceMonsters": [],
@@ -189,6 +177,32 @@
       ]
     },
     {
+      "id": 21439,
+      "aegisName": "TW_2100089_21439",
+      "name": "暴怒痞子",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 7229,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 433,
+      "attackMax": 224,
+      "defense": 106,
+      "magicDefense": 55,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "火 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1836,
       "aegisName": "MAGMARING",
       "name": "岩漿波利",
@@ -250,6 +264,32 @@
           "description": "ATK+5,對地屬性怪的物理傷害+10%,\n對喵族、動物型、植物型的CRI+15。\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21721,
+      "aegisName": "TW_2100096_21721",
+      "name": "火元素",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 110,
+      "hp": 10919,
+      "baseExp": 1908,
+      "jobExp": 1822,
+      "attackMin": 591,
+      "attackMax": 44,
+      "defense": 190,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "無形",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1838,
@@ -496,6 +536,32 @@
           "description": "對無形怪物造成傷害+5%,\n殺死無形怪物時以較低機率掉落鋁原石, 神之金屬原石\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21720,
+      "aegisName": "TW_2100338_21720",
+      "name": "混沌守衛",
+      "count": 54,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 33047,
+      "baseExp": 3820,
+      "jobExp": 3498,
+      "attackMin": 1026,
+      "attackMax": 103,
+      "defense": 126,
+      "magicDefense": 62,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1837,

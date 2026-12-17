@@ -675,7 +675,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
       emitP = prog(EMIT_FS); blurP = prog(BLUR_FS); spillP = prog(SPILL_FS);
       quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
     },
-    clean() { free(); },
+    clean(g) { free(); g.deleteBuffer(quad); quad = null; }, // init 每次登記都建新的（換圖重新登記）；program 由 odin-rbl-effect-free.mjs freePassPrograms 刪
     render(g, input, out) {
       const T = targets, blend = g.isEnabled(g.BLEND), depth = g.isEnabled(g.DEPTH_TEST); // Legacy 只在 init 開一次，下一幀還要用（不還原＝水面蓋過地面）
       if (T && frameFx === frames) { // 寬光場 1/16、窄泛光 1/4，各一次水平＋垂直模糊（只在光場有更新的那幀）

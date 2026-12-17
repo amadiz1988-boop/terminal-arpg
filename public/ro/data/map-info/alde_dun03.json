@@ -3,8 +3,8 @@
   "name": "艾爾帕蘭鐘塔 地下 3樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 198,
-  "normalMonsterCount": 198,
+  "totalMonsters": 305,
+  "normalMonsterCount": 305,
   "levelRange": {
     "min": 47,
     "max": 85
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21374,
+      "name": "水晶蜘蛛",
+      "level": 82,
+      "count": 107
+    },
     {
       "id": 1216,
       "name": "梅納海葵",
@@ -282,6 +288,32 @@
           "description": "每次擊殺怪物時,有機率得到一定量的金幣,裝備白鼠卡片時,STR+3。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21374,
+      "aegisName": "TW_2100040_21374",
+      "name": "水晶蜘蛛",
+      "count": 107,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 82,
+      "hp": 3935,
+      "baseExp": 970,
+      "jobExp": 905,
+      "attackMin": 268,
+      "attackMax": 48,
+      "defense": 88,
+      "magicDefense": 42,
+      "size": "小型",
+      "race": "動物",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1216,

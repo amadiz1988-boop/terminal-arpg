@@ -3,8 +3,8 @@
   "name": "吉芬原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 281,
-  "normalMonsterCount": 281,
+  "totalMonsters": 538,
+  "normalMonsterCount": 538,
   "levelRange": {
     "min": 44,
     "max": 45
@@ -22,10 +22,28 @@
       "count": 160
     },
     {
+      "id": 20975,
+      "name": "芙莉塔",
+      "level": 45,
+      "count": 80
+    },
+    {
+      "id": 20981,
+      "name": "鴨戰士",
+      "level": 45,
+      "count": 80
+    },
+    {
       "id": 1023,
       "name": "獸人戰士",
       "level": 44,
       "count": 73
+    },
+    {
+      "id": 20979,
+      "name": "芙莉塔",
+      "level": 44,
+      "count": 53
     }
   ],
   "resourceMonsters": [
@@ -285,6 +303,32 @@
       ]
     },
     {
+      "id": 20978,
+      "aegisName": "TW_2100048_20978",
+      "name": "鴨戰士",
+      "count": 24,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 43,
+      "hp": 904,
+      "baseExp": 352,
+      "jobExp": 285,
+      "attackMin": 73,
+      "attackMax": 11,
+      "defense": 49,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1023,
       "aegisName": "ORK_WARRIOR",
       "name": "獸人戰士",
@@ -406,6 +450,58 @@
           "description": "受到動物型攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20977,
+      "aegisName": "TW_2100018_20977",
+      "name": "羅克貝克",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 1047,
+      "baseExp": 361,
+      "jobExp": 293,
+      "attackMin": 84,
+      "attackMax": 33,
+      "defense": 52,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20979,
+      "aegisName": "TW_2100003_20979",
+      "name": "芙莉塔",
+      "count": 53,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 1047,
+      "baseExp": 361,
+      "jobExp": 293,
+      "attackMin": 84,
+      "attackMax": 33,
+      "defense": 52,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1273,
@@ -652,6 +748,58 @@
           "description": "給予所有獸人的傷害,+30%(獸人酋長、獸人英雄除外)\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20975,
+      "aegisName": "TW_2100003_20975",
+      "name": "芙莉塔",
+      "count": 80,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 45,
+      "hp": 1145,
+      "baseExp": 369,
+      "jobExp": 301,
+      "attackMin": 93,
+      "attackMax": 33,
+      "defense": 83,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20981,
+      "aegisName": "TW_2100048_20981",
+      "name": "鴨戰士",
+      "count": 80,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 45,
+      "hp": 1145,
+      "baseExp": 369,
+      "jobExp": 301,
+      "attackMin": 93,
+      "attackMax": 33,
+      "defense": 83,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

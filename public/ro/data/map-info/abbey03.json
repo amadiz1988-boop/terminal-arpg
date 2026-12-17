@@ -3,8 +3,8 @@
   "name": "無名島修道院 地下2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 117,
-  "normalMonsterCount": 57,
+  "totalMonsters": 172,
+  "normalMonsterCount": 112,
   "levelRange": {
     "min": 121,
     "max": 130
@@ -22,8 +22,20 @@
       "count": 30
     },
     {
+      "id": 21744,
+      "name": "幻影殭屍",
+      "level": 130,
+      "count": 30
+    },
+    {
       "id": 1869,
       "name": "火焰骷髏頭",
+      "level": 121,
+      "count": 25
+    },
+    {
+      "id": 21745,
+      "name": "廢柴殭屍",
       "level": 121,
       "count": 25
     }
@@ -125,6 +137,32 @@
           "description": "對暈眩、詛咒、暗黑、石化的抗性+30%；\n受到近距離物理攻擊時,有機率對敵人觸發暈眩、詛咒、暗黑、石化中一項。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21745,
+      "aegisName": "TW_2100598_21745",
+      "name": "廢柴殭屍",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 121,
+      "hp": 20150,
+      "baseExp": 2743,
+      "jobExp": 3076,
+      "attackMin": 815,
+      "attackMax": 135,
+      "defense": 93,
+      "magicDefense": 40,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1867,
@@ -236,6 +274,32 @@
           "description": "魔法師系列時SP+100, HP -100；\n技能聖靈召喚, 心靈爆破, 念力連擊的傷害+20%。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21744,
+      "aegisName": "TW_2100597_21744",
+      "name": "幻影殭屍",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 130,
+      "hp": 40950,
+      "baseExp": 3739,
+      "jobExp": 3598,
+      "attackMin": 1014,
+      "attackMax": 703,
+      "defense": 73,
+      "magicDefense": 96,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1870,

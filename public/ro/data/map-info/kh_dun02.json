@@ -3,10 +3,10 @@
   "name": "機械娃娃工廠 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 115,
-  "normalMonsterCount": 115,
+  "totalMonsters": 229,
+  "normalMonsterCount": 229,
   "levelRange": {
-    "min": 108,
+    "min": 112,
     "max": 115
   },
   "fullLevelRange": {
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21672,
+      "name": "粉紅侏儒",
+      "level": 112,
+      "count": 54
+    },
     {
       "id": 1735,
       "name": "愛麗瑟",
@@ -28,16 +34,10 @@
       "count": 34
     },
     {
-      "id": 1738,
-      "name": "恆量魔",
-      "level": 108,
-      "count": 20
-    },
-    {
-      "id": 1737,
-      "name": "愛麗莎",
-      "level": 112,
-      "count": 13
+      "id": 21691,
+      "name": "暴走鴨戰士",
+      "level": 115,
+      "count": 24
     }
   ],
   "resourceMonsters": [],
@@ -168,6 +168,32 @@
           "description": "四角形的鐵碎片感覺上有點生鏽但看起來很堅固\n\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21692,
+      "aegisName": "TW_2100385_21692",
+      "name": "粉紅侏儒",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 108,
+      "hp": 14340,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 492,
+      "attackMax": 144,
+      "defense": 92,
+      "magicDefense": 82,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1736,
@@ -416,6 +442,58 @@
       ]
     },
     {
+      "id": 21667,
+      "aegisName": "TW_2100385_21667",
+      "name": "粉紅侏儒",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 17980,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 700,
+      "attackMax": 397,
+      "defense": 98,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21672,
+      "aegisName": "TW_2100385_21672",
+      "name": "粉紅侏儒",
+      "count": 54,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 17980,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 700,
+      "attackMax": 89,
+      "defense": 106,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1735,
       "aegisName": "ALICEL",
       "name": "愛麗瑟",
@@ -660,6 +738,58 @@
           "description": "迴避+10。\nDEF -5\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21690,
+      "aegisName": "TW_2100012_21690",
+      "name": "惡魔痞子",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 18319,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 766,
+      "attackMax": 398,
+      "defense": 109,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21691,
+      "aegisName": "TW_2100296_21691",
+      "name": "暴走鴨戰士",
+      "count": 24,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 18319,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 766,
+      "attackMax": 398,
+      "defense": 109,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

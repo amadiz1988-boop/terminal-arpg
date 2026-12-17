@@ -3,11 +3,11 @@
   "name": "龍之城王陵",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 127,
-  "normalMonsterCount": 127,
+  "totalMonsters": 242,
+  "normalMonsterCount": 242,
   "levelRange": {
-    "min": 66,
-    "max": 83
+    "min": 80,
+    "max": 80
   },
   "fullLevelRange": {
     "min": 66,
@@ -16,28 +16,16 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21563,
+      "name": "幽靈死神",
+      "level": 80,
+      "count": 98
+    },
+    {
       "id": 1517,
       "name": "豹皮怪",
       "level": 80,
       "count": 52
-    },
-    {
-      "id": 1129,
-      "name": "鬼火",
-      "level": 66,
-      "count": 17
-    },
-    {
-      "id": 1381,
-      "name": "暴燄野熊",
-      "level": 66,
-      "count": 17
-    },
-    {
-      "id": 1516,
-      "name": "米糕",
-      "level": 83,
-      "count": 17
     }
   ],
   "resourceMonsters": [
@@ -808,6 +796,58 @@
           "description": "每次擊殺天使型怪時,有機率得到'陽光的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21562,
+      "aegisName": "TW_2100418_21562",
+      "name": "亞麥丁",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 3994,
+      "baseExp": 912,
+      "jobExp": 809,
+      "attackMin": 337,
+      "attackMax": 41,
+      "defense": 110,
+      "magicDefense": 37,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21563,
+      "aegisName": "TW_GHOST_REAPER_21563",
+      "name": "幽靈死神",
+      "count": 98,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 3994,
+      "baseExp": 912,
+      "jobExp": 809,
+      "attackMin": 337,
+      "attackMax": 41,
+      "defense": 110,
+      "magicDefense": 37,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1516,

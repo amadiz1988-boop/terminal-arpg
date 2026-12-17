@@ -3,8 +3,8 @@
   "name": "活體實驗研究所 地下 3樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 315,
-  "normalMonsterCount": 309,
+  "totalMonsters": 406,
+  "normalMonsterCount": 400,
   "levelRange": {
     "min": 140,
     "max": 142
@@ -337,6 +337,58 @@
           "description": "當受到魔法攻擊時,對敵人有機率會使用自動念咒 沉默之術5技能\nInt+1.\n系列: 卡片            \n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21774,
+      "aegisName": "TW_2100100_21774",
+      "name": "彈跳侏儒",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 140,
+      "hp": 250800,
+      "baseExp": 15432,
+      "jobExp": 15457,
+      "attackMin": 1277,
+      "attackMax": 3554,
+      "defense": 108,
+      "magicDefense": 93,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "聖 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21777,
+      "aegisName": "TW_2100100_21777",
+      "name": "彈跳侏儒",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 140,
+      "hp": 220525,
+      "baseExp": 16714,
+      "jobExp": 17717,
+      "attackMin": 3055,
+      "attackMax": 1171,
+      "defense": 122,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "毒 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1638,
@@ -708,6 +760,58 @@
       ]
     },
     {
+      "id": 21772,
+      "aegisName": "TW_2100385_21772",
+      "name": "粉紅侏儒",
+      "count": 24,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 200255,
+      "baseExp": 16567,
+      "jobExp": 18199,
+      "attackMin": 3737,
+      "attackMax": 1248,
+      "defense": 76,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21773,
+      "aegisName": "TW_2100296_21773",
+      "name": "暴走鴨戰士",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 209780,
+      "baseExp": 13484,
+      "jobExp": 17756,
+      "attackMin": 1089,
+      "attackMax": 3123,
+      "defense": 77,
+      "magicDefense": 333,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1634,
       "aegisName": "SEYREN",
       "name": "闇●騎士領主",
@@ -952,6 +1056,58 @@
           "description": "攻速-5%,命中率+30.\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21775,
+      "aegisName": "TW_2100012_21775",
+      "name": "惡魔痞子",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 142,
+      "hp": 204962,
+      "baseExp": 17751,
+      "jobExp": 19661,
+      "attackMin": 3505,
+      "attackMax": 1317,
+      "defense": 166,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21776,
+      "aegisName": "TW_2100100_21776",
+      "name": "彈跳侏儒",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 142,
+      "hp": 204962,
+      "baseExp": 17751,
+      "jobExp": 19661,
+      "attackMin": 3505,
+      "attackMax": 1317,
+      "defense": 166,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1640,

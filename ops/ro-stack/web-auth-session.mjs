@@ -36,6 +36,15 @@ export function createWebAuthSession(deps) {
     deps.closeSession?.(hash);
   }
 
+  // G8L-211 leak-guard: an entry is only dropped on logout or when the same token comes back expired, so every login that was never
+  // logged out stayed until restart. Drop expired entries here (connect / reconnect only, at most once a minute, memory only, 0 SQL).
+  let sweptAt = -Infinity;
+  function sweepExpired(now) {
+    if (now - sweptAt < 60_000) return;
+    sweptAt = now;
+    for (const [hash, cached] of deps.sessionCache) if (cached.expiresAt <= now) invalidate(hash);
+  }
+
   // Only login / initial connect / reconnect may consult web_sessions.
   // Reconnect must still check DB-side revocation and login.state: sessionCache
   // has local logout/support invalidation, but no push for external changes.
@@ -106,6 +115,7 @@ export function createWebAuthSession(deps) {
       account.supportExpiresAt = expiresAt;
     }
     setDatabaseWriteAccount(account);
+    sweepExpired(now);
     deps.sessionCache.set(hash, { account, expiresAt });
     if (account.supportSessionId) await deps.recordSupportUsed(deps.supportContextFromAccount(account), request);
     else if (!cached) deps.noteWebActivity(account.accountId);

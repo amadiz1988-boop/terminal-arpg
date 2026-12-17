@@ -145,8 +145,9 @@
     if (f.supply !== undefined) {
       if (f.supply?.item !== undefined) derived.supplyItemId = f.supply.item;
       if (f.supply?.amount !== undefined) derived.supplyItemAmount = f.supply.amount;
-      // G8L-287 A: Native pa_field_supply (supply in the field, 9 storages); an older Native without the flag means off.
-      if (f.supply?.field !== undefined) derived.fieldSupply = f.supply.field === true;
+      // G8L-287 A: Native pa_field_supply (supply in the field, 9 storages). G8L-211 F1: Native #384 writes field in every
+      // supply object, so one without it is an older Native: off, even after a newer one said on.
+      derived.fieldSupply = f.supply?.field === true;
       if (f.phase === undefined && derived.supplyPhase && derived.supplyPhase !== 'IDLE') out.running = true;
     }
     if (f.phase !== undefined) {

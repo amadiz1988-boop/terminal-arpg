@@ -3,11 +3,11 @@
   "name": "尼芙菲姆 鬼峽谷",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 83,
-  "normalMonsterCount": 83,
+  "totalMonsters": 165,
+  "normalMonsterCount": 165,
   "levelRange": {
-    "min": 101,
-    "max": 110
+    "min": 105,
+    "max": 109
   },
   "fullLevelRange": {
     "min": 101,
@@ -15,6 +15,18 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21481,
+      "name": "夜宵陵",
+      "level": 108,
+      "count": 31
+    },
+    {
+      "id": 21495,
+      "name": "冤魂",
+      "level": 108,
+      "count": 31
+    },
     {
       "id": 1505,
       "name": "銀月魔女",
@@ -26,24 +38,6 @@
       "name": "鬼娃樹",
       "level": 105,
       "count": 20
-    },
-    {
-      "id": 1507,
-      "name": "嗜血怪人",
-      "level": 110,
-      "count": 11
-    },
-    {
-      "id": 1509,
-      "name": "南瓜魂",
-      "level": 101,
-      "count": 10
-    },
-    {
-      "id": 1510,
-      "name": "兔斯拉",
-      "level": 102,
-      "count": 10
     }
   ],
   "resourceMonsters": [],
@@ -173,6 +167,32 @@
       ]
     },
     {
+      "id": 21479,
+      "aegisName": "TW_2101494_21479",
+      "name": "冤魂",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 11179,
+      "baseExp": 1699,
+      "jobExp": 1390,
+      "attackMin": 424,
+      "attackMax": 78,
+      "defense": 90,
+      "magicDefense": 53,
+      "size": "小型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1510,
       "aegisName": "HYLOZOIST",
       "name": "兔斯拉",
@@ -294,6 +314,32 @@
           "description": "有機率,讓怪物變換成其它的怪物。\n奈吉鳥、拉鏈熊、邪惡禮盒、小花豹卡片一起裝備時、每當攻擊時SP恢復2。\n使用金錢攻擊技能時,傷害+20%。\nLUK+10。\n當套裝裝備者是商人系列角色時,每次擊殺怪物時有機率會掉落神秘紫箱,有20%的機率讓魔法反射。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21494,
+      "aegisName": "TW_2101493_21494",
+      "name": "骷髏武士",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 102,
+      "hp": 11280,
+      "baseExp": 1565,
+      "jobExp": 1487,
+      "attackMin": 393,
+      "attackMax": 81,
+      "defense": 101,
+      "magicDefense": 68,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1503,
@@ -528,6 +574,58 @@
           "description": "必殺攻擊攻擊時,傷害+10%。\n對龍族怪物給予,必殺攻擊+7。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21481,
+      "aegisName": "TW_2101495_21481",
+      "name": "夜宵陵",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 108,
+      "hp": 16491,
+      "baseExp": 2052,
+      "jobExp": 1687,
+      "attackMin": 614,
+      "attackMax": 175,
+      "defense": 111,
+      "magicDefense": 38,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21495,
+      "aegisName": "TW_2101494_21495",
+      "name": "冤魂",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 108,
+      "hp": 16491,
+      "baseExp": 2052,
+      "jobExp": 1687,
+      "attackMin": 614,
+      "attackMax": 175,
+      "defense": 111,
+      "magicDefense": 38,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1505,

@@ -320,8 +320,7 @@
   .kafra-scene .town-service-storage-list > .town-service-empty { grid-column: 1 / -1; }
 }
 
-/* G8L-287 A: extension storage rows are read only (no Native command takes items out of them yet). */
-.kafra-scene .town-service-storage-row.is-readonly { cursor: default; border-style: dashed; }
+/* G8L-287 A: extension storage tag and per-storage usage (G8L-211 F1: their rows withdraw like main storage rows). */
 .kafra-scene .kafra-ext-tag { font-size: 10px; padding: 0 3px; border-radius: 3px; background: rgb(255 214 150 / 25%); }
 .kafra-scene .kafra-storage-breakdown { margin: 4px 8px 0; font-size: 12px; }
 .kafra-scene .kafra-storage-breakdown[hidden] { display: none; }

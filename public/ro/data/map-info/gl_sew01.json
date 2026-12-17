@@ -3,11 +3,11 @@
   "name": "克雷斯特漢姆古城 地下水道 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 132,
-  "normalMonsterCount": 132,
+  "totalMonsters": 263,
+  "normalMonsterCount": 263,
   "levelRange": {
     "min": 46,
-    "max": 107
+    "max": 100
   },
   "fullLevelRange": {
     "min": 46,
@@ -22,16 +22,22 @@
       "count": 66
     },
     {
+      "id": 21375,
+      "name": "蝙蝠惡靈",
+      "level": 46,
+      "count": 66
+    },
+    {
       "id": 1253,
       "name": "蝙蝠弓箭手",
       "level": 100,
       "count": 49
     },
     {
-      "id": 1194,
-      "name": "捲甲蟲",
-      "level": 107,
-      "count": 16
+      "id": 21379,
+      "name": "蝙蝠惡靈",
+      "level": 100,
+      "count": 46
     }
   ],
   "resourceMonsters": [],
@@ -236,6 +242,32 @@
       ]
     },
     {
+      "id": 21375,
+      "aegisName": "TW_2100388_21375",
+      "name": "蝙蝠惡靈",
+      "count": 66,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 46,
+      "hp": 796,
+      "baseExp": 325,
+      "jobExp": 328,
+      "attackMin": 77,
+      "attackMax": 55,
+      "defense": 20,
+      "magicDefense": 40,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1253,
       "aegisName": "GARGOYLE",
       "name": "蝙蝠弓箭手",
@@ -345,6 +377,58 @@
           "description": "打死昆蟲型怪時,有機率會得到'打雷的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21376,
+      "aegisName": "TW_2100005_21376",
+      "name": "混亂惡魔",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 89,
+      "defense": 98,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21379,
+      "aegisName": "TW_2100388_21379",
+      "name": "蝙蝠惡靈",
+      "count": 46,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 89,
+      "defense": 98,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1194,

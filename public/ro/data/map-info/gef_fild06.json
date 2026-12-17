@@ -3,10 +3,10 @@
   "name": "吉芬原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 236,
-  "normalMonsterCount": 236,
+  "totalMonsters": 466,
+  "normalMonsterCount": 466,
   "levelRange": {
-    "min": 65,
+    "min": 86,
     "max": 86
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 158
     },
     {
-      "id": 1139,
-      "name": "螳螂",
-      "level": 65,
-      "count": 36
-    },
-    {
-      "id": 1037,
-      "name": "黑蛇",
-      "level": 70,
-      "count": 36
+      "id": 21255,
+      "name": "酷力飛天豬",
+      "level": 86,
+      "count": 138
     }
   ],
   "resourceMonsters": [
@@ -291,6 +285,32 @@
       ]
     },
     {
+      "id": 21238,
+      "aegisName": "TW_2100054_21238",
+      "name": "陸行雞",
+      "count": 36,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 90,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1037,
       "aegisName": "SIDE_WINDER",
       "name": "黑蛇",
@@ -412,6 +432,32 @@
           "description": "可使用[二刀連擊]Lv.1技能。\n遠距離武器無法使用。\n當習得二刀連擊技能後,因技能等級的不同,啟動二刀連擊的機率也將有所不同。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21254,
+      "aegisName": "TW_2100038_21254",
+      "name": "墨鏡貓",
+      "count": 36,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2698,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 211,
+      "attackMax": 30,
+      "defense": 101,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1155,
@@ -658,6 +704,58 @@
           "description": "對龍族系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21253,
+      "aegisName": "TW_DODO_BEAR_21253",
+      "name": "多多熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 86,
+      "hp": 5491,
+      "baseExp": 1086,
+      "jobExp": 970,
+      "attackMin": 361,
+      "attackMax": 66,
+      "defense": 99,
+      "magicDefense": 49,
+      "size": "中型",
+      "race": "龍族",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21255,
+      "aegisName": "TW_COOL_FLYING_PI_21255",
+      "name": "酷力飛天豬",
+      "count": 138,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 86,
+      "hp": 5491,
+      "baseExp": 1086,
+      "jobExp": 970,
+      "attackMin": 361,
+      "attackMax": 66,
+      "defense": 99,
+      "magicDefense": 49,
+      "size": "中型",
+      "race": "龍族",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

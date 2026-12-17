@@ -3,8 +3,8 @@
   "name": "艾爾帕蘭鐘塔 地下1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 106,
-  "normalMonsterCount": 106,
+  "totalMonsters": 211,
+  "normalMonsterCount": 211,
   "levelRange": {
     "min": 47,
     "max": 107
@@ -22,8 +22,20 @@
       "count": 58
     },
     {
+      "id": 21402,
+      "name": "暗黑使徒",
+      "level": 107,
+      "count": 58
+    },
+    {
       "id": 1111,
       "name": "紅蝙蝠",
+      "level": 47,
+      "count": 47
+    },
+    {
+      "id": 21403,
+      "name": "水晶蜘蛛",
       "level": 47,
       "count": 47
     }
@@ -153,6 +165,32 @@
           "description": "對水屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21403,
+      "aegisName": "TW_2100040_21403",
+      "name": "水晶蜘蛛",
+      "count": 47,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1182,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 73,
+      "attackMax": 42,
+      "defense": 50,
+      "magicDefense": 15,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1194,
@@ -399,6 +437,32 @@
           "description": "當精練+5以下時,DEF+2,MDEF+3。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21402,
+      "aegisName": "TW_2100390_21402",
+      "name": "暗黑使徒",
+      "count": 58,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 107,
+      "hp": 14944,
+      "baseExp": 1937,
+      "jobExp": 1759,
+      "attackMin": 681,
+      "attackMax": 40,
+      "defense": 101,
+      "magicDefense": 36,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

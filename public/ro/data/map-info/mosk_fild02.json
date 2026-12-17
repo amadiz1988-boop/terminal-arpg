@@ -3,10 +3,10 @@
   "name": "莫斯科原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 130,
-  "normalMonsterCount": 130,
+  "totalMonsters": 249,
+  "normalMonsterCount": 249,
   "levelRange": {
-    "min": 65,
+    "min": 70,
     "max": 75
   },
   "fullLevelRange": {
@@ -22,16 +22,22 @@
       "count": 56
     },
     {
+      "id": 21460,
+      "name": "和服貓",
+      "level": 70,
+      "count": 56
+    },
+    {
       "id": 1099,
       "name": "艾吉歐蜈蚣",
       "level": 75,
       "count": 42
     },
     {
-      "id": 1139,
-      "name": "螳螂",
-      "level": 65,
-      "count": 14
+      "id": 21228,
+      "name": "粉色力塞拉",
+      "level": 75,
+      "count": 42
     }
   ],
   "resourceMonsters": [
@@ -420,6 +426,32 @@
       ]
     },
     {
+      "id": 21219,
+      "aegisName": "TW_CROWNED_LEAF_W_21219",
+      "name": "冠葉蚯",
+      "count": 14,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 90,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1037,
       "aegisName": "SIDE_WINDER",
       "name": "黑蛇",
@@ -666,6 +698,32 @@
       ]
     },
     {
+      "id": 21460,
+      "aegisName": "TW_2101492_21460",
+      "name": "和服貓",
+      "count": 56,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2698,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 211,
+      "attackMax": 30,
+      "defense": 101,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1368,
       "aegisName": "GEOGRAPHER",
       "name": "邪惡向日葵",
@@ -777,6 +835,32 @@
       ]
     },
     {
+      "id": 21461,
+      "aegisName": "TW_2101490_21461",
+      "name": "瓶蓋果凍雞",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 73,
+      "hp": 3408,
+      "baseExp": 804,
+      "jobExp": 706,
+      "attackMin": 278,
+      "attackMax": 82,
+      "defense": 158,
+      "magicDefense": 42,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1099,
       "aegisName": "ARGIOPE",
       "name": "艾吉歐蜈蚣",
@@ -886,6 +970,32 @@
           "description": "可將鎧甲的屬性轉變為毒屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21228,
+      "aegisName": "TW_2101496_21228",
+      "name": "粉色力塞拉",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3570,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 50,
+      "defense": 88,
+      "magicDefense": 32,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

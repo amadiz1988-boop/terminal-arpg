@@ -3,8 +3,8 @@
   "name": "蘇克拉特沙漠",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 231,
-  "normalMonsterCount": 231,
+  "totalMonsters": 431,
+  "normalMonsterCount": 431,
   "levelRange": {
     "min": 48,
     "max": 48
@@ -18,6 +18,12 @@
     {
       "id": 1042,
       "name": "綠蒼蠅",
+      "level": 48,
+      "count": 140
+    },
+    {
+      "id": 20996,
+      "name": "獨眼忍狐",
       "level": 48,
       "count": 140
     }
@@ -408,6 +414,32 @@
       ]
     },
     {
+      "id": 20982,
+      "aegisName": "TW_NAGA_GUIDE_20982",
+      "name": "蛇妖引導者",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 45,
+      "hp": 1091,
+      "baseExp": 369,
+      "jobExp": 301,
+      "attackMin": 89,
+      "attackMax": 11,
+      "defense": 55,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1100,
       "aegisName": "ARGOS",
       "name": "艾斯蜘蛛",
@@ -529,6 +561,32 @@
           "description": "對石化的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20995,
+      "aegisName": "TW_GALIVA_20995",
+      "name": "嘉莉娃",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1300,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 97,
+      "attackMax": 33,
+      "defense": 58,
+      "magicDefense": 8,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1042,
@@ -777,6 +835,32 @@
       ]
     },
     {
+      "id": 20996,
+      "aegisName": "TW_2100603_20996",
+      "name": "獨眼忍狐",
+      "count": 140,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 985,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 84,
+      "attackMax": 35,
+      "defense": 57,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1138,
       "aegisName": "MAGNOLIA",
       "name": "魔鍋蛋",
@@ -900,6 +984,32 @@
       ]
     },
     {
+      "id": 21061,
+      "aegisName": "TW_2100691_21061",
+      "name": "毀滅芙莉塔",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 53,
+      "hp": 1545,
+      "baseExp": 446,
+      "jobExp": 393,
+      "attackMin": 82,
+      "attackMax": 165,
+      "defense": 51,
+      "magicDefense": 8,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1058,
       "aegisName": "METALLER",
       "name": "重金屬蝗蟲",
@@ -1021,6 +1131,32 @@
           "description": "攻擊敵人時,有5%的機率使敵人陷入沉默狀態。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21059,
+      "aegisName": "TW_2100585_21059",
+      "name": "朱古八腳蟲",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1487,
+      "baseExp": 466,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 41,
+      "defense": 72,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

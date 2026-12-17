@@ -9,8 +9,8 @@
     "floorLabel": "3樓",
     "order": 3
   },
-  "totalMonsters": 205,
-  "normalMonsterCount": 205,
+  "totalMonsters": 259,
+  "normalMonsterCount": 259,
   "levelRange": {
     "min": 34,
     "max": 59
@@ -44,12 +44,6 @@
       "name": "妖道",
       "level": 59,
       "count": 30
-    },
-    {
-      "id": 1016,
-      "name": "邪骸弓箭手",
-      "level": 50,
-      "count": 20
     }
   ],
   "resourceMonsters": [
@@ -1059,6 +1053,58 @@
       ]
     },
     {
+      "id": 21154,
+      "aegisName": "TW_SCYTHE_DARK_21154",
+      "name": "鐮刀手達克",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 691,
+      "baseExp": 284,
+      "jobExp": 198,
+      "attackMin": 43,
+      "attackMax": 14,
+      "defense": 53,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21157,
+      "aegisName": "TW_GHOST_REAPER_21157",
+      "name": "幽靈死神",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 691,
+      "baseExp": 284,
+      "jobExp": 198,
+      "attackMin": 43,
+      "attackMax": 14,
+      "defense": 53,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1016,
       "aegisName": "ARCHER_SKELETON",
       "name": "邪骸弓箭手",
@@ -1180,6 +1226,32 @@
           "description": "遠距離攻擊傷害+10%。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21155,
+      "aegisName": "TW_GHOST_REAPER_21155",
+      "name": "幽靈死神",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 50,
+      "hp": 1458,
+      "baseExp": 436,
+      "jobExp": 327,
+      "attackMin": 101,
+      "attackMax": 23,
+      "defense": 47,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1026,
@@ -1305,6 +1377,32 @@
       ]
     },
     {
+      "id": 21160,
+      "aegisName": "TW_2100580_21160",
+      "name": "妖靈",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 58,
+      "hp": 2002,
+      "baseExp": 548,
+      "jobExp": 422,
+      "attackMin": 141,
+      "attackMax": 30,
+      "defense": 77,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1188,
       "aegisName": "BON_GUN",
       "name": "妖道",
@@ -1426,6 +1524,32 @@
           "description": "物理攻擊時,有機率自動念咒、狂擊1技能。\n當使用狂擊技能時,讓敵人退移5格。\n從殭屍受到的傷害,+100%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21161,
+      "aegisName": "TW_2100579_21161",
+      "name": "妖火",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 561,
+      "jobExp": 432,
+      "attackMin": 146,
+      "attackMax": 29,
+      "defense": 88,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1180,

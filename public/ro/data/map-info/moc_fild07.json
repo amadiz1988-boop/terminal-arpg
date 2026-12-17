@@ -3,11 +3,11 @@
   "name": "蘇克拉特沙漠",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 321,
-  "normalMonsterCount": 321,
+  "totalMonsters": 634,
+  "normalMonsterCount": 634,
   "levelRange": {
     "min": 2,
-    "max": 5
+    "max": 2
   },
   "fullLevelRange": {
     "min": 2,
@@ -22,10 +22,10 @@
       "count": 214
     },
     {
-      "id": 1011,
-      "name": "蒼蠅",
-      "level": 5,
-      "count": 46
+      "id": 20889,
+      "name": "壞壞格拉斯",
+      "level": 2,
+      "count": 214
     }
   ],
   "resourceMonsters": [
@@ -408,6 +408,32 @@
       ]
     },
     {
+      "id": 20889,
+      "aegisName": "TW_2100602_20889",
+      "name": "壞壞格拉斯",
+      "count": 214,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 2,
+      "hp": 46,
+      "baseExp": 150,
+      "jobExp": 45,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 16,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1011,
       "aegisName": "CHONCHON",
       "name": "蒼蠅",
@@ -531,6 +557,32 @@
       ]
     },
     {
+      "id": 20890,
+      "aegisName": "TW_2100688_20890",
+      "name": "酷酷蟻",
+      "count": 46,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 5,
+      "hp": 48,
+      "baseExp": 150,
+      "jobExp": 60,
+      "attackMin": 1,
+      "attackMax": 3,
+      "defense": 27,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1047,
       "aegisName": "PECOPECO_EGG",
       "name": "大嘴鳥蛋",
@@ -640,6 +692,32 @@
           "description": "對無形系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20892,
+      "aegisName": "TW_GALIVA_20892",
+      "name": "嘉莉娃",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 7,
+      "hp": 70,
+      "baseExp": 152,
+      "jobExp": 70,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 16,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1049,
@@ -765,6 +843,32 @@
       ]
     },
     {
+      "id": 20893,
+      "aegisName": "TW_2100603_20893",
+      "name": "獨眼忍狐",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 9,
+      "hp": 70,
+      "baseExp": 154,
+      "jobExp": 80,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 21,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1050,
       "aegisName": "PICKY_",
       "name": "蛋殼小雞",
@@ -886,6 +990,32 @@
           "description": "VIT+1。\nMHP+100\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20891,
+      "aegisName": "TW_NAGA_GUIDE_20891",
+      "name": "蛇妖引導者",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 10,
+      "hp": 77,
+      "baseExp": 155,
+      "jobExp": 85,
+      "attackMin": 1,
+      "attackMax": 20,
+      "defense": 48,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

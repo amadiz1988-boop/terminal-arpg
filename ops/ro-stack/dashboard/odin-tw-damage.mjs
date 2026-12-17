@@ -71,7 +71,8 @@ export function criticalPose(t) {
 // Legacy: Damage, SpriteRenderer, EntityManager, Sound (Audio/SoundManager), DB (weapon hit sound). isTw(entity): a TW monster.
 // load(): Promise of { name: drawable } for TW_RECTS (the page's fetch + createImageBitmap); upload(gl, drawable): a texture.
 export function installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound, DB, isTw, load, upload, enabled = () => TW_DAMAGE_ON, rand = Math.random, now = () => Date.now() }) {
-  const T = Damage.TYPE, list = [], lastMiss = new Map(), frame = { type: 1 }, color = new Float32Array(4);
+  const T = Damage.TYPE, list = [], frame = { type: 1 }, color = new Float32Array(4);
+  let lastMiss = new WeakMap(); // G8L-211 leak-guard: keyed by the entity; a Map held every missed / blocked monster (and its 5 canvases) until the map changed
   let ctx = null, images = null, asked = false, textures = null, texGl = null, failedAt = -Infinity;
   const stats = { tw: 0, legacy: 0, dropped: 0, asked: 0 };
   const want = () => {
@@ -107,7 +108,7 @@ export function installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound, 
     return undefined;
   };
 
-  Damage.free = function (...args) { list.length = 0; lastMiss.clear(); return free.apply(this, args); };
+  Damage.free = function (...args) { list.length = 0; lastMiss = new WeakMap(); return free.apply(this, args); };
 
   function draw(gl, modelView, projection, fog, tick) {
     if (texGl !== gl) { textures = Object.fromEntries(Object.entries(images).map(([name, image]) => [name, upload(gl, image)])); texGl = gl; }

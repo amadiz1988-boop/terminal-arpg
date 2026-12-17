@@ -3,8 +3,8 @@
   "name": "無名島修道院 地下1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 311,
-  "normalMonsterCount": 304,
+  "totalMonsters": 401,
+  "normalMonsterCount": 394,
   "levelRange": {
     "min": 123,
     "max": 124
@@ -26,6 +26,12 @@
       "name": "襤褸腐屍",
       "level": 123,
       "count": 70
+    },
+    {
+      "id": 21624,
+      "name": "妖火",
+      "level": 124,
+      "count": 63
     }
   ],
   "resourceMonsters": [],
@@ -125,6 +131,32 @@
           "description": "對暈眩、詛咒、暗黑、石化的抗性+30%；\n受到近距離物理攻擊時,有機率對敵人觸發暈眩、詛咒、暗黑、石化中一項。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21738,
+      "aegisName": "TW_2100593_21738",
+      "name": "赤色怨鬼",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 121,
+      "hp": 20150,
+      "baseExp": 2743,
+      "jobExp": 3076,
+      "attackMin": 815,
+      "attackMax": 135,
+      "defense": 93,
+      "magicDefense": 40,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1865,
@@ -248,6 +280,32 @@
           "description": "對玩家人類型、人類型、喵族的暴擊率+5%。對玩家人類型、人類型的物理、魔法攻擊力+1%。\n近距離物理攻擊時,以較低機率對自己施展出血。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21737,
+      "aegisName": "TW_2100580_21737",
+      "name": "妖靈",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 123,
+      "hp": 34833,
+      "baseExp": 3404,
+      "jobExp": 2818,
+      "attackMin": 953,
+      "attackMax": 130,
+      "defense": 85,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1864,
@@ -494,6 +552,32 @@
           "description": "以近距離物理攻擊消滅怪物時HP+50,對玩家人類型、人類型的物理、魔法攻擊力+1%。\n系列: 卡片\n裝置: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21624,
+      "aegisName": "TW_2100579_21624",
+      "name": "妖火",
+      "count": 63,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 124,
+      "hp": 34981,
+      "baseExp": 3430,
+      "jobExp": 2841,
+      "attackMin": 977,
+      "attackMax": 117,
+      "defense": 100,
+      "magicDefense": 45,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1870,

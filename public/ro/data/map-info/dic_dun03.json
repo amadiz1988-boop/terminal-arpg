@@ -3,8 +3,8 @@
   "name": "斯卡勒伯熔岩",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 182,
-  "normalMonsterCount": 42,
+  "totalMonsters": 222,
+  "normalMonsterCount": 82,
   "levelRange": {
     "min": 125,
     "max": 128
@@ -22,6 +22,12 @@
       "count": 10
     },
     {
+      "id": 21747,
+      "name": "暴炎蜘蛛",
+      "level": 125,
+      "count": 10
+    },
+    {
       "id": 2167,
       "name": "雙角甲蟲卵",
       "level": 126,
@@ -34,9 +40,9 @@
       "count": 10
     },
     {
-      "id": 2169,
-      "name": "尖角甲蟲卵",
-      "level": 128,
+      "id": 21749,
+      "name": "赤血蟻",
+      "level": 127,
       "count": 10
     }
   ],
@@ -148,6 +154,32 @@
       ]
     },
     {
+      "id": 21747,
+      "aegisName": "TW_2100126_21747",
+      "name": "暴炎蜘蛛",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 125,
+      "hp": 126000,
+      "baseExp": 6000,
+      "jobExp": 5940,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 280,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2167,
       "aegisName": "I_HORN_SCARABA2_EGG",
       "name": "雙角甲蟲卵",
@@ -223,6 +255,58 @@
       ]
     },
     {
+      "id": 21748,
+      "aegisName": "TW_2100294_21748",
+      "name": "地獄妖花",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 132000,
+      "baseExp": 6000,
+      "jobExp": 5940,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 300,
+      "magicDefense": 62,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21751,
+      "aegisName": "TW_2100126_21751",
+      "name": "暴炎蜘蛛",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 132000,
+      "baseExp": 6000,
+      "jobExp": 5940,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 300,
+      "magicDefense": 62,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2168,
       "aegisName": "I_ANTLER_SCARABA_EGG",
       "name": "鹿角甲蟲卵",
@@ -296,6 +380,32 @@
           "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
         }
       ]
+    },
+    {
+      "id": 21749,
+      "aegisName": "TW_2100299_21749",
+      "name": "赤血蟻",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 127,
+      "hp": 138000,
+      "baseExp": 6000,
+      "jobExp": 5940,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 285,
+      "magicDefense": 180,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2169,
@@ -383,6 +493,32 @@
           "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
         }
       ]
+    },
+    {
+      "id": 21750,
+      "aegisName": "TW_2100550_21750",
+      "name": "拳擊手葛拉斯",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 144000,
+      "baseExp": 6000,
+      "jobExp": 5940,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 340,
+      "magicDefense": 44,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2161,

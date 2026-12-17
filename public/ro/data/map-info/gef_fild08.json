@@ -3,10 +3,10 @@
   "name": "吉芬原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 247,
-  "normalMonsterCount": 247,
+  "totalMonsters": 484,
+  "normalMonsterCount": 484,
   "levelRange": {
-    "min": 59,
+    "min": 79,
     "max": 79
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 163
     },
     {
-      "id": 1118,
-      "name": "噬人花",
-      "level": 59,
-      "count": 37
-    },
-    {
-      "id": 1139,
-      "name": "螳螂",
-      "level": 65,
-      "count": 37
+      "id": 21240,
+      "name": "陸行雞",
+      "level": 79,
+      "count": 143
     }
   ],
   "resourceMonsters": [
@@ -291,6 +285,58 @@
       ]
     },
     {
+      "id": 21239,
+      "aegisName": "TW_2100033_21239",
+      "name": "蘇奇亞",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 174,
+      "attackMax": 31,
+      "defense": 99,
+      "magicDefense": 29,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21241,
+      "aegisName": "TW_2100034_21241",
+      "name": "南瓜",
+      "count": 22,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 174,
+      "attackMax": 31,
+      "defense": 99,
+      "magicDefense": 29,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1139,
       "aegisName": "MANTIS",
       "name": "螳螂",
@@ -414,6 +460,32 @@
       ]
     },
     {
+      "id": 21238,
+      "aegisName": "TW_2100054_21238",
+      "name": "陸行雞",
+      "count": 37,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 90,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1156,
       "aegisName": "PETIT_",
       "name": "畢帝特飛龍",
@@ -535,6 +607,58 @@
           "description": "可減少龍族系怪物30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21237,
+      "aegisName": "TW_2100024_21237",
+      "name": "武鬥虎",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 79,
+      "hp": 3197,
+      "baseExp": 854,
+      "jobExp": 794,
+      "attackMin": 274,
+      "attackMax": 36,
+      "defense": 86,
+      "magicDefense": 42,
+      "size": "中型",
+      "race": "龍族",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21240,
+      "aegisName": "TW_2100054_21240",
+      "name": "陸行雞",
+      "count": 143,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 79,
+      "hp": 3197,
+      "baseExp": 854,
+      "jobExp": 794,
+      "attackMin": 274,
+      "attackMax": 36,
+      "defense": 86,
+      "magicDefense": 42,
+      "size": "中型",
+      "race": "龍族",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2714,

@@ -3,8 +3,8 @@
   "name": "汶巴拉滬家森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 129,
-  "normalMonsterCount": 129,
+  "totalMonsters": 247,
+  "normalMonsterCount": 247,
   "levelRange": {
     "min": 64,
     "max": 67
@@ -16,6 +16,12 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21453,
+      "name": "冠葉蚯",
+      "level": 64,
+      "count": 93
+    },
+    {
       "id": 1499,
       "name": "伍坦戰士",
       "level": 67,
@@ -26,12 +32,6 @@
       "name": "石砲火樹",
       "level": 64,
       "count": 25
-    },
-    {
-      "id": 1498,
-      "name": "伍坦彈弓手",
-      "level": 67,
-      "count": 17
     }
   ],
   "resourceMonsters": [
@@ -420,6 +420,32 @@
       ]
     },
     {
+      "id": 21454,
+      "aegisName": "TW_2100212_21454",
+      "name": "多哈龍",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 985,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 84,
+      "attackMax": 47,
+      "defense": 70,
+      "magicDefense": 30,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1495,
       "aegisName": "STONE_SHOOTER",
       "name": "石砲火樹",
@@ -529,6 +555,32 @@
           "description": "命中率+10,ATK+10。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21453,
+      "aegisName": "TW_CROWNED_LEAF_W_21453",
+      "name": "冠葉蚯",
+      "count": 93,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 64,
+      "hp": 1840,
+      "baseExp": 600,
+      "jobExp": 544,
+      "attackMin": 175,
+      "attackMax": 53,
+      "defense": 88,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1498,
@@ -898,6 +950,32 @@
           "description": "對出血的抵抗力,-20%。\nDEF+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21452,
+      "aegisName": "TW_2100551_21452",
+      "name": "尤博",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 67,
+      "hp": 2120,
+      "baseExp": 638,
+      "jobExp": 582,
+      "attackMin": 193,
+      "attackMax": 36,
+      "defense": 103,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }
