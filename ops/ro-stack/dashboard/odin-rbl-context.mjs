@@ -161,6 +161,7 @@ export function watchContext({ Renderer, getContext, parts = () => [], on, doc =
     void MemoryManager.forceClean(null, /\.(bmp|jpg|png|spr|pal|str)$/i);
     PostProcess.recreateFbo(gl, c.width, c.height);
     SpriteBatch.contextRestored();
+    SpriteRenderer.contextRestored?.(); // M43：單畫路徑的 uniform 快取（打包時加，scripts/gen-odin-rbl-bundle.mjs spriteRestore）
     EntityComposer.reset();
     reloadDamage(gl);
     texturesReset(); // odin-rbl-textures 的解碼／上傳快取
