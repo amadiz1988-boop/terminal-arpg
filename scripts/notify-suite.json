@@ -115,6 +115,7 @@
     "scripts/test-g211-sight-gap.mjs",
     "scripts/test-g211-odin-sky-idle.mjs",
     "scripts/test-g211-odin-glass-browser.mjs",
+    "scripts/test-g211-odin-glass-wipe.mjs",
     "scripts/test-g211-odin-gr2.mjs",
     "scripts/test-g211-odin-hair-attack-mutations.mjs",
     "scripts/test-g211-odin-hunt-cave.mjs",
