@@ -320,11 +320,12 @@ test('G8L-211 TW damage numbers test has both scheduling and explicit registrati
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
-test('G8L-211 hunt cave camera test has both scheduling and explicit registration', () => {
+test('G8L-211 hunt cave camera tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
-  const file = 'scripts/test-g211-odin-hunt-cave.mjs';
-  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
-  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  for (const file of ['scripts/test-g211-odin-hunt-cave.mjs', 'scripts/test-g211-odin-hunt-cave-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
 });
 
 test('G8L-211 town drone tests have both scheduling and explicit registrations', () => {
