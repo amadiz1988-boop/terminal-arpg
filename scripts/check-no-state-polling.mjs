@@ -248,11 +248,13 @@ export function findRemovedReads(text, file) {
 }
 
 // G8L-211 PK-N5 (N-05): the Web reads no persistent_agent_live_* table; live values come from the push mirror and, since PK-N5 1b,
-// the snapshot Native pushes when a service window opens. These readers remain only as that snapshot's fallback (and the kafra /
-// gacha source until Native pushes their missing fields) until PK-N5 2, plus W-S-01's fingerprint (D1); any other FROM/JOIN of a
+// the snapshot Native pushes when a service window opens (kafra and gacha too since PK-N5 1c). These readers remain only as that
+// snapshot's fallback (an old Native, lost, stale) until PK-N5 2, plus W-S-01's fingerprint (D1); any other FROM/JOIN of a
 // live table in these files is red.
 export const LIVE_EXPORT_READ = /\b(?:FROM|JOIN)\s+`?persistent_agent_live_/; // SQL keywords are upper case here; prose "from" is not a read
-export const LIVE_EXPORT_SCAN_FILES = Object.freeze(['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/social-chat.mjs']);
+// PK-N5 1c #11: the admin unload / reload and quarantine-recovery transports take resident / revision from the push (adminLive).
+export const LIVE_EXPORT_SCAN_FILES = Object.freeze(['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/social-chat.mjs',
+  'ops/ro-stack/dashboard/admin-character-lifecycle.mjs', 'ops/ro-stack/dashboard/admin-quarantine-recovery.mjs']);
 export const LIVE_EXPORT_READERS = Object.freeze(['readPersistentAgentLiveStatusRow', 'readServerAgentReadModel',
   'readMerchantSnapshot', 'readKafraSnapshot', 'readStateSseFingerprints']);
 // Drops each named top-level function (from "function <name>(" to the first line that is exactly "}").

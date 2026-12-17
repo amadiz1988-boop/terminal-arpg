@@ -52,10 +52,16 @@ function fixture(state = quarantined, commandResult = 'CONFIRMED\t\t7\t10', inse
   const order = [];
   const events = [];
   const grants = [];
+  // PK-N5 #11: a row below names the whole world (state columns, then resident at 14, live revision / age at 16 / 17);
+  // the transport reads the state half by SQL and the live half from the push (readLiveRow).
+  const cols = state.split('	');
+  const stateRow = [...cols.slice(0, 14), cols[15]].join('	');
+  const liveRow = { resident: cols[14] === '1', revision: cols[16] ? Number(cols[16]) : null, ageMs: cols[17] ? Number(cols[17]) : null };
   const sql = async (query) => {
     statements.push(query);
+    assert.doesNotMatch(query, /persistent_agent_live_/, 'no live export read (#11)');
     if (query.includes('SELECT char_id,action')) return options.prior ?? '';
-    if (query.includes('SELECT s.account_id,s.revision')) return state;
+    if (query.includes('SELECT s.account_id,s.revision')) return stateRow;
     if (query.includes('INSERT IGNORE INTO persistent_agent_command')) {
       if (options.failInsert) throw new Error('INSERT_FAILED');
       order.push('insert');
@@ -69,6 +75,7 @@ function fixture(state = quarantined, commandResult = 'CONFIRMED\t\t7\t10', inse
     backup: async () => 'fixture-backup',
     audit: async (event) => { events.push(event); order.push(event.result); },
     issueGrant: async (grant) => grants.push(grant),
+    readLiveRow: options.readLiveRow ?? (async () => liveRow),
     ...(options.omitWake ? {} : { wake: () => order.push('wake') }),
   };
   const transport = createAdminQuarantineRecoveryTransport(deps);

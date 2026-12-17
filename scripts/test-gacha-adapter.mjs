@@ -100,7 +100,7 @@ test('actual GET route uses injected Native adapter, shares no-store and require
     assert.equal(output.value.available,true);assert.equal(reads,1);assert.equal(output.headers['cache-control'],'private, no-store');
     await assert.rejects(handleGachaRequest({method:'GET'},null,null,url,deps));assert.equal(reads,1);
     const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
-    assert.equal(source.match(/readNative: a => readGachaNativeModel\(a, jobChangeReaders\)/g).length,2);
+    assert.equal(source.match(/readNative: a => readGachaNativeModel\(a, gachaNativeReaders\(a\)\)/g).length,2); // PK-N5 1c: the snapshot or, else, jobChangeReaders
   } finally {if(prev===undefined)delete process.env.GACHA_TRANSACTIONS_ENABLED;else process.env.GACHA_TRANSACTIONS_ENABLED=prev;}
 });
 test('actual Dashboard live reader preserves Native row identity for GET and queue admission', async () => {

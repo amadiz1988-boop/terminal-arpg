@@ -18,8 +18,8 @@ function parseState(output) {
   if (!output) return null;
   const row = output.split('\t');
   return { accountId: Number(row[0]), revision: Number(row[1]), controlOwner: row[2], ownershipState: row[3],
-    runtimeState: row[4], agentEnabled: row[5] === '1', online: row[6] === '1', resident: row[7] === '1',
-    pendingCommands: Number(row[8]), agentMode: row[9], targetMap: row[10] };
+    runtimeState: row[4], agentEnabled: row[5] === '1', online: row[6] === '1',
+    pendingCommands: Number(row[7]), agentMode: row[8], targetMap: row[9] };
 }
 
 export function authorizeAdminCharacterLifecycle(input) {
@@ -37,13 +37,19 @@ export function parseAdminCharacterBody(body) {
   return { accountId: body.accountId, requestId: parseRecoveryRequestId(body.requestId) };
 }
 
-export function createAdminCharacterLifecycleTransport({ sql, audit, issueGrant, backup, viewerDemand, wake = () => {} }) {
-  const readState = async charId => parseState(await sql(`SELECT s.account_id,s.revision,s.control_owner,s.ownership_state,
-    s.runtime_state,s.agent_enabled,c.online,COALESCE(l.resident,0),
+// readLiveRow: the pushed live row (PK-N5 #11, dashboard adminLive.row: a viewer's mirror or one bounded tool subscription;
+// null = not resident; no relay / no answer = an explicit error, which refuses both operations).
+export function createAdminCharacterLifecycleTransport({ sql, audit, issueGrant, backup, viewerDemand, readLiveRow, wake = () => {} }) {
+  const readState = async charId => {
+    const state = parseState(await sql(`SELECT s.account_id,s.revision,s.control_owner,s.ownership_state,
+    s.runtime_state,s.agent_enabled,c.online,
     (SELECT COUNT(*) FROM persistent_agent_command p WHERE p.char_id=s.char_id AND p.command_status IN ('QUEUED','ACCEPTED')),
     COALESCE(s.agent_mode,''),COALESCE(s.target_map,'')
-    FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id
-    LEFT JOIN persistent_agent_live_status l ON l.char_id=s.char_id WHERE s.char_id=${charId} LIMIT 1;`));
+    FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id WHERE s.char_id=${charId} LIMIT 1;`));
+    if (!state) return null;
+    if (typeof readLiveRow !== 'function') throw new AdminRecoveryError(503, 'live_status_unavailable');
+    return { ...state, resident: (await readLiveRow(charId))?.resident === true };
+  };
 
   function assertUnloadable(state) {
     if (state.controlOwner !== SERVER_OWNED || state.ownershipState !== SERVER_OWNED || state.runtimeState !== 'ACTIVE' ||

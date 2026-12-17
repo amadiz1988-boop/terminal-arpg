@@ -48,10 +48,10 @@ function recoveryPath(notify, { affected = '1', failInsert = false } = {}) {
     if (statement.includes('SELECT char_id,action,expected_revision,command_status')) return '';
     if (statement.includes('SELECT s.account_id,s.revision'))
       return [1, 7, 'SERVER_AGENT', 'QUARANTINED', 'QUARANTINED', 1, 0, 0, 'prontera', 100,
-        'PERSISTENT_IDLE', '', '', '', 0, 0, 7, 0].join('\t');
+        'PERSISTENT_IDLE', '', '', '', 0].join('\t'); // PK-N5 #11: the live half (not resident) comes from the push
     assert.fail('unexpected SQL: ' + statement);
   };
-  const transport = createAdminQuarantineRecoveryTransport({ sql, audit: async () => {}, backup: async () => 'backup', wake: notify });
+  const transport = createAdminQuarantineRecoveryTransport({ sql, audit: async () => {}, backup: async () => 'backup', readLiveRow: async () => null, wake: notify });
   return { cid: 150119, submit: () => transport.submit({ charId: 150119, requestId, adminContext: admin, originAllowed: true }) };
 }
 
