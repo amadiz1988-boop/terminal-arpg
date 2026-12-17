@@ -419,6 +419,17 @@ function existingRouteCall(bindings, sourceTransform = text => text) {
     filename: fileURLToPath(new URL(path, ROOT)), lineOffset: location.line - 1,
   }).bind(null, ...Object.values(bindings));
 }
+// No stored command yet and the character is farming: queueCharacterReset reaches its safe-stop wait.
+function stopPath() {
+  class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
+  let reads = 0;
+  return { HttpError, SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    readOwnershipCommand: async () => { if (reads++ === 0) throw new HttpError(404, 'command_not_found'); return terminal; },
+    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
+    readCharacterResetCooldowns: async () => ({ stat: { available: true }, skill: { available: true } }),
+    readAgentStateRow: async () => ({ agentMode: 'AUTO_FARM', revision: 8 }),
+    queueOwnershipCommand: async () => ({ commandId: terminal.commandId, status: 'QUEUED' }) };
+}
 function resetChain(sourceTransform = text => text, wrapperTransform = text => text, extra = {}) {
   const receipt = { ...terminal, action: 'reset_character_stat' };
   const bindings = dashboardBindings({
@@ -454,12 +465,14 @@ test('one legacy ticket cannot authorize two same-kind waits inside its callback
     assert.ok(reset?.body, 'the real queueCharacterReset body exists');
     const start = reset.body.getStart(ast), end = reset.body.end;
     const body = text.slice(start, end);
-    const original = '() => waitForResetCommand(account, charId, commandId)';
-    assert.equal(body.split(original).length - 1, 1, 'one original reset replay wait within queueCharacterReset');
+    // G8L-211 PK-W4: the replay and result waits are gone (202 + push); the safe-stop wait is the one permit left.
+    const original = '() => waitForResetCommand(account, charId, stop.commandId)';
+    assert.equal(body.split(original).length - 1, 1, 'one original safe-stop wait within queueCharacterReset');
     // Change only the callback, on its existing line: the permit issuer keeps its real source coordinates.
-    const changed = body.replace(original, 'async () => { await waitForResetCommand(account, charId, commandId); recordFirst(); return waitForResetCommand(account, charId, commandId); }');
+    const changed = body.replace(original, 'async () => { await waitForResetCommand(account, charId, stop.commandId); recordFirst(); return waitForResetCommand(account, charId, stop.commandId); }');
     return text.slice(0, start) + changed + text.slice(end);
   }, {
+    ...stopPath(),
     recordFirst: () => completed.push('first completed'),
     waitForCommandResult: async (dependencies, ...args) => {
       const result = await waitForCommandResult({

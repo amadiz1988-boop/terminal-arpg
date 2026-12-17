@@ -3,11 +3,11 @@
   "name": "斐揚森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 222,
-  "normalMonsterCount": 222,
+  "totalMonsters": 422,
+  "normalMonsterCount": 422,
   "levelRange": {
     "min": 17,
-    "max": 18
+    "max": 17
   },
   "fullLevelRange": {
     "min": 17,
@@ -22,16 +22,10 @@
       "count": 140
     },
     {
-      "id": 1014,
-      "name": "魔菇",
-      "level": 18,
-      "count": 30
-    },
-    {
-      "id": 1025,
-      "name": "青蛇",
-      "level": 18,
-      "count": 30
+      "id": 20751,
+      "name": "毒果凍雞",
+      "level": 17,
+      "count": 140
     }
   ],
   "resourceMonsters": [
@@ -672,6 +666,32 @@
       ]
     },
     {
+      "id": 20751,
+      "aegisName": "TW_POISON_JELLY_20751",
+      "name": "毒果凍雞",
+      "count": 140,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 17,
+      "hp": 186,
+      "baseExp": 180,
+      "jobExp": 120,
+      "attackMin": 8,
+      "attackMax": 5,
+      "defense": 16,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1014,
       "aegisName": "SPORE",
       "name": "魔菇",
@@ -916,6 +936,58 @@
           "description": "攻擊敵人時,有5%的機率使敵人中毒。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20752,
+      "aegisName": "TW_LITTLE_FLOWER_20752",
+      "name": "小花貓",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 18,
+      "hp": 203,
+      "baseExp": 183,
+      "jobExp": 125,
+      "attackMin": 9,
+      "attackMax": 5,
+      "defense": 9,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20754,
+      "aegisName": "TW_LEAF_POISON_JE_20754",
+      "name": "綠葉毒果凍雞",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 18,
+      "hp": 223,
+      "baseExp": 175,
+      "jobExp": 125,
+      "attackMin": 8,
+      "attackMax": 8,
+      "defense": 12,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     }
   ]
 }

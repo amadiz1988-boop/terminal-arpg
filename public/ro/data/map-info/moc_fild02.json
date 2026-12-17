@@ -3,8 +3,8 @@
   "name": "蘇克拉特沙漠",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 238,
-  "normalMonsterCount": 238,
+  "totalMonsters": 460,
+  "normalMonsterCount": 460,
   "levelRange": {
     "min": 23,
     "max": 25
@@ -20,6 +20,18 @@
       "name": "大嘴鳥",
       "level": 25,
       "count": 153
+    },
+    {
+      "id": 20759,
+      "name": "蛇妖引導者",
+      "level": 25,
+      "count": 153
+    },
+    {
+      "id": 20758,
+      "name": "嘉莉娃",
+      "level": 23,
+      "count": 69
     },
     {
       "id": 1055,
@@ -525,6 +537,32 @@
       ]
     },
     {
+      "id": 20758,
+      "aegisName": "TW_GALIVA_20758",
+      "name": "嘉莉娃",
+      "count": 69,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 23,
+      "hp": 337,
+      "baseExp": 205,
+      "jobExp": 148,
+      "attackMin": 19,
+      "attackMax": 9,
+      "defense": 28,
+      "magicDefense": 0,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1019,
       "aegisName": "PECOPECO",
       "name": "大嘴鳥",
@@ -745,6 +783,32 @@
           "description": "MHP+10%。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20759,
+      "aegisName": "TW_NAGA_GUIDE_20759",
+      "name": "蛇妖引導者",
+      "count": 153,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 25,
+      "hp": 354,
+      "baseExp": 204,
+      "jobExp": 156,
+      "attackMin": 23,
+      "attackMax": 7,
+      "defense": 48,
+      "magicDefense": 0,
+      "size": "大型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": []
     }
   ]
 }

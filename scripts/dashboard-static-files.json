@@ -850,6 +850,7 @@
     "odin-rbl-textures.mjs",
     "odin-tw-chatter.mjs",
     "odin-tw-damage.mjs",
+    "odin-tw-mob-sound.mjs",
     "vendor/rbl/Engine/MapEngine/Item.js",
     "vendor/rbl/Engine/MapEngine/Pet.js",
     "vendor/rbl/Renderer/ItemObject.js",

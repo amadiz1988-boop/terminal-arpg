@@ -26,12 +26,15 @@ export function readTwNpcs(repo) {
 }
 
 // G8L-211 TW monsters (12/16): mob id -> data/sprite/몬스터/<name>.spr/.act, the same MonsterTable merge as the npc rows (Native
-// tools/tw-monsters/tw_monsters.json, db/import/mob_db_tw.yml). Legacy DB.isMonster takes 1001-3999 (DBManager.js:1180), so no head layer.
-export const TW_MOB_MIN = 1001, TW_MOB_MAX = 3999;
+// tools/tw-monsters/tw_monsters.json, db/import/mob_db_tw.yml). The ids sit where Legacy DB.isMonster (DBManager.js:1180) and Native
+// mob.cpp:5126 (MIN/MAX_MOB_DB, MIN/MAX_MOB_DB2) both take a monster, so no head layer: batches 0-1 in 1001-3999, from batch 2 on (R5, 12/17)
+// in 20021-20833 / 20852-22300 (Legacy's 20834-20851 is not a monster).
+export const TW_MOB_RANGES = Object.freeze([[1001, 3999], [20021, 20833], [20852, 22300]]);
+export const isTwMobId = (id) => TW_MOB_RANGES.some(([lo, hi]) => Number(id) >= lo && Number(id) <= hi);
 export function readTwMobs(repo) {
   const { mob = {} } = JSON.parse(readFileSync(join(repo, TW_NPC_PATH), 'utf8'));
   for (const [id, name] of Object.entries(mob)) {
-    if (!(Number(id) >= TW_MOB_MIN && Number(id) <= TW_MOB_MAX) || !/^tw_[0-9a-z_]+$/.test(name)) throw new Error(`bad TW mob row ${id}: ${name}`);
+    if (!isTwMobId(id) || !/^tw_[0-9a-z_]+$/.test(name)) throw new Error(`bad TW mob row ${id}: ${name}`);
   }
   return mob;
 }
