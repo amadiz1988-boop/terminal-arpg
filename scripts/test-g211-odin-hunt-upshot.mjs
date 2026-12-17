@@ -50,6 +50,7 @@ const MUTANTS = [
   ['不進候選', 'const low = n8(h, f); if (low) list.push(low);', 'const low = null;'],
 ];
 void test('仰角環繞的變異全被規則表殺掉', { timeout: 1800000 }, async () => {
+  assert.equal(verdict(await load(DIRECTOR)), null, '前提：未變異的導演通過整張規則表（含 golden；golden 過期時每個變異都會被「殺」，殺了也沒有意義）');
   const alive = [];
   for (const [name, from, to] of MUTANTS) {
     assert.equal(DIRECTOR.split(from).length, 2, `錨點不是恰一次：${name}`);

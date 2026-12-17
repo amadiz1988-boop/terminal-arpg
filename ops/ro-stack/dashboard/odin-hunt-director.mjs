@@ -250,8 +250,9 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       const t = mk('N8', 'A', 'B8', UPSHOT.fov, { len: UPSHOT.ms, min: UPSHOT.ms, pitch, view, needs: () => [pos('hero'), pos(id)] });
       miss = [0, 0.25, 0.5, 0.75, 1].map(s => { const v = view(born + s * UPSHOT.ms); return why(t, born + s * UPSHOT.ms, false, true) || ([h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : ''); }).find(Boolean) ?? '';
       if (!miss) return t;
+      if (miss !== 'frame') break; // 只有出框跟仰角有關，其他原因降仰角也沒用
     }
-    return no(miss); // 最低的 25° 也排不進：記那一角的原因（why() 的 stand 眼睛處不可站、frame 出安全框、sight 視線被擋；dug 視線鑽地或穿過地物）
+    return no(miss); // 最低的 25° 也排不進（或遇到跟仰角無關的原因）：記那一次的原因（why() 的 stand 眼睛處不可站、frame 出安全框、sight 視線被擋；dug 視線鑽地或穿過地物）
   }
   let heading = [0, 1];
   const facing = h => { const f = pos(foe); return f && flat(h, f) > 0.3 ? axis(h, f) : heading; };
