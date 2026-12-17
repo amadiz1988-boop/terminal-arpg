@@ -89,26 +89,32 @@ export const COMP_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
   'uniform sampler2D uScene, uBlur, uDrops, uDirt, uWipe; uniform vec2 uDropStep, uHero, uSun; uniform vec3 uFogCol, uSunCol;',
-  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uPane, uBokeh, uWipeOn, uDropBack, uSand, uMist;',
+  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uPane, uBokeh, uWipeOn, uDropBack, uSand, uMist, uRidge;',
   'float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
   'void main() {',
-  '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
-  '  if (uWipeOn > 0.5) { wv = texture(uWipe, vUv).r; vec2 ws = vec2(textureSize(uWipe, 0));', // 指痕邊：擦痕圖一格內變化很陡的地方
-  '    rim = smoothstep(0.08, 0.3, length(vec2(texture(uWipe, vUv + vec2(1.0 / ws.x, 0.0)).r, texture(uWipe, vUv + vec2(0.0, 1.0 / ws.y)).r) - wv)); }',
+  '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0, ws4 = 0.0; vec2 asp = vec2(uAspect, 1.0), q = vUv * asp, wg = vec2(0.0);',
+  '  if (uWipeOn > 0.5) { wv = texture(uWipe, vUv).r; vec2 ws = 1.0 / vec2(textureSize(uWipe, 0));', // 指痕邊：擦痕圖一格內變化很陡的地方（wg＝往擦痕裡的方向）
+  '    wg = vec2(texture(uWipe, vUv + vec2(ws.x, 0.0)).r, texture(uWipe, vUv + vec2(0.0, ws.y)).r) - wv; rim = smoothstep(0.08, 0.3, length(wg));',
+  '    ws4 = 0.25 * (texture(uWipe, vUv + 1.5 * ws).r + texture(uWipe, vUv - 1.5 * ws).r + texture(uWipe, vUv + vec2(1.5, -1.5) * ws).r + texture(uWipe, vUv + vec2(-1.5, 1.5) * ws).r); }',
   '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g), dropGone = smoothstep(uDropBack, uDropBack + 0.12, wv - 0.25 * dirt.g);',
+  // R4：濕玻璃微霧／薄水痕跟柔化過的擦痕值走、門檻寬（水滴補回點起 0.45）：邊緣柔和、約 2～6 秒慢慢長回（原本和水滴共用窄門檻＝暗底上一塊硬邊深色長條）
+  '  float hazeGone = smoothstep(uDropBack, uDropBack + 0.45, ws4);',
   '  vec2 bp = mat2(0.8, -0.6, 0.6, 0.8) * q * 150.0, bi = floor(bp); float bs = h21(bi);', // 指痕邊的小水珠：斜的格子、位置與大小隨機（不排成一列）
   '  float bead = rim * step(0.45, bs) * smoothstep(0.12 + 0.22 * h21(bi + 3.1), 0.04, length(fract(bp) - 0.5 - 0.3 * (vec2(h21(bi + 7.7), h21(bi + 1.3)) - 0.5)));',
   '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));', // 0＝主角那一圈、1＝外面
-  '  float k = uK * mix(uCenterRefract, 1.0, edge), d = 0.0, trail = 0.0; vec2 n = vec2(0.0);',
+  '  float k = uK * mix(uCenterRefract, 1.0, edge), d = 0.0, dd = 0.0, ridge = 0.0, trail = 0.0; vec2 n = vec2(0.0);',
   '  if (uDropsOn > 0.5) { vec4 c0 = texture(uDrops, vUv), xa = texture(uDrops, vUv + vec2(uDropStep.x, 0.0)), xb = texture(uDrops, vUv - vec2(uDropStep.x, 0.0)),',
   '    ya = texture(uDrops, vUv + vec2(0.0, uDropStep.y)), yb = texture(uDrops, vUv - vec2(0.0, uDropStep.y)); float keep = 1.0 - dropGone;',
-  '    d = max(c0.r * keep, c0.b); trail = c0.g * keep; n = vec2(xa.r - xb.r, ya.r - yb.r) * keep + vec2(xa.b - xb.b, ya.b - yb.b); }',
+  '    d = max(c0.r * keep, c0.b); trail = c0.g * keep; n = vec2(xa.r - xb.r, ya.r - yb.r) * keep + vec2(xa.b - xb.b, ya.b - yb.b);',
+  // R4：被推到擦痕兩側的積水（擦痕外圈＝柔化擦痕值剛開始升起的地方）：有厚度、往外折射、亮的反光（不加暗邊，免得像描邊）；uRidge＝最後一筆後 1～5 秒淡掉
+  '    dd = d; ridge = smoothstep(0.04, 0.3, ws4) * (1.0 - smoothstep(0.45, 0.85, wv)) * uRidge * max(uRain, uWet);',
+  '    d = max(d, ridge * 0.75); n -= normalize(wg + 1e-5) * ridge * 0.35; }',
   '  vec3 col = texture(uScene, vUv + n * uRefract * k).rgb;',
   '  if (wv > 0.01) { vec2 px = 1.0 / vec2(textureSize(uScene, 0)), a = vUv - 1.5 * px, b = vUv + 0.5 * px;', // 擦過的地方直接看到場景：4 個雙線性取樣＝4×4 平均，去掉原廠遮擋物網點（OccluderFade.glsl 4×4 Bayer）的格紋
   '    col = mix(col, 0.25 * (texture(uScene, a).rgb + texture(uScene, b).rgb + texture(uScene, vec2(a.x, b.y)).rgb + texture(uScene, vec2(b.x, a.y)).rgb), smoothstep(0.01, 0.2, wv)); }',
-  '  float film = uDropsOn * dropGone * max(uRain, uWet) * uK;', // 擦過的濕玻璃：一層薄水痕
-  '  col += vec3(0.85, 0.92, 1.0) * (0.01 + 0.03 * dirt.g) * film;',
-  '  float haze = uDropsOn * max(uRain, uWet) * uK * (1.0 - dropGone) * mix(0.5, 1.0, edge) * 0.6;', // 濕玻璃微霧：沒擦過的地方微糊，擦過的路徑比周圍清楚
+  '  float film = uDropsOn * hazeGone * max(uRain, uWet) * uK;', // 擦過的濕玻璃：一層很淡的薄水痕
+  '  col += vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * film;',
+  '  float haze = uDropsOn * max(uRain, uWet) * uK * (1.0 - hazeGone) * mix(0.5, 1.0, edge) * 0.7;', // 濕玻璃微霧：沒擦過的地方微糊，擦過的路徑比周圍清楚
   '  if (haze > 0.001) col = mix(col, texture(uBlur, vUv).rgb * 1.05 + 0.06, haze);',
   // 起霧：邊緣厚、中間沒有；不規則的邊（貼圖 G）；水痕經過的地方擦開（Heartfelt）
   '  if (uFog + uSand + uMist > 0.001) { vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);',
@@ -126,9 +132,9 @@ export const COMP_FS = [
   '    vec3 lens = texture(uBlur, vUv - n * uRefract * 2.5 * k).rgb;',
   '    float hl = max(max(lens.r, max(lens.g, lens.b)) - 0.45, 0.0); lens += lens * hl * uBokeh * 5.0 * mix(0.5, 1.0, edge);',
   '    col = mix(col, lens * 1.04, inDrop * 0.6);',
-  '    float rim = smoothstep(0.05, 0.3, d) - smoothstep(0.3, 0.75, d); col *= 1.0 - (0.18 + 0.32 * still) * rim * uK;', // RainEffect 的暗邊（雨後靜止水點加深：想改點 2；使用者 12/10 從 0.68 收回到 0.5）
+  '    float rim = smoothstep(0.05, 0.3, dd) - smoothstep(0.3, 0.75, dd); col *= 1.0 - (0.18 + 0.32 * still) * rim * uK;', // RainEffect 的暗邊（雨後靜止水點加深：想改點 2；使用者 12/10 從 0.68 收回到 0.5）
   '    vec3 nn = normalize(vec3(-n * 6.0, 1.0)); float spec = pow(max(dot(nn, normalize(vec3(normalize(uSun - vUv), 1.2))), 0.0), 24.0);',
-  '    col += mix(vec3(1.0), uSunCol, 0.6) * spec * inDrop * (0.35 + 0.25 * uFlare); }', // 亮點
+  '    col += mix(vec3(1.0), uSunCol, 0.6) * spec * inDrop * (0.35 + 0.25 * uFlare) + vec3(0.9, 0.95, 1.0) * ridge * (0.05 + 0.1 * dirt.g) * uK; }', // 亮點
   // 光暈：太陽那側的亮霧（隨距離衰減）＋髒污只在被照到時看得見（Chapman）＋鬼影圓（中央 0%）＋斜向反光（正午也有）
   '  vec3 add = vec3(0.0); vec2 sq = uSun * asp; float sd = length(q - sq);',
   '  if (uFlare > 0.001) { add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55;',

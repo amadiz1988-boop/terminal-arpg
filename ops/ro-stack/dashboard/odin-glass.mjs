@@ -132,28 +132,32 @@ export function wipeMask(w, h) {
 }
 
 // R2 ③ 雨天被手指推開的水（Heartfelt／RainEffect 的「大水滴往下流、沿路吃掉小水滴」）：像推雪，擦痕兩側各有一顆「正在聚的」水珠跟著手指走，
-// 每走 0.5R 收進一份水（R＝指痕半徑；面積相加，位置往手指這邊挪）；長到 0.75R 就留在原地、0.3 秒後往下流（越流越快、最多拖 0.3 長的水痕），
+// 每走 0.5R 收進一份水（R＝指痕半徑；面積相加，位置往手指這邊挪）；長到 0.9R 就留在原地、0.3 秒後往下流（越流越快、最多拖 0.3 長的水痕），
 // 順路把下面停著的吃進來；兩側再從小水珠重新聚。放開時沒聚滿的留在原地，4 秒後被新雨蓋掉（1 秒淡出）；流出畫面就拿掉。最多 cap 顆，滿了丟最舊。
 // 單位：uv（v 向上），半徑與距離以畫布高為 1（x 乘 asp）。
 export function pushedDrops(cap = GLASS.rub.push) {
-  const list = []; let carry = 0, cur = [null, null];
+  const list = []; let carry = 0, cur = [null, null], last = null; // last：這一筆最後一段（放開時末端堆一顆）
   const touch = (a, b, asp) => Math.hypot((a.x - b.x) * asp, a.y - b.y) < (a.r + b.r) * 0.9;
   const join = (a, b) => { const A = a.r * a.r, B = b.r * b.r; a.x = (a.x * A + b.x * B) / (A + B); a.y = (a.y * A + b.y * B) / (A + B); a.r = Math.sqrt(A + B); };
   return { list,
     push(ax, ay, bx, by, R, asp) { // 手指這一段 (ax, ay)→(bx, by)
       const dx = (bx - ax) * asp, dy = by - ay, L = Math.hypot(dx, dy), gap = 0.5 * R;
       if (!(L > 0)) return;
+      last = { x: bx, y: by, ux: dx / L, uy: dy / L, R, asp };
       let d = gap - carry;
       for (; d <= L; d += gap) for (const k of [0, 1]) {
         const side = k ? 1 : -1, f = d / L, x = ax + (bx - ax) * f - side * dy / L * 1.7 * R / asp, y = ay + (by - ay) * f + side * dx / L * 1.7 * R;
         let b = cur[k];
         if (!b || !list.includes(b)) { b = cur[k] = { x, y, r: 0.3 * R, a: 1, age: 0, v: 0, top: null, go: false }; list.push(b); if (list.length > cap) list.shift(); continue; }
         join(b, { x, y, r: 0.28 * R }); b.x = mix(b.x, x, 0.35); b.y = mix(b.y, y, 0.35); b.age = 0; // 推著走：水珠跟著手指挪
-        if (b.r >= 0.75 * R) { b.go = true; cur[k] = null; }
+        if (b.r >= 0.9 * R) { b.go = true; cur[k] = null; }
       }
       carry = L - (d - gap);
     },
-    end() { cur = [null, null]; carry = 0; }, // 手指放開
+    end() { // 手指放開：推在指尖前面的水堆在末端，聚成一大顆往下流（R4）
+      if (last) { const { x, y, ux, uy, R, asp } = last; list.push({ x: x + ux * 1.2 * R / asp, y: y + uy * 1.2 * R, r: 0.85 * R, a: 1, age: 0, v: 0, top: null, go: true }); if (list.length > cap) list.shift(); }
+      cur = [null, null]; carry = 0; last = null;
+    },
     step(dt, asp) {
       for (const b of list) {
         b.age += dt;
@@ -184,7 +188,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   let T = null; // { a, b 模糊兩張, d 水滴場, div }
   // 擦痕：mask 擦痕圖、wipeTex 它的貼圖（第一次擦時才建，淡完、玻璃停、換圖就刪）；rubs 擦著的手指 id → { x, y 上次蓋到的點, to 這一幀收到的點（最多 32 個，滿了隔一點丟一點）, done 放開了（畫完這一幀才刪） }
   // beads：雨天被推開的水珠（pushedDrops，有水才建）；lastRub：最後一筆放開的時刻（寫字的連筆）
-  let mask = null, wipeTex = null, fadeAt = 0, beads = null, beadAt = 0, lastRub = -Infinity; const rubs = new Map();
+  let mask = null, wipeTex = null, fadeAt = 0, beads = null, beadAt = 0, lastRub = -Infinity, inkAt = -Infinity; const rubs = new Map(); // inkAt：最後一次蓋擦痕（推開的積水跟著淡）
   const P4 = new Float32Array(GLASS.rub.push * 4), PT = new Float32Array(GLASS.rub.push);
   const dropWipe = () => { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = beads = null; rubs.clear(); };
   const freeT = () => { if (T) for (const t of [T.a, T.b, T.d]) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } T = null; };
@@ -202,7 +206,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
       const uv = (x, y) => [(x - b.left) / b.width, 1 - (y - b.top) / b.height];
       for (const r of rubs.values()) for (const to of r.to.splice(0)) { // 這一幀收到的每個點都連起來（手機掉幀時寫字不會變折線）
         const seg = [...uv(r.x, r.y), ...uv(...to)], R = GLASS.rub.r / b.height;
-        mask.stroke(...seg, R, asp); if (water) (beads ??= pushedDrops()).push(...seg, R, asp);
+        mask.stroke(...seg, R, asp); inkAt = t; if (water) (beads ??= pushedDrops()).push(...seg, R, asp);
         [r.x, r.y] = to;
       }
     }
@@ -278,7 +282,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, X.d.tex); g.uniform1i(c.uDrops, 2);
     g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, dirt.tex); g.uniform1i(c.uDirt, 3);
     const wt = wipeTexture(g); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, wt); g.uniform1i(c.uWipe, 4); g.uniform1f(c.uWipeOn, wt ? 1 : 0);
-    g.uniform1f(c.uDropBack, 0.775 - mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain)) / GLASS.rub.fogS); g.uniform1f(c.uSand, p.sand); g.uniform1f(c.uMist, p.mist); // 擦痕裡的水滴：膠囊邊（0.9）減錯開量平均（0.125）起算，雨越大越快補回
+    g.uniform1f(c.uDropBack, 0.775 - mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain)) / GLASS.rub.fogS); g.uniform1f(c.uSand, p.sand); g.uniform1f(c.uMist, p.mist); g.uniform1f(c.uRidge, 1 - smooth(1000, 5000, t - inkAt)); // 擦痕裡的水滴：膠囊邊（0.9）減錯開量平均（0.125）起算，雨越大越快補回
     g.uniform2f(c.uDropStep, 1 / X.d.w, 1 / X.d.h); g.uniform2f(c.uHero, h[0], h[1]); g.uniform1f(c.uDropsOn, water ? 1 : 0); g.uniform1f(c.uRain, p.rain); g.uniform1f(c.uWet, p.wet);
     g.uniform1f(c.uRefract, GLASS.refract); g.uniform1f(c.uAspect, W / Math.max(1, H)); g.uniform1f(c.uCenterRefract, GLASS.centreRefract); g.uniform1f(c.uK, p.k);
     for (const [n, v] of [['uFog', p.fog], ['uFlare', p.flare], ['uGhost', p.ghost], ['uDirtK', p.dirt], ['uSheen', p.sheen], ['uPane', p.pane], ['uBokeh', lv === LEVEL.FULL ? p.bokeh : 0]]) g.uniform1f(c[n], v);

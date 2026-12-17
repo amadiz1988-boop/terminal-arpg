@@ -129,14 +129,16 @@ export async function nodeChecks(mod) {
   const nb = w.g.diagnostics().beads; ok(nb >= 4 && nb <= mod.GLASS.rub.push && w.u.uPushN?.[0] === nb, `rain push: ${nb} beads, sent ${w.u.uPushN?.[0]}`);
   const sim = mod.pushedDrops(), R = 18 / 805, asp = 393 / 805;
   for (let i = 0; i < 30; i++) sim.push(0.1 + i * 0.025, 0.7, 0.1 + (i + 1) * 0.025, 0.7, R, asp);
-  sim.end(); const big = sim.list.filter(b => b.r >= 0.75 * R).length, y0 = Math.min(...sim.list.map(b => b.y));
+  sim.end(); const big = sim.list.filter(b => b.r >= 0.85 * R).length, y0 = Math.min(...sim.list.map(b => b.y));
   for (let k = 0; k < 60; k++) sim.step(1 / 60, asp);
   ok(big >= 4 && sim.list.some(b => b.top !== null && b.y < y0), `push: ${big} big drops, none flows down`);
   for (let k = 0; k < 600; k++) sim.step(1 / 60, asp);
   ok(sim.list.length === 0, `push: ${sim.list.length} drops left after 11 s`);
   const lone = mod.pushedDrops(); lone.push(0.5, 0.7, 0.5 + R / asp, 0.7, R, asp); lone.end(); // 短短一下：沒聚滿的水珠留在原地，4 秒後淡掉（被新雨蓋掉）
-  const left = lone.list.length; for (let k = 0; k < 180; k++) lone.step(1 / 60, asp); const at3 = lone.list.length; for (let k = 0; k < 180; k++) lone.step(1 / 60, asp);
-  ok(left > 0 && at3 === left && lone.list.length === 0, `push: leftover drops ${left} → 3 s ${at3} → 6 s ${lone.list.length} (want kept, then gone after 4～5 s)`);
+  const still = () => lone.list.filter(b => !b.go).length, tip = lone.list.filter(b => b.go && b.r >= 0.8 * R).length; // R4：末端堆一顆大水珠往下流
+  const left = still(); for (let k = 0; k < 180; k++) lone.step(1 / 60, asp); const at3 = still(); for (let k = 0; k < 180; k++) lone.step(1 / 60, asp);
+  ok(tip === 1, `push: no big drop piled at the stroke end (${tip})`);
+  ok(left > 0 && at3 === left && still() === 0, `push: leftover drops ${left} → 3 s ${at3} → 6 s ${still()} (want kept, then gone after 4～5 s)`);
   const fb = rig(mod); drag(fb, 10, [[4, 300], [4, 500]]); ok(fb.g.diagnostics().beads === 0, 'fog: water pushed on a dry glass');
   w.setMap('prt_fild08'); w.frame(); ok(w.g.diagnostics().beads === 0, 'map change: pushed drops kept');
   // N11 放開的那一幀：收到的點先畫完才放掉手指（R2：原本會丟最後一段）
@@ -379,7 +381,7 @@ const NODE_MUTANTS = {
   lastPointOnly: ['odin-glass.mjs', 'for (const to of r.to.splice(0))', 'for (const to of r.to.splice(0).slice(-1))'],
   noPush: ['odin-glass.mjs', ' if (water) (beads ??= pushedDrops()).push(...seg, R, asp);', ''],
   pushNotSent: ['odin-glass.mjs', 'g.uniform1i(u.uPushN, nb);', 'g.uniform1i(u.uPushN, 0);'],
-  pushNeverFlows: ['odin-glass.mjs', 'if (b.r >= 0.75 * R) { b.go = true; cur[k] = null; }', ''],
+  pushNeverFlows: ['odin-glass.mjs', 'if (b.r >= 0.9 * R) { b.go = true; cur[k] = null; }', ''],
   pushNeverLeaves: ['odin-glass.mjs', 'if (!b.go && b.age > 4) b.a -= dt;', ''],
   pushOnDryGlass: ['odin-glass.mjs', 'water = Math.max(params.rain, params.wet) > 0.2;', 'water = true;'],
   wideFinger: ['odin-glass.mjs', 'r: 15,', 'r: 30,'],
@@ -397,6 +399,7 @@ const NODE_MUTANTS = {
   wipeNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uWipeOn, wt ? 1 : 0);', 'g.uniform1f(c.uWipeOn, 0);'],
   resizeDropsWipe: ['odin-glass.mjs', '    freeT(); T = { a: target(w, h)', '    free(); T = { a: target(w, h)'],
   releaseDropsLast: ['odin-glass.mjs', 'if (r.moved) lastRub = now(); r.done = true; }', 'if (r.moved) lastRub = now(); rubs.delete(id); }'],
+  noEndDrop: ['odin-glass.mjs', '      if (last) { const { x, y, ux, uy, R, asp } = last;', '      if (false) { const { x, y, ux, uy, R, asp } = last;'],
   capReplacesLast: ['odin-glass.mjs', 'r.to = r.to.filter((_, i) => i % 2);', 'r.to.pop();'],
   restoredKeepsWipe: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; }'],
   restoredNoUpload: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; wipeTex = null; }'],
@@ -416,7 +419,9 @@ const BROWSER_MUTANTS = {
   dropsNotWiped: ['odin-glass-glsl.mjs', 'float keep = 1.0 - dropGone;', 'float keep = 1.0;'],
   mistNotWiped: ['odin-glass-glsl.mjs', '* (0.85 + 0.3 * dirt.g) * (1.0 - fogGone);', '* (0.85 + 0.3 * dirt.g);'],
   rubberTapLost: ['odin-explore.mjs', 'if (tap && !turning) look(lookX, lookY);', 'if (tap && !turning && !rubber) look(lookX, lookY);'],
-  filmOff: ['odin-glass-glsl.mjs', "col += vec3(0.85, 0.92, 1.0) * (0.01 + 0.03 * dirt.g) * film;", ''],
+  filmOff: ['odin-glass-glsl.mjs', "col += vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * film;", ''],
+  hazeHardEdge: ['odin-glass-glsl.mjs', 'float hazeGone = smoothstep(uDropBack, uDropBack + 0.45, ws4);', 'float hazeGone = dropGone;'],
+  noRidge: ['odin-glass-glsl.mjs', "d = max(d, ridge * 0.75); n -= normalize(wg + 1e-5) * ridge * 0.35; }", "}"],
   hazeOff: ['odin-glass-glsl.mjs', 'if (haze > 0.001) col = mix(', 'if (false) col = mix('],
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
 };
