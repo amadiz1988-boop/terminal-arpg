@@ -28,7 +28,7 @@ function harness() {
     setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; }, clearTimeout: id => timers.delete(id),
     setInterval() {}, clearInterval() {}, $: node,
     statCost: value => 2 + Math.floor((value - 1) / 10),
-    cloneDashboardState: structuredClone, characterCommandMeta: () => ({ commandId: randomUUID() }),
+    characterCommandMeta: () => ({ commandId: randomUUID() }),
     beginExperienceTrace: () => null, markExperienceRequest() {}, markExperienceResponse() {}, markExperienceAuthoritative() {}, settleExperienceTrace() {},
     stopStatHold() {}, refresh: () => refreshes.push('full'),
     authoritativePositionOf: () => null, nonConsumableTravelItemIds: new Set(), inventoryMatchesIdentity: (a, b) => a.id === b.id,

@@ -157,7 +157,7 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     const damageAccumulation = new Map();
     const gameEntryBootstrap = { character: { accountId: ${SELF}, charId: ${CID} } }, lastState = { character: { charId: ${CID}, look: __look } };
     const readClassicAsset = async url => { __rows.urls.push(url); return { arrayBuffer: async () => new ArrayBuffer(4) }; };
-    const decorateOfficialDamage = () => {}, applyDamageFloatMotion = () => ({}), createOfficialHitRays = () => {};
+    const decorateOfficialDamage = () => {}, applyDamageFloatMotion = () => ({});
     ${presentation}
     ${extract('shouldRenderPlayerLog')}
     ${extract('damageEvent')}

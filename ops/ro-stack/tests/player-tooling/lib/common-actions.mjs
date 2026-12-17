@@ -51,7 +51,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
   // The real refresh/applyStateBody path is replayed; only presentation sinks (audio, DOM painting) are no-ops.
   const stateScreenBindings = ({ real = [] } = {}) => {
     const bindings = stateBindings();
-    Object.assign(bindings, { authenticated: true, taskCommandPendingUntil: 0, lastQuestFullRevision: null,
+    Object.assign(bindings, { authenticated: true, taskCommandPendingUntil: 0,
       inventoryItems: [], stateRefreshInFlight: null, stateRefreshInFlightFull: false, rankingState: { loaded: true },
       document: { visibilityState: 'visible', activeElement: null }, window: {}, loadSkillTrees: async () => {},
       statCommandQueue: [], // keep stateBindings' real Native authority client for one-shot cold reads

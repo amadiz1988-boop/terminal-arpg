@@ -30,7 +30,7 @@ function rig() {
   const nodes = new Map(), calls = [], posted = [], waiters = new Set(), t = fakeTimers();
   const node = key => { if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key); };
   const c = vm.createContext({ console, structuredClone, crypto, pushedStateWaiters: waiters, setTimeout, clearTimeout,
-    $: node, cloneDashboardState: structuredClone, characterCommandMeta: () => ({}), setCharacter() {}, refresh: async () => {},
+    $: node, characterCommandMeta: () => ({}), setCharacter() {}, refresh: async () => {},
     api: async (url, options) => {
       calls.push(url);
       assert.equal(url, '/api/skill-point');

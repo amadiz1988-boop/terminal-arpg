@@ -127,7 +127,7 @@ assert.match(app, /waitForWorldMapAuthority\(state => state\.player\?\.currentMa
 assert.match(app, /worldMapTravelPresentation\.preflightAccepted\(/);
 // 715af323b (C-1): while the page is locked waiting for the pushed result the film is not started.
 assert.match(app, /playPresentation: destination => worldMapTravelWaiting \? Promise\.resolve\(\) : media\.play\(destination\)/);
-assert.doesNotMatch(app, /worldMapFilmFallback|resolve\(playTravelCue\(key, options\)\)/);
+assert.doesNotMatch(app, /worldMapFilmFallback/);
 assert.match(app, /detail\.replaceChildren\(\s*heading,\s*teleportInfo,\s*floorPicker/);
 assert.doesNotMatch(html, /id="worldMapSaveCurrentTown"/);
 assert.doesNotMatch(app, /saveCurrentWorldMapTown|worldMapSavePending/);

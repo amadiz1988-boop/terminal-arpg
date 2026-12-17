@@ -62,7 +62,6 @@ function harness() {
     setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; }, clearTimeout: id => timers.delete(id),
     setInterval() {}, clearInterval() {}, $: node,
     statCost: value => 2 + Math.floor((value - 1) / 10),
-    cloneDashboardState: structuredClone,
     beginExperienceTrace: () => null, markExperienceRequest() {}, markExperienceResponse() {}, markExperienceAuthoritative() {}, settleExperienceTrace() {},
     stopStatHold: () => holds.push('stop'),
     setCharacter: (character, derived) => { c.project(character, derived); },

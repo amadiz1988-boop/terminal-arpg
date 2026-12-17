@@ -530,7 +530,6 @@ let authenticated = false,
   chatCapabilities = null,
   pendingChatRows = new Map(),
   taskCommandPendingUntil = 0,
-  lastQuestFullRevision = null,
   mediaRecorder = null,
   voiceStream = null,
   voiceChunks = [],
@@ -771,42 +770,6 @@ function decorateOfficialDamage(node) {
     node.prepend(background);
   }
 }
-function createOfficialHitRays(container, motion, delay = 0) {
-  if (!officialDamageAssetsReady) return;
-  const rays = document.createElement('span');
-  rays.className = 'official-hit-rays';
-  rays.style.left = `${motion.originX}px`;
-  rays.style.top = `${motion.originY}px`;
-  rays.style.setProperty('--hit-ray-delay', `${delay}ms`);
-  const angleRanges = [
-    [0, 35],
-    [50, 85],
-    [100, 135],
-    [150, 185],
-    [200, 235],
-    [255, 290],
-    [300, 335],
-    [340, 360],
-  ];
-  for (let index = 0; index < angleRanges.length; index += 1) {
-    const ray = document.createElement('img');
-    const [minimum, maximum] = angleRanges[index];
-    ray.src = officialDamageSources.rays[index % 2];
-    ray.alt = '';
-    ray.setAttribute('aria-hidden', 'true');
-    ray.style.setProperty(
-      '--hit-ray-angle',
-      `${minimum + Math.random() * (maximum - minimum)}deg`,
-    );
-    ray.style.setProperty(
-      '--hit-ray-duration',
-      `${200 + Math.round(Math.random() * 150)}ms`,
-    );
-    rays.append(ray);
-  }
-  container.append(rays);
-  setTimeout(() => rays.remove(), delay + 450);
-}
 async function loadOfficialDamageAssets() {
   const status = $('#damageAssetStatus');
   try {
@@ -1007,8 +970,6 @@ function telemetryAuthorityDuration(trace) {
 // transport. Never one HTTP request per frame; telemetry never blocks gameplay.
 const webExperienceTelemetryQueue = [];
 const WEB_EXPERIENCE_QUEUE_LIMIT = 24;
-const WEB_EXPERIENCE_BATCH_AT = 8;
-const WEB_EXPERIENCE_FLUSH_MS = 1500;
 // The telemetry endpoint enforces an 8 KiB request body cap. Batch by BYTES as
 // well as count so a realistic burst can never turn into a rejected 413 batch.
 const WEB_EXPERIENCE_BATCH_BYTES = 6000;
@@ -1723,26 +1684,6 @@ function characterCommandMeta(domain) {
       ? { expectedRevision: revision }
       : {}),
   };
-}
-function cloneDashboardState(state) {
-  return state
-    ? {
-        ...state,
-        character: state.character ? { ...state.character } : state.character,
-        derived: state.derived
-          ? {
-              ...state.derived,
-              domainRevisions: {
-                ...(state.derived.domainRevisions ?? {}),
-              },
-              skills: state.derived.skills?.map((skill) => ({ ...skill })),
-              inventory: state.derived.inventory?.map((item) => ({ ...item })),
-            }
-          : state.derived,
-        inventory: state.inventory?.map((item) => ({ ...item })),
-        equipment: state.equipment?.map((item) => ({ ...item })),
-      }
-    : state;
 }
 const bodyAsset = (c) =>
   `/ro/client/paperdoll/novice-${c.sex === 'F' ? 'female' : 'male'}.png`;
@@ -2755,26 +2696,6 @@ async function loadCharacterShowcase({ preload = true } = {}) {
   const manifest = characterShowcase.manifest ?? (await characterShowcase.loading);
   if (preload && manifest) await preloadCharacterShowcase();
   return manifest;
-}
-
-async function preloadCharacterSelectionFrame(character) {
-  if (!characterShowcase.manifest) return false;
-  const layers = rankingLayerAsset(
-    {
-      classId: character.classId,
-      appearance: character,
-      equipment: character.equipment ?? [],
-    },
-    'stand',
-  );
-  if (!layers.body?.src || !layers.hair?.src) return false;
-  const sources = new Set();
-  for (const asset of Object.values(layers)) {
-    for (const source of [asset?.src, asset?.backSrc, asset?.frontSrc])
-      if (source) sources.add(source);
-  }
-  await Promise.all([...sources].map(preloadShowcaseSource));
-  return true;
 }
 
 function setAuthLoading(visible, message = '登入中，請稍候……') {
@@ -3795,76 +3716,6 @@ for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed', 'uiO
     document.documentElement.dataset[counter] = '0';
   }
 }
-function stopTravelCue(key) {
-  travelCueSessions.get(key)?.stop();
-}
-function playTravelCue(key, { loop = false } = {}) {
-  if (!travelCueKeys.has(key)) return Promise.reject(new Error('unknown travel cue'));
-  stopTravelCue(key);
-  return new Promise((resolve, reject) => {
-    const session = { source: null, gain: null, audio: null, settled: false };
-    const volume = () => Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain()));
-    const audible = () => audioPrefs.soundEnabled && !audioPrefs.muted;
-    const settle = (result, error = null) => {
-      if (session.settled) return;
-      session.settled = true;
-      if (travelCueSessions.get(key) === session) travelCueSessions.delete(key);
-      if (session.audio) {
-        session.audio.onended = null;
-        session.audio.onerror = null;
-        session.audio.loop = false;
-      }
-      if (error) reject(error);
-      else resolve(result);
-    };
-    session.updateVolume = () => {
-      if (session.gain) session.gain.gain.value = audible() ? volume() : 0;
-      if (session.audio) {
-        session.audio.volume = volume();
-        session.audio.muted = !audible();
-      }
-    };
-    session.stop = () => {
-      if (session.source) {
-        session.source.onended = null;
-        try { session.source.stop(); } catch {}
-      }
-      if (session.audio) session.audio.pause();
-      settle('cancelled');
-    };
-    travelCueSessions.set(key, session);
-    void prepareCombatAudio(key).then((asset) => {
-      if (session.settled) return;
-      const buffer = combatAudioBuffers.get(key);
-      if (combatAudioContext?.state === 'running' && buffer) {
-        session.source = combatAudioContext.createBufferSource();
-        session.gain = combatAudioContext.createGain();
-        session.source.buffer = buffer;
-        session.source.loop = loop;
-        session.source.connect(session.gain);
-        session.gain.connect(combatAudioContext.destination);
-        session.updateVolume();
-        session.source.onended = () => settle('ended');
-        session.source.start();
-        reportCombatSound({ key, backend: 'web-audio', started: true,
-          loop, volume: audible() ? volume() : 0 });
-        return;
-      }
-      session.audio = mediaCombatAudio(key, asset, combatAudio[key]?.length - 1);
-      if (!session.audio) throw new Error(`音效不存在：${key}`);
-      session.audio.pause();
-      session.audio.currentTime = 0;
-      session.audio.loop = loop;
-      session.updateVolume();
-      session.audio.onended = () => settle('ended');
-      session.audio.onerror = () => settle(null, new Error(`音效播放失敗：${key}`));
-      void session.audio.play().then(() => {
-        reportCombatSound({ key, backend: 'html-audio', started: true,
-          loop, volume: audible() ? volume() : 0 });
-      }).catch((error) => settle(null, error));
-    }).catch((error) => settle(null, error));
-  });
-}
 function playCombatSound(
   key,
   delay = 0,
@@ -4291,22 +4142,6 @@ function damageEvent(line) {
     critical,
     miss: false,
   };
-}
-function playerCombatVoice(event) {
-  if (lastState?.character?.sex !== 'F')
-    return event === 'death' ? 'playerDieMale' : 'playerDamageMale';
-  const job =
-      {
-        0: 'Novice',
-        1: 'Swordman',
-        2: 'Magician',
-        3: 'Archer',
-        4: 'Acolyte',
-        5: 'Merchant',
-        6: 'Thief',
-      }[Number(lastState?.character?.classId)] ?? 'Novice',
-    prefix = event === 'death' ? 'playerDie' : 'playerDamage';
-  return `${prefix}${job}Female`;
 }
 function playInterfaceEventSound(line) {
   if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
@@ -7029,17 +6864,6 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
 function levelRangeText(range) {
   return range ? `Lv. ${range.min}～${range.max}` : '無一般怪物等級資料';
 }
-// Other screens retain the complete map catalog; the Player World Map receives
-// only destinations admitted by the server-side player projection.
-function isFarmableMapSummary(summary) {
-  if (!summary) return false;
-  return (
-    Number(summary.normalMonsterCount ?? 0) > 0 ||
-    Number(summary.combatMonsterCount ?? 0) > 0 ||
-    Number(summary.bossCount ?? 0) > 0 ||
-    (summary.primaryMonsters?.length ?? 0) > 0
-  );
-}
 // 目標 shows only Native's farm target (derived.grindMap, from the pushed grind.map). The Web-saved grindTarget is never shown, and
 // without a Native value the line says 尚未設定 instead of falling back to another map.
 function syncGrindTargetSummary(state = lastState) {
@@ -8260,8 +8084,6 @@ function applyStateBody(incoming) {
   lastState = state;
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
-  if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
-    lastQuestFullRevision = state.derived.domainRevisions.quest;
   if (state.needsCharacter) {
     show($('#auth'));
     show($('#loginForm'), false);

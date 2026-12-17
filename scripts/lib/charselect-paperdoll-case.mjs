@@ -46,7 +46,7 @@ export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop
     api:async path=>{calls.push(path);if(path==='/api/session?view=entry')return structuredClone(session);assert.equal(path,'/api/session?view=equipment');await equipmentGate;return {account:{characterId:7,classId:0,look:look(0,1,0)},equipment:[{itemId:999}]};},
     readLoginHealth:async()=>({ok:true}),oauthReturnNotice:()=>null,show:(node,on=true)=>{node.hidden=!on;},sessionStorage:{getItem:()=>null},
     // Old compositor can execute on the baseline, but cannot satisfy canvas assertions.
-    loadCharacterSelectionAssets:async()=>{},loadCharacterShowcase:async()=>{},preloadCharacterSelectionFrame:async()=>true,preloadShowcaseSource:async()=>{},bodyAsset:()=>'/novice.png',paintRankingCharacter(){legacyPaints++;},
+    loadCharacterSelectionAssets:async()=>{},loadCharacterShowcase:async()=>{},preloadShowcaseSource:async()=>{},bodyAsset:()=>'/novice.png',paintRankingCharacter(){legacyPaints++;},
   };
   context.globalThis=context;Object.assign(context,context.window);
   for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio','primeOdinMapEarly','primeHubLooksEarly']) context[name]=()=>{};
