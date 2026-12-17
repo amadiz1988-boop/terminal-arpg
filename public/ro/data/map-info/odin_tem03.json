@@ -92,90 +92,6 @@
       ],
       "drops": [
         {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
-          "itemId": 712,
-          "aegisName": "Flower",
-          "name": "花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "沒有名稱的花。沒有香味也沒有荊棘。\n\n重量: 1"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7932,
-          "aegisName": "Poison_Herb_Nerium",
-          "name": "毒夾竹桃",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 不要被漂亮紅花和花香所蠱惑。\n\n重量: 1"
-        },
-        {
-          "itemId": 522,
-          "aegisName": "Fruit_Of_Mastela",
-          "name": "瑪絲黛拉果實",
-          "ratePerTenThousand": 25,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "瑪絲黛拉樹上采下的紫色果實,可恢復大量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 514,
-          "aegisName": "Grape",
-          "name": "葡萄",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清新且味道酸的水果,可恢復少量SP。\n\n重量: 2"
-        },
-        {
           "itemId": 2270,
           "aegisName": "Centimental_Leaf",
           "name": "草葉",
@@ -186,6 +102,36 @@
           "defense": 0,
           "slots": 0,
           "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 30,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 4250,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -213,102 +159,39 @@
       "sourceFiles": [
         "npc/re/mobs/dungeons/odin.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 5000,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
+          "amount": 30,
+          "ratePerTenThousand": 5000
         },
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
+          "amount": 20,
+          "ratePerTenThousand": 1000
         },
         {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
+          "amount": 60,
+          "ratePerTenThousand": 1000
         },
         {
-          "itemId": 710,
-          "aegisName": "Illusion_Flower",
-          "name": "幻想花",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在深夜裏發著光芒的植物,在人跡罕見的森林裏獨自發著光芒。\n聽說雖然可以在那光芒中看見天國,但若將花摘下來看的話,它的光芒就會消失。\n\n重量: 1"
+          "amount": 500,
+          "ratePerTenThousand": 3
         },
         {
-          "itemId": 608,
-          "aegisName": "Seed_Of_Yggdrasil",
-          "name": "天地樹芽",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "形成這個世界根源的天地樹果實之芽,透露著微微香氣且甘甜美味,可恢復一半的HP 與 SP。\n\n重量: 30"
+          "amount": 2500,
+          "ratePerTenThousand": 5
         },
         {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
+          "amount": 250,
+          "ratePerTenThousand": 500
         },
         {
-          "itemId": 607,
-          "aegisName": "Yggdrasilberry",
-          "name": "天地樹果實",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "天地樹的果實, 據說食用後精神會為之一振, 感覺活力滿滿。可將使用者的HP和SP全數恢復。\n再使用等候時間:  5秒\n重量: 30"
+          "amount": 2500,
+          "ratePerTenThousand": 5
         },
         {
-          "itemId": 714,
-          "aegisName": "Emperium",
-          "name": "華麗金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有耀眼光芒的華麗金屬,據古代文獻記載,它只出現在可以改變這世界的命運的人的面前。\n\n重量: 100"
+          "amount": 1,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -338,78 +221,6 @@
       ],
       "drops": [
         {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 644,
-          "aegisName": "Gift_Box",
-          "name": "禮物箱",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡頭裝滿了禮物的箱子。在沒打開之前不會知道裡頭到底裝了什麼樣的禮物。\n重量: 20"
-        },
-        {
-          "itemId": 731,
-          "aegisName": "Crystal_Jewel_",
-          "name": "2克拉鑽石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 715,
-          "aegisName": "Yellow_Gemstone",
-          "name": "黃色魔力礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量: 0.1"
-        },
-        {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 4389,
           "aegisName": "Plasma_Card",
           "name": "黃色等離子體 卡片",
@@ -420,6 +231,32 @@
           "defense": 0,
           "slots": 0,
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 60,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 12500,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 150
         }
       ]
     },
@@ -449,78 +286,6 @@
       ],
       "drops": [
         {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 644,
-          "aegisName": "Gift_Box",
-          "name": "禮物箱",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡頭裝滿了禮物的箱子。在沒打開之前不會知道裡頭到底裝了什麼樣的禮物。\n重量: 20"
-        },
-        {
-          "itemId": 731,
-          "aegisName": "Crystal_Jewel_",
-          "name": "2克拉鑽石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 715,
-          "aegisName": "Yellow_Gemstone",
-          "name": "黃色魔力礦石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量: 0.1"
-        },
-        {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 4389,
           "aegisName": "Plasma_Card",
           "name": "黃色等離子體 卡片",
@@ -531,6 +296,32 @@
           "defense": 0,
           "slots": 0,
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 60,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 12500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 750
         }
       ]
     },
@@ -592,18 +383,6 @@
       ],
       "drops": [
         {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
-        },
-        {
           "itemId": 2884,
           "aegisName": "Peuz_Seal",
           "name": "費歐茲印鑑",
@@ -614,42 +393,6 @@
           "defense": 3,
           "slots": 1,
           "description": "提煉費歐茲之盧恩而製作的印鑑。\nATK+20, MSP+20。\n系列: 飾品 防禦: 3\n重量: 20\n要求等級: 100\n裝備: 盧恩騎士"
-        },
-        {
-          "itemId": 716,
-          "aegisName": "Red_Gemstone",
-          "name": "紅色魔力礦石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量 : 0.1"
-        },
-        {
-          "itemId": 739,
-          "aegisName": "Rouge",
-          "name": "化妝品",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "專為貴婦人裝扮時製作的物品,利用動物的油脂或植物所製成的。\n\n重量: 1"
-        },
-        {
-          "itemId": 2609,
-          "aegisName": "Skul_Ring",
-          "name": "骷髏戒指",
-          "ratePerTenThousand": 50,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "骷髏頭模樣的戒指,內部刻有 '死後也將永遠。'的字樣在上面。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
         },
         {
           "itemId": 757,
@@ -687,6 +430,24 @@
           "slots": 0,
           "description": "受到物理攻擊時,以較高的機率給敵人和自己施法出血\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1263,
+          "ratePerTenThousand": 1750
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 50
+        }
       ]
     },
     {
@@ -713,18 +474,11 @@
       "sourceFiles": [
         "npc/re/mobs/dungeons/odin.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
+          "amount": 1263,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -818,18 +572,6 @@
       ],
       "drops": [
         {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
-        },
-        {
           "itemId": 2884,
           "aegisName": "Peuz_Seal",
           "name": "費歐茲印鑑",
@@ -840,18 +582,6 @@
           "defense": 3,
           "slots": 1,
           "description": "提煉費歐茲之盧恩而製作的印鑑。\nATK+20, MSP+20。\n系列: 飾品 防禦: 3\n重量: 20\n要求等級: 100\n裝備: 盧恩騎士"
-        },
-        {
-          "itemId": 716,
-          "aegisName": "Red_Gemstone",
-          "name": "紅色魔力礦石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量 : 0.1"
         },
         {
           "itemId": 2622,
@@ -901,6 +631,16 @@
           "slots": 0,
           "description": "每個精煉數值魔法反射率增加2%,裝備魔術師系列時增加MDEF+3(但反射機率的增加精煉上限為+10)\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1263,
+          "ratePerTenThousand": 1750
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -927,18 +667,11 @@
       "sourceFiles": [
         "npc/re/mobs/dungeons/odin.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
+          "amount": 1263,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -1032,18 +765,6 @@
       ],
       "drops": [
         {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 3000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
-        },
-        {
           "itemId": 2254,
           "aegisName": "Angelic_Chain",
           "name": "天使髮圈",
@@ -1056,18 +777,6 @@
           "description": "蒐集天使的羽毛所製成的髮圈。\nAGI+1 , LUK+1。\nMDEF+3。\n受到惡魔係怪物的攻擊時, 可-3%的傷害度\n系列: 頭具  防禦: 4\n位置: 上  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7063,
-          "aegisName": "Soft_Feather",
-          "name": "柔軟的羽毛",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在凌晨不想起床的時候,類似溫暖的被窩圍繞在自己身邊, 有著誘惑魔力的羽毛\n重量: 1"
-        },
-        {
           "itemId": 2001,
           "aegisName": "Divine_Cross",
           "name": "神聖十字之杖",
@@ -1078,18 +787,6 @@
           "defense": 0,
           "slots": 0,
           "description": "是以兩個手杖分離用雙手握住型態的手杖, 交叉後做出十字型時可以感覺到充滿著神聖的力量\nMatk+210.\nDex+4、從不死型、惡魔型怪們所得到的傷害-15%。\n聖屬性\n當和神明戒指一起裝備時, Matk+10%, Dex+2,從不死型、惡魔型怪們所得到的傷害額外的-10%。\n系列: 杖  攻擊: 120\n重量: 150\n武器等級: 4\n要求等級: 70\n裝備: 祭司/武道家"
-        },
-        {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
         },
         {
           "itemId": 2322,
@@ -1126,6 +823,20 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時,對於惡魔型的敵人+2% 的魔法傷害。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1263,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 140,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1263,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -1155,18 +866,6 @@
       ],
       "drops": [
         {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 3000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
-        },
-        {
           "itemId": 2254,
           "aegisName": "Angelic_Chain",
           "name": "天使髮圈",
@@ -1179,18 +878,6 @@
           "description": "蒐集天使的羽毛所製成的髮圈。\nAGI+1 , LUK+1。\nMDEF+3。\n受到惡魔係怪物的攻擊時, 可-3%的傷害度\n系列: 頭具  防禦: 4\n位置: 上  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7063,
-          "aegisName": "Soft_Feather",
-          "name": "柔軟的羽毛",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在凌晨不想起床的時候,類似溫暖的被窩圍繞在自己身邊, 有著誘惑魔力的羽毛\n重量: 1"
-        },
-        {
           "itemId": 2001,
           "aegisName": "Divine_Cross",
           "name": "神聖十字之杖",
@@ -1201,18 +888,6 @@
           "defense": 0,
           "slots": 0,
           "description": "是以兩個手杖分離用雙手握住型態的手杖, 交叉後做出十字型時可以感覺到充滿著神聖的力量\nMatk+210.\nDex+4、從不死型、惡魔型怪們所得到的傷害-15%。\n聖屬性\n當和神明戒指一起裝備時, Matk+10%, Dex+2,從不死型、惡魔型怪們所得到的傷害額外的-10%。\n系列: 杖  攻擊: 120\n重量: 150\n武器等級: 4\n要求等級: 70\n裝備: 祭司/武道家"
-        },
-        {
-          "itemId": 7511,
-          "aegisName": "Rune_Of_Darkness",
-          "name": "黑暗的盧恩",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
         },
         {
           "itemId": 2322,
@@ -1250,6 +925,20 @@
           "slots": 0,
           "description": "魔法攻擊時,對於惡魔型的敵人+2% 的魔法傷害。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1263,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 140,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1263,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -1278,18 +967,6 @@
       ],
       "drops": [
         {
-          "itemId": 7510,
-          "aegisName": "Valhalla_Flower",
-          "name": "巴哈拉的花",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神秘的色彩花, 只有在以前諸神們戰場的聖地上生長所以被稱之為巴哈拉的花\n\n重量: 1"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -1312,6 +989,12 @@
           "defense": 80,
           "slots": 1,
           "description": "布利格的附屬神,哥納在巴基力亞時期戰鬥時所使用的盾牌,可以感覺到神的戰士巴基力亞的鬥志.\n對水、 火、暗、不死屬性攻擊的抗性+20%.\nMDEF+5。\n和奧丁的祝福、菲力卡的頭箍一起裝備時DEF+2, MDEF+5。\n另外頭具和盾牌的精煉數值不是在 DEF上增加 而是在 MDEF上增加\n系列: 盾牌 防禦: 80\n重量: 50\n要求等級: 65\n裝備: 除了初學者之外,全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 100000,
+          "ratePerTenThousand": 80
         }
       ]
     }

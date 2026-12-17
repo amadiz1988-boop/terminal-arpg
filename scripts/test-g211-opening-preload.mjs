@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 import { createFixture } from './world-tree-browser-fixture.mjs';
 import { requestPath } from './generate-odin-rbl-prefetch.mjs';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
-import { playerPageSource } from './lib/player-page-source.mjs';
+import { playerPageSource, routePlayerPage } from './lib/player-page-source.mjs';
 const DASH = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => fs.readFileSync(path.join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
 const PRELOAD = read('opening-preload.mjs'), SPLASH = read('idle-splash.js'), APP = playerPageSource().replaceAll('\r\n', '\n');
@@ -530,7 +530,7 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
       return route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(route.request().url().endsWith('.rsw') ? 3000 : 2000) });
     });
     if (press) await context.addInitScript(() => { window.requestIdleCallback = () => 0; }); // 閒置永遠輪不到：只剩按下開眼那一條路
-    if (app) await context.route('**/app.js*', route => route.fulfill({ contentType: 'text/javascript', body: app }));
+    if (app) await routePlayerPage(context, app);
     // logo 的時鐘由測試推：機器再忙，logo 也不會在登入狀態回來之前自己播完（否則預抓會改走閒置那條路，和這裡要驗的無關）。
     if (splashOn) { await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); }
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/${splashOn ? '?splash=1' : ''}`);
@@ -560,7 +560,7 @@ const wired = async app => {
   const run = await realPage({ splashOn: true, app });
   assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], 'logo 期間抓了自己角色地圖清單裡的檔；世界樹整包 NPC 不列（web-perf-cold：視野內的由舞台 prime 載）');
   assert.ok(run.requests.every(r => r.splash === true), `請求發出時 logo 還在播 ${JSON.stringify(run.requests)}`);
-  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3505178, 3505178, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3084336＋415842＋地圖兩檔 5000（G8L-211 鏡頭玻璃擦霧 R6 merge #913～#917 後重產打包檔））');
+  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3508038, 3508038, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3085342＋417696＋地圖兩檔 5000（G8L-211 鏡頭玻璃擦霧 R6 merge #917～#924 後重產打包檔））');
   assert.ok(run.pcts.length > 0 && run.pcts.at(-1) === 100 && run.pcts.every((p, i) => i === 0 || p >= run.pcts[i - 1]), `百分比單調遞增到 100：${run.pcts}`);
 };
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {
@@ -597,7 +597,7 @@ async function eyeGate(app) {
       Object.defineProperty(window, 'roOpeningPreload', { configurable: true, get: () => pre, set: value => { const map = value.map; pre = { ...value, map: (name, urgent) => { window.told.push(name); return map(name, urgent); } }; } });
     });
     const page = await context.newPage();
-    if (app) await context.route('**/app.js*', route => route.fulfill({ contentType: 'text/javascript', body: app }));
+    if (app) await routePlayerPage(context, app);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`);
     await page.locator('#selectEnter').waitFor({ state: 'visible' });
     await page.click('#selectEnter');
@@ -641,7 +641,7 @@ async function bridge(app, { eye = true, saveData = false, closed = false, playi
     let release; const held = new Promise(resolve => { release = resolve; });
     await context.route('**/ro/client/rbl/prefetch/*.json', route => { const map = path.basename(new URL(route.request().url()).pathname, '.json'); lists.push(map); return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema: 'odin-rbl-prefetch/2', files: map === 'pay_fild01' ? [['data/pay_fild01.rsw', 3000], ['data/texture/p.bmp', 2000]] : [] }) }); });
     await context.route('**/ro/client/rbl/data/**', async route => { await held; return route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(route.request().url().endsWith('.rsw') ? 3000 : 2000) }); });
-    if (app) await context.route('**/app.js*', route => route.fulfill({ contentType: 'text/javascript', body: app }));
+    if (app) await routePlayerPage(context, app);
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`);
     await page.locator('#selectEnter').waitFor({ state: 'visible' });

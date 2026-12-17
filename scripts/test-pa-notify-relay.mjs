@@ -221,7 +221,8 @@ test('transport re-SUBs everything on connect, parses JSON lines, ignores noise'
   transport.subscribe(7);
   transport.subscribe(8);
   sockets[0].emit('connect');
-  assert.deepEqual(sockets[0].written, ['SUB 7\n', 'SUB 8\n']);
+  // PK-N5 1b: every connection asks CAPS (SVC) after its SUBs.
+  assert.deepEqual(sockets[0].written, ['SUB 7\n', 'SUB 8\n', 'CAPS\n']);
   transport.subscribe(9);
   assert.equal(sockets[0].written.at(-1), 'SUB 9\n');
   const line = `${JSON.stringify(delta(1, { zeny: 1 }))}\n`;
@@ -284,7 +285,7 @@ test('transport reconnects with exponential jittered backoff and re-SUBs', () =>
   assert.equal(delays.at(-1), 4000, 'capped');
   timers[4].fn();
   sockets[5].emit('connect');
-  assert.deepEqual(sockets[5].written, ['SUB 7\n'], 're-SUB after reconnect');
+  assert.deepEqual(sockets[5].written, ['SUB 7\n', 'CAPS\n'], 're-SUB (and CAPS, PK-N5 1b) after reconnect');
   sockets[5].emit('close');
   // G8L-211 P0 F166 (was: `500, 'backoff resets after a successful connect'`): a connect that is dropped at once is not stable.
   assert.equal(delays.at(-1), 4000, 'a connection that dropped at once does not reset the backoff');

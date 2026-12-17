@@ -21,6 +21,9 @@ export {
 // PK-W3: a hidden viewer's heartbeat every 6th beat (60 s at 10 s): under a proxy's idle cut (100 s), fewer bytes than a reopen.
 const HIDDEN_BEAT_EVERY = 6;
 
+// G8L-211 PK-N5 1b: a service snapshot (t:"svcsnap") stays on this server (service-snapshots.mjs); the page reads it through its
+// account-checked GET, so no viewer is ever written one.
+const SERVER_ONLY_EVENTS = new Set(['svcsnap']);
 export class StateSseBroker {
   constructor({
     checkChanges = null,
@@ -283,6 +286,7 @@ export class StateSseBroker {
   // Index by character: one frame visits only its viewers, with no global fan-out.
   publish(event) {
     if (event.type === 'released') return; // Local cache lifecycle, never a Native wire frame.
+    if (SERVER_ONLY_EVENTS.has(event.type)) return;
     this.metrics.published += 1;
     if (this.trace && event.ts) this.sample('hub-to-dashboard', this.clock() - Number(event.ts));
     const targets = this.byCharacter.get(event.cid);

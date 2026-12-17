@@ -57,30 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 1059,
-          "aegisName": "Transparent_Cloth",
-          "name": "透明之布",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明而且裡面會發光神奇的布塊。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2282,
           "aegisName": "Spirit_Chain",
           "name": "光環",
@@ -105,18 +81,6 @@
           "description": "以價值不斐的銀絲所編製成的衣服。\n系列: 鎧甲  防禦: 23\n重量: 70\n裝備: 魔法師系列/悟靈士"
         },
         {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4102,
           "aegisName": "Whisper_Card",
           "name": "白幽靈卡片",
@@ -127,6 +91,20 @@
           "defense": 0,
           "slots": 0,
           "description": "受念屬性怪物攻擊時,會+50%的傷害。\n迴避+20\n系列: 卡片\n裝置: 披挂用\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 750,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 153,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -220,42 +198,6 @@
       ],
       "drops": [
         {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 519,
-          "aegisName": "Milk",
-          "name": "牛奶",
-          "ratePerTenThousand": 1500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "牛奶加工而成的液體,被視為小孩子成長期時最具營養價值的食品。\n可恢復少量HP。 \n\n重量: 3"
-        },
-        {
-          "itemId": 521,
-          "aegisName": "Leaflet_Of_Aloe",
-          "name": "蘆薈葉子",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蘆薈的葉子剪下收集在一起,可恢復定量的HP。\n\n重量: 2"
-        },
-        {
           "itemId": 2102,
           "aegisName": "Guard_",
           "name": "鐵盾",
@@ -266,30 +208,6 @@
           "defense": 20,
           "slots": 1,
           "description": "可以抵擋敵人攻擊的簡易道具。\n系列: 盾牌  防禦: 20\n重量: 30\n裝備: 全職業"
-        },
-        {
-          "itemId": 7299,
-          "aegisName": "Bamboo_Basket",
-          "name": "竹籃",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "利用植物的梗製作的藍子,用水洗完後一定要記得曬乾喔。\n\n重量: 1"
-        },
-        {
-          "itemId": 7286,
-          "aegisName": "Chilli",
-          "name": "紅辣椒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "主要是做為香料使用,看起來就是強烈的紅色,當它放入口中時, 瞬間會感受到地獄火焰般的辣味。\n\n重量: 1"
         },
         {
           "itemId": 603,
@@ -314,6 +232,28 @@
           "defense": 0,
           "slots": 0,
           "description": "受到物理傷害時,有機率讓敵人陷入黑暗。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 1750
+        },
+        {
+          "amount": 12,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 316,
+          "ratePerTenThousand": 2425
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -375,30 +315,6 @@
       ],
       "drops": [
         {
-          "itemId": 7301,
-          "aegisName": "Sword_Accessory",
-          "name": "紅色流蘇",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綁在刀柄底部的裝飾,有著多條的紅線。\n\n重量: 1"
-        },
-        {
-          "itemId": 7069,
-          "aegisName": "Broken_Armor_Piece",
-          "name": "破裂的鎧甲一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來再也不能使用的鎧甲破碎的一角,也許廢鐵商人會購買也不一定。\n重量: 1"
-        },
-        {
           "itemId": 21015,
           "aegisName": "Scarlet_Twohand_Sword",
           "name": "緋紅色雙手巨劍",
@@ -435,18 +351,6 @@
           "description": "堅硬的金屬編成的鎧甲。\n系列: 鎧甲  防禦: 55\n重量: 330\n裝備: 劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 12736,
-          "aegisName": "Runstone_Mystic",
-          "name": "神秘盧恩原石",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神祕色澤的盧恩原石\n\n重量: 10"
-        },
-        {
           "itemId": 4304,
           "aegisName": "Tamruan_Card",
           "name": "塔嚕安卡片",
@@ -457,6 +361,20 @@
           "defense": 0,
           "slots": 0,
           "description": "盾擊和迴旋盾擊,傷害+10%,DEF+2。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 399,
+          "ratePerTenThousand": 2425
+        },
+        {
+          "amount": 521,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
         }
       ]
     },
@@ -486,42 +404,6 @@
       ],
       "drops": [
         {
-          "itemId": 7301,
-          "aegisName": "Sword_Accessory",
-          "name": "紅色流蘇",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綁在刀柄底部的裝飾,有著多條的紅線。\n\n重量: 1"
-        },
-        {
-          "itemId": 7069,
-          "aegisName": "Broken_Armor_Piece",
-          "name": "破裂的鎧甲一角",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來再也不能使用的鎧甲破碎的一角,也許廢鐵商人會購買也不一定。\n重量: 1"
-        },
-        {
-          "itemId": 21015,
-          "aegisName": "Scarlet_Twohand_Sword",
-          "name": "緋紅色雙手巨劍",
-          "ratePerTenThousand": 250,
-          "type": "武器",
-          "weight": 170,
-          "attack": 170,
-          "defense": 0,
-          "slots": 2,
-          "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
-        },
-        {
           "itemId": 1155,
           "aegisName": "Bastard_Sword_",
           "name": "亞爾特劍",
@@ -546,18 +428,6 @@
           "description": "堅硬的金屬編成的鎧甲。\n系列: 鎧甲  防禦: 55\n重量: 330\n裝備: 劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 12736,
-          "aegisName": "Runstone_Mystic",
-          "name": "神秘盧恩原石",
-          "ratePerTenThousand": 750,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神祕色澤的盧恩原石\n\n重量: 10"
-        },
-        {
           "itemId": 4304,
           "aegisName": "Tamruan_Card",
           "name": "塔嚕安卡片",
@@ -568,6 +438,24 @@
           "defense": 0,
           "slots": 0,
           "description": "盾擊和迴旋盾擊,傷害+10%,DEF+2。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 399,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 521,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 750
         }
       ]
     },

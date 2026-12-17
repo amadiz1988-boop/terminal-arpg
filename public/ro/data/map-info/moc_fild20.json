@@ -92,30 +92,6 @@
           "description": "擁有神的旨意,從神的傳令那裡神直接賜給他,具有象徵性的盾牌\nINT+2, VIT+3, MDEF+3, 不可破壞。\n系列: 盾牌 防禦: 120\n重量: 140\n要求等級: 83\n裝備: 十字軍"
         },
         {
-          "itemId": 7799,
-          "aegisName": "Dark_Crystal",
-          "name": "黑暗之結晶體",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "內有不祥的強列黑暗力量之寶石結晶體, 具有能吸入周圍力量之危險氣息\n\n重量: 1"
-        },
-        {
-          "itemId": 7798,
-          "aegisName": "Dark_Debris",
-          "name": "黑暗之碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有黑暗氣息之陌生碎片, 光看著就好像就要被強烈力量吸進去一樣\n\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -126,18 +102,6 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
         },
         {
           "itemId": 2537,
@@ -162,6 +126,20 @@
           "defense": 0,
           "slots": 0,
           "description": "用於驅魔時的銀色巨型鈍器\n對惡魔型, 闇屬性敵人的傷害+10%。\n物理攻擊時有機率是自動念咒 天使之光 Lv.1(11級以上精煉時發動Lv.10), 且依精煉的程度, 天使之光的技能等級會加增發動\n物理攻擊時有較低機率20秒內ATK+50 \n系列: 鈍器    攻擊: 120\n重量: 90  屬性 :聖\n武器等級: 4\n要求等級: 60\n裝備: 服事系列"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2425
         }
       ]
     },
@@ -203,30 +181,6 @@
           "description": "被惡魔語言下了詛咒的魔王表皮, 可當作披肩使用\nMDEF+2, MHP+200, FLEE+10。\n系列: 披肩 防禦: 7\n重量: 25\n要求等級: 60\n裝備: 除了初學者系列外全職業"
         },
         {
-          "itemId": 7799,
-          "aegisName": "Dark_Crystal",
-          "name": "黑暗之結晶體",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "內有不祥的強列黑暗力量之寶石結晶體, 具有能吸入周圍力量之危險氣息\n\n重量: 1"
-        },
-        {
-          "itemId": 7798,
-          "aegisName": "Dark_Debris",
-          "name": "黑暗之碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有黑暗氣息之陌生碎片, 光看著就好像就要被強烈力量吸進去一樣\n\n重量: 1"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -239,18 +193,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
           "itemId": 2130,
           "aegisName": "Cross_Shield",
           "name": "十字鋼盾",
@@ -261,6 +203,20 @@
           "defense": 130,
           "slots": 1,
           "description": "大又厚的十字型盾牌, STR+1。\n連續盾擊, 迴旋盾擊的傷害+30%, 使用技能時SP消耗量+10%。\n系列: 盾牌 防禦: 130\n重量: 200\n要求等級: 80\n裝備: 十字軍"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 1750
         }
       ]
     },
@@ -302,30 +258,6 @@
           "description": "擁有神的旨意,從神的傳令那裡神直接賜給他,具有象徵性的盾牌\nINT+2, VIT+3, MDEF+3, 不可破壞。\n系列: 盾牌 防禦: 120\n重量: 140\n要求等級: 83\n裝備: 十字軍"
         },
         {
-          "itemId": 7799,
-          "aegisName": "Dark_Crystal",
-          "name": "黑暗之結晶體",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "內有不祥的強列黑暗力量之寶石結晶體, 具有能吸入周圍力量之危險氣息\n\n重量: 1"
-        },
-        {
-          "itemId": 7798,
-          "aegisName": "Dark_Debris",
-          "name": "黑暗之碎片",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有黑暗氣息之陌生碎片, 光看著就好像就要被強烈力量吸進去一樣\n\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -336,18 +268,6 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
         },
         {
           "itemId": 2537,
@@ -372,6 +292,20 @@
           "defense": 0,
           "slots": 0,
           "description": "用於驅魔時的銀色巨型鈍器\n對惡魔型, 闇屬性敵人的傷害+10%。\n物理攻擊時有機率是自動念咒 天使之光 Lv.1(11級以上精煉時發動Lv.10), 且依精煉的程度, 天使之光的技能等級會加增發動\n物理攻擊時有較低機率20秒內ATK+50 \n系列: 鈍器    攻擊: 120\n重量: 90  屬性 :聖\n武器等級: 4\n要求等級: 60\n裝備: 服事系列"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 10000
         }
       ]
     },
@@ -413,30 +347,6 @@
           "description": "對魔法有優秀的防禦力斗篷。\n不可破壞, MDEF+10。\n系列: 披挂用  防禦: 4\n重量: 50\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7799,
-          "aegisName": "Dark_Crystal",
-          "name": "黑暗之結晶體",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "內有不祥的強列黑暗力量之寶石結晶體, 具有能吸入周圍力量之危險氣息\n\n重量: 1"
-        },
-        {
-          "itemId": 7798,
-          "aegisName": "Dark_Debris",
-          "name": "黑暗之碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有黑暗氣息之陌生碎片, 光看著就好像就要被強烈力量吸進去一樣\n\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -447,18 +357,6 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
         },
         {
           "itemId": 2728,
@@ -483,6 +381,20 @@
           "defense": 0,
           "slots": 2,
           "description": "陰森森的會發出靈氣的魔劍\n物理攻擊時, 以較低的機率5秒內CRI+100. ATK+50,近距離物理攻擊消滅怪物時, 恢復100的HP\n系列: 雙手劍  攻擊: 200\n重量: 120      屬性: 念\n武器等級: 4\n要求等級: 50\n裝備: 進階劍士系列"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2425
         }
       ]
     },
@@ -524,30 +436,6 @@
           "description": "刻有神祕文字的戒指, 美麗到足以蠱惑人心\nMHP+100, MSP+100, 治癒術技能的效果+5%。\n對魔王夢羅克的物理傷害+10%。\n系列: 飾品 防禦: 0\n重量: 5\n裝備: 2進階職業以上才"
         },
         {
-          "itemId": 7799,
-          "aegisName": "Dark_Crystal",
-          "name": "黑暗之結晶體",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "內有不祥的強列黑暗力量之寶石結晶體, 具有能吸入周圍力量之危險氣息\n\n重量: 1"
-        },
-        {
-          "itemId": 7798,
-          "aegisName": "Dark_Debris",
-          "name": "黑暗之碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有黑暗氣息之陌生碎片, 光看著就好像就要被強烈力量吸進去一樣\n\n重量: 1"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -560,18 +448,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
           "itemId": 2129,
           "aegisName": "Exorcism_Bible",
           "name": "驅魔寶典",
@@ -582,6 +458,20 @@
           "defense": 80,
           "slots": 0,
           "description": "聖職人員所必讀的厚厚書籍, HP, SP恢復速度3%、INT+1  \n與驅魔聖杖一起裝備時, 十字驅魔攻擊的攻擊力提升20%, 遭受傷害時有較低機率為自動念咒、轉生術 Lv.1.\n系列: 盾牌 防禦: 80\n重量: 60\n要求等級: 50\n裝備: 祭司/武道家"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 1750
         }
       ]
     }

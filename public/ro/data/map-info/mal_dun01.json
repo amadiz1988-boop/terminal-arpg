@@ -77,30 +77,6 @@
       ],
       "drops": [
         {
-          "itemId": 964,
-          "aegisName": "Crap_Shell",
-          "name": "螃蟹外殼",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "螃蟹背上的外殼,曬乾後相當堅硬而且會散發出特殊的香味。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 960,
-          "aegisName": "Nipper",
-          "name": "鉗子",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "螃蟹的鉗子,比想像中還要堅硬,注意一旦被夾到,就不容易甩開,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 7049,
           "aegisName": "Stone",
           "name": "石頭",
@@ -111,30 +87,6 @@
           "defense": 0,
           "slots": 0,
           "description": "在地面上滾動的石頭\n重量: 3"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 7,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
         },
         {
           "itemId": 757,
@@ -159,6 +111,24 @@
           "defense": 0,
           "slots": 0,
           "description": "給予海星的傷害+30%,ATK+5。\n卡拉蟹、貝殼魔靈、海星卡片全部裝備後,打死魚貝類怪物時,有30%的機率會掉落生魚片。\n給予水屬性怪物+30%的傷害。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 45,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 57,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 7
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -188,30 +158,6 @@
       ],
       "drops": [
         {
-          "itemId": 965,
-          "aegisName": "Clam_Shell",
-          "name": "蛤蜊外殼",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛤蜊的外殼,曬乾後相當堅硬。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 966,
-          "aegisName": "Flesh_Of_Clam",
-          "name": "蛤蜊肉",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有好幾種方法可以食用,但若未將殘留其中的沙子清除掉,味道會變得極差。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 7049,
           "aegisName": "Stone",
           "name": "石頭",
@@ -222,42 +168,6 @@
           "defense": 0,
           "slots": 0,
           "description": "在地面上滾動的石頭\n重量: 3"
-        },
-        {
-          "itemId": 1056,
-          "aegisName": "Grit",
-          "name": "黃玉碎片",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃玉碎片。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
         },
         {
           "itemId": 757,
@@ -282,6 +192,28 @@
           "defense": 0,
           "slots": 0,
           "description": "給予卡拉蟹的傷害,+30%。\nATK+5。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 28,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 79,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 153,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -311,90 +243,6 @@
       ],
       "drops": [
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7013,
-          "aegisName": "Coral_Reef",
-          "name": "珊瑚",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "海裡剪下的珊瑚。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 1052,
-          "aegisName": "Single_Cell",
-          "name": "單細胞",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "單細胞。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 100,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 30,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 50,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4247,
           "aegisName": "Aster_Card",
           "name": "海星卡片",
@@ -405,6 +253,36 @@
           "defense": 0,
           "slots": 0,
           "description": "給予貝殼魔靈的傷害,+30%。\nATK+5。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 20,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 30
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -433,66 +311,6 @@
         "npc/re/mobs/dungeons/mal_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 12624,
-          "aegisName": "Delicious_Jelly",
-          "name": "可口果凍",
-          "ratePerTenThousand": 700,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來非常美味的果凍, 容易融化請勿高溫保存。\nHP, SP恢復3%。\n重量: 5"
-        },
-        {
-          "itemId": 7005,
-          "aegisName": "Skull",
-          "name": "骷髏頭",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "死人的骷髏頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 932,
-          "aegisName": "Skel_Bone",
-          "name": "死人遺骨",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不死的邪骸戰士的骨頭。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 958,
-          "aegisName": "Horrendous_Mouth",
-          "name": "亡者牙齒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "亡者身上的牙齒,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7071,
-          "aegisName": "Tatters_Clothes",
-          "name": "破爛爛的衣服",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "都已經是破爛爛的衣服了,不知道誰會來購買,不過賣的還不錯。\n重量: 1"
-        },
         {
           "itemId": 13034,
           "aegisName": "Twilight_Desert",
@@ -528,6 +346,28 @@
           "defense": 0,
           "slots": 0,
           "description": "LUK+2,若是商人系列,則精煉每+3時 LUK再+ 1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 700
+        },
+        {
+          "amount": 522,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 195,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 640,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -621,42 +461,6 @@
       ],
       "drops": [
         {
-          "itemId": 965,
-          "aegisName": "Clam_Shell",
-          "name": "蛤蜊外殼",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛤蜊的外殼,曬乾後相當堅硬。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 966,
-          "aegisName": "Flesh_Of_Clam",
-          "name": "蛤蜊肉",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有好幾種方法可以食用,但若未將殘留其中的沙子清除掉,味道會變得極差。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1056,
-          "aegisName": "Grit",
-          "name": "黃玉碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃玉碎片。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -693,18 +497,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 6426,
-          "aegisName": "Bad_Can",
-          "name": "報廢罐頭",
-          "ratePerTenThousand": 700,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "類似一般罐頭, 但外觀有點不潔和生鏽, 光看就會拉肚子。\n重量: 1"
-        },
-        {
           "itemId": 4531,
           "aegisName": "Red_Eruma_Card",
           "name": "紅海星卡片",
@@ -715,6 +507,24 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時有機率對敵人施展詛咒。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 28,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 79,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 153,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 700
         }
       ]
     },
@@ -743,42 +553,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 965,
-          "aegisName": "Clam_Shell",
-          "name": "蛤蜊外殼",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛤蜊的外殼,曬乾後相當堅硬。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 966,
-          "aegisName": "Flesh_Of_Clam",
-          "name": "蛤蜊肉",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有好幾種方法可以食用,但若未將殘留其中的沙子清除掉,味道會變得極差。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1056,
-          "aegisName": "Grit",
-          "name": "黃玉碎片",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃玉碎片。可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
@@ -816,18 +590,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 6426,
-          "aegisName": "Bad_Can",
-          "name": "報廢罐頭",
-          "ratePerTenThousand": 3500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "類似一般罐頭, 但外觀有點不潔和生鏽, 光看就會拉肚子。\n重量: 1"
-        },
-        {
           "itemId": 4531,
           "aegisName": "Red_Eruma_Card",
           "name": "紅海星卡片",
@@ -838,6 +600,24 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時有機率對敵人施展詛咒。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 28,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 79,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 153,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 3500
         }
       ]
     },
@@ -899,54 +679,6 @@
       ],
       "drops": [
         {
-          "itemId": 12624,
-          "aegisName": "Delicious_Jelly",
-          "name": "可口果凍",
-          "ratePerTenThousand": 2500,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來非常美味的果凍, 容易融化請勿高溫保存。\nHP, SP恢復3%。\n重量: 5"
-        },
-        {
-          "itemId": 956,
-          "aegisName": "Gill",
-          "name": "鰓刺",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從魚類或某些怪物身上得來的鰓刺,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 720,
-          "aegisName": "Skyblue_Jewel",
-          "name": "天藍寶石",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出天空藍之光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -959,18 +691,6 @@
           "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
         },
         {
-          "itemId": 995,
-          "aegisName": "Mistic_Frozen",
-          "name": "水靈原石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有水屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 4532,
           "aegisName": "Wild_Rider_Card",
           "name": "野貓騎士卡片",
@@ -981,6 +701,28 @@
           "defense": 0,
           "slots": 0,
           "description": "AGI+1。\n物理攻擊時較高的機率對自己施展加速術Lv.1。\n系列: 卡片\n裝備: 鞋靴\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 171,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 500
         }
       ]
     }

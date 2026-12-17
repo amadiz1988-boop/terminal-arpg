@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import { playerPageSource } from './lib/player-page-source.mjs';
+import { readPlayerPage } from './lib/player-page-source.mjs';
 const tracking = readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8');
-const app = playerPageSource();
+const app = readPlayerPage(['app.js']); // 定義（委派給 CommandTracking 的那一行）留在 app.js；整頁串接時第一個 `name(` 會先碰到新檔的呼叫點
 function fixture() {
   const scripts = [], images = [], timers = new Map(); let serial = 0;
   const context = vm.createContext({AbortController,
