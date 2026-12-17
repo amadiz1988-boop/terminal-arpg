@@ -44,19 +44,31 @@ export function shellGl(first) {
     else if (!name.startsWith('delete')) programs.get(args[0])?.calls?.push([name, args, result]); // bindAttribLocation／transformFeedbackVaryings／linkProgram
     if (name.startsWith('delete') && made.has(args[0])) gone.push([name, args[0]]); // boot 建的、後來刪了：重放完也刪
   }
+  const own = new Map(); // 名字 → 殼裝在 first 上的描述（boot 後不記的拆掉，換新環境時裝回）
   for (const name of Object.getOwnPropertyNames(proto)) {
     const real = Object.getOwnPropertyDescriptor(proto, name);
     if (name === 'constructor') continue;
-    if (real.get) { Object.defineProperty(first, name, { configurable: true, get: () => real.get.call(target) }); continue; } // canvas、drawingBufferWidth…
+    if (real.get) { own.set(name, { configurable: true, get: () => real.get.call(target) }); continue; } // canvas、drawingBufferWidth…
     if (typeof real.value !== 'function') continue;
     const fn = real.value, kept = NOTED.has(name);
-    first[name] = function (...args) {
+    own.set(name, { configurable: true, enumerable: true, writable: true, value: function (...args) {
       const orig = map && (kept || state.boot) ? args.slice() : args;
       if (map) for (let i = 0; i < args.length; i++) { const f = map.get(args[i]); if (f !== undefined) args[i] = f; }
       const result = fn.apply(target, args);
       if (kept || state.boot) note(name, orig, result);
       return result;
-    };
+    } });
+  }
+  for (const [name, d] of own) Object.defineProperty(first, name, d);
+  // boot 結束、環境還沒被收過：不記的方法（每幀上千次的 draw／uniform／bind…）回到原型的原生方法，不付轉發的陣列與 apply。
+  // 只拆仍是殼自己的那個；別人之後再包的（countGl、trackGlState）不動，它們底下照樣是殼。
+  function endBoot() {
+    state.boot = false;
+    for (const [name, d] of own) {
+      if (NOTED.has(name)) continue;
+      const now = Object.getOwnPropertyDescriptor(first, name);
+      if (now && (d.get ? now.get === d.get : now.value === d.value)) delete first[name];
+    }
   }
   // next：新環境。boot 的呼叫、還在的 program 照順序重放到 next，舊物件 → 新物件；Legacy program 物件上的位置表就地換成新的。
   function renew(next) {
@@ -80,12 +92,14 @@ export function shellGl(first) {
       if (handle.attribute) for (const key of Object.keys(handle.attribute)) handle.attribute[key] = proto.getAttribLocation.call(next, fresh, key); // WebGL.createShaderProgram 的表（Utils/WebGL.js）
     }
     for (const shader of drop) proto.deleteShader.call(next, shader); // 全部 program 都重放完才刪（同一支 shader 可能接在好幾支 program 上）
+    for (const [name, d] of own) if (!Object.hasOwn(first, name)) Object.defineProperty(first, name, d); // 換過環境之後每個呼叫都要轉發
     target = next; map = m;
   }
-  shells.set(first, { state, renew, stats: () => ({ boot: boot.length, programs: handles.size, gone: gone.length }) });
+  shells.set(first, { state, renew, endBoot, stats: () => ({ boot: boot.length, programs: handles.size, gone: gone.length }) });
   return first;
 }
 export const shellStats = gl => shells.get(gl)?.stats() ?? null;
+export const shellEndBoot = gl => shells.get(gl)?.endBoot(); // boot 結束：熱路徑回到原生方法（watchContext 的第一步；量測頁也用）
 
 // Damage 的數字貼圖：Damage.init 只在設定變了才重載（Damage.js:114-160 confChange）。先用相反的設定跑一次、不給它檔案（不建任何東西，只換掉舊的表），
 // 再換回原設定跑一次：每一套字型都在新環境重載。設定只在記憶體（Configs.js:46-48），不存檔。
@@ -108,7 +122,7 @@ export function watchContext({ Renderer, getContext, parts = () => [], on, doc =
   const gl = Renderer.gl, shell = shells.get(gl), first = Renderer.canvas;
   if (!shell) return null;
   SpriteRenderer.init(gl);
-  shell.state.boot = false;
+  shellEndBoot(gl);
   let lost = false, renewals = 0;
   function renew() {
     if (!lost || doc?.hidden) return; // 背景裡不建：iOS 背景頁拿不到 GPU，回到前景（visibilitychange）再建

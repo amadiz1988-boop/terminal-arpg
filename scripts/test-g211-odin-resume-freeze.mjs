@@ -99,6 +99,36 @@ out.done = true;
 </script></body></html>`;
 }
 
+// 每幀 GL 呼叫的主執行緒時間：同一支 gl，boot 結束後殼仍裝著（改前的常態：只轉發、不記錄）對殼拆掉（改後、沒被收過的常態）。一幀 2000 個呼叫
+// （bind／uniform 2000 個＋draw 20 個：量的是轉發本身，不是軟體 GPU 畫三角形），交錯各跑 7 次取中位數。不用手動時鐘（要真的 performance.now）。
+const BENCH = `<!doctype html><meta charset="utf-8"><canvas width="64" height="64"></canvas><script type="module">
+window.onerror = (m) => { window.__bench = { error: String(m) }; };
+const { shellGl, shellEndBoot } = await import('/odin-rbl-context.mjs');
+const gl = shellGl(document.querySelector('canvas').getContext('webgl2'));
+const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+const p = gl.createProgram();
+gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\\nin vec2 a; void main() { gl_Position = vec4(a, 0, 1); }'));
+gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\\nprecision mediump float; uniform float u; uniform vec4 c; out vec4 o; void main() { o = c * u; }'));
+gl.linkProgram(p);
+const u = gl.getUniformLocation(p, 'u'), c = gl.getUniformLocation(p, 'c'), b = gl.createBuffer(), t = gl.createTexture();
+gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.useProgram(p);
+const frame = () => { for (let i = 0; i < 500; i++) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1f(u, i); gl.uniform4f(c, 1, 0, 0, 1); if (i % 25 === 0) gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+const run = () => { const t0 = performance.now(); for (let f = 0; f < 20; f++) frame(); return (performance.now() - t0) / 20; };
+const wrapped = [], native = [];
+const shell = Object.fromEntries(Object.getOwnPropertyNames(WebGL2RenderingContext.prototype).filter(k => Object.hasOwn(gl, k)).map(k => [k, Object.getOwnPropertyDescriptor(gl, k)]));
+shellEndBoot(gl); // 先結束 boot：改前的殼在 boot 後也不記錄，只轉發
+run();
+for (let k = 0; k < 7; k++) {
+  for (const [name, d] of Object.entries(shell)) if (!Object.hasOwn(gl, name)) Object.defineProperty(gl, name, d); // 殼裝回（改前）
+  wrapped.push(run());
+  shellEndBoot(gl); // 改後：沒被收過的常態
+  native.push(run());
+}
+const med = a => a.slice().sort((x, y) => x - y)[3];
+window.__bench = { wrappedMs: med(wrapped), nativeMs: med(native), drawNative: gl.drawArrays === WebGL2RenderingContext.prototype.drawArrays };
+</script>`;
+
 async function withServer(fn) {
   const root = mkdtempSync(join(tmpdir(), 'g211-odin-resume-'));
   const put = (rel, bytes) => { mkdirSync(join(root, rel, '..'), { recursive: true }); writeFileSync(join(root, rel), bytes); };
@@ -117,6 +147,7 @@ async function withServer(fn) {
     const server = createServer(async (req, res) => {
       const url = new URL(req.url, 'http://x');
       if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(page); return; }
+      if (url.pathname === '/bench') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(BENCH); return; }
       if (url.pathname === '/ro/client/rbl/index.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(indexJson); return; }
       if (url.pathname === '/api/auction/assets/loading/loading-manifest.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('[]'); return; }
       const ours = rblKeyOfPath(url.pathname) && await serveRbl(url.pathname, res, req, {});
@@ -213,6 +244,26 @@ test('WebGL 環境被收、一直沒有 restored：自己重建，3 秒內畫面
   const b = await moves(page, before, 'lost, no restored');
   assert.deepEqual([b.rebases, b.loads], [1, 2], '回到前景才換新環境、地圖整張重進');
 })));
+// 中控 #911 審查：沒被收過時熱路徑不經過轉發殼（每幀上千次的陣列配置＋apply）；被收後殼裝回、照樣畫得出來
+const native = page => page.evaluate(() => Object.fromEntries(['drawElements', 'drawArraysInstanced', 'uniformMatrix4fv', 'bindTexture'].map(k => [k, window.Renderer.gl[k] === WebGL2RenderingContext.prototype[k] && !Object.hasOwn(window.Renderer.gl, k)])));
+test('沒被收過：熱路徑 GL 呼叫是原生方法（不經過轉發殼）；被收後殼裝回、畫得出來', { timeout: 300000 }, () => withServer(server => hunting(server, async (page, before) => {
+  assert.deepEqual(await native(page), { drawElements: true, drawArraysInstanced: true, uniformMatrix4fv: true, bindTexture: true }, 'boot 後是原型上的原生方法');
+  await lose(page);
+  await moves(page, before, 'native until lost');
+  assert.deepEqual(await native(page), { drawElements: false, drawArraysInstanced: false, uniformMatrix4fv: false, bindTexture: false }, '換了環境：殼裝回，呼叫轉到新環境');
+})));
+test('量測：每幀 2000 個 GL 呼叫的主執行緒時間，殼（改前）對原生（改後，沒被收過）', { timeout: 120000 }, () => withServer(async server => {
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/bench`);
+    const r = await page.waitForFunction(() => window.__bench, null, { timeout: 90000 }).then(h => h.jsonValue(), e => { throw new Error(`量測頁沒跑完：${errors.join(' | ').slice(0, 600)} ${e.message}`); });
+    assert.equal(r.error, undefined, `量測頁錯誤 ${r.error}`);
+    console.log(`每幀 2000 個 GL 呼叫（中位數）：殼 ${r.wrappedMs.toFixed(3)} ms、原生 ${r.nativeMs.toFixed(3)} ms`);
+    assert.equal(r.drawNative, true, '結束 boot 後 drawArrays 是原生方法');
+  } finally { await page.close(); }
+}));
 test('看得見的時候環境被收：當場換新環境', { timeout: 300000 }, () => withServer(server => hunting(server, async (page, before) => {
   await lose(page);
   await moves(page, before, 'lost while shown');
