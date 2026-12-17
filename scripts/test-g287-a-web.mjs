@@ -94,7 +94,8 @@ function kafraInput(extensionRows) {
       snapshot: { schemaVersion: 1, accountId: 8, storId: 0, capacity: 600, usedSlots: 2, entries: s.storage } } };
 }
 const extEntries = (n, itemId = 909) => Array.from({ length: n }, (_, i) => ({ storageIndex: i, itemId, amount: 3, itemIdentity: identity(itemId) }));
-const extRow = (storId, used = 1, patch = {}) => ({ storId, snapshot: { schemaVersion: 1, accountId: 8, storId, capacity: 600,
+// G8L-211 F1 (D31): rows carry their own generation, as Native #384 exports them (persistent_agent_live_storage.storage_generation).
+const extRow = (storId, used = 1, patch = {}) => ({ storId, generation: 40 + storId, activeCommandId: '', snapshot: { schemaVersion: 1, accountId: 8, storId, capacity: 600,
   usedSlots: used, entries: extEntries(used), ...patch } });
 test('2 kafraSnapshot: no extension rows = the old snapshot exactly; valid rows listed by storId, bad rows dropped alone', () => {
   const old = kafraSnapshot(kafraInput());
@@ -119,10 +120,13 @@ test('2 kafraSnapshot: no extension rows = the old snapshot exactly; valid rows 
   const stale = kafraInput([extRow(1)]); stale.storageRow.revision = 19;
   assert.deepEqual(kafraSnapshot(stale), { accountId: 8, charId: 7, available: false, consistent: false, reason: 'KAFRA_READBACK_STALE' });
 });
-test('2 extension rows can never become a main-storage withdraw command', () => {
+// G8L-211 F1 (D31, 規格與舊測試衝突直接遷移): extension rows now withdraw from their own storage, never as a main-storage command.
+test('2 extension rows withdraw from their own storage, never as a main-storage command', () => {
   const s = kafraSnapshot(kafraInput([extRow(1, 2)]));
-  for (const row of s.extensions[0].storage)
-    assert.throws(() => kafraCommandPayload(s, row, 'WITHDRAW', 1, commandId), /KAFRA_SELECTION_STALE/);
+  for (const row of s.extensions[0].storage) {
+    const p = kafraCommandPayload(s, row, 'WITHDRAW', 1, commandId);
+    assert.deepEqual([p.storId, p.storageGeneration, p.storageIndex], [1, 41, row.storageIndex]);
+  }
   assert.equal(kafraCommandPayload(s, s.storage[0], 'WITHDRAW', 1, commandId).storId, 0);
 });
 
@@ -164,17 +168,17 @@ test('2 surface: extensions merged read only with total and per-storage usage; w
   assert.equal(merged.count.textContent, '數量 604 / 1800');
   assert.equal(merged.breakdown.hidden, false);
   assert.equal(merged.breakdown.textContent, '主倉 2/600・擴充倉 1 600/600・擴充倉 5 2/600');
-  // Category 'item' (Healing): the 2 main rows are withdraw buttons; the 602 extension rows are plain, no operation, no click.
+  // Category 'item' (Healing): the 2 main rows and (G8L-211 F1, D31) the 602 extension rows are withdraw buttons.
   const rows = merged.list.children;
   assert.equal(rows.length, 604);
   assert.deepEqual(rows.slice(0, 2).map(e => [e.tag, e.dataset.operation]), [['button', 'WITHDRAW'], ['button', 'WITHDRAW']]);
   for (const row of rows.slice(2)) {
-    assert.equal(row.tag, 'div'); assert.equal(row.dataset.operation, undefined); assert.equal(row.handlers.click, undefined);
-    assert.match(row.className, /(^| )is-readonly( |$)/);
+    assert.equal(row.tag, 'button'); assert.equal(row.dataset.operation, 'WITHDRAW'); assert.equal(typeof row.handlers.click, 'function');
     assert.match(row.title, /^擴充倉 [15]｜/);
   }
   assert.deepEqual([...new Set(rows.slice(2).map(e => e.dataset.storId))], ['1', '5']);
-  assert.equal(nodes(merged.scene).filter(e => e.dataset.operation === 'WITHDRAW').length, 2, 'no withdraw control for extension storages');
+  assert.equal(nodes(merged.scene).filter(e => e.dataset.operation === 'WITHDRAW').length, 604, 'every storage row withdraws');
+  assert.equal(nodes(merged.scene).filter(e => e.dataset.operation === 'DEPOSIT' && e.dataset.storId).length, 0, 'no deposit into an extension storage');
   assert.doesNotMatch(merged.breakdown.textContent + merged.count.textContent, NO_ENGLISH);
 });
 
@@ -183,7 +187,7 @@ test('2 surface: extension rows follow the category tab; an unverified snapshot 
   assert.equal(mixed.count.textContent, '數量 5 / 1800');
   assert.deepEqual(mixed.list.children.filter(e => e.dataset.storId).map(e => e.dataset.storId), ['1', '1'], 'the card in 擴充倉 2 is not a 消耗 row');
   const unverified = surface({ ...kafraSnapshot(kafraInput([extRow(1, 2)])), consistent: false });
-  assert.equal(unverified.all.filter(e => /is-readonly/.test(e.className)).length, 0);
+  assert.equal(unverified.all.filter(e => e.dataset.storId).length, 0);
   assert.equal(unverified.breakdown.hidden, true);
   assert.doesNotMatch(unverified.count.textContent, /^數量 /);
 });
@@ -212,7 +216,8 @@ test('2 readKafraSnapshot: reads extension rows 1..8 once, names them, survives 
   assert.equal(none.consistent, true); assert.equal('extensions' in none, false);
   assert.deepEqual(sqls.filter(q => /stor_id BETWEEN 1 AND 8/.test(q)).length, 1);
   assert.match(sqls.find(q => /stor_id BETWEEN 1 AND 8/.test(q)), /account_id=8 AND stor_id BETWEEN 1 AND 8 AND available=1 ORDER BY stor_id LIMIT 8;/);
-  const two = await readKafra(hex => [`2\t${hex(extRow(2, 1).snapshot)}`, '3\tZZ', `4\t${hex(extRow(4, 2).snapshot)}`, '5\t'].join('\n'));
+  // G8L-211 F1 (D31): each line also carries storage_generation and active_command_id.
+  const two = await readKafra(hex => [`2\t42\t\t${hex(extRow(2, 1).snapshot)}`, '3\t43\t\tZZ', `4\t44\t\t${hex(extRow(4, 2).snapshot)}`, '5\t45\t\t'].join('\n'));
   assert.deepEqual(two.extensions.map(e => e.storId), [2, 4]);
   assert.deepEqual([...new Set(two.extensions.flatMap(e => e.storage.map(r => r.name)))], ['目錄909']);
   assert.equal(two.storage.length, 2, 'main storage unchanged');
@@ -247,7 +252,8 @@ function stateDelta() {
 test('3 state-delta: supply.field is projected only when pushed, true only for boolean true', () => {
   const S = stateDelta();
   const field = f => S.project(f, 7, { character: { charId: 7 }, derived: {} }).derived.fieldSupply;
-  assert.equal(field({ supply: { item: 501, amount: 3, required: false, reason: '' } }), undefined, 'older Native: no flag');
+  // G8L-211 F1 (D31): Native #384 writes field in every supply object, so an older Native's supply object means off (false).
+  assert.equal(field({ supply: { item: 501, amount: 3, required: false, reason: '' } }), false, 'older Native: no flag');
   assert.equal(field({ supply: { item: 501, amount: 3, field: true } }), true);
   for (const value of [false, 1, 'true', null]) assert.equal(field({ supply: { field: value } }), false, String(value));
   assert.equal(field({ hp: [1, 2] }), undefined, 'a frame without supply leaves it alone');

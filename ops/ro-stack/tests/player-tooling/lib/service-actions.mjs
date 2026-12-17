@@ -78,7 +78,7 @@ function merchantDefinitions(actions) {
 
 function kafraDefinitions(actions) {
   const files = ['ops/ro-stack/dashboard/kafra-contract.mjs', ...commandSources, 'ops/ro-stack/dashboard/kafra-ui.mjs'];
-  const declarations = [...commandDeclarations, 'int', 'uuid', 'canonical', 'isKafraAction', 'sameIdentity', 'validItemIdentity', 'normalizeKafraPayload',
+  const declarations = [...commandDeclarations, 'int', 'uuid', 'canonical', 'isKafraAction', 'sameIdentity', 'validItemIdentity', 'kafraStorage', 'withdrawStorId', 'normalizeKafraPayload',
     'kafraCommandPayload', 'SLOT_ARRAYS', 'transferable', 'parseKafraReceipt', 'receiptMatchesIntent', 'rowsMatch', 'slotMatches', 'sideMatches', 'kafraReadbackReady', 'captureOwner', 'key', 'requestJson', 'KafraController'];
   const identity = { internalId: 1, itemId: 501, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0,
     favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0],

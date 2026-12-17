@@ -1999,8 +1999,8 @@ async function readKafraSnapshot(account) {
     const [state, liveRow, model, out, extOut] = await Promise.all([
       readAgentStateRow(charId), readPersistentAgentLiveStatusRow(charId), readServerAgentReadModel(charId, true),
       sql(`SELECT revision,storage_generation,available,COALESCE(active_command_id,''),ROUND(UNIX_TIMESTAMP(updated_at)*1000),HEX(snapshot_json) FROM persistent_agent_live_storage WHERE account_id=${accountId} AND stor_id=0 LIMIT 1;`),
-      // G8L-287 A: extension storages 1..8, shown read only; none until Native exports one.
-      sql(`SELECT stor_id,HEX(snapshot_json) FROM persistent_agent_live_storage WHERE account_id=${accountId} AND stor_id BETWEEN 1 AND 8 AND available=1 ORDER BY stor_id LIMIT 8;`),
+      // G8L-287 A: extension storages 1..8; none until Native exports one. G8L-211 F1: their own generation and command for withdraw.
+      sql(`SELECT stor_id,storage_generation,COALESCE(active_command_id,''),HEX(snapshot_json) FROM persistent_agent_live_storage WHERE account_id=${accountId} AND stor_id BETWEEN 1 AND 8 AND available=1 ORDER BY stor_id LIMIT 8;`),
     ]);
     if (!out) return unavailable('KAFRA_READBACK_STALE');
     const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
@@ -2012,8 +2012,8 @@ async function readKafraSnapshot(account) {
         activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot },
       // A damaged extension row is dropped alone; it never makes the main storage unreadable.
       extensionRows: String(extOut ?? '').split('\n').filter(Boolean).map(line => {
-        const [storId, extHex] = line.split('\t');
-        try { return { storId: Number(storId), snapshot: JSON.parse(decodeHexText(extHex)) }; } catch { return null; }
+        const [storId, generation, extActive, extHex] = line.split('\t');
+        try { return { storId: Number(storId), generation: Number(generation), activeCommandId: extActive, snapshot: JSON.parse(decodeHexText(extHex)) }; } catch { return null; }
       }) });
     if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
       row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;

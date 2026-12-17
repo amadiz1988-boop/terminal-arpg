@@ -80,11 +80,18 @@ export class KafraController {
   }
   clear() { this.storage.removeItem(key(this.pending.charId)); this.pending = null; }
   reject(reason, detail = reason) {
-    if (['KAFRA_SELECTION_STALE', 'STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent) {
+    const stale = ['KAFRA_SELECTION_STALE', 'STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent;
+    // G8L-211 F1: an extension storage's withdraw refused as stale reads the storages once (this refusal is the event, no polling).
+    const reread = stale && this.pending?.storId > 0;
+    if (stale) {
       // Keep these rows read-only until an authoritative manual check confirms availability.
       this.staleSnapshot = this.snapshot = {...this.snapshot, available: false, reason};
     }
     this.clear(); this.emit('REJECTED', detail);
+    if (reread) {
+      const owner = captureOwner(), generation = this.generation;
+      void this.readback().catch(() => {}).then(() => { if (generation === this.generation && owner()) this.emit(this.state, this.detail); });
+    }
   }
   async submit(row, operation, quantity = 1) {
     if (this.busy || this.pending || this.staleSnapshot || this.state === 'UNCERTAIN') return false;

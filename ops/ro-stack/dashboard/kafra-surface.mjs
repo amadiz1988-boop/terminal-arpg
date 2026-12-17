@@ -92,7 +92,7 @@ export function kafraSurface(controller,manifest){
   const disposeResize=resizeKafraBag(scene,bagFrame);
   let selectedCategory='item',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
-  const transfer=(row,operation)=>{
+  const transfer=(row,operation,from='')=>{
     if(blocked())return;
     const verb=operation==='DEPOSIT'?'存入':'領出',item=displayItem(row);
     quantityDialog(scene,verb,item,amount=>{
@@ -102,14 +102,15 @@ export function kafraSurface(controller,manifest){
       void controller.submit(row,operation,amount).catch(error=>{if(active)notice.textContent=kafraReasonMessage(error.message);});
     });
     const dialog=scene.querySelector('.town-service-quantity-body');
-    const details=create('small','kafra-item-details',itemLabel({...row,name:item.name}));dialog.append(details);
+    const details=create('small','kafra-item-details',`${from?`${from}｜`:''}${itemLabel({...row,name:item.name})}`);dialog.append(details);
   };
-  // Extension storages 1..8 are shown read only: no Native command takes items out of them yet, so a row is no button,
-  // carries no operation and can never reach transfer() (the main storage's withdraw command).
-  const extensionRows=extensions=>extensions.flatMap(ext=>ext.storage.filter(row=>category(row)===selectedCategory).map(row=>{
-    const item=displayItem(row),line=create('div','town-service-storage-row is-readonly'),tag=create('small','kafra-ext-tag',`擴${ext.storId}`);
-    line.dataset.storId=String(ext.storId);line.title=`擴充倉 ${ext.storId}｜${itemLabel({...row,name:item.name})}`;tag.setAttribute('aria-label',`擴充倉 ${ext.storId}`);
-    line.append(itemIcon(item),create('span','town-service-storage-name',`${item.refine?`+${item.refine} `:''}${item.name}`),tag,create('b','',String(row.amount)));return line;
+  // G8L-211 F1 (Native #384): an extension storage's row withdraws like a main storage row (same transfer() and quantity
+  // dialog); the controller names its storId and generation. Nothing deposits into an extension storage.
+  const extensionRows=(extensions,disabled)=>extensions.flatMap(ext=>ext.storage.filter(row=>category(row)===selectedCategory).map(row=>{
+    const item=displayItem(row),line=create('button','town-service-storage-row'),tag=create('small','kafra-ext-tag',`擴${ext.storId}`),name=`${item.refine?`+${item.refine} `:''}${item.name}`;
+    line.type='button';line.disabled=disabled||!ext.available;line.dataset.index=String(row.storageIndex);line.dataset.operation='WITHDRAW';line.dataset.storId=String(ext.storId);
+    line.title=`擴充倉 ${ext.storId}｜${itemLabel({...row,name:item.name})}`;line.setAttribute('aria-label',`領出 ${name}，擴充倉 ${ext.storId} 格 ${row.storageIndex}`);tag.setAttribute('aria-hidden','true');
+    line.append(itemIcon(item),create('span','town-service-storage-name',name),tag,create('b','',String(row.amount)));line.addEventListener('click',()=>transfer(row,'WITHDRAW',`擴充倉 ${ext.storId}`));return line;
   }));
   const paint=()=>{
     const snapshot=controller.snapshot,disabled=blocked(),reading=controller.state==='IDLE'&&controller.busy;
@@ -121,7 +122,7 @@ export function kafraSurface(controller,manifest){
       const item=displayItem(row),button=create('button','town-service-storage-row');button.type='button';button.disabled=disabled;button.dataset.index=String(row.storageIndex);button.dataset.operation='WITHDRAW';
       button.title=itemLabel({...row,name:item.name});button.setAttribute('aria-label',`領出 ${item.refine?`+${item.refine} `:''}${item.name}，倉庫格 ${row.storageIndex}`);
       button.append(itemIcon(item),create('span','town-service-storage-name',`${item.refine?`+${item.refine} `:''}${item.name}`),create('b','',String(row.amount)));button.addEventListener('click',()=>transfer(row,'WITHDRAW'));return button;
-    }),...extensionRows(extensions));
+    }),...extensionRows(extensions,disabled));
     if(!list.children.length)list.append(create('span','town-service-empty',needsSnapshot?(reading?'讀取中':'尚無可顯示的倉庫資料，請核對'):'此分類沒有道具'));
     const inventory=(snapshot?.consistent?snapshot.inventory:[])||[];
     grid.replaceChildren(...inventory.map(row=>{
