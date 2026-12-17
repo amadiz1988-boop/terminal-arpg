@@ -45,12 +45,12 @@ export function eyeProjection(perspective, out, vFov, { width, height, cx, cy, s
   projection[0] *= scaleH / height; projection[5] *= scaleH / height;
   return projection;
 }
-// 洞穴判斷（g211-hunt-cave-cam，用實際幾何、不寫地圖名）：每個可走格（每 2 格取一個）周圍 21×21 格裡，地面比它高 3 格以上（牆、岩壁）的比例，
-// 全圖中位數 ≥ 0.1＝洞穴類。門檻出處：改前量測 tools/wall-all.mjs 掃素材範圍 465 張圖——野外 156 張 0 張達標、地下城類 309 張 110 張達標
-// （gef_dun00 0.215、pay_dun00 0.281、prt_fild08 0）。原廠的室內旗標（DB.isIndoor，indoorrswtable.txt）只列建築室內，洞穴不在表上，所以另算。
+// 洞穴判斷（g211-hunt-cave-cam，用實際幾何、不寫地圖名）：每個可走格（每 4 格取一個）周圍 21×21 格裡（每 2 格取一個），地面比它高 3 格以上（牆、岩壁）的比例，
+// 全圖中位數 ≥ 0.1＝洞穴類。門檻出處：改前量測 tools/wall-all.mjs、enclosed-step.mjs 掃素材範圍——野外 156 張 0 張達標、地下城類 309 張 108 張達標
+// （gef_dun00、pay_dun00 是，prt_fild08 不是）；換圖時算一次，400×400 的野外約 4 ms。原廠的室內旗標（DB.isIndoor，indoorrswtable.txt）只列建築室內，洞穴不在表上，所以另算。
 export function enclosed(W, H, height, walkable) {
   const v = [];
-  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+  for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) {
     if (!walkable(x, y)) continue;
     const c = height(x, y); let n = 0, m = 0;
     for (let yy = Math.max(0, y - 10); yy <= Math.min(H - 1, y + 10); yy += 2) for (let xx = Math.max(0, x - 10); xx <= Math.min(W - 1, x + 10); xx += 2) { m++; if (height(xx, yy) - c >= 3) n++; }
