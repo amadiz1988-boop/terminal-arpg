@@ -7038,6 +7038,13 @@ async function handleDashboardRequest(request, response) {
         characterId: account.characterId,
         username: account.username,
       };
+      // G8L-211 crash-report: a suspected crash (sent once at the next page open, only when the last page did not end normally) is
+      // marked test or real for the operator's report: is_test as test-character-lifecycle.mjs:32 reads it, plus a G211TEST browser.
+      if (events.some((event) => event?.actionId === 'immersive_hunt_diag')) {
+        identity.testUa = /G211TEST/.test(String(request.headers['user-agent'] ?? ''));
+        identity.isTest = await sql(`SELECT COALESCE(MAX(is_test),0) FROM web_account_flags WHERE account_id=${Number(account.accountId)}`)
+          .then((out) => String(out).trim() === '1', () => null);
+      }
       // Batch ingest: the browser buffers and posts { events: [...] }. A single
       // legacy event object is still accepted. The batch is bounded so a hostile
       // or buggy client cannot amplify one request into unbounded work.
