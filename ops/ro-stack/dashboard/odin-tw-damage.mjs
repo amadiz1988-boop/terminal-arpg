@@ -160,6 +160,7 @@ export function installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound, 
   };
 
   return {
+    contextRestored() { texGl = null; }, // G8L-211 resume-freeze: a new WebGL context (odin-rbl-context.mjs): the pieces upload again from the decoded images at the next draw
     // The packet handlers Legacy registered (EntityEngine / SkillEngine, Network.hookPacket): each runs knowing its target.
     hook(hooks, PACKET) {
       const wrap = (name, targetOf) => {
