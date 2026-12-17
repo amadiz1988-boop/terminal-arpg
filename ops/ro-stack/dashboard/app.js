@@ -3614,6 +3614,76 @@ for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed', 'uiO
     document.documentElement.dataset[counter] = '0';
   }
 }
+function stopTravelCue(key) {
+  travelCueSessions.get(key)?.stop();
+}
+function playTravelCue(key, { loop = false } = {}) {
+  if (!travelCueKeys.has(key)) return Promise.reject(new Error('unknown travel cue'));
+  stopTravelCue(key);
+  return new Promise((resolve, reject) => {
+    const session = { source: null, gain: null, audio: null, settled: false };
+    const volume = () => Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain()));
+    const audible = () => audioPrefs.soundEnabled && !audioPrefs.muted;
+    const settle = (result, error = null) => {
+      if (session.settled) return;
+      session.settled = true;
+      if (travelCueSessions.get(key) === session) travelCueSessions.delete(key);
+      if (session.audio) {
+        session.audio.onended = null;
+        session.audio.onerror = null;
+        session.audio.loop = false;
+      }
+      if (error) reject(error);
+      else resolve(result);
+    };
+    session.updateVolume = () => {
+      if (session.gain) session.gain.gain.value = audible() ? volume() : 0;
+      if (session.audio) {
+        session.audio.volume = volume();
+        session.audio.muted = !audible();
+      }
+    };
+    session.stop = () => {
+      if (session.source) {
+        session.source.onended = null;
+        try { session.source.stop(); } catch {}
+      }
+      if (session.audio) session.audio.pause();
+      settle('cancelled');
+    };
+    travelCueSessions.set(key, session);
+    void prepareCombatAudio(key).then((asset) => {
+      if (session.settled) return;
+      const buffer = combatAudioBuffers.get(key);
+      if (combatAudioContext?.state === 'running' && buffer) {
+        session.source = combatAudioContext.createBufferSource();
+        session.gain = combatAudioContext.createGain();
+        session.source.buffer = buffer;
+        session.source.loop = loop;
+        session.source.connect(session.gain);
+        session.gain.connect(combatAudioContext.destination);
+        session.updateVolume();
+        session.source.onended = () => settle('ended');
+        session.source.start();
+        reportCombatSound({ key, backend: 'web-audio', started: true,
+          loop, volume: audible() ? volume() : 0 });
+        return;
+      }
+      session.audio = mediaCombatAudio(key, asset, combatAudio[key]?.length - 1);
+      if (!session.audio) throw new Error(`音效不存在：${key}`);
+      session.audio.pause();
+      session.audio.currentTime = 0;
+      session.audio.loop = loop;
+      session.updateVolume();
+      session.audio.onended = () => settle('ended');
+      session.audio.onerror = () => settle(null, new Error(`音效播放失敗：${key}`));
+      void session.audio.play().then(() => {
+        reportCombatSound({ key, backend: 'html-audio', started: true,
+          loop, volume: audible() ? volume() : 0 });
+      }).catch((error) => settle(null, error));
+    }).catch((error) => settle(null, error));
+  });
+}
 function playCombatSound(
   key,
   delay = 0,
