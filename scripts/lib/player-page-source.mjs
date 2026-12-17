@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 
 export const PLAYER_PAGE_DIR = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-export const PLAYER_PAGE_FILES = Object.freeze(['app.js']);
+export const PLAYER_PAGE_FILES = Object.freeze(['player-tables.js', 'app.js']);
 export const PLAYER_PAGE_MARKER = 'player-page-source.mjs';
 
 // files in order, each read as utf8, joined with one newline; a single file comes back byte for byte.

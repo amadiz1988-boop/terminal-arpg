@@ -9,6 +9,7 @@ import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter, active
 import { productionWriteGate, sqlFixtureAdapter, assertDatabaseTarget } from './lib/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/latency.mjs';
 import { commonActionDefinitions, classicCommandDeclarations } from './lib/common-actions.mjs';
+import { PLAYER_PAGE_FILES } from '../../../../scripts/lib/player-page-source.mjs';
 import { serviceActionDefinitions } from './lib/service-actions.mjs';
 import { priorityGate } from './lib/priority-gate.mjs';
 
@@ -116,7 +117,8 @@ export function defaultProtocolDefinitions(inventory) {
 }
 
 export async function protocolSource(inventory, action, definition, sourceRoot = root) {
-  const files = definition.sourceFiles ?? ['ops/ro-stack/dashboard/app.js'];
+  // G8L-211：玩家頁宣告分在 PLAYER_PAGE_FILES 各檔（index.html 順序），預設讀整頁
+  const files = definition.sourceFiles ?? PLAYER_PAGE_FILES.map(name => `ops/ro-stack/dashboard/${name}`);
   if (definition.sourceFiles && !files.includes(action.file)) throw new Error('CLIENT_ACTION_SOURCE_REQUIRED');
   if (files.some(file => !inventory.files.some(entry => entry.file === file))) throw new Error('UNDISCOVERED_CLIENT_SOURCE');
   return (await Promise.all(files.map(file => readFile(path.join(sourceRoot, file), 'utf8')))).join('\n');

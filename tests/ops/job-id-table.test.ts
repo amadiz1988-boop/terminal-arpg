@@ -48,6 +48,7 @@ const MOUNT: [number, string, string][] = [[13, '騎士', 'knight'], [21, '十�
 const root = new URL('../../', import.meta.url);
 const TARGET_LIST = TARGETS as [string, string[]][];
 const APP = 'ops/ro-stack/dashboard/app.js';
+const TABLES = 'ops/ro-stack/dashboard/player-tables.js';
 const DASH = 'ops/ro-stack/dashboard.mjs';
 const RESOLVER = 'ops/ro-stack/dashboard/ro-asset-resolver.js';
 const CHANGE_UI = 'ops/ro-stack/dashboard/job-change-ui.mjs';
@@ -86,7 +87,7 @@ function violations(files: Record<string, string>): string[] {
   if (byId.get(21)?.enum !== 'JOB_CRUSADER2' || byId.get(4046)?.enum !== 'JOB_TAEKWON') out.push('enum names');
   if (table.length !== expected.length) out.push('extra table rows');
 
-  const names = objectAfter(files[APP], 'const jobNames = {', '  firstJobs = {');
+  const names = objectAfter(files[TABLES], 'const jobNames = {', '  firstJobs = {');
   const resolverKeys = objectAfter(files[RESOLVER], 'const jobBodyKeys = Object.freeze({', '  const normalize');
   const uiNames = objectAfter(files[CHANGE_UI], 'export const JOB_NAMES = Object.freeze({', 'export const jobName');
   for (const [id, zh, key] of expected) {
@@ -179,8 +180,8 @@ describe('G8L-211 job id table', () => {
     const base = readAll();
     const mutants: [string, string, string, string][] = [
       ['table 21 key', TABLE, '"enum": "JOB_CRUSADER2",\n      "key": "crusader"', '"enum": "JOB_CRUSADER2",\n      "key": "taekwon"'],
-      ['app.js names 21', APP, "    21: '十字軍',", "    21: '跆拳',"],
-      ['app.js names lose a second job', APP, "    15: '武道家',\n", ''],
+      ['app.js names 21', TABLES, "    21: '十字軍',", "    21: '跆拳',"],
+      ['app.js names lose a second job', TABLES, "    15: '武道家',\n", ''],
       ['resolver keys 21', RESOLVER, "    21: 'crusader',", "    21: 'taekwon',"],
       ['job-change-ui monk name', CHANGE_UI, "15: '武道家'", "15: '武僧'"],
       ['dashboard ranking offers 21', DASH, '  0, 1, 2, 3, 4, 5, 6, 7,', '  0, 1, 2, 3, 4, 5, 6, 21, 7,'],

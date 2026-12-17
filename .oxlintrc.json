@@ -66,21 +66,60 @@
         "ops/ro-stack/dashboard/app.js"
       ],
       "globals": {
+        "GFX_LABEL": "readonly",
+        "MUSIC_REAL_END_S": "readonly",
+        "MUSIC_RETRY_MS": "readonly",
         "RainbowWorldMap": "readonly",
         "RainbowWorldMapConfig": "readonly",
         "StateDelta": "readonly",
         "applyChatFilter": "readonly",
         "applyChatReadiness": "readonly",
+        "bindItemName": "readonly",
         "chatCapabilityReady": "readonly",
         "chatChannelBadges": "readonly",
         "chatChannelDefs": "readonly",
         "chatChannelUnwired": "readonly",
         "chatErrorText": "readonly",
         "chatPrerequisitesMet": "readonly",
+        "combatAudio": "readonly",
+        "combatAudioAssetLoads": "readonly",
+        "combatAudioBufferLoads": "readonly",
+        "combatAudioBuffers": "readonly",
+        "combatAudioContext": "writable",
+        "combatAudioCursor": "readonly",
+        "combatSounds": "readonly",
+        "createWebViewerId": "readonly",
+        "damageFloatFontFamilies": "readonly",
+        "defaultAudio": "readonly",
         "defaultVisibleChatChannels": "readonly",
+        "firstJobs": "readonly",
+        "gfxSetting": "readonly",
+        "gfxShown": "writable",
+        "gfxStepped": "writable",
+        "glassSetting": "readonly",
+        "jobNames": "readonly",
+        "localizedItemDisplayName": "readonly",
+        "mapMusicSource": "readonly",
+        "mapNames": "readonly",
+        "musicAudible": "readonly",
+        "musicContext": "writable",
+        "musicFailures": "writable",
+        "musicImmersive": "readonly",
+        "musicPlaylistIndex": "writable",
+        "musicPlaylistKey": "writable",
+        "musicResting": "writable",
+        "musicRetryTimer": "writable",
+        "names": "readonly",
+        "officialCombatSoundRoot": "readonly",
+        "officialDamageSources": "readonly",
         "renderChatChannelSettings": "readonly",
         "selectChatChannel": "readonly",
-        "selectChatSendChannel": "readonly"
+        "selectChatSendChannel": "readonly",
+        "setMusicImmersive": "readonly",
+        "travelCueKeys": "readonly",
+        "travelCueSessions": "readonly",
+        "userMapPlaylist": "readonly",
+        "userMapPlaylists": "readonly"
       }
     },
     {
@@ -133,6 +172,18 @@
         "loadSocialOnce": "readonly"
       }
     },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/player-tables.js"
+      ],
+      "globals": {
+        "audioPrefs": "readonly",
+        "masterGain": "readonly",
+        "musicMapContext": "readonly",
+        "odinRblStage": "readonly",
+        "setMusicContext": "readonly"
+      }
+    },
     { "files": ["__scripts/classic-script-globals.json-end__"] },
     {
       "files": [
@@ -155,6 +206,7 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-tables.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

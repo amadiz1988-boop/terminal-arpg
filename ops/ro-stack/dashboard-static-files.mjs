@@ -390,6 +390,7 @@ const browserFiles = [
   "pet-showcase.js",
   "pet-sprite-source.js",
   "player-combat-event.mjs",
+  "player-tables.js",
   "player-web-observability.js",
   "poc/auction-v1/app.js",
   "poc/auction-v1/live-bootstrap.mjs",
