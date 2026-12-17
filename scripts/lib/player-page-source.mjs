@@ -18,3 +18,9 @@ export function readPlayerPage(files = PLAYER_PAGE_FILES, dir = PLAYER_PAGE_DIR,
 export function playerPageSource(override = {}) {
   return readPlayerPage(PLAYER_PAGE_FILES, PLAYER_PAGE_DIR, override);
 }
+
+// Serve a (mutated) playerPageSource() to a real page: the whole text goes out as app.js and the other files
+// go out empty, else the page loads each declaration twice and app.js dies on the redeclaration.
+export async function routePlayerPage(target, source) {
+  for (const name of PLAYER_PAGE_FILES) await target.route(url => url.pathname === `/${name}`, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: name === 'app.js' ? source : '' }));
+}
