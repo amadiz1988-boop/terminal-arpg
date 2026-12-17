@@ -308,6 +308,27 @@ void test('TW monsters: every mob row is a monster id Legacy draws from data/spr
   }
 });
 
+// R7: map-info (scripts/build-ro-map-info.mjs) lists every TW monster by its Chinese name and its only drop, Zeny. The amount is the Native
+// generator's rule (ghost-island-rathena tools/tw-monsters/tw_monsters.json zeny: 8 + 2 × Level, Rate 10000, db/import/mob_db_tw.yml).
+void test('TW monsters: map-info names each in Chinese, lists no item and one Zeny row (8 + 2 × level, 100%); RO monsters carry no zeny row', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { readTwMobs } = await import('./lib/odin-rbl-tw.mjs');
+  const tw = new Set(Object.keys(readTwMobs(repo)).map(Number));
+  const dir = join(repo, 'public/ro/data/map-info');
+  const maps = new Set();
+  for (const file of readdirSync(dir).filter(name => name.endsWith('.json'))) {
+    for (const mob of JSON.parse(readFileSync(join(dir, file), 'utf8')).monsters) {
+      for (const drop of mob.drops) assert.match(drop.name, /\p{Script=Han}/u, `${file} ${mob.id} item ${drop.itemId}: a Chinese name, not an English fallback`);
+      if (!tw.has(mob.id)) { assert.equal(mob.zeny, undefined, `${file} RO ${mob.id}`); continue; }
+      maps.add(file);
+      assert.match(mob.name, /^(TW)?[㐀-鿿]+$/u, `${file} ${mob.id}`);
+      assert.deepEqual([mob.drops, mob.zeny], [[], [{ amount: 8 + 2 * mob.level, ratePerTenThousand: 10000 }]], `${file} ${mob.id}`);
+    }
+  }
+  // 304 maps have TW monsters; 30 of them (ba_*, sp_rudus*, verus01/02, treasure_n1/2 …) have no map-info page at all (build-ro-map-info: 393 maps)
+  assert.equal(maps.size, 274, 'every map-info page of a map with TW monsters');
+});
+
 void test('TW monsters: the 11 TalesWeaver hit sounds their ACTs play are in the record, from the TW tree (odin-tw-mob-sound.mjs readies them)', async () => {
   const { TW_HIT_WAVS } = await import('../ops/ro-stack/dashboard/odin-tw-mob-sound.mjs');
   const { TW_DIR } = await import('./lib/odin-rbl-tw.mjs');

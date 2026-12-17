@@ -359,6 +359,11 @@ function monsterRecord(mobId, spawn) {
         description: twDescriptions.get(item.Id) ?? '本地化說明資料未收錄。',
       };
     }),
+    // G8L-211 TW monsters drop only Zeny (G8L-105 inline rows, db/import/mob_db_tw.yml). RO monsters' Zeny rows are not listed
+    // here: their map-info drops still show the source items (left for the user to decide, REPORT-r7).
+    ...(twMobIds.has(mobId) && mob.Zeny?.length
+      ? { zeny: mob.Zeny.map((row) => ({ amount: row.Zeny, ratePerTenThousand: row.Rate })) }
+      : {}),
   };
 }
 

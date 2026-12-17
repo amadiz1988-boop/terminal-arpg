@@ -320,7 +320,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 118,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1040,
@@ -592,7 +598,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 130,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }
