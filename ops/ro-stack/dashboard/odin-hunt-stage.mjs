@@ -26,6 +26,7 @@ import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
+import { isCave, setSkyCave } from './odin-gfx-sky.mjs';
 import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
@@ -51,7 +52,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   let pip = null, pipShown = false, pipAt = null, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
   // 每個頂點 9 個 float、前 3 個是世界座標 [x, −高, y]，同 Altitude.js:219 的換算）。導演用它判樹冠與近物（tops），取代「可走格估」。包 init 不改 vendor。
-  let top = null, topW = 0, cave = false; // cave：這張圖是不是洞穴類（enclosed，換圖時算一次，Altitude 已就緒）
+  let top = null, topW = 0, cave = false; // cave：這張圖是不是洞穴類（isCave：climateOf 室內且非建築室內，或 enclosed；換圖時算一次，Altitude 已就緒）
   const init = Models.init;
   Models.init = function hookedInit(gl, data) {
     try {
@@ -60,7 +61,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       top = w > 0 && w <= 2048 && h <= 2048 ? new Float32Array(w * h).fill(-1e9) : null; topW = w;
       if (top) for (let i = 0; i + 2 < b.length; i += 9) { const x = Math.round(b[i]), y = Math.round(b[i + 2]); if (x >= 0 && y >= 0) { const k = y * w + x; if (-b[i + 1] > top[k]) top[k] = -b[i + 1]; } }
     } catch { top = null; }
-    try { cave = enclosed(Altitude.width, Altitude.height, (x, y) => Altitude.getCellHeight(x, y), (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)); } catch { cave = false; }
+    let shut = false; try { shut = enclosed(Altitude.width, Altitude.height, (x, y) => Altitude.getCellHeight(x, y), (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)); } catch { shut = false; }
+    cave = isCave(String(MapRenderer.currentMap ?? '').replace(/\.(gat|rsw)$/i, ''), { building: DB.isIndoor(MapRenderer.currentMap) === true, enclosed: shut }); setSkyCave(MapRenderer.currentMap, cave); // 12/17 cave-nebula：洞穴＝地下城規則或幾何（中控 12/17 之三）
     droneJob(data?.buffer);
     return init.call(this, gl, data);
   };

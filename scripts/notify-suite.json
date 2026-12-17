@@ -31,6 +31,7 @@
     "scripts/test-f018-presence-mutations.mjs",
     "scripts/test-g211-act-sounds.mjs",
     "scripts/test-g211-asset-speed.mjs",
+    "scripts/test-g211-cave-nebula.mjs",
     "scripts/test-g211-chat-r4d-browser.mjs",
     "scripts/test-g211-cli-shutdown.mjs",
     "scripts/test-g211-combat-audio.mjs",

@@ -13,7 +13,7 @@ import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { setSkyLook } from './odin-sky.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch } from './odin-gfx-glsl.mjs';
-import { WEATHER, environment, gust, leavesNow, nightSeed, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
+import { WEATHER, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 import { gustBurst, installRain, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
@@ -339,7 +339,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const clockMs = () => forcedTime ?? serverNow() ?? Date.now(); // 伺服器時刻（app.js 從 state SSE full 的 ts 校正）；還沒收到就用裝置的 UTC 時刻
   function refreshEnv(t) {
     if (env && t - envAt < 1000) return;
-    envAt = t; env = environment(mapName, clockMs(), forcedWeather);
+    envAt = t; env = environment(mapName, clockMs(), forcedWeather, skyCaveOf(mapName)); // 洞穴（isCave）沒有天氣、不看日夜
   }
   // 點光源（火把、夜燈）：每幀挑，地面與模型著色器同一組
   let lightsNow = [];
@@ -593,7 +593,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const mist = [0.84 + (0.47 - 0.84) * sm, 0.86 + (0.43 - 0.86) * sm, 0.9 + (0.39 - 0.9) * sm, 0.3 + (SMOG_MIST_ALPHA - 0.3) * sm]; // 工業霧霧團＝原廠 cloud3 顏色與不透明度（CloudWeatherEffect.js:28 PROFILE 233 [0.47, 0.43, 0.39, 0.78]；R2：0.42 看不出來）
     weather.frame(plan && { ...plan, view: viewNow, proj: projW, center: me?.position ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * wv, d[1] * wv], tint: env.tod.tint, mist });
     const t = now();
-    if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62]) : null); } // 天空每秒換一次（時段、雲量）
+    if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62], { map: mapName, cave: skyCaveOf(mapName), night: nightOf(clockMs()) }) : null); } // 天空每秒換一次（時段、雲量）
   }
   const weatherList = () => { const p = weatherPlan(); return p ? [['snow', PARTICLE.snow], ['petal', PARTICLE.petal], ['leaf', PARTICLE.leaf]].filter(([k]) => p.target[k] > 0.02).map(([k, id]) => [id, p.target[k] * 100]) : []; }; // 診斷：我們這一刻要畫的雪／花／葉
   const fxWeather = EffectManager.render;

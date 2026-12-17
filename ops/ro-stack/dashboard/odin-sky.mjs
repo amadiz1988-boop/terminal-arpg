@@ -30,10 +30,21 @@ const FRAGMENT = [ // one string per line (joined by NL)
   'uniform vec3 uGlow;     // dusk glow colour near the sun',
   'uniform sampler2D uPhotoA; uniform sampler2D uPhotoB; // 照片天空: the two panoramas (wrap S repeat: the 0/1 edge of u is one seamless ring)',
   'uniform vec4 uMix;      // (weight of A, weight of B, u offset of A, u offset of B); 1 - A - B: the gradient',
-  'uniform vec3 uGainA; uniform vec3 uGainB; // each photo darkened for the night',
+  'uniform vec3 uGainA; uniform vec3 uGainB; // each photo darkened for the night (a nebula: its brightness)',
+  'uniform vec4 uNebA; uniform vec4 uNebB; // 星雲 (cave-nebula): (1 = this slot is a nebula, centre x, centre y, half size) on the stereographic plane; 0 = a panorama photo',
+  'uniform float uBelow;   // a cave: under the horizon the same nebula sky again at this brightness (turned and zoomed: no mirror, no seam); 0 = the haze',
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p)) + 65536); return float(hu(q.x * 1597334677U ^ q.y * 3812015801U) >> 8) / 16777216.0; }',
-  'vec3 sky(vec3 d, float h) { // h >= 0',
+  // a nebula is not a panorama: the upper hemisphere is laid on a plane by the stereographic projection (conformal: shapes are not stretched; 0 at the zenith,',
+  // 1 on the horizon), the picture is a disc on it, faded out into the deep-space gradient and its stars before the horizon (one picture, nothing repeats).',
+  'vec3 tap(sampler2D s, vec4 neb, float off, vec3 d, float h, float lo, vec3 base, vec3 gain) {',
+  '  if (neb.x < 0.5) return texture(s, vec2(atan(d.x, d.z) * 0.15915494 + off, 1.0 - asin(h) * 0.63661977)).rgb * gain; // azimuth, elevation (0 at the horizon)',
+  '  float a = off * 6.2831853; vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * d.xz / (1.0 + h);',
+  '  vec2 q = (p * mix(1.0, 0.62, lo) + lo * vec2(0.17, -0.12) - neb.yz) / neb.w * 0.5; // under the horizon (lo 1): another part of the picture',
+  '  float edge = smoothstep(0.5, 0.42, length(q)) * smoothstep(1.0, 0.72, length(p));',
+  '  return base + texture(s, q + 0.5).rgb * edge * gain;',
+  '}',
+  'vec3 sky(vec3 d, float h, float lo) { // h >= 0',
   '  vec3 base = mix(uZenith, uHorizon, pow(1.0 - h, 3.2));',
   '  vec3 sunDir = normalize(uSun);',
   '  float sun = max(dot(d, sunDir), 0.0), moon = max(dot(d, -sunDir), 0.0);',
@@ -42,16 +53,16 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '  vec3 sd = d / max(h, 0.05); vec2 cell = floor(sd.xz * 90.0); float star = step(0.9965, hash(cell)) * smoothstep(0.35, 0.0, length(fract(sd.xz * 90.0) - 0.5));',
   '  base += vec3(0.9, 0.93, 1.0) * star * uLook.y * (1.0 - uLook.x) * smoothstep(0.05, 0.3, h); // stars on a clear night',
   '  base += vec3(0.86, 0.9, 1.0) * (smoothstep(0.9993, 0.9996, moon) * 0.9 + pow(moon, 60.0) * 0.12) * uLook.y * (1.0 - uLook.x * 0.8); // the moon: opposite the sun (odin-gfx.mjs sunL at night)',
-  '  float u = atan(d.x, d.z) * 0.15915494, v = 1.0 - asin(h) * 0.63661977; // azimuth, elevation (0 at the horizon)',
-  '  vec3 a = texture(uPhotoA, vec2(u + uMix.z, v)).rgb * uGainA, b = texture(uPhotoB, vec2(u + uMix.w, v)).rgb * uGainB;',
+  '  float k = mix(1.0, uBelow, lo); vec3 a = tap(uPhotoA, uNebA, uMix.z, d, h, lo, base, uGainA * k), b = tap(uPhotoB, uNebB, uMix.w, d, h, lo, base, uGainB * k);',
   '  return base * (1.0 - uMix.x - uMix.y) + a * uMix.x + b * uMix.y;',
   '}',
   'void main() {',
   '  vec3 d = normalize(uToWorld * vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0));',
   '  float h = -d.y; // how far above the horizon the ray points (1: straight up)',
-  '  if (h >= 0.0) { color = vec4(sky(d, min(h, 1.0)), 1.0); return; }',
+  '  if (h >= 0.0) { color = vec4(sky(d, min(h, 1.0), 0.0), 1.0); return; }',
+  '  if (uBelow > 0.0) { vec2 r = mat2(-0.737, 0.675, -0.675, -0.737) * d.xz; color = vec4(sky(normalize(vec3(r.x, -d.y, r.y)), min(-h, 1.0), 1.0), 1.0); return; } // a cave: the sky below, turned 137.5°',
   '  vec3 f = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-6)); // the same azimuth on the horizon: the land starts from the sky colour there',
-  '  color = vec4(mix(sky(f, 0.0), uHaze * (1.0 - 0.7 * uLook.y), smoothstep(0.0, -0.22, h)), 1.0); // the haze darkens at night',
+  '  color = vec4(mix(sky(f, 0.0, 0.0), uHaze * (1.0 - 0.7 * uLook.y), smoothstep(0.0, -0.22, h)), 1.0); // the haze darkens at night',
   '}',
 ].join(NL);
 export const SKY_SHADERS = Object.freeze({ vertex: VERTEX, fragment: FRAGMENT }); // G8L-211 天氣補齊 R2: the tests compile and draw them in a real WebGL2
@@ -74,20 +85,39 @@ export const SKY_PHOTOS = Object.freeze({
   dusk: photo('belfast_sunset', 0.65, { sha256: '209798dd67bf73df643d5afb8c64e41e95e0538e18eac53ee6f1222023dd7917', bytes: 68640 }, { sha256: 'e827e4efe26db35903671662aeffd3bf034e76322c861b9ba4b7bf201d729bc2', bytes: 22070 }),
   night: photo('qwantani_moonrise', 0.598, { sha256: '8a593d3c9865b51baed8c497381018363f3d4db24e5e7a11d0bbe0cfe2fdf1f8', bytes: 182456 }, { sha256: 'b7db9fe04b3e1d8bba531727031f371d2873c8785c50c12a1d48d0e0797bbd08', bytes: 40450 }),
 });
-export const skyPhotoUrl = (kind, small) => { const p = SKY_PHOTOS[kind], f = small ? p.small : p.big; return `${SKY_ROOT}${p.file}${small ? '' : '-4k'}.webp?v=${f.sha256.slice(0, 12)}`; };
+// 星雲（cave-nebula）：NASA／ESA／CSA 公開影像（署名在設定頁 odin-sky-credits），方形裁切、飽和 0.9＋gamma 1.15 已烘進檔（nebula-compare 示意圖 mock.py），
+// gain＝畫的時候的亮度（示意圖 0.55～0.62：不要太亮，角色與傷害數字永遠最顯眼）；place＝立體投影平面上的 [中心 x, 中心 y, 半徑]（整片天 [0, 0, 0.86]；
+// lion＝天上一顆發光的大眼睛，不鋪滿天）。和照片同一套下載、上傳、交叉淡入；檔案同樣不進 Git、放 public/ro/client/sky/。
+const nebula = (file, gain, place, big, small) => Object.freeze({ file, gain, nebula: true, place: Object.freeze(place), big: Object.freeze(big), small: Object.freeze(small) });
+const WHOLE = [0, 0, 0.86];
+export const NEBULAE = Object.freeze({
+  trifid: nebula('nebula-trifid', 0.62, WHOLE, { sha256: 'f855ab95b150190945f9b9d2bd8f33f221a773edaa96c3c6c9b16b7486894a8c', bytes: 101122, px: 2048 }, { sha256: 'f2a06663045dd571db1682b15b52f2ed75551e8ec18f6a53aeefc938b9bfba55', bytes: 41538, px: 1024 }),
+  cathead: nebula('nebula-cathead', 0.62, WHOLE, { sha256: 'fdf84e77f53b3343d0c699f8df40f4f4fcdacd11e9b016acc5641015e141522b', bytes: 116830, px: 1792 }, { sha256: '91bbd84d456de8d1ecb7b627e1b9baee6a3663fa0e013a150a493ba8982ad8b0', bytes: 56544, px: 896 }),
+  cliffs: nebula('nebula-cliffs', 0.55, WHOLE, { sha256: '71bed4b9ae2af5bd0d5629d53a67d1d22484cb5e9220489944606d2667bb20fc', bytes: 113612, px: 1536 }, { sha256: 'e0091f0feaed6e42cadebbf129a7422a8c3123b17cf0268331b3b503eaaf5e2e', bytes: 58436, px: 768 }),
+  tarantula: nebula('nebula-tarantula', 0.6, WHOLE, { sha256: '4c4515209573dd70e4d1ede6ddf6533acb130ea39069d6a12794d1457f7f5222', bytes: 115512, px: 1536 }, { sha256: '6953c17b484599fb2c3ef590a0a687e49853f55be5bd2f1bf068d616bd931a33', bytes: 57304, px: 768 }),
+  pillars: nebula('nebula-pillars', 0.58, WHOLE, { sha256: 'f5fb8578b26fc54583ea6bb0e99a62b91b7038cdbf095e8cbd4e5290ae0a0421', bytes: 117848, px: 1024 }, { sha256: '0d947cbd58ccb981a844c2c54fd6826340969b15683d61daace72c2dd1d787b4', bytes: 50414, px: 512 }),
+  yso: nebula('nebula-yso', 0.58, WHOLE, { sha256: '68ee7c07df578b07ef87f1cf647f5c7b9cb74d66d687df882dca951796751501', bytes: 115238, px: 2048 }, { sha256: '670c7d379436c1ade8593ec80a73b127db69df021ea0578afb27a3354004d358', bytes: 54486, px: 1024 }),
+  lion: nebula('nebula-lion', 0.7, [0, 0.5, 0.2], { sha256: 'f4ac0b3209cf5326e2c9ceee7543517cb2ec7ca3a54af9bc31ea9446d05b0a8c', bytes: 53644, px: 1024 }, { sha256: 'd683dbba5dca9ae20dfa1f585049bacaea5cc156a0cbf5f8d8b5c766c68db2d5', bytes: 20174, px: 512 }),
+});
+const entryOf = kind => (Object.hasOwn(SKY_PHOTOS, kind) ? SKY_PHOTOS[kind] : NEBULAE[kind]);
+export const skyPhotoUrl = (kind, small) => { const p = entryOf(kind), f = small ? p.small : p.big; return `${SKY_ROOT}${p.file}${small ? '' : p.nebula ? '-hd' : '-4k'}.webp?v=${f.sha256.slice(0, 12)}`; };
 // fade：換照片幾秒混完；drift／period：雲飄＝整張照片左右慢慢擺（u 的振幅、秒；只擺不轉，太陽留在 uSun 附近）；night：夜景照片壓暗（ref/skymock.py）；
 // retry：下載失敗多久後再試（毫秒）；units：用的貼圖單元（Legacy 用 0～、畫面增強 8～13）；strips：上傳切幾條、一幀一條（4096×1024 一次上傳
 // 在桌機就要 63～121 ms，切 8 條每條 2 MB；單次 ≤50 ms，12/09 零卡頓規定）。
+export const NEBULA_BELOW = 0.5; // 洞穴往下看（中間與牆外的黑洞）：星雲約天空的一半亮
 export const PHOTO = Object.freeze({ fade: 6, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]), strips: 8 });
 // 這一刻要哪張（只看 setSkyLook 給的 look，不另立天氣來源）：陰雨＞黃昏（glow 是黃昏強度，odin-gfx-weather.mjs skyLookOf；比夜深強時）＞夜＞多雲＞晴。
+// 星雲（cave-nebula）：洞穴一律是它的星雲；野外只有晴或少雲（cover < 0.33，同晴／多雲的分界）的夜裡換成今晚那張，多雲、陰雨照舊是雲。
 export function photoOf(l) {
-  const cover = Number(l?.cover) || 0, night = Number(l?.night) || 0, dusk = Number(l?.glow?.[0]) || 0;
+  const cover = Number(l?.cover) || 0, night = Number(l?.night) || 0, dusk = Number(l?.glow?.[0]) || 0, neb = Object.hasOwn(NEBULAE, l?.nebula ?? '') ? l.nebula : null;
+  if (l?.cave === true && neb) return neb;
   if (cover >= 0.67) return 'overcast';
   if (dusk >= 0.3 && dusk >= night) return 'dusk'; // 日落前後：天邊的紅還比夜深的時候
-  if (night >= 0.5) return 'night';
+  if (night >= 0.5) return neb && cover < 0.33 ? neb : 'night';
   return cover >= 0.33 ? 'cloudy' : 'clear';
 }
-const gainOf = l => PHOTO.night.map(g => 1 + (g - 1) * (Number(l.night) || 0)); // 越晚越暗（night 0～1，skyLookOf；夜景照片在夜深＝PHOTO.night，雨夜的陰天照片也是）
+// 照片越晚越暗（night 0～1，skyLookOf；夜景照片在夜深＝PHOTO.night，雨夜的陰天照片也是）；星雲隨夜深從 0 亮到自己的 gain（night 0.4→0.9：黃昏→夜→清晨平滑，洞穴 night＝1）
+const gainOf = (l, kind) => { const e = entryOf(kind), n = Number(l.night) || 0; return e.nebula ? [0, 0, 0].map(() => e.gain * Math.min(1, Math.max(0, (n - 0.4) / 0.5))) : PHOTO.night.map(g => 1 + (g - 1) * n); };
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -107,7 +137,7 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
     gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB'].map(name => [name, gl.getUniformLocation(program, name)]));
+    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow'].map(name => [name, gl.getUniformLocation(program, name)]));
     vao = gl.createVertexArray(); // its own vertex array: Legacy's renderers keep their attributes on the default one
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -140,7 +170,9 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
     if (++p.next < PHOTO.strips) return;
     p.image.close?.(); incoming = { kind: p.kind, tex: p.tex, from: tick }; pending = null; loading = null;
   }
-  const offset = (kind, sun, tick) => SKY_PHOTOS[kind].sun - Math.atan2(sun[0], sun[2]) / (2 * Math.PI) + PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period);
+  const offset = (kind, sun, tick) => (entryOf(kind).nebula ? 0 : entryOf(kind).sun - Math.atan2(sun[0], sun[2]) / (2 * Math.PI)) + PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period);
+  const nebOf = slot => { const e = slot && entryOf(slot.kind); return e?.nebula ? [1, ...e.place] : [0, 0, 0, 0]; };
+  const fits = slot => Boolean(slot) && (look.cave !== true || nebOf(slot)[0] === 1); // 洞穴裡不畫任何照片（換圖時還在顯示卡上的藍天照片權重 0，只剩深空漸層）
   return {
     // Inside MapRenderer.onRender, where Legacy draws its sky. Legacy's state (Renderer.js:179-182: depth test LEQUAL, blending) is left as found.
     draw(gl, modelView, projection, tick, haze = DEFAULT_HAZE) {
@@ -158,8 +190,9 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
       gl.uniform3f(uniforms.uSun, ...look.sun); gl.uniform3f(uniforms.uZenith, ...look.zenith); gl.uniform3f(uniforms.uHorizon, ...look.horizon);
       gl.uniform4f(uniforms.uLook, look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(uniforms.uGlow, ...look.glow);
       const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
-      gl.uniform4f(uniforms.uMix, shown ? 1 - mix : 0, incoming ? mix : 0, a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
-      const gain = gainOf(look); gl.uniform3f(uniforms.uGainA, ...gain); gl.uniform3f(uniforms.uGainB, ...gain);
+      gl.uniform4f(uniforms.uMix, fits(shown) ? 1 - mix : 0, fits(incoming) ? mix : 0, a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
+      gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind) : [1, 1, 1]));
+      gl.uniform4f(uniforms.uNebA, ...nebOf(a)); gl.uniform4f(uniforms.uNebB, ...nebOf(b)); gl.uniform1f(uniforms.uBelow, look.cave === true ? NEBULA_BELOW : 0);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
       gl.activeTexture(gl.TEXTURE0);

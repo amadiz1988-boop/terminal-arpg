@@ -29,7 +29,7 @@ void test('落葉頻率（使用者 12/17「楓葉出現頻率很高」）：場
 
 // ---- 圖→天氣候選表 ----
 void test('weather: 圖→天氣候選表（Legacy 地圖表＋台服常識）；奇怪的輸入一律當室內', () => {
-  const want = { xmas: 'polar', xmas_fild01: 'polar', einbroch: 'industrial', ein_fild01: 'industrial', einbech: 'industrial', niflheim: 'misty', nif_fild01: 'misty', glast_01: 'misty',
+  const want = { xmas: 'polar', xmas_fild01: 'polar', einbroch: 'industrial', ein_fild01: 'industrial', einbech: 'industrial', niflheim: 'misty', nif_fild01: 'misty', glast_01: 'indoor',
     amatsu: 'blossom', ama_fild01: 'blossom', gonryun: 'blossom', louyang: 'blossom', payon: 'autumn', pay_fild04: 'autumn', pay_arche: 'autumn', hugel: 'autumn', hu_fild01: 'autumn',
     prontera: 'temperate', morocc: 'desert', rachel: 'snow', comodo: 'tropic', payon_in01: 'indoor', ein_dun01: 'indoor', ama_in01: 'indoor', 'PAYON.gat': 'autumn' };
   for (const [map, c] of Object.entries(want)) assert.equal(climateOf(map.replace(/\.gat$/, '')), c, map);
@@ -636,9 +636,9 @@ void test('R2 smog: 工業霧＝原廠 cloud3 灰褐、Legacy 霧起點拉到 0�
 });
 
 void test('地下水道、螞蟻洞等代號沒有 _dun 的洞穴也算室內：沒有天氣（使用者 12/17 地下水道起霧）', () => {
-  for (const m of ['prt_sewb1', 'prt_sewb4', 'anthell01', 'orcsdun02', 'moc_pryd01', 'moc_prydb1', 'gl_prison1', 'gl_sew01', 'gl_knt02', 'treasure01', 'iz_d04_i', 'prt_mz03_i', 'tur_d04ia', 'abbey02', 'abyss_03', 'juperos_01', 'ra_san03', 'thor_v01'])
+  for (const m of ['prt_sewb1', 'prt_sewb4', 'anthell01', 'orcsdun02', 'moc_pryd01', 'moc_prydb1', 'gl_prison1', 'gl_sew01', 'gl_knt02', 'treasure01', 'iz_d04_i', 'prt_mz03_i', 'tur_d04ia', 'abbey02', 'abyss_03', 'juperos_01', 'ra_san03', 'thor_v01', 'glast_01', 'gl_chyard'])
     assert.equal(climateOf(m), 'indoor', m);
-  for (const m of ['prt_fild08', 'mjolnir_01', 'glast_01', 'gl_chyard', 'moc_ruins', 'rachel', 'thor_camp', 'izlude', 'izlu2dun', 'prontera', 'mid_camp', 'moc_fild01']) assert.notEqual(climateOf(m), 'indoor', m);
+  for (const m of ['prt_fild08', 'mjolnir_01', 'moc_ruins', 'rachel', 'thor_camp', 'izlude', 'izlu2dun', 'prontera', 'mid_camp', 'moc_fild01']) assert.notEqual(climateOf(m), 'indoor', m);
 });
 void test('起霧＋鏡頭拉到最遠不會整片白：霧的起訖跟著鏡頭往後推，主角身上的霧和預設鏡頭一樣濃（使用者 12/17）', () => {
   const heroFog = zoom => { const r = gfxRig('prt_fild08', {}, { zoom, getLatitude: () => 60 }), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };
