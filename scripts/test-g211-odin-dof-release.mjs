@@ -11,7 +11,8 @@ const W = 1170, H = 2532; // 390×844 × DPR 3
 const BPP = { DEPTH_COMPONENT24: 4, DEPTH_COMPONENT16: 2, RGBA8: 4, RGB: 4 };
 
 function world(opts = {}) {
-  const live = new Map(), state = { tex: null, rb: null, fb: null, attach: new Map() };
+  const live = new Map(), state = { tex: null, rb: null, fb: null, attach: new Map(), peak: 0 };
+  const high = () => { state.peak = Math.max(state.peak, [...live.values()].reduce((a, b) => a + b, 0)); };
   let id = 0;
   const make = kind => { const o = { kind, id: ++id }; live.set(o, 0); return o; };
   const gone = o => { if (o) live.delete(o); };
@@ -22,8 +23,8 @@ function world(opts = {}) {
       return {
         createTexture: () => make('tex'), createRenderbuffer: () => make('rb'), createFramebuffer: () => make('fb'), createBuffer: () => make('buf'),
         bindTexture: (_, o) => { state.tex = o; }, bindRenderbuffer: (_, o) => { state.rb = o; }, bindFramebuffer: (_, o) => { state.fb = o; },
-        texImage2D: (_t, _l, fmt, w, h) => { if (state.tex && live.has(state.tex)) live.set(state.tex, w * h * (BPP[fmt] ?? 4)); },
-        renderbufferStorage: (_t, fmt, w, h) => { if (state.rb && live.has(state.rb)) live.set(state.rb, w * h * (BPP[fmt] ?? 4)); },
+        texImage2D: (_t, _l, fmt, w, h) => { if (state.tex && live.has(state.tex)) live.set(state.tex, w * h * (BPP[fmt] ?? 4)); high(); },
+        renderbufferStorage: (_t, fmt, w, h) => { if (state.rb && live.has(state.rb)) live.set(state.rb, w * h * (BPP[fmt] ?? 4)); high(); },
         framebufferTexture2D: (_t, at, _tt, o) => { state.attach.set(`${state.fb?.id}:${at}`, o); },
         framebufferRenderbuffer: (_t, at, _rt, o) => { state.attach.set(`${state.fb?.id}:${at}`, o); },
         deleteTexture: gone, deleteRenderbuffer: gone, deleteFramebuffer: gone, deleteBuffer: gone,
@@ -60,7 +61,8 @@ function world(opts = {}) {
   // a bad 5 s window (every frame 40 ms) steps the level down once
   let tick = 1;
   const badWindow = () => { for (let i = 0; i <= 130; i++) dof.sample(40, (tick += 40)); };
-  return { gl, live, dof, pass, fbos, bytes, depthOf, frame, badWindow, untold };
+  const peakFrom = () => { state.peak = bytes(); return () => state.peak; }; // peakFrom() then read(): the most bytes held at once since
+  return { gl, live, dof, pass, fbos, bytes, depthOf, frame, badWindow, untold, peakFrom };
 }
 
 const depth24 = W * H * 4, depth16 = W * H * 2, halves = 2 * Math.ceil(W / 2) * Math.ceil(H / 2) * 4;
@@ -74,6 +76,18 @@ void test('dof release: off holds Legacy\'s own DEPTH16 renderbuffer; on puts th
   w.dof.set(false);
   assert.equal(w.depthOf(w.fbos[0]).kind, 'rb', 'off: a renderbuffer back on the buffer (the scene keeps its depth test)');
   assert.equal(w.bytes(), base, 'off: back to the bytes before');
+});
+
+// G8L-211 iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：換深度時先刪舊的再建新的；舊寫法先建後刪，兩組各多一份深度（DPR3 全螢幕約 +27 MB 的瞬間峰值）。
+void test('dof release (iphone-hang): swapping the depth never holds the old and the new at once (on, degrade, off)', () => {
+  const w = world(), base = w.bytes();
+  let read = w.peakFrom(); w.dof.set(true); w.frame(2);
+  assert.equal(read(), w.bytes(), 'on: the peak is the end state (renderbuffer freed before the depth texture is made)');
+  const on = w.bytes(); read = w.peakFrom(); w.badWindow(); w.frame(1);
+  assert.equal(read(), on, 'degrade to tilt: depth texture freed before the renderbuffer is made');
+  w.dof.set(false); w.dof.set(true); read = w.peakFrom(); w.dof.set(false);
+  assert.ok(read() <= Math.max(on, base + halves), 'off: never above the state before');
+  assert.equal(w.bytes(), base);
 });
 
 void test('dof release: 10 times on and off, the same bytes every time; on again the depth path still reads its depth texture', () => {

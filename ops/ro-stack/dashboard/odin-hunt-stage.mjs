@@ -30,6 +30,7 @@ import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipCrop, pi
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
+import { trackGlState } from './odin-gfx.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO } from './odin-drone.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
@@ -42,11 +43,28 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
   // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
   const guard = createComicGuard(); let comicWas = false, resumed = false;
-  // 真機紀錄（odin-hunt-diary.mjs，G8L-211 crash-report）：地圖畫面每一幀都記（每 10 秒一筆水位）；where()：舞台給地圖與畫面增強等級；模式在這裡判。
-  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', dofLevel: cinema.diagnostics().dof?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
+  // 真機紀錄（odin-hunt-diary.mjs，G8L-211 crash-report）：地圖畫面每一幀都記（開頁前 90 秒每 5 秒、之後每 10 秒一筆水位；iphone-hang 加 texMB／canvasMB）；where()：舞台給地圖與畫面增強等級；模式在這裡判。
+  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', dofLevel: cinema.diagnostics().dof?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
   // R4：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）；context lost 時 handle 全作廢，下次用到時重建。
-  const panes = createPanes();
-  try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); }); } catch { /* no canvas yet */ }
+  const panes = createPanes({ track: trackGlState }); // iphone-hang 18:00：GL 狀態讀 odin-gfx 記下的值
+  try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); }); Renderer.canvas?.addEventListener('webglcontextrestored', () => diary.note('restored')); } catch { /* no canvas yet */ }
+  // iphone-hang 17:15（一按沉浸就卡死）：進場後第一次畫子畫面／分格各記一筆（step pip1／comic1），下次卡死看得到死在哪一步。
+  // iphone-hang 18:00：主畫布實際的多重取樣數（gl.SAMPLES 問的是目前綁的繪製緩衝，所以只在綁著預設緩衝時問、記下來；切全螢幕／視窗時畫布換大小，同樣在水位列裡）
+  let samples = null;
+  const canvasSamples = () => { const g = Renderer.gl; try { if (g && !g.getParameter(g.DRAW_FRAMEBUFFER_BINDING)) samples = g.getParameter(g.SAMPLES); } catch { /* lost */ } return samples; };
+  let firstPip = false, firstComic = false;
+  // iphone-hang 17:15：全螢幕（odin-fs）穩定 WARM_MS、沒開沉浸時，等一個閒置時段先編好沉浸要用的著色器（景深 cinema.warm、合成 panes.prepare；只編譯，不配置緩衝），
+  // 按下時不再同步編譯。一次性（同 odin-rbl-stage lookIdle 的閒置寫法）；沒等到就照舊在按下時編。
+  const WARM_MS = 3000; let warmFrom = 0, warmed = false;
+  const warmIdle = run => (typeof globalThis.requestIdleCallback === 'function' ? globalThis.requestIdleCallback(() => run(), { timeout: 1000 }) : setTimeout(() => run(), 1));
+  function warmUp(tick) {
+    if (warmed || wanted) return;
+    const full = Boolean(globalThis.document?.documentElement?.classList.contains('odin-fs'));
+    warmFrom = full ? warmFrom || tick : 0;
+    if (!full || tick - warmFrom < WARM_MS) return;
+    warmed = true;
+    warmIdle(() => { if (wanted) return; try { cinema.warm(); panes.prepare(Renderer.getContext()); diary.mark('step', 'warm'); } catch { /* not warmed: compiled on the press, as before */ } });
+  }
   try { globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumed = true; }); } catch { /* no DOM */ }
   let pip = null, pipShown = false, pipAt = null, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
@@ -295,14 +313,17 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       if (comicWas !== Boolean(show.comic)) diary.note(show.comic ? 'comicStart' : 'comicEnd');
       comicWas = Boolean(show.comic);
       if (show.pip || show.comic) { if (lastTick) pacer.sample(tick - lastTick, tick); } else pacer.idle(tick);
+      if (show.pip && firstPip && pacer.due()) { firstPip = false; diary.mark('step', 'pip1'); }
       if (show.pip && pacer.due()) { const a = place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height], a); }
       if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }
+      if (show.comic && firstComic) { firstComic = false; diary.mark('step', 'comic1'); }
       const rect = show.comic ? comicDraw(show.comic, tick, gl) : null;
       if (!show.comic) comicHide();
       if (show.lift > 0) fogUp(show.lift); else if (!drone.on()) fogDown(); // 洞穴俯瞰：霧往後推（同空拍機 fogUp；Legacy 的霧從眼睛算，飛高了地面全在霧裡）
       write(show.main);
       if (rect || shifted) project(show.main.fov, rect); else lens(show.main.fov);
     } else { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); if (shifted) project(Renderer.vFov); }
+    if (!flown && !show) warmUp(tick);
     lastTick = tick;
     const out = legacy(tick, gl);
     if (!pipShown) panes.drop(gl, pip); // 子畫面收起：刪它的貼圖
@@ -320,8 +341,11 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       wanted = Boolean(on);
       if (on && exploring() && droneStart(tick)) return;
       if (!on && drone.on()) { droneEnd(false); return; }
-      director.set(on, tick); cinema.set(Boolean(on)); guard.reset(); comicWas = false;
-      if (on) { diary.note('enter'); panes.prepare(Renderer.getContext()); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
+      if (on) { diary.mark('enterPress', 'press'); firstPip = firstComic = true; } // 按下當下、任何配置之前（iphone-hang 17:15）
+      director.set(on, tick); if (on) diary.mark('step', 'director');
+      cinema.set(Boolean(on)); if (on) diary.mark('step', 'cinema');
+      guard.reset(); comicWas = false;
+      if (on) { diary.note('enter'); panes.prepare(Renderer.getContext()); diary.mark('step', 'panes'); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
       if (!on) { fogDown(); if (pip) { pip.hidden = true; pipShown = false; } comicHide(); panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。

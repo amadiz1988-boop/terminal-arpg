@@ -371,7 +371,7 @@ function boot(aliases) {
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
-  Renderer.gl = getContext(Renderer.canvas); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
+  Renderer.gl = getContext(Renderer.canvas, { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true }); countGl(Renderer.gl); // iphone-hang 18:00: Legacy's defaults (Utils/WebGL.js:31-36) but no multisampled canvas (the scene is drawn in PostProcess's FBO; DPR 3 full screen x4 samples) // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), level => gfxLevel(level))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv, () => glassOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();

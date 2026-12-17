@@ -109,6 +109,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   // 包 1 depth of field (odin-dof.mjs) on Legacy's post-process chain, installed the first time 沉浸模式 is on (Legacy's context exists by then).
   // It stands down whenever a Legacy pass registered before it must be last (VerticalFlip, Blind, performance mode's Upsampling).
   let dof = null, lastFrameTick = 0, probeCard = null, aimed = { strength: 0 };
+  const install = () => { if (!dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); return Boolean(dof); };
   const wantProbe = () => { try { return new URLSearchParams(globalThis.location?.search ?? '').has('odinPerf'); } catch { return false; } };
   function optics(tick) {
     const o = director().optics();
@@ -148,10 +149,13 @@ export function installCinema({ director, lens, film: filmed = true }) {
     // 子畫面那一次繪製全清楚（FOCUS-RULES #12、R11），畫完把主畫面的焦點放回去。
     sharp(draw) { dof?.aim({ strength: 0 }); try { draw(); } finally { dof?.aim(aimed); } },
     frame: tick => { if (director().on()) optics(tick); },
+    // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
+    // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。
+    warm() { if (!dof && install()) dof.set(false); },
     set(on) {
       film?.set(on);
       if (on) film?.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)
-      if (on && !dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode });
+      if (on) install();
       dof?.set(on); lastFrameTick = 0;
       if (on && dof && wantProbe() && !probeCard) dof.probe(Renderer.tick);
       if (!on) { lens(15); probeCard?.remove(); probeCard = null; }

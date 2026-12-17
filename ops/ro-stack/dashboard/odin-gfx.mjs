@@ -211,19 +211,42 @@ export function cloudMean(table, amount = GFX.cloud) {
 
 // 我們要還原的幾個 GL 狀態：在 gl 上包一層記下來，不用 gl.getParameter 查（Chrome 的 getParameter 要和 GPU 程序同步：R4 實量手機 4 倍降速下
 // 每幀約 2.7 ms，是整個畫面增強最大的成本）。只記值、照原樣呼叫，Legacy 的行為不變。初值在安裝時查一次。
+// G8L-211 iphone-hang 18:00（沉浸分格每幀每格查約 18 個 GL 狀態，odin-hunt-panes kept）：同一個 gl 只包一次（tracked），分格要還原的也記在這裡：
+// 讀取緩衝、目前貼圖單元與各單元的 2D 貼圖、0 號 sampler、VAO、開關（TRACKED_CAPS）、顏色遮罩、清除色、裁切框。刪掉的物件照 GL 規則回到 null（刪掉綁著的＝解除綁定）。
+const tracked = new WeakMap();
+export const TRACKED_CAPS = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
 export function trackGlState(gl) {
+  if (tracked.has(gl)) return tracked.get(gl);
   const s = { fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), program: gl.getParameter(gl.CURRENT_PROGRAM), buffer: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
-    viewport: [...(gl.getParameter(gl.VIEWPORT) ?? [0, 0, 0, 0])], blend: [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)), depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) ?? true };
+    viewport: [...(gl.getParameter(gl.VIEWPORT) ?? [0, 0, 0, 0])], blend: [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)), depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) ?? true,
+    readFb: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) ?? null, unit: gl.getParameter(gl.ACTIVE_TEXTURE) ?? gl.TEXTURE0, tex2d: new Map(), sampler0: gl.getParameter(gl.SAMPLER_BINDING) ?? null, vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) ?? null,
+    on: Object.fromEntries(TRACKED_CAPS.map(k => [gl[k], Boolean(gl.isEnabled?.(gl[k]))])), mask: [...(gl.getParameter(gl.COLOR_WRITEMASK) ?? [true, true, true, true])], clear: [...(gl.getParameter(gl.COLOR_CLEAR_VALUE) ?? [0, 0, 0, 0])], scissor: [...(gl.getParameter(gl.SCISSOR_BOX) ?? [0, 0, 0, 0])] };
+  s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null);
+  tracked.set(gl, s);
   // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）
   const bindFramebuffer = gl.bindFramebuffer.bind(gl), useProgram = gl.useProgram.bind(gl), bindBuffer = gl.bindBuffer.bind(gl), viewport = gl.viewport.bind(gl);
   const blendFunc = gl.blendFunc.bind(gl), blendFuncSeparate = gl.blendFuncSeparate.bind(gl), depthMask = gl.depthMask.bind(gl);
-  gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; bindFramebuffer(t, fb); };
+  gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; if (t !== gl.DRAW_FRAMEBUFFER) s.readFb = fb; bindFramebuffer(t, fb); };
   gl.useProgram = p => { s.program = p; useProgram(p); };
   gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; bindBuffer(t, b); };
   gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; viewport(x, y, w, h); };
   gl.blendFunc = (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; blendFunc(a, b); };
   gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; blendFuncSeparate(a, b, c, d); };
   gl.depthMask = m => { s.depthMask = m; depthMask(m); };
+  // 新加的（iphone-hang）：沒有這個方法的 context（測試替身）就不包
+  const wrapGl = (name, fn) => { const f = gl[name]?.bind(gl); if (f) gl[name] = fn(f); };
+  wrapGl('activeTexture', f => u => { s.unit = u; f(u); });
+  wrapGl('bindTexture', f => (t, tex) => { if (t === gl.TEXTURE_2D) s.tex2d.set(s.unit, tex); f(t, tex); });
+  wrapGl('bindSampler', f => (u, smp) => { if (u === 0) s.sampler0 = smp; f(u, smp); });
+  wrapGl('bindVertexArray', f => v => { s.vao = v; f(v); });
+  wrapGl('enable', f => c => { if (c in s.on) s.on[c] = true; f(c); });
+  wrapGl('disable', f => c => { if (c in s.on) s.on[c] = false; f(c); });
+  wrapGl('colorMask', f => (r, g, b, a) => { const v = s.mask; v[0] = r; v[1] = g; v[2] = b; v[3] = a; f(r, g, b, a); });
+  wrapGl('clearColor', f => (r, g, b, a) => { const v = s.clear; v[0] = r; v[1] = g; v[2] = b; v[3] = a; f(r, g, b, a); });
+  wrapGl('scissor', f => (x, y, w, h) => { const v = s.scissor; v[0] = x; v[1] = y; v[2] = w; v[3] = h; f(x, y, w, h); });
+  wrapGl('deleteTexture', f => t => { if (t) for (const [u, x] of s.tex2d) if (x === t) s.tex2d.set(u, null); f(t); });
+  wrapGl('deleteFramebuffer', f => fb => { if (fb && s.fb === fb) s.fb = null; if (fb && s.readFb === fb) s.readFb = null; f(fb); });
+  wrapGl('deleteVertexArray', f => v => { if (v && s.vao === v) s.vao = null; f(v); });
   return s;
 }
 
