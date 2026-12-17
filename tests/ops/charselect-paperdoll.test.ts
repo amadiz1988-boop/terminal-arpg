@@ -1,5 +1,6 @@
 import {expect, it} from 'vitest';
 import {spawnSync} from 'node:child_process';
+import {PLAYER_PAGE_FILES, readPlayerPage} from '../../scripts/lib/player-page-source.mjs';
 import {runSelectionCase, runSessionProjection, runColdGameplayShowcaseCase} from '../../scripts/lib/charselect-paperdoll-case.mjs';
 
 for(const sample of [
@@ -18,14 +19,18 @@ it('entry API retains pushed effective look separately from saved gameplay class
 
 for(const mutation of ['baseline','oldJob','noAnchor']) it(`registerHooks public selection ${mutation}`,()=>{
   const fixture=new URL('../../scripts/lib/charselect-paperdoll-case.mjs',import.meta.url).href;
+  // G8L-211 M 包：掛勾的是「錨點第一次出現的那個頁面檔」（以前整頁只有 app.js），其餘頁面檔照 PLAYER_PAGE_FILES 順序串回整頁
+  const file=PLAYER_PAGE_FILES.find(name=>mutation==='oldJob'?readPlayerPage([name]).includes('look: character.look'):name==='app.js');
   const script=`
     import assert from 'node:assert/strict';
     import {registerHooks} from 'node:module';
-    const appUrl=new URL('../../ops/ro-stack/dashboard/app.js',${JSON.stringify(fixture)}).href;
+    import {readFileSync} from 'node:fs';
+    const appUrl=new URL('../../ops/ro-stack/dashboard/${file}',${JSON.stringify(fixture)}).href;
     const appearanceUrl=new URL('../../ops/ro-stack/dashboard/appearance-paperdoll.mjs',${JSON.stringify(fixture)}).href;
     const mutation=${JSON.stringify(mutation)};
     registerHooks({load(url,context,next){const result=next(url,context);if(url===appUrl){let source=String(result.source);if(mutation==='oldJob'){const anchor='look: character.look';assert(source.includes(anchor),'MUTATION_ANCHOR_NOT_FOUND');source=source.replace(anchor,'look: {...character.look, job: character.classId}');console.log('MUTATION_APPLIED');}return {...result,format:'module',source:'export default '+JSON.stringify(source)};}if(url===appearanceUrl&&mutation==='noAnchor'){const anchor='target[0] - own[0]';assert(String(result.source).includes(anchor),'MUTATION_ANCHOR_NOT_FOUND');result.source=String(result.source).replace(anchor,'0').replace('target[1] - own[1]','0');console.log('MUTATION_APPLIED');}return result;}});
-    const {default:source}=await import(appUrl);
+    const {default:hooked}=await import(appUrl);
+    const source=${JSON.stringify(PLAYER_PAGE_FILES)}.map(name=>name===${JSON.stringify(file)}?hooked:readFileSync(new URL('../../ops/ro-stack/dashboard/'+name,${JSON.stringify(fixture)}),'utf8')).join('\\n');
     const {runSelectionCase}=await import(${JSON.stringify(fixture)});
     await runSelectionCase(source);
     console.log('SELECTION_PUBLIC_PASS');

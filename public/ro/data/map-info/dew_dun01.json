@@ -57,54 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 6403,
-          "aegisName": "Comodo_L",
-          "name": "科摩多龍皮",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來製作科摩多龍皮的武器或防具。\n重量: 1"
-        },
-        {
-          "itemId": 517,
-          "aegisName": "Meat",
-          "name": "肉",
-          "ratePerTenThousand": 4500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道很棒。可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 908,
-          "aegisName": "Spawn",
-          "name": "青蛙蛋",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物羅達蛙取下來的卯,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4516,
           "aegisName": "Comodo_Card",
           "name": "科摩多龍卡片",
@@ -115,6 +67,24 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+50,FLEE -25\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 2,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 70,
+          "ratePerTenThousand": 2500
         }
       ]
     },
@@ -144,54 +114,6 @@
       ],
       "drops": [
         {
-          "itemId": 6403,
-          "aegisName": "Comodo_L",
-          "name": "科摩多龍皮",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來製作科摩多龍皮的武器或防具。\n重量: 1"
-        },
-        {
-          "itemId": 517,
-          "aegisName": "Meat",
-          "name": "肉",
-          "ratePerTenThousand": 10000,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道很棒。可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 908,
-          "aegisName": "Spawn",
-          "name": "青蛙蛋",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物羅達蛙取下來的卯,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4516,
           "aegisName": "Comodo_Card",
           "name": "科摩多龍卡片",
@@ -202,6 +124,24 @@
           "defense": 0,
           "slots": 0,
           "description": "DEF+50,FLEE -25\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 2,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 70,
+          "ratePerTenThousand": 10000
         }
       ]
     },

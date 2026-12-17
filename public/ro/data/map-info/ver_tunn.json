@@ -51,18 +51,6 @@
       ],
       "drops": [
         {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -73,18 +61,16 @@
           "defense": 0,
           "slots": 0,
           "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 1
         },
         {
-          "itemId": 11597,
-          "aegisName": "Iron_Bug",
-          "name": "嗜鐵蟲",
-          "ratePerTenThousand": 1,
-          "type": "恢復道具",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "雖然是以啃食鐵片為生的可怕昆蟲, 卻擁有豐富的蛋白質。\n重量: 1"
+          "amount": 5,
+          "ratePerTenThousand": 1
         }
       ]
     }

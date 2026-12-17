@@ -6,7 +6,7 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { parseYamlRecords } from './lib/ro-yaml-records.mjs';
+import { parseYamlRecords, readMobDbText } from './lib/ro-yaml-records.mjs';
 import { auditMapInfo, buildRainbowItemDropIndex, gzipIndex, parseSpawnCounts }
   from './lib/rainbow-item-drop-index.mjs';
 
@@ -50,7 +50,8 @@ function byId(texts, includeDrops) {
 
 const details = await Promise.all((await readdir(detailRoot)).filter((n) => n.endsWith('.json'))
   .map(async (name) => JSON.parse(await readFile(join(detailRoot, name), 'utf8'))));
-const mobById = byId(await Promise.all(['db/re/mob_db.yml', 'db/import/mob_db.yml'].map(read)), true);
+// G8L-211: re + import chain (db/import/mob_db.yml Footer imports db/import/mob_db_tw.yml, the TW monsters).
+const mobById = byId([await readMobDbText((path) => read(path).catch(() => null))], true);
 const itemById = byId(await Promise.all(['db/re/item_db_equip.yml', 'db/re/item_db_etc.yml',
   'db/re/item_db_usable.yml', 'db/import/item_db.yml'].map(read)), false);
 const scriptTexts = await Promise.all((await activeRenewalScripts()).map(read));
@@ -61,13 +62,15 @@ if (drift.length) {
 }
 const mobNames = JSON.parse(await readFile(join(root, 'public', 'ro', 'data',
   'monster-names-tw.json'), 'utf8')).names;
-const index = buildRainbowItemDropIndex({ details, itemById, mobById, mobNames,
+const itemNames = new Map(JSON.parse(await readFile(join(root, 'docs', 'ro-asset-index', 'item-icons.json'), 'utf8')).entries
+  .filter((entry) => entry.nameSource === 'tw' && /\p{Script=Han}/u.test(entry.name ?? '')).map((entry) => [entry.itemId, entry.name]));
+const index = buildRainbowItemDropIndex({ details, itemById, mobById, mobNames, itemNames,
   bossSpawns: parseSpawnCounts(scriptTexts, 'boss_monster'), sources: {
     rathenaCommit: process.env.RO_RATHENA_COMMIT ?? null,
     spawns: 'npc/re/scripts_main.conf active monster rows (via public/ro/data/map-info) + boss_monster rows',
-    drops: 'db/re/mob_db.yml + db/import/mob_db.yml Drops; MvpDrops of MVP monsters as mvpDrops (MVP 獎勵)',
+    drops: 'db/re/mob_db.yml + db/import/mob_db.yml (+ its imports) Drops; MvpDrops of MVP monsters as mvpDrops (MVP 獎勵)',
     englishNames: 'db/re/item_db_{equip,etc,usable}.yml + db/import/item_db.yml Name',
-    chineseNames: 'public/ro/data/map-info twRO item/monster names; boss_monster mobs: public/ro/data/monster-names-tw.json; rAthena Name when missing',
+    chineseNames: 'public/ro/data/map-info twRO item/monster names, then docs/ro-asset-index/item-icons.json (tw); boss_monster mobs: public/ro/data/monster-names-tw.json; rAthena Name when missing',
   } });
 const text = `${JSON.stringify(index)}\n`;
 const gzip = gzipIndex(text);

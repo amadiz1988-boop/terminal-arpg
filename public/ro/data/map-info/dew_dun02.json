@@ -63,30 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -134,6 +110,16 @@
           "slots": 0,
           "description": "物理攻擊時有機率對敵人施展著火。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 1000
+        }
       ]
     },
     {
@@ -161,30 +147,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 985,
           "aegisName": "Elunium",
@@ -232,6 +194,16 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時有機率對敵人施展著火。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 5000
         }
       ]
     },
@@ -293,42 +265,6 @@
       ],
       "drops": [
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 1375,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 517,
-          "aegisName": "Meat",
-          "name": "肉",
-          "ratePerTenThousand": 250,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道很棒。可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 520,
-          "aegisName": "Leaflet_Of_Hinal",
-          "name": "西納雷葉子",
-          "ratePerTenThousand": 225,
-          "type": "恢復道具",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道清新涼爽,具有令人忘卻苦痛的效果, 可使體力恢復也就是恢復定量的HP。\n\n重量: 1"
-        },
-        {
           "itemId": 4519,
           "aegisName": "Butoijo_Card",
           "name": "布托異竺卡片",
@@ -340,12 +276,26 @@
           "slots": 0,
           "description": "對天使型怪的物理傷害再+20%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 1375
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 75,
+          "ratePerTenThousand": 225
+        }
       ]
     },
     {
       "id": 21592,
-      "aegisName": "TW_2100015_21592",
-      "name": "怪手",
+      "aegisName": "TW_2100079_21592",
+      "name": "邪惡術士",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

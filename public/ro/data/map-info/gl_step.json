@@ -22,14 +22,14 @@
       "count": 138
     },
     {
-      "id": 21398,
-      "name": "妖靈",
+      "id": 21401,
+      "name": "殭屍希培林",
       "level": 80,
       "count": 72
     },
     {
-      "id": 21401,
-      "name": "妖火",
+      "id": 21564,
+      "name": "殭屍鴨嘴獸",
       "level": 80,
       "count": 72
     }
@@ -87,30 +87,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 1065,
-          "aegisName": "Booby_Trap",
-          "name": "設置用陷阱道具",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 0.2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "設置陷阱所必備的基本道具。\n\n重量 : 0.2"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 2626,
           "aegisName": "Rosary_",
           "name": "幸運珠鏈",
@@ -146,6 +122,16 @@
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落神秘箱子。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -174,54 +160,6 @@
       ],
       "drops": [
         {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 2280,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 932,
-          "aegisName": "Skel_Bone",
-          "name": "死人遺骨",
-          "ratePerTenThousand": 3000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不死的邪骸戰士的骨頭。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7005,
-          "aegisName": "Skull",
-          "name": "骷髏頭",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "死人的骷髏頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 693,
-          "aegisName": "Wind_Scroll_1_5",
-          "name": "雷擊術等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著風屬性的魔法,可使用等級5的雷擊術。\n\n重量: 1"
-        },
-        {
           "itemId": 1611,
           "aegisName": "Arc_Wand_",
           "name": "言靈魔杖",
@@ -232,18 +170,6 @@
           "defense": 0,
           "slots": 2,
           "description": "蘊含魔法力量的手杖。\nINT+3 , MATK上升95\n系列: 手杖  攻擊: 60\n重量: 40\n武器等級: 3\n要求等級: 24\n裝備: 魔法師系列/服事系列/悟靈士"
-        },
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
         },
         {
           "itemId": 1615,
@@ -268,6 +194,28 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時自動念咒、雷鳴術3技能。\n當習得雷鳴術10技能時,3技能雷鳴術可代替使用,10技能雷鳴術。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 2280
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 522,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -297,54 +245,6 @@
       ],
       "drops": [
         {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 932,
-          "aegisName": "Skel_Bone",
-          "name": "死人遺骨",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不死的邪骸戰士的骨頭。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7005,
-          "aegisName": "Skull",
-          "name": "骷髏頭",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "死人的骷髏頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 693,
-          "aegisName": "Wind_Scroll_1_5",
-          "name": "雷擊術等級5",
-          "ratePerTenThousand": 250,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著風屬性的魔法,可使用等級5的雷擊術。\n\n重量: 1"
-        },
-        {
           "itemId": 1611,
           "aegisName": "Arc_Wand_",
           "name": "言靈魔杖",
@@ -355,18 +255,6 @@
           "defense": 0,
           "slots": 2,
           "description": "蘊含魔法力量的手杖。\nINT+3 , MATK上升95\n系列: 手杖  攻擊: 60\n重量: 40\n武器等級: 3\n要求等級: 24\n裝備: 魔法師系列/服事系列/悟靈士"
-        },
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
         },
         {
           "itemId": 1615,
@@ -392,12 +280,34 @@
           "slots": 0,
           "description": "物理攻擊時自動念咒、雷鳴術3技能。\n當習得雷鳴術10技能時,3技能雷鳴術可代替使用,10技能雷鳴術。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 522,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
-      "id": 21398,
-      "aegisName": "TW_2100580_21398",
-      "name": "妖靈",
+      "id": 21401,
+      "aegisName": "TW_2103631_21401",
+      "name": "殭屍希培林",
       "count": 72,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -427,9 +337,9 @@
       ]
     },
     {
-      "id": 21401,
-      "aegisName": "TW_2100579_21401",
-      "name": "妖火",
+      "id": 21564,
+      "aegisName": "TW_2100099_21564",
+      "name": "殭屍鴨嘴獸",
       "count": 72,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -483,18 +393,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2328,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
         {
           "itemId": 2315,
           "aegisName": "Chain_Mail_",
@@ -567,12 +465,18 @@
           "slots": 0,
           "description": "每次擊殺惡魔型怪時,有機率得到'怨恨的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2328
+        }
       ]
     },
     {
       "id": 21399,
-      "aegisName": "TW_2100579_21399",
-      "name": "妖火",
+      "aegisName": "TW_2103631_21399",
+      "name": "殭屍希培林",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

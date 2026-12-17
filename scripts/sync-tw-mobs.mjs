@@ -3,7 +3,8 @@
 //   docs/project-control/odin-rbl-tw-npc.json  mob: id -> look file (data/sprite/몬스터/<file>.spr/.act; many ids may share one look)
 //   docs/ro-asset-index/monsters.json          one zh-Hant entry per TW id (TW name by character conversion; "TW" prefix only when
 //                                              an RO monster already has the same name, as 3932 TW蠍子, owner 12/16 #880)
-// Existing TW entries are kept as they are (names the owner already saw); only ids the Native batch adds are appended.
+// Existing TW entries are kept as they are (names the owner already saw) while their plan row keeps the same TW monster; an id the
+// plan re-skins (G8L-211 12/18: reuse ids, new TW monster on the same RO pair) gets the new look and name; ids Native retired go away.
 // Usage: node scripts/sync-tw-mobs.mjs <native tree> [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,6 +30,12 @@ export function parseCsv(text) {
   }
   const [head, ...body] = rows;
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
+// the TW monster (enemyCharacter) a monsters.json entry was written for by this script; null for any other entry
+export function planEntry(e) {
+  const m = /^d_monster_inittab enemyCharacter (\d+) .*G8L-211/.exec(e.provenance?.[0]?.sourcePath ?? '');
+  return m ? Number(m[1]) : null;
 }
 
 // mob_db_tw.yml: Id / AegisName / Name of each entry
@@ -58,12 +65,13 @@ export function build(native, repo) {
   }
   const twnpc = JSON.parse(readFileSync(join(repo, TW_NPC_PATH), 'utf8'));
   const mob = { ...(twnpc.mob ?? {}) };
-  for (const [id, l] of look) {
-    if (mob[id] && mob[id] !== l.file) throw new Error(`mob ${id} look ${mob[id]} != plan ${l.file}`);
-    mob[id] = l.file;
-  }
-  twnpc.mob = Object.fromEntries(Object.entries(mob).sort(([a], [b]) => Number(a) - Number(b)));
+  for (const [id, l] of look) mob[id] = l.file;
   const monsters = JSON.parse(readFileSync(join(repo, MONSTERS_PATH), 'utf8'));
+  // retired: a TW plan entry whose id Native no longer defines (its look row in odin-rbl-tw-npc.json goes with it)
+  const retired = new Set(monsters.entries.filter((e) => !db.has(e.mobId) && planEntry(e)).map((e) => e.mobId));
+  monsters.entries = monsters.entries.filter((e) => !retired.has(e.mobId));
+  for (const id of retired) delete mob[id];
+  twnpc.mob = Object.fromEntries(Object.entries(mob).sort(([a], [b]) => Number(a) - Number(b)));
   const have = new Set(monsters.entries.map((e) => e.mobId));
   // RO names: every entry that is not a TW id (TW ids may share a name with each other: one look, several RO pairs)
   const roNames = new Set(monsters.entries.filter((e) => !db.has(e.mobId)).flatMap((e) => [e.canonicalZhHant, e.zhHantName]));
@@ -72,11 +80,14 @@ export function build(native, repo) {
     const d = db.get(id);
     if (have.has(id)) { // kept as it is, except an AegisName Native cut to 23 characters (R5: mob.cpp:5149 warns on longer ones)
       const e = monsters.entries.find((x) => x.mobId === id);
-      if (e.aegisName !== d.aegis) { e.aliases = e.aliases.map((a) => (a === e.aegisName ? d.aegis : a)); e.aegisName = e.internalName = d.aegis; }
-      continue;
+      if (planEntry(e) === Number(l.tw)) {
+        if (e.aegisName !== d.aegis) { e.aliases = e.aliases.map((a) => (a === e.aegisName ? d.aegis : a)); e.aegisName = e.internalName = d.aegis; }
+        continue;
+      }
     }
     const zh = roNames.has(l.zh) ? `TW${l.zh}` : l.zh;
-    monsters.entries.push({
+    const at = monsters.entries.findIndex((x) => x.mobId === id); // re-skinned id: the new entry takes the old one's place
+    monsters.entries.splice(at < 0 ? monsters.entries.length : at, at < 0 ? 0 : 1, {
       mobId: id, aegisName: d.aegis, internalName: d.aegis, zhHantName: zh, canonicalZhHant: zh, enName: d.name,
       aliases: [d.name, d.aegis, zh], translationStatus: 'verified-zh-hant', assetStatus: 'missing', verificationGrade: 'B',
       provenance: [

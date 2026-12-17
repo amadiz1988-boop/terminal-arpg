@@ -29,7 +29,7 @@
     },
     {
       "id": 20999,
-      "name": "鴨戰士",
+      "name": "尤博",
       "level": 44,
       "count": 58
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 20998,
-      "name": "芙莉塔",
+      "name": "庭園-鐮刀守衛",
       "level": 48,
       "count": 58
     }
@@ -74,30 +74,6 @@
         "npc/re/mobs/fields/geffen.txt"
       ],
       "drops": [
-        {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 5010,
           "aegisName": "Indian_Hair_Piece",
@@ -135,18 +111,6 @@
           "description": "把銀和鐵混合而成的一般薄盾, 據說反射光線時很炫。\n系列: 盾牌 防禦: 60\n重量: 30\n要求等級: 22\n裝備: 全職業"
         },
         {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 2297,
           "aegisName": "Goblini_Mask",
           "name": "哥布靈面具",
@@ -169,6 +133,20 @@
           "defense": 0,
           "slots": 0,
           "description": "對喵族、動物型的傷害+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -197,30 +175,6 @@
         "npc/re/mobs/fields/geffen.txt"
       ],
       "drops": [
-        {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 115,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 2275,
           "aegisName": "Red_Bandana",
@@ -258,30 +212,6 @@
           "description": "製作簡單且方便使用,所以普遍使用的圓形盾牌。\n系列: 盾牌  防禦: 40\n重量: 60\n裝備: 劍士系列/服事系列/商人系列/盜賊系列/吟遊詩人/舞孃"
         },
         {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4060,
           "aegisName": "Goblin_Card",
           "name": "哥布靈卡片",
@@ -293,12 +223,30 @@
           "slots": 0,
           "description": "對喵族、動物型的傷害+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 115
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
       "id": 20999,
-      "aegisName": "TW_2100048_20999",
-      "name": "鴨戰士",
+      "aegisName": "TW_2100551_20999",
+      "name": "尤博",
       "count": 58,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -329,8 +277,8 @@
     },
     {
       "id": 21017,
-      "aegisName": "TW_2100018_21017",
-      "name": "羅克貝克",
+      "aegisName": "TW_2107402_21017",
+      "name": "庭園-祭司",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -361,8 +309,8 @@
     },
     {
       "id": 21033,
-      "aegisName": "TW_2100003_21033",
-      "name": "芙莉塔",
+      "aegisName": "TW_2107401_21033",
+      "name": "庭園-鐮刀守衛",
       "count": 44,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -417,30 +365,6 @@
       ],
       "drops": [
         {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -489,18 +413,6 @@
           "description": "製作簡單且方便使用,所以普遍使用的圓形盾牌。\n系列: 盾牌  防禦: 40\n重量: 60\n裝備: 劍士系列/服事系列/商人系列/盜賊系列/吟遊詩人/舞孃"
         },
         {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 900,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
           "itemId": 4060,
           "aegisName": "Goblin_Card",
           "name": "哥布靈卡片",
@@ -511,6 +423,20 @@
           "defense": 0,
           "slots": 0,
           "description": "對喵族、動物型的傷害+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 900
         }
       ]
     },
@@ -539,30 +465,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
@@ -612,18 +514,6 @@
           "description": "製作簡單且方便使用,所以普遍使用的圓形盾牌。\n系列: 盾牌  防禦: 40\n重量: 60\n裝備: 劍士系列/服事系列/商人系列/盜賊系列/吟遊詩人/舞孃"
         },
         {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 4500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
           "itemId": 4060,
           "aegisName": "Goblin_Card",
           "name": "哥布靈卡片",
@@ -635,12 +525,26 @@
           "slots": 0,
           "description": "對喵族、動物型的傷害+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 4500
+        }
       ]
     },
     {
       "id": 20998,
-      "aegisName": "TW_2100003_20998",
-      "name": "芙莉塔",
+      "aegisName": "TW_2107401_20998",
+      "name": "庭園-鐮刀守衛",
       "count": 58,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -695,30 +599,6 @@
       ],
       "drops": [
         {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 5087,
           "aegisName": "Goblin_Mask_01",
           "name": "無表情的假面",
@@ -767,18 +647,6 @@
           "description": "把銀和鐵混合而成的一般薄盾, 據說反射光線時很炫。\n系列: 盾牌 防禦: 60\n重量: 30\n要求等級: 22\n裝備: 全職業"
         },
         {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 750,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
           "itemId": 4060,
           "aegisName": "Goblin_Card",
           "name": "哥布靈卡片",
@@ -790,12 +658,26 @@
           "slots": 0,
           "description": "對喵族、動物型的傷害+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 750
+        }
       ]
     },
     {
       "id": 21021,
-      "aegisName": "TW_2100043_21021",
-      "name": "惡魔騎士",
+      "aegisName": "TW_2102928_21021",
+      "name": "怨恨的黃土士兵",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -826,8 +708,8 @@
     },
     {
       "id": 21025,
-      "aegisName": "TW_2100003_21025",
-      "name": "芙莉塔",
+      "aegisName": "TW_2107401_21025",
+      "name": "庭園-鐮刀守衛",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 1800000,
@@ -882,30 +764,6 @@
       ],
       "drops": [
         {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -942,18 +800,6 @@
           "description": "用堅硬的金屬製成的防禦道具。\n系列: 盾牌  防禦: 60\n重量: 130\n裝備: 劍士系列"
         },
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 325,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
           "itemId": 5113,
           "aegisName": "Angry_Mouth",
           "name": "憤怒的嘴",
@@ -976,6 +822,20 @@
           "defense": 0,
           "slots": 0,
           "description": "給予哥布靈+30%的傷害。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 20,
+          "ratePerTenThousand": 325
         }
       ]
     }

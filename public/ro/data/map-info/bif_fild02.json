@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21520,
-      "name": "獸角不倒翁",
+      "id": 20740,
+      "name": "泡泡泥漿怪",
       "level": 140,
       "count": 68
     },
@@ -99,54 +99,6 @@
           "description": "可提升專注力和頭腦清楚而特化之惡魔羽翼馬克之遺物。\nINT+2, 每+1精練值ATK+3。\n惡魔羽翼的斗篷、戰袍、戰靴、胸針都裝備時都裝備時MHP+15%, 完全迴避+20, 榴霰彈的攻擊力+20%。\n遠距離物理攻擊力 -30%, ASPD -7。\n系列: 鎧甲 防禦: 45\n重量: 10\n要求等級: 100\n裝備: 遊俠"
         },
         {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
-          "itemId": 992,
-          "aegisName": "Wind_Of_Verdure",
-          "name": "風靈礦石",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃色的小礦石塊。擁有風屬性,提煉後可以製作出風靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 100,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4445,
           "aegisName": "Luciola_Vespa_Card",
           "name": "魯修拉黃蜂卡片",
@@ -158,12 +110,30 @@
           "slots": 0,
           "description": "受到風屬性怪物的物理/魔法傷害-20%,\n對風屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 80
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
-      "id": 21490,
-      "aegisName": "TW_2100549_21490",
-      "name": "特使蜻蜓",
+      "id": 20757,
+      "aegisName": "TW_2100529_20757",
+      "name": "酷猴小皮",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -242,30 +212,6 @@
           "description": "具有神聖意涵之戒指, 會受特定能量感應而更強化其能力,\nINT+2、 DEX+1；\n使用治癒術、藥水投擲、光耀之堂技能後, 有有機率觸發了戒指的能力時, 有3秒鐘治癒術、藥水投擲、光耀之堂技能的HP恢復效果+20%；MDEF+2。\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 70\n裝備: 進階2轉"
         },
         {
-          "itemId": 6023,
-          "aegisName": "Mystic_Horn",
-          "name": "魔力長角",
-          "ratePerTenThousand": 4000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有強大魔力之白色美麗的長角, 可高價賣給收集商人\n\n重量: 1"
-        },
-        {
-          "itemId": 7063,
-          "aegisName": "Soft_Feather",
-          "name": "柔軟的羽毛",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在凌晨不想起床的時候,類似溫暖的被窩圍繞在自己身邊, 有著誘惑魔力的羽毛\n重量: 1"
-        },
-        {
           "itemId": 6224,
           "aegisName": "Bradium",
           "name": "鈽鐳礦石",
@@ -313,12 +259,22 @@
           "slots": 0,
           "description": "受到聖屬性怪物的物理/魔法傷害-20%,\n對聖屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 140,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
-      "id": 21502,
-      "aegisName": "TW_2100529_21502",
-      "name": "酷猴小皮",
+      "id": 20792,
+      "aegisName": "TW_2100556_20792",
+      "name": "蠻蠻破卡牛",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -373,42 +329,6 @@
       ],
       "drops": [
         {
-          "itemId": 6394,
-          "aegisName": "Golden_Feather",
-          "name": "金色羽毛",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "閃閃發光的高級一捆毛, 可做為裝飾用途。\n重量: 1"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
           "itemId": 2853,
           "aegisName": "Telekinetic_Orb",
           "name": "靈力之球",
@@ -432,12 +352,26 @@
           "slots": 0,
           "description": "近距離物理攻擊時有機率對敵人施展沉睡。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 243,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
-      "id": 21520,
-      "aegisName": "TW_2100516_21520",
-      "name": "獸角不倒翁",
+      "id": 20740,
+      "aegisName": "TW_2101552_20740",
+      "name": "泡泡泥漿怪",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -492,30 +426,6 @@
       ],
       "drops": [
         {
-          "itemId": 6395,
-          "aegisName": "Angel_Magic_Power",
-          "name": "精靈魔法粉末",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "調皮的精靈們愛用的神奇粉末, 有股微弱的魔力。\n重量: 1"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 2465,
           "aegisName": "Dance_Shoes",
           "name": "專業舞鞋",
@@ -538,6 +448,16 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時有機率對敵人施以沉默。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 307,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -567,30 +487,6 @@
       ],
       "drops": [
         {
-          "itemId": 6395,
-          "aegisName": "Angel_Magic_Power",
-          "name": "精靈魔法粉末",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "調皮的精靈們愛用的神奇粉末, 有股微弱的魔力。\n重量: 1"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 2465,
           "aegisName": "Dance_Shoes",
           "name": "專業舞鞋",
@@ -614,12 +510,22 @@
           "slots": 0,
           "description": "魔法攻擊時有機率對敵人施以沉默。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 307,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
-      "id": 21521,
-      "aegisName": "TW_2100527_21521",
-      "name": "冰靈",
+      "id": 3891,
+      "aegisName": "TW_2101554_3891",
+      "name": "怒威爾",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -674,42 +580,6 @@
       ],
       "drops": [
         {
-          "itemId": 6086,
-          "aegisName": "Withered_Flower",
-          "name": "枯花",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以枯死的花, 盛開時應該會很美\n\n重量: 1"
-        },
-        {
-          "itemId": 7194,
-          "aegisName": "Soft_Leaf",
-          "name": "柔軟的草葉",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是淺綠色的,摸起來非常柔軟的草葉。\n\n重量: 1"
-        },
-        {
-          "itemId": 997,
-          "aegisName": "Great_Nature",
-          "name": "土靈原石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有地屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 1830,
           "aegisName": "Sura_Rampage",
           "name": "黃龍拳套",
@@ -733,12 +603,26 @@
           "slots": 0,
           "description": "暴擊傷害+2%。\n若是盜賊系列,則精煉每+2時再+1%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 445,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 5
+        }
       ]
     },
     {
-      "id": 21522,
-      "aegisName": "TW_2100552_21522",
-      "name": "愛莉娃",
+      "id": 20795,
+      "aegisName": "TW_2100577_20795",
+      "name": "黑帶瘋鬥鼠",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -793,42 +677,6 @@
       ],
       "drops": [
         {
-          "itemId": 12573,
-          "aegisName": "Fruit_Basket",
-          "name": "水果禮盒",
-          "ratePerTenThousand": 250,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裝著各式好吃的水果禮盒, 也許還有彩虹橋的特殊水果。\n重量: 5"
-        },
-        {
-          "itemId": 11520,
-          "aegisName": "Mora_Mandarin",
-          "name": "穆拉柑橘",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "彩虹橋附近生長的稀有美味水果。\nSP恢復50  \n重量: 2\n要求等級: 100"
-        },
-        {
-          "itemId": 1042,
-          "aegisName": "Short_Leg",
-          "name": "昆蟲後腳",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "昆蟲又細又短的腿。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1654,
           "aegisName": "Mental_Stick",
           "name": "心靈智慧魔杖",
@@ -864,12 +712,26 @@
           "slots": 0,
           "description": "對不死型的傷害再+20%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 215,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
-      "id": 21523,
-      "aegisName": "TW_2100525_21523",
-      "name": "懶惰的狸貓",
+      "id": 20881,
+      "aegisName": "TW_2102923_20881",
+      "name": "納泰斯寇",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

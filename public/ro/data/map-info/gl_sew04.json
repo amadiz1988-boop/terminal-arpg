@@ -23,7 +23,7 @@
     },
     {
       "id": 21642,
-      "name": "大頭鯊",
+      "name": "妖魅虎魚",
       "level": 109,
       "count": 126
     }
@@ -69,66 +69,6 @@
           "description": "本地化說明資料未收錄。"
         },
         {
-          "itemId": 913,
-          "aegisName": "Tooth_Of_Bat",
-          "name": "蝙蝠牙",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物吸血蝙蝠尖銳的牙齒,可以用來做衣服或裝飾用。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 725,
-          "aegisName": "Red_Jewel",
-          "name": "大紅寶石",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出赤色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 7006,
-          "aegisName": "Wing_Of_Red_Bat",
-          "name": "紅色蝙蝠翅膀",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "紅色蝙蝠的翅膀。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -151,6 +91,28 @@
           "defense": 0,
           "slots": 0,
           "description": "對水屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 17,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 84,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -179,30 +141,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 1940,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1039,
-          "aegisName": "Petite_DiablOfs_Wing",
-          "name": "小惡魔翅膀",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小惡魔身上的小翅膀,和蝙蝠的翅膀相似。可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 1746,
           "aegisName": "Elven_Bow",
@@ -263,12 +201,22 @@
           "slots": 0,
           "description": "打死昆蟲型怪時,有機率會得到'打雷的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 1940
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
       "id": 21643,
-      "aegisName": "TW_2100999_21643",
-      "name": "TW巫婆",
+      "aegisName": "TW_2103109_21643",
+      "name": "狗頭妖精弓兵",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -298,9 +246,9 @@
       ]
     },
     {
-      "id": 21644,
-      "aegisName": "TW_2100998_21644",
-      "name": "芙莉塔",
+      "id": 21646,
+      "aegisName": "TW_2100091_21646",
+      "name": "冰之惡魔",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -355,18 +303,6 @@
       ],
       "drops": [
         {
-          "itemId": 7003,
-          "aegisName": "Anolian_Skin",
-          "name": "虎蜥皮",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "亞諾利安身上黏稠的皮膚。可向收集商人購買。\n\n重量 :1"
-        },
-        {
           "itemId": 12012,
           "aegisName": "Crystal_Arrow_Container",
           "name": "水靈箭矢筒",
@@ -377,18 +313,6 @@
           "defense": 0,
           "slots": 0,
           "description": "\"※注意:背包中保管的道具超過3萬個時，道具有可能會消失。\"\n\n裝有水靈箭矢500支。\n\n重量 : 25"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 3,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
         },
         {
           "itemId": 10019,
@@ -450,6 +374,16 @@
           "slots": 0,
           "description": "受到物理傷害時,自動念咒心神凝聚1技能。\n假如正在習得心神凝聚10技能時,會替用心神凝聚10技能。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 484,
+          "ratePerTenThousand": 2425
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 3
+        }
       ]
     },
     {
@@ -478,18 +412,6 @@
       ],
       "drops": [
         {
-          "itemId": 7003,
-          "aegisName": "Anolian_Skin",
-          "name": "虎蜥皮",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "亞諾利安身上黏稠的皮膚。可向收集商人購買。\n\n重量 :1"
-        },
-        {
           "itemId": 12012,
           "aegisName": "Crystal_Arrow_Container",
           "name": "水靈箭矢筒",
@@ -500,18 +422,6 @@
           "defense": 0,
           "slots": 0,
           "description": "\"※注意:背包中保管的道具超過3萬個時，道具有可能會消失。\"\n\n裝有水靈箭矢500支。\n\n重量 : 25"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 15,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
         },
         {
           "itemId": 10019,
@@ -573,12 +483,22 @@
           "slots": 0,
           "description": "受到物理傷害時,自動念咒心神凝聚1技能。\n假如正在習得心神凝聚10技能時,會替用心神凝聚10技能。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 484,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 15
+        }
       ]
     },
     {
       "id": 21642,
-      "aegisName": "TW_2101000_21642",
-      "name": "大頭鯊",
+      "aegisName": "TW_2101020_21642",
+      "name": "妖魅虎魚",
       "count": 126,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

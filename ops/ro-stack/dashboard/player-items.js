@@ -1,0 +1,733 @@
+// G8L-211 M3: item icons, card preview and card merge dialog, inventory list, moved verbatim from app.js (declarations only).
+// Classic script loaded right before app.js and listed before it in scripts/lib/player-page-source.mjs; every top-level
+// statement (wiring, timers, boot) stays in app.js, so nothing runs in a new order. Functions read app.js state when called.
+function createItemIcon(item, preResolved = null) {
+  const holder = document.createElement('span');
+  holder.className = 'item-icon item-icon-fallback item-icon-missing';
+  holder.textContent = '?';
+  holder.dataset.itemIconStatus = 'missing';
+  holder.title = `圖示待補：${localizedItemDisplayName(item)}`;
+  holder.setAttribute('aria-hidden', 'true');
+  const resolved = preResolved ?? window.roAssetResolver?.resolveItemAsset(item);
+  // Legacy InventoryCommon.js:796 selects the icon separately from item details.
+  const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
+  holder.title = roAssetTooltip(resolved, item);
+  holder.dataset.assetDiagnostic = resolved?.diagnosticCode ?? '';
+  if (!source) return holder;
+  const image = document.createElement('img');
+  image.src = source;
+  image.alt = '';
+  image.onload = () => {
+    holder.classList.add('item-icon-loaded');
+    holder.classList.remove('item-icon-missing');
+    holder.dataset.itemIconStatus = 'loaded';
+  };
+  image.onerror = () => {
+    holder.classList.add('item-icon-missing');
+    holder.dataset.itemIconStatus = 'load-error';
+    image.remove();
+  };
+  holder.append(image);
+  return holder;
+}
+function verifiedCardArt(resolved) {
+  const asset =
+    resolved?.asset?.assetRole === 'card-art' ? resolved.asset : resolved?.cardArt;
+  if (
+    resolved?.category !== 'card' ||
+    resolved?.assetStatus !== 'ready' ||
+    asset?.verified !== true ||
+    asset?.assetRole !== 'card-art' ||
+    Number(asset.sourceWidth) !== 300 ||
+    Number(asset.sourceHeight) !== 400 ||
+    !asset.webPath
+  )
+    return null;
+  return {
+    source: asset.webPath,
+    width: Number(asset.sourceWidth) || 300,
+    height: Number(asset.sourceHeight) || 400,
+  };
+}
+
+// Description art priority for the shared detail panel: original collection
+// art, then card illustration, then the bounded inventory-icon fallback.
+function descriptionArtOf(resolved) {
+  const collectionArt = resolved?.collectionArt;
+  if (
+    collectionArt?.verified === true &&
+    collectionArt?.assetRole === 'collection-art' &&
+    collectionArt.webPath
+  )
+    return { asset: collectionArt, role: 'collection-art' };
+  const cardArt = resolved?.cardArt ?? (resolved?.asset?.assetRole === 'card-art' ? resolved.asset : null);
+  if (cardArt?.verified === true && cardArt?.assetRole === 'card-art' && cardArt.webPath)
+    return { asset: cardArt, role: 'card-art' };
+  const icon = resolved?.asset;
+  if (icon?.webPath) return { asset: icon, role: icon.assetRole ?? 'item-icon' };
+  return null;
+}
+function attachCardArtPreviewData(node, item, resolved) {
+  const art = verifiedCardArt(resolved);
+  if (!art) return null;
+  const name = localizedItemDisplayName(item);
+  node.dataset.cardArtSource = art.source;
+  node.dataset.cardArtName = name;
+  node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
+  node.dataset.cardArtWidth = String(art.width);
+  node.dataset.cardArtHeight = String(art.height);
+  node.dataset.itemAssetRole = 'card-art';
+  node.dataset.itemDescription = resolved.description ?? item.description ?? '';
+  node.dataset.itemCategory = item.category ?? resolved.category ?? 'card';
+  node.dataset.itemBinId = item.binId ?? '';
+  node.dataset.itemKey = item.itemKey ?? '';
+  node.dataset.itemAction = item.category === 'card' ? 'card' : '';
+  node.__roItemDetail = { item, resolved };
+  return art;
+}
+function attachItemDetailData(node, item, resolved) {
+  const art = descriptionArtOf(resolved);
+  if (!art) return null;
+  const asset = art.asset;
+  node.dataset.cardArtSource = asset.webPath;
+  node.dataset.cardArtName = localizedItemDisplayName(item);
+  node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
+  node.dataset.cardArtWidth = String(Number(asset.sourceWidth) || 32);
+  node.dataset.cardArtHeight = String(Number(asset.sourceHeight) || 32);
+  node.dataset.itemAssetRole = art.role;
+  node.dataset.itemDescription = resolved.description ?? item.description ?? '';
+  node.dataset.itemCategory = item.category ?? resolved.category ?? '';
+  node.dataset.itemBinId = item.binId ?? '';
+  node.dataset.itemKey = item.itemKey ?? '';
+  node.dataset.itemAction =
+    item.category === 'card'
+      ? 'card'
+      : item.category === 'equipment'
+        ? item.equipped ? 'unequip' : item.canEquip === false ? '' : 'equip'
+        : item.usable ? 'use' : '';
+  node.__roItemDetail = { item, resolved };
+  return asset;
+}
+
+function cardArtTouchMode() {
+  return matchMedia('(hover: none), (pointer: coarse), (max-width: 650px)').matches;
+}
+
+function cardArtPreviewSourceNode(target) {
+  return target instanceof Element
+    ? target.closest('[data-card-art-source]')
+    : null;
+}
+
+function positionCardArtPreview(anchor) {
+  const panel = $('#cardArtPreviewPanel');
+  if (!panel || !anchor) return;
+  const anchorRect = anchor.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  const gap = 8;
+  const fitsRight = anchorRect.right + gap + panelRect.width <= innerWidth - 8;
+  const left = fitsRight
+    ? anchorRect.right + gap
+    : Math.max(8, anchorRect.left - panelRect.width - gap);
+  const top = Math.max(
+    8,
+    Math.min(anchorRect.top, innerHeight - panelRect.height - 8),
+  );
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.top = `${Math.round(top)}px`;
+}
+
+function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
+  const sourceNode = cardArtPreviewSourceNode(anchor);
+  const preview = $('#cardArtPreview');
+  if (!sourceNode || !preview) return;
+  clearTimeout(cardArtPreviewHideTimer);
+  cardArtPreviewAnchor = sourceNode;
+  const detail = sourceNode.__roItemDetail ?? {
+    item: {
+      itemId: sourceNode.dataset.cardArtItemId,
+      name: sourceNode.dataset.cardArtName,
+      description: sourceNode.dataset.itemDescription,
+    },
+    resolved: {
+      itemId: sourceNode.dataset.cardArtItemId,
+      name: sourceNode.dataset.cardArtName,
+      description: sourceNode.dataset.itemDescription,
+      asset: sourceNode.dataset.cardArtSource
+        ? {
+            webPath: sourceNode.dataset.cardArtSource,
+            assetRole: sourceNode.dataset.itemAssetRole,
+            sourceWidth: Number(sourceNode.dataset.cardArtWidth) || undefined,
+            sourceHeight: Number(sourceNode.dataset.cardArtHeight) || undefined,
+            verified: true,
+          }
+        : null,
+    },
+  };
+  const roItemDetail = window.RoOriginalUiKit?.RoItemDetail;
+  const detailItem = {
+    ...(detail.item ?? {}),
+    amount:
+      detail.item?.amount ??
+      (Number.isFinite(Number(sourceNode.dataset.itemAmount))
+        ? Number(sourceNode.dataset.itemAmount)
+        : undefined),
+  };
+  const model = roItemDetail?.buildModel(detailItem, detail.resolved);
+  if (model) roItemDetail.render(preview, model);
+  // Description = the iteminfo-backed zh-Hant lines by ID (Legacy ItemInfo.js:264); no answer keeps the catalog text or the fallback line.
+  if (model && window.roAssetResolver)
+    void roItemDetail.loadIndexedDescription(preview, model, (id) => window.roAssetResolver.loadItemDescription(id),
+      () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
+  const actionButton = $('#cardArtPreviewAction');
+  const fallbackAction = sourceNode.dataset.blockedReason
+    ? ''
+    : sourceNode.dataset.action || '';
+  const action = sourceNode.dataset.itemAction || fallbackAction;
+  actionButton.classList.toggle('hidden', !action);
+  actionButton.dataset.itemAction = action;
+  const actionLabel = action === 'card'
+    ? '插入卡片'
+    : action === 'equip'
+      ? '穿上裝備'
+      : action === 'unequip'
+        ? '卸下裝備'
+        : '使用道具';
+  actionButton.textContent = actionLabel;
+  actionButton.setAttribute('aria-label', actionLabel);
+  actionButton.title = actionLabel;
+  actionButton.disabled = false;
+  preview.classList.toggle('mobile', forceMobile);
+  preview.classList.toggle('anchored', !forceMobile);
+  preview.classList.toggle('actionable', Boolean(action));
+  preview.classList.remove('hidden');
+  preview.setAttribute('role', forceMobile || action ? 'dialog' : 'tooltip');
+  if (forceMobile) {
+    preview.setAttribute('aria-modal', 'true');
+    cardArtPreviewReturnFocus = document.activeElement;
+    $('#cardArtPreviewClose')?.focus({ preventScroll: true });
+  } else {
+    preview.removeAttribute('aria-modal');
+    positionCardArtPreview(sourceNode.closest('.inventory-item') ?? sourceNode);
+  }
+}
+
+function closeCardArtPreview({ restoreFocus = true } = {}) {
+  const preview = $('#cardArtPreview');
+  if (!preview || preview.classList.contains('hidden')) return;
+  const wasMobile = preview.classList.contains('mobile');
+  preview.classList.add('hidden');
+  preview.classList.remove('mobile', 'anchored');
+  $('#cardArtPreviewImage').removeAttribute('src');
+  cardArtPreviewAnchor = null;
+  if (wasMobile && restoreFocus && cardArtPreviewReturnFocus instanceof HTMLElement)
+    cardArtPreviewReturnFocus.focus({ preventScroll: true });
+  cardArtPreviewReturnFocus = null;
+}
+
+function scheduleCardArtPreviewClose() {
+  clearTimeout(cardArtPreviewHideTimer);
+  cardArtPreviewHideTimer = setTimeout(
+    () => closeCardArtPreview({ restoreFocus: false }),
+    90,
+  );
+}
+
+function setupCardArtPreview() {
+  // G8L-211 U2: a tap waits out the 240 ms double-click window on touch too; a second tap on the same slot inside it is that
+  // slot's double-click (Legacy InventoryCommon.js:252-256 dblclick → use/equip), not a tap on the detail popup's mask.
+  let inventoryTapSlot = null;
+  const openInventoryDetail = (source) => {
+    clearTimeout(inventoryItemClickTimer);
+    const slot = source.closest('.inventory-item, .equip-slot') ?? source;
+    if (cardArtTouchMode() && inventoryTapSlot === slot) {
+      inventoryTapSlot = null;
+      slot.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+      return;
+    }
+    inventoryTapSlot = slot;
+    inventoryItemClickTimer = setTimeout(() => {
+      inventoryTapSlot = null;
+      openCardArtPreview(source, true);
+    }, 240);
+  };
+  document.addEventListener('pointerover', (event) => {
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
+    const source = cardArtPreviewSourceNode(event.target);
+    if (source && source !== cardArtPreviewAnchor) openCardArtPreview(source, false);
+  });
+  document.addEventListener('pointerout', (event) => {
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
+    const source = cardArtPreviewSourceNode(event.target);
+    const panel = $('#cardArtPreviewPanel');
+    if (panel?.contains(event.relatedTarget)) {
+      clearTimeout(cardArtPreviewHideTimer);
+      return;
+    }
+    if (!source || source.contains(event.relatedTarget)) return;
+    scheduleCardArtPreviewClose();
+  });
+  $('#cardArtPreviewPanel')?.addEventListener('pointerover', () => {
+    clearTimeout(cardArtPreviewHideTimer);
+  });
+  document.addEventListener('focusin', (event) => {
+    if (!cardArtTouchMode() && event.target.closest?.('.card-art-trigger'))
+      openCardArtPreview(event.target, false);
+  });
+  document.addEventListener('focusout', (event) => {
+    if (!cardArtTouchMode() && event.target.closest?.('.card-art-trigger'))
+      scheduleCardArtPreviewClose();
+  });
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest?.('.card-art-trigger');
+    if (trigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (trigger.closest('.inventory-item')) openInventoryDetail(trigger);
+      else openCardArtPreview(trigger, cardArtTouchMode());
+      return;
+    }
+    const inventoryItem = event.target.closest?.('.inventory-item[data-card-art-source], .equip-slot[data-card-art-source]');
+    if (inventoryItem) {
+      event.preventDefault();
+      openInventoryDetail(inventoryItem);
+      return;
+    }
+    if (
+      event.target.closest?.('[data-card-preview-close]') ||
+      event.target === $('#cardArtPreview')
+    )
+      closeCardArtPreview();
+  });
+  $('#cardArtPreviewAction')?.addEventListener('click', () => {
+    if (inventoryLoading) return;
+    const source = cardArtPreviewAnchor?.closest('.inventory-item') ?? cardArtPreviewAnchor;
+    if (!source) return;
+    const actionButton = $('#cardArtPreviewAction');
+    const action = actionButton.dataset.itemAction;
+    actionButton.disabled = true;
+    closeCardArtPreview({ restoreFocus: false });
+    if (action === 'card') openCardMergeDialog(source);
+    else source.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  });
+  document.addEventListener('dblclick', (event) => {
+    if (event.target.closest?.('.inventory-item')) clearTimeout(inventoryItemClickTimer);
+    inventoryTapSlot = null;
+    // Touch: the tap pair above already raised this double-click; the browser's own would send the action twice.
+    if (event.isTrusted && cardArtTouchMode() && event.target.closest?.('.inventory-item, .equip-slot.equipped'))
+      event.stopImmediatePropagation();
+  }, true);
+  addEventListener('resize', () => {
+    if ($('#cardArtPreview')?.classList.contains('anchored') && cardArtPreviewAnchor)
+      positionCardArtPreview(cardArtPreviewAnchor.closest('.inventory-item') ?? cardArtPreviewAnchor);
+  });
+  addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('#cardArtPreview')?.classList.contains('hidden'))
+      closeCardArtPreview();
+  });
+}
+
+// SERVER_AGENT inventory items carry no binId/itemKey: their authoritative
+// identity is the inventory slot index. These helpers let every inventory
+// action resolve identity by itemKey, otherwise binId, otherwise
+// inventoryIndex, so native SERVER_AGENT mutations work from the Web UI.
+function inventoryIdentityOf(item) {
+  return {
+    itemKey: item?.itemKey || '',
+    binId: Number.isInteger(item?.binId) ? Number(item.binId) : null,
+    inventoryIndex: Number.isInteger(item?.inventoryIndex)
+      ? Number(item.inventoryIndex)
+      : null,
+  };
+}
+function hasInventoryIdentity(identity) {
+  return Boolean(identity?.itemKey)
+    || identity?.binId !== null
+    || identity?.inventoryIndex !== null;
+}
+function inventoryMatchesIdentity(entry, identity) {
+  if (!entry || !identity) return false;
+  if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId
+    && (entry.itemKey || '') === identity.itemKey
+    && (Number.isInteger(entry.binId) ? entry.binId : null) === identity.binId
+    && (Number.isInteger(entry.inventoryIndex) ? entry.inventoryIndex : null) === identity.inventoryIndex;
+  if (identity.itemKey) return entry.itemKey === identity.itemKey;
+  if (identity.inventoryIndex !== null && Number.isInteger(entry.inventoryIndex))
+    return Number(entry.inventoryIndex) === identity.inventoryIndex;
+  if (identity.binId !== null) return Number(entry.binId) === identity.binId;
+  return false;
+}
+function inventoryIdentityKey(identity) {
+  if (!identity) return '';
+  if (identity.itemKey) return identity.itemKey;
+  if (identity.inventoryIndex !== null) return `i${identity.inventoryIndex}`;
+  if (identity.binId !== null) return String(identity.binId);
+  return '';
+}
+function nodeInventoryIdentity(node) {
+  const itemKey = node.dataset.itemKey || '';
+  const binId = node.dataset.binId === '' || node.dataset.binId === undefined
+    ? NaN
+    : Number(node.dataset.binId);
+  const inventoryIndex = node.dataset.inventoryIndex === ''
+    || node.dataset.inventoryIndex === undefined
+    ? NaN
+    : Number(node.dataset.inventoryIndex);
+  return {
+    itemKey,
+    binId: Number.isInteger(binId) ? binId : null,
+    inventoryIndex: Number.isInteger(inventoryIndex)
+      ? Number(inventoryIndex)
+      : null,
+  };
+}
+function selectedCardIdentity() {
+  return {
+    itemKey: selectedCardItemKey || '',
+    binId: Number.isInteger(selectedCardBinId) ? selectedCardBinId : null,
+    inventoryIndex: Number.isInteger(selectedCardInventoryIndex)
+      ? selectedCardInventoryIndex
+      : null,
+  };
+}
+
+function compatibleCardTargets(cardItem) {
+  const card = window.roAssetResolver?.resolveItemAsset(cardItem);
+  const allowedLocations = new Set(card?.equipLocations ?? []);
+  if (!allowedLocations.size) return [];
+  return inventoryItems.flatMap((item) => {
+    if (
+      item.category !== 'equipment' ||
+      !item.equippable || item.equipped ||
+      !hasInventoryIdentity(inventoryIdentityOf(item))
+    ) return [];
+    const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
+    const slots = Number(equipment?.slots ?? item.slots ?? 0);
+    const cardIds = Array.isArray(item.cardIds) ? item.cardIds : [];
+    const occupied = cardIds.filter((id) => Number(id) > 0 && ![254, 255].includes(Number(id))).length;
+    const matchingLocation = (equipment?.equipLocations ?? []).some((location) =>
+      allowedLocations.has(location));
+    if (!matchingLocation || slots <= occupied) return [];
+    return [{ item, equipment, availableSlots: slots - occupied, slots }];
+  });
+}
+
+// G8L-211 R3 F1: what the picker showed is frozen when it opens. An authoritative push that changes any of it ends the picker (the
+// player chooses again from what is there now); no request is ever built from a slot the player did not see.
+function cardPickerFingerprint(entry) {
+  return JSON.stringify([Number(entry.itemId), entry.inventoryIndex ?? null, Number(entry.refine ?? 0),
+    (entry.cardIds ?? []).map(Number), entry.inventoryGeneration ?? null]);
+}
+function freezeCardPickerEntry(entry) {
+  return Object.freeze({identity: Object.freeze({...inventoryIdentityOf(entry), itemId: Number(entry.itemId)}), fingerprint: cardPickerFingerprint(entry)});
+}
+function cardPickerCurrent(frozen) {
+  const current = lastState?.inventory ?? [];
+  return frozen.every(({identity, fingerprint}) => {
+    const entry = current.find((candidate) => inventoryMatchesIdentity(candidate, identity));
+    return Boolean(entry) && cardPickerFingerprint(entry) === fingerprint;
+  });
+}
+function endCardPicker() {
+  const dialog = $('#cardMergeDialog');
+  if (dialog?.cardPicker) pushedStateWaiters.delete(dialog.cardPicker.watch);
+  if (dialog) dialog.cardPicker = null;
+}
+function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {}) {
+  const dialog = $('#cardMergeDialog');
+  if (!dialog) return;
+  const wasVisible = !dialog.classList.contains('hidden');
+  dialog.classList.add('hidden');
+  endCardPicker();
+  if (clearSelection) {
+    dialog.cardIntent = null;
+    selectedCardBinId = null;
+    selectedCardItemKey = null;
+    selectedCardInventoryIndex = null;
+    document.querySelectorAll('.inventory-item.card-selected')
+      .forEach((entry) => entry.classList.remove('card-selected'));
+  }
+  if (wasVisible && restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
+    cardMergeReturnFocus.focus({ preventScroll: true });
+  cardMergeReturnFocus = null;
+}
+
+function openCardMergeDialog(cardNode) {
+  const identity = nodeInventoryIdentity(cardNode);
+  const binId = identity.binId ?? NaN;
+  const itemKey = identity.itemKey;
+  const cardItem = inventoryItems.find((entry) =>
+    inventoryMatchesIdentity(entry, identity));
+  if (!cardItem) {
+    setItemActionNotice('遊戲伺服器尚未同步此卡片');
+    return;
+  }
+  const source = freezeCardPickerEntry(cardItem);
+  const resolvedCard = window.roAssetResolver?.resolveItemAsset(cardItem);
+  selectedCardBinId = identity.binId;
+  selectedCardItemKey = identity.itemKey;
+  selectedCardInventoryIndex = identity.inventoryIndex;
+  document.querySelectorAll('.inventory-item.card-selected')
+    .forEach((entry) => entry.classList.toggle('card-selected', entry === cardNode));
+  $('#cardMergeTitle').textContent = `插入 ${localizedItemDisplayName(cardItem)}`;
+  $('#cardMergeDialog').dataset.cardBinId = String(binId);
+  const candidates = compatibleCardTargets(cardItem);
+  const frozen = Object.freeze([source, ...candidates.map(({ item }) => freezeCardPickerEntry(item))]);
+  endCardPicker();
+  const picker = {frozen, watch: () => {
+    if (cardPickerCurrent(frozen)) return;
+    closeCardMergeDialog({restoreFocus: false});
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+  }};
+  $('#cardMergeDialog').cardPicker = picker;
+  pushedStateWaiters.add(picker.watch);
+  $('#cardMergeList').replaceChildren(
+    ...(candidates.length ? candidates.map(({ item, equipment, availableSlots, slots }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'card-merge-candidate';
+      button.append(createItemIcon(item, equipment));
+      const copy = document.createElement('span');
+      const name = document.createElement('b');
+      bindItemName(name, item, (text) => `${Number(item.refine) > 0 ? `+${Number(item.refine)} ` : ''}${text}`);
+      const meta = document.createElement('small');
+      meta.textContent = `可用插槽 ${availableSlots}／${slots}`;
+      copy.append(name, meta);
+      button.append(copy);
+      const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
+      const targetSeen = Object.freeze({refine: Number(item.refine ?? 0), cardIds: Object.freeze((item.cardIds ?? []).map(Number)),
+        inventoryGeneration: item.inventoryGeneration});
+      button.addEventListener('click', () => {
+        if ($('#cardMergeDialog').cardPicker !== picker || !cardPickerCurrent(frozen)) {
+          closeCardMergeDialog({restoreFocus: false});
+          setItemActionNotice('道具資料已更新，請重新選擇卡片');
+          return;
+        }
+        const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
+          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
+        if (!target) {
+          closeCardMergeDialog({restoreFocus: false});
+          setItemActionNotice('裝備資料已更新，請重新選擇卡片');
+          return;
+        }
+        $('#cardMergeDialog').cardIntent = Object.freeze({source: source.identity, target: targetIdentity, targetSeen, frozen});
+        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
+        target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        if (!pendingItemCommands.has(inventoryIdentityKey(source.identity))) closeCardMergeDialog({restoreFocus: false});
+      });
+      return button;
+    }) : [Object.assign(document.createElement('p'), {
+      className: 'card-merge-empty',
+      textContent: '身上目前沒有可插入此卡片且仍有空洞的裝備。',
+    })]),
+  );
+  cardMergeReturnFocus = document.activeElement;
+  $('#cardMergeDialog').classList.remove('hidden');
+  $('#cardMergeClose')?.focus({ preventScroll: true });
+}
+
+function setupCardMergeDialog() {
+  $('#cardMergeClose')?.addEventListener('click', () => closeCardMergeDialog());
+  $('#cardMergeCancel')?.addEventListener('click', () => closeCardMergeDialog());
+  $('#cardMergeDialog')?.addEventListener('click', (event) => {
+    if (event.target === $('#cardMergeDialog')) closeCardMergeDialog();
+  });
+}
+
+function showcaseLayersFor(c, equipment = []) {
+  const manifest = characterShowcase.manifest;
+  if (!manifest || !c) return {};
+  return window.roAssetResolver?.resolvePaperDoll(
+    { character: c, equipment },
+    manifest,
+  ).layers ?? {};
+}
+
+function currentShowcaseLayers() {
+  return showcaseLayersFor(
+    characterShowcase.character,
+    characterShowcase.equipment,
+  );
+}
+function renderInventoryList(target, category) {
+  if (inventoryLoading) {
+    const loading = document.createElement('p');
+    loading.className = 'inventory-empty';
+    loading.textContent = '背包載入中，等待遊戲伺服器同步';
+    loading.setAttribute('role', 'status');
+    target.replaceChildren(loading);
+    return;
+  }
+  const filtered = inventoryItems.filter((item) => item.category === category);
+  target.replaceChildren(
+    ...(filtered.length
+      ? filtered
+      : [{ empty: true, name: '此分類目前沒有道具' }]
+    ).map((item) => {
+      const node = document.createElement('div');
+      if (item.empty) {
+        node.className = 'inventory-empty';
+        node.textContent = item.name;
+        return node;
+      }
+      node.className = 'inventory-item';
+      const resolvedItem = item.category === 'equipment'
+        ? window.roAssetResolver?.resolveEquipmentAsset(item)
+        : window.roAssetResolver?.resolveItemAsset(item);
+      node.dataset.binId = item.binId ?? '';
+      node.dataset.itemKey = item.itemKey ?? '';
+      node.dataset.inventoryIndex = Number.isInteger(item.inventoryIndex)
+        ? String(item.inventoryIndex)
+        : '';
+      node.dataset.inventoryGeneration = Number.isInteger(item.inventoryGeneration)
+        ? String(item.inventoryGeneration)
+        : '';
+      node.dataset.itemAmount = Number.isFinite(Number(item.amount))
+        ? String(item.amount)
+        : '';
+      node.dataset.category = item.category;
+      node.dataset.blockedReason = item.equipRestriction || '';
+      node.dataset.action =
+        item.category === 'card'
+          ? 'card'
+          : item.category === 'equipment'
+            ? item.equipped
+              ? 'unequip'
+              : 'equip'
+            : 'use';
+      if (
+        item.category === 'card' &&
+        inventoryMatchesIdentity(item, selectedCardIdentity())
+      ) node.classList.add('card-selected');
+      const cardArt = attachCardArtPreviewData(node, item, resolvedItem);
+      attachItemDetailData(node, item, resolvedItem);
+      node.title = item.category === 'equipment'
+        ? `${equipmentTooltip(resolvedItem, item)}\n\n${item.equipped ? '雙擊卸下' : item.canEquip === false ? item.equipRestriction || '此裝備目前無法穿上' : '雙擊裝備'}`
+        :
+        item.binId === null && !Number.isInteger(item.inventoryIndex)
+          ? '等待角色資料同步'
+          : item.category === 'equipment'
+            ? item.equipped
+              ? '雙擊卸下'
+              : item.canEquip === false
+                ? item.equipRestriction || '此裝備目前無法穿上'
+                : '雙擊裝備'
+            : item.usable
+              ? '雙擊使用'
+              : '此物品不可使用';
+      const icon = createItemIcon(item, resolvedItem);
+      if (cardArt) {
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'card-art-trigger';
+        trigger.setAttribute(
+          'aria-label',
+          `查看${localizedItemDisplayName(item)}原廠卡片美術`,
+        );
+        trigger.setAttribute('aria-haspopup', 'dialog');
+        attachCardArtPreviewData(trigger, item, resolvedItem);
+        trigger.append(icon);
+        node.append(trigger);
+      } else node.append(icon);
+      const text = document.createElement('span');
+      const name = document.createElement('b');
+      bindItemName(name, item, (text) => `${item.refine ? `+${item.refine} ` : ''}${text}`);
+      const amount = document.createElement('small');
+      amount.textContent = item.equipRestriction
+        ? `${item.equipRestriction} · 持有 × ${item.amount}`
+        : `${item.equipped ? '裝備中' : '持有'} × ${item.amount}`;
+      text.append(name, amount);
+      node.append(text);
+      return node;
+    }),
+  );
+}
+function renderInventory() {
+  renderInventoryList($('#inventoryList'), inventoryCategory);
+  renderInventoryList($('#equipmentInventoryList'), 'equipment');
+}
+function equippedItemEntries() {
+  return inventoryItems.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
+}
+function setInventoryLoading(loading) {
+  inventoryLoading = loading;
+  if (loading) {
+    inventoryItems = [];
+    optimisticItemActions.clear();
+    clearTimeout(inventoryItemClickTimer);
+    closeCardArtPreview({ restoreFocus: false });
+    closeCardMergeDialog({ restoreFocus: false });
+  } else setInventory(lastState?.inventory ?? []);
+  for (const node of [$('#inventoryList'), $('#equipmentInventoryList'), ...document.querySelectorAll('.equip-slot')]) {
+    node.inert = loading;
+    node.setAttribute('aria-busy', String(loading));
+    node.setAttribute('aria-disabled', String(loading));
+    node.style.opacity = loading ? '0.5' : '';
+  }
+  $('#cardArtPreviewAction').disabled = loading;
+  if (loading) setInventory([]);
+}
+function setInventory(items = []) {
+  inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
+  $('#inventoryTotal').textContent = inventoryLoading ? '載入中' : `${inventoryItems.length} 種`;
+  renderInventory();
+}
+function taskInProgress() {
+  // P4 W-c: the retired quest fields (onboarding, Eden journey, questRuntime, questJournal) no longer hold the AFK controls.
+  return Date.now() < taskCommandPendingUntil;
+}
+const equipmentSlotBits = [
+  [1024, 'costumeHeadTop'],
+  [2048, 'costumeHeadMid'],
+  [4096, 'costumeHeadLow'],
+  [8192, 'costumeGarment'],
+  [256, 'headTop'],
+  [512, 'headMid'],
+  [1, 'headLow'],
+  [2, 'rightHand'],
+  [4, 'garment'],
+  [8, 'accessoryRight'],
+  [16, 'armor'],
+  [32, 'leftHand'],
+  [64, 'shoes'],
+  [128, 'accessoryLeft'],
+];
+function itemEquipmentEntry(item) {
+  const mask = Number(item.equipMask || item.equipTarget || 0);
+  return {
+    binId: item.binId,
+    itemKey: item.itemKey,
+    itemId: item.itemId,
+    equipMask: Number(item.equipMask || 0),
+    equipTarget: Number(item.equipTarget || 0),
+    slot:
+      equipmentSlotBits.find(([bit]) => (mask & bit) !== 0)?.[1] ?? 'unknown',
+    amount: item.amount,
+    refine: item.refine,
+    aegisName: item.aegisName,
+    name: item.name,
+  };
+}
+
+function syncAdminSurfaceLink(adminSurface) {
+  const headerRow = document.querySelector(
+    '#game header.brand > div:last-child',
+  );
+  if (!headerRow) return;
+  const existing = $('#adminObservatoryLink');
+  if (!adminSurface) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+  const link = document.createElement('a');
+  link.id = 'adminObservatoryLink';
+  link.href = '/admin/observatory.html';
+  link.target = '_blank';
+  link.className = 'admin-nav-link';
+  link.setAttribute('aria-label', '管理後台：Web 體驗監控');
+  link.textContent = '管理後台';
+  const logout = $('#logout');
+  if (logout) headerRow.insertBefore(link, logout);
+  else headerRow.append(link);
+}

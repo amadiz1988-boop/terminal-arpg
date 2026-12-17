@@ -71,18 +71,6 @@
       ],
       "drops": [
         {
-          "itemId": 7005,
-          "aegisName": "Skull",
-          "name": "骷髏頭",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "死人的骷髏頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
           "itemId": 2425,
           "aegisName": "Black_Leather_Boots",
           "name": "黑色皮革長靴",
@@ -107,18 +95,6 @@
           "description": "把來福槍的性能發揮到極大的名作。漂亮的槍身瞬間獲取神槍手的心,那致命的性能瞬間穿透敵人的心臟。假如有缺點的話是操作桿方式裝填子彈,使得連射速度變慢\nHIT+20, Cri+50,攻速-5%。\n系列: 來福槍\n攻擊: 138\n重量: 77\n武器等級: 3\n要求等級: 70\n裝備: 神槍手"
         },
         {
-          "itemId": 958,
-          "aegisName": "Horrendous_Mouth",
-          "name": "亡者牙齒",
-          "ratePerTenThousand": 3000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "亡者身上的牙齒,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4439,
           "aegisName": "Flame_Skull_Card",
           "name": "火焰骷髏頭卡片",
@@ -129,6 +105,16 @@
           "defense": 0,
           "slots": 0,
           "description": "對暈眩、詛咒、暗黑、石化的抗性+30%；\n受到近距離物理攻擊時,有機率對敵人觸發暈眩、詛咒、暗黑、石化中一項。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 522,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 195,
+          "ratePerTenThousand": 3000
         }
       ]
     },
@@ -190,18 +176,6 @@
       ],
       "drops": [
         {
-          "itemId": 7752,
-          "aegisName": "Clattering_Skull",
-          "name": "搖晃的骷髏",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "還在搖晃移動的骷髏,有時候還會唱歌的,可賣給收集品商人\n\n重量: 1"
-        },
-        {
           "itemId": 2424,
           "aegisName": "Tidal_Shoes",
           "name": "防水長靴",
@@ -224,18 +198,6 @@
           "defense": 0,
           "slots": 0,
           "description": "相傳是擅用二刀流的有名刺客之遺物。\nATK+10, MATK+20。\n系列: 飾品 防禦: 0\n重量: 10\n要求等級: 100\n裝備: 十字斬首者"
-        },
-        {
-          "itemId": 932,
-          "aegisName": "Skel_Bone",
-          "name": "死人遺骨",
-          "ratePerTenThousand": 2250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不死的邪骸戰士的骨頭。可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 2703,
@@ -284,6 +246,16 @@
           "defense": 0,
           "slots": 0,
           "description": "對玩家人類型、人類型、喵族的暴擊率+5%。對玩家人類型、人類型的物理、魔法攻擊力+1%。\n近距離物理攻擊時,以較低機率對自己施展出血。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 2250
         }
       ]
     },
@@ -345,18 +317,6 @@
       ],
       "drops": [
         {
-          "itemId": 7752,
-          "aegisName": "Clattering_Skull",
-          "name": "搖晃的骷髏",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "還在搖晃移動的骷髏,有時候還會唱歌的,可賣給收集品商人\n\n重量: 1"
-        },
-        {
           "itemId": 13404,
           "aegisName": "Platinum_Shotel",
           "name": "白金半月劍",
@@ -367,42 +327,6 @@
           "defense": 0,
           "slots": 1,
           "description": "可以避開防具做攻擊 以半圓大彎曲具有獨特的型態\n必殺攻擊+50\n系列: 劍 攻擊: 130\n重量: 150\n武器等級: 4\n要求等級: 55\n裝備: 進階劍士/商人/盜賊 系列"
-        },
-        {
-          "itemId": 934,
-          "aegisName": "Mementos",
-          "name": "亡者遺物",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "亡者要赴黃泉時相伴一起埋葬的寶物,大部分的價值都相當高。\n\n重量: 1"
-        },
-        {
-          "itemId": 7753,
-          "aegisName": "Broken_Farming_Utensil",
-          "name": "斷裂的農器具",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有刀刃缺口斷裂無法再使用的農器具, 再怎麼看也是無法再使用的,但可賣給收集品商人\n\n重量: 1"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 6223,
@@ -440,6 +364,24 @@
           "slots": 0,
           "description": "以近距離物理攻擊消滅怪物時HP+50,對玩家人類型、人類型的物理、魔法攻擊力+1%。\n系列: 卡片\n裝置: 鞋類\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 300,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 165,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
@@ -468,18 +410,6 @@
       ],
       "drops": [
         {
-          "itemId": 7752,
-          "aegisName": "Clattering_Skull",
-          "name": "搖晃的骷髏",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "還在搖晃移動的骷髏,有時候還會唱歌的,可賣給收集品商人\n\n重量: 1"
-        },
-        {
           "itemId": 13404,
           "aegisName": "Platinum_Shotel",
           "name": "白金半月劍",
@@ -490,42 +420,6 @@
           "defense": 0,
           "slots": 1,
           "description": "可以避開防具做攻擊 以半圓大彎曲具有獨特的型態\n必殺攻擊+50\n系列: 劍 攻擊: 130\n重量: 150\n武器等級: 4\n要求等級: 55\n裝備: 進階劍士/商人/盜賊 系列"
-        },
-        {
-          "itemId": 934,
-          "aegisName": "Mementos",
-          "name": "亡者遺物",
-          "ratePerTenThousand": 3750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "亡者要赴黃泉時相伴一起埋葬的寶物,大部分的價值都相當高。\n\n重量: 1"
-        },
-        {
-          "itemId": 7753,
-          "aegisName": "Broken_Farming_Utensil",
-          "name": "斷裂的農器具",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有刀刃缺口斷裂無法再使用的農器具, 再怎麼看也是無法再使用的,但可賣給收集品商人\n\n重量: 1"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 6223,
@@ -562,6 +456,24 @@
           "defense": 0,
           "slots": 0,
           "description": "以近距離物理攻擊消滅怪物時HP+50,對玩家人類型、人類型的物理、魔法攻擊力+1%。\n系列: 卡片\n裝置: 鞋類\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 300,
+          "ratePerTenThousand": 3750
+        },
+        {
+          "amount": 165,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 7500
         }
       ]
     },
@@ -623,18 +535,6 @@
       ],
       "drops": [
         {
-          "itemId": 7752,
-          "aegisName": "Clattering_Skull",
-          "name": "搖晃的骷髏",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "還在搖晃移動的骷髏,有時候還會唱歌的,可賣給收集品商人\n\n重量: 1"
-        },
-        {
           "itemId": 1624,
           "aegisName": "Lich_Bone_Wand",
           "name": "里奇的骷髏魔杖",
@@ -645,18 +545,6 @@
           "defense": 0,
           "slots": 2,
           "description": "用強壯的里奇的骷髏所做成的杖,從杖裡不斷湧出的詛咒的氣息, 對威脅杖的主人下達詛咒\nMatk+170,Int+1, Dex+1。\n當受到物理攻擊時, 以較低的機率對畫面裡的所有敵人施展詛咒,\n依據精煉值的不同得到詛咒的機率更高,\n當精煉值9以上時, 額外增加 Matk+3%, MSP+300\n不死型屬性\n系列: 杖  攻擊: 60\n重量: 80\n武器等級: 3\n要求等級: 70\n裝備: 進階魔法師/服事 系列"
-        },
-        {
-          "itemId": 932,
-          "aegisName": "Skel_Bone",
-          "name": "死人遺骨",
-          "ratePerTenThousand": 2250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不死的邪骸戰士的骨頭。可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 2532,
@@ -671,30 +559,6 @@
           "description": "有著魔法保護的咒文施展的神秘的斗篷,隱藏著把自己的防禦力轉移成魔法防禦力的能力。\nMDEF+3。\n當受到魔法攻擊時, 有機率2秒內把所受到的所有魔法傷害-20%。\n相對的DEF-20%。\n系列: 披肩  防禦: 8\n重量: 40\n要求等級: 70\n裝備: 進階魔法師/服事/弓箭手 系列"
         },
         {
-          "itemId": 609,
-          "aegisName": "Amulet",
-          "name": "返魂符",
-          "ratePerTenThousand": 50,
-          "type": "消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可令死人死而復生的符咒,可以保持在半生半死的狀態,也就是成為不死的狀態。\n\n重量: 10"
-        },
-        {
-          "itemId": 7117,
-          "aegisName": "Rent_Spell_Book",
-          "name": "撕裂的魔法書",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "算是魔法師生命的魔法書,已經被撕掉的書,不知道主人是誰,書本裡面的內容已經毀損的很厲害\n\n重量: 1"
-        },
-        {
           "itemId": 4440,
           "aegisName": "Necromancer_Card",
           "name": "行妖術者卡片",
@@ -705,6 +569,24 @@
           "defense": 0,
           "slots": 0,
           "description": "手杖系列時INT+1, 可忽視敵人的魔法防禦力2%。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 571,
+          "ratePerTenThousand": 750
         }
       ]
     }

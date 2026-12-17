@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21676,
-      "name": "變異蚯蚓",
+      "name": "餓鬼兔",
       "level": 95,
       "count": 181
     },
@@ -71,66 +71,6 @@
       ],
       "drops": [
         {
-          "itemId": 7325,
-          "aegisName": "Tube",
-          "name": "軟管",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可讓液體或是氣體狀態的某樣東西,可通過的小管,非常柔軟的管子。\n\n重量: 1"
-        },
-        {
-          "itemId": 1002,
-          "aegisName": "Iron_Ore",
-          "name": "鐵礦石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有鐵成分的礦石,提煉的話可得到鐵。\n\n重量: 15"
-        },
-        {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
-          "itemId": 7126,
-          "aegisName": "Large_Jellopy",
-          "name": "巨大傑勒比結晶",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知道是屬於那裡的。反正是一個大塊傑勒比結晶\n\n重量: 1"
-        },
-        {
-          "itemId": 7317,
-          "aegisName": "Screw",
-          "name": "生鏽的螺絲",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被丟棄的某個物品的一部份,好好擦乾淨的話也許還可以使用。\n\n重量: 1"
-        },
-        {
           "itemId": 13127,
           "aegisName": "Scarlet_Revolver",
           "name": "緋紅色左輪手槍",
@@ -141,18 +81,6 @@
           "defense": 0,
           "slots": 2,
           "description": "槍身上散發著紅光的手槍。\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 矛枝類 攻擊: 100\n重量: 100\n武器等級: 3\n要求等級: 70\n裝備: 神槍手系列"
-        },
-        {
-          "itemId": 7312,
-          "aegisName": "Jubilee",
-          "name": "朱畢雷",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物身上可以獲得的結晶,上面寫著 '慶祝'這兩個字。\n\n重量: 1"
         },
         {
           "itemId": 4341,
@@ -166,12 +94,38 @@
           "slots": 0,
           "description": "物理攻擊時,有機率會使用卸除武器 1技能\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 51,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 420,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 267,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 16,
+          "ratePerTenThousand": 2500
+        }
       ]
     },
     {
       "id": 21677,
-      "aegisName": "TW_2100083_21677",
-      "name": "克拉多",
+      "aegisName": "TW_2103474_21677",
+      "name": "實驗室液體怪物",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -226,18 +180,6 @@
       ],
       "drops": [
         {
-          "itemId": 7119,
-          "aegisName": "Spawns",
-          "name": "菌絲",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在香菇或是黴菌類身上,所組成的組織\n\n重量: 1"
-        },
-        {
           "itemId": 4344,
           "aegisName": "Anopheles_Card",
           "name": "瘧蚊卡片",
@@ -249,12 +191,18 @@
           "slots": 0,
           "description": "當抓到昆蟲型怪時,有機率會掉落觸鬚起士湯\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 512,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
       "id": 21676,
-      "aegisName": "TW_MUTANT_WORM_21676",
-      "name": "變異蚯蚓",
+      "aegisName": "TW_2101199_21676",
+      "name": "餓鬼兔",
       "count": 181,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -321,18 +269,6 @@
           "description": "過去可能是能量凝聚體, 但如今感受不到任何力量。\n可在活體研究所1~2F取得。\n重量: 0"
         },
         {
-          "itemId": 7319,
-          "aegisName": "Old_Steel_Plate",
-          "name": "老舊的鐵板",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "接合部份因老舊掉落的鐵板,要補任何一個缺口的話滿好使用的樣子\n\n重量: 1"
-        },
-        {
           "itemId": 5005,
           "aegisName": "Gas_Mask",
           "name": "防毒面具",
@@ -357,30 +293,6 @@
           "description": "可能是凝聚能量剛開始沒有多久。\n可在活體研究所1~2F取得。\n重量: 0"
         },
         {
-          "itemId": 971,
-          "aegisName": "Detrimindexta",
-          "name": "帝特立米藥水",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Detrimindexta的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成中和劑。\n\n重量: 3"
-        },
-        {
-          "itemId": 972,
-          "aegisName": "Karvodailnirol",
-          "name": "卡勒波迪藥水",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Karvodailnirol的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成混合劑。\n\n重量: 3"
-        },
-        {
           "itemId": 5120,
           "aegisName": "Fedora_",
           "name": "軟呢帽",
@@ -403,6 +315,20 @@
           "defense": 0,
           "slots": 0,
           "description": "Hp+800, 當精煉值越高時HP的增加幅度會減少\nHP恢復力+10%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 512,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -432,18 +358,6 @@
       ],
       "drops": [
         {
-          "itemId": 7319,
-          "aegisName": "Old_Steel_Plate",
-          "name": "老舊的鐵板",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "接合部份因老舊掉落的鐵板,要補任何一個缺口的話滿好使用的樣子\n\n重量: 1"
-        },
-        {
           "itemId": 5005,
           "aegisName": "Gas_Mask",
           "name": "防毒面具",
@@ -454,42 +368,6 @@
           "defense": 1,
           "slots": 0,
           "description": "有著可以過濾有害空氣之過濾器,隨時提供新鮮空氣的口罩。\n缺點是使用時會覺得有些悶,不太舒服。\n對毒的攻擊,可-30% 的傷害度。\n系列: 頭具  防禦: 1\n位置: 中,下\n重量: 10\n裝備: 初學者以外的全職業"
-        },
-        {
-          "itemId": 549,
-          "aegisName": "Nice_Sweet_Potato",
-          "name": "美味蕃薯",
-          "ratePerTenThousand": 1250,
-          "type": "恢復道具",
-          "weight": 8,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有較高的恢復力,要慢慢的飲用水一起吃下去, 要不然會嗆到喉嚨\n\n重量: 8"
-        },
-        {
-          "itemId": 971,
-          "aegisName": "Detrimindexta",
-          "name": "帝特立米藥水",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Detrimindexta的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成中和劑。\n\n重量: 3"
-        },
-        {
-          "itemId": 972,
-          "aegisName": "Karvodailnirol",
-          "name": "卡勒波迪藥水",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Karvodailnirol的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成混合劑。\n\n重量: 3"
         },
         {
           "itemId": 5120,
@@ -515,12 +393,30 @@
           "slots": 0,
           "description": "Hp+800, 當精煉值越高時HP的增加幅度會減少\nHP恢復力+10%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 512,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 90,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
       "id": 21675,
-      "aegisName": "TW_2100104_21675",
-      "name": "礦坑奴隸",
+      "aegisName": "TW_2103471_21675",
+      "name": "實驗室實驗用洞窟獵人",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -575,18 +471,6 @@
       ],
       "drops": [
         {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
-        {
           "itemId": 1223,
           "aegisName": "Forturn_Sword",
           "name": "幸運短劍",
@@ -621,18 +505,6 @@
           "defense": 0,
           "slots": 0,
           "description": "可能是凝聚能量剛開始沒有多久。\n可在活體研究所1~2F取得。\n重量: 0"
-        },
-        {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
         },
         {
           "itemId": 2620,
@@ -670,12 +542,22 @@
           "slots": 0,
           "description": "物理攻擊時,有機率使用卸除鎧甲 1技能\n當和瓢蟲, 邪骸浪人, 狂暴野貓,火忍西怒畢卡片一起裝備時,STR+6, AGI+4, 背刺傷害+10%, 當在學習卸除鎧甲5技能時,可使用自動念咒、卸除鎧甲5技能\n流氓在裝備時,及技能使用時Sp消耗率-20%. 不能使用脅持、自動念咒\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
       "id": 21680,
-      "aegisName": "TW_2100100_21680",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2103470_21680",
+      "name": "實驗室惡夢的西伯克",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -730,18 +612,6 @@
       ],
       "drops": [
         {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
-        {
           "itemId": 2217,
           "aegisName": "Biretta_",
           "name": "聖職之帽",
@@ -790,18 +660,6 @@
           "description": "可能是凝聚能量剛開始沒有多久。\n可在活體研究所1~2F取得。\n重量: 0"
         },
         {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
           "itemId": 1523,
           "aegisName": "Spike",
           "name": "闇盲之錘",
@@ -824,6 +682,16 @@
           "defense": 0,
           "slots": 0,
           "description": "當受到物理攻擊時,有機率施展自動念咒、光之障壁 Lv.1。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -853,18 +721,6 @@
       ],
       "drops": [
         {
-          "itemId": 7347,
-          "aegisName": "Lab_Staff_Record",
-          "name": "研究員紀錄表",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "對研究員們所做的留下的研究紀錄,有許多看不懂的文字寫在一堆,看起來有點費力。\n重量: 1"
-        },
-        {
           "itemId": 1616,
           "aegisName": "Staff_Of_Wing",
           "name": "羽翼之杖",
@@ -875,18 +731,6 @@
           "defense": 0,
           "slots": 0,
           "description": "有風之精靈在裡面的手杖,只要攜帶的話在施法方面都會變的迅速.\nMATK+115\n變動詠唱時間-5%。\n系列: 手杖  攻擊: 60\n重量: 50      屬性 :風\n武器等級: 4\n要求等級: 40\n裝備: 魔法師系列/悟靈士"
-        },
-        {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
         },
         {
           "itemId": 25127,
@@ -948,26 +792,36 @@
           "slots": 0,
           "description": "霜凍之術、暴風雪增加傷害3%,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
-      "id": 21678,
-      "aegisName": "TW_2100385_21678",
-      "name": "粉紅侏儒",
-      "count": 13,
+      "id": 21679,
+      "aegisName": "TW_2107292_21679",
+      "name": "鐵匠-谷班倫",
+      "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 133,
-      "hp": 42764,
-      "baseExp": 3159,
-      "jobExp": 2998,
-      "attackMin": 937,
-      "attackMax": 552,
-      "defense": 106,
-      "magicDefense": 99,
+      "hp": 40282,
+      "baseExp": 2925,
+      "jobExp": 3613,
+      "attackMin": 668,
+      "attackMax": 1032,
+      "defense": 76,
+      "magicDefense": 180,
       "size": "中型",
       "race": "Demihuman",
-      "element": "聖 2",
+      "element": "念 2",
       "isBoss": false,
       "isMvp": false,
       "isResource": false,
@@ -983,23 +837,23 @@
       ]
     },
     {
-      "id": 21679,
-      "aegisName": "TW_2100296_21679",
-      "name": "暴走鴨戰士",
-      "count": 11,
+      "id": 21950,
+      "aegisName": "TW_2103469_21950",
+      "name": "實驗室古肋骨尼亞研究員",
+      "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 133,
-      "hp": 40282,
-      "baseExp": 2925,
-      "jobExp": 3613,
-      "attackMin": 668,
-      "attackMax": 1032,
-      "defense": 76,
-      "magicDefense": 180,
+      "hp": 42764,
+      "baseExp": 3159,
+      "jobExp": 2998,
+      "attackMin": 937,
+      "attackMax": 552,
+      "defense": 106,
+      "magicDefense": 99,
       "size": "中型",
       "race": "Demihuman",
-      "element": "念 2",
+      "element": "聖 2",
       "isBoss": false,
       "isMvp": false,
       "isResource": false,
@@ -1039,18 +893,6 @@
         "npc/re/mobs/dungeons/lhz_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
         {
           "itemId": 2504,
           "aegisName": "Muffler_",
@@ -1100,18 +942,6 @@
           "description": "可能是凝聚能量剛開始沒有多久。\n可在活體研究所1~2F取得。\n重量: 0"
         },
         {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
           "itemId": 1307,
           "aegisName": "Windhawk",
           "name": "希爾之斧",
@@ -1135,12 +965,22 @@
           "slots": 0,
           "description": "當抓到魚貝類怪物時,有機率會掉落蛤蜊湯\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
       "id": 21682,
-      "aegisName": "TW_2100100_21682",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2103470_21682",
+      "name": "實驗室惡夢的西伯克",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1195,18 +1035,6 @@
       ],
       "drops": [
         {
-          "itemId": 7347,
-          "aegisName": "Lab_Staff_Record",
-          "name": "研究員紀錄表",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "對研究員們所做的留下的研究紀錄,有許多看不懂的文字寫在一堆,看起來有點費力。\n重量: 1"
-        },
-        {
           "itemId": 1716,
           "aegisName": "Kakkung_",
           "name": "角弓",
@@ -1255,18 +1083,6 @@
           "description": "可能是凝聚能量剛開始沒有多久。\n可在活體研究所1~2F取得。\n重量: 0"
         },
         {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
           "itemId": 2404,
           "aegisName": "Shoes_",
           "name": "長靴",
@@ -1289,6 +1105,16 @@
           "defense": 0,
           "slots": 0,
           "description": "FLEE+10。\n當裝備的精煉值4 以下時,追加 FLEE+10. 完全迴避+1。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -1317,18 +1143,6 @@
         "npc/re/mobs/dungeons/lhz_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7005,
-          "aegisName": "Skull",
-          "name": "骷髏頭",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "死人的骷髏頭。可向收集商人購買。\n\n重量 :1"
-        },
         {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
@@ -1378,30 +1192,6 @@
           "description": "可能是凝聚能量剛開始沒有多久。\n可在活體研究所1~2F取得。\n重量: 0"
         },
         {
-          "itemId": 7479,
-          "aegisName": "Cookbook08",
-          "name": "8等料理書",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "封面寫著\"\"目前有一位流浪於盧恩--米德加茲王國的廚師..!!-感人肺腑的料理傳授敘述詩 -\"\" 的字句, 是本令人印象深刻的書.\n紀載著所有8等料理的收據.\n重量: 1"
-        },
-        {
-          "itemId": 12040,
-          "aegisName": "Stone_Of_Intelligence_",
-          "name": "賢者之石",
-          "ratePerTenThousand": 150,
-          "type": "消耗品",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把非金屬可以轉換成黃金等,隱藏著神秘力量的幻想之石,有著紅色又溫暖又溫柔的樣子  （次後開放）\n\n重量: 30"
-        },
-        {
           "itemId": 4354,
           "aegisName": "Gemini_Card",
           "name": "雙子星-S58卡片",
@@ -1413,12 +1203,26 @@
           "slots": 0,
           "description": "基本屬性Agi90 以上時,對沉默 、暈眩的抵抗+30%。\n基本屬性Vit80  以上時,對石化、睡眠的抗性+50%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 522,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 50000,
+          "ratePerTenThousand": 150
+        }
       ]
     },
     {
       "id": 21681,
-      "aegisName": "TW_2100100_21681",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2103470_21681",
+      "name": "實驗室惡夢的西伯克",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1473,18 +1277,6 @@
       ],
       "drops": [
         {
-          "itemId": 7347,
-          "aegisName": "Lab_Staff_Record",
-          "name": "研究員紀錄表",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "對研究員們所做的留下的研究紀錄,有許多看不懂的文字寫在一堆,看起來有點費力。\n重量: 1"
-        },
-        {
           "itemId": 1170,
           "aegisName": "Katzbalger",
           "name": "亞藍斯之劍",
@@ -1495,18 +1287,6 @@
           "defense": 0,
           "slots": 0,
           "description": "專門用來'廝殺'用的劍。手柄部分為特殊的S型。\nVIT+5。\nDEF+10。\n系列: 雙手劍  攻擊: 175\n重量: 200\n武器等級: 4\n要求等級: 48\n裝備: 劍士系列"
-        },
-        {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
         },
         {
           "itemId": 1127,
@@ -1567,6 +1347,16 @@
           "defense": 0,
           "slots": 0,
           "description": "自己的基本屬性INT數值 18時,STR會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
         }
       ]
     }
