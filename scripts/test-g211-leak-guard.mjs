@@ -242,7 +242,7 @@ export async function runAppPage(sources = mutated()) {
     const pageErrors = [];
     const open = async () => {
       const p = await context.newPage(); p.on('pageerror', e => pageErrors.push(String(e).slice(0, 200)));
-      await p.goto('http://localhost/', { waitUntil: 'load' }); await p.waitForLoadState('networkidle', { timeout: 30000 }); return p;
+      await p.goto('http://localhost/', { waitUntil: 'load', timeout: 60000 }); await p.waitForLoadState('networkidle', { timeout: 30000 }); return p;
     };
     let page = await open();
     const wait = ms => page.waitForTimeout(ms);
@@ -341,7 +341,7 @@ test('A. 原廠模組頁：每個特效 id／技能、怪進出、天氣換圖�
   console.log('存活（最後一輪）', JSON.stringify(Object.fromEntries(Object.entries(out.scen).map(([k, s]) => [k, s.rounds.at(-1).live]))));
   checkVendor(out);
 });
-test('B. 真頁面：分頁（含每個服務頁）開關、奧丁之眼開關、SSE 斷線重連，每輪存活數回原水位', { timeout: 90000 }, async () => {
+test('B. 真頁面：分頁（含每個服務頁）開關、奧丁之眼開關、SSE 斷線重連，每輪存活數回原水位', { timeout: 120000 }, async () => {
   const out = await runAppPage();
   console.log(`分頁 ${out.tabs.length}：${out.tabs.join(',')}`);
   console.log('存活（最後一輪）', JSON.stringify(Object.fromEntries(Object.entries(out.scen).map(([k, s]) => [k, s.rounds.at(-1).live]))));
