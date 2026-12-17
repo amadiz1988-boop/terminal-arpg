@@ -167,12 +167,15 @@ export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
 // 高度也至少高過通道與兩旁岩壁的最高處（牆頂）10 格。起點、旋向每段不同（現在這台機那一側 ±60° 內，n×77° 取 120 的餘數：相鄰幾段差 34°～77°；單雙段反向）；沒有可走格＝null：
 // 起點在鏡頭這一側；爬升、環繞、下降的關鍵點都是俯角 ≤ 65°——不從注視點正上方往下看（那裡一點點平移就是整個畫面在轉，會撞每秒 24° 的轉向上限）。可走格太少（< 20 個取樣）也是 null。
 export function planOverlook({ world, hero, from, n, aspect = 0.46 }) {
-  const [W, H] = world.size, cells = [], oz = hero[2], DIP = 65, SWEEP = 100, spin = n % 2 ? -1 : 1, map = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (world.walkable(x, y)) { cells.push([x, y]); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) map[(y + dy) * W + x + dx] = 1; }
-  if (!cells.length) return null;
-  const q = (l, p) => l.sort((a, b) => a - b)[Math.floor((l.length - 1) * p)], xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
-  const span = Math.min(q(xs, 0.95) - q(xs, 0.05), q(ys, 0.95) - q(ys, 0.05));
-  const mid = cells.reduce((m, c) => [m[0] + c[0] / cells.length, m[1] + c[1] / cells.length], [0, 0]), core = cells.reduce((b, c) => (Math.hypot(c[0] - mid[0], c[1] - mid[1]) < Math.hypot(b[0] - mid[0], b[1] - mid[1]) ? c : b));
+  // 可走格只記旗標與 x／y 計數直方圖（R4-6：不再建每格一個 [x, y] 陣列再排序，輸出逐值相同）；重心、最近格照原本的列優先順序走。
+  const [W, H] = world.size, oz = hero[2], DIP = 65, SWEEP = 100, spin = n % 2 ? -1 : 1, map = new Uint8Array(W * H), walk = new Uint8Array(W * H), hx = new Uint32Array(W), hy = new Uint32Array(H);
+  let count = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (world.walkable(x, y)) { walk[y * W + x] = 1; hx[x]++; hy[y]++; count++; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) map[(y + dy) * W + x + dx] = 1; }
+  if (!count) return null;
+  const q = (h, p) => { const at = Math.floor((count - 1) * p); for (let v = 0, s = 0; v < h.length; v++) if ((s += h[v]) > at) return v; }; // 排序後第 at 個值
+  const span = Math.min(q(hx, 0.95) - q(hx, 0.05), q(hy, 0.95) - q(hy, 0.05));
+  const mid = [0, 0]; for (let i = 0; i < walk.length; i++) if (walk[i]) { mid[0] += (i % W) / count; mid[1] += Math.floor(i / W) / count; }
+  let core = null; for (let i = 0; i < walk.length; i++) if (walk[i]) { const c = [i % W, Math.floor(i / W)]; if (!core || Math.hypot(c[0] - mid[0], c[1] - mid[1]) < Math.hypot(core[0] - mid[0], core[1] - mid[1])) core = c; }
   let wall = -Infinity; for (let i = 0; i < map.length; i++) if (map[i]) wall = Math.max(wall, world.ground(i % W, Math.floor(i / W))); // 牆頂：通道與兩旁 3 格內的岩壁最高處
   const th0 = Math.atan2(from.eye[0] - mid[0], from.eye[1] - mid[1]) / DEG + ((n * 77) % 120) - 60, th = a => th0 + spin * a, k = Math.tan(25 * DEG);
   const at = (C, a, D) => { const t = th(a) * DEG, r = D * Math.cos(DIP * DEG); return { e: [C[0] + Math.sin(t) * r, C[1] + Math.cos(t) * r, oz + D * Math.sin(DIP * DEG)], a: [C[0], C[1], oz], fov: 50 }; };
