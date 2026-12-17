@@ -7,7 +7,7 @@
 // 使用者 12/09 ①（起點在霧／水上＝只擦、乾淨處＝轉鏡頭）、工作單 12/17（全螢幕與一般視窗都能擦、一般視窗上下滑不被擋、沙剩 20%）、
 // R2 12/17 17:10（整片起霧、手指寬、推水聚滴、畫畫寫字 8～12 秒、連筆 1.5 秒、霧 R2 取代「4～6 秒」，雨維持 2～5 秒）。
 // 霧「開始糊」＝擦痕值低於 0.165（fogGone 上緣 0.14＋0.05×髒污 G 平均 0.5）、「全回」＝低於 0.045（下緣 0.02＋0.025）；
-// 水滴「補回」＝擦痕值減錯開量（0.25×髒污 G，平均 0.125）低於 uDropBack，量膠囊邊（0.9）。
+// 水滴「補回」＝uDropLife（最後一筆後 1→0）降到 0 的時間（R5：不再跟擦痕淡出走，依雨量 2～5 秒）。
 // node：純算式＋假 GL；瀏覽器：真 Chromium、真 odin-explore.mjs＋odin-glass.mjs＋Legacy PostProcess（SwiftShader WebGL2），接法照 app.js（wipe→claims、rub→rub）。
 // 每條規則下面都有變異，各自要讓某一條變紅。
 import assert from 'node:assert/strict';
@@ -101,11 +101,15 @@ export async function nodeChecks(mod) {
   ok(s.g.claims(4, 400) === true, 'wiped 15 s ago: the fog did not come back');
   ok(s.tex.size === s.base && s.g.diagnostics().wipe === null && s.u.uWipeOn?.[0] === 0, 'faded: the wipe texture is kept');
   ok(s.log.sub >= 2, `the mask is uploaded while it fades (${s.log.sub})`);
-  // N4 水滴補回：雨越大越快（PLAN §6「依雨量 2～5 秒」）；膠囊邊（0.9）減平均錯開量（0.125）低於 uDropBack 的時間
+  // N4 水滴補回：雨越大越快（PLAN §6「依雨量 2～5 秒」）：擦完到 uDropLife 降到 0（最後一塊咬回）的時間；擦完當下是 1
   for (const [name, o, lo, hi] of [['storm', { weather: 'storm', ms: T('23:00') }, 1.8, 2.3], ['still drops after rain', { weather: 'cloudy', wet: 1, ms: T('23:00') }, 4.7, 5.2]]) {
-    const r2 = rig(mod, o), back = r2.u.uDropBack?.[0], tb = back === undefined ? NaN : backAfter(mod, 0.775, back);
-    ok(tb >= lo && tb <= hi, `drops back ${name}: ${tb.toFixed?.(2)} s (want ${lo}～${hi})`);
+    const r2 = rig(mod, o); drag(r2, 20, [[4, 300], [4, 500]]); const at0 = r2.u.uDropLife?.[0]; let tb = 0;
+    while (r2.u.uDropLife?.[0] > 0 && tb < 10) { r2.frame(16); tb += 0.016; }
+    ok(at0 === 1 && tb >= lo && tb <= hi, `drops back ${name}: life ${at0} right after, 0 after ${tb.toFixed(2)} s (want ${lo}～${hi})`);
   }
+  // N4b R5：推開的積水、濕玻璃微霧擦完當下全在，4 秒內全部回來（暗底帶內外 4 秒分不出來）
+  { const r3 = rig(mod, { weather: 'rain', ms: T('23:00') }); drag(r3, 21, [[4, 300], [4, 500]]); const h0 = r3.u.uHaze?.[0], g0 = r3.u.uRidge?.[0]; r3.run(4000);
+    ok(h0 === 1 && g0 === 1 && r3.u.uHaze?.[0] === 0 && r3.u.uRidge?.[0] === 0, `haze/ridge: right after ${h0}/${g0}, at 4 s ${r3.u.uHaze?.[0]}/${r3.u.uRidge?.[0]} (want 1/1 then 0/0)`); }
   // N5 回收：換圖、玻璃關（變晴）時擦痕貼圖立刻還回去；擦著的手指也放掉（下一次移動才重新開始）
   const c = rig(mod);
   drag(c, 3, [[4, 300], [4, 500]]); c.setMap('prt_fild08'); c.frame();
@@ -295,9 +299,10 @@ async function pixelRun(page, kinds) {
       await page.evaluate(() => window.glass.rub('px', null));
       const now = await shot(), run = ms2 => page.evaluate(n => { for (let i = 0; i < n; i++) window.frame(); }, Math.round(ms2 / 16));
       await run(2000); const s2 = await shot();
-      await run(6000); const s8 = await shot();
+      await run(2000); const s4 = await shot();
+      await run(4000); const s8 = await shot();
       await run(6500);
-      px[w] = { off: off2, before, now, s2, s8, s14: await shot(), pts };
+      px[w] = { off: off2, before, now, s2, s4, s8, s14: await shot(), pts };
     }
     return px;
   }
@@ -307,6 +312,8 @@ async function pixelRun(page, kinds) {
 // 去掉整片均勻差之後的平均差：擦過的濕玻璃那層薄水痕（R2 ③，整片一樣亮一點）不算，只看還剩的水滴紋理
 const texture = (a, b, fn) => { const m = [0, 0, 0]; let n = 0; const each = f => { for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const cx = CX + (x + 0.5) * PW / CW, cy = CY + PH - (y + 0.5) * PH / CH; if (fn(cx, cy)) f((y * CW + x) * 4); } };
   each(i => { for (let k = 0; k < 3; k++) m[k] += a[i + k] - b[i + k]; n++; }); let s = 0; each(i => { for (let k = 0; k < 3; k++) s += Math.abs(a[i + k] - b[i + k] - m[k] / n); }); return s / n / 3; };
+// 區域平均亮度差（有正負，0～255）：R5「帶內外亮度差」量法
+const meanDiff = (a, b, fn) => { let s = 0, n = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const cx = CX + (x + 0.5) * PW / CW, cy = CY + PH - (y + 0.5) * PH / CH; if (!fn(cx, cy)) continue; const i = (y * CW + x) * 4; s += (a[i] + a[i + 1] + a[i + 2] - b[i] - b[i + 1] - b[i + 2]) / 3; n++; } return s / n; };
 const region = (a, b, fn) => { let s = 0, n = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const cx = CX + (x + 0.5) * PW / CW, cy = CY + PH - (y + 0.5) * PH / CH; if (!fn(cx, cy)) continue; const i = (y * CW + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } return s / n / 3; };
 // 擦痕裡看到的場景＝COMP_FS 的 4 個雙線性取樣（-1.5、+0.5 像素）＝以 (x-2..x+1, y-2..y+1) 的 4×4 平均（去原廠遮擋物網點）；邊緣照 CLAMP_TO_EDGE
 const box4 = a => { const o = a.slice(), c = (v, n) => Math.min(n - 1, Math.max(0, v)); for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) for (let k = 0; k < 3; k++) { let t = 0; for (let j = -2; j <= 1; j++) for (let i = -2; i <= 1; i++) t += a[(c(y + j, CH) * CW + c(x + i, CW)) * 4 + k]; o[(y * CW + x) * 4 + k] = t / 16; } return o; };
@@ -349,7 +356,9 @@ export function check(r) {
     else if (w === 'rain') { const tex = texture(p.now, soft, band); // 雨：水滴紋理擦掉；擦過處留一層薄水痕（R2 ③），均勻、淡（< 三成）
       ok(tex < was * 0.12 && now < was * 0.3, `rain: the wiped band is not clear (texture ${tex.toFixed(2)}, film ${now.toFixed(2)} of ${was.toFixed(2)})`);
       ok(now > was * 0.1, `rain: no thin water film where it was wiped (R2 ③; ${now.toFixed(2)} of ${was.toFixed(2)})`);
-      ok(was > 20, `rain: the wet glass has no haze (R2: unwiped wet glass is slightly blurred; ${was.toFixed(2)})`); }
+      ok(was > 20, `rain: the wet glass has no haze (R2: unwiped wet glass is slightly blurred; ${was.toFixed(2)})`);
+      const ring = (x, y) => near(p.pts, 45)(x, y) && !near(p.pts, 30)(x, y), at4 = meanDiff(p.s4, p.before, band) - meanDiff(p.s4, p.before, ring); // R5 量法：帶內外亮度差（各自先扣掉擦前）
+      ok(Math.abs(at4) <= 2, `rain: the wiped band still shows at 4 s (R5: inside − outside ${at4.toFixed(2)}/255, want ≤ 2)`); }
     else ok(now < was * 0.12, `${w}: the wiped band is not clear (${now.toFixed(2)} of ${was.toFixed(2)})`);
     ok(keep > keepWas * 0.6, `${w}: outside the stroke was wiped too (${keep.toFixed(2)} of ${keepWas.toFixed(2)})`);
     if (w === 'fog') ok(s2 < was * 0.2 && s8 < was * 0.35, `fog: back too soon (2 s ${s2.toFixed(2)}, 8 s ${s8.toFixed(2)} of ${was.toFixed(2)})`);
@@ -361,7 +370,7 @@ export function check(r) {
 
 void test('G3 擦痕（瀏覽器）：PLAN §6 三項驗證＋全螢幕／一般視窗都能擦、一般視窗照捲；淡霧區轉鏡頭、純點一下照原本、連筆；擦痕裡清楚、霧維持 8 秒、14.5 秒長回、水滴補回、沙剩 20%', { timeout: 400000 }, async t => {
   const r = await measure();
-  for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12), soft = box4(p.off); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, soft, band).toFixed(2)} texture ${texture(p.now, soft, band).toFixed(2)}${w === 'sand' ? ` sandLeft ${(region(p.now, p.g0.now, band) / region(p.before, p.g0.before, band)).toFixed(2)}` : ''} 2s ${region(p.s2, soft, band).toFixed(2)} 8s ${region(p.s8, soft, band).toFixed(2)} 14.5s ${region(p.s14, p.off, band).toFixed(2)}`); }
+  for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12), soft = box4(p.off); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, soft, band).toFixed(2)} texture ${texture(p.now, soft, band).toFixed(2)}${w === 'sand' ? ` sandLeft ${(region(p.now, p.g0.now, band) / region(p.before, p.g0.before, band)).toFixed(2)}` : ''} 2s ${region(p.s2, soft, band).toFixed(2)} 4s Δ${(meanDiff(p.s4, p.before, band) - meanDiff(p.s4, p.before, (x, y) => near(p.pts, 45)(x, y) && !near(p.pts, 30)(x, y))).toFixed(2)} 8s ${region(p.s8, soft, band).toFixed(2)} 14.5s ${region(p.s14, p.off, band).toFixed(2)}`); }
   t.diagnostic(`scroll ${r.on.scroll}/${r.off.scroll} rubs fog ${r.on.fog.rubs} window ${r.on.window.rubs} listeners ${r.listeners.length}`);
   assert.deepEqual(check(r), []);
 });
@@ -415,14 +424,17 @@ const BROWSER_MUTANTS = {
   pinchKeepsRub: ['odin-explore.mjs', 'if (event.touches.length > 1) { for (const id of rubbing) rubEnd(id); return; }', ''],
   noTouchRub: ['odin-explore.mjs', "for (const t of event.changedTouches) rubStart(`t${t.identifier}`, t.clientX, t.clientY, event.target);", ''],
   rubFromUi: ['odin-explore.mjs', "if (target?.closest?.('.console')?.parentElement === win && ", 'if ('],
-  fogNotWiped: ['odin-glass-glsl.mjs', "'    float fogM = (uFog * (1.0 - fogGone) + uSand * (1.0 - 0.8 * fogGone))", "'    float fogM = (uFog + uSand * (1.0 - 0.8 * fogGone))"],
+  fogNotWiped: ['odin-glass-glsl.mjs', "'    float fogM = (uFog * (1.0 - fogW) + uSand * (1.0 - 0.8 * fogGone))", "'    float fogM = (uFog + uSand * (1.0 - 0.8 * fogGone))"],
   dropsNotWiped: ['odin-glass-glsl.mjs', 'float keep = 1.0 - dropGone;', 'float keep = 1.0;'],
   mistNotWiped: ['odin-glass-glsl.mjs', '* (0.85 + 0.3 * dirt.g) * (1.0 - fogGone);', '* (0.85 + 0.3 * dirt.g);'],
   rubberTapLost: ['odin-explore.mjs', 'if (tap && !turning) look(lookX, lookY);', 'if (tap && !turning && !rubber) look(lookX, lookY);'],
   filmOff: ['odin-glass-glsl.mjs', "col += vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * film;", ''],
-  hazeHardEdge: ['odin-glass-glsl.mjs', 'float hazeGone = smoothstep(uDropBack, uDropBack + 0.45, ws4);', 'float hazeGone = dropGone;'],
-  noRidge: ['odin-glass-glsl.mjs', "d = max(d, ridge * 0.75); n -= normalize(wg + 1e-5) * ridge * 0.35; }", "}"],
+  hazeHardEdge: ['odin-glass-glsl.mjs', 'float hazeGone = smoothstep(0.3, 0.9, ws4) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uHaze);', 'float hazeGone = dropGone;'],
+  ridgeNeverFades: ['odin-glass.mjs', 'g.uniform1f(c.uRidge, 1 - smooth(800, 3500, t - inkAt));', 'g.uniform1f(c.uRidge, 1);'],
+  hazeNeverBack: ['odin-glass.mjs', 'g.uniform1f(c.uHaze, 1 - smooth(1200, 3800, t - inkAt));', 'g.uniform1f(c.uHaze, 1);'],
+  noRidge: ['odin-glass-glsl.mjs', "d = max(d, ridge * 0.9); dd = max(dd, ridge * 0.6); n -= gd * ridge * 0.35; }", "}"],
   hazeOff: ['odin-glass-glsl.mjs', 'if (haze > 0.001) col = mix(', 'if (false) col = mix('],
+  rainFogLikeFog: ['odin-glass-glsl.mjs', 'float fogW = uMist < 0.02 && uDropsOn > 0.5 ? hazeGone : fogGone;', 'float fogW = fogGone;'],
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）

@@ -146,7 +146,7 @@ export function pushedDrops(cap = GLASS.rub.push) {
       last = { x: bx, y: by, ux: dx / L, uy: dy / L, R, asp };
       let d = gap - carry;
       for (; d <= L; d += gap) for (const k of [0, 1]) {
-        const side = k ? 1 : -1, f = d / L, x = ax + (bx - ax) * f - side * dy / L * 1.7 * R / asp, y = ay + (by - ay) * f + side * dx / L * 1.7 * R;
+        const side = k ? 1 : -1, f = d / L, x = ax + (bx - ax) * f - side * dy / L * 2 * R / asp, y = ay + (by - ay) * f + side * dx / L * 2 * R;
         let b = cur[k];
         if (!b || !list.includes(b)) { b = cur[k] = { x, y, r: 0.3 * R, a: 1, age: 0, v: 0, top: null, go: false }; list.push(b); if (list.length > cap) list.shift(); continue; }
         join(b, { x, y, r: 0.28 * R }); b.x = mix(b.x, x, 0.35); b.y = mix(b.y, y, 0.35); b.age = 0; // 推著走：水珠跟著手指挪
@@ -282,7 +282,8 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, X.d.tex); g.uniform1i(c.uDrops, 2);
     g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, dirt.tex); g.uniform1i(c.uDirt, 3);
     const wt = wipeTexture(g); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, wt); g.uniform1i(c.uWipe, 4); g.uniform1f(c.uWipeOn, wt ? 1 : 0);
-    g.uniform1f(c.uDropBack, 0.775 - mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain)) / GLASS.rub.fogS); g.uniform1f(c.uSand, p.sand); g.uniform1f(c.uMist, p.mist); g.uniform1f(c.uRidge, 1 - smooth(1000, 5000, t - inkAt)); // 擦痕裡的水滴：膠囊邊（0.9）減錯開量平均（0.125）起算，雨越大越快補回
+    const back = mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain)) * 1000; g.uniform1f(c.uDropLife, 1 - smooth(0.35 * back, back, t - inkAt)); // 擦痕裡的水滴：最後一筆後依雨量 2～5 秒一塊塊補回
+    g.uniform1f(c.uSand, p.sand); g.uniform1f(c.uMist, p.mist); g.uniform1f(c.uRidge, 1 - smooth(800, 3500, t - inkAt)); g.uniform1f(c.uHaze, 1 - smooth(1200, 3800, t - inkAt)); // 推開的積水、濕玻璃微霧：最後一筆後 0.8～3.5 秒、1.2～3.8 秒回來（R5：4 秒內和周圍分不出來）
     g.uniform2f(c.uDropStep, 1 / X.d.w, 1 / X.d.h); g.uniform2f(c.uHero, h[0], h[1]); g.uniform1f(c.uDropsOn, water ? 1 : 0); g.uniform1f(c.uRain, p.rain); g.uniform1f(c.uWet, p.wet);
     g.uniform1f(c.uRefract, GLASS.refract); g.uniform1f(c.uAspect, W / Math.max(1, H)); g.uniform1f(c.uCenterRefract, GLASS.centreRefract); g.uniform1f(c.uK, p.k);
     for (const [n, v] of [['uFog', p.fog], ['uFlare', p.flare], ['uGhost', p.ghost], ['uDirtK', p.dirt], ['uSheen', p.sheen], ['uPane', p.pane], ['uBokeh', lv === LEVEL.FULL ? p.bokeh : 0]]) g.uniform1f(c[n], v);
