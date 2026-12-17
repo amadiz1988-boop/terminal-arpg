@@ -80,6 +80,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 | 原廠收件匣 | mail, mail_attachments | dest_id=角色；附件 id 屬於收到的 mail.id |
 | 專案收件匣 | g8l_mail, g8l_mail_attachment | dest_char_id=角色；附件 mail_id 屬於收到的 mail_id |
 | 帳號 opt-in | storage, acc_reg_num/str, global_acc_reg_num/str | account_id；備份與還原雙方皆須 -IncludeAccount |
+| 帳號 opt-in（擴充倉） | storage_ext1～storage_ext8（rAthena 擴充倉 1～8，`LIKE storage`） | 與 storage 同性質：account_id、雙方 -IncludeAccount、寵物蛋同 storage 拒絕；表不存在就不查 |
 
 來源：原廠 `main.sql:5–24,31–47,121–129,169–321,399–453,659–751,805–858,889–1083,1090–1123`；專案 reference SQL `:59–280,301–342,374–439,533–537,588–615`；Native `2026-10-14-pa-atomic-save.sql:3–12`、`upgrade_20261015_gacha_draw.sql:16–25`。其餘已登記表存在才納入；char／inventory／cart_inventory 必需。bonus_script 無 PK，保留重複列數。
 
