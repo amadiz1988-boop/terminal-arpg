@@ -279,14 +279,14 @@ for (const [id, action, payload, normalized] of cases) {
     assert.equal(rate.entry.events.filter(event => event === 'wake').length, 10);
   });
 
-  test(`T4/T5 ${id}: durable duplicate after restart reads admission but never wakes again`, { timeout: 30_000 }, async () => {
+  test(`T4/T5 ${id}: durable duplicate after restart reads admission and hints Native once more (PK-N1)`, { timeout: 30_000 }, async () => {
     const db = createMemoryDb(), first = fixture(id, {}, db), body = { ...payload, commandId: randomUUID() };
     assert.equal((await first.send(body)).status, 202);
     const restarted = fixture(id, {}, db), reply = await restarted.send(body, { resend: true });
     assert.equal(reply.status, 202);
     assert.equal(db.rows.size, 1);
     assert.equal(db.log.length, 3, 'first INSERT, duplicate INSERT and one admission lookup');
-    assert.deepEqual(restarted.entry.events, ['cap', 'watch', 'insert']);
+    assert.deepEqual(restarted.entry.events, ['cap', 'watch', 'insert', 'wake']); // PK-N1: the row may still be QUEUED
     assert.equal(restarted.entry.push.has(7, body.commandId), true);
   });
 

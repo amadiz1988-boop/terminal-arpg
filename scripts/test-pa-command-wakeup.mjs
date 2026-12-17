@@ -45,7 +45,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
       return db.rows.get(query.match(/command_id='([^']+)'/)[1])?.hash ?? '';
     }
     assert.ok(query.startsWith('INSERT IGNORE INTO persistent_agent_command'), query);
-    if (db.failInsert) throw new Error('INSERT_FAILED');
+    if (db.failInsert) throw db.failInsert instanceof Error ? db.failInsert : new Error('INSERT_FAILED');
     const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
     assert.ok(m, query);
     // The real Dashboard opts into count + seq in the same call; duplicates must ignore the stale insert id.
@@ -125,41 +125,50 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
 }
 const account = { accountId: 1, characterId: 7 };
 
-test('UDP notifier sends the fixed hint only to loopback', async () => {
+// G8L-211 PK-N1: the command wake is the hub line only. The notifier opens no UDP socket even when the retired
+// PERSISTENT_AGENT_WAKE_PORT / PERSISTENT_AGENT_CMD_HINT are still in the environment, and always hints (cid, commandId).
+test('notifier never sends UDP and always hints the relay with (cid, commandId)', async () => {
   const receiver = createSocket('udp4');
   await new Promise(resolve => receiver.bind(0, '127.0.0.1', resolve));
+  const saved = { port: process.env.PERSISTENT_AGENT_WAKE_PORT, hint: process.env.PERSISTENT_AGENT_CMD_HINT };
+  process.env.PERSISTENT_AGENT_WAKE_PORT = String(receiver.address().port);
+  process.env.PERSISTENT_AGENT_CMD_HINT = '0';
   try {
-    const received = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(Error('no hint')), 1000);
-      receiver.once('message', (message, remote) => { clearTimeout(timeout); resolve({ message, remote }); });
-    });
-    createCommandWakeNotifier(receiver.address().port)();
-    const { message, remote } = await received;
-    assert.equal(message.toString(), 'PA_WAKE_V1');
-    assert.equal(remote.address, '127.0.0.1');
-  } finally { receiver.close(); }
+    const datagrams = [], hints = [];
+    receiver.on('message', message => datagrams.push(message.toString()));
+    const relay = { hintCommand: (...args) => hints.push(args) };
+    createCommandWakeNotifier({ relay: () => relay })(7, 'id-1');
+    createCommandWakeNotifier()(8, 'id-2');
+    await sleep(100);
+    assert.deepEqual(datagrams, []);
+    assert.deepEqual(hints, [[7, 'id-1']]);
+  } finally {
+    for (const [key, value] of [['PERSISTENT_AGENT_WAKE_PORT', saved.port], ['PERSISTENT_AGENT_CMD_HINT', saved.hint]])
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    receiver.close();
+  }
 });
 
-test('unset/invalid port disables notification, closed port does not throw', async () => {
-  for (const port of ['', undefined, 'invalid', '-1', '0', '65536', '123x'])
-    assert.doesNotThrow(() => createCommandWakeNotifier(port)());
-  const receiver = createSocket('udp4');
-  await new Promise(resolve => receiver.bind(0, '127.0.0.1', resolve));
-  const port = receiver.address().port;
-  await new Promise(resolve => receiver.close(resolve));
-  assert.doesNotThrow(() => createCommandWakeNotifier(port)());
-  await sleep(20);
+test('an absent or throwing relay never fails the request', () => {
+  assert.doesNotThrow(() => createCommandWakeNotifier()(7, 'a'));
+  assert.doesNotThrow(() => createCommandWakeNotifier({ relay: () => null })(7, 'a'));
+  assert.doesNotThrow(() => createCommandWakeNotifier({ relay: () => ({ hintCommand() { throw Error('down'); } }) })(7, 'a'));
+  assert.doesNotThrow(() => createCommandWakeNotifier({ relay: () => { throw Error('down'); } })(7, 'a'));
 });
 
-test('actual dashboard INSERT notifies once, failed INSERT does not notify', async () => {
+test('actual dashboard INSERT notifies once; a failure that may have stored the row notifies; queue-full does not', async () => {
   const good = fixture();
   await good.queue(account, 'str');
   assert.equal(good.db.wakes, 1);
   assert.equal(good.db.pushed.size, 1);
   const failed = fixture({ failInsert: true });
   await assert.rejects(failed.queue(account, 'str'), /INSERT_FAILED/);
-  assert.equal(failed.db.wakes, 0);
+  assert.equal(failed.db.wakes, 1, 'PK-N1: the INSERT may have committed, so Native is told to read');
   assert.equal(failed.db.pushed.size, 0);
+  const full = fixture({ failInsert: Object.assign(Error('Queue limit reached.'), { databaseWriteNotStarted: true }) });
+  await assert.rejects(full.queue(account, 'str'), /Queue limit reached/);
+  assert.equal(full.db.wakes, 0, 'a pool queue-full never reached the database');
+  assert.equal(full.db.pushed.size, 0);
 });
 
 // G8L-211 P-ASYNC-Q (DECISIONS「W2 review10 的 M1／M3 裁定」, 鐵律 2/3): the stat handler returns at the INSERT. Native
@@ -193,7 +202,8 @@ test('stat replay validates original payload and does not allocate twice', async
   await f.queue(account, 'str', { commandId });
   await f.queue(account, 'str', { commandId });
   assert.equal(f.db.inserts, 1);
-  assert.equal(f.db.wakes, 1, 'only the request that stored the row wakes Native');
+  // PK-N1: the resend hints too (its row may still be QUEUED); Native's QUEUED claim keeps the execution single.
+  assert.equal(f.db.wakes, 2, 'each settled INSERT hints Native, the duplicate stores nothing');
   await assert.rejects(f.queue(account, 'agi', { commandId }), /idempotency_conflict/);
 });
 
@@ -285,14 +295,9 @@ test('actual Native socket sender wakes the Web authoritative result waiter',
     assert.ok(performance.now() - start < 2500);
   });
 
-test('G8L-211 P-WAKE: notifier reports whether a wake port is configured', () => {
-  assert.equal(createCommandWakeNotifier(undefined).enabled, false);
-  assert.equal(createCommandWakeNotifier('').enabled, false);
-  assert.equal(createCommandWakeNotifier('0').enabled, false);
-  assert.equal(createCommandWakeNotifier('abc').enabled, false);
-  assert.equal(createCommandWakeNotifier('65536').enabled, false);
-  assert.equal(createCommandWakeNotifier('39110').enabled, true);
-  assert.equal(createCommandWakeNotifier(39110).enabled, true);
+test('G8L-211 PK-N1: the command wake has no configuration, so health always reports it enabled', () => {
+  assert.equal(createCommandWakeNotifier().enabled, true);
+  assert.equal(createCommandWakeNotifier({ relay: () => null }).enabled, true);
 });
 
 test('G8L-211 P-WAKE: /api/internal/health shows commandWakeEnabled and a missing port logs COMMAND_WAKE_DISABLED once', () => {

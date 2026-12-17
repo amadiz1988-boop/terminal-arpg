@@ -68,7 +68,7 @@ function fixture() {
     conflictError: () => new HttpError(409, 'idempotency_conflict')});
   // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
   const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent, buildCommandView, allocationPayload, SERVER_AGENT_OWNER,
-    notifyPersistentAgentCommand: createCommandWakeNotifier(0),
+    notifyPersistentAgentCommand: createCommandWakeNotifier(),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),
     farmOperations: { assertCurrent() {} }, ownershipActions: new Set(gacha.GACHA_ACTIONS),

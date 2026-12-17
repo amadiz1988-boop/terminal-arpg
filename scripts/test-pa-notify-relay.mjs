@@ -327,20 +327,24 @@ test('relay is absent without PERSISTENT_AGENT_EVENT_PORT and never connects wit
   relay.stop();
 });
 
-test('hub port never collides with the wake channels: 39110/39111 and the configured wake ports are refused, 39112 works', () => {
+test('hub port never collides with the wake channels: 39110/39111 and the configured result wake port are refused, 39112 works', () => {
   const warnings = [];
   const options = (extra) => ({ warn: (line) => warnings.push(line), ...extra });
   for (const env of [
     { PERSISTENT_AGENT_EVENT_PORT: '39110' },
     { PERSISTENT_AGENT_EVENT_PORT: '39111' },
-    { PERSISTENT_AGENT_EVENT_PORT: '40001', PERSISTENT_AGENT_WAKE_PORT: '40001' },
     { PERSISTENT_AGENT_EVENT_PORT: '40002', PERSISTENT_AGENT_RESULT_WAKE_PORT: '40002' },
   ]) {
     const { sockets, connect } = fakeConnector();
     assert.equal(createPaNotifyRelayFromEnv(env, options({ connect })), null);
     assert.equal(sockets.length, 0);
   }
-  assert.equal(warnings.length, 4);
+  assert.equal(warnings.length, 3);
+  // G8L-211 PK-N1: the UDP command wake is retired, so the old PERSISTENT_AGENT_WAKE_PORT no longer reserves a port.
+  const retired = createPaNotifyRelayFromEnv({ PERSISTENT_AGENT_EVENT_PORT: '40001', PERSISTENT_AGENT_WAKE_PORT: '40001' }, options(fakeConnector()));
+  assert.ok(retired);
+  retired.stop();
+  assert.equal(warnings.length, 3);
   assert.match(warnings[0], /PA_NOTIFY_PORT_COLLISION/);
   const { connect } = fakeConnector();
   const relay = createPaNotifyRelayFromEnv({ PERSISTENT_AGENT_EVENT_PORT: '39112', PERSISTENT_AGENT_WAKE_PORT: '39110', PERSISTENT_AGENT_RESULT_WAKE_PORT: '39111' }, options({ connect }));

@@ -544,7 +544,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   function New-MapConsoleProcess {
     param($FilePath,$WorkingDirectory,$StandardOutput,$StandardError)
     Require ($mock.mode -eq 'launcher' -and $FilePath -eq $mapExe -and $WorkingDirectory -eq $native) 'DIRECT_OR_UNSAFE_PROCESS_START'
-    $mock.wakeFlags=@($env:PERSISTENT_AGENT_CMD_HINT,$env:PERSISTENT_AGENT_WAKE_MODE,$env:PERSISTENT_AGENT_POLL_TRACE)
+    $mock.wakeFlags=@($env:PERSISTENT_AGENT_WAKE_PORT,$env:PERSISTENT_AGENT_CMD_HINT,$env:PERSISTENT_AGENT_WAKE_MODE,$env:PERSISTENT_AGENT_POLL_TRACE)
     $mock.started=$true
     $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
     [IO.File]::WriteAllText($StandardOutput,$ready);[IO.File]::WriteAllText($StandardError,'')
@@ -585,36 +585,31 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Expect-Error 'MAP_ALREADY_RUNNING_OR_PORT_BUSY' {& $fixtureLauncher -ReadyTimeoutMilliseconds 60}
   }
   $fixtureConfig=Join-Path (Split-Path $fixtureLauncher) 'stack.config.psd1'
+  # G8L-211 PK-N1: the UDP command wake and its CmdHint/WakeMode switches are retired. The launcher never projects
+  # PERSISTENT_AGENT_WAKE_PORT/CMD_HINT/WAKE_MODE (a parent value stays untouched, Native ignores it) and no longer validates
+  # a WakeMode; PERSISTENT_AGENT_POLL_TRACE is still projected.
   foreach($case in @(
-    @{name='enabled';settings=';PersistentAgentCmdHint=$true;PersistentAgentWakeMode=''pickup'';PersistentAgentPollTrace=$true';want='1,pickup,1'},
-    @{name='disabled';settings=';PersistentAgentCmdHint=$false;PersistentAgentWakeMode=''poll'';PersistentAgentPollTrace=$false';want='0,poll,0'},
-    @{name='missing';settings='';want='0,poll,0'},
-    @{name='mixed';settings=';PersistentAgentWakeMode=''pickup'';PersistentAgentPollTrace=$true';want='0,pickup,1'},
-    @{name='invalid';settings=';PersistentAgentWakeMode=''hint'''},
-    @{name='uppercase';settings=';PersistentAgentWakeMode=''PICKUP'''},
-    @{name='empty';settings=';PersistentAgentWakeMode='''''},
-    @{name='null';settings=';PersistentAgentWakeMode=$null'},
-    @{name='array';settings=';PersistentAgentWakeMode=@(''pickup'',''poll'')'}
+    @{name='retired-keys-ignored';settings=';PersistentAgentWakePort=39110;PersistentAgentCmdHint=$true;PersistentAgentWakeMode=''pickup'';PersistentAgentPollTrace=$true';want='stale,stale,stale,1'},
+    @{name='poll-trace-off';settings=';PersistentAgentPollTrace=$false';want='stale,stale,stale,0'},
+    @{name='missing';settings='';want='stale,stale,stale,0'},
+    @{name='retired-invalid-wake-mode-starts';settings=';PersistentAgentWakeMode=''hint''';want='stale,stale,stale,0'}
   )){
     Assert-Case ('actual-launcher-wake-flags-'+$case.name) {
       Reset-Entry;$mock.mode='launcher'
       [IO.File]::WriteAllText($fixtureConfig,('@{MapPort=5122;CharacterPort=6122'+$case.settings+'}'))
-      $env:PERSISTENT_AGENT_CMD_HINT='stale';$env:PERSISTENT_AGENT_WAKE_MODE='stale';$env:PERSISTENT_AGENT_POLL_TRACE='stale'
-      if($case.want){
-        & $fixtureLauncher -ReadyTimeoutMilliseconds 1000|Out-Null
-        $actual=$mock.wakeFlags -join ','
-        Require ($actual -ceq $case.want) "WAKE_FLAG_PROJECTION: expected=$($case.want) actual=$actual"
-      }else{
-        Expect-Error 'INVALID_PERSISTENT_AGENT_WAKE_MODE' {& $fixtureLauncher -ReadyTimeoutMilliseconds 1000}
-        Require (-not $mock.started) 'INVALID_WAKE_MODE_STARTED_MAP'
-      }
+      $env:PERSISTENT_AGENT_WAKE_PORT='stale';$env:PERSISTENT_AGENT_CMD_HINT='stale';$env:PERSISTENT_AGENT_WAKE_MODE='stale';$env:PERSISTENT_AGENT_POLL_TRACE='stale'
+      & $fixtureLauncher -ReadyTimeoutMilliseconds 1000|Out-Null
+      Require $mock.started 'RETIRED_WAKE_KEY_BLOCKED_MAP'
+      $actual=$mock.wakeFlags -join ','
+      Require ($actual -ceq $case.want) "WAKE_FLAG_PROJECTION: expected=$($case.want) actual=$actual"
     }
   }
-  Assert-Case 'stack-config-wake-flags-default-off' {
+  Assert-Case 'stack-config-wake-flags-retired' {
     $defaults=Import-PowerShellDataFile -LiteralPath (Join-Path (Split-Path $launcherEntry) 'stack.config.psd1')
-    Require ($defaults.PersistentAgentCmdHint -is [bool] -and -not $defaults.PersistentAgentCmdHint) 'CMD_HINT_DEFAULT_NOT_FALSE'
-    Require ($defaults.PersistentAgentWakeMode -ceq 'poll') 'WAKE_MODE_DEFAULT_NOT_POLL'
+    foreach($key in 'PersistentAgentWakePort','PersistentAgentCmdHint','PersistentAgentWakeMode'){Require (-not $defaults.ContainsKey($key)) "RETIRED_KEY_PRESENT: $key"}
     Require ($defaults.PersistentAgentPollTrace -is [bool] -and -not $defaults.PersistentAgentPollTrace) 'POLL_TRACE_DEFAULT_NOT_FALSE'
+    $launcherText=[IO.File]::ReadAllText($launcherEntry)
+    foreach($name in 'PERSISTENT_AGENT_WAKE_PORT','PERSISTENT_AGENT_CMD_HINT','PERSISTENT_AGENT_WAKE_MODE','INVALID_PERSISTENT_AGENT_WAKE_MODE'){Require (-not $launcherText.Contains($name)) "RETIRED_LAUNCHER_NAME: $name"}
   }
   # .bak retention: only the newest 2 `map-server.exe.<32hex>.bak` stay; other files and failed runs are untouched.
   function Get-Baks {@(Get-ChildItem -LiteralPath $native -File|Where-Object {$_.Name -match '^map-server\.exe\.[0-9a-f]{32}\.bak$'}|Sort-Object LastWriteTimeUtc -Descending)}

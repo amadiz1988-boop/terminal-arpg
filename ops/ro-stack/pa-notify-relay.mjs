@@ -29,6 +29,8 @@ const uint = (n) => Number.isSafeInteger(n) && n >= 0;
 export const validGachaHint = (event) => Object.keys(event).every((key) => GACHA_HINT_KEYS.has(key)) &&
   uint(event.rev) && uint(event.gen) && uint(event.ts) && (event.lost === undefined || (Number.isSafeInteger(event.lost) && event.lost >= 1));
 
+// Native hub token grammar (valid_token): what a `CMD <cid> <commandId>` may carry.
+const HUB_TOKEN = /^[A-Za-z0-9._:-]{1,64}$/;
 const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
 
 export class TcpHubTransport {
@@ -62,6 +64,10 @@ export class TcpHubTransport {
     this.blocked = false;
     this.pending = new Map();
     this.pendingBytes = 0;
+    // PK-N1: CMD lines that found no connection (cid -> line, bounded). They open one (even with no viewer: Native no longer
+    // polls) and are sent on connect; overflow reconnects once so Native's accept sweep covers the rows instead.
+    this.hintLines = new Map();
+    this.hintOverflow = false;
     // Re-SUB pacing after a (re)connect: ids still to send, and the SUBs sent but not answered yet (id -> time sent).
     this.resubQueue = new Set();
     this.inFlight = new Map();
@@ -158,11 +164,38 @@ export class TcpHubTransport {
 
   requestSnapshot(characterId) { return this.connected ? this.send(`SNAP ${characterId}`) : false; }
 
-  hintCommand(characterId) {
+  // G8L-211 PK-N1: `CMD <cid> <commandId>` (id only for Native's grammar check and trace; a bad id sends the cid form). A blocked
+  // socket queues it under its own CMD: key (latest wins, never replaces a pending SUB/UNSUB); not connected = held and a
+  // connection is opened for it (a viewer is not required: Native no longer polls the queue).
+  hintCommand(characterId, commandId) {
     if (!Number.isSafeInteger(characterId) || characterId < 1 || characterId > 4294967295) return false;
-    if (!this.connected || !this.socket) { this.metrics.hintsUnsent += 1; return false; }
-    if (this.blocked) { this.metrics.hintsDropped += 1; return false; }
-    return this.send(`CMD ${characterId}`);
+    const line = typeof commandId === 'string' && HUB_TOKEN.test(commandId) ? `CMD ${characterId} ${commandId}` : `CMD ${characterId}`;
+    if (this.connected && this.socket) return this.send(line);
+    this.metrics.hintsUnsent += 1;
+    if (this.stopped) return false; // Native's startup sweep reads the row
+    if (this.hintLines.has(characterId) || this.hintLines.size < 4096) this.hintLines.set(characterId, line);
+    else this.hintOverflow = true;
+    this.open();
+    return false;
+  }
+
+  // On connect: send the held CMD lines; a hint-only connection (no viewer) then closes gracefully after the bytes.
+  flushHints(socket) {
+    if (this.hintOverflow) {
+      this.hintLines.clear();
+      this.destroySocket(); this.open(); // a fresh accept = one Native sweep for the rows whose lines were not kept
+      this.hintOverflow = false;
+      return;
+    }
+    for (const line of this.hintLines.values()) this.send(line);
+    this.hintLines.clear();
+    if (this.subscriptions.size || this.socket !== socket) return;
+    for (const queued of this.pending.values()) try { socket.write(`${queued}\n`); } catch {}
+    this.pending.clear(); this.pendingBytes = 0;
+    this.stopPing(); this.socket = null; this.connected = false; this.blocked = false;
+    this.attempt = 0;
+    this.emitState(false);
+    try { socket.end(); } catch {}
   }
 
   // G8L-211 move direct (PLAN A′ §3.1): the owner's walk input as one hub line, then the UDP read hint on the hub's port. Never
@@ -182,7 +215,7 @@ export class TcpHubTransport {
     if (!this.connected || !this.socket) return false;
     if (this.blocked) {
       const [verb, cid] = line.split(' ');
-      const key = verb === 'PING' ? 'PING' : (verb === 'SNAP' ? 'SNAP:' : 'OWNER:') + cid;
+      const key = verb === 'PING' ? 'PING' : (verb === 'SNAP' || verb === 'CMD' ? verb + ':' : 'OWNER:') + cid;
       if (verb === 'SUB' || verb === 'RESUME' || verb === 'UNSUB') {
         const snap = this.pending.get('SNAP:' + cid);
         if (snap) { this.pendingBytes -= Buffer.byteLength(snap) + 1; this.pending.delete('SNAP:' + cid); }
@@ -221,13 +254,18 @@ export class TcpHubTransport {
 
   clearOutput() {
     this.moveDirect = false; // a new connection asks CAPS again
+    // A CMD still queued behind backpressure is kept for the next connection (lost socket or last viewer gone).
+    for (const line of this.pending.values()) {
+      const [verb, cid] = line.split(' ');
+      if (verb === 'CMD' && (this.hintLines.has(Number(cid)) || this.hintLines.size < 4096)) this.hintLines.set(Number(cid), line);
+    }
     this.blocked = false; this.pending.clear(); this.pendingBytes = 0;
     this.resubQueue.clear(); this.inFlight.clear();
     for (const entry of this.subscriptions.values()) entry.sent = false;
   }
 
   open() {
-    if (this.socket || this.timer || this.stopped || !this.subscriptions.size) return;
+    if (this.socket || this.timer || this.stopped || !(this.subscriptions.size || this.hintLines.size || this.hintOverflow)) return;
     const socket = this.connect({ host: this.host, port: this.port });
     this.socket = socket;
     socket.setEncoding?.('utf8');
@@ -247,6 +285,7 @@ export class TcpHubTransport {
       this.pumpSubs();
       // Ask what this hub accepts; an older Native ignores the unknown verb, so moveDirect stays false (DB path).
       if (this.askCaps) this.send('CAPS');
+      this.flushHints(socket);
     });
     socket.on('drain', () => this.drain(socket));
     socket.on('data', (chunk) => { this.lastRxAt = this.clock(); this.feed(String(chunk)); });
@@ -290,7 +329,7 @@ export class TcpHubTransport {
   }
 
   scheduleReconnect() {
-    if (this.stopped || !this.subscriptions.size || this.timer) return;
+    if (this.stopped || !(this.subscriptions.size || this.hintLines.size || this.hintOverflow) || this.timer) return;
     const ceiling = Math.min(this.maxDelayMs, this.baseDelayMs * 2 ** this.attempt);
     const delay = Math.round(ceiling / 2 + (this.random() * ceiling) / 2);
     this.attempt += 1;
@@ -316,6 +355,7 @@ export class TcpHubTransport {
     this.connected = false;
     try { socket?.destroy(); } catch {}
     if (wasConnected) this.emitState(false);
+    if (this.hintLines.size) this.open();
   }
 
   emitState(up) { for (const listener of this.stateListeners) listener(up); }
@@ -475,7 +515,7 @@ export class PaNotifyRelay {
     return channel.ring.filter((entry) => entry.seq > lastSeq);
   }
 
-  hintCommand(characterId) { return this.transport.hintCommand(characterId); }
+  hintCommand(characterId, commandId) { return this.transport.hintCommand(characterId, commandId); }
 
   // G8L-211 move direct: the hub of this connection declared MOVE (CAPS MOVE); sendMove false = not written (not declared / blocked).
   get moveDirect() { return this.transport.moveDirect === true; }
@@ -613,14 +653,14 @@ export class PaNotifyRelay {
 }
 
 // No default port: the relay exists only when PERSISTENT_AGENT_EVENT_PORT is set (recommended 39112).
-// 39110 (command WAKE_PORT) and 39111 (RESULT_WAKE, UDP on the dashboard) belong to other channels;
-// a hub port equal to those or to the configured wake ports is refused instead of colliding.
+// 39110 (the retired command wake port, G8L-211 PK-N1) and 39111 (RESULT_WAKE, UDP on the dashboard) belong to other channels;
+// a hub port equal to those or to the configured result wake port is refused instead of colliding.
 export const RESERVED_WAKE_PORTS = Object.freeze([39110, 39111]);
 
 export function createPaNotifyRelayFromEnv(env = process.env, options = {}) {
   const port = /^\d+$/.test(String(env.PERSISTENT_AGENT_EVENT_PORT ?? '')) ? Number(env.PERSISTENT_AGENT_EVENT_PORT) : 0;
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) return null;
-  const taken = [...RESERVED_WAKE_PORTS, Number(env.PERSISTENT_AGENT_WAKE_PORT), Number(env.PERSISTENT_AGENT_RESULT_WAKE_PORT)];
+  const taken = [...RESERVED_WAKE_PORTS, Number(env.PERSISTENT_AGENT_RESULT_WAKE_PORT)];
   if (taken.includes(port)) {
     (options.warn ?? console.warn)(`PA_NOTIFY_PORT_COLLISION PERSISTENT_AGENT_EVENT_PORT=${port} collides with a wake port; relay disabled`);
     return null;
