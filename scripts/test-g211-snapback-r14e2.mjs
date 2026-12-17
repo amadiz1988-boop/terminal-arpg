@@ -206,18 +206,6 @@ test('r14e2: missing full has one timeout, zero initial reads, one snapshot requ
     assert.equal(h.response.writes.filter(x => x.includes('event: full\n')).length, 1);
   } finally {h.close();}
 });
-test('r14e2: repeated V1/V2 hints cannot poll an unchanged projection; a new named action gets one read', async () => {
-  const h = rig();
-  try {
-    await settle(); const before = h.reads();
-    h.broker.wake({characterId: 7}); await settle(); assert.equal(h.reads(), before, 'unsolicited hint');
-    h.broker.expectWake(7, 'one'); h.broker.wake({characterId: 7}); await settle();
-    for (let i = 0; i < 100; i++) {h.broker.expectWake(7, 'one'); h.broker.wake(); h.broker.wake({characterId: 7}); await h.advance();}
-    assert.equal(h.reads(), before + 1, 'a replay of the same action cannot renew the budget');
-    h.broker.expectWake(7, 'two'); h.broker.wake({characterId: 7}); await settle();
-    assert.equal(h.reads(), before + 2);
-  } finally {h.close();}
-});
 test('r14e2: Native full after connect never carries the cached API body or rereads it, including drain', async () => {
   const h = rig();
   try {

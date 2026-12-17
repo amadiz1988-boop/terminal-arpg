@@ -1,6 +1,6 @@
 # verify.ps1 - READ-ONLY health gate used before and after every #55 / #211 deploy or rollback.
 # Checks (each PASS/FAIL/UNKNOWN):
-#   UDP 39110 bound; TCP 3307/5122/6122/6901/8788 listening (with OwningProcess);
+#   TCP 3307/5122/6122/6901/8788/39112 listening (with OwningProcess);
 #   GET /api/health -> 200 and ok:true;  persistent_agent_state runtime_state='ACTIVE' count == -ExpectedActive (41);
 #   map-log item_db totals: current map stdout log total == -BaselineFile's total (when a baseline is given).
 # DB access is a single SELECT; the password is read from <runtime>\secrets.json into MYSQL_PWD for the child
@@ -20,12 +20,8 @@ $checks=[ordered]@{}
 function Set-Check([string]$n,[string]$status,$detail){ $checks[$n]=[ordered]@{status=$status;detail=$detail} }
 
 # ---- ports
-$u=@(Get-NetUDPEndpoint -LocalPort 39110 -ErrorAction SilentlyContinue)
-if($u.Count){
-  $op=[int]$u[0].OwningProcess
-  Set-Check 'udp_39110' 'PASS' ([ordered]@{owner_pid=$op;owner=(Get-Process -Id $op -ErrorAction SilentlyContinue).ProcessName;address=$u[0].LocalAddress})
-}else{Set-Check 'udp_39110' 'FAIL' 'not bound'}
-foreach($port in 3307,5122,6122,6901,8788){
+# G8L-211 PK-N1: the UDP command wake (39110) is retired; 39112 is the Native notify hub that carries CMD lines now.
+foreach($port in 3307,5122,6122,6901,8788,39112){
   $l=@(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
   if($l.Count){
     $op=[int]$l[0].OwningProcess

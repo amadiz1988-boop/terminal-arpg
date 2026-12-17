@@ -40,7 +40,7 @@ function measureInProcess(mode: string) {
       }
       const results = [];
       for (let i = 0; i < (mode === 'repeat' ? 3 : 1); i++) {
-        results.push(await measure({ loadMs: 300, wakeLoadIntervalMs: mode === 'old-throttle' ? 1000 : 200 }));
+        results.push(await measure());
         assert.equal(Date.now, now, 'clock restored after success');
       }
       console.log('LATENCY_VIRTUAL_RESULT ' + JSON.stringify({ results, cpuReads, listens }));
@@ -72,18 +72,10 @@ it('host CPU states do not affect virtual timing or start real socket listeners'
   const result = ordinary.results[0];
   expect(result.timing).toBe('virtual');
   expect(result.hubToBrowserMs.n).toBe(8);
-  expect(result.wakeIdleToBrowserMs.n).toBe(3);
-  expect(result.wakeBurstToBrowserMs.n).toBe(3);
-  expect(result.wakeIdleToBrowserMs.max).toBe(300);
-  expect(result.wakeBurstToBrowserMs.max).toBe(500);
+  // G8L-211 PK-W4: a result is Native's command frame forwarded as it comes (no wake read, no throttle): 0 ms in virtual time.
+  expect(result.commandToBrowserMs.n).toBe(6);
+  expect(result.commandToBrowserMs.max).toBe(0);
 }, 120_000);
-
-it('the actual old throttle still exceeds one second under virtual time', () => {
-  const measured = measureInProcess('old-throttle');
-  expect(measured.cpuReads).toBe(0);
-  expect(measured.listens).toBe(0);
-  expect(measured.results[0].wakeBurstToBrowserMs.max).toBeGreaterThanOrEqual(1000);
-}, 60_000);
 
 it('repeated virtual measurements return identical results and restore the real clock', () => {
   const measured = measureInProcess('repeat');
@@ -95,5 +87,5 @@ it('repeated virtual measurements return identical results and restore the real 
 it('a failing virtual operation restores timers before the next measurement', () => {
   const measured = measureInProcess('failure');
   expect(measured.results[0].timing).toBe('virtual');
-  expect(measured.results[0].wakeBurstToBrowserMs.max).toBe(500);
+  expect(measured.results[0].commandToBrowserMs.max).toBe(0);
 }, 60_000);

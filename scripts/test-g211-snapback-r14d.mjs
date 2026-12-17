@@ -1,6 +1,5 @@
-import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r14d (USER 12:01 / 12:06 final, PM 12:01 / 12:03; Codex r7 logic + perf reviews).
-//  1 no 30 s TRANSITIONAL cold reload     2 an ordinary load never overwrites a newer wake result (L5 [9,5])
+//  1 no 30 s TRANSITIONAL cold reload     (2, the ordinary load vs wake read race, retired with the wake read in PK-W4)
 //  3 a failed full apply never unlocks / is never swallowed (F4)      6 no timed reread at all (5 s / 30 s / pushed / legacy); delta default ON
 //  8 safety net: every 5 s compare only, budgeted, log only, JSON lines + exporter; no state polling on the client
 // V1 read amplification (F2/E2/E3) is an accepted V1 -> V2 transition exception (tests of it live in test-g211-snapback-r12.mjs, labelled).
@@ -42,7 +41,7 @@ const MIRROR = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', 
 const DB = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
 
 // ---- server rig: real broker + relay with a fake hub transport; the clock is injectable ----------------------------------
-async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, settleMs = 5, delta = true, bodyOf = null } = {}) {
+async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, delta = true } = {}) {
   const state = { now: 1_000_000 };
   const clock = () => state.now;
   const transport = new FakeTransport();
@@ -51,12 +50,13 @@ async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, se
   const reads = new Map(), values = new Map(characters.map((cid) => [cid, { kills: 1 }]));
   const checked = [];
   const logs = [];
+  // loadState is offered as the old wiring did: any /api/state read the broker still made would show up in `reads`.
   const broker = new StateSseBroker({
-    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumConcurrentLoads: 8,
+    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, maximumViewers: 5000,
     loadState: async (viewer) => {
       const cid = viewer.characterId;
       reads.set(cid, (reads.get(cid) ?? 0) + 1);
-      return { status: 200, body: bodyOf ? bodyOf(cid, values.get(cid)) : { character: { charId: cid }, kills: values.get(cid).kills } };
+      return { status: 200, body: { character: { charId: cid }, kills: values.get(cid).kills } };
     },
     checkChanges: async (ids) => { checked.push([...ids]); return new Map(ids.map((id) => [id, DB])); },
     log: (line) => logs.push(line),
@@ -74,8 +74,8 @@ async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, se
     }
     if (delta) transport.emit(full(1, MIRROR, 'e1', cid));
   }
+  // PK-W4: nothing is read on connect or wake any more (no viewer.body to wait for); the Native full above is the baseline.
   state.now += 1500; await broker.tick();
-  for (let i = 0; i < 2000 && ([...broker.viewers].some((viewer) => !viewer.body || viewer.dirty || viewer.computing) || broker.activeLoads); i += 1) await sleep(settleMs);
   state.now += 1500;
   checked.length = 0;
   const sum = () => [...reads.values()].reduce((a, b) => a + b, 0);
@@ -100,48 +100,10 @@ test('1 [L4/F3]: no cold reload: an hour of ticks with a viewer and a changing c
   r.close();
 });
 
-// ---- 2: an ordinary load never overwrites a newer wake result (L5, the reviewer's [9,5] reproduction) ----------------------------
-test('2 [L5]: an ordinary load that was out while a wake read installed newer values is dropped: the viewer sees [9], never [9,5]', async () => {
-  const transport = new FakeTransport(), clock = () => Date.now();
-  const relay = new PaNotifyRelay({ transport, clock });
-  transport.up(true);
-  let calls = 0, release = null, slow = false, wakeResult = false;
-  const broker = new StateSseBroker({
-    relay, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 0, wakeLoadIntervalMs: 0, log: () => {},
-    loadState: async () => {
-      calls += 1;
-      if (slow) { slow = false; wakeResult = true; return new Promise((resolve) => { release = () => resolve({ status: 200, body: { character: { charId: 7 }, kills: 5 } }); }); } // the ordinary read: slow, older
-      return { status: 200, body: { character: { charId: 7 }, kills: wakeResult ? 9 : 1 } };
-    },
-  });
-  broker.applySettings({ delta: true, safetyNetMs: 5000 });
-  const response = fakeResponse();
-  broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true, token: 'tok-7-aaaaaa' });
-  transport.emit(full(1, MIRROR, 'e1', 7));
-  await sleep(150);
-  const viewer = [...broker.viewers][0];
-  const settled = calls;
-  slow = true;
-  viewer.dirty = true;
-  void broker.flush([viewer]); // an ordinary read starts and hangs
-  await sleep(30);
-  assert.equal(calls, settled + 1, 'the ordinary read is out');
-  broker.expectWake(7, 'cmd-1');
-  wakeForAction(broker, 7); // the command result: a wake read finishes first with the newer value
-  await sleep(100);
-  const kills = () => of(response, 'patch').map((chunk) => dataOf(chunk).s?.kills).filter((value) => value !== undefined);
-  assert.deepEqual(kills(), [9], 'the wake result is on screen');
-  release(); // the older ordinary read now returns kills 5
-  await sleep(100);
-  assert.deepEqual(kills().filter((value) => value === 5), [], 'the older value is never sent after the newer one');
-  assert.equal(viewer.body.kills, 9, 'and the cached body keeps the newer one');
-  for (const v of [...broker.viewers]) broker.close(v);
-});
-
 // ---- 6 / 8: no timed reread of any kind -----------------------------------------------------------------------------------------
 for (const count of [1, 41, 512]) {
   test(`6 [E1/USER 12:06]: ${count} pushed viewer(s), 10 minutes of ticks (120 x 5 s), nothing changed -> 0 full rereads`, { timeout: 120_000 }, async () => {
-    const r = await rig(Array.from({ length: count }, (_, i) => i + 1), { settleMs: 2 });
+    const r = await rig(Array.from({ length: count }, (_, i) => i + 1));
     const base = r.sum();
     for (let i = 0; i < 120; i += 1) { r.state.now += 5000; await r.broker.tick(); }
     await sleep(30);
@@ -193,7 +155,7 @@ test('6 [E1]: delta/push defaults to ON: no rollout file -> delta true; only an 
 test('8 [budget]: a safety tick compares at most `safetyBudget` characters whatever the viewer count; the rotation covers everyone', { timeout: 60_000 }, async () => {
   const widths = {};
   for (const count of [30, 300]) {
-    const r = await rig(Array.from({ length: count }, (_, i) => i + 1), { settleMs: 2, brokerOptions: { safetyBudget: 25 } });
+    const r = await rig(Array.from({ length: count }, (_, i) => i + 1), { brokerOptions: { safetyBudget: 25 } });
     r.checked.length = 0;
     const seen = new Set();
     for (let i = 0; i < Math.ceil(count / 25) + 2; i += 1) { r.state.now += 5000; await r.broker.tick(); }

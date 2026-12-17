@@ -1,10 +1,6 @@
-import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r5: the screen is moved by push. The 5 s safety net compares and logs; on a real miss it logs and sends nothing (r11).
-// A command-result wake reloads only the viewers of the character it names (or hints at); PA_RESULT_V1 itself names none.
 import assert from 'node:assert/strict';
-import { createSocket } from 'node:dgram';
 import test from 'node:test';
-import { createCommandResultWakeReceiver } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 
@@ -14,7 +10,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const dataOf = (chunk) => JSON.parse(chunk.split('\n').find((line) => line.startsWith('data: ')).slice(6));
 const eventOf = (chunk) => chunk.split('\n').find((line) => line.startsWith('event: '))?.slice(7);
 const fulls = (response) => response.writes.filter((chunk) => eventOf(chunk) === 'full').map(dataOf);
-const wakes = (response) => response.writes.filter((chunk) => ['full', 'patch'].includes(eventOf(chunk))).map(dataOf); // a wake sends the changed fields (patch)
 const fakeResponse = () => ({ writes: [], writeHead() {}, write(chunk) { this.writes.push(String(chunk)); return true; }, end() { this.writableEnded = true; }, once() {} });
 
 const DB = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
@@ -98,52 +93,5 @@ test('a miss (mirror vs DB disagree past the grace) is logged and produces zero 
   assert.equal(rig.logs.length, 1, 'the same miss is logged once');
   rig.close();
 });
-
-test('a result wake for character A (identified, or hinted) does not reload character B\'s viewers', async () => {
-  const rig = pushedRig({ characters: [7, 8] });
-  await sleep(1200); // the body reload that follows each connect full (min load interval)
-  const base = new Map(rig.loads);
-  const since = (cid) => (rig.loads.get(cid) ?? 0) - (base.get(cid) ?? 0);
-  await sleep(1100);
-  wakeForAction(rig.broker, 7);
-  await sleep(100);
-  assert.equal(since(7), 1);
-  assert.equal(since(8), 0, 'identified wake');
-  await sleep(1100);
-  rig.broker.wake(); // PA_RESULT_V1 without a hint reaches nobody
-  await sleep(100);
-  assert.equal(since(7), 1);
-  assert.equal(since(8), 0, 'bare wake without a hint');
-  rig.broker.expectWake(7);
-  rig.broker.wake(); // the identity-less datagram, A's command is in flight
-  await sleep(100);
-  assert.equal(since(7), 2);
-  assert.equal(since(8), 0, 'hinted bare wake');
-  rig.close();
-});
-
-test('the real UDP PA_RESULT_V1 path: A\'s viewer sees the new state in < 1 s with a 300 ms load, B is untouched', { timeout: 15_000 }, async () => {
-  const probe = createSocket('udp4');
-  await new Promise((resolve) => probe.bind(0, '127.0.0.1', resolve));
-  const port = probe.address().port;
-  await new Promise((resolve) => probe.close(resolve));
-  const receiver = createCommandResultWakeReceiver(port);
-  const rig = pushedRig({ loadMs: 300, characters: [7, 8] });
-  receiver.listen(() => rig.broker.wake());
-  const udp = createSocket('udp4');
-  try {
-  await sleep(1500); // the connect body reload settles
-  const base = new Map(rig.loads);
-  const mark = wakes(rig.responses.get(7)).length;
-  const t0 = Date.now();
-  rig.broker.expectWake(7);
-  udp.send('PA_RESULT_V1', port, '127.0.0.1');
-  let hit;
-  while (!hit && Date.now() - t0 < 3000) { hit = wakes(rig.responses.get(7)).slice(mark).find((f) => f.reason === 'wake'); await sleep(5); }
-  const latency = Date.now() - t0;
-  console.log('R5 wake latency', latency);
-  assert.ok(hit, 'a wake full reached A');
-  assert.ok(latency < 1000, `latency ${latency} ms`);
-  assert.equal(rig.loads.get(8), base.get(8), 'B was not reloaded');
-  } finally { rig.close(); receiver.close(); udp.close(); }
-});
+// PK-W4: 'a result wake for character A ... does not reload B' and 'the real UDP PA_RESULT_V1 path ... < 1 s' removed: the
+// result-wake /api/state read is retired. A wake reads nothing and A never gets B's frame: scripts/test-pk-w4-no-wake-reread.mjs.

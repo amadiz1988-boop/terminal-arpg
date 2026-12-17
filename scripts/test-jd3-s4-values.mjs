@@ -363,7 +363,7 @@ test('same_status_reason_but_different_changed_value_is_mismatch', async () => {
       async web(n, values) {
         push.register(7, id(n), 'service_auction_buy');
         rows.set(id(n), [id(n), 7, 'service_auction_buy', 3, 'CONFIRMED', '', '11', '', hex(JSON.stringify({outcome: 'CONFIRMED', ...(values ? {values} : {})})), 5, ''].join('\t'));
-        await push.wake({characterId: 7});
+        await push.readView({accountId: 8}, 7, id(n)); // PK-W4: the Web side settles on its GET read, not a wake read
       },
       native(n, values, extra = {}) {
         const command = {commandId: id(n), charId: 7, action: 'service_auction_buy', status: 'CONFIRMED', reasonCode: null, receipt: {outcome: 'CONFIRMED'}, ...(values ? {values} : {}), ...extra};

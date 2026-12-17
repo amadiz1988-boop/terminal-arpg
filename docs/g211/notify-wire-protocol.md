@@ -26,7 +26,9 @@ server's own consumer copy of the pushed fields is `pa-live-projection.mjs` (`br
 | `SUB <cid> <token>` | Subscribe to character `cid` (decimal char_id) **and take it over**: `token` becomes the holder (see below). **The hub MUST answer with a `full` event for `cid` (reason `"sub"`) if the character is resident**, so first subscription self-syncs. Same token again = idempotent. |
 | `RESUME <cid> <token> <last-seq>` | Re-claim `cid` with a token the node already used (reconnect, phone screen back on, hub reconnect). If nobody holds `cid`, or `token` is the holder: same as `SUB` (holder = `token`, answered with a `full`). If another token holds it: the hub does **not** change the holder and answers the requester's connection with `TAKEN <cid> <token>`. |
 | `UNSUB <cid> <token>` | Release `cid` **only if `token` is still the holder** (a late UNSUB from a taken-over connection must not release the new holder). No reply. |
-| `CMD <cid>` | Disposable command pickup hint (decimal cid 1..4294967295), no token, command payload or reply. Sent only after a fresh INSERT on an already-connected transport; never opens a socket or queues/replays under backpressure. Old hubs ignore it. Web `PERSISTENT_AGENT_CMD_HINT=0` disables CMD only; the incumbent UDP wake remains during S3. DB rows and existing result pushes stay authoritative. |
+| `CMD <cid> [<commandId>]` | Command pickup hint (decimal cid 1..4294967295; `commandId` in the token grammar below, only checked and traced by Native, never used as content; an id outside the grammar is sent as `CMD <cid>`). No reply. G8L-211 PK-N1: the only command wake (the UDP `PA_WAKE_V1`, `PERSISTENT_AGENT_CMD_HINT` and `WAKE_MODE` are retired). Web sends it only after its `INSERT` settled: a fresh row, a resend (`ROW_COUNT 0`) once the admission read shows the row is this request's or that read failed, and an INSERT failure that may have stored the row; never for a pool queue-full or a 409. Not connected = held (one line per cid, ≤4096, counted `hintsUnsent`) and a connection is opened for it even with no viewer (Native no longer polls the queue); the held lines are sent on connect and a viewer-less connection then closes; more cids than the bound reconnect once instead so the hub's accept sweep reads the rows. Under backpressure it waits in pending under `CMD:<cid>` (latest wins, never replaces the cid's SUB/UNSUB); pending overflow resets the connection. DB rows stay authoritative; Native's atomic claim keeps execution exactly once. |
+| `AUTH <cid>` | Operator line (PK-N1): the cid's `persistent_agent_state` row was changed outside Native; Native re-reads its authority once. No reply. Sent by `node scripts/pa-hub-notify.mjs AUTH <cid>`. |
+| `POLICY` | Operator line (PK-N1): `persistent_agent_rollout_policy` / `rollout_allowlist` were changed by hand; Native re-reads authority for every resident (batched). No reply. Sent by `node scripts/pa-hub-notify.mjs POLICY`. |
 | `PING` | Heartbeat, sent every 5 s while the connection is up. Any upstream line counts as activity; the hub removes every ownership of a node after 15 s of upstream silence. Answered with `PONG`. |
 | `SNAP <cid>` | Request a `full` event for `cid` (reason `"snap"`). Web sends it on a gap or an epoch change (never from the safety net); rate limited to one per character per second. Hub should debounce (DESIGN: 200 ms per character). |
 
@@ -296,22 +298,20 @@ The web shows **only what the server pushed** (plus the initial full on subscrib
 - the server's 5 s per-viewer full reread (also for legacy viewers) and the 30 s TRANSITIONAL cold-field reload with its `cold` SSE event, `coldFields`, `COLD_*` lists and client merge;
 - `scripts/check-no-state-polling.mjs` now asserts **0 state polls, 0 TRANSITIONAL, 0 periodic server rereads** and fails if one is reintroduced.
 
-**Accepted consequence:** fields Native does not push yet (level/exp, job, name, skill points, supply/grind settings, farm stats, combat stream, world/health, domain revisions, quest/mail panels, item details) do **not** update automatically until Native #55 pushes them. They refresh on subscribe / resubscribe (the initial full body) and on a command-result wake read. **#211 deploys only after Native #55 is live.** The quest page, whose domain revision is not pushed, loads its full state once on entering the page (user-triggered, never on a timer).
+**Accepted consequence:** fields Native does not push yet (level/exp, job, name, skill points, supply/grind settings, farm stats, combat stream, world/health, domain revisions, quest/mail panels, item details) do **not** update automatically until Native #55 pushes them. They refresh on subscribe / resubscribe (the initial Native full). **#211 deploys only after Native #55 is live.** The quest page, whose domain revision is not pushed, loads its full state once on entering the page (user-triggered, never on a timer).
 
-Accepted V1 -> V2 transition exception (ruling 11:43 / 12:03): a bare `PA_RESULT_V1` wake reads every still-pending hinted character (F2/E2: 861 reads for 41 commands closed one after another; E3: ~2.8 s to apply 41 results that end at the same instant under the DB-pool bound). It is not fixed here; `PA_RESULT_V2 <char_id>` is one read per character (322 ms worst, 41 staggered commands). The V1-burst test is labelled `[V1 exception]` in `scripts/test-g211-snapback-r12.mjs`; every other latency test keeps the 1 s threshold.
 
 r9 ruling kept: a stray `supplyCycle` / `questRuntime` can never come from a reload path any more, since there is none.
 
-Command-result read budget: a successful enqueue registers `expectWake(cid, commandId)`. Each registered action permits at most one result read shared by that character's viewers. `consumeActionWake` spends it before starting/queueing the read. Duplicate V1/V2 hints and repeated registration of the same still-recorded ID cannot renew it, even if the projection is unchanged. The TTL is 17 s; terminal status leaves a 1 s grace. Coalescing can use fewer reads than actions, never more. At most `wakeLoadLimit(RO_DB_POOL_SIZE)` reads run concurrently (pool size, default 8 / max 16, minus 3). A read straddling a newer full/body is dropped without a replacement read. There is no V1 repeated-read exception.
+G8L-211 PK-W4 (W-S-08/09/10): there is no command-result read any more. A `PA_RESULT_V1/V2` wake is not wired to the state stream or the command push; the result is Native's `command` frame (forwarded under every `commandSource`) and the changed fields are Native's delta. `expectWake`, `consumeActionWake`, `wakeLoadLimit` and the V1 exception are gone.
 
 `patch` frames (r14b): `{v:1,t:"patch",cid,ts,reason,s:{changed fields},del?:[["derived","npcDialog"],["questRuntime"]]}`.
 `del` lists fields that disappeared from the re-read body (`[key]` or `[character|derived, key]`); the client deletes them
 unless Native owns the field. A `/api/state-stream` request may carry `full=1`: the server then skips the replay shortcut
 and answers with a Native full (a locked page resubscribing uses it).
 
-`PA_RESULT_V2 <char_id>` (see
-`docs/pa-command-wakeup-local.md`) names the character and wakes only that character's viewers; `PA_RESULT_V1` keeps
-the hint-targeted fallback.
+`PA_RESULT_V2 <char_id>` / `PA_RESULT_V1` (see `docs/pa-command-wakeup-local.md`) no longer reach the state stream (G8L-211 PK-W4);
+only the handler waits that still use `waitForCommandResult` listen to them.
 
 
 ## r14e2 read classification and Native #55 dependency

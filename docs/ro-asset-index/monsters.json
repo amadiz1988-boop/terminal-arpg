@@ -40045,6 +40045,486 @@
           "verifiedAt": "2026-09-17"
         }
       ]
+    },
+    {
+      "mobId": 3686,
+      "aegisName": "TW_SCORPION_3686",
+      "internalName": "TW_SCORPION_3686",
+      "zhHantName": "TW蠍子",
+      "canonicalZhHant": "TW蠍子",
+      "enName": "TW Scorpion",
+      "aliases": [
+        "TW Scorpion",
+        "TW_SCORPION_3686",
+        "TW蠍子"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100053 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv; TW prefix: an RO monster has the same name)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3687,
+      "aegisName": "TW_RED_CAT_3687",
+      "internalName": "TW_RED_CAT_3687",
+      "zhHantName": "紅貓",
+      "canonicalZhHant": "紅貓",
+      "enName": "TW Red Cat",
+      "aliases": [
+        "TW Red Cat",
+        "TW_RED_CAT_3687",
+        "紅貓"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100037 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3688,
+      "aegisName": "TW_KUROMINO_3688",
+      "internalName": "TW_KUROMINO_3688",
+      "zhHantName": "庫洛米濃",
+      "canonicalZhHant": "庫洛米濃",
+      "enName": "TW Kuromino",
+      "aliases": [
+        "TW Kuromino",
+        "TW_KUROMINO_3688",
+        "庫洛米濃"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100042 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3776,
+      "aegisName": "TW_FLYING_PIG_3776",
+      "internalName": "TW_FLYING_PIG_3776",
+      "zhHantName": "飛天豬",
+      "canonicalZhHant": "飛天豬",
+      "enName": "TW Flying Pig",
+      "aliases": [
+        "TW Flying Pig",
+        "TW_FLYING_PIG_3776",
+        "飛天豬"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100035 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3777,
+      "aegisName": "TW_BEE_3777",
+      "internalName": "TW_BEE_3777",
+      "zhHantName": "蜜蜂",
+      "canonicalZhHant": "蜜蜂",
+      "enName": "TW Bee",
+      "aliases": [
+        "TW Bee",
+        "TW_BEE_3777",
+        "蜜蜂"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100044 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3778,
+      "aegisName": "TW_MANEATER_FLOWER_3778",
+      "internalName": "TW_MANEATER_FLOWER_3778",
+      "zhHantName": "食人花妖",
+      "canonicalZhHant": "食人花妖",
+      "enName": "TW Maneater Flower",
+      "aliases": [
+        "TW Maneater Flower",
+        "TW_MANEATER_FLOWER_3778",
+        "食人花妖"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100020 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3779,
+      "aegisName": "TW_GURUGU_BUBU_3779",
+      "internalName": "TW_GURUGU_BUBU_3779",
+      "zhHantName": "咕嚕咕布布",
+      "canonicalZhHant": "咕嚕咕布布",
+      "enName": "TW Gurugu Bubu",
+      "aliases": [
+        "TW Gurugu Bubu",
+        "TW_GURUGU_BUBU_3779",
+        "咕嚕咕布布"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100185 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3780,
+      "aegisName": "TW_COOL_FLYING_PIG_3780",
+      "internalName": "TW_COOL_FLYING_PIG_3780",
+      "zhHantName": "酷力飛天豬",
+      "canonicalZhHant": "酷力飛天豬",
+      "enName": "TW Cool Flying Pig",
+      "aliases": [
+        "TW Cool Flying Pig",
+        "TW_COOL_FLYING_PIG_3780",
+        "酷力飛天豬"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100187 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3781,
+      "aegisName": "TW_BLACK_CAT_3781",
+      "internalName": "TW_BLACK_CAT_3781",
+      "zhHantName": "黑貓",
+      "canonicalZhHant": "黑貓",
+      "enName": "TW Black Cat",
+      "aliases": [
+        "TW Black Cat",
+        "TW_BLACK_CAT_3781",
+        "黑貓"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100019 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3782,
+      "aegisName": "TW_RED_CAT_3782",
+      "internalName": "TW_RED_CAT_3782",
+      "zhHantName": "紅貓",
+      "canonicalZhHant": "紅貓",
+      "enName": "TW Red Cat",
+      "aliases": [
+        "TW Red Cat",
+        "TW_RED_CAT_3782",
+        "紅貓"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100037 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3783,
+      "aegisName": "TW_RED_CAT_3783",
+      "internalName": "TW_RED_CAT_3783",
+      "zhHantName": "紅貓",
+      "canonicalZhHant": "紅貓",
+      "enName": "TW Red Cat",
+      "aliases": [
+        "TW Red Cat",
+        "TW_RED_CAT_3783",
+        "紅貓"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100037 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3831,
+      "aegisName": "TW_LITTLE_FLOWER_CAT_3831",
+      "internalName": "TW_LITTLE_FLOWER_CAT_3831",
+      "zhHantName": "小花貓",
+      "canonicalZhHant": "小花貓",
+      "enName": "TW Little Flower Cat",
+      "aliases": [
+        "TW Little Flower Cat",
+        "TW_LITTLE_FLOWER_CAT_3831",
+        "小花貓"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100060 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3832,
+      "aegisName": "TW_MANEATER_FLOWER_3832",
+      "internalName": "TW_MANEATER_FLOWER_3832",
+      "zhHantName": "食人花妖",
+      "canonicalZhHant": "食人花妖",
+      "enName": "TW Maneater Flower",
+      "aliases": [
+        "TW Maneater Flower",
+        "TW_MANEATER_FLOWER_3832",
+        "食人花妖"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100020 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3833,
+      "aegisName": "TW_LEAF_SPRITE_3833",
+      "internalName": "TW_LEAF_SPRITE_3833",
+      "zhHantName": "葉子精",
+      "canonicalZhHant": "葉子精",
+      "enName": "TW Leaf Sprite",
+      "aliases": [
+        "TW Leaf Sprite",
+        "TW_LEAF_SPRITE_3833",
+        "葉子精"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100057 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3890,
+      "aegisName": "TW_MIRROR_LEAF_SPRITE_3890",
+      "internalName": "TW_MIRROR_LEAF_SPRITE_3890",
+      "zhHantName": "魔鏡葉子精",
+      "canonicalZhHant": "魔鏡葉子精",
+      "enName": "TW Mirror Leaf Sprite",
+      "aliases": [
+        "TW Mirror Leaf Sprite",
+        "TW_MIRROR_LEAF_SPRITE_3890",
+        "魔鏡葉子精"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100501 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "mobId": 3891,
+      "aegisName": "TW_LEAF_SPRITE_3891",
+      "internalName": "TW_LEAF_SPRITE_3891",
+      "zhHantName": "葉子精",
+      "canonicalZhHant": "葉子精",
+      "enName": "TW Leaf Sprite",
+      "aliases": [
+        "TW Leaf Sprite",
+        "TW_LEAF_SPRITE_3891",
+        "葉子精"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "d_monster_inittab enemyCharacter 2100057 (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv)",
+          "verifiedAt": "2026-12-16"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw.yml",
+          "verifiedAt": "2026-12-16"
+        }
+      ]
     }
   ]
 }

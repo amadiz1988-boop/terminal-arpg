@@ -411,18 +411,22 @@ test('fix19 (3b): 已受理的開始超過期限仍沒有終態推送 → 不再
   now += 2; assert.equal(lifecycle.pendingStart(CHAR), false);
 });
 
-test('fix19 (4): 指令結果推送的終態（settle）會通知 onSettled；未登記的指令不通知', async () => {
+// G8L-211 PK-W4: a result wake no longer reads the command table; the Web settles on its one GET/admission read (readView).
+test('fix19 (4): 指令結果推送的終態（settle）會通知 onSettled；非終態與沒被讀到的指令不通知', async () => {
   const settled = [];
   const row = (status, commandId) => [commandId, CHAR, 'start_farm', 3, status, status === 'REJECTED' ? 'farm_route_unavailable' : '', '', '', ''].join('\t');
   const rows = new Map();
   const broker = { settings: { commandSource: 'web' }, byCharacter: new Map([[CHAR, new Set([{ delta: true, closed: false, accountId: 3 }])]]),
-    publish() {}, clearWake() {}, expectWake() {} };
-  const push = createCommandResultPush({ sql: async () => [...rows.values()].join('\n'), broker, log() {}, onSettled: (view) => settled.push(view) });
+    publish() {}, expectWake() {} };
+  // Answers only the ids the statement names, like MariaDB.
+  const sql = async (statement) => [...rows].filter(([key]) => statement.includes(`'${key}'`)).map(([, line]) => line).join('\n');
+  const push = createCommandResultPush({ sql, broker, log() {}, onSettled: (view) => settled.push(view) });
   const rejected = id(), pending = id(), stranger = id();
   push.register(CHAR, rejected, 'start_farm'); push.register(CHAR, pending, 'start_farm');
   rows.set(rejected, row('REJECTED', rejected)); rows.set(pending, row('ACCEPTED', pending)); rows.set(stranger, row('CONFIRMED', stranger));
-  await push.wake({ characterId: CHAR });
+  for (const commandId of [rejected, pending]) await push.readView(account, CHAR, commandId);
   assert.deepEqual(settled.map((v) => [v.commandId, v.action]), [[rejected, 'start_farm']]);
+  assert.equal(push.has(CHAR, pending), true, '非終態保留觀察');
 });
 
 // ---- 接線：撤掉 fix16 的寫入前判斷與 fix18 的 ready 旗標 ------------------------------------------------------------------------------
@@ -439,6 +443,7 @@ test('fix19 (接線)＋W3-HF2：停止在 cancel 之前不判斷、不丟錯；�
   assert.ok(cancelBody.indexOf('readCharacterControllerStatus(account, charId') < cancelBody.indexOf('queueCanaryAutomation(account, current, body)'),
     'W3-HF2：cancel 內重讀後，用重讀的控制器把停止交 Native');
   assert.match(source, /onSettled:\s*\(row\)\s*=>\s*\{?\s*if \(row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);
-  const handler = section('stateSseBroker.relay?.onEvent((event) => {', '\n// PA_RESULT_V2');
+  // PK-W4 removed the PA_RESULT wake wiring that ended this seam; the relay handlers now end before the map cache.
+  const handler = section('stateSseBroker.relay?.onEvent((event) => {', '\nlet rathenaMapCachePromise');
   assert.doesNotMatch(handler, /relocation|Ready/i, 'relay 處理器不再開旗標');
 });

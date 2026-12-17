@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { setImmediate as turn } from 'node:timers/promises';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
@@ -191,34 +190,6 @@ for (const outcome of ['drain', 'deadline']) test(`takeover terminal backpressur
   assert.equal(frames(fresh.response, 'delta').length, 1);
 });
 
-test('old in-flight result retains its slot until completion and never installs in the new viewer', { timeout: 3000 }, async t => {
-  const release = Promise.withResolvers(), started = Promise.withResolvers();
-  let signal;
-  const h = harness(t, { maximumConcurrentLoads: 1, minimumLoadIntervalMs: 0,
-    loadState: async (viewer, options) => {
-      signal = options.signal; started.resolve(); await release.promise;
-      return { status: 200, body: { character: { charId: viewer.characterId }, obsolete: true } };
-    } });
-  const old = h.open();
-  h.transport.emit(full(1));
-  h.broker.expectWake(7, 'accepted-command'); h.broker.wake({ characterId: 7 });
-  await started.promise;
-  const fresh = h.open();
-  h.transport.emit(full(2));
-  const writes = fresh.response.writes.length;
-  assert.equal(old.response.writableEnded, true);
-  assert.equal(signal.aborted, true);
-  assert.equal(h.broker.activeWakeLoads + h.broker.activeLoads, 1, 'cannot cancel real SQL early');
-  assert.equal(h.broker.expectedWakes.get(7).ids.has('accepted-command'), true, 'watcher loss is not command cancellation');
-  release.resolve(); await turn();
-  assert.equal(h.broker.activeWakeLoads + h.broker.activeLoads, 0);
-  assert.equal(fresh.response.writes.length, writes);
-  assert.equal([...h.broker.viewers][0].body.obsolete, undefined);
-  fresh.response.emit('close'); fresh.response.emit('close');
-  assert.equal(h.broker.pendingLoads.size + h.broker.wakeQueue.size + h.broker.wakeReads.size, 0);
-  assert.equal(h.relay.channels.size, 0);
-});
-
 test('hub REJECT before baseline cleans the replacement and does not touch other accounts', t => {
   const h = harness(t), old = h.open(), other = h.open({ accountId: 2, characterId: 9 });
   const fresh = h.open({ token: 'rejected-device' });
@@ -255,7 +226,6 @@ test('bounded distinct accounts stay isolated and final closes release every cha
     connection.response.emit('close');
   }
   assert.equal(h.broker.viewers.size + h.relay.channels.size + h.broker.byCharacter.size, 0);
-  assert.equal(h.broker.pendingLoads.size + h.broker.wakeQueue.size, 0);
   assert.equal(h.broker.timer, null);
   assert.equal(h.broker.heartbeatTimer, null);
 });

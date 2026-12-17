@@ -623,19 +623,19 @@ test('real Dashboard wiring: the hint permit is one use and one call; a hand-mad
     await expectViolation(() => run(() => new Promise(resolve => { receiver.listen(resolve); })));
   } finally { receiver.close(); }
 });
-test('real Dashboard wiring: the factory is handed the hint listener only, never the receiver (subscribe().wait stays out of reach)', async () => {
+// G8L-211 PK-W4: the result wake read is gone, so the factory gets no hint listener at all (no resultWake option).
+test('real Dashboard wiring: the factory is handed no result-wake listener and never the receiver (subscribe().wait stays out of reach)', async () => {
   const receiver = createCommandResultWakeReceiver(0);
   let handed;
   try {
     const { createCommandResultPush } = await import('../ops/ro-stack/command-result-push.mjs');
     class HttpError extends Error {}
     extractVariable('ops/ro-stack/dashboard.mjs', 'commandResultPush', {
-      ...diagnostics(), createCommandResultPush: options => { handed = options.resultWake; return createCommandResultPush(options); }, HttpError,
+      ...diagnostics(), createCommandResultPush: options => { handed = options; return createCommandResultPush(options); }, HttpError,
       sql: async () => '', stateSseBroker: { settings: { commandSource: 'web' }, byCharacter: new Map() },
       persistentAgentResultWake: receiver, STATIC_RECEIPT_ACTIONS: [], worldTree: { actions: [] }, farmOperations: { settleActivation() {} },
     });
-    assert.deepEqual(Object.keys(handed), ['listen']);
-    assert.equal(typeof handed.listen, 'function');
-    assert.notEqual(handed, receiver);
+    assert.equal(Object.hasOwn(handed, 'resultWake'), false, 'no result-wake option');
+    assert.ok(Object.values(handed).every(value => value !== receiver && value !== receiver.listen), 'the receiver never reaches the factory');
   } finally { receiver.close(); }
 });

@@ -9,13 +9,12 @@ import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
 import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, metricDomain, newRateBuckets, percentile, queryCounterResponse, queueFullResponse, recordRate, recordRequestMetric, requestMetricsSummary, summarizeRate} from './dashboard-query-monitor.mjs';
-import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
+import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability, mirrorLiveRow} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
 import './dashboard/supply-travel-guard.js';
 const {isSupplyTravelBlocked, isSupplyTravelItemBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT} = globalThis.SupplyTravelGuard;
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
-import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
 import {newCharacterSql}
@@ -57,7 +56,7 @@ import { createServerAgentStatQueue, waitForCommandResult } from './persistent-a
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
-const notifyPersistentAgentCommand = createCommandWakeNotifier(undefined, { relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
+const notifyPersistentAgentCommand = createCommandWakeNotifier({ relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
 const moveDirect = createMoveDirect({ relay: () => stateSseBroker.relay }); // G8L-211 move direct W1: explore_move over the hub, 0 SQL
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
@@ -309,7 +308,7 @@ import {
   CombatSseRollout,
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
-import { StateSseBroker, StateSseRollout, wakeLoadLimit, safetyMissLine } from './state-sse.mjs';
+import { StateSseBroker, StateSseRollout, safetyMissLine } from './state-sse.mjs';
 import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
@@ -470,7 +469,6 @@ const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath })
 // G8L-211: Native TCP hub relay; null without PERSISTENT_AGENT_EVENT_PORT. It connects only
 // when the rollout `delta` flag (default true) is on and a viewer subscribes.
 const stateSseBroker = new StateSseBroker({
-  loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
   // Presence is the live SSE viewer registry itself: the heartbeat only proves the socket is alive
   // (rAthena stall_time, src/common/socket.cpp) and writes nothing, so it has no presence callback.
@@ -479,7 +477,6 @@ const stateSseBroker = new StateSseBroker({
   itemFactsVersion: getRoAssetIndexVersion,
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumViewers: process.env.STATE_SSE_MAXIMUM_VIEWERS,
-  maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
@@ -510,10 +507,6 @@ stateSseBroker.relay?.onEvent((event) => {
   connectionObservationCache.accept(event);
   if (event.type === 'gameplay' && event.combatFrame)
     combatSseBroker.publish(event.cid, event.combatFrame);
-});
-// PA_RESULT_V2 names the character (wake only that one); PA_RESULT_V1 has no id (hint-targeted fallback, r12).
-persistentAgentResultWake.listen((hint) => {
-  stateSseBroker.wake({ characterId: hint?.characterId ?? null });
 });
 // Readiness is a projection of accepted state, not a raw-frame capability. Register after all cache consumers.
 stateSseBroker.relay?.onEvent((event) => {
@@ -1047,16 +1040,12 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
 const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
-  // The admission read only needs a hint flag for the length of one SELECT, never a wait: hand over `listen` alone (not the receiver, whose
-  // subscribe().wait is a Native wait) behind an exact internal permit, so the runtime tripwire on listen stays armed for everything else.
-  resultWake: { listen: (callback) => withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen", "", "commandResultWake.listen", () => persistentAgentResultWake.listen(callback)) },
   conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'),
   receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions],
   // W2 fix16/fix20: a start_farm that reached a terminal result is no longer "accepted but not yet effective": manual travel's
   // "previous trip" and 停止掛機's snapshot (startSnapshot / settledBefore) both read this.
   onSettled: (row) => { if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId); } });
 const abandonOwnershipCommand = createCommandAbandon({sql, push: commandResultPush, HttpError});
-persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const rAthenaNpcNamePattern = /^[\p{L}\p{N}_# ]{1,31}$/u;
@@ -1698,6 +1687,13 @@ function commandControllerStatus(account) {
   return owner ? { available: true, controller: String(owner), source: 'mirror' }
     : { available: false, controller: null, unavailableReason: 'agent_status_unavailable' };
 }
+// G8L-211 PK-W4 (W-S-12): after awaitLiveRevision the controller read before the wait, with the pushed owner/mode/revision and live view
+// from the relay mirror laid over it (0 SQL; fields the mirror lacks keep the entry read). null = no current mirror at that revision.
+function mirrorControllerStatus(base, charId, minRevision) {
+  const row = mirrorLiveRow(stateSseBroker, charId, minRevision);
+  return row && { ...base, controller: row.controlOwner, controlOwner: row.controlOwner, ownershipState: row.ownershipState,
+    agentMode: row.agentMode, revision: row.revision, liveStatus: liveStatusViewOf(charId, row) };
+}
 const pushApplyMissAt = new Map();
 function recordPushApplyMiss(characterId, event, now = Date.now()) {
   const id = Number(characterId);
@@ -2107,13 +2103,13 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
     const confirmedRevision = Number(applied.command.resultingRevision);
     if (applied.command.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
       throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
-    // Confirmation can precede the live export. Wait for the next Native live push that
-    // carries this revision (Native exports the row before it pushes), then read once.
-    // No push within the cap: fail closed. Never re-read the DB after a timed wait.
+    // Confirmation can precede the live push. Wait for the next Native live push that
+    // carries this revision, then take it from the relay mirror (no DB read).
+    // No push within the cap: fail closed.
     const pushed = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:awaitLiveRevision", "(charId,confirmedRevision) @try", "awaitLiveRevision", () => awaitLiveRevision(charId, confirmedRevision));
     farmOperations.assertCurrent();
-    if (!pushed) throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
-    const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+    const fresh = pushed && mirrorControllerStatus(controller, charId, confirmedRevision); // W-S-12: the pushed revision, 0 SQL
+    if (!fresh) throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
     if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
         fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
       throw new HttpError(409, 'WORLD_MAP_BUSY');
@@ -2376,29 +2372,22 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     }
     let confirmedRevision = null, stopped = false, deadKnown = false; // deadKnown: the last round's live row was at the state revision and says hp <= 0
     if (priorStop) { confirmedRevision = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop", "(priorStop.commandId) @if(priorStop)", "settleStop", () => settleStop(priorStop.commandId)); stopped = true; }
+    // The press's one entry read; after a confirmed stop the pushed fields are laid over it (W-S-12, mirrorControllerStatus).
+    const entry = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+    farmOperations.assertCurrent();
     // At most 2 rounds: round 1 stops a farming character, round 2 checks again. After a confirmed
-    // Stop, wait for the Native live push carrying its revision (event-driven, ≤3 s), then read once.
+    // Stop, wait for the Native live push carrying its revision (event-driven, ≤3 s), then take it from the relay mirror (0 SQL).
     for (let round = 0; round < 2; round++) {
       if (confirmedRevision !== null) await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision", "(charId,confirmedRevision) @loop>if(confirmedRevision!==null)", "awaitLiveRevision", () => awaitLiveRevision(charId, confirmedRevision));
       farmOperations.assertCurrent();
-      const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
-      farmOperations.assertCurrent();
+      const current = confirmedRevision === null ? entry : mirrorControllerStatus(entry, charId, confirmedRevision);
+      if (!current) break; // no push at the stop's revision: the settlement timeout below
       if (!current.available || current.controller !== SERVER_AGENT_OWNER)
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
-      let live = await readPersistentAgentLiveStatusRow(charId);
+      // W2 fix26: after a CONFIRMED stop Native may move the state on by itself (r5 N3 state 1085 -> 1087); the mirror's state and live fields
+      // come in one frame, so the live view is always at the state's OWN revision and no second wait/read is needed.
+      const live = confirmedRevision === null ? await readPersistentAgentLiveStatusRow(charId) : mirrorLiveRow(stateSseBroker, charId, confirmedRevision);
       farmOperations.assertCurrent();
-      // W2 fix26 (整合預演 r5 M-A, DECISIONS 2026-10-19「整合預演 r5 的兩個 major」①): after a CONFIRMED stop the stop receipt is the authority that the
-      // farm stopped. Native then moves the state row on by itself (cancelling a supply: r5 N3 state 1085 -> 1087), so "the rows equal the stop's result
-      // revision" can never be required. What is needed is a live row at the state row's OWN revision (phase, hp, position): when it trails, wait once for the
-      // live push of that revision (event-driven, ≤3 s, the same helper) and read the live row once more; the teleport then rechecks that revision in Native.
-      if (confirmedRevision !== null && Number.isSafeInteger(current.revision) && current.revision > confirmedRevision &&
-          !(Number(live?.revision) >= current.revision)) {
-        // I-59 (dated exception, W-HUNT-a, 2026-11-15): a real wait for Native inside the handler; see handler-native-wait-allowlist.json.
-        await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision", "(charId,current.revision) @loop>if(confirmedRevision!==null)", "awaitLiveRevision", () => awaitLiveRevision(charId, current.revision));
-        farmOperations.assertCurrent();
-        live = await readPersistentAgentLiveStatusRow(charId);
-        farmOperations.assertCurrent();
-      }
       // W2 fix21 (整合預演 r4 M2): the state row is the authority. Native writes the live row every 500 ms, so right after a change it
       // trails by 1~3 revisions (r4: state 340 / live 337) and "both rows equal" failed exactly then. The live row is read for two fields
       // only, hp and runtimePhase (the state row has neither), and they count only when it IS this state revision; otherwise they are
@@ -2792,7 +2781,6 @@ async function readOwnershipCommand(account, charId, commandId) {
         commandId, action: command.action, charId, accountId: Number(account.accountId) });
     } catch { command.receipt = null; }
   }
-  if (['CONFIRMED', 'REJECTED', 'CANCELLED', 'ABANDONED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
   return command;
 }
 // TODO(G8L-211): the manual-travel block (W-SETTLE scope) still uses the old name; rename it there after W-SETTLE merges.
@@ -3176,7 +3164,9 @@ async function queueOwnershipCommand(
   try { writeResult = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision), 'player_required', `char:${charId}`)).trim(); }
   catch (error) {
     commandResultPush.unregister(charId, commandId);
-    throw databaseQueueFull(error) ? error : Object.assign(error, { commandMayBeStored: true });
+    if (databaseQueueFull(error)) throw error;
+    notifyPersistentAgentCommand(charId, commandId); // G8L-211 PK-N1: the INSERT settled and may have stored the row
+    throw Object.assign(error, { commandMayBeStored: true });
   }
   // LAST_INSERT_ID is session-stale after INSERT IGNORE=0: use it only for a fresh row.
   const [affected, insertedSeq] = writeResult.split('\t');
@@ -3184,7 +3174,7 @@ async function queueOwnershipCommand(
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (affected === '1') {
     stateSseBroker.expectWake(charId, commandId);
-    notifyPersistentAgentCommand(charId);
+    notifyPersistentAgentCommand(charId, commandId);
   }
   // G8L-211 P-ASYNC-Q (design v3.2 §2.8): ROW_COUNT 1 means this request stored the row just now, so its first view is
   // known without reading it back (QUEUED, same fields as the W2 view). Native moves it on through the result push,
@@ -3211,8 +3201,11 @@ async function queueOwnershipCommand(
       }).catch(() => {});
       throw error; // the row under this UUID is another request's: this payload is not stored
     }
+    if (affected !== '1') notifyPersistentAgentCommand(charId, commandId); // G8L-211 PK-N1: a stored copy may be QUEUED
     throw Object.assign(error, { commandMayBeStored: true }); // ROW_COUNT 0: a copy is stored, its read failed
   }
+  // G8L-211 PK-N1: a resend that is ours (not 409) hints too, since its row may still be QUEUED and Native no longer polls.
+  if (affected !== '1') notifyPersistentAgentCommand(charId, commandId);
   if (!command) throw Object.assign(new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN'), { commandMayBeStored: true });
   return ownershipCommandReadback(account, charId, command);
 }
@@ -6281,43 +6274,6 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
     waitCommand: waitForResetCommand,
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 }));
-
-// One result read for an explicitly queued action. Connect uses Native full only.
-async function loadStateSsePayload(viewer) {
-  const chunks = [];
-  const capture = Object.assign(new EventEmitter(), {
-    statusCode: 200,
-    headersSent: false,
-    writableEnded: false,
-    setHeader() {},
-    getHeader() {},
-    removeHeader() {},
-    writeHead(status) { capture.statusCode = status; capture.headersSent = true; return capture; },
-    write(chunk) { chunks.push(Buffer.from(chunk)); return true; },
-    end(chunk) {
-      if (chunk) chunks.push(Buffer.from(chunk));
-      capture.writableEnded = true;
-      capture.emit('finish');
-    },
-  });
-  const request = Object.assign(new EventEmitter(), {
-    method: 'GET',
-    url: `/api/state?${viewer.query}`,
-    headers: { ...viewer.request.headers, accept: 'application/json' },
-    socket: viewer.request.socket,
-  });
-  await handleDashboardRequest(request, capture);
-  const text = Buffer.concat(chunks).toString('utf8');
-  const body = capture.statusCode === 200 ? JSON.parse(text) : null;
-  // Inventory always belongs to Native full/delta, including while its first bag is missing.
-  if (body) {
-    delete body.inventory;
-    delete body.inventoryGeneration;
-    if (body.derived) { delete body.derived.inventory; delete body.derived.inventoryGeneration; }
-    if (body.domainRevisions) delete body.domainRevisions.inventory;
-  }
-  return { status: capture.statusCode, body };
-}
 
 // Safety net only (G8L-211 (c)): one statement for the budgeted slice of pushed characters, at most every 5 s and only while a
 // stream is open. The result is compared with the Native mirror and logged.

@@ -54,21 +54,12 @@ test('r14e: strict guard rejects removed reads independently of timer allowlists
   assert.ok(findRemovedReads(text,'ops/ro-stack/'+(file==='app.js'?'dashboard/':'')+file).length);
  assert.deepEqual(checkAll(scanAll(new URL('..',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'))),[]);
 });
-test('r14e: identified result admits exactly one read per explicit action',async()=>{
- const h=await rig();try{
-  assert.equal(h.broker.consumeActionWake(7),false);
-  h.broker.expectWake(7,'command-one');
-  assert.equal(h.broker.consumeActionWake(7),true);
-  for(let i=0;i<100;i++)assert.equal(h.broker.consumeActionWake(7),false);
-  h.broker.expectWake(7,'command-two');assert.equal(h.broker.consumeActionWake(7),true);
- }finally{h.close();}
-});
 test('r14e: missing Native full retries snapshots from cache, never rereads API',async()=>{
  const h=await rig();try{
   h.broker.checkSessions = null; // Isolate snapshot retry from the old session-expiry implementation.
   h.transport.up(false);h.relay.channels.get(7).awaitingFull=true;
   const viewer=[...h.broker.viewers][0];h.broker.requireFull(viewer,'resubscribe');
-  viewer.dirty=false;const before=h.reads();
+  const before=h.reads();
   for(let i=0;i<50;i++)await h.advance();
   assert.equal(h.reads(),before);
  }finally{h.close();}
