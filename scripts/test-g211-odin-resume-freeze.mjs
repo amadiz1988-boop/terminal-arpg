@@ -276,6 +276,8 @@ test(`連續切出切回 ${SWITCHES} 次、每次環境都被收：每次都回�
     await page.clock.runFor(50);
   }
   console.log('每輪存活', JSON.stringify(rounds.map(x => x.live)));
+  const a = rounds[2].site, b = rounds.at(-1).site; // 第 3 輪到最後一輪：畫布建立點的增減（GC 回收的畫布不計，見 leak-probe gcTracked）
+  console.log('畫布建立點（第 3 輪→最後）', JSON.stringify(Object.keys(b).filter(k => k.startsWith('canvas ')).map(k => [k.slice(7), (b[k] || 0) - (a[k] || 0)]).filter(([, d]) => d).sort((x, y) => y[1] - x[1]).slice(0, 8)));
   const list = leaks(rounds);
   assert.deepEqual(list.map(l => l.kind), [], `逐輪增加（漏）：\n${describeLeaks(list)}`);
-}), { probe: true }));
+}, { probe: true })));

@@ -27,16 +27,19 @@ export function shellGl(first) {
   if (!first) return first;
   const proto = Object.getPrototypeOf(first);
   let target = first, map = null; // map：前面環境的物件 → 目前環境裡重放出來的那個
-  const boot = [], made = new WeakSet(), gone = [], shaders = new Map(), programs = new Map(); // programs：舊 program → { calls（boot 裡建的是 null）, locs: 名字 → 舊位置 }
+  // programs：舊 program → { calls（boot 裡建的是 null）, locs: 名字 → 舊位置 }，以弱參照收：持有者丟掉舊的（例如 SpriteBatch 換環境後自己再建一支）
+  // 就不再重放（否則每換一次多一支，leak-probe 實測）。dead：已刪的 shader（連結完就刪的那種：重放後也刪）
+  const boot = [], made = new WeakSet(), gone = [], shaders = new WeakMap(), programs = new WeakMap(), handles = new Set(), dead = new WeakSet();
   const state = { boot: true };
+  const track = (handle, calls) => { programs.set(handle, { calls, locs: new Map() }); handles.add(new WeakRef(handle)); };
   function note(name, args, result) {
-    if (state.boot) { boot.push([name, args, result]); if (result && typeof result === 'object') made.add(result); if (name === 'createProgram') programs.set(result, { calls: null, locs: new Map() }); return; }
+    if (state.boot) { boot.push([name, args, result]); if (result && typeof result === 'object') made.add(result); if (name === 'createProgram' && result) track(result, null); return; }
     if (name === 'createShader') shaders.set(result, [[name, args, result]]);
-    else if (name === 'createProgram') programs.set(result, { calls: [[name, args, result]], locs: new Map() });
+    else if (name === 'createProgram') { if (result) track(result, [[name, args, result]]); }
     else if (name === 'shaderSource' || name === 'compileShader') shaders.get(args[0])?.push([name, args, result]);
     else if (name === 'attachShader') { const p = programs.get(args[0]); if (p?.calls) p.calls.push(...(shaders.get(args[1]) ?? []), [name, args, result]); }
     else if (name === 'getUniformLocation') { if (result) programs.get(args[0])?.locs.set(args[1], result); }
-    else if (name === 'deleteShader') shaders.delete(args[0]);
+    else if (name === 'deleteShader') { if (args[0]) dead.add(args[0]); }
     else if (name === 'deleteProgram') programs.delete(args[0]);
     else if (!name.startsWith('delete')) programs.get(args[0])?.calls?.push([name, args, result]); // bindAttribLocation／transformFeedbackVaryings／linkProgram
     if (name.startsWith('delete') && made.has(args[0])) gone.push([name, args[0]]); // boot 建的、後來刪了：重放完也刪
@@ -65,16 +68,21 @@ export function shellGl(first) {
     };
     boot.forEach(run);
     for (const [name, handle] of gone) { const f = m.get(handle); if (f) try { proto[name].call(next, f); } catch { /* 已經不在 */ } }
-    for (const [handle, p] of programs) {
+    const drop = new Set();
+    for (const ref of handles) {
+      const handle = ref.deref(), p = handle && programs.get(handle);
+      if (!p) { handles.delete(ref); continue; }
       p.calls?.forEach(run);
+      for (const [name, , result] of p.calls ?? []) if (name === 'createShader' && dead.has(result) && m.get(result)) drop.add(m.get(result));
       const fresh = m.get(handle);
       if (!fresh) continue;
       for (const [name, loc] of p.locs) { const f = proto.getUniformLocation.call(next, fresh, name); if (f) m.set(loc, f); }
       if (handle.attribute) for (const key of Object.keys(handle.attribute)) handle.attribute[key] = proto.getAttribLocation.call(next, fresh, key); // WebGL.createShaderProgram 的表（Utils/WebGL.js）
     }
+    for (const shader of drop) proto.deleteShader.call(next, shader); // 全部 program 都重放完才刪（同一支 shader 可能接在好幾支 program 上）
     target = next; map = m;
   }
-  shells.set(first, { state, renew, stats: () => ({ boot: boot.length, programs: programs.size, shaders: shaders.size, gone: gone.length }) });
+  shells.set(first, { state, renew, stats: () => ({ boot: boot.length, programs: handles.size, gone: gone.length }) });
   return first;
 }
 export const shellStats = gl => shells.get(gl)?.stats() ?? null;
