@@ -79,17 +79,15 @@ function metadataReceipt(command) {
     receipt.enabled === (action === 'web_watch_add') ? receipt : null;
 }
 
-// characterLive: this page shows zeny/bag and binds the live push (acceptLive); resync: the existing one full re-entry (Q1).
+// characterLive: this page shows zeny/bag and binds the live push (acceptLive).
 export function createAuctionClient({ fetcher = stateFetch, storage = sessionStorage, uuid = () => crypto.randomUUID(), update = () => {},
-  characterLive = false, resync = () => {}, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  characterLive = false, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let raw = null, busy = false, filter = {}, latestRead = 0, active = null, reads = null, generation = 0;
   let unsubscribe = null, observedIdentity = null;
   const versions = new Map(), applied = new Set();
   // G8L-211 J-D3 S4: Native after-values. live = the pushed character side; valuesApplied keeps one application per commandId.
   let live = null;
   const liveWaiters = new Set(), valuesApplied = new Set();
-  // A list whose order/paging the values cannot place (a new row, a row leaving a full or later page) is read once when shown.
-  const stale = new Set();
   function acceptLive(state) {
     const zeny = state?.character?.zeny ?? state?.derived?.zeny, revision = state?.automationNative?.revision, gen = state?.inventoryGeneration;
     live = {...live, ...(zeny !== undefined ? {zeny} : {}), ...(revision !== undefined && revision !== null ? {revision} : {}),
@@ -196,7 +194,6 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     if (life !== generation || !owner() || signal?.aborted) return null;
     if (sections && raw && (value.charId !== raw.charId || value.accountId !== raw.accountId)) return null;
     if (serial === latestRead) {
-      if (!sections) stale.clear();
       raw = sections ? {...(raw ?? {consistent: false, market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []}),
         accountId: value.accountId, charId: value.charId, mail: value.mail, attachments: value.attachments, mailSummary: value.mailSummary,
         items: {...raw?.items, ...value.items}, fetchedAt: value.fetchedAt} : value;
@@ -218,9 +215,8 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     const current = () => active === scope && !scope.signal.aborted && scope.owner();
     const pendingKey = key();
     const metadataCells = META_CELLS[p.action] ? {cells: [META_CELLS[p.action]]} : {};
-    let result = { state: 'PENDING', commandId: p.commandId, ops: [], ...metadataCells }, resynced = false;
-    // Q1: a result (or its values) still missing at the deadline gets the existing full re-entry once; no GET of its own.
-    const stall = () => { if (!resynced) { resynced = true; resync(); } };
+    let result = { state: 'PENDING', commandId: p.commandId, ops: [], ...metadataCells };
+    // Q1 / PK-W2: a result (or its values) still missing at the deadline stays checking; no read, no re-entry of its own.
     const notDelivered = row => isNotDelivered(row, {commandId: p.commandId, charId: raw.charId});
     const matches = row => notDelivered(row) || row?.status !== 'ABANDONED' && row?.commandId === p.commandId && row.charId === raw.charId && row.action === p.action;
     // G8L-211 W2-B C5 (指令結果推送合約 v0.4 §1.5): classify by commandOutcome only. PENDING (AUCTION_SAVE_PENDING included)
@@ -243,12 +239,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
       const values = ['CONFIRMED', 'REJECTED'].includes(outcome) ? parseAuctionValues(command.values, p.action) : null;
       if (values && !valuesApplied.has(command.commandId)) {
         valuesApplied.add(command.commandId); if (valuesApplied.size > 256) valuesApplied.delete(valuesApplied.values().next().value);
-        const before = {market: raw.market?.length, orders: raw.orders?.length}, paged = Number(raw.offset) > 0;
         if (applyAuctionValues(raw, values)) latestRead += 1; // an opening read begun before these values must not overwrite them
-        const shrank = field => raw[field]?.length < before[field] && (paged || before[field] >= 100);
-        if (p.action === 'service_auction_list' || shrank('market')) stale.add('market');
-        if (p.action === 'service_auction_order_create' || shrank('orders') || (filter?.orders?.mine && values.gen !== undefined)) stale.add('orders');
-        if (paged && values.mails?.length) stale.add('mail');
       }
       let state = outcome === 'UNCERTAIN' ? 'UNCERTAIN' : outcome === 'REJECTED' ? 'REJECTED' : !values ? auctionCompletion(command, receipt, raw)
         : !characterLive || auctionValuesComplete(command, values, live) ? 'CONFIRMED' : 'AWAITING_READBACK';
@@ -271,7 +262,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
         const pushed = await follow(commandResults(), p.commandId, {timeoutMs: 30_000, charId: raw.charId,
           signal: scope.signal, isCurrent: current, until: next => matches(next) && isTerminalCommand(next),
           onUpdate: next => { if (current() && matches(next) && commandOutcome(next) === 'UNCERTAIN') { result = project(next); update(result); } },
-          onDeadline: () => { if (result.state !== 'UNCERTAIN') { result = {...result, state: 'CHECKING', reason: COMMAND_OUTCOME_TEXT.CHECKING}; update(result); } stall(); }
+          onDeadline: () => { if (result.state !== 'UNCERTAIN') { result = {...result, state: 'CHECKING', reason: COMMAND_OUTCOME_TEXT.CHECKING}; update(result); } }
         });
         if (!current()) return null;
         if (pushed) { row = pushed; result = project(pushed); }
@@ -281,10 +272,10 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
       if (values) {
         const ready = () => auctionValuesComplete(row, values, live);
         const done = await pastDeadline((ms, signal) => waitLive(ready, ms, signal), {timeoutMs: 30_000, signal: scope.signal, isCurrent: current,
-          onDeadline: () => { update(result); stall(); }});
+          onDeadline: () => update(result)});
         if (!current()) return null;
         if (done) result = project(row);
-      } else if (row && row !== command && ['AWAITING_READBACK', 'AWAITING_RECORD_READBACK'].includes(result.state)) stall(); // Q1: a pushed terminal without its values
+      }
       if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage.removeItem(pendingKey);
       if (!META_CELLS[p.action] || result.state !== 'CONFIRMED') update(result);
     } catch (error) {
@@ -344,11 +335,19 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
   }
   return {
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
-    get following() { return !!active && !active.signal.aborted; }, get stale() { return new Set(stale); },
+    get following() { return !!active && !active.signal.aborted; },
     acceptPush, acceptLive, detach, setUpdate(callback) { update = callback; },
     acceptMailEvent(detail) {
       if (detail?.snapshot) return acceptPush(detail.snapshot);
       if (!raw) return false;
+      // PK-W2 (W-C-12): Native's new mail carries its row (roBrowser Mail.js:289 MAIL_RECEIVE adds it); applied by id once,
+      // never read back. Callers pass only their own character's frames (mail-panel / live-bootstrap cid checks).
+      if (detail?.values !== undefined) {
+        const values = parseAuctionValues(detail.values, 'service_mail_claim');
+        if (!values?.mails?.length || !applyAuctionValues(raw, values)) return false;
+        latestRead += 1; // an opening read begun before this row must not overwrite it
+        return true;
+      }
       const summary = detail?.summary;
       const next = summary ? [summary.count, summary.unread].every(n => Number.isSafeInteger(n) && n >= 0)
         ? {...raw.mailSummary?.[0], ...summary} : null : mailHintSummary(detail, raw.mailSummary?.[0]);
