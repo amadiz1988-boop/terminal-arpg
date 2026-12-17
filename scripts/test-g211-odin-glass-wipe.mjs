@@ -136,6 +136,14 @@ export async function nodeChecks(mod) {
   ok(sim.list.length === 0, `push: ${sim.list.length} drops left after 11 s`);
   const fb = rig(mod); drag(fb, 10, [[4, 300], [4, 500]]); ok(fb.g.diagnostics().beads === 0, 'fog: water pushed on a dry glass');
   w.setMap('prt_fild08'); w.frame(); ok(w.g.diagnostics().beads === 0, 'map change: pushed drops kept');
+  // N11 放開的那一幀：收到的點先畫完才放掉手指（R2：原本會丟最後一段）
+  const rl = rig(mod); rl.g.rub(12, 4, 300); rl.g.rub(12, 4, 500); rl.g.rub(12, null); rl.frame(); rl.run(1600);
+  ok(rl.g.claims(4, 450) === false && rl.g.diagnostics().rubs === 0, `released in the same frame: the stroke was dropped (${rl.g.claims(4, 450)}, rubs ${rl.g.diagnostics().rubs})`);
+  // N12 一幀超過 32 點：隔一點丟一點，轉角還在（不是只換掉最後一點、把路徑折成直線）
+  const cp = rig(mod), lerp = (a, b, n) => Array.from({ length: n }, (_, i) => [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n]);
+  cp.g.rub(13, 30, 100); for (const pt of [...lerp([30, 100], [300, 100], 32), ...lerp([300, 100], [300, 250], 8), ...lerp([300, 250], [30, 250], 20)]) cp.g.rub(13, ...pt);
+  cp.frame(); cp.g.rub(13, null); cp.run(1600);
+  ok(cp.g.claims(100, 250) === false && cp.g.claims(300, 180) === false, `over 32 points in a frame: the path lost its corner (${cp.g.claims(100, 250)}, ${cp.g.claims(300, 180)})`);
   // N10 換 WebGL 環境（#911 contextRestored）：擦痕貼圖是 boot 之後建的、殼不重放：下一幀在新環境重建並整張重傳（這一幀沒有淡出也要傳）
   const cr = rig(mod); drag(cr, 11, [[4, 300], [4, 500]]); cr.frame(70); const st = cr.log.storage, sb = cr.log.sub;
   cr.g.contextRestored(); cr.frame(1);
@@ -334,7 +342,9 @@ export function check(r) {
     if (w === 'sand') { const sWas = region(p.before, p.g0.before, band), sNow = region(p.now, p.g0.now, band); // 沙：和無沙玻璃（同一道擦痕）比
       ok(sWas > 3 && sNow > sWas * 0.1 && sNow < sWas * 0.35, `sand: about 20% left after the wipe (${(sNow / sWas).toFixed(2)} of ${sWas.toFixed(2)})`); }
     else if (w === 'rain') { const tex = texture(p.now, soft, band); // 雨：水滴紋理擦掉；擦過處留一層薄水痕（R2 ③），均勻、淡（< 三成）
-      ok(tex < was * 0.12 && now < was * 0.3, `rain: the wiped band is not clear (texture ${tex.toFixed(2)}, film ${now.toFixed(2)} of ${was.toFixed(2)})`); }
+      ok(tex < was * 0.12 && now < was * 0.3, `rain: the wiped band is not clear (texture ${tex.toFixed(2)}, film ${now.toFixed(2)} of ${was.toFixed(2)})`);
+      ok(now > was * 0.1, `rain: no thin water film where it was wiped (R2 ③; ${now.toFixed(2)} of ${was.toFixed(2)})`);
+      ok(was > 20, `rain: the wet glass has no haze (R2: unwiped wet glass is slightly blurred; ${was.toFixed(2)})`); }
     else ok(now < was * 0.12, `${w}: the wiped band is not clear (${now.toFixed(2)} of ${was.toFixed(2)})`);
     ok(keep > keepWas * 0.6, `${w}: outside the stroke was wiped too (${keep.toFixed(2)} of ${keepWas.toFixed(2)})`);
     if (w === 'fog') ok(s2 < was * 0.2 && s8 < was * 0.35, `fog: back too soon (2 s ${s2.toFixed(2)}, 8 s ${s8.toFixed(2)} of ${was.toFixed(2)})`);
@@ -383,6 +393,8 @@ const NODE_MUTANTS = {
   noUpload: ['odin-glass.mjs', '    if (!mask || !bytes) return wipeTex;', '    if (!mask || !bytes || wipeTex) return wipeTex;'],
   wipeNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uWipeOn, wt ? 1 : 0);', 'g.uniform1f(c.uWipeOn, 0);'],
   resizeDropsWipe: ['odin-glass.mjs', '    freeT(); T = { a: target(w, h)', '    free(); T = { a: target(w, h)'],
+  releaseDropsLast: ['odin-glass.mjs', 'if (r.moved) lastRub = now(); r.done = true; }', 'if (r.moved) lastRub = now(); rubs.delete(id); }'],
+  capReplacesLast: ['odin-glass.mjs', 'r.to = r.to.filter((_, i) => i % 2);', 'r.to.pop();'],
   restoredKeepsWipe: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; }'],
   restoredNoUpload: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; wipeTex = null; }'],
   sandNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uSand, p.sand);', ''],
@@ -401,6 +413,8 @@ const BROWSER_MUTANTS = {
   dropsNotWiped: ['odin-glass-glsl.mjs', 'float keep = 1.0 - dropGone;', 'float keep = 1.0;'],
   mistNotWiped: ['odin-glass-glsl.mjs', '* (0.85 + 0.3 * dirt.g) * (1.0 - fogGone);', '* (0.85 + 0.3 * dirt.g);'],
   rubberTapLost: ['odin-explore.mjs', 'if (tap && !turning) look(lookX, lookY);', 'if (tap && !turning && !rubber) look(lookX, lookY);'],
+  filmOff: ['odin-glass-glsl.mjs', "col += vec3(0.85, 0.92, 1.0) * (0.01 + 0.03 * dirt.g) * film;", ''],
+  hazeOff: ['odin-glass-glsl.mjs', 'if (haze > 0.001) col = mix(', 'if (false) col = mix('],
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
