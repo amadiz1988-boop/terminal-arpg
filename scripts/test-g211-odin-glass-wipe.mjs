@@ -195,7 +195,7 @@ try {
     return add(type, rubs ? function (e) { inRub++; try { return fn.call(this, e); } finally { inRub--; } } : fn, opt); };
   const { createOdinExplore } = await import('/odin-explore.mjs');
   window.sent = []; window.looks = []; window.zooms = []; window.rubs = []; window.clicks = 0; window.ups = 0;
-  document.addEventListener('pointerup', () => window.ups++, { capture: true, passive: true }); // R6：測試等 pointerup 真的派送了才推進假時鐘（見 tapAt）
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => window.ups++, { capture: true, passive: true }); // R6：測試等手指真的放開了才往下（見 withPage 的 touch）
   document.getElementById('npc').addEventListener('click', () => window.clicks++);
   window.x = createOdinExplore({ win, charId: () => 7, viewerToken: () => 't', storage: null, camera: () => 0, commands: { subscribe() { return () => {}; } },
     post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); }, look: (px, py) => window.looks.push(px === null ? null : [px, py]), zoom: d => window.zooms.push(d),
@@ -227,17 +227,22 @@ async function withPage(served, fn, query = '') {
     if (ready.error) throw new Error(ready.error);
     await page.addStyleTag({ content: 'html, body { overscroll-behavior: none; }' }); // 模擬手機的 Chrome 把橫滑當「上一頁」（瀏覽器行為，和玻璃無關）
     const cdp = await context.newCDPSession(page);
-    const r = await fn(page, (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }));
+    // R6：監聽全 passive 時 Chrome 先回 CDP、主執行緒稍後才派送 pointer 事件；機器忙時上一個手勢的 pointerup 會晚到下一個手勢或測試推進的假時鐘之後
+    // （例：「放開 − 按下」被算成 ≥ 600 ms 而不算點擊）。所以每次放開都等頁面收齊這幾根手指的 pointerup／pointercancel 才往下。真手機時鐘是真的，沒有這個問題
+    let down = 0;
+    const touch = async (type, pts) => {
+      const was = type === 'touchEnd' ? await page.evaluate(() => window.ups) : 0;
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+      if (type !== 'touchEnd') { down = Math.max(down, pts.length); return; }
+      for (let i = 0; i < 500 && await page.evaluate(n => window.ups < n, was + down); i++); // 每次一個來回（不靠頁面計時器：假時鐘不走）
+      down = 0;
+    };
+    const r = await fn(page, touch);
     r.errors = errors; return r;
   } finally { await browser.close(); server.close(); }
 }
-// 點一下：按下 80 ms 放開，等頁面真的派送了 pointerup 才回（R6：監聽全 passive 時 Chrome 先回 CDP、主執行緒稍後才派送；
-// 機器忙時 pointerup 會晚到測試推進的假時鐘之後，「放開 − 按下」被算成 ≥ 600 ms 而不算點擊。真手機時鐘是真的，沒有這個問題）
-async function tapAt(page, touch, at) {
-  const n = await page.evaluate(() => window.ups);
-  await touch('touchStart', [at]); await page.clock.runFor(80); await touch('touchEnd', []);
-  for (let i = 0; i < 500 && await page.evaluate(k => window.ups <= k, n); i++); // 每次一個來回（不靠頁面計時器：假時鐘不走）
-}
+// 點一下：按下 80 ms 放開（touch 放開時會等 pointerup 派送完）
+async function tapAt(page, touch, at) { await touch('touchStart', [at]); await page.clock.runFor(80); await touch('touchEnd', []); }
 // 一筆觸控：按下、每步 ~12 px、放開（每步之間讓頁面的計時器走 16 ms）
 async function stroke(page, touch, pts) {
   await touch('touchStart', [pts[0]]);
