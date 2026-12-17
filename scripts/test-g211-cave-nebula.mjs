@@ -7,11 +7,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { HIGH_CAVES, LION_CHANCE, WILD_NEBULAE, caveNebula, climateOf, environment, isCave, nightOf, setSkyCave, skyCaveOf, wildNebula } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, HIGH_CAVES, LION_CHANCE, WILD_NEBULAE, caveNebula, climateOf, environment, isCave, nightOf, setSkyCave, skyCaveOf, wildNebula } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { CAVE_LOOK, skyLookOf } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { NEBULAE, NEBULA_BELOW, PHOTO, SKY_PHOTOS, photoOf, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 
-const tw = (date, hm) => Date.parse(`${date}T${hm}:00+08:00`);
+// 遊戲時刻（中控 12/17 16:10：一天＝現實 2 小時）：第 day 個遊戲日的 hm → 現實 ms（同 test-g211-odin-gfx-weather.mjs gt）
+const gt = (day, hm) => { const [h, m] = hm.split(':').map(Number); return GAME_EPOCH + (day + (h + m / 60) / 24) * GAME_DAY; };
 const ODD = [null, undefined, 0, '', false, 'toString', '__proto__', 'constructor', 'hasOwnProperty'];
 const INFO = new URL('../public/ro/data/map-info/', import.meta.url);
 const SPAWNS = readdirSync(INFO).filter(f => f.endsWith('.json')).map(f => {
@@ -53,12 +54,12 @@ void test('洞穴的星雲：只看地圖名、永久固定；怪物 Lv.120 以�
 });
 
 void test('野外晚上的星雲：地圖名＋nightOf；跨午夜不換、隔晚重算；六張各約 16%、lion 約 5%（每張圖每晚獨立）', () => {
-  const eve = tw('2026-12-17', '18:00');
-  assert.equal(nightOf(tw('2026-12-17', '23:59')), nightOf(tw('2026-12-18', '00:01')), '跨午夜同一晚');
-  assert.equal(nightOf(eve), nightOf(tw('2026-12-18', '06:30')), '到清晨都是同一晚');
-  assert.equal(nightOf(tw('2026-12-18', '11:59')), nightOf(eve)); assert.equal(nightOf(tw('2026-12-18', '12:00')), nightOf(eve) + 1, '中午換日');
+  const eve = gt(0, '18:00');
+  assert.equal(nightOf(gt(0, '23:59')), nightOf(gt(1, '00:01')), '跨遊戲午夜同一晚');
+  assert.equal(nightOf(eve), nightOf(gt(1, '06:30')), '到清晨都是同一晚');
+  assert.equal(nightOf(gt(1, '11:59')), nightOf(eve)); assert.equal(nightOf(gt(1, '12:00')), nightOf(eve) + 1, '中午換日');
   const maps = SPAWNS.filter(r => r.kind === 'field').map(r => r.map), nights = Array.from({ length: 120 }, (_, i) => nightOf(eve) + i);
-  for (const m of maps.slice(0, 20)) assert.equal(wildNebula(m, nightOf(tw('2026-12-17', '22:00'))), wildNebula(m, nightOf(tw('2026-12-18', '04:00'))), `${m} 整晚同一張`);
+  for (const m of maps.slice(0, 20)) assert.equal(wildNebula(m, nightOf(gt(0, '22:00'))), wildNebula(m, nightOf(gt(1, '04:00'))), `${m} 整晚同一張`);
   const all = maps.flatMap(m => nights.map(n => wildNebula(m, n))), share = k => all.filter(x => x === k).length / all.length;
   assert.ok(Math.abs(share('lion') - LION_CHANCE) < 0.01, `lion ${share('lion').toFixed(4)}`);
   for (const k of WILD_NEBULAE) assert.ok(Math.abs(share(k) - 0.95 / 6) < 0.015, `${k} ${share(k).toFixed(4)}`);
@@ -71,21 +72,21 @@ void test('野外晚上的星雲：地圖名＋nightOf；跨午夜不換、隔�
 
 void test('skyLookOf：洞穴＝深空＋那張星雲，不看天氣與時刻（沒有藍天、雲、太陽）；建築室內照舊；野外帶今晚那張；洞穴沒有天氣', () => {
   const sun = [0.5, -0.5, 0.7], place = (map, cave, ms) => ({ map, cave, night: nightOf(ms) });
-  const noonRain = skyLookOf(environment('gef_dun00', tw('2026-12-10', '12:00'), 'rain'), sun, place('gef_dun00', true, tw('2026-12-10', '12:00')));
-  const nightClear = skyLookOf(environment('gef_dun00', tw('2026-12-10', '21:00'), 'clear'), sun, place('gef_dun00', true, tw('2026-12-10', '21:00')));
+  const noonRain = skyLookOf(environment('gef_dun00', gt(0, '12:00'), 'rain'), sun, place('gef_dun00', true, gt(0, '12:00')));
+  const nightClear = skyLookOf(environment('gef_dun00', gt(0, '21:00'), 'clear'), sun, place('gef_dun00', true, gt(0, '21:00')));
   assert.deepEqual(noonRain, nightClear, '洞穴不受天氣、日夜影響');
   assert.deepEqual(noonRain, { ...CAVE_LOOK, cave: true, nebula: caveNebula('gef_dun00') });
   for (const c of [...noonRain.zenith, ...noonRain.horizon]) assert.ok(c < 0.06, `深空 ${noonRain.zenith} ${noonRain.horizon}`);
   assert.ok(noonRain.zenith[2] < 0.03 && noonRain.sunVisible === 0 && noonRain.cover === 0 && noonRain.glow.every(g => g === 0), '沒有藍天、雲、太陽光暈');
   assert.equal(skyLookOf(null, sun, place('gef_dun00', true, 0)).cave, true, '還沒算到 env 也照洞穴');
-  assert.equal(skyLookOf(environment('prt_in', tw('2026-12-10', '21:00')), sun, place('prt_in', false, 0)), null, '建築室內：原本的晴天');
-  assert.equal(skyLookOf(environment('prt_in', tw('2026-12-10', '21:00')), sun, place('prt_in', 'yes', 0)), null, 'cave 只認 true');
-  const ms = tw('2026-12-10', '21:00'), wild = skyLookOf(environment('prt_fild08', ms, 'clear'), sun, place('prt_fild08', false, ms));
+  assert.equal(skyLookOf(environment('prt_in', gt(0, '21:00')), sun, place('prt_in', false, 0)), null, '建築室內：原本的晴天');
+  assert.equal(skyLookOf(environment('prt_in', gt(0, '21:00')), sun, place('prt_in', 'yes', 0)), null, 'cave 只認 true');
+  const ms = gt(0, '21:00'), wild = skyLookOf(environment('prt_fild08', ms, 'clear'), sun, place('prt_fild08', false, ms));
   assert.equal(wild.nebula, wildNebula('prt_fild08', nightOf(ms))); assert.equal(wild.cave, undefined);
   assert.equal(skyLookOf(environment('prt_fild08', ms, 'clear'), sun).nebula, null, '沒給 place：沒有星雲（舊呼叫照舊）');
-  const shut = environment('prt_fild08', tw('2026-12-10', '12:00'), 'storm', true);
+  const shut = environment('prt_fild08', gt(0, '12:00'), 'storm', true);
   assert.ok(shut.indoor && shut.weather.rain === 0 && shut.weather.wet === 0 && shut.wind === 0, 'enclosed 洞穴（野外氣候）也沒有雨');
-  assert.equal(environment('prt_fild08', tw('2026-12-10', '12:00'), 'storm', 'yes').indoor, false, 'cave 只認 true');
+  assert.equal(environment('prt_fild08', gt(0, '12:00'), 'storm', 'yes').indoor, false, 'cave 只認 true');
   setSkyCave('mora.gat', true); assert.equal(skyCaveOf('mora'), true, 'hunt-stage 換圖算好的（含 enclosed）'); assert.equal(skyCaveOf('MORA.rsw'), true);
   assert.equal(skyCaveOf('prt_fild08'), false, '還沒算到的圖：地圖名規則'); assert.equal(skyCaveOf('gef_dun00'), true);
   setSkyCave('gef_dun00', false); assert.equal(skyCaveOf('gef_dun00'), false, '算好的結果優先');

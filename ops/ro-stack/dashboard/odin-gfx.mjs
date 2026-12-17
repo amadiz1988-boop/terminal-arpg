@@ -334,7 +334,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (!lightsNow.length) return f;
     return Math.min(1.35, f + 1.1 * lightAt(lightsNow, x + 0.5, -Altitude.getCellHeight(x, y) - 1, y + 0.5)); // R6：火把、夜燈照到的角色變亮（和地面同一組光）；R9 火把改暖橘後亮度（luma）變低，0.8→1.1 讓角色亮度回到 R8（夜裡角色要看得清楚）
   };
-  // R6) 環境（台灣時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
+  // R6) 環境（遊戲時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
   let env = null, envAt = -Infinity, forcedTime = null, forcedWeather = null, forcedWind = null, windNow = 0, cloudPos = [0, 0], cloudAmount = GFX.cloud, prevT = 0;
   const clockMs = () => forcedTime ?? serverNow() ?? Date.now(); // 伺服器時刻（app.js 從 state SSE full 的 ts 校正）；還沒收到就用裝置的 UTC 時刻
   function refreshEnv(t) {

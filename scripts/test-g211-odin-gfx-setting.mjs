@@ -13,7 +13,7 @@ import { weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { STRENGTH, glassSettings, glassStrength } from '../ops/ro-stack/dashboard/odin-glass.mjs';
 import { rig } from './lib/odin-gfx-test-rig.mjs';
 
-const NOON = Date.parse('2026-12-09T12:00:00+08:00');
+const NOON = Date.parse('2026-12-09T13:00:00+08:00');
 const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] };
 async function withBake(fn) {
   const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
