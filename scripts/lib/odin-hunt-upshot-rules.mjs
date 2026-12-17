@@ -47,6 +47,11 @@ export const UPSHOT_RULES = [
           const n = Math.ceil(Math.hypot(chest[0] - v.eye[0], chest[1] - v.eye[1]) * 4); for (let i = 1; i < n; i++) { const s = i / n, x = v.eye[0] + (chest[0] - v.eye[0]) * s, y = v.eye[1] + (chest[1] - v.eye[1]) * s; assert.ok(v.eye[2] + (chest[2] - v.eye[2]) * s >= ground(x, y), `${name} ${f.at}：視線穿地`); } }
       }
     }
+    // 怪中途不見或瞬移到 8 格外（重生、傳送）：注視點只對主角，主角整段留在安全框內（量測台 pay_dun00 曾因注視點被拉走而主角出框 1.8 秒）
+    { const w = world(mod); w.mob(101, 203, 201); w.director.set(true, w.tick); let next = 0, jumpAt = null;
+      w.run(60000, tick => { if (tick >= next) { w.hit(1, 101); next = tick + 650; } const f = w.frames.at(-1); if (jumpAt === null && f?.d.shot === 'N8') jumpAt = tick + 1500; if (jumpAt !== null && tick >= jumpAt && w.mobs.get(101).position[0] < 220) { w.mobs.get(101).position[0] = 226; w.mobs.get(101).position[1] = 224; } });
+      const after = w.frames.filter(f => jumpAt !== null && f.at > jumpAt && f.d.shot === 'N8'); assert.ok(after.length > 10, `前提：怪瞬移之後 N8 還在（${after.length} 幀）`);
+      for (const f of after) assert.ok(inSafe(onScreen(f.out.main, [f.hero[0], f.hero[1], f.hero[2] + 0.8], w.aspect)), `怪瞬移之後 ${f.at}：主角出安全框`); }
     // 最大角：排鏡時用當下的位置算整段，所以拿主角與怪都不動的場面驗（一隻打不死的怪、每 650 ms 出手一次）——開鏡那一幀再抬 2.6° 主角或怪就出安全框。
     for (const aspect of [0.46, 2.16]) {
       const w = world(mod); w.aspect = aspect; w.mob(101, 203, 201); w.director.set(true, w.tick); let next = 0;

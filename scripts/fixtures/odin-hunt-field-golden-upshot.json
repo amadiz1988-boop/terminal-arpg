@@ -1,8 +1,8 @@
 {
-  "base": "feat/G8L-211-cave-nebula 8eb12645f＋仰角環繞 N8（upshot 開）",
+  "base": "feat/G8L-211-cave-nebula ce0dc179c＋仰角環繞 N8（upshot 開）",
   "scenes": {
     "flat": {
-      "sha": "8c7960b7f46a3c0fef3b71e446b16b1e1346401b479f9a1ce2c5e67c8d5e2275",
+      "sha": "d4e7274402ebfebc451e3bc43e9b7d0beb0290a462a77b5a1ae465aa07bd723c",
       "frames": 11250,
       "shots": [
         "1016:N4",
@@ -11,8 +11,8 @@
         "7752:N7",
         "13752:N8",
         "16168:X:F",
-        "39816:N5b",
-        "40616:N7",
+        "39768:N5b",
+        "40568:N7",
         "44648:N2a",
         "49048:N1",
         "51048:N6",
@@ -54,7 +54,7 @@
       ]
     },
     "trees": {
-      "sha": "dc87d5a515f7d10ba25bb23221d008ef525f6d6fbc3de6a5f506d9b44ef2889d",
+      "sha": "3d31541b46b9fc01ceb5ad2d408ea0bcf6983d7893e5c2fd5f219fd723e51212",
       "frames": 11250,
       "shots": [
         "1016:N1",
@@ -102,7 +102,7 @@
       ]
     },
     "hills": {
-      "sha": "452adea8386eaac13fd621e09a88ba16801c6459c5ff67164777101c3bef0b8e",
+      "sha": "9df8b7586ae517d855f42ad4fe1d8f28065c546b10539bc99a50fb8083aaaa9d",
       "frames": 11250,
       "shots": [
         "1016:N4",
@@ -150,7 +150,7 @@
       ]
     },
     "land": {
-      "sha": "cf811ded41cde446016de42a6e91e0983e737e243bd8406226471e3c66ce3814",
+      "sha": "cf6fe66399606c77075ec5147cccc23b0e4aadfec5d4959a332aeaf9a24a1772",
       "frames": 9375,
       "shots": [
         "1016:N4",

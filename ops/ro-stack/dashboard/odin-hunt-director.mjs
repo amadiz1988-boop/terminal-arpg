@@ -23,7 +23,8 @@ export const HUNT = Object.freeze({
 // 主畫面的目標佔比（§7.1）。X＝離開角色的整段航線。B7 三分之一：R5 起回望不再單獨切一鏡（§5.3 X5），原本算在離場裡的遠 4% 併回近的旁觀（N7）。
 export const QUOTA = Object.freeze({ X: 0.30, B7: 0.33, B4: 0.10, B2: 0.08, B1: 0.08, B3: 0.07, B5: 0.04, B6: 0.04 });
 // 仰角環繞（N8）：眼睛離地、到主角距離（格）、鏡片、仰角（目標→下限）、一段轉幾度與幾毫秒、目標佔比 [洞穴, 野外]（使用者 12/17：洞穴約 15～20%、野外約 10～15%）
-export const UPSHOT = Object.freeze({ eye: 0.8, dist: 5, fov: 75, pitch: Object.freeze([45, 25]), sweep: 80, ms: 5000, share: Object.freeze([0.2, 0.12]) });
+// on＝一鍵關閉開關（上線用：改 false 就整台不排，鏡頭序列和加這台之前完全相同，見 odin-hunt-field-golden.json 規則）
+export const UPSHOT = Object.freeze({ on: true, eye: 0.8, dist: 5, fov: 75, pitch: Object.freeze([45, 25]), sweep: 80, ms: 5000, share: Object.freeze([0.2, 0.12]) });
 const STARVE = Object.freeze({ B7: 20000, B4: 30000, B2: 45000, B1: 40000, B3: 40000, B5: 60000, B6: 90000 }); // 最長沒出現
 export const LINE = Object.freeze({ A: 'hunter', B: 'hunter', C: 'prey', D: 'prey', E: 'land', F: 'land' }); // 三條線各兩台（§3.1）
 const DEG = Math.PI / 180, DEAD = 1, PICKUP = 1, SIT = 2, STAND = 3;
@@ -104,7 +105,7 @@ export function createPipPacer() {
 // 對的是模型真正的外形；「入框＝真的看得見」以它為準（機位選好之前只能用可走格估，播出後由它驗，擋住就換機）。
 // 第 2 包：panels()：這支手機現在可以出幾格漫畫分格（0＝不出；舞台由子畫面的量幀器給 5／3／0）；tops(x, y)：那一格上的地物（原廠 MAP_MODELS 的模型頂點）最高離地幾格，0＝沒有。
 export function createHuntDirector({ hero, entity, selfId, mobs = () => [], ground = () => 0, walkable = () => true, size = () => [400, 400], aspect = () => 0.46,
-  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => true, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0 }) {
+  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0 }) {
   let on = false, lastTick = 0, holdUntil = 0, since = 0, shown = null, last = null; // shown：最後輸出的節目；last：最後寫出的主畫面（防暈的基準）
   let foe = null, struck = false, lastAct = -1e9, lastHit = -1e9, dead = false, attackers = new Map(), wings = [];
   let take = null, takeAt = 0, wantCut = false, lineRun = 0, opening = 3, side = 1, arc = 0, badSince = null;
@@ -244,7 +245,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const dug = (e, p) => { const n = Math.ceil(flat(e, p) * 2); for (let i = 1; i < n; i++) { const s = i / n, x = e[0] + (p[0] - e[0]) * s, y = e[1] + (p[1] - e[1]) * s, z = e[2] + (p[2] - e[2]) * s - ground(x, y); if (z < 0.1 || (flat([x, y], p) > 1 && tops(Math.round(x), Math.round(y)) > z)) return true; } return false; }; // 視線鑽地，或穿過地物（模型頂高 tops；目標腳邊 1 格內不算）
     let miss = '';
     for (let pitch = UPSHOT.pitch[0]; pitch >= UPSHOT.pitch[1]; pitch -= 2.5) {
-      const view = now => { const c = pos('hero') ?? h, m = pos(id) ?? f, e = eyeAt(c, yawAt(clamp((now - born) / UPSHOT.ms, 0, 1))), g = [c[0] * 0.6 + m[0] * 0.4, c[1] * 0.6 + m[1] * 0.4], u = unit(g[0] - e[0], g[1] - e[1]), D = Math.max(1, flat(e, g));
+      const view = now => { const c = pos('hero') ?? h, q = pos(id), m = q && flat(c, q) < 8 ? q : c, e = eyeAt(c, yawAt(clamp((now - born) / UPSHOT.ms, 0, 1))), g = [c[0] * 0.6 + m[0] * 0.4, c[1] * 0.6 + m[1] * 0.4], u = unit(g[0] - e[0], g[1] - e[1]), D = Math.max(1, flat(e, g));
         return { eye: e, aim: [e[0] + u[0] * D, e[1] + u[1] * D, e[2] + Math.tan(pitch * DEG) * D] }; };
       const t = mk('N8', 'A', 'B8', UPSHOT.fov, { len: UPSHOT.ms, min: UPSHOT.ms, pitch, view, needs: () => [pos('hero'), pos(id)] });
       miss = [0, 0.25, 0.5, 0.75, 1].map(s => { const v = view(born + s * UPSHOT.ms); return why(t, born + s * UPSHOT.ms, false, true) || ([h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : ''); }).find(Boolean) ?? '';

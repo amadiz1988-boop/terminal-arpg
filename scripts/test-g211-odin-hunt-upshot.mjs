@@ -20,6 +20,8 @@ function verdict(mod) { for (const [name, rule] of [...UPSHOT_RULES, GOLDEN_RULE
 
 // [名稱, 原文（檔內恰一次）, 變異]：n8 與排鏡接線的每個判斷一個（改條件或刪敘述）
 const MUTANTS = [
+  ['一鍵關閉開關預設關', 'on: true, eye: 0.8,', 'on: false, eye: 0.8,'],
+  ['怪跑遠了注視點還拉過去', 'm = q && flat(c, q) < 8 ? q : c,', 'm = q ?? f,'],
   ['upshot 關掉照排', "if (!upshot() || indoor() || !struck) return null;", "if (indoor() || !struck) return null;"],
   ['建築室內照排', "if (!upshot() || indoor() || !struck) return null;", "if (!upshot() || !struck) return null;"],
   ['沒交手也排', "if (!upshot() || indoor() || !struck) return null;", "if (!upshot() || indoor()) return null;"],
