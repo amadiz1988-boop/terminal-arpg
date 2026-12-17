@@ -75,78 +75,6 @@
       ],
       "drops": [
         {
-          "itemId": 6498,
-          "aegisName": "Jejellopy",
-          "name": "光澤傑勒比結晶",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "與巨大傑勒比結晶類似, 結晶體卻更為光亮。\n\n重量: 1"
-        },
-        {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6511,
-          "aegisName": "Beautiful_Flower",
-          "name": "美麗花朵",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "到處可見的一般花朵。\n重量: 1"
-        },
-        {
-          "itemId": 6510,
-          "aegisName": "Elegant_Flower",
-          "name": "典雅花朵",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "高貴典雅的花朵。\n重量: 1"
-        },
-        {
-          "itemId": 6509,
-          "aegisName": "Mysterious_Flower",
-          "name": "神秘花朵",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "花色鮮豔的神祕花朵。\n重量: 1"
-        },
-        {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 100,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
-        },
-        {
           "itemId": 4589,
           "aegisName": "Jejeling_Card",
           "name": "食人波利卡片",
@@ -157,6 +85,32 @@
           "defense": 0,
           "slots": 0,
           "description": "基本屬性VIT每10 MHP+200。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 3,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
         }
       ]
     },
@@ -216,42 +170,19 @@
       "sourceFiles": [
         "npc/re/mobs/fields/malaya.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 6508,
-          "aegisName": "Silver_Bracelet",
-          "name": "純銀手環",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "令人怵目驚心的銀手鐲。\n重量: 1"
+          "amount": 150,
+          "ratePerTenThousand": 1500
         },
         {
-          "itemId": 6509,
-          "aegisName": "Mysterious_Flower",
-          "name": "神秘花朵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "花色鮮豔的神祕花朵。\n重量: 1"
+          "amount": 250,
+          "ratePerTenThousand": 1000
         },
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
+          "amount": 35,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -279,42 +210,19 @@
       "sourceFiles": [
         "npc/re/mobs/championmobs.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 6508,
-          "aegisName": "Silver_Bracelet",
-          "name": "純銀手環",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "令人怵目驚心的銀手鐲。\n重量: 1"
+          "amount": 150,
+          "ratePerTenThousand": 7500
         },
         {
-          "itemId": 6509,
-          "aegisName": "Mysterious_Flower",
-          "name": "神秘花朵",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "花色鮮豔的神祕花朵。\n重量: 1"
+          "amount": 250,
+          "ratePerTenThousand": 5000
         },
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
+          "amount": 35,
+          "ratePerTenThousand": 5000
         }
       ]
     },
@@ -408,18 +316,6 @@
       ],
       "drops": [
         {
-          "itemId": 6496,
-          "aegisName": "Tikbalang_Thick_Spine",
-          "name": "邪魔馬厚脊椎骨",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "邪魔馬的堅硬厚脊椎骨, 可賣給收藏家。\n\n重量: 1"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -432,18 +328,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 100,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
-        },
-        {
           "itemId": 4586,
           "aegisName": "Tikbalang_Card",
           "name": "邪魔馬卡片",
@@ -454,6 +338,16 @@
           "defense": 0,
           "slots": 0,
           "description": "MATK+10,風屬性魔法攻擊力+5%。\n精煉+9以上時,風屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 150,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
         }
       ]
     },

@@ -63,30 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 1017,
-          "aegisName": "Moustache_Of_Mole",
-          "name": "鼠鬚",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剪下鼠類鬍鬚所得到的東西,可向收集商購賣。\n\n重量: 1"
-        },
-        {
-          "itemId": 1018,
-          "aegisName": "Nail_Of_Mole",
-          "name": "鼠指甲",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "鼠類的手指甲, 因為常用手指甲來挖地,所以相當的尖硬。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1251,
           "aegisName": "Jur_",
           "name": "拳刃",
@@ -135,18 +111,6 @@
           "description": "被壓扁的鍋子。\n種類: 可愛寵物裝備\n裝載: 大嘴鳥"
         },
         {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4046,
           "aegisName": "Martin_Card",
           "name": "土撥鼠卡片",
@@ -157,6 +121,20 @@
           "defense": 0,
           "slots": 0,
           "description": "對黑暗的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 53,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 105,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -218,42 +196,6 @@
       ],
       "drops": [
         {
-          "itemId": 997,
-          "aegisName": "Great_Nature",
-          "name": "土靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有地屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 1040,
-          "aegisName": "Elder_Pixie's_Beard",
-          "name": "老妖精鬍鬚",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老妖精的鬍鬚。 可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2286,
           "aegisName": "Elven_Ears",
           "name": "妖精長耳朵飾",
@@ -278,30 +220,6 @@
           "description": "簡單的設計,有著活動性和使用性的帽子。\n系列: 頭具  防禦: 7\n位置: 上  重量: 40\n裝備: 劍士系列/弓箭手系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4087,
           "aegisName": "Giearth_Card",
           "name": "基爾瑟卡片",
@@ -312,6 +230,28 @@
           "defense": 0,
           "slots": 0,
           "description": "避免陷入混亂的狀態。\n對地屬性的攻擊,可-15% 的傷害度。\n系列: 卡片\n裝置: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -373,30 +313,6 @@
       ],
       "drops": [
         {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
-          "itemId": 1041,
-          "aegisName": "Lantern",
-          "name": "手提燈",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了能在暗夜也能像白天一樣看的清楚所發明的手提燈。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -421,42 +337,6 @@
           "description": "施工時戴在頭上以防止意外發生的帽子。圓形的構造讓頭部在受到衝擊時可以將傷害減到最低,\n絕對不會受損。\nMDEF+3。\n系列: 頭具  防禦: 7\n位置: 上  重量: 50\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4092,
           "aegisName": "Skel_Worker_Card",
           "name": "邪骸礦工卡片",
@@ -467,6 +347,28 @@
           "defense": 0,
           "slots": 0,
           "description": "對中型的傷害+15%。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -496,30 +398,6 @@
       ],
       "drops": [
         {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
-          "itemId": 1041,
-          "aegisName": "Lantern",
-          "name": "手提燈",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了能在暗夜也能像白天一樣看的清楚所發明的手提燈。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -544,42 +422,6 @@
           "description": "施工時戴在頭上以防止意外發生的帽子。圓形的構造讓頭部在受到衝擊時可以將傷害減到最低,\n絕對不會受損。\nMDEF+3。\n系列: 頭具  防禦: 7\n位置: 上  重量: 50\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4092,
           "aegisName": "Skel_Worker_Card",
           "name": "邪骸礦工卡片",
@@ -590,6 +432,28 @@
           "defense": 0,
           "slots": 0,
           "description": "對中型的傷害+15%。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2500
         }
       ]
     },
@@ -663,18 +527,6 @@
           "description": "有著可以過濾有害空氣之過濾器,隨時提供新鮮空氣的口罩。\n缺點是使用時會覺得有些悶,不太舒服。\n對毒的攻擊,可-30% 的傷害度。\n系列: 頭具  防禦: 1\n位置: 中,下\n重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 1019,
-          "aegisName": "Wooden_Block",
-          "name": "瑪哪樹枝",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "瑪哪樹枝。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 10005,
           "aegisName": "Wig",
           "name": "三色假髮",
@@ -699,30 +551,6 @@
           "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
         },
         {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 605,
-          "aegisName": "Anodyne",
-          "name": "曼特療傷藥",
-          "ratePerTenThousand": 10,
-          "type": "延遲消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以名為曼特的植物為原料製作而成的藥品,可以讓人暫時忘卻苦痛的鎮痛劑。\n\n重量: 10"
-        },
-        {
           "itemId": 2601,
           "aegisName": "Ring",
           "name": "力量戒指",
@@ -745,6 +573,20 @@
           "defense": 0,
           "slots": 0,
           "description": "對毒屬性的攻擊,可-30% 的傷害度。\n迴避+5。\n系列: 卡片\n裝置: 相關物\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 30,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 10
         }
       ]
     },
@@ -774,78 +616,6 @@
       ],
       "drops": [
         {
-          "itemId": 7007,
-          "aegisName": "Claw_Of_Rat",
-          "name": "巨鼠指甲",
-          "ratePerTenThousand": 2328,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "巨大的老鼠指甲。有數萬隻病菌藏在裡頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 528,
-          "aegisName": "Monster's_Feed",
-          "name": "魔物飼料",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "魔物們最喜愛的加工食品,可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 726,
-          "aegisName": "Blue_Jewel",
-          "name": "藍寶石",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出藍色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 746,
-          "aegisName": "Glass_Bead",
-          "name": "玻璃珠",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用玻璃做成的小珠子,小朋友們常拿來當玩具。\n\n重量: 5"
-        },
-        {
-          "itemId": 568,
-          "aegisName": "Lemon",
-          "name": "檸檬",
-          "ratePerTenThousand": 125,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "屬橢圓形,成熟時變成黃色有香味的水果,光用想像的,嘴裡就有一股酸溜溜的感覺而產生口水!恢復少量的SP\n\n重量: 4"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 35,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -868,6 +638,32 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺怪物時,有機率得到一定量的金幣,裝備白鼠卡片時,STR+3。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 374,
+          "ratePerTenThousand": 2328
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 525,
+          "ratePerTenThousand": 55
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 35
         }
       ]
     }

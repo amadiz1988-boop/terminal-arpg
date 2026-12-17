@@ -69,30 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 6000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6213,
-          "aegisName": "Explosive_Powder",
-          "name": "炸藥粉",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "加溫時會爆炸的黑色粉末!火力比火藥更強!\n重量: 0.1"
-        },
-        {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
           "name": "鍺金原石",
@@ -128,6 +104,16 @@
           "slots": 0,
           "description": "若裝備武器為單/雙手杖時，暗屬性魔法傷害+10%。\n武器精煉+10以上時，暗屬性魔法傷害再+10%。\n武器精煉+14以上時，暗屬性魔法傷害再+10%。\n系列 : 卡片\n裝備 : 武器\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 6000
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
@@ -155,42 +141,6 @@
         "npc/re/mobs/fields/gw_fild.txt"
       ],
       "drops": [
-        {
-          "itemId": 1033,
-          "aegisName": "Root_Of_Maneater",
-          "name": "噬人樹根",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "如筋肉或血管般結實的植物的根。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 576,
-          "aegisName": "Prickly_Fruit",
-          "name": "榴槤",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 6,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有香味的有尖銳凸出物的果子,可恢復少量的HP和SP\n重量: 6"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -227,6 +177,20 @@
           "slots": 0,
           "description": "無/暗屬性魔法傷害+5%，精煉每+2時，無/暗屬性魔法傷害 再+1%。\n系列 : 卡片\n裝備 : 鞋子\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 104,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 270,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 200
+        }
       ]
     },
     {
@@ -254,18 +218,6 @@
         "npc/re/mobs/fields/gw_fild.txt"
       ],
       "drops": [
-        {
-          "itemId": 1059,
-          "aegisName": "Transparent_Cloth",
-          "name": "透明之布",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明而且裡面會發光神奇的布塊。可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -302,6 +254,12 @@
           "slots": 0,
           "description": "近距離物理傷害+6%。\n系列 : 卡片\n裝備 : 飾品(右)\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 153,
+          "ratePerTenThousand": 1250
+        }
       ]
     },
     {
@@ -329,30 +287,6 @@
         "npc/re/mobs/fields/gw_fild.txt"
       ],
       "drops": [
-        {
-          "itemId": 920,
-          "aegisName": "Claw_Of_Wolves",
-          "name": "狼指甲",
-          "ratePerTenThousand": 4000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從狼的腳上剪下來的腳指甲,可向收集品購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6213,
-          "aegisName": "Explosive_Powder",
-          "name": "炸藥粉",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "加溫時會爆炸的黑色粉末!火力比火藥更強!\n重量: 0.1"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -389,6 +323,16 @@
           "slots": 0,
           "description": "近距離物理傷害+6%，搭配幽靈灰狼卡片時，近距離物理傷害再+8%。\n系列 : 卡片\n裝備 : 飾品(左)\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 29,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
@@ -416,18 +360,6 @@
         "npc/re/mobs/fields/gw_fild.txt"
       ],
       "drops": [
-        {
-          "itemId": 6691,
-          "aegisName": "BurningFeather",
-          "name": "火焰羽毛",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 0,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "火焰地獄禿鷹的羽毛。羽毛上的火會蔓延到周圍, 周圍因此損失慘重。\n重量: 0"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -463,6 +395,12 @@
           "defense": 0,
           "slots": 0,
           "description": "風屬性魔法傷害+35%。\n使用技能時，SP消耗量+10%。\n系列 : 卡片\n裝備 : 飾品(左)\n重量 : 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 2500
         }
       ]
     }

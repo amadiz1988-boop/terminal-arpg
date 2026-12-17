@@ -89,18 +89,6 @@
       ],
       "drops": [
         {
-          "itemId": 962,
-          "aegisName": "Tentacle",
-          "name": "觸鬚",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濕濕地還殘留水分的觸鬚,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2424,
           "aegisName": "Tidal_Shoes",
           "name": "防水長靴",
@@ -111,42 +99,6 @@
           "defense": 13,
           "slots": 1,
           "description": "經過特殊考究的防水處理和底部收邊,在滑滑的冰地或溼溼的道路上最適合穿的靴子\n對水屬性攻擊的抗性有5%, \n當和羊毛領巾裝備時, 增加HP恢復力+5%, 增加MHP 10%。\n系列: 鞋類 防禦: 13\n重量: 30\n要求等級: 55\n裝備: 除了初學者之外所有進階職業群"
-        },
-        {
-          "itemId": 6256,
-          "aegisName": "Ice_Fragment",
-          "name": "碎冰塊",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將大冰塊打碎而成的碎塊\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 1024,
-          "aegisName": "Chinese_Ink",
-          "name": "墨汁",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物烏賊噴出的黑色液體。可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 603,
@@ -161,18 +113,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4521,
           "aegisName": "Sedora_Card",
           "name": "賽杜拉卡片",
@@ -183,6 +123,28 @@
           "defense": 0,
           "slots": 0,
           "description": "暴擊時傷害+15%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 132,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
         }
       ]
     },
@@ -212,18 +174,6 @@
       ],
       "drops": [
         {
-          "itemId": 962,
-          "aegisName": "Tentacle",
-          "name": "觸鬚",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濕濕地還殘留水分的觸鬚,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2424,
           "aegisName": "Tidal_Shoes",
           "name": "防水長靴",
@@ -234,42 +184,6 @@
           "defense": 13,
           "slots": 1,
           "description": "經過特殊考究的防水處理和底部收邊,在滑滑的冰地或溼溼的道路上最適合穿的靴子\n對水屬性攻擊的抗性有5%, \n當和羊毛領巾裝備時, 增加HP恢復力+5%, 增加MHP 10%。\n系列: 鞋類 防禦: 13\n重量: 30\n要求等級: 55\n裝備: 除了初學者之外所有進階職業群"
-        },
-        {
-          "itemId": 6256,
-          "aegisName": "Ice_Fragment",
-          "name": "碎冰塊",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將大冰塊打碎而成的碎塊\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 1024,
-          "aegisName": "Chinese_Ink",
-          "name": "墨汁",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物烏賊噴出的黑色液體。可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 603,
@@ -284,18 +198,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4521,
           "aegisName": "Sedora_Card",
           "name": "賽杜拉卡片",
@@ -306,6 +208,28 @@
           "defense": 0,
           "slots": 0,
           "description": "暴擊時傷害+15%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 132,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 125
         }
       ]
     },
@@ -367,18 +291,6 @@
       ],
       "drops": [
         {
-          "itemId": 951,
-          "aegisName": "Fin",
-          "name": "背鰭",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從魚類或是部份怪物身上得來的背鰭。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1972,
           "aegisName": "Electric_Eel",
           "name": "電鰻鞭",
@@ -427,30 +339,6 @@
           "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
         },
         {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4522,
           "aegisName": "Sropho_Card",
           "name": "深海電鰻卡片",
@@ -461,6 +349,20 @@
           "defense": 0,
           "slots": 0,
           "description": "近距離物理攻擊時有機率對敵人施展冷凍。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 206,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
         }
       ]
     },
@@ -522,66 +424,6 @@
       ],
       "drops": [
         {
-          "itemId": 6257,
-          "aegisName": "Ice_Crystal",
-          "name": "冰結晶",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明的冰結晶\n重量: 1"
-        },
-        {
-          "itemId": 7013,
-          "aegisName": "Coral_Reef",
-          "name": "珊瑚",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "海裡剪下的珊瑚。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
-          "itemId": 1056,
-          "aegisName": "Grit",
-          "name": "黃玉碎片",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃玉碎片。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1024,
-          "aegisName": "Chinese_Ink",
-          "name": "墨汁",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物烏賊噴出的黑色液體。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -594,18 +436,6 @@
           "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
         },
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4523,
           "aegisName": "Pot_Dofle_Card",
           "name": "醬缸章魚卡片",
@@ -616,6 +446,32 @@
           "defense": 0,
           "slots": 0,
           "description": "使鎧甲的屬性為水屬性。\n來自魚貝類的傷害-10%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 153,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 132,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
         }
       ]
     },
@@ -677,42 +533,6 @@
       ],
       "drops": [
         {
-          "itemId": 6256,
-          "aegisName": "Ice_Fragment",
-          "name": "碎冰塊",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將大冰塊打碎而成的碎塊\n重量: 1"
-        },
-        {
-          "itemId": 960,
-          "aegisName": "Nipper",
-          "name": "鉗子",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "螃蟹的鉗子,比想像中還要堅硬,注意一旦被夾到,就不容易甩開,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1523,
           "aegisName": "Spike",
           "name": "闇盲之錘",
@@ -725,42 +545,6 @@
           "description": "覆蓋著兇暴的鐵釘所做成的恐怖鈍器。不小心被擊中後可能會導致失明。\n必殺攻擊+40\n裝備者的所有防禦力,會下降到1/3\n系列: 鈍器  攻擊: 85\n重量: 70\n武器等級: 4\n要求等級: 40\n裝備: 服事系列"
         },
         {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
-          "itemId": 995,
-          "aegisName": "Mistic_Frozen",
-          "name": "水靈原石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有水屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4524,
           "aegisName": "King_Dramoh_Card",
           "name": "大腳龍蝦卡片",
@@ -771,6 +555,32 @@
           "defense": 0,
           "slots": 0,
           "description": "STR+2,若是劍士系列,則精煉每+3時 STR再+ 1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 57,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
         }
       ]
     }
