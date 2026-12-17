@@ -242,7 +242,28 @@ export function findRemovedReads(text, file) {
     : file.endsWith('/gacha-shell.mjs') ? [/^\s+entry = await readEntry\(\)/m]
     : [];
   for (const pattern of patterns) if (pattern.test(text)) found.push(`removed-read::${file}::${pattern}`);
+  if (LIVE_EXPORT_SCAN_FILES.includes(file) && LIVE_EXPORT_READ.test(withoutFunctions(text, LIVE_EXPORT_READERS)))
+    found.push(`removed-read::${file}::${LIVE_EXPORT_READ}`);
   return found;
+}
+
+// G8L-211 PK-N5 (N-05): the Web reads no persistent_agent_live_* table; live values come from the push mirror. Until PK-N5 1b
+// pushes a snapshot when a service window opens, only these readers may still read the export (W-S-01's fingerprint waits on
+// control decision D1); any other FROM/JOIN of a live table in these files is red.
+export const LIVE_EXPORT_READ = /\b(?:FROM|JOIN)\s+`?persistent_agent_live_/; // SQL keywords are upper case here; prose "from" is not a read
+export const LIVE_EXPORT_SCAN_FILES = Object.freeze(['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/social-chat.mjs']);
+export const LIVE_EXPORT_READERS = Object.freeze(['readPersistentAgentLiveStatusRow', 'readServerAgentReadModel',
+  'readMerchantSnapshot', 'readKafraSnapshot', 'readStateSseFingerprints']);
+// Drops each named top-level function (from "function <name>(" to the first line that is exactly "}").
+export function withoutFunctions(text, names) {
+  let out = String(text).replaceAll('\r\n', '\n');
+  for (const name of names) {
+    const start = out.search(new RegExp(`^(?:export )?(?:async )?function ${name}\\(`, 'm'));
+    if (start < 0) continue;
+    const end = out.indexOf('\n}\n', start);
+    out = out.slice(0, start) + (end < 0 ? '' : out.slice(end + 3));
+  }
+  return out;
 }
 
 export function scanAll(root) {
@@ -252,7 +273,7 @@ export function scanAll(root) {
   const server = [];
   for (const file of SERVER_SCAN_FILES) server.push(...findServerRereads(readFileSync(join(root, file), 'utf8'), file));
   const removed = [];
-  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/gacha-shell.mjs', 'ops/ro-stack/command-result-push.mjs', ...SERVER_SCAN_FILES])
+  for (const file of new Set(['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/gacha-shell.mjs', 'ops/ro-stack/command-result-push.mjs', ...SERVER_SCAN_FILES, ...LIVE_EXPORT_SCAN_FILES]))
     removed.push(...findRemovedReads(readFileSync(join(root, file), 'utf8'), file));
   return { statePolls: scan(root), timers, server, removed, panelFetches: countApiLiterals(root) };
 }

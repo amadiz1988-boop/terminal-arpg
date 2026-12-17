@@ -221,7 +221,7 @@ function dashboardWorld() {
       readPersistedRelocation: async () => world.marker,
       clearPersistedRelocation: async () => { world.marker = null; },
       readCharacterControllerStatus: async () => status(),
-      readPersistentAgentLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
+      pushedLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
         runtimePhase: world.phase}),
       readAgentStateRow: async () => null, sleep: async () => {},
       getOwnershipCommand: async (_, charId, commandId) => {

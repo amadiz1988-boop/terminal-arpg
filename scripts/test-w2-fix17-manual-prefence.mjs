@@ -90,7 +90,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
     // once stop_farm is queued the character is idle (what the post-fence loop waits for), so the rig reads controller / live only before it
     readCharacterControllerStatus: async () => (duringFirstRead && !firstReadDone && (firstReadDone = true, duringFirstRead(), true), { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
       liveStatus: { fresh: true, map: 'prontera' }, ...(queued.includes('stop_farm') ? {} : (reads++ > 0 && afterFirstRead) || controller) }),
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, map: 'prontera', runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? afterStopLive : live) }),
+    pushedLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, map: 'prontera', runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? afterStopLive : live) }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
     // W2 fix23 (review22 M-1): the production helper that turns the second (same-revision) live row into the position the teleport uses
     ...(source.includes('function liveStatusViewOf(') ? { liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',

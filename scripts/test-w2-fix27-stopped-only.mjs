@@ -46,7 +46,7 @@ function press({ phase = 'SUPPLY', hp = 100, liveExtra = {}, stateMode = 'PERSIS
     },
     readCharacterControllerStatus: async () => { reads.state++; return { available: true, controller: 'SERVER_AGENT', revision: state.revision, agentMode: state.mode,
       liveStatus: { fresh: true, map: 'g8l_hub' } }; },
-    readPersistentAgentLiveStatusRow: async () => { reads.live++; return { resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...(stopRows.size ? liveExtra : {}) }; },
+    pushedLiveStatusRow: async () => { reads.live++; return { resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...(stopRows.size ? liveExtra : {}) }; },
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     // the stop's own live push has arrived already (live row at 42): the wait returns at once and changes nothing
     awaitLiveRevision: async (_charId, revision) => { waits.push(revision); return Number(live.revision) >= revision; },

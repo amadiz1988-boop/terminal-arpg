@@ -483,7 +483,7 @@ const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mir
 const sessionCapabilities = createSessionCapabilityCache({ load: async (account) => {
   const charId = Number(account.characterId);
   const [stateRow, rollout, live] = await Promise.all([readAgentStateRow(charId),
-    rolloutGate.read(account.accountId, charId), readPersistentAgentLiveStatusRow(charId)]);
+    rolloutGate.read(account.accountId, charId), pushedLiveStatusRow(charId)]);
   const own = stateRow?.accountId === Number(account.accountId);
   return { controlOwner: own ? stateRow.controlOwner : null, ownershipState: own ? stateRow.ownershipState : null,
     resident: live?.resident === true, rolloutAllowed: rollout.allowed === true, rolloutReason: rollout.reason };
@@ -1187,6 +1187,9 @@ function parsePersistentAgentLiveStatusRow(output) {
   };
 }
 
+// G8L-211 PK-N5 1a: service windows (refine/card/merchant/kafra/job change/World Tree/gacha fallback) still bind the Native
+// export's revisions across live_status, live_character and their catalog row, so they keep this one read until PK-N5 1b pushes
+// their snapshot when the window opens. Nothing else may call it (check-no-state-polling findRemovedReads).
 async function readPersistentAgentLiveStatusRow(charId) {
   try {
     const output = await sql(
@@ -1200,6 +1203,18 @@ async function readPersistentAgentLiveStatusRow(charId) {
   }
 }
 
+// G8L-211 PK-N5 1a (N-05): the live row is this server's push mirror (0 SQL), never the Native export table. null = no current
+// mirror (no viewer subscribed, relay down, gap): the caller treats it as not live, exactly like a missing row before.
+function pushedLiveStatusRow(charId) {
+  return mirrorLiveRow(stateSseBroker, charId, 0);
+}
+// The export joined the state row's target_rules at the live revision (M1 supply trip, web-canary m1SupplyInProgress). A caller
+// that already read the state row lays them over the pushed row only at that same revision, as the export's subquery did.
+function pushedLiveStatusRowWithRules(charId, stateRow) {
+  const row = pushedLiveStatusRow(charId);
+  return row && stateRow && Number(stateRow.revision) === row.revision ? { ...row, targetRules: stateRow.targetRules ?? null } : row;
+}
+
 // The live view of one row already read. W2 fix23 (review22 M-1): the manual teleport takes its position from the row whose revision it
 // compared with the state row, not from the earlier parallel read in readCharacterControllerStatus.
 // W1 hotfix v2: the supply phase is Native's (PHASE push); the Web adds none from its own relocation memory.
@@ -1207,39 +1222,22 @@ function liveStatusViewOf(_charId, row) {
   return createLiveStatusView(row, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
 async function readPersistentAgentLiveStatusView(charId) {
-  return liveStatusViewOf(charId, await readPersistentAgentLiveStatusRow(charId));
+  return liveStatusViewOf(charId, await pushedLiveStatusRow(charId));
 }
-// M1 map-switch admission reads a native decision from the same authoritative
-// live-status exporter. The native stop_farm and teleport commands recheck it;
+// M1 map-switch admission reads Native's supply decision. The native stop_farm and teleport commands recheck it;
 // this read only prevents an avoidable stop when service is already required.
-const supplyPreflightWarningChars = new Set();
-async function readFarmMapSupplyPreflight(account, controller) {
+// PK-N5 1a: from the push mirror (CAPACITY slots/weight, SUPPLY required/reason; one Native frame, one revision), 0 SQL.
+// The mirror is this character's own channel, opened by this account's session, so the account is the session's.
+function readFarmMapSupplyPreflight(account, controller) {
   const charId = Number(account.characterId);
-  let snapshot = null;
-  try {
-    const output = await sql(
-      `SELECT char_id,account_id,revision,resident,COALESCE(map,''),ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000),inventory_slots,inventory_max_slots,weight,max_weight,supply_required,COALESCE(supply_reason,'') FROM persistent_agent_live_status WHERE char_id=${charId} AND account_id=${Number(account.accountId)} LIMIT 1;`,
-    );
-    if (output) {
-      const row = output.split('\t');
-      const integer = (value) => /^\d+$/.test(String(value ?? '')) ? Number(value) : null;
-      snapshot = {
-        charId: integer(row[0]), accountId: integer(row[1]), revision: integer(row[2]),
-        resident: row[3] === '1', map: row[4], ageMs: integer(row[5]),
-        inventorySlots: integer(row[6]), inventoryMaxSlots: integer(row[7]),
-        weight: integer(row[8]), maxWeight: integer(row[9]),
-        supplyRequired: row[10] === '1' ? true : row[10] === '0' ? false : null,
-        supplyReason: row[11] || null,
-      };
-    }
-  } catch (error) {
-    // Older schema and read failures are both an unavailable preflight. They
-    // cannot authorize a destructive map switch.
-    if (!supplyPreflightWarningChars.has(charId)) {
-      supplyPreflightWarningChars.add(charId);
-      console.warn(`FARM_MAP_SUPPLY_PREFLIGHT_UNAVAILABLE char=${charId}: ${error?.message ?? error}`);
-    }
-  }
+  const row = mirrorLiveRow(stateSseBroker, charId, 0);
+  const f = row && stateSseBroker.live.mirror(charId)?.f;
+  const pair = (value, index) => Array.isArray(value) ? value[index] : null; // farmMapSupplyPreflight checks the integers
+  const snapshot = f ? { charId, accountId: Number(account.accountId), revision: row.revision, resident: row.resident,
+    map: row.map, ageMs: row.ageMs, inventorySlots: pair(f.slots, 0), inventoryMaxSlots: pair(f.slots, 1),
+    weight: pair(f.weight, 0), maxWeight: pair(f.weight, 1),
+    supplyRequired: typeof f.supply?.required === 'boolean' ? f.supply.required : null,
+    supplyReason: f.supply?.reason || null } : null;
   return farmMapSupplyPreflight(snapshot, { accountId: Number(account.accountId),
     charId, revision: Number(controller.revision),
     currentMap: controller.liveStatus?.map ?? null,
@@ -1730,12 +1728,12 @@ async function readCharacterControllerStatus(
     // independent and each costs one Database CLI round trip. Keeping them in
     // the same Promise.all keeps the rapid minimap poll path bounded by the
     // slowest single query instead of the sum of the waves.
-    const [stateRow, rollout, liveStatus, nativeFarm] = await Promise.all([
+    const [stateRow, rollout, nativeFarm] = await Promise.all([
       readAgentStateRow(charId),
       rolloutGate.read(account.accountId, charId),
-      readPersistentAgentLiveStatusView(charId),
       readNativeFarmStats(charId),
     ]);
+    const liveStatus = liveStatusViewOf(charId, pushedLiveStatusRowWithRules(charId, stateRow)); // PK-N5 1a: 0 SQL
     let farmTarget = null;
     if (includeFarmTarget && rollout.allowed) {
       const persistedTarget = await readGrindTarget(account);
@@ -2223,7 +2221,7 @@ async function manualTravelReadRefusal(account, charId, mapId, kind) {
   const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
   if (!current.available || current.controller !== SERVER_AGENT_OWNER)
     return new HttpError(409, 'SERVER_AGENT_REQUIRED', 0, '', 'refused');
-  const live = await readPersistentAgentLiveStatusRow(charId);
+  const live = await pushedLiveStatusRow(charId);
   const coherent = live?.resident === true && Number.isFinite(live.ageMs) && live.ageMs >= 0 && live.ageMs <= LIVE_STATUS_MAX_AGE_MS &&
     Number.isSafeInteger(current.revision) && Number(live.revision) === current.revision;
   if (coherent && Number(live.hp) > 0 && !(current.agentMode === 'PERSISTENT_IDLE' &&
@@ -2385,7 +2383,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
       // W2 fix26: after a CONFIRMED stop Native may move the state on by itself (r5 N3 state 1085 -> 1087); the mirror's state and live fields
       // come in one frame, so the live view is always at the state's OWN revision and no second wait/read is needed.
-      const live = confirmedRevision === null ? await readPersistentAgentLiveStatusRow(charId) : mirrorLiveRow(stateSseBroker, charId, confirmedRevision);
+      const live = confirmedRevision === null ? await pushedLiveStatusRow(charId) : mirrorLiveRow(stateSseBroker, charId, confirmedRevision);
       farmOperations.assertCurrent();
       // W2 fix21 (整合預演 r4 M2): the state row is the authority. Native writes the live row every 500 ms, so right after a change it
       // trails by 1~3 revisions (r4: state 340 / live 337) and "both rows equal" failed exactly then. The live row is read for two fields
@@ -4138,7 +4136,7 @@ async function readAdminCharacterActivity(charIds) {
 // existing char table with PA state/live projections and the factual Event Ledger.
 async function listAdminCharacters(limit = 200) {
   const out = await sql(
-    `SELECT c.char_id,c.account_id,COALESCE(l.userid,''),c.name,c.class,c.base_level,c.job_level,COALESCE(s.map,c.last_map),c.online,COALESCE(m.character_origin,'UNKNOWN'),COALESCE(m.character_role,'UNKNOWN'),COALESCE(s.resident,0),COALESCE(s.hp,0),COALESCE(s.max_hp,0),COALESCE(s.sp,0),COALESCE(s.max_sp,0),COALESCE(s.zeny,c.zeny,0),COALESCE(s.x,c.last_x,0),COALESCE(s.y,c.last_y,0),COALESCE(c.save_map,''),COALESCE(c.save_x,0),COALESCE(c.save_y,0),COALESCE(s.runtime_phase,''),COALESCE(s.control_owner,''),COALESCE(s.ownership_state,''),COALESCE(s.runtime_state,''),COALESCE(s.agent_mode,''),COALESCE(st.task_type,''),COALESCE(st.task_phase,''),COALESCE(st.last_error_code,''),ROUND(TIMESTAMPDIFF(MICROSECOND,s.updated_at,CURRENT_TIMESTAMP(3))/1000),ROUND(UNIX_TIMESTAMP(s.updated_at)*1000),COALESCE(st.target_map,''),COALESCE(st.target_rules,''),COALESCE(a.last_web_activity_at,0),COALESCE(a.last_web_login_at,0) FROM \`char\` c LEFT JOIN login l ON l.account_id=c.account_id LEFT JOIN character_meta m ON m.char_id=c.char_id LEFT JOIN persistent_agent_live_status s ON s.char_id=c.char_id LEFT JOIN persistent_agent_state st ON st.char_id=c.char_id LEFT JOIN web_account_activity a ON a.account_id=c.account_id ORDER BY c.char_id ASC LIMIT ${Number(limit)};`,
+    `SELECT c.char_id,c.account_id,COALESCE(l.userid,''),c.name,c.class,c.base_level,c.job_level,COALESCE(c.last_map,''),c.online,COALESCE(m.character_origin,'UNKNOWN'),COALESCE(m.character_role,'UNKNOWN'),c.online,c.hp,c.max_hp,c.sp,c.max_sp,c.zeny,c.last_x,c.last_y,COALESCE(c.save_map,''),COALESCE(c.save_x,0),COALESCE(c.save_y,0),'',COALESCE(st.control_owner,''),COALESCE(st.ownership_state,''),COALESCE(st.runtime_state,''),COALESCE(st.agent_mode,''),COALESCE(st.task_type,''),COALESCE(st.task_phase,''),COALESCE(st.last_error_code,''),NULL,NULL,COALESCE(st.target_map,''),COALESCE(st.target_rules,''),COALESCE(a.last_web_activity_at,0),COALESCE(a.last_web_login_at,0) FROM \`char\` c LEFT JOIN login l ON l.account_id=c.account_id LEFT JOIN character_meta m ON m.char_id=c.char_id LEFT JOIN persistent_agent_state st ON st.char_id=c.char_id LEFT JOIN web_account_activity a ON a.account_id=c.account_id ORDER BY c.char_id ASC LIMIT ${Number(limit)};`,
   );
   if (!out) return [];
   const rows = String(out)
@@ -4146,6 +4144,12 @@ async function listAdminCharacters(limit = 200) {
     .filter(Boolean)
     .map((line) => {
       const r = line.split('\t');
+      // PK-N5 1a: saved values from `char`/state; a character this server receives pushes for (someone views it) shows the
+      // pushed values instead. Without a push the resident flag is char.online and the age is unknown (never a live-table read).
+      const pushed = mirrorLiveRow(stateSseBroker, Number(r[0]), 0);
+      if (pushed) Object.assign(r, { 7: pushed.map ?? r[7], 11: pushed.resident ? '1' : '0', 12: pushed.hp, 13: pushed.maxHp,
+        14: pushed.sp, 15: pushed.maxSp, 16: pushed.zeny, 17: pushed.x, 18: pushed.y, 22: pushed.runtimePhase,
+        23: pushed.controlOwner ?? r[23], 24: pushed.ownershipState ?? r[24], 26: pushed.agentMode ?? r[26], 30: '0' });
       const liveAge = r[30] && r[30] !== 'NULL' ? Number(r[30]) : null;
       const resident = r[11] === '1';
       const online = r[8] === '1';
@@ -4228,11 +4232,8 @@ async function readAdminCharacterIdentity(charId) {
 }
 
 async function readAdminAgentSnapshot(charId) {
-  const [stateRow, live] = await Promise.all([
-    readAgentStateRow(charId),
-    readPersistentAgentLiveStatusView(charId),
-  ]);
-  return { stateRow, live };
+  const stateRow = await readAgentStateRow(charId);
+  return { stateRow, live: liveStatusViewOf(charId, pushedLiveStatusRowWithRules(charId, stateRow)) }; // PK-N5 1a
 }
 
 function adminAgentStatusPayload(charId, snapshot) {
