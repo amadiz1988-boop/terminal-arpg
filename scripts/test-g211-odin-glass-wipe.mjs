@@ -316,7 +316,7 @@ const BROWSER_MUTANTS = {
   rubberTurns: ['odin-explore.mjs', 'if (pinched || rubber) return;', 'if (pinched) return;'],
   claimedNoPinch: ['odin-explore.mjs', '    rubber = wipe(event.clientX, event.clientY); // the glass', '    if (wipe(event.clientX, event.clientY)) return; rubber = false; // the glass'],
   rubInStick: ['odin-explore.mjs', "&& !(shown && !room && stickArea(x, y, view.innerWidth, view.innerHeight)) && wipe(x, y)", '&& wipe(x, y)'],
-  pinchKeepsRub: ['odin-explore.mjs', 'if (event.touches.length > 1) { for (const id of [...rubbing]) rubEnd(id); return; }', ''],
+  pinchKeepsRub: ['odin-explore.mjs', 'if (event.touches.length > 1) { for (const id of rubbing) rubEnd(id); return; }', ''],
   noTouchRub: ['odin-explore.mjs', "for (const t of event.changedTouches) rubStart(`t${t.identifier}`, t.clientX, t.clientY, event.target);", ''],
   rubFromUi: ['odin-explore.mjs', "if (target?.closest?.('.console')?.parentElement === win && ", 'if ('],
   fogNotWiped: ['odin-glass-glsl.mjs', "'    float fogM = (uFog * (1.0 - fogGone) + uSand * (1.0 - 0.8 * fogGone))", "'    float fogM = (uFog + uSand * (1.0 - 0.8 * fogGone))"],

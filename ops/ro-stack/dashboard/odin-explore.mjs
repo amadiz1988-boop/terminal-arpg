@@ -464,7 +464,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   const rubEnd = id => { if (rubbing.delete(id)) rub(id, null); };
   const passive = { passive: true };
   win?.addEventListener('touchstart', event => {
-    if (event.touches.length > 1) { for (const id of [...rubbing]) rubEnd(id); return; }
+    if (event.touches.length > 1) { for (const id of rubbing) rubEnd(id); return; }
     for (const t of event.changedTouches) rubStart(`t${t.identifier}`, t.clientX, t.clientY, event.target);
   }, passive);
   win?.addEventListener('touchmove', event => { for (const t of event.changedTouches) if (rubbing.has(`t${t.identifier}`)) rub(`t${t.identifier}`, t.clientX, t.clientY); }, passive);
@@ -544,7 +544,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey); doc.removeEventListener('odin-drone', droneChanged);
       view.removeEventListener('blur', letGo); view.removeEventListener('pagehide', letGo); doc.removeEventListener('visibilitychange', hidden);
       for (const type of ['pointerup', 'pointercancel']) doc.removeEventListener(type, docUp);
-      for (const id of [...rubbing]) rubEnd(id); // the glass lets go of every wiping finger
+      for (const id of rubbing) rubEnd(id); // the glass lets go of every wiping finger
       full = false; render(); navShow(true); view.removeEventListener('resize', fit); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove(); trace.remove();
     },
   };
