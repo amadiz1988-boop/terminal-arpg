@@ -45,6 +45,12 @@ export function parseYamlRecords(text, includeDrops = false) {
       if (drop) record[section].push(drop);
       continue;
     }
+    // G8L-105 inline Zeny row (Native mob.cpp:4972; only in Drops): kept apart in record.Zeny so Drops stays items only.
+    match = raw.match(/^      - Zeny:\s*(\d+)\b/);
+    if (match) {
+      drop = section === 'Drops' ? { Zeny: Number(match[1]) } : null;
+      if (drop) (record.Zeny ??= []).push(drop);
+    }
     match = raw.match(/^        Rate:\s*(\d+)\s*$/);
     if (match && drop) drop.Rate = Number(match[1]);
   }
