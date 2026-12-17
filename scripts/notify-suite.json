@@ -179,6 +179,7 @@
     "scripts/test-g211-sound-distance.mjs",
     "scripts/test-g211-sprite-renew.mjs",
     "scripts/test-g211-sprite-smooth.mjs",
+    "scripts/test-g211-sprite-trim.mjs",
     "scripts/test-g211-standby-reason-text.mjs",
     "scripts/test-g211-storage-reason-text.mjs",
     "scripts/test-g211-stream-waiting.mjs",
