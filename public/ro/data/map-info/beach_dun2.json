@@ -75,78 +75,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
         },
         {
-          "itemId": 962,
-          "aegisName": "Tentacle",
-          "name": "觸鬚",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濕濕地還殘留水分的觸鬚,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 971,
-          "aegisName": "Detrimindexta",
-          "name": "帝特立米藥水",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Detrimindexta的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成中和劑。\n\n重量: 3"
-        },
-        {
-          "itemId": 525,
-          "aegisName": "Panacea",
-          "name": "萬能藥",
-          "ratePerTenThousand": 3,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "幾乎可以恢復所有陷入異常狀態的神秘藥水。\n\n重量: 10"
-        },
-        {
-          "itemId": 517,
-          "aegisName": "Meat",
-          "name": "肉",
-          "ratePerTenThousand": 350,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道很棒。可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4035,
           "aegisName": "Hydra_Card",
           "name": "海葵卡片",
@@ -157,6 +85,32 @@
           "defense": 0,
           "slots": 0,
           "description": "對玩家人類型、人類型的物理攻擊力+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 350
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -185,18 +139,6 @@
         "npc/re/mobs/dungeons/beach_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 7049,
           "aegisName": "Stone",
@@ -256,6 +198,12 @@
           "defense": 0,
           "slots": 0,
           "description": "當精練+5以下時,MDEF+7。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -317,66 +265,6 @@
       ],
       "drops": [
         {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 190,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 606,
-          "aegisName": "Aloebera",
-          "name": "蘆薈汁液",
-          "ratePerTenThousand": 100,
-          "type": "延遲消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蘆薈的硬皮撕掉後,裏面露出的組織,味道很酸又冰涼,所以一開始會對它厭惡,但只要嘗過令人無法忘記它特殊的滋味。\n\n重量: 10"
-        },
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 70,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -399,6 +287,28 @@
           "defense": 0,
           "slots": 0,
           "description": "每當用近距離物理攻擊打死無形怪物時,SP可恢復到5\n卸除裝備時,SP會-5\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 386,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 190
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 80
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 70
         }
       ]
     },
@@ -460,54 +370,6 @@
       ],
       "drops": [
         {
-          "itemId": 7004,
-          "aegisName": "Mud_Lump",
-          "name": "泥團",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濕黏,讓人感覺很不舒服的一團泥巴。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 997,
-          "aegisName": "Great_Nature",
-          "name": "土靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有地屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -555,6 +417,24 @@
           "slots": 0,
           "description": "對暈眩的抵抗力增加20%,DEF+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 438,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2425
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
+        }
       ]
     },
     {
@@ -582,54 +462,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 7004,
-          "aegisName": "Mud_Lump",
-          "name": "泥團",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濕黏,讓人感覺很不舒服的一團泥巴。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 625,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 997,
-          "aegisName": "Great_Nature",
-          "name": "土靈原石",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有地屬性的礦石。\n\n重量: 30"
-        },
         {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
@@ -677,6 +509,24 @@
           "defense": 0,
           "slots": 0,
           "description": "對暈眩的抵抗力增加20%,DEF+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 438,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 625
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 75
         }
       ]
     },
@@ -770,42 +620,6 @@
       ],
       "drops": [
         {
-          "itemId": 1055,
-          "aegisName": "Earthworm_Peeling",
-          "name": "蚯蚓皮",
-          "ratePerTenThousand": 2550,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蚯蚓的皮。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 115,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 1966,
           "aegisName": "Whip_Of_Ice_Piece",
           "name": "冰劍鞭子",
@@ -816,18 +630,6 @@
           "defense": 0,
           "slots": 0,
           "description": "不會融化因魔法處理過的銳利的冰角,所縫紉成的鞭子\n系列: 鞭子  攻擊: 110\n重量: 70 屬性 :水\n武器等級: 3\n要求等級: 30\n裝備: 舞孃"
-        },
-        {
-          "itemId": 514,
-          "aegisName": "Grape",
-          "name": "葡萄",
-          "ratePerTenThousand": 125,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清新且味道酸的水果,可恢復少量SP。\n\n重量: 2"
         },
         {
           "itemId": 757,
@@ -864,6 +666,24 @@
           "defense": 0,
           "slots": 0,
           "description": "近距離物理攻擊擊殺喵族、動物型怪時,SP恢復5。\n卸除裝備時,SP-5。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 98,
+          "ratePerTenThousand": 2550
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 115
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 125
         }
       ]
     }

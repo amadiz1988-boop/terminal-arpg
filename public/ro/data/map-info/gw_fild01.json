@@ -63,30 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 940,
-          "aegisName": "Grasshopper's_Leg",
-          "name": "蝗蟲後腿",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物搖滾蝗蟲的後腿。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 752,
-          "aegisName": "Grasshopper_Doll",
-          "name": "搖滾蝗蟲娃娃",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "按照在草原上蹦蹦跳跳悠閒的拉著弦樂器的怪物搖滾蝗蟲的模樣所製做來的玩偶,\n雖然它們不和諧的音樂經常引起收割的農人不滿,但因為搖滾蝗蟲的外型看起來相當的討喜, 因此成為買氣相當旺盛的人氣商品。\n\n重量: 10"
-        },
-        {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
           "name": "鍺金原石",
@@ -122,6 +98,16 @@
           "slots": 0,
           "description": "無屬性魔法傷害+35%。\n使用技能時，SP消耗量+10%。\n系列 : 卡片\n裝備 : 飾品(左)\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 18,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 2000,
+          "ratePerTenThousand": 15
+        }
       ]
     },
     {
@@ -149,30 +135,6 @@
         "npc/re/mobs/fields/gw_fild.txt"
       ],
       "drops": [
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 6000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6213,
-          "aegisName": "Explosive_Powder",
-          "name": "炸藥粉",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "加溫時會爆炸的黑色粉末!火力比火藥更強!\n重量: 0.1"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -209,6 +171,16 @@
           "slots": 0,
           "description": "若裝備武器為單/雙手杖時，暗屬性魔法傷害+10%。\n武器精煉+10以上時，暗屬性魔法傷害再+10%。\n武器精煉+14以上時，暗屬性魔法傷害再+10%。\n系列 : 卡片\n裝備 : 武器\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 6000
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
@@ -236,30 +208,6 @@
         "npc/re/mobs/fields/gw_fild.txt"
       ],
       "drops": [
-        {
-          "itemId": 920,
-          "aegisName": "Claw_Of_Wolves",
-          "name": "狼指甲",
-          "ratePerTenThousand": 4000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從狼的腳上剪下來的腳指甲,可向收集品購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6213,
-          "aegisName": "Explosive_Powder",
-          "name": "炸藥粉",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "加溫時會爆炸的黑色粉末!火力比火藥更強!\n重量: 0.1"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -295,6 +243,16 @@
           "defense": 0,
           "slots": 0,
           "description": "近距離物理傷害+6%，搭配幽靈灰狼卡片時，近距離物理傷害再+8%。\n系列 : 卡片\n裝備 : 飾品(左)\n重量 : 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 29,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
         }
       ]
     }

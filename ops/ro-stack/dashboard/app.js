@@ -4859,6 +4859,8 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       if (resolvedMonster?.asset?.webPath) {
         const portrait = document.createElement('img');
         portrait.className = 'monster-icon';
+        portrait.loading = 'lazy'; // G8L-211 R8: a page lists up to 30+ monsters; decode only what scrolls into view
+        portrait.decoding = 'async';
         portrait.src = resolvedMonster.asset.webPath;
         portrait.alt = '';
         portrait.title = roAssetTooltip(resolvedMonster, monster);
@@ -4945,8 +4947,9 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         dropDetails.append(dropSummary, description);
         drops.append(dropDetails);
       }
-      // G8L-211: TW monsters drop only Zeny (map-info zeny rows, scripts/build-ro-map-info.mjs).
-      for (const row of monster.zeny ?? []) {
+      // G8L-211 R8: every monster's Zeny rows (map-info zeny, scripts/build-ro-map-info.mjs) follow its items, highest rate first;
+      // equal rows stay separate, like the server rolls them.
+      for (const row of [...(monster.zeny ?? [])].sort((a, b) => b.ratePerTenThousand - a.ratePerTenThousand)) {
         const zenyEntry = document.createElement('details');
         zenyEntry.className = 'drop-entry drop-zeny';
         const zenySummary = document.createElement('summary');

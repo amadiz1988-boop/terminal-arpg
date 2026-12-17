@@ -57,18 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 607,
-          "aegisName": "Yggdrasilberry",
-          "name": "天地樹果實",
-          "ratePerTenThousand": 80,
-          "type": "恢復道具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "天地樹的果實, 據說食用後精神會為之一振, 感覺活力滿滿。可將使用者的HP和SP全數恢復。\n再使用等候時間:  5秒\n重量: 30"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -103,18 +91,6 @@
           "defense": 0,
           "slots": 0,
           "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
-          "itemId": 22985,
-          "aegisName": "Dr_Life_Potion_02",
-          "name": "羅勒",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在巴西利斯克頭上生長的神奇草。\n對巴西利斯克之毒具有解毒效果, 有一點辣味也可入菜。\n3分內每10秒MSP恢復5\n重量: 1"
         },
         {
           "itemId": 1697,
@@ -152,6 +128,16 @@
           "slots": 0,
           "description": "遭受中型、大型怪的物理, 魔法傷害-20%。\n遭受小型怪的物理, 魔法傷害+15%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 80
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -180,18 +166,6 @@
       ],
       "drops": [
         {
-          "itemId": 12573,
-          "aegisName": "Fruit_Basket",
-          "name": "水果禮盒",
-          "ratePerTenThousand": 250,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裝著各式好吃的水果禮盒, 也許還有彩虹橋的特殊水果。\n重量: 5"
-        },
-        {
           "itemId": 25728,
           "aegisName": "Shadowdecon_Ore",
           "name": "影子神秘原石",
@@ -214,18 +188,6 @@
           "defense": 0,
           "slots": 1,
           "description": "將元素的力量轉換為超自然能源的魔仗。\n超自然波的變動詠唱-3秒, 超自然波的SP消耗量增加60。\n6精煉開始, 每增加精煉時該技能的攻擊力+2, MHP -2%。\n解除裝備時SP -100.\nMATK+170\n系列: 單手杖 攻擊: 40\n重量: 50\n武器等級: 3\n要求等級: 102\n裝備: 妖術師"
-        },
-        {
-          "itemId": 607,
-          "aegisName": "Yggdrasilberry",
-          "name": "天地樹果實",
-          "ratePerTenThousand": 80,
-          "type": "恢復道具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "天地樹的果實, 據說食用後精神會為之一振, 感覺活力滿滿。可將使用者的HP和SP全數恢復。\n再使用等候時間:  5秒\n重量: 30"
         },
         {
           "itemId": 617,
@@ -274,6 +236,16 @@
           "defense": 0,
           "slots": 0,
           "description": "給予火屬性怪物的魔法攻擊力+3%。\n精煉+7以上時,\n給予火屬性怪物的魔法攻擊力+5%。\n精煉+9以上時,\n給予火屬性怪物的魔法攻擊力+7%。\n系列 : 卡片\n裝備 : 武器\n重量 : 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 80
         }
       ]
     }

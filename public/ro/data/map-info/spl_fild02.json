@@ -67,18 +67,11 @@
       "sourceFiles": [
         "npc/re/jobs/3-1/warlock.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 926,
-          "aegisName": "Scale_Of_Snakes",
-          "name": "蛇鱗",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛇的鱗片,可以用來製做各種衣物。可向收集商購買。\n\n重量: 1"
+          "amount": 41,
+          "ratePerTenThousand": 2500
         }
       ]
     },
@@ -106,18 +99,11 @@
       "sourceFiles": [
         "npc/re/jobs/3-1/warlock.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 6090,
-          "aegisName": "Purified_Bradium",
-          "name": "精製鈽鐳",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將異界的礦石鈽鐳純化出來的, 看似是冰塊卻是溫的\n\n重量: 5"
+          "amount": 550,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -183,54 +169,6 @@
           "description": "具有地之氣息之高級手工綠色外袍。\nINT+1, MDEF+10.\n崩裂術的變動詠唱縮短 1秒, 純INT 為120時INT+1。\n系列: 鎧甲 防禦: 40\n重量: 50 屬性: 地\n要求等級: 100\n裝備: 咒術士"
         },
         {
-          "itemId": 7100,
-          "aegisName": "Sharp_Leaf",
-          "name": "尖銳的葉子",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "類似刀刃一樣,有點銳利綠光的葉子,被割傷的話真的很痛。\n\n重量: 1"
-        },
-        {
-          "itemId": 7198,
-          "aegisName": "Great_Leaf",
-          "name": "巨大葉子",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "下雨的時候,可以放在頭上當雨具用的大葉子。\n\n重量: 1"
-        },
-        {
-          "itemId": 7188,
-          "aegisName": "Browny_Root",
-          "name": "褐色樹根",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "附帶著泥土呈現著褐色的植物根。\n\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
           "itemId": 4476,
           "aegisName": "Pinguicula_Card",
           "name": "捕蟲堇妖 卡片",
@@ -241,6 +179,24 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時,對昆蟲型敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 403,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 305,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 280,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -306,54 +262,6 @@
           "description": "具有地之氣息之高級手工綠色外袍。\nINT+1, MDEF+10.\n崩裂術的變動詠唱縮短 1秒, 純INT 為120時INT+1。\n系列: 鎧甲 防禦: 40\n重量: 50 屬性: 地\n要求等級: 100\n裝備: 咒術士"
         },
         {
-          "itemId": 7100,
-          "aegisName": "Sharp_Leaf",
-          "name": "尖銳的葉子",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "類似刀刃一樣,有點銳利綠光的葉子,被割傷的話真的很痛。\n\n重量: 1"
-        },
-        {
-          "itemId": 7198,
-          "aegisName": "Great_Leaf",
-          "name": "巨大葉子",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "下雨的時候,可以放在頭上當雨具用的大葉子。\n\n重量: 1"
-        },
-        {
-          "itemId": 7188,
-          "aegisName": "Browny_Root",
-          "name": "褐色樹根",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "附帶著泥土呈現著褐色的植物根。\n\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
           "itemId": 4476,
           "aegisName": "Pinguicula_Card",
           "name": "捕蟲堇妖 卡片",
@@ -364,6 +272,24 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時,對昆蟲型敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 403,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 305,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 280,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 2500
         }
       ]
     },
@@ -525,54 +451,6 @@
           "description": "可提升專注力和頭腦清楚而特化之惡魔羽翼馬克之遺物。\nINT+2, 每+1精練值ATK+3。\n惡魔羽翼的斗篷、戰袍、戰靴、胸針都裝備時都裝備時MHP+15%, 完全迴避+20, 榴霰彈的攻擊力+20%。\n遠距離物理攻擊力 -30%, ASPD -7。\n系列: 鎧甲 防禦: 45\n重量: 10\n要求等級: 100\n裝備: 遊俠"
         },
         {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
-          "itemId": 992,
-          "aegisName": "Wind_Of_Verdure",
-          "name": "風靈礦石",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃色的小礦石塊。擁有風屬性,提煉後可以製作出風靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 100,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4445,
           "aegisName": "Luciola_Vespa_Card",
           "name": "魯修拉黃蜂卡片",
@@ -583,6 +461,24 @@
           "defense": 0,
           "slots": 0,
           "description": "受到風屬性怪物的物理/魔法傷害-20%,\n對風屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 80
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 1500
         }
       ]
     },

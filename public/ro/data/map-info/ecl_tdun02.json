@@ -57,54 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 6561,
-          "aegisName": "Dustball",
-          "name": "塵埃",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可能會引起氣管方面疾病的灰塵。\n重量: 1"
-        },
-        {
-          "itemId": 7322,
-          "aegisName": "Poisonous_Gas",
-          "name": "有毒瓦斯",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被吸入的話會咳嗽或是流眼淚,具有毒性的瓦斯, 對人類是非常有害的氣體。\n\n重量: 1"
-        },
-        {
-          "itemId": 7001,
-          "aegisName": "Mould_Powder",
-          "name": "黴菌粉末",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黴菌柔軟的粉末。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 7320,
-          "aegisName": "Air_Pollutant",
-          "name": "粉塵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "分佈在空氣中的小小物質,是大氣污染的物質,讓呼吸困難或是眼睛疼痛都是這個原因。\n\n重量: 1"
-        },
-        {
           "itemId": 12815,
           "aegisName": "Yggdrasil_Dust",
           "name": "世界樹灰塵",
@@ -127,6 +79,24 @@
           "defense": 0,
           "slots": 0,
           "description": "基本屬性AGI每10 攻擊速度增加。 (攻擊後延遲-2%)\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 333,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 233,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 128,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -220,42 +190,6 @@
       ],
       "drops": [
         {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 12815,
           "aegisName": "Yggdrasil_Dust",
           "name": "世界樹灰塵",
@@ -278,6 +212,20 @@
           "defense": 0,
           "slots": 0,
           "description": "MATK+10,念屬性魔法攻擊力+5%。\n精煉+9以上時,念屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 20
         }
       ]
     },
@@ -339,42 +287,6 @@
       ],
       "drops": [
         {
-          "itemId": 6560,
-          "aegisName": "Leaf_Bookmark",
-          "name": "楓葉書籤",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "似乎夾在書裡被遺忘很久的書籤, 葉已乾枯小心碎掉。\n重量: 1"
-        },
-        {
-          "itemId": 7015,
-          "aegisName": "Bookclip_In_Memory",
-          "name": "回憶書籤",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以落葉製成的書籤。裡頭似乎充滿了它的主人的許多回憶…\n\n重量 :2"
-        },
-        {
-          "itemId": 1097,
-          "aegisName": "Worn_Out_Page",
-          "name": "破舊書頁",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破舊的書的內頁。雖然字體已經模糊不清,但仍舊可以隱約看到上面寫著某些文字。可向收集商人購買。\n\n重量: 1"
-        },
-        {
           "itemId": 12812,
           "aegisName": "Snow_Flip",
           "name": "冰雪花瓣",
@@ -397,6 +309,20 @@
           "defense": 0,
           "slots": 0,
           "description": "基本屬性INT每10 MATK+5。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 474,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -426,42 +352,6 @@
       ],
       "drops": [
         {
-          "itemId": 6560,
-          "aegisName": "Leaf_Bookmark",
-          "name": "楓葉書籤",
-          "ratePerTenThousand": 6250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "似乎夾在書裡被遺忘很久的書籤, 葉已乾枯小心碎掉。\n重量: 1"
-        },
-        {
-          "itemId": 7015,
-          "aegisName": "Bookclip_In_Memory",
-          "name": "回憶書籤",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以落葉製成的書籤。裡頭似乎充滿了它的主人的許多回憶…\n\n重量 :2"
-        },
-        {
-          "itemId": 1097,
-          "aegisName": "Worn_Out_Page",
-          "name": "破舊書頁",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破舊的書的內頁。雖然字體已經模糊不清,但仍舊可以隱約看到上面寫著某些文字。可向收集商人購買。\n\n重量: 1"
-        },
-        {
           "itemId": 12812,
           "aegisName": "Snow_Flip",
           "name": "冰雪花瓣",
@@ -472,6 +362,20 @@
           "defense": 0,
           "slots": 0,
           "description": "雪白又有涼意的神奇花瓣, 使用時要特別小心。\n可治療著火、出血、沉睡、睡眠。\n冷卻時間5秒。\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 6250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 474,
+          "ratePerTenThousand": 5000
         }
       ]
     },
@@ -533,42 +437,6 @@
       ],
       "drops": [
         {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 994,
-          "aegisName": "Flame_Heart",
-          "name": "火靈原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有火屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 12813,
           "aegisName": "Peony_Mommy",
           "name": "溫馨花瓣",
@@ -591,6 +459,20 @@
           "defense": 0,
           "slots": 0,
           "description": "MATK+10,火屬性魔法攻擊力+5%。\n精煉+9以上時,火屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 20
         }
       ]
     },
