@@ -10,6 +10,7 @@
 //   - 類別：Renderer/Effects/ 每個有 prototype.free 的類別都要被上面播到，或在 NOT_PLAYED 寫理由；有 static startOrRestart 的（天氣）每輪換一張圖再開一次。
 //   - 後製通道：Renderer/Effects/Shaders/ 每個模組每輪換圖重新登記（PostProcess.clean → register，MapRenderer.js:294、:574-586）。
 //   - 頁面：index.html 每個 [data-tab] 分頁開關；service-entry-contract.mjs SERVICE_KINDS 每個服務頁都要有分頁或在 PAGE_NOT_TAB 寫理由。
+//   - WebGL 環境被收再換新（G8L-211 resume-freeze，iPhone 切出 App 再切回）：test-g211-odin-resume-freeze.mjs 連續切 10 次，同一套 leak-probe 判定（下面 D 檢查它接著）。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -364,4 +365,12 @@ test('判定自我檢查：每種資源各一個假外洩都紅，建了又還�
     assert.deepEqual(missed, [], '注入的假外洩沒被判紅（或沒有建立點 檔:行）');
     assert.deepEqual(leaks(kinds.back).map(l => l.kind), [], '建了又還的被判成漏');
   } finally { await page.close(); }
+});
+// D. 切出切回（WebGL 環境被收、換新）：要跑真舞台＋整張地圖重進，放在 test-g211-odin-resume-freeze.mjs；這裡只確認它還接著同一套判定、至少切 10 次
+test('D. 切出切回 App（WebGL 環境換新）由 resume-freeze 測試用同一套 leak-probe 判定、至少 10 次', () => {
+  const source = readFileSync(join(import.meta.dirname, 'test-g211-odin-resume-freeze.mjs'), 'utf8');
+  assert.match(source, /import \{ describeLeaks, leakProbe, leaks \} from '\.\/lib\/leak-probe\.mjs';/);
+  assert.match(source, /addInitScript\(leakProbe\)/);
+  assert.match(source, /const list = leaks\(rounds\);/);
+  assert.ok(Number(source.match(/export const SWITCHES = (\d+);/)?.[1]) >= 10, '切出切回至少 10 次');
 });
