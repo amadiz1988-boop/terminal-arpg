@@ -87,6 +87,8 @@ void test('skyLookOf：洞穴＝深空＋那張星雲，不看天氣與時刻（
   const shut = environment('prt_fild08', gt(0, '12:00'), 'storm', true);
   assert.ok(shut.indoor && shut.weather.rain === 0 && shut.weather.wet === 0 && shut.wind === 0, 'enclosed 洞穴（野外氣候）也沒有雨');
   assert.equal(environment('prt_fild08', gt(0, '12:00'), 'storm', 'yes').indoor, false, 'cave 只認 true');
+  const cv = h => environment('prt_fild08', gt(0, h), 'rain', true); // 中控 12/17：洞穴不像戶外——沒有雲影、太陽方位、日夜色調的變化
+  assert.deepEqual([cv('12:00').tod, cv('12:00').sun, cv('12:00').weather.cloud], [cv('00:30').tod, cv('00:30').sun, 0], '洞穴中午和半夜同一組光（沒有日夜色調、沒有雲影）');
   setSkyCave('mora.gat', true); assert.equal(skyCaveOf('mora'), true, 'hunt-stage 換圖算好的（含 enclosed）'); assert.equal(skyCaveOf('MORA.rsw'), true);
   assert.equal(skyCaveOf('prt_fild08'), false, '還沒算到的圖：地圖名規則'); assert.equal(skyCaveOf('gef_dun00'), true);
   setSkyCave('gef_dun00', false); assert.equal(skyCaveOf('gef_dun00'), false, '算好的結果優先');
