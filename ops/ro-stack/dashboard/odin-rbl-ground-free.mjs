@@ -19,7 +19,7 @@ export function installGroundFree({ Ground, Texture, Canvas2D = globalThis.Canva
   };
   // 回呼裡第一次 drawImage 的目標畫布＝procCanvas（Ground.js:285-286 procCtx.drawImage(this, …)）
   const capturing = done => function (...args) {
-    const draw = Canvas2D.prototype.drawImage;
+    const draw = Canvas2D.prototype.drawImage; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .apply(this)
     Canvas2D.prototype.drawImage = function (...more) { Canvas2D.prototype.drawImage = draw; owned.add(this.canvas); return draw.apply(this, more); };
     try { return done.apply(this, args); } finally { Canvas2D.prototype.drawImage = draw; }
   };

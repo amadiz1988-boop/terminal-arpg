@@ -6,7 +6,7 @@
 // 單畫（SpriteRenderer.js:29 RenderCanvas3D）用 uniform uG211Smooth。注入照 odin-gfx.mjs:241 的寫法包 WebGL.createShaderProgram，但比對內容（odin-gfx 的注入可能先套）。
 // shortcut: pixelPerfectSprites（Preferences/Graphics.js:52，本產品沒有開關）開著時這些圖仍是 LINEAR；要開放該設定時再加 NEAREST 分支。
 
-const NL = '\n';
+const NL = JSON.parse('"\\n"'); // 不寫字面換行（String.fromCharCode 也會被折疊）：打包器會把模板字串裡的換行展開成真的行，生成束行數就長（check-structure-budget R5）
 export const MARK = 0.25;
 const MAIN = 'void main(void) {';
 const BATCH_AT = 'if (abs(vSource.z + 1.0) > 0.5) { // a palette: not -1';
