@@ -43,8 +43,9 @@ void test('weather: 圖→天氣候選表（Legacy 地圖表＋台服常識）�
   assert.ok(WEATHER_WEIGHTS.blossom.clear > WEATHER_WEIGHTS.blossom.sakura && WEATHER_WEIGHTS.autumn.clear > WEATHER_WEIGHTS.autumn.leaves, '晴天仍最多');
   const keys = Object.keys(WEATHER.clear).sort();
   for (const [k, w] of Object.entries(WEATHER)) assert.deepEqual(Object.keys(w).sort(), keys, `${k} 每個欄位都有（沒有 undefined 混進著色器）`);
-  assert.equal(WEATHER.sakura.petal, 1); assert.equal(WEATHER.leaves.leaf, 1); assert.equal(WEATHER.fog.mist, 1); assert.equal(WEATHER.smog.smog, 1);
+  assert.equal(WEATHER.sakura.petal, 1); assert.equal(WEATHER.leaves.leaf, 1); assert.equal(WEATHER.smog.smog, 1);
   for (const k of ['clear', 'cloudy', 'rain', 'storm', 'snow', 'sand']) assert.equal(WEATHER[k].petal + WEATHER[k].leaf + WEATHER[k].mist + WEATHER[k].smog, 0, `${k} 不帶新粒子`);
+  for (const k of Object.keys(WEATHER)) assert.equal(WEATHER[k].mist, 0, `${k} 不畫貼地霧團（使用者 12/17：白色網斑不自然）`);
 });
 
 void test('weather: 每圖隨機天氣真的會輪到櫻花／落葉／工業霧／濃霧；xmas 永遠下雪', () => {
@@ -279,11 +280,11 @@ void test('installWeather: 煙火每幀一次 drawArrays；發射點升空時跟
 });
 
 // ---- 接線：installGfx ----
-function gfxRig(map, vendor = {}) {
+function gfxRig(map, vendor = {}, Camera = null) {
   const f = fakeGl(), WebGL = { createShaderProgram: (g, vs, fs) => ({ vs, fs, uniform: {}, attribute: { aPosition: 0 } }) };
   let t = 1000, rain = false;
   const Ground = { init() {}, render() {}, getShadowFactor: () => 0.77 }, EffectManager = { add() {}, render() {} };
-  const gfx = installGfx({ gl: f.gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity: { prototype: {} }, Altitude: { width: 300, height: 300, getCellHeight: () => 0 },
+  const gfx = installGfx({ gl: f.gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity: { prototype: {} }, Altitude: { width: 300, height: 300, getCellHeight: () => 0 }, Camera,
     PostProcess: { register(m, g) { m.init(g); }, clean() {}, beforeRenderPass() {}, afterRenderPass() {} }, GraphicsSettings: { performanceMode: false }, MapRenderer: { currentMap: `${map}.gat` },
     sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, now: () => t, fetchJson: async () => ({ maps: {} }), hero: () => ({ position: [100, 100] }), vendorWeather: () => rain });
   gfx.useVendorFx(() => vendor); Ground.init(f.gl, {}); // 進圖（mapName 在這時候定）
@@ -293,7 +294,7 @@ function gfxRig(map, vendor = {}) {
 }
 
 void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原廠同一種在跑就不疊；室內不畫', () => {
-  for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2], ['niflheim', 'fog', 3]]) {
+  for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2]]) {
     const r = gfxRig(map); r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame();
     const c = r.gfx.diagnostics().weather.counts;
     assert.ok(c[idx] > (idx ? c[idx - 1] : 0), `${map} ${kind} ${c.join(',')}`);
@@ -305,6 +306,7 @@ void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原�
   }
   const rain = gfxRig('xmas'); rain.setRain(true); rain.gfx.forceWeather('snow'); rain.frame();
   assert.equal(rain.gfx.diagnostics().weather.counts[0], 0, '伺服器送了原廠雨雪（地圖旗標）時不疊');
+  const fog = gfxRig('niflheim'); fog.gfx.forceWeather('fog'); fog.frame(); assert.equal(fog.ours().length, 0, '霧天不畫霧團（使用者 12/17）');
   const indoor = gfxRig('prt_in'); indoor.gfx.forceWeather('snow'); indoor.frame();
   assert.equal(indoor.ours().length, 0, '室內不畫');
   const low = gfxRig('xmas'); low.gfx.forceLevel(4); low.gfx.forceWeather('snow'); low.frame();
@@ -557,16 +559,26 @@ void test('R2 fireworks: 存活時間照這一發實際升多高算（抬頭鏡�
 });
 
 // ---- 3. 工業霧：照原廠 cloud3（灰褐、0.78），俯視鏡頭看得出 ----
-void test('R2 smog: 工業霧＝原廠 cloud3——霧團顏色與不透明度 [0.47, 0.43, 0.39, 0.78]、Legacy 霧起點拉到 0（濃霧不變）', () => {
+void test('R2 smog: 工業霧＝原廠 cloud3 灰褐、Legacy 霧起點拉到 0（濃霧不變）', () => {
   const fogOf = kind => { const r = gfxRig('einbroch'), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };
-    r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame(fog); r.frame(fog); return { fog, mist: r.u4f.filter(u => u[0] === 'uMist').at(-1)?.[1] }; };
+    r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame(fog); r.frame(fog); return { fog }; };
   const smog = fogOf('smog'), thick = fogOf('fog');
-  assert.deepEqual(smog.mist.map(v => +v.toFixed(3)), [0.47, 0.43, 0.39, 0.78], '霧團＝原廠 PROFILE 233');
   assert.ok(smog.fog.exist && smog.fog.near < 1 && Math.abs(smog.fog.far - 150) < 1, `霧起訖 ${smog.fog.near}～${smog.fog.far}`);
   assert.ok(smog.fog.color[0] > smog.fog.color[2] + 0.05, `霧色灰褐 ${[...smog.fog.color].map(v => v.toFixed(2)).join(', ')}`);
   assert.ok(Math.abs(thick.fog.near - 24) < 1 && Math.abs(thick.fog.far - 150) < 1, `濃霧照舊 ${thick.fog.near}～${thick.fog.far}`);
-  assert.ok(thick.mist[3] < 0.5 && thick.mist[2] > thick.mist[0], '濃霧霧團照舊（白、淡）');
-  assert.equal(WEATHER.smog.fog, 1); assert.equal(WEATHER.smog.mist, 1);
+  assert.equal(WEATHER.smog.fog, 1);
+});
+
+void test('地下水道、螞蟻洞等代號沒有 _dun 的洞穴也算室內：沒有天氣（使用者 12/17 地下水道起霧）', () => {
+  for (const m of ['prt_sewb1', 'prt_sewb4', 'anthell01', 'orcsdun02', 'moc_pryd01', 'moc_prydb1', 'gl_prison1', 'gl_sew01', 'gl_knt02', 'treasure01', 'iz_d04_i', 'prt_mz03_i', 'tur_d04ia', 'abbey02', 'abyss_03', 'juperos_01', 'ra_san03', 'thor_v01'])
+    assert.equal(climateOf(m), 'indoor', m);
+  for (const m of ['prt_fild08', 'mjolnir_01', 'glast_01', 'gl_chyard', 'moc_ruins', 'rachel', 'thor_camp', 'izlude', 'izlu2dun', 'prontera', 'mid_camp', 'moc_fild01']) assert.notEqual(climateOf(m), 'indoor', m);
+});
+void test('起霧＋鏡頭拉到最遠不會整片白：霧的起訖跟著鏡頭往後推，主角身上的霧和預設鏡頭一樣濃（使用者 12/17）', () => {
+  const heroFog = zoom => { const r = gfxRig('prt_fild08', {}, { zoom, getLatitude: () => 60 }), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };
+    r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather('fog'); r.frame(fog); r.frame(fog); return (zoom / 2 - fog.near) / (fog.far - fog.near); }; // Camera.js:538 距離＝zoom/2
+  assert.ok(Math.abs(heroFog(325) - heroFog(125)) < 0.01 && heroFog(325) < 0.4, `${heroFog(325)} vs ${heroFog(125)}`);
+  assert.ok(heroFog(65) < heroFog(125), '拉近不變濃');
 });
 
 // ---- 4. 雪的遠近層次、櫻花看得出花瓣 ----
