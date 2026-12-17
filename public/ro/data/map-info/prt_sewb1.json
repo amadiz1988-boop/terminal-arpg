@@ -23,7 +23,7 @@
     },
     {
       "id": 21116,
-      "name": "馬蜂",
+      "name": "碧蠶寶寶",
       "level": 20,
       "count": 106
     },
@@ -34,8 +34,8 @@
       "count": 66
     },
     {
-      "id": 21118,
-      "name": "章頭鼠目",
+      "id": 21136,
+      "name": "腐化蜘蛛",
       "level": 24,
       "count": 66
     }
@@ -168,8 +168,8 @@
     },
     {
       "id": 21116,
-      "aegisName": "TW_2100996_21116",
-      "name": "馬蜂",
+      "aegisName": "TW_2100384_21116",
+      "name": "碧蠶寶寶",
       "count": 106,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -323,8 +323,8 @@
     },
     {
       "id": 21119,
-      "aegisName": "TW_2100997_21119",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_2100126_21119",
+      "name": "暴炎蜘蛛",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -466,8 +466,8 @@
     },
     {
       "id": 21120,
-      "aegisName": "TW_2100994_21120",
-      "name": "紅貓",
+      "aegisName": "TW_2103738_21120",
+      "name": "寶物青蛙",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -743,9 +743,9 @@
       ]
     },
     {
-      "id": 21118,
-      "aegisName": "TW_2100993_21118",
-      "name": "章頭鼠目",
+      "id": 21136,
+      "aegisName": "TW_2105550_21136",
+      "name": "腐化蜘蛛",
       "count": 66,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

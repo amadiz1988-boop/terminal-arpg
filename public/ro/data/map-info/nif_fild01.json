@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21487,
-      "name": "冤魂",
+      "name": "殭屍伊斯萍",
       "level": 102,
       "count": 67
     },
@@ -34,8 +34,8 @@
       "count": 33
     },
     {
-      "id": 21481,
-      "name": "夜宵陵",
+      "id": 21834,
+      "name": "殭屍蒂琪愛兒",
       "level": 108,
       "count": 33
     }
@@ -143,9 +143,9 @@
       ]
     },
     {
-      "id": 21480,
-      "aegisName": "TW_2101493_21480",
-      "name": "骷髏武士",
+      "id": 21833,
+      "aegisName": "TW_2100519_21833",
+      "name": "彈跳殭屍",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -175,9 +175,9 @@
       ]
     },
     {
-      "id": 21482,
-      "aegisName": "TW_2101494_21482",
-      "name": "冤魂",
+      "id": 21835,
+      "aegisName": "TW_2103637_21835",
+      "name": "殭屍伊斯萍",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -331,8 +331,8 @@
     },
     {
       "id": 21487,
-      "aegisName": "TW_2101494_21487",
-      "name": "冤魂",
+      "aegisName": "TW_2103637_21487",
+      "name": "殭屍伊斯萍",
       "count": 67,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -842,9 +842,9 @@
       ]
     },
     {
-      "id": 21481,
-      "aegisName": "TW_2101495_21481",
-      "name": "夜宵陵",
+      "id": 21834,
+      "aegisName": "TW_2103636_21834",
+      "name": "殭屍蒂琪愛兒",
       "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

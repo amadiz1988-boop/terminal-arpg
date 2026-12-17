@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 280,
-  "normalMonsterCount": 276,
+  "normalMonsterCount": 274,
   "levelRange": {
     "min": 30,
     "max": 70
@@ -93,8 +93,22 @@
       "isMvp": false
     },
     {
+      "id": 22274,
+      "name": "獨角蜂",
+      "level": 31,
+      "count": 1,
+      "isMvp": false
+    },
+    {
       "id": 1090,
       "name": "波利之王",
+      "level": 42,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22270,
+      "name": "精英高登",
       "level": 42,
       "count": 1,
       "isMvp": false
@@ -1346,6 +1360,38 @@
       ]
     },
     {
+      "id": 22274,
+      "aegisName": "TW_2100386_22274",
+      "name": "獨角蜂",
+      "count": 1,
+      "respawnMinMs": 150000,
+      "respawnMaxMs": 1920000,
+      "level": 31,
+      "hp": 625,
+      "baseExp": 103,
+      "jobExp": 116,
+      "attackMin": 60,
+      "attackMax": 20,
+      "defense": 50,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "動物",
+      "element": "無 3",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 70,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
       "id": 1090,
       "aegisName": "MASTERING",
       "name": "波利之王",
@@ -1465,6 +1511,38 @@
           "defense": 0,
           "slots": 0,
           "description": "LUK+1,裝備波利卡片時,迴避率+18\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ]
+    },
+    {
+      "id": 22270,
+      "aegisName": "TW_2100058_22270",
+      "name": "精英高登",
+      "count": 1,
+      "respawnMinMs": 150000,
+      "respawnMaxMs": 1920000,
+      "level": 42,
+      "hp": 1260,
+      "baseExp": 157,
+      "jobExp": 177,
+      "attackMin": 80,
+      "attackMax": 40,
+      "defense": 48,
+      "magicDefense": 31,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 1",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 92,
+          "ratePerTenThousand": 10000
         }
       ]
     },
@@ -1615,7 +1693,7 @@
       "id": 21187,
       "aegisName": "TW_2100015_21187",
       "name": "怪手",
-      "count": 15,
+      "count": 14,
       "respawnMinMs": 0,
       "respawnMaxMs": 5000,
       "level": 57,
@@ -1767,9 +1845,9 @@
       ]
     },
     {
-      "id": 21189,
-      "aegisName": "TW_2100034_21189",
-      "name": "南瓜",
+      "id": 21158,
+      "aegisName": "TW_2103454_21158",
+      "name": "冰霜看守",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -2203,7 +2281,7 @@
       "id": 21188,
       "aegisName": "TW_2100126_21188",
       "name": "暴炎蜘蛛",
-      "count": 15,
+      "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 300000,
       "level": 70,

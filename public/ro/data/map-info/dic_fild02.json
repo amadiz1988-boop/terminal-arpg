@@ -34,8 +34,8 @@
       "count": 38
     },
     {
-      "id": 21511,
-      "name": "壞壞格拉斯",
+      "id": 21099,
+      "name": "飢餓的曠野禿鷹",
       "level": 125,
       "count": 38
     }
@@ -310,9 +310,9 @@
       ]
     },
     {
-      "id": 21511,
-      "aegisName": "TW_2100602_21511",
-      "name": "壞壞格拉斯",
+      "id": 21099,
+      "aegisName": "TW_2102930_21099",
+      "name": "飢餓的曠野禿鷹",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -465,9 +465,9 @@
       ]
     },
     {
-      "id": 21513,
-      "aegisName": "TW_2100689_21513",
-      "name": "普伊德",
+      "id": 21100,
+      "aegisName": "TW_2100888_21100",
+      "name": "冰嘎",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -887,8 +887,8 @@
     },
     {
       "id": 21518,
-      "aegisName": "TW_GALIVA_21518",
-      "name": "嘉莉娃",
+      "aegisName": "TW_2102953_21518",
+      "name": "高原泥人",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

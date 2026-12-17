@@ -23,7 +23,7 @@
     },
     {
       "id": 21584,
-      "name": "幽靈死神",
+      "name": "腐化骸骨",
       "level": 88,
       "count": 22
     },
@@ -285,8 +285,8 @@
     },
     {
       "id": 21583,
-      "aegisName": "TW_2100047_21583",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2103442_21583",
+      "name": "古肋骨尼亞焊接工",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -685,10 +685,10 @@
       ]
     },
     {
-      "id": 21582,
-      "aegisName": "TW_SCYTHE_DARK_21582",
-      "name": "鐮刀手達克",
-      "count": 5,
+      "id": 21584,
+      "aegisName": "TW_2107337_21584",
+      "name": "腐化骸骨",
+      "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 88,
@@ -717,10 +717,10 @@
       ]
     },
     {
-      "id": 21584,
-      "aegisName": "TW_GHOST_REAPER_21584",
-      "name": "幽靈死神",
-      "count": 22,
+      "id": 21880,
+      "aegisName": "TW_2103471_21880",
+      "name": "實驗室實驗用洞窟獵人",
+      "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 88,

@@ -23,7 +23,7 @@
     },
     {
       "id": 21531,
-      "name": "酷猴小皮",
+      "name": "呆呆鳥",
       "level": 141,
       "count": 73
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21529,
-      "name": "特使蜻蜓",
+      "name": "冰蚯",
       "level": 143,
       "count": 73
     }
@@ -144,8 +144,8 @@
     },
     {
       "id": 21531,
-      "aegisName": "TW_2100529_21531",
-      "name": "酷猴小皮",
+      "aegisName": "TW_2100884_21531",
+      "name": "呆呆鳥",
       "count": 73,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -338,8 +338,8 @@
     },
     {
       "id": 21529,
-      "aegisName": "TW_2100549_21529",
-      "name": "特使蜻蜓",
+      "aegisName": "TW_2100885_21529",
+      "name": "冰蚯",
       "count": 73,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

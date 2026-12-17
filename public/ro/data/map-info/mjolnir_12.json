@@ -410,8 +410,8 @@
     },
     {
       "id": 21221,
-      "aegisName": "TW_MIRROR_LEAF_SP_21221",
-      "name": "魔鏡葉子精",
+      "aegisName": "TW_2100505_21221",
+      "name": "毒菇",
       "count": 43,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -565,8 +565,8 @@
     },
     {
       "id": 21219,
-      "aegisName": "TW_CROWNED_LEAF_W_21219",
-      "name": "冠葉蚯",
+      "aegisName": "TW_2107375_21219",
+      "name": "漂白",
       "count": 43,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

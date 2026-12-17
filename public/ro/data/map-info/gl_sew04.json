@@ -23,7 +23,7 @@
     },
     {
       "id": 21642,
-      "name": "大頭鯊",
+      "name": "妖魅虎魚",
       "level": 109,
       "count": 126
     }
@@ -267,8 +267,8 @@
     },
     {
       "id": 21643,
-      "aegisName": "TW_2100999_21643",
-      "name": "TW巫婆",
+      "aegisName": "TW_2103109_21643",
+      "name": "狗頭妖精弓兵",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -298,9 +298,9 @@
       ]
     },
     {
-      "id": 21644,
-      "aegisName": "TW_2100998_21644",
-      "name": "芙莉塔",
+      "id": 21646,
+      "aegisName": "TW_2100091_21646",
+      "name": "冰之惡魔",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -577,8 +577,8 @@
     },
     {
       "id": 21642,
-      "aegisName": "TW_2101000_21642",
-      "name": "大頭鯊",
+      "aegisName": "TW_2101020_21642",
+      "name": "妖魅虎魚",
       "count": 126,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

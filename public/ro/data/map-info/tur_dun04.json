@@ -22,8 +22,8 @@
       "count": 42
     },
     {
-      "id": 21619,
-      "name": "星槌鴨戰士",
+      "id": 22183,
+      "name": "芙莉塔",
       "level": 100,
       "count": 42
     },
@@ -34,8 +34,8 @@
       "count": 33
     },
     {
-      "id": 21620,
-      "name": "酷力飛天豬",
+      "id": 22184,
+      "name": "幼蟲惡靈",
       "level": 98,
       "count": 33
     }
@@ -167,9 +167,9 @@
       ]
     },
     {
-      "id": 21576,
-      "aegisName": "TW_2100056_21576",
-      "name": "大尾蛇狐",
+      "id": 22246,
+      "aegisName": "TW_2101000_22246",
+      "name": "大頭鯊",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -322,9 +322,9 @@
       ]
     },
     {
-      "id": 21609,
-      "aegisName": "TW_2100007_21609",
-      "name": "幼蟲惡靈",
+      "id": 22188,
+      "aegisName": "TW_2100996_22188",
+      "name": "馬蜂",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -477,9 +477,9 @@
       ]
     },
     {
-      "id": 21620,
-      "aegisName": "TW_2100989_21620",
-      "name": "酷力飛天豬",
+      "id": 22184,
+      "aegisName": "TW_2100997_22184",
+      "name": "幼蟲惡靈",
       "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -755,9 +755,9 @@
       ]
     },
     {
-      "id": 21619,
-      "aegisName": "TW_2100047_21619",
-      "name": "星槌鴨戰士",
+      "id": 22183,
+      "aegisName": "TW_2100998_22183",
+      "name": "芙莉塔",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -23,7 +23,7 @@
   "primaryMonsters": [
     {
       "id": 21373,
-      "name": "幽靈死神",
+      "name": "毒眼精靈",
       "level": 59,
       "count": 69
     },
@@ -34,8 +34,8 @@
       "count": 62
     },
     {
-      "id": 21364,
-      "name": "幽靈死神",
+      "id": 21353,
+      "name": "毒眼精靈",
       "level": 55,
       "count": 49
     },
@@ -173,9 +173,9 @@
       ]
     },
     {
-      "id": 21364,
-      "aegisName": "TW_GHOST_REAPER_21364",
-      "name": "幽靈死神",
+      "id": 21353,
+      "aegisName": "TW_2100595_21353",
+      "name": "毒眼精靈",
       "count": 49,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -694,8 +694,8 @@
     },
     {
       "id": 21373,
-      "aegisName": "TW_GHOST_REAPER_21373",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100595_21373",
+      "name": "毒眼精靈",
       "count": 69,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

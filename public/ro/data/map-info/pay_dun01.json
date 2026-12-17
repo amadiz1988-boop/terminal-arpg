@@ -28,14 +28,14 @@
       "count": 53
     },
     {
-      "id": 21155,
-      "name": "幽靈死神",
+      "id": 21975,
+      "name": "妖火",
       "level": 50,
       "count": 53
     },
     {
-      "id": 21157,
-      "name": "幽靈死神",
+      "id": 21976,
+      "name": "妖火",
       "level": 34,
       "count": 38
     },
@@ -555,9 +555,9 @@
       ]
     },
     {
-      "id": 21154,
-      "aegisName": "TW_SCYTHE_DARK_21154",
-      "name": "鐮刀手達克",
+      "id": 21974,
+      "aegisName": "TW_2100995_21974",
+      "name": "骷髏戰士",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -587,9 +587,9 @@
       ]
     },
     {
-      "id": 21157,
-      "aegisName": "TW_GHOST_REAPER_21157",
-      "name": "幽靈死神",
+      "id": 21976,
+      "aegisName": "TW_2100579_21976",
+      "name": "妖火",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -865,9 +865,9 @@
       ]
     },
     {
-      "id": 21155,
-      "aegisName": "TW_GHOST_REAPER_21155",
-      "name": "幽靈死神",
+      "id": 21975,
+      "aegisName": "TW_2100579_21975",
+      "name": "妖火",
       "count": 53,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

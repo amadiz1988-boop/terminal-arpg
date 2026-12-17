@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21450,
-      "name": "鴨嘴蛙",
+      "name": "搗蛋忍猴仔",
       "level": 68,
       "count": 102
     },
@@ -520,8 +520,8 @@
     },
     {
       "id": 21449,
-      "aegisName": "TW_2100527_21449",
-      "name": "冰靈",
+      "aegisName": "TW_2100555_21449",
+      "name": "流月血魔",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -651,8 +651,8 @@
     },
     {
       "id": 21450,
-      "aegisName": "TW_DUCKBILL_FROG_21450",
-      "name": "鴨嘴蛙",
+      "aegisName": "TW_2100553_21450",
+      "name": "搗蛋忍猴仔",
       "count": 102,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -806,8 +806,8 @@
     },
     {
       "id": 21451,
-      "aegisName": "TW_DUCKBILL_FROG_21451",
-      "name": "鴨嘴蛙",
+      "aegisName": "TW_2100553_21451",
+      "name": "搗蛋忍猴仔",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

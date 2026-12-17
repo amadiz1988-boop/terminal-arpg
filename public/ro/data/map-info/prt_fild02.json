@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 543,
-  "normalMonsterCount": 542,
+  "normalMonsterCount": 541,
   "levelRange": {
     "min": 21,
     "max": 21
@@ -25,7 +25,7 @@
       "id": 20760,
       "name": "馬蜂",
       "level": 21,
-      "count": 188
+      "count": 187
     }
   ],
   "resourceMonsters": [
@@ -40,6 +40,13 @@
     {
       "id": 1093,
       "name": "藍瘋兔",
+      "level": 31,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22256,
+      "name": "虎魚拳擊手",
       "level": 31,
       "count": 1,
       "isMvp": false
@@ -419,7 +426,7 @@
       "id": 20760,
       "aegisName": "TW_HORNET_20760",
       "name": "馬蜂",
-      "count": 188,
+      "count": 187,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 21,
@@ -572,8 +579,8 @@
     },
     {
       "id": 20785,
-      "aegisName": "TW_RED_CAT_20785",
-      "name": "紅貓",
+      "aegisName": "TW_2100038_20785",
+      "name": "墨鏡貓",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -877,6 +884,38 @@
           "defense": 0,
           "slots": 0,
           "description": "VIT+1。\n裝備瘋兔卡片時,迴避率+18\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ]
+    },
+    {
+      "id": 22256,
+      "aegisName": "TW_2100414_22256",
+      "name": "虎魚拳擊手",
+      "count": 1,
+      "respawnMinMs": 1200000,
+      "respawnMaxMs": 1800000,
+      "level": 31,
+      "hp": 625,
+      "baseExp": 103,
+      "jobExp": 116,
+      "attackMin": 60,
+      "attackMax": 20,
+      "defense": 50,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "動物",
+      "element": "無 3",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch2.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 70,
+          "ratePerTenThousand": 10000
         }
       ]
     }

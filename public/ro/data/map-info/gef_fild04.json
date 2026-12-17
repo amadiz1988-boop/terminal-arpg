@@ -286,8 +286,8 @@
     },
     {
       "id": 3780,
-      "aegisName": "TW_COOL_FLYING_PIG_3780",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_BLACK_CAT_3780",
+      "name": "黑貓",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -441,8 +441,8 @@
     },
     {
       "id": 3778,
-      "aegisName": "TW_MANEATER_FLOWER_3778",
-      "name": "食人花妖",
+      "aegisName": "TW_BEE_3778",
+      "name": "蜜蜂",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -596,8 +596,8 @@
     },
     {
       "id": 3777,
-      "aegisName": "TW_BEE_3777",
-      "name": "蜜蜂",
+      "aegisName": "TW_FLYING_PIG_3777",
+      "name": "飛天豬",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

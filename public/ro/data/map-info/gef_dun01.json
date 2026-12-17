@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21184,
-      "name": "幽靈死神",
+      "name": "殭屍雅奈絲",
       "level": 61,
       "count": 81
     },
@@ -913,8 +913,8 @@
     },
     {
       "id": 21183,
-      "aegisName": "TW_SCYTHE_DARK_21183",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2103639_21183",
+      "name": "殭屍戈露愛",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -945,8 +945,8 @@
     },
     {
       "id": 21184,
-      "aegisName": "TW_GHOST_REAPER_21184",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103708_21184",
+      "name": "殭屍雅奈絲",
       "count": 81,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1223,8 +1223,8 @@
     },
     {
       "id": 21182,
-      "aegisName": "TW_GHOST_REAPER_21182",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103708_21182",
+      "name": "殭屍雅奈絲",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

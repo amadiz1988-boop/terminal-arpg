@@ -28,14 +28,14 @@
       "count": 35
     },
     {
-      "id": 21558,
-      "name": "南瓜",
+      "id": 21967,
+      "name": "殺手娃娃",
       "level": 81,
       "count": 35
     },
     {
       "id": 21577,
-      "name": "殺手娃娃",
+      "name": "時空守望者",
       "level": 82,
       "count": 31
     },
@@ -173,9 +173,9 @@
       ]
     },
     {
-      "id": 21558,
-      "aegisName": "TW_2100034_21558",
-      "name": "南瓜",
+      "id": 21967,
+      "aegisName": "TW_2100013_21967",
+      "name": "殺手娃娃",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -451,10 +451,10 @@
       ]
     },
     {
-      "id": 21559,
-      "aegisName": "TW_2100339_21559",
-      "name": "艾力克",
-      "count": 16,
+      "id": 21577,
+      "aegisName": "TW_2100496_21577",
+      "name": "時空守望者",
+      "count": 31,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 82,
@@ -483,10 +483,10 @@
       ]
     },
     {
-      "id": 21577,
-      "aegisName": "TW_2100013_21577",
-      "name": "殺手娃娃",
-      "count": 31,
+      "id": 21966,
+      "aegisName": "TW_2107333_21966",
+      "name": "腐化的亞玟",
+      "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 82,

@@ -22,8 +22,8 @@
       "count": 127
     },
     {
-      "id": 20961,
-      "name": "馬蜂",
+      "id": 20914,
+      "name": "紅貓",
       "level": 38,
       "count": 108
     }
@@ -847,10 +847,10 @@
       ]
     },
     {
-      "id": 20959,
-      "aegisName": "TW_2100024_20959",
-      "name": "武鬥虎",
-      "count": 20,
+      "id": 20914,
+      "aegisName": "TW_RED_CAT_20914",
+      "name": "紅貓",
+      "count": 108,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,
@@ -879,10 +879,10 @@
       ]
     },
     {
-      "id": 20961,
-      "aegisName": "TW_HORNET_20961",
-      "name": "馬蜂",
-      "count": 108,
+      "id": 20959,
+      "aegisName": "TW_2100024_20959",
+      "name": "武鬥虎",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,

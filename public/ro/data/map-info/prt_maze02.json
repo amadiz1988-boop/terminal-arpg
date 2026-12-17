@@ -22,14 +22,14 @@
       "count": 32
     },
     {
-      "id": 21124,
-      "name": "綠葉毒果凍雞",
+      "id": 20960,
+      "name": "南瓜",
       "level": 30,
       "count": 17
     },
     {
-      "id": 21142,
-      "name": "毒果凍雞",
+      "id": 21124,
+      "name": "魔力的沙漏",
       "level": 30,
       "count": 17
     }
@@ -162,8 +162,8 @@
     },
     {
       "id": 21140,
-      "aegisName": "TW_2100989_21140",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_DUCKBILL_FROG_21140",
+      "name": "鴨嘴蛙",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -439,9 +439,9 @@
       ]
     },
     {
-      "id": 21124,
-      "aegisName": "TW_2100988_21124",
-      "name": "綠葉毒果凍雞",
+      "id": 20960,
+      "aegisName": "TW_2100034_20960",
+      "name": "南瓜",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 900000,
@@ -471,9 +471,9 @@
       ]
     },
     {
-      "id": 21142,
-      "aegisName": "TW_2100987_21142",
-      "name": "毒果凍雞",
+      "id": 21124,
+      "aegisName": "TW_2103435_21124",
+      "name": "魔力的沙漏",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 900000,

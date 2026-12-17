@@ -22,8 +22,8 @@
       "count": 199
     },
     {
-      "id": 3686,
-      "name": "TW蠍子",
+      "id": 3833,
+      "name": "葉子精",
       "level": 11,
       "count": 199
     }
@@ -537,9 +537,9 @@
       ]
     },
     {
-      "id": 3686,
-      "aegisName": "TW_SCORPION_3686",
-      "name": "TW蠍子",
+      "id": 3833,
+      "aegisName": "TW_LEAF_SPRITE_3833",
+      "name": "葉子精",
       "count": 199,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -693,8 +693,8 @@
     },
     {
       "id": 3687,
-      "aegisName": "TW_RED_CAT_3687",
-      "name": "紅貓",
+      "aegisName": "TW_2100061_3687",
+      "name": "毒蠍子",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -848,8 +848,8 @@
     },
     {
       "id": 3688,
-      "aegisName": "TW_KUROMINO_3688",
-      "name": "庫洛米濃",
+      "aegisName": "TW_2101496_3688",
+      "name": "粉色力塞拉",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

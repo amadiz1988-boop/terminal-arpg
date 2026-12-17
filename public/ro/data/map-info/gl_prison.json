@@ -23,7 +23,7 @@
     },
     {
       "id": 21426,
-      "name": "幽靈死神",
+      "name": "廢柴殭屍",
       "level": 89,
       "count": 36
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21423,
-      "name": "幽靈死神",
+      "name": "廢柴殭屍",
       "level": 95,
       "count": 25
     },
@@ -420,8 +420,8 @@
     },
     {
       "id": 21425,
-      "aegisName": "TW_SCYTHE_DARK_21425",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2107144_21425",
+      "name": "TW夢魘",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -452,8 +452,8 @@
     },
     {
       "id": 21426,
-      "aegisName": "TW_GHOST_REAPER_21426",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100598_21426",
+      "name": "廢柴殭屍",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -607,8 +607,8 @@
     },
     {
       "id": 21423,
-      "aegisName": "TW_GHOST_REAPER_21423",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100598_21423",
+      "name": "廢柴殭屍",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -761,9 +761,9 @@
       ]
     },
     {
-      "id": 21424,
-      "aegisName": "TW_2100047_21424",
-      "name": "星槌鴨戰士",
+      "id": 21927,
+      "aegisName": "TW_2103441_21927",
+      "name": "冰霜巨人族鐵匠",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

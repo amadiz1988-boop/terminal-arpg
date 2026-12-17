@@ -23,7 +23,7 @@
     },
     {
       "id": 21674,
-      "name": "殺手娃娃",
+      "name": "綠葉毒果凍雞",
       "level": 112,
       "count": 41
     },
@@ -354,8 +354,8 @@
     },
     {
       "id": 21673,
-      "aegisName": "TW_2100120_21673",
-      "name": "草莓哈尼貝爾",
+      "aegisName": "TW_2100991_21673",
+      "name": "虎魚",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -584,8 +584,8 @@
     },
     {
       "id": 21674,
-      "aegisName": "TW_2100013_21674",
-      "name": "殺手娃娃",
+      "aegisName": "TW_2100988_21674",
+      "name": "綠葉毒果凍雞",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

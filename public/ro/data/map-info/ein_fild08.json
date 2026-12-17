@@ -23,13 +23,13 @@
     },
     {
       "id": 21259,
-      "name": "綠葉毒果凍雞",
+      "name": "毒果凍雞",
       "level": 81,
       "count": 70
     },
     {
       "id": 21261,
-      "name": "庫洛米濃",
+      "name": "綠葉果凍雞",
       "level": 81,
       "count": 69
     },
@@ -40,8 +40,8 @@
       "count": 41
     },
     {
-      "id": 21260,
-      "name": "毒蠍子",
+      "id": 21104,
+      "name": "黑貓",
       "level": 85,
       "count": 41
     }
@@ -685,8 +685,8 @@
     },
     {
       "id": 21259,
-      "aegisName": "TW_LEAF_POISON_JE_21259",
-      "name": "綠葉毒果凍雞",
+      "aegisName": "TW_POISON_JELLY_21259",
+      "name": "毒果凍雞",
       "count": 70,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -717,8 +717,8 @@
     },
     {
       "id": 21261,
-      "aegisName": "TW_KUROMINO_21261",
-      "name": "庫洛米濃",
+      "aegisName": "TW_GREENLEAF_JELL_21261",
+      "name": "綠葉果凍雞",
       "count": 69,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -859,9 +859,9 @@
       ]
     },
     {
-      "id": 21260,
-      "aegisName": "TW_2100061_21260",
-      "name": "毒蠍子",
+      "id": 21104,
+      "aegisName": "TW_BLACK_CAT_21104",
+      "name": "黑貓",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

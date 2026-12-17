@@ -304,9 +304,9 @@
       ]
     },
     {
-      "id": 21680,
-      "aegisName": "TW_2100100_21680",
-      "name": "彈跳侏儒",
+      "id": 21952,
+      "aegisName": "TW_2100036_21952",
+      "name": "TW巫婆",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -706,8 +706,8 @@
     },
     {
       "id": 21678,
-      "aegisName": "TW_2100385_21678",
-      "name": "粉紅侏儒",
+      "aegisName": "TW_2103100_21678",
+      "name": "被活捉的惡靈礦工",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -737,9 +737,9 @@
       ]
     },
     {
-      "id": 21679,
-      "aegisName": "TW_2100296_21679",
-      "name": "暴走鴨戰士",
+      "id": 21951,
+      "aegisName": "TW_2103416_21951",
+      "name": "古肋骨尼亞",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -892,9 +892,9 @@
       ]
     },
     {
-      "id": 21682,
-      "aegisName": "TW_2100100_21682",
-      "name": "彈跳侏儒",
+      "id": 21954,
+      "aegisName": "TW_2100036_21954",
+      "name": "TW巫婆",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1170,10 +1170,10 @@
       ]
     },
     {
-      "id": 21681,
-      "aegisName": "TW_2100100_21681",
-      "name": "彈跳侏儒",
-      "count": 31,
+      "id": 21756,
+      "aegisName": "TW_2103089_21756",
+      "name": "狗頭妖精鬥士",
+      "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 135,
@@ -1202,10 +1202,10 @@
       ]
     },
     {
-      "id": 21756,
-      "aegisName": "TW_2100012_21756",
-      "name": "惡魔痞子",
-      "count": 19,
+      "id": 21953,
+      "aegisName": "TW_2100036_21953",
+      "name": "TW巫婆",
+      "count": 31,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 135,

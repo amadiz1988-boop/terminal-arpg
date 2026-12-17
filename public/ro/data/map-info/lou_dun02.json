@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21561,
-      "name": "幽靈死神",
+      "name": "骸骨戰士",
       "level": 87,
       "count": 63
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21179,
-      "name": "幽靈死神",
+      "name": "骸骨戰士",
       "level": 58,
       "count": 27
     }
@@ -279,8 +279,8 @@
     },
     {
       "id": 21178,
-      "aegisName": "TW_SCYTHE_DARK_21178",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2105048_21178",
+      "name": "殭屍貝雅",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -311,8 +311,8 @@
     },
     {
       "id": 21179,
-      "aegisName": "TW_GHOST_REAPER_21179",
-      "name": "幽靈死神",
+      "aegisName": "TW_2107336_21179",
+      "name": "骸骨戰士",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -676,8 +676,8 @@
     },
     {
       "id": 21561,
-      "aegisName": "TW_GHOST_REAPER_21561",
-      "name": "幽靈死神",
+      "aegisName": "TW_2107336_21561",
+      "name": "骸骨戰士",
       "count": 63,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

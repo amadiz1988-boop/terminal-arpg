@@ -23,7 +23,7 @@
     },
     {
       "id": 21594,
-      "name": "幼蟲惡靈",
+      "name": "酷力飛天豬",
       "level": 90,
       "count": 41
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21596,
-      "name": "大尾蛇狐",
+      "name": "虎魚",
       "level": 92,
       "count": 24
     }
@@ -155,9 +155,9 @@
       ]
     },
     {
-      "id": 21572,
-      "aegisName": "TW_2100056_21572",
-      "name": "大尾蛇狐",
+      "id": 22176,
+      "aegisName": "TW_2100991_22176",
+      "name": "虎魚",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -311,8 +311,8 @@
     },
     {
       "id": 21594,
-      "aegisName": "TW_2100007_21594",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_2100989_21594",
+      "name": "酷力飛天豬",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -589,8 +589,8 @@
     },
     {
       "id": 21593,
-      "aegisName": "TW_2100117_21593",
-      "name": "海苔多多熊",
+      "aegisName": "TW_2100985_21593",
+      "name": "飛天豬",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -621,8 +621,8 @@
     },
     {
       "id": 21596,
-      "aegisName": "TW_2100056_21596",
-      "name": "大尾蛇狐",
+      "aegisName": "TW_2100991_21596",
+      "name": "虎魚",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

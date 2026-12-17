@@ -155,9 +155,9 @@
       ]
     },
     {
-      "id": 21122,
-      "aegisName": "TW_2100988_21122",
-      "name": "綠葉毒果凍雞",
+      "id": 20754,
+      "aegisName": "TW_2100520_20754",
+      "name": "珍珠樹精",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -310,9 +310,9 @@
       ]
     },
     {
-      "id": 21116,
-      "aegisName": "TW_2100996_21116",
-      "name": "馬蜂",
+      "id": 20794,
+      "aegisName": "TW_RED_PEPPER_FLO_20794",
+      "name": "紅椒花",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -588,9 +588,9 @@
       ]
     },
     {
-      "id": 21119,
-      "aegisName": "TW_2100997_21119",
-      "name": "幼蟲惡靈",
+      "id": 21978,
+      "aegisName": "TW_2100339_21978",
+      "name": "艾力克",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -731,9 +731,9 @@
       ]
     },
     {
-      "id": 21120,
-      "aegisName": "TW_2100994_21120",
-      "name": "紅貓",
+      "id": 21979,
+      "aegisName": "TW_2100381_21979",
+      "name": "武鬥玄虎",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -887,8 +887,8 @@
     },
     {
       "id": 21118,
-      "aegisName": "TW_2100993_21118",
-      "name": "章頭鼠目",
+      "aegisName": "TW_2101000_21118",
+      "name": "大頭鯊",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1042,8 +1042,8 @@
     },
     {
       "id": 21123,
-      "aegisName": "TW_2100989_21123",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_2100128_21123",
+      "name": "閃電蠕蟲",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

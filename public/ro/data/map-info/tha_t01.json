@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21581,
-      "name": "邪惡芙莉塔",
+      "id": 22039,
+      "name": "黑暗怪手",
       "level": 100,
       "count": 25
     },
@@ -29,7 +29,7 @@
     },
     {
       "id": 21406,
-      "name": "刺客娃娃",
+      "name": "爆炸的隕石",
       "level": 56,
       "count": 20
     },
@@ -170,8 +170,8 @@
     },
     {
       "id": 21406,
-      "aegisName": "TW_2100125_21406",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2104335_21406",
+      "name": "爆炸的隕石",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -447,10 +447,10 @@
       ]
     },
     {
-      "id": 21385,
-      "aegisName": "TW_2100125_21385",
-      "name": "刺客娃娃",
-      "count": 11,
+      "id": 21396,
+      "aegisName": "TW_2105190_21396",
+      "name": "美因茨",
+      "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 74,
@@ -479,10 +479,10 @@
       ]
     },
     {
-      "id": 21396,
-      "aegisName": "TW_2100083_21396",
-      "name": "克拉多",
-      "count": 9,
+      "id": 21897,
+      "aegisName": "TW_2104335_21897",
+      "name": "爆炸的隕石",
+      "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 74,
@@ -634,9 +634,9 @@
       ]
     },
     {
-      "id": 21581,
-      "aegisName": "TW_2100295_21581",
-      "name": "邪惡芙莉塔",
+      "id": 22039,
+      "aegisName": "TW_2100342_22039",
+      "name": "黑暗怪手",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

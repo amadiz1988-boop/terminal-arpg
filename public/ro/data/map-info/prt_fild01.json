@@ -22,8 +22,8 @@
       "count": 196
     },
     {
-      "id": 3933,
-      "name": "布布",
+      "id": 3780,
+      "name": "黑貓",
       "level": 3,
       "count": 196
     }
@@ -692,9 +692,9 @@
       ]
     },
     {
-      "id": 3933,
-      "aegisName": "TW_BUBU",
-      "name": "布布",
+      "id": 3780,
+      "aegisName": "TW_BLACK_CAT_3780",
+      "name": "黑貓",
       "count": 196,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -847,9 +847,9 @@
       ]
     },
     {
-      "id": 3932,
-      "aegisName": "TW_SCORPION",
-      "name": "TW蠍子",
+      "id": 3777,
+      "aegisName": "TW_FLYING_PIG_3777",
+      "name": "飛天豬",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -22,8 +22,8 @@
       "count": 105
     },
     {
-      "id": 21272,
-      "name": "飛天豬",
+      "id": 21247,
+      "name": "阿狸",
       "level": 90,
       "count": 105
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21271,
-      "name": "酷力飛天豬",
+      "name": "諾格",
       "level": 84,
       "count": 36
     }
@@ -156,8 +156,8 @@
     },
     {
       "id": 21246,
-      "aegisName": "TW_MANEATER_FLOWE_21246",
-      "name": "食人花妖",
+      "aegisName": "TW_2102956_21246",
+      "name": "腐敗的火山岩泥人",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -263,8 +263,8 @@
     },
     {
       "id": 21271,
-      "aegisName": "TW_COOL_FLYING_PI_21271",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_2107372_21271",
+      "name": "諾格",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -444,9 +444,9 @@
       ]
     },
     {
-      "id": 21272,
-      "aegisName": "TW_FLYING_PIG_21272",
-      "name": "飛天豬",
+      "id": 21247,
+      "aegisName": "TW_2107371_21247",
+      "name": "阿狸",
       "count": 105,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -599,9 +599,9 @@
       ]
     },
     {
-      "id": 21281,
-      "aegisName": "TW_2100054_21281",
-      "name": "陸行雞",
+      "id": 21251,
+      "aegisName": "TW_2107370_21251",
+      "name": "羊駝",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

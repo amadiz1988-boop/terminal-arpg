@@ -23,19 +23,19 @@
     },
     {
       "id": 20695,
-      "name": "馬蜂",
+      "name": "蜜蜂",
       "level": 19,
       "count": 38
     },
     {
       "id": 3782,
-      "name": "紅貓",
+      "name": "酷力飛天豬",
       "level": 19,
       "count": 37
     },
     {
       "id": 20755,
-      "name": "TW蠍子",
+      "name": "黑貓",
       "level": 19,
       "count": 37
     }
@@ -274,8 +274,8 @@
     },
     {
       "id": 3783,
-      "aegisName": "TW_RED_CAT_3783",
-      "name": "紅貓",
+      "aegisName": "TW_COOL_FLYING_PIG_3783",
+      "name": "酷力飛天豬",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -675,8 +675,8 @@
     },
     {
       "id": 3782,
-      "aegisName": "TW_RED_CAT_3782",
-      "name": "紅貓",
+      "aegisName": "TW_COOL_FLYING_PIG_3782",
+      "name": "酷力飛天豬",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -707,8 +707,8 @@
     },
     {
       "id": 20695,
-      "aegisName": "TW_HORNET_20695",
-      "name": "馬蜂",
+      "aegisName": "TW_BEE_20695",
+      "name": "蜜蜂",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -739,8 +739,8 @@
     },
     {
       "id": 20755,
-      "aegisName": "TW_SCORPION_20755",
-      "name": "TW蠍子",
+      "aegisName": "TW_BLACK_CAT_20755",
+      "name": "黑貓",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

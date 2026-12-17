@@ -23,7 +23,7 @@
     },
     {
       "id": 20996,
-      "name": "獨眼忍狐",
+      "name": "酷酷蟻",
       "level": 48,
       "count": 140
     }
@@ -414,9 +414,9 @@
       ]
     },
     {
-      "id": 20982,
-      "aegisName": "TW_NAGA_GUIDE_20982",
-      "name": "蛇妖引導者",
+      "id": 21830,
+      "aegisName": "TW_2100883_21830",
+      "name": "羅漢鼠",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -570,8 +570,8 @@
     },
     {
       "id": 20995,
-      "aegisName": "TW_GALIVA_20995",
-      "name": "嘉莉娃",
+      "aegisName": "TW_2101543_20995",
+      "name": "花果山猴子",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -848,8 +848,8 @@
     },
     {
       "id": 20996,
-      "aegisName": "TW_2100603_20996",
-      "name": "獨眼忍狐",
+      "aegisName": "TW_2100688_20996",
+      "name": "酷酷蟻",
       "count": 140,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1003,8 +1003,8 @@
     },
     {
       "id": 21061,
-      "aegisName": "TW_2100691_21061",
-      "name": "毀滅芙莉塔",
+      "aegisName": "TW_2100881_21061",
+      "name": "惡魔豬",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1157,9 +1157,9 @@
       ]
     },
     {
-      "id": 21059,
-      "aegisName": "TW_2100585_21059",
-      "name": "朱古八腳蟲",
+      "id": 21093,
+      "aegisName": "TW_2100054_21093",
+      "name": "陸行雞",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

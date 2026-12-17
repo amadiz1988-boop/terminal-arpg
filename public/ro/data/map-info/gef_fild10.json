@@ -22,14 +22,14 @@
       "count": 179
     },
     {
-      "id": 20979,
-      "name": "芙莉塔",
+      "id": 21218,
+      "name": "土著人",
       "level": 44,
       "count": 80
     },
     {
       "id": 20980,
-      "name": "鴨戰士",
+      "name": "土著狩獵者",
       "level": 44,
       "count": 79
     },
@@ -40,8 +40,8 @@
       "count": 55
     },
     {
-      "id": 20975,
-      "name": "芙莉塔",
+      "id": 21209,
+      "name": "土著人",
       "level": 45,
       "count": 55
     }
@@ -432,9 +432,9 @@
       ]
     },
     {
-      "id": 20978,
-      "aegisName": "TW_2100048_20978",
-      "name": "鴨戰士",
+      "id": 21229,
+      "aegisName": "TW_2100939_21229",
+      "name": "土著狩獵者",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -710,9 +710,41 @@
       ]
     },
     {
-      "id": 20977,
-      "aegisName": "TW_2100018_20977",
-      "name": "羅克貝克",
+      "id": 20980,
+      "aegisName": "TW_2100939_20980",
+      "name": "土著狩獵者",
+      "count": 79,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 1047,
+      "baseExp": 361,
+      "jobExp": 293,
+      "attackMin": 84,
+      "attackMax": 33,
+      "defense": 52,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 96,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21196,
+      "aegisName": "TW_2107400_21196",
+      "name": "庭園-實驗體",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -742,42 +774,10 @@
       ]
     },
     {
-      "id": 20979,
-      "aegisName": "TW_2100003_20979",
-      "name": "芙莉塔",
+      "id": 21218,
+      "aegisName": "TW_2100940_21218",
+      "name": "土著人",
       "count": 80,
-      "respawnMinMs": 5000,
-      "respawnMaxMs": 5000,
-      "level": 44,
-      "hp": 1047,
-      "baseExp": 361,
-      "jobExp": 293,
-      "attackMin": 84,
-      "attackMax": 33,
-      "defense": 52,
-      "magicDefense": 3,
-      "size": "中型",
-      "race": "Demihuman",
-      "element": "地 1",
-      "isBoss": false,
-      "isMvp": false,
-      "isResource": false,
-      "sourceFiles": [
-        "npc/custom/g8l_tw_batch3.txt"
-      ],
-      "drops": [],
-      "zeny": [
-        {
-          "amount": 96,
-          "ratePerTenThousand": 10000
-        }
-      ]
-    },
-    {
-      "id": 20980,
-      "aegisName": "TW_2100048_20980",
-      "name": "鴨戰士",
-      "count": 79,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 44,
@@ -929,9 +929,9 @@
       ]
     },
     {
-      "id": 20975,
-      "aegisName": "TW_2100003_20975",
-      "name": "芙莉塔",
+      "id": 21209,
+      "aegisName": "TW_2100940_21209",
+      "name": "土著人",
       "count": 55,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

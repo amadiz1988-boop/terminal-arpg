@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21453,
-      "name": "冠葉蚯",
+      "id": 21852,
+      "name": "菠蘿菠蘿蜜",
       "level": 64,
       "count": 93
     },
@@ -421,8 +421,8 @@
     },
     {
       "id": 21454,
-      "aegisName": "TW_2100212_21454",
-      "name": "多哈龍",
+      "aegisName": "TW_2102897_21454",
+      "name": "殘暴的灰狼",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -563,9 +563,9 @@
       ]
     },
     {
-      "id": 21453,
-      "aegisName": "TW_CROWNED_LEAF_W_21453",
-      "name": "冠葉蚯",
+      "id": 21852,
+      "aegisName": "TW_2101131_21852",
+      "name": "菠蘿菠蘿蜜",
       "count": 93,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -965,8 +965,8 @@
     },
     {
       "id": 21452,
-      "aegisName": "TW_2100551_21452",
-      "name": "尤博",
+      "aegisName": "TW_2100940_21452",
+      "name": "土著人",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

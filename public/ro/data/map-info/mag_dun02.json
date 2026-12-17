@@ -23,7 +23,7 @@
     },
     {
       "id": 21648,
-      "name": "混沌守衛",
+      "name": "粉紅侏儒",
       "level": 107,
       "count": 41
     },
@@ -144,8 +144,8 @@
     },
     {
       "id": 21651,
-      "aegisName": "TW_2100126_21651",
-      "name": "暴炎蜘蛛",
+      "aegisName": "TW_2103413_21651",
+      "name": "水晶刺野狼",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -251,8 +251,8 @@
     },
     {
       "id": 21649,
-      "aegisName": "TW_2100089_21649",
-      "name": "暴怒痞子",
+      "aegisName": "TW_2103108_21649",
+      "name": "狗頭妖精大魔法師",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -874,8 +874,8 @@
     },
     {
       "id": 21648,
-      "aegisName": "TW_2100338_21648",
-      "name": "混沌守衛",
+      "aegisName": "TW_2100385_21648",
+      "name": "粉紅侏儒",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

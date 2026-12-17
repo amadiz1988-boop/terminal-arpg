@@ -23,7 +23,7 @@
     },
     {
       "id": 21208,
-      "name": "虎魚拳擊手",
+      "name": "劍魚鴨戰士",
       "level": 48,
       "count": 116
     }
@@ -144,8 +144,8 @@
     },
     {
       "id": 21040,
-      "aegisName": "TW_2100500_21040",
-      "name": "維京虎魚",
+      "aegisName": "TW_2100046_21040",
+      "name": "虎魚",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -422,8 +422,8 @@
     },
     {
       "id": 21208,
-      "aegisName": "TW_2100290_21208",
-      "name": "虎魚拳擊手",
+      "aegisName": "TW_2100008_21208",
+      "name": "劍魚鴨戰士",
       "count": 116,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -699,9 +699,9 @@
       ]
     },
     {
-      "id": 21034,
-      "aegisName": "TW_2100192_21034",
-      "name": "虎魚女巫",
+      "id": 20882,
+      "aegisName": "TW_2100055_20882",
+      "name": "章頭鼠目",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -731,9 +731,9 @@
       ]
     },
     {
-      "id": 21036,
-      "aegisName": "TW_2100074_21036",
-      "name": "虎魚鬥士",
+      "id": 20883,
+      "aegisName": "TW_2100006_20883",
+      "name": "海星人",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

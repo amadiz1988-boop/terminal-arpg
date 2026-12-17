@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 339,
-  "normalMonsterCount": 337,
+  "normalMonsterCount": 336,
   "levelRange": {
     "min": 109,
     "max": 120
@@ -22,10 +22,10 @@
       "count": 74
     },
     {
-      "id": 21490,
-      "name": "特使蜻蜓",
+      "id": 20757,
+      "name": "酷猴小皮",
       "level": 109,
-      "count": 74
+      "count": 73
     },
     {
       "id": 1992,
@@ -34,8 +34,8 @@
       "count": 52
     },
     {
-      "id": 21502,
-      "name": "酷猴小皮",
+      "id": 21849,
+      "name": "越獄鸚鵡",
       "level": 120,
       "count": 52
     },
@@ -53,6 +53,13 @@
       "name": "三角狂獅獸",
       "level": 126,
       "count": 2,
+      "isMvp": false
+    },
+    {
+      "id": 22268,
+      "name": "哈尼貝爾",
+      "level": 126,
+      "count": 1,
       "isMvp": false
     }
   ],
@@ -304,10 +311,10 @@
       ]
     },
     {
-      "id": 21490,
-      "aegisName": "TW_2100549_21490",
-      "name": "特使蜻蜓",
-      "count": 74,
+      "id": 20757,
+      "aegisName": "TW_2100529_20757",
+      "name": "酷猴小皮",
+      "count": 73,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 109,
@@ -614,9 +621,9 @@
       ]
     },
     {
-      "id": 21502,
-      "aegisName": "TW_2100529_21502",
-      "name": "酷猴小皮",
+      "id": 21849,
+      "aegisName": "TW_2101132_21849",
+      "name": "越獄鸚鵡",
       "count": 52,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -765,6 +772,38 @@
           "defense": 0,
           "slots": 0,
           "description": "CRI+5,\n精煉+12以上時,ATK+35。\n精煉+14以上時,CRI+10。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ]
+    },
+    {
+      "id": 22268,
+      "aegisName": "TW_2100417_22268",
+      "name": "哈尼貝爾",
+      "count": 1,
+      "respawnMinMs": 3600000,
+      "respawnMaxMs": 3600000,
+      "level": 126,
+      "hp": 1397451,
+      "baseExp": 65502,
+      "jobExp": 41413,
+      "attackMin": 1403,
+      "attackMax": 1320,
+      "defense": 132,
+      "magicDefense": 123,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 260,
+          "ratePerTenThousand": 10000
         }
       ]
     }

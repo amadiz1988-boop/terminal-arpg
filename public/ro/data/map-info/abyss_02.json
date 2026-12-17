@@ -22,8 +22,8 @@
       "count": 60
     },
     {
-      "id": 21674,
-      "name": "殺手娃娃",
+      "id": 21878,
+      "name": "採礦機器人",
       "level": 112,
       "count": 50
     },
@@ -422,9 +422,9 @@
       ]
     },
     {
-      "id": 21674,
-      "aegisName": "TW_2100013_21674",
-      "name": "殺手娃娃",
+      "id": 21878,
+      "aegisName": "TW_2103077_21878",
+      "name": "採礦機器人",
       "count": 50,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

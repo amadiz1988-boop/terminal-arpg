@@ -23,7 +23,7 @@
     },
     {
       "id": 21616,
-      "name": "殭屍鴨嘴獸",
+      "name": "飛天寶貝",
       "level": 97,
       "count": 67
     },
@@ -34,8 +34,8 @@
       "count": 40
     },
     {
-      "id": 21598,
-      "name": "刺客娃娃",
+      "id": 21937,
+      "name": "布偶",
       "level": 96,
       "count": 40
     }
@@ -298,8 +298,8 @@
     },
     {
       "id": 21617,
-      "aegisName": "TW_2100503_21617",
-      "name": "特種花蕾",
+      "aegisName": "TW_2100390_21617",
+      "name": "暗黑使徒",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -330,8 +330,8 @@
     },
     {
       "id": 21618,
-      "aegisName": "TW_2100125_21618",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107146_21618",
+      "name": "布偶",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -484,9 +484,9 @@
       ]
     },
     {
-      "id": 21598,
-      "aegisName": "TW_2100125_21598",
-      "name": "刺客娃娃",
+      "id": 21937,
+      "aegisName": "TW_2107146_21937",
+      "name": "布偶",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -763,8 +763,8 @@
     },
     {
       "id": 21616,
-      "aegisName": "TW_2100099_21616",
-      "name": "殭屍鴨嘴獸",
+      "aegisName": "TW_2100093_21616",
+      "name": "飛天寶貝",
       "count": 67,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

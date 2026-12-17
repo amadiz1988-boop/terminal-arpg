@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21145,
-      "name": "飛天豬",
+      "id": 20829,
+      "name": "小花貓",
       "level": 25,
       "count": 16
     }
@@ -2168,9 +2168,9 @@
       ]
     },
     {
-      "id": 21145,
-      "aegisName": "TW_2100985_21145",
-      "name": "飛天豬",
+      "id": 20829,
+      "aegisName": "TW_LITTLE_FLOWER_20829",
+      "name": "小花貓",
       "count": 16,
       "respawnMinMs": 40000,
       "respawnMaxMs": 120000,
@@ -2446,9 +2446,9 @@
       ]
     },
     {
-      "id": 21140,
-      "aegisName": "TW_2100989_21140",
-      "name": "酷力飛天豬",
+      "id": 20879,
+      "aegisName": "TW_2100124_20879",
+      "name": "武鬥白虎",
       "count": 1,
       "respawnMinMs": 40000,
       "respawnMaxMs": 120000,
@@ -2725,8 +2725,8 @@
     },
     {
       "id": 21146,
-      "aegisName": "TW_2100997_21146",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_2100381_21146",
+      "name": "武鬥玄虎",
       "count": 2,
       "respawnMinMs": 40000,
       "respawnMaxMs": 120000,
@@ -3002,9 +3002,9 @@
       ]
     },
     {
-      "id": 21143,
-      "aegisName": "TW_2100994_21143",
-      "name": "紅貓",
+      "id": 20898,
+      "aegisName": "TW_2100784_20898",
+      "name": "趴趴熊",
       "count": 2,
       "respawnMinMs": 40000,
       "respawnMaxMs": 120000,
@@ -3034,9 +3034,9 @@
       ]
     },
     {
-      "id": 21149,
-      "aegisName": "TW_2101000_21149",
-      "name": "大頭鯊",
+      "id": 20959,
+      "aegisName": "TW_2100024_20959",
+      "name": "武鬥虎",
       "count": 1,
       "respawnMinMs": 40000,
       "respawnMaxMs": 120000,
@@ -3189,9 +3189,9 @@
       ]
     },
     {
-      "id": 21148,
-      "aegisName": "TW_2100996_21148",
-      "name": "馬蜂",
+      "id": 21162,
+      "aegisName": "TW_2100056_21162",
+      "name": "大尾蛇狐",
       "count": 14,
       "respawnMinMs": 40000,
       "respawnMaxMs": 120000,

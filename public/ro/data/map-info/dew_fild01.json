@@ -23,7 +23,7 @@
     },
     {
       "id": 21468,
-      "name": "珍珠樹精",
+      "name": "櫻花山",
       "level": 80,
       "count": 100
     },
@@ -34,8 +34,8 @@
       "count": 75
     },
     {
-      "id": 21471,
-      "name": "特使蜻蜓",
+      "id": 21228,
+      "name": "粉色力塞拉",
       "level": 75,
       "count": 55
     }
@@ -155,10 +155,10 @@
       ]
     },
     {
-      "id": 21469,
-      "aegisName": "TW_2100526_21469",
-      "name": "利刃螳魂",
-      "count": 20,
+      "id": 21228,
+      "aegisName": "TW_2101496_21228",
+      "name": "粉色力塞拉",
+      "count": 55,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 75,
@@ -187,10 +187,10 @@
       ]
     },
     {
-      "id": 21471,
-      "aegisName": "TW_2100549_21471",
-      "name": "特使蜻蜓",
-      "count": 55,
+      "id": 21469,
+      "aegisName": "TW_2102896_21469",
+      "name": "飢餓的灰狼",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 75,
@@ -442,8 +442,8 @@
     },
     {
       "id": 21468,
-      "aegisName": "TW_2100520_21468",
-      "name": "珍珠樹精",
+      "aegisName": "TW_2101491_21468",
+      "name": "櫻花山",
       "count": 100,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -549,8 +549,8 @@
     },
     {
       "id": 21470,
-      "aegisName": "TW_2100518_21470",
-      "name": "扭扭蛋",
+      "aegisName": "TW_2102910_21470",
+      "name": "冰凍的水之精靈",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

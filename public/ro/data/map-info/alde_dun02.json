@@ -41,7 +41,7 @@
     },
     {
       "id": 21410,
-      "name": "邪惡芙莉塔",
+      "name": "墮天使",
       "level": 81,
       "count": 16
     }
@@ -349,8 +349,8 @@
     },
     {
       "id": 21413,
-      "aegisName": "TW_2100295_21413",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2100504_21413",
+      "name": "墮天使",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -627,8 +627,8 @@
     },
     {
       "id": 21410,
-      "aegisName": "TW_2100295_21410",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2100504_21410",
+      "name": "墮天使",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

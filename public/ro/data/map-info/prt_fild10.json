@@ -23,7 +23,7 @@
     },
     {
       "id": 20957,
-      "name": "南瓜",
+      "name": "羽翼水晶",
       "level": 34,
       "count": 157
     }
@@ -569,9 +569,9 @@
       ]
     },
     {
-      "id": 20956,
-      "aegisName": "TW_2100061_20956",
-      "name": "毒蠍子",
+      "id": 20912,
+      "aegisName": "TW_HORNET_20912",
+      "name": "馬蜂",
       "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -848,8 +848,8 @@
     },
     {
       "id": 20957,
-      "aegisName": "TW_2100034_20957",
-      "name": "南瓜",
+      "aegisName": "TW_2100025_20957",
+      "name": "羽翼水晶",
       "count": 157,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1003,9 +1003,9 @@
     },
     {
       "id": 20919,
-      "aegisName": "TW_2100024_20919",
-      "name": "武鬥虎",
-      "count": 20,
+      "aegisName": "TW_2100004_20919",
+      "name": "哈尼貝爾",
+      "count": 2,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,
@@ -1034,10 +1034,10 @@
       ]
     },
     {
-      "id": 20958,
-      "aegisName": "TW_HORNET_20958",
-      "name": "馬蜂",
-      "count": 2,
+      "id": 21197,
+      "aegisName": "TW_DODO_BEAR_21197",
+      "name": "多多熊",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,

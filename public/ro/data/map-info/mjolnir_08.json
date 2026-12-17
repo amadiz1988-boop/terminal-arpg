@@ -768,8 +768,8 @@
     },
     {
       "id": 21090,
-      "aegisName": "TW_2100236_21090",
-      "name": "飛蛾怪",
+      "aegisName": "TW_2100505_21090",
+      "name": "毒菇",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -832,8 +832,8 @@
     },
     {
       "id": 21103,
-      "aegisName": "TW_2100212_21103",
-      "name": "多哈龍",
+      "aegisName": "TW_DUCKBILL_FROG_21103",
+      "name": "鴨嘴蛙",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

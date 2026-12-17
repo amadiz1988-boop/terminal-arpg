@@ -16,14 +16,14 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21481,
-      "name": "夜宵陵",
+      "id": 21495,
+      "name": "殭屍美拉",
       "level": 108,
       "count": 31
     },
     {
-      "id": 21495,
-      "name": "冤魂",
+      "id": 21831,
+      "name": "殭屍伊扎克",
       "level": 108,
       "count": 31
     },
@@ -167,9 +167,9 @@
       ]
     },
     {
-      "id": 21479,
-      "aegisName": "TW_2101494_21479",
-      "name": "冤魂",
+      "id": 21832,
+      "aegisName": "TW_2103635_21832",
+      "name": "殭屍美拉",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -323,8 +323,8 @@
     },
     {
       "id": 21494,
-      "aegisName": "TW_2101493_21494",
-      "name": "骷髏武士",
+      "aegisName": "TW_2103638_21494",
+      "name": "殭屍娜雅·特蕾依",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -588,9 +588,9 @@
       ]
     },
     {
-      "id": 21481,
-      "aegisName": "TW_2101495_21481",
-      "name": "夜宵陵",
+      "id": 21495,
+      "aegisName": "TW_2103635_21495",
+      "name": "殭屍美拉",
       "count": 31,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -620,9 +620,9 @@
       ]
     },
     {
-      "id": 21495,
-      "aegisName": "TW_2101494_21495",
-      "name": "冤魂",
+      "id": 21831,
+      "aegisName": "TW_2103634_21831",
+      "name": "殭屍伊扎克",
       "count": 31,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

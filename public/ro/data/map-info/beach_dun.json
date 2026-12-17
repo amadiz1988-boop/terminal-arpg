@@ -23,7 +23,7 @@
     },
     {
       "id": 21621,
-      "name": "蝙蝠惡靈",
+      "name": "被活捉的惡靈礦工",
       "level": 102,
       "count": 41
     },
@@ -278,9 +278,9 @@
       ]
     },
     {
-      "id": 21572,
-      "aegisName": "TW_2100056_21572",
-      "name": "大尾蛇狐",
+      "id": 21891,
+      "aegisName": "TW_2100381_21891",
+      "name": "武鬥玄虎",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -434,8 +434,8 @@
     },
     {
       "id": 21622,
-      "aegisName": "TW_2100007_21622",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_LITTLE_FLOWER_21622",
+      "name": "小花貓",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -712,8 +712,8 @@
     },
     {
       "id": 21621,
-      "aegisName": "TW_2100388_21621",
-      "name": "蝙蝠惡靈",
+      "aegisName": "TW_2103096_21621",
+      "name": "被活捉的惡靈礦工",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

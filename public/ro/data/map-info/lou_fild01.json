@@ -23,7 +23,7 @@
     },
     {
       "id": 21464,
-      "name": "扭扭蛋",
+      "name": "中秋月兔(白)",
       "level": 83,
       "count": 60
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 21466,
-      "name": "珍珠樹精",
+      "name": "中秋月兔(粉)",
       "level": 73,
       "count": 28
     }
@@ -303,9 +303,9 @@
       ]
     },
     {
-      "id": 21465,
-      "aegisName": "TW_2100526_21465",
-      "name": "利刃螳魂",
+      "id": 21238,
+      "aegisName": "TW_2100188_21238",
+      "name": "明庫斯",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -336,8 +336,8 @@
     },
     {
       "id": 21467,
-      "aegisName": "TW_2100520_21467",
-      "name": "珍珠樹精",
+      "aegisName": "TW_2107287_21467",
+      "name": "中秋月兔(粉)",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -479,8 +479,8 @@
     },
     {
       "id": 21466,
-      "aegisName": "TW_2100520_21466",
-      "name": "珍珠樹精",
+      "aegisName": "TW_2107287_21466",
+      "name": "中秋月兔(粉)",
       "count": 28,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -685,8 +685,8 @@
     },
     {
       "id": 21464,
-      "aegisName": "TW_2100518_21464",
-      "name": "扭扭蛋",
+      "aegisName": "TW_2107288_21464",
+      "name": "中秋月兔(白)",
       "count": 60,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

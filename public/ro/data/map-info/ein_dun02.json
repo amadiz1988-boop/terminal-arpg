@@ -29,7 +29,7 @@
     },
     {
       "id": 21430,
-      "name": "暴怒高登",
+      "name": "火元素",
       "level": 96,
       "count": 35
     },
@@ -174,8 +174,8 @@
     },
     {
       "id": 21433,
-      "aegisName": "TW_2100550_21433",
-      "name": "拳擊手葛拉斯",
+      "aegisName": "TW_2100292_21433",
+      "name": "炎之瑪娜",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -329,8 +329,8 @@
     },
     {
       "id": 21432,
-      "aegisName": "TW_2100258_21432",
-      "name": "岩漿巨人",
+      "aegisName": "TW_2100497_21432",
+      "name": "暴怒高登",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -361,8 +361,8 @@
     },
     {
       "id": 21434,
-      "aegisName": "TW_2100096_21434",
-      "name": "火元素",
+      "aegisName": "TW_2103095_21434",
+      "name": "焊接機械人",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -639,8 +639,8 @@
     },
     {
       "id": 21430,
-      "aegisName": "TW_2100497_21430",
-      "name": "暴怒高登",
+      "aegisName": "TW_2100096_21430",
+      "name": "火元素",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -782,8 +782,8 @@
     },
     {
       "id": 21431,
-      "aegisName": "TW_2100096_21431",
-      "name": "火元素",
+      "aegisName": "TW_2103095_21431",
+      "name": "焊接機械人",
       "count": 28,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

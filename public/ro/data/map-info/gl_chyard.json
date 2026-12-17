@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 349,
-  "normalMonsterCount": 348,
+  "normalMonsterCount": 347,
   "levelRange": {
     "min": 77,
     "max": 98
@@ -23,13 +23,13 @@
     },
     {
       "id": 21420,
-      "name": "妖火",
+      "name": "殭屍伊扎克",
       "level": 98,
-      "count": 75
+      "count": 74
     },
     {
-      "id": 21418,
-      "name": "廢柴殭屍",
+      "id": 21381,
+      "name": "殭屍鴨嘴獸",
       "level": 77,
       "count": 63
     },
@@ -45,6 +45,13 @@
     {
       "id": 1302,
       "name": "迷幻之王",
+      "level": 96,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22266,
+      "name": "骸靈巫師",
       "level": 96,
       "count": 1,
       "isMvp": false
@@ -397,9 +404,9 @@
       ]
     },
     {
-      "id": 21418,
-      "aegisName": "TW_2100598_21418",
-      "name": "廢柴殭屍",
+      "id": 21381,
+      "aegisName": "TW_2100099_21381",
+      "name": "殭屍鴨嘴獸",
       "count": 63,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -553,8 +560,8 @@
     },
     {
       "id": 21419,
-      "aegisName": "TW_2100597_21419",
-      "name": "幻影殭屍",
+      "aegisName": "TW_2103632_21419",
+      "name": "殭屍喬舒亞",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -703,6 +710,38 @@
           "defense": 0,
           "slots": 0,
           "description": "MAXHP -10%,MAXSP -10%,減少變動詠唱時間10%。\n裝備黑暗之王卡片時,變動詠唱時間-20%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ]
+    },
+    {
+      "id": 22266,
+      "aegisName": "TW_2100361_22266",
+      "name": "骸靈巫師",
+      "count": 1,
+      "respawnMinMs": 1800000,
+      "respawnMaxMs": 3600000,
+      "level": 96,
+      "hp": 46255,
+      "baseExp": 4954,
+      "jobExp": 4549,
+      "attackMin": 1166,
+      "attackMax": 360,
+      "defense": 145,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "不死 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 200,
+          "ratePerTenThousand": 10000
         }
       ]
     },
@@ -986,9 +1025,9 @@
     },
     {
       "id": 21420,
-      "aegisName": "TW_2100579_21420",
-      "name": "妖火",
-      "count": 75,
+      "aegisName": "TW_2103634_21420",
+      "name": "殭屍伊扎克",
+      "count": 74,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 98,

@@ -22,8 +22,8 @@
       "count": 157
     },
     {
-      "id": 21242,
-      "name": "墨鏡貓",
+      "id": 21870,
+      "name": "諾格",
       "level": 75,
       "count": 157
     }
@@ -531,9 +531,9 @@
       ]
     },
     {
-      "id": 21231,
-      "aegisName": "TW_KUROMINO_21231",
-      "name": "庫洛米濃",
+      "id": 21864,
+      "aegisName": "TW_2107373_21864",
+      "name": "拉菲克",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -761,9 +761,9 @@
       ]
     },
     {
-      "id": 21242,
-      "aegisName": "TW_2100038_21242",
-      "name": "墨鏡貓",
+      "id": 21870,
+      "aegisName": "TW_2107372_21870",
+      "name": "諾格",
       "count": 157,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -904,9 +904,9 @@
       ]
     },
     {
-      "id": 21243,
-      "aegisName": "TW_2100061_21243",
-      "name": "毒蠍子",
+      "id": 21245,
+      "aegisName": "TW_2106449_21245",
+      "name": "重金屬",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

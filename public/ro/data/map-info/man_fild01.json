@@ -23,7 +23,7 @@
     },
     {
       "id": 21507,
-      "name": "愛莉娃",
+      "name": "沼澤食人者",
       "level": 114,
       "count": 148
     },
@@ -291,8 +291,8 @@
     },
     {
       "id": 21507,
-      "aegisName": "TW_2100552_21507",
-      "name": "愛莉娃",
+      "aegisName": "TW_2101555_21507",
+      "name": "沼澤食人者",
       "count": 148,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -589,8 +589,8 @@
     },
     {
       "id": 21509,
-      "aegisName": "TW_2100529_21509",
-      "name": "酷猴小皮",
+      "aegisName": "TW_2100886_21509",
+      "name": "冰蜥蜴",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

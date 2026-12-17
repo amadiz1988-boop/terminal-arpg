@@ -306,10 +306,10 @@
       ]
     },
     {
-      "id": 21693,
-      "aegisName": "TW_2100083_21693",
-      "name": "克拉多",
-      "count": 4,
+      "id": 21697,
+      "aegisName": "TW_2100125_21697",
+      "name": "刺客娃娃",
+      "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 105,
@@ -338,10 +338,10 @@
       ]
     },
     {
-      "id": 21697,
-      "aegisName": "TW_2100125_21697",
-      "name": "刺客娃娃",
-      "count": 5,
+      "id": 21909,
+      "aegisName": "TW_2100503_21909",
+      "name": "特種花蕾",
+      "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 105,
@@ -739,9 +739,9 @@
       ]
     },
     {
-      "id": 21698,
-      "aegisName": "TW_2100295_21698",
-      "name": "邪惡芙莉塔",
+      "id": 21913,
+      "aegisName": "TW_2100092_21913",
+      "name": "斐博洛伍",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1017,9 +1017,9 @@
       ]
     },
     {
-      "id": 21694,
-      "aegisName": "TW_2100047_21694",
-      "name": "星槌鴨戰士",
+      "id": 21911,
+      "aegisName": "TW_2103091_21911",
+      "name": "狗頭妖精矛槍兵",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1172,9 +1172,9 @@
       ]
     },
     {
-      "id": 21700,
-      "aegisName": "TW_2100295_21700",
-      "name": "邪惡芙莉塔",
+      "id": 21915,
+      "aegisName": "TW_2100092_21915",
+      "name": "斐博洛伍",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1327,9 +1327,9 @@
       ]
     },
     {
-      "id": 21699,
-      "aegisName": "TW_2100295_21699",
-      "name": "邪惡芙莉塔",
+      "id": 21914,
+      "aegisName": "TW_2100092_21914",
+      "name": "斐博洛伍",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1482,9 +1482,9 @@
       ]
     },
     {
-      "id": 21696,
-      "aegisName": "TW_2100295_21696",
-      "name": "邪惡芙莉塔",
+      "id": 21912,
+      "aegisName": "TW_2100092_21912",
+      "name": "斐博洛伍",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

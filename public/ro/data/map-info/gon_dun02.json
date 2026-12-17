@@ -29,7 +29,7 @@
     },
     {
       "id": 21599,
-      "name": "水晶蜘蛛",
+      "name": "餓鬼兔",
       "level": 94,
       "count": 26
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 21598,
-      "name": "刺客娃娃",
+      "name": "蠍子守衛",
       "level": 96,
       "count": 26
     }
@@ -279,9 +279,9 @@
       ]
     },
     {
-      "id": 21601,
-      "aegisName": "TW_2100390_21601",
-      "name": "暗黑使徒",
+      "id": 21450,
+      "aegisName": "TW_2100553_21450",
+      "name": "搗蛋忍猴仔",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -545,10 +545,10 @@
       ]
     },
     {
-      "id": 21597,
-      "aegisName": "TW_2100503_21597",
-      "name": "特種花蕾",
-      "count": 12,
+      "id": 21602,
+      "aegisName": "TW_2100693_21602",
+      "name": "蠍子守衛",
+      "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 92,
@@ -577,10 +577,10 @@
       ]
     },
     {
-      "id": 21602,
-      "aegisName": "TW_2100125_21602",
-      "name": "刺客娃娃",
-      "count": 15,
+      "id": 21934,
+      "aegisName": "TW_2100040_21934",
+      "name": "水晶蜘蛛",
+      "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 92,
@@ -733,8 +733,8 @@
     },
     {
       "id": 21599,
-      "aegisName": "TW_2100040_21599",
-      "name": "水晶蜘蛛",
+      "aegisName": "TW_2101199_21599",
+      "name": "餓鬼兔",
       "count": 26,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -888,8 +888,8 @@
     },
     {
       "id": 21598,
-      "aegisName": "TW_2100125_21598",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2100693_21598",
+      "name": "蠍子守衛",
       "count": 26,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

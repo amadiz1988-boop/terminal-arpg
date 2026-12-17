@@ -34,8 +34,8 @@
       "count": 35
     },
     {
-      "id": 21040,
-      "name": "維京虎魚",
+      "id": 21232,
+      "name": "虎魚拳擊手",
       "level": 43,
       "count": 35
     },
@@ -420,9 +420,9 @@
       ]
     },
     {
-      "id": 21040,
-      "aegisName": "TW_2100500_21040",
-      "name": "維京虎魚",
+      "id": 21232,
+      "aegisName": "TW_2100290_21232",
+      "name": "虎魚拳擊手",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

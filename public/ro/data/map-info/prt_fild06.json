@@ -285,9 +285,9 @@
       ]
     },
     {
-      "id": 3931,
-      "aegisName": "TW_GREENLEAF_JELLY",
-      "name": "綠葉果凍雞",
+      "id": 3174,
+      "aegisName": "TW_2104977_3174",
+      "name": "寶物箱子",
       "count": 32,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -440,9 +440,9 @@
       ]
     },
     {
-      "id": 3933,
-      "aegisName": "TW_BUBU",
-      "name": "布布",
+      "id": 3780,
+      "aegisName": "TW_BLACK_CAT_3780",
+      "name": "黑貓",
       "count": 32,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

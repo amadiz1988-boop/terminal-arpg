@@ -29,13 +29,13 @@
     },
     {
       "id": 21609,
-      "name": "幼蟲惡靈",
+      "name": "大尾蛇狐",
       "level": 94,
       "count": 23
     },
     {
       "id": 21619,
-      "name": "星槌鴨戰士",
+      "name": "TW巫婆",
       "level": 100,
       "count": 21
     }
@@ -167,9 +167,9 @@
       ]
     },
     {
-      "id": 21576,
-      "aegisName": "TW_2100056_21576",
-      "name": "大尾蛇狐",
+      "id": 22181,
+      "aegisName": "TW_2100117_22181",
+      "name": "海苔多多熊",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -446,8 +446,8 @@
     },
     {
       "id": 21609,
-      "aegisName": "TW_2100007_21609",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_2100056_21609",
+      "name": "大尾蛇狐",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -601,8 +601,8 @@
     },
     {
       "id": 21620,
-      "aegisName": "TW_2100989_21620",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_2100120_21620",
+      "name": "草莓哈尼貝爾",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -756,8 +756,8 @@
     },
     {
       "id": 21619,
-      "aegisName": "TW_2100047_21619",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100036_21619",
+      "name": "TW巫婆",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

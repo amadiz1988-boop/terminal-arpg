@@ -23,7 +23,7 @@
     },
     {
       "id": 21214,
-      "name": "多哈龍",
+      "name": "搗蛋忍猴仔",
       "level": 55,
       "count": 182
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21213,
-      "name": "冠葉蚯",
+      "name": "沼澤食人者",
       "level": 59,
       "count": 67
     }
@@ -679,8 +679,8 @@
     },
     {
       "id": 21212,
-      "aegisName": "TW_2100498_21212",
-      "name": "櫻花之熊",
+      "aegisName": "TW_2100556_21212",
+      "name": "蠻蠻破卡牛",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -711,8 +711,8 @@
     },
     {
       "id": 21214,
-      "aegisName": "TW_2100212_21214",
-      "name": "多哈龍",
+      "aegisName": "TW_2100553_21214",
+      "name": "搗蛋忍猴仔",
       "count": 182,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -866,8 +866,8 @@
     },
     {
       "id": 21213,
-      "aegisName": "TW_CROWNED_LEAF_W_21213",
-      "name": "冠葉蚯",
+      "aegisName": "TW_2101563_21213",
+      "name": "沼澤食人者",
       "count": 67,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

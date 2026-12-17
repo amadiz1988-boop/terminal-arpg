@@ -23,7 +23,7 @@
     },
     {
       "id": 21245,
-      "name": "黑貓",
+      "name": "重金屬",
       "level": 80,
       "count": 139
     },
@@ -798,8 +798,8 @@
     },
     {
       "id": 21245,
-      "aegisName": "TW_BLACK_CAT_21245",
-      "name": "黑貓",
+      "aegisName": "TW_2106449_21245",
+      "name": "重金屬",
       "count": 139,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

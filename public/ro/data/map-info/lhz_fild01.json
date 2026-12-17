@@ -913,8 +913,8 @@
     },
     {
       "id": 21259,
-      "aegisName": "TW_LEAF_POISON_JE_21259",
-      "name": "綠葉毒果凍雞",
+      "aegisName": "TW_POISON_JELLY_21259",
+      "name": "毒果凍雞",
       "count": 45,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1068,8 +1068,8 @@
     },
     {
       "id": 21268,
-      "aegisName": "TW_2100034_21268",
-      "name": "南瓜",
+      "aegisName": "TW_MANEATER_FLOWE_21268",
+      "name": "食人花妖",
       "count": 45,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

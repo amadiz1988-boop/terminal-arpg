@@ -22,8 +22,8 @@
       "count": 137
     },
     {
-      "id": 20895,
-      "name": "普伊德",
+      "id": 21822,
+      "name": "花果山猴子",
       "level": 12,
       "count": 137
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 20896,
-      "name": "蛇妖引導者",
+      "name": "獨眼忍狐",
       "level": 14,
       "count": 137
     }
@@ -167,9 +167,9 @@
       ]
     },
     {
-      "id": 20895,
-      "aegisName": "TW_2100689_20895",
-      "name": "普伊德",
+      "id": 21822,
+      "aegisName": "TW_2101543_21822",
+      "name": "花果山猴子",
       "count": 137,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -446,8 +446,8 @@
     },
     {
       "id": 20896,
-      "aegisName": "TW_NAGA_GUIDE_20896",
-      "name": "蛇妖引導者",
+      "aegisName": "TW_2100603_20896",
+      "name": "獨眼忍狐",
       "count": 137,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -600,9 +600,9 @@
       ]
     },
     {
-      "id": 20897,
-      "aegisName": "TW_2100585_20897",
-      "name": "朱古八腳蟲",
+      "id": 21823,
+      "aegisName": "TW_2101542_21823",
+      "name": "沙猴",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

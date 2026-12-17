@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 587,
-  "normalMonsterCount": 585,
+  "normalMonsterCount": 583,
   "levelRange": {
     "min": 83,
     "max": 83
@@ -25,7 +25,7 @@
       "id": 21249,
       "name": "鴨戰士",
       "level": 83,
-      "count": 174
+      "count": 172
     }
   ],
   "resourceMonsters": [
@@ -69,8 +69,22 @@
       "isMvp": false
     },
     {
+      "id": 22260,
+      "name": "地獄芙莉塔",
+      "level": 66,
+      "count": 1,
+      "isMvp": false
+    },
+    {
       "id": 1096,
       "name": "天使波利",
+      "level": 77,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22272,
+      "name": "布布女王",
       "level": 77,
       "count": 1,
       "isMvp": false
@@ -804,6 +818,38 @@
       ]
     },
     {
+      "id": 22260,
+      "aegisName": "TW_2100118_22260",
+      "name": "地獄芙莉塔",
+      "count": 1,
+      "respawnMinMs": 1800000,
+      "respawnMaxMs": 3600000,
+      "level": 66,
+      "hp": 16890,
+      "baseExp": 1197,
+      "jobExp": 1189,
+      "attackMin": 313,
+      "attackMax": 183,
+      "defense": 67,
+      "magicDefense": 70,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 140,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
       "id": 1096,
       "aegisName": "ANGELING",
       "name": "天使波利",
@@ -911,6 +957,38 @@
           "defense": 0,
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為聖屬性。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ]
+    },
+    {
+      "id": 22272,
+      "aegisName": "TW_2100195_22272",
+      "name": "布布女王",
+      "count": 1,
+      "respawnMinMs": 1800000,
+      "respawnMaxMs": 3600000,
+      "level": 77,
+      "hp": 19800,
+      "baseExp": 1683,
+      "jobExp": 1346,
+      "attackMin": 391,
+      "attackMax": 145,
+      "defense": 72,
+      "magicDefense": 238,
+      "size": "中型",
+      "race": "天使",
+      "element": "聖 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 162,
+          "ratePerTenThousand": 10000
         }
       ]
     },
@@ -1027,8 +1105,8 @@
     },
     {
       "id": 21245,
-      "aegisName": "TW_BLACK_CAT_21245",
-      "name": "黑貓",
+      "aegisName": "TW_2106449_21245",
+      "name": "重金屬",
       "count": 46,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1182,8 +1260,8 @@
     },
     {
       "id": 21262,
-      "aegisName": "TW_BUBU_21262",
-      "name": "布布",
+      "aegisName": "TW_2107376_21262",
+      "name": "蓋爾",
       "count": 46,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1438,7 +1516,7 @@
       "id": 21249,
       "aegisName": "TW_2100048_21249",
       "name": "鴨戰士",
-      "count": 174,
+      "count": 172,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 83,

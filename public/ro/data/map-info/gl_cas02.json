@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 232,
-  "normalMonsterCount": 227,
+  "normalMonsterCount": 226,
   "levelRange": {
     "min": 74,
     "max": 120
@@ -53,6 +53,13 @@
     {
       "id": 1203,
       "name": "弒神者",
+      "level": 130,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22275,
+      "name": "精英石巨人",
       "level": 130,
       "count": 1,
       "isMvp": false
@@ -604,9 +611,9 @@
     },
     {
       "id": 21382,
-      "aegisName": "TW_GHOST_REAPER_21382",
-      "name": "幽靈死神",
-      "count": 20,
+      "aegisName": "TW_2103630_21382",
+      "name": "殭屍麥克斯明",
+      "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 80,
@@ -746,9 +753,9 @@
       ]
     },
     {
-      "id": 21399,
-      "aegisName": "TW_2100579_21399",
-      "name": "妖火",
+      "id": 21660,
+      "aegisName": "TW_2107401_21660",
+      "name": "庭園-鐮刀守衛",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1147,9 +1154,9 @@
       ]
     },
     {
-      "id": 21630,
-      "aegisName": "TW_2100047_21630",
-      "name": "星槌鴨戰士",
+      "id": 21933,
+      "aegisName": "TW_2100598_21933",
+      "name": "廢柴殭屍",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1302,9 +1309,9 @@
       ]
     },
     {
-      "id": 21631,
-      "aegisName": "TW_GHOST_REAPER_21631",
-      "name": "幽靈死神",
+      "id": 21662,
+      "aegisName": "TW_2103630_21662",
+      "name": "殭屍麥克斯明",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1557,8 +1564,8 @@
     },
     {
       "id": 21633,
-      "aegisName": "TW_2100593_21633",
-      "name": "赤色怨鬼",
+      "aegisName": "TW_2100696_21633",
+      "name": "翼魔",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1589,8 +1596,8 @@
     },
     {
       "id": 21634,
-      "aegisName": "TW_2100047_21634",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100598_21634",
+      "name": "廢柴殭屍",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1744,8 +1751,8 @@
     },
     {
       "id": 21635,
-      "aegisName": "TW_2100047_21635",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100598_21635",
+      "name": "廢柴殭屍",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1894,6 +1901,38 @@
           "defense": 0,
           "slots": 0,
           "description": "受到小型怪物的物理/魔法傷害-25%,DEF+1。\nDEF+1。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ]
+    },
+    {
+      "id": 22275,
+      "aegisName": "TW_2100698_22275",
+      "name": "精英石巨人",
+      "count": 1,
+      "respawnMinMs": 3600000,
+      "respawnMaxMs": 7200000,
+      "level": 130,
+      "hp": 70000,
+      "baseExp": 5147,
+      "jobExp": 2742,
+      "attackMin": 1079,
+      "attackMax": 567,
+      "defense": 73,
+      "magicDefense": 61,
+      "size": "大型",
+      "race": "無形",
+      "element": "暗 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 268,
+          "ratePerTenThousand": 10000
         }
       ]
     }

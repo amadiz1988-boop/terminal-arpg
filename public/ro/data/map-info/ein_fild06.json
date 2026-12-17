@@ -22,20 +22,20 @@
       "count": 100
     },
     {
-      "id": 21264,
-      "name": "紅貓",
+      "id": 21127,
+      "name": "中秋月兔(黃)",
       "level": 85,
       "count": 34
     },
     {
       "id": 21265,
-      "name": "馬蜂",
+      "name": "中秋月兔(粉)",
       "level": 85,
       "count": 33
     },
     {
       "id": 21266,
-      "name": "TW蠍子",
+      "name": "阿狸",
       "level": 85,
       "count": 33
     },
@@ -433,8 +433,8 @@
     },
     {
       "id": 21259,
-      "aegisName": "TW_LEAF_POISON_JE_21259",
-      "name": "綠葉毒果凍雞",
+      "aegisName": "TW_POISON_JELLY_21259",
+      "name": "毒果凍雞",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -638,9 +638,9 @@
       ]
     },
     {
-      "id": 21264,
-      "aegisName": "TW_RED_CAT_21264",
-      "name": "紅貓",
+      "id": 21127,
+      "aegisName": "TW_2101198_21127",
+      "name": "中秋月兔(黃)",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -671,8 +671,8 @@
     },
     {
       "id": 21265,
-      "aegisName": "TW_HORNET_21265",
-      "name": "馬蜂",
+      "aegisName": "TW_2101197_21265",
+      "name": "中秋月兔(粉)",
       "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -703,8 +703,8 @@
     },
     {
       "id": 21266,
-      "aegisName": "TW_SCORPION_21266",
-      "name": "TW蠍子",
+      "aegisName": "TW_2107371_21266",
+      "name": "阿狸",
       "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

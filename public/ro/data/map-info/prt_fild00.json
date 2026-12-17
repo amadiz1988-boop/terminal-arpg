@@ -23,7 +23,7 @@
     },
     {
       "id": 20736,
-      "name": "飛天豬",
+      "name": "墨鏡貓",
       "level": 13,
       "count": 169
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 20695,
-      "name": "馬蜂",
+      "name": "蜜蜂",
       "level": 19,
       "count": 65
     }
@@ -502,8 +502,8 @@
     },
     {
       "id": 20736,
-      "aegisName": "TW_FLYING_PIG_20736",
-      "name": "飛天豬",
+      "aegisName": "TW_2100038_20736",
+      "name": "墨鏡貓",
       "count": 169,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -812,8 +812,8 @@
     },
     {
       "id": 20695,
-      "aegisName": "TW_HORNET_20695",
-      "name": "馬蜂",
+      "aegisName": "TW_BEE_20695",
+      "name": "蜜蜂",
       "count": 65,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

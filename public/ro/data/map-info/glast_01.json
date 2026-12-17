@@ -22,14 +22,14 @@
       "count": 10
     },
     {
-      "id": 21646,
-      "name": "星槌鴨戰士",
+      "id": 21641,
+      "name": "批茲魔",
       "level": 100,
       "count": 6
     },
     {
-      "id": 21647,
-      "name": "幽靈死神",
+      "id": 21646,
+      "name": "冰之惡魔",
       "level": 100,
       "count": 6
     }
@@ -648,9 +648,9 @@
       ]
     },
     {
-      "id": 21646,
-      "aegisName": "TW_2100047_21646",
-      "name": "星槌鴨戰士",
+      "id": 21641,
+      "aegisName": "TW_2100078_21641",
+      "name": "批茲魔",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -680,9 +680,9 @@
       ]
     },
     {
-      "id": 21647,
-      "aegisName": "TW_GHOST_REAPER_21647",
-      "name": "幽靈死神",
+      "id": 21646,
+      "aegisName": "TW_2100091_21646",
+      "name": "冰之惡魔",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

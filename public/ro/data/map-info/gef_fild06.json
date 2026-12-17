@@ -23,7 +23,7 @@
     },
     {
       "id": 21255,
-      "name": "酷力飛天豬",
+      "name": "紅貓",
       "level": 86,
       "count": 138
     }
@@ -286,8 +286,8 @@
     },
     {
       "id": 21238,
-      "aegisName": "TW_2100054_21238",
-      "name": "陸行雞",
+      "aegisName": "TW_2100188_21238",
+      "name": "明庫斯",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -440,9 +440,9 @@
       ]
     },
     {
-      "id": 21254,
-      "aegisName": "TW_2100038_21254",
-      "name": "墨鏡貓",
+      "id": 21226,
+      "aegisName": "TW_2100212_21226",
+      "name": "多哈龍",
       "count": 36,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -719,8 +719,8 @@
     },
     {
       "id": 21253,
-      "aegisName": "TW_DODO_BEAR_21253",
-      "name": "多多熊",
+      "aegisName": "TW_2100024_21253",
+      "name": "武鬥虎",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -751,8 +751,8 @@
     },
     {
       "id": 21255,
-      "aegisName": "TW_COOL_FLYING_PI_21255",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_RED_CAT_21255",
+      "name": "紅貓",
       "count": 138,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

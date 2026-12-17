@@ -22,8 +22,8 @@
       "count": 161
     },
     {
-      "id": 21103,
-      "name": "多哈龍",
+      "id": 21465,
+      "name": "和服貓",
       "level": 59,
       "count": 141
     }
@@ -519,9 +519,9 @@
       ]
     },
     {
-      "id": 21089,
-      "aegisName": "TW_CROWNED_LEAF_W_21089",
-      "name": "冠葉蚯",
+      "id": 21460,
+      "aegisName": "TW_2105550_21460",
+      "name": "腐化蜘蛛",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -920,9 +920,9 @@
       ]
     },
     {
-      "id": 21090,
-      "aegisName": "TW_2100236_21090",
-      "name": "飛蛾怪",
+      "id": 21213,
+      "aegisName": "TW_2101563_21213",
+      "name": "沼澤食人者",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -952,9 +952,9 @@
       ]
     },
     {
-      "id": 21101,
-      "aegisName": "TW_2100498_21101",
-      "name": "櫻花之熊",
+      "id": 21441,
+      "aegisName": "TW_2100124_21441",
+      "name": "武鬥白虎",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -984,9 +984,9 @@
       ]
     },
     {
-      "id": 21103,
-      "aegisName": "TW_2100212_21103",
-      "name": "多哈龍",
+      "id": 21465,
+      "aegisName": "TW_2101492_21465",
+      "name": "和服貓",
       "count": 141,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

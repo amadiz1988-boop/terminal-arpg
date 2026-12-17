@@ -22,14 +22,14 @@
       "count": 109
     },
     {
-      "id": 21259,
-      "name": "綠葉毒果凍雞",
+      "id": 21122,
+      "name": "南瓜",
       "level": 81,
       "count": 109
     },
     {
-      "id": 21263,
-      "name": "馬蜂",
+      "id": 21260,
+      "name": "毒蠍子",
       "level": 85,
       "count": 37
     },
@@ -678,9 +678,9 @@
       ]
     },
     {
-      "id": 21259,
-      "aegisName": "TW_LEAF_POISON_JE_21259",
-      "name": "綠葉毒果凍雞",
+      "id": 21122,
+      "aegisName": "TW_2100034_21122",
+      "name": "南瓜",
       "count": 109,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -908,9 +908,9 @@
       ]
     },
     {
-      "id": 21263,
-      "aegisName": "TW_HORNET_21263",
-      "name": "馬蜂",
+      "id": 21260,
+      "aegisName": "TW_2100061_21260",
+      "name": "毒蠍子",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 86400000,
@@ -941,8 +941,8 @@
     },
     {
       "id": 21264,
-      "aegisName": "TW_RED_CAT_21264",
-      "name": "紅貓",
+      "aegisName": "TW_2100024_21264",
+      "name": "武鬥虎",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

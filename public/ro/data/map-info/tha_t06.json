@@ -28,8 +28,8 @@
       "count": 40
     },
     {
-      "id": 21613,
-      "name": "刺客娃娃",
+      "id": 22088,
+      "name": "皮克",
       "level": 112,
       "count": 39
     }
@@ -307,8 +307,8 @@
     },
     {
       "id": 21612,
-      "aegisName": "TW_2100047_21612",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2106804_21612",
+      "name": "光斑",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -461,9 +461,9 @@
       ]
     },
     {
-      "id": 21613,
-      "aegisName": "TW_2100125_21613",
-      "name": "刺客娃娃",
+      "id": 22088,
+      "aegisName": "TW_2107145_22088",
+      "name": "皮克",
       "count": 39,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -493,9 +493,9 @@
       ]
     },
     {
-      "id": 21629,
-      "aegisName": "TW_2100082_21629",
-      "name": "賽門",
+      "id": 22135,
+      "aegisName": "TW_2100083_22135",
+      "name": "克拉多",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -771,9 +771,9 @@
       ]
     },
     {
-      "id": 21614,
-      "aegisName": "TW_2100125_21614",
-      "name": "刺客娃娃",
+      "id": 21683,
+      "aegisName": "TW_2107141_21683",
+      "name": "黑暗之屑",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -803,9 +803,9 @@
       ]
     },
     {
-      "id": 21683,
-      "aegisName": "TW_2100083_21683",
-      "name": "克拉多",
+      "id": 22087,
+      "aegisName": "TW_2107145_22087",
+      "name": "皮克",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -922,9 +922,9 @@
       ]
     },
     {
-      "id": 21628,
-      "aegisName": "TW_2100125_21628",
-      "name": "刺客娃娃",
+      "id": 22136,
+      "aegisName": "TW_2107145_22136",
+      "name": "皮克",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1240,8 +1240,8 @@
     },
     {
       "id": 21615,
-      "aegisName": "TW_2100125_21615",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107145_21615",
+      "name": "皮克",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

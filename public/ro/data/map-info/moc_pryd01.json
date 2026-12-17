@@ -28,8 +28,8 @@
       "count": 72
     },
     {
-      "id": 21127,
-      "name": "紅貓",
+      "id": 21136,
+      "name": "腐化蜘蛛",
       "level": 24,
       "count": 72
     },
@@ -40,8 +40,8 @@
       "count": 28
     },
     {
-      "id": 21124,
-      "name": "綠葉毒果凍雞",
+      "id": 21959,
+      "name": "廚房-甜點師",
       "level": 30,
       "count": 28
     }
@@ -173,9 +173,9 @@
       ]
     },
     {
-      "id": 21127,
-      "aegisName": "TW_2100994_21127",
-      "name": "紅貓",
+      "id": 21136,
+      "aegisName": "TW_2105550_21136",
+      "name": "腐化蜘蛛",
       "count": 72,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -328,9 +328,9 @@
       ]
     },
     {
-      "id": 21124,
-      "aegisName": "TW_2100988_21124",
-      "name": "綠葉毒果凍雞",
+      "id": 21959,
+      "aegisName": "TW_2107393_21959",
+      "name": "廚房-甜點師",
       "count": 28,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

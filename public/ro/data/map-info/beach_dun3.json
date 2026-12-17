@@ -23,7 +23,7 @@
     },
     {
       "id": 21344,
-      "name": "章頭鼠目",
+      "name": "咕嘟嘟",
       "level": 40,
       "count": 47
     },
@@ -40,8 +40,8 @@
       "count": 30
     },
     {
-      "id": 21341,
-      "name": "魔法水晶",
+      "id": 21349,
+      "name": "綠藻精",
       "level": 34,
       "count": 22
     }
@@ -173,9 +173,9 @@
       ]
     },
     {
-      "id": 21341,
-      "aegisName": "TW_2100291_21341",
-      "name": "魔法水晶",
+      "id": 21349,
+      "aegisName": "TW_2101033_21349",
+      "name": "綠藻精",
       "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -452,8 +452,8 @@
     },
     {
       "id": 21344,
-      "aegisName": "TW_2100237_21344",
-      "name": "章頭鼠目",
+      "aegisName": "TW_2101024_21344",
+      "name": "咕嘟嘟",
       "count": 47,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -607,8 +607,8 @@
     },
     {
       "id": 21345,
-      "aegisName": "TW_2100078_21345",
-      "name": "批茲魔",
+      "aegisName": "TW_2103414_21345",
+      "name": "充滿怨恨的海盜船員",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

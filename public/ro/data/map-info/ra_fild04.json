@@ -23,7 +23,7 @@
     },
     {
       "id": 21329,
-      "name": "飛天豬",
+      "name": "果子豬",
       "level": 101,
       "count": 155
     }
@@ -194,9 +194,9 @@
       ]
     },
     {
-      "id": 21285,
-      "aegisName": "TW_COOL_FLYING_PI_21285",
-      "name": "酷力飛天豬",
+      "id": 21280,
+      "aegisName": "TW_2101196_21280",
+      "name": "中秋月兔(白)",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -227,8 +227,8 @@
     },
     {
       "id": 21286,
-      "aegisName": "TW_BEE_21286",
-      "name": "蜜蜂",
+      "aegisName": "TW_2107374_21286",
+      "name": "安培卡",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -457,8 +457,8 @@
     },
     {
       "id": 21329,
-      "aegisName": "TW_FLYING_PIG_21329",
-      "name": "飛天豬",
+      "aegisName": "TW_2101143_21329",
+      "name": "果子豬",
       "count": 155,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -612,8 +612,8 @@
     },
     {
       "id": 21330,
-      "aegisName": "TW_2100024_21330",
-      "name": "武鬥虎",
+      "aegisName": "TW_2101405_21330",
+      "name": "刀疤熊",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -644,8 +644,8 @@
     },
     {
       "id": 21331,
-      "aegisName": "TW_COOL_FLYING_PI_21331",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_2101196_21331",
+      "name": "中秋月兔(白)",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

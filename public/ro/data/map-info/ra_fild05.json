@@ -23,7 +23,7 @@
     },
     {
       "id": 21485,
-      "name": "芙莉塔",
+      "name": "沙漠鴨戰士",
       "level": 101,
       "count": 81
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 21483,
-      "name": "鴨戰士",
+      "name": "毀滅芙莉塔",
       "level": 107,
       "count": 81
     }
@@ -101,9 +101,9 @@
       ]
     },
     {
-      "id": 21279,
-      "aegisName": "TW_2100061_21279",
-      "name": "毒蠍子",
+      "id": 21842,
+      "aegisName": "TW_SCORPION_21842",
+      "name": "黃金蠍",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -257,8 +257,8 @@
     },
     {
       "id": 21485,
-      "aegisName": "TW_2100003_21485",
-      "name": "芙莉塔",
+      "aegisName": "TW_2100692_21485",
+      "name": "沙漠鴨戰士",
       "count": 81,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -412,8 +412,8 @@
     },
     {
       "id": 21484,
-      "aegisName": "TW_2100018_21484",
-      "name": "羅克貝克",
+      "aegisName": "TW_2102935_21484",
+      "name": "粗暴的蜥蜴人",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -444,8 +444,8 @@
     },
     {
       "id": 21486,
-      "aegisName": "TW_2100003_21486",
-      "name": "芙莉塔",
+      "aegisName": "TW_2100692_21486",
+      "name": "沙漠鴨戰士",
       "count": 61,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -722,8 +722,8 @@
     },
     {
       "id": 21483,
-      "aegisName": "TW_2100048_21483",
-      "name": "鴨戰士",
+      "aegisName": "TW_2100691_21483",
+      "name": "毀滅芙莉塔",
       "count": 81,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

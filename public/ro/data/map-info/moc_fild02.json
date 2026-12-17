@@ -22,14 +22,14 @@
       "count": 153
     },
     {
-      "id": 20759,
-      "name": "蛇妖引導者",
+      "id": 21828,
+      "name": "沙猴",
       "level": 25,
       "count": 153
     },
     {
-      "id": 20758,
-      "name": "嘉莉娃",
+      "id": 21829,
+      "name": "壞壞格拉斯",
       "level": 23,
       "count": 69
     },
@@ -537,9 +537,9 @@
       ]
     },
     {
-      "id": 20758,
-      "aegisName": "TW_GALIVA_20758",
-      "name": "嘉莉娃",
+      "id": 21829,
+      "aegisName": "TW_2100602_21829",
+      "name": "壞壞格拉斯",
       "count": 69,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -791,9 +791,9 @@
       ]
     },
     {
-      "id": 20759,
-      "aegisName": "TW_NAGA_GUIDE_20759",
-      "name": "蛇妖引導者",
+      "id": 21828,
+      "aegisName": "TW_2101542_21828",
+      "name": "沙猴",
       "count": 153,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

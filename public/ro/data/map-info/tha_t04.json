@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21385,
-      "name": "刺客娃娃",
+      "id": 22086,
+      "name": "皮克",
       "level": 74,
       "count": 22
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 21612,
-      "name": "星槌鴨戰士",
+      "name": "光斑",
       "level": 92,
       "count": 20
     }
@@ -306,10 +306,10 @@
       ]
     },
     {
-      "id": 21385,
-      "aegisName": "TW_2100125_21385",
-      "name": "刺客娃娃",
-      "count": 22,
+      "id": 21898,
+      "aegisName": "TW_2107141_21898",
+      "name": "黑暗之屑",
+      "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 74,
@@ -338,10 +338,10 @@
       ]
     },
     {
-      "id": 21396,
-      "aegisName": "TW_2100083_21396",
-      "name": "克拉多",
-      "count": 18,
+      "id": 22086,
+      "aegisName": "TW_2107145_22086",
+      "name": "皮克",
+      "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 74,
@@ -617,8 +617,8 @@
     },
     {
       "id": 21612,
-      "aegisName": "TW_2100047_21612",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2106804_21612",
+      "name": "光斑",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -771,9 +771,9 @@
       ]
     },
     {
-      "id": 21613,
-      "aegisName": "TW_2100125_21613",
-      "name": "刺客娃娃",
+      "id": 22088,
+      "aegisName": "TW_2107145_22088",
+      "name": "皮克",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1049,9 +1049,9 @@
       ]
     },
     {
-      "id": 21614,
-      "aegisName": "TW_2100125_21614",
-      "name": "刺客娃娃",
+      "id": 22087,
+      "aegisName": "TW_2107145_22087",
+      "name": "皮克",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1181,8 +1181,8 @@
     },
     {
       "id": 21615,
-      "aegisName": "TW_2100125_21615",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107145_21615",
+      "name": "皮克",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

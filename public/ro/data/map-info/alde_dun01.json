@@ -22,8 +22,8 @@
       "count": 58
     },
     {
-      "id": 21402,
-      "name": "暗黑使徒",
+      "id": 21654,
+      "name": "艾力克",
       "level": 107,
       "count": 58
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21403,
-      "name": "水晶蜘蛛",
+      "name": "餓鬼兔",
       "level": 47,
       "count": 47
     }
@@ -168,8 +168,8 @@
     },
     {
       "id": 21403,
-      "aegisName": "TW_2100040_21403",
-      "name": "水晶蜘蛛",
+      "aegisName": "TW_2101199_21403",
+      "name": "餓鬼兔",
       "count": 47,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -445,9 +445,9 @@
       ]
     },
     {
-      "id": 21402,
-      "aegisName": "TW_2100390_21402",
-      "name": "暗黑使徒",
+      "id": 21654,
+      "aegisName": "TW_2100339_21654",
+      "name": "艾力克",
       "count": 58,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

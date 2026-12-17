@@ -23,13 +23,13 @@
     },
     {
       "id": 3781,
-      "name": "黑貓",
+      "name": "冰冷怪手",
       "level": 13,
       "count": 56
     },
     {
       "id": 3783,
-      "name": "紅貓",
+      "name": "酷力飛天豬",
       "level": 13,
       "count": 56
     }
@@ -375,8 +375,8 @@
     },
     {
       "id": 3781,
-      "aegisName": "TW_BLACK_CAT_3781",
-      "name": "黑貓",
+      "aegisName": "TW_2100121_3781",
+      "name": "冰冷怪手",
       "count": 56,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -407,8 +407,8 @@
     },
     {
       "id": 3783,
-      "aegisName": "TW_RED_CAT_3783",
-      "name": "紅貓",
+      "aegisName": "TW_COOL_FLYING_PIG_3783",
+      "name": "酷力飛天豬",
       "count": 56,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -562,8 +562,8 @@
     },
     {
       "id": 3782,
-      "aegisName": "TW_RED_CAT_3782",
-      "name": "紅貓",
+      "aegisName": "TW_COOL_FLYING_PIG_3782",
+      "name": "酷力飛天豬",
       "count": 28,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21234,
-      "name": "瓶蓋果凍雞",
+      "name": "超級扭扭蛋",
       "level": 72,
       "count": 100
     },
@@ -29,7 +29,7 @@
     },
     {
       "id": 21235,
-      "name": "和服貓",
+      "name": "愛拉拉大頭鯊",
       "level": 83,
       "count": 60
     },
@@ -537,8 +537,8 @@
     },
     {
       "id": 21234,
-      "aegisName": "TW_2101490_21234",
-      "name": "瓶蓋果凍雞",
+      "aegisName": "TW_2100517_21234",
+      "name": "超級扭扭蛋",
       "count": 100,
       "respawnMinMs": 5000,
       "respawnMaxMs": 72000,
@@ -692,8 +692,8 @@
     },
     {
       "id": 21235,
-      "aegisName": "TW_2101492_21235",
-      "name": "和服貓",
+      "aegisName": "TW_2100941_21235",
+      "name": "愛拉拉大頭鯊",
       "count": 60,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

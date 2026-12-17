@@ -22,8 +22,8 @@
       "count": 5
     },
     {
-      "id": 21615,
-      "name": "刺客娃娃",
+      "id": 22165,
+      "name": "爆炸的隕石",
       "level": 118,
       "count": 5
     },
@@ -180,9 +180,9 @@
       ]
     },
     {
-      "id": 21615,
-      "aegisName": "TW_2100125_21615",
-      "name": "刺客娃娃",
+      "id": 22165,
+      "aegisName": "TW_2104335_22165",
+      "name": "爆炸的隕石",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

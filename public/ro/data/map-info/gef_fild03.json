@@ -23,13 +23,13 @@
     },
     {
       "id": 20975,
-      "name": "芙莉塔",
+      "name": "黃土士兵",
       "level": 45,
       "count": 80
     },
     {
       "id": 20981,
-      "name": "鴨戰士",
+      "name": "尤博",
       "level": 45,
       "count": 80
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 20979,
-      "name": "芙莉塔",
+      "name": "黃土士兵",
       "level": 44,
       "count": 53
     }
@@ -304,8 +304,8 @@
     },
     {
       "id": 20978,
-      "aegisName": "TW_2100048_20978",
-      "name": "鴨戰士",
+      "aegisName": "TW_2100551_20978",
+      "name": "尤博",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -459,8 +459,8 @@
     },
     {
       "id": 20977,
-      "aegisName": "TW_2100018_20977",
-      "name": "羅克貝克",
+      "aegisName": "TW_2107399_20977",
+      "name": "庭園-廚師雪怪",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -491,8 +491,8 @@
     },
     {
       "id": 20979,
-      "aegisName": "TW_2100003_20979",
-      "name": "芙莉塔",
+      "aegisName": "TW_2102926_20979",
+      "name": "黃土士兵",
       "count": 53,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -769,8 +769,8 @@
     },
     {
       "id": 20975,
-      "aegisName": "TW_2100003_20975",
-      "name": "芙莉塔",
+      "aegisName": "TW_2102926_20975",
+      "name": "黃土士兵",
       "count": 80,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -801,8 +801,8 @@
     },
     {
       "id": 20981,
-      "aegisName": "TW_2100048_20981",
-      "name": "鴨戰士",
+      "aegisName": "TW_2100551_20981",
+      "name": "尤博",
       "count": 80,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
