@@ -2892,6 +2892,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-mob-hpbar.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-sound-guard.mjs",
     "kind": "前端需要"
   },
