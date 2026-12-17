@@ -3,8 +3,8 @@
   "name": "艾音貝赫礦山 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 144,
-  "normalMonsterCount": 144,
+  "totalMonsters": 256,
+  "normalMonsterCount": 256,
   "levelRange": {
     "min": 85,
     "max": 90
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21422,
+      "name": "變異蚯蚓",
+      "level": 85,
+      "count": 96
+    },
     {
       "id": 1616,
       "name": "礦工魔",
@@ -147,6 +153,32 @@
           "description": "ATK+25\nDEF-5\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21422,
+      "aegisName": "TW_MUTANT_WORM_21422",
+      "name": "變異蚯蚓",
+      "count": 96,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 85,
+      "hp": 4621,
+      "baseExp": 1068,
+      "jobExp": 953,
+      "attackMin": 353,
+      "attackMax": 53,
+      "defense": 79,
+      "magicDefense": 37,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1620,
@@ -639,6 +671,32 @@
           "description": "對地震術、崩裂術傷害+5%,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21421,
+      "aegisName": "TW_2100104_21421",
+      "name": "礦坑奴隸",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 6717,
+      "baseExp": 1158,
+      "jobExp": 1038,
+      "attackMin": 451,
+      "attackMax": 60,
+      "defense": 104,
+      "magicDefense": 48,
+      "size": "大型",
+      "race": "不死",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1617,

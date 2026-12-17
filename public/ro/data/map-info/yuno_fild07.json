@@ -3,10 +3,10 @@
   "name": "爾邁斯峽谷(深淵峽谷)",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 202,
-  "normalMonsterCount": 202,
+  "totalMonsters": 372,
+  "normalMonsterCount": 372,
   "levelRange": {
-    "min": 75,
+    "min": 80,
     "max": 83
   },
   "fullLevelRange": {
@@ -22,16 +22,22 @@
       "count": 90
     },
     {
+      "id": 21245,
+      "name": "黑貓",
+      "level": 80,
+      "count": 90
+    },
+    {
       "id": 1376,
       "name": "鳥人哈比",
       "level": 83,
       "count": 50
     },
     {
-      "id": 1369,
-      "name": "七彩大嘴鳥",
-      "level": 75,
-      "count": 30
+      "id": 21249,
+      "name": "鴨戰士",
+      "level": 83,
+      "count": 50
     }
   ],
   "resourceMonsters": [
@@ -525,6 +531,58 @@
       ]
     },
     {
+      "id": 21251,
+      "aegisName": "TW_2100024_21251",
+      "name": "武鬥虎",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3084,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 56,
+      "defense": 95,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "動物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21252,
+      "aegisName": "TW_BLACK_CAT_21252",
+      "name": "黑貓",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3084,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 56,
+      "defense": 95,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "動物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1372,
       "aegisName": "GOAT",
       "name": "魔羌",
@@ -747,6 +805,32 @@
       ]
     },
     {
+      "id": 21245,
+      "aegisName": "TW_BLACK_CAT_21245",
+      "name": "黑貓",
+      "count": 90,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 2905,
+      "baseExp": 869,
+      "jobExp": 809,
+      "attackMin": 281,
+      "attackMax": 60,
+      "defense": 95,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "動物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1376,
       "aegisName": "HARPY",
       "name": "鳥人哈比",
@@ -856,6 +940,32 @@
           "description": "對無屬性攻擊的抗性+15%。\n心靈爆破的傷害,+5%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21249,
+      "aegisName": "TW_2100048_21249",
+      "name": "鴨戰士",
+      "count": 50,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 83,
+      "hp": 4454,
+      "baseExp": 986,
+      "jobExp": 921,
+      "attackMin": 305,
+      "attackMax": 41,
+      "defense": 69,
+      "magicDefense": 44,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

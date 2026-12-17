@@ -3,10 +3,10 @@
   "name": "普隆德拉地下水道 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 197,
-  "normalMonsterCount": 197,
+  "totalMonsters": 255,
+  "normalMonsterCount": 255,
   "levelRange": {
-    "min": 18,
+    "min": 21,
     "max": 22
   },
   "fullLevelRange": {
@@ -26,18 +26,6 @@
       "name": "白鼠",
       "level": 22,
       "count": 60
-    },
-    {
-      "id": 1014,
-      "name": "魔菇",
-      "level": 18,
-      "count": 20
-    },
-    {
-      "id": 1048,
-      "name": "盜蟲卵",
-      "level": 20,
-      "count": 20
     }
   ],
   "resourceMonsters": [],
@@ -167,6 +155,32 @@
       ]
     },
     {
+      "id": 21122,
+      "aegisName": "TW_2100988_21122",
+      "name": "綠葉毒果凍雞",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 18,
+      "hp": 223,
+      "baseExp": 175,
+      "jobExp": 125,
+      "attackMin": 8,
+      "attackMax": 8,
+      "defense": 12,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "植物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1048,
       "aegisName": "THIEF_BUG_EGG",
       "name": "盜蟲卵",
@@ -288,6 +302,32 @@
           "description": "MHP+400\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21116,
+      "aegisName": "TW_2100996_21116",
+      "name": "馬蜂",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 20,
+      "hp": 290,
+      "baseExp": 181,
+      "jobExp": 135,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 64,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1051,
@@ -536,6 +576,32 @@
       ]
     },
     {
+      "id": 21119,
+      "aegisName": "TW_2100997_21119",
+      "name": "幼蟲惡靈",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 238,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 5,
+      "defense": 24,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1175,
       "aegisName": "TAROU",
       "name": "白鼠",
@@ -645,6 +711,32 @@
           "description": "STR+2。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21120,
+      "aegisName": "TW_2100994_21120",
+      "name": "紅貓",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 22,
+      "hp": 285,
+      "baseExp": 192,
+      "jobExp": 144,
+      "attackMin": 13,
+      "attackMax": 6,
+      "defense": 23,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1005,
@@ -770,6 +862,32 @@
       ]
     },
     {
+      "id": 21118,
+      "aegisName": "TW_2100993_21118",
+      "name": "章頭鼠目",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 24,
+      "hp": 330,
+      "baseExp": 200,
+      "jobExp": 152,
+      "attackMin": 17,
+      "attackMax": 9,
+      "defense": 26,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1053,
       "aegisName": "THIEF_BUG_",
       "name": "浮勒盜蟲",
@@ -891,6 +1009,32 @@
           "description": "AGI+1。\n迴避+1。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21123,
+      "aegisName": "TW_2100989_21123",
+      "name": "酷力飛天豬",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 28,
+      "hp": 475,
+      "baseExp": 219,
+      "jobExp": 171,
+      "attackMin": 25,
+      "attackMax": 16,
+      "defense": 28,
+      "magicDefense": 7,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1161,

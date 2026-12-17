@@ -3,8 +3,8 @@
   "name": "地下 沼澤地帶",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 13,
-  "normalMonsterCount": 13,
+  "totalMonsters": 25,
+  "normalMonsterCount": 25,
   "levelRange": {
     "min": 90,
     "max": 94
@@ -16,6 +16,12 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21609,
+      "name": "幼蟲惡靈",
+      "level": 94,
+      "count": 8
+    },
+    {
       "id": 1319,
       "name": "水靈龜",
       "level": 94,
@@ -24,6 +30,12 @@
     {
       "id": 1314,
       "name": "果樹龜",
+      "level": 90,
+      "count": 4
+    },
+    {
+      "id": 21576,
+      "name": "大尾蛇狐",
       "level": 90,
       "count": 4
     }
@@ -153,6 +165,32 @@
           "description": "受到暗屬性、不死屬性的攻擊減少15%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21576,
+      "aegisName": "TW_2100056_21576",
+      "name": "大尾蛇狐",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 5841,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 361,
+      "attackMax": 56,
+      "defense": 144,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "動物",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1319,
@@ -399,6 +437,32 @@
           "description": "MAXHP+300,精練值9以上時,使用狂擊時傷害,+10%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21609,
+      "aegisName": "TW_2100007_21609",
+      "name": "幼蟲惡靈",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 94,
+      "hp": 8346,
+      "baseExp": 1274,
+      "jobExp": 1203,
+      "attackMin": 318,
+      "attackMax": 150,
+      "defense": 127,
+      "magicDefense": 38,
+      "size": "中型",
+      "race": "動物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1315,

@@ -3,11 +3,11 @@
   "name": "斐揚森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 257,
-  "normalMonsterCount": 257,
+  "totalMonsters": 501,
+  "normalMonsterCount": 501,
   "levelRange": {
     "min": 32,
-    "max": 38
+    "max": 32
   },
   "fullLevelRange": {
     "min": 32,
@@ -22,16 +22,10 @@
       "count": 181
     },
     {
-      "id": 1104,
-      "name": "松鼠",
-      "level": 38,
-      "count": 38
-    },
-    {
-      "id": 1033,
-      "name": "長老樹精",
-      "level": 34,
-      "count": 25
+      "id": 20912,
+      "name": "冠葉蚯",
+      "level": 32,
+      "count": 181
     }
   ],
   "resourceMonsters": [
@@ -543,6 +537,32 @@
       ]
     },
     {
+      "id": 20912,
+      "aegisName": "TW_CROWNED_LEAF_W_20912",
+      "name": "冠葉蚯",
+      "count": 181,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 32,
+      "hp": 564,
+      "baseExp": 259,
+      "jobExp": 198,
+      "attackMin": 40,
+      "attackMax": 11,
+      "defense": 52,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1033,
       "aegisName": "ELDER_WILOW",
       "name": "長老樹精",
@@ -666,6 +686,32 @@
       ]
     },
     {
+      "id": 20911,
+      "aegisName": "TW_LASER_LEAF_SPR_20911",
+      "name": "鐳射葉子精",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 535,
+      "baseExp": 259,
+      "jobExp": 210,
+      "attackMin": 43,
+      "attackMax": 14,
+      "defense": 45,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1104,
       "aegisName": "COCO",
       "name": "松鼠",
@@ -787,6 +833,58 @@
           "description": "對沉睡的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20899,
+      "aegisName": "TW_2100498_20899",
+      "name": "櫻花之熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 37,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 20901,
+      "aegisName": "TW_2100212_20901",
+      "name": "多哈龍",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 37,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

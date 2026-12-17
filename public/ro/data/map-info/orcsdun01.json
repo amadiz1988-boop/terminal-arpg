@@ -3,10 +3,10 @@
   "name": "吉芬獸人地下洞穴 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 137,
-  "normalMonsterCount": 137,
+  "totalMonsters": 173,
+  "normalMonsterCount": 173,
   "levelRange": {
-    "min": 24,
+    "min": 51,
     "max": 51
   },
   "fullLevelRange": {
@@ -22,10 +22,10 @@
       "count": 80
     },
     {
-      "id": 1005,
-      "name": "吸血蝙蝠",
-      "level": 24,
-      "count": 15
+      "id": 21166,
+      "name": "殭屍鴨嘴獸",
+      "level": 51,
+      "count": 25
     }
   ],
   "resourceMonsters": [
@@ -660,6 +660,32 @@
       ]
     },
     {
+      "id": 21164,
+      "aegisName": "TW_2100007_21164",
+      "name": "幼蟲惡靈",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 985,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 84,
+      "attackMax": 35,
+      "defense": 57,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1153,
       "aegisName": "ORC_ZOMBIE",
       "name": "獸人腐屍",
@@ -810,6 +836,58 @@
       ]
     },
     {
+      "id": 21163,
+      "aegisName": "TW_2100103_21163",
+      "name": "怨靈祭司",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 51,
+      "hp": 1586,
+      "baseExp": 468,
+      "jobExp": 352,
+      "attackMin": 106,
+      "attackMax": 15,
+      "defense": 71,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21166,
+      "aegisName": "TW_2100099_21166",
+      "name": "殭屍鴨嘴獸",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 51,
+      "hp": 1586,
+      "baseExp": 468,
+      "jobExp": 352,
+      "attackMin": 106,
+      "attackMax": 15,
+      "defense": 71,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1152,
       "aegisName": "ORC_SKELETON",
       "name": "邪骸獸人",
@@ -919,6 +997,32 @@
           "description": "對聖屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21165,
+      "aegisName": "TW_2100099_21165",
+      "name": "殭屍鴨嘴獸",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 53,
+      "hp": 1699,
+      "baseExp": 490,
+      "jobExp": 371,
+      "attackMin": 116,
+      "attackMax": 25,
+      "defense": 82,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

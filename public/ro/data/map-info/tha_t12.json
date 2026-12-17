@@ -3,8 +3,8 @@
   "name": "達納托斯塔台上層部 憎恨之房",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 39,
-  "normalMonsterCount": 7,
+  "totalMonsters": 44,
+  "normalMonsterCount": 12,
   "levelRange": {
     "min": 119,
     "max": 127
@@ -18,6 +18,12 @@
     {
       "id": 1693,
       "name": "黃色等離子體",
+      "level": 119,
+      "count": 5
+    },
+    {
+      "id": 21701,
+      "name": "刺客娃娃",
       "level": 119,
       "count": 5
     },
@@ -177,6 +183,32 @@
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21701,
+      "aegisName": "TW_2100125_21701",
+      "name": "刺客娃娃",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 119,
+      "hp": 16100,
+      "baseExp": 2367,
+      "jobExp": 2652,
+      "attackMin": 773,
+      "attackMax": 135,
+      "defense": 130,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "無形",
+      "element": "念 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1702,

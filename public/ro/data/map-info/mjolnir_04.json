@@ -3,11 +3,11 @@
   "name": "妙勒妙勒尼山脈北區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 271,
-  "normalMonsterCount": 271,
+  "totalMonsters": 519,
+  "normalMonsterCount": 519,
   "levelRange": {
     "min": 65,
-    "max": 70
+    "max": 65
   },
   "fullLevelRange": {
     "min": 65,
@@ -22,16 +22,10 @@
       "count": 162
     },
     {
-      "id": 1139,
-      "name": "螳螂",
+      "id": 21224,
+      "name": "多哈龍",
       "level": 65,
-      "count": 43
-    },
-    {
-      "id": 1037,
-      "name": "黑蛇",
-      "level": 70,
-      "count": 43
+      "count": 142
     }
   ],
   "resourceMonsters": [
@@ -570,6 +564,84 @@
       ]
     },
     {
+      "id": 21219,
+      "aegisName": "TW_CROWNED_LEAF_W_21219",
+      "name": "冠葉蚯",
+      "count": 43,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 90,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21222,
+      "aegisName": "TW_2100498_21222",
+      "name": "櫻花之熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 96,
+      "magicDefense": 18,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21224,
+      "aegisName": "TW_2100212_21224",
+      "name": "多哈龍",
+      "count": 142,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 96,
+      "magicDefense": 18,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1037,
       "aegisName": "SIDE_WINDER",
       "name": "黑蛇",
@@ -691,6 +763,58 @@
           "description": "可使用[二刀連擊]Lv.1技能。\n遠距離武器無法使用。\n當習得二刀連擊技能後,因技能等級的不同,啟動二刀連擊的機率也將有所不同。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21223,
+      "aegisName": "TW_2100124_21223",
+      "name": "武鬥白虎",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2698,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 211,
+      "attackMax": 30,
+      "defense": 101,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21226,
+      "aegisName": "TW_2100212_21226",
+      "name": "多哈龍",
+      "count": 26,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2698,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 211,
+      "attackMax": 30,
+      "defense": 101,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

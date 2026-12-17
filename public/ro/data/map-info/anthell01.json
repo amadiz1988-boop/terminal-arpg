@@ -3,8 +3,8 @@
   "name": "夢羅克螞蟻地獄密穴 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 226,
-  "normalMonsterCount": 226,
+  "totalMonsters": 292,
+  "normalMonsterCount": 292,
   "levelRange": {
     "min": 28,
     "max": 32
@@ -161,6 +161,32 @@
       ]
     },
     {
+      "id": 21136,
+      "aegisName": "TW_2100122_21136",
+      "name": "嗜血大頭鯊",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 24,
+      "hp": 330,
+      "baseExp": 200,
+      "jobExp": 152,
+      "attackMin": 17,
+      "attackMax": 9,
+      "defense": 26,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1097,
       "aegisName": "ANT_EGG",
       "name": "白蟻幼蟲",
@@ -258,6 +284,32 @@
           "description": "MHP+5%。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21131,
+      "aegisName": "TW_2100096_21131",
+      "name": "火元素",
+      "count": 26,
+      "respawnMinMs": 30000,
+      "respawnMaxMs": 60000,
+      "level": 28,
+      "hp": 469,
+      "baseExp": 219,
+      "jobExp": 171,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 68,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1105,
@@ -506,6 +558,32 @@
       ]
     },
     {
+      "id": 21133,
+      "aegisName": "TW_2100550_21133",
+      "name": "拳擊手葛拉斯",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 31,
+      "hp": 480,
+      "baseExp": 253,
+      "jobExp": 192,
+      "attackMin": 34,
+      "attackMax": 16,
+      "defense": 52,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1160,
       "aegisName": "PIERE",
       "name": "工蟻",
@@ -627,6 +705,32 @@
           "description": "ATK+20\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21132,
+      "aegisName": "TW_2100299_21132",
+      "name": "赤血蟻",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 32,
+      "hp": 508,
+      "baseExp": 259,
+      "jobExp": 198,
+      "attackMin": 37,
+      "attackMax": 20,
+      "defense": 57,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1095,
@@ -752,6 +856,32 @@
       ]
     },
     {
+      "id": 21138,
+      "aegisName": "TW_2100126_21138",
+      "name": "暴炎蜘蛛",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 33,
+      "hp": 537,
+      "baseExp": 265,
+      "jobExp": 204,
+      "attackMin": 40,
+      "attackMax": 21,
+      "defense": 55,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1176,
       "aegisName": "VITATA",
       "name": "黑蟻",
@@ -873,6 +1003,32 @@
           "description": "可使用[治癒術]Lv.1技能。\n使用技能時 SP消耗增加25%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21139,
+      "aegisName": "TW_2100382_21139",
+      "name": "楓葉精",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 35,
+      "hp": 597,
+      "baseExp": 278,
+      "jobExp": 216,
+      "attackMin": 46,
+      "attackMax": 18,
+      "defense": 44,
+      "magicDefense": 12,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1121,

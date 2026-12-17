@@ -3,11 +3,11 @@
   "name": "卡米達山麓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 137,
-  "normalMonsterCount": 137,
+  "totalMonsters": 272,
+  "normalMonsterCount": 272,
   "levelRange": {
     "min": 118,
-    "max": 132
+    "max": 125
   },
   "fullLevelRange": {
     "min": 118,
@@ -22,22 +22,22 @@
       "count": 60
     },
     {
+      "id": 21511,
+      "name": "壞壞格拉斯",
+      "level": 125,
+      "count": 60
+    },
+    {
       "id": 1999,
       "name": "變異蜈蚣幼蟲",
       "level": 118,
       "count": 30
     },
     {
-      "id": 1986,
-      "name": "塔塔丘",
-      "level": 128,
-      "count": 25
-    },
-    {
-      "id": 2092,
-      "name": "狡蛛",
-      "level": 132,
-      "count": 20
+      "id": 21512,
+      "name": "酷酷蟻",
+      "level": 118,
+      "count": 30
     }
   ],
   "resourceMonsters": [],
@@ -153,6 +153,32 @@
           "description": "INT+1, MATK+3.\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21512,
+      "aegisName": "TW_2100688_21512",
+      "name": "酷酷蟻",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 118,
+      "hp": 20592,
+      "baseExp": 2606,
+      "jobExp": 2498,
+      "attackMin": 752,
+      "attackMax": 88,
+      "defense": 98,
+      "magicDefense": 17,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1987,
@@ -401,6 +427,32 @@
       ]
     },
     {
+      "id": 21511,
+      "aegisName": "TW_2100602_21511",
+      "name": "壞壞格拉斯",
+      "count": 60,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 125,
+      "hp": 29275,
+      "baseExp": 3143,
+      "jobExp": 3020,
+      "attackMin": 1001,
+      "attackMax": 112,
+      "defense": 143,
+      "magicDefense": 25,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1986,
       "aegisName": "TATACHO",
       "name": "塔塔丘",
@@ -524,6 +576,32 @@
       ]
     },
     {
+      "id": 21513,
+      "aegisName": "TW_2100689_21513",
+      "name": "普伊德",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 36971,
+      "baseExp": 3873,
+      "jobExp": 3548,
+      "attackMin": 1183,
+      "attackMax": 72,
+      "defense": 151,
+      "magicDefense": 14,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2092,
       "aegisName": "DOLOMEDES",
       "name": "狡蛛",
@@ -645,6 +723,32 @@
           "description": "DEX+2,若是弓箭手系列,則精煉每+3時 DEX再+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21514,
+      "aegisName": "TW_2100585_21514",
+      "name": "朱古八腳蟲",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 132,
+      "hp": 54591,
+      "baseExp": 3351,
+      "jobExp": 3401,
+      "attackMin": 1016,
+      "attackMax": 286,
+      "defense": 112,
+      "magicDefense": 52,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

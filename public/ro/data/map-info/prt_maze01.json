@@ -3,11 +3,11 @@
   "name": "普隆德拉迷宮森林 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 149,
-  "normalMonsterCount": 148,
+  "totalMonsters": 185,
+  "normalMonsterCount": 184,
   "levelRange": {
-    "min": 1,
-    "max": 75
+    "min": 25,
+    "max": 25
   },
   "fullLevelRange": {
     "min": 1,
@@ -16,34 +16,10 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 1166,
-      "name": "野豬",
-      "level": 59,
-      "count": 8
-    },
-    {
-      "id": 1002,
-      "name": "波利",
-      "level": 1,
-      "count": 5
-    },
-    {
-      "id": 1063,
-      "name": "瘋兔",
-      "level": 3,
-      "count": 5
-    },
-    {
-      "id": 1008,
-      "name": "蛹",
-      "level": 4,
-      "count": 5
-    },
-    {
-      "id": 1011,
-      "name": "蒼蠅",
-      "level": 5,
-      "count": 5
+      "id": 21145,
+      "name": "飛天豬",
+      "level": 25,
+      "count": 16
     }
   ],
   "resourceMonsters": [
@@ -2192,6 +2168,32 @@
       ]
     },
     {
+      "id": 21145,
+      "aegisName": "TW_2100985_21145",
+      "name": "飛天豬",
+      "count": 16,
+      "respawnMinMs": 40000,
+      "respawnMaxMs": 120000,
+      "level": 25,
+      "hp": 319,
+      "baseExp": 214,
+      "jobExp": 156,
+      "attackMin": 21,
+      "attackMax": 9,
+      "defense": 39,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1056,
       "aegisName": "SMOKIE",
       "name": "狸貓",
@@ -2436,6 +2438,32 @@
           "description": "受到昆蟲型怪攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21140,
+      "aegisName": "TW_2100989_21140",
+      "name": "酷力飛天豬",
+      "count": 1,
+      "respawnMinMs": 40000,
+      "respawnMaxMs": 120000,
+      "level": 29,
+      "hp": 506,
+      "baseExp": 235,
+      "jobExp": 176,
+      "attackMin": 33,
+      "attackMax": 12,
+      "defense": 55,
+      "magicDefense": 7,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1031,
@@ -2684,6 +2712,32 @@
       ]
     },
     {
+      "id": 21146,
+      "aegisName": "TW_2100997_21146",
+      "name": "幼蟲惡靈",
+      "count": 2,
+      "respawnMinMs": 40000,
+      "respawnMaxMs": 120000,
+      "level": 32,
+      "hp": 564,
+      "baseExp": 259,
+      "jobExp": 198,
+      "attackMin": 40,
+      "attackMax": 11,
+      "defense": 52,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1057,
       "aegisName": "YOYO",
       "name": "溜溜猴",
@@ -2930,6 +2984,58 @@
       ]
     },
     {
+      "id": 21143,
+      "aegisName": "TW_2100994_21143",
+      "name": "紅貓",
+      "count": 2,
+      "respawnMinMs": 40000,
+      "respawnMaxMs": 120000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 37,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21149,
+      "aegisName": "TW_2101000_21149",
+      "name": "大頭鯊",
+      "count": 1,
+      "respawnMinMs": 40000,
+      "respawnMaxMs": 120000,
+      "level": 38,
+      "hp": 694,
+      "baseExp": 300,
+      "jobExp": 237,
+      "attackMin": 55,
+      "attackMax": 11,
+      "defense": 40,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1145,
       "aegisName": "MARTIN",
       "name": "土撥鼠",
@@ -3051,6 +3157,32 @@
           "description": "對黑暗的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21148,
+      "aegisName": "TW_2100996_21148",
+      "name": "馬蜂",
+      "count": 14,
+      "respawnMinMs": 40000,
+      "respawnMaxMs": 120000,
+      "level": 39,
+      "hp": 769,
+      "baseExp": 307,
+      "jobExp": 244,
+      "attackMin": 61,
+      "attackMax": 18,
+      "defense": 58,
+      "magicDefense": 19,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1013,

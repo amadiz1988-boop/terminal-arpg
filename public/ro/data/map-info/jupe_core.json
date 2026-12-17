@@ -3,8 +3,8 @@
   "name": "優配擂斯中心部",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 278,
-  "normalMonsterCount": 278,
+  "totalMonsters": 360,
+  "normalMonsterCount": 360,
   "levelRange": {
     "min": 116,
     "max": 119
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21710,
+      "name": "彈跳侏儒",
+      "level": 119,
+      "count": 70
+    },
     {
       "id": 1670,
       "name": "暴風迪靡克",
@@ -37,12 +43,6 @@
       "id": 1673,
       "name": "火燄迪靡克",
       "level": 116,
-      "count": 40
-    },
-    {
-      "id": 1668,
-      "name": "阿克坦",
-      "level": 119,
       "count": 40
     }
   ],
@@ -417,6 +417,58 @@
           "description": "自己的基本屬性AGI數值 18時,LUK會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21711,
+      "aegisName": "TW_2100011_21711",
+      "name": "挖土機怪",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 113,
+      "hp": 18092,
+      "baseExp": 2202,
+      "jobExp": 2106,
+      "attackMin": 722,
+      "attackMax": 85,
+      "defense": 95,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21712,
+      "aegisName": "TW_2100127_21712",
+      "name": "金剛克拉多",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 113,
+      "hp": 17188,
+      "baseExp": 2202,
+      "jobExp": 2106,
+      "attackMin": 722,
+      "attackMax": 107,
+      "defense": 86,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "無形",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1670,
@@ -1143,6 +1195,32 @@
           "description": "ATK+10, 變動詠唱時間+20%。\n當和果樹龜,水靈龜,火焰龜卡片一起裝備時,套裝效果 Int+1, STR+1, Def+2, SP恢復力+10%, 連續盾擊, 捨命攻擊傷害+10%, 詠唱時間-10%。\n十字軍裝備時,在鎧甲上賦予聖屬性\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21710,
+      "aegisName": "TW_2100100_21710",
+      "name": "彈跳侏儒",
+      "count": 70,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 119,
+      "hp": 25297,
+      "baseExp": 2629,
+      "jobExp": 2521,
+      "attackMin": 943,
+      "attackMax": 119,
+      "defense": 98,
+      "magicDefense": 15,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

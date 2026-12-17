@@ -3,8 +3,8 @@
   "name": "天津町 榻榻米迷宮",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 158,
-  "normalMonsterCount": 158,
+  "totalMonsters": 314,
+  "normalMonsterCount": 314,
   "levelRange": {
     "min": 85,
     "max": 88
@@ -22,10 +22,22 @@
       "count": 91
     },
     {
+      "id": 21583,
+      "name": "星槌鴨戰士",
+      "level": 85,
+      "count": 91
+    },
+    {
       "id": 1403,
       "name": "武士火槍兵",
       "level": 88,
       "count": 63
+    },
+    {
+      "id": 21584,
+      "name": "幽靈死神",
+      "level": 88,
+      "count": 45
     }
   ],
   "resourceMonsters": [],
@@ -278,6 +290,32 @@
       ]
     },
     {
+      "id": 21583,
+      "aegisName": "TW_2100047_21583",
+      "name": "星槌鴨戰士",
+      "count": 91,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 85,
+      "hp": 5083,
+      "baseExp": 1018,
+      "jobExp": 953,
+      "attackMin": 289,
+      "attackMax": 66,
+      "defense": 57,
+      "magicDefense": 19,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1403,
       "aegisName": "ANTIQUE_FIRELOCK",
       "name": "武士火槍兵",
@@ -399,6 +437,58 @@
           "description": "STR+2。\n精練值9以上時,MAXHP+10%,MAXSP+10%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21582,
+      "aegisName": "TW_SCYTHE_DARK_21582",
+      "name": "鐮刀手達克",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 88,
+      "hp": 6513,
+      "baseExp": 1175,
+      "jobExp": 951,
+      "attackMin": 345,
+      "attackMax": 45,
+      "defense": 72,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21584,
+      "aegisName": "TW_GHOST_REAPER_21584",
+      "name": "幽靈死神",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 88,
+      "hp": 6513,
+      "baseExp": 1175,
+      "jobExp": 951,
+      "attackMin": 345,
+      "attackMax": 45,
+      "defense": 72,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1401,

@@ -3,10 +3,10 @@
   "name": "活體實驗研究所 地下1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 289,
-  "normalMonsterCount": 288,
+  "totalMonsters": 574,
+  "normalMonsterCount": 573,
   "levelRange": {
-    "min": 81,
+    "min": 95,
     "max": 121
   },
   "fullLevelRange": {
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21676,
+      "name": "變異蚯蚓",
+      "level": 95,
+      "count": 181
+    },
     {
       "id": 1682,
       "name": "消防魔",
@@ -26,12 +32,6 @@
       "name": "瘧蚊",
       "level": 95,
       "count": 70
-    },
-    {
-      "id": 1613,
-      "name": "金屬波利",
-      "level": 81,
-      "count": 50
     }
   ],
   "resourceMonsters": [],
@@ -169,6 +169,32 @@
       ]
     },
     {
+      "id": 21677,
+      "aegisName": "TW_2100083_21677",
+      "name": "克拉多",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 3862,
+      "baseExp": 954,
+      "jobExp": 889,
+      "attackMin": 261,
+      "attackMax": 39,
+      "defense": 69,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1627,
       "aegisName": "ANOPHELES",
       "name": "瘧蚊",
@@ -218,6 +244,32 @@
           "description": "當抓到昆蟲型怪時,有機率會掉落觸鬚起士湯\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21676,
+      "aegisName": "TW_MUTANT_WORM_21676",
+      "name": "變異蚯蚓",
+      "count": 181,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 366,
+      "attackMax": 18,
+      "defense": 7,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1682,
@@ -454,6 +506,32 @@
       ]
     },
     {
+      "id": 21675,
+      "aegisName": "TW_2100104_21675",
+      "name": "礦坑奴隸",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 121,
+      "hp": 33102,
+      "baseExp": 3351,
+      "jobExp": 2772,
+      "attackMin": 905,
+      "attackMax": 120,
+      "defense": 110,
+      "magicDefense": 47,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1653,
       "aegisName": "WHIKEBAIN",
       "name": "闇●盜賊",
@@ -575,6 +653,32 @@
           "description": "物理攻擊時,有機率使用卸除鎧甲 1技能\n當和瓢蟲, 邪骸浪人, 狂暴野貓,火忍西怒畢卡片一起裝備時,STR+6, AGI+4, 背刺傷害+10%, 當在學習卸除鎧甲5技能時,可使用自動念咒、卸除鎧甲5技能\n流氓在裝備時,及技能使用時Sp消耗率-20%. 不能使用脅持、自動念咒\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21680,
+      "aegisName": "TW_2100100_21680",
+      "name": "彈跳侏儒",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 132,
+      "hp": 43191,
+      "baseExp": 3311,
+      "jobExp": 3115,
+      "attackMin": 1414,
+      "attackMax": 144,
+      "defense": 114,
+      "magicDefense": 66,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "毒 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1655,
@@ -823,6 +927,58 @@
       ]
     },
     {
+      "id": 21678,
+      "aegisName": "TW_2100385_21678",
+      "name": "粉紅侏儒",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 133,
+      "hp": 42764,
+      "baseExp": 3159,
+      "jobExp": 2998,
+      "attackMin": 937,
+      "attackMax": 552,
+      "defense": 106,
+      "magicDefense": 99,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "聖 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21679,
+      "aegisName": "TW_2100296_21679",
+      "name": "暴走鴨戰士",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 133,
+      "hp": 40282,
+      "baseExp": 2925,
+      "jobExp": 3613,
+      "attackMin": 668,
+      "attackMax": 1032,
+      "defense": 76,
+      "magicDefense": 180,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "念 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1654,
       "aegisName": "ARMAIA",
       "name": "闇●商人",
@@ -944,6 +1100,32 @@
           "description": "當抓到魚貝類怪物時,有機率會掉落蛤蜊湯\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21682,
+      "aegisName": "TW_2100100_21682",
+      "name": "彈跳侏儒",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 134,
+      "hp": 46878,
+      "baseExp": 3182,
+      "jobExp": 3898,
+      "attackMin": 1390,
+      "attackMax": 155,
+      "defense": 199,
+      "magicDefense": 4,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1656,
@@ -1190,6 +1372,32 @@
           "description": "基本屬性Agi90 以上時,對沉默 、暈眩的抵抗+30%。\n基本屬性Vit80  以上時,對石化、睡眠的抗性+50%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21681,
+      "aegisName": "TW_2100100_21681",
+      "name": "彈跳侏儒",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 135,
+      "hp": 43079,
+      "baseExp": 3467,
+      "jobExp": 3481,
+      "attackMin": 1195,
+      "attackMax": 129,
+      "defense": 86,
+      "magicDefense": 48,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1652,

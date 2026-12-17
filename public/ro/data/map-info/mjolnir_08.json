@@ -3,11 +3,11 @@
   "name": "妙勒妙勒尼山脈南區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 251,
-  "normalMonsterCount": 251,
+  "totalMonsters": 492,
+  "normalMonsterCount": 492,
   "levelRange": {
     "min": 55,
-    "max": 59
+    "max": 55
   },
   "fullLevelRange": {
     "min": 55,
@@ -22,16 +22,10 @@
       "count": 169
     },
     {
-      "id": 1118,
-      "name": "噬人花",
-      "level": 59,
-      "count": 36
-    },
-    {
-      "id": 1166,
-      "name": "野豬",
-      "level": 59,
-      "count": 36
+      "id": 21089,
+      "name": "冠葉蚯",
+      "level": 55,
+      "count": 169
     }
   ],
   "resourceMonsters": [
@@ -495,6 +489,32 @@
       ]
     },
     {
+      "id": 21089,
+      "aegisName": "TW_CROWNED_LEAF_W_21089",
+      "name": "冠葉蚯",
+      "count": 169,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1487,
+      "baseExp": 489,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 52,
+      "defense": 79,
+      "magicDefense": 8,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1118,
       "aegisName": "FLORA",
       "name": "噬人花",
@@ -739,6 +759,84 @@
           "description": "VIT+3。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21090,
+      "aegisName": "TW_2100236_21090",
+      "name": "飛蛾怪",
+      "count": 36,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 174,
+      "attackMax": 31,
+      "defense": 99,
+      "magicDefense": 29,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21101,
+      "aegisName": "TW_2100498_21101",
+      "name": "櫻花之熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2158,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 181,
+      "attackMax": 23,
+      "defense": 126,
+      "magicDefense": 3,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21103,
+      "aegisName": "TW_2100212_21103",
+      "name": "多哈龍",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2158,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 181,
+      "attackMax": 23,
+      "defense": 126,
+      "magicDefense": 3,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

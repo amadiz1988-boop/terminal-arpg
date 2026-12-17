@@ -3,8 +3,8 @@
   "name": "毀葛原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 178,
-  "normalMonsterCount": 178,
+  "totalMonsters": 335,
+  "normalMonsterCount": 335,
   "levelRange": {
     "min": 43,
     "max": 50
@@ -22,8 +22,20 @@
       "count": 87
     },
     {
+      "id": 21036,
+      "name": "虎魚鬥士",
+      "level": 50,
+      "count": 87
+    },
+    {
       "id": 1073,
       "name": "卡拉蟹",
+      "level": 43,
+      "count": 35
+    },
+    {
+      "id": 21040,
+      "name": "維京虎魚",
       "level": 43,
       "count": 35
     },
@@ -408,6 +420,32 @@
       ]
     },
     {
+      "id": 21040,
+      "aegisName": "TW_2100500_21040",
+      "name": "維京虎魚",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 43,
+      "hp": 1004,
+      "baseExp": 336,
+      "jobExp": 285,
+      "attackMin": 52,
+      "attackMax": 10,
+      "defense": 36,
+      "magicDefense": 11,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1074,
       "aegisName": "SHELLFISH",
       "name": "貝殼魔靈",
@@ -775,6 +813,58 @@
           "description": "給予卡拉蟹的傷害,+30%。\nATK+5。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21034,
+      "aegisName": "TW_2100192_21034",
+      "name": "虎魚女巫",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 50,
+      "hp": 1194,
+      "baseExp": 416,
+      "jobExp": 346,
+      "attackMin": 101,
+      "attackMax": 22,
+      "defense": 70,
+      "magicDefense": 7,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21036,
+      "aegisName": "TW_2100074_21036",
+      "name": "虎魚鬥士",
+      "count": 87,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 50,
+      "hp": 1326,
+      "baseExp": 397,
+      "jobExp": 346,
+      "attackMin": 71,
+      "attackMax": 22,
+      "defense": 43,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

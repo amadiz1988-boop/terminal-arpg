@@ -3,8 +3,8 @@
   "name": "秀發茲發德 國界檢查站",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 103,
-  "normalMonsterCount": 103,
+  "totalMonsters": 205,
+  "normalMonsterCount": 205,
   "levelRange": {
     "min": 65,
     "max": 73
@@ -22,8 +22,20 @@
       "count": 68
     },
     {
+      "id": 21231,
+      "name": "庫洛米濃",
+      "level": 73,
+      "count": 68
+    },
+    {
       "id": 1139,
       "name": "螳螂",
+      "level": 65,
+      "count": 34
+    },
+    {
+      "id": 21233,
+      "name": "馬蜂",
       "level": 65,
       "count": 34
     }
@@ -153,6 +165,32 @@
           "description": "STR+3。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21233,
+      "aegisName": "TW_HORNET_21233",
+      "name": "馬蜂",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 90,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1368,
@@ -363,6 +401,32 @@
           "description": "受到物理傷害時,當習得自動念咒、天使之賜福2技能、天使之賜福10技能時,可使用10技能天使之賜福。\n飛行魔書、猴桃木、甜餅人、海豹寶寶卡片一起裝備時,詠唱時間-10%。\n技能使用時SP消耗量,-10%。\nVIT+10。\n當套裝裝備者是服事系列角色時,從惡魔型和不死型怪受到的傷害-30%,打死惡魔型和不死型怪時,所得到的經驗值+5%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21231,
+      "aegisName": "TW_KUROMINO_21231",
+      "name": "庫洛米濃",
+      "count": 68,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 73,
+      "hp": 3408,
+      "baseExp": 804,
+      "jobExp": 706,
+      "attackMin": 278,
+      "attackMax": 82,
+      "defense": 158,
+      "magicDefense": 42,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

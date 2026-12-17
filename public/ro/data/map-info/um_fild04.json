@@ -3,11 +3,11 @@
   "name": "汶巴拉滬家叢林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 94,
-  "normalMonsterCount": 94,
+  "totalMonsters": 177,
+  "normalMonsterCount": 177,
   "levelRange": {
     "min": 64,
-    "max": 72
+    "max": 70
   },
   "fullLevelRange": {
     "min": 48,
@@ -22,16 +22,22 @@
       "count": 38
     },
     {
+      "id": 21459,
+      "name": "多哈龍",
+      "level": 70,
+      "count": 38
+    },
+    {
+      "id": 21453,
+      "name": "冠葉蚯",
+      "level": 64,
+      "count": 21
+    },
+    {
       "id": 1495,
       "name": "石砲火樹",
       "level": 64,
       "count": 19
-    },
-    {
-      "id": 1497,
-      "name": "機木人",
-      "level": 72,
-      "count": 12
     }
   ],
   "resourceMonsters": [
@@ -531,6 +537,32 @@
       ]
     },
     {
+      "id": 21453,
+      "aegisName": "TW_CROWNED_LEAF_W_21453",
+      "name": "冠葉蚯",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 64,
+      "hp": 1840,
+      "baseExp": 600,
+      "jobExp": 544,
+      "attackMin": 175,
+      "attackMax": 53,
+      "defense": 88,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1498,
       "aegisName": "WOOTAN_SHOOTER",
       "name": "伍坦彈弓手",
@@ -1023,6 +1055,58 @@
       ]
     },
     {
+      "id": 21458,
+      "aegisName": "TW_2100124_21458",
+      "name": "武鬥白虎",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2160,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 190,
+      "attackMax": 45,
+      "defense": 75,
+      "magicDefense": 15,
+      "size": "小型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21459,
+      "aegisName": "TW_2100212_21459",
+      "name": "多哈龍",
+      "count": 38,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2160,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 190,
+      "attackMax": 45,
+      "defense": 75,
+      "magicDefense": 15,
+      "size": "小型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1497,
       "aegisName": "WOODEN_GOLEM",
       "name": "機木人",
@@ -1144,6 +1228,32 @@
           "description": "HP恢復力+30%。\nDEF+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21457,
+      "aegisName": "TW_MANEATER_FLOWE_21457",
+      "name": "食人花妖",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 72,
+      "hp": 3631,
+      "baseExp": 789,
+      "jobExp": 692,
+      "attackMin": 292,
+      "attackMax": 42,
+      "defense": 249,
+      "magicDefense": 26,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

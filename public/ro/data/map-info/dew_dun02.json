@@ -3,8 +3,8 @@
   "name": "伊斯坦納洞穴",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 112,
-  "normalMonsterCount": 112,
+  "totalMonsters": 152,
+  "normalMonsterCount": 152,
   "levelRange": {
     "min": 85,
     "max": 88
@@ -26,6 +26,12 @@
       "name": "布托異竺",
       "level": 88,
       "count": 40
+    },
+    {
+      "id": 21591,
+      "name": "殺手娃娃",
+      "level": 85,
+      "count": 25
     }
   ],
   "resourceMonsters": [],
@@ -230,6 +236,32 @@
       ]
     },
     {
+      "id": 21591,
+      "aegisName": "TW_2100013_21591",
+      "name": "殺手娃娃",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 85,
+      "hp": 3235,
+      "baseExp": 1018,
+      "jobExp": 953,
+      "attackMin": 289,
+      "attackMax": 182,
+      "defense": 63,
+      "magicDefense": 89,
+      "size": "小型",
+      "race": "無形",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2155,
       "aegisName": "BUTOIJO",
       "name": "布托異竺",
@@ -303,6 +335,32 @@
           "description": "對天使型怪的物理傷害再+20%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21592,
+      "aegisName": "TW_2100015_21592",
+      "name": "怪手",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 88,
+      "hp": 5381,
+      "baseExp": 1069,
+      "jobExp": 1004,
+      "attackMin": 379,
+      "attackMax": 102,
+      "defense": 77,
+      "magicDefense": 12,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

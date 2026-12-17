@@ -3,8 +3,8 @@
   "name": "拉赫冰穴 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 89,
-  "normalMonsterCount": 89,
+  "totalMonsters": 177,
+  "normalMonsterCount": 177,
   "levelRange": {
     "min": 98,
     "max": 98
@@ -18,6 +18,12 @@
     {
       "id": 1776,
       "name": "小雪獸",
+      "level": 98,
+      "count": 76
+    },
+    {
+      "id": 21442,
+      "name": "魔法水晶",
       "level": 98,
       "count": 76
     }
@@ -135,6 +141,32 @@
           "description": "FLEE+5, 完全回避+3,\n對水屬性怪物造成物理傷害加10%,對魚貝怪物 CRI+15\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21443,
+      "aegisName": "TW_2100101_21443",
+      "name": "水晶蝴蝶",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 406,
+      "attackMax": 35,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1776,
@@ -359,6 +391,32 @@
       ]
     },
     {
+      "id": 21442,
+      "aegisName": "TW_2100291_21442",
+      "name": "魔法水晶",
+      "count": 76,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 9940,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 304,
+      "attackMax": 100,
+      "defense": 64,
+      "magicDefense": 38,
+      "size": "小型",
+      "race": "無形",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1780,
       "aegisName": "MUSCIPULAR",
       "name": "吃人草",
@@ -480,6 +538,32 @@
           "description": "受到近距離物理傷害時有機率對自己發動治癒術 Lv.1, 敏捷性增加Lv.1\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21444,
+      "aegisName": "TW_2100102_21444",
+      "name": "水晶石人",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 11589,
+      "baseExp": 1706,
+      "jobExp": 1547,
+      "attackMin": 606,
+      "attackMax": 76,
+      "defense": 114,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1778,

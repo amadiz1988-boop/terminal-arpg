@@ -3,11 +3,11 @@
   "name": "彩虹橋高塔 3樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 29,
-  "normalMonsterCount": 29,
+  "totalMonsters": 44,
+  "normalMonsterCount": 44,
   "levelRange": {
     "min": 147,
-    "max": 155
+    "max": 151
   },
   "fullLevelRange": {
     "min": 147,
@@ -22,6 +22,12 @@
       "count": 15
     },
     {
+      "id": 21798,
+      "name": "刺客娃娃",
+      "level": 148,
+      "count": 6
+    },
+    {
       "id": 2368,
       "name": "元素鬼火(綠)",
       "level": 147,
@@ -32,12 +38,6 @@
       "name": "元素鬼火(褐)",
       "level": 151,
       "count": 5
-    },
-    {
-      "id": 2371,
-      "name": "頑靈惡童",
-      "level": 155,
-      "count": 3
     }
   ],
   "resourceMonsters": [],
@@ -129,6 +129,32 @@
           "description": "MATK+10,念屬性魔法攻擊力+5%。\n精煉+9以上時,念屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21799,
+      "aegisName": "TW_2100125_21799",
+      "name": "刺客娃娃",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 147,
+      "hp": 131513,
+      "baseExp": 7071,
+      "jobExp": 7669,
+      "attackMin": 1416,
+      "attackMax": 1561,
+      "defense": 84,
+      "magicDefense": 51,
+      "size": "小型",
+      "race": "無形",
+      "element": "念 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2366,
@@ -293,6 +319,58 @@
       ]
     },
     {
+      "id": 21798,
+      "aegisName": "TW_2100125_21798",
+      "name": "刺客娃娃",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 148,
+      "hp": 134615,
+      "baseExp": 7225,
+      "jobExp": 7748,
+      "attackMin": 1861,
+      "attackMax": 1213,
+      "defense": 74,
+      "magicDefense": 42,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21802,
+      "aegisName": "TW_2100082_21802",
+      "name": "賽門",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 148,
+      "hp": 134615,
+      "baseExp": 7225,
+      "jobExp": 7748,
+      "attackMin": 1861,
+      "attackMax": 1213,
+      "defense": 74,
+      "magicDefense": 42,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2370,
       "aegisName": "LICHTERN_G",
       "name": "元素鬼火(褐)",
@@ -378,6 +456,32 @@
           "description": "MATK+10,地屬性魔法攻擊力+5%。\n精煉+9以上時,地屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21803,
+      "aegisName": "TW_2100125_21803",
+      "name": "刺客娃娃",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 151,
+      "hp": 133451,
+      "baseExp": 7214,
+      "jobExp": 7537,
+      "attackMin": 1547,
+      "attackMax": 1594,
+      "defense": 120,
+      "magicDefense": 57,
+      "size": "小型",
+      "race": "無形",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2371,
@@ -477,6 +581,32 @@
           "description": "ATK+5、MATK+5。\n武器為書籍,精煉+10以上時ATK+20、MATK+20,精煉+14以上時ATK再+20、MATK再+20。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21804,
+      "aegisName": "TW_2100125_21804",
+      "name": "刺客娃娃",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 155,
+      "hp": 151548,
+      "baseExp": 8676,
+      "jobExp": 8581,
+      "attackMin": 2091,
+      "attackMax": 1607,
+      "defense": 204,
+      "magicDefense": 141,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

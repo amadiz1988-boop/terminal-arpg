@@ -3,8 +3,8 @@
   "name": "巴勒攸 馬西瓦哥",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 176,
-  "normalMonsterCount": 176,
+  "totalMonsters": 350,
+  "normalMonsterCount": 350,
   "levelRange": {
     "min": 100,
     "max": 115
@@ -26,6 +26,18 @@
       "name": "邪魔馬",
       "level": 115,
       "count": 67
+    },
+    {
+      "id": 21497,
+      "name": "酷猴小皮",
+      "level": 115,
+      "count": 67
+    },
+    {
+      "id": 21501,
+      "name": "彈跳殭屍",
+      "level": 105,
+      "count": 47
     },
     {
       "id": 2316,
@@ -147,6 +159,32 @@
           "description": "基本屬性VIT每10 MHP+200。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21499,
+      "aegisName": "TW_2100552_21499",
+      "name": "愛莉娃",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 10617,
+      "baseExp": 1456,
+      "jobExp": 1316,
+      "attackMin": 563,
+      "attackMax": 715,
+      "defense": 100,
+      "magicDefense": 26,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2314,
@@ -275,6 +313,58 @@
       ]
     },
     {
+      "id": 21498,
+      "aegisName": "TW_2100527_21498",
+      "name": "冰靈",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 11589,
+      "baseExp": 1625,
+      "jobExp": 1547,
+      "attackMin": 441,
+      "attackMax": 251,
+      "defense": 76,
+      "magicDefense": 21,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21501,
+      "aegisName": "TW_2100519_21501",
+      "name": "彈跳殭屍",
+      "count": 47,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 11589,
+      "baseExp": 1625,
+      "jobExp": 1547,
+      "attackMin": 441,
+      "attackMax": 251,
+      "defense": 76,
+      "magicDefense": 21,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2313,
       "aegisName": "TIKBALANG",
       "name": "邪魔馬",
@@ -348,6 +438,32 @@
           "description": "MATK+10,風屬性魔法攻擊力+5%。\n精煉+9以上時,風屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21497,
+      "aegisName": "TW_2100529_21497",
+      "name": "酷猴小皮",
+      "count": 67,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 20150,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 842,
+      "attackMax": 115,
+      "defense": 84,
+      "magicDefense": 34,
+      "size": "大型",
+      "race": "動物",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

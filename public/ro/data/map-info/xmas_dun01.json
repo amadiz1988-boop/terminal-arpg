@@ -3,10 +3,10 @@
   "name": "薑餅城玩具工廠倉庫",
   "category": "NORMAL_DUNGEON",
   "dungeon": null,
-  "totalMonsters": 181,
-  "normalMonsterCount": 179,
+  "totalMonsters": 358,
+  "normalMonsterCount": 356,
   "levelRange": {
-    "min": 30,
+    "min": 35,
     "max": 37
   },
   "fullLevelRange": {
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21332,
+      "name": "彈跳侏儒",
+      "level": 35,
+      "count": 122
+    },
     {
       "id": 1265,
       "name": "綠餅人",
@@ -26,18 +32,6 @@
       "name": "甜餅人",
       "level": 37,
       "count": 49
-    },
-    {
-      "id": 1031,
-      "name": "波波利",
-      "level": 30,
-      "count": 24
-    },
-    {
-      "id": 1242,
-      "name": "冰波利",
-      "level": 37,
-      "count": 24
     }
   ],
   "resourceMonsters": [],
@@ -428,6 +422,32 @@
       ]
     },
     {
+      "id": 21334,
+      "aegisName": "TW_2100127_21334",
+      "name": "金剛克拉多",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 30,
+      "hp": 489,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 31,
+      "attackMax": 20,
+      "defense": 36,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1265,
       "aegisName": "COOKIE",
       "name": "綠餅人",
@@ -674,6 +694,32 @@
       ]
     },
     {
+      "id": 21332,
+      "aegisName": "TW_2100100_21332",
+      "name": "彈跳侏儒",
+      "count": 122,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 35,
+      "hp": 597,
+      "baseExp": 265,
+      "jobExp": 216,
+      "attackMin": 42,
+      "attackMax": 25,
+      "defense": 56,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1242,
       "aegisName": "MARIN",
       "name": "冰波利",
@@ -918,6 +964,58 @@
           "description": "每次擊殺天使型怪時,所得到的經驗值+10%,從天使型怪受到的傷害+20%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21333,
+      "aegisName": "TW_2100012_21333",
+      "name": "惡魔痞子",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 37,
+      "hp": 661,
+      "baseExp": 279,
+      "jobExp": 230,
+      "attackMin": 52,
+      "attackMax": 35,
+      "defense": 48,
+      "magicDefense": 36,
+      "size": "小型",
+      "race": "Demihuman",
+      "element": "聖 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21335,
+      "aegisName": "TW_2100296_21335",
+      "name": "暴走鴨戰士",
+      "count": 29,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 37,
+      "hp": 661,
+      "baseExp": 279,
+      "jobExp": 230,
+      "attackMin": 52,
+      "attackMax": 35,
+      "defense": 48,
+      "magicDefense": 36,
+      "size": "小型",
+      "race": "Demihuman",
+      "element": "聖 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1249,

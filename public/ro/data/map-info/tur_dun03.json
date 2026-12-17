@@ -3,10 +3,10 @@
   "name": "良龜村",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 102,
-  "normalMonsterCount": 102,
+  "totalMonsters": 161,
+  "normalMonsterCount": 161,
   "levelRange": {
-    "min": 90,
+    "min": 94,
     "max": 100
   },
   "fullLevelRange": {
@@ -28,10 +28,16 @@
       "count": 35
     },
     {
-      "id": 1314,
-      "name": "果樹龜",
-      "level": 90,
-      "count": 15
+      "id": 21609,
+      "name": "幼蟲惡靈",
+      "level": 94,
+      "count": 23
+    },
+    {
+      "id": 21619,
+      "name": "星槌鴨戰士",
+      "level": 100,
+      "count": 21
     }
   ],
   "resourceMonsters": [],
@@ -159,6 +165,32 @@
           "description": "受到暗屬性、不死屬性的攻擊減少15%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21576,
+      "aegisName": "TW_2100056_21576",
+      "name": "大尾蛇狐",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 5841,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 361,
+      "attackMax": 56,
+      "defense": 144,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "動物",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1319,
@@ -407,6 +439,32 @@
       ]
     },
     {
+      "id": 21609,
+      "aegisName": "TW_2100007_21609",
+      "name": "幼蟲惡靈",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 94,
+      "hp": 8346,
+      "baseExp": 1274,
+      "jobExp": 1203,
+      "attackMin": 318,
+      "attackMax": 150,
+      "defense": 127,
+      "magicDefense": 38,
+      "size": "中型",
+      "race": "動物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1318,
       "aegisName": "HEATER",
       "name": "火焰龜",
@@ -530,6 +588,32 @@
       ]
     },
     {
+      "id": 21620,
+      "aegisName": "TW_2100989_21620",
+      "name": "酷力飛天豬",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 7681,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 433,
+      "attackMax": 79,
+      "defense": 199,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "動物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1315,
       "aegisName": "ASSULTER",
       "name": "風靈龜",
@@ -651,6 +735,32 @@
           "description": "暴擊傷害+10%。\n對玩家人類型、人類型暴擊率+7%。\n搭配果樹龜、岩石龜、水靈龜、火焰龜卡片時,物理攻擊時可施展自動念咒、無視體型攻擊1技能。\nSTR+10,\nMAXHP+20%,\nHP恢復力+50%。\n每次擊殺敵人時,會隨機掉落紅色藥水。\n若劍士系列的角色裝備時,紅色/黃色/白色藥水的恢復量+50%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21619,
+      "aegisName": "TW_2100047_21619",
+      "name": "星槌鴨戰士",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 8772,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 67,
+      "defense": 169,
+      "magicDefense": 49,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2076,

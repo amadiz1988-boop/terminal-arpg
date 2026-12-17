@@ -3,10 +3,10 @@
   "name": "爾邁斯 瀑雷德",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 321,
-  "normalMonsterCount": 319,
+  "totalMonsters": 587,
+  "normalMonsterCount": 585,
   "levelRange": {
-    "min": 80,
+    "min": 83,
     "max": 83
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 174
     },
     {
-      "id": 1372,
-      "name": "魔羌",
-      "level": 80,
-      "count": 46
-    },
-    {
-      "id": 1386,
-      "name": "沙妖",
-      "level": 81,
-      "count": 46
+      "id": 21249,
+      "name": "鴨戰士",
+      "level": 83,
+      "count": 174
     }
   ],
   "resourceMonsters": [
@@ -1032,6 +1026,32 @@
       ]
     },
     {
+      "id": 21245,
+      "aegisName": "TW_BLACK_CAT_21245",
+      "name": "黑貓",
+      "count": 46,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 2905,
+      "baseExp": 869,
+      "jobExp": 809,
+      "attackMin": 281,
+      "attackMax": 60,
+      "defense": 95,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "動物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1386,
       "aegisName": "SLEEPER",
       "name": "沙妖",
@@ -1153,6 +1173,32 @@
           "description": "打死魚貝系怪物時,有機率得到'睡眠的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21262,
+      "aegisName": "TW_BUBU_21262",
+      "name": "布布",
+      "count": 46,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 4505,
+      "baseExp": 1001,
+      "jobExp": 889,
+      "attackMin": 332,
+      "attackMax": 48,
+      "defense": 101,
+      "magicDefense": 29,
+      "size": "中型",
+      "race": "無形",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1376,
@@ -1375,6 +1421,32 @@
           "description": "對無屬性攻擊的抗性+15%。\n心靈爆破的傷害,+5%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21249,
+      "aegisName": "TW_2100048_21249",
+      "name": "鴨戰士",
+      "count": 174,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 83,
+      "hp": 4454,
+      "baseExp": 986,
+      "jobExp": 921,
+      "attackMin": 305,
+      "attackMax": 41,
+      "defense": 69,
+      "magicDefense": 44,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

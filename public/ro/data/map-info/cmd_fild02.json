@@ -3,10 +3,10 @@
   "name": "克魔島克克魔海邊",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 273,
-  "normalMonsterCount": 273,
+  "totalMonsters": 543,
+  "normalMonsterCount": 543,
   "levelRange": {
-    "min": 45,
+    "min": 47,
     "max": 47
   },
   "fullLevelRange": {
@@ -22,10 +22,10 @@
       "count": 162
     },
     {
-      "id": 1391,
-      "name": "啤酒企鵝",
-      "level": 45,
-      "count": 40
+      "id": 21203,
+      "name": "海星人",
+      "level": 47,
+      "count": 162
     }
   ],
   "resourceMonsters": [],
@@ -141,6 +141,32 @@
           "description": "給予海星的傷害+30%,ATK+5。\n卡拉蟹、貝殼魔靈、海星卡片全部裝備後,打死魚貝類怪物時,有30%的機率會掉落生魚片。\n給予水屬性怪物+30%的傷害。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21040,
+      "aegisName": "TW_2100500_21040",
+      "name": "維京虎魚",
+      "count": 27,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 43,
+      "hp": 1004,
+      "baseExp": 336,
+      "jobExp": 285,
+      "attackMin": 52,
+      "attackMax": 10,
+      "defense": 36,
+      "magicDefense": 11,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1391,
@@ -264,6 +290,32 @@
           "description": "打死昆蟲型怪時隨機的掉落,蘋果、香蕉、紅蘿蔔汁,每當飲用果汁的時HP恢復量,+50%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21199,
+      "aegisName": "TW_2100290_21199",
+      "name": "虎魚拳擊手",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 45,
+      "hp": 982,
+      "baseExp": 369,
+      "jobExp": 301,
+      "attackMin": 81,
+      "attackMax": 35,
+      "defense": 70,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1317,
@@ -512,6 +564,32 @@
       ]
     },
     {
+      "id": 21203,
+      "aegisName": "TW_2100006_21203",
+      "name": "海星人",
+      "count": 162,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1300,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 72,
+      "attackMax": 40,
+      "defense": 42,
+      "magicDefense": 16,
+      "size": "中型",
+      "race": "動物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1074,
       "aegisName": "SHELLFISH",
       "name": "貝殼魔靈",
@@ -756,6 +834,58 @@
           "description": "給予貝殼魔靈的傷害,+30%。\nATK+5。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21034,
+      "aegisName": "TW_2100192_21034",
+      "name": "虎魚女巫",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 50,
+      "hp": 1194,
+      "baseExp": 416,
+      "jobExp": 346,
+      "attackMin": 101,
+      "attackMax": 22,
+      "defense": 70,
+      "magicDefense": 7,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21036,
+      "aegisName": "TW_2100074_21036",
+      "name": "虎魚鬥士",
+      "count": 28,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 50,
+      "hp": 1326,
+      "baseExp": 397,
+      "jobExp": 346,
+      "attackMin": 71,
+      "attackMax": 22,
+      "defense": 43,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1313,

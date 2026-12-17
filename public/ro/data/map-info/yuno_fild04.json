@@ -3,10 +3,10 @@
   "name": "爾邁斯 瀑雷德",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 240,
-  "normalMonsterCount": 238,
+  "totalMonsters": 445,
+  "normalMonsterCount": 443,
   "levelRange": {
-    "min": 73,
+    "min": 83,
     "max": 83
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 133
     },
     {
-      "id": 1368,
-      "name": "邪惡向日葵",
-      "level": 73,
-      "count": 36
-    },
-    {
-      "id": 1372,
-      "name": "魔羌",
-      "level": 80,
-      "count": 36
+      "id": 21249,
+      "name": "鴨戰士",
+      "level": 83,
+      "count": 133
     }
   ],
   "resourceMonsters": [
@@ -675,6 +669,32 @@
       ]
     },
     {
+      "id": 21231,
+      "aegisName": "TW_KUROMINO_21231",
+      "name": "庫洛米濃",
+      "count": 36,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 73,
+      "hp": 3408,
+      "baseExp": 804,
+      "jobExp": 706,
+      "attackMin": 278,
+      "attackMax": 82,
+      "defense": 158,
+      "magicDefense": 42,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1372,
       "aegisName": "GOAT",
       "name": "魔羌",
@@ -784,6 +804,32 @@
           "description": "當精練+5以下時,DEF+2,MDEF+5。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21245,
+      "aegisName": "TW_BLACK_CAT_21245",
+      "name": "黑貓",
+      "count": 36,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 2905,
+      "baseExp": 869,
+      "jobExp": 809,
+      "attackMin": 281,
+      "attackMax": 60,
+      "defense": 95,
+      "magicDefense": 43,
+      "size": "中型",
+      "race": "動物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1376,
@@ -1006,6 +1052,32 @@
           "description": "對無屬性攻擊的抗性+15%。\n心靈爆破的傷害,+5%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21249,
+      "aegisName": "TW_2100048_21249",
+      "name": "鴨戰士",
+      "count": 133,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 83,
+      "hp": 4454,
+      "baseExp": 986,
+      "jobExp": 921,
+      "attackMin": 305,
+      "attackMax": 41,
+      "defense": 69,
+      "magicDefense": 44,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1388,

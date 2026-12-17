@@ -9,8 +9,8 @@
     "floorLabel": "4樓",
     "order": 4
   },
-  "totalMonsters": 180,
-  "normalMonsterCount": 180,
+  "totalMonsters": 247,
+  "normalMonsterCount": 247,
   "levelRange": {
     "min": 34,
     "max": 57
@@ -44,12 +44,6 @@
       "name": "海葵",
       "level": 34,
       "count": 30
-    },
-    {
-      "id": 1142,
-      "name": "氣泡蟲",
-      "level": 51,
-      "count": 20
     }
   ],
   "resourceMonsters": [],
@@ -179,6 +173,32 @@
       ]
     },
     {
+      "id": 21349,
+      "aegisName": "TW_2101033_21349",
+      "name": "綠藻精",
+      "count": 11,
+      "respawnMinMs": 150000,
+      "respawnMaxMs": 300000,
+      "level": 34,
+      "hp": 661,
+      "baseExp": 259,
+      "jobExp": 210,
+      "attackMin": 31,
+      "attackMax": 6,
+      "defense": 20,
+      "magicDefense": 32,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1142,
       "aegisName": "MARINE_SPHERE",
       "name": "氣泡蟲",
@@ -276,6 +296,32 @@
           "description": "可使用[怒爆]Lv3技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21362,
+      "aegisName": "TW_2100102_21362",
+      "name": "水晶石人",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 51,
+      "hp": 1831,
+      "baseExp": 426,
+      "jobExp": 373,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 41,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1158,
@@ -512,6 +558,32 @@
       ]
     },
     {
+      "id": 21357,
+      "aegisName": "TW_2100237_21357",
+      "name": "章頭鼠目",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 52,
+      "hp": 1716,
+      "baseExp": 436,
+      "jobExp": 383,
+      "attackMin": 89,
+      "attackMax": 30,
+      "defense": 44,
+      "magicDefense": 11,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1045,
       "aegisName": "MARC",
       "name": "馬克",
@@ -621,6 +693,32 @@
           "description": "可避免陷入冰凍的狀態。\n對水屬性的攻擊,可-5% 的傷害度。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21358,
+      "aegisName": "TW_2100238_21358",
+      "name": "章頭虎目",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 56,
+      "hp": 1963,
+      "baseExp": 477,
+      "jobExp": 424,
+      "attackMin": 105,
+      "attackMax": 25,
+      "defense": 55,
+      "magicDefense": 24,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1069,
@@ -746,6 +844,32 @@
       ]
     },
     {
+      "id": 21359,
+      "aegisName": "TW_2101020_21359",
+      "name": "妖魅虎魚",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 57,
+      "hp": 2203,
+      "baseExp": 488,
+      "jobExp": 435,
+      "attackMin": 122,
+      "attackMax": 35,
+      "defense": 52,
+      "magicDefense": 12,
+      "size": "大型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1264,
       "aegisName": "MERMAN",
       "name": "人魚士兵",
@@ -867,6 +991,32 @@
           "description": "HP恢復力+10%,SP恢復力+10%。\n與玩具士兵、虎蜥人、鱷魚人、刺尾蜻蜓卡片一起裝備時,遠距離物理攻擊傷害+20%。\nAGI+5,DEX+3。\n誘導攻擊+20% (每次命中的攻擊)\n若套裝裝備者為弓箭手系列角色時,擊殺喵族、動物型怪得到的經驗值+5%,物理攻擊時有機率讓喵族、動物型怪陷入頻死狀態。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21363,
+      "aegisName": "TW_2100116_21363",
+      "name": "藍影巫婆",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 60,
+      "hp": 2324,
+      "baseExp": 521,
+      "jobExp": 468,
+      "attackMin": 121,
+      "attackMax": 32,
+      "defense": 62,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

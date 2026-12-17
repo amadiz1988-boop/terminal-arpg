@@ -3,8 +3,8 @@
   "name": "艾爾帕蘭鐘塔 地上3樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 131,
-  "normalMonsterCount": 131,
+  "totalMonsters": 261,
+  "normalMonsterCount": 261,
   "levelRange": {
     "min": 88,
     "max": 88
@@ -20,6 +20,12 @@
       "name": "鐘怪",
       "level": 88,
       "count": 109
+    },
+    {
+      "id": 21416,
+      "name": "刺客娃娃",
+      "level": 88,
+      "count": 90
     }
   ],
   "resourceMonsters": [],
@@ -135,6 +141,32 @@
           "description": "每次擊殺怪物時,有機率會掉落神秘箱子。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21406,
+      "aegisName": "TW_2100125_21406",
+      "name": "刺客娃娃",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 56,
+      "hp": 1707,
+      "baseExp": 477,
+      "jobExp": 424,
+      "attackMin": 131,
+      "attackMax": 22,
+      "defense": 63,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1195,
@@ -258,6 +290,32 @@
           "description": "INT+1,服事系列角色裝備時,INT+1,MDEF+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21385,
+      "aegisName": "TW_2100125_21385",
+      "name": "刺客娃娃",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 74,
+      "hp": 2855,
+      "baseExp": 780,
+      "jobExp": 720,
+      "attackMin": 216,
+      "attackMax": 22,
+      "defense": 61,
+      "magicDefense": 38,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1193,
@@ -482,6 +540,58 @@
       ]
     },
     {
+      "id": 21415,
+      "aegisName": "TW_2100503_21415",
+      "name": "特種花蕾",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 88,
+      "hp": 5664,
+      "baseExp": 1069,
+      "jobExp": 1004,
+      "attackMin": 345,
+      "attackMax": 48,
+      "defense": 106,
+      "magicDefense": 53,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21416,
+      "aegisName": "TW_2100125_21416",
+      "name": "刺客娃娃",
+      "count": 90,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 88,
+      "hp": 5664,
+      "baseExp": 1069,
+      "jobExp": 1004,
+      "attackMin": 345,
+      "attackMax": 48,
+      "defense": 106,
+      "magicDefense": 53,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1270,
       "aegisName": "C_TOWER_MANAGER",
       "name": "鐘塔守護者",
@@ -603,6 +713,32 @@
           "description": "INT+1。\n技能變動詠唱時間-5%,鐘怪、古鐘魔、朽魔卡片一起裝備時,MDEF+3,DEF+3。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21414,
+      "aegisName": "TW_2100125_21414",
+      "name": "刺客娃娃",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 6425,
+      "baseExp": 1103,
+      "jobExp": 1038,
+      "attackMin": 397,
+      "attackMax": 70,
+      "defense": 96,
+      "magicDefense": 60,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }
