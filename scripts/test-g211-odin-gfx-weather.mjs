@@ -294,11 +294,12 @@ function gfxRig(map, vendor = {}, Camera = null) {
 }
 
 void test('odin-gfx 接線（cave-nebula）：換圖算好的洞穴（含 enclosed）沒有天氣、天空是那張洞穴星雲；野外晚上帶今晚那張；建築室內照舊', () => {
-  const ms = gt(0, '21:00'), sky = map => { const r = gfxRig(map); r.gfx.forceTime(ms); r.gfx.forceWeather('rain'); r.frame(); r.frame(); return { env: r.gfx.diagnostics().env, look: skyLook() }; };
+  const ms = gt(5, '21:00'), sky = map => { // 第 5 晚：prt_fild08 和第 0 晚不同張（odin-gfx 傳的是 nightOf(時鐘)）
+    const r = gfxRig(map); r.gfx.forceTime(ms); r.gfx.forceWeather('rain'); r.frame(); r.frame(); return { env: r.gfx.diagnostics().env, look: skyLook() }; };
   setSkyCave('prt_fild08', true); const shut = sky('prt_fild08');
   assert.equal(shut.env.weather, 'clear', 'enclosed 洞穴不下雨'); assert.deepEqual([shut.look.cave, shut.look.nebula], [true, caveNebula('prt_fild08')]);
   setSkyCave('', false); const wet = sky('prt_fild08');
-  assert.equal(wet.env.weather, 'rain'); assert.equal(wet.look.cave, undefined); assert.equal(wet.look.nebula, wildNebula('prt_fild08', nightOf(ms)), '野外：今晚那張（雨夜由 photoOf 照舊用雲）');
+  assert.equal(wet.env.weather, 'rain'); assert.equal(wet.look.cave, undefined); assert.equal(wet.look.nebula, wildNebula('prt_fild08', nightOf(ms)), '野外：今晚那張（雨夜由 photoOf 照舊用雲）'); assert.notEqual(wet.look.nebula, wildNebula('prt_fild08', 0));
   assert.equal(sky('gef_dun00').look.cave, true, '地下城名＝洞穴');
   setSkyCave('prt_in', false); assert.equal(sky('prt_in').look, DEFAULT_LOOK, '建築室內（hunt-stage 用 DB.isIndoor 算成不是洞穴）：原本的晴天'); setSkyCave('', false);
   setSkyLook(null);

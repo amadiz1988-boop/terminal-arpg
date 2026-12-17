@@ -99,7 +99,7 @@ export const NEBULAE = Object.freeze({
   yso: nebula('nebula-yso', 0.58, WHOLE, { sha256: '68ee7c07df578b07ef87f1cf647f5c7b9cb74d66d687df882dca951796751501', bytes: 115238, px: 2048 }, { sha256: '670c7d379436c1ade8593ec80a73b127db69df021ea0578afb27a3354004d358', bytes: 54486, px: 1024 }),
   lion: nebula('nebula-lion', 0.7, [0, 0.5, 0.2], { sha256: 'f4ac0b3209cf5326e2c9ceee7543517cb2ec7ca3a54af9bc31ea9446d05b0a8c', bytes: 53644, px: 1024 }, { sha256: 'd683dbba5dca9ae20dfa1f585049bacaea5cc156a0cbf5f8d8b5c766c68db2d5', bytes: 20174, px: 512 }),
 });
-const entryOf = kind => (Object.hasOwn(SKY_PHOTOS, kind) ? SKY_PHOTOS[kind] : NEBULAE[kind]);
+const entryOf = kind => SKY_PHOTOS[kind] ?? NEBULAE[kind]; // kind 只來自 photoOf（已擋原型鍵）
 export const skyPhotoUrl = (kind, small) => { const p = entryOf(kind), f = small ? p.small : p.big; return `${SKY_ROOT}${p.file}${small ? '' : p.nebula ? '-hd' : '-4k'}.webp?v=${f.sha256.slice(0, 12)}`; };
 // fade：換照片幾秒混完；drift／period：雲飄＝整張照片左右慢慢擺（u 的振幅、秒；只擺不轉，太陽留在 uSun 附近）；night：夜景照片壓暗（ref/skymock.py）；
 // retry：下載失敗多久後再試（毫秒）；units：用的貼圖單元（Legacy 用 0～、畫面增強 8～13）；strips：上傳切幾條、一幀一條（4096×1024 一次上傳

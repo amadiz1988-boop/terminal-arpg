@@ -81,8 +81,8 @@ void test('skyLookOf：洞穴＝深空＋那張星雲，不看天氣與時刻（
   assert.equal(skyLookOf(null, sun, place('gef_dun00', true, 0)).cave, true, '還沒算到 env 也照洞穴');
   assert.equal(skyLookOf(environment('prt_in', gt(0, '21:00')), sun, place('prt_in', false, 0)), null, '建築室內：原本的晴天');
   assert.equal(skyLookOf(environment('prt_in', gt(0, '21:00')), sun, place('prt_in', 'yes', 0)), null, 'cave 只認 true');
-  const ms = gt(0, '21:00'), wild = skyLookOf(environment('prt_fild08', ms, 'clear'), sun, place('prt_fild08', false, ms));
-  assert.equal(wild.nebula, wildNebula('prt_fild08', nightOf(ms))); assert.equal(wild.cave, undefined);
+  const ms = gt(5, '21:00'), wild = skyLookOf(environment('prt_fild08', ms, 'clear'), sun, place('prt_fild08', false, ms));
+  assert.equal(wild.nebula, wildNebula('prt_fild08', nightOf(ms))); assert.notEqual(wild.nebula, wildNebula('prt_fild08', 0), '第 5 晚和第 0 晚不同張（看的是 place.night）'); assert.equal(wild.cave, undefined);
   assert.equal(skyLookOf(environment('prt_fild08', ms, 'clear'), sun).nebula, null, '沒給 place：沒有星雲（舊呼叫照舊）');
   const shut = environment('prt_fild08', gt(0, '12:00'), 'storm', true);
   assert.ok(shut.indoor && shut.weather.rain === 0 && shut.weather.wet === 0 && shut.wind === 0, 'enclosed 洞穴（野外氣候）也沒有雨');
@@ -153,6 +153,7 @@ async function skyRun({ src, patterns, steps }) {
   const urls = [], sky = mod.createSky({ small: () => false, load: url => { urls.push(url); const name = url.split('/').pop().split(/-hd\.webp|-4k\.webp|\.webp/)[0].replace(/^nebula-/, ''); const kind = mod.SKY_PHOTOS[name] ? name : Object.keys(mod.SKY_PHOTOS).find(k => mod.SKY_PHOTOS[k].file === name) ?? name; return img(patterns[kind]); } });
   gl.viewport(0, 0, W, H); const out = [];
   for (const s of steps) {
+    if (s.cancel) sky.cancelUpload(); if (s.restore) sky.contextRestored(); // 離開沉浸（odin-cinema-stage set(false)）／換新 WebGL 環境（#911）
     mod.setSkyLook(s.look); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
     let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(px); }
     if (s.flush) await new Promise(r => setTimeout(r, 30));
@@ -173,7 +174,7 @@ const block = (r, cx, cy) => { const v = []; for (let y = cy - 3; y <= cy + 3; y
 const blue = r => // 藍天：明顯偏藍（星點是白偏藍 0.9／1.0，不算）
   { let n = 0; for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) { const [R, G, B] = at(r, x, y); if (B > 70 && B > R + 80) n++; } return n; };
 const CAVE = { ...CAVE_LOOK, cave: true, nebula: 'trifid' }, DAY = { sun: [0.55, -0.42, 0.62], zenith: [0.17, 0.43, 0.86], horizon: [0.74, 0.87, 0.98], cover: 0, night: 0, sunVisible: 1, cloud: 1, glow: [0, 0, 0] };
-const GRAY = { type: 'solid', rgb: [200, 200, 200] }, SKYBLUE = { type: 'solid', rgb: [70, 130, 230] };
+const GRAY = { type: 'solid', rgb: [200, 200, 200] }, SKYBLUE = { type: 'solid', rgb: [40, 120, 255] };
 
 void test('WebGL2 洞穴：沒有藍天；往下看（中間與牆外的黑洞）星雲約一半亮；地平線上下無接縫；上下不是鏡像；換圖時顯示卡上的藍天照片不出現', { timeout: 120000 }, async () => {
   const up = cam(0, 60), down = cam(0, -60), level = cam(30, 0), hi = cam(30, 25), lo = cam(30, -25);
@@ -296,4 +297,75 @@ void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩
     assert.equal(out.fieldSky, 0, '野外俯瞰照舊不畫'); assert.equal(out.offSky, 0, '關畫面增強（原本的晴天）俯瞰不畫');
     assert.deepEqual(errors.filter(e => !/sky photo|Failed to load|404/i.test(e)), []);
   } finally { await browser.close(); await new Promise(ok => server.close(ok)); }
+});
+
+void test('WebGL2 洞穴：離開沉浸（上傳到一半作廢）、換新 WebGL 環境之後，下一次畫照樣是那張星雲、沒有藍天、不漏貼圖', { timeout: 120000 }, async () => {
+  const up = cam(0, 60), half = Math.floor(PHOTO.strips / 2);
+  const steps = [{ look: CAVE, tick: T - 9000, ...up, flush: true }, ...Array.from({ length: half }, (_, i) => ({ look: CAVE, tick: T - 8999 + i, ...up })),
+    { look: CAVE, tick: T - 8000, ...up, cancel: true }, // 上傳到一半離開沉浸：未傳完那張丟掉；洞穴俯瞰仍畫天空，所以下一幀重新要
+    ...load(CAVE, up, T - 7000), shot(CAVE, up, T),
+    { look: CAVE, tick: T + 1, ...up, restore: true }, ...load(CAVE, up, T + 2), shot(CAVE, up, T * 2)];
+  const r = await inChrome(skyRun, { src: SKY_SRC, patterns: { trifid: GRAY }, steps });
+  const S = i => ({ ...r.out.at(i), W: r.W, H: r.H }), k = NEBULAE.trifid.gain * 200;
+  const cancelAt = half + 1, afterCancel = S(cancelAt + PHOTO.strips + 2), afterRestore = S(-1);
+  assert.equal(r.out[cancelAt - 1].made, 1, '作廢前正在上傳一張'); assert.equal(r.out[cancelAt].freed, 1, '作廢時刪掉上傳到一半那張');
+  for (const [name, s] of [['離開沉浸後', afterCancel], ['換新環境後', afterRestore]]) {
+    assert.equal(blue(s), 0, `${name}沒有藍天`);
+    const g = block(s, 60, 130)[1]; assert.ok(Math.abs(g - k) < 12, `${name}星雲 ${g}（預期約 ${k.toFixed(0)}）`);
+    assert.equal(s.diag.shown, 'trifid', `${name}顯示 trifid`);
+  }
+  assert.equal(afterCancel.made - afterCancel.freed, 1, '離開沉浸後顯示卡上只有那一張');
+  assert.ok(r.urls.length >= 2 && r.urls.every(u => /nebula-trifid-hd\.webp\?v=/.test(u)), r.urls.join(' '));
+});
+
+// ---- 著色器參考值（odin-sky.mjs FRAGMENT 的 tap／sky／main 照寫成 JS）：每個像素該取星雲圖的哪一點、多亮 ----
+// 星雲＝立體投影平面上的一張圓（p＝d.xz／(1＋h)，轉 off×2π）；往下看＝把方向轉 137.5°、翻到上半球、縮 0.62、移 (0.17, −0.12)、亮度 NEBULA_BELOW。
+function refPixel(c, x, y, W, H, { off = 0, place = NEBULAE.trifid.place, gain = NEBULAE.trifid.gain, below = NEBULA_BELOW, look = CAVE } = {}) {
+  const v = [((x + 0.5) / W * 2 - 1) / c.proj[0], (1 - (y + 0.5) / H * 2) / c.proj[5], -1];
+  let d = [0, 1, 2].map(i => c.mv[i * 4] * v[0] + c.mv[i * 4 + 1] * v[1] + c.mv[i * 4 + 2] * v[2]); d = norm(d);
+  let lo = 0, hh = -d[1];
+  if (hh < 0) { const r = [-0.737 * d[0] - 0.675 * d[2], 0.675 * d[0] - 0.737 * d[2]]; d = norm([r[0], -d[1], r[1]]); hh = -d[1]; lo = 1; }
+  hh = Math.min(hh, 1);
+  const a = off * 2 * Math.PI, p = [(Math.cos(a) * d[0] - Math.sin(a) * d[2]) / (1 + hh), (Math.sin(a) * d[0] + Math.cos(a) * d[2]) / (1 + hh)];
+  const s = lo ? 0.62 : 1, q = [(p[0] * s + lo * 0.17 - place[0]) / place[2] * 0.5, (p[1] * s - lo * 0.12 - place[1]) / place[2] * 0.5];
+  const t = Math.pow(1 - hh, 3.2), base = [0, 1, 2].map(i => (look.zenith[i] + (look.horizon[i] - look.zenith[i]) * t) * 255), k = gain * (lo ? below : 1);
+  const tex = [4 * Math.min(63, Math.max(0, (q[0] + 0.5) * 64 - 0.5)), 4 * Math.min(63, Math.max(0, (q[1] + 0.5) * 64 - 0.5)), 128];
+  return { full: Math.hypot(...q) < 0.42 && Math.hypot(...p) < 0.72 && q[0] > -0.47 && q[0] < 0.47, lo, rgb: base.map((b, i) => b + tex[i] * k) };
+}
+const POS = { type: 'pos' };
+function matchRef(r, c, opts) { // 圓內（不淡出的部分）每 3 格取一點：R、G 都在 ±3 內的比例
+  let n = 0, ok = 0, worst = null; const S = { ...r, W: r.W ?? 120, H: r.H ?? 260 };
+  for (let y = 1; y < S.H; y += 3) for (let x = 1; x < S.W; x += 3) {
+    const e = refPixel(c, x, y, S.W, S.H, opts); if (!e.full) continue;
+    const g = at(S, x, y); n++; if (Math.abs(g[0] - e.rgb[0]) <= 3 && Math.abs(g[1] - e.rgb[1]) <= 3) ok++; else worst ??= { x, y, got: g, want: e.rgb.map(Math.round) };
+  }
+  return { n, ratio: ok / Math.max(1, n), worst };
+}
+
+void test('WebGL2 參考值：洞穴抬頭、往下看（轉 137.5°、縮 0.62、換一區、一半亮）每個像素取到星雲圖的那一點；星雲隨 PHOTO.drift 慢慢轉', { timeout: 120000 }, async () => {
+  const up = cam(30, 45, 1.6), down = cam(30, -45, 1.6), Q = PHOTO.period * 1000 / 4; // sin＝±1 的兩個時刻：off＝±PHOTO.drift
+  const steps = [...load(CAVE, up), shot(CAVE, up, T * 2), shot(CAVE, down, T * 2), shot(CAVE, up, T * 2 + Q), shot(CAVE, up, T * 2 + 3 * Q)];
+  const r = await inChrome(skyRun, { src: SKY_SRC, patterns: { trifid: POS }, steps });
+  const S = i => ({ ...r.out.at(i), W: r.W, H: r.H });
+  for (const [name, s, c, off] of [['抬頭', S(-4), up, 0], ['往下看', S(-3), down, 0], ['飄到 +drift', S(-2), up, PHOTO.drift], ['飄到 −drift', S(-1), up, -PHOTO.drift]]) {
+    const m = matchRef(s, c, { off }); assert.ok(m.n > 200 && m.ratio > 0.9, `${name}：${(m.ratio * 100).toFixed(1)}% 對上參考值（${m.n} 點）${JSON.stringify(m.worst)}`);
+  }
+  let moved = 0, ring = 0; for (let y = 1; y < r.H; y += 3) for (let x = 1; x < r.W; x += 3) { const e = refPixel(up, x, y, r.W, r.H); if (!e.full) continue; ring++; const a = at(S(-2), x, y), b = at(S(-1), x, y); if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) >= 3) moved++; }
+  assert.ok(moved / ring > 0.3, `+drift 與 −drift 兩個時刻星雲有轉（${moved}/${ring}）`);
+});
+
+void test('WebGL2 兩槽與夜深：夜景照片→星雲交叉淡入時 B 槽用星雲自己的亮度與鋪法；星雲外圍是深空底色；天亮後 night<0.4 星雲是 0 不是負的；cave 只認 true', { timeout: 120000 }, async () => {
+  const look = { sun: [0.55, 0.42, 0.62], zenith: [0.1, 0.1, 0.1], horizon: [0.2, 0.25, 0.35], cover: 0, night: 1, sunVisible: 0, cloud: 1, glow: [0, 0, 0], nebula: null };
+  const neb = { ...look, nebula: 'trifid' }, up = cam(0, 60), low = cam(0, 3), from = T + 8; // load(neb, up, T) 最後一條在 T＋8：淡入從那一刻起算
+  const steps = [...load(look, up, T - 20000), { look, tick: T - 1, ...up }, ...load(neb, up, T), shot(neb, up, from + PHOTO.fade * 500), shot(neb, low, from + PHOTO.fade * 500), shot(neb, low, T * 3), shot({ ...neb, night: 0.2 }, up, T * 3)];
+  const r = await inChrome(skyRun, { src: SKY_SRC, patterns: { night: { type: 'solid', rgb: [0, 0, 0] }, trifid: GRAY }, steps });
+  const g = i => block({ ...r.out.at(i), W: r.W, H: r.H }, 60, 130)[1], baseG = (hh, l = look) => (l.zenith[1] + (l.horizon[1] - l.zenith[1]) * Math.pow(1 - hh, 3.2)) * 255;
+  const hUp = Math.sin(60 * Math.PI / 180), hLow = Math.sin(3 * Math.PI / 180), ss = (e0, e1, x) => (t => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))), pLow = Math.cos(3 * Math.PI / 180) / (1 + hLow), edgeLow = ss(0.5, 0.42, pLow / NEBULAE.trifid.place[2] * 0.5) * ss(1, 0.72, pLow); // 近地平線：圓已淡出（只剩底色）
+  const want = [0.5 * (baseG(hUp) + 200 * NEBULAE.trifid.gain), 0.5 * (baseG(hLow) + 200 * NEBULAE.trifid.gain * edgeLow), baseG(hLow) + 200 * NEBULAE.trifid.gain * edgeLow, baseG(hUp)];
+  const got = [g(-4), g(-3), g(-2), g(-1)];
+  got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 6, `第 ${i} 張：G ${v}，預期約 ${want[i].toFixed(1)}（淡入一半抬頭／淡入一半近地平線／淡完近地平線／天亮 night 0.2）${got}`));
+  const day = { ...DAY }, lookDown = cam(0, -60);
+  const c1 = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: SKYBLUE, trifid: GRAY }, steps: [...load(day, up), shot({ ...CAVE, cave: 1 }, up, T + 1), shot({ ...CAVE, cave: 1 }, lookDown, T + 2)] });
+  assert.ok(blue({ ...c1.out.at(-2), W: c1.W, H: c1.H }) > 20000, 'cave: 1 不是洞穴：照片照畫');
+  const hz = block({ ...c1.out.at(-1), W: c1.W, H: c1.H }, 60, 130); assert.ok(Math.abs(hz[1] - 0.6 * 0.3 * 255) < 6, `cave: 1 往下看是霧不是星雲 ${hz}`);
 });
