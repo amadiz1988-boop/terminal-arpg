@@ -3,11 +3,11 @@
   "name": "彩虹橋高塔 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 36,
-  "normalMonsterCount": 36,
+  "totalMonsters": 62,
+  "normalMonsterCount": 62,
   "levelRange": {
     "min": 146,
-    "max": 149
+    "max": 148
   },
   "fullLevelRange": {
     "min": 146,
@@ -28,16 +28,16 @@
       "count": 10
     },
     {
-      "id": 2368,
-      "name": "元素鬼火(綠)",
-      "level": 147,
-      "count": 5
+      "id": 21797,
+      "name": "暗黑使徒",
+      "level": 146,
+      "count": 8
     },
     {
-      "id": 2367,
-      "name": "元素鬼火(藍)",
-      "level": 149,
-      "count": 5
+      "id": 21798,
+      "name": "刺客娃娃",
+      "level": 148,
+      "count": 7
     }
   ],
   "resourceMonsters": [],
@@ -230,6 +230,58 @@
       ]
     },
     {
+      "id": 21795,
+      "aegisName": "TW_2100503_21795",
+      "name": "特種花蕾",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 146,
+      "hp": 130131,
+      "baseExp": 7117,
+      "jobExp": 7539,
+      "attackMin": 1802,
+      "attackMax": 1031,
+      "defense": 87,
+      "magicDefense": 81,
+      "size": "小型",
+      "race": "植物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21797,
+      "aegisName": "TW_2100390_21797",
+      "name": "暗黑使徒",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 146,
+      "hp": 130131,
+      "baseExp": 7117,
+      "jobExp": 7539,
+      "attackMin": 1802,
+      "attackMax": 1031,
+      "defense": 87,
+      "magicDefense": 81,
+      "size": "小型",
+      "race": "植物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2368,
       "aegisName": "LICHTERN_Y",
       "name": "元素鬼火(綠)",
@@ -315,6 +367,32 @@
           "description": "MATK+10,念屬性魔法攻擊力+5%。\n精煉+9以上時,念屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21799,
+      "aegisName": "TW_2100125_21799",
+      "name": "刺客娃娃",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 147,
+      "hp": 131513,
+      "baseExp": 7071,
+      "jobExp": 7669,
+      "attackMin": 1416,
+      "attackMax": 1561,
+      "defense": 84,
+      "magicDefense": 51,
+      "size": "小型",
+      "race": "無形",
+      "element": "念 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2366,
@@ -404,6 +482,32 @@
       ]
     },
     {
+      "id": 21798,
+      "aegisName": "TW_2100125_21798",
+      "name": "刺客娃娃",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 148,
+      "hp": 134615,
+      "baseExp": 7225,
+      "jobExp": 7748,
+      "attackMin": 1861,
+      "attackMax": 1213,
+      "defense": 74,
+      "magicDefense": 42,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2367,
       "aegisName": "LICHTERN_B",
       "name": "元素鬼火(藍)",
@@ -489,6 +593,32 @@
           "description": "MATK+10,水屬性魔法攻擊力+5%。\n精煉+9以上時,水屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21796,
+      "aegisName": "TW_2100125_21796",
+      "name": "刺客娃娃",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 149,
+      "hp": 131211,
+      "baseExp": 7187,
+      "jobExp": 7525,
+      "attackMin": 1513,
+      "attackMax": 1410,
+      "defense": 76,
+      "magicDefense": 41,
+      "size": "小型",
+      "race": "無形",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

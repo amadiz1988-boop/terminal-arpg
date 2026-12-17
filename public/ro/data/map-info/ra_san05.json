@@ -3,10 +3,10 @@
   "name": "拉赫神殿聖域二樓中區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 169,
-  "normalMonsterCount": 169,
+  "totalMonsters": 336,
+  "normalMonsterCount": 336,
   "levelRange": {
-    "min": 122,
+    "min": 128,
     "max": 128
   },
   "fullLevelRange": {
@@ -22,22 +22,10 @@
       "count": 84
     },
     {
-      "id": 1770,
-      "name": "埃奇歐",
-      "level": 126,
-      "count": 31
-    },
-    {
-      "id": 1773,
-      "name": "異型",
-      "level": 122,
-      "count": 21
-    },
-    {
-      "id": 1774,
-      "name": "紅惡魔之眼",
-      "level": 124,
-      "count": 21
+      "id": 21742,
+      "name": "飛天寶貝",
+      "level": 128,
+      "count": 84
     }
   ],
   "resourceMonsters": [],
@@ -165,6 +153,58 @@
           "description": "受到小,中,大型怪物的物理/魔法傷害-15%。\n受到物理, 魔法傷害時以一定比率10秒鐘完全回避+30\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21722,
+      "aegisName": "TW_2100092_21722",
+      "name": "斐博洛伍",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 122,
+      "hp": 31796,
+      "baseExp": 3071,
+      "jobExp": 2948,
+      "attackMin": 837,
+      "attackMax": 154,
+      "defense": 75,
+      "magicDefense": 25,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21726,
+      "aegisName": "TW_2100093_21726",
+      "name": "飛天寶貝",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 122,
+      "hp": 31796,
+      "baseExp": 3071,
+      "jobExp": 2948,
+      "attackMin": 837,
+      "attackMax": 154,
+      "defense": 75,
+      "magicDefense": 25,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1772,
@@ -401,6 +441,58 @@
       ]
     },
     {
+      "id": 21723,
+      "aegisName": "TW_2100125_21723",
+      "name": "刺客娃娃",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 124,
+      "hp": 26236,
+      "baseExp": 3119,
+      "jobExp": 2996,
+      "attackMin": 880,
+      "attackMax": 120,
+      "defense": 64,
+      "magicDefense": 30,
+      "size": "小型",
+      "race": "無形",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21746,
+      "aegisName": "TW_2100047_21746",
+      "name": "星槌鴨戰士",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 124,
+      "hp": 29151,
+      "baseExp": 3119,
+      "jobExp": 2996,
+      "attackMin": 977,
+      "attackMax": 168,
+      "defense": 69,
+      "magicDefense": 19,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1770,
       "aegisName": "ECHIO",
       "name": "埃奇歐",
@@ -522,6 +614,58 @@
           "description": "ATK+15, 若佩戴為是劍士系列時增加 HP+500\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21741,
+      "aegisName": "TW_2100359_21741",
+      "name": "死亡騎士",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 36718,
+      "baseExp": 3639,
+      "jobExp": 3498,
+      "attackMin": 1026,
+      "attackMax": 159,
+      "defense": 66,
+      "magicDefense": 11,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21743,
+      "aegisName": "TW_2100093_21743",
+      "name": "飛天寶貝",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 36718,
+      "baseExp": 3639,
+      "jobExp": 3498,
+      "attackMin": 1026,
+      "attackMax": 159,
+      "defense": 66,
+      "magicDefense": 11,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1769,
@@ -768,6 +912,32 @@
           "description": "MATK+5%,DEF -10, 若佩戴者為魔法師系列時增加 SP+100\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21742,
+      "aegisName": "TW_2100093_21742",
+      "name": "飛天寶貝",
+      "count": 84,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 36971,
+      "baseExp": 3689,
+      "jobExp": 3548,
+      "attackMin": 1076,
+      "attackMax": 181,
+      "defense": 77,
+      "magicDefense": 82,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

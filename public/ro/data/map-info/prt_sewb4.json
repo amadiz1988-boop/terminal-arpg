@@ -3,8 +3,8 @@
   "name": "普隆德拉地下水道 4樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 147,
-  "normalMonsterCount": 147,
+  "totalMonsters": 190,
+  "normalMonsterCount": 190,
   "levelRange": {
     "min": 21,
     "max": 47
@@ -20,6 +20,12 @@
       "name": "瑪勒盜蟲",
       "level": 30,
       "count": 70
+    },
+    {
+      "id": 21336,
+      "name": "幼蟲惡靈",
+      "level": 30,
+      "count": 28
     },
     {
       "id": 1051,
@@ -413,6 +419,32 @@
       ]
     },
     {
+      "id": 21337,
+      "aegisName": "TW_2100996_21337",
+      "name": "馬蜂",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 238,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 5,
+      "defense": 24,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1053,
       "aegisName": "THIEF_BUG_",
       "name": "浮勒盜蟲",
@@ -536,6 +568,32 @@
       ]
     },
     {
+      "id": 21338,
+      "aegisName": "TW_2100994_21338",
+      "name": "紅貓",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 28,
+      "hp": 475,
+      "baseExp": 219,
+      "jobExp": 171,
+      "attackMin": 25,
+      "attackMax": 16,
+      "defense": 28,
+      "magicDefense": 7,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1054,
       "aegisName": "THIEF_BUG__",
       "name": "瑪勒盜蟲",
@@ -657,6 +715,32 @@
           "description": "AGI+2。\n系列: 卡片\n裝置: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21336,
+      "aegisName": "TW_2100997_21336",
+      "name": "幼蟲惡靈",
+      "count": 28,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 30,
+      "hp": 537,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 28,
+      "attackMax": 21,
+      "defense": 40,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1111,

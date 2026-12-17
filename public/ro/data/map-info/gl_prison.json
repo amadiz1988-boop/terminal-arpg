@@ -3,10 +3,10 @@
   "name": "克雷斯特漢姆古城 地下監獄 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 95,
-  "normalMonsterCount": 95,
+  "totalMonsters": 189,
+  "normalMonsterCount": 189,
   "levelRange": {
-    "min": 63,
+    "min": 89,
     "max": 98
   },
   "fullLevelRange": {
@@ -22,8 +22,20 @@
       "count": 38
     },
     {
+      "id": 21426,
+      "name": "幽靈死神",
+      "level": 89,
+      "count": 36
+    },
+    {
       "id": 1257,
       "name": "邪惡使者",
+      "level": 95,
+      "count": 25
+    },
+    {
+      "id": 21423,
+      "name": "幽靈死神",
       "level": 95,
       "count": 25
     },
@@ -32,12 +44,6 @@
       "name": "瑞比歐",
       "level": 98,
       "count": 19
-    },
-    {
-      "id": 1035,
-      "name": "赤蒼蠅",
-      "level": 63,
-      "count": 12
     }
   ],
   "resourceMonsters": [],
@@ -413,6 +419,58 @@
       ]
     },
     {
+      "id": 21425,
+      "aegisName": "TW_SCYTHE_DARK_21425",
+      "name": "鐮刀手達克",
+      "count": 14,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 89,
+      "hp": 6902,
+      "baseExp": 1194,
+      "jobExp": 967,
+      "attackMin": 353,
+      "attackMax": 60,
+      "defense": 89,
+      "magicDefense": 28,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21426,
+      "aegisName": "TW_GHOST_REAPER_21426",
+      "name": "幽靈死神",
+      "count": 36,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 89,
+      "hp": 6902,
+      "baseExp": 1194,
+      "jobExp": 967,
+      "attackMin": 353,
+      "attackMax": 60,
+      "defense": 89,
+      "magicDefense": 28,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1257,
       "aegisName": "INJUSTICE",
       "name": "邪惡使者",
@@ -536,6 +594,32 @@
       ]
     },
     {
+      "id": 21423,
+      "aegisName": "TW_GHOST_REAPER_21423",
+      "name": "幽靈死神",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 8087,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 366,
+      "attackMax": 116,
+      "defense": 76,
+      "magicDefense": 31,
+      "size": "中型",
+      "race": "不死",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1201,
       "aegisName": "RYBIO",
       "name": "瑞比歐",
@@ -657,6 +741,32 @@
           "description": "受到物理傷害時,有機率讓敵人陷入暈眩。\nDEX77以上時,有較高機率讓敵人得到暈眩。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21424,
+      "aegisName": "TW_2100047_21424",
+      "name": "星槌鴨戰士",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 9939,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 476,
+      "attackMax": 76,
+      "defense": 109,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

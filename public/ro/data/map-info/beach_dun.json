@@ -3,8 +3,8 @@
   "name": "克魔島西邊洞穴加露",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 105,
-  "normalMonsterCount": 105,
+  "totalMonsters": 176,
+  "normalMonsterCount": 176,
   "levelRange": {
     "min": 89,
     "max": 102
@@ -20,6 +20,12 @@
       "name": "米杜沙",
       "level": 102,
       "count": 60
+    },
+    {
+      "id": 21621,
+      "name": "蝙蝠惡靈",
+      "level": 102,
+      "count": 41
     },
     {
       "id": 1256,
@@ -272,6 +278,32 @@
       ]
     },
     {
+      "id": 21572,
+      "aegisName": "TW_2100056_21572",
+      "name": "大尾蛇狐",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 89,
+      "hp": 5752,
+      "baseExp": 1086,
+      "jobExp": 1021,
+      "attackMin": 283,
+      "attackMax": 48,
+      "defense": 55,
+      "magicDefense": 33,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1255,
       "aegisName": "NERAID",
       "name": "奈利蟲",
@@ -393,6 +425,32 @@
           "description": "近距離物理攻擊擊殺喵族、動物型怪時,SP恢復5。\n卸除裝備時,SP-5。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21622,
+      "aegisName": "TW_2100007_21622",
+      "name": "幼蟲惡靈",
+      "count": 14,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 8133,
+      "baseExp": 1416,
+      "jobExp": 1278,
+      "attackMin": 433,
+      "attackMax": 71,
+      "defense": 100,
+      "magicDefense": 37,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1148,
@@ -639,6 +697,32 @@
           "description": "可避免陷入石化的狀態。\n可減少惡魔型怪15%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21621,
+      "aegisName": "TW_2100388_21621",
+      "name": "蝙蝠惡靈",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 102,
+      "hp": 11280,
+      "baseExp": 1565,
+      "jobExp": 1487,
+      "attackMin": 491,
+      "attackMax": 113,
+      "defense": 87,
+      "magicDefense": 66,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

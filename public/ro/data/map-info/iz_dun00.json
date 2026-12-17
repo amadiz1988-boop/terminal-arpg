@@ -9,8 +9,8 @@
     "floorLabel": "1樓",
     "order": 1
   },
-  "totalMonsters": 217,
-  "normalMonsterCount": 217,
+  "totalMonsters": 426,
+  "normalMonsterCount": 426,
   "levelRange": {
     "min": 40,
     "max": 42
@@ -24,6 +24,12 @@
     {
       "id": 1161,
       "name": "漂浮蟲",
+      "level": 40,
+      "count": 88
+    },
+    {
+      "id": 21346,
+      "name": "魔法水晶",
       "level": 40,
       "count": 88
     },
@@ -291,6 +297,32 @@
       ]
     },
     {
+      "id": 21349,
+      "aegisName": "TW_2101033_21349",
+      "name": "綠藻精",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 661,
+      "baseExp": 259,
+      "jobExp": 210,
+      "attackMin": 31,
+      "attackMax": 6,
+      "defense": 20,
+      "magicDefense": 32,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1161,
       "aegisName": "PLANKTON",
       "name": "漂浮蟲",
@@ -537,6 +569,32 @@
       ]
     },
     {
+      "id": 21346,
+      "aegisName": "TW_2100291_21346",
+      "name": "魔法水晶",
+      "count": 88,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 40,
+      "hp": 933,
+      "baseExp": 300,
+      "jobExp": 251,
+      "attackMin": 43,
+      "attackMax": 36,
+      "defense": 28,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1070,
       "aegisName": "KUKRE",
       "name": "庫克雷",
@@ -771,6 +829,84 @@
       ]
     },
     {
+      "id": 21342,
+      "aegisName": "TW_2100238_21342",
+      "name": "章頭虎目",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 42,
+      "hp": 962,
+      "baseExp": 328,
+      "jobExp": 277,
+      "attackMin": 50,
+      "attackMax": 28,
+      "defense": 33,
+      "magicDefense": 23,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21347,
+      "aegisName": "TW_2100102_21347",
+      "name": "水晶石人",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 42,
+      "hp": 1010,
+      "baseExp": 328,
+      "jobExp": 277,
+      "attackMin": 50,
+      "attackMax": 25,
+      "defense": 20,
+      "magicDefense": 19,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21350,
+      "aegisName": "TW_2100291_21350",
+      "name": "魔法水晶",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 42,
+      "hp": 1010,
+      "baseExp": 328,
+      "jobExp": 277,
+      "attackMin": 50,
+      "attackMax": 25,
+      "defense": 20,
+      "magicDefense": 19,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1066,
       "aegisName": "VADON",
       "name": "螃蟹",
@@ -892,6 +1028,32 @@
           "description": "對火屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21348,
+      "aegisName": "TW_2100237_21348",
+      "name": "章頭鼠目",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 45,
+      "hp": 1091,
+      "baseExp": 352,
+      "jobExp": 301,
+      "attackMin": 57,
+      "attackMax": 25,
+      "defense": 54,
+      "magicDefense": 21,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

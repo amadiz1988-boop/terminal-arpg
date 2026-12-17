@@ -3,8 +3,8 @@
   "name": "克雷斯特漢姆古城 地下公墓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 176,
-  "normalMonsterCount": 175,
+  "totalMonsters": 349,
+  "normalMonsterCount": 348,
   "levelRange": {
     "min": 77,
     "max": 98
@@ -20,6 +20,18 @@
       "name": "暗黑祭司",
       "level": 98,
       "count": 95
+    },
+    {
+      "id": 21420,
+      "name": "妖火",
+      "level": 98,
+      "count": 75
+    },
+    {
+      "id": 21418,
+      "name": "廢柴殭屍",
+      "level": 77,
+      "count": 63
     },
     {
       "id": 1192,
@@ -385,6 +397,32 @@
       ]
     },
     {
+      "id": 21418,
+      "aegisName": "TW_2100598_21418",
+      "name": "廢柴殭屍",
+      "count": 63,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 77,
+      "hp": 4415,
+      "baseExp": 906,
+      "jobExp": 723,
+      "attackMin": 286,
+      "attackMax": 61,
+      "defense": 80,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1117,
       "aegisName": "EVIL_DRUID",
       "name": "闇神官",
@@ -506,6 +544,32 @@
           "description": "可將鎧甲的屬性轉變為不死屬性。\nINT+1。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21419,
+      "aegisName": "TW_2100597_21419",
+      "name": "幻影殭屍",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 4720,
+      "baseExp": 955,
+      "jobExp": 766,
+      "attackMin": 309,
+      "attackMax": 68,
+      "defense": 88,
+      "magicDefense": 45,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1302,
@@ -875,6 +939,58 @@
           "description": "攻擊時以較少的機率,讓敵人SP減少。\n當賢者或是智者裝備時,對怪物物理攻擊時SP會+1。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21417,
+      "aegisName": "TW_2100593_21417",
+      "name": "赤色怨鬼",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 10843,
+      "baseExp": 1483,
+      "jobExp": 1211,
+      "attackMin": 433,
+      "attackMax": 259,
+      "defense": 56,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21420,
+      "aegisName": "TW_2100579_21420",
+      "name": "妖火",
+      "count": 75,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 10843,
+      "baseExp": 1483,
+      "jobExp": 1211,
+      "attackMin": 433,
+      "attackMax": 259,
+      "defense": 56,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

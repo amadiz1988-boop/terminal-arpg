@@ -3,8 +3,8 @@
   "name": "朱諾 諾可羅德 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 101,
-  "normalMonsterCount": 101,
+  "totalMonsters": 144,
+  "normalMonsterCount": 144,
   "levelRange": {
     "min": 98,
     "max": 103
@@ -131,6 +131,32 @@
       ]
     },
     {
+      "id": 21440,
+      "aegisName": "TW_2100122_21440",
+      "name": "嗜血大頭鯊",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 66,
+      "hp": 2185,
+      "baseExp": 625,
+      "jobExp": 569,
+      "attackMin": 205,
+      "attackMax": 13,
+      "defense": 109,
+      "magicDefense": 2,
+      "size": "大型",
+      "race": "動物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1072,
       "aegisName": "KAHO",
       "name": "卡浩",
@@ -252,6 +278,58 @@
           "description": "對地屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21439,
+      "aegisName": "TW_2100089_21439",
+      "name": "暴怒痞子",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 7229,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 433,
+      "attackMax": 224,
+      "defense": 106,
+      "magicDefense": 55,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "火 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21441,
+      "aegisName": "TW_2100338_21441",
+      "name": "混沌守衛",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 7229,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 433,
+      "attackMax": 224,
+      "defense": 106,
+      "magicDefense": 55,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "火 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1383,
@@ -452,6 +530,32 @@
       ]
     },
     {
+      "id": 21436,
+      "aegisName": "TW_2100126_21436",
+      "name": "暴炎蜘蛛",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 6464,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 406,
+      "attackMax": 110,
+      "defense": 112,
+      "magicDefense": 50,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1367,
       "aegisName": "BLAZZER",
       "name": "火焰妖",
@@ -525,6 +629,32 @@
           "description": "每次擊殺怪物時,有機率會掉落食品類物品。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21438,
+      "aegisName": "TW_2100338_21438",
+      "name": "混沌守衛",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 9503,
+      "baseExp": 1545,
+      "jobExp": 1467,
+      "attackMin": 471,
+      "attackMax": 94,
+      "defense": 116,
+      "magicDefense": 60,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1366,
@@ -648,6 +778,32 @@
           "description": "攻擊熔岩巨石時,傷害+30%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21437,
+      "aegisName": "TW_2100292_21437",
+      "name": "炎之瑪娜",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 103,
+      "hp": 10244,
+      "baseExp": 1585,
+      "jobExp": 1507,
+      "attackMin": 562,
+      "attackMax": 53,
+      "defense": 299,
+      "magicDefense": 27,
+      "size": "大型",
+      "race": "無形",
+      "element": "火 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

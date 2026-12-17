@@ -3,8 +3,8 @@
   "name": "拉赫神殿聖域一樓北區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 142,
-  "normalMonsterCount": 142,
+  "totalMonsters": 265,
+  "normalMonsterCount": 265,
   "levelRange": {
     "min": 123,
     "max": 124
@@ -20,6 +20,12 @@
       "name": "潘貝勒克",
       "level": 123,
       "count": 82
+    },
+    {
+      "id": 21730,
+      "name": "邪惡芙莉塔",
+      "level": 123,
+      "count": 72
     },
     {
       "id": 1772,
@@ -143,6 +149,32 @@
       ]
     },
     {
+      "id": 21724,
+      "aegisName": "TW_2100093_21724",
+      "name": "飛天寶貝",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 118,
+      "hp": 27456,
+      "baseExp": 2606,
+      "jobExp": 2498,
+      "attackMin": 835,
+      "attackMax": 138,
+      "defense": 76,
+      "magicDefense": 25,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1633,
       "aegisName": "BEHOLDER",
       "name": "惡魔之眼",
@@ -240,6 +272,32 @@
           "description": "可使用取消施法 1 技能\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21727,
+      "aegisName": "TW_2100125_21727",
+      "name": "刺客娃娃",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 120,
+      "hp": 19651,
+      "baseExp": 2652,
+      "jobExp": 2544,
+      "attackMin": 793,
+      "attackMax": 130,
+      "defense": 50,
+      "magicDefense": 30,
+      "size": "小型",
+      "race": "無形",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1773,
@@ -363,6 +421,32 @@
           "description": "受到小,中,大型怪物的物理/魔法傷害-15%。\n受到物理, 魔法傷害時以一定比率10秒鐘完全回避+30\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21726,
+      "aegisName": "TW_2100093_21726",
+      "name": "飛天寶貝",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 122,
+      "hp": 31796,
+      "baseExp": 3071,
+      "jobExp": 2948,
+      "attackMin": 837,
+      "attackMax": 154,
+      "defense": 75,
+      "magicDefense": 25,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1771,
@@ -611,6 +695,32 @@
       ]
     },
     {
+      "id": 21730,
+      "aegisName": "TW_2100295_21730",
+      "name": "邪惡芙莉塔",
+      "count": 72,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 123,
+      "hp": 29028,
+      "baseExp": 3095,
+      "jobExp": 2972,
+      "attackMin": 953,
+      "attackMax": 141,
+      "defense": 100,
+      "magicDefense": 6,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1772,
       "aegisName": "ISILLA",
       "name": "伊西拉",
@@ -732,6 +842,58 @@
           "description": "INT+2,魔法攻擊時以一定機率5秒內,變動詠唱時間-50%,FLEE+30\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21731,
+      "aegisName": "TW_2100359_21731",
+      "name": "死亡騎士",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 124,
+      "hp": 29151,
+      "baseExp": 3119,
+      "jobExp": 2996,
+      "attackMin": 977,
+      "attackMax": 168,
+      "defense": 69,
+      "magicDefense": 19,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21732,
+      "aegisName": "TW_2100093_21732",
+      "name": "飛天寶貝",
+      "count": 14,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 124,
+      "hp": 29151,
+      "baseExp": 3119,
+      "jobExp": 2996,
+      "attackMin": 977,
+      "attackMax": 168,
+      "defense": 69,
+      "magicDefense": 19,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

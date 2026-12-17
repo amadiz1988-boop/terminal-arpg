@@ -6385,12 +6385,12 @@
     "abbey01": {
       "id": "abbey01",
       "name": "無名島修道院 1樓",
-      "totalMonsters": 266,
-      "monsterTypes": 7,
-      "normalMonsterCount": 266,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 266,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 529,
+      "monsterTypes": 14,
+      "normalMonsterCount": 529,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 529,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 61,
@@ -6408,22 +6408,22 @@
           "count": 96
         },
         {
+          "id": 21627,
+          "name": "幽靈死神",
+          "level": 130,
+          "count": 76
+        },
+        {
+          "id": 21626,
+          "name": "幽靈死神",
+          "level": 115,
+          "count": 63
+        },
+        {
           "id": 1036,
           "name": "綠腐屍",
           "level": 61,
           "count": 57
-        },
-        {
-          "id": 1865,
-          "name": "襤褸腐屍",
-          "level": 123,
-          "count": 34
-        },
-        {
-          "id": 1864,
-          "name": "屠殺腐屍",
-          "level": 124,
-          "count": 30
         }
       ],
       "bossCount": 0,
@@ -6453,12 +6453,12 @@
     "abbey02": {
       "id": "abbey02",
       "name": "無名島修道院 地下1樓",
-      "totalMonsters": 311,
-      "monsterTypes": 5,
-      "normalMonsterCount": 304,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 304,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 401,
+      "monsterTypes": 8,
+      "normalMonsterCount": 394,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 394,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 123,
@@ -6480,6 +6480,12 @@
           "name": "襤褸腐屍",
           "level": 123,
           "count": 70
+        },
+        {
+          "id": 21624,
+          "name": "妖火",
+          "level": 124,
+          "count": 63
         }
       ],
       "bossCount": 7,
@@ -6509,12 +6515,12 @@
     "abbey03": {
       "id": "abbey03",
       "name": "無名島修道院 地下2樓",
-      "totalMonsters": 117,
-      "monsterTypes": 4,
-      "normalMonsterCount": 57,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 57,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 172,
+      "monsterTypes": 6,
+      "normalMonsterCount": 112,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 112,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 121,
@@ -6532,8 +6538,20 @@
           "count": 30
         },
         {
+          "id": 21744,
+          "name": "幻影殭屍",
+          "level": 130,
+          "count": 30
+        },
+        {
           "id": 1869,
           "name": "火焰骷髏頭",
+          "level": 121,
+          "count": 25
+        },
+        {
+          "id": 21745,
+          "name": "廢柴殭屍",
           "level": 121,
           "count": 25
         }
@@ -6565,12 +6583,12 @@
     "abyss_01": {
       "id": "abyss_01",
       "name": "毀葛深淵湖水 地下洞穴 1樓",
-      "totalMonsters": 163,
-      "monsterTypes": 9,
-      "normalMonsterCount": 163,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 163,
-      "combatMonsterTypes": 9,
+      "totalMonsters": 211,
+      "monsterTypes": 11,
+      "normalMonsterCount": 211,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 211,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 85,
@@ -6586,6 +6604,12 @@
           "name": "綠貝勒斯",
           "level": 126,
           "count": 55
+        },
+        {
+          "id": 21674,
+          "name": "殺手娃娃",
+          "level": 112,
+          "count": 41
         },
         {
           "id": 1216,
@@ -6627,15 +6651,15 @@
     "abyss_02": {
       "id": "abyss_02",
       "name": "毀葛深淵湖水 地下洞穴 2樓",
-      "totalMonsters": 162,
-      "monsterTypes": 9,
-      "normalMonsterCount": 162,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 162,
-      "combatMonsterTypes": 9,
+      "totalMonsters": 212,
+      "monsterTypes": 10,
+      "normalMonsterCount": 212,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 212,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 126,
+        "min": 112,
         "max": 130
       },
       "fullLevelRange": {
@@ -6648,6 +6672,12 @@
           "name": "灰俄希托斯",
           "level": 130,
           "count": 60
+        },
+        {
+          "id": 21674,
+          "name": "殺手娃娃",
+          "level": 112,
+          "count": 50
         },
         {
           "id": 1714,
@@ -6683,15 +6713,15 @@
     "abyss_03": {
       "id": "abyss_03",
       "name": "毀葛深淵湖水 地下洞穴 3樓",
-      "totalMonsters": 125,
-      "monsterTypes": 9,
-      "normalMonsterCount": 122,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 122,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 161,
+      "monsterTypes": 10,
+      "normalMonsterCount": 158,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 158,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 130,
+        "min": 112,
         "max": 130
       },
       "fullLevelRange": {
@@ -6704,6 +6734,12 @@
           "name": "俄希托斯",
           "level": 130,
           "count": 60
+        },
+        {
+          "id": 21674,
+          "name": "殺手娃娃",
+          "level": 112,
+          "count": 36
         }
       ],
       "bossCount": 3,
@@ -6844,12 +6880,12 @@
     "alde_dun01": {
       "id": "alde_dun01",
       "name": "艾爾帕蘭鐘塔 地下1樓",
-      "totalMonsters": 106,
-      "monsterTypes": 3,
-      "normalMonsterCount": 106,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 106,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 211,
+      "monsterTypes": 5,
+      "normalMonsterCount": 211,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 211,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 47,
@@ -6867,8 +6903,20 @@
           "count": 58
         },
         {
+          "id": 21402,
+          "name": "暗黑使徒",
+          "level": 107,
+          "count": 58
+        },
+        {
           "id": 1111,
           "name": "紅蝙蝠",
+          "level": 47,
+          "count": 47
+        },
+        {
+          "id": 21403,
+          "name": "水晶蜘蛛",
           "level": 47,
           "count": 47
         }
@@ -6900,12 +6948,12 @@
     "alde_dun02": {
       "id": "alde_dun02",
       "name": "艾爾帕蘭鐘塔 地下 2樓",
-      "totalMonsters": 112,
-      "monsterTypes": 5,
-      "normalMonsterCount": 112,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 112,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 148,
+      "monsterTypes": 10,
+      "normalMonsterCount": 148,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 148,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 71,
@@ -6939,6 +6987,12 @@
           "name": "捲甲蟲",
           "level": 107,
           "count": 20
+        },
+        {
+          "id": 21410,
+          "name": "邪惡芙莉塔",
+          "level": 81,
+          "count": 16
         }
       ],
       "bossCount": 0,
@@ -6968,12 +7022,12 @@
     "alde_dun03": {
       "id": "alde_dun03",
       "name": "艾爾帕蘭鐘塔 地下 3樓",
-      "totalMonsters": 198,
-      "monsterTypes": 4,
-      "normalMonsterCount": 198,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 198,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 305,
+      "monsterTypes": 5,
+      "normalMonsterCount": 305,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 305,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 47,
@@ -6984,6 +7038,12 @@
         "max": 85
       },
       "primaryMonsters": [
+        {
+          "id": 21374,
+          "name": "水晶蜘蛛",
+          "level": 82,
+          "count": 107
+        },
         {
           "id": 1216,
           "name": "梅納海葵",
@@ -7030,16 +7090,16 @@
     "alde_dun04": {
       "id": "alde_dun04",
       "name": "艾爾帕蘭鐘塔 地下 4樓",
-      "totalMonsters": 80,
-      "monsterTypes": 4,
-      "normalMonsterCount": 80,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 80,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 159,
+      "monsterTypes": 6,
+      "normalMonsterCount": 159,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 159,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 46,
-        "max": 90
+        "min": 86,
+        "max": 86
       },
       "fullLevelRange": {
         "min": 46,
@@ -7047,22 +7107,16 @@
       },
       "primaryMonsters": [
         {
+          "id": 21569,
+          "name": "星槌鴨戰士",
+          "level": 86,
+          "count": 68
+        },
+        {
           "id": 1102,
           "name": "巫婆",
           "level": 86,
           "count": 57
-        },
-        {
-          "id": 1179,
-          "name": "白幽靈",
-          "level": 46,
-          "count": 11
-        },
-        {
-          "id": 1131,
-          "name": "裘卡",
-          "level": 90,
-          "count": 11
         }
       ],
       "bossCount": 0,
@@ -7166,12 +7220,12 @@
     "ama_dun01": {
       "id": "ama_dun01",
       "name": "天津町 榻榻米迷宮",
-      "totalMonsters": 158,
-      "monsterTypes": 4,
-      "normalMonsterCount": 158,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 158,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 314,
+      "monsterTypes": 7,
+      "normalMonsterCount": 314,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 314,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 85,
@@ -7189,10 +7243,22 @@
           "count": 91
         },
         {
+          "id": 21583,
+          "name": "星槌鴨戰士",
+          "level": 85,
+          "count": 91
+        },
+        {
           "id": 1403,
           "name": "武士火槍兵",
           "level": 88,
           "count": 63
+        },
+        {
+          "id": 21584,
+          "name": "幽靈死神",
+          "level": 88,
+          "count": 45
         }
       ],
       "bossCount": 0,
@@ -7222,15 +7288,15 @@
     "ama_dun02": {
       "id": "ama_dun02",
       "name": "天津町 地下森林戰場",
-      "totalMonsters": 74,
-      "monsterTypes": 7,
-      "normalMonsterCount": 74,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 74,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 108,
+      "monsterTypes": 10,
+      "normalMonsterCount": 108,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 108,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 66,
+        "min": 87,
         "max": 88
       },
       "fullLevelRange": {
@@ -7245,16 +7311,16 @@
           "count": 35
         },
         {
+          "id": 21584,
+          "name": "幽靈死神",
+          "level": 88,
+          "count": 22
+        },
+        {
           "id": 1403,
           "name": "武士火槍兵",
           "level": 88,
           "count": 20
-        },
-        {
-          "id": 1129,
-          "name": "鬼火",
-          "level": 66,
-          "count": 10
         }
       ],
       "bossCount": 0,
@@ -7284,15 +7350,15 @@
     "ama_dun03": {
       "id": "ama_dun03",
       "name": "天津町 地下神舍",
-      "totalMonsters": 190,
-      "monsterTypes": 7,
-      "normalMonsterCount": 190,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 190,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 378,
+      "monsterTypes": 11,
+      "normalMonsterCount": 378,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 378,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 88,
+        "min": 95,
         "max": 98
       },
       "fullLevelRange": {
@@ -7301,8 +7367,20 @@
       },
       "primaryMonsters": [
         {
+          "id": 21611,
+          "name": "幽靈死神",
+          "level": 98,
+          "count": 88
+        },
+        {
           "id": 1401,
           "name": "火忍西怒畢",
+          "level": 95,
+          "count": 65
+        },
+        {
+          "id": 21610,
+          "name": "星槌鴨戰士",
           "level": 95,
           "count": 65
         },
@@ -7311,18 +7389,6 @@
           "name": "天狗",
           "level": 98,
           "count": 65
-        },
-        {
-          "id": 1403,
-          "name": "武士火槍兵",
-          "level": 88,
-          "count": 29
-        },
-        {
-          "id": 1375,
-          "name": "紙妖",
-          "level": 97,
-          "count": 23
         }
       ],
       "bossCount": 0,
@@ -7457,12 +7523,12 @@
     "anthell01": {
       "id": "anthell01",
       "name": "夢羅克螞蟻地獄密穴 1樓",
-      "totalMonsters": 226,
-      "monsterTypes": 8,
-      "normalMonsterCount": 226,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 226,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 292,
+      "monsterTypes": 14,
+      "normalMonsterCount": 292,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 292,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 28,
@@ -7519,15 +7585,15 @@
     "anthell02": {
       "id": "anthell02",
       "name": "夢羅克螞蟻地獄密穴 2樓",
-      "totalMonsters": 150,
-      "monsterTypes": 8,
-      "normalMonsterCount": 150,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 150,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 227,
+      "monsterTypes": 14,
+      "normalMonsterCount": 227,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 227,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 24,
+        "min": 33,
         "max": 35
       },
       "fullLevelRange": {
@@ -7548,22 +7614,10 @@
           "count": 30
         },
         {
-          "id": 1005,
-          "name": "吸血蝙蝠",
-          "level": 24,
-          "count": 20
-        },
-        {
-          "id": 1097,
-          "name": "白蟻幼蟲",
-          "level": 28,
-          "count": 15
-        },
-        {
-          "id": 1105,
-          "name": "兵蟻",
-          "level": 31,
-          "count": 15
+          "id": 21138,
+          "name": "暴炎蜘蛛",
+          "level": 33,
+          "count": 27
         }
       ],
       "bossCount": 0,
@@ -7630,12 +7684,12 @@
     "ayo_dun01": {
       "id": "ayo_dun01",
       "name": "哎喲泰雅 古神殿迷宮",
-      "totalMonsters": 178,
-      "monsterTypes": 5,
-      "normalMonsterCount": 178,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 178,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 354,
+      "monsterTypes": 9,
+      "normalMonsterCount": 354,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 354,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 61,
@@ -7653,8 +7707,20 @@
           "count": 104
         },
         {
+          "id": 21543,
+          "name": "水晶蜘蛛",
+          "level": 64,
+          "count": 104
+        },
+        {
           "id": 1036,
           "name": "綠腐屍",
+          "level": 61,
+          "count": 48
+        },
+        {
+          "id": 21184,
+          "name": "幽靈死神",
           "level": 61,
           "count": 48
         }
@@ -7686,15 +7752,15 @@
     "ayo_dun02": {
       "id": "ayo_dun02",
       "name": "哎喲泰雅 古神殿內部",
-      "totalMonsters": 164,
-      "monsterTypes": 4,
-      "normalMonsterCount": 164,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 164,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 326,
+      "monsterTypes": 9,
+      "normalMonsterCount": 326,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 326,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 46,
+        "min": 73,
         "max": 73
       },
       "fullLevelRange": {
@@ -7709,16 +7775,10 @@
           "count": 116
         },
         {
-          "id": 1179,
-          "name": "白幽靈",
-          "level": 46,
-          "count": 23
-        },
-        {
-          "id": 1587,
-          "name": "克萊本",
-          "level": 70,
-          "count": 23
+          "id": 21552,
+          "name": "幽靈死神",
+          "level": 73,
+          "count": 96
         }
       ],
       "bossCount": 0,
@@ -7859,12 +7919,12 @@
     "beach_dun": {
       "id": "beach_dun",
       "name": "克魔島西邊洞穴加露",
-      "totalMonsters": 105,
-      "monsterTypes": 5,
-      "normalMonsterCount": 105,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 105,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 176,
+      "monsterTypes": 8,
+      "normalMonsterCount": 176,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 176,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 89,
@@ -7880,6 +7940,12 @@
           "name": "米杜沙",
           "level": 102,
           "count": 60
+        },
+        {
+          "id": 21621,
+          "name": "蝙蝠惡靈",
+          "level": 102,
+          "count": 41
         },
         {
           "id": 1256,
@@ -7921,12 +7987,12 @@
     "beach_dun2": {
       "id": "beach_dun2",
       "name": "克魔島北邊洞穴盧安達",
-      "totalMonsters": 115,
-      "monsterTypes": 6,
-      "normalMonsterCount": 115,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 115,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 214,
+      "monsterTypes": 10,
+      "normalMonsterCount": 214,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 214,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 65,
@@ -7944,16 +8010,16 @@
           "count": 65
         },
         {
-          "id": 1279,
-          "name": "三葉蟲",
-          "level": 66,
-          "count": 20
+          "id": 21548,
+          "name": "殺手娃娃",
+          "level": 68,
+          "count": 46
         },
         {
-          "id": 1274,
-          "name": "邪惡摩艾",
+          "id": 21549,
+          "name": "南瓜",
           "level": 65,
-          "count": 15
+          "count": 22
         }
       ],
       "bossCount": 0,
@@ -7983,12 +8049,12 @@
     "beach_dun3": {
       "id": "beach_dun3",
       "name": "克魔島東邊洞穴馬吾",
-      "totalMonsters": 113,
-      "monsterTypes": 5,
-      "normalMonsterCount": 113,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 113,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 194,
+      "monsterTypes": 8,
+      "normalMonsterCount": 194,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 194,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 34,
@@ -8006,6 +8072,12 @@
           "count": 50
         },
         {
+          "id": 21344,
+          "name": "章頭鼠目",
+          "level": 40,
+          "count": 47
+        },
+        {
           "id": 1068,
           "name": "海葵",
           "level": 34,
@@ -8016,6 +8088,12 @@
           "name": "邪骸食人魚",
           "level": 46,
           "count": 30
+        },
+        {
+          "id": 21341,
+          "name": "魔法水晶",
+          "level": 34,
+          "count": 22
         }
       ],
       "bossCount": 0,
@@ -8405,12 +8483,12 @@
     "c_tower1": {
       "id": "c_tower1",
       "name": "艾爾帕蘭鐘塔 地上1樓",
-      "totalMonsters": 218,
-      "monsterTypes": 5,
-      "normalMonsterCount": 218,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 218,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 434,
+      "monsterTypes": 8,
+      "normalMonsterCount": 434,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 434,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 74,
@@ -8422,6 +8500,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 21397,
+          "name": "水晶蜘蛛",
+          "level": 82,
+          "count": 109
+        },
+        {
           "id": 1195,
           "name": "飛行魔書",
           "level": 74,
@@ -8432,6 +8516,12 @@
           "name": "朽魔",
           "level": 82,
           "count": 107
+        },
+        {
+          "id": 21385,
+          "name": "刺客娃娃",
+          "level": 74,
+          "count": 87
         }
       ],
       "bossCount": 0,
@@ -8461,15 +8551,15 @@
     "c_tower2": {
       "id": "c_tower2",
       "name": "艾爾帕蘭鐘塔 地上2樓",
-      "totalMonsters": 134,
-      "monsterTypes": 7,
-      "normalMonsterCount": 134,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 134,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 267,
+      "monsterTypes": 12,
+      "normalMonsterCount": 267,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 267,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 74,
+        "min": 81,
         "max": 82
       },
       "fullLevelRange": {
@@ -8484,16 +8574,22 @@
           "count": 55
         },
         {
+          "id": 21404,
+          "name": "刺客娃娃",
+          "level": 81,
+          "count": 55
+        },
+        {
           "id": 1199,
           "name": "朽魔",
           "level": 82,
           "count": 55
         },
         {
-          "id": 1195,
-          "name": "飛行魔書",
-          "level": 74,
-          "count": 16
+          "id": 21408,
+          "name": "刺客娃娃",
+          "level": 82,
+          "count": 39
         }
       ],
       "bossCount": 0,
@@ -8523,12 +8619,12 @@
     "c_tower3": {
       "id": "c_tower3",
       "name": "艾爾帕蘭鐘塔 地上3樓",
-      "totalMonsters": 131,
-      "monsterTypes": 5,
-      "normalMonsterCount": 131,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 131,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 261,
+      "monsterTypes": 10,
+      "normalMonsterCount": 261,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 261,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 88,
@@ -8544,6 +8640,12 @@
           "name": "鐘怪",
           "level": 88,
           "count": 109
+        },
+        {
+          "id": 21416,
+          "name": "刺客娃娃",
+          "level": 88,
+          "count": 90
         }
       ],
       "bossCount": 0,
@@ -8573,16 +8675,16 @@
     "c_tower4": {
       "id": "c_tower4",
       "name": "艾爾帕蘭鐘塔 地上4樓",
-      "totalMonsters": 134,
-      "monsterTypes": 9,
-      "normalMonsterCount": 104,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 104,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 235,
+      "monsterTypes": 14,
+      "normalMonsterCount": 205,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 205,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 56,
-        "max": 88
+        "min": 81,
+        "max": 90
       },
       "fullLevelRange": {
         "min": 46,
@@ -8596,22 +8698,16 @@
           "count": 35
         },
         {
+          "id": 21414,
+          "name": "刺客娃娃",
+          "level": 90,
+          "count": 34
+        },
+        {
           "id": 1193,
           "name": "鐘怪",
           "level": 88,
           "count": 30
-        },
-        {
-          "id": 1195,
-          "name": "飛行魔書",
-          "level": 74,
-          "count": 15
-        },
-        {
-          "id": 1191,
-          "name": "邪惡箱",
-          "level": 56,
-          "count": 12
         }
       ],
       "bossCount": 30,
@@ -9254,12 +9350,12 @@
     "dew_dun01": {
       "id": "dew_dun01",
       "name": "喀拉喀托火山島",
-      "totalMonsters": 102,
-      "monsterTypes": 2,
-      "normalMonsterCount": 102,
-      "normalMonsterTypes": 2,
-      "combatMonsterCount": 102,
-      "combatMonsterTypes": 2,
+      "totalMonsters": 160,
+      "monsterTypes": 3,
+      "normalMonsterCount": 160,
+      "normalMonsterTypes": 3,
+      "combatMonsterCount": 160,
+      "combatMonsterTypes": 3,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 81,
@@ -9275,6 +9371,12 @@
           "name": "科摩多龍",
           "level": 81,
           "count": 100
+        },
+        {
+          "id": 21571,
+          "name": "嗜血大頭鯊",
+          "level": 81,
+          "count": 58
         }
       ],
       "bossCount": 0,
@@ -9304,12 +9406,12 @@
     "dew_dun02": {
       "id": "dew_dun02",
       "name": "伊斯坦納洞穴",
-      "totalMonsters": 112,
-      "monsterTypes": 3,
-      "normalMonsterCount": 112,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 112,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 152,
+      "monsterTypes": 5,
+      "normalMonsterCount": 152,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 152,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 85,
@@ -9331,6 +9433,12 @@
           "name": "布托異竺",
           "level": 88,
           "count": 40
+        },
+        {
+          "id": 21591,
+          "name": "殺手娃娃",
+          "level": 85,
+          "count": 25
         }
       ],
       "bossCount": 0,
@@ -9465,12 +9573,12 @@
     "dic_dun01": {
       "id": "dic_dun01",
       "name": "卡米達隧道",
-      "totalMonsters": 127,
-      "monsterTypes": 5,
-      "normalMonsterCount": 127,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 127,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 235,
+      "monsterTypes": 6,
+      "normalMonsterCount": 235,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 235,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 125,
@@ -9482,6 +9590,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 21752,
+          "name": "變異蚯蚓",
+          "level": 125,
+          "count": 108
+        },
+        {
           "id": 2083,
           "name": "獨角甲蟲",
           "level": 130,
@@ -9492,18 +9606,6 @@
           "name": "雙角甲蟲",
           "level": 134,
           "count": 45
-        },
-        {
-          "id": 2088,
-          "name": "獨角甲蟲卵",
-          "level": 125,
-          "count": 15
-        },
-        {
-          "id": 2089,
-          "name": "雙角甲蟲卵",
-          "level": 126,
-          "count": 15
         }
       ],
       "bossCount": 0,
@@ -9533,15 +9635,15 @@
     "dic_dun02": {
       "id": "dic_dun02",
       "name": "斯卡勒伯熔岩",
-      "totalMonsters": 127,
-      "monsterTypes": 5,
-      "normalMonsterCount": 127,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 127,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 164,
+      "monsterTypes": 9,
+      "normalMonsterCount": 164,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 164,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 127,
+        "min": 136,
         "max": 139
       },
       "fullLevelRange": {
@@ -9560,18 +9662,6 @@
           "name": "尖角甲蟲",
           "level": 139,
           "count": 45
-        },
-        {
-          "id": 2090,
-          "name": "鹿角甲蟲卵",
-          "level": 127,
-          "count": 15
-        },
-        {
-          "id": 2091,
-          "name": "尖角甲蟲卵",
-          "level": 128,
-          "count": 15
         }
       ],
       "bossCount": 0,
@@ -9601,12 +9691,12 @@
     "dic_dun03": {
       "id": "dic_dun03",
       "name": "斯卡勒伯熔岩",
-      "totalMonsters": 182,
-      "monsterTypes": 9,
-      "normalMonsterCount": 42,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 42,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 222,
+      "monsterTypes": 14,
+      "normalMonsterCount": 82,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 82,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 125,
@@ -9624,6 +9714,12 @@
           "count": 10
         },
         {
+          "id": 21747,
+          "name": "暴炎蜘蛛",
+          "level": 125,
+          "count": 10
+        },
+        {
           "id": 2167,
           "name": "雙角甲蟲卵",
           "level": 126,
@@ -9636,9 +9732,9 @@
           "count": 10
         },
         {
-          "id": 2169,
-          "name": "尖角甲蟲卵",
-          "level": 128,
+          "id": 21749,
+          "name": "赤血蟻",
+          "level": 127,
           "count": 10
         }
       ],
@@ -9947,16 +10043,16 @@
     "ecl_tdun01": {
       "id": "ecl_tdun01",
       "name": "彩虹橋高塔 1樓",
-      "totalMonsters": 36,
-      "monsterTypes": 5,
-      "normalMonsterCount": 36,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 36,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 62,
+      "monsterTypes": 10,
+      "normalMonsterCount": 62,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 62,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 146,
-        "max": 149
+        "max": 148
       },
       "fullLevelRange": {
         "min": 146,
@@ -9976,16 +10072,16 @@
           "count": 10
         },
         {
-          "id": 2368,
-          "name": "元素鬼火(綠)",
-          "level": 147,
-          "count": 5
+          "id": 21797,
+          "name": "暗黑使徒",
+          "level": 146,
+          "count": 8
         },
         {
-          "id": 2367,
-          "name": "元素鬼火(藍)",
-          "level": 149,
-          "count": 5
+          "id": 21798,
+          "name": "刺客娃娃",
+          "level": 148,
+          "count": 7
         }
       ],
       "bossCount": 0,
@@ -10015,16 +10111,16 @@
     "ecl_tdun02": {
       "id": "ecl_tdun02",
       "name": "彩虹橋高塔 2樓",
-      "totalMonsters": 41,
-      "monsterTypes": 5,
-      "normalMonsterCount": 41,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 41,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 53,
+      "monsterTypes": 10,
+      "normalMonsterCount": 53,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 53,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 146,
-        "max": 149
+        "max": 148
       },
       "fullLevelRange": {
         "min": 146,
@@ -10042,18 +10138,6 @@
           "name": "古靈精怪書",
           "level": 148,
           "count": 15
-        },
-        {
-          "id": 2368,
-          "name": "元素鬼火(綠)",
-          "level": 147,
-          "count": 5
-        },
-        {
-          "id": 2369,
-          "name": "元素鬼火(紅)",
-          "level": 149,
-          "count": 5
         }
       ],
       "bossCount": 0,
@@ -10083,16 +10167,16 @@
     "ecl_tdun03": {
       "id": "ecl_tdun03",
       "name": "彩虹橋高塔 3樓",
-      "totalMonsters": 29,
-      "monsterTypes": 5,
-      "normalMonsterCount": 29,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 29,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 44,
+      "monsterTypes": 10,
+      "normalMonsterCount": 44,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 44,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 147,
-        "max": 155
+        "max": 151
       },
       "fullLevelRange": {
         "min": 147,
@@ -10106,6 +10190,12 @@
           "count": 15
         },
         {
+          "id": 21798,
+          "name": "刺客娃娃",
+          "level": 148,
+          "count": 6
+        },
+        {
           "id": 2368,
           "name": "元素鬼火(綠)",
           "level": 147,
@@ -10116,12 +10206,6 @@
           "name": "元素鬼火(褐)",
           "level": 151,
           "count": 5
-        },
-        {
-          "id": 2371,
-          "name": "頑靈惡童",
-          "level": 155,
-          "count": 3
         }
       ],
       "bossCount": 0,
@@ -10188,12 +10272,12 @@
     "ein_dun01": {
       "id": "ein_dun01",
       "name": "艾音貝赫礦山 1樓",
-      "totalMonsters": 144,
-      "monsterTypes": 7,
-      "normalMonsterCount": 144,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 144,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 256,
+      "monsterTypes": 9,
+      "normalMonsterCount": 256,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 256,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 85,
@@ -10204,6 +10288,12 @@
         "max": 94
       },
       "primaryMonsters": [
+        {
+          "id": 21422,
+          "name": "變異蚯蚓",
+          "level": 85,
+          "count": 96
+        },
         {
           "id": 1616,
           "name": "礦工魔",
@@ -10250,12 +10340,12 @@
     "ein_dun02": {
       "id": "ein_dun02",
       "name": "艾音貝赫礦山 2樓",
-      "totalMonsters": 152,
-      "monsterTypes": 5,
-      "normalMonsterCount": 152,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 152,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 257,
+      "monsterTypes": 10,
+      "normalMonsterCount": 257,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 257,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 91,
@@ -10277,6 +10367,12 @@
           "name": "黑曜石",
           "level": 97,
           "count": 40
+        },
+        {
+          "id": 21430,
+          "name": "暴怒高登",
+          "level": 96,
+          "count": 35
         },
         {
           "id": 1622,
@@ -10968,12 +11064,12 @@
     "gef_dun00": {
       "id": "gef_dun00",
       "name": "吉芬地下密穴 1樓",
-      "totalMonsters": 92,
-      "monsterTypes": 9,
-      "normalMonsterCount": 92,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 71,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 113,
+      "monsterTypes": 12,
+      "normalMonsterCount": 113,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 92,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 21,
       "levelRange": {
         "min": 26,
@@ -11030,15 +11126,15 @@
     "gef_dun01": {
       "id": "gef_dun01",
       "name": "吉芬地下密穴 2樓",
-      "totalMonsters": 173,
-      "monsterTypes": 9,
-      "normalMonsterCount": 173,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 157,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 296,
+      "monsterTypes": 12,
+      "normalMonsterCount": 296,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 280,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 16,
       "levelRange": {
-        "min": 17,
+        "min": 61,
         "max": 69
       },
       "fullLevelRange": {
@@ -11046,6 +11142,12 @@
         "max": 69
       },
       "primaryMonsters": [
+        {
+          "id": 21184,
+          "name": "幽靈死神",
+          "level": 61,
+          "count": 81
+        },
         {
           "id": 1036,
           "name": "綠腐屍",
@@ -11063,18 +11165,6 @@
           "name": "夢魘",
           "level": 69,
           "count": 30
-        },
-        {
-          "id": 1015,
-          "name": "殭屍",
-          "level": 17,
-          "count": 25
-        },
-        {
-          "id": 1111,
-          "name": "紅蝙蝠",
-          "level": 47,
-          "count": 20
         }
       ],
       "bossCount": 0,
@@ -11104,12 +11194,12 @@
     "gef_dun02": {
       "id": "gef_dun02",
       "name": "吉芬地下密穴 3樓",
-      "totalMonsters": 151,
-      "monsterTypes": 9,
-      "normalMonsterCount": 151,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 137,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 191,
+      "monsterTypes": 14,
+      "normalMonsterCount": 191,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 177,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 14,
       "levelRange": {
         "min": 46,
@@ -11941,12 +12031,12 @@
     "gefenia01": {
       "id": "gefenia01",
       "name": "葛帔尼亞",
-      "totalMonsters": 151,
-      "monsterTypes": 11,
-      "normalMonsterCount": 148,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 148,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 297,
+      "monsterTypes": 19,
+      "normalMonsterCount": 294,
+      "normalMonsterTypes": 16,
+      "combatMonsterCount": 294,
+      "combatMonsterTypes": 16,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 105,
@@ -11964,16 +12054,22 @@
           "count": 63
         },
         {
+          "id": 21697,
+          "name": "刺客娃娃",
+          "level": 105,
+          "count": 43
+        },
+        {
           "id": 1390,
           "name": "薇歐莉",
           "level": 118,
           "count": 31
         },
         {
-          "id": 1292,
-          "name": "狂暴小惡魔",
-          "level": 117,
-          "count": 21
+          "id": 21694,
+          "name": "星槌鴨戰士",
+          "level": 118,
+          "count": 31
         }
       ],
       "bossCount": 3,
@@ -12003,16 +12099,16 @@
     "gefenia02": {
       "id": "gefenia02",
       "name": "葛帔尼亞",
-      "totalMonsters": 146,
-      "monsterTypes": 11,
-      "normalMonsterCount": 143,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 143,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 268,
+      "monsterTypes": 18,
+      "normalMonsterCount": 265,
+      "normalMonsterTypes": 15,
+      "combatMonsterCount": 265,
+      "combatMonsterTypes": 15,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 105,
-        "max": 119
+        "max": 118
       },
       "fullLevelRange": {
         "min": 105,
@@ -12026,6 +12122,12 @@
           "count": 40
         },
         {
+          "id": 21694,
+          "name": "星槌鴨戰士",
+          "level": 118,
+          "count": 34
+        },
+        {
           "id": 1371,
           "name": "偽天使",
           "level": 105,
@@ -12036,12 +12138,6 @@
           "name": "狂暴小惡魔",
           "level": 117,
           "count": 30
-        },
-        {
-          "id": 1370,
-          "name": "惡魔女僕",
-          "level": 119,
-          "count": 20
         }
       ],
       "bossCount": 3,
@@ -12071,16 +12167,16 @@
     "gefenia03": {
       "id": "gefenia03",
       "name": "葛帔尼亞",
-      "totalMonsters": 162,
-      "monsterTypes": 11,
-      "normalMonsterCount": 159,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 159,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 319,
+      "monsterTypes": 19,
+      "normalMonsterCount": 316,
+      "normalMonsterTypes": 16,
+      "combatMonsterCount": 316,
+      "combatMonsterTypes": 16,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 105,
-        "max": 120
+        "max": 118
       },
       "fullLevelRange": {
         "min": 105,
@@ -12100,16 +12196,10 @@
           "count": 42
         },
         {
-          "id": 1292,
-          "name": "狂暴小惡魔",
-          "level": 117,
-          "count": 31
-        },
-        {
-          "id": 1374,
-          "name": "惡魔侍者",
-          "level": 120,
-          "count": 21
+          "id": 21694,
+          "name": "星槌鴨戰士",
+          "level": 118,
+          "count": 42
         }
       ],
       "bossCount": 3,
@@ -12139,12 +12229,12 @@
     "gefenia04": {
       "id": "gefenia04",
       "name": "葛帔尼亞",
-      "totalMonsters": 116,
-      "monsterTypes": 11,
-      "normalMonsterCount": 113,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 113,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 149,
+      "monsterTypes": 18,
+      "normalMonsterCount": 146,
+      "normalMonsterTypes": 15,
+      "combatMonsterCount": 146,
+      "combatMonsterTypes": 15,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 105,
@@ -12269,15 +12359,15 @@
     "gl_cas01": {
       "id": "gl_cas01",
       "name": "克雷斯特漢姆古城 1樓",
-      "totalMonsters": 193,
-      "monsterTypes": 9,
-      "normalMonsterCount": 148,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 148,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 339,
+      "monsterTypes": 10,
+      "normalMonsterCount": 294,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 294,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 46,
+        "min": 70,
         "max": 103
       },
       "fullLevelRange": {
@@ -12285,6 +12375,12 @@
         "max": 103
       },
       "primaryMonsters": [
+        {
+          "id": 21409,
+          "name": "蠍子守衛",
+          "level": 70,
+          "count": 146
+        },
         {
           "id": 1267,
           "name": "卡拉特小丑",
@@ -12296,24 +12392,6 @@
           "name": "鏡妖",
           "level": 76,
           "count": 35
-        },
-        {
-          "id": 1195,
-          "name": "飛行魔書",
-          "level": 74,
-          "count": 26
-        },
-        {
-          "id": 1179,
-          "name": "白幽靈",
-          "level": 46,
-          "count": 17
-        },
-        {
-          "id": 1281,
-          "name": "賢者蟲",
-          "level": 70,
-          "count": 17
         }
       ],
       "bossCount": 45,
@@ -12343,12 +12421,12 @@
     "gl_cas02": {
       "id": "gl_cas02",
       "name": "克雷斯特漢姆古城 2樓",
-      "totalMonsters": 159,
-      "monsterTypes": 14,
-      "normalMonsterCount": 154,
-      "normalMonsterTypes": 11,
-      "combatMonsterCount": 154,
-      "combatMonsterTypes": 11,
+      "totalMonsters": 232,
+      "monsterTypes": 21,
+      "normalMonsterCount": 227,
+      "normalMonsterTypes": 18,
+      "combatMonsterCount": 227,
+      "combatMonsterTypes": 18,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 74,
@@ -12376,12 +12454,6 @@
           "name": "飛行魔書",
           "level": 74,
           "count": 29
-        },
-        {
-          "id": 1276,
-          "name": "幽靈弓箭手",
-          "level": 82,
-          "count": 20
         }
       ],
       "bossCount": 5,
@@ -12411,12 +12483,12 @@
     "gl_church": {
       "id": "gl_church",
       "name": "克雷斯特漢姆古城 修道院",
-      "totalMonsters": 177,
-      "monsterTypes": 4,
-      "normalMonsterCount": 177,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 177,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 352,
+      "monsterTypes": 7,
+      "normalMonsterCount": 352,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 352,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 77,
@@ -12434,10 +12506,22 @@
           "count": 85
         },
         {
+          "id": 21382,
+          "name": "幽靈死神",
+          "level": 80,
+          "count": 85
+        },
+        {
           "id": 1192,
           "name": "惡靈",
           "level": 77,
           "count": 78
+        },
+        {
+          "id": 21381,
+          "name": "幽靈死神",
+          "level": 77,
+          "count": 70
         }
       ],
       "bossCount": 0,
@@ -12467,12 +12551,12 @@
     "gl_chyard": {
       "id": "gl_chyard",
       "name": "克雷斯特漢姆古城 地下公墓",
-      "totalMonsters": 176,
-      "monsterTypes": 7,
-      "normalMonsterCount": 175,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 175,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 349,
+      "monsterTypes": 11,
+      "normalMonsterCount": 348,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 348,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 77,
@@ -12488,6 +12572,18 @@
           "name": "暗黑祭司",
           "level": 98,
           "count": 95
+        },
+        {
+          "id": 21420,
+          "name": "妖火",
+          "level": 98,
+          "count": 75
+        },
+        {
+          "id": 21418,
+          "name": "廢柴殭屍",
+          "level": 77,
+          "count": 63
         },
         {
           "id": 1192,
@@ -12523,12 +12619,12 @@
     "gl_dun01": {
       "id": "gl_dun01",
       "name": "克雷斯特漢姆古城 地下洞穴 1樓",
-      "totalMonsters": 97,
-      "monsterTypes": 3,
-      "normalMonsterCount": 97,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 97,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 193,
+      "monsterTypes": 6,
+      "normalMonsterCount": 193,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 193,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 104,
@@ -12546,10 +12642,22 @@
           "count": 53
         },
         {
+          "id": 21654,
+          "name": "暴炎蜘蛛",
+          "level": 107,
+          "count": 53
+        },
+        {
           "id": 1207,
           "name": "史汀",
           "level": 104,
           "count": 43
+        },
+        {
+          "id": 21656,
+          "name": "殺手娃娃",
+          "level": 104,
+          "count": 29
         }
       ],
       "bossCount": 0,
@@ -12579,12 +12687,12 @@
     "gl_dun02": {
       "id": "gl_dun02",
       "name": "克雷斯特漢姆古城 地下洞穴 2樓",
-      "totalMonsters": 70,
-      "monsterTypes": 3,
-      "normalMonsterCount": 70,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 70,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 139,
+      "monsterTypes": 5,
+      "normalMonsterCount": 139,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 139,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 100,
@@ -12595,6 +12703,12 @@
         "max": 107
       },
       "primaryMonsters": [
+        {
+          "id": 21653,
+          "name": "殭屍鴨嘴獸",
+          "level": 100,
+          "count": 59
+        },
         {
           "id": 1310,
           "name": "狂暴米諾斯",
@@ -12635,12 +12749,12 @@
     "gl_in01": {
       "id": "gl_in01",
       "name": "克雷斯特漢姆古城 室內",
-      "totalMonsters": 67,
-      "monsterTypes": 7,
-      "normalMonsterCount": 67,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 67,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 133,
+      "monsterTypes": 8,
+      "normalMonsterCount": 133,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 133,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 70,
@@ -12652,6 +12766,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 21409,
+          "name": "蠍子守衛",
+          "level": 70,
+          "count": 66
+        },
+        {
           "id": 1143,
           "name": "傀儡娃娃",
           "level": 90,
@@ -12662,18 +12782,6 @@
           "name": "賢者蟲",
           "level": 70,
           "count": 17
-        },
-        {
-          "id": 1260,
-          "name": "鏡妖",
-          "level": 76,
-          "count": 12
-        },
-        {
-          "id": 1195,
-          "name": "飛行魔書",
-          "level": 74,
-          "count": 10
         }
       ],
       "bossCount": 0,
@@ -12703,15 +12811,15 @@
     "gl_knt01": {
       "id": "gl_knt01",
       "name": "克雷斯特漢姆古城 騎士團 1樓",
-      "totalMonsters": 213,
-      "monsterTypes": 9,
-      "normalMonsterCount": 213,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 201,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 412,
+      "monsterTypes": 13,
+      "normalMonsterCount": 412,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 400,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 12,
       "levelRange": {
-        "min": 74,
+        "min": 82,
         "max": 115
       },
       "fullLevelRange": {
@@ -12720,16 +12828,22 @@
       },
       "primaryMonsters": [
         {
+          "id": 21630,
+          "name": "星槌鴨戰士",
+          "level": 115,
+          "count": 127
+        },
+        {
           "id": 1163,
           "name": "幽靈劍士",
           "level": 115,
           "count": 126
         },
         {
-          "id": 1195,
-          "name": "飛行魔書",
-          "level": 74,
-          "count": 29
+          "id": 21660,
+          "name": "幽靈死神",
+          "level": 82,
+          "count": 44
         }
       ],
       "bossCount": 0,
@@ -12759,15 +12873,15 @@
     "gl_knt02": {
       "id": "gl_knt02",
       "name": "克雷斯特漢姆古城 騎士團 2樓",
-      "totalMonsters": 201,
-      "monsterTypes": 8,
-      "normalMonsterCount": 200,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 200,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 399,
+      "monsterTypes": 13,
+      "normalMonsterCount": 398,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 398,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 82,
+        "min": 115,
         "max": 118
       },
       "fullLevelRange": {
@@ -12775,6 +12889,12 @@
         "max": 122
       },
       "primaryMonsters": [
+        {
+          "id": 21630,
+          "name": "星槌鴨戰士",
+          "level": 115,
+          "count": 103
+        },
         {
           "id": 1163,
           "name": "幽靈劍士",
@@ -12786,12 +12906,6 @@
           "name": "卡利斯格",
           "level": 118,
           "count": 50
-        },
-        {
-          "id": 1276,
-          "name": "幽靈弓箭手",
-          "level": 82,
-          "count": 38
         }
       ],
       "bossCount": 1,
@@ -12821,15 +12935,15 @@
     "gl_prison": {
       "id": "gl_prison",
       "name": "克雷斯特漢姆古城 地下監獄 1樓",
-      "totalMonsters": 95,
-      "monsterTypes": 5,
-      "normalMonsterCount": 95,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 95,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 189,
+      "monsterTypes": 9,
+      "normalMonsterCount": 189,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 189,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 63,
+        "min": 89,
         "max": 98
       },
       "fullLevelRange": {
@@ -12844,8 +12958,20 @@
           "count": 38
         },
         {
+          "id": 21426,
+          "name": "幽靈死神",
+          "level": 89,
+          "count": 36
+        },
+        {
           "id": 1257,
           "name": "邪惡使者",
+          "level": 95,
+          "count": 25
+        },
+        {
+          "id": 21423,
+          "name": "幽靈死神",
           "level": 95,
           "count": 25
         },
@@ -12854,12 +12980,6 @@
           "name": "瑞比歐",
           "level": 98,
           "count": 19
-        },
-        {
-          "id": 1035,
-          "name": "赤蒼蠅",
-          "level": 63,
-          "count": 12
         }
       ],
       "bossCount": 0,
@@ -12889,12 +13009,12 @@
     "gl_prison1": {
       "id": "gl_prison1",
       "name": "克雷斯特漢姆古城 地下監獄 2樓",
-      "totalMonsters": 108,
-      "monsterTypes": 8,
-      "normalMonsterCount": 108,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 108,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 207,
+      "monsterTypes": 13,
+      "normalMonsterCount": 207,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 207,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 91,
@@ -12912,10 +13032,22 @@
           "count": 40
         },
         {
+          "id": 21423,
+          "name": "幽靈死神",
+          "level": 95,
+          "count": 38
+        },
+        {
           "id": 1196,
           "name": "邪骸戰俘",
           "level": 91,
           "count": 30
+        },
+        {
+          "id": 21428,
+          "name": "幽靈死神",
+          "level": 91,
+          "count": 28
         }
       ],
       "bossCount": 0,
@@ -12945,16 +13077,16 @@
     "gl_sew01": {
       "id": "gl_sew01",
       "name": "克雷斯特漢姆古城 地下水道 1樓",
-      "totalMonsters": 132,
-      "monsterTypes": 4,
-      "normalMonsterCount": 132,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 132,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 263,
+      "monsterTypes": 7,
+      "normalMonsterCount": 263,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 263,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 46,
-        "max": 107
+        "max": 100
       },
       "fullLevelRange": {
         "min": 46,
@@ -12968,16 +13100,22 @@
           "count": 66
         },
         {
+          "id": 21375,
+          "name": "蝙蝠惡靈",
+          "level": 46,
+          "count": 66
+        },
+        {
           "id": 1253,
           "name": "蝙蝠弓箭手",
           "level": 100,
           "count": 49
         },
         {
-          "id": 1194,
-          "name": "捲甲蟲",
-          "level": 107,
-          "count": 16
+          "id": 21379,
+          "name": "蝙蝠惡靈",
+          "level": 100,
+          "count": 46
         }
       ],
       "bossCount": 0,
@@ -13007,12 +13145,12 @@
     "gl_sew02": {
       "id": "gl_sew02",
       "name": "克雷斯特漢姆古城 地下水道 2樓",
-      "totalMonsters": 114,
-      "monsterTypes": 3,
-      "normalMonsterCount": 114,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 114,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 227,
+      "monsterTypes": 6,
+      "normalMonsterCount": 227,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 227,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 82,
@@ -13030,8 +13168,20 @@
           "count": 89
         },
         {
+          "id": 21379,
+          "name": "蝙蝠惡靈",
+          "level": 100,
+          "count": 73
+        },
+        {
           "id": 1209,
           "name": "藍鼠",
+          "level": 82,
+          "count": 24
+        },
+        {
+          "id": 21435,
+          "name": "大尾蛇狐",
           "level": 82,
           "count": 24
         }
@@ -13063,12 +13213,12 @@
     "gl_sew03": {
       "id": "gl_sew03",
       "name": "克雷斯特漢姆古城 地下水道 3樓",
-      "totalMonsters": 157,
-      "monsterTypes": 3,
-      "normalMonsterCount": 157,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 157,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 312,
+      "monsterTypes": 5,
+      "normalMonsterCount": 312,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 312,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 100,
@@ -13079,6 +13229,12 @@
         "max": 104
       },
       "primaryMonsters": [
+        {
+          "id": 21640,
+          "name": "魔法水晶",
+          "level": 104,
+          "count": 135
+        },
         {
           "id": 1207,
           "name": "史汀",
@@ -13119,15 +13275,15 @@
     "gl_sew04": {
       "id": "gl_sew04",
       "name": "克雷斯特漢姆古城 地下水道 4樓",
-      "totalMonsters": 165,
-      "monsterTypes": 4,
-      "normalMonsterCount": 165,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 165,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 328,
+      "monsterTypes": 7,
+      "normalMonsterCount": 328,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 328,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 100,
+        "min": 109,
         "max": 109
       },
       "fullLevelRange": {
@@ -13142,10 +13298,10 @@
           "count": 126
         },
         {
-          "id": 1253,
-          "name": "蝙蝠弓箭手",
-          "level": 100,
-          "count": 25
+          "id": 21642,
+          "name": "大頭鯊",
+          "level": 109,
+          "count": 126
         }
       ],
       "bossCount": 0,
@@ -13175,12 +13331,12 @@
     "gl_step": {
       "id": "gl_step",
       "name": "克雷斯特漢姆古城 樓梯密穴",
-      "totalMonsters": 159,
-      "monsterTypes": 4,
-      "normalMonsterCount": 159,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 159,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 316,
+      "monsterTypes": 7,
+      "normalMonsterCount": 316,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 316,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 80,
@@ -13196,6 +13352,18 @@
           "name": "風魔巫師",
           "level": 80,
           "count": 138
+        },
+        {
+          "id": 21398,
+          "name": "妖靈",
+          "level": 80,
+          "count": 72
+        },
+        {
+          "id": 21401,
+          "name": "妖火",
+          "level": 80,
+          "count": 72
         }
       ],
       "bossCount": 0,
@@ -13225,16 +13393,16 @@
     "glast_01": {
       "id": "glast_01",
       "name": "克雷斯特漢姆古城",
-      "totalMonsters": 32,
-      "monsterTypes": 6,
-      "normalMonsterCount": 32,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 13,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 44,
+      "monsterTypes": 8,
+      "normalMonsterCount": 44,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 25,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 19,
       "levelRange": {
         "min": 100,
-        "max": 122
+        "max": 100
       },
       "fullLevelRange": {
         "min": 100,
@@ -13248,10 +13416,16 @@
           "count": 10
         },
         {
-          "id": 1219,
-          "name": "深淵騎士",
-          "level": 122,
-          "count": 2
+          "id": 21646,
+          "name": "星槌鴨戰士",
+          "level": 100,
+          "count": 6
+        },
+        {
+          "id": 21647,
+          "name": "幽靈死神",
+          "level": 100,
+          "count": 6
         }
       ],
       "bossCount": 0,
@@ -13281,12 +13455,12 @@
     "gon_dun01": {
       "id": "gon_dun01",
       "name": "崑崙西王母神殿",
-      "totalMonsters": 160,
-      "monsterTypes": 7,
-      "normalMonsterCount": 160,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 133,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 291,
+      "monsterTypes": 11,
+      "normalMonsterCount": 291,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 264,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 27,
       "levelRange": {
         "min": 90,
@@ -13304,6 +13478,12 @@
           "count": 60
         },
         {
+          "id": 21599,
+          "name": "水晶蜘蛛",
+          "level": 94,
+          "count": 60
+        },
+        {
           "id": 1410,
           "name": "猴桃木",
           "level": 92,
@@ -13312,6 +13492,12 @@
         {
           "id": 1417,
           "name": "拉鏈熊",
+          "level": 90,
+          "count": 33
+        },
+        {
+          "id": 21608,
+          "name": "暗黑使徒",
           "level": 90,
           "count": 33
         }
@@ -13343,12 +13529,12 @@
     "gon_dun02": {
       "id": "gon_dun02",
       "name": "崑崙神仙的圍棋臺",
-      "totalMonsters": 100,
-      "monsterTypes": 6,
-      "normalMonsterCount": 100,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 87,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 186,
+      "monsterTypes": 11,
+      "normalMonsterCount": 186,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 173,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 13,
       "levelRange": {
         "min": 92,
@@ -13372,8 +13558,20 @@
           "count": 26
         },
         {
+          "id": 21599,
+          "name": "水晶蜘蛛",
+          "level": 94,
+          "count": 26
+        },
+        {
           "id": 1412,
           "name": "惡雲仙人",
+          "level": 96,
+          "count": 26
+        },
+        {
+          "id": 21598,
+          "name": "刺客娃娃",
           "level": 96,
           "count": 26
         }
@@ -13405,15 +13603,15 @@
     "gon_dun03": {
       "id": "gon_dun03",
       "name": "崑崙武陵道院",
-      "totalMonsters": 148,
-      "monsterTypes": 5,
-      "normalMonsterCount": 148,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 135,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 281,
+      "monsterTypes": 9,
+      "normalMonsterCount": 281,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 268,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 13,
       "levelRange": {
-        "min": 90,
+        "min": 96,
         "max": 97
       },
       "fullLevelRange": {
@@ -13428,16 +13626,22 @@
           "count": 67
         },
         {
+          "id": 21616,
+          "name": "殭屍鴨嘴獸",
+          "level": 97,
+          "count": 67
+        },
+        {
           "id": 1412,
           "name": "惡雲仙人",
           "level": 96,
           "count": 40
         },
         {
-          "id": 1413,
-          "name": "人蔘精",
-          "level": 90,
-          "count": 26
+          "id": 21598,
+          "name": "刺客娃娃",
+          "level": 96,
+          "count": 40
         }
       ],
       "bossCount": 0,
@@ -14049,12 +14253,12 @@
     "ice_dun01": {
       "id": "ice_dun01",
       "name": "拉赫冰穴 1樓",
-      "totalMonsters": 89,
-      "monsterTypes": 5,
-      "normalMonsterCount": 89,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 89,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 177,
+      "monsterTypes": 8,
+      "normalMonsterCount": 177,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 177,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 98,
@@ -14068,6 +14272,12 @@
         {
           "id": 1776,
           "name": "小雪獸",
+          "level": 98,
+          "count": 76
+        },
+        {
+          "id": 21442,
+          "name": "魔法水晶",
           "level": 98,
           "count": 76
         }
@@ -14099,16 +14309,16 @@
     "ice_dun02": {
       "id": "ice_dun02",
       "name": "拉赫冰穴 2樓",
-      "totalMonsters": 144,
-      "monsterTypes": 7,
-      "normalMonsterCount": 144,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 144,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 221,
+      "monsterTypes": 10,
+      "normalMonsterCount": 221,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 221,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 98,
-        "max": 106
+        "max": 103
       },
       "fullLevelRange": {
         "min": 98,
@@ -14122,22 +14332,16 @@
           "count": 70
         },
         {
+          "id": 21638,
+          "name": "水晶娃娃",
+          "level": 103,
+          "count": 50
+        },
+        {
           "id": 1776,
           "name": "小雪獸",
           "level": 98,
           "count": 30
-        },
-        {
-          "id": 1789,
-          "name": "冰柱",
-          "level": 100,
-          "count": 19
-        },
-        {
-          "id": 1778,
-          "name": "蓋俄斯提",
-          "level": 106,
-          "count": 15
         }
       ],
       "bossCount": 0,
@@ -14167,12 +14371,12 @@
     "ice_dun03": {
       "id": "ice_dun03",
       "name": "拉赫冰穴 3樓",
-      "totalMonsters": 161,
-      "monsterTypes": 5,
-      "normalMonsterCount": 161,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 161,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 241,
+      "monsterTypes": 9,
+      "normalMonsterCount": 241,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 241,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 100,
@@ -14196,10 +14400,22 @@
           "count": 42
         },
         {
+          "id": 21657,
+          "name": "水晶娃娃",
+          "level": 110,
+          "count": 35
+        },
+        {
           "id": 1789,
           "name": "冰柱",
           "level": 100,
           "count": 32
+        },
+        {
+          "id": 21658,
+          "name": "魔法水晶",
+          "level": 103,
+          "count": 29
         }
       ],
       "bossCount": 0,
@@ -14266,12 +14482,12 @@
     "in_sphinx1": {
       "id": "in_sphinx1",
       "name": "夢羅克人面獅身像 地下1樓",
-      "totalMonsters": 172,
-      "monsterTypes": 5,
-      "normalMonsterCount": 172,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 172,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 343,
+      "monsterTypes": 6,
+      "normalMonsterCount": 343,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 343,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 47,
@@ -14282,6 +14498,12 @@
         "max": 71
       },
       "primaryMonsters": [
+        {
+          "id": 21371,
+          "name": "蠍子守衛",
+          "level": 58,
+          "count": 171
+        },
         {
           "id": 1111,
           "name": "紅蝙蝠",
@@ -14299,12 +14521,6 @@
           "name": "諾可伊",
           "level": 71,
           "count": 38
-        },
-        {
-          "id": 1146,
-          "name": "黑狐",
-          "level": 58,
-          "count": 19
         }
       ],
       "bossCount": 0,
@@ -14334,15 +14550,15 @@
     "in_sphinx2": {
       "id": "in_sphinx2",
       "name": "夢羅克人面獅身像 地下 2樓",
-      "totalMonsters": 218,
-      "monsterTypes": 5,
-      "normalMonsterCount": 218,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 218,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 434,
+      "monsterTypes": 6,
+      "normalMonsterCount": 434,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 434,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 47,
+        "min": 58,
         "max": 71
       },
       "fullLevelRange": {
@@ -14350,6 +14566,12 @@
         "max": 71
       },
       "primaryMonsters": [
+        {
+          "id": 21371,
+          "name": "蠍子守衛",
+          "level": 58,
+          "count": 216
+        },
         {
           "id": 1178,
           "name": "傑洛米",
@@ -14361,18 +14583,6 @@
           "name": "諾可伊",
           "level": 71,
           "count": 80
-        },
-        {
-          "id": 1146,
-          "name": "黑狐",
-          "level": 58,
-          "count": 32
-        },
-        {
-          "id": 1111,
-          "name": "紅蝙蝠",
-          "level": 47,
-          "count": 24
         }
       ],
       "bossCount": 0,
@@ -14402,12 +14612,12 @@
     "in_sphinx3": {
       "id": "in_sphinx3",
       "name": "夢羅克人面獅身像 地下 3樓",
-      "totalMonsters": 113,
-      "monsterTypes": 5,
-      "normalMonsterCount": 113,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 113,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 225,
+      "monsterTypes": 6,
+      "normalMonsterCount": 225,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 225,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 58,
@@ -14419,16 +14629,16 @@
       },
       "primaryMonsters": [
         {
+          "id": 21371,
+          "name": "蠍子守衛",
+          "level": 58,
+          "count": 112
+        },
+        {
           "id": 1140,
           "name": "馬爾杜克",
           "level": 73,
           "count": 82
-        },
-        {
-          "id": 1146,
-          "name": "黑狐",
-          "level": 58,
-          "count": 18
         }
       ],
       "bossCount": 0,
@@ -14458,22 +14668,28 @@
     "in_sphinx4": {
       "id": "in_sphinx4",
       "name": "夢羅克人面獅身像 地下 4樓",
-      "totalMonsters": 137,
-      "monsterTypes": 5,
-      "normalMonsterCount": 137,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 137,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 273,
+      "monsterTypes": 6,
+      "normalMonsterCount": 273,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 273,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 58,
-        "max": 105
+        "max": 79
       },
       "fullLevelRange": {
         "min": 56,
         "max": 105
       },
       "primaryMonsters": [
+        {
+          "id": 21557,
+          "name": "蠍子守衛",
+          "level": 58,
+          "count": 136
+        },
         {
           "id": 1149,
           "name": "米洛斯",
@@ -14485,12 +14701,6 @@
           "name": "帕莎納",
           "level": 79,
           "count": 30
-        },
-        {
-          "id": 1098,
-          "name": "胡狼頭神",
-          "level": 105,
-          "count": 23
         }
       ],
       "bossCount": 0,
@@ -14520,15 +14730,15 @@
     "in_sphinx5": {
       "id": "in_sphinx5",
       "name": "夢羅克人面獅身像 地下 5樓",
-      "totalMonsters": 132,
-      "monsterTypes": 6,
-      "normalMonsterCount": 132,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 132,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 262,
+      "monsterTypes": 7,
+      "normalMonsterCount": 262,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 262,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 70,
+        "min": 58,
         "max": 79
       },
       "fullLevelRange": {
@@ -14537,16 +14747,16 @@
       },
       "primaryMonsters": [
         {
+          "id": 21371,
+          "name": "蠍子守衛",
+          "level": 58,
+          "count": 130
+        },
+        {
           "id": 1154,
           "name": "帕莎納",
           "level": 79,
           "count": 79
-        },
-        {
-          "id": 1037,
-          "name": "黑蛇",
-          "level": 70,
-          "count": 22
         }
       ],
       "bossCount": 0,
@@ -15106,12 +15316,12 @@
     "iz_dun00": {
       "id": "iz_dun00",
       "name": "海底洞穴 1樓",
-      "totalMonsters": 217,
-      "monsterTypes": 7,
-      "normalMonsterCount": 217,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 211,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 426,
+      "monsterTypes": 13,
+      "normalMonsterCount": 426,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 420,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 6,
       "levelRange": {
         "min": 40,
@@ -15125,6 +15335,12 @@
         {
           "id": 1161,
           "name": "漂浮蟲",
+          "level": 40,
+          "count": 88
+        },
+        {
+          "id": 21346,
+          "name": "魔法水晶",
           "level": 40,
           "count": 88
         },
@@ -15168,12 +15384,12 @@
     "iz_dun01": {
       "id": "iz_dun01",
       "name": "海底洞穴 2樓",
-      "totalMonsters": 192,
-      "monsterTypes": 8,
-      "normalMonsterCount": 192,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 182,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 283,
+      "monsterTypes": 14,
+      "normalMonsterCount": 283,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 273,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 10,
       "levelRange": {
         "min": 34,
@@ -15200,6 +15416,12 @@
           "id": 1068,
           "name": "海葵",
           "level": 34,
+          "count": 30
+        },
+        {
+          "id": 21348,
+          "name": "章頭鼠目",
+          "level": 45,
           "count": 30
         }
       ],
@@ -15236,12 +15458,12 @@
     "iz_dun02": {
       "id": "iz_dun02",
       "name": "海底洞穴 3樓",
-      "totalMonsters": 198,
-      "monsterTypes": 7,
-      "normalMonsterCount": 198,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 183,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 379,
+      "monsterTypes": 11,
+      "normalMonsterCount": 379,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 364,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 15,
       "levelRange": {
         "min": 34,
@@ -15259,21 +15481,27 @@
           "count": 60
         },
         {
+          "id": 21351,
+          "name": "尖刺海膽",
+          "level": 48,
+          "count": 60
+        },
+        {
+          "id": 21356,
+          "name": "章頭虎目",
+          "level": 53,
+          "count": 41
+        },
+        {
           "id": 1068,
           "name": "海葵",
           "level": 34,
           "count": 40
         },
         {
-          "id": 1144,
-          "name": "烏賊",
-          "level": 47,
-          "count": 40
-        },
-        {
-          "id": 1044,
-          "name": "人魚",
-          "level": 53,
+          "id": 21349,
+          "name": "綠藻精",
+          "level": 34,
           "count": 40
         }
       ],
@@ -15310,12 +15538,12 @@
     "iz_dun03": {
       "id": "iz_dun03",
       "name": "海底洞穴 4樓",
-      "totalMonsters": 180,
-      "monsterTypes": 7,
-      "normalMonsterCount": 180,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 180,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 247,
+      "monsterTypes": 13,
+      "normalMonsterCount": 247,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 247,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 34,
@@ -15349,12 +15577,6 @@
           "name": "海葵",
           "level": 34,
           "count": 30
-        },
-        {
-          "id": 1142,
-          "name": "氣泡蟲",
-          "level": 51,
-          "count": 20
         }
       ],
       "bossCount": 0,
@@ -15390,15 +15612,15 @@
     "iz_dun04": {
       "id": "iz_dun04",
       "name": "海底洞穴 5樓",
-      "totalMonsters": 164,
-      "monsterTypes": 7,
-      "normalMonsterCount": 164,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 164,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 326,
+      "monsterTypes": 12,
+      "normalMonsterCount": 326,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 326,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 34,
+        "min": 51,
         "max": 61
       },
       "fullLevelRange": {
@@ -15406,6 +15628,12 @@
         "max": 61
       },
       "primaryMonsters": [
+        {
+          "id": 21370,
+          "name": "魔法水晶",
+          "level": 51,
+          "count": 124
+        },
         {
           "id": 1264,
           "name": "人魚士兵",
@@ -15417,12 +15645,6 @@
           "name": "海神",
           "level": 61,
           "count": 58
-        },
-        {
-          "id": 1068,
-          "name": "海葵",
-          "level": 34,
-          "count": 18
         }
       ],
       "bossCount": 0,
@@ -15458,12 +15680,12 @@
     "iz_dun05": {
       "id": "iz_dun05",
       "name": "海底洞穴 6樓",
-      "totalMonsters": 167,
-      "monsterTypes": 5,
-      "normalMonsterCount": 142,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 142,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 262,
+      "monsterTypes": 8,
+      "normalMonsterCount": 237,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 237,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 110,
@@ -15485,6 +15707,18 @@
           "name": "深海電鰻",
           "level": 113,
           "count": 50
+        },
+        {
+          "id": 21687,
+          "name": "章頭虎目",
+          "level": 110,
+          "count": 41
+        },
+        {
+          "id": 21688,
+          "name": "章頭鼠目",
+          "level": 113,
+          "count": 34
         },
         {
           "id": 2203,
@@ -16243,12 +16477,12 @@
     "jupe_core": {
       "id": "jupe_core",
       "name": "優配擂斯中心部",
-      "totalMonsters": 278,
-      "monsterTypes": 9,
-      "normalMonsterCount": 278,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 278,
-      "combatMonsterTypes": 9,
+      "totalMonsters": 360,
+      "monsterTypes": 12,
+      "normalMonsterCount": 360,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 360,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 116,
@@ -16259,6 +16493,12 @@
         "max": 119
       },
       "primaryMonsters": [
+        {
+          "id": 21710,
+          "name": "彈跳侏儒",
+          "level": 119,
+          "count": 70
+        },
         {
           "id": 1670,
           "name": "暴風迪靡克",
@@ -16281,12 +16521,6 @@
           "id": 1673,
           "name": "火燄迪靡克",
           "level": 116,
-          "count": 40
-        },
-        {
-          "id": 1668,
-          "name": "阿克坦",
-          "level": 119,
           "count": 40
         }
       ],
@@ -16459,12 +16693,12 @@
     "kh_dun01": {
       "id": "kh_dun01",
       "name": "機械娃娃工廠 1樓",
-      "totalMonsters": 107,
-      "monsterTypes": 7,
-      "normalMonsterCount": 107,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 107,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 213,
+      "monsterTypes": 13,
+      "normalMonsterCount": 213,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 213,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 100,
@@ -16482,8 +16716,20 @@
           "count": 55
         },
         {
+          "id": 21667,
+          "name": "粉紅侏儒",
+          "level": 112,
+          "count": 55
+        },
+        {
           "id": 1275,
           "name": "愛麗絲女僕",
+          "level": 100,
+          "count": 30
+        },
+        {
+          "id": 21668,
+          "name": "暴走鴨戰士",
           "level": 100,
           "count": 30
         }
@@ -16515,15 +16761,15 @@
     "kh_dun02": {
       "id": "kh_dun02",
       "name": "機械娃娃工廠 2樓",
-      "totalMonsters": 115,
-      "monsterTypes": 6,
-      "normalMonsterCount": 115,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 115,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 229,
+      "monsterTypes": 11,
+      "normalMonsterCount": 229,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 229,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 108,
+        "min": 112,
         "max": 115
       },
       "fullLevelRange": {
@@ -16531,6 +16777,12 @@
         "max": 115
       },
       "primaryMonsters": [
+        {
+          "id": 21672,
+          "name": "粉紅侏儒",
+          "level": 112,
+          "count": 54
+        },
         {
           "id": 1735,
           "name": "愛麗瑟",
@@ -16544,16 +16796,10 @@
           "count": 34
         },
         {
-          "id": 1738,
-          "name": "恆量魔",
-          "level": 108,
-          "count": 20
-        },
-        {
-          "id": 1737,
-          "name": "愛麗莎",
-          "level": 112,
-          "count": 13
+          "id": 21691,
+          "name": "暴走鴨戰士",
+          "level": 115,
+          "count": 24
         }
       ],
       "bossCount": 0,
@@ -16912,15 +17158,15 @@
     "lhz_dun01": {
       "id": "lhz_dun01",
       "name": "活體實驗研究所 地下1樓",
-      "totalMonsters": 289,
-      "monsterTypes": 11,
-      "normalMonsterCount": 288,
-      "normalMonsterTypes": 10,
-      "combatMonsterCount": 288,
-      "combatMonsterTypes": 10,
+      "totalMonsters": 574,
+      "monsterTypes": 19,
+      "normalMonsterCount": 573,
+      "normalMonsterTypes": 18,
+      "combatMonsterCount": 573,
+      "combatMonsterTypes": 18,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 81,
+        "min": 95,
         "max": 121
       },
       "fullLevelRange": {
@@ -16928,6 +17174,12 @@
         "max": 136
       },
       "primaryMonsters": [
+        {
+          "id": 21676,
+          "name": "變異蚯蚓",
+          "level": 95,
+          "count": 181
+        },
         {
           "id": 1682,
           "name": "消防魔",
@@ -16939,12 +17191,6 @@
           "name": "瘧蚊",
           "level": 95,
           "count": 70
-        },
-        {
-          "id": 1613,
-          "name": "金屬波利",
-          "level": 81,
-          "count": 50
         }
       ],
       "bossCount": 1,
@@ -16974,12 +17220,12 @@
     "lhz_dun02": {
       "id": "lhz_dun02",
       "name": "活體實驗研究所 地下 2樓",
-      "totalMonsters": 334,
-      "monsterTypes": 10,
-      "normalMonsterCount": 324,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 324,
-      "combatMonsterTypes": 9,
+      "totalMonsters": 467,
+      "monsterTypes": 16,
+      "normalMonsterCount": 457,
+      "normalMonsterTypes": 15,
+      "combatMonsterCount": 457,
+      "combatMonsterTypes": 15,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 132,
@@ -17048,12 +17294,12 @@
     "lhz_dun03": {
       "id": "lhz_dun03",
       "name": "活體實驗研究所 地下 3樓",
-      "totalMonsters": 315,
-      "monsterTypes": 13,
-      "normalMonsterCount": 309,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 309,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 406,
+      "monsterTypes": 19,
+      "normalMonsterCount": 400,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 400,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 140,
@@ -17339,16 +17585,16 @@
     "lou_dun01": {
       "id": "lou_dun01",
       "name": "龍之城王陵",
-      "totalMonsters": 127,
-      "monsterTypes": 9,
-      "normalMonsterCount": 127,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 117,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 242,
+      "monsterTypes": 11,
+      "normalMonsterCount": 242,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 232,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 10,
       "levelRange": {
-        "min": 66,
-        "max": 83
+        "min": 80,
+        "max": 80
       },
       "fullLevelRange": {
         "min": 66,
@@ -17356,28 +17602,16 @@
       },
       "primaryMonsters": [
         {
+          "id": 21563,
+          "name": "幽靈死神",
+          "level": 80,
+          "count": 98
+        },
+        {
           "id": 1517,
           "name": "豹皮怪",
           "level": 80,
           "count": 52
-        },
-        {
-          "id": 1129,
-          "name": "鬼火",
-          "level": 66,
-          "count": 17
-        },
-        {
-          "id": 1381,
-          "name": "暴燄野熊",
-          "level": 66,
-          "count": 17
-        },
-        {
-          "id": 1516,
-          "name": "米糕",
-          "level": 83,
-          "count": 17
         }
       ],
       "bossCount": 0,
@@ -17407,12 +17641,12 @@
     "lou_dun02": {
       "id": "lou_dun02",
       "name": "龍之城王陵內部",
-      "totalMonsters": 106,
-      "monsterTypes": 5,
-      "normalMonsterCount": 106,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 106,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 211,
+      "monsterTypes": 8,
+      "normalMonsterCount": 211,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 211,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 58,
@@ -17424,6 +17658,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 21561,
+          "name": "幽靈死神",
+          "level": 87,
+          "count": 63
+        },
+        {
           "id": 1512,
           "name": "妖君",
           "level": 87,
@@ -17434,6 +17674,12 @@
           "name": "僵屍",
           "level": 58,
           "count": 35
+        },
+        {
+          "id": 21179,
+          "name": "幽靈死神",
+          "level": 58,
+          "count": 27
         }
       ],
       "bossCount": 0,
@@ -17463,12 +17709,12 @@
     "lou_dun03": {
       "id": "lou_dun03",
       "name": "龍之城審良宮",
-      "totalMonsters": 90,
-      "monsterTypes": 5,
-      "normalMonsterCount": 90,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 90,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 179,
+      "monsterTypes": 8,
+      "normalMonsterCount": 179,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 179,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 82,
@@ -17479,6 +17725,12 @@
         "max": 89
       },
       "primaryMonsters": [
+        {
+          "id": 21561,
+          "name": "幽靈死神",
+          "level": 87,
+          "count": 48
+        },
         {
           "id": 1514,
           "name": "舞獅",
@@ -17492,16 +17744,16 @@
           "count": 30
         },
         {
+          "id": 21586,
+          "name": "星槌鴨戰士",
+          "level": 82,
+          "count": 28
+        },
+        {
           "id": 1513,
           "name": "狐仙",
           "level": 89,
           "count": 18
-        },
-        {
-          "id": 1631,
-          "name": "小青",
-          "level": 82,
-          "count": 11
         }
       ],
       "bossCount": 0,
@@ -17642,12 +17894,12 @@
     "ma_dun01": {
       "id": "ma_dun01",
       "name": "噩夢醫院 1樓",
-      "totalMonsters": 112,
-      "monsterTypes": 4,
-      "normalMonsterCount": 112,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 112,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 154,
+      "monsterTypes": 8,
+      "normalMonsterCount": 154,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 154,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 105,
@@ -17883,12 +18135,12 @@
     "mag_dun01": {
       "id": "mag_dun01",
       "name": "朱諾 諾可羅德 1樓",
-      "totalMonsters": 101,
-      "monsterTypes": 6,
-      "normalMonsterCount": 101,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 101,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 144,
+      "monsterTypes": 12,
+      "normalMonsterCount": 144,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 144,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 98,
@@ -17951,15 +18203,15 @@
     "mag_dun02": {
       "id": "mag_dun02",
       "name": "朱諾 諾可羅德 2樓",
-      "totalMonsters": 171,
-      "monsterTypes": 7,
-      "normalMonsterCount": 171,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 171,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 221,
+      "monsterTypes": 10,
+      "normalMonsterCount": 221,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 221,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 101,
+        "min": 105,
         "max": 107
       },
       "fullLevelRange": {
@@ -17974,6 +18226,12 @@
           "count": 46
         },
         {
+          "id": 21648,
+          "name": "混沌守衛",
+          "level": 107,
+          "count": 41
+        },
+        {
           "id": 1385,
           "name": "七彩地龍",
           "level": 105,
@@ -17984,12 +18242,6 @@
           "name": "七彩飛龍",
           "level": 105,
           "count": 38
-        },
-        {
-          "id": 1367,
-          "name": "火焰妖",
-          "level": 101,
-          "count": 20
         }
       ],
       "bossCount": 0,
@@ -18093,15 +18345,15 @@
     "mal_dun01": {
       "id": "mal_dun01",
       "name": "星光珊瑚地區",
-      "totalMonsters": 148,
-      "monsterTypes": 7,
-      "normalMonsterCount": 147,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 147,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 287,
+      "monsterTypes": 10,
+      "normalMonsterCount": 286,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 286,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 50,
+        "min": 87,
         "max": 91
       },
       "fullLevelRange": {
@@ -18110,22 +18362,28 @@
       },
       "primaryMonsters": [
         {
+          "id": 21568,
+          "name": "魔法水晶",
+          "level": 87,
+          "count": 61
+        },
+        {
           "id": 2197,
           "name": "紅海星",
           "level": 91,
           "count": 60
         },
         {
+          "id": 21566,
+          "name": "章頭虎目",
+          "level": 91,
+          "count": 58
+        },
+        {
           "id": 2199,
           "name": "胖胖波利",
           "level": 87,
           "count": 45
-        },
-        {
-          "id": 1266,
-          "name": "海星",
-          "level": 50,
-          "count": 20
         }
       ],
       "bossCount": 1,
@@ -18581,22 +18839,28 @@
     "mjo_dun02": {
       "id": "mjo_dun02",
       "name": "妙勒尼廢礦 2樓",
-      "totalMonsters": 160,
-      "monsterTypes": 5,
-      "normalMonsterCount": 160,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 160,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 318,
+      "monsterTypes": 8,
+      "normalMonsterCount": 318,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 318,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 39,
-        "max": 47
+        "max": 42
       },
       "fullLevelRange": {
         "min": 39,
         "max": 47
       },
       "primaryMonsters": [
+        {
+          "id": 21151,
+          "name": "彈跳侏儒",
+          "level": 42,
+          "count": 115
+        },
         {
           "id": 1145,
           "name": "土撥鼠",
@@ -18608,18 +18872,6 @@
           "name": "基爾瑟",
           "level": 42,
           "count": 41
-        },
-        {
-          "id": 1169,
-          "name": "邪骸礦工",
-          "level": 44,
-          "count": 23
-        },
-        {
-          "id": 1111,
-          "name": "紅蝙蝠",
-          "level": 47,
-          "count": 23
         }
       ],
       "bossCount": 0,
@@ -18649,15 +18901,15 @@
     "mjo_dun03": {
       "id": "mjo_dun03",
       "name": "妙勒尼廢礦 3樓",
-      "totalMonsters": 132,
-      "monsterTypes": 6,
-      "normalMonsterCount": 132,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 132,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 262,
+      "monsterTypes": 9,
+      "normalMonsterCount": 262,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 262,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 44,
+        "min": 42,
         "max": 49
       },
       "fullLevelRange": {
@@ -18665,6 +18917,12 @@
         "max": 82
       },
       "primaryMonsters": [
+        {
+          "id": 21151,
+          "name": "彈跳侏儒",
+          "level": 42,
+          "count": 106
+        },
         {
           "id": 1169,
           "name": "邪骸礦工",
@@ -20115,12 +20373,12 @@
     "moc_pryd01": {
       "id": "moc_pryd01",
       "name": "夢羅克金字塔 1樓",
-      "totalMonsters": 100,
-      "monsterTypes": 2,
-      "normalMonsterCount": 100,
-      "normalMonsterTypes": 2,
-      "combatMonsterCount": 100,
-      "combatMonsterTypes": 2,
+      "totalMonsters": 200,
+      "monsterTypes": 4,
+      "normalMonsterCount": 200,
+      "normalMonsterTypes": 4,
+      "combatMonsterCount": 200,
+      "combatMonsterTypes": 4,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 24,
@@ -20138,8 +20396,20 @@
           "count": 72
         },
         {
+          "id": 21127,
+          "name": "紅貓",
+          "level": 24,
+          "count": 72
+        },
+        {
           "id": 1031,
           "name": "波波利",
+          "level": 30,
+          "count": 28
+        },
+        {
+          "id": 21124,
+          "name": "綠葉毒果凍雞",
           "level": 30,
           "count": 28
         }
@@ -20177,15 +20447,15 @@
     "moc_pryd02": {
       "id": "moc_pryd02",
       "name": "夢羅克金字塔 2樓",
-      "totalMonsters": 140,
-      "monsterTypes": 7,
-      "normalMonsterCount": 140,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 140,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 278,
+      "monsterTypes": 12,
+      "normalMonsterCount": 278,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 278,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 30,
+        "min": 34,
         "max": 55
       },
       "fullLevelRange": {
@@ -20194,8 +20464,20 @@
       },
       "primaryMonsters": [
         {
+          "id": 21155,
+          "name": "幽靈死神",
+          "level": 50,
+          "count": 51
+        },
+        {
           "id": 1028,
           "name": "邪骸士兵",
+          "level": 34,
+          "count": 31
+        },
+        {
+          "id": 21157,
+          "name": "幽靈死神",
           "level": 34,
           "count": 31
         },
@@ -20210,18 +20492,6 @@
           "name": "木乃伊",
           "level": 55,
           "count": 31
-        },
-        {
-          "id": 1031,
-          "name": "波波利",
-          "level": 30,
-          "count": 20
-        },
-        {
-          "id": 1111,
-          "name": "紅蝙蝠",
-          "level": 47,
-          "count": 20
         }
       ],
       "bossCount": 0,
@@ -20257,15 +20527,15 @@
     "moc_pryd03": {
       "id": "moc_pryd03",
       "name": "夢羅克金字塔 3樓",
-      "totalMonsters": 112,
-      "monsterTypes": 6,
-      "normalMonsterCount": 112,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 112,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 210,
+      "monsterTypes": 9,
+      "normalMonsterCount": 210,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 210,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 52,
+        "min": 55,
         "max": 55
       },
       "fullLevelRange": {
@@ -20274,16 +20544,16 @@
       },
       "primaryMonsters": [
         {
+          "id": 21364,
+          "name": "幽靈死神",
+          "level": 55,
+          "count": 76
+        },
+        {
           "id": 1041,
           "name": "木乃伊",
           "level": 55,
           "count": 70
-        },
-        {
-          "id": 1032,
-          "name": "畢萊特",
-          "level": 52,
-          "count": 20
         }
       ],
       "bossCount": 0,
@@ -20319,12 +20589,12 @@
     "moc_pryd04": {
       "id": "moc_pryd04",
       "name": "夢羅克金字塔 4樓",
-      "totalMonsters": 140,
-      "monsterTypes": 6,
-      "normalMonsterCount": 140,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 140,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 278,
+      "monsterTypes": 9,
+      "normalMonsterCount": 278,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 278,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 55,
@@ -20336,28 +20606,28 @@
       },
       "primaryMonsters": [
         {
+          "id": 21373,
+          "name": "幽靈死神",
+          "level": 59,
+          "count": 69
+        },
+        {
           "id": 1029,
           "name": "蛇女伊絲",
           "level": 59,
           "count": 62
         },
         {
+          "id": 21364,
+          "name": "幽靈死神",
+          "level": 55,
+          "count": 49
+        },
+        {
           "id": 1041,
           "name": "木乃伊",
           "level": 55,
           "count": 31
-        },
-        {
-          "id": 1146,
-          "name": "黑狐",
-          "level": 58,
-          "count": 24
-        },
-        {
-          "id": 1191,
-          "name": "邪惡箱",
-          "level": 56,
-          "count": 18
         }
       ],
       "bossCount": 0,
@@ -20393,12 +20663,12 @@
     "moc_pryd05": {
       "id": "moc_pryd05",
       "name": "夢羅克金字塔 地下1樓",
-      "totalMonsters": 158,
-      "monsterTypes": 4,
-      "normalMonsterCount": 158,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 158,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 314,
+      "monsterTypes": 7,
+      "normalMonsterCount": 314,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 314,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 52,
@@ -20410,6 +20680,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 21364,
+          "name": "幽靈死神",
+          "level": 55,
+          "count": 91
+        },
+        {
           "id": 1149,
           "name": "米洛斯",
           "level": 58,
@@ -20420,6 +20696,12 @@
           "name": "畢萊特",
           "level": 52,
           "count": 65
+        },
+        {
+          "id": 21366,
+          "name": "幽靈死神",
+          "level": 52,
+          "count": 45
         }
       ],
       "bossCount": 0,
@@ -20455,22 +20737,28 @@
     "moc_pryd06": {
       "id": "moc_pryd06",
       "name": "夢羅克金字塔 地下2樓",
-      "totalMonsters": 118,
-      "monsterTypes": 5,
-      "normalMonsterCount": 118,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 118,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 234,
+      "monsterTypes": 7,
+      "normalMonsterCount": 234,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 234,
+      "combatMonsterTypes": 7,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 52,
-        "max": 114
+        "max": 56
       },
       "fullLevelRange": {
         "min": 52,
         "max": 114
       },
       "primaryMonsters": [
+        {
+          "id": 21366,
+          "name": "幽靈死神",
+          "level": 52,
+          "count": 99
+        },
         {
           "id": 1032,
           "name": "畢萊特",
@@ -20482,18 +20770,6 @@
           "name": "邪惡箱",
           "level": 56,
           "count": 35
-        },
-        {
-          "id": 1194,
-          "name": "捲甲蟲",
-          "level": 107,
-          "count": 23
-        },
-        {
-          "id": 1297,
-          "name": "狂暴木乃伊",
-          "level": 114,
-          "count": 23
         }
       ],
       "bossCount": 0,
@@ -20813,15 +21089,15 @@
     "mosk_dun01": {
       "id": "mosk_dun01",
       "name": "莫斯科森林",
-      "totalMonsters": 146,
-      "monsterTypes": 5,
-      "normalMonsterCount": 146,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 146,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 290,
+      "monsterTypes": 9,
+      "normalMonsterCount": 290,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 290,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 30,
+        "min": 65,
         "max": 82
       },
       "fullLevelRange": {
@@ -20836,16 +21112,22 @@
           "count": 74
         },
         {
+          "id": 21558,
+          "name": "南瓜",
+          "level": 81,
+          "count": 74
+        },
+        {
           "id": 1881,
           "name": "雷斯",
           "level": 82,
           "count": 37
         },
         {
-          "id": 1031,
-          "name": "波波利",
-          "level": 30,
-          "count": 22
+          "id": 21185,
+          "name": "暴炎蜘蛛",
+          "level": 65,
+          "count": 33
         }
       ],
       "bossCount": 0,
@@ -20875,12 +21157,12 @@
     "mosk_dun02": {
       "id": "mosk_dun02",
       "name": "莫斯科森林深處",
-      "totalMonsters": 111,
-      "monsterTypes": 5,
-      "normalMonsterCount": 111,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 111,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 221,
+      "monsterTypes": 10,
+      "normalMonsterCount": 221,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 221,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 81,
@@ -20902,6 +21184,18 @@
           "name": "樹林哥布靈",
           "level": 81,
           "count": 35
+        },
+        {
+          "id": 21558,
+          "name": "南瓜",
+          "level": 81,
+          "count": 35
+        },
+        {
+          "id": 21577,
+          "name": "殺手娃娃",
+          "level": 82,
+          "count": 31
         },
         {
           "id": 1882,
@@ -20937,15 +21231,15 @@
     "mosk_dun03": {
       "id": "mosk_dun03",
       "name": "莫斯科森林最深處",
-      "totalMonsters": 153,
-      "monsterTypes": 7,
-      "normalMonsterCount": 153,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 126,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 277,
+      "monsterTypes": 11,
+      "normalMonsterCount": 277,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 250,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 27,
       "levelRange": {
-        "min": 84,
+        "min": 85,
         "max": 87
       },
       "fullLevelRange": {
@@ -20960,16 +21254,16 @@
           "count": 68
         },
         {
+          "id": 21587,
+          "name": "芙莉塔",
+          "level": 87,
+          "count": 68
+        },
+        {
           "id": 1883,
           "name": "樹林女巫",
           "level": 85,
           "count": 39
-        },
-        {
-          "id": 1884,
-          "name": "森林妖精",
-          "level": 84,
-          "count": 17
         }
       ],
       "bossCount": 0,
@@ -21067,16 +21361,16 @@
     "nameless_n": {
       "id": "nameless_n",
       "name": "無名島",
-      "totalMonsters": 101,
-      "monsterTypes": 7,
-      "normalMonsterCount": 101,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 101,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 179,
+      "monsterTypes": 14,
+      "normalMonsterCount": 179,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 179,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 61,
-        "max": 130
+        "max": 61
       },
       "fullLevelRange": {
         "min": 61,
@@ -21090,28 +21384,10 @@
           "count": 40
         },
         {
-          "id": 1866,
-          "name": "地獄貴賓狗",
-          "level": 115,
-          "count": 17
-        },
-        {
-          "id": 1867,
-          "name": "惡耗女妖",
-          "level": 130,
-          "count": 16
-        },
-        {
-          "id": 1865,
-          "name": "襤褸腐屍",
-          "level": 123,
-          "count": 12
-        },
-        {
-          "id": 1864,
-          "name": "屠殺腐屍",
-          "level": 124,
-          "count": 12
+          "id": 21184,
+          "name": "幽靈死神",
+          "level": 61,
+          "count": 20
         }
       ],
       "bossCount": 0,
@@ -21426,22 +21702,28 @@
     "odin_tem01": {
       "id": "odin_tem01",
       "name": "毀葛奧丁神殿西區",
-      "totalMonsters": 80,
-      "monsterTypes": 12,
-      "normalMonsterCount": 80,
-      "normalMonsterTypes": 12,
-      "combatMonsterCount": 59,
-      "combatMonsterTypes": 9,
+      "totalMonsters": 138,
+      "monsterTypes": 19,
+      "normalMonsterCount": 138,
+      "normalMonsterTypes": 19,
+      "combatMonsterCount": 117,
+      "combatMonsterTypes": 16,
       "resourceMonsterCount": 21,
       "levelRange": {
         "min": 92,
-        "max": 128
+        "max": 119
       },
       "fullLevelRange": {
         "min": 92,
         "max": 128
       },
       "primaryMonsters": [
+        {
+          "id": 21701,
+          "name": "刺客娃娃",
+          "level": 119,
+          "count": 18
+        },
         {
           "id": 1692,
           "name": "微風",
@@ -21453,18 +21735,6 @@
           "name": "黃色等離子體",
           "level": 119,
           "count": 14
-        },
-        {
-          "id": 1752,
-          "name": "皮影魔",
-          "level": 126,
-          "count": 7
-        },
-        {
-          "id": 1753,
-          "name": "彩色皮影魔",
-          "level": 128,
-          "count": 7
         }
       ],
       "bossCount": 0,
@@ -21494,15 +21764,15 @@
     "odin_tem02": {
       "id": "odin_tem02",
       "name": "毀葛奧丁神殿南區",
-      "totalMonsters": 122,
-      "monsterTypes": 9,
-      "normalMonsterCount": 120,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 107,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 228,
+      "monsterTypes": 14,
+      "normalMonsterCount": 226,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 213,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 13,
       "levelRange": {
-        "min": 119,
+        "min": 126,
         "max": 128
       },
       "fullLevelRange": {
@@ -21523,10 +21793,16 @@
           "count": 40
         },
         {
-          "id": 1693,
-          "name": "黃色等離子體",
-          "level": 119,
-          "count": 20
+          "id": 21740,
+          "name": "邪惡芙莉塔",
+          "level": 128,
+          "count": 40
+        },
+        {
+          "id": 21706,
+          "name": "飛天寶貝",
+          "level": 126,
+          "count": 27
         }
       ],
       "bossCount": 2,
@@ -21556,16 +21832,16 @@
     "odin_tem03": {
       "id": "odin_tem03",
       "name": "毀葛奧丁神殿北區",
-      "totalMonsters": 122,
-      "monsterTypes": 11,
-      "normalMonsterCount": 82,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 46,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 166,
+      "monsterTypes": 16,
+      "normalMonsterCount": 126,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 90,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 36,
       "levelRange": {
         "min": 119,
-        "max": 128
+        "max": 119
       },
       "fullLevelRange": {
         "min": 119,
@@ -21579,16 +21855,10 @@
           "count": 24
         },
         {
-          "id": 1761,
-          "name": "皮影魔",
-          "level": 126,
-          "count": 6
-        },
-        {
-          "id": 1762,
-          "name": "彩色皮影魔",
-          "level": 128,
-          "count": 6
+          "id": 21701,
+          "name": "刺客娃娃",
+          "level": 119,
+          "count": 24
         }
       ],
       "bossCount": 40,
@@ -21618,15 +21888,15 @@
     "orcsdun01": {
       "id": "orcsdun01",
       "name": "吉芬獸人地下洞穴 1樓",
-      "totalMonsters": 137,
-      "monsterTypes": 8,
-      "normalMonsterCount": 137,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 122,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 173,
+      "monsterTypes": 12,
+      "normalMonsterCount": 173,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 158,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 15,
       "levelRange": {
-        "min": 24,
+        "min": 51,
         "max": 51
       },
       "fullLevelRange": {
@@ -21641,10 +21911,10 @@
           "count": 80
         },
         {
-          "id": 1005,
-          "name": "吸血蝙蝠",
-          "level": 24,
-          "count": 15
+          "id": 21166,
+          "name": "殭屍鴨嘴獸",
+          "level": 51,
+          "count": 25
         }
       ],
       "bossCount": 0,
@@ -21674,12 +21944,12 @@
     "orcsdun02": {
       "id": "orcsdun02",
       "name": "吉芬獸人地下洞穴 2樓",
-      "totalMonsters": 157,
-      "monsterTypes": 8,
-      "normalMonsterCount": 157,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 147,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 200,
+      "monsterTypes": 13,
+      "normalMonsterCount": 200,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 190,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 10,
       "levelRange": {
         "min": 47,
@@ -21983,16 +22253,16 @@
     "pay_dun01": {
       "id": "pay_dun01",
       "name": "斐揚洞穴 2樓",
-      "totalMonsters": 125,
-      "monsterTypes": 7,
-      "normalMonsterCount": 125,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 108,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 231,
+      "monsterTypes": 10,
+      "normalMonsterCount": 231,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 214,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 17,
       "levelRange": {
         "min": 34,
-        "max": 53
+        "max": 50
       },
       "fullLevelRange": {
         "min": 34,
@@ -22006,16 +22276,22 @@
           "count": 53
         },
         {
+          "id": 21155,
+          "name": "幽靈死神",
+          "level": 50,
+          "count": 53
+        },
+        {
+          "id": 21157,
+          "name": "幽靈死神",
+          "level": 34,
+          "count": 38
+        },
+        {
           "id": 1016,
           "name": "邪骸弓箭手",
           "level": 50,
           "count": 32
-        },
-        {
-          "id": 1116,
-          "name": "轉轉蛋",
-          "level": 53,
-          "count": 16
         }
       ],
       "bossCount": 0,
@@ -22051,12 +22327,12 @@
     "pay_dun02": {
       "id": "pay_dun02",
       "name": "斐揚洞穴 3樓",
-      "totalMonsters": 205,
-      "monsterTypes": 12,
-      "normalMonsterCount": 205,
-      "normalMonsterTypes": 12,
-      "combatMonsterCount": 183,
-      "combatMonsterTypes": 9,
+      "totalMonsters": 259,
+      "monsterTypes": 17,
+      "normalMonsterCount": 259,
+      "normalMonsterTypes": 17,
+      "combatMonsterCount": 237,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 22,
       "levelRange": {
         "min": 34,
@@ -22090,12 +22366,6 @@
           "name": "妖道",
           "level": 59,
           "count": 30
-        },
-        {
-          "id": 1016,
-          "name": "邪骸弓箭手",
-          "level": 50,
-          "count": 20
         }
       ],
       "bossCount": 0,
@@ -22131,15 +22401,15 @@
     "pay_dun03": {
       "id": "pay_dun03",
       "name": "斐揚洞穴 4樓",
-      "totalMonsters": 139,
-      "monsterTypes": 15,
-      "normalMonsterCount": 139,
-      "normalMonsterTypes": 15,
-      "combatMonsterCount": 115,
-      "combatMonsterTypes": 10,
+      "totalMonsters": 252,
+      "monsterTypes": 19,
+      "normalMonsterCount": 252,
+      "normalMonsterTypes": 19,
+      "combatMonsterCount": 228,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 24,
       "levelRange": {
-        "min": 34,
+        "min": 64,
         "max": 64
       },
       "fullLevelRange": {
@@ -22148,16 +22418,16 @@
       },
       "primaryMonsters": [
         {
+          "id": 21180,
+          "name": "星槌鴨戰士",
+          "level": 64,
+          "count": 73
+        },
+        {
           "id": 1170,
           "name": "鬼女",
           "level": 64,
           "count": 70
-        },
-        {
-          "id": 1068,
-          "name": "海葵",
-          "level": 34,
-          "count": 17
         }
       ],
       "bossCount": 0,
@@ -22193,12 +22463,12 @@
     "pay_dun04": {
       "id": "pay_dun04",
       "name": "斐揚洞穴 5樓",
-      "totalMonsters": 153,
-      "monsterTypes": 12,
-      "normalMonsterCount": 152,
-      "normalMonsterTypes": 11,
-      "combatMonsterCount": 134,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 261,
+      "monsterTypes": 15,
+      "normalMonsterCount": 260,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 242,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 18,
       "levelRange": {
         "min": 50,
@@ -22209,6 +22479,18 @@
         "max": 141
       },
       "primaryMonsters": [
+        {
+          "id": 21550,
+          "name": "星槌鴨戰士",
+          "level": 68,
+          "count": 42
+        },
+        {
+          "id": 21551,
+          "name": "幽靈死神",
+          "level": 68,
+          "count": 41
+        },
         {
           "id": 1110,
           "name": "土人",
@@ -22226,18 +22508,6 @@
           "name": "九尾狐",
           "level": 72,
           "count": 30
-        },
-        {
-          "id": 1016,
-          "name": "邪骸弓箭手",
-          "level": 50,
-          "count": 15
-        },
-        {
-          "id": 1277,
-          "name": "將軍魔碑",
-          "level": 55,
-          "count": 15
         }
       ],
       "bossCount": 1,
@@ -23724,16 +23994,16 @@
     "prt_maze01": {
       "id": "prt_maze01",
       "name": "普隆德拉迷宮森林 1樓",
-      "totalMonsters": 149,
-      "monsterTypes": 36,
-      "normalMonsterCount": 148,
-      "normalMonsterTypes": 35,
-      "combatMonsterCount": 123,
-      "combatMonsterTypes": 28,
+      "totalMonsters": 185,
+      "monsterTypes": 42,
+      "normalMonsterCount": 184,
+      "normalMonsterTypes": 41,
+      "combatMonsterCount": 159,
+      "combatMonsterTypes": 34,
       "resourceMonsterCount": 25,
       "levelRange": {
-        "min": 1,
-        "max": 75
+        "min": 25,
+        "max": 25
       },
       "fullLevelRange": {
         "min": 1,
@@ -23741,34 +24011,10 @@
       },
       "primaryMonsters": [
         {
-          "id": 1166,
-          "name": "野豬",
-          "level": 59,
-          "count": 8
-        },
-        {
-          "id": 1002,
-          "name": "波利",
-          "level": 1,
-          "count": 5
-        },
-        {
-          "id": 1063,
-          "name": "瘋兔",
-          "level": 3,
-          "count": 5
-        },
-        {
-          "id": 1008,
-          "name": "蛹",
-          "level": 4,
-          "count": 5
-        },
-        {
-          "id": 1011,
-          "name": "蒼蠅",
-          "level": 5,
-          "count": 5
+          "id": 21145,
+          "name": "飛天豬",
+          "level": 25,
+          "count": 16
         }
       ],
       "bossCount": 1,
@@ -23798,15 +24044,15 @@
     "prt_maze02": {
       "id": "prt_maze02",
       "name": "普隆德拉迷宮森林 2樓",
-      "totalMonsters": 42,
-      "monsterTypes": 5,
-      "normalMonsterCount": 42,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 42,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 82,
+      "monsterTypes": 8,
+      "normalMonsterCount": 82,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 82,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 29,
+        "min": 30,
         "max": 30
       },
       "fullLevelRange": {
@@ -23821,10 +24067,16 @@
           "count": 32
         },
         {
-          "id": 1060,
-          "name": "大腳熊",
-          "level": 29,
-          "count": 6
+          "id": 21124,
+          "name": "綠葉毒果凍雞",
+          "level": 30,
+          "count": 17
+        },
+        {
+          "id": 21142,
+          "name": "毒果凍雞",
+          "level": 30,
+          "count": 17
         }
       ],
       "bossCount": 0,
@@ -23854,16 +24106,16 @@
     "prt_maze03": {
       "id": "prt_maze03",
       "name": "普隆德拉迷宮森林 3樓",
-      "totalMonsters": 224,
-      "monsterTypes": 20,
-      "normalMonsterCount": 220,
-      "normalMonsterTypes": 16,
-      "combatMonsterCount": 193,
-      "combatMonsterTypes": 10,
+      "totalMonsters": 280,
+      "monsterTypes": 25,
+      "normalMonsterCount": 276,
+      "normalMonsterTypes": 21,
+      "combatMonsterCount": 249,
+      "combatMonsterTypes": 15,
       "resourceMonsterCount": 27,
       "levelRange": {
         "min": 30,
-        "max": 84
+        "max": 70
       },
       "fullLevelRange": {
         "min": 18,
@@ -24002,12 +24254,12 @@
     "prt_sewb1": {
       "id": "prt_sewb1",
       "name": "普隆德拉地下水道 1樓",
-      "totalMonsters": 226,
-      "monsterTypes": 5,
-      "normalMonsterCount": 226,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 226,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 451,
+      "monsterTypes": 9,
+      "normalMonsterCount": 451,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 451,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 20,
@@ -24025,16 +24277,22 @@
           "count": 106
         },
         {
+          "id": 21116,
+          "name": "馬蜂",
+          "level": 20,
+          "count": 106
+        },
+        {
           "id": 1005,
           "name": "吸血蝙蝠",
           "level": 24,
           "count": 66
         },
         {
-          "id": 1051,
-          "name": "盜蟲",
-          "level": 21,
-          "count": 40
+          "id": 21118,
+          "name": "章頭鼠目",
+          "level": 24,
+          "count": 66
         }
       ],
       "bossCount": 0,
@@ -24064,15 +24322,15 @@
     "prt_sewb2": {
       "id": "prt_sewb2",
       "name": "普隆德拉地下水道 2樓",
-      "totalMonsters": 197,
-      "monsterTypes": 8,
-      "normalMonsterCount": 197,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 197,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 255,
+      "monsterTypes": 14,
+      "normalMonsterCount": 255,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 255,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 18,
+        "min": 21,
         "max": 22
       },
       "fullLevelRange": {
@@ -24091,18 +24349,6 @@
           "name": "白鼠",
           "level": 22,
           "count": 60
-        },
-        {
-          "id": 1014,
-          "name": "魔菇",
-          "level": 18,
-          "count": 20
-        },
-        {
-          "id": 1048,
-          "name": "盜蟲卵",
-          "level": 20,
-          "count": 20
         }
       ],
       "bossCount": 0,
@@ -24132,12 +24378,12 @@
     "prt_sewb3": {
       "id": "prt_sewb3",
       "name": "普隆德拉地下水道 3樓",
-      "totalMonsters": 213,
-      "monsterTypes": 8,
-      "normalMonsterCount": 213,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 213,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 276,
+      "monsterTypes": 14,
+      "normalMonsterCount": 276,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 276,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 28,
@@ -24188,12 +24434,12 @@
     "prt_sewb4": {
       "id": "prt_sewb4",
       "name": "普隆德拉地下水道 4樓",
-      "totalMonsters": 147,
-      "monsterTypes": 7,
-      "normalMonsterCount": 147,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 147,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 190,
+      "monsterTypes": 10,
+      "normalMonsterCount": 190,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 190,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 21,
@@ -24209,6 +24455,12 @@
           "name": "瑪勒盜蟲",
           "level": 30,
           "count": 70
+        },
+        {
+          "id": 21336,
+          "name": "幼蟲惡靈",
+          "level": 30,
+          "count": 28
         },
         {
           "id": 1051,
@@ -24802,12 +25054,12 @@
     "ra_san01": {
       "id": "ra_san01",
       "name": "拉赫神殿聖域一樓北區",
-      "totalMonsters": 142,
-      "monsterTypes": 6,
-      "normalMonsterCount": 142,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 142,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 265,
+      "monsterTypes": 12,
+      "normalMonsterCount": 265,
+      "normalMonsterTypes": 12,
+      "combatMonsterCount": 265,
+      "combatMonsterTypes": 12,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 123,
@@ -24823,6 +25075,12 @@
           "name": "潘貝勒克",
           "level": 123,
           "count": 82
+        },
+        {
+          "id": 21730,
+          "name": "邪惡芙莉塔",
+          "level": 123,
+          "count": 72
         },
         {
           "id": 1772,
@@ -24858,12 +25116,12 @@
     "ra_san02": {
       "id": "ra_san02",
       "name": "拉赫神殿聖域一樓西區",
-      "totalMonsters": 179,
-      "monsterTypes": 7,
-      "normalMonsterCount": 179,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 179,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 356,
+      "monsterTypes": 14,
+      "normalMonsterCount": 356,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 356,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 123,
@@ -24881,8 +25139,20 @@
           "count": 110
         },
         {
+          "id": 21732,
+          "name": "飛天寶貝",
+          "level": 124,
+          "count": 92
+        },
+        {
           "id": 1771,
           "name": "潘貝勒克",
+          "level": 123,
+          "count": 38
+        },
+        {
+          "id": 21730,
+          "name": "邪惡芙莉塔",
           "level": 123,
           "count": 38
         }
@@ -24914,12 +25184,12 @@
     "ra_san03": {
       "id": "ra_san03",
       "name": "拉赫神殿聖域一樓東區",
-      "totalMonsters": 159,
-      "monsterTypes": 5,
-      "normalMonsterCount": 159,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 159,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 316,
+      "monsterTypes": 11,
+      "normalMonsterCount": 316,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 316,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 122,
@@ -24937,8 +25207,20 @@
           "count": 86
         },
         {
+          "id": 21726,
+          "name": "飛天寶貝",
+          "level": 122,
+          "count": 66
+        },
+        {
           "id": 1774,
           "name": "紅惡魔之眼",
+          "level": 124,
+          "count": 57
+        },
+        {
+          "id": 21723,
+          "name": "刺客娃娃",
           "level": 124,
           "count": 57
         }
@@ -24970,16 +25252,16 @@
     "ra_san04": {
       "id": "ra_san04",
       "name": "拉赫神殿聖域一樓南區",
-      "totalMonsters": 103,
-      "monsterTypes": 5,
-      "normalMonsterCount": 103,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 103,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 205,
+      "monsterTypes": 10,
+      "normalMonsterCount": 205,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 205,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 126,
-        "max": 128
+        "max": 126
       },
       "fullLevelRange": {
         "min": 122,
@@ -24993,10 +25275,10 @@
           "count": 62
         },
         {
-          "id": 1769,
-          "name": "阿卡布",
-          "level": 128,
-          "count": 20
+          "id": 21743,
+          "name": "飛天寶貝",
+          "level": 126,
+          "count": 47
         }
       ],
       "bossCount": 0,
@@ -25026,15 +25308,15 @@
     "ra_san05": {
       "id": "ra_san05",
       "name": "拉赫神殿聖域二樓中區",
-      "totalMonsters": 169,
-      "monsterTypes": 6,
-      "normalMonsterCount": 169,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 169,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 336,
+      "monsterTypes": 13,
+      "normalMonsterCount": 336,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 336,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 122,
+        "min": 128,
         "max": 128
       },
       "fullLevelRange": {
@@ -25049,22 +25331,10 @@
           "count": 84
         },
         {
-          "id": 1770,
-          "name": "埃奇歐",
-          "level": 126,
-          "count": 31
-        },
-        {
-          "id": 1773,
-          "name": "異型",
-          "level": 122,
-          "count": 21
-        },
-        {
-          "id": 1774,
-          "name": "紅惡魔之眼",
-          "level": 124,
-          "count": 21
+          "id": 21742,
+          "name": "飛天寶貝",
+          "level": 128,
+          "count": 84
         }
       ],
       "bossCount": 0,
@@ -25421,12 +25691,12 @@
     "tha_t01": {
       "id": "tha_t01",
       "name": "達納托斯塔台下層部 博物館入口",
-      "totalMonsters": 71,
-      "monsterTypes": 6,
-      "normalMonsterCount": 67,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 67,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 136,
+      "monsterTypes": 10,
+      "normalMonsterCount": 132,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 132,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 56,
@@ -25438,8 +25708,20 @@
       },
       "primaryMonsters": [
         {
+          "id": 21581,
+          "name": "邪惡芙莉塔",
+          "level": 100,
+          "count": 25
+        },
+        {
           "id": 1191,
           "name": "邪惡箱",
+          "level": 56,
+          "count": 20
+        },
+        {
+          "id": 21406,
+          "name": "刺客娃娃",
           "level": 56,
           "count": 20
         },
@@ -25483,16 +25765,16 @@
     "tha_t02": {
       "id": "tha_t02",
       "name": "達納托斯塔台下層部 博物館",
-      "totalMonsters": 176,
-      "monsterTypes": 9,
-      "normalMonsterCount": 172,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 172,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 346,
+      "monsterTypes": 17,
+      "normalMonsterCount": 342,
+      "normalMonsterTypes": 16,
+      "combatMonsterCount": 342,
+      "combatMonsterTypes": 16,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 56,
-        "max": 115
+        "min": 74,
+        "max": 112
       },
       "fullLevelRange": {
         "min": 56,
@@ -25506,16 +25788,16 @@
           "count": 80
         },
         {
-          "id": 1191,
-          "name": "邪惡箱",
-          "level": 56,
-          "count": 30
+          "id": 21613,
+          "name": "刺客娃娃",
+          "level": 112,
+          "count": 60
         },
         {
-          "id": 1697,
-          "name": "藍色等離子體",
-          "level": 115,
-          "count": 20
+          "id": 21385,
+          "name": "刺客娃娃",
+          "level": 74,
+          "count": 35
         }
       ],
       "bossCount": 4,
@@ -25545,16 +25827,16 @@
     "tha_t03": {
       "id": "tha_t03",
       "name": "達納托斯塔台下層部 廢棄空間",
-      "totalMonsters": 166,
-      "monsterTypes": 8,
-      "normalMonsterCount": 162,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 162,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 326,
+      "monsterTypes": 15,
+      "normalMonsterCount": 322,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 322,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 74,
-        "max": 117
+        "max": 114
       },
       "fullLevelRange": {
         "min": 56,
@@ -25568,16 +25850,16 @@
           "count": 80
         },
         {
-          "id": 1195,
-          "name": "飛行魔書",
-          "level": 74,
-          "count": 30
+          "id": 21614,
+          "name": "刺客娃娃",
+          "level": 114,
+          "count": 60
         },
         {
-          "id": 1696,
-          "name": "紫色等離子體",
-          "level": 117,
-          "count": 20
+          "id": 21385,
+          "name": "刺客娃娃",
+          "level": 74,
+          "count": 36
         }
       ],
       "bossCount": 4,
@@ -25607,12 +25889,12 @@
     "tha_t04": {
       "id": "tha_t04",
       "name": "達納托斯塔台下層部 廢棄空間",
-      "totalMonsters": 146,
-      "monsterTypes": 10,
-      "normalMonsterCount": 122,
-      "normalMonsterTypes": 7,
-      "combatMonsterCount": 122,
-      "combatMonsterTypes": 7,
+      "totalMonsters": 266,
+      "monsterTypes": 16,
+      "normalMonsterCount": 242,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 242,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 56,
@@ -25623,6 +25905,12 @@
         "max": 118
       },
       "primaryMonsters": [
+        {
+          "id": 21385,
+          "name": "刺客娃娃",
+          "level": 74,
+          "count": 22
+        },
         {
           "id": 1191,
           "name": "邪惡箱",
@@ -25642,15 +25930,9 @@
           "count": 20
         },
         {
-          "id": 1699,
-          "name": "狂暴邪惡箱",
-          "level": 112,
-          "count": 20
-        },
-        {
-          "id": 1698,
-          "name": "死亡魔書",
-          "level": 114,
+          "id": 21612,
+          "name": "星槌鴨戰士",
+          "level": 92,
           "count": 20
         }
       ],
@@ -25681,15 +25963,15 @@
     "tha_t05": {
       "id": "tha_t05",
       "name": "達納托斯塔台上層部",
-      "totalMonsters": 244,
-      "monsterTypes": 11,
-      "normalMonsterCount": 142,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 142,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 371,
+      "monsterTypes": 17,
+      "normalMonsterCount": 269,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 269,
+      "combatMonsterTypes": 14,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 92,
+        "min": 112,
         "max": 114
       },
       "fullLevelRange": {
@@ -25710,10 +25992,10 @@
           "count": 40
         },
         {
-          "id": 1377,
-          "name": "邪靈魔導士",
-          "level": 92,
-          "count": 20
+          "id": 21613,
+          "name": "刺客娃娃",
+          "level": 112,
+          "count": 36
         }
       ],
       "bossCount": 102,
@@ -25743,15 +26025,15 @@
     "tha_t06": {
       "id": "tha_t06",
       "name": "達納托斯塔台上層部",
-      "totalMonsters": 224,
-      "monsterTypes": 11,
-      "normalMonsterCount": 142,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 142,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 364,
+      "monsterTypes": 18,
+      "normalMonsterCount": 282,
+      "normalMonsterTypes": 15,
+      "combatMonsterCount": 282,
+      "combatMonsterTypes": 15,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 92,
+        "min": 112,
         "max": 114
       },
       "fullLevelRange": {
@@ -25772,10 +26054,10 @@
           "count": 40
         },
         {
-          "id": 1377,
-          "name": "邪靈魔導士",
-          "level": 92,
-          "count": 20
+          "id": 21613,
+          "name": "刺客娃娃",
+          "level": 112,
+          "count": 39
         }
       ],
       "bossCount": 82,
@@ -25805,12 +26087,12 @@
     "tha_t07": {
       "id": "tha_t07",
       "name": "達納托斯塔台上層部 天使之房",
-      "totalMonsters": 60,
-      "monsterTypes": 8,
-      "normalMonsterCount": 22,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 22,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 80,
+      "monsterTypes": 11,
+      "normalMonsterCount": 42,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 42,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 112,
@@ -25832,6 +26114,18 @@
           "name": "死亡魔書",
           "level": 114,
           "count": 10
+        },
+        {
+          "id": 21614,
+          "name": "刺客娃娃",
+          "level": 114,
+          "count": 10
+        },
+        {
+          "id": 21613,
+          "name": "刺客娃娃",
+          "level": 112,
+          "count": 7
         }
       ],
       "bossCount": 38,
@@ -25861,12 +26155,12 @@
     "tha_t08": {
       "id": "tha_t08",
       "name": "達納托斯塔台上層部 天使之房",
-      "totalMonsters": 59,
-      "monsterTypes": 8,
-      "normalMonsterCount": 22,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 22,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 79,
+      "monsterTypes": 11,
+      "normalMonsterCount": 42,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 42,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 112,
@@ -25888,6 +26182,18 @@
           "name": "死亡魔書",
           "level": 114,
           "count": 10
+        },
+        {
+          "id": 21614,
+          "name": "刺客娃娃",
+          "level": 114,
+          "count": 10
+        },
+        {
+          "id": 21613,
+          "name": "刺客娃娃",
+          "level": 112,
+          "count": 7
         }
       ],
       "bossCount": 37,
@@ -25917,12 +26223,12 @@
     "tha_t09": {
       "id": "tha_t09",
       "name": "達納托斯塔台上層部 煩惱之房",
-      "totalMonsters": 46,
-      "monsterTypes": 8,
-      "normalMonsterCount": 7,
-      "normalMonsterTypes": 2,
-      "combatMonsterCount": 7,
-      "combatMonsterTypes": 2,
+      "totalMonsters": 51,
+      "monsterTypes": 9,
+      "normalMonsterCount": 12,
+      "normalMonsterTypes": 3,
+      "combatMonsterCount": 12,
+      "combatMonsterTypes": 3,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 118,
@@ -25936,6 +26242,12 @@
         {
           "id": 1694,
           "name": "紅色等離子體",
+          "level": 118,
+          "count": 5
+        },
+        {
+          "id": 21615,
+          "name": "刺客娃娃",
           "level": 118,
           "count": 5
         },
@@ -25973,12 +26285,12 @@
     "tha_t10": {
       "id": "tha_t10",
       "name": "達納托斯塔台上層部 悲傷之房",
-      "totalMonsters": 46,
-      "monsterTypes": 8,
-      "normalMonsterCount": 7,
-      "normalMonsterTypes": 2,
-      "combatMonsterCount": 7,
-      "combatMonsterTypes": 2,
+      "totalMonsters": 51,
+      "monsterTypes": 9,
+      "normalMonsterCount": 12,
+      "normalMonsterTypes": 3,
+      "combatMonsterCount": 12,
+      "combatMonsterTypes": 3,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 115,
@@ -25992,6 +26304,12 @@
         {
           "id": 1697,
           "name": "藍色等離子體",
+          "level": 115,
+          "count": 5
+        },
+        {
+          "id": 21628,
+          "name": "刺客娃娃",
           "level": 115,
           "count": 5
         },
@@ -26029,12 +26347,12 @@
     "tha_t11": {
       "id": "tha_t11",
       "name": "達納托斯塔台上層部 絕望之房",
-      "totalMonsters": 46,
-      "monsterTypes": 8,
-      "normalMonsterCount": 7,
-      "normalMonsterTypes": 2,
-      "combatMonsterCount": 7,
-      "combatMonsterTypes": 2,
+      "totalMonsters": 51,
+      "monsterTypes": 9,
+      "normalMonsterCount": 12,
+      "normalMonsterTypes": 3,
+      "combatMonsterCount": 12,
+      "combatMonsterTypes": 3,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 116,
@@ -26048,6 +26366,12 @@
         {
           "id": 1695,
           "name": "綠色等離子體",
+          "level": 116,
+          "count": 5
+        },
+        {
+          "id": 21704,
+          "name": "刺客娃娃",
           "level": 116,
           "count": 5
         },
@@ -26085,12 +26409,12 @@
     "tha_t12": {
       "id": "tha_t12",
       "name": "達納托斯塔台上層部 憎恨之房",
-      "totalMonsters": 39,
-      "monsterTypes": 7,
-      "normalMonsterCount": 7,
-      "normalMonsterTypes": 2,
-      "combatMonsterCount": 7,
-      "combatMonsterTypes": 2,
+      "totalMonsters": 44,
+      "monsterTypes": 8,
+      "normalMonsterCount": 12,
+      "normalMonsterTypes": 3,
+      "combatMonsterCount": 12,
+      "combatMonsterTypes": 3,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 119,
@@ -26104,6 +26428,12 @@
         {
           "id": 1693,
           "name": "黃色等離子體",
+          "level": 119,
+          "count": 5
+        },
+        {
+          "id": 21701,
+          "name": "刺客娃娃",
           "level": 119,
           "count": 5
         },
@@ -26141,12 +26471,12 @@
     "thor_v01": {
       "id": "thor_v01",
       "name": "菲音斯 托爾火山洞穴 1樓",
-      "totalMonsters": 117,
-      "monsterTypes": 8,
-      "normalMonsterCount": 40,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 40,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 155,
+      "monsterTypes": 10,
+      "normalMonsterCount": 78,
+      "normalMonsterTypes": 5,
+      "combatMonsterCount": 78,
+      "combatMonsterTypes": 5,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 110,
@@ -26164,8 +26494,20 @@
           "count": 27
         },
         {
+          "id": 21736,
+          "name": "混沌守衛",
+          "level": 129,
+          "count": 27
+        },
+        {
           "id": 1836,
           "name": "岩漿波利",
+          "level": 110,
+          "count": 11
+        },
+        {
+          "id": 21721,
+          "name": "火元素",
           "level": 110,
           "count": 11
         }
@@ -26197,16 +26539,16 @@
     "thor_v02": {
       "id": "thor_v02",
       "name": "菲音斯 托爾火山洞穴 2樓",
-      "totalMonsters": 89,
-      "monsterTypes": 8,
-      "normalMonsterCount": 86,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 86,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 159,
+      "monsterTypes": 11,
+      "normalMonsterCount": 156,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 156,
+      "combatMonsterTypes": 8,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 98,
-        "max": 129
+        "min": 126,
+        "max": 126
       },
       "fullLevelRange": {
         "min": 98,
@@ -26220,22 +26562,10 @@
           "count": 55
         },
         {
-          "id": 1072,
-          "name": "卡浩",
-          "level": 98,
-          "count": 10
-        },
-        {
-          "id": 1836,
-          "name": "岩漿波利",
-          "level": 110,
-          "count": 10
-        },
-        {
-          "id": 1837,
-          "name": "炙燄魔",
-          "level": 129,
-          "count": 10
+          "id": 21720,
+          "name": "混沌守衛",
+          "level": 126,
+          "count": 54
         }
       ],
       "bossCount": 3,
@@ -26315,12 +26645,12 @@
     "treasure01": {
       "id": "treasure01",
       "name": "艾爾貝塔沈船 1樓",
-      "totalMonsters": 137,
-      "monsterTypes": 3,
-      "normalMonsterCount": 137,
-      "normalMonsterTypes": 3,
-      "combatMonsterCount": 137,
-      "combatMonsterTypes": 3,
+      "totalMonsters": 178,
+      "monsterTypes": 6,
+      "normalMonsterCount": 178,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 178,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 34,
@@ -26342,6 +26672,12 @@
           "name": "邪骸海盜",
           "level": 48,
           "count": 56
+        },
+        {
+          "id": 21341,
+          "name": "魔法水晶",
+          "level": 34,
+          "count": 32
         }
       ],
       "bossCount": 0,
@@ -26371,12 +26707,12 @@
     "treasure02": {
       "id": "treasure02",
       "name": "艾爾貝塔沈船 2樓",
-      "totalMonsters": 94,
-      "monsterTypes": 9,
-      "normalMonsterCount": 93,
-      "normalMonsterTypes": 8,
-      "combatMonsterCount": 93,
-      "combatMonsterTypes": 8,
+      "totalMonsters": 121,
+      "monsterTypes": 12,
+      "normalMonsterCount": 120,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 120,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 34,
@@ -26406,10 +26742,10 @@
           "count": 18
         },
         {
-          "id": 1179,
-          "name": "白幽靈",
-          "level": 46,
-          "count": 10
+          "id": 21342,
+          "name": "章頭虎目",
+          "level": 42,
+          "count": 18
         }
       ],
       "bossCount": 1,
@@ -26439,22 +26775,28 @@
     "tur_dun01": {
       "id": "tur_dun01",
       "name": "烏龜島",
-      "totalMonsters": 86,
-      "monsterTypes": 6,
-      "normalMonsterCount": 86,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 86,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 151,
+      "monsterTypes": 11,
+      "normalMonsterCount": 151,
+      "normalMonsterTypes": 11,
+      "combatMonsterCount": 151,
+      "combatMonsterTypes": 11,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 40,
-        "max": 90
+        "min": 86,
+        "max": 88
       },
       "fullLevelRange": {
         "min": 40,
         "max": 90
       },
       "primaryMonsters": [
+        {
+          "id": 21573,
+          "name": "幼蟲惡靈",
+          "level": 86,
+          "count": 27
+        },
         {
           "id": 1321,
           "name": "刺尾蜻蜓",
@@ -26468,22 +26810,10 @@
           "count": 25
         },
         {
-          "id": 1256,
-          "name": "單眼蟲",
-          "level": 89,
-          "count": 15
-        },
-        {
-          "id": 1034,
-          "name": "達拉蛙",
-          "level": 40,
-          "count": 10
-        },
-        {
-          "id": 1314,
-          "name": "果樹龜",
-          "level": 90,
-          "count": 10
+          "id": 21574,
+          "name": "大尾蛇狐",
+          "level": 88,
+          "count": 19
         }
       ],
       "bossCount": 0,
@@ -26513,16 +26843,16 @@
     "tur_dun02": {
       "id": "tur_dun02",
       "name": "烏龜島 密穴",
-      "totalMonsters": 119,
-      "monsterTypes": 5,
-      "normalMonsterCount": 119,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 119,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 236,
+      "monsterTypes": 10,
+      "normalMonsterCount": 236,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 236,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 89,
-        "max": 94
+        "min": 90,
+        "max": 92
       },
       "fullLevelRange": {
         "min": 89,
@@ -26536,22 +26866,22 @@
           "count": 41
         },
         {
+          "id": 21594,
+          "name": "幼蟲惡靈",
+          "level": 90,
+          "count": 41
+        },
+        {
           "id": 1316,
           "name": "岩石龜",
           "level": 92,
           "count": 41
         },
         {
-          "id": 1319,
-          "name": "水靈龜",
-          "level": 94,
-          "count": 20
-        },
-        {
-          "id": 1256,
-          "name": "單眼蟲",
-          "level": 89,
-          "count": 15
+          "id": 21596,
+          "name": "大尾蛇狐",
+          "level": 92,
+          "count": 24
         }
       ],
       "bossCount": 0,
@@ -26581,15 +26911,15 @@
     "tur_dun03": {
       "id": "tur_dun03",
       "name": "良龜村",
-      "totalMonsters": 102,
-      "monsterTypes": 6,
-      "normalMonsterCount": 102,
-      "normalMonsterTypes": 6,
-      "combatMonsterCount": 102,
-      "combatMonsterTypes": 6,
+      "totalMonsters": 161,
+      "monsterTypes": 10,
+      "normalMonsterCount": 161,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 161,
+      "combatMonsterTypes": 10,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 90,
+        "min": 94,
         "max": 100
       },
       "fullLevelRange": {
@@ -26610,10 +26940,16 @@
           "count": 35
         },
         {
-          "id": 1314,
-          "name": "果樹龜",
-          "level": 90,
-          "count": 15
+          "id": 21609,
+          "name": "幼蟲惡靈",
+          "level": 94,
+          "count": 23
+        },
+        {
+          "id": 21619,
+          "name": "星槌鴨戰士",
+          "level": 100,
+          "count": 21
         }
       ],
       "bossCount": 0,
@@ -26643,15 +26979,15 @@
     "tur_dun04": {
       "id": "tur_dun04",
       "name": "舊良宮",
-      "totalMonsters": 95,
-      "monsterTypes": 5,
-      "normalMonsterCount": 95,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 95,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 189,
+      "monsterTypes": 9,
+      "normalMonsterCount": 189,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 189,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 94,
+        "min": 98,
         "max": 100
       },
       "fullLevelRange": {
@@ -26666,16 +27002,22 @@
           "count": 42
         },
         {
+          "id": 21619,
+          "name": "星槌鴨戰士",
+          "level": 100,
+          "count": 42
+        },
+        {
           "id": 1318,
           "name": "火焰龜",
           "level": 98,
           "count": 33
         },
         {
-          "id": 1319,
-          "name": "水靈龜",
-          "level": 94,
-          "count": 15
+          "id": 21620,
+          "name": "酷力飛天豬",
+          "level": 98,
+          "count": 33
         }
       ],
       "bossCount": 0,
@@ -26705,12 +27047,12 @@
     "tur_dun05": {
       "id": "tur_dun05",
       "name": "地下 沼澤地帶",
-      "totalMonsters": 13,
-      "monsterTypes": 4,
-      "normalMonsterCount": 13,
-      "normalMonsterTypes": 4,
-      "combatMonsterCount": 13,
-      "combatMonsterTypes": 4,
+      "totalMonsters": 25,
+      "monsterTypes": 6,
+      "normalMonsterCount": 25,
+      "normalMonsterTypes": 6,
+      "combatMonsterCount": 25,
+      "combatMonsterTypes": 6,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 90,
@@ -26722,6 +27064,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 21609,
+          "name": "幼蟲惡靈",
+          "level": 94,
+          "count": 8
+        },
+        {
           "id": 1319,
           "name": "水靈龜",
           "level": 94,
@@ -26730,6 +27078,12 @@
         {
           "id": 1314,
           "name": "果樹龜",
+          "level": 90,
+          "count": 4
+        },
+        {
+          "id": 21576,
+          "name": "大尾蛇狐",
           "level": 90,
           "count": 4
         }
@@ -27690,15 +28044,15 @@
     "xmas_dun01": {
       "id": "xmas_dun01",
       "name": "薑餅城玩具工廠倉庫",
-      "totalMonsters": 181,
-      "monsterTypes": 11,
-      "normalMonsterCount": 179,
-      "normalMonsterTypes": 9,
-      "combatMonsterCount": 179,
-      "combatMonsterTypes": 9,
+      "totalMonsters": 358,
+      "monsterTypes": 15,
+      "normalMonsterCount": 356,
+      "normalMonsterTypes": 13,
+      "combatMonsterCount": 356,
+      "combatMonsterTypes": 13,
       "resourceMonsterCount": 0,
       "levelRange": {
-        "min": 30,
+        "min": 35,
         "max": 37
       },
       "fullLevelRange": {
@@ -27706,6 +28060,12 @@
         "max": 42
       },
       "primaryMonsters": [
+        {
+          "id": 21332,
+          "name": "彈跳侏儒",
+          "level": 35,
+          "count": 122
+        },
         {
           "id": 1265,
           "name": "綠餅人",
@@ -27717,18 +28077,6 @@
           "name": "甜餅人",
           "level": 37,
           "count": 49
-        },
-        {
-          "id": 1031,
-          "name": "波波利",
-          "level": 30,
-          "count": 24
-        },
-        {
-          "id": 1242,
-          "name": "冰波利",
-          "level": 37,
-          "count": 24
         }
       ],
       "bossCount": 2,
@@ -27758,12 +28106,12 @@
     "xmas_dun02": {
       "id": "xmas_dun02",
       "name": "薑餅城玩具分類場",
-      "totalMonsters": 177,
-      "monsterTypes": 5,
-      "normalMonsterCount": 177,
-      "normalMonsterTypes": 5,
-      "combatMonsterCount": 177,
-      "combatMonsterTypes": 5,
+      "totalMonsters": 352,
+      "monsterTypes": 9,
+      "normalMonsterCount": 352,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 352,
+      "combatMonsterTypes": 9,
       "resourceMonsterCount": 0,
       "levelRange": {
         "min": 35,
@@ -27775,6 +28123,12 @@
       },
       "primaryMonsters": [
         {
+          "id": 21332,
+          "name": "彈跳侏儒",
+          "level": 35,
+          "count": 121
+        },
+        {
           "id": 1249,
           "name": "邪惡禮盒",
           "level": 39,
@@ -27785,18 +28139,6 @@
           "name": "玩具士兵",
           "level": 41,
           "count": 49
-        },
-        {
-          "id": 1265,
-          "name": "綠餅人",
-          "level": 35,
-          "count": 28
-        },
-        {
-          "id": 1246,
-          "name": "甜餅人",
-          "level": 37,
-          "count": 28
         }
       ],
       "bossCount": 0,

@@ -9,8 +9,8 @@
     "floorLabel": "4樓",
     "order": 4
   },
-  "totalMonsters": 140,
-  "normalMonsterCount": 140,
+  "totalMonsters": 278,
+  "normalMonsterCount": 278,
   "levelRange": {
     "min": 55,
     "max": 59
@@ -22,28 +22,28 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21373,
+      "name": "幽靈死神",
+      "level": 59,
+      "count": 69
+    },
+    {
       "id": 1029,
       "name": "蛇女伊絲",
       "level": 59,
       "count": 62
     },
     {
+      "id": 21364,
+      "name": "幽靈死神",
+      "level": 55,
+      "count": 49
+    },
+    {
       "id": 1041,
       "name": "木乃伊",
       "level": 55,
       "count": 31
-    },
-    {
-      "id": 1146,
-      "name": "黑狐",
-      "level": 58,
-      "count": 24
-    },
-    {
-      "id": 1191,
-      "name": "邪惡箱",
-      "level": 56,
-      "count": 18
     }
   ],
   "resourceMonsters": [],
@@ -171,6 +171,32 @@
           "description": "命中率+20\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21364,
+      "aegisName": "TW_GHOST_REAPER_21364",
+      "name": "幽靈死神",
+      "count": 49,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1899,
+      "baseExp": 512,
+      "jobExp": 390,
+      "attackMin": 126,
+      "attackMax": 21,
+      "defense": 95,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1191,
@@ -627,6 +653,58 @@
           "description": "對暗屬性的攻擊,可-30% 的傷害度。\n迴避+5。\n系列: 卡片\n裝置: 相關物\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21372,
+      "aegisName": "TW_2100418_21372",
+      "name": "亞麥丁",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2252,
+      "baseExp": 510,
+      "jobExp": 457,
+      "attackMin": 146,
+      "attackMax": 37,
+      "defense": 83,
+      "magicDefense": 5,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21373,
+      "aegisName": "TW_GHOST_REAPER_21373",
+      "name": "幽靈死神",
+      "count": 69,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2252,
+      "baseExp": 510,
+      "jobExp": 457,
+      "attackMin": 146,
+      "attackMax": 37,
+      "defense": 83,
+      "magicDefense": 5,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1297,

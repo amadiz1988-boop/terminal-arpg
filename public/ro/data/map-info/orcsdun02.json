@@ -3,8 +3,8 @@
   "name": "吉芬獸人地下洞穴 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 157,
-  "normalMonsterCount": 157,
+  "totalMonsters": 200,
+  "normalMonsterCount": 200,
   "levelRange": {
     "min": 47,
     "max": 54
@@ -426,6 +426,32 @@
       ]
     },
     {
+      "id": 21176,
+      "aegisName": "TW_2100056_21176",
+      "name": "大尾蛇狐",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1182,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 73,
+      "attackMax": 42,
+      "defense": 50,
+      "magicDefense": 15,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1042,
       "aegisName": "STEEL_CHONCHON",
       "name": "綠蒼蠅",
@@ -547,6 +573,32 @@
           "description": "DEF+2。\n對風屬性的攻擊,可-10% 的傷害度。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21164,
+      "aegisName": "TW_2100007_21164",
+      "name": "幼蟲惡靈",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 985,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 84,
+      "attackMax": 35,
+      "defense": 57,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1152,
@@ -771,6 +823,58 @@
       ]
     },
     {
+      "id": 21174,
+      "aegisName": "TW_2100075_21174",
+      "name": "骷髏蠕蟲",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 53,
+      "hp": 1699,
+      "baseExp": 490,
+      "jobExp": 371,
+      "attackMin": 116,
+      "attackMax": 25,
+      "defense": 82,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21177,
+      "aegisName": "TW_2100388_21177",
+      "name": "蝙蝠惡靈",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 53,
+      "hp": 1699,
+      "baseExp": 490,
+      "jobExp": 371,
+      "attackMin": 116,
+      "attackMax": 25,
+      "defense": 82,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1177,
       "aegisName": "ZENORC",
       "name": "茲諾克",
@@ -880,6 +984,32 @@
           "description": "攻擊敵人時,有4%的機率使敵人中毒。\nATK+10。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21175,
+      "aegisName": "TW_2100047_21175",
+      "name": "星槌鴨戰士",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 54,
+      "hp": 1757,
+      "baseExp": 456,
+      "jobExp": 403,
+      "attackMin": 109,
+      "attackMax": 24,
+      "defense": 69,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1189,

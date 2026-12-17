@@ -3,8 +3,8 @@
   "name": "崑崙神仙的圍棋臺",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 100,
-  "normalMonsterCount": 100,
+  "totalMonsters": 186,
+  "normalMonsterCount": 186,
   "levelRange": {
     "min": 92,
     "max": 96
@@ -28,8 +28,20 @@
       "count": 26
     },
     {
+      "id": 21599,
+      "name": "水晶蜘蛛",
+      "level": 94,
+      "count": 26
+    },
+    {
       "id": 1412,
       "name": "惡雲仙人",
+      "level": 96,
+      "count": 26
+    },
+    {
+      "id": 21598,
+      "name": "刺客娃娃",
       "level": 96,
       "count": 26
     }
@@ -267,6 +279,32 @@
       ]
     },
     {
+      "id": 21601,
+      "aegisName": "TW_2100390_21601",
+      "name": "暗黑使徒",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 68,
+      "hp": 1793,
+      "baseExp": 586,
+      "jobExp": 627,
+      "attackMin": 180,
+      "attackMax": 52,
+      "defense": 77,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "念 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1410,
       "aegisName": "LIVE_PEACH_TREE",
       "name": "猴桃木",
@@ -501,6 +539,58 @@
       ]
     },
     {
+      "id": 21597,
+      "aegisName": "TW_2100503_21597",
+      "name": "特種花蕾",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7426,
+      "baseExp": 1299,
+      "jobExp": 1167,
+      "attackMin": 435,
+      "attackMax": 72,
+      "defense": 109,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21602,
+      "aegisName": "TW_2100125_21602",
+      "name": "刺客娃娃",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7426,
+      "baseExp": 1299,
+      "jobExp": 1167,
+      "attackMin": 435,
+      "attackMax": 72,
+      "defense": 109,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1408,
       "aegisName": "BLOOD_BUTTERFLY",
       "name": "血蝴蝶",
@@ -624,6 +714,32 @@
       ]
     },
     {
+      "id": 21599,
+      "aegisName": "TW_2100040_21599",
+      "name": "水晶蜘蛛",
+      "count": 26,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 94,
+      "hp": 6896,
+      "baseExp": 1274,
+      "jobExp": 1203,
+      "attackMin": 397,
+      "attackMax": 67,
+      "defense": 79,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1412,
       "aegisName": "EVIL_CLOUD_HERMIT",
       "name": "惡雲仙人",
@@ -745,6 +861,32 @@
           "description": "每次擊殺植物型怪時,有機率得到'憂鬱的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21598,
+      "aegisName": "TW_2100125_21598",
+      "name": "刺客娃娃",
+      "count": 26,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 96,
+      "hp": 9727,
+      "baseExp": 1311,
+      "jobExp": 1240,
+      "attackMin": 456,
+      "attackMax": 30,
+      "defense": 66,
+      "magicDefense": 46,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

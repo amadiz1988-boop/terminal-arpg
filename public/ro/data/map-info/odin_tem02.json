@@ -3,10 +3,10 @@
   "name": "毀葛奧丁神殿南區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 122,
-  "normalMonsterCount": 120,
+  "totalMonsters": 228,
+  "normalMonsterCount": 226,
   "levelRange": {
-    "min": 119,
+    "min": 126,
     "max": 128
   },
   "fullLevelRange": {
@@ -28,10 +28,16 @@
       "count": 40
     },
     {
-      "id": 1693,
-      "name": "黃色等離子體",
-      "level": 119,
-      "count": 20
+      "id": 21740,
+      "name": "邪惡芙莉塔",
+      "level": 128,
+      "count": 40
+    },
+    {
+      "id": 21706,
+      "name": "飛天寶貝",
+      "level": 126,
+      "count": 27
     }
   ],
   "resourceMonsters": [
@@ -292,6 +298,32 @@
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21701,
+      "aegisName": "TW_2100125_21701",
+      "name": "刺客娃娃",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 119,
+      "hp": 16100,
+      "baseExp": 2367,
+      "jobExp": 2652,
+      "attackMin": 773,
+      "attackMax": 135,
+      "defense": 130,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "無形",
+      "element": "念 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1752,
@@ -579,6 +611,58 @@
       ]
     },
     {
+      "id": 21706,
+      "aegisName": "TW_2100093_21706",
+      "name": "飛天寶貝",
+      "count": 27,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 40389,
+      "baseExp": 3639,
+      "jobExp": 3498,
+      "attackMin": 924,
+      "attackMax": 456,
+      "defense": 72,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21739,
+      "aegisName": "TW_2100504_21739",
+      "name": "墮天使",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 40389,
+      "baseExp": 3639,
+      "jobExp": 3498,
+      "attackMin": 924,
+      "attackMax": 456,
+      "defense": 72,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1753,
       "aegisName": "FRUS",
       "name": "彩色皮影魔",
@@ -727,6 +811,58 @@
           "description": "裡面有雕刻著盧恩字樣的黑色光芒的珠子\n\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21728,
+      "aegisName": "TW_2100093_21728",
+      "name": "飛天寶貝",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 40668,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 969,
+      "attackMax": 169,
+      "defense": 65,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21740,
+      "aegisName": "TW_2100295_21740",
+      "name": "邪惡芙莉塔",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 40668,
+      "baseExp": 3689,
+      "jobExp": 3548,
+      "attackMin": 969,
+      "attackMax": 169,
+      "defense": 65,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1754,

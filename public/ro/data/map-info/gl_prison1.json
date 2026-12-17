@@ -3,8 +3,8 @@
   "name": "克雷斯特漢姆古城 地下監獄 2樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 108,
-  "normalMonsterCount": 108,
+  "totalMonsters": 207,
+  "normalMonsterCount": 207,
   "levelRange": {
     "min": 91,
     "max": 95
@@ -22,10 +22,22 @@
       "count": 40
     },
     {
+      "id": 21423,
+      "name": "幽靈死神",
+      "level": 95,
+      "count": 38
+    },
+    {
       "id": 1196,
       "name": "邪骸戰俘",
       "level": 91,
       "count": 30
+    },
+    {
+      "id": 21428,
+      "name": "幽靈死神",
+      "level": 91,
+      "count": 28
     }
   ],
   "resourceMonsters": [],
@@ -401,6 +413,58 @@
       ]
     },
     {
+      "id": 21427,
+      "aegisName": "TW_SCYTHE_DARK_21427",
+      "name": "鐮刀手達克",
+      "count": 14,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 91,
+      "hp": 8378,
+      "baseExp": 1342,
+      "jobExp": 1088,
+      "attackMin": 370,
+      "attackMax": 55,
+      "defense": 95,
+      "magicDefense": 41,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21428,
+      "aegisName": "TW_GHOST_REAPER_21428",
+      "name": "幽靈死神",
+      "count": 28,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 91,
+      "hp": 8378,
+      "baseExp": 1342,
+      "jobExp": 1088,
+      "attackMin": 370,
+      "attackMax": 55,
+      "defense": 95,
+      "magicDefense": 41,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1257,
       "aegisName": "INJUSTICE",
       "name": "邪惡使者",
@@ -647,6 +711,32 @@
       ]
     },
     {
+      "id": 21423,
+      "aegisName": "TW_GHOST_REAPER_21423",
+      "name": "幽靈死神",
+      "count": 38,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 8087,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 366,
+      "attackMax": 116,
+      "defense": 76,
+      "magicDefense": 31,
+      "size": "中型",
+      "race": "不死",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1201,
       "aegisName": "RYBIO",
       "name": "瑞比歐",
@@ -770,6 +860,32 @@
       ]
     },
     {
+      "id": 21424,
+      "aegisName": "TW_2100047_21424",
+      "name": "星槌鴨戰士",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 98,
+      "hp": 9939,
+      "baseExp": 1349,
+      "jobExp": 1278,
+      "attackMin": 476,
+      "attackMax": 76,
+      "defense": 109,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1202,
       "aegisName": "PHENDARK",
       "name": "阿修羅狂戰士",
@@ -879,6 +995,32 @@
           "description": "以近距離物理攻擊獵殺玩家人類型、人類型時,SP可恢復到5。\n卸除裝備時,SP減到-5\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21429,
+      "aegisName": "TW_2100047_21429",
+      "name": "星槌鴨戰士",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 3600000,
+      "level": 102,
+      "hp": 12408,
+      "baseExp": 1565,
+      "jobExp": 1487,
+      "attackMin": 540,
+      "attackMax": 75,
+      "defense": 440,
+      "magicDefense": 50,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1200,

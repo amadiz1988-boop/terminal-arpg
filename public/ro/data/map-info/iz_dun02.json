@@ -9,8 +9,8 @@
     "floorLabel": "3樓",
     "order": 3
   },
-  "totalMonsters": 198,
-  "normalMonsterCount": 198,
+  "totalMonsters": 379,
+  "normalMonsterCount": 379,
   "levelRange": {
     "min": 34,
     "max": 53
@@ -28,21 +28,27 @@
       "count": 60
     },
     {
+      "id": 21351,
+      "name": "尖刺海膽",
+      "level": 48,
+      "count": 60
+    },
+    {
+      "id": 21356,
+      "name": "章頭虎目",
+      "level": 53,
+      "count": 41
+    },
+    {
       "id": 1068,
       "name": "海葵",
       "level": 34,
       "count": 40
     },
     {
-      "id": 1144,
-      "name": "烏賊",
-      "level": 47,
-      "count": 40
-    },
-    {
-      "id": 1044,
-      "name": "人魚",
-      "level": 53,
+      "id": 21349,
+      "name": "綠藻精",
+      "level": 34,
       "count": 40
     }
   ],
@@ -303,6 +309,32 @@
       ]
     },
     {
+      "id": 21349,
+      "aegisName": "TW_2101033_21349",
+      "name": "綠藻精",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 661,
+      "baseExp": 259,
+      "jobExp": 210,
+      "attackMin": 31,
+      "attackMax": 6,
+      "defense": 20,
+      "magicDefense": 32,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1144,
       "aegisName": "MARSE",
       "name": "烏賊",
@@ -424,6 +456,32 @@
           "description": "對水屬性的攻擊,可-30% 的傷害度。\n迴避+5。\n系列: 卡片\n裝置: 相關物\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21355,
+      "aegisName": "TW_2100237_21355",
+      "name": "章頭鼠目",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1241,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 64,
+      "attackMax": 20,
+      "defense": 38,
+      "magicDefense": 18,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1067,
@@ -672,6 +730,32 @@
       ]
     },
     {
+      "id": 21351,
+      "aegisName": "TW_2101019_21351",
+      "name": "尖刺海膽",
+      "count": 60,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 1229,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 66,
+      "attackMax": 47,
+      "defense": 42,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1044,
       "aegisName": "OBEAUNE",
       "name": "人魚",
@@ -793,6 +877,32 @@
           "description": "可使用[治療術]Lv.1技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21356,
+      "aegisName": "TW_2100238_21356",
+      "name": "章頭虎目",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 53,
+      "hp": 1776,
+      "baseExp": 446,
+      "jobExp": 393,
+      "attackMin": 93,
+      "attackMax": 45,
+      "defense": 48,
+      "magicDefense": 26,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1264,
