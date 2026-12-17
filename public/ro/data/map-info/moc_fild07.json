@@ -23,7 +23,7 @@
     },
     {
       "id": 20889,
-      "name": "壞壞格拉斯",
+      "name": "泥漿黏黏怪",
       "level": 2,
       "count": 214
     }
@@ -64,90 +64,6 @@
       ],
       "drops": [
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 712,
-          "aegisName": "Flower",
-          "name": "花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "沒有名稱的花。沒有香味也沒有荊棘。\n\n重量: 1"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7935,
-          "aegisName": "Poison_Herb_Seratum",
-          "name": "蛇足毒草",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 不像美麗的外表, 卻沒有香味。\n\n重量: 1"
-        },
-        {
-          "itemId": 707,
-          "aegisName": "Singing_Plant",
-          "name": "哀唱草",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一到有滿月的夜晚就會獨自唱著哀傷的歌曲的神秘植物,傳說以前有位少女,她唱著歌思念離開很久的戀人,但是心愛的他終究沒有歸來,等著等著她就這樣化成了一株草。\n\n重量: 1"
-        },
-        {
-          "itemId": 914,
-          "aegisName": "Fluff",
-          "name": "毛",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小型怪身上的毛,可以用來做衣服的原料,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2269,
           "aegisName": "Centimental_Flower",
           "name": "花葉",
@@ -158,6 +74,36 @@
           "defense": 0,
           "slots": 0,
           "description": "小小的花葉,含在嘴裡會讓人有幸福浪漫的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 20,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 4,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -187,18 +133,6 @@
       ],
       "drops": [
         {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 7000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1602,
           "aegisName": "Rod_",
           "name": "手杖",
@@ -211,66 +145,6 @@
           "description": "輕巧又短小的手杖。\nMATK 上升30\n系列: 手杖  攻擊: 15\n重量: 40\n武器等級: 1\n要求等級: 無\n裝備: 初學者/魔法師系列/服事系列/悟靈士"
         },
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 400,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 620,
-          "aegisName": "Orange_Juice",
-          "name": "濃縮柳橙汁",
-          "ratePerTenThousand": 20,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濃縮柳橙汁, 是怪物土波利最喜愛的食物。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
           "itemId": 4004,
           "aegisName": "Drops_Card",
           "name": "土波利卡片",
@@ -281,6 +155,32 @@
           "defense": 0,
           "slots": 0,
           "description": "DEX+1。\n命中率+3。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 3,
+          "ratePerTenThousand": 7000
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 20
         }
       ]
     },
@@ -310,90 +210,6 @@
       ],
       "drops": [
         {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1602,
-          "aegisName": "Rod_",
-          "name": "手杖",
-          "ratePerTenThousand": 400,
-          "type": "武器",
-          "weight": 40,
-          "attack": 15,
-          "defense": 0,
-          "slots": 4,
-          "description": "輕巧又短小的手杖。\nMATK 上升30\n系列: 手杖  攻擊: 15\n重量: 40\n武器等級: 1\n要求等級: 無\n裝備: 初學者/魔法師系列/服事系列/悟靈士"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 3000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 5000,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 2000,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 620,
-          "aegisName": "Orange_Juice",
-          "name": "濃縮柳橙汁",
-          "ratePerTenThousand": 100,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濃縮柳橙汁, 是怪物土波利最喜愛的食物。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
           "itemId": 4004,
           "aegisName": "Drops_Card",
           "name": "土波利卡片",
@@ -405,12 +221,42 @@
           "slots": 0,
           "description": "DEX+1。\n命中率+3。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 3,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
       "id": 20889,
-      "aegisName": "TW_2100602_20889",
-      "name": "壞壞格拉斯",
+      "aegisName": "TW_2100600_20889",
+      "name": "泥漿黏黏怪",
       "count": 214,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -465,42 +311,6 @@
       ],
       "drops": [
         {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
-          "itemId": 935,
-          "aegisName": "Shell",
-          "name": "堅硬外殼",
-          "ratePerTenThousand": 7000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外殼,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1205,
           "aegisName": "Cutter_",
           "name": "卡特短劍",
@@ -513,42 +323,6 @@
           "description": "專門為了割東西所製造出來的短劍\n系列: 短劍  攻擊: 30\n重量: 50\n武器等級: 1\n要求等級: 無\n裝備: 初學者/劍士系列/魔法師系列/弓箭手系列/商人系列/盜賊系列/悟靈士/忍者"
         },
         {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 742,
-          "aegisName": "Chonchon_Doll",
-          "name": "蒼蠅娃娃",
-          "ratePerTenThousand": 6,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一部份特殊的人依照他們自己喜歡的怪物蒼蠅的外型所製造的玩偶。\n\n重量: 10"
-        },
-        {
-          "itemId": 1002,
-          "aegisName": "Iron_Ore",
-          "name": "鐵礦石",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有鐵成分的礦石,提煉的話可得到鐵。\n\n重量: 15"
-        },
-        {
           "itemId": 4009,
           "aegisName": "Chonchon_Card",
           "name": "蒼蠅卡片",
@@ -559,6 +333,32 @@
           "defense": 0,
           "slots": 0,
           "description": "AGI+1。\n迴避+2。\n系列: 卡片\n裝置: 鞋類\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 7000
+        },
+        {
+          "amount": 3,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 6
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 200
         }
       ]
     },
@@ -632,18 +432,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
         },
         {
-          "itemId": 935,
-          "aegisName": "Shell",
-          "name": "堅硬外殼",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外殼,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2102,
           "aegisName": "Guard_",
           "name": "鐵盾",
@@ -656,42 +444,6 @@
           "description": "可以抵擋敵人攻擊的簡易道具。\n系列: 盾牌  防禦: 20\n重量: 30\n裝備: 全職業"
         },
         {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 200,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 200,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 736,
-          "aegisName": "White_Platter",
-          "name": "白色盤子",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "純白乾淨的盤子。\n\n重量: 30"
-        },
-        {
           "itemId": 4007,
           "aegisName": "Pecopeco_Egg_Card",
           "name": "大嘴鳥蛋卡片",
@@ -702,6 +454,24 @@
           "defense": 0,
           "slots": 0,
           "description": "對無形系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 7,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 375,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -763,90 +533,6 @@
       ],
       "drops": [
         {
-          "itemId": 916,
-          "aegisName": "Feather_Of_Birds",
-          "name": "羽毛",
-          "ratePerTenThousand": 7000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從飛行怪物或動物身上得來的毛,可以用來做衣服或裝飾用。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 949,
-          "aegisName": "Feather",
-          "name": "柔毛",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "相當柔軟的毛,可用來製作高級衣物。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 2302,
-          "aegisName": "Cotton_Shirt_",
-          "name": "棉襯衫",
-          "ratePerTenThousand": 200,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 10,
-          "slots": 1,
-          "description": "純棉製成的衣服。\n系列: 鎧甲  防禦: 10\n重量: 10\n裝備: 全職業"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 519,
-          "aegisName": "Milk",
-          "name": "牛奶",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "牛奶加工而成的液體,被視為小孩子成長期時最具營養價值的食品。\n可恢復少量HP。 \n\n重量: 3"
-        },
-        {
-          "itemId": 715,
-          "aegisName": "Yellow_Gemstone",
-          "name": "黃色魔力礦石",
-          "ratePerTenThousand": 60,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量: 0.1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4008,
           "aegisName": "Picky_Card",
           "name": "小雞卡片",
@@ -857,6 +543,36 @@
           "defense": 0,
           "slots": 0,
           "description": "STR+1。\nATK+10。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 7000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 12,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 60
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -918,30 +634,6 @@
       ],
       "drops": [
         {
-          "itemId": 916,
-          "aegisName": "Feather_Of_Birds",
-          "name": "羽毛",
-          "ratePerTenThousand": 7000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從飛行怪物或動物身上得來的毛,可以用來做衣服或裝飾用。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 949,
-          "aegisName": "Feather",
-          "name": "柔毛",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "相當柔軟的毛,可用來製作高級衣物。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 5015,
           "aegisName": "Egg_Shell",
           "name": "蛋殼帽",
@@ -952,42 +644,6 @@
           "defense": 6,
           "slots": 0,
           "description": "戴在頭上裝飾用的蛋殼,相當堅硬。\n系列: 頭具  防禦: 6\n位置: 上  重量: 20\n裝備: 全職業"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 519,
-          "aegisName": "Milk",
-          "name": "牛奶",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "牛奶加工而成的液體,被視為小孩子成長期時最具營養價值的食品。\n可恢復少量HP。 \n\n重量: 3"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
         },
         {
           "itemId": 10012,
@@ -1012,6 +668,28 @@
           "defense": 0,
           "slots": 0,
           "description": "VIT+1。\nMHP+100\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 7000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 12,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },

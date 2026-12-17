@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 349,
-  "normalMonsterCount": 348,
+  "normalMonsterCount": 347,
   "levelRange": {
     "min": 77,
     "max": 98
@@ -23,13 +23,13 @@
     },
     {
       "id": 21420,
-      "name": "妖火",
+      "name": "殭屍伊扎克",
       "level": 98,
-      "count": 75
+      "count": 74
     },
     {
-      "id": 21418,
-      "name": "廢柴殭屍",
+      "id": 21381,
+      "name": "殭屍鴨嘴獸",
       "level": 77,
       "count": 63
     },
@@ -45,6 +45,13 @@
     {
       "id": 1302,
       "name": "迷幻之王",
+      "level": 96,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22266,
+      "name": "骸靈巫師",
       "level": 96,
       "count": 1,
       "isMvp": false
@@ -101,30 +108,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 1065,
-          "aegisName": "Booby_Trap",
-          "name": "設置用陷阱道具",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 0.2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "設置陷阱所必備的基本道具。\n\n重量 : 0.2"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 2626,
           "aegisName": "Rosary_",
           "name": "幸運珠鏈",
@@ -160,6 +143,16 @@
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落神秘箱子。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -187,54 +180,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 650,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
@@ -283,6 +228,24 @@
           "slots": 0,
           "description": "用3%的機率  給敵人的傷害中15%會吸收到HP裡。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 650
+        }
       ]
     },
     {
@@ -311,30 +274,6 @@
       ],
       "drops": [
         {
-          "itemId": 1059,
-          "aegisName": "Transparent_Cloth",
-          "name": "透明之布",
-          "ratePerTenThousand": 2910,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明而且裡面會發光神奇的布塊。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 2206,
-          "aegisName": "Wedding_Veil",
-          "name": "婚禮頭紗",
-          "ratePerTenThousand": 5,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "婚禮時, 女生戴在頭上的紗,男生戴在頭上的話,會有可能被人家誤會。\nMDEF+5。\n系列: 頭具  防禦: 0\n位置: 上  重量: 10\n裝備: 全職業"
-        },
-        {
           "itemId": 2506,
           "aegisName": "Manteau_",
           "name": "斗篷",
@@ -345,42 +284,6 @@
           "defense": 13,
           "slots": 1,
           "description": "披在肩上輕便的外衣。\n系列: 披挂用  防禦: 13\n重量: 60\n裝備: 劍士系列/商人系列/盜賊系列/跆拳/拳聖"
-        },
-        {
-          "itemId": 716,
-          "aegisName": "Red_Gemstone",
-          "name": "紅色魔力礦石",
-          "ratePerTenThousand": 325,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量 : 0.1"
-        },
-        {
-          "itemId": 2505,
-          "aegisName": "Manteau",
-          "name": "斗篷",
-          "ratePerTenThousand": 5,
-          "type": "防具",
-          "weight": 60,
-          "attack": 0,
-          "defense": 13,
-          "slots": 0,
-          "description": "用堅硬的布料做成,遮住脖子、肩膀和背部,有防禦力的斗篷。\n系列: 披挂用  防禦: 13\n重量: 60\n裝備: 劍士系列/商人系列/盜賊系列/跆拳/拳聖"
-        },
-        {
-          "itemId": 731,
-          "aegisName": "Crystal_Jewel_",
-          "name": "2克拉鑽石",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
         },
         {
           "itemId": 4190,
@@ -394,12 +297,34 @@
           "slots": 0,
           "description": "每次擊殺不死型怪時,有機率得到'啼笑的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 153,
+          "ratePerTenThousand": 2910
+        },
+        {
+          "amount": 11500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 325
+        },
+        {
+          "amount": 16000,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 12500,
+          "ratePerTenThousand": 3
+        }
       ]
     },
     {
-      "id": 21418,
-      "aegisName": "TW_2100598_21418",
-      "name": "廢柴殭屍",
+      "id": 21381,
+      "aegisName": "TW_2100099_21381",
+      "name": "殭屍鴨嘴獸",
       "count": 63,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -502,42 +427,6 @@
           "description": "紅色封面的書籍。\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 書籍 攻擊: 45\n重量: 45\n武器等級: 3\n要求等級: 70\n裝備: 祭司系列/賢者系列/拳聖"
         },
         {
-          "itemId": 23256,
-          "aegisName": "Elixir_Bandage",
-          "name": "靈驗繃帶",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 0,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "能夠感受到永恆的死後世界力量的繃帶。\n因為很靈驗所以是木乃伊的最愛。\n活動怪、小兵怪則無法認養。\n\n種類 : 認養寵物物品 \n重量 : 5"
-        },
-        {
-          "itemId": 7478,
-          "aegisName": "Cookbook07",
-          "name": "7等料理書",
-          "ratePerTenThousand": 2,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "封面寫著\"\"只要是飢餓者, 管他是波利還是波波利, 都會招待料理!\"\" 的字句, 是本令人印象深刻的書.\n紀載著所有7等料理的收據.\n重量: 1"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
           "itemId": 4141,
           "aegisName": "Evil_Druid_Card",
           "name": "闇神官卡片",
@@ -549,12 +438,26 @@
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為不死屬性。\nINT+1。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 1000
+        }
       ]
     },
     {
       "id": 21419,
-      "aegisName": "TW_2100597_21419",
-      "name": "幻影殭屍",
+      "aegisName": "TW_2103632_21419",
+      "name": "殭屍喬舒亞",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -645,42 +548,6 @@
           "description": "對魔法有優秀的防禦力斗篷。\n不可破壞, MDEF+10。\n系列: 披挂用  防禦: 4\n重量: 50\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 522,
-          "aegisName": "Fruit_Of_Mastela",
-          "name": "瑪絲黛拉果實",
-          "ratePerTenThousand": 60,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "瑪絲黛拉樹上采下的紫色果實,可恢復大量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 775,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
           "itemId": 21015,
           "aegisName": "Scarlet_Twohand_Sword",
           "name": "緋紅色雙手巨劍",
@@ -703,6 +570,52 @@
           "defense": 0,
           "slots": 0,
           "description": "MAXHP -10%,MAXSP -10%,減少變動詠唱時間10%。\n裝備黑暗之王卡片時,變動詠唱時間-20%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 4250,
+          "ratePerTenThousand": 60
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 775
+        }
+      ]
+    },
+    {
+      "id": 22266,
+      "aegisName": "TW_2100361_22266",
+      "name": "骸靈巫師",
+      "count": 1,
+      "respawnMinMs": 1800000,
+      "respawnMaxMs": 3600000,
+      "level": 96,
+      "hp": 46255,
+      "baseExp": 4954,
+      "jobExp": 4549,
+      "attackMin": 1166,
+      "attackMax": 360,
+      "defense": 145,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "不死 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 200,
+          "ratePerTenThousand": 10000
         }
       ]
     },
@@ -744,30 +657,6 @@
           "description": "預言世界末日的書籍。\n暗屬性\n對地 水 火 風屬性的傷害+7%。\n對聖屬性怪物會多得到,5%的追加傷害。\n系列: 書籍 攻擊力: 120\n重量: 80      屬性: 暗\n武器等級: 4\n要求等級: 40\n裝備: 祭司/賢者/拳聖"
         },
         {
-          "itemId": 2608,
-          "aegisName": "Rosary",
-          "name": "幸運珠鏈",
-          "ratePerTenThousand": 15,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "受到神的祝福,造型為十字形且非常漂亮的項鍊。\nLUK+2 , MDEF+5。\n系列: 飾品\n防禦: 0  重量: 10\n要求等級: 20\n裝備: 初學者以外的全職業"
-        },
-        {
-          "itemId": 505,
-          "aegisName": "Blue_Potion",
-          "name": "藍色藥水",
-          "ratePerTenThousand": 50,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將藍色的藥草搗碎製成的精神恢復劑,約可恢復60點SP。\n\n重量: 15"
-        },
-        {
           "itemId": 100796,
           "aegisName": "Darkness_Bible",
           "name": "暗黑聖經",
@@ -778,18 +667,6 @@
           "defense": 0,
           "slots": 0,
           "description": "因感受到不死系氣息而被判定為禁書。。\n是暗黑祭司的最愛。\n活動怪、王的隨扈怪則無法認養。\n種類 : 認養寵物道具\n重量 : 5"
-        },
-        {
-          "itemId": 1009,
-          "aegisName": "Sacred_Marks",
-          "name": "神之手",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生成肉體的物品,帶有濃厚的宗教意味。\n\n重量: 2"
         },
         {
           "itemId": 2319,
@@ -804,18 +681,6 @@
           "description": "傳說是狡詐的商人所穿過的衣服,有閃爍亮片的衣服。\nMDEF+5。\n攻擊敵人時, 有3%幾率使敵人陷入黑暗狀態。\n系列: 鎧甲  防禦: 58\n重量: 250\n要求等級: 60\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7005,
-          "aegisName": "Skull",
-          "name": "骷髏頭",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "死人的骷髏頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
           "itemId": 4171,
           "aegisName": "Dark_Priest_Card",
           "name": "暗黑祭司卡片",
@@ -826,6 +691,24 @@
           "defense": 0,
           "slots": 0,
           "description": "攻擊時以較少的機率,讓敵人SP減少。\n當賢者或是智者裝備時,對怪物物理攻擊時SP會+1。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 7500,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 522,
+          "ratePerTenThousand": 1500
         }
       ]
     },
@@ -867,54 +750,6 @@
           "description": "預言世界末日的書籍。\n暗屬性\n對地 水 火 風屬性的傷害+7%。\n對聖屬性怪物會多得到,5%的追加傷害。\n系列: 書籍 攻擊力: 120\n重量: 80      屬性: 暗\n武器等級: 4\n要求等級: 40\n裝備: 祭司/賢者/拳聖"
         },
         {
-          "itemId": 2608,
-          "aegisName": "Rosary",
-          "name": "幸運珠鏈",
-          "ratePerTenThousand": 75,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "受到神的祝福,造型為十字形且非常漂亮的項鍊。\nLUK+2 , MDEF+5。\n系列: 飾品\n防禦: 0  重量: 10\n要求等級: 20\n裝備: 初學者以外的全職業"
-        },
-        {
-          "itemId": 505,
-          "aegisName": "Blue_Potion",
-          "name": "藍色藥水",
-          "ratePerTenThousand": 250,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將藍色的藥草搗碎製成的精神恢復劑,約可恢復60點SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 716,
-          "aegisName": "Red_Gemstone",
-          "name": "紅色魔力礦石",
-          "ratePerTenThousand": 1125,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量 : 0.1"
-        },
-        {
-          "itemId": 1009,
-          "aegisName": "Sacred_Marks",
-          "name": "神之手",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生成肉體的物品,帶有濃厚的宗教意味。\n\n重量: 2"
-        },
-        {
           "itemId": 2319,
           "aegisName": "Glittering_Clothes",
           "name": "秘衣 惡德",
@@ -927,18 +762,6 @@
           "description": "傳說是狡詐的商人所穿過的衣服,有閃爍亮片的衣服。\nMDEF+5。\n攻擊敵人時, 有3%幾率使敵人陷入黑暗狀態。\n系列: 鎧甲  防禦: 58\n重量: 250\n要求等級: 60\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 7005,
-          "aegisName": "Skull",
-          "name": "骷髏頭",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "死人的骷髏頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
           "itemId": 4171,
           "aegisName": "Dark_Priest_Card",
           "name": "暗黑祭司卡片",
@@ -949,6 +772,28 @@
           "defense": 0,
           "slots": 0,
           "description": "攻擊時以較少的機率,讓敵人SP減少。\n當賢者或是智者裝備時,對怪物物理攻擊時SP會+1。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 7500,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 1125
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 522,
+          "ratePerTenThousand": 7500
         }
       ]
     },
@@ -986,9 +831,9 @@
     },
     {
       "id": 21420,
-      "aegisName": "TW_2100579_21420",
-      "name": "妖火",
-      "count": 75,
+      "aegisName": "TW_2103634_21420",
+      "name": "殭屍伊扎克",
+      "count": 74,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 98,

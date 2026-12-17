@@ -75,54 +75,6 @@
       ],
       "drops": [
         {
-          "itemId": 7317,
-          "aegisName": "Screw",
-          "name": "生鏽的螺絲",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被丟棄的某個物品的一部份,好好擦乾淨的話也許還可以使用。\n\n重量: 1"
-        },
-        {
-          "itemId": 7356,
-          "aegisName": "Piece_Of_Crest1",
-          "name": "頂飾的碎片",
-          "ratePerTenThousand": 175,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代紋章的碎片,後面插著許多銳利的刺,不過不知道要使用在哪裡\n重量: 1"
-        },
-        {
-          "itemId": 6216,
-          "aegisName": "Oil_Bottle",
-          "name": "油瓶",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裝滿油的瓶子, 不可食用\n重量: 0.1"
-        },
-        {
-          "itemId": 7094,
-          "aegisName": "Mystery_Piece",
-          "name": "未知的碎片",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑色有很多小腳的碎片, 據說很多事情可以一口氣處理的某樣東西的碎片。\n\n重量: 1"
-        },
-        {
           "itemId": 13157,
           "aegisName": "Drifter",
           "name": "漂流者格林機槍",
@@ -147,18 +99,6 @@
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
-          "itemId": 12127,
-          "aegisName": "High_end_Cooking_Kits",
-          "name": "高級料理器具",
-          "ratePerTenThousand": 50,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把一些高級料理器具蒐集成整組的,感覺能烹飪出更棒的料理來似的.\n\n重量: 5"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -169,6 +109,28 @@
           "defense": 0,
           "slots": 0,
           "description": "自己的基本屬性AGI數值 18時,LUK會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 267,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 175
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 672,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -198,54 +160,6 @@
       ],
       "drops": [
         {
-          "itemId": 7317,
-          "aegisName": "Screw",
-          "name": "生鏽的螺絲",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被丟棄的某個物品的一部份,好好擦乾淨的話也許還可以使用。\n\n重量: 1"
-        },
-        {
-          "itemId": 7357,
-          "aegisName": "Piece_Of_Crest2",
-          "name": "頂飾的碎片",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代紋章的碎片,後面插著許多銳利的刺,不過不知道要使用在哪裡\n重量: 1"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 7094,
-          "aegisName": "Mystery_Piece",
-          "name": "未知的碎片",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑色有很多小腳的碎片, 據說很多事情可以一口氣處理的某樣東西的碎片。\n\n重量: 1"
-        },
-        {
           "itemId": 13164,
           "aegisName": "Long_Barrel_",
           "name": "長身來福槍",
@@ -270,18 +184,6 @@
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
-          "itemId": 12127,
-          "aegisName": "High_end_Cooking_Kits",
-          "name": "高級料理器具",
-          "ratePerTenThousand": 50,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把一些高級料理器具蒐集成整組的,感覺能烹飪出更棒的料理來似的.\n\n重量: 5"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -292,6 +194,28 @@
           "defense": 0,
           "slots": 0,
           "description": "自己的基本屬性AGI數值 18時,LUK會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 267,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 672,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -321,54 +245,6 @@
       ],
       "drops": [
         {
-          "itemId": 7317,
-          "aegisName": "Screw",
-          "name": "生鏽的螺絲",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被丟棄的某個物品的一部份,好好擦乾淨的話也許還可以使用。\n\n重量: 1"
-        },
-        {
-          "itemId": 7358,
-          "aegisName": "Piece_Of_Crest3",
-          "name": "頂飾的碎片",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代紋章的碎片,後面插著許多銳利的刺,不過不知道要使用在哪裡\n重量: 1"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 7094,
-          "aegisName": "Mystery_Piece",
-          "name": "未知的碎片",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑色有很多小腳的碎片, 據說很多事情可以一口氣處理的某樣東西的碎片。\n\n重量: 1"
-        },
-        {
           "itemId": 2656,
           "aegisName": "Hyper_Changer",
           "name": "過度的改變",
@@ -393,18 +269,6 @@
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
-          "itemId": 12127,
-          "aegisName": "High_end_Cooking_Kits",
-          "name": "高級料理器具",
-          "ratePerTenThousand": 50,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把一些高級料理器具蒐集成整組的,感覺能烹飪出更棒的料理來似的.\n\n重量: 5"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -415,6 +279,28 @@
           "defense": 0,
           "slots": 0,
           "description": "自己的基本屬性AGI數值 18時,LUK會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 267,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 672,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -444,54 +330,6 @@
       ],
       "drops": [
         {
-          "itemId": 7317,
-          "aegisName": "Screw",
-          "name": "生鏽的螺絲",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被丟棄的某個物品的一部份,好好擦乾淨的話也許還可以使用。\n\n重量: 1"
-        },
-        {
-          "itemId": 7359,
-          "aegisName": "Piece_Of_Crest4",
-          "name": "頂飾的碎片",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代紋章的碎片,後面插著許多銳利的刺,不過不知道要使用在哪裡\n重量: 1"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 7094,
-          "aegisName": "Mystery_Piece",
-          "name": "未知的碎片",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑色有很多小腳的碎片, 據說很多事情可以一口氣處理的某樣東西的碎片。\n\n重量: 1"
-        },
-        {
           "itemId": 2656,
           "aegisName": "Hyper_Changer",
           "name": "過度的改變",
@@ -516,18 +354,6 @@
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
-          "itemId": 6216,
-          "aegisName": "Oil_Bottle",
-          "name": "油瓶",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裝滿油的瓶子, 不可食用\n重量: 0.1"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -538,6 +364,28 @@
           "defense": 0,
           "slots": 0,
           "description": "自己的基本屬性AGI數值 18時,LUK會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 267,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 672,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -566,42 +414,6 @@
         "npc/re/mobs/dungeons/juperos.txt"
       ],
       "drops": [
-        {
-          "itemId": 7095,
-          "aegisName": "Broken_Steel_Piece",
-          "name": "金屬破片",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知道是那一種金屬已經破碎的金屬碎片,最起碼看起來可以賣給廢鐵商人。\n\n重量: 1"
-        },
-        {
-          "itemId": 7094,
-          "aegisName": "Mystery_Piece",
-          "name": "未知的碎片",
-          "ratePerTenThousand": 1200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑色有很多小腳的碎片, 據說很多事情可以一口氣處理的某樣東西的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 7093,
-          "aegisName": "Wheel",
-          "name": "齒輪",
-          "ratePerTenThousand": 1100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來像零件般的齒輪, 把它插在某一處可以運轉的齒輪。\n\n重量: 1"
-        },
         {
           "itemId": 985,
           "aegisName": "Elunium",
@@ -639,18 +451,6 @@
           "description": "披在肩上輕便的外衣。\n系列: 披挂用  防禦: 13\n重量: 60\n裝備: 劍士系列/商人系列/盜賊系列/跆拳/拳聖"
         },
         {
-          "itemId": 12735,
-          "aegisName": "Runstone_Ancient",
-          "name": "古代盧恩原石",
-          "ratePerTenThousand": 50,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代所製成的盧恩原石\n\n重量: 10"
-        },
-        {
           "itemId": 4242,
           "aegisName": "Apocalips_Card",
           "name": "阿修羅機械戰士卡片",
@@ -661,6 +461,24 @@
           "defense": 0,
           "slots": 0,
           "description": "VIT+2,精練值9以上時,MAXHP+800\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 537,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 672,
+          "ratePerTenThousand": 1200
+        },
+        {
+          "amount": 756,
+          "ratePerTenThousand": 1100
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -689,42 +507,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 7095,
-          "aegisName": "Broken_Steel_Piece",
-          "name": "金屬破片",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知道是那一種金屬已經破碎的金屬碎片,最起碼看起來可以賣給廢鐵商人。\n\n重量: 1"
-        },
-        {
-          "itemId": 7094,
-          "aegisName": "Mystery_Piece",
-          "name": "未知的碎片",
-          "ratePerTenThousand": 6000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑色有很多小腳的碎片, 據說很多事情可以一口氣處理的某樣東西的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 7093,
-          "aegisName": "Wheel",
-          "name": "齒輪",
-          "ratePerTenThousand": 5500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來像零件般的齒輪, 把它插在某一處可以運轉的齒輪。\n\n重量: 1"
-        },
         {
           "itemId": 985,
           "aegisName": "Elunium",
@@ -762,18 +544,6 @@
           "description": "披在肩上輕便的外衣。\n系列: 披挂用  防禦: 13\n重量: 60\n裝備: 劍士系列/商人系列/盜賊系列/跆拳/拳聖"
         },
         {
-          "itemId": 12735,
-          "aegisName": "Runstone_Ancient",
-          "name": "古代盧恩原石",
-          "ratePerTenThousand": 250,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代所製成的盧恩原石\n\n重量: 10"
-        },
-        {
           "itemId": 4242,
           "aegisName": "Apocalips_Card",
           "name": "阿修羅機械戰士卡片",
@@ -784,6 +554,24 @@
           "defense": 0,
           "slots": 0,
           "description": "VIT+2,精練值9以上時,MAXHP+800\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 537,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 672,
+          "ratePerTenThousand": 6000
+        },
+        {
+          "amount": 756,
+          "ratePerTenThousand": 5500
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 250
         }
       ]
     }

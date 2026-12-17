@@ -13,7 +13,7 @@
   "bossMonsters": [
     {
       "id": 2408,
-      "name": "怪物 #2408",
+      "name": "訓練用石柱(Lv 10)",
       "level": 10,
       "count": 2,
       "isMvp": false
@@ -30,7 +30,7 @@
     {
       "id": 2408,
       "aegisName": "DUMMY_10",
-      "name": "怪物 #2408",
+      "name": "訓練用石柱(Lv 10)",
       "count": 2,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

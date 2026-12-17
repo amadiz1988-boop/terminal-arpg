@@ -79,54 +79,6 @@
       ],
       "drops": [
         {
-          "itemId": 994,
-          "aegisName": "Flame_Heart",
-          "name": "火靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有火屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
-          "itemId": 690,
-          "aegisName": "Fire_Scroll_1_3",
-          "name": "火箭術等級3",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著火屬性的魔法,可使用等級3的火箭術。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -139,30 +91,6 @@
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
         },
         {
-          "itemId": 716,
-          "aegisName": "Red_Gemstone",
-          "name": "紅色魔力礦石",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量 : 0.1"
-        },
-        {
-          "itemId": 970,
-          "aegisName": "Alchol",
-          "name": "酒精",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有獨特香味的液體, 因為在常溫中容易蒸發的關係,所以必須保存於密閉的空間中。具有容易著火的特性,還可以融化水無法溶解的物質。\n\n重量: 3"
-        },
-        {
           "itemId": 4065,
           "aegisName": "Kaho_Card",
           "name": "卡浩卡片",
@@ -173,6 +101,32 @@
           "defense": 0,
           "slots": 0,
           "description": "對地屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 462,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 3
         }
       ]
     },
@@ -234,18 +188,6 @@
       ],
       "drops": [
         {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -269,12 +211,18 @@
           "slots": 0,
           "description": "ATK+5,對地屬性怪的物理傷害+10%,\n對喵族、動物型、植物型的CRI+15。\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 462,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
       "id": 21721,
-      "aegisName": "TW_2100096_21721",
-      "name": "火元素",
+      "aegisName": "TW_2107396_21721",
+      "name": "廚房-廚師長",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -328,42 +276,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 997,
-          "aegisName": "Great_Nature",
-          "name": "土靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有地屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 1040,
-          "aegisName": "Elder_Pixie's_Beard",
-          "name": "老妖精鬍鬚",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老妖精的鬍鬚。 可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 2286,
           "aegisName": "Elven_Ears",
@@ -424,6 +336,20 @@
           "slots": 0,
           "description": "對無形怪物造成傷害+5%,\n殺死無形怪物時以較低機率掉落鋁原石, 神之金屬原石\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 2750
+        }
       ]
     },
     {
@@ -451,42 +377,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 997,
-          "aegisName": "Great_Nature",
-          "name": "土靈原石",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有地屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 375,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 1040,
-          "aegisName": "Elder_Pixie's_Beard",
-          "name": "老妖精鬍鬚",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老妖精的鬍鬚。 可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 2286,
           "aegisName": "Elven_Ears",
@@ -546,6 +436,20 @@
           "defense": 0,
           "slots": 0,
           "description": "對無形怪物造成傷害+5%,\n殺死無形怪物時以較低機率掉落鋁原石, 神之金屬原石\n系列: 卡片\n裝置: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 375
+        },
+        {
+          "amount": 116,
+          "ratePerTenThousand": 10000
         }
       ]
     },
@@ -607,18 +511,6 @@
       ],
       "drops": [
         {
-          "itemId": 7122,
-          "aegisName": "Hot_Hair",
-          "name": "炙熱的毛",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "觸摸時可以感覺到很熱的顏色的毛,可是實際上一點都不會熱,只是顏色上的感覺而已\n\n重量: 1"
-        },
-        {
           "itemId": 13303,
           "aegisName": "Huuma_Blaze",
           "name": "風魔熱火飛鏢",
@@ -629,18 +521,6 @@
           "defense": 0,
           "slots": 0,
           "description": "有著火屬性的風魔飛鏢, 旋轉時火花會四射, 讓人連想到煙火秀\n近距離物理攻擊時, 以較低的機率給敵人火球術5技能\nDEX -2\n系列: 風魔飛鏢    攻擊: 185\n重量: 150  屬性: 火\n武器等級: 4\n要求等級: 55\n裝備: 忍者"
-        },
-        {
-          "itemId": 7098,
-          "aegisName": "Live_Coal",
-          "name": "火種",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "火苗還沒有完全熄滅,看到紅色的部份,還剩下氧氣在燃燒的型態。\n\n重量: 1"
         },
         {
           "itemId": 1376,
@@ -667,18 +547,6 @@
           "description": "用施放強力電力能量的生物所做成的鞭,滑溜溜的讓人很不舒服,\nInt+2,Agi+2。\n攻擊時以有機率觸發雷鳴術3級和奧義箭亂舞,\n發動奧義箭亂舞的技能等級根據精煉值改變。\n(精煉11級以上時發動Lv.10)\n系列: 鞭  攻擊: 100\n重量: 200\n武器等級: 4\n要求等級: 70\n裝備: 冷豔舞姬"
         },
         {
-          "itemId": 12374,
-          "aegisName": "Flaming_Ice",
-          "name": "火焰冰",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "雕刻成火花樣子的冰塊, 是炙燄魔的最愛。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
           "itemId": 6223,
           "aegisName": "Carnium",
           "name": "鈣礦石",
@@ -701,6 +569,20 @@
           "defense": 0,
           "slots": 0,
           "description": "技能火箭術的變動詠唱時間-25%,傷害值增加25%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 487,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 319,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -729,18 +611,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 7069,
-          "aegisName": "Broken_Armor_Piece",
-          "name": "破裂的鎧甲一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來再也不能使用的鎧甲破碎的一角,也許廢鐵商人會購買也不一定。\n重量: 1"
-        },
         {
           "itemId": 1723,
           "aegisName": "Luna_Bow",
@@ -813,6 +683,12 @@
           "slots": 0,
           "description": "若為弓箭時,技能箭雨攻擊力+50%, CRI+5, HIT+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 521,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
@@ -840,18 +716,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 7069,
-          "aegisName": "Broken_Armor_Piece",
-          "name": "破裂的鎧甲一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來再也不能使用的鎧甲破碎的一角,也許廢鐵商人會購買也不一定。\n重量: 1"
-        },
         {
           "itemId": 1370,
           "aegisName": "Doom_Slayer",
@@ -936,6 +800,12 @@
           "slots": 0,
           "description": "若為單手劍,雙手劍時,技能怪物互擊的攻擊力+25%,CRI+5, HIT+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 521,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
@@ -963,30 +833,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
-          "itemId": 994,
-          "aegisName": "Flame_Heart",
-          "name": "火靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有火屬性的礦石。\n\n重量: 30"
-        },
         {
           "itemId": 6223,
           "aegisName": "Carnium",
@@ -1058,6 +904,16 @@
           "defense": 0,
           "slots": 0,
           "description": "技能火柱攻擊, 隕石術傷害+40%。\n系列: 卡片\n裝置: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 462,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
         }
       ]
     }

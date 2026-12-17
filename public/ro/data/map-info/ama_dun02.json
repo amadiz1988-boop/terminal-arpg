@@ -23,7 +23,7 @@
     },
     {
       "id": 21584,
-      "name": "幽靈死神",
+      "name": "腐化骸骨",
       "level": 88,
       "count": 22
     },
@@ -63,30 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 953,
-          "aegisName": "Stone_Heart",
-          "name": "石心",
-          "ratePerTenThousand": 3250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有魔力,是讓石頭發揮力量的原動力之石心臟,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2279,
           "aegisName": "Bomb_Wick",
           "name": "火線頭飾",
@@ -123,30 +99,6 @@
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
         },
         {
-          "itemId": 633,
-          "aegisName": "Baked_Yam",
-          "name": "魔物番薯",
-          "ratePerTenThousand": 10,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "烤好的蕃薯, 是怪物貍貓最喜愛的食物。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
-          "itemId": 970,
-          "aegisName": "Alchol",
-          "name": "酒精",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有獨特香味的液體, 因為在常溫中容易蒸發的關係,所以必須保存於密閉的空間中。具有容易著火的特性,還可以融化水無法溶解的物質。\n\n重量: 3"
-        },
-        {
           "itemId": 4103,
           "aegisName": "Horong_Card",
           "name": "鬼火卡片",
@@ -157,6 +109,24 @@
           "defense": 0,
           "slots": 0,
           "description": "可使用[火狩]Lv.1技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 92,
+          "ratePerTenThousand": 3250
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 25
         }
       ]
     },
@@ -185,66 +155,6 @@
         "npc/re/mobs/dungeons/ama_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7152,
-          "aegisName": "Glossy_Hair",
-          "name": "光澤的頭髮",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出光滑的頭髮而剪下來的一小部分。光看著它發出的光澤就好像魂魄會逃跑似的。\n\n重量: 1"
-        },
-        {
-          "itemId": 7153,
-          "aegisName": "Old_Japaness_Clothes",
-          "name": "舊和服",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "雖然很破舊但仍可以穿的和服。能夠抓住看著它漂亮的花紋及顏色者的心。\n\n重量: 1"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 775,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 625,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 12127,
-          "aegisName": "High_end_Cooking_Kits",
-          "name": "高級料理器具",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把一些高級料理器具蒐集成整組的,感覺能烹飪出更棒的料理來似的.\n\n重量: 5"
-        },
         {
           "itemId": 13014,
           "aegisName": "Hakujin",
@@ -281,12 +191,34 @@
           "slots": 0,
           "description": "MAXSP+10%。\n冰凍術的傷害,+5%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 170,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 295,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 775
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 625
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
+        }
       ]
     },
     {
       "id": 21583,
-      "aegisName": "TW_2100047_21583",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2103442_21583",
+      "name": "古肋骨尼亞焊接工",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -341,30 +273,6 @@
       ],
       "drops": [
         {
-          "itemId": 7155,
-          "aegisName": "Poison_Toad's_Skin",
-          "name": "牛蛙之皮",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "毒性牛蛙身上剝下來的粗糙皮。一不小心就會被它的毒性染到而受苦,處理時請注意!\n\n重量: 1"
-        },
-        {
-          "itemId": 7154,
-          "aegisName": "Poison_Powder",
-          "name": "毒粉",
-          "ratePerTenThousand": 1200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把有毒的毒素做成粉末。把它泡在水喝了,當喝的時候讓人一定會很痛苦的。\n\n重量: 1"
-        },
-        {
           "itemId": 2610,
           "aegisName": "Gold_Ring",
           "name": "金戒指",
@@ -375,42 +283,6 @@
           "defense": 0,
           "slots": 0,
           "description": "金製的戒指。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
-        },
-        {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 270,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 724,
-          "aegisName": "Cardinal_Jewel_",
-          "name": "詛咒紅寶石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出深紅色光芒的寶石,有著超凡無比的神秘力量。\n\n重量: 10"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 1,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
         },
         {
           "itemId": 1246,
@@ -435,6 +307,28 @@
           "defense": 0,
           "slots": 0,
           "description": "用近距離物理攻擊時,有機率自動念咒、施毒1技能。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 140,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 80,
+          "ratePerTenThousand": 1200
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 270
+        },
+        {
+          "amount": 300,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -464,30 +358,6 @@
       ],
       "drops": [
         {
-          "itemId": 7155,
-          "aegisName": "Poison_Toad's_Skin",
-          "name": "牛蛙之皮",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "毒性牛蛙身上剝下來的粗糙皮。一不小心就會被它的毒性染到而受苦,處理時請注意!\n\n重量: 1"
-        },
-        {
-          "itemId": 7154,
-          "aegisName": "Poison_Powder",
-          "name": "毒粉",
-          "ratePerTenThousand": 6000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把有毒的毒素做成粉末。把它泡在水喝了,當喝的時候讓人一定會很痛苦的。\n\n重量: 1"
-        },
-        {
           "itemId": 2610,
           "aegisName": "Gold_Ring",
           "name": "金戒指",
@@ -498,42 +368,6 @@
           "defense": 0,
           "slots": 0,
           "description": "金製的戒指。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
-        },
-        {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 1350,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 724,
-          "aegisName": "Cardinal_Jewel_",
-          "name": "詛咒紅寶石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出深紅色光芒的寶石,有著超凡無比的神秘力量。\n\n重量: 10"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
         },
         {
           "itemId": 1246,
@@ -558,6 +392,28 @@
           "defense": 0,
           "slots": 0,
           "description": "用近距離物理攻擊時,有機率自動念咒、施毒1技能。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 140,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 80,
+          "ratePerTenThousand": 6000
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 1350
+        },
+        {
+          "amount": 300,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -587,18 +443,6 @@
       ],
       "drops": [
         {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
           "itemId": 2285,
           "aegisName": "Apple_Of_Archer",
           "name": "蘋果頭飾",
@@ -609,54 +453,6 @@
           "defense": 1,
           "slots": 0,
           "description": "據說那蘋果是古代某位神射手在相當遠的距離下所射中的蘋果。\nDEX+3。\n系列: 頭具  防禦: 1\n位置: 上  重量: 20\n要求等級: 30\n裝備: 初學者以外的全職業"
-        },
-        {
-          "itemId": 7126,
-          "aegisName": "Large_Jellopy",
-          "name": "巨大傑勒比結晶",
-          "ratePerTenThousand": 700,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知道是屬於那裡的。反正是一個大塊傑勒比結晶\n\n重量: 1"
-        },
-        {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 20,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 549,
-          "aegisName": "Nice_Sweet_Potato",
-          "name": "美味蕃薯",
-          "ratePerTenThousand": 175,
-          "type": "恢復道具",
-          "weight": 8,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有較高的恢復力,要慢慢的飲用水一起吃下去, 要不然會嗆到喉嚨\n\n重量: 8"
-        },
-        {
-          "itemId": 525,
-          "aegisName": "Panacea",
-          "name": "萬能藥",
-          "ratePerTenThousand": 125,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "幾乎可以恢復所有陷入異常狀態的神秘藥水。\n\n重量: 10"
         },
         {
           "itemId": 13152,
@@ -682,13 +478,35 @@
           "slots": 0,
           "description": "STR+2。\n精練值9以上時,MAXHP+10%,MAXSP+10%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 420,
+          "ratePerTenThousand": 700
+        },
+        {
+          "amount": 20,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 90,
+          "ratePerTenThousand": 175
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 125
+        }
       ]
     },
     {
-      "id": 21582,
-      "aegisName": "TW_SCYTHE_DARK_21582",
-      "name": "鐮刀手達克",
-      "count": 5,
+      "id": 21584,
+      "aegisName": "TW_2107337_21584",
+      "name": "腐化骸骨",
+      "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 88,
@@ -717,10 +535,10 @@
       ]
     },
     {
-      "id": 21584,
-      "aegisName": "TW_GHOST_REAPER_21584",
-      "name": "幽靈死神",
-      "count": 22,
+      "id": 21880,
+      "aegisName": "TW_2103471_21880",
+      "name": "實驗室實驗用洞窟獵人",
+      "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 88,
@@ -774,18 +592,6 @@
       ],
       "drops": [
         {
-          "itemId": 7156,
-          "aegisName": "Broken_Shuriken",
-          "name": "破舊之手裏劍",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老舊及破碎的手裏劍。曾經遠在東方的一個國家的間諜所使用的秘密武器之一。\n\n重量: 1"
-        },
-        {
           "itemId": 2337,
           "aegisName": "Ninja_Suit",
           "name": "忍服 血櫻",
@@ -796,18 +602,6 @@
           "defense": 58,
           "slots": 0,
           "description": "在東方某一島國傳進來的輕便衣服。\nAGI+1 ,MDEF+3。\n系列: 鎧甲  防禦: 58\n重量: 150\n要求等級: 50\n裝備: 盜賊系列"
-        },
-        {
-          "itemId": 6214,
-          "aegisName": "Smoke_Powder",
-          "name": "煙幕粉",
-          "ratePerTenThousand": 350,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "超輕的白色粉末, 若灑在空中可漂浮許久, 吸入人體會有害\n重量: 0.1"
         },
         {
           "itemId": 2654,
@@ -834,18 +628,6 @@
           "description": "相當輕便的衣服。\nAGI+1。\n系列: 鎧甲  防禦: 40\n重量: 10\n裝備: 盜賊系列"
         },
         {
-          "itemId": 7157,
-          "aegisName": "Black_Mask",
-          "name": "黑色覆面",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來遮臉的黑布做成的覆面。聽說戴著這覆面連父母也認不出自己的孩子。\n\n重量: 1"
-        },
-        {
           "itemId": 13013,
           "aegisName": "Murasame_",
           "name": "利劍",
@@ -868,6 +650,20 @@
           "defense": 0,
           "slots": 0,
           "description": "AGI+1。\n受到物理傷害時,可使用偽裝5技能。\n若沒有練到偽裝Lv.3而裝備時,要靠著牆壁時才會啟動的。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 235,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 350
+        },
+        {
+          "amount": 157,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -897,54 +693,6 @@
       ],
       "drops": [
         {
-          "itemId": 7111,
-          "aegisName": "Smooth_Paper",
-          "name": "光滑的紙",
-          "ratePerTenThousand": 2474,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以寫任何東西似的非常光滑的紙,觸感非常好感覺很高級的樣子,\n寫戀愛信最適合用的紙。\n\n重量: 1"
-        },
-        {
-          "itemId": 7112,
-          "aegisName": "Fright_Paper_Blade",
-          "name": "恐怖的紙刃",
-          "ratePerTenThousand": 1600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "雖然是用紙做成的它的強度和刀一樣的堅固,不太適合寫戀愛信使用。\n\n重量: 1"
-        },
-        {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 900,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
           "itemId": 13009,
           "aegisName": "Kamaitachi",
           "name": "古錠劍",
@@ -967,6 +715,24 @@
           "defense": 0,
           "slots": 0,
           "description": "用必殺攻擊攻擊時,傷害+20%,每攻擊時SP會消耗1。\n當邪骸浪人、狂暴野貓、火忍西怒畢、舞獅卡片一起裝備時,脅持、自動念咒技能不能被使用的。\n攻擊速度,移動速度+5%,AGI+5,STR+5。\n每次攻擊時,SP恢復1。\n當盜賊系列角色裝備這套物品時,使用技能時不會消耗魔力礦石。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 353,
+          "ratePerTenThousand": 2474
+        },
+        {
+          "amount": 453,
+          "ratePerTenThousand": 1600
+        },
+        {
+          "amount": 20,
+          "ratePerTenThousand": 900
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 1000
         }
       ]
     }

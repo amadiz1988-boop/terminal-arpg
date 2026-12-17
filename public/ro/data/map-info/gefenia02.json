@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 268,
-  "normalMonsterCount": 265,
+  "normalMonsterCount": 264,
   "levelRange": {
     "min": 105,
     "max": 118
@@ -22,10 +22,10 @@
       "count": 40
     },
     {
-      "id": 21694,
-      "name": "星槌鴨戰士",
+      "id": 21916,
+      "name": "邪惡芙莉塔",
       "level": 118,
-      "count": 34
+      "count": 33
     },
     {
       "id": 1371,
@@ -62,6 +62,13 @@
       "level": 130,
       "count": 1,
       "isMvp": false
+    },
+    {
+      "id": 22278,
+      "name": "橡膠花",
+      "level": 130,
+      "count": 1,
+      "isMvp": false
     }
   ],
   "monsters": [
@@ -90,30 +97,6 @@
         "npc/re/mobs/dungeons/gefenia.txt"
       ],
       "drops": [
-        {
-          "itemId": 7024,
-          "aegisName": "Bloody_Edge",
-          "name": "血染之刀",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "上頭沾滿了血漬的刀。刀上的血漬怎麼洗都洗不掉。\n\n重量 :4"
-        },
-        {
-          "itemId": 7290,
-          "aegisName": "Phlogopite",
-          "name": "金雲母",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著'與火相似'的意義,擁有珍珠色的礦物。\n母愛。\n\n重量: 10"
-        },
         {
           "itemId": 1111,
           "aegisName": "Lapier_",
@@ -151,18 +134,6 @@
           "description": "劍身上散發著紅光的單手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 劍 攻擊: 85\n重量: 85\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 60,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -185,6 +156,20 @@
           "defense": 0,
           "slots": 0,
           "description": "受到大型怪物的物理/魔法傷害-25%,DEF+1。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 60
         }
       ]
     },
@@ -250,42 +235,6 @@
           "description": "有股神祕力量的閃亮寶戒, 據說是主人是某位宗教的領袖。\nDEX+2, 治癒量+2%。\n可強化治癒量。\n系列: 飾品 防禦: 0\n重量: 0\n要求等級: 110\n裝備: 大主教"
         },
         {
-          "itemId": 715,
-          "aegisName": "Yellow_Gemstone",
-          "name": "黃色魔力礦石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量: 0.1"
-        },
-        {
-          "itemId": 716,
-          "aegisName": "Red_Gemstone",
-          "name": "紅色魔力礦石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量 : 0.1"
-        },
-        {
-          "itemId": 12020,
-          "aegisName": "Water_Of_Darkness",
-          "name": "暗水",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "圍繞著紫色陰暗的氣息,受到詛咒的水。\n\n重量: 3"
-        },
-        {
           "itemId": 1974,
           "aegisName": "Carrot_Whip",
           "name": "紅蘿蔔鞭",
@@ -309,12 +258,26 @@
           "slots": 0,
           "description": "每當用近距離物理攻擊時,打死天使型怪時,SP可恢復到5\n卸除裝備時,SP會-5\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 225,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
-      "id": 21697,
-      "aegisName": "TW_2100125_21697",
-      "name": "刺客娃娃",
+      "id": 21922,
+      "aegisName": "TW_2103077_21922",
+      "name": "採礦機器人",
       "count": 26,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -369,42 +332,6 @@
       ],
       "drops": [
         {
-          "itemId": 7022,
-          "aegisName": "Old_Hilt",
-          "name": "老舊劍柄",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "雖然外表看起來老舊且年代久遠,但仍隱約可感受到它高尚品味的劍柄。上頭的劍雖然去向已不可考,但劍柄仍舊被保存著。\n\n重量 :3"
-        },
-        {
-          "itemId": 638,
-          "aegisName": "Silver_Knife_Of_Chaste",
-          "name": "純潔銀刃",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "代表純潔的銀白色小銀刃,怪物鬼女,非常喜歡此項物品。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 7292,
-          "aegisName": "Muscovite",
-          "name": "白雲母",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "結晶上有著完整的魚鱗模樣,於是被稱為白雲母,且有光澤的礦物。\n意欲再起。\n\n重量: 10"
-        },
-        {
           "itemId": 28705,
           "aegisName": "Scarlet_Dagger",
           "name": "緋紅色大駒短劍",
@@ -429,18 +356,6 @@
           "description": "劍身上散發著紅光的單手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 劍 攻擊: 85\n重量: 85\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 60,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -463,6 +378,24 @@
           "defense": 0,
           "slots": 0,
           "description": "受到中型怪物的物理/魔法傷害-25%,DEF+1。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 75,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 6000,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 60
         }
       ]
     },
@@ -491,18 +424,6 @@
         "npc/re/mobs/dungeons/gefenia.txt"
       ],
       "drops": [
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
         {
           "itemId": 2229,
           "aegisName": "Helm_",
@@ -587,6 +508,12 @@
           "slots": 0,
           "description": "物理攻擊時有機率,施展自動念咒、隕石術1技能。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2425
+        }
       ]
     },
     {
@@ -615,30 +542,6 @@
       ],
       "drops": [
         {
-          "itemId": 1038,
-          "aegisName": "Petite_DiablOfs_Horn",
-          "name": "小惡魔角",
-          "ratePerTenThousand": 2207,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小惡魔的角。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1039,
-          "aegisName": "Petite_DiablOfs_Wing",
-          "name": "小惡魔翅膀",
-          "ratePerTenThousand": 225,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小惡魔身上的小翅膀,和蝙蝠的翅膀相似。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2255,
           "aegisName": "Satanic_Chain",
           "name": "惡魔髮圈",
@@ -661,30 +564,6 @@
           "defense": 0,
           "slots": 0,
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1009,
-          "aegisName": "Sacred_Marks",
-          "name": "神之手",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生成肉體的物品,帶有濃厚的宗教意味。\n\n重量: 2"
         },
         {
           "itemId": 1478,
@@ -710,12 +589,30 @@
           "slots": 0,
           "description": "次擊殺喵族、動物型怪時,所得到的經驗值+10%,遭受喵族、動物型的傷害+20%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 264,
+          "ratePerTenThousand": 2207
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 225
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        }
       ]
     },
     {
-      "id": 21695,
-      "aegisName": "TW_2100086_21695",
-      "name": "混沌惡魔",
+      "id": 21917,
+      "aegisName": "TW_2100298_21917",
+      "name": "邪惡騎士",
       "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 3600000,
@@ -745,9 +642,9 @@
       ]
     },
     {
-      "id": 21698,
-      "aegisName": "TW_2100295_21698",
-      "name": "邪惡芙莉塔",
+      "id": 21919,
+      "aegisName": "TW_2100093_21919",
+      "name": "飛天寶貝",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -802,42 +699,6 @@
       ],
       "drops": [
         {
-          "itemId": 1060,
-          "aegisName": "Golden_Hair",
-          "name": "金色頭髮",
-          "ratePerTenThousand": 3153,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有誘惑力的金色頭髮。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 12127,
-          "aegisName": "High_end_Cooking_Kits",
-          "name": "高級料理器具",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把一些高級料理器具蒐集成整組的,感覺能烹飪出更棒的料理來似的.\n\n重量: 5"
-        },
-        {
-          "itemId": 740,
-          "aegisName": "Stuffed_Doll",
-          "name": "瘋兔娃娃",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用布和棉花製造的兔子模樣的玩偶,適合送給小淑女們的禮物。\n\n重量: 10"
-        },
-        {
           "itemId": 1919,
           "aegisName": "Base_Guitar",
           "name": "低音吉他",
@@ -848,30 +709,6 @@
           "defense": 0,
           "slots": 1,
           "description": "以彈奏出低音為準的樂器,感覺到沈穩的品味,\n當敵人死亡時, 恢復SP3,\n當受到物理攻擊時, 有機率觸發 崩裂術3 等級。\n當攻擊時, 有機率以自己為中心11x11空格範圍內 對所有的敵人施展混亂\n系列: 樂器  攻擊: 130\n重量: 150\n武器等級: 3\n要求等級: 70\n裝備: 搞笑藝人"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 700,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 12020,
-          "aegisName": "Water_Of_Darkness",
-          "name": "暗水",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "圍繞著紫色陰暗的氣息,受到詛咒的水。\n\n重量: 3"
         },
         {
           "itemId": 1939,
@@ -896,6 +733,28 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時有機率自動念咒、冷笑話1技能。\n習得冷笑話5技能時,攻擊1技能冷笑話時,會代替使用冷笑話5技能。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 215,
+          "ratePerTenThousand": 3153
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 700
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -925,90 +784,6 @@
       ],
       "drops": [
         {
-          "itemId": 1060,
-          "aegisName": "Golden_Hair",
-          "name": "金色頭髮",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有誘惑力的金色頭髮。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 12127,
-          "aegisName": "High_end_Cooking_Kits",
-          "name": "高級料理器具",
-          "ratePerTenThousand": 125,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把一些高級料理器具蒐集成整組的,感覺能烹飪出更棒的料理來似的.\n\n重量: 5"
-        },
-        {
-          "itemId": 740,
-          "aegisName": "Stuffed_Doll",
-          "name": "瘋兔娃娃",
-          "ratePerTenThousand": 3000,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用布和棉花製造的兔子模樣的玩偶,適合送給小淑女們的禮物。\n\n重量: 10"
-        },
-        {
-          "itemId": 1919,
-          "aegisName": "Base_Guitar",
-          "name": "低音吉他",
-          "ratePerTenThousand": 125,
-          "type": "武器",
-          "weight": 150,
-          "attack": 130,
-          "defense": 0,
-          "slots": 1,
-          "description": "以彈奏出低音為準的樂器,感覺到沈穩的品味,\n當敵人死亡時, 恢復SP3,\n當受到物理攻擊時, 有機率觸發 崩裂術3 等級。\n當攻擊時, 有機率以自己為中心11x11空格範圍內 對所有的敵人施展混亂\n系列: 樂器  攻擊: 130\n重量: 150\n武器等級: 3\n要求等級: 70\n裝備: 搞笑藝人"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 3500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 12020,
-          "aegisName": "Water_Of_Darkness",
-          "name": "暗水",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "圍繞著紫色陰暗的氣息,受到詛咒的水。\n\n重量: 3"
-        },
-        {
-          "itemId": 1939,
-          "aegisName": "Scarlet_Viollin",
-          "name": "緋紅色小提琴",
-          "ratePerTenThousand": 250,
-          "type": "武器",
-          "weight": 80,
-          "attack": 80,
-          "defense": 0,
-          "slots": 2,
-          "description": "散發著紅光的小提琴。\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 樂器 攻擊: 80\n重量: 80\n武器等級: 3\n要求等級: 70\n裝備: 吟遊詩人系列"
-        },
-        {
           "itemId": 4209,
           "aegisName": "Violy_Card",
           "name": "薇歐莉卡片",
@@ -1020,13 +795,43 @@
           "slots": 0,
           "description": "物理攻擊時有機率自動念咒、冷笑話1技能。\n習得冷笑話5技能時,攻擊1技能冷笑話時,會代替使用冷笑話5技能。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 215,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 3500
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
-      "id": 21694,
-      "aegisName": "TW_2100047_21694",
-      "name": "星槌鴨戰士",
-      "count": 34,
+      "id": 21916,
+      "aegisName": "TW_2100295_21916",
+      "name": "邪惡芙莉塔",
+      "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 118,
@@ -1080,18 +885,6 @@
       ],
       "drops": [
         {
-          "itemId": 522,
-          "aegisName": "Fruit_Of_Mastela",
-          "name": "瑪絲黛拉果實",
-          "ratePerTenThousand": 750,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "瑪絲黛拉樹上采下的紫色果實,可恢復大量的HP。\n\n重量: 3"
-        },
-        {
           "itemId": 2407,
           "aegisName": "Chrystal_Pumps",
           "name": "玻璃鞋",
@@ -1102,30 +895,6 @@
           "defense": 5,
           "slots": 0,
           "description": "用玻璃製作的玻璃鞋,不考慮實用性,只考慮美觀性的鞋子。\nLUK+5 , MDEF+10。\n系列: 鞋類  防禦: 5\n重量: 10\n裝備: 初學者以外的全職業"
-        },
-        {
-          "itemId": 12373,
-          "aegisName": "Boy's_Naivety",
-          "name": "少年的情書",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "寫滿少年愛慕的情書, 應該需要很大的勇氣, 是惡魔女僕的最愛。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 1"
-        },
-        {
-          "itemId": 2613,
-          "aegisName": "Diamond_Ring",
-          "name": "鑽石戒指",
-          "ratePerTenThousand": 125,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "鑲有鑽石的高級戒指。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
         },
         {
           "itemId": 5066,
@@ -1175,12 +944,26 @@
           "slots": 0,
           "description": "VIT -3,MAXHP+1000,HP自然恢復速度-20%。\n當裝備惡魔侍者卡片時,VIT+4,HP自然恢復速度+30%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 4250,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 22500,
+          "ratePerTenThousand": 125
+        }
       ]
     },
     {
-      "id": 21700,
-      "aegisName": "TW_2100295_21700",
-      "name": "邪惡芙莉塔",
+      "id": 21920,
+      "aegisName": "TW_2100093_21920",
+      "name": "飛天寶貝",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1235,30 +1018,6 @@
       ],
       "drops": [
         {
-          "itemId": 522,
-          "aegisName": "Fruit_Of_Mastela",
-          "name": "瑪絲黛拉果實",
-          "ratePerTenThousand": 750,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "瑪絲黛拉樹上采下的紫色果實,可恢復大量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
           "itemId": 5072,
           "aegisName": "Inccubus_Horn",
           "name": "惡魔侍者的角",
@@ -1281,30 +1040,6 @@
           "defense": 0,
           "slots": 1,
           "description": "古代的戒指\nSTR+1。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
-        },
-        {
-          "itemId": 2610,
-          "aegisName": "Gold_Ring",
-          "name": "金戒指",
-          "ratePerTenThousand": 250,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金製的戒指。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
-        },
-        {
-          "itemId": 2613,
-          "aegisName": "Diamond_Ring",
-          "name": "鑽石戒指",
-          "ratePerTenThousand": 75,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "鑲有鑽石的高級戒指。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
         },
         {
           "itemId": 13313,
@@ -1330,12 +1065,30 @@
           "slots": 0,
           "description": "INT -3,MAXSP+150\nSP自然恢復速度,-20%。\n裝備惡魔女僕卡片時,INT+4,SP自然恢復速度+30%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 4250,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 15000,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 22500,
+          "ratePerTenThousand": 75
+        }
       ]
     },
     {
-      "id": 21699,
-      "aegisName": "TW_2100295_21699",
-      "name": "邪惡芙莉塔",
+      "id": 21921,
+      "aegisName": "TW_2100093_21921",
+      "name": "飛天寶貝",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1389,30 +1142,6 @@
         "npc/re/mobs/dungeons/gefenia.txt"
       ],
       "drops": [
-        {
-          "itemId": 1064,
-          "aegisName": "Reins",
-          "name": "鞭繩",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用在馬或動物身上的韁繩。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7023,
-          "aegisName": "Blade_Lost_In_Darkness",
-          "name": "斷柄之刀",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "整把呈現黑色完全不透光的刀。雖然現在只剩下刀的部分而不見刀柄,但它仍舊銳利如昔,削鐵如泥。\n\n重量 :4"
-        },
         {
           "itemId": 2318,
           "aegisName": "Clothes_Of_The_Lord",
@@ -1485,12 +1214,22 @@
           "slots": 0,
           "description": "對首領類怪物增加25%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 401,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 6000,
+          "ratePerTenThousand": 3
+        }
       ]
     },
     {
-      "id": 21696,
-      "aegisName": "TW_2100295_21696",
-      "name": "邪惡芙莉塔",
+      "id": 21918,
+      "aegisName": "TW_2100093_21918",
+      "name": "飛天寶貝",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1545,30 +1284,6 @@
       ],
       "drops": [
         {
-          "itemId": 7019,
-          "aegisName": "Loki's_Whispers",
-          "name": "傲慢之像",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "傲慢之神─洛基。洛基擅長於另用巧妙的言語使人落入其陷阱而不自知。\n\n重量 :1"
-        },
-        {
-          "itemId": 7297,
-          "aegisName": "Biotite",
-          "name": "黑雲母",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來像黑鱗的雲母,其中最普遍的礦物。\n精神上的支持。\n\n重量: 10"
-        },
-        {
           "itemId": 28705,
           "aegisName": "Scarlet_Dagger",
           "name": "緋紅色大駒短劍",
@@ -1605,18 +1320,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 12736,
-          "aegisName": "Runstone_Mystic",
-          "name": "神秘盧恩原石",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神祕色澤的盧恩原石\n\n重量: 10"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -1639,6 +1342,52 @@
           "defense": 0,
           "slots": 0,
           "description": "受到小型怪物的物理/魔法傷害-25%,DEF+1。\nDEF+1。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 22278,
+      "aegisName": "TW_2105166_22278",
+      "name": "橡膠花",
+      "count": 1,
+      "respawnMinMs": 14400000,
+      "respawnMaxMs": 18000000,
+      "level": 130,
+      "hp": 70000,
+      "baseExp": 5147,
+      "jobExp": 2742,
+      "attackMin": 1079,
+      "attackMax": 567,
+      "defense": 73,
+      "magicDefense": 61,
+      "size": "大型",
+      "race": "無形",
+      "element": "暗 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 268,
+          "ratePerTenThousand": 10000
         }
       ]
     }

@@ -22,8 +22,8 @@
       "count": 15
     },
     {
-      "id": 21798,
-      "name": "刺客娃娃",
+      "id": 21904,
+      "name": "爆炸的隕石",
       "level": 148,
       "count": 6
     },
@@ -69,42 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 12815,
           "aegisName": "Yggdrasil_Dust",
           "name": "世界樹灰塵",
@@ -128,12 +92,26 @@
           "slots": 0,
           "description": "MATK+10,念屬性魔法攻擊力+5%。\n精煉+9以上時,念屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 20
+        }
       ]
     },
     {
-      "id": 21799,
-      "aegisName": "TW_2100125_21799",
-      "name": "刺客娃娃",
+      "id": 21905,
+      "aegisName": "TW_2104335_21905",
+      "name": "爆炸的隕石",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -188,42 +166,6 @@
       ],
       "drops": [
         {
-          "itemId": 6560,
-          "aegisName": "Leaf_Bookmark",
-          "name": "楓葉書籤",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "似乎夾在書裡被遺忘很久的書籤, 葉已乾枯小心碎掉。\n重量: 1"
-        },
-        {
-          "itemId": 7015,
-          "aegisName": "Bookclip_In_Memory",
-          "name": "回憶書籤",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以落葉製成的書籤。裡頭似乎充滿了它的主人的許多回憶…\n\n重量 :2"
-        },
-        {
-          "itemId": 1097,
-          "aegisName": "Worn_Out_Page",
-          "name": "破舊書頁",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破舊的書的內頁。雖然字體已經模糊不清,但仍舊可以隱約看到上面寫著某些文字。可向收集商人購買。\n\n重量: 1"
-        },
-        {
           "itemId": 12812,
           "aegisName": "Snow_Flip",
           "name": "冰雪花瓣",
@@ -246,6 +188,20 @@
           "defense": 0,
           "slots": 0,
           "description": "基本屬性INT每10 MATK+5。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 474,
+          "ratePerTenThousand": 1000
         }
       ]
     },
@@ -275,42 +231,6 @@
       ],
       "drops": [
         {
-          "itemId": 6560,
-          "aegisName": "Leaf_Bookmark",
-          "name": "楓葉書籤",
-          "ratePerTenThousand": 6250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "似乎夾在書裡被遺忘很久的書籤, 葉已乾枯小心碎掉。\n重量: 1"
-        },
-        {
-          "itemId": 7015,
-          "aegisName": "Bookclip_In_Memory",
-          "name": "回憶書籤",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以落葉製成的書籤。裡頭似乎充滿了它的主人的許多回憶…\n\n重量 :2"
-        },
-        {
-          "itemId": 1097,
-          "aegisName": "Worn_Out_Page",
-          "name": "破舊書頁",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破舊的書的內頁。雖然字體已經模糊不清,但仍舊可以隱約看到上面寫著某些文字。可向收集商人購買。\n\n重量: 1"
-        },
-        {
           "itemId": 12812,
           "aegisName": "Snow_Flip",
           "name": "冰雪花瓣",
@@ -322,13 +242,27 @@
           "slots": 0,
           "description": "雪白又有涼意的神奇花瓣, 使用時要特別小心。\n可治療著火、出血、沉睡、睡眠。\n冷卻時間5秒。\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 6250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 474,
+          "ratePerTenThousand": 5000
+        }
       ]
     },
     {
-      "id": 21798,
-      "aegisName": "TW_2100125_21798",
-      "name": "刺客娃娃",
-      "count": 6,
+      "id": 21802,
+      "aegisName": "TW_2100694_21802",
+      "name": "石巨人",
+      "count": 2,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 148,
@@ -357,10 +291,10 @@
       ]
     },
     {
-      "id": 21802,
-      "aegisName": "TW_2100082_21802",
-      "name": "賽門",
-      "count": 2,
+      "id": 21904,
+      "aegisName": "TW_2104335_21904",
+      "name": "爆炸的隕石",
+      "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 148,
@@ -414,42 +348,6 @@
       ],
       "drops": [
         {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 997,
-          "aegisName": "Great_Nature",
-          "name": "土靈原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有地屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 12814,
           "aegisName": "Slapping_Herb",
           "name": "薄荷藥草",
@@ -473,12 +371,26 @@
           "slots": 0,
           "description": "MATK+10,地屬性魔法攻擊力+5%。\n精煉+9以上時,地屬性魔法攻擊力再+5%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 20
+        }
       ]
     },
     {
       "id": 21803,
-      "aegisName": "TW_2100125_21803",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2104335_21803",
+      "name": "爆炸的隕石",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -533,66 +445,6 @@
       ],
       "drops": [
         {
-          "itemId": 6559,
-          "aegisName": "Eye_Drops",
-          "name": "護眼藥水",
-          "ratePerTenThousand": 1050,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "眼睛感到乾癢酸澀時點的眼藥水, 為5ml包裝。\n重量: 1"
-        },
-        {
-          "itemId": 12353,
-          "aegisName": "Tiny_Waterbottle",
-          "name": "小水瓶",
-          "ratePerTenThousand": 500,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像剛從冰箱裡拿出來的冰水,\n有90秒的時間武器變水屬性\n\n重量: 1"
-        },
-        {
-          "itemId": 970,
-          "aegisName": "Alchol",
-          "name": "酒精",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有獨特香味的液體, 因為在常溫中容易蒸發的關係,所以必須保存於密閉的空間中。具有容易著火的特性,還可以融化水無法溶解的物質。\n\n重量: 3"
-        },
-        {
-          "itemId": 971,
-          "aegisName": "Detrimindexta",
-          "name": "帝特立米藥水",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Detrimindexta的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成中和劑。\n\n重量: 3"
-        },
-        {
-          "itemId": 972,
-          "aegisName": "Karvodailnirol",
-          "name": "卡勒波迪藥水",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "Karvodailnirol的縮寫。是無法輕易得到的液體,有著無法與水混合的特性,非常的稀少,常常被用來製成混合劑。\n\n重量: 3"
-        },
-        {
           "itemId": 4607,
           "aegisName": "FaithfulManager_Card",
           "name": "頑靈惡童卡片",
@@ -604,12 +456,34 @@
           "slots": 0,
           "description": "ATK+5、MATK+5。\n武器為書籍,精煉+10以上時ATK+20、MATK+20,精煉+14以上時ATK再+20、MATK再+20。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 890,
+          "ratePerTenThousand": 1050
+        },
+        {
+          "amount": 400,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
       "id": 21804,
-      "aegisName": "TW_2100125_21804",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2104335_21804",
+      "name": "爆炸的隕石",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

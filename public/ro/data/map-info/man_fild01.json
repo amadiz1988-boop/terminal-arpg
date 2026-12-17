@@ -23,7 +23,7 @@
     },
     {
       "id": 21507,
-      "name": "愛莉娃",
+      "name": "沼澤食人者",
       "level": 114,
       "count": 148
     },
@@ -117,42 +117,6 @@
           "description": "使用忘憂草駭蟲的堅韌觸鬚當作弓線而做的精弓；\n使用二連矢時, 有機率觸發衝鋒箭、自動念咒\n系列: 弓 攻擊: 105\n重量: 100\n武器等級: 4\n要求等級: 60\n裝備: 神射手"
         },
         {
-          "itemId": 6041,
-          "aegisName": "Strong_Bine",
-          "name": "堅韌的藤蔓",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看似堅韌的藤蔓, 用處應該很多\n\n重量: 5"
-        },
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4470,
           "aegisName": "Nepenthes_Card",
           "name": "豬籠草 卡片",
@@ -163,6 +127,20 @@
           "defense": 0,
           "slots": 0,
           "description": "魔法攻擊時,對植物型敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 15,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 4500
         }
       ]
     },
@@ -240,42 +218,6 @@
           "description": "使用忘憂草駭蟲的堅韌觸鬚當作弓線而做的精弓；\n使用二連矢時, 有機率觸發衝鋒箭、自動念咒\n系列: 弓 攻擊: 105\n重量: 100\n武器等級: 4\n要求等級: 60\n裝備: 神射手"
         },
         {
-          "itemId": 6041,
-          "aegisName": "Strong_Bine",
-          "name": "堅韌的藤蔓",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看似堅韌的藤蔓, 用處應該很多\n\n重量: 5"
-        },
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4470,
           "aegisName": "Nepenthes_Card",
           "name": "豬籠草 卡片",
@@ -287,12 +229,26 @@
           "slots": 0,
           "description": "魔法攻擊時,對植物型敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 15,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 10000
+        }
       ]
     },
     {
       "id": 21507,
-      "aegisName": "TW_2100552_21507",
-      "name": "愛莉娃",
+      "aegisName": "TW_2101555_21507",
+      "name": "沼澤食人者",
       "count": 148,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -359,66 +315,6 @@
           "description": "用堅硬的布料做成的長靴。\n系列: 鞋類  防禦: 16\n重量: 60\n裝備: 劍士系列/弓箭手系列/商人系列/盜賊系列/跆拳/拳聖/神槍手"
         },
         {
-          "itemId": 732,
-          "aegisName": "Crystal_Jewel__",
-          "name": "3克拉鑽石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 1042,
-          "aegisName": "Short_Leg",
-          "name": "昆蟲後腳",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "昆蟲又細又短的腿。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 955,
-          "aegisName": "Worm_Peelings",
-          "name": "昆蟲外殼",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外殼,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4452,
           "aegisName": "Centipede_Larva_Card",
           "name": "突變蜈蚣幼蟲卡片",
@@ -429,6 +325,28 @@
           "defense": 0,
           "slots": 0,
           "description": "INT+1, MATK+3.\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 27500,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 215,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 26,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 1250
         }
       ]
     },
@@ -514,30 +432,6 @@
           "description": "將堅硬又尖銳的三角幼獅獸之角經加工而成的拳套；\n近身打擊時, 有機率對敵人會發揮致命傷口 Lv.1 效果；\n使用猛虎硬爬山時, 有機率觸發浸透勁 Lv.1 ；\n物理攻擊時, 有機率觸發蓄氣、自動念咒\n系列: 拳套  攻擊: 95\n重量: 60\n武器等級: 3\n要求等級: 60\n裝備: 武術宗師"
         },
         {
-          "itemId": 6032,
-          "aegisName": "Horn_Of_Hilsrion",
-          "name": "三角幼獅獸之角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "三角幼獅獸頭上長出的堅硬尖角\n\n重量: 1"
-        },
-        {
-          "itemId": 6020,
-          "aegisName": "Fur",
-          "name": "銀光毛皮",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "銀色美麗的毛皮, 可高價賣給收集商人\n\n重量: 1"
-        },
-        {
           "itemId": 1268,
           "aegisName": "Wild_Beast_Claw",
           "name": "野獸的指甲",
@@ -548,30 +442,6 @@
           "defense": 0,
           "slots": 1,
           "description": "利用巨大野獸的腳趾所製成的拳刃。受到攻擊的敵人會得到致命傷會喪失掉恢復能力,\n有機率觸發武器能力時, 給予對方致命的傷害, 治癒術、光耀之堂、藥水投擲的恢復量-20%。\n吃下部份恢復物品恢復量也是-20%, \n當精煉+9以上時, 所減少的恢復量增加為40%。\n系列: 拳刃  攻擊: 160\n重量: 145\n武器等級: 4\n要求等級: 55\n裝備: 十字刺客"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
         },
         {
           "itemId": 4453,
@@ -585,12 +455,30 @@
           "slots": 0,
           "description": "ATK+25.\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 352,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2425
+        }
       ]
     },
     {
       "id": 21509,
-      "aegisName": "TW_2100529_21509",
-      "name": "酷猴小皮",
+      "aegisName": "TW_2100886_21509",
+      "name": "冰蜥蜴",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -681,30 +569,6 @@
           "description": "傳說中古老時代射殺過東方小國英雄而遭受詛咒的弓, 因弓本身有詛咒之力量, 所以會降低裝備者的運氣, luk -2；\n遠距離物理攻擊時, 有4%機率對敵人下詛咒\n系列: 弓 攻擊: 125\n重量: 125\n武器等級: 4\n要求等級: 80\n裝備: 進階弓箭手系列"
         },
         {
-          "itemId": 1042,
-          "aegisName": "Short_Leg",
-          "name": "昆蟲後腳",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "昆蟲又細又短的腿。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 6224,
           "aegisName": "Bradium",
           "name": "鈽鐳礦石",
@@ -717,18 +581,6 @@
           "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
         },
         {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4447,
           "aegisName": "Centipede_Card",
           "name": "突變蜈蚣卡片",
@@ -739,6 +591,20 @@
           "defense": 0,
           "slots": 0,
           "description": "受到毒屬性怪物的物理/魔法傷害-20%,\n對毒屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 215,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 1250
         }
       ]
     }

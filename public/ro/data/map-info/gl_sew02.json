@@ -35,7 +35,7 @@
     },
     {
       "id": 21435,
-      "name": "大尾蛇狐",
+      "name": "幼蟲惡靈",
       "level": 82,
       "count": 24
     }
@@ -69,78 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 7007,
-          "aegisName": "Claw_Of_Rat",
-          "name": "巨鼠指甲",
-          "ratePerTenThousand": 2328,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "巨大的老鼠指甲。有數萬隻病菌藏在裡頭。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 528,
-          "aegisName": "Monster's_Feed",
-          "name": "魔物飼料",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "魔物們最喜愛的加工食品,可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 726,
-          "aegisName": "Blue_Jewel",
-          "name": "藍寶石",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出藍色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 746,
-          "aegisName": "Glass_Bead",
-          "name": "玻璃珠",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用玻璃做成的小珠子,小朋友們常拿來當玩具。\n\n重量: 5"
-        },
-        {
-          "itemId": 568,
-          "aegisName": "Lemon",
-          "name": "檸檬",
-          "ratePerTenThousand": 125,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "屬橢圓形,成熟時變成黃色有香味的水果,光用想像的,嘴裡就有一股酸溜溜的感覺而產生口水!恢復少量的SP\n\n重量: 4"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 35,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -164,12 +92,38 @@
           "slots": 0,
           "description": "每次擊殺怪物時,有機率得到一定量的金幣,裝備白鼠卡片時,STR+3。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 374,
+          "ratePerTenThousand": 2328
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 525,
+          "ratePerTenThousand": 55
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 35
+        }
       ]
     },
     {
       "id": 21435,
-      "aegisName": "TW_2100056_21435",
-      "name": "大尾蛇狐",
+      "aegisName": "TW_2100997_21435",
+      "name": "幼蟲惡靈",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -223,30 +177,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 1940,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1039,
-          "aegisName": "Petite_DiablOfs_Wing",
-          "name": "小惡魔翅膀",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小惡魔身上的小翅膀,和蝙蝠的翅膀相似。可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 1746,
           "aegisName": "Elven_Bow",
@@ -307,6 +237,16 @@
           "slots": 0,
           "description": "打死昆蟲型怪時,有機率會得到'打雷的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 1940
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
@@ -334,30 +274,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 9700,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1039,
-          "aegisName": "Petite_DiablOfs_Wing",
-          "name": "小惡魔翅膀",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小惡魔身上的小翅膀,和蝙蝠的翅膀相似。可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 1746,
           "aegisName": "Elven_Bow",
@@ -418,12 +334,22 @@
           "slots": 0,
           "description": "打死昆蟲型怪時,有機率會得到'打雷的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 9700
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 1250
+        }
       ]
     },
     {
       "id": 21376,
-      "aegisName": "TW_2100005_21376",
-      "name": "混亂惡魔",
+      "aegisName": "TW_2100999_21376",
+      "name": "TW巫婆",
       "count": 16,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -57,18 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 607,
-          "aegisName": "Yggdrasilberry",
-          "name": "天地樹果實",
-          "ratePerTenThousand": 80,
-          "type": "恢復道具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "天地樹的果實, 據說食用後精神會為之一振, 感覺活力滿滿。可將使用者的HP和SP全數恢復。\n再使用等候時間:  5秒\n重量: 30"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -103,18 +91,6 @@
           "defense": 0,
           "slots": 0,
           "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
-          "itemId": 22985,
-          "aegisName": "Dr_Life_Potion_02",
-          "name": "羅勒",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在巴西利斯克頭上生長的神奇草。\n對巴西利斯克之毒具有解毒效果, 有一點辣味也可入菜。\n3分內每10秒MSP恢復5\n重量: 1"
         },
         {
           "itemId": 1692,
@@ -152,6 +128,16 @@
           "slots": 0,
           "description": "遭受中型、大型怪的物理, 魔法傷害-20%。\n遭受小型怪的物理, 魔法傷害+15%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 80
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -179,30 +165,6 @@
         "npc/re/custom/lasagna/lasa_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 60,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 8000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
@@ -240,18 +202,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 706,
-          "aegisName": "Four_Leaf_Clover",
-          "name": "四葉幸運草",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著四片葉子的幸運草,傳說它會為人帶來好運。\n\n重量: 1"
-        },
-        {
           "itemId": 20790,
           "aegisName": "Doram_Ele_Cape",
           "name": "喵族優雅斗篷",
@@ -274,6 +224,20 @@
           "defense": 0,
           "slots": 0,
           "description": "給予風屬性怪物的魔法攻擊力+3%。\n精煉+7以上時,\n給予風屬性怪物的魔法攻擊力+5%。\n精煉+9以上時,\n給予風屬性怪物的魔法攻擊力+7%。\n系列 : 卡片\n裝備 : 武器\n重量 : 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 60
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 8000
+        },
+        {
+          "amount": 40000,
+          "ratePerTenThousand": 1
         }
       ]
     }
