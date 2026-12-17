@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21630,
-      "name": "星槌鴨戰士",
+      "id": 21931,
+      "name": "藍影巫婆",
       "level": 115,
       "count": 103
     },
@@ -151,9 +151,9 @@
       ]
     },
     {
-      "id": 21660,
-      "aegisName": "TW_GHOST_REAPER_21660",
-      "name": "幽靈死神",
+      "id": 21399,
+      "aegisName": "TW_2103631_21399",
+      "name": "殭屍希培林",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -494,9 +494,9 @@
       ]
     },
     {
-      "id": 21630,
-      "aegisName": "TW_2100047_21630",
-      "name": "星槌鴨戰士",
+      "id": 21931,
+      "aegisName": "TW_2100116_21931",
+      "name": "藍影巫婆",
       "count": 103,
       "respawnMinMs": 5000,
       "respawnMaxMs": 3600000,
@@ -753,8 +753,8 @@
     },
     {
       "id": 21631,
-      "aegisName": "TW_GHOST_REAPER_21631",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103631_21631",
+      "name": "殭屍希培林",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -785,8 +785,8 @@
     },
     {
       "id": 21662,
-      "aegisName": "TW_SCYTHE_DARK_21662",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2103630_21662",
+      "name": "殭屍麥克斯明",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -925,9 +925,9 @@
       ]
     },
     {
-      "id": 21661,
-      "aegisName": "TW_2100418_21661",
-      "name": "亞麥丁",
+      "id": 21932,
+      "aegisName": "TW_2103460_21932",
+      "name": "古肋骨尼亞料理師",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

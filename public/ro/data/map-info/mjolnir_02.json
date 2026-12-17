@@ -22,8 +22,8 @@
       "count": 154
     },
     {
-      "id": 20911,
-      "name": "鐳射葉子精",
+      "id": 21653,
+      "name": "櫻花山",
       "level": 34,
       "count": 154
     }
@@ -327,9 +327,9 @@
       ]
     },
     {
-      "id": 20786,
-      "aegisName": "TW_LEAF_POISON_JE_20786",
-      "name": "綠葉毒果凍雞",
+      "id": 21745,
+      "aegisName": "TW_2101490_21745",
+      "name": "瓶蓋果凍雞",
       "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -444,9 +444,9 @@
       ]
     },
     {
-      "id": 20912,
-      "aegisName": "TW_CROWNED_LEAF_W_20912",
-      "name": "冠葉蚯",
+      "id": 21744,
+      "aegisName": "TW_2101496_21744",
+      "name": "粉色力塞拉",
       "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -630,9 +630,9 @@
       ]
     },
     {
-      "id": 20911,
-      "aegisName": "TW_LASER_LEAF_SPR_20911",
-      "name": "鐳射葉子精",
+      "id": 21653,
+      "aegisName": "TW_2101491_21653",
+      "name": "櫻花山",
       "count": 154,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -739,10 +739,10 @@
       ]
     },
     {
-      "id": 20913,
-      "aegisName": "TW_DODO_BEAR_20913",
-      "name": "多多熊",
-      "count": 20,
+      "id": 20914,
+      "aegisName": "TW_RED_CAT_20914",
+      "name": "紅貓",
+      "count": 2,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,
@@ -771,10 +771,10 @@
       ]
     },
     {
-      "id": 20914,
-      "aegisName": "TW_LITTLE_FLOWER_20914",
-      "name": "小花貓",
-      "count": 2,
+      "id": 21195,
+      "aegisName": "TW_2101492_21195",
+      "name": "和服貓",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 38,

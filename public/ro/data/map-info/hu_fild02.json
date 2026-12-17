@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 455,
-  "normalMonsterCount": 452,
+  "normalMonsterCount": 451,
   "levelRange": {
     "min": 90,
     "max": 90
@@ -23,9 +23,9 @@
     },
     {
       "id": 21272,
-      "name": "飛天豬",
+      "name": "中秋月兔(黃)",
       "level": 90,
-      "count": 126
+      "count": 125
     }
   ],
   "resourceMonsters": [],
@@ -35,6 +35,13 @@
       "name": "獅鷲獸",
       "level": 105,
       "count": 3,
+      "isMvp": false
+    },
+    {
+      "id": 22267,
+      "name": "彩蛋雞王",
+      "level": 105,
+      "count": 1,
       "isMvp": false
     }
   ],
@@ -121,9 +128,9 @@
       ]
     },
     {
-      "id": 21246,
-      "aegisName": "TW_MANEATER_FLOWE_21246",
-      "name": "食人花妖",
+      "id": 21231,
+      "aegisName": "TW_KUROMINO_21231",
+      "name": "庫洛米濃",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -206,9 +213,9 @@
       ]
     },
     {
-      "id": 21271,
-      "aegisName": "TW_COOL_FLYING_PI_21271",
-      "name": "酷力飛天豬",
+      "id": 21241,
+      "aegisName": "TW_2101197_21241",
+      "name": "中秋月兔(粉)",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -345,9 +352,9 @@
     },
     {
       "id": 21272,
-      "aegisName": "TW_FLYING_PIG_21272",
-      "name": "飛天豬",
-      "count": 126,
+      "aegisName": "TW_2101198_21272",
+      "name": "中秋月兔(黃)",
+      "count": 125,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 90,
@@ -461,6 +468,38 @@
       ]
     },
     {
+      "id": 22267,
+      "aegisName": "TW_2100072_22267",
+      "name": "彩蛋雞王",
+      "count": 1,
+      "respawnMinMs": 3600000,
+      "respawnMaxMs": 3600000,
+      "level": 105,
+      "hp": 60720,
+      "baseExp": 5646,
+      "jobExp": 3194,
+      "attackMin": 1432,
+      "attackMax": 103,
+      "defense": 113,
+      "magicDefense": 72,
+      "size": "大型",
+      "race": "動物",
+      "element": "風 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 218,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
       "id": 1721,
       "aegisName": "DRAGON_EGG",
       "name": "龍蛋",
@@ -538,9 +577,9 @@
       ]
     },
     {
-      "id": 21281,
-      "aegisName": "TW_2100054_21281",
-      "name": "陸行雞",
+      "id": 21243,
+      "aegisName": "TW_2101196_21243",
+      "name": "中秋月兔(白)",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

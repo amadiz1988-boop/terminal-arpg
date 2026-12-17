@@ -23,13 +23,13 @@
   "primaryMonsters": [
     {
       "id": 21550,
-      "name": "星槌鴨戰士",
+      "name": "殭屍路西安",
       "level": 68,
       "count": 42
     },
     {
       "id": 21551,
-      "name": "幽靈死神",
+      "name": "妖火",
       "level": 68,
       "count": 41
     },
@@ -382,9 +382,9 @@
       ]
     },
     {
-      "id": 21155,
-      "aegisName": "TW_GHOST_REAPER_21155",
-      "name": "幽靈死神",
+      "id": 21975,
+      "aegisName": "TW_2100579_21975",
+      "name": "妖火",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -787,8 +787,8 @@
     },
     {
       "id": 21550,
-      "aegisName": "TW_2100047_21550",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2103628_21550",
+      "name": "殭屍路西安",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -819,8 +819,8 @@
     },
     {
       "id": 21551,
-      "aegisName": "TW_GHOST_REAPER_21551",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100579_21551",
+      "name": "妖火",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

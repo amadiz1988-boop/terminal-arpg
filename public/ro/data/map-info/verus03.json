@@ -35,7 +35,7 @@
     },
     {
       "id": 21533,
-      "name": "沙漠鴨戰士",
+      "name": "燃燒魂",
       "level": 168,
       "count": 50
     }
@@ -272,8 +272,8 @@
     },
     {
       "id": 21533,
-      "aegisName": "TW_2100692_21533",
-      "name": "沙漠鴨戰士",
+      "aegisName": "TW_2101541_21533",
+      "name": "燃燒魂",
       "count": 50,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

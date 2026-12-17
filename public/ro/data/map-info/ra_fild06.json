@@ -23,7 +23,7 @@
     },
     {
       "id": 21489,
-      "name": "芙莉塔",
+      "name": "鴨戰士",
       "level": 108,
       "count": 68
     }
@@ -77,9 +77,9 @@
       ]
     },
     {
-      "id": 21279,
-      "aegisName": "TW_2100061_21279",
-      "name": "毒蠍子",
+      "id": 21286,
+      "aegisName": "TW_2107374_21286",
+      "name": "安培卡",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -202,9 +202,9 @@
       ]
     },
     {
-      "id": 21485,
-      "aegisName": "TW_2100003_21485",
-      "name": "芙莉塔",
+      "id": 21845,
+      "aegisName": "TW_2100048_21845",
+      "name": "鴨戰士",
       "count": 49,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -327,9 +327,9 @@
       ]
     },
     {
-      "id": 21484,
-      "aegisName": "TW_2100018_21484",
-      "name": "羅克貝克",
+      "id": 21844,
+      "aegisName": "TW_2107403_21844",
+      "name": "庭園-工匠雪怪",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -359,9 +359,9 @@
       ]
     },
     {
-      "id": 21486,
-      "aegisName": "TW_2100003_21486",
-      "name": "芙莉塔",
+      "id": 21846,
+      "aegisName": "TW_2100048_21846",
+      "name": "鴨戰士",
       "count": 32,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -492,9 +492,9 @@
       ]
     },
     {
-      "id": 21483,
-      "aegisName": "TW_2100048_21483",
-      "name": "鴨戰士",
+      "id": 21843,
+      "aegisName": "TW_2107286_21843",
+      "name": "中秋月兔(黃)",
       "count": 49,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -719,8 +719,8 @@
     },
     {
       "id": 21488,
-      "aegisName": "TW_2100043_21488",
-      "name": "惡魔騎士",
+      "aegisName": "TW_2100786_21488",
+      "name": "雪莉娃",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -751,8 +751,8 @@
     },
     {
       "id": 21489,
-      "aegisName": "TW_2100003_21489",
-      "name": "芙莉塔",
+      "aegisName": "TW_2100048_21489",
+      "name": "鴨戰士",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 1800000,

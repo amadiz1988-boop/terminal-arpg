@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21520,
-      "name": "獸角不倒翁",
+      "name": "胖胖莫兒",
       "level": 140,
       "count": 72
     },
@@ -273,8 +273,8 @@
     },
     {
       "id": 21502,
-      "aegisName": "TW_2100529_21502",
-      "name": "酷猴小皮",
+      "aegisName": "TW_2101130_21502",
+      "name": "金剛兄弟",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -435,8 +435,8 @@
     },
     {
       "id": 21520,
-      "aegisName": "TW_2100516_21520",
-      "name": "獸角不倒翁",
+      "aegisName": "TW_2101565_21520",
+      "name": "胖胖莫兒",
       "count": 72,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -528,8 +528,8 @@
     },
     {
       "id": 21521,
-      "aegisName": "TW_2100527_21521",
-      "name": "冰靈",
+      "aegisName": "TW_2100939_21521",
+      "name": "土著狩獵者",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -625,8 +625,8 @@
     },
     {
       "id": 21522,
-      "aegisName": "TW_2100552_21522",
-      "name": "愛莉娃",
+      "aegisName": "TW_2100938_21522",
+      "name": "熱帶椰子猴",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -734,8 +734,8 @@
     },
     {
       "id": 21523,
-      "aegisName": "TW_2100525_21523",
-      "name": "懶惰的狸貓",
+      "aegisName": "TW_2103409_21523",
+      "name": "冰寒地蟲",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

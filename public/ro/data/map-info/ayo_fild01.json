@@ -34,14 +34,14 @@
       "count": 40
     },
     {
-      "id": 21195,
-      "name": "鴨嘴蛙",
+      "id": 3776,
+      "name": "多多熊",
       "level": 38,
       "count": 40
     },
     {
       "id": 21197,
-      "name": "鴨嘴蛙",
+      "name": "多多熊",
       "level": 38,
       "count": 40
     }
@@ -280,10 +280,10 @@
       ]
     },
     {
-      "id": 21194,
-      "aegisName": "TW_2100498_21194",
-      "name": "櫻花之熊",
-      "count": 18,
+      "id": 20793,
+      "aegisName": "TW_DODO_BEAR_20793",
+      "name": "多多熊",
+      "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 29,
@@ -312,10 +312,10 @@
       ]
     },
     {
-      "id": 21196,
-      "aegisName": "TW_DUCKBILL_FROG_21196",
-      "name": "鴨嘴蛙",
-      "count": 22,
+      "id": 21194,
+      "aegisName": "TW_2100785_21194",
+      "name": "雪哈奇",
+      "count": 18,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 29,
@@ -506,9 +506,9 @@
       ]
     },
     {
-      "id": 21195,
-      "aegisName": "TW_DUCKBILL_FROG_21195",
-      "name": "鴨嘴蛙",
+      "id": 3776,
+      "aegisName": "TW_DODO_BEAR_3776",
+      "name": "多多熊",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -539,8 +539,8 @@
     },
     {
       "id": 21197,
-      "aegisName": "TW_DUCKBILL_FROG_21197",
-      "name": "鴨嘴蛙",
+      "aegisName": "TW_DODO_BEAR_21197",
+      "name": "多多熊",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

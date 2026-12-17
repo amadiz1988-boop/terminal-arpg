@@ -23,7 +23,7 @@
     },
     {
       "id": 21091,
-      "name": "鐳射葉子精",
+      "name": "櫻花之熊",
       "level": 47,
       "count": 194
     }
@@ -345,8 +345,8 @@
     },
     {
       "id": 21091,
-      "aegisName": "TW_LASER_LEAF_SPR_21091",
-      "name": "鐳射葉子精",
+      "aegisName": "TW_2100498_21091",
+      "name": "櫻花之熊",
       "count": 194,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -555,8 +555,8 @@
     },
     {
       "id": 21090,
-      "aegisName": "TW_2100236_21090",
-      "name": "飛蛾怪",
+      "aegisName": "TW_2100505_21090",
+      "name": "毒菇",
       "count": 41,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

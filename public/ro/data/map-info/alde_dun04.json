@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21569,
-      "name": "星槌鴨戰士",
+      "name": "暗影",
       "level": 86,
       "count": 68
     },
@@ -272,8 +272,8 @@
     },
     {
       "id": 21569,
-      "aegisName": "TW_2100047_21569",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2104189_21569",
+      "name": "暗影",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -389,8 +389,8 @@
     },
     {
       "id": 21570,
-      "aegisName": "TW_2100295_21570",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2106804_21570",
+      "name": "光斑",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

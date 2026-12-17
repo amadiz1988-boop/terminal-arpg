@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21710,
-      "name": "彈跳侏儒",
+      "name": "暴走鴨戰士",
       "level": 119,
       "count": 70
     },
@@ -306,8 +306,8 @@
     },
     {
       "id": 21711,
-      "aegisName": "TW_2100011_21711",
-      "name": "挖土機怪",
+      "aegisName": "TW_2107142_21711",
+      "name": "雷吉",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -892,8 +892,8 @@
     },
     {
       "id": 21710,
-      "aegisName": "TW_2100100_21710",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2100296_21710",
+      "name": "暴走鴨戰士",
       "count": 70,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

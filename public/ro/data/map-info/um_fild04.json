@@ -23,13 +23,13 @@
     },
     {
       "id": 21459,
-      "name": "多哈龍",
+      "name": "搗蛋忍猴仔",
       "level": 70,
       "count": 38
     },
     {
       "id": 21453,
-      "name": "冠葉蚯",
+      "name": "鋼管稻草人",
       "level": 64,
       "count": 21
     },
@@ -354,8 +354,8 @@
     },
     {
       "id": 21453,
-      "aegisName": "TW_CROWNED_LEAF_W_21453",
-      "name": "冠葉蚯",
+      "aegisName": "TW_2100554_21453",
+      "name": "鋼管稻草人",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -734,8 +734,8 @@
     },
     {
       "id": 21458,
-      "aegisName": "TW_2100124_21458",
-      "name": "武鬥白虎",
+      "aegisName": "TW_2102892_21458",
+      "name": "飢餓的棕熊",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -766,8 +766,8 @@
     },
     {
       "id": 21459,
-      "aegisName": "TW_2100212_21459",
-      "name": "多哈龍",
+      "aegisName": "TW_2100553_21459",
+      "name": "搗蛋忍猴仔",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -882,9 +882,9 @@
       ]
     },
     {
-      "id": 21457,
-      "aegisName": "TW_MANEATER_FLOWE_21457",
-      "name": "食人花妖",
+      "id": 21854,
+      "aegisName": "TW_2102914_21854",
+      "name": "腐敗的地之精靈",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

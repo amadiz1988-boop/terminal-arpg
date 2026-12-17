@@ -22,8 +22,8 @@
       "count": 166
     },
     {
-      "id": 21228,
-      "name": "粉色力塞拉",
+      "id": 21607,
+      "name": "懶惰的狸貓",
       "level": 75,
       "count": 166
     }
@@ -379,9 +379,9 @@
       ]
     },
     {
-      "id": 21219,
-      "aegisName": "TW_CROWNED_LEAF_W_21219",
-      "name": "冠葉蚯",
+      "id": 21224,
+      "aegisName": "TW_2100212_21224",
+      "name": "多哈龍",
       "count": 44,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -391,10 +391,10 @@
       "jobExp": 556,
       "attackMin": 199,
       "attackMax": 31,
-      "defense": 90,
-      "magicDefense": 0,
+      "defense": 96,
+      "magicDefense": 18,
       "size": "中型",
-      "race": "昆蟲",
+      "race": "動物",
       "element": "地 1",
       "isBoss": false,
       "isMvp": false,
@@ -411,9 +411,9 @@
       ]
     },
     {
-      "id": 21236,
-      "aegisName": "TW_2101492_21236",
-      "name": "和服貓",
+      "id": 21640,
+      "aegisName": "TW_2100549_21640",
+      "name": "特使蜻蜓",
       "count": 44,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -423,10 +423,10 @@
       "jobExp": 556,
       "attackMin": 199,
       "attackMax": 31,
-      "defense": 96,
-      "magicDefense": 18,
+      "defense": 90,
+      "magicDefense": 0,
       "size": "中型",
-      "race": "動物",
+      "race": "昆蟲",
       "element": "地 1",
       "isBoss": false,
       "isMvp": false,
@@ -605,9 +605,9 @@
       ]
     },
     {
-      "id": 21228,
-      "aegisName": "TW_2101496_21228",
-      "name": "粉色力塞拉",
+      "id": 21607,
+      "aegisName": "TW_2100525_21607",
+      "name": "懶惰的狸貓",
       "count": 166,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

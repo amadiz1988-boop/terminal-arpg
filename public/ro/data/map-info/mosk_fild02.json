@@ -22,8 +22,8 @@
       "count": 56
     },
     {
-      "id": 21460,
-      "name": "和服貓",
+      "id": 21226,
+      "name": "多哈龍",
       "level": 70,
       "count": 56
     },
@@ -34,8 +34,8 @@
       "count": 42
     },
     {
-      "id": 21228,
-      "name": "粉色力塞拉",
+      "id": 21607,
+      "name": "懶惰的狸貓",
       "level": 75,
       "count": 42
     }
@@ -273,8 +273,8 @@
     },
     {
       "id": 21219,
-      "aegisName": "TW_CROWNED_LEAF_W_21219",
-      "name": "冠葉蚯",
+      "aegisName": "TW_2107375_21219",
+      "name": "漂白",
       "count": 14,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -474,9 +474,9 @@
       ]
     },
     {
-      "id": 21460,
-      "aegisName": "TW_2101492_21460",
-      "name": "和服貓",
+      "id": 21226,
+      "aegisName": "TW_2100212_21226",
+      "name": "多哈龍",
       "count": 56,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -588,8 +588,8 @@
     },
     {
       "id": 21461,
-      "aegisName": "TW_2101490_21461",
-      "name": "瓶蓋果凍雞",
+      "aegisName": "TW_2101559_21461",
+      "name": "沼澤食人者",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -700,9 +700,9 @@
       ]
     },
     {
-      "id": 21228,
-      "aegisName": "TW_2101496_21228",
-      "name": "粉色力塞拉",
+      "id": 21607,
+      "aegisName": "TW_2100525_21607",
+      "name": "懶惰的狸貓",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

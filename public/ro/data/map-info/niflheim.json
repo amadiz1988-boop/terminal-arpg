@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21479,
-      "name": "冤魂",
+      "name": "夜宵陵",
       "level": 101,
       "count": 52
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21481,
-      "name": "夜宵陵",
+      "name": "冤魂",
       "level": 108,
       "count": 25
     }
@@ -146,8 +146,8 @@
     },
     {
       "id": 21482,
-      "aegisName": "TW_2101494_21482",
-      "name": "冤魂",
+      "aegisName": "TW_2101495_21482",
+      "name": "夜宵陵",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -348,8 +348,8 @@
     },
     {
       "id": 21479,
-      "aegisName": "TW_2101494_21479",
-      "name": "冤魂",
+      "aegisName": "TW_2101495_21479",
+      "name": "夜宵陵",
       "count": 52,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -649,8 +649,8 @@
     },
     {
       "id": 21481,
-      "aegisName": "TW_2101495_21481",
-      "name": "夜宵陵",
+      "aegisName": "TW_2101494_21481",
+      "name": "冤魂",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

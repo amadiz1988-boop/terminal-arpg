@@ -23,7 +23,7 @@
     },
     {
       "id": 21510,
-      "name": "珍珠樹精",
+      "name": "高原劇毒蜘蛛",
       "level": 113,
       "count": 98
     },
@@ -34,8 +34,8 @@
       "count": 68
     },
     {
-      "id": 21503,
-      "name": "懶惰的狸貓",
+      "id": 21850,
+      "name": "大羽翼曠野禿鷹",
       "level": 117,
       "count": 68
     },
@@ -205,8 +205,8 @@
     },
     {
       "id": 21510,
-      "aegisName": "TW_2100520_21510",
-      "name": "珍珠樹精",
+      "aegisName": "TW_2102960_21510",
+      "name": "高原劇毒蜘蛛",
       "count": 98,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -353,9 +353,9 @@
       ]
     },
     {
-      "id": 21503,
-      "aegisName": "TW_2100525_21503",
-      "name": "懶惰的狸貓",
+      "id": 21850,
+      "aegisName": "TW_2102931_21850",
+      "name": "大羽翼曠野禿鷹",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -494,9 +494,9 @@
       ]
     },
     {
-      "id": 21502,
-      "aegisName": "TW_2100529_21502",
-      "name": "酷猴小皮",
+      "id": 21851,
+      "aegisName": "TW_2101539_21851",
+      "name": "蟾蜍人",
       "count": 49,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -304,9 +304,41 @@
       ]
     },
     {
-      "id": 21219,
-      "aegisName": "TW_CROWNED_LEAF_W_21219",
-      "name": "冠葉蚯",
+      "id": 21224,
+      "aegisName": "TW_2100212_21224",
+      "name": "多哈龍",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 96,
+      "magicDefense": 18,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 138,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21640,
+      "aegisName": "TW_2100549_21640",
+      "name": "特使蜻蜓",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -336,42 +368,10 @@
       ]
     },
     {
-      "id": 21222,
-      "aegisName": "TW_2100498_21222",
-      "name": "櫻花之熊",
+      "id": 21647,
+      "aegisName": "TW_2100124_21647",
+      "name": "武鬥白虎",
       "count": 12,
-      "respawnMinMs": 5000,
-      "respawnMaxMs": 5000,
-      "level": 65,
-      "hp": 2363,
-      "baseExp": 642,
-      "jobExp": 556,
-      "attackMin": 199,
-      "attackMax": 31,
-      "defense": 96,
-      "magicDefense": 18,
-      "size": "中型",
-      "race": "動物",
-      "element": "地 1",
-      "isBoss": false,
-      "isMvp": false,
-      "isResource": false,
-      "sourceFiles": [
-        "npc/custom/g8l_tw_batch3.txt"
-      ],
-      "drops": [],
-      "zeny": [
-        {
-          "amount": 138,
-          "ratePerTenThousand": 10000
-        }
-      ]
-    },
-    {
-      "id": 21224,
-      "aegisName": "TW_2100212_21224",
-      "name": "多哈龍",
-      "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 65,
@@ -570,10 +570,10 @@
       ]
     },
     {
-      "id": 21223,
-      "aegisName": "TW_2100124_21223",
-      "name": "武鬥白虎",
-      "count": 20,
+      "id": 21226,
+      "aegisName": "TW_2100212_21226",
+      "name": "多哈龍",
+      "count": 120,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 70,
@@ -602,10 +602,10 @@
       ]
     },
     {
-      "id": 21226,
-      "aegisName": "TW_2100212_21226",
-      "name": "多哈龍",
-      "count": 120,
+      "id": 21644,
+      "aegisName": "TW_2102922_21644",
+      "name": "狂暴獅鷲格里芬",
+      "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 70,

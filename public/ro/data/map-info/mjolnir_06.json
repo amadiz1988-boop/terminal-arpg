@@ -22,8 +22,8 @@
       "count": 100
     },
     {
-      "id": 20882,
-      "name": "鐳射葉子精",
+      "id": 21128,
+      "name": "黑魔法教材",
       "level": 26,
       "count": 100
     },
@@ -34,8 +34,8 @@
       "count": 70
     },
     {
-      "id": 20884,
-      "name": "小花貓",
+      "id": 21194,
+      "name": "雪哈奇",
       "level": 29,
       "count": 50
     }
@@ -271,9 +271,9 @@
       ]
     },
     {
-      "id": 20883,
-      "aegisName": "TW_CROWNED_LEAF_W_20883",
-      "name": "冠葉蚯",
+      "id": 20791,
+      "aegisName": "TW_2100066_20791",
+      "name": "跳跳菇",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -457,9 +457,9 @@
       ]
     },
     {
-      "id": 20882,
-      "aegisName": "TW_LASER_LEAF_SPR_20882",
-      "name": "鐳射葉子精",
+      "id": 21128,
+      "aegisName": "TW_2103436_21128",
+      "name": "黑魔法教材",
       "count": 100,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -598,9 +598,9 @@
       ]
     },
     {
-      "id": 20884,
-      "aegisName": "TW_LITTLE_FLOWER_20884",
-      "name": "小花貓",
+      "id": 21194,
+      "aegisName": "TW_2100785_21194",
+      "name": "雪哈奇",
       "count": 50,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

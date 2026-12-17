@@ -22,8 +22,8 @@
       "count": 60
     },
     {
-      "id": 21599,
-      "name": "水晶蜘蛛",
+      "id": 21935,
+      "name": "暗黑使徒",
       "level": 94,
       "count": 60
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 21608,
-      "name": "暗黑使徒",
+      "name": "冰翼獨角獸",
       "level": 90,
       "count": 33
     }
@@ -342,8 +342,8 @@
     },
     {
       "id": 21608,
-      "aegisName": "TW_2100390_21608",
-      "name": "暗黑使徒",
+      "aegisName": "TW_2103410_21608",
+      "name": "冰翼獨角獸",
       "count": 33,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -482,9 +482,9 @@
       ]
     },
     {
-      "id": 21602,
-      "aegisName": "TW_2100125_21602",
-      "name": "刺客娃娃",
+      "id": 21936,
+      "aegisName": "TW_2100550_21936",
+      "name": "拳擊手葛拉斯",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -708,9 +708,9 @@
       ]
     },
     {
-      "id": 21599,
-      "aegisName": "TW_2100040_21599",
-      "name": "水晶蜘蛛",
+      "id": 21935,
+      "aegisName": "TW_2100390_21935",
+      "name": "暗黑使徒",
       "count": 60,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

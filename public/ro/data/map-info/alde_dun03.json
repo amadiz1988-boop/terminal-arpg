@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21374,
-      "name": "水晶蜘蛛",
+      "name": "縫合",
       "level": 82,
       "count": 107
     },
@@ -207,8 +207,8 @@
     },
     {
       "id": 21374,
-      "aegisName": "TW_2100040_21374",
-      "name": "水晶蜘蛛",
+      "aegisName": "TW_2104319_21374",
+      "name": "縫合",
       "count": 107,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

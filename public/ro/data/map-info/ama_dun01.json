@@ -22,8 +22,8 @@
       "count": 91
     },
     {
-      "id": 21583,
-      "name": "星槌鴨戰士",
+      "id": 21881,
+      "name": "古肋骨尼亞看守",
       "level": 85,
       "count": 91
     },
@@ -34,8 +34,8 @@
       "count": 63
     },
     {
-      "id": 21584,
-      "name": "幽靈死神",
+      "id": 21882,
+      "name": "殭屍波里斯",
       "level": 88,
       "count": 45
     }
@@ -206,9 +206,9 @@
       ]
     },
     {
-      "id": 21583,
-      "aegisName": "TW_2100047_21583",
-      "name": "星槌鴨戰士",
+      "id": 21881,
+      "aegisName": "TW_2103451_21881",
+      "name": "古肋骨尼亞看守",
       "count": 91,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -324,8 +324,8 @@
     },
     {
       "id": 21582,
-      "aegisName": "TW_SCYTHE_DARK_21582",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2103457_21582",
+      "name": "黑暗守衛",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -355,9 +355,9 @@
       ]
     },
     {
-      "id": 21584,
-      "aegisName": "TW_GHOST_REAPER_21584",
-      "name": "幽靈死神",
+      "id": 21882,
+      "aegisName": "TW_2103629_21882",
+      "name": "殭屍波里斯",
       "count": 45,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

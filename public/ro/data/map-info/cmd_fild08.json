@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21192,
-      "name": "朱古八腳蟲",
+      "id": 21138,
+      "name": "赤血蟻",
       "level": 33,
       "count": 64
     },
@@ -28,8 +28,8 @@
       "count": 62
     },
     {
-      "id": 21190,
-      "name": "壞壞格拉斯",
+      "id": 21133,
+      "name": "拳擊手葛拉斯",
       "level": 31,
       "count": 62
     },
@@ -40,8 +40,8 @@
       "count": 62
     },
     {
-      "id": 21191,
-      "name": "酷酷蟻",
+      "id": 21132,
+      "name": "水晶蝴蝶",
       "level": 32,
       "count": 62
     }
@@ -196,8 +196,8 @@
     },
     {
       "id": 21193,
-      "aegisName": "TW_GALIVA_21193",
-      "name": "嘉莉娃",
+      "aegisName": "TW_2100189_21193",
+      "name": "虎魚武士",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -381,9 +381,9 @@
       ]
     },
     {
-      "id": 21190,
-      "aegisName": "TW_2100602_21190",
-      "name": "壞壞格拉斯",
+      "id": 21133,
+      "aegisName": "TW_2100550_21133",
+      "name": "拳擊手葛拉斯",
       "count": 62,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -490,9 +490,9 @@
       ]
     },
     {
-      "id": 21191,
-      "aegisName": "TW_2100688_21191",
-      "name": "酷酷蟻",
+      "id": 21132,
+      "aegisName": "TW_2100101_21132",
+      "name": "水晶蝴蝶",
       "count": 62,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -599,9 +599,9 @@
       ]
     },
     {
-      "id": 21192,
-      "aegisName": "TW_2100585_21192",
-      "name": "朱古八腳蟲",
+      "id": 21138,
+      "aegisName": "TW_2100299_21138",
+      "name": "赤血蟻",
       "count": 64,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 20898,
-      "name": "陸行雞",
+      "name": "趴趴熊",
       "level": 38,
       "count": 122
     },
@@ -406,8 +406,8 @@
     },
     {
       "id": 20898,
-      "aegisName": "TW_2100054_20898",
-      "name": "陸行雞",
+      "aegisName": "TW_2100784_20898",
+      "name": "趴趴熊",
       "count": 122,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

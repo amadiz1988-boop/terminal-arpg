@@ -23,7 +23,7 @@
     },
     {
       "id": 21240,
-      "name": "陸行雞",
+      "name": "明庫斯",
       "level": 79,
       "count": 143
     }
@@ -185,10 +185,10 @@
       ]
     },
     {
-      "id": 21239,
-      "aegisName": "TW_2100033_21239",
-      "name": "蘇奇亞",
-      "count": 15,
+      "id": 21090,
+      "aegisName": "TW_2100505_21090",
+      "name": "毒菇",
+      "count": 22,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 59,
@@ -217,10 +217,10 @@
       ]
     },
     {
-      "id": 21241,
-      "aegisName": "TW_2100034_21241",
-      "name": "南瓜",
-      "count": 22,
+      "id": 21239,
+      "aegisName": "TW_2100033_21239",
+      "name": "蘇奇亞",
+      "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 59,
@@ -327,8 +327,8 @@
     },
     {
       "id": 21238,
-      "aegisName": "TW_2100054_21238",
-      "name": "陸行雞",
+      "aegisName": "TW_2100188_21238",
+      "name": "明庫斯",
       "count": 37,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -444,8 +444,8 @@
     },
     {
       "id": 21237,
-      "aegisName": "TW_2100024_21237",
-      "name": "武鬥虎",
+      "aegisName": "TW_2100212_21237",
+      "name": "多哈龍",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -476,8 +476,8 @@
     },
     {
       "id": 21240,
-      "aegisName": "TW_2100054_21240",
-      "name": "陸行雞",
+      "aegisName": "TW_2100188_21240",
+      "name": "明庫斯",
       "count": 143,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -119,9 +119,9 @@
       ]
     },
     {
-      "id": 21442,
-      "aegisName": "TW_2100291_21442",
-      "name": "魔法水晶",
+      "id": 21938,
+      "aegisName": "TW_2103422_21938",
+      "name": "霜精靈",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -211,9 +211,9 @@
       ]
     },
     {
-      "id": 21639,
-      "aegisName": "TW_2100102_21639",
-      "name": "水晶石人",
+      "id": 21939,
+      "aegisName": "TW_2103420_21939",
+      "name": "凍土溫蒂尼",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

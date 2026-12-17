@@ -22,8 +22,8 @@
       "count": 130
     },
     {
-      "id": 21446,
-      "name": "壞壞格拉斯",
+      "id": 21824,
+      "name": "泥漿黏黏怪",
       "level": 61,
       "count": 130
     }
@@ -125,9 +125,9 @@
       ]
     },
     {
-      "id": 21448,
-      "aegisName": "TW_2100689_21448",
-      "name": "普伊德",
+      "id": 21827,
+      "aegisName": "TW_2100603_21827",
+      "name": "獨眼忍狐",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -343,9 +343,9 @@
       ]
     },
     {
-      "id": 21446,
-      "aegisName": "TW_2100602_21446",
-      "name": "壞壞格拉斯",
+      "id": 21824,
+      "aegisName": "TW_2100600_21824",
+      "name": "泥漿黏黏怪",
       "count": 130,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -460,9 +460,9 @@
       ]
     },
     {
-      "id": 21445,
-      "aegisName": "TW_2100585_21445",
-      "name": "朱古八腳蟲",
+      "id": 21826,
+      "aegisName": "TW_NAGA_GUIDE_21826",
+      "name": "蛇妖引導者",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

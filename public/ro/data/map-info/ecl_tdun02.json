@@ -101,9 +101,9 @@
       ]
     },
     {
-      "id": 21795,
-      "aegisName": "TW_2100503_21795",
-      "name": "特種花蕾",
+      "id": 21899,
+      "aegisName": "TW_2100390_21899",
+      "name": "暗黑使徒",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -133,9 +133,9 @@
       ]
     },
     {
-      "id": 21797,
-      "aegisName": "TW_2100390_21797",
-      "name": "暗黑使徒",
+      "id": 21903,
+      "aegisName": "TW_2107146_21903",
+      "name": "布偶",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -230,9 +230,9 @@
       ]
     },
     {
-      "id": 21799,
-      "aegisName": "TW_2100125_21799",
-      "name": "刺客娃娃",
+      "id": 21902,
+      "aegisName": "TW_2107143_21902",
+      "name": "格尼爾",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -380,9 +380,9 @@
       ]
     },
     {
-      "id": 21798,
-      "aegisName": "TW_2100125_21798",
-      "name": "刺客娃娃",
+      "id": 21901,
+      "aegisName": "TW_2107143_21901",
+      "name": "格尼爾",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -478,8 +478,8 @@
     },
     {
       "id": 21801,
-      "aegisName": "TW_2100125_21801",
-      "name": "刺客娃娃",
+      "aegisName": "TW_2107143_21801",
+      "name": "格尼爾",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

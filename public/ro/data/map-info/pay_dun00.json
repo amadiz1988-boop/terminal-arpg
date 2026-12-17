@@ -35,7 +35,7 @@
     },
     {
       "id": 20886,
-      "name": "幽靈死神",
+      "name": "沮喪菇",
       "level": 27,
       "count": 19
     },
@@ -329,8 +329,8 @@
     },
     {
       "id": 20885,
-      "aegisName": "TW_SCYTHE_DARK_20885",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2100047_20885",
+      "name": "星槌鴨戰士",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -361,8 +361,8 @@
     },
     {
       "id": 20887,
-      "aegisName": "TW_GHOST_REAPER_20887",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100506_20887",
+      "name": "沮喪菇",
       "count": 8,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -563,8 +563,8 @@
     },
     {
       "id": 20886,
-      "aegisName": "TW_GHOST_REAPER_20886",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100506_20886",
+      "name": "沮喪菇",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

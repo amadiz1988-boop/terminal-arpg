@@ -23,7 +23,7 @@
     },
     {
       "id": 21667,
-      "name": "粉紅侏儒",
+      "name": "混沌守衛",
       "level": 112,
       "count": 55
     },
@@ -35,7 +35,7 @@
     },
     {
       "id": 21668,
-      "name": "暴走鴨戰士",
+      "name": "古肋骨尼亞看守",
       "level": 100,
       "count": 30
     }
@@ -138,8 +138,8 @@
     },
     {
       "id": 21668,
-      "aegisName": "TW_2100296_21668",
-      "name": "暴走鴨戰士",
+      "aegisName": "TW_2103451_21668",
+      "name": "古肋骨尼亞看守",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -259,8 +259,8 @@
     },
     {
       "id": 21669,
-      "aegisName": "TW_2100127_21669",
-      "name": "金剛克拉多",
+      "aegisName": "TW_2107145_21669",
+      "name": "皮克",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -291,8 +291,8 @@
     },
     {
       "id": 21670,
-      "aegisName": "TW_2100104_21670",
-      "name": "礦坑奴隸",
+      "aegisName": "TW_2103073_21670",
+      "name": "石像魔",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -610,8 +610,8 @@
     },
     {
       "id": 21667,
-      "aegisName": "TW_2100385_21667",
-      "name": "粉紅侏儒",
+      "aegisName": "TW_2100338_21667",
+      "name": "混沌守衛",
       "count": 55,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -642,8 +642,8 @@
     },
     {
       "id": 21672,
-      "aegisName": "TW_2100385_21672",
-      "name": "粉紅侏儒",
+      "aegisName": "TW_2100338_21672",
+      "name": "混沌守衛",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -775,8 +775,8 @@
     },
     {
       "id": 21671,
-      "aegisName": "TW_2100385_21671",
-      "name": "粉紅侏儒",
+      "aegisName": "TW_2100338_21671",
+      "name": "混沌守衛",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

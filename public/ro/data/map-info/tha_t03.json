@@ -277,8 +277,8 @@
     },
     {
       "id": 21396,
-      "aegisName": "TW_2100083_21396",
-      "name": "克拉多",
+      "aegisName": "TW_2105190_21396",
+      "name": "美因茨",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -393,9 +393,9 @@
       ]
     },
     {
-      "id": 21612,
-      "aegisName": "TW_2100047_21612",
-      "name": "星槌鴨戰士",
+      "id": 22054,
+      "aegisName": "TW_2104189_22054",
+      "name": "暗影",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -761,8 +761,8 @@
     },
     {
       "id": 21636,
-      "aegisName": "TW_2100503_21636",
-      "name": "特種花蕾",
+      "aegisName": "TW_2100694_21636",
+      "name": "石巨人",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

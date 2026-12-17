@@ -23,19 +23,19 @@
     },
     {
       "id": 20739,
-      "name": "TW蠍子",
+      "name": "安培卡",
       "level": 15,
       "count": 68
     },
     {
       "id": 20741,
-      "name": "紅貓",
+      "name": "阿狸",
       "level": 15,
       "count": 68
     },
     {
       "id": 20742,
-      "name": "庫洛米濃",
+      "name": "中秋月兔(黃)",
       "level": 15,
       "count": 68
     },
@@ -202,9 +202,9 @@
       ]
     },
     {
-      "id": 20740,
-      "aegisName": "TW_BLACK_CAT_20740",
-      "name": "黑貓",
+      "id": 20738,
+      "aegisName": "TW_COOL_FLYING_PI_20738",
+      "name": "酷力飛天豬",
       "count": 67,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -413,8 +413,8 @@
     },
     {
       "id": 20739,
-      "aegisName": "TW_SCORPION_20739",
-      "name": "TW蠍子",
+      "aegisName": "TW_2107374_20739",
+      "name": "安培卡",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -445,8 +445,8 @@
     },
     {
       "id": 20741,
-      "aegisName": "TW_RED_CAT_20741",
-      "name": "紅貓",
+      "aegisName": "TW_2107371_20741",
+      "name": "阿狸",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -477,8 +477,8 @@
     },
     {
       "id": 20742,
-      "aegisName": "TW_KUROMINO_20742",
-      "name": "庫洛米濃",
+      "aegisName": "TW_2101198_20742",
+      "name": "中秋月兔(黃)",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

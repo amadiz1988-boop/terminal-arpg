@@ -23,13 +23,13 @@
     },
     {
       "id": 21627,
-      "name": "幽靈死神",
+      "name": "毒眼精靈",
       "level": 130,
       "count": 76
     },
     {
-      "id": 21626,
-      "name": "幽靈死神",
+      "id": 21877,
+      "name": "毒眼精靈",
       "level": 115,
       "count": 63
     },
@@ -210,10 +210,10 @@
       ]
     },
     {
-      "id": 21626,
-      "aegisName": "TW_GHOST_REAPER_21626",
-      "name": "幽靈死神",
-      "count": 63,
+      "id": 21685,
+      "aegisName": "TW_2103107_21685",
+      "name": "狗頭妖精精銳兵",
+      "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 115,
@@ -242,10 +242,10 @@
       ]
     },
     {
-      "id": 21685,
-      "aegisName": "TW_2100418_21685",
-      "name": "亞麥丁",
-      "count": 19,
+      "id": 21877,
+      "aegisName": "TW_2100595_21877",
+      "name": "毒眼精靈",
+      "count": 63,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 115,
@@ -348,8 +348,8 @@
     },
     {
       "id": 21625,
-      "aegisName": "TW_2100047_21625",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100597_21625",
+      "name": "幻影殭屍",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -488,9 +488,9 @@
       ]
     },
     {
-      "id": 21623,
-      "aegisName": "TW_GHOST_REAPER_21623",
-      "name": "幽靈死神",
+      "id": 21876,
+      "aegisName": "TW_2100595_21876",
+      "name": "毒眼精靈",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -614,8 +614,8 @@
     },
     {
       "id": 21686,
-      "aegisName": "TW_GHOST_REAPER_21686",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100595_21686",
+      "name": "毒眼精靈",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -824,8 +824,8 @@
     },
     {
       "id": 21627,
-      "aegisName": "TW_GHOST_REAPER_21627",
-      "name": "幽靈死神",
+      "aegisName": "TW_2100595_21627",
+      "name": "毒眼精靈",
       "count": 76,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -856,8 +856,8 @@
     },
     {
       "id": 21684,
-      "aegisName": "TW_2100593_21684",
-      "name": "赤色怨鬼",
+      "aegisName": "TW_2100578_21684",
+      "name": "黑狼",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

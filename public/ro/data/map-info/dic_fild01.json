@@ -23,7 +23,7 @@
     },
     {
       "id": 21511,
-      "name": "壞壞格拉斯",
+      "name": "劇毒的黃金蠍",
       "level": 125,
       "count": 60
     },
@@ -34,8 +34,8 @@
       "count": 30
     },
     {
-      "id": 21512,
-      "name": "酷酷蟻",
+      "id": 20974,
+      "name": "沙猴",
       "level": 118,
       "count": 30
     }
@@ -117,9 +117,9 @@
       ]
     },
     {
-      "id": 21512,
-      "aegisName": "TW_2100688_21512",
-      "name": "酷酷蟻",
+      "id": 20974,
+      "aegisName": "TW_2101542_20974",
+      "name": "沙猴",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -352,8 +352,8 @@
     },
     {
       "id": 21511,
-      "aegisName": "TW_2100602_21511",
-      "name": "壞壞格拉斯",
+      "aegisName": "TW_SCORPION_21511",
+      "name": "劇毒的黃金蠍",
       "count": 60,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -477,8 +477,8 @@
     },
     {
       "id": 21513,
-      "aegisName": "TW_2100689_21513",
-      "name": "普伊德",
+      "aegisName": "TW_2100790_21513",
+      "name": "企鵝軍團",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -601,9 +601,9 @@
       ]
     },
     {
-      "id": 21514,
-      "aegisName": "TW_2100585_21514",
-      "name": "朱古八腳蟲",
+      "id": 21059,
+      "aegisName": "TW_2101406_21059",
+      "name": "嗜魂螳螂",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
