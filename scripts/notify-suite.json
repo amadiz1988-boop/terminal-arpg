@@ -33,6 +33,7 @@
     "scripts/test-g211-asset-speed.mjs",
     "scripts/test-g211-chat-r4d-browser.mjs",
     "scripts/test-g211-cli-shutdown.mjs",
+    "scripts/test-g211-combat-audio-cap.mjs",
     "scripts/test-g211-combat-audio.mjs",
     "scripts/test-g211-damage-cues.mjs",
     "scripts/test-g211-damage-eye.mjs",
