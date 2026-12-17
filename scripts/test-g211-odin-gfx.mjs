@@ -455,7 +455,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     r.gl.uniform4f = (loc, _, k) => { if (loc?.n === 'uG211P') screen.push(k); };
     r.Ground.init(r.gl, {});
     await new Promise(resolve => setImmediate(resolve)); // 場景 manifest 已完成，不靠牆鐘延遲
-    r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00'));
+    r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); // 這一段落葉有飄（odin-gfx-sky leavesNow）
     const draw = (weather, frames = 1) => {
       if (weather) r.gfx.forceWeather(weather);
       for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); }
@@ -495,7 +495,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
         assert.equal(r.gfx.diagnostics().env.weather, kind);
       }
     }
-    const fading = { payon: ['2026-12-09T05:24:49.020Z', 120], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
+    const fading = { payon: ['2026-12-09T14:38:59.178Z', 120], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
     if (fading) {
       r.gfx.forceWeather(null); r.gfx.forceTime(Date.parse(fading[0]));
       assert.equal(draw(null, 5), fading[1], '排程花葉淡出時，不再加一份場景密度');
@@ -531,7 +531,7 @@ void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「�
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
     const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }) } });
     r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
-    r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('clear');
+    r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear');
     const counts = new Set();
     for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
     assert.equal(counts.size, 1, `${kind}: the same count every frame ${[...counts]}`);
@@ -748,4 +748,12 @@ void test('odin-gfx 雨 R2: 換圖時 Models.init 的頂點拿去建「頭上最
   fx(); assert.equal(ctxs, 1, 'and stays off');
   vendor = false; fx(); fx(); assert.equal(ctxs, 2);
   sound.play = false; fx(); assert.equal(closed, 2, 'player turned sound off');
+});
+
+void test('天氣 R3：南門晴天，沒輪到落葉的天氣段一片都不畫（使用者 12/17）', async () => {
+  const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: 'leaf' } };
+  const r = rig({ io: { MapRenderer: { currentMap: 'prt_fild08.gat' }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { prt_fild08: entry } }) } });
+  r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve));
+  r.gfx.forceTime(Date.parse('2026-12-09T12:00:00+08:00')); r.gfx.forceWeather('clear'); r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render();
+  const c = r.gfx.diagnostics().weather.counts; assert.equal(c[2] - c[0], 0);
 });

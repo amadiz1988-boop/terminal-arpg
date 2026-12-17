@@ -159,6 +159,42 @@ export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
     clips: [{ track: 'F', from: 0 }, { track: 'H', from: 0.6 }, { track: 'E', from: 0 }, { track: 'V', from: 1.5 }], point: P };
 }
 
+// 洞穴的離場（g211-hunt-cave-cam；使用者 12/17 01:59「用上帝视角去鸟看整个场景，然后环绕」）：爬升 → 俯角 65° 緩慢環繞 100° → 從上方降回主角。
+// 原廠對照：Legacy 室內只有鎖高俯角（Camera.js:295-305 angle 230、:363-396 限轉角與 zoom），沒有離場；所以照甲的關鍵點＋Hermite（track／timed／pace 同一套防暈）。
+// 取景（R2-6「黑色虛空佔比越小越好」）：畫面 5×9 個點落到地面，離可走格 3 格內（通道與兩旁的岩壁）＝地圖，其餘（洞穴中間的黑坑、地圖外）＝虛空。
+// 高度依地圖大小（R2-6）：從「直式畫面的寬＝可走範圍 5%～95% 短邊的一半」起，往下（每次 ×0.85）到地圖佔 ≥ 60% 為止；中心先試可走格重心最近的可走格、再試主角。
+// 都不到 60% 就取佔比最高的，低於 50%＝這一段跳過（null）。
+// 高度也至少高過通道與兩旁岩壁的最高處（牆頂）10 格。起點、旋向每段不同（現在這台機那一側 ±60° 內，n×77° 取 120 的餘數：相鄰幾段差 34°～77°；單雙段反向）；沒有可走格＝null：
+// 起點在鏡頭這一側；爬升、環繞、下降的關鍵點都是俯角 ≤ 65°——不從注視點正上方往下看（那裡一點點平移就是整個畫面在轉，會撞每秒 24° 的轉向上限）。可走格太少（< 20 個取樣）也是 null。
+export function planOverlook({ world, hero, from, n, aspect = 0.46 }) {
+  const [W, H] = world.size, cells = [], oz = hero[2], DIP = 65, SWEEP = 100, spin = n % 2 ? -1 : 1, map = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (world.walkable(x, y)) { cells.push([x, y]); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) map[(y + dy) * W + x + dx] = 1; }
+  if (!cells.length) return null;
+  const q = (l, p) => l.sort((a, b) => a - b)[Math.floor((l.length - 1) * p)], xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+  const span = Math.min(q(xs, 0.95) - q(xs, 0.05), q(ys, 0.95) - q(ys, 0.05));
+  const mid = cells.reduce((m, c) => [m[0] + c[0] / cells.length, m[1] + c[1] / cells.length], [0, 0]), core = cells.reduce((b, c) => (Math.hypot(c[0] - mid[0], c[1] - mid[1]) < Math.hypot(b[0] - mid[0], b[1] - mid[1]) ? c : b));
+  let wall = -Infinity; for (let i = 0; i < map.length; i++) if (map[i]) wall = Math.max(wall, world.ground(i % W, Math.floor(i / W))); // 牆頂：通道與兩旁 3 格內的岩壁最高處
+  const th0 = Math.atan2(from.eye[0] - mid[0], from.eye[1] - mid[1]) / DEG + ((n * 77) % 120) - 60, th = a => th0 + spin * a, k = Math.tan(25 * DEG);
+  const at = (C, a, D) => { const t = th(a) * DEG, r = D * Math.cos(DIP * DEG); return { e: [C[0] + Math.sin(t) * r, C[1] + Math.cos(t) * r, oz + D * Math.sin(DIP * DEG)], a: [C[0], C[1], oz], fov: 50 }; };
+  const share = (C, D) => { let hit = 0, all = 0; // 環繞 0、50、100° 三個位置，畫面 5×9 個點落在地圖上的比例
+    for (const a of [0, 50, 100]) { const v = at(C, a, D), [yaw, pitch] = bearing({ eye: v.e, aim: v.a }), cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG), cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) { const x = -1 + i / 2, y = -1 + j / 4, d = [sy * cp + cy * x * k * aspect + sy * sp * y * k, cy * cp - sy * x * k * aspect + cy * sp * y * k, -sp + cp * y * k]; all++;
+        if (d[2] < 0) { const t = (oz - v.e[2]) / d[2], px = Math.round(v.e[0] + d[0] * t), py = Math.round(v.e[1] + d[1] * t); if (px >= 0 && py >= 0 && px < W && py < H && map[py * W + px]) hit++; } } }
+    return hit / all; };
+  const low = Math.max(30, (wall - oz + 10) / Math.sin(DIP * DEG)); let best = null;
+  for (const C of [core, [hero[0], hero[1]]]) for (let D = Math.max(low, span / (4 * k * aspect)); D >= low - 1e-9; D = D * 0.85 < low && D > low ? low : D * 0.85) { const v = share(C, D); if (!best || v > best.q + 1e-9 || (best.q >= 0.6 && v >= 0.6 && D > best.D)) best = { C, D, q: v }; if (v >= 0.6) break; }
+  if (best.q < 0.5) return null;
+  const { C, D } = best, back = unit2(from.eye[0] - hero[0], from.eye[1] - hero[1]), top = oz + Math.max(30, wall - oz + 10), flat = (top - oz) / Math.tan(DIP * DEG);
+  const aim = [hero[0], hero[1], oz + 1.2], open = [0, 45, 90, 135, 180, 225, 270, 315].map(a => a * DEG).find(t => [1, 2, 3, 4].every(s => world.walkable(Math.round(hero[0] + Math.sin(t) * s), Math.round(hero[1] + Math.cos(t) * s)))) ?? 0;
+  const keys = [{ e: [...from.eye], a: [...from.aim], fov: from.fov, stop: true, seg: 'X1', follow: 1 }, { e: [...from.eye], a: [...from.aim], fov: from.fov, dt: 0.3, follow: 1 },
+    { e: [hero[0] + back[0] * 6, hero[1] + back[1] * 6, oz + 12], a: aim, fov: 50, dt: 1.6, follow: 1 },
+    { ...at(C, 0, D * 0.8), seg: 'X2', follow: 0.5 }]; // 沿環繞起點那條 65° 的線爬上去（每個關鍵點都是同一個俯角，不經過正上方往下看）
+  for (let a = 0; a <= SWEEP; a += 20) keys.push({ ...at(C, a, D), dt: a ? 2.4 : undefined, seg: a ? undefined : 'X6' }); // 環繞：每 20° 2.4 秒（每秒約 8°，慢慢繞；速度與轉向仍由 pace 壓在上限內）
+  keys.push({ e: [hero[0] + Math.sin(open) * Math.max(8, flat), hero[1] + Math.cos(open) * Math.max(8, flat), top], a: aim, fov: 50, f: 0.62, fa: 1, follow: 1, seg: 'X3' },
+    { e: [hero[0] + Math.sin(open) * 4, hero[1] + Math.cos(open) * 4, oz + 8], a: aim, fov: 50, f: 0.6, follow: 1, stop: true, seg: 'LAND' }, { e: [hero[0] + Math.sin(open) * 4, hero[1] + Math.cos(open) * 4, oz + 8], a: aim, fov: 50, follow: 1, stop: true, dt: 0.9 });
+  return { variant: 'cave', tracks: { F: track(timed(keys, world.ground)) }, clips: [{ track: 'F', from: 0 }], point: C, share: best.q, height: D * Math.sin(DIP * DEG) };
+}
+const unit2 = (x, y) => { const l = Math.hypot(x, y); return l > 0.01 ? [x / l, y / l] : [0, 1]; };
 // 這一幀航線時間可以走多少（0～1 倍的 dt）：照航線在 u 的實際速度與轉向，壓到速度上限的 share 倍與每秒 turnDps × turnShare 度以內。
 // 這是防暈的保證來源：不管航線怎麼排，播放都不超速；view 是 u 的畫面，next 是 u + step 的畫面。
 // near：近物的速度上限（nearCap；沒有近物＝Infinity）。

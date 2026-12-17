@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// G8L-211 crash-report（使用者 12/17）：中控的本機指令，讀 dashboard 既有滾動檔 web-experience-telemetry-*.ndjson 裡的疑似當機（immersive_hunt_diag，
+// 只有上一頁在可見中沒有正常離開才會送來，odin-hunt-diary.mjs），不連線、不對外發送。
+//   node scripts/player-crash-report.mjs --new --state <檔> [--dir <runtime>/dashboard]：只列上次之後新增的真人疑似當機，同類（裝置＋模式＋地圖）一行附次數；沒有就不輸出、exit 0。
+//   node scripts/player-crash-report.mjs --days N [--dir ...]：最近 N 天的真人疑似當機，同樣分組（滾動檔只保留約一天，見 production-telemetry.mjs hotWindowMs）。
+// 測試帳號（is_test、UA 含 G211TEST）一律不列。對照同一時間的伺服器重啟（含部署換版：每次都重開 dashboard），來源是 dashboard 每次啟動的 *.out.log 第一行 at。
+import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const OS = { ios: 'iOS', android: 'Android', desktop: '桌機' }, MODE = { hunt: '狩獵', immersive: '沉浸', explore: '探索', full: '全開' };
+const NEAR_MS = 2 * 60 * 1000; // 重啟在當機最後一筆前後 2 分鐘內＝重疊
+const ticks = rows => rows.filter(r => r.kind === 'tick');
+// 可能原因：規則只寫在這裡，每條回依據字串或 null；都不中＝原因不明（不猜）。
+export const CAUSES = [
+  ['資源沒清', rows => { // 貼圖／緩衝存活數最後 3 筆以上一路上升
+    const t = ticks(rows).slice(-4).filter(r => Number.isFinite(r.tex) || Number.isFinite(r.buf));
+    const up = k => t.length >= 3 && t.every((r, i) => !i || r[k] >= t[i - 1][k]) && t.at(-1)[k] > t[0][k];
+    return up('tex') || up('buf') ? `貼圖 ${t[0].tex}→${t.at(-1).tex}、緩衝 ${t[0].buf}→${t.at(-1).buf}（連續 ${t.length} 筆上升）` : null;
+  }],
+  ['顯示記憶體不足', rows => (rows.some(r => r.kind === 'lost') ? '畫面的 WebGL context lost' : null)],
+  ['畫面太重', rows => { // 最後 3 筆幀率掉到前面最好的一半以下，且最長一幀 ≥1 秒
+    const t = ticks(rows), last = t.slice(-3), best = Math.max(...t.slice(0, -3).map(r => r.fps ?? 0), 0); // 前面沒有可比的：best 0，不成立
+    const low = Math.min(...last.map(r => r.fps ?? Infinity)), worst = Math.max(...last.map(r => r.worstMs ?? 0));
+    return low < best / 2 && worst >= 1000 ? `幀率 ${best}→${low}、最長一幀 ${worst} ms` : null;
+  }],
+  ['程式錯誤', rows => { const e = rows.filter(r => r.kind === 'error').at(-1); return e ? `${e.msg ?? ''}（${e.file || '檔名不明'}）` : null; }],
+];
+export const causesOf = rows => CAUSES.map(([name, rule]) => [name, rule(rows)]).filter(([, why]) => why);
+const real = line => line.actionId === 'immersive_hunt_diag' && line.unclean === true && line.isTest !== true && line.testUa !== true && Array.isArray(line.rows);
+const timeOf = line => (Number.isFinite(line.at) ? line.at : line.timestamp);
+export function readCrashes(dir) {
+  const out = [];
+  for (const name of readdirSync(dir).filter(n => /^web-experience-telemetry-.*\.ndjson(?:\.\d+)?$/.test(n)).sort())
+    for (const text of readFileSync(join(dir, name), 'utf8').split('\n')) { try { const l = JSON.parse(text); if (real(l)) out.push(l); } catch { /* partial line */ } }
+  return out.sort((a, b) => timeOf(a) - timeOf(b));
+}
+export function readRestarts(dir) {
+  return readdirSync(dir).filter(n => n.endsWith('.out.log')).map(n => {
+    try { return Date.parse(JSON.parse(readFileSync(join(dir, n), 'utf8').split('\n')[0]).at); } catch { return NaN; }
+  }).filter(Number.isFinite);
+}
+const hhmm = ms => new Date(ms).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+// 同類（裝置＋模式＋地圖）一行：次數、時間、可能原因與依據、重啟重疊。
+export function report(crashes, restarts) {
+  const groups = new Map();
+  for (const c of crashes) {
+    const last = ticks(c.rows).at(-1) ?? c.rows.at(-1), key = `${OS[c.dev?.os] ?? '裝置不明'}・${MODE[last.mode] ?? '模式不明'}・${last.map ?? '地圖不明'}`;
+    const g = groups.get(key) ?? { n: 0, at: [], why: new Map(), restart: [], browsers: new Set() }; groups.set(key, g);
+    const end = c.rows.at(-1).t ?? timeOf(c);
+    g.n++; g.at.push(hhmm(end)); g.browsers.add(`${c.dev?.browser ?? '?'} ${c.dev?.ver ?? ''}${c.dev?.home ? ' 主畫面' : ''}`.trim());
+    for (const [name, why] of causesOf(c.rows)) g.why.set(name, why);
+    for (const r of restarts) if (Math.abs(r - end) <= NEAR_MS) g.restart.push(hhmm(r));
+  }
+  return [...groups].map(([key, g]) => `[疑似當機] ${key} ×${g.n}（${[...g.browsers].join('、')}；${g.at.join('、')}）｜可能原因：${
+    g.why.size ? [...g.why].map(([n, w]) => `${n}：${w}`).join('；') : '原因不明（沒有資源上升、context lost、幀率急降或錯誤的紀錄）'}${
+    g.restart.length ? `｜同時段伺服器重啟／部署：${[...new Set(g.restart)].join('、')}` : ''}`);
+}
+export function main(argv, { print = console.log, now = Date.now() } = {}) {
+  const arg = name => { const i = argv.indexOf(name); return i < 0 ? undefined : argv[i + 1]; };
+  const dir = resolve(arg('--dir') ?? join(process.env.RO_RUNTIME_ROOT ?? join(fileURLToPath(new URL('..', import.meta.url)), '.local', 'ro-stack'), 'dashboard'));
+  const crashes = readCrashes(dir);
+  if (argv.includes('--new')) {
+    const state = arg('--state'); if (!state) throw new Error('--new 要 --state <檔>');
+    let seen = -Infinity; try { seen = JSON.parse(readFileSync(state, 'utf8')).at; } catch { /* first run: everything is new */ }
+    const fresh = crashes.filter(c => timeOf(c) > seen); // shortcut: 同一毫秒收到、跨兩次執行的兩筆會漏後一筆；at 是伺服器時間，實際不會撞
+    if (!fresh.length) return 0;
+    for (const line of report(fresh, readRestarts(dir))) print(line);
+    writeFileSync(`${state}.tmp`, JSON.stringify({ at: timeOf(fresh.at(-1)) })); renameSync(`${state}.tmp`, state);
+    return 0;
+  }
+  const days = Number(arg('--days'));
+  if (!(days > 0)) throw new Error('用法：--new --state <檔> 或 --days N');
+  const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));
+  print(lines.length ? `最近 ${days} 天真人疑似當機 ${recent.length} 次：` : `最近 ${days} 天沒有真人疑似當機`);
+  for (const line of lines) print(line);
+  return 0;
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

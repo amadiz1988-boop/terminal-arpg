@@ -30,7 +30,7 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
     if (!Number.isSafeInteger(account?.accountId) || !Number.isSafeInteger(account?.characterId) || account.accountId < 1 || account.characterId < 1) error('login_required', 401);
   };
   return { ...store,
-    kick: charId => executor.kick(charId), recover: () => executor.recover(), idle: () => executor.idle(),
+    kick: charId => executor.kick(charId), submit: (charId, commandId) => executor.submit(charId, commandId), recover: () => executor.recover(), idle: () => executor.idle(),
     async watch(account, body) {
       if (!body || Array.isArray(body) || Object.keys(body).some(key => !['commandId', 'kind', 'id', 'enabled'].includes(key)) ||
           !['market', 'orders'].includes(body.kind) || !Number.isSafeInteger(body.id) || body.id <= 0 || typeof body.enabled !== 'boolean') webOwnRefuse('WATCH_INVALID');

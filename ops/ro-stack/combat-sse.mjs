@@ -237,6 +237,9 @@ export class CombatSseBroker {
       response.end(JSON.stringify({ error: 'combat_stream_rate_limited' }));
       return false;
     }
+    // G8L-211 leak-guard: the caller awaits presence/rollout first; a connection that closed meanwhile no longer fires 'close'
+    // again, so it would sit in the hub (heartbeat timer and one of the per-character viewer slots) forever (state-sse.mjs does the same check).
+    if (request?.aborted || response.destroyed || response.writableEnded) return false;
     const hub = this.hubFor({
       characterId,
       accountId,

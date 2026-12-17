@@ -364,7 +364,8 @@ export function createProductionTelemetry({
           const event = normalizeHuntDiag(input);
           if (!event || closed || pendingRotateDiag >= 100) { counters.rejected += 1; return { accepted: false, errors: [event ? "DIAG_QUEUE_FULL" : "INVALID_HUNT_DIAG"] }; }
           pendingRotateDiag += 1;
-          enqueue([{ ...event, deploymentId: deployment.deploymentId }]);
+          // G8L-211 crash-report：中控指令（scripts/player-crash-report.mjs）要角色、是否測試帳號（is_test／UA 含 G211TEST）與收到時間；不帶帳號。
+          enqueue([{ ...event, deploymentId: deployment.deploymentId, at: now(), charId: Number(identity.characterId) || null, isTest: typeof identity.isTest === 'boolean' ? identity.isTest : null, testUa: identity.testUa === true }]);
           void writeQueue.finally(() => { pendingRotateDiag -= 1; });
           counters.accepted += 1;
           return { accepted: true, emitted: 1, errors: [] };

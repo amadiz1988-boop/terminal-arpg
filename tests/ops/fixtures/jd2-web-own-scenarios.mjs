@@ -22,8 +22,10 @@ export async function runScenario(name) {
     const {auctionRoute,sendReply}=await import('../../../ops/ro-stack/dashboard.mjs');
     const f=harness(), body={kind:'market',id:42,enabled:true,commandId:commandId()}, events=[], gate=deferred();
     const url={pathname:'/api/auction/watch'}, request={method:'POST'}, response={};
-    const kick=f.service.kick; let work=Promise.resolve();
-    f.service.kick=cid=>{events.push('kick');work=gate.promise.then(()=>kick(cid));return work;};
+    const submit=f.service.submit; let work=Promise.resolve(), scans=0;
+    f.service.submit=(cid,id)=>{events.push('kick');work=gate.promise.then(()=>submit(cid,id));return work;};
+    f.service.kick=()=>{events.push('scan-kick');return Promise.resolve();};
+    f.setBeforeQuery(({sql})=>{if(sql.includes("WHERE char_id=? AND command_status='QUEUED'"))scans++;});
     const reply=await f.gate.dispatch({method:'POST',path:url.pathname,body},()=>auctionRoute({url,request,auctionService:f.service,account,requestBody:async()=>body,
       json:(_response,status,data)=>({status,data}),response,HttpError:Error}));
     const pending=sendReply({reply,response,account,url,auctionService:f.service,admissionVerdict:()=> 'accepted',json:(_response,status,data)=>{events.push('sent');return {status,data};}});
@@ -34,23 +36,28 @@ export async function runScenario(name) {
     } finally { gate.resolve(); await pending; await work; await f.service.idle(); }
     assert.equal(f.state.commands.get(commandId()).status,'CONFIRMED','post-response kick must complete durable work');
     assert.equal(f.frames.length,1,'post-response kick must publish a terminal');
+    assert.equal(scans,0,'the inserted row is handed over without a QUEUED scan');
     check(f); return;
   }
   if(name==='c8-recovery') {
     const {readCommandView}=await import('../../../ops/ro-stack/dashboard.mjs');
     const f=harness(); await f.submit('mailMeta',read);
     f.setBeforeQuery(({sql})=>{if(sql.startsWith('SELECT name,guild_id')) throw Object.assign(Error('database disconnected'),{code:'ECONNRESET'});});
-    await f.service.kick(7);
+    await f.service.submit(7,commandId());
     assert.equal(f.state.commands.get(commandId()).status,'QUEUED','transient failure stays pending');
     assert.equal(f.frames.length,0,'transient failure is not a false rejection');
     f.setBeforeQuery(null);
-    const ctx={commandResultPush:f.push,auctionService:f.service,HttpError:Error,ownershipCommandReadback:async(_a,_c,command)=>command};
+    let kicks=0; const service={kick(){kicks++;},submit(){kicks++;}};
+    const ctx={commandResultPush:f.push,auctionService:service,HttpError:Error,ownershipCommandReadback:async(_a,_c,command)=>command};
     const view=await readCommandView(ctx,account,7,commandId());
     assert.equal(view.status,'QUEUED','C8 returns its single persisted view without waiting');
     await f.service.idle();
-    assert.equal(f.state.commands.get(commandId()).status,'CONFIRMED','C8 GET must kick pending Web work');
-    assert.equal(f.frames.length,1,'C8 recovery must use the existing command push');
-    let kicks=0; const service={kick(){kicks++;}};
+    assert.equal(kicks,0,'C8 GET must not kick Web work (look, do not write)');
+    assert.equal(f.state.commands.get(commandId()).status,'QUEUED','C8 GET leaves the row for the executor');
+    // G8L-211 PK-W4 W-S-13: the character's next command scans once and drains the stranded row first (command_seq order).
+    await f.run('mailMeta',{...read,commandId:commandId(2)});
+    assert.equal(f.state.commands.get(commandId()).status,'CONFIRMED','a failed drain must be healed by the next command');
+    assert.deepEqual(f.frames.map(frame=>frame.command.commandId),[commandId(),commandId(2)],'healed rows publish once, in order');
     for(const [action,status] of [['web_mail_read','CONFIRMED'],['start_farm','QUEUED'],['web_not_registered','QUEUED']]) {
       await readCommandView({...ctx,auctionService:service,commandResultPush:{readView:async()=>({action,status})}},account,7,commandId());
     }
