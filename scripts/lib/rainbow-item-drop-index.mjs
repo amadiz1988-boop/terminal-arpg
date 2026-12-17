@@ -100,9 +100,10 @@ function bossMonsters({ detail, bossSpawns, mobById, mobNames }) {
 
 // details: map-info detail JSON; itemById/mobById: rAthena db rows by Id (mob rows carry
 // scripts/lib/ro-yaml-records.mjs Drops/MvpDrops); bossSpawns: parseSpawnCounts(scripts, 'boss_monster');
-// mobNames: twRO names by AegisName. Monsters missing from mobById keep map-info drops.
+// mobNames: twRO names by AegisName; itemNames: zh-Hant item names by Id (docs/ro-asset-index/item-icons.json twRO names), for items map-info
+// does not list (MVP prizes only). Monsters missing from mobById keep map-info drops.
 export function buildRainbowItemDropIndex({ details, itemById, mobById = new Map(),
-  bossSpawns = new Map(), mobNames = {}, sources }) {
+  bossSpawns = new Map(), mobNames = {}, itemNames = new Map(), sources }) {
   const maps = {}, mobs = {}, items = new Map(), itemZh = new Map();
   const itemByAegis = new Map([...itemById].map(([id, item]) => [item.AegisName, { id }]));
   for (const detail of details) for (const monster of detail.monsters)
@@ -118,7 +119,7 @@ export function buildRainbowItemDropIndex({ details, itemById, mobById = new Map
         const item = itemById.get(drop.itemId);
         if (!item) throw new Error(`ITEM_NOT_IN_ITEM_DB ${drop.itemId}`);
         // twRO item names live in map-info; items only boss rows drop may have none.
-        const card = item.Type === 'Card', zh = itemZh.get(drop.itemId);
+        const card = item.Type === 'Card', zh = itemZh.get(drop.itemId) ?? itemNames.get(drop.itemId);
         const row = items.get(drop.itemId) ?? { id: drop.itemId,
           ...(zh ? { zh } : {}),
           en: String(item.Name ?? drop.aegisName), aegis: drop.aegisName,
