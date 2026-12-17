@@ -94,7 +94,7 @@ export const WEATHER_WEIGHTS = Object.freeze({
   snow: Object.freeze({ clear: 40, snow: 32, cloudy: 20, fog: 8 }),
   polar: Object.freeze({ snow: 1 }),
   blossom: Object.freeze({ clear: 42, sakura: 26, cloudy: 16, rain: 10, fog: 6 }),
-  autumn: Object.freeze({ clear: 44, leaves: 26, cloudy: 14, rain: 10, fog: 6 }),
+  autumn: Object.freeze({ clear: 62, leaves: 8, cloudy: 14, rain: 10, fog: 6 }),
   industrial: Object.freeze({ smog: 46, cloudy: 26, rain: 14, clear: 14 }),
   misty: Object.freeze({ fog: 40, cloudy: 30, clear: 18, rain: 12 }),
   indoor: Object.freeze({ clear: 1 }),
@@ -150,6 +150,9 @@ export function weatherOfSegment(map, k) {
   if (k % 2 === 0) return even(k);
   return pick(w, unit('w', climate, k), new Set([even(k - 1), even(k + 1)]));
 }
+// 使用者 12/17（楓葉太常出現）：晴天／陰天時場景自帶的零星落葉，只有五分之一的天氣段才飄（原本每段都飄）；同氣候的圖同一段一起飄。autumn 的落葉天同時 26 → 8。
+export const LEAF_CHANCE = 0.2;
+export const leavesNow = (map, k) => unit('lf', climateOf(map), k) < LEAF_CHANCE;
 // R4：地面濕的程度依雨量（毛毛雨約六成濕；中雨以上全濕）。
 export const wetOf = rain => clamp01(rain / 0.6);
 const smooth01 = x => { const t = clamp01(x); return t * t * (3 - 2 * t); };
