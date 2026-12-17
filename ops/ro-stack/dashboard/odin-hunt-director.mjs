@@ -56,7 +56,7 @@ export function enclosed(W, H, height, walkable) {
     for (let yy = Math.max(0, y - 10); yy <= Math.min(H - 1, y + 10); yy += 2) for (let xx = Math.max(0, x - 10); xx <= Math.min(W - 1, x + 10); xx += 2) { m++; if (height(xx, yy) - c >= 3) n++; }
     v.push(n / m);
   }
-  return v.length > 0 && v.sort((a, b) => a - b)[v.length >> 1] >= 0.1;
+  return v.sort((a, b) => a - b)[v.length >> 1] >= 0.1; // 沒有可走格：undefined >= 0.1 是 false
 }
 const inSafe = at => Math.abs(at.sx) <= HUNT.safe.x && at.sy <= HUNT.safe.up && at.sy >= HUNT.safe.down;
 
@@ -178,19 +178,19 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   }
   // 洞穴的近身跟拍（取代越肩；使用者 12/16「洞穴內很常看不到主角」，改前量測 N1 出框佔 15～23%）：主角背後 4.2 格、高 3 格，注視點是主角往目標 1.5 格，
   // 主角必須在安全框內、看得見（needs）。對焦：全清楚｜主角是主體不是前景框，#7 不適用｜R1 預設。
-  // 窄通道裡正後方常是牆：機位繞主角轉 0、±34°、±69° 依序試，取第一個驗得過的（注視點仍朝目標）；都不過回正後方那個（由排鏡照常驗退）。
+  // 窄通道裡正後方常是牆：機位繞主角轉 0、±34°、±69° 依序試，取第一個驗得過的（注視點跟著轉，主角留在畫面中間；直式畫面左右只有 ±9.5°）；都不過回正後方那個（由排鏡照常驗退）。
   function follow(h, f) {
     const d = f ? axis(h, f) : facing(h); let first = null;
     for (const k of [0, 1, -1, 2, -2]) {
       const c = Math.cos(k * 0.6), s = Math.sin(k * 0.6), b = [d[0] * c - d[1] * s, d[0] * s + d[1] * c], off = [-b[0] * 4.2 - b[1] * 1.0 * side, -b[1] * 4.2 + b[0] * 1.0 * side, 3];
-      const t = mk('N1', 'B', 'B1', 40, { view: () => { const a = pos('hero') ?? h; return { eye: liftEye([a[0] + off[0], a[1] + off[1], a[2] + off[2]]), aim: [a[0] + d[0] * 1.5, a[1] + d[1] * 1.5, a[2] + 1.0] }; }, needs: () => [pos('hero')] });
-      first ??= t; const r = why(t, lastTick); if (r === '' || r === 'sour') return t;
+      const t = mk('N1', 'B', 'B1', 40, { view: () => { const a = pos('hero') ?? h; return { eye: liftEye([a[0] + off[0], a[1] + off[1], a[2] + off[2]]), aim: [a[0] + b[0] * 1.5, a[1] + b[1] * 1.5, a[2] + 1.0] }; }, needs: () => [pos('hero')] });
+      first ??= t; if (!why(t, lastTick, false, true)) return t;
     }
     return first;
   }
   // 洞穴裡鏡頭被擋之後回近身跟拍（R2 第 2 點：遠景中途被擋就切回近身）；跟拍也排不進就照排。野外照排。
   // 被擋的那台記成 sour（6 秒別回去）；近身跟拍是另一個機位，不受同一台 B 機的 sour 限制——除非被擋的就是跟拍本身。
-  const fallback = now => { const h = pos('hero'), t = cave() && h && take?.id !== 'N1' ? follow(h, pos(foe)) : null, r = t && why(t, now); return t && (r === '' || r === 'sour') ? t : choose(now); };
+  const fallback = now => { const h = pos('hero'), t = cave() && h && take?.id !== 'N1' ? follow(h, pos(foe)) : null; return t && !why(t, now, false, true) ? t : choose(now); };
   function n3(h, f) { // B 人物機：反打正面（N3）。對焦：遠焦｜主角（5.8 格）｜糊近：前景怪的背影｜#5 例外（主角前面有東西擋）、R4：怪是框，背景清楚
     const d = axis(h, f), eye = liftEye([f[0] + d[0] * 4.2 + d[1] * 1.3 * side, f[1] + d[1] * 4.2 - d[0] * 1.3 * side, f[2] + 0.8]);
     return mk('N3', 'B', 'B3', 40, { view: () => ({ eye, aim: up(pos('hero') ?? h, 1.4) }), dof: () => ({ mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.9, dir: 'far', range: 0.25 }), needs: () => [pos('hero')] });
@@ -233,9 +233,9 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   const frameOf = (t, now) => ({ fov: t.fov, ...t.view(now) }); // 分格的主格自己算鏡片（由格的大小反推）
   // 先濾（§3.3 規則 5）：機位在可站的地方、該入框的都在安全框內、而且真的看得見。POV 例外：目標就是鏡頭，但主角必須在畫面裡（怪物視角不准空景）。
   // picking：排鏡的當下（多驗弧的整段路徑）。高位鏡（比主體高 6 格以上、從上往下看）：主體頭頂有樹冠就不排、視線兩旁 2 格內不准有樹（審查擋合併 4）。
-  function why(t, now, picking = false) { // 驗不過的原因（空字串＝過）；記在診斷裡，實掛時看得出哪台為什麼排不進去
+  function why(t, now, picking = false, fresh = false) { // 驗不過的原因（空字串＝過）；記在診斷裡，實掛時看得出哪台為什麼排不進去。fresh：不看 sour（洞穴的近身跟拍是新機位）
     const v = frameOf(t, now), a = aspect(), low = e => e[2] - ground(e[0], e[1]) < 6;
-    if (now < (sour[t.rig] ?? 0)) return 'sour'; // 這台剛被地物擋過：先別回去
+    if (!fresh && now < (sour[t.rig] ?? 0)) return 'sour'; // 這台剛被地物擋過：先別回去
     if (!t.pov && low(v.eye) && !stand(v.eye)) return 'stand';
     for (const p of t.needs()) {
       if (!p) continue;
@@ -261,8 +261,6 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6 && !reduced() && predict(foe) - spent >= HUNT.povMs) list.push(n6(h, f)); // 牠還活得過這一鏡才進牠的眼睛
     } else { list.push(n5(h, false), n5(h, true), arcFrom(h, false, now), n1(h, null)); if (cp) list.push(n7(h, cp, c)); }
     let ok = list.filter(t => { const r = why(t, now, true); if (r) counts.rejected[`${t.id}:${r}`] = (counts.rejected[`${t.id}:${r}`] ?? 0) + 1; return !r; });
-    const near = !ok.length && cave() ? follow(h, f) : null; // 洞穴：都驗不過時先用近身跟拍（升高的機位在窄通道裡多半在牆後）
-    if (near && !why(near, now)) ok = [near];
     if (!ok.length) { // 都驗不過：升高成高位鏡（§3.2 A 的「驗不過時」）——兩側都試，挑驗得過的；都不過就挑主角至少在框內的那一側
       const lift = () => (f ? n4(h, f, true) : n5(h, true)), one = lift(); side = -side; const two = lift();
       ok = [[one, two].find(t => !why(t, now)) ?? [one, two].find(t => why(t, now) !== 'frame') ?? two];
