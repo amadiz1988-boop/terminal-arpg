@@ -370,7 +370,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const smog = [0.47, 0.43, 0.39], sm = env.weather.smog ?? 0; // 天氣補齊：工業霧＝原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）
     const col = day.map((c, i) => { const base = (c + (night[i] - c) * n) * (1 - sd) + sand[i] * sd; return base + (smog[i] * (1 - 0.6 * n) - base) * sm; });
     const from = fogBase.exist ? fogBase : { near: 400, far: 700 };
-    fog.use = true; fog.exist = true; const near = GFX.fogNear + (GFX.smogNear - GFX.fogNear) * sm, far = GFX.fogFar;
+    fog.use = true; fog.exist = true; const back = Math.max(0, ((Camera?.zoom ?? 125) - 125) / 2); // 鏡頭拉遠多少格（Camera.js:538 距離＝zoom/2，預設 125）：霧跟著往後推，不然拉到最遠（162 格 > fogFar）整個畫面都是霧色（使用者 12/17 全白）
+    const near = GFX.fogNear + (GFX.smogNear - GFX.fogNear) * sm + back, far = GFX.fogFar + back;
     fog.near = from.near + (near - from.near) * f; fog.far = from.far + (far - from.far) * f;
     fog.color.set(fogBase.exist ? fogBase.color.map((c, i) => c + (col[i] - c) * f) : col);
   }

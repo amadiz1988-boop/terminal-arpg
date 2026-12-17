@@ -128,6 +128,7 @@ function createCharacterBaseline(load) {
       await entry.pending;
       return cache.get(key(account)) === entry && !entry.invalidated ? entry : null;
     },
+    loaded: cid => [...cache.values()].filter(entry => entry.cid === Number(cid) && entry.value),
     accept(event, update = () => {}) {
       if (!['full', 'gone', 'released', 'service'].includes(event.type)) return;
       for (let [name, entry] of cache) if (entry.cid === Number(event.cid)) {
@@ -176,6 +177,7 @@ export function restrictChatCapability(current, pushed) {
     ? {...current, outbound: false, reason: pushed.reason ?? 'CHAT_ACTOR_UNAVAILABLE'} : current;
 }
 
+const RESET_ACTIONS = Object.freeze({reset_character_stat: 'stat', reset_character_skill: 'skill'});
 // Cold projections are read once per character admission, shared across connections.
 // Accepted domain pushes replace cached fields even across a reconnect full.
 export function createConnectionObservationCache({load, state, now = Date.now}) {
@@ -184,6 +186,14 @@ export function createConnectionObservationCache({load, state, now = Date.now}) 
     claim: account => cache.claim(account),
     connect: account => cache.connect(account),
     accept(event) {
+      // A confirmed reset starts its cooldown at Native's confirmedAt (persistent_agent_player.cpp process_character_reset).
+      const type = RESET_ACTIONS[event.command?.action], at = Math.floor(event.command?.confirmedAt / 1000);
+      if (event.type === 'command' && type && event.command.status === 'CONFIRMED' && Number.isSafeInteger(at) && at > 0)
+        for (const entry of cache.loaded(event.cid)) {
+          const reset = entry.value.value?.reset;
+          if (reset?.[type] && Number.isSafeInteger(reset.cooldownSeconds)) entry.value.value = {...entry.value.value,
+            reset: {...reset, [type]: {...reset[type], lastResetAt: at, availableAt: at + reset.cooldownSeconds}}};
+        }
       cache.accept(event, entry => {
         if (event.type === 'service' && event.state) entry.state = {...entry.state, ...event.state,
           derived: {...entry.state?.derived, ...event.state.derived}};

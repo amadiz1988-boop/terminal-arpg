@@ -194,7 +194,12 @@ const MUTANTS = [
   // 統推掃尾 V4 (user 12/15 R3): retries used up = broken (維護中); the status line; the server-wide switch
   ['maintenance: giving up is not broken', LINK, `    if (!final) setBroken(true);`, ``, 'sight status'],
   ['maintenance: the Native-close limit is not broken', LINK, `      notify(GAVE_UP_CODE);\n      setBroken(true);`, `      notify(GAVE_UP_CODE);`, 'Native closing again'],
-  ['maintenance: a new stream does not end it', LINK, `if (broken && (afterStreamClose || (pushed && nativeEye))) setBroken(false);`, `if (broken && (pushed && nativeEye)) setBroken(false);`, 'request failed with the session open: lost three times'],
+  ['maintenance: a new stream does not end it', LINK, `if (broken && (afterStreamClose || (pushed && nativeEye) || moved)) setBroken(false);`, `if (broken && ((pushed && nativeEye) || moved)) setBroken(false);`, 'request failed with the session open: lost three times'],
+  // ui-fixes (R49): the hero pushed on another map ends 維護中; the same map or no map does not
+  ['maintenance: another map does not end it', LINK, `if (broken && (afterStreamClose || (pushed && nativeEye) || moved)) setBroken(false);`, `if (broken && (afterStreamClose || (pushed && nativeEye))) setBroken(false);`, 'map change ends'],
+  ['maintenance: any map push ends it', LINK, `map !== null && lastMap !== null && map !== lastMap;`, `map !== null;`, 'map change ends'],
+  ['maintenance: the map is never remembered', LINK, `      if (map !== null) lastMap = map;
+`, ``, 'map change ends'],
   ['status: the retry in flight is counted one too many', LINK, `const retries = retryGap ? attempts : attempts - 1;`, `const retries = attempts;`, 'sight status'],
   ['status: no wait text for the first try', LINK, `: '連線中';\n  }`, `: null;\n  }`, 'sight status'],
   ['maintenance flag: the heartbeat is not read', APP, `globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1);`, ``, 'server-wide'],

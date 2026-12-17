@@ -33,6 +33,7 @@ function browser(initialInterest = 'combat') {
     initialInterest, stateRequests, intervals,
     crypto: { randomUUID: () => tokenSerial++ ? `page.token.${tokenSerial}` : 'page.token' },
     Date: class extends Date { static now() { return now; } },
+    performance: { now: () => now }, // app.js stamps roServerTime from a full with performance.now() (畫面增強 R6)
     document: { hidden: false, visibilityState: 'visible', addEventListener(type, fn) { if (type === 'visibilitychange') visibilityListeners.push(fn); } },
     window: { addEventListener(type, fn) { pageListeners.set(type, fn); } },
     location: { assign: url => redirects.push(url) },

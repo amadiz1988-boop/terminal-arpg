@@ -10383,9 +10383,9 @@ function settleResetCommand(row) {
     notice.textContent = closed ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED : `重置未完成：${row.reasonCode ? globalThis.ReasonText.text(row.reasonCode, 'base') : '伺服器拒絕'}`;
     characterResetPending = characterResetPendingCommandId = null;
   } else if (row.status === 'CONFIRMED') {
-    characterResetPendingCommandId = null;
-    // Stat/skill state arrives in Native full/delta bodies.
-    // A terminal command alone cannot supply those values.
+    // Stat/skill values arrive in Native full/delta bodies; the cooldown is re-read once (the server took it from this frame).
+    characterResetPending = characterResetPendingCommandId = characterResetInfo = null;
+    void refreshCharacterResetInfo().catch(() => {});
   }
   renderCharacterResetState();
 }

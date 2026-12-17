@@ -252,6 +252,8 @@ export async function runAppPage(sources = mutated()) {
       for (let r = 1; r <= ROUNDS; r++) {
         const m0 = await page.evaluate(() => ({ ...window.__leak.made }));
         await round(r);
+        // 電腦忙時無頭瀏覽器整段不畫格，排了還沒跑的 requestAnimationFrame 會被當成外洩：先等畫過兩格（等不到 5 秒就照數）
+        await page.evaluate(() => Promise.race([new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))), new Promise(res => setTimeout(res, 5000))]));
         const s = await page.evaluate(async () => { for (let k = 0; k < 3; k++) { window.gc(); await new Promise(res => setTimeout(res, 10)); } return window.__leak.snapshot(); });
         rows.rounds.push(s); rows.made.push(Object.fromEntries(Object.keys(s.made).map(k => [k, s.made[k] - (m0[k] || 0)])));
       }

@@ -41,8 +41,9 @@ export function kafraItemStorable(row, asset) {
 }
 
 // G8L-287 A: Native exports the extension storages 1..8 (rAthena premiumStorage, inter_server.yml Storages) to the same
-// live_storage table once saved and closed, in the main storage's snapshot format with storId = its number. Read only:
-// no Native command moves items out of them yet, so a row that fails the main storage's own checks is left out, never shown.
+// live_storage table once saved and closed, in the main storage's snapshot format with storId = its number. A row that fails
+// the main storage's own checks is left out, never shown. G8L-211 F1 (Native #384): a listed storage can be withdrawn from
+// (never deposited to) with its own row's generation; a row Native is moving items in (active command) is shown, not usable.
 export function kafraExtensionStorages(rows, accountId) {
   const seen = new Set();
   return (Array.isArray(rows) ? rows : []).filter(r => {
@@ -52,8 +53,18 @@ export function kafraExtensionStorages(rows, accountId) {
         v.entries.length !== v.usedSlots) return false;
     seen.add(r.storId); return true;
   }).sort((a, b) => a.storId - b.storId)
-    .map(({ storId, snapshot: v }) => ({ storId, capacity: v.capacity, usedSlots: v.usedSlots, storage: v.entries }));
+    .map(({ storId, generation, activeCommandId, snapshot: v }) => ({ storId, capacity: v.capacity, usedSlots: v.usedSlots,
+      storage: v.entries, storageGeneration: generation, available: int(generation, 1) && !activeCommandId }));
 }
+// G8L-211 F1: the storage a withdraw takes from: the main storage (storId 0) or a listed extension storage 1..8.
+// A storage without a row is null, so no command can name it.
+export function kafraStorage(snapshot, storId) {
+  if (!snapshot?.consistent) return null;
+  if (storId === 0) return { storId: 0, storage: snapshot.storage, storageGeneration: snapshot.storageGeneration, available: true };
+  return (snapshot.extensions ?? []).find(e => e.storId === storId) ?? null;
+}
+// Native #384 persistent_agent_service.cpp:304: storId > (withdraw ? 8 : 0) is refused.
+const withdrawStorId = (deposit, storId) => int(storId) && storId <= (deposit ? 0 : 8);
 
 export function kafraSnapshot({ accountId, charId, state, live, model, storageRow, service, extensionRows, now = Date.now() }) {
   const unavailable = reason => ({ accountId, charId, available: false, consistent: false, reason });
@@ -87,7 +98,7 @@ export function normalizeKafraPayload(body, accountId, charId) {
   const deposit = body.action === 'service_storage_deposit';
   const index = deposit ? 'inventoryIndex' : 'storageIndex';
   if (!isKafraAction(body.action) || body.accountId !== accountId || body.charId !== charId ||
-      body.storId !== 0 || !int(body[index]) || !int(body.itemId, 1) ||
+      !withdrawStorId(deposit, body.storId) || !int(body[index]) || !int(body.itemId, 1) ||
       !int(body.quantity, 1) || body.quantity > 30000 || !int(body.inventoryGeneration, 1) ||
       !int(body.storageGeneration, 1) || !validItemIdentity(body.itemIdentity) ||
       body.itemIdentity.itemId !== body.itemId || typeof body.npcName !== 'string' ||
@@ -95,7 +106,7 @@ export function normalizeKafraPayload(body, accountId, charId) {
       !int(body.storageMenuIndex, 1) || body.storageMenuIndex > 8)
     throw new Error('KAFRA_INTENT_INVALID');
   // Fixed field order retains the existing payload-hash idempotency convention.
-  return { npcName: body.npcName, targetMap: body.targetMap, accountId, charId, storId: 0,
+  return { npcName: body.npcName, targetMap: body.targetMap, accountId, charId, storId: body.storId,
     itemId: body.itemId, quantity: body.quantity, inventoryGeneration: body.inventoryGeneration,
     storageGeneration: body.storageGeneration, storageMenuIndex: body.storageMenuIndex,
     [index]: body[index], itemIdentity: canonical(body.itemIdentity) };
@@ -103,26 +114,30 @@ export function normalizeKafraPayload(body, accountId, charId) {
 export function kafraCommandPayload(snapshot, row, operation, quantity, commandId) {
   const deposit = operation === 'DEPOSIT';
   const index = deposit ? 'inventoryIndex' : 'storageIndex';
-  const rows = deposit ? snapshot?.inventory : snapshot?.storage;
+  // A withdraw names the storage that holds this exact row object; deposits go to the main storage only.
+  const source = deposit ? kafraStorage(snapshot, 0)
+    : [kafraStorage(snapshot, 0), ...(snapshot?.extensions ?? [])].find(s => s?.storage?.includes(row));
+  const rows = deposit ? snapshot?.inventory : source?.storage;
   if (!['DEPOSIT','WITHDRAW'].includes(operation) || !uuid(commandId) ||
-      !snapshot?.consistent || !snapshot.available || !rows?.includes(row) || !int(quantity, 1) || quantity > row.amount ||
+      !snapshot?.consistent || !snapshot.available || !source?.available || !rows?.includes(row) || !int(quantity, 1) || quantity > row.amount ||
       deposit && row.inventoryGeneration !== snapshot.inventoryGeneration)
     throw new Error('KAFRA_SELECTION_STALE');
   const action = deposit ? 'service_storage_deposit' : 'service_storage_withdraw';
   return { action, commandId, expectedRevision: snapshot.revision,
     ...normalizeKafraPayload({ action, accountId: snapshot.accountId, charId: snapshot.charId,
-      storId: 0, npcName: snapshot.service.npc, targetMap: snapshot.service.map,
+      storId: source.storId, npcName: snapshot.service.npc, targetMap: snapshot.service.map,
       storageMenuIndex: snapshot.service.storageMenuIndex, itemId: row.itemId, quantity,
-      inventoryGeneration: snapshot.inventoryGeneration, storageGeneration: snapshot.storageGeneration,
+      inventoryGeneration: snapshot.inventoryGeneration, storageGeneration: source.storageGeneration,
       [index]: row[index], itemIdentity: row.itemIdentity }, snapshot.accountId, snapshot.charId) };
 }
 export function validateKafraSelection(snapshot, body) {
   const operation = body.action === 'service_storage_deposit' ? 'DEPOSIT' : 'WITHDRAW';
   const index = operation === 'DEPOSIT' ? 'inventoryIndex' : 'storageIndex';
-  const rows = operation === 'DEPOSIT' ? snapshot.inventory : snapshot.storage;
+  const source = kafraStorage(snapshot, operation === 'DEPOSIT' ? 0 : body.storId);
+  const rows = operation === 'DEPOSIT' ? snapshot.inventory : source?.storage;
   const row = rows?.find(r => r[index] === body[index]);
   if (snapshot.revision !== body.expectedRevision || snapshot.inventoryGeneration !== body.inventoryGeneration ||
-      snapshot.storageGeneration !== body.storageGeneration || !row || row.itemId !== body.itemId ||
+      source?.storageGeneration !== body.storageGeneration || !row || row.itemId !== body.itemId ||
       !sameIdentity(row.itemIdentity, body.itemIdentity)) throw new Error('KAFRA_SELECTION_STALE');
   const expected = kafraCommandPayload(snapshot, row, operation, body.quantity, body.commandId);
   if (!sameIdentity(normalizeKafraPayload(body, snapshot.accountId, snapshot.charId),
@@ -133,7 +148,7 @@ const transferable = value => Object.fromEntries(Object.entries(value ?? {}).fil
   !['internalId','equip','equipSwitch','favorite'].includes(k)));
 export function parseKafraReceipt(r) {
   if (!r || !uuid(r.commandId) || !['DEPOSIT','WITHDRAW'].includes(r.operation) ||
-      !int(r.accountId, 1) || !int(r.charId, 1) || r.storId !== 0 ||
+      !int(r.accountId, 1) || !int(r.charId, 1) || !withdrawStorId(r.operation === 'DEPOSIT', r.storId) ||
       !['CONFIRMED','REJECTED','UNCERTAIN'].includes(r.outcome) || typeof r.reason !== 'string') return null;
   if (r.outcome !== 'CONFIRMED') return r;
   const amounts = ['sourceAmountBefore','sourceAmountAfter','destinationAmountBefore','destinationAmountAfter'];
@@ -186,7 +201,7 @@ function slotMatches(rows, index, slot, amount, identity, exact) {
     : sameIdentity(transferable(row?.itemIdentity), transferable(identity)));
 }
 function sideMatches(snapshot, r, side) {
-  const inventory = side === 'inventory', rows = inventory ? snapshot.inventory : snapshot.storage;
+  const inventory = side === 'inventory', rows = inventory ? snapshot.inventory : kafraStorage(snapshot, r.storId).storage;
   const index = inventory ? 'inventoryIndex' : 'storageIndex', after = inventory ? r.inventoryAfter : r.storageAfter;
   if (Array.isArray(after)) return rowsMatch(rows, after, index);
   const source = (r.operation === 'DEPOSIT') === inventory;
@@ -195,10 +210,12 @@ function sideMatches(snapshot, r, side) {
 }
 export function kafraReadbackReady(snapshot, receipt, intent) {
   const r = parseKafraReceipt(receipt);
-  return Boolean(r?.outcome === 'CONFIRMED' && receiptMatchesIntent(r, intent) && snapshot?.consistent &&
+  // G8L-211 F1: the storage side is the receipt's storage (main or the extension storage withdrawn from).
+  const storage = r && kafraStorage(snapshot, r.storId);
+  return Boolean(r?.outcome === 'CONFIRMED' && receiptMatchesIntent(r, intent) && storage &&
     snapshot.charId === r.charId && snapshot.accountId === r.accountId &&
     snapshot.revision >= r.resultingRevision && snapshot.inventoryGeneration >= r.inventoryGenerationAfter &&
-    snapshot.storageGeneration >= r.storageGenerationAfter &&
+    storage.storageGeneration >= r.storageGenerationAfter &&
     (snapshot.inventoryGeneration > r.inventoryGenerationAfter || sideMatches(snapshot, r, 'inventory')) &&
-    (snapshot.storageGeneration > r.storageGenerationAfter || sideMatches(snapshot, r, 'storage')));
+    (storage.storageGeneration > r.storageGenerationAfter || sideMatches(snapshot, r, 'storage')));
 }

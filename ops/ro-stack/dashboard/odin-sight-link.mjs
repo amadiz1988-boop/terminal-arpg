@@ -25,12 +25,13 @@ const encoder = new TextEncoder();
 // eye / selfLv (S16-B): the mounted eye controller (effect, stop, sound, fxEra) and the own base level of the state push.
 // mapCellsFetch (G8L-211 P1): the fetch the map-cells loader uses (odin-map-cells.mjs; the page's own fetch by default).
 // brokenChanged / gaveUp (統推掃尾 V4, user 12/15): the retries ran out (requestFailed, nativeClosed) -> broken, which the eye shows as 維護中 and the
-// page counts once; broken ends when a base arrives, Native's eye is seen on, or the next stream's first push (the connection is a new one).
+// page counts once; broken ends when a base arrives, Native's eye is seen on, the next stream's first push (the connection is a new one), or Native
+// pushes the hero on another map (its MAP full: Legacy and rAthena start a map's sight anew after a map change, MapEngine.js onMapChange -> NOTIFY_ACTORINIT).
 // rbl (G8L-211 07): the plan B packet feed of the session being built (odin-rbl-feed.mjs createRblFeed), or null; it is told of every event
 // the timeline applies, one call each (a base as (undefined, frame)), and closed with the session (odin-rbl-stage.mjs open: Legacy's map is left and freed).
 export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands, eye = () => null, selfLv = () => null,
   mapCellsFetch, rbl = () => null, brokenChanged = () => {}, gaveUp = () => {} }) {
-  let broken = false, afterStreamClose = false, retryGap = false;
+  let broken = false, afterStreamClose = false, retryGap = false, lastMap = null;
   let wanted = false, session = null, nativeEye = null, lossy = false, states = null, cells = null, feed = null;
   // A map whose cells did not load walks on all-walkable cells (odin-map-cells FALLBACK_TYPE): said here, in the eye's own diagnostics and trace.
   let cellsFallback = null;
@@ -254,7 +255,10 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     state(fields) {
       const pushed = Boolean(fields) && Object.hasOwn(fields, 'eye') && fields.eye !== null;
       if (pushed) nativeEye = fields.eye?.on === true;
-      if (broken && (afterStreamClose || (pushed && nativeEye))) setBroken(false); // a new stream's first push, or Native's eye on (opened elsewhere)
+      const map = typeof fields?.map === 'string' && fields.map ? fields.map : null, moved = map !== null && lastMap !== null && map !== lastMap;
+      if (map !== null) lastMap = map;
+      // a new stream's first push, Native's eye on (opened elsewhere), or the hero on another map (R49: given up during a 40 s map change)
+      if (broken && (afterStreamClose || (pushed && nativeEye) || moved)) setBroken(false);
       if (!wanted) {
         // Closed and Native still on: this push is the chance to say so. flushSend drops it if the off is already out, so it is once per failure, not a poll.
         if (nativeEye === true && attempts < REQUEST_MAX_ATTEMPTS) requestSend(false);

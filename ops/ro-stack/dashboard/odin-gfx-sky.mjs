@@ -73,6 +73,8 @@ export function timeOfDay(elev, morning = false) {
 //   blossom／autumn／misty：rAthena 有 snow／sakura／leaves／fog 地圖旗標（src/map/clif.cpp:1590-1621 clif_weather_check），但本服 npc/ 沒有任何一張圖設
 //   （git grep 0 筆），所以照台服常識：天津（amatsu）、崑崙、洛陽＝櫻花；斐揚（payon）、斐揚森林、休格（hugel）＝楓葉；尼芙菲姆、古城外圍＝濃霧。
 const INDOOR = /(?:_in\d*$|^in_|_in_|_dun\d*$|_dun_|^.+_tower\d*$|_cas\d+$|^que_|^job_|^gld_dun|^alde_alche|^sec_|^tha_t\d|_maze|_church$|_castle$)/;
+// 代號沒有 _dun／_in 的洞穴與地下（使用者 12/17：普隆德拉地下水道 prt_sewb1 起霧全白）。對本服 conf/maps_athena.conf 1265 張逐張挑出。
+const UNDERGROUND = /^(?:prt_sewb\d|prt_prison|prt_pri00|\w+_[dm]z?0\d_?i[ab]?$|anthell|orcsdun|moc_pryd|moc_para|moro_cav|gl_prison|gl_sew|gl_cas0|gl_knt|treasure|gefenia|abbey0|abyss_0|thor_v0|thana_|juperos_0|jupe_|clock_01|c_tower|ra_san0|ecl_tdun|cave$|silk_lair|cmd_bhole|lhz_cube|lhz_d_|kh_kiehl|un_bunker|un_bk|ver_tunn|rockmi|mjo_wst|sp_cor|sp_rudus\d|iz_int\d*$|iz_ac0)/;
 const DESERT = /^(?:morocc|moc_|veins|ve_fild|cmd_fild0[5-9])/;
 const SNOW = /^(?:xmas|rachel|ra_fild|ra_temple|odin_tem|lutie|ice_)/;
 const TROPIC = /^(?:comodo|cmd_fild|umbala|um_fild|ayothaya|ayo_fild|amatsu|ama_fild|brasilis|bra_fild|dewata|dew_fild|malaya|ma_fild)/;
@@ -80,7 +82,7 @@ const POLAR = /^xmas/, INDUSTRIAL = /^(?:einbroch|einbech|ein_fild)/, MISTY = /^
 const BLOSSOM = /^(?:amatsu|ama_fild|gonryun|gon_fild|louyang|lou_fild)/, AUTUMN = /^(?:payon|pay_fild|pay_arche|hugel|hu_fild)/;
 export function climateOf(map) {
   const m = String(map ?? '').toLowerCase();
-  if (!m || INDOOR.test(m)) return 'indoor';
+  if (!m || INDOOR.test(m) || UNDERGROUND.test(m)) return 'indoor';
   for (const [name, re] of [['polar', POLAR], ['industrial', INDUSTRIAL], ['misty', MISTY], ['blossom', BLOSSOM], ['autumn', AUTUMN]]) if (re.test(m)) return name;
   return DESERT.test(m) ? 'desert' : SNOW.test(m) ? 'snow' : TROPIC.test(m) ? 'tropic' : 'temperate';
 }
@@ -108,12 +110,13 @@ export const WEATHER = Object.freeze({
   drizzle: W({ cloud: 0.82, sunDim: 0.6, rain: 0.35, fog: 0.07, wind: 0.4 }), // R4 毛毛雨：雨量約 0.35、霧輕（中雨 0.15 的一半）
   rain: W({ cloud: 0.9, sunDim: 0.55, rain: 1, fog: 0.15, wind: 0.6 }),
   storm: W({ cloud: 0.95, sunDim: 0.45, rain: 1.6, fog: 0.25, wind: 1 }),
-  fog: W({ cloud: 0.6, sunDim: 0.55, fog: 1, mist: 1, wind: 0.08 }),
+  // 使用者 12/17：霧天不畫貼地霧團（雜訊紋路像白色網斑，自然景觀不會這樣），只留均勻的霧；工業霧同
+  fog: W({ cloud: 0.6, sunDim: 0.55, fog: 1, wind: 0.08 }),
   snow: W({ cloud: 0.8, sunDim: 0.55, snow: 1, fog: 0.2, wind: 0.35 }),
   sand: W({ cloud: 0.3, sunDim: 0.75, sand: 1, fog: 0.45, wind: 0.9 }),
   sakura: W({ cloud: 0.45, sunDim: 0.95, petal: 1, wind: 0.4 }),
   leaves: W({ cloud: 0.5, sunDim: 0.9, leaf: 1, wind: 0.5 }),
-  smog: W({ cloud: 0.7, sunDim: 0.6, fog: 1, mist: 1, smog: 1, wind: 0.15 }), // R2：霧與霧團拉滿（原廠 cloud3 是全畫面 0.78 的灰褐雲，0.7／0.8 在俯視鏡頭看不出來）
+  smog: W({ cloud: 0.7, sunDim: 0.6, fog: 1, smog: 1, wind: 0.15 }), // R2：霧拉滿（原廠 cloud3 是全畫面 0.78 的灰褐雲，0.7／0.8 在俯視鏡頭看不出來）
 });
 
 // 整數雜湊（splitmix32 縮版），種子＝地圖名＋段號：同一張圖、同一段，每個玩家算出同一個數。
