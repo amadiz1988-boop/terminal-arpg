@@ -48,7 +48,8 @@ export async function runMountFailureCase(scenario, appSource = source) {
     gameEntryBootstrap:null,authenticated:false,disconnectedReturn:false,sessionResume:false,accountCredentials:{},characterAutonomyEligible:false,characterReleaseUsed:false,releaseReauthVerified:false,jobNames:{},LOGIN_REQUEST_TIMEOUT_MS:1000,
     api:async path => {assert.equal(path,'/api/session?view=entry');return {account:{characterId:7,characterName:'fixture'},character,equipment:[]};},
     readLoginHealth:async()=>({ok:true}),oauthReturnNotice:()=>null,show:(n,on=true)=>{n.hidden=!on;},sessionStorage:{getItem:()=>null}};
-  for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio','hydrateCharacterSelectionEquipment']) context[name]=()=>{};
+  for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio','hydrateCharacterSelectionEquipment','primeOdinMapEarly','primeHubLooksEarly']) context[name]=()=>{};
+  context.odinSightWanted=false; // app.js enter: the login-time map / look preloads (#772, #832) read the eye intent; not this case's subject
   const oldFetch=globalThis.fetch,oldWarn=console.warn;
   globalThis.fetch=async url => {
     const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;

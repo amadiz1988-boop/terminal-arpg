@@ -96,6 +96,8 @@ function allocationEntry({db, native, boundary = {}}) {
     sessionCapabilities, playerWorldMapProjection: {},
     waitForCommandResult: native?.waitFor ?? forbidden,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE,
+    // dashboard.mjs boot wiring inside the sliced block (M9b, player-settings.mjs); the allocation path never uses it
+    configurePlayerConfig() {}, getOwnershipStatus: forbidden,
   };
   const vmContext = vm.createContext(context);
   const code = ['queueOwnershipCommand', 'buildAgentCommandInsertSql', 'ownershipCommandReadback', 'commandControllerStatus', 'queueServerAgentSkillPoint']

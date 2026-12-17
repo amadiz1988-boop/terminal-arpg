@@ -49,7 +49,8 @@ export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop
     loadCharacterSelectionAssets:async()=>{},loadCharacterShowcase:async()=>{},preloadCharacterSelectionFrame:async()=>true,preloadShowcaseSource:async()=>{},bodyAsset:()=>'/novice.png',paintRankingCharacter(){legacyPaints++;},
   };
   context.globalThis=context;Object.assign(context,context.window);
-  for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio']) context[name]=()=>{};
+  for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio','primeOdinMapEarly','primeHubLooksEarly']) context[name]=()=>{};
+  context.odinSightWanted=false; // app.js enter: the login-time map / look preloads (#772, #832) read the eye intent; not this case's subject
   vm.createContext(context);
   vm.runInContext(['enter','prepareCharacterSelectionCore','hydrateCharacterSelectionEquipment'].map(fn).join('\n')+'\nglobalThis.enterPublic=enter;',context);
   await context.enterPublic();
