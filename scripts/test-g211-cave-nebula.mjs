@@ -88,7 +88,8 @@ void test('skyLookOf：洞穴＝深空＋那張星雲，不看天氣與時刻（
   assert.equal(environment('prt_fild08', tw('2026-12-10', '12:00'), 'storm', 'yes').indoor, false, 'cave 只認 true');
   setSkyCave('mora.gat', true); assert.equal(skyCaveOf('mora'), true, 'hunt-stage 換圖算好的（含 enclosed）'); assert.equal(skyCaveOf('MORA.rsw'), true);
   assert.equal(skyCaveOf('prt_fild08'), false, '還沒算到的圖：地圖名規則'); assert.equal(skyCaveOf('gef_dun00'), true);
-  setSkyCave('gef_dun00', false); assert.equal(skyCaveOf('gef_dun00'), false, '算好的結果優先'); setSkyCave('', false);
+  setSkyCave('gef_dun00', false); assert.equal(skyCaveOf('gef_dun00'), false, '算好的結果優先');
+  setSkyCave('prt_fild08', 1); assert.equal(skyCaveOf('prt_fild08'), false, 'cave 只認 true'); setSkyCave('', false);
 });
 
 void test('photoOf：洞穴一律星雲；野外只有晴／少雲的夜換星雲，多雲、陰雨、黃昏、白天照舊', () => {
@@ -222,4 +223,74 @@ void test('WebGL2 貼圖：洞穴↔野外白天↔野外星雲夜來回 6 輪�
   assert.deepEqual(ends, Array(18).fill(1), '每次換完存活 1');
   assert.equal(r.urls.length, 18, '每換一次只下載一張'); assert.equal(r.out.at(-1).made - r.out.at(-1).freed, 1);
   assert.ok(r.urls.every(u => /nebula-(trifid|yso)-hd\.webp\?v=|kloofendal/.test(u)), r.urls.join(' '));
+});
+
+// ---- 整台舞台（真的 odin-rbl-stage／odin-hunt-stage／odin-cinema-stage＋Legacy 的 Altitude、Models、Sky，同 test-g211-odin-drone-stage.mjs 的頁）----
+// 換圖（Models.init）時 hunt-stage 用 isCave＋enclosed＋DB.isIndoor 算好洞穴給天空；洞穴裡沒開沉浸（俯瞰）也畫天空（中間與牆外的黑洞透出星雲），野外俯瞰照舊不畫。
+const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+const STAGE_PAGE = `<!doctype html><meta charset="utf-8"><body style="margin:0"><script type="module">
+const out = window.__out = { ready: false };
+try {
+  const V = '/vendor/rbl/';
+  const { createRblStage } = await import('/odin-rbl-stage.mjs');
+  const { default: MapRenderer } = await import(V + 'Renderer/MapRenderer.js');
+  const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
+  const { default: Altitude } = await import(V + 'Renderer/Map/Altitude.js');
+  const { default: Models } = await import(V + 'Renderer/Map/Models.js');
+  const { default: Sky } = await import(V + 'Renderer/Effects/Sky.js');
+  const { enclosed } = await import('/odin-hunt-director.mjs');
+  const { skyCaveOf } = await import('/odin-gfx-sky.mjs');
+  const { setSkyLook } = await import('/odin-sky.mjs');
+  Models.init = function () {};
+  MapRenderer.onRender = function () {};
+  const stage = createRblStage({ scope: { maps: ['prontera'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }), exploring: () => false });
+  stage.size(120, 260, 1);
+  MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
+  const feed = stage.open();
+  feed.feed(undefined, { k: 'base', map: 'prontera', self: { id: 10, kd: 'pc', cls: 0, x: 50, y: 50, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'n', look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] } });
+  // 一張 100×100 的圖：walls＝每 4 格一道 1 格寬的牆（高 h），其餘可走平地
+  const enter = (name, wall) => {
+    const W = 100, cells = new Float32Array(W * W * 5);
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const k = (y * W + x) * 5, high = wall !== 0 && (x % 4 === 2 || y % 4 === 2); for (let c = 0; c < 4; c++) cells[k + c] = high ? wall : 0; cells[k + 4] = high ? 0 : Altitude.TYPE.WALKABLE; }
+    MapRenderer.currentMap = name + '.gat'; Altitude.init({ width: W, height: W, cells }); Models.init(null, { buffer: new Float32Array(0) });
+    return { cave: skyCaveOf(name), shut: enclosed(W, W, (x, y) => Altitude.getCellHeight(x, y), (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)) };
+  };
+  const gl = Renderer.gl, mv = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -10, 1]), proj = new Float32Array([1.2, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0]);
+  Sky.init(gl, 'prt_fild08.rsw'); // Legacy 的天空：不在 WeatherTable.sky 的圖＝黑、不畫雲（Sky.js:53-58）
+  const draws = look => { setSkyLook(look); let n = 0; const real = gl.drawArrays; gl.drawArrays = (...a) => { n++; return real.apply(gl, a); }; try { Sky.render(gl, mv, proj, { exist: false }, 1000); } finally { gl.drawArrays = real; } return n; };
+  out.dungeon = enter('gef_dun00', 0); out.field = enter('prt_fild08', 0);
+  out.wallUp = enter('prt_fild08', 40); out.wallDown = enter('prt_fild08', -40); out.after = enter('prt_fild07', 0);
+  out.caveSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], cave: true, nebula: 'trifid' });
+  out.fieldSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], nebula: 'trifid' });
+  out.offSky = draws(null);
+  out.ready = true;
+} catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
+</script>`;
+void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩條路都通到天空）；洞穴俯瞰也畫天空、野外與關畫面增強的俯瞰照舊不畫', { timeout: 120000 }, async () => {
+  const { createServer } = await import('node:http'), { extname } = await import('node:path'), { chromium } = await import('playwright');
+  const { rblKeyOfPath } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs');
+  const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname;
+    if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(STAGE_PAGE); return; }
+    if (rblKeyOfPath(path) !== null || path.includes('..') || !TYPES[extname(path)]) { res.writeHead(404); res.end(); return; }
+    try { const body = readFileSync(new URL(`.${decodeURIComponent(path)}`, DASH)); res.writeHead(200, { 'content-type': TYPES[extname(path)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+  const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const out = await (await page.waitForFunction(() => window.__out?.ready && window.__out, null, { timeout: 60000 })).jsonValue();
+    assert.equal(out.error, undefined, out.error);
+    assert.deepEqual(out.dungeon, { cave: true, shut: false }, '地下城：沒有牆也是洞穴（地圖名規則）');
+    assert.deepEqual(out.field, { cave: false, shut: false }, '野外平地不是');
+    const wall = [out.wallUp, out.wallDown].find(w => w.shut);
+    assert.ok(wall, `其中一個方向的牆是 enclosed ${JSON.stringify([out.wallUp, out.wallDown])}`);
+    assert.equal(wall.cave, true, 'enclosed 的野外名也是洞穴（hunt-stage 交給天空）');
+    assert.deepEqual(out.after, { cave: false, shut: false }, '換到下一張圖重算');
+    assert.equal(out.caveSky, 1, '洞穴：俯瞰（沒開沉浸）也畫天空');
+    assert.equal(out.fieldSky, 0, '野外俯瞰照舊不畫'); assert.equal(out.offSky, 0, '關畫面增強（原本的晴天）俯瞰不畫');
+    assert.deepEqual(errors.filter(e => !/sky photo|Failed to load|404/i.test(e)), []);
+  } finally { await browser.close(); await new Promise(ok => server.close(ok)); }
 });

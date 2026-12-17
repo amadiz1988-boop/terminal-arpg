@@ -85,7 +85,7 @@ export const SKY_PHOTOS = Object.freeze({
   dusk: photo('belfast_sunset', 0.65, { sha256: '209798dd67bf73df643d5afb8c64e41e95e0538e18eac53ee6f1222023dd7917', bytes: 68640 }, { sha256: 'e827e4efe26db35903671662aeffd3bf034e76322c861b9ba4b7bf201d729bc2', bytes: 22070 }),
   night: photo('qwantani_moonrise', 0.598, { sha256: '8a593d3c9865b51baed8c497381018363f3d4db24e5e7a11d0bbe0cfe2fdf1f8', bytes: 182456 }, { sha256: 'b7db9fe04b3e1d8bba531727031f371d2873c8785c50c12a1d48d0e0797bbd08', bytes: 40450 }),
 });
-// 星雲（cave-nebula）：NASA／ESA／CSA 公開影像（署名在設定頁 odin-sky-credits），方形裁切、飽和 0.9＋gamma 1.15 已烘進檔（nebula-compare 示意圖 mock.py），
+// 星雲（cave-nebula）：NASA／ESA／CSA 公開影像（署名：index.html 系統設定頁最下方 #skyCredits），方形裁切、飽和 0.9＋gamma 1.15 已烘進檔（nebula-compare 示意圖 mock.py），
 // gain＝畫的時候的亮度（示意圖 0.55～0.62：不要太亮，角色與傷害數字永遠最顯眼）；place＝立體投影平面上的 [中心 x, 中心 y, 半徑]（整片天 [0, 0, 0.86]；
 // lion＝天上一顆發光的大眼睛，不鋪滿天）。和照片同一套下載、上傳、交叉淡入；檔案同樣不進 Git、放 public/ro/client/sky/。
 const nebula = (file, gain, place, big, small) => Object.freeze({ file, gain, nebula: true, place: Object.freeze(place), big: Object.freeze(big), small: Object.freeze(small) });
@@ -117,7 +117,7 @@ export function photoOf(l) {
   return cover >= 0.33 ? 'cloudy' : 'clear';
 }
 // 照片越晚越暗（night 0～1，skyLookOf；夜景照片在夜深＝PHOTO.night，雨夜的陰天照片也是）；星雲隨夜深從 0 亮到自己的 gain（night 0.4→0.9：黃昏→夜→清晨平滑，洞穴 night＝1）
-const gainOf = (l, kind) => { const e = entryOf(kind), n = Number(l.night) || 0; return e.nebula ? [0, 0, 0].map(() => e.gain * Math.min(1, Math.max(0, (n - 0.4) / 0.5))) : PHOTO.night.map(g => 1 + (g - 1) * n); };
+const gainOf = (l, kind) => { const e = entryOf(kind), n = Number(l.night) || 0; if (!e.nebula) return PHOTO.night.map(g => 1 + (g - 1) * n); const g = e.gain * Math.min(1, Math.max(0, (n - 0.4) / 0.5)); return [g, g, g]; };
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, sunTimes, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, caveNebula, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, nightOf, setSkyCave, sunTimes, weatherAt, wildNebula } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { DEFAULT_LOOK, PHOTO, SKY_PHOTOS, createSky, photoOf, setSkyLook, skyLook, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
@@ -294,6 +294,16 @@ function gfxRig(map, vendor = {}, Camera = null) {
   return { ...f, gfx, frame, ours, setRain: v => { rain = v; } };
 }
 
+void test('odin-gfx 接線（cave-nebula）：換圖算好的洞穴（含 enclosed）沒有天氣、天空是那張洞穴星雲；野外晚上帶今晚那張；建築室內照舊', () => {
+  const ms = tw('2026-12-10', '21:00'), sky = map => { const r = gfxRig(map); r.gfx.forceTime(ms); r.gfx.forceWeather('rain'); r.frame(); r.frame(); return { env: r.gfx.diagnostics().env, look: skyLook() }; };
+  setSkyCave('prt_fild08', true); const shut = sky('prt_fild08');
+  assert.equal(shut.env.weather, 'clear', 'enclosed 洞穴不下雨'); assert.deepEqual([shut.look.cave, shut.look.nebula], [true, caveNebula('prt_fild08')]);
+  setSkyCave('', false); const wet = sky('prt_fild08');
+  assert.equal(wet.env.weather, 'rain'); assert.equal(wet.look.cave, undefined); assert.equal(wet.look.nebula, wildNebula('prt_fild08', nightOf(ms)), '野外：今晚那張（雨夜由 photoOf 照舊用雲）');
+  assert.equal(sky('gef_dun00').look.cave, true, '地下城名＝洞穴');
+  setSkyCave('prt_in', false); assert.equal(sky('prt_in').look, DEFAULT_LOOK, '建築室內（hunt-stage 用 DB.isIndoor 算成不是洞穴）：原本的晴天'); setSkyCave('', false);
+  setSkyLook(null);
+});
 void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原廠同一種在跑就不疊；室內不畫', () => {
   for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2]]) {
     const r = gfxRig(map); r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame();
