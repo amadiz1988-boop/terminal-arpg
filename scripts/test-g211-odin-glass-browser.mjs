@@ -14,6 +14,7 @@
 // R41 整合：螢幕花葉（odin-gfx-glsl PARTICLE_VS 種類 3／4）已由天氣補齊（b1298075e）退休、改世界座標批次（odin-gfx-weather.mjs，測試在 test-g211-odin-gfx-weather.mjs），
 // 這裡的花瓣軌跡量測與 11 個花瓣變異一併移除；水滴、雨後水點、擦拭、霧、光暈等玻璃本體照舊。
 // 每條規則下面都有變異，各自要讓某一條變紅。
+import { GAME_DAY, GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -21,7 +22,7 @@ import test from 'node:test';
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const SOURCE = readFileSync(new URL('odin-glass.mjs', DASH), 'utf8'), EXPLORE = readFileSync(new URL('odin-explore.mjs', DASH), 'utf8'), GLSL = readFileSync(new URL('odin-glass-glsl.mjs', DASH), 'utf8');
 const GFX_GLSL = readFileSync(new URL('odin-gfx-glsl.mjs', DASH), 'utf8');
-const ORIGIN = 'http://glass.test', CW = 120, CH = 200, BW = 360, BH = 600, T = h => Date.parse(`2026-12-10T${h}:00+08:00`);
+const ORIGIN = 'http://glass.test', CW = 120, CH = 200, BW = 360, BH = 600, T = h => { const [a, b] = h.split(':').map(Number); return GAME_EPOCH + (4100 + (a + b / 60) / 24) * GAME_DAY; };
 
 async function measure(glassSource = SOURCE, exploreSource = EXPLORE, glslSource = GLSL, gfxGlslSource = GFX_GLSL) {
   const { chromium } = await import('playwright');
@@ -97,7 +98,7 @@ async function measure(glassSource = SOURCE, exploreSource = EXPLORE, glslSource
       window.__wipe = v => { wipe = v; looks.length = 0; };
       window.__looks = () => looks.slice();
       return res;
-    }, { CW, CH, BW, BH, HEARTFELT_STATIC, MS: { night: T('23:00'), noon: T('12:00'), dawn: T('06:50') } });
+    }, { CW, CH, BW, BH, HEARTFELT_STATIC, MS: { night: T('23:00'), noon: T('12:00'), dawn: T('06:25') } });
     const drag = async wipe => { // 右半邊（不是搖桿區）、離邊 >20 px：按下、拖 60 px、放開
       await page.evaluate(v => window.__wipe(v), wipe);
       await page.mouse.move(300, 300); await page.mouse.down(); await page.mouse.move(330, 300, { steps: 3 }); await page.mouse.move(360, 300, { steps: 3 }); await page.mouse.up();

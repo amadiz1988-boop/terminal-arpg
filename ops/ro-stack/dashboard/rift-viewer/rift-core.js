@@ -142,7 +142,8 @@ export function createTimeline({ delayMs = COMBAT_TIMELINE.playbackDelayMs, maxQ
   }
   // listen(fn): the one per-event sink (null to stop); a closed eye resets the timeline and its owner drops the sink.
   const listen = fn => { sink = typeof fn === 'function' ? fn : null; };
-  return { ingest, advance, due, view, reset, listen, store, offset: () => serverClock.offset() };
+  // blocked(): waiting for a base (a hole in ss, a refused frame, an end)
+  return { ingest, advance, due, view, reset, listen, store, blocked: () => blocked, offset: () => serverClock.offset() };
 }
 
 // M51: the picture's eye is open only while Native's pushed state says eye.on === true (notify `eye`,
