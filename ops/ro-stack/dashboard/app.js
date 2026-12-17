@@ -6662,6 +6662,8 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       if (resolvedMonster?.asset?.webPath) {
         const portrait = document.createElement('img');
         portrait.className = 'monster-icon';
+        portrait.loading = 'lazy'; // G8L-211 R8: a page lists up to 30+ monsters; decode only what scrolls into view
+        portrait.decoding = 'async';
         portrait.src = resolvedMonster.asset.webPath;
         portrait.alt = '';
         portrait.title = roAssetTooltip(resolvedMonster, monster);

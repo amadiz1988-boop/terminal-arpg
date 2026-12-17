@@ -370,6 +370,45 @@ void test('map-info drops and Zeny rows equal Native mob_db Drops, monster by mo
   assert.ok(monsters > 2500 && zenyRows > 9000, `read ${monsters} monsters, ${zenyRows} Zeny rows`);
 });
 
+// R8 C (owner 12/17: 天翼之鍊的怪物好像沒有圖片): every monster a map-info page lists resolves (ops/ro-stack/ro-asset-resolver.mjs, the
+// same lookup /api/ro-assets feeds app.js) to a Chinese name and a portrait, and the portrait is a shipped file: one of the 127 private
+// package files (docs/project-control/web-runtime-assets-manifest-v1.2.0.json) or one the R8 record lists (scripts/build-ro-monster-thumbnails.mjs),
+// with the same SHA-256. Only the record's `missing` monsters (no 2D sprite: 3D .gr2 models) have none; nothing stands in for them.
+void test('map-info monsters: each resolves to a Chinese name and a shipped portrait; only 2D-less monsters lack one', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { resolveMonsterAsset } = await import('../ops/ro-stack/ro-asset-resolver.mjs');
+  const thumbs = JSON.parse(readFileSync(join(repo, 'docs/project-control/g211-monster-thumbs-v1-private-assets.json'), 'utf8'));
+  const shipped = new Map(thumbs.files.map(f => [`${thumbs.publicRoot}${f.path}`, f.sha256]));
+  const owner = new Map(thumbs.files.flatMap(f => f.mobIds.map(id => [id, `${thumbs.publicRoot}${f.path}`])));
+  for (const [id, path] of Object.entries(thumbs.sharedWithExisting)) owner.set(Number(id), path);
+  const recordPaths = new Set(thumbs.files.map(f => `${thumbs.publicRoot}${f.path}`));
+  for (const a of JSON.parse(readFileSync(join(repo, 'docs/project-control/web-runtime-assets-manifest-v1.2.0.json'), 'utf8')).assets)
+    if (/^public\/ro\/client\/monsters\/[^/]+\.webp$/.test(a.relative_path)) shipped.set(a.relative_path.slice('public'.length), a.sha256);
+  const missing = new Map(thumbs.missing.map(m => [m.mobId, m.reason]));
+  assert.deepEqual([...new Set(missing.values())], ['3d-model-gr2'], 'the only reason a monster has no portrait');
+  const seen = new Set();
+  for (const file of readdirSync(join(repo, 'public/ro/data/map-info')).filter(name => name.endsWith('.json'))) {
+    for (const mob of JSON.parse(readFileSync(join(repo, 'public/ro/data/map-info', file), 'utf8')).monsters) {
+      if (seen.has(mob.id)) continue;
+      seen.add(mob.id);
+      assert.doesNotMatch(mob.name, /^怪物 #\d+$/, `${file} ${mob.id} name`);
+      const hit = resolveMonsterAsset({ mobId: mob.id, name: mob.name });
+      assert.equal(hit.mobId, mob.id, `${mob.id} resolves to its own entry`);
+      assert.match(hit.name ?? '', /\p{Script=Han}/u, `${mob.id} resolver name`);
+      if (missing.has(mob.id)) { assert.equal(hit.asset?.webPath, undefined, `${mob.id} has no portrait`); continue; }
+      const path = hit.asset?.webPath;
+      assert.ok(shipped.has(path), `${mob.id} portrait ${path} is a shipped file`);
+      assert.equal(hit.thumbnail.webSha256, shipped.get(path), `${mob.id} portrait hash`);
+      // its own look: the record names this monster for that file; a monster the record does not name keeps one of the 127 originals
+      if (owner.has(mob.id)) assert.equal(path, owner.get(mob.id), `${mob.id} portrait is its own look`);
+      else assert.ok(!recordPaths.has(path), `${mob.id} borrows ${path}`);
+    }
+  }
+  assert.equal(seen.size, 1491, 'monster species on map-info pages');
+  assert.equal(thumbs.fileCount, thumbs.files.length);
+  assert.equal(new Set(thumbs.files.map(f => f.path)).size, thumbs.files.length, 'one file per look');
+});
+
 void test('TW monsters: the 11 TalesWeaver hit sounds their ACTs play are in the record, from the TW tree (odin-tw-mob-sound.mjs readies them)', async () => {
   const { TW_HIT_WAVS } = await import('../ops/ro-stack/dashboard/odin-tw-mob-sound.mjs');
   const { TW_DIR } = await import('./lib/odin-rbl-tw.mjs');

@@ -29,7 +29,7 @@
     },
     {
       "id": 2665,
-      "name": "怪物 #2665",
+      "name": "狡猾安息者",
       "level": 125,
       "count": 2
     }
@@ -73,7 +73,7 @@
     },
     {
       "id": 1710,
-      "name": "怪物 #1710",
+      "name": "達納托斯的絕望",
       "level": 129,
       "count": 3,
       "isMvp": false
@@ -423,7 +423,7 @@
     {
       "id": 2665,
       "aegisName": "C5_SHELTER",
-      "name": "怪物 #2665",
+      "name": "狡猾安息者",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -638,7 +638,7 @@
     {
       "id": 1710,
       "aegisName": "G_THA_DESPERO",
-      "name": "怪物 #1710",
+      "name": "達納托斯的絕望",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

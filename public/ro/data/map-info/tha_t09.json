@@ -29,7 +29,7 @@
     },
     {
       "id": 2650,
-      "name": "怪物 #2650",
+      "name": "狡猾慰勞者",
       "level": 123,
       "count": 2
     }
@@ -73,7 +73,7 @@
     },
     {
       "id": 1712,
-      "name": "怪物 #1712",
+      "name": "達納托斯的苦惱",
       "level": 129,
       "count": 3,
       "isMvp": false
@@ -362,7 +362,7 @@
     {
       "id": 2650,
       "aegisName": "C5_SOLACE",
-      "name": "怪物 #2650",
+      "name": "狡猾慰勞者",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -654,7 +654,7 @@
     {
       "id": 1712,
       "aegisName": "G_THA_DOLOR",
-      "name": "怪物 #1712",
+      "name": "達納托斯的苦惱",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

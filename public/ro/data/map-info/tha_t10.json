@@ -29,7 +29,7 @@
     },
     {
       "id": 2684,
-      "name": "怪物 #2684",
+      "name": "憤怒代行刑者",
       "level": 121,
       "count": 2
     }
@@ -73,7 +73,7 @@
     },
     {
       "id": 1711,
-      "name": "怪物 #1711",
+      "name": "達納托斯的悲哀",
       "level": 129,
       "count": 3,
       "isMvp": false
@@ -265,7 +265,7 @@
     {
       "id": 2684,
       "aegisName": "C4_RETRIBUTION",
-      "name": "怪物 #2684",
+      "name": "憤怒代行刑者",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -658,7 +658,7 @@
     {
       "id": 1711,
       "aegisName": "G_THA_MAERO",
-      "name": "怪物 #1711",
+      "name": "達納托斯的悲哀",
       "count": 3,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

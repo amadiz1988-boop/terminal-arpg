@@ -29,7 +29,7 @@
     },
     {
       "id": 2726,
-      "name": "怪物 #2726",
+      "name": "菁英監視者",
       "level": 127,
       "count": 2
     }
@@ -66,7 +66,7 @@
     },
     {
       "id": 1709,
-      "name": "怪物 #1709",
+      "name": "達納托斯的憎恨",
       "level": 129,
       "count": 4,
       "isMvp": false
@@ -509,7 +509,7 @@
     {
       "id": 2726,
       "aegisName": "C3_OBSERVATION",
-      "name": "怪物 #2726",
+      "name": "菁英監視者",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -594,7 +594,7 @@
     {
       "id": 1709,
       "aegisName": "G_THA_ODIUM",
-      "name": "怪物 #1709",
+      "name": "達納托斯的憎恨",
       "count": 4,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
