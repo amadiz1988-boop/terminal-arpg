@@ -625,6 +625,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
     level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    contextRestored() { sent.clear(); thunder.contextRestored(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     degraded: () => mode === 'std' && level > startLevel(), // 設定頁那行字：標準被自動降過
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
