@@ -80,6 +80,7 @@ function stickTrace(view, storage, now, camera) {
   const link = Object.assign(view.document.createElement('a'), { className: 'odin-explore-stickdbg', textContent: '匯出搖桿軌跡', href: '#' });
   link.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9;font:12px sans-serif;color:#fff;background:#0008;padding:4px 6px';
   link.addEventListener('click', () => {
+    if (link.href.startsWith('blob:')) view.URL.revokeObjectURL(link.href); // G8L-211 leak-guard: one export at a time
     link.href = view.URL.createObjectURL(new view.Blob([JSON.stringify({ v: 1, ua: view.navigator.userAgent, presses: load() })], { type: 'application/json' }));
     link.download = `stickdbg-${Date.now()}.json`;
   });

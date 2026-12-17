@@ -3773,6 +3773,7 @@ const BGMDBG_KEY = 'ghost-island.bgmdbg.v1', BGMDBG_ROWS = 3000;
   const link = Object.assign(document.createElement('a'), { className: 'bgmdbg-export', textContent: '匯出音樂紀錄', href: '#' });
   link.style.cssText = 'position:fixed;right:8px;top:8px;z-index:9;font:12px sans-serif;color:#fff;background:#0008;padding:4px 6px';
   link.addEventListener('click', () => {
+    if (link.href.startsWith('blob:')) URL.revokeObjectURL(link.href); // G8L-211 leak-guard: one export at a time
     link.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, ua: navigator.userAgent, rows: load() })], { type: 'application/json' }));
     link.download = `bgmdbg-${Date.now()}.json`;
   });
