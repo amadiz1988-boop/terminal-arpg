@@ -5,7 +5,7 @@
 // - 接線：一幀一次 drawArrays；原廠同一種天氣在跑時不疊；原廠雲霧 effectID／effectId 大小寫 bug 外包修。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, sunTimes, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, sunTimes, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { CLOUDS, DEFAULT_LOOK, SKY_SHADERS, setSkyLook, skyLook } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
@@ -18,6 +18,13 @@ import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.
 const tw = (date, hm) => Date.parse(`${date}T${hm}:00+08:00`);
 const twHour = ms => ((ms + 8 * 3600e3) % 86400e3) / 3600e3;
 const ODD = [null, undefined, 0, '', false, 'toString', '__proto__', 'constructor', 'hasOwnProperty'];
+
+void test('落葉頻率（使用者 12/17「楓葉出現頻率很高」）：場景零星落葉約五分之一的天氣段才飄、同氣候同一段一致；落葉天只剩一成左右', () => {
+  const N = 4000, ks = Array.from({ length: N }, (_, k) => k), share = map => ks.filter(k => leavesNow(map, k)).length / N;
+  for (const map of ['prt_fild08', 'payon']) assert.ok(share(map) > 0.15 && share(map) < 0.25, `${map} ${share(map)}`);
+  assert.ok(ks.every(k => leavesNow('prt_fild08', k) === leavesNow('prt_fild05', k)));
+  const w = WEATHER_WEIGHTS.autumn; assert.ok(w.leaves / Object.values(w).reduce((a, b) => a + b) < 0.1);
+});
 
 // ---- 圖→天氣候選表 ----
 void test('weather: 圖→天氣候選表（Legacy 地圖表＋台服常識）；奇怪的輸入一律當室內', () => {

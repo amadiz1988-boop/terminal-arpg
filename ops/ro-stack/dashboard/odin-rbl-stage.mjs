@@ -41,7 +41,7 @@ import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
-import { installHunt } from './odin-hunt-stage.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
+import { installHunt } from './odin-hunt-stage.mjs'; import { countGl } from './odin-hunt-diary.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -371,7 +371,7 @@ function boot(aliases) {
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
-  Renderer.gl = getContext(Renderer.canvas);
+  Renderer.gl = getContext(Renderer.canvas); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), level => gfxLevel(level))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv, () => glassOn()); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
@@ -427,7 +427,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
   if (!twSound) { const twMobs = twMobIds(tables?.npc); twSound = installTwMobSound({ EntityManager, Client, each: cb => EntityManager.forEach(cb), isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job) }); } // G8L-211 R5 天翼怪受擊音效進場就備好（odin-tw-mob-sound.mjs）
-  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring }); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
+  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } const immersive = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }) }); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);

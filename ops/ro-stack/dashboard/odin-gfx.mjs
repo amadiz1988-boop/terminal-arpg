@@ -13,7 +13,7 @@ import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { setSkyLook } from './odin-sky.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch } from './odin-gfx-glsl.mjs';
-import { WEATHER, environment, gust, nightSeed, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
+import { WEATHER, environment, gust, leavesNow, nightSeed, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 import { gustBurst, installRain, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
@@ -584,7 +584,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const hideFoliage = vendor || v.sakura || w.rain > 0.02 || WEATHER[w.kind].rain > 0;
     // 場景標記沿用 R6；比照 Legacy SakuraWeatherEffect.js:280-394，用同一個世界座標批次，不疊加排程花葉。
     const ambient = (w.kind === 'clear' || w.kind === 'cloudy') && !w.petal && !w.leaf ? scene?.particle : null;
-    return { tier, target: { snow: vendor || v.snow ? 0 : w.snow, petal: hideFoliage ? 0 : w.petal + (ambient === 'petal' ? 0.18 : 0), leaf: hideFoliage ? 0 : w.leaf + (ambient === 'leaf' ? 0.18 : 0), mist: v.cloud ? 0 : w.mist },
+    return { tier, target: { snow: vendor || v.snow ? 0 : w.snow, petal: hideFoliage ? 0 : w.petal + (ambient === 'petal' ? 0.18 : 0), leaf: hideFoliage ? 0 : w.leaf + (ambient === 'leaf' && leavesNow(mapName, w.segment) ? 0.18 : 0), mist: v.cloud ? 0 : w.mist },
       fireworks: show && !v.pokjuk ? { ...show, nowMs: show.show === forcedShow ? forcedShow.start + now() - forcedPerf : ms } : null }; // 強制放的那一場照真的時間走（forceTime 固定時刻時也會炸開）
   }
   function drawWeather() {
