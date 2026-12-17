@@ -66,7 +66,7 @@ async function measure(glassSource = SOURCE, exploreSource = EXPLORE, glslSource
       const res = { off: shot(false, 'rain'), rain: shot(true, 'rain'), dry: shot(true, 'clear'), box: BOX,
         brightOff: shot(false, 'cloudy', MS.night, 1, 1), after: shot(true, 'cloudy', MS.night, 1, 1), // 雨後陰天、亮石板路
         fog: shot(true, 'fog', MS.noon), dawn: shot(true, 'clear', MS.dawn) };
-      heroAt = [0.1, 0.5]; res.fogLeft = shot(true, 'fog', MS.noon); res.offLeft = shot(false, 'fog', MS.noon); heroAt = [0.5, 0.5]; // 主角走到畫面左邊（鏡頭導演）：主角那一圈也不起霧
+      heroAt = [0.1, 0.5]; res.fogLeft = shot(true, 'fog', MS.noon); res.offLeft = shot(false, 'fog', MS.noon); heroAt = [0.5 + 0.21 * CH / CW, 0.616]; res.dryOnPane = shot(true, 'clear'); heroAt = [0.5, 0.5]; // 主角走到畫面左邊（鏡頭導演）：主角那一圈也不起霧
       // 斜流（想改點 4）：直接畫水滴場 60×100，同一時刻 uSlant 0／0.5
       const { DROPS_FS, GLASS_VS } = await import('/odin-glass-glsl.mjs');
       let dp = createShaderProgram(gl, GLASS_VS, DROPS_FS); const fbT = gl.createTexture(), fb = gl.createFramebuffer();
@@ -156,8 +156,11 @@ function check(r) {
   if (!(sz.tiny <= TINY_MAX)) bad.push(`after rain: too many tiny specks (${sz.tiny.toFixed(3)} > ${TINY_MAX}; looks like dirt, not drops)`);
   const d = diff(r.rain.px, r.off.px, inBox);
   if (d !== 0) bad.push(`rain: the damage numbers' box changed (${d.toFixed(2)})`);
-  if (r.dry.active) bad.push('dry: the glass pass runs');
-  if (diff(r.dry.px, r.off.px, () => true) !== 0) bad.push('dry: the picture differs from no glass');
+  // 使用者 12/17：乾玻璃淡淡看得到斜反光（夜裡也有），主角那一圈不蓋
+  if (!r.dry.active) bad.push('dry: the glass pass does not run');
+  const dryAll = diff(r.dry.px, r.off.px, () => true), dryHero = diff(r.dryOnPane.px, r.off.px, (x, y) => Math.hypot((x / CW - 0.5) * (CW / CH) - 0.21, (y / CH - 0.616) * 1.25) < 0.12); // 主角剛好走到斜反光底下
+  if (!(dryAll > 0.2 && dryAll < 8)) bad.push(`dry: the pane is invisible or too strong (${dryAll.toFixed(2)})`);
+  if (dryHero !== 0) bad.push(`dry: the pane covers the hero (${dryHero.toFixed(2)})`);
   // G2
   const after = marks(r.after.px, r.brightOff.px, edge);
   if (!(after > AFTER_MIN)) bad.push(`after rain on bright stone: the still drops are hard to see (${after.toFixed(4)} ≤ ${AFTER_MIN})`);
@@ -199,7 +202,9 @@ const MUTANTS = {
   stillOneSize: ['glsl', 'mix(.1, .38, pow(fract(n.y * 31.7), 2.))', '.3'],
   sizesInRain: ['glsl', 'float r = mix(.3, mix(.1, .38, pow(fract(n.y * 31.7), 2.)), frozen);', 'float r = mix(.1, .38, pow(fract(n.y * 31.7), 2.));'],
   stillRandomBrightness: ['glsl', 'step(.7, fract(n.z * 10.))', 'fract(n.z * 10.)'],
-  dryStillRuns: ['glass', '&& params.on &&', '&&'],
+  paneOff: ['glsl', 'if (uPane > 0.001) {', 'if (false) {'],
+  paneOnHero: ['glsl', '* uPane * 0.11 * edge;', '* uPane * 0.11;'],
+  paneNotSent: ['glass', "['uPane', p.pane]", "['uPane', 0]"],
   wipeIgnored: ['explore', '    if (wipe(event.clientX, event.clientY)) return; // the glass\'s finger: no turn\n', ''],
   wipeAlways: ['explore', 'if (wipe(event.clientX, event.clientY)) return;', 'if (true) return;'],
   stillRimNotStronger: ['glsl', '(0.18 + 0.32 * still) * rim', '0.18 * rim'],
@@ -212,7 +217,7 @@ const MUTANTS = {
   ghostOff: ['glsl', 'add += g * uGhost * 0.3 * edge; }', '}'],
   ghostNotSent: ['glass', "['uGhost', p.ghost]", "['uGhost', 0]"],
   flareNotSent: ['glass', "['uFlare', p.flare]", "['uFlare', 0]"],
-  dryNightRuns: ['glass', "out.on = rain > 0.005 || w > 0.005 || fog > 0.02 || out.sheen > 0.02;", 'out.on = true;'],
+  dryNightStops: ['glass', ' || out.pane > 0.02;', ';'],
 };
 void test('odin-glass G1＋G2：每個變異都讓某一條變紅', { timeout: 900000 }, async t => {
   for (const [name, [file, from, to]] of Object.entries(MUTANTS)) {
