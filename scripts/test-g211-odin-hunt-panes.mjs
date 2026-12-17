@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPanes } from '../ops/ro-stack/dashboard/odin-hunt-panes.mjs';
+import { trackGlState } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 
 const W = 1170, H = 2532;
 function fakeGl() {
@@ -49,6 +50,27 @@ void test('panes: the copy reads the default framebuffer, sized to the box only;
   p.draw(f.gl);
   assert.equal(f.snapshot(), before, 'state after draw');
   assert.deepEqual(f.calls.filter(c => c[0] === 'draw').at(-1).slice(0, 5), ['draw', null, false, false, 'prog'], 'pasted on the screen, no blend, no depth test');
+});
+
+// G8L-211 iphone-hang 18:00（Fable 第二意見 D）：kept() 每格每幀約 18 個 getParameter／isEnabled，Chrome／WebKit 要等 GPU 程序同步。
+// 給了 odin-gfx 的 trackGlState，take／draw 一次都不查，還原後的狀態和查 GL 的版本一樣。
+void test('panes (iphone-hang): with odin-gfx trackGlState, take and draw ask GL nothing and still give every binding and switch back', () => {
+  const f = fakeGl(), raw = f.gl.getParameter;
+  let asked = 0; // FRAMEBUFFER_BINDING is DRAW_FRAMEBUFFER_BINDING in WebGL2 (one enum); the fake keeps the DRAW name
+  f.gl.getParameter = k => { asked++; return raw(k === 'FRAMEBUFFER_BINDING' ? 'DRAW_FRAMEBUFFER_BINDING' : k); };
+  const isOn = f.gl.isEnabled; f.gl.isEnabled = k => { asked++; return isOn(k); };
+  trackGlState(f.gl);
+  const p = createPanes({ track: trackGlState }), before = f.snapshot();
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R); // the first take builds the program: its link status is asked once (prepare / build)
+  asked = 0;
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R);
+  assert.equal(f.snapshot(), before, 'state after take');
+  p.show('c1', [[10, 10], [500, 10], [500, 900], [10, 900]]); p.draw(f.gl);
+  assert.equal(f.snapshot(), before, 'state after draw');
+  assert.equal(asked, 0, 'no getParameter / isEnabled in a frame');
+  Object.assign(f.gl, { bindTexture: f.gl.bindTexture }); f.gl.activeTexture('TEXTURE0'); f.gl.bindTexture('TEXTURE_2D', 'other'); f.gl.activeTexture('TEXTURE3');
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R);
+  assert.equal(JSON.parse(f.snapshot()).tex.TEXTURE0, 'other', 'a binding changed by Legacy since is the one given back');
 });
 
 void test('panes: hidden or not yet taken is not pasted; the comic ending frees every texture, the scratch one too', () => {

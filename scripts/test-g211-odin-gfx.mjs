@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GFX, LEVEL, puddleTable, lightAt, trackGlState, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, LEVEL, puddleTable, lightAt, trackGlState, GL_LOW, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { BAKE_FLOOR, BAKE_LIGHT, BAKE_MANIFEST, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, rainSwell } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { RAIN, RAIN_FS, rainDrops } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
@@ -238,6 +238,30 @@ void test('odin-gfx install: 每幀 0 次 gl.getParameter（Chrome 要和 GPU �
   base.blendFuncSeparate('a', 'b', 'c', 'e'); base.bindFramebuffer(3, 'D');
   assert.deepEqual([st.blend, st.fb], [['a', 'b', 'c', 'e'], 'D']);
   assert.equal(seen.length, 10, 'every call still reaches GL');
+});
+
+// iphone-hang（接 #911 的轉發殼 odin-rbl-context.mjs）：trackGlState 往下呼叫的那一層向殼登記（GL_LOW），殼在 boot 結束換成原生、換新環境換回殼；
+// reread：換了新環境，記的狀態照新環境重查。
+void test('trackGlState (iphone-hang): the layer under each wrap is handed to the shell (GL_LOW) and swapped by it; the panes wraps only on full; reread asks the new context', () => {
+  const via = [], setters = new Map();
+  let bound = 'T0';
+  const gl = { FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, ARRAY_BUFFER: 4, TEXTURE_2D: 9, TEXTURE0: 10, TEXTURE_BINDING_2D: 11, ACTIVE_TEXTURE: 12,
+    getParameter: k => (k === 11 ? bound : k === 12 ? 10 : null) };
+  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'bindTexture', 'enable']) gl[k] = (...a) => via.push(['shell', k, ...a]);
+  const shellFns = { ...gl };
+  gl[GL_LOW] = (name, fn, set) => { if (fn === shellFns[name]) setters.set(name, set); };
+  const st = trackGlState(gl);
+  assert.equal(gl.bindTexture, shellFns.bindTexture, 'what only the panes need is not wrapped until they ask (full)');
+  assert.equal(trackGlState(gl, true), st);
+  assert.deepEqual([...setters.keys()].sort(), ['bindBuffer', 'bindFramebuffer', 'bindTexture', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'enable', 'useProgram', 'viewport']);
+  gl.bindTexture(9, 'A');
+  for (const [k, set] of setters) set((...a) => via.push(['native', k, ...a])); // boot 結束
+  gl.bindTexture(9, 'B'); gl.useProgram('P');
+  assert.deepEqual(via, [['shell', 'bindTexture', 9, 'A'], ['native', 'bindTexture', 9, 'B'], ['native', 'useProgram', 'P']]);
+  assert.equal(st.tex2d.get(10), 'B');
+  bound = 'N0'; st.reread();
+  assert.deepEqual([st.tex2d.get(10), st.program], ['N0', null], 'reread: the new context state, not the old one');
+  assert.equal(trackGlState(gl), st, 'one record per context');
 });
 
 // ---- R5（g211-gfx-style）：樹冠底下的純黑破洞、亮部調色、烘焙檔納入開場／彩虹橋預載 ----

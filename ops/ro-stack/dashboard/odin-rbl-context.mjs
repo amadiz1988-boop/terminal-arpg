@@ -60,6 +60,10 @@ export function shellGl(first) {
     } });
   }
   for (const [name, d] of own) Object.defineProperty(first, name, d);
+  // 別人包在殼外面的方法（trackGlState、odin-rbl-textures lazyFrames；GL_LOW）：登記它往下呼叫的那一層（殼的，或 boot 後已拆回的原生方法），
+  // boot 結束換成原生方法、換新環境時換回殼（熱路徑不多繞殼一層；boot 後才包的也不會在換環境後還打到舊環境）
+  const lows = [];
+  first[Symbol.for('odin.gl.low')] = (name, fn, set) => { if (own.has(name) && (own.get(name).value === fn || (!state.boot && fn === proto[name]))) lows.push([name, set]); };
   // boot 結束、環境還沒被收過：不記的方法（每幀上千次的 draw／uniform／bind…）回到原型的原生方法，不付轉發的陣列與 apply。
   // 只拆仍是殼自己的那個；別人之後再包的（countGl、trackGlState）不動，它們底下照樣是殼。
   function endBoot() {
@@ -69,6 +73,7 @@ export function shellGl(first) {
       const now = Object.getOwnPropertyDescriptor(first, name);
       if (now && (d.get ? now.get === d.get : now.value === d.value)) delete first[name];
     }
+    if (!map) for (const [name, set] of lows) if (!NOTED.has(name)) set(proto[name].bind(first));
   }
   // next：新環境。boot 的呼叫、還在的 program 照順序重放到 next，舊物件 → 新物件；Legacy program 物件上的位置表就地換成新的。
   function renew(next) {
@@ -93,9 +98,10 @@ export function shellGl(first) {
     }
     for (const shader of drop) proto.deleteShader.call(next, shader); // 全部 program 都重放完才刪（同一支 shader 可能接在好幾支 program 上）
     for (const [name, d] of own) if (!Object.hasOwn(first, name)) Object.defineProperty(first, name, d); // 換過環境之後每個呼叫都要轉發
+    for (const [name, set] of lows) set(own.get(name).value);
     target = next; map = m;
   }
-  shells.set(first, { state, renew, endBoot, stats: () => ({ boot: boot.length, programs: handles.size, gone: gone.length }) });
+  shells.set(first, { state, renew, endBoot, stats: () => ({ boot: boot.length, programs: handles.size, gone: gone.length, low: lows.map(([name]) => name), direct: !state.boot && !map }) });
   return first;
 }
 export const shellStats = gl => shells.get(gl)?.stats() ?? null;
