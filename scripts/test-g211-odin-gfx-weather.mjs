@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, sunTimes, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, GAME_SUNSET, gameDay, gameHour, FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { DEFAULT_LOOK, PHOTO, SKY_PHOTOS, createSky, photoOf, setSkyLook, skyLook, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
@@ -16,6 +16,8 @@ import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shad
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 
+// 遊戲時刻（12/17：一天＝現實 2 小時）：第 day 個遊戲日的 hm → 現實 ms
+const gt = (day, hm) => { const [h, m] = hm.split(':').map(Number); return GAME_EPOCH + (day + (h + m / 60) / 24) * GAME_DAY; };
 const tw = (date, hm) => Date.parse(`${date}T${hm}:00+08:00`);
 const twHour = ms => ((ms + 8 * 3600e3) % 86400e3) / 3600e3;
 const ODD = [null, undefined, 0, '', false, 'toString', '__proto__', 'constructor', 'hasOwnProperty'];
@@ -60,33 +62,30 @@ void test('weather: 每圖隨機天氣真的會輪到櫻花／落葉／工業霧
 });
 
 // ---- 煙火排程 ----
-void test('fireworks: 只在台北日落後～23:00、這張圖晴天時放；每場 30～60 秒；約每 1～3 小時（晴夜時段）一場', () => {
+void test('fireworks: 只在遊戲時刻日落後～23:00、這張圖晴天時放；每場 30～60 秒；每個遊戲晚上最多一場', () => {
   const from = tw('2026-12-01', '00:00'), days = 60;
   for (const map of ['prontera', 'payon', 'amatsu', 'geffen', 'alberta', 'einbroch']) {
     const shows = [];
-    for (let k = Math.floor((from - SEGMENT.anchor) / FIREWORKS.slotMs), end = k + days * 24; k < end; k++) { const s = fireworksShow(map, k); if (s) shows.push(s); }
+    for (let k = gameDay(from), end = k + days * 12; k < end; k++) { const s = fireworksShow(map, k); if (s) shows.push(s); }
     for (const s of shows) {
-      const dur = s.end - s.start, h0 = twHour(s.start), h1 = twHour(s.end);
+      const dur = s.end - s.start, h0 = gameHour(s.start), h1 = gameHour(s.end);
       assert.ok(dur >= FIREWORKS.minMs && dur <= FIREWORKS.maxMs, `${map} 長度 ${dur}`);
-      assert.ok(s.start >= sunTimes(s.start).sunset, `${map} 日落後 ${new Date(s.start).toISOString()}`);
-      assert.ok(h1 <= 23 && h0 >= 16, `${map} 23:00 前 ${h0.toFixed(2)}～${h1.toFixed(2)}`);
+      assert.ok(h0 >= GAME_SUNSET, `${map} 日落後 ${h0}`);
+      assert.ok(h1 <= 23, `${map} 23:00 前 ${h0.toFixed(2)}～${h1.toFixed(2)}`);
       const a = weatherAt(map, s.start), b = weatherAt(map, s.end);
       assert.ok(a.kind === 'clear' && b.kind === 'clear' && a.blend === 1 && a.segment === b.segment, `${map} 晴天整場`);
       for (const ms of [s.start, s.start + dur / 2, s.end - 1]) assert.deepEqual(fireworksAt(map, ms), s, '正在放');
       assert.equal(fireworksAt(map, s.end), null); assert.equal(fireworksAt(map, s.start - 1), null);
     }
-    if (map === 'einbroch') { assert.ok(shows.length < days, '工業霧圖少很多（晴天只佔 14%）'); continue; }
-    let clearNight = 0; // 晴天夜晚（日落～23:00）總時數
-    for (let t = from; t < from + days * 86400e3; t += 5 * 60e3) { const h = twHour(t); if (t >= sunTimes(t).sunset && h < 23 && weatherAt(map, t).kind === 'clear') clearNight += 5 / 60; }
-    const every = clearNight / shows.length;
-    assert.ok(shows.length >= 20 && every >= 1 && every <= 3, `${map} ${shows.length} 場、晴夜每 ${every.toFixed(2)} 小時一場`);
+    if (map === 'einbroch') { assert.ok(shows.length < days * 2.5, '工業霧圖少很多（晴天只佔 14%；720 個晚上）'); continue; }
+    assert.ok(shows.length >= days && shows.length <= days * 12 * 0.5, `${map} ${days} 天 ${shows.length} 場：偶爾才有`);
   }
-  for (const map of ['xmas', 'prt_in', 'payon_in01', null, undefined, '']) for (let k = 0; k < 24 * 10; k++) assert.equal(fireworksShow(map, Math.floor((from - SEGMENT.anchor) / FIREWORKS.slotMs) + k), null, `${map} 不放（室內、只下雪的圖）`);
-  assert.equal(fireworksAt('prontera', tw('2026-12-10', '12:00')), null, '白天不放');
+  for (const map of ['xmas', 'prt_in', 'payon_in01', null, undefined, '']) for (let k = 0; k < 24 * 10; k++) assert.equal(fireworksShow(map, gameDay(from) + k), null, `${map} 不放（室內、只下雪的圖）`);
+  assert.equal(fireworksAt('prontera', gt(10, '12:00')), null, '白天不放');
 });
 
 void test('fireworks: 同一張圖同一刻大家看到同一場、同樣的每一發；不同圖不同場', () => {
-  const k0 = Math.floor((tw('2026-12-01', '18:00') - SEGMENT.anchor) / FIREWORKS.slotMs);
+  const k0 = gameDay(tw('2026-12-01', '18:00'));
   let a = null; for (let k = k0; !a && k < k0 + 24 * 30; k++) a = fireworksShow('prontera', k);
   assert.ok(a);
   assert.deepEqual(fireworksShow('prontera', a.slot), a);
@@ -192,9 +191,9 @@ void test('weather: 原廠雲霧 effectID／effectId 大小寫 bug 外包一層�
 
 // ---- 空拍機的天空 ----
 void test('sky: 抬頭看到的天空跟時段與天氣（白天藍、黃昏橘、夜裡深藍有星星月亮、陰天灰、工業霧灰褐）', () => {
-  const at = (map, hm, kind) => environment(map, tw('2026-12-10', hm), kind), sun = [0.5, -0.5, 0.7];
+  const at = (map, hm, kind) => environment(map, gt(10, hm), kind), sun = [0.5, -0.5, 0.7];
   const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  const day = skyLookOf(at('prontera', '12:00', 'clear'), sun), dusk = skyLookOf(at('prontera', '17:05', 'clear'), sun), night = skyLookOf(at('prontera', '21:00', 'clear'), sun);
+  const day = skyLookOf(at('prontera', '12:00', 'clear'), sun), dusk = skyLookOf(at('prontera', '17:57', 'clear'), sun), night = skyLookOf(at('prontera', '21:00', 'clear'), sun);
   const cloudy = skyLookOf(at('prontera', '12:00', 'rain'), sun), smog = skyLookOf(at('einbroch', '12:00', 'smog'), sun);
   assert.ok(day.zenith[2] > day.zenith[0] * 3 && day.night === 0 && day.sunVisible === 1 && day.cover === 0, `白天藍 ${day.zenith}`);
   assert.ok(dusk.glow[0] > 0.3 && dusk.horizon[0] > dusk.horizon[2], `黃昏天邊橘 ${dusk.horizon}`);
@@ -296,13 +295,13 @@ function gfxRig(map, vendor = {}, Camera = null) {
 
 void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原廠同一種在跑就不疊；室內不畫', () => {
   for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2]]) {
-    const r = gfxRig(map); r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame();
+    const r = gfxRig(map); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame();
     const c = r.gfx.diagnostics().weather.counts;
     assert.ok(c[idx] > (idx ? c[idx - 1] : 0), `${map} ${kind} ${c.join(',')}`);
     assert.equal(r.ours().length, 1, '一幀一次');
   }
   for (const { vendor, kind } of [{ vendor: { snow: true }, kind: 'snow' }, { vendor: { sakura: true }, kind: 'sakura' }, { vendor: { sakura: true }, kind: 'leaves' }, { vendor: { cloud: true }, kind: 'fog' }]) {
-    const r = gfxRig('prontera', vendor); r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame();
+    const r = gfxRig('prontera', vendor); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame();
     assert.deepEqual(r.gfx.diagnostics().weather.counts, [0, 0, 0, 0], `原廠 ${Object.keys(vendor).join(',')} 在跑，不疊 ${kind}`);
   }
   const rain = gfxRig('xmas'); rain.setRain(true); rain.gfx.forceWeather('snow'); rain.frame();
@@ -315,7 +314,7 @@ void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原�
 });
 
 void test('odin-gfx 接線：晴天晚上排到的那一場自動放；原廠煙火在跑就不疊；forceFireworks 驗收用', () => {
-  const k0 = Math.floor((tw('2026-12-01', '18:00') - SEGMENT.anchor) / FIREWORKS.slotMs);
+  const k0 = gameDay(tw('2026-12-01', '18:00'));
   let s = null; for (let k = k0; !s && k < k0 + 24 * 30; k++) s = fireworksShow('prontera', k);
   const r = gfxRig('prontera'); r.gfx.forceTime(s.start + 300); r.frame();
   assert.deepEqual(r.gfx.diagnostics().weather.show, { start: s.start, end: s.end, bursts: fireworkBursts(s).length });
@@ -446,8 +445,8 @@ const decodeU = c => (Math.atan2(c[0] - 128, c[2] - 128) / (2 * Math.PI) + 1) % 
 const du = (a, b) => Math.abs(((a - b + 1.5) % 1) - 0.5);
 
 void test('photo sky: photoOf 只看 setSkyLook 的 look（陰雨＞黃昏＞夜＞多雲＞晴）；網址帶 sha 前 12 碼；4k／2048 都 ≤400 KB；奇怪輸入＝晴', () => {
-  const at = (hm, kind, map = 'prontera') => skyLookOf(environment(map, tw('2026-12-10', hm), kind), [0.5, -0.5, 0.7]);
-  assert.equal(photoOf(at('12:00', 'clear')), 'clear'); assert.equal(photoOf(at('17:05', 'clear')), 'dusk'); assert.equal(photoOf(at('21:00', 'clear')), 'night'); assert.equal(photoOf(at('17:40', 'clear')), 'night'); assert.equal(photoOf(at('16:00', 'clear')), 'clear');
+  const at = (hm, kind, map = 'prontera') => skyLookOf(environment(map, gt(10, hm), kind), [0.5, -0.5, 0.7]);
+  assert.equal(photoOf(at('12:00', 'clear')), 'clear'); assert.equal(photoOf(at('17:57', 'clear')), 'dusk'); assert.equal(photoOf(at('21:00', 'clear')), 'night'); assert.equal(photoOf(at('18:50', 'clear')), 'night'); assert.equal(photoOf(at('16:00', 'clear')), 'clear');
   assert.equal(photoOf(at('12:00', 'rain')), 'overcast'); assert.equal(photoOf(at('21:00', 'rain')), 'overcast', '雨夜：陰天照片壓暗（不出月亮）');
   const L = o => lookWith(o);
   assert.equal(photoOf(L({ cover: 0.32 })), 'clear'); assert.equal(photoOf(L({ cover: 0.33 })), 'cloudy'); assert.equal(photoOf(L({ cover: 0.66 })), 'cloudy'); assert.equal(photoOf(L({ cover: 0.67 })), 'overcast');
@@ -627,7 +626,7 @@ void test('R2 fireworks: 存活時間照這一發實際升多高算（抬頭鏡�
 // ---- 3. 工業霧：照原廠 cloud3（灰褐、0.78），俯視鏡頭看得出 ----
 void test('R2 smog: 工業霧＝原廠 cloud3 灰褐、Legacy 霧起點拉到 0（濃霧不變）', () => {
   const fogOf = kind => { const r = gfxRig('einbroch'), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };
-    r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather(kind); r.frame(fog); r.frame(fog); return { fog }; };
+    r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame(fog); r.frame(fog); return { fog }; };
   const smog = fogOf('smog'), thick = fogOf('fog');
   assert.ok(smog.fog.exist && smog.fog.near < 1 && Math.abs(smog.fog.far - 150) < 1, `霧起訖 ${smog.fog.near}～${smog.fog.far}`);
   assert.ok(smog.fog.color[0] > smog.fog.color[2] + 0.05, `霧色灰褐 ${[...smog.fog.color].map(v => v.toFixed(2)).join(', ')}`);
@@ -642,7 +641,7 @@ void test('地下水道、螞蟻洞等代號沒有 _dun 的洞穴也算室內：
 });
 void test('起霧＋鏡頭拉到最遠不會整片白：霧的起訖跟著鏡頭往後推，主角身上的霧和預設鏡頭一樣濃（使用者 12/17）', () => {
   const heroFog = zoom => { const r = gfxRig('prt_fild08', {}, { zoom, getLatitude: () => 60 }), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };
-    r.gfx.forceTime(tw('2026-12-10', '12:00')); r.gfx.forceWeather('fog'); r.frame(fog); r.frame(fog); return (zoom / 2 - fog.near) / (fog.far - fog.near); }; // Camera.js:538 距離＝zoom/2
+    r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather('fog'); r.frame(fog); r.frame(fog); return (zoom / 2 - fog.near) / (fog.far - fog.near); }; // Camera.js:538 距離＝zoom/2
   assert.ok(Math.abs(heroFog(325) - heroFog(125)) < 0.01 && heroFog(325) < 0.4, `${heroFog(325)} vs ${heroFog(125)}`);
   assert.ok(heroFog(65) < heroFog(125), '拉近不變濃');
 });

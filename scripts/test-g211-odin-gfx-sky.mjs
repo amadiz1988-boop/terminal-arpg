@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { SEGMENT, WEATHER, boundary, climateOf, environment, rainSwell, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, gameDay, gameHour, gameSun, SEGMENT, WEATHER, boundary, climateOf, environment, rainSwell, segmentAt, serverNow, sunTimes, timeOfDay, weatherAt, weatherOfSegment, windowsLit, nightSeed } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { GFX, modelNight, overcast, pickLights, lightAt, vertexTable, torchAmount, torchOffset, shadowAlpha, flicker, WIN_COLS } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { glassWet } from '../ops/ro-stack/dashboard/odin-glass.mjs';
 import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
@@ -16,6 +16,8 @@ import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shad
 import animFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
 import { playerPageSource } from './lib/player-page-source.mjs';
 
+// 遊戲時刻（12/17：一天＝現實 2 小時）：第 day 個遊戲日的 hm → 現實 ms
+const gt = (day, hm) => { const [h, m] = hm.split(':').map(Number); return GAME_EPOCH + (day + (h + m / 60) / 24) * GAME_DAY; };
 const tw = (date, hm) => Date.parse(`${date}T${hm}:00+08:00`);
 const hm = ms => new Date(ms + 8 * 3600e3).toISOString().slice(11, 16);
 const minutes = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
@@ -29,6 +31,20 @@ void test('sky: 台北日出日落對照天文表（差 ≤5 分鐘）', () => {
     assert.ok(Math.abs(minutes(hm(t.sunrise)) - minutes(rise)) <= 5, `${date} sunrise ${hm(t.sunrise)} vs ${rise}`);
     assert.ok(Math.abs(minutes(hm(t.sunset)) - minutes(set)) <= 5, `${date} sunset ${hm(t.sunset)} vs ${set}`);
   }
+});
+
+void test('sky 12/17: 遊戲一天＝現實 2 小時，白天晚上各約 1 小時、每天一樣（不隨季節），不跳動', () => {
+  const at = ms => gameSun(ms).elev > -0.833;
+  for (const from of [GAME_EPOCH, tw('2026-06-21', '10:00'), tw('2026-12-17', '16:00')]) {
+    let day = 0; for (let i = 0; i < 120; i++) day += at(from + i * 60e3);
+    assert.ok(day >= 59 && day <= 62, `白天 ${day} 分鐘`);
+  }
+  const span = { dawn: 0, day: 0, dusk: 0, night: 0 }; // 使用者 12/17：黎明、黃昏各 20 分鐘
+  for (let i = 0; i < 7200; i++) { const { elev, az } = gameSun(GAME_EPOCH + i * 1000); span[elev <= -14 ? 'night' : elev >= 26 ? 'day' : az < 180 ? 'dawn' : 'dusk'] += 1 / 60; }
+  for (const [k, want] of Object.entries({ dawn: 20, day: 33, dusk: 20, night: 47 })) assert.ok(Math.abs(span[k] - want) <= 1.5, `${k} ${span[k].toFixed(1)} 分鐘`);
+  assert.equal(gameHour(gt(5, '12:00')), 12); assert.equal(gameDay(gt(5, '23:59')), 5); assert.equal(gameDay(gt(6, '00:00')), 6);
+  assert.ok(gameSun(gt(9, '12:00')).elev > 60 && gameSun(gt(9, '00:00')).elev < -60);
+  for (let t = GAME_EPOCH, prev = gameSun(t).elev; t < GAME_EPOCH + 2 * GAME_DAY; t += 1000) { const e = gameSun(t).elev; assert.ok(Math.abs(e - prev) < 0.6, '每秒轉動不到 0.6 度，跨日不跳'); prev = e; }
 });
 
 void test('sky: 時段 — 正午不變色（全 1）、夜晚 night=1 偏藍、晨昏偏暖', () => {
@@ -76,14 +92,14 @@ void test('sky 12/16: 同氣候地圖同一刻天氣／陣雨／風向相同（g
 
 void test('sky: 室內不下雨、不受日夜影響（正午、無風、乾）；氣候分類', () => {
   for (const map of ['prt_in', 'prt_church', 'payon_in01', 'prt_maze01']) {
-    const e = environment(map, tw('2026-12-09', '23:30'), 'storm');
+    const e = environment(map, gt(9, '23:30'), 'storm');
     assert.equal(e.indoor, true, map); assert.equal(e.tod.night, 0); assert.equal(e.weather.rain, 0); assert.equal(e.wind, 0); assert.equal(e.weather.wet, 0);
   }
   assert.equal(climateOf('morocc'), 'desert'); assert.equal(climateOf('lutie'), 'snow'); assert.equal(climateOf('prontera'), 'temperate');
 });
 
 void test('sky R10: 雨夜照樣被雲雨壓暗（不再為 65% 底線拉回）；強制天氣走同一條', () => {
-  const night = environment('prontera', tw('2026-12-09', '23:30'), 'rain'), noon = environment('prontera', tw('2026-12-09', '12:00'), 'rain');
+  const night = environment('prontera', gt(9, '23:30'), 'rain'), noon = environment('prontera', gt(9, '12:00'), 'rain');
   assert.ok(Math.abs(noon.weather.sunDim - WEATHER.rain.sunDim) < 0.02, 'noon rain keeps its dimming');
   assert.ok(Math.abs(night.weather.sunDim - WEATHER.rain.sunDim) < 0.02, `night rain sunDim ${night.weather.sunDim}`);
   assert.equal(night.weather.kind, 'rain'); assert.equal(night.weather.wet, 1);
@@ -100,11 +116,11 @@ void test('sky: 伺服器時刻優先於裝置時鐘；沒收到才回 null', ()
 });
 
 void test('sky: 亮窗 — 白天 0、入夜 75%、深夜部分熄燈；同一晚種子固定', () => {
-  assert.equal(windowsLit(tw('2026-12-09', '12:00'), 0), 0);
-  assert.equal(windowsLit(tw('2026-12-09', '20:00'), 1), 0.75);
-  assert.ok(windowsLit(tw('2026-12-10', '02:00'), 1) < 0.45);
-  assert.equal(nightSeed(tw('2026-12-09', '19:00')), nightSeed(tw('2026-12-10', '04:00')), 'same night');
-  assert.notEqual(nightSeed(tw('2026-12-09', '19:00')), nightSeed(tw('2026-12-10', '19:00')));
+  assert.equal(windowsLit(gt(9, '12:00'), 0), 0);
+  assert.equal(windowsLit(gt(9, '20:00'), 1), 0.75);
+  assert.ok(windowsLit(gt(10, '02:00'), 1) < 0.45);
+  assert.equal(nightSeed(gt(9, '19:00')), nightSeed(gt(10, '04:00')), 'same night');
+  assert.notEqual(nightSeed(gt(9, '19:00')), nightSeed(gt(10, '19:00')));
 });
 
 void test('gfx: 點光源 — 主角火把半徑 5～6 格、其他玩家較暗且有上限、總數 ≤ MAX_LIGHTS', () => {
@@ -173,10 +189,10 @@ void test('sky R9: 清晨和黃昏分得出 — 上午偏冷偏淡（淡金帶�
   }
   for (const e of [-30, -14, 26, 60]) assert.deepEqual(timeOfDay(e, true), timeOfDay(e, false), `same at e=${e}`);
   assert.deepEqual(timeOfDay(1), timeOfDay(1, false), 'default = afternoon set (R8 behaviour)');
-  const dawn = environment('prontera', tw('2026-12-09', '06:40'), 'clear'), dusk = environment('prontera', tw('2026-12-09', '17:00'), 'clear');
+  const dawn = environment('prontera', gt(9, '06:10'), 'clear'), dusk = environment('prontera', gt(9, '17:55'), 'clear');
   assert.ok(dawn.sun.az < 180 && dusk.sun.az > 180);
   assert.deepEqual(dawn.tod, timeOfDay(dawn.sun.elev, true)); assert.deepEqual(dusk.tod, timeOfDay(dusk.sun.elev, false));
-  assert.ok(rb(dusk.tod.tint) > rb(dawn.tod.tint) + 0.05, `06:40 vs 17:00 tint ${dawn.tod.tint} / ${dusk.tod.tint}`);
+  assert.ok(rb(dusk.tod.tint) > rb(dawn.tod.tint) + 0.05, `清晨 vs 黃昏 tint ${dawn.tod.tint} / ${dusk.tod.tint}`);
   assert.ok(dawn.tod.night < 0.3, 'dawn torch/lamps already fading');
 });
 
