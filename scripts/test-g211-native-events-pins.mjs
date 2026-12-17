@@ -54,7 +54,7 @@ test('service: GACHA_HINT_KEYS differ from the table envelope -> red (pa-notify-
 test('registry: every table event has a nativeEvents row, a consumer that names it, or an ignored reason', () => {
   assert.deepEqual(checkNativeEvents({ table, registry, root: repo }), []);
   const ids = Object.keys(registry.nativeEvents);
-  assert.equal(ids.length, 43, 'Native pins 43 events (7 combat, 1 service, 27 sight, 8 social)');
+  assert.equal(ids.length, 44, 'Native pins 44 events (7 combat, 1 mail, 1 service, 27 sight, 8 social)');
   const rows = (edit) => { const copy = structuredClone(registry); edit(copy.nativeEvents); return checkNativeEvents({ table, registry: copy, root: repo }).map((p) => `${p.code}:${p.key}`); };
   assert.deepEqual(rows((r) => { delete r['sight.e.petstate']; }), ['NATIVE_EVENT_UNREGISTERED:sight.e.petstate'], 'new event, no row');
   assert.deepEqual(rows((r) => { r['sight.e.nope'] = { flow: 'F001', ignored: 'x' }; }), ['NATIVE_EVENT_STALE:sight.e.nope'], 'row the table no longer has');
