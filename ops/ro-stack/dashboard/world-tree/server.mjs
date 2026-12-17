@@ -4,7 +4,7 @@ import {WORLD_TREE_SERVICES, WORLD_TREE_HANDLERS} from './registry.generated.mjs
 import {availability, serviceSnapshot, validateServiceIntent, parseServiceReceipt} from './core.mjs';
 
 export function createWorldTreeServer({services = WORLD_TREE_SERVICES, handlers = WORLD_TREE_HANDLERS,
-  readState, readLive, readModel, maxAgeMs, HttpError}) {
+  readState, readLive, readModel, readers = () => ({readState, readLive, readModel}), maxAgeMs, HttpError}) {
   const templated = services.filter(s => handlers[s.handlerId]);
   const open = templated.filter(s => availability(s) === 'OPEN' && handlers[s.handlerId].HANDLER.status === 'READY');
   const routes = new Map(templated.map(s => [`/api/${s.kind.toLowerCase()}`, s]));
@@ -15,7 +15,9 @@ export function createWorldTreeServer({services = WORLD_TREE_SERVICES, handlers 
       return {serviceId: service.serviceId, charId, accountId, consistent: false, available: false, reason: 'SERVICE_CHARACTER_UNAVAILABLE'};
     if (availability(service) !== 'OPEN')
       return serviceSnapshot({service, handler: handlers[service.handlerId], charId, accountId});
-    const [state, live, model] = await Promise.all([readState(charId), readLive(charId), readModel(charId)]);
+    // G8L-211 PK-N5 1b: one source per window (the snapshot pushed when it opened, or the export as before), never mixed.
+    const source = readers(charId, service.kind);
+    const [state, live, model] = await Promise.all([source.readState(charId), source.readLive(charId), source.readModel(charId)]);
     return serviceSnapshot({service, handler: handlers[service.handlerId], charId, accountId, state, live, model, maxAgeMs: maxAgeMs()});
   }
   return {

@@ -431,7 +431,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 12,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1011,
@@ -580,7 +586,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 18,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1047,
@@ -717,7 +729,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 22,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1049,
@@ -866,7 +884,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 26,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1050,
@@ -1015,7 +1039,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 28,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

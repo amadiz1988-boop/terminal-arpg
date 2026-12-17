@@ -329,7 +329,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 218,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21697,
@@ -355,7 +361,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 218,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1204,
@@ -750,7 +762,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 242,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21698,
@@ -776,7 +794,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 242,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1390,
@@ -1048,7 +1072,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 244,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1370,
@@ -1197,7 +1227,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 246,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1374,
@@ -1346,7 +1382,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 248,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1219,
@@ -1495,7 +1537,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 252,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1203,

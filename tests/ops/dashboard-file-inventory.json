@@ -2914,5 +2914,17 @@
   {
     "path": "odin-rbl-worker-loads.mjs",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "odin-rbl-sprite-smooth.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-post-lazy.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-ground-free.mjs",
+    "kind": "前端需要"
   }
 ]

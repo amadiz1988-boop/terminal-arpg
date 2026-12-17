@@ -4945,6 +4945,20 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         dropDetails.append(dropSummary, description);
         drops.append(dropDetails);
       }
+      // G8L-211: TW monsters drop only Zeny (map-info zeny rows, scripts/build-ro-map-info.mjs).
+      for (const row of monster.zeny ?? []) {
+        const zenyEntry = document.createElement('details');
+        zenyEntry.className = 'drop-entry drop-zeny';
+        const zenySummary = document.createElement('summary');
+        const zenyName = document.createElement('b');
+        zenyName.textContent = `${row.amount.toLocaleString()} Zeny`;
+        const rate = document.createElement('span');
+        rate.className = 'drop-rate';
+        rate.textContent = percentage(row.ratePerTenThousand);
+        zenySummary.append(document.createElement('span'), zenyName, rate);
+        zenyEntry.append(zenySummary);
+        drops.append(zenyEntry);
+      }
       details.append(summary, stats, drops);
       return details;
     }),

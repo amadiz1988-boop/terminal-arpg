@@ -3,6 +3,7 @@ import { getRoAssetPublicSnapshot, resolveItemIcon } from './ro-asset-resolver.m
 import { createAuctionWebStore, createAuctionWebHandlers } from './auction-web-store.mjs';
 import { createWebOwnCommandAdmission, webOwnRefuse } from './web-own-command-admission.mjs';
 import { createWebOwnCommandExecutor } from './web-own-command-executor.mjs';
+import { snapshotAuctionCharacter } from './persistent-agent/service-snapshots.mjs';
 
 const error = (code, status = 503) => { throw Object.assign(new Error(code), { status }); };
 const ores = [756, 757, 984, 985, 6223, 6224], boxes = [603, 616, 617, 644, 12106, 12246, 23817];
@@ -106,7 +107,9 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
 // Existing PA read models only. Revision sandwich detects updates across SELECTs.
 // Age uses live_status only: Native coalesces identical live_character writes for up to 30 s, so its
 // updated_at is not a freshness signal. The revision and inventoryGeneration equality checks below bind it.
-export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
+// G8L-211 PK-N5 1b: `snapshot` ({body, ageMs} from service-snapshots current(), pushed when the window opened) replaces the live
+// half of this read (status, character revision, inventory identity); the saved half (name, owner, guild) is one SELECT.
+export async function readAuctionCharacter(sql, account, maxAgeMs = 15000, snapshot = null) {
   const cid = account?.characterId, aid = account?.accountId;
   if (![cid, aid].every((v) => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
   const query = `SELECT HEX(JSON_OBJECT('charId',s.char_id,'accountId',s.account_id,'name',c.name,
@@ -119,12 +122,23 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
     JOIN persistent_agent_live_status l ON l.char_id=s.char_id AND l.account_id=s.account_id
     JOIN persistent_agent_live_character r ON r.char_id=s.char_id AND r.account_id=s.account_id
     WHERE s.char_id=${cid} AND s.account_id=${aid}`;
-  const [before] = decodeAuctionRows(await sql(query));
-  const inventory = decodeAuctionRows(await sql(`SELECT HEX(JSON_OBJECT('inventoryIndex',i.inventory_index,
+  let before, inventory, after;
+  if (snapshot) {
+    const [saved] = decodeAuctionRows(await sql(`SELECT HEX(JSON_OBJECT('name',c.name,'revision',CAST(s.revision AS CHAR),'owner',s.control_owner,
+    'guildLeader',EXISTS(SELECT 1 FROM guild g WHERE g.guild_id=c.guild_id AND g.char_id=c.char_id)))
+    FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id AND c.account_id=s.account_id
+    WHERE s.char_id=${cid} AND s.account_id=${aid}`));
+    if (saved && snapshot.body?.charId === cid && snapshot.body.accountId === aid)
+      ({ after, inventory } = snapshotAuctionCharacter(snapshot.body, snapshot.ageMs, saved));
+    before = after; inventory ??= [];
+  } else {
+  [before] = decodeAuctionRows(await sql(query));
+  inventory = decodeAuctionRows(await sql(`SELECT HEX(JSON_OBJECT('inventoryIndex',i.inventory_index,
     'inventoryGeneration',CAST(i.inventory_generation AS CHAR),'itemId',i.item_id,'amount',i.amount,'identityJson',i.identity_json))
     FROM persistent_agent_live_inventory i JOIN \`char\` c ON c.char_id=i.char_id AND c.account_id=i.account_id
     WHERE i.char_id=${cid} AND i.account_id=${aid} ORDER BY i.inventory_index`));
-  const [after] = decodeAuctionRows(await sql(query));
+  [after] = decodeAuctionRows(await sql(query));
+  }
   if (!after) return { charId: cid, accountId: aid, consistent: false, inventory: [], reason: 'AUCTION_CHARACTER_NOT_RESIDENT' };
   const safe = (v) => v !== null && v !== undefined && Number.isSafeInteger(Number(v)) && Number(v) >= 0;
   let identityValid = true;
