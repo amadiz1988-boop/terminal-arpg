@@ -551,6 +551,10 @@
     const key = [...auth.classList].find((c) => SCENES[c]) || '';
     const next = key ? SCENES[key] : null;
     if (next !== scene || calmState !== calm()) { scene = next; sceneKey = key; calmState = calm(); build(); preload(); ctx.clearRect(0, 0, W, H); }
+    // G8L-211 mem-budget E：登入畫面收起（進遊戲）時放掉畫布的像素（手機約 2.4 MB，進遊戲後一直留著）；再出現時照 resize() 的尺寸補回，粒子不重建
+    const away = !document.hidden && !visible();
+    if (away && canvas.width) { canvas.width = canvas.height = 0; if (offscreen) offscreen.width = offscreen.height = 0; }
+    else if (!away && !canvas.width && visible()) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
     scene && visible() ? start() : stop();
   }
   resize();
