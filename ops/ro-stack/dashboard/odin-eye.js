@@ -362,9 +362,13 @@
     function drawOver(t, th) {
       const c = st.over, ctx = c?.getContext?.('2d'), f = st.field, fx = fxLevel(t), tex = st.tex;
       if (!ctx) return;
+      const mt = shardTime(t), moving = progress(t) < motionEnd();
+      // M22：全開穩定（隆起、光束、盧恩都隨前沿淡完 fx＝0；半開 fx 恆 >0）、碎片不動、沒有飛字與粒子時，上層整張是空的：縮成 0、不畫；
+      // 一有東西要畫（反向過場、飛字）就在同一幀照 prepare 的尺寸補回再畫，不閃。關眼完成（M12）與分頁暫停時不跑幀，恢復時 onVisibility 先 prepare。
+      if (fx <= 0 && !moving && !st.flyers.length && !st.dustLive) { if (c.width) Object.assign(c, { width: 0, height: 0 }); return; }
+      if (!c.width) prepare();
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
       ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); glow?.frame(th, st.dpr);
-      const mt = shardTime(t), moving = progress(t) < motionEnd();
       const beamOn = sm((mt - st.t0 - f.collapseMs) / 600) * fx;
       for (const b of f.beams) b.I = beamIntensity(b, t) * beamOn * (0.75 + 0.25 * th.breath);
       // 同一組速度／旋轉只建立一次；以可逆時間取樣原拋物線，不在關眼時重抽或刪掉碎片。

@@ -7,6 +7,9 @@
   'use strict';
   const BUDGET = 3; // 每幀最多新畫幾張小圖：換階時把重畫攤到後面幾幀，沒輪到的字先沿用上一階的圖（顏色差一階 156 ms，肉眼看不出）
   const RUNE_BLUR = 10;
+  // 上一階備用圖最多留幾張（M20：原本只在 dpr 變時清，24 字×8 字級慢慢累到近 200 張、約 6 MB）。超過就丟最久沒用的；
+  // 被丟的字這幀預算用完時照原樣直接畫陰影（同一個樣子，只是那幀多算一次模糊）。一階最多新畫 BUDGET×約 10 幀＝30 張，留 48 張足夠。
+  const PREV_MAX = 48;
   function create(makeCanvas, font) {
     let step = -1, dpr = 0, budget = 0;
     const runes = new Map(), prev = new Map(); // 字＋整數字級 → 小圖；只存目前這一階。碎片亮邊不做小圖：每片形狀不同，量測 4× 降速下每片新建小圖（畫布配置＋模糊）比原本直接畫更貴（r3 第一版：最長任務 +20～60 ms）
@@ -25,7 +28,8 @@
         budget = BUDGET;
         if (th.step === step && scale === dpr) return;
         // 還沒輪到重畫的字，上一階以前的圖留著
-        if (scale === dpr) runes.forEach((v, k) => prev.set(k, v)); else prev.clear(); // forEach：不配置迭代器
+        if (scale === dpr) runes.forEach((v, k) => { prev.delete(k); prev.set(k, v); }); else prev.clear(); // forEach：不配置迭代器；先刪再放＝排到最新
+        while (prev.size > PREV_MAX) prev.delete(prev.keys().next().value); // Map 依放入順序：最前面的最久沒用
         step = th.step; dpr = scale; runes.clear();
       },
       // 盧恩發光層（原：fillStyle rgba(rune, alpha)＋shadowColor rgb(rune)＋shadowBlur 10 的 fillText）。畫了回傳 true。
@@ -33,7 +37,7 @@
         if (!(r.size > 0) || !(dpr > 0)) return false; // 字級或 dpr 不明：照原樣直接畫
         const px = Math.max(1, Math.round(r.size)), key = r.g + px;
         let s = runes.get(key);
-        if (s === undefined && budget <= 0) s = prev.get(key); // 這幀預算用完：沿用上一階的圖（沒有才照原樣直接畫）
+        if (s === undefined && budget <= 0 && (s = prev.get(key)) !== undefined) { prev.delete(key); prev.set(key, s); } // 這幀預算用完：沿用上一階的圖並排到最新（沒有才照原樣直接畫）
         if (s === undefined) {
           if (budget <= 0) return false;
           budget--;
@@ -56,5 +60,5 @@
       },
     };
   }
-  root.roOdinEyeGlow = Object.freeze({ create, BUDGET });
+  root.roOdinEyeGlow = Object.freeze({ create, BUDGET, PREV_MAX });
 })(typeof window !== 'undefined' ? window : globalThis);
