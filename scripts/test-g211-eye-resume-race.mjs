@@ -8,9 +8,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { full, delta } from './g211-notify-fixtures.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 const source = read('ops/ro-stack/dashboard/state-delta.js');
 const view = read('ops/ro-stack/dashboard/state-delta-view.js');
 function slice(text, start, end) {

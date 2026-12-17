@@ -7,9 +7,10 @@ import path from 'node:path';
 import http from 'node:http';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const dashboard = path.join(root, 'ops/ro-stack/dashboard'), publicRoot = path.join(root, 'public');
-const appSource = fs.readFileSync(path.join(dashboard, 'app.js'), 'utf8');
+const appSource = playerPageSource();
 assert.match(appSource, /if \(globalThis\.RainbowItemSearch\?\.mountQuery\(list, input, farmMapAvailabilityData, selectWorldMap\)\) return;/);
 assert.match(appSource, /RainbowWorldMap\.listRows\(rows, worldMaps\)/, 'map list no longer filters by name');
 const html = fs.readFileSync(path.join(dashboard, 'index.html'), 'utf8')

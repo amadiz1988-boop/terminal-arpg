@@ -1,4 +1,5 @@
 import { eyeNumberNodes, fileOf, numberGpu, sizeOfFile } from '../lib/damage-gl-double.mjs';
+import { playerPageSource } from '../lib/player-page-source.mjs';
 const damageFile = /\/ro\/client\/damage\//;
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -83,9 +84,9 @@ export function page() {
     showcase,preparations:() => preparations,eye:() => eye,resize:() => observers.forEach(o => o.fn([])),visibility:() => listeners.get('visibilitychange')?.(),time:() => time,
     mountScene:async scene => {eye=mount({...options,scene});await settle();return eye;},
     async compose(importModule) {
-      const source=ts.createSourceFile('app.js',fs.readFileSync(new URL('app.js',dashboard),'utf8'),ts.ScriptTarget.Latest,true);
+      const source=ts.createSourceFile('app.js',playerPageSource(),ts.ScriptTarget.Latest,true);
       for(const node of source.statements) {
-        if(ts.isFunctionDeclaration(node) && ['rankingLayerAsset','showcaseLayersFor','showcaseAsset','layerAnchorOffset','layerAnchorOffsetInto'].includes(node.name?.text))
+        if(ts.isFunctionDeclaration(node) && ['rankingLayerAsset','showcaseLayersFor','showcaseAsset','layerAnchorOffset'].includes(node.name?.text))
           vm.runInContext(node.getText(source),ctx);
         if(!ts.isExpressionStatement(node))continue;
         const expression=node.expression;

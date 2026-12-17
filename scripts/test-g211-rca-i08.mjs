@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createContext, runInContext, runInNewContext} from 'node:vm';
 import {createControllerStatus, W1_ACTION} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const start = source.indexOf('async function queueCanaryAutomation(');
@@ -76,7 +77,7 @@ test('I-08 → W3-HF2: the HTTP error projection carries no controller any more 
   assert.equal(project({}).body.controller, undefined);
 });
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 const extract = name => {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0);

@@ -6,6 +6,7 @@ import { extname } from 'node:path';
 import { parse, serialize } from 'parse5';
 import ts from 'typescript';
 import { launchChrome } from '../../ops/ro-stack/krm-test-player-browser.mjs';
+import { playerPageSource } from './player-page-source.mjs';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 export const readDashboard = name => readFileSync(new URL(name, dashboard), 'utf8').replaceAll('\r\n', '\n');
@@ -17,7 +18,7 @@ export async function withPresentationPage(run, transform = (_name, source) => s
     node.childNodes?.forEach(stripScripts);
   }
   stripScripts(doc);
-  const app = read('app.js');
+  const app = transform('app.js', playerPageSource().replaceAll('\r\n', '\n'));
   const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const functions = ['writeAfkStatus', 'setupFoldableWindows', 'mountCharacterConfigEditor'];
   const declarations = ast.statements.filter(node => ts.isFunctionDeclaration(node) && functions.includes(node.name?.text));

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const busScripts = (await Promise.all(['state-delta.js','state-delta-commands.js','command-tracking.js'].map(name =>
   readFile(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8')))).join('\n');
 
 // G8L-70/G8L-71 Player chat readiness: controls open only when the inbound
 // Native-confirmed feed AND the outbound capability for the channel are proven.
 // G8L-252: the chat channel controls live in chat-channels.js, loaded before app.js.
-const app = (await Promise.all(['ops/ro-stack/dashboard/chat-channels.js', 'ops/ro-stack/dashboard/app.js']
-  .map((file) => readFile(file, 'utf8')))).join('\n').replace(/\r\n/g, '\n');
+const app = [await readFile('ops/ro-stack/dashboard/chat-channels.js', 'utf8'), playerPageSource()].join('\n').replace(/\r\n/g, '\n');
 
 function balanced(source, open) {
   let depth = 0;

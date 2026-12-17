@@ -6,13 +6,14 @@ import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projectPlayerCombatEvent } from '../ops/ro-stack/player-gameplay-log.mjs';
 import { nativeLifeEventLine } from '../ops/ro-stack/web-observation.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dashboard = resolve(root, 'ops/ro-stack/dashboard');
 const baseline = 'c0d313b93d07a04ba8e8e984916a42bb1f385152';
 const port = Number(process.env.COMBAT_LOG_FIXTURE_PORT || 8929);
 if (!Number.isInteger(port) || port < 1024 || port === 8788) throw Error('ISOLATED_PORT_REQUIRED');
 const html = await readFile(resolve(dashboard, 'index.html'), 'utf8');
-const current = await readFile(resolve(dashboard, 'app.js'), 'utf8');
+const current = await playerPageSource();
 const old = execFileSync('git', ['show', baseline + ':ops/ro-stack/dashboard/app.js'],
   { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 2*1024*1024 });
 function extract(source, name) {

@@ -11,6 +11,7 @@ import { chromium } from 'playwright';
 import { WEAPON_HIT_SOUNDS } from '../ops/ro-stack/dashboard/combat-sound-tables.mjs';
 import { closeSharedBrowser, mob, openSightPage } from './lib/odin-sight-browser.mjs';
 import { pushCombat } from './lib/odin-sight-view-scenarios.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const DASHBOARD = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const ORIGIN = 'http://s17-audio.test';
@@ -18,7 +19,7 @@ const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-wr
 const WAIT = { timeout: 30000 };
 const SELF = 10, MOB = 20;
 
-const app = readFileSync(new URL('app.js', DASHBOARD), 'utf8');
+const app = playerPageSource();
 function extract(name) {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);

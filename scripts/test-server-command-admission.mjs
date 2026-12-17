@@ -2,6 +2,7 @@ import {registerAdmissionCacheCases} from './lib/server-command-admission-cache-
 import * as httpTransport from '../ops/ro-stack/dashboard/http-read.mjs';
 import * as commandTransport from '../ops/ro-stack/dashboard/command-post.mjs';
 import {browserRecoveryFixture} from './lib/browser-recovery-fixture.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const browserRecovery = browserRecoveryFixture(); // One origin for the real module-level CommandTracking journal.
 const appImports = text => text.replace(/import\('\/http-read\.mjs[^']*'\)/g, 'Promise.resolve(__httpTransport)')
   .replace(/import\('\/command-post\.mjs[^']*'\)/g, 'Promise.resolve(__commandTransport)');
@@ -167,7 +168,7 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
 });
 
 test('real browser transport retains UUID on retry and opens the existing takeover dialog', async () => {
-  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   const code = app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'));
   const sent = []; let denied = false, locked = 0;
   const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
@@ -198,7 +199,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
 });
 
 test('fallback stream session keeps one token for stream and writes until takeover (m3)', () => {
-  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   const at = app.indexOf('stateStreamSession = globalThis.StateDelta?.createStreamSession');
   const c = vm.createContext({ crypto: { randomUUID } });
   vm.runInContext(app.slice(at, app.indexOf('\n  };', at) + 5), c);
@@ -343,7 +344,7 @@ async function withPage(server, page, body) {
 // stateStreamTakenOver() is modelled by its first effect (app.js: markTaken, which stops the stream).
 async function appTab(server, token) {
   await import(dashboardModule('service-push.mjs')); // loads state-delta.js (globalThis.StateDelta)
-  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   const session = globalThis.StateDelta.createStreamSession(() => token);
   let locked = 0;
   const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,

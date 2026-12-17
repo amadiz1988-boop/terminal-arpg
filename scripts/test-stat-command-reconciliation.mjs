@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as statQueue from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const { createServerAgentStatQueue, parseStatPointReceipt } = statQueue;
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const keys = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
 const stats = (str = 1, statusPoint = 100, revision = 1) => ({

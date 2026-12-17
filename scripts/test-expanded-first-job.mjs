@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const [npc, plugin, dashboard, app, skillTrees] = await Promise.all([
   readFile('ops/ro-stack/templates/terminal_academy_job_change.txt', 'utf8'),
@@ -7,7 +8,7 @@ const [npc, plugin, dashboard, app, skillTrees] = await Promise.all([
     'utf8',
   ),
   readFile('ops/ro-stack/dashboard.mjs', 'utf8'),
-  readFile('ops/ro-stack/dashboard/app.js', 'utf8'),
+  playerPageSource(),
   readFile('public/ro/data/skill-trees.json', 'utf8').then(JSON.parse),
 ]);
 

@@ -7,9 +7,10 @@ import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-sessi
 import {createHubReturn} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
-const app = read('app.js');
+const app = playerPageSource();
 const between = (start, end) => {const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return app.slice(a,b);};
 const fn = name => {const a=app.indexOf(`function ${name}(`);assert.ok(a>=0,name);return app.slice(a,app.indexOf('\n}',a)+2);};
 const flush=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};

@@ -12,6 +12,7 @@ import { createRealEnv, checkB1, checkB2, checkB3 } from './lib/g211-tt/runner.m
 import { readRepo } from './lib/g211-tt/dashboard-slice.mjs';
 import { MAX_FRAME_BYTES } from './g211-notify-fixtures.mjs';
 import { FIELD_GROUPS } from './g211-tt/registers.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const { StateApply } = createRealPage();
 const { NATIVE_FIELDS, KNOWN_NOT_DRAWN, MODEL_CELLS } = StateApply;
@@ -55,7 +56,7 @@ test('B1 / B3 on the pinned notify-fields.json - pending until TT-N pins it (rat
 });
 
 test('legacy group notify-fields: true while app.js does not apply pushed fields through StateApply', () => {
-  const app = readRepo('ops/ro-stack/dashboard/app.js');
+  const app = playerPageSource().replaceAll('\r\n', '\n');
   const applies = /StateApply\./.test(app);
   assert.equal(applies, false, 'STALE_LEGACY:notify-fields app.js now uses StateApply: delete the group from FIELD_GROUPS (the keys must pass B1-B3)');
   assert.deepEqual(FIELD_GROUPS.map(group => group.scope), ['notify-fields']);

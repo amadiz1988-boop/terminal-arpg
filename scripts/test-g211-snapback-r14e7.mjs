@@ -12,10 +12,11 @@ import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const baseline = process.env.G211_R14E7_BASELINE === '1';
 const read = file => baseline ? execFileSync('git', ['show', `1dbf410d:${file}`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const app = read('ops/ro-stack/dashboard/app.js'), dashboard = read('ops/ro-stack/dashboard.mjs');
+const app = baseline ? read('ops/ro-stack/dashboard/app.js') : playerPageSource(), dashboard = read('ops/ro-stack/dashboard.mjs');
 const ctx = vm.createContext({setTimeout, clearTimeout, AbortController, TextDecoder, fetch});
 loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: ctx});
 const D = ctx.StateDelta;

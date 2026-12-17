@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
-const source = await readFile(new URL('app.js', dashboard), 'utf8');
+const source = playerPageSource();
 const slice = (a, b) => {
   const start = source.indexOf(a), end = source.indexOf(b, start);
   assert.ok(start > 0 && end > start, `${a} .. ${b}`); return source.slice(start, end);

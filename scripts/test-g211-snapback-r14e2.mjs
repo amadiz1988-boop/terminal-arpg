@@ -16,7 +16,8 @@ import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
 import {createCombatLog} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {base, events, item} from './fixtures/g285-combat-frame.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
-const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+import { playerPageSource } from './lib/player-page-source.mjs';
+const source = playerPageSource();
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 test('r14e3: misses only log ISO time, both compared versions and field paths; zero requests, resends or screen writes', async () => {

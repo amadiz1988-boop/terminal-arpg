@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {gateCombatSseForServerAgent} from '../ops/ro-stack/combat-sse.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const helperStart = source.indexOf('async function combatSseStateForAccount(');
@@ -41,7 +42,7 @@ test('I-05 entry and combat endpoint use the same eligibility for agent and lega
 });
 
 test('I-05 shared combat callback fences stream, takeover and character generation before and after loading', async () => {
-  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   const start = app.indexOf("  stream.addEventListener('combat',");
   const end = app.indexOf('  // Item facts', start);
   assert.ok(start > 0 && end > start);

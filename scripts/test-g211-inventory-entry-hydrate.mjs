@@ -12,10 +12,11 @@ import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { resolveItemAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const server = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource().replace(/\r\n/g, '\n');
 const CID = 7, GEN = 41;
 const fn = (text, name) => {
   const start = text.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));

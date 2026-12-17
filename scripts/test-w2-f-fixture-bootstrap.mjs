@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
-const app = readFileSync(new URL('app.js', dashboard), 'utf8');
+const app = playerPageSource();
 const flush = async () => {for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve));};
 
 for (const shadow of [false, true]) test(`classic fixture loads the real deadline bootstrap with shadow global=${shadow}`, () => {

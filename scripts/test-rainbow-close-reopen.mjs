@@ -9,8 +9,9 @@ import vm from 'node:vm';
 import { createWorldMapTeleportPresentation } from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
 import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 const section = (start, end) => {
   const a = app.indexOf(start), b = app.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `app.js boundary: ${start}`);

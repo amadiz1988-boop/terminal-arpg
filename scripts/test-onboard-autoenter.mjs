@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const source = playerPageSource();
 function between(start, end) {
   const i = source.indexOf(start), j = source.indexOf(end, i + start.length);
   assert.ok(i >= 0 && j > i, `source block missing: ${start}`);

@@ -4,12 +4,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
 const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const profile = mkdtempSync(join(tmpdir(), 'ro-map-info-'));
 const debugPort = 19464;
-const appSource = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+const appSource = await playerPageSource();
 const index = JSON.parse(await readFile('public/ro/data/map-info.json', 'utf8'));
 const detailFiles = (await readdir('public/ro/data/map-info')).filter((name) =>
   name.endsWith('.json'),

@@ -6,9 +6,10 @@ import {fileURLToPath} from 'node:url';
 import {parse} from 'acorn';
 import {mountAppearancePaperdoll} from '../../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
 import {PROFILE, LIMITS, validateAppearanceRoot} from '../../ops/ro-stack/dashboard/appearance-pack.mjs';
+import { playerPageSource } from './player-page-source.mjs';
 
 export const appUrl = new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url).href;
-const source = readFileSync(new URL(appUrl), 'utf8');
+const source = playerPageSource();
 const functions = appSource => {
   const tree = parse(appSource, {ecmaVersion:'latest', sourceType:'script'});
   return name => {const n = tree.body.find(n => n.type === 'FunctionDeclaration' && n.id.name === name); assert(n, name); return appSource.slice(n.start, n.end);};

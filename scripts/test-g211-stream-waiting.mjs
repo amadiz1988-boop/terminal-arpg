@@ -9,11 +9,12 @@ import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const { StateSseBroker } = await import(process.env.G211_WAITING_BROKER ?? '../ops/ro-stack/state-sse.mjs');
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const app = process.env.G211_WAITING_BASELINE
-  ? readFileSync(process.env.G211_WAITING_BASELINE, 'utf8') : read('ops/ro-stack/dashboard/app.js');
+  ? readFileSync(process.env.G211_WAITING_BASELINE, 'utf8') : playerPageSource();
 function extract(name) {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0, `app defines ${name}`);

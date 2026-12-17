@@ -10,6 +10,7 @@ import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.
 import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
 import { FakeHub, FakeTransport, fakeHubConnector, full, delta } from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const context = { setTimeout, clearTimeout };
 loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: context});
 const { createDeltaClient, createStreamSession, project } = context.StateDelta;
@@ -214,7 +215,7 @@ test('B-F7: TCP pauses after accepted false, coalesces bounded pending commands,
 
 // Execute the real app merge and refreshOnce against a deferred API; renderers are inert.
 function appFixture() {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const source = playerPageSource();
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
@@ -258,7 +259,7 @@ test('A-F5/B-F3: API -> TAKEN -> resolve and API -> TAKEN -> takeBack -> resolve
 });
 
 test('A-F5/B-F3: real app API blocks POST after TAKEN and direct presence/telemetry writers have gates', async () => {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'); let fetches = 0;
+  const source = playerPageSource(); let fetches = 0;
   const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance,
     authenticated: true, webExperienceTelemetry: {enabled: true, eligible: true},
     currentWebInterest: () => 'COMBAT_PAGE', currentWebViewMode: () => 'game',

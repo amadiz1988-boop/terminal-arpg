@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // PK-W4: the five wake-hint cases (12 s hint life, no reload after command end, trailing-datagram grace, 41 overlapping hints,
 // anonymous vs named hint budget) are removed: the result-wake /api/state read whose budget they timed is retired. A wake reads
@@ -12,7 +13,7 @@ import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 // ---- A/B4: a cold reload never touches state (title-bar label, start/stop buttons) ----
 
 
-const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const appSource = playerPageSource({ 'app.js': process.env.G211_APP_JS && new URL(process.env.G211_APP_JS, import.meta.url) });
 const labelSource = appSource.slice(appSource.indexOf('const afkStatusSupplyPhases'), appSource.indexOf('// G8L-211: the only writer of the title-bar #status'));
 const taskSource = appSource.slice(appSource.indexOf('function taskInProgress'), appSource.indexOf('const equipmentSlotBits'));
 const page = vm.runInNewContext(`let lastState = null, taskCommandPendingUntil = 0; ${labelSource}\n${taskSource}; ({ afkStatusLabel, taskInProgress, set: (s) => { lastState = s; } })`);

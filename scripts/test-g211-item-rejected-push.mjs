@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -14,7 +15,7 @@ const ctx = { setTimeout, clearTimeout, AbortController };
 ctx.globalThis = ctx;
 loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: ctx});
 const D = ctx.StateDelta;
-const app = read('app.js');
+const app = playerPageSource();
 const id = '723e4567-e89b-42d3-a456-426614174000';
 const row = (status, reasonCode) => ({ commandId: id, charId: 7, action: 'equip_item', status, reasonCode, confirmedAt: 1 });
 

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const app = fs.readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
+const app = playerPageSource();
 const css = fs.readFileSync('ops/ro-stack/dashboard/styles.css', 'utf8');
 const mapInfo = JSON.parse(fs.readFileSync('public/ro/data/map-info.json', 'utf8'));
 const registry = JSON.parse(

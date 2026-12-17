@@ -8,6 +8,7 @@ import { buildPlayerWorldMapProjection, parseKafraSavedPoints } from
 import { buildWorldMapDestinationList, surroundingOutdoorLevel, weightedMonsterLevel } from
   '../ops/ro-stack/persistent-agent/world-map-destination-list.mjs';
 import { loadWorldMapTestCatalog } from './lib/world-map-test-catalog.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const native = process.env.RO_RATHENA_ROOT ??
@@ -126,7 +127,7 @@ assert.equal(noSpawns.townRows.size, 28);
 const rejectedService = parseKafraSavedPoints([{ path: 'test', text:
   'xmas,1,1,0\tscript\tStorage\t1,{\n\tcallfunc "F_Kafra",0,6;\n\tsavepoint "xmas",10,10,1,1;\n}' }]);
 assert.equal(rejectedService.size, 0);
-const app = await readFile(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+const app = await playerPageSource();
 const html = await readFile(join(root, 'ops/ro-stack/dashboard/index.html'), 'utf8');
 assert.match(app, /town\.buttonState !== 'AVAILABLE'/);
 assert.match(app, /selectTownWorldMap\(row\.map\)/);

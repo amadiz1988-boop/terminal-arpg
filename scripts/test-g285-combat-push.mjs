@@ -8,9 +8,10 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import { base, events, item, gap, epoch, atMs } from './fixtures/g285-combat-frame.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 function extract(name) {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);
