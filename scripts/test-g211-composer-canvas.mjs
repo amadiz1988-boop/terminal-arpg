@@ -65,7 +65,7 @@ test('沒有 gl：照原廠每個條目各建（2D 分支不動）', async () =>
 });
 test('變異：轉換沒接上（plugins 漏掉）會轉紅', async () => {
   const gen = readFileSync(new URL('./gen-odin-rbl-bundle.mjs', import.meta.url), 'utf8');
-  assert.match(gen, /plugins: \[composerCanvas\],/, '打包有用到轉換');
+  assert.match(gen, /plugins: \[[^\]]*\bcomposerCanvas\b/, '打包有用到轉換');
   const after = await compose(SOURCE);
   assert.notEqual(after.canvases.length, 1);
 });
