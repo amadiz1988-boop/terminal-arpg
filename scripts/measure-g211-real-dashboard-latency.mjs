@@ -63,7 +63,7 @@ export async function measure({ rounds = 8, log = () => {} } = {}) {
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock: Date.now });
   transport.up(true);
-  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {}, loadState: async () => ({ status: 200, body: stateBody() }) });
+  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {} });
   broker.applySettings({ delta: true, safetyNetMs: 5000 });
   const reports = [];
   let roAssets = null;

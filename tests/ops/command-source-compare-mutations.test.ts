@@ -23,7 +23,7 @@ function harness(globalLimit = 4096) {
   const web = async (n, status) => {
     push.register(7, id(n), 'start_farm');
     rows.set(id(n), [id(n), 7, 'start_farm', 3, status, '', '', '', '', 5, ''].join('\\t'));
-    await push.wake({characterId: 7});
+    await push.readView({accountId: 9}, 7, id(n)); // PK-W4: the Web side is its GET read, not a wake read
   };
   return {push, logs, settled, native, web, sweep() { now += 1000; push.has(7, id(999)); }};
 }

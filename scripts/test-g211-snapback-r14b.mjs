@@ -1,8 +1,7 @@
-import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r14b: Codex r6 review items (logic F1-F10, perf F1-F7) and the PM rulings.
-//  S1 overlapping hints (R3)            S2 wake reads: V2 = that character, pool-bounded, no viewer scaling (D3/F2)
-//  S3 no 5 s hub-failure reload (D1/F3/R5) S4 cold reload: unchanged -> zero frames, 30 s gate (TRANSITIONAL, kept)
-//  S5 stale wake read (F5)              S6 patch removals (F6)             S7 full on resubscribe (F1)
+//  S3 no 5 s hub-failure reload (D1/F3/R5) S6 client patch removals (F6)  S7 full on resubscribe (F1)
+//  (S1 hints, S2 wake read volume, S5 stale wake read and the server-built S6 patch tested the result-wake /api/state read,
+//   retired in G8L-211 PK-W4; scripts/test-pk-w4-no-wake-reread.mjs pins that a wake reads nothing.)
 //  C1 backoff incl. jitter <= 30 s (F8/Rb)  C2 hidden tab (F7/F5)           C3 unlock only on a valid Native full (F2/F4)
 //  D6 real on-screen latency in headless Chrome (state label, HP, zeny, item count) against an in-process SSE server.
 import assert from 'node:assert/strict';
@@ -45,24 +44,20 @@ const MIRROR = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', 
 const DB = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
 
 // ---- server rig: real broker + relay with a fake hub transport; the clock is injectable ----------------------------------
-async function rig(characters, { delay = { ms: 0 }, bodyOf = null, brokerOptions = {}, viewersPerCharacter = 1, settleMs = 5, mirror = true } = {}) {
+async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, mirror = true } = {}) {
   const state = { now: 1_000_000 };
   const clock = () => state.now;
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock });
   transport.up(true);
   const reads = new Map(), values = new Map(characters.map((cid) => [cid, { kills: 1 }]));
-  let activeReads = 0, peakReads = 0;
+  // loadState is offered as the old wiring did: any /api/state read the broker still made would show up in `reads`.
   const broker = new StateSseBroker({
-    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumConcurrentLoads: 8,
+    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, maximumViewers: 5000,
     loadState: async (viewer) => {
       const cid = viewer.characterId;
       reads.set(cid, (reads.get(cid) ?? 0) + 1);
-      const body = bodyOf ? bodyOf(cid, values.get(cid)) : { character: { charId: cid }, kills: values.get(cid).kills };
-      activeReads += 1; peakReads = Math.max(peakReads, activeReads);
-      const wait = typeof delay.ms === 'function' ? delay.ms(reads.get(cid)) : delay.ms;
-      try { if (wait) await sleep(wait); } finally { activeReads -= 1; }
-      return { status: 200, body };
+      return { status: 200, body: { character: { charId: cid }, kills: values.get(cid).kills } };
     },
     checkChanges: async (ids) => new Map(ids.map((id) => [id, DB])),
     log: () => {},
@@ -80,129 +75,12 @@ async function rig(characters, { delay = { ms: 0 }, bodyOf = null, brokerOptions
     }
     if (mirror) transport.emit(full(1, MIRROR, 'e1', cid));
   }
+  // PK-W4: nothing is read on connect or wake any more (no viewer.body to wait for); the Native full above is the baseline.
   state.now += 1500; await broker.tick();
-  for (let i = 0; mirror && i < 2000 && ([...broker.viewers].some((viewer) => !viewer.body || viewer.dirty || viewer.computing) || broker.activeLoads); i += 1) await sleep(settleMs);
   state.now += 1500;
   const sum = () => [...reads.values()].reduce((a, b) => a + b, 0);
-  return { broker, transport, relay, reads, values, responses, state, sum, peak: () => peakReads, resetPeak: () => { peakReads = 0; }, close: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
+  return { broker, transport, relay, reads, values, responses, state, sum, close: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
 }
-
-// ---- S1: overlapping hints (R3) ----------------------------------------------------------------------------------------
-test('S1 [R3]: A ends, then a late identity-less wake shows A\'s change: only the anonymous hint is spent, B\'s survives and still wakes', async () => {
-  const r = await rig([1]);
-  let n = 0;
-  r.broker.loadState = async (viewer) => { r.reads.set(1, (r.reads.get(1) ?? 0) + 1); return { status: 200, body: { character: { charId: viewer.characterId }, kills: (n += 1) + 1000 } }; };
-  r.broker.expectWake(1, 'cmd-A');
-  r.broker.expectWake(1, 'cmd-B');
-  r.broker.clearWake(1, 'cmd-A'); // A reached its terminal status; its result datagram arrives later
-  const before = r.reads.get(1) ?? 0;
-  r.broker.wake();
-  await sleep(60);
-  assert.equal((r.reads.get(1) ?? 0) - before, 1, 'the late wake reads once');
-  r.state.now += 1500;
-  r.broker.wake(); // B's own result datagram
-  await sleep(60);
-  assert.equal((r.reads.get(1) ?? 0) - before, 2, 'B\'s hint was not deleted by A\'s change: its wake still reads');
-  r.broker.clearWake(1, 'cmd-B');
-  r.state.now += 3000;
-  r.broker.wake();
-  await sleep(60);
-  assert.equal((r.reads.get(1) ?? 0) - before, 2, 'B ended by its own clearWake');
-  r.close();
-});
-
-// ---- S2: wake read volume (D3 / F2) ---------------------------------------------------------------------------------------
-test('S2 [D3]: wakeLoadLimit follows the DB pool (size minus headroom), never a fixed 64-way fan-out', () => {
-  assert.equal(sse.wakeLoadLimit(8), 5);
-  assert.equal(sse.wakeLoadLimit(16), 13);
-  assert.equal(sse.wakeLoadLimit(99), 13, 'the pool itself is capped at 16');
-  assert.equal(sse.wakeLoadLimit(4), 1);
-  assert.equal(sse.wakeLoadLimit(undefined), 5);
-  assert.equal(sse.wakeLoadLimit('x'), 5);
-  assert.ok(sse.MAXIMUM_WAKE_LOADS < 16, `default ${sse.MAXIMUM_WAKE_LOADS}`);
-});
-
-test('S2 [D3]: 512 viewed characters: an identified (V2) wake reads that character only, in < 1 s with 300 ms reads', { timeout: 60_000 }, async () => {
-  const delay = { ms: 0 };
-  const r = await rig(Array.from({ length: 512 }, (_, i) => i + 1), { delay });
-  assert.equal(r.broker.viewers.size, 512);
-  delay.ms = 300;
-  r.values.set(77, { kills: 9 });
-  const base = r.sum();
-  const response = r.responses.get(77), mark = response.writes.length;
-  r.broker.expectWake(77, 'cmd-77');
-  const t0 = Date.now();
-  wakeForAction(r.broker, 77);
-  while (!of({ writes: response.writes.slice(mark) }, 'patch').length && Date.now() - t0 < 3000) await sleep(5);
-  const ms = Date.now() - t0;
-  console.log('R14B V2 wake, 512 characters, 300 ms read:', ms, 'ms; reads', r.sum() - base);
-  assert.equal(r.sum() - base, 1, 'one read for one woken character, none for the other 511');
-  assert.ok(ms < 1000, `single V2 wake took ${ms} ms`);
-  // a V2 wake for a character nobody has hinted still only touches that character
-  const before = r.sum();
-  wakeForAction(r.broker, 400);
-  await sleep(500);
-  assert.equal(r.sum() - before, 1);
-  r.close();
-});
-
-test('S2 [D3]: reads == characters actually woken: 10 woken -> 10 reads; repeated wakes coalesce; bare wake without hints reads nothing', { timeout: 60_000 }, async () => {
-  const delay = { ms: 0 };
-  const r = await rig(Array.from({ length: 512 }, (_, i) => i + 1), { delay });
-  delay.ms = 20;
-  let base = r.sum();
-  for (let cid = 1; cid <= 10; cid += 1) wakeForAction(r.broker, cid);
-  await sleep(500);
-  assert.equal(r.sum() - base, 10, 'ten woken characters, ten reads');
-  r.state.now += 1500;
-  base = r.sum();
-  r.broker.wake();
-  await sleep(100);
-  assert.equal(r.sum() - base, 0, 'a bare wake with no hints reads nothing (512 viewers are irrelevant)');
-  r.state.now += 1500;
-  wakeForAction(r.broker, 5);
-  wakeForAction(r.broker, 5);
-  wakeForAction(r.broker, 5);
-  await sleep(300);
-  assert.ok(r.sum() - base <= 2, `repeated wakes of one character are coalesced (${r.sum() - base})`);
-  r.close();
-});
-
-test('S2 [D3]: one woken character is one read regardless of the other viewers', async () => {
-  const state = { now: 1_000_000 };
-  const transport = new FakeTransport();
-  const relay = new PaNotifyRelay({ transport, clock: () => state.now });
-  transport.up(true);
-  let reads = 0;
-  const broker = new StateSseBroker({ relay, clock: () => state.now, heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {}, loadState: async (viewer) => { reads += 1; await sleep(5); return { status: 200, body: { character: { charId: viewer.characterId }, kills: reads } }; } });
-  broker.applySettings({ delta: true, safetyNetMs: 5000 });
-  const response = fakeResponse();
-  broker.subscribe({ response, accountId: 1, characterId: 3, optIn: true, token: 'tok-3-aaaaaa' });
-  transport.emit(full(1, MIRROR, 'e1', 3));
-  state.now += 1500; await broker.tick(); await sleep(60);
-  state.now += 1500;
-  const before = reads;
-  wakeForAction(broker, 3);
-  await sleep(60);
-  assert.equal(reads - before, 1);
-  for (const viewer of [...broker.viewers]) broker.close(viewer);
-});
-
-test('S2 [D3]: wake reads never exceed the pool-bound concurrency (40 woken characters, 100 ms reads)', { timeout: 30_000 }, async () => {
-  const delay = { ms: 0 };
-  const r = await rig(Array.from({ length: 40 }, (_, i) => i + 1), { delay });
-  delay.ms = 100;
-  const base = r.sum();
-  const limit = sse.wakeLoadLimit();
-  let peak = 0;
-  const sampler = setInterval(() => { peak = Math.max(peak, r.broker.activeWakeLoads); }, 2);
-  for (let cid = 1; cid <= 40; cid += 1) wakeForAction(r.broker, cid);
-  await sleep(1200);
-  clearInterval(sampler);
-  assert.equal(r.sum() - base, 40, 'every woken character read once');
-  assert.ok(peak >= 2 && peak <= limit, `peak concurrent wake reads ${peak} within 2..${limit}`);
-  r.close();
-});
 
 // ---- S3: no 5 s hub-failure reload (D1 / F3 / R5) -------------------------------------------------------------------------
 test('S3 [D1/R5]: hub down for 10 minutes: a pushed viewer is never re-read periodically (zero /api/state reads), a legacy viewer is not re-read on a timer either (r14d: the 5 s reread is removed)', async () => {
@@ -216,16 +94,16 @@ test('S3 [D1/R5]: hub down for 10 minutes: a pushed viewer is never re-read peri
   const legacy = await rig([2]);
   legacy.broker.applySettings({ delta: false });
   const base = legacy.sum();
-  for (let i = 0; i < 24; i += 1) { legacy.state.now += 6000; await legacy.broker.tick(); await sleep(2); }
+  for (let i = 0; i < 24; i += 1) { legacy.state.now += 6000; await legacy.broker.tick(); await new Promise(setImmediate); }
   assert.equal(legacy.sum() - base, 0, 'a legacy viewer (rollout flag off) gets no timed reread when nothing changed');
   legacy.close();
 });
 
 test('S3 [R5]: no Native mirror: bounded full retries, one explicit degrade, then silence (no reads for 10 minutes); fallback frames are marked', async () => {
   const r = await rig([7], { mirror: false, brokerOptions: { minimumLoadIntervalMs: 0, fullWaitMs: 1500 } });
-  for (let s = 0; s < 600; s += 1) { r.state.now += 1000; await r.broker.tick(); await sleep(2); }
+  for (let s = 0; s < 600; s += 1) { r.state.now += 1000; await r.broker.tick(); await new Promise(setImmediate); }
   const reads = r.reads.get(7) ?? 0;
-  assert.ok(reads <= 8, `reads ${reads} are bounded`);
+  assert.equal(reads, 0, 'PK-W4: no /api/state read at all without a Native mirror (was bounded <= 8 while the connect read existed)');
   assert.equal(of(r.responses.get(7), 'degraded').length, 0);
   const states = of(r.responses.get(7), 'state');
   assert.ok(states.every((chunk) => chunk.includes('id: fallback')), 'every API fallback frame is marked so the page never unlocks on it');
@@ -249,53 +127,7 @@ test('S3: the polling check allows no TRANSITIONAL reread and no periodic reread
 });
 
 
-// ---- S5: a stale wake read never overwrites a newer body (F5) -----------------------------------------------------------
-test('S5 [F5]: a wake read that straddles a newer full/body is dropped without re-reading; its older value is never sent', async () => {
-  const r = await rig([7], { delay: { ms: (n) => (n === 3 ? 300 : 10) } });
-  wakeForAction(r.broker, 7); await sleep(30); r.state.now += 1500; // prior explicit action, not a connect read
-  const response = r.responses.get(7), mark = response.writes.length;
-  const stale = r.reads.get(7) ?? 0; // reads so far; the next one is #(stale + 1)
-  r.broker.loadState = (() => { const inner = r.broker.loadState; let calls = 0; return async (viewer) => { calls += 1; const mine = calls; const value = r.values.get(7).kills; await sleep(mine === 1 ? 300 : 10); return { status: 200, body: { character: { charId: viewer.characterId }, kills: mine === 1 ? 5 : value } }; }; })();
-  r.values.set(7, { kills: 9 });
-  r.broker.expectWake(7, 'cmd');
-  wakeForAction(r.broker, 7); // read #1 is slow and will say kills 5 (older)
-  await sleep(50);
-  r.transport.emit(full(2, { ...MIRROR, hp: [8, 10] }, 'e1', 7)); // a newer Native full + its body read (kills 9)
-  await sleep(500);
-  const sent = r.responses.get(7).writes.slice(mark).map((chunk) => chunk);
-  assert.ok(!sent.some((chunk) => /"kills":5\b/.test(chunk)), 'the older wake result (kills 5) was never sent');
-  assert.equal(r.broker.metrics.staleWakeReads, 1, 'the stale read was dropped');
-  assert.equal(r.broker.viewers.values().next().value.body.kills, 1, 'cold fields keep the prior body until a pushed update or explicit action');
-  r.close();
-});
-
-// ---- S6: patch removals (F6) ----------------------------------------------------------------------------------------
-test('S6 [F6]: a field that disappears from the re-read body is named in the patch `del` and the client deletes it', async () => {
-  const bodies = { with: { character: { charId: 7, name: 'A' }, derived: { npcDialog: { text: 'hi' }, shop: 1, playerX: 4 }, kills: 1, questRuntime: { q: 1 }, grindTarget: 'x' } };
-  bodies.without = { character: { charId: 7, name: 'A' }, derived: { shop: 1, playerX: 4 }, kills: 1, grindTarget: 'x' };
-  let current = bodies.with;
-  const r = await rig([7], { bodyOf: () => structuredClone(current) });
-  wakeForAction(r.broker, 7); await sleep(30); r.state.now += 1500; // establish prior action projection
-  const response = r.responses.get(7), mark = response.writes.length;
-  current = bodies.without;
-  wakeForAction(r.broker, 7);
-  await sleep(80);
-  const patches = of({ writes: response.writes.slice(mark) }, 'patch').map(dataOf);
-  assert.equal(patches.length, 1, 'one patch');
-  assert.deepEqual(patches[0].del?.map((path) => path.join('.')).sort(), ['derived.npcDialog', 'questRuntime']);
-  assert.ok(!('npcDialog' in (patches[0].s.derived ?? {})));
-  // the page: baseline full, then the patch -> removed paths reach apply and the merge deletes them
-  const applied = [];
-  const client = StateDelta.createDeltaClient({ getState: () => null, apply: (partial) => applied.push(partial), fullState() {}, reconnect() {}, flashSupply() {} });
-  assert.equal(client.handle('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } }), 'full');
-  applied.length = 0;
-  assert.equal(client.handle('patch', patches[0]), 'patch');
-  const state = { derived: { npcDialog: { text: 'hi' }, shop: 1 }, questRuntime: { q: 1 }, kills: 1 };
-  StateDelta.removePaths(state, applied[0].removed);
-  assert.deepEqual(state, { derived: { shop: 1 }, kills: 1 });
-  r.close();
-});
-
+// ---- S6: patch removals (F6): the client side ------------------------------------------------------------------------
 test('S6 [F6]: removals of Native-owned fields and hostile paths are dropped by the client; a removal-only patch is still applied', () => {
   const applied = [];
   const client = StateDelta.createDeltaClient({ getState: () => null, apply: (partial) => applied.push(partial), fullState() {}, reconnect() {}, flashSupply() {} });

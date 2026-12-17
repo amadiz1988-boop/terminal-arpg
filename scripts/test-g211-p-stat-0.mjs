@@ -1,9 +1,9 @@
 // G8L-211 P-STAT-0 (P-STAT ADDENDUM v4.2 A18), as changed by P-ASYNC-Q (DECISIONS「W2 review10 的 M1／M3 裁定」: the stat
 // handler must not wait for Native): N-STAT admits a stat point by the stat domain key and writes the CONFIRMED receipt
 // {stat,value,points,applied} to result_json. The handler now returns at the INSERT, so it never holds a CONFIRMED row and
-// has nothing to read back: the receipt reaches the page on the command push (W2 frame, receipt whitelist). These tests
-// pin that contract: no readback reader is wired, the 202 carries no stat value (no pre-allocation value is possible),
-// and the pushed CONFIRMED frame carries the receipt read from the command row in the same one PK query.
+// has nothing to read back: the receipt reaches the page on Native's command frame (PK-W4: the Web no longer reads on a wake);
+// the Web's GET view of the row carries the same receipt (whitelist). These tests pin that contract: no readback reader is
+// wired, the 202 carries no stat value (no pre-allocation value is possible), and the CONFIRMED view carries the receipt in one PK query.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ test('P-STAT-0 the 202 carries the queued command and no stat value, so it can n
   assert.deepEqual([result.outcome, result.accepted, result.command.status], ['PENDING', true, 'QUEUED']);
 });
 
-test('P-STAT-0 the CONFIRMED push frame carries the N-STAT receipt from the command row (one PK query per wake)', async () => {
+test('P-STAT-0 the CONFIRMED command view carries the N-STAT receipt from the command row (one PK query per GET)', async () => {
   assert.ok(STATIC_RECEIPT_ACTIONS.includes('allocate_stat_point'));
   const id = randomUUID(), receipt = { stat: 'dex', value: 13, points: 0, applied: 3 };
   const queries = [];
@@ -58,14 +58,15 @@ test('P-STAT-0 the CONFIRMED push frame carries the N-STAT receipt from the comm
       listed ? Buffer.from(JSON.stringify(receipt)).toString('hex') : ''].join('\t');
   };
   const frames = [];
-  const push = createCommandResultPush({ sql, log: () => {}, broker: { settings: {}, clearWake() {}, publish: (frame) => frames.push(frame),
+  const push = createCommandResultPush({ sql, log: () => {}, broker: { settings: {}, publish: (frame) => frames.push(frame),
     byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 1 }])]]) } });
   push.register(7, id, 'allocate_stat_point');
-  await push.wake({ characterId: 7 });
+  const view = await push.readView({ accountId: 1, characterId: 7 }, 7, id);
   assert.equal(queries.length, 1);
   assert.match(queries[0], new RegExp(`c\\.command_id IN \\('${id}'\\) AND c\\.char_id=7`));
-  assert.deepEqual(frames.map((frame) => frame.command.receipt), [receipt]);
-  assert.deepEqual(parseStatPointReceipt(JSON.stringify(frames[0].command.receipt), 'dex', new Set(keys)), receipt);
+  assert.deepEqual(view.receipt, receipt);
+  assert.deepEqual(parseStatPointReceipt(JSON.stringify(view.receipt), 'dex', new Set(keys)), receipt);
+  assert.equal(frames.length, 0, 'the result frame is Native\'s; the Web builds none');
 });
 
 test('P-STAT-0 receipt parser is strict and bounded', () => {

@@ -1,5 +1,5 @@
 // G8L-211 P-ASYNC-Q 配點（F040）: the stat handler accepts with one INSERT and the result comes back on the push.
-// Server: the CONFIRMED allocate_stat_point frame carries N-STAT's receipt {stat,value,points,applied} (鐵律 2: the result
+// Server: the CONFIRMED allocate_stat_point view (GET; PK-W4: the page gets Native's frame) carries N-STAT's receipt {stat,value,points,applied} (鐵律 2: the result
 // carries the changed cell). Browser (real app.js stat code + real W2 bus): a refusal the server marked
 // admission:'refused' before anything was stored closes the intent with no retry, and any such refusal (429 included)
 // stops the press-and-hold repeat; an unmarked failure stays 結果未定 and keeps its observer. Offline, no runtime.
@@ -21,8 +21,8 @@ function between(source, start, end) {
 const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
 const base = () => ({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100, domainRevisions: { stat: 1 } });
 
-// ---- server: the pushed CONFIRMED frame carries the stat receipt
-test('S1 a CONFIRMED allocate_stat_point frame carries the N-STAT receipt (the changed cell), REJECTED carries none', async () => {
+// ---- server: the CONFIRMED command view carries the stat receipt
+test('S1 a CONFIRMED allocate_stat_point view carries the N-STAT receipt (the changed cell), REJECTED carries none', async () => {
   const id = randomUUID(), receipt = { stat: 'str', value: 12, points: 41, applied: 1 };
   const rows = new Map([[id, { action: 'allocate_stat_point', status: 'CONFIRMED', reason: '', result: JSON.stringify(receipt) }]]);
   // Answers commandViewSql like MariaDB: the receipt column is result_json only for actions in the SQL's whitelist.
@@ -35,19 +35,20 @@ test('S1 a CONFIRMED allocate_stat_point frame carries the N-STAT receipt (the c
   };
   const frames = [];
   const broker = { settings: {}, byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 1 }])]]),
-    publish: frame => frames.push(frame), clearWake() {} };
+    publish: frame => frames.push(frame) };
   const push = createCommandResultPush({ sql, broker, log: () => {} });
+  // G8L-211 PK-W4: the page gets Native's frame (no Web read on a wake); the Web's GET view of the row carries the same receipt.
+  const read = x => push.readView({ accountId: 1, characterId: 7 }, 7, x);
   push.register(7, id, 'allocate_stat_point');
-  await push.wake({ characterId: 7 });
-  assert.equal(frames.length, 1);
-  assert.deepEqual(frames[0].command.receipt, receipt);
+  const confirmed = await read(id);
+  assert.deepEqual(confirmed.receipt, receipt);
   const rejected = randomUUID();
   rows.set(rejected, { action: 'allocate_stat_point', status: 'REJECTED', reason: 'insufficient_status_points', result: '' });
   push.register(7, rejected, 'allocate_stat_point');
-  await push.wake({ characterId: 7 });
-  assert.equal(frames.length, 2);
-  assert.equal(frames[1].command.receipt, null);
-  assert.equal(frames[1].command.reasonCode, 'insufficient_status_points');
+  const refused = await read(rejected);
+  assert.equal(refused.receipt, null);
+  assert.equal(refused.reasonCode, 'insufficient_status_points');
+  assert.equal(frames.length, 0, 'the Web builds no result frame');
 });
 
 // ---- browser: real app.js stat code on the real W2 command bus (same harness as test-g211-fix6-app.mjs)

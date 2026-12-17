@@ -10,9 +10,6 @@ const cases = [
   ['default-is-raised', 'state-sse.mjs', 'maximumViewers = 512,', 'maximumViewers = 1000,'],
   ['invalid-capacity-accepted', 'state-sse.mjs', "throw new RangeError('STATE_SSE_MAXIMUM_VIEWERS must be a positive safe integer');", ';'],
   ['capacity-off-by-one', 'state-sse.mjs', '.length >= this.maximumViewers ?', '.length > this.maximumViewers ?'],
-  ['generation-entry-retained', 'state-sse.mjs', 'this.bodyGen.delete(viewer.characterId);', ''],
-  ['ordinary-read-not-cancelled', 'state-sse.mjs', "viewer.loadController?.abort(new Error('state_load_closed'));", ''],
-  ['wake-read-not-cancelled', 'state-sse.mjs', "wakeState?.loadController?.abort(new Error('state_load_closed'));", ''],
 ];
 const target = fileURLToPath(new URL('./test-state-sse-capacity.mjs', import.meta.url));
 function run(hook) {

@@ -1,8 +1,7 @@
-import { wakeForAction } from './g211-notify-fixtures.mjs';
-// G8L-211 r12: (1) a wake sends only the changed fields and an unchanged cold read sends nothing; (2) the safety net and a
-// cid-less wake use the per-character index (no quadratic scans); (3) overlapping commands on one character keep their own
-// hints; (4) 41 pending commands still reach the screen in < 1 s with 300 ms reads; (5) with no Native mirror the requested
-// waits without degrading a healthy hub, with bounded reads/SNAP and no cold events vouching for hot data.
+// G8L-211 r12: (1) the client applies a partial patch only to cold fields; (2) the safety net uses the per-character index
+// (no quadratic scans); (5) with no Native mirror the requested waits without degrading a healthy hub, with bounded reads/SNAP
+// and no cold events vouching for hot data. PK-W4: the wake-read cases (wake patch, overlapping hints, 41 pending V2/V1 wakes)
+// are removed with the result-wake /api/state read; scripts/test-pk-w4-no-wake-reread.mjs pins that a wake reads nothing.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -56,43 +55,12 @@ async function rig(characters = [7], { loadMs = 0, mirror = true, broker: option
     if (mirror) transport.emit(full(1, MIRROR, 'e1', cid));
   }
   state.now += 1500; await broker.tick(); await sleep(loadMs + 60);
-  for (let i = 0; mirror && i < 600 && ([...broker.viewers].some((viewer) => !viewer.body || viewer.dirty || viewer.computing) || broker.activeLoads); i += 1) await sleep(25); // the connect loads settle
   state.now += 1500;
-  const advance = async (ms) => { state.now += ms; await broker.tick(); await sleep(30); };
+  const advance = async (ms) => { state.now += ms; await broker.tick(); await new Promise(setImmediate); }; // PK-W4: no load to settle any more
   return { broker, transport, relay, values, reads, responses, state, advance, sum: () => [...reads.values()].reduce((a, b) => a + b, 0), close: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
 }
 
 // ---- Rule 1: only changed fields ----
-
-test('1: a wake sends only the changed fields (no state, no mirror), and nothing when nothing changed', async () => {
-  const r = await rig();
-  wakeForAction(r.broker, 7); await sleep(80); // explicit action establishes the prior cold projection
-  r.state.now += 1500;
-  const response = r.responses.get(7);
-  const mark = response.writes.length;
-  r.values.set(7, { kills: 5, level: 50 });
-  r.broker.expectWake(7);
-  wakeForAction(r.broker, 7);
-  await sleep(80);
-  const sent = response.writes.slice(mark).map((chunk) => ({ event: eventOf(chunk), data: dataOf(chunk) }));
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].event, 'patch');
-  assert.deepEqual(sent[0].data.s, { kills: 5 }, 'only the changed field');
-  assert.ok(!('f' in sent[0].data) && !('state' in sent[0].data), 'no mirror, no whole state');
-  r.state.now += 1500;
-  wakeForAction(r.broker, 7);
-  await sleep(80);
-  assert.equal(response.writes.length, mark + 1, 'an unchanged body sends nothing');
-  r.state.now += 1500;
-  r.values.set(7, { kills: 5, level: 51, at: 99 });
-  wakeForAction(r.broker, 7);
-  await sleep(80);
-  const second = of(response, 'patch').at(-1);
-  assert.deepEqual(second.s, { character: { baseLevel: 51 } }, 'a timestamp alone is not a change');
-  r.close();
-});
-
-
 
 test('1: the client applies a partial patch, and leaves what Native pushes to Native', () => {
   const applied = [];
@@ -123,7 +91,7 @@ function countedViewers(broker) {
   return counter;
 }
 
-test('3: a safety-net round reads viewer.characterId O(viewers), not O(viewers^2); a cid-less wake never scans the viewers', async () => {
+test('3: a safety-net round reads viewer.characterId O(viewers), not O(viewers^2)', async () => {
   const reads = [];
   for (const count of [41, 82]) {
     const r = await rig(Array.from({ length: count }, (_, i) => i + 1));
@@ -131,111 +99,10 @@ test('3: a safety-net round reads viewer.characterId O(viewers), not O(viewers^2
     r.state.now += 6000;
     await r.broker.tick();
     reads.push(counter.reads);
-    counter.reads = counter.iterations = 0;
-    r.broker.expectWake(3, 'cmd');
-    r.broker.wake();
-    assert.equal(counter.iterations, 0, 'a cid-less wake iterates only the hinted characters');
-    assert.ok(counter.reads <= 4, `wake read characterId ${counter.reads} times`);
     r.close();
   }
   assert.ok(reads[0] <= 6 * 41 && reads[1] <= 6 * 82, `characterId reads ${reads}`);
   assert.ok(reads[1] <= 2.6 * reads[0] + 8, `82 viewers cost ${reads[1]} vs ${reads[0]} for 41 (quadratic would be ~4x)`);
-});
-
-// ---- Rule 6: overlapping commands on one character ----
-
-test('6: two overlapping commands on one character: the first one\'s update does not delete the second one\'s hint', async () => {
-  const r = await rig();
-  const response = r.responses.get(7);
-  r.broker.expectWake(7, 'A');
-  r.broker.expectWake(7, 'B');
-  r.values.set(7, { kills: 2, level: 50 });
-  r.broker.wake();
-  await sleep(80);
-  assert.equal(of(response, 'patch').length, 1, 'A\'s result is shown');
-  r.broker.clearWake(7, 'A'); // A ended
-  assert.ok(r.broker.expectedWakes.get(7)?.ids.has('B'), 'B\'s hint survives');
-  r.state.now += 1500;
-  const before = r.reads.get(7);
-  r.values.set(7, { kills: 3, level: 50 });
-  r.broker.wake(); // B's identity-less result
-  await sleep(80);
-  assert.equal(r.reads.get(7), before + 1, 'B\'s wake reads the character');
-  assert.deepEqual(of(response, 'patch').at(-1).s, { kills: 3 });
-  r.broker.clearWake(7, 'B');
-  r.close();
-});
-
-// ---- Rule 6: 41 pending commands, 300 ms reads ----
-
-// r14b: the end point is the moment the page's delta client has APPLIED the frame (the real createDeltaClient fed with every written chunk),
-// not the moment the server wrote it.
-function appliedProbe(responses, cids) {
-  const clients = new Map(), appliedAt = new Map();
-  for (const cid of cids) {
-    const client = deltaContext.StateDelta.createDeltaClient({ getState: () => null, apply(partial, meta) { if (meta.type === 'patch' || partial.kills !== undefined) appliedAt.set(cid, Date.now()); }, fullState() {}, reconnect() {}, flashSupply() {} });
-    clients.set(cid, client);
-    const response = responses.get(cid), write = response.write;
-    const feed = (chunk) => {
-      const name = eventOf(chunk), line = chunk.split('\n').find((l) => l.startsWith('data: '));
-      if (name && line && ['full', 'patch', 'delta'].includes(name)) clients.get(cid).handle(name, JSON.parse(line.slice(6)));
-    };
-    for (const chunk of response.writes) feed(chunk); // the baseline full(s) already written
-    response.write = function (chunk) { const ok = write.call(this, chunk); feed(String(chunk)); return ok; };
-  }
-  return appliedAt;
-}
-
-test('6: 41 pending commands on 41 characters, results arriving one after another (identified V2 wakes, 300 ms reads): every frame is client-applied < 1000 ms after its own wake', { timeout: 30_000 }, async () => {
-  const hinted = Array.from({ length: 41 }, (_, i) => i + 1), others = Array.from({ length: 30 }, (_, i) => 100 + i);
-  const r = await rig([...hinted, ...others], { loadMs: 300 });
-  const base = r.sum();
-  const appliedAt = appliedProbe(r.responses, hinted);
-  for (const cid of hinted) { r.values.set(cid, { kills: 7, level: 50 }); r.broker.expectWake(cid, `cmd-${cid}`); }
-  const wokeAt = new Map();
-  let peak = 0;
-  for (const cid of hinted) {
-    wokeAt.set(cid, Date.now());
-    wakeForAction(r.broker, cid);
-    peak = Math.max(peak, r.broker.activeWakeLoads);
-    await sleep(60);
-  }
-  for (let i = 0; i < 400 && appliedAt.size < hinted.length; i += 1) await sleep(5);
-  const worst = Math.max(...hinted.map((cid) => appliedAt.get(cid) - wokeAt.get(cid)));
-  console.log('R12 41 pending (V2, staggered): worst wake -> client-applied', worst, 'ms, peak concurrent reads', peak);
-  assert.equal(appliedAt.size, 41, 'every frame was applied by the client');
-  assert.ok(peak <= sse.wakeLoadLimit(), `peak ${peak} within the pool bound`);
-  assert.ok(worst < 1000, `worst ${worst} ms < 1000`);
-  await sleep(100);
-  assert.equal(r.sum() - base, 41, 'one read per hinted character, none for the other 30 viewed characters');
-  r.close();
-});
-
-// V1 EXCEPTION (ruling 11:43 / 12:03): a bare PA_RESULT_V1 wake with 41 commands ending at the same instant cannot be served inside
-// 1 s under the DB-pool bound (ceil(41 / limit) x 300 ms). Accepted transition cost until Native sends V2 (PA_RESULT_V2 <char_id>);
-// this test only pins the schedule, it is NOT the 1 s acceptance test.
-test('6 [V1 exception]: 41 results at one instant through a bare V1 wake: one read per hinted character, concurrency bounded by the DB pool, schedule-bound (not a 1 s test)', { timeout: 20_000 }, async () => {
-  const hinted = Array.from({ length: 41 }, (_, i) => i + 1), others = Array.from({ length: 30 }, (_, i) => 100 + i);
-  const r = await rig([...hinted, ...others], { loadMs: 300 });
-  const base = r.sum();
-  const appliedAt = appliedProbe(r.responses, hinted);
-  for (const cid of hinted) { r.values.set(cid, { kills: 7, level: 50 }); r.broker.expectWake(cid, `cmd-${cid}`); }
-  const limit = sse.wakeLoadLimit();
-  let peak = 0;
-  const t0 = Date.now();
-  r.broker.wake();
-  while (appliedAt.size < hinted.length && Date.now() - t0 < 8000) {
-    peak = Math.max(peak, r.broker.activeWakeLoads);
-    await sleep(5);
-  }
-  const worst = Math.max(...[...appliedAt.values()].map((at) => at - t0));
-  console.log('R12 41 pending (V1 exception): worst client-applied', worst, 'ms, peak concurrent reads', peak, 'limit', limit);
-  assert.equal(appliedAt.size, 41, 'every frame was applied by the client');
-  assert.ok(peak <= limit, `peak ${peak} <= ${limit}`);
-  assert.ok(worst < Math.ceil(41 / limit) * 300 + 700, `worst ${worst} ms follows the pool-bounded schedule`);
-  await sleep(100);
-  assert.equal(r.sum() - base, 41, 'one read per hinted character, none for the other 30 viewed characters');
-  r.close();
 });
 
 // ---- 5: no Native mirror ----

@@ -154,8 +154,6 @@ export function findServerRereads(text, file) {
 export const SERVER_ALLOWLIST = Object.freeze([
   // Shared budgeted log-only safety-net timer; no legacy fingerprint reload exists.
   'server-timer::ops/ro-stack/state-sse.mjs::this.timer = setInterval(() => void this.tick(), this.changeCheckMs);',
-  // Trailing coalescing timer for a deferred reload (minimumLoadIntervalMs), not an extra poll.
-  'server-timer::ops/ro-stack/state-sse.mjs::viewer.trailing = setTimeout(() => {',
 ]);
 
 // ---- (4) panel fetch refresh sites: '/api/...' endpoint literals per dashboard file ----
@@ -237,8 +235,11 @@ export function findRemovedReads(text, file) {
       // G8L-211 PK-W1: arrival / foreground-resume / diary reads that the push already covers
       /showWorldMapArrival\([^)]*\);\s*void refresh\(/, /latencyTrace:\s*resumeTrace\b/, /\brefreshPersistentLife\b/]
     : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/,
-      /\bsettingsProvider\b/] // G8L-211 PK-W5: the broker never re-reads the rollout file (config-reload applies it)
-    : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/, /\/api\/combat-snapshot\b/]
+      /\bsettingsProvider\b/, // G8L-211 PK-W5: the broker never re-reads the rollout file (config-reload applies it)
+      /\b(?:runWakeRead|loadStateSsePayload|wakeReread|recompute)\b/] // G8L-211 PK-W4: no /api/state read on a result wake or drain
+    : file.endsWith('/command-result-push.mjs') ? [/\b(?:wakeCharacter|wakeAll|recentIds)\b/] // PK-W4 W-S-10: no command SELECT on a wake
+    : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/, /\/api\/combat-snapshot\b/,
+      /\b(?:runWakeRead|loadStateSsePayload)\b/, /\bcommandResultPush\.wake\s*\(/] // G8L-211 PK-W4
     : file.endsWith('/gacha-shell.mjs') ? [/^\s+entry = await readEntry\(\)/m]
     : [];
   for (const pattern of patterns) if (pattern.test(text)) found.push(`removed-read::${file}::${pattern}`);
@@ -252,7 +253,7 @@ export function scanAll(root) {
   const server = [];
   for (const file of SERVER_SCAN_FILES) server.push(...findServerRereads(readFileSync(join(root, file), 'utf8'), file));
   const removed = [];
-  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/gacha-shell.mjs', ...SERVER_SCAN_FILES])
+  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/gacha-shell.mjs', 'ops/ro-stack/command-result-push.mjs', ...SERVER_SCAN_FILES])
     removed.push(...findRemovedReads(readFileSync(join(root, file), 'utf8'), file));
   return { statePolls: scan(root), timers, server, removed, panelFetches: countApiLiterals(root) };
 }

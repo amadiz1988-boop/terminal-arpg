@@ -12,7 +12,6 @@ const mutations = [
   ['temporary ref leaks after throw', 'finally { if (retained) this.relay.unsubscribe(characterId); }', 'finally {}'],
   ['closed request admitted', 'if (request?.aborted || response.destroyed || response.writableEnded) return false;', 'if (false) return false;'],
   ['sync attach failure leaves viewer behind', 'catch (error) { this.close(viewer); throw error; }', 'catch (error) { throw error; }'],
-  ['old wake load not aborted', "wakeState?.loadController?.abort(new Error('state_load_closed'));", '// viewer work not cancelled'],
   ['stalled takeover leaves queued response alive', 'if (viewer.stalledAt !== null) viewer.response.destroy?.();', '// no destroy'],
 ];
 function run(mutation) {
