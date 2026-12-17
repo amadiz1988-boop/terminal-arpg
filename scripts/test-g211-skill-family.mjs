@@ -8,7 +8,7 @@ import '../ops/ro-stack/dashboard/skill-family.js';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
-import {writeFull} from '../ops/ro-stack/state-sse-helpers.mjs';
+import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
 import '../ops/ro-stack/dashboard/state-apply.js';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {harness as appHarness, accept, flush} from './test-g211-fix6-app.mjs';
@@ -127,7 +127,8 @@ test('consecutive ordinary full preserves committed authority and in-progress ba
     assert.equal(h.repairs.length, 0, 'ordinary full is not a reconnect/reset signal');
   }
 });
-test('equal-seq mirror resume full applies cold body and restores trust without changing skill ready or stage', {timeout: 10000}, () => {
+// G8L-211 PK-W4: the equal-seq resume full is now only Native's (StateSseBroker.hotFull: f from the mirror, no Web cold body).
+test('equal-seq mirror resume full restores trust without changing skill ready or stage', {timeout: 10000}, () => {
   for (const mode of ['ordinary', 'ready', 'staging']) {
     const ctx = vm.createContext({setTimeout, clearTimeout});
     if (mode !== 'ordinary') loadDashboardCore({files: ['skill-family'], context: ctx});
@@ -154,20 +155,14 @@ test('equal-seq mirror resume full applies cold body and restores trust without 
     const beforeVersion = client.version(), beforeApplied = applied.length;
     client.suspend();
     const frames = [];
-    const host = {relay, live, clock: () => clock, write: (_viewer, frame) => frames.push(frame),
-      metrics: {frames: 0, fulls: 0, patches: 0, unchanged: 0}};
-    const cold = {character: {charId: 7, zeny: 999, name: 'Resume'}, derived: {},
-      inventory: [{inventoryIndex: 2, itemId: 501, amount: 3}]};
-    writeFull.call(host, {characterId: 7, wantFull: 'resume'}, cold, 'resume-hash');
+    const broker = new StateSseBroker({relay, live, clock: () => clock, log() {}});
+    broker.write = (_viewer, frame) => { frames.push(frame); return true; };
+    broker.hotFull({characterId: 7, wantFull: 'resume'}, {...live.mirror(7), cid: 7}, 'resume');
     assert.equal(frames.length, 1);
     const full = JSON.parse(/^data: (.*)$/m.exec(frames[0])[1]);
     assert.equal(full.seq, 2, 'resume mirror retains the browser last seq');
     assert.equal(client.handle('full', full), 'full');
-    assert.equal(fulls.length, 1, `${mode}: equal-seq mirror full applies its cold body exactly once`);
-    assert.equal(state.character.zeny, 999);
-    assert.equal(state.character.name, 'Resume');
-    assert.deepEqual(state.inventory, cold.inventory);
-    assert.equal(state.character.x, 40, 'cold body does not roll back Native position');
+    assert.equal(state.character.x, 40, 'the resume full keeps Native position');
     assert.equal(applied.length, beforeApplied + 1, 'ordinary full still applies projected fields');
     assert.ok(client.version() > beforeVersion, 'ordinary full still remembers projected fields');
     assert.equal(client.authoritative({character: {charId: 7, hp: 1}, derived: {}}).character.hp, 10, 'equal-seq full restores Native trust');

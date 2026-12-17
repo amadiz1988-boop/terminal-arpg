@@ -19,7 +19,6 @@
   PersistentAgentCharacterAllowlist = @(150067,150035,150021,150022,150031,150040,150039,150056,150069,150070,150075,150097,150098,150099)
   PersistentAgentEdenCourseAEnabled = $true
   PersistentAgentResultWakePort = 39111
-  PersistentAgentWakePort = 39110
   # G8L-211 notify: Native TCP hub (map, PERSISTENT_AGENT_NOTIFY_*) <- dashboard relay (PERSISTENT_AGENT_EVENT_PORT). Must not be 39110/39111.
   PersistentAgentNotifyEnabled = $true
   PersistentAgentNotifyPort = 39112
@@ -27,8 +26,6 @@
   # G8L-211 move direct (explore_move over the hub, 0 SQL). Turn on Native first (map restart), then Web (dashboard restart); off = DB path.
   PersistentAgentMoveDirect = $false
   WebMoveDirectEnabled = $false
-  PersistentAgentCmdHint = $false
-  PersistentAgentWakeMode = 'poll'
   PersistentAgentPollTrace = $false
   PersistentAgentPollMilliseconds = 500
   PersistentAgentFarmMapAllowlist = @('pay_dun00','prt_fild05','prt_fild07')

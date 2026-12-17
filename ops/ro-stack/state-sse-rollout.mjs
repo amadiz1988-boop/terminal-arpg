@@ -28,7 +28,6 @@ export class StateSseRollout {
       value = {
         enabled: file.enabled !== false, delta, ...(file.commandSource !== undefined ? { commandSource: file.commandSource } : {}),
         safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
-        ...(file.wakeReread === false ? { wakeReread: false } : {}), // J-D3 S5: {"wakeReread": false} stops the Web live loader (default true = today)
         ...(file.odinEyeMaintenance === true ? { odinEyeMaintenance: true } : {}), // 12/15: server-wide 奧丁之眼維護 switch ({"odinEyeMaintenance": true}); heartbeats carry it to every page
       };
     } catch (error) {

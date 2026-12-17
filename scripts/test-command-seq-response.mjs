@@ -1,5 +1,5 @@
 // G8L-211 W-RESULT-a: server command_seq -> pending.seq (DECISIONS 2026-10-21).
-// Real writer/gate, actual Dashboard queue + POST slices, real SELECT parser/view/push,
+// Real writer/gate, actual Dashboard queue + POST slices, real SELECT parser/view/frame (PK-W4: no Web wake push),
 // real Native-frame validator and HTTP Native-wait guard. No DB/Native process or test character.
 // SQL boundary double is closed: only the exact INSERT/SELECT shapes below are understood; unknown SQL throws.
 import test from 'node:test';
@@ -13,7 +13,7 @@ import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
-import { buildCommandView, commandViewSql, parseCommandViewRows, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandFrame, buildCommandView, commandViewSql, parseCommandViewRows, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { validCommandFrame } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { runWithHandlerNativeWaitContext, assertHandlerNativeWaitAllowed } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
@@ -112,7 +112,7 @@ function database() {
 function harness() {
   const db = database(), violations = [];
   const broker = { settings: { commandSource: 'web' }, byCharacter: new Map([[7, [{ delta: true, closed: false, accountId: 1 }]]]),
-    expectWake() {}, clearWake() {}, publish: frame => db.frames.push(frame) };
+    expectWake() {}, publish: frame => db.frames.push(frame) };
   const push = createCommandResultPush({ sql: db.sql, broker,
     conflictError: () => new HttpError(409, 'idempotency_conflict'), log() {} });
   const forbiddenWait = () => assertHandlerNativeWaitAllowed('waitForResetCommand');
@@ -233,7 +233,7 @@ test('SEQ H1: actual POST 202 includes pending.seq on first accept, exactly one 
   assert.ok(Number.isSafeInteger(response.data.command.seq) && response.data.command.seq > 0);
 });
 
-test('SEQ H2: ignored INSERT never returns stale session LAST_INSERT_ID or wakes Native; replay SELECT returns original seq', async () => {
+test('SEQ H2: ignored INSERT never returns stale session LAST_INSERT_ID; replay SELECT returns original seq', async () => {
   const h = harness();
   await h.post(body(id(21))); // stored seq 301
   await h.post(body(id(22))); // session LAST_INSERT_ID is now 302
@@ -243,7 +243,8 @@ test('SEQ H2: ignored INSERT never returns stale session LAST_INSERT_ID or wakes
   assert.equal(replay.status, 202);
   assert.equal(replay.data.command.status, 'CONFIRMED', 'ROW_COUNT=0 must go through the original admission view');
   assert.equal(h.db.calls.length - before, 2, 'same existing INSERT + one admission SELECT, no extra seq query');
-  assert.equal(h.db.nativeWakes, 2, 'duplicate does not wake Native');
+  // G8L-211 PK-N1: the resend hints Native once more (its row may still be QUEUED); Native's QUEUED claim keeps it single.
+  assert.equal(h.db.nativeWakes, 3, 'duplicate hints once, stores nothing');
   assert.equal(replay.data.command.seq, 301);
   assert.notEqual(replay.data.command.seq, h.db.lastInsertId);
 });
@@ -262,19 +263,20 @@ test('SEQ V1: shared SELECT/parser/buildCommandView carries seq without shifting
   assert.ok(!('payloadHash' in view) && !('accountId' in view));
 });
 
-test('SEQ V2: real readView and wake push carry the same stored seq; pushed frame passes the production validator', async () => {
+// G8L-211 PK-W4: the Web no longer reads the command table on a result wake (the result is Native's frame), so the
+// stored seq is checked on the GET view and on the production frame wrapper of that same view.
+test('SEQ V2: real readView carries the stored seq; its frame passes the production validator', async () => {
   const h = harness(), stored = { ...row(id(31)), status: 'CONFIRMED', resultingRevision: 6,
     resultJson: '{"stat":"str","value":20,"points":3}' };
   h.db.rows.set(stored.commandId, stored);
   const view = await h.push.readView(account, 7, stored.commandId);
-  h.push.register(7, stored.commandId, stored.action);
-  await h.push.wake({ characterId: 7 });
-  assert.equal(h.db.frames.length, 1);
-  assert.equal(validCommandFrame(h.db.frames[0], 7), true, 'use the real wire validator, not a permissive transport double');
-  assert.deepEqual(h.db.frames[0].command, view);
-  assert.equal(h.db.calls.length, 2, 'one existing GET SELECT and one existing wake SELECT');
+  const { frame } = buildCommandFrame(view, { epoch: null, aid: 1, ts: 1, mt: 1 });
+  assert.equal(validCommandFrame(frame, 7), true, 'use the real wire validator, not a permissive transport double');
+  assert.deepEqual(frame.command, view);
+  assert.equal(h.db.calls.length, 1, 'one existing GET SELECT');
+  assert.equal(h.db.frames.length, 0, 'no Web-built push');
   assert.equal(view.seq, 301);
-  assert.equal(h.db.frames[0].command.seq, 301);
+  assert.equal(frame.command.seq, 301);
 });
 
 test('SEQ V3: seq projection must not weaken real admission owner/hash checks or expose private columns', async () => {
@@ -344,13 +346,13 @@ for (const [index, semantic] of semanticCases.entries()) {
     const replay = await h.submit(request, { intentVersion: 2, kind: 'town', nextFarmMap: 'another_map' });
     assert.equal(replay.status, 'CONFIRMED');
     assert.equal(h.db.calls.length - before, 2, 'one duplicate INSERT plus the existing single admission SELECT');
-    assert.equal(h.db.nativeWakes, 1, 'duplicate never wakes Native'); assert.deepEqual(h.violations, []);
+    assert.equal(h.db.nativeWakes, 2, 'PK-N1: the duplicate hints once, stores nothing'); assert.deepEqual(h.violations, []);
     publicIntent(replay, semantic.expected);
     assert.equal(replay.seq, stored.seq); assert.notEqual(replay.seq, h.db.lastInsertId);
   });
 
   }
-  test(`INTENT V ${semantic.name}: shared SQL/parser/view, real readView and terminal push preserve only minimal metadata`, async () => {
+  test(`INTENT V ${semantic.name}: shared SQL/parser/view, real readView and its frame preserve only minimal metadata`, async () => {
     const h = harness(), stored = { ...row(id(90 + index)), action: semantic.action, status: 'CONFIRMED',
       payload: JSON.stringify(semantic.payload), resultJson: '{"privateReceipt":"private"}' };
     h.db.rows.set(stored.commandId, stored);
@@ -358,17 +360,16 @@ for (const [index, semantic] of semanticCases.entries()) {
     const [hit] = parseCommandViewRows(selectedLine(statement, stored));
     const built = buildCommandView(hit.row, hit.raw);
     const view = await h.push.readView(account, 7, stored.commandId);
-    h.push.register(7, stored.commandId, stored.action);
-    await h.push.wake({ characterId: 7 });
-    assert.equal(h.db.calls.length, 2, 'one GET SELECT and one wake SELECT; no metadata read added');
-    assert.equal(h.db.frames.length, 1);
-    assert.equal(validCommandFrame(h.db.frames[0], 7), true, 'production wire validation is mandatory');
-    assert.deepEqual(view, built); assert.deepEqual(h.db.frames[0].command, view);
+    const { frame } = buildCommandFrame(view, { epoch: null, aid: 1, ts: 1, mt: 1 });
+    assert.equal(h.db.calls.length, 1, 'one GET SELECT; no metadata read added');
+    assert.equal(h.db.frames.length, 0, 'no Web-built push (PK-W4)');
+    assert.equal(validCommandFrame(frame, 7), true, 'production wire validation is mandatory');
+    assert.deepEqual(view, built); assert.deepEqual(frame.command, view);
     assert.equal(view.receipt, null, 'non-receipt action must not expose a private result_json/teleport marker');
     publicIntent(view, semantic.expected);
     if (semantic.expected) assert.ok(columns(statement.match(/^SELECT ([\s\S]+) FROM /)[1]).includes(INTENT_PROJECTION),
       'project exactly the bounded three-key JSON object, not raw c.payload');
-    assert.equal(view.seq, stored.seq); assert.equal(h.db.frames[0].command.seq, stored.seq);
+    assert.equal(view.seq, stored.seq); assert.equal(frame.command.seq, stored.seq);
   });
 }
 
@@ -404,7 +405,7 @@ for (const [index, semantic] of semanticCases.slice(1).entries()) {
     const replay = await h.reply('/api/grind-target', browserBody, resolve);
     assert.equal(replay.status, 202); assert.equal(replay.data.command.status, 'CONFIRMED');
     assert.equal(h.db.calls.length, 3, 'replay adds only duplicate INSERT + existing admission SELECT');
-    assert.equal(h.db.nativeWakes, 1); assert.deepEqual(h.violations, []);
+    assert.equal(h.db.nativeWakes, 2, 'PK-N1: the replay hints once'); assert.deepEqual(h.violations, []);
     for (const response of [first, replay]) {
       publicIntent(response.data.command, semantic.expected);
       assert.equal(response.data.command.seq, h.db.rows.get(commandId).seq);

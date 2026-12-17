@@ -1,4 +1,3 @@
-import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: contract regressions for review4 F1-F8 and web-B F1-F8. No runtime/DB.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -136,20 +135,21 @@ test('A-R4 actual page restart carries last id through broker and sends Native-c
   } finally { for(const v of [...broker.viewers])broker.close(v);relay.stop(); }
 });
 
+// PK-W4: the deferred result-wake API read is gone (no wake, no flush, 0 /api/state reads). What stays: with the hub down a result
+// hint writes no API state over the newer Native full/delta, and only Native's next full resumes delivery.
 test('B-F1 deferred API cannot roll back newer full/delta after hub down; only Native full resumes delivery',async()=>{
-  const pending=[]; const h=brokerFixture({minimumLoadIntervalMs:0,fullWaitMs:0,loadState:()=>new Promise(resolve=>pending.push(resolve))});
+  const h=brokerFixture({minimumLoadIntervalMs:0,fullWaitMs:0});
   try {
     const r=h.open(); h.transport.emit(full(1));
-    wakeForAction(h.broker,7); // explicit action owns the deferred read
-    h.transport.emit(delta(2,{hp:[20,100]})); h.transport.up(false);
-    pending.shift()({status:200,body:{character:{charId:7,hp:10},derived:{hp:10}}}); await settle();
-    assert.equal(frames(r,'state').length,0,'stale in-flight body must be dropped');
-    const v=[...h.broker.viewers][0]; if(!pending.length){v.dirty=true;void h.broker.flush();}
-    pending.shift()({status:200,body:{character:{charId:7,hp:30},derived:{hp:30}}}); await settle();
-    assert.equal(frames(r,'state').length,0, 'fresh body cannot replace the missing Native authority');
+    h.transport.emit(delta(2,{hp:[20,100]})); h.transport.up(false); await settle();
+    for(let i=0;i<10;i++) await h.broker.tick();
+    assert.equal(frames(r,'state').length,0,'no API body is written while Native is away');
+    assert.equal(h.loads(),0,'no /api/state read on the hub drop or a tick');
+    assert.deepEqual(frames(r,'delta').map(d=>d.f.hp[0]),[20],'the newer Native delta stays the last value');
     h.transport.up(true); h.transport.emit(full(3,{hp:[40,100]}));
     assert.equal(frames(r,'full').at(-1).f.hp[0],40);
-  } finally { h.close(); for(const resolve of pending)resolve({status:200,body:{character:{charId:7}}}); await settle(); }
+    assert.equal(h.loads(),0);
+  } finally { h.close(); await settle(); }
 });
 for(const terminal of ['full','gone']) test('B-F2 pending fresh SUB ignores old '+terminal+' before drain/disconnect',()=>{
   const {transport,sockets,timers}=transportFixture(); const seen=[];transport.onEvent(e=>seen.push(e));

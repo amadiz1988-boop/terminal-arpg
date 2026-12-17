@@ -2,13 +2,6 @@ import {EventEmitter} from 'node:events';
 import net from 'node:net';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 // G8L-211: shared fixtures for the notify relay / broker tests.
-let actionSerial = 0;
-// A result hint has no read budget of its own. Model an explicit queued action
-// before exercising its one result read in latency/concurrency fixtures.
-export function wakeForAction(broker, characterId) {
-  broker.expectWake(characterId, `fixture-action-${++actionSerial}`);
-  broker.wake({ characterId });
-}
 export class FakeTransport {
   constructor() {
     this.subs = new Set();

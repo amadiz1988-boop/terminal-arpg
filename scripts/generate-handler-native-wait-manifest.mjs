@@ -22,10 +22,6 @@ const INTERNAL = new Map([
   ['runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent', {
     path: 'ops/ro-stack/persistent-agent/await-live-revision.mjs', owner: 'awaitLiveRevision', expression: 'relay.onEvent', targetKind: 'PaNotifyRelay.onEvent',
   }],
-  // W2 command admission: a hint flag for the length of one SELECT, never awaited (DECISIONS 2026-10-19 row 1).
-  ['ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen', {
-    path: 'ops/ro-stack/dashboard.mjs', owner: 'commandResultPush>listen', expression: 'persistentAgentResultWake.listen', targetKind: 'commandResultWake.listen',
-  }],
 ]);
 const TARGETS = Object.freeze({ 'awaitLiveRevisionOnRelay': 'awaitLiveRevisionOnRelay',
   'transport.request': 'transport.request', 'transport.submit': 'transport.submit',
@@ -36,7 +32,7 @@ const { scopeOf, branchPath } = createIdentityTools(node => node.expression);
 const compare = (left, right) => left < right ? -1 : left > right ? 1 : 0;
 
 // Generation never adds exceptions: every registration must be exactly one of
-// the shrinking static rows, or one of the three existing internal edges.
+// the shrinking static rows, or one of the two existing internal edges.
 export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
   const errors = [], supplied = new Map();
   for (const file of files) {

@@ -32,7 +32,7 @@ const draw = (overrides = {}) => ({ commandId: randomUUID(), expectedRevision: 7
   machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v6', inventoryGeneration: 9, ...overrides });
 class HttpError extends Error { constructor(status, message) { super(message); this.statusCode = status; } }
 function fixture() {
-  const rows = new Map(), wakes = []; let inserts = 0, admissions = 0;
+  const rows = new Map(); let inserts = 0, admissions = 0;
   let live = { fresh: true, map: 'g8l_hub' }, nativeAvailable = true;
   const sql = async (query) => {
     const id = /command_id='([^']+)'/.exec(query)?.[1] ?? /command_id IN \('([^']+)'\)/.exec(query)?.[1];
@@ -60,15 +60,14 @@ function fixture() {
     }
     throw Error('unexpected fixture SQL: ' + query);
   };
-  // G8L-211: queue/read tell the push broker which Native command to expect and when its wake hint ends.
-  const stateSseBroker = { expectWake: (charId, commandId) => wakes.push({ op: 'expect', charId, commandId }),
-    clearWake: (charId, commandId) => wakes.push({ op: 'clear', charId, commandId }) };
+  // G8L-211 PK-W4: the wake hint is gone (expectWake is a no-op); the push's in-flight list is what queue/read maintain.
+  const stateSseBroker = { expectWake() {} };
   // Admission, ownership/hash validation, receipt decoding and terminal cleanup all use the real push module.
   const commandResultPush = createCommandResultPush({sql, broker: stateSseBroker,
     conflictError: () => new HttpError(409, 'idempotency_conflict')});
   // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
   const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent, buildCommandView, allocationPayload, SERVER_AGENT_OWNER,
-    notifyPersistentAgentCommand: createCommandWakeNotifier(0),
+    notifyPersistentAgentCommand: createCommandWakeNotifier(),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),
     farmOperations: { assertCurrent() {} }, ownershipActions: new Set(gacha.GACHA_ACTIONS),
@@ -90,7 +89,7 @@ function fixture() {
   functions = runInNewContext(`(function() { ${section('async function readOwnershipCommand(', 'await sql(`CREATE TABLE IF NOT EXISTS web_sessions (')}
     return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON, commandWriteGrant, enqueueCommand });
   functions.queueOwnershipCommand = registeredQueue(functions.queueOwnershipCommand);
-  return { ...functions, sql, rows, wakes, get inserts() { return inserts; }, get admissions() { return admissions; },
+  return { ...functions, sql, rows, commandResultPush, get inserts() { return inserts; }, get admissions() { return admissions; },
     move(map, fresh = true) { live = { map, fresh }; }, closeNative() { nativeAvailable = false; } };
 }
 function rejected(row) {
@@ -185,13 +184,13 @@ test('real queue checks admission once; duplicate ids read original receipt even
     const f = fixture(), body = { ...draw(), action: 'service_gacha_draw' };
     await Promise.all([f.queueOwnershipCommand(account, account.characterId, body), f.queueOwnershipCommand(account, account.characterId, body)]);
     assert.equal(f.inserts, 1);
-    assert.ok(f.wakes.length > 0 && f.wakes.every(w => w.op === 'expect' && w.charId === account.characterId && w.commandId === body.commandId),
-      'queued command registers its wake hint with the push broker');
+    assert.equal(f.commandResultPush.has(account.characterId, body.commandId), true, 'queued command is registered with the result push');
+    assert.equal(f.commandResultPush.size(), 1);
     const row = f.rows.get(body.commandId); row.receipt = rejected(row); row.status = 'REJECTED';
     row.reasonCode = 'GACHA_POLICY_PENDING'; row.resultingRevision = 7; row.confirmedAt = '2026-10-14T20:00:00+08:00';
     f.move('prontera'); const before = f.admissions;
     const retry = await f.queueOwnershipCommand(account, account.characterId, body);
-    assert.ok(f.wakes.some(w => w.op === 'clear' && w.commandId === body.commandId), 'the terminal read ends the wake hint');
+    assert.equal(f.commandResultPush.has(account.characterId, body.commandId), false, 'the terminal read ends the observation');
     assert.deepEqual(retry.receipt, row.receipt); assert.equal(retry.confirmedAt, Date.parse(row.confirmedAt));
     assert.equal(f.admissions, before); assert.equal(f.inserts, 1);
     row.accountId = 2;

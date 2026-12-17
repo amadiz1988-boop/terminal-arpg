@@ -28,7 +28,7 @@ class HttpError extends Error { constructor(statusCode, message) { super(message
 const ID = '00000000-0000-4000-8000-000000000001';
 
 function run(rowFields, receipt, {charId = 7} = {}) {
-  const calls = [], cleared = [];
+  const calls = [];
   const row = {action: 'start_farm', status: 'CONFIRMED', reasonCode: '', resultingRevision: '5', acceptedAt: '2026-10-17 10:00:00.000', confirmedAt: '2026-10-17 10:00:01.000', ...rowFields};
   const context = vm.createContext({
     Buffer, HttpError, commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
@@ -36,7 +36,7 @@ function run(rowFields, receipt, {charId = 7} = {}) {
     parseCardSynthesisReceipt, AUCTION_ACTIONS, parseAuctionReceipt, isGachaAction, parseGachaReceipt,
     worldTree: {ownsAction: (action) => action === 'service_world_tree_x', parseReceipt: (_action, value) => (value?.ok ? {parsed: value.ok} : null)},
     auctionService: {closeReadback: async () => true},
-    stateSseBroker: {clearWake: (cid, id) => cleared.push([cid, id])},
+    // G8L-211 PK-W4: no stateSseBroker here; the wake hint (clearWake) is retired, so the reader must not touch the broker.
     sql: async (statement) => {
       calls.push(statement);
       if (/HEX\(/.test(statement)) return receipt === undefined ? '' : Buffer.from(JSON.stringify(receipt)).toString('hex').toUpperCase();
@@ -45,7 +45,7 @@ function run(rowFields, receipt, {charId = 7} = {}) {
     },
   });
   vm.runInContext(['escapeSql', 'parseOwnershipCommandRow', 'decodeHexText', reader].map(extract).join('\n') + `\nglobalThis.read = ${reader};`, context);
-  return context.read({accountId: 1, characterId: 7}, charId, ID).then((command) => ({command: JSON.parse(JSON.stringify(command)), calls, cleared}));
+  return context.read({accountId: 1, characterId: 7}, charId, ID).then((command) => ({command: JSON.parse(JSON.stringify(command)), calls}));
 }
 const base = {commandId: ID, charId: 7, expectedRevision: 3, resultingRevision: 5, acceptedAt: '2026-10-17 10:00:00.000', confirmedAt: '2026-10-17 10:00:01.000'};
 
@@ -67,10 +67,10 @@ test('內部讀取：收據一律經 parser 驗證（不合格就是 null，不�
   assert.deepEqual(command.receipt, {parsed: 'yes'});
 });
 
-test('內部讀取：終態清掉 wake 提示、非終態不清；權限與 404 照舊', async () => {
-  for (const status of ['CONFIRMED', 'REJECTED', 'CANCELLED']) assert.equal((await run({status, reasonCode: 'X'})).cleared.length, 1, status);
+test('內部讀取：終態與非終態照原樣回（不碰 broker、沒有 wake 提示）；權限與 404 照舊', async () => {
+  for (const status of ['CONFIRMED', 'REJECTED', 'CANCELLED'])
+    assert.deepEqual((await run({status, reasonCode: 'X'})).command, {...base, action: 'start_farm', status, reasonCode: 'X'}, status);
   const pending = await run({status: 'ACCEPTED', resultingRevision: '', confirmedAt: ''});
-  assert.equal(pending.cleared.length, 0);
   assert.deepEqual(pending.command, {...base, action: 'start_farm', status: 'ACCEPTED', reasonCode: null, resultingRevision: null, confirmedAt: null});
   await assert.rejects(run({}, undefined, {charId: 8}), (error) => error.statusCode === 403);
   await assert.rejects(run({missing: true}), (error) => error.statusCode === 404);

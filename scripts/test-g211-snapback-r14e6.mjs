@@ -114,22 +114,6 @@ test('r14e6 B88: reconnect requests one SNAP and applies the Native bag it answe
   } finally {for (const v of [...broker.viewers]) broker.close(v); relay.stop();}
 });
 
-test('r14e6 B88: explicit action result body cannot feed API inventory into the stream', async () => {
-  const source = read('ops/ro-stack/dashboard.mjs');
-  const start = source.indexOf('async function loadStateSsePayload('), end = source.indexOf('// Safety net only', start);
-  const {EventEmitter} = await import('node:events');
-  let calls = 0;
-  const load = vm.runInNewContext(source.slice(start, end) + '\nloadStateSsePayload', {EventEmitter, Buffer,
-    handleDashboardRequest: async (req, res) => {calls++; assert.match(req.url, /^\/api\/state\?/);
-      res.end(JSON.stringify({character: {charId: 7}, inventory: [{itemId: 999}], inventoryGeneration: 1,
-        derived: {inventory: [{itemId: 999}], inventoryGeneration: 1, hp: 5}, domainRevisions: {inventory: 1, stats: 2}}));},
-  });
-  const {body} = await load({query: 'view=lean', request: {headers: {}, socket: {}}});
-  assert.equal(calls, 1); assert.equal(body.inventory, undefined); assert.equal(body.inventoryGeneration, undefined);
-  assert.equal(body.derived.inventory, undefined); assert.equal(body.domainRevisions.inventory, undefined);
-  assert.equal(body.derived.hp, 5);
-});
-
 test('r14e6 B88: API inventory cannot unlock the bag; only accepted Native full inventory can', () => {
   const app = read('ops/ro-stack/dashboard/app.js');
   const start = app.indexOf("if (!pushApplyFailed && type === 'full'");
