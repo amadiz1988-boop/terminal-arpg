@@ -3,8 +3,8 @@
   "name": "卡米達山麓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 167,
-  "normalMonsterCount": 167,
+  "totalMonsters": 332,
+  "normalMonsterCount": 332,
   "levelRange": {
     "min": 125,
     "max": 132
@@ -22,16 +22,22 @@
       "count": 87
     },
     {
+      "id": 21514,
+      "name": "朱古八腳蟲",
+      "level": 132,
+      "count": 87
+    },
+    {
       "id": 1987,
       "name": "變異蜈蚣",
       "level": 125,
       "count": 38
     },
     {
-      "id": 1986,
-      "name": "塔塔丘",
-      "level": 128,
-      "count": 27
+      "id": 21511,
+      "name": "壞壞格拉斯",
+      "level": 125,
+      "count": 38
     }
   ],
   "resourceMonsters": [],
@@ -147,6 +153,32 @@
           "description": "INT+1, MATK+3.\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21512,
+      "aegisName": "TW_2100688_21512",
+      "name": "酷酷蟻",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 118,
+      "hp": 20592,
+      "baseExp": 2606,
+      "jobExp": 2498,
+      "attackMin": 752,
+      "attackMax": 88,
+      "defense": 98,
+      "magicDefense": 17,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1987,
@@ -272,6 +304,32 @@
       ]
     },
     {
+      "id": 21511,
+      "aegisName": "TW_2100602_21511",
+      "name": "壞壞格拉斯",
+      "count": 38,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 125,
+      "hp": 29275,
+      "baseExp": 3143,
+      "jobExp": 3020,
+      "attackMin": 1001,
+      "attackMax": 112,
+      "defense": 143,
+      "magicDefense": 25,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1986,
       "aegisName": "TATACHO",
       "name": "塔塔丘",
@@ -393,6 +451,32 @@
           "description": "受到無屬性怪物的物理/魔法傷害-20%,\n對無屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21513,
+      "aegisName": "TW_2100689_21513",
+      "name": "普伊德",
+      "count": 27,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 36971,
+      "baseExp": 3873,
+      "jobExp": 3548,
+      "attackMin": 1183,
+      "attackMax": 72,
+      "defense": 151,
+      "magicDefense": 14,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2092,
@@ -641,6 +725,32 @@
       ]
     },
     {
+      "id": 21514,
+      "aegisName": "TW_2100585_21514",
+      "name": "朱古八腳蟲",
+      "count": 87,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 132,
+      "hp": 54591,
+      "baseExp": 3351,
+      "jobExp": 3401,
+      "attackMin": 1016,
+      "attackMax": 286,
+      "defense": 112,
+      "magicDefense": 52,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2024,
       "aegisName": "BRADIUM_GOLEM",
       "name": "鈽鐳巨人",
@@ -750,6 +860,32 @@
           "description": "魔法攻擊時,對喵族、動物型敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21518,
+      "aegisName": "TW_GALIVA_21518",
+      "name": "嘉莉娃",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 133,
+      "hp": 45739,
+      "baseExp": 4259,
+      "jobExp": 2371,
+      "attackMin": 1307,
+      "attackMax": 103,
+      "defense": 559,
+      "magicDefense": 12,
+      "size": "大型",
+      "race": "無形",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

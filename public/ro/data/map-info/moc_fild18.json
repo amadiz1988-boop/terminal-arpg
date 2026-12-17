@@ -3,10 +3,10 @@
   "name": "蘇克拉特沙漠",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 240,
-  "normalMonsterCount": 239,
+  "totalMonsters": 468,
+  "normalMonsterCount": 467,
   "levelRange": {
-    "min": 12,
+    "min": 16,
     "max": 16
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 160
     },
     {
-      "id": 1009,
-      "name": "禿鷹",
-      "level": 12,
-      "count": 34
-    },
-    {
-      "id": 1107,
-      "name": "沙漠幼狼",
-      "level": 14,
-      "count": 34
+      "id": 20897,
+      "name": "朱古八腳蟲",
+      "level": 16,
+      "count": 160
     }
   ],
   "resourceMonsters": [
@@ -299,6 +293,32 @@
       ]
     },
     {
+      "id": 20895,
+      "aegisName": "TW_2100689_20895",
+      "name": "普伊德",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 12,
+      "hp": 105,
+      "baseExp": 160,
+      "jobExp": 95,
+      "attackMin": 3,
+      "attackMax": 6,
+      "defense": 7,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1107,
       "aegisName": "DESERT_WOLF_B",
       "name": "沙漠幼狼",
@@ -420,6 +440,32 @@
           "description": "INT+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20896,
+      "aegisName": "TW_NAGA_GUIDE_20896",
+      "name": "蛇妖引導者",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 14,
+      "hp": 113,
+      "baseExp": 164,
+      "jobExp": 105,
+      "attackMin": 5,
+      "attackMax": 8,
+      "defense": 13,
+      "magicDefense": 0,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1001,
@@ -666,6 +712,32 @@
           "description": "對植物型怪增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20897,
+      "aegisName": "TW_2100585_20897",
+      "name": "朱古八腳蟲",
+      "count": 160,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 16,
+      "hp": 136,
+      "baseExp": 169,
+      "jobExp": 115,
+      "attackMin": 7,
+      "attackMax": 7,
+      "defense": 16,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1091,

@@ -9,11 +9,11 @@
     "floorLabel": "地下2樓",
     "order": 6
   },
-  "totalMonsters": 118,
-  "normalMonsterCount": 118,
+  "totalMonsters": 234,
+  "normalMonsterCount": 234,
   "levelRange": {
     "min": 52,
-    "max": 114
+    "max": 56
   },
   "fullLevelRange": {
     "min": 52,
@@ -21,6 +21,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21366,
+      "name": "幽靈死神",
+      "level": 52,
+      "count": 99
+    },
     {
       "id": 1032,
       "name": "畢萊特",
@@ -32,18 +38,6 @@
       "name": "邪惡箱",
       "level": 56,
       "count": 35
-    },
-    {
-      "id": 1194,
-      "name": "捲甲蟲",
-      "level": 107,
-      "count": 23
-    },
-    {
-      "id": 1297,
-      "name": "狂暴木乃伊",
-      "level": 114,
-      "count": 23
     }
   ],
   "resourceMonsters": [],
@@ -171,6 +165,58 @@
           "description": "MHP/MSP8% 增加\n系列: 卡片\n裝置: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21365,
+      "aegisName": "TW_SCYTHE_DARK_21365",
+      "name": "鐮刀手達克",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 52,
+      "hp": 1642,
+      "baseExp": 479,
+      "jobExp": 362,
+      "attackMin": 111,
+      "attackMax": 20,
+      "defense": 63,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21366,
+      "aegisName": "TW_GHOST_REAPER_21366",
+      "name": "幽靈死神",
+      "count": 99,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 52,
+      "hp": 1642,
+      "baseExp": 479,
+      "jobExp": 362,
+      "attackMin": 111,
+      "attackMax": 20,
+      "defense": 63,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1191,

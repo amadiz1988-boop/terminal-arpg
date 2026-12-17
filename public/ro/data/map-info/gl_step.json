@@ -3,8 +3,8 @@
   "name": "克雷斯特漢姆古城 樓梯密穴",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 159,
-  "normalMonsterCount": 159,
+  "totalMonsters": 316,
+  "normalMonsterCount": 316,
   "levelRange": {
     "min": 80,
     "max": 80
@@ -20,6 +20,18 @@
       "name": "風魔巫師",
       "level": 80,
       "count": 138
+    },
+    {
+      "id": 21398,
+      "name": "妖靈",
+      "level": 80,
+      "count": 72
+    },
+    {
+      "id": 21401,
+      "name": "妖火",
+      "level": 80,
+      "count": 72
     }
   ],
   "resourceMonsters": [],
@@ -383,6 +395,58 @@
       ]
     },
     {
+      "id": 21398,
+      "aegisName": "TW_2100580_21398",
+      "name": "妖靈",
+      "count": 72,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 3631,
+      "baseExp": 869,
+      "jobExp": 809,
+      "attackMin": 281,
+      "attackMax": 95,
+      "defense": 64,
+      "magicDefense": 51,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21401,
+      "aegisName": "TW_2100579_21401",
+      "name": "妖火",
+      "count": 72,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 3631,
+      "baseExp": 869,
+      "jobExp": 809,
+      "attackMin": 281,
+      "attackMax": 95,
+      "defense": 64,
+      "magicDefense": 51,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1276,
       "aegisName": "RAYDRIC_ARCHER",
       "name": "幽靈弓箭手",
@@ -492,6 +556,32 @@
           "description": "每次擊殺惡魔型怪時,有機率得到'怨恨的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21399,
+      "aegisName": "TW_2100579_21399",
+      "name": "妖火",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 82,
+      "hp": 4809,
+      "baseExp": 970,
+      "jobExp": 905,
+      "attackMin": 268,
+      "attackMax": 18,
+      "defense": 63,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

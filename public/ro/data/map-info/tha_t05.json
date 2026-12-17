@@ -3,10 +3,10 @@
   "name": "達納托斯塔台上層部",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 244,
-  "normalMonsterCount": 142,
+  "totalMonsters": 371,
+  "normalMonsterCount": 269,
   "levelRange": {
-    "min": 92,
+    "min": 112,
     "max": 114
   },
   "fullLevelRange": {
@@ -28,10 +28,10 @@
       "count": 40
     },
     {
-      "id": 1377,
-      "name": "邪靈魔導士",
-      "level": 92,
-      "count": 20
+      "id": 21613,
+      "name": "刺客娃娃",
+      "level": 112,
+      "count": 36
     }
   ],
   "resourceMonsters": [],
@@ -429,6 +429,32 @@
       ]
     },
     {
+      "id": 21612,
+      "aegisName": "TW_2100047_21612",
+      "name": "星槌鴨戰士",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7780,
+      "baseExp": 1238,
+      "jobExp": 1167,
+      "attackMin": 416,
+      "attackMax": 802,
+      "defense": 72,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1699,
       "aegisName": "ANCIENT_MIMIC",
       "name": "狂暴邪惡箱",
@@ -550,6 +576,32 @@
           "description": "自己的基本屬性LUK數值 18時,AGI會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21613,
+      "aegisName": "TW_2100125_21613",
+      "name": "刺客娃娃",
+      "count": 36,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 19778,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 770,
+      "attackMax": 84,
+      "defense": 100,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1698,
@@ -675,6 +727,58 @@
       ]
     },
     {
+      "id": 21614,
+      "aegisName": "TW_2100125_21614",
+      "name": "刺客娃娃",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 114,
+      "hp": 18205,
+      "baseExp": 2224,
+      "jobExp": 2128,
+      "attackMin": 744,
+      "attackMax": 125,
+      "defense": 68,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21683,
+      "aegisName": "TW_2100083_21683",
+      "name": "克拉多",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 114,
+      "hp": 18205,
+      "baseExp": 2224,
+      "jobExp": 2128,
+      "attackMin": 744,
+      "attackMax": 125,
+      "defense": 68,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1697,
       "aegisName": "PLASMA_B",
       "name": "藍色等離子體",
@@ -760,6 +864,32 @@
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21628,
+      "aegisName": "TW_2100125_21628",
+      "name": "刺客娃娃",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 20151,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 537,
+      "attackMax": 70,
+      "defense": 51,
+      "magicDefense": 18,
+      "size": "小型",
+      "race": "無形",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1695,
@@ -1045,6 +1175,32 @@
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21615,
+      "aegisName": "TW_2100125_21615",
+      "name": "刺客娃娃",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 118,
+      "hp": 16016,
+      "baseExp": 2606,
+      "jobExp": 2498,
+      "attackMin": 752,
+      "attackMax": 100,
+      "defense": 111,
+      "magicDefense": 12,
+      "size": "小型",
+      "race": "無形",
+      "element": "火 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1295,

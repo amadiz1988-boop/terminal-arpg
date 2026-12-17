@@ -3,8 +3,8 @@
   "name": "克魔島基乃依沼澤地",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 270,
-  "normalMonsterCount": 264,
+  "totalMonsters": 528,
+  "normalMonsterCount": 522,
   "levelRange": {
     "min": 57,
     "max": 59
@@ -20,6 +20,18 @@
       "name": "鱷魚人",
       "level": 57,
       "count": 194
+    },
+    {
+      "id": 21215,
+      "name": "蟾蜍人",
+      "level": 57,
+      "count": 129
+    },
+    {
+      "id": 21216,
+      "name": "史旺蛇",
+      "level": 57,
+      "count": 129
     },
     {
       "id": 1118,
@@ -496,6 +508,58 @@
           "description": "遭受遠距離物理攻擊時傷害-5%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21215,
+      "aegisName": "TW_2101539_21215",
+      "name": "蟾蜍人",
+      "count": 129,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 57,
+      "hp": 1939,
+      "baseExp": 488,
+      "jobExp": 435,
+      "attackMin": 109,
+      "attackMax": 37,
+      "defense": 62,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "動物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21216,
+      "aegisName": "TW_2101538_21216",
+      "name": "史旺蛇",
+      "count": 129,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 57,
+      "hp": 1939,
+      "baseExp": 488,
+      "jobExp": 435,
+      "attackMin": 109,
+      "attackMax": 37,
+      "defense": 62,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "動物",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1118,

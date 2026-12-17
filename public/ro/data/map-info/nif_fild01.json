@@ -3,8 +3,8 @@
   "name": "尼芙菲姆 偏遠村落斯凱領頓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 135,
-  "normalMonsterCount": 135,
+  "totalMonsters": 268,
+  "normalMonsterCount": 268,
   "levelRange": {
     "min": 100,
     "max": 108
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21487,
+      "name": "冤魂",
+      "level": 102,
+      "count": 67
+    },
     {
       "id": 1506,
       "name": "假面鬼",
@@ -28,10 +34,10 @@
       "count": 33
     },
     {
-      "id": 1504,
-      "name": "無顱武士",
+      "id": 21481,
+      "name": "夜宵陵",
       "level": 108,
-      "count": 22
+      "count": 33
     }
   ],
   "resourceMonsters": [],
@@ -135,6 +141,58 @@
           "description": "當初學者或是超級初學者裝備時,受到物理傷害時有機率,施展自動念咒、加速術1技能。\n南瓜魂卡片一起裝備時,MAXSP+60\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21480,
+      "aegisName": "TW_2101493_21480",
+      "name": "骷髏武士",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1525,
+      "jobExp": 1247,
+      "attackMin": 406,
+      "attackMax": 97,
+      "defense": 96,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21482,
+      "aegisName": "TW_2101494_21482",
+      "name": "冤魂",
+      "count": 14,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1525,
+      "jobExp": 1247,
+      "attackMin": 406,
+      "attackMax": 97,
+      "defense": 96,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1510,
@@ -258,6 +316,32 @@
           "description": "有機率,讓怪物變換成其它的怪物。\n奈吉鳥、拉鏈熊、邪惡禮盒、小花豹卡片一起裝備時、每當攻擊時SP恢復2。\n使用金錢攻擊技能時,傷害+20%。\nLUK+10。\n當套裝裝備者是商人系列角色時,每次擊殺怪物時有機率會掉落神秘紫箱,有20%的機率讓魔法反射。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21487,
+      "aegisName": "TW_2101494_21487",
+      "name": "冤魂",
+      "count": 67,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 102,
+      "hp": 11280,
+      "baseExp": 1565,
+      "jobExp": 1487,
+      "attackMin": 393,
+      "attackMax": 81,
+      "defense": 101,
+      "magicDefense": 68,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1506,
@@ -738,6 +822,32 @@
           "description": "必殺攻擊攻擊時,傷害+10%。\n對龍族怪物給予,必殺攻擊+7。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21481,
+      "aegisName": "TW_2101495_21481",
+      "name": "夜宵陵",
+      "count": 33,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 108,
+      "hp": 16491,
+      "baseExp": 2052,
+      "jobExp": 1687,
+      "attackMin": 614,
+      "attackMax": 175,
+      "defense": 111,
+      "magicDefense": 38,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

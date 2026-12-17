@@ -3,8 +3,8 @@
   "name": "貝魯茲 中央廣場",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 150,
-  "normalMonsterCount": 150,
+  "totalMonsters": 260,
+  "normalMonsterCount": 260,
   "levelRange": {
     "min": 155,
     "max": 168
@@ -16,6 +16,12 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21534,
+      "name": "嘉莉娃",
+      "level": 155,
+      "count": 60
+    },
+    {
       "id": 3155,
       "name": "修繕機器人",
       "level": 155,
@@ -24,6 +30,12 @@
     {
       "id": 3156,
       "name": "勘查機器人",
+      "level": 168,
+      "count": 50
+    },
+    {
+      "id": 21533,
+      "name": "沙漠鴨戰士",
       "level": 168,
       "count": 50
     }
@@ -227,6 +239,32 @@
       ]
     },
     {
+      "id": 21534,
+      "aegisName": "TW_GALIVA_21534",
+      "name": "嘉莉娃",
+      "count": 60,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 155,
+      "hp": 154760,
+      "baseExp": 11748,
+      "jobExp": 13237,
+      "attackMin": 2051,
+      "attackMax": 216,
+      "defense": 99,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "植物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 3156,
       "aegisName": "EXPLORATION_ROVER",
       "name": "勘查機器人",
@@ -300,6 +338,32 @@
           "description": "多少還有用途的廢鐵, 應該會有人收購吧?!\n重量: 100"
         }
       ]
+    },
+    {
+      "id": 21533,
+      "aegisName": "TW_2100692_21533",
+      "name": "沙漠鴨戰士",
+      "count": 50,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 168,
+      "hp": 293640,
+      "baseExp": 18172,
+      "jobExp": 35065,
+      "attackMin": 2513,
+      "attackMax": 802,
+      "defense": 105,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "無 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

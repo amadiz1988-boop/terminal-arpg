@@ -3,8 +3,8 @@
   "name": "哎喲泰雅 古神殿迷宮",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 178,
-  "normalMonsterCount": 178,
+  "totalMonsters": 354,
+  "normalMonsterCount": 354,
   "levelRange": {
     "min": 61,
     "max": 64
@@ -22,8 +22,20 @@
       "count": 104
     },
     {
+      "id": 21543,
+      "name": "水晶蜘蛛",
+      "level": 64,
+      "count": 104
+    },
+    {
       "id": 1036,
       "name": "綠腐屍",
+      "level": 61,
+      "count": 48
+    },
+    {
+      "id": 21184,
+      "name": "幽靈死神",
       "level": 61,
       "count": 48
     }
@@ -129,6 +141,32 @@
           "description": "受念屬性怪物攻擊時,會+50%的傷害。\n迴避+20\n系列: 卡片\n裝置: 披挂用\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21544,
+      "aegisName": "TW_2100005_21544",
+      "name": "混亂惡魔",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 46,
+      "hp": 796,
+      "baseExp": 325,
+      "jobExp": 328,
+      "attackMin": 77,
+      "attackMax": 55,
+      "defense": 20,
+      "magicDefense": 40,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1036,
@@ -252,6 +290,32 @@
           "description": "對毒的攻擊,可-20% 的傷害度。\nDEF+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21184,
+      "aegisName": "TW_GHOST_REAPER_21184",
+      "name": "幽靈死神",
+      "count": 48,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2429,
+      "baseExp": 620,
+      "jobExp": 480,
+      "attackMin": 157,
+      "attackMax": 29,
+      "defense": 78,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1586,
@@ -500,6 +564,32 @@
       ]
     },
     {
+      "id": 21543,
+      "aegisName": "TW_2100040_21543",
+      "name": "水晶蜘蛛",
+      "count": 104,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 64,
+      "hp": 2070,
+      "baseExp": 630,
+      "jobExp": 544,
+      "attackMin": 175,
+      "attackMax": 41,
+      "defense": 88,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1587,
       "aegisName": "KRABEN",
       "name": "克萊本",
@@ -621,6 +711,32 @@
           "description": "受到物理傷害時,有機率讓敵人陷入黑暗。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21545,
+      "aegisName": "TW_2100083_21545",
+      "name": "克拉多",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2159,
+      "baseExp": 610,
+      "jobExp": 654,
+      "attackMin": 211,
+      "attackMax": 45,
+      "defense": 108,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "無形",
+      "element": "念 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

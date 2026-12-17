@@ -3,11 +3,11 @@
   "name": "毀葛奧丁神殿西區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 80,
-  "normalMonsterCount": 80,
+  "totalMonsters": 138,
+  "normalMonsterCount": 138,
   "levelRange": {
     "min": 92,
-    "max": 128
+    "max": 119
   },
   "fullLevelRange": {
     "min": 92,
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21701,
+      "name": "刺客娃娃",
+      "level": 119,
+      "count": 18
+    },
     {
       "id": 1692,
       "name": "微風",
@@ -26,18 +32,6 @@
       "name": "黃色等離子體",
       "level": 119,
       "count": 14
-    },
-    {
-      "id": 1752,
-      "name": "皮影魔",
-      "level": 126,
-      "count": 7
-    },
-    {
-      "id": 1753,
-      "name": "彩色皮影魔",
-      "level": 128,
-      "count": 7
     }
   ],
   "resourceMonsters": [
@@ -678,6 +672,58 @@
       ]
     },
     {
+      "id": 21702,
+      "aegisName": "TW_2100083_21702",
+      "name": "克拉多",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7073,
+      "baseExp": 1238,
+      "jobExp": 1167,
+      "attackMin": 379,
+      "attackMax": 52,
+      "defense": 83,
+      "magicDefense": 32,
+      "size": "中型",
+      "race": "無形",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21703,
+      "aegisName": "TW_2100125_21703",
+      "name": "刺客娃娃",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 92,
+      "hp": 7073,
+      "baseExp": 1238,
+      "jobExp": 1167,
+      "attackMin": 379,
+      "attackMax": 52,
+      "defense": 83,
+      "magicDefense": 32,
+      "size": "中型",
+      "race": "無形",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1697,
       "aegisName": "PLASMA_B",
       "name": "藍色等離子體",
@@ -765,6 +811,32 @@
       ]
     },
     {
+      "id": 21628,
+      "aegisName": "TW_2100125_21628",
+      "name": "刺客娃娃",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 20151,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 537,
+      "attackMax": 70,
+      "defense": 51,
+      "magicDefense": 18,
+      "size": "小型",
+      "race": "無形",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1695,
       "aegisName": "PLASMA_G",
       "name": "綠色等離子體",
@@ -850,6 +922,32 @@
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21704,
+      "aegisName": "TW_2100125_21704",
+      "name": "刺客娃娃",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 116,
+      "hp": 22647,
+      "baseExp": 2688,
+      "jobExp": 2452,
+      "attackMin": 868,
+      "attackMax": 112,
+      "defense": 120,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "無形",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1696,
@@ -1161,6 +1259,32 @@
       ]
     },
     {
+      "id": 21701,
+      "aegisName": "TW_2100125_21701",
+      "name": "刺客娃娃",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 119,
+      "hp": 16100,
+      "baseExp": 2367,
+      "jobExp": 2652,
+      "attackMin": 773,
+      "attackMax": 135,
+      "defense": 130,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "無形",
+      "element": "念 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1752,
       "aegisName": "SKOGUL",
       "name": "皮影魔",
@@ -1284,6 +1408,32 @@
       ]
     },
     {
+      "id": 21706,
+      "aegisName": "TW_2100093_21706",
+      "name": "飛天寶貝",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 126,
+      "hp": 40389,
+      "baseExp": 3639,
+      "jobExp": 3498,
+      "attackMin": 924,
+      "attackMax": 456,
+      "defense": 72,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1753,
       "aegisName": "FRUS",
       "name": "彩色皮影魔",
@@ -1393,6 +1543,32 @@
           "description": "每個精煉數值魔法反射率增加2%,裝備魔術師系列時增加MDEF+3(但反射機率的增加精煉上限為+10)\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21705,
+      "aegisName": "TW_2100093_21705",
+      "name": "飛天寶貝",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 40668,
+      "baseExp": 3689,
+      "jobExp": 3548,
+      "attackMin": 969,
+      "attackMax": 169,
+      "defense": 65,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

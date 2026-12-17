@@ -3,10 +3,10 @@
   "name": "里希塔樂鎮原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 299,
-  "normalMonsterCount": 299,
+  "totalMonsters": 559,
+  "normalMonsterCount": 559,
   "levelRange": {
-    "min": 81,
+    "min": 86,
     "max": 86
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 170
     },
     {
-      "id": 1613,
-      "name": "金屬波利",
-      "level": 81,
-      "count": 45
-    },
-    {
-      "id": 1215,
-      "name": "灰森靈",
-      "level": 84,
-      "count": 45
+      "id": 21267,
+      "name": "庫洛米濃",
+      "level": 86,
+      "count": 170
     }
   ],
   "resourceMonsters": [
@@ -918,6 +912,32 @@
       ]
     },
     {
+      "id": 21259,
+      "aegisName": "TW_LEAF_POISON_JE_21259",
+      "name": "綠葉毒果凍雞",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 3862,
+      "baseExp": 954,
+      "jobExp": 889,
+      "attackMin": 261,
+      "attackMax": 39,
+      "defense": 69,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1215,
       "aegisName": "STEM_WORM",
       "name": "灰森靈",
@@ -1039,6 +1059,32 @@
           "description": "每次擊殺動物型怪時,有機率得到'暴雨的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21268,
+      "aegisName": "TW_2100034_21268",
+      "name": "南瓜",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 84,
+      "hp": 4084,
+      "baseExp": 1002,
+      "jobExp": 937,
+      "attackMin": 313,
+      "attackMax": 41,
+      "defense": 73,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "植物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1162,
@@ -1285,6 +1331,32 @@
           "description": "受到魚貝系怪物攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21267,
+      "aegisName": "TW_KUROMINO_21267",
+      "name": "庫洛米濃",
+      "count": 170,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 86,
+      "hp": 4942,
+      "baseExp": 1086,
+      "jobExp": 970,
+      "attackMin": 329,
+      "attackMax": 41,
+      "defense": 86,
+      "magicDefense": 2,
+      "size": "小型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

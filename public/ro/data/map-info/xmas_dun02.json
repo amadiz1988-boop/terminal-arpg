@@ -3,8 +3,8 @@
   "name": "薑餅城玩具分類場",
   "category": "NORMAL_DUNGEON",
   "dungeon": null,
-  "totalMonsters": 177,
-  "normalMonsterCount": 177,
+  "totalMonsters": 352,
+  "normalMonsterCount": 352,
   "levelRange": {
     "min": 35,
     "max": 41
@@ -16,6 +16,12 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21332,
+      "name": "彈跳侏儒",
+      "level": 35,
+      "count": 121
+    },
+    {
       "id": 1249,
       "name": "邪惡禮盒",
       "level": 39,
@@ -26,18 +32,6 @@
       "name": "玩具士兵",
       "level": 41,
       "count": 49
-    },
-    {
-      "id": 1265,
-      "name": "綠餅人",
-      "level": 35,
-      "count": 28
-    },
-    {
-      "id": 1246,
-      "name": "甜餅人",
-      "level": 37,
-      "count": 28
     }
   ],
   "resourceMonsters": [],
@@ -167,6 +161,32 @@
       ]
     },
     {
+      "id": 21332,
+      "aegisName": "TW_2100100_21332",
+      "name": "彈跳侏儒",
+      "count": 121,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 35,
+      "hp": 597,
+      "baseExp": 265,
+      "jobExp": 216,
+      "attackMin": 42,
+      "attackMax": 25,
+      "defense": 56,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1246,
       "aegisName": "COOKIE_XMAS",
       "name": "甜餅人",
@@ -288,6 +308,32 @@
           "description": "每次擊殺天使型怪時,所得到的經驗值+10%,從天使型怪受到的傷害+20%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21335,
+      "aegisName": "TW_2100296_21335",
+      "name": "暴走鴨戰士",
+      "count": 28,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 37,
+      "hp": 661,
+      "baseExp": 279,
+      "jobExp": 230,
+      "attackMin": 52,
+      "attackMax": 35,
+      "defense": 48,
+      "magicDefense": 36,
+      "size": "小型",
+      "race": "Demihuman",
+      "element": "聖 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1249,
@@ -536,6 +582,32 @@
       ]
     },
     {
+      "id": 21339,
+      "aegisName": "TW_2100011_21339",
+      "name": "挖土機怪",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 39,
+      "hp": 809,
+      "baseExp": 293,
+      "jobExp": 244,
+      "attackMin": 58,
+      "attackMax": 21,
+      "defense": 50,
+      "magicDefense": 11,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1248,
       "aegisName": "CRUISER",
       "name": "玩具士兵",
@@ -657,6 +729,32 @@
           "description": "暴擊攻擊時傷害+10%,對喵族、動物型的CRI+7。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21340,
+      "aegisName": "TW_2100083_21340",
+      "name": "克拉多",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 41,
+      "hp": 921,
+      "baseExp": 320,
+      "jobExp": 269,
+      "attackMin": 65,
+      "attackMax": 20,
+      "defense": 20,
+      "magicDefense": 18,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

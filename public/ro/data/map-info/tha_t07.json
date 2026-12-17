@@ -3,8 +3,8 @@
   "name": "達納托斯塔台上層部 天使之房",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 60,
-  "normalMonsterCount": 22,
+  "totalMonsters": 80,
+  "normalMonsterCount": 42,
   "levelRange": {
     "min": 112,
     "max": 114
@@ -26,6 +26,18 @@
       "name": "死亡魔書",
       "level": 114,
       "count": 10
+    },
+    {
+      "id": 21614,
+      "name": "刺客娃娃",
+      "level": 114,
+      "count": 10
+    },
+    {
+      "id": 21613,
+      "name": "刺客娃娃",
+      "level": 112,
+      "count": 7
     }
   ],
   "resourceMonsters": [],
@@ -191,6 +203,58 @@
       ]
     },
     {
+      "id": 21613,
+      "aegisName": "TW_2100125_21613",
+      "name": "刺客娃娃",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 19778,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 770,
+      "attackMax": 84,
+      "defense": 100,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21629,
+      "aegisName": "TW_2100082_21629",
+      "name": "賽門",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 19778,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 770,
+      "attackMax": 84,
+      "defense": 100,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1698,
       "aegisName": "DEATHWORD",
       "name": "死亡魔書",
@@ -312,6 +376,32 @@
           "description": "心靈爆破、聖靈召喚、念力連擊傷害+5%,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21614,
+      "aegisName": "TW_2100125_21614",
+      "name": "刺客娃娃",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 114,
+      "hp": 18205,
+      "baseExp": 2224,
+      "jobExp": 2128,
+      "attackMin": 744,
+      "attackMax": 125,
+      "defense": 68,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1702,

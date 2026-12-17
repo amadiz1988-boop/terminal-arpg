@@ -9,8 +9,8 @@
     "floorLabel": "2樓",
     "order": 2
   },
-  "totalMonsters": 192,
-  "normalMonsterCount": 192,
+  "totalMonsters": 283,
+  "normalMonsterCount": 283,
   "levelRange": {
     "min": 34,
     "max": 45
@@ -37,6 +37,12 @@
       "id": 1068,
       "name": "海葵",
       "level": 34,
+      "count": 30
+    },
+    {
+      "id": 21348,
+      "name": "章頭鼠目",
+      "level": 45,
       "count": 30
     }
   ],
@@ -297,6 +303,32 @@
       ]
     },
     {
+      "id": 21349,
+      "aegisName": "TW_2101033_21349",
+      "name": "綠藻精",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 661,
+      "baseExp": 259,
+      "jobExp": 210,
+      "attackMin": 31,
+      "attackMax": 6,
+      "defense": 20,
+      "magicDefense": 32,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1161,
       "aegisName": "PLANKTON",
       "name": "漂浮蟲",
@@ -418,6 +450,32 @@
           "description": "攻擊敵人時,有5%的機率使敵人陷入沉睡狀態。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21346,
+      "aegisName": "TW_2100291_21346",
+      "name": "魔法水晶",
+      "count": 5,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 40,
+      "hp": 933,
+      "baseExp": 300,
+      "jobExp": 251,
+      "attackMin": 43,
+      "attackMax": 36,
+      "defense": 28,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1070,
@@ -652,6 +710,58 @@
           "description": "攻擊敵人時,有5%的機率使敵人陷入冰凍狀態。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21342,
+      "aegisName": "TW_2100238_21342",
+      "name": "章頭虎目",
+      "count": 25,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 42,
+      "hp": 962,
+      "baseExp": 328,
+      "jobExp": 277,
+      "attackMin": 50,
+      "attackMax": 28,
+      "defense": 33,
+      "magicDefense": 23,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21347,
+      "aegisName": "TW_2100102_21347",
+      "name": "水晶石人",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 42,
+      "hp": 1010,
+      "baseExp": 328,
+      "jobExp": 277,
+      "attackMin": 50,
+      "attackMax": 25,
+      "defense": 20,
+      "magicDefense": 19,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1066,
@@ -900,6 +1010,32 @@
       ]
     },
     {
+      "id": 21348,
+      "aegisName": "TW_2100237_21348",
+      "name": "章頭鼠目",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 45,
+      "hp": 1091,
+      "baseExp": 352,
+      "jobExp": 301,
+      "attackMin": 57,
+      "attackMax": 25,
+      "defense": 54,
+      "magicDefense": 21,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1067,
       "aegisName": "CORNUTUS",
       "name": "卡那多斯",
@@ -1021,6 +1157,32 @@
           "description": "可使鎧甲完全不受損。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21351,
+      "aegisName": "TW_2101019_21351",
+      "name": "尖刺海膽",
+      "count": 8,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 1229,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 66,
+      "attackMax": 47,
+      "defense": 42,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

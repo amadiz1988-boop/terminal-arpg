@@ -9,10 +9,10 @@
     "floorLabel": "5樓",
     "order": 5
   },
-  "totalMonsters": 164,
-  "normalMonsterCount": 164,
+  "totalMonsters": 326,
+  "normalMonsterCount": 326,
   "levelRange": {
-    "min": 34,
+    "min": 51,
     "max": 61
   },
   "fullLevelRange": {
@@ -21,6 +21,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21370,
+      "name": "魔法水晶",
+      "level": 51,
+      "count": 124
+    },
     {
       "id": 1264,
       "name": "人魚士兵",
@@ -32,12 +38,6 @@
       "name": "海神",
       "level": 61,
       "count": 58
-    },
-    {
-      "id": 1068,
-      "name": "海葵",
-      "level": 34,
-      "count": 18
     }
   ],
   "resourceMonsters": [],
@@ -266,6 +266,32 @@
       ]
     },
     {
+      "id": 21370,
+      "aegisName": "TW_2100291_21370",
+      "name": "魔法水晶",
+      "count": 124,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 321000,
+      "level": 51,
+      "hp": 1831,
+      "baseExp": 426,
+      "jobExp": 373,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 41,
+      "magicDefense": 28,
+      "size": "小型",
+      "race": "植物",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1069,
       "aegisName": "SWORD_FISH",
       "name": "異變魚",
@@ -387,6 +413,32 @@
           "description": "可將鎧甲的屬性轉變為水屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21368,
+      "aegisName": "TW_2100238_21368",
+      "name": "章頭虎目",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 57,
+      "hp": 2203,
+      "baseExp": 488,
+      "jobExp": 435,
+      "attackMin": 122,
+      "attackMax": 35,
+      "defense": 52,
+      "magicDefense": 12,
+      "size": "大型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1108,
@@ -758,6 +810,58 @@
       ]
     },
     {
+      "id": 21363,
+      "aegisName": "TW_2100116_21363",
+      "name": "藍影巫婆",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 60,
+      "hp": 2324,
+      "baseExp": 521,
+      "jobExp": 468,
+      "attackMin": 121,
+      "attackMax": 32,
+      "defense": 62,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21369,
+      "aegisName": "TW_2100237_21369",
+      "name": "章頭鼠目",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 60,
+      "hp": 2324,
+      "baseExp": 521,
+      "jobExp": 468,
+      "attackMin": 121,
+      "attackMax": 29,
+      "defense": 51,
+      "magicDefense": 16,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1065,
       "aegisName": "STROUF",
       "name": "海神",
@@ -879,6 +983,32 @@
           "description": "對惡魔型怪增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21367,
+      "aegisName": "TW_2101135_21367",
+      "name": "開膛手路易",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2746,
+      "baseExp": 564,
+      "jobExp": 508,
+      "attackMin": 141,
+      "attackMax": 30,
+      "defense": 67,
+      "magicDefense": 21,
+      "size": "大型",
+      "race": "魚貝",
+      "element": "水 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

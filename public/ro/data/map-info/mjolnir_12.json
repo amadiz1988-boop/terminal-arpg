@@ -3,11 +3,11 @@
   "name": "妙勒妙勒尼山脈 北邊山麓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 250,
-  "normalMonsterCount": 250,
+  "totalMonsters": 498,
+  "normalMonsterCount": 498,
   "levelRange": {
     "min": 62,
-    "max": 65
+    "max": 62
   },
   "fullLevelRange": {
     "min": 62,
@@ -22,16 +22,10 @@
       "count": 162
     },
     {
-      "id": 1035,
-      "name": "赤蒼蠅",
-      "level": 63,
-      "count": 43
-    },
-    {
-      "id": 1139,
-      "name": "螳螂",
-      "level": 65,
-      "count": 43
+      "id": 21220,
+      "name": "飛蛾怪",
+      "level": 62,
+      "count": 162
     }
   ],
   "resourceMonsters": [],
@@ -260,6 +254,32 @@
       ]
     },
     {
+      "id": 21220,
+      "aegisName": "TW_2100236_21220",
+      "name": "飛蛾怪",
+      "count": 162,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 62,
+      "hp": 1849,
+      "baseExp": 576,
+      "jobExp": 520,
+      "attackMin": 147,
+      "attackMax": 31,
+      "defense": 69,
+      "magicDefense": 50,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1035,
       "aegisName": "HUNTER_FLY",
       "name": "赤蒼蠅",
@@ -383,6 +403,32 @@
       ]
     },
     {
+      "id": 21221,
+      "aegisName": "TW_MIRROR_LEAF_SP_21221",
+      "name": "魔鏡葉子精",
+      "count": 43,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 63,
+      "hp": 1902,
+      "baseExp": 588,
+      "jobExp": 532,
+      "attackMin": 153,
+      "attackMax": 20,
+      "defense": 46,
+      "magicDefense": 20,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1139,
       "aegisName": "MANTIS",
       "name": "螳螂",
@@ -504,6 +550,32 @@
           "description": "STR+3。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21219,
+      "aegisName": "TW_CROWNED_LEAF_W_21219",
+      "name": "冠葉蚯",
+      "count": 43,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 65,
+      "hp": 2363,
+      "baseExp": 642,
+      "jobExp": 556,
+      "attackMin": 199,
+      "attackMax": 31,
+      "defense": 90,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

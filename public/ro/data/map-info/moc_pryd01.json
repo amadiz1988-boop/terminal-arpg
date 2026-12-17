@@ -9,8 +9,8 @@
     "floorLabel": "1樓",
     "order": 1
   },
-  "totalMonsters": 100,
-  "normalMonsterCount": 100,
+  "totalMonsters": 200,
+  "normalMonsterCount": 200,
   "levelRange": {
     "min": 24,
     "max": 30
@@ -28,8 +28,20 @@
       "count": 72
     },
     {
+      "id": 21127,
+      "name": "紅貓",
+      "level": 24,
+      "count": 72
+    },
+    {
       "id": 1031,
       "name": "波波利",
+      "level": 30,
+      "count": 28
+    },
+    {
+      "id": 21124,
+      "name": "綠葉毒果凍雞",
       "level": 30,
       "count": 28
     }
@@ -161,6 +173,32 @@
       ]
     },
     {
+      "id": 21127,
+      "aegisName": "TW_2100994_21127",
+      "name": "紅貓",
+      "count": 72,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 24,
+      "hp": 330,
+      "baseExp": 200,
+      "jobExp": 152,
+      "attackMin": 17,
+      "attackMax": 9,
+      "defense": 26,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1031,
       "aegisName": "POPORING",
       "name": "波波利",
@@ -282,6 +320,32 @@
           "description": "可使用[解毒]Lv.1技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21124,
+      "aegisName": "TW_2100988_21124",
+      "name": "綠葉毒果凍雞",
+      "count": 28,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 30,
+      "hp": 489,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 31,
+      "attackMax": 20,
+      "defense": 36,
+      "magicDefense": 17,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

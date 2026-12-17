@@ -3,8 +3,8 @@
   "name": "噩夢醫院 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 112,
-  "normalMonsterCount": 112,
+  "totalMonsters": 154,
+  "normalMonsterCount": 154,
   "levelRange": {
     "min": 105,
     "max": 111
@@ -99,6 +99,58 @@
           "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21664,
+      "aegisName": "TW_2100596_21664",
+      "name": "暗之首領",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 11589,
+      "baseExp": 1625,
+      "jobExp": 1547,
+      "attackMin": 441,
+      "attackMax": 251,
+      "defense": 76,
+      "magicDefense": 21,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21666,
+      "aegisName": "TW_2100597_21666",
+      "name": "幻影殭屍",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 11589,
+      "baseExp": 1625,
+      "jobExp": 1547,
+      "attackMin": 441,
+      "attackMax": 251,
+      "defense": 76,
+      "magicDefense": 21,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2311,
@@ -335,6 +387,32 @@
       ]
     },
     {
+      "id": 21663,
+      "aegisName": "TW_2100598_21663",
+      "name": "廢柴殭屍",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 107,
+      "hp": 15656,
+      "baseExp": 1845,
+      "jobExp": 1759,
+      "attackMin": 534,
+      "attackMax": 103,
+      "defense": 64,
+      "magicDefense": 31,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2315,
       "aegisName": "WAKWAK",
       "name": "食屍鬼",
@@ -408,6 +486,32 @@
           "description": "基本屬性STR每10 ATK+5。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21665,
+      "aegisName": "TW_2100597_21665",
+      "name": "幻影殭屍",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 111,
+      "hp": 17869,
+      "baseExp": 2158,
+      "jobExp": 2062,
+      "attackMin": 544,
+      "attackMax": 301,
+      "defense": 24,
+      "magicDefense": 71,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

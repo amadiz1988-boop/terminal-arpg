@@ -3,8 +3,8 @@
   "name": "要塞都市 山特樂曼西區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 227,
-  "normalMonsterCount": 227,
+  "totalMonsters": 447,
+  "normalMonsterCount": 447,
   "levelRange": {
     "min": 55,
     "max": 61
@@ -22,8 +22,20 @@
       "count": 165
     },
     {
+      "id": 21217,
+      "name": "嘟嘟",
+      "level": 61,
+      "count": 165
+    },
+    {
       "id": 1058,
       "name": "重金屬蝗蟲",
+      "level": 55,
+      "count": 55
+    },
+    {
+      "id": 21218,
+      "name": "TW蠍子",
       "level": 55,
       "count": 55
     }
@@ -285,6 +297,32 @@
       ]
     },
     {
+      "id": 21218,
+      "aegisName": "TW_SCORPION_21218",
+      "name": "TW蠍子",
+      "count": 55,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1487,
+      "baseExp": 466,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 41,
+      "defense": 72,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1040,
       "aegisName": "GOLEM",
       "name": "巨石怪",
@@ -529,6 +567,32 @@
           "description": "可使武器完全不受損。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21217,
+      "aegisName": "TW_DUDU_21217",
+      "name": "嘟嘟",
+      "count": 165,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2324,
+      "baseExp": 564,
+      "jobExp": 508,
+      "attackMin": 172,
+      "attackMax": 25,
+      "defense": 190,
+      "magicDefense": 12,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

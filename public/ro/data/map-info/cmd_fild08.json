@@ -3,10 +3,10 @@
   "name": "要塞都市 山特樂曼東區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 235,
-  "normalMonsterCount": 235,
+  "totalMonsters": 460,
+  "normalMonsterCount": 460,
   "levelRange": {
-    "min": 28,
+    "min": 31,
     "max": 33
   },
   "fullLevelRange": {
@@ -16,8 +16,20 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21192,
+      "name": "朱古八腳蟲",
+      "level": 33,
+      "count": 64
+    },
+    {
       "id": 1105,
       "name": "兵蟻",
+      "level": 31,
+      "count": 62
+    },
+    {
+      "id": 21190,
+      "name": "壞壞格拉斯",
       "level": 31,
       "count": 62
     },
@@ -28,16 +40,10 @@
       "count": 62
     },
     {
-      "id": 1095,
-      "name": "白蟻",
-      "level": 33,
+      "id": 21191,
+      "name": "酷酷蟻",
+      "level": 32,
       "count": 62
-    },
-    {
-      "id": 1097,
-      "name": "白蟻幼蟲",
-      "level": 28,
-      "count": 37
     }
   ],
   "resourceMonsters": [
@@ -271,6 +277,32 @@
           "description": "MHP+5%。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21193,
+      "aegisName": "TW_GALIVA_21193",
+      "name": "嘉莉娃",
+      "count": 37,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 28,
+      "hp": 469,
+      "baseExp": 219,
+      "jobExp": 171,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 68,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1105,
@@ -519,6 +551,32 @@
       ]
     },
     {
+      "id": 21190,
+      "aegisName": "TW_2100602_21190",
+      "name": "壞壞格拉斯",
+      "count": 62,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 31,
+      "hp": 480,
+      "baseExp": 253,
+      "jobExp": 192,
+      "attackMin": 34,
+      "attackMax": 16,
+      "defense": 52,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1160,
       "aegisName": "PIERE",
       "name": "工蟻",
@@ -642,6 +700,32 @@
       ]
     },
     {
+      "id": 21191,
+      "aegisName": "TW_2100688_21191",
+      "name": "酷酷蟻",
+      "count": 62,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 32,
+      "hp": 508,
+      "baseExp": 259,
+      "jobExp": 198,
+      "attackMin": 37,
+      "attackMax": 20,
+      "defense": 57,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1095,
       "aegisName": "ANDRE",
       "name": "白蟻",
@@ -763,6 +847,32 @@
           "description": "ATK+20\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21192,
+      "aegisName": "TW_2100585_21192",
+      "name": "朱古八腳蟲",
+      "count": 64,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 33,
+      "hp": 537,
+      "baseExp": 265,
+      "jobExp": 204,
+      "attackMin": 40,
+      "attackMax": 21,
+      "defense": 55,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1040,

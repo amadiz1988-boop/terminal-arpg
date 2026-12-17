@@ -3,8 +3,8 @@
   "name": "葛帔尼亞",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 151,
-  "normalMonsterCount": 148,
+  "totalMonsters": 297,
+  "normalMonsterCount": 294,
   "levelRange": {
     "min": 105,
     "max": 118
@@ -22,16 +22,22 @@
       "count": 63
     },
     {
+      "id": 21697,
+      "name": "刺客娃娃",
+      "level": 105,
+      "count": 43
+    },
+    {
       "id": 1390,
       "name": "薇歐莉",
       "level": 118,
       "count": 31
     },
     {
-      "id": 1292,
-      "name": "狂暴小惡魔",
-      "level": 117,
-      "count": 21
+      "id": 21694,
+      "name": "星槌鴨戰士",
+      "level": 118,
+      "count": 31
     }
   ],
   "resourceMonsters": [],
@@ -429,6 +435,58 @@
       ]
     },
     {
+      "id": 21693,
+      "aegisName": "TW_2100083_21693",
+      "name": "克拉多",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 10431,
+      "baseExp": 1625,
+      "jobExp": 1547,
+      "attackMin": 551,
+      "attackMax": 135,
+      "defense": 106,
+      "magicDefense": 84,
+      "size": "小型",
+      "race": "天使",
+      "element": "聖 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21697,
+      "aegisName": "TW_2100125_21697",
+      "name": "刺客娃娃",
+      "count": 43,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 10431,
+      "baseExp": 1625,
+      "jobExp": 1547,
+      "attackMin": 551,
+      "attackMax": 135,
+      "defense": 106,
+      "magicDefense": 84,
+      "size": "小型",
+      "race": "天使",
+      "element": "聖 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1204,
       "aegisName": "TIRFING",
       "name": "獸牙怪",
@@ -798,6 +856,58 @@
       ]
     },
     {
+      "id": 21695,
+      "aegisName": "TW_2100086_21695",
+      "name": "混沌惡魔",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 117,
+      "hp": 22763,
+      "baseExp": 2583,
+      "jobExp": 2475,
+      "attackMin": 650,
+      "attackMax": 114,
+      "defense": 80,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21698,
+      "aegisName": "TW_2100295_21698",
+      "name": "邪惡芙莉塔",
+      "count": 21,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 3600000,
+      "level": 117,
+      "hp": 22763,
+      "baseExp": 2583,
+      "jobExp": 2475,
+      "attackMin": 650,
+      "attackMax": 114,
+      "defense": 80,
+      "magicDefense": 25,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1390,
       "aegisName": "VIOLY",
       "name": "薇歐莉",
@@ -919,6 +1029,32 @@
           "description": "物理攻擊時有機率自動念咒、冷笑話1技能。\n習得冷笑話5技能時,攻擊1技能冷笑話時,會代替使用冷笑話5技能。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21694,
+      "aegisName": "TW_2100047_21694",
+      "name": "星槌鴨戰士",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 118,
+      "hp": 22880,
+      "baseExp": 2606,
+      "jobExp": 2498,
+      "attackMin": 835,
+      "attackMax": 120,
+      "defense": 74,
+      "magicDefense": 36,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1370,
@@ -1044,6 +1180,32 @@
       ]
     },
     {
+      "id": 21700,
+      "aegisName": "TW_2100295_21700",
+      "name": "邪惡芙莉塔",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 119,
+      "hp": 25297,
+      "baseExp": 2629,
+      "jobExp": 2521,
+      "attackMin": 773,
+      "attackMax": 394,
+      "defense": 76,
+      "magicDefense": 48,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1374,
       "aegisName": "INCUBUS",
       "name": "惡魔侍者",
@@ -1167,6 +1329,32 @@
       ]
     },
     {
+      "id": 21699,
+      "aegisName": "TW_2100295_21699",
+      "name": "邪惡芙莉塔",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 120,
+      "hp": 25428,
+      "baseExp": 2652,
+      "jobExp": 2544,
+      "attackMin": 793,
+      "attackMax": 375,
+      "defense": 72,
+      "magicDefense": 46,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1219,
       "aegisName": "KNIGHT_OF_ABYSS",
       "name": "深淵騎士",
@@ -1288,6 +1476,32 @@
           "description": "對首領類怪物增加25%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21696,
+      "aegisName": "TW_2100295_21696",
+      "name": "邪惡芙莉塔",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 122,
+      "hp": 34686,
+      "baseExp": 3071,
+      "jobExp": 2948,
+      "attackMin": 929,
+      "attackMax": 192,
+      "defense": 102,
+      "magicDefense": 50,
+      "size": "大型",
+      "race": "Demihuman",
+      "element": "暗 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1203,

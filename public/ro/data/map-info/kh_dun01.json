@@ -3,8 +3,8 @@
   "name": "機械娃娃工廠 1樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 107,
-  "normalMonsterCount": 107,
+  "totalMonsters": 213,
+  "normalMonsterCount": 213,
   "levelRange": {
     "min": 100,
     "max": 112
@@ -22,8 +22,20 @@
       "count": 55
     },
     {
+      "id": 21667,
+      "name": "粉紅侏儒",
+      "level": 112,
+      "count": 55
+    },
+    {
       "id": 1275,
       "name": "愛麗絲女僕",
+      "level": 100,
+      "count": 30
+    },
+    {
+      "id": 21668,
+      "name": "暴走鴨戰士",
       "level": 100,
       "count": 30
     }
@@ -155,6 +167,32 @@
       ]
     },
     {
+      "id": 21668,
+      "aegisName": "TW_2100296_21668",
+      "name": "暴走鴨戰士",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 98,
+      "defense": 93,
+      "magicDefense": 73,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1738,
       "aegisName": "CONSTANT",
       "name": "恆量魔",
@@ -279,6 +317,58 @@
           "description": "四角形的鐵碎片感覺上有點生鏽但看起來很堅固\n\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21669,
+      "aegisName": "TW_2100127_21669",
+      "name": "金剛克拉多",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 108,
+      "hp": 14340,
+      "baseExp": 1866,
+      "jobExp": 1780,
+      "attackMin": 492,
+      "attackMax": 144,
+      "defense": 92,
+      "magicDefense": 82,
+      "size": "小型",
+      "race": "無形",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21670,
+      "aegisName": "TW_2100104_21670",
+      "name": "礦坑奴隸",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 108,
+      "hp": 14340,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 492,
+      "attackMax": 144,
+      "defense": 92,
+      "magicDefense": 82,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1736,
@@ -650,6 +740,58 @@
       ]
     },
     {
+      "id": 21667,
+      "aegisName": "TW_2100385_21667",
+      "name": "粉紅侏儒",
+      "count": 55,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 17980,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 700,
+      "attackMax": 397,
+      "defense": 98,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21672,
+      "aegisName": "TW_2100385_21672",
+      "name": "粉紅侏儒",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 17980,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 700,
+      "attackMax": 89,
+      "defense": 106,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1735,
       "aegisName": "ALICEL",
       "name": "愛麗瑟",
@@ -771,6 +913,32 @@
           "description": "迴避+10。\nDEF -5\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21671,
+      "aegisName": "TW_2100385_21671",
+      "name": "粉紅侏儒",
+      "count": 3,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 18319,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 766,
+      "attackMax": 398,
+      "defense": 109,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

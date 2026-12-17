@@ -9,11 +9,11 @@
     "floorLabel": "2樓",
     "order": 2
   },
-  "totalMonsters": 125,
-  "normalMonsterCount": 125,
+  "totalMonsters": 231,
+  "normalMonsterCount": 231,
   "levelRange": {
     "min": 34,
-    "max": 53
+    "max": 50
   },
   "fullLevelRange": {
     "min": 34,
@@ -28,16 +28,22 @@
       "count": 53
     },
     {
+      "id": 21155,
+      "name": "幽靈死神",
+      "level": 50,
+      "count": 53
+    },
+    {
+      "id": 21157,
+      "name": "幽靈死神",
+      "level": 34,
+      "count": 38
+    },
+    {
       "id": 1016,
       "name": "邪骸弓箭手",
       "level": 50,
       "count": 32
-    },
-    {
-      "id": 1116,
-      "name": "轉轉蛋",
-      "level": 53,
-      "count": 16
     }
   ],
   "resourceMonsters": [
@@ -549,6 +555,58 @@
       ]
     },
     {
+      "id": 21154,
+      "aegisName": "TW_SCYTHE_DARK_21154",
+      "name": "鐮刀手達克",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 691,
+      "baseExp": 284,
+      "jobExp": 198,
+      "attackMin": 43,
+      "attackMax": 14,
+      "defense": 53,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21157,
+      "aegisName": "TW_GHOST_REAPER_21157",
+      "name": "幽靈死神",
+      "count": 38,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 34,
+      "hp": 691,
+      "baseExp": 284,
+      "jobExp": 198,
+      "attackMin": 43,
+      "attackMax": 14,
+      "defense": 53,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1111,
       "aegisName": "DRAINLIAR",
       "name": "紅蝙蝠",
@@ -793,6 +851,32 @@
           "description": "遠距離攻擊傷害+10%。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21155,
+      "aegisName": "TW_GHOST_REAPER_21155",
+      "name": "幽靈死神",
+      "count": 53,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 50,
+      "hp": 1458,
+      "baseExp": 436,
+      "jobExp": 327,
+      "attackMin": 101,
+      "attackMax": 23,
+      "defense": 47,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1116,

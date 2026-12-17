@@ -3,8 +3,8 @@
   "name": "吉芬地下密穴 3樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 151,
-  "normalMonsterCount": 151,
+  "totalMonsters": 191,
+  "normalMonsterCount": 191,
   "levelRange": {
     "min": 46,
     "max": 93
@@ -525,6 +525,58 @@
       ]
     },
     {
+      "id": 21183,
+      "aegisName": "TW_SCYTHE_DARK_21183",
+      "name": "鐮刀手達克",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2429,
+      "baseExp": 620,
+      "jobExp": 480,
+      "attackMin": 157,
+      "attackMax": 29,
+      "defense": 78,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21184,
+      "aegisName": "TW_GHOST_REAPER_21184",
+      "name": "幽靈死神",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2429,
+      "baseExp": 620,
+      "jobExp": 480,
+      "attackMin": 157,
+      "attackMax": 29,
+      "defense": 78,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1035,
       "aegisName": "HUNTER_FLY",
       "name": "赤蒼蠅",
@@ -771,6 +823,32 @@
       ]
     },
     {
+      "id": 21182,
+      "aegisName": "TW_GHOST_REAPER_21182",
+      "name": "幽靈死神",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 69,
+      "hp": 2366,
+      "baseExp": 598,
+      "jobExp": 641,
+      "attackMin": 225,
+      "attackMax": 62,
+      "defense": 116,
+      "magicDefense": 15,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1143,
       "aegisName": "MARIONETTE",
       "name": "傀儡娃娃",
@@ -892,6 +970,32 @@
           "description": "對念力屬性的攻擊,可-30% 的傷害度。\n迴避+5。\n系列: 卡片\n裝置: 相關物\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21384,
+      "aegisName": "TW_GHOST_REAPER_21384",
+      "name": "幽靈死神",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 4089,
+      "baseExp": 993,
+      "jobExp": 1093,
+      "attackMin": 325,
+      "attackMax": 190,
+      "defense": 35,
+      "magicDefense": 24,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1109,
@@ -1138,6 +1242,32 @@
           "description": "可避免陷入黑暗的狀態。\nSTR+1。\n系列: 卡片\n裝置: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21383,
+      "aegisName": "TW_2100047_21383",
+      "name": "星槌鴨戰士",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 93,
+      "hp": 7165,
+      "baseExp": 1256,
+      "jobExp": 1185,
+      "attackMin": 312,
+      "attackMax": 182,
+      "defense": 72,
+      "magicDefense": 16,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

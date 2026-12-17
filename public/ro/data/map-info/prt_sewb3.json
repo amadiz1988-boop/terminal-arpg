@@ -3,8 +3,8 @@
   "name": "普隆德拉地下水道 3樓",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 213,
-  "normalMonsterCount": 213,
+  "totalMonsters": 276,
+  "normalMonsterCount": 276,
   "levelRange": {
     "min": 28,
     "max": 30
@@ -401,6 +401,32 @@
       ]
     },
     {
+      "id": 21119,
+      "aegisName": "TW_2100997_21119",
+      "name": "幼蟲惡靈",
+      "count": 9,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 21,
+      "hp": 238,
+      "baseExp": 188,
+      "jobExp": 140,
+      "attackMin": 12,
+      "attackMax": 5,
+      "defense": 24,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1175,
       "aegisName": "TAROU",
       "name": "白鼠",
@@ -510,6 +536,32 @@
           "description": "STR+2。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21120,
+      "aegisName": "TW_2100994_21120",
+      "name": "紅貓",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 22,
+      "hp": 285,
+      "baseExp": 192,
+      "jobExp": 144,
+      "attackMin": 13,
+      "attackMax": 6,
+      "defense": 23,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1005,
@@ -635,6 +687,32 @@
       ]
     },
     {
+      "id": 21118,
+      "aegisName": "TW_2100993_21118",
+      "name": "章頭鼠目",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 24,
+      "hp": 330,
+      "baseExp": 200,
+      "jobExp": 152,
+      "attackMin": 17,
+      "attackMax": 9,
+      "defense": 26,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1077,
       "aegisName": "POISON_SPORE",
       "name": "毒魔菇",
@@ -756,6 +834,32 @@
           "description": "可使用[施毒]Lv3技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21128,
+      "aegisName": "TW_2100987_21128",
+      "name": "毒果凍雞",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 26,
+      "hp": 379,
+      "baseExp": 209,
+      "jobExp": 161,
+      "attackMin": 23,
+      "attackMax": 15,
+      "defense": 40,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1053,
@@ -881,6 +985,32 @@
       ]
     },
     {
+      "id": 21123,
+      "aegisName": "TW_2100989_21123",
+      "name": "酷力飛天豬",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 28,
+      "hp": 475,
+      "baseExp": 219,
+      "jobExp": 171,
+      "attackMin": 25,
+      "attackMax": 16,
+      "defense": 28,
+      "magicDefense": 7,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1054,
       "aegisName": "THIEF_BUG__",
       "name": "瑪勒盜蟲",
@@ -1002,6 +1132,32 @@
           "description": "AGI+2。\n系列: 卡片\n裝置: 鞋類\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21130,
+      "aegisName": "TW_2100985_21130",
+      "name": "飛天豬",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 30,
+      "hp": 537,
+      "baseExp": 229,
+      "jobExp": 181,
+      "attackMin": 28,
+      "attackMax": 21,
+      "defense": 40,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "暗 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     }
   ]
 }

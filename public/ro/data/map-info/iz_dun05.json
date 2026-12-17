@@ -9,8 +9,8 @@
     "floorLabel": "6樓",
     "order": 6
   },
-  "totalMonsters": 167,
-  "normalMonsterCount": 142,
+  "totalMonsters": 262,
+  "normalMonsterCount": 237,
   "levelRange": {
     "min": 110,
     "max": 115
@@ -32,6 +32,18 @@
       "name": "深海電鰻",
       "level": 113,
       "count": 50
+    },
+    {
+      "id": 21687,
+      "name": "章頭虎目",
+      "level": 110,
+      "count": 41
+    },
+    {
+      "id": 21688,
+      "name": "章頭鼠目",
+      "level": 113,
+      "count": 34
     },
     {
       "id": 2203,
@@ -298,6 +310,32 @@
       ]
     },
     {
+      "id": 21687,
+      "aegisName": "TW_2100238_21687",
+      "name": "章頭虎目",
+      "count": 41,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 110,
+      "hp": 16740,
+      "baseExp": 1908,
+      "jobExp": 1822,
+      "attackMin": 525,
+      "attackMax": 444,
+      "defense": 92,
+      "magicDefense": 55,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2201,
       "aegisName": "SROPHO",
       "name": "深海電鰻",
@@ -421,6 +459,32 @@
       ]
     },
     {
+      "id": 21688,
+      "aegisName": "TW_2100237_21688",
+      "name": "章頭鼠目",
+      "count": 34,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 113,
+      "hp": 20805,
+      "baseExp": 2202,
+      "jobExp": 2106,
+      "attackMin": 578,
+      "attackMax": 565,
+      "defense": 44,
+      "magicDefense": 91,
+      "size": "中型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2203,
       "aegisName": "POT_DOFLE",
       "name": "醬缸章魚",
@@ -542,6 +606,32 @@
           "description": "使鎧甲的屬性為水屬性。\n來自魚貝類的傷害-10%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21689,
+      "aegisName": "TW_2101020_21689",
+      "name": "妖魅虎魚",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 19235,
+      "baseExp": 2246,
+      "jobExp": 2150,
+      "attackMin": 537,
+      "attackMax": 212,
+      "defense": 122,
+      "magicDefense": 55,
+      "size": "小型",
+      "race": "魚貝",
+      "element": "水 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2198,

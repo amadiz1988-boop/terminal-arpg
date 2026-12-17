@@ -3,8 +3,8 @@
   "name": "崑崙原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 141,
-  "normalMonsterCount": 141,
+  "totalMonsters": 274,
+  "normalMonsterCount": 274,
   "levelRange": {
     "min": 60,
     "max": 68
@@ -15,6 +15,12 @@
   },
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
+    {
+      "id": 21450,
+      "name": "鴨嘴蛙",
+      "level": 68,
+      "count": 102
+    },
     {
       "id": 1409,
       "name": "元宵童子",
@@ -513,6 +519,32 @@
       ]
     },
     {
+      "id": 21449,
+      "aegisName": "TW_2100527_21449",
+      "name": "冰靈",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 60,
+      "hp": 1744,
+      "baseExp": 521,
+      "jobExp": 468,
+      "attackMin": 136,
+      "attackMax": 22,
+      "defense": 96,
+      "magicDefense": 12,
+      "size": "小型",
+      "race": "Demihuman",
+      "element": "無 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1415,
       "aegisName": "BABY_LEOPARD",
       "name": "小花豹",
@@ -610,6 +642,32 @@
           "description": "LUK+3。\n當商人系列角色裝備時,鎧甲是不會受破損的。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21450,
+      "aegisName": "TW_DUCKBILL_FROG_21450",
+      "name": "鴨嘴蛙",
+      "count": 102,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 68,
+      "hp": 1793,
+      "baseExp": 586,
+      "jobExp": 627,
+      "attackMin": 180,
+      "attackMax": 52,
+      "defense": 77,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "動物",
+      "element": "念 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1037,
@@ -733,6 +791,32 @@
           "description": "可使用[二刀連擊]Lv.1技能。\n遠距離武器無法使用。\n當習得二刀連擊技能後,因技能等級的不同,啟動二刀連擊的機率也將有所不同。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21451,
+      "aegisName": "TW_DUCKBILL_FROG_21451",
+      "name": "鴨嘴蛙",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 70,
+      "hp": 2698,
+      "baseExp": 677,
+      "jobExp": 621,
+      "attackMin": 211,
+      "attackMax": 30,
+      "defense": 101,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

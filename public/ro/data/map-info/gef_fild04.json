@@ -23,7 +23,7 @@
     },
     {
       "id": 3779,
-      "name": "怪物 #3779",
+      "name": "咕嚕咕布布",
       "level": 13,
       "count": 125
     }
@@ -287,7 +287,7 @@
     {
       "id": 3780,
       "aegisName": "TW_COOL_FLYING_PIG_3780",
-      "name": "怪物 #3780",
+      "name": "酷力飛天豬",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -436,7 +436,7 @@
     {
       "id": 3778,
       "aegisName": "TW_MANEATER_FLOWER_3778",
-      "name": "怪物 #3778",
+      "name": "食人花妖",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -585,7 +585,7 @@
     {
       "id": 3777,
       "aegisName": "TW_BEE_3777",
-      "name": "怪物 #3777",
+      "name": "蜜蜂",
       "count": 25,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -857,7 +857,7 @@
     {
       "id": 3779,
       "aegisName": "TW_GURUGU_BUBU_3779",
-      "name": "怪物 #3779",
+      "name": "咕嚕咕布布",
       "count": 125,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

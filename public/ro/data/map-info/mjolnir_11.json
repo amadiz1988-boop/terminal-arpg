@@ -3,10 +3,10 @@
   "name": "妙勒妙勒尼山脈南區",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 275,
-  "normalMonsterCount": 275,
+  "totalMonsters": 535,
+  "normalMonsterCount": 535,
   "levelRange": {
-    "min": 47,
+    "min": 75,
     "max": 75
   },
   "fullLevelRange": {
@@ -22,16 +22,10 @@
       "count": 170
     },
     {
-      "id": 1100,
-      "name": "艾斯蜘蛛",
-      "level": 47,
-      "count": 45
-    },
-    {
-      "id": 1118,
-      "name": "噬人花",
-      "level": 59,
-      "count": 45
+      "id": 21228,
+      "name": "粉色力塞拉",
+      "level": 75,
+      "count": 170
     }
   ],
   "resourceMonsters": [
@@ -420,6 +414,32 @@
       ]
     },
     {
+      "id": 21091,
+      "aegisName": "TW_LASER_LEAF_SPR_21091",
+      "name": "鐳射葉子精",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 47,
+      "hp": 1300,
+      "baseExp": 370,
+      "jobExp": 319,
+      "attackMin": 97,
+      "attackMax": 33,
+      "defense": 58,
+      "magicDefense": 8,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1118,
       "aegisName": "FLORA",
       "name": "噬人花",
@@ -541,6 +561,32 @@
           "description": "對魚貝系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21229,
+      "aegisName": "TW_2101490_21229",
+      "name": "瓶蓋果凍雞",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 174,
+      "attackMax": 31,
+      "defense": 99,
+      "magicDefense": 29,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1099,
@@ -763,6 +809,32 @@
           "description": "可將鎧甲的屬性轉變為毒屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21228,
+      "aegisName": "TW_2101496_21228",
+      "name": "粉色力塞拉",
+      "count": 170,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3570,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 50,
+      "defense": 88,
+      "magicDefense": 32,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

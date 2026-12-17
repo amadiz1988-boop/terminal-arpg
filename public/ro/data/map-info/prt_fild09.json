@@ -3,8 +3,8 @@
   "name": "普隆德拉原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 308,
-  "normalMonsterCount": 308,
+  "totalMonsters": 611,
+  "normalMonsterCount": 611,
   "levelRange": {
     "min": 53,
     "max": 55
@@ -22,8 +22,20 @@
       "count": 212
     },
     {
+      "id": 21094,
+      "name": "芙莉塔",
+      "level": 53,
+      "count": 192
+    },
+    {
       "id": 1058,
       "name": "重金屬蝗蟲",
+      "level": 55,
+      "count": 91
+    },
+    {
+      "id": 21093,
+      "name": "陸行雞",
       "level": 55,
       "count": 91
     }
@@ -408,6 +420,58 @@
       ]
     },
     {
+      "id": 21092,
+      "aegisName": "TW_2100043_21092",
+      "name": "惡魔騎士",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 53,
+      "hp": 1545,
+      "baseExp": 446,
+      "jobExp": 393,
+      "attackMin": 82,
+      "attackMax": 165,
+      "defense": 51,
+      "magicDefense": 8,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21094,
+      "aegisName": "TW_2100003_21094",
+      "name": "芙莉塔",
+      "count": 192,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 53,
+      "hp": 1545,
+      "baseExp": 446,
+      "jobExp": 393,
+      "attackMin": 82,
+      "attackMax": 165,
+      "defense": 51,
+      "magicDefense": 8,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1058,
       "aegisName": "METALLER",
       "name": "重金屬蝗蟲",
@@ -529,6 +593,32 @@
           "description": "攻擊敵人時,有5%的機率使敵人陷入沉默狀態。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21093,
+      "aegisName": "TW_2100054_21093",
+      "name": "陸行雞",
+      "count": 91,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1487,
+      "baseExp": 466,
+      "jobExp": 413,
+      "attackMin": 126,
+      "attackMax": 41,
+      "defense": 72,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

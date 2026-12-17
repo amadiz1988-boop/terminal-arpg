@@ -3,8 +3,8 @@
   "name": "開枝散葉的大地",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 147,
-  "normalMonsterCount": 147,
+  "totalMonsters": 293,
+  "normalMonsterCount": 293,
   "levelRange": {
     "min": 141,
     "max": 143
@@ -22,8 +22,20 @@
       "count": 73
     },
     {
+      "id": 21531,
+      "name": "酷猴小皮",
+      "level": 141,
+      "count": 73
+    },
+    {
       "id": 2363,
       "name": "花妖精",
+      "level": 143,
+      "count": 73
+    },
+    {
+      "id": 21529,
+      "name": "特使蜻蜓",
       "level": 143,
       "count": 73
     }
@@ -129,6 +141,32 @@
           "description": "基本屬性LUK每10 暴擊傷害+2%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21531,
+      "aegisName": "TW_2100529_21531",
+      "name": "酷猴小皮",
+      "count": 73,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 81031,
+      "baseExp": 4058,
+      "jobExp": 4436,
+      "attackMin": 671,
+      "attackMax": 173,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2363,
@@ -291,6 +329,32 @@
           "description": "粉紅又有暖意的神奇花瓣, 就像兒時母親的懷抱一樣溫暖。\n可治療冰凍、冷凍、冰封。\n冷卻時間5秒。\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21529,
+      "aegisName": "TW_2100549_21529",
+      "name": "特使蜻蜓",
+      "count": 73,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 143,
+      "hp": 82200,
+      "baseExp": 4150,
+      "jobExp": 4515,
+      "attackMin": 816,
+      "attackMax": 201,
+      "defense": 79,
+      "magicDefense": 50,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "風 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }
