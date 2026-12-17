@@ -141,7 +141,7 @@ test('A-F8: REJECT is surfaced once with retryMs, never establishes RESUME; the 
     assert.equal(frames(r, 'reject').length, 1); assert.equal(frames(r, 'full').length, 0); assert.equal(frames(r, 'reject')[0].retryMs, 5000);
     assert.equal(r.writableEnded, true); assert.equal(broker.viewers.size, 0);
     assert.equal(transport.subscriptions.has(7), false); assert.equal(timers.length, 0);
-    assert.deepEqual(sockets[0].writes, ['SUB 7 page.a\n'], 'one SUB, no retry and no UNSUB');
+    assert.deepEqual(sockets[0].writes, ['SUB 7 page.a\n', 'CAPS\n'], 'one SUB (and the PK-N5 1b CAPS), no retry and no UNSUB');
   } finally { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); }
 });
 
@@ -204,9 +204,9 @@ test('B-F7: TCP pauses after accepted false, coalesces bounded pending commands,
   try {
     transport.subscribe(7, 'page.a'); sockets[0].blocked = true; sockets[0].emit('connect');
     for (let i = 0; i < 10000; i++) { transport.requestSnapshot(7); transport.send('PING'); }
-    assert.equal(sockets[0].writes.length, 1); assert.equal(transport.pending.size, 2); assert.equal(sockets[0].listenerCount('drain'), 1);
+    assert.equal(sockets[0].writes.length, 1); assert.equal(transport.pending.size, 3); /* PK-N5 1b: CAPS, SNAP, PING */ assert.equal(sockets[0].listenerCount('drain'), 1);
     sockets[0].blocked = false; sockets[0].emit('drain');
-    assert.deepEqual(sockets[0].writes, ['SUB 7 page.a\n', 'SNAP 7\n', 'PING\n']); assert.equal(transport.pendingBytes, 0);
+    assert.deepEqual(sockets[0].writes, ['SUB 7 page.a\n', 'CAPS\n', 'SNAP 7\n', 'PING\n']); assert.equal(transport.pendingBytes, 0);
     sockets[0].blocked = true; transport.send('PING');
     for (let i = 1; i <= 5000 && !sockets[0].destroyed; i++) transport.send('SNAP ' + i);
     assert.equal(sockets[0].destroyed, true); assert.equal(transport.pending.size, 0);

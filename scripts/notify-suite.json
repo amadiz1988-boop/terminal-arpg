@@ -843,6 +843,7 @@
     "scripts/test-pk-w4-no-wake-reread.mjs",
     "scripts/test-pk-w4-reset-202.mjs",
     "scripts/test-pk-n5-live-reads.mjs",
+    "scripts/test-pk-n5-service-snapshot.mjs",
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-main-baseline.mjs",
