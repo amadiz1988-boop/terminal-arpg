@@ -3,10 +3,10 @@
   "name": "拉赫 伊達平原",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 238,
-  "normalMonsterCount": 238,
+  "totalMonsters": 473,
+  "normalMonsterCount": 473,
   "levelRange": {
-    "min": 95,
+    "min": 101,
     "max": 101
   },
   "fullLevelRange": {
@@ -22,10 +22,10 @@
       "count": 154
     },
     {
-      "id": 1782,
-      "name": "土狼",
-      "level": 95,
-      "count": 35
+      "id": 21289,
+      "name": "陸行雞",
+      "level": 101,
+      "count": 154
     }
   ],
   "resourceMonsters": [],
@@ -194,6 +194,84 @@
       ]
     },
     {
+      "id": 21279,
+      "aegisName": "TW_2100061_21279",
+      "name": "毒蠍子",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 366,
+      "attackMax": 18,
+      "defense": 7,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21285,
+      "aegisName": "TW_COOL_FLYING_PI_21285",
+      "name": "酷力飛天豬",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 406,
+      "attackMax": 35,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21327,
+      "aegisName": "TW_DODO_BEAR_21327",
+      "name": "多多熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 406,
+      "attackMax": 35,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1030,
       "aegisName": "ANACONDAQ",
       "name": "毒蛇",
@@ -315,6 +393,32 @@
           "description": "對毒屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21328,
+      "aegisName": "TW_2100038_21328",
+      "name": "墨鏡貓",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 55,
+      "defense": 92,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "動物",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1680,
@@ -513,6 +617,32 @@
           "description": "雷爆術, 雷鳴術, 怒雷強擊傷害+5% ,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21289,
+      "aegisName": "TW_2100054_21289",
+      "name": "陸行雞",
+      "count": 154,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 101,
+      "hp": 11179,
+      "baseExp": 1545,
+      "jobExp": 1467,
+      "attackMin": 471,
+      "attackMax": 67,
+      "defense": 90,
+      "magicDefense": 37,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

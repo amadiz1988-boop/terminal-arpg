@@ -3,11 +3,11 @@
   "name": "普勒斯特",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 192,
-  "normalMonsterCount": 192,
+  "totalMonsters": 382,
+  "normalMonsterCount": 382,
   "levelRange": {
-    "min": 100,
-    "max": 125
+    "min": 110,
+    "max": 121
   },
   "fullLevelRange": {
     "min": 100,
@@ -16,34 +16,28 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21505,
+      "name": "冤魂",
+      "level": 111,
+      "count": 122
+    },
+    {
       "id": 2309,
       "name": "獨眼怪",
       "level": 121,
       "count": 54
     },
     {
+      "id": 21506,
+      "name": "夜宵陵",
+      "level": 110,
+      "count": 48
+    },
+    {
       "id": 2312,
       "name": "猛酷巫師",
       "level": 110,
       "count": 41
-    },
-    {
-      "id": 2315,
-      "name": "食屍鬼",
-      "level": 111,
-      "count": 34
-    },
-    {
-      "id": 2310,
-      "name": "昂坎圖",
-      "level": 125,
-      "count": 34
-    },
-    {
-      "id": 2316,
-      "name": "食人波利",
-      "level": 100,
-      "count": 27
     }
   ],
   "resourceMonsters": [],
@@ -272,6 +266,58 @@
       ]
     },
     {
+      "id": 21504,
+      "aegisName": "TW_2101493_21504",
+      "name": "骷髏武士",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 110,
+      "hp": 14557,
+      "baseExp": 1908,
+      "jobExp": 1822,
+      "attackMin": 656,
+      "attackMax": 196,
+      "defense": 89,
+      "magicDefense": 75,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21506,
+      "aegisName": "TW_2101495_21506",
+      "name": "夜宵陵",
+      "count": 48,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 110,
+      "hp": 14557,
+      "baseExp": 1908,
+      "jobExp": 1822,
+      "attackMin": 656,
+      "attackMax": 196,
+      "defense": 89,
+      "magicDefense": 75,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "無 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2315,
       "aegisName": "WAKWAK",
       "name": "食屍鬼",
@@ -345,6 +391,32 @@
           "description": "基本屬性STR每10 ATK+5。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21505,
+      "aegisName": "TW_2101494_21505",
+      "name": "冤魂",
+      "count": 122,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 111,
+      "hp": 17869,
+      "baseExp": 2158,
+      "jobExp": 2062,
+      "attackMin": 544,
+      "attackMax": 301,
+      "defense": 24,
+      "magicDefense": 71,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "暗 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2309,

@@ -3,8 +3,8 @@
   "name": "史波浪壯麗原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 171,
-  "normalMonsterCount": 169,
+  "totalMonsters": 339,
+  "normalMonsterCount": 337,
   "levelRange": {
     "min": 109,
     "max": 120
@@ -22,8 +22,20 @@
       "count": 74
     },
     {
+      "id": 21490,
+      "name": "特使蜻蜓",
+      "level": 109,
+      "count": 74
+    },
+    {
       "id": 1992,
       "name": "獨角飛馬",
+      "level": 120,
+      "count": 52
+    },
+    {
+      "id": 21502,
+      "name": "酷猴小皮",
       "level": 120,
       "count": 52
     },
@@ -292,6 +304,32 @@
       ]
     },
     {
+      "id": 21490,
+      "aegisName": "TW_2100549_21490",
+      "name": "特使蜻蜓",
+      "count": 74,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 109,
+      "hp": 13004,
+      "baseExp": 1887,
+      "jobExp": 1801,
+      "attackMin": 635,
+      "attackMax": 111,
+      "defense": 59,
+      "magicDefense": 55,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1993,
       "aegisName": "NAGA",
       "name": "那迦",
@@ -415,6 +453,32 @@
       ]
     },
     {
+      "id": 21503,
+      "aegisName": "TW_2100525_21503",
+      "name": "懶惰的狸貓",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 117,
+      "hp": 26177,
+      "baseExp": 2712,
+      "jobExp": 2475,
+      "attackMin": 1014,
+      "attackMax": 102,
+      "defense": 72,
+      "magicDefense": 5,
+      "size": "大型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1992,
       "aegisName": "CORNUS",
       "name": "獨角飛馬",
@@ -536,6 +600,32 @@
           "description": "受到聖屬性怪物的物理/魔法傷害-20%,\n對聖屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21502,
+      "aegisName": "TW_2100529_21502",
+      "name": "酷猴小皮",
+      "count": 52,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 120,
+      "hp": 23117,
+      "baseExp": 2652,
+      "jobExp": 2544,
+      "attackMin": 969,
+      "attackMax": 522,
+      "defense": 66,
+      "magicDefense": 95,
+      "size": "中型",
+      "race": "動物",
+      "element": "聖 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1991,

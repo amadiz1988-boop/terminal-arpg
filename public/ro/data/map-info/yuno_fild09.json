@@ -3,11 +3,11 @@
   "name": "秀發茲發德 警備隊營地",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 298,
-  "normalMonsterCount": 298,
+  "totalMonsters": 564,
+  "normalMonsterCount": 564,
   "levelRange": {
-    "min": 73,
-    "max": 81
+    "min": 75,
+    "max": 75
   },
   "fullLevelRange": {
     "min": 73,
@@ -22,16 +22,10 @@
       "count": 182
     },
     {
-      "id": 1368,
-      "name": "邪惡向日葵",
-      "level": 73,
-      "count": 42
-    },
-    {
-      "id": 1386,
-      "name": "沙妖",
-      "level": 81,
-      "count": 42
+      "id": 21242,
+      "name": "墨鏡貓",
+      "level": 75,
+      "count": 182
     }
   ],
   "resourceMonsters": [
@@ -537,6 +531,32 @@
       ]
     },
     {
+      "id": 21231,
+      "aegisName": "TW_KUROMINO_21231",
+      "name": "庫洛米濃",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 73,
+      "hp": 3408,
+      "baseExp": 804,
+      "jobExp": 706,
+      "attackMin": 278,
+      "attackMax": 82,
+      "defense": 158,
+      "magicDefense": 42,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1369,
       "aegisName": "GRAND_PECO",
       "name": "七彩大嘴鳥",
@@ -735,6 +755,32 @@
       ]
     },
     {
+      "id": 21242,
+      "aegisName": "TW_2100038_21242",
+      "name": "墨鏡貓",
+      "count": 182,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3084,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 56,
+      "defense": 95,
+      "magicDefense": 30,
+      "size": "大型",
+      "race": "動物",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1386,
       "aegisName": "SLEEPER",
       "name": "沙妖",
@@ -856,6 +902,32 @@
           "description": "打死魚貝系怪物時,有機率得到'睡眠的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21244,
+      "aegisName": "TW_GURUGU_BUBU_21244",
+      "name": "咕嚕咕布布",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 81,
+      "hp": 4505,
+      "baseExp": 1001,
+      "jobExp": 889,
+      "attackMin": 332,
+      "attackMax": 48,
+      "defense": 101,
+      "magicDefense": 29,
+      "size": "中型",
+      "race": "無形",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

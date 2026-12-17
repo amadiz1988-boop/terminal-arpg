@@ -3,11 +3,11 @@
   "name": "史波浪壯麗原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 204,
-  "normalMonsterCount": 204,
+  "totalMonsters": 366,
+  "normalMonsterCount": 366,
   "levelRange": {
     "min": 105,
-    "max": 109
+    "max": 105
   },
   "fullLevelRange": {
     "min": 99,
@@ -22,10 +22,22 @@
       "count": 135
     },
     {
-      "id": 1994,
-      "name": "魯修拉黃蜂",
-      "level": 109,
-      "count": 27
+      "id": 21491,
+      "name": "愛莉娃",
+      "level": 105,
+      "count": 45
+    },
+    {
+      "id": 21492,
+      "name": "珍珠樹精",
+      "level": 105,
+      "count": 45
+    },
+    {
+      "id": 21493,
+      "name": "獸角不倒翁",
+      "level": 105,
+      "count": 45
     }
   ],
   "resourceMonsters": [],
@@ -356,6 +368,84 @@
       ]
     },
     {
+      "id": 21491,
+      "aegisName": "TW_2100552_21491",
+      "name": "愛莉娃",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 12747,
+      "baseExp": 1706,
+      "jobExp": 1547,
+      "attackMin": 661,
+      "attackMax": 322,
+      "defense": 46,
+      "magicDefense": 77,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21492,
+      "aegisName": "TW_2100520_21492",
+      "name": "珍珠樹精",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 12747,
+      "baseExp": 1706,
+      "jobExp": 1547,
+      "attackMin": 661,
+      "attackMax": 322,
+      "defense": 46,
+      "magicDefense": 77,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21493,
+      "aegisName": "TW_2100516_21493",
+      "name": "獸角不倒翁",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 105,
+      "hp": 12747,
+      "baseExp": 1706,
+      "jobExp": 1547,
+      "attackMin": 661,
+      "attackMax": 322,
+      "defense": 46,
+      "magicDefense": 77,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1994,
       "aegisName": "LUCIOLA_VESPA",
       "name": "魯修拉黃蜂",
@@ -477,6 +567,32 @@
           "description": "受到風屬性怪物的物理/魔法傷害-20%,\n對風屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21490,
+      "aegisName": "TW_2100549_21490",
+      "name": "特使蜻蜓",
+      "count": 27,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 109,
+      "hp": 13004,
+      "baseExp": 1887,
+      "jobExp": 1801,
+      "attackMin": 635,
+      "attackMax": 111,
+      "defense": 59,
+      "magicDefense": 55,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

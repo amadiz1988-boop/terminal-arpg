@@ -3,8 +3,8 @@
   "name": "汶巴拉嚕嚕卡森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 212,
-  "normalMonsterCount": 212,
+  "totalMonsters": 397,
+  "normalMonsterCount": 397,
   "levelRange": {
     "min": 64,
     "max": 68
@@ -16,6 +16,12 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
+      "id": 21455,
+      "name": "鐳射葉子精",
+      "level": 68,
+      "count": 102
+    },
+    {
       "id": 1493,
       "name": "森林妖姬",
       "level": 68,
@@ -24,6 +30,12 @@
     {
       "id": 1495,
       "name": "石砲火樹",
+      "level": 64,
+      "count": 40
+    },
+    {
+      "id": 21453,
+      "name": "冠葉蚯",
       "level": 64,
       "count": 40
     }
@@ -531,6 +543,32 @@
       ]
     },
     {
+      "id": 21453,
+      "aegisName": "TW_CROWNED_LEAF_W_21453",
+      "name": "冠葉蚯",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 64,
+      "hp": 1840,
+      "baseExp": 600,
+      "jobExp": 544,
+      "attackMin": 175,
+      "attackMax": 53,
+      "defense": 88,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1498,
       "aegisName": "WOOTAN_SHOOTER",
       "name": "伍坦彈弓手",
@@ -775,6 +813,58 @@
           "description": "對出血的抵抗力,-20%。\nDEF+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21452,
+      "aegisName": "TW_2100551_21452",
+      "name": "尤博",
+      "count": 11,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 67,
+      "hp": 2120,
+      "baseExp": 638,
+      "jobExp": 582,
+      "attackMin": 193,
+      "attackMax": 36,
+      "defense": 103,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21456,
+      "aegisName": "TW_2100527_21456",
+      "name": "冰靈",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 67,
+      "hp": 2618,
+      "baseExp": 669,
+      "jobExp": 582,
+      "attackMin": 221,
+      "attackMax": 35,
+      "defense": 91,
+      "magicDefense": 21,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1493,
@@ -1023,6 +1113,32 @@
       ]
     },
     {
+      "id": 21455,
+      "aegisName": "TW_LASER_LEAF_SPR_21455",
+      "name": "鐳射葉子精",
+      "count": 102,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 68,
+      "hp": 2817,
+      "baseExp": 683,
+      "jobExp": 595,
+      "attackMin": 238,
+      "attackMax": 35,
+      "defense": 153,
+      "magicDefense": 8,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1497,
       "aegisName": "WOODEN_GOLEM",
       "name": "機木人",
@@ -1144,6 +1260,32 @@
           "description": "HP恢復力+30%。\nDEF+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21457,
+      "aegisName": "TW_MANEATER_FLOWE_21457",
+      "name": "食人花妖",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 72,
+      "hp": 3631,
+      "baseExp": 789,
+      "jobExp": 692,
+      "attackMin": 292,
+      "attackMax": 42,
+      "defense": 249,
+      "magicDefense": 26,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

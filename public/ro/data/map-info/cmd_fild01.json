@@ -3,8 +3,8 @@
   "name": "克魔島巴不其卡森林",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 283,
-  "normalMonsterCount": 283,
+  "totalMonsters": 552,
+  "normalMonsterCount": 552,
   "levelRange": {
     "min": 55,
     "max": 59
@@ -22,8 +22,20 @@
       "count": 202
     },
     {
+      "id": 21214,
+      "name": "多哈龍",
+      "level": 55,
+      "count": 182
+    },
+    {
       "id": 1118,
       "name": "噬人花",
+      "level": 59,
+      "count": 67
+    },
+    {
+      "id": 21213,
+      "name": "冠葉蚯",
       "level": 59,
       "count": 67
     }
@@ -666,6 +678,58 @@
       ]
     },
     {
+      "id": 21212,
+      "aegisName": "TW_2100498_21212",
+      "name": "櫻花之熊",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1734,
+      "baseExp": 489,
+      "jobExp": 413,
+      "attackMin": 144,
+      "attackMax": 35,
+      "defense": 96,
+      "magicDefense": 18,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21214,
+      "aegisName": "TW_2100212_21214",
+      "name": "多哈龍",
+      "count": 182,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 55,
+      "hp": 1734,
+      "baseExp": 489,
+      "jobExp": 413,
+      "attackMin": 144,
+      "attackMax": 35,
+      "defense": 96,
+      "magicDefense": 18,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1118,
       "aegisName": "FLORA",
       "name": "噬人花",
@@ -787,6 +851,32 @@
           "description": "對魚貝系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21213,
+      "aegisName": "TW_CROWNED_LEAF_W_21213",
+      "name": "冠葉蚯",
+      "count": 67,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 59,
+      "hp": 2065,
+      "baseExp": 535,
+      "jobExp": 457,
+      "attackMin": 174,
+      "attackMax": 31,
+      "defense": 99,
+      "magicDefense": 29,
+      "size": "大型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

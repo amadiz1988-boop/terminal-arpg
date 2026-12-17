@@ -3,8 +3,8 @@
   "name": "拉赫 伊達平原",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 311,
-  "normalMonsterCount": 311,
+  "totalMonsters": 600,
+  "normalMonsterCount": 600,
   "levelRange": {
     "min": 95,
     "max": 95
@@ -22,10 +22,16 @@
       "count": 216
     },
     {
-      "id": 1627,
-      "name": "瘧蚊",
+      "id": 21277,
+      "name": "紅貓",
       "level": 95,
-      "count": 49
+      "count": 120
+    },
+    {
+      "id": 21280,
+      "name": "毒蠍子",
+      "level": 95,
+      "count": 120
     }
   ],
   "resourceMonsters": [
@@ -685,6 +691,84 @@
           "description": "FLEE+5, 完全回避+3,\n對水屬性怪物造成物理傷害加10%,對魚貝怪物 CRI+15\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21277,
+      "aegisName": "TW_RED_CAT_21277",
+      "name": "紅貓",
+      "count": 120,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 406,
+      "attackMax": 35,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21279,
+      "aegisName": "TW_2100061_21279",
+      "name": "毒蠍子",
+      "count": 49,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 366,
+      "attackMax": 18,
+      "defense": 7,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "昆蟲",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21280,
+      "aegisName": "TW_2100061_21280",
+      "name": "毒蠍子",
+      "count": 120,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 406,
+      "attackMax": 35,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

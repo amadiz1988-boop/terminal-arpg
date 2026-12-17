@@ -3,11 +3,11 @@
   "name": "蘇克拉特沙漠",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 265,
-  "normalMonsterCount": 265,
+  "totalMonsters": 518,
+  "normalMonsterCount": 518,
   "levelRange": {
-    "min": 2,
-    "max": 12
+    "min": 9,
+    "max": 10
   },
   "fullLevelRange": {
     "min": 2,
@@ -22,28 +22,22 @@
       "count": 65
     },
     {
+      "id": 20894,
+      "name": "朱古八腳蟲",
+      "level": 9,
+      "count": 65
+    },
+    {
       "id": 1050,
       "name": "蛋殼小雞",
       "level": 10,
       "count": 65
     },
     {
-      "id": 1047,
-      "name": "大嘴鳥蛋",
-      "level": 7,
-      "count": 45
-    },
-    {
-      "id": 1113,
-      "name": "土波利",
-      "level": 2,
-      "count": 39
-    },
-    {
-      "id": 1009,
-      "name": "禿鷹",
-      "level": 12,
-      "count": 39
+      "id": 20891,
+      "name": "蛇妖引導者",
+      "level": 10,
+      "count": 65
     }
   ],
   "resourceMonsters": [
@@ -303,6 +297,32 @@
       ]
     },
     {
+      "id": 20889,
+      "aegisName": "TW_2100602_20889",
+      "name": "壞壞格拉斯",
+      "count": 39,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 2,
+      "hp": 46,
+      "baseExp": 150,
+      "jobExp": 45,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 16,
+      "magicDefense": 0,
+      "size": "中型",
+      "race": "植物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1047,
       "aegisName": "PECOPECO_EGG",
       "name": "大嘴鳥蛋",
@@ -412,6 +432,32 @@
           "description": "對無形系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20892,
+      "aegisName": "TW_GALIVA_20892",
+      "name": "嘉莉娃",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 7,
+      "hp": 70,
+      "baseExp": 152,
+      "jobExp": 70,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 16,
+      "magicDefense": 5,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1049,
@@ -535,6 +581,32 @@
           "description": "STR+1。\nATK+10。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20894,
+      "aegisName": "TW_2100585_20894",
+      "name": "朱古八腳蟲",
+      "count": 65,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 9,
+      "hp": 70,
+      "baseExp": 154,
+      "jobExp": 80,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 21,
+      "magicDefense": 3,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1050,
@@ -783,6 +855,32 @@
       ]
     },
     {
+      "id": 20891,
+      "aegisName": "TW_NAGA_GUIDE_20891",
+      "name": "蛇妖引導者",
+      "count": 65,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 10,
+      "hp": 77,
+      "baseExp": 155,
+      "jobExp": 85,
+      "attackMin": 1,
+      "attackMax": 20,
+      "defense": 48,
+      "magicDefense": 10,
+      "size": "小型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1009,
       "aegisName": "CONDOR",
       "name": "禿鷹",
@@ -904,6 +1002,32 @@
           "description": "迴避+10。\n系列: 卡片\n裝置: 披挂用\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 20895,
+      "aegisName": "TW_2100689_20895",
+      "name": "普伊德",
+      "count": 39,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 12,
+      "hp": 105,
+      "baseExp": 160,
+      "jobExp": 95,
+      "attackMin": 3,
+      "attackMax": 6,
+      "defense": 7,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

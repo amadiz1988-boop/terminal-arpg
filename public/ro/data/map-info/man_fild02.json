@@ -3,8 +3,8 @@
   "name": "魔怒克原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 166,
-  "normalMonsterCount": 166,
+  "totalMonsters": 330,
+  "normalMonsterCount": 330,
   "levelRange": {
     "min": 125,
     "max": 133
@@ -22,6 +22,12 @@
       "count": 75
     },
     {
+      "id": 21519,
+      "name": "獸角不倒翁",
+      "level": 133,
+      "count": 75
+    },
+    {
       "id": 1987,
       "name": "變異蜈蚣",
       "level": 125,
@@ -30,6 +36,12 @@
     {
       "id": 1986,
       "name": "塔塔丘",
+      "level": 128,
+      "count": 37
+    },
+    {
+      "id": 21515,
+      "name": "懶惰的狸貓",
       "level": 128,
       "count": 37
     }
@@ -161,6 +173,58 @@
       ]
     },
     {
+      "id": 21516,
+      "aegisName": "TW_2100526_21516",
+      "name": "利刃螳魂",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 125,
+      "hp": 29275,
+      "baseExp": 3143,
+      "jobExp": 3020,
+      "attackMin": 1001,
+      "attackMax": 112,
+      "defense": 143,
+      "magicDefense": 25,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21517,
+      "aegisName": "TW_2100549_21517",
+      "name": "特使蜻蜓",
+      "count": 32,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 125,
+      "hp": 29275,
+      "baseExp": 3143,
+      "jobExp": 3020,
+      "attackMin": 1001,
+      "attackMax": 112,
+      "defense": 143,
+      "magicDefense": 25,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1986,
       "aegisName": "TATACHO",
       "name": "塔塔丘",
@@ -282,6 +346,32 @@
           "description": "受到無屬性怪物的物理/魔法傷害-20%,\n對無屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21515,
+      "aegisName": "TW_2100525_21515",
+      "name": "懶惰的狸貓",
+      "count": 37,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 128,
+      "hp": 36971,
+      "baseExp": 3873,
+      "jobExp": 3548,
+      "attackMin": 1183,
+      "attackMax": 72,
+      "defense": 151,
+      "magicDefense": 14,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2024,
@@ -504,6 +594,32 @@
           "description": "魔法攻擊時,對喵族、動物型敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21519,
+      "aegisName": "TW_2100516_21519",
+      "name": "獸角不倒翁",
+      "count": 75,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 133,
+      "hp": 45739,
+      "baseExp": 4259,
+      "jobExp": 2371,
+      "attackMin": 1307,
+      "attackMax": 103,
+      "defense": 559,
+      "magicDefense": 12,
+      "size": "大型",
+      "race": "無形",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

@@ -3,11 +3,11 @@
   "name": "艾音布羅克原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 247,
-  "normalMonsterCount": 247,
+  "totalMonsters": 462,
+  "normalMonsterCount": 462,
   "levelRange": {
     "min": 87,
-    "max": 91
+    "max": 87
   },
   "fullLevelRange": {
     "min": 87,
@@ -22,16 +22,10 @@
       "count": 124
     },
     {
-      "id": 1620,
-      "name": "廢氣魔",
+      "id": 21274,
+      "name": "布布",
       "level": 87,
-      "count": 37
-    },
-    {
-      "id": 1622,
-      "name": "玩偶熊",
-      "level": 91,
-      "count": 24
+      "count": 124
     }
   ],
   "resourceMonsters": [
@@ -795,6 +789,58 @@
       ]
     },
     {
+      "id": 21273,
+      "aegisName": "TW_GURUGU_BUBU_21273",
+      "name": "咕嚕咕布布",
+      "count": 37,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 87,
+      "hp": 4462,
+      "baseExp": 947,
+      "jobExp": 1039,
+      "attackMin": 337,
+      "attackMax": 71,
+      "defense": 117,
+      "magicDefense": 66,
+      "size": "中型",
+      "race": "無形",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21274,
+      "aegisName": "TW_BUBU_21274",
+      "name": "布布",
+      "count": 124,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 87,
+      "hp": 5577,
+      "baseExp": 1052,
+      "jobExp": 987,
+      "attackMin": 337,
+      "attackMax": 50,
+      "defense": 104,
+      "magicDefense": 65,
+      "size": "中型",
+      "race": "無形",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1616,
       "aegisName": "PITMAN",
       "name": "礦工魔",
@@ -916,6 +962,32 @@
           "description": "對地震術、崩裂術傷害+5%,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21276,
+      "aegisName": "TW_2100076_21276",
+      "name": "骷髏戰士",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 90,
+      "hp": 6717,
+      "baseExp": 1158,
+      "jobExp": 1038,
+      "attackMin": 451,
+      "attackMax": 60,
+      "defense": 104,
+      "magicDefense": 48,
+      "size": "大型",
+      "race": "不死",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1378,
@@ -1126,6 +1198,58 @@
           "description": "對於不死型的敵人的傷害-30%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21269,
+      "aegisName": "TW_2100018_21269",
+      "name": "羅克貝克",
+      "count": 18,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 91,
+      "hp": 6284,
+      "baseExp": 1220,
+      "jobExp": 1149,
+      "attackMin": 333,
+      "attackMax": 65,
+      "defense": 80,
+      "magicDefense": 52,
+      "size": "小型",
+      "race": "惡魔",
+      "element": "毒 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21275,
+      "aegisName": "TW_DUDU_21275",
+      "name": "嘟嘟",
+      "count": 24,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 91,
+      "hp": 6284,
+      "baseExp": 1220,
+      "jobExp": 1149,
+      "attackMin": 333,
+      "attackMax": 62,
+      "defense": 106,
+      "magicDefense": 39,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

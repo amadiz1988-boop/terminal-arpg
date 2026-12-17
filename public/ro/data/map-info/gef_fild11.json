@@ -3,8 +3,8 @@
   "name": "吉芬原野",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 236,
-  "normalMonsterCount": 236,
+  "totalMonsters": 469,
+  "normalMonsterCount": 469,
   "levelRange": {
     "min": 44,
     "max": 49
@@ -28,15 +28,21 @@
       "count": 58
     },
     {
+      "id": 20999,
+      "name": "鴨戰士",
+      "level": 44,
+      "count": 58
+    },
+    {
       "id": 1122,
       "name": "刺刀哥布靈",
       "level": 48,
       "count": 58
     },
     {
-      "id": 1125,
-      "name": "榔頭哥布靈",
-      "level": 49,
+      "id": 20998,
+      "name": "芙莉塔",
+      "level": 48,
       "count": 58
     }
   ],
@@ -290,6 +296,84 @@
       ]
     },
     {
+      "id": 20999,
+      "aegisName": "TW_2100048_20999",
+      "name": "鴨戰士",
+      "count": 58,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 943,
+      "baseExp": 344,
+      "jobExp": 293,
+      "attackMin": 77,
+      "attackMax": 28,
+      "defense": 52,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21017,
+      "aegisName": "TW_2100018_21017",
+      "name": "羅克貝克",
+      "count": 14,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 1047,
+      "baseExp": 344,
+      "jobExp": 293,
+      "attackMin": 77,
+      "attackMax": 33,
+      "defense": 47,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21033,
+      "aegisName": "TW_2100003_21033",
+      "name": "芙莉塔",
+      "count": 44,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 44,
+      "hp": 1047,
+      "baseExp": 344,
+      "jobExp": 293,
+      "attackMin": 77,
+      "attackMax": 33,
+      "defense": 47,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1122,
       "aegisName": "GOBLIN_1",
       "name": "刺刀哥布靈",
@@ -536,6 +620,32 @@
       ]
     },
     {
+      "id": 20998,
+      "aegisName": "TW_2100003_20998",
+      "name": "芙莉塔",
+      "count": 58,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 48,
+      "hp": 1107,
+      "baseExp": 379,
+      "jobExp": 328,
+      "attackMin": 93,
+      "attackMax": 34,
+      "defense": 56,
+      "magicDefense": 5,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1125,
       "aegisName": "GOBLIN_4",
       "name": "榔頭哥布靈",
@@ -657,6 +767,58 @@
           "description": "對喵族、動物型的傷害+20%。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21021,
+      "aegisName": "TW_2100043_21021",
+      "name": "惡魔騎士",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 49,
+      "hp": 1277,
+      "baseExp": 407,
+      "jobExp": 337,
+      "attackMin": 106,
+      "attackMax": 22,
+      "defense": 70,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21025,
+      "aegisName": "TW_2100003_21025",
+      "name": "芙莉塔",
+      "count": 39,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 1800000,
+      "level": 49,
+      "hp": 1277,
+      "baseExp": 407,
+      "jobExp": 337,
+      "attackMin": 106,
+      "attackMax": 22,
+      "defense": 70,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1299,

@@ -23,7 +23,7 @@
     },
     {
       "id": 3778,
-      "name": "怪物 #3778",
+      "name": "食人花妖",
       "level": 5,
       "count": 160
     }
@@ -688,7 +688,7 @@
     {
       "id": 3778,
       "aegisName": "TW_MANEATER_FLOWER_3778",
-      "name": "怪物 #3778",
+      "name": "食人花妖",
       "count": 160,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -837,7 +837,7 @@
     {
       "id": 3777,
       "aegisName": "TW_BEE_3777",
-      "name": "怪物 #3777",
+      "name": "蜜蜂",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

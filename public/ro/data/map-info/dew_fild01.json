@@ -3,8 +3,8 @@
   "name": "德瓦他原野_賈提族部落",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 193,
-  "normalMonsterCount": 193,
+  "totalMonsters": 384,
+  "normalMonsterCount": 384,
   "levelRange": {
     "min": 75,
     "max": 80
@@ -22,10 +22,22 @@
       "count": 100
     },
     {
+      "id": 21468,
+      "name": "珍珠樹精",
+      "level": 80,
+      "count": 100
+    },
+    {
       "id": 1099,
       "name": "艾吉歐蜈蚣",
       "level": 75,
       "count": 75
+    },
+    {
+      "id": 21471,
+      "name": "特使蜻蜓",
+      "level": 75,
+      "count": 55
     }
   ],
   "resourceMonsters": [],
@@ -141,6 +153,58 @@
           "description": "可將鎧甲的屬性轉變為毒屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21469,
+      "aegisName": "TW_2100526_21469",
+      "name": "利刃螳魂",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3570,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 50,
+      "defense": 88,
+      "magicDefense": 32,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
+      "id": 21471,
+      "aegisName": "TW_2100549_21471",
+      "name": "特使蜻蜓",
+      "count": 55,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 75,
+      "hp": 3570,
+      "baseExp": 794,
+      "jobExp": 734,
+      "attackMin": 270,
+      "attackMax": 50,
+      "defense": 88,
+      "magicDefense": 32,
+      "size": "大型",
+      "race": "昆蟲",
+      "element": "毒 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 2151,
@@ -365,6 +429,32 @@
       ]
     },
     {
+      "id": 21468,
+      "aegisName": "TW_2100520_21468",
+      "name": "珍珠樹精",
+      "count": 100,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 80,
+      "hp": 3631,
+      "baseExp": 912,
+      "jobExp": 809,
+      "attackMin": 309,
+      "attackMax": 69,
+      "defense": 80,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "植物",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 2153,
       "aegisName": "CENDRAWASIH",
       "name": "天堂鳥",
@@ -438,6 +528,32 @@
           "description": "INT+2,若是魔法師系列,則精煉每+3時 INT再+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21470,
+      "aegisName": "TW_2100518_21470",
+      "name": "扭扭蛋",
+      "count": 16,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 84,
+      "hp": 4084,
+      "baseExp": 1002,
+      "jobExp": 937,
+      "attackMin": 313,
+      "attackMax": 170,
+      "defense": 72,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "天使",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }

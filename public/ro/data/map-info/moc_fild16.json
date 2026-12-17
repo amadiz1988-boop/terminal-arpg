@@ -3,11 +3,11 @@
   "name": "蘇克拉特沙漠",
   "category": "SERVICE_ONLY",
   "dungeon": null,
-  "totalMonsters": 172,
-  "normalMonsterCount": 172,
+  "totalMonsters": 342,
+  "normalMonsterCount": 342,
   "levelRange": {
     "min": 61,
-    "max": 63
+    "max": 61
   },
   "fullLevelRange": {
     "min": 57,
@@ -22,10 +22,10 @@
       "count": 130
     },
     {
-      "id": 1127,
-      "name": "蚯蚓",
-      "level": 63,
-      "count": 30
+      "id": 21446,
+      "name": "壞壞格拉斯",
+      "level": 61,
+      "count": 130
     }
   ],
   "resourceMonsters": [],
@@ -153,6 +153,32 @@
           "description": "使用[偽裝]Lv.1技能。\n系列: 卡片\n裝置: 相關物\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21448,
+      "aegisName": "TW_2100689_21448",
+      "name": "普伊德",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 57,
+      "hp": 1587,
+      "baseExp": 488,
+      "jobExp": 435,
+      "attackMin": 136,
+      "attackMax": 42,
+      "defense": 84,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "動物",
+      "element": "火 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     },
     {
       "id": 1165,
@@ -401,6 +427,32 @@
       ]
     },
     {
+      "id": 21446,
+      "aegisName": "TW_2100602_21446",
+      "name": "壞壞格拉斯",
+      "count": 130,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 61,
+      "hp": 2324,
+      "baseExp": 592,
+      "jobExp": 508,
+      "attackMin": 188,
+      "attackMax": 56,
+      "defense": 126,
+      "magicDefense": 24,
+      "size": "中型",
+      "race": "無形",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
+    },
+    {
       "id": 1127,
       "aegisName": "HODE",
       "name": "蚯蚓",
@@ -522,6 +574,32 @@
           "description": "對地屬性的攻擊,可-30% 的傷害度。\n迴避+5。\n系列: 卡片\n裝置: 相關物\n重量: 1"
         }
       ]
+    },
+    {
+      "id": 21445,
+      "aegisName": "TW_2100585_21445",
+      "name": "朱古八腳蟲",
+      "count": 30,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 63,
+      "hp": 2347,
+      "baseExp": 617,
+      "jobExp": 532,
+      "attackMin": 194,
+      "attackMax": 45,
+      "defense": 91,
+      "magicDefense": 24,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": []
     }
   ]
 }
