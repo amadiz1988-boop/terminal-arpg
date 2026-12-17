@@ -435,8 +435,10 @@ const skyCam = (yaw, pitch = 30) => { // 從 (100, -20, 100) 往水平角 yaw、
 const sunAt = az => [Math.sin(az * Math.PI / 180) * Math.cos(0.47), -Math.sin(0.47), Math.cos(az * Math.PI / 180) * Math.cos(0.47)]; // 仰角 27°（白點的 v＝0.7）
 const lookWith = (o = {}) => ({ ...DEFAULT_LOOK, ...o });
 const T = 1200e3; // 讀圖的時刻＝PHOTO.period 的整數倍：飄移 sin＝0
-// 看完 kind 的一套步驟：開始下載 → 下載好 → 開始混 → 混完（T）讀圖
-const showSteps = (look, cam, t0 = T - 7000) => [{ look, tick: t0, ...cam, flush: true }, { look, tick: t0 + 1, ...cam }, { look, tick: T, ...cam, read: true }];
+// 上傳：一幀一條，PHOTO.strips 幀傳完（最後一幀開始混）
+const upSteps = (look, cam, tick, last = {}) => Array.from({ length: PHOTO.strips }, (_, i) => ({ look, tick, ...cam, ...(i === PHOTO.strips - 1 ? last : {}) }));
+// 看完 kind 的一套步驟：開始下載 → 下載、切條 → 逐幀上傳、開始混 → 混完（T）讀圖
+const showSteps = (look, cam, t0 = T - 7000) => [{ look, tick: t0, ...cam, flush: true }, ...upSteps(look, cam, t0 + 1), { look, tick: T, ...cam, read: true }];
 const pxAt = (r, W, x, y) => { const k = ((r.H ?? 260) - 1 - y) * W + x; return [r.px[k * 4], r.px[k * 4 + 1], r.px[k * 4 + 2]]; }; // y 從畫面上緣算
 const decodeU = c => (Math.atan2(c[0] - 128, c[2] - 128) / (2 * Math.PI) + 1) % 1; // 8 位元量化：單次讀約 ±0.0015
 const du = (a, b) => Math.abs(((a - b + 1.5) % 1) - 0.5);
@@ -508,14 +510,16 @@ void test('photo sky: 真的 WebGL2——混合到一半、下載失敗只畫漸
   const red = { type: 'solid', rgb: [255, 0, 0] }, blue = { type: 'solid', rgb: [0, 0, 255] }, cam = skyCam(0, 40);
   const clear = lookWith(), grey = lookWith({ cover: 0.8 });
   const half = T + 1 + PHOTO.fade * 500;
-  const steps = [...showSteps(clear, cam), { look: grey, tick: T, ...cam, flush: true }, { look: grey, tick: T + 1, ...cam, read: true }, { look: grey, tick: half, ...cam, read: true }, { look: grey, tick: T + 1 + PHOTO.fade * 1000, ...cam, read: true }];
+  const steps = [...showSteps(clear, cam), { look: grey, tick: T, ...cam, flush: true }, ...upSteps(grey, cam, T + 1, { read: true }), { look: grey, tick: half, ...cam, read: true }, { look: grey, tick: T + 1 + PHOTO.fade * 1000, ...cam, read: true }];
   const mixRun = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: red, overcast: blue }, steps });
   const [fullA, start, mid, fullB] = mixRun.out.filter(o => o.px).map(o => pxAt({ ...o, H: 260 }, mixRun.W, 60, 130));
   assert.deepEqual(fullA, [255, 0, 0]); assert.deepEqual(start, [255, 0, 0], '剛下載好：還是舊的');
   assert.ok(Math.abs(mid[0] - 128) <= 3 && Math.abs(mid[2] - 128) <= 3 && mid[1] === 0, `混合到一半 ${mid}`);
   assert.deepEqual(fullB, [0, 0, 255]);
   const mixDiag = mixRun.out.map(o => o.diag);
-  assert.equal(mixDiag[4].alive, 2, '混合中兩張'); assert.equal(mixDiag.at(-1).alive, 1, '混完刪掉舊的'); assert.equal(mixRun.out.at(-1).made - mixRun.out.at(-1).freed, 1, '顯示卡上真的剩一張');
+  const up = mixDiag.slice(PHOTO.strips + 3, 2 * PHOTO.strips + 3); // showSteps（strips＋2 步）、換陰天那一步之後的上傳幀
+  assert.ok(up.slice(0, -1).every(d => d.alive === 2 && d.incoming === null && d.loading === 'overcast'), '上傳中：新貼圖已建、還沒開始混（舊的照畫）');
+  assert.equal(up.at(-1).incoming, 'overcast', '最後一條傳完才開始混'); assert.equal(up.at(-1).alive, 2, '混合中兩張'); assert.equal(mixDiag.at(-1).alive, 1, '混完刪掉舊的'); assert.equal(mixRun.out.at(-1).made - mixRun.out.at(-1).freed, 1, '顯示卡上真的剩一張');
   // 下載失敗：只畫漸層（和還沒載完一樣、不畫雲），沒有建貼圖；60 秒內不再抓
   const failSteps = [{ look: clear, tick: T - 7000, ...cam, flush: true }, { look: clear, tick: T, ...cam, read: true }, { look: clear, tick: T - 7000 + PHOTO.retry - 1, ...cam }, { look: clear, tick: T - 7000 + PHOTO.retry, ...cam, flush: true }];
   const fail = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: 'fail' }, steps: failSteps }), hang = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: 'hang' }, steps: [{ look: clear, tick: T, ...cam, read: true }] });
@@ -527,7 +531,7 @@ void test('photo sky: 真的 WebGL2——混合到一半、下載失敗只畫漸
   const top = pxAt(g, fail.W, 60, 0); assert.ok(top[2] > top[0] + 60, `晴天藍 ${top}`);
   // 換 20 次天氣（晴→陰→晴…）：每次下載、混完；任何時候顯示卡上最多兩張，最後剩一張
   const cycle = []; let t = 0;
-  for (let i = 0; i < 20; i++) { const l = i % 2 ? grey : clear; cycle.push({ look: l, tick: t, ...cam, flush: true }, { look: l, tick: t + 1, ...cam }, { look: l, tick: t + 1 + PHOTO.fade * 500, ...cam }, { look: l, tick: t + 2 + PHOTO.fade * 1000, ...cam }); t += 10000; }
+  for (let i = 0; i < 20; i++) { const l = i % 2 ? grey : clear; cycle.push({ look: l, tick: t, ...cam, flush: true }, ...upSteps(l, cam, t + 1), { look: l, tick: t + 1 + PHOTO.fade * 500, ...cam }, { look: l, tick: t + 2 + PHOTO.fade * 1000, ...cam }); t += 10000; }
   const rep = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: red, overcast: blue }, steps: cycle });
   for (const o of rep.out) { assert.ok(o.made - o.freed <= 2, `顯示卡上 ${o.made - o.freed} 張`); assert.equal(o.diag.alive, o.made - o.freed); }
   const end = rep.out.at(-1); assert.equal(end.made, 20); assert.equal(end.freed, 19); assert.equal(rep.urls.length, 20, '換天氣才抓');

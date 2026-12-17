@@ -76,8 +76,9 @@ export const SKY_PHOTOS = Object.freeze({
 });
 export const skyPhotoUrl = (kind, small) => { const p = SKY_PHOTOS[kind], f = small ? p.small : p.big; return `${SKY_ROOT}${p.file}${small ? '' : '-4k'}.webp?v=${f.sha256.slice(0, 12)}`; };
 // fade：換照片幾秒混完；drift／period：雲飄＝整張照片左右慢慢擺（u 的振幅、秒；只擺不轉，太陽留在 uSun 附近）；night：夜景照片壓暗（ref/skymock.py）；
-// retry：下載失敗多久後再試（毫秒）；units：用的貼圖單元（Legacy 用 0～、畫面增強 8～13）。
-export const PHOTO = Object.freeze({ fade: 6, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]) });
+// retry：下載失敗多久後再試（毫秒）；units：用的貼圖單元（Legacy 用 0～、畫面增強 8～13）；strips：上傳切幾條、一幀一條（4096×1024 一次上傳
+// 在桌機就要 63～121 ms，切 8 條每條 2 MB；單次 ≤50 ms，12/09 零卡頓規定）。
+export const PHOTO = Object.freeze({ fade: 6, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]), strips: 8 });
 // 這一刻要哪張（只看 setSkyLook 給的 look，不另立天氣來源）：陰雨＞黃昏（glow 是黃昏強度，odin-gfx-weather.mjs skyLookOf；比夜深強時）＞夜＞多雲＞晴。
 export function photoOf(l) {
   if (!l || typeof l !== 'object') return 'clear';
@@ -94,10 +95,11 @@ async function fetchPhoto(url) {
   return createImageBitmap(await res.blob()); // 背景執行緒解碼（同 odin-gfx.mjs loadBake），主執行緒只上傳
 }
 
-// load(url) → ImageBitmap（或任何 texImage2D 收的圖）；small()：用 2048 版。
+// load(url) → ImageBitmap（或任何 createImageBitmap 收的圖，要有 width／height）；small()：用 2048 版。
 export function createSky({ load = fetchPhoto, small = () => false } = {}) {
   let program = null, vao = null, uniforms = null, failed = false;
-  let shown = null, incoming = null, loading = null, glRef = null; // shown／incoming：{ kind, tex, from }；loading：正在下載的 kind
+  let shown = null, incoming = null, loading = null, glRef = null; // shown／incoming：{ kind, tex, from }；loading：正在下載或上傳的 kind
+  let pending = null; // 解碼好、還沒傳完的那張：{ kind, image, next（下一條）, tex, w, h（一條的高） }
   const missed = new Map(), counts = { created: 0, deleted: 0, loads: 0 };
   const toWorld = new Float32Array(9);
   function build(gl) {
@@ -121,15 +123,23 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
     const sm = small() || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096;
     loading = kind; counts.loads++;
     new Promise(resolve => resolve(load(skyPhotoUrl(kind, sm)))).then(image => {
-      loading = null;
-      if (gl !== glRef || gl.isContextLost?.()) { image.close?.(); return; }
-      const tex = gl.createTexture(); counts.created++;
-      gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); image.close?.();
+      if (gl !== glRef || gl.isContextLost?.()) { loading = null; image.close?.(); return; }
+      pending = { kind, image, next: 0, tex: null, w: image.width, h: image.height / PHOTO.strips };
+    }).catch(error => { loading = null; missed.set(kind, tick); globalThis.console?.warn?.('Odin sky photo unavailable', kind, error); });
+  }
+  function upload(gl, tick) { // 一幀一條（texSubImage2D＋UNPACK_SKIP_ROWS）；最後一條傳完才開始混
+    const p = pending;
+    gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]);
+    if (!p.tex) {
+      p.tex = gl.createTexture(); counts.created++; gl.bindTexture(gl.TEXTURE_2D, p.tex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, p.w, p.image.height); // no mipmaps: a 4096-wide ring is magnified on a phone, and a mip level picked across u's wrap would draw a seam line
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
-      gl.activeTexture(gl.TEXTURE0); // no mipmaps: a 4096-wide ring is magnified on a phone, and a mip level picked across u's wrap would draw a seam line
-      incoming = { kind, tex, from: null };
-    }, error => { loading = null; missed.set(kind, tick); globalThis.console?.warn?.('Odin sky photo unavailable', kind, error); });
+    } else gl.bindTexture(gl.TEXTURE_2D, p.tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, p.next * p.h); // WebGL2：解包參數也套用在 ImageBitmap（取第 next 條）
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.next * p.h, p.w, p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.image);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.activeTexture(gl.TEXTURE0);
+    if (++p.next < PHOTO.strips) return;
+    p.image.close?.(); incoming = { kind: p.kind, tex: p.tex, from: tick }; pending = null; loading = null;
   }
   const offset = (kind, sun, tick) => SKY_PHOTOS[kind].sun - Math.atan2(sun[0], sun[2]) / (2 * Math.PI) + PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period);
   return {
@@ -138,7 +148,7 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
       if (failed || typeof gl.createVertexArray !== 'function') return;
       try { if (!program) { build(gl); glRef = gl; } } catch (error) { failed = true; globalThis.console?.warn?.('Odin sky unavailable', error); return; }
       want(gl, photoOf(look), tick); // 只在天空會入鏡時（沉浸模式畫天空）才下載
-      if (incoming && incoming.from === null) incoming.from = tick;
+      if (pending) upload(gl, tick);
       let mix = incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / PHOTO.fade)) : 0;
       if (incoming && mix >= 1) { if (shown) { gl.deleteTexture(shown.tex); counts.deleted++; } shown = { ...incoming }; incoming = null; mix = 0; }
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) toWorld[col * 3 + row] = modelView[row * 4 + col];
