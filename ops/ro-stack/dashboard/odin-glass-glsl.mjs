@@ -77,25 +77,29 @@ export const DIRT_FS = [
 // G2：uFog 起霧（邊緣，中央 0%）、uFogCol 霧色、uSun 太陽在畫面的位置（uv，通常在畫面上緣外）、uSunCol 光色、uFlare 光暈（太陽那側的亮霧）、
 // uGhost 鬼影圓（使用者 12/09 ④，沿「太陽→畫面中心」排列，中央 0%）、uDirtK 髒污底亮（正午淡髒污，使用者 ②）、uSheen 斜向反光、uBokeh 夜晚散景
 // （水珠裡的亮處加亮，燈火變成一顆顆光點；中央 50%）。PLAN §5：中央角色區光暈亮霧與髒污 30%、鬼影與霧 0%。
+// G3 擦痕（PLAN §6）：uWipe 擦痕圖（uWipeOn 0＝沒有，不取樣）。擦痕值高於一點點＝霧擦開（不規則邊取髒污貼圖 G，霧從擦痕邊緣長回）、沙剩 20%（uSand＝沙天邊緣的細沙，畫法同起霧、沙色）；
+// 高於 uDropBack＝水滴、水痕、折射都暫停（雨越大 uDropBack 越高＝越快補回）。
 export const COMP_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
-  'uniform sampler2D uScene, uBlur, uDrops, uDirt; uniform vec2 uDropStep, uHero, uSun; uniform vec3 uFogCol, uSunCol;',
-  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uPane, uBokeh;',
+  'uniform sampler2D uScene, uBlur, uDrops, uDirt, uWipe; uniform vec2 uDropStep, uHero, uSun; uniform vec3 uFogCol, uSunCol;',
+  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uPane, uBokeh, uWipeOn, uDropBack, uSand;',
   'void main() {',
+  '  vec4 dirt = texture(uDirt, vUv); float wv = uWipeOn > 0.5 ? texture(uWipe, vUv).r : 0.0;',
+  '  float fogGone = smoothstep(0.02, 0.14, wv - 0.05 * dirt.g), dropGone = smoothstep(uDropBack, uDropBack + 0.12, wv);',
   '  vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
   '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));', // 0＝主角那一圈、1＝外面
   '  float k = uK * mix(uCenterRefract, 1.0, edge), d = 0.0, trail = 0.0; vec2 n = vec2(0.0);',
   '  if (uDropsOn > 0.5) { vec4 c0 = texture(uDrops, vUv); d = c0.r; trail = c0.g;',
   '    n = vec2(texture(uDrops, vUv + vec2(uDropStep.x, 0.0)).r - texture(uDrops, vUv - vec2(uDropStep.x, 0.0)).r,',
-  '             texture(uDrops, vUv + vec2(0.0, uDropStep.y)).r - texture(uDrops, vUv - vec2(0.0, uDropStep.y)).r); }',
+  '             texture(uDrops, vUv + vec2(0.0, uDropStep.y)).r - texture(uDrops, vUv - vec2(0.0, uDropStep.y)).r);',
+  '    d *= 1.0 - dropGone; trail *= 1.0 - dropGone; n *= 1.0 - dropGone; }',
   '  vec3 col = texture(uScene, vUv + n * uRefract * k).rgb;',
-  '  vec4 dirt = texture(uDirt, vUv);',
   // 起霧：邊緣厚、中間沒有；不規則的邊（貼圖 G）；水痕經過的地方擦開（Heartfelt）
-  '  if (uFog > 0.001) { vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);',
-  '    float fogM = uFog * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * (1.0 - smoothstep(0.0, 0.4, trail) * 0.85) * edge;',
-  '    vec3 bl = texture(uBlur, vUv + n * uRefract * k).rgb;',
-  '    col = mix(col, mix(bl, uFogCol, 0.38) + (dirt.g - 0.5) * 0.05, clamp(fogM, 0.0, 0.92)); }',
+  '  if (uFog + uSand > 0.001) { vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);',
+  '    float fogM = (uFog * (1.0 - fogGone) + uSand * (1.0 - 0.8 * fogGone)) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * (1.0 - smoothstep(0.0, 0.4, trail) * 0.85) * edge;',
+  '    vec3 bl = texture(uBlur, vUv + n * uRefract * k).rgb, hc = mix(uFogCol, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, uSand / (uFog + uSand));',
+  '    col = mix(col, mix(bl, hc, 0.38) + (dirt.g - 0.5) * 0.05, clamp(fogM, 0.0, 0.92)); }',
   // 水滴：小透鏡（模糊、反向）＋暗邊＋亮點；夜裡亮處在水珠裡變成散景；雨停後的靜止水點暗邊加深（想改點 2）
   '  if (uDropsOn > 0.5) {',
   '    float still = uWet * (1.0 - smoothstep(0.0, 0.15, uRain));',

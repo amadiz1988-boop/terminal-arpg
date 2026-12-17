@@ -1,0 +1,347 @@
+// G8L-211 鏡頭玻璃層 G3「手指擦霧」（g211-gfx-glass PLAN.md §6；使用者 12/09 ①、12/17「把擋風玻璃上面的霧擦掉」）。
+// 規則（一句話）：手指起點落在玻璃上有霧／水／沙的地方＝那根手指只擦、不轉鏡頭；擦過的地方露出清楚的畫面，霧 4～6 秒從擦痕邊緣長回、水滴依雨量 2～5 秒補回、
+// 沙剩 20%；監聽全部 passive，搖桿、點地、點 UI、轉鏡頭（起點在乾淨處）、雙指縮放、一般視窗上下滑頁面收到的事件和沒有玻璃時一樣；玻璃關＝不擦、成本 0。
+// 期望值出處：PLAN §6（痕跡恢復時間、三項驗證：① passive／preventDefault＝0、② 搖桿軌跡與轉鏡頭開關相同、③ 點地／點 NPC 開關相同）、
+// 使用者 12/09 ①（起點在霧／水上＝只擦、乾淨處＝轉鏡頭）、工作單 12/17（全螢幕與一般視窗都能擦、一般視窗上下滑不被擋、沙剩 20%）。
+// 霧「全回」的門檻 0.045＝著色器 fogGone 的下緣（0.02＋0.05×髒污 G 平均 0.5）；水滴「補回」＝擦痕值低於 uDropBack。
+// node：純算式＋假 GL；瀏覽器：真 Chromium、真 odin-explore.mjs＋odin-glass.mjs＋Legacy PostProcess（SwiftShader WebGL2），接法照 app.js（wipe→claims、rub→rub）。
+// 每條規則下面都有變異，各自要讓某一條變紅。
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import test from 'node:test';
+
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
+const read = f => readFileSync(join(DASH, f), 'utf8');
+const T = h => Date.parse(`2026-12-10T${h}:00+08:00`);
+const RECT = { left: 0, top: 0, right: 393, bottom: 805, width: 393, height: 805 };
+const FOG_BACK = 0.045;
+
+// ---- node：在假 GL 上（mod＝odin-glass.mjs 模組，變異時換成改過的那份） ----
+function rig(mod, { weather = 'fog', ms = T('12:00'), map = 'prontera', on = () => true, wet = null } = {}) {
+  const u = {}, tex = new Set(), log = { storage: 0, sub: 0 }; let t = 1000;
+  const gl = new Proxy({ drawingBufferWidth: 393, drawingBufferHeight: 805, canvas: { getBoundingClientRect: () => RECT } }, {
+    get(target, key) {
+      if (key in target) return target[key];
+      if (key === 'getExtension') return () => null;
+      if (typeof key === 'string' && /^[A-Z0-9_]+$/.test(key)) return key;
+      if (typeof key === 'string' && key.startsWith('uniform')) return (loc, ...v) => { u[loc] = v; };
+      if (key === 'createTexture') return () => { const x = {}; tex.add(x); return x; };
+      if (key === 'deleteTexture') return x => { tex.delete(x); };
+      if (key === 'texStorage2D') return () => { log.storage++; };
+      if (key === 'texSubImage2D') return () => { log.sub++; };
+      if (key === 'isEnabled') return () => false;
+      if (key === 'getParameter') return () => null;
+      return () => ({});
+    },
+  });
+  const PostProcess = { list: [], register(m) { this.list.push(m); }, clean() { for (const m of this.list) m.clean(); this.list = []; }, beforeRenderPass() {}, afterRenderPass() {},
+    prepare() { this.active = this.list.filter(m => m.isActive()); }, render(g) { for (const m of this.active) m.render(g, 'scene', null); } };
+  const program = () => ({ attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => k }) });
+  let mapName = map;
+  const g = mod.installGlass({ gl, PostProcess, Damage: { render() {} }, createProgram: program, map: () => mapName, now: () => t, clock: () => ms, enabled: on });
+  g.force({ ms, weather, wet });
+  const frame = (dt = 16) => { t += dt; PostProcess.prepare(); PostProcess.render(gl); };
+  frame(); frame();
+  const base = tex.size; // 髒污貼圖（安裝時畫一次，一直留著）＋這一刻的玻璃目標
+  return { g, u, tex, log, frame, base, run: ms2 => { for (let e = 0; e < ms2; e += 16) frame(16); }, setMap: m => { mapName = m; } };
+}
+const drag = (s, id, pts) => { for (const [x, y] of pts) s.g.rub(id, x, y); s.frame(); s.g.rub(id, null); };
+// 擦痕圖上一點：從蓋上到低於門檻要幾秒（15 Hz 淡出，同 installGlass）
+const backAfter = (mod, value, below) => { let v = value, t = 0; const step = mod.GLASS.rub.fadeMs / 1000; while (v >= below) { v -= step / mod.GLASS.rub.fogS; t += step; } return t; };
+
+export async function nodeChecks(mod) {
+  const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
+  // N1 擦痕的形狀與霧長回的時間：中線 1、半徑處較低（邊緣先長回）、外面淡到 0；霧全回：邊緣 ≥4 秒、中線 ≤6 秒（PLAN §6「霧 4～6 秒，從邊緣先長回」）
+  const m = mod.wipeMask(64, 128), cu = 32.5 / 64, cv = 64.5 / 128, r = 4 / 128;
+  m.stroke(cu, cv, cu, cv, r, 0.5);
+  const mid = m.at(cu, cv), rim = m.at(cu, cv + r), out = m.at(cu, cv + 1.4 * r);
+  ok(mid === 1, `mask: the centre line is not fully wiped (${mid})`);
+  ok(rim > 0.5 && rim < mid, `mask: the stroke's edge is not lower than its centre (${rim})`);
+  ok(out === 0, `mask: outside the stroke is wiped (${out})`);
+  const tMid = backAfter(mod, mid, FOG_BACK), tRim = backAfter(mod, rim, FOG_BACK);
+  ok(tRim >= 4 && tRim < tMid && tMid <= 6, `fog back: edge ${tRim.toFixed(2)} s, centre ${tMid.toFixed(2)} s (want 4 ≤ edge < centre ≤ 6)`);
+  // N2 claims 規則表（使用者 ①）：霧／沙只在邊緣那一圈、水滴滿畫面；擦過的地方＝乾淨（照轉鏡頭）；畫布外、晴天、玻璃關＝不搶
+  const rows = [
+    ['fog edge', { weather: 'fog' }, [4, 400], true], ['fog inner edge band', { weather: 'fog' }, [90, 150], true], ['fog centre', { weather: 'fog' }, [196, 402], false], ['fog band beside the hero (PLAN §5: no fog around the hero)', { weather: 'fog' }, [90, 400], false],
+    ['rain centre', { weather: 'rain', ms: T('23:00') }, [196, 402], true], ['after rain, cloudy (wet)', { weather: 'cloudy', wet: 1, ms: T('23:00') }, [196, 300], true],
+    ['clear noon', { weather: 'clear', wet: 0 }, [4, 400], false], ['sand edge', { weather: 'sand', map: 'morocc' }, [4, 400], true], ['sand centre', { weather: 'sand', map: 'morocc' }, [196, 402], false],
+    ['off canvas', { weather: 'rain' }, [-3, 400], false], ['below canvas', { weather: 'rain' }, [196, 810], false], ['glass off', { weather: 'rain', on: () => false }, [196, 402], false],
+  ];
+  for (const [name, o, [x, y], want] of rows) { const s = rig(mod, o); ok(s.g.claims(x, y) === want, `claims ${name}: ${!want}`); }
+  // N3 一根手指：點一下（沒移超過 10 px）不擦、不建貼圖；拖過去＝建一張擦痕貼圖、合成拿到它；擦過的地方不搶（照轉鏡頭），別處照搶
+  const s = rig(mod);
+  drag(s, 1, [[4, 400], [10, 406]]);
+  s.run(200);
+  ok(s.log.storage === 0 && s.g.diagnostics().wipe === null, 'tap: it wiped');
+  drag(s, 2, [[4, 300], [4, 500]]);
+  ok(s.log.storage === 1 && s.tex.size === s.base + 1, `drag: no wipe texture (${s.log.storage}, ${s.tex.size - s.base})`);
+  ok(s.u.uWipeOn?.[0] === 1, 'drag: the composite does not read the wipe');
+  ok(s.g.claims(4, 400) === false, 'wiped: the finger still wipes there (should turn the camera)');
+  ok(s.g.claims(4, 700) === true, 'not wiped: the finger does not wipe');
+  s.run(2000);
+  ok(s.g.claims(4, 400) === false, 'wiped 2 s ago: fog is back already');
+  s.run(4500);
+  ok(s.g.claims(4, 400) === true, 'wiped 6.5 s ago: the fog did not come back');
+  ok(s.tex.size === s.base && s.g.diagnostics().wipe === null && s.u.uWipeOn?.[0] === 0, 'faded: the wipe texture is kept');
+  ok(s.log.sub >= 2, `the mask is uploaded while it fades (${s.log.sub})`);
+  // N4 水滴補回：雨越大越快（PLAN §6「依雨量 2～5 秒」）；中線（擦痕值 1）低於 uDropBack 的時間
+  for (const [name, o, lo, hi] of [['storm', { weather: 'storm', ms: T('23:00') }, 1.8, 2.3], ['still drops after rain', { weather: 'cloudy', wet: 1, ms: T('23:00') }, 4.7, 5.2]]) {
+    const r2 = rig(mod, o), back = r2.u.uDropBack?.[0], tb = back === undefined ? NaN : backAfter(mod, 1, back);
+    ok(tb >= lo && tb <= hi, `drops back ${name}: ${tb.toFixed?.(2)} s (want ${lo}～${hi})`);
+  }
+  // N5 回收：換圖、玻璃關（變晴）時擦痕貼圖立刻還回去；擦著的手指也放掉（下一次移動才重新開始）
+  const c = rig(mod);
+  drag(c, 3, [[4, 300], [4, 500]]); c.setMap('prt_fild08'); c.frame();
+  ok(c.tex.size === c.base && c.g.diagnostics().wipe === null, 'map change: the wipe texture is kept');
+  let on = true; const d = rig(mod, { on: () => on });
+  d.g.rub(4, 4, 300); d.g.rub(4, 4, 500); d.frame(); on = false; d.frame();
+  ok(d.g.diagnostics().wipe === null && d.g.diagnostics().rubs === 0, 'glass off: the wipe or the finger is kept');
+  // N6 沙：沙天邊緣有沙（不算霧）、合成拿到 uSand
+  const sd = rig(mod, { weather: 'sand', map: 'morocc' });
+  ok(sd.g.params().sand > 0.3 && sd.g.params().fog === 0 && sd.u.uSand?.[0] > 0.3, `sand: ${sd.g.params().sand} fog ${sd.g.params().fog}`);
+  return bad;
+}
+
+void test('G3 擦痕（node）：擦痕形狀、霧 4～6 秒從邊緣長回、水滴依雨量 2～5 秒補回；claims 規則表；點一下不擦；擦痕貼圖用完就還；沙不算霧', async () => {
+  assert.deepEqual(await nodeChecks(await import('../ops/ro-stack/dashboard/odin-glass.mjs')), []);
+});
+
+// ---- 瀏覽器：真 odin-explore＋odin-glass＋Legacy PostProcess ----
+const CW = 120, CH = 213, CX = 15, CY = 60, PW = 360, PH = 640, VW = 390, VH = 844; // 畫布緩衝；畫布在頁面上的位置與大小（CSS px）；視窗
+const PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;height:3000px">
+<section class="window combat-window odin-eye-full" id="win" style="position:relative;width:${VW}px;height:${VH}px;margin:0">
+<canvas style="position:absolute;left:${CX}px;top:${CY}px;width:${PW}px;height:${PH}px;pointer-events:none"></canvas>
+<div class="console" id="log" style="position:absolute;inset:0"></div>
+<style>html.odin-fs #log { touch-action: none; }</style><button id="npc" type="button" style="position:absolute;left:250px;top:150px;width:40px;height:40px">NPC</button></section><script type="module">
+const out = window.__out = { ready: false };
+try {
+  const { installGlass } = await import('/odin-glass.mjs');
+  const { default: PostProcess } = await import('/vendor/rbl/Renderer/Effects/PostProcess.js');
+  const { createShaderProgram } = await import('/vendor/rbl/Utils/WebGL.js');
+  const canvas = document.querySelector('canvas'); canvas.width = ${CW}; canvas.height = ${CH};
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  let t = 1000; window.glassOn = true;
+  const glass = window.glass = installGlass({ gl, PostProcess, Damage: { render() {} }, createProgram: createShaderProgram, enabled: () => window.glassOn, map: () => 'prontera', now: () => t, clock: () => ${T('23:00')} });
+  const scene = createShaderProgram(gl, '#version 300 es\\nin vec2 aPosition; out vec2 vUv; void main() { vUv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }',
+    '#version 300 es\\nprecision highp float; in vec2 vUv; out vec4 o; void main() { vec2 c = floor(vUv * vec2(12.0, 20.0)); float k = mod(c.x + c.y, 2.0); o = vec4(0.2 + 0.6 * k, 0.3 + 0.5 * vUv.y, 0.8 - 0.6 * vUv.x, 1.0); }');
+  const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+  window.frame = (dt = 16) => { t += dt; PostProcess.prepare(gl);
+    gl.useProgram(scene); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(scene.attribute.aPosition); gl.vertexAttribPointer(scene.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    PostProcess.render(gl); };
+  window.pixels = () => { const px = new Uint8Array(${CW * CH * 4}); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, ${CW}, ${CH}, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); };
+  // 監聽 spy：odin-explore 在 #win 上掛的觸控／指標監聽，記下 passive；擦痕那幾支（原始碼有 rub）執行時呼叫的 preventDefault／stopPropagation 次數
+  const win = document.getElementById('win'), add = win.addEventListener.bind(win); window.listeners = []; window.glassCalls = 0; let inRub = 0;
+  for (const k of ['preventDefault', 'stopPropagation', 'stopImmediatePropagation']) { const f = Event.prototype[k]; Event.prototype[k] = function () { if (inRub) window.glassCalls++; return f.call(this); }; }
+  win.addEventListener = (type, fn, opt) => { const rubs = ['rubStart(', 'rubEnd(', ' rub('].some(k => String(fn).includes(k)); window.listeners.push({ type, rubs, passive: opt === true ? false : Boolean(opt?.passive) });
+    return add(type, rubs ? function (e) { inRub++; try { return fn.call(this, e); } finally { inRub--; } } : fn, opt); };
+  const { createOdinExplore } = await import('/odin-explore.mjs');
+  window.sent = []; window.looks = []; window.zooms = []; window.rubs = []; window.clicks = 0;
+  document.getElementById('npc').addEventListener('click', () => window.clicks++);
+  window.x = createOdinExplore({ win, charId: () => 7, viewerToken: () => 't', storage: null, camera: () => 0, commands: { subscribe() { return () => {}; } },
+    post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); }, look: (px, py) => window.looks.push(px === null ? null : [px, py]), zoom: d => window.zooms.push(d),
+    pick: (px, py) => ({ x: Math.round(px / 10), y: Math.round(py / 10) }), mark: () => {},
+    wipe: (px, py) => glass.claims(px, py), rub: (id, px, py) => { window.rubs.push([id, px, py]); glass.rub(id, px, py); } });
+  win.dataset.odinEye = 'open'; // 眼睛全開（odin-explore 看屬性變動）
+  out.ready = true;
+} catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
+</script>`;
+
+async function withPage(served, fn) {
+  const { chromium } = await import('playwright');
+  const server = createServer((req, res) => {
+    const p = new URL(req.url, 'http://x').pathname;
+    if (p === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+    const f = resolve(DASH, '.' + decodeURIComponent(p));
+    if (!f.startsWith(resolve(DASH)) || !/\.m?js$/.test(f)) { res.writeHead(404); res.end(); return; }
+    try { const body = served[p.slice(1)] ?? readFileSync(f); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=RafAlignedTouchInput'] });
+  try {
+    const context = await browser.newContext({ viewport: { width: VW, height: VH }, hasTouch: true, isMobile: true });
+    const page = await context.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.clock.install({ time: 0 });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const ready = await (await page.waitForFunction(() => window.__out?.ready && window.__out, null, { timeout: 60000 })).jsonValue();
+    if (ready.error) throw new Error(ready.error);
+    await page.addStyleTag({ content: 'html, body { overscroll-behavior: none; }' }); // 模擬手機的 Chrome 把橫滑當「上一頁」（瀏覽器行為，和玻璃無關）
+    const cdp = await context.newCDPSession(page);
+    const r = await fn(page, (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }));
+    r.errors = errors; return r;
+  } finally { await browser.close(); server.close(); }
+}
+// 一筆觸控：按下、每步 ~12 px、放開（每步之間讓頁面的計時器走 16 ms）
+async function stroke(page, touch, pts) {
+  await touch('touchStart', [pts[0]]);
+  for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12)); for (let k = 1; k <= n; k++) { await touch('touchMove', [[a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]]); await page.clock.runFor(16); } }
+  await touch('touchEnd', []); await page.clock.runFor(300);
+}
+const FOG_EDGE = [CX + 6, 330], CLEAN = [CX + PW / 2 + 40, CY + PH / 2 - 60], STICK = [70, 700], TAP = [200, 250]; // 點地：畫面中間偏上（霧只在邊緣那一圈）
+// 同一套手勢，玻璃開／關各跑一次：送出的移動指令、轉鏡頭、縮放、點 UI、一般視窗捲動、擦痕
+async function gestures(page, touch, on) {
+  await page.evaluate(v => { window.scrollTo(0, 0); window.glassOn = v; window.glass.force({ weather: 'fog', ms: Date.parse('2026-12-10T12:00:00+08:00') }); window.frame(); window.frame(); window.x.update({ allowed: true, dir: null, near: [] }); }, on);
+  await page.clock.runFor(1000);
+  const take = () => page.evaluate(() => { const r = { sent: window.sent.map(({ action, dir, x, y }) => ({ action, dir, x, y })), looks: window.looks.slice(), zooms: window.zooms.length, clicks: window.clicks, rubs: window.rubs.length };
+    window.sent.length = 0; window.looks.length = 0; window.zooms.length = 0; window.clicks = 0; window.rubs.length = 0; return r; });
+  const r = {};
+  await page.evaluate(() => document.documentElement.classList.add('odin-fs'));
+  await stroke(page, touch, [STICK, [STICK[0], STICK[1] - 40], [STICK[0] + 30, STICK[1] - 60]]); r.stick = await take(); // ② 搖桿軌跡
+  await stroke(page, touch, [CLEAN, [CLEAN[0] + 60, CLEAN[1]], [CLEAN[0] + 90, CLEAN[1] + 20]]); r.clean = await take(); // ② 起點在乾淨處＝轉鏡頭
+  await stroke(page, touch, [FOG_EDGE, [FOG_EDGE[0] + 4, FOG_EDGE[1] + 80], [FOG_EDGE[0], FOG_EDGE[1] + 160]]); r.fog = await take(); // ① 起點在霧上＝擦、不轉
+  await touch('touchStart', [FOG_EDGE]); await touch('touchStart', [FOG_EDGE, [260, 520]]); // 雙指：第一指在霧上
+  for (let k = 1; k <= 5; k++) { await touch('touchMove', [[FOG_EDGE[0], FOG_EDGE[1] - 12 * k], [260 + 12 * k, 520 + 12 * k]]); await page.clock.runFor(16); }
+  await touch('touchEnd', []); await page.clock.runFor(300); r.pinch = await take();
+  await touch('touchStart', [TAP]); await page.clock.runFor(80); await touch('touchEnd', []); await page.clock.runFor(700); r.tap = await take(); // ③ 點地
+  await page.tap('#npc'); await page.clock.runFor(700); r.npc = await take(); // ③ 點 NPC／UI
+  return r;
+}
+// 一般視窗（不是全螢幕、搖桿沒出）：起點在霧上往上滑
+async function windowSwipe(page, touch, on) {
+  await page.evaluate(v => { window.scrollTo(0, 0); window.glassOn = v; window.glass.force({ weather: 'fog', ms: Date.parse('2026-12-10T12:00:00+08:00') }); window.frame(); window.frame();
+    window.x.update({ allowed: false, dir: null, near: [] }); document.documentElement.classList.remove('odin-fs'); window.rubs.length = 0; }, on);
+  await page.clock.runFor(300);
+  const r = {};
+  await stroke(page, touch, [[FOG_EDGE[0], 650], [FOG_EDGE[0], 450], [FOG_EDGE[0], 250]]); // 一般視窗：起點在霧上往上滑＝頁面往下捲，同時擦
+  await page.waitForTimeout(400);
+  r.scroll = await page.evaluate(() => { const y = window.scrollY; window.scrollTo(0, 0); return y; }); r.window = { rubs: await page.evaluate(() => window.rubs.length) };
+  await page.waitForTimeout(300);
+  return r;
+}
+async function measure(served = {}) {
+  return withPage(served, async (page, touch) => {
+    const on = await gestures(page, touch, true), off = await gestures(page, touch, false);
+    Object.assign(on, await windowSwipe(page, touch, true)); Object.assign(off, await windowSwipe(page, touch, false));
+    const listeners = await page.evaluate(() => window.listeners.filter(l => l.rubs)), glassCalls = await page.evaluate(() => window.glassCalls);
+    // 真 WebGL 像素：雨夜擦一道橫的（畫布上 1/3 高），霧天擦左邊一道直的，沙天同樣；擦前、擦完當下、2 秒、6.5 秒，和玻璃關比
+    const px = {};
+    for (const [w, ms, pts] of [['rain', '23:00', [[CX + 30, CY + 200], [CX + PW - 30, CY + 200]]], ['fog', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]], ['sand', '23:00', [[CX + 6, CY + 150], [CX + 6, CY + 450]]]]) {
+      const at = Date.parse(`2026-12-10T${ms}:00+08:00`);
+      const shot = async () => { await page.evaluate(() => { window.frame(); window.frame(); }); return page.evaluate(() => window.pixels()); };
+      await page.evaluate(([w2, a]) => { window.glassOn = false; window.glass.force({ weather: w2, ms: a, wet: w2 === 'rain' ? 1 : 0 }); }, [w, at]);
+      const off2 = await shot();
+      await page.evaluate(() => { window.glassOn = true; });
+      const before = await shot();
+      await page.evaluate(p => { window.glass.rub('px', ...p[0]); }, pts);
+      for (let k = 1; k <= 20; k++) { const [a, b] = pts; await page.evaluate(([x, y]) => { window.glass.rub('px', x, y); window.frame(); }, [a[0] + (b[0] - a[0]) * k / 20, a[1] + (b[1] - a[1]) * k / 20]); }
+      await page.evaluate(() => window.glass.rub('px', null));
+      const now = await shot();
+      await page.evaluate(() => { for (let i = 0; i < 2000 / 16; i++) window.frame(); });
+      const s2 = await shot();
+      await page.evaluate(() => { for (let i = 0; i < 4500 / 16; i++) window.frame(); });
+      px[w] = { off: off2, before, now, s2, s6: await shot(), pts };
+    }
+    return { on, off, listeners, glassCalls, px };
+  });
+}
+
+// 區域平均差（0～255）：畫布緩衝座標（readPixels 從下往上），fn(x, y) 用 CSS 座標判斷
+const region = (a, b, fn) => { let s = 0, n = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const cx = CX + (x + 0.5) * PW / CW, cy = CY + PH - (y + 0.5) * PH / CH; if (!fn(cx, cy)) continue; const i = (y * CW + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } return s / n / 3; };
+const near = (pts, d) => (x, y) => { const [[ax, ay], [bx, by]] = pts, dx = bx - ax, dy = by - ay, s = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - s * dx, y - ay - s * dy) < d; };
+export function check(r) {
+  const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
+  if (r.errors.length) bad.push(`page errors: ${r.errors[0]}`);
+  const { on, off } = r;
+  // ① 監聽：擦痕那幾支全部 passive、執行中 preventDefault／stopPropagation 0 次
+  ok(r.listeners.length >= 4 && r.listeners.every(l => l.passive), `listeners: not all passive ${JSON.stringify(r.listeners)}`);
+  ok(r.glassCalls === 0, `the glass's listeners prevented or stopped ${r.glassCalls} events`);
+  // ② 搖桿軌跡、乾淨處轉鏡頭、雙指縮放：玻璃開／關完全相同
+  ok(on.stick.sent.length > 0 && JSON.stringify(on.stick) === JSON.stringify(off.stick), `stick: on ${JSON.stringify(on.stick)} off ${JSON.stringify(off.stick)}`);
+  ok(on.clean.looks.some(p => p !== null) && JSON.stringify(on.clean) === JSON.stringify(off.clean), `clean drag: on ${JSON.stringify(on.clean).slice(0, 200)} off ${JSON.stringify(off.clean).slice(0, 200)}`);
+  ok(on.pinch.zooms > 0 && on.pinch.zooms === off.pinch.zooms, `pinch: zooms on ${on.pinch.zooms} off ${off.pinch.zooms}`);
+  ok(on.pinch.rubs <= 2, `pinch: the first finger kept wiping (${on.pinch.rubs} rub calls; a pinch is not a wipe)`);
+  // ③ 點地、點 NPC／UI：開／關相同
+  ok(on.tap.sent.length === 1 && JSON.stringify(on.tap) === JSON.stringify(off.tap), `tap: on ${JSON.stringify(on.tap)} off ${JSON.stringify(off.tap)}`);
+  ok(on.npc.clicks === 1 && JSON.stringify(on.npc) === JSON.stringify(off.npc), `npc: on ${JSON.stringify(on.npc)} off ${JSON.stringify(off.npc)}`);
+  // 使用者 ①：起點在霧上＝擦、不轉鏡頭；玻璃關＝照原廠轉
+  ok(on.fog.rubs > 3 && !on.fog.looks.some(p => p !== null), `fog start, glass on: rubs ${on.fog.rubs} looks ${JSON.stringify(on.fog.looks)}`);
+  ok(off.fog.rubs === 0 && off.fog.looks.some(p => p !== null), `fog start, glass off: rubs ${off.fog.rubs} turned ${off.fog.looks.length}`);
+  // 一般視窗：往上滑頁面照捲（開／關相同），開著的時候同時擦
+  // 捲動量含慣性（看事件之間的真實時間），開／關不會逐 px 相同：兩邊都要真的捲、差不超過三成（被擋住＝0）
+  ok(on.scroll > 100 && off.scroll > 100 && Math.abs(on.scroll - off.scroll) < 0.3 * Math.max(on.scroll, off.scroll), `window scroll: on ${on.scroll} off ${off.scroll}`);
+  ok(on.window.rubs > 3 && off.window.rubs === 0, `window wipe: on ${on.window.rubs} off ${off.window.rubs}`);
+  ok(on.stick.rubs === 0 && on.tap.rubs === 0 && on.clean.rubs === 0 && on.npc.rubs === 0, `rubs where it should not: stick ${on.stick.rubs} tap ${on.tap.rubs} clean ${on.clean.rubs}`);
+  // 像素：擦完當下擦痕裡＝玻璃關的畫面（清楚）、擦痕外照舊；2 秒還沒全回；6.5 秒回來（雨：水滴補回、霧：長回）；沙剩約 20%
+  for (const w of ['rain', 'fog', 'sand']) {
+    const p = r.px[w], band = near(p.pts, 12), was = region(p.before, p.off, band), now = region(p.now, p.off, band), s2 = region(p.s2, p.off, band), s6 = region(p.s6, p.off, band);
+    const outside = (x, y) => !near(p.pts, 60)(x, y) && (w === 'rain' ? Math.abs(y - p.pts[0][1]) < 120 : x < CX + 20 && y > CY + 470);
+    const keep = region(p.now, p.off, outside), keepWas = region(p.before, p.off, outside);
+    ok(was > 3, `${w}: nothing on the glass to wipe (${was.toFixed(2)})`);
+    if (w === 'sand') ok(now > was * 0.1 && now < was * 0.35, `sand: about 20% left after the wipe (${(now / was).toFixed(2)})`);
+    else ok(now < was * 0.12, `${w}: the wiped band is not clear (${now.toFixed(2)} of ${was.toFixed(2)})`);
+    ok(keep > keepWas * 0.6, `${w}: outside the stroke was wiped too (${keep.toFixed(2)} of ${keepWas.toFixed(2)})`);
+    if (w === 'fog') ok(s2 < was * 0.7, `fog: back within 2 s (${s2.toFixed(2)} of ${was.toFixed(2)})`);
+    if (w === 'rain') ok(s2 > now, `rain: no drops back by 2 s (${s2.toFixed(2)})`);
+    ok(s6 > was * 0.75, `${w}: not back after 6.5 s (${s6.toFixed(2)} of ${was.toFixed(2)})`);
+  }
+  return bad;
+}
+
+void test('G3 擦痕（瀏覽器）：PLAN §6 三項驗證＋全螢幕／一般視窗都能擦、一般視窗照捲；擦痕裡清楚、霧 6 秒內長回、水滴補回、沙剩 20%', { timeout: 300000 }, async t => {
+  const r = await measure();
+  for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, p.off, band).toFixed(2)} 2s ${region(p.s2, p.off, band).toFixed(2)} 6.5s ${region(p.s6, p.off, band).toFixed(2)}`); }
+  t.diagnostic(`scroll ${r.on.scroll}/${r.off.scroll} rubs fog ${r.on.fog.rubs} window ${r.on.window.rubs} listeners ${r.listeners.length}`);
+  assert.deepEqual(check(r), []);
+});
+
+// 變異：node 的換 odin-glass.mjs（暫存目錄，同目錄的相依檔照抄）；瀏覽器的換頁面拿到的原始碼。原文必須剛好出現一次。
+const NODE_MUTANTS = {
+  wipeOff: ['odin-glass.mjs', '  wipe: true,', '  wipe: false,'],
+  claimsIgnoresWiped: ['odin-glass.mjs', ' && !wiped(x, y));', ');'],
+  claimsIgnoresFog: ['odin-glass.mjs', ' || misted(x, y) > 0.1)', ')'],
+  fogEverywhere: ['odin-glass.mjs', 'return ((p?.fog ?? 0) + (p?.sand ?? 0)) * (p?.k ?? 0) * smooth(0.23, 0, ed) * edge;', 'return ((p?.fog ?? 0) + (p?.sand ?? 0)) * (p?.k ?? 0);'],
+  fogNotSpareHero: ['odin-glass.mjs', ' * smooth(0.23, 0, ed) * edge;', ' * smooth(0.23, 0, ed);'],
+  sandNotMisted: ['odin-glass.mjs', '((p?.fog ?? 0) + (p?.sand ?? 0))', '(p?.fog ?? 0)'],
+  flatStroke: ['odin-glass.mjs', 'const k = d < 1 ? 1 - 0.28 * d * d : 0.72 * clamp01((1.3 - d) / 0.3)', 'const k = d < 1 ? 1 : 0'],
+  fogSlow: ['odin-glass.mjs', 'fogS: 6,', 'fogS: 9,'],
+  fogFast: ['odin-glass.mjs', 'fogS: 6,', 'fogS: 3,'],
+  dropsNotByRain: ['odin-glass.mjs', 'mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain))', 'GLASS.rub.rainS[0]'],
+  tapWipes: ['odin-glass.mjs', 'Math.hypot(x - r.x, y - r.y) > GLASS.rub.slop', 'true'],
+  noFade: ['odin-glass.mjs', '    if (mask && t - fadeAt >= GLASS.rub.fadeMs) {', '    if (false) {'],
+  keepsTexture: ['odin-glass.mjs', '    if (mask && !mask.live()) { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = null; }', ''],
+  mapKeepsWipe: ['odin-glass.mjs', 'envAt = -Infinity; dropWipe(); }', 'envAt = -Infinity; }'],
+  freeKeepsWipe: ['odin-glass.mjs', 'T = null; dropWipe(); };', 'T = null; };'],
+  noUpload: ['odin-glass.mjs', '    if (!mask || !bytes) return wipeTex;', '    if (!mask || !bytes || wipeTex) return wipeTex;'],
+  wipeNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uWipeOn, wt ? 1 : 0);', 'g.uniform1f(c.uWipeOn, 0);'],
+  sandNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uSand, p.sand);', ''],
+  claimsAnyPoint: ['odin-glass.mjs', "if (!b || x < b.left || x > b.right || y < b.top || y > b.bottom) return false;", 'if (!b) return false;'],
+};
+const BROWSER_MUTANTS = {
+  rubNotPassive: ['odin-explore.mjs', 'const passive = { passive: true };', 'const passive = { passive: false };'],
+  rubPrevents: ['odin-explore.mjs', "  win?.addEventListener('touchmove', event => { for (const t of event.changedTouches)", "  win?.addEventListener('touchmove', event => { event.preventDefault(); for (const t of event.changedTouches)"],
+  rubberTurns: ['odin-explore.mjs', 'if (pinched || rubber) return;', 'if (pinched) return;'],
+  claimedNoPinch: ['odin-explore.mjs', '    rubber = wipe(event.clientX, event.clientY); // the glass', '    if (wipe(event.clientX, event.clientY)) return; rubber = false; // the glass'],
+  rubInStick: ['odin-explore.mjs', "&& !(shown && !room && stickArea(x, y, view.innerWidth, view.innerHeight)) && wipe(x, y)", '&& wipe(x, y)'],
+  pinchKeepsRub: ['odin-explore.mjs', 'if (event.touches.length > 1) { for (const id of [...rubbing]) rubEnd(id); return; }', ''],
+  noTouchRub: ['odin-explore.mjs', "for (const t of event.changedTouches) rubStart(`t${t.identifier}`, t.clientX, t.clientY, event.target);", ''],
+  rubFromUi: ['odin-explore.mjs', "if (target?.closest?.('.console')?.parentElement === win && ", 'if ('],
+  fogNotWiped: ['odin-glass-glsl.mjs', "'    float fogM = (uFog * (1.0 - fogGone) + uSand * (1.0 - 0.8 * fogGone))", "'    float fogM = (uFog + uSand * (1.0 - 0.8 * fogGone))"],
+  dropsNotWiped: ['odin-glass-glsl.mjs', "'    d *= 1.0 - dropGone; trail *= 1.0 - dropGone; n *= 1.0 - dropGone; }',", "'    }',"],
+  sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
+};
+// GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
+const picked = name => !process.env.GLASS_WIPE_MUTANTS || process.env.GLASS_WIPE_MUTANTS.split(',').includes(name);
+void test('G3 擦痕：每個變異都讓某一條變紅', { timeout: 1800000 }, async t => {
+  const files = ['odin-glass.mjs', 'odin-dof.mjs', 'odin-gfx-sky.mjs', 'odin-gfx-glsl.mjs', 'odin-gfx-rain.mjs', 'odin-glass-glsl.mjs'];
+  for (const [name, [file, from, to]] of Object.entries(NODE_MUTANTS)) {
+    if (!picked(name)) continue;
+    const src = read(file); assert.equal(src.split(from).length - 1, 1, `${name}: its text is in ${file} once`);
+    const dir = mkdtempSync(join(tmpdir(), 'glass-wipe-'));
+    try {
+      for (const f of files) cpSync(join(DASH, f), join(dir, f));
+      writeFileSync(join(dir, file), src.replace(from, () => to));
+      const bad = await nodeChecks(await import(pathToFileURL(join(dir, 'odin-glass.mjs')).href));
+      assert.ok(bad.length > 0, `${name}: survived`); t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  for (const [name, [file, from, to]] of Object.entries(BROWSER_MUTANTS)) {
+    if (!picked(name)) continue;
+    const src = read(file); assert.equal(src.split(from).length - 1, 1, `${name}: its text is in ${file} once`);
+    const bad = check(await measure({ [file]: src.replace(from, () => to) }));
+    assert.ok(bad.length > 0, `${name}: survived`); t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`);
+  }
+});
