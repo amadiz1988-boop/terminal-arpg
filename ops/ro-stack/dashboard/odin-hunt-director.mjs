@@ -24,7 +24,7 @@ export const HUNT = Object.freeze({
 export const QUOTA = Object.freeze({ X: 0.30, B7: 0.33, B4: 0.10, B2: 0.08, B1: 0.08, B3: 0.07, B5: 0.04, B6: 0.04 });
 // 仰角環繞（N8）：眼睛離地、到主角距離（格）、鏡片、仰角（目標→下限）、一段轉幾度與幾毫秒、目標佔比 [洞穴, 野外]（使用者 12/17：洞穴約 15～20%、野外約 10～15%）
 // on＝一鍵關閉開關（上線用：改 false 就整台不排，鏡頭序列和加這台之前完全相同，見 odin-hunt-field-golden.json 規則）
-export const UPSHOT = Object.freeze({ on: true, eye: 0.8, dist: 5, fov: 75, pitch: Object.freeze([45, 25]), sweep: 80, ms: 5000, share: Object.freeze([0.2, 0.12]) });
+export const UPSHOT = Object.freeze({ on: true, eye: 0.8, dist: Object.freeze([5, 6, 4]), fov: 90, pitch: Object.freeze([45, 25]), sweep: 80, ms: 5000, share: Object.freeze([0.2, 0.12]) });
 const STARVE = Object.freeze({ B7: 20000, B4: 30000, B2: 45000, B1: 40000, B3: 40000, B5: 60000, B6: 90000 }); // 最長沒出現
 export const LINE = Object.freeze({ A: 'hunter', B: 'hunter', C: 'prey', D: 'prey', E: 'land', F: 'land' }); // 三條線各兩台（§3.1）
 const DEG = Math.PI / 180, DEAD = 1, PICKUP = 1, SIT = 2, STAND = 3;
@@ -241,16 +241,18 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (take?.id === 'N8') return no('again'); // 不連續兩次
     if (roofed(h)) return no('roof');
     const d = axis(h, f), id = foe, born = lastTick, sweep = reduced() ? 0 : UPSHOT.sweep * side, from = Math.atan2(-d[0], -d[1]) / DEG - sweep / 2;
-    const yawAt = s => from + sweep * s * s * (3 - 2 * s), eyeAt = (c, a) => { const x = c[0] + Math.sin(a * DEG) * UPSHOT.dist, y = c[1] + Math.cos(a * DEG) * UPSHOT.dist; return [x, y, ground(x, y) + UPSHOT.eye]; };
+    const yawAt = s => from + sweep * s * s * (3 - 2 * s), eyeAt = (c, a, r) => { const x = c[0] + Math.sin(a * DEG) * r, y = c[1] + Math.cos(a * DEG) * r; return [x, y, ground(x, y) + UPSHOT.eye]; };
     const dug = (e, p) => { const n = Math.ceil(flat(e, p) * 2); for (let i = 1; i < n; i++) { const s = i / n, x = e[0] + (p[0] - e[0]) * s, y = e[1] + (p[1] - e[1]) * s, z = e[2] + (p[2] - e[2]) * s - ground(x, y); if (z < 0.1 || (flat([x, y], p) > 1 && tops(Math.round(x), Math.round(y)) > z)) return true; } return false; }; // 視線鑽地，或穿過地物（模型頂高 tops；目標腳邊 1 格內不算）
     let miss = '';
-    for (let pitch = UPSHOT.pitch[0]; pitch >= UPSHOT.pitch[1]; pitch -= 2.5) {
-      const view = now => { const c = pos('hero') ?? h, q = pos(id), m = q && flat(c, q) < 8 ? q : c, e = eyeAt(c, yawAt(clamp((now - born) / UPSHOT.ms, 0, 1))), g = [c[0] * 0.6 + m[0] * 0.4, c[1] * 0.6 + m[1] * 0.4], u = unit(g[0] - e[0], g[1] - e[1]), D = Math.max(1, flat(e, g));
-        return { eye: e, aim: [e[0] + u[0] * D, e[1] + u[1] * D, e[2] + Math.tan(pitch * DEG) * D] }; };
-      const t = mk('N8', 'A', 'B8', UPSHOT.fov, { len: UPSHOT.ms, min: UPSHOT.ms, pitch, view, needs: () => [pos('hero'), pos(id)] });
-      miss = [0, 0.25, 0.5, 0.75, 1].map(s => { const v = view(born + s * UPSHOT.ms); return why(t, born + s * UPSHOT.ms, false, true) || ([h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : ''); }).find(Boolean) ?? '';
-      if (!miss) return t;
-      if (miss !== 'frame') break; // 只有出框跟仰角有關，其他原因降仰角也沒用
+    for (const r of UPSHOT.dist) { // 5 格排不進（眼睛處不可站、出框、視線被擋）就試 6 格、再試 4 格
+      for (let pitch = UPSHOT.pitch[0]; pitch >= UPSHOT.pitch[1]; pitch -= 2.5) {
+        const view = now => { const c = pos('hero') ?? h, q = pos(id), m = q && flat(c, q) < 8 ? q : c, e = eyeAt(c, yawAt(clamp((now - born) / UPSHOT.ms, 0, 1)), r), g = [c[0] * 0.6 + m[0] * 0.4, c[1] * 0.6 + m[1] * 0.4], u = unit(g[0] - e[0], g[1] - e[1]), D = Math.max(1, flat(e, g));
+          return { eye: e, aim: [e[0] + u[0] * D, e[1] + u[1] * D, e[2] + Math.tan(pitch * DEG) * D] }; };
+        const t = mk('N8', 'A', 'B8', UPSHOT.fov, { len: UPSHOT.ms, min: UPSHOT.ms, pitch, view, needs: () => [pos('hero'), pos(id)] });
+        miss = [0, 0.25, 0.5, 0.75, 1].map(s => { const v = view(born + s * UPSHOT.ms); return why(t, born + s * UPSHOT.ms, false, true) || ([h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : ''); }).find(Boolean) ?? '';
+        if (!miss) return t;
+        if (miss !== 'frame') break; // 只有出框跟仰角有關，其他原因降仰角也沒用
+      }
     }
     return no(miss); // 最低的 25° 也排不進（或遇到跟仰角無關的原因）：記那一次的原因（why() 的 stand 眼睛處不可站、frame 出安全框、sight 視線被擋；dug 視線鑽地或穿過地物）
   }
