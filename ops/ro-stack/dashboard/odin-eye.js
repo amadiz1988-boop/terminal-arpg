@@ -661,7 +661,13 @@
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.debris.length = st.runes.length = 0; clearDust();
       if (st.field) for (const s of st.field.shards) s.broken = false;
-      for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); } st.underKey = NaN;
+      for (const c of [st.under, st.over]) {
+        if (!c) continue;
+        c.hidden = true;
+        c.width = 0;
+        c.height = 0;
+      }
+      st.underKey = NaN;
       if (st.fx) st.fx.hidden = true;
       hideLegacy();
       hideDamage();
