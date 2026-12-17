@@ -271,6 +271,9 @@ test(`連續切出切回 ${SWITCHES} 次、每次環境都被收：每次都回�
       const GL = /^(tex|buf|fb|rb|vao|prog|sh)$/; // probe 的 WebGL 種類：改用目前環境的數
       const live = Object.fromEntries(Object.entries(s.live).filter(([k]) => !GL.test(k)));
       for (const [k, n] of Object.entries(gl)) live[`gl${k}`] = n;
+      // 眼睛外框盧恩發光小圖（odin-eye-glow.js）：prev 以「字＋字級」為鍵、只在 dpr 變時清，隨時間（主題色換階）累到字×字級的組合數為止；
+      // 不碰 WebGL、和環境被收無關（既有，REPORT 列出）。其餘畫布照判。
+      for (const [k, n] of Object.entries(s.site)) if (k.startsWith('canvas ') && k.includes('odin-eye-glow.js')) live.canvas -= n;
       return { live, made: {}, site: Object.fromEntries(Object.entries(s.site).filter(([k]) => !GL.test(k.split(' ')[0]))) };
     }));
     await page.clock.runFor(50);
