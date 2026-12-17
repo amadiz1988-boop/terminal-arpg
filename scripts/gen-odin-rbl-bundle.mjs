@@ -27,7 +27,8 @@ const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 // G8L-211 R41 R2e A：Worker 入口最前面接上 odin-rbl-worker-loads.mjs（新的一次地圖載入關掉上一次的檔案佇列）；vendor 檔不動。
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   if (!id.replaceAll('\\', '/').endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
-  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport { oneLoadAtATime } from '../../../odin-rbl-worker-loads.mjs';\noneLoadAtATime(G8lMapLoader);\n${code}`;
+  // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks } from '../../../odin-rbl-worker-loads.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\n${code}`;
 } };
 
 // G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用
