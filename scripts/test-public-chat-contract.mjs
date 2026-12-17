@@ -495,7 +495,9 @@ await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
   assert.match(q, /INTERVAL 30 MINUTE/);
   assert.match(q, /c\.action IN \('social_public','social_whisper'\)/);
   assert.match(q, /HEX\(c\.result_json\),c\.action FROM/);
-  assert.match(q, /s\.resident=1 OR s\.char_id=150105/);
+  // PK-N5 1a: the sender filter is char.online on the PA state row, not the retired live export's resident flag.
+  assert.match(q, /ch\.online=1 OR s\.char_id=150105/);
+  assert.doesNotMatch(q, /persistent_agent_live_/);
   assert.match(q, /LIMIT 600;$/);
   const hexGlobal = Buffer.from(globalReceipt({ charId: 150300, accountId: 6 }), 'utf8').toString('hex').toUpperCase();
   const genv = { ...baseEnv(), global: true, rows: [id(3), '150300', '3000', hexGlobal, 'social_global'].join('\t') };
