@@ -80,6 +80,7 @@
     "scripts/test-g211-itemfacts-storm.mjs",
     "scripts/test-g211-latency.mjs",
     "scripts/test-g211-layer-act-sounds.mjs",
+    "scripts/test-g211-leak-guard-server.mjs",
     "scripts/test-g211-legacy-parity-mutations.mjs",
     "scripts/test-g211-log-map-name.mjs",
     "scripts/test-g211-move-direct-page.mjs",
