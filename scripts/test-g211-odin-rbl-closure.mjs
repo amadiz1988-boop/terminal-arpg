@@ -389,9 +389,9 @@ void test('map-info monsters: each resolves to a Chinese name and a shipped port
   const seen = new Set();
   for (const file of readdirSync(join(repo, 'public/ro/data/map-info')).filter(name => name.endsWith('.json'))) {
     for (const mob of JSON.parse(readFileSync(join(repo, 'public/ro/data/map-info', file), 'utf8')).monsters) {
+      assert.doesNotMatch(mob.name, /^怪物 #\d+$/, `${file} ${mob.id} name`);
       if (seen.has(mob.id)) continue;
       seen.add(mob.id);
-      assert.doesNotMatch(mob.name, /^怪物 #\d+$/, `${file} ${mob.id} name`);
       const hit = resolveMonsterAsset({ mobId: mob.id, name: mob.name });
       assert.equal(hit.mobId, mob.id, `${mob.id} resolves to its own entry`);
       assert.match(hit.name ?? '', /\p{Script=Han}/u, `${mob.id} resolver name`);
