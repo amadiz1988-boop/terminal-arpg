@@ -847,6 +847,7 @@
     "scripts/test-pk-w4-reset-202.mjs",
     "scripts/test-pk-n5-live-reads.mjs",
     "scripts/test-pk-n5-service-snapshot.mjs",
+    "scripts/test-g211-wc1617-window-push.mjs",
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-main-baseline.mjs",
@@ -914,7 +915,6 @@
     "scripts/test-w2-fix16-stop-nothing.mjs",
     "scripts/test-w2-fix21-ended-page.mjs",
     "scripts/test-w2-fix21-refused-codes-reach.mjs",
-    "scripts/test-w2-fix26-readback-settle.mjs",
     "scripts/test-w2-fix26-stop-then-teleport.mjs",
     "scripts/test-w3-hotfix4-target-commit.mjs",
     "scripts/test-web-readonly-performance.mjs"

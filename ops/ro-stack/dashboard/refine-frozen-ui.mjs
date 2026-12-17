@@ -141,6 +141,7 @@ export function refineSurface(controller){
 export function mountRefine(){
   let scene;
   const controller=new RefineController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
+  controller.listenWindows(); // W-C-16/17: the window Native pushes after each refine
   registerServiceEntry('REFINE', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{
     if(!isCurrent())return;
     controller.snapshot=snapshot;scene=refineSurface(controller);openSurface(scene,host);

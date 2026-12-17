@@ -67,6 +67,7 @@ import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapabili
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
+import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
 import {createServiceSnapshots, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
@@ -485,6 +486,8 @@ const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, li
 const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLive: (charId) => readPersistentAgentLiveStatusRow(charId),
   readModel: (charId, includeItemIdentity) => readServerAgentReadModel(charId, includeItemIdentity)};
 const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, LIVE_STATUS_MAX_AGE_MS, exportReaders);
+// G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
+attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
 // G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
 const adminLive = createAdminLive({relay: stateSseBroker.relay, live: stateSseBroker.live, fail: (status, code) => new HttpError(status, code)});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then

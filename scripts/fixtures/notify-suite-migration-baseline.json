@@ -119,7 +119,6 @@
     "scripts/test-w2-fix26-stop-then-teleport.mjs",
     "scripts/test-w2-fix27-stopped-only.mjs",
     "scripts/test-w2-fix27-stopped-only-page.mjs",
-    "scripts/test-w2-fix26-readback-settle.mjs",
     "scripts/test-w2-fix16-stop-display.mjs",
     "scripts/test-w2-fix15-busy-redraw.mjs",
     "scripts/test-w2-fix15-reject-display.mjs",

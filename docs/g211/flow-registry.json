@@ -950,7 +950,6 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/chat-unread.js","key":"trigger::new MutationObserver((records) => {","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/chat-unread.js","key":"trigger::new MutationObserver(clearViewed).observe(tabs, { subtree: true, attributeFilter: ['class', 'hidden'] });","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/command-wait.mjs","key":"loop::for (;;) {","flow":"F004"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/command-wait.mjs","key":"loop::for (let attempt = 0; ; attempt += 1) {","flow":"F179"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/gacha-shell.mjs","key":"timeout::setTimeout(() => { if (note) note.textContent = original; }, 3000);","flow":"UI"},
   {"kind": "client-timer", "file": "ops/ro-stack/dashboard/game-background.js", "key": "idle::if ('requestIdleCallback' in window) requestIdleCallback(build, { timeout: 3000 }); else setTimeout(build, 1500);", "flow": "UI", "note": "web-perf-bisect r9（使用者 12/10：抵達換頁面背景移到 loading 頁蓋著時做）：頁面背景磚在閒置時建一次（沒有閒置回呼時 1.5 秒後），不再掛 #game 子樹觀察者；一次性、不重排程、0 請求（磚圖 loading=lazy）、0 SQL"},
   {"kind": "client-timer", "file": "ops/ro-stack/dashboard/game-background.js", "key": "timeout::if ('requestIdleCallback' in window) requestIdleCallback(build, { timeout: 3000 }); else setTimeout(build, 1500);", "flow": "UI", "note": "web-perf-bisect r9（使用者 12/10：抵達換頁面背景移到 loading 頁蓋著時做）：頁面背景磚在閒置時建一次（沒有閒置回呼時 1.5 秒後），不再掛 #game 子樹觀察者；一次性、不重排程、0 請求（磚圖 loading=lazy）、0 SQL"},
