@@ -811,7 +811,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 3935,
@@ -837,7 +843,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1063,
@@ -1109,7 +1121,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 14,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1008,
@@ -1258,7 +1276,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 16,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1007,
@@ -1407,7 +1431,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 20,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

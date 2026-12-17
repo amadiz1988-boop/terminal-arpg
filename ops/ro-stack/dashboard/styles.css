@@ -4642,6 +4642,10 @@ html {
 .drop-entry[open] > summary::before {
   content: '－';
 }
+.drop-zeny > summary::before,
+.drop-zeny[open] > summary::before {
+  content: '';
+}
 .monster-entry > summary {
   grid-template-columns: 16px 38px minmax(100px, 1fr) auto auto;
 }
