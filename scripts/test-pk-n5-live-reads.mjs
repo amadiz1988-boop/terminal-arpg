@@ -114,6 +114,13 @@ test('M1 supply preflight reads Native required/reason, slots and weight from th
   r.relay.healthy = false;
   assert.equal(readFarmMapSupplyPreflight(account, controller).reason, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
   assert.deepEqual(r.sql, []);
+  // A frame without Native's decision or without capacity is unavailable, never "not required".
+  for (const missing of [{supply: {item: 501, amount: 4}}, {slots: undefined}, {weight: undefined}]) {
+    const other = rig();
+    const {readFarmMapSupplyPreflight: read} = load(['readFarmMapSupplyPreflight'], {stateSseBroker: other.broker});
+    other.push(JSON.parse(JSON.stringify({...LIVE, ...missing})));
+    assert.equal(read(account, controller).reason, 'SUPPLY_PREFLIGHT_UNAVAILABLE', JSON.stringify(missing));
+  }
 });
 
 test('admin roster: saved values from char/state, pushed values only for a character with a mirror', async () => {
@@ -129,6 +136,7 @@ test('admin roster: saved values from char/state, pushed values only for a chara
   const [pushed, saved] = await listAdminCharacters(10);
   assert.doesNotMatch(r.sql[0], /persistent_agent_live_/);
   assert.match(r.sql[0], /LEFT JOIN persistent_agent_state st ON st\.char_id=c\.char_id/);
+  assert.match(r.sql[0], /COALESCE\(m\.character_role,'UNKNOWN'\),c\.online,c\.hp,/); // saved resident = char.online
   assert.deepEqual([pushed.map, pushed.hp, pushed.zeny, pushed.x, pushed.liveAgeMs, pushed.freshness, pushed.resident], ['prontera', 80, 900, 150, 0, 'LIVE', true]);
   assert.deepEqual([saved.map, saved.hp, saved.zeny, saved.x, saved.liveAgeMs, saved.freshness, saved.resident], ['izlude', 40, 300, 20, null, 'UNKNOWN', true]);
 });
