@@ -177,7 +177,7 @@ try {
   const { default: PostProcess } = await import('/vendor/rbl/Renderer/Effects/PostProcess.js');
   const { installLazyPost } = await import('/odin-rbl-post-lazy.mjs'); window.lazy = installLazyPost({ PostProcess }); // 同舞台（odin-rbl-stage.mjs）：#916 後製緩衝用到才建，在玻璃之前裝
   const { createShaderProgram } = await import('/vendor/rbl/Utils/WebGL.js');
-  const canvas = document.querySelector('canvas'); canvas.width = ${CW}; canvas.height = ${CH};
+  const canvas = document.querySelector('canvas'); const hi = location.search.includes('hi'); canvas.width = hi ? ${PW} : ${CW}; canvas.height = hi ? ${PH} : ${CH}; // hi：畫布緩衝＝CSS 尺寸（R6 量擦痕邊緣漸層寬度）
   const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
   let t = 1000; window.glassOn = true;
   const glass = window.glass = installGlass({ gl, PostProcess, Damage: { render() {} }, createProgram: createShaderProgram, enabled: () => window.glassOn, map: () => 'prontera', now: () => t, clock: () => ${T('23:00')} });
@@ -187,14 +187,15 @@ try {
   window.frame = (dt = 16) => { t += dt; PostProcess.prepare(gl);
     gl.useProgram(scene); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(scene.attribute.aPosition); gl.vertexAttribPointer(scene.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
     PostProcess.render(gl); };
-  window.pixels = () => { const px = new Uint8Array(${CW * CH * 4}); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, ${CW}, ${CH}, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); };
+  window.pixels = () => { const px = new Uint8Array(canvas.width * canvas.height * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); };
   // 監聽 spy：odin-explore 在 #win 上掛的觸控／指標監聽，記下 passive；擦痕那幾支（原始碼有 rub）執行時呼叫的 preventDefault／stopPropagation 次數
   const win = document.getElementById('win'), add = win.addEventListener.bind(win); window.listeners = []; window.glassCalls = 0; let inRub = 0;
   for (const k of ['preventDefault', 'stopPropagation', 'stopImmediatePropagation']) { const f = Event.prototype[k]; Event.prototype[k] = function () { if (inRub) window.glassCalls++; return f.call(this); }; }
   win.addEventListener = (type, fn, opt) => { const rubs = ['rubStart(', 'rubEnd(', ' rub('].some(k => String(fn).includes(k)); window.listeners.push({ type, rubs, passive: opt === true ? false : Boolean(opt?.passive) });
     return add(type, rubs ? function (e) { inRub++; try { return fn.call(this, e); } finally { inRub--; } } : fn, opt); };
   const { createOdinExplore } = await import('/odin-explore.mjs');
-  window.sent = []; window.looks = []; window.zooms = []; window.rubs = []; window.clicks = 0;
+  window.sent = []; window.looks = []; window.zooms = []; window.rubs = []; window.clicks = 0; window.ups = 0;
+  document.addEventListener('pointerup', () => window.ups++, { capture: true, passive: true }); // R6：測試等 pointerup 真的派送了才推進假時鐘（見 tapAt）
   document.getElementById('npc').addEventListener('click', () => window.clicks++);
   window.x = createOdinExplore({ win, charId: () => 7, viewerToken: () => 't', storage: null, camera: () => 0, commands: { subscribe() { return () => {}; } },
     post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); }, look: (px, py) => window.looks.push(px === null ? null : [px, py]), zoom: d => window.zooms.push(d),
@@ -205,7 +206,7 @@ try {
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
 </script>`;
 
-async function withPage(served, fn) {
+async function withPage(served, fn, query = '') {
   const { chromium } = await import('playwright');
   const server = createServer((req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
@@ -221,7 +222,7 @@ async function withPage(served, fn) {
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.clock.install({ time: 0 });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
     const ready = await (await page.waitForFunction(() => window.__out?.ready && window.__out, null, { timeout: 60000 })).jsonValue();
     if (ready.error) throw new Error(ready.error);
     await page.addStyleTag({ content: 'html, body { overscroll-behavior: none; }' }); // 模擬手機的 Chrome 把橫滑當「上一頁」（瀏覽器行為，和玻璃無關）
@@ -229,6 +230,13 @@ async function withPage(served, fn) {
     const r = await fn(page, (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }));
     r.errors = errors; return r;
   } finally { await browser.close(); server.close(); }
+}
+// 點一下：按下 80 ms 放開，等頁面真的派送了 pointerup 才回（R6：監聽全 passive 時 Chrome 先回 CDP、主執行緒稍後才派送；
+// 機器忙時 pointerup 會晚到測試推進的假時鐘之後，「放開 − 按下」被算成 ≥ 600 ms 而不算點擊。真手機時鐘是真的，沒有這個問題）
+async function tapAt(page, touch, at) {
+  const n = await page.evaluate(() => window.ups);
+  await touch('touchStart', [at]); await page.clock.runFor(80); await touch('touchEnd', []);
+  for (let i = 0; i < 500 && await page.evaluate(k => window.ups <= k, n); i++); // 每次一個來回（不靠頁面計時器：假時鐘不走）
 }
 // 一筆觸控：按下、每步 ~12 px、放開（每步之間讓頁面的計時器走 16 ms）
 async function stroke(page, touch, pts) {
@@ -251,7 +259,7 @@ async function gestures(page, touch, on) {
   await touch('touchStart', [FOG_EDGE]); await touch('touchStart', [FOG_EDGE, [260, 520]]); // 雙指：第一指在霧上
   for (let k = 1; k <= 5; k++) { await touch('touchMove', [[FOG_EDGE[0], FOG_EDGE[1] - 12 * k], [260 + 12 * k, 520 + 12 * k]]); await page.clock.runFor(16); }
   await touch('touchEnd', []); await page.clock.runFor(300); r.pinch = await take();
-  await touch('touchStart', [TAP]); await page.clock.runFor(80); await touch('touchEnd', []); await page.clock.runFor(700); r.tap = await take(); // ③ 點地
+  await tapAt(page, touch, TAP); await page.clock.runFor(700); r.tap = await take(); // ③ 點地
   await page.tap('#npc'); await page.clock.runFor(700); r.npc = await take(); // ③ 點 NPC／UI
   // R2 ④ 連筆：A 擦一道（跑幾幀蓋上擦痕），放開後馬上從 A 上起手＝接著擦、不轉；再過 1.6 秒從同一點起手＝擦乾淨處，轉鏡頭
   const frames = n => page.evaluate(k => { for (let i = 0; i < k; i++) window.frame(); }, n);
@@ -289,6 +297,43 @@ async function lazyRun(page) {
   }
   return r;
 }
+// R6（R5 驗收「擦完當下邊緣漸層寬度」）：畫布緩衝＝CSS 尺寸（?hi）的雨夜，擦一道橫的（同 pixelRun 雨），只取中線上下 70 px 的列
+const EDGE_Y = CY + 200, EDGE_ROWS = [PH - 200 - 70, PH - 200 + 70]; // 緩衝列（從下往上）
+async function edgeRun(page) {
+  const shot = async () => { await page.evaluate(() => { window.frame(); window.frame(); }); return page.evaluate(([a, b, w]) => window.pixels().slice(a * w * 4, b * w * 4), [...EDGE_ROWS, PW]); };
+  await page.evaluate(a => { window.glassOn = false; window.glass.force({ weather: 'rain', ms: a, wet: 1 }); }, Date.parse('2026-12-10T23:00:00+08:00'));
+  const off = await shot(); await page.evaluate(() => { window.glassOn = true; }); const before = await shot();
+  const pts = [[CX + 30, EDGE_Y], [CX + PW - 30, EDGE_Y]];
+  await page.evaluate(p => window.glass.rub('e', ...p), pts[0]);
+  for (let k = 1; k <= 20; k++) await page.evaluate(([x, y]) => { window.glass.rub('e', x, y); window.frame(); }, [pts[0][0] + (pts[1][0] - pts[0][0]) * k / 20, EDGE_Y]);
+  await page.evaluate(() => window.glass.rub('e', null));
+  const now = await shot(); await page.evaluate(() => { for (let i = 0; i < 250; i++) window.frame(); }); // 4 秒
+  return { off, before, now, s4: await shot() };
+}
+// 中線 ±d px、緩衝欄 x0～x1 的平均 |a − b|
+export function edgeBox(a, b, x0, x1, d = 8) {
+  const W = PW, rows = EDGE_ROWS[1] - EDGE_ROWS[0]; let s = 0, n = 0;
+  for (let y = 0; y < rows; y++) { if (Math.abs(CY + PH - (EDGE_ROWS[0] + y + 0.5) - EDGE_Y) >= d) continue;
+    for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } }
+  return s / n / 3;
+}
+// 離中線 d px（0～59）那兩列、x 在擦痕中段（左右各留 80 px）的平均 |a − b|
+export function edgeProfile(a, b) {
+  const W = PW, rows = EDGE_ROWS[1] - EDGE_ROWS[0], out = [];
+  for (let d = 0; d < 60; d++) { let s = 0, n = 0;
+    for (let y = 0; y < rows; y++) { const cy = CY + PH - (EDGE_ROWS[0] + y + 0.5); if (Math.floor(Math.abs(cy - EDGE_Y)) !== d) continue;
+      for (let x = 80; x < W - 80; x++) { const i = (y * W + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } }
+    out.push(n ? s / n / 3 : 0); }
+  return out;
+}
+// 擦痕外圈 d px（lo≤d<hi）、中線下方（side 1）或上方（−1）的平均 |a − b|（x 同 edgeProfile）
+export function edgeSide(a, b, side, lo = 15, hi = 45) {
+  const W = PW, rows = EDGE_ROWS[1] - EDGE_ROWS[0]; let s = 0, n = 0;
+  for (let y = 0; y < rows; y++) { const off = CY + PH - (EDGE_ROWS[0] + y + 0.5) - EDGE_Y; if (Math.sign(off) !== side || Math.abs(off) < lo || Math.abs(off) >= hi) continue;
+    for (let x = 80; x < W - 80; x++) { const i = (y * W + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } }
+  return s / n / 3;
+}
+const RIDGE_TERM = 'ridge = max(ridge, in1); n -= o / r * in1 * 0.12; } d = max(d, ridge * 0.95); dd = max(dd, ridge * 0.7); }';
 const SAND_TERM = 'uSand * (1.0 - 0.8 * fogGone)';
 export async function measure(served = {}) {
   const r = await withPage(served, async (page, touch) => {
@@ -298,6 +343,9 @@ export async function measure(served = {}) {
     return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog', 'sand']), lazy: await lazyRun(page) };
   });
   // 無沙玻璃：同一道沙天擦痕，著色器只把沙那一項設 0（原檔，不吃變異）
+  r.edge = (await withPage(served, async page => ({ edge: await edgeRun(page) }), '?hi')).edge;
+  // 沒有推開積水的玻璃：同一道擦痕，著色器只拿掉積水那段（原檔，不吃變異）
+  r.edge.g0 = (await withPage({ 'odin-glass-glsl.mjs': read('odin-glass-glsl.mjs').replace(RIDGE_TERM, '} }') }, async page => ({ edge: await edgeRun(page) }), '?hi')).edge.now;
   r.px.sand.g0 = (await withPage({ 'odin-glass-glsl.mjs': read('odin-glass-glsl.mjs').replace(SAND_TERM, '0.0') }, async page => ({ px: await pixelRun(page, ['sand']) }))).px.sand;
   return r;
 }
@@ -383,6 +431,18 @@ export function check(r) {
     if (w === 'rain') ok(s8 > was * 0.6, `rain: drops not back by 8 s (${s8.toFixed(2)} of ${was.toFixed(2)})`);
     ok(s14 > was * 0.75, `${w}: not back after 14.5 s (${s14.toFixed(2)} of ${was.toFixed(2)})`);
   }
+  // R5「擦完當下邊緣柔和、不是硬邊」（中控 R5 ②）：高解析雨夜，離中線的 |當下 − 玻璃關| 剖面從帶內（0～5 px 平均）升到帶外（30～59 px 平均）的 20%→80% 過渡寬度
+  // （從中線往外找第一個到 80% 的 d，再往回找最後一個低於 20% 的 d）。R6 實量：R5 定案 6 px、微霧邊跟水滴邊一樣硬（hazeHardEdge）2 px
+  { const pr = edgeProfile(r.edge.now, r.edge.off), avg = a => a.reduce((x, y) => x + y, 0) / a.length, inn = avg(pr.slice(0, 6)), out = avg(pr.slice(30)), lo = inn + 0.2 * (out - inn), hi = inn + 0.8 * (out - inn);
+    const dHi = pr.findIndex(v => v >= hi); let dLo = dHi; while (dLo > 0 && pr[dLo] >= lo) dLo--;
+    ok(out - inn > 10 && dHi > 0 && dHi - dLo >= 4, `rain: the wiped band has a hard edge (20→80% over ${dHi - dLo} px, in ${inn.toFixed(1)} out ${out.toFixed(1)}; want ≥ 4)`); }
+  // R5 ①「推開的積水聚成水珠、下緣多、上緣少（重力）」：擦完當下，外圈 15～45 px 和「沒有積水的同一道擦痕」比。R6 實量：下 3.57、上 1.23；拿掉積水（noRidge）＝0
+  { const below = edgeSide(r.edge.now, r.edge.g0, 1), above = edgeSide(r.edge.now, r.edge.g0, -1);
+    ok(below > 2 && below > 2 * above, `rain: no pushed water below the wiped band (below ${below.toFixed(2)}, above ${above.toFixed(2)}; want below > 2 and > 2× above)`); }
+  // R5「雨天濕玻璃自帶的邊緣霧跟微霧一起 4 秒內咬回」（不是霧天寫字的 8～12 秒）：4 秒時擦痕靠右段（緩衝欄 290～330，邊緣霧較濃）離清楚畫面的距離回到擦前的 ≥97%。
+  // R6 實量：103%；邊緣霧照霧天（rainFogLikeFog）93%
+  { const back = edgeBox(r.edge.s4, r.edge.off, 290, 330) / edgeBox(r.edge.before, r.edge.off, 290, 330);
+    ok(back >= 0.97, `rain: the edge fog is not back at 4 s (${(100 * back).toFixed(0)}% of before; want ≥ 97%)`); }
   // R6 #916：開著有一張後製緩衝＋擦痕貼圖；關 700 幀全放掉；換天氣後霧／雨照樣擦得開（晴天沒東西可擦，只看不報錯）
   const z = r.lazy;
   ok(z.on.live >= 1 && z.on.wipe && z.on.targets, `lazy post: glass on but no buffer/wipe ${JSON.stringify(z.on)}`);
@@ -455,13 +515,14 @@ const BROWSER_MUTANTS = {
   mistNotWiped: ['odin-glass-glsl.mjs', '* (0.85 + 0.3 * dirt.g) * (1.0 - fogGone);', '* (0.85 + 0.3 * dirt.g);'],
   rubberTapLost: ['odin-explore.mjs', 'if (tap && !turning) look(lookX, lookY);', 'if (tap && !turning && !rubber) look(lookX, lookY);'],
   filmOff: ['odin-glass-glsl.mjs', "col += vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * film;", ''],
-  hazeHardEdge: ['odin-glass-glsl.mjs', 'float hazeGone = smoothstep(0.3, 0.9, ws4) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uHaze);', 'float hazeGone = dropGone;'],
+  hazeHardEdge: ['odin-glass-glsl.mjs', 'float hazeGone = smoothstep(0.1, 0.8, 0.5 * (wv + ws4)) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uHaze),', 'float hazeGone = dropGone,'], // R6 錨點同步 R5 著色器（意圖不變：微霧邊跟水滴邊一樣硬）
   ridgeNeverFades: ['odin-glass.mjs', 'g.uniform1f(c.uRidge, 1 - smooth(800, 3500, t - inkAt));', 'g.uniform1f(c.uRidge, 1);'],
   hazeNeverBack: ['odin-glass.mjs', 'g.uniform1f(c.uHaze, 1 - smooth(1200, 3800, t - inkAt));', 'g.uniform1f(c.uHaze, 1);'],
-  noRidge: ['odin-glass-glsl.mjs', "d = max(d, ridge * 0.9); dd = max(dd, ridge * 0.6); n -= gd * ridge * 0.35; }", "}"],
+  noRidge: ['odin-glass-glsl.mjs', 'ridge = max(ridge, in1); n -= o / r * in1 * 0.12; } d = max(d, ridge * 0.95); dd = max(dd, ridge * 0.7); }', '} }'], // R6 錨點同步 R5（意圖不變：推開的積水不畫）
   hazeOff: ['odin-glass-glsl.mjs', 'if (haze > 0.001) col = mix(', 'if (false) col = mix('],
-  rainFogLikeFog: ['odin-glass-glsl.mjs', 'float fogW = uMist < 0.02 && uDropsOn > 0.5 ? hazeGone : fogGone;', 'float fogW = fogGone;'],
+  rainFogLikeFog: ['odin-glass-glsl.mjs', 'float fogW = mix(fogGone, hazeGone, rainy);', 'float fogW = fogGone;'], // R6 錨點同步 R5（意圖不變：雨天邊緣霧照霧天 8～12 秒）
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
+  offKeepsTargets: ['odin-glass.mjs', 'if (!active) free();', 'if (false) free();'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
 const picked = name => !process.env.GLASS_WIPE_MUTANTS || process.env.GLASS_WIPE_MUTANTS.split(',').includes(name);
@@ -483,7 +544,7 @@ void test('G3 擦痕：每個變異都讓某一條變紅', { timeout: 3000000 },
     if (!picked(name)) continue;
     const src = read(file); assert.equal(src.split(from).length - 1, 1, `${name}: its text is in ${file} once`);
     const bad = check(await measure({ [file]: src.replace(from, () => to) }));
-    if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`); else survived.push(name);
+    if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad.map(m => m.slice(0, 110)).join(' ‖ ')}`); else survived.push(name);
   }
   assert.deepEqual(survived, [], 'survived');
 });
