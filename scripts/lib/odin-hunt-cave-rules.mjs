@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { world, hunt, assertRation, assertMotion } from './odin-hunt-rules.mjs';
 
 const GOLDEN = JSON.parse(readFileSync(new URL('../fixtures/odin-hunt-field-golden.json', import.meta.url), 'utf8'));
+// 12/17 仰角環繞（N8）開著時的基準（D31 授權：只限新增這台造成的序列變動；關掉時仍要等於上面改前那份）。由本版導演用 fieldTrace(mod, name, true) 產生。
+const GOLDEN_UP = JSON.parse(readFileSync(new URL('../fixtures/odin-hunt-field-golden-upshot.json', import.meta.url), 'utf8'));
 
 const DEG = Math.PI / 180;
 // ---- 野外序列：固定劇本（沒有亂數、假時鐘）跑導演，每幀的鏡頭種類＋鏡頭位置＋注視點＋子畫面＋分格記成一串，取 sha256。
@@ -18,8 +20,8 @@ export const FIELD_SCENES = Object.freeze({
   hills: { ms: 180000, o: { ground: (x, y) => 6 * Math.sin(x / 23) + 5 * Math.cos(y / 17), smooth: true } },
   land: { ms: 150000, aspect: 2.16, panels: 5, o: { killMs: 5200 } },
 });
-export function fieldTrace(mod, name) {
-  const s = FIELD_SCENES[name], w = world(mod, s.o ?? {});
+export function fieldTrace(mod, name, upshot = true) { // upshot false：關掉仰角環繞（N8）＝改前的導演
+  const s = FIELD_SCENES[name], w = world(mod, { ...s.o, upshot });
   if (s.aspect) w.aspect = s.aspect;
   if (s.panels) w.panels = s.panels;
   w.director.set(true, w.tick); w.run(s.ms, hunt(w, s.o ?? {}));
@@ -86,8 +88,8 @@ export const CAVE_RULES = [
     assert.equal(test(200, 200, ...strip(10, 3)), true, '3 格高的牆沒算'); assert.equal(test(200, 200, ...strip(10, 2.9)), false, '2.9 格高被算成牆');
     assert.equal(test(200, 200, () => 0, () => false), false, '沒有可走格');
   }],
-  ['野外的鏡頭序列與改前完全相同（固定劇本、四種野外：平地、樹林、起伏地形＋走路、橫式＋分格）', mod => {
-    for (const name of Object.keys(FIELD_SCENES)) { const t = fieldTrace(mod, name), want = GOLDEN.scenes[name];
+  ['野外的鏡頭序列：關掉仰角環繞（N8）時與改前完全相同；開著時＝本版基準（固定劇本、四種野外：平地、樹林、起伏地形＋走路、橫式＋分格）', mod => {
+    for (const [file, on] of [[GOLDEN, false], [GOLDEN_UP, true]]) for (const name of Object.keys(FIELD_SCENES)) { const t = fieldTrace(mod, name, on), want = file.scenes[name];
       assert.deepEqual(t.shots, want.shots, `${name}：鏡頭種類序列變了`); assert.equal(t.sha, want.sha, `${name}：鏡頭位置或注視點變了`); assert.equal(t.lifted, 0, `${name}：野外的霧被推了`); }
   }],
   ['洞穴：離場以外的時間主角可見 ≥ 95%（獨立的投影＋視線不穿岩壁）', mod => {

@@ -21,7 +21,7 @@ export function world(mod, o = {}) {
   const w = { tick: 1000, hero: { position: [...(o.hero ?? [200, 200]), 0] }, mobs: new Map(), hidden: new Map(), hp: 1, pip: true, reduced: false, indoor: false, aspect: 0.46, frames: [], log: [] };
   w.ground = o.ground ?? (() => 0); w.walkable = o.walkable ?? (() => true);
   w.director = mod.createHuntDirector({ hero: () => w.hero, entity: id => w.mobs.get(id) ?? null, selfId: () => 1, mobs: () => [...w.mobs].map(([id, m]) => ({ id, position: m.position })),
-    ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave),
+    ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave), upshot: () => o.upshot ?? true,
     hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on) => w.hidden.set(id, on), blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y) }); // 第 2 包：分格格數上限、地物頂高
   w.mob = (id, x, y, job = 1002) => { w.mobs.set(id, { position: [x, y, w.ground(x, y)], job }); };
   w.event = e => w.director.event(e, w.tick);
