@@ -535,6 +535,15 @@ void test('photo sky: 真的 WebGL2——混合到一半、下載失敗只畫漸
   const rep = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: red, overcast: blue }, steps: cycle });
   for (const o of rep.out) { assert.ok(o.made - o.freed <= 2, `顯示卡上 ${o.made - o.freed} 張`); assert.equal(o.diag.alive, o.made - o.freed); }
   const end = rep.out.at(-1); assert.equal(end.made, 20); assert.equal(end.freed, 19); assert.equal(rep.urls.length, 20, '換天氣才抓');
+  // 混合中第二張用它自己的方位（陰天照片的太陽轉到 uSun）：晴＝全黑、陰＝黑底白點，正對 uSun 看，一半時白點半亮
+  const black = { type: 'solid', rgb: [0, 0, 0] }, look27 = lookWith({ sun: sunAt(40) }), grey27 = lookWith({ sun: sunAt(40), cover: 0.8 }), c27 = skyCam(40, 27);
+  const twoRun = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: black, overcast: { type: 'dot', u: SKY_PHOTOS.overcast.sun } }, steps: [...showSteps(look27, c27), { look: grey27, tick: T, ...c27, flush: true }, ...upSteps(grey27, c27, T + 1), { look: grey27, tick: half, ...c27, read: true }] });
+  const halfDot = pxAt({ ...twoRun.out.at(-1), H: 260 }, twoRun.W, 60, 130); assert.ok(halfDot.every(v => Math.abs(v - 128) <= 4), `第二張的白點在 uSun 方位、半亮 ${halfDot}`);
+  // 夜裡壓暗（PHOTO.night）：白色照片在夜深＝PHOTO.night×255，白天不變
+  const allWhite = { type: 'solid', rgb: [255, 255, 255] }, nightLook = lookWith({ night: 1 }), dayLook = lookWith({ cover: 0.8 });
+  const [dark, day] = await Promise.all([[nightLook, 'night'], [dayLook, 'overcast']].map(([l, k]) => inChrome(skyRun, { src: SKY_SRC, patterns: { [k]: allWhite }, steps: showSteps(l, cam) })));
+  const dk = pxAt({ ...dark.out.at(-1), H: 260 }, dark.W, 60, 130); assert.ok(dk.every((v, j) => Math.abs(v - PHOTO.night[j] * 255) <= 2), `夜景壓到約 0.3：${dk}`);
+  assert.deepEqual(pxAt({ ...day.out.at(-1), H: 260 }, day.W, 60, 130), [255, 255, 255], '白天照片原色');
 });
 
 // ---- 2. 煙火：大小依畫面比例（俯視、抬頭一樣大，至少主角 2 倍），炸在上半部不壓主角；抬頭時整場都看得到 ----

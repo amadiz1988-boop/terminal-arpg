@@ -81,14 +81,13 @@ export const skyPhotoUrl = (kind, small) => { const p = SKY_PHOTOS[kind], f = sm
 export const PHOTO = Object.freeze({ fade: 6, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]), strips: 8 });
 // 這一刻要哪張（只看 setSkyLook 給的 look，不另立天氣來源）：陰雨＞黃昏（glow 是黃昏強度，odin-gfx-weather.mjs skyLookOf；比夜深強時）＞夜＞多雲＞晴。
 export function photoOf(l) {
-  if (!l || typeof l !== 'object') return 'clear';
-  const cover = Number(l.cover) || 0, night = Number(l.night) || 0, dusk = Number(l.glow?.[0]) || 0;
+  const cover = Number(l?.cover) || 0, night = Number(l?.night) || 0, dusk = Number(l?.glow?.[0]) || 0;
   if (cover >= 0.67) return 'overcast';
   if (dusk >= 0.3 && dusk >= night) return 'dusk'; // 日落前後：天邊的紅還比夜深的時候
   if (night >= 0.5) return 'night';
   return cover >= 0.33 ? 'cloudy' : 'clear';
 }
-const gainOf = (kind, l) => (kind === 'night' ? PHOTO.night : PHOTO.night.map(g => 1 + (g - 1) * Math.min(1, Math.max(0, Number(l.night) || 0))));
+const gainOf = l => PHOTO.night.map(g => 1 + (g - 1) * Math.min(1, Math.max(0, Number(l.night) || 0))); // 越晚越暗（夜景照片在夜深＝PHOTO.night；雨夜的陰天照片也是）
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -160,7 +159,7 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
       gl.uniform4f(uniforms.uLook, look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(uniforms.uGlow, ...look.glow);
       const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
       gl.uniform4f(uniforms.uMix, shown ? 1 - mix : 0, incoming ? mix : 0, a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
-      gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(a.kind, look) : [0, 0, 0])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(b.kind, look) : [0, 0, 0]));
+      const gain = gainOf(look); gl.uniform3f(uniforms.uGainA, ...gain); gl.uniform3f(uniforms.uGainB, ...gain);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
       gl.activeTexture(gl.TEXTURE0);
