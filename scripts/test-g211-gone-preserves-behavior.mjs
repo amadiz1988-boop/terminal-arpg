@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { full, delta } from './g211-notify-fixtures.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const appSource = process.env.G211_GONE_APP_SOURCE
-  ? readFileSync(process.env.G211_GONE_APP_SOURCE, 'utf8') : read('ops/ro-stack/dashboard/app.js');
+  ? readFileSync(process.env.G211_GONE_APP_SOURCE, 'utf8') : playerPageSource();
 const deltaSource = process.env.G211_GONE_DELTA_SOURCE
   ? readFileSync(process.env.G211_GONE_DELTA_SOURCE, 'utf8') : read('ops/ro-stack/dashboard/state-delta.js');
 const viewSource = read('ops/ro-stack/dashboard/state-delta-view.js');

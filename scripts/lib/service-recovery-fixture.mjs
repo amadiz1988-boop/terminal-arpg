@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {full} from '../g211-notify-fixtures.mjs';
 import {browserRecoveryFixture} from './browser-recovery-fixture.mjs';
+import { playerPageSource } from './player-page-source.mjs';
 const base = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 
 export async function recoveryScenario(caller, scenario = 'silence') {
@@ -88,7 +89,7 @@ export async function recoveryScenario(caller, scenario = 'silence') {
   c.StateDelta.StateEventSource = Source;
   let stop, locked;
   if (caller === 'main') {
-    const app = readFileSync(new URL('app.js', base), 'utf8');
+    const app = playerPageSource();
     const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const names = new Set(['stateStreamHealthy', 'closeStateStream', 'closeStateStreamTemporarily', 'connectionDropped', 'reopenStateStream', 'openStateStream', 'restartStatePolling']);
     const variables = new Set(['CONNECTION_LOCK_DEADLINE_MS', 'stateStreamWaiting', 'stateStreamResubscribe']);

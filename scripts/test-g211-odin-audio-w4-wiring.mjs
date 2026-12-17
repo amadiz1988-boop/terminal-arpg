@@ -17,10 +17,11 @@ import * as damageFxModule from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createLookAssets } from '../ops/ro-stack/dashboard/ro-look-assets.mjs';
 import { base, events, item, epoch, atMs as A } from './fixtures/g285-combat-frame.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const json = file => JSON.parse(read(file).replace(/^﻿/, ''));
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 function extract(name) {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);
@@ -157,7 +158,7 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     const damageAccumulation = new Map();
     const gameEntryBootstrap = { character: { accountId: ${SELF}, charId: ${CID} } }, lastState = { character: { charId: ${CID}, look: __look } };
     const readClassicAsset = async url => { __rows.urls.push(url); return { arrayBuffer: async () => new ArrayBuffer(4) }; };
-    const decorateOfficialDamage = () => {}, applyDamageFloatMotion = () => ({}), createOfficialHitRays = () => {};
+    const decorateOfficialDamage = () => {}, applyDamageFloatMotion = () => ({});
     ${presentation}
     ${extract('shouldRenderPlayerLog')}
     ${extract('damageEvent')}

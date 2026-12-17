@@ -12,10 +12,10 @@ import { chromium } from 'playwright';
 import { createFixture } from './world-tree-browser-fixture.mjs';
 import { requestPath } from './generate-odin-rbl-prefetch.mjs';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
-
+import { playerPageSource } from './lib/player-page-source.mjs';
 const DASH = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => fs.readFileSync(path.join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const PRELOAD = read('opening-preload.mjs'), SPLASH = read('idle-splash.js'), APP = read('app.js');
+const PRELOAD = read('opening-preload.mjs'), SPLASH = read('idle-splash.js'), APP = playerPageSource().replaceAll('\r\n', '\n');
 const load = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const swap = (source, from, to) => { assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return source.replace(from, () => to); };
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 140)}`); return error instanceof assert.AssertionError; };

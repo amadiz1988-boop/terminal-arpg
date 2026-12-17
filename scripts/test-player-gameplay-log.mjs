@@ -5,6 +5,7 @@ import {
   playerGameplayLiveStatus,
   readPlayerGameplayCommands,
 } from '../ops/ro-stack/player-gameplay-log.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const account = { accountId: 2000138, characterId: 150094 };
 const startId = '11111111-1111-4111-8111-111111111111';
@@ -67,7 +68,7 @@ assert.equal(playerGameplayLiveStatus({ ...live, runtimePhase: 'IDLE' }, account
 assert.equal(playerGameplayLiveStatus({ ...live, runtimePhase: 'IDLE', agentMode: 'PERSISTENT_IDLE' }, account)?.line,
   '角色目前待命中');
 
-const app = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+const app = await playerPageSource();
 const dashboard = await readFile('ops/ro-stack/dashboard.mjs', 'utf8');
 // This legacy command projection remains server-side; the Player LOG now renders
 // Native combat pushes, covered through actual presentation in test-g285-combat-push.

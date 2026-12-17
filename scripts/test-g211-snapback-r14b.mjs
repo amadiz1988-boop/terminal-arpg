@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, delta, full } from './g211-notify-fixtures.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const sse = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const { StateSseBroker } = sse;
@@ -26,7 +27,7 @@ vm.runInNewContext(readFileSync(deltaPath, 'utf8'), deltaContext);
 const viewPath = new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url);
 vm.runInNewContext(readFileSync(viewPath, 'utf8'), deltaContext);
 const StateDelta = deltaContext.StateDelta;
-const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const appSource = playerPageSource({ 'app.js': process.env.G211_APP_JS && new URL(process.env.G211_APP_JS, import.meta.url) });
 const slice = (from, to) => {
   const start = appSource.indexOf(from);
   assert.ok(start >= 0, `app.js has ${from}`);

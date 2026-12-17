@@ -5,6 +5,7 @@
 import vm from 'node:vm';
 import { readRepo, between } from './dashboard-slice.mjs';
 import {loadDashboardCore} from '../load-dashboard-core.mjs';
+import { playerPageSource } from '../player-page-source.mjs';
 
 export const STATE_DELTA_FILE = 'ops/ro-stack/dashboard/state-delta.js';
 export const STATE_APPLY_FILE = 'ops/ro-stack/dashboard/state-apply.js';
@@ -46,7 +47,7 @@ export function createRealPage({ mutateDelta = s => s, mutateApply = s => s, tex
   vm.runInContext(mutateDelta(readRepo(STATE_DELTA_FILE)), ctx);
   loadDashboardCore({files: ['state-delta-view'], autoRequires: false, context: ctx});
   vm.runInContext(mutateApply(readRepo(STATE_APPLY_FILE)), ctx);
-  const app = readRepo(APP_FILE);
+  const app = playerPageSource().replaceAll('\r\n', '\n');
   vm.runInContext(`const mapNames = {};\n${between(app, 'const characterBaseStatKeys', 'function characterCommandMeta(')}\nglobalThis.mergeDashboardState = mergeDashboardState;`, ctx);
   const { StateDelta, StateApply } = ctx;
   const bus = StateDelta.createCommandBus({ setTimer: ctx.setTimeout, clearTimer: ctx.clearTimeout, now: () => now });

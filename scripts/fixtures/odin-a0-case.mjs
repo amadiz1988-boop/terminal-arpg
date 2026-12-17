@@ -11,6 +11,7 @@ import { brotliCompressSync } from 'node:zlib';
 import { createEntityStore } from '../../ops/ro-stack/dashboard/odin-entities.js';
 import { createLegacyWorld } from '../lib/rbl-entity-legacy.mjs';
 import { readFixture } from '../gen-rbl-entity-vendor.mjs';
+import { playerPageSource } from '../lib/player-page-source.mjs';
 
 function equipmentStore(store){
   const put=(rel,bytes) => {store.files.set(rel,{bytes,enc:brotliCompressSync(bytes).length});return rel;};
@@ -214,7 +215,7 @@ export async function composeA0(p,assets,{view:viewOptions={},hero:heroOptions={
 // Runs the real app.js function up to its first statement after the state publish point.
 // Everything past that point belongs to other panels; a stub stands in for what it reads.
 export function runAppStatePush(p,name,incoming){
-  const source=ts.createSourceFile('app.js',fs.readFileSync(new URL('app.js',dashboard),'utf8'),ts.ScriptTarget.Latest,true);
+  const source=ts.createSourceFile('app.js',playerPageSource(),ts.ScriptTarget.Latest,true);
   const fn=source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text===name);
   const stop=Symbol('publish point passed'),stub=new Proxy(function(){},{get:(_,key) => key===Symbol.toPrimitive?() => '':stub,apply:() => stub,construct:() => stub});
   Object.assign(p.ctx,{mergeDashboardState:(previous,next) => ({...previous,...next}),StateDelta:{removePaths(){}},stateDeltaClient:{authoritative:value => value},taskInProgress:() => false});

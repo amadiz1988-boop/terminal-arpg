@@ -10,12 +10,13 @@ import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK, NATIVE_STANDBY_REASONS } from './lib/w1-d7-native-reasons.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-live-projection.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_SH_DASH ? resolve(process.env.W1_SH_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
 const { ReasonText } = await import(pathToFileURL(join(DASH, 'reason-text.generated.mjs')).href);
-const app = read('app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(read).join('\n');
 const extract = name => {
   const start = app.indexOf(`function ${name}(`);

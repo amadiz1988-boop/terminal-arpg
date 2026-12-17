@@ -13,9 +13,10 @@ import test from 'node:test';
 import vm from 'node:vm';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 import { full } from './g211-notify-fixtures.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const APP = read('ops/ro-stack/dashboard/app.js');
+const APP = playerPageSource();
 const tracking = read('ops/ro-stack/dashboard/command-tracking.js');
 const delta = read('ops/ro-stack/dashboard/state-delta.js');
 const deltaView = read('ops/ro-stack/dashboard/state-delta-view.js');

@@ -8,12 +8,13 @@ import '../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js'; // Si
 import { createSightSession } from '../../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { settled, customData, sprite, mountFx } from './odin-fx-fixture.mjs';
 import { ring, watch } from './odin-fx-hook-cases.mjs';
+import { playerPageSource } from './player-page-source.mjs';
 
 const HOST = process.argv[2] ?? 'stable';
 const world = { map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 20, x: 101, y: 101 }, { id: 21, x: 102, y: 101 }], players: [{ id: 30, x: 99, y: 100 }, { id: 31, x: 98, y: 100 }] };
 const spots = new Map([['monster:21', { x: 102, y: 102 }], ['player:31', { x: 98, y: 101 }]]);
 function realSample() {
-  const app = readFileSync(new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   const start = app.indexOf('function sampleMinimapTrack('), end = app.indexOf('\n}', start) + 2;
   if (start < 0) throw new Error('app.js has no sampleMinimapTrack');
   return runInNewContext(`(${app.slice(start, end)})`);

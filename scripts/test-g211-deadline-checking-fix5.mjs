@@ -15,6 +15,7 @@ import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-ses
 import { createHubReturn, HUB_RETURN_MESSAGES } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -271,7 +272,7 @@ test('M1-9b 守門本身：裸等不因 null 期限、短 id 名稱或省略 opt
 });
 
 // ---------- MAJOR-2／MINOR-4：app.js 道具流程原樣抽出來跑 ----------
-const app = read('app.js');
+const app = playerPageSource();
 function slice(name) {
   const start = app.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
   assert.ok(start >= 0, `app.js 找不到 ${name}`);

@@ -9,11 +9,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.FT_DASH ? resolve(process.env.FT_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const app = read('app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(read).join('\n');
 const extract = name => {
   const start = app.indexOf(`function ${name}(`);

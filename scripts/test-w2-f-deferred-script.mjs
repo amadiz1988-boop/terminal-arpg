@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+import { playerPageSource } from './lib/player-page-source.mjs';
+const app = playerPageSource();
 function fixture() {
   const scripts = [], timers = new Map(); let next = 0;
   const context = vm.createContext({document: {

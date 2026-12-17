@@ -14,6 +14,7 @@ import { CLASS, MAX_LIGHTS, injectModelsVs, injectAnimated } from '../ops/ro-sta
 import { HOUSE_LIGHT, TOWN_LIGHT, classOf, dedupeLights, isLampGlass, lampGlassOf, sceneOf, townStyle, windowRects, windowsWanted, windowsOf } from './bake-odin-gfx-scene.mjs';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import animFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // 遊戲時刻（12/17：一天＝現實 2 小時）：第 day 個遊戲日的 hm → 現實 ms
 const gt = (day, hm) => { const [h, m] = hm.split(':').map(Number); return GAME_EPOCH + (day + (h + m / 60) / 24) * GAME_DAY; };
@@ -108,7 +109,7 @@ void test('sky: 伺服器時刻優先於裝置時鐘；沒收到才回 null', ()
   assert.equal(serverNow({ serverMs: 1_000_000, localMs: 500 }, 800), 1_000_300);
   assert.equal(serverNow(undefined, 800), null);
   assert.equal(serverNow({ serverMs: NaN, localMs: 0 }, 800), null);
-  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   assert.match(app, /if \(result === 'full' && Number\.isFinite\(data\.ts\)\) globalThis\.roServerTime = \{ serverMs: data\.ts, localMs: performance\.now\(\) \};/);
   const gfx = readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8');
   assert.match(gfx, /const clockMs = \(\) => forcedTime \?\? serverNow\(\) \?\? Date\.now\(\);/);

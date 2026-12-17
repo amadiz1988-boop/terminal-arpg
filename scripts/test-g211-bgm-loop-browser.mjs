@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import { closeSharedBrowser, openSightPage } from './lib/odin-sight-browser.mjs';
 import { OUTPUT_PATH, readOutput } from './gen-map-bgm-table.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 after(closeSharedBrowser);
 const repo = new URL('../', import.meta.url);
@@ -69,7 +70,7 @@ async function open({ prefs = null, fail = () => false, debug = false, clock = f
   if (debug) await s.page.addInitScript(() => history.replaceState(null, '', '/?bgmdbg=1')); // as the player opens the page with it
   if (prefs) await s.page.addInitScript(value => localStorage.setItem('ro-audio', value), JSON.stringify(prefs));
   if (mutant) {
-    const [from, to] = MUTANTS[mutant], source = readFileSync(new URL('app.js', DASH), 'utf8');
+    const [from, to] = MUTANTS[mutant], source = playerPageSource();
     assert.equal(source.split(from).length, 2, `mutation anchor ${mutant}`);
     await s.page.route(url => url.pathname === '/app.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: source.replace(from, () => to) }));
   }
@@ -233,7 +234,7 @@ scenario('error', 'bgm-loop R3: a track that fails is asked once more a minute l
 
 test('bgm-loop: each judgment has a mutant that turns its scenario red', { timeout: 1500000 }, async () => {
   for (const [mutant, [from, , key]] of Object.entries(MUTANTS)) {
-    assert.equal(readFileSync(new URL('app.js', DASH), 'utf8').split(from).length, 2, `mutation anchor ${mutant}`); // a lost anchor is not a kill
+    assert.equal(playerPageSource().split(from).length, 2, `mutation anchor ${mutant}`); // a lost anchor is not a kill
     await assert.rejects(runScenario(key, mutant), error => { console.log(`mutant ${mutant} (${key}) killed: ${String(error.message).split('\n')[0]}`); return true; });
   }
 });

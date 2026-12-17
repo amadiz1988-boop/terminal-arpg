@@ -15,13 +15,14 @@ import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.m
 import { FakeTransport } from './g211-notify-fixtures.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js').catch(() => {});
 const guard = globalThis.SupplyTravelGuard;
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const source = read('../ops/ro-stack/dashboard.mjs');
-const app = read('../ops/ro-stack/dashboard/app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 // Missing functions return '' so a build without the guard runs its old path and fails on behaviour, not on a crash.
 function fn(name, text = source) {
   const start = text.search(new RegExp(`\\n(?:async )?function ${name}\\(`));

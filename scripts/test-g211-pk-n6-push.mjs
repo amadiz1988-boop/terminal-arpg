@@ -12,12 +12,13 @@ import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
 import { loadDashboardCore } from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
 const root = process.env.N6_ROOT ? resolve(process.env.N6_ROOT) : here;
 const stack = join(root, 'ops/ro-stack');
 const read = file => readFileSync(join(stack, file), 'utf8').replaceAll('\r\n', '\n');
-const dash = read('dashboard.mjs'), app = read('dashboard/app.js');
+const dash = read('dashboard.mjs'), app = playerPageSource().replaceAll('\r\n', '\n');
 const bust = process.env.N6_ROOT ? `?r=${Date.now()}` : '';
 const { worldMapTeleportDecision, worldMapTeleportCost } =
   await import(pathToFileURL(join(here, 'ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs')));

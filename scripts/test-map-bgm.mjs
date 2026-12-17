@@ -3,9 +3,10 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = process.cwd();
-const app = readFileSync(join(root, 'ops', 'ro-stack', 'dashboard', 'app.js'), 'utf8');
+const app = playerPageSource();
 const importedMaps = [
   ...readFileSync(join(root, 'scripts', 'import-openkore-fields.mjs'), 'utf8').matchAll(
     /^  '([^']+)',$/gm,

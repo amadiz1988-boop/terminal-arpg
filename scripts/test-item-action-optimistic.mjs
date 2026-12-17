@@ -8,6 +8,7 @@ import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-ver
 import vm from 'node:vm';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -181,7 +182,7 @@ async function measure(app, label) {
 
 // 2. Popup bottom button carries a visible text label for every action.
 {
-  const app = read('ops/ro-stack/dashboard/app.js');
+  const app = playerPageSource();
   const open = blockAfter(app, 'function openCardArtPreview(');
   assert.match(open, /actionButton\.textContent = actionLabel;/);
   for (const label of ['插入卡片', '穿上裝備', '卸下裝備', '使用道具']) assert.ok(open.includes(`'${label}'`));
@@ -198,7 +199,7 @@ async function measure(app, label) {
 }
 
 // 3. Real handler: optimistic feedback before the server; only a refusal rolls back; a deadline is not a failure.
-const current = read('ops/ro-stack/dashboard/app.js');
+const current = playerPageSource();
 {
   const harness = createHarness(current, { seed: 11 });
   const confirmedText = { use: '伺服器已確認使用道具', equip: '伺服器已確認穿上裝備', unequip: '伺服器已確認卸下裝備' };

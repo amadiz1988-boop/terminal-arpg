@@ -17,6 +17,7 @@ import { buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs
 import { collectRequests, normalize } from './lib/odin-fx-pack.mjs';
 import { DB, tables } from './lib/odin-rbl-paperdoll.mjs';
 import { applyLookTables, readUniverse } from './lib/odin-rbl-universe.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const repo = join(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -112,7 +113,7 @@ void test('the page\'s first read is scope.json: the scope, the guardians and th
   assert.ok(Buffer.byteLength(index) > 512 * 1024, 'the index is what the page must not load');
   assert.equal(parsed.files, undefined);
   for (const kind of ['hat', 'robe', 'classNum']) assert.equal(typeof parsed.tables[kind], 'object', kind);  // R4b: the page asks scope.json?v=<first 12 hex of its sha256> (app.js loadOdinRblStage), so a new tree is not served from the hour-long /ro/ cache
-  const asked = [...readFileSync(join(repo, 'ops/ro-stack/dashboard/app.js'), 'utf8').matchAll(/fetch\('\/ro\/client\/rbl\/scope\.json(\?v=[0-9a-f]*)?'\)/g)].map(m => m[1]);
+  const asked = [...playerPageSource().matchAll(/fetch\('\/ro\/client\/rbl\/scope\.json(\?v=[0-9a-f]*)?'\)/g)].map(m => m[1]);
   assert.deepEqual(asked, [`?v=${sha256(Buffer.from(scope)).slice(0, 12)}`], 'one read, by the content hash of this scope.json');
 });
 
