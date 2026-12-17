@@ -6,6 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { tmpdir } from 'node:os';
 import { loadWorldMapTestCatalog } from './lib/world-map-test-catalog.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = process.cwd();
 const dashboardRoot = join(root, 'ops', 'ro-stack', 'dashboard');
@@ -29,7 +30,7 @@ const { catalog } = await loadWorldMapTestCatalog(root,
   process.env.RO_RATHENA_ROOT ?? 'C:/Users/Administrator/source/ghost-island-rathena');
 const expectedFarmCount = [...catalog.values()].filter((row) =>
   row.farmSelectionAvailable && mapInfo.maps[row.map]).length;
-const appSource = await readFile(join(dashboardRoot, 'app.js'), 'utf8');
+const appSource = await playerPageSource();
 const dashboardSource = await readFile(
   join(root, 'ops', 'ro-stack', 'dashboard.mjs'),
   'utf8',

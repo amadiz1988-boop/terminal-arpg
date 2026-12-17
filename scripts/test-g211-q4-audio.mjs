@@ -25,6 +25,7 @@ import { legacyAudioMissing, loadLegacyAudio } from './lib/q4-audio-legacy.mjs';
 import { readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
 import { loadDashboardCore } from './lib/load-dashboard-core.mjs';
 import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 await import('../ops/ro-stack/dashboard/odin-eye-post.js');
 await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
@@ -587,7 +588,7 @@ function itemHarness(appText, soundLog) {
   return make(assert, vm, loadDashboardCore, ITEM_ACTIONS, readDashboardTestFile, new URL('../', import.meta.url), soundLog)(appText, { seed: 7 });
 }
 test('item double-click: equip, unequip, use (a potion and anything else) and card ask for no sound', { timeout: 60000 }, async () => {
-  const appText = readFileSync(join(repo, 'ops', 'ro-stack', 'dashboard', 'app.js'), 'utf8');
+  const appText = playerPageSource();
   const sounds = [];
   const settle = (promise, what) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} did not settle`)), 20000).unref())]);
   const cases = [

@@ -14,6 +14,7 @@ import { createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/comb
 import { kafraSnapshot, kafraCommandPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import * as kafra from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import * as huntModel from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const supplyCopy = value => huntModel.supplyCopy(value);
 import { createRescueStorage } from '../ops/ro-stack/dashboard/admin-rescue.mjs';
 import { fixedDbRead } from '../ops/ro-stack/dev-console/providers.mjs';
@@ -241,7 +242,7 @@ test('3 supply wording: off (and absent) is today\'s text; on says field supply,
     assert.ok(page.includes(use), use);
   for (const text of Object.values(supplyCopy(false)).filter(text => text.length > 2)) assert.ok(!page.includes(text), `no fixed copy left in the page: ${text}`);
   assert.doesNotMatch(page, /services\.sell|data-k="supply\.sell|sw\('supply\.sell/);
-  assert.match(read('ops/ro-stack/dashboard/app.js'), /fieldSupply: lastState\?\.derived\?\.fieldSupply === true,/);
+  assert.match(playerPageSource(), /fieldSupply: lastState\?\.derived\?\.fieldSupply === true,/);
 });
 function stateDelta() {
   const context = { setTimeout, clearTimeout, AbortController, console };

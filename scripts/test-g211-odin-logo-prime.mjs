@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 import vm from 'node:vm';
 import { chromium } from 'playwright';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
@@ -91,7 +92,7 @@ const SPLASH = {
 for (const [name, run] of Object.entries(SPLASH)) void test(`idle-splash ${name}`, { timeout: 120000 }, () => run());
 
 // ── 3. app.js primeOdinMapEarly ────────────────────────────────────────────
-async function primeWiring(appSource = read('app.js')) {
+async function primeWiring(appSource = playerPageSource().replaceAll('\r\n', '\n')) {
   const at = appSource.indexOf('function primeOdinMapEarly('), to = appSource.indexOf('function scheduleOdinRblWarmup(', at);
   assert.ok(at >= 0 && to > at, 'app.js primeOdinMapEarly anchors');
   const primed = [];
@@ -118,7 +119,7 @@ const CALL = `  if (${COND}) primeOdinMapEarly(session.character?.map);\n`;
 // R7（使用者 12/08 19:45）：世界樹一律在 logo 期間建圖＋解碼 NPC（省流量除外）；其他地圖照舊只有記住開眼才 prime。
 const primes = (cond, map, eye, saveData = false, account = true) => new Function('session', 'odinSightWanted', 'globalThis', `return Boolean(${cond});`)({ account, character: { map } }, eye, { navigator: { connection: { saveData } } });
 void test('app.js enter()：記住開眼、或角色在世界樹（非省流量）且已登入才 prime', () => {
-  const app = read('app.js');
+  const app = playerPageSource().replaceAll('\r\n', '\n');
   assert.equal(app.split(CALL).length, 2, 'enter() 的呼叫點（只此一處）');
   assert.deepEqual([primes(COND, 'prontera', true), primes(COND, 'prontera', false), primes(COND, 'g8l_hub', false), primes(COND, 'g8l_hub', false, true), primes(COND, 'g8l_hub', true, false, false)],
     [true, false, true, false, false], '記住開眼→prime；眼關著的一般地圖不 prime；世界樹眼關著也 prime；世界樹省流量不 prime；沒登入不 prime');
@@ -130,7 +131,7 @@ void test('app.js enter()：記住開眼、或角色在世界樹（非省流量�
 });
 
 // ── 3b. web-perf-bisect r4（使用者 12/09「利用這個畫面去載該載的東西，讓下一頁不用再花力氣」）：角色不在世界樹也在 logo 期間解碼世界樹 NPC 外觀 ─────
-async function looksWiring(appSource = read('app.js')) {
+async function looksWiring(appSource = playerPageSource().replaceAll('\r\n', '\n')) {
   const at = appSource.indexOf('function primeOdinMapEarly('), to = appSource.indexOf('function scheduleOdinRblWarmup(', at);
   assert.ok(at >= 0 && to > at, 'app.js primeHubLooksEarly anchors');
   const looked = [];
@@ -157,7 +158,7 @@ void test('app.js primeHubLooksEarly：叫舞台解碼世界樹 NPC 外觀；位
 const LOOKS_COND = "session.account && session.character?.map && session.character.map !== 'g8l_hub' && !globalThis.navigator?.connection?.saveData";
 const LOOKS_CASES = [['prontera', false], ['g8l_hub', false], ['prontera', false, true], ['prontera', false, false, false], [undefined, false]], LOOKS_WANT = [true, false, false, false, false];
 void test('app.js enter()：已登入、角色不在世界樹、非省流量 → logo 期間解碼世界樹 NPC 外觀（在世界樹時由 prime 做）', () => {
-  const app = read('app.js');
+  const app = playerPageSource().replaceAll('\r\n', '\n');
   assert.equal(app.split(`  if (${LOOKS_COND}) primeHubLooksEarly(); // r4\n`).length, 2, 'enter() 的呼叫點（只此一處）');
   assert.deepEqual(LOOKS_CASES.map(args => primes(LOOKS_COND, ...args)), LOOKS_WANT, '普隆德拉→做；世界樹、省流量、沒登入、還沒有角色地圖→不做');
   assert.equal(app.split('primeHubLooksEarly(').length - 1, 2, '定義一處＋呼叫一處');
@@ -185,7 +186,7 @@ void test('變異必須紅', { timeout: 600000 }, async () => {
     ['loadingNotProgress', 'docLoading', 'if(s!==sig||d.readyState!=="complete")', 'if(s!==sig)'],
     ['doneWaitsStall', 'heldBuilt', 'if(busy?n-beat>=STALL:', 'if(busy||n-beat<STALL?n-beat>=STALL:'],
   ]) await assert.rejects(() => SPLASH[run](swapText(splash, from, to)), red(name));
-  const app = read('app.js');
+  const app = playerPageSource().replaceAll('\r\n', '\n');
   for (const [name, to] of Object.entries({
     notPrimed: swapText(app, '  void loadOdinRblStage().then(stage => stage?.prime?.(map));\n', '  void loadOdinRblStage();\n'),
     notHeld: swapText(app, '  holdLogoForOdin();\n}\n// web-perf-bisect r4', '}\n// web-perf-bisect r4'),
@@ -208,7 +209,7 @@ void test('變異必須紅', { timeout: 600000 }, async () => {
 });
 
 // ── 4. R7（使用者 12/08 19:35-19:45）：進世界樹的另兩條路（服務入口、回世界樹）也先載；回世界樹的遮罩等它載完 ─────────
-async function aheadRules(appSource = read('app.js'), sources = { entry: read('service-entry.mjs'), back: read('world-tree-return.mjs') }) {
+async function aheadRules(appSource = playerPageSource().replaceAll('\r\n', '\n'), sources = { entry: read('service-entry.mjs'), back: read('world-tree-return.mjs') }) {
   const at = appSource.indexOf('globalThis.roWorldTreeAhead = '), to = appSource.indexOf('function travelHold(', at);
   assert.ok(at >= 0 && to > at, 'app.js roWorldTreeAhead anchors');
   const run = ({ map, eye = true, saveData = false, state = 'loading' }) => {
@@ -253,7 +254,7 @@ async function aheadRules(appSource = read('app.js'), sources = { entry: read('s
 }
 void test('R7：服務入口／回世界樹出發就先載世界樹；回世界樹遮罩等載完（眼開著、最多 15 秒）', () => aheadRules());
 void test('R7 變異必須紅', async () => {
-  const app = read('app.js'), entry = read('service-entry.mjs'), back = read('world-tree-return.mjs');
+  const app = playerPageSource().replaceAll('\r\n', '\n'), entry = read('service-entry.mjs'), back = read('world-tree-return.mjs');
   for (const [name, a, s] of [
     ['aheadAtHub', swapText(app, "  if (lastState?.character?.map === 'g8l_hub') return;\n", ''), null],
     ['aheadNotUrgent', swapText(app, "globalThis.roOpeningPreload?.map('g8l_hub', true);", "globalThis.roOpeningPreload?.map('g8l_hub');"), null],

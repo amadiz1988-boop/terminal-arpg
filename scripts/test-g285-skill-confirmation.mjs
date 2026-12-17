@@ -7,9 +7,10 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
-const app = dash('app.js');
+const app = playerPageSource();
 const fn = name => {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start > 0, name);
@@ -30,7 +31,7 @@ function rig() {
   const nodes = new Map(), calls = [], posted = [], waiters = new Set(), t = fakeTimers();
   const node = key => { if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key); };
   const c = vm.createContext({ console, structuredClone, crypto, pushedStateWaiters: waiters, setTimeout, clearTimeout,
-    $: node, cloneDashboardState: structuredClone, characterCommandMeta: () => ({}), setCharacter() {}, refresh: async () => {},
+    $: node, characterCommandMeta: () => ({}), setCharacter() {}, refresh: async () => {},
     api: async (url, options) => {
       calls.push(url);
       assert.equal(url, '/api/skill-point');

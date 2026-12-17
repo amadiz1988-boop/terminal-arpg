@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout };
@@ -126,7 +127,7 @@ test('stream session: one token per connection, resume on reconnect, taken stops
 });
 
 test('app.js wiring: delta=1 + token, taken stops stream and polling, overlay text and button', () => {
-  const source = read('../ops/ro-stack/dashboard/app.js');
+  const source = playerPageSource();
   assert.match(source, /&delta=1&token=\$\{encodeURIComponent\(token\)\}/);
   assert.match(source, /\(resume \? '&resume=1' : ''\)/);
   assert.match(source, /stream\.addEventListener\('taken', \(\) => \{\s*if \(stateStream === stream\) stateStreamTakenOver\(\);/);

@@ -9,6 +9,7 @@ import {
   createControllerStatus,
   createLiveStatusView,
 } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = join(fileURLToPath(new URL('..', import.meta.url)));
 const dashboardSource = await readFile(
@@ -19,10 +20,7 @@ const webCanarySource = await readFile(
   join(root, 'ops', 'ro-stack', 'persistent-agent', 'web-canary.mjs'),
   'utf8',
 );
-const appSource = await readFile(
-  join(root, 'ops', 'ro-stack', 'dashboard', 'app.js'),
-  'utf8',
-);
+const appSource = playerPageSource();
 
 const stateRow = {
   agentEnabled: true,

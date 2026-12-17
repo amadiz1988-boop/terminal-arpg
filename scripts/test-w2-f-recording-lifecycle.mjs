@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import * as recordingModule from '../ops/ro-stack/dashboard/voice-recording.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8');
 const flush = async () => {for (let i = 0; i < 10; i++) await new Promise(setImmediate);};
 function fixture({moduleLoad} = {}) {
@@ -29,7 +30,7 @@ function fixture({moduleLoad} = {}) {
     selectChatSendChannel() {}, api() {assert.fail('recording cleanup must not upload without onstop');}, crypto: {randomUUID: () => 'fixture-id'}});
   if (moduleLoad) context.classicFixtureVoiceRecording = moduleLoad;
   loadDashboardCore({files: ['command-tracking'], context: context});
-  const app = read('app.js'), start = app.indexOf('function preferredVoiceMimeType()'), end = app.indexOf("$('#logout').onclick", start);
+  const app = playerPageSource(), start = app.indexOf('function preferredVoiceMimeType()'), end = app.indexOf("$('#logout').onclick", start);
   assert.ok(start > 0 && end > start);
   runClassicAppInContext(app.slice(start, end), context, app);
   return {account, character, recordings, nodes, run: text => vm.runInContext(text, context), grant: (index = 0) => grants[index](stream), stops: () => stops, requests: () => requests};

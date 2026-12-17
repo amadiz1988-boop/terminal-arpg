@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { dashboardAssetUrl, readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const context = vm.createContext({ globalThis: {}, AbortController, setTimeout, clearTimeout });
 vm.runInContext(await readFile('ops/ro-stack/dashboard/command-tracking.js', 'utf8'), context);
@@ -14,7 +15,7 @@ const manifest = JSON.parse(
   await readFile('public/ro/client/minimaps/manifest.json', 'utf8'),
 );
 const plain = (value) => JSON.parse(JSON.stringify(value));
-const dashboardSource = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+const dashboardSource = await playerPageSource();
 const dashboardDocument = await readFile('ops/ro-stack/dashboard/index.html', 'utf8');
 const minimapFiles = await readdir('public/ro/client/minimaps');
 

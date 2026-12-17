@@ -7,11 +7,12 @@ import { randomUUID } from 'node:crypto';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { fixture } from './test-jd1-allocation-boundary.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const appUrl = new URL('../ops/ro-stack/dashboard/app.js', import.meta.url);
 const hook = registerHooks({ load(url, context, next) {
   if (url !== `${appUrl.href}?jd1-amount-source`) return next(url, context);
-  let source = readFileSync(appUrl, 'utf8');
+  let source = playerPageSource();
   if (process.env.JD1_AMOUNT_MUTANT === 'unmerged') {
     const before = 'collectStatPoint(stat);';
     assert.equal(source.split(before).length, 3, 'both pointer and hold collection sites must mutate');

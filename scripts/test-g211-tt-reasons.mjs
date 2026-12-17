@@ -14,6 +14,7 @@ import { reasonText, reasonTextSource } from './lib/g211-tt/reason-text.mjs';
 import { readRepo } from './lib/g211-tt/dashboard-slice.mjs';
 import { gitShow, baseRefName, refExists } from './lib/g211-tt/base-ref.mjs';
 import { createRealPage } from './lib/g211-tt/page.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const file = reasonCodesFile();
 const knownGaps = CODE_GROUPS.find(group => group.scope === 'c4-classification')?.legacy ?? [];
@@ -78,7 +79,7 @@ test('C4: Native UNCERTAIN / PROGRESS = actual module exports = actual generated
   const failures = checkC4(sets, { knownGaps });
   assert.deepEqual(failures, [], failures.join('\n'));
   for (const code of WEB_ONLY_UNCERTAIN)
-    assert.ok([readRepo('ops/ro-stack/dashboard.mjs'), readRepo('ops/ro-stack/dashboard/app.js'), readRepo('ops/ro-stack/dashboard/state-delta.js')].some(source => source.includes(`'${code}'`)), `C4_KIND:${code} is declared page-made but no page code produces it`);
+    assert.ok([readRepo('ops/ro-stack/dashboard.mjs'), playerPageSource().replaceAll('\r\n', '\n'), readRepo('ops/ro-stack/dashboard/state-delta.js')].some(source => source.includes(`'${code}'`)), `C4_KIND:${code} is declared page-made but no page code produces it`);
 });
 
 test('the real command bus classifies every Native code the way reason-codes.json says; fixed C4 debt must be removed', () => {

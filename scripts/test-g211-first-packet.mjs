@@ -6,10 +6,11 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const frames = JSON.parse(read('scripts/fixtures/g211-native-full-frames.json'));
-const appSource = read('ops/ro-stack/dashboard/app.js');
+const appSource = playerPageSource();
 
 function extract(name) {
   const start = appSource.search(new RegExp(`^function ${name}\\(`, 'm'));

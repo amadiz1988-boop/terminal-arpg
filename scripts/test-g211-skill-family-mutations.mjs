@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 function appMutation(anchor, injected) {
-  return `const app = (() => { const source = read('app.js'); const anchor = ${JSON.stringify(anchor)};
+  return `const app = (() => { const source = playerPageSource(); const anchor = ${JSON.stringify(anchor)};
     if (source.split(anchor).length !== 2) throw new Error('MUTATION_ANCHOR');
     return source.replace(anchor, ${JSON.stringify(injected)}); })();`;
 }
@@ -39,9 +39,9 @@ const mutations = [
   ['ui-not-ready', 'export async function startDashboardServer(transform) {', uiMutation('derived?.skillsReady === true &&', 'true &&'), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
   ['ui-missing-basic', 'export async function startDashboardServer(transform) {', uiMutation('return Boolean(Number.isInteger(cid)', "if (!live && skill.id === 1) return true; return Boolean(Number.isInteger(cid)"), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
   ['ui-handle-join', 'export async function startDashboardServer(transform) {', uiMutation('(derived?.skills ?? []).map((skill) => [Number(skill.id), skill])', '(derived?.skills ?? []).map((skill) => [skill.handle, skill])'), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
-  ['click-optimism', "const app = read('app.js');", appMutation('  skillCommandProjections.set(commandId, projection);', '  skillCommandProjections.set(commandId, projection); lastState.derived.skills[0].level++; lastState.derived.skillPoint--;'), 'real skill click', '/test-g211-fix6-app.mjs'],
-  ['refusal-rollback', "const app = read('app.js');", appMutation("      $('#skillNotice').textContent = skillRefusalText(settled);", "      lastState.derived.skills[0].level = 1; lastState.derived.skillPoint = 3; $('#skillNotice').textContent = skillRefusalText(settled);"), 'real skill click', '/test-g211-fix6-app.mjs'],
-  ['receipt-field-truth', "const app = read('app.js');", appMutation('    const outcome = bus.outcome(settled);', '    if (settled.receipt) { lastState.derived.skills[0].level = settled.receipt.level; lastState.derived.skillPoint = settled.receipt.points; } const outcome = bus.outcome(settled);'), 'real skill click', '/test-g211-fix6-app.mjs'],
+  ['click-optimism', "const app = playerPageSource();", appMutation('  skillCommandProjections.set(commandId, projection);', '  skillCommandProjections.set(commandId, projection); lastState.derived.skills[0].level++; lastState.derived.skillPoint--;'), 'real skill click', '/test-g211-fix6-app.mjs'],
+  ['refusal-rollback', "const app = playerPageSource();", appMutation("      $('#skillNotice').textContent = skillRefusalText(settled);", "      lastState.derived.skills[0].level = 1; lastState.derived.skillPoint = 3; $('#skillNotice').textContent = skillRefusalText(settled);"), 'real skill click', '/test-g211-fix6-app.mjs'],
+  ['receipt-field-truth', "const app = playerPageSource();", appMutation('    const outcome = bus.outcome(settled);', '    if (settled.receipt) { lastState.derived.skills[0].level = settled.receipt.level; lastState.derived.skillPoint = settled.receipt.points; } const outcome = bus.outcome(settled);'), 'real skill click', '/test-g211-fix6-app.mjs'],
   ['tt-required-dirty-ignored', "if (index > 0 && ['skills', 'jobChange'].some(cell => !got.includes(cell)))", 'if (false)', 'TT skill B2', '/g211-tt/runner.mjs'],
   ['tt-skill-prefix-published', '{reset: true, rows: [[65000, 0, true]], removed: [], more: true}', '{reset: true, rows: [[65000, 0, true]], removed: [], more: false}', 'TT skill B2', '/g211-tt/runner.mjs'],
   ['native-full-drops-stage', "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js'), ctx);", "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js').replace('if (!consecutive) skills.reset(!sameScope);', 'skills.reset(!sameScope);'), ctx);", 'fixed Native producer transcript', '/g211-tt/page.mjs'],

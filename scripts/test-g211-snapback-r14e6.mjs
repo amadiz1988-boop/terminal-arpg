@@ -13,6 +13,7 @@ import {createHubReturn, hubReturnPendingKey} from '../ops/ro-stack/dashboard/wo
 import {ServiceEntrySession as currentServiceSession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const baseline = process.env.G211_R14E6_BASELINE === '1';
 const read = file => baseline ? execFileSync('git', ['show', `5700f8b13:${file}`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -115,7 +116,7 @@ test('r14e6 B88: reconnect requests one SNAP and applies the Native bag it answe
 });
 
 test('r14e6 B88: API inventory cannot unlock the bag; only accepted Native full inventory can', () => {
-  const app = read('ops/ro-stack/dashboard/app.js');
+  const app = baseline ? read('ops/ro-stack/dashboard/app.js') : playerPageSource();
   const start = app.indexOf("if (!pushApplyFailed && type === 'full'");
   const end = app.indexOf('setInventoryLoading(false);', start);
   const guard = app.slice(start, end);

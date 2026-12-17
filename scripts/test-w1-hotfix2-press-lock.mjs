@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK } from './lib/w1-d7-native-reasons.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const unhandled = [];
 process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.stack ?? reason)); });
@@ -19,7 +20,7 @@ process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.sta
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_HF2_DASH ? resolve(process.env.W1_HF2_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const app = read('app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(read).join('\n');
 const extract = name => {
   const start = app.search(new RegExp(`\\n(async )?function ${name}\\(`));

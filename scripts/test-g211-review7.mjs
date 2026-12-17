@@ -12,6 +12,7 @@ import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const context = { setTimeout, clearTimeout };
 loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: context});
 const { createDeltaClient, createStreamSession } = context.StateDelta;
@@ -32,7 +33,7 @@ function brokerFixture(options = {}) {
 }
 
 function appFixture() {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const source = playerPageSource();
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
@@ -53,7 +54,7 @@ function appFixture() {
   return { c, client, calls: () => calls, resolve: body => resolveApi(body) };
 }
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 function load(c, start, end) { runClassicAppInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c, app); }
 function controlFixture() {
   const h = appFixture(), c = h.c, timers = new Set(), streams = [];

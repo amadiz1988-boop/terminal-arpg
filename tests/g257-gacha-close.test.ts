@@ -9,12 +9,13 @@ import { runInNewContext } from 'node:vm';
 import { dashboardModuleUrl, dashboardModuleScriptUrl, generatedDashboardHtml } from '../scripts/lib/dashboard-asset-version-test.mjs';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createGachaClient } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import { playerPageSource } from '../scripts/lib/player-page-source.mjs';
 
 // Checkout uses core.autocrlf, so the CSS blob is LF in git and CRLF on disk.
 // The baseline strip below matches the LF source the rule was committed as.
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');
-const dashboard = read('ops/ro-stack/dashboard/app.js');
+const dashboard = playerPageSource().replace(/\r\n/g, '\n');
 const hub = read('ops/ro-stack/dashboard/world-tree-return.mjs');
 
 describe('G8L-257 gacha result X', () => {

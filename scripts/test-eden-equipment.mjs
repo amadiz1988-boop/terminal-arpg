@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const rathena = resolve(root, '..', '.tmp-rathena-full');
@@ -24,7 +25,7 @@ const [
   read(join(rathena, 'npc', 're', 'quests', 'eden', 'eden_quests.txt')),
   read(join(rathena, 'db', 're', 'quest_db.yml')),
   read(join(root, 'ops', 'ro-stack', 'dashboard.mjs')),
-  read(join(root, 'ops', 'ro-stack', 'dashboard', 'app.js')),
+  playerPageSource(),
   read(
     join(
       root,

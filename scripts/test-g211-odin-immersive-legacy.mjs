@@ -15,6 +15,7 @@ import { extname, join, resolve } from 'node:path';
 import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
@@ -334,7 +335,7 @@ for (const [name, scenario] of Object.entries(scenarios)) void test(name, { time
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
   // tw-bgm: each also tells the page's music (setMusicImmersive; test-g211-hub-bgm-browser immersive)
-  assert.match(read('app.js'), /createOdinFullscreen\(\{[^\n]*\n[^\n]*left: \(\) => \{ odinRblStage\?\.cameraReset\?\.\(\);[^\n]*\n\s*immersive: on => \{ odinRblStage\.immersive\(on\);/);
+  assert.match(playerPageSource().replaceAll('\r\n', '\n'), /createOdinFullscreen\(\{[^\n]*\n[^\n]*left: \(\) => \{ odinRblStage\?\.cameraReset\?\.\(\);[^\n]*\n\s*immersive: on => \{ odinRblStage\.immersive\(on\);/);
 });
 
 // Each wiring line taken out (served mutated, nothing written) is caught by a scenario above.

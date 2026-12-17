@@ -6,13 +6,14 @@ import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs
 import { createTeleportLock } from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import { dashboardAssetUrl, dashboardModuleScriptUrl, readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const stack = resolve(process.env.G197_STACK_ROOT ?? join(import.meta.dirname, '../ops/ro-stack'));
 
 // Run the shipped app navigation handler and return-module DOM wiring together.
 // Fake DOM and transport only; a pending controller/arrival keeps each assertion bounded.
 const returnSource = await readFile(join(stack, 'dashboard/world-tree-return.mjs'), 'utf8');
-const appSource = await readFile(process.env.G197_APP_SOURCE ?? join(stack, 'dashboard/app.js'), 'utf8');
+const appSource = playerPageSource({ 'app.js': process.env.G197_APP_SOURCE });
 const html = await readFile(join(stack, 'dashboard/index.html'), 'utf8');
 assert.match(html, /data-tab\s*=\s*["']quests["'][\s\S]{0,40}>世界樹<\/button\b/); assert.match(html, /id="hubReturnService"/); assert.equal(dashboardModuleScriptUrl(html, 'world-tree-return.mjs'), dashboardAssetUrl('world-tree-return.mjs'));
 const navStart = appSource.indexOf("document.querySelectorAll('[data-tab]').forEach((button) =>");

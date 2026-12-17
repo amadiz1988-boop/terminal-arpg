@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {readResponseJson} from '../ops/ro-stack/dashboard/http-read.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const source = name => readFileSync(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8');
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const flush = async () => {for (let i = 0; i < 30; i++) await Promise.resolve();};
@@ -16,7 +17,7 @@ function fixture({module, fetch} = {}) {
   });
   context.window = context;
   vm.runInContext(source('command-tracking.js').replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()'), context);
-  const app = source('app.js'), start = app.indexOf('async function readClassicAsset(');
+  const app = playerPageSource(), start = app.indexOf('async function readClassicAsset(');
   const end = app.indexOf('\nasync function loadItemIconManifest', start);
   assert.ok(start >= 0 && end > start);
   const code = app.slice(start, end).replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()');

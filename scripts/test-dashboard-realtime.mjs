@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const dashboardClient=await readFile('ops/ro-stack/dashboard/app.js','utf8');
+const dashboardClient=await playerPageSource();
 if(!dashboardClient.includes('EVENT_POLL_INTERVAL_MS = 300'))throw new Error('event polling load limit missing');
 if(!dashboardClient.includes('POLL_RETRY_MAX_MS = 5000'))throw new Error('poll retry backoff missing');
 

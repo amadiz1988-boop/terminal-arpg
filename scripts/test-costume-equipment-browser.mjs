@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const web = join(root, 'ops/ro-stack/dashboard');
@@ -17,7 +18,7 @@ const assetRoot = process.env.G171_FIXTURE_ASSET_ROOT;
 const iconRoot = process.env.GACHA_PRIVATE_ASSET_ROOT;
 const read = (file) => readFileSync(join(web, file), 'utf8').replaceAll('\r\n', '\n');
 const html = read('index.html');
-const app = read('app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const fn = (name) => {
   const match = app.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));
   assert.ok(match, name);

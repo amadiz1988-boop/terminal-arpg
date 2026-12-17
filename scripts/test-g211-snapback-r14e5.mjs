@@ -8,6 +8,7 @@ import {CombatSseBroker} from '../ops/ro-stack/combat-sse.mjs';
 import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
 import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const context = {setTimeout, clearTimeout};
 loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
@@ -136,7 +137,7 @@ test('r14e5: non-delta adapters are rejected before any read; no whole-state cli
       response: {writeHead(s) {status = s;}, end() {}}}), false);
     assert.equal(status, 503); assert.equal(reads, 0);
   }
-  assert.doesNotMatch(read('ops/ro-stack/dashboard/app.js'), /addEventListener\('state',/);
+  assert.doesNotMatch(playerPageSource(), /addEventListener\('state',/);
   assert.doesNotMatch(read('ops/ro-stack/state-sse.mjs'), /event: 'state'|id: 'legacy'/);
 });
 

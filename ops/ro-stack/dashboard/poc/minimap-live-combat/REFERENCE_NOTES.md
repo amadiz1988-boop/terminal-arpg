@@ -35,4 +35,4 @@ The strict original-asset audit is recorded in `RO_ORIGINAL_ASSET_MATRIX.md`. Th
 
 The read-only adapter follows the existing Dashboard contracts: `/api/live-position` is a minimal position projection, `/api/combat-snapshot` establishes the combat cursor, and `/api/combat-stream` or `/api/events` provides event delivery. A live `ATTACK` line is never promoted to a hit or damage effect without an authoritative damage value.
 
-The POC now follows the existing Dashboard `createOfficialHitRays` presentation pattern for the verified `lens1/lens2` assets: each 32×128 strip is drawn as eight narrow rays with screen blending and deterministic angles. The former single 32×32 source crop, which produced a white square, is no longer used.
+The POC now follows the Dashboard's former official hit-ray presentation pattern (removed from app.js as dead code in G8L-211 D1) for the verified `lens1/lens2` assets: each 32×128 strip is drawn as eight narrow rays with screen blending and deterministic angles. The former single 32×32 source crop, which produced a white square, is no longer used.

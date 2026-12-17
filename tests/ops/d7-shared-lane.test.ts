@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { runClassicAppInContext } from '../../scripts/lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 import { ITEM_ACTIONS } from '../../ops/ro-stack/command-table.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
-const dash = (name: string) => readFileSync(new URL(`../../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
-const app = dash('app.js');
+const app = playerPageSource();
 function slice(from: string, to: string) {
   const start = app.indexOf(from), end = app.indexOf(to, start + from.length);
   if (start < 0 || end < 0) throw new Error(`Missing app fixture section: ${from}`);

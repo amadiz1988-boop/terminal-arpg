@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { base, events, item, epoch } from './fixtures/g285-combat-frame.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // roBrowser ChatBox.shouldScrollDownBeforeAdd: measure once BEFORE the new row,
 // follow only when the content is shorter than the window or within 5px of the bottom.
@@ -13,7 +14,7 @@ const WINDOW = 100;
 const ROW = 20;
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 function extract(name) {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);

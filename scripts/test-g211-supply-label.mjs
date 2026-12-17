@@ -6,9 +6,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { browserContext, createLatencyRig, sleep } from './g211-latency-harness.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const MIN_MS = 1500;
-const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const source = playerPageSource();
 // The exact label function of the page, evaluated in isolation.
 const labelSource = source.slice(source.indexOf('const afkStatusSupplyPhases'), source.indexOf('// G8L-211: the only writer of the title-bar #status'));
 const { afkStatusLabel } = vm.runInNewContext(`${labelSource}; ({ afkStatusLabel })`);
