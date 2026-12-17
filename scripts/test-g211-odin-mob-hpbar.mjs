@@ -35,9 +35,9 @@ function rig({ load = name => Promise.resolve(mapInfo(name)) } = {}) {
 }
 const settle = async r => { await new Promise(res => setImmediate(res)); r.frame(); };
 
-test('eliteMobIds：map-info 的小王／MVP（南門沒有，prt_maze03 四隻）', () => {
+test('eliteMobIds：map-info 的小王／MVP（南門沒有，prt_maze03 四隻＋天翼精英兩隻）', () => {
   assert.deepEqual([...eliteMobIds(mapInfo('prt_fild08'))], []);
-  assert.deepEqual([...eliteMobIds(mapInfo('prt_maze03'))].sort((a, b) => a - b), [1090, 1092, 1093, 1120]);
+  assert.deepEqual([...eliteMobIds(mapInfo('prt_maze03'))].sort((a, b) => a - b), [1090, 1092, 1093, 1120, 22270, 22274]);
   assert.deepEqual([...eliteMobIds(null)], []);
 });
 
