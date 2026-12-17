@@ -282,23 +282,25 @@ void test('TW NPC looks: readTwNpcs refuses an id outside 19000-19998 or a non t
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+// Chinese TW monster name: Han characters, kept TW name separators (庭園-鐮刀守衛, 中秋月兔(黃), 娜雅·特蕾依, G8L-211 12/18), no Latin except the TW prefix
+const TW_ZH = /^(TW)?[㐀-鿿]+(?:[-·][㐀-鿿]+|\([㐀-鿿]+\))*$/u;
 // G8L-211 TW monsters (12/16): each mob row is a Native mob id (db/import/mob_db_tw.yml) Legacy's getBodyPath sends to data/sprite/몬스터/<row>
 // (DBManager.js:1551, cp949 bytes), held in the tree from tw-dec2026, drawn by the generator (actors.mobs) and named in the asset index.
 void test('TW monsters: every mob row is a monster id Legacy draws from data/sprite/몬스터/<row>, held from tw-dec2026, named in Chinese', async () => {
   const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
   const rows = readTwMobs(repo), npcs = readTwNpcs(repo);
   const ids = Object.keys(rows).map(Number);
-  // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34; R6 batch 3 (field) + batch 4 (cave): +676 → 731 (count from the Native mob_db_tw.yml)
+  // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34; R6 batch 3 (field) + batch 4 (cave): +676 → 731 (count from the Native mob_db_tw.yml); G8L-211 tw-fill (12/18, all 522 TW species): 957
   for (const id of [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935,
     20695, 20736, 20738, 20739, 20740, 20741, 20742, 20751, 20752, 20754, 20755, 20757, 20758, 20759, 20760, 20785, 20786, 20791, 20792, 20793, 20794, 20795,
     20829, 20832, 20878, 20879, 20881, 20882, 20883, 20884, 20885, 20886, 20887, 20888]) assert.ok(ids.includes(id), `${id} still a TW monster`);
-  assert.equal(ids.length, 731);
+  assert.equal(ids.length, 957);
   assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
   const vendored = new Set(Object.keys(tables.MonsterTable).map(Number));
   const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
   for (const [id, name] of Object.entries(rows)) {
     assert.ok(!vendored.has(Number(id)) && !(id in npcs), `${id} is a new id`);
-    assert.match(names.get(Number(id))?.canonicalZhHant ?? '', /^(TW)?[㐀-鿿]+$/u, `${id} has a Chinese name`); // TW蠍子: same name as RO mob 1001 without the prefix (owner, 12/16)
+    assert.match(names.get(Number(id))?.canonicalZhHant ?? '', TW_ZH, `${id} has a Chinese name`); // TW蠍子: same name as RO mob 1001 without the prefix (owner, 12/16)
     assert.ok(record.scope.mobs.includes(Number(id)) && !record.scope.mobsAbsent.includes(Number(id)), `${id} is drawn, not a stand-in`);
     Object.assign(tables.MonsterTable, { [id]: name });
     try {
@@ -323,7 +325,7 @@ void test('TW monsters: map-info names each in Chinese, lists no item and one Ze
       // R8 (D31, owner 12/17): RO monsters list the Zeny rows the server really drops (G8L-105); checked row by row in the next test.
       if (!tw.has(mob.id)) { assert.ok(mob.zeny === undefined || mob.zeny.length > 0, `${file} RO ${mob.id}`); continue; }
       maps.add(file);
-      assert.match(mob.name, /^(TW)?[㐀-鿿]+$/u, `${file} ${mob.id}`);
+      assert.match(mob.name, TW_ZH, `${file} ${mob.id}`);
       assert.deepEqual([mob.drops, mob.zeny], [[], [{ amount: 8 + 2 * mob.level, ratePerTenThousand: 10000 }]], `${file} ${mob.id}`);
     }
   }
@@ -404,7 +406,7 @@ void test('map-info monsters: each resolves to a Chinese name and a shipped port
       else assert.ok(!recordPaths.has(path), `${mob.id} borrows ${path}`);
     }
   }
-  assert.equal(seen.size, 1491, 'monster species on map-info pages');
+  assert.equal(seen.size, 1713, 'monster species on map-info pages'); // 852 RO + 861 TW (G8L-211 tw-fill 12/18; main had 639 TW)
   assert.equal(thumbs.fileCount, thumbs.files.length);
   assert.equal(new Set(thumbs.files.map(f => f.path)).size, thumbs.files.length, 'one file per look');
 });
