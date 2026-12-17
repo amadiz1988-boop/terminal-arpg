@@ -154,7 +154,10 @@ export function installCinema({ director, lens, film: filmed = true }) {
       if (on && !dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode });
       dof?.set(on); lastFrameTick = 0;
       if (on && dof && wantProbe() && !probeCard) dof.probe(Renderer.tick);
-      if (!on) { lens(15); probeCard?.remove(); probeCard = null; }
+      if (!on) {
+        skyDome.cancelUpload();
+        lens(15); probeCard?.remove(); probeCard = null;
+      }
       // Legacy's hover pick (MapRenderer.js:418-421) is no path of the eye: a close shot's sprite over the idle cursor would reach
       // EntityManager.setOverEntity, whose onMouseOver the eye never installs: no pick while the director has the view (p2).
       if (on) { pickWas ??= Mouse.intersect; Mouse.intersect = false; } else if (pickWas !== null) { Mouse.intersect = pickWas; pickWas = null; }

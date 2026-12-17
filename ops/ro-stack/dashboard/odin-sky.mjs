@@ -91,14 +91,19 @@ const gainOf = l => PHOTO.night.map(g => 1 + (g - 1) * (Number(l.night) || 0)); 
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return createImageBitmap(await res.blob()); // 背景執行緒解碼（同 odin-gfx.mjs loadBake），主執行緒只上傳
+  return res.blob();
 }
 
 // load(url) → ImageBitmap（或任何 createImageBitmap 收的圖，要有 width／height）；small()：用 2048 版。
-export function createSky({ load = fetchPhoto, small = () => false } = {}) {
+export function createSky({ load, small = () => false } = {}) {
   let program = null, vao = null, uniforms = null, failed = false;
   let shown = null, incoming = null, loading = null, glRef = null; // shown／incoming：{ kind, tex, from }；loading：正在下載或上傳的 kind
-  let pending = null; // 解碼好、還沒傳完的那張：{ kind, image, next（下一條）, tex, w, h（一條的高） }
+  let pending = null, decoding = false, compressed = null;
+  // 同一時間一個解碼工作；只保留被中斷照片的壓縮檔，重開不再下載。
+  async function decode(url) {
+    if (compressed?.url !== url) compressed = { url, blob: await fetchPhoto(url) };
+    return createImageBitmap(compressed.blob);
+  }
   const missed = new Map(), counts = { created: 0, deleted: 0, loads: 0 };
   const toWorld = new Float32Array(9);
   function build(gl) {
@@ -118,13 +123,20 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
   }
   // 同時最多兩張在顯示卡：只有在沒有 incoming、沒在下載時才開始下一張；混完刪掉舊的。
   function want(gl, kind, tick) {
-    if (incoming || loading || shown?.kind === kind || tick - (missed.get(kind) ?? -Infinity) < PHOTO.retry) return;
+    if (incoming || loading || decoding || shown?.kind === kind || tick - (missed.get(kind) ?? -Infinity) < PHOTO.retry) return;
     const sm = small() || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096;
-    loading = kind; counts.loads++;
-    new Promise(resolve => resolve(load(skyPhotoUrl(kind, sm)))).then(image => {
-      if (gl !== glRef || gl.isContextLost?.()) { loading = null; image.close?.(); return; }
+    const url = skyPhotoUrl(kind, sm);
+    if (compressed?.url !== url) counts.loads++;
+    loading = kind; decoding = true;
+    new Promise(resolve => resolve((load ?? decode)(url))).then(image => {
+      decoding = false;
+      if (!loading || gl !== glRef || gl.isContextLost?.()) { loading = null; image.close?.(); return; }
       pending = { kind, image, next: 0, tex: null, w: image.width, h: image.height / PHOTO.strips };
-    }).catch(error => { loading = null; missed.set(kind, tick); globalThis.console?.warn?.('Odin sky photo unavailable', kind, error); });
+    }).catch(error => {
+      decoding = false; compressed = null;
+      if (!loading) return;
+      loading = null; missed.set(kind, tick); globalThis.console?.warn?.('Odin sky photo unavailable', kind, error);
+    });
   }
   function upload(gl, tick) { // 一幀一條（texSubImage2D＋UNPACK_SKIP_ROWS）；最後一條傳完才開始混
     const p = pending;
@@ -138,7 +150,7 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.next * p.h, p.w, p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.image);
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.activeTexture(gl.TEXTURE0);
     if (++p.next < PHOTO.strips) return;
-    p.image.close?.(); incoming = { kind: p.kind, tex: p.tex, from: tick }; pending = null; loading = null;
+    p.image.close?.(); incoming = { kind: p.kind, tex: p.tex, from: tick }; pending = null; loading = null; compressed = null;
   }
   const offset = (kind, sun, tick) => SKY_PHOTOS[kind].sun - Math.atan2(sun[0], sun[2]) / (2 * Math.PI) + PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period);
   return {
@@ -168,6 +180,13 @@ export function createSky({ load = fetchPhoto, small = () => false } = {}) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
       gl.depthMask(true);
+    },
+    cancelUpload() {
+      loading = null;
+      if (!pending) return;
+      pending.image.close?.();
+      if (pending.tex) { glRef.deleteTexture(pending.tex); counts.deleted++; }
+      pending = null;
     },
     // 驗收／資源檢查：建立與刪除的貼圖數（存活＝建立－刪除，最多 2）、下載次數、現在顯示哪張。
     diagnostics: () => ({ ...counts, alive: counts.created - counts.deleted, shown: shown?.kind ?? null, incoming: incoming?.kind ?? null, loading }),
