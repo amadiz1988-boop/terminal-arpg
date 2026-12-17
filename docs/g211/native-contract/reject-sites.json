@@ -272,6 +272,16 @@
    "why": "contract §3.7 E3: pc_setpos moved; a map change always sends a full first"
   },
   {
+   "key": "src/map/persistent_agent_service.cpp::storage_load_ack::fail_service::failure",
+   "rule": "R1:PARTIAL_KNOWN",
+   "why": "G8L-287 extension withdraw: execute_service run from the extension load reply; the same failures as persistent_agent_service_tick::fail_service::failure (registered per branch there), and service_failure_uncertain turns the post-mutation ones UNCERTAIN before this call"
+  },
+  {
+   "key": "src/map/persistent_agent_service.cpp::persistent_agent_service_tick::fail_service::SERVICE_TIMEOUT",
+   "rule": "R0",
+   "why": "G8L-287 extension withdraw: char-server never answered the extension load (WAITING_STORAGE_LOAD); nothing was claimed or moved yet, and a late reply is closed at once by storage_load_ack without moving anything"
+  },
+  {
    "key": "src/map/persistent_agent_service.cpp::persistent_agent_service_tick::fail_service::SERVICE_CHARACTER_DEAD",
    "rule": "R1:MOVE",
    "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
