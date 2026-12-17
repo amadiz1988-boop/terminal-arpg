@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createDiscordAccountAuth, createDiscordRouteHandler } from '../ops/ro-stack/discord-account-auth.mjs';
 import { IdentityError } from '../ops/ro-stack/account-external-identity.mjs';
 import { discordStateHash } from '../ops/ro-stack/discord-oauth.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const now = 1_800_000_000_000;
 const redirectUri = 'http://127.0.0.1:8788/auth/discord/callback';
@@ -199,7 +200,7 @@ await assert.rejects(
 );
 
 const html = await readFile('ops/ro-stack/dashboard/index.html', 'utf8');
-const app = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+const app = await playerPageSource();
 const migration = await readFile('ops/ro-stack/sql/011-discord-account-linking.sql', 'utf8');
 assert.match(html, /id="discordLoginButton"/);
 assert.equal((html.match(/id="discordLoginButton"/g) ?? []).length, 1);

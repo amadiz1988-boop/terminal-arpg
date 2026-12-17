@@ -7,9 +7,10 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
-const app = dash('app.js');
+const app = playerPageSource();
 const fn = name => {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start > 0, name);

@@ -9,6 +9,7 @@ import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs
 import {projectLiveSnapshot, projectGameEntryLeanSnapshot} from '../ops/ro-stack/web-observation.mjs';
 import {createLookAssets} from '../ops/ro-stack/ro-asset-resolver.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const plain = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const tuple = [4008,23,1201,1,0,5016,0,8,2,10,1,0];
@@ -16,7 +17,7 @@ const named = {job:4008,hair:23,weapon:1201,shield:1,headBottom:0,headTop:5016,h
 function client() {
   const ctx = vm.createContext({console, setTimeout, clearTimeout, structuredClone});
   loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: ctx});
-  const app = read('ops/ro-stack/dashboard/app.js');
+  const app = playerPageSource();
   vm.runInContext('const mapNames = {};\n' + app.slice(app.indexOf('const characterBaseStatKeys'), app.indexOf('function characterCommandMeta(')) + '\nglobalThis.merge = mergeDashboardState;', ctx);
   return ctx;
 }

@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
@@ -143,7 +144,7 @@ test('5: mirror arrives before the single full deadline: recovered, never degrad
 
 // ---- 5: client health ----
 
-const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const appSource = playerPageSource({ 'app.js': process.env.G211_APP_JS && new URL(process.env.G211_APP_JS, import.meta.url) });
 function clientFixture() {
   const clock = { now: 1_000_000 };
   const streams = [];

@@ -12,12 +12,13 @@ import vm from 'node:vm';
 import * as gen from './gen-reason-text.mjs';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 const dash = (name) => read('ops/ro-stack/dashboard/' + name);
 
 test('m1: farmTargetBlockedMessage shows a sentence for a known code and the generic line for a code nobody words', () => {
-  const app = dash('app.js');
+  const app = playerPageSource();
   const slice = (name) => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}', a) + 2); };
   const context = { console, setTimeout, clearTimeout, AbortController };
   context.globalThis = context;

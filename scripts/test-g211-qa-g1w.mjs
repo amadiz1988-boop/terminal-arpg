@@ -5,9 +5,10 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 function declaration(name) {
   const node = ast.statements.find(node => node.name?.text === name ||

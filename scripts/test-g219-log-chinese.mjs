@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {NATIVE_COMBAT_EVENT_TYPES, nativeLifeEventLine, coalesceCombatEventLines, coalesceCombatEvents} from '../ops/ro-stack/web-observation.mjs';
 import {SERVICE_ENTRY_MESSAGES} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const source = read('ops/ro-stack/dashboard/app.js');
+const source = playerPageSource();
 function extract(name) {
   const start = source.indexOf(`function ${name}(`), open = source.indexOf('{', start);
   assert.ok(start >= 0, name);

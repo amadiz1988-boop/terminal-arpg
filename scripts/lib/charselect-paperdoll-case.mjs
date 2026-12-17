@@ -6,10 +6,11 @@ import {parse} from 'acorn';
 import {createAppearancePaperdoll} from '../../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
 import {PROFILE, LIMITS, validateAppearanceRoot} from '../../ops/ro-stack/dashboard/appearance-pack.mjs';
 import {ITEM_ACTIONS} from '../../ops/ro-stack/command-table.mjs';
+import { playerPageSource } from './player-page-source.mjs';
 
 export const appUrl = new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url).href;
 export const appearanceUrl = new URL('../../ops/ro-stack/dashboard/appearance-paperdoll.mjs', import.meta.url).href;
-const source = readFileSync(new URL(appUrl), 'utf8');
+const source = playerPageSource();
 const profile = PROFILE;
 const look = (job, sex, headTop) => ({job,hair:1,weapon:0,shield:0,headBottom:0,headTop,headMid:0,hairColor:0,clothesColor:0,robe:0,sex,body:0});
 const ready = (anchor, image) => ({status:'ready',profile,objects:[{meta:{v:2,group:'stand',dir:0,groups:{stand:{d:[{iv:4,f:[{a:anchor,l:[[0,0,0,0,0,1,1,0]]}]}]}}},sprite:{indexedCount:1,frames:[{width:4,height:6}]},images:[image]}]});

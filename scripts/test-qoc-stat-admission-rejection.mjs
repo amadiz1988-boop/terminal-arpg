@@ -10,10 +10,11 @@ import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
-const app = read('app.js');
+const app = playerPageSource();
 function between(source, start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, start); return source.slice(a, b);

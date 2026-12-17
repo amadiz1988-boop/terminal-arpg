@@ -6,6 +6,7 @@ import * as gameplay from '../ops/ro-stack/player-gameplay-log.mjs';
 import { nativeLifeEventLine } from '../ops/ro-stack/web-observation.mjs';
 import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { base, events, item } from './fixtures/g285-combat-frame.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const account = { accountId:2000163, characterId:150105 };
 const at = '2026-09-28 13:00:00.123000';
 const runtimeInstanceId = '11111111-1111-4111-8111-111111111111';
@@ -65,7 +66,7 @@ test('only post-resolution facts with exact source attribution are admitted',()=
   assert.equal(project({...loot(3),facts:{...loot(3).facts,amount:0}}),null);
   assert.equal('secret' in project({...hit(1),facts:{...hit(1).facts,secret:'hidden'}}).facts,false);
 });
-const app=readFileSync(new URL('../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
+const app=playerPageSource();
 function extract(name,source=app){
   const start=source.indexOf('function '+name+'(');assert.ok(start>=0,name);
   const open=source.indexOf('{',start);let depth=0;

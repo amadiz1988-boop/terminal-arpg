@@ -5,6 +5,7 @@ import http from 'node:http';
 import {readFile,access} from 'node:fs/promises';
 import {resolve,join,extname,sep} from 'node:path';
 import {HEIMDALL_ASSETS} from '../ops/ro-stack/dashboard/heimdall-media.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const root=resolve(import.meta.dirname,'..'), dashboard=join(root,'ops/ro-stack/dashboard');
 const argv=process.argv.slice(2), option=(key,def)=>argv.includes(key)?argv[argv.indexOf(key)+1]:def;
 const assetRoot=resolve(option('--assets','C:/Users/Administrator/Pictures/ROIMG/ELON'));
@@ -16,7 +17,7 @@ const allAssets=[HEIMDALL_ASSETS.art,...Object.values(HEIMDALL_ASSETS.videos),..
 // Candidate files by content-hashed name until F admits them into the private package.
 for(const a of allAssets) if(!media.has(a.url)) media.set(a.url,join(assetRoot,a.url.split('/').pop()));
 const videoUrls=new Set([...Object.values(HEIMDALL_ASSETS.videos),...Object.values(HEIMDALL_ASSETS.wideVideos)].map(v=>v.url));
-const app=await readFile(join(dashboard,'app.js'),'utf8'), html=await readFile(join(dashboard,'index.html'),'utf8');
+const app=await playerPageSource(), html=await readFile(join(dashboard,'index.html'),'utf8');
 const chunk=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a);if(a<0||b<0)throw Error('fixture source boundary missing');return app.slice(a,b);};
 const productionHandlers=chunk('function renderWorldMapNodes()', 'function syncMapInfoToLive(')+
  chunk('async function waitForWorldMapAuthority(', 'function syncDiscordUi(');

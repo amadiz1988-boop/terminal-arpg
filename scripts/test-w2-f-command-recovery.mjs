@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const owner = {accountId: 3, charId: 7};
 const id = '10000000-0000-4000-8000-000000000054';
@@ -179,7 +180,7 @@ test('late C8 404 from a same-token replaced writer cannot claim or send abandon
 });
 
 test('classic writer takes recovery identity from the authenticated entry, not remembered username or unrelated state', () => {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const source = playerPageSource();
   const start = source.indexOf('globalThis.stateWriter = '), end = source.indexOf('\nlet connectionLock', start);
   assert.ok(start >= 0 && end > start);
   const c = vm.createContext({gameEntryBootstrap: {character: {accountId: 3, charId: 7}},

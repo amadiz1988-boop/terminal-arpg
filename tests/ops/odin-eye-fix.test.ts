@@ -1,6 +1,7 @@
 // G8L-94: rollback regressions. Expectations: prompt items 1–5, roBrowser renderElement / scene cleanup.
 import { readFileSync as readSource } from 'node:fs';
 import { mutateOdinSource } from '../../scripts/lib/odin-eye-fix-mutation.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 const readFileSync = (file: URL, encoding: 'utf8') => mutateOdinSource(readSource(file, encoding), file.pathname);
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +9,7 @@ import ts from 'typescript';
 import { fixture } from './odin-eye-fixture';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const appSource = ts.createSourceFile('app.js', readFileSync(new URL('app.js', dashboard), 'utf8'), ts.ScriptTarget.Latest, true);
+const appSource = ts.createSourceFile('app.js', playerPageSource(), ts.ScriptTarget.Latest, true);
 function appFunction(name: string) {
   return appSource.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name)!.getText(appSource);
 }

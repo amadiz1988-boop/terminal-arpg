@@ -12,6 +12,7 @@ import { extname, join } from 'node:path';
 import test, { after, before } from 'node:test';
 import vm from 'node:vm';
 import { chromium } from 'playwright';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
@@ -188,7 +189,7 @@ const SCENARIOS = {
 for (const [name, run] of Object.entries(SCENARIOS)) void test(`odin-eye 層級 ${name}`, { timeout: 120000 }, () => run({}));
 
 // ── 頁面接線（app.js odinExploreState，真函式片段在 vm）──────────────────────
-function explorePage(appSource = read('app.js')) {
+function explorePage(appSource = playerPageSource().replaceAll('\r\n', '\n')) {
   const at = appSource.indexOf('function odinExploreState('), to = appSource.indexOf('function odinSightIntent(', at);
   assert.ok(at >= 0 && to > at, 'app.js odinExploreState anchors');
   const calls = [];
@@ -208,7 +209,7 @@ const wiring = appSource => {
   p.state({ explore: { allowed: 'yes', mapExplorable: 'yes' } }); // 只認 true
   assert.deepEqual(p.calls, [true, true, true, false, false], '只有 Native 的 explore.mapExplorable／allowed 決定鎖；串流關閉不解鎖');
 };
-void test('頁面接線：explore.mapExplorable 交給 lockFull；沒帶／修剪／串流關閉不動', () => wiring(read('app.js')));
+void test('頁面接線：explore.mapExplorable 交給 lockFull；沒帶／修剪／串流關閉不動', () => wiring(playerPageSource().replaceAll('\r\n', '\n')));
 
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
 const eyeMutant = (from, to) => swap('odin-eye.js', from, to);
@@ -235,7 +236,7 @@ void test('變異（odin-eye.js）必須紅', { timeout: 900000 }, async () => {
   for (const [name, [sources, scenario]] of Object.entries(MUTANTS)) await assert.rejects(() => SCENARIOS[scenario](sources()), red(name));
 });
 void test('變異（app.js 接線）必須紅', () => {
-  const app = read('app.js'), WIRE = '  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);';
+  const app = playerPageSource().replaceAll('\r\n', '\n'), WIRE = '  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);';
   assert.equal(app.split(WIRE).length, 2, 'mutation anchor (app.js wiring)');
   for (const [name, to] of Object.entries({
     notWired: '',

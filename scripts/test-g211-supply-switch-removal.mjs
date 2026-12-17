@@ -18,12 +18,13 @@ import { applyViewToConfig, defaultHuntView, viewFromConfig } from '../ops/ro-st
 import { canonicalConfigPath, loadCanonicalConfig, saveCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
 import { ConfigApiError } from '../ops/ro-stack/dashboard/supply-weight-api.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 // Loaded per test so a missing module fails only the cases that need it.
 const migration = () => import('../ops/ro-stack/dashboard/supply-switch-migration.mjs');
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const dashboardSource = read('../ops/ro-stack/dashboard.mjs') + '\n' + read('../ops/ro-stack/player-settings.mjs');
-const appSource = read('../ops/ro-stack/dashboard/app.js');
+const appSource = playerPageSource().replaceAll('\r\n', '\n');
 const indexHtml = read('../ops/ro-stack/dashboard/index.html');
 const sha = (buffer) => createHash('sha256').update(buffer).digest('hex');
 

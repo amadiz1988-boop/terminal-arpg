@@ -9,6 +9,7 @@ import {
   padTabs, recentPush, recentShown,
 } from '../ops/ro-stack/dashboard/chat-emotes.mjs';
 import { dashboardAssetUrl, dashboardModuleScriptUrl, readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // G8L-239 emotes + G8L-211 chat p2 actions (user 12/06): pure contract, Dashboard wiring, pad rules and assets.
 // The pad's DOM lifecycle is scripts/test-w2-f-emote-lifecycle.mjs.
@@ -175,7 +176,7 @@ await check('dashboard_wiring_routes_emotes_and_actions_through_contract_only', 
 });
 
 await check('chat_log_drops_every_emote_line', async () => {
-  const app = await read('ops/ro-stack/dashboard/app.js');
+  const app = await playerPageSource().replace(/\r\n/g, '\n');
   const body = /function isInternalChatEvent\(entry\) \{\n([\s\S]*?)\n\}/.exec(app)[1];
   const isInternalChatEvent = new Function('entry', body);
   assert.equal(isInternalChatEvent({ type: 'emotion', emotionId: 3, message: '*Heart*' }), true);

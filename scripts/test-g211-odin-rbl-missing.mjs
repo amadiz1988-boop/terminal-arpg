@@ -12,6 +12,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { actBytes, sampleSprite } from './lib/odin-fx-k6a-files.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const repo = join(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -208,7 +209,7 @@ void test('browser: an alias map puts the hero and every entity on Native cells 
 
 // The page (app.js loadOdinRblStage) hands the stage scope.json's top-level mapAlias, beside its scope (the generator writes it there).
 void test('app.js hands the stage scope.json\'s mapAlias', () => {
-  const load = readFileSync(join(DASH, 'app.js'), 'utf8').split('function loadOdinRblStage()')[1].split('\nfunction ')[0];
+  const load = playerPageSource().split('function loadOdinRblStage()')[1].split('\nfunction ')[0];
   assert.match(load, /createRblStage\(\{ scope: index\.scope, mapAlias: index\.mapAlias, tables: index\.tables,/);
   assert.doesNotMatch(load, /mapShift/);
 });

@@ -12,6 +12,7 @@ import { SERVICE_ENTRY_MESSAGES } from '../ops/ro-stack/dashboard/service-entry-
 import * as teleportModule from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
 import { TELEPORT_GENERIC_MESSAGE, teleportReasonMessage } from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const simplified = /[务进请战斗动态应确认时资败无开关为这个们门错误码员问题获须态线连启场达态]/;
@@ -44,7 +45,7 @@ const TELEPORT_CONTEXT_REASONS = [
   ...UNCERTAIN_REASONS,
 ];
 // Codes the World Map notice already words itself (farmTargetRouteBlockerMessages in app.js).
-const appSource = readFileSync(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+const appSource = playerPageSource();
 // The table is now spread from reason-text scopes (`{...globalThis.ReasonText.scope('farmRoute')}`), so read those
 // scopes' keys from the same generated module instead of only literal `KEY:` lines.
 const appTableSource = appSource.slice(appSource.indexOf('const farmTargetRouteBlockerMessages = {'), appSource.indexOf('function farmTargetBlockedMessage('));

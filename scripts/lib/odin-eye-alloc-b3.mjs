@@ -9,6 +9,7 @@ import { createOdinCombatView } from '../../ops/ro-stack/dashboard/archive/self-
 import { odinSpriteScale } from '../../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs';
 import { createOdinSceneOut, sampleOdinScene, sampleOdinSceneInto } from '../../ops/ro-stack/dashboard/archive/self-written/odin-combat-scene.mjs';
 import '../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
+import { playerPageSource } from './player-page-source.mjs';
 const GROUND = globalThis.roOdinGround; // taken at import: the fixture's mounts restore the globals they set
 
 const byText = (a, b) => a.localeCompare(b);
@@ -82,7 +83,7 @@ export async function combatFrame(meter) {
 }
 
 // The functions app.js hands the eye, cut out of its text (it is not importable) and run beside their copying forms.
-const appText = readFileSync(new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n'); // the file is CRLF
+const appText = playerPageSource().replaceAll('\r\n', '\n'); // the file is CRLF
 const cut = name => { const at = appText.indexOf(`function ${name}(`); assert.ok(at >= 0, name); return appText.slice(at, appText.indexOf('\n}\n', at) + 2); };
 export function appForms() {
   const sandbox = vm.createContext({});

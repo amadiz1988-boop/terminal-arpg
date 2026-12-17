@@ -5,11 +5,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {parse} from 'acorn';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 
 function closeStreamCase(mode: 'absent' | 'null' | 'native', transform = (source: string) => source) {
-  const source = transform(readFileSync(new URL('app.js', dashboard), 'utf8'));
+  const source = transform(playerPageSource());
   const ast = parse(source, {ecmaVersion: 'latest', sourceType: 'script'});
   const fn = ast.body.find(node => node.type === 'FunctionDeclaration' && node.id?.name === 'closeStateStream');
   assert.ok(fn, 'the real app exposes its stream close caller');

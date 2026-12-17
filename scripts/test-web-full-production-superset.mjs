@@ -4,11 +4,12 @@ import { existsSync } from 'node:fs';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { resolve, dirname, relative } from 'node:path';
 import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (path) => readFileSync(path, 'utf8');
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const web = 'ops/ro-stack/dashboard';
-const app = read(`${web}/app.js`);
+const app = playerPageSource();
 const html = read(`${web}/index.html`);
 const css = read(`${web}/styles.css`);
 const server = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/dashboard-db.mjs');

@@ -11,10 +11,11 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 const applySource = process.env.G211_STATE_APPLY_FILE ? readFileSync(process.env.G211_STATE_APPLY_FILE, 'utf8')
   : read('ops/ro-stack/dashboard/state-apply.js');
 const slice = (from, to) => {

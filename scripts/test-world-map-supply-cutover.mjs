@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { loadWarpGraph, buildTerminalRoute } from '../ops/ro-stack/persistent-agent/map-route.mjs';
 import { SUPPLY_TOWN_SERVICES } from '../ops/ro-stack/persistent-agent/supply-town-services.mjs';
 import { worldMapTeleportDecision } from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const native = process.env.RO_RATHENA_ROOT ?? 'C:/Users/Administrator/source/ghost-island-rathena';
@@ -113,7 +114,7 @@ assert.match(hubRouteSource, /return destination == pa_service_hub::map_name && 
 assert.doesNotMatch(hubRouteSource, /save_point/);
 assert.match(nativeSource, /inline constexpr std::string_view map_name = "g8l_hub";/, 'hub map is g8l_hub');
 const html = await readFile(join(root, 'ops/ro-stack/dashboard/index.html'), 'utf8');
-const app = await readFile(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+const app = await playerPageSource();
 const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
 for (const id of ['worldMapCategoryTabs', 'worldMapRegionIndex',
   'worldMapSavedTown', 'worldMapSavedTownHint', 'worldMapConfirm',

@@ -12,6 +12,7 @@ import { rainTier } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import { weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { STRENGTH, glassSettings, glassStrength } from '../ops/ro-stack/dashboard/odin-glass.mjs';
 import { rig } from './lib/odin-gfx-test-rig.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const NOON = Date.parse('2026-12-09T12:00:00+08:00');
 const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] };
@@ -40,7 +41,7 @@ void test('gfxMode：舊布林遷移（false＝關、true／沒設＝標準）�
 });
 
 void test('app.js 設定頁同一條遷移；opening-preload 預載只有「關」不抓烘焙圖', async () => {
-  const src = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const src = playerPageSource();
   const line = src.match(/^const gfxSetting = .*$/m)?.[0], gline = src.match(/^const glassSetting = .*$/m)?.[0];
   assert.ok(line && gline, 'app.js defines gfxSetting / glassSetting');
   const c = vm.createContext({}); vm.runInContext(`${line}\n${gline}\nthis.f = gfxSetting; this.g = glassSetting;`, c);
@@ -155,7 +156,7 @@ void test('關：預抓也不抓；一開始就是省電／關（安裝時讀設
 }));
 
 void test('app.js syncGfxControls：勾選、玻璃停用、狀態字（標準／自動降過／省電／關）', () => {
-  const src = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const src = playerPageSource();
   const pick = re => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
   const code = [pick(/^const gfxSetting = .*$/m), pick(/^const glassSetting = .*$/m), pick(/^const GFX_LABEL = .*$/m), pick(/^function syncGfxControls\(\) \{[\s\S]*?\n\}$/m)].join('\n');
   const radios = name => ['off', name === 'glassStrength' ? 'light' : 'save', 'std'].map(value => ({ value, checked: false }));
