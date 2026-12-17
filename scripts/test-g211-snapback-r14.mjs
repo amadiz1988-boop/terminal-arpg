@@ -166,6 +166,7 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
     LOGIN_REQUEST_TIMEOUT_MS: 8000, jobNames: {}, renderCharacterSelectionSummary() {}, prepareCharacterSelectionCore: async () => true, setCharacterSelectState() {},
     hydrateCharacterSelectionEquipment: async () => {}, loadAccountAudio: async () => {}, scheduleGameplayModuleWarmup() {}, openCharacterRelease() {}, showEmptyCharacterSelect() {},
     characterAutonomyEligible: false, characterReleaseUsed: false, currentCreateSex: 'M', gameEntryBootstrap: null,
+    odinSightWanted: false, primeOdinMapEarly() {}, primeHubLooksEarly() {}, // app.js login-time map / look preloads (#772, #832): not this test's subject
     enterGame: async () => { if (enterError) throw enterError; entered.push('game'); },
   });
   runClassic(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('async function readLoginHealth(', 'async function hydrateCharacterSelectionEquipment')}`, c);
@@ -289,6 +290,7 @@ function entryTimeoutContext() {
     loadGameplayModules: async () => {}, loadOfficialDamageAssets() {}, applyChatReadiness() {}, selectChatChannel() {}, selectChatSendChannel() {}, currentChatChannel: 'a', currentChatSendChannel: 'a', gameEntryBootstrap: {},
     applyGameEntryLeanState: (x) => x, normalizeGameEntryState: (x) => x, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, sessionStorage: { removeItem() {}, setItem() {} }, releaseReauthPendingKey: 'k',
     refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, loadSocialOnce() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {},
+    loadDeferredScript: async () => {}, // app.js enterGameUnguarded awaits the asset resolver script; not this test's subject
     accountPreferences: null, window: {}, streamWatchdog: null, eventTimer: null, socialTimer: null, eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null, eventPollFailures: 0, socialPollFailures: 0,
   });
   runClassic(FAST(slice('let connectionLock = null;', 'const characterBaseStatKeys')), c);

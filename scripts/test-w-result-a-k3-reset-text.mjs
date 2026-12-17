@@ -17,13 +17,14 @@ const id = '11111111-2222-4333-8444-555555555555';
 function harness(type) {
   const nodes = new Map(), node = (key) => { if (!nodes.has(key)) nodes.set(key, { textContent: '' }); return nodes.get(key); };
   const context = { $: node, renderCharacterResetState() {}, console, setTimeout, clearTimeout, AbortController,
-    lastState: { character: { charId: 7 } }, characterResetCharId: 7 };
+    lastState: { character: { charId: 7 } }, characterResetCharId: 7, reads: 0,
+    async refreshCharacterResetInfo() { context.reads += 1; } };
   context.globalThis = context;
   loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
-  vm.runInNewContext(`let characterResetPending = ${JSON.stringify(type)}, characterResetPendingCommandId = ${JSON.stringify(id)};
+  vm.runInNewContext(`let characterResetPending = ${JSON.stringify(type)}, characterResetPendingCommandId = ${JSON.stringify(id)}, characterResetInfo = {stat: {remainingSeconds: 0}, skill: {remainingSeconds: 0}};
     ${fn('settleResetCommand')}
-    this.settle = settleResetCommand; this.pending = () => [characterResetPending, characterResetPendingCommandId];`, context);
-  return { settle: (row) => context.settle(row), pending: () => [...context.pending()], text: (kind) => node(kind === 'stat' ? '#statNotice' : '#skillNotice').textContent };
+    this.settle = settleResetCommand; this.pending = () => [characterResetPending, characterResetPendingCommandId]; this.info = () => characterResetInfo;`, context);
+  return { settle: (row) => context.settle(row), pending: () => [...context.pending()], info: () => context.info(), reads: () => context.reads, text: (kind) => node(kind === 'stat' ? '#statNotice' : '#skillNotice').textContent };
 }
 
 // Every code a reset row can carry: Native REJECT / UNCERTAIN codes (pinned), the web's own codes, lowercase Native codes, and codes nobody has heard of.
@@ -67,9 +68,14 @@ test('K3: a closed row with an uncertain result says the result is unknown, not 
   assert.deepEqual(h.pending(), [null, null]);
 });
 
-test('K3: a CONFIRMED row writes no notice and clears only the command id (unchanged)', () => {
-  const h = harness('stat');
+// G8L-211 ui-fixes (R52): CONFIRMED used to clear only the command id, so the row kept saying 伺服器確認中 until re-entry.
+for (const type of ['stat', 'skill']) test(`K3: a CONFIRMED ${type} reset writes no notice, clears the pending reset and re-reads the cooldown once`, () => {
+  const h = harness(type);
   h.settle({ commandId: id, charId: 7, status: 'CONFIRMED' });
-  assert.equal(h.text('stat'), '');
-  assert.deepEqual(h.pending(), ['stat', null]);
+  assert.equal(h.text(type), '');
+  assert.deepEqual(h.pending(), [null, null]);
+  assert.equal(h.info(), null, 'the pre-reset cooldown (0 s) is not shown as 可立即重置 while the re-read is in flight');
+  assert.equal(h.reads(), 1);
+  h.settle({ commandId: id, charId: 7, status: 'CONFIRMED' });
+  assert.equal(h.reads(), 1, 'a repeated frame for the settled command reads nothing');
 });
