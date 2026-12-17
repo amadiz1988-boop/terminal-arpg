@@ -128,14 +128,16 @@ test('search by Chinese, English and item ID; cards render 5.00%, other items on
     assert.ok(hit.rows.every((row) => row.droppers.every((d) => d.rateText === '5.00%')));
     assert.ok(hit.rows.some((row) => row.map === 'prt_fild08' && row.droppers.some((d) => d.mobName === '波利')));
   }
-  const [jellopy] = search.search(index, '909');
-  assert.equal(jellopy.item.zh, '傑勒比結晶');
-  assert.ok(jellopy.rows.every((row) => row.droppers.every((d) => d.rateText === '會掉')), 'no raw rate for non-cards');
+  // R8 (D31): Jellopy is sold by the World Tree merchant, so no monster drops it (Zeny instead); Club is still a drop.
+  assert.deepEqual(search.search(index, '傑勒比結晶'), [], 'an item no monster drops is not found');
+  const [club] = search.search(index, '1502');
+  assert.equal(club.item.zh, '木錘');
+  assert.ok(club.rows.every((row) => row.droppers.every((d) => d.rateText === '會掉')), 'no raw rate for non-cards');
   assert.equal(search.dropText(false, [7000], false), '會掉');
   assert.equal(search.dropText(false, [5000], true), 'MVP 獎勵');
   assert.equal(search.dropText(true, [500, 500], false), '5.00%／5.00%');
   assert.equal(search.dropText(true, [500], true), 'MVP 獎勵 5.00%');
-  assert.equal(search.search(index, 'Jellopy')[0].item.id, 909);
+  assert.equal(search.search(index, 'Club')[0].item.id, 1502);
   assert.equal(search.rateText(500), '5.00%');
   assert.equal(search.rateText(1), '0.01%');
   assert.deepEqual(search.search(index, '  '), []);
@@ -156,7 +158,7 @@ test('search by Chinese, English and item ID; cards render 5.00%, other items on
 
 test('one row per open map, every dropper with its rate, maps ascending by lowest dropper level', () => {
   const allowed = new Set(['prt_fild08', 'pay_fild01', 'prt_maze03', 'gef_dun01']);
-  const [hit] = search.search(index, '傑勒比結晶', {allowedMaps: allowed, mapNames: {prt_fild08: '普隆德拉原野 08'}});
+  const [hit] = search.search(index, '木錘', {allowedMaps: allowed, mapNames: {prt_fild08: '普隆德拉原野 08'}});
   assert.ok(hit.rows.length > 1);
   assert.ok(hit.rows.every((row) => allowed.has(row.map)));
   assert.equal(new Set(hit.rows.map((row) => row.map)).size, hit.rows.length, 'one row per map');
@@ -170,10 +172,11 @@ test('one row per open map, every dropper with its rate, maps ascending by lowes
     const [a, b] = [hit.rows[i - 1], hit.rows[i]];
     assert.ok(a.level < b.level || (a.level === b.level && a.mapName.localeCompare(b.mapName, 'zh-Hant') <= 0));
   }
-  // Evil Horn on prt_maze03: Baphomet Jr. drops it, Baphomet (MVP) gives it as MVP 獎勵; one row.
-  const [horn] = search.search(index, '923', {allowedMaps: new Set(['prt_maze03'])});
+  // Carnium on thor_v03: four monsters drop it, Ifrit (MVP) gives it as MVP 獎勵; one row. (R8, D31: Evil Horn's Baphomet Jr. drop
+  // has been Zeny since G8L-105, so it now has no dropper next to its MVP reward.)
+  const [horn] = search.search(index, '6223', {allowedMaps: new Set(['thor_v03'])});
   assert.deepEqual(horn.rows[0].droppers.map((d) => [d.mobId, d.mvp, d.mvpReward, d.rateText]),
-    [[1101, false, false, '會掉'], [1039, true, true, 'MVP 獎勵']]);
+    [[1830, false, false, '會掉'], [1829, false, false, '會掉'], [1831, false, false, '會掉'], [2675, false, false, '會掉'], [1832, true, true, 'MVP 獎勵']]);
   // An item only an MVP reward gives still lists its map.
   const [doll] = search.search(index, '750');
   assert.deepEqual(doll.rows.map((row) => [row.map, row.droppers.map((d) => d.rateText)]), [['prt_maze03', ['MVP 獎勵']]]);
@@ -181,7 +184,7 @@ test('one row per open map, every dropper with its rate, maps ascending by lowes
   const both = {maps: {m: 'M'}, mobs: {1: ['Boss', 9, 1]}, items: [{id: 1, en: 'X', card: true, drops: [['m', 1, 500, 1]],
     mvpDrops: [['m', 1, 500, 2]]}]};
   assert.deepEqual(search.search(both, '1')[0].rows[0].droppers.map((d) => d.rateText), ['5.00%', 'MVP 獎勵 5.00%']);
-  assert.equal(horn.rows[0].level, index.mobs[1101][1]);
+  assert.equal(horn.rows[0].level, index.mobs[1830][1]);
   // Equal lowest level falls back to the map name, then the map ID.
   const tie = {maps: {b_map: '乙', a_map: '乙', c_map: '甲'}, mobs: {1: ['A', 10], 2: ['B', 10], 3: ['C', 5]},
     items: [{id: 1, en: 'X', drops: [['b_map', 1, 100], ['a_map', 2, 100], ['c_map', 1, 100], ['c_map', 3, 50]]}]};
@@ -230,7 +233,7 @@ test('committed gzip decodes to the committed JSON with a machine-independent he
   assert.deepEqual(gzip.subarray(0, 10), gzipIndex(text).subarray(0, 10));
   assert.equal(gzip.readUInt32LE(4), 0, 'MTIME 0');
   assert.equal(gzip[3], 0, 'no file name or extra fields');
-  assert.ok(gzip.length < text.length / 4, `gzip ${gzip.length} bytes`);
+  assert.ok(gzip.length < Buffer.byteLength(text) / 4, `gzip ${gzip.length} bytes`);
   assert.equal(gunzipSync(gzipIndex('{"a":1}')).toString(), '{"a":1}');
 });
 

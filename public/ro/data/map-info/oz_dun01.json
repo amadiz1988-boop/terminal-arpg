@@ -57,30 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6245,
-          "aegisName": "Black_Powder",
-          "name": "黑色粉末",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著暗黑光的粉末很容易沾在手上, 需小心不要進到眼睛裏。\n重量: 01"
-        },
-        {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
           "name": "鍺金原石",
@@ -116,6 +92,16 @@
           "slots": 0,
           "description": "DEF+50，受到暗屬性敵人的物理/魔法傷害-10%。\n系列 : 卡片\n裝備 : 鎧甲\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 150
+        }
       ]
     },
     {
@@ -143,42 +129,6 @@
         "npc/re/mobs/dungeons/oz_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 908,
-          "aegisName": "Spawn",
-          "name": "青蛙蛋",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物羅達蛙取下來的卯,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7096,
-          "aegisName": "Cold_Magma",
-          "name": "凝固的岩漿",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有豐富礦物質的岩漿之角,把它融化掉好好提煉的話,可以做出好東西的樣子。\n\n重量: 1"
-        },
-        {
-          "itemId": 918,
-          "aegisName": "Sticky_Webfoot",
-          "name": "粘糊的蹼",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "割下有蹼的怪物的後腳得來的物品。可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -215,6 +165,20 @@
           "slots": 0,
           "description": "地屬性魔法傷害+35%。\n使用技能時，SP消耗量+10%。\n系列 : 卡片\n裝備 : 飾品(左)\n重量 : 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 70,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 554,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -242,30 +206,6 @@
         "npc/re/mobs/dungeons/oz_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
-          "itemId": 7098,
-          "aegisName": "Live_Coal",
-          "name": "火種",
-          "ratePerTenThousand": 900,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "火苗還沒有完全熄滅,看到紅色的部份,還剩下氧氣在燃燒的型態。\n\n重量: 1"
-        },
         {
           "itemId": 25730,
           "aegisName": "Zelunium_Ore",
@@ -301,6 +241,16 @@
           "defense": 0,
           "slots": 0,
           "description": "ATK+5。\n對火屬性敵人的物理傷害+10%，對不死型、惡魔型的暴擊率+15%。\n系列 : 卡片\n裝備 : 披肩\n重量 : 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 462,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 319,
+          "ratePerTenThousand": 900
         }
       ]
     }

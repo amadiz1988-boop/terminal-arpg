@@ -73,102 +73,39 @@
       "sourceFiles": [
         "npc/re/mobs/dungeons/ice_dun.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
+          "amount": 330,
+          "ratePerTenThousand": 500
         },
         {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
+          "amount": 330,
+          "ratePerTenThousand": 500
         },
         {
-          "itemId": 6257,
-          "aegisName": "Ice_Crystal",
-          "name": "冰結晶",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明的冰結晶\n重量: 1"
+          "amount": 50,
+          "ratePerTenThousand": 250
         },
         {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
+          "amount": 330,
+          "ratePerTenThousand": 250
         },
         {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
+          "amount": 330,
+          "ratePerTenThousand": 250
         },
         {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
+          "amount": 330,
+          "ratePerTenThousand": 250
         },
         {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
+          "amount": 330,
+          "ratePerTenThousand": 250
         },
         {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
+          "amount": 330,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -262,30 +199,6 @@
       ],
       "drops": [
         {
-          "itemId": 7561,
-          "aegisName": "Ice_Heart",
-          "name": "冰心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬冰凍過的心臟, 非常冰請小心你的手\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -296,18 +209,6 @@
           "defense": 0,
           "slots": 0,
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 25,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
         },
         {
           "itemId": 15026,
@@ -334,18 +235,6 @@
           "description": "用冰晶所做成的拳套。有時候顯現的冷氣息能讓所有的東西冷凍。 當冷氣發動時會出現使全身冷凍般的寒氣, 對穿戴者不會給予任何的影響\n當攻擊時, 以較低的機率對自己使用 自動念咒、水屬性附加Lv.5。\n系列: 拳套  攻擊: 80\n重量: 65\n武器等級: 3\n要求等級: 75\n裝備: 祭司/武道家"
         },
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4415,
           "aegisName": "Snowier_Card",
           "name": "雪獸卡片",
@@ -356,6 +245,24 @@
           "defense": 0,
           "slots": 0,
           "description": "怪物死亡時以較高機率會掉落霜淇淋, 用霜淇淋恢復時恢復量+100%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 303,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -417,30 +324,6 @@
       ],
       "drops": [
         {
-          "itemId": 7561,
-          "aegisName": "Ice_Heart",
-          "name": "冰心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬冰凍過的心臟, 非常冰請小心你的手\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -465,30 +348,6 @@
           "description": "冷冰冰結凍的弓, 是否能正常拉弓是有點疑問。\n有機率把對象給冰凍。\n當裝備水靈箭矢時, 攻擊傷害+25%。\n系列: 弓箭 攻擊: 100\n重量: 140\n武器等級: 3\n要求等級: 55\n裝備: 弓箭手系列/流氓"
         },
         {
-          "itemId": 6253,
-          "aegisName": "Cold_Ice",
-          "name": "急凍冰塊",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常冰的冰塊\n重量: 1"
-        },
-        {
-          "itemId": 6256,
-          "aegisName": "Ice_Fragment",
-          "name": "碎冰塊",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將大冰塊打碎而成的碎塊\n重量: 1"
-        },
-        {
           "itemId": 2860,
           "aegisName": "Aqua_Orb",
           "name": "水精靈靈球",
@@ -511,6 +370,24 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時有機率會觸發冰箭術Lv.2\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 303,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -540,42 +417,6 @@
       ],
       "drops": [
         {
-          "itemId": 7561,
-          "aegisName": "Ice_Heart",
-          "name": "冰心臟",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬冰凍過的心臟, 非常冰請小心你的手\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
-          "itemId": 749,
-          "aegisName": "Frozen_Rose",
-          "name": "冰雕玫瑰",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用冰塊雕刻而成的,是一位住在寒冷地方相當知名的雕刻家的作品,是具有異國風味的禮物。\n\n重量: 1"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -600,30 +441,6 @@
           "description": "具有水屬性之風魔飛鏢, 揮舞時會飄雪。\nMATK+50。\n近距離物理攻擊時有較低機率觸發自動念咒 冰晶落Lv.1(依自己習得等級觸發)\n系列: 風魔飛鏢 攻擊: 200\n重量: 150  屬性: 水\n武器等級: 4\n要求等級: 110\n裝備: 忍者系列"
         },
         {
-          "itemId": 6253,
-          "aegisName": "Cold_Ice",
-          "name": "急凍冰塊",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常冰的冰塊\n重量: 1"
-        },
-        {
-          "itemId": 995,
-          "aegisName": "Mistic_Frozen",
-          "name": "水靈原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有水屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 4417,
           "aegisName": "Ice_Titan_Card",
           "name": "冰巨人卡片",
@@ -634,6 +451,28 @@
           "defense": 0,
           "slots": 0,
           "description": "VIT+2, 受到物理, 魔法傷害時有機率10秒鐘 DEF+10\n系列: 卡片\n裝置: 鞋類\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 303,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 17500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -663,42 +502,6 @@
       ],
       "drops": [
         {
-          "itemId": 7561,
-          "aegisName": "Ice_Heart",
-          "name": "冰心臟",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬冰凍過的心臟, 非常冰請小心你的手\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
-          "itemId": 749,
-          "aegisName": "Frozen_Rose",
-          "name": "冰雕玫瑰",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用冰塊雕刻而成的,是一位住在寒冷地方相當知名的雕刻家的作品,是具有異國風味的禮物。\n\n重量: 1"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -723,30 +526,6 @@
           "description": "具有水屬性之風魔飛鏢, 揮舞時會飄雪。\nMATK+50。\n近距離物理攻擊時有較低機率觸發自動念咒 冰晶落Lv.1(依自己習得等級觸發)\n系列: 風魔飛鏢 攻擊: 200\n重量: 150  屬性: 水\n武器等級: 4\n要求等級: 110\n裝備: 忍者系列"
         },
         {
-          "itemId": 6253,
-          "aegisName": "Cold_Ice",
-          "name": "急凍冰塊",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常冰的冰塊\n重量: 1"
-        },
-        {
-          "itemId": 995,
-          "aegisName": "Mistic_Frozen",
-          "name": "水靈原石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有水屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 4417,
           "aegisName": "Ice_Titan_Card",
           "name": "冰巨人卡片",
@@ -757,6 +536,28 @@
           "defense": 0,
           "slots": 0,
           "description": "VIT+2, 受到物理, 魔法傷害時有機率10秒鐘 DEF+10\n系列: 卡片\n裝置: 鞋類\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 303,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 17500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 250
         }
       ]
     },

@@ -66,21 +66,118 @@
         "ops/ro-stack/dashboard/app.js"
       ],
       "globals": {
+        "GFX_LABEL": "readonly",
+        "MUSIC_REAL_END_S": "readonly",
+        "MUSIC_RETRY_MS": "readonly",
         "RainbowWorldMap": "readonly",
         "RainbowWorldMapConfig": "readonly",
         "StateDelta": "readonly",
         "applyChatFilter": "readonly",
         "applyChatReadiness": "readonly",
+        "applyWebExperienceTelemetry": "readonly",
+        "attachCardArtPreviewData": "readonly",
+        "attachItemDetailData": "readonly",
+        "beginExperienceTrace": "readonly",
+        "beginLatencyInteraction": "readonly",
+        "bindItemName": "readonly",
+        "cardPickerCurrent": "readonly",
         "chatCapabilityReady": "readonly",
         "chatChannelBadges": "readonly",
         "chatChannelDefs": "readonly",
         "chatChannelUnwired": "readonly",
         "chatErrorText": "readonly",
         "chatPrerequisitesMet": "readonly",
+        "closeCardArtPreview": "readonly",
+        "closeCardMergeDialog": "readonly",
+        "combatAudio": "readonly",
+        "combatAudioAssetLoads": "readonly",
+        "combatAudioBufferLoads": "readonly",
+        "combatAudioBuffers": "readonly",
+        "combatAudioContext": "writable",
+        "combatAudioCursor": "readonly",
+        "combatSounds": "readonly",
+        "completeLatencyInteraction": "readonly",
+        "createItemIcon": "readonly",
+        "createWebViewerId": "readonly",
+        "currentShowcaseLayers": "readonly",
+        "damageFloatFontFamilies": "readonly",
+        "defaultAudio": "readonly",
         "defaultVisibleChatChannels": "readonly",
+        "equipmentSlotBits": "readonly",
+        "equippedItemEntries": "readonly",
+        "firstJobs": "readonly",
+        "flushWebExperienceTelemetry": "readonly",
+        "gfxSetting": "readonly",
+        "gfxShown": "writable",
+        "gfxStepped": "writable",
+        "glassSetting": "readonly",
+        "hasInventoryIdentity": "readonly",
+        "inventoryIdentityKey": "readonly",
+        "inventoryIdentityOf": "readonly",
+        "inventoryMatchesIdentity": "readonly",
+        "jobNames": "readonly",
+        "layerAnchorOffset": "readonly",
+        "localizedItemDisplayName": "readonly",
+        "mapMusicSource": "readonly",
+        "mapNames": "readonly",
+        "markExperienceAuthoritative": "readonly",
+        "markExperienceRequest": "readonly",
+        "markExperienceResponse": "readonly",
+        "minimapFreshnessTelemetryLastAt": "writable",
+        "minimapMotionRumSnapshot": "readonly",
+        "minimapTelemetryLastAt": "writable",
+        "minimapTelemetryLastPosition": "writable",
+        "musicAudible": "readonly",
+        "musicContext": "writable",
+        "musicFailures": "writable",
+        "musicImmersive": "readonly",
+        "musicPlaylistIndex": "writable",
+        "musicPlaylistKey": "writable",
+        "musicResting": "writable",
+        "musicRetryTimer": "writable",
+        "names": "readonly",
+        "nodeInventoryIdentity": "readonly",
+        "noteMinimapDeliveryGap": "readonly",
+        "observeVisibleChange": "readonly",
+        "officialCombatSoundRoot": "readonly",
+        "officialDamageSources": "readonly",
+        "openCardMergeDialog": "readonly",
+        "parseServerTiming": "readonly",
+        "preloadCharacterShowcase": "readonly",
+        "prepareCharacterSelectionCore": "readonly",
+        "rankingJobIds": "readonly",
+        "rankingState": "readonly",
+        "renderCharacterSelectionSummary": "readonly",
+        "renderCharacterShowcase": "readonly",
         "renderChatChannelSettings": "readonly",
+        "renderInventory": "readonly",
+        "reportHuntDiary": "readonly",
+        "reportPushApplyFailure": "readonly",
         "selectChatChannel": "readonly",
-        "selectChatSendChannel": "readonly"
+        "selectChatSendChannel": "readonly",
+        "selectedCardIdentity": "readonly",
+        "sendWebExperienceTelemetry": "readonly",
+        "setAuthLoading": "readonly",
+        "setInventory": "readonly",
+        "setInventoryLoading": "readonly",
+        "setMusicImmersive": "readonly",
+        "settleExperienceTrace": "readonly",
+        "setupCardArtPreview": "readonly",
+        "setupCardMergeDialog": "readonly",
+        "setupCharacterShowcase": "readonly",
+        "showcaseAsset": "readonly",
+        "showcaseCycleDuration": "readonly",
+        "showcaseDirectionLabels": "readonly",
+        "showcaseLayersFor": "readonly",
+        "showcasePreloads": "readonly",
+        "syncAdminSurfaceLink": "readonly",
+        "taskInProgress": "readonly",
+        "travelCueKeys": "readonly",
+        "travelCueSessions": "readonly",
+        "userMapPlaylist": "readonly",
+        "userMapPlaylists": "readonly",
+        "webExperienceTelemetry": "readonly",
+        "webLatencyTrace": "readonly"
       }
     },
     {
@@ -133,6 +230,77 @@
         "loadSocialOnce": "readonly"
       }
     },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/player-items.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "bindItemName": "readonly",
+        "cardArtPreviewAnchor": "writable",
+        "cardArtPreviewHideTimer": "writable",
+        "cardArtPreviewReturnFocus": "writable",
+        "cardMergeReturnFocus": "writable",
+        "characterShowcase": "readonly",
+        "equipmentTooltip": "readonly",
+        "inventoryCategory": "readonly",
+        "inventoryItemClickTimer": "writable",
+        "inventoryItems": "writable",
+        "inventoryLoading": "writable",
+        "lastState": "readonly",
+        "localizedItemDisplayName": "readonly",
+        "optimisticItemActions": "readonly",
+        "pendingItemCommands": "readonly",
+        "pushedStateWaiters": "readonly",
+        "roAssetTooltip": "readonly",
+        "selectedCardBinId": "writable",
+        "selectedCardInventoryIndex": "writable",
+        "selectedCardItemKey": "writable",
+        "setItemActionNotice": "readonly",
+        "taskCommandPendingUntil": "readonly"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/player-showcase.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "captureClassicAccountScope": "readonly",
+        "characterShowcase": "readonly",
+        "currentShowcaseLayers": "readonly",
+        "loadCharacterShowcase": "readonly",
+        "noviceFallbackAllowed": "readonly",
+        "paperdollAsset": "readonly",
+        "playConfirmedJobChangeSound": "readonly",
+        "preloadShowcaseSource": "readonly"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/player-tables.js"
+      ],
+      "globals": {
+        "audioPrefs": "readonly",
+        "masterGain": "readonly",
+        "musicMapContext": "readonly",
+        "odinRblStage": "readonly",
+        "setMusicContext": "readonly"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/player-telemetry.js"
+      ],
+      "globals": {
+        "authenticated": "readonly",
+        "minimapMotionGaps": "readonly",
+        "minimapMotionLastAuthoritativeAt": "writable",
+        "minimapMotionLastMap": "writable",
+        "minimapMotionLastReceivedAt": "writable",
+        "stateStreamSession": "readonly"
+      }
+    },
     { "files": ["__scripts/classic-script-globals.json-end__"] },
     {
       "files": [
@@ -155,6 +323,10 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-tables.js",
+        "ops/ro-stack/dashboard/player-telemetry.js",
+        "ops/ro-stack/dashboard/player-items.js",
+        "ops/ro-stack/dashboard/player-showcase.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {
