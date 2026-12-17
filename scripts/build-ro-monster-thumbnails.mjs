@@ -28,6 +28,9 @@ const RECORD = join(repo, 'docs/project-control/g211-monster-thumbs-v1-private-a
 const SIZE = 96, RAW = 512;
 const CONVERSION = 'ACT/SPR first idle frame to lossless WebP';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+// Monsters whose first idle frame is not the monster: ACT action index to draw instead (8 directions per action; 16 = attack, S).
+// 1789 Icicle (冰柱): its idle frame 0 is only the ground shadow (the ice spike appears in the attack), owner 12/18 G8L-211.
+const FRAME_ACTION = { 1789: 16 };
 
 // Monsters map-info showed as 怪物 #id (no twRO name): the project's series wording (monsters.json C1-C5 = 迅捷/雄壯/菁英/憤怒/狡猾 +
 // base name, 270 entries; G_ = the base name, e.g. G_PORING 波利) or the nearest family name (S_DUMMY_100_* 訓練用石柱).
@@ -108,10 +111,10 @@ function sourceOf(id) {
   const spr = findFile(root, logical + '.spr'), act = findFile(root, logical + '.act');
   return spr && act ? { spr, act, name: posix.basename(logical).toLowerCase() } : { missing: 'not-in-client', detail: logical };
 }
-async function render(sprPath, actPath) {
+async function render(sprPath, actPath, action = 0) {
   const spr = decodeSpr(readFileSync(sprPath)), act = decodeAct(readFileSync(actPath));
   const canvas = Buffer.alloc(RAW * RAW * 4);
-  composeLayers(spr, act.actions[0]?.frames[0]?.layers ?? [], canvas, RAW, RAW, RAW / 2, RAW / 2);
+  composeLayers(spr, act.actions[action]?.frames[0]?.layers ?? [], canvas, RAW, RAW, RAW / 2, RAW / 2);
   let l = RAW, t = RAW, r = -1, b = -1;
   for (let y = 0; y < RAW; y++) for (let x = 0; x < RAW; x++)
     if (canvas[(y * RAW + x) * 4 + 3]) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
@@ -148,10 +151,11 @@ for (const id of [...mapIds].sort((a, b) => a - b)) {
   if (entry.thumbnail) continue;
   const src = sourceOf(id);
   if (src.missing) { missing.push({ mobId: id, reason: src.missing, ...(src.detail ? { detail: src.detail } : {}) }); continue; }
-  const sprBytes = readFileSync(src.spr), actBytes = readFileSync(src.act), look = sha256(sprBytes) + sha256(actBytes);
+  const action = FRAME_ACTION[id] ?? 0;
+  const sprBytes = readFileSync(src.spr), actBytes = readFileSync(src.act), look = sha256(sprBytes) + sha256(actBytes) + (action ? `@${action}` : '');
   let webPath = lookPath.get(look);
   if (!webPath) {
-    const webp = await render(src.spr, src.act);
+    const webp = await render(src.spr, src.act, action);
     if (!webp) { missing.push({ mobId: id, reason: 'blank-idle-frame' }); continue; }
     let name = src.name.replace(/[^0-9a-z_]/g, '_');
     if (usedNames.has(name)) name = `${name}_${id}`;
@@ -163,7 +167,8 @@ for (const id of [...mapIds].sort((a, b) => a - b)) {
   }
   if (files.has(webPath)) files.get(webPath).mobIds.push(id); else sharedWithExisting[id] = webPath; // same SPR+ACT bytes as an existing portrait
   const known = files.get(webPath) ?? { sha256: index.entries.find((e) => e.thumbnail?.webPath === webPath).thumbnail.webSha256 };
-  entry.thumbnail = { webPath, webSha256: known.sha256, width: SIZE, height: SIZE, conversion: CONVERSION, verified: true };
+  entry.thumbnail = { webPath, webSha256: known.sha256, width: SIZE, height: SIZE,
+    conversion: action ? `ACT/SPR action ${action} first frame to lossless WebP (idle frame is only a shadow)` : CONVERSION, verified: true };
 }
 const list = [...files.values()].sort((a, b) => a.path.localeCompare(b.path));
 const record = {
