@@ -10,12 +10,13 @@ import {
   resolveMonsterDisplayName,
 } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { parseMobDbNames } from '../.agents/skills/ro-asset-index/scripts/normalize-monster-names.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
 const han = /[\u3400-\u9fff]/u;
 
-const appSource = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+const appSource = await playerPageSource();
 const resolverSource = await readFile(
   'ops/ro-stack/dashboard/ro-asset-resolver.js',
   'utf8',

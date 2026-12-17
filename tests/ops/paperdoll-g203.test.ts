@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { dashboardAssetUrl, generatedDashboardHtml } from '../../scripts/lib/dashboard-asset-version-test.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 // G8L-203: equipment-window paper doll (job body, integer fit) and pet display setting.
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
@@ -72,7 +73,7 @@ describe('G8L-203 paper doll job body', () => {
     expect(fit.jobChanged({ charId: 9, classId: 1 }, stale, { jobId: 1 })).toBe(false);
     expect(fit.jobChanged({ charId: 8, classId: 0 }, stale, { jobId: 1 })).toBe(false);
     expect(fit.jobChanged(null, stale, { jobId: 1 })).toBe(false);
-    const app = read('app.js');
+    const app = playerPageSource().replace(/\r\n/g, '\n');
     expect(extractFunction(app, 'setEquipment')).toContain('c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;');
     expect(extractFunction(app, 'setCharacterHeader')).toContain(
       'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
@@ -383,7 +384,7 @@ describe('G8L-211 R5 character-select portrait follows the roBrowser select canv
   });
 
   it('character-select mount asks for fine and the paperdoll forwards it to fitLayout', () => {
-    expect(read('app.js')).toContain("canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒', fine: true");
+    expect(playerPageSource().replace(/\r\n/g, '\n')).toContain("canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒', fine: true");
     expect(read('appearance-paperdoll.mjs')).toContain("fine ? 'fine' :");
   });
 });

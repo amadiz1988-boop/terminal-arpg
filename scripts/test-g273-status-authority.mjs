@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
 import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // Registry diagnostic mode: bounded, offline and hidden on Windows.
 if (process.argv.includes('--json')) {
@@ -38,7 +39,7 @@ const optionalStart = dashboard.indexOf('\nfunction optionalNumber(') + 1;
 assert.ok(optionalStart > 0, 'optionalNumber moved: update this replay');
 const optionalNumber = vm.runInNewContext(`(${dashboard.slice(optionalStart,
   dashboard.indexOf('\n}', optionalStart) + 2)})`);
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 // G8L-211: the Start/Stop enable predicate moved from app.js into StateDelta.syncAutomationControls.
 const stateDelta = read('ops/ro-stack/dashboard/state-delta.js');
 // Stop at the next declaration: compatible with the SSE branch's extra writer.

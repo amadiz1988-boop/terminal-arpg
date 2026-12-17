@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
@@ -51,7 +52,7 @@ check(
   /!dedicatedArt && asset\?\.webPath/.test(kit),
 );
 
-const app = read(join(dashboard, 'app.js'));
+const app = playerPageSource();
 check('detail data attaches item+resolved once', /__roItemDetail = \{ item, resolved \}/.test(app));
 check('preview renders through RoItemDetail', /RoOriginalUiKit\?\.RoItemDetail/.test(app));
 check('description art priority shared by dashboard', /function descriptionArtOf\(resolved\)/.test(app));

@@ -9,6 +9,7 @@ import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const {StateSseBroker} = await import('../ops/ro-stack/state-sse.mjs');
 await import('../ops/ro-stack/dashboard/state-delta.js'); // classic script: sets globalThis.StateDelta (module import so the mutation hook can see it)
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -77,7 +78,7 @@ test('service page push does not subscribe to position (map still arrives from f
 });
 
 test('dashboard page stream registers no position listener', () => {
-  assert.doesNotMatch(read('ops/ro-stack/dashboard/app.js'), /addEventListener\(\s*['"]position['"]/);
+  assert.doesNotMatch(playerPageSource(), /addEventListener\(\s*['"]position['"]/);
 });
 
 test('push read model does not overlay an aux position on the mirrored Native position', () => {

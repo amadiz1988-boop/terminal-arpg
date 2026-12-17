@@ -23,9 +23,10 @@ import {httpErrorStatus} from '../ops/ro-stack/http-error-status.mjs';
 import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import {COMMAND_TABLE} from '../ops/ro-stack/command-table.mjs';
 import {classifySupportMutation, SUPPORT_SESSION_MODE} from '../ops/ro-stack/support-session.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const source = readRepo('ops/ro-stack/dashboard.mjs');
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 
 function fixture(mode) {
   const calls = {sql: 0, command: 0, wait: 0, replay: 0};

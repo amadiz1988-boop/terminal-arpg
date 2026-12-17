@@ -7,10 +7,11 @@ import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const repo = join(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
-const appSource = readFileSync(join(DASH, 'app.js'), 'utf8');
+const appSource = playerPageSource();
 const ast = ts.createSourceFile('app.js', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 // 頂層宣告原文：函式整段；const 只取該宣告子句。
 function declarations(names) {

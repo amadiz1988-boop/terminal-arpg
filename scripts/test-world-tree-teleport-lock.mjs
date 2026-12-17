@@ -11,6 +11,7 @@ import {createHubReturn, hubReturnPendingKey, definitiveRefusal, HUB_RETURN_TIME
 import {ServiceEntrySession, serviceRequest} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const dash = (file) => read(`../ops/ro-stack/dashboard/${file}`);
 // Minimal DOM: buttons matched by id / attribute selectors, capture-phase click dispatch.
@@ -120,7 +121,7 @@ test('every World Tree entry in index.html is covered and every holder is wired'
   assert.ok(portalButtons.length >= SERVICE_KINDS.length + 1, 'portal buttons found');
   for (const button of portalButtons) assert.match(button, /data-world-tree-service="/, `covered by ${TELEPORT_LOCK_ENTRIES.join(',')}`);
   assert.match(html, /<button type="button" id="hubReturnService"/);
-  const view = dash('service-entry.mjs'), back = dash('world-tree-return.mjs'), app = dash('app.js');
+  const view = dash('service-entry.mjs'), back = dash('world-tree-return.mjs'), app = playerPageSource().replace(/\r\n/g, '\n');
   assert.match(view, /teleportLock\?\.addEntries\(\.\.\.Object\.keys\(titles\)/, 'service tabs registered');
   assert.match(view, /if\(locked\)serviceLock\?\?=teleportLock\.claim\('service-entry'\);else\{teleportLock\.release\(serviceLock\);serviceLock=null;\}/);
   assert.match(view, /if\(!serviceLock&&!\(serviceLock=teleportLock\.claim\('service-entry'\)\)\)\{paint\('ERROR','WORLD_TREE_TELEPORT_BUSY'\);return;\}/);

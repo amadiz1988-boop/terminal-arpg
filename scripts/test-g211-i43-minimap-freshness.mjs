@@ -15,9 +15,10 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { full, delta } from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (file) => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
-const app = read('app.js');
+const app = playerPageSource();
 // The real numbers: the client liveness window (app.js) and the server heartbeat cadence (state-sse.mjs default).
 const appHeartbeatMs = Number(/^const stateStreamHeartbeatMs = ([\d_]+);/m.exec(app)?.[1].replaceAll('_', ''));
 const serverHeartbeatMs = Number(/^\s*heartbeatMs = ([\d_]+),/m.exec(readFileSync(new URL('../ops/ro-stack/state-sse.mjs', import.meta.url), 'utf8'))?.[1].replaceAll('_', ''));

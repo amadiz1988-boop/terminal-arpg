@@ -17,6 +17,7 @@ import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // Loaded dynamically so a missing module is a behavioural FAIL per case, not a crash of the whole file.
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js').catch(() => {});
@@ -24,7 +25,7 @@ const guard = globalThis.SupplyTravelGuard;
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const source = read('../ops/ro-stack/dashboard.mjs');
-const app = read('../ops/ro-stack/dashboard/app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 function fn(name) {
   const start = source.search(new RegExp(`(?:async )?function ${name}\\(`));
   assert.ok(start >= 0, name);

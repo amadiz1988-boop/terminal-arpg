@@ -15,6 +15,7 @@ import { createFlowProbe, evaluate, validateRuntime, USER_WINDOW_MS } from './g2
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRY = JSON.parse(readFileSync(join(REPO, 'docs/g211/flow-registry.json'), 'utf8'));
@@ -196,7 +197,7 @@ test('this repo: the page left idle (game, login page, a real drop, user actions
 // PK-W3 (R-1, W-C-03/05/47/48): tabs, the background and the 角色 sheet are interest changes on the open stream, never a read or a reopen.
 // The same scenario on app.js with one of the removed lines put back must count it (so a 0 here is the page, not a blind fixture).
 test('PK-W3: 5 tab clicks, 3 trips to the background, the 角色 sheet opened and closed 3 times: 0 extra GET, 0 stream reopened', async () => {
-  const app = readFileSync(join(REPO, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+  const app = playerPageSource();
   const dir = mkdtempSync(join(tmpdir(), 'pkw3-'));
   const variant = (name, from, to) => {
     assert.equal(app.split(from).length, 2, `anchor ${name}`);

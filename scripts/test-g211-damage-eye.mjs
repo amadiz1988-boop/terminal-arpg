@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { numberDocument } from './lib/damage-gl-double.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -428,7 +429,7 @@ test('R4 an entity first recognised after the number spawned is kept once, then 
 // stays where its entity was last seen, whichever table saw it last. Six scenarios through the public entries: the real eye, the real
 // view, and the track app.js connectCombatCues hands the view (read from app.js and run against this eye, as the page runs it).
 function appTrack(eye) {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const source = playerPageSource();
   const start = source.indexOf('eyeLayer: () => odinDamageView?.damageLayer() ?? null,'), end = source.indexOf('}) };', start);
   assert.ok(start > 0 && end > start, 'app.js connectCombatCues hands the view the eye\'s layer');
   const wired = source.slice(start, end).match(/\btrack: (.+?)\s*,?\s*$/m)?.[1];

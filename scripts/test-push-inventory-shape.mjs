@@ -17,10 +17,11 @@ import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const source = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
-const client = read('ops/ro-stack/dashboard/app.js');
+const client = playerPageSource();
 const plain = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const pick = (item, keys) => Object.fromEntries(keys.map((key) => [key, plain(item?.[key])]));
 function actual(text, name, optional = false) {

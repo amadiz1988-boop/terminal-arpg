@@ -12,6 +12,7 @@ import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { base as combatBase, events as combatEvents, item as combatItem } from './fixtures/g285-combat-frame.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const context = { setTimeout, clearTimeout };
 loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: context});
 const { createDeltaClient, createStreamSession, project } = context.StateDelta;
@@ -41,7 +42,7 @@ function brokerFixture(options = {}) {
 }
 
 function appFixture() {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const source = playerPageSource();
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
@@ -62,7 +63,7 @@ function appFixture() {
   return { c, client, calls: () => calls, resolve: body => resolveApi(body) };
 }
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 function load(c, start, end) { runClassicAppInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c, app); }
 // G8L-285 removes both legacy events reads and combat-live merges. Real
 // combat frames now render rows independently of all authoritative state fields.

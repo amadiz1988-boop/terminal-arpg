@@ -14,6 +14,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { chromium } from 'playwright';
 import { createRblClientStatic, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const repo = join(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -406,7 +407,7 @@ void test('the eye tells the stage to play while Legacy\'s screen shows and to s
 });
 
 // ---- the page (app.js): the element unlocked in the open click, and the lobby's music not restarted while the original holds it ---------------------------------------------
-const APP = readFileSync(join(DASH, 'app.js'), 'utf8');
+const APP = playerPageSource();
 const APP_MUTANTS = {
   lobbyRestartsWhileHeld: ['currentMusic !== null && !odinRblStage?.lobbyHeld())', 'currentMusic !== null && true)'],
   playsWithoutTrack: ['currentMusic !== null && !odinRblStage?.lobbyHeld())', '!odinRblStage?.lobbyHeld())'], // bgm-loop: muted, the lobby has no track to play

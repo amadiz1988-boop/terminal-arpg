@@ -1,10 +1,10 @@
 import {expect, it} from 'vitest';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 // G8L-211: /api/state answers {partial, character:{charId}, pushPending} before Native's first frame (dashboard.mjs).
 // That placeholder has no stat field, so it must not log INVALID_CHARACTER_STAT_PAYLOAD; delivered-but-bad values still must.
-const src = readFileSync(new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const src = playerPageSource();
 const grab = (start: string, end: string) => src.slice(src.indexOf(start), src.indexOf(end));
 const code = `${grab('const characterBaseStatKeys', 'function mergeDomainRevisions')}`;
 function run(character: object | undefined, derived: object | undefined, source = 'state-poll') {

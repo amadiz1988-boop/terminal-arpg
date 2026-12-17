@@ -22,7 +22,8 @@ const FS = ['#version 300 es', 'precision highp float;',
   '}'].join(NL);
 const ENABLES = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
 
-export function createPanes() {
+// track(g)：odin-gfx trackGlState（iphone-hang 18:00：每幀每格不再 getParameter／isEnabled 等 GPU 同步，讀它記下的值；0 號單元沒記過就查一次記進去）；沒給就照舊查。
+export function createPanes({ track = null } = {}) {
   let prog = null, vao = null, buf = null, fbo = null, fboRead = null, scratch = null, sw = 0, sh = 0, u = null;
   const panes = new Map(); // key -> { tex, w, h, O, L, R, poly, round }
   // 編譯分兩段：start 只送出 compile／link（瀏覽器在背景做，不等），build 第一次用到時才查結果。進沉浸時就 start（prepare），
@@ -50,8 +51,9 @@ export function createPanes() {
   };
   // 動到的 GL 狀態：記下 → fn → 還原。
   function kept(g, fn) {
-    const at = g.getParameter(g.ACTIVE_TEXTURE); g.activeTexture(g.TEXTURE0);
-    const s = { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
+    const t = track?.(g, true);
+    const at = t ? t.unit : g.getParameter(g.ACTIVE_TEXTURE); g.activeTexture(g.TEXTURE0);
+    const s = t ? { read: t.readFb, draw: t.fb, tex: t.tex2d.has(g.TEXTURE0) ? t.tex2d.get(g.TEXTURE0) : t.tex2d.set(g.TEXTURE0, g.getParameter(g.TEXTURE_BINDING_2D)).get(g.TEXTURE0), sampler: t.sampler0, prog: t.program, vao: t.vao, arr: t.buffer, view: [...t.viewport], on: ENABLES.map(k => t.on[g[k]]), mask: [...t.mask], clear: [...t.clear], scissor: [...t.scissor] } : { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
       prog: g.getParameter(g.CURRENT_PROGRAM), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), arr: g.getParameter(g.ARRAY_BUFFER_BINDING), view: g.getParameter(g.VIEWPORT),
       on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE), scissor: g.getParameter(g.SCISSOR_BOX) };
     try {

@@ -9,10 +9,11 @@ import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {codedErrorBody} from '../ops/ro-stack/password-account-gate.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
-const app = read('ops/ro-stack/dashboard/app.js'), dashboard = read('ops/ro-stack/dashboard.mjs');
+const app = playerPageSource(), dashboard = read('ops/ro-stack/dashboard.mjs');
 const cut = (source, start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a); assert.ok(a >= 0 && b > a, `找不到 ${start}`); return source.slice(a, b); };
 const vm = {setTimeout, clearTimeout, AbortController};
 vm.globalThis = vm;

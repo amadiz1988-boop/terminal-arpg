@@ -12,6 +12,7 @@ import { KafraController } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { kafraCommandPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { snapshot, commandId as kafraId, syntheticTransfer } from './kafra-test-data.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -19,7 +20,7 @@ const ctx = { setTimeout, clearTimeout, AbortController };
 ctx.globalThis = ctx;
 loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: ctx});
 const D = ctx.StateDelta;
-const app = read('app.js');
+const app = playerPageSource();
 const CHECKING = '結果確認中';
 const id = '823e4567-e89b-42d3-a456-426614174000';
 const row = (status, reasonCode = null, action = 'equip_item') => ({ commandId: id, charId: 7, action, status, reasonCode, confirmedAt: 1 });

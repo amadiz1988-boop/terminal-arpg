@@ -123,6 +123,7 @@ export function installThunder({ gl, glState, WebGL, Altitude, EffectManager, ma
     return tex;
   }
   return {
+    contextRestored() { tex = null; if (vao) vao = gl.createVertexArray(); }, // G8L-211 resume-freeze：換了新的 WebGL 環境（odin-rbl-context.mjs）：閃電貼圖下次重畫，空 VAO 重建；程式由殼重放
     // 每幀（雨畫完之後）：tier＝這一刻我們的雨的降級（沒在下我們的雨＝−1）；hero＝主角實體座標 [x, y, z]；tick＝Legacy Renderer.tick（spam 的 startTick）。回 { strike, flash }。
     frame({ tier, hero, view, proj, tick }) {
       const t = now(), go = Boolean(hero) && tier >= 0 && tier < THUNDER.tier, s = clock.update(t, go);

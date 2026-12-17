@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {browserRecoveryFixture} from './lib/browser-recovery-fixture.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const base = new URL('../ops/ro-stack/dashboard/', import.meta.url);
-const source = readFileSync(new URL('app.js', base), 'utf8');
+const source = playerPageSource();
 const owner = {accountId: 3, charId: 7};
 const ids = n => Array.from({length: n}, (_, i) => `60000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
 const flush = async () => {for (let i = 0; i < 16; i++) await new Promise(resolve => setImmediate(resolve));};

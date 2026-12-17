@@ -11,6 +11,7 @@ import {createPushReadModel, createConnectionChatCache, restrictChatCapability} 
 import {publicChatCapability, partyChatCapability, whisperChatCapability, globalChatCapability, guildChatCapability} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import {FakeTransport} from './g211-notify-fixtures.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const fixture = name => readFileSync(new URL('./fixtures/qa-q08-run2/' + name, import.meta.url));
@@ -18,7 +19,7 @@ const transcript = Buffer.concat([fixture('pushes-1.jsonl'), fixture('pushes-2.j
 const records = transcript.toString('utf8').trimEnd().split('\n').map(JSON.parse);
 const social = JSON.parse(fixture('social.json'));
 const account = {accountId: 2000186, characterId: 150124, characterName: 'G257Recv2220'};
-const ast = path => ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+const ast = path => ts.createSourceFile(path, path === 'ops/ro-stack/dashboard/app.js' ? playerPageSource() : read(path), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const server = ast('ops/ro-stack/dashboard.mjs'), app = ast('ops/ro-stack/dashboard/app.js');
 const functions = (tree, names) => tree.statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text)).map(node => node.getText(tree)).join('\n');
 // AST selects executable production wiring, never a substitute implementation or a source-text assertion.

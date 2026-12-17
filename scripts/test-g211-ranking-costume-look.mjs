@@ -6,10 +6,11 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import {mountAppearancePaperdoll} from '../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const functions = (path, names) => {
-  const text = read(path), ast = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const text = path === 'ops/ro-stack/dashboard/app.js' ? playerPageSource() : read(path), ast = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const found = ast.statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name?.text));
   assert.equal(found.length, names.length, `missing function in ${path}: ${names}`);
   return found.map(n => n.getText(ast)).join('\n');

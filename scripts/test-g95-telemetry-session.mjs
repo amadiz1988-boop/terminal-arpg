@@ -6,8 +6,9 @@ import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const source = readFileSync(process.env.G95_TEST_SOURCE || new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const source = playerPageSource({ 'app.js': process.env.G95_TEST_SOURCE || undefined });
 const dashboardFile = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const section = (start, end) => {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
