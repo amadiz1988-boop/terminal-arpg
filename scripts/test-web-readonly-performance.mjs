@@ -9,10 +9,11 @@ import ts from 'typescript';
 import {parseScript} from './flow-ast.mjs';
 import {serveStaticContent} from '../ops/ro-stack/dashboard/static-content.mjs';
 import {readResponseJson} from '../ops/ro-stack/dashboard/http-read.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const source = name => readFileSync(new URL(name, root), 'utf8');
-const app = source('app.js'), ast = parseScript(app);
+const app = playerPageSource(), ast = parseScript(app);
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 function appParts(names) {
   return ast.statements.filter(node => ts.isFunctionDeclaration(node) ? names.includes(node.name?.text) :
