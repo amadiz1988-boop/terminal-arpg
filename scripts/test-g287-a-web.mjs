@@ -208,7 +208,8 @@ function readKafra(extOut, sqls = []) {
     createLiveStatusView: () => s.live, decodeHexText: v => Buffer.from(String(v), 'hex').toString('utf8'),
     kafraSnapshot: input => kafraSnapshot({ ...input, now: NOW }), kafraServiceProjection: (_map, _snapshot, legacy) => legacy,
     catalogEntry: id => ({ name: `目錄${id}` }), kafraItemStorable: () => true, resolveItemAsset: () => null,
-    persistentAgentReadModelSchemaUnavailable: () => false };
+    persistentAgentReadModelSchemaUnavailable: () => false,
+    windowReaders: () => ({ snapshot: null }) }; // PK-N5 1c: no pushed snapshot, the export read under test
   return runInNewContext(`(${fn})`, context)({ characterId: 7, accountId: 8 }).then(value => JSON.parse(JSON.stringify(value)));
 }
 test('2 readKafraSnapshot: reads extension rows 1..8 once, names them, survives a damaged row and an empty result', async () => {

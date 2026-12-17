@@ -67,7 +67,7 @@ import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapabili
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
-import {createServiceSnapshots, serviceReaders, snapshotMerchantRow} from './persistent-agent/service-snapshots.mjs';
+import {createServiceSnapshots, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
@@ -1957,6 +1957,17 @@ const jobChangeReaders = {
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
 const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
+// G8L-211 PK-N5 1c: the gacha window from the GACHA snapshot when it still is the window's content (one source); else as before.
+function gachaNativeReaders(account) {
+  const readers = windowReaders(account?.characterId, 'GACHA');
+  const pushedRow = readers.snapshot ? gachaSnapshotRow(readers.snapshot, readers.ageMs, Date.now()) : null;
+  if (!pushedRow) return jobChangeReaders;
+  return { ...jobChangeReaders, pushedRow, readState: readers.readState, readModel: readers.readModel,
+    readLive: async (charId) => {
+      const row = await readers.readLive(charId);
+      return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
+    } };
+}
 
 async function readCardSynthesisSnapshot(account) {
   const readers = windowReaders(account?.characterId, 'CARD_SYNTHESIS');
@@ -2014,6 +2025,25 @@ async function readKafraSnapshot(account) {
   if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0)
     throw new HttpError(409, 'KAFRA_OWNER_UNAVAILABLE');
   const unavailable = reason => ({ charId, accountId, consistent: false, available: false, reason });
+  // The kafra window from its rows, the same projection for the pushed snapshot and the export read.
+  function kafraWindow({ charId, accountId, state, liveRow, model, storageRow, extensionRows }) {
+    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
+    const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
+      service: kafraServiceProjection(live.map, storageRow.snapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null), storageRow, extensionRows });
+    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
+      row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
+    if (snapshot.consistent) for (const row of snapshot.inventory)
+      row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));
+    return snapshot;
+  }
+  // G8L-211 PK-N5 1c: the window's storage rows came with the snapshot Native pushed when it opened (one source, no SQL here);
+  // without one (no SVC, lost, stale, an old Native without the rows) it reads as before, once.
+  const readers = windowReaders(charId, 'KAFRA');
+  const pushed = readers.snapshot ? kafraSnapshotRows(readers.snapshot) : null;
+  if (pushed) {
+    const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
+    return kafraWindow({ charId, accountId, state, liveRow, model, ...pushed });
+  }
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
@@ -2025,22 +2055,14 @@ async function readKafraSnapshot(account) {
     ]);
     if (!out) return unavailable('KAFRA_READBACK_STALE');
     const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
-    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
-    const storageSnapshot = JSON.parse(decodeHexText(hex));
-    const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
-      service: kafraServiceProjection(live.map, storageSnapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null),
+    return kafraWindow({ charId, accountId, state, liveRow, model,
       storageRow: { revision: Number(revision), generation: Number(generation), available: available === '1',
-        activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot },
+        activeCommandId, updatedAt: Number(updatedAt), snapshot: JSON.parse(decodeHexText(hex)) },
       // A damaged extension row is dropped alone; it never makes the main storage unreadable.
       extensionRows: String(extOut ?? '').split('\n').filter(Boolean).map(line => {
         const [storId, generation, extActive, extHex] = line.split('\t');
         try { return { storId: Number(storId), generation: Number(generation), activeCommandId: extActive, snapshot: JSON.parse(decodeHexText(extHex)) }; } catch { return null; }
       }) });
-    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
-      row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
-    if (snapshot.consistent) for (const row of snapshot.inventory)
-      row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));
-    return snapshot;
   } catch (error) {
     if (persistentAgentReadModelSchemaUnavailable(error)) return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
     if (error instanceof SyntaxError) return unavailable('KAFRA_READBACK_STALE');
@@ -3150,7 +3172,7 @@ async function queueOwnershipCommand(
     try {
       if (isGachaAction(action)) {
         await admitGachaIntent(account, normalizeGachaIntent(action, body), {
-          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
+          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, gachaNativeReaders(a))}),
         });
       } else {
         try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
@@ -6289,7 +6311,7 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
   viewerDemand: characterId => webViewerRegistry.demand(characterId),
   maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,
   readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,
-  readLive: readAdminLiveView, readKafra: readKafraSnapshot,
+  readLive: readAdminLiveView, readKafra: readKafraSnapshot, readLiveRow: (charId) => adminLive.row(charId),
   readConfig: (account) => loadCanonicalConfig({ instancesRoot,
     accountId: account.accountId, characterId: account.characterId, persistMigration: false }),
   saveConfig: (account, body) => saveCanonicalConfig({ instancesRoot,
@@ -6807,7 +6829,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
     }
-    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
+    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, gachaNativeReaders(a)) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
       if (!account) throw new HttpError(401, 'login_required');
