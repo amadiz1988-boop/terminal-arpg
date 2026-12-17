@@ -4,9 +4,10 @@ import { setImmediate as turn } from 'node:timers/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { parse } from 'acorn';
-import { playerPageSource } from './lib/player-page-source.mjs';
+import { PLAYER_PAGE_DIR, PLAYER_PAGE_FILES, playerPageSource, readPlayerPage } from './lib/player-page-source.mjs';
 
-const app = new URL('../ops/ro-stack/dashboard/app.js', import.meta.url);
+// G8L-211 M 包：變異掛在「錨點所在的那個頁面檔」（以前整頁只有 app.js），其餘頁面檔照 PLAYER_PAGE_FILES 順序串回整頁
+const anchorFile = anchor => PLAYER_PAGE_FILES.find(name => readPlayerPage([name]).includes(anchor)) ?? 'app.js';
 const source = playerPageSource();
 const path = '/ro/client/showcase/manifest.json';
 const manifest = { version: 'fixture', body: {}, hair: {} };
@@ -140,7 +141,7 @@ for (const [name, anchor, replacement, scenario, error] of [
     '', retryOnOpen, /從大廳重開排行榜可在失敗後重抓/],
 ]) {
   test(`變異：${name}`, async () => {
-    const url = new URL(app);
+    const file = anchorFile(anchor), url = new URL(file, PLAYER_PAGE_DIR);
     url.searchParams.set('showcase-mutant', name);
     const hook = registerHooks({ load(href, context, next) {
       const result = next(href, context);
@@ -150,7 +151,8 @@ for (const [name, anchor, replacement, scenario, error] of [
       return { ...result, format: 'module', source: `export default ${JSON.stringify(original.replace(anchor, replacement))}` };
     } });
     try {
-      const { default: mutant } = await import(url.href);
+      const { default: hooked } = await import(url.href);
+      const mutant = PLAYER_PAGE_FILES.map(name => name === file ? hooked : readPlayerPage([name])).join('\n');
       await assert.rejects(scenario(mutant), { code: 'ERR_ASSERTION', message: error });
     } finally {
       hook.deregister();

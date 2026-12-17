@@ -11,6 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { PLAYER_PAGE_FILES } from './lib/player-page-source.mjs';
 
 export const SCAN_ROOTS = ['ops/ro-stack/dashboard'];
 export const TIMER = /\b(setInterval|setTimeout)\(/g;
@@ -172,7 +173,9 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/admin/server-ops.js": 8,
   "ops/ro-stack/dashboard/admin-quarantine-recovery.mjs": 1,
   "ops/ro-stack/dashboard/admin-rescue.mjs": 1,
-  "ops/ro-stack/dashboard/app.js": 66,
+  // G8L-211 M2: 4 of app.js's literals moved verbatim to player-telemetry.js (66 = 62 + 4).
+  "ops/ro-stack/dashboard/app.js": 62,
+  "ops/ro-stack/dashboard/player-telemetry.js": 4,
   "ops/ro-stack/dashboard/auction-client.mjs": 5,
   "ops/ro-stack/dashboard/auction-shell.mjs": 3,
   "ops/ro-stack/dashboard/card-synthesis-session.mjs": 3,
@@ -226,9 +229,11 @@ export function checkPanelFetches(counts, baseline = PANEL_FETCH_BASELINE) {
 }
 
 // Removed paths are forbidden even if someone adds their old timer to an allowlist.
+// G8L-211 M1-M14: app.js's declarations move verbatim into player-*.js (scripts/lib/player-page-source.mjs); they keep app.js's patterns.
+const PLAYER_PAGE_PATHS = PLAYER_PAGE_FILES.map((name) => `ops/ro-stack/dashboard/${name}`);
 export function findRemovedReads(text, file) {
   const found = [];
-  const patterns = file.endsWith('/app.js') && !file.includes('/poc/')
+  const patterns = (file.endsWith('/app.js') && !file.includes('/poc/')) || PLAYER_PAGE_PATHS.includes(file)
     ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/,
       // G8L-211 PK-W1: arrival / foreground-resume / diary reads that the push already covers
       /showWorldMapArrival\([^)]*\);\s*void refresh\(/, /latencyTrace:\s*resumeTrace\b/, /\brefreshPersistentLife\b/]
@@ -274,7 +279,7 @@ export function scanAll(root) {
   const server = [];
   for (const file of SERVER_SCAN_FILES) server.push(...findServerRereads(readFileSync(join(root, file), 'utf8'), file));
   const removed = [];
-  for (const file of new Set(['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/gacha-shell.mjs', 'ops/ro-stack/command-result-push.mjs', ...SERVER_SCAN_FILES, ...LIVE_EXPORT_SCAN_FILES]))
+  for (const file of new Set([...PLAYER_PAGE_PATHS, 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/gacha-shell.mjs', 'ops/ro-stack/command-result-push.mjs', ...SERVER_SCAN_FILES, ...LIVE_EXPORT_SCAN_FILES]))
     removed.push(...findRemovedReads(readFileSync(join(root, file), 'utf8'), file));
   return { statePolls: scan(root), timers, server, removed, panelFetches: countApiLiterals(root) };
 }

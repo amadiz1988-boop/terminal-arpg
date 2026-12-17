@@ -78,3 +78,41 @@ export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
   }
   return { mesh: new Floats(mesh), water: new Floats(water) };
 }
+
+// G8L-211 M44（12/18 中控：壓記憶體）：Sprite.js:540 把每格補成 2 的次方再置中（floor），怪物圖約一半是透明空白，圖集與每格資料都放著。
+// 這裡：怪物與 NPC 資料夾的圖（同 B 的 SMOOTH_PATH；玩家走合成畫布 EntityComposer，不動）編譯後裁掉多餘空白，只留：原本有空白的那一側 1 px
+// （LINEAR 平滑在邊緣照樣混到透明）＋奇數時原本多出來的那 1 px 留在原本那側（右／下）。四邊形中心、每個 texel 的位置與取樣都和原本一樣。
+// 原本的 2 的次方尺寸記在 g211PotWidth／g211PotHeight：施法光暈比例、bodyHeight（名牌／表情高度）、合成與 2D 路徑用它（gen-odin-rbl-bundle entityPot）。
+export function trimFrame(f) {
+  const W = f?.width, H = f?.height, w = f?.originalWidth, h = f?.originalHeight;
+  if (!f?.data || f.g211PotWidth || !(w > 0 && h > 0) || !(W >= w && H >= h)) return f;
+  const L = (W - w) >> 1, T = (H - h) >> 1, l = Math.min(L, 1), t = Math.min(T, 1);
+  const nw = w + l + l + (W - w - L - L), nh = h + t + t + (H - h - T - T), px = f.data.length / (W * H);
+  f.g211PotWidth = W; f.g211PotHeight = H;
+  if (nw === W && nh === H) return f;
+  const out = new f.data.constructor(nw * nh * px), x0 = L - l, y0 = T - t;
+  for (let y = 0; y < nh; y++) out.set(f.data.subarray(((y0 + y) * W + x0) * px, ((y0 + y) * W + x0 + nw) * px), y * nw * px);
+  f.width = nw; f.height = nh; f.data = out;
+  return f;
+}
+// 裁過的幀補回原本的 2 的次方樣子（只給合成畫布、2D 路徑用：它們依幀尺寸算畫布大小與位置）；一幀一份，弱參照。
+const potViews = new WeakMap();
+export function potView(f, need) {
+  if (!need || !f?.g211PotWidth || (f.width === f.g211PotWidth && f.height === f.g211PotHeight) || !f.data) return f;
+  let v = potViews.get(f);
+  if (!v) {
+    const W = f.g211PotWidth, H = f.g211PotHeight, px = f.data.length / (f.width * f.height), data = new f.data.constructor(W * H * px);
+    const x0 = ((W - f.originalWidth) >> 1) - Math.min((W - f.originalWidth) >> 1, 1), y0 = ((H - f.originalHeight) >> 1) - Math.min((H - f.originalHeight) >> 1, 1);
+    for (let y = 0; y < f.height; y++) data.set(f.data.subarray(y * f.width * px, (y + 1) * f.width * px), ((y0 + y) * W + x0) * px);
+    v = { type: f.type, width: W, height: H, originalWidth: f.originalWidth, originalHeight: f.originalHeight, data };
+    potViews.set(f, v);
+  }
+  return v;
+}
+export function trimLooks(FileManager) {
+  const load = FileManager.load;
+  FileManager.load = function loadTrimmed(filename, callback, args) {
+    if (typeof filename !== 'string' || !/\.spr\s*$/i.test(filename) || !SMOOTH_PATH.test(filename.trim())) return load.call(this, filename, callback, args);
+    return load.call(this, filename, (result, error) => { result?.frames?.forEach(trimFrame); return callback(result, error); }, args);
+  };
+}
