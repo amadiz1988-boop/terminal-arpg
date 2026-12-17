@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 const sources = ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js'].map(file =>
   readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'));
 const CID = 7, ID = '123e4567-e89b-42d3-a456-000000000001';

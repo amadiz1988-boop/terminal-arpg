@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createWorldMapTeleportPresentation} from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 const turn = () => new Promise(resolve => setImmediate(resolve));
 async function fixture(t) {
   const nodes = new Map(), completed = [];

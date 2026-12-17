@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const flush = async () => {for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve));};
 const deferred = () => {let resolve, reject; const promise = new Promise((a, b) => {resolve = a; reject = b;}); return {promise, resolve, reject};};
@@ -56,7 +57,7 @@ test('a writer installed after dispatch invalidates even a previously writerless
   } finally {globalThis.stateWriter = old;}
 });
 
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 function classic(fetchImpl) {
   const start = app.indexOf('const api = async'), end = app.indexOf('\nconst characterBaseStatKeys', start);
   assert.ok(start >= 0 && end > start);

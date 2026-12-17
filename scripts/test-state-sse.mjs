@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { StateSseBroker, StateSseRollout, stateHash } from '../ops/ro-stack/state-sse.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 function managedBroker(t, options) {
   const broker = new StateSseBroker(options);
@@ -179,7 +180,7 @@ test('state hash ignores timestamps only', () => {
 });
 
 test('#status is written only through setAfkStatus with the three AFK labels', () => {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const source = playerPageSource();
   const writers = source.match(/\$\('#status'\)[^;\n]*/g);
   assert.deepEqual(writers, ["$('#status')"], 'only setAfkStatus touches #status');
   const start = source.indexOf('const afkStatusLabels');

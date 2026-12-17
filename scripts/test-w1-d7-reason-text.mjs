@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK, NATIVE_FIXTURE_SOURCE, NATIVE_STANDBY_REASONS, nativeStandbyMessages, nativeStandbyMessagesFromRoot } from './lib/w1-d7-native-reasons.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_D7_DASH ? resolve(process.env.W1_D7_DASH) : join(root, 'ops/ro-stack/dashboard');
@@ -36,7 +37,7 @@ loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking'
 const StateDelta = stateDeltaContext.StateDelta;
 const { serviceEntryMessage } = await import(pathToFileURL(join(DASH, 'service-entry-messages.mjs')).href);
 const teleport = await import(pathToFileURL(join(DASH, 'teleport-reason-messages.mjs')).href);
-const app = read('app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const seam = (start, end) => {
   const a = app.indexOf(start), b = app.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `production seam: ${start}`);

@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { BORROWED_MAPS, borrowedAliases, packWalkable } from './lib/odin-rbl-closure.mjs';
 import { parseMapCacheFile, rawCells } from './gen-odin-map-cells.mjs';
 import { SOUTH_GATE_SAVE_POINT } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
@@ -63,7 +64,7 @@ check('the minimap is the client splendide.bmp; the World Tree drawn minimap is 
   const dashboard = join(repo, 'ops/ro-stack/dashboard');
   assert.deepEqual(readdirSync(dashboard).filter(name => /^world-tree-(minimap|frame|v3b)/.test(name)), []);
   assert.doesNotMatch(readFileSync(join(dashboard, 'index.html'), 'utf8'), /world-tree-minimap|world-tree-frame/);
-  assert.doesNotMatch(readFileSync(join(dashboard, 'app.js'), 'utf8'), /roWorldTreeMinimap/);
+  assert.doesNotMatch(playerPageSource(), /roWorldTreeMinimap/);
 });
 
 check('Web hub constants are Native hub.json (arrival, services, save point)', () => {

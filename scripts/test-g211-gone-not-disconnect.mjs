@@ -11,10 +11,11 @@ import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { connectServicePush } from '../ops/ro-stack/dashboard/service-push.mjs';
 import { FakeHub, FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const D = vm.runInNewContext(['state-delta.js', 'state-delta-view.js'].map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta',
   { setTimeout, clearTimeout, AbortController, TextDecoder });
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const app = playerPageSource();
 const load = (c, start, end) => vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c);
 const settle = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise((resolve) => setImmediate(resolve)); };
 const sse = (writes) => writes.map((w) => ({ type: /event: (\w+)/.exec(w)?.[1], data: JSON.parse(/^data: (.+)$/m.exec(w)?.[1] ?? 'null') })).filter((x) => x.type);

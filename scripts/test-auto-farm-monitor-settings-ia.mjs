@@ -3,11 +3,12 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { CONFIG_SECTIONS } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
 import { CONFIG_SETTING_TABS, settingTabForSection } from '../ops/ro-stack/dashboard/config-setting-tabs.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 const html = await read('ops/ro-stack/dashboard/index.html');
-const app = await read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource();
 
 function panel(id, until = '<section id="') { // 系統 moved from a page panel into the 更多 menu (G8L-211 P1-B): same section, ends at the menu's </header>
   const start = html.indexOf(`<section id="${id}" class="`);

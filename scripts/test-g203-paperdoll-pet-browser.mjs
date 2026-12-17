@@ -14,6 +14,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { petFeatureHtml } from '../ops/ro-stack/pet-feature.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const rootIndex = process.argv.indexOf('--dashboard-root');
 const web = rootIndex > 0 ? resolve(process.argv[rootIndex + 1]) : join(process.cwd(), 'ops', 'ro-stack', 'dashboard');
@@ -25,7 +26,7 @@ const evidence = evidenceIndex > 0 ? process.argv[evidenceIndex + 1] : null;
 // Normalise CRLF checkouts (core.autocrlf) so source extraction matches line ends.
 const read = (name) => readFileSync(join(web, name), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
-const app = read('app.js');
+const app = playerPageSource().replace(/\r\n/g, '\n');
 
 function extractFunction(name) {
   const start = app.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));

@@ -6,10 +6,11 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import { petRouteDisabled, petPreferenceRequest, petsDisabledBody, petFeatureHtml } from '../ops/ro-stack/pet-feature.mjs';
 import { serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const server = read('ops/ro-stack/dashboard.mjs');
-const app = read('ops/ro-stack/dashboard/app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const html = read('ops/ro-stack/dashboard/index.html');
 const functionSource = (source, name) => {
   const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));

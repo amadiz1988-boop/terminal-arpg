@@ -10,6 +10,7 @@ import { VOICE_LIMITS, resolveVoiceLimits } from '../ops/ro-stack/config/voice-l
 import { measureVoiceDurationMs } from '../ops/ro-stack/dashboard/voice-duration.mjs';
 import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
 import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // G8L-244 voice messages: pure contract + service with injected doubles (no server, no DB).
 let checks = 0;
@@ -347,7 +348,7 @@ await check('playback_and_feed_refuse_expired_voice', async () => {
   assert.equal(selectVoiceFeed([feedRow(NOW - OPEN.retentionMs + 1)], 150200, null, { config: OPEN, now: NOW }).events.length, 1);
 });
 await check('frontend_auto_stop_uses_server_config_not_literal', async () => {
-  const app = await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const app = playerPageSource();
   const start = app.indexOf('async function startVoiceRecording'), end = app.indexOf("$('#voiceRecord').onclick");
   const block = app.slice(start, end);
   assert.ok(start > 0 && end > start);
@@ -369,7 +370,7 @@ await check('frontend_auto_stop_uses_server_config_not_literal', async () => {
 });
 await check('frontend_voice_mime_prefers_opus_and_stays_under_byte_limit', async () => {
   // G8L-112: Chromium's mp4 encoder ignored the 32 kbps request; a 15 s clip hit 413.
-  const app = (await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+  const app = playerPageSource().replace(/\r\n/g, '\n');
   const start = app.indexOf('function preferredVoiceMimeType'), end = app.indexOf('function stopVoiceRecording');
   assert.ok(start > 0 && end > start);
   const load = (supported) => new Function('window', app.slice(start, end) +
@@ -393,7 +394,7 @@ await check('frontend_voice_mime_prefers_opus_and_stays_under_byte_limit', async
 });
 await check('frontend_voice_upload_outcome_stays_visible', async () => {
   // G8L-112: the channel reset in finally used to overwrite 語音檔案太大 / 語音已送出.
-  const app = (await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+  const app = playerPageSource().replace(/\r\n/g, '\n');
   const block = app.slice(app.indexOf('async function startVoiceRecording'), app.indexOf("$('#voiceRecord').onclick"));
   const fin = block.slice(block.lastIndexOf('} finally {'));
   assert.ok(fin.indexOf('selectChatSendChannel(channel);') >= 0);

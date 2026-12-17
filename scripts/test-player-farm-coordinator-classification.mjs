@@ -10,9 +10,10 @@ import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supp
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../ops/ro-stack/player-settings.mjs', import.meta.url), 'utf8');
-const browser = await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const browser = playerPageSource();
 function between(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `source boundary: ${start}`);

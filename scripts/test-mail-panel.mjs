@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { dashboardAssetUrl, dashboardModuleScriptUrl, readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = f => readDashboardTestFile(new URL(f, root), 'utf8');
 // Import the production modules by file URL so new relative dependencies stay real.
@@ -48,7 +49,7 @@ test('Mail tab is not bound to the auction page any more', () => {
 // G8L-257: replay the actual Dashboard tab handler and independent mail module.
 const {auctionProjection} = await import(client);
 const {ReasonText} = await import(new URL('reason-text.generated.mjs', root)); // the real table: the vm below runs the panel source with its imports stripped
-const appSrc = read('app.js');
+const appSrc = playerPageSource();
 const tabHandler = appSrc.match(/document\.querySelectorAll\('\[data-tab\]'\)\.forEach\([\s\S]*?\n\);/);
 assert.ok(tabHandler, 'Dashboard tab handler must be found');
 class MailElement {

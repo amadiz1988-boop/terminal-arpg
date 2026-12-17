@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout };
@@ -44,7 +45,7 @@ test('hp, sp, zeny and weight deltas reach the fields the UI renders (derived wi
   assert.deepEqual(derived, { hp: 4, maxHp: 9, sp: 5, maxSp: 6, weight: 700, maxWeight: 2000, zeny: 1234 });
   assert.deepEqual(character, { charId: 7, hp: 4, maxHp: 9, sp: 5, maxSp: 6, zeny: 1234 });
   // The renderer prefers derived.* (stale values from the last full would otherwise win) and shows derived weight.
-  const app = read('../ops/ro-stack/dashboard/app.js');
+  const app = playerPageSource();
   assert.match(app, /finiteNumber\(derived\?\.hp \?\? c\.hp\)/);
   // G8L-211: the weight readout is retired; the renderer writes no weight node.
   assert.doesNotMatch(app, /#weight|selectCharacterWeight/);
@@ -174,7 +175,7 @@ test('flash() replays a missed supply for the minimum time, then shows the curre
 });
 
 test('app.js wiring: full/delta/resync listeners, reopen with the last id, #status only through the hold', () => {
-  const source = read('../ops/ro-stack/dashboard/app.js');
+  const source = playerPageSource();
   assert.match(source, /for \(const type of \['full', 'delta', 'resync', 'gone'\]\)/);
   assert.match(source, /const data = globalThis\.StateDelta\.connectionHealth\.receive\(type, event\.data, lastState\?\.character\?\.charId\);[\s\S]*?data = seen\(type, event\);\s*if \(!data\) return;\s*result = stateDeltaClient\?\.handle\(type, data\)/);
   assert.match(source, /&lastEventId=\$\{encodeURIComponent\(lastId\)\}/);

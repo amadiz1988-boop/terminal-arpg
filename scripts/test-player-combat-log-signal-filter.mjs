@@ -1,8 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
-const sourcePath = 'ops/ro-stack/dashboard/app.js';
-const source = await readFile(sourcePath, 'utf8');
+const source = playerPageSource();
 
 function extractFunction(name) {
   const start = source.indexOf(`function ${name}(`);

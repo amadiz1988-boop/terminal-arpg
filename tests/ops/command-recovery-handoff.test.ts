@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import {parse} from 'acorn';
 import {browserRecoveryFixture} from '../../scripts/lib/browser-recovery-fixture.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 const owner = {accountId: 3, charId: 7};
 const gate = () => {let resolve!: () => void; const promise = new Promise<void>(done => {resolve = done;}); return {promise, resolve};};
@@ -205,7 +206,7 @@ it('overlapping C8 snapshots cannot revive a queued terminal after bus cache evi
 
 // Execute the real classic caller's function in the same page realm (AST extraction, not source-text assertions).
 it('the app stream close hands off C8 on reconnect but its permanent close cancels', async () => {
-  const source = readFileSync(new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const source = playerPageSource();
   const ast = parse(source, {ecmaVersion: 'latest', sourceType: 'script'});
   const functions = ['closeStateStream', 'closeStateStreamTemporarily'].map(name => {
     const fn = ast.body.find(node => node.type === 'FunctionDeclaration' && node.id?.name === name);

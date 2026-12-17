@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const dash = (name) => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const WORDS = /負重|重量|Weight|overweight/i;
@@ -21,7 +22,7 @@ test('index.html: no weight element or wording on the status line or the charact
 });
 
 test('app.js / ro-ui-kit.js: nothing writes a weight readout, an item weight line or weight wording to the page', () => {
-  const app = dash('app.js');
+  const app = playerPageSource();
   assert.doesNotMatch(app, /#weight|selectCharacterWeight/);
   assert.doesNotMatch(app, /[`'"][^`'"\n]*(負重|重量)/);
   assert.doesNotMatch(dash('ro-ui-kit.js'), /負重|重量/);
@@ -44,7 +45,7 @@ test('reason-text.json: no player sentence says weight, except the two Native-pi
 });
 
 test('app.js phase labels: a blocked-capacity phase reads as bag space, never weight', () => {
-  const source = dash('app.js');
+  const source = playerPageSource();
   const start = source.indexOf('const supplyPhaseLabels = Object.freeze({');
   const labels = runInNewContext(`(${source.slice(start + 'const supplyPhaseLabels = '.length, source.indexOf('});', start) + 2)})`);
   assert.ok(labels.INVENTORY_CAPACITY_BLOCKED);

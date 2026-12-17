@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import '../../ops/ro-stack/dashboard/map-zoom.js';
 import '../../ops/ro-stack/dashboard/world-map-grid.js';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 // G8L-212 M1: real 彩虹橋 grid cells + real MapZoom on the stage, with the panel making the
 // stage inert like app.js showWorldMapDetail. Taps follow browser hit testing: an inert
@@ -205,7 +206,7 @@ describe('彩虹橋 grid cell tap vs double tap', () => {
 
   it('a pending single tap is cancelled by closing, reopening, redrawing or dragging the map', () => {
     // Normalize CRLF checkouts, then take only the brace-matched block after the marker.
-    const app = fs.readFileSync('ops/ro-stack/dashboard/app.js', 'utf8').replace(/\r\n?/g, '\n');
+    const app = playerPageSource().replace(/\r\n?/g, '\n');
     const block = (marker: string) => {
       const at = app.indexOf(marker);
       expect(at).toBeGreaterThanOrEqual(0);

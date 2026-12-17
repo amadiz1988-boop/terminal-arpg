@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK } from './lib/w1-d7-native-reasons.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_D7_DASH ? resolve(process.env.W1_D7_DASH) : join(root, 'ops/ro-stack/dashboard');
@@ -18,7 +19,7 @@ const read = (file) => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n',
 const { ReasonText } = await import(pathToFileURL(join(DASH, 'reason-text.generated.mjs')).href); // 單一生成表
 const { createWorldMapTeleportPresentation } = await import(pathToFileURL(join(DASH, 'world-map-teleport-presentation.mjs')).href);
 const teleport = await import(pathToFileURL(join(DASH, 'teleport-reason-messages.mjs')).href);
-const app = read('app.js');
+const app = playerPageSource().replaceAll('\r\n', '\n');
 const seam = (start, end, from = 0) => {
   const a = app.indexOf(start, from), b = app.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `production seam: ${start}`);

@@ -5,6 +5,7 @@ import ts from 'typescript';
 import {browserRecoveryFixture} from '../../scripts/lib/browser-recovery-fixture.mjs';
 import {pendingRearmScenario} from '../../scripts/lib/pending-rearm-scenario.mjs';
 import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
+import { playerPageSource } from '../../scripts/lib/player-page-source.mjs';
 
 // J-D3 prerequisite, prompt.txt:7-18 / T1-WEB-EVIDENCE §3: a nonterminal durable read keeps an obligation,
 // not a timer. Only the next accepted full/gone or an existing C8 event can read it again, for every action.
@@ -206,7 +207,7 @@ it('a lost abandon reply leaves a previously pending result for the next real fu
 
 // prompt.txt:27-31: gone is a real completion event, not a disconnect or a full-state refresh.
 function wireStream(h: ReturnType<typeof browser>) {
-  const app = readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
+  const app = playerPageSource();
   const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s) &&
     ['openStateStream', 'closeStateStream', 'closeStateStreamTemporarily'].includes(s.name!.text));

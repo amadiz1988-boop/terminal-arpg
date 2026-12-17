@@ -61,7 +61,7 @@ for (const [name, launch] of [
     try {
       const context = await b.browser.newContext();
       const first = await open(context, site.url);
-      await first.evaluate(() => window.__drive(0, 20016)); // two water-level rows, visible
+      await first.evaluate(() => window.__drive(0, 10016)); // two water-level rows, visible (iphone-hang: the first 90 s write every 5 s, was 0-20016 at 10 s)
       const crashed = new Promise(ok => first.once('crash', ok));
       await b.crash(first); await crashed;
       const second = await open(context, site.url);

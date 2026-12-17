@@ -6,6 +6,7 @@ import {
 } from '../ops/ro-stack/dashboard/system-message-contract.mjs';
 import { GLOBAL_CHAT_ACTION, PUBLIC_CHAT_FEED_LIMIT, PUBLIC_CHAT_WINDOW_MINUTES } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { readGlobalChatMirrors, readSocialFeed, readSystemMessageFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 // G8L-245 system channel feed + per-channel unread counters. No server, no DB.
 let checks = 0;
@@ -212,7 +213,7 @@ await check('route_uses_social_feed_without_breaking_chat', () => {
     source.indexOf("url.pathname === '/api/social/voice' && request.method === 'POST'")), /system/i);
 });
 await check('frontend_renders_system_rows_as_text', async () => {
-  const app = (await readFile('ops/ro-stack/dashboard/app.js', 'utf8')).replace(/\r\n/g, '\n');
+  const app = (await playerPageSource()).replace(/\r\n/g, '\n');
   // #135 moved the channel table out of app.js.
   assert.match((await readFile('ops/ro-stack/dashboard/chat-channels.js', 'utf8')).replace(/\r\n/g, '\n'), /system: \{ label: '系統訊息', readonly: true \}/);
   assert.match(app, /const query = socialCursor === null \? '' : `\?cursor=\$\{socialCursor\}`/);
@@ -325,7 +326,7 @@ await check('returning_to_the_feed_or_page_clears_the_active_tab', () => {
   assert.equal(many.badge('public'), '99+');
 });
 await check('unread_module_stays_out_of_app_js', async () => {
-  const app = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+  const app = await playerPageSource();
   assert.doesNotMatch(app, /chat-unread/);
   assert.doesNotMatch(unreadSource, /innerHTML|fetch\(|localStorage/);
 });

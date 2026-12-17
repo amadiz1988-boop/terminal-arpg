@@ -6,8 +6,9 @@ import { createHeadlessClient, sourceResponse } from './lib/headless-client.mjs'
 import { defaultProtocolDefinitions, protocolSource } from './test-tooling.mjs';
 import { priorityGate } from './lib/priority-gate.mjs';
 import config from './vitest.config.mjs';
+import { playerPageSource } from '../../../../scripts/lib/player-page-source.mjs';
 
-const clientText = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
+const clientText = await playerPageSource();
 const inventory = await discoverPlayerActions(process.cwd());
 // G8L-211: the polled /api/live-position read is gone (position is a pushed `position` event). The same request -> parser ->
 // state-update chain is exercised on the current one-shot authoritative read, refreshOnce(full) -> applyStateBody.

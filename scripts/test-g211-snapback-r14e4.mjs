@@ -5,10 +5,11 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 
 const app = process.env.G211_APP_REF
   ? execFileSync('git', ['show', `${process.env.G211_APP_REF}:ops/ro-stack/dashboard/app.js`], {encoding: 'utf8', windowsHide: true})
-  : readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  : playerPageSource();
 const delta = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8');
 const deltaView = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8');
 const slice = (from, to) => {

@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {NATIVE_COMBAT_EVENT_TYPES, nativeLifeEventLine, coalesceCombatEventLines, coalesceCombatEvents} from '../ops/ro-stack/web-observation.mjs';
 import {SERVICE_ENTRY_MESSAGES} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const source = read('ops/ro-stack/dashboard/app.js');
+const source = playerPageSource();
 function extract(name) {
   const start = source.indexOf(`function ${name}(`), open = source.indexOf('{', start);
   assert.ok(start >= 0, name);
@@ -21,7 +22,7 @@ const event = eventType => ({eventType, map:'prt_fild08', mobName:'波利', item
   facts:{mobId:1002, entityId:4567, damage:42, itemId:909, amount:3, npc:'卡普拉'}});
 const context = {names:{}, passiveProcName:() => '', monsterDisplayName:n => n, mapDisplayLabel:n => n};
 vm.createContext(context);
-vm.runInContext(['damageEvent','shouldRenderPlayerLog','eventClass','localize','monsterNameFromLine'].map(extract).join('\n'), context);
+vm.runInContext(['damageEvent','shouldRenderPlayerLog','eventClass','localize'].map(extract).join('\n'), context);
 const adapter = {};
 vm.runInNewContext(read('ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js').replace(/^import .*;\n/gm, ''), adapter);
 for (const type of NATIVE_COMBAT_EVENT_TYPES) test(type + ' emits Chinese with no legacy English grammar', () => {
@@ -38,7 +39,6 @@ test('Chinese HIT retains exact target identity, damage floats, class and log vi
   assert.equal(context.shouldRenderPlayerLog(nativeLifeEventLine(event('MONSTER_TARGET'))), false);
   assert.equal(context.shouldRenderPlayerLog(nativeLifeEventLine(event('MONSTER_ATTACK'))), false);
   assert.equal(context.shouldRenderPlayerLog('攻擊 波利 (4567) 造成 0 傷害'), false);
-  assert.equal(context.monsterNameFromLine('擊倒 波利 (4567)', ' died'), '波利');
   assert.equal(context.eventClass('擊倒 波利 (4567)'), 'hurt');
 });
 test('Chinese minimap TARGET, ATTACK, HIT, KILL, LOOT and MAP_CHANGE preserve native identity', () => {

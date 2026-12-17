@@ -5,9 +5,10 @@ import {randomUUID} from 'node:crypto';
 import {clientDeclaration, createHeadlessClient} from './headless-client.mjs';
 import {testPlayerIdentity} from '../../../account-is-test-login.mjs';
 import {settledTravelRow} from '../../../dashboard/manual-travel-settled.mjs';
+import { playerPageSource } from '../../../../../scripts/lib/player-page-source.mjs';
 
 const dashboard = new URL('../../../dashboard/', import.meta.url);
-const appSource = readFileSync(new URL('app.js', dashboard), 'utf8');
+const appSource = playerPageSource();
 const labels = ['afkStatusSupplyPhases', 'afkStatusSupplyStages', 'afkStatusLabel'];
 const labelSource = labels.map(name => clientDeclaration(appSource, name)).join('\n');
 const requiredScripts = new Set(['skill-family.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js']);

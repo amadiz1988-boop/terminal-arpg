@@ -9,6 +9,7 @@ import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {findRemovedReads, checkAll, scanAll} from './check-no-state-polling.mjs';
 import {followCommand, readbackAfterConfirm} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { playerPageSource } from './lib/player-page-source.mjs';
 const {StateSseBroker}=await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const ctx={setTimeout,clearTimeout};loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -28,7 +29,7 @@ test('r14e: safety ticks never validate sessions',async()=>{const h=await rig();
 test('r14e: Native full forwards without a load (including drain)',async()=>{const h=await rig();try{const before=h.reads();h.transport.emit(full(2,{hp:[4,10]}));await sleep(20);h.response.emit('drain');await sleep(20);assert.equal(h.reads(),before);assert.ok(h.response.writes.some(x=>x.includes('"seq":2')));}finally{h.close();}});
 test('r14e: legacy fingerprint changes cannot reread',async()=>{const h=await rig(false);try{const before=h.reads();for(let i=0;i<20;i++)await h.advance();assert.equal(h.reads(),before);}finally{h.close();}});
 test('r14e: no live-position request exists in the page',()=>{
- const source=readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
+ const source=playerPageSource({ 'app.js': process.env.G211_APP_JS && new URL(process.env.G211_APP_JS, import.meta.url) });
  assert.ok(!/['"`]\/api\/live-position/.test(source));
 });
 test('r14e: result overtakes POST, one command read and one readback only',async()=>{
