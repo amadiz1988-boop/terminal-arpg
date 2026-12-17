@@ -132,7 +132,7 @@ function world({ map = HUB, supply = false, preflight = { allowed: true }, targe
     },
     readCharacterControllerStatus: async () => controller(),
     getOwnershipStatus: async () => ({ controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT' }),
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 0, revision, hp: 100, runtimePhase: 'IDLE' }),
+    pushedLiveStatusRow: async () => ({ resident: true, ageMs: 0, revision, hp: 100, runtimePhase: 'IDLE' }),
     readPersistentAgentLiveStatusView: async () => ({ fresh: true, map }),
     liveStatusViewOf: (_c, row) => ({ fresh: true, map, revision: row?.revision }),
     readAgentStateRow: async () => ({ revision }),

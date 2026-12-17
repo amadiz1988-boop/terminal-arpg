@@ -39,7 +39,7 @@ function setup(states, nativeState, lastCommand = { status: 'CONFIRMED' }) {
     persistedRelocationPath: () => 'memory', writeJsonAtomic: async (_, value) => { marker = value; },
     readPersistedRelocation: async () => marker,
     readCharacterControllerStatus: async () => { selected = states[Math.min(reads++, states.length - 1)]; return selected; },
-    readPersistentAgentLiveStatusRow: async () => selected.liveStatus,
+    pushedLiveStatusRow: async () => selected.liveStatus,
     readAgentStateRow: async () => nativeState, getOwnershipCommand: async () => lastCommand,
     queueOwnershipCommand: async (...args) => { calls.push(args); return { commandId: 'stop-1' }; },
     waitForResetCommand: async () => ({ status: 'CONFIRMED' }), awaitLiveRevision: async () => true,
