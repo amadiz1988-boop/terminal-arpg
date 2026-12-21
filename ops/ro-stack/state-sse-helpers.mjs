@@ -62,6 +62,10 @@ export const parseEventId = (value) => {
 export const SAFETY_MISS_EVENT = 'g211.safety_miss';
 export const SAFETY_KEYS = Object.freeze(['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight', 'kills']);
 export const SAFETY_FIELD_PATHS = Object.freeze(['phase', 'mode', 'owner', 'own', 'character.map', 'supply.item', 'supply.amount', 'character.hp', 'character.sp', 'character.zeny', 'character.weight', 'state.kills']);
+// G8L-211 PK-N5 2a (D1(b)): Native writes persistent_agent_live_status only at a state transition, with these fields in its
+// transition key (persistent_agent_live_export_policy.hpp). supply.amount, hp, sp, zeny and weight move inside a state and stay
+// at their last transition value in the DB, so they are never compared (no false miss); the kills come from the life events.
+export const SAFETY_COMPARED = Object.freeze(new Set([0, 1, 2, 3, 4, 5, 11]));
 export const safetyMissLine = ({ characterId, field, server, native, detectedAt, epoch, seq, serverVersion = null }) =>
   JSON.stringify({ event: SAFETY_MISS_EVENT, code: 'STATE_SSE_SAFETY_MISS', characterId, field, serverValueHash: createHash('sha256').update(String(server)).digest('hex').slice(0, 12), serverValue: String(server).slice(0, 40), nativeValue: String(native).slice(0, 40), detectedAt, epoch, seq, serverVersion, nativeVersion: { epoch, seq } });
 
@@ -197,12 +201,16 @@ export function checkSafetyNet(id, sample) {
   if (!pushed.length) return;
   const mirror = this.live.mirror(id);
   if (!mirror) return;
+  // Compared only when both sides are at the same revision: a transition still on its way to the DB (or to the mirror) is no miss.
+  const revision = sample?.version?.revision;
+  if (revision === undefined || revision === null || mirror.f?.rev === undefined || String(revision) !== String(mirror.f.rev)) return;
   const dbFingerprint = safetyFingerprint(sample);
   const mirrored = mirrorFingerprint(mirror.f);
   if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); this.safetySuspect.delete(id); return; }
   const keys = SAFETY_KEYS, now = this.clock();
   const db = dbFingerprint.split('|'), native = mirrored.split('|');
-  const missed = keys.map((key, i) => ((key !== 'kills' || db[i] !== '') && (db[i] ?? '') !== (native[i] ?? '') && now - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
+  if (keys.every((_, i) => !SAFETY_COMPARED.has(i) || (db[i] ?? '') === (native[i] ?? ''))) { this.reportedMisses.delete(id); this.safetySuspect.delete(id); return; }
+  const missed = keys.map((key, i) => (SAFETY_COMPARED.has(i) && (key !== 'kills' || db[i] !== '') && (db[i] ?? '') !== (native[i] ?? '') && now - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
   // This read is the recheck of a suspect: its fields were already held once and the mirror has not moved since, so they are
   // decided now (a row that keeps being rewritten must not postpone the verdict forever). Anything else still gets the hold.
   const suspect = this.safetySuspect.get(id);
