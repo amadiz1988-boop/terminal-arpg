@@ -213,7 +213,7 @@ import {
   evaluateFarmMapSelection,
   indexFarmMapAvailability,
 } from './persistent-agent/standard-farm-map-availability.mjs';
-import { buildPlayerWorldMapProjection } from './persistent-agent/player-world-map-projection.mjs';
+import { buildPlayerWorldMapProjection, createPlayerWorldMapAvailability } from './persistent-agent/player-world-map-projection.mjs';
 import {LOCAL_ADMIN_CLI, localAdminPlayerActor} from './local-admin-player-session.mjs';
 import { ACCESS_EDGE, createAdminAuth, createCloudflareAccessVerifier } from './admin-access-auth.mjs';
 import {
@@ -238,7 +238,6 @@ import {
   planCanonicalStandardFarmMapChange,
 } from './persistent-agent/canonical-standard-farm-route.mjs';
 import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
-import { worldMapTeleportCost, worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
   teleportStepCommandId } from './persistent-agent/teleport-request-dedupe.mjs';
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
@@ -653,66 +652,9 @@ function farmMapEligibility(mapId) {
   };
 }
 
-async function playerWorldMapAvailability(account) {
-  const charId = Number(account.characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0)
-    return { maps: [], towns: [], worldMap: playerWorldMapProjection.worldMap,
-      destinationList: playerWorldMapProjection.destinationList,
-      player: null, cooldownSeconds: 60 };
-  // G8L-211 單一真相：等級、Zeny、儲存據點只讀 Native 推送（f.lv／f.zeny／authoritativeSavePoint），沒有就未知／未設定，不回退 DB。
-  // PK-N6：冷卻到期也讀推送（f.tpAt）；只有還沒推這欄的舊 Native 才走原本那一句 char_reg_num（每次開窗一次，不輪詢）。
-  const pushed = pushReadModel.snapshot(account);
-  const pushedAvailableAt = Number.isSafeInteger(pushed?.teleportAvailableAt) ? pushed.teleportAvailableAt : null;
-  const [cooldown, live] = await Promise.all([
-    pushedAvailableAt ?? sql(`SELECT COALESCE(r.value,0) FROM \`char\` c LEFT JOIN char_reg_num r ON r.char_id=c.char_id AND r.\`key\`='world_teleport_available_at' AND r.\`index\`=0 WHERE c.char_id=${charId} AND c.account_id=${Number(account.accountId)} LIMIT 1;`),
-    readPersistentAgentLiveStatusView(charId),
-  ]);
-  const nativeInt = value => Number.isSafeInteger(value) ? value : null;
-  const baseLevel = nativeInt(pushed?.baseLevel), zeny = nativeInt(pushed?.zeny);
-  const { map: savedMap, x: savedX, y: savedY } = pushReadModel.savePoint(charId) ?? {};
-  const availableText = String(cooldown ?? '').split('	')[0];
-  const currentMap = live?.fresh ? String(live.map ?? '') : null;
-  const availableAt = Number(availableText) || 0;
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const currentIsTown = worldMapTownFlagMaps.has(currentMap) ||
-    playerWorldMapProjection.townRows.has(currentMap);
-  const savedTownRow = playerWorldMapProjection.townRows.get(savedMap);
-  const savedTown = savedMap === 'g8l_hub' && Number(savedX) === 200 && Number(savedY) === 170
-    ? { map: savedMap, name: savedTownRow?.name ?? '世界樹',
-      x: Number(savedX), y: Number(savedY) } : null;
-  const rows = [...playerWorldMapProjection.farmRows.values(),
-    ...playerWorldMapProjection.townRows.values()].map((row) => {
-    const playerRow = { map: row.map, name: row.name, kind: row.kind,
-      locationClass: row.locationClass ?? null,
-      farmable: row.kind === 'farm',
-      farmSelectionAvailable: row.kind === 'farm',
-      minLevel: row.minLevel,
-      ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 200, y: 170 } : null,
-        saveAvailable: row.map === 'g8l_hub' } : {}) };
-    if (!currentMap || baseLevel === null || zeny === null)
-      return { ...playerRow, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
-    const decision = worldMapTeleportDecision({ kind: row.kind,
-      currentMap, targetMap: row.map, baseLevel, minLevel: row.minLevel,
-      zeny, currentIsTown, availableAt, nowSeconds });
-    const sameMapIdleFarmStart = row.kind === 'farm' &&
-      decision.reason === 'ALREADY_ON_TARGET_MAP' &&
-      live?.agentMode === 'PERSISTENT_IDLE';
-    return { ...playerRow, buttonState: sameMapIdleFarmStart ? 'AVAILABLE' : decision.reason,
-      cost: decision.cost ?? worldMapTeleportCost({ kind: row.kind, currentMap, baseLevel, minLevel: row.minLevel }),
-      cooldownRemaining: decision.cooldownRemaining ?? 0,
-      cooldownSeconds: decision.cooldownSeconds ?? 0,
-      currentZeny: zeny };
-  });
-  return { maps: rows.filter((row) => row.kind === 'farm'),
-    towns: rows.filter((row) => row.kind === 'town'),
-    player: { baseLevel, zeny, currentMap, phase: live?.fresh ? live.phase : null,
-      currentX: live?.fresh ? Number(live.x) : null,
-      currentY: live?.fresh ? Number(live.y) : null,
-      availableAt, savedTown, savedTownSetupRequired: !savedTown },
-    worldMap: playerWorldMapProjection.worldMap,
-    destinationList: playerWorldMapProjection.destinationList,
-    cooldownSeconds: 60 };
-}
+const playerWorldMapAvailability = createPlayerWorldMapAvailability({
+  playerWorldMapProjection, pushReadModel, readPersistentAgentLiveStatusView, sql, worldMapTownFlagMaps,
+});
 const webExperienceRegistry = JSON.parse(
   await readFile(webExperienceRegistryPath, 'utf8'),
 );

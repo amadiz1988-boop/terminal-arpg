@@ -38,7 +38,7 @@ const fn = name => {
 };
 
 // ---- 1 伺服器端：世界地圖開窗的冷卻 ----
-const availabilitySource = between(dash, 'async function playerWorldMapAvailability(', 'const webExperienceRegistry');
+const availabilitySource = between(read('persistent-agent/player-world-map-projection.mjs'), 'async function playerWorldMapAvailability(', '\n  return playerWorldMapAvailability;');
 const farmRow = { map: 'moc_fild01', name: '田野', kind: 'farm', minLevel: 30 };
 const townRow = { map: 'g8l_hub', name: '世界樹', kind: 'town', minLevel: 1 };
 const NATIVE = { baseLevel: 50, zeny: 5_000_000, map: 'prontera' };

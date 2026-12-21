@@ -17,7 +17,7 @@ const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), '
 const readSource = (path, env) => process.env[env] ? readFileSync(process.env[env], 'utf8').replaceAll('\r\n', '\n') : read(path);
 const withoutComments = (text) => text.split('\n').map((line) => line.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 // DASH=<copy of dashboard.mjs>: the mutation runner points the scan at a mutant (the worktree stays untouched)
-export const dashboardSource = process.env.DASH ? readFileSync(process.env.DASH, 'utf8').replaceAll('\r\n', '\n') : read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/player-settings.mjs') + '\n' + read('ops/ro-stack/state-route.mjs');
+export const dashboardSource = process.env.DASH ? readFileSync(process.env.DASH, 'utf8').replaceAll('\r\n', '\n') : read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/player-settings.mjs') + '\n' + read('ops/ro-stack/state-route.mjs') + '\n' + read('ops/ro-stack/persistent-agent/player-world-map-projection.mjs');
 const cjk = /[一-鿿]/;
 const gachaSource = () => readSource('ops/ro-stack/gacha-transaction.mjs', 'GACHA_SRC');
 const itemActionSource = () => readSource('ops/ro-stack/item-action-admission.mjs', 'ITEM_ACTION_SRC');
