@@ -319,6 +319,7 @@ const browserFiles = [
   "odin-cinema-stage.mjs",
   "odin-dof.mjs",
   "odin-drone-tour.mjs",
+  "odin-drone-auto.mjs",
   "odin-drone-worker.mjs",
   "odin-drone.mjs",
   "odin-entities.js",
