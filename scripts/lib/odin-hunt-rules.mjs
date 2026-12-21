@@ -27,10 +27,10 @@ export function world(mod, o = {}) {
   w.event = e => w.director.event(e, w.tick);
   w.hit = (s, t, ty = 0) => w.event({ e: 'act', s, t, ty });
   w.kill = id => { w.event({ e: 'out', id, why: 1 }); w.mobs.delete(id); };
-  // 推進 ms，每 16 ms 一幀；每幀記下導演寫出的畫面與診斷。each(tick)：每幀前的回呼（戰鬥腳本）。
-  w.run = (ms, each = null) => {
+  // 推進 ms，每 16 ms 一幀；每幀記下導演寫出的畫面與診斷。each(tick)：每 16 ms 的回呼（戰鬥腳本）。every：每幾刻畫一幀（預設每刻；滑軌量尺比 15／30／60 fps 用）。
+  w.run = (ms, each = null, every = 1) => {
     for (const end = w.tick + ms; w.tick < end;) {
-      w.tick += 16; each?.(w.tick);
+      w.tick += 16; each?.(w.tick); if ((w.tick / 16 | 0) % every) continue;
       const out = w.director.frame(w.tick), d = w.director.diagnostics(w.tick);
       w.frames.push({ at: w.tick, out: out && { main: { eye: [...out.main.eye], aim: [...out.main.aim], fov: out.main.fov }, pip: out.pip, cut: out.cut, comic: out.comic, lift: out.lift }, d, optics: { ...w.director.optics() }, hero: [...w.hero.position], ground: out ? w.ground(out.main.eye[0], out.main.eye[1]) : 0 });
     }
