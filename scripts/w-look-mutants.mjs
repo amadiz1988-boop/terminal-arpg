@@ -19,12 +19,12 @@ const mutants = [
   ['authored weapon asset', 'dashboard/ro-asset-resolver.js', 'asset?.key ?? weaponKeys[result.spriteId]', 'weaponKeys[result.spriteId]'],
   ['small shield', 'dashboard/ro-asset-resolver.js', "const shieldKeys = {1:'guard'", "const shieldKeys = {1:'dagger'"],
   ['Native sex', 'dashboard/ro-asset-resolver.js', "query('sex').spriteId === 0", "query('sex').spriteId !== 0"],
-  ['look preload identity', 'dashboard/app.js', '${JSON.stringify(c.look)}', 'cold'],
+  ['look preload identity', 'dashboard/player-showcase.js', '${JSON.stringify(c.look)}', 'cold'],
   ['hair zero rig', 'dashboard/paperdoll-fit.js', 'look?.hair === 0', 'false'],
-  ['hair zero passed to rig', 'dashboard/app.js', 'look: c.look, sources:', 'sources:'],
-  ['hair zero renderer', 'dashboard/app.js', ') || c.look?.hair === 0;', ');'],
+  ['hair zero passed to rig', 'dashboard/player-showcase.js', 'look: c.look, sources:', 'sources:'],
+  ['hair zero renderer', 'dashboard/player-showcase.js', ') || c.look?.hair === 0;', ');'],
   ['cancel pending rig on cache hit', 'dashboard/app.js', 'const generation = ++characterShowcase.preloadGeneration;', 'const generation = characterShowcase.preloadGeneration;'],
-  ['hidden full stage', 'dashboard/app.js', "stage.style.visibility = c.look?.job === 32767 ? 'hidden' : '';", "stage.style.visibility = '';"],
+  ['hidden full stage', 'dashboard/player-showcase.js', "stage.style.visibility = c.look?.job === 32767 ? 'hidden' : '';", "stage.style.visibility = '';"],
 ];
 if (spec) {
   const originalRead = fs.readFileSync;

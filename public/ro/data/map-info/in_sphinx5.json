@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21371,
-      "name": "蠍子守衛",
+      "id": 21940,
+      "name": "縫合",
       "level": 58,
       "count": 130
     },
@@ -81,30 +81,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 1065,
-          "aegisName": "Booby_Trap",
-          "name": "設置用陷阱道具",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 0.2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "設置陷阱所必備的基本道具。\n\n重量 : 0.2"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 2626,
           "aegisName": "Rosary_",
           "name": "幸運珠鏈",
@@ -139,6 +115,16 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落神秘箱子。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -180,30 +166,6 @@
           "description": "配戴在黑狐頸部的鍊子,據說黑狐快速的能力和這鍊子有關。\nAGI+1。\n系列: 飾品\n防禦: 1  重量: 10\n要求等級: 35\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 528,
-          "aegisName": "Monster's_Feed",
-          "name": "魔物飼料",
-          "ratePerTenThousand": 2500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "魔物們最喜愛的加工食品,可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 919,
-          "aegisName": "Animal's_Skin",
-          "name": "動物外皮",
-          "ratePerTenThousand": 2750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剝下動物的外皮得來的,可以用來折衣服或棉被等物品。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -214,18 +176,6 @@
           "defense": 0,
           "slots": 0,
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 514,
-          "aegisName": "Grape",
-          "name": "葡萄",
-          "ratePerTenThousand": 100,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清新且味道酸的水果,可恢復少量SP。\n\n重量: 2"
         },
         {
           "itemId": 4097,
@@ -239,12 +189,26 @@
           "slots": 0,
           "description": "MHP+10%。\nAGI+1。\n系列: 卡片\n裝置: 鞋類\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 30,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 13,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
-      "id": 21371,
-      "aegisName": "TW_2100693_21371",
-      "name": "蠍子守衛",
+      "id": 21940,
+      "aegisName": "TW_2104319_21940",
+      "name": "縫合",
       "count": 130,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -265,7 +229,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 124,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1037,
@@ -293,30 +263,6 @@
       ],
       "drops": [
         {
-          "itemId": 954,
-          "aegisName": "Shining_Scales",
-          "name": "發亮鱗片",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "閃閃發亮的神秘麟片,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 700,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -341,42 +287,6 @@
           "description": "非常恐怖且尖銳的劍,是專門用來傷害敵方時使用。\n系列: 劍  攻擊: 130\n重量: 120\n武器等級: 3\n要求等級: 27\n裝備: 劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 937,
-          "aegisName": "Posionous_Canine",
-          "name": "毒牙",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有毒液的犬齒,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 926,
-          "aegisName": "Scale_Of_Snakes",
-          "name": "蛇鱗",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛇的鱗片,可以用來製做各種衣物。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
           "itemId": 4117,
           "aegisName": "Side_Winder_Card",
           "name": "黑蛇卡片",
@@ -387,6 +297,28 @@
           "defense": 0,
           "slots": 0,
           "description": "可使用[二刀連擊]Lv.1技能。\n遠距離武器無法使用。\n當習得二刀連擊技能後,因技能等級的不同,啟動二刀連擊的機率也將有所不同。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 233,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 700
+        },
+        {
+          "amount": 74,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 41,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -415,30 +347,6 @@
         "npc/re/mobs/dungeons/in_sphinx.txt"
       ],
       "drops": [
-        {
-          "itemId": 7110,
-          "aegisName": "Vroken_Sword",
-          "name": "破裂之劍",
-          "ratePerTenThousand": 2183,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有很多裂紋,幾乎到不能使用地步的破碎之劍,快要變成廢鐵了\n\n重量: 1"
-        },
-        {
-          "itemId": 7121,
-          "aegisName": "Honey_Jar",
-          "name": "蜂蜜罐",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以前是裝滿了很多蜂蜜的罐,現在不知被誰吃光了裡面是空空的\n\n重量: 1"
-        },
         {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
@@ -499,6 +407,16 @@
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為火屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 294,
+          "ratePerTenThousand": 2183
+        },
+        {
+          "amount": 311,
+          "ratePerTenThousand": 1250
+        }
       ]
     },
     {
@@ -527,30 +445,6 @@
       ],
       "drops": [
         {
-          "itemId": 7110,
-          "aegisName": "Vroken_Sword",
-          "name": "破裂之劍",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有很多裂紋,幾乎到不能使用地步的破碎之劍,快要變成廢鐵了\n\n重量: 1"
-        },
-        {
-          "itemId": 7121,
-          "aegisName": "Honey_Jar",
-          "name": "蜂蜜罐",
-          "ratePerTenThousand": 6250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以前是裝滿了很多蜂蜜的罐,現在不知被誰吃光了裡面是空空的\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -563,42 +457,6 @@
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
         },
         {
-          "itemId": 13454,
-          "aegisName": "Scarlet_Saber",
-          "name": "緋紅色騎兵之劍",
-          "ratePerTenThousand": 250,
-          "type": "武器",
-          "weight": 85,
-          "attack": 85,
-          "defense": 0,
-          "slots": 2,
-          "description": "劍身上散發著紅光的單手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 劍 攻擊: 85\n重量: 85\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/劍士系列/商人系列/盜賊系列"
-        },
-        {
-          "itemId": 28705,
-          "aegisName": "Scarlet_Dagger",
-          "name": "緋紅色大駒短劍",
-          "ratePerTenThousand": 250,
-          "type": "武器",
-          "weight": 55,
-          "attack": 55,
-          "defense": 0,
-          "slots": 2,
-          "description": "劍身上散發著紅光的短劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 短劍 攻擊: 55\n重量: 55\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/劍士系列/魔法師系列/弓箭手系列/商人系列/盜賊系列/忍者系列/悟靈士"
-        },
-        {
-          "itemId": 2522,
-          "aegisName": "Undershirt",
-          "name": "襯衫",
-          "ratePerTenThousand": 250,
-          "type": "防具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 5,
-          "slots": 0,
-          "description": "是以輕便的純棉所做成的防具,和三角褲一起裝備的話好像太輕了要飛走似的。\nMDEF+1。\n和三角褲一起裝備時, Agi+5,FLEE+10。\n系列: 披肩 防禦: 5\n重量: 15\n裝備: 全職業"
-        },
-        {
           "itemId": 4099,
           "aegisName": "Pasana_Card",
           "name": "帕莎納卡片",
@@ -609,6 +467,28 @@
           "defense": 0,
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為火屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 294,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 311,
+          "ratePerTenThousand": 6250
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 10000,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -637,18 +517,6 @@
         "npc/re/mobs/dungeons/in_sphinx.txt"
       ],
       "drops": [
-        {
-          "itemId": 12735,
-          "aegisName": "Runstone_Ancient",
-          "name": "古代盧恩原石",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代所製成的盧恩原石\n\n重量: 10"
-        },
         {
           "itemId": 1625,
           "aegisName": "Healing_Staff",
@@ -686,18 +554,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 1045,
-          "aegisName": "Sacred_Masque",
-          "name": "聖殿士面具",
-          "ratePerTenThousand": 2183,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神官使用過的面具,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2617,
           "aegisName": "Mitten_Of_Presbyter",
           "name": "智慧手套",
@@ -732,6 +588,16 @@
           "defense": 0,
           "slots": 0,
           "description": "受到天使型怪攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 206,
+          "ratePerTenThousand": 2183
         }
       ]
     }

@@ -67,6 +67,9 @@ import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapabili
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
+import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
+import {createServiceSnapshots, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
+import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
 import {createChatroomSubmit} from './dashboard/chat-room-contract.mjs';
@@ -478,6 +481,15 @@ const stateSseBroker = new StateSseBroker({
   maximumViewers: process.env.STATE_SSE_MAXIMUM_VIEWERS,
 });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
+// G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
+const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
+const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLive: (charId) => readPersistentAgentLiveStatusRow(charId),
+  readModel: (charId, includeItemIdentity) => readServerAgentReadModel(charId, includeItemIdentity)};
+const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, LIVE_STATUS_MAX_AGE_MS, exportReaders);
+// G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
+attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
+// G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
+const adminLive = createAdminLive({relay: stateSseBroker.relay, live: stateSseBroker.live, fail: (status, code) => new HttpError(status, code)});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
 // only Native pushes change it (relay onEvent below). Command handlers read it from memory; never the DB, never the relay mirror.
 const sessionCapabilities = createSessionCapabilityCache({ load: async (account) => {
@@ -979,6 +991,7 @@ const opsControlPlane = createOpsControlPlane({
   statePath: join(runtime, 'state.json'),
   dashboardPort: Number(port),
   sql,
+  relay: () => stateSseBroker.relay,
 });
 // Ops status is sampled on explicit Admin requests only (G8L-211).
 
@@ -1009,9 +1022,7 @@ const rolloutGatedActions = new Set([
 // CI-824-TW World Tree generated services (ops/ro-stack/world-tree-services). Only OPEN
 // services with a READY handler become actions; closed or fee-pending ones stay invalid.
 const worldTree = createWorldTreeServer({
-  readState: (charId) => readAgentStateRow(charId),
-  readLive: (charId) => readPersistentAgentLiveStatusRow(charId),
-  readModel: (charId) => readServerAgentReadModel(charId),
+  readers: (charId, kind) => windowReaders(charId, kind),
   maxAgeMs: () => LIVE_STATUS_MAX_AGE_MS,
   HttpError,
 });
@@ -1187,9 +1198,10 @@ function parsePersistentAgentLiveStatusRow(output) {
   };
 }
 
-// G8L-211 PK-N5 1a: service windows (refine/card/merchant/kafra/job change/World Tree/gacha fallback) still bind the Native
-// export's revisions across live_status, live_character and their catalog row, so they keep this one read until PK-N5 1b pushes
-// their snapshot when the window opens. Nothing else may call it (check-no-state-polling findRemovedReads).
+// G8L-211 PK-N5 1a/1b: service windows read the snapshot Native pushed when the window opened (service-snapshots.mjs); this export
+// read is only their fallback (hub without SVC, nothing pushed, lost, moved on) and the kafra/gacha windows' source until Native
+// pushes storage generations and the gacha base part (REPORT §缺口). PK-N5 2 deletes it. Nothing else may call it
+// (check-no-state-polling findRemovedReads).
 async function readPersistentAgentLiveStatusRow(charId) {
   try {
     const output = await sql(
@@ -1211,7 +1223,9 @@ function pushedLiveStatusRow(charId) {
 // The export joined the state row's target_rules at the live revision (M1 supply trip, web-canary m1SupplyInProgress). A caller
 // that already read the state row lays them over the pushed row only at that same revision, as the export's subquery did.
 function pushedLiveStatusRowWithRules(charId, stateRow) {
-  const row = pushedLiveStatusRow(charId);
+  return withStateRules(pushedLiveStatusRow(charId), stateRow);
+}
+function withStateRules(row, stateRow) {
   return row && stateRow && Number(stateRow.revision) === row.revision ? { ...row, targetRules: stateRow.targetRules ?? null } : row;
 }
 
@@ -1224,10 +1238,10 @@ function liveStatusViewOf(_charId, row) {
 async function readPersistentAgentLiveStatusView(charId) {
   return liveStatusViewOf(charId, await pushedLiveStatusRow(charId));
 }
-// PK-N5 1a: admin and test-fixture tools act on characters nobody views, so the push mirror has no row for them; they keep
-// the export read until PK-N5 1b/2 gives an admin a viewer-independent source (PLAN D3). Player paths never call this.
-async function readAdminLiveStatusView(charId) {
-  return liveStatusViewOf(charId, await readPersistentAgentLiveStatusRow(charId));
+// PK-N5 D3: admin and test-fixture tools act on characters nobody may view: the pushed row of a viewer, or of one tool
+// subscription to the hub (admin-live.mjs; timeout / limit = explicit error). Never the export.
+async function readAdminLiveView(charId) {
+  return liveStatusViewOf(charId, await adminLive.row(charId));
 }
 // M1 map-switch admission reads Native's supply decision. The native stop_farm and teleport commands recheck it;
 // this read only prevents an avoidable stop when service is already required.
@@ -1726,7 +1740,7 @@ async function currentCharacterLiveSnapshot(account, _id, _maximumAgeMs) {
 async function readCharacterControllerStatus(
   account,
   charId,
-  { includeFarmTarget = false, allowFarmTargetFallback = true, adminExport = false } = {},
+  { includeFarmTarget = false, allowFarmTargetFallback = true, liveRow } = {},
 ) {
   try {
     // One concurrent read wave: state, rollout and the live-status view are
@@ -1738,9 +1752,9 @@ async function readCharacterControllerStatus(
       rolloutGate.read(account.accountId, charId),
       readNativeFarmStats(charId),
     ]);
-    // PK-N5 1a: players read the push mirror (0 SQL); only admin tools pass adminExport (readAdminLiveStatusView).
-    const liveStatus = adminExport ? await readAdminLiveStatusView(charId)
-      : liveStatusViewOf(charId, pushedLiveStatusRowWithRules(charId, stateRow));
+    // PK-N5 1a: players read the push mirror (0 SQL). D3: a fixture tool passes the row it took from the push (adminLive.row).
+    const liveStatus = liveStatusViewOf(charId, liveRow !== undefined ? withStateRules(liveRow, stateRow)
+      : pushedLiveStatusRowWithRules(charId, stateRow));
     let farmTarget = null;
     if (includeFarmTarget && rollout.allowed) {
       const persistedTarget = await readGrindTarget(account);
@@ -1935,9 +1949,7 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
 }
 
 async function readRefineSnapshot(account) {
-  return readRefineModel(account, { sql, readState: readAgentStateRow,
-    readLive: readPersistentAgentLiveStatusRow, readModel: readServerAgentReadModel,
-    maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
+  return readRefineModel(account, { sql, ...windowReaders(account?.characterId, 'REFINE'), maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
 
 const jobChangeReaders = {
@@ -1948,14 +1960,25 @@ const jobChangeReaders = {
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
 const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
+// G8L-211 PK-N5 1c: the gacha window from the GACHA snapshot when it still is the window's content (one source); else as before.
+function gachaNativeReaders(account) {
+  const readers = windowReaders(account?.characterId, 'GACHA');
+  const pushedRow = readers.snapshot ? gachaSnapshotRow(readers.snapshot, readers.ageMs, Date.now()) : null;
+  if (!pushedRow) return jobChangeReaders;
+  return { ...jobChangeReaders, pushedRow, readState: readers.readState, readModel: readers.readModel,
+    readLive: async (charId) => {
+      const row = await readers.readLive(charId);
+      return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
+    } };
+}
 
 async function readCardSynthesisSnapshot(account) {
-  return readCardSynthesisModel(account, { readState: readAgentStateRow,
-    readLive: readPersistentAgentLiveStatusRow,
+  const readers = windowReaders(account?.characterId, 'CARD_SYNTHESIS');
+  return readCardSynthesisModel(account, { readState: readers.readState, readLive: readers.readLive,
     // Identity adds bound/rental/favorite for presentation filtering; older schemas fall back.
     readModel: async (charId) => {
-      try { return await readServerAgentReadModel(charId, true); }
-      catch { return readServerAgentReadModel(charId); }
+      try { return await readers.readModel(charId, true); }
+      catch { return readers.readModel(charId); }
     },
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
@@ -1967,6 +1990,13 @@ async function readMerchantSnapshot(account) {
       !Number.isSafeInteger(accountId) || accountId <= 0)
     throw new HttpError(409, 'merchant_character_unavailable');
   const unavailable = (reason) => ({ charId, available: false, consistent: false, reason });
+  // PK-N5 1b: the snapshot pushed when the window opened, else the export as before.
+  const readers = windowReaders(charId, 'MERCHANT');
+  if (readers.snapshot) {
+    const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId)]);
+    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow.accountId };
+    return merchantSnapshot({ charId, accountId, state, live, model, catalogRow: snapshotMerchantRow(readers.snapshot) });
+  }
   const schema = await sql(
     `SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_shop'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_command' AND COLUMN_NAME='result_json');`,
   );
@@ -1998,6 +2028,25 @@ async function readKafraSnapshot(account) {
   if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0)
     throw new HttpError(409, 'KAFRA_OWNER_UNAVAILABLE');
   const unavailable = reason => ({ charId, accountId, consistent: false, available: false, reason });
+  // The kafra window from its rows, the same projection for the pushed snapshot and the export read.
+  function kafraWindow({ charId, accountId, state, liveRow, model, storageRow, extensionRows }) {
+    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
+    const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
+      service: kafraServiceProjection(live.map, storageRow.snapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null), storageRow, extensionRows });
+    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
+      row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
+    if (snapshot.consistent) for (const row of snapshot.inventory)
+      row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));
+    return snapshot;
+  }
+  // G8L-211 PK-N5 1c: the window's storage rows came with the snapshot Native pushed when it opened (one source, no SQL here);
+  // without one (no SVC, lost, stale, an old Native without the rows) it reads as before, once.
+  const readers = windowReaders(charId, 'KAFRA');
+  const pushed = readers.snapshot ? kafraSnapshotRows(readers.snapshot) : null;
+  if (pushed) {
+    const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
+    return kafraWindow({ charId, accountId, state, liveRow, model, ...pushed });
+  }
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
@@ -2009,22 +2058,14 @@ async function readKafraSnapshot(account) {
     ]);
     if (!out) return unavailable('KAFRA_READBACK_STALE');
     const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
-    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
-    const storageSnapshot = JSON.parse(decodeHexText(hex));
-    const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
-      service: kafraServiceProjection(live.map, storageSnapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null),
+    return kafraWindow({ charId, accountId, state, liveRow, model,
       storageRow: { revision: Number(revision), generation: Number(generation), available: available === '1',
-        activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot },
+        activeCommandId, updatedAt: Number(updatedAt), snapshot: JSON.parse(decodeHexText(hex)) },
       // A damaged extension row is dropped alone; it never makes the main storage unreadable.
       extensionRows: String(extOut ?? '').split('\n').filter(Boolean).map(line => {
         const [storId, generation, extActive, extHex] = line.split('\t');
         try { return { storId: Number(storId), generation: Number(generation), activeCommandId: extActive, snapshot: JSON.parse(decodeHexText(extHex)) }; } catch { return null; }
       }) });
-    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
-      row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
-    if (snapshot.consistent) for (const row of snapshot.inventory)
-      row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));
-    return snapshot;
   } catch (error) {
     if (persistentAgentReadModelSchemaUnavailable(error)) return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
     if (error instanceof SyntaxError) return unavailable('KAFRA_READBACK_STALE');
@@ -2684,7 +2725,8 @@ async function commitGrindTarget(account, decide, { rollback = false } = {}) {
 
 const auctionService = createAuctionService({ sql, pool: databasePool.pool,
   push: commandResultPush, wake: notifyPersistentAgentCommand,
-  character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS) });
+  character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS,
+    serviceSnapshots.current(account?.characterId, 'AUCTION', LIVE_STATUS_MAX_AGE_MS)) });
 
 async function queueServiceEntryCommand(
   account,
@@ -3133,7 +3175,7 @@ async function queueOwnershipCommand(
     try {
       if (isGachaAction(action)) {
         await admitGachaIntent(account, normalizeGachaIntent(action, body), {
-          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
+          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, gachaNativeReaders(a))}),
         });
       } else {
         try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
@@ -3964,7 +4006,7 @@ async function combatStreamState(account, session, snapshot) {
 // C3-OPS-CONTROL-PLANE: character metadata (origin/role) read path. A missing
 // row is UNKNOWN/UNKNOWN. This never inserts and never infers from AID, CID,
 // name, SERVER_AGENT allowlist or residency. Metadata freshness is NOT live
-// status freshness; liveStateAgeMs comes from persistent_agent_live_status.
+// status freshness; live freshness is the pushed row's ageMs (PK-N5: Native's push, not the live-status export).
 const characterMetaFallback = Object.freeze({
   characterOrigin: 'UNKNOWN',
   characterRole: 'UNKNOWN',
@@ -4241,7 +4283,7 @@ async function readAdminCharacterIdentity(charId) {
 async function readAdminAgentSnapshot(charId) {
   const [stateRow, live] = await Promise.all([
     readAgentStateRow(charId),
-    readAdminLiveStatusView(charId),
+    readAdminLiveView(charId),
   ]);
   return { stateRow, live };
 }
@@ -6047,7 +6089,7 @@ const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminAc
   isAdminSurfaceHost: accessVerifiedRequest });
 const handleCrSupplyConfigTest = withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0", "", "createCrSupplyConfigTestRoute", () => createCrSupplyConfigTestRoute({ instancesRoot,
   readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
-  readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId, { adminExport: true }),
+  readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId, { liveRow: await adminLive.row(account.characterId) }),
     ownership: await getOwnershipStatus(account, account.characterId) }),
   readCommand: (account, id) => readOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
   resolveAdminContext: adminTestFixtureTransportContext, requestBody, json }));
@@ -6272,7 +6314,7 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
   viewerDemand: characterId => webViewerRegistry.demand(characterId),
   maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,
   readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,
-  readLive: readAdminLiveStatusView, readKafra: readKafraSnapshot,
+  readLive: readAdminLiveView, readKafra: readKafraSnapshot, readLiveRow: (charId) => adminLive.row(charId),
   readConfig: (account) => loadCanonicalConfig({ instancesRoot,
     accountId: account.accountId, characterId: account.characterId, persistMigration: false }),
   saveConfig: (account, body) => saveCanonicalConfig({ instancesRoot,
@@ -6790,7 +6832,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
     }
-    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
+    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, gachaNativeReaders(a)) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
       if (!account) throw new HttpError(401, 'login_required');

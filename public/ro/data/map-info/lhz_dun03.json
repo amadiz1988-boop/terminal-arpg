@@ -118,30 +118,6 @@
       ],
       "drops": [
         {
-          "itemId": 7347,
-          "aegisName": "Lab_Staff_Record",
-          "name": "研究員紀錄表",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "對研究員們所做的留下的研究紀錄,有許多看不懂的文字寫在一堆,看起來有點費力。\n重量: 1"
-        },
-        {
-          "itemId": 12612,
-          "aegisName": "Old_Coin_Pocket",
-          "name": "老舊錢袋",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裝有代幣的的老舊錢袋, 但不知裝著何種代幣。\n重量: 1"
-        },
-        {
           "itemId": 1290,
           "aegisName": "Agent_Katar",
           "name": "特務拳刃",
@@ -178,30 +154,6 @@
           "description": "把插洞數大量增加的拳刃, 因為使用起來很費力氣有時會傷到自己,以較低的機率自己會得到出血\n系列: 拳刃 攻擊: 90\n重量: 80\n武器等級: 1\n裝備: 刺客"
         },
         {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 1284,
-          "aegisName": "Krishna",
-          "name": "克裡希納拳刃",
-          "ratePerTenThousand": 200,
-          "type": "武器",
-          "weight": 120,
-          "attack": 120,
-          "defense": 0,
-          "slots": 2,
-          "description": "【武器等級：3】\n用黑光裝飾的拳刃, 揮舞可能會很吃力,\n無影之牙傷害+10%, 近距離物理攻擊時有較低機率施展自動念咒、音速投擲 Lv.1 (依自己習得之等級發動)\n系列: 拳刃 攻擊: 120\n重量: 120\n要求等級: 50\n配戴: 十字刺客"
-        },
-        {
           "itemId": 4360,
           "aegisName": "Eremes_Card",
           "name": "闇●十字刺客卡片",
@@ -212,6 +164,24 @@
           "defense": 0,
           "slots": 0,
           "description": "對玩家人類型、人類型的CRI+10。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 200
         }
       ]
     },
@@ -240,42 +210,6 @@
         "npc/re/mobs/dungeons/lhz_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7347,
-          "aegisName": "Lab_Staff_Record",
-          "name": "研究員紀錄表",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "對研究員們所做的留下的研究紀錄,有許多看不懂的文字寫在一堆,看起來有點費力。\n重量: 1"
-        },
-        {
-          "itemId": 1647,
-          "aegisName": "Croce_Staff",
-          "name": "克羅琪聖杖",
-          "ratePerTenThousand": 200,
-          "type": "武器",
-          "weight": 50,
-          "attack": 30,
-          "defense": 0,
-          "slots": 1,
-          "description": "【武器等級：3】\n採用普隆德拉聖堂花紋而成的高等聖職人員用手杖,\nMATK+175, INT+4, 聖屬性,\n使用治癒術時以較低機率向自己施展天使之賜福 (依自己習得之等級發動)\n系列: 手杖 攻擊: 30\n重量: 50\n要求等級: 50\n配戴: 進階服事系"
-        },
-        {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
         {
           "itemId": 1561,
           "aegisName": "Hardback",
@@ -313,18 +247,6 @@
           "description": "專以治療為主的魔杖, 雖恢復能力很強, 但精神力消耗也很大。\nMATK+160。\n依精煉值治癒量和治癒時所消耗的SP也隨之大幅度的增加。\n不可破壞。\n系列: 單手杖 攻擊: 30\n重量: 40   屬性: 聖\n武器等級: 4\n要求等級: 110\n裝備: 大主教"
         },
         {
-          "itemId": 6469,
-          "aegisName": "Will_Of_Warrior",
-          "name": "勇士的意志",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "變成實驗對象的勇士們之意志集合體。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
           "itemId": 4364,
           "aegisName": "Magaleta_Card",
           "name": "闇●神官卡片",
@@ -336,12 +258,30 @@
           "slots": 0,
           "description": "當受到魔法攻擊時,對敵人有機率會使用自動念咒 沉默之術5技能\nInt+1.\n系列: 卡片            \n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 420,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 200
+        }
       ]
     },
     {
       "id": 21774,
-      "aegisName": "TW_2100100_21774",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2100116_21774",
+      "name": "藍影巫婆",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -362,12 +302,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 288,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21777,
-      "aegisName": "TW_2100100_21777",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2100116_21777",
+      "name": "藍影巫婆",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -388,7 +334,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 288,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1638,
@@ -415,18 +367,6 @@
         "npc/re/mobs/dungeons/lhz_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
         {
           "itemId": 12014,
           "aegisName": "Imma_Arrow_Container",
@@ -464,42 +404,6 @@
           "description": "能量的凝聚因光熄滅而變得微弱與不穩定, \n可在活體研究所3F取得。\n重量: 0"
         },
         {
-          "itemId": 6469,
-          "aegisName": "Will_Of_Warrior",
-          "name": "勇士的意志",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "變成實驗對象的勇士們之意志集合體。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 1745,
-          "aegisName": "Falken_Blitz",
-          "name": "獵鷹閃電弓",
-          "ratePerTenThousand": 200,
-          "type": "武器",
-          "weight": 100,
-          "attack": 100,
-          "defense": 0,
-          "slots": 2,
-          "description": "【武器等級：3】\n摹仿飛翔中的隼之英姿的紅弓, 姿態優雅, 技能使用上特殊化了,\n銳利射擊, 二連矢, 衝鋒箭的傷害+10%。\n系列: 弓 攻擊: 100\n重量: 100\n要求等級: 50\n配戴: 神射手"
-        },
-        {
           "itemId": 4368,
           "aegisName": "Shecil_Card",
           "name": "闇●神射手卡片",
@@ -510,6 +414,24 @@
           "defense": 0,
           "slots": 0,
           "description": "攻擊後延遲-5%,命中率-30\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 200
         }
       ]
     },
@@ -539,18 +461,6 @@
       ],
       "drops": [
         {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
-        {
           "itemId": 6223,
           "aegisName": "Carnium",
           "name": "鈣礦石",
@@ -561,18 +471,6 @@
           "defense": 0,
           "slots": 0,
           "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
-          "itemId": 1646,
-          "aegisName": "La'cryma_Stick",
-          "name": "暴風雪法杖",
-          "ratePerTenThousand": 200,
-          "type": "武器",
-          "weight": 50,
-          "attack": 30,
-          "defense": 0,
-          "slots": 2,
-          "description": "【武器等級：3】\n尾端有華麗裝飾的大法師用手杖, 加強了冰系魔法暴風雪,\nMATK+180\nINT+4, 精練值 每1時MDEF+1, 暴風雪傷害 +1%, 10精練時暴風雪詠唱時間再-8%。\n系列: 手杖 攻擊: 30\n重量: 50\n要求等級: 50\n配戴: 進階魔法系"
         },
         {
           "itemId": 25129,
@@ -587,18 +485,6 @@
           "description": "能量的凝聚因光熄滅而變得微弱與不穩定, \n可在活體研究所3F取得。\n重量: 0"
         },
         {
-          "itemId": 6469,
-          "aegisName": "Will_Of_Warrior",
-          "name": "勇士的意志",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "變成實驗對象的勇士們之意志集合體。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
           "itemId": 5085,
           "aegisName": "Pair_Of_Red_Ribbon",
           "name": "紅色小髮帶",
@@ -611,18 +497,6 @@
           "description": "以紅色為重點的一對小髮帶,可以讓女孩子裝扮的更可愛。\n系列: 頭具 防禦: 2\n位置: 頭中 重量: 10\n要求等級: 45\n裝備: 所有職業(女性專用)"
         },
         {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
           "itemId": 4366,
           "aegisName": "Katrinn_Card",
           "name": "闇●超魔導師卡片",
@@ -633,6 +507,24 @@
           "defense": 0,
           "slots": 0,
           "description": "以頭盔的精煉值%單位減少變動詠唱時間, 精煉到9以上時,MATK+2%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -662,18 +554,6 @@
       ],
       "drops": [
         {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
-        {
           "itemId": 12014,
           "aegisName": "Imma_Arrow_Container",
           "name": "無形箭矢筒",
@@ -698,54 +578,6 @@
           "description": "對連續發射特化的弩, 結構和使用方式都很複雜。\n箭雨風暴攻擊力增加%幅度為精煉值的5倍, 該技能的消耗SP也會增加, 基本屬性AGI 120時ASPD+1。\n系列: 弓 攻擊: 160\n重量: 90\n武器等級: 4\n要求等級: 110\n裝備: 遊俠"
         },
         {
-          "itemId": 12623,
-          "aegisName": "High_Weapon_Box",
-          "name": "高級武器箱子",
-          "ratePerTenThousand": 15,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "華麗工藝的堅固箱子, 裝有各類高級裝備。\n重量: 1"
-        },
-        {
-          "itemId": 6469,
-          "aegisName": "Will_Of_Warrior",
-          "name": "勇士的意志",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "變成實驗對象的勇士們之意志集合體。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 1745,
-          "aegisName": "Falken_Blitz",
-          "name": "獵鷹閃電弓",
-          "ratePerTenThousand": 1000,
-          "type": "武器",
-          "weight": 100,
-          "attack": 100,
-          "defense": 0,
-          "slots": 2,
-          "description": "【武器等級：3】\n摹仿飛翔中的隼之英姿的紅弓, 姿態優雅, 技能使用上特殊化了,\n銳利射擊, 二連矢, 衝鋒箭的傷害+10%。\n系列: 弓 攻擊: 100\n重量: 100\n要求等級: 50\n配戴: 神射手"
-        },
-        {
           "itemId": 4368,
           "aegisName": "Shecil_Card",
           "name": "闇●神射手卡片",
@@ -757,12 +589,34 @@
           "slots": 0,
           "description": "攻擊後延遲-5%,命中率-30\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1000
+        }
       ]
     },
     {
       "id": 21772,
-      "aegisName": "TW_2100385_21772",
-      "name": "粉紅侏儒",
+      "aegisName": "TW_2103078_21772",
+      "name": "被活捉的邪精礦工",
       "count": 24,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -783,12 +637,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21773,
-      "aegisName": "TW_2100296_21773",
-      "name": "暴走鴨戰士",
+      "aegisName": "TW_2103076_21773",
+      "name": "狗頭妖精魔法師",
       "count": 17,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -809,7 +669,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1634,
@@ -836,18 +702,6 @@
         "npc/re/mobs/dungeons/lhz_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
         {
           "itemId": 13001,
           "aegisName": "Dragon_Killer",
@@ -885,42 +739,6 @@
           "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
         },
         {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 6469,
-          "aegisName": "Will_Of_Warrior",
-          "name": "勇士的意志",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "變成實驗對象的勇士們之意志集合體。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 13421,
-          "aegisName": "Ruber",
-          "name": "紅寶石劍",
-          "ratePerTenThousand": 100,
-          "type": "武器",
-          "weight": 150,
-          "attack": 170,
-          "defense": 0,
-          "slots": 1,
-          "description": "【武器等級：3】\n長度略短方便使用, 握柄處鑲著紅寶石非常搶眼,\n近距離物理攻擊時以 0.5%機率 15秒鐘時間怪物互擊, 狂擊的攻擊力+20%。\n系列: 單手劍 攻擊: 170\n重量: 150\n要求等級: 50\n配戴: 進階劍士/商人系列"
-        },
-        {
           "itemId": 4358,
           "aegisName": "Seyren_Card",
           "name": "闇●騎士領主卡片",
@@ -931,6 +749,24 @@
           "defense": 0,
           "slots": 0,
           "description": "STR-6, 依據精煉值的不同 STR會增加\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
         }
       ]
     },
@@ -960,42 +796,6 @@
       ],
       "drops": [
         {
-          "itemId": 7345,
-          "aegisName": "Armlet_Of_Prisoner",
-          "name": "犯人的手鍊",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用金屬所做成的手鍊,有這個來分別試驗體的樣子,也有一點血腥的味道\n重量: 1"
-        },
-        {
-          "itemId": 6471,
-          "aegisName": "Goast_Chill",
-          "name": "亡者的寒氣",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "只有在尼芙菲姆才能感受得到的極冷寒氣的塊狀。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
-        },
-        {
-          "itemId": 1311,
-          "aegisName": "Vecer_Axe",
-          "name": "貝伽勒巨斧",
-          "ratePerTenThousand": 200,
-          "type": "武器",
-          "weight": 150,
-          "attack": 140,
-          "defense": 0,
-          "slots": 2,
-          "description": "【武器等級：3】\n把斧頭全部裝飾成紅色質感很好, 揮舞實的聲音與眾不同,\n當LUK為90以上時ATK+20. DEX為90以上時CRI+5. LUK與DEX為90以上時額外金錢攻擊攻擊力+15%。\n系列: 單手斧 攻擊: 140\n重量: 150\n要求等級: 50\n配戴: 進階劍士/商人系列"
-        },
-        {
           "itemId": 25129,
           "aegisName": "Particles_Of_Energy3",
           "name": "不穩的能量碎片",
@@ -1006,18 +806,6 @@
           "defense": 0,
           "slots": 0,
           "description": "能量的凝聚因光熄滅而變得微弱與不穩定, \n可在活體研究所3F取得。\n重量: 0"
-        },
-        {
-          "itemId": 6469,
-          "aegisName": "Will_Of_Warrior",
-          "name": "勇士的意志",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "變成實驗對象的勇士們之意志集合體。\n活體實驗研究所專用強化及合成材料。\n重量: 1"
         },
         {
           "itemId": 2318,
@@ -1055,12 +843,30 @@
           "slots": 0,
           "description": "攻速-5%,命中率+30.\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 200
+        }
       ]
     },
     {
       "id": 21775,
-      "aegisName": "TW_2100012_21775",
-      "name": "惡魔痞子",
+      "aegisName": "TW_2103104_21775",
+      "name": "狗頭妖精大魔法師",
       "count": 13,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1081,12 +887,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 292,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21776,
-      "aegisName": "TW_2100100_21776",
-      "name": "彈跳侏儒",
+      "aegisName": "TW_2100116_21776",
+      "name": "藍影巫婆",
       "count": 12,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1107,7 +919,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 292,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1640,

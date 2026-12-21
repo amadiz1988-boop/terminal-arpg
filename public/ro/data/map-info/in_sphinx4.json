@@ -87,30 +87,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 1065,
-          "aegisName": "Booby_Trap",
-          "name": "設置用陷阱道具",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 0.2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "設置陷阱所必備的基本道具。\n\n重量 : 0.2"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 2626,
           "aegisName": "Rosary_",
           "name": "幸運珠鏈",
@@ -146,6 +122,16 @@
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落神秘箱子。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -174,18 +160,6 @@
       ],
       "drops": [
         {
-          "itemId": 941,
-          "aegisName": "Nose_Ring",
-          "name": "牛鼻環",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了方便牽著牛到處走, 打在牛鼻子上的環。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -210,54 +184,6 @@
           "description": "利用重量與加速度的配合,產生極大的破壞力,非常厲害的雙手斧。\n系列: 斧  攻擊: 185\n重量: 250\n武器等級: 3\n要求等級: 30\n裝備: 劍士系列/商人系列"
         },
         {
-          "itemId": 1005,
-          "aegisName": "Hammer_Of_Blacksmith",
-          "name": "高級鐵砧",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 80,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "偉大的鐵匠大多數所使用的鐵砧。\n\n重量: 80"
-        },
-        {
-          "itemId": 6254,
-          "aegisName": "Beef_Head_Meat",
-          "name": "牛頭肉",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "煮熟壓扁後再切, 又叫作扁肉。\n重量: 1"
-        },
-        {
-          "itemId": 1301,
-          "aegisName": "Axe",
-          "name": "斧",
-          "ratePerTenThousand": 100,
-          "type": "武器",
-          "weight": 80,
-          "attack": 38,
-          "defense": 0,
-          "slots": 3,
-          "description": "簡單的使用方法,方便任何人使用的斧。\n系列: 斧  攻擊: 38\n重量: 80\n武器等級: 1\n要求等級: 3\n裝備: 初學者/劍士系列/商人系列/刺客"
-        },
-        {
-          "itemId": 568,
-          "aegisName": "Lemon",
-          "name": "檸檬",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "屬橢圓形,成熟時變成黃色有香味的水果,光用想像的,嘴裡就有一股酸溜溜的感覺而產生口水!恢復少量的SP\n\n重量: 4"
-        },
-        {
           "itemId": 4126,
           "aegisName": "Minorous_Card",
           "name": "米洛斯卡片",
@@ -268,6 +194,28 @@
           "defense": 0,
           "slots": 0,
           "description": "對大型的傷害+15%。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 284,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 150
         }
       ]
     },
@@ -297,18 +245,6 @@
       ],
       "drops": [
         {
-          "itemId": 941,
-          "aegisName": "Nose_Ring",
-          "name": "牛鼻環",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了方便牽著牛到處走, 打在牛鼻子上的環。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -333,54 +269,6 @@
           "description": "利用重量與加速度的配合,產生極大的破壞力,非常厲害的雙手斧。\n系列: 斧  攻擊: 185\n重量: 250\n武器等級: 3\n要求等級: 30\n裝備: 劍士系列/商人系列"
         },
         {
-          "itemId": 1005,
-          "aegisName": "Hammer_Of_Blacksmith",
-          "name": "高級鐵砧",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 80,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "偉大的鐵匠大多數所使用的鐵砧。\n\n重量: 80"
-        },
-        {
-          "itemId": 6254,
-          "aegisName": "Beef_Head_Meat",
-          "name": "牛頭肉",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "煮熟壓扁後再切, 又叫作扁肉。\n重量: 1"
-        },
-        {
-          "itemId": 1301,
-          "aegisName": "Axe",
-          "name": "斧",
-          "ratePerTenThousand": 500,
-          "type": "武器",
-          "weight": 80,
-          "attack": 38,
-          "defense": 0,
-          "slots": 3,
-          "description": "簡單的使用方法,方便任何人使用的斧。\n系列: 斧  攻擊: 38\n重量: 80\n武器等級: 1\n要求等級: 3\n裝備: 初學者/劍士系列/商人系列/刺客"
-        },
-        {
-          "itemId": 568,
-          "aegisName": "Lemon",
-          "name": "檸檬",
-          "ratePerTenThousand": 750,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "屬橢圓形,成熟時變成黃色有香味的水果,光用想像的,嘴裡就有一股酸溜溜的感覺而產生口水!恢復少量的SP\n\n重量: 4"
-        },
-        {
           "itemId": 4126,
           "aegisName": "Minorous_Card",
           "name": "米洛斯卡片",
@@ -391,6 +279,28 @@
           "defense": 0,
           "slots": 0,
           "description": "對大型的傷害+15%。\nATK+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 284,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 750
         }
       ]
     },
@@ -418,7 +328,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 124,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1154,
@@ -445,30 +361,6 @@
         "npc/re/mobs/dungeons/in_sphinx.txt"
       ],
       "drops": [
-        {
-          "itemId": 7110,
-          "aegisName": "Vroken_Sword",
-          "name": "破裂之劍",
-          "ratePerTenThousand": 2183,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有很多裂紋,幾乎到不能使用地步的破碎之劍,快要變成廢鐵了\n\n重量: 1"
-        },
-        {
-          "itemId": 7121,
-          "aegisName": "Honey_Jar",
-          "name": "蜂蜜罐",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以前是裝滿了很多蜂蜜的罐,現在不知被誰吃光了裡面是空空的\n\n重量: 1"
-        },
         {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
@@ -529,6 +421,16 @@
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為火屬性。\nDEF+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 294,
+          "ratePerTenThousand": 2183
+        },
+        {
+          "amount": 311,
+          "ratePerTenThousand": 1250
+        }
       ]
     },
     {
@@ -556,18 +458,6 @@
         "npc/re/mobs/dungeons/in_sphinx.txt"
       ],
       "drops": [
-        {
-          "itemId": 12735,
-          "aegisName": "Runstone_Ancient",
-          "name": "古代盧恩原石",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代所製成的盧恩原石\n\n重量: 10"
-        },
         {
           "itemId": 1625,
           "aegisName": "Healing_Staff",
@@ -605,18 +495,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 1045,
-          "aegisName": "Sacred_Masque",
-          "name": "聖殿士面具",
-          "ratePerTenThousand": 2183,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神官使用過的面具,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2617,
           "aegisName": "Mitten_Of_Presbyter",
           "name": "智慧手套",
@@ -651,6 +529,16 @@
           "defense": 0,
           "slots": 0,
           "description": "受到天使型怪攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 206,
+          "ratePerTenThousand": 2183
         }
       ]
     }

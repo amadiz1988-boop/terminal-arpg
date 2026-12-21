@@ -23,7 +23,7 @@
     },
     {
       "id": 21442,
-      "name": "魔法水晶",
+      "name": "冰冰小子",
       "level": 98,
       "count": 76
     }
@@ -56,42 +56,6 @@
         "npc/re/mobs/dungeons/ice_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7564,
-          "aegisName": "Rotten_Meat",
-          "name": "腐臭之肉",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "因放太久了而腐爛的肉, 若吃下的話一定會拉肚子的\n\n重量: 1"
-        },
-        {
-          "itemId": 919,
-          "aegisName": "Animal's_Skin",
-          "name": "動物外皮",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剝下動物的外皮得來的,可以用來折衣服或棉被等物品。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 992,
-          "aegisName": "Wind_Of_Verdure",
-          "name": "風靈礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃色的小礦石塊。擁有風屬性,提煉後可以製作出風靈原石。\n\n重量: 5"
-        },
         {
           "itemId": 1822,
           "aegisName": "Combo_Battle_Glove",
@@ -140,12 +104,26 @@
           "slots": 0,
           "description": "FLEE+5, 完全回避+3,\n對水屬性怪物造成物理傷害加10%,對魚貝怪物 CRI+15\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 51,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 13,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
+        }
       ]
     },
     {
       "id": 21443,
-      "aegisName": "TW_2100101_21443",
-      "name": "水晶蝴蝶",
+      "aegisName": "TW_2103410_21443",
+      "name": "冰翼獨角獸",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -166,7 +144,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 198,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1776,
@@ -194,42 +178,6 @@
       ],
       "drops": [
         {
-          "itemId": 7561,
-          "aegisName": "Ice_Heart",
-          "name": "冰心臟",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬冰凍過的心臟, 非常冰請小心你的手\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 1691,
           "aegisName": "Strange_Foxtail",
           "name": "奇妙狐尾草手杖",
@@ -254,18 +202,6 @@
           "description": "製作非常精美的狐尾草模型。\n遠程物理 攻擊力+8%, MHP+200。\n精煉值每+3時, DEX+3, MSP+15。\n- 喵族武器專屬能力值 -\n精煉+7時, 武器的基本屬性ATK&MATK+40%。\n自精煉+7起精煉每+1時, 武器的基本屬性ATK&MATK再+20%。\n(最多精煉+10)\n系列: 單手杖 攻擊: 195\n重量: 30\n武器等級: 3\n要求等級: 100\n裝備: 喵族"
         },
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4416,
           "aegisName": "Siroma_Card",
           "name": "小雪獸卡片",
@@ -276,6 +212,24 @@
           "defense": 0,
           "slots": 0,
           "description": "技能冰箭術的變動詠唱時間-25%,傷害值增加25%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 303,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 10
         }
       ]
     },
@@ -305,42 +259,6 @@
       ],
       "drops": [
         {
-          "itemId": 7561,
-          "aegisName": "Ice_Heart",
-          "name": "冰心臟",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬冰凍過的心臟, 非常冰請小心你的手\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 3750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 25,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 1691,
           "aegisName": "Strange_Foxtail",
           "name": "奇妙狐尾草手杖",
@@ -365,18 +283,6 @@
           "description": "製作非常精美的狐尾草模型。\n遠程物理 攻擊力+8%, MHP+200。\n精煉值每+3時, DEX+3, MSP+15。\n- 喵族武器專屬能力值 -\n精煉+7時, 武器的基本屬性ATK&MATK+40%。\n自精煉+7起精煉每+1時, 武器的基本屬性ATK&MATK再+20%。\n(最多精煉+10)\n系列: 單手杖 攻擊: 195\n重量: 30\n武器等級: 3\n要求等級: 100\n裝備: 喵族"
         },
         {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4416,
           "aegisName": "Siroma_Card",
           "name": "小雪獸卡片",
@@ -388,12 +294,30 @@
           "slots": 0,
           "description": "技能冰箭術的變動詠唱時間-25%,傷害值增加25%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 303,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 3750
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        }
       ]
     },
     {
       "id": 21442,
-      "aegisName": "TW_2100291_21442",
-      "name": "魔法水晶",
+      "aegisName": "TW_2103421_21442",
+      "name": "冰冰小子",
       "count": 76,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -414,7 +338,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 204,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1780,
@@ -442,90 +372,6 @@
       ],
       "drops": [
         {
-          "itemId": 7565,
-          "aegisName": "Sticky_Poison",
-          "name": "粘稠的毒",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從植物那裡可以獲得到的粘稠的毒, 毒性很強會用在很多地方\n\n重量: 1"
-        },
-        {
-          "itemId": 1032,
-          "aegisName": "Blossom_Of_Maneater",
-          "name": "噬人樹花",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像人一般擁有各種器官的花。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 629,
-          "aegisName": "Singing_Flower",
-          "name": "呢喃花",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "唱歌草上所開出來的花。是怪物搖滾蝗蟲最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 1033,
-          "aegisName": "Root_Of_Maneater",
-          "name": "噬人樹根",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "如筋肉或血管般結實的植物的根。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 631,
-          "aegisName": "Deadly_Noxious_Herb",
-          "name": "青嫩毒草",
-          "ratePerTenThousand": 2,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "喝飲清擁有劇毒的草, 是怪物毒魔菇最喜愛的食物。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
-          "itemId": 6217,
-          "aegisName": "Mandragora_Flowerpot",
-          "name": "曼陀羅魔花盆",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "實驗之用的曼陀羅魔花盆, 警告: 絕對不可摘取\n重量: 0.1"
-        },
-        {
           "itemId": 4420,
           "aegisName": "Muscipular_Card",
           "name": "吃人草卡片",
@@ -537,13 +383,43 @@
           "slots": 0,
           "description": "受到近距離物理傷害時有機率對自己發動治癒術 Lv.1, 敏捷性增加Lv.1\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 175,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 98,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 104,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 200
+        }
       ]
     },
     {
       "id": 21444,
-      "aegisName": "TW_2100102_21444",
-      "name": "水晶石人",
-      "count": 7,
+      "aegisName": "TW_2103408_21444",
+      "name": "雪地蚯蚓",
+      "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 105,
@@ -563,7 +439,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 218,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1778,
@@ -591,30 +473,6 @@
       ],
       "drops": [
         {
-          "itemId": 7561,
-          "aegisName": "Ice_Heart",
-          "name": "冰心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "堅硬冰凍過的心臟, 非常冰請小心你的手\n\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -639,30 +497,6 @@
           "description": "冷冰冰結凍的弓, 是否能正常拉弓是有點疑問。\n有機率把對象給冰凍。\n當裝備水靈箭矢時, 攻擊傷害+25%。\n系列: 弓箭 攻擊: 100\n重量: 140\n武器等級: 3\n要求等級: 55\n裝備: 弓箭手系列/流氓"
         },
         {
-          "itemId": 6253,
-          "aegisName": "Cold_Ice",
-          "name": "急凍冰塊",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常冰的冰塊\n重量: 1"
-        },
-        {
-          "itemId": 6256,
-          "aegisName": "Ice_Fragment",
-          "name": "碎冰塊",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將大冰塊打碎而成的碎塊\n重量: 1"
-        },
-        {
           "itemId": 2860,
           "aegisName": "Aqua_Orb",
           "name": "水精靈靈球",
@@ -685,6 +519,56 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時有機率會觸發冰箭術Lv.2\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 303,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 250
+        }
+      ]
+    },
+    {
+      "id": 22252,
+      "aegisName": "TW_2103416_22252",
+      "name": "古肋骨尼亞",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 106,
+      "hp": 15539,
+      "baseExp": 1824,
+      "jobExp": 1738,
+      "attackMin": 458,
+      "attackMax": 68,
+      "defense": 71,
+      "magicDefense": 21,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "水 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 220,
+          "ratePerTenThousand": 10000
         }
       ]
     }

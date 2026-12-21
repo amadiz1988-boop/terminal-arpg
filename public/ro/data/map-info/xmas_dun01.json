@@ -4,7 +4,7 @@
   "category": "NORMAL_DUNGEON",
   "dungeon": null,
   "totalMonsters": 358,
-  "normalMonsterCount": 356,
+  "normalMonsterCount": 355,
   "levelRange": {
     "min": 35,
     "max": 37
@@ -17,9 +17,9 @@
   "primaryMonsters": [
     {
       "id": 21332,
-      "name": "彈跳侏儒",
+      "name": "暗影",
       "level": 35,
-      "count": 122
+      "count": 121
     },
     {
       "id": 1265,
@@ -46,6 +46,13 @@
     {
       "id": 1096,
       "name": "天使波利",
+      "level": 77,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 22265,
+      "name": "挖土機怪",
       "level": 77,
       "count": 1,
       "isMvp": false
@@ -78,90 +85,6 @@
       ],
       "drops": [
         {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 7000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1202,
-          "aegisName": "Knife_",
-          "name": "短劍",
-          "ratePerTenThousand": 100,
-          "type": "武器",
-          "weight": 40,
-          "attack": 17,
-          "defense": 0,
-          "slots": 4,
-          "description": "為了方便任何人使用所製作出來的短劍\n系列: 短劍  攻擊: 17\n重量: 40\n武器等級: 1\n要求等級: 無\n裝備: 初學者/劍士系列/魔法師系列/弓箭手系列/商人系列/盜賊系列/悟靈士/忍者"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 619,
-          "aegisName": "Unripe_Apple",
-          "name": "青澀蘋果",
-          "ratePerTenThousand": 20,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "尚未熟透就掉落的蘋果。是怪物波利最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
           "itemId": 4001,
           "aegisName": "Poring_Card",
           "name": "波利卡片",
@@ -172,6 +95,36 @@
           "defense": 0,
           "slots": 0,
           "description": "LUK+2。\n完全迴避+1。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 3,
+          "ratePerTenThousand": 7000
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 20
         }
       ]
     },
@@ -201,18 +154,6 @@
       ],
       "drops": [
         {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 7000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1602,
           "aegisName": "Rod_",
           "name": "手杖",
@@ -225,66 +166,6 @@
           "description": "輕巧又短小的手杖。\nMATK 上升30\n系列: 手杖  攻擊: 15\n重量: 40\n武器等級: 1\n要求等級: 無\n裝備: 初學者/魔法師系列/服事系列/悟靈士"
         },
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 400,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 620,
-          "aegisName": "Orange_Juice",
-          "name": "濃縮柳橙汁",
-          "ratePerTenThousand": 20,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "濃縮柳橙汁, 是怪物土波利最喜愛的食物。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
           "itemId": 4004,
           "aegisName": "Drops_Card",
           "name": "土波利卡片",
@@ -295,6 +176,32 @@
           "defense": 0,
           "slots": 0,
           "description": "DEX+1。\n命中率+3。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 3,
+          "ratePerTenThousand": 7000
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 20
         }
       ]
     },
@@ -324,90 +231,6 @@
       ],
       "drops": [
         {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 6000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 910,
-          "aegisName": "Garlet",
-          "name": "加勒結晶",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 514,
-          "aegisName": "Grape",
-          "name": "葡萄",
-          "ratePerTenThousand": 200,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清新且味道酸的水果,可恢復少量SP。\n\n重量: 2"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 1207,
-          "aegisName": "Main_Gauche",
-          "name": "笨拙短劍",
-          "ratePerTenThousand": 20,
-          "type": "武器",
-          "weight": 60,
-          "attack": 43,
-          "defense": 0,
-          "slots": 3,
-          "description": "以多功能使用為訴求,所製造出來的短劍\n系列: 短劍  攻擊: 43\n重量: 60\n武器等級: 1\n要求等級: 無\n裝備: 初學者/劍士系列/魔法師系列/弓箭手系列/商人系列/盜賊系列/悟靈士/忍者"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 125,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
           "itemId": 4033,
           "aegisName": "Poporing_Card",
           "name": "波波利卡片",
@@ -419,12 +242,42 @@
           "slots": 0,
           "description": "可使用[解毒]Lv.1技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 35,
+          "ratePerTenThousand": 6000
+        },
+        {
+          "amount": 15,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1200,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 125
+        }
       ]
     },
     {
       "id": 21334,
-      "aegisName": "TW_2100127_21334",
-      "name": "金剛克拉多",
+      "aegisName": "TW_2107146_21334",
+      "name": "布偶",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -445,7 +298,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 68,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1265,
@@ -473,54 +332,6 @@
       ],
       "drops": [
         {
-          "itemId": 538,
-          "aegisName": "Well_Baked_Cookie",
-          "name": "薑餅",
-          "ratePerTenThousand": 1500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有香味的薑餅。\n重量: 3"
-        },
-        {
-          "itemId": 530,
-          "aegisName": "Candy_Striper",
-          "name": "柺杖糖",
-          "ratePerTenThousand": 75,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "形狀類似柺杖的糖果,可恢復 105點的HP。\n\n重量: 4"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 11002,
-          "aegisName": "Great_Chef_Orleans01",
-          "name": "料理王歐羅萊昂1集",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在RO月刊裡非常暢銷連載的小偷用儒生的野心作, 料理天才歐羅萊昂向世界挑戰!\n\n重量: 1"
-        },
-        {
           "itemId": 2402,
           "aegisName": "Sandals_",
           "name": "輕便鞋",
@@ -533,30 +344,6 @@
           "description": "很方便著裝的鞋子,不過沒有什麼防禦力。\n系列: 鞋類  防禦: 5\n重量: 20\n裝備: 全職業"
         },
         {
-          "itemId": 12001,
-          "aegisName": "Holy_Scroll_1_3",
-          "name": "治癒術等級3",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "經過崇古的祭司洗禮過的紙張,並有著聖屬性的魔法,可使用等級3的治癒術。"
-        },
-        {
-          "itemId": 529,
-          "aegisName": "Candy",
-          "name": "糖果",
-          "ratePerTenThousand": 160,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道甜美的糖果,可恢復45點HP。\n\n重量: 3"
-        },
-        {
           "itemId": 4293,
           "aegisName": "Cookie_Card",
           "name": "甜餅人卡片",
@@ -567,6 +354,32 @@
           "defense": 0,
           "slots": 0,
           "description": "LUK+2。\n神聖之光傷害,+10%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 4000,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 160
         }
       ]
     },
@@ -596,54 +409,6 @@
       ],
       "drops": [
         {
-          "itemId": 538,
-          "aegisName": "Well_Baked_Cookie",
-          "name": "薑餅",
-          "ratePerTenThousand": 7500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有香味的薑餅。\n重量: 3"
-        },
-        {
-          "itemId": 530,
-          "aegisName": "Candy_Striper",
-          "name": "柺杖糖",
-          "ratePerTenThousand": 375,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "形狀類似柺杖的糖果,可恢復 105點的HP。\n\n重量: 4"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 11002,
-          "aegisName": "Great_Chef_Orleans01",
-          "name": "料理王歐羅萊昂1集",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在RO月刊裡非常暢銷連載的小偷用儒生的野心作, 料理天才歐羅萊昂向世界挑戰!\n\n重量: 1"
-        },
-        {
           "itemId": 2402,
           "aegisName": "Sandals_",
           "name": "輕便鞋",
@@ -654,30 +419,6 @@
           "defense": 5,
           "slots": 1,
           "description": "很方便著裝的鞋子,不過沒有什麼防禦力。\n系列: 鞋類  防禦: 5\n重量: 20\n裝備: 全職業"
-        },
-        {
-          "itemId": 12001,
-          "aegisName": "Holy_Scroll_1_3",
-          "name": "治癒術等級3",
-          "ratePerTenThousand": 250,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "經過崇古的祭司洗禮過的紙張,並有著聖屬性的魔法,可使用等級3的治癒術。"
-        },
-        {
-          "itemId": 529,
-          "aegisName": "Candy",
-          "name": "糖果",
-          "ratePerTenThousand": 800,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道甜美的糖果,可恢復45點HP。\n\n重量: 3"
         },
         {
           "itemId": 4293,
@@ -691,13 +432,39 @@
           "slots": 0,
           "description": "LUK+2。\n神聖之光傷害,+10%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 375
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 4000,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 800
+        }
       ]
     },
     {
       "id": 21332,
-      "aegisName": "TW_2100100_21332",
-      "name": "彈跳侏儒",
-      "count": 122,
+      "aegisName": "TW_2104189_21332",
+      "name": "暗影",
+      "count": 121,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 35,
@@ -717,7 +484,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 78,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1242,
@@ -745,78 +518,6 @@
       ],
       "drops": [
         {
-          "itemId": 910,
-          "aegisName": "Garlet",
-          "name": "加勒結晶",
-          "ratePerTenThousand": 1600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 938,
-          "aegisName": "Sticky_Mucus",
-          "name": "粘稠液體",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知名的黏稠液體,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 700,
-          "aegisName": "Cold_Scroll_2_1",
-          "name": "冰凍術等級1",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著水屬性的魔法,可使用等級1的冰凍術。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 38,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
-          "itemId": 529,
-          "aegisName": "Candy",
-          "name": "糖果",
-          "ratePerTenThousand": 175,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道甜美的糖果,可恢復45點HP。\n\n重量: 3"
-        },
-        {
           "itemId": 5035,
           "aegisName": "Poring_Hat",
           "name": "波利帽",
@@ -839,6 +540,32 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落傑勒比結晶或是巨大傑勒比結晶。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 15,
+          "ratePerTenThousand": 1600
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 38
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 175
         }
       ]
     },
@@ -868,42 +595,6 @@
       ],
       "drops": [
         {
-          "itemId": 538,
-          "aegisName": "Well_Baked_Cookie",
-          "name": "薑餅",
-          "ratePerTenThousand": 2000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有香味的薑餅。\n重量: 3"
-        },
-        {
-          "itemId": 722,
-          "aegisName": "Scarlet_Jewel",
-          "name": "珍珠",
-          "ratePerTenThousand": 23,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出粉紅色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2502,
           "aegisName": "Hood_",
           "name": "連帽披肩",
@@ -914,42 +605,6 @@
           "defense": 4,
           "slots": 1,
           "description": "保護肩膀和頭部的連帽披肩。\n系列: 披挂用  防禦: 4\n重量: 20\n裝備: 全職業"
-        },
-        {
-          "itemId": 644,
-          "aegisName": "Gift_Box",
-          "name": "禮物箱",
-          "ratePerTenThousand": 3,
-          "type": "消耗品",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡頭裝滿了禮物的箱子。在沒打開之前不會知道裡頭到底裝了什麼樣的禮物。\n重量: 20"
-        },
-        {
-          "itemId": 688,
-          "aegisName": "Cold_Scroll_1_3",
-          "name": "冰箭術等級3",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著水屬性的魔法,可使用等級3的冰箭術。\n\n重量: 1"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 850,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
         },
         {
           "itemId": 4235,
@@ -963,12 +618,38 @@
           "slots": 0,
           "description": "每次擊殺天使型怪時,所得到的經驗值+10%,從天使型怪受到的傷害+20%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 23
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 850
+        }
       ]
     },
     {
       "id": 21333,
-      "aegisName": "TW_2100012_21333",
-      "name": "惡魔痞子",
+      "aegisName": "TW_2103098_21333",
+      "name": "狗頭妖精鬥劍士",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -989,12 +670,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 82,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21335,
-      "aegisName": "TW_2100296_21335",
-      "name": "暴走鴨戰士",
+      "aegisName": "TW_2100116_21335",
+      "name": "藍影巫婆",
       "count": 29,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1015,7 +702,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 82,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1249,
@@ -1043,30 +736,6 @@
       ],
       "drops": [
         {
-          "itemId": 530,
-          "aegisName": "Candy_Striper",
-          "name": "柺杖糖",
-          "ratePerTenThousand": 45,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "形狀類似柺杖的糖果,可恢復 105點的HP。\n\n重量: 4"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -1079,54 +748,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 539,
-          "aegisName": "Piece_Of_Cake",
-          "name": "小蛋糕",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把大蛋糕切成一小塊,香噴噴而柔軟的奶油,非常順口,吃下去會恢復體力。\n重量: 10"
-        },
-        {
-          "itemId": 722,
-          "aegisName": "Scarlet_Jewel",
-          "name": "珍珠",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出粉紅色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 731,
-          "aegisName": "Crystal_Jewel_",
-          "name": "2克拉鑽石",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 529,
-          "aegisName": "Candy",
-          "name": "糖果",
-          "ratePerTenThousand": 170,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道甜美的糖果,可恢復45點HP。\n\n重量: 3"
-        },
-        {
           "itemId": 4206,
           "aegisName": "Mystcase_Card",
           "name": "邪惡禮盒卡片",
@@ -1137,6 +758,32 @@
           "defense": 0,
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落禮物箱。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 45
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 12500,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 170
         }
       ]
     },
@@ -1166,90 +813,6 @@
       ],
       "drops": [
         {
-          "itemId": 2257,
-          "aegisName": "Snowy_Horn",
-          "name": "獸角頭飾",
-          "ratePerTenThousand": 100,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 4,
-          "slots": 0,
-          "description": "純白色的角,尾端不但不尖銳,還相當的圓滑。\n系列: 頭具  防禦: 4\n位置: 上  重量: 10\n裝備: 全職業"
-        },
-        {
-          "itemId": 619,
-          "aegisName": "Unripe_Apple",
-          "name": "青澀蘋果",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "尚未熟透就掉落的蘋果。是怪物波利最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 722,
-          "aegisName": "Scarlet_Jewel",
-          "name": "珍珠",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出粉紅色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 2116,
-          "aegisName": "Angel's_Safeguard",
-          "name": "天使之保護",
-          "ratePerTenThousand": 500,
-          "type": "防具",
-          "weight": 40,
-          "attack": 0,
-          "defense": 30,
-          "slots": 1,
-          "description": "負責超級初學者的天使之盾牌, 蘊含著除惡的神聖力量。\n遭受惡魔型的傷害-5%。\n系列: 盾牌 防禦: 30\n重量: 40\n要求等級: 20\n裝備: 初學者系列"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 4000,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 531,
-          "aegisName": "Apple_Juice",
-          "name": "蘋果汁",
-          "ratePerTenThousand": 2000,
-          "type": "恢復道具",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蘋果所壓榨成的果汁,食用時較為方便,恢復的速度會比直接食用還要快。\n\n重量: 4"
-        },
-        {
           "itemId": 4197,
           "aegisName": "Mastering_Card",
           "name": "波利之王卡片",
@@ -1260,6 +823,36 @@
           "defense": 0,
           "slots": 0,
           "description": "LUK+1,裝備波利卡片時,迴避率+18\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 2000
         }
       ]
     },
@@ -1289,54 +882,6 @@
       ],
       "drops": [
         {
-          "itemId": 7035,
-          "aegisName": "Matchstick",
-          "name": "火柴",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在木頭頂端塗上易燃物質之後,適當的磨擦就可以生火。\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 375,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 619,
-          "aegisName": "Unripe_Apple",
-          "name": "青澀蘋果",
-          "ratePerTenThousand": 20,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "尚未熟透就掉落的蘋果。是怪物波利最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
           "itemId": 10019,
           "aegisName": "Red_Muffler",
           "name": "紅色領巾",
@@ -1347,18 +892,6 @@
           "defense": 0,
           "slots": 0,
           "description": "紅色領巾。\n種類: 可愛寵物裝備\n裝載: 貍貓"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
         },
         {
           "itemId": 2508,
@@ -1383,6 +916,28 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時有機率自動念咒,對敵人施展治癒術5技能。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 375
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -1448,42 +1003,6 @@
           "description": "亡者前往天國時頭上出現的光環,配帶時並不會有隱匿的效果。\n對聖屬性的攻擊,可-15% 的傷害度。\n系列: 頭具  防禦: 0\n位置: 上  重量: 10\n裝備: 全職業"
         },
         {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 14,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 714,
-          "aegisName": "Emperium",
-          "name": "華麗金屬",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有耀眼光芒的華麗金屬,據古代文獻記載,它只出現在可以改變這世界的命運的人的面前。\n\n重量: 100"
-        },
-        {
           "itemId": 4054,
           "aegisName": "Angeling_Card",
           "name": "天使波利卡片",
@@ -1494,6 +1013,52 @@
           "defense": 0,
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為聖屬性。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 60,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 14
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 20
+        }
+      ]
+    },
+    {
+      "id": 22265,
+      "aegisName": "TW_2100416_22265",
+      "name": "挖土機怪",
+      "count": 1,
+      "respawnMinMs": 1800000,
+      "respawnMaxMs": 3600000,
+      "level": 77,
+      "hp": 19800,
+      "baseExp": 1683,
+      "jobExp": 1346,
+      "attackMin": 391,
+      "attackMax": 145,
+      "defense": 72,
+      "magicDefense": 238,
+      "size": "中型",
+      "race": "天使",
+      "element": "聖 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 162,
+          "ratePerTenThousand": 10000
         }
       ]
     }

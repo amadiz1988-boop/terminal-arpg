@@ -26,7 +26,7 @@ test('SUB and UNSUB carry the token; resume intent sends SUB without last sequen
   const { transport, sockets } = transportHarness();
   transport.subscribe(7, 'tok-a-aaaaaa');
   sockets[0].emit('connect');
-  assert.deepEqual(sockets[0].written, ['SUB 7 tok-a-aaaaaa\n']);
+  assert.deepEqual(sockets[0].written, ['SUB 7 tok-a-aaaaaa\n', 'CAPS\n'], 'PK-N5 1b: a viewer connection also asks CAPS');
   transport.subscribe(8, 'tok-b-bbbbbb');
   assert.equal(sockets[0].written.at(-1), 'SUB 8 tok-b-bbbbbb\n');
   transport.subscribe(8, 'tok-c-cccccc', true, 10);

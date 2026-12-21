@@ -69,78 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 6498,
-          "aegisName": "Jejellopy",
-          "name": "光澤傑勒比結晶",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "與巨大傑勒比結晶類似, 結晶體卻更為光亮。\n\n重量: 1"
-        },
-        {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6511,
-          "aegisName": "Beautiful_Flower",
-          "name": "美麗花朵",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "到處可見的一般花朵。\n重量: 1"
-        },
-        {
-          "itemId": 6510,
-          "aegisName": "Elegant_Flower",
-          "name": "典雅花朵",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "高貴典雅的花朵。\n重量: 1"
-        },
-        {
-          "itemId": 6509,
-          "aegisName": "Mysterious_Flower",
-          "name": "神秘花朵",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "花色鮮豔的神祕花朵。\n重量: 1"
-        },
-        {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 100,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
-        },
-        {
           "itemId": 4589,
           "aegisName": "Jejeling_Card",
           "name": "食人波利卡片",
@@ -151,6 +79,32 @@
           "defense": 0,
           "slots": 0,
           "description": "基本屬性VIT每10 MHP+200。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 3,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
         }
       ]
     },
@@ -180,78 +134,6 @@
       ],
       "drops": [
         {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 6510,
-          "aegisName": "Elegant_Flower",
-          "name": "典雅花朵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "高貴典雅的花朵。\n重量: 1"
-        },
-        {
-          "itemId": 7071,
-          "aegisName": "Tatters_Clothes",
-          "name": "破爛爛的衣服",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "都已經是破爛爛的衣服了,不知道誰會來購買,不過賣的還不錯。\n重量: 1"
-        },
-        {
-          "itemId": 6511,
-          "aegisName": "Beautiful_Flower",
-          "name": "美麗花朵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "到處可見的一般花朵。\n重量: 1"
-        },
-        {
-          "itemId": 6509,
-          "aegisName": "Mysterious_Flower",
-          "name": "神秘花朵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "花色鮮豔的神祕花朵。\n重量: 1"
-        },
-        {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 100,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
-        },
-        {
           "itemId": 4585,
           "aegisName": "Mangkukulam_Card",
           "name": "猛酷巫師卡片",
@@ -262,6 +144,32 @@
           "defense": 0,
           "slots": 0,
           "description": "MSP+10%.\n消滅敵人時HP消耗666。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 640,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
         }
       ]
     },
@@ -289,7 +197,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 228,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21506,
@@ -315,7 +229,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 228,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 2315,
@@ -343,42 +263,6 @@
       ],
       "drops": [
         {
-          "itemId": 6508,
-          "aegisName": "Silver_Bracelet",
-          "name": "純銀手環",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "令人怵目驚心的銀手鐲。\n重量: 1"
-        },
-        {
-          "itemId": 6509,
-          "aegisName": "Mysterious_Flower",
-          "name": "神秘花朵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "花色鮮豔的神祕花朵。\n重量: 1"
-        },
-        {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 200,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
-        },
-        {
           "itemId": 4588,
           "aegisName": "Wakwak_Card",
           "name": "食屍鬼卡片",
@@ -389,6 +273,20 @@
           "defense": 0,
           "slots": 0,
           "description": "基本屬性STR每10 ATK+5。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 150,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 200
         }
       ]
     },
@@ -416,7 +314,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 230,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 2309,
@@ -444,30 +348,6 @@
       ],
       "drops": [
         {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 6511,
-          "aegisName": "Beautiful_Flower",
-          "name": "美麗花朵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "到處可見的一般花朵。\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -480,18 +360,6 @@
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 100,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
-        },
-        {
           "itemId": 4582,
           "aegisName": "Bungisngis_Card",
           "name": "獨眼怪卡片",
@@ -502,6 +370,20 @@
           "defense": 0,
           "slots": 0,
           "description": "精煉每+2 MHP+1%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
         }
       ]
     },
@@ -531,30 +413,6 @@
       ],
       "drops": [
         {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 6511,
-          "aegisName": "Beautiful_Flower",
-          "name": "美麗花朵",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "到處可見的一般花朵。\n重量: 1"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -565,18 +423,20 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 5000
         },
         {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 500,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
+          "amount": 150,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -606,54 +466,6 @@
       ],
       "drops": [
         {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 6511,
-          "aegisName": "Beautiful_Flower",
-          "name": "美麗花朵",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "到處可見的一般花朵。\n重量: 1"
-        },
-        {
-          "itemId": 528,
-          "aegisName": "Monster's_Feed",
-          "name": "魔物飼料",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "魔物們最喜愛的加工食品,可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 12700,
-          "aegisName": "Insideout_Shirt",
-          "name": "翻面襯衫",
-          "ratePerTenThousand": 100,
-          "type": "消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一般翻面的襯衫, 用做解除邪魔馬的迷路詛咒。\n直接使用時可返回馬來港。\n\n重量: 1"
-        },
-        {
           "itemId": 4583,
           "aegisName": "Engkanto_Card",
           "name": "昂坎圖卡片",
@@ -664,6 +476,24 @@
           "defense": 0,
           "slots": 0,
           "description": "給予毒屬性的傷害+30%。\n植物型怪的防禦30%免疫。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
         }
       ]
     }

@@ -90,10 +90,11 @@ void test('glass params: 室內、強度關＝不跑；室外一律跑（使用�
   assert.equal(glassParams(env('prontera', 'clear'), 0.05).on, true, 'the last of the water while it dries (night)');
 });
 
-void test('claims (使用者 ①): 擦痕沒上線＝一律不搶；上線後起點在水上才搶、擦乾淨的地方照轉鏡頭', () => {
+void test('claims (使用者 ①): 擦痕上線（G3）；起點在水上才搶、擦乾淨的地方照轉鏡頭；功能關＝一律不搶', () => {
   const wet = { rain: 1, wet: 1, k: 1, on: true }, dry = { rain: 0, wet: 0, k: 0, on: false };
-  assert.equal(GLASS.wipe, false, 'G1: no wipe yet');
-  assert.equal(claims(wet), false);
+  assert.equal(GLASS.wipe, true, 'G3: the wipe is on');
+  assert.equal(claims(wet), true);
+  assert.equal(claims(wet, { wipe: false }), false);
   assert.equal(claims(wet, { wipe: true }), true);
   assert.equal(claims(wet, { wipe: true, wiped: () => true }), false);
   assert.equal(claims(dry, { wipe: true }), false);

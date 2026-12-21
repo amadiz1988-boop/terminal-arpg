@@ -43,9 +43,15 @@ export function projectGachaNative({ accountId, charId, state, live, model, row 
     available: true, consistent: true };
 }
 
-export async function readGachaNativeModel(account, { sql, readState, readLive, readModel, decodeHex }) {
+// pushedRow (PK-N5 1c): the export row's values from the GACHA snapshot Native pushed (service-snapshots.mjs gachaSnapshotRow);
+// then this reads no SQL and the readers are the snapshot's too (one source).
+export async function readGachaNativeModel(account, { sql, readState, readLive, readModel, decodeHex, pushedRow = null }) {
   const accountId = Number(account?.accountId), charId = Number(account?.characterId);
   if (!int(accountId, 1) || !int(charId, 1)) return null;
+  if (pushedRow) {
+    const [state, live, model] = await Promise.all([readState(charId), readLive(charId), readModel(charId, true)]);
+    return projectGachaNative({ accountId, charId, state, live, model, row: pushedRow });
+  }
   try {
     const [state, live, model, out] = await Promise.all([
       readState(charId), readLive(charId), readModel(charId, true),

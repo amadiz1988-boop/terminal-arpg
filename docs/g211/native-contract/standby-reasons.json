@@ -4641,7 +4641,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:724"
+     "src/map/persistent_agent_service.cpp:728"
     ]
    },
    {
@@ -4649,7 +4649,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:720"
+     "src/map/persistent_agent_service.cpp:724"
     ]
    },
    {
@@ -5269,7 +5269,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:719"
+     "src/map/persistent_agent_service.cpp:723"
     ]
    },
    {
@@ -5341,7 +5341,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:711"
+     "src/map/persistent_agent_service.cpp:715"
     ]
    },
    {
@@ -6115,7 +6115,7 @@
    "m1_loot_capacity_block": "src/map/persistent_agent_m1_supply_policy.hpp:171",
    "m1_replenishment_unrelieved_reason": "src/map/persistent_agent_m1_supply_policy.hpp:334",
    "pa_detail::attach": "src/map/persistent_agent_lifecycle.cpp:1384",
-   "pa_detail::execute_service": "src/map/persistent_agent_service.cpp:622",
+   "pa_detail::execute_service": "src/map/persistent_agent_service.cpp:626",
    "pa_detail::fail_navigation": "src/map/persistent_agent_travel.cpp:866",
    "pa_detail::farm_arrival_abort": "src/map/persistent_agent_farm.cpp:3160",
    "pa_detail::farm_arrival_end": "src/map/persistent_agent_farm.cpp:3116",

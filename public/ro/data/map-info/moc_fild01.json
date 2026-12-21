@@ -76,90 +76,6 @@
       ],
       "drops": [
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 712,
-          "aegisName": "Flower",
-          "name": "花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "沒有名稱的花。沒有香味也沒有荊棘。\n\n重量: 1"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7935,
-          "aegisName": "Poison_Herb_Seratum",
-          "name": "蛇足毒草",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 不像美麗的外表, 卻沒有香味。\n\n重量: 1"
-        },
-        {
-          "itemId": 707,
-          "aegisName": "Singing_Plant",
-          "name": "哀唱草",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一到有滿月的夜晚就會獨自唱著哀傷的歌曲的神秘植物,傳說以前有位少女,她唱著歌思念離開很久的戀人,但是心愛的他終究沒有歸來,等著等著她就這樣化成了一株草。\n\n重量: 1"
-        },
-        {
-          "itemId": 914,
-          "aegisName": "Fluff",
-          "name": "毛",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小型怪身上的毛,可以用來做衣服的原料,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2269,
           "aegisName": "Centimental_Flower",
           "name": "花葉",
@@ -170,6 +86,36 @@
           "defense": 0,
           "slots": 0,
           "description": "小小的花葉,含在嘴裡會讓人有幸福浪漫的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 20,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 4,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -211,18 +157,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
         },
         {
-          "itemId": 935,
-          "aegisName": "Shell",
-          "name": "堅硬外殼",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外殼,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2102,
           "aegisName": "Guard_",
           "name": "鐵盾",
@@ -235,42 +169,6 @@
           "description": "可以抵擋敵人攻擊的簡易道具。\n系列: 盾牌  防禦: 20\n重量: 30\n裝備: 全職業"
         },
         {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 200,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 200,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 736,
-          "aegisName": "White_Platter",
-          "name": "白色盤子",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "純白乾淨的盤子。\n\n重量: 30"
-        },
-        {
           "itemId": 4007,
           "aegisName": "Pecopeco_Egg_Card",
           "name": "大嘴鳥蛋卡片",
@@ -281,6 +179,24 @@
           "defense": 0,
           "slots": 0,
           "description": "對無形系怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 7,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 375,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -310,90 +226,6 @@
       ],
       "drops": [
         {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 35,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 952,
-          "aegisName": "Cactus_Needle",
-          "name": "仙人掌刺",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有保護仙人掌作用的尖銳的刺,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 200,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 1451,
-          "aegisName": "Guisarme",
-          "name": "彎刃長矛",
-          "ratePerTenThousand": 25,
-          "type": "武器",
-          "weight": 100,
-          "attack": 84,
-          "defense": 0,
-          "slots": 2,
-          "description": "有著向內彎曲的刀刃之長矛。\n系列: 矛  攻擊: 84\n重量: 100\n武器等級: 2\n要求等級: 18\n裝備: 劍士系列"
-        },
-        {
-          "itemId": 1002,
-          "aegisName": "Iron_Ore",
-          "name": "鐵礦石",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有鐵成分的礦石,提煉的話可得到鐵。\n\n重量: 15"
-        },
-        {
           "itemId": 4036,
           "aegisName": "Muka_Card",
           "name": "摩卡卡片",
@@ -404,6 +236,36 @@
           "defense": 0,
           "slots": 0,
           "description": "HP恢復力+10%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 35
+        },
+        {
+          "amount": 41,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 6500,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 125
         }
       ]
     },
@@ -433,90 +295,6 @@
       ],
       "drops": [
         {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 175,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 952,
-          "aegisName": "Cactus_Needle",
-          "name": "仙人掌刺",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有保護仙人掌作用的尖銳的刺,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 2500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 2500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 1451,
-          "aegisName": "Guisarme",
-          "name": "彎刃長矛",
-          "ratePerTenThousand": 125,
-          "type": "武器",
-          "weight": 100,
-          "attack": 84,
-          "defense": 0,
-          "slots": 2,
-          "description": "有著向內彎曲的刀刃之長矛。\n系列: 矛  攻擊: 84\n重量: 100\n武器等級: 2\n要求等級: 18\n裝備: 劍士系列"
-        },
-        {
-          "itemId": 1002,
-          "aegisName": "Iron_Ore",
-          "name": "鐵礦石",
-          "ratePerTenThousand": 625,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有鐵成分的礦石,提煉的話可得到鐵。\n\n重量: 15"
-        },
-        {
           "itemId": 4036,
           "aegisName": "Muka_Card",
           "name": "摩卡卡片",
@@ -527,6 +305,36 @@
           "defense": 0,
           "slots": 0,
           "description": "HP恢復力+10%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 175
+        },
+        {
+          "amount": 41,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 6500,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 625
         }
       ]
     },
@@ -554,7 +362,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 54,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1019,
@@ -582,18 +396,6 @@
       ],
       "drops": [
         {
-          "itemId": 925,
-          "aegisName": "Bill_Of_Birds",
-          "name": "鳥嘴",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從飛行魔怪或動物身上得來的嘴巴,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2402,
           "aegisName": "Sandals_",
           "name": "輕便鞋",
@@ -606,54 +408,6 @@
           "description": "很方便著裝的鞋子,不過沒有什麼防禦力。\n系列: 鞋類  防禦: 5\n重量: 20\n裝備: 全職業"
         },
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 100,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
-          "itemId": 1604,
-          "aegisName": "Wand",
-          "name": "橡木魔杖",
-          "ratePerTenThousand": 50,
-          "type": "武器",
-          "weight": 40,
-          "attack": 25,
-          "defense": 0,
-          "slots": 2,
-          "description": "蘊含魔力的手杖。\nINT+1 , MATK上升45\n系列: 手杖  攻擊: 25\n重量: 40\n武器等級: 2\n要求等級: 12\n裝備: 初學者/魔法師系列/服事系列/悟靈士"
-        },
-        {
-          "itemId": 582,
-          "aegisName": "Orange",
-          "name": "柳橙",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "橘色圓形的果實,清爽的香味,可以直接吃或打成果汁、果醬等可以恢復少量的 HP和 SP\n\n重量: 2"
-        },
-        {
           "itemId": 4031,
           "aegisName": "Pecopeco_Card",
           "name": "大嘴鳥卡片",
@@ -664,6 +418,28 @@
           "defense": 0,
           "slots": 0,
           "description": "MHP+10%。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 24,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 20,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -691,7 +467,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 58,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

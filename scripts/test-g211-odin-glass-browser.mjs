@@ -167,9 +167,10 @@ function check(r) {
   if (!(after > AFTER_MIN)) bad.push(`after rain on bright stone: the still drops are hard to see (${after.toFixed(4)} ≤ ${AFTER_MIN})`);
   const fe = diff(r.fog.px, r.off.px, rim), fc = diff(r.fog.px, r.off.px, (x, y) => centre(x, y) && !inBox(x, y));
   if (!(fe > 8)) bad.push(`fog: the edge is not misted (${fe.toFixed(2)})`);
-  if (!(fc < 1)) bad.push(`fog: the hero's circle is misted (${fc.toFixed(2)})`);
+  // R2（使用者 12/17：霧天整片起霧、角色周圍明顯較淡）：主角那圈不再是 0，改驗「明顯較淡」＝≤ 邊緣霧的 25%（R6 實量 14%）
+  if (!(fc < fe * 0.25)) bad.push(`fog: the hero's circle is not clearly lighter than the edge (${fc.toFixed(2)} of ${fe.toFixed(2)})`);
   const nearHero = (x, y) => Math.hypot((x / CW - 0.1) * (CW / CH), (y / CH - 0.5) * 1.25) < 0.08, fl = diff(r.fogLeft.px, r.offLeft.px, nearHero);
-  if (!(fl < 3)) bad.push(`fog: the hero at the left edge is misted (${fl.toFixed(2)})`);
+  if (!(fl < fe * 0.25)) bad.push(`fog: the hero at the left edge is not clearly lighter than the edge (${fl.toFixed(2)} of ${fe.toFixed(2)}; R6 實量 11%)`);
   const tr = (x, y) => x > CW * 0.7 && y > CH * 0.85; // 畫面右上（readPixels 從下往上數：y 大＝上面）
   const sun = lum(r.dawn.px, tr) - lum(r.off.px, tr);
   if (!(sun > 30)) bad.push(`dawn: the sun side is not brighter (${sun.toFixed(2)})`);
@@ -199,18 +200,18 @@ void test('odin-glass G1＋G2：真 WebGL 上編得過；下雨邊緣有水滴�
 // 每個變異：odin-glass.mjs／odin-explore.mjs 裡一段原文換掉（原文必須剛好出現一次），要讓上面某一條變紅。
 const MUTANTS = {
   damageNotDeferred: ['glass', 'if (active && registered) { deferred = args; return undefined; }', ''],
-  centreReduced: ['glsl', "'  float c = S(.3, 1., s + m1.x + m2.x);',", "'  float c = S(.3, 1., (s + m1.x + m2.x) * mix(0.5, 1.0, S(0.13, 0.30, length((vUv - 0.5) * vec2(uAspect, 1.25)))));',"],
+  centreReduced: ['glsl', "'  float c = S(.3, 1., s + m1.x + m2.x), pb = 0.0;',", "'  float c = S(.3, 1., (s + m1.x + m2.x) * mix(0.5, 1.0, S(0.13, 0.30, length((vUv - 0.5) * vec2(uAspect, 1.25))))), pb = 0.0;',"], // R6 錨點同步擦玻璃 R2（, pb = 0.0）
   stillOneSize: ['glsl', 'mix(.1, .38, pow(fract(n.y * 31.7), 2.))', '.3'],
   sizesInRain: ['glsl', 'float r = mix(.3, mix(.1, .38, pow(fract(n.y * 31.7), 2.)), frozen);', 'float r = mix(.1, .38, pow(fract(n.y * 31.7), 2.));'],
   stillRandomBrightness: ['glsl', 'step(.7, fract(n.z * 10.))', 'fract(n.z * 10.)'],
   paneOff: ['glsl', 'if (uPane > 0.001) {', 'if (false) {'],
   paneOnHero: ['glsl', '* uPane * 0.11 * edge;', '* uPane * 0.11;'],
   paneNotSent: ['glass', "['uPane', p.pane]", "['uPane', 0]"],
-  wipeIgnored: ['explore', '    if (wipe(event.clientX, event.clientY)) return; // the glass\'s finger: no turn\n', ''],
-  wipeAlways: ['explore', 'if (wipe(event.clientX, event.clientY)) return;', 'if (true) return;'],
+  wipeIgnored: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = false;'],
+  wipeAlways: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = true;'],
   stillRimNotStronger: ['glsl', '(0.18 + 0.32 * still) * rim', '0.18 * rim'],
   fogInCentre: ['glsl', "* (1.0 - smoothstep(0.0, 0.4, trail) * 0.85) * edge;", "* (1.0 - smoothstep(0.0, 0.4, trail) * 0.85);"],
-  fogOff: ['glsl', 'if (uFog > 0.001) {', 'if (false) {'],
+  fogOff: ['glsl', 'if (uFog + uSand + uMist > 0.001) {', 'if (false) {'], // R6 錨點同步擦玻璃 R2（+ uMist）
   flareCentreNotSpared: ['glsl', 'col += add * uK * mix(0.3, 1.0, edge);', 'col += add * uK;'],
   flareOff: ['glsl', 'if (uFlare > 0.001) {', 'if (false) {'],
   slantIgnored: ['glsl', "'  vec2 sl = vec2(uv.x + uv.y * uSlant, uv.y);'", "'  vec2 sl = uv + 0.0 * uSlant;'"],
@@ -222,6 +223,7 @@ const MUTANTS = {
 };
 void test('odin-glass G1＋G2：每個變異都讓某一條變紅', { timeout: 900000 }, async t => {
   for (const [name, [file, from, to]] of Object.entries(MUTANTS)) {
+    if (process.env.GLASS_MUTANTS && !process.env.GLASS_MUTANTS.split(',').includes(name)) continue; // 分段跑（同 test-g211-odin-glass-wipe.mjs）；沒設＝全部
     const src = { glass: SOURCE, explore: EXPLORE, glsl: GLSL, gfxglsl: GFX_GLSL }[file];
     assert.equal(src.split(from).length - 1, 1, `${name}: its text is in the file once`);
     const m = src.replace(from, to);

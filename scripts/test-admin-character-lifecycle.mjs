@@ -44,8 +44,9 @@ function world(overrides = {}) {
     }
     if (q.includes('FROM persistent_agent_state s')) {
       if (!db.exists) return '';
+      assert.doesNotMatch(q, /persistent_agent_live_/, 'resident comes from the push (PK-N5 #11)');
       return [state.accountId, state.revision, state.owner, state.ownership, state.runtime, state.enabled, state.online,
-        state.resident, state.pending, state.mode, state.targetMap].join('\t');
+        state.pending, state.mode, state.targetMap].join('\t');
     }
     if (q.includes('information_schema.COLUMNS')) return 'char_id\tname'.replace('\t', '\n');
     const row = q.match(/SELECT \* FROM `([a-z_]+)` WHERE (.+);/);
@@ -55,7 +56,7 @@ function world(overrides = {}) {
   return db;
 }
 
-async function harness(t, db, { context = admin, origin = true, viewers = 0, noViewerRegistry = false, backup } = {}) {
+async function harness(t, db, { context = admin, origin = true, viewers = 0, noViewerRegistry = false, backup, readLiveRow } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'g211-admin-lifecycle-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = createRescueStorage({ sql: db.sql, instancesRoot: join(dir, 'instances'), outputRoot: dir });
@@ -66,6 +67,8 @@ async function harness(t, db, { context = admin, origin = true, viewers = 0, noV
     issueGrant: async g => { db.grants.push(g); db.order.push('grant'); },
     wake: id => db.wakes.push(id), audit: createRescueAudit({ sql: db.sql, escapeSql: s => String(s).replaceAll("'", "''") }),
     store: backup ? { ...store, backup } : store,
+    // PK-N5 #11: the pushed live row (dashboard adminLive.row); null = not resident.
+    readLiveRow: readLiveRow ?? (async () => (db.state.resident ? { resident: true, revision: db.state.revision, ageMs: 0 } : null)),
     ...(noViewerRegistry ? {} : { viewerDemand: () => ({ visibleViewerCount: viewers, viewerCount: viewers }) }) });
   const call = async (method, path, body) => {
     assert.equal(await route(new URL(`http://127.0.0.1${path}`), { method, body }, {}), true);
@@ -216,9 +219,35 @@ test('a hidden tab is not a watcher', { timeout: 30000 }, async t => {
   const route = createAdminRescueRoute({ sql: db.sql, escapeSql: s => String(s), resolveContext: () => admin, originAllowed: () => true,
     requestBody: async r => r.body, json: (_r, status, value) => { response = { status, value }; }, issueGrant: async () => {},
     audit: async () => {}, store: createRescueStorage({ sql: db.sql, instancesRoot: dir, outputRoot: dir }),
-    viewerDemand: () => ({ viewerCount: 3, visibleViewerCount: 0 }) });
+    viewerDemand: () => ({ viewerCount: 3, visibleViewerCount: 0 }), readLiveRow: async () => ({ resident: true, revision: 7, ageMs: 0 }) });
   await route(new URL(`http://127.0.0.1/api/admin/characters/${CHAR}/unload`), { method: 'POST', body: { accountId: ACCOUNT } }, {});
   assert.equal(response.status, 202, JSON.stringify(response.value));
+});
+
+// PK-N5 #11: resident comes from the push only; without it (no relay, no answer, no reader) both operations are refused.
+test('no pushed live row: unload and reload are refused, nothing backed up or queued', { timeout: 30000 }, async t => {
+  for (const [readLiveRow, error] of [[async () => { throw Object.assign(new Error('ADMIN_LIVE_TIMEOUT'), { status: 504 }); }, 'admin_character_unavailable'],
+    [null, 'live_status_unavailable']]) {
+    const db = world();
+    const { unload, reload } = await harness(t, db, readLiveRow ? { readLiveRow } : {});
+    if (!readLiveRow) for (const key of ['readLiveRow']) assert.ok(key); // the harness default is replaced below
+    const h = readLiveRow ? { unload, reload } : await (async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'g211-admin-lifecycle-')); t.after(() => rm(dir, { recursive: true, force: true }));
+      let response;
+      const route = createAdminRescueRoute({ sql: db.sql, escapeSql: s => String(s), resolveContext: () => admin, originAllowed: () => true,
+        requestBody: async r => r.body, json: (_r, status, value) => { response = { status, value }; }, issueGrant: async () => {},
+        audit: async () => {}, store: createRescueStorage({ sql: db.sql, instancesRoot: dir, outputRoot: dir }),
+        viewerDemand: () => ({ viewerCount: 0, visibleViewerCount: 0 }) });
+      const call = async op => { await route(new URL(`http://127.0.0.1/api/admin/characters/${CHAR}/${op}`), { method: 'POST', body: { accountId: ACCOUNT, requestId: randomUUID() } }, {}); return response; };
+      return { unload: () => call('unload'), reload: () => call('reload') };
+    })();
+    const first = await h.unload();
+    assert.equal(first.status, 503, JSON.stringify(first.value)); assert.equal(first.value.error, error);
+    db.state.enabled = 0; db.state.online = 0; db.state.resident = 0; db.state.runtime = 'INACTIVE';
+    const second = await h.reload();
+    assert.equal(second.status, 503, JSON.stringify(second.value)); assert.equal(second.value.error, error);
+    assert.equal(db.commands.size, 0); assert.deepEqual(await backups(join(tmpdir(), 'none')), []);
+  }
 });
 
 test('backup failure stops the unload: nothing queued, audited', { timeout: 30000 }, async t => {

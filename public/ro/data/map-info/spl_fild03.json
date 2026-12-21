@@ -4,7 +4,7 @@
   "category": "SERVICE_ONLY",
   "dungeon": null,
   "totalMonsters": 339,
-  "normalMonsterCount": 337,
+  "normalMonsterCount": 336,
   "levelRange": {
     "min": 109,
     "max": 120
@@ -22,10 +22,10 @@
       "count": 74
     },
     {
-      "id": 21490,
-      "name": "特使蜻蜓",
+      "id": 20757,
+      "name": "酷猴小皮",
       "level": 109,
-      "count": 74
+      "count": 73
     },
     {
       "id": 1992,
@@ -34,8 +34,8 @@
       "count": 52
     },
     {
-      "id": 21502,
-      "name": "酷猴小皮",
+      "id": 21849,
+      "name": "越獄鸚鵡",
       "level": 120,
       "count": 52
     },
@@ -53,6 +53,13 @@
       "name": "三角狂獅獸",
       "level": 126,
       "count": 2,
+      "isMvp": false
+    },
+    {
+      "id": 22268,
+      "name": "哈尼貝爾",
+      "level": 126,
+      "count": 1,
       "isMvp": false
     }
   ],
@@ -119,54 +126,6 @@
           "description": "可提升專注力和頭腦清楚而特化之惡魔羽翼馬克之遺物。\nINT+2, 每+1精練值ATK+3。\n惡魔羽翼的斗篷、戰袍、戰靴、胸針都裝備時都裝備時MHP+15%, 完全迴避+20, 榴霰彈的攻擊力+20%。\n遠距離物理攻擊力 -30%, ASPD -7。\n系列: 鎧甲 防禦: 45\n重量: 10\n要求等級: 100\n裝備: 遊俠"
         },
         {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
-          "itemId": 992,
-          "aegisName": "Wind_Of_Verdure",
-          "name": "風靈礦石",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃色的小礦石塊。擁有風屬性,提煉後可以製作出風靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 100,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4445,
           "aegisName": "Luciola_Vespa_Card",
           "name": "魯修拉黃蜂卡片",
@@ -177,6 +136,24 @@
           "defense": 0,
           "slots": 0,
           "description": "受到風屬性怪物的物理/魔法傷害-20%,\n對風屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 80
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 1500
         }
       ]
     },
@@ -242,54 +219,6 @@
           "description": "可提升專注力和頭腦清楚而特化之惡魔羽翼馬克之遺物。\nINT+2, 每+1精練值ATK+3。\n惡魔羽翼的斗篷、戰袍、戰靴、胸針都裝備時都裝備時MHP+15%, 完全迴避+20, 榴霰彈的攻擊力+20%。\n遠距離物理攻擊力 -30%, ASPD -7。\n系列: 鎧甲 防禦: 45\n重量: 10\n要求等級: 100\n裝備: 遊俠"
         },
         {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 750,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
-          "itemId": 992,
-          "aegisName": "Wind_Of_Verdure",
-          "name": "風靈礦石",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃色的小礦石塊。擁有風屬性,提煉後可以製作出風靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4445,
           "aegisName": "Luciola_Vespa_Card",
           "name": "魯修拉黃蜂卡片",
@@ -301,13 +230,31 @@
           "slots": 0,
           "description": "受到風屬性怪物的物理/魔法傷害-20%,\n對風屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 7500
+        }
       ]
     },
     {
-      "id": 21490,
-      "aegisName": "TW_2100549_21490",
-      "name": "特使蜻蜓",
-      "count": 74,
+      "id": 20757,
+      "aegisName": "TW_2100529_20757",
+      "name": "酷猴小皮",
+      "count": 73,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
       "level": 109,
@@ -327,7 +274,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 226,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1993,
@@ -403,18 +356,6 @@
           "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
         },
         {
-          "itemId": 936,
-          "aegisName": "Scales_Shell",
-          "name": "鱗片皮膚",
-          "ratePerTenThousand": 1750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "覆著鱗片的皮膚, 可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2862,
           "aegisName": "Forest_Orb",
           "name": "叢林王靈球",
@@ -450,6 +391,12 @@
           "slots": 0,
           "description": "魔法攻擊時,對魚貝系敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 233,
+          "ratePerTenThousand": 1750
+        }
       ]
     },
     {
@@ -476,7 +423,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 242,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1992,
@@ -528,30 +481,6 @@
           "description": "具有神聖意涵之戒指, 會受特定能量感應而更強化其能力,\nINT+2、 DEX+1；\n使用治癒術、藥水投擲、光耀之堂技能後, 有有機率觸發了戒指的能力時, 有3秒鐘治癒術、藥水投擲、光耀之堂技能的HP恢復效果+20%；MDEF+2。\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 70\n裝備: 進階2轉"
         },
         {
-          "itemId": 6023,
-          "aegisName": "Mystic_Horn",
-          "name": "魔力長角",
-          "ratePerTenThousand": 4000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有強大魔力之白色美麗的長角, 可高價賣給收集商人\n\n重量: 1"
-        },
-        {
-          "itemId": 7063,
-          "aegisName": "Soft_Feather",
-          "name": "柔軟的羽毛",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在凌晨不想起床的時候,類似溫暖的被窩圍繞在自己身邊, 有著誘惑魔力的羽毛\n重量: 1"
-        },
-        {
           "itemId": 6224,
           "aegisName": "Bradium",
           "name": "鈽鐳礦石",
@@ -599,12 +528,22 @@
           "slots": 0,
           "description": "受到聖屬性怪物的物理/魔法傷害-20%,\n對聖屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 140,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
-      "id": 21502,
-      "aegisName": "TW_2100529_21502",
-      "name": "酷猴小皮",
+      "id": 21849,
+      "aegisName": "TW_2101132_21849",
+      "name": "越獄鸚鵡",
       "count": 52,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -625,7 +564,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 248,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1991,
@@ -653,18 +598,6 @@
       ],
       "drops": [
         {
-          "itemId": 2544,
-          "aegisName": "Leather_Of_Tendrilion",
-          "name": "三角狂獅獸之外皮[1]",
-          "ratePerTenThousand": 250,
-          "type": "防具",
-          "weight": 50,
-          "attack": 0,
-          "defense": 14,
-          "slots": 1,
-          "description": "在動物皮縫隙間長著植物梗的異種三角獅皮；\n對地、水屬性攻擊的抗性+5%；\n對喵族、動物型、植物型的抗性+5%。\n系列: 披肩  防禦: 14\n重量: 50\n裝備: 進階2轉"
-        },
-        {
           "itemId": 1186,
           "aegisName": "Death_Guidance",
           "name": "死亡引導者",
@@ -689,18 +622,6 @@
           "description": "擁有可減低敵人精神力之手杖；\nMATK+170, INT+3, Dex+2, SP恢復力+8%；\n魔法攻擊時, 有機率以自己為中心點, 對半徑 11*11格子內的所有敵人可減少 SP20%；\n精煉值為 10以上時, 對19*19格子內的所有敵人可減少 SP60%。\n系列: 手杖  攻擊: 80\n重量: 50\n武器等級: 4\n要求等級: 70\n裝備: 進階魔法師/服事系列"
         },
         {
-          "itemId": 6033,
-          "aegisName": "Horn_Of_Tendrilion",
-          "name": "三角狂獅獸之角",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "三角狂獅獸頭上長出的堅硬尖角\n\n重量: 1"
-        },
-        {
           "itemId": 6224,
           "aegisName": "Bradium",
           "name": "鈽鐳礦石",
@@ -713,30 +634,6 @@
           "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
         },
         {
-          "itemId": 7197,
-          "aegisName": "Tough_Vines",
-          "name": "強韌木藤條",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "太強韌了絕對不可能用手把它扯斷的藤條,可以當做繩子利用。\n\n重量: 1"
-        },
-        {
-          "itemId": 7008,
-          "aegisName": "Stiff_Horn",
-          "name": "鋼硬之角",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "相當堅硬的角。可向收集商人購買。\n\n重量 :1"
-        },
-        {
           "itemId": 4463,
           "aegisName": "Tendrilion_Card",
           "name": "三角狂獅獸卡片",
@@ -747,6 +644,56 @@
           "defense": 0,
           "slots": 0,
           "description": "CRI+5,\n精煉+12以上時,ATK+35。\n精煉+14以上時,CRI+10。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 318,
+          "ratePerTenThousand": 2425
+        }
+      ]
+    },
+    {
+      "id": 22268,
+      "aegisName": "TW_2100417_22268",
+      "name": "哈尼貝爾",
+      "count": 1,
+      "respawnMinMs": 3600000,
+      "respawnMaxMs": 3600000,
+      "level": 126,
+      "hp": 1397451,
+      "baseExp": 65502,
+      "jobExp": 41413,
+      "attackMin": 1403,
+      "attackMax": 1320,
+      "defense": 132,
+      "magicDefense": 123,
+      "size": "中型",
+      "race": "動物",
+      "element": "地 2",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 260,
+          "ratePerTenThousand": 10000
         }
       ]
     }

@@ -14,6 +14,7 @@ import {createLiveStatusView, createControllerStatus, createUnavailableControlle
 import {farmMapSupplyPreflight} from '../ops/ro-stack/persistent-agent/farm-map-supply-preflight.mjs';
 import {findRemovedReads, withoutFunctions, LIVE_EXPORT_READERS, LIVE_EXPORT_SCAN_FILES} from './check-no-state-polling.mjs';
 import {FakeTransport} from './g211-notify-fixtures.mjs';
+import {createAdminLive} from '../ops/ro-stack/persistent-agent/admin-live.mjs';
 
 const STACK = new URL('../ops/ro-stack/', import.meta.url);
 const source = readFileSync(new URL('dashboard.mjs', STACK), 'utf8').replaceAll('\r\n', '\n');
@@ -31,7 +32,7 @@ function rig() {
   relay.subscribe(CID, 'page');
   const sql = [];
   const push = (f, seq = 1) => transport.emit({v: 1, t: seq === 1 ? 'full' : 'delta', cid: CID, epoch: 'e1', seq, f});
-  return {relay, live, sql, push, broker: {relay, live}};
+  return {transport, relay, live, sql, push, broker: {relay, live}};
 }
 
 function load(names, extra) {
@@ -50,7 +51,7 @@ test('controller status takes the live view from the push mirror (0 SQL); no mir
   const r = rig();
   const stateRow = {charId: CID, accountId: AID, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true,
     agentMode: 'PERSISTENT_IDLE', revision: 5, runtimeState: 'ACTIVE', targetRules: null};
-  const {readCharacterControllerStatus} = load(['liveStatusViewOf', 'pushedLiveStatusRow', 'pushedLiveStatusRowWithRules',
+  const {readCharacterControllerStatus} = load(['liveStatusViewOf', 'pushedLiveStatusRow', 'pushedLiveStatusRowWithRules', 'withStateRules',
     'readCharacterControllerStatus', 'agentStateSchemaUnavailable'], {stateSseBroker: r.broker,
     sql: async (q) => { r.sql.push(q); throw new Error(`no SQL here: ${q}`); },
     readAgentStateRow: async () => stateRow, rolloutGate: {read: async () => ({allowed: true})},
@@ -71,36 +72,40 @@ test('controller status takes the live view from the push mirror (0 SQL); no mir
   assert.deepEqual(r.sql, []);
 });
 
-test('admin and test-fixture tools keep the export read (nobody views those characters; PLAN D3), players never do', async () => {
+// G8L-211 PK-N5 D3 (D31, R2/R3): the admin / fixture source moved from the export to the push (admin-live.mjs); the assertions that
+// pinned the export read now pin the push, and the export reader is gone from these paths.
+test('admin and test-fixture tools take the live row from the push (a viewer mirror or one tool SUB), never the export', async () => {
   const r = rig();
   r.push(LIVE);
   const stateRow = {charId: CID, accountId: AID, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true,
     agentMode: 'PERSISTENT_IDLE', revision: 5, runtimeState: 'ACTIVE', targetRules: null};
-  const exportRow = [CID, AID, 5, 1, 60, 100, 5, 10, 700, 'izlude', 1, 2, 'IDLE', 0, 0, 'SERVER_AGENT', 'SERVER_AGENT', 'ACTIVE',
-    'PERSISTENT_IDLE', '2026-12-17 10:00:00', 0, 1, 100, ''].join('\t');
-  const names = ['liveStatusViewOf', 'pushedLiveStatusRow', 'pushedLiveStatusRowWithRules', 'readAdminLiveStatusView',
-    'readPersistentAgentLiveStatusRow', 'parsePersistentAgentLiveStatusRow', 'persistentAgentLiveStatusSchemaUnavailable',
+  const adminLive = createAdminLive({relay: r.relay, live: r.live, fail: (status, code) => Object.assign(new Error(code), {status})});
+  const names = ['liveStatusViewOf', 'pushedLiveStatusRow', 'pushedLiveStatusRowWithRules', 'withStateRules', 'readAdminLiveView',
     'readCharacterControllerStatus', 'agentStateSchemaUnavailable', 'readAdminAgentSnapshot'];
-  const api = load(names, {stateSseBroker: r.broker, sql: async (q) => { r.sql.push(q); return exportRow; },
+  const api = load(names, {stateSseBroker: r.broker, adminLive, sql: async (q) => { r.sql.push(q); throw new Error(`no SQL here: ${q}`); },
     readAgentStateRow: async () => stateRow, rolloutGate: {read: async () => ({allowed: true})},
     readNativeFarmStats: async () => ({available: false})});
   assert.equal((await api.readCharacterControllerStatus({accountId: AID}, CID)).liveStatus.map, 'prontera');
+  const fixtureRow = {...mirrorLiveRow(r.broker, CID, 0), map: 'izlude'};
+  assert.equal((await api.readCharacterControllerStatus({accountId: AID}, CID, {liveRow: fixtureRow})).liveStatus.map, 'izlude');
+  assert.equal((await api.readAdminAgentSnapshot(CID)).live.map, 'prontera');
+  // A character no page watches: the admin view subscribes for it and shows its first full (not an empty mirror).
+  const other = api.readAdminAgentSnapshot(CID + 1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(r.transport.calls.filter(c => c[0] === 'SUB').map(c => c[1]), [CID, CID + 1]);
+  r.transport.emit({v: 1, t: 'full', cid: CID + 1, epoch: 'e1', seq: 1, f: {rev: 7, resident: true, map: 'geffen', owner: 'SERVER_AGENT', own: 'SERVER_AGENT'}});
+  assert.equal((await other).live.map, 'geffen');
   assert.deepEqual(r.sql, []);
-  assert.equal((await api.readCharacterControllerStatus({accountId: AID}, CID, {adminExport: true})).liveStatus.map, 'izlude');
-  assert.equal((await api.readAdminAgentSnapshot(CID)).live.map, 'izlude');
-  assert.equal(r.sql.length, 2);
-  for (const q of r.sql) assert.match(q, /FROM persistent_agent_live_status WHERE char_id=7 LIMIT 1;$/);
-  // Wiring: the test-fixture supply route and admin rescue pass the admin reader; nothing else does.
-  assert.match(source, /readNative: async account => \(\{ controller: await readCharacterControllerStatus\(account, account\.characterId, \{ adminExport: true \}\)/);
-  assert.match(source, /readLive: readAdminLiveStatusView, readKafra: readKafraSnapshot,/);
-  assert.equal(source.match(/adminExport: true/g).length, 1);
-  assert.equal(source.match(/readAdminLiveStatusView\b/g).length, 5); // definition, the controller comment and branch, admin snapshot, rescue
+  // Wiring: the test-fixture supply route and admin rescue use the push reader; the export reader and its option are gone.
+  assert.match(source, /readNative: async account => \(\{ controller: await readCharacterControllerStatus\(account, account\.characterId, \{ liveRow: await adminLive\.row\(account\.characterId\) \}\)/);
+  assert.match(source, /readLive: readAdminLiveView, readKafra: readKafraSnapshot,/);
+  assert.equal(/readAdminLiveStatusView|adminExport/.test(source), false);
 });
 
 test('the state row target_rules reach the pushed view only at the same revision (the export subquery rule)', () => {
   const r = rig();
   r.push({...LIVE, phase: 'NAVIGATING', mode: 'AUTO_FARM'});
-  const {pushedLiveStatusRowWithRules} = load(['pushedLiveStatusRow', 'pushedLiveStatusRowWithRules'], {stateSseBroker: r.broker});
+  const {pushedLiveStatusRowWithRules} = load(['pushedLiveStatusRow', 'pushedLiveStatusRowWithRules', 'withStateRules'], {stateSseBroker: r.broker});
   const rules = JSON.stringify({_pendingFarmSwitch: {kind: 'farm', stage: 'HUB_TRAVEL'}});
   const same = pushedLiveStatusRowWithRules(CID, {revision: 5, targetRules: rules});
   assert.equal(same.targetRules, rules);

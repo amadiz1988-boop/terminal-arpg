@@ -29,7 +29,7 @@
     },
     {
       "id": 21430,
-      "name": "暴怒高登",
+      "name": "火元素",
       "level": 96,
       "count": 35
     },
@@ -74,42 +74,6 @@
         "npc/re/mobs/dungeons/ein_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 7317,
-          "aegisName": "Screw",
-          "name": "生鏽的螺絲",
-          "ratePerTenThousand": 1900,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被丟棄的某個物品的一部份,好好擦乾淨的話也許還可以使用。\n\n重量: 1"
-        },
-        {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
-          "itemId": 615,
-          "aegisName": "Oridecon_Hammer",
-          "name": "神之金屬錘子",
-          "ratePerTenThousand": 150,
-          "type": "消耗品",
-          "weight": 40,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神之金屬製成的大錘子,可用來製作等級三的武器,但使用過一次後就會消失。\n\n重量: 40"
-        },
         {
           "itemId": 13106,
           "aegisName": "Gold_Lux",
@@ -170,12 +134,26 @@
           "slots": 0,
           "description": "對於不死型的敵人的傷害-30%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 267,
+          "ratePerTenThousand": 1900
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 150
+        }
       ]
     },
     {
       "id": 21433,
-      "aegisName": "TW_2100550_21433",
-      "name": "拳擊手葛拉斯",
+      "aegisName": "TW_2100292_21433",
+      "name": "炎之瑪娜",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -196,7 +174,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 190,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1617,
@@ -224,90 +208,6 @@
       ],
       "drops": [
         {
-          "itemId": 7323,
-          "aegisName": "Battered_Kettle",
-          "name": "變形水壺",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以放入水或是倒出水的器具,看起來有點壓扁,稍微修理之後應該還可以使用的。\n\n重量: 1"
-        },
-        {
-          "itemId": 7068,
-          "aegisName": "Burn_Tree",
-          "name": "燃燒一半的木材",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "木材燒的正旺的時候,突然被息滅掉的木材,不知道用在何處,可是卻可以賣掉。\n重量: 1"
-        },
-        {
-          "itemId": 6215,
-          "aegisName": "Tear_Gas",
-          "name": "催淚瓦斯",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會刺激眼鼻的強烈瓦斯, 一旦進入眼睛需用大量清水沖洗\n重量: 0.1"
-        },
-        {
-          "itemId": 625,
-          "aegisName": "Lusty_Iron",
-          "name": "鏽鐵",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "嚴重生鏽的鐵,是怪物綠蒼蠅最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 604,
-          "aegisName": "Branch_Of_Dead_Tree",
-          "name": "枯樹枝",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "經過極為長久歲月帶有魔力的樹枝,它的神秘力量可以召喚來任何有生命的東西。\n(此物品限定部分地圖使用)\n\n重量: 5"
-        },
-        {
-          "itemId": 7319,
-          "aegisName": "Old_Steel_Plate",
-          "name": "老舊的鐵板",
-          "ratePerTenThousand": 1900,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "接合部份因老舊掉落的鐵板,要補任何一個缺口的話滿好使用的樣子\n\n重量: 1"
-        },
-        {
           "itemId": 4332,
           "aegisName": "Waste_Stove_Card",
           "name": "廢鐵暖爐卡片",
@@ -319,12 +219,42 @@
           "slots": 0,
           "description": "ATK+5。\nINT+1。\n當和海豹寶寶, 飛行魔書, 甜餅人卡片一起裝備時,Str+3, SP+80, 物理攻擊時以較低的機率有自動念咒、天使之光5技能使用, 阿修羅霸凰拳+10%的傷害, ATK+25.\n當武道家裝備時,SP 消耗率-10%, 詠唱時間不會被打斷\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 128,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 361,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 25,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 512,
+          "ratePerTenThousand": 1900
+        }
       ]
     },
     {
       "id": 21432,
-      "aegisName": "TW_2100258_21432",
-      "name": "岩漿巨人",
+      "aegisName": "TW_2100497_21432",
+      "name": "暴怒高登",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -345,12 +275,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 192,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21434,
-      "aegisName": "TW_2100096_21434",
-      "name": "火元素",
+      "aegisName": "TW_2103095_21434",
+      "name": "焊接機械人",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -371,7 +307,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 192,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1614,
@@ -399,42 +341,6 @@
       ],
       "drops": [
         {
-          "itemId": 7321,
-          "aegisName": "Fragment_Of_Crystal",
-          "name": "水晶碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小兒漂亮的水晶碎片,仔細看的話中間有劃著眼睛般的圖騰。\n\n重量: 1"
-        },
-        {
-          "itemId": 728,
-          "aegisName": "Golden_Jewel",
-          "name": "黃寶石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出黃色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 714,
-          "aegisName": "Emperium",
-          "name": "華麗金屬",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有耀眼光芒的華麗金屬,據古代文獻記載,它只出現在可以改變這世界的命運的人的面前。\n\n重量: 100"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -459,30 +365,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
         },
         {
-          "itemId": 715,
-          "aegisName": "Yellow_Gemstone",
-          "name": "黃色魔力礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量: 0.1"
-        },
-        {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
           "itemId": 4339,
           "aegisName": "Mineral_Card",
           "name": "礦石魔卡片",
@@ -493,6 +375,28 @@
           "defense": 0,
           "slots": 0,
           "description": "ATK-25\nDEF+3。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -522,42 +426,6 @@
       ],
       "drops": [
         {
-          "itemId": 7321,
-          "aegisName": "Fragment_Of_Crystal",
-          "name": "水晶碎片",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小兒漂亮的水晶碎片,仔細看的話中間有劃著眼睛般的圖騰。\n\n重量: 1"
-        },
-        {
-          "itemId": 728,
-          "aegisName": "Golden_Jewel",
-          "name": "黃寶石",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出黃色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 714,
-          "aegisName": "Emperium",
-          "name": "華麗金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有耀眼光芒的華麗金屬,據古代文獻記載,它只出現在可以改變這世界的命運的人的面前。\n\n重量: 100"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -582,30 +450,6 @@
           "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
         },
         {
-          "itemId": 715,
-          "aegisName": "Yellow_Gemstone",
-          "name": "黃色魔力礦石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量: 0.1"
-        },
-        {
-          "itemId": 969,
-          "aegisName": "Gold",
-          "name": "黃金",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會發出如太陽般燦爛光芒的金屬,十分堅硬並且安定性高。雖然不易加工,但因為很稀少的關係,毫無疑問在金屬當中是非常有價值的東西,可以高價賣給收集商。\n\n重量: 20"
-        },
-        {
           "itemId": 4339,
           "aegisName": "Mineral_Card",
           "name": "礦石魔卡片",
@@ -617,12 +461,34 @@
           "slots": 0,
           "description": "ATK-25\nDEF+3。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 75000,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
       "id": 21430,
-      "aegisName": "TW_2100497_21430",
-      "name": "暴怒高登",
+      "aegisName": "TW_2100096_21430",
+      "name": "火元素",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -643,7 +509,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 200,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1615,
@@ -671,42 +543,6 @@
       ],
       "drops": [
         {
-          "itemId": 7315,
-          "aegisName": "Dark_Crystal_Fragment",
-          "name": "黑色水晶碎片",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑色閃亮的水晶碎片,被打擊而碎的斷面非常銳利,不注意的話就會被割傷的。\n\n重量: 1"
-        },
-        {
-          "itemId": 730,
-          "aegisName": "Crystal_Jewel",
-          "name": "1克拉鑽石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -717,18 +553,6 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
         },
         {
           "itemId": 1263,
@@ -754,12 +578,30 @@
           "slots": 0,
           "description": "自己的基本屬性DEX數值 18時,VIT會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 211,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 3750,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
       "id": 21431,
-      "aegisName": "TW_2100096_21431",
-      "name": "火元素",
+      "aegisName": "TW_2103095_21431",
+      "name": "焊接機械人",
       "count": 28,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -780,7 +622,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 202,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

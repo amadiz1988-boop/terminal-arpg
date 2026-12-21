@@ -129,7 +129,7 @@ for(const [file,start,fn,kind] of [
  ['kafra-surface.mjs','export function mountKafra','mountKafra','KAFRA'],
  ['merchant-frozen-ui.mjs','export function mountMerchant','mountMerchant','MERCHANT']
 ])test(`${kind}: actual launcher close calls detach`,()=>{
- let binding,detached=0;class Controller{detach(){detached++;}}
+ let binding,detached=0;class Controller{detach(){detached++;}listenWindows(){}}
  const ctx={registerServiceEntry:(k,b)=>{assert.equal(k,kind);binding=b;},RefineController:Controller,CardSynthesisController:Controller,JobChangeSession:Controller,KafraController:Controller,MerchantController:Controller,
  serviceRequest:async()=>{},closeSurface:()=>{},AbortController,setTimeout,clearTimeout,document:{querySelector:()=>({})},window:{addEventListener:()=>{}},fetch:()=>Promise.resolve({ok:true,json:()=>({})})};
  let text=source(file).slice(source(file).indexOf(start)).replace('export function','function');

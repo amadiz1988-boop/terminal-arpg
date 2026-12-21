@@ -17,7 +17,7 @@
   "primaryMonsters": [
     {
       "id": 21569,
-      "name": "星槌鴨戰士",
+      "name": "暗影",
       "level": 86,
       "count": 68
     },
@@ -57,30 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 1059,
-          "aegisName": "Transparent_Cloth",
-          "name": "透明之布",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明而且裡面會發光神奇的布塊。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2282,
           "aegisName": "Spirit_Chain",
           "name": "光環",
@@ -105,18 +81,6 @@
           "description": "以價值不斐的銀絲所編製成的衣服。\n系列: 鎧甲  防禦: 23\n重量: 70\n裝備: 魔法師系列/悟靈士"
         },
         {
-          "itemId": 601,
-          "aegisName": "Wing_Of_Fly",
-          "name": "蒼蠅翅膀",
-          "ratePerTenThousand": 500,
-          "type": "延遲消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將蒼蠅的翅膀剪下可以用來製作具有魔法力量的物品,可在地圖上移動至任意的位置上。\n\n重量: 0"
-        },
-        {
           "itemId": 4102,
           "aegisName": "Whisper_Card",
           "name": "白幽靈卡片",
@@ -127,6 +91,20 @@
           "defense": 0,
           "slots": 0,
           "description": "受念屬性怪物攻擊時,會+50%的傷害。\n迴避+20\n系列: 卡片\n裝置: 披挂用\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 750,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 153,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -156,30 +134,6 @@
       ],
       "drops": [
         {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 1061,
-          "aegisName": "Starsand_Of_Witch",
-          "name": "魔女之星沙",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像星星的一角會閃閃發光的沙子,從魔女騎乘的掃把尾端得來的。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2252,
           "aegisName": "Star_Sparkling",
           "name": "魔法帽",
@@ -204,42 +158,6 @@
           "description": "散發著紅光的單手魔杖。\nINT+4, MATK+70.\nMATK增加至(精煉值*精煉值)(精煉上限為+15)\n角色等級70以上: BaseLv每上升10時MATK+5。\n不可破壞。\n系列: 單手杖 攻擊: 60\n重量: 60\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/魔法師系列/服事系列/悟靈士"
         },
         {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 1006,
-          "aegisName": "Old_Magic_Book",
-          "name": "古魔法書",
-          "ratePerTenThousand": 8,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老舊的魔法書,裡面記載了相當多古代強力的魔法。\n\n重量: 3"
-        },
-        {
-          "itemId": 637,
-          "aegisName": "Old_Broom",
-          "name": "魔物掃把",
-          "ratePerTenThousand": 10,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "舊掃把, 怪物土人非常喜歡此項物品。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
           "itemId": 4119,
           "aegisName": "Bathory_Card",
           "name": "巫婆卡片",
@@ -250,6 +168,28 @@
           "defense": 0,
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為暗屬性。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 750,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 2425
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 8
+        },
+        {
+          "amount": 175,
+          "ratePerTenThousand": 10
         }
       ]
     },
@@ -279,30 +219,6 @@
       ],
       "drops": [
         {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 1061,
-          "aegisName": "Starsand_Of_Witch",
-          "name": "魔女之星沙",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像星星的一角會閃閃發光的沙子,從魔女騎乘的掃把尾端得來的。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2252,
           "aegisName": "Star_Sparkling",
           "name": "魔法帽",
@@ -313,54 +229,6 @@
           "defense": 7,
           "slots": 0,
           "description": "配帶時, 可讓詠唱魔法次數增加的神奇帽子。\nMSP+100\n系列: 頭具  防禦: 7\n位置: 上  重量: 30\n裝備: 魔法師系列/悟靈士"
-        },
-        {
-          "itemId": 1680,
-          "aegisName": "Scarlet_Rod",
-          "name": "緋紅色權仗",
-          "ratePerTenThousand": 250,
-          "type": "武器",
-          "weight": 60,
-          "attack": 60,
-          "defense": 0,
-          "slots": 2,
-          "description": "散發著紅光的單手魔杖。\nINT+4, MATK+70.\nMATK增加至(精煉值*精煉值)(精煉上限為+15)\n角色等級70以上: BaseLv每上升10時MATK+5。\n不可破壞。\n系列: 單手杖 攻擊: 60\n重量: 60\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/魔法師系列/服事系列/悟靈士"
-        },
-        {
-          "itemId": 1000,
-          "aegisName": "Star_Crumb",
-          "name": "星星的角",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "掛在天空著的星群碎片,用來製造武器時可提高武器的強度。\n\n重量: 10"
-        },
-        {
-          "itemId": 1006,
-          "aegisName": "Old_Magic_Book",
-          "name": "古魔法書",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老舊的魔法書,裡面記載了相當多古代強力的魔法。\n\n重量: 3"
-        },
-        {
-          "itemId": 637,
-          "aegisName": "Old_Broom",
-          "name": "魔物掃把",
-          "ratePerTenThousand": 50,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "舊掃把, 怪物土人非常喜歡此項物品。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
         },
         {
           "itemId": 4119,
@@ -374,12 +242,38 @@
           "slots": 0,
           "description": "可將鎧甲的屬性轉變為暗屬性。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 175,
+          "ratePerTenThousand": 50
+        }
       ]
     },
     {
       "id": 21569,
-      "aegisName": "TW_2100047_21569",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2104189_21569",
+      "name": "暗影",
       "count": 68,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -400,7 +294,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1131,
@@ -428,54 +328,6 @@
       ],
       "drops": [
         {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 616,
-          "aegisName": "Old_Card_Album",
-          "name": "老舊收集冊",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來收集卡片的收集冊。由於太過老舊,讓人很難辨識裡頭裝有哪些卡片。\n\n重量 :5"
-        },
-        {
-          "itemId": 641,
-          "aegisName": "Contracts_In_Shadow",
-          "name": "黑暗合約書",
-          "ratePerTenThousand": 10,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黑暗的合約書, 怪物小惡魔非常喜歡此項物品。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
           "itemId": 1259,
           "aegisName": "Katar_Of_Piercing_Wind",
           "name": "風靈拳刃",
@@ -500,18 +352,6 @@
           "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
-          "itemId": 695,
-          "aegisName": "Ghost_Scroll_1_5",
-          "name": "聖靈召等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著念屬性的魔法,可使用等級5的聖靈召喚。\n\n重量: 1"
-        },
-        {
           "itemId": 4139,
           "aegisName": "Joker_Card",
           "name": "裘卡卡片",
@@ -523,12 +363,34 @@
           "slots": 0,
           "description": "可使用[偷竊]Lv.1 技能。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 180,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 20,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
+        }
       ]
     },
     {
       "id": 21570,
-      "aegisName": "TW_2100295_21570",
-      "name": "邪惡芙莉塔",
+      "aegisName": "TW_2106804_21570",
+      "name": "光斑",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -549,7 +411,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 188,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

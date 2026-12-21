@@ -193,7 +193,9 @@ test('sendTelegram：照 vote-site 寫法，沒設不發、失敗回 false', asy
 });
 
 test('隔離清單 SQL：state 與 live 兩邊的兩個欄位都算；確認事件要在隔離之後', () => {
-  assert.match(QUARANTINE_SQL, /'QUARANTINED' IN \(s\.ownership_state, s\.runtime_state, l\.ownership_state, l\.runtime_state\)/);
+  // G8L-211 PK-N5 (#12, D31): the persistent state row is the source (Native mark_quarantined); the live export is no longer joined.
+  assert.match(QUARANTINE_SQL, /'QUARANTINED' IN \(s\.ownership_state, s\.runtime_state\)/);
+  assert.equal(/persistent_agent_live_/.test(QUARANTINE_SQL), false);
   assert.match(QUARANTINE_SQL, /event_type='COMMAND_UNKNOWN_ACKNOWLEDGED' AND e\.error_code='GACHA_RESULT_UNKNOWN'\s+AND e\.event_id>COALESCE\(q\.event_id,0\)/);
   assert.equal(/\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|CREATE|DROP)\b/i.test(QUARANTINE_SQL + ledgerSql(redeemExpectation(RECEIPT)).sql), false, '只讀');
 });

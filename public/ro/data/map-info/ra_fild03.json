@@ -22,8 +22,8 @@
       "count": 154
     },
     {
-      "id": 21289,
-      "name": "陸行雞",
+      "id": 21840,
+      "name": "重金屬",
       "level": 101,
       "count": 154
     }
@@ -57,18 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 7119,
-          "aegisName": "Spawns",
-          "name": "菌絲",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在香菇或是黴菌類身上,所組成的組織\n\n重量: 1"
-        },
-        {
           "itemId": 4344,
           "aegisName": "Anopheles_Card",
           "name": "瘧蚊卡片",
@@ -79,6 +67,12 @@
           "defense": 0,
           "slots": 0,
           "description": "當抓到昆蟲型怪時,有機率會掉落觸鬚起士湯\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 512,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -107,42 +101,6 @@
         "npc/re/mobs/fields/rachel.txt"
       ],
       "drops": [
-        {
-          "itemId": 7564,
-          "aegisName": "Rotten_Meat",
-          "name": "腐臭之肉",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "因放太久了而腐爛的肉, 若吃下的話一定會拉肚子的\n\n重量: 1"
-        },
-        {
-          "itemId": 919,
-          "aegisName": "Animal's_Skin",
-          "name": "動物外皮",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剝下動物的外皮得來的,可以用來折衣服或棉被等物品。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 992,
-          "aegisName": "Wind_Of_Verdure",
-          "name": "風靈礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黃色的小礦石塊。擁有風屬性,提煉後可以製作出風靈原石。\n\n重量: 5"
-        },
         {
           "itemId": 1822,
           "aegisName": "Combo_Battle_Glove",
@@ -191,6 +149,20 @@
           "slots": 0,
           "description": "FLEE+5, 完全回避+3,\n對水屬性怪物造成物理傷害加10%,對魚貝怪物 CRI+15\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 51,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 13,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
+        }
       ]
     },
     {
@@ -217,38 +189,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
-    },
-    {
-      "id": 21285,
-      "aegisName": "TW_COOL_FLYING_PI_21285",
-      "name": "酷力飛天豬",
-      "count": 15,
-      "respawnMinMs": 5000,
-      "respawnMaxMs": 5000,
-      "level": 95,
-      "hp": 6617,
-      "baseExp": 1292,
-      "jobExp": 1221,
-      "attackMin": 406,
-      "attackMax": 35,
-      "defense": 73,
-      "magicDefense": 33,
-      "size": "中型",
-      "race": "動物",
-      "element": "風 1",
-      "isBoss": false,
-      "isMvp": false,
-      "isResource": false,
-      "sourceFiles": [
-        "npc/custom/g8l_tw_batch3.txt"
-      ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 198,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21327,
-      "aegisName": "TW_DODO_BEAR_21327",
-      "name": "多多熊",
+      "aegisName": "TW_2107370_21327",
+      "name": "羊駝",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -269,7 +221,45 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 198,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21841,
+      "aegisName": "TW_2107372_21841",
+      "name": "諾格",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 95,
+      "hp": 6617,
+      "baseExp": 1292,
+      "jobExp": 1221,
+      "attackMin": 406,
+      "attackMax": 35,
+      "defense": 73,
+      "magicDefense": 33,
+      "size": "中型",
+      "race": "動物",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch3.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 198,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1030,
@@ -297,30 +287,6 @@
       ],
       "drops": [
         {
-          "itemId": 6247,
-          "aegisName": "White_Powder",
-          "name": "白色粉末",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有點鹹但沒有味道的白色粉末\n重量: 01"
-        },
-        {
-          "itemId": 937,
-          "aegisName": "Posionous_Canine",
-          "name": "毒牙",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有毒液的犬齒,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 1498,
           "aegisName": "Scarlet_Lance",
           "name": "緋紅色騎士長矛",
@@ -331,30 +297,6 @@
           "defense": 0,
           "slots": 2,
           "description": "槍身上散發著紅光的雙手矛。\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手矛 攻擊: 175\n重量: 175\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
-        },
-        {
-          "itemId": 926,
-          "aegisName": "Scale_Of_Snakes",
-          "name": "蛇鱗",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛇的鱗片,可以用來製做各種衣物。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 936,
-          "aegisName": "Scales_Shell",
-          "name": "鱗片皮膚",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "覆著鱗片的皮膚, 可向收集商購買。\n\n重量: 1"
         },
         {
           "itemId": 15126,
@@ -392,12 +334,30 @@
           "slots": 0,
           "description": "對毒屬性怪物增加20%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 74,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 41,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 233,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
       "id": 21328,
-      "aegisName": "TW_2100038_21328",
-      "name": "墨鏡貓",
+      "aegisName": "TW_2107371_21328",
+      "name": "阿狸",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -418,7 +378,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 208,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1680,
@@ -446,54 +412,6 @@
       ],
       "drops": [
         {
-          "itemId": 7115,
-          "aegisName": "Harpy's_Feather",
-          "name": "哈比的羽毛",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是拔掉哈比翅膀羽毛的部份,哈比翅膀羽毛有痲痺的效果。\n\n重量: 1"
-        },
-        {
-          "itemId": 7116,
-          "aegisName": "Harpy's_Claw",
-          "name": "哈比的指甲",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "哈比的指甲,哈比的指甲有毒素成份在,讓食物會腐爛讓傷口會潰爛,請小心的保管\n\n重量: 1"
-        },
-        {
-          "itemId": 528,
-          "aegisName": "Monster's_Feed",
-          "name": "魔物飼料",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "魔物們最喜愛的加工食品,可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 15025,
           "aegisName": "Golden_Rod_Robe",
           "name": "鈦合金外袍",
@@ -516,6 +434,24 @@
           "defense": 0,
           "slots": 0,
           "description": "雷爆術, 雷鳴術, 怒雷強擊傷害+5% ,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 571,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 605,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -545,54 +481,6 @@
       ],
       "drops": [
         {
-          "itemId": 7115,
-          "aegisName": "Harpy's_Feather",
-          "name": "哈比的羽毛",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是拔掉哈比翅膀羽毛的部份,哈比翅膀羽毛有痲痺的效果。\n\n重量: 1"
-        },
-        {
-          "itemId": 7116,
-          "aegisName": "Harpy's_Claw",
-          "name": "哈比的指甲",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "哈比的指甲,哈比的指甲有毒素成份在,讓食物會腐爛讓傷口會潰爛,請小心的保管\n\n重量: 1"
-        },
-        {
-          "itemId": 528,
-          "aegisName": "Monster's_Feed",
-          "name": "魔物飼料",
-          "ratePerTenThousand": 2500,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "魔物們最喜愛的加工食品,可恢復少量的HP。\n\n重量: 15"
-        },
-        {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 25,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
           "itemId": 15025,
           "aegisName": "Golden_Rod_Robe",
           "name": "鈦合金外袍",
@@ -616,12 +504,30 @@
           "slots": 0,
           "description": "雷爆術, 雷鳴術, 怒雷強擊傷害+5% ,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 571,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 605,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 25
+        }
       ]
     },
     {
-      "id": 21289,
-      "aegisName": "TW_2100054_21289",
-      "name": "陸行雞",
+      "id": 21840,
+      "aegisName": "TW_2106449_21840",
+      "name": "重金屬",
       "count": 154,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -642,7 +548,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 210,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

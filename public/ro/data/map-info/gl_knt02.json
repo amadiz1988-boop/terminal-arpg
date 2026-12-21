@@ -16,8 +16,8 @@
   "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
   "primaryMonsters": [
     {
-      "id": 21630,
-      "name": "星槌鴨戰士",
+      "id": 21931,
+      "name": "藍影巫婆",
       "level": 115,
       "count": 103
     },
@@ -70,18 +70,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2328,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
         {
           "itemId": 2315,
           "aegisName": "Chain_Mail_",
@@ -154,12 +142,18 @@
           "slots": 0,
           "description": "每次擊殺惡魔型怪時,有機率得到'怨恨的箱子'。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2328
+        }
       ]
     },
     {
-      "id": 21660,
-      "aegisName": "TW_GHOST_REAPER_21660",
-      "name": "幽靈死神",
+      "id": 21399,
+      "aegisName": "TW_2103631_21399",
+      "name": "殭屍希培林",
       "count": 38,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -180,7 +174,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 172,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1275,
@@ -207,30 +207,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 7047,
-          "aegisName": "Alice's_Apron",
-          "name": "愛麗絲的圍裙",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "愛麗斯的圍裙,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 637,
-          "aegisName": "Old_Broom",
-          "name": "魔物掃把",
-          "ratePerTenThousand": 20,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "舊掃把, 怪物土人非常喜歡此項物品。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
         {
           "itemId": 2407,
           "aegisName": "Chrystal_Pumps",
@@ -268,30 +244,6 @@
           "description": "以紅色為重點的一對小髮帶,可以讓女孩子裝扮的更可愛。\n系列: 頭具 防禦: 2\n位置: 頭中 重量: 10\n要求等級: 45\n裝備: 所有職業(女性專用)"
         },
         {
-          "itemId": 12128,
-          "aegisName": "Imperial_Cooking_Kits",
-          "name": "宮廷料理器具",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把宮中御廚所愛用的料理器具蒐集起來的,應該能烹飪出高檔的料理來似的.\n\n重量: 7"
-        },
-        {
-          "itemId": 12002,
-          "aegisName": "Holy_Scroll_1_5",
-          "name": "治癒術等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "經過崇古的祭司洗禮過的紙張,並有著聖屬性的魔法,可使用等級5的治癒術。\n\n重量: 1"
-        },
-        {
           "itemId": 4253,
           "aegisName": "Alice_Card",
           "name": "愛麗絲女僕卡片",
@@ -302,6 +254,24 @@
           "defense": 0,
           "slots": 0,
           "description": "從Boss級怪物受到的傷害,-40%。\n從一般怪物受到的傷害+40%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1212,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 175,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -391,30 +361,6 @@
           "description": "提煉費歐茲之盧恩而製作的鎧甲。\nMDEF+10。\nATK+20, FLEE+17。\n費歐茲的斗篷、戰靴、印鑑都裝備時, 對全階級的物理傷害+10%, 音速衝擊波、風壓飛刃的傷害+100%, 物理攻擊時有較低機率觸發風暴衝擊, \n使用集中攻擊時10秒內ASPD+2。\n系列: 鎧甲 防禦: 110\n重量: 300\n要求等級: 100\n裝備: 盧恩騎士"
         },
         {
-          "itemId": 1004,
-          "aegisName": "Patriotism_Marks",
-          "name": "忠誠之證",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以使人忠心於軍隊,提高忠誠,使其帶有騎士的情操。\n\n重量: 10"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
           "itemId": 4133,
           "aegisName": "Daydric_Card",
           "name": "幽靈劍士卡片",
@@ -425,6 +371,16 @@
           "defense": 0,
           "slots": 0,
           "description": "對無屬性的攻擊,可-20% 的傷害度。\n系列: 卡片\n裝置: 相關物\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2425
         }
       ]
     },
@@ -514,30 +470,6 @@
           "description": "提煉費歐茲之盧恩而製作的鎧甲。\nMDEF+10。\nATK+20, FLEE+17。\n費歐茲的斗篷、戰靴、印鑑都裝備時, 對全階級的物理傷害+10%, 音速衝擊波、風壓飛刃的傷害+100%, 物理攻擊時有較低機率觸發風暴衝擊, \n使用集中攻擊時10秒內ASPD+2。\n系列: 鎧甲 防禦: 110\n重量: 300\n要求等級: 100\n裝備: 盧恩騎士"
         },
         {
-          "itemId": 1004,
-          "aegisName": "Patriotism_Marks",
-          "name": "忠誠之證",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以使人忠心於軍隊,提高忠誠,使其帶有騎士的情操。\n\n重量: 10"
-        },
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
           "itemId": 4133,
           "aegisName": "Daydric_Card",
           "name": "幽靈劍士卡片",
@@ -549,12 +481,22 @@
           "slots": 0,
           "description": "對無屬性的攻擊,可-20% 的傷害度。\n系列: 卡片\n裝置: 相關物\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 373,
+          "ratePerTenThousand": 10000
+        }
       ]
     },
     {
-      "id": 21630,
-      "aegisName": "TW_2100047_21630",
-      "name": "星槌鴨戰士",
+      "id": 21931,
+      "aegisName": "TW_2100116_21931",
+      "name": "藍影巫婆",
       "count": 103,
       "respawnMinMs": 5000,
       "respawnMaxMs": 3600000,
@@ -575,7 +517,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 238,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1268,
@@ -602,18 +550,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 7054,
-          "aegisName": "Brigan",
-          "name": "布里刊",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出紅色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
         {
           "itemId": 2229,
           "aegisName": "Helm_",
@@ -698,6 +634,12 @@
           "slots": 0,
           "description": "物理攻擊時有機率,施展自動念咒、隕石術1技能。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 2425
+        }
       ]
     },
     {
@@ -725,18 +667,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 932,
-          "aegisName": "Skel_Bone",
-          "name": "死人遺骨",
-          "ratePerTenThousand": 4000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不死的邪骸戰士的骨頭。可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 985,
           "aegisName": "Elunium",
@@ -774,18 +704,6 @@
           "description": "用鏡子製成的防具, 對魔法有著相當高的防禦力。\nMDEF+5。\n系列: 盾牌  防禦: 45\n重量: 100\n裝備: 劍士系列/拳聖"
         },
         {
-          "itemId": 1004,
-          "aegisName": "Patriotism_Marks",
-          "name": "忠誠之證",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以使人忠心於軍隊,提高忠誠,使其帶有騎士的情操。\n\n重量: 10"
-        },
-        {
           "itemId": 15014,
           "aegisName": "Ebone_Armor",
           "name": "鋁合金鎧甲",
@@ -821,12 +739,22 @@
           "slots": 0,
           "description": "受到惡魔型怪攻擊時,可-30%的傷害度。\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 116,
+          "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        }
       ]
     },
     {
       "id": 21631,
-      "aegisName": "TW_GHOST_REAPER_21631",
-      "name": "幽靈死神",
+      "aegisName": "TW_2103631_21631",
+      "name": "殭屍希培林",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -847,12 +775,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 244,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21662,
-      "aegisName": "TW_SCYTHE_DARK_21662",
-      "name": "鐮刀手達克",
+      "aegisName": "TW_2103630_21662",
+      "name": "殭屍麥克斯明",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -873,7 +807,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 244,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1219,
@@ -900,30 +840,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 1064,
-          "aegisName": "Reins",
-          "name": "鞭繩",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用在馬或動物身上的韁繩。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7023,
-          "aegisName": "Blade_Lost_In_Darkness",
-          "name": "斷柄之刀",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 4,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "整把呈現黑色完全不透光的刀。雖然現在只剩下刀的部分而不見刀柄,但它仍舊銳利如昔,削鐵如泥。\n\n重量 :4"
-        },
         {
           "itemId": 2318,
           "aegisName": "Clothes_Of_The_Lord",
@@ -996,12 +912,22 @@
           "slots": 0,
           "description": "對首領類怪物增加25%的傷害度。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 401,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 6000,
+          "ratePerTenThousand": 3
+        }
       ]
     },
     {
-      "id": 21661,
-      "aegisName": "TW_2100418_21661",
-      "name": "亞麥丁",
+      "id": 21932,
+      "aegisName": "TW_2103460_21932",
+      "name": "古肋骨尼亞料理師",
       "count": 7,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1022,7 +948,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 252,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1203,
@@ -1049,30 +981,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 7019,
-          "aegisName": "Loki's_Whispers",
-          "name": "傲慢之像",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "傲慢之神─洛基。洛基擅長於另用巧妙的言語使人落入其陷阱而不自知。\n\n重量 :1"
-        },
-        {
-          "itemId": 7297,
-          "aegisName": "Biotite",
-          "name": "黑雲母",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來像黑鱗的雲母,其中最普遍的礦物。\n精神上的支持。\n\n重量: 10"
-        },
         {
           "itemId": 28705,
           "aegisName": "Scarlet_Dagger",
@@ -1110,18 +1018,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 12736,
-          "aegisName": "Runstone_Mystic",
-          "name": "神秘盧恩原石",
-          "ratePerTenThousand": 150,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神祕色澤的盧恩原石\n\n重量: 10"
-        },
-        {
           "itemId": 984,
           "aegisName": "Oridecon",
           "name": "神之金屬",
@@ -1144,6 +1040,20 @@
           "defense": 0,
           "slots": 0,
           "description": "受到小型怪物的物理/魔法傷害-25%,DEF+1。\nDEF+1。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
         }
       ]
     }

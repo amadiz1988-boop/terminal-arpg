@@ -23,7 +23,7 @@
     },
     {
       "id": 21273,
-      "name": "咕嚕咕布布",
+      "name": "蓋爾",
       "level": 87,
       "count": 100
     }
@@ -57,78 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 7322,
-          "aegisName": "Poisonous_Gas",
-          "name": "有毒瓦斯",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被吸入的話會咳嗽或是流眼淚,具有毒性的瓦斯, 對人類是非常有害的氣體。\n\n重量: 1"
-        },
-        {
-          "itemId": 7001,
-          "aegisName": "Mould_Powder",
-          "name": "黴菌粉末",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黴菌柔軟的粉末。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 605,
-          "aegisName": "Anodyne",
-          "name": "曼特療傷藥",
-          "ratePerTenThousand": 25,
-          "type": "延遲消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以名為曼特的植物為原料製作而成的藥品,可以讓人暫時忘卻苦痛的鎮痛劑。\n\n重量: 10"
-        },
-        {
-          "itemId": 7320,
-          "aegisName": "Air_Pollutant",
-          "name": "粉塵",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "分佈在空氣中的小小物質,是大氣污染的物質,讓呼吸困難或是眼睛疼痛都是這個原因。\n\n重量: 1"
-        },
-        {
-          "itemId": 6213,
-          "aegisName": "Explosive_Powder",
-          "name": "炸藥粉",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "加溫時會爆炸的黑色粉末!火力比火藥更強!\n重量: 0.1"
-        },
-        {
-          "itemId": 6215,
-          "aegisName": "Tear_Gas",
-          "name": "催淚瓦斯",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會刺激眼鼻的強烈瓦斯, 一旦進入眼睛需用大量清水沖洗\n重量: 0.1"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -151,6 +79,32 @@
           "defense": 0,
           "slots": 0,
           "description": "對遠距離攻擊抵抗+10%,對無屬性傷害-10%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 333,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 233,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 128,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 150
         }
       ]
     },
@@ -180,78 +134,6 @@
       ],
       "drops": [
         {
-          "itemId": 7320,
-          "aegisName": "Air_Pollutant",
-          "name": "粉塵",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "分佈在空氣中的小小物質,是大氣污染的物質,讓呼吸困難或是眼睛疼痛都是這個原因。\n\n重量: 1"
-        },
-        {
-          "itemId": 7119,
-          "aegisName": "Spawns",
-          "name": "菌絲",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在香菇或是黴菌類身上,所組成的組織\n\n重量: 1"
-        },
-        {
-          "itemId": 7154,
-          "aegisName": "Poison_Powder",
-          "name": "毒粉",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把有毒的毒素做成粉末。把它泡在水喝了,當喝的時候讓人一定會很痛苦的。\n\n重量: 1"
-        },
-        {
-          "itemId": 7322,
-          "aegisName": "Poisonous_Gas",
-          "name": "有毒瓦斯",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被吸入的話會咳嗽或是流眼淚,具有毒性的瓦斯, 對人類是非常有害的氣體。\n\n重量: 1"
-        },
-        {
-          "itemId": 6213,
-          "aegisName": "Explosive_Powder",
-          "name": "炸藥粉",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "加溫時會爆炸的黑色粉末!火力比火藥更強!\n重量: 0.1"
-        },
-        {
-          "itemId": 6215,
-          "aegisName": "Tear_Gas",
-          "name": "催淚瓦斯",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會刺激眼鼻的強烈瓦斯, 一旦進入眼睛需用大量清水沖洗\n重量: 0.1"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -274,6 +156,32 @@
           "defense": 0,
           "slots": 0,
           "description": "當受到物理攻擊時,以較高的機率對敵人和自己施毒\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 128,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 512,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 80,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 333,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 300
         }
       ]
     },
@@ -303,78 +211,6 @@
       ],
       "drops": [
         {
-          "itemId": 7322,
-          "aegisName": "Poisonous_Gas",
-          "name": "有毒瓦斯",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被吸入的話會咳嗽或是流眼淚,具有毒性的瓦斯, 對人類是非常有害的氣體。\n\n重量: 1"
-        },
-        {
-          "itemId": 7001,
-          "aegisName": "Mould_Powder",
-          "name": "黴菌粉末",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黴菌柔軟的粉末。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 605,
-          "aegisName": "Anodyne",
-          "name": "曼特療傷藥",
-          "ratePerTenThousand": 125,
-          "type": "延遲消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以名為曼特的植物為原料製作而成的藥品,可以讓人暫時忘卻苦痛的鎮痛劑。\n\n重量: 10"
-        },
-        {
-          "itemId": 7320,
-          "aegisName": "Air_Pollutant",
-          "name": "粉塵",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "分佈在空氣中的小小物質,是大氣污染的物質,讓呼吸困難或是眼睛疼痛都是這個原因。\n\n重量: 1"
-        },
-        {
-          "itemId": 6213,
-          "aegisName": "Explosive_Powder",
-          "name": "炸藥粉",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "加溫時會爆炸的黑色粉末!火力比火藥更強!\n重量: 0.1"
-        },
-        {
-          "itemId": 6215,
-          "aegisName": "Tear_Gas",
-          "name": "催淚瓦斯",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "會刺激眼鼻的強烈瓦斯, 一旦進入眼睛需用大量清水沖洗\n重量: 0.1"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -398,12 +234,38 @@
           "slots": 0,
           "description": "對遠距離攻擊抵抗+10%,對無屬性傷害-10%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 333,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 233,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 128,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 750
+        }
       ]
     },
     {
       "id": 21273,
-      "aegisName": "TW_GURUGU_BUBU_21273",
-      "name": "咕嚕咕布布",
+      "aegisName": "TW_2107376_21273",
+      "name": "蓋爾",
       "count": 100,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -424,12 +286,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 182,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21274,
-      "aegisName": "TW_BUBU_21274",
-      "name": "布布",
+      "aegisName": "TW_DUDU_21274",
+      "name": "嘟嘟",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -450,7 +318,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 182,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1616,
@@ -478,90 +352,6 @@
       ],
       "drops": [
         {
-          "itemId": 7318,
-          "aegisName": "Old_Pick",
-          "name": "老舊的十字鎬",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "挖掘僵硬的土地時所使用的道具,有工人的汗水殘留在上面似的。\n\n重量: 1"
-        },
-        {
-          "itemId": 7319,
-          "aegisName": "Old_Steel_Plate",
-          "name": "老舊的鐵板",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "接合部份因老舊掉落的鐵板,要補任何一個缺口的話滿好使用的樣子\n\n重量: 1"
-        },
-        {
-          "itemId": 6244,
-          "aegisName": "Gun_Powder",
-          "name": "彈藥粉",
-          "ratePerTenThousand": 450,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著黑光的危險粉末, 這是炸彈的原料要很小心。\n重量: 01"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 1003,
-          "aegisName": "Coal",
-          "name": "煤礦",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有很多碳成分的礦石,和鐵一起提煉可以得到鋼鐵。\n\n重量: 5"
-        },
-        {
-          "itemId": 1041,
-          "aegisName": "Lantern",
-          "name": "手提燈",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "為了能在暗夜也能像白天一樣看的清楚所發明的手提燈。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7327,
-          "aegisName": "Headlamp",
-          "name": "懷中電燈",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "戴在礦山帽前的小的電燈,在黑暗的洞穴裡照亮眼前的事物,是非常有用的物品。\n\n重量: 1"
-        },
-        {
           "itemId": 4335,
           "aegisName": "Pitman_Card",
           "name": "礦工魔卡片",
@@ -572,6 +362,36 @@
           "defense": 0,
           "slots": 0,
           "description": "對地震術、崩裂術傷害+5%,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 256,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 512,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 450
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 125,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 512,
+          "ratePerTenThousand": 40
         }
       ]
     },
@@ -599,7 +419,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 188,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1378,
@@ -627,54 +453,6 @@
       ],
       "drops": [
         {
-          "itemId": 7119,
-          "aegisName": "Spawns",
-          "name": "菌絲",
-          "ratePerTenThousand": 2037,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在香菇或是黴菌類身上,所組成的組織\n\n重量: 1"
-        },
-        {
-          "itemId": 7001,
-          "aegisName": "Mould_Powder",
-          "name": "黴菌粉末",
-          "ratePerTenThousand": 2280,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黴菌柔軟的粉末。可向收集商人購買。\n\n重量 :1"
-        },
-        {
-          "itemId": 715,
-          "aegisName": "Yellow_Gemstone",
-          "name": "黃色魔力礦石",
-          "ratePerTenThousand": 1940,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "具有魔法力量的礦石，使用魔法時可以代替施法者抵消魔法的反作用力。\n\n重量: 0.1"
-        },
-        {
-          "itemId": 1061,
-          "aegisName": "Starsand_Of_Witch",
-          "name": "魔女之星沙",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像星星的一角會閃閃發光的沙子,從魔女騎乘的掃把尾端得來的。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4173,
           "aegisName": "Demon_Pungus_Card",
           "name": "天邪鬼卡片",
@@ -685,6 +463,24 @@
           "defense": 0,
           "slots": 0,
           "description": "受到物理傷害時,有機率讓敵人陷入睡眠。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 512,
+          "ratePerTenThousand": 2037
+        },
+        {
+          "amount": 233,
+          "ratePerTenThousand": 2280
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 1940
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 2500
         }
       ]
     },
@@ -713,42 +509,6 @@
         "npc/re/mobs/fields/einbroch.txt"
       ],
       "drops": [
-        {
-          "itemId": 7317,
-          "aegisName": "Screw",
-          "name": "生鏽的螺絲",
-          "ratePerTenThousand": 1900,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被丟棄的某個物品的一部份,好好擦乾淨的話也許還可以使用。\n\n重量: 1"
-        },
-        {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
-          "itemId": 615,
-          "aegisName": "Oridecon_Hammer",
-          "name": "神之金屬錘子",
-          "ratePerTenThousand": 150,
-          "type": "消耗品",
-          "weight": 40,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "神之金屬製成的大錘子,可用來製作等級三的武器,但使用過一次後就會消失。\n\n重量: 40"
-        },
         {
           "itemId": 13106,
           "aegisName": "Gold_Lux",
@@ -809,12 +569,26 @@
           "slots": 0,
           "description": "對於不死型的敵人的傷害-30%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 267,
+          "ratePerTenThousand": 1900
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 150
+        }
       ]
     },
     {
       "id": 21269,
-      "aegisName": "TW_2100018_21269",
-      "name": "羅克貝克",
+      "aegisName": "TW_2102941_21269",
+      "name": "鋼鐵尾巴黃金阿修德",
       "count": 15,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -835,12 +609,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 190,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21275,
-      "aegisName": "TW_DUDU_21275",
-      "name": "嘟嘟",
+      "aegisName": "TW_2102916_21275",
+      "name": "風之精靈",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -861,7 +641,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 190,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

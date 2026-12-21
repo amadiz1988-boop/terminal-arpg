@@ -23,7 +23,7 @@
     },
     {
       "id": 21736,
-      "name": "混沌守衛",
+      "name": "彈跳侏儒",
       "level": 129,
       "count": 27
     },
@@ -34,8 +34,8 @@
       "count": 11
     },
     {
-      "id": 21721,
-      "name": "火元素",
+      "id": 22166,
+      "name": "岩漿泡泡",
       "level": 110,
       "count": 11
     }
@@ -105,18 +105,6 @@
       ],
       "drops": [
         {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -140,12 +128,18 @@
           "slots": 0,
           "description": "ATK+5,對地屬性怪的物理傷害+10%,\n對喵族、動物型、植物型的CRI+15。\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 462,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
-      "id": 21721,
-      "aegisName": "TW_2100096_21721",
-      "name": "火元素",
+      "id": 22166,
+      "aegisName": "TW_2100262_22166",
+      "name": "岩漿泡泡",
       "count": 11,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -166,7 +160,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 228,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1837,
@@ -194,18 +194,6 @@
       ],
       "drops": [
         {
-          "itemId": 7122,
-          "aegisName": "Hot_Hair",
-          "name": "炙熱的毛",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "觸摸時可以感覺到很熱的顏色的毛,可是實際上一點都不會熱,只是顏色上的感覺而已\n\n重量: 1"
-        },
-        {
           "itemId": 13303,
           "aegisName": "Huuma_Blaze",
           "name": "風魔熱火飛鏢",
@@ -216,18 +204,6 @@
           "defense": 0,
           "slots": 0,
           "description": "有著火屬性的風魔飛鏢, 旋轉時火花會四射, 讓人連想到煙火秀\n近距離物理攻擊時, 以較低的機率給敵人火球術5技能\nDEX -2\n系列: 風魔飛鏢    攻擊: 185\n重量: 150  屬性: 火\n武器等級: 4\n要求等級: 55\n裝備: 忍者"
-        },
-        {
-          "itemId": 7098,
-          "aegisName": "Live_Coal",
-          "name": "火種",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "火苗還沒有完全熄滅,看到紅色的部份,還剩下氧氣在燃燒的型態。\n\n重量: 1"
         },
         {
           "itemId": 1376,
@@ -254,18 +230,6 @@
           "description": "用施放強力電力能量的生物所做成的鞭,滑溜溜的讓人很不舒服,\nInt+2,Agi+2。\n攻擊時以有機率觸發雷鳴術3級和奧義箭亂舞,\n發動奧義箭亂舞的技能等級根據精煉值改變。\n(精煉11級以上時發動Lv.10)\n系列: 鞭  攻擊: 100\n重量: 200\n武器等級: 4\n要求等級: 70\n裝備: 冷豔舞姬"
         },
         {
-          "itemId": 12374,
-          "aegisName": "Flaming_Ice",
-          "name": "火焰冰",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "雕刻成火花樣子的冰塊, 是炙燄魔的最愛。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
           "itemId": 6223,
           "aegisName": "Carnium",
           "name": "鈣礦石",
@@ -289,12 +253,26 @@
           "slots": 0,
           "description": "技能火箭術的變動詠唱時間-25%,傷害值增加25%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 487,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 319,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
       "id": 21736,
-      "aegisName": "TW_2100338_21736",
-      "name": "混沌守衛",
+      "aegisName": "TW_2100100_21736",
+      "name": "彈跳侏儒",
       "count": 27,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -315,7 +293,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 266,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1830,
@@ -342,18 +326,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 7069,
-          "aegisName": "Broken_Armor_Piece",
-          "name": "破裂的鎧甲一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來再也不能使用的鎧甲破碎的一角,也許廢鐵商人會購買也不一定。\n重量: 1"
-        },
         {
           "itemId": 1723,
           "aegisName": "Luna_Bow",
@@ -426,6 +398,12 @@
           "slots": 0,
           "description": "若為弓箭時,技能箭雨攻擊力+50%, CRI+5, HIT+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 521,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
@@ -453,18 +431,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 7069,
-          "aegisName": "Broken_Armor_Piece",
-          "name": "破裂的鎧甲一角",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來再也不能使用的鎧甲破碎的一角,也許廢鐵商人會購買也不一定。\n重量: 1"
-        },
         {
           "itemId": 1370,
           "aegisName": "Doom_Slayer",
@@ -549,6 +515,12 @@
           "slots": 0,
           "description": "若為單手劍,雙手劍時,技能怪物互擊的攻擊力+25%,CRI+5, HIT+5。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 521,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
@@ -576,42 +548,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
-          "itemId": 7122,
-          "aegisName": "Hot_Hair",
-          "name": "炙熱的毛",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "觸摸時可以感覺到很熱的顏色的毛,可是實際上一點都不會熱,只是顏色上的感覺而已\n\n重量: 1"
-        },
-        {
-          "itemId": 994,
-          "aegisName": "Flame_Heart",
-          "name": "火靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有火屬性的礦石。\n\n重量: 30"
-        },
         {
           "itemId": 2680,
           "aegisName": "Lesser_Elemental_Ring",
@@ -671,6 +607,20 @@
           "defense": 0,
           "slots": 0,
           "description": "物理攻擊時有機率會觸發自動念咒、火球術Lv.5、火箭術Lv.5\n系列: 卡片\n裝置: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 462,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 487,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
         }
       ]
     },
@@ -736,18 +686,6 @@
           "description": "短小輕巧又非常銳利的刀, 最適當用於切割人的皮膚。\n當攻擊時, 讓敵人有機率出血。\n系列: 短劍    攻擊: 120\n重量: 50\n武器等級: 4\n要求等級: 55\n裝備: 進階劍士/魔法師/弓箭手/商人/盜賊系列"
         },
         {
-          "itemId": 12087,
-          "aegisName": "Agi_Dish07",
-          "name": "鱷魚烤肉蔬菜蒸",
-          "ratePerTenThousand": 50,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用適當烤好的鱷魚烤肉包蔬菜,也是汶巴拉酋長推薦的料理,也有只喂給貴賓的客人和自己所扶養家人為謠言.\nAGI+7，持續20分鐘。\n使用後HP恢復380。\n死亡時效果會消失。\n重量: 5"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -772,18 +710,6 @@
           "description": "據說是喜歡快跑的人們所使用過的標示,只要是貼在身上的話就想飛快跑去似的\nAgi+2。\n當和黑色皮革長靴一起裝備時FLEE+10。\n系列: 披肩  防禦: 13\n重量: 50\n要求等級: 55\n裝備: 除了初學者之外所有進階職業群"
         },
         {
-          "itemId": 7110,
-          "aegisName": "Vroken_Sword",
-          "name": "破裂之劍",
-          "ratePerTenThousand": 2183,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有很多裂紋,幾乎到不能使用地步的破碎之劍,快要變成廢鐵了\n\n重量: 1"
-        },
-        {
           "itemId": 4426,
           "aegisName": "Byorgue_Card",
           "name": "漂流浪人卡片",
@@ -794,6 +720,16 @@
           "defense": 0,
           "slots": 0,
           "description": "流氓, 神行太保裝備時,對全階級的物理傷害+10%, MATK+10%。\n系列: 卡片\n裝置: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 20000,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 294,
+          "ratePerTenThousand": 2183
         }
       ]
     },
@@ -822,42 +758,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
-          "itemId": 7122,
-          "aegisName": "Hot_Hair",
-          "name": "炙熱的毛",
-          "ratePerTenThousand": 6250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "觸摸時可以感覺到很熱的顏色的毛,可是實際上一點都不會熱,只是顏色上的感覺而已\n\n重量: 1"
-        },
-        {
-          "itemId": 994,
-          "aegisName": "Flame_Heart",
-          "name": "火靈原石",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有火屬性的礦石。\n\n重量: 30"
-        },
         {
           "itemId": 2680,
           "aegisName": "Lesser_Elemental_Ring",
@@ -918,6 +818,20 @@
           "slots": 0,
           "description": "物理攻擊時有機率會觸發自動念咒、火球術Lv.5、火箭術Lv.5\n系列: 卡片\n裝置: 披肩\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 462,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 487,
+          "ratePerTenThousand": 6250
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 75
+        }
       ]
     },
     {
@@ -945,30 +859,6 @@
         "npc/re/mobs/dungeons/thor_v.txt"
       ],
       "drops": [
-        {
-          "itemId": 7097,
-          "aegisName": "Burning_Heart",
-          "name": "燃燒的心臟",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以石頭形成的心臟,擁有火燃燒型態的魔力心臟。\n\n重量: 1"
-        },
-        {
-          "itemId": 994,
-          "aegisName": "Flame_Heart",
-          "name": "火靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有火屬性的礦石。\n\n重量: 30"
-        },
         {
           "itemId": 6223,
           "aegisName": "Carnium",
@@ -1040,6 +930,16 @@
           "defense": 0,
           "slots": 0,
           "description": "技能火柱攻擊, 隕石術傷害+40%。\n系列: 卡片\n裝置: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 462,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
         }
       ]
     }

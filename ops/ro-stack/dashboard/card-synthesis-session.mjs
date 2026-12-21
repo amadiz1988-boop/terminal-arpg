@@ -1,6 +1,6 @@
 import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, synthesisHoldings, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
 import {uuid} from './refine-contract.mjs';
-import {followCommand, readbackAfterConfirm, commandResults, commandOutcome} from './command-wait.mjs';
+import {followCommand, commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT, isNotDelivered} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
@@ -72,6 +72,10 @@ export class CardSynthesisController {
   async read() {
     const owner = captureOwner(), generation = this.generation, s = await this.request('/api/card_synthesis', {signal: this.waitAbort.signal});
     if (generation !== this.generation || !owner()) return s;
+    return this.adopt(s);
+  }
+  // One window (a read or a pushed one) becomes the current one; an older one of the same actor is ignored.
+  adopt(s) {
     if (s.charId === this.snapshot?.charId && s.accountId === this.snapshot?.accountId && s.inventoryGeneration < this.snapshot.inventoryGeneration) return s;
     if (!s?.consistent || !(s.expiresInMs > 0)) { this.snapshot = s; this.loadedAt = this.now(); return s; }
     const lock = this.inventoryLock(s);
@@ -81,6 +85,32 @@ export class CardSynthesisController {
         !s.holdings.some(h => h.ineligibilityReason === 'CARD_SYNTHESIS_IDENTITY_UNAVAILABLE'))
       this.inventoryLocks.splice(this.inventoryLocks.indexOf(lock), 1);
     this.snapshot = s; this.loadedAt = this.now(); return s;
+  }
+  // G8L-211 W-C-16/17: Native pushes the window once a synthesis' result is committed (the page's `service` frame,
+  // service-window-push.mjs). Kept when it is this window's and newer; adopted at once while nothing is in flight.
+  listenWindows(target = globalThis) { this.windows = true; target.addEventListener?.('native:service', e => this.acceptWindow(e.detail)); }
+  acceptWindow(data) {
+    if (data?.serviceKind !== 'CARD_SYNTHESIS') return;
+    if (data.lost === true) { this.windowLosses = (this.windowLosses ?? 0) + 1; this.windowWake?.(); return; }
+    const w = data.window, s = this.snapshot;
+    if (!w?.consistent || !sameActor(w, s) || w.revision < s.revision || (w.revision === s.revision && !(w.inventoryGeneration > s.inventoryGeneration))) return;
+    this.pushed = w; this.windowWake?.();
+    if (!this.pending && !this.busy && !this.checking && !this.selection) { this.adopt(w); this.emit(this.state, this.detail); }
+  }
+  // After CONFIRMED: the pushed window of that revision, else (lost, an older Native whose revision push came first, no push
+  // channel) one read. Waits on pushes only (no timer, no second read).
+  async settleWindow(p, revision, signal) {
+    const pushed = () => { const w = this.pushed; return sameActor(w, p) && w.revision >= revision ? w : null; };
+    const losses = this.windowLosses ?? 0;
+    if (this.windows && this.results?.waitJoin && !pushed()) {
+      const wait = new AbortController(), end = () => wait.abort(), settled = () => Boolean(pushed()) || (this.windowLosses ?? 0) !== losses;
+      signal.addEventListener('abort', end, {once: true}); this.windowWake = () => { if (settled()) end(); };
+      try { await waitJoinPastDeadline(this.results, p.commandId, (_c, live) => settled() || Number(live?.rev) >= revision, {charId: p.charId, timeoutMs: null, signal: wait.signal}); }
+      finally { this.windowWake = null; signal.removeEventListener('abort', end); }
+    }
+    if (signal.aborted) return;
+    const w = pushed();
+    if (w) this.adopt(w); else await this.read();
   }
   async checkInventory() {
     if (this.pending || this.busy || this.checking) return;
@@ -185,10 +215,9 @@ export class CardSynthesisController {
           if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
           if (c.status === 'CONFIRMED') {
             if (!receiptMatches(c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) { this.emit('UNCERTAIN', '回執尚未可核對'); return 'stop'; }
-            const ready = await readbackAfterConfirm({read: () => this.read(), ready: () => cardSynthesisReadbackReady(this.snapshot, c.receipt, p), results: this.results,
-              commandId: p.commandId, charId: p.charId, isCurrent: current, signal}); // fix26 ②: a stale answer waits for a push or one period, bounded
+            await this.settleWindow(p, c.receipt.resultingRevision, signal);
             if (!current()) return 'stop';
-            if (ready) { this.finish('CONFIRMED', c.receipt); return 'stop'; }
+            if (cardSynthesisReadbackReady(this.snapshot, c.receipt, p)) { this.finish('CONFIRMED', c.receipt); return 'stop'; }
             this.emit('RECONCILING', '請使用「檢查結果」追蹤原合成'); return 'stop';
           }
           if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }

@@ -22,14 +22,14 @@
       "count": 80
     },
     {
-      "id": 21613,
-      "name": "刺客娃娃",
+      "id": 22041,
+      "name": "黑暗之屑",
       "level": 112,
       "count": 60
     },
     {
-      "id": 21385,
-      "name": "刺客娃娃",
+      "id": 21898,
+      "name": "黑暗之屑",
       "level": 74,
       "count": 35
     }
@@ -95,30 +95,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 1065,
-          "aegisName": "Booby_Trap",
-          "name": "設置用陷阱道具",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 0.2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "設置陷阱所必備的基本道具。\n\n重量 : 0.2"
-        },
-        {
-          "itemId": 7938,
-          "aegisName": "Light_Granule",
-          "name": "光粒",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金光的結晶體, 猶如裝著太陽般的感覺。\n\n重量: 1"
-        },
-        {
           "itemId": 2626,
           "aegisName": "Rosary_",
           "name": "幸運珠鏈",
@@ -154,6 +130,16 @@
           "slots": 0,
           "description": "每次擊殺怪物時,有機率會掉落神秘箱子。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
+        }
       ]
     },
     {
@@ -181,18 +167,6 @@
         "npc/re/mobs/dungeons/tha_t.txt"
       ],
       "drops": [
-        {
-          "itemId": 1097,
-          "aegisName": "Worn_Out_Page",
-          "name": "破舊書頁",
-          "ratePerTenThousand": 2425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破舊的書的內頁。雖然字體已經模糊不清,但仍舊可以隱約看到上面寫著某些文字。可向收集商人購買。\n\n重量: 1"
-        },
         {
           "itemId": 1553,
           "aegisName": "Book_Of_Billows",
@@ -242,30 +216,6 @@
           "description": "貧瘠的風之書。\n系列: 書籍 攻擊力: 90\n重量: 75      屬性: 風\n武器等級: 3\n要求等級: 27\n裝備: 祭司/賢者/拳聖"
         },
         {
-          "itemId": 7015,
-          "aegisName": "Bookclip_In_Memory",
-          "name": "回憶書籤",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以落葉製成的書籤。裡頭似乎充滿了它的主人的許多回憶…\n\n重量 :2"
-        },
-        {
-          "itemId": 1006,
-          "aegisName": "Old_Magic_Book",
-          "name": "古魔法書",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "老舊的魔法書,裡面記載了相當多古代強力的魔法。\n\n重量: 3"
-        },
-        {
           "itemId": 4185,
           "aegisName": "Rideword_Card",
           "name": "飛行魔書卡片",
@@ -277,12 +227,26 @@
           "slots": 0,
           "description": "INT+1,服事系列角色裝備時,INT+1,MDEF+1。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 474,
+          "ratePerTenThousand": 2425
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 10
+        }
       ]
     },
     {
-      "id": 21385,
-      "aegisName": "TW_2100125_21385",
-      "name": "刺客娃娃",
+      "id": 21898,
+      "aegisName": "TW_2107141_21898",
+      "name": "黑暗之屑",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -303,12 +267,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 156,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
-      "id": 21396,
-      "aegisName": "TW_2100083_21396",
-      "name": "克拉多",
+      "id": 22053,
+      "aegisName": "TW_2107142_22053",
+      "name": "雷吉",
       "count": 5,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -329,7 +299,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 156,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1377,
@@ -357,42 +333,6 @@
       ],
       "drops": [
         {
-          "itemId": 7099,
-          "aegisName": "Old_Magic_Circle",
-          "name": "老舊魔法圖",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "太破舊了無法得知以什麼目的所做成的魔法圖, 據說在魔法學會裡願意以高價買進。\n\n重量: 1"
-        },
-        {
-          "itemId": 7117,
-          "aegisName": "Rent_Spell_Book",
-          "name": "撕裂的魔法書",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "算是魔法師生命的魔法書,已經被撕掉的書,不知道主人是誰,書本裡面的內容已經毀損的很厲害\n\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
           "itemId": 1564,
           "aegisName": "Encyclopedia",
           "name": "大百科全書",
@@ -417,30 +357,6 @@
           "description": "據說是一位偉大的魔法師製作而成的杖,所持有的能力,近似於神的力量\nINT+6。\nDEX+2。\nMATK+200\n系列: 雙手杖  攻擊: 120\n重量: 240\n武器等級: 4\n要求等級: 90\n裝載: 魔法師系列/悟靈士"
         },
         {
-          "itemId": 616,
-          "aegisName": "Old_Card_Album",
-          "name": "老舊收集冊",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來收集卡片的收集冊。由於太過老舊,讓人很難辨識裡頭裝有哪些卡片。\n\n重量 :5"
-        },
-        {
-          "itemId": 7027,
-          "aegisName": "Underground_Key",
-          "name": "鐘塔鑰匙",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可開啟鐘塔的門的鑰匙。\n\n重量 :3"
-        },
-        {
           "itemId": 4251,
           "aegisName": "Elder_Card",
           "name": "邪靈魔導士卡片",
@@ -452,12 +368,34 @@
           "slots": 0,
           "description": "攻城時,給予監護人的傷害+40%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 386,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 571,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 1500
+        }
       ]
     },
     {
       "id": 21612,
-      "aegisName": "TW_2100047_21612",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2106804_21612",
+      "name": "光斑",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -478,7 +416,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 192,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1275,
@@ -505,30 +449,6 @@
         "npc/re/mobs/dungeons/tha_t.txt"
       ],
       "drops": [
-        {
-          "itemId": 7047,
-          "aegisName": "Alice's_Apron",
-          "name": "愛麗絲的圍裙",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "愛麗斯的圍裙,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 637,
-          "aegisName": "Old_Broom",
-          "name": "魔物掃把",
-          "ratePerTenThousand": 20,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "舊掃把, 怪物土人非常喜歡此項物品。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
         {
           "itemId": 2407,
           "aegisName": "Chrystal_Pumps",
@@ -566,30 +486,6 @@
           "description": "以紅色為重點的一對小髮帶,可以讓女孩子裝扮的更可愛。\n系列: 頭具 防禦: 2\n位置: 頭中 重量: 10\n要求等級: 45\n裝備: 所有職業(女性專用)"
         },
         {
-          "itemId": 12128,
-          "aegisName": "Imperial_Cooking_Kits",
-          "name": "宮廷料理器具",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把宮中御廚所愛用的料理器具蒐集起來的,應該能烹飪出高檔的料理來似的.\n\n重量: 7"
-        },
-        {
-          "itemId": 12002,
-          "aegisName": "Holy_Scroll_1_5",
-          "name": "治癒術等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "經過崇古的祭司洗禮過的紙張,並有著聖屬性的魔法,可使用等級5的治癒術。\n\n重量: 1"
-        },
-        {
           "itemId": 4253,
           "aegisName": "Alice_Card",
           "name": "愛麗絲女僕卡片",
@@ -600,6 +496,24 @@
           "defense": 0,
           "slots": 0,
           "description": "從Boss級怪物受到的傷害,-40%。\n從一般怪物受到的傷害+40%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1212,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 175,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -627,7 +541,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 208,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1699,
@@ -677,18 +597,6 @@
           "defense": 0,
           "slots": 0,
           "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
-        },
-        {
-          "itemId": 644,
-          "aegisName": "Gift_Box",
-          "name": "禮物箱",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡頭裝滿了禮物的箱子。在沒打開之前不會知道裡頭到底裝了什麼樣的禮物。\n重量: 20"
         },
         {
           "itemId": 2404,
@@ -749,6 +657,12 @@
           "defense": 0,
           "slots": 0,
           "description": "自己的基本屬性LUK數值 18時,AGI會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 25
         }
       ]
     },
@@ -802,18 +716,6 @@
           "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
         },
         {
-          "itemId": 644,
-          "aegisName": "Gift_Box",
-          "name": "禮物箱",
-          "ratePerTenThousand": 125,
-          "type": "消耗品",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡頭裝滿了禮物的箱子。在沒打開之前不會知道裡頭到底裝了什麼樣的禮物。\n重量: 20"
-        },
-        {
           "itemId": 2404,
           "aegisName": "Shoes_",
           "name": "長靴",
@@ -850,18 +752,6 @@
           "description": "妙勒德的兒子菲依, 對大地賦予祝福的靴子,菲依的祝福好像可以讓痛苦解放似的\n紅、赤、黃、白色藥水效能+20%(除外纖細藥水類）, Agi+2。\n和奧丁的祝福、獵鷹披肩一起裝備時Agi+3, MHP , MSP+5%.\n系列: 鞋類 防禦: 12\n重量: 50\n要求等級: 65\n裝備: 除了初學者之外,全職業"
         },
         {
-          "itemId": 2610,
-          "aegisName": "Gold_Ring",
-          "name": "金戒指",
-          "ratePerTenThousand": 250,
-          "type": "防具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "金製的戒指。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
-        },
-        {
           "itemId": 4387,
           "aegisName": "Ancient_Mimic_Card",
           "name": "狂暴邪惡箱卡片",
@@ -873,38 +763,22 @@
           "slots": 0,
           "description": "自己的基本屬性LUK數值 18時,AGI會+1。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 15000,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
-      "id": 21613,
-      "aegisName": "TW_2100125_21613",
-      "name": "刺客娃娃",
-      "count": 60,
-      "respawnMinMs": 5000,
-      "respawnMaxMs": 5000,
-      "level": 112,
-      "hp": 19778,
-      "baseExp": 2180,
-      "jobExp": 2084,
-      "attackMin": 770,
-      "attackMax": 84,
-      "defense": 100,
-      "magicDefense": 40,
-      "size": "大型",
-      "race": "無形",
-      "element": "無 3",
-      "isBoss": false,
-      "isMvp": false,
-      "isResource": false,
-      "sourceFiles": [
-        "npc/custom/g8l_tw_batch4.txt"
-      ],
-      "drops": []
-    },
-    {
       "id": 21629,
-      "aegisName": "TW_2100082_21629",
-      "name": "賽門",
+      "aegisName": "TW_2105170_21629",
+      "name": "巴哈姆特",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -925,7 +799,45 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 232,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 22041,
+      "aegisName": "TW_2107141_22041",
+      "name": "黑暗之屑",
+      "count": 60,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 112,
+      "hp": 19778,
+      "baseExp": 2180,
+      "jobExp": 2084,
+      "attackMin": 770,
+      "attackMax": 84,
+      "defense": 100,
+      "magicDefense": 40,
+      "size": "大型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 232,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1698,
@@ -953,54 +865,6 @@
       ],
       "drops": [
         {
-          "itemId": 1097,
-          "aegisName": "Worn_Out_Page",
-          "name": "破舊書頁",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破舊的書的內頁。雖然字體已經模糊不清,但仍舊可以隱約看到上面寫著某些文字。可向收集商人購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7015,
-          "aegisName": "Bookclip_In_Memory",
-          "name": "回憶書籤",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以落葉製成的書籤。裡頭似乎充滿了它的主人的許多回憶…\n\n重量 :2"
-        },
-        {
-          "itemId": 11003,
-          "aegisName": "Legend_Of_Kafra01",
-          "name": "世紀末卡普拉傳說1集",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在RO月刊裡非常暢銷連載的小偷用儒生的最新作, 依據卡普拉服務為背景展開另外服務業的世界\n\n重量: 1"
-        },
-        {
-          "itemId": 7449,
-          "aegisName": "Bloody_Page",
-          "name": "血跡書頁",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "黏著古老又乾涸血跡的斑黑之破舊書頁.\n\n重量: 1"
-        },
-        {
           "itemId": 2418,
           "aegisName": "Vidar's_Boots",
           "name": "迪塔樂長靴",
@@ -1011,30 +875,6 @@
           "defense": 13,
           "slots": 0,
           "description": "奧丁的兒子迪塔樂,把狼菲力勒殺死時所穿的靴子,裡面有菲力勒能承受的強烈的體力和精神力.\nMHP, MSP+9%。\n和奧丁的祝福、貝利的斗篷一起裝備時Vit+5, HP,SP恢復速度+10%。\n系列: 鞋類 防禦: 13\n重量: 65\n要求等級: 65\n裝備: 除了初學者之外,全職業"
-        },
-        {
-          "itemId": 7479,
-          "aegisName": "Cookbook08",
-          "name": "8等料理書",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "封面寫著\"\"目前有一位流浪於盧恩--米德加茲王國的廚師..!!-感人肺腑的料理傳授敘述詩 -\"\" 的字句, 是本令人印象深刻的書.\n紀載著所有8等料理的收據.\n重量: 1"
-        },
-        {
-          "itemId": 7480,
-          "aegisName": "Cookbook09",
-          "name": "9等料理書",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "封面寫著\"\"為了嘗試烹調被禁止之傳說料理, 造成自己和弟弟都失去味覺之廚師悽涼的旅程\"\" 的字句, 是本令人印象深刻的書.\n紀載著所有9等料理的收據.\n重量: 1"
         },
         {
           "itemId": 4388,
@@ -1048,12 +888,38 @@
           "slots": 0,
           "description": "心靈爆破、聖靈召喚、念力連擊傷害+5%,卸除裝備時,SP-50\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 474,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 4000,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 340,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
-      "id": 21614,
-      "aegisName": "TW_2100125_21614",
-      "name": "刺客娃娃",
+      "id": 21683,
+      "aegisName": "TW_2107141_21683",
+      "name": "黑暗之屑",
       "count": 10,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1074,7 +940,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 236,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1697,
@@ -1102,54 +974,6 @@
       ],
       "drops": [
         {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 644,
-          "aegisName": "Gift_Box",
-          "name": "禮物箱",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "裡頭裝滿了禮物的箱子。在沒打開之前不會知道裡頭到底裝了什麼樣的禮物。\n重量: 20"
-        },
-        {
-          "itemId": 731,
-          "aegisName": "Crystal_Jewel_",
-          "name": "2克拉鑽石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 991,
-          "aegisName": "Crystal_Blue",
-          "name": "水靈礦石",
-          "ratePerTenThousand": 18,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "藍色的小礦石塊。擁有水屬性,提煉後可以製作出水靈原石。\n\n重量: 5"
-        },
-        {
           "itemId": 4389,
           "aegisName": "Plasma_Card",
           "name": "黃色等離子體 卡片",
@@ -1161,12 +985,30 @@
           "slots": 0,
           "description": "怪物死亡時有機率掉落屬性抵抗藥水\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 60,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 12500,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 18
+        }
       ]
     },
     {
-      "id": 21628,
-      "aegisName": "TW_2100125_21628",
-      "name": "刺客娃娃",
+      "id": 22040,
+      "aegisName": "TW_2107141_22040",
+      "name": "黑暗之屑",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1187,7 +1029,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 238,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1702,
@@ -1215,18 +1063,6 @@
       ],
       "drops": [
         {
-          "itemId": 7440,
-          "aegisName": "Red_Feather",
-          "name": "紅色羽毛",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "紅光閃閃,屬於大型的白翼羽毛,輕盈又柔軟.\n\n重量: 1"
-        },
-        {
           "itemId": 2621,
           "aegisName": "Ring_",
           "name": "力量戒指",
@@ -1237,30 +1073,6 @@
           "defense": 0,
           "slots": 1,
           "description": "古代的戒指\nSTR+1。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
-        },
-        {
-          "itemId": 12040,
-          "aegisName": "Stone_Of_Intelligence_",
-          "name": "賢者之石",
-          "ratePerTenThousand": 25,
-          "type": "消耗品",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "把非金屬可以轉換成黃金等,隱藏著神秘力量的幻想之石,有著紅色又溫暖又溫柔的樣子  （次後開放）\n\n重量: 30"
-        },
-        {
-          "itemId": 723,
-          "aegisName": "Cardinal_Jewel",
-          "name": "紅寶石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出深紅色光芒的寶石。\n\n重量: 10"
         },
         {
           "itemId": 2506,
@@ -1287,18 +1099,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 7442,
-          "aegisName": "Cursed_Seal",
-          "name": "受詛咒的印",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "暗黑色的心臟上畫有赤色血液的印記.\n\n重量: 1"
-        },
-        {
           "itemId": 4391,
           "aegisName": "Retribution_Card",
           "name": "代行刑者卡片",
@@ -1309,6 +1109,24 @@
           "defense": 0,
           "slots": 0,
           "description": "抓到天使型怪時,有機率掉落麻糖\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 667,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 50000,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 666,
+          "ratePerTenThousand": 25
         }
       ]
     }

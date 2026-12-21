@@ -932,6 +932,22 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-items.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-showcase.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-tables.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-telemetry.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-web-observability.js",
     "kind": "前端需要"
   },
@@ -2889,6 +2905,10 @@
   },
   {
     "path": "odin-rbl-effect-free.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-mob-hpbar.mjs",
     "kind": "前端需要"
   },
   {

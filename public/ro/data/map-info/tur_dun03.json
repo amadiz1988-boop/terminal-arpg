@@ -29,13 +29,13 @@
     },
     {
       "id": 21609,
-      "name": "幼蟲惡靈",
+      "name": "大尾蛇狐",
       "level": 94,
       "count": 23
     },
     {
       "id": 21619,
-      "name": "星槌鴨戰士",
+      "name": "TW巫婆",
       "level": 100,
       "count": 21
     }
@@ -69,90 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 967,
-          "aegisName": "Turtle_Shell",
-          "name": "烏龜外殼",
-          "ratePerTenThousand": 2207,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "烏龜背上的外殼,曬乾後相當堅硬,加工後可以製成多種相當有用的道具。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6263,
-          "aegisName": "Coconut_Fruit",
-          "name": "椰子",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是椰子樹的果實, 裏面有白色果汁。\n重量: 1"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 1225,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 620,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 522,
-          "aegisName": "Fruit_Of_Mastela",
-          "name": "瑪絲黛拉果實",
-          "ratePerTenThousand": 13,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "瑪絲黛拉樹上采下的紫色果實,可恢復大量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 605,
-          "aegisName": "Anodyne",
-          "name": "曼特療傷藥",
-          "ratePerTenThousand": 1,
-          "type": "延遲消耗品",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以名為曼特的植物為原料製作而成的藥品,可以讓人暫時忘卻苦痛的鎮痛劑。\n\n重量: 10"
-        },
-        {
           "itemId": 4311,
           "aegisName": "Permeter_Card",
           "name": "果樹龜卡片",
@@ -164,12 +80,42 @@
           "slots": 0,
           "description": "受到暗屬性、不死屬性的攻擊減少15%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 340,
+          "ratePerTenThousand": 2207
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 1225
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 620
+        },
+        {
+          "amount": 4250,
+          "ratePerTenThousand": 13
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 1
+        }
       ]
     },
     {
-      "id": 21576,
-      "aegisName": "TW_2100056_21576",
-      "name": "大尾蛇狐",
+      "id": 22181,
+      "aegisName": "TW_2100117_22181",
+      "name": "海苔多多熊",
       "count": 9,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -190,7 +136,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 188,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1319,
@@ -218,90 +170,6 @@
       ],
       "drops": [
         {
-          "itemId": 967,
-          "aegisName": "Turtle_Shell",
-          "name": "烏龜外殼",
-          "ratePerTenThousand": 2207,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "烏龜背上的外殼,曬乾後相當堅硬,加工後可以製成多種相當有用的道具。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7070,
-          "aegisName": "Broken_Shell",
-          "name": "破裂的硬殼",
-          "ratePerTenThousand": 425,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破裂的烏龜背殼,隨隨便便喊一個價錢也可以賣掉,曾經做為占星術時經常被使用。\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 625,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 900,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 80,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 6256,
-          "aegisName": "Ice_Fragment",
-          "name": "碎冰塊",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將大冰塊打碎而成的碎塊\n重量: 1"
-        },
-        {
-          "itemId": 689,
-          "aegisName": "Cold_Scroll_1_5",
-          "name": "冰箭術等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著水屬性的魔法,可使用等級5的冰箭術。\n\n重量: 1"
-        },
-        {
           "itemId": 4319,
           "aegisName": "Freezer_Card",
           "name": "水靈龜卡片",
@@ -312,6 +180,36 @@
           "defense": 0,
           "slots": 0,
           "description": "MAXHP+300,精練值9以上時,使用狂擊時傷害,+10%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 340,
+          "ratePerTenThousand": 2207
+        },
+        {
+          "amount": 450,
+          "ratePerTenThousand": 425
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 625
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 900
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 80
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -341,90 +239,6 @@
       ],
       "drops": [
         {
-          "itemId": 967,
-          "aegisName": "Turtle_Shell",
-          "name": "烏龜外殼",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "烏龜背上的外殼,曬乾後相當堅硬,加工後可以製成多種相當有用的道具。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7070,
-          "aegisName": "Broken_Shell",
-          "name": "破裂的硬殼",
-          "ratePerTenThousand": 2125,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破裂的烏龜背殼,隨隨便便喊一個價錢也可以賣掉,曾經做為占星術時經常被使用。\n重量: 1"
-        },
-        {
-          "itemId": 7066,
-          "aegisName": "Ice_Piece",
-          "name": "冰塊一角",
-          "ratePerTenThousand": 3125,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "冰塊的一角,很奇怪的是它不會融掉,可以拿出去賣,真是神奇的冰塊一角。\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 400,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
-          "itemId": 6256,
-          "aegisName": "Ice_Fragment",
-          "name": "碎冰塊",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將大冰塊打碎而成的碎塊\n重量: 1"
-        },
-        {
-          "itemId": 689,
-          "aegisName": "Cold_Scroll_1_5",
-          "name": "冰箭術等級5",
-          "ratePerTenThousand": 250,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著水屬性的魔法,可使用等級5的冰箭術。\n\n重量: 1"
-        },
-        {
           "itemId": 4319,
           "aegisName": "Freezer_Card",
           "name": "水靈龜卡片",
@@ -436,12 +250,42 @@
           "slots": 0,
           "description": "MAXHP+300,精練值9以上時,使用狂擊時傷害,+10%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 340,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 450,
+          "ratePerTenThousand": 2125
+        },
+        {
+          "amount": 330,
+          "ratePerTenThousand": 3125
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 400
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 250
+        }
       ]
     },
     {
       "id": 21609,
-      "aegisName": "TW_2100007_21609",
-      "name": "幼蟲惡靈",
+      "aegisName": "TW_2100056_21609",
+      "name": "大尾蛇狐",
       "count": 23,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -462,7 +306,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 196,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1318,
@@ -490,66 +340,6 @@
       ],
       "drops": [
         {
-          "itemId": 967,
-          "aegisName": "Turtle_Shell",
-          "name": "烏龜外殼",
-          "ratePerTenThousand": 2207,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "烏龜背上的外殼,曬乾後相當堅硬,加工後可以製成多種相當有用的道具。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7070,
-          "aegisName": "Broken_Shell",
-          "name": "破裂的硬殼",
-          "ratePerTenThousand": 375,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破裂的烏龜背殼,隨隨便便喊一個價錢也可以賣掉,曾經做為占星術時經常被使用。\n重量: 1"
-        },
-        {
-          "itemId": 697,
-          "aegisName": "Fire_Scroll_2_5",
-          "name": "火球術等級5",
-          "ratePerTenThousand": 50,
-          "type": "延遲消耗品",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "以古代魔道學精髓而製成,並有著魔法師咒文的紙張,有著火屬性的魔法,可使用等級5的火球術。\n\n重量: 1"
-        },
-        {
-          "itemId": 6244,
-          "aegisName": "Gun_Powder",
-          "name": "彈藥粉",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "有著黑光的危險粉末, 這是炸彈的原料要很小心。\n重量: 01"
-        },
-        {
-          "itemId": 526,
-          "aegisName": "Royal_Jelly",
-          "name": "蜂膠",
-          "ratePerTenThousand": 70,
-          "type": "恢復道具",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蜂蜜收集來的物品,此物品蜂后專門食用的食品, 對身體健康有相當幫助,\n可恢復所有狀態且增加HP和SP。\n\n重量: 15"
-        },
-        {
           "itemId": 15126,
           "aegisName": "Doram_Only_Suit",
           "name": "喵族專屬外套",
@@ -560,18 +350,6 @@
           "defense": 80,
           "slots": 1,
           "description": "愛乾淨的喵族所喜愛的輕裝。\nMHP+500, MSP+100.\n精煉值每3 DEX+1, INT+1。\n搭配喵族專屬外套, 喵族專屬鞋子, 喵族專屬斗篷時, \nMHP+2000, 詠唱不會中斷\n固定詠唱 -15%。(依外套, 鞋子, 斗篷的精煉值總和固定詠唱會再增加)\n系列: 鎧甲 防禦: 80\n重量: 70\n要求等級: 100\n裝備: 喵族"
-        },
-        {
-          "itemId": 7068,
-          "aegisName": "Burn_Tree",
-          "name": "燃燒一半的木材",
-          "ratePerTenThousand": 625,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "木材燒的正旺的時候,突然被息滅掉的木材,不知道用在何處,可是卻可以賣掉。\n重量: 1"
         },
         {
           "itemId": 4331,
@@ -585,12 +363,38 @@
           "slots": 0,
           "description": "必殺攻擊+3。\n當劍士系列裝備時,完全迴避+3。\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 340,
+          "ratePerTenThousand": 2207
+        },
+        {
+          "amount": 450,
+          "ratePerTenThousand": 375
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 5,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 3500,
+          "ratePerTenThousand": 70
+        },
+        {
+          "amount": 361,
+          "ratePerTenThousand": 625
+        }
       ]
     },
     {
       "id": 21620,
-      "aegisName": "TW_2100989_21620",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_2100120_21620",
+      "name": "草莓哈尼貝爾",
       "count": 6,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -611,7 +415,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 204,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1315,
@@ -638,54 +448,6 @@
         "npc/re/mobs/dungeons/tur_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 967,
-          "aegisName": "Turtle_Shell",
-          "name": "烏龜外殼",
-          "ratePerTenThousand": 2207,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "烏龜背上的外殼,曬乾後相當堅硬,加工後可以製成多種相當有用的道具。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7069,
-          "aegisName": "Broken_Armor_Piece",
-          "name": "破裂的鎧甲一角",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "看起來再也不能使用的鎧甲破碎的一角,也許廢鐵商人會購買也不一定。\n重量: 1"
-        },
-        {
-          "itemId": 7072,
-          "aegisName": "Rust_Suriken",
-          "name": "鏽的飛鏢",
-          "ratePerTenThousand": 420,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生鏽的舊飛鏢,飛鏢愛好者會偷偷的購買。\n重量: 1"
-        },
-        {
-          "itemId": 6214,
-          "aegisName": "Smoke_Powder",
-          "name": "煙幕粉",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "超輕的白色粉末, 若灑在空中可漂浮許久, 吸入人體會有害\n重量: 0.1"
-        },
         {
           "itemId": 20788,
           "aegisName": "Doram_Only_Cape",
@@ -734,12 +496,30 @@
           "slots": 0,
           "description": "暴擊傷害+10%。\n對玩家人類型、人類型暴擊率+7%。\n搭配果樹龜、岩石龜、水靈龜、火焰龜卡片時,物理攻擊時可施展自動念咒、無視體型攻擊1技能。\nSTR+10,\nMAXHP+20%,\nHP恢復力+50%。\n每次擊殺敵人時,會隨機掉落紅色藥水。\n若劍士系列的角色裝備時,紅色/黃色/白色藥水的恢復量+50%。\n系列: 卡片\n裝備: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 340,
+          "ratePerTenThousand": 2207
+        },
+        {
+          "amount": 521,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 890,
+          "ratePerTenThousand": 420
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 100
+        }
       ]
     },
     {
       "id": 21619,
-      "aegisName": "TW_2100047_21619",
-      "name": "星槌鴨戰士",
+      "aegisName": "TW_2100036_21619",
+      "name": "TW巫婆",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -760,7 +540,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 208,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 2076,

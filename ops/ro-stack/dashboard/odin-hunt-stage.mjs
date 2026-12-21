@@ -235,6 +235,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   // ---- 漫畫分格（第 2 包，DESIGN-B §5.6.7）：每個小格一個全畫面大小的座標（R4 起不再是 2D 畫布：貼圖在 odin-hunt-panes.mjs），用那一格的四邊形貼回主畫布；
   // 一張疊層畫格間距（米白，5 px）與格緣（深色 2 px）。主格就是 Legacy 的主畫布（投影中心移到主格）。疊層的寫法同子畫面（不吃煙燻玻璃，odin-eye.css）。
+  // M21（g211-mem-idle R4）：退出沉浸時格框疊層縮成 0×0（全畫面 RGBA，iPhone 2x 約 5 MB）；下次分格 comicLayers 換回大小、lastPolys 已空所以重畫。
   const cells = [], drawnRole = []; let frameLayer = null, rr = 0, comicShown = false, lastPolys = '', cellPolys = null;
   const layer = cls => { const c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); return c; };
   const dropCells = () => { const g = Renderer.getContext(); for (const c of cells) panes.drop(g, c); };
@@ -349,7 +350,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       cinema.set(Boolean(on)); if (on) diary.mark('step', 'cinema');
       guard.reset(); comicWas = false;
       if (on) { diary.note('enter'); panes.prepare(Renderer.getContext()); diary.mark('step', 'panes'); } else diary.note('exit'); // prepare：先送出合成著色器的編譯（odin-hunt-panes.mjs start）
-      if (!on) { fogDown(); if (pip) { pip.hidden = true; pipShown = false; } comicHide(); panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
+      if (!on) { fogDown(); if (pip) { pip.hidden = true; pipShown = false; } comicHide(); if (frameLayer) frameLayer.width = frameLayer.height = 0; panes.drop(Renderer.getContext()); if (shifted) project(Renderer.vFov); if (Session.Entity) Camera.setTarget(Session.Entity); }
     },
     // 空拍機開著時給頁面的操作面（搖桿、升降、回到角色；odin-explore.mjs、odin-fullscreen.mjs），沒開是 null。
     // 體感（drone-gyro）：turn 加進雲台目標（同拖曳），gyro(靈敏度) 給一支手機的換算器（純計算在 odin-drone.mjs，頁面不另外 import）。

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 
 const D = 'ops/ro-stack/dashboard/';
-const AUDIO = D + 'combat-audio.mjs', PREFS = D + 'audio-prefs.mjs', APP = D + 'app.js', EYE = D + 'odin-eye.js', INDEX = D + 'index.html';
+const AUDIO = D + 'combat-audio.mjs', PREFS = D + 'audio-prefs.mjs', APP = D + 'app.js', TABLES = D + 'player-tables.js', EYE = D + 'odin-eye.js', INDEX = D + 'index.html';
 const SERVER = 'ops/ro-stack/dashboard.mjs', GEN = 'scripts/gen-map-bgm-table.mjs';
 const NODE = './test-g211-q4-audio.mjs', BROWSER = './test-g211-q4-audio-browser.mjs', ACCOUNT = './test-master-volume-preferences.mjs';
 
@@ -66,20 +66,20 @@ const cases = [
   { name: 'eye-state-flag-dropped', file: EYE, pattern: '^app wiring: the eye plays the cloaking', edits: [['view => options.soundCell?.(entity, view) || null, true); }', 'view => options.soundCell?.(entity, view) || null); }']] },
   { name: 'eye-state-flag-false', file: EYE, pattern: '^app wiring: the eye plays the cloaking', edits: [['view => options.soundCell?.(entity, view) || null, true); }', 'view => options.soundCell?.(entity, view) || null, false); }']] },
   // ---- default volumes: app.js, audio-prefs.mjs, dashboard.mjs ----
-  { name: 'app-default-music-40', file: APP, test: BROWSER, pattern: '^Q4 defaults: a new player', edits: [['musicVolume: 50, // RBL Preferences/Audio.js:21', 'musicVolume: 40, // RBL Preferences/Audio.js:21']] },
-  { name: 'app-default-sound-70', file: APP, test: BROWSER, pattern: '^Q4 defaults: a new player', edits: [['soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5\n    masterVolume', 'soundVolume: 70, // RBL Preferences/Audio.js:26 Sound.volume 0.5\n    masterVolume']] },
+  { name: 'app-default-music-40', file: TABLES, test: BROWSER, pattern: '^Q4 defaults: a new player', edits: [['musicVolume: 50, // RBL Preferences/Audio.js:21', 'musicVolume: 40, // RBL Preferences/Audio.js:21']] },
+  { name: 'app-default-sound-70', file: TABLES, test: BROWSER, pattern: '^Q4 defaults: a new player', edits: [['soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5\n    masterVolume', 'soundVolume: 70, // RBL Preferences/Audio.js:26 Sound.volume 0.5\n    masterVolume']] },
   { name: 'prefs-default-music-40', file: PREFS, pattern: '^Legacy diff: a first visit', edits: [['musicVolume: 50, soundVolume: 50,', 'musicVolume: 40, soundVolume: 50,']] },
   { name: 'prefs-default-sound-70', file: PREFS, pattern: '^Legacy diff: a first visit', edits: [['musicVolume: 50, soundVolume: 50,', 'musicVolume: 50, soundVolume: 70,']] },
   { name: 'prefs-default-for-stored', file: PREFS, pattern: '^defaults: a stored preference', edits: [["return {...DEFAULTS, ...JSON.parse(globalThis.localStorage?.getItem(KEY) || '{}')};", "return {...JSON.parse(globalThis.localStorage?.getItem(KEY) || '{}'), ...DEFAULTS};"]] },
   { name: 'server-default-music-40', file: SERVER, test: ACCOUNT, script: true, edits: [['  musicVolume: 50, // RBL Preferences/Audio.js:21 BGM.volume 0.5; an account', '  musicVolume: 40, // RBL Preferences/Audio.js:21 BGM.volume 0.5; an account']] },
   { name: 'server-default-sound-70', file: SERVER, test: ACCOUNT, script: true, edits: [['  soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5\n  masterVolume', '  soundVolume: 70, // RBL Preferences/Audio.js:26 Sound.volume 0.5\n  masterVolume']] },
   // ---- app.js mapMusicSource / setMusicContext, index.html ----
-  { name: 'music-null-plays', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['return track === null ? null : root +', 'return root +']] },
-  { name: 'music-unknown-is-null', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['return track === null ? null : root +', 'return track == null ? null : root +']] },
-  { name: 'music-null-inverted', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['return track === null ? null : root +', 'return track !== null ? null : root +']] },
-  { name: 'music-no-fallback', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [["(files[track] ?? files['01.mp3'])", '(files[track])']] },
-  { name: 'music-always-01', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [["(files[track] ?? files['01.mp3'])", "(files['01.mp3'] ?? files[track])"]] },
-  { name: 'music-key-without-rsw', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['track = tracks[`${context}.rsw`];', 'track = tracks[context];']] },
+  { name: 'music-null-plays', file: TABLES, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['return track === null ? null : root +', 'return root +']] },
+  { name: 'music-unknown-is-null', file: TABLES, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['return track === null ? null : root +', 'return track == null ? null : root +']] },
+  { name: 'music-null-inverted', file: TABLES, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['return track === null ? null : root +', 'return track !== null ? null : root +']] },
+  { name: 'music-no-fallback', file: TABLES, test: BROWSER, pattern: '^Q4 map music: each map', edits: [["(files[track] ?? files['01.mp3'])", '(files[track])']] },
+  { name: 'music-always-01', file: TABLES, test: BROWSER, pattern: '^Q4 map music: each map', edits: [["(files[track] ?? files['01.mp3'])", "(files['01.mp3'] ?? files[track])"]] },
+  { name: 'music-key-without-rsw', file: TABLES, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['track = tracks[`${context}.rsw`];', 'track = tracks[context];']] },
   { name: 'music-table-not-loaded', file: INDEX, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['    <script src="/map-bgm.generated.js" defer></script>\n', '']] },
   { name: 'music-nonmap-plays', file: APP, test: BROWSER, pattern: '^Q4 map music: every map', edits: [["  if (typeof context !== 'string' || !context) return; // no map is known yet\n", '']] },
   { name: 'music-type-inverted', file: APP, test: BROWSER, pattern: '^Q4 map music: every map', edits: [["typeof context !== 'string' || !context", "typeof context === 'string' || !context"]] },
@@ -134,9 +134,9 @@ const cases = [
   // ---- app.js setMusicContext: the change asks #bgm to play (unlockAudio), under unlockAudio's own conditions ----
   { name: 'music-change-unlock-removed', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['  bgm.load();\n  unlockAudio();\n}', '  bgm.load();\n}']] },
   { name: 'music-change-load-removed', file: APP, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['  bgm.src = source;\n  bgm.load();\n  unlockAudio();', '  bgm.src = source;\n  unlockAudio();']] },
-  { name: 'unlock-music-off-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 &&', '!audioPrefs.muted && audioPrefs.musicVolume > 0 &&']] },
-  { name: 'unlock-volume-zero-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicVolume > 0 && masterGain() > 0', 'masterGain() > 0']] },
-  { name: 'unlock-volume-inverted', file: APP, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicVolume > 0 &&', 'audioPrefs.musicVolume < 1 &&']] },
+  { name: 'unlock-music-off-ignored', file: TABLES, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicEnabled && !audioPrefs.muted && audioPrefs.musicVolume > 0 &&', '!audioPrefs.muted && audioPrefs.musicVolume > 0 &&']] },
+  { name: 'unlock-volume-zero-ignored', file: TABLES, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicVolume > 0 && masterGain() > 0', 'masterGain() > 0']] },
+  { name: 'unlock-volume-inverted', file: TABLES, test: BROWSER, pattern: '^Q4 map music: a track change', edits: [['audioPrefs.musicVolume > 0 &&', 'audioPrefs.musicVolume < 1 &&']] },
   { name: 'unlock-film-ignored', file: APP, test: BROWSER, pattern: '^Q4 map music: the same map again', edits: [['  if (!worldMapTravelPresentation?.isTransitionActive() &&\n      currentMusic', '  if (currentMusic']] },
   // ---- app.js the click handler: #logout, #selectLogout ----
   { name: 'rv-logout-selector-restored', file: APP, test: BROWSER, pattern: '^Q4 button sound: #logout', edits: [["button.matches('#selectLogout, #cardMergeCancel')", "button.matches('#selectLogout, #cardMergeCancel, #logout')"]] },

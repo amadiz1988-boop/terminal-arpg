@@ -22,8 +22,8 @@
       "count": 34
     },
     {
-      "id": 21290,
-      "name": "壞壞格拉斯",
+      "id": 21858,
+      "name": "中秋月兔(白)",
       "level": 95,
       "count": 34
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": 21325,
-      "name": "酷酷蟻",
+      "name": "壞壞格拉斯",
       "level": 105,
       "count": 34
     }
@@ -108,90 +108,6 @@
       ],
       "drops": [
         {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 5000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 712,
-          "aegisName": "Flower",
-          "name": "花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "沒有名稱的花。沒有香味也沒有荊棘。\n\n重量: 1"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7933,
-          "aegisName": "Poison_Herb_Rantana",
-          "name": "毒馬櫻丹 ",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 看起來美味的紅果實, 其味道猶如動物的排泄物。\n\n重量: 1"
-        },
-        {
-          "itemId": 914,
-          "aegisName": "Fluff",
-          "name": "毛",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小型怪身上的毛,可以用來做衣服的原料,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 708,
-          "aegisName": "Ment",
-          "name": "曼特花",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可消除記憶的白色植物,含有讓人忘卻苦痛的成分。\n\n重量: 1"
-        },
-        {
           "itemId": 2269,
           "aegisName": "Centimental_Flower",
           "name": "花葉",
@@ -202,6 +118,36 @@
           "defense": 0,
           "slots": 0,
           "description": "小小的花葉,含在嘴裡會讓人有幸福浪漫的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 9,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 4,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -231,90 +177,6 @@
       ],
       "drops": [
         {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
-        },
-        {
-          "itemId": 712,
-          "aegisName": "Flower",
-          "name": "花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "沒有名稱的花。沒有香味也沒有荊棘。\n\n重量: 1"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7932,
-          "aegisName": "Poison_Herb_Nerium",
-          "name": "毒夾竹桃",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 不要被漂亮紅花和花香所蠱惑。\n\n重量: 1"
-        },
-        {
-          "itemId": 522,
-          "aegisName": "Fruit_Of_Mastela",
-          "name": "瑪絲黛拉果實",
-          "ratePerTenThousand": 25,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "瑪絲黛拉樹上采下的紫色果實,可恢復大量的HP。\n\n重量: 3"
-        },
-        {
-          "itemId": 514,
-          "aegisName": "Grape",
-          "name": "葡萄",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清新且味道酸的水果,可恢復少量SP。\n\n重量: 2"
-        },
-        {
           "itemId": 2270,
           "aegisName": "Centimental_Leaf",
           "name": "草葉",
@@ -325,6 +187,36 @@
           "defense": 0,
           "slots": 0,
           "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 30,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 4250,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 500
         }
       ]
     },
@@ -354,90 +246,6 @@
       ],
       "drops": [
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 2750,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 712,
-          "aegisName": "Flower",
-          "name": "花",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "沒有名稱的花。沒有香味也沒有荊棘。\n\n重量: 1"
-        },
-        {
-          "itemId": 711,
-          "aegisName": "Shoot",
-          "name": "芽苗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剛剛才從這個世上出生的幼小植物,單純無瑕的樣子非常可愛。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7935,
-          "aegisName": "Poison_Herb_Seratum",
-          "name": "蛇足毒草",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "危險: 不像美麗的外表, 卻沒有香味。\n\n重量: 1"
-        },
-        {
-          "itemId": 707,
-          "aegisName": "Singing_Plant",
-          "name": "哀唱草",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "一到有滿月的夜晚就會獨自唱著哀傷的歌曲的神秘植物,傳說以前有位少女,她唱著歌思念離開很久的戀人,但是心愛的他終究沒有歸來,等著等著她就這樣化成了一株草。\n\n重量: 1"
-        },
-        {
-          "itemId": 914,
-          "aegisName": "Fluff",
-          "name": "毛",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "小型怪身上的毛,可以用來做衣服的原料,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2269,
           "aegisName": "Centimental_Flower",
           "name": "花葉",
@@ -448,6 +256,36 @@
           "defense": 0,
           "slots": 0,
           "description": "小小的花葉,含在嘴裡會讓人有幸福浪漫的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 20,
+          "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 8,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 4,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -475,102 +313,39 @@
       "sourceFiles": [
         "npc/re/mobs/fields/veins.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 510,
-          "aegisName": "Blue_Herb",
-          "name": "藍色藥草",
-          "ratePerTenThousand": 5000,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有特殊香味且能使精神飽滿的珍貴藥草,可恢復少量的SP。\n\n重量: 7"
+          "amount": 30,
+          "ratePerTenThousand": 5000
         },
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
+          "amount": 20,
+          "ratePerTenThousand": 1000
         },
         {
-          "itemId": 509,
-          "aegisName": "White_Herb",
-          "name": "白色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 7,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上功效相當顯著的珍貴藥草,可恢復少量的HP。\n\n重量: 7"
+          "amount": 60,
+          "ratePerTenThousand": 1000
         },
         {
-          "itemId": 710,
-          "aegisName": "Illusion_Flower",
-          "name": "幻想花",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在深夜裏發著光芒的植物,在人跡罕見的森林裏獨自發著光芒。\n聽說雖然可以在那光芒中看見天國,但若將花摘下來看的話,它的光芒就會消失。\n\n重量: 1"
+          "amount": 500,
+          "ratePerTenThousand": 3
         },
         {
-          "itemId": 608,
-          "aegisName": "Seed_Of_Yggdrasil",
-          "name": "天地樹芽",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "形成這個世界根源的天地樹果實之芽,透露著微微香氣且甘甜美味,可恢復一半的HP 與 SP。\n\n重量: 30"
+          "amount": 2500,
+          "ratePerTenThousand": 5
         },
         {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
+          "amount": 250,
+          "ratePerTenThousand": 500
         },
         {
-          "itemId": 607,
-          "aegisName": "Yggdrasilberry",
-          "name": "天地樹果實",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "天地樹的果實, 據說食用後精神會為之一振, 感覺活力滿滿。可將使用者的HP和SP全數恢復。\n再使用等候時間:  5秒\n重量: 30"
+          "amount": 2500,
+          "ratePerTenThousand": 5
         },
         {
-          "itemId": 714,
-          "aegisName": "Emperium",
-          "name": "華麗金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "帶有耀眼光芒的華麗金屬,據古代文獻記載,它只出現在可以改變這世界的命運的人的面前。\n\n重量: 100"
+          "amount": 1,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -599,66 +374,6 @@
         "npc/re/mobs/fields/veins.txt"
       ],
       "drops": [
-        {
-          "itemId": 909,
-          "aegisName": "Jellopy",
-          "name": "傑勒比結晶",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 7312,
-          "aegisName": "Jubilee",
-          "name": "朱畢雷",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從怪物身上可以獲得的結晶,上面寫著 '慶祝'這兩個字。\n\n重量: 1"
-        },
-        {
-          "itemId": 512,
-          "aegisName": "Apple",
-          "name": "蘋果",
-          "ratePerTenThousand": 500,
-          "type": "恢復道具",
-          "weight": 2,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "清爽香甜的水果,可恢復少量的HP。\n\n重量: 2"
-        },
-        {
-          "itemId": 7126,
-          "aegisName": "Large_Jellopy",
-          "name": "巨大傑勒比結晶",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不知道是屬於那裡的。反正是一個大塊傑勒比結晶\n\n重量: 1"
-        },
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
         {
           "itemId": 1821,
           "aegisName": "Seismic_Fist",
@@ -695,12 +410,34 @@
           "slots": 0,
           "description": "可以使用撿石頭和投擲石頭技能\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 3,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 16,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 7,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 420,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 5
+        }
       ]
     },
     {
-      "id": 21290,
-      "aegisName": "TW_2100602_21290",
-      "name": "壞壞格拉斯",
+      "id": 21858,
+      "aegisName": "TW_2107288_21858",
+      "name": "中秋月兔(白)",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -721,7 +458,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 198,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1783,
@@ -749,42 +492,6 @@
       ],
       "drops": [
         {
-          "itemId": 7564,
-          "aegisName": "Rotten_Meat",
-          "name": "腐臭之肉",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "因放太久了而腐爛的肉, 若吃下的話一定會拉肚子的\n\n重量: 1"
-        },
-        {
-          "itemId": 919,
-          "aegisName": "Animal's_Skin",
-          "name": "動物外皮",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剝下動物的外皮得來的,可以用來折衣服或棉被等物品。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 2531,
           "aegisName": "Ulfhedinn",
           "name": "巫普斗篷",
@@ -797,18 +504,6 @@
           "description": "有著保護的咒文施展的神秘的斗篷,把自己的魔法抵抗力轉移成防禦力有著咒文的施法\n當受到物理攻擊時, 有機率2秒內把所受到的所有物理傷害-20%。\n相對的MDEF-20%。\n系列: 披肩  防禦: 13\n重量: 70\n要求等級: 70\n裝備: 進階劍士/商人/盜賊 系列"
         },
         {
-          "itemId": 23258,
-          "aegisName": "Foul_Rotten_Meat",
-          "name": "餿臭之肉",
-          "ratePerTenThousand": 5,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "散發臭味的爛肉。\n是土狼的最愛。\n活動怪、小兵怪則無法認養。 \n\n種類 : 認養寵物物品 \n重量 : 5"
-        },
-        {
           "itemId": 4423,
           "aegisName": "Galion_Card",
           "name": "迦利卡片",
@@ -819,6 +514,24 @@
           "defense": 0,
           "slots": 0,
           "description": "HIT+5,對水屬性怪物造成物理傷害+5%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 51,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 13,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 1250,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -848,42 +561,6 @@
       ],
       "drops": [
         {
-          "itemId": 7564,
-          "aegisName": "Rotten_Meat",
-          "name": "腐臭之肉",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "因放太久了而腐爛的肉, 若吃下的話一定會拉肚子的\n\n重量: 1"
-        },
-        {
-          "itemId": 919,
-          "aegisName": "Animal's_Skin",
-          "name": "動物外皮",
-          "ratePerTenThousand": 7500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "剝下動物的外皮得來的,可以用來折衣服或棉被等物品。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
           "itemId": 2531,
           "aegisName": "Ulfhedinn",
           "name": "巫普斗篷",
@@ -906,6 +583,20 @@
           "defense": 0,
           "slots": 0,
           "description": "HIT+5,對水屬性怪物造成物理傷害+5%。\n系列: 卡片\n裝置: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 51,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 13,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 25
         }
       ]
     },
@@ -935,90 +626,6 @@
       ],
       "drops": [
         {
-          "itemId": 7565,
-          "aegisName": "Sticky_Poison",
-          "name": "粘稠的毒",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從植物那裡可以獲得到的粘稠的毒, 毒性很強會用在很多地方\n\n重量: 1"
-        },
-        {
-          "itemId": 6259,
-          "aegisName": "Drocera_Tentacle",
-          "name": "捕蟲草觸鬚",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在阿盧納貝茲大地上到處生長的捕蟲草之粘粘觸鬚, 因不容掉落採集時要注意\n重量: 1"
-        },
-        {
-          "itemId": 1032,
-          "aegisName": "Blossom_Of_Maneater",
-          "name": "噬人樹花",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像人一般擁有各種器官的花。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1033,
-          "aegisName": "Root_Of_Maneater",
-          "name": "噬人樹根",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "如筋肉或血管般結實的植物的根。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 621,
-          "aegisName": "Bitter_Herb",
-          "name": "苦味草",
-          "ratePerTenThousand": 2,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "非常苦的草,是怪物波波利最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 6217,
-          "aegisName": "Mandragora_Flowerpot",
-          "name": "曼陀羅魔花盆",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "實驗之用的曼陀羅魔花盆, 警告: 絕對不可摘取\n重量: 0.1"
-        },
-        {
           "itemId": 4421,
           "aegisName": "Drosera_Card",
           "name": "捕蟲草卡片",
@@ -1029,6 +636,36 @@
           "defense": 0,
           "slots": 0,
           "description": "遠距離物理攻擊時CRI+15\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 175,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 50,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 98,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 104,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
         }
       ]
     },
@@ -1056,12 +693,18 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 210,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 21326,
-      "aegisName": "TW_2100688_21326",
-      "name": "酷酷蟻",
+      "aegisName": "TW_2100602_21326",
+      "name": "壞壞格拉斯",
       "count": 19,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1082,7 +725,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 210,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1780,
@@ -1110,90 +759,6 @@
       ],
       "drops": [
         {
-          "itemId": 7565,
-          "aegisName": "Sticky_Poison",
-          "name": "粘稠的毒",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從植物那裡可以獲得到的粘稠的毒, 毒性很強會用在很多地方\n\n重量: 1"
-        },
-        {
-          "itemId": 1032,
-          "aegisName": "Blossom_Of_Maneater",
-          "name": "噬人樹花",
-          "ratePerTenThousand": 1500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "像人一般擁有各種器官的花。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 629,
-          "aegisName": "Singing_Flower",
-          "name": "呢喃花",
-          "ratePerTenThousand": 1,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "唱歌草上所開出來的花。是怪物搖滾蝗蟲最喜愛的食物。\n種類: 認養寵物之物品\n重量: 5"
-        },
-        {
-          "itemId": 1033,
-          "aegisName": "Root_Of_Maneater",
-          "name": "噬人樹根",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "如筋肉或血管般結實的植物的根。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 905,
-          "aegisName": "Stem",
-          "name": "植物梗",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "植物細長的梗,可以當做藥材,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 631,
-          "aegisName": "Deadly_Noxious_Herb",
-          "name": "青嫩毒草",
-          "ratePerTenThousand": 2,
-          "type": "消耗品",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "喝飲清擁有劇毒的草, 是怪物毒魔菇最喜愛的食物。\n活動怪、小兵怪則無法認養。\n種類: 認養寵物物品\n重量: 5"
-        },
-        {
-          "itemId": 6217,
-          "aegisName": "Mandragora_Flowerpot",
-          "name": "曼陀羅魔花盆",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 0.1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "實驗之用的曼陀羅魔花盆, 警告: 絕對不可摘取\n重量: 0.1"
-        },
-        {
           "itemId": 4420,
           "aegisName": "Muscipular_Card",
           "name": "吃人草卡片",
@@ -1205,12 +770,42 @@
           "slots": 0,
           "description": "受到近距離物理傷害時有機率對自己發動治癒術 Lv.1, 敏捷性增加Lv.1\n系列: 卡片\n裝置: 盾牌\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 175,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 98,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 150,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 104,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 23,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 200
+        }
       ]
     },
     {
       "id": 21325,
-      "aegisName": "TW_2100688_21325",
-      "name": "酷酷蟻",
+      "aegisName": "TW_2100602_21325",
+      "name": "壞壞格拉斯",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1231,7 +826,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 218,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

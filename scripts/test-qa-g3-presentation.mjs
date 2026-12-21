@@ -7,10 +7,11 @@ import {parse} from 'parse5';
 import {spawnSync} from 'node:child_process';
 import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
+import {PLAYER_PAGE_FILES} from './lib/player-page-source.mjs';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const source = name => readFileSync(new URL(name, root), 'utf8');
-const app = source('app.js');
+const app = PLAYER_PAGE_FILES.map(source).join('\n'); // the player page, file by file (G8L-211 T0 list)
 const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 // Extract declarations with the existing TypeScript parser; assertions only inspect rendered output.
 function parts(names) {
@@ -174,7 +175,7 @@ test('Q06 ranking remainder reflects actual entries and uses the existing Taiwan
 
 test('mutations: all G3 presentation regressions are killed by behavior assertions', {timeout: 120_000}, () => {
   const mutants = [
-    ['job-id', 'app.js', "21: '十字軍'", "21: '跆拳'"],
+    ['job-id', 'player-tables.js', "21: '十字軍'", "21: '跆拳'"],
     ['empty-map', 'app.js', '${displayName} 尚無', '${mapId} 尚無'],
     ['canonical-map', 'app.js', 'window.roAssetResolver?.resolveMapAsset?.(id)?.name', 'window.roAssetResolver?.resolveMapDisplayName?.(id)'],
     ['map-title', 'app.js', "hasHan(map?.name) ? map.name : '未命名地圖'", "map?.name ?? mapId"],

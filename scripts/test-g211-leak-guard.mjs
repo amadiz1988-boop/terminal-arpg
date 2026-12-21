@@ -38,6 +38,7 @@ export const MADE_CAP = {
   effects: { canvas: 160, image: 0, blob: 0, bitmap: 0, audiosrc: 0 }, // EffectTable 1378 個 id（數字與字串）＋SkillEffect 技能各播一次：畫布全是特效實體（5 張／個）；TGA 解碼每檔一次（#895）
   entities: { canvas: 100, tex: 0 }, // 20 隻怪各 5 張（EntityCast／Life／Display／Dialog／Emblem，Entity.js:202-216）
   weather: { canvas: 0, tex: 3, audioctx: 1 }, // 雲霧 3 張（換圖重建）、雨一個 AudioContext（換圖重建）
+  glass: { tex: 8, fb: 6 }, // 玻璃擦痕：每輪換圖一次、淡完一次＝目標貼圖 3 張×2 次＋擦痕貼圖 2 張、framebuffer 3×2
 };
 
 const MUTANT = process.env.LEAK_GUARD_MUTANT ? MUTANTS[process.env.LEAK_GUARD_MUTANT] : null;
@@ -147,6 +148,18 @@ try {
   for (const f of PASSES) { const M = (await import(V + '/Renderer/Effects/Shaders/' + f)).default; if (M?.init && M?.clean && M?.program) passes.push(M); }
   out.passes = passes.length;
   await run('passes', async () => { PostProcess.clean(gl); for (const M of passes) PostProcess.register(M, gl); });
+  // 六、鏡頭玻璃擦痕（odin-glass G3）：真 gl、真 PostProcess；畫布放進頁面（擦痕要知道手指在畫布哪裡）。每輪：下雨擦一道→換圖（PostProcess.clean 清掉擦痕）；
+  // 再擦一道→等 7 秒淡完（擦痕貼圖還回去）。手指由 glass.rub 給（odin-explore 的被動監聽轉來的同一個入口）
+  {
+    const { installGlass } = await import('/odin-glass.mjs'), { default: WebGL2 } = await import(V + '/Utils/WebGL.js'), canvas = gl.canvas;
+    Object.assign(canvas.style, { position: 'fixed', left: '0px', top: '0px', width: '200px', height: '360px' }); document.body.append(canvas);
+    let t = 1000; const glass = installGlass({ gl, PostProcess, Damage, createProgram: (g, vs, fs) => WebGL2.createShaderProgram.call(WebGL2, g, vs, fs), map: () => MapRenderer.currentMap || 'prontera', now: () => t });
+    glass.force({ weather: 'rain', wet: 1 });
+    const step = n => { for (let i = 0; i < n; i++) { t += 16; PostProcess.prepare(gl); PostProcess.render(gl); } };
+    const wipe = () => { glass.rub('g', 20, 60); for (let k = 1; k <= 10; k++) { glass.rub('g', 20 + 15 * k, 60 + 20 * k); step(1); } glass.rub('g', null); };
+    await run('glass', async () => { step(3); wipe(); step(2); PostProcess.clean(gl); step(3); wipe(); step(7000 / 16); });
+    canvas.remove();
+  }
   // 五、光場後製（odin-gfx installLightPass，我們自己的通道）：每輪換圖（PostProcess.clean → 下一幀重新登記，odin-gfx.mjs:700-707）＋畫質關開。
   // odin-gfx-test-rig 的假 gl／假 Legacy（scripts/lib），存活數記在假 gl 上；freePassPrograms 是 installEffectFree 裝的同一個
   {

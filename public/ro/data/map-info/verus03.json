@@ -35,7 +35,7 @@
     },
     {
       "id": 21533,
-      "name": "沙漠鴨戰士",
+      "name": "燃燒魂",
       "level": 168,
       "count": 50
     }
@@ -74,42 +74,19 @@
       "sourceFiles": [
         "npc/re/mobs/verus.txt"
       ],
-      "drops": [
+      "drops": [],
+      "zeny": [
         {
-          "itemId": 6753,
-          "aegisName": "Sign_Of_Destruction",
-          "name": "滅亡信物",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 0,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "不可與其他帳號交易的物品\n滅亡祈福會的信徒隨身攜帶的信物。\n重量: 0"
+          "amount": 5,
+          "ratePerTenThousand": 10000
         },
         {
-          "itemId": 6961,
-          "aegisName": "LargeScrap",
-          "name": "大型廢鐵",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "多少還有用途的廢鐵, 應該會有人收購吧?!\n重量: 100"
+          "amount": 5,
+          "ratePerTenThousand": 50
         },
         {
-          "itemId": 6962,
-          "aegisName": "OldTank",
-          "name": "老舊油桶",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "油桶看起來有點老舊, 但裡面還有剩餘的燃料, 應該還可使用。\n重量: 10"
+          "amount": 5,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -187,54 +164,24 @@
           "defense": 0,
           "slots": 0,
           "description": "可以打造鍺金石的原石, 可以提煉用於製作各類武器的鍺金石。\n\n重量 : 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 25,
+          "ratePerTenThousand": 250
         },
         {
-          "itemId": 1002,
-          "aegisName": "Iron_Ore",
-          "name": "鐵礦石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "含有鐵成分的礦石,提煉的話可得到鐵。\n\n重量: 15"
+          "amount": 5,
+          "ratePerTenThousand": 50
         },
         {
-          "itemId": 6961,
-          "aegisName": "LargeScrap",
-          "name": "大型廢鐵",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "多少還有用途的廢鐵, 應該會有人收購吧?!\n重量: 100"
+          "amount": 421,
+          "ratePerTenThousand": 250
         },
         {
-          "itemId": 7507,
-          "aegisName": "Sturdy_Iron_Piece",
-          "name": "堅硬鐵碎片",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "四角形的鐵碎片感覺上有點生鏽但看起來很堅固\n\n重量: 1"
-        },
-        {
-          "itemId": 7319,
-          "aegisName": "Old_Steel_Plate",
-          "name": "老舊的鐵板",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "接合部份因老舊掉落的鐵板,要補任何一個缺口的話滿好使用的樣子\n\n重量: 1"
+          "amount": 512,
+          "ratePerTenThousand": 2000
         }
       ]
     },
@@ -262,7 +209,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 318,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 3156,
@@ -290,18 +243,6 @@
       ],
       "drops": [
         {
-          "itemId": 998,
-          "aegisName": "Iron",
-          "name": "鐵",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "除了硬度夠,它也較為輕薄,與其他金屬比較起來,加工較容易。\n\n重量: 5"
-        },
-        {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
           "name": "神之金屬原石",
@@ -312,37 +253,27 @@
           "defense": 0,
           "slots": 0,
           "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 50,
+          "ratePerTenThousand": 5000
         },
         {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
+          "amount": 500,
+          "ratePerTenThousand": 1
         },
         {
-          "itemId": 6961,
-          "aegisName": "LargeScrap",
-          "name": "大型廢鐵",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 100,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "多少還有用途的廢鐵, 應該會有人收購吧?!\n重量: 100"
+          "amount": 5,
+          "ratePerTenThousand": 1
         }
       ]
     },
     {
       "id": 21533,
-      "aegisName": "TW_2100692_21533",
-      "name": "沙漠鴨戰士",
+      "aegisName": "TW_2101541_21533",
+      "name": "燃燒魂",
       "count": 50,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -363,7 +294,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 344,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

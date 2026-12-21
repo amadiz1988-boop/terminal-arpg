@@ -152,6 +152,19 @@ export const CAVE_RULES = [
     const line = (x, y) => Math.round(y) === 100 && Math.round(x) >= 20 && Math.round(x) <= 180;
     assert.equal(fl.planOverlook({ world: { size: [200, 200], ground: () => 0, walkable: line }, hero: [100, 100, 0], from: { eye: [96, 96, 3], aim: [100, 100, 1], fov: 40 }, n: 0, aspect: 0.46 }), null, '只有一條 1 格寬的走道還排俯瞰');
   }],
+  ['俯瞰的可走範圍統計照排序定義（R4-6 改計數直方圖後逐值相同）：寬度取排序後第 floor((n-1)p) 個的 5%～95%，中心取離重心最近、平手取列優先第一格', (_mod, fl) => {
+    // 參考值用改前的寫法（每格 [x, y]、排序、reduce）在這裡獨立算；64×64 的重心剛好落在四格正中（平手），長方形＋左側 4×63 讓 5% 分位剛好落在兩值交界。
+    const k = Math.tan(25 * DEG), sin = Math.sin(65 * DEG);
+    for (const [name, walk, hero] of [['64×64 平手', (x, y) => x >= 68 && x < 132 && y >= 68 && y < 132, [72, 72, 0]], ['分位交界', (x, y) => (x >= 50 && x < 110 && y >= 50 && y < 130) || (x >= 46 && x < 50 && y >= 50 && y < 113), [80, 90, 0]]]) {
+      const cells = []; for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) if (walk(x, y)) cells.push([x, y]);
+      const q = (l, p) => [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) * p)], xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+      const span = Math.min(q(xs, 0.95) - q(xs, 0.05), q(ys, 0.95) - q(ys, 0.05));
+      const mid = cells.reduce((m, c) => [m[0] + c[0] / cells.length, m[1] + c[1] / cells.length], [0, 0]), core = cells.reduce((b, c) => (Math.hypot(c[0] - mid[0], c[1] - mid[1]) < Math.hypot(b[0] - mid[0], b[1] - mid[1]) ? c : b));
+      const plan = fl.planOverlook({ world: { size: [200, 200], ground: () => 0, walkable: walk }, hero, from: { eye: [hero[0] - 4, hero[1] - 4, 3], aim: [hero[0], hero[1], 1], fov: 40 }, n: 0, aspect: 0.46 });
+      assert.deepEqual(plan?.point, core, `${name}：環繞中心 ${plan?.point}，應為 ${core}`);
+      assert.ok(Math.abs(plan.height - Math.max(30, span / (4 * k * 0.46)) * sin) < 1e-9, `${name}：高度 ${plan.height}，寬度 ${span} 應得 ${Math.max(30, span / (4 * k * 0.46)) * sin}`);
+    }
+  }],
   ['排不出俯瞰的洞穴：離場跳過並記次數（departSkip），不飛', mod => {
     const line = (x, y) => Math.abs(Math.round(y) - 100) <= 0 && Math.round(x) >= 20 && Math.round(x) <= 180, ground = (x, y) => (line(x, y) ? 0 : 8);
     const w = world(mod, { walkable: line, ground, size: [200, 200], hero: [100, 100] }); w.cave = true; w.director.set(true, w.tick); w.run(120000, caveHunt(w));

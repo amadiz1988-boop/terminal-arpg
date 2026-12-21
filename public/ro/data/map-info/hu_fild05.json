@@ -23,7 +23,7 @@
     },
     {
       "id": 21271,
-      "name": "酷力飛天豬",
+      "name": "諾格",
       "level": 84,
       "count": 130
     }
@@ -57,42 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 508,
-          "aegisName": "Yellow_Herb",
-          "name": "黃色藥草",
-          "ratePerTenThousand": 1000,
-          "type": "恢復道具",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有相當功效的珍貴藥草,可恢復少量的HP。\n\n重量: 5"
-        },
-        {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 518,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 1036,
-          "aegisName": "Dragon_Scale",
-          "name": "龍鱗",
-          "ratePerTenThousand": 295,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "龍的鱗片,如鋼鐵般堅硬,傳說對於耐冷或耐熱都有非常大的效果。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4382,
           "aegisName": "Novus__Card",
           "name": "黃諾博斯卡片",
@@ -104,12 +68,26 @@
           "slots": 0,
           "description": "HP+500, HP恢復力+10%。\n當和妖仙女, 鳥人哈比, 米雅畢, 血蝴蝶卡片一起裝備時,崩裂術, 雷爆術的傷害+10%, Int+3。\n賢者裝備時,魔法反射機率增加20%, 當每次殺掉怪物時以較低的機率掉落紅色魔力礦石, 黃色魔力礦石.變動詠唱時間-20%。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 20,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 518
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 295
+        }
       ]
     },
     {
       "id": 21271,
-      "aegisName": "TW_COOL_FLYING_PI_21271",
-      "name": "酷力飛天豬",
+      "aegisName": "TW_2107372_21271",
+      "name": "諾格",
       "count": 130,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -130,7 +108,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 176,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1715,
@@ -158,42 +142,6 @@
       ],
       "drops": [
         {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 1500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 518,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 1036,
-          "aegisName": "Dragon_Scale",
-          "name": "龍鱗",
-          "ratePerTenThousand": 295,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "龍的鱗片,如鋼鐵般堅硬,傳說對於耐冷或耐熱都有非常大的效果。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4383,
           "aegisName": "Novus_Card",
           "name": "諾博斯卡片",
@@ -204,6 +152,20 @@
           "defense": 0,
           "slots": 0,
           "description": "當受到物理攻擊時,以較高的機率給敵人和自己施法混亂\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 518
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 295
         }
       ]
     },
@@ -233,42 +195,6 @@
       ],
       "drops": [
         {
-          "itemId": 511,
-          "aegisName": "Green_Herb",
-          "name": "綠色藥草",
-          "ratePerTenThousand": 7500,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可中和所有毒性的珍貴藥草,具有治療的功效解毒。\n\n重量: 3"
-        },
-        {
-          "itemId": 7053,
-          "aegisName": "Cyfar",
-          "name": "賽依伐",
-          "ratePerTenThousand": 2590,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "發出藍色光芒的稀有礦物,可賣給蒐集品商人\n重量: 1"
-        },
-        {
-          "itemId": 1036,
-          "aegisName": "Dragon_Scale",
-          "name": "龍鱗",
-          "ratePerTenThousand": 1475,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "龍的鱗片,如鋼鐵般堅硬,傳說對於耐冷或耐熱都有非常大的效果。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 4383,
           "aegisName": "Novus_Card",
           "name": "諾博斯卡片",
@@ -280,12 +206,26 @@
           "slots": 0,
           "description": "當受到物理攻擊時,以較高的機率給敵人和自己施法混亂\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 5,
+          "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 386,
+          "ratePerTenThousand": 2590
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1475
+        }
       ]
     },
     {
-      "id": 21272,
-      "aegisName": "TW_FLYING_PIG_21272",
-      "name": "飛天豬",
+      "id": 21236,
+      "aegisName": "TW_2107375_21236",
+      "name": "漂白",
       "count": 35,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -306,7 +246,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 188,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1721,
@@ -346,78 +292,6 @@
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
-          "itemId": 7032,
-          "aegisName": "Piece_Of_Egg_Shell",
-          "name": "蛋殼碎片",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破掉的蛋殼碎片,賣給收集品商人。\n\n重量: 1"
-        },
-        {
-          "itemId": 731,
-          "aegisName": "Crystal_Jewel_",
-          "name": "2克拉鑽石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 732,
-          "aegisName": "Crystal_Jewel__",
-          "name": "3克拉鑽石",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "透明且晶瑩剔透的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 718,
-          "aegisName": "Dark_Red_Jewel",
-          "name": "深紅寶石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出黑紅色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 720,
-          "aegisName": "Skyblue_Jewel",
-          "name": "天藍寶石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出天空藍之光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 728,
-          "aegisName": "Golden_Jewel",
-          "name": "黃寶石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出黃色光芒的寶石。\n\n重量: 10"
-        },
-        {
           "itemId": 4385,
           "aegisName": "Dragon_Egg_Card",
           "name": "龍蛋卡片",
@@ -429,12 +303,38 @@
           "slots": 0,
           "description": "當抓到龍族怪物時,有機率掉落藥草蜂蜜茶\n系列: 卡片\n裝備: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 84,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 12500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 27500,
+          "ratePerTenThousand": 3
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 3000,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 5
+        }
       ]
     },
     {
       "id": 21281,
-      "aegisName": "TW_2100054_21281",
-      "name": "陸行雞",
+      "aegisName": "TW_2107371_21281",
+      "name": "阿狸",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -455,7 +355,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 246,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

@@ -34,3 +34,85 @@ export function indexedLooks(FileManager) {
     }, { ...args, to_rgba: false });
   };
 }
+
+// G8L-211 M08（12/17 使用者：壓記憶體，載圖尖峰）：Legacy 的 Worker 送地圖資料（ThreadEventHandler.js:155 map.ondata）沒有移轉清單，
+// 地面網格、水面、光影圖、格色、陰影、模型合併頂點、走路格整包複製一份（南門約 18 MB），兩份並存到 Worker 這邊被回收。
+// 這裡只移轉「這次 compile 新建、Worker 送出後不再讀」的型別陣列：Ground.js compile 的回傳（:770-783，GND 物件不留引用；之後 loadModels 只讀
+// ground.width／height，MapLoader.js:375、462）、Altitude.js:81 的 cells（GAT 物件送出後丟棄，MapLoader.js:339）、MapLoader.js:549 合併頂點
+// （送出後只剩 requests.close／onload，:601-610）。整塊獨占（view 蓋滿自己的 buffer）才移轉、同一塊只列一次；貼圖、字串、動畫模型照舊複製。
+// 主執行緒收到的內容逐位元組相同（scripts/test-g211-worker-transfer.mjs）。打包時由 gen-odin-rbl-bundle 接在 Worker 入口。
+const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer] };
+const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v.byteOffset === 0 && v.byteLength === v.buffer.byteLength;
+export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
+export function transferOwned(scope) {
+  const send = scope.postMessage; // Worker 對主執行緒的 postMessage（同程序，不是網路流程）
+  scope.postMessage = function postOwned(msg, transfer) {
+    if (transfer !== undefined) return send.call(scope, msg, transfer);
+    const owned = ownedBuffers(msg);
+    return owned.length ? send.call(scope, msg, owned) : send.call(scope, msg);
+  };
+}
+
+// G8L-211 M09（同上，載圖尖峰）：Legacy Ground.js compile（:440-777）先把網格與水面推進一般陣列（每個數 8 B，長大時再搬家），最後
+// new Float32Array 再複製一份（:773-777），南門網格 285 萬個數，兩份並存。這裡先數格子（同 compile 的三個條件：上面、前面、右面，各 6 頂點 × 12 個數；
+// 上面高於水面才有水，6 頂點 × 5 個數），直接寫進定長 Float32Array，寫入時同樣轉成 float32，輸出逐位元組相同。
+// 數錯時照樣加長（不會寫壞），done() 回傳剛好長度的陣列。打包時由 gen-odin-rbl-bundle 改 Ground.js 的三處錨點（vendor 檔不動）。
+class Floats {
+  constructor(size) { this.a = new Float32Array(size); this.length = 0; }
+  push(...v) {
+    if (this.length + v.length > this.a.length) { const a = new Float32Array(Math.max(this.a.length * 2, this.length + v.length)); a.set(this.a); this.a = a; }
+    this.a.set(v, this.length); this.length += v.length;
+  }
+  done() { return this.length === this.a.length ? this.a : this.a.slice(0, this.length); }
+}
+export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
+  const { width, height, surfaces } = gnd, top = WATER_LEVEL - WATER_HEIGHT;
+  let mesh = 0, water = 0;
+  for (let y = 0; y < height; ++y) {
+    for (let x = 0; x < width; ++x) {
+      const cell = surfaces[x + y * width], h = cell.height;
+      if (cell.tile_up > -1) { mesh += 72; if (h[0] > top || h[1] > top || h[2] > top || h[3] > top) water += 30; }
+      if (cell.tile_front > -1 && y + 1 < height) mesh += 72;
+      if (cell.tile_right > -1 && x + 1 < width) mesh += 72;
+    }
+  }
+  return { mesh: new Floats(mesh), water: new Floats(water) };
+}
+
+// G8L-211 M44（12/18 中控：壓記憶體）：Sprite.js:540 把每格補成 2 的次方再置中（floor），怪物圖約一半是透明空白，圖集與每格資料都放著。
+// 這裡：怪物與 NPC 資料夾的圖（同 B 的 SMOOTH_PATH；玩家走合成畫布 EntityComposer，不動）編譯後裁掉多餘空白，只留：原本有空白的那一側 1 px
+// （LINEAR 平滑在邊緣照樣混到透明）＋奇數時原本多出來的那 1 px 留在原本那側（右／下）。四邊形中心、每個 texel 的位置與取樣都和原本一樣。
+// 原本的 2 的次方尺寸記在 g211PotWidth／g211PotHeight：施法光暈比例、bodyHeight（名牌／表情高度）、合成與 2D 路徑用它（gen-odin-rbl-bundle entityPot）。
+export function trimFrame(f) {
+  const W = f?.width, H = f?.height, w = f?.originalWidth, h = f?.originalHeight;
+  if (!f?.data || f.g211PotWidth || !(w > 0 && h > 0) || !(W >= w && H >= h)) return f;
+  const L = (W - w) >> 1, T = (H - h) >> 1, l = Math.min(L, 1), t = Math.min(T, 1);
+  const nw = w + l + l + (W - w - L - L), nh = h + t + t + (H - h - T - T), px = f.data.length / (W * H);
+  f.g211PotWidth = W; f.g211PotHeight = H;
+  if (nw === W && nh === H) return f;
+  const out = new f.data.constructor(nw * nh * px), x0 = L - l, y0 = T - t;
+  for (let y = 0; y < nh; y++) out.set(f.data.subarray(((y0 + y) * W + x0) * px, ((y0 + y) * W + x0 + nw) * px), y * nw * px);
+  f.width = nw; f.height = nh; f.data = out;
+  return f;
+}
+// 裁過的幀補回原本的 2 的次方樣子（只給合成畫布、2D 路徑用：它們依幀尺寸算畫布大小與位置）；一幀一份，弱參照。
+const potViews = new WeakMap();
+export function potView(f, need) {
+  if (!need || !f?.g211PotWidth || (f.width === f.g211PotWidth && f.height === f.g211PotHeight) || !f.data) return f;
+  let v = potViews.get(f);
+  if (!v) {
+    const W = f.g211PotWidth, H = f.g211PotHeight, px = f.data.length / (f.width * f.height), data = new f.data.constructor(W * H * px);
+    const x0 = ((W - f.originalWidth) >> 1) - Math.min((W - f.originalWidth) >> 1, 1), y0 = ((H - f.originalHeight) >> 1) - Math.min((H - f.originalHeight) >> 1, 1);
+    for (let y = 0; y < f.height; y++) data.set(f.data.subarray(y * f.width * px, (y + 1) * f.width * px), ((y0 + y) * W + x0) * px);
+    v = { type: f.type, width: W, height: H, originalWidth: f.originalWidth, originalHeight: f.originalHeight, data };
+    potViews.set(f, v);
+  }
+  return v;
+}
+export function trimLooks(FileManager) {
+  const load = FileManager.load;
+  FileManager.load = function loadTrimmed(filename, callback, args) {
+    if (typeof filename !== 'string' || !/\.spr\s*$/i.test(filename) || !SMOOTH_PATH.test(filename.trim())) return load.call(this, filename, callback, args);
+    return load.call(this, filename, (result, error) => { result?.frames?.forEach(trimFrame); return callback(result, error); }, args);
+  };
+}

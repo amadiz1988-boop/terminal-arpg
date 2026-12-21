@@ -3,7 +3,6 @@ import { extname, join } from 'node:path';
 import { parseTwroMapNames } from './ro-map-name-normalize.mjs';
 import { parseYamlRecords, rathenaFarmMonsterFlags, readMobDbText } from './lib/ro-yaml-records.mjs';
 import sharp from 'sharp';
-import { readTwMobs } from './lib/odin-rbl-tw.mjs';
 
 const root = process.cwd();
 const rathena = process.env.RO_RATHENA_ROOT ?? join(root, '.local', 'ro-stack', 'rathena');
@@ -126,11 +125,12 @@ const monsterNames = {
 const officialMonsterNames = new Map(
   Object.entries(JSON.parse(await readFile(monsterNamePath, 'utf8')).names ?? {}),
 );
-// G8L-211 TW monsters: the client has no row for them; their Chinese name is the asset index's (docs/ro-asset-index/monsters.json).
-const twMobIds = new Set(Object.keys(readTwMobs(root)).map(Number));
+// G8L-211: TW monsters (the client has no row for them) and monsters twRO does not name take the asset index's Chinese name
+// (docs/ro-asset-index/monsters.json), never its 怪物 #id placeholder.
 const twMonsterNames = new Map(
   JSON.parse(await readFile(join(root, 'docs', 'ro-asset-index', 'monsters.json'), 'utf8')).entries
-    .filter((entry) => twMobIds.has(entry.mobId)).map((entry) => [entry.mobId, entry.canonicalZhHant]),
+    .filter((entry) => /\p{Script=Han}/u.test(entry.canonicalZhHant ?? '') && !/^怪物 #\d+$/.test(entry.canonicalZhHant))
+    .map((entry) => [entry.mobId, entry.canonicalZhHant]),
 );
 const elementNames = {
   Neutral: '無', Water: '水', Earth: '地', Fire: '火', Wind: '風',
@@ -359,6 +359,9 @@ function monsterRecord(mobId, spawn) {
         description: twDescriptions.get(item.Id) ?? '本地化說明資料未收錄。',
       };
     }),
+    ...(mob.Zeny?.length
+      ? { zeny: mob.Zeny.map((row) => ({ amount: row.Zeny, ratePerTenThousand: row.Rate })) }
+      : {}),
   };
 }
 

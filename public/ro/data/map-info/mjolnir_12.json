@@ -57,30 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 1057,
-          "aegisName": "Moth_Dust",
-          "name": "蛾蝶蟲翅膀粉末",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蛾蝶翅膀上掉落的粉末。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1058,
-          "aegisName": "Wing_Of_Moth",
-          "name": "蛾蝶翅膀",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛾蝶的翅膀。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2291,
           "aegisName": "Masquerade",
           "name": "蝴蝶假面",
@@ -93,42 +69,6 @@
           "description": "蝴蝶模樣製成的眼鏡,戴上時會有很奇妙的感覺。\n對玩家人類型、人類型物理傷害增加3%\n系列: 頭具  防禦: 0\n位置: 中  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 928,
-          "aegisName": "Insect_Feeler",
-          "name": "昆蟲觸角",
-          "ratePerTenThousand": 1000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從部份怪物或昆蟲身上得來的觸鬚。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 600,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
           "itemId": 4056,
           "aegisName": "Dustiness_Card",
           "name": "獵蠅卡片",
@@ -139,6 +79,28 @@
           "defense": 0,
           "slots": 0,
           "description": "對風屬性的攻擊,可-30% 的傷害度。\n迴避+5。\n系列: 卡片\n裝置: 相關物\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 69,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 57,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 600
         }
       ]
     },
@@ -168,30 +130,6 @@
       ],
       "drops": [
         {
-          "itemId": 1057,
-          "aegisName": "Moth_Dust",
-          "name": "蛾蝶蟲翅膀粉末",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從蛾蝶翅膀上掉落的粉末。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1058,
-          "aegisName": "Wing_Of_Moth",
-          "name": "蛾蝶翅膀",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "蛾蝶的翅膀。可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 2291,
           "aegisName": "Masquerade",
           "name": "蝴蝶假面",
@@ -204,42 +142,6 @@
           "description": "蝴蝶模樣製成的眼鏡,戴上時會有很奇妙的感覺。\n對玩家人類型、人類型物理傷害增加3%\n系列: 頭具  防禦: 0\n位置: 中  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 928,
-          "aegisName": "Insect_Feeler",
-          "name": "昆蟲觸角",
-          "ratePerTenThousand": 5000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從部份怪物或昆蟲身上得來的觸鬚。可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 1001,
-          "aegisName": "Sparkling_Dust",
-          "name": "星星的粉末",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "星星的一角,提煉之後可以製造星星的碎片。\n\n重量: 1"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 3000,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
-        },
-        {
           "itemId": 4056,
           "aegisName": "Dustiness_Card",
           "name": "獵蠅卡片",
@@ -250,6 +152,28 @@
           "defense": 0,
           "slots": 0,
           "description": "對風屬性的攻擊,可-30% 的傷害度。\n迴避+5。\n系列: 卡片\n裝置: 相關物\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 69,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 57,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 3000
         }
       ]
     },
@@ -277,7 +201,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 132,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1035,
@@ -304,54 +234,6 @@
         "npc/re/mobs/fields/mjolnir.txt"
       ],
       "drops": [
-        {
-          "itemId": 996,
-          "aegisName": "Rough_Wind",
-          "name": "風靈原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 30,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "擁有風屬性的礦石。\n\n重量: 30"
-        },
-        {
-          "itemId": 999,
-          "aegisName": "Steel",
-          "name": "鋼鐵",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "將鐵浸泡幾次特殊藥水後,可以使其強度更高,製造出來的武器或防具硬度更高。\n\n重量: 10"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 2668,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 912,
-          "aegisName": "Zargon",
-          "name": "剎勒空結晶",
-          "ratePerTenThousand": 650,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
         {
           "itemId": 756,
           "aegisName": "Oridecon_Stone",
@@ -400,12 +282,30 @@
           "slots": 0,
           "description": "用3%的機率  給敵人的傷害中15%會吸收到HP裡。\n系列: 卡片\n裝置: 武器\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 650
+        }
       ]
     },
     {
       "id": 21221,
-      "aegisName": "TW_MIRROR_LEAF_SP_21221",
-      "name": "魔鏡葉子精",
+      "aegisName": "TW_2100505_21221",
+      "name": "毒菇",
       "count": 43,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -426,7 +326,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 134,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 1139,
@@ -454,42 +360,6 @@
       ],
       "drops": [
         {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
-        },
-        {
-          "itemId": 1031,
-          "aegisName": "Limb_Of_Mantis",
-          "name": "螳螂臂",
-          "ratePerTenThousand": 4500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "如鐮刀般銳利的螳螂手臂,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 911,
-          "aegisName": "Scell",
-          "name": "雪勒結晶",
-          "ratePerTenThousand": 700,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "從一部份怪物身上得來的結晶,可向收集商購買。\n\n重量: 1"
-        },
-        {
           "itemId": 757,
           "aegisName": "Elunium_Stone",
           "name": "鋁原石",
@@ -500,42 +370,6 @@
           "defense": 0,
           "slots": 0,
           "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 943,
-          "aegisName": "Solid_Shell",
-          "name": "堅硬外皮",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "怪物身上堅硬的外皮,可向收集商購買。\n\n重量: 1"
-        },
-        {
-          "itemId": 721,
-          "aegisName": "Azure_Jewel",
-          "name": "綠寶石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "呈現出綠色光芒的寶石。\n\n重量: 10"
-        },
-        {
-          "itemId": 507,
-          "aegisName": "Red_Herb",
-          "name": "紅色藥草",
-          "ratePerTenThousand": 325,
-          "type": "恢復道具",
-          "weight": 3,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在治療傷處上有一定功效的珍貴藥草,可恢復少量的HP。\n\n重量: 3"
         },
         {
           "itemId": 4079,
@@ -549,12 +383,38 @@
           "slots": 0,
           "description": "STR+3。\n系列: 卡片\n裝置: 飾品\n重量: 1"
         }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 55
+        },
+        {
+          "amount": 98,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 700
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 2250,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 9,
+          "ratePerTenThousand": 325
+        }
       ]
     },
     {
       "id": 21219,
-      "aegisName": "TW_CROWNED_LEAF_W_21219",
-      "name": "冠葉蚯",
+      "aegisName": "TW_2107375_21219",
+      "name": "漂白",
       "count": 43,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -575,7 +435,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 138,
+          "ratePerTenThousand": 10000
+        }
+      ]
     }
   ]
 }

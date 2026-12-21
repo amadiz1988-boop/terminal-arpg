@@ -63,30 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 7032,
-          "aegisName": "Piece_Of_Egg_Shell",
-          "name": "蛋殼碎片",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破掉的蛋殼碎片,賣給收集品商人。\n\n重量: 1"
-        },
-        {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 50,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -97,6 +73,16 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 84,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -124,7 +110,13 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": []
+      "drops": [],
+      "zeny": [
+        {
+          "amount": 258,
+          "ratePerTenThousand": 10000
+        }
+      ]
     },
     {
       "id": 2089,
@@ -152,30 +144,6 @@
       ],
       "drops": [
         {
-          "itemId": 7032,
-          "aegisName": "Piece_Of_Egg_Shell",
-          "name": "蛋殼碎片",
-          "ratePerTenThousand": 2500,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "破掉的蛋殼碎片,賣給收集品商人。\n\n重量: 1"
-        },
-        {
-          "itemId": 518,
-          "aegisName": "Honey",
-          "name": "蜂蜜",
-          "ratePerTenThousand": 50,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "味道香甜的液體,營養價值相當高,常被拿來治療用 可恢復少量HP 與 SP。\n\n重量: 10"
-        },
-        {
           "itemId": 985,
           "aegisName": "Elunium",
           "name": "鋁",
@@ -186,6 +154,16 @@
           "defense": 0,
           "slots": 0,
           "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 84,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -215,18 +193,6 @@
       ],
       "drops": [
         {
-          "itemId": 6324,
-          "aegisName": "Singlehorn_Helm",
-          "name": "獨角頭盔",
-          "ratePerTenThousand": 3250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "單個角裝飾而成的頭盔, 可以賣給收集品商人。\n重量：1"
-        },
-        {
           "itemId": 1433,
           "aegisName": "Imperial_Spear",
           "name": "帝國長矛",
@@ -237,42 +203,6 @@
           "defense": 0,
           "slots": 1,
           "description": "刻有盧恩王國花紋的美麗槍。\n加農砲攻擊, 放逐攻擊的攻擊力+20%, 該技能的攻擊力精煉每+2時+3%。\n裝備帝國黃金盾後聖十字審判, 創世之光的攻擊力+10%。\nMATK+40\n系列: 單手矛 攻擊: 180\n重量: 180\n武器等級: 3\n要求等級: 102\n裝備: 皇家禁衛隊"
-        },
-        {
-          "itemId": 12735,
-          "aegisName": "Runstone_Ancient",
-          "name": "古代盧恩原石",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代所製成的盧恩原石\n\n重量: 10"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
         },
         {
           "itemId": 15129,
@@ -297,6 +227,24 @@
           "defense": 0,
           "slots": 0,
           "description": "MATK+20,MSP -1%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 351,
+          "ratePerTenThousand": 3250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -326,18 +274,6 @@
       ],
       "drops": [
         {
-          "itemId": 6324,
-          "aegisName": "Singlehorn_Helm",
-          "name": "獨角頭盔",
-          "ratePerTenThousand": 10000,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "單個角裝飾而成的頭盔, 可以賣給收集品商人。\n重量：1"
-        },
-        {
           "itemId": 1433,
           "aegisName": "Imperial_Spear",
           "name": "帝國長矛",
@@ -348,42 +284,6 @@
           "defense": 0,
           "slots": 1,
           "description": "刻有盧恩王國花紋的美麗槍。\n加農砲攻擊, 放逐攻擊的攻擊力+20%, 該技能的攻擊力精煉每+2時+3%。\n裝備帝國黃金盾後聖十字審判, 創世之光的攻擊力+10%。\nMATK+40\n系列: 單手矛 攻擊: 180\n重量: 180\n武器等級: 3\n要求等級: 102\n裝備: 皇家禁衛隊"
-        },
-        {
-          "itemId": 12735,
-          "aegisName": "Runstone_Ancient",
-          "name": "古代盧恩原石",
-          "ratePerTenThousand": 25,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代所製成的盧恩原石\n\n重量: 10"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
         },
         {
           "itemId": 15129,
@@ -408,6 +308,24 @@
           "defense": 0,
           "slots": 0,
           "description": "MATK+20,MSP -1%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 351,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 25
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -437,18 +355,6 @@
       ],
       "drops": [
         {
-          "itemId": 6323,
-          "aegisName": "Twinhorn_Helm",
-          "name": "雙角頭盔",
-          "ratePerTenThousand": 3250,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "分出的兩個小角往兩端突起的頭盔, 可以賣給收集品商人。\n重量：1"
-        },
-        {
           "itemId": 13061,
           "aegisName": "Black_Wing",
           "name": "齒輪短劍",
@@ -459,42 +365,6 @@
           "defense": 0,
           "slots": 1,
           "description": "由流氓公會製作的黑色齒輪狀短劍。\n致命威脅的攻擊力+30%, 自6精煉起每次精煉時該技能的攻擊力+2%, MATK+3.\n裝備黑貓墜子時HIT+5, MATK+5。使用面具:無力, 面具:憂鬱時SP 消耗量 -20 .\n系列: 短劍 攻擊: 142\n重量: 60\n武器等級: 3\n要求等級: 102\n裝備: 魅影追蹤者"
-        },
-        {
-          "itemId": 12735,
-          "aegisName": "Runstone_Ancient",
-          "name": "古代盧恩原石",
-          "ratePerTenThousand": 5,
-          "type": "恢復道具",
-          "weight": 10,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "古代所製成的盧恩原石\n\n重量: 10"
-        },
-        {
-          "itemId": 7939,
-          "aegisName": "Elder_Branch",
-          "name": "古老樹枝",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 1,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "生長在聖地的古老樹上採的小樹枝。\n\n重量: 1"
-        },
-        {
-          "itemId": 993,
-          "aegisName": "Yellow_Live",
-          "name": "地靈礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 5,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "綠色的小礦石塊。擁有地屬性,提煉後可以製作出地靈原石。\n\n重量: 5"
         },
         {
           "itemId": 22084,
@@ -519,6 +389,24 @@
           "defense": 0,
           "slots": 0,
           "description": "MATK+20,MSP -1%。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 364,
+          "ratePerTenThousand": 3250
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 50
         }
       ]
     }
