@@ -137,11 +137,11 @@ export const COMIC_RULES = [
     const flat = world(director, { upshot: false }); flat.pip = false; flat.director.set(true, flat.tick); flat.run(420000, hunt(flat, { killMs: 9000 }));
     assert.ok(Object.entries(flat.frames.at(-1).d.rejected).filter(([k]) => k.endsWith(':roof')).length === 0, '沒有樹冠的地不否決');
   }],
-  ['遺留 2：B2 巡迴弧出現夠多——近戰 3.9 秒一隻（預估擊殺 <6 秒）205 秒內弧 ≥5 段、貼地與高的各 ≥2 段（第 1 包實錄 205 秒共 3 段：貼地 2、高 1）', director => {
+  ['遺留 2：B2 巡迴弧出現夠多——近戰 3.9 秒一隻（預估擊殺 <6 秒）410 秒內弧（含滑進去的那幾秒）≥ 8%、貼地與高的各 ≥2 段（第 1 包實錄 205 秒共 3 段：貼地 2、高 1；12/22 少切多滑之後一鏡變長，改數時間不數段數）', director => {
     for (const smooth of [false, true]) {
-      const w = melee(director, 205000, { smooth, upshot: false }), takes = []; let prev = null; // 仰角環繞（N8，12/17）關掉：本條量的是弧自己的排程（N8 分走的時間不算弧不夠）
-      for (const f of w.frames) { if (f.out && (f.d.shot === 'N2a' || f.d.shot === 'N2b') && (prev?.d.shot !== f.d.shot || f.out.cut)) takes.push(f.d.shot); prev = f; }
-      assert.ok(takes.length >= 5 && takes.filter(x => x === 'N2a').length >= 2 && takes.filter(x => x === 'N2b').length >= 2, `${smooth ? '用走的' : '瞬到'}：205 秒的弧 ${takes.join(',')}`);
+      const w = melee(director, 410000, { smooth, upshot: false }), takes = []; let prev = null, arcs = 0; // 仰角環繞（N8，12/17）關掉：本條量的是弧自己的排程（N8 分走的時間不算弧不夠）
+      for (const f of w.frames) { if (/N2[ab]$/.test(f.d.shot ?? '')) arcs++; if (f.out && (f.d.shot === 'N2a' || f.d.shot === 'N2b') && (prev?.d.shot !== f.d.shot || f.out.cut)) takes.push(f.d.shot); prev = f; }
+      assert.ok(arcs / w.frames.length >= 0.08 && takes.filter(x => x === 'N2a').length >= 2 && takes.filter(x => x === 'N2b').length >= 2, `${smooth ? '用走的' : '瞬到'}：410 秒的弧 ${(100 * arcs / w.frames.length).toFixed(1)}%：${takes.join(',')}`);
     }
   }],
   ['遺留 3：近物流速——離場鏡頭 5 格內有地物（樹幹、模型）時，速度 ≤ 每秒 3 弧度 × 到它的距離（擦過時在畫面上的角速度），而且是航線本身放慢；沒有近物時照地面流速飛', director => {

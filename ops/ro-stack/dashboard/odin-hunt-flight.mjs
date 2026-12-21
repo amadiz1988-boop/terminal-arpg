@@ -164,9 +164,9 @@ export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
 // 取景（R2-6「黑色虛空佔比越小越好」）：畫面 5×9 個點落到地面，離可走格 3 格內（通道與兩旁的岩壁）＝地圖，其餘（洞穴中間的黑坑、地圖外）＝虛空。
 // 高度依地圖大小（R2-6）：從「直式畫面的寬＝可走範圍 5%～95% 短邊的一半」起，往下（每次 ×0.85）到地圖佔 ≥ 60% 為止；中心先試可走格重心最近的可走格、再試主角。
 // 都不到 60% 就取佔比最高的，低於 50%＝這一段跳過（null）。
-// 高度也至少高過通道與兩旁岩壁的最高處（牆頂）10 格。起點、旋向每段不同（現在這台機那一側 ±60° 內，n×77° 取 120 的餘數：相鄰幾段差 34°～77°；單雙段反向）；沒有可走格＝null：
+// 高度也至少高過通道與兩旁岩壁的最高處（牆頂）10 格。avoid：上一段的起點，離它不到 30° 就錯開 40°。起點、旋向每段不同（現在這台機那一側 ±60° 內，n×77° 取 120 的餘數：相鄰幾段差 34°～77°；單雙段反向）；沒有可走格＝null：
 // 起點在鏡頭這一側；爬升、環繞、下降的關鍵點都是俯角 ≤ 65°——不從注視點正上方往下看（那裡一點點平移就是整個畫面在轉，會撞每秒 24° 的轉向上限）。可走格太少（< 20 個取樣）也是 null。
-export function planOverlook({ world, hero, from, n, aspect = 0.46 }) {
+export function planOverlook({ world, hero, from, n, aspect = 0.46, avoid = null }) {
   // 可走格只記旗標與 x／y 計數直方圖（R4-6：不再建每格一個 [x, y] 陣列再排序，輸出逐值相同）；重心、最近格照原本的列優先順序走。
   const [W, H] = world.size, oz = hero[2], DIP = 65, SWEEP = 100, spin = n % 2 ? -1 : 1, map = new Uint8Array(W * H), walk = new Uint8Array(W * H), hx = new Uint32Array(W), hy = new Uint32Array(H);
   let count = 0;
@@ -177,7 +177,7 @@ export function planOverlook({ world, hero, from, n, aspect = 0.46 }) {
   const mid = [0, 0]; for (let i = 0; i < walk.length; i++) if (walk[i]) { mid[0] += (i % W) / count; mid[1] += Math.floor(i / W) / count; }
   let core = null; for (let i = 0; i < walk.length; i++) if (walk[i]) { const c = [i % W, Math.floor(i / W)]; if (!core || Math.hypot(c[0] - mid[0], c[1] - mid[1]) < Math.hypot(core[0] - mid[0], core[1] - mid[1])) core = c; }
   let wall = -Infinity; for (let i = 0; i < map.length; i++) if (map[i]) wall = Math.max(wall, world.ground(i % W, Math.floor(i / W))); // 牆頂：通道與兩旁 3 格內的岩壁最高處
-  const th0 = Math.atan2(from.eye[0] - mid[0], from.eye[1] - mid[1]) / DEG + ((n * 77) % 120) - 60, th = a => th0 + spin * a, k = Math.tan(25 * DEG);
+  const th1 = Math.atan2(from.eye[0] - mid[0], from.eye[1] - mid[1]) / DEG + ((n * 77) % 120) - 60, th0 = avoid !== null && Math.abs(turnTo(th1, avoid)) < 30 ? avoid + 40 * spin : th1, th = a => th0 + spin * a, k = Math.tan(25 * DEG);
   const at = (C, a, D) => { const t = th(a) * DEG, r = D * Math.cos(DIP * DEG); return { e: [C[0] + Math.sin(t) * r, C[1] + Math.cos(t) * r, oz + D * Math.sin(DIP * DEG)], a: [C[0], C[1], oz], fov: 50 }; };
   const share = (C, D) => { let hit = 0, all = 0; // 環繞 0、50、100° 三個位置，畫面 5×9 個點落在地圖上的比例
     for (const a of [0, 50, 100]) { const v = at(C, a, D), [yaw, pitch] = bearing({ eye: v.e, aim: v.a }), cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG), cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG);
@@ -195,7 +195,7 @@ export function planOverlook({ world, hero, from, n, aspect = 0.46 }) {
   for (let a = 0; a <= SWEEP; a += 20) keys.push({ ...at(C, a, D), dt: a ? 2.4 : undefined, seg: a ? undefined : 'X6' }); // 環繞：每 20° 2.4 秒（每秒約 8°，慢慢繞；速度與轉向仍由 pace 壓在上限內）
   keys.push({ e: [hero[0] + Math.sin(open) * Math.max(8, flat), hero[1] + Math.cos(open) * Math.max(8, flat), top], a: aim, fov: 50, f: 0.62, fa: 1, follow: 1, seg: 'X3' },
     { e: [hero[0] + Math.sin(open) * 4, hero[1] + Math.cos(open) * 4, oz + 8], a: aim, fov: 50, f: 0.6, follow: 1, stop: true, seg: 'LAND' }, { e: [hero[0] + Math.sin(open) * 4, hero[1] + Math.cos(open) * 4, oz + 8], a: aim, fov: 50, follow: 1, stop: true, dt: 0.9 });
-  return { variant: 'cave', tracks: { F: track(timed(keys, world.ground)) }, clips: [{ track: 'F', from: 0 }], point: C, share: best.q, height: D * Math.sin(DIP * DEG) };
+  return { variant: 'cave', ring: th0, tracks: { F: track(timed(keys, world.ground)) }, clips: [{ track: 'F', from: 0 }], point: C, share: best.q, height: D * Math.sin(DIP * DEG) };
 }
 const unit2 = (x, y) => { const l = Math.hypot(x, y); return l > 0.01 ? [x / l, y / l] : [0, 1]; };
 // 這一幀航線時間可以走多少（0～1 倍的 dt）：照航線在 u 的實際速度與轉向，壓到速度上限的 share 倍與每秒 turnDps × turnShare 度以內。
@@ -237,16 +237,22 @@ function spring(c, dp, w, h, top) {
   c.x += c.v * h;
 }
 export function createRail() {
-  let eye = null, yaw, pitch, fov, was; // 每個軸 { x, v, a }；p：限速後的目標
+  let eye = null, yaw, pitch, fov, was, cold = false, hopped = false; // 每個軸 { x, v, a }；p：限速後的目標
   const chan = x => ({ x, v: 0, a: 0, p: x, to: x }); // to：上一步的目標；目標在動就跟（to 的變化），跳開的那一段留在 to − p 慢慢補
-  const pan = (c, to, h) => { const lim = RAIL.turn * h, track = clamp(turnTo(c.to, to), -lim, lim); c.to = to; const left = turnTo(c.p + track, to); spring(c, clamp(track + clamp(left * RAIL.drift, -RAIL.slow, RAIL.slow) * h, -lim, lim), RAIL.wTurn, h, FLIGHT.turnDps); };
+  const pan = (c, to, h, share) => { const lim = RAIL.turn * share * h, track = clamp(turnTo(c.to, to), -lim, lim); c.to = to; const left = turnTo(c.p + track, to); spring(c, clamp(track + clamp(left * RAIL.drift, -RAIL.slow, RAIL.slow) * h, -lim, lim), RAIL.wTurn, h, FLIGHT.turnDps); };
   return {
     reset() { eye = null; },
+    hop() { hopped = true; }, // 主角瞬移：下一步位置直接到位，朝向照樣慢慢轉過去
     // goal：這一幀想要的畫面；cap(eye, move)：這一刻位置的速度上限（離場的地面流速；沒有＝RAIL.eye）。回傳寫出去的畫面。
-    // keep：構圖守門 { at 主角、x／up／down 安全框 }——從鏡頭「實際」的位置看，主角快出框（走動、換目標時注視點拉到別處）就把畫面朝他轉過去、讓他留在框邊。
-    step(goal, ms, { cap = null, keep = null, aspect = 1 } = {}) {
-      if (!eye || !(ms > 0)) { if (!eye) { const [y, p] = bearing(goal); eye = goal.eye.map(chan); yaw = chan(y); pitch = chan(p); fov = chan(goal.fov); was = goal; } }
-      else for (let i = 1, n = Math.ceil(ms / 8), h = ms / n / 1000; i <= n; i++) {
+    // turn：轉向上限的幾成（離場的冷卻段）。keep：構圖守門 { at 主角、x／up／down 安全框 }——從鏡頭「實際」的位置看，主角快出框（走動、換目標時注視點拉到別處）就把畫面朝他轉過去、讓他留在框邊。
+    step(goal, ms, { cap = null, keep = null, aspect = 1, turn = 1 } = {}) {
+      if (!eye) { const [y, p] = bearing(goal); eye = goal.eye.map(chan); yaw = chan(y); pitch = chan(p); fov = chan(goal.fov); was = goal; cold = true; } // 剛切過：直接到位
+      else if (cold && ms > 0) { // 切過之後的第二幀：接上目標的速度（切過去時鏡頭已經在動，不是從零加速）
+        const [y, p] = bearing(goal), per = 1000 / ms, rate = d => clamp(d * per, -RAIL.turn, RAIL.turn);
+        eye.forEach((c, j) => { c.v = (goal.eye[j] - c.x) * per; }); yaw.v = rate(turnTo(yaw.x, y)); pitch.v = rate(p - pitch.x); cold = false;
+      }
+      if (hopped) { hopped = false; eye = goal.eye.map(chan); was = { ...goal, aim: was.aim }; }
+      if (ms > 0) for (let i = 1, n = Math.ceil(ms / 8), h = ms / n / 1000; i <= n; i++) {
         const mix = k => goal[k].map((x, j) => was[k][j] + ((x - was[k][j]) * i) / n), to = mix('eye'), aim = mix('aim');
         const gap = to.map((x, j) => x - eye[j].p), len = Math.hypot(...gap), k = Math.min(1, (RAIL.eye * h) / (len || 1)), from = eye.map(c => c.x);
         eye.forEach((c, j) => spring(c, gap[j] * k, RAIL.wEye, h, Infinity));
@@ -254,7 +260,7 @@ export function createRail() {
         if (go > most) eye.forEach((c, j) => { c.x = from[j] + (move[j] * most) / go; c.v *= most / go; });
         const e = eye.map(c => c.x); let [y, p] = bearing({ eye: e, aim });
         if (keep) { const [hy, hp] = bearing({ eye: e, aim: keep.at }), k = Math.tan((fov.x / 2) * DEG), deg = v => Math.atan(v * k) / DEG, wide = deg(keep.x * aspect); y = hy + clamp(turnTo(hy, y), -wide, wide); p = clamp(p, hp + deg(keep.down), hp + deg(keep.up)); }
-        pan(yaw, y, h); pan(pitch, p, h);
+        pan(yaw, y, h, turn); pan(pitch, p, h, turn);
         spring(fov, clamp(was.fov + ((goal.fov - was.fov) * i) / n - fov.p, -RAIL.fov * h, RAIL.fov * h), RAIL.wFov, h, Infinity);
       }
       was = goal;

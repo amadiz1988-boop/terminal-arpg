@@ -32,7 +32,7 @@ export function world(mod, o = {}) {
     for (const end = w.tick + ms; w.tick < end;) {
       w.tick += 16; each?.(w.tick); if ((w.tick / 16 | 0) % every) continue;
       const out = w.director.frame(w.tick), d = w.director.diagnostics(w.tick);
-      w.frames.push({ at: w.tick, out: out && { main: { eye: [...out.main.eye], aim: [...out.main.aim], fov: out.main.fov }, pip: out.pip, cut: out.cut, comic: out.comic, lift: out.lift }, d, optics: { ...w.director.optics() }, hero: [...w.hero.position], ground: out ? w.ground(out.main.eye[0], out.main.eye[1]) : 0 });
+      w.frames.push({ at: w.tick, out: out && { main: { eye: [...out.main.eye], aim: [...out.main.aim], fov: out.main.fov }, pip: out.pip, cut: out.cut, comic: out.comic, lift: out.lift, pipAlpha: out.pipAlpha }, d, optics: { ...w.director.optics() }, hero: [...w.hero.position], ground: out ? w.ground(out.main.eye[0], out.main.eye[1]) : 0 });
     }
   };
   return w;
@@ -96,17 +96,19 @@ export function assertMotion(frames, label) {
 
 // ---- 規則表：[名稱, rule(mod)]。mod＝{ ...odin-hunt-director.mjs 的匯出 }（或它的變異體）。每條都從公開入口（createHuntDirector、匯出的純函式）驗。
 const near = (a, b, eps, label) => assert.ok(Math.abs(a - b) <= eps, `${label}: ${a} 不是 ${b}（±${eps}）`);
-const shotsOf = frames => { const list = []; let prev = null; for (const f of frames) { if (f.d.shot !== prev) list.push({ at: f.at, shot: f.d.shot }); prev = f.d.shot; } return list; };
+// 滑軌（g211-hunt-rail 12/22）：換鏡大多是滑過去的，正滑向 X 的那幾秒診斷寫 G:X——算 X 那一鏡。
+export const shotId = d => d.shot?.replace('G:', '') ?? null;
+const shotsOf = frames => { const list = []; let prev = null; for (const f of frames) { const id = shotId(f.d); if (id !== prev) list.push({ at: f.at, shot: id }); prev = id; } return list; };
 export function melee(mod, ms, o) { const w = world(mod, o); w.director.set(true, w.tick); w.run(ms, hunt(w, o)); return w; }
 // 主角在畫面上的高度比例（針孔投影；主角約 1.6 格高）。
 const heroSize = (view, hero) => { const d = Math.hypot(...view.eye.map((x, k) => x - (hero[k] + (k === 2 ? 0.8 : 0)))); return 1.6 / (2 * d * Math.tan((view.fov / 2) * DEG)); };
 
 export const RULES = [
   ['規則 7：近戰 3.9 秒一隻，300 秒內任何 10 秒配額內的切 ≤ 3，而且真的有在切', mod => {
-    const w = melee(mod, 300000), at = assertRation(w.frames, '近戰');
-    assert.ok(at.length >= 40, `300 秒只切了 ${at.length} 次：導演沒有在排鏡`);
+    const w = melee(mod, 300000), n = shotsOf(w.frames).length; assertRation(w.frames, '近戰');
+    assert.ok(n >= 40, `300 秒只換了 ${n} 鏡：導演沒有在排鏡`); // 12/22 少切多滑：換鏡照舊，大多改成滑過去
   }],
-  ['規則 7：短殺（1.2 秒一隻）也守配額', mod => { const w = melee(mod, 120000, { killMs: 1200, swingMs: 400, walkMs: 200 }); assert.ok(assertRation(w.frames, '短殺').length >= 15); }],
+  ['規則 7：短殺（1.2 秒一隻）也守配額', mod => { const w = melee(mod, 120000, { killMs: 1200, swingMs: 400, walkMs: 200 }); assertRation(w.frames, '短殺'); assert.ok(shotsOf(w.frames).length >= 15); }],
   ['規則 7：各種擊殺節奏（1.5～7 秒一隻，離場中的對調、換機、子畫面開關疊在一起）都守配額；對調每段最多 2 次', mod => {
     for (const killMs of [1500, 2000, 3200, 4600, 5200, 7000]) {
       const w = melee(mod, 240000, { killMs }); assertRation(w.frames, `${killMs} ms 一隻`);
@@ -117,7 +119,7 @@ export const RULES = [
     const w = world(mod); w.director.set(true, w.tick); w.mob(50, 201, 200); const swing = tick => { if (tick % 640 === 8) w.hit(1, 50); };
     w.run(3000, swing); for (let i = 0; i < 5; i++) { w.director.map(w.tick, true); w.run(608, swing); }
     const d0 = w.frames.at(-1).d; w.run(6000, swing); const d1 = w.frames.at(-1).d;
-    assert.ok(d0.forced >= 5 && d1.cuts - d1.forced > d0.cuts - d0.forced, '五次瞬移之後 6 秒內沒有再切：瞬移吃掉了配額');
+    assert.ok(d0.forced >= 5 && d1.glides + d1.cuts - d1.forced > d0.glides + d0.cuts - d0.forced, '五次瞬移之後 6 秒內沒有再換鏡（滑或切）：瞬移吃掉了配額');
   }],
   ['防暈：每一幀的轉向、俯仰每秒 ≤ 24°；離場速度 ≤ 地面流速版的上限（往下看時＝離地高度×1.2，最高 24）；貼限一次 ≤ 4 秒；而且鏡頭真的有在動', mod => {
     const w = melee(mod, 300000), worst = assertMotion(w.frames, '近戰');
@@ -214,7 +216,7 @@ export const RULES = [
     const w = melee(mod, 600000, { smooth: true }), takes = []; let prev = null;
     for (const f of w.frames) { if (f.out && (f.d.shot === 'N2a' || f.d.shot === 'N2b')) { if (prev?.d.shot !== f.d.shot || f.out.cut) takes.push({ id: f.d.shot, frames: [] }); takes.at(-1).frames.push(f); } prev = f; }
     const ids = takes.map(t => t.id), low = ids.filter(id => id === 'N2a').length, repeats = ids.filter((id, i) => i && id === ids[i - 1]).length;
-    assert.ok(takes.length >= 8 && low >= takes.length * 0.3 && low <= takes.length * 0.7, `600 秒的弧，貼地的與高的各佔三成以上：${ids}`);
+    assert.ok(takes.length >= 6 && low >= takes.length * 0.3 && low <= takes.length * 0.7, `600 秒的弧（12/22 少切多滑：一鏡變長，8 段改 6 段），貼地的與高的各佔三成以上：${ids}`);
     assert.ok(repeats <= takes.length * 0.25, `貼地的與高的輪流（同一種連著的不超過四分之一；輪到的那種被同一條線連播 2 鏡的規則擋掉時才會連著）：${ids}`);
     for (const t of takes) {
       const ms = t.frames.at(-1).at - t.frames[0].at, next = w.frames[w.frames.indexOf(t.frames.at(-1)) + 1]; if (!next || next.d.departing) continue; // 從弧上起飛離場不是切（鏡頭接著動）
@@ -229,7 +231,7 @@ export const RULES = [
   ['X1 起飛：到主角的距離（含高度）每秒最多 +35%——從貼身的鏡頭（越肩、反打、旁觀）起飛也一樣，而且真的有在拉遠', mod => {
     for (const want of ['N1', 'N3', 'N7', 'N4']) {
       const w = world(mod); w.director.set(true, w.tick); w.mob(50, 201, 200); const swing = tick => { if (tick % 640 === 8) w.hit(1, 50); };
-      w.run(13500, swing); for (let i = 0; i < 2500 && w.frames.at(-1).d.shot !== want; i++) w.run(16, swing);
+      w.run(13500, swing); for (let i = 0; i < 9000 && w.frames.at(-1).d.shot !== want; i++) w.run(16, swing);
       assert.equal(w.frames.at(-1).d.shot, want, '前提：起飛前是這個鏡頭');
       w.kill(50); w.run(5000, () => {}); // 主角站著不動：量到的距離變化全是鏡頭的
       const fly = w.frames.filter(f => f.d.departing && f.d.seg === 'X1'), d = f => Math.hypot(f.out.main.eye[0] - 200, f.out.main.eye[1] - 200, f.out.main.eye[2] - 0.8); let worst = 0;
@@ -269,13 +271,19 @@ export const RULES = [
     assert.ok(heroSize(before.out.main, before.hero) > 0.03, '開之前主角還看得出來');
     for (const f of w.frames) if (f.d.departing && !f.out.pip && !f.d.swapped && f.at - first.at > 0 && f.at - first.at < 20000) assert.ok(heroSize(f.out.main, f.hero) >= 0.06, `主角只有 ${heroSize(f.out.main, f.hero).toFixed(3)} 卻沒有子畫面`);
   }],
-  ['子母畫面：主角沒在打超過 4 秒就收掉', mod => {
+  ['子母畫面（使用者 12/22「出現久一點，直到鏡頭回到角色近處」）：主角停手也不收，一直留到鏡頭回來；收之前主角在主畫面裡夠大、看得見；開關不佔切的配額、淡入淡出 0.4 秒', mod => {
     const w = world(mod); w.director.set(true, w.tick); const script = hunt(w, { killMs: 60000 });
     w.mob(77, 201, 200); w.run(13000, tick => { if (tick % 640 === 8) w.hit(1, 77); }); w.kill(77); w.run(1000, () => {});
     for (let i = 0; i < 1250 && !w.frames.at(-1).d.pip; i++) w.run(16, script);
     assert.ok(w.frames.at(-1).d.pip, '前提：離場中子畫面開了');
     w.run(3000, () => {}); assert.equal(w.frames.at(-1).d.pip, true, '停手 3 秒：還開著');
-    w.run(3000, () => {}); assert.equal(w.frames.at(-1).d.pip, false, '停手超過 4 秒（配額有空就）收掉');
+    w.run(6000, () => {}); assert.equal(w.frames.at(-1).d.pip, true, '停手 9 秒、鏡頭還在遠處：不准收');
+    for (let i = 0; i < 4000 && w.frames.at(-1).d.departing; i++) w.run(16, () => {});
+    const off = w.frames.findIndex((f, i) => i && w.frames[i - 1].d.pip && !f.d.pip), f = w.frames[off], at = mod.project(f.out.main, [f.hero[0], f.hero[1], f.hero[2] + 0.8], w.aspect);
+    assert.ok(off > 0 && f.d.departing && at.size >= 0.06 && Math.abs(at.sx) <= 0.9, `收的那一刻主角佔 ${at.size.toFixed(3)}：不是回到近處才收`);
+    assert.equal(f.d.cuts, w.frames[off - 1].d.cuts, '收小視窗不是主畫面的切');
+    const alphas = w.frames.filter(x => x.out?.pip).map(x => x.out.pipAlpha), ramp = alphas.filter(a => a > 0 && a < 1).length * 16;
+    assert.ok(alphas[0] < 0.1 && alphas.at(-1) < 0.1 && ramp >= 600 && ramp <= 900, `淡入＋淡出共 ${ramp} ms`);
   }],
   ['子母畫面：離場中擊殺 → 子母對調 1.2 秒再對調回去（每段最多 2 次）', mod => {
     const w = melee(mod, 60000), spans = []; let from = null;
@@ -325,6 +333,7 @@ export const RULES = [
     for (const f of w.frames) {
       if (!f.out) continue;
       const d = f.optics.dof, id = f.d.departing ? 'X' : f.d.shot;
+      if (id.startsWith('G:')) { assert.ok(!d.mode || (d.strength > 0 && d.strength <= 0.9), `${id}: 滑的時候景深只有淡出與帶進來`); prev = f; continue; }
       assert.ok(d.dir === 'far' || d.dir === 'near', `${id}: dir 沒寫（${d.dir}）`);
       if (EXPECT[id] && d.mode) { assert.deepEqual([d.dir, d.mode], EXPECT[id], id); assert.ok(d.strength >= 0.6 && d.strength <= 0.9 && d.range > 0, `${id}: 40° 鏡片的強度照 R14（0.6～0.9）`); seen.add(id); }
       else if (!EXPECT[id]) assert.equal(d.mode, 0, `${id}: 表上是全清楚`);
@@ -341,14 +350,14 @@ export const RULES = [
     assert.ok(d.shares.B7 >= 0.15, `旁觀只佔 ${d.shares.B7}`);
   }],
   ['最短鏡頭：兩次切之間至少 0.8 秒（子拍），九成以上的鏡頭 ≥ 2 秒', mod => {
-    const w = melee(mod, 300000), list = shotsOf(w.frames).filter(s => s.shot && !s.shot.startsWith('X')), gaps = list.slice(1).map((s, i) => s.at - list[i].at);
+    const w = melee(mod, 300000, { smooth: true }), list = shotsOf(w.frames).filter(s => s.shot && !s.shot.startsWith('X')), gaps = list.slice(1).map((s, i) => s.at - list[i].at);
     assert.ok(Math.min(...gaps) >= 780, `最短的鏡頭只有 ${Math.min(...gaps)} ms`);
     assert.ok(gaps.filter(ms => ms >= 2000).length / gaps.length >= 0.9, `≥ 2 秒的只佔 ${(gaps.filter(ms => ms >= 2000).length / gaps.length).toFixed(2)}`);
   }],
   ['出手瞬間不切：配額內的切不落在主角出手後的 150 ms 內（擊殺那一拍、對調回去那一刀、POV 的 2.4 秒硬上限是規格列的切點，不算）', mod => {
     const w = world(mod); w.director.set(true, w.tick); const script = hunt(w), swings = [], kills = [], event = w.director.event;
     w.director.event = (e, t) => { if (e.e === 'act' && e.s === 1) swings.push(t); if (e.e === 'out') kills.push(t); return event(e, t); };
-    w.run(240000, script);
+    w.run(900000, script); // 12/22 少切多滑：切變少，拉長到 15 分鐘才有足夠的切可驗
     const at = rationedCuts(w.frames), bad = at.filter(t => { const s = swings.filter(x => x < t).at(-1) ?? -1e9, f = w.frames.find(x => x.at === t), prev = w.frames[w.frames.indexOf(f) - 1]; return t - s < 150 && !(prev.d.swapped && !f.d.swapped) && prev.d.shot !== 'N6' && !kills.some(k => t >= k && t - k <= 216); });
     assert.ok(at.length > 30 && swings.length > 200);
     assert.deepEqual(bad, [], '切在出手後 150 ms 內');
@@ -384,7 +393,7 @@ export const RULES = [
     // 第 2 包：弧變長、變多之後，這 6 秒內導演自然不太會排回那台；改看排鏡時真的有因為「剛被擋過」否決它（否則上一行只是碰巧過）
     assert.ok(Object.entries(w.frames.at(-1).d.rejected).some(([k, n]) => k.endsWith(':sour') && n > 0), '被擋的那台沒有被冷卻（排鏡沒有因剛被擋過而否決）');
     hid = true; w.run(4000, script); hid = false; // 一直被擋：也不准連切（子拍 0.8 秒）
-    const marks = shotsOf(w.frames.filter(f => f.at > w.tick - 4000)).map(x => x.at); for (let i = 1; i < marks.length; i++) assert.ok(marks[i] - marks[i - 1] >= 780, `被擋時 ${marks[i] - marks[i - 1]} ms 就再切`);
+    const marks = shotsOf(w.frames.filter(f => f.at > w.tick - 4000)).slice(1).map(x => x.at); // 第一筆是視窗的開頭，不是換鏡 for (let i = 1; i < marks.length; i++) assert.ok(marks[i] - marks[i - 1] >= 780, `被擋時 ${marks[i] - marks[i - 1]} ms 就再切`);
   }],
   ['機位驗證：樹林裡（周圍都是不可走格）低機位排不進去——沒有一台非 POV 的低機位站在不可走格上', mod => {
     const walkable = (x, y) => Math.hypot(x - 200, y - 200) < 2.5 || (x + y) % 7 === 0;
@@ -394,7 +403,7 @@ export const RULES = [
     assert.ok(checked > 2000 && low < checked, '有升高成高位鏡的時候');
     const rocks = (x, y) => !(((x % 5) + 5) % 5 === 2 && ((y % 5) + 5) % 5 === 2), r = world(mod, { walkable: rocks }); r.pip = false; r.director.set(true, r.tick); r.run(120000, hunt(r, { killMs: 6000 })); // 每 5 格一顆石頭：視線多半沒被擋，但機位不准貼著石頭
     let prev = null, starts = 0;
-    for (const f of r.frames) { if (f.out && !f.d.departing && f.d.shot !== 'N6' && (f.out.cut || f.d.shot !== prev?.d.shot) && f.out.main.eye[2] < 6) { starts++; const e = f.out.main.eye; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) assert.ok(rocks(Math.round(e[0]) + dx, Math.round(e[1]) + dy), `${f.d.shot} 開鏡的機位貼著不可走格 (${e[0].toFixed(1)}, ${e[1].toFixed(1)})`); } prev = f; }
+    for (const f of r.frames) { if (f.out && !f.d.departing && f.d.shot !== 'N6' && !f.d.shot.startsWith('G:') && (f.out.cut || f.d.shot !== prev?.d.shot) && f.out.main.eye[2] < 6) { starts++; const e = f.out.main.eye; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) assert.ok(rocks(Math.round(e[0]) + dx, Math.round(e[1]) + dy), `${f.d.shot} 開鏡的機位貼著不可走格 (${e[0].toFixed(1)}, ${e[1].toFixed(1)})`); } prev = f; }
     assert.ok(starts >= 15, `低機位只開了 ${starts} 鏡`);
   }],
   ['舞台的純計算：相機換算、子畫面版位與裁切、子畫面更新率分級、投影', mod => {

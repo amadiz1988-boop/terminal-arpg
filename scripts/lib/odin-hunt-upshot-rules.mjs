@@ -43,9 +43,10 @@ export const UPSHOT_RULES = [
     for (const [name, w, g] of [['平地', field(mod), () => 0], ['起伏', field(mod, hills), hills.ground], ['洞穴', caveRun(mod, 240000, true, {}, 7).w, null]]) {
       const ground = g ?? w.ground, list = takes(w); assert.ok(list.length >= 3, `${name}：前提 N8 ≥3 段（${list.length}）`);
       for (const t of list) for (const f of t) {
+        // 仰角 ±1°：滑軌（12/22）讓換目標時的仰角平滑過渡，會差不到一度
         const v = f.out.main, h = f.hero, foe = f.d.foe, m = foe !== null ? w.mobs.get(foe)?.position : null, lift = v.eye[2] - ground(v.eye[0], v.eye[1]), dist = Math.hypot(v.eye[0] - h[0], v.eye[1] - h[1]), pitch = bear(v)[1];
         assert.ok(lift >= 0.5 && lift <= 1.0 + 1e-6, `${name} ${f.at}：眼睛離地 ${lift.toFixed(2)}`); assert.ok(dist >= 4 && dist <= 6, `${name} ${f.at}：到主角 ${dist.toFixed(2)} 格`);
-        assert.ok(pitch >= 25 - 0.6 && pitch <= 45 + 0.6, `${name} ${f.at}：仰角 ${pitch.toFixed(1)}°`);
+        assert.ok(pitch >= 25 - 1 && pitch <= 45 + 1, `${name} ${f.at}：仰角 ${pitch.toFixed(1)}°`);
         for (const p of [h, m]) { if (!p) continue; const chest = [p[0], p[1], p[2] + 0.8]; assert.ok(inSafe(onScreen(v, chest, w.aspect)), `${name} ${f.at}：${p === h ? '主角' : '怪'}出安全框 ${JSON.stringify(onScreen(v, chest, w.aspect))}`);
           const n = Math.ceil(Math.hypot(chest[0] - v.eye[0], chest[1] - v.eye[1]) * 4); for (let i = 1; i < n; i++) { const s = i / n, x = v.eye[0] + (chest[0] - v.eye[0]) * s, y = v.eye[1] + (chest[1] - v.eye[1]) * s; assert.ok(v.eye[2] + (chest[2] - v.eye[2]) * s >= ground(x, y), `${name} ${f.at}：視線穿地`); } }
       }
