@@ -12,10 +12,11 @@ import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-const slice = (start, end) => {
-  const a = dashboard.indexOf(start), b = dashboard.indexOf(end, a + start.length);
+const stateRouteSource = readFileSync(new URL('../ops/ro-stack/state-route.mjs', import.meta.url), 'utf8');
+const slice = (start, end, from = dashboard) => {
+  const a = from.indexOf(start), b = from.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, start);
-  return dashboard.slice(a, b);
+  return from.slice(a, b);
 };
 
 function rig() {
@@ -50,7 +51,7 @@ function rig() {
   vm.runInContext(slice('function observationInterestFromInput(', 'async function applyWebPresenceUpdate('), context);
   vm.runInContext(slice('function characterIsServerAgentControlled(', 'function persistentLifeEventSchemaUnavailable('), context);
   vm.runInContext(slice('function pushedControllerStatus(', 'async function currentCharacterLiveSnapshot('), context);
-  const events = slice("    if (url.pathname === '/api/events')", "    if (url.pathname === '/api/social'");
+  const events = slice("      const id = instanceId(account.accountId),\n        viewerId", "\n  }\n\n  return { serveState, serveEvents };", stateRouteSource);
   relay.subscribe(account.characterId, 'fixture');
   transport.up(true);
   return {

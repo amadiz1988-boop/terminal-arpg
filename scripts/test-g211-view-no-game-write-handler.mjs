@@ -13,10 +13,11 @@ import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 
 const stub = value => async () => value;
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-function slice(start, end) {
-  const at = source.indexOf(start), to = source.indexOf(end, at);
+const stateRouteSource = readFileSync(new URL('../ops/ro-stack/state-route.mjs', import.meta.url), 'utf8');
+function slice(start, end, from = source) {
+  const at = from.indexOf(start), to = from.indexOf(end, at);
   assert.ok(at >= 0 && to > at, start);
-  return source.slice(at, to);
+  return from.slice(at, to);
 }
 
 // A fake MariaDB that records every statement; any non-SELECT is a write.
@@ -73,7 +74,7 @@ function rig() {
   vm.runInContext(slice('function characterIsServerAgentControlled(', 'function persistentLifeEventSchemaUnavailable('), context);
   vm.runInContext(slice('function pushedControllerStatus(', 'async function currentCharacterLiveSnapshot('), context);
   relay.onEvent(event => h.cache.accept(event));
-  const route = slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'");
+  const route = slice("      const observation = await connectionObservationCache.read(account);", "\n  }\n\n  async function serveEvents(", stateRouteSource);
   return {...h, transport, relay, route,
     async state(account, path) {
       context.account = account; context.url = new URL(path, 'http://fixture');

@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {gateCombatSseForServerAgent} from '../ops/ro-stack/combat-sse.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const source = (readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/state-route.mjs', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const helperStart = source.indexOf('async function combatSseStateForAccount(');
 const helperEnd = source.indexOf('\nasync function ', helperStart + 1);
 const entryStart = source.indexOf("      if (viewMode === 'entry') {");
