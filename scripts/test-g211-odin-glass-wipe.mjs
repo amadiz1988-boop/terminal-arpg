@@ -26,7 +26,7 @@ const FOG_BACK = 0.045, FOG_BLUR = 0.165;
 
 // ---- node：在假 GL 上（mod＝odin-glass.mjs 模組，變異時換成改過的那份） ----
 function rig(mod, { weather = 'fog', ms = T('12:00'), map = 'prontera', on = () => true, wet = null } = {}) {
-  const u = {}, tex = new Set(), log = { storage: 0, sub: 0 }; let t = 1000;
+  const u = {}, tex = new Set(), log = { storage: 0, sub: 0, dirt: null, wipe: null }, units = {}; let t = 1000, unit = 'TEXTURE0';
   const gl = new Proxy({ drawingBufferWidth: 393, drawingBufferHeight: 805, canvas: { getBoundingClientRect: () => RECT } }, {
     get(target, key) {
       if (key in target) return target[key];
@@ -37,6 +37,9 @@ function rig(mod, { weather = 'fog', ms = T('12:00'), map = 'prontera', on = () 
       if (key === 'deleteTexture') return x => { tex.delete(x); };
       if (key === 'texStorage2D') return () => { log.storage++; };
       if (key === 'texSubImage2D') return () => { log.sub++; };
+      if (key === 'activeTexture') return k => { unit = k; };
+      if (key === 'bindTexture') return (_, x) => { units[unit] = x; };
+      if (key === 'drawArrays') return () => { log.dirt = units.TEXTURE3; log.wipe = units.TEXTURE4; }; // 一幀最後一次畫＝合成
       if (key === 'isEnabled') return () => false;
       if (key === 'getParameter') return () => null;
       return () => ({});
@@ -157,6 +160,12 @@ export async function nodeChecks(mod) {
   const cr = rig(mod); drag(cr, 11, [[4, 300], [4, 500]]); cr.frame(70); const st = cr.log.storage, sb = cr.log.sub;
   cr.g.contextRestored(); cr.frame(1);
   ok(cr.log.storage === st + 1 && cr.log.sub === sb + 1 && cr.u.uWipeOn?.[0] === 1, `context restored: wipe texture not rebuilt (storage +${cr.log.storage - st}, upload +${cr.log.sub - sb})`);
+  // N13（使用者 12/22：擦完一直閃）：擦痕圖上傳的那幾幀，合成用的髒污圖和擦痕圖仍各在自己的位置，和沒上傳的幀一樣
+  for (const [w2, o] of [['fog', {}], ['rain', { weather: 'rain', ms: T('23:00') }]]) {
+    const fl = rig(mod, o), dirt = fl.log.dirt; drag(fl, 14, [[4, 300], [4, 500]]); const s0 = fl.log.sub, wipe = fl.log.wipe; let wrong = 0;
+    for (let k = 0; k < 60; k++) { fl.frame(); if (fl.log.dirt !== dirt || fl.log.wipe !== wipe) wrong++; }
+    ok(dirt && wipe && dirt !== wipe && fl.log.sub - s0 >= 10 && wrong === 0, `flicker ${w2}: ${wrong} of 60 frames drew with a texture in the wrong place (uploads ${fl.log.sub - s0})`);
+  }
   return bad;
 }
 
@@ -302,6 +311,22 @@ async function lazyRun(page) {
   }
   return r;
 }
+// 使用者 12/22「擦完一直閃」：擦痕在的時候，相鄰兩幀整張畫面的平均差（0～255），擦痕圖上傳的那一幀和下一幀減掉其他幀（雨滴自己會動，只看跟著上傳跳的部分）
+async function flickerRun(page) {
+  const steps = w => page.evaluate(([w2, x0, x1, y]) => {
+    window.glassOn = false; window.glass.force({ weather: w2, ms: Date.parse('2026-12-10T23:00:00+08:00'), wet: w2 === 'rain' ? 1 : 0 }); window.frame(); window.frame(); window.glassOn = true; window.frame(); window.frame();
+    for (let k = 0; k <= 20; k++) { window.glass.rub('fl', x0 + (x1 - x0) * k / 20, y); window.frame(); } window.glass.rub('fl', null);
+    for (let k = 0; k < 300; k++) window.frame(); // 4.8 秒：推開的水與微霧已回來，只剩擦痕在淡
+    const proto = WebGL2RenderingContext.prototype, sub = proto.texSubImage2D; let ups = 0; proto.texSubImage2D = function (...a) { ups++; return sub.apply(this, a); };
+    const at = [[], []]; let was = window.pixels(), last = false;
+    try { for (let k = 0; k < 24; k++) { ups = 0; window.frame(); const now = window.pixels(), up = ups > 0; let s = 0; for (let i = 0; i < now.length; i++) s += Math.abs(now[i] - was[i]);
+      if (k) at[up || last ? 1 : 0].push(s / now.length); was = now; last = up; } } finally { proto.texSubImage2D = sub; }
+    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+    return { up: at[1].length, rest: at[0].length, jump: mean(at[1]) - mean(at[0]), wipe: Boolean(window.glass.diagnostics().wipe) };
+  }, [w, CX + 30, CX + PW - 30, CY + 200]);
+  const r = {}; for (const w of ['fog', 'rain']) r[w] = await steps(w);
+  return r;
+}
 // R6（R5 驗收「擦完當下邊緣漸層寬度」）：畫布緩衝＝CSS 尺寸（?hi）的雨夜，擦一道橫的（同 pixelRun 雨），只取中線上下 70 px 的列
 const EDGE_Y = CY + 200, EDGE_ROWS = [PH - 200 - 70, PH - 200 + 70]; // 緩衝列（從下往上）
 async function edgeRun(page) {
@@ -345,7 +370,7 @@ export async function measure(served = {}) {
     const on = await gestures(page, touch, true), off = await gestures(page, touch, false);
     Object.assign(on, await windowSwipe(page, touch, true)); Object.assign(off, await windowSwipe(page, touch, false));
     const listeners = await page.evaluate(() => window.listeners.filter(l => l.rubs)), glassCalls = await page.evaluate(() => window.glassCalls);
-    return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog', 'sand']), lazy: await lazyRun(page) };
+    return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog', 'sand']), lazy: await lazyRun(page), flicker: await flickerRun(page) };
   });
   // 無沙玻璃：同一道沙天擦痕，著色器只把沙那一項設 0（原檔，不吃變異）
   r.edge = (await withPage(served, async page => ({ edge: await edgeRun(page) }), '?hi')).edge;
@@ -448,6 +473,7 @@ export function check(r) {
   // R6 實量：103%；邊緣霧照霧天（rainFogLikeFog）93%
   { const back = edgeBox(r.edge.s4, r.edge.off, 290, 330) / edgeBox(r.edge.before, r.edge.off, 290, 330);
     ok(back >= 0.97, `rain: the edge fog is not back at 4 s (${(100 * back).toFixed(0)}% of before; want ≥ 97%)`); }
+  for (const [w, f] of Object.entries(r.flicker)) ok(f.wipe && f.up >= 4 && f.rest >= 4 && Math.abs(f.jump) < 0.2, `flicker ${w}: the picture jumps ${f.jump.toFixed(3)} on the frames the wipe map is uploaded (${f.up} of ${f.up + f.rest}; want < 0.2, was 3.6 fog / 0.5 rain)`);
   // R6 #916：開著有一張後製緩衝＋擦痕貼圖；關 700 幀全放掉；換天氣後霧／雨照樣擦得開（晴天沒東西可擦，只看不報錯）
   const z = r.lazy;
   ok(z.on.live >= 1 && z.on.wipe && z.on.targets, `lazy post: glass on but no buffer/wipe ${JSON.stringify(z.on)}`);
@@ -462,12 +488,14 @@ export function check(r) {
 void test('G3 擦痕（瀏覽器）：PLAN §6 三項驗證＋全螢幕／一般視窗都能擦、一般視窗照捲；淡霧區轉鏡頭、純點一下照原本、連筆；擦痕裡清楚、霧維持 8 秒、14.5 秒長回、水滴補回、沙剩 20%', { timeout: 400000 }, async t => {
   const r = await measure();
   for (const w of ['rain', 'fog', 'sand']) { const p = r.px[w], band = near(p.pts, 12), soft = box4(p.off); t.diagnostic(`${w}: before ${region(p.before, p.off, band).toFixed(2)} now ${region(p.now, soft, band).toFixed(2)} texture ${texture(p.now, soft, band).toFixed(2)}${w === 'sand' ? ` sandLeft ${(region(p.now, p.g0.now, band) / region(p.before, p.g0.before, band)).toFixed(2)}` : ''} 2s ${region(p.s2, soft, band).toFixed(2)} 4s Δ${(meanDiff(p.s4, p.before, band) - meanDiff(p.s4, p.before, (x, y) => near(p.pts, 45)(x, y) && !near(p.pts, 30)(x, y))).toFixed(2)} 8s ${region(p.s8, soft, band).toFixed(2)} 14.5s ${region(p.s14, p.off, band).toFixed(2)}`); }
+  t.diagnostic(`flicker ${JSON.stringify(r.flicker)}`);
   t.diagnostic(`scroll ${r.on.scroll}/${r.off.scroll} rubs fog ${r.on.fog.rubs} window ${r.on.window.rubs} listeners ${r.listeners.length}`);
   assert.deepEqual(check(r), []);
 });
 
 // 變異：node 的換 odin-glass.mjs（暫存目錄，同目錄的相依檔照抄）；瀏覽器的換頁面拿到的原始碼。原文必須剛好出現一次。
 const NODE_MUTANTS = {
+  uploadOnDirtUnit: ['odin-glass.mjs', 'g.activeTexture(g.TEXTURE4); const wt = wipeTexture(g); g.bindTexture', 'const wt = wipeTexture(g); g.activeTexture(g.TEXTURE4); g.bindTexture'], // 使用者 12/22 的閃爍
   wipeOff: ['odin-glass.mjs', '  wipe: true,', '  wipe: false,'],
   claimsIgnoresWiped: ['odin-glass.mjs', 'return wiped(x, y) ? Boolean(writing) :', 'return false ? Boolean(writing) :'],
   chainIgnored: ['odin-glass.mjs', 'return wiped(x, y) ? Boolean(writing) :', 'return wiped(x, y) ? false :'],
