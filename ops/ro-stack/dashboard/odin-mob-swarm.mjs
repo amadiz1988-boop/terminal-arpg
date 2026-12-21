@@ -86,3 +86,36 @@ export function installMobSwarm({ Damage, EffectManager, Entity, now = () => Dat
   MOB_SWARM.last = handle;
   return handle;
 }
+
+// R3 ①（畫面不變）：特效類別最後一個實例演完時，Legacy 立刻呼叫類別的 static free（EffectManager.js:592-595）刪掉著色器程式與類別貼圖、
+// 把 ready 設回 false，下一波第一個實例再 init 重編（Cylinder.js:395、:406-415；StrEffect.js:552-581）。群怪每 0.5～1 秒一波，等於一直重編
+// （量測 REPORT.md §6：不節流 83～188 ms/s）。這裡只把「渲染途中、清單空了」那一次釋放延後 KEEP_MS：期間同類別新實例進來就取消（沿用同一支
+// 程式與貼圖＝和一直有實例時完全一樣）；到期、換圖（EffectManager.free，Legacy 換圖時呼叫）或關掉時照原廠釋放。每個類別最多留一份、到期就還。
+export const EFFECT_KEEP = { on: true };
+export const KEEP_MS = 10000;
+export function installEffectKeep({ EffectManager, setTimer = setTimeout, clearTimer = clearTimeout, enabled = () => EFFECT_KEEP.on }) {
+  const pending = new Map(); // 特效類別 -> { gl, free, timer }
+  let inRender = 0;
+  const cancel = C => { const p = pending.get(C); if (p) { pending.delete(C); clearTimer(p.timer); } return p; };
+  const release = C => { const p = cancel(C); if (p) p.free.call(C, p.gl); };
+  const wrap = C => {
+    const free = C.free;
+    if (typeof free !== 'function' || free.keeps) return;
+    C.free = Object.assign(function (gl) {
+      if (!inRender || !enabled()) { cancel(this); return free.call(this, gl); }
+      if (!pending.has(this)) { const C2 = this; pending.set(C2, { gl, free, timer: setTimer(() => release(C2), KEEP_MS) }); }
+      return undefined;
+    }, { keeps: true });
+  };
+  const add = EffectManager.add; // oxlint-disable-line typescript/unbound-method -- saved original
+  EffectManager.add = function (effect, ...rest) {
+    const C = effect?.constructor;
+    if (typeof C === 'function' && C !== Object) { wrap(C); cancel(C); }
+    return add.call(this, effect, ...rest);
+  };
+  const render = EffectManager.render; // oxlint-disable-line typescript/unbound-method -- saved original
+  EffectManager.render = function (...args) { inRender++; try { return render.apply(this, args); } finally { inRender--; } };
+  const freeAll = EffectManager.free; // oxlint-disable-line typescript/unbound-method -- saved original
+  EffectManager.free = function (...args) { const r = freeAll.apply(this, args); for (const C of pending.keys()) release(C); return r; };
+  return { kept: () => pending.size };
+}

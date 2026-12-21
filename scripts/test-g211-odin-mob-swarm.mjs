@@ -6,7 +6,7 @@
 // 假 Legacy：Damage.add／render 與 EffectManager.spam* 照 Damage.js:270／:522、EffectManager.js:410 add（實例進清單）、:582 free（演完時呼叫）。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DOWN_FPS, DOWN_MS, LEVELS, MOB_SWARM, UP_FPS, UP_MS, installMobSwarm } from '../ops/ro-stack/dashboard/odin-mob-swarm.mjs';
+import { DOWN_FPS, DOWN_MS, EFFECT_KEEP, KEEP_MS, LEVELS, MOB_SWARM, UP_FPS, UP_MS, installEffectKeep, installMobSwarm } from '../ops/ro-stack/dashboard/odin-mob-swarm.mjs';
 
 const TYPE = { HEAL: 1, MISS: 2, DAMAGE: 4, ENEMY: 8, COMBO: 16, COMBO_FINAL: 32, SP: 64, CRIT: 128, LUCKY: 256, ENDURE: 512, COMBO_B: 1024 };
 const Entity = { TYPE_PC: 0, TYPE_MOB: 5 };
@@ -140,4 +140,74 @@ test('reset（離圖）：計數歸零，等級保留', () => {
   assert.equal(r.swarm.state().effects, 0);
   old.forEach(r.end); // 離圖前的特效之後才演完：不扣成負數
   assert.equal(r.swarm.state().effects, 0);
+});
+
+// R3 ①：特效類別資源延後釋放。假 Legacy 照 EffectManager.js:410-418（新清單設 needInit）、:509-511（!ready && needInit 才 init）、
+// :592-595（渲染途中清單空了呼叫 constructor.free）、:451-468（換圖 free：每個還有清單的類別 constructor.free）。類別照 Cylinder.js:395-415（init 設 ready、free 設回 false）。
+function effects({ install = true } = {}) {
+  const lists = new Map(), timers = new Map(); let id = 0;
+  const EM = {
+    add(effect) { const C = effect.constructor; if (!lists.has(C)) { lists.set(C, []); C.needInit = true; } lists.get(C).push(effect); },
+    render(gl) { for (const [C, list] of lists) { if (!C.ready && C.needInit) { C.init(gl); C.needInit = false; } const left = list.filter(e => !e.done); list.length = 0; list.push(...left); if (!list.length) { C.free(gl); lists.delete(C); } } },
+    free(gl) { for (const [C] of lists) C.free(gl); lists.clear(); },
+  };
+  class Fx { static init() { this.inits++; this.ready = true; } static free() { this.frees++; this.ready = false; } }
+  class Sub extends Fx {}
+  for (const C of [Fx, Sub]) Object.assign(C, { inits: 0, frees: 0, ready: false });
+  EFFECT_KEEP.on = true;
+  const keep = install ? installEffectKeep({ EffectManager: EM, setTimer: (fn, ms) => { timers.set(++id, { fn, ms }); return id; }, clearTimer: t => timers.delete(t) }) : null;
+  const wave = (C = Fx) => { const e = new C(); EM.add(e, {}); EM.render('gl'); e.done = true; EM.render('gl'); }; // 一波：進場、畫一幀、演完、下一幀清單空
+  const expire = () => { for (const [k, t] of timers) { timers.delete(k); t.fn(); } };
+  return { EM, Fx, Sub, keep, wave, expire, timers };
+}
+
+test('特效保留：原廠每一波都重編（改前基準）；包了之後連續幾波只編一次、畫面用同一支程式', () => {
+  const legacy = effects({ install: false });
+  for (let i = 0; i < 5; i++) legacy.wave();
+  assert.deepEqual([legacy.Fx.inits, legacy.Fx.frees], [5, 5]);
+  const r = effects();
+  for (let i = 0; i < 5; i++) r.wave();
+  assert.deepEqual([r.Fx.inits, r.Fx.frees, r.Fx.ready, r.keep.kept()], [1, 0, true, 1]);
+  assert.deepEqual([...r.timers.values()].map(t => t.ms), [KEEP_MS], '每個類別最多一個到期計時');
+});
+
+test('特效保留：到期照原廠釋放，下一波再編；換圖（EffectManager.free）立刻全部釋放', () => {
+  const r = effects();
+  r.wave(); r.expire();
+  assert.deepEqual([r.Fx.inits, r.Fx.frees, r.Fx.ready, r.keep.kept()], [1, 1, false, 0]);
+  r.wave();
+  assert.equal(r.Fx.inits, 2);
+  r.EM.free('gl');
+  assert.deepEqual([r.Fx.frees, r.keep.kept(), r.timers.size], [2, 0, 0]);
+  r.expire();
+  assert.equal(r.Fx.frees, 2, '計時已取消，不會再釋放一次');
+});
+
+test('特效保留：換圖時還有實例的類別照原廠釋放一次；關掉（EFFECT_KEEP.on=false）＝原廠行為；子類別各自計', () => {
+  const r = effects();
+  r.EM.add(new r.Fx(), {}); r.EM.render('gl'); r.EM.free('gl');
+  assert.deepEqual([r.Fx.inits, r.Fx.frees, r.keep.kept()], [1, 1, 0]);
+  EFFECT_KEEP.on = false;
+  r.wave(); r.wave();
+  assert.deepEqual([r.Fx.inits, r.Fx.frees, r.keep.kept()], [3, 3, 0]);
+  EFFECT_KEEP.on = true;
+  r.wave(); r.wave(r.Sub); r.wave(r.Sub);
+  assert.deepEqual([r.Sub.inits, r.Sub.frees, r.keep.kept()], [1, 0, 2]);
+  r.expire();
+  assert.deepEqual([r.Fx.frees, r.Sub.frees, r.Sub.ready], [4, 1, false]);
+});
+
+test('特效保留：還有實例在演時絕不釋放；渲染以外直接呼叫 free 立刻照原廠、不留到期再放一次；類別只包一次', () => {
+  const r = effects();
+  r.wave();
+  const wrapped = r.Fx.free; // oxlint-disable-line typescript/unbound-method -- identity check only
+  const live = new r.Fx(); r.EM.add(live, {}); r.EM.render('gl'); // 保留中又來一隻、還沒演完
+  r.expire();
+  assert.deepEqual([r.Fx.frees, r.Fx.ready, r.Fx.inits], [0, true, 1], '在用的程式不可被到期釋放');
+  live.done = true; r.EM.render('gl'); r.wave();
+  assert.equal(r.Fx.free, wrapped, '同一類別只包一層'); // oxlint-disable-line typescript/unbound-method -- identity check only
+  r.Fx.free('gl'); // 渲染以外（例如換圖流程）直接呼叫
+  assert.deepEqual([r.Fx.frees, r.keep.kept()], [1, 0]);
+  r.expire();
+  assert.equal(r.Fx.frees, 1, '已取消的保留不再釋放第二次');
 });
