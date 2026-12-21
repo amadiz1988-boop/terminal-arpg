@@ -142,6 +142,7 @@
     "scripts/test-g211-odin-rbl-oneshot.mjs",
     "scripts/test-g211-odin-rbl-effect-free.mjs",
     "scripts/test-g211-odin-mob-hpbar.mjs",
+    "scripts/test-g211-odin-mob-swarm.mjs",
     "scripts/test-g211-odin-rbl-texture-once.mjs",
     "scripts/test-g211-odin-rbl-lazy-frames.mjs",
     "scripts/test-g211-odin-resume-freeze.mjs",
