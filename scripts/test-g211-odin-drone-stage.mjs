@@ -51,6 +51,7 @@ try {
   stage.size(${W}, ${H}, 1);
   MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
   const feed = stage.open();
+  window.remap = base => { feed.feed(undefined, base); MapRenderer.onLoad(); Renderer.render(MapRenderer.onRender); }; // 換圖：伺服器的 base ＋ Legacy 載完
   const cells = new Float32Array(400 * 400 * 5);
   for (let i = 0; i < 400 * 400; ++i) cells[i * 5 + 4] = Altitude.TYPE.WALKABLE;
   feed.feed(undefined, { k: 'base', map: 'prontera', self: { id: 10, kd: 'pc', cls: 0, x: 150, y: 150, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'n', look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] } });
@@ -207,8 +208,63 @@ const entry = async page => {
   assert.deepEqual(await page.evaluate(() => window.events.map(e => [e.on, e.auto])), [[true, false], [true, false], [false, true]], 'the page heard: on (自動), on (主動), then off on its own');
 };
 
-const SCENARIOS = { noCommands, restores, entry };
+// town-auto（使用者 12/22）：同一顆鈕三段（自動 → 主動 → 角色視角）、自動中真的手指拖曳不中斷、停手交還、點一下不算、各種離開都收乾淨。
+const state = page => page.evaluate(() => { const v = s => { const n = document.querySelector(s); return Boolean(n && n.getClientRects().length); }, a = window.d().auto, b = document.querySelector('.odin-fs-immersive');
+  return { stage: b.firstElementChild.dataset.stage ?? '', label: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), stick: v('.odin-explore-stick'), up: v('.odin-drone-up'), home: v('.odin-drone-home'), tour: v('.odin-tour'), auto: a.on, hand: a.hand, landing: a.landing, on: window.d().on, moves: a.pilot?.moves ?? 0 }; });
+const pose = page => page.evaluate(() => window.d().pose);
+const moved = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.h - b.h);
+async function swipe(page, x, y, steps) { // 真的觸控（CDP），不是滑鼠
+  const cdp = await page.context().newCDPSession(page), at = (px, py) => [{ x: px, y: py, id: 7 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(x, y) });
+  for (const [dx, dy] of steps) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(x + dx, y + dy) }); await page.clock.runFor(33); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.clock.runFor(33); await cdp.detach();
+}
+async function auto(page) {
+  assert.equal(await press(page, '.odin-fs-full'), true); await page.clock.runFor(3100);
+  const was = await cam(page); assert.equal(await press(page, '.odin-fs-immersive'), true); await page.clock.runFor(200);
+  return was;
+}
+const three = async page => {
+  const was = await auto(page); let s = await state(page);
+  assert.deepEqual([s.stage, s.pressed, s.auto, s.stick, s.up, s.home, s.tour], ['自動', 'true', true, false, false, true, false], '第一段：馬上自動飛，沒有搖桿、升降、教學');
+  assert.match(s.label, /沉浸探索：自動中/);
+  assert.notDeepEqual((await cam(page)).vFov, 45, '從角色視角的鏡片滑過去，不硬切');
+  const a = await pose(page); await page.clock.runFor(8000); assert.ok(moved(a, await pose(page)) > 5, '不碰也在飛');
+  await swipe(page, 90, 640, [[0, 0]]); assert.equal((await state(page)).hand, false, '點一下不算'); // 左下角：主動探索時那裡是搖桿
+  const y0 = (await pose(page)).yaw; await swipe(page, 90, 640, Array.from({ length: 12 }, (_, k) => [k * 14, 0])); s = await state(page);
+  assert.deepEqual([s.auto, s.hand], [true, true], '拖曳：換玩家看，自動沒停'); assert.ok(Math.abs((await pose(page)).yaw - y0) > 25, '左下角也轉得動');
+  await page.clock.runFor(300); const b = await pose(page); await page.clock.runFor(3000); const c = await pose(page); assert.ok(moved(b, c) > 0.5, '拖著、停手時路線照飛'); assert.ok(Math.abs(c.yaw - b.yaw) < 0.5, '4 秒內是玩家的視角');
+  await page.clock.runFor(4000); assert.equal((await state(page)).hand, false, '停手 4 秒＋ 3 秒內轉回自動');
+  await press(page, '.odin-fs-immersive'); await page.clock.runFor(300); s = await state(page);
+  assert.deepEqual([s.stage, s.auto, s.on, s.stick, s.up], ['主動', false, true, true, true], '第二段：主動探索，搖桿出來');
+  await page.clock.runFor(3000); const p = await pose(page); await page.clock.runFor(40000); s = await state(page); assert.ok(moved(p, await pose(page)) < 0.3 && !s.auto, '主動放著 40 秒：不自己接手');
+  await press(page, '.odin-fs-immersive'); await page.clock.runFor(200); s = await state(page); assert.deepEqual([s.stage, s.pressed, s.landing], ['', 'false', true], '第三段：滑回角色');
+  await page.clock.runFor(3000); assert.deepEqual(await cam(page), was, '滑完就是原來的角色視角'); assert.deepEqual(await page.evaluate(() => window.sent), [], '三段都沒有送角色指令');
+};
+const leaves = async page => {
+  for (const how of ['app', 'close', 'exploring', 'map']) for (const manualToo of how === 'app' ? [false] : [false, true]) {
+    await auto(page); await page.clock.runFor(4000); if (manualToo) { await press(page, '.odin-fs-immersive'); await page.clock.runFor(200); }
+    if (how === 'app') { // 切出 App 一分鐘：畫面停住，回來接著飛
+      const a = await pose(page); await page.clock.fastForward(60000); await page.clock.runFor(33); assert.ok(moved(a, await pose(page)) < 4, '回來不快轉'); const n = await pose(page); await page.clock.runFor(4000);
+      assert.ok((await state(page)).auto && moved(n, await pose(page)) > 1, '照原本那一段繼續飛'); await press(page, '.odin-fs-close');
+    } else if (how === 'close') await press(page, '.odin-fs-close');
+    else if (how === 'exploring') { await page.evaluate(() => { window.allowed = false; }); await page.clock.runFor(100); await page.evaluate(() => { window.allowed = true; }); } // 死亡、開始狩獵：Native 收回可探索
+    else await page.evaluate(() => { window.remap({ k: 'base', map: 'prontera', self: { id: 10, kd: 'pc', cls: 0, x: 60, y: 60, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'n', look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] } }); });
+    await new Promise(ok => setTimeout(ok, 300)); await page.clock.runFor(600); const s = await state(page);
+    assert.deepEqual([s.on, s.auto, s.landing, s.stage, s.pressed, (await cam(page)).hero, (await cam(page)).fade === 'off'], [false, false, false, '', 'false', true, false], `${how}${manualToo ? '（主動）' : '（自動）'}：收乾淨`);
+    await press(page, '.odin-fs-close'); await page.clock.runFor(200);
+  }
+};
+const noWorker = async page => { // 柱高圖的 Worker 壞掉：用粗的，按了照樣飛
+  assert.equal((await d(page)).coarse, true); await auto(page); const a = await pose(page); await page.clock.runFor(10000);
+  assert.ok((await state(page)).moves > 0 && moved(a, await pose(page)) > 5, '沒有 Worker、沒有烘焙表也飛');
+};
+
+const SCENARIOS = { noCommands, restores, entry, three, leaves };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`drone stage: ${name}`, { timeout: 180000 }, () => run({}, scenario));
+
+SCENARIOS.noWorker = noWorker;
+void test('drone stage: noWorker', { timeout: 180000 }, () => run({ 'odin-drone-worker.mjs': 'throw 1;' }, noWorker));
 
 // [名稱, 檔, 原文（檔內恰一次）, 變異, 該殺它的情境]
 const MUTANTS = [
@@ -226,6 +282,10 @@ const MUTANTS = [
   ['結束不還原霧', HUNT, 'fadeBack(); fogDown();', 'fadeBack();', 'restores'],
   ['回到角色不放開沉浸鈕', FS, 'if (event.detail?.auto && directed) off(); else paint();', 'paint();', 'restores'],
   ['不能探索也開空拍機', HUNT, 'if (on && exploring() && droneStart(tick)) return;', 'if (on && droneStart(tick)) return;', 'entry'],
+  ['第一段不是自動', HUNT, '    drone.explore(true); // 按鈕第一段＝自動探索\n', '', 'three'],
+  ['第二下直接回角色', FS, "    if (p?.auto?.()) { p.explore(false); gyroSum = [0, 0]; paint(); return; }", '', 'three'],
+  ['自動中左下角還是搖桿', EXPLORE, '!piloted() && stickArea(event.clientX', 'stickArea(event.clientX', 'three'],
+  ['離開全螢幕用滑的（鏡頭留在天上）', STAGE, 'immersive.set(false, Renderer.tick, true);', 'immersive.set(false);', 'leaves'],
   ['飛行中被收回探索不結束', HUNT, '    if (!exploring() && !drone.landing()) { droneEnd(true); return false; }\n', '', 'entry'],
 ];
 for (const [name, file, from, to, scenario] of MUTANTS) void test(`mutant killed: ${name}`, { timeout: 180000 }, async () => {

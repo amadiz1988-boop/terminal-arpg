@@ -486,7 +486,7 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
     },
     stop() { on = exploring = false; pilot = shift = hand = null; pose = null; cam = null; view = null; drag = null; mx = my = lift = dollyPx = 0; },
     // 自動探索（true）／主動（false）：從自動切到主動＝從現在的位置、角度、速度接手，煞車放軟 2 秒
-    explore(v) { if (!on || exploring === Boolean(v)) return; exploring = Boolean(v); mx = my = lift = dollyPx = 0; drag = null; hand = null; zoomT = 1; if (!exploring) { pilot = null; hold = null; yawT = pose.yaw; pitchT = pose.pitch; glide = DRONE.glide; } },
+    explore(v) { if (!on || exploring === Boolean(v)) return; exploring = Boolean(v); mx = my = lift = dollyPx = 0; drag = null; hand = null; zoomT = 1; if (!exploring) { pilot = null; hold = null; yawT = pose.yaw; pitchT = pose.pitch; glide = DRONE.glide; const lag = DRONE.camTime / 2; pose.x += camV[0] * lag; pose.y += camV[1] * lag; pose.h += camV[2] * lag; } }, // lag：鏡頭追機身有固定落後（follow3），機身先放到前面，鏡頭才接著原速走
     exploring: () => exploring,
     landing: () => Boolean(shift?.to),
     view: () => (view ? { eye: [...view.eye], yaw: view.yaw, pitch: view.pitch, fov: view.fov } : null),

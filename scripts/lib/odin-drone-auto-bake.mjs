@@ -5,7 +5,7 @@
 //   （韓文就是物件名，bake-odin-gfx-scene.mjs:3-5）。柱高圖、飛行框都 import 手動空拍機同一份函式（odin-drone.mjs），不另寫一套。
 import { DRONE, EMPTY, dilate } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
 
-export const ALGO = 'town-auto-1'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
+export const ALGO = 'town-auto-2'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
 export const BAKE = Object.freeze({
   frontSpread: 60, // 正面 ±60°（r4 使用者：要拍到正面）
   buildingMinR: 6, // 建築類（宮殿、教堂、店、公會…）外接圓半徑 < 6 格不當主體
@@ -182,8 +182,8 @@ export function gatesOf(raw, w) {
     const part = [], stack = [s]; seen[s] = 1;
     while (stack.length) { const at = stack.pop(); part.push(at); for (const k of [at - 1, at + 1, at - PW, at + PW]) if (k >= 0 && k < seen.length && !seen[k] && raw.top[k] !== EMPTY && roofed(k)) { seen[k] = 1; stack.push(k); } }
     if (part.length < 4) continue;
-    let best = null;
-    for (const at of part.filter((_, k) => k % Math.ceil(part.length / 12) === 0)) for (let a = 0; a < 180; a += 15) {
+    const [mx0, my0] = part.map(xy).reduce((a, b) => [a[0] + b[0] / part.length, a[1] + b[1] / part.length], [0, 0]); let best = null; // 從最靠近中間的點開始找：路線走在洞的正中
+    for (const at of part.map(at => [Math.hypot(xy(at)[0] - mx0, xy(at)[1] - my0), at]).sort((a, b) => a[0] - b[0]).slice(0, 12).map(x => x[1])) for (let a = 0; a < 180; a += 15) {
       const [cx, cy] = xy(at), ux = Math.sin(a * DEG), uy = Math.cos(a * DEG), ends = []; let top = Infinity, inside = 0;
       for (const k of [-1, 1]) {
         let d = 0, clear = 0;

@@ -44,7 +44,7 @@ export function measure(world, table, frames, { subjects = table?.subjects ?? []
       if (mod.blankFrac(f.eye, f.yaw, f.pitch, aspect, rect, world.gMin, 8, 14, f.fov) > 0) o.blank++;
       const seen = subjects.filter(s => auto.inFrame(w, f.eye, f.yaw, f.pitch, s)), ok = seen.length || g || f.kind === 'follow'; if (ok) { o.known += 0.2; un = 0; } else o.unknownMax = Math.max(o.unknownMax, un += 0.2);
       const r = reach(world, f), far = Math.min(60, 0.24 * Math.min(world.box.x1 - world.box.x0, world.box.y1 - world.box.y0));
-      const close = g || r <= 27 || seen.some(s => Math.hypot(s.x - f.eye[0], s.y - f.eye[1]) - s.R <= 20); // 近：正中央 27 格內，或入鏡的主體表面 20 格內
+      const close = g || r <= 27 || seen.some(s => Math.hypot(s.x - f.eye[0], s.y - f.eye[1]) <= auto.closeTo(s) * 1.35); // 近：正中央 27 格內，或入鏡的主體快佔滿直式畫面
       if (close) { o.near += 0.2; if (phase === 'far') phase = 'near'; } else if (r >= far) { o.far += 0.2; if (phase === 'near' && farSeen) o.cycles++; phase = 'far'; farSeen = 1; }
     }
     const q = frames[i - 1]; if (!q || skip(q.t)) return;
