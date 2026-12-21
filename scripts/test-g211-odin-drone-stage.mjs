@@ -63,7 +63,7 @@ try {
   GraphicsSettings.occluderFade = 'fade'; // the player's own setting (Legacy's default is off): the drone turns it off and must give it back
   // The drone's controls as the page gets them (stage.drone()), with a recorder in between: what the stick, the keys and the lift buttons sent it.
   window.pads = [];
-  const drone = () => { const p = stage.drone(); return p && { stick: (x, y) => { window.pads.push(['stick', x, y]); p.stick(x, y); }, lift: v => { window.pads.push(['lift', v]); p.lift(v); }, home: () => { window.pads.push(['home']); p.home(); } }; };
+  const drone = () => { const p = stage.drone(); return p && { ...p, stick: (x, y) => { window.pads.push(['stick', x, y]); p.stick(x, y); }, lift: v => { window.pads.push(['lift', v]); p.lift(v); }, home: () => { window.pads.push(['home']); p.home(); } }; };
   window.sent = []; window.events = [];
   document.addEventListener('odin-drone', e => window.events.push(e.detail));
   window.x = createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok', storage: null, drone,
@@ -119,12 +119,13 @@ const press = (page, name) => page.evaluate(n => { const b = document.querySelec
 const cam = page => page.evaluate(() => window.cam());
 const d = page => page.evaluate(() => window.d());
 const ui = page => page.evaluate(() => { const u = window.ui(); return { pad: u.pad, pressed: u.pressed, notice: u.notice ? !u.notice.hidden : false }; });
+const manual = async page => { for (let k = 0; k < 2; k++) { assert.equal(await press(page, '.odin-fs-immersive'), true); await page.clock.runFor(100); } }; // town-auto：第一下是自動探索，第二下才是手動（主動探索）
 async function fly(page) {
   assert.equal(await press(page, '.odin-fs-full'), true); await page.clock.runFor(100);
   await finger(page, ...UPPER, [[30, 0], [70, 0]], 100); await page.clock.runFor(3000); // the player turned Legacy's camera first (not the map entry's)
   const was = await cam(page);
   assert.notEqual(was.angle[1], 0, 'turned: what comes back is the player camera, not a reset');
-  assert.equal(await press(page, '.odin-fs-immersive'), true); await page.clock.runFor(500);
+  await manual(page); await page.clock.runFor(500);
   assert.deepEqual([(await d(page)).on, (await d(page)).director, (await ui(page)).pressed, (await ui(page)).pad], [true, false, 'true', true], 'town + exploring: the button is the drone, with its pad');
   return was;
 }
@@ -174,6 +175,9 @@ const restores = async page => {
     else if (how === 'button') assert.equal(await press(page, '.odin-fs-immersive'), true);
     else { await page.keyboard.down('Escape'); await page.keyboard.up('Escape'); }
     await page.clock.runFor(100);
+    assert.deepEqual([(await d(page)).pad, (await ui(page)).pressed, (await ui(page)).pad], [false, 'false', false], `${how}: the button and the pad let go at once`);
+    assert.notDeepEqual((await cam(page)).angle, was.angle, `${how}: town-auto 滑回去，不硬切`);
+    await page.clock.runFor(3000); // DRONE.land：最長 2.8 秒
     assert.deepEqual(await cam(page), was, `${how}: Legacy's camera as it was (angle, zoom, goals, lens, far, fog, OccluderFade, the hero)`);
     assert.deepEqual([(await d(page)).on, (await d(page)).pad, (await ui(page)).pressed, (await ui(page)).pad], [false, false, 'false', false], `${how}: off, the button let go`);
     await page.clock.runFor(1000);
@@ -200,7 +204,7 @@ const entry = async page => {
   await page.clock.runFor(200);
   assert.deepEqual([(await d(page)).on, (await ui(page)).pressed, (await ui(page)).pad], [false, 'false', false], 'exploring taken away: the drone ends, the button let go');
   assert.deepEqual(await cam(page), was, 'and the camera is back as it was');
-  assert.deepEqual(await page.evaluate(() => window.events.map(e => [e.on, e.auto])), [[true, false], [false, true]], 'the page heard: on, then off on its own');
+  assert.deepEqual(await page.evaluate(() => window.events.map(e => [e.on, e.auto])), [[true, false], [true, false], [false, true]], 'the page heard: on (自動), on (主動), then off on its own');
 };
 
 const SCENARIOS = { noCommands, restores, entry };
@@ -216,13 +220,13 @@ const MUTANTS = [
   ['結束不還原 zoom', HUNT, 'Camera.zoom = before.zoom; ', '', 'restores'],
   ['結束不還原鏡片', HUNT, 'project(before.fov); before = null;', 'before = null;', 'restores'],
   ['結束不還原 OccluderFade', HUNT, 'drone.stop(); wanted = false; landed = auto; fadeBack();', 'drone.stop(); wanted = false; landed = auto;', 'restores'],
-  ['結束不跟回人物', HUNT, '    if (Session.Entity) Camera.setTarget(Session.Entity);\n    emit(false, auto);', '    emit(false, auto);', 'restores'],
+  ['結束不跟回人物', HUNT, '    if (Session.Entity) Camera.setTarget(Session.Entity);\n    if (!told)', '    if (!told)', 'restores'],
   ['關掉時照舊重設成地圖入口', STAGE, '      if (flew) return;\n', '', 'restores'],
   ['霧不跟高度', HUNT, '    const [x, y, h] = out.view.eye; fogUp(Math.max(0, h - safe(() => Altitude.getCellHeight(x, y), 0)));\n', '', 'restores'],
   ['結束不還原霧', HUNT, 'fadeBack(); fogDown();', 'fadeBack();', 'restores'],
-  ['回到角色不放開沉浸鈕', FS, 'if (event.detail?.auto && directed) direct(); else paint();', 'paint();', 'restores'],
+  ['回到角色不放開沉浸鈕', FS, 'if (event.detail?.auto && directed) off(); else paint();', 'paint();', 'restores'],
   ['不能探索也開空拍機', HUNT, 'if (on && exploring() && droneStart(tick)) return;', 'if (on && droneStart(tick)) return;', 'entry'],
-  ['飛行中被收回探索不結束', HUNT, '    if (!exploring()) { droneEnd(true); return false; }\n', '', 'entry'],
+  ['飛行中被收回探索不結束', HUNT, '    if (!exploring() && !drone.landing()) { droneEnd(true); return false; }\n', '', 'entry'],
 ];
 for (const [name, file, from, to, scenario] of MUTANTS) void test(`mutant killed: ${name}`, { timeout: 180000 }, async () => {
   const source = read(file);

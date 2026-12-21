@@ -1,35 +1,35 @@
-// G8L-211 空拍機自動探索：烘焙分析（只在建置機跑，不進手機 bundle）。g211-drone-auto PLAN r3 §3 ＋ r4 使用者 12/10：
-//   ①主體只挑有意義的地標：獨一無二的大模型、噴水池、城堡、教堂、鐘樓、城門、拱門、橋、市集棚、宮殿、亭、雕像；重複出現的同款房屋（民家）一律不當主體。
-//   ②每個主體烘出「正面」：模型的兩組軸向（RSW 旋轉角的正負號各一組）裡，面向最開闊可走區（廣場、街道）的那一面。
-//   ③每個主體的「安全觀看殼」：環面座標 (θ 方位、φ 仰角、d 水平距離) 的盒子，盒內每個取樣點都過：在飛行框內（隨高度內縮，同手動版）、不撞、
-//     主體 5 點中 ≥ 4 點看得到、近牆射線 ≤ 15%、畫面四角不露白。只存範圍，不存任何鏡頭或路線（PLAN r3 §3.5）。
+// G8L-211 城鎮自動探索：烘焙分析（只在建置機跑，不進手機 bundle）。g211-drone-auto PLAN r3 §3 的主體判定照舊；g211-town-auto 起鏡頭全部在手機現場排，
+// 表只留兩樣：①主體：獨一無二的大模型、噴水池、城堡、教堂、鐘樓、城門、拱門、橋、宮殿、亭、雕像（重複出現的同款房屋不收）和它的正面；
+// ②門洞：可走、上面有屋頂、淨空夠空拍機平飛穿過、兩頭都通的直線（gatesOf）。
 // 原廠對照：RO 客戶端的地圖沒有任何地標／鏡頭資料（只有 RSW 模型清單，Loaders/World.js:190-205）；模型分類照畫面增強烘焙同一做法，看原廠 RSM 檔名
-//   （韓文就是物件名，bake-odin-gfx-scene.mjs:3-5）。柱高圖、碰撞、飛行框、不露白都 import 手動空拍機同一份函式（odin-drone.mjs），不另寫一套。
-import { DRONE, EMPTY, dilate, footK, hmax, pitchFloor } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
+//   （韓文就是物件名，bake-odin-gfx-scene.mjs:3-5）。柱高圖、飛行框都 import 手動空拍機同一份函式（odin-drone.mjs），不另寫一套。
+import { DRONE, EMPTY, dilate } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
 
-export const ALGO = 'A1-r5-1'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
+export const ALGO = 'town-auto-1'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
 export const BAKE = Object.freeze({
-  aspect: 384 / 672, // 直式手機（沉浸全螢幕的主要模式；橫式時執行期保險會擋掉露白的候選）
-  thetaStep: 7.5, phi: [14, 20, 26, 32, 38, 44, 50, 56, 62, 68], dNodes: 8, // 環面格子：方位 48 格、仰角 10 層、距離 8 層（等比）
-  margin: 1, // 碰撞再多留 1 格（手動版 floor＝max(地面＋2, 柱＋r＋0.5)，殼再加 1）
-  wallNear: 6, wallMax: 0.15, // 近牆：畫面 5×9 條射線，6 格內打到東西的比例 ≤ 15%（PLAN §3.3 條件 3）
-  visNeed: 4, // 主體 5 個取樣點至少 4 點沒被擋
-  floorGap: -8, // 不露白下限最多比「正對主體的俯角」陡 8°：手動版雲台會把俯仰夾在下限（odin-drone.mjs frame），主體在畫面上移 ≤ 8°（半個畫面高 22.5°），
-  // 仍在畫面上半；r4 初版取 +2°（下限比正對還淺），靠近地圖邊的大聖堂、城堡一個盒子都沒有（地圖外沒有天空，低俯角往外看必露白）
-  minTheta: 3, minPhi: 1, minD: 1, maxBoxes: 8, // 盒子最小：方位 22.5°、仰角 1 層（6°）、距離 1 層（r5：r4 是 2 層，騎士團、斐揚城門合格點只在窄距離帶，一個盒子都沒有）；每主體最多 8 盒
   frontSpread: 60, // 正面 ±60°（r4 使用者：要拍到正面）
   buildingMinR: 6, // 建築類（宮殿、教堂、店、公會…）外接圓半徑 < 6 格不當主體
   clusterGap: 6, // 兩個候選模型外框相距 < 6 格就合成同一個主體（拱門＋握手石像、噴水池＋銅像）
-  colCell: 8, // 高度柱場：8×8 格一塊
+  gateClear: 4, gateOut: 10, gateLong: 16, // 門洞：淨空 ≥ 4 格（離地 2＋半徑 1.5＋餘量）、兩頭各要有 10 格直路、洞深 ≤ 16 格
   // r5（中控看片：民宅仍被當主體）：一般建築只收「全城唯一的模型」且體積排前 bigTop 名、又至少是重複民宅中位體積的 bigK 倍；地標類（字典 tier ≥ 2）同款最多
   // landmarkRepeat 座（普隆德拉兩座鐘樓、三座城門是成對的地標，不是民宅）；超過就是街景小物（斐揚 8 座小橋）
-  bigTop: 3, bigK: 2.5, landmarkRepeat: 4,
+  bigTop: 6, bigK: 1.8, landmarkRepeat: 4, enough: 6, // enough：主體不到 6 個就從不是民宅、同款 ≤ 2 棟的大建物由大到小補
+  // town-auto：3／2.5 → 6／1.8（一鏡到底要一路有下一個主體接，90 秒要換得出不同的招式）
 });
 
 // ---- 主體字典（看 RSM 檔名；韓文是原廠物件名）。tier 3＝地標（出現機率最高）、2＝次地標、1＝獨一無二的大建物。
 const LEX = [
   [/대성당|성당|교회/, 'church', '大聖堂', 3],
-  [/성입구$|성$/, 'castle', '城堡', 3],
+  [/성입구$|성$|^성_(중앙|입구)/, 'castle', '城堡', 3],
+  [/신전|피라미드|스핑크스/, 'temple', '神殿', 3],
+  [/불상|부처/, 'statue', '佛像', 3],
+  [/^절|사원|사찰|파고다/, 'temple', '寺院', 3],
+  [/수도원/, 'temple', '修道院', 3], [/신사입구|신사$/, 'temple', '神社', 3], [/천수각/, 'castle', '天守閣', 3], [/곤륜(천|풍|지)$|중정문/, 'palace', '崑崙殿', 3],
+  [/카지노/, 'hall', '賭場', 3], [/카프라본사/, 'hall', '卡普拉總部', 3], [/추장집/, 'hall', '酋長家', 3],
+  [/등대/, 'tower', '燈塔', 3],
+  [/풍차/, 'tower', '風車', 3],
+  [/비공정|비행선/, 'ship', '飛空艇', 3],
+  [/범선|함선|유람선/, 'ship', '帆船', 3],
   [/성_앞문|성문|대문/, 'gate', '城門', 3],
   [/다리입구|아치/, 'arch', '拱門', 3],
   [/궁(?!이)/, 'palace', '宮殿', 3], // 아궁이＝灶，不是宮
@@ -39,6 +39,11 @@ const LEX = [
   [/동상|석상|조각상/, 'statue', '雕像', 2],
   [/팔각정|육각정|정자/, 'pavilion', '亭子', 2],
   [/탑/, 'tower', '塔', 2],
+  [/아레나|경기장|투기장/, 'hall', '競技場', 2],
+  [/학교|academy|대학/i, 'hall', '學院', 2],
+  [/길드|연금술사$|소서러$|전직소/, 'hall', '公會', 2], [/박물관$/, 'hall', '博物館', 2], [/연구소|과학자건물/, 'hall', '研究所', 2], [/기차역/, 'hall', '火車站', 2], [/공항건물01/, 'hall', '機場', 2], [/호텔/, 'hall', '飯店', 2],
+  [/공장|제철|발전/, 'hall', '工廠', 2],
+  [/크레인/, 'tower', '吊車', 2],
   [/상점0|천막|노점/, 'stall', '市集', 2],
   [/무기점/, 'shop', '武器店', 1], [/도구점/, 'shop', '道具店', 1], [/기사단/, 'hall', '騎士團', 1], [/교역소/, 'shop', '交易所', 1],
   [/직업소개소/, 'hall', '職業介紹所', 1], [/주점/, 'shop', '酒館', 1], [/여관/, 'shop', '旅館', 1], [/도서관/, 'hall', '圖書館', 1], [/협회/, 'hall', '公會', 1],
@@ -55,12 +60,12 @@ const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 export function decodeRaw(raw) {
   const bin = (s, T) => { const b = Buffer.from(s, 'base64'); return new T(b.buffer, b.byteOffset, b.byteLength / T.BYTES_PER_ELEMENT); };
   const ground = typeof raw.ground === 'string' ? bin(raw.ground, Float32Array) : raw.ground, top = typeof raw.top === 'string' ? bin(raw.top, Int16Array) : raw.top;
-  const types = typeof raw.types === 'string' ? bin(raw.types, Uint8Array) : raw.types;
-  return { ...raw, ground, top, types };
+  const types = typeof raw.types === 'string' ? bin(raw.types, Uint8Array) : raw.types, under = typeof raw.under === 'string' ? bin(raw.under, Int16Array) : raw.under;
+  return { ...raw, ground, top, types, under };
 }
 
 // 世界查詢（實體座標：格中心是整數；柱子 0.5 格一根，同 odin-drone.mjs pillarAt）
-export function worldOf(raw, aspect = BAKE.aspect) {
+export function worldOf(raw) {
   const { W, H, ground, top, types } = raw, P = DRONE.per, PW = W * P, PH = H * P, water = Number.isFinite(raw.water) ? raw.water : -Infinity;
   const topR = dilate(top, PW, PH);
   const cellG = (x, y) => { const i = Math.round(x), j = Math.round(y); if (i < 0 || j < 0 || i >= W || j >= H) return -Infinity; return Math.max(ground[j * W + i], water); };
@@ -68,12 +73,8 @@ export function worldOf(raw, aspect = BAKE.aspect) {
   const solid = (x, y) => Math.max(cellG(x, y), col(top, x, y)); // 這一點最高的實體（地面或模型）
   const walkable = (x, y) => { const i = Math.round(x), j = Math.round(y); return i >= 0 && j >= 0 && i < W && j < H && (types[j * W + i] & 2) !== 0; };
   let gMin = Infinity; for (let i = 0; i < ground.length; i++) gMin = Math.min(gMin, ground[i]);
-  // 飛行框與不露白（同 odin-drone.mjs createDrone worldNow）
-  const I = DRONE.blankInset, rect = { x0: I, y0: I, x1: W - 1 - I, y1: H - 1 - I }, k = footK(aspect), box = raw.box;
-  const half = Math.min(rect.x1 - rect.x0, rect.y1 - rect.y0) / 2, hTop = Math.min(hmax(box, raw.gMax, aspect), gMin + (half - DRONE.edgePad - 1) / k);
-  const boxAt = h => { const m = DRONE.edgePad + Math.max(0, h - gMin) * k; return { x0: Math.max(box.x0, rect.x0 + m), y0: Math.max(box.y0, rect.y0 + m), x1: Math.min(box.x1, rect.x1 - m), y1: Math.min(box.y1, rect.y1 - m) }; };
   const floorAt = (x, y) => { const r = DRONE.r; return Math.max(Math.max(cellG(x, y), cellG(x - r, y - r), cellG(x + r, y - r), cellG(x - r, y + r), cellG(x + r, y + r)) + DRONE.clear, col(topR, x, y) + r + DRONE.roof); };
-  return { W, H, aspect, cellG, solid, walkable, floorAt, topR, gMin, rect, boxAt, hTop, box, colTop: (x, y) => col(topR, x, y) };
+  return { W, H, cellG, solid, walkable, floorAt, topR, gMin, box: raw.box, colTop: (x, y) => col(topR, x, y) };
 }
 
 // ---- ① 主體
@@ -84,7 +85,7 @@ export function classify(name) {
   if (SKIP.test(name)) return null;
   return { kind: 'building', label: '建築', tier: 1 };
 }
-const BUILDING = new Set(['palace', 'church', 'shop', 'hall', 'building']);
+const BUILDING = new Set(['palace', 'church', 'shop', 'hall', 'building', 'temple']);
 const HOUSE = /민가|가옥|주택|집/; // 民宅（名字就是民家）
 // r5 主體判定（中控 12/10：只收全城唯一的模型且（體積前 N 大或名稱屬地標類）；重複 ≥ 2 次的房屋模型一律排除）。
 // 回傳 { picks: [{ inst, c }], table: [{ name, count, vol, verdict, why }] }：每個模型名一列（收或不收＋原因），給中控看的清單
@@ -109,6 +110,11 @@ export function selectModels(raw, w) {
     else if (r.vol < BAKE.bigK * houseMed) why = `唯一但體積 < 民宅中位 ${BAKE.bigK} 倍`;
     table.push({ name: r.name, label: r.c?.label ?? '—', count: r.count, vol: Math.round(r.vol), verdict: why ? '不收' : '收', why: why ?? (r.c.tier >= 2 ? '地標類' : r.c.kind === 'stall' ? '市集棚（成群才算）' : `全城唯一、體積第 ${bigUnique.indexOf(r) + 1}（民宅中位 ${(r.vol / Math.max(1, houseMed)).toFixed(1)} 倍）`) });
     if (!why) for (const inst of r.inst) picks.push({ inst, c: r.c, n: r.count });
+  }
+  for (const r of rows) { // rows 已由大到小排
+    if (new Set(picks.map(p => p.inst.name)).size >= BAKE.enough) break;
+    const row = table.find(t => t.name === r.name); if (!r.c || r.count > 2 || r.c.kind === 'stall' || row.verdict === '收' || !Number.isFinite(r.vol)) continue;
+    row.verdict = '收'; row.why = '主體太少，由大到小補'; for (const inst of r.inst) picks.push({ inst, c: r.c, n: r.count });
   }
   return { picks, table, houseMed: Math.round(houseMed) };
 }
@@ -160,168 +166,52 @@ export function frontOf(s, w) {
   return { front: Math.round(best), spread: ROUND.has(s.kind) ? 180 : BAKE.frontSpread, openness: +bv.toFixed(1) };
 }
 
-// ---- ③ 安全觀看殼
-// 視線往 (dx, dy, dz) 走 len 格，第一次打到地面或模型在多遠（沒打到＝Infinity）。skip(x, y)：主體自己的外框（擋不算）。
-function march(w, e, d, len, skip) {
-  const n = Math.hypot(d[0], d[1], d[2]), ux = d[0] / n, uy = d[1] / n, uz = d[2] / n;
-  for (let t = 0.5; t <= len; t += 0.5) {
-    const x = e[0] + ux * t, y = e[1] + uy * t, z = e[2] + uz * t;
-    if (skip?.(x, y)) continue;
-    if (z < w.solid(x, y) - 0.1) return t;
-  }
-  return Infinity;
-}
-// 從眼睛看主體的 5 個取樣點（中心、頂、朝眼睛那面左右兩點、底中）有幾點沒被擋
-export function visibleCount(w, s, e) {
-  const bx = s.box, skip = (x, y) => x >= bx[0] - 1 && x <= bx[2] + 1 && y >= bx[1] - 1 && y <= bx[3] + 1;
-  const vx = e[0] - s.x, vy = e[1] - s.y, n = Math.hypot(vx, vy) || 1, px = -vy / n, py = vx / n, rr = Math.min(s.R, 12) * 0.6;
-  const pts = [[s.x, s.y, s.z], [s.x, s.y, s.g + s.H * 0.95], [s.x + px * rr, s.y + py * rr, s.g + s.H * 0.5], [s.x - px * rr, s.y - py * rr, s.g + s.H * 0.5], [s.x + vx / n * rr * 0.5, s.y + vy / n * rr * 0.5, s.g + s.H * 0.2]];
-  let ok = 0;
-  for (const p of pts) { const d = [p[0] - e[0], p[1] - e[1], p[2] - e[2]], len = Math.hypot(...d); if (march(w, e, d, len - 0.5, skip) === Infinity) ok++; }
-  return ok;
-}
-// 近牆率：朝 (yaw, pitch)（Legacy 寫法）看，畫面 5×9 條射線在 wallNear 格內打到東西的比例
-export function nearWall(w, e, yaw, pitch, aspect = BAKE.aspect) {
-  const y = yaw * DEG, p = (pitch - 180) * DEG, tV = Math.tan((DRONE.fov / 2) * DEG), tH = tV * aspect;
-  const f = [-Math.sin(y) * Math.cos(p), Math.cos(y) * Math.cos(p), -Math.sin(p)], r = [Math.cos(y), Math.sin(y), 0], u = [-Math.sin(y) * Math.sin(p), Math.cos(y) * Math.sin(p), Math.cos(p)];
-  let hit = 0, n = 0;
-  for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) {
-    const sx = (i / 4) * 2 - 1, sy = (j / 8) * 2 - 1, d = [0, 1, 2].map(k => f[k] + r[k] * sx * tH + u[k] * sy * tV);
-    n++; if (march(w, e, d, BAKE.wallNear) < BAKE.wallNear) hit++;
-  }
-  return hit / n;
-}
-// 看向一點的 Legacy 偏航／俯仰（同 odin-drone forward 的反函數：forward(yaw, pitch)＝[−sin y·cos p, cos y·cos p, −sin p]，p＝pitch−180）
-export function lookAt(e, t) {
-  const dx = t[0] - e[0], dy = t[1] - e[1], dz = t[2] - e[2], hz = Math.hypot(dx, dy);
-  return { yaw: Math.atan2(-dx, dy) / DEG, pitch: 180 + Math.atan2(-dz, hz) / DEG };
-}
-export const eyeOf = (s, th, ph, d) => [s.x + Math.sin(th * DEG) * d, s.y + Math.cos(th * DEG) * d, s.z + Math.tan(ph * DEG) * d];
-// 一個取樣點合不合格（PLAN §3.3 六項；回傳 0 不合格，否則 1＋品質）
-export function nodeOk(w, s, e) {
-  const b = w.boxAt(e[2]);
-  if (!(e[0] >= b.x0 && e[0] <= b.x1 && e[1] >= b.y0 && e[1] <= b.y1 && e[2] <= w.hTop)) return 0;
-  if (e[2] < w.floorAt(e[0], e[1]) + BAKE.margin || e[2] < w.cellG(e[0], e[1]) + DRONE.clear + 1) return 0;
-  const v = lookAt(e, [s.x, s.y, s.z]);
-  if (v.pitch < 182) return 0;
-  if (pitchFloor(e, v.yaw, w.aspect, w.rect, w.gMin) > v.pitch - BAKE.floorGap) return 0;
-  const vis = visibleCount(w, s, e);
-  if (vis < BAKE.visNeed) return 0;
-  if (nearWall(w, e, v.yaw, v.pitch, w.aspect) > BAKE.wallMax) return 0;
-  return 1 + vis / 5;
-}
-// 近：另加 1.2×高度（高塔整座放得進直式畫面，不切頂；r4 樣片鐘樓 16 格太近）
-export function dRange(s) { const dMin = Math.max(14, s.R * 0.7 + 6, s.H * 1.2), dMax = Math.min(130, Math.max(dMin * 2.5, s.R * 3 + 30)); return [dMin, dMax]; } // 近：外接圓 0.7 倍＋6（大建物從斜前方 30 格看就夠滿）；遠：主體還佔得住畫面
-export function shellsOf(w, s) {
-  const nT = Math.round(360 / BAKE.thetaStep), P = BAKE.phi, nP = P.length, nD = BAKE.dNodes, [dMin, dMax] = dRange(s);
-  const D = Array.from({ length: nD }, (_, k) => dMin * (dMax / dMin) ** (k / (nD - 1)));
-  const node = new Float32Array(nT * nP * nD), at = (i, j, k) => (((i % nT) + nT) % nT) * nP * nD + j * nD + k;
-  for (let i = 0; i < nT; i++) for (let j = 0; j < nP; j++) for (let k = 0; k < nD; k++) node[at(i, j, k)] = nodeOk(w, s, eyeOf(s, i * BAKE.thetaStep, P[j], D[k]));
-  // 小格（i..i+1, j..j+1, k..k+1）8 個角都合格、中心也合格才算（保守取樣）
-  const cell = new Float32Array(nT * (nP - 1) * (nD - 1)), cAt = (i, j, k) => (((i % nT) + nT) % nT) * (nP - 1) * (nD - 1) + j * (nD - 1) + k;
-  for (let i = 0; i < nT; i++) for (let j = 0; j < nP - 1; j++) for (let k = 0; k < nD - 1; k++) {
-    let q = 0, ok = true;
-    for (let c = 0; c < 8 && ok; c++) { const v = node[at(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (!v) ok = false; q += v; }
-    if (ok && !nodeOk(w, s, eyeOf(s, (i + 0.5) * BAKE.thetaStep, (P[j] + P[j + 1]) / 2, Math.sqrt(D[k] * D[k + 1])))) ok = false;
-    cell[cAt(i, j, k)] = ok ? q / 8 : 0;
-  }
-  // 貪婪合併成盒子：挑剩下品質最高的小格，先沿 θ 兩邊拉到最長、再沿 φ、再沿 d（Lino 2015 區間）
-  const used = new Uint8Array(cell.length), boxes = [];
-  const free = (i, j, k) => cell[cAt(i, j, k)] > 0 && !used[cAt(i, j, k)];
-  for (let guard = 0; guard < 400 && boxes.length < BAKE.maxBoxes; guard++) {
-    let best = -1, bq = 0;
-    for (let c = 0; c < cell.length; c++) if (cell[c] > bq && !used[c]) { bq = cell[c]; best = c; }
-    if (best < 0) break;
-    const i0 = Math.floor(best / ((nP - 1) * (nD - 1))), j0 = Math.floor(best / (nD - 1)) % (nP - 1), k0 = best % (nD - 1);
-    let ia = i0, ib = i0, ja = j0, jb = j0, ka = k0, kb = k0;
-    const all = (a, b, c, d, e, f) => { for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) for (let k = e; k <= f; k++) if (!free(i, j, k)) return false; return true; };
-    // 六個面輪流各往外長一格（不先把 θ 拉到底：那樣長出細長條，φ、d 再也長不動）
-    for (let grew = true; grew;) {
-      grew = false;
-      if (ib - ia + 1 < nT && all(ib + 1, ib + 1, ja, jb, ka, kb)) { ib++; grew = true; }
-      if (ib - ia + 1 < nT && all(ia - 1, ia - 1, ja, jb, ka, kb)) { ia--; grew = true; }
-      if (ja > 0 && all(ia, ib, ja - 1, ja - 1, ka, kb)) { ja--; grew = true; }
-      if (jb < nP - 2 && all(ia, ib, jb + 1, jb + 1, ka, kb)) { jb++; grew = true; }
-      if (ka > 0 && all(ia, ib, ja, jb, ka - 1, ka - 1)) { ka--; grew = true; }
-      if (kb < nD - 2 && all(ia, ib, ja, jb, kb + 1, kb + 1)) { kb++; grew = true; }
+// ---- ③ 門洞（使用者 12/06「城門、凱旋門…都可以有一些穿越這些城門的鏡頭」）
+// raw.under：每根柱子（0.5 格）上模型離地最低的那一面，負值（bake 入口用負高度的 buildTop 算，EMPTY＝沒有）。一塊「頭上有屋頂、整個球放得下」的可走格，
+// 找最短的一條直線穿過去，兩頭都要有直路。回傳 [x0, y0, x1, y1（兩端，已含外面那段）, 地面, 洞頂能飛多高]。
+const TREE = /나무|야자|잎|덤불|소나무|벗|꽃/;
+export function gatesOf(raw, w) {
+  if (!raw.under) return [];
+  const P = DRONE.per, PW = raw.W * P, PH = raw.H * P, rad = Math.ceil(DRONE.r * P), low = dilate(raw.under, PW, PH, rad), need = BAKE.gateClear; // 取負之後的最大值＝周圍 r 格內最低的底面
+  const xy = at => [(at % PW + 0.5) / P - 0.5, (Math.floor(at / PW) + 0.5) / P - 0.5];
+  const roomAt = (x, y) => { const i = Math.floor((x + 0.5) * P), j = Math.floor((y + 0.5) * P); if (i < 0 || j < 0 || i >= PW || j >= PH) return -1; const v = low[j * PW + i]; return v === EMPTY ? Infinity : -v / DRONE.unit - w.cellG(x, y); };
+  const roofed = at => { const [x, y] = xy(at), c = roomAt(x, y); return c >= need && c < 60 && w.walkable(x, y) && raw.top[at] !== EMPTY && raw.top[at] / DRONE.unit - w.cellG(x, y) > need; };
+  const seen = new Uint8Array(PW * PH), out = [];
+  for (let s = 0; s < seen.length; s++) {
+    if (seen[s] || raw.top[s] === EMPTY || !roofed(s)) continue;
+    const part = [], stack = [s]; seen[s] = 1;
+    while (stack.length) { const at = stack.pop(); part.push(at); for (const k of [at - 1, at + 1, at - PW, at + PW]) if (k >= 0 && k < seen.length && !seen[k] && raw.top[k] !== EMPTY && roofed(k)) { seen[k] = 1; stack.push(k); } }
+    if (part.length < 4) continue;
+    let best = null;
+    for (const at of part.filter((_, k) => k % Math.ceil(part.length / 12) === 0)) for (let a = 0; a < 180; a += 15) {
+      const [cx, cy] = xy(at), ux = Math.sin(a * DEG), uy = Math.cos(a * DEG), ends = []; let top = Infinity, inside = 0;
+      for (const k of [-1, 1]) {
+        let d = 0, clear = 0;
+        for (; clear < BAKE.gateOut && d < BAKE.gateLong + BAKE.gateOut; d += 0.5) {
+          const x = cx + ux * d * k, y = cy + uy * d * k, g = w.cellG(x, y), c = roomAt(x, y);
+          if (!(c >= need) || !w.walkable(x, y)) break;
+          if (w.floorAt(x, y) <= g + 3) clear += 0.5; else { clear = 0; inside += 0.5; top = Math.min(top, g + c - DRONE.r - 0.2); }
+        }
+        if (clear >= BAKE.gateOut) ends.push([cx + ux * d * k, cy + uy * d * k]);
+      }
+      if (ends.length === 2 && inside >= 1 && inside <= BAKE.gateLong && (!best || inside < best.inside)) best = { inside, ends, top, g: w.cellG(cx, cy) };
     }
-    let q = 0, n = 0;
-    for (let i = ia; i <= ib; i++) for (let j = ja; j <= jb; j++) for (let k = ka; k <= kb; k++) { used[cAt(i, j, k)] = 1; q += cell[cAt(i, j, k)]; n++; }
-    if (ib - ia + 1 < BAKE.minTheta || jb - ja + 1 < BAKE.minPhi || kb - ka + 1 < BAKE.minD) continue; // 太小拍不出動作
-    boxes.push({ ta: ia * BAKE.thetaStep, tb: (ib + 1) * BAKE.thetaStep, pa: P[ja], pb: P[jb + 1], da: D[ka], db: D[kb + 1], q: q / n });
+    if (!best) continue;
+    const mx = (best.ends[0][0] + best.ends[1][0]) / 2, my = (best.ends[0][1] + best.ends[1][1]) / 2, over = raw.inst.filter(i => mx >= i.box[0] - 1 && mx <= i.box[2] + 1 && my >= i.box[1] - 1 && my <= i.box[3] + 1 && i.box[5] - best.g > need);
+    if (!over.length || over.every(i => TREE.test(i.name))) continue; // 樹冠底下、遮陽布的縫不算門
+    if (out.length < 12 && out.every(o => Math.hypot((o[0] + o[2]) / 2 - mx, (o[1] + o[3]) / 2 - my) >= 12)) out.push([...best.ends[0], ...best.ends[1], best.g, best.top, over.find(i => !TREE.test(i.name)).name]);
   }
-  const ok = cell.reduce((n, v) => n + (v > 0), 0);
-  return { boxes, coverage: ok / cell.length };
-}
-// 正俯視（TOP／TIL 用）：主體正上方，離主體頂 h 的高度範圍，畫面朝正下方不露白、不撞
-export function topRange(w, s) {
-  const ok = h => { const e = [s.x, s.y, h], b = w.boxAt(h); return e[0] >= b.x0 && e[0] <= b.x1 && e[1] >= b.y0 && e[1] <= b.y1 && h <= w.hTop && h >= w.floorAt(s.x, s.y) + BAKE.margin + 2 && pitchFloor(e, 0, w.aspect, w.rect, w.gMin) <= 268; };
-  let a = null, b = null;
-  for (let h = s.g + s.H + 30; h <= s.g + s.H + 90; h += 2) if (ok(h) && ok(h + 2)) { a ??= h; b = h + 2; } else if (a !== null) break;
-  return a === null ? null : [a, b];
-}
-// 高度柱場（PLAN §3.5 col）：8×8 格一塊，存這塊外擴 r＋1 內最高柱頂＋r＋1（0.5 格量化），鏡與鏡之間的連接段 O(1) 查不撞
-export function colField(w) {
-  const C = BAKE.colCell, cw = Math.ceil(w.W / C), ch = Math.ceil(w.H / C), base = Math.floor(w.gMin), data = new Uint8Array(cw * ch), pad = DRONE.r + 1;
-  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-    let m = -Infinity;
-    for (let y = j * C - pad; y <= (j + 1) * C + pad; y += 0.5) for (let x = i * C - pad; x <= (i + 1) * C + pad; x += 0.5) m = Math.max(m, w.solid(x, y));
-    data[j * cw + i] = Math.min(255, Math.max(0, Math.ceil((m + pad - base) * 2)));
-  }
-  return { cell: C, w: cw, h: ch, base, data };
+  return out;
 }
 
 export function bakeMap(map, rawIn, over = {}) {
-  const raw = decodeRaw(rawIn), w = worldOf(raw), subjects = [];
-  for (const s of subjectsOf(raw, w, over)) {
-    const f = frontOf(s, w), sh = shellsOf(w, s), top = topRange(w, s);
-    const frontBoxes = sh.boxes.filter(b => sectorHits(b, f.front, f.spread)).length;
-    subjects.push({ ...s, ...f, boxes: sh.boxes, coverage: sh.coverage, topH: top, frontBoxes });
-  }
-  const kept = subjects.filter(s => s.frontBoxes > 0 || s.topH);
-  const col = colField(w);
-  const report = { summary: { subjects: kept.length, dropped: subjects.length - kept.length, boxes: kept.reduce((n, s) => n + s.boxes.length, 0), tiers: [3, 2, 1].map(t => kept.filter(s => s.tier === t).length) },
-    subjects: subjects.map(s => ({ label: s.label, kind: s.kind, tier: s.tier, at: [Math.round(s.x), Math.round(s.y)], R: +s.R.toFixed(1), H: +s.H.toFixed(1), front: s.front, spread: s.spread, boxes: s.boxes.length, frontBoxes: s.frontBoxes, coverage: +s.coverage.toFixed(3), top: s.topH, names: s.names, kept: kept.includes(s) })) };
-  return { w, subjects: kept, col, report };
-}
-// 盒子的 θ 範圍和正面扇形（front ± spread）有沒有交集
-export function sectorHits(b, front, spread) {
-  if (spread >= 180) return true;
-  for (let t = b.ta; t <= b.tb; t += 2.5) if (angDiff(t, front) <= spread) return true;
-  return false;
+  const raw = decodeRaw(rawIn), w = worldOf(raw), subjects = subjectsOf(raw, w, over).map(s => ({ ...s, ...frontOf(s, w) })), gates = gatesOf(raw, w);
+  return { w, subjects, gates, report: { summary: { subjects: subjects.length, tiers: [3, 2, 1].map(t => subjects.filter(s => s.tier === t).length), gates: gates.length },
+    subjects: subjects.map(s => ({ label: s.label, kind: s.kind, tier: s.tier, at: [Math.round(s.x), Math.round(s.y)], R: +s.R.toFixed(1), H: +s.H.toFixed(1), front: s.front, spread: s.spread, names: s.names })), gates: gates.map(g => g.map(v => (typeof v === 'number' ? +v.toFixed(1) : v))) } };
 }
 const q1 = v => Math.round(v * 10) / 10;
-// 每城一個表（PLAN §3.5；r4 版 schema：沒有通道管道、沒有柱高圖指紋——列在 REPORT 沒做的事）
-export function encodeTable(map, baked, src) {
-  const { w, subjects, col } = baked;
-  return { schema: 'odin-drone-auto/1', map, algo: ALGO, src, aspect: +BAKE.aspect.toFixed(4),
-    rect: [w.box.x0, w.box.y0, w.box.x1, w.box.y1].map(q1), safeY: q1(col.base + Math.max(...col.data) / 2 + 2),
-    // 主體：[種類, 名稱, 重要度, x, y, z, R, H, 正面方位, 正面範圍, 地面]
-    subjects: subjects.map(s => [s.kind, s.label, s.tier, q1(s.x), q1(s.y), q1(s.z), q1(s.R), q1(s.H), s.front, s.spread, q1(s.g)]),
-    // 殼：[主體索引, θa, θb, φa, φb, da, db, 品質]（量化往內收：下界進位、上界捨去，手機拿到的範圍不比驗過的大）
-    shells: subjects.flatMap((s, i) => s.boxes.map(b => [i, Math.ceil(b.ta), Math.floor(b.tb), Math.ceil(b.pa), Math.floor(b.pb), Math.ceil(b.da * 10) / 10, Math.floor(b.db * 10) / 10, +b.q.toFixed(2)])),
-    tops: subjects.flatMap((s, i) => (s.topH ? [[i, Math.ceil(s.topH[0]), Math.floor(s.topH[1])]] : [])),
-    col: { cell: col.cell, w: col.w, h: col.h, base: col.base, data: Buffer.from(col.data).toString('base64') } };
-}
-
-// 總覽圖（SVG，離線給使用者／審查看；PLAN §3.7）：俯視高度灰階、主體圓圈＋編號＋名稱、正面箭頭、每個殼畫成扇形
-export function overviewSvg(map, rawIn, baked) {
-  const w = baked.w, S = 3, out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w.W * S}" height="${w.H * S + 40}" font-family="sans-serif">`, `<rect width="100%" height="100%" fill="#111"/>`];
-  const Y = y => (w.H - 1 - y) * S; // 地圖 y 往北＝畫面往上
-  for (let y = 0; y < w.H; y += 2) for (let x = 0; x < w.W; x += 2) { const h = w.solid(x, y) - w.cellG(x, y), g = w.walkable(x, y) ? 70 : 35, v = Math.min(255, Math.round(g + Math.max(0, h) * 6)); out.push(`<rect x="${x * S}" y="${Y(y) - S}" width="${2 * S}" height="${2 * S}" fill="rgb(${v},${v},${v})"/>`); }
-  const b = w.box; out.push(`<rect x="${b.x0 * S}" y="${Y(b.y1)}" width="${(b.x1 - b.x0) * S}" height="${(b.y1 - b.y0) * S}" fill="none" stroke="#4af" stroke-dasharray="6 4"/>`);
-  const colors = { 3: '#ff5a5a', 2: '#ffb03a', 1: '#5ad1ff' };
-  baked.subjects.forEach((s, i) => {
-    for (const bx of s.boxes) {
-      const arc = (r, a) => [(s.x + Math.sin(a * DEG) * r) * S, Y(s.y + Math.cos(a * DEG) * r)];
-      const [x1, y1] = arc(bx.db, bx.ta), [x2, y2] = arc(bx.db, bx.tb), [x3, y3] = arc(bx.da, bx.tb), [x4, y4] = arc(bx.da, bx.ta), big = bx.tb - bx.ta > 180 ? 1 : 0;
-      out.push(`<path d="M${x1} ${y1} A${bx.db * S} ${bx.db * S} 0 ${big} 1 ${x2} ${y2} L${x3} ${y3} A${bx.da * S} ${bx.da * S} 0 ${big} 0 ${x4} ${y4}Z" fill="${colors[s.tier]}" fill-opacity="0.12" stroke="${colors[s.tier]}" stroke-opacity="0.4"/>`);
-    }
-    const fx = (s.x + Math.sin(s.front * DEG) * (s.R + 10)) * S, fy = Y(s.y + Math.cos(s.front * DEG) * (s.R + 10));
-    out.push(`<circle cx="${s.x * S}" cy="${Y(s.y)}" r="${s.R * S}" fill="none" stroke="${colors[s.tier]}" stroke-width="2"/>`);
-    if (s.spread < 180) out.push(`<line x1="${s.x * S}" y1="${Y(s.y)}" x2="${fx}" y2="${fy}" stroke="#fff" stroke-width="2"/>`);
-    out.push(`<text x="${s.x * S + 4}" y="${Y(s.y) - 4}" fill="#fff" font-size="13">${i} ${s.label}</text>`);
-  });
-  out.push(`<text x="8" y="${w.H * S + 26}" fill="#ddd" font-size="16">${map}：主體 ${baked.subjects.length}（紅＝地標、橙＝次地標、藍＝大建物）；扇形＝安全觀看殼；白線＝正面</text></svg>`);
-  return out.join('\n');
+export function encodeTable(map, { subjects, gates }, src) {
+  return { schema: 'odin-drone-auto/2', map, algo: ALGO, src,
+    // 主體：[種類, 名稱, 重要度, x, y, z, R, H, 正面方位, 正面範圍, 地面]；門洞：[x0, y0, x1, y1, 地面, 洞頂能飛多高]
+    subjects: subjects.map(s => [s.kind, s.label, s.tier, q1(s.x), q1(s.y), q1(s.z), q1(s.R), q1(s.H), s.front, s.spread, q1(s.g)]), gates: gates.map(g => g.slice(0, 6).map(q1)) };
 }

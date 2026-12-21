@@ -132,12 +132,13 @@ const press = (page, name) => page.evaluate(n => { const b = document.querySelec
 const cam = page => page.evaluate(() => window.cam());
 const d = page => page.evaluate(() => window.d());
 const ui = page => page.evaluate(() => { const u = window.ui(); return { pad: u.pad, pressed: u.pressed, notice: u.notice ? !u.notice.hidden : false }; });
+const manual = async page => { for (let k = 0; k < 2; k++) { assert.equal(await press(page, '.odin-fs-immersive'), true); await page.clock.runFor(100); } }; // town-auto：第一下是自動探索，第二下才是手動（主動探索）
 async function fly(page) {
   assert.equal(await press(page, '.odin-fs-full'), true); await page.clock.runFor(100);
   await finger(page, ...UPPER, [[30, 0], [70, 0]], 100); await page.clock.runFor(3000); // the player turned Legacy's camera first (not the map entry's)
   const was = await cam(page);
   assert.notEqual(was.angle[1], 0, 'turned: what comes back is the player camera, not a reset');
-  assert.equal(await press(page, '.odin-fs-immersive'), true); await page.clock.runFor(500);
+  await manual(page); await page.clock.runFor(500);
   assert.deepEqual([(await d(page)).on, (await d(page)).director, (await ui(page)).pressed, (await ui(page)).pad], [true, false, 'true', true], 'town + exploring: the button is the drone, with its pad');
   return was;
 }
@@ -305,7 +306,7 @@ const checkPulse = async page => {
 const tourText = page => page.evaluate(() => document.querySelector('.odin-tour-text')?.textContent ?? null);
 const KEY = 'ghost-island.odin-drone-tour.v1';
 const stored1 = page => page.evaluate(k => localStorage.getItem(k), KEY);
-const reFly = async page => { assert.equal(await press(page, '.odin-drone-home'), true); await page.clock.runFor(200); assert.equal(await press(page, '.odin-fs-immersive'), true); await page.clock.runFor(200); assert.equal((await d(page)).on, true, '再開空拍機'); };
+const reFly = async page => { assert.equal(await press(page, '.odin-drone-home'), true); await page.clock.runFor(200); await manual(page); await page.clock.runFor(200); assert.equal((await d(page)).on, true, '再開空拍機'); };
 const noCommands = async page => { assert.deepEqual(await page.evaluate(() => window.sent), [], '教學期間 0 筆角色指令'); assert.deepEqual((await page.evaluate(() => window.pads)).filter(p => p[0] !== 'stick' || p[1] !== 0 || p[2] !== 0), [], '教學沒有碰空拍機控制面（進空拍機時探索層自己送的 stick(0,0) 不算）'); };
 const tourOnce = async page => {
   assert.equal(await stored1(page), null);
@@ -418,7 +419,7 @@ const MUTANTS = [
   ['只問 DeviceMotionEvent', FS, '[view.DeviceMotionEvent, view.DeviceOrientationEvent].filter', '[view.DeviceMotionEvent].filter', 'grant'],
   ['拒絕也開', FS, '} else if (p && !gyro) { // 問的時候', '} if (p && !gyro) { // 問的時候', 'deny'],
   ['拒絕不提示', FS, "if (!guide?.('denied')) showHint('gyro');", "guide?.('denied');", 'deny'],
-  ['關掉不歸零', FS, '    flying()?.turn(-gyroSum[0], -gyroSum[1]); gyroSum = [0, 0]; paintGyro();\n', '    gyroSum = [0, 0]; paintGyro();\n', 'grant'],
+  ['關掉不歸零', FS, '    if (!flying()?.auto?.()) flying()?.turn(-gyroSum[0], -gyroSum[1]); gyroSum = [0, 0]; paintGyro();\n', '    gyroSum = [0, 0]; paintGyro();\n', 'grant'],
   ['關掉不拆監聽', FS, "view.removeEventListener('devicemotion', onMotion); ", '', 'grant'],
   ['不累計（歸零失效）', FS, '    gyroSum[0] += got[0]; gyroSum[1] += got[1];\n', '', 'grant'],
   ['不看螢幕轉角（橫式錯）', FS, 'gyro.motion(event.rotationRate, view.performance.now(), screenAngle())', 'gyro.motion(event.rotationRate, view.performance.now(), 0)', 'landscape'],
@@ -436,7 +437,7 @@ const MUTANTS = [
   ['權限等待超過教學總長', 'odin-drone-tour.mjs', 'schedule(deadline - view.performance.now());', 'schedule(30000);', 'tourPending'],
   ['過期權限結果改寫重播', 'odin-drone-tour.mjs', 'session !== root || left <= 0', 'left <= 0', 'tourPending'],
   ['教學疊層吃觸控（擋手勢）', 'odin-eye.css', 'z-index: 41; pointer-events: none;', 'z-index: 41;', 'tourEarly'],
-  ['中途結束也寫 localStorage', 'odin-drone-tour.mjs', 'const droneEvent = event => { if (!event.detail?.on) stop(false);', 'const droneEvent = event => { if (!event.detail?.on) stop(true);', 'tourStopsWithDrone'],
+  ['中途結束也寫 localStorage', 'odin-drone-tour.mjs', 'if (!event.detail?.on || piloted()) stop(false);', 'if (!event.detail?.on || piloted()) stop(true);', 'tourStopsWithDrone'],
   ['「?」不重播', 'odin-explore.mjs', "doc.dispatchEvent(new CustomEvent('odin-drone-tour'))", '0', 'tourOnce'],
   ['不收方向事件', FS, "const onOrient = event => gyro?.orient(event.beta, event.gamma);", 'const onOrient = () => {};', 'landscape'],
   ['回正鍵沒接', FS, "flying()?.level(); gyroSum = [0, 0];", 'gyroSum = [0, 0];', 'level'],

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// G8L-211 空拍機自動探索（g211-drone-auto PLAN r3 §3、§8.3）：每城一個「限制表」的烘焙入口。只烘限制（主體、正面、安全觀看殼、高度柱場），
+// G8L-211 空拍機自動探索（g211-drone-auto PLAN r3 §3、§8.3）：每城一張小表的烘焙入口。只烘主體（正面）與可穿的門洞，
 // 不存任何鏡頭或路線；鏡頭在手機上每次當場生成（odin-drone-auto.mjs）。地圖沒改就不重算（輸入指紋 src 相同＝unchanged，照原廠 rAthena
 // src/tool/mapcache.cpp:277 已在快取就跳過、:198 -rebuild 強制；這裡比內容指紋，不只比地圖名）。
 // 讀圖照畫面增強烘焙（bake-odin-gfx-light.mjs:36-48 的無頭 Chromium＋本 repo 的 Legacy）；柱高圖用手動空拍機同一個 buildTop（odin-drone.mjs），
@@ -12,7 +12,7 @@ import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { readClientManifest, clientFile, payloadOf } from './lib/odin-rbl-assets.mjs';
-import { ALGO, bakeMap, encodeTable, overviewSvg } from './lib/odin-drone-auto-bake.mjs';
+import { ALGO, bakeMap, encodeTable } from './lib/odin-drone-auto-bake.mjs';
 
 const repo = resolve(import.meta.dirname, '..'), DASH = join(repo, 'ops/ro-stack/dashboard');
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
@@ -64,6 +64,15 @@ async function extractInPage({ map, aliases }) {
   const BS = String.fromCharCode(92), get = name => new Promise((ok, no) => FileManager.get(name, (d, e) => (d ? ok(d) : no(new Error(name + ' ' + e)))));
   const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
   const job = window.__job, top = drone.buildTop(job.buffer, job.W, job.H, job.ground);
+  // 屋頂下方（找得到穿的門洞用）：只留最高點高出地面 1 格以上的三角形（丟掉鋪面），高度取負再用同一個 buildTop，「最高」就變成「最低」
+  const B = job.buffer, low = new Float32Array(B.length); let n = 0;
+  for (let i = 0; i + 26 < B.length; i += 27) {
+    const gx = Math.min(job.W - 1, Math.max(0, Math.floor(B[i]))), gy = Math.min(job.H - 1, Math.max(0, Math.floor(B[i + 2])));
+    if (-Math.min(B[i + 1], B[i + 10], B[i + 19]) <= job.ground[gy * job.W + gx] + 1) continue;
+    for (let k = 0; k < 27; k++) low[n + k] = k % 9 === 1 ? -B[i + k] : B[i + k];
+    n += 27;
+  }
+  const under = drone.buildTop(low.subarray(0, n), job.W, job.H, null);
   const w = new World(await get('data' + BS + (aliases[map + '.rsw'] ?? map + '.rsw')));
   const gnd = new Ground(await get('data' + BS + w.files.gnd)), gat = new GAT(await get('data' + BS + w.files.gat));
   const types = new Uint8Array(gat.width * gat.height); for (let i = 0; i < types.length; i++) types[i] = gat.cells[i * 5 + 4];
@@ -79,8 +88,7 @@ async function extractInPage({ map, aliases }) {
     if ([x0, x1, y0, y1, h0, h1].every(Number.isFinite)) inst.push({ f: m.filename, box: [x0, y0, x1, y1, h0, h1], rot: m.rotation[1] });
   }
   const d = window.stage.diagnostics().drone;
-  return { W: job.W, H: job.H, ground: b64(job.ground), top: b64(top), types: b64(types), water: w.water?.level ? -w.water.level : null, inst, box: d.box, gMax: d.gMax, topMax: d.topMax,
-    sounds: w.sounds.map(s => [s.pos[0] + gnd.width - 0.5, s.pos[2] + gnd.height - 0.5]), effects: w.effects.map(e => [e.pos[0] + gnd.width - 0.5, e.pos[2] + gnd.height - 0.5]) };
+  return { W: job.W, H: job.H, ground: b64(job.ground), top: b64(top), under: b64(under), types: b64(types), water: w.water?.level ? -w.water.level : null, inst, box: d.box, gMax: d.gMax, topMax: d.topMax };
 }
 
 async function extract(map) {
@@ -119,7 +127,6 @@ for (const map of args) {
   const table = encodeTable(map, baked, src), json = JSON.stringify(table), sha = createHash('sha256').update(json).digest('hex');
   writeFileSync(join(OUT, `${map}.json`), json);
   manifest.maps[map] = { file: `${map}.json`, sha256: sha, bytes: Buffer.byteLength(json), src, algo: ALGO };
-  writeFileSync(join(REPORT, `${map}-overview.svg`), overviewSvg(map, raw, baked));
   writeFileSync(join(REPORT, `${map}-report.json`), JSON.stringify({ map, src, extractMs: Math.round(t1 - t0), analyzeMs: Math.round(performance.now() - t1), bytes: Buffer.byteLength(json), ...baked.report }, null, 1));
   console.log(map, JSON.stringify({ bytes: Buffer.byteLength(json), extractMs: Math.round(t1 - t0), analyzeMs: Math.round(performance.now() - t1), ...baked.report.summary }));
 }

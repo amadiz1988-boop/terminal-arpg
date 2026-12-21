@@ -228,6 +228,11 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 /* 啟用＝工具列那個金色（沉浸模式鈕開著：.odin-fs-immersive[aria-pressed="true"]）；體感開著＝金。回正（.odin-drone-level）只在體感開著時出現，與其他鈕同尺寸同底色。 */
 #game .combat-window > .odin-drone-pad > .odin-drone-gyro[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }
 #game .combat-window > .odin-drone-pad > .odin-drone-level[hidden] { display: none; }
+/* town-auto（使用者 12/22）：自動探索中不出搖桿、上升、下降、回正；沉浸鈕上寫現在是「自動」還是「主動」（同一顆 32px 玻璃圓，換掉圖示） */
+#game .combat-window > .odin-drone-pad.is-auto > :is(.odin-drone-up, .odin-drone-down, .odin-drone-level) { display: none; }
+.odin-explore.is-piloted > :is(.odin-explore-zone, .odin-explore-hint) { display: none; }
+.odin-fs-immersive > i[data-stage] > svg { display: none; }
+.odin-fs-immersive > i[data-stage]::after { content: attr(data-stage); font: 600 12px/1 var(--glass-font, system-ui); font-style: normal; }
 .odin-drone-pad svg { width: 18px; height: 18px; }
 #game .combat-window > .odin-drone-notice { position: absolute; z-index: 3; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; background: rgb(0 0 0 / 55%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); pointer-events: none; white-space: nowrap; }
 #game .combat-window > .odin-drone-notice[hidden] { display: none; }

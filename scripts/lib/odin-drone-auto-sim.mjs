@@ -1,77 +1,62 @@
-// G8L-211 空拍機自動探索：模擬器（node；PLAN r3 §5.6、§9）。讀真實的表＋烘焙世界，用手機同一個 createAutoPilot 跑 N 秒，
-// 雲台用手動版同一個 follow（自動上限），每 dt 秒一幀；量：中央 1/3 有沒有主體、不撞／不出框、重複率（近似重複＝同主體同樣板且眼睛軌跡離散 Fréchet ≤ max(4, 0.15×距離)）。
-import { DRONE, follow, pitchFloor } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
-import { AUTO, createAutoPilot, frechet, lookAt, nearDup, shotPath } from '../../ops/ro-stack/dashboard/odin-drone-auto.mjs';
-import { visibleCount } from './odin-drone-auto-bake.mjs';
+// G8L-211 城鎮自動探索的軌跡量尺（g211-town-auto 驗收）：真的 createDrone＋真的自動駕駛（ops/ro-stack/dashboard/odin-drone.mjs、odin-drone-auto.mjs），
+// 世界用烘焙入口抽出的原始資料（柱高圖、地面、飛行框），每 1/30 秒一幀、假時鐘。量的是交給 Legacy 鏡頭的那一份 view（眼睛、偏航、俯仰、鏡片），不看內部狀態。
+import * as DroneMod from '../../ops/ro-stack/dashboard/odin-drone.mjs';
+import * as AutoMod from '../../ops/ro-stack/dashboard/odin-drone-auto.mjs';
 
+export const ASPECT = 430 / 932, FPS = 30;
 const DEG = Math.PI / 180;
-export const okOf = w => (x, y, h) => { const b = w.boxAt(h); return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && h <= w.hTop && h >= w.floorAt(x, y) + 0.5; };
-// 畫面上一點（實體座標）投影到 [−1, 1]（右、上）；在背後回 null
-export function project(eye, yaw, pitch, p, aspect, fov = DRONE.fov) {
-  const y = yaw * DEG, q = (pitch - 180) * DEG, tV = Math.tan((fov / 2) * DEG), tH = tV * aspect;
-  const f = [-Math.sin(y) * Math.cos(q), Math.cos(y) * Math.cos(q), -Math.sin(q)], r = [Math.cos(y), Math.sin(y), 0], u = [-Math.sin(y) * Math.sin(q), Math.cos(y) * Math.sin(q), Math.cos(q)];
-  const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]], z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
-  if (z <= 0.5) return null;
-  return [(v[0] * r[0] + v[1] * r[1]) / (z * tH), (v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) / (z * tV)];
+// 原始資料 → 舞台交給空拍機的世界（odin-hunt-stage.mjs world()）
+export function stageWorld(raw, w) {
+  const topR = w.topR; let topMax = -Infinity; for (const v of topR) if (v !== DroneMod.EMPTY) topMax = Math.max(topMax, v / DroneMod.DRONE.unit);
+  return { ground: (x, y) => { const g = w.cellG(x, y); return Number.isFinite(g) ? g : 0; }, pillar: (x, y) => DroneMod.pillarAt(topR, raw.W, raw.H, x, y), topMax, box: raw.box, gMax: raw.gMax, gMin: w.gMin, map: { W: raw.W, H: raw.H } };
 }
-// 畫面中央 1/3（左右、上下都在中間那三分之一）裡有沒有一個看得到的主體：主體的 11 個點（主軸 9 點、左右）任一點在中央格，且主體 5 個取樣點至少 2 點沒被擋
-export function centerSubject(w, subs, eye, yaw, pitch, aspect) {
-  for (const s of subs) {
-    // 主軸（底到頂）取 9 點＋左右兩點：近拍高塔時塔身佔滿中央、但底和頂都在中央格外，只取 3 點會誤判成「沒有主體」
-    const pts = [...Array.from({ length: 9 }, (_, k) => [s.x, s.y, s.g + 0.3 + (s.H - 0.3) * (k / 8)]), [s.x + s.R * 0.6 * Math.cos(yaw * DEG), s.y + s.R * 0.6 * Math.sin(yaw * DEG), s.z], [s.x - s.R * 0.6 * Math.cos(yaw * DEG), s.y - s.R * 0.6 * Math.sin(yaw * DEG), s.z]];
-    if (!pts.some(p => { const q = project(eye, yaw, pitch, p, aspect); return q && Math.abs(q[0]) <= 1 / 3 && Math.abs(q[1]) <= 1 / 3; })) continue;
-    const bs = { ...s, box: [s.x - s.R * 0.7, s.y - s.R * 0.7, s.x + s.R * 0.7, s.y + s.R * 0.7] };
-    if (visibleCount(w, bs, eye) >= 2) return s;
-  }
-  return null;
-}
-export function simulate(table, w, { seed = 1, seconds = 90, dt = 1 / 30, start, aspect = 384 / 672 } = {}) {
-  const ok = okOf(w), pilot = createAutoPilot(table, { seed, world: { ok, floor: (e, y) => pitchFloor(e, y, aspect, w.rect, w.gMin) } });
-  const st = start ?? { eye: [w.W / 2, w.H / 3, 40], yaw: 0, pitch: 220, vel: [0, 0, 0] };
-  let yaw = st.yaw, pitch = st.pitch, yv = 0, pv = 0;
-  pilot.start(st, 0);
+// 人物站的地方：照種子抽一格可走的（框內縮 6 格）
+export function stand(raw, w, seed) { const R = AutoMod.rng(seed * 7919), b = raw.box; for (let k = 0; k < 5000; k++) { const x = R.range(b.x0 + 6, b.x1 - 6), y = R.range(b.y0 + 6, b.y1 - 6); if (w.walkable(x, y)) return [x, y]; } return null; }
+// 從人物站的地方（可走格）用角色視角的鏡頭起飛，跑 secs 秒自動探索；act(t, drone)：中途動手（拖曳…）
+export function fly(world, table, { seed = 1, secs = 90, at = null, walkers = () => [], aspect = ASPECT, drone: D = DroneMod, auto: A = AutoMod, act = () => {}, slow = 1 } = {}) {
+  const [x, y] = at ?? [(world.box.x0 + world.box.x1) / 2, (world.box.y0 + world.box.y1) / 2], g = world.ground(x, y);
+  let pilot = null;
+  const drone = D.createDrone({ world: () => world, aspect: () => aspect, auto: { createAutoPilot: (...a) => (pilot = A.createAutoPilot(...a)), seed: () => seed, walkers: () => walkers(drone.diagnostics().auto.frames / FPS) } });
+  drone.start([x, y - 12, g + 14], 0, 225, 1, { eye: [x, y - 37, g + 41], yaw: 0, pitch: 225, fov: 15 }); drone.table(table); drone.explore(true); // from：角色視角（鏡片 15°、離人物約 50 格）
   const frames = [];
-  for (let t = 0; t <= seconds; t += dt) {
-    const s = pilot.sample(t); if (!s) break;
-    const l = lookAt(s.eye, s.aim); let ty = l.yaw + s.off[0];
-    ty = yaw + ((((ty - yaw) % 360) + 540) % 360) - 180;
-    const floorP = pitchFloor(s.eye, yaw, aspect, w.rect, w.gMin), tp = Math.min(DRONE.pitchMax, Math.max(l.pitch + s.off[1], floorP + 2));
-    if (s.cut) { yaw = ty; pitch = tp; yv = pv = 0; }
-    [yaw, yv] = follow(yaw, ty, yv, AUTO.look, AUTO.yawRate, AUTO.yawAccel, dt);
-    [pitch, pv] = follow(pitch, tp, pv, AUTO.look, AUTO.pitchRate, AUTO.pitchAccel, dt);
-    pitch = Math.max(pitch, floorP);
-    frames.push({ t, eye: s.eye, yaw, pitch, kind: s.kind, tpl: s.shot.tpl, subject: s.shot.s.label, ok: ok(...s.eye), cut: s.cut });
+  for (let k = 0; k <= secs * FPS; k++) {
+    act(k / FPS, drone);
+    const t0 = performance.now(), out = drone.frame(1 + ((k + 1) * 1000 * slow) / FPS), v = out.view;
+    frames.push({ t: k / FPS, eye: v.eye, yaw: v.yaw, pitch: v.pitch, fov: v.fov, kind: out.auto?.kind ?? null, rec: out.auto?.rec ?? null, ms: performance.now() - t0 });
   }
-  return { pilot, frames, log: pilot.log() };
+  return { drone, frames, subjects: pilot?.subjects?.() ?? [], log: drone.diagnostics().auto.log, stats: drone.diagnostics().auto };
 }
-// 中央無主體：每幀判一次，連續最長幾秒、總共幾秒
-export function centerStats(w, table, frames, aspect = 384 / 672, every = 3) {
-  const dtF = frames.length > 1 ? frames[1].t - frames[0].t : 0.1;
-  let run = 0, maxRun = 0, total = 0, n = 0;
-  for (let i = 0; i < frames.length; i += every) {
-    const f = frames[i], has = centerSubject(w, table.subjects, f.eye, f.yaw, f.pitch, aspect); n++;
-    if (has) run = 0; else { run += dtF * every; total += dtF * every; maxRun = Math.max(maxRun, run); }
-  }
-  return { maxRun: +maxRun.toFixed(1), total: +total.toFixed(1), frames: n };
+// 畫面正中央那條視線打到地面或建物的距離＝「看多遠」（尺度節奏用）
+export function reach(world, f, max = 260) {
+  const y = f.yaw * DEG, p = (f.pitch - 180) * DEG, d = [-Math.sin(y) * Math.cos(p), Math.cos(y) * Math.cos(p), -Math.sin(p)];
+  for (let r = 2; r < max; r += 1.5) { const x = f.eye[0] + d[0] * r, yy = f.eye[1] + d[1] * r, h = f.eye[2] + d[2] * r; if (h <= world.ground(x, yy) || h <= world.pillar(x, yy)) return r; }
+  return max;
 }
-// 近似重複（PLAN §5.6）：同主體、同樣板，且兩條眼睛軌跡（每鏡 16 點）的離散 Fréchet ≤ max(4, 0.15×平均距離)
-export { frechet, nearDup }; // 同一個判定（產品端用它擋重複，這裡用它量）
-export function shotPaths(table, w, seed, count) { // 只跑生成（不跑每幀），快：給重複率用
-  const pilot = createAutoPilot(table, { seed, world: { ok: okOf(w), floor: (e, y) => pitchFloor(e, y, 384 / 672, w.rect, w.gMin) } });
-  pilot.start({ eye: [w.W / 2, w.H / 3, 40], yaw: 0, pitch: 220, vel: [0, 0, 0] }, 0);
-  const out = []; let t = 0;
-  while (out.length < count && t < count * 40) {
-    const s = pilot.sample(t);
-    if (s?.kind === 'shot' && s.rec && out.at(-1)?.rec !== s.rec) out.push({ rec: s.rec, si: s.shot.s.i, tpl: s.shot.tpl, d: s.shot.d || 20, path: shotPath(s.shot) });
-    t += 0.5;
-  }
-  return out;
+export function measure(world, table, frames, { subjects = table?.subjects ?? [], gates = table?.gates ?? [], aspect = ASPECT, mod = DroneMod, auto = AutoMod, skip = t => t < 2 } = {}) {
+  const rect = { x0: 0.5, y0: 0.5, x1: world.map.W - 1.5, y1: world.map.H - 1.5, ground: world.ground }, dt = 1 / FPS, w = { ...world, floor: () => 0 };
+  const o = { cuts: 0, still: 0, wall: 0, blank: 0, v: 0, a: 0, yawV: 0, yawA: 0, pitchV: 0, pitchA: 0, cycles: 0, known: 0, unknownMax: 0, kinds: [], far: 0, near: 0 };
+  let still = 0, un = 0, phase = null, farSeen = 0; const vel = [];
+  frames.forEach((f, i) => {
+    if (skip(f.t)) return; // 剛按下那兩秒：畫面還在從角色視角滑過去（起訖都不是自動駕駛的）
+    const g = mod.inGate(gates, f.eye[0], f.eye[1], f.eye[2]), fl = mod.floorAt(g ? { ...world, pillar: () => -Infinity } : world, f.eye[0], f.eye[1], f.eye[2]);
+    if (f.eye[2] < fl - 0.01) o.wall++;
+    if (i % 6 === 0) { // 每 0.2 秒一次的貴項目：露白、認得出、看多遠
+      if (mod.blankFrac(f.eye, f.yaw, f.pitch, aspect, rect, world.gMin, 8, 14, f.fov) > 0) o.blank++;
+      const seen = subjects.filter(s => auto.inFrame(w, f.eye, f.yaw, f.pitch, s)), ok = seen.length || g || f.kind === 'follow'; if (ok) { o.known += 0.2; un = 0; } else o.unknownMax = Math.max(o.unknownMax, un += 0.2);
+      const r = reach(world, f), far = Math.min(60, 0.24 * Math.min(world.box.x1 - world.box.x0, world.box.y1 - world.box.y0));
+      const close = g || r <= 27 || seen.some(s => Math.hypot(s.x - f.eye[0], s.y - f.eye[1]) - s.R <= 20); // 近：正中央 27 格內，或入鏡的主體表面 20 格內
+      if (close) { o.near += 0.2; if (phase === 'far') phase = 'near'; } else if (r >= far) { o.far += 0.2; if (phase === 'near' && farSeen) o.cycles++; phase = 'far'; farSeen = 1; }
+    }
+    const q = frames[i - 1]; if (!q || skip(q.t)) return;
+    const step = f.eye.map((x, k) => x - q.eye[k]), dy = auto.turn(q.yaw, f.yaw), dp = f.pitch - q.pitch;
+    if (Math.hypot(...step) > 2 || Math.abs(dy) > 3 || Math.abs(dp) > 3) { o.cuts++; vel.push(null); return; }
+    const v = [...step.map(x => x / dt), dy / dt, dp / dt], u = vel.at(-1); vel.push(v);
+    still = Math.hypot(v[0], v[1], v[2]) < 0.3 && Math.hypot(v[3], v[4]) < 0.3 ? still + dt : 0; o.still = Math.max(o.still, still);
+    o.v = Math.max(o.v, Math.hypot(v[0], v[1], v[2])); o.yawV = Math.max(o.yawV, Math.abs(v[3])); o.pitchV = Math.max(o.pitchV, Math.abs(v[4]));
+    if (u) { o.a = Math.max(o.a, Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2]) / dt); o.yawA = Math.max(o.yawA, Math.abs(v[3] - u[3]) / dt); o.pitchA = Math.max(o.pitchA, Math.abs(v[4] - u[4]) / dt); }
+  });
+  o.kinds = [...new Set(frames.map(f => f.kind).filter(k => k && k !== 'drift'))]; o.drift = frames.filter(f => f.kind === 'drift').length * dt;
+  const ms = frames.map(f => f.ms).sort((a, b) => a - b); o.ms99 = ms[Math.floor(ms.length * 0.99)]; o.msMax = ms.at(-1);
+  for (const k of Object.keys(o)) if (typeof o[k] === 'number') o[k] = +o[k].toFixed(2);
+  return o;
 }
-export function repeatStats(shots, win = 200) {
-  let dup = 0;
-  for (let i = 0; i < shots.length; i++) for (let j = Math.max(0, i - win + 1); j < i; j++) if (nearDup(shots[i], shots[j])) { dup++; break; }
-  const tri = new Map(); let triDup = 0;
-  for (let i = 2; i < shots.length; i++) { const k = `${shots[i - 2].si}-${shots[i - 1].si}-${shots[i].si}`; if (tri.has(k) && i - tri.get(k) < win) triDup++; tri.set(k, i); }
-  return { shots: shots.length, R1: +(dup / Math.max(1, shots.length)).toFixed(4), R2: +(triDup / Math.max(1, shots.length - 2)).toFixed(4) };
-}
-export function crossStats(a, b) { let n = 0; for (const x of a) if (b.some(y => nearDup(x, y))) n++; return +(n / Math.max(1, a.length)).toFixed(4); }
