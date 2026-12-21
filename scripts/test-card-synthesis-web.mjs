@@ -271,7 +271,7 @@ await at('confirmed receipt with authoritative readback finishes', async () => {
   assert.equal(h.c.state, 'CONFIRMED'); assert.deepEqual(h.c.detail.results, receipt.results); assert.equal(h.store.size, 0);
 });
 
-await at('fix26 ② r5 N4: CONFIRMED receipt, first readback stale -> waits for the next pushed update, reads again and finishes without the check button', async () => {
+await at('fix26 ② r5 N4 → W-C-16/17: CONFIRMED receipt whose GET would be stale -> the window Native pushes finishes it without a readback', async () => {
   const root = {setTimeout, clearTimeout}; root.globalThis = root;
   runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), root);
   const bus = root.StateDelta.createCommandBus(), store = new Map(), flush = async () => { for (let n = 0; n < 10; n++) await new Promise(r => setImmediate(r)); };
@@ -282,13 +282,13 @@ await at('fix26 ② r5 N4: CONFIRMED receipt, first readback stale -> waits for 
       if (path === '/api/card_synthesis') { reads++; return snapshots.length > 1 ? snapshots.shift() : snapshots[0]; }
       return {command: {commandId: id, charId: 9, action: 'service_card_synthesis', status: 'CONFIRMED', resultingRevision: 41, receipt}};
     }});
+  const page = new EventTarget(); c.listenWindows(page);
   store.set('card-synthesis-pending-9', JSON.stringify({...intent, charId: 9, accountId: 3}));
   const running = c.resume(); await flush();
-  bus.observe(9, 'delta', {rev: 41}); await flush(); // the pushed delta reached the receipt revision; the GET is still older
-
-  assert.notEqual(c.state, 'RECONCILING', 'one stale read must not close the check');
-  bus.observe(9, 'delta', {rev: 41}); await running; // the next pushed update triggers the second read
-  assert.equal(c.state, 'CONFIRMED'); assert.equal(reads, 3); assert.equal(store.size, 0);
+  // Native: the window of the committed state first, then the revision push (one relay chunk, service-window-push.mjs)
+  page.dispatchEvent(new CustomEvent('native:service', {detail: {type: 'service', serviceKind: 'CARD_SYNTHESIS', window: after}}));
+  bus.observe(9, 'delta', {rev: 41}); await running;
+  assert.equal(c.state, 'CONFIRMED'); assert.equal(reads, 1, 'only the opening read; no readback after the result'); assert.equal(store.size, 0);
 });
 
 await at('loading window mounts before fresh GET and starts reels only after confirmed readback', async () => {
