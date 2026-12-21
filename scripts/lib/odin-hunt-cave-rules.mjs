@@ -176,7 +176,7 @@ export const CAVE_RULES = [
     for (const [name, wall, every] of [['背後半圈牆', (x, y) => { const r = Math.hypot(Math.round(x) - 106, Math.round(y) - 100); return r >= 2 && r <= 3 && Math.round(x) <= 106; }, false], ['短牆', (x, y) => Math.round(x) === 104 && Math.abs(Math.round(y) - 100) <= 1, true]]) {
       const ground = (x, y) => (wall(x, y) ? 8 : 0), w = world(mod, { walkable: (x, y) => !wall(x, y), ground, size: [200, 200], hero: [106, 100] }); w.cave = true; w.mob(50, 110, 100); w.mob(51, 112, 104);
       const after = []; let was = null, next = 0, blockAt = 3000; w.director.set(true, w.tick); // 每 3 秒擋一次別的鏡頭，擋到換鏡為止
-      w.run(90000, tick => { if (tick >= next) { w.hit(1, 50); next = tick + 650; }
+      w.run(240000, tick => { if (tick >= next) { w.hit(1, 50); next = tick + 650; }
         const d = w.frames.at(-1)?.d, s = d && shotId(d); if (w.blocked && s !== was && !d.departing) { after.push(`${was}→${s}`); w.blocked = false; blockAt = tick + 3000; }
         if (!w.blocked && tick >= blockAt && s && s !== 'N1' && !d.departing) { w.blocked = true; was = s; } });
       let n1 = 0, bad = 0; for (const f of w.frames) if (f.out && f.d.shot === 'N1' && !f.d.departing) { n1++; if (!heroSeen(f.out.main, f.hero, ground, w.aspect)) bad++; }
@@ -190,7 +190,7 @@ export const CAVE_RULES = [
     assert.ok((shots.N5a ?? 0) + (shots.N5b ?? 0) >= 1, `大廳裡一次遠景都沒有：${JSON.stringify(shots)}`);
     const c = caveWorld(true), v = world(mod, c); v.cave = true; v.director.set(true, v.tick); const script = caveHunt(v); let n = 0, back = 0;
     for (let i = 0; i < 60 && n < 6; i++) { v.run(2000, script); const s = shotId(v.frames.at(-1).d); if (!s || s === 'N1' || v.frames.at(-1).d.departing || s === 'N6' || s === 'K') continue;
-      n++; v.blocked = true; for (let k = 0; k < 600 && shotId(v.frames.at(-1).d) === s; k++) v.run(16, script); v.blocked = false; if (shotId(v.frames.at(-1).d) === 'N1') back++; } // 擋到換鏡為止（最長 9.6 秒），看換到哪一鏡
+      n++; v.blocked = true; for (let k = 0; k < 600 && shotId(v.frames.at(-1).d) === s; k++) v.run(16, script); v.blocked = false; if (v.frames.at(-1).d.departing) { n--; continue; } if (shotId(v.frames.at(-1).d) === 'N1') back++; } // 擋到換鏡為止（最長 9.6 秒），看換到哪一鏡
     assert.ok(n >= 3 && back === n, `被擋 ${n} 次，只有 ${back} 次切回近身跟拍`);
     // 被擋的是 B 機（反打 N3）：B 機記成 sour，近身跟拍是另一個機位，照樣切回來
     const u = world(mod, c); u.cave = true; u.director.set(true, u.tick); const s2 = caveHunt(u); let b = 0, bBack = 0;
