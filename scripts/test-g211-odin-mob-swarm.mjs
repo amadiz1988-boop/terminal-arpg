@@ -145,7 +145,7 @@ test('reset（離圖）：計數歸零，等級保留', () => {
 // R3 ①：特效類別資源延後釋放。假 Legacy 照 EffectManager.js:410-418（新清單設 needInit）、:509-511（!ready && needInit 才 init）、
 // :592-595（渲染途中清單空了呼叫 constructor.free）、:451-468（換圖 free：每個還有清單的類別 constructor.free）。類別照 Cylinder.js:395-415（init 設 ready、free 設回 false）。
 function effects({ install = true } = {}) {
-  const lists = new Map(), timers = new Map(); let id = 0;
+  const lists = new Map(); let t = 5000;
   const EM = {
     add(effect) { const C = effect.constructor; if (!lists.has(C)) { lists.set(C, []); C.needInit = true; } lists.get(C).push(effect); },
     render(gl) { for (const [C, list] of lists) { if (!C.ready && C.needInit) { C.init(gl); C.needInit = false; } const left = list.filter(e => !e.done); list.length = 0; list.push(...left); if (!list.length) { C.free(gl); lists.delete(C); } } },
@@ -155,10 +155,10 @@ function effects({ install = true } = {}) {
   class Sub extends Fx {}
   for (const C of [Fx, Sub]) Object.assign(C, { inits: 0, frees: 0, ready: false });
   EFFECT_KEEP.on = true;
-  const keep = install ? installEffectKeep({ EffectManager: EM, setTimer: (fn, ms) => { timers.set(++id, { fn, ms }); return id; }, clearTimer: t => timers.delete(t) }) : null;
+  const keep = install ? installEffectKeep({ EffectManager: EM, now: () => t }) : null;
   const wave = (C = Fx) => { const e = new C(); EM.add(e, {}); EM.render('gl'); e.done = true; EM.render('gl'); }; // 一波：進場、畫一幀、演完、下一幀清單空
-  const expire = () => { for (const [k, t] of timers) { timers.delete(k); t.fn(); } };
-  return { EM, Fx, Sub, keep, wave, expire, timers };
+  const later = ms => { t += ms; EM.render('gl'); }, expire = () => later(KEEP_MS);
+  return { EM, Fx, Sub, keep, wave, expire, later };
 }
 
 test('特效保留：原廠每一波都重編（改前基準）；包了之後連續幾波只編一次、畫面用同一支程式', () => {
@@ -168,7 +168,10 @@ test('特效保留：原廠每一波都重編（改前基準）；包了之後�
   const r = effects();
   for (let i = 0; i < 5; i++) r.wave();
   assert.deepEqual([r.Fx.inits, r.Fx.frees, r.Fx.ready, r.keep.kept()], [1, 0, true, 1]);
-  assert.deepEqual([...r.timers.values()].map(t => t.ms), [KEEP_MS], '每個類別最多一個到期計時');
+  r.later(KEEP_MS - 1);
+  assert.deepEqual([r.Fx.frees, r.keep.kept()], [0, 1], '差 1 毫秒還留著');
+  r.later(1);
+  assert.deepEqual([r.Fx.frees, r.keep.kept()], [1, 0], '從演完那一刻起滿 KEEP_MS 才還，不另開計時器');
 });
 
 test('特效保留：到期照原廠釋放，下一波再編；換圖（EffectManager.free）立刻全部釋放', () => {
@@ -178,7 +181,7 @@ test('特效保留：到期照原廠釋放，下一波再編；換圖（EffectMa
   r.wave();
   assert.equal(r.Fx.inits, 2);
   r.EM.free('gl');
-  assert.deepEqual([r.Fx.frees, r.keep.kept(), r.timers.size], [2, 0, 0]);
+  assert.deepEqual([r.Fx.frees, r.keep.kept()], [2, 0]);
   r.expire();
   assert.equal(r.Fx.frees, 2, '計時已取消，不會再釋放一次');
 });

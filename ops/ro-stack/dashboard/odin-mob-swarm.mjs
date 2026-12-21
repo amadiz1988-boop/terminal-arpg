@@ -93,17 +93,17 @@ export function installMobSwarm({ Damage, EffectManager, Entity, now = () => Dat
 // 程式與貼圖＝和一直有實例時完全一樣）；到期、換圖（EffectManager.free，Legacy 換圖時呼叫）或關掉時照原廠釋放。每個類別最多留一份、到期就還。
 export const EFFECT_KEEP = { on: true };
 export const KEEP_MS = 10000;
-export function installEffectKeep({ EffectManager, setTimer = setTimeout, clearTimer = clearTimeout, enabled = () => EFFECT_KEEP.on }) {
-  const pending = new Map(); // 特效類別 -> { gl, free, timer }
+export function installEffectKeep({ EffectManager, now = () => Date.now(), enabled = () => EFFECT_KEEP.on }) {
+  const pending = new Map(); // 特效類別 -> { gl, free, at 到期時刻 }；每幀渲染完看一次，不另開計時器
   let inRender = 0;
-  const cancel = C => { const p = pending.get(C); if (p) { pending.delete(C); clearTimer(p.timer); } return p; };
+  const cancel = C => { const p = pending.get(C); if (p) pending.delete(C); return p; };
   const release = C => { const p = cancel(C); if (p) p.free.call(C, p.gl); };
   const wrap = C => {
     const free = C.free;
     if (typeof free !== 'function' || free.keeps) return;
     C.free = Object.assign(function (gl) {
       if (!inRender || !enabled()) { cancel(this); return free.call(this, gl); }
-      if (!pending.has(this)) { const C2 = this; pending.set(C2, { gl, free, timer: setTimer(() => release(C2), KEEP_MS) }); }
+      if (!pending.has(this)) pending.set(this, { gl, free, at: now() + KEEP_MS });
       return undefined;
     }, { keeps: true });
   };
@@ -114,7 +114,7 @@ export function installEffectKeep({ EffectManager, setTimer = setTimeout, clearT
     return add.call(this, effect, ...rest);
   };
   const render = EffectManager.render; // oxlint-disable-line typescript/unbound-method -- saved original
-  EffectManager.render = function (...args) { inRender++; try { return render.apply(this, args); } finally { inRender--; } };
+  EffectManager.render = function (...args) { inRender++; try { return render.apply(this, args); } finally { inRender--; if (pending.size) { const t = now(); for (const [C, p] of pending) if (t >= p.at) release(C); } } };
   const freeAll = EffectManager.free; // oxlint-disable-line typescript/unbound-method -- saved original
   EffectManager.free = function (...args) { const r = freeAll.apply(this, args); for (const C of pending.keys()) release(C); return r; };
   return { kept: () => pending.size };
