@@ -48,26 +48,31 @@ function parseState(output) {
     agentEnabled: row[5] === '1', online: row[6] === '1',
     pendingRecovery: Number(row[7]), lastMap: row[8], hp: Number(row[9]),
     agentMode: row[10], taskType: row[11], targetMap: row[12],
-    lastErrorCode: row[13], resident: row[14] === '1', pendingAccepted: Number(row[15] ?? 0),
-    liveRevision: row[16] ? Number(row[16]) : null, liveAgeMs: row[17] ? Number(row[17]) : null,
+    lastErrorCode: row[13], pendingAccepted: Number(row[14] ?? 0),
   };
 }
 
-export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup, maxLiveAgeMs = 15000, wake = () => {} }) {
+// readLiveRow: the pushed live row (PK-N5 #11, dashboard adminLive.row: a viewer's mirror or one bounded tool subscription;
+// null = not resident; no relay / no answer = an explicit error, so neither admission nor RECOVERED is decided without it).
+export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup, readLiveRow, maxLiveAgeMs = 15000, wake = () => {} }) {
   async function readState(charId) {
-    return parseState(await sql(`SELECT s.account_id,s.revision,s.control_owner,s.ownership_state,
+    const state = parseState(await sql(`SELECT s.account_id,s.revision,s.control_owner,s.ownership_state,
       s.runtime_state,s.agent_enabled,c.online,
       (SELECT COUNT(*) FROM persistent_agent_command p WHERE p.char_id=s.char_id
         AND p.action='recover_quarantined_to_idle' AND p.command_status IN ('QUEUED','ACCEPTED')),
       COALESCE(c.last_map,''),c.hp,COALESCE(s.agent_mode,''),COALESCE(s.task_type,''),
-      COALESCE(s.target_map,''),COALESCE(s.last_error_code,''),COALESCE(l.resident,0),
+      COALESCE(s.target_map,''),COALESCE(s.last_error_code,''),
       (SELECT COUNT(*) FROM persistent_agent_command p WHERE p.char_id=s.char_id
         AND p.command_status='ACCEPTED' AND NOT (COALESCE(s.last_error_code,'')='AUTO_FARM_START_CONFIRM_FAILED'
-          AND p.command_id=s.last_command_id AND p.action='start_farm')),
-      COALESCE(l.revision,''),COALESCE(ROUND(TIMESTAMPDIFF(MICROSECOND,l.updated_at,CURRENT_TIMESTAMP(3))/1000),'')
+          AND p.command_id=s.last_command_id AND p.action='start_farm'))
       FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id
-      LEFT JOIN persistent_agent_live_status l ON l.char_id=s.char_id
       WHERE s.char_id=${charId} LIMIT 1;`));
+    if (!state) return null;
+    if (typeof readLiveRow !== 'function') throw new AdminRecoveryError(503, 'live_status_unavailable');
+    const live = await readLiveRow(charId);
+    return { ...state, resident: live?.resident === true,
+      liveRevision: Number.isSafeInteger(live?.revision) ? live.revision : null,
+      liveAgeMs: Number.isSafeInteger(live?.ageMs) ? live.ageMs : null };
   }
 
   async function submit({ charId: rawCharId, adminContext, originAllowed, supportSession,

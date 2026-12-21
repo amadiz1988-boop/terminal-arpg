@@ -264,7 +264,7 @@ describe('offline quarantine Native boundary', () => {
   function recovery(options:{accepted?:number}={}) {
     let prior='';const order:string[]=[];
     const row=['2000170','106','SERVER_AGENT','QUARANTINED','QUARANTINED','1','0','0','g8l_hub','100',
-      'AUTO_FARM','FARM','prt_fild08','AUTH_SESSION_LOST','0',String(options.accepted??0)].join('\t');
+      'AUTO_FARM','FARM','prt_fild08','AUTH_SESSION_LOST',String(options.accepted??0)].join('\t'); // PK-N5 #11: resident comes from the push
     const transport=createAdminQuarantineRecoveryTransport({
       sql:async(query:string)=>{
         if(query.includes('SELECT char_id,action'))return prior;
@@ -272,7 +272,7 @@ describe('offline quarantine Native boundary', () => {
         if(query.includes('INSERT IGNORE INTO persistent_agent_command')) {order.push('native');prior=`150103\trecover_quarantined_to_idle\t106\tQUEUED`;return '1';}
         throw new Error('unexpected query');
       },audit:async(e:{result:string})=>{order.push(`audit:${e.result}`);},issueGrant:async()=>{order.push('grant');},
-      backup:async()=>{order.push('backup');return 'backup-id';},
+      backup:async()=>{order.push('backup');return 'backup-id';},readLiveRow:async()=>null,
     });
     const input={charId:'150103',requestId:randomUUID(),expectedRevision:106,adminContext,originAllowed:true,supportSession:false};
     return {transport,input,order};

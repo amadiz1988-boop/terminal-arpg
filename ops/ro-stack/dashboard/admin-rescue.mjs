@@ -296,9 +296,10 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
   const audit = deps.audit ?? createRescueAudit({ sql, escapeSql });
   const store = deps.store ?? createRescueStorage({ sql, instancesRoot, outputRoot });
   const transport = createAdminRescueTransport({ ...deps, audit, store });
-  const recovery = createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup: store.backup, maxLiveAgeMs, wake });
+  const recovery = createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup: store.backup, readLiveRow: deps.readLiveRow,
+    maxLiveAgeMs, wake });
   const characterLifecycle = createAdminCharacterLifecycleTransport({ sql, audit, issueGrant,
-    backup: input => store.backup(input), viewerDemand: deps.viewerDemand ?? (() => null), wake });
+    backup: input => store.backup(input), viewerDemand: deps.viewerDemand ?? (() => null), readLiveRow: deps.readLiveRow, wake });
   async function characterLifecycleRoute(match, request, response) {
     const read = Boolean(match[3]);
     if (request.method !== (read ? 'GET' : 'POST')) {

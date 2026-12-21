@@ -40,7 +40,7 @@ for(const [file,start,fn,kind]of [
  ['card-synthesis-ui.mjs','export function mountCardSynthesis','mountCardSynthesis','CARD_SYNTHESIS'],
  ['world-tree/loader.mjs','export function openServices','mountWorldTreeServices','TEST']
 ])test(`${kind}: actual launcher suppresses rejected resume after close`,async()=>{
- let binding,reject,emits=0;class Controller{constructor(){this.generation=0;}detach(){this.generation++;}resume(){return new Promise((_,r)=>reject=r);}emit(){emits++;}pendingVerification(){emits++;}}
+ let binding,reject,emits=0;class Controller{constructor(){this.generation=0;}listenWindows(){}detach(){this.generation++;}resume(){return new Promise((_,r)=>reject=r);}emit(){emits++;}pendingVerification(){emits++;}}
  const services=[{kind:'TEST',handlerId:'test'}],handlers={test:{HANDLER:{status:'READY'}}};
  const context={RefineController:Controller,CardSynthesisController:Controller,WorldTreeServiceController:Controller,
   registerServiceEntry:(k,b)=>binding=b,availability:()=> 'OPEN',WORLD_TREE_SERVICES:services,WORLD_TREE_HANDLERS:handlers,
