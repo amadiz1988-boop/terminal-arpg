@@ -1,103 +1,149 @@
-/* Login self-registration (login-register.mjs, 2026-10-14).
- * Register mode adds 密碼確認; the stage grows from 280x105 to 280x140 and every
- * row keeps its original pixel offset. passwordLogin=off hides the whole entry. */
+/* Login card layout (login-register.mjs, 2026-10-14; liquid glass 2026-12-22, material in liquid-glass.css).
+ * One column on one 4 px rhythm: 48 px fields 12 px apart, every label inside its field on the same left edge and every text on the same
+ * second edge, the key as wide as the fields. Register mode only adds its row. passwordLogin=off hides the whole entry.
+ * Type: 13 / 15 / 16 / 18 px in one weight (700; what is typed 400, as before): each other weight is one more font to prepare in the first layout
+ * (500: 8 ms). Contrast is measured on the composited pixels by tests/ops/qa-q19-login.test.ts. */
+#loginForm {
+  --login-field-h: 48px;
+  display: grid;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(372px, 100%);
+  max-width: none;
+}
+#loginForm.hidden { display: none; }
 
-/* Inputs at 16px so phones do not zoom on focus. */
-#loginForm .ro-login-field input {
-  font-size: 16px;
+#loginForm .ro-login-stage {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  padding: 18px;
+  aspect-ratio: auto;
+  border-radius: var(--lg-r-panel);
+  background: var(--lg-panel);
+}
+#loginForm .ro-login-stage > :is(.ro-login-field, #loginSubmit) { grid-column: 1 / -1; }
+
+#loginForm .ro-login-field {
+  position: relative;
+  inset: auto;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr); /* 密碼確認 is the longest label */
+  align-items: center;
+  box-sizing: border-box;
+  width: auto;
+  height: var(--login-field-h);
+}
+#loginForm .ro-login-field.hidden { display: none; }
+#loginForm .ro-login-field > .sr-only {
+  position: static;
+  margin-left: 16px;
+  transform: none;
+  color: var(--lg-ink-soft);
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: none;
+}
+#loginForm .ro-login-field input { /* clear of the glass edge and its round corners; a tap anywhere on the field (its label) still lands here */
+  box-sizing: border-box;
+  width: calc(100% - 8px);
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--lg-ink);
+  font-size: 16px; /* under 16px a phone zooms on focus */
+  font-weight: 400;
 }
 
-#loginForm[data-login-mode="register"] .ro-login-stage {
-  aspect-ratio: 280 / 140;
+/* 儲存帳號 and the hint share one line; the tap area stays 44 px high. */
+#loginForm .ro-login-save-account {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: 44px;
+  margin: -10px 0;
+  outline: 0;
 }
-
-#loginForm[data-login-mode="register"] .ro-login-field { height: 13.6%; }
-#loginForm[data-login-mode="register"] .ro-login-id { top: 9%; }
-#loginForm[data-login-mode="register"] .ro-login-password { top: 27.8%; }
-#loginForm[data-login-mode="register"] .ro-login-password-confirm { top: 46.6%; }
-#loginForm[data-login-mode="register"] .ro-login-registration { top: 63%; }
-
-#loginForm[data-login-mode="register"] .ro-login-save-account {
-  top: 82.7%;
-  height: 14.3%;
+#loginForm .ro-login-save-account input {
+  flex: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgb(255 255 255 / 72%);
+  border-radius: 7px;
+  background: rgb(5 11 26 / 30%) center / 16px no-repeat;
 }
-
-#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect {
-  top: 82%;
-  height: 15.7% !important;
+#loginForm .ro-login-save-account input:checked {
+  border-color: rgb(190 216 255 / 90%);
+  background-color: #2f6fe0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l3 3 6-6.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-
-#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect::after {
-  content: '註冊';
+#loginForm .ro-login-save-account input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#loginForm .ro-login-save-account > .sr-only { color: var(--lg-ink); font-size: 15px; font-weight: 700; text-shadow: none; }
+#loginForm .ro-login-registration {
+  position: static;
+  width: auto;
+  color: var(--lg-ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: right;
+  text-shadow: none;
 }
+#loginForm[data-login-mode='register'] .ro-login-registration { color: #fff4df; }
 
-#loginForm[data-login-mode="register"] .ro-login-registration {
-  color: #8a3b12;
+/* The real label of the key shows (ro-ui-kit.css draws it as ::after; login-register.mjs already writes 登入 / 註冊). */
+#loginForm #loginSubmit.ro-login-connect {
+  position: relative;
+  inset: auto;
+  width: 100% !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  border: 0;
+  border-radius: var(--lg-r-key);
+  background: var(--lg-key) !important;
+  box-shadow: 0 6px 16px rgb(8 24 70 / 34%);
+  color: var(--lg-ink);
+  font-size: 18px !important;
+  letter-spacing: 0.08em;
+}
+#loginForm #loginSubmit.ro-login-connect:active { background: var(--lg-key) !important; }
+#loginForm #loginSubmit.ro-login-connect:active:not(:disabled) { transform: scale(0.965); }
+#loginForm #loginSubmit.ro-login-connect::after { content: ''; display: block; padding: 1.5px; }
+#loginForm #loginSubmit.ro-login-connect:disabled { opacity: 1; color: rgb(255 255 255 / 62%); }
+
+/* 登入中: a frosted sheet in the panel's own shape, nearly clear since the panel under it is dark; the fields' text steps back. */
+#loginForm .ro-login-loading { inset: 0; padding: 18px; border-radius: inherit; background: rgb(15 24 46 / 14%); color: var(--lg-ink); font-size: 16px; }
+#loginForm .ro-login-loading:not(.hidden) ~ * { opacity: 0 !important; }
+#loginForm .ro-login-loading.hidden { display: none; }
+#loginForm .ro-login-loading strong { font-weight: 700; }
+
+#loginForm .ro-login-error {
+  inset: calc(100% + 12px) auto auto 50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  padding: 10px 18px;
+  border-radius: 20px; /* half of one line: a pill; two lines keep the same corner */
+  background: var(--lg-note);
+  transform: translateX(-50%);
+  color: var(--lg-ink-alert);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  text-shadow: none;
+  word-break: keep-all; /* a line ends at the sentence's own marks, not inside a word */
+  overflow-wrap: anywhere;
 }
 
 /* Switch off: keep the stage only while the shared loading overlay is showing. */
-#loginForm[data-password-login="off"] .ro-login-stage > :not(#authLoading) {
-  display: none;
-}
-
-#loginForm[data-password-login="off"] .ro-login-scale-shell:not(:has(#authLoading:not(.hidden))) {
-  display: none;
-}
-
-/* Q19 (2026-10-29): the glass login fields were 18.1% of a 105px stage (24px) with a 45% white
- * fill, so photos like login-background-lofi-01 left the 16px text at 2.3:1 (2.0:1 on black). Fields now use the
- * 44px control height of the rest of the page, laid out in px rows inside a stage that grows to
- * fit, over a mostly opaque fill. Contrast is checked on the composited pixels by
- * tests/ops/qa-q19-login.test.ts. */
-#loginForm {
-  --login-field-h: 44px;
-  --login-row-gap: 10px;
-}
-
-#loginForm .ro-login-stage {
-  aspect-ratio: auto;
-  height: calc(12px + var(--login-field-h) * 3 + var(--login-row-gap) * 2 + 36px);
-  background: rgb(255 255 255 / 88%);
-}
-
-#loginForm[data-login-mode="register"] .ro-login-stage {
-  aspect-ratio: auto;
-  height: calc(12px + var(--login-field-h) * 4 + var(--login-row-gap) * 3 + 36px);
-}
-
-#loginForm .ro-login-field,
-#loginForm[data-login-mode="register"] .ro-login-field {
-  height: var(--login-field-h);
-}
-
-#loginForm .ro-login-id,
-#loginForm[data-login-mode="register"] .ro-login-id { top: 12px; }
-#loginForm .ro-login-password,
-#loginForm[data-login-mode="register"] .ro-login-password { top: calc(12px + var(--login-field-h) + var(--login-row-gap)); }
-#loginForm[data-login-mode="register"] .ro-login-password-confirm {
-  top: calc(12px + (var(--login-field-h) + var(--login-row-gap)) * 2);
-}
-
-#loginForm .ro-login-field input {
-  border-color: rgb(90 120 152 / 75%);
-  background: rgb(255 255 255 / 94%);
-}
-
-#loginForm .ro-login-registration,
-#loginForm[data-login-mode="register"] .ro-login-registration {
-  top: calc(12px + (var(--login-field-h) + var(--login-row-gap)) * 2 + 2px);
-  line-height: 1.4;
-}
-
-#loginForm[data-login-mode="register"] .ro-login-registration {
-  top: calc(12px + (var(--login-field-h) + var(--login-row-gap)) * 3 + 2px);
-}
-
-#loginForm .ro-login-save-account,
-#loginForm[data-login-mode="register"] .ro-login-save-account,
-#loginForm #loginSubmit.ro-login-connect,
-#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect {
-  top: auto;
-  bottom: 10px;
-  height: var(--login-field-h) !important;
-}
+#loginForm[data-password-login='off'] .ro-login-stage > :not(#authLoading) { display: none; }
+#loginForm[data-password-login='off'] .ro-login-stage { min-height: 120px; }
+#loginForm[data-password-login='off'] .ro-login-scale-shell:not(:has(#authLoading:not(.hidden))) { display: none; }

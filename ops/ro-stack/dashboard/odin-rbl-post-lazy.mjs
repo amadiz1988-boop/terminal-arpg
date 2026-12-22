@@ -10,6 +10,7 @@ export function installLazyPost({ PostProcess }) {
   const state = { made: 0, released: 0, live: 0 };
   if (typeof PostProcess?.createFbo !== 'function') return state;
   let pool = [], proxies = new Set(), size = null, ours = 0, tearing = 0, frame = 0;
+  state.used = () => pool.find(r => r.taken)?.real.texture ?? null; // 這一幀借出過的那張（沒有效果在跑＝null）：後製跑完內容就沒人要了，下一次 prepare 才會再借走（諸神黃昏斷界拿來放定格畫面，不另建全畫面緩衝）
   const drop = (gl, real) => { // PostProcess.js:141-152
     if (gl.isTexture(real.texture)) gl.deleteTexture(real.texture);
     if (real.rbo && gl.isRenderbuffer(real.rbo)) gl.deleteRenderbuffer(real.rbo);

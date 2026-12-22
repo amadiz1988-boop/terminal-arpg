@@ -97,7 +97,8 @@ export function shellGl(first) {
       if (handle.attribute) for (const key of Object.keys(handle.attribute)) handle.attribute[key] = proto.getAttribLocation.call(next, fresh, key); // WebGL.createShaderProgram 的表（Utils/WebGL.js）
     }
     for (const shader of drop) proto.deleteShader.call(next, shader); // 全部 program 都重放完才刪（同一支 shader 可能接在好幾支 program 上）
-    for (const [name, d] of own) if (!Object.hasOwn(first, name)) Object.defineProperty(first, name, d); // 換過環境之後每個呼叫都要轉發
+    // 換過環境之後每個呼叫都要轉發。gl 自己身上掛著原生方法的（有人暫時包一層、用完把拿到的原生方法存回去：odin-gfx 技能光場的 drawArrays）也要換掉，不然會一直畫到舊環境＝整個畫面全黑
+    for (const [name, d] of own) { const now = Object.getOwnPropertyDescriptor(first, name); if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d); }
     for (const [name, set] of lows) set(own.get(name).value);
     target = next; map = m;
   }
