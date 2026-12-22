@@ -138,7 +138,8 @@ export const RULES = [
   ['防暈：小地圖（環繞半徑 34 格，照巡航速度繞每秒要轉 31°）——轉向壓在每秒 24° 以內，貼著轉最長 4 秒就放慢一段', mod => {
     // 第 2 包：分格與弧變多、離場的時間點移動，420 秒內的 4 段都沒有貼著轉超過 4 秒的機會（不冷卻的變異只到 3984 ms）；拉長到 600 秒（6 段），不降門檻
     // 12/22 滑軌後 170 格的軌跡不再貼著轉那麼久，加 190 格（不冷卻時會貼 6 秒）
-    for (const size of [170, 190]) { const w = melee(mod, 420000, { size: [size, size], hero: [size / 2, size / 2] }), worst = assertMotion(w.frames, `小地圖 ${size}`);
+    // camera-polish 4：一段離場變長（乙改成一條飛到底）、兩段隔得比較開，420 秒只有兩段；拉長到 600 秒
+    for (const size of [170, 190]) { const w = melee(mod, 600000, { size: [size, size], hero: [size / 2, size / 2] }), worst = assertMotion(w.frames, `小地圖 ${size}`);
     assert.ok(w.frames.at(-1).d.departures >= 3 && worst.turnMax >= 2500, `前提：有離場、而且真的貼著轉向上限飛過（最長 ${worst.turnMax} ms）`); }
   }],
   ['防暈：地形比排航線時高（環繞時離地只剩 10 格，速度一路被上限壓著）——貼著速度上限最長 4 秒就放慢一段', mod => {
@@ -236,7 +237,7 @@ export const RULES = [
     let inside = 0, total = 0; // 全部弧合計 ≥ 99%；單段 ≥ 93%（弧繞到一半主角起步又急停時，滑軌晚 0.2 秒追上——改前長跑 30 分鐘也有低於 97% 的段）
     for (const t of takes) {
       const ms = t.frames.at(-1).at - t.frames[0].at, next = w.frames[w.frames.indexOf(t.frames.at(-1)) + 1]; if (!next || next.d.departing) continue; // 從弧上起飛離場不是切（鏡頭接著動）
-      assert.ok(ms >= 3900, `${t.id} 只有 ${ms} ms`);
+      const slid = w.frames[w.frames.indexOf(t.frames[0]) - 1]?.d.shot === `G:${t.id}`; assert.ok(ms >= (slid ? 3000 : 3900), `${t.id} 只有 ${ms} ms`); // 滑進弧的：最後不到一秒診斷還標成「滑」，弧已經在轉（轉了幾度在下面驗）
       const safe = t.frames.filter(f => { const at = mod.project(f.out.main, [f.hero[0], f.hero[1], f.hero[2] + 0.8], w.aspect); return Math.abs(at.sx) <= 0.8 && at.sy <= 0.5 && at.sy >= -0.62; }).length;
       assert.ok(safe / t.frames.length >= 0.93, `${t.id}：主角在安全框內只有 ${(safe / t.frames.length * 100).toFixed(0)}%`); inside += safe; total += t.frames.length;
       const ang = f => Math.atan2(f.out.main.eye[0] - f.hero[0], f.out.main.eye[1] - f.hero[1]) / DEG, swept = turnTo(ang(t.frames[0]), ang(t.frames.at(-1)));

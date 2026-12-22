@@ -1,6 +1,6 @@
-// G8L-211 狩獵沉浸 camera-polish 3、4（使用者 12/22：主角整個入鏡、怪不擋住；剪接改成滑）的規則表：看得懂在打誰、主角不被切、鏡頭先到打架的地方等他、
-// 怪物視角滑出來、每分鐘幾刀、低角度的佔比不變少。test-g211-odin-hunt-read.mjs 用它驗真程式、殺變異體；rule(導演, 航線)。
-// 量法獨立於導演：投影自己算（針孔）、「誰蓋住誰」用怪的實際圖片大小（量法與大小出處：g211-camera-polish/tools/body-core.py，直接讀客戶端的 .spr/.act）。
+// G8L-211 狩獵沉浸 camera-polish 3、4（使用者 12/22：主角整個入鏡、怪不擋住；剪接改成滑）的規則表：看得懂在打誰、主角不被切、每分鐘幾刀、低角度的佔比不變少、
+// 怪物視角滑出來、遠程與洞穴。test-g211-odin-hunt-read.mjs 用它驗真程式、殺變異體；rule(導演)。
+// 量法獨立於導演：投影自己算（針孔）、「誰蓋住誰」用怪的實際圖片大小（直接讀客戶端的 .spr/.act 量的：半寬、頂高）。改前的數字是同一把尺量 main 5ca539510。
 import assert from 'node:assert/strict';
 import { world, hunt } from './odin-hunt-rules.mjs';
 import { caveWorld, caveHunt } from './odin-hunt-cave-rules.mjs';
@@ -9,7 +9,8 @@ import { motion } from './odin-hunt-rail-rules.mjs';
 const DEG = Math.PI / 180;
 // 圖有多大 [半寬, 頂高]（格）：波利、殭屍、骷髏、野狼、高崙；主角（含披風）站著、騎乘。走一格幾毫秒：rAthena db/re/mob_db.yml 的 WalkSpeed。
 const SIZE = { 1002: [0.53, 1.06], 1015: [0.6, 2.07], 1076: [0.91, 2.24], 1013: [0.94, 1.5], 1040: [1.02, 3.11] }, WALK = { 1002: 400, 1015: 400, 1076: 200, 1013: 200, 1040: 300 };
-const FOOT = [0.7, 2.6], MOUNT = [1.25, 3.4], PORING = [1002], MIX = [1002, 1015, 1076, 1013, 1040];
+const FOOT = [0.7, 2.6], MOUNT = [1.25, 3.4], MIX = [1002, 1015, 1076, 1013, 1040];
+export const CASES = [['走路打波利', {}], ['大小混雜', { kinds: MIX }], ['騎乘', { kinds: MIX, hero: MOUNT }], ['弓手法師', { kinds: MIX, gap: 7 }]];
 // 腳底在 p、大小 [半寬, 頂高] 的一張圖在畫面上的外框（−1～1 是畫面邊緣；圖永遠正對鏡頭、從腳底往上長）。
 function boxOf(v, p, [w, top], aspect) {
   const dx = v.aim[0] - v.eye[0], dy = v.aim[1] - v.eye[1], dz = v.aim[2] - v.eye[2], l = Math.hypot(dx, dy, dz), f = [dx / l, dy / l, dz / l], g = Math.hypot(f[0], f[1]), r = [f[1] / g, -f[0] / g, 0], u = [-f[0] * f[2] / g, -f[1] * f[2] / g, g];
@@ -25,44 +26,23 @@ function judge(v, hero, H, foe, F, rest, a) {
   const h = boxOf(v, hero, H, a), f = boxOf(v, foe, F, a), near = rest.map(([p, s]) => boxOf(v, p, s, a)), hi = inFrame(h), seen = inFrame(boxOf(v, foe, [Math.min(F[0], 1.6), Math.min(F[1], 3)], a));
   return { cut: hi < 0.8, read: hi >= 0.9 && seen >= 0.7 && Math.max(over(h, f), ...near.map(m => over(m, f))) <= 0.6 && Math.max(over(f, h), ...near.map(m => over(m, h))) <= 0.4 };
 }
-// 四個場景：單怪（9 秒一隻）、連戰（3.9 秒）、一路往東走、洞穴大廳。gap 7＝弓手、法師，被打到的怪會走過來貼身（rAthena mob.cpp:1939-1988）。
-const PLACES = [{ killMs: 9000 }, { killMs: 3900 }, { killMs: 1300, march: true, size: [2400, 400] }, { cave: true }];
-export function stage(mod, place, { kinds = PORING, hero = FOOT, gap = 1.2, ms = 240000, panels = 0, body = null } = {}) {
-  const c = place.cave ? caveWorld(true, 9) : null, o = { smooth: true, gap, chase: gap > 2 ? j => WALK[j] : null, ...place, body: body ?? (j => (j === 'hero' ? hero : SIZE[j])) }, w = world(mod, { ...c, ...o }), snaps = [], frame = w.director.frame, mob = w.mob;
-  w.cave = Boolean(c); w.panels = panels; w.mob = (id, x, y, job) => { const h = w.hero.position, k = place.spread ?? 1; mob(id, h[0] + (x - h[0]) * k, h[1] + (y - h[1]) * k, job ?? kinds[id % kinds.length]); };
+// 九段：連戰、中等、單怪（3.9／5.2／9 秒一隻）× 空地、一路往東走、洞穴大廳，每段 4 分鐘。樣本小的話同一版會差 ±3%，看不出差別。gap 7＝弓手、法師，被打到的怪會走過來貼身（rAthena mob.cpp:1939-1988）。
+const PLACES = [3900, 5200, 9000].flatMap(killMs => [{ killMs }, { killMs: killMs / 3, march: true, size: [2400, 400] }, { killMs, cave: true }]);
+function stage(mod, place, { kinds = [1002], hero = FOOT, gap = 1.2, panels = 5 }, ms = 240000) {
+  const c = place.cave ? caveWorld(true, 9) : null, o = { smooth: true, gap, chase: gap > 2 ? j => WALK[j] : null, ...place, body: j => (j === 'hero' ? hero : SIZE[j]) }, w = world(mod, { ...c, ...o }), snaps = [], frame = w.director.frame, mob = w.mob;
+  w.cave = Boolean(c); w.panels = panels; w.mob = (id, x, y, job) => mob(id, x, y, job ?? kinds[id % kinds.length]);
   w.director.frame = t => { const r = frame.call(w.director, t); snaps.push(new Map([...w.mobs].map(([id, m]) => [id, [[...m.position], SIZE[m.job]]]))); return r; };
   w.director.set(true, w.tick); w.run(ms, c ? caveHunt(w, o) : hunt(w, o)); return { w, snaps };
 }
-// 交手中（怪在身邊；遠程＝射程內）、不是離場、不是怪物視角、不是分格的每一幀，各判一次。
-export function readable(mod, o = {}) {
-  const n = { all: 0, cut: 0, read: 0 }, gap = o.gap ?? 1.2;
-  for (const place of o.places ?? PLACES) { const { w, snaps } = stage(mod, place, o); w.frames.forEach((f, i) => { const m = snaps[i].get(f.d.foe); if (!f.out || f.d.departing || f.out.comic || f.d.rig === 'D' || !m || Math.hypot(m[0][0] - f.hero[0], m[0][1] - f.hero[1]) > (gap > 2 ? gap + 1.5 : 2.5)) return;
-    const j = judge(f.out.main, f.hero, o.hero ?? FOOT, m[0], m[1], [...snaps[i]].filter(([id]) => id !== f.d.foe).map(([, v]) => v), w.aspect); n.all++; n.cut += j.cut; n.read += j.read; }); }
-  return { cut: n.cut / n.all, read: n.read / n.all, n: n.all };
+// 一種情境跑九段，所有數字一起量：read／cut＝交手中（怪在身邊；遠程＝射程內）、不是離場、怪物視角、分格的幀裡看得懂、主角被切的比例；cave＝洞穴三段的 read；cuts＝每分鐘幾刀硬切（畫面真的跳；整段都算）；
+// n8、n2a、sky、low＝佔非離場、非分格畫面幾成：仰角環繞、貼地弧、看得到地平線、「低機位（離地 ≤1.6 格）而且主角整個入鏡、看得到地平線」。
+export function survey(mod, o = {}, places = PLACES) {
+  const n = { all: 0, cut: 0, read: 0, cave: 0, inCave: 0, shot: 0, n8: 0, n2a: 0, sky: 0, low: 0 }, H = o.hero ?? FOOT, reach = o.gap > 2 ? o.gap + 1.5 : 2.5; let cuts = 0;
+  for (const place of places) { const { w, snaps } = stage(mod, place, o); cuts += motion(w.frames).cutsPerMin / places.length;
+    w.frames.forEach((f, i) => { if (!f.out || f.d.departing || f.out.comic) return; const v = f.out.main, up = Math.atan2(v.aim[2] - v.eye[2], Math.hypot(v.aim[0] - v.eye[0], v.aim[1] - v.eye[1])) / DEG, sky = up + v.fov / 2 > 0;
+      n.shot++; n.n8 += f.d.shot === 'N8'; n.n2a += f.d.shot === 'N2a'; n.sky += sky; n.low += sky && v.eye[2] - f.ground <= 1.6 && inFrame(boxOf(v, f.hero, H, w.aspect)) >= 0.9;
+      const m = snaps[i].get(f.d.foe); if (f.d.rig === 'D' || !m || Math.hypot(m[0][0] - f.hero[0], m[0][1] - f.hero[1]) > reach) return;
+      const j = judge(v, f.hero, H, m[0], m[1], [...snaps[i]].filter(([id]) => id !== f.d.foe).map(([, x]) => x), w.aspect); n.all++; n.cut += j.cut; n.read += j.read; if (place.cave) { n.inCave++; n.cave += j.read; } }); }
+  return { n: n.all, read: n.read / n.all, cut: n.cut / n.all, cave: n.cave / n.inCave, cuts, ...Object.fromEntries(['n8', 'n2a', 'sky', 'low'].map(k => [k, n[k] / n.shot])) };
 }
-// 開打那一刻（第一下出手之後 0.2 秒內）看得懂的場次比例：鏡頭有沒有先到打架的地方等他。
-export function ready(mod, o = {}) {
-  let n = 0, read = 0;
-  for (const place of o.places ?? PLACES) { const { w, snaps } = stage(mod, place, o); let foe = null, from = 0;
-    w.frames.forEach((f, i) => { if (f.d.foe !== foe) { foe = f.d.foe; from = 0; } const m = snaps[i].get(foe); if (!m || !f.out || from === null) return; const near = Math.hypot(m[0][0] - f.hero[0], m[0][1] - f.hero[1]) <= 1.6; if (!near) return; if (!from) { from = f.at; return; } if (f.at - from < 350) return; from = null; if (f.d.departing || f.out.comic || f.d.rig === 'D') return;
-      n++; read += judge(f.out.main, f.hero, o.hero ?? FOOT, m[0], m[1], [...snaps[i]].filter(([id]) => id !== foe).map(([, v]) => v), w.aspect).read; }); }
-  return { n, read: read / n };
-}
-// 每分鐘幾刀硬切（畫面真的跳；四個場景平均，離場與分格都算在內）。
-export const cutRate = (mod, o = {}, places = o.places ?? PLACES) => places.reduce((sum, place) => sum + motion(stage(mod, place, o).w.frames).cutsPerMin, 0) / places.length;
-// 佔非離場畫面幾成：仰角環繞、貼地弧、「低機位（離地 ≤1.6 格）而且主角整個入鏡、看得到地平線」、看得到地平線。
-export function angles(mod, o = {}) {
-  const n = { all: 0, n8: 0, n2a: 0, best: 0, sky: 0 };
-  for (const place of PLACES) for (const killMs of [3900, 8000]) { const { w } = stage(mod, { ...place, killMs: place.march ? place.killMs : killMs }, { ms: 480000, ...o });
-    for (const f of w.frames) { if (!f.out || f.d.departing) continue; const v = f.out.main, up = Math.atan2(v.aim[2] - v.eye[2], Math.hypot(v.aim[0] - v.eye[0], v.aim[1] - v.eye[1])) / DEG, sky = up + v.fov / 2 > 0; n.all++; n.n8 += f.d.shot === 'N8'; n.n2a += f.d.shot === 'N2a'; n.sky += sky; n.best += sky && v.eye[2] - f.ground <= 1.6 && inFrame(boxOf(v, f.hero, o.hero ?? FOOT, w.aspect)) >= 0.9; } }
-  return Object.fromEntries(Object.entries(n).map(([k, x]) => [k, x / n.all]));
-}
-const pc = x => `${(100 * x).toFixed(1)}%`;
-
-export const READ_RULES = [
-  ['看得懂在打誰 ≥75%、主角被切 ≤7%（工作單第 3 項；改前 63%、53%、29%、43%）：走路打波利、打大小混雜的怪、騎乘、弓手法師，四個場景合計', mod => {
-    for (const [name, o] of [['走路打波利', {}], ['大小混雜', { kinds: MIX }], ['騎乘', { kinds: MIX, hero: MOUNT }], ['弓手法師', { kinds: MIX, gap: 7 }]]) {
-      const r = readable(mod, o); assert.ok(r.n > 15000, `${name}：前提，交手中 ${r.n} 幀`); assert.ok(r.read >= 0.75, `${name}：看得懂在打誰只有 ${pc(r.read)}`); assert.ok(r.cut <= 0.07, `${name}：主角被切 ${pc(r.cut)}`); }
-  }],
-];
-void motion;
+export const READ_RULES = [];
