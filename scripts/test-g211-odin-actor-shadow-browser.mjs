@@ -119,6 +119,12 @@ void test('影子的形狀就是那張圖：手在畫面右邊、在遠的那一
   for (const kind of [0, 2, 3]) { let worst = 0; for (let i = 0; i < N * N * 4; i++) worst = Math.max(worst, Math.abs(s[`kind${kind}`][i] - s.south[i])); assert.ok(worst <= 2, `圖放在 ${kind}：差 ${worst}`); }
 });
 
+void test('光從側面來：腳底往中間收（兩隻腳前後排成一線，影子才接得到腳），離腳遠就放到全寬；光從前後來不收', T, async () => {
+  const s = await shot(), wide = (k, dx, dz, h) => Math.max(...[-0.26, 0.26].map(p => dark(s[k], FEET + dx * h + dz * p, FEET + dz * h + dx * p))); // 離腳 h 格、離中線 0.26 格的兩點
+  for (const [k, dx] of [['east', -1], ['west', 1]]) { assert.ok(wide(k, dx, 0, 0.4) < 0.1, `${k} 腳邊 ${wide(k, dx, 0, 0.4)}`); assert.ok(wide(k, dx, 0, 1.1) > 0.3, `${k} 遠處 ${wide(k, dx, 0, 1.1)}`); }
+  assert.ok(wide('south', 0, 1, 0.4) > 0.3, String(wide('south', 0, 1, 0.4)));
+});
+
 void test('影子疊在一起只算最濃的那個，不會越疊越黑；只會變暗、不動透明度', T, async () => {
   const s = await shot(); let worst = 0, crossed = 0;
   for (let i = 0; i < N * N * 4; i++) worst = Math.max(worst, Math.abs(s.same[i] - s.south[i]));
