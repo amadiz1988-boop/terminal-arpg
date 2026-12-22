@@ -928,6 +928,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-audio.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-combat-event.mjs",
     "kind": "前端需要"
   },

@@ -125,7 +125,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);",
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs::saveTimer = setTimeout(() => {",
   // 02cb60a9d 背景音樂止血：<audio> 過早 ended／error 時退避重試一次 bgm.load()（換圖即清掉）；只動音樂元素，不讀狀態、不打 /api。
-  "timeout-poll::ops/ro-stack/dashboard/app.js::musicRetryTimer = setTimeout(() => { // a new map clears it (setMusicContext)",
+  "timeout-poll::ops/ro-stack/dashboard/player-audio.js::musicRetryTimer = setTimeout(() => { // a new map clears it (setMusicContext)",
   // ede597695 探索浮動搖桿：按住時每 TURN_MS 比對方向、變了才轉向（放開即 clearInterval）；本機輸入，不讀狀態、不發請求。
   // R41（空拍機／搖桿卡死修復）同一個計時器另外放掉遺失的 pointer capture、空拍機飛行時不轉向；仍是本機輸入。
   "interval::ops/ro-stack/dashboard/odin-explore.mjs::if (on && beatTimer === null) beatTimer = view.setInterval(() => { if (pointer !== null && captured && capture.hasPointerCapture?.(pointer) === false) { release",
