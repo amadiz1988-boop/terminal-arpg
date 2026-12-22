@@ -33,16 +33,23 @@ export function loudest(samples, rate) { const w = Math.max(1, Math.floor(0.01 *
 // 擊點：最響那一點往前找到聲音剛起來的地方（最多往前 50 ms）
 export function onset(samples, rate) { const w = Math.max(1, Math.floor(0.01 * rate)), peak = Math.floor(loudest(samples, rate) * rate), e = i => { let s = 0; for (let k = Math.max(0, i - (w >> 1)); k < Math.min(samples.length, i + (w >> 1) + 1); k++) s += samples[k] ** 2; return s; }, floor = e(peak) * 0.02; let i = peak; while (i > 0 && peak - i < 0.05 * rate && e(i) > floor) i--; return i / rate; }
 
+// 壓峰：好幾聲疊在一起時才收，0.6 以下完全不動（力道不變）、最高不超過 0.86（−1.3 dB）→ 不破音
+export const LIMIT = Object.freeze({ threshold: -3, knee: 0, ratio: 20, attack: 0.002, release: 0.09 }), CEILING = 0.86, soften = x => { const a = Math.abs(x); return Math.sign(x) * (a <= 0.6 ? a : 0.6 + (CEILING - 0.6) * Math.tanh((a - 0.6) / (CEILING - 0.6))); };
+
 // load(file) → Promise<音檔位址>（Legacy Client.loadFile）；context()：頁面已解鎖的 AudioContext；volume()：遊戲音效音量（關掉＝0）；hitFile()：角色目前武器的打擊聲檔名
 export function strikeSound({ load, context, volume, hitFile, now = () => performance.now(), get = url => fetch(url).then(r => r.arrayBuffer()) }) {
-  const clips = new Map(), voices = []; let made = null, live = null; const ctx = () => context?.() ?? (made ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)());
+  const clips = new Map(), voices = []; let made = null, live = null, out = null; const ctx = () => context?.() ?? (made ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)());
   const decode = file => load(file).then(get).then(b => ctx().decodeAudioData(b)).then(b => { const m = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) m[i] += d[i] / b.numberOfChannels; } return [m, b.sampleRate]; });
   const keep = (key, file, shape) => { if (!clips.has(key)) clips.set(key, decode(file).then(([m, sr]) => { const s = shape(m, sr), out = ctx().createBuffer(1, Math.max(1, s.length), sr); out.copyToChannel(s, 0); return out; }).catch(error => { console.warn('[odin-strike] sound', file, error); return null; })); return clips.get(key); };
   const beat = name => keep(name, STRIKE_SOUNDS[name].file, (m, sr) => soundClip(m, sr, STRIKE_SOUNDS[name]));
   const blow = (file, crit) => keep(`${file}|${crit}`, file, (m, sr) => soundClip(m, sr, { from: loudest(m, sr) - HIT.lead, take: HIT.take[crit], reverse: false, gain: HIT.gain[crit] }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
   const bang = () => keep(HIT.crit, HIT.crit, (m, sr) => soundClip(m, sr, { from: 0, take: HIT.critTake, reverse: false, gain: HIT.critGain }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
   const drums = (kind = DRUM) => kind.layers.map(l => keep(`drum|${l.file}|${l.take}|${l.gain}`, l.file, (m, sr) => soundClip(m, sr, { from: onset(m, sr), take: l.take, reverse: false, gain: l.gain }).map((v, i) => v * Math.exp(-i / sr * l.decay))));
-  function start(buffer, rate, wait, skip, k = 1, low = 0) { const c = ctx(), s = c.createBufferSource(), g = c.createGain(), v = { s, g }; s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = Math.min(1, volume()) * k; let head = s; if (low) { head = c.createBiquadFilter(); head.type = 'lowpass'; head.frequency.value = low; s.connect(head); } head.connect(g).connect(c.destination); s.start(c.currentTime + wait, skip); return v; }
+  const bus = () => { // 所有聲音先匯在一起：原生壓縮器只管 −3 dB 以上（很快收、很快放），沒收住的尖峰由整形器保底。單獨一聲（鼓、撞擊）的力道不變
+    const c = ctx(); if (out?.c === c) return out.input; const input = c.createDynamicsCompressor(), trim = c.createGain(), shaper = c.createWaveShaper(); for (const [k, v] of Object.entries(LIMIT)) input[k].value = v; trim.gain.value = 0.82 / 4; // 原生壓縮器會自動加約 1.7 dB，扣回來；再縮成四分之一給整形器（它只收 ±1）
+    shaper.curve = Float32Array.from({ length: 4097 }, (_, i) => soften((i / 2048 - 1) * 4)); input.connect(trim).connect(shaper).connect(c.destination); out = { c, input }; return input;
+  };
+  function start(buffer, rate, wait, skip, k = 1, low = 0) { const c = ctx(), s = c.createBufferSource(), g = c.createGain(), v = { s, g }; s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = Math.min(1, volume()) * k; let head = s; if (low) { head = c.createBiquadFilter(); head.type = 'lowpass'; head.frequency.value = low; s.connect(head); } head.connect(g).connect(bus()); s.start(c.currentTime + wait, skip); return v; }
   const fade = tau => { if (!live) return; const { s, g } = live, t = ctx().currentTime; live = null; g.gain.setTargetAtTime(0, t, tau); try { s.stop(t + tau * 6); } catch { /* 已經播完 */ } };
   return {
     preload() { for (const name of Object.keys(STRIKE_SOUNDS)) void beat(name); void drums(); void drums(DIGIT_DRUM); void drums(BIG_DRUM); void drums(BREATH_DRUM); void drums(HEART_DRUM); const f = hitFile(); if (f) for (const c of [0, 1]) void blow(f, c); void bang(); }, unload() { clips.clear(); },

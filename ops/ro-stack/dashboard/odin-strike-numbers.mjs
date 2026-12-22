@@ -15,6 +15,11 @@ export function badDamage(d) {
   for (const m of d.mobs) { if (seen.has(m?.id)) return `怪 ${m?.id} 重複`; seen.add(m?.id); if (!Array.isArray(m?.hits) || (m.hits.length !== NUM.hits && !immune(m))) return `怪 ${m?.id} 段數不對`; for (const h of m.hits) { if (!Number.isInteger(h?.dmg) || h.dmg < 0) return `怪 ${m.id} 的傷害不是整數`; sum += h.dmg; } }
   return sum === d.total ? null : `總和 ${sum} 不等於 total ${d.total}`;
 }
+// 伺服器的收據（SSE command.receipt.strike；g211-strike-server FRONTEND.md 第 3、4 點）→ 上面那種形狀。hits：base64，每段 3 個位元組（大端），每隻 10 段；crit：每隻一個 10 位元的遮罩；miss：免疫的王
+export function strikeReceipt(s) {
+  if (!s || !Array.isArray(s.ids)) return null; const b = Uint8Array.from(atob(s.hits ?? ''), c => c.charCodeAt(0)), n = NUM.hits; if (b.length !== s.ids.length * n * 3) return null;
+  return { total: s.total, mobs: [...s.ids.map((id, m) => ({ id, dead: true, hits: Array.from({ length: n }, (_, k) => { const o = (m * n + k) * 3; return { dmg: b[o] << 16 | b[o + 1] << 8 | b[o + 2], crit: (s.crit[m] >> k & 1) === 1 }; }) })), ...(s.miss ?? []).map(id => ({ id, dead: false, hits: [{ dmg: 0, crit: false }] }))] };
+}
 // 每段何時、在哪跳。targets：[{ id, x, y, u, tw }]（畫面 css px，u＝在刀上的位置，由起筆往收筆）；roll：這一拍幾毫秒；startMs：先僵直多久。回傳 { list }，照時間排
 export function planNumbers(data, targets, rnd, { roll, startMs = 100, S = 1 } = {}) {
   const at = new Map(targets.map(t => [t.id, t])), list = [], hit = data.mobs.filter(m => at.has(m.id));
