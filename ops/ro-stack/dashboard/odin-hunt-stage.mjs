@@ -304,6 +304,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const around = { ground: (x, y) => (cell(Math.round(x), Math.round(y)) < 0 ? 1e6 : safe(() => Altitude.getCellHeight(x, y), 0)), walkable: (x, y) => Boolean(Altitude.getCellType(Math.round(x), Math.round(y)) & Altitude.TYPE.WALKABLE),
     cap: (x, y) => { const k = cell(Math.round(x), Math.round(y)); return k < 0 ? 0 : col?.cover ? col.cover.cap[k] / 4 : tops(Math.round(x), Math.round(y)); }, gap: (x, y) => { const k = cell(Math.round(x), Math.round(y)); return k < 0 || !col?.cover ? 99 : col.cover.gap[k] / 4; } };
   const tilt = installLook({ project: fov => project(fov), world: () => (Altitude.width > 0 ? around : null), solo: on => setVoid(on) });
+  const directing = reel.directing; reel.directing = () => directing() || tilt.on(); // 斷界數怪（odin-strike-stage.mjs crowd）：鏡頭壓低時和導演在拍一樣，身邊的都算，不看在不在畫面裡——抬著頭也能斬
   const legacy = MapRenderer.onRender.bind(MapRenderer);
   // 多跑的那一次：跳過 §8.4 表列的副作用（暫時換成空函式，畫完還原；和包 Sky.render、Damage.render 同一種做法，不改 vendor）。
   const SKIPS = [[Effects, 'spam'], [Sounds, 'render'], [OccluderFade, 'beginFrame'], [OccluderFade, 'renderQuery'], [MemoryManager, 'clean'], [PostProcess, 'prepare'], [PostProcess, 'render']]; // renderQuery：遮擋查詢只問主畫面的機位

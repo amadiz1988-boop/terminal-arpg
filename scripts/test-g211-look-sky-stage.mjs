@@ -64,6 +64,7 @@ try {
   bindSlash({ armed: () => window.armed, takes: e => e.target?.closest?.('.console')?.parentElement === win, start: () => window.slash.push('start'), draw: () => {}, end: how => window.slash.push(how), look: (x, y) => stage.cameraLook(x, y), zoom: px => stage.cameraZoom(px) }); // odin-strike-link.mjs on()
   window.fs = createOdinFullscreen({ win, canvas: () => stage.canvas, left: () => stage.cameraReset(), immersive: on => stage.immersive(on), drone });
   window.legacy = () => ({ angle: [...Camera.angle], final: [...Camera.angleFinal], zoom: [Camera.zoom, Camera.zoomFinal], fov: Renderer.vFov, pj: [...Camera.projection], hero: Camera.target === Session.Entity, hid: Boolean(Session.Entity.hideEntity) });
+  stage.strike(parts => { window.reel = parts.reel; return {}; }); // 斷界拿到的鏡頭接口
   // 名字與血條：給一個「在鏡頭後面」（w 是負的）和「在前面」的矩陣，看它把自己擺到哪
   window.heads = w => { const e = Session.Entity, m = new Float32Array(16); m[0] = m[5] = m[10] = 1; m[15] = w; e.display.name = 'n'; e.display.update?.(1); e.display.render(m); e.life.hp = 1; e.life.hp_max = 2; e.life.update(); e.life.render(m); return [e.display.canvas, e.life.canvas].map(c => parseFloat(c.style.left)); };
   out.ready = true;
@@ -104,9 +105,9 @@ const calm = (list, what, most = 0.12) => { const w = jolts(list); assert.ok(w.m
 
 // S1 一般全螢幕：往上拖＝抬頭看到天空（天空有畫、黑地面不畫），放手停住，走路也不彈回；往下拖回到底就是原廠那一格、什麼都不多畫
 const plain = async s => {
-  const { page } = s; await press(page, '.odin-fs-full'); await page.clock.runFor(3000); const was = await legacy(page), before1 = await last(page); assert.deepEqual([before1.sky, before1.shell], [false, true], '俯視：照原廠');
+  const { page } = s; await press(page, '.odin-fs-full'); await page.clock.runFor(3000); const was = await legacy(page), before1 = await last(page); assert.deepEqual([before1.sky, before1.shell, await page.evaluate(() => window.reel.directing())], [false, true, false], '俯視：照原廠');
   const n = await count(page); await drag(s, 300, 600, 0, -190, 48); await page.clock.runFor(1500); const up = await last(page), all = await frames(page, n);
-  near(up.pitch, 230 - 178 / H * 300, 4, '往上拖 190 px（頭一兩步是認出拖曳；準確的比例在 camera-drag 驗）'); near(turn(up.yaw, before1.yaw), 0, 0.01, '沒往左右'); assert.deepEqual([up.sky, up.shell], [true, false], '天空有畫、黑地面不畫'); assert.ok(up.fov > 60 && up.eye[2] > 0.7 && up.eye[2] < 6, `壓低到 ${up.eye[2]} 格高、鏡片 ${up.fov}`); calm(all, '拖的時候');
+  near(up.pitch, 230 - 178 / H * 300, 4, '往上拖 190 px（頭一兩步是認出拖曳；準確的比例在 camera-drag 驗）'); near(turn(up.yaw, before1.yaw), 0, 0.01, '沒往左右'); assert.deepEqual([up.sky, up.shell, await page.evaluate(() => window.reel.directing())], [true, false, true], '天空有畫、黑地面不畫；斷界數怪改算身邊的（抬著頭也能斬）'); assert.ok(up.fov > 60 && up.eye[2] > 0.7 && up.eye[2] < 6, `壓低到 ${up.eye[2]} 格高、鏡片 ${up.fov}`); calm(all, '拖的時候');
   assert.deepEqual(up.focus.map(v => +v.toFixed(2)), [150.5, -1.3, 150.5], '遮蔽淡化看的是角色'); assert.ok(all.every(f => f.lat >= 10), `影子的深度推移：經過平視時 ${Math.min(...all.map(f => f.lat))}`);
   await page.clock.runFor(20000); const later = await last(page); assert.deepEqual([later.pitch, later.yaw, later.eye], [up.pitch, up.yaw, up.eye], '放手 20 秒：停在原地');
   await page.evaluate(() => window.say.walk(150, 170)); const m = await count(page); await page.clock.runFor(2500); const walked = await last(page), path = await frames(page, m); assert.ok(walked.hero[1] > 160, `走到 ${walked.hero[1]}`); near(walked.pitch, up.pitch, 1e-6, '走路時角度留著'); calm(path, '走路');
@@ -210,6 +211,7 @@ const MUTANTS = [
   ['還在接回來就離場飛走', HUNT, 'pip: () => !reel.busy() && !tilt.on(),', 'pip: () => !reel.busy(),', 'midway'],
   ['瞬移時還在接舊的地方', HUNT, 'droneEnd(true); tilt.reset(); director.map', 'droneEnd(true); director.map', 'midway'],
   ['關掉沉浸時還在接', HUNT, 'tilt.reset(); director.set(on, tick);', 'director.set(on, tick);', 'midway'],
+  ['抬著頭斷界就不開（只數畫面裡的怪）', HUNT, 'reel.directing = () => directing() || tilt.on();', '', 'plain'],
   ['抬頭看不到天空', HUNT, '(drone.on() ? flyer : tilt.on() ? gazer : director)', '(drone.on() ? flyer : director)', 'plain'],
   ['抬頭時還畫黑地面', HUNT, 'solo: on => setVoid(on) });', 'solo: () => {} });', 'plain'],
   ['回到俯視後黑地面不見了', LOOK, 'if (!owned) project(LOOK.lens); solo(false); }', 'if (!owned) project(LOOK.lens); }', 'plain'],
