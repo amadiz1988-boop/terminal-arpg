@@ -848,6 +848,7 @@
     "scripts/test-pk-w4-reset-202.mjs",
     "scripts/test-pk-n5-live-reads.mjs",
     "scripts/test-pk-n5-service-snapshot.mjs",
+    "scripts/test-pk-n5-window-stays-open.mjs",
     "scripts/test-g211-wc1617-window-push.mjs",
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-local-admin-player-session.mjs",
