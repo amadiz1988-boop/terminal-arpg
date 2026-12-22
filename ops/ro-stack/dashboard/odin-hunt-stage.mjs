@@ -68,7 +68,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 export function installHunt({ lens, panel, exploring = () => false, where = () => ({}) }) {
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
-  const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: 0.6 }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小（0.6＝框高比原廠小幾成，角色與數字的比例不變）
+  const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5)) }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小：照畫面框住幾格高和原廠俯視（125 × tan 7.5°＝16.5 格）的比例，最小同導演的 0.3
   const cinema = installCinema({ director: () => (drone.on() ? flyer : tilt.on() ? gazer : director), lens, film: false });
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
   // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。

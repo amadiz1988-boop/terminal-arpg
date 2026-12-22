@@ -26,14 +26,15 @@ try {
   const V = '/vendor/rbl/', load = p => import(V + p).then(m => m.default); Math.random = () => 0;
   document.documentElement.requestFullscreen = undefined; document.documentElement.webkitRequestFullscreen = undefined; // iPhone Safari：沒有元素全螢幕，用 CSS 排版
   const { createRblStage } = await import('/${STAGE}'), { createOdinExplore } = await import('/odin-explore.mjs'), { createOdinFullscreen } = await import('/odin-fullscreen.mjs'), { bindSlash } = await import('/${STRIKE}');
-  const [MapRenderer, Camera, Renderer, Session, Altitude, Models, Sky, WebGL, PostProcess] = await Promise.all(['Renderer/MapRenderer.js', 'Renderer/Camera.js', 'Renderer/Renderer.js', 'Engine/SessionStorage.js', 'Renderer/Map/Altitude.js', 'Renderer/Map/Models.js', 'Renderer/Effects/Sky.js', 'Utils/WebGL.js', 'Renderer/Effects/PostProcess.js'].map(load));
+  const [MapRenderer, Camera, Renderer, Session, Altitude, Models, Sky, WebGL, PostProcess, Damage, Sprites] = await Promise.all(['Renderer/MapRenderer.js', 'Renderer/Camera.js', 'Renderer/Renderer.js', 'Engine/SessionStorage.js', 'Renderer/Map/Altitude.js', 'Renderer/Map/Models.js', 'Renderer/Effects/Sky.js', 'Utils/WebGL.js', 'Renderer/Effects/PostProcess.js', 'Renderer/Effects/Damage.js', 'Renderer/SpriteRenderer.js'].map(load));
   Models.init = function () {}; Sky.render = function () {}; window.frames = []; const say = window.say = {}; // 沒載地圖：原廠自己的雲不畫（舞台包在外面的天空穹頂照畫）
+  let num = 0; Sprites.runWithDepth = (...a) => a.at(-1)(); Damage.render = () => { Sprites.size[0] = Sprites.size[1] = 1; Sprites.runWithDepth(() => { num = Sprites.size[0]; }); }; // 傷害數字：原廠設大小、再畫（Damage.js:574-653）；舞台在畫之前把它縮小
   MapRenderer.onRender = function (tick, gl) {
     if (window.pane) { PostProcess.prepare(gl); PostProcess.render(gl); } // 只在玻璃那個情境問起手的那幾幀：玻璃跟著原廠的後製鏈走（登記、開不開都在這兩步）；軟體算圖很慢，不用時不畫
     Session.Entity.walkProcess(); Camera.update(tick); const m = Camera.modelView, // walkProcess：Legacy 每幀畫人物時走的那一步（EntityRender.js:120）
       at = i => -(m[i] * m[12] + m[i + 1] * m[13] + m[i + 2] * m[14]), h = Session.Entity.position;
     let sky = 0; gl.drawArrays = () => { sky++; }; Sky.render(gl, m, Camera.projection, MapRenderer.fog, tick); delete gl.drawArrays; // 只數有沒有畫（軟體算圖畫整片天空很慢）
-    window.frames.push({ t: tick, eye: [at(0) - 0.5, at(8) - 0.5, -at(4)], yaw: Math.atan2(m[2], -m[10]) * 180 / Math.PI, pitch: 180 + Math.asin(Math.min(1, Math.max(-1, -m[6]))) * 180 / Math.PI, fov: Renderer.vFov, hero: [h[0], h[1], h[2]], hid: Boolean(Session.Entity.hideEntity),
+    Damage.render(gl, m, Camera.projection, MapRenderer.fog, tick); window.frames.push({ num, t: tick, eye: [at(0) - 0.5, at(8) - 0.5, -at(4)], yaw: Math.atan2(m[2], -m[10]) * 180 / Math.PI, pitch: 180 + Math.asin(Math.min(1, Math.max(-1, -m[6]))) * 180 / Math.PI, fov: Renderer.vFov, hero: [h[0], h[1], h[2]], hid: Boolean(Session.Entity.hideEntity),
       up: -at(4) - Altitude.getCellHeight(at(0) - 0.5, at(8) - 0.5), leave: stage.diagnostics().immersive.departing, sky: sky > 0, shell: gl.getUniform(window.floor, window.floor.uniform.uG211Void) === 0, focus: [...Camera.focus], lat: Camera.getLatitude(), on: stage.diagnostics().immersive.on, fly: stage.diagnostics().drone.on, dof: stage.diagnostics().aim?.strength ?? 0, uv: window.heroAt?.() ?? null });
   };
   window.allowed = false; window.armed = false; window.wet = false; window.walk1 = null;
@@ -176,7 +177,7 @@ const fog = async s => {
 // S7 背貼著牆往上看：站不下，照原廠第一人稱把角色藏起來（鏡頭不進牆）；轉過來有地方就出現；換圖、離開全螢幕都還原
 const wall = async s => {
   const { page } = s; await page.evaluate(() => window.enter('geffen', 250, 149)); await mapped(page); await press(page, '.odin-fs-full'); await page.clock.runFor(1500); assert.equal((await last(page)).hid, false, '俯視：照原廠隔著房子看');
-  await drag(s, 300, 600, 0, -260, 20); await page.clock.runFor(2000); let v = await last(page); assert.ok(v.pitch < 150 && v.hid && v.eye[1] > 147.4, `背貼牆：藏起來、眼睛 ${v.eye}`); assert.deepEqual(v.sky, true);
+  await drag(s, 300, 600, 0, -260, 20); await page.clock.runFor(2000); let v = await last(page); assert.ok(v.pitch < 150 && v.hid && v.eye[1] > 147.4, `背貼牆：藏起來、眼睛 ${v.eye}`); assert.deepEqual(v.sky, true); const big = f => f.num * 16.5 / (2 * Math.hypot(f.eye[0] - f.hero[0], f.eye[1] - f.hero[1], f.eye[2] - f.hero[2] - 1.3) * Math.tan(f.fov / 2 * Math.PI / 180)); assert.ok(big(v) < 2.2, `鏡頭貼近時傷害數字不蓋住畫面：是俯視時的 ${big(v)} 倍`);
   const n = await count(page); await drag(s, 300, 300, -97, 0, 40); await page.clock.runFor(2000); v = await last(page); assert.equal(v.hid, false, `轉過來有地方：角色出現（${v.eye}）`); assert.ok(Math.hypot(v.eye[0] - 250, v.eye[1] - 149) > 4); assert.ok((await frames(page, n)).every(f => f.eye[1] > 147.4 || f.eye[0] > 260 || f.eye[0] < 240), '轉的路上不進牆');
   await drag(s, 100, 300, 97, 0, 40); await page.clock.runFor(1500); assert.equal((await last(page)).hid, true, '轉回去又藏'); await page.evaluate(() => window.enter('prontera', 150, 150)); await page.clock.runFor(1000); let c = await legacy(page), f = await last(page); assert.deepEqual([c.hid, c.angle[0], c.final[0], c.fov, f.sky, f.shell], [false, 230, 230, 15, false, true], '換圖：原廠的鏡頭，角色在');
   await page.evaluate(() => window.enter('geffen', 250, 149)); await mapped(page); await page.clock.runFor(500); await drag(s, 300, 600, 0, -260, 20); await page.clock.runFor(1500); assert.equal((await last(page)).hid, true); await press(page, '.odin-fs-close'); await page.clock.runFor(1000); c = await legacy(page); f = await last(page); assert.deepEqual([c.hid, c.angle[0], c.fov, f.sky, f.shell], [false, 230, 15, false, true], '離開全螢幕：同上');
@@ -226,6 +227,7 @@ const MUTANTS = [
   ['擦玻璃的手指也轉鏡頭', 'odin-explore.mjs', 'if (!rubber) look(event.clientX, event.clientY);', 'look(event.clientX, event.clientY);', 'gestures'],
   ['玻璃讓開主角的那一塊一格跳走', LOOK, 'const k = on ? (blend.on() ? blend.done() : 1) : theirs && blend.on() ? 1 - blend.done() : 0;', 'const k = on ? 1 : 0;', 'fog'],
   ['玻璃以為主角還在正中', STAGE, '() => hunt?.heroUv() ?? heroUv,', '() => heroUv,', 'fog'],
+  ['貼近時傷害數字蓋住畫面', HUNT, 'damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5))', 'damage: 0.6', 'wall'],
   ['背貼牆不藏主角（鏡頭在他身體裡）', LOOK, 'hidden = v; Session.Entity.hideEntity = v;', 'hidden = v;', 'wall'],
   ['離開時主角還藏著', LOOK, 'rig.reset(); hide(false); if', 'rig.reset(); if', 'wall'],
   ['黑地磚的淡雜訊留下一塊塊黑片', HUNT, 'max(c.g, c.b)), 0.03); }', 'max(c.g, c.b)), 0.012); }', 'floor'],
