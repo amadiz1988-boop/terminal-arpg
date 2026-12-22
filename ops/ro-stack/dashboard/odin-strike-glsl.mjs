@@ -214,9 +214,10 @@ void main() { float a = abs(vV) * uHalf, w = vW, on = smoothstep(0.15, 1.2, w), 
 // uC 圓心（主角）、uR 半徑 px、uAll 1＝已經蓋滿（不用算邊）、uK 濃度、uZoom 停的那一拍推近一點、uGlow 收到底主角身上亮一下。邊緣不是完美的圓：用雜訊推進推出，帶一道很細的亮邊。圈外不畫（discard）：原本的畫面留著
 export const PULSE_FS = `#version 300 es
 precision highp float; uniform vec2 uRes;${HASH}${SCENE}
-in vec2 vP; out vec4 o; uniform sampler2D uHero; uniform vec4 uBox; uniform vec2 uSpan, uC; uniform float uR, uAll, uK, uZoom, uSeed, uUnit, uGlow; // uBox 遮罩在畫面的框（css px；寬 0＝沒有）、uSpan 遮罩用到貼圖的幾成
+in vec2 vP; out vec4 o; uniform sampler2D uHero; uniform vec4 uBox; uniform vec2 uSpan, uC; uniform float uR, uAll, uK, uZoom, uSeed, uUnit, uGlow; // uBox 遮罩在畫面的框（css px；寬 0＝沒有）、uSpan 遮罩用到貼圖的幾成。左半：紅＝看得到主角幾成、綠＝被前面的怪擋住幾成；右半：身上的星雲（預乘透明度）
 float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), f.x), f.y); }
-float own(vec2 p) { vec2 q = (p - uBox.xy) / max(uBox.zw, 1.0); return uBox.z > 0.0 && min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0 ? textureLod(uHero, vec2(q.x, 1.0 - q.y) * uSpan, 0.0).a : 0.0; }
+vec4 layer(vec2 p, float right) { vec2 q = (p - uBox.xy) / max(uBox.zw, 1.0); return uBox.z > 0.0 && min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0 ? textureLod(uHero, vec2(q.x, 1.0 - q.y) * uSpan + vec2(right, 0.0), 0.0) : vec4(0.0); }
+float own(vec2 p) { return layer(p, 0.0).r; }
 void main() {
   vec2 d = vP - uC; float r = length(d), m = uK, rim = 0.0, glow = uGlow * exp(-r * r / (uUnit * uUnit * 1500.0));
   if (uAll < 0.5) { // 邊緣只看方向（不會有孤島）：大起伏慢慢推進推出；再用細雜訊把交界暈成霧
@@ -224,4 +225,5 @@ void main() {
     m *= smoothstep(soft, -soft, r - edge + haze * soft * 1.6); rim = exp(-pow((r - edge) / (uUnit * 1.2), 2.0)) * (0.45 + 0.55 * n1(w * 6.0 - uSeed)) * smoothstep(0.0, uUnit * 40.0, uR) * uK; if (m < 0.004 && rim < 0.01 && glow < 0.004) discard; }
   vec2 p = uC + d / uZoom, h = vec2(2.6, 0.0) * uUnit; float mine = own(p), near = max(mine, max(max(own(p + h), own(p - h)), max(own(p + h.yx), own(p - h.yx)))); vec3 c = raw(p), n = dot(c, LUM) * NEG_TONE;
   if (m > 0.0 && mine < 0.996 && near < 0.99) n += lineOf(p) * (1.0 - near) * vec3(0.165, 0.188, 0.235);
-  o = vec4(min(mix(c, n, m * (1.0 - mine)) + rim * (1.0 - mine) * vec3(0.42, 0.46, 0.60) + glow * vec3(0.80, 0.84, 1.0), 1.0), 1.0); }`;
+  o = vec4(min(mix(c, n, m * (1.0 - mine)) + rim * (1.0 - mine) * vec3(0.42, 0.46, 0.60) + glow * vec3(0.80, 0.84, 1.0), 1.0), 1.0);
+  vec4 cloud = layer(p, 0.5) * m * (1.0 - mine) * (1.0 - layer(p, 0.0).g); o.rgb = o.rgb * (1.0 - cloud.a) + cloud.rgb; }`; // 負片之後再疊一次星雲：透過雲看到的草地還是負片；前面的怪照樣擋住
