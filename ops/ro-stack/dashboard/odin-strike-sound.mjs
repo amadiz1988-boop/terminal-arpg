@@ -14,6 +14,10 @@ export const HIT = Object.freeze({ voices: 4, lead: 0.02, decay: 17, take: Objec
 
 // 砸字：六下都是同一顆鼓（R22；sfx/movie_audio7.py 參數「鼓」）：兩支疊在一起、只留低頻的悶響。low：低通幾 Hz；gain：第幾個字的音量倍率（「斷」「界」大聲一點）
 export const DRUM = Object.freeze({ low: 1700, gain: Object.freeze([1, 1, 1, 1, 1.15, 1.3]), layers: Object.freeze([{ file: 'golem_attack2.wav', rate: 1.05, take: 0.33, decay: 4.5, gain: 0.40 }, { file: '_attack_mace.wav', rate: 1.2, take: 0.12, decay: 16, gain: 0.14 }]) });
+// 中文總傷害（R30；ref/中文數字/snd.py）：每個字一聲輕短的同一顆鼓、音高一點點往上；最後的「萬」重鼓（和 total 阿修羅命中一起響）
+export const DIGIT_DRUM = Object.freeze({ low: 1900, rise: 0.02, layers: Object.freeze([{ file: 'golem_attack2.wav', rate: 1.12, take: 0.16, decay: 9, gain: 0.52 }, { file: '_attack_mace.wav', rate: 1.25, take: 0.09, decay: 18, gain: 0.22 }]) }), BIG_DRUM = Object.freeze({ low: 1700, layers: Object.freeze([{ file: 'golem_attack2.wav', rate: 1, take: 0.36, decay: 4.5, gain: 0.55 }]) });
+// 就緒時的呼吸（R33；ref/creepsnd.py）：每口氣湧到最裡面一下很低的悶鼓，一次比一次重；第 4、5 口像心跳，0.36 秒後多一下
+export const BREATH_DRUM = Object.freeze({ low: 420, gain: Object.freeze([0.16, 0.24, 0.34, 0.44, 0.54]), layers: Object.freeze([{ file: 'golem_attack2.wav', rate: 0.80, take: 0.45, decay: 5, gain: 1 }]) }), HEART_DRUM = Object.freeze({ low: 360, wait: 0.36, gain: Object.freeze([0, 0, 0, 0.264, 0.324]), layers: Object.freeze([{ file: 'golem_attack2.wav', rate: 0.74, take: 0.40, decay: 6, gain: 1 }]) });
 
 // 取一段、倒放、頭 5 ms 淡入、尾 34 ms 淡出、音量拉到同一個高度、衰減。samples：Float32Array（單聲道）；回傳新的一份
 export function soundClip(samples, rate, { from, take, reverse, gain, decay = 0 }) {
@@ -37,18 +41,18 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
   const beat = name => keep(name, STRIKE_SOUNDS[name].file, (m, sr) => soundClip(m, sr, STRIKE_SOUNDS[name]));
   const blow = (file, crit) => keep(`${file}|${crit}`, file, (m, sr) => soundClip(m, sr, { from: loudest(m, sr) - HIT.lead, take: HIT.take[crit], reverse: false, gain: HIT.gain[crit] }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
   const bang = () => keep(HIT.crit, HIT.crit, (m, sr) => soundClip(m, sr, { from: 0, take: HIT.critTake, reverse: false, gain: HIT.critGain }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
-  const drums = () => DRUM.layers.map(l => keep(`drum|${l.file}`, l.file, (m, sr) => soundClip(m, sr, { from: onset(m, sr), take: l.take, reverse: false, gain: l.gain }).map((v, i) => v * Math.exp(-i / sr * l.decay))));
+  const drums = (kind = DRUM) => kind.layers.map(l => keep(`drum|${l.file}|${l.take}|${l.gain}`, l.file, (m, sr) => soundClip(m, sr, { from: onset(m, sr), take: l.take, reverse: false, gain: l.gain }).map((v, i) => v * Math.exp(-i / sr * l.decay))));
   function start(buffer, rate, wait, skip, k = 1, low = 0) { const c = ctx(), s = c.createBufferSource(), g = c.createGain(), v = { s, g }; s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = Math.min(1, volume()) * k; let head = s; if (low) { head = c.createBiquadFilter(); head.type = 'lowpass'; head.frequency.value = low; s.connect(head); } head.connect(g).connect(c.destination); s.start(c.currentTime + wait, skip); return v; }
   const fade = tau => { if (!live) return; const { s, g } = live, t = ctx().currentTime; live = null; g.gain.setTargetAtTime(0, t, tau); try { s.stop(t + tau * 6); } catch { /* 已經播完 */ } };
   return {
-    preload() { for (const name of Object.keys(STRIKE_SOUNDS)) void beat(name); void drums(); const f = hitFile(); if (f) for (const c of [0, 1]) void blow(f, c); void bang(); }, unload() { clips.clear(); },
+    preload() { for (const name of Object.keys(STRIKE_SOUNDS)) void beat(name); void drums(); void drums(DIGIT_DRUM); void drums(BIG_DRUM); void drums(BREATH_DRUM); void drums(HEART_DRUM); const f = hitFile(); if (f) for (const c of [0, 1]) void blow(f, c); void bang(); }, unload() { clips.clear(); },
     play(name, span = 0) { // 新的一拍一開始就把上一拍淡掉；沒有聲音的拍（靜、癒合）也一樣
       fade(name === 'still' ? 0.004 : name === 'heal' ? 0.2 : 0.03); // 總傷害的數字還在淡出：聲音跟著它收，不硬切
-      const p = STRIKE_SOUNDS[name]; if (!p || !(volume() > 0)) return Promise.resolve(false); const at = now();
+      const p = STRIKE_SOUNDS[name]; if (!p || !(volume() > 0)) return Promise.resolve(false); if (name === 'total') void this.drum(0, 'total'); const at = now();
       return beat(name).then(buffer => { const late = (now() - at) / 1000; if (!buffer || ctx().state !== 'running' || late > 0.12) return false; const { wait, skip } = soundCue(buffer.duration, p, span), v = live = start(buffer, p.rate, Math.max(0, wait - late), skip); v.s.onended = () => { v.g.disconnect(); if (live === v) live = null; }; return true; });
     },
-    // 第 i 個字砸下：同一顆鼓，不打斷彼此
-    drum(i) { if (!(volume() > 0)) return Promise.resolve(false); const at = now(); return Promise.all(drums()).then(list => { if (ctx().state !== 'running' || now() - at > 120) return false; list.forEach((b, k) => { if (!b) return; const v = start(b, DRUM.layers[k].rate, 0, 0, DRUM.gain[i], DRUM.low); v.s.onended = () => v.g.disconnect(); }); return true; }); },
+    // 第 i 個字砸下：同一顆鼓，不打斷彼此。name：drum 招式名稱、digit 總傷害的數字、total「萬」、breath 就緒時的呼吸
+    drum(i, name = 'drum') { const kind = name === 'digit' ? DIGIT_DRUM : name === 'breath' ? BREATH_DRUM : name === 'heart' ? HEART_DRUM : name === 'total' ? BIG_DRUM : DRUM; if (!(volume() > 0)) return Promise.resolve(false); if (name === 'breath' && HEART_DRUM.gain[i]) void this.drum(i, 'heart'); const at = now(); return Promise.all(drums(kind)).then(list => { if (ctx().state !== 'running' || now() - at > 120) return false; list.forEach((b, k) => { if (!b) return; const v = start(b, kind.layers[k].rate + (kind.rise ?? 0) * i, kind.wait ?? 0, 0, kind.gain?.[i] ?? 1, kind.low); v.s.onended = () => v.g.disconnect(); }); return true; }); },
     // 傷害數字跳一個響一下：同時最多 voices 聲，滿了就跳過一般的、爆擊照響（武器聲＋爆擊命中聲一起，算一聲）。progress 0～1（第幾個／總數）
     hit(crit = false, progress = 0) {
       if (!(volume() > 0) || (!crit && voices.length >= HIT.voices)) return Promise.resolve(false); const f = hitFile(); if (!f) return Promise.resolve(false); const c = crit ? 1 : 0, slot = {}; voices.push(slot); const done = () => { const i = voices.indexOf(slot); if (i >= 0) voices.splice(i, 1); }, at = now();

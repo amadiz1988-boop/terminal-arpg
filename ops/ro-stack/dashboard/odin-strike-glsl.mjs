@@ -132,10 +132,10 @@ void main() {
 // 世界在動的時候（劃、合、癒合），疊在畫好的畫面上。uMix 1＝有畫面的副本（衝擊波推開、畫面彈一下）；0＝沒有副本，只疊光與壓暗（混色 ONE, ONE_MINUS_SRC_ALPHA：rgb 加上去、alpha 壓暗）。
 // 金色斷痕（uGold 亮度、uFrom～uTo 還沒癒合的那一段）、唯一一次閃光；uCold：劃的時候世界慢慢失色（沒有副本時的近似）
 export const LIVE_FS = `${LINE}
-in vec2 vP; out vec4 o; uniform sampler2D uScene; uniform float uMix, uShockR, uShockA, uSeam, uGold, uFrom, uTo, uDim, uFlash, uZoom, uCold;
+in vec2 vP; out vec4 o; uniform sampler2D uScene; uniform float uMix, uShockR, uShockA, uSeam, uGold, uFrom, uTo, uDim, uFlash, uZoom, uCold; uniform vec2 uShift;
 vec3 raw(vec2 p) { return textureLod(uScene, vec2(p.x / uRes.x, 1.0 - p.y / uRes.y), 0.0).rgb; }
 void main() {
-  vec2 P = 0.5 * uRes + (vP - 0.5 * uRes) / uZoom; vec4 at = lineAt(P); vec2 N = at.zw; float u = at.x, dl = at.y, ad = abs(dl), side = dl < 0.0 ? -1.0 : 1.0, x = (ad - uShockR) / 38.0, w = uShockA * exp(-x * x);
+  vec2 P = 0.5 * uRes + (vP - uShift - 0.5 * uRes) / uZoom; vec4 at = lineAt(P); vec2 N = at.zw; float u = at.x, dl = at.y, ad = abs(dl), side = dl < 0.0 ? -1.0 : 1.0, x = (ad - uShockR) / 38.0, w = uShockA * exp(-x * x);
   float on = smoothstep(uFrom - 0.02, uFrom + 0.05, u) * smoothstep(uTo + 0.02, uTo - 0.05, u) * uGold, crease = on * smoothstep(9.0, 1.0, ad), keep = (1.0 - 0.20 * uDim) * (1.0 - exp(-ad / 52.0) * 0.42 * on) * (1.0 - 0.45 * uCold);
   vec3 add = vec3(0.10, 0.11, 0.18) * uCold + vec3(0.62, 0.74, 1.0) * w * (0.16 + 0.50 * smoothstep(-0.2, 0.9, x) * smoothstep(1.7, 0.9, x));
   add += (exp(-ad * ad / 0.7) * 1.69 * vec3(1.0, 0.93, 0.72) + exp(-ad / 5.0) * 0.43 * vec3(1.0, 0.70, 0.28) + exp(-ad / 34.0) * 0.157 * vec3(1.0, 0.62, 0.25)) * on;
@@ -184,15 +184,18 @@ void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), d = (q - 0.5) * 
 export const NUMBER_FS = `#version 300 es
 precision highp float; in vec2 vUv; in vec3 vLook; out vec4 o; uniform sampler2D uTex; void main() { vec4 c = texture(uTex, vUv); o = vec4(c.rgb * vLook.z, c.a * (1.0 - vLook.y)) * vLook.x; }`;
 
-// 招式名稱的一個水墨大字（odin-strike-words.mjs）：遮罩存的是離筆畫邊的距離 → 黑墨、緊貼的白邊、往外散的白光都由距離算，放大也是銳利的。uGlyph 角落 (uv px)；uBody 墨塊中心；uPose (中心 css px, 縮放)；uHot 剛砸下比較亮（六字連砸，亮度壓低才過得了光敏上限：一秒內閃超過 3 次的面積 <25%）。uGlow 白光的倍率（烙進彩色畫面時要小）；uInv 1＝黑白反轉；uFill.a > 0＝不畫字，整面填一個顏色（壓暗用）
+// 招式名稱的一個水墨大字（odin-strike-words.mjs）：遮罩存的是離筆畫邊的距離 → 黑墨、緊貼的白邊、往外散的白光都由距離算，放大也是銳利的。uGlyph 角落 (uv px)；uBody 墨塊中心；uPose (中心 css px, 縮放)；uHot 剛砸下比較亮（六字連砸，亮度壓低才過得了光敏上限：一秒內閃超過 3 次的面積 <25%）。uGlow 白光的倍率（烙進彩色畫面時要小）；uInv 1＝黑白反轉；uSheet (一格多大, 圖寬, 圖高, 筆畫外記到幾 px)；uSoft 剛飛進來的糊；uWipe (退場 0～1, 起點, 1／長度)＝乾筆飛白掃掉；uFill.a > 0＝不畫字，整面填一個顏色（壓暗用）
 export const INK_VS = `#version 300 es
-precision highp float; uniform vec2 uRes, uCell, uBody; uniform vec4 uPose, uFill; uniform float uRot; out vec2 vUv;
-void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 512.0; vUv = (uCell + q) / vec2(1536.0, 1024.0); vec2 d = (q - uBody) * uPose.zw; float c = cos(uRot), s = sin(uRot); vec2 p = uFill.a > 0.0 ? q / 512.0 * uRes : uPose.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y); gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
+precision highp float; uniform vec2 uRes, uCell, uBody; uniform vec4 uPose, uFill, uSheet; uniform float uRot; out vec2 vUv, vP;
+void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * uSheet.x; vUv = (uCell + q) / uSheet.yz; vec2 d = (q - uBody) * uPose.zw; float c = cos(uRot), s = sin(uRot); vec2 p = uFill.a > 0.0 ? q / max(uSheet.x, 1.0) * uRes : uPose.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y); vP = p; gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const INK_FS = `#version 300 es
-precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec4 uPose, uFill; uniform float uHot, uUnit, uGlow, uInv;
+precision highp float; in vec2 vUv, vP; out vec4 o; uniform sampler2D uTex; uniform vec2 uT; uniform vec4 uPose, uFill, uSheet, uWipe; uniform float uHot, uUnit, uGlow, uInv, uSoft;
+float h2(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+float brush(vec2 p) { vec2 q = vec2(dot(p, uT) / 62.0, dot(p, vec2(-uT.y, uT.x)) / 2.6) / uUnit, i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y) * 3.4 - 1.7; } // 乾筆的飛白：順著刀向拉長的絲
 float halo(float d, float s) { float x = max(d, 0.0) / s; return 0.5 * exp(-0.8 * x - 0.35 * x * x); } // 約等於糊開 s px 的亮度
-void main() { if (uFill.a > 0.0) { o = vec4(uFill.rgb * uFill.a, uFill.a); return; } float k = sqrt(uPose.z * uPose.w), t = texture(uTex, vUv).r * 68.0 - 10.0, d = t * k / uUnit, w = max(fwidth(d) * 0.8, 0.01);
-  float ink = smoothstep(w, -w, d), edge = smoothstep(3.4, 1.5, d); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 0.62 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.30 * uHot) * vec3(0.75, 0.80, 1.10)) * smoothstep(58.0, 34.0, t) * uGlow;
+void main() { if (uFill.a > 0.0) { o = vec4(uFill.rgb * uFill.a, uFill.a); return; } float k = sqrt(uPose.z * uPose.w), t = texture(uTex, vUv).r * (uSheet.w + 10.0) - 10.0, d = t * k / uUnit, w = max(fwidth(d) * 0.8, 0.01) + uSoft;
+  float ink = smoothstep(w, -w, d), edge = smoothstep(3.4, 1.5, d); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 0.62 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.30 * uHot) * vec3(0.75, 0.80, 1.10)) * smoothstep(uSheet.w, uSheet.w * 0.59, t) * uGlow;
+  if (uWipe.x > 0.0) { float left = clamp(((dot(vP, uT) - uWipe.y) * uWipe.z + brush(vP) * 0.16 + 0.42 - uWipe.x * 1.75) * 5.0, 0.0, 1.0); ink *= left; edge *= left; g *= 1.0 - uWipe.x; } // 退場：沿刀的方向掃掉
   if (uInv > 0.0) { o = vec4(vec3(mix(edge * 0.05, 0.98, ink)), 1.0 - (1.0 - edge) * (1.0 - ink) * (1.0 - min(dot(g, vec3(0.3, 0.59, 0.11)), 1.0))); return; }
   o = vec4(mix(mix(g, vec3(0.98, 0.98, 1.0), edge), vec3(0.035, 0.031, 0.051), ink), 1.0 - (1.0 - edge) * (1.0 - ink)); }`;
 
@@ -206,8 +209,8 @@ void main() { float a = abs(vV) * uHalf, w = vW, on = smoothstep(0.15, 1.2, w), 
   vec3 neb = min(textureLod(uNeb, q + 0.5, 0.0).rgb * 1.6 + vec3(0.07, 0.04, 0.16), 1.0), core = vec3(1.0) * exp(-a * a / (0.05 * w * w + 0.35)) * 0.95, rim = vec3(0.92, 0.90, 1.0) * exp(-pow((a - w - 0.6) / 1.0, 2.0));
   vec3 glow = vec3(0.50, 0.40, 1.0) * (exp(-d / 4.5) * 0.62 + exp(-d / 13.0) * 0.30) * (0.9 + 0.1 * sin(uTime * 19.0)) * smoothstep(1.0, 0.7, abs(vV)) * smoothstep(0.0, 2.2, w); // 光暈（起筆端跟著收尖）
   o = vec4(mix(glow, neb + core, in_) + rim * on, in_) * uK; }`;
-// 滿的那一下：一圈光從主角推出去，經過的地方微微扭曲（不閃白）。uMix 0＝沒有畫面副本，只疊光
-export const WAVE_FS = `#version 300 es
-precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes, uC; uniform float uR, uAge, uMix, uUnit;
-void main() { vec2 v = (vP - uC) / uUnit; float r = length(v), left = 1.0 - uAge, x = (r - uR) / (14.0 + 33.0 * uAge), y = (r - uR) / (2.8 + 5.0 * uAge), band = exp(-x * x) * pow(left, 1.3), thin = exp(-y * y) * pow(left, 1.2); vec3 light = clamp(thin * 0.80 + band * 0.24, 0.0, 1.0) * vec3(0.86, 0.80, 1.0);
-  if (uMix < 0.5) { o = vec4(light, 0.0); return; } vec2 p = clamp(vP - v / (r + 1.0) * band * 11.0 * uUnit, vec2(0.5), uRes - 0.5); vec3 c = textureLod(uScene, vec2(p.x / uRes.x, 1.0 - p.y / uRes.y), 0.0).rgb; o = vec4(1.0 - (1.0 - c) * (1.0 - light), 1.0); }`;
+// 大招就緒、霧往中間靠的時候：四周的世界褪色變暗（最多褪 75%、暗 50%），角色身邊保持原色，畫面極慢地推近（最多 1.03 倍）。uDeep 幾成；uMix 0＝沒有畫面副本，只壓暗
+export const VEIL_FS = `#version 300 es
+precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes, uC; uniform float uDeep, uOn, uMix, uUnit;
+void main() { vec2 d = (vP - uC) / uUnit * vec2(1.0, 0.86); float near = exp(-dot(d, d) / 12870.0), dark = (0.06 * uOn + 0.50 * uDeep) * (1.0 - near * 0.9); if (uMix < 0.5) { o = vec4(0.0, 0.0, 0.0, dark); return; } // 113 px 內是原色
+  vec2 p = clamp(uC + (vP - uC) / (1.0 + 0.03 * uDeep), vec2(0.5), uRes - 0.5); vec3 c = textureLod(uScene, vec2(p.x / uRes.x, 1.0 - p.y / uRes.y), 0.0).rgb; o = vec4(mix(c, dot(c, vec3(0.3333)) * vec3(0.80, 0.78, 1.16), 0.75 * uDeep * (1.0 - near)) * (1.0 - dark), 1.0); }`;

@@ -9,25 +9,27 @@
 import * as GLSL from './odin-strike-glsl.mjs';
 import { INK, UNIT, WORD, wordPose, wordShake } from './odin-strike-words.mjs';
 import { ELBOW, TABLE, blur, elbow, layPath, lineTable, onPath, pathFrame, pathLength, resample, shapePath } from './odin-strike-path.mjs';
-import { createReady } from './odin-strike-ready.mjs';
+import { createReady, skyPeak } from './odin-strike-ready.mjs';
+import { DIGIT_SHEET, TOTAL, landAt, totalMid, totalPose, totalShake, totalText } from './odin-strike-total.mjs';
 import { ATLAS, NUM, badDamage, loadNumbers, numberQuads, planNumbers } from './odin-strike-numbers.mjs';
 
 // ★秒數全部在這張表（ms）：still 靜、word 招式名稱六個字砸下、hold 全部凍住（最後 WORD.invert 毫秒黑白反轉）、cut 斷、shatter 碎（後面約四成是懸浮）、join 倒吸、roll 合上＋傷害數字、heal 癒合。靜～倒吸之間世界定格，合上（sealAt）才恢復。
-// std 標準約 11 秒（R11＋R16＋R22）、slow 更慢約 13 秒、short 短版約 4 秒（againMs 內再次出招；不演名稱）。撞擊類的瞬間（線衝出 60、字與字 170、錯開 120、掠過鏡頭 280）都是固定毫秒。
+// sum 中文總傷害（R30；沒有總傷害就跳過這一拍）。std 標準約 12.3 秒、slow 更慢約 14.9 秒、short 短版約 5.8 秒（againMs 內再次出招；不演名稱）。撞擊類的瞬間（線衝出 60、字與字 170／85、錯開 120、掠過鏡頭 280）都是固定毫秒。
 export const TEMPO = Object.freeze({
-  std: Object.freeze({ still: 400, word: 1350, hold: 670, cut: 1400, shatter: 2400, join: 700, roll: 2100, heal: 1900 }),
-  slow: Object.freeze({ still: 500, word: 1500, hold: 800, cut: 1750, shatter: 3000, join: 800, roll: 2500, heal: 2450 }),
-  short: Object.freeze({ still: 350, word: 0, hold: 0, cut: 600, shatter: 850, join: 350, roll: 1050, heal: 850 }),
+  std: Object.freeze({ still: 400, word: 1350, hold: 670, cut: 1400, shatter: 2400, join: 700, roll: 1600, sum: 1900, heal: 1900 }),
+  slow: Object.freeze({ still: 500, word: 1500, hold: 800, cut: 1750, shatter: 3000, join: 800, roll: 1900, sum: 2200, heal: 2450 }),
+  short: Object.freeze({ still: 350, word: 0, hold: 0, cut: 600, shatter: 850, join: 350, roll: 1000, sum: 1800, heal: 850 }),
 });
+export const CALM = Object.freeze({ still: 130, word: 0, hold: 0, cut: 1, shatter: 1, join: 1, roll: 850, sum: 1000, heal: 1 }); // 減少動態（或換不了定格）：不定格、不位移，只有金色斷痕、數字、總傷害
 export const wordless = T => (T.word ? { ...T, still: T.still * 2, word: 0, hold: 0 } : T); // 字圖還沒載到：照沒有名稱的演，不等
-export const cutAt = T => T.still + T.word + T.hold, sealAt = T => cutAt(T) + T.cut + T.shatter + T.join, runesAt = T => sealAt(T) + T.roll, totalOf = T => runesAt(T) + T.heal;
+export const cutAt = T => T.still + T.word + T.hold, sealAt = T => cutAt(T) + T.cut + T.shatter + T.join, sumAt = T => sealAt(T) + T.roll, runesAt = T => sumAt(T) + T.sum, totalOf = T => runesAt(T) + T.heal;
 export const OWN_PX = 1.4e6; // 沒有後製緩衝可借時，自己那張定格畫面最多幾個像素（5.6 MB）
 export const RUSH = Object.freeze({ at: 0.40, gap: 0.075, ms: 440 }); // 碎的第二波：大塊在這一拍的幾成時鬆脫、一塊隔多久、幾毫秒衝過鏡頭
 export const STRIKE = Object.freeze({
   stunMs: 100, againMs: 5 * 60e3, // 合上後怪先僵直再跳數字；多久內再出招走短版
   idleMs: 60e3, preload: 0.7, // 用完多久放掉；神力幾成開始載
   startPx: 8, minPx: 70, // 手勢（R28-B、R29）：移動超過幾 px 才算開始劃（以下＝點一下）；放手時總長不到幾 px＝不施展、不耗神力。沒有速度門檻、沒有時間上限
-  waveMs: 950, // 蓄滿那一圈光推多久
+  crowd: Object.freeze({ show: 12, hide: 8, showMs: 500, hideMs: 1500, everyMs: 250 }), // ★ 怪要夠多才值得出招（R32）：畫面上可打的一般怪 ≥show 隻持續 showMs 才出現就緒提示、才能出招；<hide 隻持續 hideMs 才收掉；多久數一次
   focal: 937, slowMs: 33, // 透視焦距（css px，畫面短邊 430 時）；連續這麼慢就降一級
 });
 // 碎片：板塊大小倍率（越大塊數越少）、晶屑、光線各幾個。使用者選定大塊的那版（R25）；刀口與主角周圍要乾淨
@@ -145,7 +147,7 @@ export function strikeMesh(L, rnd, { area = PIECES.area, chips = PIECES.chips, r
 const outExpo = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - 2 ** (-10 * x)), bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 // 放手後第 ms 毫秒畫什麼（純函式，測試與逐格截圖用同一支）。R10：慢→停→極快→慢動作→極快→餘韻；不准等速，慢動作段也一直有細微的動。
 export function strikeFrame(ms, T = TEMPO.std) {
-  const b = ms - cutAt(T), froze = Math.min(ms, T.still + T.word), s = b - T.cut, j = s - T.shatter, h = ms - sealAt(T), g = ms - runesAt(T), beat = b < 0 ? (ms < T.still ? 'still' : ms < T.still + T.word ? 'word' : 'hold') : s < 0 ? 'cut' : j < 0 ? 'shatter' : h < 0 ? 'join' : g < 0 ? 'roll' : ms < totalOf(T) ? 'heal' : 'done';
+  const b = ms - cutAt(T), froze = Math.min(ms, T.still + T.word), s = b - T.cut, j = s - T.shatter, h = ms - sealAt(T), g = ms - runesAt(T), beat = b < 0 ? (ms < T.still ? 'still' : ms < T.still + T.word ? 'word' : 'hold') : s < 0 ? 'cut' : j < 0 ? 'shatter' : h < 0 ? 'join' : ms < sumAt(T) ? 'roll' : g < 0 ? 'sum' : ms < totalOf(T) ? 'heal' : 'done';
   const cu = clamp(b / T.cut), su = clamp(s / T.shatter), q = clamp(j / T.join), on = b > 0 ? 1 : 0;
   const back = j <= 0 ? 1 : q < 0.24 ? 1 + 0.05 * Math.sin(Math.PI * q / 0.24) : 1 - ((q - 0.24) / 0.76) ** 2.8; // 倒吸：先往外頓一下，再越飛越快
   const pop = on * Math.exp(-b / 55) * Math.sin(Math.min(1, b / 40) * Math.PI / 2), glide = 0.62 * outExpo(b / 170) + 0.38 * (1 - (1 - cu) ** 1.8), rush = [0, 1, 2].map(i => s - T.shatter * (RUSH.at + i * RUSH.gap) - RUSH.ms * 0.88), near = Math.max(0, ...rush.map(x => bump(x, 0, 52)));
@@ -171,7 +173,7 @@ export function runePlan(L, rnd, T = TEMPO.std) {
   for (let i = 0; i < 12; i++) out.push(make((i + 0.5) / 12, R0 + i * step, 42));
   for (let i = 0; i < 16; i++) { const u = rnd.in(0.03, 0.97), at = u * 11 * step + cling * rnd.in(0.5, 1); out.push(make(u, R0 + at, rnd.in(17, 29), { cling: 0, peak: 0.85, vx: (rnd() - 0.4) * 50 * S * k, vy: -(14 + rnd() * 16) * 5 * S * k, life: Math.min(H - at, life * rnd.in(0.7, 1.05)) })); }
   for (let i = 0; i < 2; i++) out.push(make(i ? 0.8 : 0.25, R0 + H * (0.24 + 0.14 * i), 70, { cling: 0, peak: 0.42, lod: 1.9, vx: (i ? 1 : -1) * 130 * S * k, vy: -120 * S * k, life: 0.45 * H, grow: 1.1 }));
-  for (let i = 0; i < 18; i++) { const at = rnd.in(0, T.roll); out.push(make(rnd(), sealAt(T) + at, rnd.in(3, 7), { g: 24, cling: 0, peak: 0.8, vx: (rnd() - 0.5) * 60 * S, vy: rnd.in(10, 46) * S, life: rnd.in(900, 1700) })); } // 星塵飄落
+  for (let i = 0; i < 18; i++) { const at = rnd.in(0, T.roll + T.sum); out.push(make(rnd(), sealAt(T) + at, rnd.in(3, 7), { g: 24, cling: 0, peak: 0.8, vx: (rnd() - 0.5) * 60 * S, vy: rnd.in(10, 46) * S, life: rnd.in(900, 1700) })); } // 星塵飄落
   return out;
 }
 export function runeAt(r, L, ms) { // 這一刻這個字畫在哪；沒出現＝null
@@ -198,6 +200,12 @@ export function frameNebula(thumb, L, rnd, tries = 80) {
   const t = rnd.in(-1, 1); return { ...best, tint: [1 + 0.07 * t, 1 + rnd.in(-0.03, 0.03), 1 - 0.07 * t].map(v => v * best.expo) };
 }
 export function pickNebula(list, recent, rnd) { const free = list.filter(n => !recent.slice(-2).includes(n.name)); return rnd.pick(free.length ? free : list); }
+// ---- 怪夠多嗎（R32）----
+// 兩個門檻加上持續時間：來回跳動不會忽隱忽現。update(現在幾隻, 毫秒) → 該不該出現
+export function crowdGate(o = STRIKE.crowd) {
+  let on = false, since = null; return { on: () => on, reset() { on = false; since = null; }, update(count, t) { const want = on ? count < o.hide : count >= o.show; if (!want) since = null; else { since ??= t; if (t - since >= (on ? o.hideMs : o.showMs)) { on = !on; since = null; } } return on; } };
+}
+
 // ---- 手勢：就緒時，單指按在畫面上拖＝斬擊，光縫照手指走過的路長出來，放手才出招；兩指＝轉鏡頭（R28-B、R29）----
 // 一根手指的判定（純邏輯）：watch 按下還沒動 → slash 開始劃（可以一直按著、停著、改方向）→ 放手 'strike'，太短 'fizzle'；沒動過就放手＝'pass'（點一下，照舊給底下）
 export function slashGate(o = STRIKE) {
@@ -273,10 +281,10 @@ const mul3 = (a, b) => { const o = new Float32Array(9); for (let c = 0; c < 3; c
 const euler = (x, y, z) => { // 欄優先，同 SHARD_VS euler
   const [cx, sx, cy, sy, cz, sz] = [Math.cos(x), Math.sin(x), Math.cos(y), Math.sin(y), Math.cos(z), Math.sin(z)];
   return mul3(mul3([1, 0, 0, 0, cx, sx, 0, -sx, cx], [cy, 0, -sy, 0, 1, 0, sy, 0, cy]), [cz, sz, 0, -sz, cz, 0, 0, 0, 1]); };
-const SOURCES = { ...GLSL }, PROGRAMS = { still: ['FULL_VS', 'STILL_FS'], space: ['FULL_VS', 'SPACE_FS'], live: ['FULL_VS', 'LIVE_FS'], half: ['HALF_VS', 'HALF_FS'], shard: ['SHARD_VS', 'SHARD_FS'], blade: ['BLADE_VS', 'BLADE_FS'], streak: ['STREAK_VS', 'STREAK_FS'], sprite: ['SPRITE_VS', 'SPRITE_FS'], rune: ['RUNE_VS', 'RUNE_FS'], seam: ['SEAM_VS', 'SEAM_FS'], wave: ['FULL_VS', 'WAVE_FS'], number: ['NUMBER_VS', 'NUMBER_FS'], ink: ['INK_VS', 'INK_FS'] };
+const SOURCES = { ...GLSL }, PROGRAMS = { still: ['FULL_VS', 'STILL_FS'], space: ['FULL_VS', 'SPACE_FS'], live: ['FULL_VS', 'LIVE_FS'], half: ['HALF_VS', 'HALF_FS'], shard: ['SHARD_VS', 'SHARD_FS'], blade: ['BLADE_VS', 'BLADE_FS'], streak: ['STREAK_VS', 'STREAK_FS'], sprite: ['SPRITE_VS', 'SPRITE_FS'], rune: ['RUNE_VS', 'RUNE_FS'], seam: ['SEAM_VS', 'SEAM_FS'], veil: ['FULL_VS', 'VEIL_FS'], number: ['NUMBER_VS', 'NUMBER_FS'], ink: ['INK_VS', 'INK_FS'] };
 
 // env：gl、PostProcess（Legacy）；size() 畫布的 { w, h, left, top }（css px）；hero() 主角在畫面的 { x, y, w, h }（css px，h 是人物高）或 null；heroHide(on)、heroDraw(gl) 單獨畫主角；mobs() [{ id, x, y }]；
-// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: [{ name, url }], words：招式名稱的字圖位址 }；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；正式版＝伺服器算好、扣完血送來的那份；null＝沒有＝不演數字）；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum' 時是第幾個字)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝5 分鐘內再出招自動短版）；danger() 角色有危險就提早合上；side() 現在畫的是小視窗／分鏡小格（不疊）；postSize() 後製緩衝的 [寬, 高]；preload()／unload() 音效的載入與釋放；reduced()；quality() 'std'|'eco'；
+// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: [{ name, url }], words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo }) 出招了、該送指令（tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；正式版＝伺服器算好、扣完血送來的那份；null＝沒有＝不演數字）；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝5 分鐘內再出招自動短版）；danger() 角色有危險就提早合上；side() 現在畫的是小視窗／分鏡小格（不疊）；postSize() 後製緩衝的 [寬, 高]；preload()／unload() 音效的載入與釋放；reduced()；quality() 'std'|'eco'；
 // eye() 奧丁之眼按鈕（外圈畫金環）；mount() 就緒提示掛在哪個元件；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
 export function installStrike(env) {
   const { gl, PostProcess, doc = globalThis.document, now = () => performance.now() } = env, view = doc.defaultView, hud = hudPainter(doc), prog = {}, recent = [];
@@ -302,7 +310,7 @@ export function installStrike(env) {
 
   // 資源：神力七成時開始（星雲在背景下載、解碼，出招不等圖）；一次只留一張星雲
   function resources() {
-    if (R) return R; compile(); R = { neb: null, nebPx: 0, thumb: null, name: '', dark: null, runes: null, numbers: null, words: null, mini: null, tear: null, line: null, geo: {}, hero: null };
+    if (R) return R; compile(); R = { neb: null, nebPx: 0, thumb: null, name: '', dark: null, runes: null, numbers: null, words: null, digits: null, tear: null, line: null, geo: {}, hero: null };
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.dark = gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([40, 34, 66, 255])); setTex(gl.LINEAR);
     gl.bindTexture(gl.TEXTURE_2D, R.tear = gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, 1024, 2); setTex(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, R.line = gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, TABLE.w, TABLE.h); setTex(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, null);
     return R;
@@ -313,17 +321,16 @@ export function installStrike(env) {
     if (R.numbers || loadingNumbers) return; loadingNumbers = true; const mine = R, canvas = (w, h) => Object.assign(doc.createElement('canvas'), { width: w, height: h });
     void loadNumbers(bitmap, canvas).then(a => { if (R === mine) R.numbers = { tex: texture(a.canvas, { premultiply: true }), rects: a.rects }; a.canvas.width = a.canvas.height = 0; }, error => console.warn('[odin-strike] numbers', error)).finally(() => { loadingNumbers = false; });
   }
-  let misted = false; const fog = () => { if (R?.mini && !misted && level >= STRIKE.preload && !S) { misted = true; ready.mist(R.mini); } }; // 就緒的霧用這一刀的星雲（留一張 232 px 的小圖）
-  let loadingWords = false;
-  function wordAtlas() { // 招式名稱的字圖（1536×1024、一個像素一位元組）
-    if (R.words || loadingWords || !env.assets?.words) return; loadingWords = true; const mine = R; void bitmap(env.assets.words).then(img => { if (R === mine) R.words = texture(img, { one: true }); img.close(); }, error => console.warn('[odin-strike] words', error)).finally(() => { loadingWords = false; });
+  const loadingInk = new Set();
+  function inkSheet(key, url) { // 大字的字圖（一個像素一位元組）：words 招式名稱、digits 中文數字。只在蓄力時載
+    if (R[key] || loadingInk.has(key) || !url) return; loadingInk.add(key); const mine = R; void bitmap(url).then(img => { if (R === mine) R[key] = texture(img, { one: true }); img.close(); }, error => console.warn('[odin-strike]', key, error)).finally(() => { loadingInk.delete(key); });
   }
   function loadNebula(again = false) { // 換一張（不重複最近 2 張）；解碼好才換掉舊的，還沒好就沿用上一張換取景
     if (loadingNeb || (R?.neb && !again) || !env.assets?.nebulae?.length) return loadingNeb; const pick = pickNebula(env.assets.nebulae, recent, rng(view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now()));
     loadingNeb = (async () => { try {
       const img = await bitmap(pick.url); if (!R) { img.close(); return; }
       const c = doc.createElement('canvas'), n = 72; c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, n, n); const d = g.getImageData(0, 0, n, n).data, m = new Float32Array(n * n); for (let i = 0; i < m.length; i++) m[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 765;
-      if (R.neb) gl.deleteTexture(R.neb); R.neb = texture(img); R.nebPx = img.width * img.height; R.thumb = { size: n, m }; R.name = pick.name; { const m = R.mini ??= doc.createElement('canvas'); m.width = m.height = 232; m.getContext('2d').drawImage(img, 0, 0, 232, 232); } misted = false; fog(); img.close(); recent.push(pick.name); if (recent.length > 4) recent.shift();
+      if (R.neb) gl.deleteTexture(R.neb); R.neb = texture(img); R.nebPx = img.width * img.height; R.thumb = { size: n, m }; R.name = pick.name; { const m = Object.assign(doc.createElement('canvas'), { width: 512, height: 512 }); m.getContext('2d').drawImage(img, 0, 0, 512, 512); ready.sky(m, skyPeak(g.getImageData(n * 0.15, n * 0.15, n * 0.7, n * 0.7).data)); } img.close(); recent.push(pick.name); if (recent.length > 4) recent.shift();
     } catch (error) { console.warn('[odin-strike] nebula', pick.name, error); } finally { loadingNeb = null; } })();
     return loadingNeb;
   }
@@ -334,38 +341,39 @@ export function installStrike(env) {
     R.runes = texture(c, { mip: true, one: true });
   }
   function dropHero() { if (R?.hero) { gl.deleteTexture(R.hero.tex); gl.deleteFramebuffer(R.hero.fb); R.hero = null; } }
-  function free() { quads = null; view.clearTimeout(idle); idle = null; if (!R) return; for (const t of [R.neb, R.dark, R.runes, R.tear, R.line, R.words, R.numbers?.tex]) if (t) gl.deleteTexture(t); Object.values(R.geo).forEach(g => g.free()); dropHero(); R = null; hud.forget(); call(env.unload); }
+  function free() { quads = null; view.clearTimeout(idle); idle = null; if (!R) return; for (const t of [R.neb, R.dark, R.runes, R.tear, R.line, R.words, R.digits, R.numbers?.tex]) if (t) gl.deleteTexture(t); Object.values(R.geo).forEach(g => g.free()); dropHero(); R = null; hud.forget(); call(env.unload); }
   const rest = () => { view.clearTimeout(idle); idle = view.setTimeout(() => { if (S || level >= STRIKE.preload) rest(); else free(); }, STRIKE.idleMs); }; // 用完 60 秒沒再用就放掉（程式留著，很小）
-  function ensure() { resources(); loadNebula(); numberAtlas(); wordAtlas(); hud.prepare(call(env.hud) ?? []); call(env.preload); rest(); }
+  function ensure() { resources(); loadNebula(); numberAtlas(); inkSheet('words', env.assets?.words); inkSheet('digits', env.assets?.digits); hud.prepare(call(env.hud) ?? []); call(env.preload); rest(); }
 
   // ---- 一刀 ----
   const box = () => env.size(), std = () => (call(env.quality) === 'eco' ? 1 : 0), lod = () => TIERS[Math.min(2, Math.max(std(), tier))];
   const local = (pts, b = box()) => pts.map(p => ({ x: p.x - b.left, y: p.y - b.top, t: p.t }));
-  function begin(pts) { ensure(); S = { mode: 'draw', pts: local(pts), t0: now(), reduced: Boolean(call(env.reduced)) }; call(env.sound, 'draw'); full = null; ready.touch(); }
+  function begin(pts) { ensure(); S = { mode: 'draw', pts: local(pts), t0: now(), reduced: Boolean(call(env.reduced)) }; call(env.sound, 'draw'); ready.touch(now()); }
   function release(pts) {
-    ensure(); const b = box(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const plan = TEMPO[call(env.tempo) ?? (now() - lastCut < STRIKE.againMs ? 'short' : 'std')] ?? TEMPO.std, T = R.words ? plan : wordless(plan), rnd = rng(seed), L = strikeLine(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = PIECES;
-    lastCut = now(); S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: Boolean(call(env.reduced)), pts: local(pts, b), said: {}, streaks: [], frames: 0, rows: 0 }; level = 0; full = null; misted = false; ready.leave();
+    ensure(); const b = box(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const plan = TEMPO[call(env.tempo) ?? (now() - lastCut < STRIKE.againMs ? 'short' : 'std')] ?? TEMPO.std, calm = Boolean(call(env.reduced)), T = calm ? CALM : R.words ? plan : wordless(plan), rnd = rng(seed), L = strikeLine(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = PIECES;
+    lastCut = now(); S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: calm, pts: local(pts, b), said: {}, streaks: [], frames: 0, rows: 0 }; level = 0; ready.leave();
     if (R.thumb) S.neb = frameNebula(R.thumb, L, rnd); S.neb ??= { expo: 1, M: [1 / 900, 0, 0, 1 / 900], o: [0, 0], tint: [1, 1, 1] };
     const mesh = strikeMesh(L, rnd, { area: D.area * q.area, chips: Math.round(D.chips * q.chips), rushDur: RUSH.ms / T.shatter, hero }); S.mesh = { split: mesh.split, shards: mesh.shards, chips: mesh.chips }; S.runes = runePlan(L, rnd, T);
     for (let i = 0; i < D.streaks * (q.chips < 1 ? 0.6 : 1); i++) { const d = rnd.normal() * 83 * L.S; S.streaks.push({ d, u: rnd.in(-0.5, 0.9), l: rnd.in(0.08, 0.5), w: rnd.in(0.4, 2) * Math.exp(-Math.abs(d) / 143), a: rnd.in(0.25, 0.95), v: rnd.in(0.5, 1.6) }); }
     const G = R.geo; G.big ??= geometry(prog.shard, SHARD_LAYOUT, FLOATS); G.small ??= geometry(prog.shard, SHARD_LAYOUT, FLOATS); G.big.fill(mesh.big, gl.STATIC_DRAW); G.small.fill(mesh.small, gl.STATIC_DRAW);
     const t = new Uint8Array(2048); t.set(tearRow(rnd), 0); t.set(tearRow(rnd), 1024); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tear); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 2, gl.RED, gl.UNSIGNED_BYTE, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.bindTexture(gl.TEXTURE_2D, null);
     S.safety = view.setTimeout(finish, totalOf(T) + 4000); // 畫面停了（切走、換圖）也一定把介面還回去
-    call(env.vibrate, 12); return { seed, line: L, neb: { name: R.name, dark: S.neb.dark, lit: S.neb.lit, tries: S.neb.tries }, mesh: S.mesh };
+    call(env.vibrate, 12); return { tempo: Object.keys(TEMPO).find(k => TEMPO[k] === plan) ?? 'std', seed, line: L, neb: { name: R.name, dark: S.neb.dark, lit: S.neb.lit, tries: S.neb.tries }, mesh: S.mesh };
   }
   function thaw() { if (!S) return; S.unfreeze?.(); S.unfreeze = null; S.scene = null; if (S.own) { gl.deleteTexture(S.own); S.own = null; S.ownBytes = 0; } S.showHud?.(); S.showHud = null; dropHero(); }
-  function finish() { if (!S) return; view.clearTimeout(S.safety); thaw(); if (S.hidden) call(env.heroHide, false); call(env.duck, 0); S = null; spent++; if (R) { loadNebula(true); rest(); } } // 換下一刀的星雲（不重複）
+  function finish() { if (!S) return; const kept = S.refused; view.clearTimeout(S.safety); thaw(); if (S.hidden) call(env.heroHide, false); call(env.duck, 0); S = null; spent++; if (R) { loadNebula(true); rest(); } if (kept) { tell(); watchOn(); } } // 換下一刀的星雲（不重複）
   // 合上那一刻：傷害資料對得上才演（各段相加＝總和），演的位置照怪現在在哪、由起筆往收筆
   function hit() {
-    if (S.hit) return; S.hit = true; S.hitAt = now(); S.next = 0; const L = S.L, mobs = call(env.mobs) ?? [], roll = S.reduced ? 1000 : S.T.roll, data = call(env.onHit, strikeTargets(mobs, L), L); call(env.vibrate, [18, 24, 46]); if (!data) return;
-    const bad = badDamage(data); if (bad) { console.warn('[odin-strike] damage', bad); return; } S.numbers = planNumbers(data, mobs.map(m => ({ id: m.id, x: m.x, y: m.y, tw: m.tw, u: onLine(L, m.x, m.y).u })), rng(S.seed ^ 0x5bd1e995), { roll, startMs: STRIKE.stunMs, S: L.S });
+    if (S.hit) return; S.hit = true; S.hitAt = now(); S.next = 0; const L = S.L, mobs = call(env.mobs) ?? [], data = S.refused ? null : call(env.onHit, strikeTargets(mobs, L), L); call(env.vibrate, [18, 24, 46]); const bad = data ? badDamage(data) : null; if (bad) console.warn('[odin-strike] damage', bad); const good = data && !bad;
+    S.text = good && R?.digits ? totalText(data.total) : ''; if (!S.text && S.T.sum) { const skip = S.T.sum, from = sumAt(S.T); S.T = { ...S.T, sum: 0 }; for (const r of S.runes ?? []) if (r.at >= from) r.at -= Math.min(skip, r.at - from); } // 沒有總傷害：直接接癒合
+    if (good) S.numbers = planNumbers(data, mobs.map(m => ({ id: m.id, x: m.x, y: m.y, tw: m.tw, u: onLine(L, m.x, m.y).u })), rng(S.seed ^ 0x5bd1e995), { roll: S.T.roll, startMs: STRIKE.stunMs, S: L.S });
   }
   function numbers() { // 數字：到時間的叫一次 onNumber（聲音、怪的反應），再一次畫完
-    const P = S.numbers; if (!P) return; const t = now() - S.hitAt, L = S.L; while (S.next < P.list.length && P.list[S.next].at <= t) { call(env.onNumber, P.list[S.next], S.next / P.list.length); S.next++; } if (P.slam && t >= P.slam.at && !S.said.total) { say('total'); if (!S.reduced) call(env.vibrate, [30, 30, 60]); }
-    if (!R.numbers) return; quads ??= new Float32Array(NUM.quads * NUM.floats); const { n, live } = numberQuads(P, t, R.numbers.rects, { W: L.W, H: L.H, S: L.S, calm: S.reduced }, quads); S.live = live; most = Math.max(most, live); if (!n) return;
+    const P = S.numbers; if (!P) return; const t = now() - S.hitAt, L = S.L; while (S.next < P.list.length && P.list[S.next].at <= t) { call(env.onNumber, P.list[S.next], S.next / P.list.length); S.next++; }
+    if (!R.numbers) return; quads ??= new Float32Array(NUM.quads * NUM.floats); const { n, live } = numberQuads(P, t, R.numbers.rects, { S: L.S, calm: S.reduced, dim: S.text ? (t - S.T.roll) / TOTAL.fadeMs : 0, blast: S.text ? { at: totalMid(L.W, L.S), ms: t - S.T.roll - landAt(S.text.length - 1, S.text.length) } : null }, quads); S.live = live; most = Math.max(most, live); if (!n) return;
     const G = R.geo.number ??= geometry(prog.number, [['aBox', 4], ['aRot', 1], ['aRect', 4], ['aLook', 3]], NUM.floats, 1); shade(prog.number, { uRes: [L.W, L.H], uAtlas: [ATLAS.w, ATLAS.h], uTex: { unit: 0, tex: R.numbers.tex } }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); G.fill(quads.subarray(0, n * NUM.floats)).draw(gl.TRIANGLE_STRIP);
   }
-  const span = name => { const T = S.T; return { cut: T.cut, shatter: T.shatter * RUSH.at, second: T.shatter * (1 - RUSH.at), join: T.join, seal: T.roll * NUM.slam, total: T.roll * (1 - NUM.slam) }[name] ?? 0; }, say = name => { if (!S.said[name]) { S.said[name] = true; call(env.sound, name, S.T ? span(name) : 0); } }; // 聲音由畫面的那一刻觸發，附上這一拍多長
+  const span = name => { const T = S.T; return { cut: T.cut, shatter: T.shatter * RUSH.at, second: T.shatter * (1 - RUSH.at), join: T.join, seal: T.roll, total: T.sum }[name] ?? 0; }, say = name => { if (!S.said[name]) { S.said[name] = true; call(env.sound, name, S.T ? span(name) : 0); } }; // 聲音由畫面的那一刻觸發，附上這一拍多長
   function pace(ms) { slow.push(ms); if (slow.length > 8) slow.shift(); if (slow.length === 8 && [...slow].sort((a, b) => a - b)[4] > STRIKE.slowMs && tier < 2) { tier = Math.max(tier, std()) + 1; slow.length = 0; } } // 連續慢：降一級（先減碎片，再減視差層），不自動升回
 
   // 介面貼進留著的那一幀：借它當一次繪製目標；小貼圖用完就刪
@@ -385,10 +393,15 @@ export function installStrike(env) {
   // ---- 畫 ----
   const FLAT = { uT: [1, 0], uN: [0, 1], uMix: 0, uShockR: 0, uShockA: 0, uSeam: 0, uGold: 0, uFrom: 0, uTo: 1, uDim: 0, uFlash: 0, uZoom: 1, uCold: 0 };
   const lineU = L => ({ uRes: [L.W, L.H], uT: L.t, uN: L.n, uLine: { unit: 3, tex: R.line }, uInk: S?.inked ? 1 : 0 });
-  const fill = rgba => { shade(prog.ink, { uRes: [S.L.W, S.L.H], uFill: rgba }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+  const fill = rgba => { shade(prog.ink, { uRes: [S.L.W, S.L.H], uFill: rgba, uSheet: [1, 1, 1, 1] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   function words(q, { zoom = 1, x: dx = 0, y: dy = 0, glow = 1, inv = 0 } = {}) { // 六個水墨大字：後砸的蓋在先砸的上面
     const L = S.L; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    for (let i = 0; i < 6; i++) { const p = wordPose(i, q, L); if (!p) continue; shade(prog.ink, { uRes: [L.W, L.H], uFill: [0, 0, 0, 0], uCell: [i % 3 * INK.cell, Math.floor(i / 3) * INK.cell], uBody: [p.bx, p.by], uPose: [L.W / 2 + (p.x - L.W / 2) * zoom + dx, L.H / 2 + (p.y - L.H / 2) * zoom + dy, p.kx * zoom, p.ky * zoom], uRot: p.a, uHot: p.hot, uGlow: glow, uInv: inv, uUnit: L.S * UNIT, uTex: { unit: 0, tex: R.words } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    for (let i = 0; i < 6; i++) { const p = wordPose(i, q, L); if (!p) continue; shade(prog.ink, { uRes: [L.W, L.H], uFill: [0, 0, 0, 0], uSheet: [INK.cell, INK.w, INK.h, INK.out], uSoft: 0, uWipe: [0, 0, 0, 0], uCell: [i % 3 * INK.cell, Math.floor(i / 3) * INK.cell], uBody: [p.bx, p.by], uPose: [L.W / 2 + (p.x - L.W / 2) * zoom + dx, L.H / 2 + (p.y - L.H / 2) * zoom + dy, p.kx * zoom, p.ky * zoom], uRot: p.a, uHot: p.hot, uGlow: glow, uInv: inv, uUnit: L.S * UNIT, uTex: { unit: 0, tex: R.words } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  }
+  const sumMs = ms => ms - sumAt(S.T), sumOut = ms => clamp((sumMs(ms) - S.T.sum + TOTAL.outMs) / TOTAL.outMs); // 中文總傷害：這一拍過了幾毫秒、退場掃掉幾成
+  function total(ms) { // 同一支字圖著色器；後砸的蓋在先砸的上面
+    const L = S.L, out = sumOut(ms), wide = 330 * L.S, mid = totalMid(L.W, L.S), at = mid[0] * L.t[0] + mid[1] * L.t[1]; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (let i = 0; i < S.text.length; i++) { const p = totalPose(S.text, i, S.reduced ? 1e4 : sumMs(ms), L); if (!p) continue; shade(prog.ink, { uRes: [L.W, L.H], uT: L.t, uFill: [0, 0, 0, 0], uSheet: [DIGIT_SHEET.cell, DIGIT_SHEET.w, DIGIT_SHEET.h, DIGIT_SHEET.out], uCell: [p.g % 4 * DIGIT_SHEET.cell, Math.floor(p.g / 4) * DIGIT_SHEET.cell], uBody: [p.bx, p.by], uPose: [p.x, p.y, p.k, p.k], uRot: p.a, uHot: p.hot, uGlow: p.alpha, uInv: 0, uSoft: p.soft, uWipe: out > 0 ? [out, at - wide, 1 / (wide * 2), 0] : [0, 0, 0, 0], uUnit: L.S * UNIT, uTex: { unit: 0, tex: R.digits } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
   function person({ z = 1, x = 0, y = 0, neg = 0, inv = 0, k = 1 } = {}) { // 主角那一小張
     if (!R.hero) return; const { W, H } = S.L, [bx, by, w, h] = R.hero.box; shade(prog.sprite, { uRes: [W, H], uBox: [W / 2 + (bx - W / 2) * z + x, H / 2 + (by - H / 2) * z + y, w * z, h * z], uFlip: 1, uNeg: neg, uInv: inv, uK: k, uTex: { unit: 0, tex: R.hero.tex } }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -420,7 +433,7 @@ export function installStrike(env) {
   function paint(scene, ms) { // 畫到目前綁著的目標（已設好 viewport）
     const L = S.L, f = strikeFrame(ms, S.T), q = lod(), LU = lineU(L), uScene = { unit: 0, tex: scene }, F = STRIKE.focal * L.S; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     if (!f.frozen || S.reduced) {
-      const on = !S.reduced; if (!scene) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } shade(prog.live, { ...LU, ...(scene ? { uScene } : {}), uMix: scene ? 1 : 0, uCold: 0, uShockR: f.shockR * L.S, uShockA: on ? f.shockA : 0, uSeam: f.seam, uGold: S.reduced ? 0.7 * smooth(0, 200, ms) * (1 - smooth(900, 1500, ms)) : f.gold, uFrom: on ? mix(-0.4, 0.55, f.healed) : -0.4, uTo: on ? mix(1.4, 0.55, f.healed) : 1.4, uDim: on ? f.dim : 0, uFlash: on ? f.flash : 0, uZoom: on && scene ? f.punch : 1 }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const on = !S.reduced; if (!scene) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } shade(prog.live, { ...LU, ...(scene ? { uScene } : {}), uMix: scene ? 1 : 0, uCold: 0, uShockR: f.shockR * L.S, uShockA: on ? f.shockA : 0, uSeam: f.seam, uGold: S.reduced ? 0.7 * smooth(0, 200, ms) * (1 - smooth(900, 1500, ms)) : f.gold, uFrom: on ? mix(-0.4, 0.55, f.healed) : -0.4, uTo: on ? mix(1.4, 0.55, f.healed) : 1.4, uDim: on ? f.dim : 0, uFlash: on ? f.flash : 0, uZoom: on && scene ? f.punch : 1, uShift: scene ? [quake(ms).x, quake(ms).y] : [0, 0] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (S.reduced) ribbon(bladePoints(L, 2.5), 1 - smooth(120, 700, ms), (L.path ? 54 : 150) * L.S); else runes(L, ms); return;
     }
     const lead = ms < cutAt(S.T), jolt = f.word < 0 ? { x: 0, y: 0, zoom: 0 } : wordShake(f.word, S.T.word, L.S), zoomed = f.zoom + jolt.zoom, inv = f.invert ? 1 : 0; // 黑白反轉的那一下，每一層自己反（刀線那時不畫）
@@ -447,7 +460,7 @@ export function installStrike(env) {
     if (f.word >= 0) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const deep = 0.38 * clamp((f.word - WORD.at[4]) / 80); if (deep > 0 && !inv) fill([0, 0, 0, deep]); words(f.word, { zoom: zoomed, x: jolt.x, y: jolt.y, inv }); }
   }
   function drawing(scene) { // 拖曳中：世界隨長度漸漸失色，光縫留在手指走過的路上；放棄時從尾巴縮回去
-    const b = box(), k = S.fade ? 1 - smooth(0, 170, now() - S.fade) : 1, u = Math.min(b.w, b.h) / 430, t = now() / 1000, all = pathLength(S.pts), gone = 0.3 * smooth(20, 0.9 * Math.min(b.w, b.h), all) * k; call(env.duck, 0.7 * gone / 0.3);
+    const b = box(), k = S.fade ? 1 - smooth(0, S.gone ? 260 : 170, now() - S.fade) : 1, u = Math.min(b.w, b.h) / 430, t = now() / 1000, all = pathLength(S.pts), gone = S.gone ? k * k : 0.3 * smooth(20, 0.9 * Math.min(b.w, b.h), all) * k; call(env.duck, 0.7 * gone / 0.3);
     if (scene) { shade(prog.still, { uRes: [b.w, b.h], uScene: { unit: 0, tex: scene }, uNeg: gone, uZoom: 1 }); gl.disable(gl.BLEND); } else { shade(prog.live, { ...FLAT, uRes: [b.w, b.h], uCold: gone }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, 3); if (S.pts.length < 2 || all < 3) return;
     const step = Math.max(5 * u, all / 220), raw = resample(S.pts, step), sigma = 9 * u / step, xs = blur(raw.map(p => p[0]), sigma, true), ys = blur(raw.map(p => p[1]), sigma, true), n = raw.length, from = Math.floor(n * (1 - k)), m = n - from; if (m < 2) return;
@@ -456,13 +469,16 @@ export function installStrike(env) {
     const out = []; for (let i = 0; i < 46; i++) { const h = v => { const q = Math.sin(i * 127.1 + v * 311.7) * 43758.5453; return q - Math.floor(q); }, f = h(1); if (f * 900 * u > all) continue; const v = (t * (0.5 + 0.45 * h(2)) + h(3)) % 1, at = clamp(f * 900 * u / step - from, 1, m - 1), j = Math.floor(at), p = pts[j], q = pts[j - 1], l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, tx = (p[0] - q[0]) / l, ty = (p[1] - q[1]) / l, d = (h(4) < 0.5 ? -1 : 1) * (wide + (14 + 38 * h(5)) * v * u), x = p[0] - ty * d + tx * 10 * v * u, y = p[1] + tx * d + ty * 10 * v * u - 12 * v * u, r = (1.2 + 1.8 * h(6)) * (1 - v) * u, g = (1 - v) ** 1.2 * k; for (const [e, s] of [[-1, 1], [-1, -1], [1, 1], [1, 1], [-1, -1], [1, -1]]) out.push(x + tx * e * r * 2.4 - ty * s * (r + 5), y + ty * e * r * 2.4 + tx * s * (r + 5), e, s * (r + 5), r, g); } // 光屑從縫的兩側飄出來
     if (out.length) { const C = R.geo.streak ??= geometry(prog.streak, [['aPos', 2], ['aK', 4]], 6); shade(prog.streak, { uRes: [b.w, b.h] }); gl.blendFunc(gl.ONE, gl.ONE); C.fill(new Float32Array(out)).draw(); }
   }
-  function wave(scene, ms) { // 蓄滿：一圈光從主角推出去
-    const b = box(), h = call(env.hero), u = clamp(ms / STRIKE.waveMs), unit = Math.min(b.w, b.h) / 430; shade(prog.wave, { uRes: [b.w, b.h], uC: h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], uR: 16 + 580 * (1 - (1 - u) ** 2.2), uAge: u, uUnit: unit, uMix: scene ? 1 : 0, ...(scene ? { uScene: { unit: 0, tex: scene } } : {}) });
-    gl.disable(gl.DEPTH_TEST); if (scene) gl.disable(gl.BLEND); else { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } gl.drawArrays(gl.TRIANGLES, 0, 3);
+  function veil(c, scene) { // 就緒時四周的世界褪色變暗（c＝就緒開場現在的狀態）
+    const b = box(), h = call(env.hero); shade(prog.veil, { uRes: [b.w, b.h], uC: h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], uDeep: c.deep, uOn: c.on, uUnit: Math.min(b.w, b.h) / 430, uMix: scene ? 1 : 0, ...(scene ? { uScene: { unit: 0, tex: scene } } : {}) });
+    gl.disable(gl.DEPTH_TEST); if (scene) gl.disable(gl.BLEND); else { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function restore() { for (let i = 3; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.useProgram(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); }
   function guard(fn) { try { fn(); } catch (error) { console.error('[odin-strike]', error); finish(); restore(); } } // 特效自己出事：收掉、介面還原，遊戲照跑
-  const beats = f => { if (f.word >= 0) WORD.at.forEach((at, i) => { if (f.word >= at + WORD.lag[i] && !S.said[`drum${i}`]) { S.said[`drum${i}`] = true; call(env.sound, 'drum', i); call(env.vibrate, 16); } }); if (f.beat === 'cut') say('cut'); else if (f.beat === 'shatter') { say('shatter'); if (f.rush) { say('second'); if (!S.shook) { S.shook = true; call(env.vibrate, [14, 40, 22]); } } } else if (f.beat === 'join') say('join'); else if (f.beat === 'heal') say('heal'); };
+  const beats = f => { if (f.word >= 0) WORD.at.forEach((at, i) => { if (f.word >= at + WORD.lag[i] && !S.said[`drum${i}`]) { S.said[`drum${i}`] = true; call(env.sound, 'drum', i); call(env.vibrate, 16); } }); if (f.beat === 'cut') say('cut'); else if (f.beat === 'shatter') { say('shatter'); if (f.rush) { say('second'); if (!S.shook) { S.shook = true; call(env.vibrate, [14, 40, 22]); } } } else if (f.beat === 'join') say('join'); else if (f.beat === 'sum' && S.text) sums(); else if (f.beat === 'heal') say('heal'); };
+  function sums() { // 每落一個字一聲輕鼓，「萬」＝重鼓＋阿修羅命中＋短震動
+    const n = S.text.length, t = sumMs(now() - S.t0); for (let i = 0; i < n - 1; i++) if (t >= landAt(i, n) && !S.said[`digit${i}`]) { S.said[`digit${i}`] = true; call(env.sound, 'digit', i); } if (t >= landAt(n - 1, n) && !S.said.total) { say('total'); call(env.vibrate, [30, 30, 60]); }
+  }
 
   // 定格中的一幀：不畫場景，只對留著的那一幀動刀。到合上的那一刻放開世界，同一幀就接著畫活的場景
   function frozen(tick, g, live) {
@@ -474,8 +490,8 @@ export function installStrike(env) {
   function before() {
     if (warm.length) { const i = warm.findIndex(p => p.ok()); if (i >= 0) call(warmUp, warm.splice(i, 1)[0]); } else if (level >= 1 && !S && R && !R.runes) call(runeAtlas); // 程式暖完再把盧恩圖集畫好，癒合那一拍不現做
     // 每幀最多暖一支（驅動程式第一次畫才真的編）
-    if (!S) return; if (S.mode === 'draw') { if (S.fade && now() - S.fade > 170) { S = null; call(env.duck, 0); } return; }
-    const ms = now() - S.t0; if (ms >= (S.reduced ? 1500 : totalOf(S.T))) { finish(); return; } if (!S.reduced && !S.scene && ms < sealAt(S.T) && !S.tried) { S.hidden = true; call(env.heroHide, true); }
+    if (!S) return; if (S.mode === 'draw') { if (S.fade && now() - S.fade > (S.gone ? 270 : 170)) { S = null; call(env.duck, 0); } return; }
+    const ms = now() - S.t0; if (ms >= totalOf(S.T)) { finish(); return; } if (!S.reduced && !S.scene && ms < sealAt(S.T) && !S.tried) { S.hidden = true; call(env.heroHide, true); }
   }
   // 畫面 → 貼圖（同大小直接複製，不同大小用縮放）
   function grab(tex, w, h) {
@@ -485,7 +501,7 @@ export function installStrike(env) {
   // 每幀整個畫完之後（場景、玻璃、數字都在畫面上）。seen：這一幀後製剛用完的那張緩衝（內容已經沒人要，下一幀 prepare 才會再被借走）＝拿來放畫面的副本，不新增全畫面緩衝；
   // 沒有任何後製在跑（玻璃、增強都關）時沒有這張：活的畫面只疊光，定格才自己建一張縮小的（≤ OWN_PX）
   function after() {
-    if (!S && full !== null) { const age = now() - full; if (age > STRIKE.waveMs) full = null; else if (R && !call(env.side)) { const c = seen, [w, h] = call(env.postSize) ?? [gl.drawingBufferWidth, gl.drawingBufferHeight]; guard(() => { if (c) grab(c, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); wave(c, age); restore(); }); } return; }
+    if (S?.mode !== 'run' && level >= 1 && R && !call(env.side)) { const c = ready.draw(now()); if (c.on > 0.004) { const [w, h] = call(env.postSize) ?? [gl.drawingBufferWidth, gl.drawingBufferHeight]; guard(() => { const copy = c.deep > 0.01 ? seen : null; if (copy) grab(copy, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); veil(c, copy); restore(); }); } }
     if (!S || call(env.side)) return; const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, ms = now() - S.t0, size2 = call(env.postSize) ?? [W, H];
     guard(() => {
       const screen = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); }, copy = () => { if (seen) grab(seen, ...size2); screen(); return seen; };
@@ -493,12 +509,13 @@ export function installStrike(env) {
       if (S.hidden) { // 放手後的第一幀：定格
         S.hidden = false; S.tried = true; call(env.heroHide, false); S.unfreeze = call(env.freeze, frozen) ?? null;
         if (S.unfreeze) { cutHero(W); let tex = seen, [w, h] = size2; if (!tex) { const k = Math.min(1, Math.sqrt(OWN_PX / (W * H))); w = Math.round(W * k); h = Math.round(H * k); tex = S.own = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); setTex(gl.LINEAR); S.ownBytes = w * h * 4; }
-          grab(tex, w, h); composeHud(tex, w, h); S.scene = tex; S.sw = w; S.sh = h; S.w = W; S.h = H; S.last = 0; slow.length = 0; say('still'); call(env.duck, 1); } else S.reduced = true;
+          grab(tex, w, h); composeHud(tex, w, h); S.scene = tex; S.sw = w; S.sh = h; S.w = W; S.h = H; S.last = 0; slow.length = 0; say('still'); call(env.duck, 1); } else { S.reduced = true; S.T = CALM; }
       }
-      if (S.reduced ? ms >= 130 : ms >= sealAt(S.T)) { if (!S.hit) { say('seal'); hit(); } if (!S.reduced) { beats(strikeFrame(ms, S.T)); call(env.duck, 1 - smooth(0, 0.7, (ms - runesAt(S.T)) / S.T.heal)); } }
-      const live = !S.scene, f = live && !S.reduced ? strikeFrame(ms, S.T) : null; const scene = live ? (f && (f.shockA > 0.03 || Math.abs(f.punch - 1) > 0.002) ? copy() : null) : S.scene; if (live || ms >= cutAt(S.T)) lineRows(TABLE.h); screen(); paint(scene, ms); if (live) numbers(); restore();
+      if (ms >= sealAt(S.T)) { if (!S.hit) { say('seal'); hit(); } if (S.reduced) { if (S.text && ms >= sumAt(S.T)) sums(); } else { beats(strikeFrame(ms, S.T)); call(env.duck, 1 - smooth(0, 0.7, (ms - runesAt(S.T)) / S.T.heal)); } }
+      const live = !S.scene, f = live && !S.reduced ? strikeFrame(ms, S.T) : null; const scene = live ? (f && (f.shockA > 0.03 || Math.abs(f.punch - 1) > 0.002 || Math.abs(quake(ms).y) > 0.25) ? copy() : null) : S.scene; if (live || ms >= cutAt(S.T)) lineRows(TABLE.h); screen(); paint(scene, ms); if (live) { const sum = S.text && sumMs(ms) >= 0 && ms < runesAt(S.T); if (sum) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); fill([0, 0, 0, 0.3 * clamp(sumMs(ms) / TOTAL.fadeMs) * (1 - sumOut(ms))]); } numbers(); if (sum) total(ms); } restore();
     });
   }
+  const quake = ms => (S.text && sumMs(ms) >= 0 && !S.reduced ? totalShake(S.text.length, sumMs(ms), S.L.S) : { x: 0, y: 0 });
   function warmUp(P) { // 先在 1×1 的暫存目標各畫一次
     const vp = gl.getParameter(gl.VIEWPORT), fb = gl.createFramebuffer(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setTex(gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.viewport(0, 0, 1, 1); gl.bindTexture(gl.TEXTURE_2D, null);
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); shade(P, { uRes: [1, 1] }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.deleteVertexArray(vao); restore(); gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.viewport(...vp); // 緩衝不用還原：接著 PostProcess.prepare 就會綁自己的
@@ -511,19 +528,28 @@ export function installStrike(env) {
   PostProcess.render = function (...a) { const r = render.apply(this, a); after(); return r; };
   PostProcess.clean = function (...a) { finish(); return clean.apply(this, a); }; // 換圖
 
-  // 就緒提示（odin-strike-ready.mjs）：霧、按鈕金環、示範的光。滿的那一下：一圈光、同一顆鼓、短震動
-  const ready = createReady({ doc, box: () => env.size(), mount: env.mount, eye: env.eye, reduced: () => Boolean(call(env.reduced)) }); let full = null;
+  // 就緒的開場（odin-strike-ready.mjs）：霧、按鈕金環、示範的光；每口氣湧到最裡面一聲低鼓
+  const ready = createReady({ doc, box: () => env.size(), mount: env.mount, eye: env.eye, hero: () => { const h = call(env.hero); return h ? { x: h.x, y: h.y - h.h * 0.45 } : null; }, beat: k => call(env.sound, 'breath', k) }), tell = extra => ready.set({ level, crowd: gate.on(), calm: Boolean(call(env.reduced)) || call(env.quality) === 'eco', ...extra }, now());
+  const gate = crowdGate(); let watcher = null;
+  const prey = () => { const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 畫面上可打的一般怪（王、別人正在打的、死的由 mobs() 標 prey: false）
+  function look() { // 蓄到七成起，每 250 毫秒數一次怪
+    gate.update(prey(), now()); if (!S) tell();
+  }
+  const watchOn = () => { if (watcher !== null) return; const beat = () => { watcher = null; if (level < STRIKE.preload) return; look(); watcher = view.setTimeout(beat, STRIKE.crowd.everyMs); }; beat(); };
+  const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子
   const api = {
-    charge(v) { const was = level; level = clamp(Number(v) || 0); if (level >= STRIKE.preload) ensure(); else if (R) rest(); if (level >= 1 && was < 1 && !S) { if (!call(env.reduced)) full = now(); call(env.sound, 'drum', 0); call(env.vibrate, 30); } ready.level(level); fog(); }, // 神力 0～1
-    hide(on) { ready.hide(on); }, // 用服務、逛街時把提示收起來
-    armed: () => level >= 1 && !S, busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') S.pts = local(pts); }, end(kind, pts) { if (kind === 'strike') return release(pts); if (S?.mode === 'draw') { S.fade = now(); ready.rest(); } return null; }, // 太短、取消：縮回去、神力還在
+    charge(v) { level = clamp(Number(v) || 0); if (level >= STRIKE.preload) { ensure(); watchOn(); } else { gate.reset(); if (R) rest(); } tell(); }, // 神力 0～1
+    hide(on) { tell({ hidden: Boolean(on) }); }, // 用服務、逛街時把提示收起來
+    armed: () => level >= 1 && !S && gate.on(), busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') S.pts = local(pts); }, end(kind, pts) { if (kind === 'strike' && prey() >= STRIKE.crowd.hide) { const r = release(pts); call(env.onCast, r); return r; } if (S?.mode === 'draw') { S.fade = now(); ready.rest(now()); } return null; }, // 太短、取消、放手時怪不夠多：縮回去、不送指令、神力還在
+    // 伺服器不准這一刀：畫面平順收回、神力與霧還在、不演傷害。還沒劈開＝顏色退回來；已經劈開＝直接倒吸合上
+    refuse() { if (S?.mode !== 'run') return; const ms = now() - S.t0; S.refused = true; lastCut = -Infinity; if (S.hit) return; if (ms < cutAt(S.T) || S.reduced) { view.clearTimeout(S.safety); thaw(); if (S.hidden) call(env.heroHide, false); call(env.duck, 0); back(); } else { S.t0 = Math.min(S.t0, now() - (sealAt(S.T) - S.T.join)); level = 1; } },
     // 鍵盤：穿過怪群主軸的一刀（怪不夠就斜斜一刀），左右輪流起筆
     auto() { if (!api.armed()) return null; const b = box(), m = (call(env.mobs) ?? []).filter(p => p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h); let a = -0.9, c = [b.w / 2, b.h * 0.55]; if (m.length > 2) { const L = fitSlash(m.map((p, i) => ({ ...p, t: i })), b.w, b.h); a = Math.atan2(L.t[1], L.t[0]); c = mean(m.map(p => [p.x, p.y])); } const k = spent % 2 ? -1 : 1, d = [Math.cos(a) * 130 * k, Math.sin(a) * 130 * k]; return release([-1, -0.5, 0, 0.5, 1].map((s, i) => ({ x: b.left + c[0] + d[0] * s, y: b.top + c[1] + d[1] * s, t: i * 30 }))); },
     seed(v) { seedNext = v; }, tier(v) { if (v !== undefined) tier = v; return tier; }, cancel: finish, free, loading: () => loadingNeb,
     contextRestored() { if (S) { S.unfreeze?.(); S.unfreeze = null; S.showHud?.(); S = null; } R = null; for (const k of Object.keys(prog)) delete prog[k]; warm = []; }, // 舊環境的東西都沒了：下次蓄力重建
-    diagnostics() { const g = R ? Object.values(R.geo).reduce((s, x) => s + x.bytes, 0) : 0, d = L => L && ({ a: L.a, b: L.b, arc: L.arc, power: L.power, speed: L.speed }); return { mode: S?.mode ?? 'idle', beat: S?.mode === 'run' ? strikeFrame(now() - S.t0, S.T).beat : null, frozen: Boolean(S?.unfreeze), reduced: S?.reduced ?? false, tier, loaded: R !== null, nebula: R?.name ?? '', recent: [...recent], frame: S?.neb ? { dark: S.neb.dark, lit: S.neb.lit, ok: S.neb.ok, tries: S.neb.tries } : null, mesh: S?.mesh ?? null, line: d(S?.L), warm: warm.length, ready: ready.state(), numbers: { live: S?.live ?? 0, most, left: S?.numbers ? S.numbers.list.length - S.next : 0, ready: Boolean(R?.numbers) }, words: Boolean(R?.words),
-      bytes: R ? { nebula: R.nebPx * 4, runes: R.runes ? Math.round(512 * 512 * 4 / 3) : 0, numbers: R.numbers ? ATLAS.w * ATLAS.h * 4 : 0, words: R.words ? INK.w * INK.h : 0, hero: R.hero?.bytes ?? 0, own: S?.ownBytes ?? 0, geometry: g, tear: 2048 } : null }; },
-    destroy() { finish(); free(); ready.remove(); level = 0; },
+    diagnostics() { const g = R ? Object.values(R.geo).reduce((s, x) => s + x.bytes, 0) : 0, d = L => L && ({ a: L.a, b: L.b, arc: L.arc, power: L.power, speed: L.speed }); return { mode: S?.mode ?? 'idle', beat: S?.mode === 'run' ? strikeFrame(now() - S.t0, S.T).beat : null, frozen: Boolean(S?.unfreeze), reduced: S?.reduced ?? false, tier, loaded: R !== null, nebula: R?.name ?? '', recent: [...recent], frame: S?.neb ? { dark: S.neb.dark, lit: S.neb.lit, ok: S.neb.ok, tries: S.neb.tries } : null, mesh: S?.mesh ?? null, line: d(S?.L), warm: warm.length, ready: { ...ready.state(), crowd: gate.on(), prey: level >= STRIKE.preload ? prey() : null }, numbers: { live: S?.live ?? 0, most, left: S?.numbers ? S.numbers.list.length - S.next : 0, ready: Boolean(R?.numbers) }, words: Boolean(R?.words), digits: Boolean(R?.digits), total: S?.text ?? '',
+      bytes: R ? { nebula: R.nebPx * 4, runes: R.runes ? Math.round(512 * 512 * 4 / 3) : 0, numbers: R.numbers ? ATLAS.w * ATLAS.h * 4 : 0, words: R.words ? INK.w * INK.h : 0, digits: R.digits ? DIGIT_SHEET.w * DIGIT_SHEET.h : 0, hero: R.hero?.bytes ?? 0, own: S?.ownBytes ?? 0, geometry: g, tear: 2048 } : null }; },
+    destroy() { finish(); free(); ready.remove(); level = 0; view.clearTimeout(watcher); watcher = null; },
   };
   return api;
 }

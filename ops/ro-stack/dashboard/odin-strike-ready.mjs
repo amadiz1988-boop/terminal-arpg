@@ -1,64 +1,93 @@
-// G8L-211 奧丁之擊：大招就緒提示（使用者 12/22 R28-A）。四邊會呼吸的星雲霧、奧丁之眼按鈕外圈的金環、示範劃法的一道光。不寫字、沒有裂痕。
-// 霧要蓋過按鈕與小地圖，那些是網頁元件、在 WebGL 畫布上面，所以霧也是網頁疊層：開兩張 144×312 的小圖（蓄到七成時分段畫好，各 180 KB），之後只動 transform 和 opacity，
-//   由瀏覽器的合成器自己跑＝主執行緒每幀 0 成本、不佔後製緩衝。疊層一律 pointer-events: none，底下的按鈕照樣按得到。
+// G8L-211 奧丁之擊：大招就緒的開場（使用者 12/22 R33；數值照中控的 ref/creep.py）。星空霧從四邊慢慢呼吸、一口比一口更靠中間，四周的世界跟著褪色變暗，只有角色身邊還是原色——玩家自己發現不對勁，伸手一碰，霧就退開、光跟著手指走。
+// 不寫字、沒有往外擴的圈、沒有裂痕。奧丁之眼按鈕外圈的金環一直在，怪不夠多時只剩金環（R32）。
+// 霧要蓋過按鈕與小地圖，那些是網頁元件、在遊戲畫布上面，所以霧是一張疊在最上面的小畫布（0.75 倍 css 解析度、自己一個 WebGL 環境，一次一支著色器）；世界褪色在遊戲畫布上做（odin-strike.mjs veil）。疊層一律 pointer-events: none，底下照樣按得到。
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, smooth = x => { const t = clamp(x); return t * t * (3 - 2 * t); };
-export const READY = Object.freeze({ from: 0.7, breathMs: 3200, dimMs: 10000, hintMs: 2700, short: 144, z: 42 }); // 幾成開始滲霧；一次呼吸；放多久不用就變淡；多久示範一次；霧圖短邊幾 px；疊在哪一層（全螢幕的眼 39～41 之上、視窗之下）
+// ★ 呼吸的數值（霧寬以畫面短邊 720 計）。breathMs 一口氣多久、out 吐氣佔幾成；deep／shallow 每口最裡面／退回時的寬度；hold 到第 5 口後再呼吸幾口；backMs 慢慢退回；restMs 休息多久再從第 1 口來；touchMs 手指碰了退多快、退到 edge；goneMs 怪不夠多／收起／離開時多快退掉；hintFrom 第幾口才示範劃法
+export const CREEP = Object.freeze({ breathMs: 3200, out: 0.58, deep: Object.freeze([70, 125, 195, 275, 355]), shallow: Object.freeze([26, 52, 92, 148, 215]), hold: 5, backMs: 2600, restMs: 10000, touchMs: 800, edge: 48, goneMs: 900, start: 6, hintFrom: 3 });
+export const READY = Object.freeze({ z: 42, scale: 0.75 }); // 疊在哪一層（全螢幕的眼 39～41 之上、視窗之下）；霧的解析度（css px 的倍數）
 
-// 平滑雜訊（四層大小不同的格子內插疊起來）：回傳 (x, y 佔短邊的比例) → 0～1
-export function mistNoise(rnd) {
-  const layers = [[6, 1], [13, 0.55], [27, 0.3], [60, 0.16]].map(([n, k]) => { const w = n + 3, h = Math.ceil(n * 2.4) + 3; return { n, k, w, h, g: Float32Array.from({ length: w * h }, () => rnd()) }; });
-  return (x, y) => { let v = 0; for (const { n, k, w, h, g } of layers) { const X = clamp(x * n, 0, w - 1.001), Y = clamp(y * n, 0, h - 1.001), i = Math.floor(X), j = Math.floor(Y), a = smooth(X - i), b = smooth(Y - j), p = j * w + i; v += k * mix(mix(g[p], g[p + 1], a), mix(g[p + w], g[p + w + 1], a), b); } return v / 2.01; };
+// 開始後第 ms 毫秒，霧有多寬；phase：in 靠攏與停在最裡面呼吸、back 慢慢退、rest 休息。breath：第幾口（0 起，可超過 5）
+export function creepWidth(ms) {
+  const B = CREEP.breathMs, n = CREEP.deep.length, live = B * (n + CREEP.hold), loop = live + CREEP.backMs + CREEP.restMs, u = ms % loop; if (u >= live + CREEP.backMs) return { w: 0, phase: 'rest', breath: -1 };
+  if (u >= live) return { w: CREEP.shallow[n - 1] * (1 - smooth((u - live) / CREEP.backMs)), phase: 'back', breath: -1 };
+  const k = Math.floor(u / B), v = (u % B) / B, i = Math.min(k, n - 1), from = k === 0 ? CREEP.start : CREEP.shallow[Math.min(k, n) - 1]; return { w: v < CREEP.out ? mix(from, CREEP.deep[i], smooth(v / CREEP.out)) : mix(CREEP.deep[i], CREEP.shallow[i], smooth((v - CREEP.out) / (1 - CREEP.out))), phase: 'in', breath: k };
 }
-// 離畫面邊 (dx, dy) px 的地方，霧有多濃：level 0～1.2 越大漫得越裡面；n 雜訊讓邊緣像一絲一絲
-export function mistAt(dx, dy, n, level) { const s = 19, edge = Math.max(0, -s * Math.log(Math.exp(-dx / s) + Math.exp(-dy / s))), w = (26 + 92 * level) * 0.55 * (0.12 + 1.85 * (0.5 + 1.7 * (n - 0.5))); return smooth(1 - edge / Math.max(w, 1)); }
+// 霧的狀態：start 從第 1 口開始、touch 手指碰了（退到邊緣、停在那裡）、stop 退掉。at(毫秒) → { w 霧寬, on 濃度 0～1, deep 世界褪色幾成 0～1, breath }
+export function createCreep() {
+  let mode = 'off', t0 = 0, from = { w: 0, on: 0 }, calm = false;
+  const at = t => {
+    const ms = t - t0; let w = 0, on = 0, breath = -1, phase = mode;
+    if (mode === 'in' && calm) { w = CREEP.edge; on = smooth(ms / 1200); } // 省電、減少動態：只有邊緣淡霧，不靠攏
+    else if (mode === 'in') { const c = creepWidth(ms); w = c.w; breath = c.breath; phase = c.phase; on = c.phase === 'rest' ? 0 : smooth(ms / 1200); }
+    else if (mode === 'touch') { const k = smooth(ms / CREEP.touchMs); w = mix(from.w, CREEP.edge, k); on = mix(from.on, 1, k); }
+    else if (mode === 'out') { const k = smooth(ms / CREEP.goneMs); w = from.w * (1 - k); on = from.on * (1 - k); }
+    return { w, on, deep: clamp((w - 60) / 300) * on, breath, phase, ms };
+  }, go = (next, t) => { from = at(t); mode = next; t0 = t; };
+  return { at, mode: () => mode, start(t, quiet = false) { if (mode === 'in' && calm === quiet) return; calm = quiet; go('in', t); }, touch(t) { if (mode !== 'touch') go('touch', t); }, stop(t) { if (mode !== 'off' && mode !== 'out') go('out', t); }, reset() { mode = 'off'; from = { w: 0, on: 0 }; } };
+}
 // 示範的一刀：每次換位置、換方向，不出畫面 → { x, y, angle, length }
 export function hintStroke(rnd, W, H) { const m = Math.min(W, H), length = m * (0.52 + 0.2 * rnd()), angle = rnd() * Math.PI * 2, hx = Math.abs(Math.cos(angle)) * length / 2 + 40, hy = Math.abs(Math.sin(angle)) * length / 2 + 60; return { x: mix(Math.min(hx, W / 2), Math.max(W - hx, W / 2), rnd()), y: mix(Math.min(hy, H / 2), Math.max(H - hy, H / 2), rnd()), angle, length }; }
 
-export function createReady({ doc, box, mount, eye, rnd = Math.random, reduced = () => false }) {
-  const view = doc.defaultView; let root = null, fog = [], ring = null, level = 0, hidden = false, used = false, dim = null, hint = null, ticket = 0, off = null;
-  const later = (fn, ms) => view.setTimeout(fn, ms); // 分段畫霧、示範、變淡、收掉：全部是畫面用的，不碰連線
-  const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; }, loop = (e, frames, duration, easing = 'ease-in-out') => e.animate?.(frames, { duration, iterations: Infinity, easing, direction: 'alternate' });
-  function build() {
-    if (root) return; const b = box(); root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z};transition:opacity .5s`; (mount?.() ?? doc.body).append(root);
+export const FOG_VS = `#version 300 es
+precision highp float; uniform vec2 uRes; out vec2 vP; void main() { vec2 q = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vP = vec2(q.x, 1.0 - q.y) * uRes; gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }`;
+// 長度都換成「短邊 720」的單位（同 creep.py）。uW 霧寬、uOn 濃度、uDeep 世界褪色幾成、uC 角色。只取星雲圖中央的方形：不會露出圓邊與黑角
+export const FOG_FS = `#version 300 es
+precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uSky; uniform vec2 uRes, uC; uniform float uW, uOn, uDeep, uT, uSeed, uTop;
+float h(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y); }
+const mat2 TURN = mat2(0.80, 0.60, -0.60, 0.80); // 每層轉一個角度：看不出格子
+float fbm(vec2 p) { vec2 a = TURN * p, b = TURN * a, c = TURN * b; return (n1(a * 6.0) + n1(b * 13.0 + 7.1) * 0.55 + n1(c * 27.0 + 3.7) * 0.30 + n1(TURN * c * 60.0 + 9.2) * 0.16) / 2.01; }
+// ★ 霧的顏色（R34：跟著這一刀的星雲，壓暗、柔一點、底下留少量紫；要改回固定紫色只換這個函式）。s 圖上位置、n 雜訊 0～1；數值照 ref/hue.py own()
+vec3 fogColor(vec2 s, float n) {
+  vec3 a = textureLod(uSky, s, 0.0).rgb, soft = textureLod(uSky, s, 2.6).rgb, star = clamp(a - textureLod(uSky, s, 1.5).rgb - 0.05, 0.0, 1.0); float g = dot(soft, vec3(0.3333)); vec3 c = clamp(g + (soft - g) * 2.3, 0.0, 1.0); float v = max(c.r, max(c.g, c.b));
+  c = c / (v + 1e-3) * 0.62 * pow(clamp(v / uTop, 0.0, 1.0), 0.75) * 0.82 + vec3(0.094, 0.050, 0.165) + star * 1.8; return min((c * 0.92 + vec3(0.102, 0.068, 0.177) * (0.45 + 0.9 * n)) * (0.88 + 0.22 * uDeep), 0.75); }
+void main() {
+  float k = 720.0 / min(uRes.x, uRes.y); vec2 P = vP * k, R = uRes * k, e = min(P, R - P); float edge = max(-34.0 * log(exp(-e.x / 34.0) + exp(-e.y / 34.0)), 0.0);
+  float raw = 0.62 * fbm(P / 720.0 + vec2(uT * 0.029, uT * 0.021) + uSeed) + 0.38 * fbm(P.yx / 720.0 - vec2(uT * 0.021, uT * 0.029) + uSeed * 1.7 + 5.0), n = 0.5 + 1.75 * (raw - 0.5);
+  float m = clamp(1.0 - edge / max(uW * (0.12 + 1.85 * n), 0.5), 0.0, 1.0); m = m * m * (3.0 - 2.0 * m) * uOn; vec2 d = (P - uC * k) * vec2(1.0, 0.86); float q = clamp((length(d) - (110.0 + 90.0 * n)) / 170.0, 0.0, 1.0); m *= q * q * (3.0 - 2.0 * q); // 角色身邊永遠清楚
+  if (m < 0.004) { o = vec4(0.0); return; }
+  vec3 c = fogColor((P - 0.5 * R) / max(R.x, R.y) * 0.66 + vec2(sin(uT * 0.35), cos(uT * 0.30)) * 0.010 + 0.5, n);
+  o = vec4(c * m, m * 0.95); }`;
+
+// 星雲中央那塊最亮的前 5% 有多亮（飽和加深之後）：每張圖亮度不同，霧要一樣亮。data：RGBA
+export function skyPeak(data) { const all = []; for (let i = 0; i < data.length; i += 4) { const [r, g, b] = [data[i], data[i + 1], data[i + 2]], m = (r + g + b) / 3; all.push(clamp(m + (Math.max(r, g, b) - m) * 2.3, 0, 255) / 255); } all.sort((a, b) => a - b); return Math.max(0.05, all[Math.floor(all.length * 0.95)] ?? 1); }
+
+export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Math.random, beat = () => {}, context = canvas => canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }) }) {
+  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, sky = null, skyFrom = null, skyTop = 1, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0;
+  const later = (fn, ms) => view.setTimeout(fn, ms); // 示範收掉、出招後收乾淨：畫面用的，不碰連線
+  const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; };
+  function build() { if (root) return; const b = box(); root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z}`; (mount?.() ?? doc.body).append(root); if (canvas) root.prepend(canvas); }
+  function boot() { // 第一次要畫霧才開；之後留著（不畫時縮成 1×1，不佔記憶體）
+    if (canvas) return Boolean(prog); canvas = Object.assign(doc.createElement('canvas'), { width: 1, height: 1 }); canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; build(); root.prepend(canvas); gl = context(canvas); if (!gl) return false;
+    const p = gl.createProgram(); for (const [type, src] of [[gl.VERTEX_SHADER, FOG_VS], [gl.FRAGMENT_SHADER, FOG_FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('[odin-strike] fog', gl.getProgramInfoLog(p)); return false; }
+    prog = p; gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); p.at = Object.fromEntries(['uRes', 'uC', 'uW', 'uOn', 'uDeep', 'uT', 'uSeed', 'uTop'].map(k => [k, gl.getUniformLocation(p, k)])); return true;
   }
-  // 星雲圖 → 兩張霧（平常、吐氣時漫得更裡面）。分段畫，一段不超過幾毫秒。只取圖中央的方形：不會露出星雲圖的圓邊與黑角
-  function mist(image) {
-    build(); const mine = ++ticket, b = box(), wide = b.w > b.h, w = wide ? Math.round(READY.short * b.w / b.h) : READY.short, h = wide ? READY.short : Math.round(READY.short * b.h / b.w), src = Object.assign(doc.createElement('canvas'), { width: w, height: h }), sg = src.getContext('2d', { willReadFrequently: true }), side = Math.min(image.width, image.height) * 0.62, k = Math.min(w, h) / Math.max(w, h), sw = wide ? side : side * k, sh = wide ? side * k : side;
-    sg.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, w, h); const sky = sg.getImageData(0, 0, w, h).data, noise = [mistNoise(rnd), mistNoise(rnd)], css = Math.min(b.w, b.h) / 430, made = [0.62, 1.32].map(() => { const c = Object.assign(doc.createElement('canvas'), { width: w, height: h }); return { c, g: c.getContext('2d'), d: null }; }); made.forEach(m => { m.d = m.g.createImageData(w, h); });
-    let y = 0; const rows = () => {
-      if (mine !== ticket || !root) return; const end = Math.min(h, y + 26), u = 1 / Math.min(w, h);
-      for (; y < end; y++) for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4, n = 0.62 * noise[0](x * u, y * u) + 0.38 * noise[1]((w - x) * u, (h - y) * u), dx = Math.min(x, w - 1 - x) / w * b.w / css, dy = Math.min(y, h - 1 - y) / h * b.h / css, m = Math.max(sky[i], sky[i + 1], sky[i + 2]) / 255, mean = (sky[i] + sky[i + 1] + sky[i + 2]) / 765, v = 0.45 + 0.9 * n;
-        made.forEach((o, j) => { const a = mistAt(dx, dy, n, j ? 1.32 : 0.62); if (a <= 0.004) return; const glow = j ? 1.18 : 0.88; for (let c = 0; c < 3; c++) o.d.data[i + c] = 255 * clamp((m ** 0.85 * [0.86, 0.60, 1.25][c] * 0.85 + (sky[i + c] / 255 - mean) * 0.4 + [0.07, 0.04, 0.16][c] + [0.20, 0.13, 0.38][c] * v) * glow); o.d.data[i + 3] = 255 * a * 0.94; });
-      }
-      if (y < h) { later(rows, 0); return; }
-      const old = fog; fog = made.map((o, j) => { o.g.putImageData(o.d, 0, 0); o.c.style.cssText = 'position:absolute;left:-10px;top:-10px;width:calc(100% + 20px);height:calc(100% + 20px);pointer-events:none;opacity:0;will-change:transform,opacity'; const wrap = make('inset:0;transition:opacity .7s,transform .9s', root); wrap.append(o.c); root.prepend(wrap); return { wrap, c: o.c, j }; }); old.forEach(f => f.wrap.remove());
-      if (!reduced()) { loop(fog[0].c, [{ transform: 'translate(-5px,6px) scale(1)' }, { transform: 'translate(5px,-6px) scale(1.012)' }], 6900); } fog[0].c.style.opacity = '1';
-      const [, deep] = fog; if (reduced()) deep.c.style.opacity = '.35'; else deep.c.animate?.([{ opacity: 0, transform: 'scale(1.03)', easing: 'ease-in-out' }, { opacity: 1, transform: 'scale(1)', offset: 0.58, easing: 'ease-in-out' }, { opacity: 0, transform: 'scale(1.03)' }], { duration: READY.breathMs, iterations: Infinity }); // 吐氣往內漫並變亮，吸氣退回邊緣變暗
-      paint();
-    };
-    rows();
+  function stars() { // 星雲圖進貼圖；還沒載到（或載不到）先用一點暗紫頂著，霧照樣有
+    if ((!skyFrom && sky) || !prog) return; const fresh = skyFrom; sky ??= gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sky); if (fresh) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, fresh); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([96, 74, 160, 255]));
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1f(prog.at.uTop, fresh ? skyTop : 1); if (fresh) { fresh.width = fresh.height = 1; skyFrom = null; }
   }
-  function paint() { // 依神力與狀態調霧的濃淡
-    if (!root) return; const v = clamp((level - READY.from) / (1 - READY.from)), full = level >= 1; root.style.opacity = hidden ? '0' : full && used === 'dim' ? '.42' : '1';
-    for (const f of fog) { const on = f.j ? (full ? 1 : 0) : full ? 1 : 0.25 + 0.6 * v; f.wrap.style.opacity = String(on); f.wrap.style.transform = `scale(${full ? 1 : 1.05 - 0.035 * v})`; }
-    const el = level > 0 ? eye?.() : null, r = el?.getBoundingClientRect?.(), b = box(); if (!r?.width) { ring?.remove(); ring = null; return; }
-    const s = Math.max(r.width, r.height) + 8; ring ??= make('border-radius:50%;-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))', root); Object.assign(ring.style, { left: `${r.left - b.left + r.width / 2 - s / 2}px`, top: `${r.top - b.top + r.height / 2 - s / 2}px`, width: `${s}px`, height: `${s}px`, background: full ? 'rgb(222 208 255)' : `conic-gradient(rgb(255 205 87) ${level * 360}deg,rgb(255 205 87 / 22%) 0)` });
-  }
-  const quiet = () => { view.clearTimeout(dim); view.clearTimeout(hint); dim = hint = null; root?.querySelector('.odin-strike-hint')?.remove(); };
-  function show() { // 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭
-    hint = null; if (!root || hidden || level < 1 || used || reduced()) return; const b = box(), s = hintStroke(rnd, b.w, b.h), e = make(`left:${s.x}px;top:${s.y}px;width:0;height:0;transform:rotate(${s.angle}rad)`, root); e.className = 'odin-strike-hint';
+  const small = () => { if (canvas && canvas.width > 1) canvas.width = canvas.height = 1; };
+  function paintRing() { const el = level > 0 && !hidden ? eye?.() : null, r = el?.getBoundingClientRect?.(), b = box(); if (!r?.width) { ring?.remove(); ring = null; return; } build(); const s = Math.max(r.width, r.height) + 8, awake = level >= 1 && crowd; ring ??= make('border-radius:50%;-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))', root); Object.assign(ring.style, { left: `${r.left - b.left + r.width / 2 - s / 2}px`, top: `${r.top - b.top + r.height / 2 - s / 2}px`, width: `${s}px`, height: `${s}px`, background: awake ? 'rgb(222 208 255)' : `conic-gradient(rgb(255 205 87) ${level * 360}deg,rgb(255 205 87 / 22%) 0)` }); }
+  function hint() { // 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭
+    if (!root) return; const b = box(), s = hintStroke(rnd, b.w, b.h), e = make(`left:${s.x}px;top:${s.y}px;width:0;height:0;transform:rotate(${s.angle}rad)`, root); e.className = 'odin-strike-hint';
     const comet = make(`left:${-s.length / 2}px;top:-4.5px;width:${s.length * 0.62}px;height:9px;clip-path:polygon(0 50%,78% 0,100% 50%,78% 100%);background:linear-gradient(90deg,transparent,rgb(236 230 255 / 90%) 80%,#fff)`, e), tip = make(`left:${-s.length / 2 - 17}px;top:-17px;width:30px;height:30px;border-radius:50%;border:2px solid rgb(255 255 255 / 75%);background:rgb(255 255 255 / 22%);box-shadow:0 0 18px 3px rgb(170 150 255 / 55%)`, e), way = { duration: 950, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' };
-    tip.animate?.([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.86 }, { transform: `translateX(${s.length}px)`, opacity: 0 }], way); comet.animate?.([{ transform: `translateX(${-s.length * 0.1}px) scaleX(.05)`, transformOrigin: '0 50%', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translateX(${s.length * 0.38}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 1, offset: 0.9 }, { transform: `translateX(${s.length * 0.44}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 0 }], way);
-    later(() => e.remove(), 1000); hint = later(show, READY.hintMs);
+    tip.animate?.([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.86 }, { transform: `translateX(${s.length}px)`, opacity: 0 }], way); comet.animate?.([{ transform: `translateX(${-s.length * 0.1}px) scaleX(.05)`, transformOrigin: '0 50%', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translateX(${s.length * 0.38}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 1, offset: 0.9 }, { transform: `translateX(${s.length * 0.44}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 0 }], way); later(() => e.remove(), 1000);
   }
+  const noHint = () => root?.querySelector('.odin-strike-hint')?.remove(), wake = t => { if (level >= 1 && crowd && !hidden) { if (creep.mode() !== 'in') { said = new Set(); last = -1; seed = rnd() * 40; } creep.start(t, calm); } else { noHint(); creep.stop(t); } };
   return {
-    mist, level(v) { const was = level; level = v; if (v > 0) build(); if (off && v > 0) { view.clearTimeout(off); off = null; } if (v >= 1 && was < 1) { used = false; quiet(); hint = later(show, 1300); dim = later(() => { if (used) return; quiet(); used = 'dim'; paint(); }, READY.dimMs); } if (v < 1) quiet(); paint(); },
-    touch() { quiet(); used = true; paint(); }, // 手指碰了：不再示範、恢復濃度
-    rest() { if (level >= 1) { used = false; dim = later(() => { used = 'dim'; paint(); }, READY.dimMs); } }, // 太短沒出招：神力還在，重新等
-    hide(on) { hidden = on; if (on) quiet(); paint(); }, // 用服務、逛街時收起
-    leave() { quiet(); level = 0; if (!root) return; root.style.opacity = '0'; view.clearTimeout(off); off = later(() => this.remove(), 260); }, // 出招：很快淡掉，收乾淨
-    remove() { ticket++; quiet(); view.clearTimeout(off); off = null; for (const f of fog) f.c.width = f.c.height = 0; fog = []; root?.remove(); root = ring = null; },
-    state: () => ({ level, hidden, used, fog: fog.length, shown: Boolean(root) }),
+    sky(image, top = 1) { skyFrom = image; skyTop = top; }, // 這一刀的星雲（小圖）與它最亮處（skyPeak）
+    set({ level: l = level, crowd: c = crowd, hidden: h = hidden, calm: q = calm } = {}, t) { level = l; crowd = c; hidden = h; calm = q; if (off !== null && level > 0) { view.clearTimeout(off); off = null; } if (creep.mode() !== 'touch') wake(t); paintRing(); }, // 神力、怪夠不夠多、用服務／逛街時收起、省電或減少動態
+    touch(t) { noHint(); creep.touch(t); }, // 手指碰了：霧退開
+    rest(t) { creep.stop(t); said = new Set(); last = -1; creep.start(t, calm); wake(t); }, // 沒出招就放開：從第 1 口重新開始
+    // 每幀叫一次：畫霧、該響的低鼓、該示範的光。回傳現在的狀態（世界褪色要用 deep）
+    draw(t) {
+      const c = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { small(); return c; } if (!boot()) return c; stars();
+      const b = box(), w = Math.round(b.w * READY.scale), h = Math.round(b.h * READY.scale), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (c.phase === 'in' && c.breath >= 0) { const v = c.ms % (CREEP.breathMs * (CREEP.deep.length + CREEP.hold) + CREEP.backMs + CREEP.restMs) - c.breath * CREEP.breathMs, key = `${Math.floor(c.ms / CREEP.breathMs)}`; if (v >= 1620 && !said.has(key)) { said.add(key); beat(Math.min(c.breath, CREEP.deep.length - 1)); } if (c.breath >= CREEP.hintFrom && v >= 480 && last !== key) { last = key; hint(); } }
+      return c;
+    },
+    leave() { noHint(); level = 0; creep.reset(); if (!root) return; if (canvas) { canvas.style.transition = 'opacity .22s'; canvas.style.opacity = '0'; } ring?.remove(); ring = null; view.clearTimeout(off); off = later(() => { off = null; small(); if (canvas) { canvas.style.transition = ''; canvas.style.opacity = '1'; canvas.remove(); } root?.remove(); root = null; }, 260); }, // 出招：很快淡掉，收乾淨
+    remove() { creep.reset(); view.clearTimeout(off); off = null; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = sky = null; root?.remove(); root = ring = null; },
+    state: () => ({ level, hidden, crowd, mode: creep.mode(), fog: Boolean(canvas && canvas.width > 1), px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root) }),
   };
 }
