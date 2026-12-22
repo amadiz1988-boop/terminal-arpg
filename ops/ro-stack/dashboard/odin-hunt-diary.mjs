@@ -9,8 +9,8 @@
 export const DIARY = Object.freeze({ key: 'odin.hunt.diary', keep: 20, everyMs: 10000, earlyMs: 5000, earlyS: 90 });
 const ACTION = 'immersive_hunt_diag';
 // iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：enterPress＝按下當下、任何配置之前先寫；step＝進場每一步做完（step 欄是哪一步）；restored＝context 回來。
-const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored']);
-const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'dofLevel', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples'];
+const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'level']); // level：畫質平衡器升降（odin-balance.mjs）：lv 第幾級、step 原因
+const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'dofLevel', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'lv'];
 const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/ };
 const DEVICE = { os: /^(?:ios|android|desktop)$/, browser: /^[A-Za-z]{1,16}$/, screen: /^\d{2,5}x\d{2,5}$/, web: /^[\w.-]{1,40}$/ };
 const finite = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
@@ -88,10 +88,10 @@ export function pauseDiary(on) { if (on) page.current?.note('hide'); page.paused
 export function createHuntDiary({ storage, snap = () => ({}), win = globalThis }) {
   carry(storage);
   let from = null, frames = 0, worst = 0, comicMax = 0, lastMsg = null;
-  const note = (kind, extra = {}) => {
+  const note = (kind, extra = {}, again = false) => { // again：和上一筆同一件事，改寫那一筆（平衡器 3 秒內連降）
     if (page.paused && kind !== 'hide') return;
     try {
-      const list = read(storage); list.push(row({ ...extra, kind, t: Date.now() }));
+      const list = read(storage); if (again && list.at(-1)?.kind === kind) list.pop(); list.push(row({ ...extra, kind, t: Date.now() }));
       storage?.setItem(DIARY.key, JSON.stringify(list.slice(-DIARY.keep)));
       if (kind === 'tick') storage?.setItem(`${DIARY.key}.dev`, JSON.stringify(deviceOf(win.navigator, win)));
     } catch { /* full or refused: the diary is best effort, the game goes on */ }

@@ -118,7 +118,7 @@ export const LAY_VS = ['#version 300 es',
   '}'].join(NL);
 // 只扣掉「被擋住的那一份光」：太陽月亮那一份在樹影、雲影裡本來就少，燈那一份出了光圈就沒有 → 影子自然淡掉，不會在樹影裡再黑一次。
 export const LAY_FS = ['#version 300 es', 'precision highp float;',
-  'in vec3 vG211Pos; in vec2 vM; in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform vec3 uG211TintD;', LIGHT, POINT, // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)
+  'in vec3 vG211Pos; in vec2 vM; in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform float uK; uniform vec3 uG211TintD;', LIGHT, POINT, // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)
   'void main() {',
   '  vec2 m = texture(uMask, vM).rg; if (max(m.r, m.g) < 0.004) discard;',
   '  float cl = g211Cloud(vG211Pos.xz); vec3 sun = vec3(0.5 * cl * uRoom.x), sky = vec3(uRoom.x) - sun, lamp = g211Lights(vG211Pos);', // 沒有烘焙檔的地圖：太陽算一半（同舊影子 SHADOW_FS）
@@ -129,11 +129,11 @@ export const LAY_FS = ['#version 300 es', 'precision highp float;',
   `    - ${ACTOR_SHADOW.under.toFixed(2)} * sky / all * min(m.r, m.g);`, // 兩格都有的只有腳下圓圈：樹蔭、陰天裡也踩得到地
   '  left = max(left, vec3(0.0));',
   '  if (uFog.x > 0.5) left = mix(left, vec3(1.0), smoothstep(uFog.y, uFog.z, gl_FragCoord.z / gl_FragCoord.w));', // 霧裡淡掉（來源 219db8a9）
-  '  o = vec4(left, 1.0);',
+  '  o = vec4(mix(vec3(1.0), left, uK), 1.0);', // uK：畫質平衡器淡出淡入（odin-balance.mjs；平常 1）
   '}'].join(NL);
 
 // Legacy 的物件由 odin-gfx-stage.mjs 給；light＝odin-gfx 的 shadowLight（這一刻的光、和地面同一組 uniform）。編不過就回 null：照舊影子。
-export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero, light, now = () => performance.now() }) {
+export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero, light, amount = () => 1, now = () => performance.now() }) {
   const A = ACTOR_SHADOW, S = A.cells, glState = trackGlState(gl);
   let maskP, layP;
   try { maskP = WebGL.createShaderProgram(gl, MASK_VS, MASK_FS); layP = WebGL.createShaderProgram(gl, LAY_VS, LAY_FS); } catch { return null; }
@@ -301,7 +301,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     gl.useProgram(layP); gl.uniformMatrix4fv(u.uMV, false, modelView); gl.uniformMatrix4fv(u.uP, false, projection);
     gl.uniform3f(u.uRect, x0, z0, 1 / S); gl.uniform3f(u.uFog, fog?.use && fog.exist ? 1 : 0, fog?.near ?? 0, fog?.far ?? 1);
     if (light.env?.indoor) gl.uniform2f(u.uRoom, A.caveBase, A.caveLamp); else gl.uniform2f(u.uRoom, 1, 0);
-    gl.activeTexture(gl.TEXTURE0 + UNIT.mask); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uMask, UNIT.mask);
+    gl.activeTexture(gl.TEXTURE0 + UNIT.mask); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uMask, UNIT.mask); gl.uniform1f(u.uK, amount());
     light.uniforms(layP);
     gl.bindVertexArray(layVao);
     if (!sentTiles) { sentTiles = true; gl.bindBuffer(gl.ARRAY_BUFFER, layBuf); gl.bufferData(gl.ARRAY_BUFFER, ground, gl.STREAM_DRAW, 0, tiles * CELL); gl.bindBuffer(gl.ARRAY_BUFFER, null); }

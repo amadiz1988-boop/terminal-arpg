@@ -13,7 +13,7 @@
 // it, the pass stands down whenever one of those three is active (blind status, performance mode): a deep focus then, never a wrong picture.
 // While 沉浸模式 is on the pass is resident (the scene goes through the buffer the whole time, FXAA on with it, :581); aperture 0 is strength 0,
 // not another drawing path, so turning the look on and off does not change the edges.
-// Degrading (§6.2): five seconds with more than 10 % of frames over 25 ms steps down once — depth -> tilt only -> no pass — and never back up.
+// How much of it a busy moment leaves: amount(), the stage's one quality balancer (odin-balance.mjs, 12/22; it came with its own rule, down only, before).
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (it would add bundle lines: the line budget)
 const VS = [ // one string per line (joined by NL)
   '#version 300 es',
@@ -41,27 +41,24 @@ const COMP = [ // one string per line (joined by NL)
   '    m = smoothstep(0.0, uRange, uDir * (f - lin(d)) / f); }', // uDir 1 far: nearer blurs; -1 near: farther (the sky: lin = uFar) blurs; smoothstep clamps the other side to 0
   '  o = vec4(mix(s.rgb, texture(uBlur, vUv).rgb, m * uStrength), 1.0); }',
 ].join(NL);
-export const DOF = Object.freeze({ rounds: 2, radius: 1.6, near: 1, far: 1000, windowMs: 5000, slowMs: 25, slowShare: 0.1, probeMs: 30000 });
-// The levels (§6.2): 1 both looks, 2 depth stood down (tilt only; a depth request becomes a tilt band on its focus), 3 no pass at all.
-export const LEVEL = Object.freeze({ BOTH: 1, TILT: 2, NONE: 3 });
+export const DOF = Object.freeze({ rounds: 2, radius: 1.6, near: 1, far: 1000, slowMs: 25, probeMs: 30000 }); // slowMs：手機檢查卡上「慢幀」的門檻
 
-// One window of frame intervals (ms): is it bad (more than slowShare of them over slowMs)?
-export function badWindow(intervals, slowMs = DOF.slowMs) { return intervals.length > 0 && intervals.filter(ms => ms > slowMs).length / intervals.length > DOF.slowShare; } // slowMs：畫面增強自己的門檻（odin-gfx GFX.slowMs，R1b）
+// One window of frame intervals (ms): is it bad (more than a tenth of them over slowMs)? odin-gfx until it reads the balancer too.
+export function badWindow(intervals, slowMs = DOF.slowMs) { return intervals.length > 0 && intervals.filter(ms => ms > slowMs).length / intervals.length > 0.1; } // slowMs：畫面增強自己的門檻（odin-gfx GFX.slowMs，R1b）
 // 畫面增強三段設定（使用者 12/16）：關／省電／標準；舊的布林照搬（false＝關、true 或沒設＝標準），其他值＝標準。odin-gfx、odin-glass、app.js 同一條。
 export const gfxMode = v => (v === false || v === 'off' ? 'off' : v === 'save' ? 'save' : 'std');
-// The degrade rule over windows: one bad window steps the level down once; nothing steps it up.
-export function nextLevel(level, bad) { return bad && level < LEVEL.NONE ? level + 1 : level; }
 export const median = list => { const s = [...list].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };
 
 // gl: Legacy's context. PostProcess: Legacy's class. standDown(): a Legacy pass after ours is active (VerticalFlip / Blind / Upsampling).
 // createProgram(gl, vs, fs): Legacy's WebGL.createShaderProgram (program.attribute / program.uniform maps).
-export function installDof({ gl, PostProcess, standDown = () => false, createProgram }) {
+// amount()：畫質平衡器給的 0～1（odin-balance.mjs）；0 就整趟不畫。以前自己量「5 秒裡一成的幀 >25 毫秒」降級、只降不升，12/22 併進平衡器。
+export function installDof({ gl, PostProcess, standDown = () => false, amount = () => 1, createProgram }) {
   const depthOf = new Map(); // colour texture -> its depth texture
   // G8L-211 immersive-hunt-crash：每個經過包裝的緩衝（顏色貼圖 -> { fbo, w, h }）。深度貼圖只在「景深真的要讀深度」時掛（沉浸開著且還沒降到移軸），
   // 其餘時間換回 Legacy 自己的 DEPTH16 renderbuffer（PostProcess.js:292-296 同三行）：DEPTH24 貼圖是它的兩倍大，手機上不畫景深時沒有理由留著。
   const fbos = new Map();
   // 舞台第一次 set() 之前照舊掛（odin-cinema-stage.mjs:154-155 裝好就 set(on)，正式版沒有這段空檔；直接裝來畫的呼叫端照舊讀得到深度）。
-  const wantDepth = () => (resident || !told) && level < LEVEL.TILT;
+  const wantDepth = () => resident || !told;
   // G8L-211 iphone-hang 17:15（一按沉浸就卡死）：換深度時先卸下並刪掉舊的、再建新的（舊寫法先建後刪，全螢幕兩組各多一份深度，約 +27 MB 的瞬間峰值）。
   function toTexture(g, fbo, w, h) {
     g.bindFramebuffer(g.FRAMEBUFFER, fbo.framebuffer);
@@ -97,7 +94,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
       if (wantDepth() && !depthOf.has(colour)) toTexture(g, row.fbo, row.w, row.h);
       else if (!wantDepth() && depthOf.has(colour)) toRenderbuffer(g, row.fbo, row.w, row.h);
     }
-    if (!resident || level >= LEVEL.NONE) Module.clean(g);
+    if (!resident) Module.clean(g);
   }
   const create = PostProcess.createFramebuffer;
   PostProcess.createFramebuffer = function (g, w, h, old) {
@@ -112,7 +109,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     return fbo;
   };
   const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5], dist: [0, 0], tilt: true };
-  let resident = false, told = false, level = LEVEL.BOTH, blurP = null, compP = null, quad = null, half = [], warm = 0;
+  let resident = false, told = false, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -125,7 +122,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   const drawQuad = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
   const Module = {
     program: () => compP,
-    isActive: () => resident && level < LEVEL.NONE && !standDown(),
+    isActive: () => resident && amount() > 0 && !standDown(),
     init(g) {
       blurP = createProgram(g, VS, BLUR); compP = createProgram(g, VS, COMP);
       quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
@@ -133,7 +130,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     clean(g) { for (const h of half) { g.deleteTexture(h.tex); g.deleteFramebuffer(h.fb); } half = []; },
     render(g, input, out) {
       let mode = want.strength > 0 ? want.mode : 0;
-      if (mode === 2 && (level >= LEVEL.TILT || !depthOf.has(input))) mode = want.tilt === false ? 0 : 1; // depth stood down: its focus as a tilt band (want.focusY); tilt false (FOCUS-RULES R7 not met): deep focus
+      if (mode === 2 && !depthOf.has(input)) mode = want.tilt === false ? 0 : 1; // depth stood down: its focus as a tilt band (want.focusY); tilt false (FOCUS-RULES R7 not met): deep focus
       // 包 2 暖機 (R16: the first execution stalled one frame 593 ms): the browser compiles a program on its first draw, and the blur's first draw
       // was the first look's. The first frames after switching on draw every path once (blur, depth, tilt) at strength 0: the picture unchanged.
       const warming = !mode && warm > 0 ? (warm-- === 2 && depthOf.has(input) ? 2 : 1) : 0;
@@ -155,7 +152,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, drawn ? half[1].tex : input); g.uniform1i(u.uBlur, 1);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, drawn === 2 ? depthOf.get(input) : null); g.uniform1i(u.uDepth, 2);
       g.uniform1i(u.uMode, drawn); g.uniform1f(u.uFocusY, want.focusY); g.uniform1f(u.uBand, want.band); g.uniform1f(u.uFeather, want.feather);
-      g.uniform1f(u.uStrength, mode ? want.strength : 0); g.uniform1f(u.uNear, DOF.near); g.uniform1f(u.uFar, DOF.far); g.uniform1f(u.uRange, want.range); g.uniform1f(u.uRack, want.rack); g.uniform1f(u.uDir, want.dir === 'far' ? 1 : -1);
+      g.uniform1f(u.uStrength, mode ? want.strength * amount() : 0); g.uniform1f(u.uNear, DOF.near); g.uniform1f(u.uFar, DOF.far); g.uniform1f(u.uRange, want.range); g.uniform1f(u.uRack, want.rack); g.uniform1f(u.uDir, want.dir === 'far' ? 1 : -1);
       g.uniform2f(u.uFocusA, ...want.focusA); g.uniform2f(u.uFocusB, ...want.focusB); g.uniform2f(u.uDist, ...want.dist);
       drawQuad(compP);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE0);
@@ -165,7 +162,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
   PostProcess.register(Module, gl);
   PostProcess.restartModules(gl); // drops the ping-pong buffers: the next frame makes them again, with the depth texture
 
-  let windowFrom = 0, intervals = [], probe = null;
+  let probe = null;
   return {
     // On while 沉浸模式 is on (resident); off gives Legacy's own path back (no pass, the scene straight to the screen).
     // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-context.mjs）：程式由殼重放；四邊形與半解析度模糊緩衝是之後建的、不重放：放掉舊的、重建四邊形
@@ -173,15 +170,8 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
     set(on) { told = true; resident = Boolean(on); warm = resident ? 2 : 0; if (!on) { want.strength = 0; probe = null; } settle(gl); },
     // Each frame: what the director wants (mode 0 none / 1 tilt / 2 depth, strength 0..1, focus points as canvas uv 0..1 with y up, dir 'near' | 'far').
     aim(spec) { Object.assign(want, spec); },
-    level: () => level,
-    // Each frame interval while on (Legacy's FramePacer samples the same, Renderer.js:354): the degrade windows, and the probe's two halves.
-    sample(ms, tick) {
-      if (!resident) return;
-      if (probe) { if (tick - probe.from < DOF.probeMs) probe.tilt.push(ms); else if (tick - probe.from < 2 * DOF.probeMs) probe.depth.push(ms); else probe.done ??= tick; return; }
-      if (!windowFrom) windowFrom = tick;
-      intervals.push(ms);
-      if (tick - windowFrom >= DOF.windowMs) { const was = level; level = nextLevel(level, badWindow(intervals)); intervals = []; windowFrom = tick; if (level !== was) settle(gl); }
-    },
+    // Each frame interval while on (Legacy's FramePacer samples the same, Renderer.js:354): the probe's two halves.
+    sample(ms, tick) { if (resident && probe) { if (tick - probe.from < DOF.probeMs) probe.tilt.push(ms); else if (tick - probe.from < 2 * DOF.probeMs) probe.depth.push(ms); else probe.done ??= tick; } },
     // The phone check (§6.1): 30 s of tilt then 30 s of depth, held whatever the director wants; then the result, for a card. No report, no request.
     probe(tick) { probe = { from: tick, tilt: [], depth: [], done: null }; },
     probing: tick => (probe && !probe.done ? (tick - probe.from < DOF.probeMs ? 1 : 2) : 0),
@@ -190,6 +180,6 @@ export function installDof({ gl, PostProcess, standDown = () => false, createPro
       const part = list => ({ frames: list.length, medianMs: +median(list).toFixed(1), slowShare: list.length ? +(list.filter(ms => ms > DOF.slowMs).length / list.length).toFixed(3) : 0 });
       return { tilt: part(probe.tilt), depth: part(probe.depth) };
     },
-    diagnostics: () => ({ resident, level, active: Module.isActive(), mode: want.strength > 0 ? want.mode : 0, depth: depthOf.size }),
+    diagnostics: () => ({ resident, amount: amount(), active: Module.isActive(), mode: want.strength > 0 ? want.mode : 0, depth: depthOf.size }),
   };
 }
