@@ -76,7 +76,7 @@ test('改壞也抓得到：定格那段當成卡（場景沒畫沒有告訴降�
 const MUTANTS = [
   ['晚一步放的特效從來沒放（技能光）', 'odin-gfx.mjs', 'for (const [f, self, args] of late.splice(0)) f.apply(self, args); }', '}', /textures|effects/],
   ['演完的傷害數字沒刪貼圖', 'vendor/rbl/Renderer/Effects/Damage.js', 'if (damage.isDisposable) {\n\t\t\t\t\tgl.deleteTexture(damage.texture);\n\t\t\t\t}', '', /textures/],
-  ['怪群特效名額沒還', 'odin-mob-swarm.mjs', 'if (mine === gen) effects--;', '', /counted/],
+  ['怪群特效名額沒還', 'odin-mob-swarm.mjs', 'if (mine === gen) { effects--; if (byHero) own--; }', '', /counted/],
   ['每加一個特效就多掛一個監聽', 'odin-gfx.mjs', '    return fxAdd.apply(this, arguments); // oxlint-disable-line', '    window.addEventListener("resize", () => effect); return fxAdd.apply(this, arguments); // oxlint-disable-line', /listeners/],
   ['補畫的清單沒清乾淨（每格多重畫兩個以前的）', 'odin-gfx.mjs', 'let r, drawn, after; calls = [];', 'let r, drawn, after; calls = (globalThis.__keep ??= []); calls.length = Math.min(calls.length, frames * 2);', /越打越多/],
 ];

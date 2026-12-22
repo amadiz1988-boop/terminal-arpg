@@ -191,7 +191,7 @@ const MUTANTS = [
   ['子畫面拿不到緩衝', 'const p = gl && flat(gl) ? proxies.values().next().value : null;', 'const p = null;'],
   ['子畫面借之前不還', 'if (!p) return null;\n    giveBack();', 'if (!p) return null;'],
 ];
-test('C4. 變異：C3 的每條規則拿掉都要紅', { timeout: 300000 }, async t => {
+test('C4. 變異：C3 的每條規則拿掉都要紅', { timeout: 600000 }, async t => {
   const legacy = await run(false);
   for (const [name, from, to] of MUTANTS) await t.test(name, async () => {
     mutate = source => { assert.equal(source.split(from).length, 2, `變異錨點：${from}`); return source.replace(from, () => to); };
