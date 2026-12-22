@@ -8,7 +8,7 @@ import { CHECKS, loadContext } from './lib/swarm-ready-checks.mjs';
 const GFX = 'odin-gfx.mjs', SWARM = 'odin-mob-swarm.mjs', CTX = 'odin-rbl-context.mjs', PART = { [GFX]: 'gfx', [SWARM]: 'swarm', [CTX]: 'context' }, DASH = '../ops/ro-stack/dashboard/';
 const find = start => { const name = Object.keys(CHECKS).find(k => k.startsWith(start)); assert.ok(name, start); return name; };
 const COUNT = find('技能光：換畫布'), SAME = find('技能光：補畫的筆'), OFFSCREEN = find('技能光：畫到自己離屏'), DYING = find('技能光：這一格剛演完'), NOW = find('技能光：沒更新光場'), SUPER = find('技能光：子類別'), FADE = find('技能光：每畫一次就往前'), THROWS = find('技能光：特效自己丟錯'),
-  LEFT = find('技能光：用完不在'), CAPS = find('開關'), CRAWL = find('畫面增強：穩定慢格'), ONCE = find('畫面增強：一次偶發'), AWAY = find('畫面增強：切到背景'), MOBS = find('怪群上限：穩定慢格'), MOBS_AWAY = find('怪群上限：切到背景'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), DEAD = find('技能光：最後畫的那個特效');
+  LEFT = find('技能光：用完不在'), CAPS = find('開關'), CRAWL = find('畫面增強：穩定慢格'), DRAG = find('畫面增強：斷續卡頓'), PEEK = find('畫面增強：畫面看得見'), ONCE = find('畫面增強：一次偶發'), AWAY = find('畫面增強：切到背景'), MOBS = find('怪群上限：穩定慢格'), MOBS_AWAY = find('怪群上限：切到背景'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), DEAD = find('技能光：最後畫的那個特效');
 
 // [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
 const MUTANTS = [
@@ -60,13 +60,19 @@ const MUTANTS = [
   ['超過 1 秒的格不算進去', GFX, "if (mode === 'std' && last && t >= settle) {", "if (mode === 'std' && last && t - last < 1000 && t >= settle) {", CRAWL],
   ['沒有快的那條', GFX, 'if (crawl || t - windowFrom >= 5000) {', 'if (t - windowFrom >= 5000) {', CRAWL],
   ['快的那條要等兩個窗', GFX, 'if ((crawl || slowRun >= GFX.slowWindows)', 'if ((slowRun >= GFX.slowWindows)', CRAWL],
-  ['降了之後不重新累計（一格降一級）', GFX, 'level++; slowRun = stuck = 0; onLevel(level);', 'level++; slowRun = 0; onLevel(level);', CRAWL],
-  ['一格長的就降', GFX, 'const crawl = stuck > ms && stuck >= GFX.stuckFor;', 'const crawl = stuck >= GFX.stuckFor;', ONCE],
-  ['門檻放到 0.1 秒', GFX, 'stuckMs: 500,', 'stuckMs: 100,', ONCE],
+  ['降了之後不重新累計（一格降一級）', GFX, 'level++; slowRun = stuck = drag = 0; onLevel(level);', 'level++; slowRun = drag = 0; onLevel(level);', CRAWL],
+  ['一格長的就降', GFX, '(stuck > ms && stuck >= GFX.stuckFor);', '(stuck >= GFX.stuckFor);', ONCE],
+  ['長格的界線放到 0.1 秒', GFX, 'stuckMs: 500,', 'stuckMs: 100,', DRAG],
   ['中間順過也不歸零', GFX, 'stuck = ms >= GFX.stuckMs ? stuck + ms : 0;', 'stuck = ms >= GFX.stuckMs ? stuck + ms : stuck;', ONCE],
+  ['斷續卡頓沒有快的那條（以前的寫法）', GFX, 'drag >= GFX.dragFor || ', '', DRAG],
+  ['停很久一次也整段算（拉下控制中心回來就被降）', GFX, 'drag + Math.min(ms, GFX.stuckMs)', 'drag + ms', PEEK],
+  ['斷續那條：中間有順的格也不歸零', GFX, 'drag + Math.min(ms, GFX.stuckMs) : 0;', 'drag + Math.min(ms, GFX.stuckMs) : drag;', ONCE],
+  ['斷續那條：剛好 45 毫秒也算慢', GFX, 'drag = ms > GFX.slowMs', 'drag = ms >= GFX.slowMs', ONCE],
+  ['斷續那條：降了之後不重新累計（一格降一級）', GFX, 'level++; slowRun = stuck = drag = 0;', 'level++; slowRun = stuck = 0;', DRAG],
+  ['hold 沒把斷續那條歸零', GFX, 'windowFrom = 0; slowRun = stuck = drag = 0; };', 'windowFrom = 0; slowRun = stuck = 0; };', AWAY],
   ['沒聽切背景的事件', GFX, "doc?.addEventListener?.('visibilitychange', () => { away = true; });", '', AWAY],
   ['切過一次背景就永遠不量', GFX, 'if (away) { away = false; hold(); }', 'if (away) hold();', AWAY],
-  ['hold 沒把連續慢格歸零', GFX, 'intervals = []; windowFrom = 0; slowRun = stuck = 0; };', 'intervals = []; windowFrom = 0; slowRun = 0; };', AWAY],
+  ['hold 沒把連續慢格歸零', GFX, 'intervals = []; windowFrom = 0; slowRun = stuck = drag = 0; };', 'intervals = []; windowFrom = 0; slowRun = drag = 0; };', AWAY],
   // 怪群上限的降級
   ['超過 1 秒就重新計時（以前的寫法）', SWARM, 'if (last === null || t < last) {', 'if (last === null || t - last > 1000 || t < last) {', MOBS],
   ['沒聽切背景的事件（怪群）', SWARM, "doc?.addEventListener?.('visibilitychange', rest);", '', MOBS_AWAY],

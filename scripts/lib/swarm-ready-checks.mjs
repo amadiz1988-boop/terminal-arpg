@@ -167,11 +167,24 @@ export const CHECKS = {
       const second = fall(); assert.ok(second <= Math.max(4000, 2 * ms) && second >= 3000, `一次一級，重新累計：第二級 ${second}`); assert.equal(r.gfx.level(), gfx.LEVEL.LEGACY_SHADOW);
     }
   },
-  '畫面增強：一次偶發的長格不降（這支降了不回升）；穩定 30 格、499 毫秒不走快的那條': ({ gfx }) => {
+  '畫面增強：斷續卡頓（每格 50 毫秒、每 4 秒再停 1.2 秒）2 秒內降一級、再 2 秒到最低（停頓夾在中間最多再晚 1.2 秒）；每格 50／100／250／400 毫秒也是': ({ gfx }) => {
+    const plans = [0, 20, 60, 75].map(at => { const p = [...Array(76).fill(50), 1200]; return [...p.slice(at), ...p.slice(0, at)]; }); // g211-tools/measure/stress.mjs「很卡」的格子，從四個位置開始
+    for (const plan of [...plans, [1200, ...Array(76).fill(50)], [50], [100], [250], [400]]) for (const before of [0, 150, 700]) {
+      const r = rig({ install: gfx.installGfx, io: { doc: null } }); r.frame(); for (let i = 0; i < before; i++) r.frame(16.7);
+      let t = 0; const at = []; for (let i = 0, was = r.gfx.level(); t < 12000 && at.length < 2; i++) { const ms = plan[i % plan.length]; r.frame(ms); t += ms; if (r.gfx.level() !== was) { was = r.gfx.level(); at.push(t); } }
+      const stalled = (from, to) => { let x = 0; for (let i = 0; x < to; i++) { x += plan[i % plan.length]; if (x > from && x <= to && plan[i % plan.length] === 1200) return 1200; } return 0; }; // 停頓剛好夾在裡面：最多再等一個停頓
+      assert.ok(at[0] <= 2000 + stalled(0, at[0]), `${plan.slice(0, 3)}… 之前順 ${before} 格：${at[0]} 毫秒`); assert.ok(at[1] - at[0] <= 2000 + stalled(at[0], at[1]) && at[1] - at[0] >= 1800, `第二級 ${at}`);
+    }
+  },
+  '畫面增強：畫面看得見、但停很久一次（拉下控制中心這種，沒有事件）回來再頓一秒，不降': ({ gfx }) => {
+    for (const gap of [1200, 20000]) { const r = rig({ install: gfx.installGfx, io: { doc: null } }); r.frame(); for (let k = 0; k < 5; k++) { for (let i = 0; i < 700; i++) r.frame(16.7); r.frame(gap); for (let i = 0; i < 20; i++) r.frame(50); } for (let i = 0; i < 100; i++) r.frame(16.7); assert.equal(r.gfx.level(), gfx.LEVEL.FULL, `停 ${gap} 毫秒`); }
+  },
+  '畫面增強：一次偶發的長格不降（這支降了不回升）；穩定 30 格、剛好 45 毫秒不降；中間有順的格照舊等兩個 5 秒窗': ({ gfx }) => {
     const r = rig({ install: gfx.installGfx, io: { doc: null } }); r.frame(); for (let i = 0; i < 1500; i++) r.frame(i % 400 === 200 ? 5000 : 16.7);
     assert.equal(r.gfx.level(), gfx.LEVEL.FULL, '偶發 5 秒');
     const s = rig({ install: gfx.installGfx, io: { doc: null } }); s.frame(); for (let i = 0; i < 1200; i++) s.frame(33.3); assert.equal(s.gfx.level(), gfx.LEVEL.FULL, '穩定 30 格');
-    const u = rig({ install: gfx.installGfx, io: { doc: null } }); u.frame(); let t = 0; while (u.gfx.level() === gfx.LEVEL.FULL) { u.frame(499); t += 499; } assert.ok(t > 9000, `499 毫秒照舊兩個 5 秒窗：${t}`);
+    const e = rig({ install: gfx.installGfx, io: { doc: null } }); e.frame(); for (let i = 0; i < 1200; i++) e.frame(45); assert.equal(e.gfx.level(), gfx.LEVEL.FULL, '45 毫秒不算慢');
+    const u = rig({ install: gfx.installGfx, io: { doc: null } }); u.frame(); let t = 0; for (let i = 0; u.gfx.level() === gfx.LEVEL.FULL && t < 60000; i++) { const ms = i % 10 === 9 ? 16.7 : 60; u.frame(ms); t += ms; } assert.ok(t > 9000 && t < 12000, `十格裡有一格順：兩個 5 秒窗 ${t}`);
   },
   '畫面增強：切到背景（事件）、關眼再開（hold）回來都不誤降，回來後 3 秒的卡頓也不算': ({ gfx }) => {
     const page = new EventTarget(), r = rig({ install: gfx.installGfx, io: { doc: page } }); r.frame(); for (let i = 0; i < 100; i++) r.frame(16.7);
@@ -183,6 +196,8 @@ export const CHECKS = {
     // 離開前正在卡：回來後重新累計，第一個長格不能接著算
     r.frame(1000); r.frame(1000); page.dispatchEvent(new Event('visibilitychange')); r.frame(9000); for (let i = 0; i < 170; i++) r.frame(16.7); r.frame(1200); r.frame(16.7);
     assert.equal(r.gfx.level(), gfx.LEVEL.FULL, '離開前的不接著算');
+    for (let i = 0; i < 200; i++) r.frame(16.7); for (let i = 0; i < 30; i++) r.frame(50); page.dispatchEvent(new Event('visibilitychange')); r.frame(9000); for (let i = 0; i < 170; i++) r.frame(16.7); for (let i = 0; i < 16; i++) r.frame(50); r.frame(16.7);
+    assert.equal(r.gfx.level(), gfx.LEVEL.FULL, '離開前頓 1.5 秒、回來又頓半秒：兩段不加在一起');
     let t = 0; while (r.gfx.level() === gfx.LEVEL.FULL && t < 60000) { r.frame(1000); t += 1000; } assert.ok(t <= 4000, `切過背景之後照樣會降：${t}`);
   },
   '怪群上限：穩定慢格 999／1000／1001／3000 毫秒都 4 秒內降一級、再 4 秒到最省；從順變卡也一樣': ({ swarm }) => {

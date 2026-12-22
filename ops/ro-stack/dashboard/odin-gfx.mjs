@@ -26,7 +26,8 @@ export const GFX = Object.freeze({
   shadowFirst: 4, // 一幀最多幫幾個「第一次出現」的實體建影子網格（web-perf-bisect r5：抵達世界樹 21 個 NPC 同一幀建網格，4 倍降速 204 ms；其餘下一幀再建）
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   slowMs: 45, slowWindows: 2, // R1b（使用者 iPhone 12/16：下雨不卡卻被關掉）：單幀 >45 ms 占比 >10%、連續兩個 5 秒窗才降一級（穩定 30 fps 不降；odin-dof 的 25 ms 不動）
-  stuckMs: 500, stuckFor: 3000, // 連續每格都 ≥0.5 秒、加起來滿 3 秒：直接降一級，不等兩個 5 秒窗。至少兩格才算（一次偶發的長格不降：這支降了不回升）
+  dragFor: 1900, // 每格都 >slowMs、一格都沒順過，滿 1.9 秒：直接降一級，不等兩個 5 秒窗（g211-stress「很卡」：每格 50 毫秒、每 4 秒停 1.2 秒，以前要 11 秒）。一格最多算 stuckMs：停很久一次、回來頓幾下不算
+  stuckMs: 500, stuckFor: 3000, // 連續每格都 ≥0.5 秒、加起來滿 3 秒也降（掉到 1 fps，格子太長、湊不滿上面那條）。至少兩格才算（一次偶發的長格不降：這支降了不回升）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
   // R9（使用者 12/09：現在像手電筒，要一看就是火把）：舊版 1.3 倍淡黃白光，中心超過著色器上限 0.9 被截平＝一塊實心亮盤；夜裡再乘偏藍時段色變淡黃白。
@@ -372,10 +373,10 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // 3) 狀態：設定、降級、雲的位置
   // enabled()：畫面增強設定（關／省電／標準，或舊布林；gfxMode）。標準的起點：效能模式（低階機）第 3 級，其他第 1 級。
   const startLevel = () => (GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL);
-  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0, stuck = 0; // stuck：連續「每格 ≥stuckMs」已經多久
+  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0, stuck = 0, drag = 0; // stuck、drag：連續「每格 ≥stuckMs」「每格 >slowMs」已經多久
   const toLegacy = () => mode === 'off' || level >= LEVEL.LEGACY; // 全部還給原廠：不載、不留烘焙圖
   let wasLegacy = toLegacy();
-  const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = stuck = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁、關眼再開）
+  const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = stuck = drag = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁、關眼再開）
   // 切出頁面：畫面本來就停著，回來那一格的長間隔不是慢。用事件記，不用「超過 1 秒」猜：真的卡到 1 fps 時每格都超過 1 秒，猜的話每格都重新計時、永遠不降（g211-stress FINDINGS §1）
   let away = false;
   doc?.addEventListener?.('visibilitychange', () => { away = true; });
@@ -490,11 +491,11 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (away) { away = false; hold(); } // R1b：切出頁面回來（之後幾秒的長幀也不算）
     if (mode === 'std' && last && t >= settle) { // 降級量測（odin-dof 同一條規則，門檻 GFX.slowMs、連續 GFX.slowWindows 窗）；省電不量
       if (!windowFrom) windowFrom = t;
-      const ms = t - last; intervals.push(ms); stuck = ms >= GFX.stuckMs ? stuck + ms : 0;
-      const crawl = stuck > ms && stuck >= GFX.stuckFor; // stuck > ms：前一格也是
+      const ms = t - last; intervals.push(ms); stuck = ms >= GFX.stuckMs ? stuck + ms : 0; drag = ms > GFX.slowMs ? drag + Math.min(ms, GFX.stuckMs) : 0;
+      const crawl = drag >= GFX.dragFor || (stuck > ms && stuck >= GFX.stuckFor); // stuck > ms：前一格也是
       if (crawl || t - windowFrom >= 5000) {
         slowRun = badWindow(intervals, GFX.slowMs) ? slowRun + 1 : 0;
-        if ((crawl || slowRun >= GFX.slowWindows) && level < LEVEL.LEGACY_SHADOW) { level++; slowRun = stuck = 0; onLevel(level); } // 最低到第 3 級（省電），不再自動全關
+        if ((crawl || slowRun >= GFX.slowWindows) && level < LEVEL.LEGACY_SHADOW) { level++; slowRun = stuck = drag = 0; onLevel(level); } // 最低到第 3 級（省電），不再自動全關
         intervals = []; windowFrom = t;
       }
     }
