@@ -191,6 +191,11 @@ export const DRONE_RULES = [
     assert.equal(mod.boxTop(boxes, 25, 29 - r), 15); assert.equal(mod.boxTop(boxes, 30 + r, 30), 15);
     const many = [...boxes, [33, 33, 47, 47, 20]], at = mod.boxIndex(many); for (let x = 10; x < 52; x += 0.7) for (let y = 20; y < 52; y += 0.7) assert.equal(at(x, y), mod.boxTop(many, x, y), `分桶與逐一比要一樣 ${x},${y}`);
   }],
+  ['不露白快算：和逐條視線判的一樣（2,000 個隨機角度）', mod => {
+    const rect = { x0: 0, y0: 0, x1: 200, y1: 160, ground: (x, y) => ((x * 7 + y * 3) % 40) - 5 }; let n = 7, yes = 0; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 2000; k++) { const e = [r() * 220 - 10, r() * 160, 5 + r() * 70], y = r() * 400 - 200, p = 185 + r() * 85, want = mod.TOP.every(([a, b]) => mod.seen(e, mod.ray(y, p, a, b, 0.46), 0, rect)); yes += want; assert.equal(mod.clearView(e, y, p, 0.46, rect), want, `${e} ${y} ${p}`); }
+    assert.ok(yes > 100 && yes < 1900, `兩種都要量到：${yes}`);
+  }],
   ['7b 半徑涵蓋近裁面：393×805、412×915、1280×720 都滿足 r ≥ 近裁面角距 + 0.1（近裁面 1，Renderer.js:321）', mod => {
     for (const [w, h] of [[393, 805], [412, 915], [1280, 720]]) {
       const tV = Math.tan(mod.DRONE.fov / 2 * Math.PI / 180), corner = Math.hypot(1, tV, tV * w / h);

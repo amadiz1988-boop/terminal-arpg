@@ -318,6 +318,20 @@ export function seen(eye, d, z0, rect) {
   const c = Math.cos(DRONE.haze * DEG) / flat;
   return lands(eye, [d[0] * c, d[1] * c, lo], z0, rect);
 }
+// 不露白：畫面上緣九點、兩側四段、下緣兩角的視線都落在地圖內（或地平線那一圈，seen）。邊界地面高高低低，而且俯看時越下面的列張得越開，所以上緣中間和兩側也要查，不能只查四角。
+// 等於 TOP 每一點都 seen(eye, ray(…), z0, rect)，但三角函數只算一次、不建陣列：排路時一秒要問上千次，佔掉一半的時間（rules「不露白快算」對過一樣）
+export const TOP = [[-1, 1], [-0.75, 1], [-0.5, 1], [-0.25, 1], [0, 1], [0.25, 1], [0.5, 1], [0.75, 1], [1, 1], [-1, 0.8], [1, 0.8], [-1, 0.6], [1, 0.6], [-1, 0.2], [1, 0.2], [-1, -0.2], [1, -0.2], [-1, -1], [1, -1]];
+export function clearView(eye, yaw, pitch, aspect, rect) {
+  const y = yaw * DEG, p = (pitch - 180) * DEG, tV = Math.tan((DRONE.fov / 2) * DEG), tH = tV * aspect, sy = Math.sin(y), cy = Math.cos(y), sp = Math.sin(p), cp = Math.cos(p), lo = -Math.sin(DRONE.haze * DEG), ch = Math.cos(DRONE.haze * DEG);
+  for (const [a, b] of TOP) {
+    let dx = -sy * cp + cy * a * tH - sy * sp * b * tV, dy = cy * cp + sy * a * tH + cy * sp * b * tV, dz = -sp + cp * b * tV; const flat = Math.sqrt(dx * dx + dy * dy);
+    if (dz > lo * Math.sqrt(flat * flat + dz * dz) && flat > 0) { dx *= ch / flat; dy *= ch / flat; dz = lo; }
+    if (!(dz < 0)) return false;
+    const t = Math.min(dx > 0 ? (rect.x1 - eye[0]) / dx : dx < 0 ? (rect.x0 - eye[0]) / dx : Infinity, dy > 0 ? (rect.y1 - eye[1]) / dy : dy < 0 ? (rect.y0 - eye[1]) / dy : Infinity);
+    if (t < 0 || !(eye[2] + dz * t <= rect.ground(eye[0] + dx * t, eye[1] + dy * t))) return false;
+  }
+  return true;
+}
 // 畫面空白佔比（r2 中控 ② 的斷言）：把畫面切 cols×rows 格，每格中心的視線不 seen 就算空白（地圖外的地面、比霧帶更寬的霧）。z0 取全圖最低地面（保守：
 // 平面越低、視線落點越遠）。
 export function blankFrac(eye, yaw, pitch, aspect, rect, z0, cols = 24, rows = 42, fov = DRONE.fov) {
@@ -441,9 +455,7 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
   }
   // ---- 自動探索：位置照自動駕駛的滑軌走（同一套碰撞再過一次），玩家操作只換「看哪裡」
   const eyeFov = () => (zoom > 1.0005 ? lens(cot(DRONE.fov) * zoom) : DRONE.fov);
-  // 不露白：畫面上緣九點、兩側四段、下緣兩角的視線都落在地圖內（或地平線那一圈，seen）。邊界地面高高低低，而且俯看時越下面的列張得越開，所以上緣中間和兩側也要查，不能只查四角
-  const TOP = [[-1, 1], [-0.75, 1], [-0.5, 1], [-0.25, 1], [0, 1], [0.25, 1], [0.5, 1], [0.75, 1], [1, 1], [-1, 0.8], [1, 0.8], [-1, 0.6], [1, 0.6], [-1, 0.2], [1, 0.2], [-1, -0.2], [1, -0.2], [-1, -1], [1, -1]];
-  const clearOf = (w, eye, yaw, pitch) => { if (!w.rect) return true; w.edge ??= { ...w.rect, ground: (rim ??= rimOf(w.ground, w.rect)) }; return TOP.every(([sx, sy]) => seen(eye, ray(yaw, pitch, sx, sy, aspect()), w.g0, w.edge)); };
+  const clearOf = (w, eye, yaw, pitch) => { if (!w.rect) return true; w.edge ??= { ...w.rect, ground: (rim ??= rimOf(w.ground, w.rect)) }; return clearView(eye, yaw, pitch, aspect(), w.edge); };
   function floorOf(w, yaw, eye = cam) { // 同 pitchFloor 的二分搜尋，判定換成上面那一個
     let lo = DRONE.pitchMin, hi = DRONE.pitchMax; if (!w.rect) return lo;
     for (let k = 0; k < 11; k++) { const m = (lo + hi) / 2; if (clearOf(w, eye, yaw, m)) hi = m; else lo = m; }

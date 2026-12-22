@@ -15,6 +15,7 @@ async function verdict(mod) {
 
 // [名稱, 原文（檔內恰一次）, 變異]
 const MUTANTS = [
+  ['不露白快算少了地平線那一圈', 'dy *= ch / flat; dz = lo; }', 'dy *= ch / flat; }'],
   ['分桶漏掉外擴 r（跨桶邊上的方盒看不到）', 'i = (b[0] - r) >> 4; i <= (b[2] + r) >> 4', 'i = b[0] >> 4; i <= b[2] >> 4'],
   // 柱高圖
   ['柱子：同一根取第一個三角形（不取最高）', 'if (v > top[at]) top[at] = v;', 'if (top[at] === EMPTY) top[at] = v;'],

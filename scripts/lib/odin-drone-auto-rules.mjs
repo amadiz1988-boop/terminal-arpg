@@ -118,10 +118,10 @@ export const AUTO_RULES = [
     for (const seed of [1, 2, 3, 4, 5, 6]) { const r = fly(city.world, m.auto.decodeTable(city.table), { seed, at: STAND, drone: m.drone, auto: m.auto, secs: 60, walkers }); const ends = r.frames.filter((f, i) => f.kind === 'follow' && r.frames[i + 1]?.kind !== 'follow' && i + 1 < r.frames.length); got += ends.length; for (const f of ends) assert.ok(walkers(f.t).some(o => Math.hypot(o.x - f.eye[0], o.y - f.eye[1]) < 24) && f.eye[2] < 14, `${f.t}：沒跟到人 ${f.eye}`); }
     assert.ok(got >= 1, `跟了 ${got} 次`); assert.ok(!SEEDS.some(s => run(m, s).o.kinds.includes('follow')));
   }],
-  ['排路分幀：每一格最多查 15000 次建物（不會一次排完卡住畫面）', m => {
+  ['排路分幀：每一格最多查 6000 次建物（不會一次排完卡住畫面）', m => {
     const { city } = cityOf(m); let n = 0, most = 0; const world = { ...city.world, pillar: (x, y) => { n++; return city.world.pillar(x, y); } };
     fly(world, m.auto.decodeTable(city.table), { seed: 1, at: STAND, drone: m.drone, auto: m.auto, secs: 60, act: t => { if (t > 0.1) most = Math.max(most, n); n = 0; } });
-    assert.ok(most > 100 && most <= 15000, `一格最多 ${most} 次`);
+    assert.ok(most > 100 && most <= 6000, `一格最多 ${most} 次`);
   }],
   ['烘焙：城門底下能穿（兩頭各 10 格直路、洞頂留得下空拍機）、樹冠不是門；表的格式不對回 null', m => {
     const { baked, table, raw } = cityOf(m).city; assert.equal(baked.gates.length, 1, JSON.stringify(baked.gates));

@@ -15,7 +15,7 @@ const real = Object.fromEntries(await Promise.all(Object.keys(FILES).map(async k
 // [規則名開頭, 檔, 名稱, 原文（檔內恰一次）, 變異]
 const MUTANTS = [
   ['一鏡到底', 'auto', '驗路只驗到倒數第二秒（最後一秒會撞）', 'for (let n = 0; n < (all.length - 3) * 80; n++) { if (n % 20 === 0) yield;', 'for (let n = 0; n < 0; n++) {'],
-  ['一鏡到底', 'auto', '收尾不管接不接得了保底', 'const exit = rest(all, false, true); if (!exit.ok) return null;', 'const exit = { out: [] };'],
+  ['一鏡到底', 'auto', '收尾不管接不接得了保底', 'const exit = yield* coast(all, false, true); if (!exit.ok) return null;', 'const exit = { out: [] };'],
   ['一鏡到底', 'drone', '不露白只看平地、不看邊界真地面', 'w.edge ??= { ...w.rect, ground: (rim ??= rimOf(w.ground, w.rect)) };', 'w.edge ??= { x0: -900, y0: -900, x1: 1200, y1: 1200 };'],
   ['防暈與平滑', 'auto', '偏航不限加速度', "turn(want[k - 1].yaw, want[k].yaw), AUTO.yawRate, AUTO.yawAccel)], AUTO.yawAccel); yaw += vy;\n      out.push([...path", "turn(want[k - 1].yaw, want[k].yaw), AUTO.yawRate, AUTO.yawAccel)], 99); yaw += vy;\n      out.push([...path"],
   ['防暈與平滑', 'auto', '偏航上限放寬', 'yawRate: 7,', 'yawRate: 12,'],
@@ -48,7 +48,7 @@ const MUTANTS = [
   ['切走 App', 'drone', '回來時快轉補飛', 't = clamp(dt, 0, DRONE.dtMax), slid', 't = Math.max(0, dt), slid'],
   ['沒有烘焙表也飛', 'auto', '主體太少不現場找', 'base.length < 5 ? [...base, ...terrainSubjects(w)', 'false ? [...base, ...terrainSubjects(w)'],
   ['跟路人', 'auto', '不算排路要等的那幾秒', 'const sec = Math.min(k + wait, o.secs);', 'const sec = Math.min(k + wait, 0);'],
-  ['排路分幀', 'auto', '一格排完整招', 'work(rush ? steps * 3 : steps);', 'work(9999);'],
+  ['排路分幀', 'auto', '一格排完整招', 'work(rush ? budget * 3 : budget);', 'work(9999);'],
   ['烘焙', 'bake', '樹冠也算門', 'if (!over.length || over.every(i => TREE.test(i.name))) continue;', ''],
   ['烘焙', 'bake', '洞頂不留空拍機半徑', 'top = Math.min(top, g + c - DRONE.r - 0.2);', 'top = Math.min(top, g + c);'],
   ['烘焙', 'drone', '門洞不分高低、寬度', 'return h <= g.top + 0.05 && u >= 0 && u <= L &&', 'return u >= 0 && u <= L &&'],
