@@ -42,14 +42,15 @@ class Video extends Node {
   pause() { this.paused = true; } play() { this.plays++; if (this.reject) return Promise.reject(Error('擋下')); this.paused = false; return Promise.resolve(); }
 }
 const shown = video => !video.hidden && !video.classes.has('hidden'), empty = video => [video.getAttribute('src'), video.decoder];
+const WAITS = { login: 5, readiness: 300, load: 1500, playback: 1500, unused: 300 }; // 期限放寬：電腦忙時一卡就是上百毫秒，不能先到期；要等期限的地方等結果，不等固定毫秒
 function rig(mod, { instant = true, first = '傳送', hold = false } = {}) {
   const video = Object.assign(new Video(), { instant }), overlay = new Node(), status = new Node(), stage = new Node(), skip = new Node(), asked = [], ahead = [], idles = [], stills = [], log = [], waits = [];
   const page = { wide: false, full: false, bytes: true, random: 0, clock: 0, turn: null, hold };
   overlay.append(new Node(), video, status); stage.append(skip);
   const common = { covered: () => page.full, prefetch: except => ahead.push(except), idle: fn => idles.push(fn), random: () => page.random, wide: () => page.wide, turn: fn => { page.turn = fn; }, diary: (...row) => log.push(row), now: () => page.clock,
     fetchImpl: (url, { priority, signal }) => { asked.push({ url, priority, signal }); const answer = { ok: page.bytes, status: page.bytes ? 200 : 404, blob: async () => new Blob([url]) }; return page.hold ? new Promise(ok => { waits.push(() => ok(answer)); }) : Promise.resolve(answer); } };
-  const make = { 傳送: () => mod.createHeimdallMedia({ video, overlay, status, body: new Node(), createImage: () => { const i = {}; stills.push(i); return i; }, timing: { login: 5, readiness: 15, load: 60, playback: 60, unused: 30 }, ...common }),
-    服務: () => mod.createServiceMedia(video, { stage, timing: { login: 5, load: 60, playback: 60, unused: 30 }, ...common }) };
+  const make = { 傳送: () => mod.createHeimdallMedia({ video, overlay, status, body: new Node(), createImage: () => { const i = {}; stills.push(i); return i; }, timing: WAITS, ...common }),
+    服務: () => mod.createServiceMedia(video, { stage, timing: WAITS, ...common }) };
   const side = { [first]: make[first]() }, second = first === '傳送' ? '服務' : '傳送'; side[second] = make[second]();
   return { video, overlay, status, stage, skip, asked, ahead, stills, log, page, side, idles, names: () => asked.map(a => a.url.split('-transfer-')[1].split('.')[0]), arrive() { for (const ok of waits.splice(0)) ok(); }, run() { for (const fn of idles.splice(0)) fn(); },
     play: kind => (kind === '傳送' ? side.傳送.play({ mapId: 'geffen', name: '吉芬' }) : side.服務.play()), box: kind => (kind === '傳送' ? overlay : stage),
@@ -81,10 +82,10 @@ const RULES = {
   async 取消與失敗也拿下來(mod, kind) {
     const r = rig(mod); await r.ready(); let p = r.play(kind); await tick(1); r.side[kind].stop(); assert.equal(await p, 'cancelled'); assert.deepEqual(empty(r.video), [null, false], '中途停掉');
     r.run(); await tick(); r.video.reject = true; p = r.play(kind); assert.equal(await p, kind === '傳送' ? 'fallback' : 'failed'); await tick(); assert.deepEqual(empty(r.video), [null, false], '瀏覽器不讓播');
-    r.video.reject = false; r.side[kind].stop(); r.run(); await tick(); r.video.instant = false; p = r.play(kind); await tick(70); assert.equal(await p, kind === '傳送' ? 'fallback' : 'failed'); await tick(); assert.deepEqual(empty(r.video), [null, false], '等不到可以播'); r.done();
+    r.video.reject = false; r.side[kind].stop(); r.run(); await tick(); r.video.instant = false; p = r.play(kind); assert.equal(await p, kind === '傳送' ? 'fallback' : 'failed'); await tick(); assert.deepEqual(empty(r.video), [null, false], '等不到可以播'); r.done();
   },
   async 沒人要就拿下來(mod, kind) {
-    const r = rig(mod); await r.ready(); r.side[kind].unlock(); assert.ok(r.video.decoder); await tick(45); assert.deepEqual(empty(r.video), [null, false], '手指滑開、沒點下去');
+    const r = rig(mod); await r.ready(); r.side[kind].unlock(); assert.ok(r.video.decoder); for (let i = 0; i < 100 && r.video.decoder; i++) await tick(20); assert.deepEqual(empty(r.video), [null, false], '手指滑開、沒點下去');
     r.side[kind].unlock(); r.side[kind].stop(); assert.deepEqual(empty(r.video), [null, false], '伺服器拒絕或同一張圖不演：當下拿掉'); await tick(1);
     const w = await r.watch(kind); assert.deepEqual([w.end, w.seen, r.asked.length], ['ended', true, 1], '下一次照演，沒演過的那支不重抓'); r.done();
   },
@@ -126,7 +127,7 @@ const RULES = {
   async 日記(mod, kind) {
     const step = kind === '傳送' ? 'travel' : 'service', r = rig(mod); await r.ready(); r.page.clock = 1000; r.side[kind].unlock(); r.page.clock = 1040; r.side[kind].unlock(); const p = r.play(kind); await tick(1); assert.deepEqual(r.log, [], '還沒看到畫面'); r.page.clock = 1250; r.video.frame(); assert.deepEqual(r.log, [[step, 250]], '從第一下按到第一格'); r.video.finish(); await p; r.side.傳送.stop();
     r.run(); await tick(); const q = r.play(kind); await tick(1); r.video.frame(); assert.equal(r.log.length, 1, '不是玩家按的（登入還原）：不記'); r.video.finish(); await q; r.side.傳送.stop(); r.run(); await tick();
-    r.video.instant = false; r.side[kind].unlock(); const w = r.play(kind); await tick(70); await w; assert.deepEqual(r.log.at(-1), [`${step}wait`], '走備用畫面'); r.done();
+    r.video.instant = false; r.side[kind].unlock(); const w = r.play(kind); await w; assert.deepEqual(r.log.at(-1), [`${step}wait`], '走備用畫面'); r.done();
   },
   async 傳送畫面的底圖(mod) {
     for (const first of KINDS) { const r = rig(mod, { first }); assert.equal(r.stills.length, 0, '沒有影片時不載圖'); await r.side.服務.preload(); await r.side.傳送.preload(); assert.deepEqual([r.stills.length, r.overlay.dataset.mediaState, r.overlay.dataset.mediaEnding, r.overlay.dataset.mediaLayout], [1, 'READY', 'stern', 'portrait'], '不論誰先要：載一次、狀態照寫'); r.done(); }
