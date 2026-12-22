@@ -13,7 +13,7 @@ const fulls = (response) => response.writes.filter((chunk) => eventOf(chunk) ===
 const fakeResponse = () => ({ writes: [], writeHead() {}, write(chunk) { this.writes.push(String(chunk)); return true; }, end() { this.writableEnded = true; }, once() {} });
 
 const DB = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
-const MIRROR_FIELDS = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
+const MIRROR_FIELDS = { rev: 4, mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
 
 function pushedRig({ clock = Date.now, loadMs = 0, fingerprint = () => DB, characters = [7] } = {}) {
   const transport = new FakeTransport();
@@ -24,7 +24,7 @@ function pushedRig({ clock = Date.now, loadMs = 0, fingerprint = () => DB, chara
     relay, clock, heartbeatMs: 60_000, changeCheckMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200,
     // Cold data (exp, levels, farm stats) differs on every read, so any reload would show up as a full.
     loadState: async (viewer) => { loads.set(viewer.characterId, (loads.get(viewer.characterId) ?? 0) + 1); await sleep(loadMs); return { status: 200, body: { character: { charId: viewer.characterId }, n: Math.random() } }; },
-    checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint(id)])),
+    checkChanges: async (ids) => new Map(ids.map((id) => [id, { full: fingerprint(id), version: { revision: '4' } }])), // PK-N5 2a: same revision
     log: (line) => logs.push(line),
   });
   broker.applySettings({ delta: true, safetyNetMs: 5000 });
@@ -76,7 +76,7 @@ test('a miss (mirror vs DB disagree past the grace) is logged and produces zero 
   const base = new Map([[7, raw(7)], [8, raw(8)]]);
   const loads = new Map(rig.loads);
   const snaps = rig.transport.snapshots.length;
-  db = DB.replace('|10|5|100|700', '|10|5|100|650'); // weight the push never reflected
+  db = DB.replace('|prt_fild08|', '|moc_fild01|'); // map (a transition field) the push never reflected
   now += 6000;
   await rig.broker.tick();
   await sleep(1300);
@@ -84,7 +84,7 @@ test('a miss (mirror vs DB disagree past the grace) is logged and produces zero 
   const logged = JSON.parse(rig.logs[0]);
   assert.equal(logged.event, 'g211.safety_miss');
   assert.equal(logged.characterId, 7);
-  assert.equal(logged.field, 'character.weight');
+  assert.equal(logged.field, 'character.map');
   assert.equal(rig.broker.metrics.safetyMisses, 1);
   for (const cid of [7, 8]) assert.equal(raw(cid), base.get(cid), `viewer ${cid}: no full, delta, cold or any frame written`);
   assert.deepEqual([...rig.loads], [...loads], 'no /api/state reload either');

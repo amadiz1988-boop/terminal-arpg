@@ -214,7 +214,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     if (mask && t - fadeAt >= GLASS.rub.fadeMs) { mask.fade((t - fadeAt) / 1000 / GLASS.rub.fogS); fadeAt = t; }
     if (mask && !mask.live()) { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = null; } // 霧都長回來了：貼圖還回去
   }
-  function wipeTexture(g) { // 擦痕圖有變就上傳（R8，一格一位元組；貼圖建一次 texStorage2D，之後只 texSubImage2D：每幀重建貼圖在手機上很貴）；沒有擦痕＝null
+  function wipeTexture(g) { // 先切到擦痕的貼圖位置再叫（上傳要綁貼圖；使用者 12/22 的閃爍：綁在髒污圖的位置）。擦痕圖有變就上傳（R8，一格一位元組；貼圖建一次 texStorage2D，之後只 texSubImage2D：每幀重建貼圖在手機上很貴）；沒有擦痕＝null
     const bytes = mask?.take();
     if (!mask || !bytes) return wipeTex;
     if (!wipeTex) {
@@ -281,7 +281,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, blur ? X.b.tex : input); g.uniform1i(c.uBlur, 1);
     g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, X.d.tex); g.uniform1i(c.uDrops, 2);
     g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, dirt.tex); g.uniform1i(c.uDirt, 3);
-    const wt = wipeTexture(g); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, wt); g.uniform1i(c.uWipe, 4); g.uniform1f(c.uWipeOn, wt ? 1 : 0);
+    g.activeTexture(g.TEXTURE4); const wt = wipeTexture(g); g.bindTexture(g.TEXTURE_2D, wt); g.uniform1i(c.uWipe, 4); g.uniform1f(c.uWipeOn, wt ? 1 : 0);
     const back = mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain)) * 1000; g.uniform1f(c.uDropLife, 1 - smooth(0.35 * back, back, t - inkAt)); // 擦痕裡的水滴：最後一筆後依雨量 2～5 秒一塊塊補回
     g.uniform1f(c.uSand, p.sand); g.uniform1f(c.uMist, p.mist); g.uniform1f(c.uRidge, 1 - smooth(800, 3500, t - inkAt)); g.uniform1f(c.uHaze, 1 - smooth(1200, 3800, t - inkAt)); // 推開的積水、濕玻璃微霧：最後一筆後 0.8～3.5 秒、1.2～3.8 秒回來（R5：4 秒內和周圍分不出來）
     g.uniform2f(c.uDropStep, 1 / X.d.w, 1 / X.d.h); g.uniform2f(c.uHero, h[0], h[1]); g.uniform1f(c.uDropsOn, water ? 1 : 0); g.uniform1f(c.uRain, p.rain); g.uniform1f(c.uWet, p.wet);

@@ -311,7 +311,7 @@ export const RULES = [
     w.run(32, script); assert.equal(w.frames.at(-1).d.shot, 'N4-high');
   }],
   ['POV（獵物的眼睛）：每次 ≤ 2.4 秒、兩次至少隔 50 秒、鏡頭就是那隻怪（牠自己隱藏）、主角在鏡頭前（不准空景）、結束接拉遠', mod => {
-    const w = melee(mod, 420000, { killMs: 9000 }), runs = []; let from = null;
+    const w = melee(mod, 420000, { killMs: 9000, upshot: false }), runs = []; let from = null; // upshot 關：驗 POV 自己的間隔（8dff066 起仰角環繞分走時段，POV 自然隔超過 50 秒，「不隔 50 秒」變異會存活）
     for (const f of w.frames) { if (f.d.shot === 'N6' && from === null) from = f; if (f.d.shot !== 'N6' && from !== null) { runs.push({ from: from.at, ms: f.at - from.at, next: f.d.shot, first: from }); from = null; } }
     assert.ok(runs.length >= 2, `420 秒內 POV 只出現 ${runs.length} 次`);
     for (const r of runs) {

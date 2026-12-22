@@ -22,14 +22,14 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 
 test('r14e3: misses only log ISO time, both compared versions and field paths; zero requests, resends or screen writes', async () => {
   const h = rig(), logs = [];
-  const fields = {phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
+  const fields = {rev: 42, phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
     supply: {}, hp: [10, 10], sp: [5, 5], zeny: 100, weight: [7, 10], kills: 3};
   const version = {revision: '42', updatedAt: '2026-10-16 00:00:00.000', farmStartId: '100', farmStopId: '', lastKillEventId: '107'};
   let checks = 0, snapshots = 0;
   h.broker.log = line => logs.push(JSON.parse(line));
   h.broker.checkChanges = async ids => {
     checks++;
-    return new Map(ids.map(id => [id, {full: mirrorFingerprint({...fields, hp: [9, 10], kills: 4}), version}]));
+    return new Map(ids.map(id => [id, {full: mirrorFingerprint({...fields, map: 'other', kills: 4}), version}]));
   };
   try {
     await settle();
@@ -44,7 +44,7 @@ test('r14e3: misses only log ISO time, both compared versions and field paths; z
     assert.equal(snapshots, 0, 'zero SNAP requests, even with a responsive hub');
     assert.equal(h.transport.calls.length, calls, 'zero SUB/RESUME/resend requests');
     assert.equal(h.response.writes.length, mark, 'zero events of any kind to the screen');
-    assert.deepEqual(logs.map(row => row.field), ['character.hp', 'state.kills']);
+    assert.deepEqual(logs.map(row => row.field), ['character.map', 'state.kills']); // PK-N5 2a: hp is not compared, map is
     for (const row of logs) {
       assert.equal(row.code, 'STATE_SSE_SAFETY_MISS');
       assert.equal(new Date(row.detectedAt).toISOString(), row.detectedAt);
@@ -64,11 +64,11 @@ test('r14e3: one safety tick compares at most 25 characters and rotates the same
   let now = 1_000_000, reads = 0;
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, clock: () => now}), slices = [];
   transport.up();
-  const fields = {phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
+  const fields = {rev: 42, phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
     supply: {}, hp: [10, 10], sp: [5, 5], zeny: 100, weight: [7, 10], kills: 3};
   const broker = new StateSseBroker({relay, clock: () => now, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 0,
     loadState: async viewer => {reads++; return {status: 200, body: {character: {charId: viewer.characterId}}};},
-    checkChanges: async ids => {slices.push([...ids]); return new Map(ids.map(id => [id, mirrorFingerprint({...fields, kills: 4})]));}, log() {}});
+    checkChanges: async ids => {slices.push([...ids]); return new Map(ids.map(id => [id, {full: mirrorFingerprint({...fields, kills: 4}), version: {revision: '42'}}]));}, log() {}});
   broker.applySettings({enabled: true, delta: true});
   const responses = [];
   try {
@@ -93,17 +93,19 @@ test('r14e3: one safety tick compares at most 25 characters and rotates the same
 test('r14e3: missing Native kills is a logged field gap; no farm-session evidence remains unknown', async () => {
   const h = rig(), logs = [];
   h.broker.checkChanges = null;
-  const fields = {phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
+  const fields = {rev: 42, phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
     supply: {}, hp: [10, 10], sp: [5, 5], zeny: 100, weight: [7, 10]};
   h.broker.log = line => logs.push(JSON.parse(line));
   try {
     await settle(); h.transport.emit(full(2, fields)); await h.advance();
     const mark = h.response.writes.length, reads = h.reads(), snaps = h.transport.snapshots.length;
-    h.broker.checkSafetyNet(7, mirrorFingerprint({...fields, kills: 4}));
+    // PK-N5 2a: a sample is compared only with the row's revision (= the mirror's); the version is logged as observed.
+    const version = {revision: '42'};
+    h.broker.checkSafetyNet(7, {full: mirrorFingerprint({...fields, kills: 4}), version});
     assert.deepEqual(logs.map(row => row.field), ['state.kills']);
-    assert.equal(logs[0].serverVersion, null, 'a plain fingerprint has no observed server version');
+    assert.deepEqual(logs[0].serverVersion, version, 'the observed server version is logged');
     assert.deepEqual(logs[0].nativeVersion, {epoch: 'e1', seq: 2});
-    h.broker.checkSafetyNet(7, mirrorFingerprint(fields) + '|');
+    h.broker.checkSafetyNet(7, {full: mirrorFingerprint(fields) + '|', version});
     assert.equal(logs.length, 1, 'no session: unknown kills does not become zero or a mismatch');
     assert.equal(h.reads(), reads); assert.equal(h.transport.snapshots.length, snaps);
     assert.equal(h.response.writes.length, mark);

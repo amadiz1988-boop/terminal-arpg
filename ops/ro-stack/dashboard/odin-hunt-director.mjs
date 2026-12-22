@@ -139,6 +139,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   const quiet = now => now - lastAct >= HUNT.hitQuietMs || now < lastAct;
   const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;
   const share = (key, now) => { let sum = 0, all = 0; for (const row of ledger) { const ms = Math.min(row.to, now) - Math.max(row.from, now - HUNT.windowMs); if (ms > 0) { all += ms; if (row.key === key) sum += ms; } } return all ? sum / all : 0; };
+  const skyShare = () => UPSHOT.share[cave() ? 0 : 1]; // 仰角環繞的目標佔比
   const predict = id => { const list = ttk.get(entity(id)?.job ?? 0); if (!list?.length) return 4000; const s = [...list].sort((a, b) => a - b); return s[(s.length - 1) >> 1]; };
   // 「下一隻」（C 機的主體，§4.5）：離主角 4～10 格、沒在打人、最靠近目標的那隻；只有目標一隻時回 null（改越過目標自己的肩）。
   function bystander(h) {
@@ -297,7 +298,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (opener) { opener.len = 2600; return bridge ? via(opener) : opener; }
     const prey = f && opening === 2 ? pool.filter(t => LINE[t.rig] === 'prey') : []; // 反應：怪這一側的兩台（C、D）裡照配額挑
     const lines = prey.length ? prey : pool.filter(t => !(lineRun >= 2 && take && LINE[t.rig] === LINE[take.rig]));
-    const score = t => (t.key === 'B8' ? UPSHOT.share[cave() ? 0 : 1] : QUOTA[t.key]) - share(t.key, now) + (now - (seenAt[t.key] ?? since) > STARVE[t.key] ? 1 : 0) - (t.key === 'B2' && t.id === lastArc ? 0.01 : 0); // 低的與高的弧輪流。第 2 包：弧的圓心是主角（r2），換目標不打斷它，不再因預估擊殺 <6 秒扣分（貼地弧 205 秒只出現 2 次的主因）
+    const score = t => (t.key === 'B8' ? skyShare() : QUOTA[t.key]) - share(t.key, now) + (now - (seenAt[t.key] ?? since) > STARVE[t.key] ? 1 : 0) - (t.key === 'B2' && t.id === lastArc ? 0.01 : 0); // 低的與高的弧輪流。第 2 包：弧的圓心是主角（r2），換目標不打斷它，不再因預估擊殺 <6 秒扣分（貼地弧 205 秒只出現 2 次的主因）
     const rows = (lines.length ? lines : pool).sort((a, b) => score(b) - score(a));
     if (!bridge) return rows[0];
     // 怪物的眼睛只能切進去；太久沒播的（STARVE；離上一刀 60 秒以上）與欠太多的仰角環繞也可以切進去（must：滑不過去也不留在原鏡）
@@ -517,7 +518,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   }
   function note(key, now) { const row = ledger.at(-1); if (row && row.key === key && now - row.to < 200) row.to = now; else ledger.push({ key, from: lastTick, to: now }); while (ledger.length && ledger[0].to < now - HUNT.windowMs) ledger.shift(); seenAt[key] = now; }
   function setFoe(id, now, blow) {
-    if (id === foe) { if (blow && !struck) { struck = true; if (take?.c === id || (take && LINE[take.rig] === 'land') ) wantCut = true; if (upshot() && share('B8', now) < UPSHOT.share[cave() ? 0 : 1]) wantCut = true; } return; } // 第一下：旁觀鏡的主角被打到、土地鏡遇到出手、還欠仰角環繞（交手後才排得進），都是換鏡點
+    if (id === foe) { if (blow && !struck) { struck = true; if (take?.c === id || (take && LINE[take.rig] === 'land') ) wantCut = true; if (upshot() && share('B8', now) < skyShare()) wantCut = true; } return; } // 第一下：旁觀鏡的主角被打到、土地鏡遇到出手、還欠仰角環繞（交手後才排得進），都是換鏡點
     // 固定開場（規則 6）只給平靜後的第一隻；連著打的跨怪接續、照配額排（§4.4）。每隻都重來的話，配額每 10 秒 3 切，10 秒一隻時每隻怪都是同樣三鏡。
     if (now - lastHit > HUNT.fightQuietMs) opening = 0;
     foe = id; struck = blow;
@@ -633,7 +634,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
           else if (((room || stuck) && quiet(tick)) || povOver) start(t, tick, !room);
         }
         // 洞穴的仰角環繞目標高（使用者 12/17：約 15～20%），一隻怪只活幾秒、等這一鏡播滿就來不及：欠很多時一交手就換過去
-        else if (calm && !comic && lostSince === null && struck && cave() && take.push && hold >= HUNT.subBeatMs && tick >= nextTry && UPSHOT.share[0] - share('B8', tick) > 0.08) {
+        else if (calm && !comic && lostSince === null && struck && cave() && take.push && hold >= HUNT.subBeatMs && tick >= nextTry && skyShare() - share('B8', tick) > 0.08) {
           const t = n8(h, pos(foe) ?? h); nextTry = tick + 500;
           if (t && !why(t, tick, true) && ((t.glide = glidePlan(t, tick)) || (room && quiet(tick)))) start(t, tick);
         }

@@ -62,7 +62,7 @@ function exportReaders(m, state, extraSql = () => '') {
     if (q.includes('FROM persistent_agent_live_entity')) return '';
     return extraSql(q);
   };
-  const context = { Number, JSON, Promise, Buffer, sql, decodeHexText: v => Buffer.from(String(v), 'hex').toString('utf8'),
+  const context = { Number, JSON, Promise, Buffer, sql, mirrorConfirms: () => false, stateSseBroker: {}, decodeHexText: v => Buffer.from(String(v), 'hex').toString('utf8'),
     persistentAgentReadModelSchemaUnavailable: () => false, persistentAgentLiveStatusSchemaUnavailable: () => false };
   for (const name of ['parsePersistentAgentLiveStatusRow', 'parseLiveCharacterRow', 'parseLiveInventoryRows', 'parseLiveSkillRows', 'parseLiveEntityRows', 'parseLiveQuestRows'])
     context[name] = runInNewContext(`(${fn(`function ${name}(`)})`, context);
