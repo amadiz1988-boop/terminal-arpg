@@ -189,6 +189,7 @@ export const DRONE_RULES = [
     assert.equal(mod.boxTop(boxes, 18 - r, 30), 10, '外擴 r 的邊上算');
     assert.equal(mod.boxTop(boxes, 18 - r - 0.01, 30), -Infinity, '外擴 r 以外不算'); assert.equal(mod.boxTop(boxes, 25, 31 + r + 0.01), -Infinity);
     assert.equal(mod.boxTop(boxes, 25, 29 - r), 15); assert.equal(mod.boxTop(boxes, 30 + r, 30), 15);
+    const many = [...boxes, [33, 33, 47, 47, 20]], at = mod.boxIndex(many); for (let x = 10; x < 52; x += 0.7) for (let y = 20; y < 52; y += 0.7) assert.equal(at(x, y), mod.boxTop(many, x, y), `分桶與逐一比要一樣 ${x},${y}`);
   }],
   ['7b 半徑涵蓋近裁面：393×805、412×915、1280×720 都滿足 r ≥ 近裁面角距 + 0.1（近裁面 1，Renderer.js:321）', mod => {
     for (const [w, h] of [[393, 805], [412, 915], [1280, 720]]) {

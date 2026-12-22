@@ -175,6 +175,12 @@ export function boxTop(boxes, x, y) {
   for (const [x0, y0, x1, y1, top] of boxes) if (x >= x0 - DRONE.r && x <= x1 + DRONE.r && y >= y0 - DRONE.r && y <= y1 + DRONE.r && top > v) v = top;
   return v;
 }
+// 同一件事、先分好 16 格一桶：自動探索一幀查幾千次，朱諾有 436 棵會搖的樹，不能每次逐一比。回傳 (x, y) → 最高點
+export function boxIndex(boxes) {
+  const at = new Map(), k = (i, j) => j * 4096 + i, r = DRONE.r;
+  for (const b of boxes) for (let j = (b[1] - r) >> 4; j <= (b[3] + r) >> 4; j++) for (let i = (b[0] - r) >> 4; i <= (b[2] + r) >> 4; i++) { const list = at.get(k(i, j)); if (list) list.push(b); else at.set(k(i, j), [b]); }
+  return (x, y) => { const list = at.get(k(x >> 4, y >> 4)); return list ? boxTop(list, x, y) : -Infinity; };
+}
 
 // ---- 飛行框、高度上限、鏡片（PLAN §3）
 // walk：可走格的外接矩形 [x0, y0, x1, y1]；W、H：地圖格數。

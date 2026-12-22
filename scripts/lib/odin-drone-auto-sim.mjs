@@ -12,8 +12,8 @@ function roughKind(raw, w) {
 }
 // 原始資料 → 舞台交給空拍機的世界（odin-hunt-stage.mjs world()）
 export function stageWorld(raw, w) {
-  const topR = w.topR; let topMax = -Infinity; for (const v of topR) if (v !== DroneMod.EMPTY) topMax = Math.max(topMax, v / DroneMod.DRONE.unit);
-  return { ground: (x, y) => { const g = w.cellG(x, y); return Number.isFinite(g) ? g : 0; }, pillar: (x, y) => DroneMod.pillarAt(topR, raw.W, raw.H, x, y), topMax, box: raw.box, gMax: raw.gMax, gMin: w.gMin, map: { W: raw.W, H: raw.H }, kind: roughKind(raw, w), real: { ground: (x, y) => w.cellG(x, y), pillar: (x, y) => w.solid(x, y), size: { W: raw.W, H: raw.H } } };
+  const topR = w.topR, anims = raw.anims ?? [], animAt = DroneMod.boxIndex(anims); let topMax = anims.reduce((v, b) => Math.max(v, b[4]), -Infinity); for (const v of topR) if (v !== DroneMod.EMPTY) topMax = Math.max(topMax, v / DroneMod.DRONE.unit);
+  return { ground: (x, y) => { const g = w.cellG(x, y); return Number.isFinite(g) ? g : 0; }, pillar: (x, y) => Math.max(DroneMod.pillarAt(topR, raw.W, raw.H, x, y), animAt(x, y)), topMax, box: raw.box, gMax: raw.gMax, gMin: w.gMin, map: { W: raw.W, H: raw.H }, kind: roughKind(raw, w), real: { ground: (x, y) => w.cellG(x, y), pillar: (x, y) => w.solid(x, y), size: { W: raw.W, H: raw.H } } };
 }
 // 人物站的地方：照種子抽一格可走的（框內縮 6 格）
 export function stand(raw, w, seed) { const R = AutoMod.rng(seed * 7919), b = raw.box; for (let k = 0; k < 5000; k++) { const x = R.range(b.x0 + 6, b.x1 - 6), y = R.range(b.y0 + 6, b.y1 - 6); if (w.walkable(x, y)) return [x, y]; } return null; }
@@ -51,7 +51,7 @@ export function measure(world, table, frames, { subjects = table?.subjects ?? []
       face = !g && f.kind !== 'gate' && auto.walled(world, f.eye, f.yaw, f.pitch) >= 3 ? face + 0.2 : 0; o.facing = Math.max(o.facing, face); // 滿畫面都是 10 格內的牆，連續最長幾秒（正要穿過的城門不算：柱高圖看不出門洞是空的）
       const kindAt = kinds ? (x, y) => kinds.data[(Math.max(0, y) >> 2) * kinds.cw + (Math.max(0, x) >> 2)] ?? 1 : world.kind, v = world.real ? auto.survey(world.real, kindAt, f.eye, f.yaw, f.pitch, 13, aspect, f.fov / 2, 0, 0.03) : { sky: 0, black: 0, near: 0, house: 1 };
       o.black = Math.max(o.black, v.black * 100); if (v.black > 0.002) o.blackSec += 0.2; o.house += v.house * 100; shots++; // 黑面最多佔幾％、出現幾秒；房子與地標平均佔幾％
-      bare = v.house < 0.08 && !ok ? bare + 0.2 : 0; o.bare = Math.max(o.bare, bare); crowd = v.near > 0.3 && !g ? crowd + 0.2 : 0; o.crowd = Math.max(o.crowd, crowd); // 房子不到 8%、也沒有認得出的主體（只剩牆、天空、地板）最長幾秒；近物貼滿三成以上最長幾秒
+      bare = v.house < 0.08 && !(ok && v.sky < 0.7) ? bare + 0.2 : 0; o.bare = Math.max(o.bare, bare); crowd = v.near > 0.3 && !g ? crowd + 0.2 : 0; o.crowd = Math.max(o.crowd, crowd); // 房子不到 8%、也沒有認得出的主體（只剩牆、天空、地板；或天空佔七成以上）最長幾秒；近物貼滿三成以上最長幾秒
       const r = reach(world, f), far = Math.min(60, 0.24 * Math.min(world.box.x1 - world.box.x0, world.box.y1 - world.box.y0));
       const close = g || r <= 27 || seen.some(s => Math.hypot(s.x - f.eye[0], s.y - f.eye[1]) <= auto.closeTo(s) * 1.35); // 近：正中央 27 格內，或入鏡的主體快佔滿直式畫面
       if (close) { o.near += 0.2; if (phase === 'far') phase = 'near'; } else if (r >= far) { o.far += 0.2; if (phase === 'near' && farSeen) o.cycles++; phase = 'far'; farSeen = 1; }

@@ -85,7 +85,7 @@ async function extractInPage({ map, aliases }) {
     for (let c = 0; c < 8; c++) { const p = [c & 1 ? b.max[0] : b.min[0], c & 2 ? b.max[1] : b.min[1], c & 4 ? b.max[2] : b.min[2]];
       const gx = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], gy = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], gz = M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14];
       x0 = Math.min(x0, gx - 0.5); x1 = Math.max(x1, gx - 0.5); y0 = Math.min(y0, gz - 0.5); y1 = Math.max(y1, gz - 0.5); h0 = Math.min(h0, -gy); h1 = Math.max(h1, -gy); }
-    if ([x0, x1, y0, y1, h0, h1].every(Number.isFinite)) inst.push({ f: m.filename, box: [x0, y0, x1, y1, h0, h1], rot: m.rotation[1] });
+    if ([x0, x1, y0, y1, h0, h1].every(Number.isFinite)) inst.push({ f: m.filename, box: [x0, y0, x1, y1, h0, h1], rot: m.rotation[1], a: mo.hasAnimation?.() ? 1 : 0 }); // a：會動的模型，不在合併頂點裡（MapLoader.js:501）
   }
   const d = window.stage.diagnostics().drone;
   return { W: job.W, H: job.H, ground: b64(job.ground), top: b64(top), under: b64(under), types: b64(types), water: w.water?.level ? -w.water.level : null, inst, box: d.box, gMax: d.gMax, topMax: d.topMax };

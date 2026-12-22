@@ -15,6 +15,7 @@ async function verdict(mod) {
 
 // [名稱, 原文（檔內恰一次）, 變異]
 const MUTANTS = [
+  ['分桶漏掉外擴 r（跨桶邊上的方盒看不到）', 'i = (b[0] - r) >> 4; i <= (b[2] + r) >> 4', 'i = b[0] >> 4; i <= b[2] >> 4'],
   // 柱高圖
   ['柱子：同一根取第一個三角形（不取最高）', 'if (v > top[at]) top[at] = v;', 'if (top[at] === EMPTY) top[at] = v;'],
   ['柱子：高度往下取整（屋頂高 0.1 格內的會被擦過）', 'Math.ceil(hi * DRONE.unit)', 'Math.floor(hi * DRONE.unit)'],

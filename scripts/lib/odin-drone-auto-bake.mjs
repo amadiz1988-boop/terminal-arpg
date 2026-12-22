@@ -4,9 +4,9 @@
 // ②門洞：可走、上面有屋頂、淨空夠空拍機平飛穿過、兩頭都通的直線（gatesOf）。
 // 原廠對照：RO 客戶端的地圖沒有任何地標／鏡頭資料（只有 RSW 模型清單，Loaders/World.js:190-205）；模型分類照畫面增強烘焙同一做法，看原廠 RSM 檔名
 //   （韓文就是物件名，bake-odin-gfx-scene.mjs:3-5）。柱高圖、飛行框都 import 手動空拍機同一份函式（odin-drone.mjs），不另寫一套。
-import { DRONE, EMPTY, dilate } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
+import { boxesOf, boxIndex, DRONE, EMPTY, dilate } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
 
-export const ALGO = 'town-auto-4'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
+export const ALGO = 'town-auto-5'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
 export const BAKE = Object.freeze({
   frontSpread: 60, // 正面 ±60°（r4 使用者：要拍到正面）
   buildingMinR: 6, // 建築類（宮殿、教堂、店、公會…）外接圓半徑 < 6 格不當主體
@@ -24,7 +24,7 @@ const LEX = [
   [/신전|피라미드|스핑크스/, 'temple', '神殿', 3],
   [/불상|부처/, 'statue', '佛像', 3],
   [/^절|사원|사찰|파고다/, 'temple', '寺院', 3],
-  [/수도원/, 'temple', '修道院', 3], [/신사입구|신사$/, 'temple', '神社', 3], [/천수각/, 'castle', '天守閣', 3], [/곤륜(천|풍|지)$|중정문/, 'palace', '崑崙殿', 3],
+  [/수도원(?!나무)/, 'temple', '修道院', 3], [/신사입구|신사$/, 'temple', '神社', 3], [/천수각/, 'castle', '天守閣', 3], [/곤륜(천|풍|지)$|중정문/, 'palace', '崑崙殿', 3],
   [/카지노/, 'hall', '賭場', 3], [/카프라본사/, 'hall', '卡普拉總部', 3], [/추장집/, 'hall', '酋長家', 3],
   [/등대/, 'tower', '燈塔', 3],
   [/풍차/, 'tower', '風車', 3],
@@ -61,7 +61,8 @@ export function decodeRaw(raw) {
   const bin = (s, T) => { const b = Buffer.from(s, 'base64'); return new T(b.buffer, b.byteOffset, b.byteLength / T.BYTES_PER_ELEMENT); };
   const ground = typeof raw.ground === 'string' ? bin(raw.ground, Float32Array) : raw.ground, top = typeof raw.top === 'string' ? bin(raw.top, Int16Array) : raw.top;
   const types = typeof raw.types === 'string' ? bin(raw.types, Uint8Array) : raw.types, under = typeof raw.under === 'string' ? bin(raw.under, Int16Array) : raw.under;
-  return { ...raw, ground, top, types, under, dark: typeof raw.dark?.dark === 'string' ? { ...raw.dark, dark: bin(raw.dark.dark, Uint8Array) } : raw.dark };
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], anims = raw.inst.filter(i => i.a).flatMap(({ box: [x0, y0, x1, y1, h0, h1] }) => boxesOf({ min: [x0 + 0.5, -h1, y0 + 0.5], max: [x1 + 0.5, -h0, y1 + 0.5] }, [I])); // 會動的模型（鐘樓、飛空艇、有招牌的店）：舞台當方盒擋（odin-hunt-stage.mjs anims），這裡同一份
+  return { ...raw, anims, ground, top, types, under, dark: typeof raw.dark?.dark === 'string' ? { ...raw.dark, dark: bin(raw.dark.dark, Uint8Array) } : raw.dark };
 }
 
 // 世界查詢（實體座標：格中心是整數；柱子 0.5 格一根，同 odin-drone.mjs pillarAt）
@@ -70,15 +71,15 @@ export function worldOf(raw) {
   const topR = dilate(top, PW, PH);
   const cellG = (x, y) => { const i = Math.round(x), j = Math.round(y); if (i < 0 || j < 0 || i >= W || j >= H) return -Infinity; return Math.max(ground[j * W + i], water); };
   const col = (arr, x, y) => { const i = Math.floor((x + 0.5) * P), j = Math.floor((y + 0.5) * P); if (i < 0 || j < 0 || i >= PW || j >= PH) return -Infinity; const v = arr[j * PW + i]; return v === EMPTY ? -Infinity : v / DRONE.unit; };
-  const solid = (x, y) => Math.max(cellG(x, y), col(top, x, y)); // 這一點最高的實體（地面或模型）
+  const anims = raw.anims ?? [], animAt = boxIndex(anims), realAt = boxIndex(anims.map(([x0, y0, x1, y1, t]) => [x0 + DRONE.r, y0 + DRONE.r, x1 - DRONE.r, y1 - DRONE.r, t])), solid = (x, y) => Math.max(cellG(x, y), col(top, x, y), realAt(x, y)); // 這一點最高的實體（地面或模型）
   const walkable = (x, y) => { const i = Math.round(x), j = Math.round(y); return i >= 0 && j >= 0 && i < W && j < H && (types[j * W + i] & 2) !== 0; };
   let gMin = Infinity; for (let i = 0; i < ground.length; i++) gMin = Math.min(gMin, ground[i]);
-  const floorAt = (x, y) => { const r = DRONE.r; return Math.max(Math.max(cellG(x, y), cellG(x - r, y - r), cellG(x + r, y - r), cellG(x - r, y + r), cellG(x + r, y + r)) + DRONE.clear, col(topR, x, y) + r + DRONE.roof); };
-  return { W, H, cellG, solid, walkable, floorAt, topR, gMin, box: raw.box, colTop: (x, y) => col(topR, x, y) };
+  const floorAt = (x, y) => { const r = DRONE.r; return Math.max(Math.max(cellG(x, y), cellG(x - r, y - r), cellG(x + r, y - r), cellG(x - r, y + r), cellG(x + r, y + r)) + DRONE.clear, Math.max(col(topR, x, y), animAt(x, y)) + r + DRONE.roof); };
+  return { W, H, cellG, solid, walkable, floorAt, topR, gMin, box: raw.box, colTop: (x, y) => Math.max(col(topR, x, y), animAt(x, y)) };
 }
 
 // ---- ① 主體
-const WALL = /벽|담|울타리|기둥|받침|바닥|계단/; // 城牆、圍牆、柱、台階：就算名字裡有「宮」「城」也不是主體（斐揚 뉴궁외벽＝宮殿外牆）
+const WALL = /벽|담|울타리|기둥|받침|바닥|계단|바늘/; // 城牆、圍牆、柱、台階、鐘的指針：就算名字裡有「宮」「城」也不是主體（斐揚 뉴궁외벽＝宮殿外牆）
 export function classify(name) {
   if (WALL.test(name) && !/시계탑/.test(name)) return null;
   for (const [re, kind, label, tier] of LEX) if (re.test(name)) return { kind, label, tier };
@@ -149,6 +150,7 @@ export function subjectsOf(raw, w, over = {}) {
     if (drop.some(d => Math.hypot(d.x - x, d.y - y) <= d.r)) continue;
     if (x < w.box.x0 || x > w.box.x1 || y < w.box.y0 || y > w.box.y1) continue;
     const g = w.cellG(x, y), Hh = Math.max(2, c.top - g), R = Math.min(30, Math.max(3, Math.hypot(c.box[2] - c.box[0], c.box[3] - c.box[1]) / 2));
+    if (Hh < 4 && c.kind !== 'fountain' && c.kind !== 'bridge') continue; // 貼地的（崑崙殿的泉、普隆德拉的門檻）看不出是什麼
     if (BUILDING.has(c.kind) && R < BAKE.buildingMinR) continue; // 建築類太小＝建築群裡的小構件（斐揚 궁2 半徑 3.4：一段石階），不是地標（r4 樣片）
     out.push({ kind: c.kind, label: c.label, tier: c.tier, x, y, z: g + Hh * 0.5, g, R, H: Hh, box: c.box, names: [...new Set(c.names)], rot: c.rots[0] ?? 0 });
   }
@@ -243,7 +245,10 @@ export function kindsOf(raw, w) {
 const rle = a => { const out = []; for (let i = 0; i < a.length;) { let n = 1; while (i + n < a.length && a[i + n] === a[i]) n++; out.push(a[i] + n.toString(36)); i += n; } return out.join(','); };
 
 export function bakeMap(map, rawIn, over = {}) {
-  const raw = decodeRaw(rawIn), w = worldOf(raw), subjects = subjectsOf(raw, w, over).map(s => ({ ...s, ...frontOf(s, w) })), gates = gatesOf(raw, w), kinds = kindsOf(raw, w);
+  const raw = decodeRaw(rawIn), w = worldOf(raw);
+  // 模型外框會比真的高很多（艾音布羅克鐵塔外框 30 格、畫面上沒有塔；崑崙殿的泉 30 格其實貼地）：高度一律改用框內實際最高的柱子
+  raw.inst = raw.inst.map(i => { const [x0, y0, x1, y1, h0, h1] = i.box; let top = -Infinity; for (let y = y0; y <= y1; y += 0.5) for (let x = x0; x <= x1; x += 0.5) top = Math.max(top, w.solid(x, y)); return Number.isFinite(top) ? { ...i, box: [x0, y0, x1, y1, h0, Math.min(h1, top)] } : i; });
+  const subjects = subjectsOf(raw, w, over).map(s => ({ ...s, ...frontOf(s, w) })), gates = gatesOf(raw, w), kinds = kindsOf(raw, w);
   return { w, subjects, gates, kinds, report: { summary: { subjects: subjects.length, tiers: [3, 2, 1].map(t => subjects.filter(s => s.tier === t).length), gates: gates.length },
     subjects: subjects.map(s => ({ label: s.label, kind: s.kind, tier: s.tier, at: [Math.round(s.x), Math.round(s.y)], R: +s.R.toFixed(1), H: +s.H.toFixed(1), front: s.front, spread: s.spread, names: s.names })), gates: gates.map(g => g.map(v => (typeof v === 'number' ? +v.toFixed(1) : v))) } };
 }

@@ -33,7 +33,7 @@ import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
 import { trackGlState } from './odin-gfx.mjs';
-import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO } from './odin-drone.mjs';
+import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxIndex, createGyro, GYRO } from './odin-drone.mjs';
 import { createAutoPilot, decodeTable, noteOpen, readOpen, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
 
 // 地圖外圈的純黑地面（BLACK／BACKSIDE 貼圖，中控 12/22「不准露出黑面」）：空拍機開著時不畫，露出後面的天空與地平線霧色——原廠「沒有地面」的格子本來就是這樣顯示；
@@ -184,6 +184,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     try { anims = anims.concat(boxesOf(data.box, data.instances)); } catch { /* a model without a box: not solid */ }
     return addAnimated.call(this, gl, data);
   };
+  let animAt = null, animOf = null; const animTop = (x, y) => { if (animOf !== anims) { animOf = anims; animAt = boxIndex(anims); } return animAt(x, y); };
   const animMax = () => anims.reduce((v, b) => Math.max(v, b[4]), -Infinity);
   function kind(x, y) { // 自動探索沒有烘焙表時的粗估（表在 odin-drone-auto.mjs decodeTable）
     const i = Math.floor(x / 8), j = Math.floor(y / 8); if (top && top[Math.round(y) * topW + Math.round(x)] - Altitude.getCellHeight(x, y) > 5) return 2;
@@ -191,7 +192,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     return 1;
   }
   const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height), auto: { createAutoPilot, walkers, recentOpen: () => readOpen(globalThis.localStorage), noteOpen: name => noteOpen(globalThis.localStorage, name) },
-    world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(col.coarse ? col.coarse(x, y) : pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax, gMin: col.gMin, map: { W: col.W, H: col.H }, kind } : null) });
+    world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(col.coarse ? col.coarse(x, y) : pillarAt(col.topR, col.W, col.H, x, y), animTop(x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax, gMin: col.gMin, map: { W: col.W, H: col.H }, kind } : null) });
   // 進入前的鏡頭、鏡片、遮蔽淡化（PLAN 驗收 16：結束後全部還原）。遮蔽淡化照原廠第一人稱的規則關掉（OccluderFade.js:98；PLAN §1.1），只在還是我們設的 off 時才還原。
   let before = null, fadeWas = null, note = null, noteTimer = null, landed = false; // landed：舞台自己結束的（頁面接著會關沉浸鈕，鏡頭已還原，不再重設）
   const fadeOff = () => { if (fadeWas === null) { fadeWas = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; } };
