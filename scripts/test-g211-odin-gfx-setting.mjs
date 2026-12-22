@@ -173,6 +173,8 @@ void test('app.js syncGfxControls：勾選、玻璃停用、狀態字（標準�
   const keep = prefs => { c.audioPrefs = prefs; vm.runInContext('this.sync()', c); return el.status.textContent; }; // 不動 gfxStepped：設定一變就清
   run({}); c.gfxStepped = true; assert.equal(keep({ gfxEnhance: 'std' }), '手機較吃力，已自動切到省電', 'same setting: kept');
   assert.equal(keep({ gfxEnhance: 'save' }), '目前：省電'); assert.equal(keep({ gfxEnhance: 'std' }), '目前：標準', 'changed and back: 標準 starts over');
+  const told = pick(/onGfxLevel: level => \{[^}]*\}/).slice('onGfxLevel: '.length); // 舞台換級時叫的那個（app.js loadOdinRblStage）；快的那條會還，還完就不能再說「已自動切到省電」
+  vm.runInContext(`(${told})(2)`, c); assert.equal(el.status.textContent, '手機較吃力，已自動切到省電'); vm.runInContext(`(${told})(1)`, c); assert.equal(el.status.textContent, '目前：標準', '還回第 1 級');
 });
 
 void test('標準（R1b）：視窗對齊後（hold）— 慢窗中間隔一個快窗不算連續；hold 清掉慢窗連數、重給 settle；回標準也重給 settle', () => withBake(async () => {

@@ -1,0 +1,82 @@
+// G8L-211 怪群開得起來（第 3 項）：忙完一定恢復、連打 5 波不累積。
+// 規則（工作單 g211-swarm-ready 第 3 項）：30 隻打 60 秒 → 剩 0 隻，10 秒內每格工作量回到開始時的水準；連續 5 波，貼圖、特效、數字、監聽器…數量回到起點。
+// 真舞台、真原廠畫面迴圈、真的特效與傷害模組（lib/swarm-recovery-page.mjs）；步進時鐘，量次數不量毫秒。改壞的版本（MUTANTS）同一套判定必須紅。
+import assert from 'node:assert/strict';
+import test, { after, before } from 'node:test';
+import { chromium } from 'playwright';
+import { leakProbe } from './lib/leak-probe.mjs';
+import { glCounter, recoveryServer, stepClock } from './lib/swarm-recovery-page.mjs';
+
+let browser;
+before(async () => { browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); });
+after(async () => { await browser?.close(); });
+
+// 先打一小波：著色器、共用貼圖這些只建一次的先建好，再放掉快取（原廠檔案快取 30 秒、特效類別 10 秒），這時候才是「起點」
+const battle = async ([seconds, waves]) => {
+  const { run, away, swarm, look } = window.__page.do;
+  swarm(30); await run(3000); swarm(0); await away(45000);
+  const start = await look(); swarm(30); await run(seconds * 1000 - 1000); const busy = await look(); swarm(0);
+  const back = []; for (let s = 1; s <= 10; s++) back.push(await look());
+  await away(45000); const wave = [];
+  for (let w = 0; w < waves; w++) { swarm(30); await run(4000); swarm(0); await away(45000); wave.push(await look()); }
+  return { start, busy, back, wave };
+};
+async function scene({ mutate, play = battle, args = [60, 5] } = {}) {
+  const server = await recoveryServer({ mutate }), context = await browser.newContext({ viewport: { width: 160, height: 208 } }), page = await context.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  try {
+    for (const f of [stepClock, leakProbe, glCounter]) await page.addInitScript(f);
+    await page.goto(server.url);
+    for (const end = Date.now() + 240000; ;) { const s = await page.evaluate(() => ({ ready: window.__page?.ready, error: window.__page?.error })); assert.ok(!s.error, s.error); if (s.ready) break; assert.ok(Date.now() < end, '舞台四分鐘沒開起來'); await new Promise(r => setTimeout(r, 500)); }
+    const seen = await page.evaluate(play, args);
+    return { ...seen, errors };
+  } finally { await context.close(); await server.close(); }
+}
+const near = (now, was) => now <= was * 1.02 + 0.5; // 主角待機動作每秒的張數不一定整除，差一筆以內算一樣
+function judge({ start, busy, back, wave, errors }) {
+  assert.ok(busy.work.draws > start.work.draws * 3 && busy.live.effects > 20 && busy.live.numbers > 20, `有在忙：${JSON.stringify(busy)}`);
+  assert.equal(start.level, 1, '技能光開著'); assert.equal(busy.level, 1);
+  const at = back.findIndex(b => Object.keys(start.work).every(k => near(b.work[k], start.work[k])) && ['effects', 'numbers', 'counted', 'events', 'actors'].every(k => b.live[k] <= start.live[k]));
+  assert.ok(at >= 0, `10 秒內沒有回到開始時的水準：開始 ${JSON.stringify([start.work, start.live])} 第 10 秒 ${JSON.stringify([back[9].work, back[9].live])}`);
+  for (const b of back.slice(at)) for (const k of Object.keys(start.work)) assert.ok(near(b.work[k], start.work[k]), `回來之後又變多：${k} ${b.work[k]}`);
+  for (const [i, w] of wave.entries()) {
+    for (const k of Object.keys(start.live)) assert.ok(w.live[k] <= start.live[k], `第 ${i + 1} 波之後 ${k}：${start.live[k]} → ${w.live[k]}`);
+    for (const k of Object.keys(start.work)) assert.ok(near(w.work[k], start.work[k]), `第 ${i + 1} 波之後每格 ${k}：${start.work[k]} → ${w.work[k]}`);
+  }
+  assert.deepEqual(errors, []);
+  return at + 1;
+}
+
+test('30 隻打 60 秒再清空：10 秒內每格工作量回到開始時；再打 5 波，存活數都回到起點', { timeout: 900000 }, async () => {
+  const seen = await scene(), at = judge(seen), line = r => JSON.stringify({ ...r.work, ...r.live });
+  console.log(`開始 ${line(seen.start)}\n忙的時候 ${line(seen.busy)}\n清空後第 ${at} 秒回到開始時\n第 5 波之後 ${line(seen.wave[4])}`);
+});
+
+// 斷界定格約 7 秒、合上時 30 隻同一刻倒下（工作單第 4 項）：那 7 秒不是卡，兩支降級都不准動；倒下之後 10 秒內回到開始時
+const strike = async () => { const { run, swarm, look, freeze } = window.__page.do, cuts = []; await run(3000); const start = await look(); for (let i = 0; i < 3; i++) { swarm(30); await run(4000); await freeze(6920); const after = await look(); await run(9000); cuts.push({ after, later: await look() }); } swarm(0); return { start, cuts }; };
+function judgeStrike({ start, cuts, errors }) {
+  for (const [i, { after, later }] of cuts.entries()) {
+    assert.deepEqual([after.level, after.cap], [1, 0], `第 ${i + 1} 刀：定格那段被當成卡，畫面增強 ${after.level}、怪群上限 ${after.cap}`); assert.ok(after.live.actors > 20, '30 隻正在倒下');
+    for (const k of ['effects', 'numbers', 'counted', 'events', 'actors']) assert.ok(later.live[k] <= start.live[k], `第 ${i + 1} 刀之後 10 秒 ${k}：${start.live[k]} → ${later.live[k]}`); for (const k of Object.keys(start.work)) assert.ok(near(later.work[k], start.work[k]), `第 ${i + 1} 刀之後 10 秒每格 ${k}：${start.work[k]} → ${later.work[k]}`);
+  }
+  assert.deepEqual(errors, []);
+}
+test('斷界定格 7 秒、30 隻同一刻倒下，連續三刀：不降級，10 秒內回到開始時', { timeout: 600000 }, async () => { judgeStrike(await scene({ play: strike })); });
+test('改壞也抓得到：定格那段當成卡（場景沒畫沒有告訴降級器）', { timeout: 600000 }, async () => {
+  const seen = await scene({ play: strike, mutate: { 'odin-rbl-stage.mjs': ['if (drawn === shown) { gfx?.rest(); mobSwarm.rest(); } shown = drawn;', ''] } }); assert.throws(() => judgeStrike(seen), /定格那段被當成卡/);
+});
+
+// [改壞什麼, 檔, 原文, 換成]：每一種「放大」或「不還」都要被同一套判定抓到
+const MUTANTS = [
+  ['晚一步放的特效從來沒放（技能光）', 'odin-gfx.mjs', 'for (const [f, self, args] of late.splice(0)) f.apply(self, args); }', '}'],
+  ['演完的傷害數字沒刪貼圖', 'vendor/rbl/Renderer/Effects/Damage.js', 'if (damage.isDisposable) {\n\t\t\t\t\tgl.deleteTexture(damage.texture);\n\t\t\t\t}', ''],
+  ['怪群特效名額沒還', 'odin-mob-swarm.mjs', 'if (mine === gen) effects--;', ''],
+  ['特效類別的著色器留著不還', 'odin-mob-swarm.mjs', 'for (const [C, p] of pending) if (t >= p.at) release(C);', ''],
+  ['每加一個特效就多掛一個監聽', 'odin-gfx.mjs', '    return fxAdd.apply(this, arguments); // oxlint-disable-line', '    window.addEventListener("resize", () => effect); return fxAdd.apply(this, arguments); // oxlint-disable-line'],
+  ['補畫的清單沒清（每格重畫以前的）', 'odin-gfx.mjs', 'let r, drawn, after; calls = [];', 'let r, drawn, after; calls = (globalThis.__keep ??= []);'],
+];
+for (const [name, file, from, to] of MUTANTS) test(`改壞也抓得到：${name}`, { timeout: 600000 }, async () => {
+  const seen = await scene({ mutate: { [file]: [from, to] }, args: [6, 2] }); let why = null;
+  try { judge(seen); } catch (error) { why = String(error.message).split('\n')[0]; }
+  assert.ok(why, '沒有抓到'); console.log(`抓到｜${name}｜${why.slice(0, 160)}`);
+});
