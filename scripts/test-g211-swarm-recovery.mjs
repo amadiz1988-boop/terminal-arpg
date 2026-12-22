@@ -15,11 +15,11 @@ after(async () => { await browser?.close(); });
 const battle = async ([seconds, waves]) => {
   const { run, away, swarm, look } = window.__page.do, rest = async () => { swarm(0); await run(5000, 30); await away(45000); }; // 先演完，再等原廠的檔案快取清掉（MemoryManager.js：每 10 秒看一次、30 秒沒用到的）
   swarm(30); await run(3000); await rest();
-  const start = await look(); swarm(30); await run(seconds * 1000 - 1000); const busy = await look(); swarm(0);
+  const start = await look(); swarm(30); await run(4000); const early = await look(2000); await run(seconds * 1000 - 8000); const busy = await look(2000); swarm(0); // 2 秒＝四種招式輪一遍
   const back = []; for (let s = 1; s <= 10; s++) back.push(await look());
   await away(45000); const wave = [];
   for (let w = 0; w < waves; w++) { swarm(30); await run(4000); await rest(); wave.push(await look()); }
-  return { start, busy, back, wave };
+  return { start, early, busy, back, wave };
 };
 async function scene({ mutate, play = battle, args = [60, 5] } = {}) {
   const server = await recoveryServer({ mutate }), context = await browser.newContext({ viewport: { width: 160, height: 208 } }), page = await context.newPage(), errors = [];
@@ -33,8 +33,10 @@ async function scene({ mutate, play = battle, args = [60, 5] } = {}) {
   } finally { await context.close(); await server.close(); }
 }
 const near = (now, was) => now <= was * 1.02 + 0.5; // 主角待機動作每秒的張數不一定整除，差一筆以內算一樣
-function judge({ start, busy, back, wave, errors }) {
+function judge({ start, early, busy, back, wave, errors }) {
+  for (const k of ['effects', 'numbers', 'counted', 'events']) assert.equal(start.live[k], 0, `起點就要乾淨：${k} ${start.live[k]}`);
   assert.ok(busy.work.draws > start.work.draws * 3 && busy.live.actors > 20 && busy.live.textures > start.live.textures, `有在忙：${JSON.stringify(busy)}`);
+  for (const k of ['calls', 'draws', 'uploads']) assert.ok(busy.work[k] <= early.work[k] * 1.3, `越打越多：每格 ${k} ${early.work[k]} → ${busy.work[k]}`);
   assert.equal(start.level, 1, '技能光開著'); assert.equal(busy.level, 1);
   const at = back.findIndex(b => Object.keys(start.work).every(k => near(b.work[k], start.work[k])) && ['effects', 'numbers', 'counted', 'events', 'actors'].every(k => b.live[k] <= start.live[k]));
   assert.ok(at >= 0, `10 秒內沒有回到開始時的水準：開始 ${JSON.stringify([start.work, start.live])} 第 10 秒 ${JSON.stringify([back[9].work, back[9].live])}`);
@@ -71,12 +73,12 @@ test('改壞也抓得到：定格那段當成卡（場景沒畫沒有告訴降�
 const MUTANTS = [
   ['晚一步放的特效從來沒放（技能光）', 'odin-gfx.mjs', 'for (const [f, self, args] of late.splice(0)) f.apply(self, args); }', '}', /textures|effects/],
   ['演完的傷害數字沒刪貼圖', 'vendor/rbl/Renderer/Effects/Damage.js', 'if (damage.isDisposable) {\n\t\t\t\t\tgl.deleteTexture(damage.texture);\n\t\t\t\t}', '', /textures/],
-  ['怪群特效名額沒還', 'odin-mob-swarm.mjs', 'if (mine === gen) effects--;', '', /有在忙/], // 名額很快用光，特效再也不出來
+  ['怪群特效名額沒還', 'odin-mob-swarm.mjs', 'if (mine === gen) effects--;', '', /counted/],
   ['每加一個特效就多掛一個監聽', 'odin-gfx.mjs', '    return fxAdd.apply(this, arguments); // oxlint-disable-line', '    window.addEventListener("resize", () => effect); return fxAdd.apply(this, arguments); // oxlint-disable-line', /listeners/],
-  ['補畫的清單沒清（每格重畫以前的）', 'odin-gfx.mjs', 'let r, drawn, after; calls = [];', 'let r, drawn, after; calls = (globalThis.__keep ??= []);', /沒有回到開始時|每格/],
+  ['補畫的清單沒清乾淨（每格多重畫兩個以前的）', 'odin-gfx.mjs', 'let r, drawn, after; calls = [];', 'let r, drawn, after; calls = (globalThis.__keep ??= []); calls.length = Math.min(calls.length, frames * 2);', /越打越多/],
 ];
 for (const [name, file, from, to, what] of MUTANTS) test(`改壞也抓得到：${name}`, { timeout: 600000 }, async () => {
-  const seen = await scene({ mutate: { [file]: [from, to] }, args: [6, 2] }); let why = '';
+  const seen = await scene({ mutate: { [file]: [from, to] }, args: [12, 2] }); let why = '';
   try { judge(seen); } catch (error) { why = String(error.message).split('\n')[0]; }
   assert.match(why, what, '沒有抓到那一樣'); console.log(`抓到｜${name}｜${why.slice(0, 160)}`);
 });
