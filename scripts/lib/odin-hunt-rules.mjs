@@ -120,7 +120,7 @@ export const RULES = [
     w.run(3000, swing); for (let i = 0; i < 5; i++) { w.director.map(w.tick, true); w.run(608, swing); }
     const d0 = w.frames.at(-1).d; w.run(9000, swing); // 一鏡最長 8 秒（12/22：滑不過去就先留著慢慢推）
     const d1 = w.frames.at(-1).d;
-    assert.ok(d0.forced >= 5 && d1.glides + d1.cuts - d1.forced > d0.glides + d0.cuts - d0.forced, '五次瞬移之後 9 秒內沒有再換鏡（滑或切）：瞬移吃掉了配額');
+    assert.equal(d0.cutsIn10, 0, '瞬移記進了每 10 秒的配額'); assert.ok(d0.forced >= 5 && d1.glides + d1.cuts - d1.forced > d0.glides + d0.cuts - d0.forced, '五次瞬移之後 9 秒內沒有再換鏡（滑或切）：瞬移吃掉了配額');
   }],
   ['防暈：每一幀的轉向、俯仰每秒 ≤ 24°；離場速度 ≤ 地面流速版的上限（往下看時＝離地高度×1.2，最高 24）；貼限一次 ≤ 4 秒；而且鏡頭真的有在動', mod => {
     const w = melee(mod, 300000), worst = assertMotion(w.frames, '近戰');
@@ -134,8 +134,9 @@ export const RULES = [
   }],
   ['防暈：小地圖（環繞半徑 34 格，照巡航速度繞每秒要轉 31°）——轉向壓在每秒 24° 以內，貼著轉最長 4 秒就放慢一段', mod => {
     // 第 2 包：分格與弧變多、離場的時間點移動，420 秒內的 4 段都沒有貼著轉超過 4 秒的機會（不冷卻的變異只到 3984 ms）；拉長到 600 秒（6 段），不降門檻
-    const w = melee(mod, 600000, { size: [170, 170], hero: [85, 85] }), worst = assertMotion(w.frames, '小地圖');
-    assert.ok(w.frames.at(-1).d.departures >= 4 && worst.turnMax >= 2500, `前提：有離場、而且真的貼著轉向上限飛過（最長 ${worst.turnMax} ms）`);
+    // 12/22 滑軌後 170 格的軌跡不再貼著轉那麼久，加 190 格（不冷卻時會貼 6 秒）
+    for (const size of [170, 190]) { const w = melee(mod, 420000, { size: [size, size], hero: [size / 2, size / 2] }), worst = assertMotion(w.frames, `小地圖 ${size}`);
+    assert.ok(w.frames.at(-1).d.departures >= 3 && worst.turnMax >= 2500, `前提：有離場、而且真的貼著轉向上限飛過（最長 ${worst.turnMax} ms）`); }
   }],
   ['防暈：地形比排航線時高（環繞時離地只剩 10 格，速度一路被上限壓著）——貼著速度上限最長 4 秒就放慢一段', mod => {
     let up = false; const w = world(mod, { ground: (x, y) => (up && Math.hypot(x - 200, y - 200) > 40 ? 70 : 0) }); w.director.set(true, w.tick); const script = hunt(w);
@@ -219,6 +220,8 @@ export const RULES = [
     const ids = takes.map(t => t.id), low = ids.filter(id => id === 'N2a').length, repeats = ids.filter((id, i) => i && id === ids[i - 1]).length;
     assert.ok(takes.length >= 6 && low >= takes.length * 0.3 && low <= takes.length * 0.7, `600 秒的弧（12/22 少切多滑：一鏡變長，8 段改 6 段），貼地的與高的各佔三成以上：${ids}`);
     assert.ok(repeats <= takes.length * 0.25, `貼地的與高的輪流（同一種連著的不超過四分之一；輪到的那種被同一條線連播 2 鏡的規則擋掉時才會連著）：${ids}`);
+    const still = world(mod); still.reduced = true; still.director.set(true, still.tick); still.run(600000, hunt(still, { smooth: true })); const kinds = shotsOf(still.frames).map(s => s.shot).filter(id => id === 'N2a' || id === 'N2b'); // 減少動態只能用切：切進去的弧也要輪流
+    assert.ok(kinds.length >= 6 && kinds.filter((id, i) => i && id === kinds[i - 1]).length <= kinds.length * 0.25, `減少動態：低的與高的弧沒有輪流：${kinds}`);
     for (const t of takes) {
       const ms = t.frames.at(-1).at - t.frames[0].at, next = w.frames[w.frames.indexOf(t.frames.at(-1)) + 1]; if (!next || next.d.departing) continue; // 從弧上起飛離場不是切（鏡頭接著動）
       assert.ok(ms >= 3900, `${t.id} 只有 ${ms} ms`);

@@ -42,11 +42,12 @@ try {
   const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
   const { default: Altitude } = await import(V + 'Renderer/Map/Altitude.js');
   const { default: Effects } = await import(V + 'Renderer/Map/Effects.js');
+  const { default: PostProcess } = await import(V + 'Renderer/Effects/PostProcess.js'); // the stood-in frame starts as Legacy's does (MapRenderer.js:312): the size it draws at
   // No map is loaded here (setMap is stood in below), so Legacy's frame is stood in too: its Camera.update (MapRenderer.js:326) and its map effects'
   // spam (:336, counted: the small picture's pass must not run it); the ground is flat and walkable (the director asks Altitude where a camera may stand).
   window.passes = 0; window.spams = 0;
   Effects.spam = () => { window.spams++; };
-  MapRenderer.onRender = function (tick) { window.passes++; Camera.update(tick); Effects.spam(Session.Entity.position, tick); };
+  MapRenderer.onRender = function (tick, gl) { window.passes++; PostProcess.prepare(gl); Camera.update(tick); Effects.spam(Session.Entity.position, tick); };
   Altitude.getCellType = () => Altitude.TYPE.WALKABLE; Altitude.getCellHeight = () => 0;
   const stage = window.stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
   stage.canvas.className = 'odin-eye-layer';
@@ -308,7 +309,7 @@ const thePip = async page => {
   assert.equal(await page.evaluate(() => Number(document.querySelector('.odin-hunt-pip').style.opacity)), 1, 'fully in');
   await page.evaluate(() => { const g = window.stage.canvas.getContext('webgl2'), old = g.viewport; window.views = []; g.viewport = function (...v) { window.views.push(v.slice(2).join('x')); return old.apply(this, v); }; });
   const a = await cam(page); await page.clock.runFor(1600); const b = await cam(page), frames = b.spams - a.spams;
-  const small = await page.evaluate(([w, h]) => window.views.filter(v => v === `${w}x${h}`).length, pip.px); assert.ok(small >= frames, `the second pass is drawn at the small picture's own size: ${small} of ${frames}`);
+  const small = await page.evaluate(([w, h]) => window.views.filter(v => v === `${w}x${h}`).length, pip.px); assert.ok(small >= frames * 2, `the second pass is drawn at the small picture's own size, then copied (two viewports a frame): ${small} of ${frames * 2}`);
   assert.ok(frames >= 60, `frames ran: ${frames}`);
   assert.equal(b.passes - a.passes, frames * 2, 'two passes of Legacy\'s frame each frame');
   assert.equal(b.d.pipDrawn - a.d.pipDrawn, frames, 'the small picture drawn each frame; the map effects\' spam once a frame');
