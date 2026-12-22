@@ -123,6 +123,10 @@ function reloadDamage(gl) {
 }
 
 // boot 的最後一步：記錄結束（原廠只建一次的精靈四邊形也在裡面：SpriteRenderer.init，MapRenderer.js:622 之後每次載圖都是空轉），開始看環境。
+// 手機（DPR 2 以上）關掉畫布的 4 倍取樣：iPhone 14 Pro 全螢幕 1290×2796 要多占約 87 MB（推算，g211-phone-std OSS-RESEARCH.md），特效開時場景畫進後製緩衝根本用不到。
+// powerPreference 用 default（WebKit bug 276959：iPhone 上 high-performance 可能只剩約 20 fps）。其他值照原廠預設（Utils/WebGL.js:28-37）；電腦（DPR 1）整組照原廠。
+export const contextOptions = (dpr = globalThis.devicePixelRatio) => (dpr >= 2
+  ? { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'default' } : undefined);
 // Renderer：Legacy 的；getContext：Utils/WebGL.js 的；parts()：我們自己只建一次東西的模組（各有 contextRestored）；on(kind)：'lost'（舞台放掉地圖）、'renewed'（新環境好了：各模組重建、要新的 base）、'dead'（建不出新環境）。
 export function watchContext({ Renderer, getContext, parts = () => [], on, doc = globalThis.document }) {
   const gl = Renderer.gl, shell = shells.get(gl), first = Renderer.canvas;
@@ -137,7 +141,7 @@ export function watchContext({ Renderer, getContext, parts = () => [], on, doc =
     c.style.cssText = old.style.cssText;
     if (old.hasAttribute('aria-hidden')) c.setAttribute('aria-hidden', old.getAttribute('aria-hidden'));
     let next = null;
-    try { next = getContext(c); } catch { /* Utils/WebGL.js:63-65 拿不到就丟：下面 dead */ }
+    try { next = getContext(c, contextOptions()); } catch { /* Utils/WebGL.js:63-65 拿不到就丟：下面 dead */ }
     if (!next || next.isContextLost()) {
       lost = false; // 交給頁面一次（app.js 整頁重載），之後的 visibilitychange 不再叫
       on('dead');
