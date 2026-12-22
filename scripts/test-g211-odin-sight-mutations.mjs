@@ -272,18 +272,24 @@ const MUTANTS = [
 // --- Server side (MAJOR-3, MAJOR-4): the cases run alone under a rewritten source, in a process of their own.
 const DASHBOARD = 'ops/ro-stack/dashboard.mjs', TABLE = 'ops/ro-stack/command-table.mjs', OBSERVATORY = 'ops/ro-stack/web-experience/player-web-observatory.mjs';
 const SERVER_MUTANTS = [
-  ['srv.viewSwitch.cond', DASHBOARD, `const viewSwitch = action === 'odin_eye';`, `const viewSwitch = action !== 'odin_eye';`],
-  ['srv.viewSwitch.false', DASHBOARD, `const viewSwitch = action === 'odin_eye';`, `const viewSwitch = false;`],
+  ['srv.viewSwitch.cond', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike;`, `const viewSwitch = action !== 'odin_eye';`],
+  ['srv.viewSwitch.false', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike;`, `const viewSwitch = false;`],
   ['srv.expected.del', DASHBOARD, `const expectedRevision = allocation || viewSwitch ? 0 : stateRevision`, `const expectedRevision = allocation ? 0 : stateRevision`],
-  ['srv.payload.del', DASHBOARD, `  if (viewSwitch) {\n    // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.\n    if (typeof body.on !== 'boolean' || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)\n      throw new HttpError(422, 'invalid_payload');\n    payloadObject = { on: body.on, viewerToken: body.viewerToken };\n  } else if (isGachaAction(action))`, `  if (isGachaAction(action))`],
-  ['srv.validate.del', DASHBOARD, `    if (typeof body.on !== 'boolean' || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)\n      throw new HttpError(422, 'invalid_payload');\n`, ``],
-  ['srv.validate.on', DASHBOARD, `if (typeof body.on !== 'boolean' || typeof body.viewerToken`, `if (typeof body.viewerToken`],
+  ['srv.payload.del', DASHBOARD, `  if (viewSwitch) {\n    // Exactly Native's`, `  if (false) {\n    // Exactly Native's`],
+  ['srv.validate.del', DASHBOARD, `body.viewerToken.length > 128)\n      throw new HttpError(422, 'invalid_payload');\n    payloadObject = strike`, `body.viewerToken.length > 128)\n      void 0;\n    payloadObject = strike`],
+  ['srv.validate.on', DASHBOARD, `: typeof body.on !== 'boolean') || typeof body.viewerToken`, `: false) || typeof body.viewerToken`],
   ['srv.validate.tokenType', DASHBOARD, `|| typeof body.viewerToken !== 'string' || !body.viewerToken ||`, `|| !body.viewerToken ||`],
   ['srv.validate.tokenEmpty', DASHBOARD, `typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)`, `typeof body.viewerToken !== 'string' || body.viewerToken.length > 128)`],
   ['srv.validate.tokenLong', DASHBOARD, `!body.viewerToken || body.viewerToken.length > 128)`, `!body.viewerToken)`],
   ['srv.validate.tokenBound', DASHBOARD, `body.viewerToken.length > 128)`, `body.viewerToken.length >= 128)`],
-  ['srv.payload.extra', DASHBOARD, `payloadObject = { on: body.on, viewerToken: body.viewerToken };`, `payloadObject = { ...body };`],
+  ['srv.payload.extra', DASHBOARD, `: { on: body.on, viewerToken: body.viewerToken };`, `: { ...body };`],
   ['srv.actionset.del', TABLE, `'stop', 'stop_farm', 'odin_eye',`, `'stop', 'stop_farm',`],
+  // 諸神黃昏斷界 (odin_strike)
+  ['srv.strike.viewSwitch', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike;`, `const viewSwitch = action === 'odin_eye';`],
+  ['srv.strike.tempo', DASHBOARD, `strike ? !['std', 'slow', 'short'].includes(body.tempo) :`, `strike ? false :`],
+  ['srv.strike.short', DASHBOARD, `!['std', 'slow', 'short'].includes(body.tempo)`, `!['std', 'slow'].includes(body.tempo)`],
+  ['srv.strike.payload.extra', DASHBOARD, `strike ? { viewerToken: body.viewerToken, tempo: body.tempo } :`, `strike ? { ...body } :`],
+  ['srv.strike.actionset.del', TABLE, `'odin_eye', 'odin_strike', 'explore_move',`, `'odin_eye', 'explore_move',`],
   ['srv.observatory.domain.del', OBSERVATORY, `'MAIN_THREAD_UI_STALL', 'ODIN_SIGHT',`, `'MAIN_THREAD_UI_STALL',`],
   ['srv.observatory.metric.del', OBSERVATORY, `'link_load_failed', 'request_gave_up'],`, `'link_load_failed'],`],
 ];

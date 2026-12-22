@@ -1269,7 +1269,7 @@
   {"kind":"udp","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"PA_HUB_V1","flow":"F183","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:CAPS","flow":"F183","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:MOVE","flow":"F183","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
-  {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:VIEW","flow":"F185","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
+  {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:VIEW","flow":"F185","note":"怪物成群：頁面前景／背景轉告（Native #398／Web #937）"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:base","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:ev","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:gap","flow":"F002"},
