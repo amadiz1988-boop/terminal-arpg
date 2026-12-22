@@ -102,6 +102,10 @@ Native producer / `odin_eye` command / `eye` provider landed with Native #264; t
 four-table row specifications are mirrored in [sight-contract.md](sight-contract.md); generated Native contract
 copies under docs/g211/native-contract/ are synchronized at the fixed Native SHA in their manifest.
 
+諸神黃昏斷界: `POST .../ownership/commands {action:"odin_strike",commandId,viewerToken,tempo:"std"|"slow"|"short"}` (same admission as `odin_eye`: one INSERT, no
+revision). The result arrives as `t:"command"` with `receipt.strike = {ms,power,total,ids,crit,hits,miss}`: `ms` after which the damage lands; per id of `ids` ten numbers in
+`hits` (3 bytes each, big-endian, base64) and ten critical bits in `crit`; `miss` = bosses. State field `strike` = `{n,full}` (power), `null` = switched off. No new read, timer or frame.
+
 Native envelope: `{v:1,t:"sight",cid,aid,epoch,k,ts,ss}`. `k:"base"` starts with `ss:0`, `why:OPEN|MAP|REBASE|OWNER`,
 `map,self`; following `k:"ev"` frames carry ordered `ev` arrays; `k:"end"` carries `why:CLOSE|OWNER|GONE`.
 The proposed event vocabulary is `in,mv,stop,out,act,skl,hp,look,cast,cancel,use,gnd,unit,unitdel,opt,sc,fx,emo,rec,slide,misc,mvp,hat`,

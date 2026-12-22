@@ -2824,7 +2824,8 @@ async function queueOwnershipCommand(
     }
   }
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
-  const viewSwitch = action === 'odin_eye'; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
+  const strike = action === 'odin_strike';
+  const viewSwitch = action === 'odin_eye' || strike; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
     if (!capability) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
@@ -2848,9 +2849,10 @@ async function queueOwnershipCommand(
   let payloadObject = {};
   if (viewSwitch) {
     // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
-    if (typeof body.on !== 'boolean' || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
+    // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO).
+    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
       throw new HttpError(422, 'invalid_payload');
-    payloadObject = { on: body.on, viewerToken: body.viewerToken };
+    payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : { on: body.on, viewerToken: body.viewerToken };
   } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
   else if (action === 'explore_move' || action === 'explore_enter') {
     // G8L-211 town explore: Native's strict payloads (persistent_agent_commands.json explore_move / explore_enter); like odin_eye no revision is compared.

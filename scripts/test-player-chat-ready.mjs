@@ -8,7 +8,7 @@ const busScripts = (await Promise.all(['state-delta.js','state-delta-commands.js
 // G8L-70/G8L-71 Player chat readiness: controls open only when the inbound
 // Native-confirmed feed AND the outbound capability for the channel are proven.
 // G8L-252: the chat channel controls live in chat-channels.js, loaded before app.js.
-const app = [await readFile('ops/ro-stack/dashboard/chat-channels.js', 'utf8'), playerPageSource()].join('\n').replace(/\r\n/g, '\n');
+const app = playerPageSource().replace(/\r\n/g, '\n'); // G8L-211 M8: chat-channels.js is in PLAYER_PAGE_FILES (first, index.html order)
 
 function balanced(source, open) {
   let depth = 0;
