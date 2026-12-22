@@ -223,7 +223,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
 
   // ---- 每幀清畫面之前：上一幀的剪影 → 這一刻的光 → 遮罩＋要貼的地面格
   let forced = null, last = 0, rows = 0, shared = 0, tiles = 0, sentTiles = false, stamp = 0, x0 = 0, z0 = 0;
-  const own = [], drawn = [], front = [0, 1], blob = new Float32Array(8).fill(1, 6), active = () => forced !== false && light.on;
+  const own = [], drawn = [], front = [0, 1], blob = new Float32Array(8).fill(1, 6), active = () => forced !== false && light.on && amount() > 0;
   function row(w, src, j, kind, layer, angle, turn, gain, narrow, ax, az, dx, dz) {
     if (rows >= A.layers) return;
     const o = rows++ * ROW;
@@ -293,7 +293,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     own.length = 0; // 不留著別人的貼圖
   }
   const prepare = PostProcess.prepare;
-  PostProcess.prepare = function (...args) { if (active()) { opened = true; if (fresh) update(); } else if (tex) drop(); return prepare.apply(this, args); }; // 接著 beforeRenderPass 自己綁畫面的 framebuffer 與 viewport（PostProcess.js:100-108）
+  PostProcess.prepare = function (...args) { if (active()) { opened = true; if (fresh) update(); } else { opened = fresh = false; tiles = 0; if (tex && amount() > 0) drop(); } return prepare.apply(this, args); }; // 畫質平衡器收到 0：剪影、遮罩、貼地都不做，遮罩貼圖留著（回來不重配），也不畫收掉前的舊剪影 // 接著 beforeRenderPass 自己綁畫面的 framebuffer 與 viewport（PostProcess.js:100-108）
 
   // ---- 貼地：模型之後、腳下特效與角色之前（MapRenderer.js:390）
   function draw(modelView, projection, fog) {
