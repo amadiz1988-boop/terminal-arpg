@@ -7085,16 +7085,16 @@ async function handleDashboardRequest(request, response) {
         String(body.mode ?? ''),
       );
       if (!interest) throw new HttpError(400, 'Web viewer interest 格式錯誤');
-      return json(
-        response,
-        200,
-        await updateWebPresence(
-          account,
-          String(body.viewerId ?? ''),
-          interest,
-          request.headers['x-state-token'] ?? '',
-        ),
+      const presence = await updateWebPresence(
+        account,
+        String(body.viewerId ?? ''),
+        interest,
+        request.headers['x-state-token'] ?? '',
       );
+      // G8L-211 monster groups: an older page does not say how far its Odin's eye is open: nothing changes.
+      if (body.eye !== undefined)
+        webViewerRegistry.eye(account.characterId, body.viewerId, body.eye === 'half', request.headers['x-state-token'] ?? '');
+      return json(response, 200, presence);
     }
     if (
       url.pathname === '/api/ro/agents/rollout/telemetry' &&

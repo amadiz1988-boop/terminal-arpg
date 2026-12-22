@@ -172,7 +172,7 @@
     let lastTap = -Infinity;
     // R1d（使用者 12/06）：可探索地圖（Native explore.mapExplorable）鎖全開，按鈕停用；進城就把記住的層級寫成全開
     let locked = false;
-    const remember = (level) => writeStored(storage, level);
+    const remember = (level) => { writeStored(storage, level); safe(() => options.onLevel?.(level)); }; // 每次改層級都經過這裡：0 關、1 半開、2 全開
     // 維護中（使用者 12/15 R3）：全服維護開關（心跳帶來）或視野連線重試用盡；兩者任一為真，眼不開、按鈕只提示。恢復時 maintenanceChanged 讓按鈕自己回正常。
     const MAINT_TEXT = '奧丁之眼維護中', HINT_MS = 2500;
     const maintenance = () => safe(options.maintenance) === true;
