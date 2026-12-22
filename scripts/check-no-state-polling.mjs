@@ -174,7 +174,9 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/admin-quarantine-recovery.mjs": 1,
   "ops/ro-stack/dashboard/admin-rescue.mjs": 1,
   // G8L-211 M2: 4 of app.js's literals moved verbatim to player-telemetry.js (66 = 62 + 4).
-  "ops/ro-stack/dashboard/app.js": 62,
+  // G8L-211 M5: 1 moved verbatim to player-ranking.js (62 = 61 + 1).
+  "ops/ro-stack/dashboard/app.js": 61,
+  "ops/ro-stack/dashboard/player-ranking.js": 1,
   "ops/ro-stack/dashboard/player-telemetry.js": 4,
   "ops/ro-stack/dashboard/auction-client.mjs": 5,
   "ops/ro-stack/dashboard/auction-shell.mjs": 3,

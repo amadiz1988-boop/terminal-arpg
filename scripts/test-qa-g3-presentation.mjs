@@ -184,8 +184,8 @@ test('mutations: all G3 presentation regressions are killed by behavior assertio
     ['damage-success', 'app.js', '傷害數字與暴擊特效已啟用', '숫자.spr／msg.spr／EF_HIT2 已啟用'],
     ['damage-fallback', 'app.js', '傷害特效暫時無法顯示，目前使用基本數字', '原廠傷害素材尚未匯入，目前保留相容顯示'],
     ['damage-help', 'index.html', '暴擊時會顯示底圖與白色放射特效。', '暴擊使用 EF_HIT2 Sprite。'],
-    ['ranking-count', 'app.js', '`共 ${rankingState.entries.length} 名，皆已顯示於前十名展示區`', "'第11名後目前沒有角色'"],
-    ['ranking-time', 'app.js', 'formatLogTime(updatedAt.toISOString())', "updatedAt.toLocaleTimeString('en-US', {timeZone: 'UTC'})"],
+    ['ranking-count', 'player-ranking.js', '`共 ${rankingState.entries.length} 名，皆已顯示於前十名展示區`', "'第11名後目前沒有角色'"],
+    ['ranking-time', 'player-ranking.js', 'formatLogTime(updatedAt.toISOString())', "updatedAt.toLocaleTimeString('en-US', {timeZone: 'UTC'})"],
   ];
   const marker = "const source = name => readFileSync(new URL(name, root), 'utf8');";
   const testUrl = import.meta.url;

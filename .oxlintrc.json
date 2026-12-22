@@ -117,6 +117,7 @@
         "inventoryMatchesIdentity": "readonly",
         "jobNames": "readonly",
         "layerAnchorOffset": "readonly",
+        "loadRanking": "readonly",
         "localizedItemDisplayName": "readonly",
         "mapMusicSource": "readonly",
         "mapNames": "readonly",
@@ -151,6 +152,7 @@
         "renderCharacterShowcase": "readonly",
         "renderChatChannelSettings": "readonly",
         "renderInventory": "readonly",
+        "renderRanking": "readonly",
         "reportHuntDiary": "readonly",
         "reportPushApplyFailure": "readonly",
         "selectChatChannel": "readonly",
@@ -165,6 +167,7 @@
         "setupCardArtPreview": "readonly",
         "setupCardMergeDialog": "readonly",
         "setupCharacterShowcase": "readonly",
+        "setupRankings": "readonly",
         "showcaseAsset": "readonly",
         "showcaseCycleDuration": "readonly",
         "showcaseDirectionLabels": "readonly",
@@ -262,6 +265,26 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-ranking.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "api": "readonly",
+        "captureClassicAccountScope": "readonly",
+        "formatLogTime": "readonly",
+        "jobNames": "readonly",
+        "layerAnchorOffset": "readonly",
+        "loadCharacterShowcase": "readonly",
+        "petsEnabled": "readonly",
+        "rankingJobIds": "readonly",
+        "rankingState": "readonly",
+        "showcaseAsset": "readonly",
+        "showcaseDirectionLabels": "readonly",
+        "showcaseLayersFor": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-showcase.js"
       ],
       "globals": {
@@ -327,6 +350,7 @@
         "ops/ro-stack/dashboard/player-telemetry.js",
         "ops/ro-stack/dashboard/player-items.js",
         "ops/ro-stack/dashboard/player-showcase.js",
+        "ops/ro-stack/dashboard/player-ranking.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

@@ -395,6 +395,7 @@ const browserFiles = [
   "pet-sprite-source.js",
   "player-combat-event.mjs",
   "player-items.js",
+  "player-ranking.js",
   "player-showcase.js",
   "player-tables.js",
   "player-telemetry.js",

@@ -1044,6 +1044,102 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "loadCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "petsEnabled",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "rankingState",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "showcaseLayersFor",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "layerAnchorOffset",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "jobNames",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "formatLogTime",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "rankingJobIds",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "showcaseAsset",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "captureClassicAccountScope",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "showcaseDirectionLabels",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "renderRanking",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-ranking.js"
+    },
+    {
+      "name": "loadRanking",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-ranking.js"
+    },
+    {
+      "name": "setupRankings",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-ranking.js"
     }
   ]
 }
