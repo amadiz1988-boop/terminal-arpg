@@ -25,16 +25,47 @@ export const FILES = Object.freeze(['ThreadEventHandler.js', GRANNY_FILE, 'odin-
 const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 
 // G8L-211 R41 R2e A：Worker 入口最前面接上 odin-rbl-worker-loads.mjs（新的一次地圖載入關掉上一次的檔案佇列）；vendor 檔不動。
-// G8L-211 M09：Ground.js compile 的網格與水面先數再直接填 Float32Array（odin-rbl-worker-loads.mjs groundFloats）；三處錨點，移動就讓打包失敗。
+// G8L-211 M09：Ground.js compile 的網格與水面先數再直接填 Float32Array（odin-rbl-worker-loads.mjs groundFloats）。
 export const GROUND_SWAPS = Object.freeze([
   [/const water = \[\],\s*mesh = \[\];/, 'const { water, mesh } = g8lGroundFloats(this, WATER_LEVEL, WATER_HEIGHT);'],
   [/mesh: new Float32Array\(mesh\),/, 'mesh: mesh.done(),'],
   [/waterMesh: new Float32Array\(water\),/, 'waterMesh: water.done(),'],
+  // phone-std 8d：圖集與光照圖用剛好的長寬（odin-rbl-worker-loads.mjs lightmapImage 的說明；上傳那一半在 groundUpload）
+  [/const ATLAS_WIDTH = Math\.pow\(2, .*\);/, 'const ATLAS_WIDTH = ATLAS_COLS * 258;'],
+  [/const ATLAS_HEIGHT = Math\.pow\(2, .*\);/, 'const ATLAS_HEIGHT = ATLAS_ROWS * 258;'],
+  [/const lightmap = this\.createLightmapImage\(\);/, 'const lightmap = g8lLightmapImage(this);'],
+  [/const l_width = Math\.pow\(2, .*\);/, 'const l_width = l_count_w * 8;'],
+  [/const l_height = Math\.pow\(2, .*\);/, 'const l_height = l_count_h * 8;'],
 ]);
-export function groundFill(code) {
-  for (const [anchor] of GROUND_SWAPS) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`Ground.js: anchor moved ${anchor}`);
-  return `import { groundFloats as g8lGroundFloats } from '../../../odin-rbl-worker-loads.mjs';\n${GROUND_SWAPS.reduce((c, [a, b]) => c.replace(a, () => b), code)}`;
-}
+// 換 vendor 原文的共用寫法：每個錨點剛好出現一次才換，移動就讓打包失敗。
+const swapped = (file, swaps, code) => {
+  for (const [anchor] of swaps) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`${file}: anchor moved ${anchor}`);
+  return swaps.reduce((c, [a, b]) => c.replace(a, () => b), code);
+};
+const swapPlugin = (name, file, fill) => ({ name, transform: (code, id) => (id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${file}`) ? fill(code) : null) });
+export const groundFill = code => `import { groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage } from '../../../odin-rbl-worker-loads.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
+// phone-std 8d：主執行緒上傳的長寬與格式（和上面背景載入那一半同一組規則；沒有顏色的光照圖一格一個位元組＝gl.ALPHA）。
+export const GROUND_UPLOAD_SWAPS = Object.freeze([
+  [/const width = WebGL\.toPowerOfTwo\(Math\.round\(Math\.sqrt\(size\)\) \* 8\);/, 'const width = Math.round(Math.sqrt(size)) * 8;'],
+  [/const height = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(size\)\) \* 8\);/, 'const height = Math.ceil(Math.sqrt(size)) * 8, g8lFormat = lightmap.length === width * height ? gl.ALPHA : gl.RGBA;'],
+  [/gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, width, height, 0, gl\.RGBA, gl\.UNSIGNED_BYTE, lightmap\);/, 'gl.texImage2D(gl.TEXTURE_2D, 0, g8lFormat, width, height, 0, g8lFormat, gl.UNSIGNED_BYTE, lightmap);'],
+  [/const atlasWidth = WebGL\.toPowerOfTwo\(textureCols \* 258\);/, 'const atlasWidth = textureCols * 258;'],
+  [/const atlasHeight = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(count\)\) \* 258\);/, 'const atlasHeight = Math.ceil(Math.sqrt(count)) * 258;'],
+]);
+export const groundUploadFill = code => swapped('Renderer/Map/Ground.js', GROUND_UPLOAD_SWAPS, code);
+export const groundUpload = swapPlugin('g8l-ground-upload', 'Renderer/Map/Ground.js', groundUploadFill);
+// phone-std 8d：角色圖集先小後大。索引圖集原本一開始就配 2 層（SpriteAtlas.js:332，2048²×2＝8.4 MB）、彩色圖集 1 層（:333，1024²×4 B＝4.2 MB）；
+// 改成索引 1 層、彩色等到真的有彩色幀要放才配；滿了一次加一層（原廠是加倍，要第 3 層就配到 4 層），舊層照原廠在 GPU 內搬過去。
+export const SPRITE_ATLAS_SWAPS = Object.freeze([
+  [/this\.allocate\(Math\.min\(layers, this\.maxLayers\)\);\n\t\}/, 'this.g8lLater = layers === 0; // 還沒有東西：先放 1×1 佔位，第一張要進來才配（nextLayer）\n\t\tthis.allocate(Math.min(layers || 1, this.maxLayers));\n\t}'],
+  [/gl\.texStorage3D\(gl\.TEXTURE_2D_ARRAY, 1, this\.rgba \? gl\.RGBA8 : gl\.R8, this\.size, this\.size, layers\);/, 'const g8lSize = this.g8lLater ? 1 : this.size;\n\t\tgl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, this.rgba ? gl.RGBA8 : gl.R8, g8lSize, g8lSize, layers);'],
+  [/\tnextLayer\(\) \{\n/, '\tnextLayer() {\n\t\tif (this.g8lLater) {\n\t\t\tthis.g8lLater = false;\n\t\t\tthis.gl.deleteTexture(this.texture);\n\t\t\tthis.texture = null;\n\t\t\tthis.capacity = 0;\n\t\t\tthis.allocate(1);\n\t\t}\n'],
+  [/this\.allocate\(Math\.min\(this\.capacity \* 2, this\.maxLayers\)\);/, 'this.allocate(this.capacity + 1);'],
+  [/_index = new ArrayAtlas\(gl, false, 2048, 2, 16\);/, '_index = new ArrayAtlas(gl, false, 2048, 1, 16);'],
+  [/_rgba = new ArrayAtlas\(gl, true, 1024, 1, 16\);/, '_rgba = new ArrayAtlas(gl, true, 1024, 0, 16);'],
+]);
+export const spriteAtlasFill = code => swapped('Renderer/SpriteAtlas.js', SPRITE_ATLAS_SWAPS, code);
+export const spriteAtlas = swapPlugin('g8l-sprite-atlas', 'Renderer/SpriteAtlas.js', spriteAtlasFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
@@ -90,7 +121,7 @@ export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, spriteAtlas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
