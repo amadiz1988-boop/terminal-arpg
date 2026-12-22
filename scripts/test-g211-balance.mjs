@@ -73,7 +73,7 @@ const RULES = {
   },
   async 忙完回到原樣(mod) {
     const events = [], ends = []; for (let i = 0; i < 10; i++) { events.push([i * 60000 + 2000, (b, t) => { b.mobs(20, t); assert.ok(b.level >= 1, '怪群一來先讓位，不等變卡'); }], [i * 60000 + 25000, (b, t) => b.mobs(3, t)], [i * 60000 + 30100, (b, t) => b.mobs(3, t)], [i * 60000 + 59000, b => ends.push(full(b))]); }
-    const r = run(mod, { cost: (level, t) => (t % 60000 > 2000 && t % 60000 < 25000 && level < 4 ? 28 : F), seconds: 600, events }); assert.deepEqual(ends, Array(10).fill(true), '連續 10 輪都回到原樣（每一項剛好 1）');
+    const r = run(mod, { cost: (level, t) => (t % 60000 > 2000 && t % 60000 < 25000 && level < 4 ? 28 : F), seconds: 600, events, each: b => assert.equal(b.idle, KNOBS.every(k => b.amount(k) === 1), '沒在收＝每一項都淡完') }); assert.deepEqual(ends, Array(10).fill(true), '連續 10 輪都回到原樣（每一項剛好 1）');
     const first = r.log.filter(x => x.at < 60000); assert.deepEqual([first[0].why, first[0].level, Math.max(...first.map(x => x.level)), first.at(-1).why, first.at(-1).level], ['crowd', 1, 4, 'back', 0], '演出中因為慢再降的，也一次還'); assert.ok(first.at(-1).at > 35000 && first.at(-1).at < 36500, '怪少了 5 秒＋穩定 5 秒');
   },
   async 電腦不先讓位(mod) { const r = run(mod, { phone: false, seconds: 30, events: [[1000, (b, t) => { b.mobs(30, t); b.show('storm', true, t); }]] }); assert.deepEqual(r.log, []); const s = run(mod, { phone: false, cost: (l, t) => (t > 2000 && t < 10000 && l < 2 ? 30 : F), seconds: 40, events: [[1000, (b, t) => b.mobs(30, t)], [9000, (b, t) => b.mobs(0, t)], [14100, (b, t) => b.mobs(0, t)]] }); assert.deepEqual([s.whys[0], s.whys.at(-1), Math.max(...s.levels), full(s.b)], ['slow', 'back', 2, true], '真的慢照降，怪群走了還原'); },
@@ -132,6 +132,7 @@ const BAD = [
   ['試升失敗一級一級退', "set(back, 'retry', now);", "set(level + 1, 'slow', now);", '持續吃力不震盪'],
   ['成功後等待不還原', 'trial = null; wait = 0; }', 'trial = null; }', '等待還原'],
   ['升不等一分鐘', '|| now - triedAt < B.tryMs[wait]) return;', ') return;', '升要一分鐘一次'],
+  ['還在淡就說沒在收', 'Object.values(eased).every(v => v === 1)', 'level === 0', '忙完回到原樣'],
   ['升不等穩定', 'if (now - calmFrom >= B.calmMs && slow.length <= frames.length * B.calmShare) calm(now);', 'calm(now);', '忙完回到原樣'],
   ['忙完不還', 'if (to < level) {', 'if (false) {', '忙完回到原樣'],
   ['怪群不先讓', "if (level < floor()) set(floor(), kind, now);", '', '忙完回到原樣'],
@@ -203,7 +204,7 @@ for (const [name, from, to, rule] of [
   ['連降每級一筆', 'now - told.at < 3000', 'false', '日記'],
 ]) void test(`接線變異 ${name} 必須紅`, { timeout: 60000 }, async () => { const feed = await load(from, to, FEED), mod = await load(); await assert.rejects(async () => FEEDS[rule](feed, mod), error => error instanceof assert.AssertionError || error instanceof TypeError, `${name} 沒被抓到`); });
 void test('守門：整個舞台只有一個平衡器；各特效只問 amount／effects，不自己量快慢、不自己存級數（以前四套各自降、三套只降不升）', () => {
-  assert.equal(read('odin-rbl-stage.mjs').split('createBalance(').length, 2, '只建一個'); assert.ok(read('odin-rbl-stage.mjs').includes('cast: () => strike?.busy() === true') && read('odin-hunt-stage.mjs').includes('strike: cast,'), '斷界只算出招中：神力滿了等玩家出招可以等幾個小時，那段照樣要能降');
+  assert.equal(read('odin-rbl-stage.mjs').split('createBalance(').length, 2, '只建一個'); assert.ok(read('odin-rbl-stage.mjs').includes('cast: () => strike?.busy() === true') && read('odin-hunt-stage.mjs').includes('strike: cast,'), '斷界只算出招中：神力滿了等玩家出招可以等幾個小時，那段照樣要能降'); assert.ok(read('odin-rbl-stage.mjs').includes('installLazyPost({ PostProcess, keep: () => !balance.idle })'), '收掉最後一層後製時不重配場景深度');
   const USES = { 'odin-gfx.mjs': ["amount('glow')", "amount('lamps')", "amount('rain')"], 'odin-gfx-stage.mjs': ["amount('shadow')"], 'odin-glass-stage.mjs': ["amount('glass')", "amount('glassFine')"], 'odin-cinema-stage.mjs': ["amount('dof')"], 'odin-rbl-stage.mjs': ['balance.effects()'] };
   assert.deepEqual(Object.values(USES).flat().filter(x => x.startsWith('amount')).map(x => x.slice(8, -2)).sort(), [...KNOBS].sort(), '表裡每一項都有人讀');
   for (const [file, list] of Object.entries(USES)) for (const x of list) assert.ok(read(file).includes(x), `${file}：${x}`);

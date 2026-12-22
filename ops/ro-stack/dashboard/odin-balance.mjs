@@ -122,6 +122,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   return {
     frame, seen, show, mobs, amount: k => eased[k], effects: () => EFFECTS[level],
     hold(ms, now) { holdUntil = Math.max(holdUntil, now + ms); forget(now); heat = []; },
+    get idle() { return Object.values(eased).every(v => v === 1); }, // 完全沒在收（淡也淡完了）
     get level() { return level; }, get shows() { return [...shows]; },
     diagnostics: () => ({ level, base, shows: [...shows], trial: trial && { ...trial }, wait: B.tryMs[wait], amounts: { ...eased } }),
   };
