@@ -105,6 +105,9 @@ test('全部凍住約半秒 → 黑白反轉約 0.12 秒 → 劈開（R21-3）�
     for (const at of WORD.at) { let max = 0; for (let v = 0; v < 90; v += 5) max = Math.max(max, Math.abs(wordShake(at + 40 + v, T.word).y)); assert.ok(max > 8, `${at} 沒震`); } }
   for (let ms = 0; ms < K.totalOf(K.TEMPO.short); ms += 20) assert.equal(K.strikeFrame(ms, K.TEMPO.short).word, -1);
 });
+test('主角：砸字到劈開這段和畫面同一層、一起被劈開，碎開後又看得清楚；沒有名稱的短版一直在最前面（中控轉使用者定案 v10）', () => {
+  const T = K.TEMPO.std, c = K.cutAt(T); for (let ms = 0; ms < K.sealAt(T); ms += 20) { const v = K.strikeFrame(ms, T).shown; if (ms >= c && ms < c + T.cut) assert.equal(v, 0); else if (ms < c || ms > c + T.cut + 350) assert.equal(v, 1); } for (let ms = 0; ms < K.sealAt(K.TEMPO.short); ms += 20) assert.equal(K.strikeFrame(ms, K.TEMPO.short).shown, 1);
+});
 test('字圖：一張小圖、只在蓄力時載（R23「字圖下載要小、不進開場必載」）', async () => {
   const { readFileSync } = await import('node:fs'), src = n => readFileSync(new URL(`../ops/ro-stack/dashboard/${n}`, import.meta.url), 'utf8'); assert.ok(INK.w * INK.h <= 1536 * 1024); assert.match(src('odin-strike.mjs'), /function ensure\(\) \{[^\n]*wordAtlas\(\);/); assert.equal((src('odin-strike.mjs').match(/wordAtlas\(\)/g) ?? []).length, 2, '只有蓄力（ensure）會載');
 });

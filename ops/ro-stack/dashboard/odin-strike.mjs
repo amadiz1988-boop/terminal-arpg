@@ -2,7 +2,7 @@
 // 分鏡：劃（光刃跟手指）→ 靜（整個畫面連介面失色成負片，一條白線貫穿畫面）→ 斷（刀弧撕開，後面是星雲）→ 碎（順刀勢的長楔形往鏡頭飛）→ 合（倒吸回來）
 //   → 傷害數字從起筆那頭滾到另一頭 → 癒合（金色斷痕，盧恩一個個亮起、剝落飄散）。
 // 省的關鍵＝定格：放手那一幀照常畫完，把畫面複製進「後製這一幀剛用完的那張緩衝」，靜～合之間不再畫場景、只切那張圖（場景成本 0、不新增全畫面緩衝）；介面在那一刻畫進同一張
-//   貼圖，DOM 先隱藏（visibility），合上時還原＝整個手機畫面是同一片玻璃。主角不進那張圖，另外畫一小張疊在最前面，永遠看得清楚。
+//   貼圖，DOM 先隱藏（visibility），合上時還原＝整個手機畫面是同一片玻璃。主角不進那張圖，另外畫一小張疊在最前面看得清楚（只有砸字到劈開那段和畫面同一層）。
 // 原廠對照：掛在 Legacy 後製的頭尾（Renderer/Effects/PostProcess.js prepare／render），畫完整個畫面才動刀＝連玻璃上的水滴、傷害數字一起切；主角單獨畫用 Legacy 自己的
 //   Entity.render（EntityManager.js:447-462 同一組呼叫）；傷害數字在 odin-strike-numbers.mjs（資料由 onHit 給），音效由掛上的人放（sound、onNumber）。原廠沒有「切開畫面與介面」，這一段自製。
 // 沒蓄力也沒觸發時：每幀只多兩個空判斷；星雲、盧恩、幾何蓄到七成才載，用完 idleMs 沒再用就放掉。
@@ -138,7 +138,8 @@ export function strikeFrame(ms, T = TEMPO.std) {
     negR: b <= 0 ? 1e4 : 82 * 24 ** (1 - smooth(0.10, 0.82, cu)), peel: su, drift: s > 0 ? s / 1000 * Math.min(1, back) : 0, back, spray: on * (0.26 * outExpo(b / 200) + 0.16 * cu + 0.34 * (s > 0 ? 1 - Math.exp(-su * 5) : 0) + 0.24 * su) * back,
     zoom: (1 + 0.012 * clamp(froze / (T.still + T.word)) + 0.030 * on * outExpo(b / 160) + 0.012 * cu + 0.015 * su) * (h < 0 ? 1 : 0) + (h < 0 ? 0 : 1) - 0.03 * (j > 0 ? 1 - Math.min(1, back) : 0), z: 0.35 * cu * on + 1.25 * su + 0.3 * q, roll: on * (0.035 * outExpo(b / 260) + 0.012 * Math.sin((b / 1000) * 0.9)) * back, yaw: on * (0.05 * smooth(0, 1, cu) + 0.035 * Math.sin((b / 1000) * 0.7)) * back,
     spread: 0.25 + 0.75 * smooth(0, 0.75, cu), line: b < 0 ? 1 : h < 0 ? mix(0.66, 0.40, smooth(0, 0.5, su)) * (1 + 1.6 * (1 - Math.min(1, back))) : 0, lineW: b < 0 ? mix(1.25, 1, smooth(0, 90, ms)) + 0.03 * Math.sin(froze / 90) : 0.58, reach: smooth(0, 60, ms),
-    hero: b <= 0 ? 1 : 1 - smooth(20, 260, b), streak: on * (h < 0 ? (0.45 + 0.55 * Math.exp(-b / 420)) * Math.min(1, back) : 0), dark: h < 0 ? 0.30 * near : 0, shake: h < 0 ? 5 * near + 7 * pop : 0, rush: s >= T.shatter * RUSH.at,
+    hero: b <= 0 ? 1 : 1 - smooth(20, 260, b), shown: T.word && b >= 0 ? smooth(0, 350, s) : 1, // 主角另外畫的那一張幾成看得到
+    streak: on * (h < 0 ? (0.45 + 0.55 * Math.exp(-b / 420)) * Math.min(1, back) : 0), dark: h < 0 ? 0.30 * near : 0, shake: h < 0 ? 5 * near + 7 * pop : 0, rush: s >= T.shatter * RUSH.at,
     flash: h < 0 ? 0 : 0.62 * Math.exp(-h / 42), punch: h < 0 ? 1 : 1 + 0.035 * Math.exp(-h / 120) * Math.cos(h / 42), shockR: h < 0 ? 0 : 30 + 900 * (1 - Math.exp(-h / 230)), shockA: h < 0 ? 0 : Math.exp(-h / 170), seam: h < 0 ? 0 : Math.exp(-h / 90),
     gold: h < 0 ? 0 : smooth(40, 260, h) * (1 - 0.35 * smooth(0.7, 1, g / T.heal)), healed: smooth(0.30, 1, g / T.heal), dim: h < 0 ? 0 : smooth(60, 400, h) * (1 - smooth(0.65, 1, g / T.heal)) };
 }
@@ -372,8 +373,11 @@ export function installStrike(env) {
     const L = S.L; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (let i = 0; i < 6; i++) { const p = wordPose(i, q, L); if (!p) continue; shade(prog.ink, { uRes: [L.W, L.H], uFill: [0, 0, 0, 0], uCell: [i % 3 * INK.cell, Math.floor(i / 3) * INK.cell], uBody: [p.bx, p.by], uPose: [L.W / 2 + (p.x - L.W / 2) * zoom + dx, L.H / 2 + (p.y - L.H / 2) * zoom + dy, p.kx * zoom, p.ky * zoom], uRot: p.a, uHot: p.hot, uGlow: glow, uInv: inv, uUnit: L.S, uTex: { unit: 0, tex: R.words } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
-  function ink() { // 劈開的那一刻：把字寫進留著的那一幀 → 板子和碎片上都帶著字的殘骸
-    S.inked = true; const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, S.scene, 0); gl.viewport(0, 0, S.sw, S.sh); gl.disable(gl.DEPTH_TEST); words(S.T.word, { glow: 0.3 }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+  function person({ z = 1, x = 0, y = 0, neg = 0, inv = 0, k = 1 } = {}) { // 主角那一小張
+    if (!R.hero) return; const { W, H } = S.L, [bx, by, w, h] = R.hero.box; shade(prog.sprite, { uRes: [W, H], uBox: [W / 2 + (bx - W / 2) * z + x, H / 2 + (by - H / 2) * z + y, w * z, h * z], uFlip: 1, uNeg: neg, uInv: inv, uK: k, uTex: { unit: 0, tex: R.hero.tex } }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  function ink() { // 劈開的那一刻：把主角和字寫進留著的那一幀 → 板子和碎片上都帶著字的殘骸
+    S.inked = true; const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, S.scene, 0); gl.viewport(0, 0, S.sw, S.sh); gl.disable(gl.DEPTH_TEST); person(); words(S.T.word, { glow: 0.3 }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
   }
   function ribbon(points, k, half, dir = null, ms = 0) { // points：[x, y, 芯寬]；一條三角帶
     const G = R.geo.blade ??= geometry(prog.blade, [['aPos', 2], ['aV', 1], ['aW', 1]], 4), data = new Float32Array(points.length * 8);
@@ -416,8 +420,9 @@ export function installStrike(env) {
       streaks(L, f, ms);
     }
     const early = lead ? f.reach : 1; if (!inv) ribbon(bladePoints(L, 2.55 * f.lineW, mix(0.35, 1, early)), f.line * (f.word < 0 ? 1 : 0.75), 150 * L.S, L.t, lead ? Math.min(ms, S.T.still + S.T.word) : ms);
+    // 主角：平常疊在最前面；有招式名稱時，砸字到劈開這段和畫面同一層（被字蓋住、一起被劈開，照 v10），碎開後才又清楚浮現在前面
+    if (f.shown > 0) { const z = lead ? zoomed : mix(1.012, 1, 1 - Math.min(1, f.back)); person({ z, x: jolt.x, y: jolt.y, neg: f.hero, inv, k: f.shown }); }
     if (f.word >= 0) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const deep = 0.38 * clamp((f.word - WORD.at[4]) / 80); if (deep > 0 && !inv) fill([0, 0, 0, deep]); words(f.word, { zoom: zoomed, x: jolt.x, y: jolt.y, inv }); }
-    if (R.hero) { const z = lead ? zoomed : mix(1.012, 1, 1 - Math.min(1, f.back)); shade(prog.sprite, { uRes: [L.W, L.H], uBox: [L.W / 2 + (R.hero.box[0] - L.W / 2) * z + jolt.x, L.H / 2 + (R.hero.box[1] - L.H / 2) * z + jolt.y, R.hero.box[2] * z, R.hero.box[3] * z], uFlip: 1, uNeg: f.hero, uInv: inv, uK: 1, uTex: { unit: 0, tex: R.hero.tex } }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
   function drawing(scene) { // 劃：世界隨劃的進度漸漸失色，刀尖後面拖三道殘影
     const b = box(), k = S.fade ? 1 - smooth(0, 160, now() - S.fade) : 1, p = S.pts, n = p.length, far = n > 1 ? Math.hypot(p[n - 1].x - p[0].x, p[n - 1].y - p[0].y) : 0, gone = 0.55 * smooth(20, 0.8 * Math.min(b.w, b.h), far) * k; call(env.duck, 0.7 * gone / 0.55);
