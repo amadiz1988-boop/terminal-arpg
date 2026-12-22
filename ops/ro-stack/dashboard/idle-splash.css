@@ -14,5 +14,10 @@
 #splash.s2 .sp-band,#splash.s3 .sp-idle{opacity:1;transform:none}
 #splash.s4 .sp-full{opacity:1}#splash.s4>canvas{opacity:0}
 #splash.sp-out .sp-bg,#splash.sp-out>canvas{opacity:0}
+/* 12/22 液態玻璃第 1 批：logo、彩條、百分比坐在同一塊玻璃上（圓角與亮邊同 liquid-glass.css 的面板；後面是純色，沒有東西可折射，只用 CSS。光只在邊緣，中間不鋪色：logo 圖自己帶底色） */
+#splash .sp-box::before,#splash .sp-box::after{content:'';position:absolute;inset:-24px -24px -40px;border-radius:var(--lg-r-panel);opacity:0;transition:opacity .45s ease}
+#splash .sp-box::before{box-shadow:0 18px 50px rgb(5 2 18/55%),inset 0 0 26px rgb(178 158 255/20%),inset 0 12px 16px -10px rgb(255 255 255/26%)}
+#splash .sp-box::after{padding:1.5px;background:var(--lg-rim);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#splash:is(.s2,.s4) .sp-box::before,#splash:is(.s2,.s4) .sp-box::after{opacity:1}
 @media (prefers-reduced-motion:reduce){#splash .sp-box,#splash .sp-box>*{transition:opacity .2s ease;transform:none}}
 #splash.sp-out .sp-box{opacity:0}
