@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // G8L-211 城鎮自動探索：全部城鎮的軌跡量尺（手動工具，要原廠素材抽出的原始資料，CI 跑的是 test-g211-odin-drone-auto.mjs 的合成城）。
 // 先抽：node scripts/bake-odin-drone-auto.mjs --client <ro-client-full> --report <目錄> --raw-cache <地圖…>；再量：
-// node scripts/gauge-odin-town-auto.mjs <目錄> [--no-table] [--seeds 1,2,3] [地圖…]。硬規則（硬切、撞牆、露白、死停）有一項不是 0 就 exit 1。
+// node scripts/gauge-odin-town-auto.mjs <目錄> [--no-table] [--seeds 1,2,3] [地圖…]。硬規則（硬切、撞牆、露白、死停、貼牆超過 3 秒）有一項 違反就 exit 1。
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { bakeMap, decodeRaw, encodeTable } from './lib/odin-drone-auto-bake.mjs';
@@ -18,8 +18,8 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('-raw.json'))) {
   const raw = decodeRaw(JSON.parse(readFileSync(join(dir, file), 'utf8'))); for (const i of raw.inst) i.name = ko(i.f).split('\\').pop().replace(/\.rsm$/i, '');
   const baked = bakeMap(map, raw), table = bare ? null : decodeTable(encodeTable(map, baked, '')), world = stageWorld(raw, baked.w);
   for (const seed of seeds) {
-    const r = fly(world, table, { seed, at: stand(raw, baked.w, seed) }), o = measure(world, table, r.frames, { subjects: r.subjects }), broken = o.cuts || o.wall || o.blank || o.still > 0.5; if (broken) bad++;
-    console.log(`${broken ? 'NG' : 'ok'} ${map} 種子${seed} 硬切${o.cuts} 死停${o.still} 穿牆${o.wall} 露白${o.blank} 速度${o.v} 加速度${o.a} 偏航${o.yawV}/${o.yawA} 俯仰${o.pitchV}/${o.pitchA} 遠近循環${o.cycles} 運鏡${o.kinds.length} 認得出${o.known}秒 最長看不到${o.unknownMax}秒 ｜${o.kinds.join(',')}`);
+    const r = fly(world, table, { seed, at: stand(raw, baked.w, seed) }), o = measure(world, table, r.frames, { subjects: r.subjects }), broken = o.cuts || o.wall || o.blank || o.still > 0.5 || o.facing > 3; if (broken) bad++;
+    console.log(`${broken ? 'NG' : 'ok'} ${map} 種子${seed} 硬切${o.cuts} 死停${o.still} 穿牆${o.wall} 露白${o.blank} 貼牆${o.facing} 速度${o.v} 加速度${o.a} 偏航${o.yawV}/${o.yawA} 俯仰${o.pitchV}/${o.pitchA} 遠近循環${o.cycles} 運鏡${o.kinds.length} 認得出${o.known}秒 最長看不到${o.unknownMax}秒 ｜${o.kinds.join(',')}`);
   }
 }
 console.log(bad ? `${bad} 趟違反硬規則` : '硬規則全過'); process.exitCode = bad ? 1 : 0;

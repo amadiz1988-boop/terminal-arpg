@@ -357,7 +357,7 @@ const MUTANTS = {
   'hunt stage: a dying monster is locked': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0', 'e.objecttype === Entity.TYPE_MOB'), theLock],
   'stage: a drag does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), theFinger],
   'stage: a pinch does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick);\n      Camera.setZoom(-px / 10);', '      Camera.setZoom(-px / 10);'), theFinger],
-  'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
+  'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false, Renderer.tick, true);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
   'stage: off does not give Legacy\'s view back': [mutate(STAGE, '      if (!on && Camera.target) Camera.init();\n', ''), theButton],
   'stage: on is off': [mutate(STAGE, '      immersive.set(on, Renderer.tick);', '      immersive.set(false, Renderer.tick);'), theButton],
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],

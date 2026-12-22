@@ -67,17 +67,17 @@ export function sees(w, e, s) {
   for (let k = 1; k < n; k++) { const u = k / n; if (d * (1 - u) <= s.R + 2) return true; if (w.pillar(e[0] + (t[0] - e[0]) * u, e[1] + (t[1] - e[1]) * u) > e[2] + (t[2] - e[2]) * u) return false; }
   return true;
 }
-// 畫面認得出主體：在框內（直式半寬 10.8°、半高 22.5°，各留一點邊）、不會太小、沒被擋
+// 畫面認得出主體：在框內（直式半寬 10.8°、半高 22.5°，各留一點邊）、不會太小、也不會近到只剩一面牆、沒被擋
 export function inFrame(w, e, yaw, pitch, s) {
   const l = lookAt(e, eyeOn(s)), d = Math.hypot(s.x - e[0], s.y - e[1]), wide = Math.atan2(s.R * 0.6, Math.max(1, d)) / DEG;
-  return Math.abs(turn(yaw, l.yaw)) <= 9 + wide && Math.abs(pitch - l.pitch) <= 19 && Math.max(s.R, s.H) / Math.max(1, d) > 0.07 && sees(w, e, s);
+  return Math.abs(turn(yaw, l.yaw)) <= 9 + wide && Math.abs(pitch - l.pitch) <= 19 && Math.max(s.R, s.H) / Math.max(1, d) > 0.07 && (s.kind === 'walker' || d > closeTo(s) * 0.6) && sees(w, e, s);
 }
-// 眼前是不是一片牆：中央與四個斜角的視線，5 格內打到建物的有幾條
+// 眼前是不是一片牆：中央與四個斜角的視線，10 格內打到建物的有幾條
 export function walled(w, e, yaw, pitch) {
   let n = 0;
   for (const [a, b] of [[0, 0], [-8, -12], [8, -12], [-8, 12], [8, 12]]) {
     const y = (yaw + a) * DEG, p = (pitch - 180 + b) * DEG, c = Math.cos(p);
-    for (let r = 1; r <= 5; r++) if (w.pillar(e[0] - Math.sin(y) * c * r, e[1] + Math.cos(y) * c * r) > e[2] - Math.sin(p) * r) { n++; break; }
+    for (let r = 1; r <= 10; r++) if (w.pillar(e[0] - Math.sin(y) * c * r, e[1] + Math.cos(y) * c * r) > e[2] - Math.sin(p) * r) { n++; break; }
   }
   return n;
 }
@@ -106,7 +106,7 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
   // 下一個主體：重要的、近的、不用轉頭的優先，剛拍過的少抽；這一輪一直排不出來就放寬轉頭
   const nextSubject = (e, yaw, except, fails) => pick(subs.filter(s => s !== except || subs.length === 1).map(s => {
     const d = Math.hypot(s.x - e[0], s.y - e[1]), off = Math.abs(turn(yaw, lookAt(e, eyeOn(s)).yaw));
-    return [[0, 0.6, 2.2, 5][s.tier] * 0.25 ** recent(s.label, 5) * 0.5 ** (fails[s.label] ?? 0) * Math.exp(-off / (18 + 5 * Object.values(fails).reduce((n, x) => n + x, 0))) * Math.exp(-d / 160) + 1e-6, s];
+    return [[0, 0.6, 2.2, 5][s.tier] * (recent(s.label, 4) >= 3 ? 0.01 : 1) * 0.25 ** recent(s.label, 5) * 0.5 ** (fails[s.label] ?? 0) * Math.exp(-off / (18 + 5 * Object.values(fails).reduce((n, x) => n + x, 0))) * Math.exp(-d / 160) + 1e-6, s];
   }));
   const farthest = () => { const b = w.box(w.ground(...eyeOn(subs[0])) + 30); return clamp(0.66 * Math.min(b.x1 - b.x0, b.y1 - b.y0), 34, 130); };
 
@@ -136,10 +136,10 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
     if (kind === 'rise') { const d = clamp(d0, closeTo(s0), 40), th = bearing(s0, e); return go(kind, s0, stand(s0, [th - 25, th + 25], [d * 0.9, d * 1.1], [34, 48]), { v: 7, max: 11 }); }
     if (kind === 'drop') { const s = d0 < 70 && s0 && R.next() < 0.4 ? s0 : s1, d = closeTo(s) * 1.25, high = stand(s, arc(s, 40), [d, d * 1.25], [34, 46]), th = high && bearing(s, high), foot = high && stand(s, [th - 12, th + 12], [d, d], [4, 12]); return go(kind, s, foot && [high, foot], { max: 16 }); }
     if (kind === 'street') { // 對著主體的那條街：從主體往外找一段貼地能直飛的路，從那頭低低飛進來
-      const s = s1, end = s.R * 0.8 + 6, at = (th, d) => { const p = spot(s, th, d, 0), g = w.ground(p[0], p[1]); return [p[0], p[1], g + AUTO.low]; }; let best = null;
+      const s = s1, end = closeTo(s) * 0.9, at = (th, d) => { const p = spot(s, th, d, 0), g = w.ground(p[0], p[1]); return [p[0], p[1], g + AUTO.low]; }; let best = null;
       for (let k = 0; k < 10; k++) {
         const th = s.spread >= 180 ? R.range(0, 360) : s.front + R.range(-75, 75); let d = end; while (d < end + 46 && legal(w, at(th, d))) d += 1.5;
-        if (d - end >= 18 && (!best || d > best.d)) best = { th, d };
+        if (d - end >= 16 && (!best || d > best.d)) best = { th, d };
       }
       return go(kind, s, best && [at(best.th, best.d - 2), at(best.th, end)], { lowFrom: 1, v: AUTO.lowV, must: true, max: 19 });
     }
@@ -182,7 +182,7 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
     for (let round = 0, hit = true; hit; round++) {
       if (round > 3) return null;
       yield; hit = false; const c = [...head, ...path];
-      for (let u = 0; u < c.length - 3; u += 0.025) {
+      for (let u = 0; u < c.length - 3; u += 0.0125) {
         const q = railAt(c, u), lack = w.floor(...q) + 0.05 - q[2]; if (!(lack > 0)) continue;
         hit = true;
         for (const i of [Math.floor(u) - 2, Math.floor(u) - 1, Math.floor(u)]) if (i >= 0 && i < path.length && bump[i] < lack + 0.4) { path[i][2] += lack + 0.4 - bump[i]; bump[i] = lack + 0.4; if (bump[i] > 4) return null; }
@@ -203,19 +203,19 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
       [vp] = railStep([vp], [ease(prev - pitch, next - prev, AUTO.pitchRate, AUTO.pitchAccel)], AUTO.pitchAccel); pitch += vp; out[k][4] = pitch;
       const q = out[k], ok = m.kind === 'gate' || m.kind === 'follow' ? Math.abs(turn(q[3], want[k + 1].yaw)) < 9 : inFrame(w, q, q[3], q[4], m.s);
       if (ok) { seen++; blind = 0; } else blindMax = Math.max(blindMax, ++blind);
-      wall = walled(w, q, q[3], q[4]) >= 3 ? wall + 1 : 0; slow = Math.hypot(...path[k].map((x, i) => x - (path[k - 1] ?? from.q)[i])) < 0.8 ? slow + 1 : 0;
-      if (wall > 1 || slow > 1) return null; // 貼著牆看、或停住兩秒的不要
+      wall = (m.kind !== 'gate' || k === out.length - 1) && walled(w, q, q[3], q[4]) >= 3 ? wall + 1 : 0; slow = Math.hypot(...path[k].map((x, i) => x - (path[k - 1] ?? from.q)[i])) < 0.8 ? slow + 1 : 0;
+      if (wall > 1 || slow > 1 || (wall && k === out.length - 1)) return null; // 貼著牆看、停住兩秒、收尾對著牆的不要
     }
     const all = [...rail.last(), ...out];
-    for (let n = 0; n < (all.length - 3) * 40; n++) { if (n % 20 === 0) yield; const q = railAt(all, n / 40); if (!legal(w, q) || (n % 2 === 0 && !w.clear(q, q[3], q[4] - (n < 40 ? 0.1 : 0.8)))) return null; }
+    for (let n = 0; n < (all.length - 3) * 80; n++) { if (n % 20 === 0) yield; const q = railAt(all, n / 80); if (!legal(w, q) || (n % 4 === 0 && !w.clear(q, q[3], q[4] - (n < 80 ? 0.1 : 0.8)))) return null; } // 撞不撞每 1/80 秒查一次（全速時四分之一格）、露白每 1/20 秒
     if (!rest(all).ok) return null; // 收尾的地方一定接得了保底那一招：後面排不出來也不會撞、不會露白、不會停死
     return { m, out, seen: seen / out.length, blind: blindMax };
   }
   // 保底：從控制點 c 的尾巴往 16 個方向慢慢飄、頭轉向最近的主體，驗 8 秒都行的第一個就用（只飛前 4 秒，後 4 秒留著：再排不出來也接得下去）；速度不低於 vMin，所以畫面不會停死
   function rest(c) {
     const q0 = c.at(-1), v0 = q0.map((x, k) => x - c.at(-2)[k]), s = subs.reduce((a, b) => (Math.hypot(b.x - q0[0], b.y - q0[1]) < Math.hypot(a.x - q0[0], a.y - q0[1]) ? b : a)), head = Math.atan2(v0[0], v0[1]) / DEG;
-    let most = { ok: false, out: [] };
-    for (const hold of [false, true]) for (const up of [1.2, 0, 3, -1.5]) for (let k = 0; k < 16; k += hold ? 1 : 2) { // hold：轉頭會露白就先不轉
+    let most = { ok: false, out: [] }, spareWall = null; const facing = walled(w, q0, q0[3], q0[4]) >= 3; // 正對著牆：先往上爬，越過去再說
+    for (const hold of [false, true]) for (const up of facing ? [4, 1.2, 0, -1.5] : [1.2, 0, 3, -1.5]) for (let k = 0; k < 16; k += hold ? 1 : 2) { // hold：轉頭會露白就先不轉
       const th = (head + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 22.5) * DEG, want = [Math.sin(th) * 2, Math.cos(th) * 2, up], out = [];
       let p = q0.slice(0, 3), v = v0.slice(0, 3), yaw = q0[3], pitch = q0[4], vy = v0[3], vp = v0[4], good = true;
       for (let n = 0; n < 8 && good; n++) {
@@ -226,9 +226,11 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
         out.push([...p, yaw, pitch]);
       }
       const all = [...c.slice(-3), ...out]; for (let n = 0; good && n < (all.length - 3) * 40; n++) { const q = railAt(all, n / 40); good = legal(w, q) && (n % 5 > 0 || w.clear(q, q[3], q[4])); }
-      if (good) return { ok: true, s, out };
+      if (good && walled(w, out.at(-1), out.at(-1)[3], out.at(-1)[4]) < 3) return { ok: true, s, out };
+      if (good) spareWall ??= { ok: true, s, out }; // 能走但對著牆：沒有別的才用
       if (out.length > most.out.length) most = { ok: false, s, out };
     }
+    if (spareWall) return spareWall;
     return most.out.length ? most : { ok: false, s, out: [[q0[0], q0[1], Math.max(q0[2], w.floor(q0[0], q0[1], q0[2])), q0[3], q0[4]]] }; // 四面都不能走（起點在牆裡）：原地
   }
   let spare = [], stuckOn = {};

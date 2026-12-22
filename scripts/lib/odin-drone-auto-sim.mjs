@@ -34,8 +34,8 @@ export function reach(world, f, max = 260) {
 }
 export function measure(world, table, frames, { subjects = table?.subjects ?? [], gates = table?.gates ?? [], aspect = ASPECT, mod = DroneMod, auto = AutoMod, skip = t => t < 2 } = {}) {
   const box = { x0: 0.5, y0: 0.5, x1: world.map.W - 1.5, y1: world.map.H - 1.5 }, rect = { ...box, ground: DroneMod.edgeGround(world.ground, box) }, dt = 1 / FPS, w = { ...world, floor: () => 0 };
-  const o = { cuts: 0, still: 0, wall: 0, blank: 0, v: 0, a: 0, yawV: 0, yawA: 0, pitchV: 0, pitchA: 0, cycles: 0, known: 0, unknownMax: 0, kinds: [], far: 0, near: 0 };
-  let still = 0, un = 0, phase = null, farSeen = 0; const vel = [];
+  const o = { cuts: 0, still: 0, wall: 0, blank: 0, v: 0, a: 0, yawV: 0, yawA: 0, pitchV: 0, pitchA: 0, cycles: 0, known: 0, unknownMax: 0, kinds: [], far: 0, near: 0, facing: 0 };
+  let still = 0, un = 0, face = 0, phase = null, farSeen = 0; const vel = [];
   frames.forEach((f, i) => {
     if (skip(f.t)) return; // 剛按下那兩秒：畫面還在從角色視角滑過去（起訖都不是自動駕駛的）
     const g = mod.inGate(gates, f.eye[0], f.eye[1], f.eye[2]), fl = mod.floorAt(g ? { ...world, pillar: () => -Infinity } : world, f.eye[0], f.eye[1], f.eye[2]);
@@ -43,6 +43,7 @@ export function measure(world, table, frames, { subjects = table?.subjects ?? []
     if (i % 6 === 0) { // 每 0.2 秒一次的貴項目：露白、認得出、看多遠
       if (mod.blankFrac(f.eye, f.yaw, f.pitch, aspect, rect, world.gMin, 8, 14, f.fov) > 0) o.blank++;
       const seen = subjects.filter(s => auto.inFrame(w, f.eye, f.yaw, f.pitch, s)), ok = seen.length || g || f.kind === 'follow'; if (ok) { o.known += 0.2; un = 0; } else o.unknownMax = Math.max(o.unknownMax, un += 0.2);
+      face = !g && f.kind !== 'gate' && auto.walled(world, f.eye, f.yaw, f.pitch) >= 3 ? face + 0.2 : 0; o.facing = Math.max(o.facing, face); // 滿畫面都是 10 格內的牆，連續最長幾秒（正要穿過的城門不算：柱高圖看不出門洞是空的）
       const r = reach(world, f), far = Math.min(60, 0.24 * Math.min(world.box.x1 - world.box.x0, world.box.y1 - world.box.y0));
       const close = g || r <= 27 || seen.some(s => Math.hypot(s.x - f.eye[0], s.y - f.eye[1]) <= auto.closeTo(s) * 1.35); // 近：正中央 27 格內，或入鏡的主體快佔滿直式畫面
       if (close) { o.near += 0.2; if (phase === 'far') phase = 'near'; } else if (r >= far) { o.far += 0.2; if (phase === 'near' && farSeen) o.cycles++; phase = 'far'; farSeen = 1; }
