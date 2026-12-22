@@ -33,7 +33,9 @@ async function scene({ mutate, play = battle, args = [60, 5] } = {}) {
   } finally { await context.close(); await server.close(); }
 }
 const near = (now, was) => now <= was * 1.02 + 0.5; // 主角待機動作每秒的張數不一定整除，差一筆以內算一樣
+const sameSky = (start, rest) => { for (const r of rest) assert.equal(r.sky, start.sky, '測試中途換了天氣，每格工作量不能比（lib/swarm-recovery-page.mjs START 另挑一個時刻）'); };
 function judge({ start, early, busy, back, wave, errors }) {
+  sameSky(start, [early, busy, ...back, ...wave]);
   for (const k of ['effects', 'numbers', 'counted', 'events']) assert.equal(start.live[k], 0, `起點就要乾淨：${k} ${start.live[k]}`);
   assert.ok(busy.work.draws > start.work.draws * 3 && busy.live.actors > 20 && busy.live.textures > start.live.textures, `有在忙：${JSON.stringify(busy)}`);
   for (const k of ['calls', 'draws', 'uploads']) assert.ok(busy.work[k] <= early.work[k] * 1.1, `越打越多：每格 ${k} ${early.work[k]} → ${busy.work[k]}`);
@@ -58,6 +60,7 @@ test('30 隻打 60 秒再清空：10 秒內每格工作量回到開始時；再�
 // 斷界定格約 7 秒、合上時 30 隻同一刻倒下（工作單第 4 項）：那 7 秒不是卡，兩支降級都不准動；倒下之後 10 秒內回到開始時
 const strike = async () => { const { run, swarm, look, freeze } = window.__page.do, cuts = []; await run(3000); const start = await look(); for (let i = 0; i < 3; i++) { swarm(30); await run(4000); await freeze(6920); const after = await look(); await run(9000); cuts.push({ after, later: await look() }); } swarm(0); return { start, cuts }; };
 function judgeStrike({ start, cuts, errors }) {
+  sameSky(start, cuts.flatMap(c => [c.after, c.later]));
   for (const [i, { after, later }] of cuts.entries()) {
     assert.deepEqual([after.level, after.cap], [1, 0], `第 ${i + 1} 刀：定格那段被當成卡，畫面增強 ${after.level}、平衡器 ${after.cap}`); assert.ok(after.live.actors > 20, '30 隻正在倒下');
     for (const k of ['effects', 'numbers', 'counted', 'events', 'actors']) assert.ok(later.live[k] <= start.live[k], `第 ${i + 1} 刀之後 10 秒 ${k}：${start.live[k]} → ${later.live[k]}`); for (const k of Object.keys(start.work)) assert.ok(near(later.work[k], start.work[k]), `第 ${i + 1} 刀之後 10 秒每格 ${k}：${start.work[k]} → ${later.work[k]}`);

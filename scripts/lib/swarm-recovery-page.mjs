@@ -8,6 +8,9 @@ import { actBytes, sprBytes } from './odin-fx-k6a-files.mjs';
 import { RECORD_PATH } from './odin-rbl-assets.mjs';
 
 const REPO = join(import.meta.dirname, '..', '..'), DASH = join(REPO, 'ops/ro-stack/dashboard');
+// 頁面從同一個時刻開始：天氣與日夜照時刻排（odin-gfx-sky.mjs weatherAt）。照真的時間走的話，測試中途開始下雨，閒置時每格就從 333 次變 459 次（12/23 06:03 誤紅一次）。
+// 這一刻起 33 分鐘都是晴天，全程約 8 分鐘。
+const START = Date.parse('2026-12-03T10:47:00+08:00');
 
 // 特效檔（Loaders/Str.js 的格式）：兩層各一張圖、演 20 格；一層一般混色（SRC_ALPHA, ONE_MINUS_SRC_ALPHA＝5,6）、一層疊加（5,2＝光）
 function strBytes() {
@@ -28,7 +31,7 @@ export function stepClock() {
   window.setTimeout = (fn, ms, ...a) => add(fn, ms, a, false); window.setInterval = (fn, ms, ...a) => add(fn, ms, a, true); window.clearTimeout = window.clearInterval = k => { timers.delete(k); };
   window.requestAnimationFrame = fn => { const k = ++id; frames.set(k, fn); if (!held) rAF(n => { if (!held && frames.delete(k)) fn(n); }); return k; }; window.cancelAnimationFrame = k => { frames.delete(k); };
   window.requestIdleCallback = fn => window.setTimeout(() => fn({ didTimeout: false, timeRemaining: () => 8 }), 1); window.cancelIdleCallback = window.clearTimeout;
-  window.__clock = { wait: ms => new Promise(r => sT(r, ms)), hold() { held = true; t = real(); d0 = date() - t; }, jump(ms) { t += ms; },
+  window.__clock = { wait: ms => new Promise(r => sT(r, ms)), hold(at = date()) { held = true; t = real(); d0 = at - t; }, jump(ms) { t += ms; },
     step(ms) { const end = t + ms; for (let fired = 0; fired < 500; fired++) { /* 0 毫秒互相觸發的：一步最多 500 個，剩的下一步 */ let k = null, x = null; for (const [i, v] of timers) if (v.at <= end && (!x || v.at < x.at)) [k, x] = [i, v]; if (!x) break; t = Math.max(t, x.at); if (x.every) x.at += x.every; else timers.delete(k); x.fn(...x.a); } t = end; const list = [...frames.values()]; frames.clear(); for (const fn of list) fn(t); } };
 }
 // 顯示卡呼叫計數（包在原型上，產品的外包層都在上面）。繪圖只數、不真的畫：這裡只看做了幾次、留了多少，CI 用 CPU 畫一格要 50 毫秒；貼圖、緩衝、著色器都是真的
@@ -40,7 +43,7 @@ export function glCounter() {
 const PAGE = scope => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><script>globalThis.CommandTracking = { readClassicAsset: () => Promise.reject(new Error('none')) };</script><script type="module">
 const out = window.__page = { ready: false, error: null };
 try {
-  const V = '/vendor/rbl/', load = p => import(V + p).then(m => m.default), clock = window.__clock, SELF = 10, AT = [100, 100]; clock.hold();
+  const V = '/vendor/rbl/', load = p => import(V + p).then(m => m.default), clock = window.__clock, SELF = 10, AT = [100, 100]; clock.hold(${START});
   const [{ createRblStage }, { MOB_SWARM }] = await Promise.all([import('/odin-rbl-stage.mjs'), import('/odin-mob-swarm.mjs')]);
   const [Renderer, Thread, MapRenderer, EntityManager, EffectManager, Events] = await Promise.all(['Renderer/Renderer.js', 'Core/Thread.js', 'Renderer/MapRenderer.js', 'Renderer/EntityManager.js', 'Renderer/EffectManager.js', 'Core/Events.js'].map(load));
   // 假地圖：200×200 平地。背景執行緒的「載圖」由這裡回答，送的資料形狀同 MapRenderer.js:475-562 收的
@@ -70,7 +73,7 @@ try {
   const swarm = n => { clearInterval(timer); timer = null; for (const id of mobs.keys()) give({ e: 'out', id, why: 0, at: Date.now() }); mobs.clear(); if (!n) return; for (let k = 0; k < n; k++) spawn(k); timer = setInterval(beat, 500); beat(); };
   // 一段的平均每格工作量＋這一刻的存活數（數的都是「建了還沒刪」，不必等瀏覽器回收）
   const look = async (ms = 1000) => { const N = window.__gl, a = { ...N }, n = await run(ms); const L = window.__leak.live, s = MOB_SWARM.last.state(), per = k => +((N[k] - a[k]) / n).toFixed(2); let actors = 0; EntityManager.forEach(() => { actors++; });
-    return { work: { calls: per('calls'), draws: per('draws'), uploads: per('uploads'), binds: per('binds') }, live: { textures: L.tex ?? 0, buffers: L.buf ?? 0, programs: L.prog ?? 0, framebuffers: L.fb ?? 0, vaos: L.vao ?? 0, listeners: L.listener ?? 0, intervals: L.interval ?? 0, timeouts: L.timeout ?? 0, frames: L.raf ?? 0, effects, numbers: s.numbers, counted: s.effects, events: waiting.size, actors }, kinds: kinds.size, level: stage.diagnostics().gfx.level, cap: stage.diagnostics().balance.level }; };
+    return { work: { calls: per('calls'), draws: per('draws'), uploads: per('uploads'), binds: per('binds') }, live: { textures: L.tex ?? 0, buffers: L.buf ?? 0, programs: L.prog ?? 0, framebuffers: L.fb ?? 0, vaos: L.vao ?? 0, listeners: L.listener ?? 0, intervals: L.interval ?? 0, timeouts: L.timeout ?? 0, frames: L.raf ?? 0, effects, numbers: s.numbers, counted: s.effects, events: waiting.size, actors }, kinds: kinds.size, level: stage.diagnostics().gfx.level, cap: stage.diagnostics().balance.level, sky: (e => [e.weather, e.wet, e.fog].join('/'))(stage.diagnostics().gfx.env) }; };
   // 斷界定格：場景回呼整段換掉、封包照收（同 odin-strike-stage.mjs freeze），合上時 30 隻同一刻倒下
   const freeze = async ms => { const i = Renderer.renderCallbacks.indexOf(MapRenderer.onRender); if (i < 0) throw new Error('場景回呼不見了'); const scene = Renderer.renderCallbacks[i], still = () => {}; Renderer.renderCallbacks[i] = still; clearInterval(timer); timer = null; await run(ms); Renderer.renderCallbacks[Renderer.renderCallbacks.indexOf(still)] = scene; for (const id of mobs.keys()) give({ e: 'out', id, why: 1, at: Date.now() }); mobs.clear(); };
   await run(6000); out.do = { run, away, swarm, look, freeze, stage }; out.ready = true;
