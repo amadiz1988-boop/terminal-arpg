@@ -100,7 +100,7 @@ async function openWindow(c, lines = c.lines, onLine = () => {}) {
   transport.start(); relay.subscribe(c.cid, 'page'); sockets.at(-1).emit('connect');
   const say = line => sockets.at(-1).emit('data', `${line}\n`);
   say('CAPS SVC');
-  let read = null, reads = 0;
+  let read = Promise.resolve(null), reads = 0;
   const session = new ServiceEntrySession({ storage: memory(), jobStorage: memory(), newId: () => c.command,
     update: state => { states.push(state); if (state === 'READY') { reads += 1; read = server[c.kind](account); } }, // the page reads its list once it opens
     request: async (path, options) => {
@@ -112,8 +112,8 @@ async function openWindow(c, lines = c.lines, onLine = () => {}) {
   say(first);
   const entering = session.enter(c.kind, c.cid, async () => 'ended');
   await flush();
-  for (const line of rest) { say(line); await flush(); onLine(type(line), { states: [...states], opened: read !== null }); }
-  const window = read && await read;
+  for (const line of rest) { say(line); await flush(); onLine(type(line), { states: [...states], opened: reads > 0 }); }
+  const window = await read;
   session.detach(); await entering;
   return { window, reads, states, sql: sqlLog, served: server.serviceSnapshots.metrics.served, relay };
 }
