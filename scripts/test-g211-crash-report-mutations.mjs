@@ -34,7 +34,7 @@ const MUTANTS = [
   ['carry-every-time', D, 'if (!storage || carried.has(storage)) return;', 'if (!storage) return;'],
   ['carry-not-cleared', D, "try { storage.removeItem(DIARY.key); storage.removeItem(`${DIARY.key}.dev`); } catch { /* storage refused */ }", ''],
   ['take-twice', D, "carried.set(storage, { rows: [], dev: null });", ''],
-  ['clean-end-reported', D, "rows.at(-1)?.kind === 'hide'", 'false'],
+  ['clean-end-reported', D, "unclean = rows.at(-1)?.kind !== 'hide'", 'unclean = true'], // #955：正常離開也會送（只送斷界、過場影片那幾筆），改看 unclean
   // ---- pause (takeover)
   ['paused-notes-kept', D, "if (page.paused && kind !== 'hide') return;", ''],
   ['no-hide-on-takeover', D, "if (on) page.current?.note('hide');", ''],
