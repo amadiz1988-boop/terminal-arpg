@@ -62,8 +62,8 @@ export function pips(mod, w) {
 // 改前（05110c6fe）同一支量尺、同樣 8 分鐘：每分鐘硬切、各鏡位佔畫面時間（四個場景合計）。數字由 play()＋motion() 在改前的導演量出來，寫在這裡當基準。
 const BEFORE = Object.freeze({ cutsPerMin: { 野外單怪: 13.5, 連戰: 15.8, 主角移動中: 15.6, 洞穴: 14.6 }, share: { B1: 0.097, B2: 0.083, B3: 0.076, B4: 0.086, B5: 0.047, B6: 0.03, B7: 0.236, B8: 0.102, X: 0.242 } });
 const KEY = { N1: 'B1', N2a: 'B2', N2b: 'B2', N3: 'B3', N4: 'B4', N5a: 'B5', N5b: 'B5', N6: 'B6', N6c: 'B6', N7: 'B7', N8: 'B8' };
-const runs = new WeakMap(); // 同一個模組的四段 8 分鐘只跑一次，幾條規則共用
-const long = mod => { let r = runs.get(mod); if (!r) runs.set(mod, r = Object.fromEntries(Object.keys(SCENES).map(name => [name, play(mod, name, { ms: 480000 })]))); return r; };
+let cached = { mod: null, runs: null }; // 同一個模組的四段 8 分鐘只跑一次、幾條規則共用；只留最近一個（data: URL 載入的變異體不會被回收，全留著會吃光記憶體）
+const long = mod => { if (cached.mod !== mod) cached = { mod, runs: Object.fromEntries(Object.keys(SCENES).map(name => [name, play(mod, name, { ms: 480000 })])) }; return cached.runs; };
 const onScreen = (mod, w, f, x = 1) => { const at = mod.project(f.out.main, [f.hero[0], f.hero[1], f.hero[2] + 0.8], w.aspect); return Math.abs(at.sx) <= x && Math.abs(at.sy) <= 1; };
 // 假的目標：主角走 2 秒、停 1 秒、注視點跳 40°、再走——餵給滑軌，回傳每 ms 的畫面（step：一幀幾毫秒）
 const goalAt = t => { const s = t / 1000, x = 6.7 * (Math.min(2, Math.max(0, s - 0.5)) + Math.max(0, s - 6)), jump = s >= 3.5 ? 7 : 0; return { eye: [x, -10, 3], aim: [x + jump, 0, 1], fov: s >= 3.5 ? 40 : 30 }; };
@@ -88,7 +88,7 @@ export const RAIL_RULES = [
     assert.deepEqual(r[0][1].eye, [0, 0, 5]); assert.ok(r[2][1].eye[0] - r[1][1].eye[0] >= 0.12, '切過去時鏡頭要已經在動');
     rail.reset(); assert.deepEqual(rail.step({ eye: [90, 0, 5], aim: [90, 10, 5], fov: 40 }, 16).eye, [90, 0, 5], '切：直接到位');
     const hop = fl.createRail(); ride(hop, 16, 320, () => move(0)); hop.hop(); const h = hop.step({ eye: [8, 0, 5], aim: [18, 0, 5], fov: 40 }, 16); assert.ok(Math.abs(h.eye[0] - 8) < 1e-9, '瞬移：位置到位'); assert.ok(Math.abs(bear(h)[0]) < 1, '瞬移：朝向不跟著跳');
-    const over = fl.createRail(); let prev = null; for (const [, v] of ride(over, 16, 6000, t => ({ eye: [0, Math.min(9.9, t * 0.01), 20], aim: [0, 10, 0], fov: 40 }))) { const [y] = bear(v); if (prev !== null) assert.ok(Math.abs(turnTo(prev, y)) <= 1, `畫面翻過去（${prev.toFixed(0)}° → ${y.toFixed(0)}°）`); prev = y; }
+    const down = t => { const p = Math.min(89.95, 0.0229 * t) * DEG; return { eye: [0, 0, 20], aim: [0, Math.cos(p) * 20, 20 - Math.sin(p) * 20], fov: 40 }; }; for (const [t, v] of ride(fl.createRail(), 16, 6000, down)) assert.ok(v.aim[1] > 0, `${t} ms：俯角推過 90°，畫面翻過去`);
     const slow = ride(fl.createRail(), 16, 1600, t => ({ eye: [t * 0.02, 0, 5], aim: [t * 0.02, 10, 5], fov: 40 }), { cap: () => 5 }); for (let i = 2; i < slow.length; i++) assert.ok(slow[i][1].eye[0] - slow[i - 1][1].eye[0] <= 0.0801, '超過速度上限');
     const kept = ride(fl.createRail(), 16, 8000, () => ({ eye: [0, 0, 1], aim: [20, 20, 1], fov: 40 }), { aspect: 0.46, keep: { at: [0, 10, 1], x: 0.8, up: 0.5, down: -0.6 } }).at(-1)[1]; assert.ok(Math.abs(turnTo(bear(kept)[0], 0)) <= 7.7, `主角被甩出框（差 ${turnTo(bear(kept)[0], 0).toFixed(1)}°）`);
   }],
@@ -100,7 +100,8 @@ export const RAIL_RULES = [
   }],
   ['減少動態（使用者的系統設定）：不滑、不慢慢推——換鏡照舊用切，定住的鏡頭真的不動', mod => {
     const w = play(mod, '野外單怪', { ms: 120000, reduced: true }), d = w.frames.at(-1).d; assert.equal(d.glides, 0, '減少動態還在滑'); assert.ok(d.cuts >= 15, `前提：照舊用切換鏡（${d.cuts}）`);
-    const s = world(mod); s.reduced = true; s.mob(50, 202, 200); s.director.set(true, s.tick); s.run(3000, tick => { if (tick % 640 === 8) s.hit(1, 50); }); const [a, b] = [s.frames[20], s.frames.at(-1)]; assert.equal(a.d.shot, b.d.shot, '前提：同一鏡'); assert.deepEqual(a.out.main.eye.map(x => +x.toFixed(6)), b.out.main.eye.map(x => +x.toFixed(6)), '減少動態還在推');
+    const s = world(mod); s.reduced = true; s.mob(50, 202, 200); s.director.set(true, s.tick); s.run(30000, tick => { if (tick % 640 === 8) s.hit(1, 50); }); let p = null, held = 0; // 主角與怪都不動：兩次切之間鏡頭位置一點都不准動
+    for (const f of s.frames) { if (p && !f.out.cut) { held++; assert.ok(Math.hypot(...f.out.main.eye.map((x, k) => x - p.out.main.eye[k])) < 1e-6, `${f.d.shot} 在 ${f.at}：減少動態還在推`); } p = f; } assert.ok(held > 1500, `前提：${held}`);
   }],
   ['小視窗不因幀率低就關（手機常態 20～30 fps）：舞台的量幀器餵 25 fps，離場 60 秒裡主角小或看不見的時間 ≥ 98% 都有小視窗、每秒更新 ≥ 15 次而且間隔平均、每次開至少 3 秒', mod => {
     const p = mod.createPipPacer(), draws = [], slow = world(mod); slow.director.set(true, slow.tick); const s2 = hunt(slow, { smooth: true }); let tick = slow.tick, on = false;
@@ -131,9 +132,9 @@ export const RAIL_RULES = [
       assert.ok(m.cutsPerMin <= BEFORE.cutsPerMin.連戰 / 3 + 0.3, `${62.5 / every} fps：每分鐘硬切 ${m.cutsPerMin.toFixed(1)}`); assert.ok(m.turnA99 <= 160, `${62.5 / every} fps：角加速 p99 ${m.turnA99.toFixed(0)}`); assert.ok(ok >= 0.94, `${62.5 / every} fps：主角在畫面裡 ${(100 * ok).toFixed(1)}%`); }
   }],
   ['滑的路上不進樹、不穿地，主角看得見；景深：滑到一半一定全清楚（FOCUS-RULES R10 移動中不准近焦），到位才帶進來', mod => {
-    const tree = (x, y) => ((x % 11) + 11) % 11 < 2 && ((y % 9) + 9) % 9 < 2, w = play(mod, '連戰', { ms: 300000, walkable: (x, y) => !tree(x, y), tops: (x, y) => (tree(x, y) ? 7 : 0) }); let low = 0, inside = 0, from = null, mid = 0, seen = 0, all = 0;
-    for (const f of w.frames) { const g = f.out && f.d.shot?.startsWith('G:'); if (!g) { from = null; continue; } from ??= f; if (f.d.shot !== from.d.shot || f.out.cut) from = f; all++; if (onScreen(mod, w, f)) seen++; const e = f.out.main.eye; if (e[2] < 6) { low++; if (tree(Math.round(e[0]), Math.round(e[1]))) inside++; }
+    const tree = (x, y) => ((x % 11) + 11) % 11 < 2 && ((y % 9) + 9) % 9 < 2, w = play(mod, '連戰', { ms: 600000, walkable: (x, y) => !tree(x, y), tops: (x, y) => (tree(x, y) ? 7 : 0) }); let low = 0, inside = 0, touch = 0, from = null, mid = 0, seen = 0, all = 0;
+    for (const f of w.frames) { const g = f.out && f.d.shot?.startsWith('G:'); if (!g) { from = null; continue; } from ??= f; if (f.d.shot !== from.d.shot || f.out.cut) from = f; all++; if (onScreen(mod, w, f)) seen++; const e = f.out.main.eye; if (e[2] < 6) { low++; if (tree(Math.round(e[0]), Math.round(e[1]))) inside++; if ([-1, 0, 1].some(a => [-1, 0, 1].some(b => tree(Math.round(e[0]) + a, Math.round(e[1]) + b)))) touch++; }
       if (f.at - from.at >= 500 && f.at - from.at <= 1800) { mid++; assert.equal(f.optics.dof.mode, 0, `${f.d.shot}：滑到一半開了景深`); } }
-    assert.ok(low > 1000 && mid > 500, `前提：低空滑 ${low} 幀`); assert.ok(inside / low <= 0.01, `滑進樹裡 ${(100 * inside / low).toFixed(1)}%`); assert.ok(seen / all >= 0.94, `滑的時候主角在畫面裡 ${(100 * seen / all).toFixed(1)}%`);
+    assert.ok(low > 1000 && mid > 500, `前提：低空滑 ${low} 幀`); assert.ok(inside / low <= 0.01, `滑進樹裡 ${(100 * inside / low).toFixed(1)}%`); assert.ok(touch / low <= 0.06, `低空滑的時候貼著樹（一格內）${(100 * touch / low).toFixed(1)}%`); assert.ok(seen / all >= 0.94, `滑的時候主角在畫面裡 ${(100 * seen / all).toFixed(1)}%`);
   }],
 ];

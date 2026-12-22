@@ -13,7 +13,7 @@ export const HUNT = Object.freeze({
   minShotMs: 2000, subBeatMs: 800, maxShotMs: 8000, // 最短鏡頭 2 秒（一組連續鏡頭的子拍 0.8 秒），同一鏡最長 8 秒（§7.5、§4.4）
   turnDps: FLIGHT.turnDps, // 鏡內轉動、俯仰每秒 ≤ 24°
   hitQuietMs: 150, // 出手瞬間不切：命中後 150 ms 才是切點（§3.3 規則 3）
-  povMs: 2400, povGapMs: 50000, starveCutMs: 40000, // POV 每次 ≤ 2.4 秒、兩次至少隔 50 秒
+  povMs: 2400, povGapMs: 50000, starveCutMs: 60000, // POV 每次 ≤ 2.4 秒、兩次至少隔 50 秒
   safeMs: 3000, holdMs: 3000, // 出事解除後 3 秒才恢復排鏡；手指碰畫面導演放手 3 秒
   windowMs: 120000, departGapMs: 35000, // 配額記帳 120 秒滾動視窗（§7.1）；兩段離場至少隔 35 秒（§4.6）
   pipOpen: 0.05, pipClose: 0.065, pipAheadS: 6, pipFadeMs: 400, fightQuietMs: 4000, swapMs: 1200, // 子母畫面（§5.4）
@@ -300,8 +300,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const score = t => (t.key === 'B8' ? UPSHOT.share[cave() ? 0 : 1] : QUOTA[t.key]) - share(t.key, now) + (now - (seenAt[t.key] ?? since) > STARVE[t.key] ? 1 : 0) - (t.key === 'B2' && t.id === lastArc ? 0.01 : 0); // 低的與高的弧輪流。第 2 包：弧的圓心是主角（r2），換目標不打斷它，不再因預估擊殺 <6 秒扣分（貼地弧 205 秒只出現 2 次的主因）
     const rows = (lines.length ? lines : pool).sort((a, b) => score(b) - score(a));
     if (!bridge) return rows[0];
-    // 怪物的眼睛只能切進去；太久沒播的（STARVE；離上一刀 40 秒以上）與欠太多的仰角環繞也可以切進去（must：滑不過去也不留在原鏡）
-    if (rows[0].pov || (score(rows[0]) > 1 && now - cutAt >= HUNT.starveCutMs) || (rows[0].key === 'B8' && score(rows[0]) > (cave() ? 0.03 : 0.07))) { rows[0].must = true; return via(rows[0]); }
+    // 怪物的眼睛只能切進去；太久沒播的（STARVE；離上一刀 60 秒以上）與欠太多的仰角環繞也可以切進去（must：滑不過去也不留在原鏡）
+    if (rows[0].pov || (score(rows[0]) > 1 && now - cutAt >= HUNT.starveCutMs) || (rows[0].key === 'B8' && score(rows[0]) > (cave() ? 0.03 : 0.05))) { rows[0].must = true; return via(rows[0]); }
     // 先找滑得過去的（使用者 12/22）：照分數排，另外加上「站另一側、別隻旁觀的怪、順著鏡頭現在的方向」的同一批鏡型；已經播夠的鏡型（分數 ≤ 0）不拿來當便橋，不然好滑的遠景會越播越多；都滑不過去才回分數最高的那個（硬切）。
     // 只建還欠的鏡型、一次最多試 GLIDE_TRIES 條路（手機上找路不准變成卡頓；半秒後會再找）。
     const more = [], keep = side, owe = key => badSince !== null || score({ key }) > 0, add = (key, make) => { if (!owe(key)) return; const t = make(); if (t && t.id !== take?.id && !(lineRun >= 2 && take && LINE[t.rig] === LINE[take.rig])) more.push(t); };
@@ -325,7 +325,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const a = last, h = pos('hero'), f = pos(foe), asp = aspect(), who = [h, f && flat(h, f) <= 8 ? f : null].filter(Boolean).map(p => up(p, 0.8));
     const no = k => { counts.glideNo[k] = (counts.glideNo[k] ?? 0) + 1; return null; }; let miss = 'far';
     const most = Math.min(RAIL.maxMs, t.alive ? predict(foe) - (now - (firstBlow.get(foe) ?? now)) : Infinity); // 仰角環繞要拍的是交手：滑到之前怪就倒了的不滑
-    const at0 = project(a, who[0], asp); if (Math.abs(at0.sx) > 1.1 || Math.abs(at0.sy) > 1) return no('lost'); // 主角已經不在畫面裡：滑著找他太慢，直接切
+    const at0 = project(a, who[0], asp); if (Math.abs(at0.sx) > 1.5 || Math.abs(at0.sy) > 1) return no('lost'); // 主角已經離畫面很遠：滑著找他太慢，直接切
     // 這條路最快幾毫秒走得完。貼地時流速上限小到幾乎不能動：一般至少給每秒 3 格；弧自己就繞 2.4～4.3 格，給 5。
     const needMs = path => { let s = 0; for (let i = 1; i < path.length; i++) { const p = path[i - 1], v = path[i], m = v.eye.map((x, k) => x - p.eye[k]), [y0, p0] = bearing(p), [y1, p1] = bearing(v), high = v.eye[2] - ground(v.eye[0], v.eye[1]);
       s = Math.max(s, Math.abs(turnTo(y0, y1)) / RAIL.turn, Math.abs(p1 - p0) / RAIL.turn, Math.hypot(...m) / Math.min(Math.max(t.th ? 5 : 3, flowCap(high, v, m)), high < 12 ? near(v.eye, 5) : Infinity)); } return s * GLIDE_N * 1000; };
@@ -639,7 +639,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         }
         const go = take.glide, u = go ? (tick - takeAt) / go.ms : 1, now = take.th ? tick : Math.max(takeAt, tick - (go?.ms ?? 0));
         view = frameOf(take, now); if (u < 1) view = glideView(go.a, view, glideEase(u), h, go.h, go.lift);
-        if (!take.pov && take.id !== 'K') keep = { at: up(h, 0.8), ...HOLD, x: take.id === 'N1' && !cave() ? 0.95 : HOLD.x }; // 越肩鏡（N1）的主角本來就是畫面邊緣的前景，放寬到 0.95
+        if (!take.pov && take.id !== 'K') keep = { at: up(h, 0.8), ...HOLD };
         key = take.key; if (take.th) arc = take.th(tick);
       }
       const cutNow = counts.cuts !== was || !last, main = settle(view, dt, dep && !dep.swapUntil ? cap : null, keep);

@@ -42,7 +42,7 @@ const MUTANTS = [
   ['滑到一半景深還開著', DIRECTOR, 'return age < go.ms ? soft(go.dof, 1 - age / 400) :', 'return age < go.ms ? go.dof :'],
   ['分格主格的鏡片慢半拍', FLIGHT, 'if (!lens) fov = chan(goal.fov);', ''],
   ['分格主格也慢慢推近', DIRECTOR, 'min: HUNT.subBeatMs, push: false, view: main,', 'min: HUNT.subBeatMs, view: main,'],
-  ['小視窗：主角停手或短暫看得見就收', DIRECTOR, 'const wantPip = d.pip ? !stays :', 'const wantPip = d.pip ? !good(see) && now - lastHit < 1000 :'],
+  ['小視窗：中途收一下又開', DIRECTOR, 'const wantPip = d.pip ? !stays :', 'const wantPip = d.pip ? !stays && now % 8000 > 1000 :'],
   ['主角走出畫面也不跟（不先起步）', DIRECTOR, '|| (rush && take.push && hold >= HUNT.subBeatMs)', ''],
 ];
 void test('滑軌與小視窗的變異全被規則表殺掉', { timeout: 1800000 }, async () => {

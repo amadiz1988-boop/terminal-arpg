@@ -73,6 +73,7 @@ const DIRECTOR_MUTANTS = [
   // 子母畫面
   ['子畫面：主角很大也開', 'see.size < HUNT.pipOpen || (!see.clear && !home);', 'true;'],
   ['子畫面：不開', 'if (wantPip !== d.pip && !d.swapUntil) {', 'if (false) {'],
+  ['子畫面：停手就收', 'const wantPip = d.pip ? !stays :', 'const wantPip = d.pip ? !stays && now - lastHit < 4000 :'],
   ['子畫面：擊殺不對調', 'counts.swaps++; dep.swapped = true; dep.swapUntil = tick + HUNT.swapMs; cut(tick, false);', ''],
   ['子畫面：對調不回來', 'if (d.swapUntil && now >= d.swapUntil) { d.swapUntil = 0; cut(now, false); }', ''],
   ['子畫面（r2）：被擋著也對調', 'dep.pip && !dep.swapped && dep.badMs === 0 && !dep.swapUntil', 'dep.pip && !dep.swapped && !dep.swapUntil'],

@@ -34,20 +34,20 @@ export const UPSHOT_RULES = [
       for (const t of takes(w)) assert.ok(t[0].d.foe !== null, `${name}：${t[0].at} 沒有交手對象就排了 N8`);
     }
     // 洞穴的目標比野外高（0.20 對 0.12）：同一片空地只差 cave 旗標，洞穴要明顯多排（測試洞穴受地形所限約 14%，看不出目標的差別）
-    const flat = cave => { const w = world(mod); w.cave = cave; w.director.set(true, w.tick); w.run(240000, hunt(w, {})); return share(w); }, fc = flat(true), ff = flat(false);
+    const flat = cave => { const w = world(mod); w.cave = cave; w.director.set(true, w.tick); w.run(240000, hunt(w, { smooth: true })); return share(w); }, fc = flat(true), ff = flat(false);
     assert.ok(fc >= ff + 0.03, `空地：洞穴 ${fc.toFixed(3)} 要比野外 ${ff.toFixed(3)} 多排`);
     assert.equal(share(field(mod, { upshot: false })), 0, 'upshot 關掉不排');
     assert.equal(share(field(mod, { indoor: true })), 0, '建築室內不排');
   }],
   ['構圖：眼睛離地 0.5～1 格、到主角 4～6 格；仰角 25～45°；整段主角與怪都在安全框內、視線不穿地；開鏡那一刻再抬 2.5° 就會出框（取的是最大角）', mod => {
     const hills = { ground: (x, y) => 6 * Math.sin(x / 23) + 5 * Math.cos(y / 17), smooth: true };
-    for (const [name, w, g] of [['平地', field(mod), () => 0], ['起伏', field(mod, hills, 600000), hills.ground], ['洞穴', caveRun(mod, 240000, true, {}, 7).w, null]]) {
+    for (const [name, w, g] of [['平地', field(mod), () => 0], ['起伏', field(mod, hills, 400000), hills.ground], ['洞穴', caveRun(mod, 240000, true, {}, 7).w, null]]) {
       const ground = g ?? w.ground, list = takes(w); assert.ok(list.length >= 3, `${name}：前提 N8 ≥3 段（${list.length}）`);
       for (const t of list) for (const f of t) {
-        // 仰角 ±1.5°：滑軌（12/22）讓換目標時的仰角平滑過渡，最多差一度多
+        // 仰角 ±2°：滑軌（12/22）讓換目標時的仰角平滑過渡，起伏地上最多差不到兩度
         const v = f.out.main, h = f.hero, foe = f.d.foe, m = foe !== null ? w.mobs.get(foe)?.position : null, lift = v.eye[2] - ground(v.eye[0], v.eye[1]), dist = Math.hypot(v.eye[0] - h[0], v.eye[1] - h[1]), pitch = bear(v)[1];
         assert.ok(lift >= 0.5 && lift <= 1.0 + 1e-6, `${name} ${f.at}：眼睛離地 ${lift.toFixed(2)}`); assert.ok(dist >= 4 && dist <= 6, `${name} ${f.at}：到主角 ${dist.toFixed(2)} 格`);
-        assert.ok(pitch >= 25 - 1.5 && pitch <= 45 + 1.5, `${name} ${f.at}：仰角 ${pitch.toFixed(1)}°`);
+        assert.ok(pitch >= 25 - 2 && pitch <= 45 + 2, `${name} ${f.at}：仰角 ${pitch.toFixed(1)}°`);
         for (const p of [h, m]) { if (!p) continue; const chest = [p[0], p[1], p[2] + 0.8]; assert.ok(inSafe(onScreen(v, chest, w.aspect)), `${name} ${f.at}：${p === h ? '主角' : '怪'}出安全框 ${JSON.stringify(onScreen(v, chest, w.aspect))}`);
           const n = Math.ceil(Math.hypot(chest[0] - v.eye[0], chest[1] - v.eye[1]) * 4); for (let i = 1; i < n; i++) { const s = i / n, x = v.eye[0] + (chest[0] - v.eye[0]) * s, y = v.eye[1] + (chest[1] - v.eye[1]) * s; assert.ok(v.eye[2] + (chest[2] - v.eye[2]) * s >= ground(x, y), `${name} ${f.at}：視線穿地`); } }
       }

@@ -205,7 +205,7 @@ const formalCamera = async page => {
   const seen = new Set();
   for (let i = 0; i < 40; i++) {
     await fight(page, 20, 650);
-    c = await cam(page); seen.add(c.d.shot);
+    c = await cam(page); seen.add(c.d.shot.replace('G:', '')); // G:＝正滑向那一鏡（g211-hunt-rail）
     near(c.pitch, c.goal[0], 'what Legacy draws is what was written: height'); near(c.zoom, c.goal[2], 'zoom'); near(turn(c.yaw, c.goal[1]), 0, 'turn');
     assert.ok(c.d.cutsIn10 <= 3, `the ration: ${c.d.cutsIn10} cuts in 10 s`);
   }
@@ -293,7 +293,9 @@ const thePip = async page => {
   await page.evaluate(() => { window.out(20); window.mob(22, 148, 151); }); await page.clock.runFor(1000);
   let c = await cam(page);
   assert.deepEqual([c.d.departing, c.d.variant], [true, 'a'], 'after the kill: the first flight, 甲');
-  for (let i = 0; i < 20 && !(await cam(page)).d.pip; i++) await fight(page, 22, 650);
+  for (let i = 0; i < 1300 && !(await cam(page)).d.pip; i++) { if (i % 40 === 0) await page.evaluate(() => window.hit(10, 22)); await page.clock.runFor(16); }
+  await page.clock.runFor(100); const fading = await page.evaluate(() => Number(document.querySelector('.odin-hunt-pip').style.opacity || 1));
+  assert.ok(fading > 0 && fading < 0.8, `使用者 12/22: the small picture fades in (0.4 s), 0.1 s in: ${fading}`);
   await fight(page, 22, 1300);
   c = await cam(page);
   assert.equal(c.d.pip, true, 'the hero is small in the flight\'s frame: the small picture is on');
@@ -303,7 +305,10 @@ const thePip = async page => {
   [0.57, 0.065, 0.4, 0.28].forEach((want, i) => near(pip.box[i], want, `top right, 40 % x 28 % of the panel (whole px): ${JSON.stringify(pip.box)}`, 0.003));
   assert.deepEqual(pip.px, [156, 236]);
   assert.equal(c.aim.strength, 0, 'the flight is deep focus');
+  assert.equal(await page.evaluate(() => Number(document.querySelector('.odin-hunt-pip').style.opacity)), 1, 'fully in');
+  await page.evaluate(() => { const g = window.stage.canvas.getContext('webgl2'), old = g.viewport; window.views = []; g.viewport = function (...v) { window.views.push(v.slice(2).join('x')); return old.apply(this, v); }; });
   const a = await cam(page); await page.clock.runFor(1600); const b = await cam(page), frames = b.spams - a.spams;
+  const small = await page.evaluate(([w, h]) => window.views.filter(v => v === `${w}x${h}`).length, pip.px); assert.ok(small >= frames, `the second pass is drawn at the small picture's own size: ${small} of ${frames}`);
   assert.ok(frames >= 60, `frames ran: ${frames}`);
   assert.equal(b.passes - a.passes, frames * 2, 'two passes of Legacy\'s frame each frame');
   assert.equal(b.d.pipDrawn - a.d.pipDrawn, frames, 'the small picture drawn each frame; the map effects\' spam once a frame');
@@ -365,9 +370,11 @@ const MUTANTS = {
   '對焦: dir is not passed to odin-dof': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", 'range: d.range ?? 0.16,'), theFocus],
   '對焦: dir is always near': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: 'near', range: d.range ?? 0.16,"), theFocus],
   '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
-  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'SKIPS.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
-  '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { SKIPS.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { /* */ }'), thePip],
-  '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip && pacer.due()) { const a = place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height], a); }', ''), thePip],
+  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
+  '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { gl.disable(gl.SCISSOR_TEST); }'), thePip],
+  '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip) { place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]);', 'if (show.pip) { place();'), thePip],
+  '子母畫面: the second pass is the whole canvas (g211-hunt-rail: it was, and cost as much as the main picture)': [mutate(HUNT, 'g.viewport(0, 0, w, h); g.enable', 'g.viewport(0, 0, canvas.width, canvas.height); g.enable'), thePip],
+  '子母畫面: pops in, no fade': [mutate(HUNT, 'pip.style.opacity = show.pipAlpha;', ''), thePip],
   '子母畫面: stays after the flight': [mutate(HUNT, 'if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }', 'if (pip && !pipShown && show.pip) { pipShown = true; pip.hidden = false; }'), thePip],
   'css: the small picture has the smoked glass': [mutate(CSS, '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n  background: transparent !important;\n', '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n'), thePip],
   'R18 stage: the idle point is the shell': [mutate(STAGE, 'const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 },', 'const idleScreen = Mouse.screen,'), thePick],
