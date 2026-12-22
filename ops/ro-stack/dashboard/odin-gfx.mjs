@@ -9,6 +9,7 @@
 // 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：連續兩個 5 秒窗都超過 10% 的幀 >45 ms 就降一級（R1b）、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C＝省電（A、D、天氣留著）。
 // 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
 import { badWindow, gfxMode } from './odin-dof.mjs';
+import { imagePieces } from './odin-rbl-ground-free.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { setSkyLook } from './odin-sky.mjs';
@@ -351,11 +352,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       const bitmap = o => createImageBitmap(blob, o).catch(() => createImageBitmap(blob)); // 不支援這些選項的瀏覽器：照預設解碼（縮圖下面畫的時候再縮）
       const [full, small] = await Promise.all([bitmap(opt), bitmap({ ...opt, resizeWidth: GFX.cpuRes, resizeHeight: GFX.cpuRes, resizeQuality: 'medium' })]);
       if (name !== mapName) { full.close(); small.close(); return; }
-      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, full); gl.generateMipmap(gl.TEXTURE_2D); full.close();
+      const t = gl.createTexture(), rest = () => new Promise(resolve => setTimeout(resolve, 0)); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, full.width, full.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const _ of imagePieces(gl, t, full)) { await rest(); if (name !== mapName) { gl.deleteTexture(t); full.close(); small.close(); return; } } // 一條一個工作：一次整張 16 MB 會卡一下，也把轉送區撐大
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); full.close();
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
       gl.bindTexture(gl.TEXTURE_2D, null);
-      await new Promise(resolve => setTimeout(resolve, 0)); // 讀縮圖放到下一個工作
+      await rest(); // 讀縮圖放到下一個工作
       if (name !== mapName) { gl.deleteTexture(t); small.close(); return; }
       const c = new OffscreenCanvas(GFX.cpuRes, GFX.cpuRes), x2 = c.getContext('2d', { willReadFrequently: true }); x2.drawImage(small, 0, 0, GFX.cpuRes, GFX.cpuRes); small.close();
       bake = { entry, texture: t, cpu: x2.getImageData(0, 0, GFX.cpuRes, GFX.cpuRes).data };

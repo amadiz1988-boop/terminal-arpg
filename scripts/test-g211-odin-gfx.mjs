@@ -360,25 +360,30 @@ void test('odin-gfx R5: 烘焙圖背景解碼（createImageBitmap，縮圖也由
   const entry = { file: 'prt_fild08.png', sha256: 'abcdef0123456789', bytes: 9, gain: 1.07, res: 2048, rect: [0, 0, 400, 400] };
   const calls = [], saved = { createImageBitmap: globalThis.createImageBitmap, OffscreenCanvas: globalThis.OffscreenCanvas };
   let rejectOptions = false;
-  globalThis.createImageBitmap = async (blob, o) => { calls.push(['bitmap', o ?? null]); if (o && rejectOptions) throw new TypeError('options'); return { tag: o?.resizeWidth ? 'small' : 'full', close: () => calls.push(['close']) }; };
+  globalThis.createImageBitmap = async (blob, o) => { calls.push(['bitmap', o ?? null]); if (o && rejectOptions) throw new TypeError('options'); const side = o?.resizeWidth ?? 2048; return { tag: o?.resizeWidth ? 'small' : 'full', width: side, height: side, close: () => calls.push(['close']) }; };
   globalThis.OffscreenCanvas = class { constructor(w, h) { calls.push(['canvas', w, h]); } getContext() { return { drawImage: (b, ...a) => calls.push(['draw', b.tag, ...a]), getImageData: (x, y, w, h) => (calls.push(['read', w, h]), { data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; } };
   try {
     for (const reject of [false, true]) {
       rejectOptions = reject; calls.length = 0;
-      const asked = [], r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'BLOB' }) } });
-      const uploads = []; const tex = r.gl.texImage2D; r.gl.texImage2D = (...a) => uploads.push(a.at(-1)?.tag);
+      const asked = [], MapRenderer = { currentMap: 'prt_fild08.gat' }, r = rig({ io: { MapRenderer, fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'BLOB' }) } });
+      const uploads = []; let skip = 0; r.gl.pixelStorei = (k, v) => { if (k === 'UNPACK_SKIP_ROWS') skip = v; }; r.gl.texSubImage2D = (t, l, x, y, w, h, f, u, image) => uploads.push([image.tag, x, y, w, h, skip]);
       r.Ground.init(r.gl, {});
-      for (let i = 0; i < 50 && !uploads.length; i++) await Promise.resolve(); // 只跑微任務：上傳之前沒有讓出工作
+      for (let i = 0; i < 80; i++) await Promise.resolve(); // 只跑微任務：第一條之前沒有讓出工作，之後一條一個工作
       assert.deepEqual(asked, [bakeImageUrl(entry)], 'same URL as the preload');
-      assert.deepEqual(uploads, ['full']);
+      assert.deepEqual([uploads, skip], [[['full', 0, 0, 2048, 128, 0]], 0], '一條 1 MB（phone-std 上傳轉送區）');
       if (!reject) assert.deepEqual(calls.filter(c => c[0] === 'bitmap').map(c => c[1]?.resizeWidth ?? null), [null, GFX.cpuRes], 'thumbnail resized by the browser');
       else assert.deepEqual(calls.filter(c => c[0] === 'bitmap' && c[1] === null).length, 2, 'options not supported: default decode');
       assert.equal(calls.some(c => c[0] === 'read'), false, '縮圖還沒讀：在下一個工作');
-      await new Promise(res => setTimeout(res, 5));
+      while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1));
+      assert.deepEqual(uploads, Array.from({ length: 16 }, (_, i) => ['full', 0, i * 128, 2048, 128, i * 128]), '整張都送到，各取自己那一條'); assert.equal(skip, 0, '解包參數還回去');
       assert.deepEqual(calls.find(c => c[0] === 'draw'), ['draw', reject ? 'full' : 'small', 0, 0, GFX.cpuRes, GFX.cpuRes]);
       assert.deepEqual(r.gfx.diagnostics().bake, { gain: 1.07, res: 2048 });
       assert.equal(calls.filter(c => c[0] === 'close').length, 2, 'both bitmaps released');
-      r.gl.texImage2D = tex;
+      // 送到一半換了圖：剩下的不送、貼圖與兩張點陣圖都放掉
+      calls.length = uploads.length = 0; let made = 1, gone = 0; r.gl.createTexture = () => ({ n: ++made }); // 1：上面那張還在
+      r.gl.deleteTexture = () => { gone++; };
+      r.Ground.init(r.gl, {}); for (let i = 0; i < 80; i++) await Promise.resolve(); MapRenderer.currentMap = 'geffen.gat'; r.Ground.init(r.gl, {}); const held = made - gone; while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1));
+      assert.deepEqual([uploads.length, calls.filter(c => c[0] === 'close').length, held, made - gone], [1, 2, 1, 0]);
     }
   } finally { Object.assign(globalThis, saved); if (saved.createImageBitmap === undefined) delete globalThis.createImageBitmap; if (saved.OffscreenCanvas === undefined) delete globalThis.OffscreenCanvas; }
 });
