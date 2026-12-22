@@ -192,18 +192,22 @@ export const CHECKS = {
   },
   async 'the glass shows the picture that is really behind it, after a resize too'(sources) {
     await using(sources, { height: 844 }, async ({ page, lit }) => {
-      for (const width of [390, 430, 600]) { // at 600 the phone picture (475 wide) does not reach the edges
-        await page.setViewportSize({ width, height: 844 }); await lit();
+      const edge = async (width, want) => { // the picture's own edge, by hand
         const row = await page.evaluate(() => {
-          const r = document.querySelector('.ro-login-oauth').getBoundingClientRect(), y = r.top + 40, xs = Array.from({ length: Math.floor(r.width - 60) }, (_, i) => r.left + 30 + i);
+          const r = document.querySelector('.ro-login-stage').getBoundingClientRect(), y = r.top + 12, xs = Array.from({ length: Math.floor(r.width - 60) }, (_, i) => r.left + 30 + i);
           globalThis.__tick(34);
           return globalThis.__pixels(document.querySelector('.lg-canvas'), xs.map(x => [x, y])).map((p, i) => [xs[i], p]);
         });
         const light = row.map(([x, p]) => [x, luminance(p)]), hi = light[0][1], lo = light.at(-1)[1], middle = light.find(([, l]) => l < (hi + lo) / 2)[0];
         assert.ok(hi / lo > 2.2, `the scene shows through: ${hi.toFixed(3)} beside ${lo.toFixed(3)}`);
-        const want = (width - 475) / 2 + (LINE_X * 844) / 1672; // the picture's own edge, by hand
         assert.ok(Math.abs(middle - want) < 7, `${width}: edge seen at ${middle.toFixed(1)}, really at ${want.toFixed(1)}`);
-      }
+      };
+      for (const width of [390, 430, 600]) { await page.setViewportSize({ width, height: 844 }); await lit(); await edge(width, (width - 475) / 2 + (LINE_X * 844) / 1672); } // at 600 the phone picture (475 wide) does not reach the edges
+      await page.evaluate(() => { globalThis.__old = document.querySelector('.lg-canvas'); }); await page.setViewportSize({ width: 844, height: 600 }); // turned: the wide picture, another glass
+      await page.waitForFunction(() => { globalThis.__tick(34); return document.querySelector('.lg-canvas') !== globalThis.__old && document.getElementById('auth').dataset.lg === 'on'; }, null, { polling: 20 });
+      await edge('turned', (844 - (1672 * 600) / 941) / 2 + (LINE_X * 600) / 941);
+    });
+    await using(sources, { width: 600, height: 844, missing: 'login-ambient' }, async ({ page }) => {
       const beside = await page.evaluate(() => { const r = document.getElementById('authAudio').getBoundingClientRect(); globalThis.__tick(34); return globalThis.__pixels(document.querySelector('.lg-canvas'), [[(r.left + r.right) / 2, (r.top + r.bottom) / 2]])[0]; });
       assert.ok(luminance(beside) > 0.05, `beside the picture the page's own light colour shows: ${beside}`);
     });
@@ -272,14 +276,15 @@ export const CHECKS = {
         out.light = [await light('1', 'focusin'), await rest(), await light('0', 'focusout')]; await rest(); out.light.push(await rest());
         out.scrolled = await drawn(() => { host.scrollTop = 30; host.dispatchEvent(new Event('scroll')); }); out.after = edges(drop);
         glass.invalidate(); await rest(); out.asked = await drawn(() => glass.invalidate());
-        out.added = await drawn(() => glass.add(chip, 'chip')); out.grown = await drawn(() => { chip.style.width = '200px'; return globalThis.__shown(); }); out.removed = await drawn(() => glass.remove(chip));
+        out.added = await drawn(() => { glass.add(chip, 'chip'); return globalThis.__shown(); }); out.grown = await drawn(() => { chip.style.width = '200px'; return globalThis.__shown(); }); out.removed = await drawn(() => glass.remove(chip));
         out.alone = edges(chip).slice(1);
-        out.none = [await drawn(() => glass.remove(drop)), glass.canvas.hidden]; out.again = [await drawn(() => glass.add(drop, 'drop')), glass.canvas.hidden];
+        out.none = [await drawn(() => glass.remove(drop)), glass.canvas.hidden]; out.again = [await drawn(() => { glass.add(drop, 'drop'); return globalThis.__shown(); }), glass.canvas.hidden];
         // same scene, same places: the flat part of a piece is the same pixels draw after draw (an upload on another pass's texture unit once made it flash, #931)
         const flat = () => { const r = drop.getBoundingClientRect(); return JSON.stringify(globalThis.__pixels(glass.canvas, Array.from({ length: 40 }, (_, i) => [r.left + 24 + i, r.top + 30]))); };
         const seen = new Set(); for (let i = 0; i < 8; i++) { glass.frame(globalThis.__later()); seen.add(flat()); }
         out.pictures = seen.size; out.colour = JSON.parse([...seen][0])[20];
         out.lit = core.lit;
+        const was = globalThis.__draws; for (let i = 0; i < 30; i++) glass.frame(globalThis.__later(1000 / 60)); out.fast = globalThis.__draws - was; // half a second of a 60 Hz driver
         glass.destroy(); out.dead = [await drawn(() => { glass.frame(globalThis.__later()); glass.invalidate(); }), globalThis.__queued(), core.failed.length];
         return out;
       });
@@ -293,7 +298,7 @@ export const CHECKS = {
       assert.ok(n.added > 0 && n.grown > 0 && n.removed > 0, `added ${n.added}, grown ${n.grown}, removed ${n.removed}`); assert.deepEqual(n.alone, [false, false, false, false], 'a removed piece is gone');
       assert.deepEqual(n.none, [0, true], 'no piece, no canvas'); assert.ok(n.again[0] > 0 && n.again[1] === false);
       assert.equal(n.pictures, 1, 'steady picture'); assert.ok(n.colour[2] > n.colour[0] + 30, `the blue backdrop shows: ${n.colour}`);
-      assert.equal(n.lit, 1, 'ready once'); assert.deepEqual(n.dead, [0, 0, 0], 'after destroy nothing runs');
+      assert.ok(n.fast >= 14 && n.fast <= 16, `a 60 Hz driver is drawn 30 times a second: ${n.fast * 2}`); assert.equal(n.lit, 1, 'ready once'); assert.deepEqual(n.dead, [0, 0, 0], 'after destroy nothing runs');
     });
   },
   async 'leave and come back: everything is given back each time and the glass returns'(sources) {
@@ -329,8 +334,9 @@ export const CHECKS = {
   },
   async 'no canvas: the frosted glass, and the whole form still works'(sources) {
     for (const [why, options] of [['no WebGL2', { webgl: false }], ['reduced motion', { reduced: true }], ['switched off', { glass: 'off' }], ['no scene', { scene: '' }], ['the picture does not load', { missing: 'login-background' }]])
-      await using(sources, { ...options, wait: false }, async ({ page }) => {
+      await using(sources, { ...options, wait: false, probe: true }, async ({ page }) => {
         assert.deepEqual(await later(page), [null, 0, 0, FROSTED], why);
+        assert.equal(await page.evaluate(() => globalThis.__leak.live.bitmap ?? 0), 0, `${why}: no picture kept`);
         const seen = await page.evaluate(() => {
           document.getElementById('loginSubmit').disabled = false;
           const css = e => { const s = getComputedStyle(e); return [s.backgroundColor, s.backgroundImage !== 'none', getComputedStyle(e, '::after').backgroundImage !== 'none']; };

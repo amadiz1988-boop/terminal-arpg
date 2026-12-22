@@ -1003,7 +1003,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/lobby-eye.mjs","key":"timeout::timer = setTimeout(hide, 3000);","flow":"UI","note":"隱藏介面的單一顯示鍵期限；每次冷卻點擊取代，離開／卸載清除，無輪詢"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/lobby-stage.mjs","key":"trigger::document.addEventListener('visibilitychange', sync);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/liquid-glass.mjs","key":"raf::if (rest < REST_LOOKS && !dead) raf = requestAnimationFrame(tick);","flow":"UI","note":"G8L-211 液態玻璃核心：底圖不動的頁面，收到捲動／轉場／聚焦／尺寸變化後連看幾格 DOM，三次沒變就停；靜止 0 幀，只畫面，0 請求／0 SQL"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/liquid-glass.mjs","key":"raf::function invalidate() { rest = 0; if (!raf && !dead) raf = requestAnimationFrame(tick); }","flow":"UI","note":"G8L-211 液態玻璃核心：排一次重畫（同上，不自己循環）"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/liquid-glass.mjs","key":"raf::function invalidate() { rest = 0; if (!raf) raf = requestAnimationFrame(tick); }","flow":"UI","note":"G8L-211 液態玻璃核心：排一次重畫（同上，不自己循環）"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/liquid-glass.mjs","key":"trigger::const sized = new ResizeObserver(invalidate);","flow":"UI","note":"G8L-211 液態玻璃核心：玻璃塊或容器改尺寸時重畫，不讀 API"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/liquid-glass.mjs","key":"trigger::for (const type of EVENTS) host.addEventListener(type, invalidate, { capture: true, passive: true });","flow":"UI","note":"G8L-211 液態玻璃核心：捲動、轉場、動畫、聚焦開始時重畫，不讀 API"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/liquid-login.mjs","key":"fetch(src","flow":"F128","note":"G8L-211 液態玻璃登入：把頁面已經載過的登入背景圖（瀏覽器快取，force-cache）再讀成小點陣圖給玻璃折射；每次進登入頁或換圖一次，靜態檔，0 SQL"},

@@ -55,7 +55,7 @@ export function mountLiquidLogin(auth) {
       onReady() { auth.dataset.lg = 'on'; },
       onFail() { refused = true; sync(); },
     });
-    if (!glass) { refused = true; return; }
+    if (!glass) { refused = true; sync(); return; } // no WebGL2: the picture goes too
     for (const [selector, look] of PIECES) for (const el of auth.querySelectorAll(selector)) glass.add(el, look);
     if (moving) moving.painted = glass.frame;
   }

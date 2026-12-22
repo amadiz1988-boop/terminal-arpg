@@ -214,17 +214,17 @@ export function createLiquidGlass({ host, before = null, paint, onReady = () => 
     if (now - last >= FRAME_MS) draw(now, false); // a driver (frame) that is running looks for both
     if (rest < REST_LOOKS && !dead) raf = requestAnimationFrame(tick);
   }
-  function invalidate() { rest = 0; if (!raf && !dead) raf = requestAnimationFrame(tick); }
+  function invalidate() { rest = 0; if (!raf) raf = requestAnimationFrame(tick); }
   const lost = () => fail('context lost');
   const sized = new ResizeObserver(invalidate);
   const EVENTS = ['scroll', 'transitionstart', 'animationstart', 'focusin', 'focusout'];
 
-  function add(el, name) { pieces.set(el, { look: LOOKS[name], style: getComputedStyle(el), lit: 0 }); sized.observe(el); invalidate(); }
+  function add(el, name) { pieces.set(el, { look: LOOKS[name], style: getComputedStyle(el), lit: 0 }); sized.observe(el); } // the observer tells the first size too: that is the first look
   function remove(el) { pieces.delete(el); sized.unobserve(el); invalidate(); }
   function destroy() {
     if (dead) return;
     dead = true;
-    cancelAnimationFrame(raf); sized.disconnect(); pieces.clear();
+    sized.disconnect(); pieces.clear();
     canvas.removeEventListener('webglcontextlost', lost);
     for (const type of EVENTS) host.removeEventListener(type, invalidate, true);
     for (const t of Object.values(tex)) gl.deleteTexture(t);
