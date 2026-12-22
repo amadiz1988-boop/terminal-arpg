@@ -70,7 +70,7 @@ const MUTANTS = [
   ['斷續那條：剛好 45 毫秒也算慢', GFX, 'drag = ms > GFX.slowMs', 'drag = ms >= GFX.slowMs', ONCE],
   ['斷續那條：降了之後不重新累計（一格降一級）', GFX, 'slowRun = stuck = drag = calm = 0; onLevel(level);', 'slowRun = stuck = calm = 0; onLevel(level);', DRAG],
   ['hold 沒把斷續那條歸零', GFX, 'slowRun = stuck = drag = ran = calm = 0; };', 'slowRun = stuck = ran = calm = 0; };', RAN],
-  ['沒聽切背景的事件', GFX, "doc?.addEventListener?.('visibilitychange', () => { away = true; });", '', AWAY],
+  ['沒聽切背景的事件', GFX, "doc?.addEventListener?.('visibilitychange', rest);", '', AWAY],
   ['切過一次背景就永遠不量', GFX, 'if (away) { away = false; hold(); }', 'if (away) hold();', AWAY],
   ['hold 沒把連續慢格歸零', GFX, 'slowRun = stuck = drag = ran = calm = 0; };', 'slowRun = drag = ran = calm = 0; };', AWAY],
   ['還在載圖也走快的那條', GFX, ' && ran >= GFX.ranFor', '', RAN],
