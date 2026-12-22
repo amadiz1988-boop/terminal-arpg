@@ -192,9 +192,10 @@ export function cloudTable(n = 256) {
 }
 // 這一刻雲影多明顯：看得到太陽才有一塊塊影子。雲蓋滿（陰雨 cloud 0.9）、起霧、沙塵時光從整片天來，沒有影子的形狀；月光下淡一半。
 export const cloudDepth = env => GFX.cloud * (1 - smooth(0.6, 0.88, env.weather.cloud)) * (1 - 0.85 * smooth(0.1, 0.45, env.weather.fog)) * (1 - 0.5 * env.tod.night);
-// 整片地的平均太陽光維持使用者看過的亮度：雲多的天氣整片暗一點（這一份以前由舊雜訊的平均遮光來），雲影本身的平均補回去。
+// 亮度：雲多的天氣整片暗一點，照使用者看過的比例（以前由舊雜訊的平均遮光來）。雲影的平均只補回三成：全補的話一大片晴地會過曝，陽光下本來就該比雲影亮。
 const OVERALL = 0.4535; // 舊濃淡表的平均
-export const cloudGain = (cover, depth, mean) => (1 - cover * OVERALL) / (1 - WEATHER.clear.cloud * OVERALL) / (1 - depth * mean);
+export const cloudLift = (depth, mean) => 1 + 0.3 * (1 / (1 - depth * mean) - 1);
+export const cloudGain = (cover, depth, mean) => (1 - cover * OVERALL) / (1 - WEATHER.clear.cloud * OVERALL) * cloudLift(depth, mean);
 export function cloudAt(table, x, z, offset, amount = GFX.cloud, scale = GFX.cloudScale) {
   return 1 - amount * sampleRepeat(table, 256, x * scale + offset[0], z * scale + offset[1]);
 }
@@ -470,12 +471,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     put(p, 'uG211Comp', gl.uniform1f, state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', gl.uniform3f, ...col.sun.map((c, i) => c * sunK[i])); put(p, 'uG211Sky', gl.uniform3f, ...col.sky.map((c, i) => c * skyK[i]));
     put(p, 'uG211Bake', gl.uniform1i, 3); put(p, 'uG211Noise', gl.uniform1i, 4);
   }
-  // 單元 3／4 Legacy 沒用（它用 0～2 與精靈圖集 5～7，SpriteAtlas.js:32-34）：綁一次留著，換貼圖才重綁（刪掉的貼圖 GL 會自己解綁）
-  let boundBake;
+  // 單元 3／4：每幀重綁。擋風玻璃（odin-glass.mjs）也用這兩格、畫完解綁；以前「沒換圖就不重綁」，玻璃一開地面的烘焙光、樹影、雲影就全沒了（12/22）。
   const bindLight = () => {
-    const t = bake?.texture ?? null;
-    if (t === boundBake) return;
-    boundBake = t; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bake?.texture ?? null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
   };
   let sunL = null; // 這一刻太陽（夜裡＝月亮，同一個方向反過來）的方向：新影子、邊緣光用
   const tintD = c => c.map(x => x - 1);
@@ -523,7 +521,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (programs.models) {
       const p = programs.models, ms = clockMs(), night = sky && state.wind && !env.indoor ? env.tod.night : 0, dir = sky ? env.weather.windDir : [1, 0];
       gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tintM); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p);
-      put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, ...cloudOffset); put(p, 'uG211CloudComp', gl.uniform1f, state.cloud ? 1 / (1 - 0.6 * cloudAmount * shade) : 1); put(p, 'uG211Noise', gl.uniform1i, 4);
+      put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, ...cloudOffset); put(p, 'uG211CloudComp', gl.uniform1f, state.cloud ? cloudLift(0.6 * cloudAmount, shade) : 1); put(p, 'uG211Noise', gl.uniform1i, 4);
       put(p, 'uG211Night', gl.uniform4f, night, windowsLit(ms, night), nightSeed(ms), night * 0.9);
       put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
