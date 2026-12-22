@@ -38,8 +38,10 @@ const fakeResponse = () => ({ writes: [], writeHead() {}, write(chunk) { this.wr
 const eventOf = (chunk) => chunk.split('\n').find((line) => line.startsWith('event: '))?.slice(7);
 const dataOf = (chunk) => JSON.parse(chunk.split('\n').find((line) => line.startsWith('data: ')).slice(6));
 const of = (response, ...names) => response.writes.filter((chunk) => names.includes(eventOf(chunk)));
-const MIRROR = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
+const MIRROR = { rev: 4, mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
 const DB = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
+// PK-N5 2a: the safety net compares only at the same revision, so a DB sample carries the row's revision (= MIRROR.rev).
+const sampleOf = (full) => ({ full, version: { revision: '4' } });
 
 // ---- server rig: real broker + relay with a fake hub transport; the clock is injectable ----------------------------------
 async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, delta = true } = {}) {
@@ -59,7 +61,7 @@ async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, de
       reads.set(cid, (reads.get(cid) ?? 0) + 1);
       return { status: 200, body: { character: { charId: cid }, kills: values.get(cid).kills } };
     },
-    checkChanges: async (ids) => { checked.push([...ids]); return new Map(ids.map((id) => [id, DB])); },
+    checkChanges: async (ids) => { checked.push([...ids]); return new Map(ids.map((id) => [id, sampleOf(DB)])); },
     log: (line) => logs.push(line),
     ...brokerOptions,
   });
@@ -130,7 +132,7 @@ test('6 [E1]: a viewer with push OFF (explicit delta:false / old client) gets no
   assert.equal(stats.pushedViewers, 0);
   assert.equal(stats.periodicReads, 0);
   // r14e: a changed DB fingerprint cannot trigger any read, legacy viewers included.
-  r.broker.checkChanges = async (ids) => new Map(ids.map((id) => [id, id === 2 ? DB.replace('|prt_fild08|', '|moc_fild01|') : DB]));
+  r.broker.checkChanges = async (ids) => new Map(ids.map((id) => [id, sampleOf(id === 2 ? DB.replace('|prt_fild08|', '|moc_fild01|') : DB)]));
   const before = r.sum();
   r.state.now += 5000; await r.broker.tick(); await sleep(60);
   r.state.now += 5000; await r.broker.tick(); await sleep(60);
@@ -194,13 +196,13 @@ test('8 [no viewers]: nobody viewing -> no timer, no compare, no read', async ()
 test('8 [screen]: a miss produces one JSON line per field and ZERO frames to any viewer, no read, no snapshot request', async () => {
   const r = await rig([7, 8]);
   let db = DB;
-  r.broker.checkChanges = async (ids) => new Map(ids.map((id) => [id, id === 7 ? db : DB]));
+  r.broker.checkChanges = async (ids) => new Map(ids.map((id) => [id, sampleOf(id === 7 ? db : DB)]));
   const marks = new Map([...r.responses].map(([cid, response]) => [cid, response.writes.length]));
   const reads = r.sum(), snapshots = r.transport.snapshots.length;
-  db = DB.replace('|10|5|100|700', '|10|5|90|650'); // zeny and weight the push never reflected
+  db = DB.replace('|prt_fild08|501|', '|moc_fild01|502|'); // map and supply item (transition fields) the push never reflected
   for (let i = 0; i < 3; i += 1) { r.state.now += 6000; await r.broker.tick(); await sleep(20); }
   const lines = r.logs.filter((line) => line.includes('g211.safety_miss')).map((line) => JSON.parse(line));
-  assert.deepEqual(lines.map((line) => line.field).sort(), ['character.weight', 'character.zeny']);
+  assert.deepEqual(lines.map((line) => line.field).sort(), ['character.map', 'supply.item']);
   for (const line of lines) {
     assert.equal(line.event, 'g211.safety_miss');
     assert.equal(line.characterId, 7);

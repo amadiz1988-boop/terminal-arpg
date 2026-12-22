@@ -48,6 +48,7 @@ export const validSvcsnap = (event) => Object.keys(event).every((key) => SVCSNAP
 // Native hub token grammar (valid_token): what a `CMD <cid> <commandId>` may carry.
 const HUB_TOKEN = /^[A-Za-z0-9._:-]{1,64}$/;
 const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
+const viewLine = (characterId, entry) => `${subLine('VIEW', characterId, entry.token)} ${entry.hidden ? 0 : 1}`;
 
 export class TcpHubTransport {
   constructor({
@@ -182,6 +183,15 @@ export class TcpHubTransport {
 
   requestSnapshot(characterId) { return this.connected ? this.send(`SNAP ${characterId}`) : false; }
 
+  // G8L-211 monster groups: the owner's page went to the background (visible false) or is back in front. The browser already says so
+  // (POST /api/web-presence); this only passes it on. Native starts every owner in front, so a hidden one goes with each SUB (send).
+  view(characterId, visible) {
+    const entry = this.subscriptions.get(characterId);
+    if (!entry?.token || Boolean(entry.hidden) === !visible) return;
+    entry.hidden = !visible;
+    if (entry.sent) this.send(viewLine(characterId, entry));
+  }
+
   // G8L-211 PK-N1: `CMD <cid> <commandId>` (id only for Native's grammar check and trace; a bad id sends the cid form). A blocked
   // socket queues it under its own CMD: key (latest wins, never replaces a pending SUB/UNSUB); not connected = held and a
   // connection is opened for it (a viewer is not required: Native no longer polls the queue).
@@ -255,7 +265,8 @@ export class TcpHubTransport {
     const ownerWrite = (verb === 'SUB' || verb === 'RESUME') && entry && (entry.token ?? undefined) === token;
     // write(false) accepted the bytes; queued lines above have not reached the socket.
     if (ownerWrite) entry.sent = true;
-    try { this.blocked = this.socket.write(line + '\n') === false; return true; }
+    const out = ownerWrite && entry.hidden ? `${line}\n${viewLine(cid, entry)}` : line;
+    try { this.blocked = this.socket.write(out + '\n') === false; return true; }
     catch { if (ownerWrite) entry.sent = false; this.socket.destroy(); return false; }
   }
 
@@ -547,6 +558,7 @@ export class PaNotifyRelay {
   // G8L-211 PK-N5 1b: the hub of this connection sends service snapshots (CAPS ... SVC). Until PK-N5 2 a Web without it reads as before.
   get serviceSnapshots() { return this.transport.svc === true; }
   sendMove(characterId, token, n, dir) { return this.transport.sendMove?.(characterId, token, n, dir) === true; }
+  view(characterId, visible) { this.transport.view?.(characterId, visible); }
 
   requestSnapshot(characterId, { connect = false } = {}) {
     const channel = this.channels.get(characterId);

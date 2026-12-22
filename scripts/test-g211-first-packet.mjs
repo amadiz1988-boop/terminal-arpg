@@ -143,7 +143,7 @@ test('a pushed body without world/items does not throw in the render tail (prod 
 });
 
 test('both /api/state body branches (projection and full) carry the Native frame counters last', () => {
-  const dashboard = read('ops/ro-stack/dashboard.mjs');
+  const dashboard = read('ops/ro-stack/state-route.mjs');
   const spreads = dashboard.match(/\.\.\.projectNativeFarmStats\(parsed, nativeFarm, derived\),\s*\.\.\.liveFrameCounters\((rawDerived|derived)\),/g) ?? [];
   assert.equal(spreads.length, 2, 'projection and full branches');
   const model = createPushReadModel({ mirror: () => ({ epoch: 'e', seq: 1, f: frames.farming.f, updatedAt: 1, sentAt: {} }) });

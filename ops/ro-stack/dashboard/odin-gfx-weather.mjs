@@ -316,8 +316,13 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
 // 原廠：Legacy Sky.js 只給 WeatherTable.sky 那十張天空圖一個固定藍＋地面高度的雲（:53-66、:120-124），其他圖清成黑色；沒有時段與天氣，所以這段是我們的。
 // env＝odin-gfx-sky environment；sun＝odin-gfx.mjs sunL（夜裡是月亮的方向：太陽方位反過來、仰角 35°）。
 const mix3 = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
-export function skyLookOf(env, sun) {
-  if (!env || env.indoor) return null; // 室內：原本的晴天
+import { caveNebula, wildNebula } from './odin-gfx-sky.mjs';
+// place（12/17 cave-nebula）：{ map, cave（isCave）, night（nightOf）}。洞穴：深空＋那張洞穴的星雲，不看天氣與時刻（沒有藍天、雲、太陽）；
+// 野外：look.nebula＝這張圖今晚的星雲（晴、少雲的夜才用，odin-sky.mjs photoOf）。
+export const CAVE_LOOK = Object.freeze({ sun: Object.freeze([0, -1, 0]), zenith: Object.freeze([0.008, 0.01, 0.025]), horizon: Object.freeze([0.02, 0.024, 0.05]), cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: Object.freeze([0, 0, 0]) }); // 太陽擺在正上方（看不到：sunVisible 0、glow 0），月亮因此在正下方（地平線以下只畫星雲）
+export function skyLookOf(env, sun, place = null) {
+  if (place?.cave === true) return { ...CAVE_LOOK, cave: true, nebula: caveNebula(place.map) };
+  if (!env || env.indoor) return null; // 建築室內：原本的晴天
   const night = env.tod.night, elev = env.sun.elev, cover = Math.min(1, Math.max(0, (env.weather.cloud - 0.42) / 0.5));
   const dusk = Math.exp(-(((elev - 2) / 7) ** 2)) * (1 - cover * 0.6); // 太陽在地平線附近：天邊橘紅
   const gray = [0.56, 0.6, 0.66].map(c => c * (1 - 0.8 * night));
@@ -326,5 +331,5 @@ export function skyLookOf(env, sun) {
   zenith = mix3(zenith, gray, cover * 0.85); horizon = mix3(horizon, gray.map(c => c * 1.12), cover * 0.85);
   if (env.weather.smog > 0) { const s = [0.47, 0.43, 0.39].map(c => c * (1 - 0.7 * night)); zenith = mix3(zenith, s, 0.85 * env.weather.smog); horizon = mix3(horizon, s, 0.9 * env.weather.smog); } // 原廠 cloud3 灰褐
   const r = x => Math.round(x * 1000) / 1000; // cloud：雲的亮度，夜裡與黃昏變暗（黃昏不再純白，天邊橘光由 uGlow 染）
-  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)) };
+  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null };
 }

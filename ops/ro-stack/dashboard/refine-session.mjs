@@ -90,7 +90,7 @@ export class RefineController {
     this.busy=true;
     const owner=captureOwner(),intent=this.selection,generation=this.generation,frame=globalThis.CommandTracking.scope(this.waitAbort.signal),current=()=>generation===this.generation&&owner()&&!frame.signal.aborted;
     try {
-      if(this.now()-this.loadedAt>=this.snapshot.expiresInMs)throw Error('REFINE_SELECTION_STALE');
+      // How long the window was open is no reason to refuse (PK-N5 2a R6): the read below, compared with the selection, is the freshness gate.
       const context=this.selectionContext;
       if(!context||refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       if((context.risk.mayBreak||context.risk.mayDowngrade)&&riskConfirmed!==true)throw Error('REFINE_RISK_CONFIRMATION_REQUIRED');

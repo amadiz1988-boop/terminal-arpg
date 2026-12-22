@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { EventEmitter } from 'node:events';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
-import { createServiceSnapshots, serviceReaders, snapshotMerchantRow, snapshotRefineRow, SERVICE_SNAPSHOT_LIMIT, kafraSnapshotRows, gachaSnapshotRow } from '../ops/ro-stack/persistent-agent/service-snapshots.mjs';
+import { createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, snapshotRefineRow, SERVICE_SNAPSHOT_LIMIT, kafraSnapshotRows, gachaSnapshotRow } from '../ops/ro-stack/persistent-agent/service-snapshots.mjs';
 import { kafraSnapshot, kafraServiceProjection, kafraItemStorable } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { readGachaNativeModel, GACHA_MACHINES, gachaWeekStart } from '../ops/ro-stack/gacha-read-model.mjs';
 import { GACHA_POLICY } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
@@ -200,13 +200,13 @@ const snapEvent = (body, kind = body.serviceKind) => ({ type: 'svcsnap', cid: CI
 
 test('store: a snapshot serves its window only while the push mirror agrees with it; otherwise the window reads as before', () => {
   const body = moment('MERCHANT').body;
-  const hit = (o = {}, at = 5000) => { const t = store(o); t.emit(snapEvent(body)); return t.s.current(CID, 'MERCHANT', 15000) !== null; };
+  const hit = (o = {}, at = 5000) => { const t = store(o); t.emit(snapEvent(body)); return t.s.current(CID, 'MERCHANT') !== null; };
   assert.equal(hit(), true);
   const { s, emit } = store();
   emit(snapEvent(body));
-  assert.deepEqual(s.current(CID, 'MERCHANT', 15000), { body, ageMs: 0 });
-  assert.equal(s.current(CID, 'REFINE', 15000), null, 'another kind');
-  assert.equal(s.current(99, 'MERCHANT', 15000), null, 'another character');
+  assert.deepEqual(s.current(CID, 'MERCHANT'), { body, ageMs: 0 });
+  assert.equal(s.current(CID, 'REFINE'), null, 'another kind');
+  assert.equal(s.current(99, 'MERCHANT'), null, 'another character');
   const cases = [
     ['hub without SVC', { svc: false }], ['hub flag not exactly true', { svc: 1 }], ['no relay position', { position: null }],
     ['another epoch', { position: { epoch: 'e2', seq: 1 } }], ['no mirror', { f: null }],
@@ -219,12 +219,11 @@ test('store: a snapshot serves its window only while the push mirror agrees with
   let now = 5000;
   const aged = store({ clock: () => now });
   aged.emit(snapEvent(body));
-  now = 5000 + 14999; assert.ok(aged.s.current(CID, 'MERCHANT', 15000));
-  now = 5000 + 15000; assert.equal(aged.s.current(CID, 'MERCHANT', 15000), null, 'as old as the window freshness');
-  now = 4999; assert.equal(aged.s.current(CID, 'MERCHANT', 15000), null, 'clock went back');
+  for (const age of [14999, 15000, 3_600_000]) { now = 5000 + age; assert.deepEqual(aged.s.current(CID, 'MERCHANT'), { body, ageMs: 0 }, `${age} ms: the mirror still agrees`); }
+  now = 4999; assert.equal(aged.s.current(CID, 'MERCHANT'), null, 'clock went back');
   const gacha = store();
   gacha.emit(snapEvent({ ...body, serviceKind: 'GACHA', character: undefined }, 'GACHA'));
-  assert.ok(gacha.s.current(CID, 'GACHA', 15000), 'no character part: the job is not compared');
+  assert.ok(gacha.s.current(CID, 'GACHA'), 'no character part: the job is not compared');
 });
 
 test('store: lost replaces, a new one replaces, leaving clears, and it is bounded', () => {
@@ -232,19 +231,19 @@ test('store: lost replaces, a new one replaces, leaving clears, and it is bounde
   const { s, emit } = store();
   emit(snapEvent(body));
   emit({ ...snapEvent(body), body: undefined, lost: 300000 });
-  assert.equal(s.current(CID, 'MERCHANT', 15000), null, 'lost: read as before');
+  assert.equal(s.current(CID, 'MERCHANT'), null, 'lost: read as before');
   assert.deepEqual(s.metrics, { stored: 1, lost: 1, served: 0, missed: 1 });
   emit(snapEvent(body));
-  assert.ok(s.current(CID, 'MERCHANT', 15000));
+  assert.ok(s.current(CID, 'MERCHANT'));
   for (const type of ['released', 'gone', 'resync']) {
     emit(snapEvent(body));
     emit({ type, cid: CID });
-    assert.equal(s.current(CID, 'MERCHANT', 15000), null, type);
+    assert.equal(s.current(CID, 'MERCHANT'), null, type);
     assert.equal(s.size(), 0, type);
   }
   emit({ type: 'full', cid: CID });
   emit(snapEvent(body));
-  assert.ok(s.current(CID, 'MERCHANT', 15000), 'a full keeps it');
+  assert.ok(s.current(CID, 'MERCHANT'), 'a full keeps it');
   const small = store();
   const bounded = createServiceSnapshots({ relay: { onEvent: l => { small.l = l; } }, live: null, limit: 2 });
   for (const cid of [1, 2, 1, 3]) small.l({ ...snapEvent(body), cid });
@@ -254,13 +253,13 @@ test('store: lost replaces, a new one replaces, leaving clears, and it is bounde
 
 test('store: the readers of one window come from one source, never mixed', async () => {
   const fallback = { readState: async () => 'state', readLive: async () => 'export-live', readModel: async () => 'export-model' };
-  const none = serviceReaders(null, CID, 'MERCHANT', 15000, fallback);
+  const none = serviceReaders(null, CID, 'MERCHANT', fallback);
   assert.equal(none.snapshot, null);
   assert.equal(await none.readLive(CID), 'export-live');
   const { s, emit } = store();
   emit(snapEvent(moment('MERCHANT').body));
   let states = 0;
-  const r = serviceReaders(s, CID, 'MERCHANT', 15000, { ...fallback, readState: async () => { states += 1; return { revision: 20, targetRules: 'R' }; } });
+  const r = serviceReaders(s, CID, 'MERCHANT', { ...fallback, readState: async () => { states += 1; return { revision: 20, targetRules: 'R' }; } });
   assert.ok(r.snapshot);
   assert.equal((await r.readLive(CID)).targetRules, 'R', 'target rules at the same revision');
   await r.readState(CID);
@@ -274,7 +273,8 @@ const fn = name => { const start = dashboard.indexOf(name); assert.ok(start >= 0
 const hex = value => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('hex');
 
 // Native's types (persistent_agent_state.hpp:131/197/211: bool resident / identified / upgradable); `numeric` sends them as 1/0
-// (what a uint8 would give) to pin that the snapshot reads them as the export parser did ('1' -> true). AGE: the same age on both sides.
+// (what a uint8 would give) to pin that the snapshot reads them as the export parser did ('1' -> true). AGE: how long ago the live row
+// was written and the snapshot came; the mirror holds the same values on both sides, so both count as now (PK-N5 2a R6).
 const AGE = 1200;
 function moment(kind, { map = 'prontera', zeny = 1000, inventory, extra = {}, numeric = false } = {}) {
   const bit = v => (numeric ? Number(v) : v);
@@ -320,7 +320,8 @@ function exportReaders(m, state, extraSql = () => '') {
     if (q.includes('FROM persistent_agent_live_entity')) return '';
     return extraSql(q);
   };
-  const context = { Number, JSON, Promise, Buffer, sql, decodeHexText: v => Buffer.from(String(v), 'hex').toString('utf8'),
+  const { zeny, map, weight } = m.body.status;
+  const context = { Number, JSON, Promise, Buffer, sql, mirrorConfirms, stateSseBroker: { live: { mirror: () => ({ f: { rev: 20, zeny, map, weight: [weight, 2400] } }) } }, decodeHexText: v => Buffer.from(String(v), 'hex').toString('utf8'),
     persistentAgentReadModelSchemaUnavailable: () => false, persistentAgentLiveStatusSchemaUnavailable: () => false };
   for (const name of ['parsePersistentAgentLiveStatusRow', 'parseLiveCharacterRow', 'parseLiveInventoryRows', 'parseLiveSkillRows', 'parseLiveEntityRows', 'parseLiveQuestRows'])
     context[name] = runInNewContext(`(${fn(`function ${name}(`)})`, context);
@@ -333,7 +334,7 @@ function snapshotReaders(m, state) {
   const { s, emit } = store({ clock: () => now, f: { rev: 20, inv: { gen: 10 }, zeny: m.body.status.zeny, map: m.body.status.map, weight: [120, 2400], job: '4' } });
   emit(snapEvent(m.body));
   now += AGE;
-  return { ...serviceReaders(s, CID, m.body.serviceKind, 15000, { readState: async () => state, readLive: () => assert.fail('export live read'),
+  return { ...serviceReaders(s, CID, m.body.serviceKind, { readState: async () => state, readLive: () => assert.fail('export live read'),
     readModel: () => assert.fail('export model read') }), store: s };
 }
 const owner = (revision = 20) => ({ charId: CID, accountId: AID, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
@@ -367,7 +368,7 @@ test('same moment: refine, card synthesis and auction windows equal the export r
     identified: true, refine: r.refine, cardIds: [0, 0, 0, 0], itemIdentity: { itemId: r.itemId, uniqueId: `1${r.inventoryIndex}`, bound: 0, expireTime: 0, equip: 0 } }));
   const catalog = fixture.row.catalog;
   const rm = moment('REFINE', { map: 'prt_in', inventory: refineInv, extra: { refine: catalog } });
-  const rOld = exportReaders(rm, owner(), q => q.includes('information_schema') ? '1\t1' : q.includes('persistent_agent_live_refine') ? `20\t10\t${hex(catalog)}\t${AGE}` : '');
+  const rOld = exportReaders(rm, owner(), q => q.includes('information_schema') ? '1\t1' : q.includes('persistent_agent_live_refine') ? `20\t10\t${hex(catalog)}\t0` : ''); // rewritten by the 10 s lane this moment
   const rNew = snapshotReaders(rm, owner());
   const account = { characterId: CID, accountId: AID };
   const rBefore = await readRefineSnapshot(account, { ...rOld, maxAgeMs: 15000 });
@@ -394,10 +395,11 @@ test('same moment: refine, card synthesis and auction windows equal the export r
     maxWeight: s.maxWeight, guildLeader: 1, ageMs: AGE };
   const invJson = [...am.body.inventory].sort((a, b) => a.inventoryIndex - b.inventoryIndex).map(r => hex({ inventoryIndex: r.inventoryIndex,
     inventoryGeneration: '10', itemId: r.itemId, amount: r.amount, identityJson: JSON.stringify(r.itemIdentity) })).join('\n');
-  const aBefore = await readAuctionCharacter(async q => q.includes('persistent_agent_live_inventory') ? invJson : hex(liveJson), account, 15000);
+  const aBefore = await readAuctionCharacter(async q => q.includes('persistent_agent_live_inventory') ? invJson : hex(liveJson), account, 15000, null,
+    row => mirrorConfirms({ mirror: () => ({ f: { rev: 20, zeny: s.zeny, map: s.map, weight: [s.weight, s.maxWeight] } }) }, CID, row));
   const aStore = snapshotReaders(am, owner()).store;
   const aQueries = [];
-  const aAfter = await readAuctionCharacter(async q => { aQueries.push(q); return hex(saved); }, account, 15000, aStore.current(CID, 'AUCTION', 15000));
+  const aAfter = await readAuctionCharacter(async q => { aQueries.push(q); return hex(saved); }, account, 15000, aStore.current(CID, 'AUCTION'));
   assert.equal(aBefore.consistent, true, JSON.stringify(aBefore));
   same(aAfter, aBefore);
   assert.equal(aQueries.length, 1);
@@ -413,7 +415,7 @@ test('same moment: the live row and the read model themselves equal the export p
     const old = exportReaders(m, state), fresh = snapshotReaders(m, state);
     const oldLive = await old.readLive(CID), newLive = await fresh.readLive(CID);
     same({ ...newLive, updatedAt: null }, { ...oldLive, updatedAt: null, targetRules: state.targetRules });
-    assert.equal(oldLive.ageMs, AGE); assert.equal(newLive.ageMs, AGE);
+    assert.equal(oldLive.ageMs, 0); assert.equal(newLive.ageMs, 0);
     for (const identity of [false, true]) same(await fresh.readModel(CID, identity), await old.readModel(CID, identity));
   }
   const m = moment('JOB_CHANGE');
@@ -538,7 +540,7 @@ test('1c gacha: a 1b body (read model only), another revision / generation, or n
     const readers = body.character ? snapshotReaders({ ...m, body }, state) : { snapshot: body, ageMs: AGE };
     assert.equal(gachaReadersCut(readers, jobChangeReaders), jobChangeReaders, 'the export readers, unchanged');
   }
-  assert.deepEqual(gachaSnapshotRow(m.body, AGE, GACHA_NOW * 1000 + 999), { revision: 20, generation: 10, ageMs: AGE, nowUnix: GACHA_NOW, snapshot: gacha });
+  assert.deepEqual(gachaSnapshotRow(m.body, AGE, GACHA_NOW * 1000 + 999), { revision: 20, generation: 10, ageMs: AGE, nowUnix: GACHA_NOW, snapshot: gacha, pushed: true });
 });
 
 test('relay: a part of another sid or out of order ends the snapshot it would have joined; a gap stops snapshots until the next full', () => {

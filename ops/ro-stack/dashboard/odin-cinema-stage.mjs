@@ -17,7 +17,7 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
-import { createSky } from './odin-sky.mjs';
+import { createSky, skyLook } from './odin-sky.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
@@ -94,7 +94,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
   const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render; // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
-    if (director().on()) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined);
+    if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
     legacySky(gl, modelView, projection, fog, tick);
   };
   // 包 1 Legacy's damage numbers are world-sized sprites (Damage.js:574-653): a close view makes them cover the screen. While the director's view is
@@ -146,8 +146,6 @@ export function installCinema({ director, lens, film: filmed = true }) {
   let pickWas = null;
   return {
     hooks,
-    // 子畫面那一次繪製全清楚（FOCUS-RULES #12、R11），畫完把主畫面的焦點放回去。
-    sharp(draw) { dof?.aim({ strength: 0 }); try { draw(); } finally { dof?.aim(aimed); } },
     frame: tick => { if (director().on()) optics(tick); },
     // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
     // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。

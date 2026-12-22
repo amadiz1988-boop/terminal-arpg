@@ -47,4 +47,4 @@ for(const [name,change] of [
  ['option removed',s=>s.items[0].options.shift()],['catalog stale',s=>s.consistent=false],
  ['account',s=>s.accountId++],['character',s=>s.charId++],['expired refreshed projection',s=>s.expiresInMs=0]
 ])test(`pre-submit refresh rejects changed ${name}`,async()=>{const h=await harness();h.select();h.change(change);assert.equal(await h.c.submit({riskConfirmed:true}),false);assert.equal(h.posts.length,0);});
-test('expired projection age prevents an old risk confirmation',async()=>{const h=await harness();let now=0;h.c.now=()=>now;await h.c.resume();h.select();now=15001;assert.equal(await h.c.submit({riskConfirmed:true}),false);assert.equal(h.posts.length,0);});
+test('a risk confirmed 60 s after the window opened counts only while the fresh read still has that risk',async()=>{for(const changed of [false,true]){const h=await harness(risks(true,false));let now=0;h.c.now=()=>now;await h.c.resume();h.select();now=60000;if(changed)h.change(s=>s.items[0].options[0].risks[0].mayDowngrade=true);await h.c.submit({riskConfirmed:true});assert.equal(h.posts.length,changed?0:1);}});

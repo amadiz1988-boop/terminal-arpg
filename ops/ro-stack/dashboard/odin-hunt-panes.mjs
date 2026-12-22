@@ -10,7 +10,7 @@ const VS = ['#version 300 es', 'in vec2 aPos;', 'uniform vec2 uView;', 'void mai
 // 兩道共用一個片段著色器。uFlip：1＝畫到畫面（gl_FragCoord 由下往上，轉成由上往下）；0＝畫到貼圖（貼圖第 0 列＝格的最上面）。
 // uR：版面框（畫面像素）、uL：舊 2D 畫布大小、uD：目的框（舊畫布像素）、uSrc：取樣框（同一座標）對應到 uTex 的 [x, y, 寬, 高]（0..1）。
 const FS = ['#version 300 es', 'precision highp float;',
-  'uniform sampler2D uTex; uniform float uFlip, uH, uRadius; uniform vec4 uR, uD, uSrc, uRound; uniform vec2 uL;',
+  'uniform sampler2D uTex; uniform float uFlip, uH, uRadius, uAlpha; uniform vec4 uR, uD, uSrc, uRound; uniform vec2 uL;',
   'out vec4 o;',
   'void main() {',
   '  vec2 p = vec2(gl_FragCoord.x, mix(gl_FragCoord.y, uH - gl_FragCoord.y, uFlip));',
@@ -18,7 +18,7 @@ const FS = ['#version 300 es', 'precision highp float;',
   '  vec2 l = (p - uR.xy) * uL / uR.zw;', // 舊 2D 畫布上的位置
   '  vec2 d = (l - uD.xy) / uD.zw;', // 在目的框（drawImage 的 dest）裡的比例
   '  if (any(lessThan(d, vec2(0.0))) || any(greaterThan(d, vec2(1.0)))) discard;', // 框外不畫（像素中心判斷、取樣不夾在裁切框內：同 Chrome drawImage 小數目的框，fracdest 實測）
-  '  o = texture(uTex, uSrc.xy + d * uSrc.zw);',
+  '  o = vec4(texture(uTex, uSrc.xy + d * uSrc.zw).rgb, uAlpha);',
   '}'].join(NL);
 const ENABLES = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
 
@@ -35,7 +35,7 @@ export function createPanes({ track = null } = {}) {
   function build(g) {
     if (!prog) start(g);
     if (!g.getProgramParameter(prog, g.LINK_STATUS)) throw new Error(`odin panes: ${g.getProgramInfoLog(prog)}`);
-    u = Object.fromEntries(['uView', 'uTex', 'uFlip', 'uH', 'uRadius', 'uR', 'uD', 'uSrc', 'uRound', 'uL'].map(k => [k, g.getUniformLocation(prog, k)]));
+    u = Object.fromEntries(['uView', 'uTex', 'uFlip', 'uH', 'uRadius', 'uAlpha', 'uR', 'uD', 'uSrc', 'uRound', 'uL'].map(k => [k, g.getUniformLocation(prog, k)]));
     vao = g.createVertexArray(); g.bindVertexArray(vao);
     buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, buf);
     const at = g.getAttribLocation(prog, 'aPos'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0);
@@ -53,17 +53,17 @@ export function createPanes({ track = null } = {}) {
   function kept(g, fn) {
     const t = track?.(g, true);
     const at = t ? t.unit : g.getParameter(g.ACTIVE_TEXTURE); g.activeTexture(g.TEXTURE0);
-    const s = t ? { read: t.readFb, draw: t.fb, tex: t.tex2d.has(g.TEXTURE0) ? t.tex2d.get(g.TEXTURE0) : t.tex2d.set(g.TEXTURE0, g.getParameter(g.TEXTURE_BINDING_2D)).get(g.TEXTURE0), sampler: t.sampler0, prog: t.program, vao: t.vao, arr: t.buffer, view: [...t.viewport], on: ENABLES.map(k => t.on[g[k]]), mask: [...t.mask], clear: [...t.clear], scissor: [...t.scissor] } : { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
+    const s = t ? { read: t.readFb, draw: t.fb, tex: t.tex2d.has(g.TEXTURE0) ? t.tex2d.get(g.TEXTURE0) : t.tex2d.set(g.TEXTURE0, g.getParameter(g.TEXTURE_BINDING_2D)).get(g.TEXTURE0), sampler: t.sampler0, prog: t.program, vao: t.vao, arr: t.buffer, view: [...t.viewport], on: ENABLES.map(k => t.on[g[k]]), mask: [...t.mask], clear: [...t.clear], scissor: [...t.scissor], blend: [...t.blend] } : { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
       prog: g.getParameter(g.CURRENT_PROGRAM), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), arr: g.getParameter(g.ARRAY_BUFFER_BINDING), view: g.getParameter(g.VIEWPORT),
-      on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE), scissor: g.getParameter(g.SCISSOR_BOX) };
+      on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE), scissor: g.getParameter(g.SCISSOR_BOX), blend: ['BLEND_SRC_RGB', 'BLEND_DST_RGB', 'BLEND_SRC_ALPHA', 'BLEND_DST_ALPHA'].map(k => g.getParameter(g[k])) };
     try {
       if (!u) build(g);
       ENABLES.forEach(k => g.disable(g[k])); g.colorMask(true, true, true, true); g.bindSampler(0, null);
-      g.useProgram(prog); g.bindVertexArray(vao); g.bindBuffer(g.ARRAY_BUFFER, buf); g.uniform1i(u.uTex, 0);
+      g.useProgram(prog); g.bindVertexArray(vao); g.bindBuffer(g.ARRAY_BUFFER, buf); g.uniform1i(u.uTex, 0); g.uniform1f(u.uAlpha, 1);
       fn();
     } finally {
       g.bindFramebuffer(g.READ_FRAMEBUFFER, s.read); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, s.draw); g.bindTexture(g.TEXTURE_2D, s.tex); g.bindSampler(0, s.sampler); g.activeTexture(at);
-      g.useProgram(s.prog); g.bindVertexArray(s.vao); g.bindBuffer(g.ARRAY_BUFFER, s.arr); g.viewport(...s.view); g.colorMask(...s.mask); g.clearColor(...s.clear); g.scissor(...s.scissor);
+      g.useProgram(s.prog); g.bindVertexArray(s.vao); g.bindBuffer(g.ARRAY_BUFFER, s.arr); g.viewport(...s.view); g.colorMask(...s.mask); g.clearColor(...s.clear); g.scissor(...s.scissor); g.blendFuncSeparate(...s.blend);
       ENABLES.forEach((k, i) => (s.on[i] ? g.enable(g[k]) : g.disable(g[k])));
     }
   }
@@ -118,6 +118,8 @@ export function createPanes({ track = null } = {}) {
     // 這一幀這一格露出來的四邊形（主畫布像素、上到下）；round：圓角框 [x0, y0, x1, y1, 半徑]。null＝不貼。
     // z：疊的順序，小的先貼（變形時格會重疊：舊 2D 畫布各自 canvas.after 插在主畫布後面，越早建的越上面）。
     show(key, poly, round = null, z = 0) { const p = panes.get(key); if (p) { p.poly = poly; p.round = round; p.z = z; } },
+    // 這一格貼回時的不透明度（子畫面淡入淡出，g211-hunt-rail）；沒設＝1。
+    fade(key, alpha) { const p = panes.get(key); if (p) p.alpha = alpha; },
     // 主畫面畫完之後：每一格貼回畫布（預設緩衝）。
     draw(g) {
       const list = [...panes.values()].filter(p => p.ready && p.poly).sort((a, b) => a.z - b.z);
@@ -128,6 +130,7 @@ export function createPanes({ track = null } = {}) {
         for (const p of list) {
           g.bindTexture(g.TEXTURE_2D, p.tex);
           g.uniform4f(u.uR, ...p.R); g.uniform2f(u.uL, ...p.L); g.uniform4f(u.uD, ...p.O); g.uniform4f(u.uSrc, 0, 0, 1, 1); g.uniform4f(u.uRound, ...(p.round ?? [0, 0, 0, 0]).slice(0, 4)); g.uniform1f(u.uRadius, p.round?.[4] ?? 0);
+          const alpha = p.alpha ?? 1; g.uniform1f(u.uAlpha, alpha); if (alpha < 1) { g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); } else g.disable(g.BLEND);
           quad(g, p.poly.map(([x, y]) => [x, H - y]), W, H);
         }
       });
