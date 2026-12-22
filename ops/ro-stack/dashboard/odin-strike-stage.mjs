@@ -14,7 +14,7 @@ export function projectAt([x, y, z], w, h, mv, pr) {
 // options：hud() 要一起被切的介面根元件；eye() 金環套在哪顆按鈕；nebulae、words、digits 素材（odin-strike-nebulae.mjs STRIKE_ART）；onCast({ tempo }) 放手出招＝送指令；onNumber(q) 每跳一個數字；
 // onPlay() 數字排好了；onEnd() 這一刀收掉了（演完、取消、換圖、出錯）；onReady(on) 霧要出現了／收掉了；hidden() 該收起來；duck(k) 音樂壓低 0～1；prey(entity) 這隻算不算可打（別人正在打的＝false；王由這裡排除）；quality()；reduced()；audioContext() 頁面已解鎖的 AudioContext；onHit 只給試玩頁（正式版的結果用推的）
 export function installStageStrike(L, options) {
-  const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB, SoundManager, AudioPreferences, Session, lazyPost, reel } = L;
+  const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB, SoundManager, AudioPreferences, Session, lazyPost, reel, flying } = L;
   const gl = Renderer.gl, twMobs = twMobIds(L.npc);
   let alpha = null, rect = null, asked = -1;
   const size = () => { // 一幀內問很多次：只量一次版面
@@ -38,7 +38,7 @@ export function installStageStrike(L, options) {
     assets: { nebulae: options.nebulae, words: options.words, digits: options.digits }, tempo: options.tempo, tilt: options.tilt, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); options.onEnd?.(); }, onRoll() { reel.go(); }, // 鏡頭：手指按下就慢慢停、數字跳完慢慢走（odin-strike-camera.mjs）
-    ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away(), hidden: options.hidden, onPlay: options.onPlay, duck: options.duck,
+    ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, duck: options.duck,
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },

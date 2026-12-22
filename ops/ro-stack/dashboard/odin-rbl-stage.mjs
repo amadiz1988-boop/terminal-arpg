@@ -728,7 +728,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     strike(install) {
       boot(mapAlias);
       strike ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB,
-        SoundManager, AudioPreferences, Session, lazyPost, reel: immersive.reel, elite: job => mobHpBar.elite(job), npc: tables?.npc });
+        SoundManager, AudioPreferences, Session, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), npc: tables?.npc });
       return strike;
     },
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
@@ -746,7 +746,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 12/06 user: the turn lives in full screen only; leaving it (odin-fullscreen.mjs set, every way out) puts the view back as a map entry does
     // (Camera.init, Camera.js:267-303: angle, height and zoom from the start; the stage's onLoad calls the same). 2nd package's pinch zoom resets here too.
     cameraReset() {
-      immersive.set(false);
+      immersive.set(false, Renderer.tick, true);
       this.cameraLook(null);
       if (zoomHome) { Object.assign(CameraPreferences, zoomHome); CameraPreferences.save(); } // Camera.init reads it (Camera.js:299-303)
       if (Camera.target) Camera.init(); // no map yet: nothing turned
