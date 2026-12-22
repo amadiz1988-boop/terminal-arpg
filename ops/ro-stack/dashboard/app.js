@@ -1332,6 +1332,13 @@ new IntersectionObserver((entries) => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
 let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
+// G8L-211 怪群：眼睛半開（一半是 LOG）不算在看，伺服器當成關眼。半開／全開變了才說一次，走原本的 presence；關眼另有 odin_eye 指令。
+function odinEyeLevel(level) {
+  const open = level === 1 ? 'half' : 'full';
+  if (level === 0 || globalThis.roOdinEyeOpen === open) return;
+  globalThis.roOdinEyeOpen = open;
+  void reportWebPresence();
+}
 // push-sweep V4: the server-wide 奧丁之眼維護 switch (state-sse-rollout.json odinEyeMaintenance), carried by the state stream's heartbeat (eyeMaint).
 let odinEyeMaintFlag = false;
 // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs), the eye's only scene (R3: the self-written one is archived). No index (the tree is not
@@ -1520,6 +1527,7 @@ globalThis.roOdinSight = Object.freeze({
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
 globalThis.roOdinEye?.mount({
+  onLevel: level => odinEyeLevel(level),
   onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },
   sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
   sightFrame: t => globalThis.roOdinSight?.tick(t),
@@ -1602,7 +1610,7 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
     await requestResponseJson(fetch, '/api/web-presence', {
       method: 'POST', cache: 'no-store', keepalive, timeoutMs, deadline, decode: null,
       headers: { 'content-type': 'application/json', 'x-state-token': token },
-      body: JSON.stringify({viewerId: webViewerId, interest, mode: currentWebViewMode(interest)}),
+      body: JSON.stringify({viewerId: webViewerId, interest, mode: currentWebViewMode(interest), eye: globalThis.roOdinEyeOpen}),
     });
   } catch {} finally {deadline.close();}
 }
@@ -1820,6 +1828,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
     `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
+      (globalThis.roOdinEyeOpen === 'half' ? '&eye=half' : '') +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +

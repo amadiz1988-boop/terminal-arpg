@@ -237,7 +237,7 @@
   {"id":"F182","domain":"Web 內部","name":"DB 連線池取得逾時","mechanism":"取連線逾時就拒絕（不執行逾時的寫入）","owner":"保留；熱路徑 0 SQL 後此計時器只剩冷路徑"},
   {"id":"F183","domain":"Web→Native","name":"移動指令直推（explore_move 走 hub，0 SQL）","mechanism":"連上 hub 送 CAPS，Native 回 CAPS MOVE 才算宣告；Web PERSISTENT_AGENT_MOVE_DIRECT=1 且已宣告時 explore_move 寫一行 MOVE <cid> <token> <n> <dir>＋UDP PA_HUB_V1 立刻讀提示，回 202 已受理（status ACCEPTED，不帶終態；照 rAthena clif_parse_WalkToXY 無 ACK，結果＝explore 欄位＋sight 位置）、不寫 DB、不等結果；背壓回 503 MOVE_HUB_BUSY；未開或未宣告走原 DB 路徑並記錄（照 rAthena clif_parse_WalkToXY）","owner":"G8L-211 move direct W1；結果沿用 explore 欄位與位置推送；記憶體計數 moveDirect（/health database）"},
   {"id":"F184","domain":"Web 內部","name":"中繼監聽重試綁定（net-fixes：Dashboard 直聽 WireGuard 位址取代 portproxy）","mechanism":"位址未就緒或被佔用時每 5 秒重試 listen；0 SQL、不讀 API／DB、關機中不重試","owner":"保留；位址設定在 stack.config.psd1 WebRelayListen"},
-  {"id":"F185","domain":"Web→Native","name":"觀看頁面前景／背景轉告（VIEW，0 SQL）","mechanism":"瀏覽器既有的 POST /api/web-presence（切換時各一次）改變 viewer.hidden 時，伺服器在既有 hub 連線寫一行 VIEW <cid> <token> <0|1>；Native 核對節點與擁有者 token 後記住，怪物成群離開前景 30 秒後停生。重新 SUB 時若頁面仍在背景就隨 SUB 再帶一次；無新瀏覽器訊息、無計時器、無 DB","owner":"G8L-211 怪物成群；N=1000 估算：只在切換前景／背景時一行（約 60 bytes），每人每分鐘切一次來回＝33 行/秒"}
+  {"id":"F185","domain":"Web→Native","name":"觀看頁面前景／背景轉告（VIEW，0 SQL）","mechanism":"瀏覽器既有的 POST /api/web-presence（切換時各一次）改變 viewer.hidden 時，伺服器在既有 hub 連線寫一行 VIEW <cid> <token> <0|1>；Native 核對節點與擁有者 token 後記住，怪物成群離開前景 30 秒後停生。重新 SUB 時若頁面仍在背景就隨 SUB 再帶一次。眼睛半開／全開（12/23）走同一個 presence 的 eye 欄位（串流網址帶 eye=half），伺服器同一條連線寫 EYE <cid> <token> <0|1>，半開等同關眼；無新瀏覽器訊息種類、無計時器、無 DB","owner":"G8L-211 怪物成群；N=1000 估算：只在切換前景／背景時一行（約 60 bytes），每人每分鐘切一次來回＝33 行/秒；半開／全開同量級"}
  ],
  "entries": [
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/glass-motion-demo.js","key":"raf::badges: () => { for (const b of document.querySelectorAll('#d8 .gm-badge')) b.classList.remove('gm-unlock'); requestAnimationFrame(() => gm.badges(document.quer","flow":"UI","note":"G8L-211 液態玻璃動態示範頁（glass-motion-demo.html）：示範按鈕的一次性計時，0 請求／0 遊戲狀態"},
@@ -1265,6 +1265,7 @@
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"SVC","flow":"F099","note":"PK-N5 1b：CAPS 回覆含 SVC＝此 hub 開窗會送 svcsnap；沒有就照舊讀匯出（PK-N5 2 刪）"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"MOVE","flow":"F183"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"VIEW","flow":"F185"},
+  {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"EYE","flow":"F185","note":"眼睛半開（一半是 LOG）＝0、全開＝1"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PING","flow":"F006"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PONG","flow":"F006"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"REJECT","flow":"F167"},
@@ -1299,6 +1300,7 @@
   {"kind":"udp","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"PA_HUB_V1","flow":"F183","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:CAPS","flow":"F183","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:MOVE","flow":"F183","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
+  {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:EYE","flow":"F185","note":"怪物成群：眼睛半開／全開轉告（Native #405）"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:VIEW","flow":"F185","note":"怪物成群：頁面前景／背景轉告（Native #398／Web #937）"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:base","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:ev","flow":"F002"},
@@ -1400,6 +1402,9 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-tw-damage.mjs","key":"alias::export async function loadTwDamage(fetchImpl = fetch) {","flow":"UI","note":"G8L-211 天翼傷害數字（odin-tw-damage.mjs）：第一隻天翼怪進場景時抓一次 /ro/client/damage/tw-damage.png?v=sha（約 9.6 KB），沒有天翼怪的地圖 0 請求；失敗只在下一隻天翼怪或下一次打天翼怪時再要一次，不重試迴圈；0 SQL／0 遊戲狀態讀取／0 輪詢"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-tw-damage.mjs","key":"fetchImpl(TW_DAMAGE_URL","flow":"UI","note":"G8L-211 天翼傷害數字（odin-tw-damage.mjs）：第一隻天翼怪進場景時抓一次 /ro/client/damage/tw-damage.png?v=sha（約 9.6 KB），沒有天翼怪的地圖 0 請求；失敗只在下一隻天翼怪或下一次打天翼怪時再要一次，不重試迴圈；0 SQL／0 遊戲狀態讀取／0 輪詢"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-glass.mjs","key":"refresh(t","flow":"UI","note":"G8L-211 R41 玻璃：每幀呼叫本檔自己的 refresh(t)（換圖／環境到期才重算本機參數），不是網路呼叫；不讀狀態、不發請求、0 SQL"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-glass-splat-stage.mjs","key":"fetch(url","flow":"UI","note":"G8L-211 斷界噴玻璃：手指開始劃的時候抓六支客戶端原音效（素材樹的靜態 wav，各解碼一次），噴完放掉。0 SQL／0 遊戲狀態讀取／0 輪詢"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-glass-splat-stage.mjs","key":"trigger::if (name === 'draw') { view.clearTimeout(timer); path = []; for (const [type, fn] of ears) view.addEventListener(type, fn, true); splat.fade(); splat.ready(); }","flow":"UI","note":"G8L-211 斷界噴玻璃：手指在劃的時候聽 pointermove（那一刀的方向），放手就拆。純畫面，不發請求、不讀狀態"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-glass-splat-stage.mjs","key":"timeout::else if (name === 'seal' && calm()) { splat.arm(); timer = view.setTimeout(splat.finale, 2000); }","flow":"UI","note":"G8L-211 斷界噴玻璃：減少動態時等總傷害演完 2 秒再淡入（一次性）。純畫面，不發請求、不讀狀態"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/asset-sw.js","key":"listen:install","flow":"UI","orphan":"Service Worker 生命週期／攔截事件，不是 SSE；沒有伺服器送出端","note":"G8L-211 asset-cache（使用者 12/08）：遊戲素材 Service Worker。只管 /ro/client/、/assets/ 素材；版本表（/ro/asset-versions.json，每次開頁導覽時問一次，no-cache→304）說的版本與本機相同就直接從 Cache Storage 給，0 請求；不同才抓那一個檔（?v=）。不讀 API、0 SQL、0 輪詢、無計時器。"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/asset-sw.js","key":"listen:activate","flow":"UI","orphan":"Service Worker 生命週期／攔截事件，不是 SSE；沒有伺服器送出端","note":"G8L-211 asset-cache（使用者 12/08）：遊戲素材 Service Worker。只管 /ro/client/、/assets/ 素材；版本表（/ro/asset-versions.json，每次開頁導覽時問一次，no-cache→304）說的版本與本機相同就直接從 Cache Storage 給，0 請求；不同才抓那一個檔（?v=）。不讀 API、0 SQL、0 輪詢、無計時器。"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/asset-sw.js","key":"listen:fetch","flow":"UI","orphan":"Service Worker 生命週期／攔截事件，不是 SSE；沒有伺服器送出端","note":"G8L-211 asset-cache（使用者 12/08）：遊戲素材 Service Worker。只管 /ro/client/、/assets/ 素材；版本表（/ro/asset-versions.json，每次開頁導覽時問一次，no-cache→304）說的版本與本機相同就直接從 Cache Storage 給，0 請求；不同才抓那一個檔（?v=）。不讀 API、0 SQL、0 輪詢、無計時器。"},

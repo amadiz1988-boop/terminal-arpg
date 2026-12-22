@@ -138,10 +138,10 @@ test('一個字一個字快速砸、最後一個最大最重、停一下再掃�
   assert.ok(Math.abs(totalShake(6, landAt(5, 6) + 2).y) > 1.7 * Math.abs(totalShake(6, landAt(2, 6) + 2).y), '「萬」震最重'); assert.ok(Math.abs(totalShake(6, landAt(5, 6) + 500).y) < 0.05, '停的時候不晃'); assert.ok(BIG_DRUM.layers[0].take > DIGIT_DRUM.layers[0].take);
 });
 // ---- 怪夠多才就緒（R32）
-test('怪要夠多：12 隻持續 0.5 秒才出現、8 隻以下持續 1.5 秒才收；11 隻不出現；來回跳動不會忽隱忽現（R32）', () => {
+test('怪要夠多：12 隻當場就能斬（R47-4，換圖後第一刀不能沒反應）、8 隻以下持續 1.5 秒才收；11 隻不行；來回跳動不會忽開忽關（R32）', () => {
   const run = list => { const g = K.crowdGate(), out = []; let t = 0; for (const [count, ms] of list) for (let k = 0; k < ms; k += 50) { out.push(g.update(count, t)); t += 50; } return out; }; assert.deepEqual(K.STRIKE.crowd.show, 12); assert.deepEqual(K.STRIKE.crowd.hide, 8);
-  assert.ok(run([[11, 5000]]).every(v => !v)); const on = run([[12, 1000]]); assert.equal(on.indexOf(true) * 50, 500); assert.ok(run([[12, 400], [11, 100], [12, 400], [11, 100]]).every(v => !v), '沒撐滿 0.5 秒不算'); const flips = a => a.filter((v, i) => i && v !== a[i - 1]).length;
-  assert.equal(flips(run([[14, 600], ...Array.from({ length: 30 }, (_, i) => [i % 2 ? 12 : 7, 400])])), 1, '跳動不閃'); const off = run([[14, 600], [7, 2000]]); assert.equal(off.lastIndexOf(true) * 50, 600 + 1450); assert.ok(run([[14, 600], [8, 9000]]).at(-1), '剛好 8 隻還留著');
+  assert.ok(run([[11, 5000]]).every(v => !v)); assert.ok(run([[12, 1000]]).every(Boolean), '一夠就行'); assert.deepEqual(run([[11, 100], [12, 50]]), [false, false, true]); const flips = a => a.filter((v, i) => i && v !== a[i - 1]).length;
+  assert.equal(flips(run([[14, 600], ...Array.from({ length: 30 }, (_, i) => [i % 2 ? 12 : 7, 400])])), 0, '跳動不閃'); const off = run([[14, 600], [7, 2000]]); assert.equal(off.lastIndexOf(true) * 50, 600 + 1450); assert.ok(run([[14, 600], [8, 9000]]).at(-1), '剛好 8 隻還留著');
 });
 test('碎：由起筆往收筆依序剝落，大塊先小塊後；2～3 塊衝過鏡頭（R10-4）', () => {
   let bigRush = 0; for (const deg of [20, 50, 135, 250, 300]) { const L = K.fitSlash(stroke(215, 466, deg, 300), 430, 932, K.rng(deg)), { big } = K.strikeMesh(L, K.rng(deg + 1), { hero: [215, 480] }), rows = new Map(); for (let i = 0; i < big.length; i += 19) rows.set(`${big[i + 2]},${big[i + 3]}`, { u: K.onLine(L, big[i + 2], big[i + 3]).u, at: big[i + 17], dur: big[i + 18], z: big[i + 9] });
@@ -340,4 +340,37 @@ test('斷界會用到的每一支音檔都在素材樹裡：自己指名的、�
   const { readFileSync } = await import('node:fs'), have = new Set(JSON.parse(readFileSync(new URL('../docs/project-control/odin-rbl-v1-private-assets.json', import.meta.url), 'utf8')).files.map(row => row.key)), { rblKey } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs');
   const { default: weapon } = await import('../ops/ro-stack/dashboard/vendor/rbl/DB/Items/WeaponHitSoundTable.js'), { default: job } = await import('../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobHitSoundTable.js'), want = new Set([...STRIKE_FILES, ...Object.values(weapon).flat(), ...Object.values(job).flat()].filter(Boolean));
   assert.ok(want.size >= 25 && STRIKE_FILES.includes('_attack_mace.wav')); assert.deepEqual([...want].filter(file => !have.has(rblKey(`data/wav/${file}`))), []);
+});
+
+// ---- 身上的星雲（R49、R51）----
+const A = await import('../ops/ro-stack/dashboard/odin-strike-aura.mjs');
+test('身上的星雲跟著神力長大：20% 以前沒有、20% 淡淡一小塊、40% 大一點清楚、60% 繞身出現而且淡又矮、80% 以上完整；過關那一下長得最多（跟鼓對上）；只長不縮（R51）', () => {
+  const at = v => A.auraAt(v), { foot, solid, swirl, tall } = A.AURA; assert.deepEqual([at(0).solid, at(0.19).solid, at(0.19).swirl], [0, 0, 0]); assert.deepEqual([0.2, 0.4, 0.6, 0.8].map(v => at(v).foot), [...foot]); assert.deepEqual([0.2, 0.4].map(v => at(v).swirl), [0, 0]); assert.equal(at(0.59).swirl, 0, '60% 才開始繞身');
+  assert.ok(at(0.6).swirl > 0.3 && at(0.6).swirl < 0.7 && at(0.6).tall < 0.7, '淡而矮'); for (const v of [0.8, 0.9, 1]) assert.deepEqual([at(v).foot, at(v).solid, at(v).swirl, at(v).tall], [foot[3], 1, 1, 1]); assert.ok(solid[0] < 0.6 && swirl[2] < 0.6 && tall[3] === 1);
+  let last = at(0.2); for (let v = 0.2; v <= 1; v += 0.0125) { const c = at(v); for (const k of ['foot', 'solid', 'swirl', 'tall']) assert.ok(c[k] >= last[k] - 1e-9, `${v} ${k}`); last = c; } for (const k of [0.4, 0.6, 0.8]) assert.ok(at(k).foot - at(k - 0.0125).foot > at(k - 0.0125).foot - at(k - 0.2).foot, `過 ${k} 那一下要看得出來`);
+});
+// 假的 WebGL：只記呼叫；數得出每格畫幾次、有沒有漏還
+const fakeAura = ({ fail = false, ...over } = {}) => {
+  const log = [], live = new Set(), e = { log, live, t: 0, v: 0, art: { name: 'a', aura: '/a.webp', tone: [1, 0.5, 0.2] }, urls: [], look: 'full', lit: 0, heights: 0, dead: false };
+  const gl = new Proxy({}, { get: (_, k) => (typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? k : (...a) => { log.push([k, ...a]); if (/^create/.test(k)) { const o = { k }; live.add(o); return o; } if (/^delete/.test(k)) live.delete(a[0]); return k === 'getUniformLocation' ? a[1] : undefined; }) });
+  e.aura = A.createAura({ gl, now: () => e.t, level: () => e.v, art: () => e.art, shape: '/swirl.webp', program: () => (over.cold ? null : { p: 'P' }), look: () => e.look, lit: () => e.lit, turn: async () => {}, ground: (x, y) => { e.heights++; return over.hill ? x + y : 0; },
+    bitmap: async url => { e.urls.push(url); if (fail) throw new Error('404'); return { close() {} }; }, texture: () => { const o = {}; live.add(o); return o; } });
+  e.frame = (dt = 16, pos = [10, 20, 3], alpha = 1) => { e.t += dt; log.length = 0; e.aura.step(!e.dead); e.aura.under('mv', 'pr', pos, alpha); e.aura.over('mv', 'pr', pos, alpha); return log.filter(([k]) => k === 'drawArrays').length; }; e.mask = () => { log.length = 0; e.aura.under('mv', 'pr', [10, 20, 3], 1, true); e.aura.over('mv', 'pr', [10, 20, 3], 1, true); return log.filter(([k]) => k === 'drawArrays').length; };
+  e.run = async (n, ...a) => { let d = 0; for (let i = 0; i < n; i++) { d = e.frame(...a); if (i % 8 === 0) await new Promise(r => { setImmediate(r); }); } return d; }; return e;
+};
+test('身上的星雲每格最多三次小繪製；神力 0＝一次 WebGL 呼叫都沒有；40% 以前一次、減少動態不轉、省電與降級只留腳下也不轉（R49-6、R51）', async () => {
+  const quiet = console.warn; console.warn = () => {}; try {
+    const e = fakeAura(); assert.equal(await e.run(20), 0); assert.equal(e.log.length, 0, '沒有神力：什麼都不叫'); assert.deepEqual(e.urls, []); e.v = 0.05; await e.run(20); assert.deepEqual(e.urls, [], '快到 20% 才載'); e.v = 0.3; assert.equal(await e.run(120), 1); assert.deepEqual(e.urls, ['/swirl.webp', '/a.webp'], '只載一次');
+    e.v = 1; assert.equal(await e.run(120), 3); const a = e.aura.state(); await e.run(60); const b = e.aura.state(); assert.ok(a.spin !== b.spin && a.flow !== b.flow, '慢慢轉、慢慢流'); assert.ok(b.bytes < 1e6, '貼圖不到 1 MB'); assert.equal(e.mask(), 2, '負片的遮罩：柔光不算（底下的亮地面會透出一圈白）'); assert.equal(e.urls.length, 2);
+    e.look = 'still'; await e.run(2); const c = e.aura.state(); assert.equal(await e.run(60), 3); assert.deepEqual([e.aura.state().spin, e.aura.state().flow], [c.spin, c.flow], '減少動態：不轉不流'); e.look = 'feet'; assert.equal(await e.run(200), 1, '省電、降級：只剩腳下'); assert.equal(e.aura.state().spin, c.spin, '也不轉');
+    e.look = 'full'; await e.run(200); assert.equal(e.frame(16, [10, 20, 3], 0), 0, '主角躲藏（全透明）：一起不見'); e.lit = 1; await e.run(1); assert.ok(e.aura.state().glow > 0.9, '心跳：亮一下'); e.lit = 0; await e.run(120); assert.ok(e.aura.state().glow < 0.05); e.dead = true; assert.equal(await e.run(200), 0, '倒地：淡掉');
+    const n = e.heights; e.dead = false; await e.run(200); const m = e.heights; await e.run(60); assert.equal(e.heights, m, '站著不動：不用重量地面'); e.frame(16, [11, 20, 3]); assert.equal(e.heights, m + 49); assert.ok(m >= n);
+  } finally { console.warn = quiet; }
+});
+test('身上的就是這一輪要劈開的那張：劈完淡掉才換下一張；沒畫的時候時間不走；全部還得回去；載不到就沒有、不會一直要（R49-3）', async () => {
+  const quiet = console.warn; console.warn = () => {}; try {
+    const e = fakeAura(); e.v = 1; await e.run(200); assert.equal(e.aura.state().name, 'a'); const held = e.aura.state(); e.t += 8000; e.v = 0; e.frame(16); assert.ok(e.aura.state().solid > held.solid * 0.7, '定格 8 秒回來：從原來的樣子接著淡，不是突然不見'); e.art = { name: 'b', aura: '/b.webp' }; await e.run(200); assert.equal(e.aura.state().seen, false); assert.ok(!e.urls.includes('/b.webp'), '還沒累積：不載');
+    e.v = 0.2; await e.run(200); assert.equal(e.aura.state().name, 'b'); assert.equal(e.urls.filter(u => u === '/swirl.webp').length, 1, '形狀圖不用重載'); e.art = { name: 'c', aura: '/c.webp' }; await e.run(200); assert.equal(e.aura.state().name, 'c'); assert.equal([...e.live].length, 3, '一張形狀、一張星雲、一個頂點物件'); e.aura.free(); assert.equal(e.live.size, 0, '全部還掉'); assert.equal(e.frame(16), 0);
+    const f = fakeAura({ fail: true }); f.v = 1; await f.run(300); assert.deepEqual([f.urls.length, f.aura.state().seen], [1, false], '載不到：不畫、也不會每格去要'); f.t += A.AURA.retryMs; await f.run(10); assert.equal(f.urls.length, 2, '隔半分鐘再試一次'); const g = fakeAura({ cold: true }); g.v = 1; assert.equal(await g.run(100), 0, '著色器還沒編好：先不畫'); const h = fakeAura(); h.v = 1; h.frame(); h.aura.free(); await h.run(0); for (let i = 0; i < 6; i++) await new Promise(r => { setImmediate(r); }); assert.equal(h.live.size, 0, '還沒載完就收掉：晚到的圖不留');
+  } finally { console.warn = quiet; }
 });
