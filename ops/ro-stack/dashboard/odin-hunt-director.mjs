@@ -193,7 +193,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   // 站在近的那個斜後方（怪近身時 35～75 度、隔著打時 15～45 度：先試大的，牠走過來貼身之後兩個人才不會疊在一起），朝向取兩張圖外框的正中間；退多遠由兩張圖的實際大小算（騎乘、大隻的怪自動退遠）。依序試，取第一個看得懂的；都不行回第一個（由排鏡照常驗退）。
   // 對焦：全清楚｜#6 雙人鏡｜R1：兩個都是主體，不拿誰當糊掉的框（以前 #7 遠焦糊近的那個）。
   function over(id, key, h, f, back) {
-    const d = axis(h, f), sep = flat(h, f), target = foe, half = Math.tan(25 * DEG) * aspect(), near0 = back ? f : h, sign = back ? 1 : -1; let first = null;
+    const d = axis(h, f), sep = flat(h, f), target = foe, half = Math.tan(25 * DEG) * aspect(), sign = back ? 1 : -1; let first = null;
     const wide = (r, c, s) => { const wn = bulk(back ? target : 'hero')[0], wf = bulk(back ? 'hero' : target)[0], z = r + sep * c, x = (sep * s) / z; return Math.max(wn / r, x + wf / z) - Math.min(-wn / r, x - wf / z); }; // 兩張圖合起來在這顆鏡片裡佔多寬
     for (const high of [back ? 1 : 1.5, 2.5]) for (const phi of sep > 3 ? [45, 35, 25, 15] : [45, 55, 35, 65, 75]) { // 先放低（反打貼地 1 格、越肩平視 1.5 格：前景的草、主角、天都在畫面裡，盤點說構圖最好的那一種），擋住了才抬高
       const c = Math.cos(phi * DEG), s = Math.sin(phi * DEG); let r = 5.4; while (r < 14 && wide(r, c, s) > 1.8 * half) r += 0.4;
