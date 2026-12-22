@@ -175,7 +175,7 @@ export function frameNebula(thumb, L, rnd, tries = 40) {
       const m = (thumb.m[ty * thumb.size + tx] ?? 0) * expo, d = onLine(L, x, y).d, band = Math.exp(-d * d / (w * w)), v = m * clamp(0.62 + m * 1.5, 0.6, 1.5) * clamp((m - 0.16) * 2.3, 0.02, 1.05) * (0.16 + 1.2 * band);
       all++; if (v < 0.07) dark++; if (v > 0.85) burnt++; if (Math.abs(d) < 0.14 * Math.min(L.W, L.H)) { near++; lit += v; }
     }
-    const f = { M, o, expo, dark: dark / all, lit: lit / Math.max(1, near), tries: i + 1 }; f.burnt = burnt / all; f.ok = f.dark >= 0.4 && f.lit >= 0.13 && f.burnt <= 0.03; f.score = Math.min(f.dark, 0.55) + 2.2 * Math.min(f.lit, 0.25) - 3 * f.burnt;
+    const f = { M, o, expo, dark: dark / all, lit: lit / Math.max(1, near), tries: i + 1 }; f.burnt = burnt / all; f.ok = f.dark >= 0.4 && f.lit >= 0.17 && f.burnt <= 0.03; f.score = Math.min(f.dark, 0.55) + 2.2 * Math.min(f.lit, 0.25) - 3 * f.burnt;
     if (f.ok) { best = f; break; } if (!best || f.score > best.score) best = f;
   }
   const t = rnd.in(-1, 1); return { ...best, tint: [1 + 0.07 * t, 1 + rnd.in(-0.03, 0.03), 1 - 0.07 * t].map(v => v * best.expo) };

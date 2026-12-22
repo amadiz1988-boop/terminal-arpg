@@ -78,7 +78,7 @@ test('碎片與晶屑：主角周圍留乾淨（R5-2）', () => {
 });
 test('星雲取景：刀口後面有亮部、畫面至少四成深黑；不重複最近 2 次；同種子同取景（R5-1）', () => {
   const n = 72, m = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 36, y - 36) / 36; m[y * n + x] = r > 0.98 ? 0 : 0.12 + 0.45 * Math.max(0, Math.sin(x * 0.17 + 1) * Math.sin(y * 0.13)); }
-  const seen = new Set(); let ok = 0; for (let s = 0; s < 40; s++) { const L = K.fitSlash(stroke(215, 466, s * 9, 300), 430, 932, K.rng(s)), f = K.frameNebula({ size: n, m }, L, K.rng(s)); if (f.ok) { ok++; assert.ok(f.dark >= 0.4 && f.lit >= 0.13); } seen.add(f.M.map(v => v.toFixed(5)).join()); assert.deepEqual(f, K.frameNebula({ size: n, m }, L, K.rng(s))); const R = Math.hypot(430, 932) / 2 * Math.hypot(f.M[0], f.M[1]) + Math.hypot(...f.o); assert.ok(R <= 0.4701, '取景不能超出圓形的圖'); }
+  const seen = new Set(); let ok = 0; for (let s = 0; s < 40; s++) { const L = K.fitSlash(stroke(215, 466, s * 9, 300), 430, 932, K.rng(s)), f = K.frameNebula({ size: n, m }, L, K.rng(s)); if (f.ok) { ok++; assert.ok(f.dark >= 0.4 && f.lit >= 0.17); } seen.add(f.M.map(v => v.toFixed(5)).join()); assert.deepEqual(f, K.frameNebula({ size: n, m }, L, K.rng(s))); const R = Math.hypot(430, 932) / 2 * Math.hypot(f.M[0], f.M[1]) + Math.hypot(...f.o); assert.ok(R <= 0.4701, '取景不能超出圓形的圖'); }
   assert.ok(ok >= 36, `合格 ${ok}/40`); assert.equal(seen.size, 40);
   const list = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => ({ name })), recent = [], rnd = K.rng(5); for (let i = 0; i < 300; i++) { const p = K.pickNebula(list, recent, rnd).name; assert.ok(!recent.slice(-2).includes(p)); recent.push(p); } assert.equal(new Set(recent).size, 6);
 });
@@ -100,7 +100,7 @@ test('著色器：第一行是版本、負片色調照第五版（0.36, 0.40, 0.
   assert.match(GLSL.STILL_FS, /NEG_TONE = vec3\(0\.288, 0\.32, 0\.496\)/); assert.deepEqual([0.36, 0.40, 0.62].map(v => +(v * 0.8).toFixed(3)), [0.288, 0.32, 0.496]);
 });
 test('金色色盤：透明不動、眼嘴保留、暗到亮都變金且明暗順序不變（R2-3）', () => {
-  const p = new Uint8Array(1024), set = (i, c) => p.set([...c, 0], i * 4); set(0, [255, 0, 255]); set(1, [12, 8, 10]); set(2, [150, 60, 70]); set(3, [220, 110, 115]); set(4, [250, 150, 150]); set(5, [255, 220, 215]); const g = goldPalette(p, [1, 2, 3, 4, 5]), rgb = i => [...g.slice(i * 4, i * 4 + 3)], lum = c => c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
+  const p = new Uint8Array(1024), set = (i, c) => p.set([...c, 0], i * 4); set(0, [255, 0, 255]); set(1, [12, 8, 10]); set(2, [150, 60, 70]); set(3, [220, 110, 115]); set(4, [250, 150, 150]); set(5, [255, 220, 215]); const g = goldPalette(p, [0, 1, 2, 3, 4, 5]), rgb = i => [...g.slice(i * 4, i * 4 + 3)], lum = c => c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
   assert.deepEqual(rgb(0), [255, 0, 255]); assert.deepEqual(rgb(1), [12, 8, 10]); for (let i = 2; i < 5; i++) { const [r, gg, b] = rgb(i); assert.ok(r > gg && gg > b, `色號 ${i}：${rgb(i)}`); assert.ok(lum(rgb(i + 1)) > lum(rgb(i))); } assert.ok(lum(rgb(5)) > 225, '最亮是奶白'); assert.deepEqual(p.slice(8, 11), new Uint8Array([150, 60, 70]), '不改原廠那份');
 });
 test('金色只換這一隻：原廠把精靈檔名寫回來也蓋不掉、動作檔不動、別隻不受影響（R2-3「所有動作自動套用」）', () => {
