@@ -51,7 +51,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // iphone-hang 17:15（一按沉浸就卡死）：進場後第一次畫子畫面／分格各記一筆（step pip1／comic1），下次卡死看得到死在哪一步。
   // iphone-hang 18:00：主畫布實際的多重取樣數（gl.SAMPLES 問的是目前綁的繪製緩衝，所以只在綁著預設緩衝時問、記下來；切全螢幕／視窗時畫布換大小，同樣在水位列裡）
   let samples = null;
-  const canvasSamples = () => { const g = Renderer.gl; try { if (g && !g.getParameter(g.DRAW_FRAMEBUFFER_BINDING)) samples = g.getParameter(g.SAMPLES); } catch { /* lost */ } return samples; };
+  const canvasSamples = (at => () => { const g = Renderer.gl; try { const size = g ? `${g.drawingBufferWidth}x${g.drawingBufferHeight}` : ''; if (g && size !== at && !trackGlState(g).fb) { samples = g.getParameter(g.SAMPLES); at = size; } } catch { /* lost */ } return samples; })(''); // 海量怪 R3：繪製緩衝讀 odin-gfx 記下的值、SAMPLES 只在畫布換大小時問（每次問 gl.getParameter 會同步等 GPU，群怪時 43～80 ms/s）
   let firstPip = false, firstComic = false;
   // iphone-hang 17:15：全螢幕（odin-fs）穩定 WARM_MS、沒開沉浸時，等一個閒置時段先編好沉浸要用的著色器（景深 cinema.warm、合成 panes.prepare；只編譯，不配置緩衝），
   // 按下時不再同步編譯。一次性（同 odin-rbl-stage lookIdle 的閒置寫法）；沒等到就照舊在按下時編。
