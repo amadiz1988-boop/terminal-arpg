@@ -3,6 +3,7 @@
 // 字圖：一張 1536×1024 的距離遮罩（demo/ink_atlas.py 從中控產的字圖做的，43 KB，蓄力時才載）：放大不糊，白邊、白光直接由距離算。純函式，WebGL 在 odin-strike.mjs。
 export const NAME = '諸神黃昏斷界';
 export const WORD = Object.freeze({ at: Object.freeze([0, 170, 340, 510, 660, 830]), grow: 240, invert: 120, lag: Object.freeze([30, 30, 30, 30, 50, 50]) }); // 每字何時砸下、「斷」「界」幾毫秒撐到最大、劈開前反轉多久、鼓聲比字晚多少（字落定才響）
+export const UNIT = 430 / 780; // 基準影片的白光、白邊、震動是以畫面寬 780 畫的；這裡 css px 以 430 為準
 export const INK = Object.freeze({ w: 1536, h: 1024, cell: 512, out: 58, in: 10 }); // 遮罩：一格多大、筆畫外／內各記到幾 px
 const GLYPHS = [[252, 257.5, 369], [258, 223, 316.8], [224, 255.5, 356.1], [272, 260, 359.6], [246.5, 241, 359.7], [277, 242.5, 323.2]]; // 每字墨塊本體的中心與配重（不算細長尖刺，六字看起來才一樣重）
 // 直式的位置：[x, y, 寬（佔畫面短邊）, 角度]；橫式把長短邊對調（四字橫排、「斷界」左右並列）
@@ -19,5 +20,5 @@ export function wordPose(i, q, { W, H }) {
 }
 // 每砸一下畫面震一下（六下同一個模樣），完全靜止前收乾淨：{ x, y（css px）, zoom }。hold：第幾毫秒起要全部凍住
 export function wordShake(q, hold, S = 1) {
-  let x = 0, y = 0, zoom = 0; WORD.at.forEach((h, i) => { const v = q - h - (i > 3 ? 40 : 0); if (v < 0) return; const k = [20, 20, 20, 20, 28, 32][i] * S * Math.exp(-v * 0.014) * clamp((hold - q) / 120); x += 0.35 * k * Math.sin(v * 0.095 + i); y += k * Math.cos(v * 0.084); zoom += (i < 4 ? 0.022 : 0.04) * Math.exp(-v * 0.013) * clamp((hold - q) / 120); }); return { x, y, zoom };
+  let x = 0, y = 0, zoom = 0; WORD.at.forEach((h, i) => { const v = q - h - (i > 3 ? 40 : 0); if (v < 0) return; const k = [20, 20, 20, 20, 28, 32][i] * UNIT * S * Math.exp(-v * 0.014) * clamp((hold - q) / 120); x += 0.35 * k * Math.sin(v * 0.095 + i); y += k * Math.cos(v * 0.084); zoom += (i < 4 ? 0.022 : 0.04) * Math.exp(-v * 0.013) * clamp((hold - q) / 120); }); return { x, y, zoom };
 }

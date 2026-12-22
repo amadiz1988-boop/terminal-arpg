@@ -183,7 +183,7 @@ void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), d = (q - 0.5) * 
 export const NUMBER_FS = `#version 300 es
 precision highp float; in vec2 vUv; in vec3 vLook; out vec4 o; uniform sampler2D uTex; void main() { vec4 c = texture(uTex, vUv); o = vec4(c.rgb * vLook.z, c.a * (1.0 - vLook.y)) * vLook.x; }`;
 
-// 招式名稱的一個水墨大字（odin-strike-words.mjs）：遮罩存的是離筆畫邊的距離 → 黑墨、緊貼的白邊、往外散的白光都由距離算，放大也是銳利的。uGlyph 角落 (uv px)；uBody 墨塊中心；uPose (中心 css px, 縮放)；uHot 剛砸下比較亮。uGlow 白光的倍率（烙進彩色畫面時要小）；uInv 1＝黑白反轉；uFill.a > 0＝不畫字，整面填一個顏色（壓暗用）
+// 招式名稱的一個水墨大字（odin-strike-words.mjs）：遮罩存的是離筆畫邊的距離 → 黑墨、緊貼的白邊、往外散的白光都由距離算，放大也是銳利的。uGlyph 角落 (uv px)；uBody 墨塊中心；uPose (中心 css px, 縮放)；uHot 剛砸下比較亮（六字連砸，亮度壓低才過得了光敏上限：一秒內閃超過 3 次的面積 <25%）。uGlow 白光的倍率（烙進彩色畫面時要小）；uInv 1＝黑白反轉；uFill.a > 0＝不畫字，整面填一個顏色（壓暗用）
 export const INK_VS = `#version 300 es
 precision highp float; uniform vec2 uRes, uCell, uBody; uniform vec4 uPose, uFill; uniform float uRot; out vec2 vUv;
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 512.0; vUv = (uCell + q) / vec2(1536.0, 1024.0); vec2 d = (q - uBody) * uPose.zw; float c = cos(uRot), s = sin(uRot); vec2 p = uFill.a > 0.0 ? q / 512.0 * uRes : uPose.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y); gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
@@ -191,6 +191,6 @@ export const INK_FS = `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec4 uPose, uFill; uniform float uHot, uUnit, uGlow, uInv;
 float halo(float d, float s) { float x = max(d, 0.0) / s; return 0.5 * exp(-0.8 * x - 0.35 * x * x); } // 約等於糊開 s px 的亮度
 void main() { if (uFill.a > 0.0) { o = vec4(uFill.rgb * uFill.a, uFill.a); return; } float k = sqrt(uPose.z * uPose.w), t = texture(uTex, vUv).r * 68.0 - 10.0, d = t * k / uUnit, w = max(fwidth(d) * 0.8, 0.01);
-  float ink = smoothstep(w, -w, d), edge = smoothstep(3.4, 1.5, d); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 1.02 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.59 * uHot) * vec3(0.75, 0.80, 1.10)) * smoothstep(58.0, 34.0, t) * uGlow;
+  float ink = smoothstep(w, -w, d), edge = smoothstep(3.4, 1.5, d); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 0.62 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.30 * uHot) * vec3(0.75, 0.80, 1.10)) * smoothstep(58.0, 34.0, t) * uGlow;
   if (uInv > 0.0) { o = vec4(vec3(mix(edge * 0.05, 0.98, ink)), 1.0 - (1.0 - edge) * (1.0 - ink) * (1.0 - min(dot(g, vec3(0.3, 0.59, 0.11)), 1.0))); return; }
   o = vec4(mix(mix(g, vec3(0.98, 0.98, 1.0), edge), vec3(0.035, 0.031, 0.051), ink), 1.0 - (1.0 - edge) * (1.0 - ink)); }`;

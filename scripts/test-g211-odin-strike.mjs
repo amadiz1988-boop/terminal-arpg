@@ -102,7 +102,7 @@ test('「斷」先從正中央撐大、把四字推開一半，「界」再衝�
 });
 test('全部凍住約半秒 → 黑白反轉約 0.12 秒 → 劈開（R21-3）；短版不演名稱；每砸一下都震、凍住前收乾淨', () => {
   for (const T of [K.TEMPO.std, K.TEMPO.slow]) { const cut = K.cutAt(T), still = T.hold - WORD.invert, a = K.strikeFrame(T.still + T.word, T); assert.ok(still >= 500 && still <= 700); for (let ms = T.still + T.word; ms < cut; ms += 10) { const f = K.strikeFrame(ms, T); assert.deepEqual([f.word, f.zoom, f.lineW, f.beat], [T.word, a.zoom, a.lineW, 'hold']); assert.equal(f.invert, ms >= cut - 120); } assert.equal(K.strikeFrame(cut + 1, T).word, -1); assert.equal(K.strikeFrame(cut + 1, T).invert, false); assert.deepEqual(wordShake(T.word, T.word), { x: 0, y: 0, zoom: 0 });
-    for (const at of WORD.at) { let max = 0; for (let v = 0; v < 90; v += 5) max = Math.max(max, Math.abs(wordShake(at + 40 + v, T.word).y)); assert.ok(max > 8, `${at} 沒震`); } }
+    for (const at of WORD.at) { let max = 0; for (let v = 0; v < 90; v += 5) max = Math.max(max, Math.abs(wordShake(at + 40 + v, T.word).y)); assert.ok(max > 5 && max < 24, `${at} 震 ${max}`); } }
   for (let ms = 0; ms < K.totalOf(K.TEMPO.short); ms += 20) assert.equal(K.strikeFrame(ms, K.TEMPO.short).word, -1);
 });
 test('主角：砸字到劈開這段和畫面同一層、一起被劈開，碎開後又看得清楚；沒有名稱的短版一直在最前面（中控轉使用者定案 v10）', () => {
