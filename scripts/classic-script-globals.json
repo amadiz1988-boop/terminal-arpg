@@ -203,7 +203,7 @@
       "name": "loadSocialOnce",
       "files": ["ops/ro-stack/dashboard/chat-room.mjs"],
       "mode": "readonly",
-      "definedIn": "ops/ro-stack/dashboard/app.js"
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
     },
     {
       "name": "setMusicContext",
@@ -1650,6 +1650,90 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "currentWebInterest",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialEvents",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "isInternalChatEvent",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "pendingChatRows",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSession",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialCursor",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "ObservationInterest",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialNode",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialLoadActive",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "captureClassicAccountScope",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "renderSocialDelta",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "loadSocialOnce",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "parseFld2",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
     }
   ]
 }

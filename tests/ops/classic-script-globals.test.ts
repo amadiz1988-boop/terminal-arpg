@@ -47,7 +47,8 @@ const consumers = [
       'duration', 'syncGfxControls', 'reportCombatSound', 'syncAudioControls', 'BGMDBG_KEY',
       'playCombatSound',
       'prefetchMapInfo', 'presentCombatEvent', 'mapDisplayName', 'playInterfaceEventSound',
-      'renderEventDelta', 'eventClass', 'hasHan', 'localize', 'damageEvent'],
+      'renderEventDelta', 'eventClass', 'hasHan', 'localize', 'damageEvent',
+      'renderSocialDelta', 'loadSocialOnce', 'parseFld2'],
     writable: ['musicResting', 'musicPlaylistKey', 'musicFailures', 'gfxStepped', 'gfxShown',
       'combatAudioContext', 'musicRetryTimer', 'musicPlaylistIndex', 'musicContext',
       'minimapTelemetryLastAt', 'minimapFreshnessTelemetryLastAt', 'minimapTelemetryLastPosition',
@@ -55,9 +56,11 @@ const consumers = [
   },
   {
     file: 'chat-channels.js',
-    readonly: ['$', 'authenticated', 'currentCharacterName', 'show', 'visibleChatChannels'],
+    readonly: ['$', 'authenticated', 'currentCharacterName', 'show', 'visibleChatChannels',
+      'currentWebInterest', 'api', 'isInternalChatEvent', 'pendingChatRows', 'stateStreamSession', 'ObservationInterest', 'socialNode', 'captureClassicAccountScope'],
     writable: ['currentChatChannel', 'currentChatSendChannel', 'chatReady',
-      'chatTransportReady', 'chatCapabilities'],
+      'chatTransportReady', 'chatCapabilities',
+      'socialEvents', 'socialCursor', 'socialLoadActive'],
   },
   {
     file: 'chat-emotes.mjs',
