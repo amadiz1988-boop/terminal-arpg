@@ -18,7 +18,7 @@ import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.f
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
-import { rig, runShade } from './lib/odin-gfx-test-rig.mjs';
+import { effectLayer, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
 const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
@@ -186,9 +186,9 @@ void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% �
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT);
   for (let i = 0; i < 400; i++) r.frame(16.7);
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, 'never steps back up');
-  const s = rig();
+  const page = new EventTarget(), s = rig({ io: { doc: page } });
   s.frame();
-  for (let i = 0; i < 400; i++) s.frame(i % 8 === 0 ? 1500 : 16.7); // 12.5% 是切頁回來的長間隔
+  for (let i = 0; i < 400; i++) { if (i % 8 === 0) page.dispatchEvent(new Event('visibilitychange')); s.frame(i % 8 === 0 ? 1500 : 16.7); } // 12.5% 是切頁回來的長間隔
   assert.equal(s.gfx.level(), LEVEL.FULL, 'a tab-away gap is not a slow frame');
   const m = rig();
   m.frame(); m.Ground.init(m.gl, {}); // 換圖：載入那幾秒的卡頓不算
@@ -229,10 +229,10 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(draws(), 1, '沒更新的幀：只合成，不重跑模糊');
   fx(false, 1);
   assert.equal(r.gfx.diagnostics().light.fresh, true); // 這幀有更新 → 後製會跑模糊（會關 BLEND／DEPTH_TEST）
-  r.on.add('BLEND'); r.on.add('DEPTH_TEST');
+  r.gl.enable('BLEND'); r.gl.enable('DEPTH_TEST');
   r.mods()[0].render(r.gl, {}, null);
   assert.ok(r.on.has('BLEND') && r.on.has('DEPTH_TEST'), 'Legacy state restored (otherwise water draws over the ground next frame)');
-  r.on.delete('BLEND');
+  r.gl.disable('BLEND');
   r.mods()[0].render(r.gl, {}, null);
   assert.equal(r.on.has('BLEND'), false, 'does not turn on what Legacy had off');
   r.settings.enabled = false; r.frame(); r.EffectManager.add();
@@ -499,7 +499,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); // 這一段落葉有飄（odin-gfx-sky leavesNow）
     const draw = (weather, frames = 1) => {
       if (weather) r.gfx.forceWeather(weather);
-      for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); }
+      for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.gfx.hold(); r.frame(1000); r.EffectManager.render(); }
       const d = r.gfx.diagnostics();
       return d.weather.counts[2] - d.weather.counts[0];
     };
@@ -574,7 +574,7 @@ void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「�
     r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear');
     const counts = new Set();
-    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
+    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.gfx.hold(); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
     assert.equal(counts.size, 1, `${kind}: the same count every frame ${[...counts]}`);
     assert.ok([...counts][0] > 0, `${kind}: scene ${kind}s are drawn`);
   }
@@ -752,11 +752,11 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
 
 void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {
   const fx = { blend: true, dst: 'ONE_MINUS_SRC_ALPHA' };
-  const EffectManager = { add() {}, render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } };
+  const EffectManager = effectLayer(); class Fx { render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } }
   const r = rig({ io: { EffectManager } }); r.gfx.forceWeather('clear'); r.frame(); r.frame();
   const drawArrays = r.gl.drawArrays;
   const run = () => { r.mods()[0].isActive(); const n = r.calls.length; EffectManager.render(r.gl, null, null, null, 0, false); return { draws: r.calls.slice(n).filter(c => c[0] === 'draw').length, fresh: r.gfx.diagnostics().light.fresh }; };
-  EffectManager.add();
+  EffectManager.add(new Fx());
   let x = run(); if (!x.fresh) x = run();
   assert.equal(x.draws, 1 + 1 + 1, 'smoke: drawn + drawn again into the before snapshot + the emit pass');
   fx.dst = 'ONE'; x = run(); if (!x.fresh) x = run();
