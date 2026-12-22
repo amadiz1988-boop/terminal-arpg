@@ -116,10 +116,11 @@ export const RAIL_RULES = [
         for (const x of [200, 200 + sep]) { const at = mod.project(f.out.main, [x, 200, 0.8], asp); assert.ok(Math.abs(at.sx) <= 0.82, `相隔 ${sep} 格、${c.id}：${x === 200 ? '主角' : '目標'}在主格的 ${at.sx.toFixed(2)}`); } }
       assert.ok(n > 200, `前提：相隔 ${sep} 格有分格（${n}）`); }
   }],
-  ['少切多滑：四個場景各 8 分鐘，硬切 ≤ 改前的三分之一；鏡位佔比和改前差不到 5 個百分點（沒有變單調）', mod => {
-    const sum = {}; let all = 0;
-    for (const [name, w] of Object.entries(long(mod))) { const m = motion(w.frames); assert.ok(m.cutsPerMin <= BEFORE.cutsPerMin[name] / 3, `${name}：每分鐘硬切 ${m.cutsPerMin.toFixed(1)} 次，改前 ${BEFORE.cutsPerMin[name]}`);
+  ['少切多滑：四個場景各 8 分鐘，硬切 ≤ 改前的三分之一、平均每分鐘 ≤2.5 刀（camera-polish 工作單）；鏡位佔比和改前差不到 5 個百分點（沒有變單調）', mod => {
+    const sum = {}; let all = 0, cuts = 0;
+    for (const [name, w] of Object.entries(long(mod))) { const m = motion(w.frames); cuts += m.cutsPerMin / 4; assert.ok(m.cutsPerMin <= BEFORE.cutsPerMin[name] / 3, `${name}：每分鐘硬切 ${m.cutsPerMin.toFixed(1)} 次，改前 ${BEFORE.cutsPerMin[name]}`);
       for (const f of w.frames) if (f.out) { all++; const s = shotId(f.d) ?? '', k = s.startsWith('X') ? 'X' : KEY[s]; if (k) sum[k] = (sum[k] ?? 0) + 1; } }
+    assert.ok(cuts <= 2.5, `四個場景平均每分鐘 ${cuts.toFixed(2)} 刀（實量 2.0；滑不過去就馬上切 2.7）`);
     for (const [k, want] of Object.entries(BEFORE.share)) assert.ok(Math.abs((sum[k] ?? 0) / all - want) <= (k === 'B7' ? 0.07 : 0.05), // 旁觀鏡（B7，最常出現的那一種）：camera-polish 3 要主角整個入鏡、前景的怪不擋住他才排，少了 5～6 個百分點、分給別的鏡型（更平均，不是變單調）
         `${k} 佔 ${(100 * (sum[k] ?? 0) / all).toFixed(1)}%，改前 ${(100 * want).toFixed(1)}%`);
   }],
