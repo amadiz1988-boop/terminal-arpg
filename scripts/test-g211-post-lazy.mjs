@@ -26,8 +26,8 @@ try {
   const state = lazyOn ? lazy.installLazyPost({ PostProcess, keep: () => window.keep === true }) : null;
   const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 64 });
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: !phone, preserveDrawingBuffer: !phone }); // alpha：同 Utils/WebGL.js 的預設
-  // 存活的深度緩衝與格式
-  const depths = new Map(); let rb = null, sized = 0; // sized：深度緩衝（重）配了幾次 const own = k => gl[k].bind(gl), bindRb = own('bindRenderbuffer'), storage = own('renderbufferStorage'), delRb = own('deleteRenderbuffer');
+  // 存活的深度緩衝與格式；sized：（重）配了幾次
+  const depths = new Map(); let rb = null, sized = 0; const own = k => gl[k].bind(gl), bindRb = own('bindRenderbuffer'), storage = own('renderbufferStorage'), delRb = own('deleteRenderbuffer');
   gl.bindRenderbuffer = (t, b) => { rb = b; bindRb(t, b); }; gl.renderbufferStorage = (t, f, w, h) => { sized++; depths.set(rb, f); storage(t, f, w, h); }; gl.deleteRenderbuffer = b => { depths.delete(b); delRb(b); };
   // 存活的後製顏色貼圖：PostProcess.createFramebuffer 建的 RGB 貼圖
   const live = new Set(), mk = gl.createTexture.bind(gl), del = gl.deleteTexture.bind(gl);
