@@ -226,7 +226,7 @@ test('a snapshot is dropped, not kept, when only the bag or the job moved; the w
     now += MINUTE;
     if (move) { move(r.game); r.push(); } else r.transport.emit({ v: 1, t: 'delta', cid: CID, epoch: EPOCH, seq: 2, f: { job: '7' } });
     assert.equal(r.server.windowReaders(CID, 'CARD_SYNTHESIS').snapshot, null, name);
-    assert.equal(await r.act(), true, `${name}: the row is confirmed, the bag is read`);
+    assert.equal(await r.act(), true, `${String(name)}: the row is confirmed, the bag is read`);
   }
 });
 
