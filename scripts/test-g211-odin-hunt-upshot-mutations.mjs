@@ -46,8 +46,8 @@ const MUTANTS = [
   ['一段轉 80 → 140°', 'sweep: 80, sky:', 'sweep: 140, sky:'],
   ['一段可以 4 秒就切', 'len: UPSHOT.ms, min: UPSHOT.ms, push: 0, pitch', 'len: UPSHOT.ms, min: 4000, push: 0, pitch'],
   ['一段 5 → 8 秒', 'reach: 20, open: 4 }), ms: 5000,', 'reach: 20, open: 4 }), ms: 8000,'],
-  ['洞穴佔比 0.2 → 0.05', 'share: Object.freeze([0.2, 0.12])', 'share: Object.freeze([0.05, 0.12])'],
-  ['野外佔比 0.12 → 0.3', 'share: Object.freeze([0.2, 0.12])', 'share: Object.freeze([0.2, 0.3])'],
+  ['洞穴佔比 0.2 → 0.05', 'share: Object.freeze([0.2, 0.14])', 'share: Object.freeze([0.05, 0.14])'],
+  ['野外佔比 0.14 → 0.3', 'share: Object.freeze([0.2, 0.14])', 'share: Object.freeze([0.2, 0.3])'],
   ['佔比不分洞穴野外', 'UPSHOT.share[cave() ? 0 : 1]', 'UPSHOT.share[1]'],
   ['不進候選', 'const low = n8(h, f); if (low) list.push(low);', 'const low = null;'],
 ];

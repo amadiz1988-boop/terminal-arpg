@@ -33,7 +33,7 @@ export const UPSHOT_RULES = [
       assert.ok((w.frames.at(-1).d.rejected['N8:again'] ?? 0) > 0, `${name}：N8 剛播完的那次選鏡有擋下（診斷 N8:again）`);
       for (const t of takes(w)) assert.ok(t[0].d.foe !== null, `${name}：${t[0].at} 沒有交手對象就排了 N8`);
     }
-    // 洞穴的目標比野外高（0.20 對 0.12）：同一片空地只差 cave 旗標，洞穴要明顯多排（測試洞穴受地形所限約 14%，看不出目標的差別）
+    // 洞穴的目標比野外高（0.20 對 0.14）：同一片空地只差 cave 旗標，洞穴要明顯多排（測試洞穴受地形所限約 14%，看不出目標的差別）
     const flat = cave => { const w = world(mod); w.cave = cave; w.director.set(true, w.tick); w.run(240000, hunt(w, { smooth: true })); return share(w); }, fc = flat(true), ff = flat(false);
     assert.ok(fc >= ff + 0.03, `空地：洞穴 ${fc.toFixed(3)} 要比野外 ${ff.toFixed(3)} 多排`);
     assert.equal(share(field(mod, { upshot: false })), 0, 'upshot 關掉不排');

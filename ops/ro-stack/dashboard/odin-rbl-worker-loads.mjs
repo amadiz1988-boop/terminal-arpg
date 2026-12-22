@@ -117,6 +117,16 @@ export function trimLooks(FileManager) {
   };
 }
 
+// G8L-211 camera-polish 2：地面貼圖裡的純黑地磚（BACKSIDE.BMP、BLACK.BMP：原廠「這裡沒有地」）是第幾張，隨 MAP_GROUND 送給主執行緒——名稱到了那邊只剩 blob 網址
+// （MapLoader.js:369-371）。odin-gfx 在沉浸平視時把它們淡成空氣色。打包時由 gen-odin-rbl-bundle 接在 Worker 入口。
+export function markVoid(MapLoader) {
+  const load = MapLoader.prototype.loadGroundTextures;
+  MapLoader.prototype.loadGroundTextures = function loadMarked(world, ground, callback) {
+    ground.g211Void = ground.textures.flatMap((name, i) => (/(^|[\\/])(backside|black)\.bmp\s*$/i.test(name) ? [i] : [])).slice(0, 2);
+    return load.call(this, world, ground, callback);
+  };
+}
+
 // G8L-211 camera-polish 1（使用者 12/22；g211-audit-camera 第 1 項）：武器刀光（檔名字尾 _검광，DB/Items/WeaponTrailTable.js；EntityRender.js:463 疊在角色上）是一張
 // 由亮畫到暗的圖——素材自己用「變暗」收尾，卻整塊不透明。原廠鏡頭離人五十多格，看不出來；沉浸鏡頭只離 4～7 格，一刀就是一大塊灰紫色板子（蓋掉畫面 10～17%）。
 // 這裡編譯後照亮度換成透明度：以這張圖自己用到最亮的顏色為準（劍斧 206～255、槌杖 153～206、拳套 143），越暗越透明，顏色往白靠一半；形狀、位置、幀數不變。

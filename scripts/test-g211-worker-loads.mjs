@@ -6,11 +6,13 @@
 //   打包：gen-odin-rbl-bundle 的 Worker 前置碼接在 ThreadEventHandler.js 前面，產出的 Worker 檔裡有這段。
 // 附變異：不關、關到自己、不記最新那次、打包前置碼拿掉。
 // camera-polish 1（刀光）：softTrail／softTrails——近戰武器的刀光圖越暗越透明（下半）。用真的 vendor Sprite.js 編出來的幀。
+// camera-polish 2（地圖的邊）：markVoid 記下純黑地磚是第幾張、voidCells（odin-gfx-glsl）算出它在地面圖集的哪一塊——圖集的排法用真的 vendor Loaders/Ground.js parseTiles 核對。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { voidCells } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 
 const repo = resolve(import.meta.dirname, '..'), DASH = join(repo, 'ops/ro-stack/dashboard');
 const LOADS = readFileSync(join(DASH, 'odin-rbl-worker-loads.mjs'), 'utf8');
@@ -62,6 +64,7 @@ function bundleRules(bundler = BUNDLER, worker = WORKER) {
   assert.match(bundler, /worker: \{ format: 'es', plugins: \(\) => \[workerLoads\]/, 'the worker build has the prelude');
   assert.match(bundler, /oneLoadAtATime\(G8lMapLoader\)/);
   assert.match(worker, /\.requests\?\.close\(\)/, 'the built worker carries it (regenerate: node scripts/gen-odin-rbl-bundle.mjs --write)');
+  assert.match(bundler, /softTrails\(G8lFileManager\);\\nmarkVoid\(G8lMapLoader\);/, 'the worker entry installs markVoid'); assert.match(worker, /\.g211Void=/, 'the built worker marks the void tiles');
   assert.match(bundler, /trimLooks\(G8lFileManager\);\\nsoftTrails\(G8lFileManager\);/, 'the worker entry installs softTrails'); assert.match(worker, /\.rgba_index=0/, 'the built worker carries the soft trails');
 }
 
@@ -98,6 +101,21 @@ async function trailRules(loads = LOADS) {
   for (const odd of [null, undefined, {}, { frames: [] }, { frames: [{ type: 0, data: new Uint8Array(1) }] }]) assert.equal(softTrail(odd), odd);
 }
 
+// ---- 純黑地磚（原廠 BACKSIDE.BMP／BLACK.BMP＝這裡沒有地）
+const { default: GND } = await import(pathToFileURL(join(DASH, 'vendor/rbl/Loaders/Ground.js')).href);
+const next = list => { let k = 0; return () => list[k++]; }, tileUv = (i, n) => { // 原廠算出來的：第 i 張貼圖（共 n 張）的地磚四角在圖集的哪裡
+  const t = GND.prototype.parseTiles.call({ fp: { readULong: () => 1, readFloat: next([0, 1, 0, 1, 0, 0, 1, 1]), readUShort: next([i, 0]), readUByte: () => 255 }, textures: { length: n }, textureIndexes: Array.from({ length: n }, (_, k) => k) })[0]; return [1, 2, 3, 4].map(k => [t[`u${k}`], t[`v${k}`]]); };
+async function voidRules(loads = LOADS, cells = voidCells) {
+  const { markVoid } = await import(dataUrl(`${loads}\n// ${seq++}`)), calls = [], cb = () => {}; class MapLoader { loadGroundTextures(...a) { calls.push([this, ...a]); return 'r'; } } markVoid(MapLoader);
+  const m = new MapLoader(), seen = textures => { const ground = { textures }; assert.equal(m.loadGroundTextures('w', ground, cb), 'r'); assert.deepEqual(calls.at(-1), [m, 'w', ground, cb], '原廠照跑、參數照傳'); return ground.g211Void; };
+  assert.deepEqual(seen(['\xc7\xca\xb5\xe5\\grass01.bmp', 'BACKSIDE.BMP', '\xb1\xe2\xc5\xb8\\black.bmp', 'backside.bmp ']), [1, 2], '兩種檔名、大小寫、在子資料夾裡都認得，最多記兩張'); assert.deepEqual(seen(['notblack.bmp', 'black01.bmp', 'backside.bmp.jpg', 'x\\grass.bmp']), [], '別的貼圖不算');
+  const inside = (r, [u, v]) => u >= r[0] && v >= r[1] && u < r[2] && v < r[3];
+  for (const n of [1, 2, 3, 5, 7, 12, 13, 21, 40, 90]) for (const i of new Set([0, 1, n >> 1, n - 1].filter(k => k < n))) { const r = cells([i, n - 1], n); assert.equal(r.length, 8); for (let j = 0; j < n; j++) for (const at of tileUv(j, n)) { assert.equal(inside(r.slice(0, 4), at), j === i, `共 ${n} 張、第 ${j} 張地磚落在第 ${i} 張的框裡？`); assert.equal(inside(r.slice(4), at), j === n - 1, `第二張：共 ${n} 張、第 ${j} 張`); } }
+  for (const none of [null, undefined, []]) assert.ok(cells(none, 12).every(v => v === 2), '沒有純黑地磚的圖：框在圖集外，誰都不算');
+}
+const VOID_MUTANTS = [['只認 backside', '(backside|black)', '(backside)'], ['大寫就漏', '\\.bmp\\s*$/i.test(name) ? [i]', '\\.bmp\\s*$/.test(name) ? [i]'], ['名字裡有就算', '/(^|[\\\\/])(backside', '/(backside'], ['不限兩張', '.slice(0, 2);', ';'], ['沒叫原廠的', 'return load.call(this, world, ground, callback);\n  };\n}\n\n// G8L-211 camera-polish 1', 'return undefined;\n  };\n}\n\n// G8L-211 camera-polish 1']];
+const CELL_MUTANTS = [['行列反了', c => (list, n) => { const cols = Math.round(Math.sqrt(n)); return c(list?.map(i => (i % cols) * cols + Math.floor(i / cols)), n); }], ['大一格', c => (list, n) => c(list, n).map((v, k) => (k % 4 > 1 ? v * 1.5 : v))], ['差一張', c => (list, n) => c(list?.map(i => i + 1), n)]];
+
 const TRAIL_MUTANTS = [
   ['不以自己最亮的為準', 'const lut = new Uint8Array(1024), k = 255 / top;', 'const lut = new Uint8Array(1024), k = 1;'],
   ['沒用到的顏色也算最亮', 'if (used[i]) top = Math.max(top, lum(i));', 'top = Math.max(top, lum(i));'],
@@ -120,12 +138,15 @@ const MUTANTS = [
 test('a new map load stops the previous one\'s queue; the new one and a quick return load whole (real MapLoader)', { timeout: 30_000 }, async () => { await rules(); });
 test('the bundled worker carries the prelude', () => { bundleRules(); });
 test('刀光：近戰武器的刀光圖越暗越透明，槍口火光不動（真的 Sprite.compile）', { timeout: 30_000 }, async () => { await trailRules(); });
+test('地圖的邊：純黑地磚記得是第幾張；它在圖集的框和原廠算出來的 uv 對得上（真的 Loaders/Ground.js）', async () => { await voidRules(); });
 test('mutants', { timeout: 60_000 }, async () => {
   const survived = [];
+  for (const [name, from, to] of VOID_MUTANTS) { try { await voidRules(swap(LOADS, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
+  for (const [name, wrap] of CELL_MUTANTS) { try { await voidRules(LOADS, wrap(voidCells)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
   for (const [name, from, to] of TRAIL_MUTANTS) { try { await trailRules(swap(LOADS, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
   try { bundleRules(swap(BUNDLER, '\\nsoftTrails(G8lFileManager);', '')); survived.push('soft trails not wired'); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push('soft trails not wired (error)'); }
   for (const [name, from, to] of MUTANTS) { try { await rules(swap(LOADS, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
   try { bundleRules(swap(BUNDLER, 'plugins: () => [workerLoads], ', ''), WORKER); survived.push('bundler prelude dropped'); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push('bundler prelude dropped (error)'); }
-  console.log(`worker-loads mutants: ${MUTANTS.length + TRAIL_MUTANTS.length + 2}, survived ${survived.length}`);
+  console.log(`worker-loads mutants: ${MUTANTS.length + TRAIL_MUTANTS.length + VOID_MUTANTS.length + CELL_MUTANTS.length + 2}, survived ${survived.length}`);
   assert.deepEqual(survived, []);
 });

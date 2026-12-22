@@ -104,15 +104,31 @@ const GROUND_SHADE = [
   '}',
 ].join(NL);
 
+// 地圖的邊（camera-polish 2）：狩獵沉浸會平視遠方（uG211Air＝1），一般俯視看不到的地圖外圈要接得上空氣；其他視角（0）照原廠逐像素相同。
+//   外圈鋪的是原廠 BACKSIDE.BMP／BLACK.BMP（整張純黑＝這裡沒有地；167 張野外圖有 162 張）：離鏡頭 12～60 格淡成霧色，和地圖外的空氣是同一個顏色（近處的洞口照舊是黑的）。
+//   uG211Void＝那兩張在地面圖集裡的位置（voidCells），不看顏色：接縫會取樣到圖集裡隔壁的草地，看顏色會剩一排虛線。
+//   「沒有地磚」的格子格色是 (0,0,0,0)，相鄰地磚的顏色與透明度往它內插：地面先畫、疊在清屏的黑上，平視時地圖邊是一條黑線——顏色除回透明度、不透明。
+const AIR_EDGE = [
+  'uniform float uG211Air; uniform vec4 uG211Void[2];',
+  'bool g211Void(vec2 uv) { for (int i = 0; i < 2; i++) if (all(greaterThanEqual(uv, uG211Void[i].xy)) && all(lessThan(uv, uG211Void[i].zw))) return true; return false; }',
+].join(NL);
+// 圖集第 i 張的範圍 [u0, v0, u1, v1]（排法同 Loaders/Ground.js:150-169：每張 258、整張補到 2 的次方）；沒有＝圖集外
+export function voidCells(list, count) {
+  const cols = Math.round(Math.sqrt(count)), rows = Math.ceil(Math.sqrt(count)), size = n => 258 / 2 ** Math.ceil(Math.log2(n * 258)), w = size(cols), h = size(rows);
+  return [0, 1].flatMap(k => { const i = list?.[k] ?? -1, u = i % cols, v = Math.floor(i / cols); return i < 0 ? [2, 2, 2, 2] : [u * w, v * h, (u + 1) * w, (v + 1) * h]; });
+}
 export function injectGround(vs, fs) {
   const v = chain(vs, [
     ['out float vLightWeighting;', `out float vLightWeighting;${NL}out vec3 vG211Pos;`],
     ['vTextureCoord   = aTextureCoord;', `vTextureCoord   = aTextureCoord;${NL}    vG211Pos = aPosition;`],
+    ['out vec2 vTextureCoord;', 'centroid out vec2 vTextureCoord;'], // 畫布有多重取樣時（電腦、玻璃關）地磚接縫不取樣到圖集隔壁那張：平視遠方時是一排虛線
   ]);
   const f = chain(fs, [
-    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}vec3 posterize(vec3 c) {`],
+    ['in vec2 vTextureCoord;', 'centroid in vec2 vTextureCoord;'],
+    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
-    ['fragColor = textureSample;', `fragColor = textureSample;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
+    ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
+    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5 && g211Void(vTextureCoord.st)) fogFactor = max(fogFactor, smoothstep(12.0, 60.0, depth));`],
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }

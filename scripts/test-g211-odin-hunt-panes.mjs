@@ -139,3 +139,15 @@ void test('panes: 子畫面淡入淡出（g211-hunt-rail，使用者 12/22）：
   const half = paste(0.5); assert.deepEqual(half.slice(0, 2), [true, 0.5]); assert.deepEqual(half[2][0], ['SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA', 'ZERO', 'ONE']); assert.equal(half[2].length, 2, 'then given back');
   assert.deepEqual(paste(1).slice(0, 2), [false, 1]); p.fade('none', 0.5);
 });
+
+void test('panes（camera-polish，離場中擊殺的放大）：給了 room，那一格的貼圖與拷貝用的那張一次開到最大，放大、縮回的每一幀都不再重配；沒給照舊', () => {
+  const run = make => { const f = fakeGl(), p = make(), room = [524, 795], allocs = () => f.calls.filter(c => c[0] === 'texImage2D').length;
+    const frame = (k, r) => { const w = Math.round(312 * k), h = Math.round(473 * k); p.take(f.gl, 'pip', [0, H - h, w, h], [0, 0, w, h], [w, h], [500, 160, w * 1.5, h * 1.5], r); };
+    frame(1, null); assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').at(-1), ['texImage2D', 312, 473], '平常：只開自己那麼大');
+    const small = allocs(); frame(1.02, room); assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').slice(small).map(c => c.slice(1)).sort(), [[524, 795], [526, 797]], '開始放大：兩張各重開一次，直接開到最大');
+    const n = allocs(); for (let k = 1; k <= 1.68; k += 0.02) frame(k, room); for (let k = 1.68; k >= 1; k -= 0.02) frame(k, room); frame(1, null); assert.equal(allocs(), n, `放大與縮回之間又配了 ${allocs() - n} 次`);
+    p.drop(f.gl, 'pip'); assert.equal(texBytes(f), 0, '收起時兩張都還'); };
+  run(createPanes);
+  const wrap = edit => () => { const p = createPanes(); return { ...p, take: (...a) => p.take(...edit(a)) }; };
+  for (const [name, edit] of [['沒有 room', a => a.slice(0, 6)], ['只開一半', a => [...a.slice(0, 6), a[6] && a[6].map(v => v / 2)]]]) assert.throws(() => run(wrap(edit)), assert.AssertionError, `變異沒被抓到：${name}`);
+});

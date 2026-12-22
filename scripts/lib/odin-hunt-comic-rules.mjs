@@ -151,7 +151,7 @@ export const COMIC_RULES = [
     const nearest = e => { let best = Infinity; for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) { const d = Math.hypot(dx, dy), x = Math.round(e[0]) + dx, y = Math.round(e[1]) + dy; if (d <= 5 && d < best && (tops(x, y) > e[2] - 0.5 || (e[2] < 3 && trunk(x, y)))) best = d; } return best; };
     let prev = null, checked = 0;
     for (const f of w.frames) {
-      if (f.out && prev?.out && f.d.departing && prev.d.departing && !f.d.swapped && !prev.d.swapped && !f.out.cut) {
+      if (f.out && prev?.out && f.d.departing && prev.d.departing && !f.out.cut) {
         const d = nearest(prev.out.main.eye), v = Math.hypot(...f.out.main.eye.map((x, k) => x - prev.out.main.eye[k])) / ((f.at - prev.at) / 1000);
         if (d < Infinity) { checked++; assert.ok(v <= 3 * Math.max(0.5, d - 0.5) * 1.02 + 0.05, `${f.d.seg} 在 ${f.at}：離樹 ${d.toFixed(1)} 格飛每秒 ${v.toFixed(1)} 格`); }
       }

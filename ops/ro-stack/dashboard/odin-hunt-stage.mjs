@@ -33,7 +33,7 @@ import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, ey
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
-import { trackGlState } from './odin-gfx.mjs';
+import { trackGlState, setAir } from './odin-gfx.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO } from './odin-drone.mjs';
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
@@ -69,7 +69,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     warmIdle(() => { if (wanted) return; try { cinema.warm(); panes.prepare(Renderer.getContext()); diary.mark('step', 'warm'); } catch { /* not warmed: compiled on the press, as before */ } });
   }
   try { globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumed = true; }); } catch { /* no DOM */ }
-  let pip = null, pipShown = false, pipAt = null, lastTick = 0, drawn = 0;
+  let pip = null, pipShown = false, pipAt = null, pipRoom = null, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
   // 每個頂點 9 個 float、前 3 個是世界座標 [x, −高, y]，同 Altitude.js:219 的換算）。導演用它判樹冠與近物（tops），取代「可走格估」。包 init 不改 vendor。
   let top = null, topW = 0, cave = false; // cave：這張圖是不是洞穴類（isCave：climateOf 室內且非建築室內，或 enclosed；換圖時算一次，Altitude 已就緒）
@@ -203,8 +203,9 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     Camera.position[0] = -view.aim[0]; Camera.position[1] = -view.aim[1]; Camera.position[2] = view.aim[2];
   }
   // 子畫面的小畫布：疊在 Legacy 畫布上、同一個父層（.combat-window 的直屬子元素；不吃煙燻玻璃的寫法同 #820，見 odin-eye.css .odin-hunt-pip）。
-  function place() {
-    const canvas = Renderer.canvas, p = panel(), r = pipRect(p.width / Math.max(1, p.height));
+  // big：離場中擊殺的放大（0～1）；room：放大到底時的像素大小——開始放大那一刻貼圖就開到這麼大，之後每幀變大不重配（收起時才還）。
+  function place(big = 0) {
+    const canvas = Renderer.canvas, p = panel(), r = pipRect(p.width / Math.max(1, p.height), big);
     if (!pip) { pip = document.createElement('canvas'); pip.className = 'odin-hunt-pip'; pip.setAttribute('aria-hidden', 'true'); }
     if (pip.parentNode !== canvas.parentNode) canvas.after(pip);
     const w = Math.round(r[2] * p.width), h = Math.round(r[3] * p.height), dpr = Math.min(p.dpr || 1, 2);
@@ -213,6 +214,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (pip.width !== Math.round(w * dpr) || pip.height !== Math.round(h * dpr)) { pip.width = Math.round(w * dpr); pip.height = Math.round(h * dpr); }
     Object.assign(pip.style, { left: `${canvas.offsetLeft + lx}px`, top: `${canvas.offsetTop + ly}px`, width: `${w}px`, height: `${h}px` });
     pipAt = [lx, ly, w, h]; // 外框（CSS px）；內容框在 second() 算
+    const full = big > 0 ? pipRect(p.width / Math.max(1, p.height), 1) : null; pipRoom = full && [Math.round(full[2] * p.width) * dpr, Math.round(full[3] * p.height) * dpr];
   }
   const legacy = MapRenderer.onRender.bind(MapRenderer);
   // 多跑的那一次：跳過 §8.4 表列的副作用（暫時換成空函式，畫完還原；和包 Sky.render、Damage.render 同一種做法，不改 vendor）。
@@ -232,7 +234,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     // 子畫面的版面框：瀏覽器把外框對齊整數裝置像素，再內縮 2 px 線（odin-eye.css .odin-hunt-pip：border-box）＝舊畫布放大到的內容框
     const b = pipAt?.map(v => v * dpr), bx = b && Math.round(b[0]), by = b && Math.round(b[1]);
     const R = target === pip ? [bx + 2 * dpr, by + 2 * dpr, Math.round(b[0] + b[2]) - bx - 4 * dpr, Math.round(b[1] + b[3]) - by - 4 * dpr] : [0, 0, canvas.width, canvas.height];
-    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R);
+    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R, target === pip ? pipRoom : null);
     if (target === pip) panes.show(pip, [[R[0], R[1]], [R[0] + R[2], R[1]], [R[0] + R[2], R[1] + R[3]], [R[0], R[1] + R[3]]], [R[0], R[1], R[0] + R[2], R[1] + R[3], 4 * dpr]); // 內圓角＝6 px 外圓角減 2 px 線
     drawn++;
   }
@@ -311,6 +313,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   MapRenderer.onRender = function huntRender(tick, gl) {
     const flown = drone.on() && droneFrame();
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
+    setAir(director.on() && !cave); // camera-polish 2：狩獵沉浸時遠處淡進天空；一般俯視、城鎮空拍機、洞穴不加
     if (lastTick) diary.frame(tick, tick - lastTick, comicWas); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
     if (flown) { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {
@@ -320,7 +323,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       comicWas = Boolean(show.comic);
       if (lastTick) pacer.sample(tick - lastTick, tick);
       if (show.pip && firstPip) { firstPip = false; diary.mark('step', 'pip1'); }
-      if (show.pip) { place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]); pip.style.opacity = show.pipAlpha; panes.fade(pip, show.pipAlpha); }
+      if (show.pip) { place(show.pipBig); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]); pip.style.opacity = show.pipAlpha; panes.fade(pip, show.pipAlpha); }
       if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }
       if (show.comic && firstComic) { firstComic = false; diary.mark('step', 'comic1'); }
       const rect = show.comic ? comicDraw(show.comic, tick, gl) : null;

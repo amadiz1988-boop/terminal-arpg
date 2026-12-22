@@ -267,10 +267,12 @@ try {
   out.caveSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], cave: true, nebula: 'trifid' });
   out.fieldSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], nebula: 'trifid' });
   out.offSky = draws(null);
+  const air = name => { enter(name, 0); stage.immersive(true); MapRenderer.onRender(Renderer.tick, gl); const on = stage.diagnostics().gfx.air; stage.immersive(false); MapRenderer.onRender(Renderer.tick, gl); return [on, stage.diagnostics().gfx.air]; }; // camera-polish 2：開沉浸時遠處淡進天空，洞穴不加
+  out.air = [air('prt_fild08'), air('gef_dun00')];
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
 </script>`;
-void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩條路都通到天空）；洞穴俯瞰也畫天空、野外與關畫面增強的俯瞰照舊不畫', { timeout: 120000 }, async () => {
+async function stageOut(served = {}) { // served：換掉哪個檔的內容（變異用，不寫檔）
   const { createServer } = await import('node:http'), { extname } = await import('node:path'), { chromium } = await import('playwright');
   const { rblKeyOfPath } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs');
   const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
@@ -278,7 +280,7 @@ void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩
     const path = new URL(req.url, 'http://x').pathname;
     if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(STAGE_PAGE); return; }
     if (rblKeyOfPath(path) !== null || path.includes('..') || !TYPES[extname(path)]) { res.writeHead(404); res.end(); return; }
-    try { const body = readFileSync(new URL(`.${decodeURIComponent(path)}`, DASH)); res.writeHead(200, { 'content-type': TYPES[extname(path)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
+    try { const body = served[path.slice(1)] ?? readFileSync(new URL(`.${decodeURIComponent(path)}`, DASH)); res.writeHead(200, { 'content-type': TYPES[extname(path)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
   });
   await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -286,17 +288,22 @@ void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩
     const page = await browser.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const out = await (await page.waitForFunction(() => window.__out?.ready && window.__out, null, { timeout: 60000 })).jsonValue();
-    assert.equal(out.error, undefined, out.error);
-    assert.deepEqual(out.dungeon, { cave: true, shut: false }, '地下城：沒有牆也是洞穴（地圖名規則）');
-    assert.deepEqual(out.field, { cave: false, shut: false }, '野外平地不是');
-    const wall = [out.wallUp, out.wallDown].find(w => w.shut);
-    assert.ok(wall, `其中一個方向的牆是 enclosed ${JSON.stringify([out.wallUp, out.wallDown])}`);
-    assert.equal(wall.cave, true, 'enclosed 的野外名也是洞穴（hunt-stage 交給天空）');
-    assert.deepEqual(out.after, { cave: false, shut: false }, '換到下一張圖重算');
-    assert.equal(out.caveSky, 1, '洞穴：俯瞰（沒開沉浸）也畫天空');
-    assert.equal(out.fieldSky, 0, '野外俯瞰照舊不畫'); assert.equal(out.offSky, 0, '關畫面增強（原本的晴天）俯瞰不畫');
-    assert.deepEqual(errors.filter(e => !/sky photo|Failed to load|404/i.test(e)), []);
+    assert.equal(out.error, undefined, out.error); assert.deepEqual(errors.filter(e => !/sky photo|Failed to load|404/i.test(e)), []);
+    return out;
   } finally { await browser.close(); await new Promise(ok => server.close(ok)); }
+}
+void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩條路都通到天空）；洞穴俯瞰也畫天空、野外與關畫面增強的俯瞰照舊不畫；沉浸的空氣只在野外（附變異）', { timeout: 120000 }, async () => {
+  const out = await stageOut();
+  assert.deepEqual(out.air, [[true, false], [false, false]], '野外開沉浸才有空氣、關掉就沒有；洞穴一直沒有');
+  const HUNT = readFileSync(new URL('odin-hunt-stage.mjs', DASH), 'utf8'), on = 'setAir(director.on() && !cave);'; assert.equal(HUNT.split(on).length, 2, '變異錨點'); assert.notDeepEqual((await stageOut({ 'odin-hunt-stage.mjs': HUNT.replace(on, 'setAir(director.on());') })).air, out.air, '變異：洞穴也加');
+  assert.deepEqual(out.dungeon, { cave: true, shut: false }, '地下城：沒有牆也是洞穴（地圖名規則）');
+  assert.deepEqual(out.field, { cave: false, shut: false }, '野外平地不是');
+  const wall = [out.wallUp, out.wallDown].find(w => w.shut);
+  assert.ok(wall, `其中一個方向的牆是 enclosed ${JSON.stringify([out.wallUp, out.wallDown])}`);
+  assert.equal(wall.cave, true, 'enclosed 的野外名也是洞穴（hunt-stage 交給天空）');
+  assert.deepEqual(out.after, { cave: false, shut: false }, '換到下一張圖重算');
+  assert.equal(out.caveSky, 1, '洞穴：俯瞰（沒開沉浸）也畫天空');
+  assert.equal(out.fieldSky, 0, '野外俯瞰照舊不畫'); assert.equal(out.offSky, 0, '關畫面增強（原本的晴天）俯瞰不畫');
 });
 
 void test('WebGL2 洞穴：離開沉浸（上傳到一半作廢）、換新 WebGL 環境之後，下一次畫照樣是那張星雲、沒有藍天、不漏貼圖', { timeout: 120000 }, async () => {

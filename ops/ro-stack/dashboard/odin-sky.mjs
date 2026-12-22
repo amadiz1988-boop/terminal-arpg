@@ -28,6 +28,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   'uniform vec3 uZenith; uniform vec3 uHorizon; // sky colours of this moment (time of day, overcast)',
   'uniform vec4 uLook;     // (cloud cover 0..1, night 0..1, sun visible 0..1, cloud brightness)',
   'uniform vec3 uGlow;     // dusk glow colour near the sun',
+  'uniform vec4 uAir;      // the air the far land fades into (rgb): the sky takes it from the horizon up to this height (a: the sine; 0 = no air) and below the horizon',
   'uniform sampler2D uPhotoA; uniform sampler2D uPhotoB; // 照片天空: the two panoramas (wrap S repeat: the 0/1 edge of u is one seamless ring)',
   'uniform vec4 uMix;      // (weight of A, weight of B, u offset of A, u offset of B); 1 - A - B: the gradient',
   'uniform vec3 uGainA; uniform vec3 uGainB; // each photo darkened for the night (a nebula: its brightness)',
@@ -59,8 +60,9 @@ const FRAGMENT = [ // one string per line (joined by NL)
   'void main() {',
   '  vec3 d = normalize(uToWorld * vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0));',
   '  float h = -d.y; // how far above the horizon the ray points (1: straight up)',
-  '  if (h >= 0.0) { color = vec4(sky(d, min(h, 1.0), 0.0), 1.0); return; }',
+  '  if (h >= 0.0) { vec3 s = sky(d, min(h, 1.0), 0.0); color = vec4(uAir.a > 0.0 ? mix(uAir.rgb, s, smoothstep(0.0, uAir.a, h)) : s, 1.0); return; }',
   '  if (uBelow > 0.0) { vec2 r = mat2(-0.737, 0.675, -0.675, -0.737) * d.xz; color = vec4(sky(normalize(vec3(r.x, -d.y, r.y)), min(-h, 1.0), 1.0), 1.0); return; } // a cave: the sky below, turned 137.5°',
+  '  if (uAir.a > 0.0) { color = vec4(uAir.rgb, 1.0); return; } // past the map: the same air the far ground ends in',
   '  vec3 f = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-6)); // the same azimuth on the horizon: the land starts from the sky colour there',
   '  color = vec4(mix(sky(f, 0.0, 0.0), uHaze * (1.0 - 0.7 * uLook.y), smoothstep(0.0, -0.22, h)), 1.0); // the haze darkens at night',
   '}',
@@ -75,15 +77,15 @@ export const skyLook = () => look;
 
 // 照片天空：五張 Poly Haven（CC0）puresky 全景的上半，4096×1024（2048×512：效能模式或顯示卡收不下 4096）。sun＝照片裡太陽（夜：月亮）的水平位置
 // （u，模糊後最亮處，ref 量測），畫的時候把它轉到 uSun 的方位。登記照 gfx-bake（odin-gfx-glsl.mjs bakeImageUrl）：檔案不進 Git、放部署機
-// public/ro/client/sky/，網址帶 sha256 前 12 碼。
+// public/ro/client/sky/，網址帶 sha256 前 12 碼。rim＝地平線以上 0～8° 的顏色，繞一圈 16 格（u 從 0 起，每格 rrggbb；從 4096 版量的平均）：給下面的 skyAir。
 export const SKY_ROOT = '/ro/client/sky/';
-const photo = (file, sun, big, small) => Object.freeze({ file, sun, big: Object.freeze(big), small: Object.freeze(small) });
+const photo = (file, sun, rim, big, small) => Object.freeze({ file, sun, rim: Array.from({ length: 16 }, (_, i) => [0, 2, 4].map(k => parseInt(rim.slice(i * 6 + k, i * 6 + k + 2), 16) / 255)), big: Object.freeze(big), small: Object.freeze(small) });
 export const SKY_PHOTOS = Object.freeze({
-  clear: photo('kloofendal_48d_partly_cloudy', 0.595, { sha256: '3cebb073127e4044aee2fbcf861fb2dd0850c05a2e7c7c7769c1700fcafd7c1f', bytes: 130202 }, { sha256: '11a6fd90afa2827492e67dfd544de5daf62eed88ab9475cc6ac7d14cd2312fc6', bytes: 46546 }),
-  cloudy: photo('sunflowers', 0.603, { sha256: '164f9e9225c0b44d1f6840185f4ec2ca328404bcb447a7079857be04f9745832', bytes: 141704 }, { sha256: '402b64a69209c2c18a4aa3e6d6675755164d592813b2e4403d7b1186bbce5b46', bytes: 47860 }),
-  overcast: photo('overcast_soil', 0.468, { sha256: 'abd46a1756686d0a93e4fa0aacc303a9449e29488f897256b9e2eb5425ac1a5d', bytes: 67164 }, { sha256: '9c87902351134205d4cc1b155010d460f71f22843b71e66edff9c3bd62c4c64f', bytes: 23246 }),
-  dusk: photo('belfast_sunset', 0.65, { sha256: '209798dd67bf73df643d5afb8c64e41e95e0538e18eac53ee6f1222023dd7917', bytes: 68640 }, { sha256: 'e827e4efe26db35903671662aeffd3bf034e76322c861b9ba4b7bf201d729bc2', bytes: 22070 }),
-  night: photo('qwantani_moonrise', 0.598, { sha256: '8a593d3c9865b51baed8c497381018363f3d4db24e5e7a11d0bbe0cfe2fdf1f8', bytes: 182456 }, { sha256: 'b7db9fe04b3e1d8bba531727031f371d2873c8785c50c12a1d48d0e0797bbd08', bytes: 40450 }),
+  clear: photo('kloofendal_48d_partly_cloudy', 0.595, '858a9d878c9f8a8e9e9293a18b91a48e95a89da6b5abb5c4bbc4d2bbc6d5b8c0ccaeb6c4a2a8b69198a88e929f8c8e9b', { sha256: '3cebb073127e4044aee2fbcf861fb2dd0850c05a2e7c7c7769c1700fcafd7c1f', bytes: 130202 }, { sha256: '11a6fd90afa2827492e67dfd544de5daf62eed88ab9475cc6ac7d14cd2312fc6', bytes: 46546 }),
+  cloudy: photo('sunflowers', 0.603, '9fa8a5a4aba69da6a29aa29c9ba29d9ba29da1a69fa9ada5babdb2c7c7b8b8baaeb3b5abadb3ad9facaa98a7a69ba8a7', { sha256: '164f9e9225c0b44d1f6840185f4ec2ca328404bcb447a7079857be04f9745832', bytes: 141704 }, { sha256: '402b64a69209c2c18a4aa3e6d6675755164d592813b2e4403d7b1186bbce5b46', bytes: 47860 }),
+  overcast: photo('overcast_soil', 0.468, '67686984827f94928d7a7875938e879b9387a69a8c92887c7b77707d7b767879776f706f7b7a786f6d6a7071716d6f71', { sha256: 'abd46a1756686d0a93e4fa0aacc303a9449e29488f897256b9e2eb5425ac1a5d', bytes: 67164 }, { sha256: '9c87902351134205d4cc1b155010d460f71f22843b71e66edff9c3bd62c4c64f', bytes: 23246 }),
+  dusk: photo('belfast_sunset', 0.65, '6c6c7d5e5b6a504e5c4948574e4c59524f5c676069857b7ecab39bf6ddb2fef1c5fae3bde6cbb3bfa8a19d8e94807c8b', { sha256: '209798dd67bf73df643d5afb8c64e41e95e0538e18eac53ee6f1222023dd7917', bytes: 68640 }, { sha256: 'e827e4efe26db35903671662aeffd3bf034e76322c861b9ba4b7bf201d729bc2', bytes: 22070 }),
+  night: photo('qwantani_moonrise', 0.598, '9caeb99aadb78da2b18699a98597a58b9ba595a5aba5b5b8bac7c8d3d8d2becbcba6b8bc90a5ae8097a57a95a889a1b2', { sha256: '8a593d3c9865b51baed8c497381018363f3d4db24e5e7a11d0bbe0cfe2fdf1f8', bytes: 182456 }, { sha256: 'b7db9fe04b3e1d8bba531727031f371d2873c8785c50c12a1d48d0e0797bbd08', bytes: 40450 }),
 });
 // 星雲（cave-nebula）：NASA／ESA／CSA 公開影像（署名：index.html 系統設定頁最下方 #skyCredits），方形裁切、飽和 0.9＋gamma 1.15 已烘進檔（nebula-compare 示意圖 mock.py），
 // gain＝畫的時候的亮度（示意圖 0.55～0.62：不要太亮，角色與傷害數字永遠最顯眼）；place＝立體投影平面上的 [中心 x, 中心 y, 半徑]（整片天 [0, 0, 0.86]；
@@ -118,6 +120,15 @@ export function photoOf(l) {
 }
 // 照片越晚越暗（night 0～1，skyLookOf；夜景照片在夜深＝PHOTO.night，雨夜的陰天照片也是）；星雲隨夜深從 0 亮到自己的 gain（night 0.4→0.9：黃昏→夜→清晨平滑，洞穴 night＝1）
 const gainOf = (l, kind) => { const e = entryOf(kind), n = Number(l.night) || 0; if (!e.nebula) return PHOTO.night.map(g => 1 + (g - 1) * n); const g = e.gain * Math.min(1, Math.max(0, (n - 0.4) / 0.5)); return [g, g, g]; };
+// 空氣（camera-polish 2；使用者 12/22 參考片的遠景）：遠處的地淡成「鏡頭朝的那個方位」天空的地平線色——黃昏向陽與背陽差三倍亮，用整圈平均會接不上。
+// band：這一刻在畫的照片（draw 記下）；沒有照片、星雲＝漸層的地平線色。mv：Legacy 的 modelView（視線＝第三列反向）。回傳 [r, g, b]。
+let band = [], air = null;
+const rimAt = (rim, u) => { const x = ((u % 1) + 1) % 1 * 16 - 0.5, i = Math.floor(x), a = rim[(i + 16) % 16], b = rim[(i + 1) % 16]; return a.map((v, c) => v + (b[c] - v) * (x - i)); };
+export function skyAir(mv) {
+  const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
+  return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
+}
+export function setSkyAir(next) { air = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -142,7 +153,7 @@ export function createSky({ load, small = () => false } = {}) {
     gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow'].map(name => [name, gl.getUniformLocation(program, name)]));
+    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uAir'].map(name => [name, gl.getUniformLocation(program, name)]));
     vao = gl.createVertexArray(); // its own vertex array: Legacy's renderers keep their attributes on the default one
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -204,7 +215,10 @@ export function createSky({ load, small = () => false } = {}) {
       gl.uniform3f(uniforms.uSun, ...look.sun); gl.uniform3f(uniforms.uZenith, ...look.zenith); gl.uniform3f(uniforms.uHorizon, ...look.horizon);
       gl.uniform4f(uniforms.uLook, look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(uniforms.uGlow, ...look.glow);
       const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
-      gl.uniform4f(uniforms.uMix, fits(shown) ? 1 - mix : 0, fits(incoming) ? mix : 0, a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
+      const parts = [[shown, fits(shown) ? 1 - mix : 0], [incoming, fits(incoming) ? mix : 0]];
+      band = parts.filter(([s, w]) => w > 0 && entryOf(s.kind).rim).map(([s, weight]) => ({ rim: entryOf(s.kind).rim, weight, off: offset(s.kind, look.sun, tick), gain: gainOf(look, s.kind) }));
+      gl.uniform4f(uniforms.uAir, ...(air && look.cave !== true ? [...air.rgb, air.top] : [0, 0, 0, 0]));
+      gl.uniform4f(uniforms.uMix, parts[0][1], parts[1][1], a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
       gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind) : [1, 1, 1]));
       gl.uniform4f(uniforms.uNebA, ...nebOf(a)); gl.uniform4f(uniforms.uNebB, ...nebOf(b)); gl.uniform1f(uniforms.uBelow, look.cave === true ? NEBULA_BELOW : 0);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);

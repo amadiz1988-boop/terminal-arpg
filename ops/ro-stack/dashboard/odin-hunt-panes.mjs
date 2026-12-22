@@ -72,15 +72,15 @@ export function createPanes({ track = null } = {}) {
     g.drawArrays(g.TRIANGLE_FAN, 0, pts.length);
   };
   // key：哪一格（子畫面的畫布、或小格序號）。crop：從主畫布取的那一塊（畫布像素，上到下，可帶小數）；dest：舊 2D 畫布上的目的框；
-  // L：舊 2D 畫布大小；R：舊 2D 畫布在主畫布上的版面框（畫布像素）。
-  function take(g, key, crop, dest, L, R) {
+  // L：舊 2D 畫布大小；R：舊 2D 畫布在主畫布上的版面框（畫布像素）。room [寬, 高]：這一格接下來會變大到多大——貼圖與拷貝用的那張一次開夠，之後每幀變大不重配。
+  function take(g, key, crop, dest, L, R, room = null) {
     // 四邊各多拷 1 像素：裁切框是小數時，邊上的線性內插要讀到主畫布真正的鄰列（drawImage 的取樣不夾在來源框內），不是 scratch 上次留下的。
     const H = g.drawingBufferHeight, x0 = Math.max(0, Math.floor(crop[0]) - 1), x1 = Math.min(g.drawingBufferWidth, Math.ceil(crop[0] + crop[2]) + 1);
     const y0 = Math.max(0, Math.floor(H - crop[1] - crop[3]) - 1), y1 = Math.min(H, Math.ceil(H - crop[1]) + 1), cw = x1 - x0, ch = y1 - y0;
-    const O = [Math.floor(dest[0]), Math.floor(dest[1])]; O.push(Math.max(1, Math.ceil(dest[0] + dest[2]) - O[0]), Math.max(1, Math.ceil(dest[1] + dest[3]) - O[1]));
+    const O = [Math.floor(dest[0]), Math.floor(dest[1])]; O.push(Math.max(1, Math.ceil(dest[0] + dest[2]) - O[0]), Math.max(1, Math.ceil(dest[1] + dest[3]) - O[1])); if (room) { O[2] = Math.max(O[2], Math.ceil(room[0])); O[3] = Math.max(O[3], Math.ceil(room[1])); }
     if (cw < 1 || ch < 1) return;
     kept(g, () => {
-      if (!scratch || sw < cw || sh < ch) { if (scratch) g.deleteTexture(scratch); sw = Math.max(sw, cw); sh = Math.max(sh, ch); scratch = texture(g, sw, sh); }
+      if (!scratch || sw < cw || sh < ch) { if (scratch) g.deleteTexture(scratch); sw = Math.max(sw, cw, Math.ceil(room?.[0] ?? 0) + 2); sh = Math.max(sh, ch, Math.ceil(room?.[1] ?? 0) + 2); scratch = texture(g, sw, sh); }
       g.bindTexture(g.TEXTURE_2D, scratch); g.bindFramebuffer(g.READ_FRAMEBUFFER, null);
       g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, x0, y0, cw, ch);
       // 舊 2D 畫布整個分格期間都在：目的框外的像素留著上一次畫的（變形時露出來），每次只清目的框（clearRect(dest)）。
