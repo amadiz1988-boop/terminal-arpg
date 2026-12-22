@@ -34,9 +34,9 @@ export function installStageStrike(L, options) {
   const near = (e, h) => Math.abs(e.position[0] - h[0]) <= RANGE && Math.abs(e.position[1] - h[1]) <= RANGE;
   const prey = e => !L.elite?.(e._job) && (options.prey?.(e) ?? true); // 王（MVP、小王）免疫、別人正在打的伺服器不收
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
-  return installStrike({
+  const strike = installStrike({
     gl, PostProcess, size, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
-    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits }, tempo: options.tempo, tilt: options.tilt, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
+    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, swirl: options.swirl }, tempo: options.tempo, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,
@@ -44,9 +44,9 @@ export function installStageStrike(L, options) {
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
     heroHide(on) { const c = Session.Entity?.effectColor; if (!c) return; if (on) { alpha = c[3]; c[3] = 0; } else if (alpha !== null) { c[3] = alpha; alpha = null; } },
-    heroDraw(g) { // 同 EntityManager.js:447-462 的呼叫順序
-      const e = Session.Entity; if (!e) return; SpriteRenderer.bind3DContext(g, Camera.modelView, Camera.projection, MapRenderer.fog); SpriteRenderer.beginBatch(g);
-      try { e.render(Camera.modelView, Camera.projection); } finally { SpriteRenderer.endBatch(); SpriteRenderer.unbind(g); }
+    heroDraw(g, mask) { // 同 EntityManager.js:447-462 的呼叫順序；身上的星雲跟主角是一組。mask：畫的是負片的遮罩
+      const e = Session.Entity; if (!e) return; around('under', e, mask); SpriteRenderer.bind3DContext(g, Camera.modelView, Camera.projection, MapRenderer.fog); SpriteRenderer.beginBatch(g);
+      try { e.render(Camera.modelView, Camera.projection); } finally { SpriteRenderer.endBatch(); SpriteRenderer.unbind(g); } around('over', e, mask);
     },
     mobs() {
       const out = [], b = size(), h = Session.Entity?.position; if (!h) return out;
@@ -68,4 +68,12 @@ export function installStageStrike(L, options) {
     },
     danger() { const e = Session.Entity; if (!e) return true; const { hp, hp_max: max } = e.life ?? {}; return e.action === e.ACTION?.DIE || (max > 0 && hp >= 0 && hp / max < 0.3); }, // 定格時角色血量剩不到三成、倒下、不在了：提早合上
   });
+  // 身上的星雲（只有自己）：腳下那片畫在原廠光環之前——滿級光環是相加混色，疊在星雲上面兩個都看得到（MapRenderer.js:380 cull → :390 光環 → :393 角色）；繞身畫在角色之後。沒有神力時每格只多兩次空判斷
+  // 它自己出錯不能連累畫面與斬擊：接住、把狀態還回去，連錯三次就不再畫
+  let sick = 0; const { cull, render } = EntityManager; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .call(this) 呼叫
+  function faint(error) { sick++; console.error('[odin-strike] aura', error); gl.bindVertexArray(null); gl.depthMask(true); }
+  function around(part, e, mask = false) { if (sick < 3) try { strike.aura[part](Camera.modelView, Camera.projection, e.position, e.effectColor[3], mask); } catch (error) { faint(error); } }
+  EntityManager.cull = function () { cull.call(this); const e = Session.Entity; if (sick < 3) try { strike.aura.step(Boolean(e?.position) && e.action !== e.ACTION?.DIE); } catch (error) { faint(error); } if (e?.position) around('under', e); };
+  EntityManager.render = function (g, mv, pr, fog, effects) { render.call(this, g, mv, pr, fog, effects); const e = Session.Entity; if (!effects && e?.position) around('over', e); };
+  return strike;
 }

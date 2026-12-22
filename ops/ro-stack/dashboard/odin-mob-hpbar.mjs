@@ -21,9 +21,12 @@ export function eliteMobIds(info) {
   return ids;
 }
 
+// 同一份名單裡每種怪的種族（植物、動物…；小王與首領不列）：斷界噴玻璃時只有可愛的種族會貼扁（odin-glass-splat-mob.mjs mayStick）。
+export const mobRaces = info => new Map((info?.monsters ?? []).filter(mob => mob && mob.isBoss !== true && mob.isMvp !== true).map(mob => [Number(mob.id), mob.race]));
+
 // EntityManager / Entity：Legacy 的；load(map) -> Promise<map-info 物件>。
 export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.now() }) {
-  let elite = null, current = null, few = true;
+  let elite = null, races = null, current = null, few = true;
   const fading = new WeakMap(); // life -> 開始淡出的時間
   const hidden = [];
   const isMob = entity => entity?.objecttype === Entity.TYPE_MOB;
@@ -50,7 +53,7 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
     try { return render.apply(this, args); } finally { for (const life of hidden) life.display = true; hidden.length = 0; }
   };
   function reset() {
-    elite = null; few = true;
+    elite = races = null; few = true;
     EntityManager.forEach(entity => { if (entity?.life && fading.delete(entity.life)) entity.life.canvas.style.opacity = ''; });
   }
   return {
@@ -59,9 +62,10 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
       if (name && name === current) return; // 同圖瞬移／重開：名單沿用（讀檔中的那次照常生效）
       reset(); current = name;
       if (!name) return;
-      Promise.resolve().then(() => load(name)).then(info => { if (current === name) elite = eliteMobIds(info); }, () => {});
+      Promise.resolve().then(() => load(name)).then(info => { if (current === name) { elite = eliteMobIds(info); races = mobRaces(info); } }, () => {});
     },
     elite: job => elite?.has(Number(job)) === true, // 小王、首領（名單還沒到＝都不是）
+    race: job => races?.get(Number(job)) ?? null, // 種族（小王、首領、名單還沒到＝null）
     state: () => ({ active: Boolean(elite), few }),
   };
 }
