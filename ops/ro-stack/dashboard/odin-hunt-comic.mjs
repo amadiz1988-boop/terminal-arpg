@@ -102,10 +102,10 @@ export function createComic({ now, left, n, land, reduced = false, can = () => t
   const ease = s => s * s * (3 - 2 * s);
   // 新長出來的格從畫面下緣（直式）／右緣（橫式）長出；退掉的格收回同一邊（§5.6.3「切線從螢幕邊長出來」）。
   const collapse = poly => poly.map(([x, y]) => (land ? [1, y] : [x, 1]));
-  let was = LAYOUTS[id].panels; // 上一個版型的格（收回去的格還要知道自己拍誰）
+  let was = LAYOUTS[id].panels; // 上一個版型的格（收回去的格還要知道自己拍誰；三格碎裂成兩格的途中就擊殺：第三格還在收，留著它原本拍誰，camera-polish 修）
   from = polys(LAYOUTS[id]).map(collapse); from[0] = SOLO;
   function go(next, t, beatName, dur) {
-    const cur = current(t); from = cur.map(v => v.map(p => [...p])); was = id === 'solo' ? was : LAYOUTS[id].panels; id = next; beat = beatName; toAt = t; ms = reduced ? 0 : dur;
+    const cur = current(t); from = cur.map(v => v.map(p => [...p])); if (id !== 'solo') was = [...LAYOUTS[id].panels, ...was.slice(LAYOUTS[id].n)]; id = next; beat = beatName; toAt = t; ms = reduced ? 0 : dur;
   }
   function current(t) {
     const target = id === 'solo' ? [SOLO] : polys(LAYOUTS[id]), s = ms > 0 ? ease(Math.min(1, (t - toAt) / ms)) : 1, list = [];

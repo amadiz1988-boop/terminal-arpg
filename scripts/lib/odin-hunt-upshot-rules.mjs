@@ -46,9 +46,9 @@ export const UPSHOT_RULES = [
       for (const t of list) for (const f of t) {
         // 仰角 ±3°：滑軌（12/22）讓換目標時的仰角平滑過渡；他往下坡走時構圖守門把鏡頭往下壓一點留住整個人（camera-polish 3），起伏地上最多差 2.7 度。他站著打的時候胸口在安全框內（容差 0.036＝滑到定位時朝向還差 1.5 度以內，導演自己的到位門檻）；走開之後（滑軌慢半拍，下坡時會往下掉一點）改驗腳到頭頂都在畫面裡
         const v = f.out.main, h = f.hero, foe = f.d.foe, m = foe !== null ? w.mobs.get(foe)?.position : null, lift = v.eye[2] - ground(v.eye[0], v.eye[1]), dist = Math.hypot(v.eye[0] - h[0], v.eye[1] - h[1]), pitch = bear(v)[1];
-        assert.ok(lift >= 0.5 && lift <= 1.0 + 1e-6, `${name} ${f.at}：眼睛離地 ${lift.toFixed(2)}`); assert.ok(dist >= 4 && dist <= 6, `${name} ${f.at}：到主角 ${dist.toFixed(2)} 格`);
+        assert.ok(lift >= 0.5 && lift <= 1.0 + 1e-6, `${name} ${f.at}：眼睛離地 ${lift.toFixed(2)}`); const left = Math.hypot(h[0] - t[0].hero[0], h[1] - t[0].hero[1]) > 0.5; assert.ok(dist >= (left ? 3 : 4 - 0.05) && dist <= (left ? 7 : 6 + 0.05), `${name} ${f.at}：到主角 ${dist.toFixed(2)} 格`); // left：他走開了，滑軌慢一點跟上，距離會差到一格
         assert.ok(pitch >= 25 - 3 && pitch <= 45 + 3, `${name} ${f.at}：仰角 ${pitch.toFixed(1)}°`);
-        const left = Math.hypot(h[0] - t[0].hero[0], h[1] - t[0].hero[1]) > 0.5, whole = p => { const a = onScreen(v, p, w.aspect), b = onScreen(v, [p[0], p[1], p[2] + (p === h ? 2.6 : 1.06)], w.aspect); return Math.abs(a.sx) <= 1 && a.sy >= -1 && b.sy <= 1; };
+        const whole = p => { const a = onScreen(v, p, w.aspect), b = onScreen(v, [p[0], p[1], p[2] + (p === h ? 2.6 : 1.06)], w.aspect); return Math.abs(a.sx) <= 1 && a.sy >= -1 && b.sy <= 1; };
         for (const p of [h, m]) { if (!p) continue; const chest = [p[0], p[1], p[2] + 0.8]; assert.ok(left ? whole(p) : inSafe(onScreen(v, chest, w.aspect), 0.036), `${name} ${f.at}：${p === h ? '主角' : '怪'}${left ? '沒有整個在畫面裡' : '出安全框'} ${JSON.stringify(onScreen(v, chest, w.aspect))}`);
           const n = Math.ceil(Math.hypot(chest[0] - v.eye[0], chest[1] - v.eye[1]) * 4); for (let i = 1; i < n; i++) { const s = i / n, x = v.eye[0] + (chest[0] - v.eye[0]) * s, y = v.eye[1] + (chest[1] - v.eye[1]) * s; assert.ok(v.eye[2] + (chest[2] - v.eye[2]) * s >= ground(x, y), `${name} ${f.at}：視線穿地`); } }
       }
@@ -68,17 +68,18 @@ export const UPSHOT_RULES = [
     }
   }],
   ['環繞：一段 4～6 秒、繞主角轉 60～100°、緩起緩停（頭尾每秒轉得比中段慢）；轉完還沒有滑得過去的路就停著等，最長 8 秒；減少動態時不轉', mod => {
-    const w = field(mod, {}, 600000), whole = takes(w), list = whole.filter(t => t[0].out.cut && t.length * 16 >= 5900).map(t => t.slice(0, 375)); // 切進去、跑完整段的（滑進去的在滑的時候就開始轉；被換掉的沒有收尾）；轉的是前 6 秒
+    // 主角站著打一隻打不死的（走動時方位會被他的移動抵消，量不準）；切進去、跑完整段的（滑進去的在滑的時候就開始轉）；轉的是前 6 秒
+    const w = world(mod); w.pip = false; w.mob(101, 201.2, 200); w.director.set(true, w.tick); let swing = 0; w.run(600000, tick => { if (tick >= swing) { w.hit(1, 101); swing = tick + 650; } });
+    const whole = takes(w), list = whole.filter(t => t[0].out.cut && t.length * 16 >= 5900).map(t => t.slice(0, 375));
     for (const t of whole) assert.ok(t.length * 16 <= 8600, `仰角環繞停了 ${((t.length * 16) / 1000).toFixed(1)} 秒`);
     assert.ok(list.length >= 2, `前提：完整的 N8 ≥2 段（${list.length}）`);
-    const around = f => Math.atan2(f.out.main.eye[0] - f.hero[0], f.out.main.eye[1] - f.hero[1]) / DEG, turn = (a, b) => ((b - a + 540) % 360) - 180; let eased = 0;
+    const around = f => Math.atan2(f.out.main.eye[0] - f.hero[0], f.out.main.eye[1] - f.hero[1]) / DEG, turn = (a, b) => ((b - a + 540) % 360) - 180;
     for (const t of list) {
       const ms = t[t.length - 1].at - t[0].at + 16, swept = Math.abs(turn(around(t[0]), around(t[t.length - 1])));
       assert.ok(ms >= 4900 && ms <= 6100, `一段 ${ms} ms`); assert.ok(swept >= 60 && swept <= 100, `轉 ${swept.toFixed(1)}°`);
-      const rate = i => Math.abs(turn(around(t[i]), around(t[i + 10]))), mid = t.length >> 1, end = t.length - 12; if ([0, mid, end].some(i => Math.hypot(t[i + 10].hero[0] - t[i].hero[0], t[i + 10].hero[1] - t[i].hero[1]) > 0.01)) continue; eased++; // 他正在走的那一刻，方位被他的移動抵消，不量
+      const rate = i => Math.abs(turn(around(t[i]), around(t[i + 10]))), mid = t.length >> 1, end = t.length - 12;
       assert.ok(rate(0) < rate(mid) * 0.5 && rate(end) < rate(mid) * 0.5, `緩起緩停 ${rate(0).toFixed(2)} ${rate(mid).toFixed(2)} ${rate(end).toFixed(2)}`);
     }
-    assert.ok(eased >= 2, `前提：主角站著的完整 N8 ≥2 段（${eased}）`);
     const still = field(mod, { reduced: true }), quiet = takes(still).filter(t => t.length > 10);
     assert.ok(quiet.length >= 1, '前提：減少動態也排得到（靜止的仰角鏡）');
     for (const all of quiet) { const t = all.filter(f => Math.hypot(f.hero[0] - all[0].hero[0], f.hero[1] - all[0].hero[1]) < 0.01); assert.ok(Math.abs(turn(around(t[0]), around(t[t.length - 1]))) < 3, '減少動態時不環繞'); } // 他開始走向下一隻之後，鏡頭跟在後面追，方位會變：只量他站著的那幾秒

@@ -45,6 +45,7 @@ export const COMIC_RULES = [
     const short = comic.createComic({ now: 0, left: 3000, n: 5, land }); for (const t of [0, 1500, 2500, 3500]) assert.equal(short.frame(t).panels.length, 2, `預估 3 秒：${t} ms 仍只有裂開`);
     assert.equal(short.frame(4500).beat, 'merge', '估錯（怪活得比預估久）：預估 + 1.5 秒合回');
     const three = comic.createComic({ now: 0, left: 8000, n: 3, land }); assert.equal(three.frame(2000).id, 'p3a'); assert.equal(three.frame(7000).id, 'p2a', '3 格的碎裂用 2a 斬');
+    const cutShort = comic.createComic({ now: 0, left: 8000, n: 3, land }); cutShort.frame(2000); cutShort.frame(6850); cutShort.kill(6900); assert.ok(cutShort.frame(6950).panels.length === 3 && cutShort.frame(6950).panels.every(p => p.role), '三格碎裂成兩格的途中擊殺：正在收回去的那格沒有角色（畫面會丟例外）');
     const calm = comic.createComic({ now: 0, left: 8000, n: 4, land, reduced: true }); assert.ok(Math.abs(comic.area(calm.frame(1).panels[0].poly) - comic.area(comic.LAYOUTS.p2b.panels[0].poly)) < 1e-9, '減少動態：硬換');
     const grown = calm.frame(1201); assert.equal(grown.panels.length, 4); assert.ok(grown.panels.every((p, i) => Math.abs(comic.area(p.poly) - comic.area(comic.LAYOUTS[grown.id].panels[i].poly)) < 1e-9), '減少動態：展開也硬換');
     const early = comic.createComic({ now: 0, left: 8000, n: 5, land }); early.kill(500); assert.equal(early.frame(1300).beat, 'merge', '擊殺之後不再展開'); assert.equal(early.frame(1300).done, true);
@@ -85,7 +86,7 @@ export const COMIC_RULES = [
     const none = comicHunt(director, 120000, { panels: 0 }); assert.equal(runs(none.frames).length, 0, '效能上限 0：不出分格');
     const flat = comicHunt(director, 120000, { killMs: 3900 }); assert.equal(runs(flat.frames).length, 0, '3.9 秒一隻（預估還要打 <2 秒）：不出分格');
   }],
-  ['主格不換鏡（camera-polish 4，使用者 12/22 選定）：裂開、展開、碎裂、合回，主畫面一刀都沒有；主格一直是裂開之前那顆鏡頭；主角在螢幕上一樣大（格子裝不下兩個人才縮小、最多縮到四成），大小與位置都是連續變的，主角整個人與目標都在主格裡', (director, comic) => {
+  ['主格不換鏡（camera-polish 4，使用者 12/22 選定）：裂開、展開、碎裂、合回，主畫面一刀都沒有；主格一直是裂開之前那顆鏡頭（滑過去的最後一格半走完就定住）；主角在螢幕上一樣大（格子裝不下兩個人才縮小、最多縮到四成），大小與位置都是連續變的，主角整個人與目標都在主格裡', (director, comic) => {
     let checked = 0; for (const o of [{}, { aspect: 2.16 }, { killMs: 12000 }]) { const w = comicHunt(director, 240000, { smooth: true, ...o }), list = runs(w.frames); assert.ok(list.length >= 2, `前提：${JSON.stringify(o)} 有 ${list.length} 段分格`);
       for (const r of list) { const was = w.frames[w.frames.indexOf(r[0]) - 1], v0 = was.out.main, dir = v => { const d = v.aim.map((x, k) => x - v.eye[k]), l = Math.hypot(...d); return d.map(x => x / l); }, look = dir(v0), shot = f => f.d.shot.replace('G:', ''); // G:＝還在滑的最後一段
         let size0 = 1 / Math.tan((v0.fov * Math.PI) / 360), at0 = [0.5, 0.5], last = null; const born = size0;

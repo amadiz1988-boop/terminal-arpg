@@ -291,8 +291,9 @@ export function createRail() {
 // 滑的進度：頭尾各 ramp 在加減速、中間等速（最快是平均的 1÷(1−ramp) 倍）。
 export const glideEase = s => { const r = RAIL.ramp, v = 1 / (1 - r); return s <= 0 ? 0 : s >= 1 ? 1 : s < r ? (v * s * s) / (2 * r) : s > 1 - r ? 1 - (v * (1 - s) ** 2) / (2 * r) : v * (s - r / 2); };
 // 從畫面 a 滑到畫面 b、進度 e（0～1）：繞著主角走（方位、半徑、高度各自內插），不從他身上穿過去。at：主角現在的位置；from：起滑時他的位置（a 跟著他平移）。lift：中途升高幾格（越過矮物）。
-export function glideView(a, b, e, at, from, lift = 0) {
+// ea：注視點自己的進度（可以比位置快：先轉頭、再走過去）。
+export function glideView(a, b, e, at, from, lift = 0, ea = e) {
   const p = [a.eye[0] - from[0], a.eye[1] - from[1]], r = [b.eye[0] - at[0], b.eye[1] - at[1]], ta = Math.atan2(p[0], p[1]) / DEG, ra = Math.hypot(...p), t = (ta + turnTo(ta, Math.atan2(r[0], r[1]) / DEG) * e) * DEG, R = ra + (Math.hypot(...r) - ra) * e;
   const z = a.eye[2] - from[2] + at[2], mix = (x, y) => x + (y - x) * e;
-  return { eye: [at[0] + Math.sin(t) * R, at[1] + Math.cos(t) * R, mix(z, b.eye[2]) + lift * Math.sin(Math.PI * e) ** 2], aim: a.aim.map((x, i) => mix(x - from[i] + at[i], b.aim[i])), fov: mix(a.fov, b.fov) };
+  return { eye: [at[0] + Math.sin(t) * R, at[1] + Math.cos(t) * R, mix(z, b.eye[2]) + lift * Math.sin(Math.PI * e) ** 2], aim: a.aim.map((x, i) => { const p = x - from[i] + at[i]; return p + (b.aim[i] - p) * ea; }), fov: mix(a.fov, b.fov) };
 }

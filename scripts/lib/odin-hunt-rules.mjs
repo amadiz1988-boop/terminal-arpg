@@ -22,7 +22,7 @@ export function world(mod, o = {}) {
   w.ground = o.ground ?? (() => 0); w.walkable = o.walkable ?? (() => true);
   w.director = mod.createHuntDirector({ hero: () => w.hero, entity: id => w.mobs.get(id) ?? null, selfId: () => 1, mobs: () => [...w.mobs].map(([id, m]) => ({ id, position: m.position })),
     ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave), upshot: o.upshot === undefined ? undefined : () => o.upshot,
-    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on, fade = 1) => { w.hidden.set(id, on); w.veils.push({ at: w.tick, id, on, fade }); }, blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y), body: id => o.body?.(id === 'hero' ? 'hero' : w.mobs.get(id)?.job) ?? null }); // 第 2 包：分格格數上限、地物頂高；camera-polish 3：圖多大（o.body(職業或 'hero')，沒給＝還沒量到）
+    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on, fade = 1) => { w.hidden.set(id, on); w.veils.push({ at: w.tick, id, on, fade, there: w.mobs.has(id) }); }, blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y), body: id => o.body?.(id === 'hero' ? 'hero' : w.mobs.get(id)?.job) ?? null }); // 第 2 包：分格格數上限、地物頂高；camera-polish 3：圖多大（o.body(職業或 'hero')，沒給＝還沒量到）
   w.mob = (id, x, y, job = 1002) => { w.mobs.set(id, { position: [x, y, w.ground(x, y)], job }); };
   w.event = e => w.director.event(e, w.tick);
   w.hit = (s, t, ty = 0) => w.event({ e: 'act', s, t, ty });

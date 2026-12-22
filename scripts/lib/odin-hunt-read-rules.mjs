@@ -46,4 +46,58 @@ export function survey(mod, o = {}, places = PLACES) {
       const j = judge(v, f.hero, H, m[0], m[1], [...snaps[i]].filter(([id]) => id !== f.d.foe).map(([, x]) => x), a, see); n.all++; n.cut += j.cut; n.read += j.read; if (place.cave) { n.inCave++; n.cave += j.read; } }); }
   return { n: n.all, read: n.read / n.all, cut: n.cut / n.all, cave: n.cave / n.inCave, cuts, ...Object.fromEntries(['n8', 'n2a', 'sky', 'low'].map(k => [k, n[k] / n.shot])) };
 }
-export const READ_RULES = [];
+const pc = x => `${(100 * x).toFixed(1)}%`;
+// 遠程（連戰、單怪、洞穴各一段）每次換到「不在畫面裡」的目標：鏡頭多久有動作（滑出去或切過去）。
+export function reactions(mod) {
+  const out = [];
+  for (const place of [PLACES[0], PLACES[6], PLACES[2]]) { const { w, snaps } = stage(mod, place, { kinds: MIX, gap: 7, panels: 0 }); let foe = null, open = null;
+    w.frames.forEach((f, i) => { const p = w.frames[i - 1]; if (!p) return;
+      if (open && (f.d.cuts !== open.d.cuts || f.d.glides !== open.d.glides || f.d.departing || f.d.foe !== foe)) { if (!f.d.departing && f.d.foe === foe) out.push(f.at - open.at); open = null; }
+      if (f.d.foe !== foe) { foe = f.d.foe; const m = snaps[i].get(foe); if (m && f.out && !f.d.departing && f.d.rig !== 'D' && Math.hypot(m[0][0] - f.hero[0], m[0][1] - f.hero[1]) > 3 && inFrame(boxOf(p.out.main, m[0], m[1], w.aspect)) < 0.3) open = { at: p.at, d: p.d }; } }); }
+  return out.sort((a, b) => a - b);
+}
+export const READ_RULES = [
+  ['看得懂在打誰 ≥75%、主角被切 ≤7%、硬切 ≤2.5 刀／分，仰角環繞與低機位不比改前少（工作單第 3、4 項）：走路打波利、大小混雜、騎乘、弓手法師，各九段', mod => {
+    // 改前（同一把尺）：看得懂 67／56／36／47%、被切 10／11／31／5%、每分鐘 4.9／4.9／4.9／4.3 刀；仰角環繞 12.0%、貼地弧 2.0%、低機位 45.2%、看得到地平線 85.1%、洞穴看得懂 55%
+    const sum = { n8: 0, n2a: 0, sky: 0, low: 0, cave: 0 };
+    for (const [name, o] of CASES) { const r = survey(mod, o); for (const k in sum) sum[k] += r[k] / CASES.length; assert.ok(r.n > 60000, `${name}：前提，交手中 ${r.n} 幀`);
+      assert.ok(r.read >= 0.75, `${name}：看得懂在打誰只有 ${pc(r.read)}`); assert.ok(r.cut <= 0.07, `${name}：主角被切 ${pc(r.cut)}`); assert.ok(r.cuts <= 2.5, `${name}：每分鐘 ${r.cuts.toFixed(2)} 刀`); }
+    assert.ok(sum.n8 >= 0.12 && sum.n2a >= 0.015, `仰角環繞 ${pc(sum.n8)}、貼地弧 ${pc(sum.n2a)}`); assert.ok(sum.low >= 0.45, `低機位而且主角整個入鏡、看得到地平線只有 ${pc(sum.low)}`); assert.ok(sum.sky >= 0.8, `看得到地平線 ${pc(sum.sky)}`);
+    assert.ok(sum.cave >= 0.75, `洞穴裡看得懂的平均只有 ${pc(sum.cave)}`);
+  }],
+  ['圖的外框、落在畫面裡幾成、誰蓋住誰（純函式）：近的蓋遠的才算、圖填不滿外框所以左右只算中間六成；站到鏡頭後面沒有外框', mod => {
+    const v = { eye: [0, -10, 1], aim: [0, 0, 1], fov: 90 }, at = (x, y, s = [1, 2], a = 1) => mod.frameBox(v, [x, y, 0], s, a), same = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}：${a}，應為 ${b}`), b = at(0, 0), front = at(0, -5);
+    same(b.x0, -0.1, '左'); same(b.x1, 0.1, '右'); same(b.y1, 0.1, '頂（腳在地平線下 0.1、圖高 0.2）'); same(at(0, 0, [1, 2], 0.5).x1, 0.2, '直式畫面左右佔兩倍'); assert.equal(at(0, -10), null, '站在鏡頭上沒有外框');
+    assert.equal(mod.part(b), 1); same(mod.part(at(10, 0)), 0.5, '一半在畫面外'); assert.equal(mod.part(at(12, 0)), 0); assert.equal(mod.part(null), 0); same(mod.part(b, { x0: 0, x1: 1, y0: -1, y1: 1 }), 0.5, '指定的框');
+    assert.equal(mod.covers(front, b), 1, '同樣大、近一半距離：整個蓋住'); assert.equal(mod.covers(b, front), 0, '遠的蓋不到近的'); same(mod.covers(at(1, -5), b), 0.1, '近的那張站開一格：只有中間六成那一塊碰到'); assert.equal(mod.covers(at(2, -5), b), 0); assert.equal(mod.covers(null, b), 0);
+  }],
+  ['隔著打（弓手、法師）：打到不在畫面裡的怪，鏡頭馬上有動作——一半以上的時候不到四分之一秒（出手後 150 毫秒內不切），不是先等 0.4 秒、也不是一直等到能滑；法師一開始唱咒語就算', mod => {
+    const r = reactions(mod); assert.ok(r.length >= 40, `前提：換到畫面外的目標 ${r.length} 次`); assert.ok(r[r.length >> 1] <= 250, `反應的中位數 ${r[r.length >> 1]} 毫秒`);
+    // 唱咒語的 2.5 秒裡沒有打中任何東西：四種時機 × 八個方向（牠站在 7 格外），七成以上鏡頭有動作（實量 26／32；等打中才算的話 12／32）
+    let moved = 0; for (const ms of [4000, 7000, 9000, 15000]) for (let k = 0; k < 8; k++) { const w = world(mod), a = k * 45 * DEG; w.mob(50, 201.2, 200); w.director.set(true, w.tick); let next = 0; w.run(ms, t => { if (t >= next) { w.hit(1, 50); next = t + 650; } }); w.kill(50); w.mob(51, 200 + Math.sin(a) * 7, 200 + Math.cos(a) * 7); w.run(400);
+      const d0 = w.frames.at(-1).d; w.event({ e: 'cast', s: 1, t: 51 }); w.run(2500); const d1 = w.frames.at(-1).d; if (d1.cuts !== d0.cuts || d1.glides !== d0.glides) moved++; }
+    assert.ok(moved >= 22, `開始唱咒語之後 2.5 秒內鏡頭有動作的只有 ${moved}／32`);
+  }],
+  ['鏡片守門：正在打的怪走到畫面邊（露出六成）時，鏡片放寬把牠留住，最多放寬 35%、人回來就收回去；減少動態不放寬', mod => {
+    const counted = [0, 0];
+    for (const far of [false, true]) { const w = world(mod, { body: j => (j === 'hero' ? FOOT : SIZE[1002]) }), foe = [200 + (far ? 6 : 1.2), 200, 0]; w.pip = false; w.mob(50, ...foe); w.director.set(true, w.tick); let next = 0, was = null; const hit = t => { if (t >= next) { w.hit(1, 50); next = t + 650; } }, part = (view, p) => inFrame(boxOf(view, p, SIZE[1002], w.aspect));
+      for (let k = 0; k < 900 && counted[+far] < 2; k++) { w.run(100, hit); const f = w.frames.at(-1), v = f.out.main, l = Math.hypot(v.aim[0] - v.eye[0], v.aim[1] - v.eye[1]), right = [(v.aim[1] - v.eye[1]) / l, -(v.aim[0] - v.eye[0]) / l]; if (!/^N[134]$/.test(f.d.shot) || f.d.shot === was) continue; was = f.d.shot; // 剛到位的雙人鏡，每一鏡量一次
+        const at = q => [foe[0] + right[0] * q, foe[1] + right[1] * q, 0]; let q = 0; while (q < 9 && part(v, at(q)) > 0.62) q += 0.05; if (q >= 9 || Math.hypot(at(q)[0] - 200, at(q)[1] - 200) > 7.5) continue; // 往畫面右邊挪到只露出六成
+        w.mobs.get(50).position = at(q); w.run(1200, hit); const g = w.frames.at(-1); if (g.d.shot === f.d.shot) { counted[+far]++;
+          assert.ok(part(g.out.main, at(q)) >= 0.85, `${f.d.shot}（${far ? '隔著打' : '近身'}）：怪站到畫面邊 1.2 秒後還是只露出 ${pc(part(g.out.main, at(q)))}`); assert.ok(Math.tan((g.out.main.fov / 2) * DEG) <= Math.tan((v.fov / 2) * DEG) * 1.36, `鏡片放寬到 ${g.out.main.fov.toFixed(1)}°（原本 ${v.fov.toFixed(1)}°）`); }
+        w.mobs.get(50).position = [...foe]; } }
+    assert.ok(Math.min(...counted) >= 1, `前提：近身量到 ${counted[0]} 次、隔著打 ${counted[1]} 次`);
+  }],
+  ['怪物視角（camera-polish 3、4）：眼睛在牠圖高的七成（離地 0.85～1.9 格）、而且高過牠前面 1.2 格的地面 0.85 格以上（近裁面 1 格，貼太低會看穿地面）；結束時從牠的眼睛一路退開、不切；離牠 2.6 格以上牠才在 0.3 秒內淡回來', mod => {
+    for (const [job, eye] of [[1002, 0.85], [1015, 1.45], [1040, 1.9]]) { const bumps = (x, y) => 0.5 * Math.sin(x * 1.3) + 0.4 * Math.cos(y * 1.1), w = world(mod, { smooth: true, upshot: false, ground: job === 1002 ? bumps : () => 0, body: j => (j === 'hero' ? FOOT : SIZE[j]) }), mob = w.mob; w.mob = (id, x, y) => mob(id, x, y, job);
+      w.director.set(true, w.tick); w.run(420000, hunt(w, { killMs: 9000, smooth: true })); let runs = 0, slid = 0, faded = 0;
+      w.frames.forEach((f, i) => { const p = w.frames[i - 1]; if (f.d.shot !== 'N6' || p?.d.shot === 'N6') return; runs++; const e = f.out.main.eye, ahead = [0.4, 0.8, 1.2].map(k => { const d = Math.hypot(f.hero[0] - e[0], f.hero[1] - e[1]); return w.ground(e[0] + ((f.hero[0] - e[0]) / d) * k, e[1] + ((f.hero[1] - e[1]) / d) * k); });
+        if (job !== 1002) assert.ok(Math.abs(e[2] - eye) < 0.02, `${job}：眼睛離地 ${e[2].toFixed(2)} 格，應為 ${eye}`); assert.ok(e[2] >= Math.max(...ahead) + 0.84, `${job}：前面的地面 ${Math.max(...ahead).toFixed(2)}、眼睛 ${e[2].toFixed(2)}`);
+        const end = w.frames.findIndex((g, j) => j > i && g.d.shot !== 'N6'); if (end < 0 || w.frames[end].d.shot !== 'G:N6c') return; slid++; const id = f.d.foe, from = w.frames[end].at;
+        assert.equal(w.frames[end].d.cuts, w.frames[end - 1].d.cuts, '怪物視角的收尾切了一刀'); const back = w.veils.filter(v => v.id === id && !v.on && v.there && v.at >= from && v.at < from + 4000); if (!back.length) return; // there：牠還在場上（途中死掉、被移除的沒有東西可冒出來）
+        if (w.frames.slice(end, end + 200).some(g => g.d.shot !== 'G:N6c')) return;
+        const at = g => w.frames.find(x => x.at >= g.at), gap = v => { const g = at(v).out.main.eye; return Math.hypot(g[0] - e[0], g[1] - e[1]); };
+        faded++; assert.ok(back.length >= 10 && back[0].fade < 0.1 && gap(back[0]) >= 2.5, `牠在離鏡頭 ${back[0] ? gap(back[0]).toFixed(1) : '—'} 格時就冒出來（不透明 ${back[0]?.fade}）`); assert.ok(back.every((v, j) => !j || v.fade >= back[j - 1].fade) && back.at(-1).at - back[0].at <= 360 && (back.at(-1).fade === 1 || w.veils.some(v => v.id === id && !v.there && v.at > back[0].at)), '淡回來要一路變清楚、0.3 秒內完成（淡到一半被打死移除的除外）'); });
+      assert.ok(runs >= 2 && slid >= 1 && faded >= 1, `${job}：前提，怪物視角 ${runs} 次、滑出 ${slid} 次、看著牠淡回來 ${faded} 次`); }
+  }],
+];

@@ -111,10 +111,10 @@ export const RAIL_RULES = [
   }],
   ['分格的主格不受滑軌影響：主角與目標相隔 2、5、8 格，格形變時（裂開、展開、碎裂）兩個人都留在主格裡（|sx| ≤ 0.82，改前最多 0.79）', mod => {
     for (const sep of [2, 5, 8]) { const w = world(mod); w.panels = 5; w.pip = false; let n = 0; w.mob(50, 200 + sep, 200); [[204, 206], [195, 204], [200, 193]].forEach(([x, y], i) => w.mob(60 + i, x, y)); w.director.set(true, w.tick);
-      w.run(12000, t => { if (t % 640 === 8) w.hit(1, 50); }); w.kill(50); w.mob(54, 200 + sep, 200); w.run(16000, t => { if (t % 640 === 8) w.hit(1, 54); });
+      for (let id = 50, k = 0; k < 6; k++) { w.run(14000, t => { if (t % 640 === 8) w.hit(1, id); }); w.kill(id); id = 100 + k; w.mob(id, 200 + sep, 200); } // 六隻同樣耐打的：第一隻之後就知道打得夠久，排得到分格
       for (const f of w.frames) { const c = f.out?.comic; if (!c || c.beat === 'merge') continue; n++; const xs = c.panels[0].poly.map(p => p[0]), ys = c.panels[0].poly.map(p => p[1]), asp = ((Math.max(...xs) - Math.min(...xs)) / (Math.max(...ys) - Math.min(...ys))) * w.aspect;
         for (const x of [200, 200 + sep]) { const at = mod.project(f.out.main, [x, 200, 0.8], asp); assert.ok(Math.abs(at.sx) <= 0.82, `相隔 ${sep} 格、${c.id}：${x === 200 ? '主角' : '目標'}在主格的 ${at.sx.toFixed(2)}`); } }
-      assert.ok(n > 200, `前提：有分格（${n}）`); }
+      assert.ok(n > 200, `前提：相隔 ${sep} 格有分格（${n}）`); }
   }],
   ['少切多滑：四個場景各 8 分鐘，硬切 ≤ 改前的三分之一；鏡位佔比和改前差不到 5 個百分點（沒有變單調）', mod => {
     const sum = {}; let all = 0;
