@@ -228,8 +228,9 @@ Dashboard DB credential kept in memory. `char.online=1` supplies online
 character and distinct account counts, plus bounded character IDs. The existing
 `persistent_agent_live_status` read model supplies resident PA modes and active
 farm, journey, and quest counts. Supply and recovery phases take priority over
-the enclosing agent mode. A resident PA row older than 15 seconds makes PA
-counts `UNAVAILABLE`; DB or PA query failure also yields `UNAVAILABLE`, never
+the enclosing agent mode. Native writes a PA row at each state transition, so
+its age is not a failure; a row without a usable time makes PA counts
+`UNAVAILABLE`; DB or PA query failure also yields `UNAVAILABLE`, never
 an inferred zero. The bundle remains writable when this read fails. At most 100
 character IDs are stored, without names or private messages. Counts describe DB
 state at capture time; they do not reconstruct the population before failure.

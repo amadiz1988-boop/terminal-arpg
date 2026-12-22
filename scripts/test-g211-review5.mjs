@@ -111,8 +111,9 @@ test('A-F6: HP every 300ms cannot renew grace for a missed phase; signature is c
   const h = brokerFixture({ clock: () => now, log() {} });
   try {
     h.open(); h.open(8);
-    h.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'PA', own: 'PA', map: 'm', supply: {}, hp: [10, 10], sp: [5, 5], zeny: 1, weight: [1, 10] }));
-    for (let seq = 2; seq < 22; seq++) { now += 300; h.transport.emit(delta(seq, { hp: [seq, 100] })); h.broker.checkSafetyNet(7, mirrorFingerprint({ ...h.broker.live.mirror(7).f, phase: 'SUPPLY' }), true); }
+    // PK-N5 2a: the safety net compares only at the same revision (DB row and mirror both at rev 3).
+    h.transport.emit(full(1, { rev: 3, mode: 'AUTO_FARM', owner: 'PA', own: 'PA', map: 'm', supply: {}, hp: [10, 10], sp: [5, 5], zeny: 1, weight: [1, 10] }));
+    for (let seq = 2; seq < 22; seq++) { now += 300; h.transport.emit(delta(seq, { hp: [seq, 100] })); h.broker.checkSafetyNet(7, { full: mirrorFingerprint({ ...h.broker.live.mirror(7).f, phase: 'SUPPLY' }), version: { revision: '3' } }, true); }
     assert.equal(h.broker.metrics.safetyMisses, 1); assert.equal(h.broker.reportedMisses.size, 1);
     h.broker.fingerprints.set(7, 'old'); h.broker.close([...h.broker.viewers].find(v => v.characterId === 7));
     assert.equal(h.broker.reportedMisses.has(7), false); assert.equal(h.broker.fingerprints.has(7), false); assert.equal(h.broker.viewers.size, 1);

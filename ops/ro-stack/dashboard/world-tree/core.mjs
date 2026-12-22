@@ -169,7 +169,7 @@ export class WorldTreeServiceController {
     this.busy = true;
     const intent = this.selection, generation = this.generation, current = () => generation === this.generation;
     try {
-      if (this.now() - this.loadedAt >= this.snapshot.expiresInMs) throw Error('SERVICE_SELECTION_STALE');
+      // How long the window was open is no reason to refuse (PK-N5 2a R6): this read, compared with the selection, is the freshness gate.
       await this.read(); if (!current()) return false;
       const keys = this.handler.HANDLER.selectionKeys;
       const fresh = servicePayload(this.snapshot, this.handler, this.service,

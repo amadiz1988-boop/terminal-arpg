@@ -68,7 +68,7 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
-import {createServiceSnapshots, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
+import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
@@ -471,7 +471,7 @@ const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mir
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
 const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLive: (charId) => readPersistentAgentLiveStatusRow(charId),
   readModel: (charId, includeItemIdentity) => readServerAgentReadModel(charId, includeItemIdentity)};
-const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, LIVE_STATUS_MAX_AGE_MS, exportReaders);
+const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, exportReaders);
 // G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
 attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
 // G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
@@ -1136,7 +1136,9 @@ async function readPersistentAgentLiveStatusRow(charId) {
     const output = await sql(
       `SELECT char_id,account_id,revision,resident,hp,max_hp,sp,max_sp,zeny,COALESCE(map,''),x,y,COALESCE(runtime_phase,'IDLE'),supply_item_id,supply_item_amount,COALESCE(control_owner,''),COALESCE(ownership_state,''),COALESCE(runtime_state,''),COALESCE(agent_mode,''),updated_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000),weight,max_weight,(SELECT s.target_rules FROM persistent_agent_state s WHERE s.char_id=persistent_agent_live_status.char_id AND s.account_id=persistent_agent_live_status.account_id AND s.revision=persistent_agent_live_status.revision LIMIT 1) FROM persistent_agent_live_status WHERE char_id=${Number(charId)} LIMIT 1;`,
     );
-    return parsePersistentAgentLiveStatusRow(output);
+    const row = parsePersistentAgentLiveStatusRow(output);
+    // PK-N5 2a: written at state transitions only, so updated_at is not "alive"; the push mirror holding the same values is.
+    return row && mirrorConfirms(stateSseBroker.live, charId, row) ? { ...row, ageMs: 0 } : row;
   } catch (error) {
     // Fail-soft: a missing read model must never break the character page.
     if (persistentAgentLiveStatusSchemaUnavailable(error)) return null;
@@ -2655,7 +2657,8 @@ async function commitGrindTarget(account, decide, { rollback = false } = {}) {
 const auctionService = createAuctionService({ sql, pool: databasePool.pool,
   push: commandResultPush, wake: notifyPersistentAgentCommand,
   character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS,
-    serviceSnapshots.current(account?.characterId, 'AUCTION', LIVE_STATUS_MAX_AGE_MS)) });
+    serviceSnapshots.current(account?.characterId, 'AUCTION'),
+    row => mirrorConfirms(stateSseBroker.live, account?.characterId, row)) });
 
 async function queueServiceEntryCommand(
   account,

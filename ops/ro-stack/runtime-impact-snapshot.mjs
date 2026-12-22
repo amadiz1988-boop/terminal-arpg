@@ -5,7 +5,6 @@ import mysql from 'mysql2/promise';
 
 const UNAVAILABLE = 'UNAVAILABLE';
 const MAX_IDS = 100;
-const LIVE_MAX_AGE_MS = 15_000; // persistent-agent/web-canary.mjs
 
 export function unavailableImpact(reason = 'SOURCE_UNAVAILABLE') {
   return {
@@ -15,7 +14,7 @@ export function unavailableImpact(reason = 'SOURCE_UNAVAILABLE') {
     activeJourneyCount: UNAVAILABLE, activeQuestCount: UNAVAILABLE,
     affectedCharacterIds: UNAVAILABLE, affectedCharacterIdsTruncated: UNAVAILABLE,
     onlineSource: '`char`.online=1', paSource: 'persistent_agent_live_status',
-    paFreshnessMaxAgeMs: LIVE_MAX_AGE_MS, unavailableReason: reason,
+    unavailableReason: reason,
   };
 }
 
@@ -38,8 +37,8 @@ export function aggregateImpact(onlineCounts, onlineIds, paRows) {
   result.dbReachable = true;
   result.onlinePlayerCount = Number(onlineCounts.online_players);
   result.onlineCharacterCount = Number(onlineCounts.online_characters);
-  const stale = paRows.length > 1000 || paRows.some((row) =>
-    row.age_ms === null || Number(row.age_ms) < 0 || Number(row.age_ms) > LIVE_MAX_AGE_MS);
+  // G8L-211 PK-N5 2a: Native writes a row at each state transition, not every second; an old row is a state that has lasted.
+  const stale = paRows.length > 1000 || paRows.some((row) => row.age_ms === null || Number(row.age_ms) < 0);
   if (!stale) {
     const counts = { IDLE: 0, AUTO_FARM: 0, JOURNEY: 0, QUEST: 0, SUPPLY: 0, RECOVERY: 0 };
     for (const row of paRows) {

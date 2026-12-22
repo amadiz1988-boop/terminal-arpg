@@ -21,7 +21,7 @@ export function world(mod, o = {}) {
   const w = { tick: 1000, hero: { position: [...(o.hero ?? [200, 200]), 0] }, mobs: new Map(), hidden: new Map(), hp: 1, pip: true, reduced: false, indoor: false, aspect: 0.46, frames: [], log: [] };
   w.ground = o.ground ?? (() => 0); w.walkable = o.walkable ?? (() => true);
   w.director = mod.createHuntDirector({ hero: () => w.hero, entity: id => w.mobs.get(id) ?? null, selfId: () => 1, mobs: () => [...w.mobs].map(([id, m]) => ({ id, position: m.position })),
-    ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave),
+    ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave), upshot: o.upshot === undefined ? undefined : () => o.upshot,
     hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on) => w.hidden.set(id, on), blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y) }); // 第 2 包：分格格數上限、地物頂高
   w.mob = (id, x, y, job = 1002) => { w.mobs.set(id, { position: [x, y, w.ground(x, y)], job }); };
   w.event = e => w.director.event(e, w.tick);
@@ -302,7 +302,7 @@ export const RULES = [
     w.run(32, script); assert.equal(w.frames.at(-1).d.shot, 'N4-high');
   }],
   ['POV（獵物的眼睛）：每次 ≤ 2.4 秒、兩次至少隔 50 秒、鏡頭就是那隻怪（牠自己隱藏）、主角在鏡頭前（不准空景）、結束接拉遠', mod => {
-    const w = melee(mod, 420000, { killMs: 9000 }), runs = []; let from = null;
+    const w = melee(mod, 420000, { killMs: 9000, upshot: false }), runs = []; let from = null; // upshot 關：驗 POV 自己的間隔（8dff066 起仰角環繞分走時段，POV 自然隔超過 50 秒，「不隔 50 秒」變異會存活）
     for (const f of w.frames) { if (f.d.shot === 'N6' && from === null) from = f; if (f.d.shot !== 'N6' && from !== null) { runs.push({ from: from.at, ms: f.at - from.at, next: f.d.shot, first: from }); from = null; } }
     assert.ok(runs.length >= 2, `420 秒內 POV 只出現 ${runs.length} 次`);
     for (const r of runs) {
