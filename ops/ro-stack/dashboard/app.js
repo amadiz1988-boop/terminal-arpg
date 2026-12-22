@@ -1355,7 +1355,7 @@ function loadOdinRblStage() {
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
-      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, onGfxLevel: () => { gfxStepped = true; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
+      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, onGfxLevel: level => { gfxStepped = level; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
       // G8L-211 resume-freeze: a new WebGL context after iOS took the old one (odin-rbl-context.mjs) wants a fresh base; no context at all reloads the page
       rebase: () => odinSightLink?.rebase?.(), onDead: () => location.reload(),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))

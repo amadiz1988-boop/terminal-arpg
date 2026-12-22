@@ -217,7 +217,7 @@ const jobNames = {
 const gfxSetting = v => (v === false || v === 'off' ? 'off' : v === 'save' ? 'save' : 'std');
 const glassSetting = v => (v === 'off' || v === 'light' ? v : 'std');
 const GFX_LABEL = Object.freeze({ off: '關', save: '省電', std: '標準' });
-let gfxStepped = false, gfxShown = null; // 標準 stepped down since the setting last changed (the stage's onGfxLevel; any change starts 標準 from level 1 again, odin-gfx)
+let gfxStepped = 0; // the level of the stage's quality balancer (odin-balance.mjs onLevel): 0 nothing held back
 const damageFloatFontFamilies = Object.freeze({
   classic: 'Tahoma, Arial, sans-serif',
   traditional: '"Microsoft JhengHei", "Noto Sans TC", sans-serif',

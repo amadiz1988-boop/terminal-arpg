@@ -856,6 +856,8 @@
     "odin-gfx-smoke.mjs",
     "odin-gfx-thunder.mjs",
     "odin-gfx-weather.mjs",
+    "odin-balance-feed.mjs",
+    "odin-balance.mjs",
     "odin-glass-glsl.mjs",
     "odin-glass-stage.mjs",
     "odin-glass.mjs",
