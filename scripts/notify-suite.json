@@ -121,6 +121,8 @@
     "scripts/test-g211-odin-glass-browser.mjs",
     "scripts/test-g211-odin-glass-wipe.mjs",
     "scripts/test-g211-odin-strike-browser.mjs",
+    "scripts/test-g211-odin-strike-link.mjs",
+    "scripts/test-g211-odin-strike-page.mjs",
     "scripts/test-g211-odin-strike.mjs",
     "scripts/test-g211-odin-gr2.mjs",
     "scripts/test-g211-odin-hair-attack-mutations.mjs",
