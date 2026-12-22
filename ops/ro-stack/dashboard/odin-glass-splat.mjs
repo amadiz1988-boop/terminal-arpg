@@ -15,6 +15,7 @@ export const SPLAT = Object.freeze({
   allS: 7.9, spreadS: 1.8, // 從第一塊起飛算，幾秒內全部清空（使用者上限 8 秒）；最後一塊最晚幾秒起飛
   life: Object.freeze([4.6, 6.4]), peelS: 1.15, dryS: 1.2, // 撞上後幾秒開始剝落；剝下來翻掉、果凍乾掉各花多久
   strike: Object.freeze([3, 4, 5]), sizes: Object.freeze([0.30, 0.232, 0.19, 0.157, 0.135]), // 斷界一次幾塊；由大到小各多大（整隻的長邊，√寬高比的倍數）＝遠近感
+  cutS: 2.5, faceS: 0.7, // 沉浸鏡頭切走：黏著的最多再留幾秒；切完剛好蓋住主角的臉，幾秒內淡掉
   jelly: Object.freeze([4, 6]), blob: Object.freeze([0.019, 0.031]), // 沒有可以貼的怪：噴幾團小果凍、一團多大（半徑，√寬高比的倍數）
 });
 const TAU = Math.PI * 2;
@@ -46,11 +47,11 @@ export function landing(rnd, { asp, hero, body, avoid, taken = [], side = 0, R, 
 export function howToCut(n, rnd) {
   const list = []; if (n >= 3 && rnd() < 0.55) { list.push('both'); n -= 2; } if (n >= 2 && rnd() < 0.4) { list.push('whole'); n--; } if (n >= 2 && rnd() < 0.5) { list.push('corner'); n--; } while (n-- > 0) list.push('half'); return list.sort(() => rnd() - 0.5);
 }
-// 斷界收尾：這一次噴什麼。victims：倒下的怪 [{ id, job, col, w、h 圖的大小（像素）, flat 可不可以貼, pic, ang 玩家那一刀劃過牠的方向 }]；last：上一次的結果（連續兩次的塊數與第一塊的邊都不一樣）；few：省電，一塊＋幾滴
+// 斷界收尾：這一次噴什麼。victims：倒下的怪 [{ id, job, col, w、h 圖的大小（像素）, flat 可不可以貼, pic, ang 玩家那一刀劃過牠的方向, seen 現在在不在畫面裡（在的優先） }]；last：上一次的結果（連續兩次的塊數與第一塊的邊都不一樣）；few：省電，一塊＋幾滴
 // → { mobs 貼扁幾塊, jelly 幾團, first, list: [{ kind 'mob'｜'jelly', victim, piece, at 幾秒後起飛, until 幾秒時一定要沒了, x, y, R, hw, hh, run, slow }] }（照起飛順序）
 export function planStrike(victims, view, rnd, last = null, few = false) {
-  const { asp } = view, U = Math.sqrt(asp), pool = [...victims].sort(() => rnd() - 0.5), kinds = new Map(), flats = [], taken = [], list = [], bulk = v => Math.max(v.w, v.h), first = last?.first ? -last.first : rnd.sign();
-  for (const v of pool) if (v.flat) { if (!kinds.has(v.job)) kinds.set(v.job, []); kinds.get(v.job).push(v); } for (let n = 0, more = true; more; n++) { more = false; for (const g of kinds.values()) if (g[n]) { flats.push(g[n]); more = true; } } // 先一種一隻，不夠才重複
+  const { asp } = view, U = Math.sqrt(asp), away = v => Number(v.seen === false), pool = [...victims].sort(() => rnd() - 0.5).sort((a, b) => away(a) - away(b)), flats = [], taken = [], list = [], bulk = v => Math.max(v.w, v.h), first = last?.first ? -last.first : rnd.sign();
+  for (const far of [0, 1]) { const kinds = new Map(); for (const v of pool) if (v.flat && away(v) === far) { if (!kinds.has(v.job)) kinds.set(v.job, []); kinds.get(v.job).push(v); } for (let n = 0, more = true; more; n++) { more = false; for (const g of kinds.values()) if (g[n]) { flats.push(g[n]); more = true; } } } // 畫面裡的先；先一種一隻，不夠才重複
   const want = few ? 1 : rnd.pick(SPLAT.strike.filter(n => n !== last?.mobs)), hows = few ? ['half'] : howToCut(want, rnd), cast = [...flats.slice(0, hows.length).sort((a, b) => bulk(b) * rnd.in(0.7, 1.3) - bulk(a)), ...flats.slice(hows.length)]; // 本來就大的怪多半貼得大；後面的是候補（前面的放不下、兩半變成一塊時補上）
   cast.forEach((v, i) => {
     if (list.length >= want) return; const how = hows[i] ?? 'half', pieces = cutUp(v.pic, how, v.ang, rnd), px = SPLAT.sizes[few ? 1 : Math.min(i, SPLAT.sizes.length - 1)] * U * rnd.in(0.93, 1.07) / bulk(v) * (how === 'whole' ? 1 : 1.16), side = i % 2 ? -first : first; let mate = null; // px：圖的一個像素多大
@@ -60,14 +61,15 @@ export function planStrike(victims, view, rnd, last = null, few = false) {
         const hw = piece.w * px / 2, hh = piece.h * px / 2, R = Math.max(hw, hh) * 1.05, [dx, dy] = [0, 1].map(k => (piece.at[k] - pieces[0].at[k]) * px), far = Math.hypot(dx, dy) || 1, apart = 1.6 + 0.035 / far, x = mate.x + dx * apart * 1.15 + rnd.in(-0.012, 0.012), y = mate.y - dy * apart - rnd.in(0, 0.02);
         if (x > hw && x < asp - hw && y < 0.95 && clearOf(x, y, R, 0.12, view) && !taken.some(t => t !== mate && Math.hypot(x - t.x, y - t.y) < R + t.R)) { taken.push({ x, y, R }); list.push({ kind: 'mob', victim: v, piece, x, y, R: Math.min(hw, hh), hw, hh, run: down0, slow: y > mate.y ? rnd.in(0.45, 0.7) : rnd.in(1.25, 1.5), with: mate.q }); return; }
       }
-      for (const [z, down, where] of [[1, down0, side], [0.9, 0.14, side], [0.8, 0.08, 0], [0.62, 0.04, 0], [0.48, 0.03, 0]]) { // 窄的手機：先縮短要滑的路，再縮小、換邊
-        const hw = piece.w * px * z / 2, hh = piece.h * px * z / 2, p = landing(rnd, { ...view, taken, side: where, R: Math.max(hw, hh) * 1.12, inset: 0.9 * hw / Math.max(hw, hh), run: down }); if (!p) continue;
+      for (const [z, down, where, low] of [[1, down0, side], [0.9, 0.14, side], [0.8, 0.08, 0], [0.62, 0.04, 0, 0.3], [0.48, 0.03, 0, 0.2]]) { // 窄的手機：先縮短要滑的路，再縮小、換邊；主角特寫時可以貼到下面兩角
+        const hw = piece.w * px * z / 2, hh = piece.h * px * z / 2, p = landing(rnd, { ...view, taken, side: where, R: Math.max(hw, hh) * 1.12, inset: 0.9 * hw / Math.max(hw, hh), run: down, low }); if (!p) continue;
         const q = { kind: 'mob', victim: v, piece, ...p, R: Math.min(hw, hh), hw, hh, run: Math.max(down, 0.16) }; taken.push(p); list.push(q); if (!n && z === 1) mate = { ...p, q }; break;
       }
     });
   });
   const mobs = list.length, blobs = few ? (mobs ? 0 : 2) : mobs >= 3 && flats.length >= 3 ? 0 : rnd.int(...SPLAT.jelly) - mobs; // 可以貼的不到三隻：有幾隻貼幾隻，其餘小果凍補（顏色取自這一刀倒下的怪，先挑不貼的那些）
   for (let i = 0; i < blobs && pool.length; i++) { const others = pool.filter(v => !v.flat), v = (others.length ? others : pool)[i % (others.length || pool.length)], R = rnd.in(...SPLAT.blob) * U, p = landing(rnd, { ...view, taken, side: i % 2 ? -first : first, R: R * 2.2, run: 0.12 }); if (p) { taken.push(p); list.push({ kind: 'jelly', victim: v, x: p.x, y: p.y, R, run: rnd.in(0.1, 0.18) }); } }
+  if (!list.length && pool.length) { const R = SPLAT.blob[1] * U, p = landing(rnd, { ...view, body: [0.03, 0.03, 0.03], R: R * 2.2, run: 0.03, low: 0.2 }); if (p) list.push({ kind: 'jelly', victim: pool[0], x: p.x, y: p.y, R, run: 0.1 }); } // 主角佔滿畫面、哪裡都放不下：有怪倒下就至少一團
   const k = Math.sqrt(Math.min(1, SPLAT.area / Math.max(1e-6, coverOf(list, asp)))); for (const q of list) for (const f of ['R', 'hw', 'hh']) if (q[f]) q[f] *= k; // 超過上限就整批等比縮小
   const pairs = list.filter(q => q.with), order = list.filter(q => !q.with).sort(() => rnd() - 0.5); let t = 0; order.forEach((q, i) => { if (i) t += rnd.in(0.24, 0.55); q.at = t; }); // 啪、啪、啪：先後錯開，大小順序隨機；另一半緊跟著
   const squeeze = Math.min(1, SPLAT.spreadS / Math.max(t, 0.01)); for (const q of order) q.at *= squeeze; for (const q of pairs) { q.at = q.with.at + rnd.in(0.07, 0.13); delete q.with; } for (const q of list) { q.until = SPLAT.allS; q.slow = (q.slow ?? 1) * mix(0.75, 1.1, clamp((0.93 - q.y) / 0.5)); } // 上面的滑慢一點、下面的快一點：不會一路疊到別人身上
@@ -89,10 +91,10 @@ const bounce = (t, k, w = 25) => 1 + k * Math.exp(-7.2 * t) * Math.cos(w * t);
 // on：hit(s) 撞上那一刻、slide(s) 又開始滑、fall(s) 怪剝落（聲音、震動）。env（每幀，odin-glass.mjs around）：asp、rain 0～1、fog(u, v) 那一點的霧、clear(ax, ay, bx, by, r) 把玻璃裡面的霧擦開（沿用手指的擦痕圖）
 export function createSplats({ rnd = rng(1), on = {} } = {}) {
   const list = []; let calm = false;
-  // q：planStrike 的一筆；from：起飛的地方 { x, y, k }（k＝那時看起來是撞上時的幾倍大）；col：果汁色；cell：圖集哪一格（貼扁的圖備好了才有）
-  function add(q, { from, col, asp }) {
-    if (list.length >= SPLAT.max) return null; const mob = q.kind === 'mob', { hw = q.R, hh = q.R, piece } = q, tilt = mob ? rnd.in(0.05, piece.cut ? 0.2 : 0.36) * rnd.sign() : 0, chord = piece?.chord, c = Math.cos(tilt), sn = Math.sin(tilt), out = (x, y) => [(c * x * hw - sn * y * hh) * 1.26, (sn * x * hw + c * y * hh) * 0.84]; // 切過的轉少一點：切口還看得出是那一刀的方向
-    const s = { kind: q.kind, piece: piece ?? null, col, cell: null, box: null, turned: false, asp, x0: q.x, y0: q.y, x: q.x, y: q.y, R: q.R, hw, hh, run: q.run, seed: rnd(), wait: q.at ?? 0, age: 0, until: q.until ?? Infinity, fly: rnd.in(...SPLAT.fly) * (from.k > 0.45 ? 0.75 : 1), from, t: -1, tilt, spin: rnd.sign() * rnd.in(0.9, 1.4) * TAU,
+  // q：planStrike 的一筆；aim()：起飛那一刻從哪裡來 { x, y, k }（k＝那時看起來是撞上時的幾倍大；鏡頭會動，所以要飛了才問）；col：果汁色；cell：圖集哪一格（貼扁的圖備好了才有）
+  function add(q, { from: aim, col, asp }) {
+    if (list.length >= SPLAT.max) return null; const from = typeof aim === 'function' ? aim() : aim, mob = q.kind === 'mob', { hw = q.R, hh = q.R, piece } = q, tilt = mob ? rnd.in(0.05, piece.cut ? 0.2 : 0.36) * rnd.sign() : 0, chord = piece?.chord, c = Math.cos(tilt), sn = Math.sin(tilt), out = (x, y) => [(c * x * hw - sn * y * hh) * 1.26, (sn * x * hw + c * y * hh) * 0.84]; // 切過的轉少一點：切口還看得出是那一刀的方向
+    const s = { kind: q.kind, piece: piece ?? null, col, cell: null, box: null, turned: false, asp, x0: q.x, y0: q.y, x: q.x, y: q.y, R: q.R, hw, hh, run: q.run, seed: rnd(), wait: q.at ?? 0, age: 0, until: q.until ?? Infinity, fly: rnd.in(...SPLAT.fly) * (from.k > 0.45 ? 0.75 : 1), from, aim: typeof aim === 'function' ? aim : null, t: -1, tilt, spin: rnd.sign() * rnd.in(0.9, 1.4) * TAU,
       stick: rnd.in(...SPLAT.stick) + (mob ? 0.3 : 0), life: rnd.in(...SPLAT.life), slip: 0, gone: 0, v: 0, want: 0, hold: 0, go: false, st: 1, stv: 0, mass: 1, film: 0, thin: 0, dry: 0, off: null, grip: 1, dead: false, back: 0, side: 0, rubbed: -1, smear: null, veil: 0, said: false };
     s.life = Math.max(1.5, Math.min(s.life, s.until - s.wait - s.fly - (mob ? SPLAT.peelS : SPLAT.dryS))); // 晚到的早一點開始收：全部在同一個時限前清空
     s.slip = s.run / Math.max(1, (s.life - s.stick - 0.6) * 0.72) * (q.slow ?? 1); // 走走停停（大約一半時間在滑、越滑越快），剛好滑到收掉的時候走完 run；兩半各滑各的
@@ -112,7 +114,7 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
     const { asp, rain = 0, fog = () => 0, clear } = env, mob = s.kind === 'mob'; if (s.wait > 0) { s.wait -= dt; return; }
     if (mob && s.cell === null) return; // 圖還沒備好：等下一格
     if (calm) { s.t = Math.max(0, s.t) + dt; s.film = 0; if (s.t > 3.6) s.dead = true; return; } // 減少動態：不飛、不滑，淡入、停、淡出
-    if (s.t < 0) { s.at = (s.at ?? 0) + dt / s.fly; s.veil = fog(s.x0 / asp, s.y0); if (s.at >= 1) land(s, env); return; }
+    if (s.t < 0) { if (s.at === undefined && s.aim) s.from = s.aim(); s.at = (s.at ?? 0) + dt / s.fly; s.veil = fog(s.x0 / asp, s.y0); if (s.at >= 1) land(s, env); return; }
     s.t += dt; s.back += dt; if (s.smear && (s.smear.a -= dt / 0.9) <= 0) s.smear = null; s.thin = Math.min(1, s.thin + rain * dt / 3.4); s.veil = fog(s.x / asp, s.y);
     for (const b of s.far) { if (s.t < b.drip) continue; b.v = Math.min(0.4, b.v + (0.05 + 0.5 * rain) * dt); b.down += b.v * dt; b.keep = Math.max(0, b.keep - dt * (0.42 + 1.3 * rain)); }
     for (const b of s.drips) if (s.t > b.wait && b.long < b.most) b.long += b.v * (0.35 + 0.65 * Math.sin(s.t * 3 + b.x * 90) ** 2) * (1 + rain) * dt; // 也是走走停停
@@ -147,7 +149,13 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
   const at = (u, v, asp) => list.some(s => s.t >= 0 && s.wait <= 0 && s.off === null && (Math.hypot((u * asp - s.x) / (s.hw * 1.5), (v - s.y) / (s.hh * 1.3)) < 1 || (s.film > 0.1 && v < s.y0 && v > s.y && Math.abs(u * asp - wander(s, s.y0 - v)) < s.R)));
   // 鏡頭切走、下一刀開始劃：全部在 S 秒內淡掉；還在飛、還沒飛的就不來了
   const fade = (S = 0.35) => { for (const s of list) if (s.t < 0) s.dead = true; else s.cut ??= S; };
-  return { list, add, step, rub, at, fade, clear() { list.length = 0; }, calm(on) { calm = Boolean(on); }, live: () => list.length > 0, isCalm: () => calm };
+  // 沉浸鏡頭切到別的角度：玻璃是同一塊，黏著的繼續滑，最多再留 S 秒就自己剝落、乾掉；還在飛、還沒飛的不來了（不能在新鏡頭裡閃一下）。
+  // 剛好一塊都還沒黏上：從新鏡頭看過去的方向重飛，不會整刀都沒有。hide(s)：切完剛好擋住主角的臉，淡快一點
+  function cut(hide = () => false, S = SPLAT.cutS) {
+    const stuck = list.some(s => s.t >= 0);
+    for (const s of list) { if (s.t < 0) { if (stuck) s.dead = true; else s.at = undefined; continue; } s.until = Math.min(s.until, s.age + S); s.life = Math.min(s.life, s.t + S - (s.kind === 'mob' ? SPLAT.peelS : SPLAT.dryS) - 0.1); if (hide(s)) s.cut ??= SPLAT.faceS; }
+  }
+  return { list, add, step, rub, at, fade, cut, clear() { list.length = 0; }, calm(on) { calm = Boolean(on); }, live: () => list.length > 0, isCalm: () => calm };
 }
 
 // ---- 這一刻每一塊的樣子 ----
