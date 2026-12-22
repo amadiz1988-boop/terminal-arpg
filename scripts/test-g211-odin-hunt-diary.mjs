@@ -132,6 +132,7 @@ void test('strike rows (R42, the user\'s iPhone cast in silence): written throug
   d.frame(0, 16, false); for (let i = 0; i < 4; i++) noteDiary('strike', { snd: `${snd}${i}`, account: 'x' }); play(d, 16, 400016); // 40 ticks after the last one
   const kept = rows(storage); assert.equal(kept.length, DIARY.keep, 'the size limit holds'); assert.deepEqual(kept.filter(r => r.kind === 'strike').map(r => r.snd), [1, 2, 3].map(i => `${snd}${i}`)); assert.equal(kept.at(-1).kind, 'tick'); assert.deepEqual(Object.keys(kept[0]).sort(), ['kind', 'snd', 't']);
   win.dispatchEvent(new Event('pagehide')); const next = p.page(), sent = takeHuntDiary(next); assert.equal(sent.unclean, false, 'a normal end is not a crash'); assert.deepEqual(sent.rows.map(r => r.kind), ['strike', 'strike', 'strike']); assert.equal(takeHuntDiary(next), null, 'once');
+  const q = phone(), other = window(); createHuntDiary({ storage: q.page(), win: other }); noteDiary('film', { step: 'travel', filmMs: 180 }); other.dispatchEvent(new Event('pagehide')); const film = takeHuntDiary(q.page()); assert.deepEqual([film.unclean, film.rows.map(r => [r.kind, r.step, r.filmMs])], [false, [['film', 'travel', 180]]], 'a film row (phone-std 8e) is sent after a normal end too');
   const bad = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'strike', snd: '<script>' }, { kind: 'strike', snd: 'x'.repeat(401) }] }); assert.deepEqual(bad.rows, [{ kind: 'strike' }, { kind: 'strike' }]);
 });
 

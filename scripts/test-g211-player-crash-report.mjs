@@ -101,6 +101,8 @@ test('--strike：斷界每一刀的聲音紀錄，一刀一行；正常離開送
   try {
     writeFileSync(path.join(dir, 'web-experience-telemetry-1.ndjson'), [crash({ rows: [row, tick(0)], charId: 7 }), crash({ unclean: false, rows: [{ ...row, t: T0 + 60000 }], charId: 8, isTest: true }), crash({ unclean: false, rows: [{ ...row, t: T0 - 9 * 86400000 }] })].map(l => JSON.stringify(l)).join('\n'));
     const out = []; assert.equal(main(['--strike', '--days', '1', '--dir', dir], { print: l => out.push(l), now: T0 + 120000 }), 0); assert.equal(out.length, 2); assert.match(out[0], /角色 7 iOS Safari 18｜draw:1\/1~0\.41 cut:0\/1-gonex1$/); assert.match(out[1], /角色 8（測試）/);
+    writeFileSync(path.join(dir, 'web-experience-telemetry-2.ndjson'), JSON.stringify(crash({ unclean: false, rows: [{ kind: 'film', t: T0, step: 'travel', filmMs: 180 }, { kind: 'film', t: T0, step: 'servicewait' }], charId: 9 })));
+    const film = []; main(['--film', '--days', '1', '--dir', dir], { print: l => film.push(l), now: T0 + 120000 }); assert.deepEqual(film.map(l => l.split('｜')[1]), ['travel 180 毫秒', 'servicewait 走備用畫面'], '過場影片按下到第一格（phone-std 8e）');
     const crashes = []; main(['--days', '1', '--dir', dir], { print: l => crashes.push(l), now: T0 + 120000 }); assert.match(crashes[0], /疑似當機 1 次/, '正常離開的不算當機');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

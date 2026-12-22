@@ -4,6 +4,7 @@
 //   node scripts/player-crash-report.mjs --new --state <檔> [--dir <runtime>/dashboard]：只列上次之後新增的真人疑似當機，同類（裝置＋模式＋地圖）一行附次數；沒有就不輸出、exit 0。
 //   node scripts/player-crash-report.mjs --days N [--dir ...]：最近 N 天的真人疑似當機，同樣分組（滾動檔只保留約一天，見 production-telemetry.mjs hotWindowMs）。
 //   node scripts/player-crash-report.mjs --strike --days N [--dir ...]：諸神黃昏斷界每一刀的聲音有沒有響（R42；真機日記的 strike 那幾筆，玩家下次開頁才送來；測試帳號也列、標出來）。
+//   node scripts/player-crash-report.mjs --film --days N [--dir ...]：過場影片按下到第一格幾毫秒（phone-std 8e；travel＝彩虹橋、service＝服務，加 wait＝影片沒趕上、走備用畫面），列法同上。
 // 其他報表測試帳號（is_test、UA 含 G211TEST）一律不列。對照同一時間的伺服器重啟（含部署換版：每次都重開 dashboard），來源是 dashboard 每次啟動的 *.out.log 第一行 at。
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -71,9 +72,10 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
     return 0;
   }
   const days = Number(arg('--days'));
-  if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N 或 --strike --days N');
-  if (argv.includes('--strike')) {
-    for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === 'strike' && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${r.snd ?? '沒有內容'}`);
+  if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N、--strike --days N 或 --film --days N');
+  const kind = ['strike', 'film'].find(k => argv.includes(`--${k}`));
+  if (kind) {
+    for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === kind && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${kind === 'film' ? `${r.step ?? '?'} ${r.filmMs === undefined ? '走備用畫面' : `${r.filmMs} 毫秒`}` : r.snd ?? '沒有內容'}`);
     return 0;
   }
   const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));

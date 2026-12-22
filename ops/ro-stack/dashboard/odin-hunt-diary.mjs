@@ -72,7 +72,7 @@ function carry(storage) {
   carried.set(storage, { rows: read(storage), dev: read(storage, `${DIARY.key}.dev`) });
   try { storage.removeItem(DIARY.key); storage.removeItem(`${DIARY.key}.dev`); } catch { /* storage refused */ }
 }
-// 下次開頁：上一頁最後一筆不是 hide（可見中沒有正常離開）＝疑似當機，整份回一筆。正常離開只回斷界那幾筆（unclean false，當機報表不算它），沒有就 null。
+// 下次開頁：上一頁最後一筆不是 hide（可見中沒有正常離開）＝疑似當機，整份回一筆。正常離開只回斷界與過場影片那幾筆（unclean false，當機報表不算它），沒有就 null。
 const NAV = /^(?:navigate|reload|back_forward|prerender)$/;
 const navType = () => { try { return globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type; } catch { return undefined; } };
 export function takeHuntDiary(storage, now = Date.now(), nav = navType()) {
@@ -81,7 +81,7 @@ export function takeHuntDiary(storage, now = Date.now(), nav = navType()) {
   const { rows, dev } = carried.get(storage); carried.set(storage, { rows: [], dev: null });
   if (!rows.length) return null;
   const last = rows.at(-1)?.t, unclean = rows.at(-1)?.kind !== 'hide';
-  return normalizeHuntDiag({ actionId: ACTION, timestamp: now, unclean, rows: unclean ? rows : rows.filter(r => r?.kind === 'strike'), dev, nav, gapS: typeof last === 'number' ? (now - last) / 1000 : undefined });
+  return normalizeHuntDiag({ actionId: ACTION, timestamp: now, unclean, rows: unclean ? rows : rows.filter(r => r?.kind === 'strike' || r?.kind === 'film'), dev, nav, gapS: typeof last === 'number' ? (now - last) / 1000 : undefined });
 }
 // 連線被其他視窗接管（頁面留著、不離開）＝正常：寫 hide、之後不再記；在這裡繼續（continueHere）才恢復。
 export function pauseDiary(on) { if (on) page.current?.note('hide'); page.paused = Boolean(on); if (!on) page.current?.note('show'); }
