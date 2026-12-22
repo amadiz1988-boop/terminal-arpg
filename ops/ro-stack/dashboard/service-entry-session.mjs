@@ -252,7 +252,13 @@ export class ServiceEntrySession {
         // A row for this request that names another character or action decides too (SERVICE_RECEIPT_MISMATCH below): with no
         // deadline failure (W2 fix5) waiting longer could not fix it.
         const liveVerdict = (c, live) => {
-          if (serviceKind !== 'JOB_CHANGE') return serviceEntryLiveVerdict(c, intent, live);
+          if (serviceKind !== 'JOB_CHANGE') {
+            // PK-N5 2b: Native sends the receipt, then the window's snapshot, then the push of the receipt's revision
+            // (persistent_agent_service.cpp tick_service_entry). A new entry opens, and reads its list, once that push is here: the
+            // server holds the snapshot by then. No revision pushed at all (Native without #63): the receipt alone, as before.
+            const verdict = serviceEntryLiveVerdict(c, intent, live);
+            return verdict === 'READY' && !raw && live.rev < c.resultingRevision ? 'WAIT' : verdict;
+          }
           const snapshot = jobChangeSnapshot({command: c, intent, live});
           return snapshot.consistent ? 'READY' : snapshot.reason;
         };
