@@ -54,6 +54,10 @@ function rig({ webgl }) { // runs in the page before its scripts
     globalThis.__gls.push({ gl: new WeakRef(gl), asked: options });
     return gl;
   };
+  globalThis.__textures = new Map(); // live textures -> bytes
+  const { texStorage2D: store, deleteTexture: drop } = WebGL2RenderingContext.prototype;
+  WebGL2RenderingContext.prototype.texStorage2D = function (target, levels, format, w, h) { let bytes = 0; for (let i = 0; i < levels; i++) bytes += Math.max(1, w >> i) * Math.max(1, h >> i) * 4; globalThis.__textures.set(this.getParameter(this.TEXTURE_BINDING_2D), bytes); return store.apply(this, arguments); };
+  WebGL2RenderingContext.prototype.deleteTexture = function (t) { globalThis.__textures.delete(t); return drop.apply(this, arguments); };
   const draw = WebGL2RenderingContext.prototype.drawArraysInstanced;
   WebGL2RenderingContext.prototype.drawArraysInstanced = function () { globalThis.__draws++; return draw.apply(this, arguments); };
   // The canvas as drawn, read in the task of the draw (the buffer is not preserved): [r, g, b, a] at CSS points of the viewport.
@@ -138,13 +142,14 @@ const boxes = page => page.evaluate(selector => {
   globalThis.__tick(34);
   const alpha = globalThis.__pixels(canvas, points.map(p => [p[2], p[3]])), c = canvas.getBoundingClientRect(), edge = (k, f) => f(...list.map(b => b.r[k]));
   const spare = [edge('left', Math.min) - c.left, edge('top', Math.min) - c.top, c.right - edge('right', Math.max), c.bottom - edge('bottom', Math.max)];
-  return { pieces: list.length, checked: points.length, spare, pixels: canvas.width * canvas.height, scale: canvas.width / c.width,
+  return { pieces: list.length, checked: points.length, spare, pixels: canvas.width * canvas.height, scale: canvas.width / c.width, textures: [...globalThis.__textures.values()].reduce((a, v) => a + v, 0),
     wrong: points.flatMap((p, i) => ((p[4] ? alpha[i][3] < 250 : alpha[i][3] > 5) ? [`${p[0]} ${p[1]} ${p[2].toFixed(1)},${p[3].toFixed(1)} alpha ${alpha[i][3]}`] : [])) };
 }, PIECES);
 const onItsBoxes = (got, pieces, what) => {
   assert.deepEqual(got.wrong, [], what); assert.equal(got.pieces, pieces, what); assert.ok(got.checked > pieces * 5, what);
   assert.ok(got.spare.every(v => v >= 0 && v <= 3), `${what}: the canvas is the pieces' common box and no more (${got.spare.map(v => v.toFixed(1))})`);
   assert.ok(got.pixels <= MAX_PIXELS * 1.01 || got.scale <= 1.001, `${what}: ${got.pixels} pixels`);
+  assert.ok(got.textures > 0 && got.textures < 1.05 * 1048576, `${what}: ${got.textures} bytes of textures`);
 };
 
 export const CHECKS = {

@@ -2,7 +2,7 @@
 // The backdrop is the scene picture the page chose (.auth::before) and the moving layer over it (login-ambient.js). That layer's own frame drives
 // the glass (its canvas.painted hook, after each draw), so there is no second clock: no scene frame, no glass frame (hidden tab included).
 // The glass exists only while the login page is on screen: entering the game gives back the canvas, the textures and the context.
-import { createLiquidGlass } from './liquid-glass.mjs';
+import { backdropScale, createLiquidGlass } from './liquid-glass.mjs';
 
 // Painted in this order: a field or key lies on its panel. The two top-right controls keep their markup, so they are named by id.
 const PIECES = [['.lg-panel', 'panel'], ['.lg-field, .lg-note', 'field'], ['.lg-key', 'key'], ['.lg-chip, #loginServerStatus, #authAudio', 'chip']];
@@ -31,11 +31,12 @@ export function mountLiquidLogin(auth) {
     glass?.destroy(); glass = null;
     scene?.close(); scene = null;
   }
-  // The scene picture (already in the browser's cache) at the size the glass reads it, half a CSS px. From the file's bytes, so it decodes off the main
+  // The scene picture (already in the browser's cache) at the size the glass reads it. From the file's bytes, so it decodes off the main
   // thread; an <img> would decode in a task of the page (28 ms) and keep its full copy (941 x 1672, 6 MB and more on the graphics card).
   async function load(src) {
     const file = await (await fetch(src, { cache: 'force-cache' })).blob();
-    return createImageBitmap(file, { resizeHeight: Math.ceil(Math.max(innerHeight, cover ? (innerWidth * 9) / 16 : 0) / 2), resizeQuality: 'medium' }); // the width follows
+    const height = Math.max(innerHeight, cover ? (innerWidth * 9) / 16 : 0) * backdropScale(innerWidth, innerHeight);
+    return createImageBitmap(file, { resizeHeight: Math.ceil(height), resizeQuality: 'medium' }); // the width follows
   }
   async function start(src) {
     const mine = turn, bitmap = await load(src).catch(() => null);

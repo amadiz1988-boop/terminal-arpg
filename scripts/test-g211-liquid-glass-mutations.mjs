@@ -24,6 +24,7 @@ export const MUTANTS = [
   ['no pixel budget', CORE, ', Math.sqrt(MAX_PIXELS / (w * h))', '', PLACE],
   ['budget wins over the screen\'s own pixels', CORE, 'const scale = Math.max(1, ', 'const scale = Math.max(0, ', PLACE, s => s.replace('const MAX_PIXELS = 560_000', 'const MAX_PIXELS = 300_000')],
   ['no upper limit on the pixel ratio', CORE, 'devicePixelRatio || 1, MAX_DPR, ', 'devicePixelRatio || 1, ', PLACE, s => s.replace('const MAX_PIXELS = 560_000', 'const MAX_PIXELS = 1_500_000')],
+  ['a large screen gets a large backdrop', CORE, 'Math.min(0.5, Math.sqrt(MAX_BACKDROP / (w * h)))', '0.5', PLACE],
   ['right edge of the common box lost', CORE, 'right = Math.max(right, x + w)', 'right = Math.max(right, x)', PLACE],
   ['bottom edge of the common box lost', CORE, 'bottom = Math.max(bottom, y + h)', 'bottom = Math.max(bottom, y)', PLACE],
   ['scene textures kept after a resize', CORE, 'if (host.clientWidth === W && host.clientHeight === H) return;', 'if (W) return;', PLACE],

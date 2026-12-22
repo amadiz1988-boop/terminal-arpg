@@ -29,7 +29,9 @@ const SLOW_MS = 50, SLOW_FRAMES = 60; // a median gap over 50 ms for 60 frames: 
 const REST_LOOKS = 3; // this many looks at the DOM in a row without a change: leave it alone until the next event
 // Memory budget (12/22, MEMORY-TRACKER M64: +10 MB): the canvas is only as large as the pieces' common box and holds at most this many pixels
 // (2.2 MB a buffer, a browser keeps three). The rim is a soft 2 px line, so 1.5 to 2 pixels per CSS px draw it like 3.
-const MAX_PIXELS = 560_000, MAX_DPR = 2;
+const MAX_PIXELS = 560_000, MAX_DPR = 2, MAX_BACKDROP = 160_000;
+// The backdrop is read at half a CSS px, on a large screen coarser: frosted glass shows no more.
+export const backdropScale = (w, h) => Math.min(0.5, Math.sqrt(MAX_BACKDROP / (w * h)));
 
 // Light comes from the upper left and sways slowly (the approved -2.2 +- 0.5 rad, 7.9 s).
 const lightAt = seconds => { const a = -2.2 + 0.5 * Math.sin(seconds * 0.8); return [Math.cos(a), Math.sin(a)]; };
@@ -121,7 +123,8 @@ export function createLiquidGlass({ host, before = null, paint, onReady = () => 
   function resize() {
     if (host.clientWidth === W && host.clientHeight === H) return;
     W = host.clientWidth; H = host.clientHeight;
-    small.width = Math.max(2, Math.ceil(W / 2)); small.height = Math.max(2, Math.ceil(H / 2));
+    const k = backdropScale(W, H);
+    small.width = Math.max(2, Math.ceil(W * k)); small.height = Math.max(2, Math.ceil(H * k));
     for (const t of Object.values(tex)) gl.deleteTexture(t);
     const half = [Math.ceil(small.width / 2), Math.ceil(small.height / 2)];
     tex = { scene: texture(small.width, small.height), across: texture(...half), frost: texture(...half, 1 + Math.floor(Math.log2(Math.max(...half)))) };
