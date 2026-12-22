@@ -113,7 +113,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(() => {",
-  "interval::ops/ro-stack/dashboard/app.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",
+  "interval::ops/ro-stack/dashboard/player-minimap.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",
   "interval::ops/ro-stack/dashboard/app.js::streamWatchdog = setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",

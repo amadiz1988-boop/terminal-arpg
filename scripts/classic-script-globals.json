@@ -1734,6 +1734,240 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapField",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTerrain",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapFieldName",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapStateVersion",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTracks",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "webExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapFrame",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTelemetryLastAt",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapFreshnessTimer",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTelemetryLastPosition",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "mapDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "sendWebExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapLive",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastLiveHp",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSeenStream",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapLastPaint",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "logPositionLabel",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTerrainKey",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoData",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapFreshnessTelemetryLastAt",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "stateStream",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "noteMinimapDeliveryGap",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "parseFld2",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "minimapCombatObserved",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "damageFlashUntil",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamWaiting",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSeenAt",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapPlayerStale",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapFieldError",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapOriginalManager",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamHeartbeatMs",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "ensureMap",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "paintMinimap",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "syncMinimapCanvas",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "ensureOriginalMinimapManager",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "updateMinimapTargets",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "sampleMinimapTrack",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
     }
   ]
 }

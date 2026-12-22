@@ -944,6 +944,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-minimap.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-ranking.js",
     "kind": "前端需要"
   },

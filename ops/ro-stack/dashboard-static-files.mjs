@@ -397,6 +397,7 @@ const browserFiles = [
   "player-combat-event.mjs",
   "player-combat-log.js",
   "player-items.js",
+  "player-minimap.js",
   "player-ranking.js",
   "player-showcase.js",
   "player-tables.js",

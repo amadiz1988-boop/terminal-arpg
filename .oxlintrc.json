@@ -109,6 +109,8 @@
         "defaultAudio": "readonly",
         "defaultVisibleChatChannels": "readonly",
         "duration": "readonly",
+        "ensureMap": "readonly",
+        "ensureOriginalMinimapManager": "readonly",
         "equipmentSlotBits": "readonly",
         "equippedItemEntries": "readonly",
         "eventClass": "readonly",
@@ -156,6 +158,7 @@
         "officialCombatSoundRoot": "readonly",
         "officialDamageSources": "readonly",
         "openCardMergeDialog": "readonly",
+        "paintMinimap": "readonly",
         "parseFld2": "readonly",
         "parseServerTiming": "readonly",
         "pct": "readonly",
@@ -177,6 +180,7 @@
         "reportCombatSound": "readonly",
         "reportHuntDiary": "readonly",
         "reportPushApplyFailure": "readonly",
+        "sampleMinimapTrack": "readonly",
         "selectChatChannel": "readonly",
         "selectChatSendChannel": "readonly",
         "selectedCardIdentity": "readonly",
@@ -201,10 +205,12 @@
         "syncAdminSurfaceLink": "readonly",
         "syncAudioControls": "readonly",
         "syncGfxControls": "readonly",
+        "syncMinimapCanvas": "readonly",
         "taskInProgress": "readonly",
         "travelCueKeys": "readonly",
         "travelCueSessions": "readonly",
         "updateDamagePreviewGesture": "readonly",
+        "updateMinimapTargets": "readonly",
         "userMapPlaylist": "readonly",
         "userMapPlaylists": "readonly",
         "webExperienceTelemetry": "readonly",
@@ -378,6 +384,46 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-minimap.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "damageFlashUntil": "writable",
+        "lastLiveHp": "writable",
+        "logPositionLabel": "readonly",
+        "mapDisplayName": "readonly",
+        "mapField": "writable",
+        "mapFieldError": "writable",
+        "mapFieldName": "writable",
+        "mapInfoData": "readonly",
+        "minimapCombatObserved": "writable",
+        "minimapFrame": "writable",
+        "minimapFreshnessTelemetryLastAt": "writable",
+        "minimapFreshnessTimer": "writable",
+        "minimapLastPaint": "writable",
+        "minimapLive": "writable",
+        "minimapOriginalManager": "writable",
+        "minimapPlayerStale": "writable",
+        "minimapStateVersion": "writable",
+        "minimapTelemetryLastAt": "writable",
+        "minimapTelemetryLastPosition": "writable",
+        "minimapTerrain": "writable",
+        "minimapTerrainKey": "writable",
+        "minimapTracks": "readonly",
+        "noteMinimapDeliveryGap": "readonly",
+        "parseFld2": "readonly",
+        "readClassicAsset": "readonly",
+        "sendWebExperienceTelemetry": "readonly",
+        "stateStream": "readonly",
+        "stateStreamHeartbeatMs": "readonly",
+        "stateStreamSeenAt": "readonly",
+        "stateStreamSeenStream": "readonly",
+        "stateStreamWaiting": "readonly",
+        "webExperienceTelemetry": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-ranking.js"
       ],
       "globals": {
@@ -466,6 +512,7 @@
         "ops/ro-stack/dashboard/player-ranking.js",
         "ops/ro-stack/dashboard/player-audio.js",
         "ops/ro-stack/dashboard/player-combat-log.js",
+        "ops/ro-stack/dashboard/player-minimap.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {
