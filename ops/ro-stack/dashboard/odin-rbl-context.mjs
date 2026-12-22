@@ -177,7 +177,7 @@ export function watchContext({ Renderer, getContext, parts = () => [], on, doc =
     SpriteBatch.contextRestored();
     SpriteRenderer.contextRestored?.(); // M43：單畫路徑的 uniform 快取（打包時加，scripts/gen-odin-rbl-bundle.mjs spriteRestore）
     EntityComposer.reset();
-    reloadDamage(gl);
+    try { reloadDamage(gl); } catch (error) { console.error('damage glyphs not reloaded', error); } // 幾個字樣讀不到，不能讓整個畫面回不來
     texturesReset(); // odin-rbl-textures 的解碼／上傳快取
     for (const part of parts()) part?.contextRestored?.();
     on('renewed');
