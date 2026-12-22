@@ -97,7 +97,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   const SpriteRenderer = { size: [0, 0], angle: 0 }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
   w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1 } = {}) => { const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
   const EntityManager = { forEach: cb => { for (const e of w.list) if (cb(e) === false) return; }, render(g, mv, pj, fog, effects) { SpriteBatch.count = 0; say('entities', Boolean(effects)); if (!effects) for (const e of w.list) e.renderEntity(); } };
-  const PostProcess = { prepare() { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { init() { say('init'); }, free() { say('free'); } };
+  const PostProcess = { prepare: () => { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { init() { say('init'); }, free() { say('free'); } };
   const cell = new Float32Array(5), Altitude = { width: 400, height: 400, getCellHeight: (x, y) => -w.ground(x + 0.5, y + 0.5), getCell: (i, j) => { cell.set([w.ground(i, j), w.ground(i + 1, j), w.ground(i, j + 1), w.ground(i + 1, j + 1), 0]); return cell; } };
   w.light = { take: v => { w.taken = v; }, get on() { return w.active; }, sun, lamps, env, uniforms: () => say('light') };
   // 一個人：Legacy renderEntity 的樣子（量身體外框 → 每層 record；玩家＝各層先 capture，最後一張合成圖）
@@ -110,6 +110,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   w.camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   w.shadow = installActorShadow({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: {} }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures: { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 } }, SpriteRenderer, Altitude,
     Camera: { modelView: w.camera }, hero: () => w.hero ?? w.list[0], light: w.light, now: () => w.t });
+  w.pane = () => { const { prepare } = PostProcess, from = calls.length; PostProcess.prepare = () => {}; try { EffectManager.render(gl, 'mv2', 'pj2', null, 0, true); EntityManager.render(gl, 'mv2', 'pj2', null, false); } finally { PostProcess.prepare = prepare; } return calls.slice(from); }; // 沉浸多畫的那一格（odin-hunt-stage.mjs second：自己的 prepare、自己的鏡頭）
   w.frame = (ms = 16) => { w.t += ms; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
   // 地面網格（vendor/rbl Loaders/Ground.js compile：每面 6 點、每點 12 個數；上表面 h0 h1 h3 h3 h2 h0，後面可能跟著前側面與右側面）
@@ -214,7 +215,13 @@ void test('模型做的地板（橋、樓梯、高台）：那幾格不讀底下
   w.ground = bilinear; w.map(200, 200, twist); w.frame(); assert.deepEqual([...decks()], [0], '每塊地面都扭曲');
   w.ground = () => -0.5; w.map(200, 200, () => 0); w.frame(); assert.deepEqual([...decks()], [1], '高半格的檯面（y 往上是負）');
   w.map(200, 200, () => -0.5, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].toSorted((a, b) => a - b), [0, 1], '有一排沒有鋪地面');
-  w.free(); assert.equal(w.shadow.diagnostics().bytes, empty, '離圖：高度表與遮罩都放掉');
+  w.free(); assert.deepEqual(w.shadow.diagnostics().bytes, { ...empty, 貼圖: 0 }, '離圖：高度表與遮罩都放掉');
+});
+
+void test('沉浸分格：多畫的那一格照樣貼影子，但不重算、不記它那個鏡頭看到的剪影（不然主畫面的影子每隔一幀換一個樣子）', () => {
+  const w = world(); let width = 40; w.add({ paint: () => w.put(null, { y: -32, width, height: 75 }) }); w.frame(); w.frame();
+  width = 90; const pane = w.pane(); assert.deepEqual(pane.filter(c => c[0] === 'draw').length, 1, '只有貼地那一筆'); width = 40;
+  assert.deepEqual(bodies(w.rows(w.frame())).map(b => +(b.box[2] * 35).toFixed(0)), [40]);
 });
 
 void test('成本：怪再多也只多一筆繪圖；玩家（各自一張合成圖）一人一筆；只在遮罩範圍內、最多 96 人', () => {
@@ -230,15 +237,20 @@ void test('成本：怪再多也只多一筆繪圖；玩家（各自一張合成
 
 void test('省電／關、診斷關掉：一個 GL 呼叫都不多、遮罩貼圖刪掉；開回來再建', () => {
   const w = world(); w.add(); w.frame(); w.frame(); assert.equal(w.live.size, 2);
-  w.active = false; let f = w.frame(); assert.equal(w.live.size, 0);
+  w.active = false; let f = w.frame(); assert.equal(w.live.size, 0); assert.equal(w.shadow.diagnostics().bytes.貼圖, 0);
   f = w.frame(); assert.deepEqual(f.map(c => c[0]), ['prepare', 'effects', 'entities', 'effects', 'entities']);
   w.active = true; w.frame(); w.frame(); assert.equal(w.live.size, 2);
   w.shadow.force(false); assert.equal(w.taken, false, '舊影子接回去'); w.frame(); assert.equal(w.live.size, 0); assert.equal(w.frame().length, 5); w.shadow.force(null); assert.equal(w.taken, true);
 });
 
+void test('記憶體：最大的地圖、人擠滿時全部加起來不到 4 MB（貼圖 1.8、緩衝區與 JS 各不到 0.5）', () => {
+  const w = world(); w.map(256, 256, () => 0); for (let i = 0; i < 150; i++) w.add({ position: [90 + (i % 20), 90 + Math.floor(i / 7), 0] });
+  w.frame(); w.frame(); const { 貼圖, 緩衝區, JS } = w.shadow.diagnostics().bytes; assert.ok(貼圖 <= 1.9e6 && 緩衝區 <= 0.5e6 && JS <= 0.5e6 && 貼圖 + 緩衝區 + JS < 4 * 1048576, `${貼圖} ${緩衝區} ${JS}`);
+});
+
 void test('有建有刪：換圖、換新的繪圖環境各六輪，存活數不增加；遮罩加暫存全部不到 4 MB', () => {
   const w = world(); w.add();
-  for (let r = 0; r < 6; r++) { w.frame(); w.frame(); assert.equal(w.live.size, 2, `第 ${r + 1} 輪`); assert.equal(w.shadow.diagnostics().bytes < 4 * 1048576, true); w.free(); assert.equal(w.live.size, 0); }
+  for (let r = 0; r < 6; r++) { w.frame(); w.frame(); assert.equal(w.live.size, 2, `第 ${r + 1} 輪`); assert.equal(w.shadow.diagnostics().bytes.貼圖, A.res * A.res * 2); w.free(); assert.equal(w.live.size, 0); }
   w.frame(); w.frame(); w.live.clear(); w.shadow.contextRestored(); assert.equal(w.rows(w.frame()).length, 0, '舊環境的剪影不拿來用'); w.frame(); assert.equal(w.live.size, 2, '新環境重建');
 });
 

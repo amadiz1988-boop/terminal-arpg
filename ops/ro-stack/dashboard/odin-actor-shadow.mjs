@@ -168,7 +168,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   };
 
   // ---- 角色那一輪：記下每個人這一幀畫了哪些圖（SpriteBatch.js:36-48 一筆 24 個 float 的格式）
-  let recording = false, cur = null, original = null, n = 0, fresh = false;
+  let opened = false, recording = false, cur = null, original = null, n = 0, fresh = false;
   const data = [], at = [], textures = [], lay = new Float32Array(A.layers * 12), layTex = [], box = [0, 0, 0, 0];
   let lays = 0, round = 0, people = new WeakMap(); // 實體 → 牠的剪影與影子（round＝哪一輪畫的；沒畫到的那一輪就沒有影子）
   const record = SpriteBatch.record;
@@ -215,8 +215,8 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const watch = e => { if (e.renderEntity !== watched) { original ??= e.renderEntity; if (e.renderEntity === original) e.renderEntity = watched; } }; // 每個實體自己帶一份（EntityRender.js:1167），都是同一支
   const renderAll = EntityManager.render;
   EntityManager.render = function (...args) {
-    if (args[4] || !active()) return renderAll.apply(this, args); // args[4]＝只畫特效實體那一次（MapRenderer.js:404）
-    round++; lays = 0; EntityManager.forEach(watch); recording = true;
+    if (args[4] || !opened || !active()) return renderAll.apply(this, args); // args[4]＝只畫特效實體那一次（MapRenderer.js:404）。沒經過 prepare 的是沉浸多畫的那一格（odin-hunt-stage.mjs second，鏡頭不同）：沿用主畫面的影子，不記它的剪影
+    opened = false; round++; lays = 0; EntityManager.forEach(watch); recording = true;
     try { return renderAll.apply(this, args); } finally { recording = false; fresh = true; }
   };
 
@@ -292,7 +292,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     own.length = 0; // 不留著別人的貼圖
   }
   const prepare = PostProcess.prepare;
-  PostProcess.prepare = function (...args) { if (active()) { if (fresh) update(); } else if (tex) drop(); return prepare.apply(this, args); }; // 接著 beforeRenderPass 自己綁畫面的 framebuffer 與 viewport（PostProcess.js:100-108）
+  PostProcess.prepare = function (...args) { if (active()) { opened = true; if (fresh) update(); } else if (tex) drop(); return prepare.apply(this, args); }; // 接著 beforeRenderPass 自己綁畫面的 framebuffer 與 viewport（PostProcess.js:100-108）
 
   // ---- 貼地：模型之後、腳下特效與角色之前（MapRenderer.js:390）
   function draw(modelView, projection, fog) {
@@ -317,6 +317,6 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   return {
     force(v) { forced = v === false ? false : null; light.take(forced !== false); }, // 診斷／改前改後對照用：false＝當場回舊影子
     contextRestored() { tex = fb = null; forget(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs）：開機後才建的遮罩不會重放，下一幀重建
-    diagnostics: () => ({ active: active(), actors: drawn.length, rows, shared, tiles, mask: Boolean(tex), bytes: (tex ? A.res * A.res * 2 : 0) + 2 * (inst.byteLength + ground.byteLength) + lay.byteLength + seen.byteLength + floor.length * 4 }),
+    diagnostics: () => ({ active: active(), actors: drawn.length, rows, shared, tiles, bytes: { 貼圖: tex ? A.res * A.res * 2 : 0, 緩衝區: inst.byteLength + ground.byteLength, JS: inst.byteLength + ground.byteLength + lay.byteLength + seen.byteLength + floor.length * 4 } }),
   };
 }
