@@ -32,6 +32,7 @@ export const RUSH = Object.freeze({ at: 0.40, gap: 0.075, ms: 440 }); // 碎的�
 export const STRIKE = Object.freeze({
   stunMs: 100, againMs: 5 * 60e3, // 合上後怪先僵直再跳數字；多久內再出招走短版
   idleMs: 3000, preload: 0.7, // 演完多久把貼圖、頂點、音效全放掉（結束 5 秒後要回到 +2 MB 內）；神力幾成開始載
+  soundMs: 5000, // 音檔也備好才算可以出招；網路太慢最多等這麼久（之後才到的，那一拍還沒過就補響）
   startPx: 8, minPx: 70, // 手勢（R28-B、R29）：移動超過幾 px 才算開始劃（以下＝點一下）；放手時總長不到幾 px＝不施展、不耗神力。沒有速度門檻、沒有時間上限
   crowd: Object.freeze({ show: 12, hide: 8, showMs: 500, hideMs: 1500, everyMs: 250 }), // ★ 怪要夠多才值得出招（R32）：畫面上可打的一般怪 ≥show 隻持續 showMs 才出現就緒提示、才能出招；<hide 隻持續 hideMs 才收掉；多久數一次
   focal: 937, slowMs: 33, // 透視焦距（css px，畫面短邊 430 時）；連續這麼慢就降一級
@@ -289,7 +290,7 @@ const TONE = [0.62, 0.52, 1]; // 沒有星雲圖時的光縫顏色
 const SOURCES = { ...GLSL }, PROGRAMS = { still: ['FULL_VS', 'STILL_FS'], space: ['FULL_VS', 'SPACE_FS'], live: ['FULL_VS', 'LIVE_FS'], half: ['HALF_VS', 'HALF_FS'], shard: ['SHARD_VS', 'SHARD_FS'], blade: ['BLADE_VS', 'BLADE_FS'], streak: ['STREAK_VS', 'STREAK_FS'], sprite: ['SPRITE_VS', 'SPRITE_FS'], rune: ['RUNE_VS', 'RUNE_FS'], seam: ['SEAM_VS', 'SEAM_FS'], veil: ['FULL_VS', 'VEIL_FS'], number: ['NUMBER_VS', 'NUMBER_FS'], ink: ['INK_VS', 'INK_FS'] };
 
 // env：gl、PostProcess（Legacy）；size() 畫布的 { w, h, left, top }（css px）；hero() 主角在畫面的 { x, y, w, h }（css px，h 是人物高）或 null；heroHide(on)、heroDraw(gl) 單獨畫主角；mobs() [{ id, x, y }]；
-// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: NEBULAE 每張加上 url, words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo }) 出招了、該送指令（tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；null＝沒有＝不演數字；undefined 或沒給＝還在路上，之後呼叫 result(data)，正式版走這條）；onPlay() 數字排好了；onTouch() 手指開始劃；onEnd() 這一刀收掉了（演完、取消、換圖、出錯都會叫）；asleep() 神力是 0 時每幀叫一次；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝5 分鐘內再出招自動短版）；danger() 角色有危險就提早合上；side() 主畫面現在不是主角那一幕（離場空拍、漫畫分格）：不出霧、不能出招；hidden() 現在該收起來（用服務、開視窗、空拍機…）；crowd() 打得到的一般怪有幾隻（沒給就數畫面上的）；ready(on) 霧要出現了／收掉了；spare() 這一幀後製借過、已經用完的全畫面貼圖（沒有後製在跑＝null）；postSize() 後製緩衝的 [寬, 高]；preload(turn)／unload() 音效的載入與釋放（turn()：輪到它才做，一格一件）；reduced()；quality() 'std'|'eco'；
+// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: NEBULAE 每張加上 url, words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo }) 出招了、該送指令（tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；null＝沒有＝不演數字；undefined 或沒給＝還在路上，之後呼叫 result(data)，正式版走這條）；onPlay() 數字排好了；onTouch() 手指開始劃；onEnd() 這一刀收掉了（演完、取消、換圖、出錯都會叫）；asleep() 神力是 0 時每幀叫一次；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝5 分鐘內再出招自動短版）；danger() 角色有危險就提早合上；side() 主畫面現在不是主角那一幕（離場空拍、漫畫分格）：不出霧、不能出招；hidden() 現在該收起來（用服務、開視窗、空拍機…）；crowd() 打得到的一般怪有幾隻（沒給就數畫面上的）；ready(on) 霧要出現了／收掉了；spare() 這一幀後製借過、已經用完的全畫面貼圖（沒有後製在跑＝null）；postSize() 後製緩衝的 [寬, 高]；preload()／unload() 音效的載入與釋放（回傳的 Promise 完成＝全部載好）；reduced()；quality() 'std'|'eco'；
 // mount() 就緒提示掛在哪個元件；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
 export function installStrike(env) {
   const { gl, PostProcess, doc = globalThis.document, now = () => performance.now() } = env, view = doc.defaultView, hud = hudPainter(doc), prog = {}, recent = [], deal = nebulaBag(env.assets?.nebulae ?? [], rng(view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now()));
@@ -322,7 +323,10 @@ export function installStrike(env) {
   }
   const bitmap = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return createImageBitmap(await r.blob()); };
   // 要備的東西一律排進 prep，每幀做一件（before()）；下載中、還沒做完＝prepared() 是假的，不就緒
-  let loadingNumbers = false; const loadingInk = new Set(), prepared = () => R !== null && !prep.left() && !warm.length && !loadingNeb && !loadingNumbers && !loadingInk.size;
+  let loadingSound = null; // 音效自己載、不用輪到（R43-A：手指一按下就不再叫號，跟著叫號的會整招不響）
+  function sounds() { const mine = loadingSound = {}, done = () => { if (loadingSound === mine) loadingSound = null; }; Promise.resolve(call(env.preload)).then(done, done);
+    view.setTimeout(done, STRIKE.soundMs); }
+  let loadingNumbers = false; const loadingInk = new Set(), prepared = () => R !== null && !prep.left() && !warm.length && !loadingNeb && !loadingNumbers && !loadingInk.size && !loadingSound;
   function numberAtlas() { // 傷害數字的圖集（512×256）；沒載到就不演數字，下次蓄力再要
     if (R.numbers || loadingNumbers) return; loadingNumbers = true; const canvas = (w, h) => Object.assign(doc.createElement('canvas'), { width: w, height: h });
     void loadNumbers(url => prep.turn().then(() => bitmap(url)), canvas).then(async a => { await prep.turn(); if (R && !R.numbers) R.numbers = { tex: texture(a.canvas, { premultiply: true }), rects: a.rects }; a.canvas.width = a.canvas.height = 0; }).catch(error => console.warn('[odin-strike] numbers', error)).finally(() => { loadingNumbers = false; });
@@ -352,10 +356,10 @@ export function installStrike(env) {
   function dropHero() { if (R?.hero) { gl.deleteTexture(R.hero.tex); gl.deleteFramebuffer(R.hero.fb); R.hero = null; } }
   function free() { quads = null; view.clearTimeout(idle); idle = null; if (!R) return; for (const t of [R.neb, R.dark, R.runes, R.tear, R.line, R.words, R.digits, R.numbers?.tex]) if (t) gl.deleteTexture(t); Object.values(R.geo).forEach(g => g.free()); dropHero(); R = null; hud.forget(); ready.free(); call(env.unload); }
   const rest = () => { view.clearTimeout(idle); idle = view.setTimeout(() => { if (S || level >= STRIKE.preload) rest(); else free(); }, STRIKE.idleMs); }; // 演完、神力還沒蓄到七成：全部放掉（程式留著，很小）；下次蓄力再載
-  const forget = () => { warm = []; prep.clear(); loadingNumbers = false; loadingInk.clear(); loadingNeb = null; }; // 還沒備完的不要了（換了 WebGL 環境、總開關關掉）
+  const forget = () => { warm = []; prep.clear(); loadingNumbers = false; loadingInk.clear(); loadingNeb = loadingSound = null; }; // 還沒備完的不要了（換了 WebGL 環境、總開關關掉）
   function ensure() { // 神力七成起：該備的排進來
     resources(); loadNebula(); numberAtlas(); inkSheet('words', env.assets?.words); inkSheet('digits', env.assets?.digits); rest(); if (R.asked) return; R.asked = true;
-    prep.add(...Object.keys(PROGRAMS).filter(name => !prog[name]).map(name => () => build(name)), ...(call(env.hud) ?? []).map(el => () => hud.prepare([el])), () => call(env.preload, prep.turn), () => prep.next(...runeJobs()), ready.open, () => { if (ready.compile()) warm.push({ ok: ready.compiled, run: ready.link }); }, ready.stars);
+    prep.add(sounds, ...Object.keys(PROGRAMS).filter(name => !prog[name]).map(name => () => build(name)), ...(call(env.hud) ?? []).map(el => () => hud.prepare([el])), () => prep.next(...runeJobs()), ready.open, () => { if (ready.compile()) warm.push({ ok: ready.compiled, run: ready.link }); }, ready.stars);
   }
 
   // ---- 一刀 ----
