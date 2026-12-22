@@ -10,6 +10,7 @@
 // 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
 import { badWindow, gfxMode } from './odin-dof.mjs';
 import { imagePieces } from './odin-rbl-ground-free.mjs';
+import { packTexture } from './odin-tex-pack.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { setSkyLook } from './odin-sky.mjs';
@@ -355,7 +356,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       const t = gl.createTexture(), rest = () => new Promise(resolve => setTimeout(resolve, 0)); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, full.width, full.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       for (const _ of imagePieces(gl, t, full)) { await rest(); if (name !== mapName) { gl.deleteTexture(t); full.close(); small.close(); return; } } // 一條一個工作：一次整張 16 MB 會卡一下，也把轉送區撐大
-      gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); full.close();
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); packTexture(t, full.width, full.height, true); full.close();
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
       gl.bindTexture(gl.TEXTURE_2D, null);
       await rest(); // 讀縮圖放到下一個工作

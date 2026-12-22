@@ -124,8 +124,8 @@ async function fetchPhoto(url) {
   return res.blob();
 }
 
-// load(url) → ImageBitmap（或任何 createImageBitmap 收的圖，要有 width／height）；small()：用 2048 版。
-export function createSky({ load, small = () => false } = {}) {
+// load(url) → ImageBitmap（或任何 createImageBitmap 收的圖，要有 width／height）；small()：用 2048 版；pack(貼圖, 寬, 高)：整張上傳好之後叫一次（手機就地壓成 ASTC，odin-tex-pack.mjs）。
+export function createSky({ load, small = () => false, pack = () => {} } = {}) {
   let program = null, vao = null, uniforms = null, failed = false;
   let shown = null, incoming = null, loading = null, glRef = null; // shown／incoming：{ kind, tex, from }；loading：正在下載或上傳的 kind
   let pending = null, decoding = false, compressed = null;
@@ -173,14 +173,14 @@ export function createSky({ load, small = () => false } = {}) {
     gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]);
     if (!p.tex) {
       p.tex = gl.createTexture(); counts.created++; gl.bindTexture(gl.TEXTURE_2D, p.tex);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, p.w, p.image.height); // no mipmaps: a 4096-wide ring is magnified on a phone, and a mip level picked across u's wrap would draw a seam line
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, p.w, p.image.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); // not texStorage2D: a phone packs it in place (odin-tex-pack.mjs); no mipmaps: a 4096-wide ring is magnified on a phone, and a mip level picked across u's wrap would draw a seam line
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
     } else gl.bindTexture(gl.TEXTURE_2D, p.tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, p.next * p.h); // WebGL2：解包參數也套用在 ImageBitmap（取第 next 條）
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.next * p.h, p.w, p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.image);
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.activeTexture(gl.TEXTURE0);
     if (++p.next < PHOTO.strips) return;
-    p.image.close?.(); incoming = { kind: p.kind, tex: p.tex, from: tick }; pending = null; loading = null; compressed = null;
+    pack(p.tex, p.w, p.image.height); p.image.close?.(); incoming = { kind: p.kind, tex: p.tex, from: tick }; pending = null; loading = null; compressed = null;
   }
   const offset = (kind, sun, tick) => (entryOf(kind).nebula ? 0 : entryOf(kind).sun - Math.atan2(sun[0], sun[2]) / (2 * Math.PI)) + PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period);
   const nebOf = slot => { const e = slot && entryOf(slot.kind); return e?.nebula ? [1, ...e.place] : [0, 0, 0, 0]; };

@@ -6,6 +6,7 @@
 
 // phone-std 上傳轉送區（12/22 中控：開眼後多三塊 16.8 MB，Chrome 與 Android 才有）：瀏覽器把要給顯示卡的資料先放進一塊和顯示卡程序共用的轉送區，一次送多大它就長到多大（2 的次方、最多 16 MB），
 // 送完一直留著。烘焙光影圖（2048²＝剛好 16 MB）、地面圖集、大廳的模型頂點都是一次整包送。改成一段 ≤1 MB，轉送區就停在 2 MB；送到顯示卡的內容一樣。iPhone 的 Safari 沒有這塊區，不省也不影響。
+import { packTexture } from './odin-tex-pack.mjs';
 const PIECE = 1 << 20;
 export function sendBuffer(gl, target, data) { // ＝gl.bufferData(target, data, gl.STATIC_DRAW)，緩衝要先綁好
   if (data.byteLength <= PIECE) { gl.bufferData(target, data, gl.STATIC_DRAW); return; }
@@ -37,7 +38,8 @@ export function installGroundFree({ Ground, Texture, Canvas2D = globalThis.Canva
       const src = more[more.length - 1];
       if (!owned.has(src)) return upload.apply(this, more);
       owned.delete(src); const { width, height } = src;
-      upload.call(this, gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const _ of imagePieces(gl, gl.getParameter(gl.TEXTURE_BINDING_2D), src)) { /* 一次送完 */ }
+      const atlas = gl.getParameter(gl.TEXTURE_BINDING_2D); upload.call(this, gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const _ of imagePieces(gl, atlas, src)) { /* 一次送完 */ }
+      packTexture(atlas, width, height);
       state.bytes += width * height * 4; src.width = src.height = 0; state.freed++;
       return undefined;
     };

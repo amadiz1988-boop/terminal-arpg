@@ -383,6 +383,7 @@ const browserFiles = [
   "odin-sky.mjs",
   "odin-state-cues.mjs",
   "odin-state-tables.generated.js",
+  "odin-tex-pack.mjs",
   "odin-tour-cities.mjs",
   "odin-tour-director.mjs",
   "odin-tw-chatter.mjs",

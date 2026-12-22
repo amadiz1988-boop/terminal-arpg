@@ -2956,6 +2956,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-tex-pack.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-post-lazy.mjs",
     "kind": "前端需要"
   },

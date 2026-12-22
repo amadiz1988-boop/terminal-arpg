@@ -365,6 +365,7 @@
     "odin-drone-tour.mjs",
     "odin-hunt-stage.mjs",
     "odin-tour-cities.mjs",
+    "odin-tex-pack.mjs",
     "odin-tour-director.mjs",
     "odin-gfx.mjs",
     "odin-film.mjs",

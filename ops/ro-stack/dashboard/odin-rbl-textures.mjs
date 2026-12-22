@@ -8,6 +8,7 @@ import Configs from './vendor/rbl/Core/Configs.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
+import { packTexture } from './odin-tex-pack.mjs';
 
 const pending = new Set(); // the image loads under way since the last map load
 const load = Texture.load;
@@ -47,7 +48,7 @@ WebGL.texture = function textureOnce(gl, data, done, ...rest) {
   if (typeof data === 'string') return Texture.load(data, function (ok) {
     if (!ok || gl.isContextLost()) return;
     const canvas = powerOfTwo(this);
-    try { upload(gl, canvas, done, rest); } catch (e) { console.error('WebGL::texture creation error:', e); } // Utils/WebGL.js:225-227
+    try { packTexture(upload(gl, canvas, done, rest), canvas.width, canvas.height, Boolean(Configs.get('enableMipmap'))); } catch (e) { console.error('WebGL::texture creation error:', e); } // Utils/WebGL.js:225-227; phone-std B: then the phone packs it (odin-tex-pack.mjs)
     canvas.width = canvas.height = 0;
   });
   if (!(data instanceof ArrayBuffer)) return texture.call(this, gl, data, done, ...rest);
@@ -66,7 +67,7 @@ function upload(gl, canvas, done, rest) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   if (mip) gl.generateMipmap(gl.TEXTURE_2D);
-  done(t, ...rest);
+  done(t, ...rest); return t;
 }
 
 // G8L-211 iphone-hang: a sprite file's frames each get their own texture as it loads (Core/Client.js:315-336), yet with SpriteBatch on an entity's

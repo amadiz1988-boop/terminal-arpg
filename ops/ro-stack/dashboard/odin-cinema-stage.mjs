@@ -20,6 +20,7 @@ import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { createSky, skyLook } from './odin-sky.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
+import { packTexture } from './odin-tex-pack.mjs';
 
 // The gun's type (WeaponType.js:29-33, DBManager.js:2374-2396), the overlay's GUNS key; null: not a gun. kit: the hero's weapon as Legacy types it
 // (DBManager.js:2322 getWeaponType, :2845 isBow); 包 2: a rod or a staff (WeaponType.js:21 ROD, :34 TWOHANDROD) is a caster's (magic).
@@ -92,7 +93,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   if (film) Renderer._renderBound = undefined; // Renderer.js:347-349 binds it again from the wrapped one
   // 包 1 the sky dome (odin-sky.mjs, from p2) at the step where Legacy draws its own sky (MapRenderer.js:374 Sky.render), while 沉浸模式 is on: the
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
-  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render; // 照片天空：效能模式用 2048 版
+  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode, pack: packTexture }), legacySky = Sky.render; // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
     if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
     legacySky(gl, modelView, projection, fog, tick);
