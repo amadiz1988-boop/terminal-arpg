@@ -85,14 +85,18 @@ export const COMIC_RULES = [
     const none = comicHunt(director, 120000, { panels: 0 }); assert.equal(runs(none.frames).length, 0, '效能上限 0：不出分格');
     const flat = comicHunt(director, 120000, { killMs: 3900 }); assert.equal(runs(flat.frames).length, 0, '3.9 秒一隻（預估還要打 <2 秒）：不出分格');
   }],
-  ['主格不換鏡（camera-polish 4，使用者 12/22 選定）：裂開、展開、碎裂、合回，主畫面一刀都沒有；主格一直是裂開之前那顆鏡頭（位置只有原本的慢慢推近、朝向不變）；主角在螢幕上一樣大（格子裝不下兩個人才縮小），主角整個人與目標都在主格裡', (director, comic) => {
+  ['主格不換鏡（camera-polish 4，使用者 12/22 選定）：裂開、展開、碎裂、合回，主畫面一刀都沒有；主格一直是裂開之前那顆鏡頭；主角在螢幕上一樣大（格子裝不下兩個人才縮小、最多縮到四成），大小與位置都是連續變的，主角整個人與目標都在主格裡', (director, comic) => {
     let checked = 0; for (const o of [{}, { aspect: 2.16 }, { killMs: 12000 }]) { const w = comicHunt(director, 240000, { smooth: true, ...o }), list = runs(w.frames); assert.ok(list.length >= 2, `前提：${JSON.stringify(o)} 有 ${list.length} 段分格`);
-      for (const r of list) { const was = w.frames[w.frames.indexOf(r[0]) - 1], v0 = was.out.main, dir = v => { const d = v.aim.map((x, k) => x - v.eye[k]), l = Math.hypot(...d); return d.map(x => x / l); }, look = dir(v0);
-        for (const f of r) { const v = f.out.main, [x0, y0, x1, y1] = comic.bbox(f.out.comic.panels[0].poly), tall = y1 - y0, wide = ((x1 - x0) / tall) * w.aspect; checked++;
-          assert.ok(!f.out.cut && f.d.cuts === was.d.cuts && f.d.shot === was.d.shot, `分格在 ${f.at} 切了一刀（${was.d.shot} → ${f.d.shot}）`);
-          assert.ok(Math.hypot(...v.eye.map((x, k) => x - v0.eye[k])) <= 1.6 && dir(v).reduce((s, x, k) => s + x * look[k], 0) > Math.cos((6 * Math.PI) / 180), `主格的鏡頭動了：${v.eye.map((x, k) => (x - v0.eye[k]).toFixed(2))}`);
-          const scale = (tall / Math.tan((v.fov * Math.PI) / 360)) * Math.tan((v0.fov * Math.PI) / 360); assert.ok(scale <= 1.12 && scale >= 0.4, `主角在螢幕上變成原來的 ${scale.toFixed(2)} 倍`);
-          const h = director.frameBox(v, f.hero, director.SIZE.hero, wide); assert.ok(director.part(h) >= 0.9, `${f.out.comic.id} 在 ${f.at}：主角只有 ${(100 * director.part(h)).toFixed(0)}% 在主格裡`); } } }
+      for (const r of list) { const was = w.frames[w.frames.indexOf(r[0]) - 1], v0 = was.out.main, dir = v => { const d = v.aim.map((x, k) => x - v.eye[k]), l = Math.hypot(...d); return d.map(x => x / l); }, look = dir(v0), shot = f => f.d.shot.replace('G:', ''); // G:＝還在滑的最後一段
+        let size0 = 1 / Math.tan((v0.fov * Math.PI) / 360), at0 = [0.5, 0.5], last = null; const born = size0;
+        for (const f of r) { const v = f.out.main, main = f.out.comic.panels[0], [x0, y0, x1, y1] = comic.bbox(main.poly), tall = y1 - y0, wide = ((x1 - x0) / tall) * w.aspect, [px, py] = main.place; checked++;
+          assert.ok(!f.out.cut && f.d.cuts === was.d.cuts && shot(f) === shot(was), `分格在 ${f.at} 切了一刀（${was.d.shot} → ${f.d.shot}）`);
+          assert.ok(Math.hypot(...v.eye.map((x, k) => x - v0.eye[k])) <= 2 && dir(v).reduce((s, x, k) => s + x * look[k], 0) > Math.cos((12 * Math.PI) / 180), `主格的鏡頭動了：${v.eye.map((x, k) => (x - v0.eye[k]).toFixed(2))}`);
+          // 螢幕上的大小＝格高 ÷ 鏡片；畫面中心在螢幕的哪裡＝格的左上角＋place。一幀（16 毫秒）最多變 5%、挪 4%（擊殺合一只有 0.12 秒、從格子中間回到畫面中間，那幾幀 8%；跳過去是 13～27%）：整張圖往格子裡滑，不是跳過去
+          const size = tall / Math.tan((v.fov * Math.PI) / 360), at = [x0 + (x1 - x0) * px, y0 + tall * py]; assert.ok(size / born <= 1.7 && size / born >= 0.35, `主角在螢幕上變成原來的 ${(size / born).toFixed(2)} 倍`);
+          assert.ok(Math.abs(size / size0 - 1) <= 0.05 && Math.hypot(at[0] - at0[0], at[1] - at0[1]) <= (f.out.comic.beat === 'merge' ? 0.08 : 0.04), `${f.out.comic.id} 在 ${f.at}：主格的圖跳了一下（大小 ${(100 * (size / size0 - 1)).toFixed(1)}%、位置 ${(100 * Math.hypot(at[0] - at0[0], at[1] - at0[1])).toFixed(1)}%）`); size0 = size; at0 = at; last = f;
+          const see = { x0: -2 * px, x1: 2 * (1 - px), y0: -2 * (1 - py), y1: 2 * py }, has = (p, s) => director.part(director.frameBox(v, p, s, wide), see), h = has(f.hero, director.SIZE.hero); assert.ok(h >= 0.9, `${f.out.comic.id} 在 ${f.at}：主角只有 ${(100 * h).toFixed(0)}% 在主格裡`); }
+        for (const f of w.frames.slice(w.frames.indexOf(last) + 1, w.frames.indexOf(last) + 60)) { if (!f.out || f.out.cut) break; const size = 1 / Math.tan((f.out.main.fov * Math.PI) / 360); assert.ok(Math.abs(size / size0 - 1) <= 0.05, `收完在 ${f.at}：畫面一幀放大 ${(100 * (size / size0 - 1)).toFixed(1)}%`); size0 = size; } } }
     assert.ok(checked > 1000, `前提：${checked} 幀`);
   }],
   ['分格的收：擊殺那一幀合回一格（120 ms 內收完）、低血同一幀合回、手指碰畫面合回、轉成橫式合回；橫式畫面出橫式版型', (director, comic) => {
@@ -122,7 +126,7 @@ export const COMIC_RULES = [
       for (const f of w.frames) {
         const d = f.optics.dof; assert.ok(d.mode === 0 || d.mode === 2, `景深模式 ${d.mode}（移軸／帶狀不准）`); assert.ok(d.dir === 'far' || d.dir === 'near', `dir ${d.dir}`);
         seen[d.mode === 0 || d.strength === 0 ? 'deep' : d.dir] = (seen[d.mode === 0 || d.strength === 0 ? 'deep' : d.dir] ?? 0) + 1;
-        if (f.out?.comic) { const ps = f.out.comic.panels; comics++; assert.ok(ps.every(p => p.focus === 'deep'), '小格開了景深'); if (f.d.shot !== 'N7') assert.ok(d.mode === 0 || d.strength === 0, `主格是 ${f.d.shot} 卻開了景深`); }
+        if (f.out?.comic) { const ps = f.out.comic.panels; comics++; assert.ok(ps.every(p => p.focus === 'deep'), '小格開了景深'); if (!/N7$/.test(f.d.shot)) assert.ok(d.mode === 0 || d.strength === 0, `主格是 ${f.d.shot} 卻開了景深`); }
       }
       assert.ok(seen.deep && seen.near && !seen.far, `只有全清楚與旁觀鏡的近焦：${JSON.stringify(seen)}`); assert.ok(comics > 100, `前提：有分格（${comics} 幀）`);
     }

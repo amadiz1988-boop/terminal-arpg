@@ -137,9 +137,10 @@ export const RAIL_RULES = [
     assert.ok(asks.length >= 40, `前提：要走出畫面的步 ${asks.length} 次`); assert.ok(soon / asks.length >= 0.22, `半秒內跟上的只有 ${(100 * soon / asks.length).toFixed(0)}%`);
   }],
   ['滑的路上不進樹、不穿地，主角看得見；景深：滑到一半一定全清楚（FOCUS-RULES R10 移動中不准近焦），到位才帶進來', mod => {
-    const tree = (x, y) => ((x % 11) + 11) % 11 < 2 && ((y % 9) + 9) % 9 < 2, w = play(mod, '連戰', { ms: 600000, killMs: 5200, walkable: (x, y) => !tree(x, y), tops: (x, y) => (tree(x, y) ? 7 : 0) }); let low = 0, inside = 0, touch = 0, from = null, mid = 0, seen = 0, all = 0;
+    const tree = (x, y) => ((x % 11) + 11) % 11 < 2 && ((y % 9) + 9) % 9 < 2; let low = 0, inside = 0, touch = 0, from = null, mid = 0, seen = 0, all = 0;
+    for (const killMs of [5200, 3900, 7000]) { const w = play(mod, '連戰', { ms: 600000, killMs, walkable: (x, y) => !tree(x, y), tops: (x, y) => (tree(x, y) ? 7 : 0) }); // 三種節奏合計（camera-polish）：單一節奏只有四十幾段滑，貼樹的比例差到 0.6～4.1%
     for (const f of w.frames) { const g = f.out && f.d.shot?.startsWith('G:'); if (!g) { from = null; continue; } from ??= f; if (f.d.shot !== from.d.shot || f.out.cut) from = f; all++; if (onScreen(mod, w, f)) seen++; const e = f.out.main.eye; if (e[2] < 6) { low++; if (tree(Math.round(e[0]), Math.round(e[1]))) inside++; if ([-1, 0, 1].some(a => [-1, 0, 1].some(b => tree(Math.round(e[0]) + a, Math.round(e[1]) + b)))) touch++; }
-      if (f.at - from.at >= 500 && f.at - from.at <= 1800) { mid++; assert.equal(f.optics.dof.mode, 0, `${f.d.shot}：滑到一半開了景深`); } }
-    assert.ok(low > 1000 && mid > 500, `前提：低空滑 ${low} 幀`); assert.ok(inside / low <= 0.01, `滑進樹裡 ${(100 * inside / low).toFixed(1)}%`); assert.ok(touch / low <= 0.04, `低空滑的時候貼著樹（一格內）${(100 * touch / low).toFixed(1)}%（不看樹約 6%）`); assert.ok(seen / all >= 0.94, `滑的時候主角在畫面裡 ${(100 * seen / all).toFixed(1)}%`);
+      if (f.at - from.at >= 500 && f.at - from.at <= 1800) { mid++; assert.equal(f.optics.dof.mode, 0, `${f.d.shot}：滑到一半開了景深`); } } from = null; }
+    assert.ok(low > 1000 && mid > 500, `前提：低空滑 ${low} 幀`); assert.ok(inside / low <= 0.01, `滑進樹裡 ${(100 * inside / low).toFixed(1)}%`); assert.ok(touch / low <= 0.04, `低空滑的時候貼著樹（一格內）${(100 * touch / low).toFixed(1)}%（實量 2.2%；不看樹 5.7%）`); assert.ok(seen / all >= 0.94, `滑的時候主角在畫面裡 ${(100 * seen / all).toFixed(1)}%`);
   }],
 ];

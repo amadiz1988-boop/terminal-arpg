@@ -263,9 +263,8 @@ export function createRail() {
     reset() { eye = null; },
     hop() { hopped = true; }, // 主角瞬移：下一步位置直接到位，朝向照樣慢慢轉過去
     // goal：這一幀想要的畫面；cap(eye, move)：這一刻位置的速度上限（離場的地面流速；沒有＝RAIL.eye）。回傳寫出去的畫面。
-    // lens：鏡片也過滑軌（分格的主格不過：鏡片跟著格形變，慢半拍就把人擠出格外）。
     // turn：轉向上限的幾成（離場的冷卻段）；slow：注視點跳開時最快補多快（離場照轉向上限：爬升時俯角要來得及壓，畫面四角才不出圖）。keep：構圖守門 { at 主角、x／up／down 安全框 }——從鏡頭「實際」的位置看，主角快出框（走動、換目標時注視點拉到別處）就把畫面朝他轉過去、讓他留在框邊。
-    step(goal, ms, { cap = null, keep = null, aspect = 1, turn = 1, slow = RAIL.slow, lens = true } = {}) {
+    step(goal, ms, { cap = null, keep = null, aspect = 1, turn = 1, slow = RAIL.slow } = {}) {
       if (!eye) { const [y, p] = bearing(goal); eye = goal.eye.map(chan); yaw = chan(y); pitch = chan(p); fov = chan(goal.fov); was = goal; cold = true; } // 剛切過：直接到位
       else if (cold && ms > 0) { // 切過之後的第二幀：接上目標的速度（切過去時鏡頭已經在動，不是從零加速）
         const [y, p] = bearing(goal), per = 1000 / ms, rate = d => clamp(d * per, -RAIL.turn, RAIL.turn);
@@ -285,7 +284,6 @@ export function createRail() {
         pan(yaw, y, h, turn, slow); pan(pitch, p, h, turn, slow);
         spring(fov, clamp(was.fov + ((goal.fov - was.fov) * i) / n - fov.p, -RAIL.fov * h, RAIL.fov * h), RAIL.wFov, h, Infinity);
       }
-      if (!lens) fov = chan(goal.fov);
       was = goal;
       const e = eye.map(c => c.x), D = Math.max(1, Math.hypot(...goal.aim.map((x, j) => x - e[j]))), tilt = clamp(pitch.x, -88, 88) * DEG, cp = Math.cos(tilt); // 俯仰過 90° 畫面會翻過去：濾波的過衝不准到那裡
       return { eye: e, aim: [e[0] + Math.sin(yaw.x * DEG) * cp * D, e[1] + Math.cos(yaw.x * DEG) * cp * D, e[2] - Math.sin(tilt) * D], fov: fov.x };
