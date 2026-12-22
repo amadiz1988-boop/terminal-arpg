@@ -4,15 +4,21 @@
 // 每格最多三次小繪製、不配置任何東西；眼睛關了舞台不畫，這裡也就不跑。
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 // ★ 數值。at 神力幾成換下一個樣子（同小跳 STEP.at，跟鼓對上）；foot 腳下半徑（格）、solid 腳下多濃、swirl 繞身多濃、tall 繞身多高（1＝原大 4 格）；creep 兩關之間先長到下一關的幾成；growMs 長大的快慢；
-// load 神力幾成開始載圖；turnMs 腳下轉一圈多久；frameMs 繞身一格多久（原版每秒 8.6 格，放慢到 0.4 倍）；beat 心跳時亮幾成；pull 往鏡頭拉近幾格；wide 繞身寬高幾格、low 從腳下幾格開始；steep 地面高低最多跟幾格（懸崖邊不垂下去）
+// load 神力幾成開始載圖；turnMs 腳下轉一圈多久；frameMs 繞身一格多久（原版每秒 8.6 格，放慢到 0.4 倍）；beat 心跳時亮幾成；pull 往鏡頭拉近幾格；wide 繞身寬高幾格、low 從腳下幾格開始；steep 地面高低最多跟幾格（懸崖邊不垂下去）；hero 主角算幾格高、near 主角佔畫面高度幾成開始淡、幾成就不畫繞身（沉浸的近鏡頭：不然會放大成半個畫面、蓋住臉）
 export const AURA = Object.freeze({ at: Object.freeze([0.2, 0.4, 0.6, 0.8]), foot: Object.freeze([0.75, 1.25, 1.7, 2.07]), solid: Object.freeze([0.5, 0.85, 0.95, 1]), swirl: Object.freeze([0, 0, 0.5, 1]), tall: Object.freeze([0.6, 0.6, 0.62, 1]),
-  creep: 0.35, growMs: 230, load: 0.1, turnMs: 56000, frameMs: 290, frames: 6, beat: 0.5, pull: Object.freeze([0.35, 1.2]), wide: 4, low: 0.69, steep: 1.2, retryMs: 30000 });
+  creep: 0.35, growMs: 230, load: 0.1, turnMs: 56000, frameMs: 290, frames: 6, beat: 0.5, pull: Object.freeze([0.35, 1.2]), wide: 4, low: 0.69, steep: 1.2, retryMs: 30000, hero: 2.9, near: Object.freeze([0.35, 0.55]) });
 const KEYS = ['foot', 'solid', 'swirl', 'tall'];
 // 神力 → 現在該長成什麼樣子，寫進 out。過一關（和那一聲鼓同時）明顯長大一截，兩關之間慢慢長
 export function auraAt(level, out = {}) {
   let i = 3; while (i >= 0 && !(level >= AURA.at[i] - 1e-6)) i--; if (i < 0) { out.foot = AURA.foot[0] * 0.6; out.solid = out.swirl = 0; out.tall = AURA.tall[0]; return out; }
   const q = i < 3 ? clamp((level - AURA.at[i]) / (AURA.at[i + 1] - AURA.at[i])) * AURA.creep : 0;
   for (const key of KEYS) { const list = AURA[key]; out[key] = list[i] && i < 3 ? mix(list[i], list[i + 1], q) : list[i]; } return out;
+}
+
+// 主角在這個鏡頭裡佔畫面多高 → 繞身與柔光剩幾成（1 遠的、0 近鏡頭不畫）。直接用投影算，不管鏡頭是誰在動；沒有漸變：鏡頭硬切的那一格就對
+export function farAt(mv, pr, pos) {
+  const a = pos[0] + 0.5, b = -pos[2], c = pos[1] + 0.5, x = mv[0] * a + mv[4] * b + mv[8] * c + mv[12], y = mv[1] * a + mv[5] * b + mv[9] * c + mv[13], z = mv[2] * a + mv[6] * b + mv[10] * c + mv[14], w = pr[3] * x + pr[7] * y + pr[11] * z + pr[15];
+  const u = clamp((AURA.hero * Math.abs(pr[5] / w) / 2 - AURA.near[0]) / (AURA.near[1] - AURA.near[0])); return 1 - u * u * (3 - 2 * u);
 }
 
 export const AURA_GLSL = {
@@ -34,7 +40,8 @@ void main() { float c = cos(uTurn), s = sin(uTurn);
   vec2 uv = vec2(vP.x, -vP.y) * .5 + .5; float d = mix(field(uCell.xy, uv), field(uCell.zw, uv), uMix), top = smoothstep(0., .06, uv.y) * uA; // 前後兩格的距離場混在一起＝形狀流過去，不是兩張疊影
   if (uKind < 1.5) { float g = smoothstep(.04, .56, d); o = vec4(uTone * uLight, g * g * .55 * top); return; }
   float w = max(fwidth(d), .012) * 1.2, a = smoothstep(.5 - w, .5 + w, d), rim = 1. - smoothstep(.5, .74, d); if (a < .004) discard;
-  vec3 n = texture(uNeb, uv * .9 + vec2(c, s) * .22).rgb; o = vec4(min(n * 1.75 + uTone * (.2 + .34 * rim), 1.) * uLight, mix(a * (.76 + .18 * rim), a, uCut) * top); }`,
+  vec2 at = uv * .9 + vec2(c, s) * .22; vec3 n = texture(uNeb, at).rgb; float l = dot(textureLod(uNeb, at, 4.).rgb, vec3(.3, .59, .11)); // l＝附近一帶多亮：深色照樣加亮 1.75 倍；淺色的少加（整帶一起調，紋路的明暗還在），不然洗成一片白
+  o = vec4(min(n * min(1.75, .55 / max(l, .05)) + uTone * (.2 + .34 * rim) * mix(1., .2, smoothstep(.3, .6, l)), 1.) * uLight, mix(a * (.76 + .18 * rim), a, uCut) * top); }`,
 };
 
 // level() 神力 0～1；art() 這一輪的星雲 { name, aura 小圖的網址, tone }；shape 形狀圖的網址；look() 'full'｜'still' 不轉不流動（減少動態）｜'feet' 只留腳下、不轉（省電、畫質降級）；lit() 心跳現在多亮 0～1；
@@ -73,9 +80,9 @@ export function createAura({ gl, program, bitmap, texture, turn, level, art, sha
       const b = lit(); glow = b > glow ? b : glow + (b - glow) * k; if (kind === 'full') { spin = (spin + dt / AURA.turnMs) % 1; flow = (flow + dt) % (AURA.frameMs * AURA.frames); }
     },
     // 主角底下的：腳下那塊、繞身外面那圈柔光。混色由叫的人設好（SRC_ALPHA）；alpha 主角自己的不透明度（躲藏時一起淡）；mask：現在畫的是負片的遮罩（只看不透明度，柔光不算）
-    under(mv, pr, pos, alpha = 1, mask = false) { if (!seen() || !(alpha > 0) || !open(mv, pr, pos, mask)) return; drape(pos, show.foot); gl.uniform1fv(loc.uH, H); draw(0, show.solid * alpha, show.foot, 0, 0, AURA.pull[0]); if (swirling() && !mask) draw(1, show.swirl * alpha, AURA.wide / 2, -AURA.low, tall(), AURA.pull[1]); close(); },
+    under(mv, pr, pos, alpha = 1, mask = false) { if (!seen() || !(alpha > 0) || !open(mv, pr, pos, mask)) return; const far = farAt(mv, pr, pos); drape(pos, show.foot); gl.uniform1fv(loc.uH, H); draw(0, show.solid * alpha, show.foot, 0, 0, AURA.pull[0]); if (swirling() && !mask && far > 0.004) draw(1, show.swirl * alpha * far, AURA.wide / 2, -AURA.low, tall(), AURA.pull[1]); close(); },
     // 主角前面的：繞身（會擋到身體，使用者看過說可以）
-    over(mv, pr, pos, alpha = 1, mask = false) { if (!seen() || !swirling() || !(alpha > 0) || !open(mv, pr, pos, mask)) return; draw(2, show.swirl * alpha, AURA.wide / 2, -AURA.low, tall(), AURA.pull[1]); close(); },
+    over(mv, pr, pos, alpha = 1, mask = false) { if (!seen() || !swirling() || !(alpha > 0)) return; const far = farAt(mv, pr, pos); if (far <= 0.004 || !open(mv, pr, pos, mask)) return; draw(2, show.swirl * alpha * far, AURA.wide / 2, -AURA.low, tall(), AURA.pull[1]); close(); },
     free() { owner = null; busy = false; for (const t of [shape, neb]) if (t) gl.deleteTexture(t); if (vao) gl.deleteVertexArray(vao); this.lost(); },
     lost() { owner = null; busy = false; shape = neb = vao = P = null; name = ''; retry = -Infinity; Object.assign(show, auraAt(0)); glow = 0; }, // WebGL 環境換過：舊的都沒了
     state: () => ({ name, seen: seen(), ...show, glow, spin, flow, bytes: (neb ? Math.round(256 * 256 * 4 * 4 / 3) : 0) + (shape ? 384 * 256 : 0) }),
