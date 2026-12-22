@@ -10,7 +10,7 @@ export const SPLAT = Object.freeze({
   on: true, // 一鍵關閉（改 false 就完全不噴、不載圖、不佔貼圖）
   max: 6, mobs: 5, balls: 12, // 同時最多幾塊、其中貼扁的最多幾塊（圖集就這幾格）、一塊最多幾顆圓（身下那一灘＋小滴＋切口流下來的）
   sheet: 512, cell: CELL, // 圖集 512×512 切六格：五塊怪＋一格暈眩星星
-  area: 0.15, // 一次斷界全部加起來最多佔畫面幾成（使用者上限 15%；估的比實際蓋住的多三成，多的留給滑出來的痕）
+  area: 0.14, trail: 0.13, // 一次斷界全部加起來最多佔畫面幾成（使用者上限 15%；估的比實際蓋住的多三成，多的留給滑出來的痕）；痕最長留多少（畫面高的倍數，上面的先乾掉）
   fly: Object.freeze([0.27, 0.42]), stick: Object.freeze([0.8, 1.4]), // 飛多久、貼住多久才開始滑（秒）
   allS: 7.9, spreadS: 1.8, // 從第一塊起飛算，幾秒內全部清空（使用者上限 8 秒）；最後一塊最晚幾秒起飛
   life: Object.freeze([5.2, 6.4]), peelS: 1.15, dryS: 1.2, // 撞上後幾秒開始剝落；剝下來翻掉、果凍乾掉各花多久
@@ -37,7 +37,7 @@ export function landing(rnd, { asp, hero, body, avoid, taken = [], side = 0, R, 
   let best = null, far = -Infinity;
   for (let i = 0; i < 60; i++) {
     const x = rnd.in(R * inset, asp - R * inset), y = rnd.in(low, top); if ((side && Math.sign(x - hero[0]) !== side) || !clearOf(x, y, R, run, { hero, body, avoid })) continue;
-    const edge = Math.min(Math.abs(x - hero[0]) / (asp / 2) + 0.6 * smooth(hero[1] + 0.15, 0.95, y), 1.2) * 0.12, gap = Math.min(0.5, ...taken.map(t => Math.hypot(x - t.x, y - t.y) - R - t.R)); // 靠邊、靠上的優先
+    const edge = Math.min(Math.abs(x - hero[0]) / (asp / 2) + 0.6 * smooth(hero[1] + 0.15, 0.95, y), 1.2) * 0.12, gap = Math.min(0.5, ...taken.map(t => Math.hypot(x - t.x, (y - t.y) * 0.78) - R - t.R)); // 靠邊、靠上的優先；上下要離遠一點（都會往下滑）
     if (gap + edge > far) { far = gap + edge; best = { x, y, R }; }
   }
   return best && far > 0 ? best : null; // 疊到別人身上的不要
@@ -55,10 +55,10 @@ export function planStrike(victims, view, rnd, last = null, few = false) {
   cast.forEach((v, i) => {
     if (list.length >= want) return; const how = hows[i] ?? 'half', pieces = cutUp(v.pic, how, v.ang, rnd), px = SPLAT.sizes[few ? 1 : Math.min(i, SPLAT.sizes.length - 1)] * U * rnd.in(0.93, 1.07) / bulk(v) * (how === 'whole' ? 1 : 1.16), side = i % 2 ? -first : first; let mate = null; // px：圖的一個像素多大
     pieces.forEach((piece, n) => {
-      if (list.length >= SPLAT.mobs) return; const down0 = rnd.in(0.2, 0.34);
+      if (list.length >= SPLAT.mobs) return; const down0 = rnd.in(0.17, 0.3);
       if (mate) { // 另一半：順著切口錯開、再拉開一點；放不下就自己找地方
-        const hw = piece.w * px / 2, hh = piece.h * px / 2, R = Math.max(hw, hh) * 1.05, x = mate.x + (piece.at[0] - pieces[0].at[0]) * px * 1.75 + rnd.in(-0.012, 0.012), y = mate.y - (piece.at[1] - pieces[0].at[1]) * px * 1.75 - rnd.in(0.012, 0.045);
-        if (x > hw * 0.8 && x < asp - hw * 0.8 && y < 0.95 && clearOf(x, y, R, 0.12, view) && !taken.some(t => t !== mate && Math.hypot(x - t.x, y - t.y) < R + t.R)) { taken.push({ x, y, R }); list.push({ kind: 'mob', victim: v, piece, x, y, R: Math.min(hw, hh), hw, hh, run: down0, slow: rnd.in(0.5, 0.75), with: mate.q }); return; }
+        const hw = piece.w * px / 2, hh = piece.h * px / 2, R = Math.max(hw, hh) * 1.05, [dx, dy] = [0, 1].map(k => (piece.at[k] - pieces[0].at[k]) * px), far = Math.hypot(dx, dy) || 1, apart = 1.6 + 0.035 / far, x = mate.x + dx * apart * 1.15 + rnd.in(-0.012, 0.012), y = mate.y - dy * apart - rnd.in(0, 0.02);
+        if (x > hw && x < asp - hw && y < 0.95 && clearOf(x, y, R, 0.12, view) && !taken.some(t => t !== mate && Math.hypot(x - t.x, y - t.y) < R + t.R)) { taken.push({ x, y, R }); list.push({ kind: 'mob', victim: v, piece, x, y, R: Math.min(hw, hh), hw, hh, run: down0, slow: y > mate.y ? rnd.in(0.45, 0.7) : rnd.in(1.25, 1.5), with: mate.q }); return; }
       }
       for (const [z, down, where] of [[1, down0, side], [0.9, 0.14, side], [0.8, 0.08, 0], [0.62, 0.04, 0], [0.48, 0.03, 0]]) { // 窄的手機：先縮短要滑的路，再縮小、換邊
         const hw = piece.w * px * z / 2, hh = piece.h * px * z / 2, p = landing(rnd, { ...view, taken, side: where, R: Math.max(hw, hh) * 1.12, inset: 0.9 * hw / Math.max(hw, hh), run: down }); if (!p) continue;
@@ -66,11 +66,11 @@ export function planStrike(victims, view, rnd, last = null, few = false) {
       }
     });
   });
-  const mobs = list.length, blobs = few ? (mobs ? 0 : 2) : mobs >= 3 ? 0 : rnd.int(...SPLAT.jelly) - mobs; // 可以貼的不到三塊：小果凍補（顏色取自這一刀倒下的怪，先挑不貼的那些）
+  const mobs = list.length, blobs = few ? (mobs ? 0 : 2) : mobs >= 3 && flats.length >= 3 ? 0 : rnd.int(...SPLAT.jelly) - mobs; // 可以貼的不到三隻：有幾隻貼幾隻，其餘小果凍補（顏色取自這一刀倒下的怪，先挑不貼的那些）
   for (let i = 0; i < blobs && pool.length; i++) { const others = pool.filter(v => !v.flat), v = (others.length ? others : pool)[i % (others.length || pool.length)], R = rnd.in(...SPLAT.blob) * U, p = landing(rnd, { ...view, taken, side: i % 2 ? -first : first, R: R * 2.2, run: 0.12 }); if (p) { taken.push(p); list.push({ kind: 'jelly', victim: v, x: p.x, y: p.y, R, run: rnd.in(0.1, 0.18) }); } }
   const k = Math.sqrt(Math.min(1, SPLAT.area / Math.max(1e-6, coverOf(list, asp)))); for (const q of list) for (const f of ['R', 'hw', 'hh']) if (q[f]) q[f] *= k; // 超過上限就整批等比縮小
   const pairs = list.filter(q => q.with), order = list.filter(q => !q.with).sort(() => rnd() - 0.5); let t = 0; order.forEach((q, i) => { if (i) t += rnd.in(0.24, 0.55); q.at = t; }); // 啪、啪、啪：先後錯開，大小順序隨機；另一半緊跟著
-  const squeeze = Math.min(1, SPLAT.spreadS / Math.max(t, 0.01)); for (const q of order) q.at *= squeeze; for (const q of pairs) { q.at = q.with.at + rnd.in(0.07, 0.13); delete q.with; } for (const q of list) q.until = SPLAT.allS;
+  const squeeze = Math.min(1, SPLAT.spreadS / Math.max(t, 0.01)); for (const q of order) q.at *= squeeze; for (const q of pairs) { q.at = q.with.at + rnd.in(0.07, 0.13); delete q.with; } for (const q of list) { q.until = SPLAT.allS; q.slow = (q.slow ?? 1) * mix(0.75, 1.1, clamp((0.93 - q.y) / 0.5)); } // 上面的滑慢一點、下面的快一點：不會一路疊到別人身上
   return { mobs, jelly: list.length - mobs, first, list: list.sort((a, b) => a.at - b.at) };
 }
 // 估計佔畫面幾成（貼扁的：外框 × 身體佔的比例 × 攤開，加身下一小灘；果凍：連濺開的小滴）
@@ -163,7 +163,7 @@ export function pack(splats, { asp, dt = 0, slots }, S, B, X) {
   let n = 0; const show = splats.list.filter(s => s.wait <= 0 && (s.kind !== 'mob' || s.cell !== null)).slice(0, SPLAT.max), m = 0.012, calm = splats.isCalm(); // m：陰影露在外面的寬度
   const frame = (b, i) => { if (b[2] < b[0]) X.fill(0, i * 4, i * 4 + 4); else X.set([(b[0] - m) / asp, b[1] - m, (b[2] + m) / asp, b[3] + m], i * 4); };
   for (const s of show) {
-    const o = n * ROWS * 4, mob = s.kind === 'mob', fly = s.t < 0, f = fly ? flight(s) : null, t = Math.max(0, s.t), wet = s.R * (1 + 0); let bi = n * SPLAT.balls * 4, count = 0, box = [9, 9, -9, -9], under = [9, 9, -9, -9];
+    const o = n * ROWS * 4, mob = s.kind === 'mob', fly = s.t < 0, f = fly ? flight(s) : null, t = Math.max(0, s.t); let bi = n * SPLAT.balls * 4, count = 0, box = [9, 9, -9, -9], under = [9, 9, -9, -9];
     const wide = (b, x, y, rx, ry) => [Math.min(b[0], x - rx), Math.min(b[1], y - ry), Math.max(b[2], x + rx), Math.max(b[3], y + ry)], reach = (x, y, rx, ry = rx) => { box = wide(box, x, y, rx, ry); }, trace = (x, y, r) => { under = wide(under, x, y, r, r); };
     const ball = (x, y, r, st = 1) => { if (count >= SPLAT.balls || r <= 0.0004) return; B[bi++] = x; B[bi++] = y; B[bi++] = r; B[bi++] = st; count++; reach(x, y, r * 1.25, r * st * 1.25); };
     let x = s.x, y = s.y, sx = 1, sy = 1, turn = s.tilt, k = 1, press = 0, alpha = cutOf(s, dt), spark = 0, stun = 0, fold = 2, drag = 0;
@@ -180,11 +180,11 @@ export function pack(splats, { asp, dt = 0, slots }, S, B, X) {
     }
     for (; count < SPLAT.balls; count++) { B[bi++] = 0; B[bi++] = 0; B[bi++] = 0; B[bi++] = 1; }
     const hw = s.hw * k, hh = s.hh * k; if (mob) { const [a, b] = fly ? [s.hw * k, s.hh * k] : [hw * sx, hh * sy], c = Math.abs(Math.cos(turn)), d = Math.abs(Math.sin(turn)); reach(x, y, (a * c + b * d) * 1.14, (a * d + b * c) * (1.14 + 0.4 * Math.max(0, drag))); if (stun > 0) reach(x, y + hh * sy + 0.02, hw * 1.25, 0.035); }
-    const w0 = mob ? 0.72 * s.hw : 0.8 * wet, g = s.smear, slot = mob && slots ? slots(s.cell) : null;
-    if (s.film > 0.003) for (const x of [s.x0, s.x0 + s.side]) { trace(x, s.y0, w0 + 0.018); trace(x, Math.max(0, y), w0 + 0.018); } if (g) { trace(g.ax, g.ay, s.R * 0.8); trace(g.bx, g.by, s.R * 0.8); } if (!fly && t < 0.26 && !calm) trace(x, y, Math.max(s.hw, s.hh) * 2.8);
+    const w0 = mob ? 0.56 * s.hw : 0.8 * s.R, top = Math.min(s.y0, Math.max(0, y) + SPLAT.trail), g = s.smear, slot = mob && slots ? slots(s.cell) : null;
+    if (s.film > 0.003) for (const x of [s.x0, s.x0 + s.side]) { trace(x, top, w0 + 0.018); trace(x, Math.max(0, y), w0 + 0.018); } if (g) { trace(g.ax, g.ay, s.R * 0.8); trace(g.bx, g.by, s.R * 0.8); } if (!fly && t < 0.26 && !calm) trace(x, y, Math.max(s.hw, s.hh) * 2.8);
     S.set([x, y, s.R * k, mob ? 1 : 0, ...s.col, alpha, fly ? 1 : sx, fly ? 1 : sy, turn, press, s.x0, s.y0, w0, s.film, s.seed, Math.min(1, s.thin + 0.75 * s.dry), spark, s.turned ? 1 : 0], o);
     if (slot) S.set([slot[0] + s.box[0] * slot[2], slot[1] + s.box[1] * slot[3], s.box[2] * slot[2], s.box[3] * slot[3]], o + 20); else S.fill(0, o + 20, o + 24);
-    S.set([hw, hh, stun, fly || calm ? -1 : t, g ? g.ax : 0, g ? g.ay : 0, g ? g.bx : 0, g ? g.by : 0, g ? g.a : 0, s.R * 0.75, s.rubbed < 0 ? 0 : Math.min(0.4, s.back / 14), s.side, drag, fold, fly ? 0 : calm ? 1 : smooth(0, 0.07, t), 0], o + 24);
+    S.set([hw, hh, stun, fly || calm ? -1 : t, g ? g.ax : 0, g ? g.ay : 0, g ? g.bx : 0, g ? g.by : 0, g ? g.a : 0, s.R * 0.75, s.rubbed < 0 ? 0 : Math.min(0.4, s.back / 14), s.side, drag, fold, fly ? 0 : calm ? 1 : smooth(0, 0.07, t), top], o + 24);
     frame(under, n); frame(box, show.length + n); n++;
   }
   return n;

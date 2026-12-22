@@ -84,30 +84,30 @@ function crop({ w, h, data }) {
 }
 // 放大一倍、斜邊補圓（EPX／Scale2x，Eric Johnston 1992；相鄰顏色差 TOL 以內當同一色，RO 的細漸層才抓得到邊）：小圖貼在玻璃上放大十倍也不是一格一格的
 const TOL = 60;
-export function grow({ w, h, data }) {
+function* grow({ w, h, data }) {
   const from = new Uint32Array(data.buffer, data.byteOffset, w * h), out = new Uint32Array(w * h * 4), W = w * 2;
   const same = (a, b) => { a *= 4; b *= 4; return Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) + Math.abs(data[a + 2] - data[b + 2]) + 3 * Math.abs(data[a + 3] - data[b + 3]) < TOL; };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  for (let y = 0; y < h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < w; x++) {
     const c = y * w + x, u = y ? c - w : c, d = y < h - 1 ? c + w : c, l = x ? c - 1 : c, r = x < w - 1 ? c + 1 : c, o = y * 2 * W + x * 2; let a = c, b = c, e = c, f = c;
     if (!same(u, d) && !same(l, r)) { if (same(u, l)) a = l; if (same(u, r)) b = r; if (same(d, l)) e = l; if (same(d, r)) f = r; }
     out[o] = from[a]; out[o + 1] = from[b]; out[o + W] = from[e]; out[o + W + 1] = from[f];
-  }
+  } }
   return { w: W, h: h * 2, data: new Uint8ClampedArray(out.buffer) };
 }
 // 縮進 mw×mh（每個點取來源那一小塊的平均，透明度先乘好）
-function shrinkTo({ w, h, data }, mw, mh) {
+function* shrinkTo({ w, h, data }, mw, mh) {
   const k = Math.max(w / mw, h / mh); if (k <= 1) return { w, h, data }; const W = Math.max(1, Math.round(w / k)), H = Math.max(1, Math.round(h / k)), out = new Uint8ClampedArray(W * H * 4);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y < H; y++) { if (y % 12 === 11) yield; for (let x = 0; x < W; x++) {
     const s = [0, 0, 0, 0]; let n = 0; for (let j = Math.floor(y * k); j < Math.min(h, Math.max(Math.floor(y * k) + 1, (y + 1) * k)); j++) for (let i = Math.floor(x * k); i < Math.min(w, Math.max(Math.floor(x * k) + 1, (x + 1) * k)); i++) { const o = (j * w + i) * 4, a = data[o + 3]; n++; s[0] += data[o] * a; s[1] += data[o + 1] * a; s[2] += data[o + 2] * a; s[3] += a; }
     const o = (y * W + x) * 4; if (s[3]) for (let c = 0; c < 3; c++) out[o + c] = s[c] / s[3]; out[o + 3] = s[3] / n;
-  }
+  } }
   return { w: W, h: H, data: out };
 }
 // 每個點離邊多遠（格，倒角距離：直 1、斜 1.4，來回掃兩次）
-function depthOf({ w, h, data }) {
+function* depthOf({ w, h, data }) {
   const d = new Float32Array((w + 2) * (h + 2)), W = w + 2, at = (x, y) => (y + 1) * W + x + 1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= 128) d[at(x, y)] = 1e6;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = at(x, y); if (d[i]) d[i] = Math.min(d[i], d[i - 1] + 1, d[i - W] + 1, d[i - W - 1] + 1.4, d[i - W + 1] + 1.4); }
-  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = at(x, y); if (d[i]) d[i] = Math.min(d[i], d[i + 1] + 1, d[i + W] + 1, d[i + W + 1] + 1.4, d[i + W - 1] + 1.4); }
+  for (let y = 0; y < h; y++) { if (y % 24 === 23) yield; for (let x = 0; x < w; x++) { const i = at(x, y); if (d[i]) d[i] = Math.min(d[i], d[i - 1] + 1, d[i - W] + 1, d[i - W - 1] + 1.4, d[i - W + 1] + 1.4); } }
+  for (let y = h - 1; y >= 0; y--) { if (y % 24 === 23) yield; for (let x = w - 1; x >= 0; x--) { const i = at(x, y); if (d[i]) d[i] = Math.min(d[i], d[i + 1] + 1, d[i + W] + 1, d[i + W + 1] + 1.4, d[i + W - 1] + 1.4); } }
   return (x, y) => d[at(x, y)];
 }
 
@@ -142,16 +142,18 @@ function pieceOf(pic, line, side, face) {
 }
 // 怎麼切：whole 整隻、half 一半（有臉的那半）、both 兩半都要（有臉的先）、corner 缺一角 → 一塊或兩塊；圖太小切了看不出來＝整隻；順著長身體切成太薄的一條＝改成缺一角
 export function cutUp(pic, how, ang, rnd) {
-  const face = pic.face ??= faceOf(pic), side = l => (face[0] * l.nx + face[1] * l.ny > l.d ? 1 : -1), whole = () => [pieceOf(pic, { nx: 0, ny: 1, d: 0 }, 0, true)]; if (how === 'whole' || Math.min(pic.w, pic.h) < 12) return whole();
+  const { face = faceOf(pic) } = pic, side = l => (face[0] * l.nx + face[1] * l.ny > l.d ? 1 : -1), whole = () => [pieceOf(pic, { nx: 0, ny: 1, d: 0 }, 0, true)]; if (how === 'whole' || Math.min(pic.w, pic.h) < 12) return whole();
   if (how === 'corner') { const q = rnd.in(0.17, 0.27), far = [lineAt(pic, ang, q), lineAt(pic, ang, 1 - q)].map((l, i) => [l, i ? -1 : 1, (face[0] * l.nx + face[1] * l.ny - l.d) * (i ? -1 : 1)]).sort((a, b) => b[2] - a[2])[0]; return [pieceOf(pic, far[0], far[1], true)].filter(Boolean); } // 切掉離臉遠的那一角
-  let q = rnd.in(0.3, 0.7), l = lineAt(pic, ang, q), s = side(l); if ((s < 0 ? q : 1 - q) < 0.42) { l = lineAt(pic, ang, q = 1 - q); s = side(l); } if (how === 'both') { q = clamp(q, 0.36, 0.64); l = lineAt(pic, ang, q); s = side(l); } // 臉那半太小：換切另一頭
+  let l = null, s = 1, best = -1; for (let i = 0; i < 6 && best < 1; i++) { // 有臉的那半不能太小、線也不要劃過眼睛：抽幾次挑最好的
+    const q = how === 'both' ? rnd.in(0.36, 0.64) : rnd.in(0.3, 0.7), m = lineAt(pic, ang, q), k = side(m), good = Math.min(1, Math.abs(face[0] * m.nx + face[1] * m.ny - m.d) / (0.16 * Math.min(pic.w, pic.h))) * Math.min(1, (k < 0 ? q : 1 - q) / 0.42); if (good > best) { best = good; l = m; s = k; }
+  }
   const list = [pieceOf(pic, l, s, true)]; if (how === 'both') list.push(pieceOf(pic, l, -s, false)); return !list.every(Boolean) ? whole() : list.some(p => p.thin) ? cutUp(pic, 'corner', ang, rnd) : list;
 }
 const pale = (c, k) => mix(c, 255, k);
 // 切掉另一邊、畫上斷面：那隻怪果汁色的軟糖，中間透亮、邊緣一圈深一點（還是糖果色）、一道亮光、幾顆小氣泡。cut 的單位已經換成 p 的像素
-function slice({ w, h, data }, { nx, ny, d, side, u, a, b }, col, rnd) {
+function* slice({ w, h, data }, { nx, ny, d, side, u, a, b }, col, rnd) {
   const C = col.map(v => v * 255), deep = [C[0] * 0.86, C[1] * 0.74, Math.max(C[2] * 0.84, C[0] * 0.42)], air = Array.from({ length: 5 }, () => [rnd.in(-0.72, 0.72), rnd.in(-0.42, 0.42), rnd.in(0.13, 0.25)]);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  for (let y = 0; y < h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < w; x++) {
     const o = (y * w + x) * 4, v = (x + 0.5) * nx + (y + 0.5) * ny - d, eu = ((x + 0.5) * ny - (y + 0.5) * nx - u) / a, ev = v / b, r = Math.hypot(eu, ev), on = clamp((1 - r) * b + 0.5); let al = data[o + 3] * clamp(v * side + 0.5);
     if (on > 0) {
       const up = nx * 0.5 + ny > 0 ? -ev : ev, rim = smooth(0.80, 0.88, r), body = smooth(0.1, 0.8, r), gloss = smooth(1, 0.55, Math.hypot(eu / 0.62, (up - 0.42) / 0.17)), c = C.map((k, n) => mix(mix(pale(k, 0.5), pale(k, 0.10), body), deep[n], rim)), lip = smooth(0.10, 0.02, Math.abs(r - 0.76));
@@ -159,16 +161,16 @@ function slice({ w, h, data }, { nx, ny, d, side, u, a, b }, col, rnd) {
       for (let n = 0; n < 3; n++) data[o + n] = mix(data[o + n], pale(c[n], 0.85 * gloss), al > 0 ? on : 1); al = Math.max(al, 255 * on);
     }
     data[o + 3] = al;
-  }
+  } }
 }
 // 圖集的一格：先裁到這一塊、放大到夠細（最多四倍）、切開畫斷面，再縮到剛好、置中；寬的轉 90 度放（turned），才用得滿直的格子。
-// RGB 乘好透明度；A 前一半是透明度、後一半是離邊多遠（0.5＝邊、1＝身體中間：著色器靠它知道哪裡貼著玻璃）。box：圖在格裡佔多少 [左, 上, 寬, 高]（格子的比例）
-export function sheetCell(pic, piece = null, col = [1, 1, 1], rnd = Math.random) {
+// 整件事一小段一小段做（產生器，每段不到 1 毫秒），最後回傳 { bytes, box, turned }。RGB 乘好透明度；A 前一半是透明度、後一半是離邊多遠（0.5＝邊、1＝身體中間：著色器靠它知道哪裡貼著玻璃）。box：圖在格裡佔多少 [左, 上, 寬, 高]（格子的比例）
+export function* cellSteps(pic, piece = null, col = [1, 1, 1], rnd = Math.random) {
   if (!pic) return null; const { w: cw, h: ch, pad } = CELL, B = piece?.box ?? [0, 0, pic.w, pic.h], w = B[2] - B[0], h = B[3] - B[1], turned = w > h * 1.15, mw = (turned ? ch : cw) - 2 * pad, mh = (turned ? cw : ch) - 2 * pad; let p = { w, h, data: new Uint8ClampedArray(w * h * 4) }, k = 1;
   for (let y = Math.max(0, -B[1]); y < Math.min(h, pic.h - B[1]); y++) { const x = Math.max(0, -B[0]), from = ((y + B[1]) * pic.w + B[0] + x) * 4; p.data.set(pic.data.subarray(from, from + (Math.min(w, pic.w - B[0]) - x) * 4), (y * w + x) * 4); }
-  berry(p.data, juiceOf(pic).join() === candy(GRAPE).join()); while (p.w < mw && p.h < mh && k < 4) { p = grow(p); k *= 2; }
-  const c = piece?.cut, at = q => ({ ...c, d: (c.d - B[0] * c.nx - B[1] * c.ny) * q, u: (c.u - B[0] * c.ny + B[1] * c.nx) * q, a: c.a * q, b: c.b * q }); if (c) slice(p, at(k), col, rnd);
-  p = shrinkTo(p, mw, mh); const f = c && at(p.w / w), flat = (x, y) => (f ? 0.75 * smooth(1.02, 0.8, Math.hypot(((x + 0.5) * f.ny - (y + 0.5) * f.nx - f.u) / f.a, ((x + 0.5) * f.nx + (y + 0.5) * f.ny - f.d) / f.b)) : 0), bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
-  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * 4, o = turned ? ((y0 + x) * cw + x0 + y) * 4 : ((y0 + y) * cw + x0 + x) * 4, a = p.data[i + 3] / 255; bytes[o] = p.data[i] * a; bytes[o + 1] = p.data[i + 1] * a; bytes[o + 2] = p.data[i + 2] * a; bytes[o + 3] = 127 * a + 128 * a * Math.min(1, Math.max(deep(x, y) / full, flat(x, y))); }
+  berry(p.data, juiceOf(pic).join() === candy(GRAPE).join()); while (p.w < mw && p.h < mh && k < 4) { yield; p = yield* grow(p); k *= 2; }
+  const c = piece?.cut, at = q => ({ ...c, d: (c.d - B[0] * c.nx - B[1] * c.ny) * q, u: (c.u - B[0] * c.ny + B[1] * c.nx) * q, a: c.a * q, b: c.b * q }); yield; if (c) yield* slice(p, at(k), col, rnd);
+  p = yield* shrinkTo(p, mw, mh); const f = c && at(p.w / w), flat = (x, y) => (f ? 0.75 * smooth(1.02, 0.8, Math.hypot(((x + 0.5) * f.ny - (y + 0.5) * f.nx - f.u) / f.a, ((x + 0.5) * f.nx + (y + 0.5) * f.ny - f.d) / f.b)) : 0), bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = yield* depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
+  for (let y = 0; y < p.h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * 4, o = turned ? ((y0 + x) * cw + x0 + y) * 4 : ((y0 + y) * cw + x0 + x) * 4, a = p.data[i + 3] / 255; bytes[o] = p.data[i] * a; bytes[o + 1] = p.data[i + 1] * a; bytes[o + 2] = p.data[i + 2] * a; bytes[o + 3] = 127 * a + 128 * a * Math.min(1, Math.max(deep(x, y) / full, flat(x, y))); } }
   return { bytes, box: [x0 / cw, y0 / ch, W / cw, H / ch], turned };
 }

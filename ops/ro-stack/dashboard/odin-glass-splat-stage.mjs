@@ -5,7 +5,7 @@
 // 振幅給到十分之一）；暈眩星星＝原版 status-stun（Renderer/Entity/EntityState.js:231）；聲音全部是 RO 客戶端原音（data/wav），網址照 Core/FileManager.js:248-262 的規則。
 import { SPLAT, createSplats, planStrike, rng } from './odin-glass-splat.mjs';
 import { createSplatLayer } from './odin-glass-splat-gl.mjs';
-import { juiceOf, mayStick, mobPicture, sheetCell } from './odin-glass-splat-mob.mjs';
+import { cellSteps, faceOf, juiceOf, mayStick, mobPicture } from './odin-glass-splat-mob.mjs';
 
 const DEAD = 1, ARMED_MS = 20000, FALLEN = 80, LOOKS = 48; // Legacy VT.DEAD；定格後幾毫秒內倒下的才算這一刀的；最多記幾隻、幾種怪的顏色與圖
 const STUN = 'data/sprite/\xc0\xcc\xc6\xd1\xc6\xae/status-stun', WAV = '/ro/client/rbl/data/wav/'; // 이팩트／status-stun（latin1 路徑，同 EntityAttachments）；同 odin-rbl-stage.mjs ASSET_ROOT
@@ -67,7 +67,7 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
   // 一種怪的果汁色與撞暈的那格（同種只算一次；圖還沒載好＝null）、可不可以貼（只有可愛的種族，小王與首領不貼）
   function look({ _job: job, files }) {
     if (looks.has(job)) return looks.get(job); const spr = files.body.spr && Client.loadFile(files.body.spr), act = files.body.act && Client.loadFile(files.body.act); if (!spr || !act) return null;
-    const pic = mobPicture(spr, act), v = pic && { job, col: juiceOf(pic), w: pic.w, h: pic.h, pic, flat: () => mayStick(L.race?.(job), files.body.spr) };
+    const pic = mobPicture(spr, act); if (pic) pic.face = faceOf(pic); const v = pic && { job, col: juiceOf(pic), w: pic.w, h: pic.h, pic, flat: () => mayStick(L.race?.(job), files.body.spr) };
     looks.set(job, v); if (looks.size > LOOKS) looks.delete(looks.keys().next().value); return v;
   }
   // 世界座標 → 畫面（同 SpriteBatch.vs Project：x+0.5、−高、y+0.5）。x 乘寬高比、y 往上、cell 一格有多高：都以畫布高為 1；sx、sy −1～1
@@ -90,11 +90,11 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
   const start = (v, q) => ({ x: v.x, y: v.y + v.cell * 0.5, k: Math.min(0.8, Math.max(0.06, v.cell / 35 * v.h / (2 * (q.hh ?? q.R)))) });
   function launch(list, asp) {
     splats.calm(calm()); if (calm()) list = list.slice(0, list[0]?.kind === 'mob' ? 1 : 2).map(q => ({ ...q, at: 0 }));
-    for (const q of list) { const v = q.victim, s = splats.add(q, { from: start(v, q), col: v.col, asp }); if (!s || q.kind !== 'mob') continue; stars(); layer.dress(s, () => sheetCell(v.pic, q.piece, v.col, rnd)); s.body = v.entity; }
+    for (const q of list) { const v = q.victim, s = splats.add(q, { from: start(v, q), col: v.col, asp }); if (!s || q.kind !== 'mob') continue; stars(); layer.dress(s, cellSteps(v.pic, q.piece, v.col, rnd)); s.body = v.entity; }
   }
   function stars() { // 暈眩星星：用到才跟客戶端要；這次還沒載到就沒有星星
     const spr = Client.loadFile(`${STUN}.spr`), act = Client.loadFile(`${STUN}.act`); if (!spr?.frames || !act?.actions) return;
-    layer.star(() => { const l = act.actions[0].animations[0].layers.find(x => x.index >= 0); return l && sheetCell(mobPicture(spr, { actions: [{ animations: [{ layers: [{ ...l, pos: [0, 0] }] }] }] })); });
+    const l = act.actions[0].animations[0].layers.find(x => x.index >= 0); if (l) layer.star(cellSteps(mobPicture(spr, { actions: [{ animations: [{ layers: [{ ...l, pos: [0, 0] }] }] }] })));
   }
   function follow() { // 沉浸鏡頭切走（眼睛一幀跳 6 格以上；滑軌、走路都遠比這慢）：黏著的跟著淡掉。飛過來的那隻：地上的屍體收掉，不會有兩隻
     const m = Camera.modelView, e = [0, 1, 2].map(i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]));
@@ -124,11 +124,10 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
 // 斷界的入口：回傳接在 installStageStrike 選項裡的 onSound。draw 手指開始劃：上一次的先淡掉、開始備料；still 定格：全清、開始記誰倒下；heal 總傷害演完：噴。
 // 減少動態沒有定格與癒合那兩拍（odin-strike.mjs S.reduced）：從合上（seal）開始記，數字與總傷害演完（calmed：850＋1000 毫秒）再淡入一隻。
 export function splatAfterStrike(L, { win, quality = () => 'std', audioContext = null }) {
-  if (!L.glass?.over) return {}; // 舊的舞台打包檔還沒有掛點：斷界照常，只是不噴
   const doc = win.ownerDocument, view = doc.defaultView, calm = () => view.matchMedia('(prefers-reduced-motion: reduce)').matches; let timer = null;
   const avoid = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(Boolean).map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
   let path = []; const trail = e => { if (path.length < 400) path.push([e.clientX, e.clientY]); }, done = () => { for (const [type, fn] of ears) view.removeEventListener(type, fn, true); }, ears = [['pointermove', trail], ['pointerup', done], ['pointercancel', done]]; // 玩家這一刀怎麼劃：開始劃到放手之間才聽
-  let splat; try { splat = installStageSplat(L, { calm, few: () => quality() === 'eco', avoid, slash: () => path, audioContext }); } catch (error) { console.warn('[odin-glass-splat]', error); return {}; } // 裝不起來也不能擋住斷界
+  let splat; try { splat = installStageSplat(L, { calm, few: () => quality() === 'eco', avoid, slash: () => path, audioContext }); } catch (error) { console.warn('[odin-glass-splat]', error); return {}; } // 裝不起來也不能擋住斷界：斷界照常，只是不噴
   return { onSound(name) {
     if (name === 'draw') { view.clearTimeout(timer); path = []; for (const [type, fn] of ears) view.addEventListener(type, fn, true); splat.fade(); splat.ready(); } else if (name === 'still') splat.arm(); else if (name === 'heal') splat.finale();
     else if (name === 'seal' && calm()) { splat.arm(); timer = view.setTimeout(splat.finale, 2000); }
