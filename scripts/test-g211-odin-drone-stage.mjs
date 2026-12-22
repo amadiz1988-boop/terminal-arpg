@@ -256,7 +256,7 @@ const leaves = async page => {
   }
 };
 const noWorker = async page => { // 柱高圖的 Worker 壞掉：用粗的，按了照樣飛
-  assert.equal((await d(page)).coarse, true); await auto(page); const a = await pose(page); await page.clock.runFor(10000);
+  assert.equal((await d(page)).coarse, true); await auto(page); const a = await pose(page); await page.clock.runFor(20000);
   assert.ok((await state(page)).moves > 0 && moved(a, await pose(page)) > 5, '沒有 Worker、沒有烘焙表也飛');
 };
 

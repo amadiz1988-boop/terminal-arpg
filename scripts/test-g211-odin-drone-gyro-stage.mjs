@@ -240,8 +240,8 @@ const level = async page => {
   near(wrap(y3 - y2), 0, 0.3, '回正後關體感：偏航不跳回'); near(p3, 200, 0.3, '回正後關體感：俯仰不跳回');
   await tapGyro(page);
   assert.equal(await press(page, '.odin-drone-home'), true); await page.clock.runFor(200);
-  assert.equal((await d(page)).on, false);
   assert.deepEqual(await page.evaluate(() => window.listening), { devicemotion: 0, deviceorientation: 0 }, '回到角色：體感跟著關、監聽拆乾淨');
+  await page.clock.runFor(3000); assert.equal((await d(page)).on, false, 'town-auto：滑回角色（最長 2.8 秒）後結束');
   await turnLeft(page, 30); // 空拍機結束後的事件：不丟錯、不動 Legacy 鏡頭
   assert.equal(await press(page, '.odin-fs-close'), true); await page.clock.runFor(100);
   await fly(page);
