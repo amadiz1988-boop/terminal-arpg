@@ -220,3 +220,9 @@ test('mutant: generator without keepNames -> red (names)', { timeout: 180000 }, 
     assert.notDeepEqual(duplicateClassNames(readFileSync(join(out, 'odin-rbl-stage.js'), 'utf8')), [], 'names mutant survived');
   } finally { rmSync(copy, { force: true }); rmSync(out, { recursive: true, force: true }); }
 });
+
+test('sound guard: a file the tree lacks is asked once; a network failure (offline a moment) is not a missing file and is asked again (R42-3)', async () => {
+  const { installSoundGuard } = await import('../ops/ro-stack/dashboard/odin-rbl-sound-guard.mjs'), asked = [], answers = new Map([['/s/none.wav', () => Promise.resolve({ ok: false, status: 404 })], ['/s/late.wav', () => (asked.filter(u => u === '/s/late.wav').length === 1 ? Promise.reject(new TypeError('Load failed')) : Promise.resolve({ ok: true }))]]);
+  const win = { fetch: url => { asked.push(url); return answers.get(url)(); } }; installSoundGuard({ prefix: '/s/', win, warn() {} });
+  for (let i = 0; i < 3; i++) await assert.rejects(win.fetch('/s/none.wav')); assert.equal(asked.length, 1); await assert.rejects(win.fetch('/s/late.wav'), TypeError); assert.equal((await win.fetch('/s/late.wav')).ok, true, 'the next play has its sound');
+});
