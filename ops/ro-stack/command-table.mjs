@@ -140,10 +140,11 @@ export const COMMAND_TABLE = Object.freeze([
   row('auction.orderCancel', 'POST', OWNERSHIP, { action: 'auction_order_cancel' }, 'native', 'auction_order_cancel', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
   row('mail.claim', 'POST', OWNERSHIP, { action: 'service_mail_claim' }, 'native', 'service_mail_claim', 'F073', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'zeny'], registryFlow: 'F105' }),
   // Sight view switch (Native process_odin_eye): 0 world read, one INSERT, the result and the eye value are pushed.
-  Object.freeze({id: 'sight.eye', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'odin_eye'}), kind: 'native', native: 'odin_eye',
+  // 諸神黃昏斷界 (Native process_odin_strike) is admitted the same way: its receipt holds every hit and when they land, the power left is the strike field.
+  ...['odin_eye', 'odin_strike'].map(action => Object.freeze({id: `sight.${action.slice(5)}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
     entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
-    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null}),
+    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   // G8L-211 town explore (Native process_explore_move / process_explore_enter, #318): the same view-command admission as odin_eye (0 world read,
   // one INSERT, no revision compared); the walk is pushed on the sight lane and the explore field, the result only says CONFIRMED or why not.
   // direct: 'hub' (G8L-211 move direct W1, PLAN A′ §3.4): with PERSISTENT_AGENT_MOVE_DIRECT=1 on both sides the input is a hub MOVE line (0 SQL,
@@ -188,7 +189,7 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
     'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
-    'stop', 'stop_farm', 'odin_eye', 'explore_move', 'explore_enter',
+    'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'explore_move', 'explore_enter',
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,
     VOICE_ACTION, // G8L-244

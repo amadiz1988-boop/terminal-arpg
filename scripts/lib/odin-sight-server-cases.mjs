@@ -1,4 +1,4 @@
-// G8L-211 S11-A (M36): what the real queueOwnershipCommand does with an odin_eye body, and which sight traces the real observatory takes.
+// G8L-211 S11-A (M36): what the real queueOwnershipCommand does with an odin_eye or odin_strike body, and which sight traces the real observatory takes.
 // Imported by the wiring test; run alone (`node odin-sight-server-cases.mjs`) under a mutated source by the mutation test. Exit 1 = a case failed.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -22,7 +22,7 @@ async function submit(extra) {
   const reply = await entry.submit({account: ACCOUNT, method: row.method, path: concretePath(row.path, 9), body});
   const insert = sqls.find(text => /^INSERT IGNORE INTO persistent_agent_command/.test(text)) ?? null;
   return {status: reply.status, code: reply.data?.code ?? null,
-    payload: insert ? /'odin_eye','((?:[^']|'')*)'/.exec(insert)?.[1] ?? null : null,
+    payload: insert ? new RegExp(`'${body.action}','((?:[^']|'')*)'`).exec(insert)?.[1] ?? null : null,
     expected: insert ? /',(\d+),'[A-Z_]+',/.exec(insert)?.[1] ?? null : null};
 }
 const invalid = extra => async () => {
@@ -50,6 +50,24 @@ export const SERVER_CASES = [
   ['unknown fields never reach Native', accepted({on: true, viewerToken: 'page.a', sneak: 1, expectedRevision: 5}, {on: true, viewerToken: 'page.a'})],
   ['the generic route admits odin_eye', async () => {
     assert.ok(ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'social_voice'}).includes('odin_eye'));
+  }],
+  // 諸神黃昏斷界 (Native process_odin_strike)
+  ...['std', 'slow', 'short'].map(tempo => [`strike ${tempo}`, accepted({action: 'odin_strike', tempo, viewerToken: 'page.a'}, {viewerToken: 'page.a', tempo})]),
+  ['strike: unknown fields never reach Native', accepted({action: 'odin_strike', tempo: 'std', viewerToken: 'page.a', on: true, damage: 9, expectedRevision: 5}, {viewerToken: 'page.a', tempo: 'std'})],
+  ['strike: no such version', invalid({action: 'odin_strike', tempo: 'fast', viewerToken: 'page.a'})],
+  ['strike: version missing', invalid({action: 'odin_strike', on: true, viewerToken: 'page.a'})],
+  ['strike: token missing', invalid({action: 'odin_strike', tempo: 'std'})],
+  ['strike: token 129 characters', invalid({action: 'odin_strike', tempo: 'std', viewerToken: MAX_TOKEN + 'a'})],
+  ['strike: the same command sent again is stored once and answered with the first', async () => {
+    const db = createMemoryDb(), entry = entryFactoryFor(row)({db, native: createFakeNative()});
+    const body = {action: 'odin_strike', commandId: randomUUID(), tempo: 'std', viewerToken: 'page.a'};
+    const send = () => entry.submit({account: ACCOUNT, method: row.method, path: concretePath(row.path, 9), body});
+    const [first, again] = [await send(), await send()];
+    assert.deepEqual([first.status, again.status, db.rows.size], [202, 202, 1]);
+    assert.equal(again.data.commandId, body.commandId);
+  }],
+  ['the generic route admits odin_strike', async () => {
+    assert.ok(ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'social_voice'}).includes('odin_strike'));
   }],
   ...['hold_dropped', 'hold_oversize', 'hold_expired', 'link_load_failed', 'request_gave_up'].map(metric => [`the observatory takes ODIN_SIGHT/${metric}`, async () => {
     const result = createPlayerWebObservatory({}).ingest({kind: 'WEB_OBSERVABILITY', timestamp: Date.now(), sessionId: 's1', correlationId: 'c1', route: '/', domain: 'ODIN_SIGHT', metric, value: 1, unit: 'count', visibility: 'visible', context: {held: 3}});

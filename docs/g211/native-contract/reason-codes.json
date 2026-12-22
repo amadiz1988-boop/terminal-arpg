@@ -13,8 +13,8 @@
   "src/map/m1_farm_continuation.hpp": "dd3717a913ec6bbd87886d327c7f357c2ed379b9702ae19b0991d965e4263ea7",
   "src/map/m1_weapon_distance.hpp": "c9f00504a13e8007a414cef4eb9d194c7c2675f21d2bb88fb015235cc3e96eff",
   "src/map/pa_autofarm_journal.hpp": "d0b73f48ea8535c65204e651362714bb20ff7489638ca6775947eb2c5200a75b",
-  "src/map/persistent_agent.cpp": "f16a7a1a98d07a059b8490f12b2e0f7720b6d811cd647ac1139b30d6a17d22ca",
-  "src/map/persistent_agent.hpp": "e00078ad033b5648a22bfe534ab3ab53dc6fd38589a2ccfc8fb0c84ecfc010c3",
+  "src/map/persistent_agent.cpp": "45b1d449382cd9a20f4a60c97860afe9c3a1e2c0b66a6c788a2e6f8c36f903d8",
+  "src/map/persistent_agent.hpp": "50424a5b7e636204b5f82522c95ea47186f54fc888ee0ba09c846d0d64102092",
   "src/map/persistent_agent_attack_skill_condition.hpp": "6bebda3ab4e64875cd675c81512fe4503546c57c59cd2765e425ce9a9821b7a3",
   "src/map/persistent_agent_card_synthesis.hpp": "74af9c789c254056c021da71b82642f2e56dda78b71cfedc1180f0c88767e286",
   "src/map/persistent_agent_charlink.cpp": "4362012d627ae14aaa84ec291b3aae0ada3194a98111cc50ba42467c54837fd4",
@@ -26,20 +26,20 @@
   "src/map/persistent_agent_command_contract.hpp": "d40ca4cd5f78d4885467e10bff3bb7f27c86ce25aa7c3be5a6f7d176a69a5c06",
   "src/map/persistent_agent_command_exit.inc": "22c3d60b8114d12ed8b2d20fa3f12d70f7ac4c651893329c3ebc349af8c1a78d",
   "src/map/persistent_agent_command_outcome.hpp": "209e30e70238396bf2ff44198377f9da0dd491811d1b7dd5383e875942944c63",
-  "src/map/persistent_agent_command_result.hpp": "2a146501305793fd135a7dd9dcc98af0fa705f2bb65ac929d39959fb298eecf6",
-  "src/map/persistent_agent_config.cpp": "1e16f87e18b48018a1f107d4ad5f6098b0f3ffc6f4ded8128a525288cc2a8315",
-  "src/map/persistent_agent_config.hpp": "d189045e1c883751b3d626d13342cfd6032228cdabe525baad9900df73571ded",
+  "src/map/persistent_agent_command_result.hpp": "912be3ba990e67099a35b8fffa14694293314aa442a826f9e8b7b7313e6c129d",
+  "src/map/persistent_agent_config.cpp": "acb56dff1adb809953fdfd5fdc9ae88eaf12a5b1528c5e1dde68cb3883b02ca6",
+  "src/map/persistent_agent_config.hpp": "c27bf8efb97cafb8fc468ff38a4955403c06982186ec816b6c3733a221b2166b",
   "src/map/persistent_agent_db.hpp": "679dc8775d18184fa76a623a27d3845217d5b93c9d5b77b447e56dfb9e0f4e50",
-  "src/map/persistent_agent_entry.cpp": "3fa054de2acc9f5364b357b9979d23e68f8d0dcb29954e045c6fd749b5d47ea0",
-  "src/map/persistent_agent_entry.hpp": "37addfdd81ef381157dfc37eec9aefb05f160d64a550cddc27f4f4780b69df85",
+  "src/map/persistent_agent_entry.cpp": "6ffc97d485ebe55d367b964acf9a596818f41faa953043f481f2ea6e2e026ec3",
+  "src/map/persistent_agent_entry.hpp": "9e3a08646fa2033ca1e11016ebf52f7c5065b9e70495cbbdc3bd58284ed39c22",
   "src/map/persistent_agent_execution.hpp": "ffd75ee72898fd63a1fce497600cb284a216711c2499f2a0713f87c52f277aea",
   "src/map/persistent_agent_explore.hpp": "27778b267c31e371b0fed72ceaaa015112361821ee364e786ef042fc2e6461f1",
-  "src/map/persistent_agent_export.cpp": "a755991d2cc34a4d7b2a6eac3addf930f203cc1c9dca8b951892f85b45206e77",
-  "src/map/persistent_agent_export.hpp": "b58b09b2b35f8b22839e2242d383f59729b5472220d99f59051782a928702d71",
-  "src/map/persistent_agent_farm.cpp": "a5ff6fa742ce16f72e71852e85a3c54982a385841bbdc3383a2b1d4daf542d95",
-  "src/map/persistent_agent_farm.hpp": "ca2422923d339937483b72130553bb99972f5d154645b649e7a84d0d2602d7b5",
-  "src/map/persistent_agent_farm_arrival.hpp": "01d9b76f1202ab04774b317ebe12de8d67915b41bfed04a9505b079a09733905",
-  "src/map/persistent_agent_farm_deps.hpp": "883d0aa6d325fb9364bbc706e64fca983e771705021daa48809064c75614c9d7",
+  "src/map/persistent_agent_export.cpp": "926650529e3ffcb387d3dd924c6365322eb5fc47fe406a17647051e6f8c37f2f",
+  "src/map/persistent_agent_export.hpp": "0c256c7d532d60a80f760acd66c4bb4942f5b14a06f91e5de096e748675c2eb9",
+  "src/map/persistent_agent_farm.cpp": "49526c7f17832eec64769156ef6dc7526e6c3363c95efe35840875b51a3fee79",
+  "src/map/persistent_agent_farm.hpp": "8a41addfdee52838c9a9b1560ab1fd0bd10cbe6745eee57aaa9d046e4620813a",
+  "src/map/persistent_agent_farm_arrival.hpp": "a4aa99f6b3149b16f1a1a93fdda9c23860e927cc32c63fc67cc22ac991d9e93c",
+  "src/map/persistent_agent_farm_deps.hpp": "4f569e3919df8c6befc92bbefc80efddf891f6da5a498bdc3b415a4145bc5dcb",
   "src/map/persistent_agent_farm_engagement_policy.hpp": "f24f178b28938f88899284af0e29c2c7d44bfff4953eddbab52b889040cd095d",
   "src/map/persistent_agent_farm_profile.hpp": "10041e7cd8ecffdf28997d66a87fcc66898037f6f7ceb3c2808d262072d5ad2f",
   "src/map/persistent_agent_farm_target.inc": "f4a90e27513a0ba0aab517829e139a0e8a7da8a37aaaa3ee43b61cb17de9e677",
@@ -52,30 +52,30 @@
   "src/map/persistent_agent_idle_death_policy.hpp": "3ccf090697467b9cb2dedcf167d6a308851bcafaddbae2dcdcbaaceab26e1fa9",
   "src/map/persistent_agent_inventory.cpp": "e93fa3d894900b1df552f9761653c450f910a9c9e360ff77869181a659347505",
   "src/map/persistent_agent_inventory.hpp": "77f0f5db65d2d1560a44ac4f00bc095b9ecde84c94aadec72fcc8398dc91cc59",
-  "src/map/persistent_agent_journey.cpp": "918d1c4f08f931741094f0e9a1dbc13b351a7e00ede8de7b9b7791991aaf6d58",
+  "src/map/persistent_agent_journey.cpp": "4de4d66b5c000c7a9b9c38140242ece767b1ddcd963ff0b810947c0cba670598",
   "src/map/persistent_agent_journey.hpp": "89d579c7cdb839187676fada3a2831c4d0cdd8d743e9e2628ccb0e4d8452443c",
   "src/map/persistent_agent_journey_callers.hpp": "366555aadf56a01cb30c49fd2a816d4802a1e7eabe287200960fa512d7d4e433",
   "src/map/persistent_agent_journey_deps.hpp": "91200af0f72d3f365b237c8f0f226c113191cdf77976d28b420a3d77cbf5ad9d",
   "src/map/persistent_agent_kafra_save_catalog.hpp": "93b112499a420c42793dd774b7d4e6a0baac91a8d417f2f04a0a4bed478dc9a8",
-  "src/map/persistent_agent_lifecycle.cpp": "2e57bc23c8de7677b76d7e17593ec004f000a11de6b802b8479dcf7852d99736",
+  "src/map/persistent_agent_lifecycle.cpp": "17b31c3fb03afa85c93148fca466b3db929159619fe744a619cda48d61f9b5b1",
   "src/map/persistent_agent_lifecycle.hpp": "50aaa4bb220ff080316ae883b2a53dd80365d7a8b599598bf13db40d1a752df2",
   "src/map/persistent_agent_lifecycle_hooks.hpp": "70081df8805684fc7cc8057b7978fe37ff4475dfc2986cbed24a74332c69a083",
-  "src/map/persistent_agent_live_export_policy.hpp": "4896cfd1ac06f78c8c4e3d2746195be6a6d3808b35e0a47b9cc84f4a57ed75e3",
+  "src/map/persistent_agent_live_export_policy.hpp": "978f342e18cd56fe324c0549ce2dbdff22975487c28d3c755cfdbe9b30ca55d0",
   "src/map/persistent_agent_look.hpp": "fa0e32722313b72c7f56825948a9b92d5bc2cc10912f55251b8a08b54cc58da2",
   "src/map/persistent_agent_m1_supply_policy.hpp": "b3535cc40ad0805be9d0b8775e2452e3eb4ead7534e5c7364dee3a564528cba2",
   "src/map/persistent_agent_melee_lease.hpp": "4ded169931d9129ca607928eeeac924e689a6a9f736ab79c58f171055eb9c172",
   "src/map/persistent_agent_navigation_timeout.hpp": "e2591d31d21a415101d46e924e9a9bdbbeba99665803a18e7c7202138b8555e6",
-  "src/map/persistent_agent_notify.cpp": "2ade32da9e93e2ffd66bc5aa4449f4e8cd3ed4b2fda75b15eb9f40412ec5cd6b",
+  "src/map/persistent_agent_notify.cpp": "e4188d1ebe23901a55d3104313b6e4adc1af8745c0ad84f07ac8107b553ca312",
   "src/map/persistent_agent_notify.hpp": "fddec7ddc18914bc79ed785915895130ed021febdb459c07704f07dc407dddc7",
   "src/map/persistent_agent_notify_inline.hpp": "590cd4092001b883c3921ae38c58614681dc88d1b81bfc10cb23142f8e8cb0af",
-  "src/map/persistent_agent_notify_tcp.hpp": "8169e96885e82f176f51746b7849474e0556b0d3af9b9fd24025d28b38c988af",
+  "src/map/persistent_agent_notify_tcp.hpp": "87af6d14efdc0cef483e9586c57b3257a391b561991407891faf499942abca2f",
   "src/map/persistent_agent_npc.cpp": "a724806e3c553f888ef2c54cd0cbb2c297efe06b22bf953787506f078d997f7d",
   "src/map/persistent_agent_npc.hpp": "354c12add0b9c3936ccda82ad2a99f41dd67e2270f71ad9c11072e0e83d56b59",
-  "src/map/persistent_agent_player.cpp": "595bcfeccd7c13285c31d7b84e87662605ce116b12bb32e9b95c8a1cf4d27d81",
-  "src/map/persistent_agent_player.hpp": "42926352079bf53b57e55423a9cf06135c301ed715aaaa5e4baba90e55f9e2f8",
+  "src/map/persistent_agent_player.cpp": "13c57d5a6ab531a90c2a2391415b5e3d710b3229fd8addc7c443d90d9ea7634a",
+  "src/map/persistent_agent_player.hpp": "732cb2f7cce37266486dc21523e7d386c12d5455eb9f6b5096efc7a762fe23c0",
   "src/map/persistent_agent_quarantine_recovery_policy.hpp": "f743a64fd1db12ea422545e353224b00de57c8683fd2dc51a8b3395d429880df",
   "src/map/persistent_agent_read_model_write_policy.hpp": "e57ed78a4ce377c7dd2a79688fee187a20f6629824462bdf0c5b056d0e0d4c1b",
-  "src/map/persistent_agent_reasons.def": "31d16f18c10ae34545f68fffe4e3693e9bf9b21e39266e8911df1ea8921ace89",
+  "src/map/persistent_agent_reasons.def": "5abfded9096d09a53a04bf1c61623c124207eb4953192cbafb8fea489cd64c5a",
   "src/map/persistent_agent_reasons.hpp": "3960c664788c038aa9524a57176b2f5a81e9507d8305e2448d22b747f9a01d0a",
   "src/map/persistent_agent_recovery_no_method.hpp": "863a1f9f0f9de7c65d1e07b1d48ffbcffc4a83446a71e4009d6bd9ecc63aaf36",
   "src/map/persistent_agent_recovery_policy.hpp": "0e3681a727af889b956ba2670d92cd2e5f3d9b8347677062e607637e684d6590",
@@ -83,34 +83,34 @@
   "src/map/persistent_agent_reject_guard.hpp": "6f77114301907e6c6687ad50342c344a12d3192ec7beb6065ec27a5391e00524",
   "src/map/persistent_agent_result_wake.inc": "f6595316dc46c4d1a5e9c8df6461b8cbbb0c1b3e6fbcf7ebdcbc66b72ac97d4a",
   "src/map/persistent_agent_runtime.cpp": "ca7b8eea62a9a6d029d8d4929ae003dffa4eba55ffed26d658393ce8a4a19913",
-  "src/map/persistent_agent_runtime.hpp": "e560cd2587b0d5c8663f88989b029f27fe7f7b7751907b240cd9de29609ef850",
-  "src/map/persistent_agent_sched.cpp": "da29302a5ce129b6b47be84ada6c37597204d60443225d6ff974c1d93c8ec77f",
-  "src/map/persistent_agent_sched.hpp": "9998b3667443b4ab9f00546c885f7a57d103f6f696865a03b8cfcb84cfa9a0de",
-  "src/map/persistent_agent_service.cpp": "f3243d3d27e943af09804d15c09fbcecac4304dd1484b3cae28be72d3691144d",
-  "src/map/persistent_agent_service.hpp": "cbb7ab6191d88e72ea7fac310a8de22313adea9fda5d1fc74b1d3a47e7be5226",
-  "src/map/persistent_agent_service_auction.cpp": "7956019bfb6049854771a3ce3ea1b04f9f795f112fe483ba92aed8fb59e13240",
+  "src/map/persistent_agent_runtime.hpp": "8df67c7b1793676c6d91609158c3ec7d76c1697c5ac0bd850f6298347a63e906",
+  "src/map/persistent_agent_sched.cpp": "4d59eb244255bdd72bc3404745bd1efc79702fbcfc6dfd273b53ca5f142b0da4",
+  "src/map/persistent_agent_sched.hpp": "233cf1a0699fca089106c321d0f4a46f6768d35b0e19b2e0460aadf43f596e88",
+  "src/map/persistent_agent_service.cpp": "1595f26cc1fe86e38839023906e00e381b503a24ed0aa37196a912685f7d689c",
+  "src/map/persistent_agent_service.hpp": "0f95c8033e3957aa872c659572fe93a5d8913d13bbcea1b4d56424a386c8be40",
+  "src/map/persistent_agent_service_auction.cpp": "240142deb85d7cecf3cdb02c872a10bcbdc115df30e95bb1bf7d9da9c41a1ec5",
   "src/map/persistent_agent_service_auction.hpp": "9eda6267faafb5f4ea0d030e4dd10c45c82bda18b6a6f0b73c0abdb651e550f2",
-  "src/map/persistent_agent_service_card.cpp": "4468e7c8d96e2d9987f47837be3161a0e97abd543241b05cafb068743dbdc7ca",
+  "src/map/persistent_agent_service_card.cpp": "8aa6ef245c157e049ceb6796914858b577e4e1b45975730fd548f554136b4bef",
   "src/map/persistent_agent_service_card.hpp": "03f1db56cf1764990aa23046648c6c357cac722815c9bdf864efb735e28d544b",
-  "src/map/persistent_agent_service_deps.hpp": "bec47e5f17d2a122eed2007bc641f57dea20de27b893f1a750a2ea3329015688",
+  "src/map/persistent_agent_service_deps.hpp": "59f66231190e44561993aa709993bba62e5ac89bc71bcfc7ebc726d1a356f0dc",
   "src/map/persistent_agent_service_execute.hpp": "8b1af6f13fc8993b40facf507229d3458cc4b7f2b5abbc5fbc1ca617b3fe9775",
-  "src/map/persistent_agent_service_gacha.cpp": "d770ec56f0af720cfb3f77654c766c62976374ffba7cf681b5db72a92b3fc9c7",
+  "src/map/persistent_agent_service_gacha.cpp": "e3b6364efa026e7254bcdb531cfd4a0c02f6ff2ed882f46f4717587abb1b899c",
   "src/map/persistent_agent_service_gacha.hpp": "6976e388c1e5d30d500bb41d2a1a6a72a204a75f3595c048e0a99af08667d74a",
   "src/map/persistent_agent_service_hub.hpp": "6d598534c69be2fe8b7921dafb57458abdebc51668c5c59497c6477975a4f48b",
   "src/map/persistent_agent_service_hub_registry.generated.hpp": "a1df1e776e4b16641e41468a7b798ef8fee71c22c39abaff4d252a9d6bc4ce86",
-  "src/map/persistent_agent_service_job.cpp": "0a78813a9c2293020ba606bedcc9b666b8febd403a42beda78ea9bedf109839d",
+  "src/map/persistent_agent_service_job.cpp": "9028e7bc8bf38bee14598d1515e1226f972fe89f1263c152b61355444e1d8639",
   "src/map/persistent_agent_service_job.hpp": "9530929df0506006533c62f740943eb012fa022c1a48d5e3b35fb0f68c4e738c",
   "src/map/persistent_agent_service_storage.cpp": "6db42f38c400bb3cf1bb8287de12876c20af85f5425a62a723a90e972be35ff5",
   "src/map/persistent_agent_service_storage.hpp": "3c45f1ae0f8fc9ef7a571dcdc347ab886334d5af2cf59824519a30a4202af1d7",
   "src/map/persistent_agent_shadow.hpp": "e5f81b77356a25e85711f197640c87311126c1d4329cd2681f37034220427665",
   "src/map/persistent_agent_sight.hpp": "6f5169a49a953f88f48e8766edf4e16d2be92b8748e2d12e3508bef32c5b6149",
   "src/map/persistent_agent_sight_glue.inc": "d7b2d3e05f7bba9b535651c595f869c57e7931f9dfbede1b93f5e69f32cb3139",
-  "src/map/persistent_agent_sight_hooks.hpp": "0d9edb11073f127800c8fd7f2409ac5d0c74ac67a58d453384827b99862b91e6",
+  "src/map/persistent_agent_sight_hooks.hpp": "a3c77b4c77b39fd761cc6d9caffc6bfd79f30337f6d12c2214a8607309de7694",
   "src/map/persistent_agent_skill_hooks.hpp": "406bfe205ca28dc4c1c8faacf5c84e7ad62538ca8827918d0134b21f37b0e522",
   "src/map/persistent_agent_social.cpp": "daa9d90a109d15413a4f5e7f096308379c4290acd6df722dc90805cf10e8e1da",
   "src/map/persistent_agent_social.hpp": "17f04053dd2e1c6fa55f96e07a4f2b5005ae7fcfbaaec332cb858e27b9e9699a",
   "src/map/persistent_agent_state.cpp": "7691ac030a8a5e9aed9e78bf26257a81a1344960a8a313dfd3b10c69e1d3933b",
-  "src/map/persistent_agent_state.hpp": "30196d2162d0cc23f35f56d6b87f4a39447fc4d2f0249803de038fba8e7ac4c9",
+  "src/map/persistent_agent_state.hpp": "7ef6416682c52c21c50027e0e0986812e39988e433e13af93527fb6498741201",
   "src/map/persistent_agent_store.cpp": "35e9ad25deedff206888d9a3064c4627db2ed81a29af584361c14ab908dabf1d",
   "src/map/persistent_agent_store.hpp": "f35fedd88cd267ce1efceb6d117b41570c47b1b7ea03c4440221aaae6384be60",
   "src/map/persistent_agent_store_auction.cpp": "f3bb559bd624570639f2d8fbd3a9bc95cf714616c9a892e72bc21736915d26a0",
@@ -118,8 +118,8 @@
   "src/map/persistent_agent_store_export.cpp": "7f527645211cc57d586dacf152cbe56165788ebcc645ae8a2c13990e5bf26e59",
   "src/map/persistent_agent_store_journey.cpp": "4eb0f42355cae2fe0dd86a426e911299ff700ab2fbd6f0ee76dafba1d799593b",
   "src/map/persistent_agent_store_lifecycle.cpp": "94888d58dde5577a8236ce0539482cafe3d5dcebdafd74b661ef7ed180d25b89",
-  "src/map/persistent_agent_store_service.cpp": "411daef3a267ff9c25a744d1ccc32ecef9ca8d3238cc3be60bdc625e2a8c8759",
-  "src/map/persistent_agent_supply_plan.cpp": "a7b57185a987b2c7db60ec45cf4b82cb0f22724703c4d13af2306186b978d260",
+  "src/map/persistent_agent_store_service.cpp": "42ed4481150b2ef533b4b05eb352294932b301479f8ea33b1d4c6cfb2d59bbde",
+  "src/map/persistent_agent_supply_plan.cpp": "98d97af4ba54657e71d94e1233c9c91349cfae96b407bdf3f1641955ee9e7e39",
   "src/map/persistent_agent_supply_plan.hpp": "bdece4834082cec34f4c18b8e278f4cf3b4dbc71908f177e7c9e5dfc2319bd1e",
   "src/map/persistent_agent_teleport_cooldown.hpp": "f1cd339532122f78358d721b5285f7c0a39e782128241988949738a133bd4e88",
   "src/map/persistent_agent_travel.cpp": "52a5adf5af4973733cb6dd39612828ce3ff8c2acfec6f6dff9b4e56c8fb66495",
@@ -135,7 +135,7 @@
   "src/map/persistent_agent_types_gacha_hint.hpp": "b19b46cdb89e05e86bed56984da1ef24af7faca3b4bcc257cbdb11219bb1de10",
   "src/map/persistent_agent_types_gacha_wallet.hpp": "96b331f2a920c223919376a041f253f2ca0f4ea2eddee218f4200ec0057f1d72",
   "src/map/persistent_agent_types_hunt_safety.hpp": "9b84e20c140f87cb8aa3557688bb71732fbba5b5765f8d9e07a794ab3215b966",
-  "src/map/persistent_agent_types_live_export_policy.hpp": "4c782e4b4cb2163fd8aa59f421837cf0f10ee32b4292ae834207e54c260032e6",
+  "src/map/persistent_agent_types_live_export_policy.hpp": "01767f530970c17a26c57083fe814b1288bcbe8dd883f900623c4e649fcd9c49",
   "src/map/persistent_agent_types_notify_core.hpp": "0ae4f98ac6033bf8473be1a0be4bf27f0eaeb03f3fa5840d492152e65f8aa28c",
   "src/map/persistent_agent_types_supply_policy.hpp": "2c85679432ab04f7107bb5d3006a2fc76f98a549213e06425822adf6ff2ee375",
   "src/map/persistent_agent_wake.hpp": "84f5613592880b9590534e5f58a6a22e335cb3539faa14a1f3cc620435a49bb8",
@@ -7428,7 +7428,7 @@
    "kind": "REJECT",
    "effect": "R0|R1:MOVE",
    "sources": [
-    "src/map/persistent_agent_service.cpp::persistent_agent_service_tick",
+    "src/map/persistent_agent_service.cpp::persistent_agent_save_ack_deadline",
     "src/map/persistent_agent_service.cpp::service_approach_ready"
    ],
    "audience": "player",
@@ -9744,6 +9744,7 @@
     "card_insert",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "recover_quarantined_to_idle",
     "run_server_command",
     "service_card_synthesis",
@@ -9843,6 +9844,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
@@ -10043,6 +10045,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
@@ -10111,6 +10114,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
@@ -10346,6 +10350,7 @@
     "src/map/persistent_agent_farm.cpp::process_stop_farm",
     "src/map/persistent_agent_player.cpp::process_explore",
     "src/map/persistent_agent_player.cpp::process_odin_eye",
+    "src/map/persistent_agent_player.cpp::process_odin_strike",
     "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
@@ -10364,6 +10369,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
@@ -12399,11 +12405,90 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_player.cpp::process_odin_eye"
+    "src/map/persistent_agent_player.cpp::process_odin_eye",
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
    ],
    "audience": "player",
    "actions": [
-    "odin_eye"
+    "odin_eye",
+    "odin_strike"
+   ]
+  },
+  "ODIN_STRIKE_BUSY": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
+   ],
+   "audience": "player",
+   "actions": [
+    "odin_strike"
+   ]
+  },
+  "ODIN_STRIKE_DEAD": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
+   ],
+   "audience": "player",
+   "actions": [
+    "odin_strike"
+   ]
+  },
+  "ODIN_STRIKE_EYE_CLOSED": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
+   ],
+   "audience": "player",
+   "actions": [
+    "odin_strike"
+   ]
+  },
+  "ODIN_STRIKE_MAP": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
+   ],
+   "audience": "player",
+   "actions": [
+    "odin_strike"
+   ]
+  },
+  "ODIN_STRIKE_NOT_READY": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
+   ],
+   "audience": "player",
+   "actions": [
+    "odin_strike"
+   ]
+  },
+  "ODIN_STRIKE_NO_TARGET": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
+   ],
+   "audience": "player",
+   "actions": [
+    "odin_strike"
+   ]
+  },
+  "ODIN_STRIKE_OFF": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_player.cpp::process_odin_strike"
+   ],
+   "audience": "player",
+   "actions": [
+    "odin_strike"
    ]
   },
   "PA_AUTOFARM_IDENTITY_UNBOUND": {
@@ -14736,6 +14821,7 @@
     "card_insert",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "recover_quarantined_to_idle",
     "run_server_command",
     "service_card_synthesis",
@@ -14843,6 +14929,7 @@
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_explore",
     "src/map/persistent_agent_player.cpp::process_odin_eye",
+    "src/map/persistent_agent_player.cpp::process_odin_strike",
     "src/map/persistent_agent_player.cpp::process_use_item",
     "src/map/persistent_agent_player.cpp::resident_player_mutation_runtime",
     "src/map/persistent_agent_service.cpp::process_service",
@@ -14870,6 +14957,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
@@ -15114,6 +15202,7 @@
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_explore",
     "src/map/persistent_agent_player.cpp::process_odin_eye",
+    "src/map/persistent_agent_player.cpp::process_odin_strike",
     "src/map/persistent_agent_player.cpp::process_use_item",
     "src/map/persistent_agent_service.cpp::process_service",
     "src/map/persistent_agent_service.cpp::process_service_enter",
@@ -15141,6 +15230,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
@@ -15219,6 +15309,7 @@
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_explore",
     "src/map/persistent_agent_player.cpp::process_odin_eye",
+    "src/map/persistent_agent_player.cpp::process_odin_strike",
     "src/map/persistent_agent_player.cpp::process_use_item",
     "src/map/persistent_agent_service.cpp::process_service",
     "src/map/persistent_agent_service.cpp::process_service_enter",
@@ -15244,6 +15335,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
@@ -15523,6 +15615,7 @@
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_explore",
     "src/map/persistent_agent_player.cpp::process_odin_eye",
+    "src/map/persistent_agent_player.cpp::process_odin_strike",
     "src/map/persistent_agent_player.cpp::process_use_item",
     "src/map/persistent_agent_service.cpp::process_service",
     "src/map/persistent_agent_service.cpp::process_service_enter",
@@ -15548,6 +15641,7 @@
     "dialog_select",
     "hunt",
     "odin_eye",
+    "odin_strike",
     "prepare_farm_switch",
     "prepare_m1_acceptance_fixture",
     "recover_quarantined_to_idle",
