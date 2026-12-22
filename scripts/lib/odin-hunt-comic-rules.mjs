@@ -83,7 +83,7 @@ export const COMIC_RULES = [
     const tough = comicHunt(director, 300000, { killMs: 40000 }), tl = runs(tough.frames); assert.ok(tl.length >= 2, `耐打的怪：${tl.length} 段`);
     for (let t = tough.frames[0].at + 120000; t <= tough.tick; t += 5000) { const n = tough.frames.filter(f => f.at > t - 120000 && f.at <= t && f.out?.comic).length; assert.ok(n * 16 <= 0.15 * 120000 + 400, `耐打：120 秒內分格 ${(n * 16 / 1200).toFixed(1)}%`); }
     // 每 5 格一顆石頭（不可走）：主格與小格的機位都不站在石頭上。
-    const rocks = (x, y) => !(((x % 5) + 5) % 5 === 2 && ((y % 5) + 5) % 5 === 2), rw = comicHunt(director, 200000, { walkable: rocks }); let cams = 0;
+    const rocks = (x, y) => !(((x % 5) + 5) % 5 === 2 && ((y % 5) + 5) % 5 === 2), rw = comicHunt(director, 200000, { walkable: rocks, killMs: 14000 }); let cams = 0;
     for (const f of rw.frames) if (f.out?.comic) for (const [i, p] of f.out.comic.panels.entries()) { const e = i ? p.view?.eye : f.out.main.eye; if (e && e[2] < 6) { cams++; assert.ok(rocks(Math.round(e[0]), Math.round(e[1])), `分格 ${p.role} 的機位站在石頭上`); } }
     assert.ok(cams > 500, `前提：石頭地有分格（${cams}）`);
     // 起伏的地（每 3 格一道 0.8 格高的埂）：小格的眼睛高過周圍 3×3 格最高的地面 1 格（Legacy 近裁面 1：太貼地時窄格下緣的地被裁掉）
@@ -102,7 +102,7 @@ export const COMIC_RULES = [
     const at = hurt.frames.findIndex(f => f.at > hurt.hurtAt); assert.ok(hurt.hurtAt && !hurt.frames[at].out.comic, '低血那一幀還在分格');
     assert.ok(hurt.frames.filter(f => f.at > hurt.hurtAt).every(f => !f.out?.comic), '低血（出事）期間又出分格');
     // 被打斷的那段也記帳：手指放開之後 30 秒內不再出分格（upshot 關：只驗分格自己的記帳，不讓仰角環繞分走時間把這一幕擠掉）
-    const back = comicHunt(director, 120000, { upshot: false, each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
+    const back = comicHunt(director, 120000, { upshot: false, killMs: 14000, each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
     assert.ok(back.heldAt && back.frames.filter(f => f.at > back.heldAt && f.at < back.heldAt + 29800).every(f => !f.out?.comic), '被打斷之後不到 30 秒又出分格');
     const touch = comicHunt(director, 90000, { each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
     assert.ok(touch.heldAt && !touch.frames.find(f => f.at > touch.heldAt)?.out, '手指碰畫面：導演放手、分格收掉');
@@ -137,11 +137,11 @@ export const COMIC_RULES = [
     const flat = world(director, { upshot: false }); flat.pip = false; flat.director.set(true, flat.tick); flat.run(420000, hunt(flat, { killMs: 9000 }));
     assert.ok(Object.entries(flat.frames.at(-1).d.rejected).filter(([k]) => k.endsWith(':roof')).length === 0, '沒有樹冠的地不否決');
   }],
-  ['遺留 2：B2 巡迴弧出現夠多——近戰 3.9 秒一隻（預估擊殺 <6 秒）205 秒內弧 ≥5 段、貼地與高的各 ≥2 段（第 1 包實錄 205 秒共 3 段：貼地 2、高 1）', director => {
+  ['遺留 2：B2 巡迴弧出現夠多——近戰 3.9 秒一隻（預估擊殺 <6 秒）410 秒內弧（含滑進去的那幾秒）≥ 8%、貼地與高的各 ≥2 段（第 1 包實錄 205 秒共 3 段：貼地 2、高 1；12/22 少切多滑之後一鏡變長，改數時間不數段數）', director => {
     for (const smooth of [false, true]) {
-      const w = melee(director, 205000, { smooth, upshot: false }), takes = []; let prev = null; // 仰角環繞（N8，12/17）關掉：本條量的是弧自己的排程（N8 分走的時間不算弧不夠）
-      for (const f of w.frames) { if (f.out && (f.d.shot === 'N2a' || f.d.shot === 'N2b') && (prev?.d.shot !== f.d.shot || f.out.cut)) takes.push(f.d.shot); prev = f; }
-      assert.ok(takes.length >= 5 && takes.filter(x => x === 'N2a').length >= 2 && takes.filter(x => x === 'N2b').length >= 2, `${smooth ? '用走的' : '瞬到'}：205 秒的弧 ${takes.join(',')}`);
+      const w = melee(director, 410000, { smooth, upshot: false }), takes = []; let prev = null, arcs = 0; // 仰角環繞（N8，12/17）關掉：本條量的是弧自己的排程（N8 分走的時間不算弧不夠）
+      for (const f of w.frames) { if (/N2[ab]$/.test(f.d.shot ?? '')) arcs++; if (f.out && (f.d.shot === 'N2a' || f.d.shot === 'N2b') && (prev?.d.shot !== f.d.shot || f.out.cut)) takes.push(f.d.shot); prev = f; }
+      assert.ok(arcs / w.frames.length >= 0.08 && takes.filter(x => x === 'N2a').length >= 2 && takes.filter(x => x === 'N2b').length >= 2, `${smooth ? '用走的' : '瞬到'}：410 秒的弧 ${(100 * arcs / w.frames.length).toFixed(1)}%：${takes.join(',')}`);
     }
   }],
   ['遺留 3：近物流速——離場鏡頭 5 格內有地物（樹幹、模型）時，速度 ≤ 每秒 3 弧度 × 到它的距離（擦過時在畫面上的角速度），而且是航線本身放慢；沒有近物時照地面流速飛', director => {
@@ -161,6 +161,8 @@ export const COMIC_RULES = [
     // 是航線本身放慢（排時間的 pace 也看近物），不是鏡頭被最後一道硬拉住、落後航線：同樣的打法，有樹的前 3 段離場總長要比空地長 10% 以上（實量 107 對 84 秒；不看近物時 81 對 84）。
     const open = world(director, { upshot: false }); open.director.set(true, open.tick); open.run(360000, hunt(open, { killMs: 2600 }));
     const spans = frames => { const out = []; let from = null; for (const f of frames) { if (f.d.departing && from === null) from = f.at; if (!f.d.departing && from !== null) { out.push(f.at - from); from = null; } } return out.slice(0, 3).reduce((a, b) => a + b, 0); };
+    const land = w.frames.filter((f, i) => i && f.out && w.frames[i - 1].d.departing && !f.d.departing).map(f => Math.hypot(f.out.main.eye[0] - f.hero[0], f.out.main.eye[1] - f.hero[1])); // 12/22 滑軌自己也守近物上限：航線不放慢的話，鏡頭會落在航線後面、離場結束時還在 29～55 格外
+    assert.ok(land.length >= 3 && land.every(d => d <= 20), `離場結束時鏡頭離主角 ${land.map(d => d.toFixed(0))} 格：落在航線後面`);
     assert.ok(spans(w.frames) >= spans(open.frames) * 1.1, `有樹的離場沒有放慢：${spans(w.frames)} 對 ${spans(open.frames)} ms`);
     const free = melee(director, 420000, { smooth: true }); let fast = 0; for (const f of free.frames) if (f.d.seg === 'X8') fast++; assert.ok(fast > 200, '沒有近物時回程照常');
   }],

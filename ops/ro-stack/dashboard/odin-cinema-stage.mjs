@@ -146,8 +146,6 @@ export function installCinema({ director, lens, film: filmed = true }) {
   let pickWas = null;
   return {
     hooks,
-    // 子畫面那一次繪製全清楚（FOCUS-RULES #12、R11），畫完把主畫面的焦點放回去。
-    sharp(draw) { dof?.aim({ strength: 0 }); try { draw(); } finally { dof?.aim(aimed); } },
     frame: tick => { if (director().on()) optics(tick); },
     // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
     // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。
