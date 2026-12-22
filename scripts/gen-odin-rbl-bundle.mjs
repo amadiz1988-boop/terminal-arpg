@@ -28,7 +28,7 @@ const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 // G8L-211 M09：Ground.js compile 的網格與水面先數再直接填 Float32Array（odin-rbl-worker-loads.mjs groundFloats）。
 export const GROUND_SWAPS = Object.freeze([
   [/const water = \[\],\s*mesh = \[\];/, 'const { water, mesh } = g8lGroundFloats(this, WATER_LEVEL, WATER_HEIGHT);'],
-  [/mesh: new Float32Array\(mesh\),/, 'mesh: mesh.done(),'],
+  [/mesh: new Float32Array\(mesh\),/, '...g8lPackGround(mesh.done(), this),'], // phone-std A2
   [/waterMesh: new Float32Array\(water\),/, 'waterMesh: water.done(),'],
   // phone-std 8d：圖集與光照圖用剛好的長寬（odin-rbl-worker-loads.mjs lightmapImage 的說明；上傳那一半在 groundUpload）
   [/const ATLAS_WIDTH = Math\.pow\(2, .*\);/, 'const ATLAS_WIDTH = ATLAS_COLS * 258;'],
@@ -43,7 +43,7 @@ const swapped = (file, swaps, code) => {
   return swaps.reduce((c, [a, b]) => c.replace(a, () => b), code);
 };
 const swapPlugin = (name, file, fill) => ({ name, transform: (code, id) => (id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${file}`) ? fill(code) : null) });
-export const groundFill = code => `import { groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage } from '../../../odin-rbl-worker-loads.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
+export const groundFill = code => `import { groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage, packGround as g8lPackGround } from '../../../odin-rbl-worker-loads.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
 // phone-std 8d：主執行緒上傳的長寬與格式（和上面背景載入那一半同一組規則；沒有顏色的光照圖一格一個位元組＝gl.ALPHA）。
 export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/const width = WebGL\.toPowerOfTwo\(Math\.round\(Math\.sqrt\(size\)\) \* 8\);/, 'const width = Math.round(Math.sqrt(size)) * 8;'],
@@ -51,9 +51,40 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, width, height, 0, gl\.RGBA, gl\.UNSIGNED_BYTE, lightmap\);/, 'gl.texImage2D(gl.TEXTURE_2D, 0, g8lFormat, width, height, 0, g8lFormat, gl.UNSIGNED_BYTE, lightmap);'],
   [/const atlasWidth = WebGL\.toPowerOfTwo\(textureCols \* 258\);/, 'const atlasWidth = textureCols * 258;'],
   [/const atlasHeight = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(count\)\) \* 258\);/, 'const atlasHeight = Math.ceil(Math.sqrt(count)) * 258;'],
+  // phone-std A2：一個面 4 點、每點 28 位元組＋編號（odin-rbl-worker-loads.mjs packGround）
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null;'],
+  [/_buffer = gl\.createBuffer\(\);/, '_buffer = gl.createBuffer();\n\t\t_g8lIndex = gl.createBuffer();'],
+  [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.mesh, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.quads, gl.STATIC_DRAW);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t_g8lUv = data.uv;\n\tdata.quads = data.index = null;'],
+  [/gl\.vertexAttribPointer\(attribute\.aPosition, 3, gl\.FLOAT, false, 12 \* 4, 0\);/, 'gl.vertexAttribPointer(attribute.aPosition, 3, gl.FLOAT, false, 28, 0);'],
+  [/gl\.vertexAttribPointer\(attribute\.aVertexNormal, 3, gl\.FLOAT, false, 12 \* 4, 3 \* 4\);/, 'gl.vertexAttribPointer(attribute.aVertexNormal, 4, gl.INT_2_10_10_10_REV, true, 28, 12);'],
+  [/gl\.vertexAttribPointer\(attribute\.aTextureCoord, 2, gl\.FLOAT, false, 12 \* 4, 6 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTextureCoord, 2, gl.UNSIGNED_SHORT, true, 28, 16);'],
+  [/gl\.vertexAttribPointer\(attribute\.aLightmapCoord, 2, gl\.FLOAT, false, 12 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aLightmapCoord, 2, gl.UNSIGNED_SHORT, true, 28, 20);'],
+  [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 28, 24);\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
+  [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\tgl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);'],
+  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_buffer = _g8lIndex = null;'],
 ]);
+// 頂點著色器把整數換回 0～1 的貼圖座標。原本那行留著：畫面增強的注入（odin-gfx-glsl.mjs injectGround）拿它當錨點。
+export const GROUND_VS_SWAPS = Object.freeze([
+  [/uniform vec3 uLightDirection;/, 'uniform vec3 uLightDirection; uniform vec4 uG8lUv; uniform vec2 uG8lTile;'],
+  [/vTileColorCoord = aTileColorCoord;/, 'vTileColorCoord = aTileColorCoord * uG8lTile; vTextureCoord *= uG8lUv.xy; vLightmapCoord *= uG8lUv.zw;'],
+]);
+export const groundVsFill = code => swapped('Renderer/Map/Ground.vs.raw.js', GROUND_VS_SWAPS, code);
+export const groundShader = swapPlugin('g8l-ground-vs', 'Renderer/Map/Ground.vs.raw.js', groundVsFill);
 export const groundUploadFill = code => swapped('Renderer/Map/Ground.js', GROUND_UPLOAD_SWAPS, code);
 export const groundUpload = swapPlugin('g8l-ground-upload', 'Renderer/Map/Ground.js', groundUploadFill);
+// phone-std A2：模型用「去重後的點＋編號」畫（背景載入那一端 odin-rbl-worker-loads.mjs sharedVertices 做好）。
+export const MODEL_SWAPS = Object.freeze([
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null;'],
+  [/_buffer = gl\.createBuffer\(\);/, '_buffer = gl.createBuffer();\n\t\t_g8lIndex = gl.createBuffer();'],
+  [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\tdata.index = null;'],
+  [/gl\.drawArrays\(gl\.TRIANGLES, _batches\[i\]\.vertOffset, _batches\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _batches[i].vertCount, gl.UNSIGNED_INT, _batches[i].vertOffset * 4);'],
+  [/gl\.drawArrays\(gl\.TRIANGLES, _objects\[i\]\.vertOffset, _objects\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _objects[i].vertCount, gl.UNSIGNED_INT, _objects[i].vertOffset * 4);'],
+  [/gl\.enableVertexAttribArray\(attribute\.aAlpha\);/, 'gl.enableVertexAttribArray(attribute.aAlpha);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);'],
+  [/gl\.disableVertexAttribArray\(attribute\.aAlpha\);/, 'gl.disableVertexAttribArray(attribute.aAlpha);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);'],
+  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_buffer = _g8lIndex = null;'],
+]);
+export const modelFill = code => swapped('Renderer/Map/Models.js', MODEL_SWAPS, code);
+export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', modelFill);
 // phone-std 8d：角色圖集先小後大。索引圖集原本一開始就配 2 層（SpriteAtlas.js:332，2048²×2＝8.4 MB）、彩色圖集 1 層（:333，1024²×4 B＝4.2 MB）；
 // 改成索引 1 層、彩色等到真的有彩色幀要放才配；滿了一次加一層（原廠是加倍，要第 3 層就配到 4 層），舊層照原廠在 GPU 內搬過去。
 export const SPRITE_ATLAS_SWAPS = Object.freeze([
@@ -121,7 +152,7 @@ export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, spriteAtlas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
