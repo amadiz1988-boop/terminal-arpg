@@ -1476,6 +1476,180 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "combatCueSinks",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "damageFloatSequence",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastEventAt",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "monsterDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "shouldFollowLog",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "worldMapTravelPresentation",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "skillPresentationRows",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoData",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "eventNode",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "shouldRenderPlayerLog",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "audioPrefs",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "followLogBottom",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "damageAccumulation",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "playCombatSound",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "skillTreeData",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "eventLines",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapNames",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "names",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "prefetchMapInfo",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "presentCombatEvent",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "mapDisplayName",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "playInterfaceEventSound",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "renderEventDelta",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "eventClass",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "hasHan",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "localize",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "damageEvent",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
     }
   ]
 }

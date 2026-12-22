@@ -103,6 +103,7 @@
         "createItemIcon": "readonly",
         "createWebViewerId": "readonly",
         "currentShowcaseLayers": "readonly",
+        "damageEvent": "readonly",
         "damageFloatFontFamilies": "readonly",
         "damagePreviewGesture": "writable",
         "defaultAudio": "readonly",
@@ -110,12 +111,14 @@
         "duration": "readonly",
         "equipmentSlotBits": "readonly",
         "equippedItemEntries": "readonly",
+        "eventClass": "readonly",
         "firstJobs": "readonly",
         "flushWebExperienceTelemetry": "readonly",
         "gfxSetting": "readonly",
         "gfxShown": "writable",
         "gfxStepped": "writable",
         "glassSetting": "readonly",
+        "hasHan": "readonly",
         "hasInventoryIdentity": "readonly",
         "inventoryIdentityKey": "readonly",
         "inventoryIdentityOf": "readonly",
@@ -124,7 +127,9 @@
         "layerAnchorOffset": "readonly",
         "layoutDamageFloatPreview": "readonly",
         "loadRanking": "readonly",
+        "localize": "readonly",
         "localizedItemDisplayName": "readonly",
+        "mapDisplayName": "readonly",
         "mapMusicSource": "readonly",
         "mapNames": "readonly",
         "markExperienceAuthoritative": "readonly",
@@ -153,13 +158,17 @@
         "parseServerTiming": "readonly",
         "pct": "readonly",
         "playCombatSound": "readonly",
+        "playInterfaceEventSound": "readonly",
+        "prefetchMapInfo": "readonly",
         "preloadCharacterShowcase": "readonly",
         "prepareCharacterSelectionCore": "readonly",
+        "presentCombatEvent": "readonly",
         "rankingJobIds": "readonly",
         "rankingState": "readonly",
         "renderCharacterSelectionSummary": "readonly",
         "renderCharacterShowcase": "readonly",
         "renderChatChannelSettings": "readonly",
+        "renderEventDelta": "readonly",
         "renderInventory": "readonly",
         "renderRanking": "readonly",
         "reportCombatSound": "readonly",
@@ -298,6 +307,33 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-combat-log.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "audioPrefs": "readonly",
+        "combatCueSinks": "readonly",
+        "damageAccumulation": "readonly",
+        "damageFloatSequence": "writable",
+        "eventLines": "writable",
+        "eventNode": "readonly",
+        "followLogBottom": "readonly",
+        "lastEventAt": "writable",
+        "mapInfoData": "writable",
+        "mapNames": "readonly",
+        "monsterDisplayName": "readonly",
+        "names": "readonly",
+        "playCombatSound": "readonly",
+        "readClassicAsset": "readonly",
+        "shouldFollowLog": "readonly",
+        "shouldRenderPlayerLog": "readonly",
+        "skillPresentationRows": "readonly",
+        "skillTreeData": "readonly",
+        "worldMapTravelPresentation": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-items.js"
       ],
       "globals": {
@@ -415,6 +451,7 @@
         "ops/ro-stack/dashboard/player-showcase.js",
         "ops/ro-stack/dashboard/player-ranking.js",
         "ops/ro-stack/dashboard/player-audio.js",
+        "ops/ro-stack/dashboard/player-combat-log.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

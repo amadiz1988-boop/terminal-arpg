@@ -14,6 +14,7 @@ import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 
 const D = 'ops/ro-stack/dashboard/';
 const AUDIO = D + 'combat-audio.mjs', PREFS = D + 'audio-prefs.mjs', APP = D + 'app.js', TABLES = D + 'player-tables.js', EYE = D + 'odin-eye.js', INDEX = D + 'index.html';
+const PLAYER_COMBAT_LOG = D + 'player-combat-log.js'; // G8L-211: app.js declarations moved verbatim here
 const PLAYER_AUDIO = D + 'player-audio.js'; // G8L-211: app.js declarations moved verbatim here
 const SERVER = 'ops/ro-stack/dashboard.mjs', GEN = 'scripts/gen-map-bgm-table.mjs';
 const NODE = './test-g211-q4-audio.mjs', BROWSER = './test-g211-q4-audio-browser.mjs', ACCOUNT = './test-master-volume-preferences.mjs';
@@ -97,14 +98,14 @@ const cases = [
   { name: 'music-film-inverted', file: PLAYER_AUDIO, test: BROWSER, pattern: '^Q4 map music: the same map again', edits: [['function setMusicContext(context) {\n  if (worldMapTravelPresentation?.isTransitionActive()) return;', 'function setMusicContext(context) {\n  if (!worldMapTravelPresentation?.isTransitionActive()) return;']] },
   { name: 'music-film-optional', file: PLAYER_AUDIO, test: BROWSER, pattern: '^Q4 map music: each map', edits: [['function setMusicContext(context) {\n  if (worldMapTravelPresentation?.isTransitionActive()) return;', 'function setMusicContext(context) {\n  if (worldMapTravelPresentation.isTransitionActive()) return;']] },
   // ---- app.js playInterfaceEventSound ----
-  { name: 'log-flywing-regex-off', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {\n    if (worldMapTravelPresentation', 'if (/^$/.test(line)) {\n    if (worldMapTravelPresentation']] },
-  { name: 'log-flywing-film-ignored', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [["    if (worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'", "    playCombatSound('flyWing'"]] },
-  { name: 'log-flywing-film-inverted', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [["    if (worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'", "    if (!worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'"]] },
-  { name: 'log-flywing-film-optional', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [["    if (worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'", "    if (worldMapTravelPresentation.isTransitionActive()) return;\n    playCombatSound('flyWing'"]] },
-  { name: 'log-joblevel-regex-off', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {', 'if (/^$/.test(line)) {']] },
-  { name: 'log-level-regex-off', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/Base (?:Level|Lv).*?(?:up|提升)|等級提升|level up/i.test(line)) {', 'if (/^$/.test(line)) {']] },
-  { name: 'log-heal-regex-off', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/heal|healed|恢復|治癒/i.test(line))', 'if (/^$/.test(line))']] },
-  { name: 'log-pickup-restored', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [['  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {', "  if (/picked up|取得道具|獲得物品|drop|丟棄|丟下|Zeny|金幣|Potion|藥水|紅水|藍水/i.test(line)) { playCombatSound('levelUp', 0, '', 0, 0.5); playCombatSound('heal', 0, '', 0, 0.5); return; }\n  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {"]] },
+  { name: 'log-flywing-regex-off', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {\n    if (worldMapTravelPresentation', 'if (/^$/.test(line)) {\n    if (worldMapTravelPresentation']] },
+  { name: 'log-flywing-film-ignored', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [["    if (worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'", "    playCombatSound('flyWing'"]] },
+  { name: 'log-flywing-film-inverted', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [["    if (worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'", "    if (!worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'"]] },
+  { name: 'log-flywing-film-optional', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [["    if (worldMapTravelPresentation?.isTransitionActive()) return;\n    playCombatSound('flyWing'", "    if (worldMapTravelPresentation.isTransitionActive()) return;\n    playCombatSound('flyWing'"]] },
+  { name: 'log-joblevel-regex-off', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {', 'if (/^$/.test(line)) {']] },
+  { name: 'log-level-regex-off', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/Base (?:Level|Lv).*?(?:up|提升)|等級提升|level up/i.test(line)) {', 'if (/^$/.test(line)) {']] },
+  { name: 'log-heal-regex-off', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/heal|healed|恢復|治癒/i.test(line))', 'if (/^$/.test(line))']] },
+  { name: 'log-pickup-restored', file: PLAYER_COMBAT_LOG, test: BROWSER, pattern: '^Q4 LOG text', edits: [['  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {', "  if (/picked up|取得道具|獲得物品|drop|丟棄|丟下|Zeny|金幣|Potion|藥水|紅水|藍水/i.test(line)) { playCombatSound('levelUp', 0, '', 0, 0.5); playCombatSound('heal', 0, '', 0, 0.5); return; }\n  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {"]] },
   // ---- app.js the click handler ----
   { name: 'button-cancel-deleted', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["    playCombatSound('uiOriginalCancel', 0, '', 0, 0.38);\n", '']] },
   { name: 'button-cancel-inverted', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["if (button.matches('#selectLogout, #cardMergeCancel'))", "if (!button.matches('#selectLogout, #cardMergeCancel'))"]] },
