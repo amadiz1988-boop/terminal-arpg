@@ -96,7 +96,7 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
       stick: rnd.in(...SPLAT.stick) + (mob ? 0.3 : 0), life: rnd.in(...SPLAT.life), slip: 0, gone: 0, v: 0, want: 0, hold: 0, go: false, st: 1, stv: 0, mass: 1, film: 0, thin: 0, dry: 0, off: null, grip: 1, dead: false, back: 0, side: 0, rubbed: -1, smear: null, veil: 0, said: false };
     s.life = Math.max(1.5, Math.min(s.life, s.until - s.wait - s.fly - (mob ? SPLAT.peelS : SPLAT.dryS))); // 晚到的早一點開始收：全部在同一個時限前清空
     s.slip = s.run / Math.max(1, (s.life - s.stick - 0.6) * 0.72) * (q.slow ?? 1); // 走走停停（大約一半時間在滑、越滑越快），剛好滑到收掉的時候走完 run；兩半各滑各的
-    const turn = rnd() * TAU, n = mob ? rnd.int(3, chord ? 4 : 6) : rnd.int(3, 5), rim = k => { const r = piece.rim[k % 8], a = k * TAU / 8; return out(Math.cos(a) * r, Math.sin(a) * r); };
+    const turn = rnd() * TAU, n = mob ? rnd.int(3, chord ? 4 : 6) : rnd.int(3, 5), rim = k => { const r = piece.rim[(k % 8 + 8) % 8], a = k * TAU / 8; return out(Math.cos(a) * r, Math.sin(a) * r); };
     s.near = mob ? Array.from({ length: chord ? 4 : 5 }, (_, i) => { const [x, y] = rim(Math.floor((i + rnd()) * 8 / (chord ? 4 : 5))), L = Math.hypot(x, y) || 1, r = rnd.in(0.15, 0.28) * q.R, d = Math.max(0, L - r * 0.7) / L; return [x * d, y * d, r]; }) // 身下那一小灘：從身體輪廓往外擠出一點點
       : [[0, 0, 1], [rnd.in(0.2, 0.5) * rnd.sign(), rnd.in(-0.5, -0.2), rnd.in(0.5, 0.7)], [rnd.in(-0.3, 0.3), rnd.in(0.25, 0.5), rnd.in(0.45, 0.62)]].map(b => b.map(v => v * q.R));
     s.far = Array.from({ length: n }, (_, i) => { const a = turn + (i + rnd.in(-0.32, 0.32)) * TAU / n, k = Math.round((a / TAU % 1) * 8), [x, y] = mob ? rim(k) : [Math.cos(a) * q.R, Math.sin(a) * q.R], L = Math.hypot(x, y) || 1, d = mob ? L + q.R * rnd.in(0.22, 0.75) : q.R * rnd.in(1.3, 2.05); return { x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, r: q.R * (mob ? rnd.in(0.06, 0.16) : rnd.in(0.15, 0.34)), drip: rnd.in(0.25, 1.5), v: rnd.in(0.03, 0.09), keep: 1, down: 0 }; }); // 濺開的小滴（單顆不到怪的四分之一）：小的先往下掉
@@ -145,8 +145,8 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
   }
   // 手指按在這裡是不是按到黏著的東西（＝擦，不轉鏡頭）
   const at = (u, v, asp) => list.some(s => s.t >= 0 && s.wait <= 0 && s.off === null && (Math.hypot((u * asp - s.x) / (s.hw * 1.5), (v - s.y) / (s.hh * 1.3)) < 1 || (s.film > 0.1 && v < s.y0 && v > s.y && Math.abs(u * asp - wander(s, s.y0 - v)) < s.R)));
-  // 鏡頭切走、下一刀開始劃：全部在 S 秒內淡掉
-  const fade = (S = 0.35) => { for (const s of list) s.cut ??= S; };
+  // 鏡頭切走、下一刀開始劃：全部在 S 秒內淡掉；還在飛、還沒飛的就不來了
+  const fade = (S = 0.35) => { for (const s of list) if (s.t < 0) s.dead = true; else s.cut ??= S; };
   return { list, add, step, rub, at, fade, clear() { list.length = 0; }, calm(on) { calm = Boolean(on); }, live: () => list.length > 0, isCalm: () => calm };
 }
 
