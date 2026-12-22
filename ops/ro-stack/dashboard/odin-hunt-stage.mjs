@@ -64,7 +64,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, fog = () => 0, layered = () => false }) {
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false }) {
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() };
@@ -396,7 +396,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const shots = [];
   // 畫質平衡器（odin-balance.mjs）：每幀一次；怪數只數活著的（同 director mobs）
-  const pulse = balance ? feedBalance(balance, { storm, strike: () => reel.busy(), fog, mobs: () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) n++; }); return n; } }) : null;
+  const pulse = balance ? feedBalance(balance, { storm, strike: cast, mobs: () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) n++; }); return n; } }) : null;
   MapRenderer.onRender = function huntRender(tick, gl) {
     if (reel.skipped()) lastTick = 0; // 斷界定格過：回來的第一格隔了好幾秒，不是卡（平衡器那邊由 odin-rbl-stage.mjs minimapFrame 說）
     pulse?.frame();

@@ -84,11 +84,12 @@ const RULES = {
   async 不算慢的時候(mod) {
     const r = run(mod, { cost: (_, t) => (t > 5000 && t < 7900 ? 700 : F), seconds: 20, events: [[4900, (b, t) => b.hold(3000, t)]] }); assert.deepEqual(r.log, [], '載圖後 3 秒'); const away = run(mod, { cost: (_, t) => (t > 5000 && t < 5000 + F ? 30000 : F), seconds: 60, events: [[35000, (b, t) => b.hold(2000, t)]] }); assert.deepEqual(away.log, [], '切到背景 30 秒再回來');
     const s = run(mod, { cost: (_, t) => (t < 8000 ? 30 : F), seconds: 12, events: [[6000, (b, t) => b.hold(3000, t)]] }); assert.ok(s.b.level > 0, '等級不動，不會因為 hold 歸零');
+    const cut = held => run(mod, { cost: (_, t) => (t > 5010 && t < 5010 + F ? 7000 : F), seconds: 20, events: held ? [[5005, (b, t) => b.hold(1, t)]] : [] }).whys[0]; assert.deepEqual([cut(true), cut(false)], [undefined, 'long'], '斷界定格 7 秒、場景沒畫（odin-rbl-stage.mjs minimapFrame 每格叫 hold）：不算；沒說的長格照算');
   },
-  async 斷界(mod) {
-    const seen = []; const r = run(mod, { cost: (l, t) => (t > 5000 && t < 12000 ? 28 : F), seconds: 40, each: (b, t) => seen.push([t, b.amount('glow'), b.amount('lamps'), b.amount('dof'), b.amount('shadow')]), events: [[2000, (b, t) => b.show('strike', true, t)], ...Array.from({ length: 21 }, (_, i) => [2000 + i * 100, b => b.cover(i / 20)]), [13000, b => b.cover(0)], [14000, (b, t) => b.show('strike', false, t)]] });
-    const at = t => seen.findLast(x => x[0] <= t); assert.ok(seen.filter(x => x[0] < 14000).every(x => x[1] === 1 && x[2] === 1 && x[3] === 1), '演出中：泛光、點光源、景深不往下動'); assert.ok(r.levels.length > 1 && r.whys[0] === 'slow', '真的慢還是有降別的'); assert.ok(at(3000)[4] > 0.4 && at(3000)[4] < 0.7, '影子跟著霧蓋住地面收'); assert.equal(at(4300)[4], 0); assert.equal(at(18500)[4], 0, '霧退了先不回來'); assert.ok(full(r.b), '收場穩定後淡回來');
-    const back = []; const quiet = run(mod, { seconds: 12, each: (b, t) => back.push([t, b.amount('shadow')]), events: [[1000, (b, t) => b.show('strike', true, t)], [1500, b => b.cover(1)], [4000, (b, t) => { b.cover(0); b.show('strike', false, t); }]] }); assert.deepEqual([quiet.log, full(quiet.b)], [[], true], '不慢就只收影子，級數不動'); assert.deepEqual([back.findLast(x => x[0] < 8900)[1], back.findLast(x => x[0] < 9400)[1]], [0, 1], '霧退了先不回來，收場後穩定 5 秒才淡回來'); run(mod, { b: quiet.b, start: quiet.now, seconds: 1, events: [[1, b => b.cover(1)]] }); assert.equal(quiet.b.amount('shadow'), 1, '沒有斷界時不理會');
+  async 斷界(mod) { // 出招中（手指按下到演完）：泛光、點光源、景深不往下動；影子不因為斷界收（#958 之後沒有霧蓋住地面，收了玩家看得到），真的慢照降、演完一起還
+    const seen = []; const r = run(mod, { cost: (l, t) => (t > 5000 && t < 12000 ? 28 : F), seconds: 40, each: (b, t) => seen.push([t, b.amount('glow'), b.amount('lamps'), b.amount('dof'), b.amount('shadow')]), events: [[2000, (b, t) => b.show('strike', true, t)], [14000, (b, t) => b.show('strike', false, t)]] });
+    const at = t => seen.findLast(x => x[0] <= t); assert.ok(seen.filter(x => x[0] < 14000).every(x => x[1] === 1 && x[2] === 1 && x[3] === 1), '出招中：泛光、點光源、景深不往下動'); assert.ok(seen.filter(x => x[0] < 5900).every(x => x[4] === 1), '不慢：影子也留著'); assert.ok(r.levels.length > 1 && r.whys[0] === 'slow' && at(8000)[4] === 0, '真的慢還是有降別的'); assert.equal(at(14500)[1], 0, '演完還在低級：這才跟著收'); assert.ok(full(r.b) && r.whys.at(-1) === 'back', '演完、穩定後一次還');
+    const quiet = run(mod, { seconds: 12, each: b => assert.ok(full(b)), events: [[1000, (b, t) => b.show('strike', true, t)], [6000, (b, t) => b.show('strike', false, t)]] }); assert.deepEqual(quiet.log, [], '不慢：整招什麼都沒動');
   },
   async 打很久也能升(mod) {
     const r = run(mod, { cost: (_, t) => (t > 3000 && t < 9000 ? 28 : F), seconds: 600, events: [[1000, (b, t) => b.mobs(15, t)]] }); assert.ok(Math.max(...r.levels) >= 4); assert.equal(r.b.level, 1, '怪群還在：升到開演時讓的那級為止'); run(mod, { b: r.b, start: r.now, seconds: 20, events: [[1, (b, t) => b.mobs(0, t)], [5100, (b, t) => b.mobs(0, t)]] }); assert.ok(full(r.b));
@@ -140,12 +141,10 @@ const BAD = [
   ['載圖照算', 'if (!(ms > 0) || now - ms < holdUntil)', 'if (!(ms > 0))', '不算慢的時候'],
   ['跨出那段的那格照算', 'now - ms < holdUntil', 'now < holdUntil', '不算慢的時候'],
   ['斷界時泛光照收', 'kept !== null && DURING_STRIKE.has(k) ? Math.min(level, kept) : level', 'level', '斷界'],
-  ['斷界時影子不收', 'v * (1 - veil)', 'v', '斷界'],
-  ['霧退影子就回來', 'Math.max(veil, v)', 'v', '斷界'],
-  ['斷界後影子不回來', '      veil = 0;\n', '', '斷界'],
+  ['斷界時影子也不准收', "new Set(['glow', 'dof', 'lamps'])", "new Set(['glow', 'dof', 'lamps', 'shadow'])", '斷界'],
   ['怪群中不能升', 'if (level <= floor() || trial', 'if (shows.size || level <= floor() || trial', '打很久也能升'],
   ['怪群中升過頭', 'if (level <= floor() || trial', 'if (level <= 0 || trial', '打很久也能升'],
-  ['一場結束就還', 'if (!shows.size) {\n      veil', 'if (true) {\n      veil', '兩場疊在一起'],
+  ['一場結束就還', 'if (!shows.size) {\n      if (base', 'if (true) {\n      if (base', '兩場疊在一起'],
   ['沒有淡', 'step = dt / ms;', 'step = 1;', '淡出淡入'],
   ['淡入太快', 'to < v ? B.downMs : B.upMs', 'B.downMs', '淡出淡入'],
   ['發燙不判', "coolUntil = now + H.restMs; drop(1, 'heat', now);", '', '發燙'],
@@ -164,9 +163,9 @@ for (const [name, from, to, rule] of BAD) void test(`變異 ${name} 必須紅`, 
 // 接到畫面上那層（odin-balance-feed.mjs）：假頁面（EventTarget）＋真的平衡器。只有 visibilitychange 算切背景；長格一律算慢（工作單、g211-stress FINDINGS 第一節）
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)';
 function screen(feed, mod, { ua = IPHONE } = {}) {
-  const page = Object.assign(new EventTarget(), { document: Object.assign(new EventTarget(), { visibilityState: 'visible' }), navigator: { userAgent: ua } }), log = [], raf = []; page.requestAnimationFrame = fn => raf.push(fn); let now = 1000, mobs = 0, storm = false, asked = 0, strike = false, fog = 0;
-  const b = mod.createBalance({ phone: true, onLevel: (level, why) => log.push([level, why]) }), f = feed.feedBalance(b, { mobs: () => { asked++; return mobs; }, storm: () => storm, strike: () => strike, fog: () => fog, now: () => now, page });
-  return { b, f, log, raf, boot: (ms, n) => { while (n-- > 0) { now += ms; for (const fn of raf.splice(0)) fn(); } }, asked: () => asked, play: (seconds, ms = F) => { for (const end = now + seconds * 1000; now < end;) { now += ms; f.frame(); } }, set: (n, rain = false) => { mobs = n; storm = rain; }, cut: (on, k = 0) => { strike = on; fog = k; },
+  const page = Object.assign(new EventTarget(), { document: Object.assign(new EventTarget(), { visibilityState: 'visible' }), navigator: { userAgent: ua } }), log = [], raf = []; page.requestAnimationFrame = fn => raf.push(fn); let now = 1000, mobs = 0, storm = false, asked = 0, strike = false;
+  const b = mod.createBalance({ phone: true, onLevel: (level, why) => log.push([level, why]) }), f = feed.feedBalance(b, { mobs: () => { asked++; return mobs; }, storm: () => storm, strike: () => strike, now: () => now, page });
+  return { b, f, log, raf, boot: (ms, n) => { while (n-- > 0) { now += ms; for (const fn of raf.splice(0)) fn(); } }, asked: () => asked, play: (seconds, ms = F) => { for (const end = now + seconds * 1000; now < end;) { now += ms; f.frame(); } }, set: (n, rain = false) => { mobs = n; storm = rain; }, cut: on => { strike = on; },
     away: ms => { page.document.visibilityState = 'hidden'; page.document.dispatchEvent(new Event('visibilitychange')); now += ms; page.document.visibilityState = 'visible'; page.document.dispatchEvent(new Event('visibilitychange')); }, say: type => page.dispatchEvent(new Event(type)), wait: ms => { now += ms; } };
 }
 const FEEDS = {
@@ -182,9 +181,8 @@ const FEEDS = {
   },
   async 怪與雨(feed, mod) { const s = screen(feed, mod); s.play(10); assert.ok(s.asked() <= 41, `怪數四分之一秒數一次：${s.asked()}`); s.set(20); s.play(0.3); assert.deepEqual(s.log, [[1, 'crowd']]); s.set(0); s.play(12); assert.equal(s.b.level, 0); s.set(0, true); s.play(0.3); assert.deepEqual(s.log.at(-1), [1, 'storm']); s.set(0); s.play(7); assert.equal(s.b.level, 0); },
   async 第一次沉浸(feed, mod) { const s = screen(feed, mod); s.play(5); s.f.enter(); assert.deepEqual(s.log, [[2, 'enter']]); s.play(9); assert.equal(s.b.level, 0, '穩定 5 秒就還'); s.f.enter(); s.play(1); assert.equal(s.log.length, 2, '只有第一次'); const a = screen(feed, mod, { ua: 'Mozilla/5.0 (Linux; Android 14)' }); a.play(5); a.f.enter(); assert.deepEqual(a.log, [], '只有 iPhone'); },
-  async 斷界(feed, mod) { // 霧靠攏幾成影子就收幾成；手指一碰霧退了影子不跟著回來；定格那幾秒沒有格，回來的第一格不算卡；整招演完、穩定 5 秒才還
-    const s = screen(feed, mod); s.play(5); s.cut(true, 0.4); s.play(0.5); assert.ok(Math.abs(s.b.amount('shadow') - 0.6) < 1e-9); s.cut(true, 1); s.play(0.5); assert.equal(s.b.amount('shadow'), 0); s.cut(true, 0); s.play(1); assert.equal(s.b.amount('shadow'), 0);
-    s.wait(5300); s.f.hold(1); s.f.frame(); s.play(3); assert.deepEqual(s.log, [], '定格 5.3 秒之後'); assert.equal(s.b.amount('glow'), 1, '斷界自己的樣子不動'); s.cut(false); s.play(4.8); assert.equal(s.b.amount('shadow'), 0); s.play(0.6); assert.equal(s.b.amount('shadow'), 1); assert.deepEqual(s.b.shows, []);
+  async 斷界(feed, mod) { // 出招中才算；演完穩定 5 秒一次還
+    const s = screen(feed, mod); s.play(5); s.cut(true); s.play(1); assert.deepEqual(s.b.shows, ['strike']); s.play(5, 28); assert.ok(s.b.level >= 2); assert.deepEqual([s.b.amount('glow'), s.b.amount('lamps')], [1, 1], '斷界自己的樣子不動'); s.cut(false); s.play(4.5); assert.ok(s.b.level >= 2); s.play(1.8); assert.deepEqual([s.b.level, s.b.shows], [0, []]);
   },
   async 日記(feed) { const rows = [], diary = { note: (kind, x, again) => { if (again) rows.pop(); rows.push([kind, x.lv, x.step]); } }; feed.noteLevel(1, 'crowd', 0, diary); feed.noteLevel(2, 'slow', 1200, diary); feed.noteLevel(4, 'slow', 2600, diary); assert.deepEqual(rows, [['level', 4, 'crowd']], '3 秒內連降併成一筆，原因是第一個'); feed.noteLevel(0, 'back', 2700, diary); feed.noteLevel(1, 'slow', 9000, diary); feed.noteLevel(2, 'slow', 13000, diary); assert.deepEqual(rows.slice(1), [['level', 0, 'back'], ['level', 1, 'slow'], ['level', 2, 'slow']]); feed.noteLevel(3, 'slow', 14000, undefined); },
 };
@@ -199,14 +197,13 @@ for (const [name, from, to, rule] of [
   ['一直看下去', ' && --tries > 0', '', '開機先看跑不跑得到60'],
   ['每幀數怪', 'if (t - counted < SEEN_MS) return;', '', '怪與雨'],
   ['暴雨沒接', "balance.show('storm', storm(), t);", '', '怪與雨'],
-  ['斷界沒接', "balance.show('strike', striking, t);", '', '斷界'],
-  ['霧蓋幾成沒接', 'if (striking) balance.cover(fog());', '', '斷界'],
+  ['斷界沒接', "balance.show('strike', strike(), t);", '', '斷界'],
   ['每次沉浸都讓', 'entered = true; ', '', '第一次沉浸'],
   ['沉浸讓了不還', "if (enterAt !== null && t - enterAt > 1000) { enterAt = null; balance.show('enter', false, t); }", '', '第一次沉浸'],
   ['連降每級一筆', 'now - told.at < 3000', 'false', '日記'],
 ]) void test(`接線變異 ${name} 必須紅`, { timeout: 60000 }, async () => { const feed = await load(from, to, FEED), mod = await load(); await assert.rejects(async () => FEEDS[rule](feed, mod), error => error instanceof assert.AssertionError || error instanceof TypeError, `${name} 沒被抓到`); });
 void test('守門：整個舞台只有一個平衡器；各特效只問 amount／effects，不自己量快慢、不自己存級數（以前四套各自降、三套只降不升）', () => {
-  assert.equal(read('odin-rbl-stage.mjs').split('createBalance(').length, 2, '只建一個');
+  assert.equal(read('odin-rbl-stage.mjs').split('createBalance(').length, 2, '只建一個'); assert.ok(read('odin-rbl-stage.mjs').includes('cast: () => strike?.busy() === true') && read('odin-hunt-stage.mjs').includes('strike: cast,'), '斷界只算出招中：神力滿了等玩家出招可以等幾個小時，那段照樣要能降');
   const USES = { 'odin-gfx.mjs': ["amount('glow')", "amount('lamps')", "amount('rain')"], 'odin-gfx-stage.mjs': ["amount('shadow')"], 'odin-glass-stage.mjs': ["amount('glass')", "amount('glassFine')"], 'odin-cinema-stage.mjs': ["amount('dof')"], 'odin-rbl-stage.mjs': ['balance.effects()'] };
   assert.deepEqual(Object.values(USES).flat().filter(x => x.startsWith('amount')).map(x => x.slice(8, -2)).sort(), [...KNOBS].sort(), '表裡每一項都有人讀');
   for (const [file, list] of Object.entries(USES)) for (const x of list) assert.ok(read(file).includes(x), `${file}：${x}`);

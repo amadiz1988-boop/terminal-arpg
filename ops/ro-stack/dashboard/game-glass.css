@@ -1075,6 +1075,8 @@ html.odin-explore-steer body.nav-float #game .tabs { transform: translateY(100%)
 /* 12/06 camera drag (odin-explore.mjs, full screen only): a finger on the picture turns the camera, so #log (a scroll box: its own touch-action
  * decides, not the window's none in odin-eye.css) must not take it for a pan. */
 html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }
+/* 滑鼠拖鏡頭不選到戰況的字：選到之後，下一次按下去瀏覽器會當成「拖走那段字」，鏡頭就轉不動了 */
+html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -webkit-user-select: none; }
 .odin-explore { --top: var(--ui-theme-bar-top, #6f9ad6); --bot: var(--ui-theme-bar-bottom, #3f69a8); position: fixed; inset: 0; z-index: 40; pointer-events: none; font-family: var(--glass-font); }
 .odin-explore[hidden], .odin-explore-enter[hidden] { display: none; }
 .odin-explore-zone { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(var(--bottom-reserve, 0px) + 28px); width: 120px; height: 120px; border-radius: 50%;

@@ -18,7 +18,7 @@ export const BALANCE = Object.freeze({
   heat: Object.freeze({ slotMs: 10000, before: 0.01, now: 0.03, restMs: 300000 }), // 發燙的徵兆：同一級、沒有重頭戲，慢幀比例 3 分鐘前不到 1%、最近 1 分鐘超過 3% → 降一級並守 5 分鐘
   downMs: 400, upMs: 800, shadowMs: 200, // 淡出、淡入；影子兩邊都 200
 });
-// 重頭戲開演時先讓到第幾級（只在手機；斷界不讓，它自己的畫面是定案的，只收被霧蓋住的影子）
+// 重頭戲開演時先讓到第幾級（只在手機）。斷界不讓：它自己的畫面是定案的，而且要 12 隻以上才能出招，手機那時已經因為怪群讓了一級
 export const SHOWS = Object.freeze({ crowd: 1, storm: 1, enter: 2, strike: 0 });
 // 每一級每一項畫幾成；欄＝第 0～4 級。順序照兩件事定：省多少（g211-stress 單項成本表 12/22 23:53、主線 0cdf02add，30 隻怪＋雨＋玻璃＋斷界的霧下只關一樣：每格少處理幾個整張畫面／少換幾次畫布）、看不看得出來（同格對照）。
 // 介面、傷害數字、自己、正在打的怪、王、危險提示不在表裡＝永遠不動。省不到的不收：樹葉擺動（只少兩個 sin，查表照做，夜裡窗戶也靠它）、雪花花瓣霧團（最多 640 片）。
@@ -33,14 +33,14 @@ export const KNOBS = Object.freeze({
 });
 // 別人的技能特效同時最多幾個（odin-mob-swarm.mjs；是上限不是比例，不淡）
 export const EFFECTS = Object.freeze([140, 140, 70, 25, 25]);
-const DURING_STRIKE = new Set(['glow', 'dof', 'lamps']); // 斷界演出中這幾項不往下動：突然變暗玩家看得出，也會改到斷界自己的樣子
+const DURING_STRIKE = new Set(['glow', 'dof', 'lamps']); // 斷界出招中（手指按下到演完）這幾項不往下動：突然變暗玩家看得出，也會改到斷界自己的樣子
 
 // phone：要不要在重頭戲前先讓位（電腦只看實際快慢）。onLevel(級, 原因, 時間)：每次升降叫一次。
 export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const B = BALANCE, shows = new Set(), eased = Object.fromEntries(Object.keys(KNOBS).map(k => [k, 1]));
   let level = 0, base = null; // base：重頭戲開始前那一級，全部結束並穩定後一次還
   let from = null, skip = 0, sum = 0, quick = 0, quickAt = -Infinity, times = [], calmFrom = null, slow = [], frames = [], longAt = -Infinity, holdUntil = -Infinity; // from：這一秒的起點；times：這一秒每格幾毫秒
-  let longRun = 0, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, veil = 0, kept = null, last = null; // veil：斷界的霧蓋住地面幾成（收場後留著，等穩定才放）；kept：斷界開演時那一級
+  let longRun = 0, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null; // kept：斷界出招時那一級
   const forget = now => { from = null; sum = 0; times = []; calmFrom = null; slow = []; frames = []; skip = now; };
   const floor = () => (phone ? Math.max(0, ...[...shows].map(kind => SHOWS[kind])) : 0);
   function set(next, why, now) {
@@ -81,7 +81,6 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   function calm(now) {
     if (trial && now - trial.at >= B.proveMs) { trial = null; wait = 0; }
     if (!shows.size) {
-      veil = 0;
       if (base !== null) { const to = base; base = null; if (to < level) { trial = { from: level, at: now }; triedAt = now; set(to, 'back', now); return; } } // 重頭戲的帳一次還；馬上又慢就照試升失敗處理
     }
     if (level <= floor() || trial || now < coolUntil || now - triedAt < B.tryMs[wait]) return; // 打很久的怪群也能試，只是不高過開演時讓的那一級
@@ -115,15 +114,13 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     if (n >= B.crowdOut) { fewSince = null; return; }
     fewSince ??= now; if (now - fewSince >= B.crowdOutMs) { fewSince = null; show('crowd', false, now); }
   }
-  const aim = k => { const at = kept !== null && DURING_STRIKE.has(k) ? Math.min(level, kept) : level; const v = KNOBS[k][at]; return k === 'shadow' ? v * (1 - veil) : v; };
+  const aim = k => { const at = kept !== null && DURING_STRIKE.has(k) ? Math.min(level, kept) : level; return KNOBS[k][at]; };
   function ease(now) {
     const dt = last === null ? 0 : Math.max(0, now - last); last = now;
     for (const k in eased) { const to = aim(k), v = eased[k]; if (v === to) continue; const ms = k === 'shadow' ? B.shadowMs : to < v ? B.downMs : B.upMs, step = dt / ms; eased[k] = to < v ? Math.max(to, v - step) : Math.min(to, v + step); }
   }
   return {
     frame, seen, show, mobs, amount: k => eased[k], effects: () => EFFECTS[level],
-    // 斷界：霧蓋住地面幾成（0～1）。影子跟著收；霧退了也先不回來，等收場後穩定 5 秒才淡回來
-    cover(v) { if (shows.has('strike')) veil = Math.min(1, Math.max(veil, v)); },
     hold(ms, now) { holdUntil = Math.max(holdUntil, now + ms); forget(now); heat = []; },
     get level() { return level; }, get shows() { return [...shows]; },
     diagnostics: () => ({ level, base, shows: [...shows], trial: trial && { ...trial }, wait: B.tryMs[wait], amounts: { ...eased } }),

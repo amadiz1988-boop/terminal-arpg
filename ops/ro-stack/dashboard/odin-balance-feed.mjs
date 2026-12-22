@@ -1,8 +1,8 @@
 // G8L-211 畫質平衡器接到真的畫面上（odin-balance.mjs 是純邏輯）：每幀隔多久、什麼時候不算、怪數、暴雨、第一次沉浸；升降寫進診斷日記。
 // 時間一律 performance.now()：這一格開始畫的時刻減上一格的，主執行緒與顯示卡塞住都看得到。
 const SEEN_MS = 250; // 怪數與暴雨多久數一次
-// strike()：斷界的霧出來了到整招演完；fog()：霧靠攏幾成（odin-strike-camera.mjs busy、odin-strike.mjs fog）
-export function feedBalance(balance, { mobs, storm, strike = () => false, fog = () => 0, now = () => performance.now(), page = globalThis }) {
+// strike()：斷界出招中＝手指按下到整招演完（odin-strike.mjs busy）。「神力滿了、等玩家出招」不算：掛機會等上幾個小時，那段照樣要能降
+export function feedBalance(balance, { mobs, storm, strike = () => false, now = () => performance.now(), page = globalThis }) {
   let last = null, counted = -Infinity, entered = false, enterAt = null;
   const hold = ms => balance.hold(ms, now());
   // 只有 visibilitychange 算切背景；長格一律算慢（g211-stress FINDINGS 第一節）
@@ -17,7 +17,7 @@ export function feedBalance(balance, { mobs, storm, strike = () => false, fog = 
     frame() {
       const t = now(); if (last !== null) balance.frame(t - last, t); last = t;
       if (enterAt !== null && t - enterAt > 1000) { enterAt = null; balance.show('enter', false, t); }
-      const striking = strike(); balance.show('strike', striking, t); if (striking) balance.cover(fog());
+      balance.show('strike', strike(), t);
       if (t - counted < SEEN_MS) return;
       counted = t; balance.mobs(mobs(), t); balance.show('storm', storm(), t);
     },
