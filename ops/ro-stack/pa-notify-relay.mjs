@@ -48,7 +48,7 @@ export const validSvcsnap = (event) => Object.keys(event).every((key) => SVCSNAP
 // Native hub token grammar (valid_token): what a `CMD <cid> <commandId>` may carry.
 const HUB_TOKEN = /^[A-Za-z0-9._:-]{1,64}$/;
 const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
-const viewLine = (characterId, entry) => `VIEW ${characterId} ${entry.token} ${entry.hidden ? 0 : 1}`;
+const viewLine = (characterId, entry) => `${subLine('VIEW', characterId, entry.token)} ${entry.hidden ? 0 : 1}`;
 
 export class TcpHubTransport {
   constructor({
