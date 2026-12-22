@@ -15,6 +15,8 @@ const real = Object.fromEntries(await Promise.all(Object.keys(FILES).map(async k
 // [規則名開頭, 檔, 名稱, 原文（檔內恰一次）, 變異]
 const MUTANTS = [
   ['一鏡到底', 'auto', '驗路只驗到倒數第二秒（最後一秒會撞）', 'for (let n = 0; n < (all.length - 3) * 80; n++) { if (n % 20 === 0) yield;', 'for (let n = 0; n < 0; n++) {'],
+  ['開場朝城外', 'auto', '不轉向城裡', 'const back = about();', 'const back = null;'],
+  ['開場朝城外', 'auto', '抬著頭也快轉', 'Math.max(AUTO.openPitch + 4, w.pitchMin(p, yaw) + AUTO.blank)', '(w.pitchMin(p, yaw) + AUTO.blank)'],
   ['一鏡到底', 'auto', '收尾不管接不接得了保底', 'const exit = yield* coast(all, false, true); if (!exit.ok) return null;', 'const exit = { out: [] };'],
   ['一鏡到底', 'drone', '不露白只看平地、不看邊界真地面', 'w.edge ??= { ...w.rect, ground: (rim ??= rimOf(w.ground, w.rect)) };', 'w.edge ??= { x0: -900, y0: -900, x1: 1200, y1: 1200 };'],
   ['防暈與平滑', 'auto', '偏航不限加速度', "turn(want[k - 1].yaw, want[k].yaw), AUTO.yawRate, AUTO.yawAccel)], AUTO.yawAccel); yaw += vy;\n      out.push([...path", "turn(want[k - 1].yaw, want[k].yaw), AUTO.yawRate, AUTO.yawAccel)], 99); yaw += vy;\n      out.push([...path"],

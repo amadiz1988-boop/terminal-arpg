@@ -48,6 +48,12 @@ export const AUTO_RULES = [
   ['防暈與平滑：偏航 ≤ 10°/s、俯仰 ≤ 8°/s（GUIDE 上限；實際 7／6）、轉速變化 ≤ 5°/s²、位置 ≤ 21 格/s、加速度 ≤ 12 格/s²', m => {
     for (const seed of SEEDS) { const { o } = run(m, seed); assert.ok(o.yawV <= 7.05 && o.pitchV <= 6.05 && o.yawA <= 5 && o.pitchA <= 5 && o.v <= 21.1 && o.a <= 12, JSON.stringify(o)); }
   }],
+  ['開場朝城外：趁低頭轉向城裡，7 秒內前方就有主體；轉得比 10°/s 快的時候一定低頭 38° 以上', m => {
+    const { city } = cityOf(m), T = m.auto.decodeTable(city.table);
+    for (const seed of [1, 2, 3]) { const r = fly(city.world, T, { seed, at: [250, 270], drone: m.drone, auto: m.auto, secs: 30 }), o = measure(city.world, T, r.frames, { mod: m.drone, auto: m.auto }), at = r.frames[7 * FPS]; assert.deepEqual([o.cuts, o.wall, o.blank], [0, 0, 0]);
+      assert.ok(T.subjects.some(q => Math.abs(m.auto.turn(at.yaw, m.auto.lookAt(at.eye, [q.x, q.y, q.z]).yaw)) < 40), `種子 ${seed} 7 秒還朝著 ${at.yaw}`);
+      r.frames.forEach((q, i) => { const p = r.frames[i - 1]; if (p && q.t > 2 && Math.abs(m.auto.turn(p.yaw, q.yaw)) * FPS > 10) assert.ok(q.pitch >= 218, `${q.t} 秒抬著頭快轉（俯仰 ${q.pitch}）`); }); }
+  }],
   ['尺度節奏與變化：每 90 秒至少 2 次遠近循環、3 種運鏡；12 趟合起來 7 種都出現（含穿門洞、貼街）', m => {
     const all = new Set();
     for (const seed of [...SEEDS, 9, 10, 11, 12]) { const { o } = run(m, seed); assert.ok(o.cycles >= 2, `種子 ${seed} 循環 ${o.cycles}`); assert.ok(o.kinds.length >= 3, o.kinds.join()); o.kinds.forEach(k => all.add(k)); }

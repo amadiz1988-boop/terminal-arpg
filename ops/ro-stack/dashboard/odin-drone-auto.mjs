@@ -9,6 +9,7 @@ import { createRail, railAt, railStep } from './odin-rail.mjs';
 export const AUTO = Object.freeze({
   openKey: 'ghost-island.drone-auto-open.v1', openKeep: 3, // 本機記住最近 3 次的開場主體，下次避開（不送伺服器）
   yawRate: 7, yawAccel: 3, pitchRate: 6, pitchAccel: 3, // 防暈上限 g211-drone-cine GUIDE §3 是偏航 10°/s、俯仰 8°/s，這裡再收到 7／6（直式一秒轉 7° 已是三分之一個畫面）；加速度 3＝2 秒多才到最快
+  openYaw: 30, openAccel: 15, openPitch: 220, // 開場剛升起、還低頭看著角色時（俯角 40° 以上）可以轉快一點：低頭時轉動不暈（中控 12/22 依俯角分級）；抬頭之後照上面
   flow: 0.4, vMin: 1.2, vMax: 21, ramp: 2.2, // 速度＝0.4 × 離主體多遠（實飛的縮放約 20～40%／秒，參考影片 25～75%）；從停到全速 2.2 秒
   climb: 7, climbAccel: 3, // 升降每秒幾格、加速度
   // 貼地時另限 5＋0.7×離地高（屋頂高度一秒約 12 格，看得清楚也閃得開）
@@ -245,6 +246,19 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
   }
   // 保底：從控制點 c 的尾巴往 16 個方向慢慢飄、頭轉向最近又不用大轉頭的主體，驗 8 秒都行的第一個就用（只飛前 4 秒，後 4 秒留著：再排不出來也接得下去）；速度不低於 vMin，所以畫面不會停死
   // choosy：順便看畫面（黑地、貼臉、對牆、有沒有房子），分幀做；不給就只求走得通（收尾檢查、來不及時用，很便宜）
+  // 開場朝城外（前方 40° 內一個主體都沒有）：趁低頭先轉向靠城中央的主體，轉到差不多、慢下來了才接第一招；轉不成（會露白、撞到）就照原本的保底
+  function about() {
+    const q = rail.last().at(-1); if (subs.some(o => Math.abs(turn(q[3], lookAt(q, eyeOn(o)).yaw)) < 40)) return null;
+    const s = subs.reduce((a, b) => (Math.hypot(b.x - mid[0], b.y - mid[1]) < Math.hypot(a.x - mid[0], a.y - mid[1]) ? b : a)), out = []; let p = q.slice(0, 3), yaw = q[3], pitch = q[4], vy = 0, vp = 0, v = [0, 0, 0];
+    for (let n = 0; n < 12; n++) {
+      const left = turn(yaw, lookAt(p, eyeOn(s)).yaw); if (n > 2 && Math.abs(left) < 25 && Math.abs(vy) <= AUTO.yawRate) break;
+      [vy] = railStep([vy], [clamp(0.5 * left, -AUTO.openYaw, AUTO.openYaw)], AUTO.openAccel); yaw += vy;
+      [vp] = railStep([vp], [clamp(Math.max(AUTO.openPitch + 4, w.pitchMin(p, yaw) + AUTO.blank) - pitch, -AUTO.pitchRate, AUTO.pitchRate)], AUTO.pitchAccel); pitch += vp;
+      v = railStep(v, [0, 0, 1.5], 1.5); p = p.map((x, k) => x + v[k]); out.push([...p, yaw, pitch]);
+    }
+    const all = [...rail.last(), ...out]; for (let n = 0; n < (all.length - 3) * 20; n++) { const r = railAt(all, n / 20); if (!legal(w, r) || !w.clear(r, r[3], r[4])) return null; }
+    return { m: { kind: 'drift', s }, out, seen: 0, blind: 0 };
+  }
   const rest = (c, choosy = false, calm = false) => { const g = coast(c, choosy, calm); let r; do r = g.next(); while (!r.done); return r.value; };
   function* coast(c, choosy, calm = false) {
     const q0 = c.at(-1), v0 = q0.map((x, k) => x - c.at(-2)[k]), lost = !calm && Boolean(stuckOn.all), cost = o => (lost ? Math.hypot(o.x - mid[0], o.y - mid[1]) : Math.hypot(o.x - q0[0], o.y - q0[1]) + 0.7 * Math.abs(turn(q0[3], lookAt(q0, eyeOn(o)).yaw))), tries = lost ? Math.round(stuckOn.all / 6) : 0, near = [...subs].sort((a, b) => cost(a) - cost(b)), s = near[Math.floor(tries / 3) % near.length], to = tries > 2 ? [s.x, s.y] : mid, pace = lost ? 5 : 2, head = lost ? Math.atan2(to[0] - q0[0], to[1] - q0[1]) / DEG : Math.atan2(v0[0], v0[1]) / DEG; // lost：整輪都排不出招＝卡在死角，往城中央快一點升上去（已經高過 38 格就往下降）、頭也轉向靠城中央的主體：在角落老看著外側那棟，其他的都在背後，永遠排不出來；每失敗三輪換一個主體飛過去（維因斯中央是座山，一直往中央會繞著它打轉）
@@ -315,6 +329,7 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
         if (legal(w, p) && rest(rail.last()).ok) break;
         e = p; v = [0, 0, 0, 0, 0];
       }
+      const back = about(); if (back) { commit(back); now = null; return; }
       const first = drift(); spare = [...first.out.slice(2), ...spare]; first.out.length = Math.min(2, first.out.length); // 開頭只飄兩秒，第一招一排好就接上
       commit(first); now = null;
     },
