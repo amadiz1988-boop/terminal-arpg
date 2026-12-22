@@ -5025,7 +5025,7 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
   $('#mapInfoTotal').textContent = '讀取中';
   $('#mapInfoSource').textContent = `正在讀取 ${mapDisplayName(targetMap, '未命名地圖')} 地圖資料`;
   try {
-    const map = await readClassicAsset(summary.detail, { cache: 'no-store' });
+    const map = await readClassicAsset(summary.detail, { cache: 'no-cache' });
     mapInfoCache.set(targetMap, map);
     if (current()) renderMapInfo(targetMap, map);
   } finally {
