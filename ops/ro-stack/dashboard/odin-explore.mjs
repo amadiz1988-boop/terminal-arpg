@@ -434,8 +434,6 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     looker = event.pointerId; lookX = ax = event.clientX; lookY = ay = event.clientY; turning = false;
     win.setPointerCapture?.(looker);
   });
-  // 滑鼠在畫面上拖是轉鏡頭，不選底下的戰況字：選到之後下一次按下去，瀏覽器當成「拖走那段字」、收走指標（pointercancel），鏡頭就轉不動了（同 odin-strike-link.mjs grip）
-  for (const type of ['selectstart', 'dragstart']) win?.addEventListener(type, event => { const el = event.target?.closest ? event.target : event.target?.parentElement; if (screen() && el?.closest('.console')?.parentElement === win) event.preventDefault(); });
   win?.addEventListener('pointermove', event => {
     if ((press !== null && event.pointerId === press.id) || event.pointerId === pointer) { pressMove(event); return; }
     if (tapper !== null && event.pointerId === tapper.id && far(event, tapper)) tapper = null;
