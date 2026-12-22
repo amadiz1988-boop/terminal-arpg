@@ -29,13 +29,13 @@ export function installStageStrike(L, options) {
     const f = (e._weapon ? DB.getWeaponHitSound(e._weapon) : null) || DB.getJobHitSound(e._job); return Array.isArray(f) ? f[0] : f;
   };
   const audio = strikeSound({ context: options.audioContext, hitFile, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), load: async file => WAV + file.split('/').map(encodeURIComponent).join('/') });
-  const sound = (name, span) => { options.onSound?.(name, span); void (name === 'drum' || name === 'digit' || name === 'breath' ? audio.drum(span, name) : audio.play(name, span)); };
+  const sound = (name, span) => { options.onSound?.(name, span); void audio.play(name, span); };
   const live = e => e.objecttype === Entity.TYPE_MOB && !e.remove_tick && e.action !== e.ACTION.DIE;
   const near = (e, h) => Math.abs(e.position[0] - h[0]) <= RANGE && Math.abs(e.position[1] - h[1]) <= RANGE;
   const prey = e => !L.elite?.(e._job) && (options.prey?.(e) ?? true); // 王（MVP、小王）免疫、別人正在打的伺服器不收
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   return installStrike({
-    gl, PostProcess, size, sound, preload: () => audio.preload(), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
+    gl, PostProcess, size, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
     assets: { nebulae: options.nebulae, words: options.words, digits: options.digits }, tempo: options.tempo, tilt: options.tilt, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上

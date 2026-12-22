@@ -1,107 +1,76 @@
-// G8L-211 奧丁之擊：大招就緒的開場（使用者 12/22 R33；數值照中控的 ref/creep.py）。星空霧從四邊慢慢呼吸、一口比一口更靠中間，四周的世界跟著褪色變暗，只有角色身邊還是原色——玩家自己發現不對勁，伸手一碰，霧就退開、光跟著手指走。
-// 不寫字、沒有往外擴的圈、沒有裂痕、按鈕上不加東西（R41）。
-// 霧要蓋過按鈕與小地圖，那些是網頁元件、在遊戲畫布上面，所以霧是一張疊在最上面的小畫布（0.75 倍 css 解析度、自己一個 WebGL 環境，一次一支著色器）；世界褪色在遊戲畫布上做（odin-strike.mjs veil）。疊層一律 pointer-events: none，底下照樣按得到。
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, smooth = x => { const t = clamp(x); return t * t * (3 - 2 * t); };
-// ★ 呼吸的數值（霧寬以畫面短邊 720 計）。breathMs 一口氣多久、out 吐氣佔幾成；deep／shallow 每口最裡面／退回時的寬度；hold 到第 5 口後再呼吸幾口；backMs 慢慢退回；restMs 休息多久再從第 1 口來；touchMs 手指碰了退多快、退到 edge；goneMs 怪不夠多／收起／離開時多快退掉；hintFrom 第幾口才示範劃法
-export const CREEP = Object.freeze({ breathMs: 3200, out: 0.58, deep: Object.freeze([70, 125, 195, 275, 355]), shallow: Object.freeze([26, 52, 92, 148, 215]), hold: 5, backMs: 2600, restMs: 10000, touchMs: 800, edge: 48, goneMs: 900, start: 6, hintFrom: 3 });
-export const READY = Object.freeze({ z: 42, scale: 0.75 }); // 疊在哪一層（全螢幕的眼 39～41 之上、視窗之下）；霧的解析度（css px 的倍數）
+// G8L-211 諸神黃昏斷界：神力累積與「可以斬了」的提示（使用者 12/23 R43～R48）。跟著鼓聲，負片從主角身上擴開、再收回來；主角自己一直是彩色的。斬擊一開始也是負片，所以接得上。
+// 這支只有時間軸（node 可測）與示範劃法；負片怎麼畫在 odin-strike.mjs pulse（畫面整個畫完之後疊一層，過了這一格就沒有了：任何時候停下來，下一格就是彩色）。
+// 累積：神力過 20／40／60／80% 各小跳一次，一次比一次遠、鼓一次比一次重；平常什麼都不畫。滿了而且怪夠多：每 3.2 秒一次心跳，連跳 5 次休息 10 秒再來；休息時一樣可以出招。
+// 光敏：每次跳動只進出一次負片，兩次起點至少隔 gapMs；不閃白。
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
+// ★ 心跳的數值（毫秒）。outMs 第一下鼓：擴開到蓋滿畫面；holdMs 停一拍；inMs 第二下鼓：收回主角；glowMs 收到底主角身上輕輕一亮。everyMs 多久一次、beats 連跳幾次、restMs 休息多久；gapMs 任兩次跳動的起點至少隔多久；
+// zoom 停的那一拍鏡頭推近幾成、duck 音樂壓低幾成；hintFrom 第幾次心跳起示範劃法；touchMs 手指碰到多快蓋滿、backMs 收掉多快；calmMs 減少動態時慢慢變、stayMs 停多久（之後一樣休息）
+export const HEART = Object.freeze({ outMs: 150, holdMs: 280, inMs: 220, glowMs: 260, everyMs: 3200, beats: 5, restMs: 10000, gapMs: 3000, zoom: 0.012, duck: 0.6, hintFrom: 3, touchMs: 130, backMs: 240, calmMs: 1600, stayMs: 16000 });
+// ★ 累積的小跳。at 神力過了幾成；reach 負片擴多遠（畫面短邊的幾成）
+export const STEP = Object.freeze({ at: Object.freeze([0.2, 0.4, 0.6, 0.8]), reach: Object.freeze([0.15, 0.30, 0.50, 0.75]), outMs: 170, holdMs: 70, inMs: 260 });
+export const READY = Object.freeze({ z: 42 }); // 示範的光疊在哪一層（全螢幕的眼 39～41 之上、視窗之下）
 
-// 開始後第 ms 毫秒，霧有多寬；phase：in 靠攏與停在最裡面呼吸、back 慢慢退、rest 休息。breath：第幾口（0 起，可超過 5）
-export function creepWidth(ms) {
-  const B = CREEP.breathMs, n = CREEP.deep.length, live = B * (n + CREEP.hold), loop = live + CREEP.backMs + CREEP.restMs, u = ms % loop; if (u >= live + CREEP.backMs) return { w: 0, phase: 'rest', breath: -1 };
-  if (u >= live) return { w: CREEP.shallow[n - 1] * (1 - smooth((u - live) / CREEP.backMs)), phase: 'back', breath: -1 };
-  const k = Math.floor(u / B), v = (u % B) / B, i = Math.min(k, n - 1), from = k === 0 ? CREEP.start : CREEP.shallow[Math.min(k, n) - 1]; return { w: v < CREEP.out ? mix(from, CREEP.deep[i], smooth(v / CREEP.out)) : mix(CREEP.deep[i], CREEP.shallow[i], smooth((v - CREEP.out) / (1 - CREEP.out))), phase: 'in', breath: k };
+// 一次跳動開始後第 ms 毫秒：r 擴到幾成（0～1）、glow 主角亮幾成、still 停的那一拍走到哪（0→1→0）；phase：out、hold、in、glow；整個結束＝null
+export function beatAt(ms, { outMs, holdMs, inMs } = HEART) {
+  const a = ms - outMs, b = a - holdMs, c = b - inMs; if (ms < 0 || c >= HEART.glowMs) return null;
+  if (a < 0) return { r: 1 - (1 - ms / outMs) ** 3, glow: 0, still: 0, phase: 'out' }; // 衝擊波：先快後慢
+  if (b < 0) return { r: 1, glow: 0, still: Math.sin(Math.PI * a / holdMs), phase: 'hold' };
+  if (c < 0) return { r: 1 - (b / inMs) ** 2.2, glow: 0, still: 0, phase: 'in' }; // 被吸回心臟：先慢後快
+  return { r: 0, glow: (1 - c / HEART.glowMs) ** 2 * Math.min(1, c / 30), still: 0, phase: 'glow' };
 }
-// 霧的狀態：start 從第 1 口開始、touch 手指碰了（退到邊緣、停在那裡）、stop 退掉。at(毫秒) → { w 霧寬, on 濃度 0～1, deep 世界褪色幾成 0～1, breath }
-export function createCreep() {
-  let mode = 'off', t0 = 0, from = { w: 0, on: 0 }, calm = false;
-  const at = t => {
-    const ms = t - t0; let w = 0, on = 0, breath = -1, phase = mode;
-    if (mode === 'in' && calm) { w = CREEP.edge; on = smooth(ms / 1200); } // 省電、減少動態：只有邊緣淡霧，不靠攏
-    else if (mode === 'in') { const c = creepWidth(ms); w = c.w; breath = c.breath; phase = c.phase; on = c.phase === 'rest' ? 0 : smooth(ms / 1200); }
-    else if (mode === 'touch') { const k = smooth(ms / CREEP.touchMs); w = mix(from.w, CREEP.edge, k); on = mix(from.on, 1, k); }
-    else if (mode === 'out') { const k = smooth(ms / CREEP.goneMs); w = from.w * (1 - k); on = from.on * (1 - k); }
-    return { w, on, deep: clamp((w - 60) / 300) * on, breath, phase, ms };
-  }, go = (next, t) => { from = at(t); mode = next; t0 = t; };
-  return { at, mode: () => mode, start(t, quiet = false) { if (mode === 'in' && calm === quiet) return; calm = quiet; go('in', t); }, touch(t) { if (mode !== 'touch') go('touch', t); }, stop(t) { if (mode !== 'off' && mode !== 'out') go('out', t); }, reset() { mode = 'off'; from = { w: 0, on: 0 }; } };
-}
-// 示範的一刀：每次換位置、換方向，不出畫面 → { x, y, angle, length }
-export function hintStroke(rnd, W, H) { const m = Math.min(W, H), length = m * (0.52 + 0.2 * rnd()), angle = rnd() * Math.PI * 2, hx = Math.abs(Math.cos(angle)) * length / 2 + 40, hy = Math.abs(Math.sin(angle)) * length / 2 + 60; return { x: mix(Math.min(hx, W / 2), Math.max(W - hx, W / 2), rnd()), y: mix(Math.min(hy, H / 2), Math.max(H - hy, H / 2), rnd()), angle, length }; }
-
-export const FOG_VS = `#version 300 es
-precision highp float; uniform vec2 uRes; out vec2 vP; void main() { vec2 q = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vP = vec2(q.x, 1.0 - q.y) * uRes; gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }`;
-// 長度都換成「短邊 720」的單位（同 creep.py）。uW 霧寬、uOn 濃度、uDeep 世界褪色幾成、uC 角色。只取星雲圖中央的方形：不會露出圓邊與黑角
-export const FOG_FS = `#version 300 es
-precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uSky; uniform vec2 uRes, uC; uniform vec3 uTint, uLook; uniform float uW, uOn, uDeep, uT, uSeed; // uLook (柔不柔, 亮度倍率, 取中央多大一塊)；uAim 圖的中心對到畫面哪裡
-uniform vec2 uAim;
-float h(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
-float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y); }
-const mat2 TURN = mat2(0.80, 0.60, -0.60, 0.80); // 每層轉一個角度：看不出格子
-float fbm(vec2 p) { vec2 a = TURN * p, b = TURN * a, c = TURN * b; return (n1(a * 6.0) + n1(b * 13.0 + 7.1) * 0.55 + n1(c * 27.0 + 3.7) * 0.30 + n1(TURN * c * 60.0 + 9.2) * 0.16) / 2.01; }
-// ★ 霧的顏色（R35、R36）：原色的那幾張直接用原圖的顏色與紋路；調色的那幾張同一張圖、柔一點、最亮不超過 0.74、星點留著（ref/hue6.py fog()）。要改只換這個函式。s 圖上位置、n 雜訊 0～1
-vec3 fogColor(vec2 s, float n) {
-  vec3 a = textureLod(uSky, s, 0.0).rgb, c = a; if (uLook.x > 0.5) c = min(textureLod(uSky, s, 1.8).rgb * uLook.y, 0.74) + clamp(a - textureLod(uSky, s, 1.2).rgb - 0.10, 0.0, 1.0) * 1.3;
-  return min((c * 0.92 + uTint * (0.45 + 0.9 * n)) * (0.88 + 0.22 * uDeep), 1.0); }
-void main() {
-  float k = 720.0 / min(uRes.x, uRes.y); vec2 P = vP * k, R = uRes * k, e = min(P, R - P); float edge = max(-34.0 * log(exp(-e.x / 34.0) + exp(-e.y / 34.0)), 0.0);
-  float raw = 0.62 * fbm(P / 720.0 + vec2(uT * 0.029, uT * 0.021) + uSeed) + 0.38 * fbm(P.yx / 720.0 - vec2(uT * 0.021, uT * 0.029) + uSeed * 1.7 + 5.0), n = 0.5 + 1.75 * (raw - 0.5);
-  float m = clamp(1.0 - edge / max(uW * (0.12 + 1.85 * n), 0.5), 0.0, 1.0); m = m * m * (3.0 - 2.0 * m) * uOn; vec2 d = (P - uC * k) * vec2(1.0, 0.86); float q = clamp((length(d) - (110.0 + 90.0 * n)) / 170.0, 0.0, 1.0); m *= q * q * (3.0 - 2.0 * q); // 角色身邊永遠清楚
-  if (m < 0.004) { o = vec4(0.0); return; }
-  vec3 c = fogColor((P - uAim * k) / max(R.x, R.y) * uLook.z * 0.951 + vec2(sin(uT * 0.35), cos(uT * 0.30)) * 0.010 + 0.5, n);
-  o = vec4(c * m, m * 0.95); }`;
-
-export function createReady({ doc, box, mount, hero = () => null, rnd = Math.random, beat = () => {}, context = canvas => canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }) }) {
-  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, made = null, broken = false, sky = null, skyFrom = null, look = {}, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0, shown = null;
-  const later = (fn, ms) => view.setTimeout(fn, ms); // 示範收掉、出招後收乾淨：畫面用的，不碰連線
-  const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; };
-  function build() { if (root) return; root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); place(); (mount?.() ?? doc.body).append(root); if (canvas) root.prepend(canvas); }
-  let laid = ''; // 疊層現在的框：遊戲畫布換大小、換位置（視窗 ↔ 全螢幕、轉向）就跟著
-  function place(b = box()) { const css = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z}`; if (css === laid && root.style.cssText) return; laid = css; root.style.cssText = css; }
-  // 拆成三件：開畫布與環境 → 送去編 → 編好了取位置（odin-strike.mjs 一格叫一件）；沒備到就在第一次要畫時一次做完。環境開一次就留著。
-  // 尺寸只在備料（open）給足、放掉（free）時縮成 1×1：WebGL 畫布一改寬高，瀏覽器就停下來等顯示卡做完排隊的工作（追蹤到 GLES2::GetGLError），放在霧出現、放手那幾格會頓。平常只切看不看得見（show）
-  const fogSize = b => [Math.max(1, Math.round(b.w * READY.scale)), Math.max(1, Math.round(b.h * READY.scale))], fit = ([w, h]) => { if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h; };
-  let lit = false; const show = on => { lit = on; if (canvas) canvas.style.visibility = on ? '' : 'hidden'; };
-  function open() { if (canvas) { fit(fogSize(box())); return; } const [w, h] = fogSize(box()); canvas = Object.assign(doc.createElement('canvas'), { width: w, height: h }); canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; show(false); build(); root.prepend(canvas); gl = context(canvas); }
-  function compile() {
-    if (!gl || prog || made || broken) return false; made = gl.createProgram();
-    for (const [type, src] of [[gl.VERTEX_SHADER, FOG_VS], [gl.FRAGMENT_SHADER, FOG_FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(made, s); } gl.linkProgram(made); return true;
-  }
-  const compiled = () => { const par = gl?.getExtension('KHR_parallel_shader_compile'); return !made || !par || gl.getProgramParameter(made, par.COMPLETION_STATUS_KHR); };
-  function link() {
-    if (!made) return; const p = made; made = null; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { broken = true; console.warn('[odin-strike] fog', gl.getProgramInfoLog(p)); return; }
-    prog = p; gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); p.at = Object.fromEntries(['uRes', 'uC', 'uTint', 'uLook', 'uAim', 'uW', 'uOn', 'uDeep', 'uT', 'uSeed'].map(k => [k, gl.getUniformLocation(p, k)]));
-  }
-  const boot = () => { if (!prog) { open(); compile(); link(); } return prog !== null; };
-  function stars() { // 星雲圖進貼圖；還沒載到（或載不到）先用一點暗紫頂著，霧照樣有
-    if ((!skyFrom && sky) || !gl) return; const fresh = skyFrom; sky ??= gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sky); if (fresh) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, fresh); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([96, 74, 160, 255]));
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { fresh.width = fresh.height = 1; skyFrom = null; }
-  }
-  const free = () => { if (sky) gl.deleteTexture(sky); sky = skyFrom = null; if (canvas) fit([1, 1]); }; // 用完了（odin-strike.mjs free）：畫布與星雲貼圖都不佔記憶體
-  function hint() { // 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭
-    if (!root) return; const b = box(), s = hintStroke(rnd, b.w, b.h), e = make(`left:${s.x}px;top:${s.y}px;width:0;height:0;transform:rotate(${s.angle}rad)`, root); e.className = 'odin-strike-hint';
-    const comet = make(`left:${-s.length / 2}px;top:-4.5px;width:${s.length * 0.62}px;height:9px;clip-path:polygon(0 50%,78% 0,100% 50%,78% 100%);background:linear-gradient(90deg,transparent,rgb(236 230 255 / 90%) 80%,#fff)`, e), tip = make(`left:${-s.length / 2 - 17}px;top:-17px;width:30px;height:30px;border-radius:50%;border:2px solid rgb(255 255 255 / 75%);background:rgb(255 255 255 / 22%);box-shadow:0 0 18px 3px rgb(170 150 255 / 55%)`, e), way = { duration: 950, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' };
-    tip.animate?.([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.86 }, { transform: `translateX(${s.length}px)`, opacity: 0 }], way); comet.animate?.([{ transform: `translateX(${-s.length * 0.1}px) scaleX(.05)`, transformOrigin: '0 50%', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translateX(${s.length * 0.38}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 1, offset: 0.9 }, { transform: `translateX(${s.length * 0.44}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 0 }], way); later(() => e.remove(), 1000);
-  }
-  const noHint = () => root?.querySelector('.odin-strike-hint')?.remove(), wake = t => { if (level >= 1 && crowd && !hidden) { if (creep.mode() !== 'in') { said = new Set(); last = -1; seed = rnd() * 40; } creep.start(t, calm); } else { noHint(); creep.stop(t); } };
-  const dim = on => { if (canvas) { canvas.style.transition = on ? 'opacity .22s' : ''; canvas.style.opacity = on ? '0' : '1'; } };
-  function leave() { // 出招、關眼、神力沒了：很快淡掉、收乾淨（這時舞台可能已經不畫了，不靠每幀）
-    noHint(); level = 0; shown = null; creep.reset(); view.clearTimeout(off); off = null; if (!root) return;
-    dim(true); off = later(() => { off = null; show(false); dim(false); canvas?.remove(); root?.remove(); root = null; }, 260);
+// 負片現在多大：set 可不可以斬、step 神力過了第幾關、touch 手指碰了（擴滿停住）、drop 收回主角、reset 立刻沒有。at(毫秒, () => { short 短邊, full 蓋滿要多遠 }；要畫才會問) → { r 半徑 px, k 濃度 0～1, glow, zoom, duck, full }；null＝不用畫。
+// beat(name, i)：該打鼓了（和負片同一格）：step 小跳、lub 第一下、dub 第二下；hint()：該示範劃法了
+export function createHeart({ beat = () => {}, hint = () => {} } = {}) {
+  let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, calm = false, eco = false, queued = null, shown = null, spent = false; const said = new Set(); // last 上一次跳動的起點；queued 太密的小跳：先記著；spent 省電版已經跳過那一次
+  const say = (key, call) => { if (!said.has(key)) { said.add(key); call(); } }; // 每一下只叫一次
+  const enter = (next, t) => { from = shown ? { r: shown.r, k: shown.k } : { r: 0, k: calm ? 0 : 1 }; mode = next; t0 = t; said.clear(); };
+  const drums = (p, tag, first, second, i) => { say(`${tag}a`, () => beat(first, i)); if (p.phase === 'in' || p.phase === 'glow') say(`${tag}b`, () => beat(second, i)); }; // 畫面卡一格跳過了某一段：該打的照樣打
+  function look(t, size) {
+    const ms = t - t0; if (mode === 'off') return null;
+    if (mode === 'step') { const p = beatAt(ms, STEP); if (!p) { mode = 'off'; return null; } drums(p, 's', 'step', 'step2', index); return { r: p.r * STEP.reach[index] * size().short, k: 1, glow: p.glow * 0.6, zoom: 1, duck: 0, full: false }; }
+    if (mode === 'beat') {
+      const loop = HEART.beats * HEART.everyMs + HEART.restMs, u = ms % loop, i = Math.floor(u / HEART.everyMs), turn = Math.floor(ms / loop); if (ms < 0 || i >= HEART.beats) return null; if (eco && (turn || i)) { spent = true; return null; } // 省電：只跳第一次
+      last = t0 + turn * loop + i * HEART.everyMs; const p = beatAt(u - i * HEART.everyMs); if (!p) { if (i >= HEART.hintFrom) say(`${turn}-${i}h`, hint); return null; }
+      if (!i && p.phase === 'out') for (const key of said) if (!key.startsWith(`${turn}-`)) said.delete(key);
+      drums(p, `${turn}-${i}`, 'lub', 'dub', turn ? i + 1 : i); return { r: p.r * size().full, k: 1, glow: p.glow, zoom: 1 + HEART.zoom * p.still, duck: HEART.duck * p.still, full: p.r >= 1 };
+    }
+    if (mode === 'calm') { const loop = HEART.stayMs + HEART.restMs, u = ms % loop, k = Math.min(1, u / HEART.calmMs, (HEART.stayMs - u) / HEART.calmMs); return k > 0 ? { r: size().full, k, glow: 0, zoom: 1, duck: 0, full: true } : null; } // 減少動態：不收放，慢慢變、停住、慢慢回來
+    const { full } = size(); if (mode === 'touch') { const x = clamp(ms / HEART.touchMs), e = 1 - (1 - x) ** 3; return { r: calm ? full : mix(from.r, full, e), k: mix(from.k, 1, e), glow: 0, zoom: 1, duck: 0.7 * e, full: calm || x >= 1 }; }
+    const x = ms / HEART.backMs; if (x >= 1) { mode = 'off'; return null; } // drop
+    return calm ? { r: full, k: from.k * (1 - x), glow: 0, zoom: 1, duck: 0, full: true } : { r: Math.min(from.r, full) * (1 - x ** 2.2), k: from.k, glow: 0, zoom: 1, duck: 0, full: false };
   }
   return {
-    open, compile, compiled, link, stars, leave, free, live: () => creep.mode() !== 'off', visible: () => creep.mode() === 'in' && (shown?.on ?? 0) > 0.05, // visible：霧看得見（休息、還沒浮出來、正在收＝不算）
-    sky(image, nebula = {}) { skyFrom = image; look = nebula; }, // 這一刀的星雲（小圖）與它的參數（odin-strike-nebulae.mjs）
-    set({ level: l = level, crowd: c = crowd, hidden: h = hidden, calm: q = calm } = {}, t) { level = l; crowd = c; hidden = h; calm = q; if (level === 0) { if (root) leave(); return; } if (off !== null) { view.clearTimeout(off); off = null; dim(false); } if (creep.mode() !== 'touch') wake(t); }, // 神力、怪夠不夠多、用服務／逛街時收起、省電或減少動態
-    touch(t) { noHint(); creep.touch(t); }, // 手指碰了：霧退開
-    rest(t) { wake(t); }, // 沒出招就放開：從第 1 口重新開始
-    // 每幀叫一次：畫霧、該響的低鼓、該示範的光。回傳現在的狀態（世界褪色要用 deep）
-    draw(t) {
-      const c = shown = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { if (lit) show(false); return c; } if (!boot()) return c; stars();
-      build(); const b = box(); place(b); const [w, h] = fogSize(b), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; fit([w, h]); if (!lit) show(true); gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); const aim = look.aim ? p : { x: b.w / 2, y: b.h / 2 }; gl.uniform2f(u.uAim, aim.x, aim.y); gl.uniform3f(u.uLook, look.soft ?? 0, look.gain ?? 1, look.zoom ?? 0.68); gl.uniform3fv(u.uTint, look.tint ?? [0, 0, 0]); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (c.phase === 'in' && c.breath >= 0) { const v = c.ms % (CREEP.breathMs * (CREEP.deep.length + CREEP.hold) + CREEP.backMs + CREEP.restMs) - c.breath * CREEP.breathMs, key = `${Math.floor(c.ms / CREEP.breathMs)}`; if (v >= 1620 && !said.has(key)) { said.add(key); beat(Math.min(c.breath, CREEP.deep.length - 1)); } if (c.breath >= CREEP.hintFrom && v >= 480 && last !== key) { last = key; hint(); } }
-      return c;
+    mode: () => mode,
+    // 可不可以斬；quiet 減少動態；thrifty 省電
+    set(on, t, quiet = false, thrifty = false) {
+      const changed = quiet !== calm; calm = quiet; eco = thrifty; if (mode === 'touch') return; if (!on) { queued = queued?.keep ? queued : null; spent = false; if (mode === 'beat' || mode === 'calm') { if (shown) enter('drop', t); else mode = 'off'; } return; }
+      queued = null; if (spent || mode === (quiet ? 'calm' : 'beat')) return; if (changed && shown) { enter('drop', t); return; } if (mode === 'step' || mode === 'drop') return; // 小跳、收回演完再開始
+      enter(quiet ? 'calm' : 'beat', quiet ? t : Math.max(t, last + HEART.gapMs));
     },
-    remove() { creep.reset(); view.clearTimeout(off); off = null; free(); lit = false; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = made = sky = shown = null; broken = false; root?.remove(); root = null; },
-    state: () => ({ level, hidden, crowd, mode: creep.mode(), deep: shown?.deep ?? 0, fog: lit, px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root) }),
+    // 神力過了第 i 關：小跳一次；離上一次太近就等一下、只跳最新的那一關
+    step(i, t) { if (calm || eco || (mode !== 'off' && mode !== 'step')) return; queued = { i, keep: true }; this.tick(t); },
+    tick(t) { if (queued && mode === 'off' && t >= last + HEART.gapMs) { index = queued.i; queued = null; last = t; enter('step', t); } },
+    touch(t) { queued = null; if (mode !== 'touch') { last = t; enter('touch', t); } },
+    fill(full) { shown = { r: full, k: 1 }; }, // 現在整個畫面是負片（伺服器拒絕、斬擊收回時接著收）
+    drop(t) { if (mode === 'off' || mode === 'drop') { if (!shown) return; } enter('drop', t); },
+    reset() { mode = 'off'; shown = null; queued = null; said.clear(); spent = false; },
+    at(t, size) { this.tick(t); const c = look(t, size); shown = c && c.r > 0.5 ? c : null; if (c) c.seed = last; return c; }, // seed：每次跳動邊緣長得不一樣
+    busy: () => mode !== 'off' || queued !== null, shown: () => shown,
   };
+}
+
+// 示範的一刀：每次換位置、換方向，不出畫面 → { x, y, angle, length }
+export function hintStroke(rnd, W, H) { const m = Math.min(W, H), length = m * (0.52 + 0.2 * rnd()), angle = rnd() * Math.PI * 2, hx = Math.abs(Math.cos(angle)) * length / 2 + 40, hy = Math.abs(Math.sin(angle)) * length / 2 + 60; return { x: mix(Math.min(hx, W / 2), Math.max(W - hx, W / 2), rnd()), y: mix(Math.min(hy, H / 2), Math.max(H - hy, H / 2), rnd()), angle, length }; }
+// 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭；疊在最上面、不擋點擊（pointer-events: none），滑完就拿掉
+export function createHint({ doc, box, mount, rnd = Math.random }) {
+  const view = doc.defaultView; let root = null, timer = null;
+  const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; };
+  const hide = () => { view.clearTimeout(timer); timer = null; root?.remove(); root = null; };
+  return { hide, shown: () => root !== null, show() {
+    hide(); const b = box(), s = hintStroke(rnd, b.w, b.h); root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z}`; (mount?.() ?? doc.body).append(root);
+    const e = make(`left:${s.x}px;top:${s.y}px;width:0;height:0;transform:rotate(${s.angle}rad)`, root); e.className = 'odin-strike-hint';
+    const comet = make(`left:${-s.length / 2}px;top:-4.5px;width:${s.length * 0.62}px;height:9px;clip-path:polygon(0 50%,78% 0,100% 50%,78% 100%);background:linear-gradient(90deg,transparent,rgb(236 230 255 / 90%) 80%,#fff)`, e), tip = make(`left:${-s.length / 2 - 17}px;top:-17px;width:30px;height:30px;border-radius:50%;border:2px solid rgb(255 255 255 / 75%);background:rgb(255 255 255 / 22%);box-shadow:0 0 18px 3px rgb(170 150 255 / 55%)`, e), way = { duration: 950, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' };
+    tip.animate?.([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.86 }, { transform: `translateX(${s.length}px)`, opacity: 0 }], way); comet.animate?.([{ transform: `translateX(${-s.length * 0.1}px) scaleX(.05)`, transformOrigin: '0 50%', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translateX(${s.length * 0.38}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 1, offset: 0.9 }, { transform: `translateX(${s.length * 0.44}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 0 }], way);
+    timer = view.setTimeout(hide, 1000);
+  } };
 }
