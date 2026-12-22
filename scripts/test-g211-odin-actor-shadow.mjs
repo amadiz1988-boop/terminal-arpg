@@ -1,0 +1,227 @@
+// G8L-211 F-1 人物影子跟著光源走（odin-actor-shadow.mjs）。不開瀏覽器：
+// - 純規則：挑光源、換光淡入淡出（期望值取自來源 Flux159/roBrowserLegacy 8cfa8cca 的 tests/renderer/ActorShadows.test.js，出處寫在各條）、影子蓋到哪些格。
+// - 整條流程：假 gl＋假 Legacy 物件（圖層資料照 vendor/rbl SpriteRenderer.js 真的寫入順序），看誰有影子、往哪倒、先後順序、繪圖次數、有建有刪。
+// - 開關關著：影子那一段以外的每個 GL 呼叫都不變（和基底逐次相同的證據在交件 ALL-GATES.md）。
+// 著色器真的畫出來的像素：test-g211-odin-actor-shadow-browser.mjs。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { ACTOR_SHADOW as A, followCast, installActorShadow, pickCast, shadowCells } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
+import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
+
+const read = p => readFileSync(new URL(`../ops/ro-stack/dashboard/${p}`, import.meta.url), 'utf8');
+const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} ≈ ${b}`);
+const day = (dir, power = 0.5) => ({ dir, power });
+const lamp = (x, y, z, radius = 8, strength = 1) => [x, y, z, radius, strength, strength, strength];
+
+void test('pickCast 太陽：往光的反方向倒、每格身高偏 水平÷高度 格；太低封頂、太高有下限；頭頂、地平線下、壞值不投影', () => {
+  // 來源測試「projects away from vanilla light」：direction [1,-2,0] → dx −0.5、dz 0；[0,-1,0]、[1,1,0]、[NaN,-1,0] → 沒有
+  const c = pickCast([0.5, -3, 0.5], day([1, -2, 0]), []);
+  near(c.dx, -0.5); near(c.dz, 0); assert.equal(c.id, null);
+  near(Math.hypot(...Object.values(pickCast([0, 0, 0], day([-1, -0.01, 0]), [])).slice(1)), A.reach);
+  near(pickCast([0, 0, 0], day([0.2, -1, 0]), []).dx, -A.least);
+  for (const dir of [[0, -1, 0], [1, 1, 0], [NaN, -1, 0], [0.03, -1, 0]]) assert.equal(pickCast([0, 0, 0], day(dir), []), null, String(dir));
+  assert.equal(pickCast([0, 0, 0], day([1, -1, 0], 0), []), null, '太陽沒亮度（全暗）不投影');
+});
+
+void test('pickCast 燈：影子背著燈、走到燈的另一邊就換邊；照不到、比腳低、貼在身上的燈不算；最亮的贏，太陽也一起比', () => {
+  // 來源測試「moves the projection across a local light」：燈 [2.5,-5,0.5] 半徑 4、地面高 3 → 站 0.5 時 dx −1、站 4.5 時 dx +1、站 9.5 時沒有；另一盞比腳低不算
+  const L = [lamp(2.5, -5, 0.5, 4), lamp(3, 0, 0, 30)], at = x => pickCast([x, -3, 0.5], null, L);
+  near(at(0.5).dx, -1); near(at(4.5).dx, 1); assert.equal(at(9.5), null);
+  assert.equal(at(0.5).id, L[0]);
+  assert.equal(pickCast([0.5, 0, 0.5], null, [lamp(0.5 + 0.62, -1.2, 0.5, 3.3)]), null, '自己手上的火把（離身 0.62 格）');
+  assert.ok(pickCast([0.5, 0, 0.5], null, [lamp(0.5 + 1.5, -1.2, 0.5, 3.3)]), '旁邊那個人的火把算');
+  const near1 = lamp(2, -3, 0, 8), far = lamp(-4, -3, 0, 8);
+  assert.equal(pickCast([0, 0, 0], null, [far, near1]).id, near1);
+  assert.equal(pickCast([0, 0, 0], day([1, -1, 0], 0.05), [near1]).id, near1, '夜裡：燈比月亮亮');
+  assert.equal(pickCast([0, 0, 0], day([1, -1, 0], 5), [near1]).id, null, '白天：太陽比燈亮');
+});
+
+void test('pickCast 差不多亮時守住目前那一盞（來源 hold 1.1，這裡 1.2）：不會每幀換邊；真的亮很多才換', () => {
+  const a = lamp(-2, -3, 0, 8, 1), b = s => lamp(2, -3, 0, 8, s), was = { id: a, dx: 1, dz: 0, o: 1 };
+  assert.equal(pickCast([0, 0, 0], null, [b(1.1), a]).id[0], 2, '沒有目前那一盞：亮的贏');
+  assert.equal(pickCast([0, 0, 0], null, [b(1.1), a], was).id[0], -2);
+  assert.equal(pickCast([0, 0, 0], null, [b(1.5), a], was).id[0], 2);
+  assert.equal(pickCast([0, 0, 0], null, [b(1.1), lamp(-1.9, -3, 0.1, 8, 1)], was).id[0], -1.9, '會走動的火把：位置差一點還是同一盞');
+  assert.equal(pickCast([0, 0, 0], day([1, -1, 0], 0.45), [lamp(2, -3, 0, 8, 0.8)]).id[0], 2, '燈 0.51 比太陽 0.45 亮'); assert.equal(pickCast([0, 0, 0], day([1, -1, 0], 0.45), [lamp(2, -3, 0, 8, 0.8)], { id: null, dx: -1, dz: 0, o: 1 }).id, null, '太陽也守得住');
+});
+
+void test('followCast 換光：舊的先淡出、新的再淡入，中途不會出現兩個方向中間的影子；同方向平滑跟；很久沒畫就直接到位', () => {
+  // 來源測試「fades between opposite lights within one slot」：中途仍是舊方向、結束後是新方向、900 ms 沒畫直接換
+  const w = { id: null, dx: 1, dz: 0 }, e = { id: null, dx: -1, dz: 0 };
+  let c = followCast(null, w, 16);
+  assert.deepEqual(c, { ...w, o: 1 });
+  const seen = [];
+  for (let i = 0; i < 9; i++) { c = followCast(c, e, 25); seen.push([c.dx, c.o]); }
+  assert.ok(seen.every(([dx]) => dx === 1 || dx === -1), JSON.stringify(seen));
+  assert.deepEqual(seen, [[1, 0.75], [1, 0.5], [1, 0.25], [-1, 0], [-1, 0.25], [-1, 0.5], [-1, 0.75], [-1, 1], [-1, 1]]);
+  assert.deepEqual(followCast({ ...w, o: 1 }, e, 900), { ...e, o: 1 });
+  const small = followCast({ ...w, o: 1 }, { id: null, dx: 1.2, dz: 0.1 }, 55);
+  near(small.dx, 1 + 0.2 * (1 - Math.exp(-1))); near(small.dz, 0.1 * (1 - Math.exp(-1))); assert.equal(small.o, 1);
+  assert.equal(followCast({ ...w, o: 1 }, { id: lamp(0, 0, 0), dx: 1, dz: 0 }, 20).id, null, '太陽換成同方向的燈也要淡：扣的是不同的光');
+  assert.equal(followCast({ ...w, o: 0.1 }, null, 20), null); near(followCast({ ...w, o: 1 }, null, 20).o, 0.8); assert.equal(followCast(null, null, 16), null);
+});
+
+void test('shadowCells：影子蓋到的每一點都有格子，沒有整格在外面的格子', () => {
+  for (const [ax, az, dx, dz] of [[0, 1, 1.4, 0], [-1, 0, 0, 2.2], [Math.SQRT1_2, -Math.SQRT1_2, 0.9, 0.9], [-0.6, 0.8, -0.8, -0.6], [1, 0, 0, -0.45]]) {
+    const x = 50.3, z = 40.8, box = [-0.7, 0.9, -0.2, 2.6], got = new Set();
+    shadowCells(x, z, ax, az, dx, dz, ...box, (i, j) => { assert.ok(!got.has(`${i},${j}`), '一格一次'); got.add(`${i},${j}`); });
+    const want = new Set();
+    for (let a = 0.5; a < 60; a++) for (let b = 0.5; b < 120; b++) { const p = box[0] + (box[1] - box[0]) * a / 60, h = box[2] + (box[3] - box[2]) * b / 120; want.add(`${Math.floor(x + ax * p + dx * h)},${Math.floor(z + az * p + dz * h)}`); }
+    for (const c of want) assert.ok(got.has(c), `缺 ${c}`);
+    assert.ok(got.size <= want.size + 4, `${got.size} 格，實際蓋到 ${want.size}`); // 斜的時候角上可能多一兩格
+  }
+});
+
+void test('原廠檔的寫法沒變：圖層資料順序、本體 zIndex 150、每個實體自己帶 renderEntity、只有特效實體那次帶 true、腳下特效那次帶 true', () => {
+  const sprite = read('vendor/rbl/Renderer/SpriteRenderer.js'), entity = read('vendor/rbl/Renderer/Entity/EntityRender.js'), map = read('vendor/rbl/Renderer/MapRenderer.js');
+  const order = [...sprite.slice(sprite.indexOf('let o = SpriteBatch.offset;')).matchAll(/data\[o(?:\+\+)?\] = ([^;]+);/g)].slice(0, 23).map(m => m[1]);
+  assert.deepEqual([3, 4, 5, 6, 7, 12, 15, 16, 20, 21, 22].map(i => order[i]), ['this.zIndex++', '(this.offset[0] / 175.0) * this.xSize', '(this.offset[1] / 175.0) * this.ySize - 0.5', '(this.size[0] / 175.0) * this.xSize', '(this.size[1] / 175.0) * this.ySize', 'u0', 'v1', 'this.angle', 'source', 'layer', 'paletteRow']);
+  assert.equal(entity.match(/SpriteRenderer\.zIndex = 150;/g).length, 4, '玩家／傭兵、生命體／狼、怪／NPC、其他');
+  assert.match(entity, /SpriteRenderer\.zIndex = zIndex - 100;/); assert.match(entity, /SpriteRenderer\.zIndex = originalZ - 10 - idx;/);
+  assert.match(entity, /this\.renderEntity = renderEntity;/);
+  assert.match(map, /EffectManager\.render\(gl, modelView, projection, fog, tick, true\);\s*\/\/Render Entities \(no effects\)\s*EntityManager\.render\(gl, modelView, projection, fog, false\);/);
+});
+
+// ---- 整條流程：假 gl＋假 Legacy ----
+const ACTION = { IDLE: 0, WALK: 1, SIT: 2, DIE: 8 };
+function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = false } = {}) {
+  const calls = [], live = new Set(), on = new Set(['DEPTH_TEST', 'BLEND']), bound = {}; let unit = 0;
+  const say = (...a) => { calls.push(a); };
+  const known = { getParameter: () => null, isEnabled: k => on.has(k), createTexture: () => { const t = { kind: 'tex' }; live.add(t); return t; }, createFramebuffer: () => { const f = { kind: 'fb' }; live.add(f); return f; }, deleteTexture: t => live.delete(t), deleteFramebuffer: f => live.delete(f),
+    enable: k => on.add(k), disable: k => on.delete(k), activeTexture: u => { unit = u; }, bindTexture: (t, x) => { bound[unit] = x; }, bufferData: (t, d, u, from, len) => say('data', Array.from(d.subarray(from, from + len))), drawArraysInstanced: (mode, first, count, inst) => say('draw', count, inst, bound[17 + 100]), clearBufferfv: () => say('clear') };
+  const gl = new Proxy({ TEXTURE0: 100 }, { get: (o, k) => (k in o ? o[k] : k in known ? known[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { if (/^(blend|bindFramebuffer|depthMask)/.test(String(k))) say(String(k), ...a); return /^create/.test(String(k)) ? {} : undefined; }) });
+  const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0 };
+  const SpriteBatch = { MAIN: 1, SHADOW: 0, offset: 0, count: 0, data: new Float32Array(24 * 400), record() { SpriteBatch.offset = SpriteBatch.count++ * 24; return SpriteBatch.data; } };
+  const SpriteRenderer = { size: [0, 0], angle: 0 }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
+  w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1 } = {}) => { const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
+  const EntityManager = { forEach: cb => { for (const e of w.list) if (cb(e) === false) return; }, render(g, mv, pj, fog, effects) { SpriteBatch.count = 0; say('entities', Boolean(effects)); if (!effects) for (const e of w.list) e.renderEntity(); } };
+  const PostProcess = { prepare() { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { free() { say('free'); } };
+  const cell = new Float32Array(5), Altitude = { width: 400, height: 400, getCellHeight: (x, y) => -w.ground(x + 0.5, y + 0.5), getCell: (i, j) => { cell.set([w.ground(i, j), w.ground(i + 1, j), w.ground(i, j + 1), w.ground(i + 1, j + 1), 0]); return cell; } };
+  w.light = { take: v => { w.taken = v; }, get on() { return w.active; }, sun, lamps, env, uniforms: () => say('light') };
+  // 一個人：Legacy renderEntity 的樣子（量身體外框 → 每層 record；玩家＝各層先 capture，最後一張合成圖）
+  w.add = (o = {}) => {
+    const e = { objecttype: 5, action: 0, job: 1002, ACTION, xSize: 5, ySize: 5, position: [100, 100, 0], effectColor: [1, 1, 1, 1], boundingRect: { x1: -20, x2: 20, y1: 70, y2: -5 }, paint: () => w.put(null, { y: -32, width: 40, height: 75 }), ...o };
+    e.renderEntity = w.legacyRender; w.list.push(e); return e;
+  };
+  w.legacyRender = function () { this.paint(this); };
+  w.player = (o = {}) => w.add({ objecttype: 0, job: 1, tex: { name: 'p' }, paint: e => { EntityComposer.on = true; SpriteRenderer.size = [64, 128]; EntityComposer.capture(e, { width: 64, height: 128, originalWidth: 30, originalHeight: 80 }, null, [0, -35]); EntityComposer.on = false; w.put(e.tex, { y: -35, width: 100, height: 160, source: 0, row: -1 }); }, ...o });
+  w.shadow = installActorShadow({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: {} }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures: { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 } }, SpriteRenderer, Altitude,
+    Camera: { modelView: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, hero: () => w.hero ?? w.list[0], light: w.light, now: () => w.t });
+  w.frame = (ms = 16) => { w.t += ms; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
+  w.free = () => Ground.free(gl);
+  w.rows = f => { const d = f.find(c => c[0] === 'data')?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 20) out.push({ at: d.slice(i, i + 4), side: d.slice(i + 4, i + 7), box: d.slice(i + 8, i + 12), uv: d.slice(i + 12, i + 16), kind: d[i + 16], layer: d[i + 17], sun: d[i + 18], lamp: d[i + 19] }); return out; };
+  w.tiles = f => { const d = f.filter(c => c[0] === 'data')[1]?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 6) out.push(d.slice(i, i + 6)); return out; };
+  return w;
+}
+const bodies = rows => rows.filter(r => r.kind !== 4);
+
+void test('一幀的順序：清畫面前畫遮罩 → 貼地（腳下特效與角色之前）→ 角色；影子在所有角色之前畫完，一格只畫一次、只壓暗', () => {
+  const w = world(); w.add(); w.add({ position: [100.4, 100, 0] });
+  assert.equal(w.taken, true, '舊的拉長影子讓位'); w.frame();
+  const f = w.frame(), names = f.map(c => c[0]);
+  const mask = names.indexOf('draw'), prepare = names.indexOf('prepare'), lay = names.indexOf('draw', prepare), feet = f.findIndex(c => c[0] === 'effects' && c[1] === true), who = names.indexOf('entities');
+  assert.ok(mask >= 0 && mask < prepare && prepare < lay && lay < feet && feet < who, names.join(' '));
+  assert.equal(names.lastIndexOf('draw'), lay, '角色畫了之後不再畫影子');
+  assert.deepEqual(f.filter(c => c[0] === 'blendEquation').map(c => c[1]), ['MAX', 'FUNC_ADD'], '疊在一起只算最濃，畫完還原');
+  assert.deepEqual(f.slice(prepare).filter(c => /^blendFunc|^depthMask/.test(c[0])).map(c => c[1]), ['ZERO', false, null, true], '乘上去（只會變暗）、不寫深度，畫完還原');
+  const tiles = w.tiles(f).map(t => `${t[0]},${t[1]}`); assert.equal(new Set(tiles).size, tiles.length, '兩個人的影子重疊的格子只畫一次');
+  assert.ok(w.on.has('DEPTH_TEST') && w.on.has('BLEND'));
+});
+
+void test('一人一個影子：怪背著太陽倒；寬度橫過光線、右邊朝畫面右邊；圖、圖集位置、大小照這一幀畫的那張', () => {
+  const w = world(); w.add(); w.frame();
+  const rows = w.rows(w.frame()), [b] = bodies(rows);
+  assert.equal(rows.length, 2, '腳下一圈＋一張剪影');
+  assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5]); near(b.at[2], 0.5 / 0.707, 1e-5); near(b.at[3], 0.5 / 0.707, 1e-5);
+  near(b.side[0] * b.at[2] + b.side[1] * b.at[3], 0); near(Math.hypot(b.side[0], b.side[1]), 1); assert.ok(b.side[0] > 0, '鏡頭右邊＝+x');
+  assert.deepEqual([b.kind, b.layer, +b.uv[0].toFixed(3), +b.uv[3].toFixed(3), b.lamp], [1, 3, 0.1, 0.4, 0]); near(b.sun, 1);
+  near(b.box[1], 32 / 35, 1e-5); near(b.box[3], 75 / 35, 1e-5);
+});
+
+void test('坐下、死亡、隱身、傳點、原廠標明不畫影子的、GR2 立體怪：沒有影子（和現在同一條規則 castsShadow）；騎乘照畫整張（含坐騎）', () => {
+  const w = world(), hero = w.player();
+  for (const o of [{ action: ACTION.SIT }, { action: ACTION.DIE }, { effectColor: [1, 1, 1, 0] }, { job: 45 }, { hideShadow: true }, { gr2: 'x' }, { hideEntity: true }, { objecttype: 2 }]) w.add(o);
+  w.frame(); assert.equal(bodies(w.rows(w.frame())).length, 1);
+  hero.action = ACTION.SIT; w.frame(); assert.equal(w.rows(w.frame()).length, 0, '自己坐下：影子收起來');
+  hero.action = ACTION.IDLE; hero.paint = () => w.put(hero.tex, { y: -40, width: 220, height: 200, source: 0, row: -1 }); hero.boundingRect = { x1: -90, x2: 90, y1: 130, y2: -20 }; w.frame();
+  near(bodies(w.rows(w.frame()))[0].box[2], 220 / 35, 1e-5);
+});
+
+void test('半透明（躲藏中的自己）影子一樣濃；離開畫面的淡出跟著身體一起淡', () => {
+  const w = world(), hero = w.player({ effectColor: [1, 1, 1, 0.5] }), mob = w.add({ position: [102, 100, 0] });
+  w.frame(); let r = bodies(w.rows(w.frame()));
+  near(r.find(x => x.kind === 0).sun, 2, 1e-5); // 合成圖的透明度已經是一半：除回來
+  mob.remove_tick = Date.now() - 500; mob.remove_delay = 1000; w.frame(); r = bodies(w.rows(w.frame()));
+  assert.ok(Math.abs(r.find(x => x.kind === 1).sun - 0.5) < 0.05); assert.equal(hero.effectColor[3], 0.5);
+});
+
+void test('飛行怪：影子貼在腳下那一格，不隨離地高度飄走；腳踩地的怪不動', () => {
+  const w = world(); w.add({ boundingRect: { x1: -20, x2: 20, y1: 120, y2: 60 }, paint: () => w.put(null, { y: -90, width: 40, height: 60 }) }); w.frame();
+  let [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, 0, 1e-5); // 剪影最低點＝腳下
+  w.list.length = 0; w.add(); w.frame(); [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, (32 - 37.5) / 35, 1e-5);
+});
+
+void test('不投影的圖：殘影、光暈、墊在身後的附掛圖；多層的怪每層都投（疊在一起由 MAX 收掉）', () => {
+  const w = world(); w.add({ paint: () => { w.put(null, { z: 1 }); w.put(null, { z: 50 }); w.put(null, { z: 140 }); w.put(null, { queue: 0 }); w.put(null, { z: 150 }); w.put(null, { z: 151, width: 20 }); } }); w.frame();
+  assert.deepEqual(bodies(w.rows(w.frame())).map(b => +(b.box[2] * 35).toFixed(0)), [35, 20]);
+});
+
+void test('夜裡站在燈旁：背著燈倒、算在「燈」那一格；走出燈光淡回月亮；洞穴沒有火把時淡一點', () => {
+  const lamps = [lamp(102.5, -3, 100.5, 8, 1.5)], env = { indoor: false, tod: { sun: [0.46, 0.52, 0.7] }, weather: { sunDim: 1 } }, w = world({ lamps, env }), e = w.add(); w.frame();
+  let [b] = bodies(w.rows(w.frame())); assert.ok(b.at[2] < 0 && Math.abs(b.at[3]) < 1e-6, String(b.at)); assert.deepEqual([b.sun, b.lamp], [0, 1]);
+  e.position[0] = 85; const seen = []; for (let i = 0; i < 20; i++) { const [x] = bodies(w.rows(w.frame(20))); if (x) seen.push([x.sun, x.lamp]); }
+  assert.ok(seen.some(([s, l]) => s === 0 && l > 0 && l < 1) && seen.some(([s, l]) => l === 0 && s > 0 && s < 1), `先淡出燈影再淡入月影 ${JSON.stringify(seen)}`); assert.deepEqual(seen.at(-1), [1, 0]);
+  const cave = world({ env: { ...env, indoor: true } }); cave.add(); cave.frame(); near(bodies(cave.rows(cave.frame()))[0].sun, A.caveDim, 1e-5);
+});
+
+void test('光在正上方：沒有人形，只留腳下一圈（來源：投不出來就留原本的接地影）', () => {
+  const w = world({ sun: [0, -1, 0] }); w.add(); w.frame();
+  const f = w.frame(), rows = w.rows(f); assert.deepEqual(rows.map(r => r.kind), [4]); near(rows[0].sun, A.contact, 1e-6); near(rows[0].lamp, A.contact, 1e-6); assert.ok(w.tiles(f).length >= 1);
+});
+
+void test('斜坡：每格各用自己四個角的高度；懸崖下高度接不上的格子不畫（不浮在半空）', () => {
+  const w = world(); w.add(); w.ground = (x, z) => 0.7 * x + 0.3 * z; w.frame();
+  const tiles = w.tiles(w.frame()); assert.ok(tiles.length >= 4);
+  for (const [i, j, a, b, c, d] of tiles) { near(a, 0.7 * i + 0.3 * j, 1e-4); near(b, 0.7 * (i + 1) + 0.3 * j, 1e-4); near(c, 0.7 * i + 0.3 * (j + 1), 1e-4); near(d, 0.7 * (i + 1) + 0.3 * (j + 1), 1e-4); }
+  w.ground = x => (x > 101 ? 30 : 0); w.frame(); const flat = w.tiles(w.frame()); assert.ok(flat.length && flat.every(t => t[0] <= 100 && t.slice(2).every(h => h === 0)), JSON.stringify(flat));
+});
+
+void test('成本：怪再多也只多一筆繪圖；玩家（各自一張合成圖）一人一筆；只在遮罩範圍內、最多 96 人', () => {
+  const draws = f => f.filter(c => c[0] === 'draw');
+  const w = world(); w.player(); w.frame(); assert.equal(draws(w.frame()).length, 3, '主角一人：遮罩 2＋貼地 1');
+  for (let i = 0; i < 30; i++) w.add({ position: [95 + (i % 10), 97 + Math.floor(i / 10), 0] });
+  w.frame(); let f = w.frame(); assert.equal(draws(f).length, 3, '多 30 隻怪：一樣 3 次'); assert.equal(draws(f)[0][2], 1 + 30 * 2);
+  const second = w.player({ position: [101, 101, 0], tex: { name: 'q' } }); w.frame(); f = w.frame(); assert.equal(draws(f).length, 4); assert.ok(draws(f).some(d => d[3] === second.tex));
+  w.list.length = 1; w.add({ position: [100 + A.cells, 100, 0] }); w.frame(); assert.equal(bodies(w.rows(w.frame())).length, 1, '範圍外不畫');
+  for (let i = 0; i < 150; i++) w.add({ position: [95 + (i % 10), 95 + (i % 12), 0] });
+  w.frame(); w.frame(); assert.equal(w.shadow.diagnostics().actors, A.actors);
+});
+
+void test('省電／關、診斷關掉：一個 GL 呼叫都不多、遮罩貼圖刪掉；開回來再建', () => {
+  const w = world(); w.add(); w.frame(); w.frame(); assert.equal(w.live.size, 2);
+  w.active = false; let f = w.frame(); assert.equal(w.live.size, 0);
+  f = w.frame(); assert.deepEqual(f.map(c => c[0]), ['prepare', 'effects', 'entities', 'effects', 'entities']);
+  w.active = true; w.frame(); w.frame(); assert.equal(w.live.size, 2);
+  w.shadow.force(false); assert.equal(w.taken, false, '舊影子接回去'); w.frame(); assert.equal(w.live.size, 0); assert.equal(w.frame().length, 5); w.shadow.force(null); assert.equal(w.taken, true);
+});
+
+void test('有建有刪：換圖、換新的繪圖環境各六輪，存活數不增加；遮罩 2 MB、全部加起來不到 4 MB', () => {
+  const w = world(); w.add();
+  for (let r = 0; r < 6; r++) { w.frame(); w.frame(); assert.equal(w.live.size, 2, `第 ${r + 1} 輪`); assert.equal(w.shadow.diagnostics().bytes < 4 * 1048576, true); w.free(); assert.equal(w.live.size, 0); }
+  w.frame(); w.frame(); w.live.clear(); w.shadow.contextRestored(); assert.equal(w.rows(w.frame()).length, 0, '舊環境的剪影不拿來用'); w.frame(); assert.equal(w.live.size, 2, '新環境重建');
+});
+
+void test('著色器編不過：不接手，照舊影子', () => { const w = world({ fail: true }); assert.equal(w.shadow, null); assert.equal(w.taken, null); w.add(); assert.equal(w.frame().length, 5); });
+
+void test('總開關關著＝和現在一樣：安裝那段整個在開關裡；odin-gfx 只有「拉長影子」那幾個呼叫會因為讓位而消失', () => {
+  const stage = read('odin-gfx-stage.mjs');
+  assert.equal(stage.match(/installActorShadow\(/g).length, 1); assert.match(stage, /if \(ACTOR_SHADOW\.on\) \{[^\n]*\n\s*const people = gfx\.actorShadow = installActorShadow\(/);
+  const now = gfxCallLog(installGfx), given = gfxCallLog(o => { const g = installGfx(o); g.shadowLight.take(true); return g; });
+  const draws = l => l.log.filter(c => c.startsWith('draw')).length; assert.ok(draws(now) >= 8, String(draws(now))); assert.equal(draws(given), 0);
+  assert.deepEqual(given.shadows, now.shadows, '原廠圓影的開關照舊（標準關、省電／關開）');
+  const count = l => l.log.reduce((m, c) => { const k = c.split('(')[0]; m[k] = (m[k] ?? 0) + 1; return m; }, {}), a = count(now), b = count(given);
+  for (const k of Object.keys(b)) assert.ok(b[k] <= a[k], `讓位後多了 ${k}：${a[k]} → ${b[k]}`);
+  assert.deepEqual([a.bufferSubData, b.bufferSubData, a.ground, b.ground, a.effects, b.effects], [draws(now), undefined, 20, 20, 40, 40], '少的就是每幀上傳並畫拉長影子那一段，其他照跑');
+});

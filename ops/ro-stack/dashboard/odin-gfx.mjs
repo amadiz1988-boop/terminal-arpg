@@ -526,8 +526,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     gl.useProgram(prev);
   }
   let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
+  let shadowTaken = false; // F-1：人形影子（odin-actor-shadow.mjs）接手時，這裡的拉長影子不畫；總開關關著就永遠是 false
   function drawShadows(modelView, projection, L) {
-    if (!state.newShadow) return;
+    if (!state.newShadow || shadowTaken) return;
     const ref = hero()?.boundingRect, refH = ref && ref.y2 - ref.y1 > 4 ? ref.y2 - ref.y1 : 0;
     let n = 0, at = 0, fresh = 0;
     const corner = (i, j, fx, fz) => -Altitude.getCellHeight(i - 0.5 + fx * 0.9999, j - 0.5 + fz * 0.9999); // 這一格自己的角（Altitude.js:125 雙線性，角上＝_cells 原值）
@@ -645,6 +646,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
     level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
+    shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
+      uniforms(p) { lightUniforms(p); bindLight(); pointUniforms(p); put(p, 'uG211TintD', gl.uniform3f, ...(state.sky && env ? tintD(env.tod.tint) : [0, 0, 0])); } },
     contextRestored() { sent.clear(); thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     degraded: () => mode === 'std' && level > startLevel(), // 設定頁那行字：標準被自動降過
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,

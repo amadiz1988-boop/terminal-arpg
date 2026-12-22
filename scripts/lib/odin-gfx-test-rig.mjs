@@ -35,6 +35,34 @@ export function rig({ performanceMode = false, compileFails = false, io = {} } =
   return { gl, on, calls, u1f, u3f, u4f, tex, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
 }
 
+// F-1（odin-actor-shadow.mjs）：同一段畫面（白天、夜晚點燈、省電、關，四個人站著或走動）裡每一個 GL 呼叫的名字與參數，含貼圖與影子網格內容。
+// 傳不同版本的 installGfx 進來就能逐次比對「畫面與成本是不是一模一樣」。
+export function gfxCallLog(install) {
+  const log = [], ids = new Map(), id = o => { if (!ids.has(o)) ids.set(o, `#${ids.size}`); return ids.get(o); }, on = new Set();
+  const say = v => (v === null || v === undefined || typeof v !== 'object' ? String(v) : ArrayBuffer.isView(v) || Array.isArray(v) ? `[${Array.from(v).join()}]` : id(v));
+  const answers = { getParameter: () => null, isEnabled: k => on.has(k), getUniformLocation: (p, n) => `${id(p)}.${n}`, getAttribLocation: () => 0, drawingBufferWidth: 390 };
+  const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => {
+    log.push(`${String(k)}(${a.map((v, i) => (k === 'bufferSubData' && i === 2 ? say(v.subarray(a[3], a[3] + a[4])) : say(v))).join('|')})`);
+    if (k === 'enable') on.add(a[0]); if (k === 'disable') on.delete(a[0]);
+    return k in answers ? answers[k](...a) : /^create/.test(String(k)) ? {} : undefined;
+  }) });
+  const ACTION = { IDLE: 0, SIT: 2, DIE: 8 }, who = [[0, 10, 20], [5, 13, 21], [5, 7, 18], [6, 12, 16]].map(([objecttype, x, y]) => ({ objecttype, action: 0, job: 1002, ACTION, position: [x, y, 0], direction: 4, boundingRect: { x1: 0, x2: 40, y1: 0, y2: 90 } }));
+  let t = 1000, setting = 'std';
+  const WebGL = { createShaderProgram: (g, vs, fs) => { log.push(`program ${vs.length} ${fs.length}`); return { uniform: {}, attribute: { aPosition: 0 } }; } };
+  const Ground = { init() {}, free() {}, render() { log.push('ground'); }, getShadowFactor: () => 0.77 }, EffectManager = { add() {}, render() { log.push('effects'); } }, Entity = { prototype: { hideShadow: false } };
+  const gfx = install({ gl, WebGL, Ground, EffectManager, EntityManager: { forEach: cb => { for (const e of who) if (cb(e) === false) return; } }, Entity, Altitude: { getCellHeight: (x, y) => 0.1 * x + 0.2 * y }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
+    GraphicsSettings: { performanceMode: false }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, hero: () => who[0], enabled: () => setting, now: () => t, serverNow: () => Date.parse('2026-12-09T13:00:00+08:00'), fetchJson: async () => ({ maps: {} }) });
+  WebGL.createShaderProgram(gl, groundVs, groundFs); WebGL.createShaderProgram(gl, 'vs', spriteFs);
+  const mv = Float32Array.from({ length: 16 }, (_, i) => i / 7), shadows = [];
+  const frame = () => { t += 16; Ground.render(gl, mv, mv, null, { near: 1, far: 2, exist: false, color: [0, 0, 0] }, { direction: [-0.5, -0.707, -0.5] }); EffectManager.render(gl, mv, mv, null, t, true); EffectManager.render(gl, mv, mv, null, t, false); shadows.push(Entity.prototype.hideShadow); };
+  gfx.forceWeather('clear');
+  for (const [at, mode] of [['2026-12-09T13:00:00+08:00', 'std'], ['2026-12-09T20:00:00+08:00', 'std'], ['2026-12-09T13:00:00+08:00', 'save'], ['2026-12-09T13:00:00+08:00', 'off'], ['2026-12-09T13:00:00+08:00', 'std']]) {
+    gfx.forceTime(Date.parse(at)); setting = mode; log.push(`== ${at} ${mode}`);
+    for (let i = 0; i < 4; i++) { frame(); who[1].position[0] += 0.3; who[3].action = i === 2 ? ACTION.SIT : 0; }
+  }
+  return { log, shadows, gfx };
+}
+
 export const SHADE_FS = (() => { const fs = injectGround(groundVs, groundFs).fs; return fs.slice(fs.indexOf('uniform float uG211Grade;'), fs.indexOf('vec3 posterize(vec3 c) {')); })();
 export async function runShade(cases) {
   const { chromium } = await import('playwright');
