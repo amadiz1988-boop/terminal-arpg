@@ -731,7 +731,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   };
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
-    const fb = on && !beforeEntities && frames % 2 === 0 ? glState.fb : null;
+    const fb = on && !beforeEntities && frames % 2 === 0 && !glState.aside ? glState.fb : null; // aside：主畫面之前多跑的子畫面（odin-hunt-stage.mjs second），不算進光場
     if (!fb) return fxRender.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     const T = ensure(gl.canvas.width, gl.canvas.height);
     frameFx = frames; snap(fb, T.before);

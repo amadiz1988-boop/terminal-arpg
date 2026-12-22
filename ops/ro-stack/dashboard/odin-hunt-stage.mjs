@@ -63,7 +63,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false, where = () => ({}) }) {
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null }) {
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() };
@@ -306,15 +306,16 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     const canvas = Renderer.canvas, dpr = canvas.width / Math.max(1, panel().width), w = Math.min(canvas.width, Math.max(1, Math.round(dest[2]))), h = Math.min(canvas.height, Math.max(1, Math.round(dest[3])));
     const skips = [...SKIPS, ...HEADS.map(k => [Object.getPrototypeOf(Session.Entity[k]), 'render'])], kept = skips.map(([owner, name]) => owner[name]);
     skips.forEach(([owner, name]) => { owner[name] = () => {}; });
-    // 直接畫在預設緩衝的左下角、只有這一格那麼大（剪裁框擋住清屏與畫），拷走之後主畫面照常整張重畫
-    PostProcess.prepare = g => { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); };
-    try { write(view); Renderer.vFov = view.fov; eyeProjection(glMatrix.mat4.perspective, Camera.projection, view.fov, { width: w, height: h, cx: place[0] * w, cy: place[1] * h, scaleH: h }); shifted = true; legacy(tick, gl); }
-    finally { gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }
+    // 直接畫在預設緩衝的左下角、只有這一格那麼大（剪裁框擋住清屏與畫），拷走之後主畫面照常整張重畫。手機的畫布沒有深度（phone-std 8c）：畫在主畫面等一下要用的那張場景緩衝
+    const from = scene(gl), glState = trackGlState(gl);
+    PostProcess.prepare = g => { g.bindFramebuffer(g.FRAMEBUFFER, from); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); };
+    try { write(view); Renderer.vFov = view.fov; eyeProjection(glMatrix.mat4.perspective, Camera.projection, view.fov, { width: w, height: h, cx: place[0] * w, cy: place[1] * h, scaleH: h }); shifted = true; glState.aside = true; legacy(tick, gl); }
+    finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }
     // R4：拷進這一格自己的貼圖，主畫面畫完再貼回（odin-hunt-panes.mjs）。
     // 子畫面的版面框：瀏覽器把外框對齊整數裝置像素，再內縮 2 px 線（odin-eye.css .odin-hunt-pip：border-box）＝舊畫布放大到的內容框
     const b = pipAt?.map(v => v * dpr), bx = b && Math.round(b[0]), by = b && Math.round(b[1]);
     const R = target === pip ? [bx + 2 * dpr, by + 2 * dpr, Math.round(b[0] + b[2]) - bx - 4 * dpr, Math.round(b[1] + b[3]) - by - 4 * dpr] : [0, 0, canvas.width, canvas.height];
-    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R);
+    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R, from);
     if (target === pip) panes.show(pip, [[R[0], R[1]], [R[0] + R[2], R[1]], [R[0] + R[2], R[1] + R[3]], [R[0], R[1] + R[3]]], [R[0], R[1], R[0] + R[2], R[1] + R[3], 4 * dpr]); // 內圓角＝6 px 外圓角減 2 px 線
     drawn++;
   }
@@ -391,6 +392,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     const path = list.length && (!own || own === 'none') ? `path(evenodd, "M0 0H${p.width}V${p.height}H0Z${list.map(q => `M${q.map(([x, y]) => `${+x.toFixed(2)} ${+y.toFixed(2)}`).join('L')}Z`).join('')}")` : '';
     if (layer.dataset.holes !== path) { layer.dataset.holes = path; layer.style.clipPath = path || own; }
   }
+  const shots = [];
   MapRenderer.onRender = function huntRender(tick, gl) {
     if (reel.skipped()) lastTick = 0;
     const flown = drone.on() && droneFrame();
@@ -419,10 +421,12 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (!pipShown) panes.drop(gl, pip); // 子畫面收起：刪它的貼圖
     panes.draw(gl); // R4：主畫面整幀（含後製）畫完，子畫面與小格貼回同一張畫布
     holes();
+    for (const take of shots.splice(0)) take(); // phone-std 8c：畫布不留拷貝，拍照只能在畫完這一格的當下讀
     return out;
   };
   return {
     on: () => wanted, reel,
+    drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
     contextRestored() { panes.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },

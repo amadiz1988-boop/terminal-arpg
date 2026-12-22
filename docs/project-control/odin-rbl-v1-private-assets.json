@@ -41897,6 +41897,7 @@
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/¿°»êº´.bmp",
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/Äí³ªÀÌ_µ¶.bmp",
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/Ç³¸¶_³ú¿ì.bmp",
+   "data/wav/_attack_mace.wav",
    "data/wav/_blind.wav",
    "data/wav/_curse.wav",
    "data/wav/_enemy_hit_normal1.wav",
@@ -170664,10 +170665,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "0bb7087a9b625e0a1934a8ae1e332cbfe9d4fcfc8e120a549ee58674c8ee4124",
- "fileCount": 109195,
- "objectCount": 77644,
- "totalBytes": 10071702286,
+ "treeSha256": "808fd4d7046b475813477cdc5033e2d381dca07912791aa72ef817bf069b670d",
+ "fileCount": 109196,
+ "objectCount": 77645,
+ "totalBytes": 10071712556,
  "missing": [],
  "files": [
   {
@@ -921561,6 +921562,13 @@
     "record": "odin-audio-sfxpack-v1",
     "path": "_attack_katar.wav"
    }
+  },
+  {
+   "key": "data/wav/_attack_mace.wav",
+   "path": "data\\wav\\_attack_mace.wav",
+   "source": "data0.grf",
+   "bytes": 10270,
+   "sha256": "593d598f6d19555e22cdb8e2362b81170d1e67f0e3c22b474202c1659689b596"
   },
   {
    "key": "data/wav/_attack_rod.wav",

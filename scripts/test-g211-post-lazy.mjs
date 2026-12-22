@@ -2,6 +2,8 @@
 // G8L-211 mem-budget C：後製兩張全螢幕緩衝用到才建（odin-rbl-post-lazy.mjs）。真 Chromium WebGL2＋真 vendor PostProcess：
 // 情境表 0～3 個效果在跑，各畫數幀，和不裝的 Legacy 比：畫面逐像素相同；存活緩衝 0／1／2／2（Legacy 一律 2）；
 // 效果從 2 個降到 1 個後 IDLE_FRAMES 幀放掉一張、再要時重建且畫面仍對；clean 時不為了刪而建；改尺寸時模組自己的 createFbo（Bloom.js:140）照舊。
+// phone-std 8c（C3）：手機的畫布沒有深度、不留拷貝（odin-rbl-context.mjs）。同一串幀（含要靠深度才對的遮擋）和 Legacy 在有深度的畫布上逐像素相同；
+// 全部只有一份深度，位元數照原本（有效果 16、沒有效果 24）；主畫面之前多跑的子畫面（odin-hunt-stage.mjs second）拿得到同一張、有深度。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -13,15 +15,20 @@ import { IDLE_FRAMES } from '../ops/ro-stack/dashboard/odin-rbl-post-lazy.mjs';
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard');
 const TIMEOUT = { timeout: 120000 };
 export const STEPS = [[0, 0], [1, 1], [2, 2], [3, 2], [1, 2], ['idle', 1], [2, 2], [0, 2], ['idle', 0]]; // [效果數, 裝了之後的存活緩衝數]
+const D16 = 0x81A5, D24 = 0x81A6; // DEPTH_COMPONENT16、24
+export const PHONE = [[1, D24], [1, D16], [2, D16], [2, D16], [2, D16], [1, D16], [2, D16], [2, D24], [1, D24]]; // 同上，手機畫布：[存活緩衝數, 唯一那份深度的格式]
 
 const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
 const out = window.__out = { done: false };
 try {
-  const lazyOn = new URL(location.href).searchParams.get('lazy') === '1';
+  const lazyOn = new URL(location.href).searchParams.get('lazy') === '1', phone = new URL(location.href).searchParams.get('phone') === '1';
   const [{ default: PostProcess }, { default: WebGL }, lazy] = await Promise.all(['/vendor/rbl/Renderer/Effects/PostProcess.js', '/vendor/rbl/Utils/WebGL.js', '/odin-rbl-post-lazy.mjs'].map(u => import(u)));
   const state = lazyOn ? lazy.installLazyPost({ PostProcess }) : null;
   const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 64 });
-  const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: !phone, preserveDrawingBuffer: !phone }); // alpha：同 Utils/WebGL.js 的預設
+  // 存活的深度緩衝與格式
+  const depths = new Map(); let rb = null; const own = k => gl[k].bind(gl), bindRb = own('bindRenderbuffer'), storage = own('renderbufferStorage'), delRb = own('deleteRenderbuffer');
+  gl.bindRenderbuffer = (t, b) => { rb = b; bindRb(t, b); }; gl.renderbufferStorage = (t, f, w, h) => { depths.set(rb, f); storage(t, f, w, h); }; gl.deleteRenderbuffer = b => { depths.delete(b); delRb(b); };
   // 存活的後製顏色貼圖：PostProcess.createFramebuffer 建的 RGB 貼圖
   const live = new Set(), mk = gl.createTexture.bind(gl), del = gl.deleteTexture.bind(gl);
   gl.createTexture = () => { const t = mk(); live.add(t); return t; }; gl.deleteTexture = t => { live.delete(t); return del(t); };
@@ -31,6 +38,12 @@ try {
   const prog = WebGL.createShaderProgram(gl, VS, FS), quad = gl.createBuffer();
   live.clear(); // 只算後製的
   gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  // 靠深度才對的遮擋：近的先畫、遠的後畫，重疊處要是近的那塊的顏色
+  const solid = WebGL.createShaderProgram(gl, '#version 300 es\\nin vec3 aPosition; void main(){ gl_Position = vec4(aPosition, 1.0); }', '#version 300 es\\nprecision highp float; out vec4 o; uniform vec3 uC; void main(){ o = vec4(uC, 1.0); }'), slab = gl.createBuffer();
+  const overlap = f => { gl.enable(gl.DEPTH_TEST); gl.useProgram(solid); gl.bindBuffer(gl.ARRAY_BUFFER, slab); gl.enableVertexAttribArray(solid.attribute.aPosition);
+    for (const [x, z, c] of [[-0.5, -0.5, [0.8, 0.2, 0.4]], [-0.1 + (f % 5) * 0.02, 0.5, [0.1, 0.4, 0.9]]]) { gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x, -0.6, z, x + 0.7, -0.6, z, x, 0.2, z, x + 0.7, 0.2, z]), gl.STREAM_DRAW);
+      gl.vertexAttribPointer(solid.attribute.aPosition, 3, gl.FLOAT, false, 0, 0); gl.uniform3f(solid.uniform.uC, ...c); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.disable(gl.DEPTH_TEST); };
   let count = 0;
   const effect = k => ({ program: prog, isActive: () => k < count, init() {}, clean() {},
     render(g, input, target) { PostProcess.beforeRenderPass(g, target); g.useProgram(prog); g.bindTexture(g.TEXTURE_2D, input);
@@ -39,14 +52,19 @@ try {
       g.drawArrays(g.TRIANGLE_STRIP, 0, 4); PostProcess.afterRenderPass(g); } });
   for (let k = 0; k < 3; k++) PostProcess.register(effect(k), gl);
   let f = 0;
-  const frame = () => { f++; PostProcess.prepare(gl); gl.enable(gl.SCISSOR_TEST); gl.scissor(10 + (f % 7), 8, 40, 30); gl.clearColor(0.2, 0.5 + (f % 3) * 0.1, 0.8, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); PostProcess.render(gl);
+  const aside = () => { // 主畫面之前多跑的那一次（odin-hunt-stage.mjs second）：畫在 scene() 給的那張
+    const to = state.scene(gl); if (!to) return null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, 96, 64); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); overlap(0); // 清屏色不動：下一幀的背景要和對照組一樣
+    const px = new Uint8Array(4); gl.readPixels(50, 20, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); };
+  const frame = () => { f++; if (phone) out.aside = aside(); PostProcess.prepare(gl); gl.enable(gl.SCISSOR_TEST); gl.scissor(10 + (f % 7), 8, 40, 30); gl.clearColor(0.2, 0.5 + (f % 3) * 0.1, 0.8, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); overlap(f); PostProcess.render(gl);
     const px = new Uint8Array(96 * 64 * 4); gl.readPixels(0, 0, 96, 64, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); };
+  out.scene = state && !phone ? state.scene(gl) : 'n/a';
   out.steps = [];
   for (const [n] of ${JSON.stringify(STEPS)}) {
     let shots = [];
     if (n === 'idle') { for (let i = 0; i < ${IDLE_FRAMES} + 2; i++) frame(); shots.push(frame()); }
     else { count = n; for (let i = 0; i < 4; i++) shots.push(frame()); }
-    out.steps.push({ n, fbos: fbos(), shots });
+    out.steps.push({ n, fbos: fbos(), shots, depths: [...depths.values()] });
   }
   // clean：Legacy 刪兩張並設 null，不為了刪而建
   const before = live.size; PostProcess.clean(gl); out.afterClean = { before, after: live.size, fbos: fbos() };
@@ -55,6 +73,7 @@ try {
   PostProcess.register({ program: prog, isActive: () => true, init() {}, clean() {}, render() {},
     recreateFbo(g, w, h) { moduleFbo = PostProcess.createFbo(g, w, h, null, 0.5); } }, gl);
   PostProcess.recreateFbo(gl, 80, 40);
+  out.glError = gl.getError();
   out.moduleFbo = { own: Object.getOwnPropertyDescriptor(moduleFbo, 'framebuffer')?.value !== undefined, w: moduleFbo.width };
   out.state = state && { made: state.made, released: state.released, live: state.live };
 } catch (e) { out.error = String(e?.stack || e); }
@@ -95,7 +114,7 @@ try {
 out.done = true;
 </script>`;
 
-let server, browser, base;
+let server, browser, base, mutate = null; // mutate：變異測試時換掉 odin-rbl-post-lazy.mjs 的一段
 before(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -103,7 +122,7 @@ before(async () => {
     if (path === '/renew') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(RENEW); return; }
     const file = normalize(join(DASH, path));
     if (!file.startsWith(DASH)) { res.writeHead(403); res.end(); return; }
-    try { const body = readFileSync(file); res.writeHead(200, { 'content-type': ['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream' }); res.end(body); }
+    try { let body = readFileSync(file); if (mutate && path === '/odin-rbl-post-lazy.mjs') body = mutate(body.toString('utf8')); res.writeHead(200, { 'content-type': ['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream' }); res.end(body); }
     catch { res.writeHead(404); res.end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -139,6 +158,39 @@ test('C. 後製緩衝用到才建：畫面和 Legacy 逐像素相同，存活緩
   assert.equal(legacy.afterClean.after, 0);
   assert.deepEqual(mine.moduleFbo, { own: true, w: 40 }, '模組自己的 createFbo 照舊');
   assert.deepEqual(mine.state, { made: 3, released: 3, live: 0 }, '建 3 次（1、2、閒置放掉後再 1）、放 3 次（閒置）');
+  assert.equal(mine.scene, null, '畫布有深度（電腦）：子畫面照舊直接畫在畫布');
+});
+
+const same = (a, b) => a.length === b.length && a.every((v, k) => v === b[k]);
+async function phoneRules(legacy) {
+  const mine = await run(true, '', '&phone=1');
+  for (let i = 0; i < STEPS.length; i++) {
+    const [fbos, bits] = PHONE[i], a = legacy.steps[i], b = mine.steps[i];
+    assert.equal(b.fbos, fbos, `手機第 ${i} 步（${a.n} 個效果）存活緩衝`);
+    assert.deepEqual(b.depths, [bits], `手機第 ${i} 步（${a.n} 個效果）只有一份深度、位元數照原本`);
+    for (let s = 0; s < a.shots.length; s++) assert.ok(same(b.shots[s], a.shots[s]), `手機第 ${i} 步第 ${s} 幀和 Legacy 逐像素相同`);
+  }
+  assert.deepEqual(mine.aside, [204, 51, 102, 255], '子畫面那張有深度：近的蓋住遠的');
+  assert.equal(mine.glError, 0, '0 個 GL 錯誤'); assert.deepEqual(mine.moduleFbo, { own: true, w: 40 });
+}
+test('C3. 手機畫布（沒有深度、不留拷貝）：每一幀和 Legacy 逐像素相同，只有一份深度（有效果 16、沒有 24 位元），子畫面也有深度', TIMEOUT, async () => { await phoneRules(await run(false)); });
+
+const MUTANTS = [
+  ['沒有效果時不改道', 'if (plain) PostProcess.beforeRenderPass(args[0], plain);', ''],
+  ['畫完不搬上畫布', 'gl.blitFramebuffer(', '((..._) => {})('],
+  ['第二張也留著深度', 'gl.deleteRenderbuffer(real.rbo); real.rbo = null;', ''],
+  ['沒有效果時深度只有 16', 'const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;', 'const bits = gl.DEPTH_COMPONENT16;'],
+  ['有效果時深度用 24', 'const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;', 'const bits = gl.DEPTH_COMPONENT24;'],
+  ['深度位元只看第一次', '=== bits) return;', '=== bits || r.bits) return;'],
+  ['子畫面拿不到緩衝', 'const p = gl && flat(gl) ? proxies.values().next().value : null;', 'const p = null;'],
+  ['子畫面借之前不還', 'if (!p) return null;\n    giveBack();', 'if (!p) return null;'],
+];
+test('C4. 變異：C3 的每條規則拿掉都要紅', { timeout: 300000 }, async t => {
+  const legacy = await run(false);
+  for (const [name, from, to] of MUTANTS) await t.test(name, async () => {
+    mutate = source => { assert.equal(source.split(from).length, 2, `變異錨點：${from}`); return source.replace(from, () => to); };
+    try { await assert.rejects(phoneRules(legacy), error => error.code === 'ERR_ASSERTION' && !/變異錨點/.test(error.message)); } finally { mutate = null; }
+  });
 });
 
 test('C2. 換 WebGL 環境（#911）：一個效果在跑時環境被收、同尺寸重建，之後的畫面和沒換過的相同、0 個 GL 錯誤', TIMEOUT, async () => {
