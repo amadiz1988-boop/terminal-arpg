@@ -202,6 +202,11 @@
    "why": "Sight 6.1: failed durable terminal confirmation precedes notify_eye_set; fallback rejects only the command row, with eye, ring and dirty state unchanged."
   },
   {
+   "key": "src/map/persistent_agent_player.cpp::process_odin_strike::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
+   "rule": "R0",
+   "why": "G8L-211 Odin's strike: failed durable terminal confirmation precedes odin_strike_start (odin_eye shape); fallback rejects only the command row, with the power, the monsters and the agent unchanged."
+  },
+  {
    "key": "src/map/persistent_agent_player.cpp::process_explore::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
    "rule": "R0",
    "why": "G8L-211 explore N2: failed durable terminal confirmation precedes explore_go (odin_eye shape); fallback rejects only the command row, with the walk, PCBLOCK and the explore field unchanged."
@@ -277,7 +282,7 @@
    "why": "G8L-287 extension withdraw: execute_service run from the extension load reply; the same failures as persistent_agent_service_tick::fail_service::failure (registered per branch there), and service_failure_uncertain turns the post-mutation ones UNCERTAIN before this call"
   },
   {
-   "key": "src/map/persistent_agent_service.cpp::persistent_agent_service_tick::fail_service::SERVICE_TIMEOUT",
+   "key": "src/map/persistent_agent_service.cpp::persistent_agent_save_ack_deadline::fail_service::SERVICE_TIMEOUT",
    "rule": "R0",
    "why": "G8L-287 extension withdraw: char-server never answered the extension load (WAITING_STORAGE_LOAD); nothing was claimed or moved yet, and a late reply is closed at once by storage_load_ack without moving anything"
   },
