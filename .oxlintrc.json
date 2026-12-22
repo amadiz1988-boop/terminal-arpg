@@ -402,6 +402,7 @@
         "minimapFreshnessTimer": "writable",
         "minimapLastPaint": "writable",
         "minimapLive": "writable",
+        "minimapOnScreen": "readonly",
         "minimapOriginalManager": "writable",
         "minimapPlayerStale": "writable",
         "minimapStateVersion": "writable",

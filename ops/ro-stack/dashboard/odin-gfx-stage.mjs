@@ -29,6 +29,11 @@ import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js';
 import EffectTable from './vendor/rbl/DB/Effects/EffectTable.js';
 import { installGfx } from './odin-gfx.mjs';
+import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
+import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
+import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js';
+import EntityComposer from './vendor/rbl/Renderer/Entity/EntityComposer.js';
+import { ACTOR_SHADOW, installActorShadow } from './odin-actor-shadow.mjs';
 import { fixCloudEffectId } from './odin-gfx-weather.mjs';
 import SakuraWeatherEffect from './vendor/rbl/Renderer/Effects/SakuraWeatherEffect.js';
 import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
@@ -39,6 +44,10 @@ export function installStageGfx(gl, enabled, onLevel) {
   const gfx = installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera, ThreeDEffect, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
     sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, onLevel, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
+  if (ACTOR_SHADOW.on) { // F-1 人物影子跟著光源走；關著就完全不裝
+    const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight });
+    const again = gfx.contextRestored.bind(gfx), report = gfx.diagnostics; gfx.contextRestored = () => { again(); people?.contextRestored(); }; gfx.diagnostics = () => ({ ...report(), people: people?.diagnostics() ?? null });
+  }
   globalThis.addEventListener?.('odin-gfx-hold', () => gfx.hold());
   return gfx;
 }

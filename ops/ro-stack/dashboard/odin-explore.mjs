@@ -146,6 +146,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   const screen = () => doc.documentElement.classList.contains('odin-fs');
   // 空拍機：held 的向量送給它；人物如果還在走（進空拍機那一刻搖桿按著）先送一次放開（PLAN §5.1）。回 true＝這次輸入是空拍機的。
   const pad = () => { try { return drone() ?? null; } catch { return null; } };
+  const piloted = () => pad()?.auto?.() === true; // 自動探索中：不顯示搖桿、左下角也是畫面（拖曳換視角）
   const unit = v => Math.max(-1, Math.min(1, v));
   function fly(p = pad()) {
     if (!p) return false;
@@ -328,8 +329,8 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       if (!show) { keys.clear(); release(); navShow(true); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
     marker(show ? walkTo : null); // 掛機中 (not allowed) or a loading map: no marker, as no stick
-    help.hidden = !(show && !room && pad()); // 「?」：空拍機開著才有，重播飛行教學
-    layer.classList.toggle('is-room', room);
+    help.hidden = !(show && !room && pad()) || piloted(); // 「?」：空拍機開著才有，重播飛行教學
+    layer.classList.toggle('is-room', room); layer.classList.toggle('is-piloted', piloted());
     roomNote.hidden = !(show && room);
     if (room) hint.hidden = true; // the room note takes the hint's place
     const offer = show && !room && !pad() ? near[0] : null; // 空拍機開著不出進入卡（進室內是第 2 包）
@@ -423,7 +424,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     }
     // in a chat room rAthena refuses the walk (pc_cant_act, #803's locked ring): no float and no tap either
     if (shown && !room && picture?.parentElement === win && pointer === null && press === null && looker === null) {
-      if (stickArea(event.clientX, event.clientY, view.innerWidth, view.innerHeight)) { pressStart(event, win); return; }
+      if (!piloted() && stickArea(event.clientX, event.clientY, view.innerWidth, view.innerHeight)) { pressStart(event, win); return; }
       if (tapper === null && keys.size === 0) tapper = { id: event.pointerId, x: event.clientX, y: event.clientY, t: now() };
     }
     if (!screen() || pincher !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
@@ -508,7 +509,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     beat();
   }
   // 空拍機開／關（odin-hunt-stage.mjs 發的 odin-drone）：進入卡與按著的方向重新判一次；關掉時升降歸零、按著的搖桿回去走路。
-  function droneChanged() { lifts.clear(); if (pad()) fly(); else if (pointer !== null || keys.size) steer(held()); render(); }
+  function droneChanged() { lifts.clear(); if (piloted()) release(); else if (pad()) fly(); else if (pointer !== null || keys.size) steer(held()); render(); }
   doc.addEventListener('odin-drone', droneChanged);
   const letGo = () => { keys.clear(); release(); lookEnd(false); };
   const hidden = () => { if (doc.visibilityState === 'hidden') letGo(); };

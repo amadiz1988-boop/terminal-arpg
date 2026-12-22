@@ -196,7 +196,7 @@ const MUTANTS = [
   ['時間倒退不擋', ': Math.max(0, gap); last = t;', ': gap; last = t;'],
   ['不乘靈敏度', 'raw = [raw[0] + w[0] * sens * dt, raw[1] - w[1] * sens * dt];', 'raw = [raw[0] + w[0] * dt, raw[1] - w[1] * dt];'],
   ['俯仰正負號反（往後仰變低頭）', 'raw[1] - w[1] * sens * dt];', 'raw[1] + w[1] * sens * dt];'],
-  ['turn：空拍機沒開也加', '      if (!on) return [0, 0];\n      const p = pitchT;', '      const p = pitchT;'],
+  ['turn：空拍機沒開也加', 'if (!on || (exploring', 'if ((exploring'],
   ['turn：偏航沒加進目標', 'yawT += Number(dYaw) || 0; pitchT', 'pitchT'],
   ['turn：俯仰不夾', 'pitchT = clamp(pitchT + (Number(dPitch) || 0), DRONE.pitchMin, DRONE.pitchMax);', 'pitchT += Number(dPitch) || 0;'],
   ['turn：回報要求的俯仰（不是實際加的）', 'return [Number(dYaw) || 0, pitchT - p];', 'return [Number(dYaw) || 0, Number(dPitch) || 0];'],

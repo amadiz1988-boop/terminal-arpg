@@ -352,6 +352,14 @@ test('G8L-211 drone gyro tests have both scheduling and explicit registrations',
   }
 });
 
+test('G8L-211 drone auto-explore tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-drone-auto.mjs', 'scripts/test-g211-odin-drone-auto-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('G8L-211 resume-freeze test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   const file = 'scripts/test-g211-odin-resume-freeze.mjs';
