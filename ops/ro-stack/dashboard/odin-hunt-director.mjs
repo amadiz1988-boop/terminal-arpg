@@ -200,13 +200,13 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     }
     return first;
   }
-  const n1 = (h, f) => { const t = f && (!cave() || flat(h, f) > 3) ? over('N1', 'B1', h, f, false) : null; return t && (!cave() || !why(t, lastTick, false, true)) ? t : follow(h, f); }, n3 = (h, f) => over('N3', 'B3', h, f, true); // 洞穴裡隔著打（弓手、法師）：也先試兩個人都入鏡的越肩，窄到排不進才近身跟拍
+  const n1 = (h, f) => (cave() || !f ? follow(h, f) : over('N1', 'B1', h, f, false)), n3 = (h, f) => over('N3', 'B3', h, f, true);
   // 洞穴的近身跟拍（取代越肩；使用者 12/16「洞穴內很常看不到主角」，改前量測 N1 出框佔 15～23%；野外沒有目標時也用它）：主角背後 4.2 格（騎乘的圖寬，照圖退遠）、高 3 格，注視點是主角往目標 1.5 格，
   // 主角必須在安全框內、看得見（needs）。對焦：全清楚｜主角是主體不是前景框，#7 不適用｜R1 預設。
-  // 窄通道裡正後方常是牆：機位繞主角轉 ±34°、±69°、最後才 0 依序試（camera-polish 3：正後方看過去，貼身的怪整個被主角擋住），取第一個驗得過的（注視點跟著轉，主角留在畫面中間；直式畫面左右只有 ±9.5°）；都不過回正後方那個（由排鏡照常驗退）。
+  // 窄通道裡正後方常是牆：機位繞主角轉 0、±34°、±69° 依序試，取第一個驗得過的（注視點跟著轉，主角留在畫面中間；直式畫面左右只有 ±9.5°）；都不過回正後方那個（由排鏡照常驗退）。
   function follow(h, f) {
     const d = f ? axis(h, f) : facing(h), r = Math.max(4.2, reach(bulk('hero')[0], 50) - 0.4); let first = null, loose = null;
-    for (const k of [1, -1, 2, -2, 0]) {
+    for (const k of [0, 1, -1, 2, -2]) {
       const c = Math.cos(k * 0.6), s = Math.sin(k * 0.6), b = [d[0] * c - d[1] * s, d[0] * s + d[1] * c], off = [-b[0] * r - b[1] * 1.0 * side, -b[1] * r + b[0] * 1.0 * side, 3];
       const t = mk('N1', 'B', 'B1', 50, { view: () => { const a = pos('hero') ?? h; return { eye: liftEye([a[0] + off[0], a[1] + off[1], a[2] + off[2]]), aim: [a[0] + b[0] * 1.5, a[1] + b[1] * 1.5, a[2] + 1.0] }; }, needs: () => [pos('hero')] });
       first ??= t; if (!why(t, lastTick, false, true)) return t; if (!why(t, lastTick, false, true, 0)) loose ??= t;
@@ -310,7 +310,6 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const e = t.edge?.(); if (e && part(frameBox(v, e, bulk(t.c), a)) < 0.12) return 'edge'; // 前景的那隻當框：至少有一成多在畫面裡
     if (t.pov) return '';
     const dim = unread(v, level); if (dim) return dim;
-    if (picking) for (const q of t.path?.() ?? []) if (unread({ eye: q, aim: up(pos('hero'), 0.9), fov: t.fov }, 1)) return 'hid'; // 巡迴弧：整段都不准轉到誰蓋住誰的那一邊（路過時照播出中的標準）
     return '';
   }
   const valid = (t, now) => Boolean(t) && why(t, now) === '';
@@ -392,8 +391,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (t.th) t.lead = 0;
     return no(miss);
   }
-  // 巡迴弧從哪裡起：接著上一段的方位；那一段弧被擋（地物、怪站在前面、主角與怪疊在一起）就試怪的左右兩個正側面（弧轉 88 度，只有側面躲得開兩個人疊在一起的那兩邊），再往前跳 90°（旋向不變）。
-  const arcFrom = (h, low, now) => { const f = pos(foe), beside = f ? Math.atan2(f[0] - h[0], f[1] - h[1]) / DEG - arc : 45; let first = null; for (const a of [0, beside + 46, beside + 226, 90, 180, 270]) { const t = n2(h, low, arc + a); first ??= t; if (!why(t, now, true)) return t; } return first; };
+  // 巡迴弧從哪裡起：接著上一段的方位；那一段弧被擋就往前跳 90° 再試（旋向不變）。
+  const arcFrom = (h, low, now) => { const list = [0, 90, 180, 270].map(a => n2(h, low, arc + a)); return list.find(t => !why(t, now, true)) ?? list[0]; };
   // POV 之後的拉遠（N6c）：是高位鏡，主角在樹下就改照排（怪物視角的收尾不准是整格樹冠）。
   // 出場改滑（camera-polish 4，使用者 12/22 選定）：從牠的眼睛一路退高退遠；進場要轉 180 度，照防暈上限得花七秒，留一刀。
   const afterPov = (h, now) => { const t = n6c(h); if (!valid(t, now)) return choose(now); t.glide = glidePlan(t, now); return t; };
@@ -629,7 +628,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       }
       if (blow && event.t === self && event.s !== self) { attackers.set(event.s, tick); lastHit = tick; }
       if (event.e === 'act' && event.s === self && (event.ty === SIT || event.ty === STAND)) return;
-      if (mine !== null) { if (blow) { lastAct = tick; lastHit = tick; } setFoe(mine, tick, blow); }
+      if (mine !== null) { if (blow) { lastAct = tick; lastHit = tick; } setFoe(mine, tick, true); } // 唱咒語（cast）一開始就算開打：法師隔著打，等到打中才換鏡頭就晚了一兩秒
       else if (event.e === 'mv' && event.id === self) { // 鎖定：走路的終點貼著一隻怪（§4.1）
         const h = pos('hero'); if (!h) return;
         const tx = h[0] + event.tx - event.fx, ty = h[1] + event.ty - event.fy; heading = unit(tx - h[0], ty - h[1], heading);
