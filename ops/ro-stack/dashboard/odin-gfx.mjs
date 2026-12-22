@@ -357,8 +357,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       const bitmap = o => createImageBitmap(blob, o).catch(() => createImageBitmap(blob)); // 不支援這些選項的瀏覽器：照預設解碼（縮圖下面畫的時候再縮）
       const [full, small] = await Promise.all([bitmap(opt), bitmap({ ...opt, resizeWidth: GFX.cpuRes, resizeHeight: GFX.cpuRes, resizeQuality: 'medium' })]);
       if (name !== mapName) { full.close(); small.close(); return; }
-      const t = gl.createTexture(), rest = () => new Promise(resolve => setTimeout(resolve, 0)); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, full.width, full.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      for (const _ of imagePieces(gl, t, full)) { await rest(); if (name !== mapName) { gl.deleteTexture(t); full.close(); small.close(); return; } } // 一條一個工作：一次整張 16 MB 會卡一下，也把轉送區撐大
+      const t = gl.createTexture(), rest = () => new Promise(resolve => setTimeout(resolve, 0)); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, full.width, full.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const _ of imagePieces(gl, t, full)) { await rest(); if (name !== mapName) { gl.deleteTexture(t); full.close(); small.close(); return; } } // 一條一個工作：一次整張 16 MB 會卡一下，也把轉送區撐大
       gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); full.close();
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
       gl.bindTexture(gl.TEXTURE_2D, null); await rest(); // 讀縮圖放到下一個工作
