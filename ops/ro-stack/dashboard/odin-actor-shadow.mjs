@@ -3,7 +3,7 @@
 //   挑光源、換光源時淡出淡入 ← src/Renderer/ActorShadows.js select（:89）、blend（:144）、project（:203）；
 //   剪影攤到地上 ← src/Renderer/SpriteBatch.vs main 的 projected 那段；9 點柔邊 ← src/Renderer/SpriteBatch.fs softMask。
 // 和來源不同的是「怎麼疊到地上」：來源把整張畫面複製一份再用 MIN 混色（SpriteBatch.js bindReceiver），430×932、DPR 3 要 10.8～14.4 MB；我們的畫布和後製
-//   緩衝又沒有 alpha、沒有模板可以代替（Utils/WebGL.js:31、Effects/PostProcess.js:283）。這裡改成主角周圍 32×32 格的地面遮罩（2 MB）：剪影用 MAX 畫進去
+//   緩衝又沒有 alpha、沒有模板可以代替（Utils/WebGL.js:31、Effects/PostProcess.js:283）。這裡改成主角周圍 40×40 格的地面遮罩（1.8 MB）：剪影用 MAX 畫進去
 //   （身體、頭、武器、隔壁的人疊在一起只算最濃的），再用走路格（同 Renderer/Map/Altitude.js:237 generatePlane：每格各用自己四個角的高度）乘回地面，一格只畫一次。
 // 一幀的順序：清畫面之前畫遮罩（PostProcess.prepare）→ 地面、模型 → 貼地（EffectManager.render「角色之前」那一次）→ 角色（順便記下剪影，給下一幀用；
 //   慢一幀和舊影子 odin-gfx drawShadows 一樣）。影子全部在角色之前畫完，不會蓋到人。
@@ -13,15 +13,15 @@ const NL = JSON.parse('"\\n"'); // 同 odin-gfx-glsl.mjs：打包器不把換行
 
 export const ACTOR_SHADOW = Object.freeze({
   on: true, // ★總開關：false＝完全不裝，回到裝之前的影子（標準＝odin-gfx 沿太陽拉長的模糊影、省電／關＝原廠圓影），畫面與成本都和原本一樣
-  cells: 32, res: 1024, // 遮罩蓋主角周圍幾格、邊長幾像素（每格 32 像素，約等於角色圖的 1 像素）；RG8＝2 MB
-  actors: 96, layers: 320, tiles: 1024, // 一幀最多幾個人（同 GFX.maxShadows）、幾張圖層、幾個地面格
+  cells: 40, res: 960, // 遮罩蓋主角周圍幾格（看得到的人最遠 14 格＋傍晚的影子約 5 格）、邊長幾像素（每格要是整數）；RG8＝1.8 MB
+  actors: 96, layers: 320, // 一幀最多幾個人（同 GFX.maxShadows）、幾張圖層
   reach: 2.2, least: 0.45, most: 11, // 影子長度是身高的幾倍：最長（來源 2.5）、最短（正午也看得出是人）；再高大的怪也不超過幾格
   dark: 0.9, lamp: 0.8, contact: 0.6, under: 0.35, // 被擋住的那一份光扣掉幾成：太陽月亮（同 GFX.shadow）、燈；腳下貼地那一小圈的濃度、它再擋掉幾成天空光
   fadeMs: 200, followMs: 55, hold: 1.2, // 換一盞光：淡出＋淡入多久；同一盞光多快跟上；目前那一盞多幾成優先（來源 1.1；火把會閃，放寬）
   sole: 0.15, sink: 0.35, // 圖常把近的那隻腳畫得比站的位置低：影子從那裡開始。鞋底本來就在站的位置下面 0.15 格內（EntityRender.js:402 又把人抬高 0.2），再低才往下找，最多幾格
   own: 0.75, // 水平多近的燈不替這個人投影（自己手上的火把離身 0.62 格，會跟著轉身亂甩）
   cave: 0.08, caveDim: 0.7, caveBase: 0.6, caveLamp: 0.32, // 洞穴、室內沒有太陽：地圖自己那道光只在火把照不到時用，而且淡一點；地面底光約幾成亮（算火把那一份占多少）；火把的影子至少這麼濃（光圈小，不然離火把近的反而比遠的淡）
-  lift: 0.05, bias: 0.25, // 貼地：抬高幾格（同 odin-gfx shadowMesh）、深度往鏡頭拉幾格（只改深度、畫面位置不動：斜坡和橋面不會被地面切掉）
+  bias: 0.3, // 貼地：深度往鏡頭拉幾格（只改深度、位置不動：斜坡和橋面不會被地面切掉，階梯每一階的前緣也不露縫）
 });
 const UNIT = Object.freeze({ index: 5, rgba: 6, mask: 16, own: 17 }); // 5、6＝SpriteAtlas.js:32-33；0～15 都有人用（odin-sky.mjs PHOTO.units 14、15）
 const ROW = 20, CELL = 7; // 遮罩一筆剪影、貼地一格各幾個 float
@@ -112,7 +112,7 @@ export const LAY_VS = ['#version 300 es',
   'void main() {',
   '  vDeck = aDeck; int k = gl_VertexID; vec2 f = k == 0 || k == 5 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 4 ? vec2(0.0, 1.0) : vec2(1.0);',
   '  float h = f.y < 0.5 ? (f.x < 0.5 ? aH.x : aH.y) : (f.x < 0.5 ? aH.z : aH.w);',
-  `  vec3 p = vec3(aCell.x + f.x, h - ${ACTOR_SHADOW.lift.toFixed(2)}, aCell.y + f.y); vG211Pos = p; vM = (p.xz - uRect.xy) * uRect.z;`,
+  '  vec3 p = vec3(aCell.x + f.x, h, aCell.y + f.y); vG211Pos = p; vM = (p.xz - uRect.xy) * uRect.z;',
   `  vec4 v = uMV * vec4(p, 1.0); gl_Position = uP * v; vec4 n = uP * vec4(v.xy, v.z + ${ACTOR_SHADOW.bias.toFixed(2)}, 1.0); gl_Position.z = n.z / n.w * gl_Position.w;`,
   '}'].join(NL);
 // 只扣掉「被擋住的那一份光」：太陽月亮那一份在樹影、雲影裡本來就少，燈那一份出了光圈就沒有 → 影子自然淡掉，不會在樹影裡再黑一次。
@@ -136,7 +136,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const A = ACTOR_SHADOW, S = A.cells, glState = trackGlState(gl);
   let maskP, layP;
   try { maskP = WebGL.createShaderProgram(gl, MASK_VS, MASK_FS); layP = WebGL.createShaderProgram(gl, LAY_VS, LAY_FS); } catch { return null; }
-  const inst = new Float32Array(A.layers * ROW), ground = new Float32Array(A.tiles * CELL), seen = new Uint32Array(S * S), NONE = new Float32Array(4);
+  const inst = new Float32Array(A.layers * ROW), ground = new Float32Array(S * S * CELL), seen = new Uint32Array(S * S), NONE = new Float32Array(4);
   const maskVao = gl.createVertexArray(), maskBuf = gl.createBuffer(), layVao = gl.createVertexArray(), layBuf = gl.createBuffer();
   const point = first => { for (let k = 0; k < 5; k++) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, ROW * 4, first * ROW * 4 + k * 16); }; // WebGL 2 沒有 base instance：移指標（同 SpriteBatch.js:177）
   gl.bindVertexArray(maskVao); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf);
@@ -232,7 +232,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   }
   function tile(i, j, x, y, z) {
     const a = i - x0, c = j - z0, k = c * S + a;
-    if (a < 1 || c < 1 || a >= S - 1 || c >= S - 1 || i < 0 || j < 0 || i >= Altitude.width || j >= Altitude.height || seen[k] === stamp || tiles >= A.tiles) return;
+    if (a < 1 || c < 1 || a >= S - 1 || c >= S - 1 || i < 0 || j < 0 || i >= Altitude.width || j >= Altitude.height || seen[k] === stamp) return;
     const h = Altitude.getCell(i, j), slack = 1.2 + 0.8 * Math.hypot(i + 0.5 - x, j + 0.5 - z);
     for (let q = 0; q < 4; q++) if (Math.abs(h[q] - y) > slack) return; // 懸崖下、牆頭上那種高度接不上的格子：影子到邊就停，不浮在半空
     seen[k] = stamp;

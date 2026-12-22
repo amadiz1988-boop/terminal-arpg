@@ -2,7 +2,7 @@
 // - 純規則：挑光源、換光淡入淡出（期望值取自來源 Flux159/roBrowserLegacy 8cfa8cca 的 tests/renderer/ActorShadows.test.js，出處寫在各條）、影子蓋到哪些格。
 // - 整條流程：假 gl＋假 Legacy 物件（圖層資料照 vendor/rbl SpriteRenderer.js 真的寫入順序），看誰有影子、往哪倒、先後順序、繪圖次數、有建有刪。
 // - 開關關著：影子那一段以外的每個 GL 呼叫都不變（和基底逐次相同的證據在交件 ALL-GATES.md）。
-// 著色器真的畫出來的像素：test-g211-odin-actor-shadow-browser.mjs。
+// 著色器真的畫出來的像素（方向、形狀、重疊、斜坡、橋面、燈）：test-g211-odin-actor-shadow-browser.mjs。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -177,6 +177,8 @@ void test('飛行怪：影子貼在腳下那一格，不隨離地高度飄走；
   near(b.at[0], 100.5 + 0.25 * k, 1e-4); near(b.at[1], 100.5 - 0.25 * k, 1e-4); near(b.box[1], 32 / 35 + 0.25, 1e-5); // 低 14 像素＝0.4 格：扣掉鞋底 0.15，起點往畫面下方移 0.25
   w.list.length = 0; w.add({ boundingRect: { x1: -60, x2: 60, y1: 100, y2: -40 }, paint: () => w.put(null, { y: -30, width: 120, height: 140 }) }); w.frame(); [b] = bodies(w.rows(w.frame()));
   near(b.at[0], 100.5 + A.sink * k, 1e-4); near(b.box[1], 30 / 35 + A.sink, 1e-5);
+  w.list.length = 0; w.player({ boundingRect: { x1: -64, x2: 64, y1: 128, y2: -58 } }); w.frame(); const rows = w.rows(w.frame()); [b] = bodies(rows); // 玩家的合成圖四周補了空白：照各層原本的大小量，空白不算腳
+  assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5]); near(rows.find(r => r.kind === 4).box[2], 1, 1e-5);
 });
 
 void test('不投影的圖：殘影、光暈、墊在身後的附掛圖；多層的怪每層都投（疊在一起由 MAX 收掉）', () => {
@@ -205,14 +207,14 @@ void test('斜坡：每格各用自己四個角的高度；懸崖下高度接不
 });
 
 void test('模型做的地板（橋、樓梯、高台）：那幾格不讀底下地面的光；陡坡、扭曲的地面照舊讀；離圖放掉', () => {
-  const w = world(), slope = (x, z) => 1.4 * x - 0.8 * z; w.add(); w.ground = slope; w.map(200, 200, slope); w.frame();
+  const w = world(), empty = w.shadow.diagnostics().bytes, slope = (x, z) => 1.4 * x - 0.8 * z; w.add(); w.ground = slope; w.map(200, 200, slope); w.frame();
   const decks = () => { const t = w.tiles(w.frame()); assert.ok(t.length >= 4); return new Set(w.deck); };
   assert.deepEqual([...decks()], [0], '陡坡：走路格＝地面');
   const twist = (x, z) => (Math.ceil(x / 2) + Math.ceil(z / 2)) % 2 * 3, bilinear = (x, z) => { const i = Math.floor(x / 2) * 2, j = Math.floor(z / 2) * 2, u = (x - i) / 2, v = (z - j) / 2; return (twist(i, j) * (1 - u) + twist(i + 2, j) * u) * (1 - v) + (twist(i, j + 2) * (1 - u) + twist(i + 2, j + 2) * u) * v; };
   w.ground = bilinear; w.map(200, 200, twist); w.frame(); assert.deepEqual([...decks()], [0], '每塊地面都扭曲');
   w.ground = () => -0.5; w.map(200, 200, () => 0); w.frame(); assert.deepEqual([...decks()], [1], '高半格的檯面（y 往上是負）');
   w.map(200, 200, () => -0.5, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].sort(), [0, 1], '有一排沒有鋪地面');
-  const bytes = w.shadow.diagnostics().bytes; w.free(); assert.ok(bytes - w.shadow.diagnostics().bytes >= 200 * 200 * 4, '離圖放掉高度表');
+  w.free(); assert.equal(w.shadow.diagnostics().bytes, empty, '離圖：高度表與遮罩都放掉');
 });
 
 void test('成本：怪再多也只多一筆繪圖；玩家（各自一張合成圖）一人一筆；只在遮罩範圍內、最多 96 人', () => {
@@ -234,7 +236,7 @@ void test('省電／關、診斷關掉：一個 GL 呼叫都不多、遮罩貼�
   w.shadow.force(false); assert.equal(w.taken, false, '舊影子接回去'); w.frame(); assert.equal(w.live.size, 0); assert.equal(w.frame().length, 5); w.shadow.force(null); assert.equal(w.taken, true);
 });
 
-void test('有建有刪：換圖、換新的繪圖環境各六輪，存活數不增加；遮罩 2 MB、全部加起來不到 4 MB', () => {
+void test('有建有刪：換圖、換新的繪圖環境各六輪，存活數不增加；遮罩加暫存全部不到 4 MB', () => {
   const w = world(); w.add();
   for (let r = 0; r < 6; r++) { w.frame(); w.frame(); assert.equal(w.live.size, 2, `第 ${r + 1} 輪`); assert.equal(w.shadow.diagnostics().bytes < 4 * 1048576, true); w.free(); assert.equal(w.live.size, 0); }
   w.frame(); w.frame(); w.live.clear(); w.shadow.contextRestored(); assert.equal(w.rows(w.frame()).length, 0, '舊環境的剪影不拿來用'); w.frame(); assert.equal(w.live.size, 2, '新環境重建');
