@@ -1,7 +1,7 @@
 // G8L-211 鏡頭玻璃層「平常」像真的玻璃（工作單 g211-glass-real，使用者 12/22：「擋風玻璃平常的反光感覺沒有非常真實，一些線條好像是固定的，看起來不自然」）。
 // 規則（期望值出處＝工作單「要做到的樣子」與「驗收」）：
 // 1 反光來自環境：不動時任兩張相隔 20 秒的反光圖相關係數 < 0.7（改前寫死的斜帶＝1）；轉鏡頭時反光往景物的反方向滑、滑得比景物多；
-//   日夜交接（太陽換月亮）那一刻兩邊都是 0，不跳；陰天沒有主光、整片天一樣亮。
+//   走動時有視差（倒影退得比地面慢）；日夜交接（太陽換月亮）那一刻兩邊都是 0，不跳；陰天沒有主光、整片天一樣亮。
 // 2 不得有直線條紋（含雲影圖繞回來的接縫）、左右對稱；主角那一圈不蓋。
 // 3 指紋、刮痕、灰塵只在光源附近看得見，離遠是 0；最外圈有極淡的折射色散，裡面沒有。
 // 4 不閃不抖：光圖重畫的那一幀和其他幀比，整張畫面平均差多不到 0.2／255（量法同 test-g211-odin-glass-wipe.mjs flickerRun）。
@@ -119,7 +119,7 @@ async function measure(served = {}, parts = PARTS) {
       const [c1, c2] = document.querySelectorAll('canvas'), F = await make('', c1), R = await make('/only', c2), out = { left: F.S.left };
       if (parts.includes('still')) { out.still = [];
         for (const [B, tag, ms, vs] of [[R, '反光', 'night', [0, 2, 4]], [R, '反光', 'noon', [0, 2, 4]], [F, '整層', 'noon', [0]], [F, '整層', 'dusk', [4]]]) for (const v of vs) { B.set(ms, 'clear', v); const maps = []; for (let k = 0; k <= 10; k++) { maps.push(B.small()); for (let i = 0; i < 10; i++) B.frame(1000); } out.still.push({ name: `${tag} ${ms} ${v}`, maps }); } } // 每 10 秒一張，100 秒
-      if (parts.includes('slide')) { out.slide = []; for (let k = 0; k < 4; k++) { R.set('night', 'clear', 0); for (let i = 0; i < 18 * k; i++) R.frame(1000); const a = R.small(); R.S.view = VIEWS[1]; R.frame(0); out.slide.push([a, R.small()]); } } // 同一刻轉 3°
+      if (parts.includes('slide')) { out.slide = []; for (let k = 0; k < 4; k++) { R.set('night', 'clear', 0); for (let i = 0; i < 18 * k; i++) R.frame(1000); const a = R.small(); R.S.view = VIEWS[1]; R.frame(0); const b = R.small(); R.S.view = VIEWS[5]; R.frame(0); out.slide.push([a, b, R.small()]); } } // 同一刻：轉 3°；往東走 6 格
       if (parts.includes('flick')) { out.flick = {};
         for (const ms of ['noon', 'dusk']) { F.set(ms, 'clear', 0); let was = null, top = 0; const rows = []; for (let k = 0; k < 40; k++) { const n = F.frame(16.7), now = F.px(); let s = 0; if (was) { for (let i = 0; i < now.length; i++) { const d = Math.abs(now[i] - was[i]); s += d; if (d > top) top = d; } rows.push([n, s / now.length]); } was = now; } out.flick[ms] = { rows, top }; } }
       if (parts.includes('lamp')) { F.set('night', 'clear', 0); const shot = l => { F.S.lamps = l; F.S.view = VIEWS[0].map((x, i) => (i === 12 ? x + 2e-4 * (l.length + 1) : x)); F.frame(0); return Array.from(F.px()); }; out.lamp = [shot([]), shot([LAMP])]; F.S.lamps = []; } // 同一刻（鏡頭微動＝馬上重畫，雲不動）：沒燈、有一盞燈
@@ -131,7 +131,7 @@ async function measure(served = {}, parts = PARTS) {
         const a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); const at = (x, y) => a[(y * w + x) * 4 + 3], avg = (n, f) => { let s = 0; for (let i = 0; i < n; i++) s += f(i); return s / n; };
         out.tile = { rows: avg(w * 64, i => Math.abs(at(i % w, (i >> 8) * 7) - at(i % w, (i >> 8) * 7 + 1))), cols: avg(h * 60, i => Math.abs(at((i % 60) * 4, (i / 60) | 0) - at((i % 60) * 4 + 1, (i / 60) | 0))), top: avg(w, x => Math.abs(at(x, 0) - at(x, h - 1))), side: avg(h, y => Math.abs(at(0, y) - at(w - 1, y))) }; }
       return out;
-    }, { CW, CH, PROJ, VIEWS: [0, 3, 120, 180, 240].map(y => viewAt(y)), MS: { night: T('23:00'), noon: T('12:00'), dusk: T('17:40') }, LAMP: [203, 0, 204, 8, 2.6, 1.6, 0.6], parts });
+    }, { CW, CH, PROJ, VIEWS: [...[0, 3, 120, 180, 240].map(y => viewAt(y)), viewAt(0, [206, 0, 200])], MS: { night: T('23:00'), noon: T('12:00'), dusk: T('17:40') }, LAMP: [203, 0, 204, 8, 2.6, 1.6, 0.6], parts });
     out.errors = errors; return out;
   } finally { await browser.close(); }
 }
@@ -148,7 +148,7 @@ function numbers(r) {
   const n = {};
   for (const { name, maps } of r.still ?? []) { const c = []; for (let k = 0; k + 2 < maps.length; k++) c.push(pear(maps[k], maps[k + 2])); c.sort((a, b) => a - b); const lit = maps.filter(m => Math.max(...m) > 3);
     (n.still ??= {})[name] = { max: c.at(-1), mid: c[c.length >> 1], peak: Math.max(...maps.flat()), hero: Math.max(...maps.flatMap(m => m.filter((_, i) => inHero((i % W + 0.5) / W, (Math.floor(i / W) + 0.5) / H)))), stripes: Math.max(...lit.map(stripes)), mirror: mean(lit.map(m => pear(m, flip(m)))) }; }
-  if (r.slide) n.slide = r.slide.map(([a, b]) => shift(a, b));
+  if (r.slide) { n.slide = r.slide.map(([a, b]) => shift(a, b)); n.walk = r.slide.map(([a, , c]) => shift(a, c)); }
   for (const [k, { rows, top }] of Object.entries(r.flick ?? {})) { const few = Math.min(...rows.map(x => x[0])), up = rows.filter(x => x[0] > few).map(x => x[1]), rest = rows.filter(x => x[0] === few).map(x => x[1]); (n.flick ??= {})[k] = { jump: up.length && rest.length ? mean(up) - mean(rest) : 0, top, ups: up.length, rest: rest.length }; }
   if (r.lamp) { const [lu, lv] = onScreen(viewAt(0), [203, 0, 204]), off = (u, v) => Math.hypot((u - lu) * CW / CH, v - lv); n.lamp = { at: [lu, lv], near: diff(r.lamp, (u, v) => off(u, v) < 0.15), far: diff(r.lamp, (u, v) => off(u, v) > 0.34) }; }
   if (r.tile) n.tile = r.tile;
@@ -163,7 +163,9 @@ function check(r) {
     ok(s.max < 0.7, `${k}: two reflections 20 s apart are alike (${s.max.toFixed(2)})`); ok(s.peak > 4, `${k}: nothing to see (peak ${s.peak.toFixed(1)})`); ok(s.hero < 0.8, `${k}: the hero is covered (${s.hero.toFixed(2)})`);
     ok(s.stripes < 0.7, `${k}: parallel stripes (${s.stripes.toFixed(2)})`); ok(Math.abs(s.mirror) < 0.5, `${k}: left and right mirror each other (${s.mirror.toFixed(2)})`); }
   if (n.slide) { const cells = (onScreen(viewAt(3), [200, 0, 206])[0] - onScreen(viewAt(0), [200, 0, 206])[0]) * W, by = n.slide.map(([s]) => s * Math.sign(cells)).sort((a, b) => a - b); // 主角前方的地面往哪邊移（格）
-    ok(n.slide.every(([, c]) => c > 0.4) && by.at(-1) < 0 && by[1] <= -Math.abs(cells), `slide: turning 3° moves the ground ${cells.toFixed(1)} cells, the reflection ${JSON.stringify(n.slide)}`); }
+    ok(n.slide.every(([, c]) => c > 0.4) && by.at(-1) < 0 && by[1] <= -Math.abs(cells), `slide: turning 3° moves the ground ${cells.toFixed(1)} cells, the reflection ${JSON.stringify(n.slide)}`);
+    const ground = (onScreen(viewAt(0, [206, 0, 200]), [203, 0, 200])[0] - onScreen(viewAt(0), [203, 0, 200])[0]) * W, go = n.walk.map(([s]) => s).sort((a, b) => a - b); // 往東走 6 格：地面往左退 25 格左右，倒影也往左、慢得多（視差）
+    ok(go.at(-1) <= 0 && go[1] < 0 && go[0] > ground * 0.6, `walk: 6 cells east moves the ground ${ground.toFixed(1)} cells, the reflection ${JSON.stringify(n.walk)}`); }
   for (const [k, f] of Object.entries(n.flick ?? {})) ok(f.ups > 5 && f.rest > 5 && Math.abs(f.jump) < 0.2 && f.top <= 14, `flicker ${k}: ${JSON.stringify(f)}`);
   if (n.lamp) ok(n.lamp.near[0] > 0.4 && n.lamp.near[1] >= 6 && n.lamp.far[1] <= 1, `lamp: the dirt shows near the lamp only ${JSON.stringify(n.lamp)}`);
   if (n.tile) ok(n.tile.top < n.tile.rows * 2 && n.tile.side < n.tile.cols * 2, `tile: the cloud picture has a seam ${JSON.stringify(n.tile)}`);
@@ -186,6 +188,7 @@ const BROWSER_MUTANTS = { // 第一格：只量這一項
   stopped: ['still', 'odin-glass.mjs', 'v = GLASS.drift * dt;', 'v = 0;'],
   fixedOnScreen: ['slide', 'odin-glass.mjs', 'F = cameraFrame(view),', 'F = cameraFrame(null),'],
   slidesWithTheScene: ['slide', 'odin-glass-glsl.mjs', 'normalize(uEnv * vec3(p * 1.7, 1.0))', 'normalize(uEnv * vec3(-p.x * 1.7, p.y * 1.7, 1.0))'],
+  noParallax: ['slide', 'odin-glass.mjs', '[ex, ez] = F.eye.map(v => v * 0.01)', '[ex, ez] = [0, 0]'],
   coversTheHero: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen; }'],
   oldStripes: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen * edge; float st = q.x * 0.82 + q.y * 0.57; add += vec3(0.7, 0.8, 1.0) * smoothstep(0.62, 0.70, st) * smoothstep(0.86, 0.74, st) * uPane * 0.11 * edge; }'],
   dirtEverywhere: ['lamp', 'odin-glass-glsl.mjs', 'uLamp[i].z * a * a * a * (', 'uLamp[i].z * ('],

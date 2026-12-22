@@ -319,13 +319,13 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     if (dry) {
       const [wx, wz] = env?.weather?.windDir ?? [1, 0], v = GLASS.drift * dt; [wx, wz, wz, -wx].forEach((d, i) => { drift[i] = (drift[i] + d * v) % 1; });
       if (fresh) {
-        const m = P.dirt.uniform, F = cameraFrame(view), K = p.key, sun = p.flare + p.dirt * 5; lightIn = X2;
+        const m = P.dirt.uniform, F = cameraFrame(view), K = p.key, sun = p.flare + p.dirt * 5, [ex, ez] = F.eye.map(v => v * 0.01); lightIn = X2; // ex、ez：樹影在 100 格外（視差：主角往東走，它往西退，比地面慢得多）
         // 光源：白天＝太陽；夜裡＝月亮＋畫面上的燈
         const L = sun > 0.01 ? [[...p.sun, sun, 3.2, ...p.sunCol]] : K.moon > 0.01 ? [[...K.at, K.moon, 2.2, 0.62, 0.74, 1]] : []; if (p.bokeh > 0) L.push(...lampsOnScreen(lamps(), view, projection(), 4 - L.length));
         L.forEach((l, i) => { LP.set(l.slice(0, 4), i * 4); LC.set(l.slice(4), i * 3); });
         g.useProgram(P.dirt); g.bindFramebuffer(g.FRAMEBUFFER, X2.fb); g.viewport(0, 0, X2.w, X2.h); g.bindTexture(g.TEXTURE_2D, dirt.tex); g.uniform1i(m.uNoise, 0);
         g.uniform1f(m.uPart, 1); g.uniform1f(m.uAspect, W / Math.max(1, H)); g.uniform1f(m.uPane, p.pane); g.uniform1f(m.uSkyK, K.sky); g.uniform3f(m.uKey, ...K.dir); g.uniform3f(m.uKeyCol, ...K.col); g.uniform3f(m.uSkyCol, ...K.skyCol);
-        g.uniformMatrix3fv(m.uEnv, false, [...F.right, ...F.up, ...F.back]); g.uniform4f(m.uEnvOff, drift[0], drift[1], drift[2] + F.eye[0] * 0.012, drift[3] + F.eye[1] * 0.007);
+        g.uniformMatrix3fv(m.uEnv, false, [...F.right, ...F.up, ...F.back]); g.uniform4f(m.uEnvOff, drift[0], drift[1], drift[2] + 1.2 * (0.8 * ex + 0.6 * ez), drift[3] + 0.686 * (0.8 * ez - 0.6 * ex)); // 樹影那層轉了 37°、縮放 1.2／0.686（DIRT_FS leaf）
         g.uniform1f(m.uGain, K.gain); g.uniform1f(m.uMax, GLASS.light); g.uniform1i(m.uLampN, L.length); g.uniform4fv(m['uLamp[0]'], LP); g.uniform3fv(m['uLampCol[0]'], LC); draw(P.dirt);
       }
     }
