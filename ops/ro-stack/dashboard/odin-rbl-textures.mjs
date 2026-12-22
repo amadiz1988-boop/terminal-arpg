@@ -48,7 +48,7 @@ WebGL.texture = function textureOnce(gl, data, done, ...rest) {
   if (typeof data === 'string') return Texture.load(data, function (ok) {
     if (!ok || gl.isContextLost()) return;
     const canvas = powerOfTwo(this);
-    try { packTexture(upload(gl, canvas, done, rest), canvas.width, canvas.height, Boolean(Configs.get('enableMipmap'))); } catch (e) { console.error('WebGL::texture creation error:', e); } // Utils/WebGL.js:225-227; phone-std B: then the phone packs it (odin-tex-pack.mjs)
+    try { packTexture(upload(gl, canvas, done, rest), canvas.width, canvas.height, { mips: Boolean(Configs.get('enableMipmap')) }); } catch (e) { console.error('WebGL::texture creation error:', e); } // Utils/WebGL.js:225-227; phone-std B: then the phone packs it (odin-tex-pack.mjs)
     canvas.width = canvas.height = 0;
   });
   if (!(data instanceof ArrayBuffer)) return texture.call(this, gl, data, done, ...rest);

@@ -63,7 +63,7 @@ void test('diary (iphone-hang): the first 90 s of the page one row every 5 s, th
 
 void test('live counts (iphone-hang): texture MB from uploads (level 0, mipmaps a third more, storage by layers), taken back on delete', () => {
   const T2 = 0x8069, TA = 0x8c1d, bound = { [T2]: null, [TA]: null };
-  const gl = { TEXTURE_2D: 0x0de1, TEXTURE_2D_ARRAY: 0x8c1a, TEXTURE_BINDING_2D: T2, TEXTURE_BINDING_2D_ARRAY: TA, RGBA: 0x1908, LUMINANCE: 0x1909, R8: 0x8229,
+  const gl = { TEXTURE_2D: 0x0de1, TEXTURE_2D_ARRAY: 0x8c1a, TEXTURE_BINDING_2D: T2, TEXTURE_BINDING_2D_ARRAY: TA, RGBA: 0x1908, LUMINANCE: 0x1909, R8: 0x8229, RGB565: 0x8d62, compressedTexImage2D() {}, copyTexImage2D() {},
     createTexture: () => ({}), deleteTexture() {}, createBuffer: () => ({}), deleteBuffer() {}, getParameter: k => bound[k],
     texImage2D() {}, texStorage3D() {}, generateMipmap() {} };
   const start = live.texBytes;
@@ -81,6 +81,9 @@ void test('live counts (iphone-hang): texture MB from uploads (level 0, mipmaps 
   assert.equal(live.texBytes - start, 8 * 1048576, 'R8 one byte a texel');
   gl.deleteTexture(b); gl.deleteTexture(b);
   assert.equal(live.texBytes - start, 0, 'deleted: taken back once');
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1024, 1024, 0, gl.RGBA, 0x1401, null); gl.compressedTexImage2D(gl.TEXTURE_2D, 0, 0x93b0, 1024, 1024, 0, 1048576, 0); gl.compressedTexImage2D(gl.TEXTURE_2D, 1, 0x93b0, 512, 512, 0, 262144, 1048576);
+  assert.equal(live.texBytes - start, 1048576 + 262144, 'packed in place (phone-std B): the bytes of its levels, not the old ones');
+  gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB565, 0, 0, 1024, 1024, 0); assert.equal(live.texBytes - start, 2 * 1048576, '16-bit colour: two bytes a texel'); gl.deleteTexture(a);
 });
 
 void test('diary (iphone-hang 17:15): the press is written at once with the texture and canvas MB, each entry step after it, context restored too; the server keeps them', () => {

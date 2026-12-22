@@ -39,7 +39,7 @@ export function installGroundFree({ Ground, Texture, Canvas2D = globalThis.Canva
       if (!owned.has(src)) return upload.apply(this, more);
       owned.delete(src); const { width, height } = src;
       const atlas = gl.getParameter(gl.TEXTURE_BINDING_2D); upload.call(this, gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const _ of imagePieces(gl, atlas, src)) { /* 一次送完 */ }
-      packTexture(atlas, width, height);
+      packTexture(atlas, width, height, { atlas: true });
       state.bytes += width * height * 4; src.width = src.height = 0; state.freed++;
       return undefined;
     };
