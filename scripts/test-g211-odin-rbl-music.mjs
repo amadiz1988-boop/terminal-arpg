@@ -476,7 +476,7 @@ void test('app.js: the open click unlocks the element handed to the stage, the l
   // the open click and the stage's music option are wired
   assert.match(APP, /onIntent: on => \{ if \(on\) primeOdinMusic\(\); odinSightIntent\(on\); \},/);
   assert.match(APP, /music: \{ audio: \(\) => \{ odinMusicTaken = true; return odinMusicAudio; \},/);
-  assert.match(APP, /volume: \(\) => \(audioPrefs\.musicEnabled && !audioPrefs\.muted && !serviceMusicActive \? audioPrefs\.musicVolume \/ 100 \* masterGain\(\) : 0\), lobby: \(\) => \$\('#bgm'\)/);
+  assert.match(APP, /volume: \(\) => \(audioPrefs\.musicEnabled && !audioPrefs\.muted && !serviceMusicActive \? audioPrefs\.musicVolume \/ 100 \* masterGain\(\) \* \(odinStrike\?\.hush\(\) \?\? 1\) : 0\), lobby: \(\) => \$\('#bgm'\)/); // 諸神黃昏斷界出招時壓低音樂；沒載＝乘 1
 });
 
 // ---- the record: the music of the covered maps, all shared with the deployed /ro/client/bgm/ files, no object of its own -------------------------------------------------

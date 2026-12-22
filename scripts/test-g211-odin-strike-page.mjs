@@ -1,0 +1,174 @@
+// G8L-211 諸神黃昏斷界接進正式頁面（g211-odin-strike prompt.txt R40）。真 Chromium＋真 index.html＋真 app.js＋真舞台（odin-rbl-stage.mjs 原始碼樹）＋真斷界模組；
+// 假的只有三樣：Native 的推送與指令受理（scripts/lib/odin-sight-browser.mjs）、地圖資料（LOAD_MAP 由測試回答，同 test-g211-odin-resume-freeze.mjs）、圖檔（CI 沒有客戶端素材）。
+// 期望的出處＝R40 條文與 docs/g211/notify-wire-protocol.md「諸神黃昏斷界」，寫在每一項。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, test } from 'node:test';
+import { closeSharedBrowser, openSightPage } from './lib/odin-sight-browser.mjs';
+import { describeLeaks, leakProbe, leaks } from './lib/leak-probe.mjs';
+
+after(closeSharedBrowser);
+const SELF = 3, BOSS = 1096, MAP = 'prt_fild08'; // SELF：測試帳號（world-tree-browser-fixture accountId），視野裡主角的編號就是帳號編號
+// 舞台載進來之前先換掉要素材的兩處：地圖資料＝400×400 可走平地；場景＝一片底色＋畫實體，前後照原廠走後製（MapRenderer.js:312、:427）
+const PATCH = `import Thread from '/vendor/rbl/Core/Thread.js'; import MapRenderer from '/vendor/rbl/Renderer/MapRenderer.js'; import Altitude from '/vendor/rbl/Renderer/Map/Altitude.js'; import EntityManager from '/vendor/rbl/Renderer/EntityManager.js';
+import Camera from '/vendor/rbl/Renderer/Camera.js'; import PostProcess from '/vendor/rbl/Renderer/Effects/PostProcess.js'; import Session from '/vendor/rbl/Engine/SessionStorage.js'; import Renderer from '/vendor/rbl/Renderer/Renderer.js';
+const send = Thread.send, fog = { use: false, near: 0, far: 1, color: [0, 0, 0] };
+Thread.send = (type, data, callback) => { if (type !== 'LOAD_MAP') return send(type, data, callback); setTimeout(() => { Altitude.init({ width: 400, height: 400, cells: new Float32Array(400 * 400 * 5) }); callback(true); }, 200); return 0; };
+MapRenderer.onRender = (tick, gl) => { window.__frames = (window.__frames ?? 0) + 1; PostProcess.prepare(gl); Camera.update(tick); gl.clearColor(0.3, 0.45, 0.2, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); EntityManager.render(gl, Camera.modelView, Camera.projection, fog, false); PostProcess.render(gl); };
+window.__rbl = { EntityManager, Session, Renderer, Camera, MapRenderer };`;
+const bmp = (w, h, v = 255) => { const row = Math.ceil(w * 3 / 4) * 4, b = Buffer.alloc(54 + row * h, v); b.fill(0, 0, 54); b.write('BM'); b.writeUInt32LE(b.length, 2); b.writeUInt32LE(54, 10); b.writeUInt32LE(40, 14); b.writeInt32LE(w, 18); b.writeInt32LE(h, 22); b.writeUInt16LE(1, 26); b.writeUInt16LE(24, 28); return b; };
+const picture = p => (p.includes('strike-name') ? bmp(1536, 1024, 0) : p.includes('strike-digits') ? bmp(1024, 1024, 0) : p.includes('/sky/') ? bmp(64, 64, 120) : p.includes('tw-damage') ? bmp(339, 81) : p.includes('lens') ? bmp(32, 128) : p.includes('bg') ? bmp(70, 60) : bmp(10, 13));
+const DASHBOARD = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8'), from = DASHBOARD.indexOf("'content-security-policy':"), CSP = DASHBOARD.slice(from).split('"')[1]; // 正式機的內容安全政策原文
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function open({ strike, leak = false } = {}) {
+  const s = await openSightPage({ viewport: { width: 320, height: 568 }, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}` : text) });
+  const { page } = s, asked = [], sent = []; let ss = 0, seq = 0, answer = null;
+  if (leak) await page.addInitScript(leakProbe);
+  page.on('request', r => { const p = new URL(r.url()).pathname; if (/strike/.test(p) && p !== '/odin-strike-camera.mjs') asked.push(p); }); // odin-strike-camera.mjs 是舞台打包檔的一部分（鏡頭接法），不是斷界開了才載的那幾支
+  await page.route(u => u.pathname === '/', async route => { const r = await route.fetch(); await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': CSP } }); });
+  await page.addInitScript(() => { window.__csp = []; addEventListener('securitypolicyviolation', e => window.__csp.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`)); });
+  await page.route('**/__patch.mjs', route => route.fulfill({ contentType: 'text/javascript', body: PATCH }));
+  await page.route('**/ro/client/**', route => { const p = new URL(route.request().url()).pathname; if (p === '/ro/client/rbl/scope.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ scope: { maps: [MAP, 'prt_fild07'] }, tables: {} }) }); if (/\/(sky|damage)\//.test(p)) return route.fulfill({ contentType: 'image/bmp', body: picture(p) }); return route.fulfill({ status: 404, body: '' }); });
+  await page.route('**/ro/data/map-info/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ monsters: [{ id: 1002, isBoss: false }], bossMonsters: [{ id: BOSS, isBoss: true }] }) }));
+  await page.route('**/ownership/commands', route => {
+    const data = route.request().method() === 'POST' ? JSON.parse(route.request().postData() || '{}') : {}; if (data.action !== 'odin_strike') return route.fallback();
+    sent.push(data); const no = answer?.(data); return route.fulfill({ status: no?.status ?? 202, contentType: 'application/json', body: JSON.stringify(no?.body ?? { command: { commandId: data.commandId, charId: 9, seq: ++seq, action: 'odin_strike', status: 'QUEUED' } }) });
+  });
+  const beat = setInterval(() => s.raw('heartbeat', JSON.stringify({ timestamp: Date.now() })), 8000);
+  const diag = () => s.evaluate(() => odinStrike?.diagnostics() ?? null), poll = s.until; // eslint-disable-line no-undef
+  const until = (name, fn, ms = 40000) => poll(name, fn, ms).catch(async error => { throw new Error(`${error.message}：${JSON.stringify(await diag().catch(() => null))}`); }); // 逾時時附上當下的狀態
+  const say = (data, status, extra = {}) => s.raw('command', JSON.stringify({ characterId: 9, command: { commandId: data.commandId, charId: 9, seq: ++seq, action: 'odin_strike', status, reasonCode: null, ...extra } }));
+  const t = Object.assign(s, { asked, sent, diag, refuse: fn => { answer = fn; }, power: f => s.delta({ strike: f }), until,
+    base(map = MAP, at = [200, 200]) { ss = 0; s.sight({ k: 'base', ss: 0, why: 'MAP', map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
+    send: (...ev) => s.ev(++ss, ...ev.map(e => ({ at: Date.now(), ...e }))),
+    herd(n, from = 5000, { cls = 1002, x = 197, y = 196 } = {}) { const ids = Array.from({ length: n }, (_, i) => from + i); t.send(...ids.map((id, i) => ({ e: 'in', id, kd: 'mob', cls, x: x + i % 7, y: y + Math.floor(i / 7), dir: 0, st: 0, spd: 400, opt: 0, lv: 1, src: 'sight' }))); return ids; },
+    dead: ids => t.send(...ids.map(id => ({ e: 'out', id, why: 1 }))),
+    // 收據照 docs/g211/notify-wire-protocol.md：每隻十段、每段三個位元組大端、base64；這裡每段都是 7000（同 scripts/g211-tt/command-examples.mjs）
+    confirm: (data, ids, miss = []) => say(data, 'CONFIRMED', { receipt: { strike: { ms: 6920, power: 0, total: ids.length * 70000, ids, crit: ids.map(() => 1), hits: 'ABtY'.repeat(10 * ids.length), miss } } }),
+    reject: (data, reasonCode) => say(data, 'REJECTED', { reasonCode }),
+    // Legacy 自己的實體：alive＝還站著；dying＝正在播死亡動作（或已經移走）
+    mobs: ids => s.evaluate(ids => { const E = window.__rbl.EntityManager; return ids.map(id => { const e = E.get(id); return e && e.action !== e.ACTION.DIE && !e.remove_tick ? 'alive' : 'dying'; }); }, ids),
+    ui: () => s.evaluate(() => ['.odin-minimap', '.odin-fs-bar', '.entity-overlay'].map(q => { const e = document.querySelector('.combat-window ' + q); return e ? [getComputedStyle(e).visibility, (e.getAttribute('style') ?? '').includes('visibility')] : null; })),
+    async drag([x0, y0] = [70, 420], [x1, y1] = [245, 190], { hold = false, slow = 0 } = {}) { await page.mouse.move(x0, y0); await page.mouse.down(); for (let i = 1; i <= 14; i++) { await page.mouse.move(x0 + (x1 - x0) * i / 14, y0 + (y1 - y0) * i / 14); if (slow) await wait(slow); } if (!hold) await page.mouse.up(); },
+    async full() { // 眼睛全開 → 全螢幕
+      const n = s.posts.length; await s.click(); await s.waitPosts(n + 1); s.receipt(s.posts.at(-1)); s.eye(true); t.base(); if (strike !== undefined) t.power(strike); await until('地圖畫出來', () => s.evaluate(() => odinRblStage?.ready?.() === true)); // eslint-disable-line no-undef
+      for (let i = 0; i < 20 && (await s.eyeState()).level !== 'full'; i++) { await wait(1200); if ((await s.eyeState()).level === 'half') await s.click(); } assert.equal((await s.eyeState()).level, 'full'); await wait(1500); await s.evaluate(() => document.querySelector('.odin-fs-full').click()); await until('全螢幕', () => s.evaluate(() => document.documentElement.classList.contains('odin-fs'))); await wait(400); },
+    ready: () => until('霧出現、可以出招', async () => (await diag())?.armed),
+    async cast(ids) { await t.ready(); const n = sent.length; await t.drag(); await until('送出指令', () => sent.length > n); t.confirm(sent.at(-1), ids); t.power({ n: 0, full: 80 }); await until('定格', async () => (await diag()).frozen); return sent.at(-1); },
+    done: () => until('演完', async () => (await diag()).mode === 'idle'),
+    async bye() { clearInterval(beat); await s.close(); } });
+  await s.enter(); return t;
+}
+
+test('總開關關著（f.strike 是 null）：和沒有這個功能一模一樣——不下載任何檔、不建貼圖／緩衝／程式／監聽器／觀察器／計時器；開了才載，再關掉全部還回去（R40-1）', { timeout: 180000 }, async () => {
+  const s = await open({ strike: null, leak: true });
+  try {
+    await s.full(); s.herd(20); await wait(1500);
+    // 沒有新東西：再推幾次 null 與別的欄位，建立數與存活數都不動（計時器與每幀那幾種本來就一直有，不比）
+    const KINDS = ['tex', 'buf', 'fb', 'rb', 'prog', 'sh', 'vao', 'listener', 'observer', 'interval', 'audioctx', 'worker', 'bitmap', 'canvas', 'image', 'objurl'], snap = async () => { const { live, made } = await s.evaluate(() => window.__leak.snapshot()); return Object.fromEntries(KINDS.map(k => [k, ['canvas', 'image'].includes(k) ? [0, made[k] ?? 0] : [live[k] ?? 0, made[k] ?? 0]])); }; // 畫布與圖的存活數看瀏覽器何時回收，只比建立數
+    const own = async () => { const { site } = await s.evaluate(() => window.__leak.snapshot()); return Object.entries(site).filter(([k, v]) => v > 0 && k.includes('odin-strike') && KINDS.includes(k.split(' ')[0]) && !/^(canvas|image) /.test(k)).map(([k, v]) => `${k}×${v}`); }; // 斷界的檔建的、還沒還的（建立點）
+    await wait(3000); for (let last = null, now = await snap(); JSON.stringify(now) !== JSON.stringify(last); now = await snap()) { last = now; await wait(1500); } // 遊戲自己的先建完：全螢幕滿 3 秒會先編沉浸要用的（odin-hunt-stage.mjs warmUp）
+    const before = await snap(); for (let i = 0; i < 3; i++) { s.power(null); s.delta({ hp: [90 + i, 100] }); await wait(300); }
+    assert.deepEqual(await snap(), before, '關著時多建了東西'); assert.deepEqual(await own(), []); assert.deepEqual(s.asked, [], '關著時去要了斷界的檔'); assert.equal(await s.evaluate(() => odinStrike === null && odinStrikeLoad === null), true); // eslint-disable-line no-undef
+    assert.equal(await s.evaluate(() => document.querySelectorAll('[class*="odin-strike"]').length), 0);
+    // 開了：這支測試不是瞎的——檔案、監聽器、貼圖都出現；再關掉：監聽器、觀察器、貼圖回到原本，畫面上沒有留下東西
+    s.power({ n: 70, full: 80 }); await s.until('載好、備好', async () => (await s.diag())?.prepared); const on = await snap(); assert.ok(s.asked.includes('/odin-strike-link.mjs') && s.asked.includes('/ro/client/sky/strike-name.webp')); assert.ok(on.listener[0] > before.listener[0] && on.tex[0] > before.tex[0]); assert.ok((await own()).length > 5);
+    s.power(null); await s.until('收掉', async () => !(await s.diag()).loaded); await wait(500); assert.deepEqual((await own()).filter(k => !/^(prog|sh|vao|tex) odin-strike-ready/.test(k)), [], '關掉後沒還完'); // 霧自己那個 WebGL 環境整個丟掉（loseContext），裡面的不用一個個刪 assert.equal(await s.evaluate(() => document.querySelectorAll('[class*="odin-strike"]').length), 0); assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
+test('整條走一次：推神力 → 霧 → 拖 → 放手才送指令 → CONFIRMED → 死亡先扣住 → 第 10 段才倒 → 神力歸 0、介面還原（R40 證據一、R40-4）', { timeout: 180000 }, async () => {
+  const s = await open({ strike: { n: 30, full: 80 } });
+  try {
+    await s.full(); const ids = s.herd(21); await wait(400); assert.equal((await s.diag()).loaded, false, '沒到七成：不載圖');
+    s.power({ n: 80, full: 80 }); await s.ready(); const ui = await s.ui(); await s.drag(undefined, undefined, { hold: true }); await wait(400); assert.equal((await s.diag()).mode, 'draw'); assert.equal(s.sent.length, 0, '手指沒放＝不送'); await s.page.mouse.up(); await s.until('送出指令', () => s.sent.length === 1);
+    const { action, commandId, viewerToken, tempo, ...rest } = s.sent[0]; assert.deepEqual([action, tempo, rest], ['odin_strike', 'std', {}], '指令只有這幾欄（persistent_agent_commands.json 不收多的）'); assert.match(commandId, /^[0-9a-f-]{36}$/); assert.equal(viewerToken, s.posts.at(-1).viewerToken, '和 odin_eye 同一個 token');
+    s.confirm(s.sent[0], ids.slice(0, 20), [ids[20]]); s.power({ n: 0, full: 80 }); await s.until('定格', async () => (await s.diag()).frozen); assert.deepEqual((await s.ui()).filter(Boolean).map(v => v[0]), ['hidden', 'hidden', 'hidden'], '介面一起被切：先收起來'); const frames = await s.evaluate(() => window.__frames); await wait(400); assert.equal(await s.evaluate(() => window.__frames), frames, '定格時不畫場景');
+    s.dead(ids.slice(0, 20)); await s.until('扣住', async () => (await s.diag()).held === 20); assert.deepEqual([...new Set(await s.mobs(ids))], ['alive'], '死亡先到：一隻都還沒倒'); await s.evaluate(ids => { const E = window.__rbl.EntityManager, log = window.__log = [], tick = () => { log.push([odinStrike.diagnostics().held, ids.filter(id => { const e = E.get(id); return !e || e.action === e.ACTION.DIE || e.remove_tick; }).length]); if (log.length < 4000) requestAnimationFrame(tick); }; tick(); }, ids.slice(0, 20)); // eslint-disable-line no-undef
+    await s.until('合上', async () => !(await s.diag()).frozen); assert.deepEqual(await s.ui(), ui, '合上那一刻介面一模一樣');
+    await s.until('小數字跳完', async () => (await s.diag()).held === 0); const log = await s.evaluate(() => window.__log), steps = [...new Set(log.map(([h]) => h))]; assert.ok(steps.length >= 3 && steps.every((h, i) => !i || h < steps[i - 1]), `一隻一隻倒，不是一起倒：${steps}`); assert.ok(log.every(([h, down]) => h + down === 20), '扣著的＋倒下的＝全部，一隻不少');
+    assert.deepEqual([...new Set(await s.mobs(ids.slice(0, 20)))], ['dying']); assert.deepEqual(await s.mobs([ids[20]]), ['alive'], '王怪免疫：不倒'); await s.done(); const d = await s.diag(); assert.deepEqual([d.power, d.held, d.cast, d.ready.level], [{ n: 0, full: 80 }, 0, null, 0]); s.power({ n: 20, full: 80 }); await wait(300); assert.equal((await s.diag()).power.n, 20, '落下後這招打倒的算進下一次'); assert.deepEqual(s.errors, []); assert.deepEqual((await s.evaluate(() => window.__csp)).filter(v => v.includes('strike')), [], '正式機的 CSP 底下沒有東西被擋');
+  } finally { await s.bye(); }
+});
+
+test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式的鏡頭', { timeout: 300000 }, async t => {
+  const s = await open({ strike: { n: 80, full: 80 } });
+  try {
+    await s.full();
+    await t.test('打得到幾隻：身邊 14 格內、畫面裡、自己可打的一般怪；太遠的、王、別人先打的不算（R32；伺服器的名單 Native odin_strike.cpp odin_strike_aim）', async () => {
+      const prey = async () => (await s.diag()).ready.prey, near = s.herd(11), far = s.herd(3, 5100, { x: 215, y: 200 }), boss = s.herd(4, 5200, { cls: BOSS, y: 199 }), theirs = s.herd(4, 5300, { y: 201 });
+      s.send({ e: 'in', id: 700, kd: 'pc', cls: 0, x: 203, y: 203, dir: 0, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight', nm: 'Other' }, ...theirs.map(id => ({ e: 'act', s: 700, t: id, amo: 400, dmo: 300, dmg: 5, dmg2: 0, div: 1, ty: 0 })));
+      await s.until('數到 11 隻', async () => (await prey()) === 11); await wait(1200); const d = await s.diag(); assert.deepEqual([d.ready.prey, d.ready.crowd, d.ready.fog, d.armed], [11, false, false, false], '不夠 12 隻：沒有霧'); assert.equal(await s.evaluate(() => document.querySelectorAll('.combat-window button [class*="strike"]').length), 0, '按鈕上不加東西（R41-A）'); await s.drag(); await wait(200); assert.equal(s.sent.length, 0);
+      const one = s.herd(1, 5400, { x: 204, y: 198 }); await s.ready(); assert.equal(await prey(), 12, '第 12 隻：霧來了'); s.send(...[near, far, boss, theirs, one, [700]].flat().map(id => ({ e: 'out', id, why: 0 }))); await s.until('怪走光：霧退掉', async () => !(await s.diag()).ready.fog);
+    });
+    await t.test('手勢：霧沒出現完全照舊（拖＝轉鏡頭、戰況可以選字）；霧出現＝出招優先；兩種之間不互相誤觸（R40-2）', async () => {
+      await s.evaluate(() => { odinRblStage.glassClaims = () => false; getSelection().removeAllRanges(); }); // 天氣剛好讓玻璃有水或霧時，拖曳是擦玻璃；沒有霧時滑鼠拖過會選到戰況的字、下一次就轉不動鏡頭（主線原本就這樣，和斷界無關） // eslint-disable-line no-undef
+      const angle = () => s.evaluate(() => window.__rbl.Camera.angleFinal[1]), quiet = await angle(); await s.drag([70, 420], [245, 420], { slow: 30 }); await wait(200); const turned = await angle(); assert.notEqual(turned, quiet, '沒有怪＝沒有霧：拖曳照舊轉鏡頭'); assert.equal((await s.diag()).mode, 'idle'); const picks = () => s.evaluate(() => getComputedStyle(document.querySelector('.combat-window #log')).userSelect); assert.notEqual(await picks(), 'none', '沒有霧：戰況照樣可以選字');
+      await s.evaluate(() => { const i = document.createElement('input'); i.id = 'typing'; i.value = '打字中'; i.style.cssText = 'position:fixed;left:0;top:0;width:40px;z-index:99'; document.body.append(i); i.focus(); i.setSelectionRange(1, 2); });
+      s.herd(20); await s.ready(); assert.equal(await picks(), 'none', '霧出現：拖曳不選字（選到字之後，下一刀會被瀏覽器當成拖走那段字而取消）'); await s.page.keyboard.type('X'); assert.equal(await s.evaluate(() => { const i = document.getElementById('typing'), v = i.value; i.remove(); return v; }), '打X中', '正在打字的地方不受影響');
+      await s.drag([70, 420], [245, 420], { hold: true, slow: 30 }); await wait(200); assert.equal((await s.diag()).mode, 'draw'); assert.equal(await angle(), turned, '霧出現：鏡頭不動'); await s.page.mouse.move(80, 420); await s.page.mouse.move(88, 420); await s.page.keyboard.press('Escape'); await s.evaluate(() => window.dispatchEvent(new Event('blur'))); await s.page.mouse.up(); await wait(500); assert.deepEqual([s.sent.length, (await s.diag()).mode], [0, 'idle'], '切走＝取消，不送');
+      await s.ready(); await s.page.locator('.odin-fs-fold').click(); assert.equal(await s.evaluate(() => document.querySelector('.odin-fs-bar').classList.contains('is-folded')), true, '霧底下的按鈕照樣按得到'); await s.page.locator('.odin-fs-fold').click(); assert.deepEqual(s.errors, []);
+    });
+    await t.test('該收起來就收起來：空拍機、城鎮搖桿、補給中、視窗蓋住——霧退掉、不能出招；好了自己回來（R40-2）', async () => {
+      const gone = async name => { await s.until(`${name}：霧退掉`, async () => !(await s.diag()).ready.fog); await s.drag(); await wait(200); assert.equal(s.sent.length, 0, `${name}：不能出招`); };
+      const cases = {
+        空拍機: [() => s.evaluate(() => { window.__d = odinRblStage.drone; odinRblStage.drone = () => ({}); }), () => s.evaluate(() => { odinRblStage.drone = window.__d; })], // eslint-disable-line no-undef
+        城鎮搖桿: [() => s.delta({ explore: { allowed: true, dir: null, near: [] } }), () => s.delta({ explore: { allowed: false, dir: null, near: [] } })],
+        補給中: [() => s.delta({ phase: 'SUPPLY', running: true }), () => s.delta({ phase: 'AUTO_FARM', running: true })],
+        視窗蓋住: [() => s.evaluate(() => { const e = document.createElement('div'); e.id = 'over'; e.style.cssText = 'position:fixed;inset:20% 0 0;z-index:60;background:#222'; document.body.append(e); }), () => s.evaluate(() => document.getElementById('over').remove())],
+      };
+      for (const [name, [on, off]] of Object.entries(cases)) { await s.ready(); await on(); await gone(name); await off(); } await s.ready(); assert.deepEqual(s.errors, []);
+    });
+    await t.test('伺服器拒絕（怪不到 8 隻、神力不足）與指令沒被受理：畫面收回、不演傷害、介面還原、神力還在，只說白話、沒有英文代碼（R40-5）', async () => {
+      const ui = await s.ui(), notice = () => s.evaluate(() => document.querySelector('#automationNotice').textContent), want = { ODIN_STRIKE_NO_TARGET: '附近的怪物不夠多', ODIN_STRIKE_NOT_READY: '神力還沒滿', NOT_A_KNOWN_CODE: null };
+      for (const [how, code] of [['push', 'ODIN_STRIKE_NO_TARGET'], ['push', 'ODIN_STRIKE_NOT_READY'], ['post', 'ODIN_STRIKE_NOT_READY'], ['push', 'NOT_A_KNOWN_CODE']]) {
+        await s.evaluate(() => { document.querySelector('#automationNotice').textContent = ''; }); if (how === 'post') s.refuse(() => ({ status: 409, body: { error: code, code, admission: 'refused' } })); await s.ready(); const n = s.sent.length; await s.drag(); await s.until('送出', () => s.sent.length > n); if (how === 'push') { await wait(200); s.reject(s.sent.at(-1), code); } s.refuse(null);
+        await s.until('收回', async () => { const d = await s.diag(); return d.mode === 'idle' && !d.frozen; }); const text = await notice(); assert.ok(text.length > 3 && !/[A-Za-z]/.test(text), `${code}：「${text}」`); if (want[code]) assert.ok(text.includes(want[code]), text); const d = await s.diag(); assert.deepEqual([d.numbers.most, d.held, d.cast, d.power.n], [0, 0, null, 80]); assert.deepEqual(await s.ui(), ui);
+      }
+      await s.ready(); assert.deepEqual(s.errors, [], '收回之後可以再出招');
+    });
+    await t.test('沉浸模式：手指按下鏡頭慢慢停住、整刀不換鏡，演完從同一個地方接著走；霧出現後不離場、不分格、沒有小視窗（R40-3）', async () => {
+      const cam = () => s.evaluate(() => { const C = window.__rbl.Camera; return [C.angle[0], C.angle[1], C.zoom]; }); await s.page.locator('.odin-fs-immersive').click(); await s.until('導演接手', () => s.evaluate(() => odinRblStage.diagnostics().immersive.on)); await s.ready(); // eslint-disable-line no-undef
+      await s.evaluate(() => { const C = window.__rbl.Camera, log = window.__cam = [], tick = () => { const d = odinRblStage.diagnostics().immersive, k = odinStrike.diagnostics(); log.push({ t: performance.now(), at: [C.angle[0], C.angle[1], C.zoom], cuts: d.cuts, away: d.departing || d.comic !== null || d.pip || d.pipShown, mode: k.mode, beat: k.beat }); window.__camOn = requestAnimationFrame(tick); }; tick(); }); // eslint-disable-line no-undef
+      const n = s.sent.length; await s.drag(undefined, undefined, { hold: true }); await wait(1000); const held = await cam(); await wait(400); assert.deepEqual(await cam(), held, '按著：鏡頭停住'); await s.page.mouse.up(); await s.until('送出', () => s.sent.length > n); const ids = Array.from({ length: 20 }, (_, i) => 5000 + i); s.confirm(s.sent.at(-1), ids); s.power({ n: 0, full: 80 }); await s.until('定格', async () => (await s.diag()).frozen); s.dead(ids);
+      await s.until('合上', async () => !(await s.diag()).frozen); assert.deepEqual(await cam(), held, '合上那一刻鏡頭還在原地：活的畫面和定格的那一張對得上'); await s.done(); await s.until('鏡頭又走了', async () => (await cam()).some((v, i) => Math.abs(v - held[i]) > 1e-3)); const log = await s.evaluate(() => { cancelAnimationFrame(window.__camOn); return window.__cam; });
+      const from = log.findIndex(r => r.mode === 'draw'), end = log.findIndex((r, i) => i > from && r.mode === 'idle'); assert.ok(from > 0 && end > from); assert.equal(log[end].cuts, log[from].cuts, '從按下到總傷害、癒合演完：一鏡都不換'); assert.ok(log.slice(log.findIndex(r => r.beat === 'roll' || r.beat === 'sum'), end).every(r => r.at.every((v, k) => v === held[k])), '數字、總傷害、斷痕都貼在畫面上：鏡頭不動'); assert.ok(log.slice(0, end).every(r => !r.away), '霧出現到演完：主角一直在主畫面，沒有離場、分格、小視窗');
+      for (let i = end; i < log.length && log[i].cuts === log[from].cuts; i++) { const d = log[i].at.map((v, k) => Math.abs(v - log[i - 1].at[k])); assert.ok(d[0] < 3 && Math.min(d[1], 360 - d[1]) < 3 && d[2] < held[2] * 0.05, `接回去沒有跳：${d}`); }
+    });
+    assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
+test('中途出事：換圖、斷線、關眼、切背景、主角倒地——扣住的死亡立刻放出、介面還原，之後的死亡不再扣，沒有打不死的怪（R40-4，每種各一條）', { timeout: 300000 }, async t => {
+  const s = await open({ strike: { n: 80, full: 80 } });
+  try {
+    await s.full(); const ui = await s.ui(); let from = 5000;
+    const cases = {
+      換圖: () => s.base('prt_fild07'), 瞬移: () => s.base(), 主角倒地: () => s.send({ e: 'out', id: SELF, why: 1 }),
+      切背景: () => s.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }),
+      關眼: () => s.evaluate(() => odinDamageView.close()), 斷線: () => s.dropStream(), // eslint-disable-line no-undef
+    };
+    for (const [name, act] of Object.entries(cases)) await t.test(name, async () => {
+      const ids = s.herd(20, from += 100); s.power({ n: 80, full: 80 }); await s.cast(ids); s.dead(ids.slice(0, 15)); await s.until('扣住', async () => (await s.diag()).held === 15); assert.equal((await s.mobs(ids)).includes('dying'), false);
+      const seen = s.evaluate(ids => { const E = window.__rbl.EntityManager, get = E.get, dead = window.__dead = new Set(), was = ids.map(id => [id, get.call(E, id)]); for (const [id, e] of was) { const remove = e.remove; e.remove = function (...a) { if (a[0] === 1) dead.add(id); return remove.apply(this, a); }; } }, ids); await seen; // Legacy 的 onEntityVanish 對每隻叫 entity.remove(死亡)
+      await act(); await s.until('放出', async () => (await s.diag())?.held === 0 && !(await s.diag()).frozen); assert.equal(await s.evaluate(() => window.__dead.size), 15, `${name}：扣住的 15 隻要全部交給 Legacy`); assert.deepEqual(await s.ui().then(v => v.map(x => x?.[1] ?? false)), ui.map(x => x?.[1] ?? false), '介面還回去（沒有留下 visibility）');
+      if (name === '主角倒地') { s.dead(ids.slice(15)); await s.until('之後的死亡', () => s.evaluate(() => window.__dead.size === 20)); assert.equal((await s.diag()).held, 0, '這一刀不再扣'); await s.done(); s.herd(20, 9000); s.power({ n: 80, full: 80 }); await wait(800); assert.equal((await s.diag()).ready.prey, 0, '倒在地上：身邊有怪也不能出招'); s.base(); await s.until('重新進場', () => s.evaluate(() => odinRblStage.ready())); } // eslint-disable-line no-undef
+      if (name === '換圖') { await s.until('新圖', () => s.evaluate(() => odinRblStage.ready())); s.base(); s.herd(20, 9000); s.power({ n: 80, full: 80 }); await s.ready(); } // 地圖還在載，怪和神力就到了，之後沒有別的事件：畫好就要有霧 // eslint-disable-line no-undef
+      if (name === '切背景') { await s.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await wait(200); }
+      if (name === '關眼') { s.eye(false); await wait(2500); await s.full(); }
+      assert.equal((await s.diag()).mode, 'idle');
+    });
+    assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
+export const ROUNDS = 6;
+test('連續 6 刀：每一刀演完全部還回去（貼圖、緩衝、程式、監聽器、計時器、聲音…同 test-g211-leak-guard.mjs 的判定）', { timeout: 300000 }, async () => {
+  const s = await open({ strike: { n: 10, full: 80 }, leak: true });
+  try {
+    await s.full(); const rounds = [];
+    for (let i = 0; i < ROUNDS; i++) { const ids = s.herd(20, 5000 + i * 100); s.power({ n: 80, full: 80 }); await s.cast(ids); s.dead(ids); await s.done(); await s.until('放掉', async () => !(await s.diag()).loaded); await wait(300); await s.page.requestGC?.(); rounds.push(await s.evaluate(() => window.__leak.snapshot())); }
+    const list = leaks(rounds); assert.deepEqual(list.map(l => l.kind), [], describeLeaks(list)); const made = rounds.at(-1).made.tex - rounds.at(-2).made.tex; assert.ok(made > 5 && made < 60, `一刀建 ${made} 張貼圖`); assert.deepEqual(s.sent.map(d => d.tempo), ['std', ...Array(ROUNDS - 1).fill('short')], '五分鐘內再出招走短版'); assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
