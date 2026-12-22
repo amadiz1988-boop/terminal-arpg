@@ -19,8 +19,8 @@ const loadSkillTree = () => (skillTreePromise ??= (globalThis.CommandTracking?.r
 // Avoid list (G8L-211): monsters of the farm map come from the map-info detail the map page already serves; names and icons
 // from the shared asset resolver. Resource monsters and plants are listed too (Native farms them unless avoided).
 const MAP_ID = /^[a-z0-9_]{1,31}$/;
-const loadMapMonsters = (map) => (globalThis.CommandTracking?.readClassicAsset('/ro/data/map-info/' + map + '.json', {cache: 'default'}) ??
-  readJson(fetch, '/ro/data/map-info/' + map + '.json', {cache: 'default'}))
+const loadMapMonsters = (map) => (globalThis.CommandTracking?.readClassicAsset('/ro/data/map-info/' + map + '.json', {cache: 'no-cache'}) ??
+  readJson(fetch, '/ro/data/map-info/' + map + '.json', {cache: 'no-cache'}))
   .then((detail) => [...new Map((detail?.monsters ?? []).filter((m) => Number.isSafeInteger(Number(m?.id)) && Number(m.id) > 0)
     .map((m) => [Number(m.id), { id: Number(m.id), name: m.name, level: Number(m.level) || 0, count: Number(m.count) || 0,
       isMvp: m.isMvp === true, isBoss: m.isBoss === true, isResource: m.isResource === true }])).values()]
