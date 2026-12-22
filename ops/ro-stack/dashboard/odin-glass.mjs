@@ -64,7 +64,7 @@ export function cameraAxes(cam) {
   return { right: (cam && unit2(cam[0], cam[8])) || [1, 0], up: (cam && unit2(cam[1], cam[9])) || [0, 1] }; // 缺值／全 0＝NaN 或 0 長＝朝北
 }
 const FOG_CLIMATE = Object.freeze({ snow: 1.4, tropic: 1.2, desert: 0.5 }); // 冷、濕的地圖霧厚，沙漠薄（PLAN §3、§4）
-const NONE = Object.freeze({ facing: 0, fog: 0, mist: 0, sand: 0, flare: 0, ghost: 0, dirt: 0, sheen: 0, pane: 0, bokeh: 0, slant: 0, sun: [0.5, 1.6], sunCol: [1, 1, 1], fogCol: [0.86, 0.85, 0.83], key: Object.freeze({ dir: [0, -1, 0], col: [1, 1, 1], sky: 0, skyCol: [1, 1, 1], gain: 0, moon: 0, at: [0.5, 1.6] }) });
+const NONE = Object.freeze({ facing: 0, fog: 0, mist: 0, sand: 0, flare: 0, ghost: 0, dirt: 0, sheen: 0, pane: 0, bokeh: 0, slant: 0, sun: [0.5, 1.6], sunCol: [1, 1, 1], fogCol: [0.86, 0.85, 0.83], key: Object.freeze({ dir: [0, -1, 0], col: [1, 1, 1], sky: 0, skyCol: [1, 1, 1], gain: 0, soft: 0, moon: 0, at: [0.5, 1.6] }) });
 // 鏡頭的三個世界方向（uEnv）：畫面右、畫面上、鏡頭背後（右×上；Legacy 世界座標上方是 -y），和眼睛的位置（x、z）。沒有鏡頭＝朝北俯視 60°。
 export function cameraFrame(cam) {
   const n = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
@@ -104,10 +104,10 @@ export function glassParams(env, wet, { vendor = false, strength = STRENGTH[DEFA
     fogCol: mix3(mix3([0.86, 0.85, 0.83], [0.45, 0.5, 0.62], night), sunCol.map(c => c * 0.92), 0.25 * flare),
   };
   // 環境倒影的光（12/22）：白天是太陽（sheen）、夜裡是月亮（方位對面、仰角 35°，同 odin-gfx sunL）；仰角 −3°～−5° 兩邊都是 0，換手不跳。dir／col 主光方向與顏色，sky／skyCol 其他方向的天光
-  // （相對主光；陰天沒有主光、整片天一樣亮），gain 倒影多亮；moon／at：月光照亮玻璃上的灰（同太陽：在鏡頭前方才明顯）
+  // （相對主光；陰天沒有主光、整片天一樣亮），gain 倒影多亮、soft 邊緣散開（夜裡沒有強光源：中控 12/22 看樣片「像一團團貼上去的煙」，減半並放軟）；moon／at：月光照亮玻璃上的灰（同太陽：在鏡頭前方才明顯）
   const day = elev > -4, moon = smooth(5, 12, -elev), mh = [-sh[0], -sh[1]], ahead = smooth(-0.3, 0.5, up[0] * mh[0] + up[1] * mh[1]);
   out.key = { dir: day ? sunVector(Math.max(elev, 2), az) : sunVector(35, az + 180), col: day ? sunCol.map(c => c * clearSky) : [0.62 * clearSky, 0.74 * clearSky, clearSky], sky: mix(1, day ? mix(0.3, 0.1, noon) : 0.25, clearSky), skyCol: mix3([0.72, 0.84, 1], [0.4, 0.5, 0.75], night),
-    gain: 0.2 * (day ? Math.max(out.sheen, 0.55 * sunUp) : 0.8 * moon), moon: 0.45 * moon * clearSky * mix(0.3, 1, ahead), at: [0.5 + 0.38 * (right[0] * mh[0] + right[1] * mh[1]), 1.12] };
+    gain: 0.2 * (day ? Math.max(out.sheen, 0.55 * sunUp) : 0.4 * moon), soft: day ? 0 : 1, moon: 0.45 * moon * clearSky * mix(0.3, 1, ahead), at: [0.5 + 0.38 * (right[0] * mh[0] + right[1] * mh[1]), 1.12] };
   out.on = rain > 0.005 || w > 0.005 || fog > 0.02 || out.mist > 0.02 || out.sand > 0.02 || out.sheen > 0.02 || out.pane > 0.02; // 太陽在地平線上就有反光（≥ 光暈、髒污出現的範圍）
   return out;
 }
@@ -326,7 +326,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
         g.useProgram(P.dirt); g.bindFramebuffer(g.FRAMEBUFFER, X2.fb); g.viewport(0, 0, X2.w, X2.h); g.bindTexture(g.TEXTURE_2D, dirt.tex); g.uniform1i(m.uNoise, 0);
         g.uniform1f(m.uPart, 1); g.uniform1f(m.uAspect, W / Math.max(1, H)); g.uniform1f(m.uPane, p.pane); g.uniform1f(m.uSkyK, K.sky); g.uniform3f(m.uKey, ...K.dir); g.uniform3f(m.uKeyCol, ...K.col); g.uniform3f(m.uSkyCol, ...K.skyCol);
         g.uniformMatrix3fv(m.uEnv, false, [...F.right, ...F.up, ...F.back]); g.uniform4f(m.uEnvOff, drift[0], drift[1], drift[2] + 1.2 * (0.8 * ex + 0.6 * ez), drift[3] + 0.686 * (0.8 * ez - 0.6 * ex)); // 樹影那層轉了 37°、縮放 1.2／0.686（DIRT_FS leaf）
-        g.uniform1f(m.uGain, K.gain); g.uniform1f(m.uMax, GLASS.light); g.uniform1i(m.uLampN, L.length); g.uniform4fv(m['uLamp[0]'], LP); g.uniform3fv(m['uLampCol[0]'], LC); draw(P.dirt);
+        g.uniform1f(m.uGain, K.gain); g.uniform1f(m.uSoft, K.soft); g.uniform1f(m.uMax, GLASS.light); g.uniform1i(m.uLampN, L.length); g.uniform4fv(m['uLamp[0]'], LP); g.uniform3fv(m['uLampCol[0]'], LC); draw(P.dirt);
       }
     }
     PostProcess.beforeRenderPass(g, out);

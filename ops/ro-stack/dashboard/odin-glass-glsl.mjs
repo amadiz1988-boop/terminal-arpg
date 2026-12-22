@@ -63,7 +63,7 @@ export const DROPS_FS = [
 export const DIRT_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
-  'uniform float uPart, uAspect, uPane, uSkyK, uGain, uMax; uniform mat3 uEnv; uniform vec4 uEnvOff, uLamp[4]; uniform vec3 uKey, uKeyCol, uSkyCol, uLampCol[4]; uniform int uLampN; uniform sampler2D uNoise;',
+  'uniform float uPart, uAspect, uPane, uSkyK, uGain, uMax, uSoft; uniform mat3 uEnv; uniform vec4 uEnvOff, uLamp[4]; uniform vec3 uKey, uKeyCol, uSkyCol, uLampCol[4]; uniform int uLampN; uniform sampler2D uNoise;',
   // 迴圈次數都加 int(uPart)（畫髒污圖時 uPart＝0，結果不變）：次數固定的迴圈會被驅動整個攤平，這支在 Windows 光編譯就要多一秒
   // 亂數讀一張 64×64 的亂數表（只在畫這張圖時綁在 uNoise，畫完就刪）：浮點 fract 那種亂數在格子邊界兩側會算出不同值，霧邊和倒影就露出直線斷面（12/22 換掉）
   'float rn(vec2 p) { return texelFetch(uNoise, ivec2(p) & 63, 0).r; }',
@@ -91,9 +91,11 @@ export const DIRT_FS = [
   '    float arc = max(0.0, h1(ring, 100.0 + floor(s)) * 6.0 - 5.0) * (1.0 - abs(fract(ra) * 2.0 - 1.0)) * (1.0 - abs(fract(s) * 2.0 - 1.0));',
   '    sum += uLampCol[i] * uLamp[i].z * a * a * a * (d.r * 0.42 + arc * clamp((d.b - 0.40) * 4.0, 0.0, 1.0) * 0.38); }',
   '  return sum * sunlit; }',
+  // 夜裡（uSoft 1）：照過來的是月光與被月亮照亮的雲，沒有強光源＝散成一片、沒有清楚的邊：四周多取四點平均、開口的過渡拉寬
+  'float sky(vec2 uv) { float s = texture(uNoise, uv).a; if (uSoft > 0.0) { vec2 a = vec2(0.034, 0.019), b = vec2(-a.x, a.y); s = (s + texture(uNoise, uv + a).a + texture(uNoise, uv - a).a + texture(uNoise, uv + b).a + texture(uNoise, uv - b).a) * 0.2; } return s; }',
   'vec4 light() { vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0); vec3 r = normalize(uEnv * vec3(p * 1.7, 1.0)); float h = max(-r.y, 0.0);',
-  '  vec2 c = r.xz / (h + 1.0) + 0.012 * sin(p.yx * vec2(23.0, 27.0) + 2.0 * sin(p * vec2(13.0, 11.0) + 1.0)); float cloud = texture(uNoise, c * vec2(0.55, 0.314) + uEnvOff.xy).a, leaf = texture(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * c * vec2(1.2, 0.686) + uEnvOff.zw).a;',
-  '  float open = smoothstep(0.0, 0.5, leaf - mix(0.50, 0.45, smoothstep(0.25, 0.95, h))) * smoothstep(0.44, 0.86, cloud) * mix(0.55, 1.15, cloud), lobe = smoothstep(0.40, 1.0, dot(r, uKey));',
+  '  vec2 c = r.xz / (h + 1.0) + 0.012 * sin(p.yx * vec2(23.0, 27.0) + 2.0 * sin(p * vec2(13.0, 11.0) + 1.0)); float cloud = sky(c * vec2(0.55, 0.314) + uEnvOff.xy), leaf = sky(mat2(0.8, -0.6, 0.6, 0.8) * c * vec2(1.2, 0.686) + uEnvOff.zw);',
+  '  float open = smoothstep(-0.1 * uSoft, 0.5, leaf - mix(0.50, 0.45, smoothstep(0.25, 0.95, h))) * smoothstep(0.44 - 0.16 * uSoft, 0.86, cloud) * mix(0.55, 1.15, cloud), lobe = smoothstep(0.40, 1.0, dot(r, uKey));',
   '  float sunlit = mix(1.0, smoothstep(0.2, 0.72, texture(uNoise, p * vec2(0.75, 0.43) + uEnvOff.xy + 0.37).a), uPane);',
   '  return vec4(((uKeyCol * lobe + uSkyCol * uSkyK) * open * uGain * uPane + grime(vUv * vec2(uAspect, 1.0), sunlit)) / uMax, sunlit); }',
   'void main() { if (uPart > 0.5) { o = light(); return; }',

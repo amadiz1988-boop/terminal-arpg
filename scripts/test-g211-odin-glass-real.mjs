@@ -129,6 +129,8 @@ const pear = (a, b) => { const A = mean(a), B = mean(b); let x = 0, y = 0, z = 0
 const flip = m => m.map((_, i) => m[i - i % W + W - 1 - i % W]), inHero = (x, y) => Math.hypot((x - 0.5) * CW / CH, (y - 0.5) * 1.25) < 0.12;
 // 條紋程度（結構張量）：每一點的亮度往哪個方向變；全朝同一邊＝1（平行的帶子），四面八方＝0
 const stripes = m => { let xx = 0, yy = 0, xy = 0; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, gx = m[i + 1] - m[i - 1], gy = m[i + W] - m[i - W]; xx += gx * gx; yy += gy * gy; xy += gx * gy; } return Math.hypot(xx - yy, 2 * xy) / (xx + yy + 1e-9); };
+// 邊緣多硬：相鄰兩格（5 px）最多差幾／255
+const sharp = m => { let d = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (x < W - 1) d = Math.max(d, Math.abs(m[i] - m[i + 1])); if (y < H - 1) d = Math.max(d, Math.abs(m[i] - m[i + W])); } return d; };
 // 橫著移幾格最像（b 相對 a；正＝往右）
 const shift = (a, b) => { let best = -2, at = 0; for (let s = -14; s <= 14; s++) { const p = [], q = []; for (let y = 0; y < H; y++) for (let x = Math.max(0, -s); x < Math.min(W, W - s); x++) { p.push(a[y * W + x]); q.push(b[y * W + x + s]); } const c = pear(p, q); if (c > best) { best = c; at = s; } } return [at, best]; };
 const diff = ([a, b], fn) => { let s = 0, c = 0, top = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (fn((x + 0.5) / CW, (y + 0.5) / CH)) { const i = (y * CW + x) * 4, d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); s += d; c++; top = Math.max(top, d); } return [s / c, top]; };
@@ -136,7 +138,7 @@ const edge = (u, v) => Math.min(Math.min(u, 1 - u) * CW / CH, Math.min(v, 1 - v)
 function numbers(r) {
   const n = {};
   for (const { name, maps } of r.still ?? []) { const c = []; for (let k = 0; k + 2 < maps.length; k++) c.push(pear(maps[k], maps[k + 2])); c.sort((a, b) => a - b); const lit = maps.filter(m => Math.max(...m) > 3);
-    (n.still ??= {})[name] = { max: c.at(-1), mid: c[c.length >> 1], peak: Math.max(...maps.flat()), hero: Math.max(...maps.flatMap(m => m.filter((_, i) => inHero((i % W + 0.5) / W, (Math.floor(i / W) + 0.5) / H)))), stripes: Math.max(...lit.map(stripes)), mirror: mean(lit.map(m => pear(m, flip(m)))) }; }
+    (n.still ??= {})[name] = { max: c.at(-1), mid: c[c.length >> 1], peak: Math.max(...maps.flat()), hero: Math.max(...maps.flatMap(m => m.filter((_, i) => inHero((i % W + 0.5) / W, (Math.floor(i / W) + 0.5) / H)))), sharp: Math.max(...maps.map(sharp)), stripes: Math.max(...lit.map(stripes)), mirror: mean(lit.map(m => pear(m, flip(m)))) }; }
   if (r.slide) { n.slide = r.slide.map(([a, b]) => shift(a, b)); n.walk = r.slide.map(([a, , c]) => shift(a, c)); }
   for (const [k, { rows, top }] of Object.entries(r.flick ?? {})) { const few = Math.min(...rows.map(x => x[0])), up = rows.filter(x => x[0] > few).map(x => x[1]), rest = rows.filter(x => x[0] === few).map(x => x[1]); (n.flick ??= {})[k] = { jump: up.length && rest.length ? mean(up) - mean(rest) : 0, top, ups: up.length, rest: rest.length }; }
   if (r.lamp) { const [lu, lv] = onScreen(viewAt(0), [203, 0, 204]), off = (u, v) => Math.hypot((u - lu) * CW / CH, v - lv); n.lamp = { at: [lu, lv], near: diff(r.lamp, (u, v) => off(u, v) < 0.15), far: diff(r.lamp, (u, v) => off(u, v) > 0.34) }; }
@@ -147,10 +149,13 @@ function numbers(r) {
 function check(r) {
   const n = numbers(r), bad = r.errors.map(e => `GL／page error: ${e}`), ok = (v, m) => { if (!v) bad.push(m); };
   ok(r.left, 'install: leaves its own framebuffer bound; the next clear of the stage wipes the dirt picture');
+  for (const when of n.still ? ['night', 'noon'] : []) { const peaks = Object.entries(n.still).filter(([k]) => k.startsWith(`反光 ${when}`)).map(([, s]) => s.peak); ok(Math.max(...peaks) > 5, `${when}: nothing to see at any angle (${peaks.map(v => v.toFixed(1))})`); } // 某些角度看不見是對的，不能每個角度都看不見
+  if (n.still) { const at = [0, 2, 4].map(v => n.still[`反光 night ${v}`]); // 中控 12/22 看樣片：夜裡沒有強光源，要淡、要散（第一版 17／255，相鄰 5 px 差到 8.5，像一團團貼上去的煙）
+    ok(Math.max(...at.map(s => s.peak)) < 12 && Math.max(...at.map(s => s.sharp)) < 3.2, `night: too bright or too hard an edge (${at.map(s => `${s.peak.toFixed(1)}/${s.sharp.toFixed(1)}`)})`); }
   for (const [k, s] of Object.entries(n.still ?? {})) {
     if (!k.startsWith('反光')) { ok(s.mid < 0.75 && s.max < 0.92, `${k}: the whole glass stands still (20 s apart: max ${s.max.toFixed(2)}, middle ${s.mid.toFixed(2)})`); continue; } // 整層還疊著太陽旁的光暈與鬼影圓（位置跟著太陽），只要求有在變（改前 1.00）
-    ok(s.max < 0.7, `${k}: two reflections 20 s apart are alike (${s.max.toFixed(2)})`); ok(s.peak > 4, `${k}: nothing to see (peak ${s.peak.toFixed(1)})`); ok(s.hero < 0.8, `${k}: the hero is covered (${s.hero.toFixed(2)})`);
-    ok(s.stripes < 0.7, `${k}: parallel stripes (${s.stripes.toFixed(2)})`); ok(Math.abs(s.mirror) < 0.5, `${k}: left and right mirror each other (${s.mirror.toFixed(2)})`); }
+    ok(s.max < 0.7, `${k}: two reflections 20 s apart are alike (${s.max.toFixed(2)})`); ok(s.hero < 0.8, `${k}: the hero is covered (${s.hero.toFixed(2)})`);
+    if (s.peak > 5) ok(s.stripes < 0.7, `${k}: parallel stripes (${s.stripes.toFixed(2)})`); if (s.peak > 5) ok(Math.abs(s.mirror) < 0.5, `${k}: left and right mirror each other (${s.mirror.toFixed(2)})`); }
   if (n.slide) { const cells = (onScreen(viewAt(3), [200, 0, 206])[0] - onScreen(viewAt(0), [200, 0, 206])[0]) * W, by = n.slide.map(([s]) => s * Math.sign(cells)).sort((a, b) => a - b); // 主角前方的地面往哪邊移（格）
     ok(n.slide.every(([, c]) => c > 0.4) && by.at(-1) < 0 && by[1] <= -Math.abs(cells), `slide: turning 3° moves the ground ${cells.toFixed(1)} cells, the reflection ${JSON.stringify(n.slide)}`);
     const ground = (onScreen(viewAt(0, [206, 0, 200]), [203, 0, 200])[0] - onScreen(viewAt(0), [203, 0, 200])[0]) * W, go = n.walk.map(([s]) => s).sort((a, b) => a - b); // 往東走 6 格：地面往左退 25 格左右，倒影也往左、慢得多（視差）
@@ -178,6 +183,8 @@ const BROWSER_MUTANTS = { // 第一格：只量這一項
   fixedOnScreen: ['slide', 'odin-glass.mjs', 'F = cameraFrame(view),', 'F = cameraFrame(null),'],
   slidesWithTheScene: ['slide', 'odin-glass-glsl.mjs', 'normalize(uEnv * vec3(p * 1.7, 1.0))', 'normalize(uEnv * vec3(-p.x * 1.7, p.y * 1.7, 1.0))'],
   noParallax: ['slide', 'odin-glass.mjs', '[ex, ez] = F.eye.map(v => v * 0.01)', '[ex, ez] = [0, 0]'],
+  nightAsBright: ['still', 'odin-glass.mjs', '0.4 * moon), soft:', '0.8 * moon), soft:'],
+  nightHardEdges: ['still', 'odin-glass.mjs', 'soft: day ? 0 : 1,', 'soft: 0,'],
   coversTheHero: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen; }'],
   oldStripes: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen * edge; float st = q.x * 0.82 + q.y * 0.57; add += vec3(0.7, 0.8, 1.0) * smoothstep(0.62, 0.70, st) * smoothstep(0.86, 0.74, st) * uPane * 0.11 * edge; }'],
   dirtEverywhere: ['lamp', 'odin-glass-glsl.mjs', 'uLamp[i].z * a * a * a * (', 'uLamp[i].z * ('],
