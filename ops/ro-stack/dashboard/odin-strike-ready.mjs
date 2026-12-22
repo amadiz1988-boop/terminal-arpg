@@ -1,5 +1,5 @@
 // G8L-211 奧丁之擊：大招就緒的開場（使用者 12/22 R33；數值照中控的 ref/creep.py）。星空霧從四邊慢慢呼吸、一口比一口更靠中間，四周的世界跟著褪色變暗，只有角色身邊還是原色——玩家自己發現不對勁，伸手一碰，霧就退開、光跟著手指走。
-// 不寫字、沒有往外擴的圈、沒有裂痕。奧丁之眼按鈕外圈的金環一直在，怪不夠多時只剩金環（R32）。
+// 不寫字、沒有往外擴的圈、沒有裂痕、按鈕上不加東西（R41）。
 // 霧要蓋過按鈕與小地圖，那些是網頁元件、在遊戲畫布上面，所以霧是一張疊在最上面的小畫布（0.75 倍 css 解析度、自己一個 WebGL 環境，一次一支著色器）；世界褪色在遊戲畫布上做（odin-strike.mjs veil）。疊層一律 pointer-events: none，底下照樣按得到。
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, smooth = x => { const t = clamp(x); return t * t * (3 - 2 * t); };
 // ★ 呼吸的數值（霧寬以畫面短邊 720 計）。breathMs 一口氣多久、out 吐氣佔幾成；deep／shallow 每口最裡面／退回時的寬度；hold 到第 5 口後再呼吸幾口；backMs 慢慢退回；restMs 休息多久再從第 1 口來；touchMs 手指碰了退多快、退到 edge；goneMs 怪不夠多／收起／離開時多快退掉；hintFrom 第幾口才示範劃法
@@ -50,8 +50,8 @@ void main() {
   vec3 c = fogColor((P - uAim * k) / max(R.x, R.y) * uLook.z * 0.951 + vec2(sin(uT * 0.35), cos(uT * 0.30)) * 0.010 + 0.5, n);
   o = vec4(c * m, m * 0.95); }`;
 
-export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Math.random, beat = () => {}, context = canvas => canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }) }) {
-  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, made = null, broken = false, sky = null, skyFrom = null, look = {}, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0, shown = null;
+export function createReady({ doc, box, mount, hero = () => null, rnd = Math.random, beat = () => {}, context = canvas => canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }) }) {
+  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, made = null, broken = false, sky = null, skyFrom = null, look = {}, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0, shown = null;
   const later = (fn, ms) => view.setTimeout(fn, ms); // 示範收掉、出招後收乾淨：畫面用的，不碰連線
   const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; };
   function build() { if (root) return; root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); place(); (mount?.() ?? doc.body).append(root); if (canvas) root.prepend(canvas); }
@@ -77,15 +77,6 @@ export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Mat
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { fresh.width = fresh.height = 1; skyFrom = null; }
   }
   const free = () => { if (sky) gl.deleteTexture(sky); sky = skyFrom = null; if (canvas) fit([1, 1]); }; // 用完了（odin-strike.mjs free）：畫布與星雲貼圖都不佔記憶體
-  // 金環：平常就掛在按鈕裡、跟著它走（收合、捲頁都不用重量）；霧蓋住按鈕時疊到霧上面，每幀對準按鈕
-  const unring = () => { if (!ring) return; if (ring.parentNode !== root) ring.parentNode.style.position = ''; ring.remove(); ring = null; };
-  function paintRing() {
-    const el = level > 0 && !hidden ? eye?.() ?? null : null; if (!el) { unring(); return; } const foggy = root !== null && (shown?.on ?? 0) > 0.004, home = foggy ? root : el;
-    if (ring && ring.parentNode !== home) unring();
-    if (!ring) { ring = make('padding:3.5px;border-radius:999px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);box-sizing:border-box', home); ring.className = 'odin-strike-ring'; if (!foggy && view.getComputedStyle?.(el).position === 'static') el.style.position = 'relative'; }
-    if (foggy) { const r = el.getBoundingClientRect(), b = box(); Object.assign(ring.style, { inset: 'auto', left: `${r.left - b.left - 4}px`, top: `${r.top - b.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px` }); } else ring.style.inset = '-4px';
-    const fill = level >= 1 && crowd ? 'rgb(222 208 255)' : `conic-gradient(rgb(255 205 87) ${level * 360}deg,rgb(255 205 87 / 22%) 0)`; if (ring.dataset.fill !== fill) { ring.dataset.fill = fill; ring.style.background = fill; }
-  }
   function hint() { // 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭
     if (!root) return; const b = box(), s = hintStroke(rnd, b.w, b.h), e = make(`left:${s.x}px;top:${s.y}px;width:0;height:0;transform:rotate(${s.angle}rad)`, root); e.className = 'odin-strike-hint';
     const comet = make(`left:${-s.length / 2}px;top:-4.5px;width:${s.length * 0.62}px;height:9px;clip-path:polygon(0 50%,78% 0,100% 50%,78% 100%);background:linear-gradient(90deg,transparent,rgb(236 230 255 / 90%) 80%,#fff)`, e), tip = make(`left:${-s.length / 2 - 17}px;top:-17px;width:30px;height:30px;border-radius:50%;border:2px solid rgb(255 255 255 / 75%);background:rgb(255 255 255 / 22%);box-shadow:0 0 18px 3px rgb(170 150 255 / 55%)`, e), way = { duration: 950, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' };
@@ -94,23 +85,23 @@ export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Mat
   const noHint = () => root?.querySelector('.odin-strike-hint')?.remove(), wake = t => { if (level >= 1 && crowd && !hidden) { if (creep.mode() !== 'in') { said = new Set(); last = -1; seed = rnd() * 40; } creep.start(t, calm); } else { noHint(); creep.stop(t); } };
   const dim = on => { if (canvas) { canvas.style.transition = on ? 'opacity .22s' : ''; canvas.style.opacity = on ? '0' : '1'; } };
   function leave() { // 出招、關眼、神力沒了：很快淡掉、收乾淨（這時舞台可能已經不畫了，不靠每幀）
-    noHint(); level = 0; shown = null; creep.reset(); unring(); view.clearTimeout(off); off = null; if (!root) return;
+    noHint(); level = 0; shown = null; creep.reset(); view.clearTimeout(off); off = null; if (!root) return;
     dim(true); off = later(() => { off = null; show(false); dim(false); canvas?.remove(); root?.remove(); root = null; }, 260);
   }
   return {
     open, compile, compiled, link, stars, leave, free, live: () => creep.mode() !== 'off', visible: () => creep.mode() === 'in' && (shown?.on ?? 0) > 0.05, // visible：霧看得見（休息、還沒浮出來、正在收＝不算）
     sky(image, nebula = {}) { skyFrom = image; look = nebula; }, // 這一刀的星雲（小圖）與它的參數（odin-strike-nebulae.mjs）
-    set({ level: l = level, crowd: c = crowd, hidden: h = hidden, calm: q = calm } = {}, t) { level = l; crowd = c; hidden = h; calm = q; if (level === 0) { if (root || ring) leave(); return; } if (off !== null) { view.clearTimeout(off); off = null; dim(false); } if (creep.mode() !== 'touch') wake(t); paintRing(); }, // 神力、怪夠不夠多、用服務／逛街時收起、省電或減少動態
+    set({ level: l = level, crowd: c = crowd, hidden: h = hidden, calm: q = calm } = {}, t) { level = l; crowd = c; hidden = h; calm = q; if (level === 0) { if (root) leave(); return; } if (off !== null) { view.clearTimeout(off); off = null; dim(false); } if (creep.mode() !== 'touch') wake(t); }, // 神力、怪夠不夠多、用服務／逛街時收起、省電或減少動態
     touch(t) { noHint(); creep.touch(t); }, // 手指碰了：霧退開
     rest(t) { wake(t); }, // 沒出招就放開：從第 1 口重新開始
     // 每幀叫一次：畫霧、該響的低鼓、該示範的光。回傳現在的狀態（世界褪色要用 deep）
     draw(t) {
-      const c = shown = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { if (lit) { show(false); paintRing(); } return c; } if (!boot()) return c; stars();
-      build(); const b = box(); place(b); paintRing(); const [w, h] = fogSize(b), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; fit([w, h]); if (!lit) show(true); gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); const aim = look.aim ? p : { x: b.w / 2, y: b.h / 2 }; gl.uniform2f(u.uAim, aim.x, aim.y); gl.uniform3f(u.uLook, look.soft ?? 0, look.gain ?? 1, look.zoom ?? 0.68); gl.uniform3fv(u.uTint, look.tint ?? [0, 0, 0]); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const c = shown = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { if (lit) show(false); return c; } if (!boot()) return c; stars();
+      build(); const b = box(); place(b); const [w, h] = fogSize(b), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; fit([w, h]); if (!lit) show(true); gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); const aim = look.aim ? p : { x: b.w / 2, y: b.h / 2 }; gl.uniform2f(u.uAim, aim.x, aim.y); gl.uniform3f(u.uLook, look.soft ?? 0, look.gain ?? 1, look.zoom ?? 0.68); gl.uniform3fv(u.uTint, look.tint ?? [0, 0, 0]); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (c.phase === 'in' && c.breath >= 0) { const v = c.ms % (CREEP.breathMs * (CREEP.deep.length + CREEP.hold) + CREEP.backMs + CREEP.restMs) - c.breath * CREEP.breathMs, key = `${Math.floor(c.ms / CREEP.breathMs)}`; if (v >= 1620 && !said.has(key)) { said.add(key); beat(Math.min(c.breath, CREEP.deep.length - 1)); } if (c.breath >= CREEP.hintFrom && v >= 480 && last !== key) { last = key; hint(); } }
       return c;
     },
-    remove() { creep.reset(); view.clearTimeout(off); off = null; free(); lit = false; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = made = sky = shown = null; broken = false; unring(); root?.remove(); root = null; },
-    state: () => ({ level, hidden, crowd, mode: creep.mode(), deep: shown?.deep ?? 0, fog: lit, px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root), ring: Boolean(ring) }),
+    remove() { creep.reset(); view.clearTimeout(off); off = null; free(); lit = false; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = made = sky = shown = null; broken = false; root?.remove(); root = null; },
+    state: () => ({ level, hidden, crowd, mode: creep.mode(), deep: shown?.deep ?? 0, fog: lit, px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root) }),
   };
 }

@@ -2,7 +2,7 @@
 // 導演（odin-hunt-director.mjs）的每個判斷與滑軌都吃同一個時鐘（tick），所以不改導演、只改「它看到的時間」：
 //   手指按下：它的鐘在 stopMs 內慢到停＝鏡頭照自己的滑軌減速停住，不換鏡；
 //   停著：角度與距離不變，只跟著主角平移（同 Legacy 自己的鏡頭，Renderer/Camera.js:504 每毫秒追 0.6%），所以劃再久主角也不會走出畫面；
-//   數字跳完：鐘在 goMs 內走回正常＝從同一鏡、同一個地方繼續滑，停著時跟主角走的那一段慢慢還給滑軌。
+//   整招演完：鐘在 goMs 內走回正常＝從同一鏡、同一個地方繼續滑，停著時跟主角走的那一段慢慢還給滑軌。
 // 借鏡：Legacy 的鏡頭也只吃 tick（Camera.js:503 update(tick)）。沒出招時 tick 原樣傳過去，和沒包一樣。
 export const REEL = Object.freeze({ stopMs: 450, goMs: 1400, follow: 0.006 });
 const smooth = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };

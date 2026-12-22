@@ -289,8 +289,8 @@ const TONE = [0.62, 0.52, 1]; // 沒有星雲圖時的光縫顏色
 const SOURCES = { ...GLSL }, PROGRAMS = { still: ['FULL_VS', 'STILL_FS'], space: ['FULL_VS', 'SPACE_FS'], live: ['FULL_VS', 'LIVE_FS'], half: ['HALF_VS', 'HALF_FS'], shard: ['SHARD_VS', 'SHARD_FS'], blade: ['BLADE_VS', 'BLADE_FS'], streak: ['STREAK_VS', 'STREAK_FS'], sprite: ['SPRITE_VS', 'SPRITE_FS'], rune: ['RUNE_VS', 'RUNE_FS'], seam: ['SEAM_VS', 'SEAM_FS'], veil: ['FULL_VS', 'VEIL_FS'], number: ['NUMBER_VS', 'NUMBER_FS'], ink: ['INK_VS', 'INK_FS'] };
 
 // env：gl、PostProcess（Legacy）；size() 畫布的 { w, h, left, top }（css px）；hero() 主角在畫面的 { x, y, w, h }（css px，h 是人物高）或 null；heroHide(on)、heroDraw(gl) 單獨畫主角；mobs() [{ id, x, y }]；
-// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: NEBULAE 每張加上 url, words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo }) 出招了、該送指令（tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；null＝沒有＝不演數字；undefined 或沒給＝還在路上，之後呼叫 result(data)，正式版走這條）；onPlay() 數字排好了；onTouch() 手指開始劃；onRoll() 小數字跳完了；onEnd() 這一刀收掉了（演完、取消、換圖、出錯都會叫）；asleep() 神力是 0 時每幀叫一次；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝5 分鐘內再出招自動短版）；danger() 角色有危險就提早合上；side() 主畫面現在不是主角那一幕（離場空拍、漫畫分格）：不出霧、不能出招；hidden() 現在該收起來（用服務、開視窗、空拍機…）；crowd() 打得到的一般怪有幾隻（沒給就數畫面上的）；ready(on) 霧要出現了／收掉了；spare() 這一幀後製借過、已經用完的全畫面貼圖（沒有後製在跑＝null）；postSize() 後製緩衝的 [寬, 高]；preload(turn)／unload() 音效的載入與釋放（turn()：輪到它才做，一格一件）；reduced()；quality() 'std'|'eco'；
-// eye() 奧丁之眼按鈕（外圈畫金環）；mount() 就緒提示掛在哪個元件；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
+// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: NEBULAE 每張加上 url, words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo }) 出招了、該送指令（tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；null＝沒有＝不演數字；undefined 或沒給＝還在路上，之後呼叫 result(data)，正式版走這條）；onPlay() 數字排好了；onTouch() 手指開始劃；onEnd() 這一刀收掉了（演完、取消、換圖、出錯都會叫）；asleep() 神力是 0 時每幀叫一次；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝5 分鐘內再出招自動短版）；danger() 角色有危險就提早合上；side() 主畫面現在不是主角那一幕（離場空拍、漫畫分格）：不出霧、不能出招；hidden() 現在該收起來（用服務、開視窗、空拍機…）；crowd() 打得到的一般怪有幾隻（沒給就數畫面上的）；ready(on) 霧要出現了／收掉了；spare() 這一幀後製借過、已經用完的全畫面貼圖（沒有後製在跑＝null）；postSize() 後製緩衝的 [寬, 高]；preload(turn)／unload() 音效的載入與釋放（turn()：輪到它才做，一格一件）；reduced()；quality() 'std'|'eco'；
+// mount() 就緒提示掛在哪個元件；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
 export function installStrike(env) {
   const { gl, PostProcess, doc = globalThis.document, now = () => performance.now() } = env, view = doc.defaultView, hud = hudPainter(doc), prog = {}, recent = [], deal = nebulaBag(env.assets?.nebulae ?? [], rng(view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now()));
   let quads = null, most = 0; // 數字的頂點暫存（用到才建）；同時最多幾個數字
@@ -531,7 +531,6 @@ export function installStrike(env) {
           grab(tex, w, h); composeHud(tex, w, h); S.scene = tex; S.sw = w; S.sh = h; S.w = W; S.h = H; S.last = 0; slow.length = 0; say('still'); call(env.duck, 1); } else { S.reduced = true; S.T = calmed(S.T); }
       }
       if (!S.scene || ms >= cutAt(S.T)) chores(true);
-      if (ms >= sumAt(S.T) && !S.rolled) { S.rolled = true; call(env.onRoll); }
       if (ms >= sealAt(S.T)) { if (!S.hit) { say('seal'); hit(); } if (!S.played && ms >= sumAt(S.T)) play(null); if (S.reduced) { if (S.text && ms >= sumAt(S.T)) sums(); } else { beats(strikeFrame(ms, S.T)); call(env.duck, 1 - smooth(0, 0.7, (ms - runesAt(S.T)) / S.T.heal)); } }
       const live = !S.scene, f = live && !S.reduced ? strikeFrame(ms, S.T) : null; const scene = live ? (f && (f.shockA > 0.03 || Math.abs(f.punch - 1) > 0.002 || Math.abs(quake(ms).y) > 0.25) ? copy() : null) : S.scene; screen(); paint(scene, ms); if (live) { const sum = S.text && sumMs(ms) >= 0 && ms < runesAt(S.T); if (sum) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); fill([0, 0, 0, 0.3 * clamp(sumMs(ms) / TOTAL.fadeMs) * (1 - sumOut(ms))]); } numbers(); if (sum) total(ms); } restore();
     });
@@ -547,8 +546,8 @@ export function installStrike(env) {
   PostProcess.render = function (...a) { const r = render.apply(this, a); after(); return r; };
   PostProcess.clean = function (...a) { finish(); return clean.apply(this, a); }; // 換圖
 
-  // 就緒的開場（odin-strike-ready.mjs）：霧、按鈕金環、示範的光；每口氣湧到最裡面一聲低鼓
-  const ready = createReady({ doc, box: () => env.size(), mount: env.mount, eye: env.eye, hero: () => { const h = call(env.hero); return h ? { x: h.x, y: h.y - h.h * 0.45 } : null; }, beat: k => call(env.sound, 'breath', k) });
+  // 就緒的開場（odin-strike-ready.mjs）：霧、示範的光；每口氣湧到最裡面一聲低鼓
+  const ready = createReady({ doc, box: () => env.size(), mount: env.mount, hero: () => { const h = call(env.hero); return h ? { x: h.x, y: h.y - h.h * 0.45 } : null; }, beat: k => call(env.sound, 'breath', k) });
   function tell() { // 就緒提示現在的樣子；還沒備好就先不算滿
     const hidden = Boolean(call(env.hidden)), full = level >= 1 && prepared(); call(env.ready, full && gate.on() && !hidden);
     ready.set({ level: level >= 1 && !full ? 0.999 : level, crowd: gate.on(), hidden: hidden || Boolean(call(env.side)), calm: Boolean(call(env.reduced)) || call(env.quality) === 'eco' }, now());
@@ -562,7 +561,6 @@ export function installStrike(env) {
   const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子
   const api = {
     charge(v) { level = clamp(Number(v) || 0); if (level >= STRIKE.preload) { ensure(); watchOn(); } else { gate.reset(); if (R) rest(); } tell(); }, // 神力 0～1
-    refresh: () => { if (!S) tell(); }, // 介面變了（全螢幕、按鈕列收合、眼睛開關）：金環與霧重新判一次
     armed: () => level >= 1 && !S && gate.on() && ready.visible() && !call(env.side), busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') S.pts = local(pts); }, end(kind, pts) { if (kind === 'strike' && prey() >= STRIKE.crowd.hide) { const r = release(pts); call(env.onCast, r); return r; } if (S?.mode === 'draw') { S.fade = now(); ready.rest(now()); } return null; }, // 太短、取消、放手時怪不夠多：縮回去、不送指令、神力還在
     // 伺服器不准這一刀：畫面平順收回、神力與霧還在、不演傷害。還沒劈開＝顏色退回來；已經劈開＝直接倒吸合上
     result(data) { if (S?.mode !== 'run' || S.refused || S.data !== undefined) return; S.data = data; if (S.hit && !S.played) play(data); }, // 伺服器算好的結果（strikeReceipt 解碼後）：什麼時候到都可以，合上時才演

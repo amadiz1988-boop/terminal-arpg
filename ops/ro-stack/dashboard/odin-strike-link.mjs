@@ -1,5 +1,5 @@
 // G8L-211 諸神黃昏斷界：頁面這一端。app.js 在 Native 推了神力欄位（f.strike 不是 null）而且眼睛要開時才載；總開關關著（null）＝整支不載、不建任何東西。
-// 做四件事：神力 → 金環與霧；手勢 → 出招指令；結果（推送）→ 演出；怪的死亡封包先扣住，等牠自己的第 10 段再給 Legacy。演什麼在 odin-strike.mjs，Legacy 的物件在 odin-strike-stage.mjs。
+// 做四件事：神力 → 霧；手勢 → 出招指令；結果（推送）→ 演出；怪的死亡封包先扣住，等牠自己的第 10 段再給 Legacy。演什麼在 odin-strike.mjs，Legacy 的物件在 odin-strike-stage.mjs。
 // 伺服器介面：docs/g211/notify-wire-protocol.md「諸神黃昏斷界」。指令與結果和 odin-sight-link.mjs、odin-explore.mjs 同一套（送出只等受理，結果用推的，commandId 對上）。
 // 原廠對照：死亡照走 Legacy 自己的 onEntityVanish（Engine/MapEngine/Entity.js:293-），只是晚一點餵給它；原版客戶端沒有「先演完再倒」的招式。
 import { commandOutcome } from './command-outcome.mjs';
@@ -54,11 +54,10 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
     return [0.35, 0.65].some(y => { const el = doc.elementFromPoint(b.left + b.width / 2, b.top + b.height * y); return !el || !win.contains(el); });
   };
   const hidden = () => !watching() || busy() || exploring() || stage.drone() !== null || covered();
-  const eye = () => (html.classList.contains('odin-fs-bare') ? null : [...win.querySelectorAll('#odinEyeToggle, .odin-fs-eye, .odin-fs-fold')].find(el => el.getBoundingClientRect().width > 8) ?? null); // 視窗＝標題列的眼睛；全螢幕＝按鈕列的眼睛（收起來時是展開鈕）
   const hud = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .entity-overlay, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(el => el?.getClientRects().length); // 疊在畫面上的東西一起被切（視窗時標題列疊在畫面頂端）
 
   const strike = stage.strike(parts => installStageStrike(parts, {
-    ...STRIKE_ART, hud, eye, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
+    ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
     onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; },
@@ -87,16 +86,16 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   // ---- 接線：神力欄位在的時候才掛 ----
   const typing = target => target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
   const onKey = event => { if (event.code === 'KeyF' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !typing(event.target)) strike.auto(); };
-  const onHide = () => { if (doc.hidden) stop(); sync(); }, onResize = () => strike.refresh();
+  const onHide = () => { if (doc.hidden) stop(); sync(); };
   let off = null;
   function on() {
     if (off) return;
     const slash = bindSlash({ view, armed: strike.armed, takes: event => event.target?.closest?.('.console')?.parentElement === win, start: strike.begin, draw: strike.draw, end: strike.end,
       look: (x, y) => { if (x === null || html.classList.contains('odin-fs')) stage.cameraLook(x, y); }, zoom: px => { if (html.classList.contains('odin-fs')) stage.cameraZoom(px); } }); // 轉鏡頭與縮放本來就只在全螢幕
-    const observer = new view.MutationObserver(sync), bar = win.querySelector('.odin-fs-bar'), unsubscribe = commands?.subscribe?.(heard);
-    observer.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] }); observer.observe(html, { attributes: true, attributeFilter: ['class'] }); if (bar) observer.observe(bar, { attributes: true, attributeFilter: ['class', 'data-mode'] });
-    doc.addEventListener('visibilitychange', onHide); view.addEventListener('keydown', onKey); view.addEventListener('resize', onResize);
-    off = () => { slash.destroy(); observer.disconnect(); unsubscribe?.(); doc.removeEventListener('visibilitychange', onHide); view.removeEventListener('keydown', onKey); view.removeEventListener('resize', onResize); off = null; };
+    const observer = new view.MutationObserver(sync), unsubscribe = commands?.subscribe?.(heard);
+    observer.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
+    doc.addEventListener('visibilitychange', onHide); view.addEventListener('keydown', onKey);
+    off = () => { slash.destroy(); observer.disconnect(); unsubscribe?.(); doc.removeEventListener('visibilitychange', onHide); view.removeEventListener('keydown', onKey); off = null; };
   }
   return {
     // Native 的神力欄位：{ n, full }；null＝總開關關掉＝全部拆掉
