@@ -809,6 +809,7 @@
     "scripts/test-g211-phone-context.mjs",
     "scripts/test-g211-phone-idle.mjs",
     "scripts/test-g211-ground-tight.mjs",
+    "scripts/test-g211-tex-pack.mjs",
     "scripts/test-g211-sprite-atlas-small.mjs",
     "scripts/test-g211-pk-w3-hidden-stream.mjs",
     "scripts/test-g211-pk-w3-shown-probe.mjs",
