@@ -61,6 +61,7 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
       if (!name) return;
       Promise.resolve().then(() => load(name)).then(info => { if (current === name) elite = eliteMobIds(info); }, () => {});
     },
+    elite: job => elite?.has(Number(job)) === true, // 小王、首領（名單還沒到＝都不是）
     state: () => ({ active: Boolean(elite), few }),
   };
 }
