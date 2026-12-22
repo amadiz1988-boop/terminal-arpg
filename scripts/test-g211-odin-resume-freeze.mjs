@@ -272,6 +272,12 @@ test('看得見的時候環境被收：當場換新環境', { timeout: 300000 },
   await lose(page);
   await moves(page, before, 'lost while shown');
 })));
+// g211-swarm-ready：放過技能後 gl 上曾經留著原生的繪圖方法（odin-gfx 技能光場用完存回去的），換新環境後一直畫到舊環境＝整個畫面全黑
+test('gl 上留著原生繪圖方法時環境被收：換新環境後主角照樣畫得出來（不是全黑）', { timeout: 300000 }, () => withServer(server => hunting(server, async (page, before) => {
+  await page.evaluate(() => { const { gl } = window.Renderer; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced']) gl[k] = WebGL2RenderingContext.prototype[k]; });
+  await lose(page);
+  await moves(page, before, 'native draws left on gl');
+})));
 test('新環境也建不出來（瀏覽器不給 GPU）：交給頁面（dead＝app.js 整頁重載），只一次', { timeout: 300000 }, () => withServer(server => hunting(server, async page => {
   await setHidden(page, true);
   await lose(page);
