@@ -72,7 +72,7 @@ const MUTANTS = [
   ['cli-error-ignored', C, "rows.filter(r => r.kind === 'error').at(-1)", 'null'],
   ['cli-restart-far', C, 'const NEAR_MS = 2 * 60 * 1000;', 'const NEAR_MS = 20 * 60 * 1000;'],
   ['cli-days-all', C, 'timeOf(c) >= now - days * 86400000', 'true'],
-  ['cli-days-unchecked', C, "if (!(days > 0)) throw new Error('用法：--new --state <檔> 或 --days N');", ''],
+  ['cli-days-unchecked', C, 'if (!(days > 0)) throw', 'if (false) throw'],
   ['cli-new-needs-state', C, "if (!state) throw new Error('--new 要 --state <檔>');", ''],
 ];
 const HOOK = `import { registerHooks } from 'node:module';
