@@ -77,18 +77,18 @@ export const MASK_VS = ['#version 300 es',
   'uniform vec3 uRect; out vec2 vP; flat out vec4 vBox; flat out vec4 vTurn; flat out vec4 vUV; flat out vec2 vSrc; flat out vec2 vGain; flat out float vRun;',
   'void main() {',
   '  float lamp = step(7.5, aSrc.x), kind = aSrc.x - 8.0 * lamp, r = -radians(aSide.z), c = cos(r), n = sin(r);',
-  '  vec2 h = abs(aBox.zw) * 0.5, half_ = vec2(abs(c) * h.x + abs(n) * h.y, abs(n) * h.x + abs(c) * h.y) + 0.1, lo = aBox.xy - half_, hi = aBox.xy + half_; // 多 0.1 格放柔邊（來源 SpriteBatch.vs padding）',
-  '  if (kind < 3.5) { lo.y = max(lo.y, -0.1); hi.y = max(hi.y, lo.y); lo.x *= lo.x > 0.0 ? aSrc.w : 1.0; hi.x *= hi.x < 0.0 ? aSrc.w : 1.0; } // 腳底以下不投影（來源照樣往回投，會朝太陽那側長出一截）',
+  '  vec2 h = abs(aBox.zw) * 0.5, half_ = vec2(abs(c) * h.x + abs(n) * h.y, abs(n) * h.x + abs(c) * h.y) + 0.1, lo = aBox.xy - half_, hi = aBox.xy + half_;', // 多 0.1 格放柔邊（來源 SpriteBatch.vs padding）
+  '  if (kind < 3.5) { lo.y = max(lo.y, -0.1); hi.y = max(hi.y, lo.y); lo.x *= lo.x > 0.0 ? aSrc.w : 1.0; hi.x *= hi.x < 0.0 ? aSrc.w : 1.0; }', // 腳底以下不投影（來源照樣往回投，會朝太陽那側長出一截）
   '  vP = mix(lo, hi, vec2(gl_VertexID & 1, gl_VertexID >> 1));',
-  '  vec2 g = aAt.xy + aSide.xy * vP.x + aAt.zw * vP.y; // 寬度橫過光線、高度沿著光線倒下去（來源 SpriteBatch.vs projected）',
+  '  vec2 g = aAt.xy + aSide.xy * vP.x + aAt.zw * vP.y;', // 寬度橫過光線、高度沿著光線倒下去（來源 SpriteBatch.vs projected）
   '  vBox = aBox; vTurn = vec4(c, n, aSide.w, aSrc.w); vUV = aUV; vSrc = vec2(kind, aSrc.y); vRun = length(aAt.zw);',
-  '  vGain = kind > 3.5 ? aSrc.zz : lamp > 0.5 ? vec2(0.0, aSrc.z) : vec2(aSrc.z, 0.0); // 紅＝擋太陽月亮、綠＝擋燈；腳下圓圈兩種都擋',
+  '  vGain = kind > 3.5 ? aSrc.zz : lamp > 0.5 ? vec2(0.0, aSrc.z) : vec2(aSrc.z, 0.0);', // 紅＝擋太陽月亮、綠＝擋燈；腳下圓圈兩種都擋
   '  gl_Position = vec4((g - uRect.xy) * uRect.z * 2.0 - 1.0, 0.0, 1.0);',
   '}'].join(NL);
 export const MASK_FS = ['#version 300 es', 'precision highp float; precision highp sampler2DArray;',
   'in vec2 vP; flat in vec4 vBox; flat in vec4 vTurn; flat in vec4 vUV; flat in vec2 vSrc; flat in vec2 vGain; flat in float vRun; out vec4 o;',
   'uniform sampler2DArray uIndex; uniform sampler2DArray uRGBA; uniform sampler2D uOwn; uniform float uIndexSize;',
-  'float a(vec2 uv) { // 這一點有沒有圖（來源 SpriteBatch.fs silhouette；不讀到圖集裡隔壁的圖）',
+  'float a(vec2 uv) {', // 這一點有沒有圖（來源 SpriteBatch.fs silhouette；不讀到圖集裡隔壁的圖）
   '  if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) return 0.0;',
   '  if (vSrc.x < 0.5) return textureLod(uOwn, uv, 0.0).a;',
   '  if (vSrc.x < 1.5) return step(0.002, texelFetch(uIndex, ivec3(mix(vUV.xy, vUV.zw, uv) * uIndexSize, int(vSrc.y + 0.5)), 0).r);',
@@ -97,12 +97,12 @@ export const MASK_FS = ['#version 300 es', 'precision highp float; precision hig
   '}',
   'void main() {',
   '  if (vSrc.x > 3.5) { o = vec4((1.0 - smoothstep(0.3, 1.0, length(vP - vBox.xy) * 2.0 / vBox.z)) * vGain, 0.0, 1.0); return; }',
-  '  float wide = mix(vTurn.w, 1.0, smoothstep(0.0, vTurn.z, vP.y)); // 側光時兩隻腳前後排成一線：腳底往中間收，往上放到全寬（來源整片一樣寬，影子和腳會對不上）',
+  '  float wide = mix(vTurn.w, 1.0, smoothstep(0.0, vTurn.z, vP.y));', // 側光時兩隻腳前後排成一線：腳底往中間收，往上放到全寬（來源整片一樣寬，影子和腳會對不上）
   '  vec2 q = vec2(vP.x / wide, vP.y) - vBox.xy, uv = vec2(vTurn.x * q.x + vTurn.y * q.y, vTurn.y * q.x - vTurn.x * q.y) / vBox.zw + 0.5;',
-  '  vec2 r = (0.018 + 0.058 * smoothstep(0.0, 2.8, max(vP.y, 0.0))) / max(abs(vBox.zw), vec2(0.001)); // 離腳越遠邊越糊（來源 SpriteBatch.vs spread、fs softMask）',
+  '  vec2 r = (0.018 + 0.058 * smoothstep(0.0, 2.8, max(vP.y, 0.0))) / max(abs(vBox.zw), vec2(0.001));', // 離腳越遠邊越糊（來源 SpriteBatch.vs spread、fs softMask）
   '  vec2 x = vec2(r.x, 0.0), y = vec2(0.0, r.y), d = 0.68 * r, e = vec2(d.x, -d.y);',
   '  float s = a(uv) * 0.2 + (a(uv + x) + a(uv - x) + a(uv + y) + a(uv - y) + a(uv + d) + a(uv - d) + a(uv + e) + a(uv - e)) * 0.1;',
-  '  s *= smoothstep(-0.1, 0.05, vP.y) * (1.0 - 0.07 * clamp(vP.y * vRun, 0.0, 6.0)); // 腳底收邊；離腳越遠越淡（傍晚的長影不會一整條黑）',
+  '  s *= smoothstep(-0.1, 0.05, vP.y) * (1.0 - 0.07 * clamp(vP.y * vRun, 0.0, 6.0));', // 腳底收邊；離腳越遠越淡（傍晚的長影不會一整條黑）
   '  o = vec4(clamp(s * vGain, 0.0, 1.0), 0.0, 1.0);',
   '}'].join(NL);
 // 貼地：一格一筆（格子 i、j；四角高度，順序同 GAT；是不是模型做的地板），三角形順序同 Altitude.generatePlane（0,1,3 3,2,0）。
@@ -117,17 +117,17 @@ export const LAY_VS = ['#version 300 es',
   '}'].join(NL);
 // 只扣掉「被擋住的那一份光」：太陽月亮那一份在樹影、雲影裡本來就少，燈那一份出了光圈就沒有 → 影子自然淡掉，不會在樹影裡再黑一次。
 export const LAY_FS = ['#version 300 es', 'precision highp float;',
-  'in vec3 vG211Pos; in vec2 vM; flat in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform vec3 uG211TintD; // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)', LIGHT, POINT,
+  'in vec3 vG211Pos; in vec2 vM; flat in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform vec3 uG211TintD;', LIGHT, POINT, // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)
   'void main() {',
   '  vec2 m = texture(uMask, vM).rg; if (max(m.r, m.g) < 0.004) discard;',
-  '  float cl = g211Cloud(vG211Pos.xz); vec3 sun = vec3(0.5 * cl * uRoom.x), sky = vec3(uRoom.x) - sun, lamp = g211Lights(vG211Pos); // 沒有烘焙檔的地圖：太陽算一半（同舊影子 SHADOW_FS）',
+  '  float cl = g211Cloud(vG211Pos.xz); vec3 sun = vec3(0.5 * cl * uRoom.x), sky = vec3(uRoom.x) - sun, lamp = g211Lights(vG211Pos);', // 沒有烘焙檔的地圖：太陽算一半（同舊影子 SHADOW_FS）
   '  if (uG211HasBake > 0.5) { vec3 s = mix(g211Bake(vG211Pos.xz), vec3(1.0), vDeck); sun = uG211Sun * s.r * cl * s.b; sky = uG211Sky * s.g * s.b; }',
-  '  if (vDeck > 0.5) { vec3 w = vec3(0.2126, 0.7152, 0.0722); sun = vec3(dot(sun, w)); sky = vec3(dot(sky, w)); } // 模型不吃夕陽的顏色（injectModels 只乘時段色）：影子也用中性的，不然傍晚橋上的影子是藍的',
+  '  if (vDeck > 0.5) { vec3 w = vec3(0.2126, 0.7152, 0.0722); sun = vec3(dot(sun, w)); sky = vec3(dot(sky, w)); }', // 模型不吃夕陽的顏色（injectModels 只乘時段色）：影子也用中性的，不然傍晚橋上的影子是藍的
   '  vec3 all = sun + sky + lamp + 0.001;',
-  `  vec3 left = vec3(1.0) - ${ACTOR_SHADOW.dark.toFixed(2)} * sun / all * m.r - max(${ACTOR_SHADOW.lamp.toFixed(2)} * pow(lamp / all, vec3(0.6)), vec3(uRoom.y)) * m.g // 燈那一份開根號往上提：洞穴底光亮，火把的影子才看得見；燈下本來就濃的不變`,
-  `    - ${ACTOR_SHADOW.under.toFixed(2)} * sky / all * min(m.r, m.g); // 兩格都有的只有腳下圓圈：樹蔭、陰天裡也踩得到地`,
+  `  vec3 left = vec3(1.0) - ${ACTOR_SHADOW.dark.toFixed(2)} * sun / all * m.r - max(${ACTOR_SHADOW.lamp.toFixed(2)} * pow(lamp / all, vec3(0.6)), vec3(uRoom.y)) * m.g`, // 燈那一份開根號往上提：洞穴底光亮，火把的影子才看得見；燈下本來就濃的不變
+  `    - ${ACTOR_SHADOW.under.toFixed(2)} * sky / all * min(m.r, m.g);`, // 兩格都有的只有腳下圓圈：樹蔭、陰天裡也踩得到地
   '  left = max(left, vec3(0.0));',
-  '  if (uFog.x > 0.5) left = mix(left, vec3(1.0), smoothstep(uFog.y, uFog.z, gl_FragCoord.z / gl_FragCoord.w)); // 霧裡淡掉（來源 219db8a9）',
+  '  if (uFog.x > 0.5) left = mix(left, vec3(1.0), smoothstep(uFog.y, uFog.z, gl_FragCoord.z / gl_FragCoord.w));', // 霧裡淡掉（來源 219db8a9）
   '  o = vec4(left, 1.0);',
   '}'].join(NL);
 
