@@ -123,6 +123,7 @@
     "scripts/test-g211-odin-hunt-cave.mjs",
     "scripts/test-g211-odin-hunt-cave-mutations.mjs",
     "scripts/test-g211-odin-hunt-upshot.mjs",
+    "scripts/test-g211-odin-hunt-upshot-mutations.mjs",
     "scripts/test-g211-odin-hunt-diary.mjs",
     "scripts/test-g211-player-crash-report.mjs",
     "scripts/test-g211-crash-report-mutations.mjs",
