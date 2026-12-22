@@ -11,7 +11,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 const page = globalThis[Symbol.for('odin.hunt.diary')] ?? {};
-import { createHuntDiary, takeHuntDiary, normalizeHuntDiag, pauseDiary, deviceOf, countGl, live, DIARY } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
+import { createHuntDiary, noteDiary, takeHuntDiary, normalizeHuntDiag, pauseDiary, deviceOf, countGl, live, DIARY } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
 import { createProductionTelemetry } from '../ops/ro-stack/web-experience/production-telemetry.mjs';
 
 // 一台手機的 localStorage：page() 是一次開頁看到的 Storage（同一份資料，每次開頁一個新物件）。
@@ -128,6 +128,14 @@ void test('crash: visible and never left (killed) is sent once at the next page 
     pauseDiary(false); // the next case starts unpaused
   }
   assert.equal(takeHuntDiary(memory()), null, 'nothing recorded: nothing sent');
+});
+
+void test('strike rows (R42, the user\'s iPhone cast in silence): written through the page\'s own diary, the last 3 outlive the ticks, sent once after a normal end too, never as a crash', () => {
+  const p = phone(), storage = p.page(), win = window(), d = createHuntDiary({ storage, win }), snd = 'draw:1/1@12~0.41 drum:6/6~0.38 cut:0/1-gonex1 hit:40/90-fullx50';
+  d.frame(0, 16, false); for (let i = 0; i < 4; i++) noteDiary('strike', { snd: `${snd}${i}`, account: 'x' }); play(d, 16, 400016); // 40 ticks after the last one
+  const kept = rows(storage); assert.equal(kept.length, DIARY.keep, 'the size limit holds'); assert.deepEqual(kept.filter(r => r.kind === 'strike').map(r => r.snd), [1, 2, 3].map(i => `${snd}${i}`)); assert.equal(kept.at(-1).kind, 'tick'); assert.deepEqual(Object.keys(kept[0]).sort(), ['kind', 'snd', 't']);
+  win.dispatchEvent(new Event('pagehide')); const next = p.page(), sent = takeHuntDiary(next); assert.equal(sent.unclean, false, 'a normal end is not a crash'); assert.deepEqual(sent.rows.map(r => r.kind), ['strike', 'strike', 'strike']); assert.equal(takeHuntDiary(next), null, 'once');
+  const bad = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'strike', snd: '<script>' }, { kind: 'strike', snd: 'x'.repeat(401) }] }); assert.deepEqual(bad.rows, [{ kind: 'strike' }, { kind: 'strike' }]);
 });
 
 void test("crash: the open page's own rows are never taken as the last page's", () => {
