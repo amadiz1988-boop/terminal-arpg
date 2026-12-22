@@ -1529,7 +1529,7 @@ globalThis.roOdinSight = Object.freeze({
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
 globalThis.roOdinEye?.mount({
-  onLevel: odinEyeLevel,
+  onLevel: level => odinEyeLevel(level),
   onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },
   sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
   sightFrame: t => globalThis.roOdinSight?.tick(t),
