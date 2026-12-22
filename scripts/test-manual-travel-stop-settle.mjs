@@ -20,12 +20,13 @@ const { awaitLiveRevision, LIVE_REVISION_WAIT_MS } = await import(pathToFileURL(
 const { buildPlayerWorldMapProjection } = await import(pathToFileURL(join(stack, 'persistent-agent/player-world-map-projection.mjs')));
 const { worldMapTeleportDecision, worldMapTeleportCost } = await import(pathToFileURL(join(stack, 'persistent-agent/world-map-teleport-policy.mjs')));
 const source = await readFile(join(stack, 'dashboard.mjs'), 'utf8');
-function between(start, end) {
-  const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
+const projectionSource = await readFile(join(stack, 'persistent-agent/player-world-map-projection.mjs'), 'utf8');
+function between(start, end, from = source) {
+  const a = from.indexOf(start), b = from.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `source boundary: ${start}`);
-  return source.slice(a, b);
+  return from.slice(a, b);
 }
-const availability = between('async function playerWorldMapAvailability(', 'const webExperienceRegistry =');
+const availability = between('async function playerWorldMapAvailability(', '\n  return playerWorldMapAvailability;', projectionSource);
 const queue = between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function adoptWorldMapFarmTarget(');
 const route = between("    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {",
   "    if (url.pathname === '/api/job-change'");
