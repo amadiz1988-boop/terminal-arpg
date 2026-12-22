@@ -1,0 +1,43 @@
+// G8L-211 狩獵沉浸 camera-polish 3、4：看得懂在打誰、主角不被切、每分鐘幾刀、低角度佔比、遠程反應、鏡片守門、怪物視角（規則表 scripts/lib/odin-hunt-read-rules.mjs）與它的變異。
+// 純邏輯、假時鐘：沒有瀏覽器、沒有牆鐘。變異體從 data: URL 載入，不寫檔（同 test-g211-odin-hunt-rail-mutations.mjs）；每個變異只跑「該抓到它的那一條」（整張表約一分鐘）。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import * as director from '../ops/ro-stack/dashboard/odin-hunt-director.mjs';
+import { READ_RULES } from './lib/odin-hunt-read-rules.mjs';
+
+for (const [name, rule] of READ_RULES) void test(name, { timeout: 600000 }, () => rule(director));
+
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
+const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n'), url = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const DIRECTOR = read('odin-hunt-director.mjs').replace("from './odin-hunt-flight.mjs';", `from ${JSON.stringify(url(read('odin-hunt-flight.mjs')))};`).replace("from './odin-hunt-comic.mjs';", `from ${JSON.stringify(url(read('odin-hunt-comic.mjs')))};`);
+// [規則的開頭, 名稱, 原文（檔內恰一次）, 變異]
+const MUTANTS = [
+  ['看得懂', '圖的大小一律當波利與站著的人', "const bulk = id => body(id) ?? (id === 'hero' ? SIZE.hero : SIZE.foe)", "const bulk = id => (id === 'hero' ? SIZE.hero : SIZE.foe)"],
+  ['看得懂', '不管誰蓋住誰、主角有沒有被切', "if (part(H) < (strict ? 0.92 : 0.75)) return 'body';", "return '';"],
+  ['看得懂', '越肩與反打不放低', 'for (const high of [back ? 1 : 1.5, 2.5])', 'for (const high of [2.5])'],
+  ['看得懂', '隔著打時越肩從小角度試（牠走近就疊在一起）', 'sep > 3 ? [45, 35, 25, 15] :', 'sep > 3 ? [15, 25, 35, 45] :'],
+  ['看得懂', '弧與仰角環繞轉完就硬切', '&& !t?.must && !reduced() && hold < HUNT.maxShotMs', '&& !t?.must && take.push && !reduced() && hold < HUNT.maxShotMs'],
+  ['圖的外框', '遠的也蓋得到近的', 'if (!a || !b || a.z > b.z - 0.05) return 0;', 'if (!a || !b) return 0;'],
+  ['圖的外框', '外框整塊都算擋住', 'r = ((a.x1 - a.x0) / 2) * 0.6;', 'r = (a.x1 - a.x0) / 2;'],
+  ['圖的外框', '直式畫面左右不加倍', 'x0: at.sx - w / (k * aspect), x1: at.sx + w / (k * aspect)', 'x0: at.sx - w / k, x1: at.sx + w / k'],
+  ['圖的外框', '不夾在畫面裡', 'const w = Math.min(q.x1, b.x1) - Math.max(q.x0, b.x0),', 'const w = b.x1 - b.x0,'],
+  ['隔著打', '換到畫面外的目標先等 0.4 秒', 'if (blow && last && !dep && afar() &&', 'if (false &&'],
+  ['隔著打', '滑不過去就一直等', ' && !(afar() && badSince !== null && tick - cutAt >= HUNT.farCutMs)) nextTry', ') nextTry'],
+  ['隔著打', '唱咒語不算開打', 'setFoe(mine, tick, true); }', 'setFoe(mine, tick, blow); }'],
+  ['隔著打', '巡迴弧硬要轉完', 'take.th && !afar() ? take.min', 'take.th ? take.min'],
+  ['鏡片守門', '鏡片不放寬', '        if (!take.pov) view = roomy(view, h);\n', ''],
+  ['鏡片守門', '鏡片放寬沒有上限', 'clamp(need, base, base * 1.35)', 'Math.max(need * 1.5, base)'],
+  ['怪物視角', '眼睛固定貼地 0.45 格', 'clamp(bulk(foe)[1] * 0.7, 0.85, 1.9)]', '0.45]'],
+  ['怪物視角', '眼睛不看前面的地面', '...[0.4, 0.8, 1.2].map(k => ground(f[0] + d[0] * k, f[1] + d[1] * k))', '-99'],
+  ['怪物視角', '收尾用切的', 't.glide = glidePlan(t, now); return t; };\n  // 退開時', 't.glide = null; return t; };\n  // 退開時'],
+  ['怪物視角', '牠一退開就冒出來', '(last && flat(last.eye, q) > 2.6)', 'true'],
+  ['怪物視角', '牠突然整張出現（不淡入）', 'const k = (now - veil) / 300;', 'const k = 1;'],
+  ['怪物視角', '大隻的怪收尾不退遠、不讓開', 'posts = [0.38, 0.65, 0.9].map(', 'posts = [0].map('],
+];
+for (const [part, name, from, to] of MUTANTS) void test(`mutant killed: ${name}`, { timeout: 600000 }, async () => {
+  assert.equal(DIRECTOR.split(from).length, 2, `anchor must be there exactly once: ${from}`);
+  const [, rule] = READ_RULES.find(([n]) => n.startsWith(part)), mod = await import(url(DIRECTOR.replace(from, () => to)));
+  assert.throws(() => rule(mod), assert.AssertionError, `SURVIVED: ${name}`);
+});

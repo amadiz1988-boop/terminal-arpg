@@ -183,7 +183,7 @@ export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
 // 取景（R2-6「黑色虛空佔比越小越好」）：畫面 5×9 個點落到地面，離可走格 3 格內（通道與兩旁的岩壁）＝地圖，其餘（洞穴中間的黑坑、地圖外）＝虛空。
 // 高度依地圖大小（R2-6）：從「直式畫面的寬＝可走範圍 5%～95% 短邊的一半」起，往下（每次 ×0.85）到地圖佔 ≥ 60% 為止；中心先試可走格重心最近的可走格、再試主角。
 // 都不到 60% 就取佔比最高的，低於 50%＝這一段跳過（null）。
-// 高度也至少高過通道與兩旁岩壁的最高處（牆頂）10 格。avoid：上一段的起點，離它不到 30° 就錯開 40°。起點、旋向每段不同（現在這台機那一側 ±60° 內，n×77° 取 120 的餘數：相鄰幾段差 34°～77°；單雙段反向）；沒有可走格＝null：
+// 高度也至少高過通道與兩旁岩壁的最高處（牆頂）10 格。avoid：上一段的起點，離它不到 40° 就錯開 40°（滑軌落後，實際進環繞時會再少十幾度）。起點、旋向每段不同（現在這台機那一側 ±60° 內，n×77° 取 120 的餘數：相鄰幾段差 34°～77°；單雙段反向）；沒有可走格＝null：
 // 起點在鏡頭這一側；爬升、環繞、下降的關鍵點都是俯角 ≤ 65°——不從注視點正上方往下看（那裡一點點平移就是整個畫面在轉，會撞每秒 24° 的轉向上限）。可走格太少（< 20 個取樣）也是 null。
 export function planOverlook({ world, hero, from, n, aspect = 0.46, avoid = null }) {
   // 可走格只記旗標與 x／y 計數直方圖（R4-6：不再建每格一個 [x, y] 陣列再排序，輸出逐值相同）；重心、最近格照原本的列優先順序走。
@@ -291,9 +291,8 @@ export function createRail() {
 // 滑的進度：頭尾各 ramp 在加減速、中間等速（最快是平均的 1÷(1−ramp) 倍）。
 export const glideEase = s => { const r = RAIL.ramp, v = 1 / (1 - r); return s <= 0 ? 0 : s >= 1 ? 1 : s < r ? (v * s * s) / (2 * r) : s > 1 - r ? 1 - (v * (1 - s) ** 2) / (2 * r) : v * (s - r / 2); };
 // 從畫面 a 滑到畫面 b、進度 e（0～1）：繞著主角走（方位、半徑、高度各自內插），不從他身上穿過去。at：主角現在的位置；from：起滑時他的位置（a 跟著他平移）。lift：中途升高幾格（越過矮物）。
-// ea：注視點自己的進度（可以比位置快：先轉頭、再走過去）。
-export function glideView(a, b, e, at, from, lift = 0, ea = e) {
+export function glideView(a, b, e, at, from, lift = 0) {
   const p = [a.eye[0] - from[0], a.eye[1] - from[1]], r = [b.eye[0] - at[0], b.eye[1] - at[1]], ta = Math.atan2(p[0], p[1]) / DEG, ra = Math.hypot(...p), t = (ta + turnTo(ta, Math.atan2(r[0], r[1]) / DEG) * e) * DEG, R = ra + (Math.hypot(...r) - ra) * e;
   const z = a.eye[2] - from[2] + at[2], mix = (x, y) => x + (y - x) * e;
-  return { eye: [at[0] + Math.sin(t) * R, at[1] + Math.cos(t) * R, mix(z, b.eye[2]) + lift * Math.sin(Math.PI * e) ** 2], aim: a.aim.map((x, i) => { const p = x - from[i] + at[i]; return p + (b.aim[i] - p) * ea; }), fov: mix(a.fov, b.fov) };
+  return { eye: [at[0] + Math.sin(t) * R, at[1] + Math.cos(t) * R, mix(z, b.eye[2]) + lift * Math.sin(Math.PI * e) ** 2], aim: a.aim.map((x, i) => mix(x - from[i] + at[i], b.aim[i])), fov: mix(a.fov, b.fov) };
 }

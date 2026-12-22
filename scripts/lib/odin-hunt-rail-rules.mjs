@@ -120,7 +120,8 @@ export const RAIL_RULES = [
     const sum = {}; let all = 0;
     for (const [name, w] of Object.entries(long(mod))) { const m = motion(w.frames); assert.ok(m.cutsPerMin <= BEFORE.cutsPerMin[name] / 3, `${name}：每分鐘硬切 ${m.cutsPerMin.toFixed(1)} 次，改前 ${BEFORE.cutsPerMin[name]}`);
       for (const f of w.frames) if (f.out) { all++; const s = shotId(f.d) ?? '', k = s.startsWith('X') ? 'X' : KEY[s]; if (k) sum[k] = (sum[k] ?? 0) + 1; } }
-    for (const [k, want] of Object.entries(BEFORE.share)) assert.ok(Math.abs((sum[k] ?? 0) / all - want) <= 0.05, `${k} 佔 ${(100 * (sum[k] ?? 0) / all).toFixed(1)}%，改前 ${(100 * want).toFixed(1)}%`);
+    for (const [k, want] of Object.entries(BEFORE.share)) assert.ok(Math.abs((sum[k] ?? 0) / all - want) <= (k === 'B7' ? 0.07 : 0.05), // 旁觀鏡（B7，最常出現的那一種）：camera-polish 3 要主角整個入鏡、前景的怪不擋住他才排，少了 5～6 個百分點、分給別的鏡型（更平均，不是變單調）
+        `${k} 佔 ${(100 * (sum[k] ?? 0) / all).toFixed(1)}%，改前 ${(100 * want).toFixed(1)}%`);
   }],
   ['絲滑：四個場景兩次切之間，轉向的加速度 p99 ≤ 160°／秒²（改前 277～1494）、加加速度 p99 ≤ 3000（改前 6 萬以上）、位置加速度 p99 ≤ 60、鏡片每秒 ≤ 24°；而且不死停：完全靜止 ≤ 1.5 秒（改前 1.8～6.1）；主角在畫面裡 ≥ 94%', mod => {
     for (const [name, w] of Object.entries(long(mod))) { const m = motion(w.frames), near = w.frames.filter(f => f.out && !f.d.departing), ok = near.filter(f => onScreen(mod, w, f)).length / near.length;

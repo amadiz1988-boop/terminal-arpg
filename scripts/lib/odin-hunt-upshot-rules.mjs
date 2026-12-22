@@ -25,7 +25,7 @@ const sequence = w => { const s = []; let p = null; for (const f of w.frames) { 
 
 export const UPSHOT_RULES = [
   ['洞穴與野外都排：洞穴佔非離場畫面 12～22%（約 15～20%）、野外 8～17%（約 10～15%）；不連續兩次；只在交手後', mod => {
-    const cave = caveRun(mod, 240000, false, {}, 12).w, open = field(mod);
+    const cave = caveRun(mod, 480000, false, {}, 12).w, open = field(mod, {}, 480000); // camera-polish：4 分鐘只有五、六段，差一段佔比就跳 2%；看 8 分鐘
     const c = share(cave), f = share(open);
     assert.ok(c >= 0.12 && c <= 0.22, `洞穴佔比 ${c.toFixed(3)}`); assert.ok(f >= 0.08 && f <= 0.17, `野外佔比 ${f.toFixed(3)}`);
     for (const [name, w] of [['洞穴', cave], ['野外', open]]) {

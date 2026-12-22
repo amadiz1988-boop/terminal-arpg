@@ -34,17 +34,17 @@ function stage(mod, place, { kinds = [1002], hero = FOOT, gap = 1.2, panels = 5 
   w.director.frame = t => { const r = frame.call(w.director, t); snaps.push(new Map([...w.mobs].map(([id, m]) => [id, [[...m.position], SIZE[m.job]]]))); return r; };
   w.director.set(true, w.tick); w.run(ms, c ? caveHunt(w, o) : hunt(w, o)); return { w, snaps };
 }
-// 一種情境跑九段，所有數字一起量：read／cut＝交手中（怪在身邊；遠程＝射程內）、不是離場與怪物視角的幀裡看得懂、主角被切的比例（分格時看主格露出來的那一塊）；cave＝洞穴三段的 read；cuts＝每分鐘幾刀硬切（畫面真的跳；整段都算）；
+// 一種情境跑九段，所有數字一起量：read／cut＝交手中（怪在身邊；遠程＝射程內）、不是離場與怪物視角的幀裡看得懂、主角被切的比例（分格時看主格露出來的那一塊）；cave＝洞穴三段的 read；cuts＝每分鐘幾刀硬切（畫面真的跳；整段都算）；leave＝弧與仰角環繞播完之後 [滑走、切走] 幾次；
 // n8、n2a、sky、low＝佔非離場畫面幾成：仰角環繞、貼地弧、看得到地平線、「低機位（離地 ≤1.6 格）而且主角整個入鏡、看得到地平線」。
 export function survey(mod, o = {}, places = PLACES) {
-  const n = { all: 0, cut: 0, read: 0, cave: 0, inCave: 0, shot: 0, n8: 0, n2a: 0, sky: 0, low: 0 }, H = o.hero ?? FOOT, reach = o.gap > 2 ? o.gap + 1.5 : 2.5; let cuts = 0;
+  const n = { all: 0, cut: 0, read: 0, cave: 0, inCave: 0, shot: 0, n8: 0, n2a: 0, sky: 0, low: 0 }, H = o.hero ?? FOOT, reach = o.gap > 2 ? o.gap + 1.5 : 2.5, leave = [0, 0]; let cuts = 0;
   for (const place of places) { const { w, snaps } = stage(mod, place, o); cuts += motion(w.frames).cutsPerMin / places.length;
-    w.frames.forEach((f, i) => { if (!f.out || f.d.departing) return; const v = f.out.main, main = f.out.comic?.panels[0], [x1, y1] = main ? [0, 1].map(k => Math.max(...main.poly.map(p => p[k]))) : [1, 1], [px, py] = main?.place ?? [0.5, 0.5], a = (w.aspect * x1) / y1, see = [-2 * px, 2 - 2 * px, 2 * py - 2, 2 * py],
+    w.frames.forEach((f, i) => { if (!f.out || f.d.departing) return; const was = w.frames[i - 1]?.d.shot; if (/^N(8|2[ab])$/.test(was ?? '') && f.d.shot !== was) leave[f.out.cut ? 1 : 0]++; const v = f.out.main, main = f.out.comic?.panels[0], [x1, y1] = main ? [0, 1].map(k => Math.max(...main.poly.map(p => p[k]))) : [1, 1], [px, py] = main?.place ?? [0.5, 0.5], a = (w.aspect * x1) / y1, see = [-2 * px, 2 - 2 * px, 2 * py - 2, 2 * py],
         up = Math.atan2(v.aim[2] - v.eye[2], Math.hypot(v.aim[0] - v.eye[0], v.aim[1] - v.eye[1])) / DEG, sky = up + v.fov / 2 > 0;
       n.shot++; n.n8 += f.d.shot === 'N8'; n.n2a += f.d.shot === 'N2a'; n.sky += sky; n.low += sky && v.eye[2] - f.ground <= 1.6 && inFrame(boxOf(v, f.hero, H, a), see) >= 0.9;
       const m = snaps[i].get(f.d.foe); if (f.d.rig === 'D' || !m || Math.hypot(m[0][0] - f.hero[0], m[0][1] - f.hero[1]) > reach) return;
       const j = judge(v, f.hero, H, m[0], m[1], [...snaps[i]].filter(([id]) => id !== f.d.foe).map(([, x]) => x), a, see); n.all++; n.cut += j.cut; n.read += j.read; if (place.cave) { n.inCave++; n.cave += j.read; } }); }
-  return { n: n.all, read: n.read / n.all, cut: n.cut / n.all, cave: n.cave / n.inCave, cuts, ...Object.fromEntries(['n8', 'n2a', 'sky', 'low'].map(k => [k, n[k] / n.shot])) };
+  return { n: n.all, read: n.read / n.all, cut: n.cut / n.all, cave: n.cave / n.inCave, cuts, leave, ...Object.fromEntries(['n8', 'n2a', 'sky', 'low'].map(k => [k, n[k] / n.shot])) };
 }
 const pc = x => `${(100 * x).toFixed(1)}%`;
 // 遠程（連戰、單怪、洞穴各一段）每次換到「不在畫面裡」的目標：鏡頭多久有動作（滑出去或切過去）。
@@ -56,13 +56,20 @@ export function reactions(mod) {
       if (f.d.foe !== foe) { foe = f.d.foe; const m = snaps[i].get(foe); if (m && f.out && !f.d.departing && f.d.rig !== 'D' && Math.hypot(m[0][0] - f.hero[0], m[0][1] - f.hero[1]) > 3 && inFrame(boxOf(p.out.main, m[0], m[1], w.aspect)) < 0.3) open = { at: p.at, d: p.d }; } }); }
   return out.sort((a, b) => a - b);
 }
+// 遠程：站著打身邊那隻，等到 when 成立的那一刻目標換成 7 格外第 k 個方向的一隻（站著不動），回傳鏡頭過多久有動作（毫秒；5 秒都沒有＝Infinity）。
+function react(mod, when, k) {
+  const w = world(mod), a = k * 45 * DEG; w.pip = false; w.mob(50, 201.2, 200); w.director.set(true, w.tick); let next = 0, cut = 0, cuts = 0, shot = null, since = 0; const hit = id => t => { if (t >= next) { w.hit(1, id); next = t + 650; } };
+  for (let i = 0; i < 1500; i++) { w.run(80, hit(50)); const { d } = w.frames.at(-1), s = d.shot.replace('G:', ''); if (d.cuts !== cuts) { cuts = d.cuts; cut = w.tick; } if (s !== shot) { shot = s; since = w.tick; } if (w.tick > 20000 && when({ sinceCut: w.tick - cut, age: w.tick - since, shot, slide: d.shot !== shot })) break; }
+  w.kill(50); w.mob(51, 200 + Math.sin(a) * 7, 200 + Math.cos(a) * 7); w.run(400); const { d } = w.frames.at(-1), at = w.tick; next = 0; w.run(5000, hit(51)); return (w.frames.find(f => f.at > at && (f.d.cuts !== d.cuts || f.d.glides !== d.glides))?.at ?? Infinity) - at;
+}
 export const READ_RULES = [
   ['看得懂在打誰 ≥75%、主角被切 ≤7%、硬切 ≤2.5 刀／分，仰角環繞與低機位不比改前少（工作單第 3、4 項）：走路打波利、大小混雜、騎乘、弓手法師，各九段', mod => {
     // 改前（同一把尺）：看得懂 67／56／36／47%、被切 10／11／31／5%、每分鐘 4.9／4.9／4.9／4.3 刀；仰角環繞 12.0%、貼地弧 2.0%、低機位 45.2%、看得到地平線 85.1%、洞穴看得懂 55%
-    const sum = { n8: 0, n2a: 0, sky: 0, low: 0, cave: 0 };
-    for (const [name, o] of CASES) { const r = survey(mod, o); for (const k in sum) sum[k] += r[k] / CASES.length; assert.ok(r.n > 60000, `${name}：前提，交手中 ${r.n} 幀`);
+    const sum = { n8: 0, n2a: 0, sky: 0, low: 0, cave: 0 }, leave = [0, 0];
+    for (const [name, o] of CASES) { const r = survey(mod, o); leave[0] += r.leave[0]; leave[1] += r.leave[1]; for (const k in sum) sum[k] += r[k] / CASES.length; assert.ok(r.n > 60000, `${name}：前提，交手中 ${r.n} 幀`);
       assert.ok(r.read >= 0.75, `${name}：看得懂在打誰只有 ${pc(r.read)}`); assert.ok(r.cut <= 0.07, `${name}：主角被切 ${pc(r.cut)}`); assert.ok(r.cuts <= 2.5, `${name}：每分鐘 ${r.cuts.toFixed(2)} 刀`); }
     assert.ok(sum.n8 >= 0.12 && sum.n2a >= 0.015, `仰角環繞 ${pc(sum.n8)}、貼地弧 ${pc(sum.n2a)}`); assert.ok(sum.low >= 0.45, `低機位而且主角整個入鏡、看得到地平線只有 ${pc(sum.low)}`); assert.ok(sum.sky >= 0.8, `看得到地平線 ${pc(sum.sky)}`);
+    assert.ok(leave[1] <= (leave[0] + leave[1]) * 0.2, `弧與仰角環繞播完之後切走 ${leave[1]} 次、滑走 ${leave[0]} 次：沒有先留著找滑的路`);
     assert.ok(sum.cave >= 0.75, `洞穴裡看得懂的平均只有 ${pc(sum.cave)}`);
   }],
   ['圖的外框、落在畫面裡幾成、誰蓋住誰（純函式）：近的蓋遠的才算、圖填不滿外框所以左右只算中間六成；站到鏡頭後面沒有外框', mod => {
@@ -73,6 +80,9 @@ export const READ_RULES = [
   }],
   ['隔著打（弓手、法師）：打到不在畫面裡的怪，鏡頭馬上有動作——一半以上的時候不到四分之一秒（出手後 150 毫秒內不切），不是先等 0.4 秒、也不是一直等到能滑；法師一開始唱咒語就算', mod => {
     const r = reactions(mod); assert.ok(r.length >= 40, `前提：換到畫面外的目標 ${r.length} 次`); assert.ok(r[r.length >> 1] <= 250, `反應的中位數 ${r[r.length >> 1]} 毫秒`);
+    // 上一刀已經超過 24 秒：滑得過去就滑，滑不過去就把那一刀用在這裡；正在播巡迴弧：不必硬轉完
+    const free = Array.from({ length: 8 }, (_, k) => react(mod, x => x.sinceCut >= 24200 && !x.slide && x.age > 1500 && !/^N[268]/.test(x.shot), k)); assert.ok(free.filter(ms => ms <= 250).length >= 6, `離上一刀很久了，換到 7 格外的目標，八個方向的反應：${free.join('、')} 毫秒`);
+    const arc = Array.from({ length: 8 }, (_, k) => react(mod, x => /^N2/.test(x.shot) && x.age > 500, k)); assert.ok(arc.every(ms => ms <= 1500), `正在播巡迴弧時換到 7 格外的目標，八個方向的反應：${arc.join('、')} 毫秒`);
     // 唱咒語的 2.5 秒裡沒有打中任何東西：四種時機 × 八個方向（牠站在 7 格外），七成以上鏡頭有動作（實量 26／32；等打中才算的話 12／32）
     let moved = 0; for (const ms of [4000, 7000, 9000, 15000]) for (let k = 0; k < 8; k++) { const w = world(mod), a = k * 45 * DEG; w.mob(50, 201.2, 200); w.director.set(true, w.tick); let next = 0; w.run(ms, t => { if (t >= next) { w.hit(1, 50); next = t + 650; } }); w.kill(50); w.mob(51, 200 + Math.sin(a) * 7, 200 + Math.cos(a) * 7); w.run(400);
       const d0 = w.frames.at(-1).d; w.event({ e: 'cast', s: 1, t: 51 }); w.run(2500); const d1 = w.frames.at(-1).d; if (d1.cuts !== d0.cuts || d1.glides !== d0.glides) moved++; }
