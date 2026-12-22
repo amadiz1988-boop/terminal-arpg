@@ -928,11 +928,27 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-audio.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-combat-event.mjs",
     "kind": "前端需要"
   },
   {
+    "path": "player-combat-log.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-items.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-minimap.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-ranking.js",
     "kind": "前端需要"
   },
   {
