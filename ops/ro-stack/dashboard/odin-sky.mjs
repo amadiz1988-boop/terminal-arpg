@@ -107,7 +107,7 @@ export const skyPhotoUrl = (kind, small) => { const p = entryOf(kind), f = small
 // fade：換照片幾秒混完；drift／period：雲飄＝整張照片左右慢慢擺（u 的振幅、秒；只擺不轉，太陽留在 uSun 附近）；night：夜景照片壓暗（ref/skymock.py）；
 // retry：下載失敗多久後再試（毫秒）；units：用的貼圖單元（Legacy 用 0～、畫面增強 8～13）；strips：上傳切幾條、一幀一條（4096×1024 一次上傳
 // 在桌機就要 63～121 ms，切 8 條每條 2 MB；單次 ≤50 ms，12/09 零卡頓規定）。
-export const NEBULA_BELOW = 0.5; // 洞穴往下看（中間與牆外的黑洞）：星雲約天空的一半亮；離場俯瞰時隨高度亮到和天空一樣（setSkyDeep）
+export const NEBULA_BELOW = 0.5; // 洞穴往下看（中間與牆外的黑洞）：星雲約天空的一半亮；離場俯瞰時隨高度亮到和天空一樣（deep）
 export const PHOTO = Object.freeze({ fade: 6, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]), strips: 8 });
 // 這一刻要哪張（只看 setSkyLook 給的 look，不另立天氣來源）：陰雨＞黃昏（glow 是黃昏強度，odin-gfx-weather.mjs skyLookOf；比夜深強時）＞夜＞多雲＞晴。
 // 星雲（cave-nebula）：洞穴一律是它的星雲；野外只有晴或少雲（cover < 0.33，同晴／多雲的分界）的夜裡換成今晚那張，多雲、陰雨照舊是雲。
@@ -129,9 +129,19 @@ export function skyAir(mv) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
   return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
 }
-let deep = 0;
-export function setSkyDeep(k) { deep = k; } // 洞穴俯瞰飛多高（0～1，odin-gfx setDeep）
 export function setSkyAir(next) { air = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）
+// 狩獵沉浸（odin-hunt-stage.mjs）說的兩件事，地面著色器（odin-gfx.mjs）也看——airOn：遠處要淡進天空；一般俯視不加（使用者評過變差）。
+// deep（camera-polish 6，g211-audit-camera 第 5 項「大塊死黑像沒載完」）：洞穴俯瞰飛多高（0～1）：幾乎全黑的地面不畫、露出星雲；往下看的星雲調亮、圖中央擺到正下方。
+export let airOn = false, deep = 0;
+export const setAir = on => { airOn = on; }, setDeep = k => { deep = k; };
+// 空氣用原廠的霧（每張圖一組起訖與顏色，MapRenderer.js:122、564-567），只換顏色與距離：離鏡頭 near～far 格，鏡頭比主角高多少就再往外推多少（不然飛高了地面全在霧裡），
+// 顏色＝skyAir。top／fogTop：天空從地平線往上淡掉的高度（仰角正弦；霧天爬得更高）。
+export const AIR = Object.freeze({ near: 30, far: 190, top: 0.12, fogTop: 0.4 });
+// 這一幀的空氣（odin-gfx applyFog 寫進原廠的霧），天空低處同色。ground：主角的高度；fog：霧天多濃；dye、own：沙塵與工業霧自己的顏色、染多少
+export function airFog(mv, ground, fog, dye, own) {
+  const high = Math.max(0, mv[4] * mv[12] + mv[5] * mv[13] + mv[6] * mv[14] - ground), rgb = skyAir(mv).map((c, i) => c + (dye[i] - c) * own); // high：modelView 反推眼睛（GL 的上方是 -y）
+  setSkyAir({ rgb, top: AIR.top + AIR.fogTop * fog }); return { high, near: AIR.near + high, far: AIR.far + high, rgb };
+}
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

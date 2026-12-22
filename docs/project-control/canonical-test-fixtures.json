@@ -61,6 +61,30 @@
       "forbiddenUse": ["real-player mutation", "real-player economy", "public ranking", "life-social simulation"],
       "credentialKey": "acceptance-script-account",
       "status": "NATIVE_GM_ALLOWLIST_G8L_211"
+    },
+    {
+      "logicalRole": "TEST_ACCEPTANCE_150132",
+      "accountId": 2000194,
+      "characterId": 150132,
+      "permissionClass": "rathena-player-group-0",
+      "testFlag": true,
+      "purpose": "production acceptance (drive-prod): is_test single-character account",
+      "allowedUse": ["正式機驗收：GM 準備等級／技能／道具"],
+      "forbiddenUse": ["real-player mutation", "real-player economy", "public ranking", "life-social simulation"],
+      "credentialKey": "acceptance-script-account",
+      "status": "NATIVE_GM_ALLOWLIST_G8L_211"
+    },
+    {
+      "logicalRole": "TEST_ACCEPTANCE_150137",
+      "accountId": 2000199,
+      "characterId": 150137,
+      "permissionClass": "rathena-player-group-0",
+      "testFlag": true,
+      "purpose": "production acceptance (drive-prod): is_test single-character account",
+      "allowedUse": ["正式機驗收：GM 準備等級／技能／道具"],
+      "forbiddenUse": ["real-player mutation", "real-player economy", "public ranking", "life-social simulation"],
+      "credentialKey": "acceptance-script-account",
+      "status": "NATIVE_GM_ALLOWLIST_G8L_211"
     }
   ],
   "acceptance": {

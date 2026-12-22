@@ -154,7 +154,7 @@ async function skyRun({ src, patterns, steps }) {
   gl.viewport(0, 0, W, H); const out = [];
   for (const s of steps) {
     if (s.cancel) sky.cancelUpload(); if (s.restore) sky.contextRestored(); // 離開沉浸（odin-cinema-stage set(false)）／換新 WebGL 環境（#911）
-    mod.setSkyLook(s.look); mod.setSkyDeep(s.deep ?? 0); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
+    mod.setSkyLook(s.look); mod.setDeep(s.deep ?? 0); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
     let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(px); }
     if (s.flush) await new Promise(r => setTimeout(r, 30));
     out.push({ px, diag: sky.diagnostics(), made, freed });

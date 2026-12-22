@@ -6,13 +6,14 @@
 //   打包：gen-odin-rbl-bundle 的 Worker 前置碼接在 ThreadEventHandler.js 前面，產出的 Worker 檔裡有這段。
 // 附變異：不關、關到自己、不記最新那次、打包前置碼拿掉。
 // camera-polish 1（刀光）：softTrail／softTrails——近戰武器的刀光圖越暗越透明（下半）。用真的 vendor Sprite.js 編出來的幀。
-// camera-polish 2（地圖的邊）：markVoid 記下純黑地磚是第幾張、voidCells（odin-gfx-glsl）算出它在地面圖集的哪一塊——圖集的排法用真的 vendor Loaders/Ground.js parseTiles 核對。
+// camera-polish 2（地圖的邊）：markVoid 記下純黑地磚是第幾張、voidCells（odin-gfx-glsl）算出它在地面圖集的哪一塊——圖集的排法用真的打包進去的 Loaders/Ground.js（groundFill 換過長寬的那一份）parseTiles 核對。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { voidCells } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { groundFill } from './gen-odin-rbl-bundle.mjs';
 
 const repo = resolve(import.meta.dirname, '..'), DASH = join(repo, 'ops/ro-stack/dashboard');
 const LOADS = readFileSync(join(DASH, 'odin-rbl-worker-loads.mjs'), 'utf8');
@@ -102,7 +103,7 @@ async function trailRules(loads = LOADS) {
 }
 
 // ---- 純黑地磚（原廠 BACKSIDE.BMP／BLACK.BMP＝這裡沒有地）
-const { default: GND } = await import(pathToFileURL(join(DASH, 'vendor/rbl/Loaders/Ground.js')).href);
+const { default: GND } = await import(dataUrl(groundFill(readFileSync(join(DASH, 'vendor/rbl/Loaders/Ground.js'), 'utf8')).replaceAll("from '../../../", `from '${pathToFileURL(DASH).href}/`).replaceAll("from '../", `from '${pathToFileURL(join(DASH, 'vendor/rbl')).href}/`)));
 const next = list => { let k = 0; return () => list[k++]; }, tileUv = (i, n) => { // 原廠算出來的：第 i 張貼圖（共 n 張）的地磚四角在圖集的哪裡
   const t = GND.prototype.parseTiles.call({ fp: { readULong: () => 1, readFloat: next([0, 1, 0, 1, 0, 0, 1, 1]), readUShort: next([i, 0]), readUByte: () => 255 }, textures: { length: n }, textureIndexes: Array.from({ length: n }, (_, k) => k) })[0]; return [1, 2, 3, 4].map(k => [t[`u${k}`], t[`v${k}`]]); };
 async function voidRules(loads = LOADS, cells = voidCells) {
@@ -114,7 +115,7 @@ async function voidRules(loads = LOADS, cells = voidCells) {
   for (const none of [null, undefined, []]) assert.ok(cells(none, 12).every(v => v === 2), '沒有純黑地磚的圖：框在圖集外，誰都不算');
 }
 const VOID_MUTANTS = [['只認 backside', '(backside|black)', '(backside)'], ['大寫就漏', '\\.bmp\\s*$/i.test(name) ? [i]', '\\.bmp\\s*$/.test(name) ? [i]'], ['名字裡有就算', '/(^|[\\\\/])(backside', '/(backside'], ['不限兩張', '.slice(0, 2);', ';'], ['沒叫原廠的', 'return load.call(this, world, ground, callback);\n  };\n}\n\n// G8L-211 camera-polish 1', 'return undefined;\n  };\n}\n\n// G8L-211 camera-polish 1']];
-const CELL_MUTANTS = [['行列反了', c => (list, n) => { const cols = Math.round(Math.sqrt(n)); return c(list?.map(i => (i % cols) * cols + Math.floor(i / cols)), n); }], ['大一格', c => (list, n) => c(list, n).map((v, k) => (k % 4 > 1 ? v * 1.5 : v))], ['差一張', c => (list, n) => c(list?.map(i => i + 1), n)]];
+const CELL_MUTANTS = [['行列反了', c => (list, n) => { const cols = Math.round(Math.sqrt(n)); return c(list?.map(i => (i % cols) * cols + Math.floor(i / cols)), n); }], ['大一格', c => (list, n) => c(list, n).map((v, k) => (k % 4 > 1 ? v * 1.5 : v))], ['差一張', c => (list, n) => c(list?.map(i => i + 1), n)], ['圖集當成補到 2 的次方', c => (list, n) => { const size = k => (k * 258) / 2 ** Math.ceil(Math.log2(k * 258)), by = [size(Math.round(Math.sqrt(n))), size(Math.ceil(Math.sqrt(n)))]; return c(list, n).map((v, k) => v * by[k % 2]); }]];
 
 const TRAIL_MUTANTS = [
   ['不以自己最亮的為準', 'const lut = new Uint8Array(1024), k = 255 / top;', 'const lut = new Uint8Array(1024), k = 1;'],

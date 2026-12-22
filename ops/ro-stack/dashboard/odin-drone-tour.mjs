@@ -14,7 +14,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const MOVE = 10, DRAG = 24; // px a finger must go for the step to count as done
 
 // doc: the page; store: localStorage (or null); flying(): true while the drone is on (never its controls: the tour sends nothing).
-export function createDroneTour({ doc = globalThis.document, store = null, flying = () => false, gyroOn = () => false }) {
+export function createDroneTour({ doc = globalThis.document, store = null, flying = () => false, piloted = () => false, gyroOn = () => false }) {
   const view = doc.defaultView;
   let step = -1, timer = null, played = false; // played: the tour has run (or been skipped) in this page already, so a storage that cannot keep it does not replay on every toggle
   let root = null, gyroTip, deadline;
@@ -125,7 +125,7 @@ export function createDroneTour({ doc = globalThis.document, store = null, flyin
   const up = event => { fingers.delete(event.pointerId); };
 
   function replay() { start(true); }
-  const droneEvent = event => { if (!event.detail?.on) stop(false); else start(); };
+  const droneEvent = event => { if (!event.detail?.on || piloted()) stop(false); else start(); }; // 自動探索沒有搖桿可教，切到主動才開始
   doc.addEventListener('odin-drone', droneEvent); doc.addEventListener(TOUR.event, replay);
   return { active: () => step >= 0, step: () => step, gyroAttempt,
     destroy() { stop(false); doc.removeEventListener('odin-drone', droneEvent); doc.removeEventListener(TOUR.event, replay); } };

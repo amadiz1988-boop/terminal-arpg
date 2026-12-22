@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import { GAME_DAY, GAME_EPOCH, GAME_SUNSET, gameDay, gameHour, FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, weatherAt, caveNebula, nightOf, setSkyCave, wildNebula } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
-import { DEFAULT_LOOK, PHOTO, SKY_PHOTOS, createSky, photoOf, setSkyLook, skyAir, skyLook, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
-import { installGfx, setAir } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { DEFAULT_LOOK, PHOTO, SKY_PHOTOS, createSky, photoOf, setAir, setSkyLook, skyAir, skyLook, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { injectGround, voidCells } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
@@ -706,29 +706,30 @@ function renderHist(arg) {
 const dataUrl = s => `data:text/javascript;base64,${Buffer.from(s).toString('base64')}`, DASH_URL = new URL('../ops/ro-stack/dashboard/', import.meta.url), r3 = v => +v.toFixed(3);
 const swapOnce = (s, from, to) => { assert.equal(s.split(from).length, 2, `變異錨點：${from}`); return s.replace(from, () => to); };
 const survivors = async (list, run) => { const alive = []; for (const [name, from, to] of list) { try { await run(from, to); alive.push(name); } catch (e) { if (!(e instanceof assert.AssertionError)) throw e; } } return alive; };
-const airOf = () => { const f = fakeGl(); Object.assign(f.gl, { getShaderParameter: () => true, getProgramParameter: () => true, getParameter: () => 8192, isContextLost: () => false, getAttribLocation: () => 0 }); // 天空那邊拿到的空氣 [r, g, b, 淡到多高]
+const airOf = createSky => { const f = fakeGl(); Object.assign(f.gl, { getShaderParameter: () => true, getProgramParameter: () => true, getParameter: () => 8192, isContextLost: () => false, getAttribLocation: () => 0 }); // 天空那邊拿到的空氣 [r, g, b, 淡到多高]
   createSky({ load: () => new Promise(() => {}) }).draw(f.gl, CAMS.god.view, CAMS.god.proj, 0, [0.5, 0.6, 0.7]); return f.u4f.filter(([n]) => n === 'uAir').at(-1)[1].map(r3); };
-function airRules({ installGfx: install, setAir }) {
+function airRules({ installGfx: install, setAir, createSky, skyAir }) {
   const own = (exist = true) => ({ exist, use: true, near: 40, far: 90, color: new Float32Array([0.25, 0.5, 0.75]) }), flat = f => [f.exist, ...[f.near, f.far, ...f.color].map(r3)], none = [0, 0, 0, 0];
   const run = (map, kind, { on = true, view = CAMS.god.view, level = 0, fog = own() } = {}) => { const r = gfxRig(map, {}, null, install); r.WebGL.createShaderProgram(r.gl, groundVs, groundFs); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); if (level) r.gfx.forceLevel(level);
-    try { setAir(on); r.frame(fog, view); r.frame(fog, view); return { r, fog, air: airOf(), sky: skyAir(view).map(r3), edge: r.u1f.filter(([n]) => n === 'uG211Air').at(-1)[1] }; } finally { setAir(false); } };
-  const off = run('prt_fild08', 'clear', { on: false }); assert.deepEqual([flat(off.fog), off.air, off.edge], [flat(own()), none, 0], '一般俯視：這張圖原本的霧一個字都不動'); assert.deepEqual(off.r.put.uG211Void, voidCells([3, 7], 12), '地面拿到純黑地磚在圖集哪裡');
+    try { setAir(on); r.frame(fog, view); r.frame(fog, view); return { r, fog, air: airOf(createSky), sky: skyAir(view).map(r3), edge: r.u1f.filter(([n]) => n === 'uG211Air').at(-1)[1] }; } finally { setAir(false); } };
+  const off = run('prt_fild08', 'clear', { on: false }); assert.deepEqual([flat(off.fog), off.air, off.edge], [flat(own()), none, 0], '一般俯視：這張圖原本的霧一個字都不動'); assert.deepEqual(off.r.put.uG211Blank, voidCells([3, 7], 12), '地面拿到純黑地磚在圖集哪裡');
   for (const level of [0, 4]) { const day = run('prt_fild08', 'clear', { level }); assert.deepEqual([flat(day.fog), day.air, day.edge], [[true, 30 + 38, 190 + 38, ...day.sky], [...day.sky, 0.12], 1], `鏡頭高 38 格：30～190 格各往外推 38，顏色＝天空的地平線（第 ${level} 級${level ? '：畫面增強關了也有' : ''}）`); }
   assert.deepEqual(flat(run('prt_fild08', 'clear', { view: CAMS.look.view }).fog).slice(1, 3), [36, 196], '貼地（高 6 格）：霧近一點');
-  const back = run('prt_fild08', 'clear', { fog: own(false) }); assert.equal(back.fog.exist, true); back.r.frame(back.fog); assert.deepEqual([flat(back.fog), airOf()], [flat(own(false)), none], '離開沉浸：還原（原本沒有霧的圖也是）');
+  const back = run('prt_fild08', 'clear', { fog: own(false) }); assert.equal(back.fog.exist, true); back.r.frame(back.fog); assert.deepEqual([flat(back.fog), airOf(createSky)], [flat(own(false)), none], '離開沉浸：還原（原本沒有霧的圖也是）');
   const thick = run('prt_fild08', 'fog'); assert.deepEqual([flat(thick.fog), thick.air], [[true, 24 + 38, 150 + 38, ...thick.sky], [...thick.sky, 0.52]], '霧天：霧照舊那麼濃（跟著鏡頭往外推），顏色還是天空的，天空淡得更高');
   const sand = run('moc_fild01', 'sand'); assert.deepEqual([[...sand.fog.color].map(r3), sand.air.slice(0, 3)], [[0.8, 0.68, 0.5], [0.8, 0.68, 0.5]], '沙塵：用沙色，天空低處一起染');
   const smog = run('einbroch', 'smog'); assert.ok(smog.air[0] > smog.air[2] + 0.05, `工業霧：灰褐 ${smog.air}`); assert.deepEqual([...smog.fog.color].map(r3), smog.air.slice(0, 3));
   for (const map of ['prt_in', 'gef_dun00']) { const r = run(map, 'clear'); assert.deepEqual([flat(r.fog), r.air], [flat(own()), none], `${map}：室內、洞穴沒有天空，照原本的`); }
 }
 void test('camera-polish 2 空氣：只有狩獵沉浸才有、跟著鏡頭高度往外推、顏色＝天空的地平線、天空低處同色、離開就還原；沙塵與工業霧用自己的顏色；室內洞穴不加（附變異）', async () => {
-  airRules({ installGfx, setAir });
-  const src = readFileSync(new URL('odin-gfx.mjs', DASH_URL), 'utf8').replaceAll('\r\n', '\n'), load = s => import(dataUrl(s.replace(/from '\.\/([\w-]+\.mjs)'/g, (_, f) => `from ${JSON.stringify(new URL(f, DASH_URL).href)}`)));
+  airRules({ installGfx, setAir, createSky, skyAir });
+  const [gfxSrc, skySrc] = ['odin-gfx.mjs', 'odin-sky.mjs'].map(f => readFileSync(new URL(f, DASH_URL), 'utf8').replaceAll('\r\n', '\n')), abs = (s, sky) => dataUrl(s.replace(/from '\.\/([\w-]+\.mjs)'/g, (_, f) => `from ${JSON.stringify(sky && f === 'odin-sky.mjs' ? sky : new URL(f, DASH_URL).href)}`));
+  const load = async (gfx, sky) => { const url = abs(sky); return { ...await import(abs(gfx, url)), ...await import(url) }; }; // 兩個檔吃同一份天空
   assert.deepEqual(await survivors([
-    ['一般俯視也加', 'on = air && env && !env.indoor;', 'on = env && !env.indoor;'], ['室內洞穴也加', 'on = air && env && !env.indoor;', 'on = air && env;'], ['不跟高度往外推', 'near: AIR.near + high, far: AIR.far + high', 'near: AIR.near, far: AIR.far'],
-    ['霧天的濃霧不跟高度', 'const back = on ? high :', 'const back = on ? 0 :'], ['離開不還原', 'if (fogged) { fogged = false;', 'if (false) { fogged = false;'], ['離開後天空還留著', 'if (!on) setSkyAir(null);', ''], ['顏色不是天空的', 'fog.color.set(sky ?? (', 'fog.color.set(('],
-    ['沙塵工業霧也用天空色', 'const own = Math.max(sd, sm),', 'const own = 0,'], ['天空低處不同色', 'if (on) setSkyAir({', 'if (false) setSkyAir({'], ['霧天天空淡得一樣低', 'top: AIR.top + AIR.fogTop * f', 'top: AIR.top'], ['地圖邊的修正沒開', 'gl.uniform1f, air ? 1 : 0);', 'gl.uniform1f, 0);'], ['純黑地磚認錯張數', '_data?.textures?.length || 1);', '1);'],
-  ], async (from, to) => airRules(await load(swapOnce(src, from, to)))), [], '變異全被抓到');
+    ['一般俯視也加', 'on = airOn && env && !env.indoor;', 'on = env && !env.indoor;'], ['室內洞穴也加', 'on = airOn && env && !env.indoor;', 'on = airOn && env;'], ['不跟高度往外推', 'near: AIR.near + high, far: AIR.far + high', 'near: AIR.near, far: AIR.far'],
+    ['霧天的濃霧不跟高度', 'const back = sky ? sky.high :', 'const back = sky ? 0 :'], ['離開不還原', 'if (fogged) { fogged = false;', 'if (false) { fogged = false;'], ['離開後天空還留著', 'if (!on) setSkyAir(null);', ''], ['顏色不是天空的', 'fog.color.set(sky?.rgb ?? (', 'fog.color.set(('],
+    ['沙塵工業霧也用天空色', 'col, Math.max(sd, sm))', 'col, 0)'], ['天空低處不同色', 'setSkyAir({ rgb, top: AIR.top + AIR.fogTop * fog });', ''], ['霧天天空淡得一樣低', 'top: AIR.top + AIR.fogTop * fog', 'top: AIR.top'], ['地圖邊的修正沒開', 'gl.uniform1f, airOn ? 1 : 0);', 'gl.uniform1f, 0);'], ['純黑地磚認錯張數', '_data?.textures?.length || 1);', '1);'],
+  ], async (from, to) => airRules(gfxSrc.includes(from) ? await load(swapOnce(gfxSrc, from, to), skySrc) : await load(gfxSrc, swapOnce(skySrc, from, to)))), [], '變異全被抓到');
 });
 
 async function skyAirRules(src) {
@@ -761,7 +762,7 @@ function groundPoint({ list, cases }) {
     const U = n => gl.getUniformLocation(p, n), A = (n, ...v) => { const i = gl.getAttribLocation(p, n); if (i >= 0) gl.vertexAttrib4f(i, ...v, ...[0, 0, 0, 1].slice(v.length)); }, pos = gl.getAttribLocation(p, 'aPosition'); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW); gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 3, gl.FLOAT, false, 0, 0);
     return cases.map(c => { tex(0, c.px); tex(1, c.tile); gl.uniform1i(U('uDiffuse'), 0); gl.uniform1i(U('uTileColor'), 1); A('aTextureCoord', ...c.uv); A('aTileColorCoord', ...(c.wall ? [0, 0] : [0.5, 0.5]));
       gl.uniformMatrix4fv(U('uModelViewMat'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); gl.uniformMatrix4fv(U('uProjectionMat'), false, [c.d, 0, 0, 0, 0, c.d, 0, 0, 0, 0, 1, 0, 0, 0, c.d * 0.9998, c.d]); // 深度＝視窗 z × w ≈ d
-      gl.uniform3f(U('uLightAmbient'), 1, 1, 1); gl.uniform3f(U('uLightEnv'), 1, 1, 1); gl.uniform1i(U('uFogUse'), 1); gl.uniform1f(U('uFogNear'), 30); gl.uniform1f(U('uFogFar'), 190); gl.uniform3f(U('uFogColor'), 0.2, 0.4, 0.8); gl.uniform1f(U('uG211Air'), c.air ?? 0); gl.uniform4fv(U('uG211Void[0]'), [0, 0, 0.5, 1, 2, 2, 2, 2]); gl.uniform1f(U('uG211Deep'), c.deep ?? 0); gl.clearColor(1, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); // 沒畫到＝桃紅
+      gl.uniform3f(U('uLightAmbient'), 1, 1, 1); gl.uniform3f(U('uLightEnv'), 1, 1, 1); gl.uniform1i(U('uFogUse'), 1); gl.uniform1f(U('uFogNear'), 30); gl.uniform1f(U('uFogFar'), 190); gl.uniform3f(U('uFogColor'), 0.2, 0.4, 0.8); gl.uniform1f(U('uG211Air'), c.air ?? 0); gl.uniform4fv(U('uG211Blank[0]'), [0, 0, 0.5, 1, 2, 2, 2, 2]); gl.uniform1f(U('uG211Deep'), c.deep ?? 0); gl.clearColor(1, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); // 沒畫到＝桃紅
       gl.drawArrays(gl.TRIANGLES, 0, 3); const out = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }); });
 }
 async function edgeRules(edit = s => s) {
@@ -785,7 +786,7 @@ void test('camera-polish 6 洞穴俯瞰的死黑：真的 WebGL2 跑整支地面
 void test('camera-polish 2 地圖的邊：真的 WebGL2 跑整支地面著色器——俯視和原廠逐像素相同；平視時純黑地磚與格色塗黑的地在 12～60 格外淡成空氣色、地圖邊的半透明格色不疊出黑線（附變異）', { timeout: 240000 }, async () => {
   await edgeRules();
   assert.deepEqual(await survivors([
-    ['純黑地磚不淡', 'g211Void(vTextureCoord.st) ? 1.0 : ', ''], ['俯視也淡', 'if (uG211Air > 0.5) fogFactor', 'fogFactor'], ['塗黑的不淡', 'g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) *', '0.0) *'], ['側牆也當塗黑', 'vTileColorCoord.st == vec2(0.0) ? 0.0 : ', ''], ['塗灰的也淡', 'smoothstep(0.0, 0.6, max(c.r', 'smoothstep(0.0, 1.0, max(c.r'], ['近的也淡', '.rgb)) * smoothstep(12.0, 60.0, depth)', '.rgb))'], ['認錯地磚', 'all(lessThan(uv, uG211Void[i].zw))', 'true'],
+    ['純黑地磚不淡', 'g211Blank(vTextureCoord.st) ? 1.0 : ', ''], ['俯視也淡', 'if (uG211Air > 0.5) fogFactor', 'fogFactor'], ['塗黑的不淡', 'g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) *', '0.0) *'], ['側牆也當塗黑', 'vTileColorCoord.st == vec2(0.0) ? 0.0 : ', ''], ['塗灰的也淡', 'smoothstep(0.0, 0.6, max(c.r', 'smoothstep(0.0, 1.0, max(c.r'], ['近的也淡', '.rgb)) * smoothstep(12.0, 60.0, depth)', '.rgb))'], ['認錯地磚', 'all(lessThan(uv, uG211Blank[i].zw))', 'true'],
     ['地圖邊還是黑線', 'if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0);', ''], ['俯視也改地圖邊', 'if (uG211Air > 0.5) fragColor = vec4(', 'fragColor = vec4('],
   ], (from, to) => edgeRules(s => swapOnce(s, from, to))), [], '變異全被抓到');
 });

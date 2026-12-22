@@ -52,6 +52,13 @@ void test('panes: the copy reads the default framebuffer, sized to the box only;
   assert.deepEqual(f.calls.filter(c => c[0] === 'draw').at(-1).slice(0, 5), ['draw', null, false, false, 'prog'], 'pasted on the screen, no blend, no depth test');
 });
 
+void test('panes (phone-std 8c): on a phone the pane was drawn into the scene buffer (its canvas has no depth): the copy reads that one, and the bindings still go back', () => {
+  const f = fakeGl(), p = createPanes(), before = f.snapshot();
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R, 'sceneBuffer');
+  assert.equal(f.snapshot(), before, 'state after take');
+  assert.deepEqual(f.calls.find(c => c[0] === 'copy'), ['copy', 'sceneBuffer', 0, 0, 299, H - 1502, 424, 603], 'the same box, from the scene buffer');
+});
+
 // G8L-211 iphone-hang 18:00（Fable 第二意見 D）：kept() 每格每幀約 18 個 getParameter／isEnabled，Chrome／WebKit 要等 GPU 程序同步。
 // 給了 odin-gfx 的 trackGlState，take／draw 一次都不查，還原後的狀態和查 GL 的版本一樣。
 void test('panes (iphone-hang): with odin-gfx trackGlState, take and draw ask GL nothing and still give every binding and switch back', () => {
@@ -142,12 +149,12 @@ void test('panes: 子畫面淡入淡出（g211-hunt-rail，使用者 12/22）：
 
 void test('panes（camera-polish，離場中擊殺的放大）：給了 room，那一格的貼圖與拷貝用的那張一次開到最大，放大、縮回的每一幀都不再重配；沒給照舊', () => {
   const run = make => { const f = fakeGl(), p = make(), room = [524, 795], allocs = () => f.calls.filter(c => c[0] === 'texImage2D').length;
-    const frame = (k, r) => { const w = Math.round(312 * k), h = Math.round(473 * k); p.take(f.gl, 'pip', [0, H - h, w, h], [0, 0, w, h], [w, h], [500, 160, w * 1.5, h * 1.5], r); };
+    const frame = (k, r) => { const w = Math.round(312 * k), h = Math.round(473 * k); p.take(f.gl, 'pip', [0, H - h, w, h], [0, 0, w, h], [w, h], [500, 160, w * 1.5, h * 1.5], null, r); };
     frame(1, null); assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').at(-1), ['texImage2D', 312, 473], '平常：只開自己那麼大');
     const small = allocs(); frame(1.02, room); assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').slice(small).map(c => c.slice(1)).sort(), [[524, 795], [526, 797]], '開始放大：兩張各重開一次，直接開到最大');
     const n = allocs(); for (let k = 1; k <= 1.68; k += 0.02) frame(k, room); for (let k = 1.68; k >= 1; k -= 0.02) frame(k, room); frame(1, null); assert.equal(allocs(), n, `放大與縮回之間又配了 ${allocs() - n} 次`);
     p.drop(f.gl, 'pip'); assert.equal(texBytes(f), 0, '收起時兩張都還'); };
   run(createPanes);
   const wrap = edit => () => { const p = createPanes(); return { ...p, take: (...a) => p.take(...edit(a)) }; };
-  for (const [name, edit] of [['沒有 room', a => a.slice(0, 6)], ['只開一半', a => [...a.slice(0, 6), a[6] && a[6].map(v => v / 2)]]]) assert.throws(() => run(wrap(edit)), assert.AssertionError, `變異沒被抓到：${name}`);
+  for (const [name, edit] of [['沒有 room', a => a.slice(0, 7)], ['只開一半', a => [...a.slice(0, 7), a[7] && a[7].map(v => v / 2)]]]) assert.throws(() => run(wrap(edit)), assert.AssertionError, `變異沒被抓到：${name}`);
 });

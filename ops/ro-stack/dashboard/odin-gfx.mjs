@@ -11,7 +11,7 @@
 import { badWindow, gfxMode } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
-import { setSkyLook, setSkyAir, setSkyDeep, skyAir } from './odin-sky.mjs';
+import { airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 import { gustBurst, installRain, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
@@ -26,6 +26,9 @@ export const GFX = Object.freeze({
   shadowFirst: 4, // 一幀最多幫幾個「第一次出現」的實體建影子網格（web-perf-bisect r5：抵達世界樹 21 個 NPC 同一幀建網格，4 倍降速 204 ms；其餘下一幀再建）
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   slowMs: 45, slowWindows: 2, // R1b（使用者 iPhone 12/16：下雨不卡卻被關掉）：單幀 >45 ms 占比 >10%、連續兩個 5 秒窗才降一級（穩定 30 fps 不降；odin-dof 的 25 ms 不動）
+  dragFor: 1900, ranFor: 1000, // 每格都 >slowMs、一格都沒順過，滿 1.9 秒：直接降一級，不等兩個 5 秒窗（g211-stress「很卡」：每格 50 毫秒、每 4 秒停 1.2 秒，以前要 11 秒）。一格最多算 stuckMs：停很久一次、回來頓幾下不算。這張圖要先順過 1 秒才用這條（進圖還在載的那段不算）
+  calmWindows: 2, // 不等兩個窗就先收的（這條與下面那條）要還：連續兩個 5 秒窗都順，一級一級還回來。只還一輪；還過以後再慢就照兩個窗的規則、不回升（不來回切）
+  stuckMs: 500, stuckFor: 3000, // 連續每格都 ≥0.5 秒、加起來滿 3 秒也降（掉到 1 fps，格子太長、湊不滿上面那條）。至少兩格才算（一次偶發的長格不降：這支降了不回升）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
   // R9（使用者 12/09：現在像手電筒，要一看就是火把）：舊版 1.3 倍淡黃白光，中心超過著色器上限 0.9 被截平＝一塊實心亮盤；夜裡再乘偏藍時段色變淡黃白。
@@ -190,15 +193,6 @@ export function cloudTable(n = 256) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = Math.round(255 * sampleRepeat(small, h, (i + 0.5) / n, (j + 0.5) / n));
   return d;
 }
-// 空氣（camera-polish 2，g211-audit-camera 第 2 項）：狩獵沉浸時遠處淡進天空——用原廠的霧（每張圖一組起訖與顏色，MapRenderer.js:122、564-567），只換顏色與距離：
-// 離鏡頭 near～far 格（鏡頭比主角高多少就再往外推多少，不然飛高了地面全在霧裡），顏色＝鏡頭那個方位天空的地平線色（odin-sky skyAir）。top／fogTop：天空從地平線往上
-// 淡掉的高度（仰角正弦；霧天爬得更高）。一般俯視不加（使用者評過變差）：只有舞台說 setAir(true) 時才有。
-export const AIR = Object.freeze({ near: 30, far: 190, top: 0.12, fogTop: 0.4 });
-let air = false;
-export const setAir = on => { air = on; };
-// 洞穴俯瞰（camera-polish 6，g211-audit-camera 第 5 項「大塊死黑像沒載完」）：k＝飛多高（0～1，舞台只在離場俯瞰的主畫面給）。幾乎全黑的地面不畫、露出星雲；往下看的星雲調亮、圖中央擺到正下方。
-let deep = 0;
-export const setDeep = k => { deep = k; setSkyDeep(k); };
 // 這一刻雲影多明顯：看得到太陽才有一塊塊影子。雲蓋滿（陰雨 cloud 0.9）、起霧、沙塵時光從整片天來，沒有影子的形狀；月光下淡一半。
 export const cloudDepth = env => GFX.cloud * (1 - smooth(0.6, 0.88, env.weather.cloud)) * (1 - 0.85 * smooth(0.1, 0.45, env.weather.fog)) * (1 - 0.5 * env.tod.night);
 // 亮度：雲多的天氣整片暗一點，照使用者看過的比例（以前由舊雜訊的平均遮光來）。雲影的平均只補回三成：全補的話一大片晴地會過曝，陽光下本來就該比雲影亮。
@@ -243,35 +237,38 @@ export function trackGlState(gl, full = false) {
   const read = () => ({ fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), program: gl.getParameter(gl.CURRENT_PROGRAM), buffer: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
     viewport: [...(gl.getParameter(gl.VIEWPORT) ?? [0, 0, 0, 0])], blend: [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)), depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) ?? true,
     readFb: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) ?? null, unit: gl.getParameter(gl.ACTIVE_TEXTURE) ?? gl.TEXTURE0, tex2d: new Map(), sampler0: gl.getParameter(gl.SAMPLER_BINDING) ?? null, vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) ?? null,
-    on: Object.fromEntries(TRACKED_CAPS.map(k => [gl[k], Boolean(gl.isEnabled?.(gl[k]))])), mask: [...(gl.getParameter(gl.COLOR_WRITEMASK) ?? [true, true, true, true])], clear: [...(gl.getParameter(gl.COLOR_CLEAR_VALUE) ?? [0, 0, 0, 0])], scissor: [...(gl.getParameter(gl.SCISSOR_BOX) ?? [0, 0, 0, 0])] });
+    on: Object.fromEntries(TRACKED_CAPS.map(k => [gl[k], Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))])), mask: [...(gl.getParameter(gl.COLOR_WRITEMASK) ?? [true, true, true, true])], clear: [...(gl.getParameter(gl.COLOR_CLEAR_VALUE) ?? [0, 0, 0, 0])], scissor: [...(gl.getParameter(gl.SCISSOR_BOX) ?? [0, 0, 0, 0])] });
   // 換了新的 WebGL 環境（odin-rbl-context.mjs）：記的都是舊環境的狀態，照新環境重查一次（installGfx 的 contextRestored）
-  const s = {}, reread = () => { Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); };
+  const low = {}, s = {}, reread = () => { Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); };
   reread();
   Object.defineProperty(s, 'reread', { value: reread }); // 不可列舉：測試比對 s 的欄位不受影響
   tracked.set(gl, s);
   // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）
   // 往下呼叫的那一層放在 low：舞台的轉發殼（odin-rbl-context.mjs）boot 結束時換成原生方法、換新環境時換回殼（GL_LOW），熱路徑不多繞一層。
-  const low = {}, hook = gl[GL_LOW];
+  const hook = gl[GL_LOW];
   const below = name => { const fn = gl[name]; if (typeof fn !== 'function') return false; low[name] = fn.bind(gl); hook?.(name, fn, f => { low[name] = f; }); return true; };
+  const wrapGl = (name, fn) => { if (below(name)) gl[name] = fn; };
   for (const name of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask']) below(name);
   gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; if (t !== gl.DRAW_FRAMEBUFFER) s.readFb = fb; low.bindFramebuffer(t, fb); };
   gl.useProgram = p => { s.program = p; low.useProgram(p); };
   gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; low.bindBuffer(t, b); };
+  wrapGl('deleteBuffer', b => { if (b && s.buffer === b) s.buffer = null; low.deleteBuffer(b); }); // 刪掉正綁著的＝解除綁定，照著記（不然還原時會綁一個已經刪掉的）
   gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.viewport(x, y, w, h); };
   gl.blendFunc = (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; low.blendFunc(a, b); };
   gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; low.blendFuncSeparate(a, b, c, d); };
   gl.depthMask = m => { s.depthMask = m; low.depthMask(m); };
+  // 開關也一直記、問的時候直接答：iPhone 的 Safari 每問一次 isEnabled 都要停下來等顯示卡程序回話（WebKit RemoteGraphicsContextGLProxy::isEnabled＝sendSync；g211-stress：標準畫質怪群每格 67 次）
+  wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });
+  wrapGl('disable', c => { if (c in s.on) s.on[c] = false; low.disable(c); });
+  wrapGl('isEnabled', c => (c in s.on ? s.on[c] : low.isEnabled(c)));
   // 新加的（iphone-hang）：分格要還原的（full，第一次進沉浸時才裝：平常不多付每次呼叫的記錄）；裝的時候照 GL 重查一次。沒有這個方法的 context（測試替身）就不包
   let extended = false;
   Object.defineProperty(s, 'extend', { value: () => { if (extended) return; extended = true; reread(); extend(); } });
-  const wrapGl = (name, fn) => { if (below(name)) gl[name] = fn; };
   const extend = () => {
     wrapGl('activeTexture', u => { s.unit = u; low.activeTexture(u); });
     wrapGl('bindTexture', (t, tex) => { if (t === gl.TEXTURE_2D) s.tex2d.set(s.unit, tex); low.bindTexture(t, tex); });
     wrapGl('bindSampler', (u, smp) => { if (u === 0) s.sampler0 = smp; low.bindSampler(u, smp); });
     wrapGl('bindVertexArray', v => { s.vao = v; low.bindVertexArray(v); });
-    wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });
-    wrapGl('disable', c => { if (c in s.on) s.on[c] = false; low.disable(c); });
     wrapGl('colorMask', (r, g, b, a) => { const v = s.mask; v[0] = r; v[1] = g; v[2] = b; v[3] = a; low.colorMask(r, g, b, a); });
     wrapGl('clearColor', (r, g, b, a) => { const v = s.clear; v[0] = r; v[1] = g; v[2] = b; v[3] = a; low.clearColor(r, g, b, a); });
     wrapGl('scissor', (x, y, w, h) => { const v = s.scissor; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.scissor(x, y, w, h); });
@@ -288,7 +285,7 @@ export function trackGlState(gl, full = false) {
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
 export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
-  serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, onLevel = () => {}, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
+  serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, onLevel = () => {}, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }), doc = globalThis.document }) {
   const programs = {}, loc = new Map(), table = cloudTable(), shade = 1 - cloudMean(table, 1), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
@@ -316,14 +313,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const noise = tex2d(256, 256, rg, gl.RG, gl.RG8, gl.REPEAT); // R＝雲（cloudTable）、G＝水窪起伏（puddleTable，雨 R4）
   // 2) 烘焙檔：換圖時（Ground.init）查 manifest，有這張圖就載入；載好之前照原廠
   let manifest = null, bake = null, mapName = '', scene = null, sceneSet = false, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
-  let voids = voidCells(null, 1); // 這張圖的純黑地磚（Worker 記的 g211Void，odin-rbl-worker-loads markVoid）
-  const init = Ground.init;
+  const init = Ground.init; let voids = voidCells(null, 1); // voids：這張圖的純黑地磚（Worker 記的 g211Void，odin-rbl-worker-loads markVoid）
   Ground.init = function (g, _data) {
-    voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
     const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
+    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap(); last = 0; hold(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
     void loadBake(mapName);
     return r;
   };
@@ -379,10 +374,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // 3) 狀態：設定、降級、雲的位置
   // enabled()：畫面增強設定（關／省電／標準，或舊布林；gfxMode）。標準的起點：效能模式（低階機）第 3 級，其他第 1 級。
   const startLevel = () => (GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL);
-  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0;
+  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0, stuck = 0, drag = 0, ran = 0, calm = 0, owed = 0, repaid = false; // stuck、drag：連續「每格 ≥stuckMs」「每格 >slowMs」已經多久；ran：連續順了多久（滿 ranFor 就算順過）；calm：連續幾個順的窗；owed：先收了幾級還沒還；repaid：還過了
   const toLegacy = () => mode === 'off' || level >= LEVEL.LEGACY; // 全部還給原廠：不載、不留烘焙圖
   let wasLegacy = toLegacy();
-  const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁）
+  const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = stuck = drag = ran = calm = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁、關眼再開）
+  // 切出頁面：畫面本來就停著，回來那一格的長間隔不是慢。用事件記，不用「超過 1 秒」猜：真的卡到 1 fps 時每格都超過 1 秒，猜的話每格都重新計時、永遠不降（g211-stress FINDINGS §1）
+  let away = false; const rest = () => { away = true; }; // 舞台也會叫：這一格場景沒畫（odin-rbl-stage.mjs minimapFrame）
+  doc?.addEventListener?.('visibilitychange', rest);
   let lastEffect = -Infinity, cloudOffset = [0, 0], light = null, frame = 0;
   const shadowWas = Entity.prototype.hideShadow;
   const add = EffectManager.add;
@@ -408,7 +406,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     envAt = t; env = environment(mapName, clockMs(), forcedWeather, skyCaveOf(mapName)); // 洞穴（isCave）沒有天氣、不看日夜
   }
   // 點光源（火把、夜燈）：每幀挑，地面與模型著色器同一組
-  let lightsNow = [];
+  let lightsNow = [], lampFrom = 0; // lampFrom：前面幾盞是火把（pickLights 的順序），之後才是地圖的夜燈
   const lp = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 4);
   function collectLights(t) {
     lightsNow = [];
@@ -418,6 +416,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
+    lampFrom = torchAmount(env) > 0 ? 1 + Math.min(others.length, GFX.torch.others) : 0;
     lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
   }
   function pointUniforms(p) {
@@ -430,20 +429,16 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function applyFog(fog, m) {
     if (!fog) return;
     fogBase ??= { exist: fog.exist, near: fog.near, far: fog.far, color: [...fog.color] };
-    const f = state.sky && env ? env.weather.fog : 0, on = air && env && !env.indoor;
-    if (!on) setSkyAir(null);
+    const f = state.sky && env ? env.weather.fog : 0, on = airOn && env && !env.indoor; if (!on) setSkyAir(null);
     if (f <= 0.01 && !on) { if (fogged) { fogged = false; fog.exist = fogBase.exist; fog.near = fogBase.near; fog.far = fogBase.far; fog.color.set(fogBase.color); } return; }
     const n = env.tod.night, day = [0.8, 0.82, 0.86], night = [0.38, 0.44, 0.58], sand = [0.8, 0.68, 0.5], sd = env.weather.sand;
     const smog = [0.47, 0.43, 0.39], sm = env.weather.smog ?? 0; // 天氣補齊：工業霧＝原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）
     const col = day.map((c, i) => { const base = (c + (night[i] - c) * n) * (1 - sd) + sand[i] * sd; return base + (smog[i] * (1 - 0.6 * n) - base) * sm; });
-    const high = on ? Math.max(0, m[4] * m[12] + m[5] * m[13] + m[6] * m[14] - (hero()?.position?.[2] ?? 0)) : 0; // 鏡頭比主角高幾格（modelView 反推眼睛；GL 的上方是 -y）
-    const from = on ? { near: AIR.near + high, far: AIR.far + high } : fogBase.exist ? fogBase : { near: 400, far: 700 };
-    fogged = true; fog.use = true; fog.exist = true; const back = on ? high : Math.max(0, ((Camera?.zoom ?? 125) - 125) / 2); // 鏡頭拉遠多少格（Camera.js:538 距離＝zoom/2，預設 125）：霧跟著往後推，不然拉到最遠（162 格 > fogFar）整個畫面都是霧色（使用者 12/17 全白）
+    const sky = on ? airFog(m, hero()?.position?.[2] ?? 0, f, col, Math.max(sd, sm)) : null, from = sky ?? (fogBase.exist ? fogBase : { near: 400, far: 700 }); // 狩獵沉浸：遠處淡進天空（odin-sky airFog）；沙塵、工業霧有自己的顏色，天空低處跟著染
+    fogged = true; fog.use = true; fog.exist = true; const back = sky ? sky.high : Math.max(0, ((Camera?.zoom ?? 125) - 125) / 2); // 鏡頭拉遠多少格（Camera.js:538 距離＝zoom/2，預設 125）：霧跟著往後推，不然拉到最遠（162 格 > fogFar）整個畫面都是霧色（使用者 12/17 全白）
     const near = GFX.fogNear + (GFX.smogNear - GFX.fogNear) * sm + back, far = GFX.fogFar + back;
     fog.near = from.near + (near - from.near) * f; fog.far = from.far + (far - from.far) * f;
-    const own = Math.max(sd, sm), sky = on ? skyAir(m).map((c, i) => c + (col[i] - c) * own) : null; // 沙塵、工業霧有自己的顏色，天空低處跟著染
-    if (on) setSkyAir({ rgb: sky, top: AIR.top + AIR.fogTop * f });
-    fog.color.set(sky ?? (fogBase.exist ? fogBase.color.map((c, i) => c + (col[i] - c) * f) : col));
+    fog.color.set(sky?.rgb ?? (fogBase.exist ? fogBase.color.map((c, i) => c + (col[i] - c) * f) : col));
   }
   // 模型頂點資料表（風、窗、燈）：Legacy 給模型頂點時（Models.init）留著，等這張圖的場景清單也到了就建表、上傳到單元 8，然後放掉頂點。
   let modelsData = null, vtx = null;
@@ -494,14 +489,17 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const tintD = c => c.map(x => x - 1);
   function step(modelView, L, fog) {
     const t = now(), m = gfxMode(enabled()), on = m !== 'off';
-    if (m !== mode) { mode = m; if (m === 'save') level = LEVEL.LEGACY_SHADOW; else if (m === 'std') { level = startLevel(); hold(); } } // 切設定立即生效；回標準從頭量
-    if (last && t - last >= 1000) hold(); // R1b：切出頁面回來（之後幾秒的長幀也不算）
-    if (mode === 'std' && last && t - last < 1000 && t >= settle) { // 降級量測（odin-dof 同一條規則，門檻 GFX.slowMs、連續 GFX.slowWindows 窗）；切出頁面回來的長間隔不算；省電不量
+    if (m !== mode) { mode = m; if (m === 'save') level = LEVEL.LEGACY_SHADOW; else if (m === 'std') { level = startLevel(); owed = 0; repaid = false; hold(); } } // 切設定立即生效；回標準從頭量
+    if (away) { away = false; hold(); } // R1b：切出頁面回來（之後幾秒的長幀也不算）
+    if (mode === 'std' && last && ran < GFX.ranFor) ran = t - last > GFX.slowMs ? 0 : ran + t - last;
+    if (mode === 'std' && last && t >= settle) { // 降級量測（odin-dof 同一條規則，門檻 GFX.slowMs、連續 GFX.slowWindows 窗）；省電不量
       if (!windowFrom) windowFrom = t;
-      intervals.push(t - last);
-      if (t - windowFrom >= 5000) {
-        slowRun = badWindow(intervals, GFX.slowMs) ? slowRun + 1 : 0;
-        if (slowRun >= GFX.slowWindows && level < LEVEL.LEGACY_SHADOW) { level++; slowRun = 0; onLevel(level); } // 最低到第 3 級（省電），不再自動全關
+      const ms = t - last; intervals.push(ms); stuck = ms >= GFX.stuckMs ? stuck + ms : 0; drag = ms > GFX.slowMs ? drag + Math.min(ms, GFX.stuckMs) : 0;
+      const early = (drag >= GFX.dragFor && ran >= GFX.ranFor && !repaid) || (stuck > ms && stuck >= GFX.stuckFor); // stuck > ms：前一格也是
+      if (early || t - windowFrom >= 5000) {
+        const bad = badWindow(intervals, GFX.slowMs); slowRun = bad ? slowRun + 1 : 0; calm = bad ? 0 : calm + 1;
+        if ((early || slowRun >= GFX.slowWindows) && level < LEVEL.LEGACY_SHADOW) { level++; owed = early && !repaid ? owed + 1 : 0; slowRun = stuck = drag = calm = 0; onLevel(level); } // 最低到第 3 級（省電），不再自動全關
+        else if (owed && calm >= GFX.calmWindows) { level--; owed--; repaid = true; calm = 0; onLevel(level); }
         intervals = []; windowFrom = t;
       }
     }
@@ -529,7 +527,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const tintM = sky ? tintD(env.tod.tint.map(c => c * modelNight(env.tod.night))) : tint; // R10：模型／動畫模型沒有烘焙的月光那一份，夜裡另外壓（和地面一樣暗）
     if (programs.ground) {
       const p = programs.ground; gl.useProgram(p); lightUniforms(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0);
-      put(p, 'uG211TintD', gl.uniform3f, ...tint); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, gray); put(p, 'uG211Air', gl.uniform1f, air ? 1 : 0); put(p, 'uG211Deep', gl.uniform1f, deep); put(p, 'uG211Void', (at, ...v) => gl.uniform4fv(at, v), ...voids); pointUniforms(p); // R10：雨夜地面一樣濕（不再夜裡打折）
+      put(p, 'uG211TintD', gl.uniform3f, ...tint); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, gray); put(p, 'uG211Air', gl.uniform1f, airOn ? 1 : 0); put(p, 'uG211Deep', gl.uniform1f, deep); put(p, 'uG211Blank', (at, ...v) => gl.uniform4fv(at, v), ...voids); pointUniforms(p); // R10：雨夜地面一樣濕（不再夜裡打折）
       const m = modelView, eye = [0, 1, 2].map(i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14])); // 雨 R4 水窪 Fresnel：modelView 反推眼睛位置
       put(p, 'uG211Pud', gl.uniform4f, sky ? env.weather.puddle ?? 0 : 0, rain.amount(), (t / 1000) % 3600, 0); put(p, 'uG211Eye', gl.uniform3f, ...eye);
     }
@@ -552,8 +550,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     gl.useProgram(prev);
   }
   let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
+  let shadowTaken = false; // F-1：人形影子（odin-actor-shadow.mjs）接手時，這裡的拉長影子不畫；總開關關著就永遠是 false
   function drawShadows(modelView, projection, L) {
-    if (!state.newShadow) return;
+    if (!state.newShadow || shadowTaken) return;
     const ref = hero()?.boundingRect, refH = ref && ref.y2 - ref.y1 > 4 ? ref.y2 - ref.y1 : 0;
     let n = 0, at = 0, fresh = 0;
     const corner = (i, j, fx, fz) => -Altitude.getCellHeight(i - 0.5 + fx * 0.9999, j - 0.5 + fz * 0.9999); // 這一格自己的角（Altitude.js:125 雙線性，角上＝_cells 原值）
@@ -670,10 +669,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    level: () => level, lamps: () => lightsNow.slice(lampFrom), baking: () => baking > 0, prefetchBake, hold, rest,
+    // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
+    shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
+      uniforms(p) { lightUniforms(p); bindLight(); pointUniforms(p); put(p, 'uG211TintD', gl.uniform3f, ...(state.sky && env ? tintD(env.tod.tint) : [0, 0, 0])); } },
     contextRestored() { sent.clear(); thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     degraded: () => mode === 'std' && level > startLevel(), // 設定頁那行字：標準被自動降過
-    diagnostics: () => ({ on: state.bake, level, air, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
+    diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
     forceLevel(n) { level = n; }, // 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）
@@ -707,36 +709,53 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   const snap = (fb, t) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); };
   // 特效那一層的自發光：EffectManager.render 前後各一張 1/4 快照取差值。只取角色之後那一次（MapRenderer.js:403，技能光在這層；:390 是角色腳下那層），
   // 而且隔幀更新（光場是 1/16 的大模糊，30 Hz 看不出差）：手機每幀 CPU 才壓得進 3 ms（R4 實量）。沒更新的幀沿用上一張模糊結果。
+  // 雨 R2 順修（煙囪煙過曝）：只有疊加混色（目的因子 ONE）才算自發光。煙、霧這類一般混色的特效也同一筆畫進「之前」那張快照，前後相減就消掉，
+  // 不會被當成光源擴散成一大團白（R1 ③④、R10 普隆德拉煙囪）。畫的是 1/4 快照、只在 C 有更新的那幀。
+  // g211-swarm-ready：那一份以前是每畫一筆就切到快照補一筆再切回來，來回換整張畫布（單體戰鬥每格 38 次、30 隻放火箭術最多 821 次；手機的分塊顯示卡每換一次要整張存、整張讀）。
+  // 改成記下這一格照順序呼叫了哪些特效（calls），主畫面畫完再照同樣順序補畫進快照：同樣的筆、同樣的順序，畫面逐像素不變，換畫布固定幾次。
+  let calls = null, nested = false; const late = [], known = new WeakSet(); // calls：這一格的呼叫 [函式, this, 參數, 畫之前的淡入值]；late：這一格演完的特效，補畫完才放掉它的貼圖與程式；known：包過的類別
+  const wrap = (owner, name, fn) => { const f = owner?.[name]; if (typeof f === 'function' && !known.has(f)) known.add(owner[name] = fn(f)); }; // 繼承來、已經包過的不再包
+  const noted = f => function (...args) {
+    if (!calls || nested) return f.apply(this, args); // nested：子類別裡的 super.render 不另外記（Effects/BezierArcThrow.js:50）
+    calls.push([f, this, args, this.initialAlpha]); nested = true;
+    try { return f.apply(this, args); } finally { nested = false; }
+  };
+  const later = f => function (...args) { if (!calls) return f.apply(this, args); late.push([f, this, args]); return undefined; };
+  const fxAdd = EffectManager.add;
+  EffectManager.add = function (effect) { // 特效類別第一次進來時包：EffectManager.js 每格照順序呼叫的就是 beforeRender（:515）、render（:570）、afterRender（:590）；演完 free（:582、:594）
+    const C = effect?.constructor;
+    if (C && C !== Object && !known.has(C)) { known.add(C); wrap(C, 'beforeRender', noted); wrap(C.prototype, 'render', noted); wrap(C, 'afterRender', noted); wrap(C.prototype, 'free', later); wrap(C, 'free', later); }
+    return fxAdd.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
+  };
+  const DRAWS = ['drawArrays', 'drawElements', 'drawArraysInstanced'];
+  const redraw = (list, t) => { // 補畫進 t：疊加的（光）不畫；特效自己畫到別的畫布（離屏）的不動；instanced 的（瀑布水珠）一直都算光，照舊不補
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);
+    const own = DRAWS.map(k => Object.getOwnPropertyDescriptor(gl, k));
+    DRAWS.forEach((k, i) => { const draw = gl[k]; gl[k] = (...a) => { if (i < 2 && glState.fb === t.fb && !(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply(gl, a); }; });
+    // 特效都照時間算，同一刻再畫一次不變；只有氣功彈的淡入是畫一次走一步（SpiritSphere.js:227、WarlockSphere.js:240）：退回去再走同一步
+    try { for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); } // 還回原來的樣子：留一個原生方法在 gl 上，換新環境後會一直畫到舊環境（全黑，odin-rbl-context.mjs renew）
+  };
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
-    const fb = on && !beforeEntities && frames % 2 === 0 ? glState.fb : null;
+    const fb = on && !beforeEntities && frames % 2 === 0 && !glState.aside ? glState.fb : null; // aside：主畫面之前多跑的子畫面（odin-hunt-stage.mjs second），不算進光場
     if (!fb) return fxRender.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     const T = ensure(gl.canvas.width, gl.canvas.height);
-    frameFx = frames; gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    snap(fb, T.before);
-    // 雨 R2 順修（煙囪煙過曝）：只有疊加混色（目的因子 ONE：技能光、火焰、魔法）才算自發光。煙、霧這類一般混色的特效也同一筆畫進「之前」那張快照，
-    // 前後相減就消掉，不會被當成光源擴散成一大團白（R1 ③④、R10 普隆德拉煙囪）。畫的是 1/4 快照、只在 C 有更新的那幀。
-    const dA = gl.drawArrays, dE = gl.drawElements, vp = [0, 0, 0, 0];
-    const twin = (draw, args) => {
-      if (glState.fb !== fb || (gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) return; // 特效自己畫到別的畫布（離屏）時不動
-      for (let i = 0; i < 4; i++) vp[i] = glState.viewport[i];
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.before.fb); gl.viewport(0, 0, T.before.w, T.before.h); draw.apply(gl, args);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(vp[0], vp[1], vp[2], vp[3]);
-    };
-    gl.drawArrays = function (...a) { dA.apply(gl, a); twin(dA, a); };
-    gl.drawElements = function (...a) { dE.apply(gl, a); twin(dE, a); };
-    let r;
-    try { r = fxRender.apply(this, arguments); } finally { gl.drawArrays = dA; gl.drawElements = dE; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-    const after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, glState.buffer, [...glState.viewport], [...glState.blend], glState.depthMask];
-    snap(fb, T.after);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    frameFx = frames; snap(fb, T.before);
+    let r, drawn, after; calls = [];
+    try {
+      try { r = fxRender.apply(this, arguments); } finally { drawn = calls; calls = null; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
+      after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, [...glState.viewport], [...glState.blend], glState.depthMask];
+      snap(fb, T.after); redraw(drawn, T.before);
+    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }
+    const buffer = glState.buffer; // 該放的都放完才看
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(emitP); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.before.tex); gl.uniform1i(emitP.uniform.uBefore, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.after.tex); gl.uniform1i(emitP.uniform.uAfter, 1); draw(emitP);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     // 還原 Legacy 的狀態（特效畫完時的樣子）
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[4]); gl.blendFuncSeparate(...after[5]); gl.depthMask(after[6]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[3]); gl.blendFuncSeparate(...after[4]); gl.depthMask(after[5]);
     if (after[0]) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (after[1]) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, after[3]);
+    gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     return r;
   };
   const Module = {

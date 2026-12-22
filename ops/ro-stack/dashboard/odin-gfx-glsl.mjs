@@ -43,7 +43,7 @@ const CLOUD = [
   'float g211Cloud(vec2 xz) { return 1.0 - uG211Cloud.x * texture(uG211Noise, xz * uG211Cloud.y + uG211Cloud.zw).r; } // 濃淡表：odin-gfx.mjs cloudTable',
 ].join(NL);
 // 雲影（D）＋離線烘焙光（A），地面與新影子共用。uG211Cloud＝(強度, 尺度, 位移 x, 位移 y)；uG211Sun／uG211Sky 已乘仰角與亮度倍率。
-const LIGHT = [
+export const LIGHT = [
   'uniform float uG211On; uniform float uG211HasBake;',
   CLOUD,
   'uniform sampler2D uG211Bake;',
@@ -53,7 +53,7 @@ const LIGHT = [
 
 // R6 點光源（夜燈、原廠 RSW 光源、玩家火把、技能以外的會動的光）：世界座標的球形衰減，地面與模型共用。uG211Ln＝0 時不加。
 export const MAX_LIGHTS = 12;
-const POINT = [
+export const POINT = [
   `uniform vec4 uG211Lp[${MAX_LIGHTS}]; uniform vec4 uG211Lc[${MAX_LIGHTS}]; uniform int uG211Ln;`,
   'vec3 g211Lights(vec3 p) {',
   '  vec3 s = vec3(0.0);',
@@ -106,18 +106,18 @@ const GROUND_SHADE = [
 
 // 地圖的邊（camera-polish 2）：狩獵沉浸會平視遠方（uG211Air＝1），一般俯視看不到的地圖外圈要接得上空氣；其他視角（0）照原廠逐像素相同。
 //   外圈鋪的是原廠 BACKSIDE.BMP／BLACK.BMP（整張純黑＝這裡沒有地；167 張野外圖有 162 張）：離鏡頭 12～60 格淡成霧色，和地圖外的空氣是同一個顏色（近處的洞口照舊是黑的）。
-//   uG211Void＝那兩張在地面圖集裡的位置（voidCells），不看顏色：接縫會取樣到圖集裡隔壁的草地，看顏色會剩一排虛線。
+//   uG211Blank＝那兩張在地面圖集裡的位置（voidCells），不看顏色：接縫會取樣到圖集裡隔壁的草地，看顏色會剩一排虛線。
 //   「沒有地磚」的格子格色是 (0,0,0,0)，相鄰地磚的顏色與透明度往它內插：地面先畫、疊在清屏的黑上，平視時地圖邊是一條黑線——顏色除回透明度、不透明。
 //   緊鄰「沒有地」的那一圈，做圖的人把格色塗黑（俯視時慢慢沒入黑暗；地圖外大片塗黑的也有）：平視時是一條黑線。格色越黑（g211Paint）同樣越淡進空氣。
 //   uG211Deep（camera-polish 6）＝洞穴俯瞰飛多高（0～1）：算完光之後幾乎全黑的地面（通道外的岩壁頂、黑坑）不畫，露出後面的星雲；0＝照原廠。隨高度慢慢開，不會突然挖一個洞。
 const AIR_EDGE = [
-  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Void[2];',
-  'bool g211Void(vec2 uv) { for (int i = 0; i < 2; i++) if (all(greaterThanEqual(uv, uG211Void[i].xy)) && all(lessThan(uv, uG211Void[i].zw))) return true; return false; }',
+  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Blank[2];',
+  'bool g211Blank(vec2 uv) { for (int i = 0; i < 2; i++) if (all(greaterThanEqual(uv, uG211Blank[i].xy)) && all(lessThan(uv, uG211Blank[i].zw))) return true; return false; }',
   'float g211Paint(vec3 c) { return 1.0 - smoothstep(0.0, 0.6, max(c.r, max(c.g, c.b))); }',
 ].join(NL);
-// 圖集第 i 張的範圍 [u0, v0, u1, v1]（排法同 Loaders/Ground.js:150-169：每張 258、整張補到 2 的次方）；沒有＝圖集外
+// 圖集第 i 張的範圍 [u0, v0, u1, v1]（排法同 Loaders/Ground.js:150-169；圖集長寬剛好，gen-odin-rbl-bundle GROUND_SWAPS）；沒有＝圖集外
 export function voidCells(list, count) {
-  const cols = Math.round(Math.sqrt(count)), rows = Math.ceil(Math.sqrt(count)), size = n => 258 / 2 ** Math.ceil(Math.log2(n * 258)), w = size(cols), h = size(rows);
+  const cols = Math.round(Math.sqrt(count)), w = 1 / cols, h = 1 / Math.ceil(Math.sqrt(count));
   return [0, 1].flatMap(k => { const i = list?.[k] ?? -1, u = i % cols, v = Math.floor(i / cols); return i < 0 ? [2, 2, 2, 2] : [u * w, v * h, (u + 1) * w, (v + 1) * h]; });
 }
 export function injectGround(vs, fs) {
@@ -131,7 +131,7 @@ export function injectGround(vs, fs) {
     ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
-    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Void(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
+    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }

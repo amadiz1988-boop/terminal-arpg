@@ -15,6 +15,7 @@ import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import Configs from './vendor/rbl/Core/Configs.js';
 import Client from './vendor/rbl/Core/Client.js';
+import PacketVer from './vendor/rbl/__stubs__/Network/PacketVerManager.js';
 import { texturesReset } from './odin-rbl-textures.mjs';
 
 // 這些呼叫建立或描述一支 shader／program（boot 以外也要記）；其餘呼叫只在 boot 期間記。
@@ -97,7 +98,8 @@ export function shellGl(first) {
       if (handle.attribute) for (const key of Object.keys(handle.attribute)) handle.attribute[key] = proto.getAttribLocation.call(next, fresh, key); // WebGL.createShaderProgram 的表（Utils/WebGL.js）
     }
     for (const shader of drop) proto.deleteShader.call(next, shader); // 全部 program 都重放完才刪（同一支 shader 可能接在好幾支 program 上）
-    for (const [name, d] of own) if (!Object.hasOwn(first, name)) Object.defineProperty(first, name, d); // 換過環境之後每個呼叫都要轉發
+    // 換過環境之後每個呼叫都要轉發。gl 自己身上掛著原生方法的（有人暫時包一層、用完把拿到的原生方法存回去：odin-gfx 技能光場的 drawArrays）也要換掉，不然會一直畫到舊環境＝整個畫面全黑
+    for (const [name, d] of own) { const now = Object.getOwnPropertyDescriptor(first, name); if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d); }
     for (const [name, set] of lows) set(own.get(name).value);
     target = next; map = m;
   }
@@ -108,25 +110,33 @@ export const shellStats = gl => shells.get(gl)?.stats() ?? null;
 export const shellEndBoot = gl => shells.get(gl)?.endBoot(); // boot 結束：熱路徑回到原生方法（watchContext 的第一步；量測頁也用）
 
 // Damage 的數字貼圖：Damage.init 只在設定變了才重載（Damage.js:114-160 confChange）。先用相反的設定跑一次、不給它檔案（不建任何東西，只換掉舊的表），
-// 再換回原設定跑一次：每一套字型都在新環境重載。設定只在記憶體（Configs.js:46-48），不存檔。
+// 再換回原設定跑一次：爆擊底圖、MISS 這些字樣在新環境重載。設定只在記憶體（Configs.js:46-48），不存檔。
+// 版本早於 20220821（我們固定 20211103）時，表裡已經有東西就一套也不載（Damage.js:139），所以這一下當成新版；只放行第一套，畫面只用那套（:277），其他套的檔不在我們的素材裡。
 function reloadDamage(gl) {
-  const key = 'enableDmgSuffix', was = Configs.get(key), getFiles = Reflect.get(Client, 'getFiles');
+  const key = 'enableDmgSuffix', was = Configs.get(key), getFiles = Reflect.get(Client, 'getFiles'), version = PacketVer.value;
+  let sets = 0;
   Configs.set(key, !was);
+  PacketVer.value = 20220821;
   Client.getFiles = () => {};
   try {
+    Damage.init(gl);
+    Configs.set(key, was);
+    Client.getFiles = (...args) => { if (sets++ === 0) getFiles.apply(Client, args); };
     Damage.init(gl);
   } finally {
     Client.getFiles = getFiles;
     Configs.set(key, was);
+    PacketVer.value = version;
   }
-  Damage.init(gl);
 }
 
 // boot 的最後一步：記錄結束（原廠只建一次的精靈四邊形也在裡面：SpriteRenderer.init，MapRenderer.js:622 之後每次載圖都是空轉），開始看環境。
 // 手機（DPR 2 以上）關掉畫布的 4 倍取樣：iPhone 14 Pro 全螢幕 1290×2796 要多占約 87 MB（推算，g211-phone-std OSS-RESEARCH.md），特效開時場景畫進後製緩衝根本用不到。
-// powerPreference 用 default（WebKit bug 276959：iPhone 上 high-performance 可能只剩約 20 fps）。其他值照原廠預設（Utils/WebGL.js:28-37）；電腦（DPR 1）整組照原廠。
+// powerPreference 用 default（WebKit bug 276959：iPhone 上 high-performance 可能只剩約 20 fps）。
+// phone-std 8c：preserveDrawingBuffer 開著，WebKit 另留一張整個畫布的顏色，每格多拷一次（推估 14.4 MB）；畫布自己的深度也約 14.4 MB。兩樣都不要：拍照改在畫完一格的
+// 當下取（odin-hunt-stage.mjs drawn），場景一律畫進有深度的後製緩衝再上畫布（odin-rbl-post-lazy.mjs）。其他值照原廠預設（Utils/WebGL.js:28-37）；電腦（DPR 1）整組照原廠。
 export const contextOptions = (dpr = globalThis.devicePixelRatio) => (dpr >= 2
-  ? { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'default' } : undefined);
+  ? { alpha: false, depth: false, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'default' } : undefined);
 // Renderer：Legacy 的；getContext：Utils/WebGL.js 的；parts()：我們自己只建一次東西的模組（各有 contextRestored）；on(kind)：'lost'（舞台放掉地圖）、'renewed'（新環境好了：各模組重建、要新的 base）、'dead'（建不出新環境）。
 export function watchContext({ Renderer, getContext, parts = () => [], on, doc = globalThis.document }) {
   const gl = Renderer.gl, shell = shells.get(gl), first = Renderer.canvas;
@@ -167,7 +177,7 @@ export function watchContext({ Renderer, getContext, parts = () => [], on, doc =
     SpriteBatch.contextRestored();
     SpriteRenderer.contextRestored?.(); // M43：單畫路徑的 uniform 快取（打包時加，scripts/gen-odin-rbl-bundle.mjs spriteRestore）
     EntityComposer.reset();
-    reloadDamage(gl);
+    try { reloadDamage(gl); } catch (error) { console.error('damage glyphs not reloaded', error); } // 幾個字樣讀不到，不能讓整個畫面回不來
     texturesReset(); // odin-rbl-textures 的解碼／上傳快取
     for (const part of parts()) part?.contextRestored?.();
     on('renewed');

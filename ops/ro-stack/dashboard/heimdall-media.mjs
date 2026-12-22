@@ -66,6 +66,10 @@ export function prefetchHeimdallFilms(except, { fetchImpl = globalThis.fetch?.bi
   });
 }
 
+// phone-std 8a: the bytes of a film whose element lets it go (release below) stay in the browser's cache, so loading it again asks the network for nothing. A plain fetch: iOS
+// asks a <video>'s file in ranges, which neither its HTTP cache nor asset-sw.js keeps; the films are immutable, so one already kept costs a disk read.
+export function keepFilmBytes(url, fetchImpl = globalThis.fetch?.bind(globalThis)) { fetchImpl?.(url, { priority: 'low' }).then(response => response.arrayBuffer()).catch(() => {}); }
+
 // Follows the film's own light: samples the outer film columns every frame and
 // drives backdrop brightness and glow, so flashes and the final blackout reach the edges.
 // Also cross-fades the full-body backdrop into the close-up backdrop as the camera pushes in.
@@ -138,11 +142,11 @@ export function filmSkipButton(parent) {
 export function createHeimdallMedia({ video, overlay, status, body = document.body,
   getAudio = () => ({ muted: false, volume: 1 }), createImage = () => new Image(),
   timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, random = Math.random,
-  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms, skipButton = null,
+  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms, skipButton = null, covered = () => false, keep = keepFilmBytes,
   frame = fn => requestAnimationFrame(fn), cancelFrame = id => cancelAnimationFrame(id), clock = () => performance.now() }) {
   let state = 'NOT_REQUESTED', promise, image, backdropImages = [], loadTimer, loginTimer;
   let generation = 0, accepted = false, stopPlayback, unlockPending = false;
-  let ending = null, played = false, arrivedAsked = false, playing = false, endFilm = null, heldBy = null;
+  let ending = null, drawn = false, gone = false, played = false, arrivedAsked = false, playing = false, endFilm = null, heldBy = null;
   const sync = backdropSync || (backdrop ? createBackdropSync({ video, backdrop }) : null);
   const emit = () => { overlay.dataset.mediaState = state; };
   emit();
@@ -151,8 +155,8 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
   function preload(priority = 'low') {
     if (priority === 'high') video.setAttribute('fetchpriority', 'high');
     if (promise) return promise;
-    state = 'LOADING'; emit();
-    ending = pickHeimdallEnding(random, ending);
+    state = 'LOADING'; gone = false; emit();
+    if (!drawn) { ending = pickHeimdallEnding(random, ending); drawn = true; } // a film let go unplayed is the one loaded again
     overlay.dataset.mediaEnding = ending;
     const layout = wide() ? 'wide' : 'portrait';
     overlay.dataset.mediaLayout = layout;
@@ -185,6 +189,14 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     });
     return promise;
   }
+  // phone-std 8a: a paused, hidden film still holds its decoder (about 40 MB on the graphics card, measured). While covered() (app.js: the eye's full screen lies over every button
+  // that starts a trip, and the phone's memory is tightest) the element lets the film go; resume(), the way out, loads it into the same element (iOS unlocks the element, not the film).
+  function release() {
+    if (state === 'LOADING') { void promise.then(release); return; }
+    if (accepted || unlockPending || !video.getAttribute('src') || !covered()) return;
+    if (state === 'READY') { keep(video.getAttribute('src')); promise = undefined; state = 'NOT_REQUESTED'; emit(); }
+    gone = true; video.removeAttribute('src'); video.load();
+  }
   function reveal() {
     overlay.classList.remove('hidden'); overlay.setAttribute('aria-hidden', 'false');
     body.classList.add('heimdall-transfer-active');
@@ -201,7 +213,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     video.pause(); sync?.stop(); overlay.classList.add('hidden'); overlay.setAttribute('aria-hidden', 'true');
     status.classList.add('hidden'); body.classList.remove('heimdall-transfer-active');
     // After a teleport, the next preload draws a fresh ending.
-    if (played) { played = false; promise = undefined; state = 'NOT_REQUESTED'; emit(); }
+    if (played) { played = drawn = false; promise = undefined; state = 'NOT_REQUESTED'; emit(); }
   }
   // hold: { ready(), paint(on) } - at HEIMDALL_HOLD_AT the film pauses until ready() (at most timing.hold), paint(true) each frame meanwhile;
   // ready before that frame, it plays straight through and paint is never called.
@@ -255,7 +267,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     });
   }
   return {
-    get state() { return state; }, preload, play, stop, showFallback,
+    get state() { return state; }, preload, play, stop, showFallback, release, resume: () => (gone ? preload() : Promise.resolve()),
     // Server arrival confirmed (idempotent; asked before the film starts it applies when it starts; stop() forgets it).
     arrived() { arrivedAsked = true; if (playing) skip?.arrive(); },
     scheduleLogin(connection, stillVisible = () => true) {
@@ -263,6 +275,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
       loginTimer = setTimeout(() => {
         loginTimer = null;
         if (!stillVisible()) return;
+        if (covered()) { gone = true; if (!wide()) prefetch(null); return; } // already full screen: only the bytes, the way out loads the film
         void preload();
         if (overlay.dataset.mediaLayout === 'portrait') prefetch(ending);
       }, timing.login);

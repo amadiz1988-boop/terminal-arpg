@@ -237,6 +237,7 @@ let authenticated = false,
   openMapDrops = new Set(),
   minimapLive = null,
   minimapFrame = null,
+  minimapOnScreen = true,
   minimapTerrain = null,
   minimapTerrainKey = '',
   minimapOriginalManager = null,
@@ -1324,6 +1325,11 @@ new ResizeObserver(() => {
     paintMinimap(now);
   });
 }).observe($('#minimap').closest('.minimap-wrap'));
+// phone-std 8b: off the screen it is not painted (paintMinimap); back on it, at once.
+new IntersectionObserver((entries) => {
+  minimapOnScreen = entries.at(-1).isIntersecting;
+  if (minimapOnScreen && !minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
+}).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
 let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
 // push-sweep V4: the server-wide 奧丁之眼維護 switch (state-sse-rollout.json odinEyeMaintenance), carried by the state stream's heartbeat (eyeMaint).
@@ -1339,17 +1345,17 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=e3b7ea67ffa6')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null, exploring: () => odinExploreField?.allowed === true,
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b9bfe8499f19')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
         track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
-        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm'),
+        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() * (odinStrike?.hush() ?? 1) : 0), lobby: () => $('#bgm'),
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
-      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, onGfxLevel: () => { gfxStepped = true; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
+      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, glassCovered: lobby.sceneryCovered, onGfxLevel: level => { gfxStepped = level > 1; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
       // G8L-211 resume-freeze: a new WebGL context after iOS took the old one (odin-rbl-context.mjs) wants a fresh base; no context at all reloads the page
       rebase: () => odinSightLink?.rebase?.(), onDead: () => location.reload(),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
@@ -1390,10 +1396,17 @@ function scheduleOdinRblWarmup() {
 // G8L-211 town explore (odin-explore.mjs): the stick and the enter card, loaded with the eye; Native's last explore field waits for it.
 // odinMapLoading: Legacy's stage is loading another map (createRblStage onLoading); the stick waits for it, as upstream's JoystickUI does.
 let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinFullscreenLoad = null, odinMapLoading = false;
+// phone-std 8a: the eye's full screen covers every button that starts a trip or a service, so the two Heimdall films let their decoders go under it; the way out loads them again,
+// one decoder at a time, the World Map's first (it gives up 0.8 s after its trip is accepted; a service waits for its film). 8b: the minimap was covered too.
+function pageCovered() { heimdallMedia?.release(); window.ServiceEntryContext?.film(false); }
+function pageUncovered() {
+  minimapFrame ??= requestAnimationFrame(paintMinimap);
+  void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
+}
 function loadOdinExplore() {
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
-    canvas: () => odinRblStage?.canvas ?? null, left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); },
+    canvas: () => odinRblStage?.canvas ?? null, drawn: fn => odinRblStage.drawn(fn), left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); pageUncovered(); }, entered: pageCovered,
     immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); }, sound: pageAudioCopy, drone: () => odinRblStage?.drone?.() ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
@@ -1436,10 +1449,36 @@ function odinRoomState(fields) {
   odinInRoom = Boolean(fields?.chatroom);
   odinExplore?.room(odinInRoom, ROOM_STICK_TEXT);
 }
+// G8L-211 諸神黃昏斷界（odin-strike-link.mjs）：Native 的神力欄位 f.strike {n, full}；null＝伺服器總開關關著：不載、不建任何東西。有神力、眼睛也要開時才載（不在舞台的打包檔裡）。
+// 欄位沒來＝沒變；串流斷了＝這一刀立刻收掉，下一個 full 會再帶神力來。
+let odinStrike = null, odinStrikeLoad = null, odinStrikePower = null;
+function odinStrikeState(fields) {
+  if (fields === null) { odinStrike?.closed(); return; }
+  if (!(fields && Object.hasOwn(fields, 'strike'))) return;
+  odinStrikePower = fields.strike;
+  if (odinStrike) odinStrike.state(odinStrikePower); else loadOdinStrike();
+}
+function loadOdinStrike() {
+  if (odinStrikePower === null || !odinSightWanted || odinStrikeLoad !== null) return;
+  odinStrikeLoad = Promise.all([import('./odin-strike-link.mjs'), loadOdinRblStage()]).then(([{ createStrikeLink }, stage]) => {
+    if (!stage) { odinStrikeLoad = null; return; }
+    odinStrike = createStrikeLink({ win: $('#log')?.closest('.combat-window'), stage, commands: globalThis.StateDelta?.commands, audioContext: pageAudioContext, bgm: () => $('#bgm'),
+      charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), selfId: () => gameEntryBootstrap?.character?.accountId, viewerToken: () => globalThis.stateWriter?.token() ?? '',
+      busy: () => afkStatusLabel(stateDeltaClient?.behavior(lastState?.character?.charId)) === '補給中', exploring: () => odinExploreField?.allowed === true,
+      quality: () => (gfxSetting(audioPrefs.gfxEnhance) === 'std' ? 'std' : 'eco'),
+      notify: code => { $('#automationNotice').textContent = globalThis.StateDelta?.knownReasonText?.(code) ?? '這次操作沒有完成，請稍後再試'; } });
+    odinStrike.state(odinStrikePower);
+  }).catch(error => { odinStrikeLoad = null; console.warn('Odin strike unavailable', error); });
+}
+// 視野事件進舞台前先過斷界：演出時怪的死亡先扣著，等牠自己的第 10 段；沒有斷界＝原樣交給舞台。
+const odinStrikeFeed = feed => feed && {
+  feed: (event, frame) => (odinStrike ? odinStrike.feed(feed, event, frame) : feed.feed(event, frame)),
+  close: () => { odinStrike?.closed(); feed.close(); },
+};
 function odinSightIntent(on) {
   odinSightWanted = on;
   if (on) odinEyeSeen = true;
-  if (on) { loadOdinExplore(); loadOdinMinimap(); }
+  if (on) { loadOdinExplore(); loadOdinMinimap(); loadOdinStrike(); }
   // odin-smooth B: the map's files are asked for as the button is pressed, not when Native's base arrives (in the cache already: nothing is sent).
   if (on && lastState?.character?.map) globalThis.roOpeningPreload?.map(lastState.character.map, true);
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
@@ -1456,7 +1495,7 @@ function odinSightIntent(on) {
       trace: (metric, value, context) => globalThis.playerWebObservability?.record('ODIN_SIGHT', metric, value, 'count', context),
       commands: globalThis.StateDelta?.commands,
       eye: () => odinDamageView, selfLv: () => lastState?.character?.baseLevel, // S16-B: state cues go to the mounted eye; the own level is the state push's (PLAN 1.12)
-      rbl: () => odinRblStage?.open() ?? null, // plan B: each session's packet feed; its close leaves and frees Legacy's map
+      rbl: () => odinStrikeFeed(odinRblStage?.open() ?? null), // plan B: each session's packet feed; its close leaves and frees Legacy's map
       brokenChanged: () => odinDamageView?.maintenanceChanged?.(),
       // retries used up (was: the player pressed 重試, 'map_wait_retry'): once per give-up, so Control sees how often it happens
       gaveUp: () => globalThis.playerWebObservability?.record('ODIN_SIGHT', 'map_wait_retry', 1, 'count', { exhausted: true, loading: odinRblStage?.loading?.() === true }),
@@ -1473,9 +1512,9 @@ globalThis.roOdinSight = Object.freeze({
   isOpen: () => odinSightLink?.isOpen() === true,
   tick: t => odinSightLink?.tick(t),
   accepting: () => odinSightLink?.accepting() === true,
-  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); odinRoomState(fields); },
+  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); odinRoomState(fields); odinStrikeState(fields); },
   frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
-  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); odinRoomState(null); },
+  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); odinRoomState(null); odinStrikeState(null); },
   exploreAllowed: () => odinExploreField?.allowed === true, // chat-room.mjs: a room opens where Native allows exploring (standby, eye open)
   // push-sweep V4: the heartbeat's switch; a change closes an open eye and flips the button (odin-eye.js maintenanceChanged).
   maintenanceFlag: on => { if (on === odinEyeMaintFlag) return; odinEyeMaintFlag = on; odinDamageView?.maintenanceChanged?.(); },
@@ -3688,7 +3727,7 @@ function ensureHeimdallMedia() {
   return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia, filmSkipButton }) => {
     heimdallMedia = createHeimdallMedia({
       video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'), skipButton: filmSkipButton($('#worldMapTravelCinematic')),
-      status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'),
+      status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'), covered: () => document.documentElement.classList.contains('odin-fs'),
       getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
         volume: audioPrefs.soundVolume / 100 * masterGain() }),
     });

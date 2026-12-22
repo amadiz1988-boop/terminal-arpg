@@ -1,0 +1,201 @@
+{
+ "schema": "odin-drone-auto-bake/1",
+ "maps": {
+  "alberta": {
+   "file": "alberta.json",
+   "sha256": "c6486a483e5c29862c267fc78a3502de079bea6bfaafeba2dbf9ebcd62e1d9ad",
+   "bytes": 2858,
+   "src": "8ba3a6bf0de9b6aa",
+   "algo": "town-auto-5"
+  },
+  "aldebaran": {
+   "file": "aldebaran.json",
+   "sha256": "7882ba671a7a824bcf182e8d4eb6446cf99f2f3c520d46bc3442c7225fd661c2",
+   "bytes": 2702,
+   "src": "c763112e46af2155",
+   "algo": "town-auto-5"
+  },
+  "amatsu": {
+   "file": "amatsu.json",
+   "sha256": "45d6cacc30cb288e4bd712566f91fcffb514796253f42eb556e73611b36386df",
+   "bytes": 3144,
+   "src": "bf689e636b16c10a",
+   "algo": "town-auto-5"
+  },
+  "ayothaya": {
+   "file": "ayothaya.json",
+   "sha256": "5f3c948d27d9b8ecc39762c67458654a79048494348b418b422087bcb2a0cba8",
+   "bytes": 2747,
+   "src": "d15cbb2da469326c",
+   "algo": "town-auto-5"
+  },
+  "brasilis": {
+   "file": "brasilis.json",
+   "sha256": "10e5794fcd3d3b9609148436bd5fd4e0dee2c8740b10e8302ec6ce1fab5e4b52",
+   "bytes": 3827,
+   "src": "ed07822bbc627681",
+   "algo": "town-auto-5"
+  },
+  "comodo": {
+   "file": "comodo.json",
+   "sha256": "d30c092ed7d7f13a20535c766850e3408c3790d5009c8b35583de5494807cdf6",
+   "bytes": 3894,
+   "src": "935efa95f462b660",
+   "algo": "town-auto-5"
+  },
+  "dewata": {
+   "file": "dewata.json",
+   "sha256": "bd5e17770948e5b1faa31ad8cacb8f7292729c045bf227ef8fe8befbf4e033bd",
+   "bytes": 1979,
+   "src": "9dd7ef2043aa2405",
+   "algo": "town-auto-5"
+  },
+  "einbech": {
+   "file": "einbech.json",
+   "sha256": "02e0affa6aa15005d7bf18ca5db426d2215d7c79e2b450bfe68484d86d27c773",
+   "bytes": 2558,
+   "src": "e08f0451f6f756a2",
+   "algo": "town-auto-5"
+  },
+  "einbroch": {
+   "file": "einbroch.json",
+   "sha256": "c2f084fbed6475749236daa4f1bcdc00113d19d17044fc359cdc8cea06120ac3",
+   "bytes": 4346,
+   "src": "1ad0b14d5a2cd4a2",
+   "algo": "town-auto-5"
+  },
+  "g8l_hub": {
+   "file": "g8l_hub.json",
+   "sha256": "edc31fbb12241c8f9b4d3f7f1234acd8fdc950689375d576b0c4b6d657f7427d",
+   "bytes": 4287,
+   "src": "fa33c1df32339532",
+   "algo": "town-auto-5"
+  },
+  "geffen": {
+   "file": "geffen.json",
+   "sha256": "f81890730a4f4f009307702aba092d80fca5f7ce3c64acd2a16e879eba0a4e68",
+   "bytes": 1866,
+   "src": "368d623909ffa9b1",
+   "algo": "town-auto-5"
+  },
+  "gonryun": {
+   "file": "gonryun.json",
+   "sha256": "5a1ba1a566d6db367a1b17a3153d8056e1d468d1c45b758d72306aa309a7248c",
+   "bytes": 2329,
+   "src": "72ce74ede1269a35",
+   "algo": "town-auto-5"
+  },
+  "harboro1": {
+   "file": "harboro1.json",
+   "sha256": "44aa4bb188183517fdcc8d85563859641795a59255b80ff6b233062a5b76d931",
+   "bytes": 3753,
+   "src": "0b66bd36db26c74f",
+   "algo": "town-auto-5"
+  },
+  "hugel": {
+   "file": "hugel.json",
+   "sha256": "a18e54ddd4fca4b36e03d7a1c932b662bcb38ebdae7a9fc15324d80061c30f4d",
+   "bytes": 1733,
+   "src": "067209646402ccac",
+   "algo": "town-auto-5"
+  },
+  "izlude": {
+   "file": "izlude.json",
+   "sha256": "38a5b8d1b1e504e092445df632a34de064a7ed770ad602974334082a5959d6c8",
+   "bytes": 2006,
+   "src": "74a0664641f23e50",
+   "algo": "town-auto-5"
+  },
+  "lighthalzen": {
+   "file": "lighthalzen.json",
+   "sha256": "c5a7a4156a95c26063448fb4f755828c63ccfd1c9bc055ea64807458e14e36b3",
+   "bytes": 4818,
+   "src": "dde46f4ad49399ad",
+   "algo": "town-auto-5"
+  },
+  "louyang": {
+   "file": "louyang.json",
+   "sha256": "86eaf99c20be4766f03be6328025c1c50075f67ef8dc8b07ccccb757aa2995bc",
+   "bytes": 4250,
+   "src": "2b2bf9b3f2fd7f28",
+   "algo": "town-auto-5"
+  },
+  "malaya": {
+   "file": "malaya.json",
+   "sha256": "d0960a6164bce91e79d1045ca11a6cc2d937c348b2499ff7d5383f7089f51d8f",
+   "bytes": 4689,
+   "src": "becce6eb3743ddbb",
+   "algo": "town-auto-5"
+  },
+  "moc_ruins": {
+   "file": "moc_ruins.json",
+   "sha256": "77e6ee4624fa8e18e4a02280214a1c3a74c487c92c664b2bef689bd6cdcf35c8",
+   "bytes": 1340,
+   "src": "1dc9a0ae3e621023",
+   "algo": "town-auto-5"
+  },
+  "morocc": {
+   "file": "morocc.json",
+   "sha256": "39d40ce9d35ad4b03789e171ebfc44ddabb6e46d664a55494e40c26e5a37dbe0",
+   "bytes": 4067,
+   "src": "d7e622ef968a2de2",
+   "algo": "town-auto-5"
+  },
+  "moscovia": {
+   "file": "moscovia.json",
+   "sha256": "20da6252bdda4435077866f7cc138acd51b457af0c57dd58aabc21fcdb747c40",
+   "bytes": 1410,
+   "src": "1d58e3b605531481",
+   "algo": "town-auto-5"
+  },
+  "pay_arche": {
+   "file": "pay_arche.json",
+   "sha256": "b27cf47b5b253fe9adb7f2aa0e8f9e37377fbe33a30426d8d4fc6d6eb5641a12",
+   "bytes": 1474,
+   "src": "bc4d0a44cb707419",
+   "algo": "town-auto-5"
+  },
+  "payon": {
+   "file": "payon.json",
+   "sha256": "8a2c12a64e19b690d654dba04f35d842d4ed48f0d4728cbbfd766840bf958daf",
+   "bytes": 3376,
+   "src": "683672fa11b7f690",
+   "algo": "town-auto-5"
+  },
+  "prontera": {
+   "file": "prontera.json",
+   "sha256": "a2e0c20a84e99bb7642750cd7047c543ec032466bd18e8882a8e1828eea285e1",
+   "bytes": 5008,
+   "src": "d9a6c223ca233e73",
+   "algo": "town-auto-5"
+  },
+  "rachel": {
+   "file": "rachel.json",
+   "sha256": "d787d77589e4d1a5fa0740a52842bd1547cc93eed35e518e86543ca90ee59163",
+   "bytes": 3565,
+   "src": "44ea9cc204451db9",
+   "algo": "town-auto-5"
+  },
+  "umbala": {
+   "file": "umbala.json",
+   "sha256": "a7abb20f50ed64b1fd23f6256948e714cd5d774419707806d42e9e2940187021",
+   "bytes": 2099,
+   "src": "7b6b0874315a803e",
+   "algo": "town-auto-5"
+  },
+  "veins": {
+   "file": "veins.json",
+   "sha256": "52a0c69ba7d13205f3737aae3499768fe2639256fa0b6a73797c57dffeaa95b0",
+   "bytes": 2924,
+   "src": "f1c8a2c13a80e0e7",
+   "algo": "town-auto-5"
+  },
+  "yuno": {
+   "file": "yuno.json",
+   "sha256": "d4164cd5063c770afd4f3fe6d16e06806a4149602397c80e60410e1e0e5ce015",
+   "bytes": 6163,
+   "src": "40307da8a5c12569",
+   "algo": "town-auto-5"
+  }
+ }
+}

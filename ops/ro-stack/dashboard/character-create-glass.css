@@ -697,54 +697,50 @@
  * path. The password stage above stays for existing accounts. */
 #loginForm .ro-login-oauth {
   position: relative;
-  z-index: 2;
   display: grid;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 8px 10px 10px;
-  border: 1px solid rgb(255 255 255 / 60%);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 18%);
-  -webkit-backdrop-filter: blur(8px) saturate(130%);
-  backdrop-filter: blur(8px) saturate(130%);
-  box-shadow: 0 6px 18px rgb(10 20 40 / 22%), inset 0 1px 0 rgb(255 255 255 / 45%);
+  gap: 12px;
+  padding: 16px 18px 18px;
 }
 
 #loginForm .ro-login-oauth-hint {
-  color: #1f2d3a;
-  font: 700 12px/1.35 var(--login-font, 'Microsoft JhengHei', sans-serif);
+  color: var(--lg-ink-soft);
+  font: 700 13px/1.35 var(--login-font, 'Microsoft JhengHei', sans-serif);
   text-align: center;
-  text-shadow: 0 0 3px rgb(255 255 255 / 95%);
+  word-break: keep-all; /* the two halves of the sentence, not two halves of a word */
 }
 
 #loginForm .ro-login-oauth-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 12px;
 }
 
+/* Both brands' own rules: Google light theme (white fill, 1px #747775 inside, #1F1F1F, standard G, as prominent as the others;
+ * developers.google.com/identity/branding-guidelines) and Discord (Blurple #5865F2, white logo unchanged; discord.com/branding). So these two
+ * stay solid pills on the glass. */
 #loginForm .ro-login-oauth-buttons button {
   position: static !important;
   inset: auto !important;
   width: 100% !important;
   min-width: 0 !important;
-  height: 44px !important;
-  min-height: 44px !important;
+  height: 48px !important;
+  min-height: 48px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 10px;
   margin: 0;
-  padding: 0 8px;
-  border-radius: 10px;
+  padding: 0 12px;
+  border-radius: 24px;
   font: 700 15px/1 var(--login-font, 'Microsoft JhengHei', sans-serif) !important;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgb(10 20 40 / 20%);
+  box-shadow: 0 4px 12px rgb(10 20 40 / 22%);
+  transition: transform 800ms var(--gm-jelly);
 }
 
 #loginForm .ro-login-oauth .ro-login-google {
-  border: 1px solid #dadce0;
+  border: 1px solid #747775;
   background: #fff;
   color: #1f1f1f;
 }
@@ -756,13 +752,15 @@
 }
 
 #loginForm .ro-login-oauth .ro-login-discord {
-  border: 1px solid rgb(88 101 242 / 60%);
-  background: rgb(88 101 242 / 90%);
+  border: 0;
+  background: #5865f2;
   color: #fff;
 }
 
-#loginForm .ro-login-oauth button:active { transform: scale(0.97); }
-#loginForm .ro-login-oauth button:disabled { opacity: 0.5; cursor: default; transform: none; }
+#loginForm .ro-login-oauth button:active { transform: scale(0.965); transition: transform 110ms ease-out; }
+#loginForm .ro-login-oauth button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#loginForm .ro-login-oauth button:disabled { opacity: 0.55; cursor: default; transform: none; }
+@media (prefers-reduced-motion: reduce) { #loginForm .ro-login-oauth-buttons button { transition: none; transform: none !important; } }
 
 .character-autonomy-notice {
   display: block;
