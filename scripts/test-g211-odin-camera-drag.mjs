@@ -1,4 +1,4 @@
-// G8L-211 camera drag (12/06, g211-camera-drag-eval PLAN §3 + 中控 §7: horizontal only, pinch in the 2nd package (P1-P3 below); 12/06 user: full screen only, exploring or
+// G8L-211 camera drag (12/06, g211-camera-drag-eval PLAN §3 + 中控 §7, pinch in the 2nd package (P1-P3 below); 12/23 user: up and down too - look at the sky; 12/06 user: full screen only, exploring or
 // watching; the window never turns; leaving full screen by any way puts the camera back): one finger dragged on the eye's picture outside the stick
 // turns Legacy's camera, two taps on one spot turn it back, a map change resets it, a held stick follows the turned
 // screen, and nothing else on the eye (buttons, minimap, battle log, the enter card, screen sides) is taken by the drag. In real Chromium on the
@@ -17,7 +17,7 @@ import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
-const EXPLORE = 'odin-explore.mjs', STAGE = 'odin-rbl-stage.mjs', CSS = 'game-glass.css', FS = 'odin-fullscreen.mjs';
+const EXPLORE = 'odin-explore.mjs', STAGE = 'odin-rbl-stage.mjs', CSS = 'game-glass.css', FS = 'odin-fullscreen.mjs', LOOK = 'odin-look-stage.mjs', LOOKS = 'odin-look.mjs';
 const W = 390, H = 844, PW = 360, PH = 640; // the viewport, and the eye's panel (stage.size): different, so a resize to the window shows
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
 
@@ -88,6 +88,8 @@ try {
     DIRS.forEach(([dx, dy], dir) => { const p = at(dx, dy), vx = p[0] - o[0], vy = p[1] - o[1], c = (vx * sx + vy * sy) / (Math.hypot(vx, vy) * len); if (c > score) { score = c; best = dir; } });
     return best;
   };
+  // NDC y of the hero's head and feet through the matrices Legacy draws with (a sprite is about 2.6 cells tall)
+  window.heroSpan = () => { const m = mat4.create(), [x, y, z] = Session.Entity.position; mat4.multiply(m, Camera.projection, Camera.modelView); return [2.6, 0].map(h => { const v = vec4.fromValues(x + 0.5, -(z + h), y + 0.5, 1); vec4.transformMat4(v, v, m); return v[1] / v[3]; }); };
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
 </script>`;
@@ -174,13 +176,32 @@ const turns = async page => {
   const dirs = await page.evaluate(() => window.minimapDirs.slice(-3));
   assert.ok(dirs.length > 0 && dirs.every(d => d === after.entityDir), `the minimap arrow is the hero's own direction, not the camera's (MiniMapCommon.js:542): ${dirs}`);
 };
-// C2 a vertical drag neither tilts nor turns (§7-1: Legacy tilts only with Shift, Camera.js:360; the shell's Shift is truthy, PLAN §2.3-2).
+// C2 (12/23 user, in place of 12/06 §7-1 "turn only"): a drag up looks up, a drag down looks down, by Legacy's own amount (Camera.js:361 and its third /
+// first person's plain drag :403: dy / screen height * 300 degrees), counted from where it became a drag; the lowest is Legacy's own angle
+// (Camera.range 230, :122); as far up as it goes the hero is still on the picture, near its bottom; a slanted drag does both at once; no zoom.
 // A vertical swipe right after a tap on the same spot is a drag (past 10 px down), not the second tap of a double click.
+const heroOnScreen = page => page.evaluate(() => window.heroSpan());
 const vertical = async page => {
   const before = await cam(page);
   await drag(page, 200, 400, [[0, 12], [0, 150]]);
+  assert.equal((await cam(page)).pitch, 230, 'down from Legacy\'s own angle: already the lowest'); near((await cam(page)).yaw, 0, 'yaw');
+  await drag(page, 200, 400, [[0, -12], [0, -150]]);
   const after = await cam(page);
-  assert.equal(after.pitch, before.pitch, 'pitch'); near(after.yaw, 0, 'yaw'); assert.equal(after.zoom, before.zoom, 'zoom');
+  near(after.pitch, 230 - (138 / PH) * 300, 'up 138 px'); near(after.yaw, 0, 'yaw'); assert.equal(after.zoom, before.zoom, 'zoom');
+  assert.deepEqual(after.canvas.slice(0, 4), before.canvas.slice(0, 4), 'the canvas and the panel keep their size');
+  await drag(page, 200, 400, [[0, 12], [0, 62]]);
+  near((await cam(page)).pitch, 230 - (138 / PH) * 300 + (50 / PH) * 300, 'down 50 px');
+  await drag(page, 200, 400, [[-12, -12], [-12 - 45, -12 - 20]]);
+  near((await cam(page)).yaw, 90, 'a slanted drag turns'); near((await cam(page)).pitch, 230 - (138 / PH) * 300 + (50 / PH) * 300 - (20 / PH) * 300, 'and tilts at once');
+  await drag(page, 200, 500, [[0, -12], [0, -450]]);
+  const up = await cam(page), [head, feet] = await heroOnScreen(page);
+  assert.ok(up.pitch < 180 - 25 && up.pitch > 90, `well above the horizon: ${up.pitch}`);
+  assert.ok(head > -0.75 && head < -0.2 && feet < -0.75, `the hero stays, near the bottom (NDC y of head and feet): ${head}, ${feet}`);
+  await drag(page, 200, 100, [[0, 12], [0, 600]]);
+  assert.equal((await cam(page)).pitch, 230, 'back down to Legacy\'s own angle');
+  await page.clock.runFor(1000); const down = await cam(page);
+  assert.deepEqual([down.canvas, down.proj], [before.canvas, before.proj], 'and Legacy\'s own lens and projection');
+  await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up(); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000); // yaw back to 0
   await turnTo(page, -90);
   await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(100);
   await drag(page, 200, 400, [[0, 12], [0, 150]]);
@@ -191,6 +212,8 @@ const vertical = async page => {
 const straighten = async page => {
   await turnTo(page, -90);
   near((await cam(page)).yaw, -90, 'turned');
+  await drag(page, 300, 300, [[0, -12], [0, -112]]); await page.clock.runFor(600);
+  const tilted = (await cam(page)).pitch; near(tilted, 230 - (100 / PH) * 300, 'tilted');
   const zoom = (await cam(page)).zoom;
   // 12/08 (g211-explore-touch): at (300, 200), above the stick's area (lower left, x < 195 and y > 380), where a press is the floating stick's
   await drag(page, 300, 200, [[5, 3]]);
@@ -204,16 +227,17 @@ const straighten = async page => {
   await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(300);
   await page.mouse.move(304, 203); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000);
   const back = await cam(page);
-  near(back.yaw, 0, 'two taps within 500 ms turn back'); assert.equal(back.dir, 0); assert.equal(back.zoom, zoom, 'the zoom stays');
+  near(back.yaw, 0, 'two taps within 500 ms turn back'); assert.equal(back.pitch, 230, 'and look down again (Camera.js:330-346: Legacy\'s Shift double click)'); assert.equal(back.dir, 0); assert.equal(back.zoom, zoom, 'the zoom stays');
 };
 // C4 the turn is not kept: another map's entry puts the camera back to 0 (Camera.js:275-278, the stage's MapRenderer.onLoad -> Camera.init).
 const mapReset = async page => {
-  await turnTo(page, -90);
-  near((await cam(page)).yaw, -90, 'turned');
+  const before = await cam(page);
+  await turnTo(page, -90); await drag(page, 200, 400, [[0, -12], [0, -112]]);
+  near((await cam(page)).yaw, -90, 'turned'); near((await cam(page)).pitch, 230 - (100 / PH) * 300, 'tilted');
   await page.evaluate(() => window.enterMap('geffen'));
   await page.clock.runFor(1000);
   const after = await cam(page);
-  near(after.yaw, 0, 'yaw after a map change'); assert.equal(after.dir, 0);
+  near(after.yaw, 0, 'yaw after a map change'); assert.equal(after.dir, 0); assert.equal(after.pitch, 230, 'pitch after a map change'); assert.deepEqual(after.proj, before.proj, 'the lens too');
 };
 // C5 the stick follows the turned screen: at each camera, pushing up / right / down-left sends Legacy's own direction (#748 stickDir).
 const stickTable = async page => {
@@ -371,11 +395,11 @@ const exitReset = async page => {
   // iPhone Safari's way (no element full screen: the CSS layout alone, odin-fullscreen.mjs enterScreen), so the phone can be turned here.
   await page.evaluate(() => { document.documentElement.requestFullscreen = undefined; document.documentElement.webkitRequestFullscreen = undefined; });
   await fullScreen(page);
-  const turned = async what => { await turnTo(page, -90); near((await cam(page)).yaw, -90, `${what}: turned`); };
+  const turned = async what => { await turnTo(page, -90); near((await cam(page)).yaw, -90, `${what}: turned`); await drag(page, 200, 300, [[0, -12], [0, -62]]); assert.ok((await cam(page)).pitch < 215, `${what}: tilted`); };
   const back = async what => {
     await page.clock.runFor(1000);
     const after = await cam(page);
-    near(after.yaw, 0, `${what}: yaw back`); assert.equal(after.dir, 0, `${what}: Camera.direction`); assert.equal(after.active, false);
+    near(after.yaw, 0, `${what}: yaw back`); assert.equal(after.pitch, 230, `${what}: pitch back`); assert.equal(after.dir, 0, `${what}: Camera.direction`); assert.equal(after.active, false);
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('odin-fs')), false, `${what}: out of full screen`);
   };
   await turned('portrait');
@@ -544,13 +568,31 @@ const pinchExit = async page => {
   assert.deepEqual([(await cam(page)).zoom, (await cam(page)).looker], [Z0, null], 'the window takes no finger');
 };
 pinchExit.screen = 'window';
-const SCENARIOS = { turns, vertical, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset, pinch, pinchWithStick, pinchExit };
+// C12 (12/23) a mouse: the picture lies over the log's text; a drag must not select it - the next press on a selection starts the browser's own drag of
+// that text, which takes the pointer away (pointercancel) and the camera stops turning.
+const mouseTwice = async page => {
+  await page.evaluate(() => { document.getElementById('log').textContent = 'battle log '.repeat(400); });
+  await turnTo(page, -90); near((await cam(page)).yaw, -90, 'the first drag');
+  assert.equal(await page.evaluate(() => String(getSelection())), '', 'no text is selected under the picture');
+  await drag(page, 200, 400, [[0, -12], [0, -112]]); near((await cam(page)).pitch, 230 - (100 / PH) * 300, 'the second drag is the camera\'s too');
+  await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('log')); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await turnTo(page, -45); near((await cam(page)).yaw, -135, 'even on text selected before (in the window)');
+};
+const SCENARIOS = { turns, vertical, mouseTwice, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset, pinch, pinchWithStick, pinchExit };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`camera drag ${name}`, { timeout: 120000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => () => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
 const MUTANTS = {
   stateNotSet: [mutate(STAGE, 'Camera.state = Camera.states.isometric;', ''), turns],
-  shiftShell: [mutate(STAGE, 'KEYS.SHIFT = false; ', ''), vertical],
+  shiftShell: [mutate(STAGE, 'KEYS.SHIFT = false; ', ''), turns],
+  shiftNotForTheDoubleTap: [mutate(STAGE, 'KEYS.SHIFT = true; ', 'KEYS.SHIFT = false; '), straighten],
+  tiltWrongWay: [mutate(LOOK, 'this.angleFinal[0] + (dy /', 'this.angleFinal[0] - (dy /'), vertical],
+  tiltRate: [mutate(LOOKS, 'perHeight: 300', 'perHeight: 200'), vertical],
+  tiltPastLegacysLowest: [mutate(LOOK, 'Math.min(LOOK.down, Math.max(upLimit(aspect()), this.angleFinal[0] +', 'Math.min(270, Math.max(upLimit(aspect()), this.angleFinal[0] +'), vertical],
+  tiltUnbounded: [mutate(LOOK, 'Math.max(upLimit(aspect()), this.angleFinal[0] +', 'Math.max(60, this.angleFinal[0] +'), vertical],
+  lensKept: [mutate(LOOK, 'if (!owned) project(LOOK.lens); ', ''), vertical],
+  selects: [mutate(EXPLORE, "for (const type of ['selectstart', 'dragstart'])", "for (const type of ['dragstart'])"), mouseTwice],
+  dragsText: [mutate(EXPLORE, "for (const type of ['selectstart', 'dragstart'])", "for (const type of ['selectstart'])"), mouseTwice],
   ctrlShell: [mutate(STAGE, 'KEYS.CTRL = false;', ''), straighten],
   widthZero: [mutate(STAGE, 'lookScreen.width = Renderer.width;', 'lookScreen.width = 0;'), turns],
   rotateEveryMove: [mutate(STAGE, 'if (!Camera.action.active) Camera.rotate(true);', 'Camera.rotate(true);'), turns],
@@ -578,9 +620,9 @@ const MUTANTS = {
   fsClassWrong: [mutate(EXPLORE, "classList.contains('odin-fs')", "classList.contains('odin-explore-lock')"), watching],
   moveAfterExit: [mutate(EXPLORE, 'if (!screen()) { lookEnd(false); return; }', ''), exitReset],
   revokeEndsLook: [mutate(EXPLORE, 'if (!show) { keys.clear(); release(); navShow(true); } else', 'if (!show) { keys.clear(); release(); navShow(true); lookEnd(false); } else'), letGo],
-  noReset: [mutate(FS, 'try { left(); } catch', 'try { /* */ } catch'), exitReset],
-  resetOnEveryMode: [mutate(FS, 'if (was && !screen) try { left(); }', 'try { left(); }'), exitReset],
-  leftUncaught: [mutate(FS, 'try { left(); } catch { /* the stage', 'left(); try { /* */ } catch { /* the stage'), exitReset],
+  noReset: [mutate(FS, 'try { (screen ? entered : left)(); } catch', 'try { if (screen) entered(); } catch'), exitReset],
+  resetOnEveryMode: [mutate(FS, 'if (was !== screen) try { (screen ? entered : left)(); }', 'try { left(); }'), exitReset],
+  leftUncaught: [mutate(FS, 'try { (screen ? entered : left)(); } catch {', '(screen ? entered : left)(); try { /* */ } catch {'), exitReset],
   resetNoInit: [mutate(STAGE, 'if (Camera.target) Camera.init();', ''), exitReset],
   resetNoTargetGuard: [mutate(STAGE, 'if (Camera.target) Camera.init();', 'Camera.init();'), exitReset],
   resetKeepsHold: [mutate(STAGE, 'this.cameraLook(null);', ''), exitReset],

@@ -359,6 +359,8 @@ const browserFiles = [
   "odin-hunt-panes.mjs",
   "odin-hunt-stage.mjs",
   "odin-immersive.mjs",
+  "odin-look-stage.mjs",
+  "odin-look.mjs",
   "odin-map-cells.mjs",
   "odin-minimap.mjs",
   "odin-mob-hpbar.mjs",
