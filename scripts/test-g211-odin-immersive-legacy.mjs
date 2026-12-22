@@ -7,7 +7,7 @@
 //   for 3 s; off and leaving full screen give Legacy's own view back (Camera.init). The old overlay (odin-film) is never built. Each shot's focus
 //   reaches odin-dof with its dir (far / near, 對焦鐵律). 子母畫面: a second pass of Legacy's onRender, its side effects skipped, drawn to the small canvas.
 // Expected values: Legacy's (map entry 230 / 0 / Preferences.zoom 125, Camera.js:275-303; drag -dx / width x 720, :384), DESIGN-B §7.5 (24 deg/s),
-// §5.4 (the small picture's place and size), FOCUS-RULES 決策表 (#5 #7 遠焦, #9 近焦).
+// §5.4 (the small picture's place and size), FOCUS-RULES 決策表 (#6 全清楚, #9 近焦).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -267,7 +267,7 @@ const theFinger = async page => {
 };
 
 // D 對焦: each shot's focus reaches odin-dof as the director wrote it, its direction included (dir: 'far' only the near side soft, 'near' only the far
-// side; odin-dof #821). FOCUS-RULES 決策表: N1 越肩 #7 遠焦, N3 反打 #5 例外 遠焦, N7 旁觀 #9 近焦; the two-shot deep (no blur).
+// side; odin-dof #821). FOCUS-RULES 決策表: N7 旁觀 #9 近焦; every shot of the two of them deep (#6; camera-polish 3: 越肩 N1 and 反打 N3 show both whole now).
 const theFocus = async page => {
   await directorOn(page);
   await page.evaluate(() => { window.mob(20, 152, 150); window.mob(21, 150, 144); });
@@ -276,13 +276,12 @@ const theFocus = async page => {
     await fight(page, 20, 650);
     const c = await cam(page);
     if (c.aim.strength > 0) (seen[c.d.shot] ??= new Set()).add(`${c.aim.dir}/${c.aim.mode}/${c.aim.range}`);
-    else if (/^N(4|5a|5b|2a|2b|6c)$/.test(c.d.shot)) (seen[c.d.shot] ??= new Set()).add('deep');
+    else if (/^N[1-6]/.test(c.d.shot)) (seen[c.d.shot] ??= new Set()).add('deep');
   }
   const got = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v].sort().join(' ')]));
-  assert.equal(got.N1, 'far/2/0.35', `越肩: ${JSON.stringify(got)}`);
-  assert.equal(got.N3, 'far/2/0.25', `反打: ${JSON.stringify(got)}`);
   assert.equal(got.N7, 'near/2/0.22', `旁觀: ${JSON.stringify(got)}`);
-  assert.equal(got.N4, 'deep', `雙人主鏡: ${JSON.stringify(got)}`);
+  for (const [id, v] of Object.entries(got)) if (/^N[1-6]/.test(id)) assert.equal(v, 'deep', `${id}: ${JSON.stringify(got)}`); // G:… = sliding there, the last shot's focus fading out
+  assert.ok(got.N4 && (got.N1 || got.N3), `雙人主鏡、越肩或反打都演過: ${JSON.stringify(got)}`);
 };
 
 // P 子母畫面 (DESIGN-B §5.4): the flight leaves the hero, the small picture keeps the fight: its own pass of Legacy's frame each frame (two passes),
