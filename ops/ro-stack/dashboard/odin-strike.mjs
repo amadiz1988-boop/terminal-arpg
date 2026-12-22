@@ -23,7 +23,7 @@ export const OWN_PX = 1.4e6; // 沒有後製緩衝可借時，自己那張定格
 export const RUSH = Object.freeze({ at: 0.40, gap: 0.075, ms: 440 }); // 碎的第二波：大塊在這一拍的幾成時鬆脫、一塊隔多久、幾毫秒衝過鏡頭
 export const STRIKE = Object.freeze({
   stunMs: 100, againMs: 5 * 60e3, // 合上後怪先僵直再跳數字；多久內再出招走短版
-  idleMs: 60e3, preload: 0.7, reach: 0.34, // 用完多久放掉；神力幾成開始載；離刀線多近的怪算打到（畫面短邊的比例）
+  idleMs: 60e3, preload: 0.7, // 用完多久放掉；神力幾成開始載
   // 手勢：起手後走滿 decidePx 時，最近 windowMs 的速度 ≥ vmin（css px/ms）＝劃；holdMs 內沒動＝不是劃。放手時整筆還要夠長、平均夠快
   decidePx: 36, windowMs: 28, vmin: 0.95, holdMs: 140, minPx: 70, meanV: 0.7, stallMs: 160,
   focal: 937, slowMs: 33, // 透視焦距（css px，畫面短邊 430 時）；連續這麼慢就降一級
@@ -143,10 +143,8 @@ export function strikeFrame(ms, T = TEMPO.std) {
     flash: h < 0 ? 0 : 0.62 * Math.exp(-h / 42), punch: h < 0 ? 1 : 1 + 0.035 * Math.exp(-h / 120) * Math.cos(h / 42), shockR: h < 0 ? 0 : 30 + 900 * (1 - Math.exp(-h / 230)), shockA: h < 0 ? 0 : Math.exp(-h / 170), seam: h < 0 ? 0 : Math.exp(-h / 90),
     gold: h < 0 ? 0 : smooth(40, 260, h) * (1 - 0.35 * smooth(0.7, 1, g / T.heal)), healed: smooth(0.30, 1, g / T.heal), dim: h < 0 ? 0 : smooth(60, 400, h) * (1 - smooth(0.65, 1, g / T.heal)) };
 }
-// 離刀線近的怪，照起筆那頭到另一頭排（原型的假伺服器用；正式版打到誰由伺服器決定）。每段數字何時跳在 odin-strike-numbers.mjs planNumbers
-export function strikeTargets(mobs, L) {
-  const reach = STRIKE.reach * Math.min(L.W, L.H); return mobs.map(m => ({ ...m, ...onLine(L, m.x, m.y) })).filter(m => Math.abs(m.d) <= reach && m.x > -20 && m.x < L.W + 20 && m.y > -20 && m.y < L.H + 40).sort((p, q) => p.u - q.u);
-}
+// 畫面上的怪全部打到（R26），照起筆那頭到另一頭排（原型的假伺服器用；正式版打到誰由伺服器決定）。每段數字何時跳在 odin-strike-numbers.mjs planNumbers
+export const strikeTargets = (mobs, L) => mobs.filter(m => m.x > -20 && m.x < L.W + 20 && m.y > -20 && m.y < L.H + 40).map(m => ({ ...m, ...onLine(L, m.x, m.y) })).sort((p, q) => p.u - q.u);
 
 // ---- 盧恩（合→癒合才出現）----
 // 每個字：亮起的時刻、沿斷痕的位置；先刻在斷痕上（cling），再剝落往上飄、越飄越小越淡。飄動＝奧丁之眼開場那套（odin-eye.js:107 rune()、:427-433：往上 14～30 px/s、sin(s*1.6+sway)*2 的擺、

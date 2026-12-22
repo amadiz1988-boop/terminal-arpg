@@ -1,4 +1,4 @@
-// G8L-211 奧丁之擊＋金色波利：純邏輯（刀線、撕裂、碎片、時間軸、星雲取景、手勢分流、盧恩、色盤、機率）。期望的出處＝g211-odin-strike prompt.txt R1～R23 的條文，寫在每一項。
+// G8L-211 奧丁之擊＋金色波利：純邏輯（刀線、撕裂、碎片、時間軸、星雲取景、手勢分流、盧恩、色盤、機率）。期望的出處＝g211-odin-strike prompt.txt R1～R27 的條文，寫在每一項。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as K from '../ops/ro-stack/dashboard/odin-strike.mjs';
@@ -28,10 +28,10 @@ test('快慢只影響力道，不影響打到誰（R2-1「影響錯開幅度、�
   const fast = K.fitSlash(stroke(215, 466, 30, 300, { ms: 80 }), 430, 932, K.rng(1)), slow = K.fitSlash(stroke(215, 466, 30, 300, { ms: 320 }), 430, 932, K.rng(1)); assert.ok(fast.power > slow.power + 0.3);
   const mobs = Array.from({ length: 30 }, (_, i) => ({ id: i, x: (i * 71) % 430, y: (i * 137) % 932 })); assert.deepEqual(K.strikeTargets(mobs, fast).map(m => m.id), K.strikeTargets(mobs, slow).map(m => m.id));
 });
-test('打到誰：離刀近的，由起筆那頭排到另一頭（原分鏡 5、R2-1）', () => {
+test('打到誰：畫面上的怪全部（R26「畫面上的怪必死」），由起筆那頭排到另一頭（原分鏡 5、R2-1）', () => {
   const mobs = Array.from({ length: 24 }, (_, i) => ({ id: i, x: 215 + (i % 3) * 20 - 20, y: 40 + i * 36 })), down = K.strikeTargets(mobs, K.fitSlash(stroke(215, 466, 90, 300), 430, 932)), up = K.strikeTargets(mobs, K.fitSlash(stroke(215, 466, 270, 300), 430, 932));
   assert.equal(down.length, 24); assert.equal(down[0].id, 0); assert.equal(up[0].id, 23);
-  assert.equal(K.strikeTargets([{ id: 1, x: 20, y: 466 }], K.fitSlash(stroke(400, 466, 90, 300), 430, 932)).length, 0, '離刀很遠的不算');
+  const L = K.fitSlash(stroke(400, 466, 90, 300), 430, 932); assert.deepEqual(K.strikeTargets([{ id: 1, x: 20, y: 466 }, { id: 2, x: 500, y: 466 }, { id: 3, x: 200, y: -60 }], L).map(m => m.id), [1], '離刀遠也算，畫面外的不算');
 });
 const TEMPOS = Object.entries(K.TEMPO);
 test('秒數表：標準照 R11＋R16（合上約 2.1 秒）＋R22（砸字 1.35 秒、停 0.55 秒、反轉 0.12 秒）、更慢更長、短版約 4 秒', () => {
@@ -54,33 +54,41 @@ test('斷：先爆後慢——前 150 ms 就張開一半，之後慢動作繼續
 });
 // ---- 傷害數字（R16、R17）
 const names = ['boom', 'lens1', 'lens2', 'miss', 'tcrit', 'tmiss', 'tblock', 'dot', ...Array.from({ length: 10 }, (_, i) => [`n${i}`, `c${i}`, `t${i}`]).flat()], RECTS = Object.fromEntries(names.map((n, i) => [n, [i * 10, 0, 10, 13]])), ofRect = Object.fromEntries(names.map((n, i) => [i * 10, n]));
-const fakeHit = (n, { hits = 9, tw = () => false, crit = 5, seed = 1 } = {}) => { const r = K.rng(seed), mobs = Array.from({ length: n }, (_, i) => ({ id: i, dead: true, hits: Array.from({ length: hits }, (_, k) => ({ dmg: 1000 + Math.floor(r() * 9000), crit: k % crit === 1 })) })); return [{ mobs, total: mobs.reduce((s, m) => s + m.hits.reduce((a, h) => a + h.dmg, 0), 0) }, mobs.map((m, i) => ({ id: m.id, x: 215, y: 60 + i * 800 / n, u: (i + 0.5) / n, tw: tw(i) }))]; };
+const fakeHit = (n, { hits = 10, tw = () => false, crit = 5, seed = 1 } = {}) => { const r = K.rng(seed), mobs = Array.from({ length: n }, (_, i) => ({ id: i, dead: true, hits: Array.from({ length: hits }, (_, k) => ({ dmg: 1000 + Math.floor(r() * 9000), crit: k % crit === 1 })) })); return [{ mobs, total: mobs.reduce((s, m) => s + m.hits.reduce((a, h) => a + h.dmg, 0), 0) }, mobs.map((m, i) => ({ id: m.id, x: 215, y: 60 + i * 800 / n, u: (i + 0.5) / n, tw: tw(i) }))]; };
 const quadsAt = (plan, ms, opt = {}) => { const out = new Float32Array(NUM.quads * NUM.floats), r = numberQuads(plan, ms, RECTS, { W: 430, H: 932, S: 1, ...opt }, out); return { ...r, list: Array.from({ length: r.n }, (_, i) => { const q = out.slice(i * NUM.floats, (i + 1) * NUM.floats); return { name: ofRect[q[5]], x: q[0], y: q[1], w: q[2], h: q[3], a: q[9], add: q[10] }; }) }; };
 test('傷害資料：各段相加要等於總和，對不上就不演（R16-3）', () => {
-  const [d] = fakeHit(3); assert.equal(badDamage(d), null); assert.match(badDamage({ ...d, total: d.total + 1 }), /總和/); assert.match(badDamage({ mobs: [d.mobs[0], d.mobs[0]], total: 0 }), /重複/); assert.match(badDamage(null), /mobs/); assert.match(badDamage({ mobs: [{ id: 1, hits: [{ dmg: 1.5 }] }], total: 1.5 }), /整數/); assert.match(badDamage({ mobs: [{ id: 1, hits: Array(13).fill({ dmg: 1 }) }], total: 13 }), /段數/);
+  const [d] = fakeHit(3); assert.equal(badDamage(d), null); assert.match(badDamage({ ...d, total: d.total + 1 }), /總和/); assert.match(badDamage({ mobs: [d.mobs[0], d.mobs[0]], total: 0 }), /重複/); assert.match(badDamage(null), /mobs/); assert.match(badDamage({ mobs: [{ id: 1, hits: Array(10).fill({ dmg: 1.5 }) }], total: 15 }), /整數/); for (const n of [0, 9, 11]) assert.match(badDamage({ mobs: [{ id: 1, hits: Array(n).fill({ dmg: 1 }) }], total: n }), /段數/, '固定 10 段（R26）');
 });
 test('每隻的每一段都跳、一段不少；沿刀由起筆掃到收筆；先僵直 0.1 秒；總傷害最後砸（R16-1）', () => {
-  for (const [, T] of TEMPOS) for (const n of [1, 12, 60]) { const [d, at] = fakeHit(n, { hits: 12 }), p = planNumbers(d, at, K.rng(4), { roll: T.roll }); assert.equal(p.list.length, n * 12); assert.equal(p.list.reduce((s, q) => s + q.dmg, 0), d.total); assert.equal(p.slam.text, String(d.total)); assert.equal(p.list.filter(q => q.last && q.dead).length, n);
+  for (const [, T] of TEMPOS) for (const n of [1, 12, 60]) { const [d, at] = fakeHit(n), p = planNumbers(d, at, K.rng(4), { roll: T.roll }); assert.equal(p.list.length, n * 10); assert.equal(p.list.reduce((s, q) => s + q.dmg, 0), d.total); assert.equal(p.slam.text, String(d.total)); assert.equal(p.list.filter(q => q.last && q.dead).length, n);
     assert.ok(p.list[0].at >= 100 && p.list.every((q, i) => !i || q.at >= p.list[i - 1].at)); assert.ok(p.slam.at + p.slam.ms <= T.roll + 0.38 * T.heal && p.slam.ms >= 500, '總傷害看得清楚、盧恩亮到一半前就收掉'); if (n > 1) { const avg = id => { const a = p.list.filter(q => q.id === id); return a.reduce((s, q) => s + q.at, 0) / a.length; }; assert.ok(avg(n - 1) > avg(0) + 0.2 * T.roll * (n - 1) / n - 60); } const last = id => p.list.filter(q => q.id === id && q.last); assert.equal(last(0)[0].at, Math.max(...p.list.filter(q => q.id === 0).map(q => q.at)), 'last 真的是最後一段'); }
 });
+test('王怪免疫：只跳一個原廠 MISS、不死、沒有爆擊；其他怪照常（R27）', () => {
+  const [d, at] = fakeHit(3, { tw: () => true }); d.mobs.push({ id: 'boss', dead: false, hits: [{ dmg: 0, crit: true }] }); at.push({ id: 'boss', x: 200, y: 400, u: 0.5, tw: false }); assert.equal(badDamage(d), null); assert.match(badDamage({ ...d, mobs: [{ id: 1, dead: true, hits: [{ dmg: 0 }] }], total: 0 }), /段數/, '免疫就不能死'); assert.match(badDamage({ mobs: [{ id: 1, dead: false, hits: [{ dmg: 7 }] }], total: 7 }), /段數/);
+  const p = planNumbers(d, at, K.rng(1), { roll: 2100 }), boss = p.list.filter(q => q.id === 'boss'); assert.equal(boss.length, 1); assert.deepEqual([boss[0].miss, boss[0].crit, boss[0].dead], ['miss', false, false]); assert.ok(quadsAt(p, boss[0].at + 50).list.some(q => q.name === 'miss')); assert.equal(p.list.length, 31); assert.equal(p.slam.tw, true, '免疫的王不算進「打到誰」');
+  assert.equal(planNumbers({ mobs: [d.mobs[3]], total: 0 }, at, K.rng(1), { roll: 2100 }).slam, null, '只有王＝沒有總傷害');
+});
+test('第 10 段落下那一刻，那隻才標記死亡（R26-2）；總傷害砸下前全部死完', () => {
+  for (const [, T] of TEMPOS) { const [d, at] = fakeHit(30), p = planNumbers(d, at, K.rng(6), { roll: T.roll }); for (const m of d.mobs) { const mine = p.list.filter(q => q.id === m.id); assert.deepEqual(mine.map(q => q.last && q.dead), [...Array(9).fill(false), true]); assert.ok(mine[9].at <= p.slam.at + 30, `${mine[9].at} ${p.slam.at}`); } }
+});
 test('線上有幾隻就跳幾隻的份：不在畫面上的不演、沒打到就什麼都沒有（R16-4）；總傷害仍是伺服器給的總和', () => {
-  const [d, at] = fakeHit(4), p = planNumbers(d, at.slice(0, 2), K.rng(1), { roll: 2100 }); assert.equal(p.list.length, 18); assert.equal(p.slam.text, String(d.total)); const none = planNumbers({ mobs: [], total: 0 }, at, K.rng(1), { roll: 2100 }); assert.deepEqual(none, { list: [], slam: null }); assert.equal(quadsAt(none, 500).n, 0);
+  const [d, at] = fakeHit(4), p = planNumbers(d, at.slice(0, 2), K.rng(1), { roll: 2100 }); assert.equal(p.list.length, 20); assert.equal(p.slam.text, String(d.total)); const none = planNumbers({ mobs: [], total: 0 }, at, K.rng(1), { roll: 2100 }); assert.deepEqual(none, { list: [], slam: null }); assert.equal(quadsAt(none, 500).n, 0);
 });
 test('數字看被打的怪：天翼怪用天翼的字與 CRITICAL、RO 怪用 RO 的字與爆炸底，同時出現（R17）', () => {
-  const [d, at] = fakeHit(8, { tw: i => i % 2 === 0, hits: 10 }), p = planNumbers(d, at, K.rng(2), { roll: 2100 }); let both = 0; const seen = { tcrit: 0, boom: 0 };
+  const [d, at] = fakeHit(8, { tw: i => i % 2 === 0 }), p = planNumbers(d, at, K.rng(2), { roll: 2100 }); let both = 0; const seen = { tcrit: 0, boom: 0 };
   for (let ms = 100; ms < p.slam.at; ms += 16) { const { list } = quadsAt(p, ms), t = list.filter(q => /^t\d/.test(q.name)).length, r = list.filter(q => /^[nc]\d/.test(q.name)).length; if (t && r) both++; for (const k of Object.keys(seen)) seen[k] = Math.max(seen[k], list.filter(q => q.name === k).length); } assert.ok(both > 40, `${both}`); assert.ok(seen.tcrit >= 1 && seen.boom >= 1);
   const only = tw => { const [d2, at2] = fakeHit(5, { tw: () => tw }), q = planNumbers(d2, at2, K.rng(3), { roll: 2100 }), all = new Set(); for (let ms = 0; ms < 2400; ms += 16) for (const x of quadsAt(q, ms).list) all.add(x.name); return [q, all]; };
   const [q1, twOnly] = only(true), [q2, ro] = only(false); assert.ok(![...twOnly].some(x => /^[nc]\d|boom/.test(x)), '全是天翼怪：連總傷害都用天翼那套'); assert.ok(![...ro].some(x => /^t(\d|crit)/.test(x))); assert.deepEqual([q1.slam.tw, q2.slam.tw, p.slam.tw], [true, false, false]);
 });
-test('次元斬放寬：天翼怪 7～12 段全部跳出、每個爆擊都有爆炸；一般攻擊每包 6 段、只有第一個爆擊有爆炸的上限不變（R17）', () => {
-  const [d, at] = fakeHit(1, { tw: () => true, hits: 12, crit: 3 }), p = planNumbers(d, at, K.rng(8), { roll: 2100 }), crits = p.list.filter(q => q.crit); assert.equal(p.list.length, 12); assert.equal(crits.length, 4); for (const c of crits) assert.ok(quadsAt(p, c.at + 20).list.some(q => q.name === 'tcrit' && Math.abs(q.x - c.x) < 0.01), '這個爆擊沒有爆炸');
+test('次元斬放寬：天翼怪 10 段全部跳出、每個爆擊都有爆炸；一般攻擊每包 6 段、只有第一個爆擊有爆炸的上限不變（R17）', () => {
+  const [d, at] = fakeHit(1, { tw: () => true, crit: 3 }), p = planNumbers(d, at, K.rng(8), { roll: 2100 }), crits = p.list.filter(q => q.crit); assert.equal(p.list.length, 10); assert.equal(crits.length, 3); for (const c of crits) assert.ok(quadsAt(p, c.at + 20).list.some(q => q.name === 'tcrit' && Math.abs(q.x - c.x) < 0.01), '這個爆擊沒有爆炸');
   for (const q of p.list) assert.ok(quadsAt(p, q.at + 300).list.filter(x => /^t\d/.test(x.name)).length >= q.text.length); assert.equal(PER_PACKET, 6); assert.ok(DIGIT_MS > NUM.lifeMs);
 });
 test('沒打中：天翼怪 Miss／Block 用天翼的圖，RO 怪用 RO 的 Miss（R17）', () => {
   const p = planNumbers({ mobs: [{ id: 1, hits: [{ dmg: 0 }, { dmg: 0, block: true }] }, { id: 2, hits: [{ dmg: 0, crit: true }, { dmg: 5 }] }], total: 5 }, [{ id: 1, x: 100, y: 300, u: 0, tw: true }, { id: 2, x: 300, y: 300, u: 0, tw: false }], K.rng(1), { roll: 100 }), got = new Set(quadsAt({ ...p, slam: null }, 170).list.map(q => q.name)); for (const n of ['tmiss', 'tblock', 'miss', 'n5']) assert.ok(got.has(n), n); assert.ok(!got.has('boom') && p.list.every(q => !q.crit), '沒打中不算爆擊（也不放爆擊聲）');
 });
-test('一次畫完：60 隻各 12 段也不超過一張圖集、350 個同時、不溢出；太多時留爆擊；減少動態沒有放射閃光與壓暗（R16-1）', () => {
-  const [d, at] = fakeHit(60, { hits: 12 }), p = planNumbers(d, at, K.rng(5), { roll: 2100 }); let most = 0; for (let ms = 0; ms < 2500; ms += 16) { const r = quadsAt(p, ms); most = Math.max(most, r.live); assert.ok(r.n < NUM.quads, '頂點暫存要夠'); for (const q of r.list) assert.ok([q.x, q.y, q.w, q.h, q.a].every(Number.isFinite)); } assert.ok(most > 150 && most <= NUM.cap, `${most}`);
+test('一次畫完：60 隻各 10 段也不超過一張圖集、350 個同時、不溢出；太多時留爆擊；減少動態沒有放射閃光與壓暗（R16-1）', () => {
+  const [d, at] = fakeHit(60, { crit: 3 }), p = planNumbers(d, at, K.rng(5), { roll: 2100 }); let most = 0; for (let ms = 0; ms < 2500; ms += 16) { const r = quadsAt(p, ms); most = Math.max(most, r.live); assert.ok(r.n < NUM.quads, '頂點暫存要夠'); for (const q of r.list) assert.ok([q.x, q.y, q.w, q.h, q.a].every(Number.isFinite)); } assert.ok(most > 150 && most <= NUM.cap, `${most}`);
   const flood = { list: Array.from({ length: 500 }, (_, i) => ({ ...p.list[0], tw: false, miss: null, at: 0, crit: i < 60, text: '7' })), slam: null }, r = quadsAt(flood, 300); assert.equal(r.live, 350); assert.equal(r.list.filter(q => q.name === 'boom').length, 60, '爆擊都留著');
   const calm = new Set(); for (let ms = 0; ms < 2500; ms += 16) for (const q of quadsAt(p, ms, { calm: true }).list) calm.add(q.name); for (const n of ['lens1', 'lens2', 'dot']) assert.ok(!calm.has(n), n); assert.ok(quadsAt(p, p.slam.at + 100).list.filter(q => q.name === 'lens1').length >= 24, '阿修羅命中 24 道');
 });
