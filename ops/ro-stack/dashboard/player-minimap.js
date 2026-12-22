@@ -331,6 +331,9 @@ function paintMinimap(now) {
   const live = minimapLive,
     canvas = $('#minimap');
   syncMinimapCanvas(canvas);
+  // phone-std 8b: nobody sees it (scrolled away, another tab, under the full-screen eye): sized for the page's layout, not painted. app.js paints it
+  // again when it shows (its IntersectionObserver, and the way out of full screen).
+  if (!minimapOnScreen || document.documentElement.classList.contains('odin-fs')) return;
   const ctx = canvas.getContext('2d'),
     width = canvas.width,
     height = canvas.height;
