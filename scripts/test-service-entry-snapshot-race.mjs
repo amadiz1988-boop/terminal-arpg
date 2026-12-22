@@ -393,6 +393,7 @@ function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRME
   let latest;
   Object.assign(globalThis, {document, window, sessionStorage: storage, localStorage: store(), StateDelta: {commands: bus},
     location: {assign: url => navigations.push(url)}, fetch: async (path, options) => {
+      if (path.endsWith('.mp4')) return new Response('film');
       const body = options?.body ? JSON.parse(options.body) : null;
       requests.push({path, method: options?.method ?? 'GET', body});
       let data;
