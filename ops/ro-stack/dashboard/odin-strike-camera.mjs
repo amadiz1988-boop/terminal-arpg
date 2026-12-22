@@ -7,7 +7,8 @@
 // 借鏡：Legacy 的鏡頭也只吃 tick（Camera.js:503 update(tick)）。沒出招時 tick 原樣傳過去，和沒包一樣。
 export const REEL = Object.freeze({ stopMs: 450, goMs: 1400, follow: 0.006 });
 const smooth = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
-const moved = (view, off) => ({ ...view, eye: view.eye.map((v, i) => v + off[i]), aim: view.aim.map((v, i) => v + off[i]) });
+// 平移：座標取到百萬分之一格，加減就沒有捨入——停著時轉角與距離逐位元不變（斷痕、數字都貼在畫面上，差一點點都算在動）
+const grid = v => Math.round(v * 2 ** 20) / 2 ** 20, moved = (view, by) => ({ ...view, eye: view.eye.map((v, i) => grid(v) + grid(by[i])), aim: view.aim.map((v, i) => grid(v) + grid(by[i])) });
 
 // hero()：主角的世界座標（Legacy Entity.position）或 null。bring(view)：整個主角要在這個畫面裡，鏡頭最少要平移多少 [x, y, z]（odin-hunt-director.mjs bring）；null＝不管
 export function createReel({ hero = () => null, bring = () => null, now = () => performance.now() } = {}) {
@@ -21,9 +22,9 @@ export function createReel({ hero = () => null, bring = () => null, now = () => 
   const ease = (from, to, dt) => from.map((v, i) => v + (to[i] - v) * Math.min(1, dt * REEL.follow));
   // 導演這一幀的節目加上平移。從手指按下開始把主角留在畫面裡（比跟人快一倍：他走得快時，off 追不上的那一段由這裡補）；走了以後，留到導演自己的畫面看得到整個主角為止
   function out(show, k, dt) {
-    let main = off.some(Boolean) ? moved(show.main, off) : show.main; hug ||= still;
-    if (hug) { const m = bring(main) ?? [0, 0, 0]; slip = ease(slip, still ? m.map(v => v * (1 - k)) : m, dt * 2); if (Math.hypot(...slip) > 0.01) main = moved(main, slip); else if (!still && k === 1) { hug = false; slip = [0, 0, 0]; } }
-    return main === show.main ? show : { ...show, main };
+    hug ||= still;
+    if (hug) { const m = bring(off.some(Boolean) ? moved(show.main, off) : show.main) ?? [0, 0, 0]; slip = ease(slip, still ? m.map(v => v * (1 - k)) : m, dt * 2); if (!still && k === 1 && Math.hypot(...slip) < 0.01) { hug = false; slip = [0, 0, 0]; } }
+    const by = off.map((v, i) => v + slip[i]); return (still && k === 0) || by.some(Boolean) ? { ...show, main: moved(show.main, by) } : show;
   }
   function frame(tick) {
     const dt = last === null ? 0 : tick - last, k = pace();

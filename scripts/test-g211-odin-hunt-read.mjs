@@ -32,7 +32,7 @@ const MUTANTS = [
   ['隔著打', '巡迴弧硬要轉完', 'take.th && !afar() ? take.min', 'take.th ? take.min'],
   ['諸神黃昏斷界', '停著時不管主角在不在畫面裡', 'hug ||= still;', ''],
   ['諸神黃昏斷界', '接回時多移一倍', 'if (fresh && held && was) keep = off.map((v, i) => v - held.main.eye[i] + was.main.eye[i]); ', ''],
-  ['諸神黃昏斷界', '時間到就放手（不等導演自己看得到他）', 'else if (!still && k === 1) { hug = false;', 'if (!still && k === 1) { hug = false;'],
+  ['諸神黃昏斷界', '時間到就放手（不等導演自己看得到他）', 'if (!still && k === 1 && Math.hypot(...slip) < 0.01) { hug = false;', 'if (!still && k === 1) { hug = false;'],
   ['諸神黃昏斷界', '一下子就挪過去', 'slip = ease(slip, still ? m.map(v => v * (1 - k)) : m, dt * 2);', 'slip = m;'],
   ['諸神黃昏斷界', '揮手時鏡頭一退一進', 'w = wide * 0.6, d = p.map(', 'w = wide, d = p.map('],
   ['諸神黃昏斷界', '不退遠（裝不下整個人）', 'const z = Math.max(on(f), w / (k * aspect), (top + 0.15) / (2 * k)),', 'const z = Math.max(on(f), 0.6),'],

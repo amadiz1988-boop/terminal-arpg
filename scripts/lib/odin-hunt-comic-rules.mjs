@@ -116,8 +116,10 @@ export const COMIC_RULES = [
     assert.ok(hurt.frames.filter(f => f.at > hurt.hurtAt).every(f => !f.out?.comic), '低血（出事）期間又出分格');
     const steady = hp => { const x = world(director); x.panels = 5; x.pip = false; x.hp = hp; x.mob(7, 201.2, 200); x.mob(8, 206, 200); x.director.set(true, x.tick); let next = 0; x.run(90000, t => { if (t >= next) { x.hit(1, 7); next = t + 650; } }); return runs(x.frames).length; }; // 站著打同一隻
     assert.ok(steady(1) >= 1, '前提：血夠的時候這一幕有分格'); assert.equal(steady(0.2), 0, '低血還出分格');
-    // 被打斷的那段也記帳：手指放開之後 30 秒內不再出分格（upshot 關：只驗分格自己的記帳，不讓仰角環繞分走時間把這一幕擠掉）
-    const back = comicHunt(director, 120000, { upshot: false, killMs: 14000, each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
+    // 被打斷的那段也記帳：手指放開之後 30 秒內不再出分格（upshot 關：只驗分格自己的記帳，不讓仰角環繞分走時間把這一幕擠掉）。站著打、每 11 秒換一隻：不記帳的話 11 秒後就又裂開
+    const back = world(director, { upshot: false }); { back.panels = 5; back.pip = false; back.mob(7, 201.2, 200); back.mob(8, 206, 200); back.director.set(true, back.tick); let next = 0, id = 7, from = back.tick;
+      back.run(100000, t => { if (t >= next) { back.hit(1, id); next = t + 650; } if (t - from >= 11000) { back.kill(id); id = 100 + Math.round(t / 11000); back.mob(id, 201.2, 200); from = t; } if (!back.heldAt && back.frames.at(-1)?.out?.comic) { back.heldAt = t; back.director.hold(t); } }); }
+    assert.ok(back.frames.some(f => f.at > back.heldAt + 30000 && f.out?.comic), '前提：30 秒之後又有分格');
     assert.ok(back.heldAt && back.frames.filter(f => f.at > back.heldAt && f.at < back.heldAt + 29800).every(f => !f.out?.comic), '被打斷之後不到 30 秒又出分格');
     const touch = comicHunt(director, 90000, { each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
     assert.ok(touch.heldAt && !touch.frames.find(f => f.at > touch.heldAt)?.out, '手指碰畫面：導演放手、分格收掉');
