@@ -32,8 +32,8 @@ export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-mot
 // director(): the stage's odin-immersive director. lens(fov): the stage's projection at that vFov.
 // Returns the director's 包 1 lookups (spread into createImmersive), frame(tick) after each director frame, set(on), diagnostics().
 // film: false（狩獵沉浸正式版，odin-hunt-stage.mjs）：不建舊版的漫畫疊層（odin-film.mjs 封存不呼叫），只用這裡的共用底層：天空、傷害數字縮放、景深、鏡片。
-// amount(項目)：畫質平衡器（odin-balance.mjs）。
-export function installCinema({ director, lens, film: filmed = true, amount = () => 1 }) {
+// amount(項目)：畫質平衡器（odin-balance.mjs）。layered()：景深前面有沒有別層後製（odin-dof.mjs）。
+export function installCinema({ director, lens, film: filmed = true, amount = () => 1, layered = () => false }) {
   // A monster's class (Entity.job), the hero's HP (EntityLife: life.hp / life.hp_max, Entity.js:433-436), the density a player may store
   // ('odin.immersive.density' low | mid | high), Legacy's own hideEntity for a still (EntityRender.js:336), and the overlay.
   const hooks = {
@@ -110,7 +110,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   // 包 1 depth of field (odin-dof.mjs) on Legacy's post-process chain, installed the first time 沉浸模式 is on (Legacy's context exists by then).
   // It stands down whenever a Legacy pass registered before it must be last (VerticalFlip, Blind, performance mode's Upsampling).
   let dof = null, lastFrameTick = 0, probeCard = null, aimed = { strength: 0 };
-  const install = () => { if (!dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, amount: () => amount('dof'), createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); return Boolean(dof); };
+  const install = () => { if (!dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, layered, amount: () => amount('dof'), createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); return Boolean(dof); };
   const wantProbe = () => { try { return new URLSearchParams(globalThis.location?.search ?? '').has('odinPerf'); } catch { return false; } };
   function optics(tick) {
     const o = director().optics();

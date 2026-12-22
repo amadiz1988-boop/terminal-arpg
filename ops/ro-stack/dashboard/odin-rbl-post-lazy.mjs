@@ -39,7 +39,7 @@ export function installLazyPost({ PostProcess }) {
     if (p.slot) return p.slot.real;
     let r = pool.find(x => !x.taken); // 一律先借前面的：一個效果時兩個代理輪流借，也只用到第一張，第二張才會閒置放掉
     if (!r) {
-      const real = PostProcess.createFramebuffer(gl, p.width, p.height, null);
+      const real = PostProcess.createFramebuffer(gl, p.width, p.height, null, pool.length > 0); // 第二張起只當後製的目標：景深（odin-dof.mjs）別掛深度貼圖
       if (!real) return null;
       pool.push(r = { real, taken: false, used: frame }); state.made++; state.live++;
     }

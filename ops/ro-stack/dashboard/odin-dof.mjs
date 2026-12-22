@@ -13,6 +13,8 @@
 // it, the pass stands down whenever one of those three is active (blind status, performance mode): a deep focus then, never a wrong picture.
 // While 沉浸模式 is on the pass is resident (the scene goes through the buffer the whole time, FXAA on with it, :581); aperture 0 is strength 0,
 // not another drawing path, so turning the look on and off does not change the edges.
+// phone-std A3（12/23）：前面還有別層後製（玻璃、技能光）時，我們的輸入是它們畫過的那張，沒有場景的深度，依深度的景深讀到的全是最遠＝完全不糊（那兩層上線後一直這樣，
+// 同一格有跑沒跑逐像素相同）。那時整趟不跑（layered()），第二張緩衝也不掛深度貼圖：手機沉浸少 14.6 MB 深度、7.3 MB 模糊緩衝，每格少四趟模糊一趟合成。移軸不讀深度，照畫。
 // How much of it a busy moment leaves: amount(), the stage's one quality balancer (odin-balance.mjs, 12/22; it came with its own rule, down only, before).
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (it would add bundle lines: the line budget)
 const VS = [ // one string per line (joined by NL)
@@ -49,8 +51,9 @@ export const median = list => { const s = [...list].sort((a, b) => a - b); retur
 
 // gl: Legacy's context. PostProcess: Legacy's class. standDown(): a Legacy pass after ours is active (VerticalFlip / Blind / Upsampling).
 // createProgram(gl, vs, fs): Legacy's WebGL.createShaderProgram (program.attribute / program.uniform maps).
+// layered()：這一格我們前面有沒有別層後製（不管平衡器有沒有暫時收掉它，不然它一收、景深就突然冒出來）。
 // amount()：畫質平衡器給的 0～1（odin-balance.mjs）；0 就整趟不畫。以前自己量「5 秒裡一成的幀 >25 毫秒」降級、只降不升，12/22 併進平衡器。
-export function installDof({ gl, PostProcess, standDown = () => false, amount = () => 1, createProgram }) {
+export function installDof({ gl, PostProcess, standDown = () => false, layered = () => false, amount = () => 1, createProgram }) {
   const depthOf = new Map(); // colour texture -> its depth texture
   // G8L-211 immersive-hunt-crash：每個經過包裝的緩衝（顏色貼圖 -> { fbo, w, h }）。深度貼圖只在「景深真的要讀深度」時掛（沉浸開著；畫質平衡器收到 0 時留著，回來不重配），
   // 其餘時間換回 Legacy 自己的 DEPTH16 renderbuffer（PostProcess.js:292-296 同三行）：DEPTH24 貼圖是它的兩倍大，手機上不畫景深時沒有理由留著。
@@ -95,13 +98,13 @@ export function installDof({ gl, PostProcess, standDown = () => false, amount = 
     if (!resident) Module.clean(g);
   }
   const create = PostProcess.createFramebuffer;
-  PostProcess.createFramebuffer = function (g, w, h, old) {
+  PostProcess.createFramebuffer = function (g, w, h, old, plain = false) { // plain：場景不會畫進去的那張（odin-rbl-post-lazy.mjs），不掛深度貼圖
     for (const [colour, depth] of depthOf) if (!g.isTexture(colour)) { g.deleteTexture(depth); depthOf.delete(colour); } // freed by Legacy (restart / clean)
     for (const colour of fbos.keys()) if (!g.isTexture(colour)) fbos.delete(colour);
     if (old && depthOf.has(old.texture)) { g.deleteTexture(depthOf.get(old.texture)); depthOf.delete(old.texture); }
     if (old) fbos.delete(old.texture);
     const fbo = create.call(this, g, w, h, old);
-    if (!fbo) return fbo;
+    if (!fbo || plain) return fbo;
     fbos.set(fbo.texture, { fbo, w, h });
     if (wantDepth()) toTexture(g, fbo, w, h);
     return fbo;
@@ -120,7 +123,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, amount = 
   const drawQuad = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
   const Module = {
     program: () => compP,
-    isActive: () => resident && amount() > 0 && !standDown(),
+    isActive: () => resident && amount() > 0 && !standDown() && (warm > 0 || !layered() || (want.mode === 1 && want.strength > 0)),
     init(g) {
       blurP = createProgram(g, VS, BLUR); compP = createProgram(g, VS, COMP);
       quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
@@ -128,12 +131,12 @@ export function installDof({ gl, PostProcess, standDown = () => false, amount = 
     clean(g) { for (const h of half) { g.deleteTexture(h.tex); g.deleteFramebuffer(h.fb); } half = []; },
     render(g, input, out) {
       let mode = want.strength > 0 ? want.mode : 0;
-      if (mode === 2 && !depthOf.has(input)) mode = want.tilt === false ? 0 : 1; // depth stood down: its focus as a tilt band (want.focusY); tilt false (FOCUS-RULES R7 not met): deep focus
+      if (mode === 2 && !depthOf.has(input)) mode = !fbos.has(input) || want.tilt === false ? 0 : 1; // depth stood down: its focus as a tilt band (want.focusY); tilt false (FOCUS-RULES R7 not met), or not the scene's own buffer: deep focus
       // 包 2 暖機 (R16: the first execution stalled one frame 593 ms): the browser compiles a program on its first draw, and the blur's first draw
       // was the first look's. The first frames after switching on draw every path once (blur, depth, tilt) at strength 0: the picture unchanged.
       const warming = !mode && warm > 0 ? (warm-- === 2 && depthOf.has(input) ? 2 : 1) : 0;
       if (mode || warming) {
-        const W = g.drawingBufferWidth, H = g.drawingBufferHeight, hw = Math.ceil(W / 2), hh = Math.ceil(H / 2);
+        const [hw, hh] = mode ? [g.drawingBufferWidth, g.drawingBufferHeight].map(n => Math.ceil(n / 2)) : [4, 4]; // warming: tiny ones do (the program is what gets compiled); the real ones when a look first needs them
         if (!half[0] || half[0].w !== hw || half[0].h !== hh) half = [target(hw, hh, half[0]), target(hw, hh, half[1])];
         g.useProgram(blurP); g.activeTexture(g.TEXTURE0); g.uniform1i(blurP.uniform.uTex, 0); g.viewport(0, 0, hw, hh);
         let src = input;

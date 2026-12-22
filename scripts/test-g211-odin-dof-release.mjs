@@ -5,13 +5,14 @@
 // 期望值出處：位元組＝寬×高×每像素位元組（DEPTH24 以 4、DEPTH16 以 2、RGBA8 以 4 計，同 WebGL 規格的格式大小）。
 // 假 context 記下每個物件的配置與刪除（installDof 只呼叫 WebGL 方法、讀常數）。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { installDof } from '../ops/ro-stack/dashboard/odin-dof.mjs';
+import { installDof as real } from '../ops/ro-stack/dashboard/odin-dof.mjs';
 
 const W = 1170, H = 2532; // 390×844 × DPR 3
 const BPP = { DEPTH_COMPONENT24: 4, DEPTH_COMPONENT16: 2, RGBA8: 4, RGB: 4 };
 
-function world(opts = {}) {
+function world(opts = {}, installDof = real) {
   const live = new Map(), state = { tex: null, rb: null, fb: null, attach: new Map(), peak: 0, u: {} };
   const high = () => { state.peak = Math.max(state.peak, [...live.values()].reduce((a, b) => a + b, 0)); };
   let id = 0;
@@ -50,7 +51,7 @@ function world(opts = {}) {
     register: m => { pass = m; }, restartModules() {}, beforeRenderPass() {}, afterRenderPass() {},
   };
   const program = () => ({ attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => `u:${String(k)}` }) });
-  const dof = installDof({ gl, PostProcess, amount: opts.amount, createProgram: program });
+  const dof = installDof({ gl, PostProcess, amount: opts.amount, layered: opts.layered, createProgram: program });
   pass.init(gl);
   const bytes = () => [...live.values()].reduce((a, b) => a + b, 0);
   const depthOf = fbo => state.attach.get(`${fbo.framebuffer.id}:DEPTH_ATTACHMENT`);
@@ -60,7 +61,7 @@ function world(opts = {}) {
   if (!opts.untold) dof.set(false); // the stage: installed on its first on/off (odin-cinema-stage.mjs:154-155)
   const frame = (mode = 2) => { dof.aim({ mode, strength: mode ? 1 : 0 }); pass.render(gl, fbos[0].texture, null); };
   const peakFrom = () => { state.peak = bytes(); return () => state.peak; }; // peakFrom() then read(): the most bytes held at once since
-  return { gl, live, dof, pass, fbos, bytes, depthOf, frame, untold, peakFrom, strength: () => state.u['u:uStrength'] };
+  return { gl, live, PostProcess, dof, pass, fbos, bytes, depthOf, frame, untold, peakFrom, strength: () => state.u['u:uStrength'] };
 }
 
 const depth24 = W * H * 4, depth16 = W * H * 2, halves = 2 * Math.ceil(W / 2) * Math.ceil(H / 2) * 4;
@@ -139,4 +140,37 @@ void test('dof release (iphone-hang): a new context (#911) -> contextRestored le
   assert.deepEqual([...w.live.keys()].map(o => o.kind), ['buf'], 'a new quad, nothing else yet');
   w.frame(2);
   assert.equal(w.bytes(), halves, 'the two half-size blur buffers made again in the new context');
+});
+
+// phone-std A3（12/23）：後製鏈的第二張緩衝（場景不畫進去，odin-rbl-post-lazy.mjs 建它時帶 plain）不掛深度貼圖；前面還有別層後製（玻璃、技能光）時，依深度的景深讀不到場景深度、
+// 本來就完全不糊，整趟不跑、模糊緩衝也不建。移軸不讀深度，照畫。暖機兩格（為了先編譯）用 4×4 的小圖。同一格逐像素比對在 PR 內文。
+function layeredRules(install) {
+  let layered = true; const w = world({ layered: () => layered }, install), second = w.PostProcess.createFramebuffer(w.gl, W, H, null, true), base = w.bytes(), look = (mode, strength) => { w.dof.aim({ mode, strength }); return w.pass.isActive(); };
+  w.dof.set(true); assert.equal(w.depthOf(second).kind, 'rb', '第二張照 Legacy 原樣'); const on = w.bytes(); assert.equal(on - base, 2 * (depth24 - depth16), '只有場景那幾張換成深度貼圖');
+  for (let i = 0; i < 2; i++) { assert.equal(look(2, 0), true, '暖機的兩格照畫'); w.pass.render(w.gl, second.texture, null); }
+  const warm = w.bytes(); assert.equal(warm - on, 2 * 4 * 4 * 4, '暖機只用兩張 4×4');
+  assert.equal(look(2, 1), false, '依深度：整趟不跑'); assert.equal(look(1, 0), false, '沒有要糊：也不跑'); assert.equal(look(1, 1), true, '移軸照畫');
+  layered = false; assert.equal(look(2, 1), true, '前面沒有別層：照舊'); w.pass.render(w.gl, second.texture, null);
+  assert.deepEqual([w.strength(), w.bytes()], [0, warm], '萬一還是拿到第二張（Legacy 自己的銳利化開著）：不糊，也不退成移軸');
+  w.frame(2); assert.deepEqual([w.strength(), w.bytes() - on], [1, halves], '真的要糊時才建半解析度那兩張'); w.dof.set(false); assert.equal(w.bytes(), base, '關掉全還');
+}
+void test('dof release (phone-std A3): the second buffer of the chain carries no depth texture; with another layer before ours a depth look is not drawn and builds nothing, a tilt look is', () => layeredRules(real));
+const SOURCE = readFileSync(new URL('../ops/ro-stack/dashboard/odin-dof.mjs', import.meta.url), 'utf8');
+void test('dof release (phone-std A3): 故意改壞都要紅', async t => {
+  for (const [name, from, to] of [
+    ['第二張也掛深度', 'if (!fbo || plain) return fbo;', 'if (!fbo) return fbo;'],
+    ['有別層照跑', '(warm > 0 || !layered() || ', '(true || '],
+    ['移軸也不畫', ' || (want.mode === 1 && want.strength > 0))', ')'],
+    ['沒要糊也跑', '(want.mode === 1 && want.strength > 0)', 'want.mode === 1'],
+    ['不暖機', '(warm > 0 || !layered()', '(!layered()'],
+    ['暖機建大的', ': [4, 4];', ': [g.drawingBufferWidth, g.drawingBufferHeight].map(n => Math.ceil(n / 2));'],
+    ['退成移軸', '!fbos.has(input) || want.tilt', 'want.tilt'],
+  ]) await t.test(name, async () => {
+    assert.equal(SOURCE.split(from).length, 2, '錨點要剛好一處'); const { installDof } = await import(`data:text/javascript;base64,${Buffer.from(SOURCE.replace(from, () => to)).toString('base64')}`);
+    assert.throws(() => layeredRules(installDof), assert.AssertionError);
+  });
+});
+void test('phone-std A3 接線：緩衝池第二張起帶 plain；景深問得到前面有沒有別層', () => {
+  const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8');
+  for (const [file, text] of [['odin-rbl-post-lazy.mjs', 'createFramebuffer(gl, p.width, p.height, null, pool.length > 0)'], ['odin-rbl-stage.mjs', 'layered: () => gfx.layered() || glass.on()'], ['odin-hunt-stage.mjs', 'film: false, layered,'], ['odin-cinema-stage.mjs', 'PostProcess, layered,']]) assert.ok(read(file).includes(text), file);
 });
