@@ -184,12 +184,12 @@ void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), d = (q - 0.5) * 
 export const NUMBER_FS = `#version 300 es
 precision highp float; in vec2 vUv; in vec3 vLook; out vec4 o; uniform sampler2D uTex; void main() { vec4 c = texture(uTex, vUv); o = vec4(c.rgb * vLook.z, c.a * (1.0 - vLook.y)) * vLook.x; }`;
 
-// 招式名稱的一個水墨大字（odin-strike-words.mjs）：遮罩存的是離筆畫邊的距離 → 黑墨、緊貼的白邊、往外散的白光都由距離算，放大也是銳利的。uGlyph 角落 (uv px)；uBody 墨塊中心；uPose (中心 css px, 縮放)；uHot 剛砸下比較亮（六字連砸，亮度壓低才過得了光敏上限：一秒內閃超過 3 次的面積 <25%）。uGlow 白光的倍率（烙進彩色畫面時要小）；uInv 1＝黑白反轉；uSheet (一格多大, 圖寬, 圖高, 筆畫外記到幾 px)；uSoft 剛飛進來的糊；uWipe (退場 0～1, 起點, 1／長度)＝乾筆飛白掃掉；uFill.a > 0＝不畫字，整面填一個顏色（壓暗用）
+// 招式名稱的一個水墨大字（odin-strike-words.mjs）：遮罩存的是離筆畫邊的距離 → 黑墨、緊貼的白邊、往外散的白光都由距離算，放大也是銳利的。uGlyph 角落 (uv px)；uBody 墨塊中心；uPose (中心 css px, 縮放)；uHot 剛砸下比較亮（六字連砸，亮度壓低才過得了光敏上限：一秒內閃超過 3 次的面積 <25%）。uGlow 白光的倍率（烙進彩色畫面時要小）；uInv 1＝黑白反轉；uSheet (一格多大, 圖寬, 圖高, 筆畫外記到幾 px)；uSoft 剛飛進來的糊；uWipe (退場 0～1, 起點, 1／長度)＝乾筆飛白掃掉；uPass 0 一次畫完、1 只畫白光白邊、2 只畫墨（整串字先畫完所有白邊再畫墨：後面的字不會用白邊切斷前面的）；uFill.a > 0＝不畫字，整面填一個顏色（壓暗用）
 export const INK_VS = `#version 300 es
 precision highp float; uniform vec2 uRes, uCell, uBody; uniform vec4 uPose, uFill, uSheet; uniform float uRot; out vec2 vUv, vP;
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * uSheet.x; vUv = (uCell + q) / uSheet.yz; vec2 d = (q - uBody) * uPose.zw; float c = cos(uRot), s = sin(uRot); vec2 p = uFill.a > 0.0 ? q / max(uSheet.x, 1.0) * uRes : uPose.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y); vP = p; gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const INK_FS = `#version 300 es
-precision highp float; in vec2 vUv, vP; out vec4 o; uniform sampler2D uTex; uniform vec2 uT; uniform vec4 uPose, uFill, uSheet, uWipe; uniform float uHot, uUnit, uGlow, uInv, uSoft;
+precision highp float; in vec2 vUv, vP; out vec4 o; uniform sampler2D uTex; uniform vec2 uT; uniform vec4 uPose, uFill, uSheet, uWipe; uniform float uHot, uUnit, uGlow, uInv, uSoft, uPass;
 float h2(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 float brush(vec2 p) { vec2 q = vec2(dot(p, uT) / 62.0, dot(p, vec2(-uT.y, uT.x)) / 2.6) / uUnit, i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y) * 3.4 - 1.7; } // 乾筆的飛白：順著刀向拉長的絲
 float halo(float d, float s) { float x = max(d, 0.0) / s; return 0.5 * exp(-0.8 * x - 0.35 * x * x); } // 約等於糊開 s px 的亮度
@@ -197,6 +197,7 @@ void main() { if (uFill.a > 0.0) { o = vec4(uFill.rgb * uFill.a, uFill.a); retur
   float ink = smoothstep(w, -w, d), edge = smoothstep(3.4, 1.5, d); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 0.62 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.30 * uHot) * vec3(0.75, 0.80, 1.10)) * smoothstep(uSheet.w, uSheet.w * 0.59, t) * uGlow;
   if (uWipe.x > 0.0) { float left = clamp(((dot(vP, uT) - uWipe.y) * uWipe.z + brush(vP) * 0.16 + 0.42 - uWipe.x * 1.75) * 5.0, 0.0, 1.0); ink *= left; edge *= left; g *= 1.0 - uWipe.x; } // 退場：沿刀的方向掃掉
   if (uInv > 0.0) { o = vec4(vec3(mix(edge * 0.05, 0.98, ink)), 1.0 - (1.0 - edge) * (1.0 - ink) * (1.0 - min(dot(g, vec3(0.3, 0.59, 0.11)), 1.0))); return; }
+  if (uPass > 1.5) { edge = 0.0; g = vec3(0.0); } else if (uPass > 0.5) ink = 0.0;
   o = vec4(mix(mix(g, vec3(0.98, 0.98, 1.0), edge), vec3(0.035, 0.031, 0.051), ink), 1.0 - (1.0 - edge) * (1.0 - ink)); }`;
 
 // 拖曳中的光縫：沿手指走過的路裂開一道，縫裡看得到星雲、中間一線白芯、縫口白邊、往外冷紫光暈。aV −1～1 橫向（uHalf px）、aW 這裡的半寬。一次畫完：縫裡蓋掉畫面、光暈加上去（ONE, ONE_MINUS_SRC_ALPHA）
