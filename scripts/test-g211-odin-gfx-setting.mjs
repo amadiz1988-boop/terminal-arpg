@@ -25,6 +25,8 @@ async function withBake(fn) {
 const puddle = r => { r.gfx.forceWeather('rain'); r.frame(); const v = r.u4f.filter(([n]) => n === 'uG211Pud').at(-1)[1][0]; r.gfx.forceWeather('drizzle'); return v; }; // 地面水窪水位（只畫地面，不跑打雷）
 const settle = async (r = null) => { for (let i = 0; i < 50; i++) await new Promise(res => setImmediate(res)); while (r?.gfx.baking()) await new Promise(res => setImmediate(res)); }; // 等烘焙圖載完（不靠牆鐘）
 // 下雨的 rig，烘焙圖可載；mode：settings.enabled 的初值（布林或三段字串）
+// 慢的那段：60 毫秒，十格裡有一格順（16.7）。一格都不順的另有 2 秒就先收、順了會還的那條（odin-gfx GFX.dragFor；scripts/test-g211-swarm-ready.mjs），這裡驗的是「連續兩個 5 秒窗、不回升」那條
+const laggy = (fx, ms) => { for (let s = 0, i = 0; s < ms; i++) { const d = i % 10 === 9 ? 16.7 : 60; fx(d); s += d; } };
 async function rainy(mode = 'std', extra = {}) {
   const asked = [], deleted = [];
   const r = rig({ ...extra, io: { hero: () => ({ position: [10, 10, 0] }), fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }), ...extra.io } });
@@ -74,9 +76,9 @@ void test('標準（R1b）：穩定 30 fps（33 ms）5 分鐘不降級，雨照�
 void test('標準（R1b）：60 ms 連續 → 兩窗降一級、最低到第 3 級就停；雨、烘焙圖還在、狀態顯示自動降過', () => withBake(async () => {
   const levels = [], { r, fx, rain, deleted } = await rainy('std', { io: { onLevel: lv => levels.push(lv) } });
   for (let i = 0; i < 3100 / 16.7; i++) fx(); // 換圖後 settle
-  for (let i = 0; i < 10500 / 60; i++) fx(60);
+  laggy(fx, 10500);
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, '兩個慢窗＝降一級');
-  for (let i = 0; i < 60000 / 60; i++) fx(60);
+  laggy(fx, 60000);
   assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW); assert.deepEqual(levels, [2, 3], 'onLevel on each step, never 4');
   assert.ok(rain() > 0); assert.ok(r.gfx.diagnostics().bake); assert.equal(deleted.length, 0);
   assert.equal(r.gfx.degraded(), true);
@@ -85,7 +87,7 @@ void test('標準（R1b）：60 ms 連續 → 兩窗降一級、最低到第 3 �
 void test('標準（R1b）：只有一窗慢不降；45 ms 以下不算慢；hold()（切回前景、開關設定頁）之後的長幀不算', () => withBake(async () => {
   const page = new EventTarget(), { r, fx } = await rainy('std', { io: { doc: page } });
   for (let i = 0; i < 3100 / 16.7; i++) fx();
-  for (let i = 0; i < 2000 / 60; i++) fx(60); // 2 秒慢：最多讓一個 5 秒窗變慢
+  laggy(fx, 2000); // 2 秒慢：最多讓一個 5 秒窗變慢
   for (let i = 0; i < 20000 / 16.7; i++) fx();
   assert.equal(r.gfx.level(), LEVEL.FULL, 'one slow window only');
   for (let i = 0; i < 30000 / 45; i++) fx(45);
@@ -175,7 +177,7 @@ void test('app.js syncGfxControls：勾選、玻璃停用、狀態字（標準�
 
 void test('標準（R1b）：視窗對齊後（hold）— 慢窗中間隔一個快窗不算連續；hold 清掉慢窗連數、重給 settle；回標準也重給 settle', () => withBake(async () => {
   const { r, fx } = await rainy('std');
-  const slow = ms => { for (let s = 0; s < ms; s += 60) fx(60); }, fast = ms => { for (let s = 0; s < ms; s += 16.7) fx(); };
+  const slow = ms => laggy(fx, ms), fast = ms => { for (let s = 0; s < ms; s += 16.7) fx(); };
   const align = () => { r.gfx.hold(); fast(3100); }; // settle 之後第一幀起算視窗
   align(); slow(5000); fast(5000); slow(5000); fast(6000);
   assert.equal(r.gfx.level(), LEVEL.FULL, 'slow, fast, slow: not two in a row');
