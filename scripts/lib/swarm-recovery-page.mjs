@@ -31,10 +31,10 @@ export function stepClock() {
   window.__clock = { wait: ms => new Promise(r => sT(r, ms)), hold() { held = true; t = real(); d0 = date() - t; }, jump(ms) { t += ms; },
     step(ms) { const end = t + ms; for (let fired = 0; fired < 500; fired++) { /* 0 毫秒互相觸發的：一步最多 500 個，剩的下一步 */ let k = null, x = null; for (const [i, v] of timers) if (v.at <= end && (!x || v.at < x.at)) [k, x] = [i, v]; if (!x) break; t = Math.max(t, x.at); if (x.every) x.at += x.every; else timers.delete(k); x.fn(...x.a); } t = end; const list = [...frames.values()]; frames.clear(); for (const fn of list) fn(t); } };
 }
-// 顯示卡呼叫計數（包在原型上，產品的外包層都在上面）
+// 顯示卡呼叫計數（包在原型上，產品的外包層都在上面）。繪圖只數、不真的畫：這裡只看做了幾次、留了多少，CI 用 CPU 畫一格要 50 毫秒；貼圖、緩衝、著色器都是真的
 export function glCounter() {
   const N = window.__gl = { calls: 0, draws: 0, uploads: 0, binds: 0 }, P = WebGL2RenderingContext.prototype;
-  for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value !== 'function' || k === 'constructor') continue; const f = d.value, kind = /^draw(Arrays|Elements)/.test(k) ? 'draws' : /^(bufferData|bufferSubData|tex(Sub)?Image)/.test(k) ? 'uploads' : k === 'bindFramebuffer' ? 'binds' : null; P[k] = function (...a) { N.calls++; if (kind) N[kind]++; return f.apply(this, a); }; }
+  for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value !== 'function' || k === 'constructor') continue; const f = d.value, kind = /^draw(Arrays|Elements)/.test(k) ? 'draws' : /^(bufferData|bufferSubData|tex(Sub)?Image)/.test(k) ? 'uploads' : k === 'bindFramebuffer' ? 'binds' : null; P[k] = function (...a) { N.calls++; if (kind) N[kind]++; return kind === 'draws' ? undefined : f.apply(this, a); }; }
 }
 
 const PAGE = scope => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><script>globalThis.CommandTracking = { readClassicAsset: () => Promise.reject(new Error('none')) };</script><script type="module">

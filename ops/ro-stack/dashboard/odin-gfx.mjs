@@ -374,14 +374,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // 3) 狀態：設定、降級、雲的位置
   // enabled()：畫面增強設定（關／省電／標準，或舊布林；gfxMode）。標準的起點：效能模式（低階機）第 3 級，其他第 1 級。
   const startLevel = () => (GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL);
-  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0;
-  let stuck = 0, drag = 0, ran = 0, calm = 0, owed = 0, repaid = false; // stuck、drag：連續「每格 ≥stuckMs」「每格 >slowMs」已經多久；ran：連續順了多久（滿 ranFor 就算順過）；calm：連續幾個順的窗；owed：先收了幾級還沒還；repaid：還過了
+  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0, stuck = 0, drag = 0, ran = 0, calm = 0, owed = 0, repaid = false; // stuck、drag：連續「每格 ≥stuckMs」「每格 >slowMs」已經多久；ran：連續順了多久（滿 ranFor 就算順過）；calm：連續幾個順的窗；owed：先收了幾級還沒還；repaid：還過了
   const toLegacy = () => mode === 'off' || level >= LEVEL.LEGACY; // 全部還給原廠：不載、不留烘焙圖
   let wasLegacy = toLegacy();
   const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = stuck = drag = ran = calm = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁、關眼再開）
   // 切出頁面：畫面本來就停著，回來那一格的長間隔不是慢。用事件記，不用「超過 1 秒」猜：真的卡到 1 fps 時每格都超過 1 秒，猜的話每格都重新計時、永遠不降（g211-stress FINDINGS §1）
-  let away = false;
-  const rest = () => { away = true; }; // 舞台也會叫：這一格場景沒畫（odin-rbl-stage.mjs minimapFrame）
+  let away = false; const rest = () => { away = true; }; // 舞台也會叫：這一格場景沒畫（odin-rbl-stage.mjs minimapFrame）
   doc?.addEventListener?.('visibilitychange', rest);
   let lastEffect = -Infinity, cloudOffset = [0, 0], light = null, frame = 0;
   const shadowWas = Entity.prototype.hideShadow;
