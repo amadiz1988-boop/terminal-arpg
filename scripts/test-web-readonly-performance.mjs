@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {createServer, request as httpRequest} from 'node:http';
 import {once} from 'node:events';
 import {gunzipSync, brotliDecompressSync} from 'node:zlib';
@@ -44,6 +46,49 @@ for (const url of catalogs) test(`readonly ${url} supports ETag validation witho
   assert.equal(next.status, 304); assert.equal(next.body, undefined);
   assert.equal(send('{"v":2}', first.headers.etag).status, 200);
   assert.equal(send('{"v":1}', first.headers.etag, 'HEAD').status, 304);
+});
+
+// Over HTTP and gzip, as a browser or an edge cache revalidates: the same URL answers 304 until the file changes, then the new bytes.
+test('map-info/<map>.json: a replaced file is seen by the next read of the same URL; an unchanged one is not sent again', {timeout: 20_000}, async t => {
+  const {compressReadonly} = await import('../ops/ro-stack/http-compression.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'g211-map-info-')), file = join(dir, 'prt_fild08.json'), url = '/ro/data/map-info/prt_fild08.json';
+  const server = createServer((req, res) => compressReadonly(req, res, () =>
+    serveStaticContent(url, file, readFileSync(file), res, req, {'.json': 'application/json; charset=utf-8'}, {})));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => {server.closeAllConnections(); await new Promise(r => server.close(r)); rmSync(dir, {recursive: true});});
+  const get = tag => new Promise((resolve, reject) => httpRequest({host: '127.0.0.1', port: server.address().port, path: url,
+    headers: {'accept-encoding': 'gzip', ...(tag ? {'if-none-match': tag} : {})}}, res => {
+    const chunks = []; res.on('data', chunk => chunks.push(chunk)); res.on('end', () => resolve({status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks)}));
+  }).on('error', reject).end());
+  const detail = zeny => JSON.stringify({id: 'prt_fild08', zeny, pad: 'x'.repeat(4000)});
+  writeFileSync(file, detail(100));
+  const first = await get();
+  assert.equal(first.status, 200); assert.equal(first.headers['content-encoding'], 'gzip');
+  assert.equal(first.headers['cache-control'], 'public, max-age=0, must-revalidate');
+  const same = await get(first.headers.etag);
+  assert.equal(same.status, 304); assert.equal(same.body.length, 0); assert.equal(same.headers.etag, first.headers.etag);
+  writeFileSync(file, detail(999)); // same length: only the content tells the two versions apart
+  const next = await get(first.headers.etag);
+  assert.equal(next.status, 200); assert.equal(JSON.parse(gunzipSync(next.body)).zeny, 999); assert.notEqual(next.headers.etag, first.headers.etag);
+});
+
+test('other /ro/ assets keep their hour without a validator', () => {
+  for (const url of ['/ro/data/map-names.json', '/ro/data/map-info-other.json', '/ro/client/ui/a.png']) {
+    const res = {writeHead(status, headers) {this.headers = headers;}, end() {}};
+    serveStaticContent(url, url, Buffer.from('{}'), res, {method: 'GET', headers: {}}, {}, {});
+    assert.equal(res.headers['cache-control'], 'public, max-age=3600', url); assert.equal(res.headers.etag, undefined, url);
+  }
+});
+
+test('Hunt revalidates the map detail on every read, with and without the classic shell', async () => {
+  const hunt = parseScript(source('hunt-settings.js')), calls = [];
+  const loader = hunt.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(hunt) === 'loadMapMonsters'));
+  const read = (...args) => {const [url, options] = args.slice(-2); calls.push([url, options.cache]); return Promise.resolve({monsters: []});};
+  for (const shell of [{CommandTracking: {readClassicAsset: read}}, {}]) {
+    const c = vm.createContext({globalThis: shell, readJson: read, fetch: null, Map, Number});
+    await vm.runInContext(loader.getText(hunt) + ';loadMapMonsters("prt_fild08")', c);
+  }
+  assert.deepEqual(calls, Array(2).fill(['/ro/data/map-info/prt_fild08.json', 'no-cache']));
 });
 
 test('ordinary map/state paths do not inherit catalog cache policy', () => {

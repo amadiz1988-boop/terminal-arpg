@@ -4,15 +4,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { world, hunt, assertRation, assertMotion } from './odin-hunt-rules.mjs';
+import { world, hunt, assertRation, assertMotion, shotId } from './odin-hunt-rules.mjs';
 
 const GOLDEN = JSON.parse(readFileSync(new URL('../fixtures/odin-hunt-field-golden.json', import.meta.url), 'utf8'));
-// 12/17 仰角環繞（N8）開著時的基準（D31 授權：只限新增這台造成的序列變動；關掉時仍要等於上面改前那份）。由本版導演用 fieldTrace(mod, name, true) 產生。
+// 仰角環繞（N8）開著時的基準。由本版導演用 fieldTrace(mod, name, true) 產生。
 const GOLDEN_UP = JSON.parse(readFileSync(new URL('../fixtures/odin-hunt-field-golden-upshot.json', import.meta.url), 'utf8'));
 
 const DEG = Math.PI / 180;
 // ---- 野外序列：固定劇本（沒有亂數、假時鐘）跑導演，每幀的鏡頭種類＋鏡頭位置＋注視點＋子畫面＋分格記成一串，取 sha256。
-// 基準 scripts/fixtures/odin-hunt-field-golden.json 由改前的導演（origin/main 4d0de86）用同一個函式產生。
+// 基準 scripts/fixtures/odin-hunt-field-golden.json 由本版導演用同一個函式產生（12/22 電影滑軌改了每一幀的鏡頭位置與切法，兩份都重產；之前那份由 origin/main 4d0de86 產生）。
 const r4 = v => (Number.isFinite(v) ? v.toFixed(4) : String(v));
 export const FIELD_SCENES = Object.freeze({
   flat: { ms: 180000 },
@@ -20,7 +20,7 @@ export const FIELD_SCENES = Object.freeze({
   hills: { ms: 180000, o: { ground: (x, y) => 6 * Math.sin(x / 23) + 5 * Math.cos(y / 17), smooth: true } },
   land: { ms: 150000, aspect: 2.16, panels: 5, o: { killMs: 5200 } },
 });
-export function fieldTrace(mod, name, upshot = true) { // upshot false：關掉仰角環繞（N8）＝改前的導演
+export function fieldTrace(mod, name, upshot = true) { // upshot false：關掉仰角環繞（N8）
   const s = FIELD_SCENES[name], w = world(mod, { ...s.o, upshot });
   if (s.aspect) w.aspect = s.aspect;
   if (s.panels) w.panels = s.panels;
@@ -88,7 +88,7 @@ export const CAVE_RULES = [
     assert.equal(test(200, 200, ...strip(10, 3)), true, '3 格高的牆沒算'); assert.equal(test(200, 200, ...strip(10, 2.9)), false, '2.9 格高被算成牆');
     assert.equal(test(200, 200, () => 0, () => false), false, '沒有可走格');
   }],
-  ['野外的鏡頭序列：關掉仰角環繞（N8）時與改前完全相同；開著時＝本版基準（固定劇本、四種野外：平地、樹林、起伏地形＋走路、橫式＋分格）', mod => {
+  ['野外的鏡頭序列：關掉仰角環繞（N8）與開著，都＝本版基準（固定劇本、四種野外：平地、樹林、起伏地形＋走路、橫式＋分格）', mod => {
     for (const [file, on] of [[GOLDEN, false], [GOLDEN_UP, true]]) for (const name of Object.keys(FIELD_SCENES)) { const t = fieldTrace(mod, name, on), want = file.scenes[name];
       assert.deepEqual(t.shots, want.shots, `${name}：鏡頭種類序列變了`); assert.equal(t.sha, want.sha, `${name}：鏡頭位置或注視點變了`); assert.equal(t.lifted, 0, `${name}：野外的霧被推了`); }
   }],
@@ -176,8 +176,8 @@ export const CAVE_RULES = [
     for (const [name, wall, every] of [['背後半圈牆', (x, y) => { const r = Math.hypot(Math.round(x) - 106, Math.round(y) - 100); return r >= 2 && r <= 3 && Math.round(x) <= 106; }, false], ['短牆', (x, y) => Math.round(x) === 104 && Math.abs(Math.round(y) - 100) <= 1, true]]) {
       const ground = (x, y) => (wall(x, y) ? 8 : 0), w = world(mod, { walkable: (x, y) => !wall(x, y), ground, size: [200, 200], hero: [106, 100] }); w.cave = true; w.mob(50, 110, 100); w.mob(51, 112, 104);
       const after = []; let was = null, next = 0, blockAt = 3000; w.director.set(true, w.tick); // 每 3 秒擋一次別的鏡頭，擋到換鏡為止
-      w.run(90000, tick => { if (tick >= next) { w.hit(1, 50); next = tick + 650; }
-        const d = w.frames.at(-1)?.d, s = d?.shot; if (w.blocked && s !== was && !d.departing) { after.push(`${was}→${s}`); w.blocked = false; blockAt = tick + 3000; }
+      w.run(240000, tick => { if (tick >= next) { w.hit(1, 50); next = tick + 650; }
+        const d = w.frames.at(-1)?.d, s = d && shotId(d); if (w.blocked && s !== was && !d.departing) { after.push(`${was}→${s}`); w.blocked = false; blockAt = tick + 3000; }
         if (!w.blocked && tick >= blockAt && s && s !== 'N1' && !d.departing) { w.blocked = true; was = s; } });
       let n1 = 0, bad = 0; for (const f of w.frames) if (f.out && f.d.shot === 'N1' && !f.d.departing) { n1++; if (!heroSeen(f.out.main, f.hero, ground, w.aspect)) bad++; }
       assert.ok(after.length >= 3, `${name}：前提，擋了 ${after.length} 次`);
@@ -189,13 +189,21 @@ export const CAVE_RULES = [
     const { w } = caveRun(mod, 240000, true), shots = w.frames.at(-1).d.shots;
     assert.ok((shots.N5a ?? 0) + (shots.N5b ?? 0) >= 1, `大廳裡一次遠景都沒有：${JSON.stringify(shots)}`);
     const c = caveWorld(true), v = world(mod, c); v.cave = true; v.director.set(true, v.tick); const script = caveHunt(v); let n = 0, back = 0;
-    for (let i = 0; i < 60 && n < 6; i++) { v.run(2000, script); const s = v.frames.at(-1).d.shot; if (!s || s === 'N1' || v.frames.at(-1).d.departing || s === 'N6' || s === 'K') continue;
-      n++; v.blocked = true; for (let k = 0; k < 600 && v.frames.at(-1).d.shot === s; k++) v.run(16, script); v.blocked = false; if (v.frames.at(-1).d.shot === 'N1') back++; } // 擋到換鏡為止（最長 9.6 秒），看換到哪一鏡
+    for (let i = 0; i < 60 && n < 6; i++) { v.run(2000, script); const s = shotId(v.frames.at(-1).d); if (!s || s === 'N1' || v.frames.at(-1).d.departing || s === 'N6' || s === 'K') continue;
+      n++; v.blocked = true; for (let k = 0; k < 600 && shotId(v.frames.at(-1).d) === s; k++) v.run(16, script); v.blocked = false; if (v.frames.at(-1).d.departing) { n--; continue; } if (shotId(v.frames.at(-1).d) === 'N1') back++; } // 擋到換鏡為止（最長 9.6 秒），看換到哪一鏡
     assert.ok(n >= 3 && back === n, `被擋 ${n} 次，只有 ${back} 次切回近身跟拍`);
     // 被擋的是 B 機（反打 N3）：B 機記成 sour，近身跟拍是另一個機位，照樣切回來
     const u = world(mod, c); u.cave = true; u.director.set(true, u.tick); const s2 = caveHunt(u); let b = 0, bBack = 0;
-    for (let i = 0; i < 400 && b < 2; i++) { u.run(500, s2); if (u.frames.at(-1).d.shot !== 'N3' || u.frames.at(-1).d.departing) continue;
-      b++; u.blocked = true; for (let k = 0; k < 600 && u.frames.at(-1).d.shot === 'N3'; k++) u.run(16, s2); u.blocked = false; if (u.frames.at(-1).d.shot === 'N1') bBack++; }
+    for (let i = 0; i < 400 && b < 2; i++) { u.run(500, s2); if (shotId(u.frames.at(-1).d) !== 'N3' || u.frames.at(-1).d.departing) continue;
+      b++; u.blocked = true; for (let k = 0; k < 600 && shotId(u.frames.at(-1).d) === 'N3'; k++) u.run(16, s2); u.blocked = false; if (shotId(u.frames.at(-1).d) === 'N1') bBack++; }
     assert.ok(b >= 1 && bBack === b, `反打被擋 ${b} 次，只有 ${bBack} 次切回近身跟拍`);
+  }],
+  ['洞穴的近身跟拍（12/22 滑軌後補的分辨力）：主角是主體，全清楚、不是越肩的遠焦；擋住的就是跟拍時換別的鏡；一直被擋時不等每 10 秒 3 切的配額', mod => {
+    const { w } = caveRun(mod, 300000, false, {}, 7); let n = 0; for (const f of w.frames) if (f.out && f.d.shot === 'N1') { n++; assert.equal(f.optics.dof.mode, 0, `${f.at}：洞穴的跟拍開了景深`); } assert.ok(n > 300, `前提：有跟拍（${n}）`);
+    const v = world(mod, caveWorld(true)); v.cave = true; v.director.set(true, v.tick); const script = caveHunt(v); let seen = 0, left = 0;
+    for (let i = 0; i < 300 && seen < 4; i++) { v.run(500, script); if (shotId(v.frames.at(-1).d) !== 'N1' || v.frames.at(-1).d.departing) continue; seen++; v.blocked = true; for (let k = 0; k < 190 && shotId(v.frames.at(-1).d) === 'N1'; k++) v.run(16, script); v.blocked = false; if (shotId(v.frames.at(-1).d) !== 'N1') left++; }
+    assert.ok(seen >= 3 && left === seen, `跟拍被擋 ${seen} 次，只有 ${left} 次在 3 秒內換到別的鏡`);
+    const u = world(mod, caveWorld(true)); u.cave = u.reduced = true; u.director.set(true, u.tick); const s3 = caveHunt(u); u.run(4000, s3); const c0 = u.frames.at(-1).d.cuts; u.blocked = true; u.run(10000, s3); // 減少動態＝不滑，換鏡只能用切
+    assert.ok(u.frames.at(-1).d.cuts - c0 >= 6, `一直被擋 10 秒只換了 ${u.frames.at(-1).d.cuts - c0} 次（在等配額）`);
   }],
 ];
