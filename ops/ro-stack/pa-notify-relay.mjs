@@ -49,6 +49,7 @@ export const validSvcsnap = (event) => Object.keys(event).every((key) => SVCSNAP
 const HUB_TOKEN = /^[A-Za-z0-9._:-]{1,64}$/;
 const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
 const viewLine = (characterId, entry) => `${subLine('VIEW', characterId, entry.token)} ${entry.hidden ? 0 : 1}`;
+const eyeLine = (characterId, entry) => `${subLine('EYE', characterId, entry.token)} ${entry.half ? 0 : 1}`;
 
 export class TcpHubTransport {
   constructor({
@@ -192,6 +193,15 @@ export class TcpHubTransport {
     if (entry.sent) this.send(viewLine(characterId, entry));
   }
 
+  // The owner's Odin's eye is open by half only (the log beside it), or all of it again. Native starts every owner with all of it, so half
+  // goes with each SUB too (send). A Native that does not know the line ignores it.
+  eye(characterId, half) {
+    const entry = this.subscriptions.get(characterId);
+    if (!entry?.token || Boolean(entry.half) === half) return;
+    entry.half = half;
+    if (entry.sent) this.send(eyeLine(characterId, entry));
+  }
+
   // G8L-211 PK-N1: `CMD <cid> <commandId>` (id only for Native's grammar check and trace; a bad id sends the cid form). A blocked
   // socket queues it under its own CMD: key (latest wins, never replaces a pending SUB/UNSUB); not connected = held and a
   // connection is opened for it (a viewer is not required: Native no longer polls the queue).
@@ -243,7 +253,7 @@ export class TcpHubTransport {
     if (!this.connected || !this.socket) return false;
     if (this.blocked) {
       const [verb, cid] = line.split(' ');
-      const key = verb === 'PING' ? 'PING' : (verb === 'SNAP' || verb === 'CMD' ? verb + ':' : 'OWNER:') + cid;
+      const key = verb === 'PING' ? 'PING' : (verb === 'SNAP' || verb === 'CMD' || verb === 'EYE' ? verb + ':' : 'OWNER:') + cid;
       if (verb === 'SUB' || verb === 'RESUME' || verb === 'UNSUB') {
         const snap = this.pending.get('SNAP:' + cid);
         if (snap) { this.pendingBytes -= Buffer.byteLength(snap) + 1; this.pending.delete('SNAP:' + cid); }
@@ -265,7 +275,7 @@ export class TcpHubTransport {
     const ownerWrite = (verb === 'SUB' || verb === 'RESUME') && entry && (entry.token ?? undefined) === token;
     // write(false) accepted the bytes; queued lines above have not reached the socket.
     if (ownerWrite) entry.sent = true;
-    const out = ownerWrite && entry.hidden ? `${line}\n${viewLine(cid, entry)}` : line;
+    const out = [line, ownerWrite && entry.hidden && viewLine(cid, entry), ownerWrite && entry.half && eyeLine(cid, entry)].filter(Boolean).join('\n');
     try { this.blocked = this.socket.write(out + '\n') === false; return true; }
     catch { if (ownerWrite) entry.sent = false; this.socket.destroy(); return false; }
   }
@@ -559,6 +569,7 @@ export class PaNotifyRelay {
   get serviceSnapshots() { return this.transport.svc === true; }
   sendMove(characterId, token, n, dir) { return this.transport.sendMove?.(characterId, token, n, dir) === true; }
   view(characterId, visible) { this.transport.view?.(characterId, visible); }
+  eye(characterId, half) { this.transport.eye?.(characterId, half); }
 
   requestSnapshot(characterId, { connect = false } = {}) {
     const channel = this.channels.get(characterId);

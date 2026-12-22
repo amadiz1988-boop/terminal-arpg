@@ -237,7 +237,7 @@
   {"id":"F182","domain":"Web 內部","name":"DB 連線池取得逾時","mechanism":"取連線逾時就拒絕（不執行逾時的寫入）","owner":"保留；熱路徑 0 SQL 後此計時器只剩冷路徑"},
   {"id":"F183","domain":"Web→Native","name":"移動指令直推（explore_move 走 hub，0 SQL）","mechanism":"連上 hub 送 CAPS，Native 回 CAPS MOVE 才算宣告；Web PERSISTENT_AGENT_MOVE_DIRECT=1 且已宣告時 explore_move 寫一行 MOVE <cid> <token> <n> <dir>＋UDP PA_HUB_V1 立刻讀提示，回 202 已受理（status ACCEPTED，不帶終態；照 rAthena clif_parse_WalkToXY 無 ACK，結果＝explore 欄位＋sight 位置）、不寫 DB、不等結果；背壓回 503 MOVE_HUB_BUSY；未開或未宣告走原 DB 路徑並記錄（照 rAthena clif_parse_WalkToXY）","owner":"G8L-211 move direct W1；結果沿用 explore 欄位與位置推送；記憶體計數 moveDirect（/health database）"},
   {"id":"F184","domain":"Web 內部","name":"中繼監聽重試綁定（net-fixes：Dashboard 直聽 WireGuard 位址取代 portproxy）","mechanism":"位址未就緒或被佔用時每 5 秒重試 listen；0 SQL、不讀 API／DB、關機中不重試","owner":"保留；位址設定在 stack.config.psd1 WebRelayListen"},
-  {"id":"F185","domain":"Web→Native","name":"觀看頁面前景／背景轉告（VIEW，0 SQL）","mechanism":"瀏覽器既有的 POST /api/web-presence（切換時各一次）改變 viewer.hidden 時，伺服器在既有 hub 連線寫一行 VIEW <cid> <token> <0|1>；Native 核對節點與擁有者 token 後記住，怪物成群離開前景 30 秒後停生。重新 SUB 時若頁面仍在背景就隨 SUB 再帶一次；無新瀏覽器訊息、無計時器、無 DB","owner":"G8L-211 怪物成群；N=1000 估算：只在切換前景／背景時一行（約 60 bytes），每人每分鐘切一次來回＝33 行/秒"}
+  {"id":"F185","domain":"Web→Native","name":"觀看頁面前景／背景轉告（VIEW，0 SQL）","mechanism":"瀏覽器既有的 POST /api/web-presence（切換時各一次）改變 viewer.hidden 時，伺服器在既有 hub 連線寫一行 VIEW <cid> <token> <0|1>；Native 核對節點與擁有者 token 後記住，怪物成群離開前景 30 秒後停生。重新 SUB 時若頁面仍在背景就隨 SUB 再帶一次。眼睛半開／全開（12/23）走同一個 presence 的 eye 欄位（串流網址帶 eye=half），伺服器同一條連線寫 EYE <cid> <token> <0|1>，半開等同關眼；無新瀏覽器訊息種類、無計時器、無 DB","owner":"G8L-211 怪物成群；N=1000 估算：只在切換前景／背景時一行（約 60 bytes），每人每分鐘切一次來回＝33 行/秒；半開／全開同量級"}
  ],
  "entries": [
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/glass-motion-demo.js","key":"raf::badges: () => { for (const b of document.querySelectorAll('#d8 .gm-badge')) b.classList.remove('gm-unlock'); requestAnimationFrame(() => gm.badges(document.quer","flow":"UI","note":"G8L-211 液態玻璃動態示範頁（glass-motion-demo.html）：示範按鈕的一次性計時，0 請求／0 遊戲狀態"},
@@ -1265,6 +1265,7 @@
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"SVC","flow":"F099","note":"PK-N5 1b：CAPS 回覆含 SVC＝此 hub 開窗會送 svcsnap；沒有就照舊讀匯出（PK-N5 2 刪）"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"MOVE","flow":"F183"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"VIEW","flow":"F185"},
+  {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"EYE","flow":"F185","note":"眼睛半開（一半是 LOG）＝0、全開＝1；Native 端 verb:EYE 等 pin 更新時補列"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PING","flow":"F006"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PONG","flow":"F006"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"REJECT","flow":"F167"},
