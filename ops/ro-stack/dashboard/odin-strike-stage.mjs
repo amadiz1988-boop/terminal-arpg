@@ -5,6 +5,7 @@ import { installStrike } from './odin-strike.mjs';
 import { twMobIds } from './odin-tw-damage.mjs';
 import { strikeSound } from './odin-strike-sound.mjs';
 
+const WAV = '/ro/client/rbl/data/wav/'; // 同 odin-rbl-stage.mjs ASSET_ROOT。網址自己組（Core/FileManager.js:248-262 的規則），不經過 Legacy 的載檔執行緒：它忙著解一群新怪的圖時，連網址都要排隊等
 export const RANGE = 14; // 伺服器的名單＝主角左右上下各 14 格（Native odin_strike.cpp odin_strike_aim，AREA_SIZE）
 // 世界座標 → 畫布上的 css px，和那裡一格有多高（同 SpriteBatch.vs Project：x+0.5、−z、y+0.5）。mv、pr：Legacy Camera.modelView、projection
 export function projectAt([x, y, z], w, h, mv, pr) {
@@ -12,9 +13,9 @@ export function projectAt([x, y, z], w, h, mv, pr) {
   return { x: ((pr[0] * v[0] + pr[4] * v[1] + pr[8] * v[2] + pr[12]) / W * 0.5 + 0.5) * w, y: (0.5 - (pr[1] * v[0] + pr[5] * v[1] + pr[9] * v[2] + pr[13]) / W * 0.5) * h, cell: Math.abs(pr[5] / W) * 0.5 * h, front: W > 0 };
 }
 // options：hud() 要一起被切的介面根元件；nebulae、words、digits 素材（odin-strike-nebulae.mjs STRIKE_ART）；onCast({ tempo }) 放手出招＝送指令；onNumber(q) 每跳一個數字；
-// onPlay() 數字排好了；onEnd() 這一刀收掉了（演完、取消、換圖、出錯）；onReady(on) 霧要出現了／收掉了；hidden() 該收起來；duck(k) 音樂壓低 0～1；prey(entity) 這隻算不算可打（別人正在打的＝false；王由這裡排除）；quality()；reduced()；audioContext() 頁面已解鎖的 AudioContext；onHit 只給試玩頁（正式版的結果用推的）
+// onPlay() 數字排好了；onEnd() 這一刀收掉了（演完、取消、換圖、出錯）；onHeard(text) 劈下去的那一刀每一聲有沒有響、為什麼沒響（odin-strike-sound.mjs end）；onReady(on) 霧要出現了／收掉了；hidden() 該收起來；duck(k) 音樂壓低 0～1；prey(entity) 這隻算不算可打（別人正在打的＝false；王由這裡排除）；quality()；reduced()；audioContext() 頁面已解鎖的 AudioContext；onHit 只給試玩頁（正式版的結果用推的）
 export function installStageStrike(L, options) {
-  const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB, SoundManager, AudioPreferences, Session, lazyPost, reel, flying } = L;
+  const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, DB, SoundManager, AudioPreferences, Session, lazyPost, reel, flying } = L;
   const gl = Renderer.gl, twMobs = twMobIds(L.npc);
   let alpha = null, rect = null, asked = -1;
   const size = () => { // 一幀內問很多次：只量一次版面
@@ -27,17 +28,17 @@ export function installStageStrike(L, options) {
     const e = Session.Entity; if (!e) return null;
     const f = (e._weapon ? DB.getWeaponHitSound(e._weapon) : null) || DB.getJobHitSound(e._job); return Array.isArray(f) ? f[0] : f;
   };
-  const audio = strikeSound({ context: options.audioContext, hitFile, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), load: file => new Promise((ok, fail) => { Client.loadFile(`data/wav/${file}`, ok, fail); }) });
+  const audio = strikeSound({ context: options.audioContext, hitFile, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), load: async file => WAV + file.split('/').map(encodeURIComponent).join('/') });
   const sound = (name, span) => { options.onSound?.(name, span); void (name === 'drum' || name === 'digit' || name === 'breath' ? audio.drum(span, name) : audio.play(name, span)); };
   const live = e => e.objecttype === Entity.TYPE_MOB && !e.remove_tick && e.action !== e.ACTION.DIE;
   const near = (e, h) => Math.abs(e.position[0] - h[0]) <= RANGE && Math.abs(e.position[1] - h[1]) <= RANGE;
   const prey = e => !L.elite?.(e._job) && (options.prey?.(e) ?? true); // 王（MVP、小王）免疫、別人正在打的伺服器不收
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   return installStrike({
-    gl, PostProcess, size, sound, preload: turn => audio.preload(turn), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
+    gl, PostProcess, size, sound, preload: () => audio.preload(), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
     assets: { nebulae: options.nebulae, words: options.words, digits: options.digits }, tempo: options.tempo, tilt: options.tilt, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
-    onTouch() { reel.stop(); }, onEnd() { reel.go(); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
+    onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },

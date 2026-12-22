@@ -6,13 +6,26 @@
 // - 降級（穩定 999／1000／1001／3000 毫秒一格都要降、真的切背景不誤降）：兩支自己的降級都併進畫質平衡器，檢查在 test-g211-balance。
 // - 換新繪圖環境：iPhone 收走環境後，舞台手上那個 gl 的每個呼叫都要轉到新的（odin-rbl-context.mjs 檔頭）；漏一個＝畫到舊環境＝全黑（g211-stress shots/std-恢復後.png）。
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { effectLayer, rig } from './odin-gfx-test-rig.mjs';
 
-// odin-rbl-context.mjs 的原廠模組（瀏覽器才載得動）換成什麼都不做的替身；這裡只驗轉發殼
-const VENDOR = 'data:text/javascript,export default new Proxy(function () {}, { get: () => () => undefined }); export const texturesReset = () => {};';
-registerHooks({ resolve: (to, context, next) => (/odin-rbl-context\.mjs/.test(context.parentURL ?? '') && to.startsWith('./') ? { url: VENDOR, shortCircuit: true } : next(to, context)) });
-export const loadContext = (query = '') => import(`../../ops/ro-stack/dashboard/odin-rbl-context.mjs${query}`);
+// odin-rbl-context.mjs 的原廠模組（瀏覽器才載得動）換成什麼都不做的替身；傷害數字（Damage.js）、設定（Configs.js）、版本樁用真的，它們要的葉子（解碼、畫精靈、檔案）在 LEAF
+const VENDOR = 'data:text/javascript,export default new Proxy(function () {}, { get: () => () => undefined }); export const texturesReset = () => {};', REAL = /\/(Damage|Configs|PacketVerManager)\.js$/;
+const getFiles = (list, done) => { LEAF.files.push(list[0]); done(...list); }, LEAF = globalThis.__swarmReadyLeaf = { files: [], used: null, gl: null,
+  'WebGL.js': { toPowerOfTwo: n => n }, 'Client.js': { getFiles }, 'Sprite.js': class { getCanvasFromFrame() { return { width: 8, height: 8 }; } }, 'Action.js': class {},
+  'SpriteRenderer.js': { position: [], size: [], offset: [], image: {}, color: { set() {} }, bind3DContext() {}, unbind() {}, runWithDepth: (a, b, c, draw) => draw(), render() { LEAF.used.push(this.image.texture.by); } }, 'Renderer.js': { get gl() { return LEAF.gl; } }, 'Map.js': { miss: true }, 'Graphics.js': {} };
+registerHooks({ resolve: (to, context, next) => {
+  if (!/odin-rbl-context\.mjs|Effects\/Damage\.js$/.test(context.parentURL ?? '') || !to.startsWith('.') || REAL.test(to)) return next(to, context);
+  const name = to.split('/').at(-1), leaf = name === 'Client.js' || (name in LEAF && context.parentURL.endsWith('Damage.js')); return { url: leaf ? `data:text/javascript,export default globalThis.__swarmReadyLeaf[${JSON.stringify(name)}];` : VENDOR, shortCircuit: true };
+} });
+const PAGE = { window: { devicePixelRatio: 1 }, document: { createElement: () => ({ getContext: () => ({ drawImage() {}, clearRect() {} }) }) } }; // Damage.js:29-32、:199 讀的兩個瀏覽器全域；只在用到的時候借放
+const paged = run => {
+  const was = Object.keys(PAGE).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]), back = () => { for (const [k, d] of was) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; };
+  for (const k of Object.keys(PAGE)) Object.defineProperty(globalThis, k, { configurable: true, value: PAGE[k] });
+  let r; try { r = run(); } catch (error) { back(); throw error; } if (typeof r?.then === 'function') return r.finally(back); back(); return r;
+};
+export const loadContext = (query = '') => paged(() => import(`../../ops/ro-stack/dashboard/odin-rbl-context.mjs${query}`));
 
 // ---- 技能光：一個舞台，記下每一次綁畫布與每一筆畫
 function stage({ installGfx }, { native = false, keep = null, amount } = {}) {
@@ -87,12 +100,32 @@ export const CHECKS = {
     const t = stage(gfx), seen = [], One = kind(seen, 'One'), Other = kind([], 'Other'); t.fx.add(new Other(9)); t.ready(); t.fx.add(new One(4, { last: true }));
     assert.deepEqual(t.parts(t.lit()).again.map(x => x.id), [9, 4]); assert.deepEqual(seen.slice(-2), ['free 4', 'One free'], '類別的著色器也等補畫完'); assert.equal(seen.filter(x => x === 'One free').length, 1);
   },
+  '技能光：最後畫的那個特效演完連頂點緩衝也刪掉時，不再綁回那個已經刪掉的': ({ gfx }) => {
+    const s = stage(gfx), dead = new Set(), wrong = [], under = s.gl.bindBuffer, Fx = class { constructor(last) { this.buf = { last }; this.last = last; } render(g) { g.bindBuffer(g.ARRAY_BUFFER, this.buf); g.drawArrays(g.TRIANGLES, 1, 6); this.needCleanUp = this.last; } free(g) { dead.add(this.buf); g.deleteBuffer(this.buf); } };
+    s.gl.bindBuffer = (t, b) => { if (dead.has(b)) wrong.push(b); under(t, b); }; const keep = new Fx(false); s.fx.add(keep); s.ready(); s.fx.add(new Fx(true)); s.lit(); assert.equal(dead.size, 1); assert.deepEqual(wrong, []);
+    s.ready(); const last = []; s.gl.bindBuffer = (t, b) => { last.push(b); under(t, b); }; s.lit(); assert.equal(last.at(-1), keep.buf, '還在的照舊綁回去');
+  },
   '技能光：沒更新光場的那一格、光關掉時，演完立刻放，不留到以後': ({ gfx }) => {
     const s = stage(gfx), events = [], Fx = kind(events); s.fx.add(new Fx(1)); s.ready(); s.lit(); events.length = 0;
     s.fx.add(new Fx(2, { last: true })); const f = s.once();
     assert.equal(f.fresh, false); assert.deepEqual(events.filter(x => /render 2|free 2/.test(x)), ['render 2', 'free 2']);
     s.r.advance(5000); events.length = 0; const late = new Fx(3, { last: true }); s.fx.add(late); s.r.settings.enabled = false; s.r.frame(); s.once();
     assert.deepEqual(events.filter(x => /3/.test(x)), ['render 3', 'free 3']);
+  },
+  '技能光：每畫一次就往前一步的特效（氣功彈淡入）不會因為補畫變快，補的那筆和主畫面一樣': ({ gfx }) => {
+    const s = stage(gfx), seen = [], Ball = class { initialAlpha = 0; render(g) { seen.push(this.initialAlpha); g.blendFunc(g.SRC_ALPHA, PLAIN); g.drawArrays(g.TRIANGLES, 1, 6); this.initialAlpha = Math.min(this.initialAlpha + 0.005, 1); } }, ball = new Ball(); // SpiritSphere.js:226-228
+    s.fx.add(ball); s.ready(); const from = ball.initialAlpha; for (let i = 0; i < 4; i++) { seen.length = 0; s.lit(); assert.equal(seen.length, 2); assert.equal(seen[0], seen[1], '補的那筆用同一個透明度'); s.once(); }
+    assert.equal(Math.round((ball.initialAlpha - from) / 0.005), 8, '8 格走 8 步');
+  },
+  '技能光：原廠特效裡「每畫一次就往前一步」的欄位只有 initialAlpha，其餘都照時間（同一刻再畫一次不變）': () => {
+    // 補畫會把 render 再叫一次，所以這是做法的前提；原廠檔更新時多一個就紅，要先看它是不是照時間算。下面是逐支讀過、照時間補到現在為止的（第二次叫不動）
+    const byTime = ['AreaSpawner.spawned', 'BoltRain.nextSpark', 'CastRing.ticks', 'GroundAura._accumTime', 'PokJukWeatherEffect._accumTime', 'RainWeather.lastEmitTick', 'RotateLine.age', 'SnowWeather.lastEmitTick', 'Trail.nextSpawnTick'];
+    const dir = new URL('../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/', import.meta.url), found = [];
+    for (const file of readdirSync(dir).filter(f => /^\w+\.js$/.test(f))) {
+      const text = readFileSync(new URL(file, dir), 'utf8').replaceAll('\r\n', '\n'), body = /\n\trender\([^)]*\) \{\n([\s\S]*?)\n\t\}\n/.exec(text)?.[1] ?? '';
+      for (const m of body.matchAll(/\b(?:this|self)\.(\w+)(?:\+\+|--| [+*-]= | = (?:Math\.\w+\()?(?:this|self)\.\1 [+*-])/g)) found.push(file.slice(0, -3) + '.' + m[1]);
+    }
+    assert.deepEqual([...new Set(found)].filter(x => !byTime.includes(x)), ['SpiritSphere.initialAlpha', 'WarlockSphere.initialAlpha']); assert.deepEqual(byTime.filter(x => !found.includes(x)), [], '清單上的都還掃得到（掃描沒有失效）');
   },
   '技能光：子類別用 super.render 的只補一次；同一類別只包一層': ({ gfx, swarm }) => {
     const s = stage(gfx, { keep: swarm.installEffectKeep }), events = [], Base = kind(events, 'Base'); class Arc extends Base { render(g, tick) { super.render(g, tick); } static beforeRender(...a) { super.beforeRender(...a); } }
@@ -135,16 +168,36 @@ export const CHECKS = {
     k = 1; s.ready(); assert.deepEqual([binds(s.lit()), gain(), fresh], [binds(full), at1, 0], '回來不重配'); k = 0; s.r.advance(gfx.GFX.holdMs + 1); s.r.mods()[0].isActive(); assert.equal(made.length, 6, '特效沒了：放掉');
   },
 };
-CHECKS['換新繪圖環境：每個呼叫都到新環境（含有人留在 gl 上的原生方法），自己包了一層的照舊在最外面'] = ({ context }) => {
-  class Ctx { constructor(name) { this.name = name; } isContextLost() { return false; } getError() { return 0; } get canvas() { return this.name; } } const log = [];
-  for (const k of ['viewport', 'clearDepth', 'enable', 'depthFunc', 'blendFunc', 'drawArrays', 'drawElements', 'uniform1f', 'useProgram']) Ctx.prototype[k] = function (...a) { log.push([this.name, k, ...a]); };
+// 一個舊環境、一個新環境；lose()＝舊的被收走、當場換成新的
+function contexts(context, wrap) {
+  const log = [], told = []; class Ctx { constructor(name) { this.name = name; } isContextLost() { return false; } getError() { return 0; } get canvas() { return this.name; } createTexture() { return { by: this.name }; } }
+  for (const k of ['viewport', 'clearDepth', 'enable', 'depthFunc', 'blendFunc', 'drawArrays', 'drawElements', 'uniform1f', 'useProgram', 'bindTexture', 'texImage2D', 'texParameteri', 'deleteTexture']) Ctx.prototype[k] = function (...a) { log.push([this.name, k, ...a]); };
   const old = new Ctx('舊'), fresh = new Ctx('新'), heard = {}, sheet = () => ({ style: {}, hasAttribute: () => false, addEventListener: (k, f) => { heard[k] = f; }, dispatchEvent() {}, replaceWith() {}, ownerDocument: { createElement: sheet } });
-  const Renderer = { gl: context.shellGl(old), canvas: sheet() }, { gl } = Renderer; let counted = 0;
-  const under = gl.uniform1f; gl.uniform1f = function (...a) { counted++; return under.apply(this, a); }; // 開機時包一層的（odin-hunt-diary countGl、odin-gfx trackGlState 同型）
-  context.watchContext({ Renderer, getContext: () => fresh, on() {}, doc: { hidden: false, addEventListener() {} } });
+  const Renderer = { gl: context.shellGl(old), canvas: sheet() }, { gl } = Renderer; wrap?.(gl);
+  context.watchContext({ Renderer, getContext: () => fresh, on: kind => { told.push(kind); }, doc: { hidden: false, addEventListener() {} } });
+  return { gl, log, told, lose() { paged(() => heard.webglcontextlost({ isTrusted: true })); log.length = 0; } };
+}
+CHECKS['換新繪圖環境：每個呼叫都到新環境（含有人留在 gl 上的原生方法），自己包了一層的照舊在最外面'] = ({ context }) => {
+  let counted = 0; const { gl, log, lose } = contexts(context, g => { const under = g.uniform1f; g.uniform1f = function (...a) { counted++; return under.apply(this, a); }; }); // 開機時包一層的（odin-hunt-diary countGl、odin-gfx trackGlState 同型）
   gl.drawArrays(1); assert.deepEqual(log.at(-1), ['舊', 'drawArrays', 1], '還沒換：照舊直接畫');
   gl.drawArrays = gl.drawArrays; // 有人暫時包一層，用完把拿到的（原生的）存回去
-  heard.webglcontextlost({ isTrusted: true }); log.length = 0;
+  lose();
   gl.drawArrays(2); gl.drawElements(3); gl.uniform1f(4); gl.useProgram(5);
   assert.deepEqual(log, [['新', 'drawArrays', 2], ['新', 'drawElements', 3], ['新', 'uniform1f', 4], ['新', 'useProgram', 5]]); assert.equal(counted, 1, '包的那一層還在'); assert.equal(gl.canvas, '新');
+};
+CHECKS['換新繪圖環境：爆擊底圖與 MISS 字樣在新環境重建（只重載畫面用的那一套），設定、版本、讀檔都還原'] = async ({ context }) => {
+  const { default: Damage } = await paged(() => import('../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Damage.js')), { default: Configs } = await import('../../ops/ro-stack/dashboard/vendor/rbl/Core/Configs.js'), { default: version } = await import('../../ops/ro-stack/dashboard/vendor/rbl/__stubs__/Network/PacketVerManager.js');
+  const mob = { objecttype: 5, constructor: { TYPE_PC: 0 }, position: [0, 0, 0], GID: 1 };
+  LEAF['Client.js'].getFiles = getFiles; version.value = 20211103; Configs.set('enableDmgSuffix', undefined); // 模組是共用的：改壞版可能沒還原
+  const shown = gl => { LEAF.used = []; LEAF.gl = gl; Damage.add(0, mob, 0); Damage.add(9, mob, 0, 0, Damage.TYPE.COMBO_B | Damage.TYPE.COMBO_FINAL); Damage.render(gl, null, null, null, 10); Damage.free(gl); return LEAF.used; }; // MISS 字樣、連擊的藍色底圖
+  const { gl, lose } = contexts(context); paged(() => Damage.init(gl)); // 第一次載圖（MapRenderer.js:624）
+  lose(); LEAF.files.length = 0; paged(() => Damage.init(gl)); assert.deepEqual(LEAF.files, [], '換好之後再載圖照舊什麼都不做');
+  assert.deepEqual([version.value, Configs.get('enableDmgSuffix')], [20211103, undefined]); assert.equal(LEAF['Client.js'].getFiles, getFiles);
+  const again = contexts(context); LEAF.files.length = 0; again.lose(); assert.equal(LEAF.files.length, 1, '只重載第一套：其他套的檔不在我們的素材裡'); assert.match(LEAF.files[0], /\.spr$/); assert.doesNotMatch(LEAF.files[0], /NewNumber|Han/);
+  assert.deepEqual(again.told, ['lost', 'renewed']);
+  const seen = paged(() => shown(again.gl)); assert.equal(seen.length, 3); assert.deepEqual(seen, ['新', '新', '新'], '底圖還是舊環境的：顯示卡拒絕，畫成上一張貼圖');
+};
+CHECKS['換新繪圖環境：字樣重載時讀檔器丟錯，環境照樣換好（不能為了幾個字讓整個畫面回不來）'] = ({ context }) => {
+  LEAF['Client.js'].getFiles = () => { throw new Error('讀檔器還沒好'); }; const said = [], error = console.error; console.error = (...a) => { said.push(a.join(' ')); };
+  try { const c = contexts(context); c.lose(); assert.deepEqual(c.told, ['lost', 'renewed']); assert.match(said.join('\n'), /讀檔器還沒好/, '有留下紀錄'); c.gl.drawArrays(1); assert.deepEqual(c.log.at(-1), ['新', 'drawArrays', 1]); } finally { console.error = error; LEAF['Client.js'].getFiles = getFiles; }
 };

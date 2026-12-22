@@ -248,6 +248,7 @@ export function trackGlState(gl, full = false) {
   gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; if (t !== gl.DRAW_FRAMEBUFFER) s.readFb = fb; low.bindFramebuffer(t, fb); };
   gl.useProgram = p => { s.program = p; low.useProgram(p); };
   gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; low.bindBuffer(t, b); };
+  wrapGl('deleteBuffer', b => { if (b && s.buffer === b) s.buffer = null; low.deleteBuffer(b); }); // 刪掉正綁著的＝解除綁定，照著記（不然還原時會綁一個已經刪掉的）
   gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.viewport(x, y, w, h); };
   gl.blendFunc = (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; low.blendFunc(a, b); };
   gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; low.blendFuncSeparate(a, b, c, d); };
@@ -691,11 +692,11 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   // 不會被當成光源擴散成一大團白（R1 ③④、R10 普隆德拉煙囪）。畫的是 1/4 快照、只在 C 有更新的那幀。
   // g211-swarm-ready：那一份以前是每畫一筆就切到快照補一筆再切回來，來回換整張畫布（單體戰鬥每格 38 次、30 隻放火箭術最多 821 次；手機的分塊顯示卡每換一次要整張存、整張讀）。
   // 改成記下這一格照順序呼叫了哪些特效（calls），主畫面畫完再照同樣順序補畫進快照：同樣的筆、同樣的順序，畫面逐像素不變，換畫布固定幾次。
-  let calls = null, nested = false; const late = [], known = new WeakSet(); // calls：這一格的呼叫 [函式, this, 參數]；late：這一格演完的特效，補畫完才放掉它的貼圖與程式；known：包過的類別
+  let calls = null, nested = false; const late = [], known = new WeakSet(); // calls：這一格的呼叫 [函式, this, 參數, 畫之前的淡入值]；late：這一格演完的特效，補畫完才放掉它的貼圖與程式；known：包過的類別
   const wrap = (owner, name, fn) => { const f = owner?.[name]; if (typeof f === 'function' && !known.has(f)) known.add(owner[name] = fn(f)); }; // 繼承來、已經包過的不再包
   const noted = f => function (...args) {
     if (!calls || nested) return f.apply(this, args); // nested：子類別裡的 super.render 不另外記（Effects/BezierArcThrow.js:50）
-    calls.push([f, this, args]); nested = true;
+    calls.push([f, this, args, this.initialAlpha]); nested = true;
     try { return f.apply(this, args); } finally { nested = false; }
   };
   const later = f => function (...args) { if (!calls) return f.apply(this, args); late.push([f, this, args]); return undefined; };
@@ -710,7 +711,8 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);
     const own = DRAWS.map(k => Object.getOwnPropertyDescriptor(gl, k));
     DRAWS.forEach((k, i) => { const draw = gl[k]; gl[k] = (...a) => { if (i < 2 && glState.fb === t.fb && !(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply(gl, a); }; });
-    try { for (const [f, self, args] of list) f.apply(self, args); } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); } // 還回原來的樣子：留一個原生方法在 gl 上，換新環境後會一直畫到舊環境（全黑，odin-rbl-context.mjs renew）
+    // 特效都照時間算，同一刻再畫一次不變；只有氣功彈的淡入是畫一次走一步（SpiritSphere.js:227、WarlockSphere.js:240）：退回去再走同一步
+    try { for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); } // 還回原來的樣子：留一個原生方法在 gl 上，換新環境後會一直畫到舊環境（全黑，odin-rbl-context.mjs renew）
   };
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
@@ -721,17 +723,18 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     let r, drawn, after; calls = [];
     try {
       try { r = fxRender.apply(this, arguments); } finally { drawn = calls; calls = null; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-      after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, glState.buffer, [...glState.viewport], [...glState.blend], glState.depthMask];
+      after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, [...glState.viewport], [...glState.blend], glState.depthMask];
       snap(fb, T.after); redraw(drawn, T.before);
     } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }
+    const buffer = glState.buffer; // 該放的都放完才看
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(emitP); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.before.tex); gl.uniform1i(emitP.uniform.uBefore, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.after.tex); gl.uniform1i(emitP.uniform.uAfter, 1); draw(emitP);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     // 還原 Legacy 的狀態（特效畫完時的樣子）
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[4]); gl.blendFuncSeparate(...after[5]); gl.depthMask(after[6]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[3]); gl.blendFuncSeparate(...after[4]); gl.depthMask(after[5]);
     if (after[0]) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (after[1]) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, after[3]);
+    gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     return r;
   };
   const Module = {

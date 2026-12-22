@@ -2,7 +2,6 @@
 // 規則：標準＝第 1 級；省電＝固定第 3 級；關＝原廠（不留烘焙圖）。切換立即生效。忙的時候少畫什麼由畫質平衡器給（odin-balance.mjs，使用者 12/22），這裡的級數不動。
 // 舊值：false＝關；true 或沒設＝標準。畫面增強關時玻璃也關。
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import { LEVEL, parts } from '../ops/ro-stack/dashboard/odin-gfx.mjs';

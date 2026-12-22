@@ -398,7 +398,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // 畫質平衡器（odin-balance.mjs）：每幀一次；怪數只數活著的（同 director mobs）
   const pulse = balance ? feedBalance(balance, { storm, strike: () => reel.busy(), fog, mobs: () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) n++; }); return n; } }) : null;
   MapRenderer.onRender = function huntRender(tick, gl) {
-    if (reel.skipped()) { lastTick = 0; pulse?.hold(1); } // 斷界定格過：回來的第一格隔了好幾秒，不是卡
+    if (reel.skipped()) lastTick = 0; // 斷界定格過：回來的第一格隔了好幾秒，不是卡（平衡器那邊由 odin-rbl-stage.mjs minimapFrame 說）
     pulse?.frame();
     const flown = drone.on() && droneFrame();
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）

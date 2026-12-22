@@ -4,6 +4,7 @@
 // 原廠對照：死亡照走 Legacy 自己的 onEntityVanish（Engine/MapEngine/Entity.js:293-），只是晚一點餵給它；原版客戶端沒有「先演完再倒」的招式。
 import { commandOutcome } from './command-outcome.mjs';
 import { commandAdmissionRefused, commandPath, requestCommandJson } from './command-post.mjs';
+import { noteDiary } from './odin-hunt-diary.mjs';
 import { stateFetch } from './state-write.mjs';
 import { bindSlash } from './odin-strike.mjs';
 import { STRIKE_ART } from './odin-strike-nebulae.mjs';
@@ -60,7 +61,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
     ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
-    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; },
+    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; }, onHeard: snd => noteDiary('strike', { snd }), // 真機日記一筆：每一聲有沒有響、沒響的原因
     duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂直接調。留千分之一：歸零會被當成關掉音樂、之後從頭播
       quiet = Math.max(0.001, 1 - k); const a = bgm(); if (!a) return;
       if (k <= 0) { if (music !== null) a.volume = music; music = null; } else { music ??= a.volume; a.volume = music * quiet; }
