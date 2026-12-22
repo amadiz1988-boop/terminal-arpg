@@ -1345,7 +1345,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=e3b7ea67ffa6')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b9bfe8499f19')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -1355,7 +1355,7 @@ function loadOdinRblStage() {
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
-      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, glassCovered: lobby.sceneryCovered, onGfxLevel: () => { gfxStepped = true; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
+      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, glassCovered: lobby.sceneryCovered, onGfxLevel: level => { gfxStepped = level > 1; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
       // G8L-211 resume-freeze: a new WebGL context after iOS took the old one (odin-rbl-context.mjs) wants a fresh base; no context at all reloads the page
       rebase: () => odinSightLink?.rebase?.(), onDead: () => location.reload(),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
