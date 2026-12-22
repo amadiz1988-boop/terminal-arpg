@@ -118,8 +118,9 @@ export function createAutoPilot(table, { seed = newSeed(), world, avoid = [] } =
     for (let k = 0; k < 3; k++) { const b = w.box(h); x = clamp(x, b.x0 + 1, b.x1 - 1); y = clamp(y, b.y0 + 1, b.y1 - 1); h = Math.min(h, w.ceil(x, y) - 1); }
     return [x, y, Math.max(h, w.floor(x, y, h) + 1)];
   }
-  const lit = K ? !K.data.includes(1) : false, around = (x, y) => ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => kind(x + a, y + b) === 1) ? 1 : 0), dark = q => !lit && survey(w, around, q, q[3], q[4], 9, w.aspect * 1.08, 24).black > 0.001; // 黑地旁邊 3 格也當黑地：方位與方位之間、秒與秒之間才不會漏
-  const fine = v => v.black < 0.001 && v.near < 0.25; // 黑地、貼臉的東西：一格都不收
+  const lit = K ? !K.data.includes(1) : true, // 沒有表：黑地只是粗估（離可走處 16 格外都算），不拿來擋，小地圖才飛得起來
+     around = (x, y) => ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => kind(x + a, y + b) === 1) ? 1 : 0), dark = q => !lit && survey(w, around, q, q[3], q[4], 9, w.aspect * 1.08, 24).black > 0.001; // 黑地旁邊 3 格也當黑地：方位與方位之間、秒與秒之間才不會漏
+  const fine = v => (!K || v.black < 0.001) && v.near < 0.25; // 黑地、貼臉的東西：一格都不收
   // 停點：在範圍裡抽最多 10 次，要「看著主體時不露白、看得到」才用（地圖邊緣與高處：天空那一圈放不下就得往下看，抽到了也飛不過去）
   function* stand(s, th, d, ph) {
     for (let k = 0; k < 10; k++) { yield; const p = fit(spot(s, R.range(...th), R.range(...d), R.range(...ph))), l = lookAt(p, eyeOn(s)); if (w.clear(p, l.yaw, l.pitch + 1) && sees(w, p, s) && fine(view([...p, l.yaw, l.pitch]))) return p; }
