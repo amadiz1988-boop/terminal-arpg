@@ -119,7 +119,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       const a = [x * 2, h(x * 2, y * 2), y * 2], b = [x * 2 + 2, h(x * 2 + 2, y * 2), y * 2], c = [x * 2, h(x * 2, y * 2 + 2), y * 2 + 2], d = [x * 2 + 2, h(x * 2 + 2, y * 2 + 2), y * 2 + 2];
       if (top(x, y)) put(a, b, d, d, c, a);
-      put(c, d, [d[0], 90, d[2]], [d[0], 90, d[2]], [c[0], 90, c[2]], c); put(d, b, [b[0], 90, b[2]], [b[0], 90, b[2]], [d[0], 90, d[2]], d);
+      put(c, d, d, d, c, c); put(b, d, d, d, b, b); // 前側面、右側面（兩塊一樣高：高度 0 的牆）
     }
     Ground.init(gl, { mesh: new Float32Array(mesh), width, height });
   };
@@ -214,7 +214,7 @@ void test('模型做的地板（橋、樓梯、高台）：那幾格不讀底下
   const twist = (x, z) => (Math.ceil(x / 2) + Math.ceil(z / 2)) % 2 * 3, bilinear = (x, z) => { const i = Math.floor(x / 2) * 2, j = Math.floor(z / 2) * 2, u = (x - i) / 2, v = (z - j) / 2; return (twist(i, j) * (1 - u) + twist(i + 2, j) * u) * (1 - v) + (twist(i, j + 2) * (1 - u) + twist(i + 2, j + 2) * u) * v; };
   w.ground = bilinear; w.map(200, 200, twist); w.frame(); assert.deepEqual([...decks()], [0], '每塊地面都扭曲');
   w.ground = () => -0.5; w.map(200, 200, () => 0); w.frame(); assert.deepEqual([...decks()], [1], '高半格的檯面（y 往上是負）');
-  w.map(200, 200, () => -0.5, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].toSorted((a, b) => a - b), [0, 1], '有一排沒有鋪地面');
+  w.ground = () => 0; w.map(200, 200, () => 0, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].toSorted((a, b) => a - b), [0, 1], '有一排沒有鋪地面（只剩隔壁的側面）');
   w.free(); assert.deepEqual(w.shadow.diagnostics().bytes, { ...empty, 貼圖: 0 }, '離圖：高度表與遮罩都放掉');
 });
 

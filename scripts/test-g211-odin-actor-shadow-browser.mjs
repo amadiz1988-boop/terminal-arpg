@@ -22,7 +22,7 @@ async function rig({ cases, N, X0, CELLS }) {
   };
   const FLAT = gl.TEXTURE_2D, ARRAY = gl.TEXTURE_2D_ARRAY, UV = [8 / S, 8 / S, 24 / S, 40 / S];
   const atlas = { indexSize: S, index: texture(ARRAY, 9, gl.RED, gl.R8, idx), rgba: texture(ARRAY, 9, gl.RGBA, gl.RGBA8, rgba), palettes: texture(FLAT, 9, gl.RGBA, gl.RGBA8, null) }, own = { 0: texture(FLAT, 9, gl.RGBA, gl.RGBA8, rgbaOwn), 3: texture(FLAT, 9, gl.RED, gl.R8, idxOwn) };
-  const bakeTex = texture(FLAT, 3, gl.RGBA, gl.RGBA8, null), noise = texture(FLAT, 4, gl.RED, gl.R8, new Uint8Array(S * S)); void noise;
+  const bakeTex = texture(FLAT, 3, gl.RGBA, gl.RGBA8, null), cloudy = texture(FLAT, 4, gl.RED, gl.R8, new Uint8Array(S * S).fill(255)); // 濃淡表整張都是雲
   const paint = WebGL.createShaderProgram(gl, '#version 300 es\nlayout(location=0) in vec3 p; uniform mat4 mv; uniform mat4 pj; out vec3 w; void main() { w = p; gl_Position = pj * mv * vec4(p, 1.0); }',
     '#version 300 es\nprecision highp float; in vec3 w; uniform vec4 c; uniform vec3 at; out vec4 o; void main() { o = c.a > 0.5 ? c : vec4((w.xz - at.xy) / at.z, 1.0, 1.0); }');
   const fill = gl.createBuffer(), mesh = (verts, mv, pj, color) => { gl.useProgram(paint); gl.uniformMatrix4fv(paint.uniform.mv, false, mv); gl.uniformMatrix4fv(paint.uniform.pj, false, pj); gl.uniform4f(paint.uniform.c, ...color); gl.uniform3f(paint.uniform.at, X0, X0, CELLS);
@@ -46,10 +46,10 @@ async function rig({ cases, N, X0, CELLS }) {
     const Altitude = { width: 200, height: 200, getCellHeight: (x, z) => -height(x + 0.5, z + 0.5), getCell: (i, j) => { cell.set([corner(i, j, 0, 0), corner(i, j, 1, 0), corner(i, j, 0, 1), corner(i, j, 1, 1), 0]); return cell; } };
     const L = o.light ?? {}, lamps = L.lamps ?? [];
     const light = { take() {}, on: true, sun: o.sun ?? [0, -1, -1], lamps, env: L.env ?? null, uniforms(p) {
-      const u = p.uniform; gl.uniform1f(u.uG211HasBake, L.bake ? 1 : 0); gl.uniform4f(u.uG211Rect, X0, X0, CELLS, CELLS); gl.uniform4f(u.uG211Cloud, 0, 1, 0, 0); gl.uniform3f(u.uG211Sun, ...(L.sun ?? [0, 0, 0])); gl.uniform3f(u.uG211Sky, ...(L.sky ?? [0, 0, 0])); gl.uniform1i(u.uG211Bake, 3); gl.uniform1i(u.uG211Noise, 4);
+      const u = p.uniform; gl.uniform1f(u.uG211HasBake, L.bake ? 1 : 0); gl.uniform4f(u.uG211Rect, X0, X0, CELLS, CELLS); gl.uniform4f(u.uG211Cloud, L.cloud ?? 0, 1, 0, 0); gl.uniform3f(u.uG211Sun, ...(L.sun ?? [0, 0, 0])); gl.uniform3f(u.uG211Sky, ...(L.sky ?? [0, 0, 0])); gl.uniform1i(u.uG211Bake, 3); gl.uniform1i(u.uG211Noise, 4);
       const lp = new Float32Array(48), lc = new Float32Array(48); lamps.forEach((l, i) => { lp.set(l.slice(0, 4), i * 4); lc.set(l.slice(4), i * 4); }); gl.uniform4fv(u['uG211Lp[0]'], lp); gl.uniform4fv(u['uG211Lc[0]'], lc); gl.uniform1i(u.uG211Ln, lamps.length); gl.uniform3f(u.uG211TintD, 0, 0, 0); } };
     if (L.bake) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(FLAT, bakeTex); gl.texImage2D(FLAT, 0, gl.RGBA8, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(S * S * 4).map((_, k) => [...L.bake, 1][k % 4] * 255)); }
-    gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(FLAT, cloudy); gl.activeTexture(gl.TEXTURE0);
     const shadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer: { capture: () => false }, SpriteBatch, SpriteAtlas: { textures: atlas }, SpriteRenderer: { size: [0, 0], angle: 0 }, Altitude, Camera: { modelView: mv }, hero: () => (o.hero ? { position: o.hero } : list[0]), light, now: () => t });
     if (!shadow) { out.push({ failed: true }); continue; }
     if (o.gnd !== undefined) { const m = []; for (let z = 0; z < 100; z++) for (let x = 0; x < 100; x++) for (const [a, b] of [[0, 0], [2, 0], [2, 2], [2, 2], [0, 2], [0, 0]]) m.push(x * 2 + a, o.gnd, z * 2 + b, 0, 1, 0, 0, 0, 0, 0, 0, 0); Ground.init(gl, { mesh: new Float32Array(m), width: 100, height: 100 }); }
@@ -57,7 +57,7 @@ async function rig({ cases, N, X0, CELLS }) {
     for (let f = 0; f < 2; f++) {
       t += 1000; PostProcess.prepare(gl); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND);
       mesh(land, mv, pj, o.where ? [0, 0, 0, 0] : [200 / 255, 180 / 255, 160 / 255, 1]);
-      EffectManager.render(gl, mv, pj, null, 0, true); EntityManager.render(gl, mv, pj, null, false); EffectManager.render(gl, mv, pj, null, 0, false);
+      EffectManager.render(gl, mv, pj, o.fog ?? null, 0, true); EntityManager.render(gl, mv, pj, null, false); EffectManager.render(gl, mv, pj, null, 0, false);
     }
     const px = new Uint8Array(N * N * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px); let s = ''; for (let k = 0; k < px.length; k += 8192) s += String.fromCharCode(...px.subarray(k, k + 8192));
     out.push({ px: btoa(s), error: gl.getError() }); Ground.free(gl);
@@ -78,6 +78,8 @@ const CASES = {
   sunlit: { who: [me], sun: sunAt(0, -1), gnd: 0, light: { bake: [1, 1, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } }, shade: { who: [me], sun: sunAt(0, -1), gnd: 0, light: { bake: [0, 0.4, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } },
   deck: { who: [me], sun: sunAt(0, -1), gnd: 0, ground: 'deck', light: { bake: [0, 0.4, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } },
   lamp: { who: [me], sun: sunAt(0, 0, 0), light: { lamps: [[100.5, -2, 98.5, 5, 0.9, 0.6, 0.3]], bake: [0, 1, 0.5], sun: [0, 0, 0], sky: [0.2, 0.25, 0.4] } },
+  cave: { who: [me], sun: sunAt(0, 0, 0), light: { env: { indoor: true }, lamps: [[100.5, -2, 98.5, 5, 0.12, 0.08, 0.04]] } }, caveSun: { who: [me], sun: sunAt(0, -1), light: { env: { indoor: true } } }, outdoors: { who: [me], sun: sunAt(0, 0, 0), light: { lamps: [[100.5, -2, 98.5, 5, 0.12, 0.08, 0.04]] } },
+  cloud: { who: [me], sun: sunAt(0, -1), light: { cloud: 0.6 } }, fog: { who: [me], sun: sunAt(0, -1), fog: { use: true, exist: true, near: 0, far: 0.1 } }, fogOff: { who: [me], sun: sunAt(0, -1), fog: { use: false, exist: true, near: 0, far: 0.1 } },
   far: { who: [{ x: 96, z: 100 }], hero: [82, 100], sun: sunAt(-1, 0, 9) },
 };
 let shots = null;
@@ -159,6 +161,12 @@ void test('烘焙光：曬得到的地面影子偏冷色；整片陰影裡沒有
 
 void test('夜裡的燈：影子背著燈；扣掉的是燈光那一份，離燈越遠越淡，出了光圈就沒有', T, async () => {
   const s = await shot(), d = [0.9, 1.4, 1.8].map(z => dark(s.lamp, FEET, FEET + z)); assert.ok(d[0] > 0.25 && d[0] > d[1] && d[1] > d[2], String(d)); assert.ok(dark(s.lamp, FEET, FEET - 0.8) < 0.02, '朝燈那側');
+});
+
+void test('洞穴：火把很弱也看得出影子（外面就淡掉）；沒有火把時地圖自己那道光只給淡影；雲影下淡掉；霧裡看不到', T, async () => {
+  const s = await shot(), d = k => dark(s[k], FEET, FEET + 1.2);
+  assert.ok(d('cave') > 0.25 && d('outdoors') < d('cave') - 0.05, `${d('cave')} ${d('outdoors')}`); assert.ok(d('caveSun') > 0.15 && d('caveSun') < d('south') * 0.8, `${d('caveSun')} ${d('south')}`);
+  assert.ok(d('cloud') > 0.1 && d('cloud') < d('south') * 0.55, `${d('cloud')} ${d('south')}`); let most = 0; each((x, z) => { most = Math.max(most, dark(s.fog, x, z)); }); assert.ok(most < 0.01, String(most)); assert.ok(Math.abs(d('fogOff') - d('south')) < 0.01, '玩家把霧關掉就照常');
 });
 
 void test('最遠看得到的人（離主角 14 格）傍晚的長影也完整，不會被遮罩邊緣切掉', T, async () => { const s = await shot(); let far = 0; each((x, z) => { if (dark(s.far, x, z) > 0.15) far = Math.max(far, x - 96.5); }); assert.ok(Math.abs(far - 4.4) < 0.2, String(far)); });

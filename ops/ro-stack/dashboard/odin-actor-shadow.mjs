@@ -71,10 +71,11 @@ export function shadowCells(x, z, ax, az, dx, dz, l, r, b, t, fn) {
 }
 
 // 遮罩：一張剪影一筆（四個角由 gl_VertexID 給）。aAt＝腳下 x、z 與「往上 1 格走多少」；aSide＝「往右 1 格走多少」、旋轉（度）、多高以下還在收窄（格）；aBox＝中心、寬高（格，腳底 0、y 往上，
-// 左右翻＝寬是負的）；aSrc＝(圖在哪 0 自己的 RGBA、1 索引圖集、2 RGBA 圖集、3 自己的索引圖、4 腳下圓圈，擋的是燈就 +8；圖集第幾層；多濃；腳底那一排收到幾成寬)。
+// 左右翻＝寬是負的）；aSrc＝(圖在哪 0 自己的 RGBA、1 索引圖集、2 RGBA 圖集、3 自己的索引圖、4 腳下圓圈，擋的是燈就 +8；圖集第幾層；多濃；腳底那一排收到幾成寬)。傳給片段的都是整張同一個值，
+// 不標 flat：標了，iPhone（ANGLE Metal）每次繪圖要多重寫一次索引。
 export const MASK_VS = ['#version 300 es',
   'layout(location=0) in vec4 aAt; layout(location=1) in vec4 aSide; layout(location=2) in vec4 aBox; layout(location=3) in vec4 aUV; layout(location=4) in vec4 aSrc;',
-  'uniform vec3 uRect; out vec2 vP; flat out vec4 vBox; flat out vec4 vTurn; flat out vec4 vUV; flat out vec2 vSrc; flat out vec2 vGain; flat out float vRun;',
+  'uniform vec3 uRect; out vec2 vP; out vec4 vBox; out vec4 vTurn; out vec4 vUV; out vec2 vSrc; out vec2 vGain; out float vRun;',
   'void main() {',
   '  float lamp = step(7.5, aSrc.x), kind = aSrc.x - 8.0 * lamp, r = -radians(aSide.z), c = cos(r), n = sin(r);',
   '  vec2 h = abs(aBox.zw) * 0.5, half_ = vec2(abs(c) * h.x + abs(n) * h.y, abs(n) * h.x + abs(c) * h.y) + 0.1, lo = aBox.xy - half_, hi = aBox.xy + half_;', // 多 0.1 格放柔邊（來源 SpriteBatch.vs padding）
@@ -86,7 +87,7 @@ export const MASK_VS = ['#version 300 es',
   '  gl_Position = vec4((g - uRect.xy) * uRect.z * 2.0 - 1.0, 0.0, 1.0);',
   '}'].join(NL);
 export const MASK_FS = ['#version 300 es', 'precision highp float; precision highp sampler2DArray;',
-  'in vec2 vP; flat in vec4 vBox; flat in vec4 vTurn; flat in vec4 vUV; flat in vec2 vSrc; flat in vec2 vGain; flat in float vRun; out vec4 o;',
+  'in vec2 vP; in vec4 vBox; in vec4 vTurn; in vec4 vUV; in vec2 vSrc; in vec2 vGain; in float vRun; out vec4 o;',
   'uniform sampler2DArray uIndex; uniform sampler2DArray uRGBA; uniform sampler2D uOwn; uniform float uIndexSize;',
   'float a(vec2 uv) {', // 這一點有沒有圖（來源 SpriteBatch.fs silhouette；不讀到圖集裡隔壁的圖）
   '  if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) return 0.0;',
@@ -108,7 +109,7 @@ export const MASK_FS = ['#version 300 es', 'precision highp float; precision hig
 // 貼地：一格一筆（格子 i、j；四角高度，順序同 GAT；是不是模型做的地板），三角形順序同 Altitude.generatePlane（0,1,3 3,2,0）。
 export const LAY_VS = ['#version 300 es',
   'layout(location=0) in vec2 aCell; layout(location=1) in vec4 aH; layout(location=2) in float aDeck; uniform mat4 uMV; uniform mat4 uP; uniform vec3 uRect;',
-  'out vec3 vG211Pos; out vec2 vM; flat out float vDeck;',
+  'out vec3 vG211Pos; out vec2 vM; out float vDeck;',
   'void main() {',
   '  vDeck = aDeck; int k = gl_VertexID; vec2 f = k == 0 || k == 5 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 4 ? vec2(0.0, 1.0) : vec2(1.0);',
   '  float h = f.y < 0.5 ? (f.x < 0.5 ? aH.x : aH.y) : (f.x < 0.5 ? aH.z : aH.w);',
@@ -117,7 +118,7 @@ export const LAY_VS = ['#version 300 es',
   '}'].join(NL);
 // 只扣掉「被擋住的那一份光」：太陽月亮那一份在樹影、雲影裡本來就少，燈那一份出了光圈就沒有 → 影子自然淡掉，不會在樹影裡再黑一次。
 export const LAY_FS = ['#version 300 es', 'precision highp float;',
-  'in vec3 vG211Pos; in vec2 vM; flat in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform vec3 uG211TintD;', LIGHT, POINT, // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)
+  'in vec3 vG211Pos; in vec2 vM; in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform vec3 uG211TintD;', LIGHT, POINT, // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)
   'void main() {',
   '  vec2 m = texture(uMask, vM).rg; if (max(m.r, m.g) < 0.004) discard;',
   '  float cl = g211Cloud(vG211Pos.xz); vec3 sun = vec3(0.5 * cl * uRoom.x), sky = vec3(uRoom.x) - sun, lamp = g211Lights(vG211Pos);', // 沒有烘焙檔的地圖：太陽算一半（同舊影子 SHADOW_FS）
