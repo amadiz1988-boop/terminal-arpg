@@ -4,14 +4,15 @@
 // createFbo 拿到的是「代理」緩衝，讀 framebuffer／texture 時才向池子借真的；每幀開頭（prepare）全部還回池子，所以同一幀要幾張就只有幾張
 // （0 個效果 0 張、1 個 1 張、2 個以上 2 張）。後製緩衝不跨幀讀（每幀場景重畫），池子裡的真緩衝由 PostProcess.createFramebuffer（整條外包鏈，
 // 含 odin-dof 的深度貼圖）建；連續 IDLE_FRAMES 幀沒借出就照 Legacy 自己的刪法（:141-152 同三行）放掉。clean／restartModules 刪除時不為了刪而建。
-// phone-std 8c：手機的畫布沒有深度（odin-rbl-context.mjs contextOptions）。沒有效果在跑的幀 Legacy 直接畫到畫布（:53-55），那裡沒有深度可比；改成照樣畫進池子的第一張
-// （深度 24 位元，和原本畫布的深度同精度），畫完整張搬上畫布。同一幀在主畫面之前多跑的子畫面（odin-hunt-stage.mjs second）也借這一張：scene()。
+// phone-std 8c：手機的畫布沒有深度（odin-rbl-context.mjs contextOptions）。沒有效果在跑的幀 Legacy 直接畫到畫布（:53-55），那裡沒有深度可比；改成照樣畫進池子的第一張，
+// 畫完整張搬上畫布。深度位元照原本：有效果的幀 16（PostProcess.js:295）、沒有效果的幀 24（原本是畫布的深度），所以兩種幀的遮擋都和改前一樣。
+// 同一幀在主畫面之前多跑的子畫面（odin-hunt-stage.mjs second）也借這一張：scene()。
 // 原廠對照：roBrowser PostProcess 一律雙緩衝；原版客戶端沒有這層後製。
 export const IDLE_FRAMES = 600;
 export function installLazyPost({ PostProcess }) {
   const state = { made: 0, released: 0, live: 0 };
   if (typeof PostProcess?.createFbo !== 'function') return state;
-  let pool = [], proxies = new Set(), size = null, ours = 0, tearing = 0, frame = 0, plain = null;
+  let pool = [], proxies = new Set(), size = null, ours = 0, tearing = 0, frame = 0, plain = null, deep = false;
   const bare = new WeakMap(), flat = gl => { if (!bare.has(gl)) bare.set(gl, gl.getContextAttributes?.()?.depth === false); return bare.get(gl); }; // 畫布沒有深度
   const drop = (gl, real) => { // PostProcess.js:141-152
     if (gl.isTexture(real.texture)) gl.deleteTexture(real.texture);
@@ -19,14 +20,20 @@ export function installLazyPost({ PostProcess }) {
     if (gl.isFramebuffer(real.framebuffer)) gl.deleteFramebuffer(real.framebuffer);
   };
   const free = (gl, keep) => { pool = pool.filter(r => { if (keep(r)) return true; drop(gl, r.real); state.released++; state.live--; return false; }); };
-  // 場景只畫進池子的第一張：深度 24 位元；其餘只當後製的目標，不要深度。景深開關會換掉深度緩衝（odin-dof.mjs settle），所以每次借都看一眼。
+  // 場景只畫進池子的第一張；其餘只當後製的目標，不要深度。景深開關會換掉深度緩衝（odin-dof.mjs settle，換回來的是 16 位元），所以每次借都看一眼。
   const fit = (gl, r, p) => {
     const { real } = r;
-    if (!real.rbo || real.rbo === r.depth || !flat(gl)) return;
-    if (r === pool[0]) { gl.bindRenderbuffer(gl.RENDERBUFFER, r.depth = real.rbo); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, p.width, p.height); gl.bindRenderbuffer(gl.RENDERBUFFER, null); return; }
+    if (!real.rbo || !flat(gl)) return;
+    if (r === pool[0]) {
+      const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;
+      if ((r.depth === real.rbo ? r.bits : gl.DEPTH_COMPONENT16) === bits) return;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, r.depth = real.rbo); gl.renderbufferStorage(gl.RENDERBUFFER, r.bits = bits, p.width, p.height); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      return;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, real.framebuffer); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null); // 借的人接著就綁自己要的緩衝
     gl.deleteRenderbuffer(real.rbo); real.rbo = null;
   };
+  const giveBack = () => { for (const p of proxies) p.slot = null; for (const r of pool) r.taken = false; }; // 後製緩衝不跨幀讀：新的一幀開始，借出的全部還回來
   const borrow = (gl, p) => {
     if (p.slot) return p.slot.real;
     let r = pool.find(x => !x.taken); // 一律先借前面的：一個效果時兩個代理輪流借，也只用到第一張，第二張才會閒置放掉
@@ -75,22 +82,25 @@ export function installLazyPost({ PostProcess }) {
     const w = Math.floor(width * factor), h = Math.floor(height * factor);
     if (fbo && fbo.width === w && fbo.height === h) return fbo;
     if (fbo) proxies.delete(fbo);
-    if (size && (size[0] !== w || size[1] !== h)) { for (const p of proxies) p.slot = null; for (const r of pool) r.taken = false; free(gl, () => false); } // 改尺寸：舊尺寸的全放掉
+    if (size && (size[0] !== w || size[1] !== h)) { giveBack(); free(gl, () => false); } // 改尺寸：舊尺寸的全放掉
     size = [w, h];
     return proxy(gl, w, h);
   });
   wrap('prepare', function (f, args) {
-    frame++;
-    for (const p of proxies) p.slot = null;
-    for (const r of pool) r.taken = false;
+    frame++; giveBack();
     if (args[0] && pool.some(r => frame - r.used > IDLE_FRAMES)) free(args[0], r => frame - r.used <= IDLE_FRAMES);
     const out = f.apply(this, args);
     plain = null;
-    if (args[0] && flat(args[0]) && !pool.some(r => r.taken)) { plain = proxies.values().next().value ?? null; if (plain) PostProcess.beforeRenderPass(args[0], plain); } // 沒有效果：Legacy 剛綁了畫布
+    if (args[0] && flat(args[0])) {
+      deep = !pool.some(r => r.taken); // 沒有效果：Legacy 剛綁了畫布。scene() 在 prepare 之前借，用的是上一幀的值
+      if (deep) { plain = proxies.values().next().value ?? null; if (plain) PostProcess.beforeRenderPass(args[0], plain); }
+    }
     return out;
   });
   wrap('render', function (f, args) {
-    const out = f.apply(this, args), gl = args[0], real = plain?.slot?.real;
+    const gl = args[0], first = pool[0];
+    if (gl && flat(gl) && first?.taken && first.real.rbo) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）
+    const out = f.apply(this, args), real = plain?.slot?.real;
     plain = null;
     if (real) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, real.framebuffer); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
@@ -99,6 +109,11 @@ export function installLazyPost({ PostProcess }) {
     }
     return out;
   });
-  state.scene = gl => { const p = gl && flat(gl) ? proxies.values().next().value : null; return p ? borrow(gl, p)?.framebuffer ?? null : null; };
+  state.scene = gl => { // 主畫面之前：上一幀借的先還，拿到的才是第一張（有深度的那張）
+    const p = gl && flat(gl) ? proxies.values().next().value : null;
+    if (!p) return null;
+    giveBack();
+    return borrow(gl, p)?.framebuffer ?? null;
+  };
   return state;
 }
