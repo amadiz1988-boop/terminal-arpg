@@ -19,7 +19,7 @@ export function projectGachaNative({ accountId, charId, state, live, model, row 
       s.revision !== state.revision || s.revision !== live.revision || s.revision !== c?.revision ||
       s.revision !== row.revision || s.inventoryGeneration !== row.generation || s.inventoryGeneration !== c?.inventoryGeneration ||
       !int(row.ageMs) || row.ageMs > 15000 || !int(row.nowUnix) || !int(s.observedAtUnix) ||
-      row.nowUnix < s.observedAtUnix || row.nowUnix - s.observedAtUnix > 15 || s.maxAgeMs !== 15000 ||
+      row.nowUnix < s.observedAtUnix || (row.pushed !== true && row.nowUnix - s.observedAtUnix > 15) || s.maxAgeMs !== 15000 ||
       s.weekStartUtc !== gachaWeekStart(row.nowUnix) || s.weekEndUtc !== s.weekStartUtc + 604800 ||
       s.wallet?.itemId !== 60000 || s.wallet.source !== 'inventory' || !int(s.wallet.balance) ||
       !Array.isArray(inventory) || new Set(inventory.map(r => r.inventoryIndex)).size !== inventory.length ||

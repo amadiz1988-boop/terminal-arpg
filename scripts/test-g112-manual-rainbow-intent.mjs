@@ -6,7 +6,8 @@ import * as teleportDedupe from '../ops/ro-stack/persistent-agent/teleport-reque
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { stoppableAgentModes, createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-const slice = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)));
+const projectionSource = await readFile(new URL('../ops/ro-stack/persistent-agent/player-world-map-projection.mjs', import.meta.url), 'utf8');
+const slice = (a, b, from = source) => from.slice(from.indexOf(a), from.indexOf(b, from.indexOf(a)));
 const body = slice('const teleportRequests = createTeleportRequestDedupe();', 'async function queuePlayerWorldMapTeleport(');
 const account = { accountId: 1, characterId: 2 };
 const state = (phase, revision = 7, hp = 10) => ({ available: true, controller: 'SERVER_AGENT',
@@ -165,7 +166,7 @@ await queue(account, { ...state('IDLE', 8), liveStatus: { fresh: true, map: 'fie
 assert.equal(activated, 1); checks++;
 const interrupted = setup({ hook: async ({ farmOperations }) => { void farmOperations.cancel(2, async () => {}); } });
 await assert.rejects(interrupted.run(), /farm_intent_cancelled/); assert.equal(interrupted.calls.length, 1); checks++;
-const availabilityBody = slice('async function playerWorldMapAvailability(', 'const webExperienceRegistry');
+const availabilityBody = slice('async function playerWorldMapAvailability(', '\n  return playerWorldMapAvailability;', projectionSource);
 for (const [saved, valid] of [['prontera\t150\t33', false], ['g8l_hub\t19\t16', true], ['g8l_hub\t1\t1', false]]) {
   const get = runInNewContext(availabilityBody + '\nplayerWorldMapAvailability', {
     // G8L-211 雙來源：等級／Zeny／儲存據點改讀 Native 推送，SQL 只剩冷卻。

@@ -26,8 +26,9 @@ if (process.argv.includes('--json')) {
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const dashboard = read('ops/ro-stack/dashboard.mjs');
-const route = dashboard.slice(dashboard.indexOf("    if (url.pathname === '/api/state') {"),
-  dashboard.indexOf("    if (url.pathname === '/api/rankings'"));
+const stateRouteSource = read('ops/ro-stack/state-route.mjs');
+const route = stateRouteSource.slice(stateRouteSource.indexOf("      const observation = await connectionObservationCache.read(account);"),
+  stateRouteSource.indexOf("\n  }\n\n  async function serveEvents("));
 assert.ok(route.length > 1000 && route.length < 30000);
 // Production helper copied from source (not re-implemented): counters carried by the Native frame.
 const frameStart = dashboard.indexOf('function liveFrameCounters(');

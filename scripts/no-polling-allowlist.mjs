@@ -42,7 +42,6 @@ export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"timer-alias::ops/ro-stack/dashboard/state-delta.js::function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {","cls":"③","reason":"指令匯流排期限，不讀資料"},
   {"key":"ttl-reread::ops/ro-stack/dashboard/state-delta.js::if (!down) { down = true; attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt); }","cls":"③","reason":"連穩才歸零退避"},
   {"key":"ttl-reread::ops/ro-stack/dashboard/state-delta.js::const stable = !down && now() - upAt >= stableMs;","cls":"③","reason":"連穩才歸零退避"},
-  {"key":"ttl-reread::ops/ro-stack/dashboard/world-tree/core.mjs::if (this.now() - this.loadedAt >= this.snapshot.expiresInMs) throw Error('SERVICE_SELECTION_STALE');","cls":"③","reason":"選擇過期就拒絕送出（不重讀）"},
   {"key":"srv-timer::ops/ro-stack/database-write-admission.mjs::job.timer = setTimeout(() => expire(job), DATABASE_WRITE_LIMITS.startWithinMs);","cls":"③","reason":"W-S-31 寫入排隊 250ms 期限"},
   {"key":"srv-timer::ops/ro-stack/ops-control-plane.mjs::socket.setTimeout(timeoutMs);","cls":"③","reason":"W-S-32 管理端 socket 逾時"},
   {"key":"timer-alias::ops/ro-stack/pa-notify-relay.mjs::setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,","cls":"③","reason":"relay PING 5 秒／15 秒靜默斷線／重連退避（例外 heartbeat）"},

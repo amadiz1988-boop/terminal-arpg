@@ -14,7 +14,7 @@ const mutants = [
   ['client projection', 'dashboard/state-delta.js', 'if (look) character.look = look;', 'if (false) character.look = look;'],
   ['server retains invalid', 'dashboard-push-read-model.mjs', 'if (look) entry.look = look;', 'entry.look = look;'],
   ['server projection', 'dashboard-push-read-model.mjs', 'if (look) result.look = look;', 'if (false) result.look = look;'],
-  ['API assembly', 'dashboard.mjs', '...(derived.look ? {look: derived.look} : {}),', '...{},'],
+  ['API assembly', 'state-route.mjs', '...(derived.look ? {look: derived.look} : {}),', '...{},'],
   ['browser authoritative look', 'dashboard/ro-asset-resolver.js', 'if (character.look && lookQueries)', 'if (false)'],
   ['authored weapon asset', 'dashboard/ro-asset-resolver.js', 'asset?.key ?? weaponKeys[result.spriteId]', 'weaponKeys[result.spriteId]'],
   ['small shield', 'dashboard/ro-asset-resolver.js', "const shieldKeys = {1:'guard'", "const shieldKeys = {1:'dagger'"],
