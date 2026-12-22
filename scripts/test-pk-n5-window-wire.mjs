@@ -143,6 +143,13 @@ test('READY first (SAME_MAP): the window waits for the push of the READY revisio
   }
 });
 
+test('a character this server no longer controls is refused at the receipt, never held for its revision', async () => {
+  const c = find(AFTER, 'KAFRA', 'SAME_MAP'), at = c.lines.map(type).indexOf('command'), before = JSON.parse(c.lines[at - 1]);
+  const taken = JSON.stringify({ ...before, seq: before.seq + 1, f: { owner: 'CLIENT' } });
+  const r = await openWindow(c, [...c.lines.slice(0, at), taken, c.lines[at]]);
+  assert.equal(r.states.at(-1), 'ERROR'); assert.equal(r.reads, 0);
+});
+
 test('no revision pushed at all: the receipt alone opens the window, as before', async () => {
   const strip = line => { const e = JSON.parse(line); if (e.f) delete e.f.rev; return JSON.stringify(e); };
   for (const kind of KINDS) for (const entry of ENTRIES) {
