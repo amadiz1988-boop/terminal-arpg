@@ -15,16 +15,16 @@ const VS = '#version 300 es' + NL + 'void main() { gl_Position = vec4(gl_VertexI
 const PACK_FS = [
   '#version 300 es',
   'precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;',
-  'uniform sampler2D uSrc; uniform usampler2D uTab; uniform ivec4 uLevel[12]; uniform int uFrom, uLevels; layout(location = 0) out uvec4 o; layout(location = 1) out uvec4 bad; // bad：[誤差平方和, 有透明, 有半透明, 這格特別差]，只算最大那一層',
-  'vec4 p[16]; float g[16]; uvec4 B; // g：這一點的顏色有多重要（洞裡看不到，只在內插時沾到一點邊）',
+  'uniform sampler2D uSrc; uniform usampler2D uTab; uniform ivec4 uLevel[12]; uniform int uFrom, uLevels; layout(location = 0) out uvec4 o; layout(location = 1) out uvec4 bad;', // bad：[誤差平方和, 有透明, 有半透明, 這格特別差]，只算最大那一層
+  'vec4 p[16]; float g[16]; uvec4 B;', // g：這一點的顏色有多重要（洞裡看不到，只在內插時沾到一點邊）
   'void put(int at, int n, uint v) { int i = at >> 5, s = at & 31; B[i] |= v << s; if (s + n > 32) B[i + 1] |= v >> (32 - s); }',
   'uint flip(uint v) { v = ((v >> 1) & 0x55555555u) | ((v & 0x55555555u) << 1); v = ((v >> 2) & 0x33333333u) | ((v & 0x33333333u) << 2); v = ((v >> 4) & 0x0F0F0F0Fu) | ((v & 0x0F0F0F0Fu) << 4); v = ((v >> 8) & 0x00FF00FFu) | ((v & 0x00FF00FFu) << 8); return (v >> 16) | (v << 16); }',
-  'float lift(int j, int n) { int w = n == 16 ? j * 4 + (j >> 2) : n == 8 ? j * 9 : j * 32; return float(w > 32 && n > 3 ? w + 1 : w) / 64.0; } // 權重編號 → 實際比例（規格 23.13）',
+  'float lift(int j, int n) { int w = n == 16 ? j * 4 + (j >> 2) : n == 8 ? j * 9 : j * 32; return float(w > 32 && n > 3 ? w + 1 : w) / 64.0; }', // 權重編號 → 實際比例（規格 23.13）
   'uvec4 tab(int v, int row) { return texelFetch(uTab, ivec2(v, row), 0); }',
-  'vec4 near(vec4 v, int n, out ivec4 code) { ivec4 i = ivec4(clamp(v, 0.0, 255.0) + 0.5); // 端點 → 規格允許的那幾級裡最近的一個',
+  'vec4 near(vec4 v, int n, out ivec4 code) { ivec4 i = ivec4(clamp(v, 0.0, 255.0) + 0.5);', // 端點 → 規格允許的那幾級裡最近的一個
   '  if (n == 3) { code = ivec4(clamp(v, 0.0, 255.0) * 127.0 / 255.0 + 0.5); return vec4(code * 2 + (code >> 6)); }',
   '  uvec4 r = tab(i.r, 0), g = tab(i.g, 0), b = tab(i.b, 0), a = tab(i.a, 0); code = ivec4(r.x, g.x, b.x, a.x); return vec4(r.y, g.y, b.y, a.y); }',
-  '// 一條線（四維，不管的那一維 on 給 0）：主軸 → 三輪（端點取到允許的級數、挑權重、量誤差，留最好的；再用最小平方修端點）。回傳誤差平方和',
+  // 一條線（四維，不管的那一維 on 給 0）：主軸 → 三輪（端點取到允許的級數、挑權重、量誤差，留最好的；再用最小平方修端點）。回傳誤差平方和
   'float fit(vec4 on, int n, out ivec4 c0, out ivec4 c1, out int w[16]) {',
   '  vec4 m = vec4(0.0), z; float G = 0.0, N = float(n - 1), lo = 0.0, hi = 0.0, best = 1e18; for (int i = 0; i < 16; i++) { m += p[i] * on * g[i]; G += g[i]; } m /= G;',
   '  mat4 C = mat4(0.0); for (int i = 0; i < 16; i++) { z = p[i] * on - m; C += outerProduct(z, z) * g[i]; }',
@@ -37,19 +37,19 @@ const PACK_FS = [
   '      A += s * s * g[i]; X += s * t * g[i]; D += t * t * g[i]; P += s * z * g[i]; Q += t * z * g[i]; }',
   '    if (e < best) { best = e; c0 = i0; c1 = i1; u0 = x; u1 = y; w = q; }',
   '    float det = A * D - X * X; if (abs(det) < 1e-3) break; a = clamp((P * D - Q * X) / det, 0.0, 255.0); b = clamp((Q * A - P * X) / det, 0.0, 255.0); }',
-  '  if (u1.r + u1.g + u1.b < u0.r + u0.g + u0.b) { ivec4 c = c0; c0 = c1; c1 = c; for (int i = 0; i < 16; i++) w[i] = n - 1 - w[i]; } // 規格：第二個端點的 RGB 和要比較大，不然會被當成另一種寫法',
+  '  if (u1.r + u1.g + u1.b < u0.r + u0.g + u0.b) { ivec4 c = c0; c0 = c1; c1 = c; for (int i = 0; i < 16; i++) w[i] = n - 1 - w[i]; }', // 規格：第二個端點的 RGB 和要比較大，不然會被當成另一種寫法
   '  return best; }',
-  'void trits(int at, int v[8], int from, int n) { // 端點 192 級＝一個三進位數＋6 位元：五個一組，三進位數查表併成 8 位元，拆開插在各自的 6 位元後面',
+  'void trits(int at, int v[8], int from, int n) {', // 端點 192 級＝一個三進位數＋6 位元：五個一組，三進位數查表併成 8 位元，拆開插在各自的 6 位元後面
   '  int s = 0, k = 1; for (int i = 0; i < n; i++) { s += (v[from + i] >> 6) * k; k *= 3; } uint T = tab(s, 1).x; const ivec2 cut[5] = ivec2[5](ivec2(0, 2), ivec2(2, 2), ivec2(4, 1), ivec2(5, 2), ivec2(7, 1));',
   '  for (int i = 0; i < n; i++) { put(at, 6, uint(v[from + i] & 63)); put(at + 6, cut[i].y, (T >> cut[i].x) & uint((1 << cut[i].y) - 1)); at += 6 + cut[i].y; } }',
   'void main() {',
   '  int id = uFrom + int(gl_FragCoord.y) * ' + W + ' + int(gl_FragCoord.x), L = 0; for (int i = 1; i < uLevels; i++) if (id >= uLevel[i].x) L = i;',
   '  ivec4 lv = uLevel[L]; id -= lv.x; ivec2 at = ivec2(id % lv.y, id / lv.y) * 4; float low = 255.0, miss; bool holes = true;',
   '  for (int i = 0; i < 16; i++) { g[i] = 1.0; p[i] = floor(texelFetch(uSrc, min(at + ivec2(i & 3, i >> 2), lv.zw - 1), L) * 255.0 + 0.5); low = min(low, p[i].a); holes = holes && (p[i].a < 0.5 || p[i].a > 254.5); }',
-  '  const vec4 RGB = vec4(1.0, 1.0, 1.0, 0.0); ivec4 a, b; int w[16]; B = uvec4(0u); uvec2 S = uvec2(0u); // S：權重的位元流，之後整條倒過來放在區塊尾端',
+  '  const vec4 RGB = vec4(1.0, 1.0, 1.0, 0.0); ivec4 a, b; int w[16]; B = uvec4(0u); uvec2 S = uvec2(0u);', // S：權重的位元流，之後整條倒過來放在區塊尾端
   '  if (low > 254.5) { miss = fit(RGB, 16, a, b, w); put(0, 17, 0x242u | (8u << 13)); int v[8] = int[8](a.r, b.r, a.g, b.g, a.b, b.b, 0, 0); trits(17, v, 0, 5); trits(55, v, 5, 1);',
   '    for (int i = 0; i < 16; i++) S[i >> 3] |= uint(w[i]) << ((i & 7) * 4); }',
-  '  else { float one = fit(vec4(1.0), 8, a, b, w), A0 = 255.0, A1 = 0.0; ivec4 c, d; int q[16], z[16]; for (int i = 0; i < 16; i++) g[i] = 0.1 + 0.9 * p[i].a / 255.0; float two = fit(RGB, 3, c, d, q); // 透明自己一組：端點取最小最大；只有「洞」和「實心」的格子一定走這裡（透明值完全不變）',
+  '  else { float one = fit(vec4(1.0), 8, a, b, w), A0 = 255.0, A1 = 0.0; ivec4 c, d; int q[16], z[16]; for (int i = 0; i < 16; i++) g[i] = 0.1 + 0.9 * p[i].a / 255.0; float two = fit(RGB, 3, c, d, q);', // 透明自己一組：端點取最小最大；只有「洞」和「實心」的格子一定走這裡（透明值完全不變）
   '    for (int i = 0; i < 16; i++) { A0 = min(A0, p[i].a); A1 = max(A1, p[i].a); } ivec4 e; vec4 r = near(vec4(A0, A1, 0.0, 0.0), 3, e); c.a = e.x; d.a = e.y;',
   '    for (int i = 0; i < 16; i++) { z[i] = r.y > r.x ? int(clamp((p[i].a - r.x) / (r.y - r.x), 0.0, 1.0) * 2.0 + 0.5) : 0; float x = mix(r.x, r.y, lift(z[i], 3)) - p[i].a; two += x * x; }',
   '    if (!holes && one <= two) { miss = one; put(0, 17, 0x053u | (12u << 13)); int v[8] = int[8](a.r, b.r, a.g, b.g, a.b, b.b, a.a, b.a); trits(17, v, 0, 5); trits(55, v, 5, 3);',
