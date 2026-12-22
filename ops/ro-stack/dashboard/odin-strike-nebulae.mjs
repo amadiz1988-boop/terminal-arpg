@@ -18,11 +18,10 @@ export const NEBULAE = Object.freeze([
 export const INK_FILES = Object.freeze({ // 兩張字圖：招式名稱六個字、中文大寫數字十四個字（demo/ink_atlas.py）
   name: Object.freeze({ bytes: 44078, sha256: 'dbce55f9ef340ba8b7d31818c4481d447c364bc51bcb657eb2715e64a33de085' }),
   digits: Object.freeze({ bytes: 44620, sha256: '56f0bcf952941161bb77086051b40fa256747fe0f7c64f181e22fe44954feb8f' }),
-  swirl: Object.freeze({ bytes: 19792, sha256: '61bed94d90a0df46a25aa30c7353e3054cbc491f9143933fa6475e4b46c64025' }), // 繞身的六格形狀（原版帽子特效 c_swirling_flame，demo/aura_art.py）
 });
 // 檔案和照片天空、洞穴星雲放在一起：不進 Git，部署時放 public/ro/client/sky/，網址帶 sha256 前 12 碼（同 odin-sky.mjs skyPhotoUrl）。署名＝系統設定頁最下方 #skyCredits 那一行（13 張都出自那行列的七張 NASA 原圖）
 const url = (name, { sha256 }) => `/ro/client/sky/strike-${name}.webp?v=${sha256.slice(0, 12)}`;
-export const STRIKE_ART = Object.freeze({ nebulae: Object.freeze(NEBULAE.map(n => Object.freeze({ ...n, url: url(n.name, n), aura: url(`${n.name}-a`, n.aura) }))), swirl: url('swirl', INK_FILES.swirl), words: url('name', INK_FILES.name), digits: url('digits', INK_FILES.digits) });
+export const STRIKE_ART = Object.freeze({ nebulae: Object.freeze(NEBULAE.map(n => Object.freeze({ ...n, url: url(n.name, n), aura: url(`${n.name}-a`, n.aura) }))), words: url('name', INK_FILES.name), digits: url('digits', INK_FILES.digits) });
 
 // 洗牌輪流：全部出過一輪才重複；同一張原圖的原色與調色不連續出現（跨輪也算）。回傳 next()
 export function nebulaBag(list, rnd) {
