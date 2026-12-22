@@ -23,7 +23,7 @@ export function createReel({ hero = () => null, now = () => performance.now() } 
     if (ready) director.fold(at(tick)); // 正在分格：合回一格（odin-hunt-comic.mjs end 只認第一次）
     const h = still ? hero() : null;
     if (still && k === 0 && held) {
-      if (h && base) off = off.map((v, i) => v + (h[i] - base[i] + keep[i] - v) * Math.min(1, dt * REEL.follow));
+      if (h) { base ??= [h[0], h[1], h[2]]; off = off.map((v, i) => v + (h[i] - base[i] + keep[i] - v) * Math.min(1, dt * REEL.follow)); } // base ??=：減速那 0.45 秒剛好卡掉、一格都沒畫到
       return { ...held, main: moved(held.main, off), pip: null, comic: null, cut: false };
     }
     held = director.frame(at(tick));
@@ -43,7 +43,7 @@ export function createReel({ hero = () => null, now = () => performance.now() } 
         diagnostics: tick => inner.diagnostics(tick === undefined ? undefined : at(tick)) };
     },
     ready(on) { ready = Boolean(on); }, // 霧出現了：不離場、不分格
-    stop() { if (!still) { still = true; since = now(); } }, // 手指按下
+    stop() { if (!still) { still = true; since = now(); base = null; keep = off; } }, // 手指按下
     go() { if (still) { still = false; since = now(); keep = off; } }, // 可以走了
     froze() { skip = true; }, // 定格過：回來的第一幀間隔有好幾秒，不是卡頓
     skipped() { const was = skip; skip = false; return was; },

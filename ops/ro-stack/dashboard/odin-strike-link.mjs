@@ -22,8 +22,8 @@ export function createDeathHold({ holding, feed }) {
     arm() { open = false; }, // 新的一刀
     take(event) { if (open || event.e !== 'out' || event.why !== DEAD || !holding(event.id)) return false; held.set(event.id, event); return true; },
     release,
-    sweep() { for (const id of [...held.keys()]) if (!holding(id)) release(id); }, // 數字排好之後：不在畫面上的沒有第 10 段可等
-    letGo() { open = true; for (const id of [...held.keys()]) release(id); },
+    sweep() { for (const id of held.keys()) if (!holding(id)) release(id); }, // 數字排好之後：不在畫面上的沒有第 10 段可等
+    letGo() { open = true; for (const id of held.keys()) release(id); },
     size: () => held.size,
   };
 }
@@ -60,8 +60,8 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const strike = stage.strike(parts => installStageStrike(parts, {
     ...STRIKE_ART, hud, eye, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    onReady: grip,
-    onCast: send, onPlay: hold.sweep, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; },
+    onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
+    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; },
     duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂直接調。留千分之一：歸零會被當成關掉音樂、之後從頭播
       quiet = Math.max(0.001, 1 - k); const a = bgm(); if (!a) return;
       if (k <= 0) { if (music !== null) a.volume = music; music = null; } else { music ??= a.volume; a.volume = music * quiet; }
@@ -105,7 +105,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
     feed(target, event, frame) {
       inner = target;
       if (event === undefined) { stop(); owners.clear(); const entered = target.feed(event, frame); sync(); return entered; } // 新的 base：換圖、瞬移、重新進場
-      owners.note(event); if (!awake && power && watching()) sync(); // 地圖剛畫出來
+      owners.note(event);
       if (event.e === 'in') hold.release(event.id); // 同一個編號又出生了：舊的先倒
       if (event.e === 'out' && event.id === selfId() && event.why === DEAD) hold.letGo(); else if (hold.take(event)) return true;
       return target.feed(event, frame);

@@ -34,11 +34,11 @@ export function installStageStrike(L, options) {
   const prey = e => !L.elite?.(e._job) && (options.prey?.(e) ?? true); // 王（MVP、小王）免疫、別人正在打的伺服器不收
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   return installStrike({
-    gl, PostProcess, size, sound, preload: audio.preload, unload: audio.unload, spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], eye: options.eye, mount: options.mount,
+    gl, PostProcess, size, sound, preload: turn => audio.preload(turn), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], eye: options.eye, mount: options.mount,
     assets: { nebulae: options.nebulae, words: options.words, digits: options.digits }, tempo: options.tempo, tilt: options.tilt, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); options.onEnd?.(); }, onRoll() { reel.go(); }, // 鏡頭：手指按下就慢慢停、數字跳完慢慢走（odin-strike-camera.mjs）
-    ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, duck: options.duck,
+    ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
