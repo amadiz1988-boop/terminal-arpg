@@ -57,12 +57,13 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
 ];
 
 // win: the eye's window (odin-eye.js marks it odin-eye-full and data-odin-eye="open" while fully open). canvas(): the game canvas (Legacy's).
+// drawn(fn): runs fn once, right after the canvas's next frame is drawn (the photo).
 // left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only). entered(): it has begun.
 // immersive(on): 沉浸模式's switch (the stage's director); left() ends it as well.
 // sound(): for one clip, a copy of what the player hears ({ stream, close }, app.js pageAudioCopy) or null; 12/06 user: the clip had no sound.
 // drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { lift(v), home() }，否則 null。開著時畫面右下出現 上升／下降（長按）、體感（開著時多一顆回正）
 // 與 回到角色（drone-easy R2 7：只留這幾顆）；回到角色＝放開沉浸鈕。舞台自己結束空拍機（odin-drone 事件 auto：不能探索了、換圖、Esc）時沉浸鈕也放開。Legacy 沒有空拍機，無原廠對應。
-export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, entered = () => {}, immersive = () => {}, sound = () => null, drone = () => null }) {
+export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, drawn = fn => fn(), left = () => {}, entered = () => {}, immersive = () => {}, sound = () => null, drone = () => null }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   const touch = view.matchMedia('(pointer: coarse)'), wide = view.matchMedia('(orientation: landscape)');
   const bar = doc.createElement('div');
@@ -216,12 +217,15 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   function deliver(file, url) {
     if (shareable(file) || standalone()) showSheet(file, url); else save(file, file.name);
   }
-  // The picture is taken inside the tap (toBlob copies the canvas when called; Legacy's context keeps its buffer, preserveDrawingBuffer, Utils/WebGL.js:36).
+  // The picture is the next frame, taken as soon as it is drawn (toBlob copies the canvas when called): a phone's context keeps no copy of its buffer once it is shown
+  // (phone-std 8c, odin-rbl-context.mjs), so outside a frame there is nothing to read.
   // M26 (G8L-211 R4-7): toBlob, not Legacy's toDataURL -> atob -> bytes (ScreenShot.js:91-101): no base64 string, binary string and byte copy of a big PNG
   // (2～4× its size at once). The preview is an object URL (showSheet gives it back on 關閉); 儲存照片 still shares in its own tap (the sheet's).
   function photo() {
-    const c = canvas();
-    try { c?.toBlob?.(blob => { if (blob?.type === 'image/png') deliver(new view.File([blob], fileName('png'), { type: 'image/png' })); }, 'image/png'); } catch { /* a tainted canvas: nothing to save */ }
+    drawn(() => {
+      const c = canvas();
+      try { c?.toBlob?.(blob => { if (blob?.type === 'image/png') deliver(new view.File([blob], fileName('png'), { type: 'image/png' })); }, 'image/png'); } catch { /* a tainted canvas: nothing to save */ }
+    });
   }
   function record() {
     if (recorder) { stopRecording(); return; }

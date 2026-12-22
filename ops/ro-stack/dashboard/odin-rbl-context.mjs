@@ -124,9 +124,11 @@ function reloadDamage(gl) {
 
 // boot 的最後一步：記錄結束（原廠只建一次的精靈四邊形也在裡面：SpriteRenderer.init，MapRenderer.js:622 之後每次載圖都是空轉），開始看環境。
 // 手機（DPR 2 以上）關掉畫布的 4 倍取樣：iPhone 14 Pro 全螢幕 1290×2796 要多占約 87 MB（推算，g211-phone-std OSS-RESEARCH.md），特效開時場景畫進後製緩衝根本用不到。
-// powerPreference 用 default（WebKit bug 276959：iPhone 上 high-performance 可能只剩約 20 fps）。其他值照原廠預設（Utils/WebGL.js:28-37）；電腦（DPR 1）整組照原廠。
+// powerPreference 用 default（WebKit bug 276959：iPhone 上 high-performance 可能只剩約 20 fps）。
+// phone-std 8c：preserveDrawingBuffer 開著，WebKit 另留一張整個畫布的顏色，每格多拷一次（推估 14.4 MB）；畫布自己的深度也約 14.4 MB。兩樣都不要：拍照改在畫完一格的
+// 當下取（odin-hunt-stage.mjs drawn），場景一律畫進有深度的後製緩衝再上畫布（odin-rbl-post-lazy.mjs）。其他值照原廠預設（Utils/WebGL.js:28-37）；電腦（DPR 1）整組照原廠。
 export const contextOptions = (dpr = globalThis.devicePixelRatio) => (dpr >= 2
-  ? { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'default' } : undefined);
+  ? { alpha: false, depth: false, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'default' } : undefined);
 // Renderer：Legacy 的；getContext：Utils/WebGL.js 的；parts()：我們自己只建一次東西的模組（各有 contextRestored）；on(kind)：'lost'（舞台放掉地圖）、'renewed'（新環境好了：各模組重建、要新的 base）、'dead'（建不出新環境）。
 export function watchContext({ Renderer, getContext, parts = () => [], on, doc = globalThis.document }) {
   const gl = Renderer.gl, shell = shells.get(gl), first = Renderer.canvas;

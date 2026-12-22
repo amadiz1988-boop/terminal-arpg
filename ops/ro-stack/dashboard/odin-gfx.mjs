@@ -694,7 +694,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   // 而且隔幀更新（光場是 1/16 的大模糊，30 Hz 看不出差）：手機每幀 CPU 才壓得進 3 ms（R4 實量）。沒更新的幀沿用上一張模糊結果。
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
-    const fb = on && !beforeEntities && frames % 2 === 0 ? glState.fb : null;
+    const fb = on && !beforeEntities && frames % 2 === 0 && !glState.aside ? glState.fb : null; // aside：主畫面之前多跑的子畫面（odin-hunt-stage.mjs second），不算進光場
     if (!fb) return fxRender.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     const T = ensure(gl.canvas.width, gl.canvas.height);
     frameFx = frames; gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);

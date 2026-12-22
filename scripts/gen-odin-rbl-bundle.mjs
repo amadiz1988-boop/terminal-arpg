@@ -30,11 +30,48 @@ export const GROUND_SWAPS = Object.freeze([
   [/const water = \[\],\s*mesh = \[\];/, 'const { water, mesh } = g8lGroundFloats(this, WATER_LEVEL, WATER_HEIGHT);'],
   [/mesh: new Float32Array\(mesh\),/, 'mesh: mesh.done(),'],
   [/waterMesh: new Float32Array\(water\),/, 'waterMesh: water.done(),'],
+  // phone-std 8d：圖集與光照圖用剛好的長寬（odin-rbl-worker-loads.mjs lightmapImage 的說明；上傳那一半在 groundUpload）
+  [/const ATLAS_WIDTH = Math\.pow\(2, .*\);/, 'const ATLAS_WIDTH = ATLAS_COLS * 258;'],
+  [/const ATLAS_HEIGHT = Math\.pow\(2, .*\);/, 'const ATLAS_HEIGHT = ATLAS_ROWS * 258;'],
+  [/const lightmap = this\.createLightmapImage\(\);/, 'const lightmap = g8lLightmapImage(this);'],
+  [/const l_width = Math\.pow\(2, .*\);/, 'const l_width = l_count_w * 8;'],
+  [/const l_height = Math\.pow\(2, .*\);/, 'const l_height = l_count_h * 8;'],
 ]);
 export function groundFill(code) {
   for (const [anchor] of GROUND_SWAPS) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`Ground.js: anchor moved ${anchor}`);
-  return `import { groundFloats as g8lGroundFloats } from '../../../odin-rbl-worker-loads.mjs';\n${GROUND_SWAPS.reduce((c, [a, b]) => c.replace(a, () => b), code)}`;
+  return `import { groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage } from '../../../odin-rbl-worker-loads.mjs';\n${GROUND_SWAPS.reduce((c, [a, b]) => c.replace(a, () => b), code)}`;
 }
+// phone-std 8d：主執行緒上傳的長寬與格式（和上面背景載入那一半同一組規則；沒有顏色的光照圖一格一個位元組＝gl.ALPHA）。
+export const GROUND_UPLOAD_SWAPS = Object.freeze([
+  [/const width = WebGL\.toPowerOfTwo\(Math\.round\(Math\.sqrt\(size\)\) \* 8\);/, 'const width = Math.round(Math.sqrt(size)) * 8;'],
+  [/const height = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(size\)\) \* 8\);/, 'const height = Math.ceil(Math.sqrt(size)) * 8, g8lFormat = lightmap.length === width * height ? gl.ALPHA : gl.RGBA;'],
+  [/gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, width, height, 0, gl\.RGBA, gl\.UNSIGNED_BYTE, lightmap\);/, 'gl.texImage2D(gl.TEXTURE_2D, 0, g8lFormat, width, height, 0, g8lFormat, gl.UNSIGNED_BYTE, lightmap);'],
+  [/const atlasWidth = WebGL\.toPowerOfTwo\(textureCols \* 258\);/, 'const atlasWidth = textureCols * 258;'],
+  [/const atlasHeight = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(count\)\) \* 258\);/, 'const atlasHeight = Math.ceil(Math.sqrt(count)) * 258;'],
+]);
+export function groundUploadFill(code) {
+  for (const [anchor] of GROUND_UPLOAD_SWAPS) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`Renderer/Map/Ground.js: anchor moved ${anchor}`);
+  return GROUND_UPLOAD_SWAPS.reduce((c, [a, b]) => c.replace(a, () => b), code);
+}
+export const groundUpload = { name: 'g8l-ground-upload', transform(code, id) {
+  return id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/Map/Ground.js') ? groundUploadFill(code) : null;
+} };
+// phone-std 8d：角色圖集先小後大。索引圖集原本一開始就配 2 層（SpriteAtlas.js:332，2048²×2＝8.4 MB）、彩色圖集 1 層（:333，1024²×4 B＝4.2 MB）；
+// 改成索引 1 層、彩色等到真的有彩色幀要放才配。滿了照原廠的加倍（nextLayer）。
+export const SPRITE_ATLAS_SWAPS = Object.freeze([
+  [/this\.allocate\(Math\.min\(layers, this\.maxLayers\)\);\n\t\}/, 'this.g8lLater = layers === 0; // 還沒有東西：先放 1×1 佔位，第一張要進來才配（nextLayer）\n\t\tthis.allocate(Math.min(layers || 1, this.maxLayers));\n\t}'],
+  [/gl\.texStorage3D\(gl\.TEXTURE_2D_ARRAY, 1, this\.rgba \? gl\.RGBA8 : gl\.R8, this\.size, this\.size, layers\);/, 'const g8lSize = this.g8lLater ? 1 : this.size;\n\t\tgl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, this.rgba ? gl.RGBA8 : gl.R8, g8lSize, g8lSize, layers);'],
+  [/\tnextLayer\(\) \{\n/, '\tnextLayer() {\n\t\tif (this.g8lLater) {\n\t\t\tthis.g8lLater = false;\n\t\t\tthis.gl.deleteTexture(this.texture);\n\t\t\tthis.texture = null;\n\t\t\tthis.capacity = 0;\n\t\t\tthis.allocate(1);\n\t\t}\n'],
+  [/_index = new ArrayAtlas\(gl, false, 2048, 2, 16\);/, '_index = new ArrayAtlas(gl, false, 2048, 1, 16);'],
+  [/_rgba = new ArrayAtlas\(gl, true, 1024, 1, 16\);/, '_rgba = new ArrayAtlas(gl, true, 1024, 0, 16);'],
+]);
+export function spriteAtlasFill(code) {
+  for (const [anchor] of SPRITE_ATLAS_SWAPS) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`SpriteAtlas.js: anchor moved ${anchor}`);
+  return SPRITE_ATLAS_SWAPS.reduce((c, [a, b]) => c.replace(a, () => b), code);
+}
+export const spriteAtlas = { name: 'g8l-sprite-atlas', transform(code, id) {
+  return id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/SpriteAtlas.js') ? spriteAtlasFill(code) : null;
+} };
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
@@ -90,7 +127,7 @@ export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, spriteAtlas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
