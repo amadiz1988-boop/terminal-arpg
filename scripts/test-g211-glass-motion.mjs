@@ -260,17 +260,17 @@ test('batch 2 keeps every key in place: marked numbers and bars measure the same
   assert.deepEqual(await rects(true), await rects(false));
 });
 
-test('edge light: 沉浸 lights Aurora, HP under 30 % lights Sunset brighter the lower, a dash or 30 % and up clears it', { timeout: 60000 }, async () => {
+test('edge light: 沉浸 lights nothing (使用者 12/23), HP under 30 % lights Sunset brighter the lower, a dash or 30 % and up clears it', { timeout: 60000 }, async () => {
   const { ctx, page } = await open();
   try {
     const edge = async () => { await settle(page); return page.evaluate(() => { const s = getComputedStyle(document.body, '::after');
       return { low: document.documentElement.hasAttribute('data-gm-hp-low'), opacity: Number(s.opacity), c1: s.getPropertyValue('--gm-c1').trim() }; }); };
     assert.deepEqual(await edge(), { low: false, opacity: 0, c1: 'rgb(255, 122, 217)' });
     await page.evaluate(() => document.querySelector('.odin-fs-immersive').setAttribute('aria-pressed', 'true'));
-    assert.equal((await edge()).opacity, 1, 'immersive lights the edge');
+    assert.equal((await edge()).opacity, 0, 'immersive leaves the edge dark');
     await write(page, 'topBarHp', '29%');
     const at29 = await edge();
-    assert.equal(at29.low, true); assert.equal(at29.c1, 'rgb(255, 154, 60)', 'Sunset wins over Aurora');
+    assert.equal(at29.low, true); assert.equal(at29.c1, 'rgb(255, 154, 60)', 'Sunset');
     assert.ok(at29.opacity < 0.5, `in 沉浸 too the light follows HP (${at29.opacity})`);
     await page.evaluate(() => document.querySelector('.odin-fs-immersive').setAttribute('aria-pressed', 'false'));
     const dim = (await edge()).opacity;
