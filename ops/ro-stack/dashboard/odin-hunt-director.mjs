@@ -314,9 +314,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       if (picking) for (const e of t.path?.() ?? []) { if (low(e) && !stand(e)) return 'stand'; if (!sees(e, up(p, 0.8), over ? 2 : 0, over ? 10 : 8, e[2] - p[2] > 6)) return 'sight'; }
     }
     const e = t.edge?.(); if (e && part(frameBox(v, e, bulk(t.c), a)) < 0.12) return 'edge'; // 前景的那隻當框：至少有一成多在畫面裡
-    if (t.pov) return '';
-    const dim = unread(v, level); if (dim) return dim;
-    return '';
+    return t.pov ? '' : unread(v, level);
   }
   const valid = (t, now) => Boolean(t) && why(t, now) === '';
   // 再排：離配額目標差最多的優先；同一條線已連播 2 鏡的不選；新目標的固定開場是寬 → 緊 → 反應（規則 6）。
@@ -712,7 +710,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     },
     optics: () => optic,
     diagnostics: now => ({ on, shot: dep ? `X:${dep.plan.variant}` : take ? (sliding(now ?? lastTick) ? `G:${take.id}` : take.id) : null, // G:＝正滑向這一鏡
-       rig: dep ? dep.rig ?? 'F' : take?.rig ?? null, foe, departing: Boolean(dep), variant: dep?.plan.variant ?? null, seg: dep?.seg ?? null, pip: Boolean(dep?.pip),
+       rig: dep ? dep.rig ?? 'F' : take?.rig ?? null, foe, bodies: [body('hero'), foe === null ? null : body(foe)], departing: Boolean(dep), variant: dep?.plan.variant ?? null, seg: dep?.seg ?? null, pip: Boolean(dep?.pip),
       departures, kills, wings: wings.length, comic: comic?.out.id ?? null, comicBeat: comic?.out.beat ?? null, comics, focus: optic.dof.strength > 0 ? optic.dof.dir : 'deep', cutsIn10: now === undefined ? cuts.length : cutsIn10(now), shares: now === undefined ? null : Object.fromEntries(Object.keys(QUOTA).map(k => [k, +share(k, now).toFixed(3)])), ...counts }),
   };
 }

@@ -22,6 +22,7 @@ import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
+import entityAttachments from './vendor/rbl/Renderer/Entity/EntityAttachments.js';
 import Models from './vendor/rbl/Renderer/Map/Models.js';
 import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
@@ -261,12 +262,13 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const tops = (x, y) => { if (!top || x < 0 || y < 0 || x >= topW) return 0; const v = top[y * topW + x]; return v > -1e8 ? Math.max(0, v - safe(() => Altitude.getCellHeight(x, y), 0)) : 0; };
   const safe = (fn, fallback) => { try { const v = fn(); return Number.isFinite(v) ? v : fallback; } catch { return fallback; } };
-  // 圖有多大（camera-polish 3）：原廠每畫完一個角色的身體，boundingRect 還是那張圖的像素（接著才換成螢幕座標，EntityRender.js:313）——這時記下來，導演取景與「誰蓋住誰」用（換算與出處見 spriteSize）。
-  const bodies = new WeakMap(), drawBody = Entity.prototype.renderEntity; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .apply(this)
-  Entity.prototype.renderEntity = function renderMeasured(...args) {
-    const r = drawBody.apply(this, args), b = this.boundingRect;
-    if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const was = bodies.get(this), at = Renderer.tick; bodies.set(this, { at, size: spriteSize(b, this.xSize, this.ySize, this.objecttype === Entity.TYPE_PC, was?.size, at - (was?.at ?? 0)) }); }
-    return r;
+  // 圖有多大（camera-polish 3）：原廠每畫完一個角色的身體就畫牠的附掛圖（EntityRender.js:130-131），那時 boundingRect 還是那張圖的像素（接著才換成螢幕座標，:313）——這時記下來，導演取景與「誰蓋住誰」用（換算與出處見 spriteSize）。
+  // 掛在附掛圖管理器共用的 render：renderEntity 是每個實體自己帶一份（:1167），包原型不會被叫到，而且人形影子（odin-actor-shadow.mjs watch）也在包它。
+  const bodies = new WeakMap(), owner = {}; entityAttachments.call(owner); const attached = Object.getPrototypeOf(owner.attachments), drawAttached = attached.render;
+  attached.render = function renderMeasured(tick) {
+    const e = this.entity, b = e.boundingRect;
+    if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const was = bodies.get(e), at = Renderer.tick; bodies.set(e, { at, size: spriteSize(b, e.xSize, e.ySize, e.objecttype === Entity.TYPE_PC, was?.size, at - (was?.at ?? 0)) }); }
+    return drawAttached.call(this, tick);
   };
   const reel = createReel({ hero: () => Session.Entity?.position }); // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣
   director = reel.wrap(createHuntDirector({

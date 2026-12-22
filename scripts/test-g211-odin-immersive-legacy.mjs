@@ -339,11 +339,17 @@ const theHole = async page => {
   for (const h of small) { assert.deepEqual([h.mode, h.blend], [h.dither, false], 'the small picture: a dithered hole, no second blended pass'); assert.deepEqual([h.got.uOccluderFadeRadius, h.got.uOccluderFadeOpacity, h.got.uOccluderFadeStrength], [[3.5], [0.1], [1]]); h.eye.forEach((v, i) => near(h.got.uOccluderFadeEye[i], v, 'from the small picture\'s own eye', 0.01)); assert.deepEqual(h.got.uOccluderFadeFocus, h.focus); }
   await page.evaluate(() => { window.fadeOn = false; }); assert.equal((await passes()).holes.filter(h => h.own).length, 0, 'the player turned it off: no hole in the small picture either');
 };
-// 圖有多大（camera-polish 3）: what Legacy just drew of each body (its boundingRect in the sprite's own pixels) is what the director frames by: a hero three times as wide steps the camera back.
+// 圖有多大（camera-polish 3）: the director frames by what Legacy just drew of each body: its boundingRect in the picture's own pixels, read between the body and its attachments. Legacy's own Entity.render runs whole
+// (EntityRender.js:91-135: a fresh box, the body, the attachments, then the box goes to screen pixels); only the pictures are stood in, as this page has no sprite files. What the director does with it: test-g211-odin-hunt-read.mjs.
 const theBodies = async page => {
-  const run1 = async wide => { await page.evaluate(async k => { const { default: Session } = await import('/vendor/rbl/Engine/SessionStorage.js'), { default: Renderer } = await import('/vendor/rbl/Renderer/Renderer.js'); window.bodyDraws = 0; const E = Object.getPrototypeOf(Session.Entity); window.drawBodies ??= tick => { void tick; Object.assign(Session.Entity.boundingRect, { x1: -17.5 * window.wide, x2: 17.5 * window.wide, y1: 61, y2: -5 }); try { Session.Entity.renderEntity(); } catch { /* no sprite in this page: only the measuring wrapper matters */ } }; window.wide = k; void E; void Renderer; }, wide);
-    await page.evaluate(() => { window.mob(20, 152, 150); window.hp(1); }); const far = []; for (let i = 0; i < 24; i++) { await fight(page, 20, 500); const c = await cam(page); if (/^N[13]$/.test(c.d.shot)) far.push(c.zoom); } return far; };
-  await directorOn(page); const slim = await run1(1), wide = await run1(3); assert.ok(slim.length && wide.length, `前提：越肩或反打都播過（${slim.length}、${wide.length}）`); assert.ok(Math.min(...wide) > Math.max(...slim) * 1.25, `三倍寬的主角，鏡頭要退遠：${Math.max(...slim)} → ${Math.min(...wide)}`);
+  await directorOn(page); await page.evaluate(() => { window.mob(20, 152, 150); window.hp(1); }); await fight(page, 20, 1300);
+  const seen = () => page.evaluate(() => window.stage.diagnostics().immersive.bodies); assert.deepEqual(await seen(), [null, null], 'nothing drawn yet: the director takes its defaults');
+  await page.evaluate(async () => { const { default: Session } = await import('/vendor/rbl/Engine/SessionStorage.js'), { default: EntityManager } = await import('/vendor/rbl/Renderer/EntityManager.js'), { default: Camera } = await import('/vendor/rbl/Renderer/Camera.js'); window.attached = 0;
+    const both = [[Session.Entity, 35, 61], [EntityManager.get(20), 98, 70]]; for (const [e, wide, top] of both) { e.renderEntity = function () { Object.assign(this.boundingRect, { x1: -wide / 2, x2: wide / 2, y1: top, y2: -5 }); }; e.attachments.renderAttachment = () => { window.attached++; return false; }; e.attachments.list = [{ renderBefore: false }]; }
+    window.drawBodies = () => { for (const [e] of both) e.render(Camera.modelView, Camera.projection); }; });
+  await page.clock.runFor(200);
+  const [hero, foe] = await seen(); [0.5 + 0.2, (61 / 175) * 5 + 0.2 + 0.65].forEach((v, i) => near(hero[i], v, `the hero, in cells: his head and cloak are other pictures ${hero}`, 0.01)); [1.4, 2.2].forEach((v, i) => near(foe[i], v, `the monster, as drawn ${foe}`, 0.01));
+  assert.ok(await page.evaluate(() => window.attached) >= 10, 'Legacy still draws the attachments');
 };
 
 // R18 實掛: Legacy turns its hover pick back on after every same-map teleport and map load (MapRenderer.js:254, :658), the fly wing's 1.6 s rhythm.
@@ -401,7 +407,8 @@ const MUTANTS = {
   '打洞（camera-polish 5）: on although the player turned it off': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLE', 'target === pip ? HOLE'), theHole],
   '打洞（camera-polish 5）: the hole looks from the main camera': [mutate(HUNT, 'glMatrix.mat4.invert(eyeOf, Camera.modelView);', ''), theHole],
   '圖有多大（camera-polish 3）: never measured': [mutate(HUNT, "body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null,", ''), theBodies],
-  '圖有多大（camera-polish 3）: Legacy\'s own drawing is lost': [mutate(HUNT, 'const r = drawBody.apply(this, args), b = this.boundingRect;', 'const r = undefined, b = this.boundingRect;'), theBodies],
+  '圖有多大（camera-polish 3）: Legacy\'s own drawing is lost': [mutate(HUNT, 'return drawAttached.call(this, tick);', ''), theBodies],
+  '圖有多大（camera-polish 3）: hung on the prototype\'s renderEntity (each entity has its own: never called)': [mutate(HUNT, 'attached.render = function renderMeasured(tick) {\n    const e = this.entity,', 'Entity.prototype.renderEntity = function renderMeasured(tick) {\n    const e = this,'), theBodies],
   '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); }'), thePip],
   '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip) { place(show.pipBig); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]);', 'if (show.pip) { place(show.pipBig);'), thePip],
   '子母畫面（camera-polish）: a kill in flight does not enlarge it': [mutate(HUNT, 'place(show.pipBig);', 'place();'), thePip],
