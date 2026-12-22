@@ -4,6 +4,8 @@
 // 畫在 odin-glass-splat-gl.mjs、接 Legacy 真物件在 odin-glass-splat-stage.mjs；掛在玻璃上的接口是 odin-glass.mjs over()。
 // 座標：x＝uv × 寬高比、y＝uv（往上），長度以畫布高為 1（同 odin-glass pushedDrops）。大小再乘 √寬高比：不同比例的手機佔畫面的份量一樣。
 // 原廠對照：roBrowser／原版客戶端沒有東西會黏在鏡頭上；沿用的是怪自己的 SPR／ACT。
+import { createBody } from './odin-glass-splat-body.mjs';
+import { ROW, stretch } from './odin-glass-splat-mesh.mjs';
 import { CELL, clamp, cutUp, mix, smooth } from './odin-glass-splat-mob.mjs';
 
 export const SPLAT = Object.freeze({
@@ -93,7 +95,7 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
   const list = []; let calm = false;
   // q：planStrike 的一筆；aim()：起飛那一刻從哪裡來 { x, y, k }（k＝那時看起來是撞上時的幾倍大；鏡頭會動，所以要飛了才問）；col：果汁色；cell：圖集哪一格（貼扁的圖備好了才有）
   function add(q, { from: aim, col, asp }) {
-    if (list.length >= SPLAT.max) return null; const from = typeof aim === 'function' ? aim() : aim, mob = q.kind === 'mob', { hw = q.R, hh = q.R, piece } = q, tilt = mob ? rnd.in(0.05, piece.cut ? 0.2 : 0.36) * rnd.sign() : 0, chord = piece?.chord, c = Math.cos(tilt), sn = Math.sin(tilt), out = (x, y) => [(c * x * hw - sn * y * hh) * 1.26, (sn * x * hw + c * y * hh) * 0.84]; // 切過的轉少一點：切口還看得出是那一刀的方向
+    if (list.length >= SPLAT.max) return null; const from = typeof aim === 'function' ? aim() : aim, mob = q.kind === 'mob', { hw = q.R, hh = q.R, piece } = q, tilt = mob ? q.turn ?? rnd() * TAU : 0, chord = piece?.chord, c = Math.cos(tilt), sn = Math.sin(tilt), out = (x, y) => [(c * x * hw - sn * y * hh) * 1.26, (sn * x * hw + c * y * hh) * 0.84]; // 切過的轉少一點：切口還看得出是那一刀的方向
     const s = { kind: q.kind, piece: piece ?? null, col, cell: null, box: null, turned: false, asp, x0: q.x, y0: q.y, x: q.x, y: q.y, R: q.R, hw, hh, run: q.run, seed: rnd(), wait: q.at ?? 0, age: 0, until: q.until ?? Infinity, fly: rnd.in(...SPLAT.fly) * (from.k > 0.45 ? 0.75 : 1), from, aim: typeof aim === 'function' ? aim : null, t: -1, tilt, spin: rnd.sign() * rnd.in(0.9, 1.4) * TAU,
       stick: rnd.in(...SPLAT.stick) + (mob ? 0.3 : 0), life: rnd.in(...SPLAT.life), slip: 0, gone: 0, v: 0, want: 0, hold: 0, go: false, st: 1, stv: 0, mass: 1, film: 0, thin: 0, dry: 0, off: null, grip: 1, dead: false, back: 0, side: 0, rubbed: -1, smear: null, veil: 0, said: false };
     s.life = Math.max(1.5, Math.min(s.life, s.until - s.wait - s.fly - (mob ? SPLAT.peelS : SPLAT.dryS))); // 晚到的早一點開始收：全部在同一個時限前清空
@@ -103,9 +105,23 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
       : [[0, 0, 1], [rnd.in(0.2, 0.5) * rnd.sign(), rnd.in(-0.5, -0.2), rnd.in(0.5, 0.7)], [rnd.in(-0.3, 0.3), rnd.in(0.25, 0.5), rnd.in(0.45, 0.62)]].map(b => b.map(v => v * q.R));
     s.far = Array.from({ length: n }, (_, i) => { const a = turn + (i + rnd.in(-0.32, 0.32)) * TAU / n, k = Math.round((a / TAU % 1) * 8), [x, y] = mob ? rim(k) : [Math.cos(a) * q.R, Math.sin(a) * q.R], L = Math.hypot(x, y) || 1, d = mob ? L + q.R * rnd.in(0.22, 0.75) : q.R * rnd.in(1.3, 2.05); return { x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, r: q.R * (mob ? rnd.in(0.06, 0.16) : rnd.in(0.15, 0.34)), drip: rnd.in(0.25, 1.5), v: rnd.in(0.03, 0.09), keep: 1, down: 0 }; }); // 濺開的小滴（單顆不到怪的四分之一）：小的先往下掉
     s.drips = chord ? [rnd.in(0.1, 0.38), rnd.in(0.62, 0.9)].map(k => { const [x, y] = out(mix(chord[0][0], chord[1][0], k), mix(chord[0][1], chord[1][1], k)); return { x, y, r: q.R * rnd.in(0.055, 0.1), wait: rnd.in(0.2, 0.8), v: q.R * rnd.in(0.35, 0.8), long: 0, most: q.R * rnd.in(0.7, 1.5) }; }) : []; // 切口流下來的果汁
+    if (mob) { s.heavy = q.heavy ?? clamp((Math.max(hw, hh) / Math.sqrt(asp) - 0.06) / 0.1); s.fate = q.fate ?? rnd.pick(s.heavy > 0.5 ? ['slide', 'slide', 'hang'] : ['hang', 'hang', 'slide', 'drop']); s.mesh = s.soft = s.trail = null; }
     list.push(s); list.sort((a, b) => a.wait + a.fly - b.wait - b.fly); return s;
   }
-  function land(s, { asp, clear }) { s.t = 0; s.x = s.x0; s.y = s.y0; if (!s.said) { s.said = true; on.hit?.(s); } if (s.veil > 0.05) clear?.(s.x / asp, s.y, s.x / asp, s.y, s.hw * 0.9); }
+  // 撞上：從這一刻的速度與角度開始算軟的身體；果汁從接觸區的邊往外擠，切口那一側、衝過去的那一側擠得多
+  function smack(s) {
+    const a = flight(s), b = flight({ ...s, at: 0.96 }), k = clamp(0.8 / (Math.hypot(a.x - b.x, a.y - b.y) / (0.04 * s.fly) || 1), 0, 1), flow = [(a.x - b.x) / (0.04 * s.fly) * k, (a.y - b.y) / (0.04 * s.fly) * k], way = Math.atan2(flow[1], flow[0]), c = s.piece.cut, open = c ? Math.atan2(c.side * c.ny, -c.side * c.nx) + s.tilt : null;
+    s.soft = createBody(s.mesh, { hw: s.hw, hh: s.hh, x: a.x, y: a.y, turn: s.tilt, flow, rnd, heavy: s.heavy, fate: s.fate, life: s.life + SPLAT.peelS }); s.trail = new Map(); const body = s.soft, U = s.mesh, more = dir => 0.55 + 0.75 * Math.max(0, Math.cos(dir - way)) + (open === null ? 0 : 0.95 * Math.max(0, Math.cos(dir - open)));
+    const rim = dir => { let best = -9, at = 0; for (const i of body.ids) { const v = (body.X[i] - s.x0) * Math.cos(dir) + (body.Y[i] - s.y0) * Math.sin(dir); if (v > best && U.D[i] > 0.02) { best = v; at = i; } } return at; };
+    s.ooze = Array.from({ length: 6 }, (_, n) => { const dir = way + (n + rnd.in(-0.35, 0.35)) * TAU / 6, i = rim(dir); return { i, dir, r: s.R * rnd.in(0.07, 0.12) * more(dir), x: body.X[i], y: body.Y[i] }; });
+    s.far = Array.from({ length: 5 }, () => { const dir = (open !== null && rnd() < 0.4 ? open : way) + rnd.in(-1.1, 1.1), d = Math.max(s.hw, s.hh) * rnd.in(1.15, 1.9); return { x: s.x0 + Math.cos(dir) * d, y: s.y0 + Math.sin(dir) * d, r: s.R * rnd.in(0.05, 0.13), drip: rnd.in(0.25, 1.5), v: rnd.in(0.03, 0.09), keep: 1, down: 0 }; });
+  }
+  // 滑過的地方留下痕：每一列記住接觸區掃過的左右兩邊；身體離開之後慢慢乾
+  function smear(s, dt) {
+    const b = s.soft; for (const [n, r] of s.trail) { if (!r.on) r.wet -= dt * 0.38; r.on = false; if (r.wet <= 0) s.trail.delete(n); }
+    if (b.t < 0.35) return; const top = Math.floor((b.y + b.reach * 1.6) / ROW); for (let n = Math.floor((b.y - b.reach * 1.6) / ROW); n <= top; n++) { const p = b.span((n + 0.5) * ROW), r = s.trail.get(n); if (!p) continue; const mid = (p[0] + p[1]) / 2, half = (p[1] - p[0]) * 0.36; if (r) { r.a = Math.min(r.a, mid - half); r.b = Math.max(r.b, mid + half); r.wet = Math.min(1, r.wet + dt * 6); r.on = true; } else s.trail.set(n, { n, a: mid - half, b: mid + half, wet: 0.4, on: true }); }
+  }
+  function land(s, { asp, clear }) { s.t = 0; s.x = s.x0; s.y = s.y0; if (s.mesh) { s.at = 1; smack(s); } if (!s.said) { s.said = true; on.hit?.(s); } if (s.veil > 0.05) clear?.(s.x / asp, s.y, s.x / asp, s.y, s.hw * 0.9); }
   function step(dt, env) {
     for (const s of list) { advance(s, dt, env); s.age += dt; const left = s.until - s.age; if (left < 1.6) s.film = Math.min(s.film, Math.max(0, left / 1.6)); if (left <= 0) s.dead = true; } // 痕在最後 1.6 秒慢慢淡掉；時限到一定清掉
     for (let i = list.length - 1; i >= 0; i--) if (list[i].dead) list.splice(i, 1);
@@ -118,6 +134,7 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
     s.t += dt; s.back += dt; if (s.smear && (s.smear.a -= dt / 0.9) <= 0) s.smear = null; s.thin = Math.min(1, s.thin + rain * dt / 3.4); s.veil = fog(s.x / asp, s.y);
     for (const b of s.far) { if (s.t < b.drip) continue; b.v = Math.min(0.4, b.v + (0.05 + 0.5 * rain) * dt); b.down += b.v * dt; b.keep = Math.max(0, b.keep - dt * (0.42 + 1.3 * rain)); }
     for (const b of s.drips) if (s.t > b.wait && b.long < b.most) b.long += b.v * (0.35 + 0.65 * Math.sin(s.t * 3 + b.x * 90) ** 2) * (1 + rain) * dt; // 也是走走停停
+    if (s.soft) { const b = s.soft; b.step(dt); s.x = b.x; s.y = b.y; smear(s, dt); for (const o of s.ooze) { const k = Math.min(1, dt * (s.t < 0.3 ? 40 : 5)); o.x += (b.X[o.i] - o.x) * k; o.y += (b.Y[o.i] - o.y) * k; if (s.t > 0.6) o.r *= Math.exp(-dt / 3.2); } if (b.y < -0.5 && !s.trail.size) s.dead = true; return; }
     if (s.off !== null) { const free = smooth(0.5, 0.66, s.off); s.off += dt / SPLAT.peelS; s.v += (0.04 + 3.4 * free) * dt; s.y -= s.v * dt; s.x += s.push * free * dt; if (s.off >= 1 || s.y < -0.3) { if (s.film < 0.03) s.dead = true; else s.y = Math.min(s.y, -0.3); } s.film *= Math.exp(-dt / 0.5); return; } // 剝落：先從上緣掀開（著色器的摺線），整片離開玻璃才翻著掉下去；痕很快乾掉
     if (s.t > s.stick && !s.dry) {
       s.hold -= dt; const late = clamp((s.t - s.stick) / 4);
@@ -161,8 +178,8 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
 // ---- 這一刻每一塊的樣子 ----
 // 飛行：在鏡頭空間走直線、加一點往上拋，所以看起來是「小小的 → 最後幾格突然變大」
 export function flight(s) {
-  const p = clamp(s.at ?? 0), k = 1 / (1 / s.from.k + (1 - 1 / s.from.k) * p); // 看起來的倍率＝1 ÷ 距離
-  return { k, x: (s.from.x * (1 - p) / s.from.k + s.x0 * p) * k, y: (s.from.y * (1 - p) / s.from.k + s.y0 * p + 0.30 * 4 * p * (1 - p)) * k, turn: s.tilt + s.spin * (1 - p) };
+  const p = clamp(s.at ?? 0), k = 1 / (1 / s.from.k + (1 - 1 / s.from.k) * p), dx = s.x0 - s.from.x, dy = s.y0 - s.from.y, short = s.mesh ? 0.045 / (Math.hypot(dx, dy) || 1) : 0, tx = s.x0 - dx * short, ty = s.y0 - dy * short; // k：看起來的倍率＝1 ÷ 距離；short：軟的那幾塊撞上之後還會往前衝一段，先扣掉
+  return { k, x: (s.from.x * (1 - p) / s.from.k + tx * p) * k, y: (s.from.y * (1 - p) / s.from.k + ty * p + 0.30 * 4 * p * (1 - p)) * k, turn: s.tilt + s.spin * (1 - p) };
 }
 const cutOf = (s, dt) => { if (s.cut === undefined) return 1; s.cutAt = (s.cutAt ?? 0) + dt; if (s.cutAt >= s.cut) s.dead = true; return 1 - clamp(s.cutAt / s.cut); };
 export const ROWS = 10; // 每塊 10 個 vec4（odin-glass-splat-gl.mjs uS）
@@ -171,27 +188,27 @@ export function pack(splats, { asp, dt = 0, slots }, S, B, X) {
   let n = 0; const show = splats.list.filter(s => s.wait <= 0 && (s.kind !== 'mob' || s.cell !== null)).slice(0, SPLAT.max), m = 0.012, calm = splats.isCalm(); // m：陰影露在外面的寬度
   const frame = (b, i) => { if (b[2] < b[0]) X.fill(0, i * 4, i * 4 + 4); else X.set([(b[0] - m) / asp, b[1] - m, (b[2] + m) / asp, b[3] + m], i * 4); };
   for (const s of show) {
-    const o = n * ROWS * 4, mob = s.kind === 'mob', fly = s.t < 0, f = fly ? flight(s) : null, t = Math.max(0, s.t); let bi = n * SPLAT.balls * 4, count = 0, box = [9, 9, -9, -9], under = [9, 9, -9, -9];
+    const soft = s.kind === 'mob' && s.mesh, o = n * ROWS * 4, mob = s.kind === 'mob', fly = s.t < 0, f = fly ? flight(s) : null, t = Math.max(0, s.t); let bi = n * SPLAT.balls * 4, count = 0, box = [9, 9, -9, -9], under = [9, 9, -9, -9];
     const wide = (b, x, y, rx, ry) => [Math.min(b[0], x - rx), Math.min(b[1], y - ry), Math.max(b[2], x + rx), Math.max(b[3], y + ry)], reach = (x, y, rx, ry = rx) => { box = wide(box, x, y, rx, ry); }, trace = (x, y, r) => { under = wide(under, x, y, r, r); };
     const ball = (x, y, r, st = 1) => { if (count >= SPLAT.balls || r <= 0.0004) return; B[bi++] = x; B[bi++] = y; B[bi++] = r; B[bi++] = st; count++; reach(x, y, r * 1.25, r * st * 1.25); };
     let x = s.x, y = s.y, sx = 1, sy = 1, turn = s.tilt, k = 1, press = 0, alpha = cutOf(s, dt), spark = 0, stun = 0, fold = 2, drag = 0;
     if (fly) { ({ x, y, k } = f); turn = f.turn; sx = sy = k; if (!mob) { ball(x, y, s.R * 0.86 * k); ball(x - (s.x0 - s.from.x) * 0.05 * k, y - (s.y0 - s.from.y) * 0.05 * k - 0.3 * s.R * k, s.R * 0.5 * k); } } else {
       const w = Math.sqrt(s.st), melt = 1 - 0.66 * smooth(0, 0.95, s.dry), peel = s.off ?? 0, free = smooth(0.5, 0.7, peel);
-      if (mob) { [sx, sy] = squash(calm ? 9 : t); press = (calm ? 1 : smooth(0, 0.07, t)) * (1 - smooth(0.42, 0.62, peel)); drag = calm ? 0 : clamp((s.st - 1) * 3.4, -0.4, 1); stun = s.piece.face ? (calm ? 0 : smooth(0.1, 0.3, t) * smooth(2.7, 2.2, t)) : 0; if (s.off !== null) { fold = mix(mix(1.15, -1.3, smooth(0, 0.62, peel)), 2, free); drag *= 1 - smooth(0, 0.3, peel); k = 1 - 0.34 * free; turn += s.push * 22 * free * free; sx = mix(sx, 1, free); sy = mix(sy, 0.9, free); alpha *= smooth(1, 0.8, peel); } }
+      if (mob && !soft) { [sx, sy] = squash(calm ? 9 : t); press = (calm ? 1 : smooth(0, 0.07, t)) * (1 - smooth(0.42, 0.62, peel)); drag = calm ? 0 : clamp((s.st - 1) * 3.4, -0.4, 1); stun = s.piece.face ? (calm ? 0 : smooth(0.1, 0.3, t) * smooth(2.7, 2.2, t)) : 0; if (s.off !== null) { fold = mix(mix(1.15, -1.3, smooth(0, 0.62, peel)), 2, free); drag *= 1 - smooth(0, 0.3, peel); k = 1 - 0.34 * free; turn += s.push * 22 * free * free; sx = mix(sx, 1, free); sy = mix(sy, 0.9, free); alpha *= smooth(1, 0.8, peel); } }
       else { sx = bounce(t, calm ? 0 : 0.4) / w; sy = bounce(Math.max(0, t - 0.03), calm ? 0 : 0.25) * s.st; }
       if (calm) alpha *= smooth(0, 0.5, t) * smooth(3.6, 2.9, t);
       const e = calm ? 1 : out3(t / 0.11), over = calm ? 1 : 1 + 0.1 * Math.sin(Math.PI * clamp((t - 0.06) / 0.24)), body = s.mass * melt * (s.off === null ? 1 : Math.max(0, 1 - 1.7 * peel)), spread = mob ? [sx / 1.26, sy / 0.84] : [sx, sy];
-      if (y > -0.4) for (const [i, b] of s.near.entries()) { const apart = 1 + (i ? 1.5 * s.dry : 0), lag = i === 2 && !mob ? 1.8 * s.R * (s.st - 1) : 0; ball(x + b[0] * spread[0] * apart, y + (b[1] * spread[1] + lag) * apart, b[2] * body * mix(0.55, 1, e), !mob && sy / sx > 1 ? Math.min(1.5, sy / sx) : 1); }
-      if (y > -0.4 && !calm) for (const b of s.drips) if (b.long > 0) { const r = b.r * body, bx = x + b.x, by = y + b.y; ball(bx, by - b.long, r * 1.2, 1.25); ball(bx, by - b.long * 0.5, r * 0.62, Math.max(1, b.long * 0.44 / Math.max(1e-4, r * 0.62))); } // 一條細的＋最下面圓圓一顆
+      if (soft) for (const q of s.ooze) { const g = out3((t - s.soft.when[q.i]) / 0.13) * alpha; ball(q.x + Math.cos(q.dir) * q.r * 0.45 * g, q.y + Math.sin(q.dir) * q.r * 0.45 * g, q.r * g); } else if (y > -0.4) for (const [i, b] of s.near.entries()) { const apart = 1 + (i ? 1.5 * s.dry : 0), lag = i === 2 && !mob ? 1.8 * s.R * (s.st - 1) : 0; ball(x + b[0] * spread[0] * apart, y + (b[1] * spread[1] + lag) * apart, b[2] * body * mix(0.55, 1, e), !mob && sy / sx > 1 ? Math.min(1.5, sy / sx) : 1); }
+      if (y > -0.4 && !calm && !soft) for (const b of s.drips) if (b.long > 0) { const r = b.r * body, bx = x + b.x, by = y + b.y; ball(bx, by - b.long, r * 1.2, 1.25); ball(bx, by - b.long * 0.5, r * 0.62, Math.max(1, b.long * 0.44 / Math.max(1e-4, r * 0.62))); } // 一條細的＋最下面圓圓一顆
       for (const b of s.far) { const m = e * over; ball(mix(s.x0, b.x, m), mix(s.y0, b.y, m) - b.down, b.r * Math.sqrt(b.keep) * mix(0.5, 1, e) * (1 - 0.7 * s.dry), 1 + Math.min(0.6, b.down > 0 ? b.v * 4 : 0)); }
       spark = Math.sin(Math.PI * clamp((s.dry - 0.42) / 0.58)); if (s.dry) alpha *= smooth(1, 0.62, s.dry); // 先縮小、變透明，最後剩幾顆小亮點
     }
     for (; count < SPLAT.balls; count++) { B[bi++] = 0; B[bi++] = 0; B[bi++] = 0; B[bi++] = 1; }
-    const hw = s.hw * k, hh = s.hh * k; if (mob) { const [a, b] = fly ? [s.hw * k, s.hh * k] : [hw * sx, hh * sy], c = Math.abs(Math.cos(turn)), d = Math.abs(Math.sin(turn)); reach(x, y, (a * c + b * d) * 1.14, (a * d + b * c) * (1.14 + 0.4 * Math.max(0, drag))); if (stun > 0) reach(x, y + hh * sy + 0.02, hw * 1.25, 0.035); }
+    const hw = s.hw * k, hh = s.hh * k; if (mob && !soft) { const [a, b] = fly ? [s.hw * k, s.hh * k] : [hw * sx, hh * sy], c = Math.abs(Math.cos(turn)), d = Math.abs(Math.sin(turn)); reach(x, y, (a * c + b * d) * 1.14, (a * d + b * c) * (1.14 + 0.4 * Math.max(0, drag))); if (stun > 0) reach(x, y + hh * sy + 0.02, hw * 1.25, 0.035); }
     const w0 = mob ? 0.56 * s.hw : 0.8 * s.R, top = Math.min(s.y0, Math.max(0, y) + SPLAT.trail), g = s.smear, slot = mob && slots ? slots(s.cell) : null;
     if (s.film > 0.003) for (const x of [s.x0, s.x0 + s.side]) { trace(x, top, w0 + 0.018); trace(x, Math.max(0, y), w0 + 0.018); } if (g) { trace(g.ax, g.ay, s.R * 0.8); trace(g.bx, g.by, s.R * 0.8); } if (!fly && t < 0.26 && !calm) trace(x, y, Math.max(s.hw, s.hh) * 2.8);
-    S.set([x, y, s.R * k, mob ? 1 : 0, ...s.col, alpha, fly ? 1 : sx, fly ? 1 : sy, turn, press, s.x0, s.y0, w0, s.film, s.seed, Math.min(1, s.thin + 0.75 * s.dry), spark, s.turned ? 1 : 0], o);
-    if (slot) S.set([slot[0] + s.box[0] * slot[2], slot[1] + s.box[1] * slot[3], s.box[2] * slot[2], s.box[3] * slot[3]], o + 20); else S.fill(0, o + 20, o + 24);
+    S.set([x, y, s.R * k, mob ? 1 : 0, ...s.col, alpha, fly ? 1 : sx, fly ? 1 : sy, turn, press, s.x0, s.y0, w0, soft ? 0 : s.film, s.seed, Math.min(1, s.thin + 0.75 * s.dry), spark, s.turned ? 1 : 0], o);
+    if (slot && !soft) S.set([slot[0] + s.box[0] * slot[2], slot[1] + s.box[1] * slot[3], s.box[2] * slot[2], s.box[3] * slot[3]], o + 20); else S.fill(0, o + 20, o + 24);
     S.set([hw, hh, stun, fly || calm ? -1 : t, g ? g.ax : 0, g ? g.ay : 0, g ? g.bx : 0, g ? g.by : 0, g ? g.a : 0, s.R * 0.75, s.rubbed < 0 ? 0 : Math.min(0.4, s.back / 14), s.side, drag, fold, fly ? 0 : calm ? 1 : smooth(0, 0.07, t), top], o + 24);
     frame(under, n); frame(box, show.length + n); n++;
   }

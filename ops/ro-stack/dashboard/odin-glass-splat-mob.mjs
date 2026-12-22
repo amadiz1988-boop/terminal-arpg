@@ -134,10 +134,7 @@ function pieceOf(pic, line, side, face) {
   const keep = (x, y) => data[(y * w + x) * 4 + 3] >= 128 && (!side || ((x + 0.5) * line.nx + (y + 0.5) * line.ny - line.d) * side > 0), grow4 = (x0, y0, x1, y1) => { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.max(B[2], x1); B[3] = Math.max(B[3], y1); };
   for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (keep(x, y)) { grow4(x, y, Math.min(w, x + st), Math.min(h, y + st)); const v = Math.abs((x + 0.5) * line.nx + (y + 0.5) * line.ny - line.d); deep = Math.max(deep, v); if (side && v < 1.2 * st) { const u = (x + 0.5) * line.ny - (y + 0.5) * line.nx; u0 = Math.min(u0, u); u1 = Math.max(u1, u); } }
   if (B[2] <= B[0]) return null; let cut = null;
-  if (side && u1 > u0) { // 斷面：切口那條線上一個扁扁的橢圓（斜斜看到切面），一半蓋在身上、一半露出來
-    const a = (u1 - u0) / 2 + 0.6, b = clamp(0.2 * a, 1.4, 0.16 * Math.min(w, h)), u = (u0 + u1) / 2, x = u * line.ny + line.d * line.nx, y = line.d * line.ny - u * line.nx, ex = Math.hypot(a * line.ny, b * line.nx), ey = Math.hypot(a * line.nx, b * line.ny);
-    cut = { ...line, side, u, a, b }; grow4(Math.floor(x - ex), Math.floor(y - ey), Math.ceil(x + ex), Math.ceil(y + ey));
-  }
+  if (side && u1 > u0) cut = { ...line, side, u: (u0 + u1) / 2, a: (u1 - u0) / 2 + 0.6 }; // 切口：線的哪一邊、中點、半長
   const cx = (B[0] + B[2]) / 2, cy = (B[1] + B[3]) / 2, bw = (B[2] - B[0]) / 2, bh = (B[3] - B[1]) / 2, rim = Array.from({ length: 8 }, () => 0.3), local = (x, y) => [(x - cx) / bw, (cy - y) / bh];
   for (let y = Math.max(0, B[1]); y < Math.min(h, B[3]); y += st + 1) for (let x = Math.max(0, B[0]); x < Math.min(w, B[2]); x += st + 1) if (keep(x, y)) { const [p, q] = local(x + 0.5, y + 0.5), k = Math.round(Math.atan2(q, p) / TAU * 8 + 8) % 8, r = Math.hypot(p, q); if (r > rim[k]) rim[k] = r; }
   const end = u => local(u * line.ny + line.d * line.nx, line.d * line.ny - u * line.nx); return { cut, box: B, w: bw * 2, h: bh * 2, at: [cx, cy], face, rim, thin: cut !== null && deep < 0.8 * cut.a, chord: cut ? [end(cut.u - cut.a), end(cut.u + cut.a)] : null };
@@ -152,18 +149,12 @@ export function cutUp(pic, how, ang, rnd) {
   const list = [pieceOf(pic, l, s, true)]; if (how === 'both') list.push(pieceOf(pic, l, -s, false)); return !list.every(Boolean) ? whole() : list.some(p => p.thin) ? cutUp(pic, 'corner', ang, rnd) : list;
 }
 const pale = (c, k) => mix(c, 255, k);
-// 切掉另一邊、畫上斷面：那隻怪果汁色的軟糖，中間透亮、邊緣一圈深一點（還是糖果色）、一道亮光、幾顆小氣泡。cut 的單位已經換成 p 的像素
-function* slice({ w, h, data }, { nx, ny, d, side, u, a, b }, col, rnd) {
-  const C = col.map(v => v * 255), deep = [C[0] * 0.86, C[1] * 0.74, Math.max(C[2] * 0.84, C[0] * 0.42)], air = Array.from({ length: 5 }, () => [rnd.in(-0.72, 0.72), rnd.in(-0.42, 0.42), rnd.in(0.13, 0.25)]);
+// 切掉另一邊：邊不直（被壓力擠得一凹一凸）、兩頭圓的，沿著邊一道窄窄的濕邊（那隻怪果汁色的軟糖）。cut 的單位已經換成 p 的像素
+function* slice({ w, h, data }, { nx, ny, d, side, u, a }, col, rnd) {
+  const C = col.map(v => v * 255), wet = clamp(0.085 * a, 2, 9), [p1, p2, p3] = [rnd() * TAU, rnd() * TAU, rnd() * TAU], f = rnd.in(0.8, 1.25);
   for (let y = 0; y < h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < w; x++) {
-    const o = (y * w + x) * 4, v = (x + 0.5) * nx + (y + 0.5) * ny - d; if (Math.abs(v) > b + 1) { if (v * side < 0) data[o + 3] = 0; continue; } // 離切口遠的：留或不留，不用算斷面
-    const eu = ((x + 0.5) * ny - (y + 0.5) * nx - u) / a, ev = v / b, r = Math.sqrt(eu * eu + ev * ev), on = clamp((1 - r) * b + 0.5); let al = data[o + 3] * clamp(v * side + 0.5);
-    if (on > 0) {
-      const up = nx * 0.5 + ny > 0 ? -ev : ev, rim = smooth(0.80, 0.88, r), body = smooth(0.1, 0.8, r), lip = 0.35 * smooth(0.10, 0.02, Math.abs(r - 0.76)), gx = eu / 0.62, gy = (up - 0.42) / 0.17, gloss = 0.85 * smooth(1, 0.55, Math.sqrt(gx * gx + gy * gy)); let foam = 0;
-      if (r < 0.74) for (let i = 0; i < air.length; i++) { const br = air[i][2], bx = (eu - air[i][0]) * a / b / br, by = (ev - air[i][1]) / br, m = bx * bx + by * by; if (m < 1) foam = Math.min(1, 0.55 * smooth(0.30, 0.90, m) + 0.95 * smooth(0.18, 0.04, (bx + 0.35) ** 2 + (by + (up === ev ? -0.35 : 0.35)) ** 2)); } // 氣泡：外圈亮、左上一點白
-      for (let n = 0; n < 3; n++) { const c = pale(pale(pale(mix(mix(pale(C[n], 0.5), pale(C[n], 0.10), body), deep[n], rim), lip), foam), gloss); data[o + n] = al > 0 ? mix(data[o + n], c, on) : c; } al = Math.max(al, 255 * on);
-    }
-    data[o + 3] = al;
+    const o = (y * w + x) * 4, far = ((x + 0.5) * nx + (y + 0.5) * ny - d) * side; if (far > wet + 0.24 * a) continue; const e = ((x + 0.5) * ny - (y + 0.5) * nx - u) / a, bite = a * (0.060 * Math.sin(e * 3.7 * f + p1) + 0.040 * Math.sin(e * 8.3 * f + p2) + 0.018 * Math.sin(e * 19 + p3) - 0.24 * smooth(0.55, 1.08, Math.abs(e)) ** 2);
+    const v = far + bite; if (v < -0.5) { data[o + 3] = 0; continue; } const on = smooth(wet, wet * 0.35, v), lit = smooth(0.22, 0, Math.abs(v / wet - 0.52)) * 0.55; for (let n = 0; n < 3; n++) data[o + n] = pale(mix(data[o + n], mix(C[n], pale(C[n], 0.35), smooth(0, wet, v)), on * 0.9), lit); data[o + 3] *= clamp(v + 0.5);
   } }
 }
 // 圖集的一格：先裁到這一塊、放大到夠細（最多四倍）、切開畫斷面，再縮到剛好、置中；寬的轉 90 度放（turned），才用得滿直的格子。
@@ -172,8 +163,8 @@ export function* cellSteps(pic, piece = null, col = [1, 1, 1], rnd = Math.random
   if (!pic) return null; const { w: cw, h: ch, pad } = CELL, B = piece?.box ?? [0, 0, pic.w, pic.h], w = B[2] - B[0], h = B[3] - B[1], turned = w > h * 1.15, mw = (turned ? ch : cw) - 2 * pad, mh = (turned ? cw : ch) - 2 * pad; let p = { w, h, data: new Uint8ClampedArray(w * h * 4) }, k = 1;
   for (let y = Math.max(0, -B[1]); y < Math.min(h, pic.h - B[1]); y++) { const x = Math.max(0, -B[0]), from = ((y + B[1]) * pic.w + B[0] + x) * 4; p.data.set(pic.data.subarray(from, from + (Math.min(w, pic.w - B[0]) - x) * 4), (y * w + x) * 4); }
   berry(p.data, col.join() === candy(GRAPE).join()); while (p.w < mw && p.h < mh && k < 4) { yield; p = yield* grow(p); k *= 2; }
-  const c = piece?.cut, at = q => ({ ...c, d: (c.d - B[0] * c.nx - B[1] * c.ny) * q, u: (c.u - B[0] * c.ny + B[1] * c.nx) * q, a: c.a * q, b: c.b * q }); yield; if (c) yield* slice(p, at(k), col, rnd);
-  p = yield* shrinkTo(p, mw, mh); const f = c && at(p.w / w), flat = (x, y) => { if (!f) return 0; const v = ((x + 0.5) * f.nx + (y + 0.5) * f.ny - f.d) / f.b; if (v > 1.02 || v < -1.02) return 0; const u = ((x + 0.5) * f.ny - (y + 0.5) * f.nx - f.u) / f.a; return 0.75 * smooth(1.02, 0.8, Math.sqrt(u * u + v * v)); }, bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = yield* depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
-  for (let y = 0; y < p.h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * 4, o = turned ? ((y0 + x) * cw + x0 + y) * 4 : ((y0 + y) * cw + x0 + x) * 4, a = p.data[i + 3] / 255; bytes[o] = p.data[i] * a; bytes[o + 1] = p.data[i + 1] * a; bytes[o + 2] = p.data[i + 2] * a; bytes[o + 3] = 127 * a + 128 * a * Math.min(1, Math.max(deep(x, y) / full, flat(x, y))); } }
+  const c = piece?.cut, at = q => ({ ...c, d: (c.d - B[0] * c.nx - B[1] * c.ny) * q, u: (c.u - B[0] * c.ny + B[1] * c.nx) * q, a: c.a * q }); yield; if (c) yield* slice(p, at(k), col, rnd);
+  p = yield* shrinkTo(p, mw, mh); const bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = yield* depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
+  for (let y = 0; y < p.h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * 4, o = turned ? ((y0 + x) * cw + x0 + y) * 4 : ((y0 + y) * cw + x0 + x) * 4, a = p.data[i + 3] / 255; bytes[o] = p.data[i] * a; bytes[o + 1] = p.data[i + 1] * a; bytes[o + 2] = p.data[i + 2] * a; bytes[o + 3] = 127 * a + 128 * a * Math.min(1, deep(x, y) / full); } }
   return { bytes, box: [x0 / cw, y0 / ch, W / cw, H / ch], turned };
 }
