@@ -68,7 +68,7 @@ void main() {
   if (uLayers > 2.5) { vec3 c = nebAt((rot(0.9) * q * (0.27 - 0.10 * uZ) + uPar * 60.0) * k + vec2(0.72, 0.36));
     col += max(c - 0.44, 0.0) * vec3(0.95, 0.74, 1.15) * band * 0.9; col += stars(q * (1.0 - 0.46 * uZ) + uPar * 74.0 + 37.0, 164.0, 0.34, 2.0, 1.0) * 1.1; }
   col += uTone * 0.66 * exp(-abs(dl) / 24.0) * uGlow;
-  o = vec4(1.0 - exp(-1.3 * col * uGain), 1.0); }`; // 亮部柔和收住，不過曝成一片白
+  float top = max(max(col.r, max(col.g, col.b)), 1e-3); o = vec4(col * ((1.0 - exp(-1.55 * top * uGain)) / top), 1.0); }`; // 亮部柔和收住、顏色不變淡（三色一起收）
 
 // 斷：一截板子（整個畫面大小的矩形，外擴一圈），著色器裡沿刀弧撕掉。uSide ±1；uOpen 中段張開多寬；uFront 裂到哪（u，從起筆那頭跑到另一頭）；uNegR 負片留多寬。
 // uTear：順刀向的不對稱鋸齒（strike.mjs tearRow 照 v5.py tear 產生，每刀不同），一列一側。

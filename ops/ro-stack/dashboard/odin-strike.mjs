@@ -188,7 +188,7 @@ export function runeAt(r, L, ms) { // 這一刻這個字畫在哪；沒出現＝
 export function frameNebula(thumb, L, rnd, tries = 80) {
   const R = Math.hypot(L.W, L.H) / 2, w = 0.23 * Math.min(L.W, L.H) * 2, dist = []; let best = null; for (let gy = 0.5; gy < 22; gy++) for (let gx = 0.5; gx < 12; gx++) dist.push(onLine(L, L.W * gx / 12, L.H * gy / 22).d);
   for (let i = 0; i < tries; i++) {
-    const expo = [1, 0.86, 0.72, 0.58, 0.45][Math.floor(i / 8) % 5], s = rnd.in(0.25, 0.43) / R, a = rnd() * TAU, flip = rnd.sign(), free = 0.47 - R * s, oa = rnd() * TAU, or = free * Math.sqrt(rnd()), o = [Math.cos(oa) * or, Math.sin(oa) * or], M = [Math.cos(a) * s * flip, Math.sin(a) * s * flip, -Math.sin(a) * s, Math.cos(a) * s];
+    const expo = [1, 0.93, 0.86, 0.78, 0.70][Math.floor(i / 8) % 5], s = rnd.in(0.25, 0.43) / R, a = rnd() * TAU, flip = rnd.sign(), free = 0.47 - R * s, oa = rnd() * TAU, or = free * Math.sqrt(rnd()), o = [Math.cos(oa) * or, Math.sin(oa) * or], M = [Math.cos(a) * s * flip, Math.sin(a) * s * flip, -Math.sin(a) * s, Math.cos(a) * s];
     let cell = 0, dark = 0, all = 0, lit = 0, near = 0, burnt = 0;
     for (let gy = 0.5; gy < 22; gy++) for (let gx = 0.5; gx < 12; gx++) {
       const x = L.W * gx / 12, y = L.H * gy / 22, qx = x - L.W / 2, qy = y - L.H / 2, tx = Math.floor((M[0] * qx + M[2] * qy + o[0] + 0.5) * thumb.size), ty = Math.floor((M[1] * qx + M[3] * qy + o[1] + 0.5) * thumb.size);
