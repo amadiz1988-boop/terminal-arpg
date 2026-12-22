@@ -262,7 +262,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       const base = w.base = w.b > 0 ? w.b : Math.max(Math.min(0, w.b + A.sole), -A.sink), down = Math.max(0, -base); // 飛行怪、跳起來的那幾格（最低點比站的位置高）：照舊貼在腳下那一格，不跟著離地高度飄走
       w.x = x + front[0] * down; w.z = z + front[1] * down; w.dx = dx; w.dz = dz; w.ax = -dz / size * flip; w.az = dx / size * flip;
       w.lamp = Boolean(c?.id); w.gain = c ? c.o * (w.lamp || !env?.indoor ? 1 : A.caveDim) : 0;
-      w.fade = e.remove_tick ? Math.max(0, 1 - (tick - e.remove_tick) / e.remove_delay) : 1; w.solid = 1 / Math.max(0.05, e.effectColor?.[3] ?? 1);
+      w.fade = e.remove_tick ? Math.max(0, 1 - (tick - e.remove_tick) / e.remove_delay) || 0 : 1; w.solid = 1 / Math.max(0.05, e.effectColor?.[3] ?? 1);
       drawn.push(w);
       const paste = (i, j) => tile(i, j, x, y, z);
       if (c) shadowCells(w.x, w.z, w.ax, w.az, dx, dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - base + 0.1, paste);

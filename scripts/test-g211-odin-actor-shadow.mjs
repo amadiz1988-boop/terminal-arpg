@@ -167,6 +167,7 @@ void test('半透明（躲藏中的自己）影子一樣濃；離開畫面的淡
   near(r.find(x => x.kind === 0).sun, 2, 1e-5); // 合成圖的透明度已經是一半：除回來
   mob.remove_tick = Date.now() - 500; mob.remove_delay = 1000; w.frame(); r = bodies(w.rows(w.frame()));
   assert.ok(Math.abs(r.find(x => x.kind === 1).sun - 0.5) < 0.05); assert.equal(hero.effectColor[3], 0.5);
+  const real = Date.now; Date.now = () => 1e12; try { mob.remove_tick = 1e12; mob.remove_delay = 0; w.frame(); assert.equal(bodies(w.rows(w.frame())).find(x => x.kind === 1).sun, 0, '立刻移除（Entity.js:528 時間是 0）：不會算出非數字'); } finally { Date.now = real; }
 });
 
 void test('飛行怪：影子貼在腳下那一格，不隨離地高度飄走；腳畫得比站的位置低的怪，從畫出來的腳開始（最多往下 0.35 格）', () => {
