@@ -5,6 +5,8 @@ export const CELL = Object.freeze({ w: 170, h: 256, pad: 11 }); // 圖集一格�
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
+// 這幾支比較重的活都寫成一段一段（產生器），平常由 odin-glass-splat-gl.mjs work() 每格推一點；atOnce＝一口氣做完
+export const atOnce = steps => { for (;;) { const { done, value } = steps.next(); if (done) return value; } };
 
 // ---- 誰可以貼 ----
 // 使用者 12/23：「本身像植物、動物那種可愛感覺的才可以貼上去」。種族用該圖 map-info 的 race（odin-mob-hpbar.mjs race()，小王與首領、名單還沒到＝null＝不貼）；波利家族不在這五族的只有小王，所以不必另列
@@ -31,6 +33,11 @@ export function candy(hue) {
   return [1, 2, 3].map(k => mix(a[k], b[k], t));
 }
 const hueOf = (r, g, b, mx, d) => (mx === r ? 60 * ((g - b) / d) + 360 : mx === g ? 60 * ((b - r) / d) + 120 : 60 * ((r - g) / d) + 240) % 360;
+// 這隻多像果凍（0～1）：身上有多少是同一種顏色、亮亮的（波利家族接近 1，花花綠綠或毛茸茸的低）。越像，壓在玻璃上越透、越像果凍
+export function gelOf({ data }, col) {
+  let all = 0, same = 0; const d0 = Math.max(...col) - Math.min(...col), h0 = hueOf(...col, Math.max(...col), d0 || 1); for (let i = 0; i < data.length; i += 4) { if (data[i + 3] < 128) continue; const r = data[i], g = data[i + 1], b = data[i + 2], mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); if (mx < 90) continue; all++; const off = Math.abs((hueOf(r, g, b, mx, d || 1) - h0 + 540) % 360 - 180); if (d < 40 ? mx > 200 : off < 32) same++; }
+  return all ? smooth(0.62, 0.92, same / all) : 0;
+}
 // 一張圖的果汁色：每個像素照「多鮮豔、多亮」投票選色相（24 格，黑線、灰白不投），最多票的那一帶取平均，再換成糖果色；有顏色的不到三成＝看整體是白是灰
 export function juiceOf({ data }) {
   const bins = new Float32Array(24), sx = new Float32Array(24), sy = new Float32Array(24), sv = new Float32Array(24); let solid = 0, tinted = 0, light = 0;
@@ -53,10 +60,18 @@ export function berry(data, grape = false) {
   }
 }
 
+// 五官的細線：比四周暗一截、兩邊都比它亮（色塊的交界不算）、又不在輪廓邊上、在臉那一圈裡的點。berry 會把暗紅的嘴巴一起調成粉紅，臉就不見了；被它調掉的這些點改成深莓紫（不是紅），其他顏色照原樣
+function inkOn({ w, h, data }, [fx, fy, fr], paint) {
+  const W = w + 1, sum = new Float32Array(W * (h + 1)), cnt = new Float32Array(W * (h + 1)), lum = i => data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11, r = Math.max(2, Math.round(0.07 * Math.min(w, h))), spots = [];
+  for (let y = 0; y < h; y++) { let a = 0, n = 0; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (data[i + 3] > 128) { a += lum(i); n++; } sum[(y + 1) * W + x + 1] = sum[y * W + x + 1] + a; cnt[(y + 1) * W + x + 1] = cnt[y * W + x + 1] + n; } }
+  for (let y = r; y < h - r; y++) for (let x = r; x < w - r; x++) { if ((x - fx) ** 2 + (y - fy) ** 2 > (1.15 * fr) ** 2) continue; const i = (y * w + x) * 4, box = q => q[(y + r + 1) * W + x + r + 1] - q[(y - r) * W + x + r + 1] - q[(y + r + 1) * W + x - r] + q[(y - r) * W + x - r], n = box(cnt); if (n < (2 * r + 1) ** 2 || data[i + 3] < 200) continue; const l = lum(i), both = d => Math.min(lum(i - d * 4), lum(i + d * 4)) > l * 1.2; if (l < 0.78 * box(sum) / n && l < 150 && [r, r * w, r * (w + 1), r * (w - 1)].some(both)) spots.push(i, l, data[i], data[i + 1]); }
+  paint(); for (let k = 0; k < spots.length; k += 4) { const [i, l, r0, g0] = spots.slice(k, k + 4); if (data[i] === r0 && data[i + 1] === g0) continue; const v = 0.72 + l / 420; data[i] = 104 * v; data[i + 1] = 52 * v; data[i + 2] = 112 * v; }
+}
+
 // ---- 小怪的圖 ----
 // spr／act：Legacy Client.loadFile 給的（Loaders/Sprite.js compile、Loaders/Action.js）。撞暈的表情＝受傷那個動作裡最寬的一格（被打扁的那格）、面向鏡頭；沒有就用倒下第一格、站著那格（蛹、蛋、草）
-export function hurtFrame({ actions }, width) {
-  for (const a of [3, 4, 0]) { const act = actions[a * 8]; if (!act?.animations?.length || (a && actions.length <= a * 8)) continue; const list = a === 4 ? act.animations.slice(0, 1) : act.animations; let best = null, w = 0;
+export function hurtFrame({ actions }, width, dir = 0) {
+  for (const a of [3, 4, 0]) { const act = actions[a * 8 + dir]; if (!act?.animations?.length || (a && actions.length <= a * 8)) continue; const list = a === 4 ? act.animations.slice(0, 1) : act.animations; let best = null, w = 0;
     for (const an of list) { const v = width(an); if (v > w) { w = v; best = an; } } if (best) return best; }
   return null;
 }
@@ -64,9 +79,10 @@ const frameOf = (spr, l) => (l.index < 0 ? null : spr.frames[l.spr_type === 1 ? 
 const layerBox = (f, l) => { const w = f.width * Math.abs(l.scale[0]), h = f.height * Math.abs(l.scale[1]), a = l.angle * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), bw = (w * c + h * s) / 2, bh = (w * s + h * c) / 2; return [l.pos[0] - bw, l.pos[1] - bh, l.pos[0] + bw, l.pos[1] + bh]; };
 const boxOf = (spr, an) => an.layers.reduce((b, l) => { const f = frameOf(spr, l); if (!f?.data) return b; const x = layerBox(f, l); return b ? [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])] : x; }, null);
 // 一格疊好的圖（原尺寸，RGBA，裁到有東西的範圍）：{ w, h, data }；沒有圖＝null
-export function mobPicture(spr, act) {
-  if (!spr?.frames || !act?.actions) return null;
-  const an = hurtFrame(act, x => { const b = boxOf(spr, x); return b ? b[2] - b[0] : 0; }), B = an && boxOf(spr, an); if (!B) return null;
+// dir：Legacy 的八方向，0 面向鏡頭、4 背對；背面和正面是同一張圖＝沒有背面（null）
+export function mobPicture(spr, act, dir = 0) {
+  if (!spr?.frames || !act?.actions) return null; const width = x => { const b = boxOf(spr, x); return b ? b[2] - b[0] : 0; }, frames = an => an?.layers.map(l => l.index).join();
+  const an = hurtFrame(act, width, dir); if (dir && (!an || frames(an) === frames(hurtFrame(act, width)))) return null; const B = an && boxOf(spr, an); if (!B) return null;
   const W = Math.min(512, Math.ceil(B[2] - B[0])), H = Math.min(512, Math.ceil(B[3] - B[1])), out = new Uint8ClampedArray(W * H * 4), P = spr.palette;
   for (const l of an.layers) {
     const f = frameOf(spr, l); if (!f?.data) continue; const a = -l.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), [x0, y0, x1, y1] = layerBox(f, l), w = f.width * l.scale[0], h = f.height * l.scale[1];
@@ -112,13 +128,11 @@ function* depthOf({ w, h, data }) {
 }
 
 // ---- 順著那一刀切開 ----
-// 臉大概在哪（像素）：身體裡面細節最密的一塊（眼睛、嘴巴），偏中間、偏上面的優先。切成兩半時有臉的那一半一定留著
+// 臉大概在哪、多大：[x, y, 半徑]（像素）。身體裡面（離邊夠遠，粗黑輪廓不算）明暗變化最大的那些點——眼睛、嘴巴——的重心與散開的範圍；偏上面的優先。砍的時候有臉的那一半一定留著
 export function faceOf({ w, h, data }) {
-  const W = w + 1, sum = new Float32Array(W * (h + 1)), lum = i => data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
-  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (x && y && x < w - 1 && y < h - 1 && data[i + 3] > 128 && data[i - 1] > 128 && data[i + 7] > 128 && data[i + 3 - w * 4] > 128 && data[i + 3 + w * 4] > 128) row += Math.abs(lum(i + 4) - lum(i - 4)) + Math.abs(lum(i + w * 4) - lum(i - w * 4)); sum[(y + 1) * W + x + 1] = sum[y * W + x + 1] + row; } }
-  const r = Math.max(2, Math.round(0.15 * Math.min(w, h))); let best = -1, at = [w / 2, h * 0.4];
-  for (let y = r; y < h - r; y += 2) for (let x = r; x < w - r; x += 2) { const v = (sum[(y + r) * W + x + r] - sum[(y - r) * W + x + r] - sum[(y + r) * W + x - r] + sum[(y - r) * W + x - r]) * (1 - 0.9 * (2 * x / w - 1) ** 2) * (1 - 2.4 * (y / h - 0.34) ** 2); if (v > best) { best = v; at = [x, y]; } }
-  return at;
+  const e = Math.max(2, Math.round(0.10 * Math.min(w, h))), solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] > 128, lum = (x, y) => { const i = (y * w + x) * 4; return data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11; }, st = stride({ w, h }); let sx = 0, sy = 0, sxx = 0, syy = 0, n = 0;
+  for (let y = e; y < h - e; y += st) for (let x = e; x < w - e; x += st) { if (!solid(x, y) || !solid(x - e, y) || !solid(x + e, y) || !solid(x, y - e) || !solid(x, y + e)) continue; const k = (Math.abs(lum(x + 1, y) - lum(x - 1, y)) + Math.abs(lum(x, y + 1) - lum(x, y - 1))) ** 2 * Math.max(0.05, 1 - 2 * (y / h - 0.45) ** 2); sx += k * x; sy += k * y; sxx += k * x * x; syy += k * y * y; n += k; }
+  const big = Math.max(w, h); if (!(n > 0)) return [w / 2, h * 0.4, 0.2 * big]; const x = sx / n, y = sy / n; return [x, y, clamp(1.35 * Math.sqrt(Math.max(0, sxx / n - x * x + syy / n - y * y)), 0.18 * big, 0.34 * big)];
 }
 // 大圖隔幾點取一點：算線、算外框的時間不跟著圖變大（約一萬點）
 const stride = ({ w, h }) => Math.max(1, Math.round(Math.sqrt(w * h) / 100));
@@ -128,27 +142,35 @@ function lineAt(pic, ang, q) {
   for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (data[(y * w + x) * 4 + 3] >= 128) { bins[Math.floor((x + 0.5) * nx + (y + 0.5) * ny - lo)]++; all++; }
   let k = 0, seen = 0; while (k < n && seen + bins[k] < all * q) seen += bins[k++]; return { nx, ny, d: lo + k + 0.5 };
 }
-// 一塊：side 1 留 v > d 那邊、-1 留另一邊、0 整隻。box 這塊的外框（圖的像素，斷面多出來的也算）；chord 切口兩端、rim 八個方向身體到哪裡（都以外框的半寬半高為 1、y 往上）；thin 切成太薄的一條
+// 一塊：side 1 留 v > d 那邊、-1 留另一邊、0 整隻。pic 從哪張圖切的；box 這塊的外框（圖的像素）；cut 切口（線、哪一邊、中點、半長）；thin 切成太薄的一條
 function pieceOf(pic, line, side, face) {
   const { w, h, data } = pic, st = stride(pic), B = [w, h, 0, 0]; let u0 = 1e9, u1 = -1e9, deep = 0;
   const keep = (x, y) => data[(y * w + x) * 4 + 3] >= 128 && (!side || ((x + 0.5) * line.nx + (y + 0.5) * line.ny - line.d) * side > 0), grow4 = (x0, y0, x1, y1) => { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.max(B[2], x1); B[3] = Math.max(B[3], y1); };
   for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (keep(x, y)) { grow4(x, y, Math.min(w, x + st), Math.min(h, y + st)); const v = Math.abs((x + 0.5) * line.nx + (y + 0.5) * line.ny - line.d); deep = Math.max(deep, v); if (side && v < 1.2 * st) { const u = (x + 0.5) * line.ny - (y + 0.5) * line.nx; u0 = Math.min(u0, u); u1 = Math.max(u1, u); } }
   if (B[2] <= B[0]) return null; let cut = null;
   if (side && u1 > u0) cut = { ...line, side, u: (u0 + u1) / 2, a: (u1 - u0) / 2 + 0.6 }; // 切口：線的哪一邊、中點、半長
-  const cx = (B[0] + B[2]) / 2, cy = (B[1] + B[3]) / 2, bw = (B[2] - B[0]) / 2, bh = (B[3] - B[1]) / 2, rim = Array.from({ length: 8 }, () => 0.3), local = (x, y) => [(x - cx) / bw, (cy - y) / bh];
-  for (let y = Math.max(0, B[1]); y < Math.min(h, B[3]); y += st + 1) for (let x = Math.max(0, B[0]); x < Math.min(w, B[2]); x += st + 1) if (keep(x, y)) { const [p, q] = local(x + 0.5, y + 0.5), k = Math.round(Math.atan2(q, p) / TAU * 8 + 8) % 8, r = Math.hypot(p, q); if (r > rim[k]) rim[k] = r; }
-  const end = u => local(u * line.ny + line.d * line.nx, line.d * line.ny - u * line.nx); return { cut, box: B, w: bw * 2, h: bh * 2, at: [cx, cy], face, rim, thin: cut !== null && deep < 0.8 * cut.a, chord: cut ? [end(cut.u - cut.a), end(cut.u + cut.a)] : null };
+  return { pic, cut, box: B, w: B[2] - B[0], h: B[3] - B[1], face, thin: cut !== null && deep < 0.8 * cut.a };
 }
-// 怎麼切：whole 整隻、half 一半（有臉的那半）、both 兩半都要（有臉的先）、corner 缺一角 → 一塊或兩塊；圖太小切了看不出來＝整隻；順著長身體切成太薄的一條＝改成缺一角
+// 怎麼切：whole 整隻、face 砍掉一邊、整張臉都在、half 一半（有臉的那半）、both 兩半都要（有臉的先）、corner 缺一角 → 一塊或兩塊；圖太小切了看不出來＝整隻；順著長身體切成太薄的一條＝改成缺一角
 export function cutUp(pic, how, ang, rnd) {
-  const { face = faceOf(pic) } = pic, side = l => (face[0] * l.nx + face[1] * l.ny > l.d ? 1 : -1), whole = () => [pieceOf(pic, { nx: 0, ny: 1, d: 0 }, 0, true)]; if (how === 'whole' || Math.min(pic.w, pic.h) < 12) return whole();
+  const { face = faceOf(pic) } = pic, keep = how === 'face' ? face[2] : 0.16 * Math.min(pic.w, pic.h), side = l => (face[0] * l.nx + face[1] * l.ny > l.d ? 1 : -1), whole = () => [pieceOf(pic, { nx: 0, ny: 1, d: 0 }, 0, true)]; if (how === 'whole' || Math.min(pic.w, pic.h) < 12) return whole();
   if (how === 'corner') { const q = rnd.in(0.17, 0.27), far = [lineAt(pic, ang, q), lineAt(pic, ang, 1 - q)].map((l, i) => [l, i ? -1 : 1, (face[0] * l.nx + face[1] * l.ny - l.d) * (i ? -1 : 1)]).sort((a, b) => b[2] - a[2])[0]; return [pieceOf(pic, far[0], far[1], true)].filter(Boolean); } // 切掉離臉遠的那一角
-  let l = null, s = 1, best = -1; for (let i = 0; i < 6 && best < 1; i++) { // 有臉的那半不能太小、線也不要劃過眼睛：抽幾次挑最好的
-    const q = how === 'both' ? rnd.in(0.36, 0.64) : rnd.in(0.3, 0.7), m = lineAt(pic, ang, q), k = side(m), good = Math.min(1, Math.abs(face[0] * m.nx + face[1] * m.ny - m.d) / (0.16 * Math.min(pic.w, pic.h))) * Math.min(1, (k < 0 ? q : 1 - q) / 0.42); if (good > best) { best = good; l = m; s = k; }
+  let l = null, s = 1, best = -1; for (let i = 0; i < 8 && best < 1; i++) { // 有臉的那半不能太小、線也不要劃過眼睛：抽幾次挑最好的
+    const q = how === 'both' ? rnd.in(0.36, 0.64) : how === 'face' ? (i % 2 ? 1 - rnd.in(0.18, 0.36) : rnd.in(0.18, 0.36)) : rnd.in(0.3, 0.7), m = lineAt(pic, ang, q), k = side(m), good = Math.min(1, Math.abs(face[0] * m.nx + face[1] * m.ny - m.d) / keep) * Math.min(1, (k < 0 ? q : 1 - q) / (how === 'face' ? 0.62 : 0.42)); if (good > best) { best = good; l = m; s = k; }
   }
   const list = [pieceOf(pic, l, s, true)]; if (how === 'both') list.push(pieceOf(pic, l, -s, false)); return !list.every(Boolean) ? whole() : list.some(p => p.thin) ? cutUp(pic, 'corner', ang, rnd) : list;
 }
 const pale = (c, k) => mix(c, 255, k);
+// 切面朝玻璃砸上來的那一塊：看到的是果肉濺開、壓糊的一灘（不是一片切好的），有一段邊上混著皮的顏色，沒有清楚的邊線
+export function pulpOf(pic, col, rnd) {
+  const size = 0.96 * Math.max(pic.w, pic.h), w = 150, h = Math.round(w * rnd.in(0.66, 0.82)), a = w / 2.3, data = new Uint8ClampedArray(w * h * 4), C = col.map(v => v * 255), [p1, p2, p3] = [rnd() * TAU, rnd() * TAU, rnd() * TAU], skin = Array.from({ length: 24 }, () => C);
+  for (let i = 0; i < 24; i++) { for (let r = Math.max(pic.w, pic.h); r > 2; r -= 2) { const x = Math.round(pic.w / 2 + Math.cos(i * TAU / 24) * r), y = Math.round(pic.h / 2 + Math.sin(i * TAU / 24) * r), o = (y * pic.w + x) * 4; if (x >= 0 && y >= 0 && x < pic.w && y < pic.h && pic.data[o + 3] > 200 && pic.data[o] + pic.data[o + 1] + pic.data[o + 2] > 240) { skin[i] = [pic.data[o], pic.data[o + 1], pic.data[o + 2]]; break; } } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ex = (x + 0.5 - w / 2) / a, ey = (y + 0.5 - h / 2) / (h / 2 * 0.86), th = Math.atan2(ey, ex), r = Math.hypot(ex, ey) / (0.80 + 0.12 * Math.sin(3 * th + p1) + 0.09 * Math.sin(5 * th + p2) + 0.05 * Math.sin(8 * th + p3)), al = smooth(1.05, 0.90, r); if (al <= 0) continue;
+    const k = (th / TAU * 24 + 48) % 24, s0 = skin[Math.floor(k)], s1 = skin[(Math.floor(k) + 1) % 24], f = k % 1, fib = 0.5 + 0.5 * Math.sin(th * 17 + 4 * Math.sin(5 * r + p2) + p1), rim = smooth(0.66, 0.98, r) * 0.75 * smooth(-0.1, 0.6, Math.sin(th + p3) + 0.5 * Math.sin(2 * th + p1)), o = (y * w + x) * 4; for (let n = 0; n < 3; n++) data[o + n] = mix(pale(C[n], 0.52 * (1 - smooth(0, 0.85, r)) + 0.22 * fib * smooth(0.08, 0.45, r)), mix(s0[n], s1[n], f), rim); data[o + 3] = 255 * al;
+  }
+  return { pic: { w, h, data }, cut: null, box: [0, 0, w, h], w: size, h: size * h / w, face: false, thin: false }; // 自己的圖畫得比較細，大小還是照原圖的像素算
+}
 // 切掉另一邊：邊不直（被壓力擠得一凹一凸）、兩頭圓的，沿著邊一道窄窄的濕邊（那隻怪果汁色的軟糖）。cut 的單位已經換成 p 的像素
 function* slice({ w, h, data }, { nx, ny, d, side, u, a }, col, rnd) {
   const C = col.map(v => v * 255), wet = clamp(0.085 * a, 2, 9), [p1, p2, p3] = [rnd() * TAU, rnd() * TAU, rnd() * TAU], f = rnd.in(0.8, 1.25);
@@ -162,7 +184,7 @@ function* slice({ w, h, data }, { nx, ny, d, side, u, a }, col, rnd) {
 export function* cellSteps(pic, piece = null, col = [1, 1, 1], rnd = Math.random) {
   if (!pic) return null; const { w: cw, h: ch, pad } = CELL, B = piece?.box ?? [0, 0, pic.w, pic.h], w = B[2] - B[0], h = B[3] - B[1], turned = w > h * 1.15, mw = (turned ? ch : cw) - 2 * pad, mh = (turned ? cw : ch) - 2 * pad; let p = { w, h, data: new Uint8ClampedArray(w * h * 4) }, k = 1;
   for (let y = Math.max(0, -B[1]); y < Math.min(h, pic.h - B[1]); y++) { const x = Math.max(0, -B[0]), from = ((y + B[1]) * pic.w + B[0] + x) * 4; p.data.set(pic.data.subarray(from, from + (Math.min(w, pic.w - B[0]) - x) * 4), (y * w + x) * 4); }
-  berry(p.data, col.join() === candy(GRAPE).join()); while (p.w < mw && p.h < mh && k < 4) { yield; p = yield* grow(p); k *= 2; }
+  yield; const face = pic.face ?? faceOf(pic); inkOn(p, [face[0] - B[0], face[1] - B[1], face[2]], () => berry(p.data, col.join() === candy(GRAPE).join())); while (p.w < mw && p.h < mh && k < 4) { yield; p = yield* grow(p); k *= 2; }
   const c = piece?.cut, at = q => ({ ...c, d: (c.d - B[0] * c.nx - B[1] * c.ny) * q, u: (c.u - B[0] * c.ny + B[1] * c.nx) * q, a: c.a * q }); yield; if (c) yield* slice(p, at(k), col, rnd);
   p = yield* shrinkTo(p, mw, mh); const bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = yield* depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
   for (let y = 0; y < p.h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * 4, o = turned ? ((y0 + x) * cw + x0 + y) * 4 : ((y0 + y) * cw + x0 + x) * 4, a = p.data[i + 3] / 255; bytes[o] = p.data[i] * a; bytes[o + 1] = p.data[i + 1] * a; bytes[o + 2] = p.data[i + 2] * a; bytes[o + 3] = 127 * a + 128 * a * Math.min(1, deep(x, y) / full); } }

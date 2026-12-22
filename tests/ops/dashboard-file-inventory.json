@@ -2920,7 +2920,15 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-glass-splat-body.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-glass-splat-gl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-glass-splat-mesh.mjs",
     "kind": "前端需要"
   },
   {

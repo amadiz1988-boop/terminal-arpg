@@ -2,8 +2,8 @@
 // 一次 instanced 繪製最多 12 個四邊形（6 塊各一塊痕、一塊身體），只蓋有東西的地方；不開新的全畫面緩衝、不讀回顯示卡。場景（後製的輸入）與玻璃這一幀畫好的水滴場、擦痕圖、光圖直接借來取樣。
 // 圖集 512×512 RGBA8 只在有東西時存在，最後一團消失 idleMs 後刪掉；沒有東西時每幀只多一個 live() 判斷。
 // 果凍：每團最多 12 顆圓的反平方場疊成一塊（metaballs，Blinn 1982「A Generalization of Algebraic Surface Drawing」），場值＝1 是邊；梯度就是表面朝向，所以高光、折射、融合的脖子都是連續的。
-import { ROWS, SPLAT, flight, pack } from './odin-glass-splat.mjs';
-import { MESH_FLOATS, MESH_FS, MESH_INDEX, MESH_VERTS, MESH_VS, packMesh, stretch } from './odin-glass-splat-mesh.mjs';
+import { ROWS, SPLAT, bodies, pack } from './odin-glass-splat.mjs';
+import { MESH_FLOATS, MESH_FS, MESH_INDEX, MESH_VERTS, MESH_VS, packMesh } from './odin-glass-splat-mesh.mjs';
 import { meshOf } from './odin-glass-splat-body.mjs';
 
 const NL = JSON.parse('"\\n"'); // 同 odin-glass-glsl.mjs：打包器會把字串裡的換行展開成真的行
@@ -62,19 +62,6 @@ export const SPLAT_FS = [
   '      vec2 bn = (p - bc) / br; c = mix(c, pale(col, 0.62), (smoothstep(1.0, 0.86, bd) - 0.72 * smoothstep(0.90, 0.55, bd)) * (0.55 + 0.45 * dot(bn, vec2(0.4, -0.7)))); c += 0.9 * smoothstep(0.30, 0.12, length(bn - vec2(-0.34, 0.38))); }',
   '    float flat1 = smoothstep(0.42, 0.34, v) * smoothstep(0.004, 0.016, rl), lipn = smoothstep(0.045, 0.0, abs(v - 0.38)) * smoothstep(0.004, 0.016, rl); c = mix(c, c * 1.04 + 0.03, flat1 * 0.7) + 0.12 * lipn * max(0.0, dot(away, vec2(-0.6, 0.8))) - 0.03 * lipn * max(0.0, dot(away, vec2(0.6, -0.8)));', // 貼在玻璃上的那一面是平的：一圈淡淡的接觸邊
   '    glaze(mix(c, pale(c, 0.30), E.y), in1 * mix(0.93, 0.50, E.y), mix(1.0, 1.5, E.y)); float big = A.w < 0.5 ? smoothstep(0.55, 0.75, rl / A.z) : 0.0, sh = mix(shine(n), shine(p * 0.98 + vec2(-0.04, 0.02)), big); lay(vec3(1.0), in1 * sh * smoothstep(0.0015, 0.004, rl) * mix(1.0, 0.75, E.y)); } }',
-  // 貼扁的怪：牠自己的圖（切過的帶著軟糖斷面）。壓在玻璃上的那一塊放大一點、亮、紋理清楚；四周往後退、變暗變糊；接觸面邊緣一圈細細的壓痕與水珠——是一片壓扁的東西，不是氣球
-  '  if (A.w > 0.5 && M.z > 0.0) { float ct = cos(D.z), st = sin(D.z), K = D.w, g = J.x; vec2 p = vec2(ct * d0.x + st * d0.y, ct * d0.y - st * d0.x) / (N.xy * D.xy), up = vec2(st, ct); float y = d0.y / (N.y * D.y), r = length(p);',
-  '    if (max(abs(p.x), abs(p.y)) < 1.7) { vec2 e = p * (1.0 - 0.17 * J.z * (vn(p / max(r, 1e-3) * 1.9 + 5.0, sd + 23) - 0.30) * smoothstep(0.2, 0.9, r));', // 邊緣往外擠出不規則的一圈
-  '      float low = smoothstep(0.02, -0.8, y), ph = y * (21.0 + 9.0 * vn(vec2(p.x * 1.6, seed), sd + 61)) + 3.0 * cos(p.x * 2.3 + seed) + seed, fold = max(g, 0.0) * low; e += up * ((y > 0.0 ? y / (1.0 + 0.34 * g) : y * (1.0 + 0.20 * g)) - y + fold * 0.035 * sin(ph));', // 往下拖：上緣拉長、下緣堆皺
-  '      float over = max(0.0, y - J.y), lift = smoothstep(0.0, 0.30, over); e += up * over * 1.9 * smoothstep(1.2, 0.2, J.y);', // 從上緣掀開：摺線以上往後倒，看起來縮短
-  '      float l0 = max(0.0, log2(max(1e-3, (E.w > 0.5 ? M.z : M.w) * 256.0 * uPx / (N.y * D.y)))), dp = clamp(pic(e, l0 + 2.3, M, E.w).a * 2.0 - 1.0, 0.0, 1.0), n1 = vn(e * 7.0, sd + 41), th = mix(1.3, 0.20, K) + 0.16 * (n1 - 0.5) + lift, C = smoothstep(th - 0.05, th + 0.07, dp);',
-  '      vec4 s = pic(e * mix(1.0, 0.92, C), l0 + 1.35 * J.z * (1.0 - C), M, E.w), z = pic(e, l0 + 1.2, M, E.w); float sa = smoothstep(0.15, 0.34, mix(z.a, pic(e, l0, M, E.w).a, 0.5));', // C：貼著玻璃的地方
-  '      float sh = pic(e + vec2(-0.09, 0.13), l0 + 2.6, M, E.w).a; lay(mix(vec3(0.20, 0.15, 0.34), col * vec3(0.62, 0.62, 0.78), 0.6), smoothstep(0.0, 0.7, sh) * 0.36 * (1.0 - sa) * J.z);',
-  '      if (sa > 0.003) { vec3 c = s.rgb / clamp(s.a * 2.0, 0.02, 1.0), away1 = c * vec3(0.76, 0.73, 0.84) + vec3(0.035, 0.03, 0.10); float rim = bell((dp - th - 0.03) / 0.045) * K, gap = bell((dp - th + 0.10) / 0.06) * K, ridge = cos(ph) * fold;',
-  '        c = mix(mix(c, away1, J.z * (1.0 - 0.35 * dp)), c * (1.09 - 0.14 * max(c.r, max(c.g, c.b)) * max(c.r, max(c.g, c.b))) + 0.01, C) * uLit; c *= 1.0 + 0.20 * ridge - 0.12 * gap - 0.10 * lift * J.z; c += (0.20 * rim * (0.35 + 1.1 * n1) + 0.10 * max(ridge, 0.0)) * uLit; lay(c, sa);',
-  // 水氣：接觸面外圍一圈很小的水珠，和一點點白霧
-  '        float mist = smoothstep(0.42, 0.0, abs(dp - th + 0.10)) * K * (1.0 - C); if (mist > 0.02) { vec2 cq = q / 0.0068, ci = floor(cq), cf = fract(cq) - 0.5; int cs = int(ci.x) * 31 + int(ci.y); vec2 off = (vec2(h2(cs, sd + 51), h2(cs, sd + 52)) - 0.5) * 0.5, bd = (cf - off) / (0.12 + 0.24 * h2(cs, sd + 53)); float b2 = dot(bd, bd), on = step(0.45, h2(cs, sd + 54)) * mist; lay(vec3(1.0), 0.13 * mist * sa); lay(c * 0.72 + 0.10, on * smoothstep(1.0, 0.7, b2) * 0.55 * sa); lay(vec3(1.0), on * smoothstep(0.16, 0.05, dot(bd - vec2(-0.32, 0.36), bd - vec2(-0.32, 0.36))) * 0.9 * sa); }',
-  '      } } }',
   // 暈眩星星（原版 status-stun 那顆），繞著頭頂轉
   '  if (N.z > 0.01) { vec2 c = A.xy + vec2(0.0, N.y * D.y * 0.98 + 0.012); float rx = min(N.x * D.x * 0.75, 0.055), sz = min(0.0125, N.x * 0.17); for (int j = 0; j < 3; j++) { float a = uTime * 5.2 + float(j) * 2.0944 + seed, z = sin(a); vec2 p = (q - c - vec2(cos(a) * rx, z * -0.012)) / (sz * (1.0 - 0.18 * z)); if (max(abs(p.x), abs(p.y)) < 1.0) { vec4 s = textureLod(uAtlas, uStar.xy + (p * vec2(0.5, -0.5) + 0.5) * uStar.zw, 1.0); float a1 = clamp(s.a * 2.0, 0.0, 1.0); lay(s.rgb / max(a1, 1e-3), a1 * N.z); } } }',
   // 乾掉：剩幾顆小亮點
@@ -84,28 +71,30 @@ export const SPLAT_FS = [
   '  o *= C.a * uK; if (uSheen > 0.0) o.rgb += texture(uLight, vUv).rgb * uSheen * o.a * 0.9; }',
 ].join(NL);
 
+const STEPS = 8; // 備料一格最多幾段（切一塊約 60 段）
 // gl；splats：odin-glass-splat.mjs createSplats。回傳給 odin-glass.mjs over() 的那一層
 export function createSplatLayer({ gl, splats, now = () => performance.now(), idleMs = 1500, onIdle = () => {} }) {
   let P = null, atlas = null, used = 0, was = null, stale = false, asked = false, jobs = [], late = 0; // P：程式（.uniform 有了＝可以用）；atlas：{ tex, star }；used：最後一次有東西的時刻；jobs：備料（產生器，每幀最多做 2 毫秒）；late：等程式等了多久
   const S = new Float32Array(SPLAT.max * ROWS * 4), B = new Float32Array(SPLAT.max * SPLAT.balls * 4), X = new Float32Array(SPLAT.max * 8), size = SPLAT.sheet, { w: cw, h: ch } = SPLAT.cell, at = i => [i % 3 * cw / size, Math.floor(i / 3) * ch / size, cw / size, ch / size];
-  let M = null; const VERTS = new Float32Array(MESH_VERTS * MESH_FLOATS), INDEX = new Uint16Array(MESH_INDEX); // M：畫軟的那幾塊的程式與頂點
-  function mesh() {
-    if (M) return M; const p = gl.createProgram(); for (const [type, source] of [[gl.VERTEX_SHADER, MESH_VS], [gl.FRAGMENT_SHADER, MESH_FS]]) { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`odin-glass-splat: ${gl.getShaderInfoLog(s)}`); gl.attachShader(p, s); gl.deleteShader(s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`odin-glass-splat: ${gl.getProgramInfoLog(p)}`);
-    const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
-    const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, VERTS.byteLength, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, INDEX.byteLength, gl.DYNAMIC_DRAW);
-    for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, MESH_FLOATS * 4, i * 16); } gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); return (M = { p, u, vao, vb, ib });
+  let M = null; const VERTS = new Float32Array(MESH_VERTS * MESH_FLOATS), INDEX = new Uint16Array(MESH_INDEX); // M：畫軟的那幾塊的程式與頂點（跟著 P 一起編、一起還）
+  const link = (vs, fs) => { const p = gl.createProgram(); for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); } gl.linkProgram(p); return p; };
+  const names = p => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`odin-glass-splat: ${gl.getProgramInfoLog(p)}`); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); } return u; };
+  function meshBuffers() {
+    const [vao, vb, ib] = [gl.createVertexArray(), gl.createBuffer(), gl.createBuffer()]; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, VERTS.byteLength, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, INDEX.byteLength, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, MESH_FLOATS * 4, i * 16); } gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); Object.assign(M, { vao, vb, ib });
   }
+  const undo = () => { if (P) gl.deleteProgram(P); if (M) { gl.deleteProgram(M.p); gl.deleteVertexArray(M.vao); gl.deleteBuffer(M.vb); gl.deleteBuffer(M.ib); } P = M = null; };
   const drop = () => { if (atlas) gl.deleteTexture(atlas.tex); atlas = null; };
-  // 每幀做一點備料：到 2 毫秒就停；yield 'wait'＝這一幀沒事可做了
-  function work() { const end = performance.now() + 2; while (jobs.length) { const { done, value } = jobs[0].next(); if (done) jobs.shift(); if (value === 'wait' || performance.now() >= end) break; } }
+  // 每幀做一點備料：到 2 毫秒、或做了 STEPS 段就停（時鐘很粗的瀏覽器，同一格裡時間不會走）；yield 'wait'＝這一幀沒事可做了
+  function work() { const end = performance.now() + 2; for (let n = 0; jobs.length && n < STEPS; n++) { const { done, value } = jobs[0].next(); if (done) jobs.shift(); if (value === 'wait' || performance.now() >= end) break; } }
   // 程式：送去編就不等（KHR_parallel_shader_compile），編好了再接，最後在 1×1 的小圖上先畫一次（瀏覽器第一次畫才真正編譯）。三件事各一格，所以第一次噴不會卡一下
   function* build() {
-    const p = P = gl.createProgram(); for (const [type, source] of [[gl.VERTEX_SHADER, SPLAT_VS], [gl.FRAGMENT_SHADER, SPLAT_FS]]) { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); } gl.linkProgram(p);
-    const par = gl.getExtension('KHR_parallel_shader_compile'); yield 'wait'; while (par && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) yield 'wait';
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`odin-glass-splat: ${gl.getProgramInfoLog(p)}`); yield 'wait';
-    const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
+    const p = P = link(SPLAT_VS, SPLAT_FS), q = link(MESH_VS, MESH_FS); M = { p: q, u: null, vao: null, vb: null, ib: null };
+    const par = gl.getExtension('KHR_parallel_shader_compile'); yield 'wait'; while (par && !(gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR) && gl.getProgramParameter(q, par.COMPLETION_STATUS_KHR))) yield 'wait';
+    const u = names(p); yield 'wait'; M.u = names(q); meshBuffers(); yield 'wait';
     const vp = gl.getParameter(gl.VIEWPORT), fb = gl.createFramebuffer(), t = gl.createTexture(), on = gl.isEnabled(gl.BLEND); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     gl.viewport(0, 0, 1, 1); gl.useProgram(p); ['uScene', 'uAtlas', 'uWipe', 'uDrops', 'uLight'].forEach((k, i) => gl.uniform1i(u[k], i)); gl.uniform1i(u.uN, 1); gl.uniform4fv(u['uBox[0]'], new Float32Array(48).fill(1)); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 2);
+    VERTS.fill(0.5, 0, 3 * MESH_FLOATS); gl.useProgram(q); gl.bindVertexArray(M.vao); gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, VERTS, 0, 3 * MESH_FLOATS); gl.uniform1i(M.u.uScene, 0); gl.uniform1i(M.u.uAtlas, 1); gl.uniform1i(M.u.uWipe, 2); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (!on) gl.disable(gl.BLEND); gl.useProgram(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(...vp); gl.deleteFramebuffer(fb); gl.deleteTexture(t); p.uniform = u;
   }
   function sheet() { // 圖集：要用才建
@@ -116,8 +105,9 @@ export function createSplatLayer({ gl, splats, now = () => performance.now(), id
   function upload(i, bytes) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sheet().tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, i % 3 * cw, Math.floor(i / 3) * ch, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, bytes); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.bindTexture(gl.TEXTURE_2D, null); stale = true; }
   return {
     prepare() { if (!asked) { asked = true; jobs.unshift(build()); } }, // 先編好（一定排第一）；不佔貼圖
+    later(steps) { jobs.push(steps); }, // 任何一段一段的活：排隊，每格做一點
     // 怪 s 的圖：steps＝odin-glass-splat-mob.mjs cellSteps()；放不下、沒有圖＝那隻不噴。圖集的格子等牠掉下去才還
-    dress(s, steps) { jobs.push((function* () { const c = splats.list.includes(s) ? yield* steps : null, i = c ? [...Array(SPLAT.mobs).keys()].find(n => !splats.list.some(o => o.cell === n)) : undefined; if (i === undefined) { s.dead = true; return; } upload(i, c.bytes); s.box = c.box; s.turned = c.turned; s.mesh = meshOf(c); s.cell = i; })()); },
+    dress(s, steps) { jobs.push((function* () { const c = splats.list.includes(s) ? yield* steps : null, i = c ? [...Array(SPLAT.mobs).keys()].find(n => !splats.list.some(o => o.cell === n)) : undefined; if (i === undefined) { s.dead = true; return; } upload(i, c.bytes); s.box = c.box; s.turned = c.turned; s.cell = i; yield; s.mesh = meshOf(c); })()); }, // 網子有了才起飛
     star(steps) { if (!atlas?.star) jobs.push((function* () { if (atlas?.star) return; const c = yield* steps; if (c) { const o = at(SPLAT.mobs); upload(SPLAT.mobs, c.bytes); atlas.star = [o[0] + c.box[0] * o[2], o[1] + c.box[1] * o[3], c.box[2] * o[2], c.box[3] * o[3]]; } })()); }, // 暈眩星星（原版那顆）：最後一格
     live: () => splats.live(),
     step(t, env) { // 每幀一次（玻璃的 isActive）：備一件料、動一步；都沒了就把圖集還回去
@@ -130,22 +120,21 @@ export function createSplatLayer({ gl, splats, now = () => performance.now(), id
     rub: (...a) => splats.live() && splats.rub(...a), at: (...a) => splats.live() && splats.at(...a), clear() { splats.clear(); jobs.length = Math.min(jobs.length, P?.uniform ? 0 : 1); if (atlas) { drop(); onIdle(); } }, // 還沒做的圖也不做了（程式還在編的那一件留著）
     // 玻璃合成之後、同一張目標：g、輸入的場景、這一幀的水滴場／擦痕／光圖（沒有＝null）
     draw(g, { input, w, h, t, k = 1, night = 0, drops = null, wipe = null, light = null, sheen = 0 }) {
-      const n = pack(splats, { asp: w / h, dt: this.dt ?? 0, slots: at }, S, B, X); this.dt = 0; if (!n || !P?.uniform) return; const u = P.uniform;
+      const n = pack(splats, { asp: w / h, dt: this.dt ?? 0 }, S, B, X); this.dt = 0; if (!n || !P?.uniform) return; const u = P.uniform;
       if (stale && atlas) { stale = false; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, atlas.tex); g.generateMipmap(g.TEXTURE_2D); }
       g.useProgram(P); g.uniform4fv(u['uS[0]'], S); g.uniform4fv(u['uB[0]'], B); g.uniform4fv(u['uBox[0]'], X);
       for (const [i, name, tex] of [[0, 'uScene', input], [1, 'uAtlas', atlas?.tex ?? null], [2, 'uWipe', wipe], [3, 'uDrops', drops], [4, 'uLight', light]]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tex); g.uniform1i(u[name], i); }
       g.uniform3f(u.uLit, 1 - 0.14 * night, 1 - 0.10 * night, 1 + 0.04 * night); // 夜裡只暗一點、偏冷：粉紅不准變成深紅
       g.uniform1f(u.uAspect, w / h); g.uniform1f(u.uTime, (t / 1000) % 600); g.uniform1f(u.uPx, 1 / h); g.uniform1i(u.uN, n); g.uniform1f(u.uK, k); g.uniform1f(u.uWipeOn, wipe ? 1 : 0); g.uniform1f(u.uDropsOn, drops ? 1 : 0); g.uniform1f(u.uSheen, light ? sheen : 0); g.uniform4f(u.uStar, ...(atlas?.star ?? [0, 0, 0, 0]));
       g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n * 2);
-      const soft = splats.list.filter(s => s.mesh && s.wait <= 0 && s.cell !== null).map(s => { if (s.t >= 0) return { s, alpha: 1 }; const f = flight(s), b = flight({ ...s, at: Math.max(0, (s.at ?? 0) - 0.04) }), dx = f.x - b.x, dy = f.y - b.y, L = Math.hypot(dx, dy) || 1; return { s, alpha: 1, fly: { ...f, dx: dx / L, dy: dy / L, long: stretch(s.at ?? 0, s.seed) } }; });
-      if (soft.length && atlas) {
-        const m = mesh(), count = packMesh(soft, { asp: w / h, slots: at }, VERTS, INDEX); g.useProgram(m.p); g.bindVertexArray(m.vao); g.bindBuffer(g.ARRAY_BUFFER, m.vb); g.bufferSubData(g.ARRAY_BUFFER, 0, VERTS, 0, packMesh.verts * MESH_FLOATS); g.bufferSubData(g.ELEMENT_ARRAY_BUFFER, 0, INDEX, 0, count);
-        g.uniform1i(m.u.uAtlas, 1); g.uniform1i(m.u.uWipe, 2); g.uniform3f(m.u.uLit, 1 - 0.14 * night, 1 - 0.10 * night, 1 + 0.04 * night); g.uniform1f(m.u.uAspect, w / h); g.uniform1f(m.u.uK, k); g.uniform1f(m.u.uPx, 1 / h); g.uniform1f(m.u.uWipeOn, wipe ? 1 : 0); g.drawElements(g.TRIANGLES, count, g.UNSIGNED_SHORT, 0); g.bindVertexArray(null); g.bindBuffer(g.ARRAY_BUFFER, null);
+      const soft = atlas ? bodies(splats) : []; if (soft.length) { // 軟的那幾塊與濕痕：第二次、也是最後一次繪製
+        const m = M, [count, points] = packMesh(soft, { asp: w / h, slots: at }, VERTS, INDEX); g.useProgram(m.p); g.bindVertexArray(m.vao); g.bindBuffer(g.ARRAY_BUFFER, m.vb); g.bufferSubData(g.ARRAY_BUFFER, 0, VERTS, 0, points * MESH_FLOATS); g.bufferSubData(g.ELEMENT_ARRAY_BUFFER, 0, INDEX, 0, count);
+        g.uniform1i(m.u.uScene, 0); g.uniform1i(m.u.uAtlas, 1); g.uniform1i(m.u.uWipe, 2); g.uniform3f(m.u.uLit, 1 - 0.14 * night, 1 - 0.10 * night, 1 + 0.04 * night); g.uniform1f(m.u.uAspect, w / h); g.uniform1f(m.u.uK, k); g.uniform1f(m.u.uPx, 1 / h); g.uniform1f(m.u.uWipeOn, wipe ? 1 : 0); g.drawElements(g.TRIANGLES, count, g.UNSIGNED_SHORT, 0); g.bindVertexArray(null); g.bindBuffer(g.ARRAY_BUFFER, null);
       }
       g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
     },
-    lost() { P = atlas = null; asked = true; jobs = [build()]; splats.clear(); }, // WebGL 環境換了：舊的東西全作廢，程式重編
-    destroy() { splats.clear(); drop(); if (P) gl.deleteProgram(P); P = null; asked = false; jobs = []; }, // 全部還回去；之後要用會自己重來
+    lost() { P = M = atlas = null; asked = true; jobs = [build()]; splats.clear(); }, // WebGL 環境換了：舊的東西全作廢，程式重編
+    destroy() { splats.clear(); drop(); undo(); asked = false; jobs = []; }, // 全部還回去；之後要用會自己重來
     diagnostics: () => ({ live: splats.list.length, bytes: atlas ? Math.round(size * size * 4 * 1.33) : 0, jobs: jobs.length, ready: Boolean(P?.uniform) }),
   };
 }
