@@ -11,7 +11,7 @@
 // 讓開（12/22 使用者：用服務、開大視窗時玻璃是阻礙）：covered() 為真就 0.4 秒淡出、之後整層不畫（目標貼圖都還回去），回到風景 0.8 秒淡入；擦痕留著，回來時照經過的時間恢復。
 // 零卡頓（12/09 使用者）：四支程式在 stage boot（logo 期間的 warm，odin-rbl-stage.mjs boot）建立並各畫一次（瀏覽器第一次畫才真正編譯，odin-dof R16 的教訓）。
 import { gfxMode, median, nextLevel } from './odin-dof.mjs';
-import { WEATHER, boundary, environment, segmentAt, sunVector, weatherOfSegment } from './odin-gfx-sky.mjs';
+import { WEATHER, boundary, environment, hash32, segmentAt, sunVector, weatherOfSegment } from './odin-gfx-sky.mjs';
 import { BLUR_FS } from './odin-gfx-glsl.mjs';
 import { COMP_FS, DIRT_FS, DROPS_FS, GLASS_VS } from './odin-glass-glsl.mjs';
 
@@ -264,8 +264,9 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
 
   // 髒污貼圖：安裝時（logo 期間）畫一次，一直留著（256×448 RGBA8，約 450 KB）
   const dirt = target(...GLASS.dirt);
-  { const was = gl.getParameter(gl.FRAMEBUFFER_BINDING), blend = gl.isEnabled(gl.BLEND); gl.disable(gl.BLEND); // A 也是資料：混色開著會把 RGB 乘掉
-    gl.bindFramebuffer(gl.FRAMEBUFFER, dirt.fb); gl.viewport(0, 0, dirt.w, dirt.h); gl.useProgram(P.dirt); draw(P.dirt); gl.bindFramebuffer(gl.FRAMEBUFFER, was); if (blend) gl.enable(gl.BLEND);
+  { const blend = gl.isEnabled(gl.BLEND), table = gl.createTexture(); gl.disable(gl.BLEND); // A 也是資料：混色開著會把 RGB 乘掉
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, table); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, Uint8Array.from({ length: 4096 }, (_, i) => hash32(i))); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); // DIRT_FS rn 的亂數表，畫完就刪
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dirt.fb); gl.viewport(0, 0, dirt.w, dirt.h); gl.useProgram(P.dirt); draw(P.dirt); if (blend) gl.enable(gl.BLEND); gl.deleteTexture(table);
     gl.bindTexture(gl.TEXTURE_2D, dirt.tex); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.REPEAT); gl.bindTexture(gl.TEXTURE_2D, null); }
   // 光圖（倒影＋光源附近的指紋刮痕）：雲飄到哪、上次畫進哪張目標、那時鏡頭在哪、哪個時刻
   const drift = [0, 0, 0, 0], viewWas = new Float32Array(16), LP = new Float32Array(16), LC = new Float32Array(12); let driftAt = null, lightIn = null, lightAt = 0;
@@ -349,9 +350,9 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   }
   // 暖機（logo 期間）：每支程式在 4×4 的暫存目標各畫一次、強度 0，然後放掉。輸入用髒污圖：拿目標自己當輸入，瀏覽器會擋掉那次畫（合成就沒暖到）
   {
-    const was = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = target(4, 4);
+    const w = target(4, 4);
     pass(gl, dirt.tex, { framebuffer: w.fb, width: 4, height: 4 }, { ...glassParams(null, 0), on: true }, LEVEL.FULL, true);
-    free(); gl.deleteTexture(w.tex); gl.deleteFramebuffer(w.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, was);
+    free(); gl.deleteTexture(w.tex); gl.deleteFramebuffer(w.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, null); // 回到畫面：target 會留著自己的，綁著髒污圖離開，舞台第一次 clear 就把它清掉
   }
   const Module = {
     program: () => P.comp,

@@ -60,8 +60,9 @@ function nodeChecks(mod) {
   s.state.covered = false; const back = s.run(1040), full = back.findIndex(v => v === 1) * 16, mid = back[Math.round(400 / 16) - 1];
   ok(mid > 0.42 && mid < 0.58 && full >= 768 && full <= 816 && step([0, ...back]) < 0.05, `back: fades in ${full} ms, half way ${mid.toFixed(2)}, largest step ${step([0, ...back]).toFixed(3)}`);
   // 連續快速開關：每 48～160 ms 換一次，一幀最多變一格（16／400）
-  const q = rig(mod), k = [1]; for (let i = 0; i < 40; i++) { q.state.covered = !q.state.covered; k.push(...q.run([48, 160, 96, 64][i % 4])); }
+  const q = rig(mod), k = [1], held = [q.tex.size, q.fb.size]; for (let i = 0; i < 40; i++) { q.state.covered = !q.state.covered; k.push(...q.run([48, 160, 96, 64][i % 4])); }
   ok(step(k) <= 16 / 400 + 1e-6, `quick: the glass jumps by ${step(k).toFixed(3)} in a frame`);
+  for (let i = 0; i < 20; i++) { q.state.covered = true; q.run(600); q.state.covered = false; q.run(1000); } ok(q.tex.size === held[0] && q.fb.size === held[1], `20 windows opened and closed: ${held} textures／framebuffers became ${[q.tex.size, q.fb.size]}`); // 每開一次窗不能多留東西
   // 沒有畫的那段時間（切走分頁、服務頁上眼睛停了）：回到風景也是從 0 淡入
   const p = rig(mod); p.wait(5000); const first = p.frame(), again = p.run(1000); ok(first < 0.05 && again.at(-1) === 1 && step([first, ...again]) < 0.05, `after a pause: starts at ${first.toFixed(2)}, ends at ${again.at(-1)}`);
   // 擦痕：讓開 4 秒再回來＝和一直看著一樣多；讓開 20 秒＝都長回來了；讓開中不擦、放著沒放開的手指不接著擦

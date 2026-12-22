@@ -63,24 +63,29 @@ export const DROPS_FS = [
 export const DIRT_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
+  'uniform float uPart, uAspect, uPane, uSkyK, uGain, uMax; uniform mat3 uEnv; uniform vec4 uEnvOff, uLamp[4]; uniform vec3 uKey, uKeyCol, uSkyCol, uLampCol[4]; uniform int uLampN; uniform sampler2D uNoise;',
+  // 迴圈次數都加 int(uPart)（畫髒污圖時 uPart＝0，結果不變）：次數固定的迴圈會被驅動整個攤平，這支在 Windows 光編譯就要多一秒
   'float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
   'float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }',
-  'float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p *= 2.03; a *= 0.5; } return s; }',
-  // R、A 用整數雜湊（同 odin-sky.mjs hu）：上面的 h21 在格子邊界兩側會算出不同值，留下直線斷面（G、B 維持原樣：霧與擦痕的樣子不變）
-  'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
-  'float hi(vec2 p) { uvec2 u = uvec2(ivec2(p) + 4096); return float(hu(u.x * 1597334677U ^ u.y * 3812015801U) >> 8) / 16777216.0; }',
-  'float tn(vec2 p, vec2 per) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);', // per：幾格重複一次（0＝不重複）
-  '  vec2 a = mod(i, per), b = mod(i + 1.0, per); return mix(mix(hi(a), hi(vec2(b.x, a.y)), f.x), mix(hi(vec2(a.x, b.y)), hi(b), f.x), f.y); }',
-  'const vec2 FAR = vec2(4096.0), TILE = vec2(8.0, 14.0);',
-  'uniform float uPart, uAspect, uPane, uSkyK, uGain, uMax; uniform mat3 uEnv; uniform vec4 uEnvOff, uLamp[4]; uniform vec3 uKey, uKeyCol, uSkyCol, uLampCol[4]; uniform int uLampN; uniform sampler2D uNoise;',
+  'float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4 + int(uPart); i++) { s += a * vn(p); p *= 2.03; a *= 0.5; } return s; }',
+  // R、A 的亂數讀一張 64×64 的亂數表（只在畫這張圖時綁在 uNoise，畫完就刪）：上面的 h21 在格子邊界兩側會算出不同值，留下直線斷面（G、B 維持原樣：霧與擦痕的樣子不變）
+  'float rn(vec2 p) { return texelFetch(uNoise, ivec2(p) & 63, 0).r; }',
+  // 四份雜訊一起算（座標、幾格重複一次各自給；五層）：分開寫七份，Windows 光編譯就要多半秒
+  'vec4 tf4(vec4 x, vec4 y, vec4 px, vec4 py) { vec4 s = vec4(0.0); float a = 0.5; for (int i = 0; i < 5 + int(uPart); i++) { vec4 ix = floor(x), iy = floor(y), u = x - ix, v = y - iy; u = u * u * u * (u * (u * 6.0 - 15.0) + 10.0); v = v * v * v * (v * (v * 6.0 - 15.0) + 10.0);',
+  '  vec4 l = mod(ix + 0.5, px), r = mod(ix + 1.5, px), b = mod(iy + 0.5, py), t = mod(iy + 1.5, py);', // 都加半格再取整：顯示卡的除法有誤差，剛好整除時 mod(14, 14) 會算成 14，接縫就露出一條橫線
+  '  s += a * mix(mix(vec4(rn(vec2(l.x, b.x)), rn(vec2(l.y, b.y)), rn(vec2(l.z, b.z)), rn(vec2(l.w, b.w))), vec4(rn(vec2(r.x, b.x)), rn(vec2(r.y, b.y)), rn(vec2(r.z, b.z)), rn(vec2(r.w, b.w))), u),',
+  '    mix(vec4(rn(vec2(l.x, t.x)), rn(vec2(l.y, t.y)), rn(vec2(l.z, t.z)), rn(vec2(l.w, t.w))), vec4(rn(vec2(r.x, t.x)), rn(vec2(r.y, t.y)), rn(vec2(r.z, t.z)), rn(vec2(r.w, t.w))), u), v);',
+  '  x *= 2.0; y *= 2.0; px *= 2.0; py *= 2.0; a *= 0.5; } return s / (1.0 - 2.0 * a); }',
+  'const vec2 TILE = vec2(8.0, 14.0); const float FAR = 4096.0;', // FAR＝不重複
   // 光圖（12/22，uPart 1，畫到 1/4 大小；COMP_FS uLight）。環境倒影：玻璃照到的是鏡頭背後的天空。每一點的方向＝鏡頭背後＋外凸弧面往外偏（uEnv 三欄＝畫面右、畫面上、鏡頭背後的世界方向，上方是 -y）；
-  // 天空用平面投影（越靠地平線越擠），玻璃微微的起伏（固定在玻璃上的正弦）再扭一下＝倒影滑過去邊緣會跟著晃；取兩層：雲（uEnvOff.xy 隨風飄）、樹影（uEnvOff.zw 還跟著主角走＝視差）。
+  // 天空用等角投影（頭頂到地平線大小只差一倍，不會擠成碎條），玻璃微微的起伏（固定在玻璃上的正弦）再扭一下＝倒影滑過去邊緣會跟著晃；取兩層：雲（uEnvOff.xy 隨風飄）、樹影（uEnvOff.zw 還跟著主角走＝視差）。
   // 亮的地方＝太陽（夜裡月亮，uKey）那一帶的天空，其他方向只剩一點天光（uSkyK）：轉到別的方向就看不見。
   // a＝玻璃上照得到太陽的地方：雲影、樹影掃過去，灰塵散射的亮霧（光暈）和鬼影圓就暗一塊亮一塊，不是一團死的漸層
   // 指紋、細刮痕、灰塵：光從玻璃後面照過來的那一小圈才看得見（前向散射約 10～20°），離光源遠就是 0。光源＝太陽、月亮、城鎮的燈（uLamp：畫面位置、亮度、1／半徑²）。
   // 細刮痕：玻璃上到處都是方向亂的髮絲痕，只有垂直於光線的那幾條會閃＝繞著光源的一段段細弧；玻璃磨得多的地方（B）才有，所以光源或鏡頭一動就換一批亮
-  'float h1(float a, float b) { return hi(vec2(a, b)); }',
+  'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
+  'float h1(float a, float b) { return float(hu(uint(a) * 1597334677U ^ uint(b) * 3812015801U) >> 8) / 16777216.0; }', // 整數雜湊（同 odin-sky.mjs hu）
   'vec3 grime(vec2 q, float sunlit) { vec4 d = texture(uNoise, vUv); vec3 sum = vec3(0.0);',
   '  for (int i = 0; i < 4; i++) { if (i >= uLampN) break; vec2 v = q - uLamp[i].xy * vec2(uAspect, 1.0); float a = 1.0 - dot(v, v) * uLamp[i].w; if (a <= 0.0) continue;',
   '    float ra = length(v) * 230.0, ring = floor(ra), s = (atan(v.x, v.y) + 3.2) * (2.0 + ring * 0.05) + h1(ring, 1.0) * 9.0;',
@@ -92,18 +97,18 @@ export const DIRT_FS = [
   '  float open = smoothstep(0.0, 0.5, leaf - mix(0.50, 0.45, smoothstep(0.25, 0.95, h))) * smoothstep(0.44, 0.86, cloud) * mix(0.55, 1.15, cloud), lobe = smoothstep(0.40, 1.0, dot(r, uKey));',
   '  float sunlit = mix(1.0, smoothstep(0.2, 0.72, texture(uNoise, p * vec2(0.75, 0.43) + uEnvOff.xy + 0.37).a), uPane);',
   '  return vec4(((uKeyCol * lobe + uSkyCol * uSkyK) * open * uGain * uPane + grime(vUv * vec2(uAspect, 1.0), sunlit)) / uMax, sunlit); }',
-  'float tf(vec2 p, vec2 per, int n) { float s = 0.0, a = 0.5; for (int i = 0; i < n; i++) { s += a * tn(p, per); p *= 2.0; per *= 2.0; a *= 0.5; } return s / (1.0 - 2.0 * a); }',
-  'float print(vec2 p, float seed) { float a = hi(vec2(seed, 2.0)) * 3.1; p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p; float d = length(p / vec2(0.022, 0.032));', // 指紋：眼睛對焦在遠處的景，玻璃上的指紋是糊的——橢圓油印，紋路只隱約看得出、按得不均勻
-  '  float ridge = 0.5 + 0.5 * sin(length(p * vec2(1.3, 0.8) + vec2(0.012, -0.02) + 0.014 * tn(p * 40.0 + seed, FAR)) * 620.0);',
-  '  return smoothstep(1.1, 0.35, d + 0.8 * (tf(p * 40.0 + seed * 3.0, FAR, 2) - 0.5)) * (0.7 + 0.3 * ridge) * smoothstep(0.05, 0.7, tf(p * 28.0 + seed * 5.0, FAR, 2)); }',
   'void main() { if (uPart > 0.5) { o = light(); return; }',
-  '  vec2 q = vUv * vec2(0.5714, 1.0), along = vec2(q.x * 0.55 + q.y * 0.84, q.y * 0.55 - q.x * 0.84);',
-  '  float film = smoothstep(0.40, 0.78, tf(q * vec2(4.0, 3.0) + 7.0, FAR, 4)) * (0.45 + 0.55 * tf(along * vec2(60.0, 4.0), FAR, 3));', // 擦過沒擦乾淨的油膜：順著擦的方向一絲絲
-  '  float dust = 0.0; for (int k = 0; k < 2; k++) { vec2 g = q * (k == 0 ? 34.0 : 71.0) + float(k) * 13.0, id = floor(g); float sz = (k == 0 ? 0.10 : 0.16) * mix(0.35, 1.0, hi(id + 500.0));',
-  '    dust = max(dust, step(0.80, hi(id)) * smoothstep(sz, 0.0, length(fract(g) - 0.5 - 0.7 * (vec2(hi(id + 100.0), hi(id + 200.0)) - 0.5))) * (0.3 + 0.7 * hi(id + 300.0))); }',
-  '  float fp = 0.0; for (int i = 0; i < 9; i++) { float k = float(i); vec2 at = vec2(hi(vec2(k, 40.0)) * 0.5714, mix(i < 6 ? 0.68 : 0.05, 0.98, hi(vec2(k, 80.0)))); fp = max(fp, print(q - at, k + 1.0) * mix(0.4, 1.0, hi(vec2(k, 60.0)))); }',
-  '  vec2 t = vUv * TILE; float sky = tf(t + 0.75 * (vec2(tf(t + 3.0, TILE, 3), tf(t + 40.0, TILE, 3)) - 0.5), TILE, 5);',
-  '  o = vec4(clamp(0.5 * film + 0.9 * dust + 0.85 * fp, 0.0, 1.0), fbm(q * 4.0), fbm(q * 14.0 + 3.0), clamp((sky - 0.5) * 2.1 + 0.5, 0.0, 1.0)); }',
+  '  vec2 q = vUv * vec2(0.5714, 1.0), along = vec2(q.x * 0.55 + q.y * 0.84, q.y * 0.55 - q.x * 0.84), t = vUv * TILE;',
+  // 指紋：1/8 高一格、每格最多一枚（上半部多）。眼睛對焦在遠處的景，玻璃上的指紋是糊的——橢圓油印，紋路只隱約看得出、按得不均勻
+  '  vec2 id = floor(q * 8.0), p = (fract(q * 8.0) - 0.5 - 0.4 * (vec2(rn(id + 10.0), rn(id + 20.0)) - 0.5)) / 8.0; float turn = rn(id) * 3.1; p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;',
+  '  vec4 n = tf4(vec4(q.x * 4.0 + 7.0, along.x * 60.0, t.x + 3.0, t.x + 40.0), vec4(q.y * 3.0 + 7.0, along.y * 4.0, t.y + 3.0, t.y + 40.0), vec4(FAR, FAR, TILE.xx), vec4(FAR, FAR, TILE.yy));',
+  '  vec4 m = tf4(vec4(t.x + 0.75 * (n.z - 0.5), p.x * 40.0 + id.x * 9.0, p.x * 28.0 + id.y * 7.0, p.x * 40.0 + 31.0), vec4(t.y + 0.75 * (n.w - 0.5), p.y * 40.0 + id.y * 9.0, p.y * 28.0 + id.x * 7.0, p.y * 40.0), vec4(TILE.x, FAR, FAR, FAR), vec4(TILE.y, FAR, FAR, FAR));',
+  '  float fp = step(mix(0.80, 0.55, smoothstep(0.55, 0.68, q.y)), rn(id + 30.0)) * mix(0.4, 1.0, rn(id + 40.0)) * smoothstep(1.1, 0.35, length(p / vec2(0.022, 0.032)) + 0.8 * (m.y - 0.5))',
+  '    * (0.85 + 0.15 * sin(length(p * vec2(1.3, 0.8) + vec2(0.012, -0.02) + 0.014 * m.w) * 620.0)) * smoothstep(0.05, 0.7, m.z);',
+  '  float film = smoothstep(0.40, 0.78, n.x) * (0.45 + 0.55 * n.y);', // 擦過沒擦乾淨的油膜：順著擦的方向一絲絲
+  '  float dust = 0.0; for (int k = 0; k < 2 + int(uPart); k++) { vec2 g = q * (k == 0 ? 34.0 : 71.0) + float(k) * 13.0, c = floor(g); float sz = (k == 0 ? 0.10 : 0.16) * mix(0.35, 1.0, rn(c + 50.0));',
+  '    dust = max(dust, step(0.80, rn(c)) * smoothstep(sz, 0.0, length(fract(g) - 0.5 - 0.7 * (vec2(rn(c + 10.0), rn(c + 20.0)) - 0.5))) * (0.3 + 0.7 * rn(c + 30.0))); }',
+  '  o = vec4(clamp(0.5 * film + 0.9 * dust + 0.85 * fp, 0.0, 1.0), fbm(q * 4.0), fbm(q * 14.0 + 3.0), clamp((m.x - 0.5) * 2.1 + 0.5, 0.0, 1.0)); }',
 ].join(NL);
 
 // 全解析度合成（一次）。uDrops 水滴場（uDropsOn 0＝這一幀沒有水，不取樣）、uDropStep 水滴場一格的 uv、uScene 場景、uBlur 1/4 模糊圖、uDirt 髒污貼圖、

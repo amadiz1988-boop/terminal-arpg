@@ -2,7 +2,7 @@
 // 規則（期望值出處＝工作單「要做到的樣子」與「驗收」）：
 // 1 反光來自環境：不動時任兩張相隔 20 秒的反光圖相關係數 < 0.7（改前寫死的斜帶＝1）；轉鏡頭時反光往景物的反方向滑、滑得比景物多；
 //   日夜交接（太陽換月亮）那一刻兩邊都是 0，不跳；陰天沒有主光、整片天一樣亮。
-// 2 不得有直線條紋、左右對稱；主角那一圈不蓋。
+// 2 不得有直線條紋（含雲影圖繞回來的接縫）、左右對稱；主角那一圈不蓋。
 // 3 指紋、刮痕、灰塵只在光源附近看得見，離遠是 0；最外圈有極淡的折射色散，裡面沒有。
 // 4 不閃不抖：光圖重畫的那一幀和其他幀比，整張畫面平均差多不到 0.2／255（量法同 test-g211-odin-glass-wipe.mjs flickerRun）。
 // 5 安裝與每幀都沒有 GL 錯誤（12/22 以前暖機那次合成拿目標自己當輸入，瀏覽器擋掉＝沒暖到；每幀 getQuery 傳了 WebGL2 沒有的列舉值）。
@@ -73,7 +73,7 @@ void test('平常的玻璃（node）：日夜交接不跳、陰天只有天光�
 
 // ---- 瀏覽器：真 WebGL ----
 // 兩份玻璃：full＝出貨的整層；only＝只留環境倒影（光暈、鬼影圓、髒污、霧在送進瀏覽器的著色器裡關掉：它們跟著太陽、燈、玻璃邊走，本來就不動），量「反光圖」用
-const ORIGIN = 'http://glass.test', CW = 86, CH = 186, PARTS = ['still', 'slide', 'flick', 'lamp', 'rim'];
+const ORIGIN = 'http://glass.test', CW = 86, CH = 186, PARTS = ['still', 'slide', 'flick', 'lamp', 'rim', 'tile'];
 const ONLY = [['add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;', ''], ['add += g * uGhost * 0.3 * edge * mix(0.3, 1.0, sunlit); }', '}'], ['return sum * sunlit; }', 'return vec3(0.0); }'], ['if (uFog + uSand + uMist > 0.001) {', 'if (false) {']];
 async function measure(served = {}, parts = PARTS) {
   const { chromium } = await import('playwright');
@@ -99,6 +99,7 @@ async function measure(served = {}, parts = PARTS) {
         const S = { t: 1000, on: true, view: VIEWS[0], lamps: [], check: 0, draws: 0 };
         const mods = []; Object.assign(Post, { register(m) { mods.push(m); }, clean() {}, beforeRenderPass(g, o) { g.bindFramebuffer(g.FRAMEBUFFER, o?.framebuffer ?? null); g.viewport(0, 0, o?.width ?? CW, o?.height ?? CH); g.disable(g.DEPTH_TEST); }, afterRenderPass() {}, render(g) { for (const m of mods) if (m.isActive()) m.render(g, tex, null); else copy(); if (!mods.length) copy(); } });
         const glass = installGlass({ gl, PostProcess: Post, Damage: { render() {} }, createProgram: createShaderProgram, enabled: () => S.on, map: () => 'prt_fild08', now: () => S.t, clock: () => MS.night, camera: () => S.view, projection: () => PROJ, lamps: () => S.lamps });
+        S.left = gl.getParameter(gl.FRAMEBUFFER_BINDING) === null; // 裝完還原了（舞台接著會 clear：還綁著髒污圖就被清成全黑，反光和灰塵都沒了）
         const vs = '#version 300 es\nin vec2 aPosition; out vec2 vUv; void main() { vUv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }';
         const scene = createShaderProgram(gl, vs, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform float uCheck; void main() { vec2 c = floor(gl_FragCoord.xy / 2.0); o = vec4(mix(vec3(0.35), vec3(0.1 + 0.6 * mod(c.x + c.y, 2.0)), uCheck), 1.0); }'); // 中灰；uCheck：2 px 棋盤格（量折射）
         const show = createShaderProgram(gl, vs, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main() { o = texture(uT, vUv); }');
@@ -115,7 +116,7 @@ async function measure(served = {}, parts = PARTS) {
         const set = (ms, weather, v) => { glass.force({ ms: MS[ms], weather, wet: 0 }); S.view = VIEWS[v]; for (let i = 0; i < 4; i++) frame(300); };
         return { S, frame, px, small, set };
       }
-      const [c1, c2] = document.querySelectorAll('canvas'), F = await make('', c1), R = await make('/only', c2), out = {};
+      const [c1, c2] = document.querySelectorAll('canvas'), F = await make('', c1), R = await make('/only', c2), out = { left: F.S.left };
       if (parts.includes('still')) { out.still = [];
         for (const [B, tag, ms, vs] of [[R, '反光', 'night', [0, 2, 4]], [R, '反光', 'noon', [0, 2, 4]], [F, '整層', 'noon', [0]], [F, '整層', 'dusk', [4]]]) for (const v of vs) { B.set(ms, 'clear', v); const maps = []; for (let k = 0; k <= 10; k++) { maps.push(B.small()); for (let i = 0; i < 10; i++) B.frame(1000); } out.still.push({ name: `${tag} ${ms} ${v}`, maps }); } } // 每 10 秒一張，100 秒
       if (parts.includes('slide')) { out.slide = []; for (let k = 0; k < 4; k++) { R.set('night', 'clear', 0); for (let i = 0; i < 18 * k; i++) R.frame(1000); const a = R.small(); R.S.view = VIEWS[1]; R.frame(0); out.slide.push([a, R.small()]); } } // 同一刻轉 3°
@@ -123,6 +124,12 @@ async function measure(served = {}, parts = PARTS) {
         for (const ms of ['noon', 'dusk']) { F.set(ms, 'clear', 0); let was = null, top = 0; const rows = []; for (let k = 0; k < 40; k++) { const n = F.frame(16.7), now = F.px(); let s = 0; if (was) { for (let i = 0; i < now.length; i++) { const d = Math.abs(now[i] - was[i]); s += d; if (d > top) top = d; } rows.push([n, s / now.length]); } was = now; } out.flick[ms] = { rows, top }; } }
       if (parts.includes('lamp')) { F.set('night', 'clear', 0); const shot = l => { F.S.lamps = l; F.S.view = VIEWS[0].map((x, i) => (i === 12 ? x + 2e-4 * (l.length + 1) : x)); F.frame(0); return Array.from(F.px()); }; out.lamp = [shot([]), shot([LAMP])]; F.S.lamps = []; } // 同一刻（鏡頭微動＝馬上重畫，雲不動）：沒燈、有一盞燈
       if (parts.includes('rim')) { R.S.check = 1; R.set('night', 'clear', 0); const lens = Array.from(R.px()); R.S.on = false; R.frame(0); out.rim = [Array.from(R.px()), lens]; R.S.on = true; R.S.check = 0; }
+      if (parts.includes('tile')) { // 雲與樹影那張圖（髒污圖的 A）照安裝時的畫法畫一張讀回來：飄過去會繞回來，四邊要接得上
+        const { DIRT_FS, GLASS_VS } = await import('/odin-glass-glsl.mjs'), { hash32 } = await import('/odin-gfx-sky.mjs'), gl = document.createElement('canvas').getContext('webgl2'), p = createShaderProgram(gl, GLASS_VS, DIRT_FS), tex = (f, w, h, F, d) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f, w, h, 0, F, gl.UNSIGNED_BYTE, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); return t; };
+        const w = 256, h = 448, to = tex(gl.RGBA8, w, h, gl.RGBA, null); gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer()); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, to, 0); tex(gl.R8, 64, 64, gl.RED, Uint8Array.from({ length: 4096 }, (_, i) => hash32(i)));
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW); gl.viewport(0, 0, w, h); gl.useProgram(p); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        const a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); const at = (x, y) => a[(y * w + x) * 4 + 3], avg = (n, f) => { let s = 0; for (let i = 0; i < n; i++) s += f(i); return s / n; };
+        out.tile = { rows: avg(w * 64, i => Math.abs(at(i % w, (i >> 8) * 7) - at(i % w, (i >> 8) * 7 + 1))), cols: avg(h * 60, i => Math.abs(at((i % 60) * 4, (i / 60) | 0) - at((i % 60) * 4 + 1, (i / 60) | 0))), top: avg(w, x => Math.abs(at(x, 0) - at(x, h - 1))), side: avg(h, y => Math.abs(at(0, y) - at(w - 1, y))) }; }
       return out;
     }, { CW, CH, PROJ, VIEWS: [0, 3, 120, 180, 240].map(y => viewAt(y)), MS: { night: T('23:00'), noon: T('12:00'), dusk: T('17:40') }, LAMP: [203, 0, 204, 8, 2.6, 1.6, 0.6], parts });
     out.errors = errors; return out;
@@ -144,11 +151,13 @@ function numbers(r) {
   if (r.slide) n.slide = r.slide.map(([a, b]) => shift(a, b));
   for (const [k, { rows, top }] of Object.entries(r.flick ?? {})) { const few = Math.min(...rows.map(x => x[0])), up = rows.filter(x => x[0] > few).map(x => x[1]), rest = rows.filter(x => x[0] === few).map(x => x[1]); (n.flick ??= {})[k] = { jump: up.length && rest.length ? mean(up) - mean(rest) : 0, top, ups: up.length, rest: rest.length }; }
   if (r.lamp) { const [lu, lv] = onScreen(viewAt(0), [203, 0, 204]), off = (u, v) => Math.hypot((u - lu) * CW / CH, v - lv); n.lamp = { at: [lu, lv], near: diff(r.lamp, (u, v) => off(u, v) < 0.15), far: diff(r.lamp, (u, v) => off(u, v) > 0.34) }; }
+  if (r.tile) n.tile = r.tile;
   if (r.rim) n.rim = { out: diff(r.rim, (u, v) => edge(u, v) < 0.012)[0], in: diff(r.rim, (u, v) => edge(u, v) > 0.055)[0] };
   return n;
 }
 function check(r) {
   const n = numbers(r), bad = r.errors.map(e => `GL／page error: ${e}`), ok = (v, m) => { if (!v) bad.push(m); };
+  ok(r.left, 'install: leaves its own framebuffer bound; the next clear of the stage wipes the dirt picture');
   for (const [k, s] of Object.entries(n.still ?? {})) {
     if (!k.startsWith('反光')) { ok(s.mid < 0.75 && s.max < 0.92, `${k}: the whole glass stands still (20 s apart: max ${s.max.toFixed(2)}, middle ${s.mid.toFixed(2)})`); continue; } // 整層還疊著太陽旁的光暈與鬼影圓（位置跟著太陽），只要求有在變（改前 1.00）
     ok(s.max < 0.7, `${k}: two reflections 20 s apart are alike (${s.max.toFixed(2)})`); ok(s.peak > 4, `${k}: nothing to see (peak ${s.peak.toFixed(1)})`); ok(s.hero < 0.8, `${k}: the hero is covered (${s.hero.toFixed(2)})`);
@@ -157,10 +166,11 @@ function check(r) {
     ok(n.slide.every(([, c]) => c > 0.4) && by.at(-1) < 0 && by[1] <= -Math.abs(cells), `slide: turning 3° moves the ground ${cells.toFixed(1)} cells, the reflection ${JSON.stringify(n.slide)}`); }
   for (const [k, f] of Object.entries(n.flick ?? {})) ok(f.ups > 5 && f.rest > 5 && Math.abs(f.jump) < 0.2 && f.top <= 14, `flicker ${k}: ${JSON.stringify(f)}`);
   if (n.lamp) ok(n.lamp.near[0] > 0.4 && n.lamp.near[1] >= 6 && n.lamp.far[1] <= 1, `lamp: the dirt shows near the lamp only ${JSON.stringify(n.lamp)}`);
+  if (n.tile) ok(n.tile.top < n.tile.rows * 2 && n.tile.side < n.tile.cols * 2, `tile: the cloud picture has a seam ${JSON.stringify(n.tile)}`);
   if (n.rim) ok(n.rim.out > 20 && n.rim.in < 3, `rim: the outermost ring bends the picture, the rest does not ${JSON.stringify(n.rim)}`);
   return bad;
 }
-void test('平常的玻璃（瀏覽器）：相隔 20 秒的反光不像、沒有條紋與對稱、主角不蓋；轉鏡頭往反方向滑；髒污只在燈旁；最外圈折射；不閃；沒有 GL 錯誤', { timeout: 400000 }, async t => {
+void test('平常的玻璃（瀏覽器）：相隔 20 秒的反光不像、沒有條紋與對稱、主角不蓋；轉鏡頭往反方向滑；髒污只在燈旁；最外圈折射；雲影圖接得起來；不閃；沒有 GL 錯誤', { timeout: 400000 }, async t => {
   const r = await measure(); t.diagnostic(JSON.stringify(numbers(r), (_, v) => (typeof v === 'number' ? +v.toFixed(2) : v)));
   assert.deepEqual(check(r), []);
 });
@@ -180,8 +190,10 @@ const BROWSER_MUTANTS = { // 第一格：只量這一項
   oldStripes: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen * edge; float st = q.x * 0.82 + q.y * 0.57; add += vec3(0.7, 0.8, 1.0) * smoothstep(0.62, 0.70, st) * smoothstep(0.86, 0.74, st) * uPane * 0.11 * edge; }'],
   dirtEverywhere: ['lamp', 'odin-glass-glsl.mjs', 'uLamp[i].z * a * a * a * (', 'uLamp[i].z * ('],
   redrawnTooSeldom: ['flick', 'odin-glass.mjs', 'lightMs: 30,', 'lightMs: 500,'],
+  seam: ['tile', 'odin-glass-glsl.mjs', 'const vec2 TILE = vec2(8.0, 14.0);', 'const vec2 TILE = vec2(8.0, 14.5);'],
   noRim: ['rim', 'odin-glass-glsl.mjs', 'if (uPane > 0.001 && min(e3.x, e3.y) < 0.05) {', 'if (false) {'],
   rimNotSent: ['rim', 'odin-glass.mjs', "['uPane', p.pane]", "['uPane', 0]"],
+  leavesItsTarget: ['rim', 'odin-glass.mjs', 'gl.bindFramebuffer(gl.FRAMEBUFFER, null); // 回到畫面', 'gl.bindFramebuffer(gl.FRAMEBUFFER, dirt.fb); // 回到畫面'],
   warmReadsItself: ['rim', 'odin-glass.mjs', 'pass(gl, dirt.tex, {', 'pass(gl, w.tex, {'],
 };
 // GLASS_REAL_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
