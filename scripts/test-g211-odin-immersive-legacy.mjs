@@ -42,11 +42,12 @@ try {
   const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
   const { default: Altitude } = await import(V + 'Renderer/Map/Altitude.js');
   const { default: Effects } = await import(V + 'Renderer/Map/Effects.js');
+  const { default: PostProcess } = await import(V + 'Renderer/Effects/PostProcess.js'); // the stood-in frame starts as Legacy's does (MapRenderer.js:312): the size it draws at
   // No map is loaded here (setMap is stood in below), so Legacy's frame is stood in too: its Camera.update (MapRenderer.js:326) and its map effects'
   // spam (:336, counted: the small picture's pass must not run it); the ground is flat and walkable (the director asks Altitude where a camera may stand).
   window.passes = 0; window.spams = 0;
   Effects.spam = () => { window.spams++; };
-  MapRenderer.onRender = function (tick) { window.passes++; Camera.update(tick); Effects.spam(Session.Entity.position, tick); };
+  MapRenderer.onRender = function (tick, gl) { window.passes++; PostProcess.prepare(gl); Camera.update(tick); Effects.spam(Session.Entity.position, tick); };
   Altitude.getCellType = () => Altitude.TYPE.WALKABLE; Altitude.getCellHeight = () => 0;
   const stage = window.stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
   stage.canvas.className = 'odin-eye-layer';
@@ -205,7 +206,7 @@ const formalCamera = async page => {
   const seen = new Set();
   for (let i = 0; i < 40; i++) {
     await fight(page, 20, 650);
-    c = await cam(page); seen.add(c.d.shot);
+    c = await cam(page); seen.add(c.d.shot.replace('G:', '')); // G:＝正滑向那一鏡（g211-hunt-rail）
     near(c.pitch, c.goal[0], 'what Legacy draws is what was written: height'); near(c.zoom, c.goal[2], 'zoom'); near(turn(c.yaw, c.goal[1]), 0, 'turn');
     assert.ok(c.d.cutsIn10 <= 3, `the ration: ${c.d.cutsIn10} cuts in 10 s`);
   }
@@ -293,7 +294,9 @@ const thePip = async page => {
   await page.evaluate(() => { window.out(20); window.mob(22, 148, 151); }); await page.clock.runFor(1000);
   let c = await cam(page);
   assert.deepEqual([c.d.departing, c.d.variant], [true, 'a'], 'after the kill: the first flight, 甲');
-  for (let i = 0; i < 20 && !(await cam(page)).d.pip; i++) await fight(page, 22, 650);
+  for (let i = 0; i < 1300 && !(await cam(page)).d.pip; i++) { if (i % 40 === 0) await page.evaluate(() => window.hit(10, 22)); await page.clock.runFor(16); }
+  await page.clock.runFor(100); const fading = await page.evaluate(() => Number(document.querySelector('.odin-hunt-pip').style.opacity || 1));
+  assert.ok(fading > 0 && fading < 0.8, `使用者 12/22: the small picture fades in (0.4 s), 0.1 s in: ${fading}`);
   await fight(page, 22, 1300);
   c = await cam(page);
   assert.equal(c.d.pip, true, 'the hero is small in the flight\'s frame: the small picture is on');
@@ -303,7 +306,10 @@ const thePip = async page => {
   [0.57, 0.065, 0.4, 0.28].forEach((want, i) => near(pip.box[i], want, `top right, 40 % x 28 % of the panel (whole px): ${JSON.stringify(pip.box)}`, 0.003));
   assert.deepEqual(pip.px, [156, 236]);
   assert.equal(c.aim.strength, 0, 'the flight is deep focus');
+  assert.equal(await page.evaluate(() => Number(document.querySelector('.odin-hunt-pip').style.opacity)), 1, 'fully in');
+  await page.evaluate(() => { const g = window.stage.canvas.getContext('webgl2'), old = g.viewport; window.views = []; g.viewport = function (...v) { window.views.push(v.slice(2).join('x')); return old.apply(this, v); }; });
   const a = await cam(page); await page.clock.runFor(1600); const b = await cam(page), frames = b.spams - a.spams;
+  const small = await page.evaluate(([w, h]) => window.views.filter(v => v === `${w}x${h}`).length, pip.px); assert.ok(small >= frames * 2, `the second pass is drawn at the small picture's own size, then copied (two viewports a frame): ${small} of ${frames * 2}`);
   assert.ok(frames >= 60, `frames ran: ${frames}`);
   assert.equal(b.passes - a.passes, frames * 2, 'two passes of Legacy\'s frame each frame');
   assert.equal(b.d.pipDrawn - a.d.pipDrawn, frames, 'the small picture drawn each frame; the map effects\' spam once a frame');
@@ -365,9 +371,11 @@ const MUTANTS = {
   '對焦: dir is not passed to odin-dof': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", 'range: d.range ?? 0.16,'), theFocus],
   '對焦: dir is always near': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: 'near', range: d.range ?? 0.16,"), theFocus],
   '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
-  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'SKIPS.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
-  '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { SKIPS.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { /* */ }'), thePip],
-  '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip && pacer.due()) { const a = place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height], a); }', ''), thePip],
+  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
+  '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { gl.disable(gl.SCISSOR_TEST); }'), thePip],
+  '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip) { place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]);', 'if (show.pip) { place();'), thePip],
+  '子母畫面: the second pass is the whole canvas (g211-hunt-rail: it was, and cost as much as the main picture)': [mutate(HUNT, 'g.viewport(0, 0, w, h); g.enable', 'g.viewport(0, 0, canvas.width, canvas.height); g.enable'), thePip],
+  '子母畫面: pops in, no fade': [mutate(HUNT, 'pip.style.opacity = show.pipAlpha;', ''), thePip],
   '子母畫面: stays after the flight': [mutate(HUNT, 'if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }', 'if (pip && !pipShown && show.pip) { pipShown = true; pip.hidden = false; }'), thePip],
   'css: the small picture has the smoked glass': [mutate(CSS, '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n  background: transparent !important;\n', '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n'), thePip],
   'R18 stage: the idle point is the shell': [mutate(STAGE, 'const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 },', 'const idleScreen = Mouse.screen,'), thePick],
@@ -398,4 +406,44 @@ void test('包 1 eyeProjection is the vendored mat4.perspective for a centred pa
   const shifted = eyeProjection(perspective, new Float32Array(16), 15, { width: W, height: H, cx: W / 2, cy: H * 0.4, scaleH: H * 0.8 });
   const legacy = perspective(15, W / H, 1, 1000, new Float32Array(16));
   assert.ok(Math.abs(shifted[9] - (legacy[9] - 0.2)) < 1e-6 && Math.abs(shifted[5] - legacy[5] * 0.8) < 1e-6 && shifted[8] === legacy[8], 'centre up 10 %, picture x 0.8');
+});
+
+// M21（g211-mem-idle R4）：漫畫分格的格框疊層（.odin-hunt-comic-frame，全畫面 RGBA）退出沉浸後縮成 0×0，再進沉浸、再分格時換回大小並重畫格框。
+// 導演換成真導演外包一層：window.comicOn 時每幀加一組左右兩格（右格拍主畫面同一個機位）；其他照真導演。變異：拿掉歸零那句必須紅。
+const DIRECTOR = 'odin-hunt-director.mjs', SPLIT = 'comicHide(); if (frameLayer) frameLayer.width = frameLayer.height = 0; panes.drop';
+const forcedComic = {
+  [DIRECTOR]: `import { createHuntDirector as real } from './real-director.mjs';
+export * from './real-director.mjs';
+const L = [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], R = [[0.5, 0], [1, 0], [1, 1], [0.5, 1]];
+export function createHuntDirector(o) { const d = real(o), frame = d.frame;
+  d.frame = function (t) { const s = frame.call(this, t); return s && window.comicOn ? { ...s, comic: { panels: [{ poly: L, role: 'main' }, { poly: R, role: 'side', view: s.main }] } } : s; };
+  return d; }`,
+  'real-director.mjs': read(DIRECTOR),
+};
+const frameLayer = page => page.evaluate(() => { const c = document.querySelector('.odin-hunt-comic-frame'); if (!c) return null;
+  const px = c.width ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data] : null; return { w: c.width, h: c.height, hidden: c.hidden, px }; });
+async function comicInOut(served) {
+  const seen = {};
+  await run(served, async page => {
+    await directorOn(page);
+    await page.evaluate(() => { window.comicOn = true; }); await page.clock.runFor(1000);
+    seen.first = await frameLayer(page);
+    await page.evaluate(() => window.direct(false)); await page.clock.runFor(200);
+    seen.out = await frameLayer(page);
+    await page.evaluate(() => window.direct(true)); await page.clock.runFor(1000);
+    seen.again = await frameLayer(page);
+  });
+  return seen;
+}
+void test('M21 the comic frame layer is 0 x 0 after leaving immersion and comes back drawn', { timeout: 180000 }, async () => {
+  const stage = read('odin-hunt-stage.mjs');
+  assert.equal(stage.split(SPLIT).length, 2, 'anchor once');
+  const seen = await comicInOut(forcedComic);
+  console.log(`M21 ${JSON.stringify(seen)}`);
+  const beige = [244, 241, 230, 255]; // #f4f1e6：左右兩格中線上的格間距
+  assert.deepEqual(seen.first, { w: W, h: H, hidden: false, px: beige }, 'in a comic: full-panel frame layer with the gutter drawn');
+  assert.deepEqual([seen.out.w, seen.out.h, seen.out.hidden], [0, 0, true], 'left immersion: 0 x 0, hidden');
+  assert.deepEqual(seen.again, seen.first, 'back in a comic: same size, gutter drawn again');
+  const kept = await comicInOut({ ...forcedComic, 'odin-hunt-stage.mjs': stage.replace(SPLIT, 'comicHide(); panes.drop') });
+  assert.deepEqual([kept.out.w, kept.out.h], [W, H], 'mutant (no reset) keeps the full-size layer: the check above must catch it');
 });

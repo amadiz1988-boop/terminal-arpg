@@ -69,7 +69,7 @@ assert.equal(playerGameplayLiveStatus({ ...live, runtimePhase: 'IDLE', agentMode
   '角色目前待命中');
 
 const app = await playerPageSource();
-const dashboard = await readFile('ops/ro-stack/dashboard.mjs', 'utf8');
+const dashboard = await readFile('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + await readFile('ops/ro-stack/state-route.mjs', 'utf8');
 // This legacy command projection remains server-side; the Player LOG now renders
 // Native combat pushes, covered through actual presentation in test-g285-combat-push.
 assert.doesNotMatch(app, /function renderGameplayLogDelta\(/);

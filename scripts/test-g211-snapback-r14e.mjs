@@ -7,7 +7,7 @@ import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {findRemovedReads, checkAll, scanAll} from './check-no-state-polling.mjs';
-import {followCommand, readbackAfterConfirm} from '../ops/ro-stack/dashboard/command-wait.mjs';
+import {followCommand} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
 const {StateSseBroker}=await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
@@ -32,13 +32,11 @@ test('r14e: no live-position request exists in the page',()=>{
  const source=playerPageSource({ 'app.js': process.env.G211_APP_JS && new URL(process.env.G211_APP_JS, import.meta.url) });
  assert.ok(!/['"`]\/api\/live-position/.test(source));
 });
-test('r14e: result overtakes POST, one command read and one readback only',async()=>{
- const bus=ctx.StateDelta.createCommandBus();let reads=0,readbacks=0;
+test('r14e: result overtakes POST, one command read (the readback after it: W-C-16/17 window push, test-g211-wc1617-window-push.mjs)',async()=>{
+ const bus=ctx.StateDelta.createCommandBus();let reads=0;
  bus.deliver({command:{commandId:'id',status:'CONFIRMED'}});
  const result=await followCommand({read:async()=>{reads++;return {commandId:'id',status:'QUEUED'};},results:bus,commandId:'id',timeoutMs:100,decide:c=>c.status==='CONFIRMED'?'done':'wait'});
  assert.equal(result.verdict,'done');assert.equal(reads,1);
- assert.equal(await readbackAfterConfirm({read:async()=>{readbacks++;},ready:()=>false,results:{nextPush(){throw Error('must not refetch after a push');}}}),false);
- assert.equal(readbacks,1);
 });
 test('r14e: command push crosses relay and broker with zero DB reads; unrelated character ignored',async()=>{
  const h=await rig();try{h.relay.setCommandSource('native');const id='00000000-0000-4000-8000-000000000001';const before=h.reads();const command={commandId:id,charId:7,status:'CONFIRMED',resultingRevision:3,receipt:{commandId:id}}; // W2-A: Native command frames pass once commandSource is both/native

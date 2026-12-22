@@ -1,5 +1,5 @@
 import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
-import {followCommand,readbackAfterConfirm,commandResults,commandOutcome} from './command-wait.mjs';
+import {followCommand,commandResults,commandOutcome,waitJoinPastDeadline} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT, isNotDelivered} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
@@ -34,6 +34,33 @@ export class RefineController {
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
   emit(state,detail=null) { this.state=state;this.detail=detail;this.update(state,this.snapshot,detail); }
   async read() {const owner=captureOwner(),generation=this.generation,s=await this.request('/api/refine', {signal: this.waitAbort.signal});if(generation!==this.generation||!owner())return s;this.snapshot=s;this.loadedAt=this.now();return s;}
+  // G8L-211 W-C-16/17: Native pushes the window once a refine's result is committed (the page's `service` frame,
+  // service-window-push.mjs; rAthena clif_refine, then clif_refineui_info). Kept when it is this window's and newer.
+  listenWindows(target=globalThis) {this.windows=true;target.addEventListener?.('native:service',e=>this.acceptWindow(e.detail));}
+  acceptWindow(data) {
+    if(data?.serviceKind!=='REFINE')return;
+    if(data.lost===true){this.windowLosses=(this.windowLosses??0)+1;this.windowWake?.();return;}
+    const w=data.window,s=this.snapshot;
+    if(!w?.consistent||w.charId!==s?.charId||w.accountId!==s?.accountId||w.revision<s.revision||(w.revision===s.revision&&!(w.inventoryGeneration>s.inventoryGeneration)))return;
+    this.pushed=w;this.windowWake?.();
+    if(!this.pending&&!this.busy&&!this.checking&&!this.selection){this.snapshot=w;this.loadedAt=this.now();this.emit(this.state,this.detail);}
+  }
+  // After CONFIRMED: the pushed window of that revision, else (lost, an older Native whose revision push came first, no push
+  // channel) one read. Waits on pushes only (no timer, no second read).
+  async settleWindow(p,revision,signal) {
+    const pushed=()=>{const w=this.pushed;return w?.charId===p.charId&&w.accountId===p.accountId&&w.revision>=revision?w:null;};
+    const losses=this.windowLosses??0;
+    if(this.windows&&this.results?.waitJoin&&!pushed()){
+      const wait=new AbortController(),end=()=>wait.abort(),settled=()=>Boolean(pushed())||(this.windowLosses??0)!==losses;
+      signal.addEventListener('abort',end,{once:true});this.windowWake=()=>{if(settled())end();};
+      try{await waitJoinPastDeadline(this.results,p.commandId,(_c,live)=>settled()||Number(live?.rev)>=revision,{charId:p.charId,timeoutMs:null,signal:wait.signal});}
+      finally{this.windowWake=null;signal.removeEventListener('abort',end);}
+    }
+    if(signal.aborted)return;
+    const w=pushed();
+    if(w&&!(this.snapshot?.revision>w.revision)){this.snapshot=w;this.loadedAt=this.now();}
+    else if(!w)await this.read();
+  }
   async refresh() {
     if(this.pending||this.busy)return;
     const owner=captureOwner(),generation=this.generation;
@@ -63,7 +90,7 @@ export class RefineController {
     this.busy=true;
     const owner=captureOwner(),intent=this.selection,generation=this.generation,frame=globalThis.CommandTracking.scope(this.waitAbort.signal),current=()=>generation===this.generation&&owner()&&!frame.signal.aborted;
     try {
-      if(this.now()-this.loadedAt>=this.snapshot.expiresInMs)throw Error('REFINE_SELECTION_STALE');
+      // How long the window was open is no reason to refuse (PK-N5 2a R6): the read below, compared with the selection, is the freshness gate.
       const context=this.selectionContext;
       if(!context||refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       if((context.risk.mayBreak||context.risk.mayDowngrade)&&riskConfirmed!==true)throw Error('REFINE_RISK_CONFIRMATION_REQUIRED');
@@ -131,10 +158,9 @@ export class RefineController {
           if(outcome==='UNCERTAIN'){this.emit('UNCERTAIN',COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'wait';}
           if(c.status==='CONFIRMED') {
             if(!receiptMatches(c.receipt,p)||c.resultingRevision!==c.receipt.resultingRevision){this.emit('UNCERTAIN','回執尚未可核對');return 'stop';}
-            const ready=await readbackAfterConfirm({read:()=>this.read(),ready:()=>refineReadbackReady(this.snapshot,c.receipt,p),results:this.results,
-              commandId:p.commandId,charId:p.charId,isCurrent:current,signal}); // fix26 ②: a stale answer waits for a push or one period, bounded
+            await this.settleWindow(p,c.receipt.resultingRevision,signal);
             if(!current())return 'stop';
-            if(ready){this.finish('CONFIRMED',c.receipt);return 'stop';}
+            if(refineReadbackReady(this.snapshot,c.receipt,p)){this.finish('CONFIRMED',c.receipt);return 'stop';}
             this.emit('RECONCILING','請使用「檢查結果」追蹤原交易');return 'stop';
           }
           if(outcome==='PENDING'){this.emit('WAITING_CONFIRMATION');return 'wait';}

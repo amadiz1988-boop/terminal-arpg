@@ -79,17 +79,18 @@ test('refresh pending queries same commandId without POST',async()=>{const h=har
 test('unknown blocks new transaction and retains pending',async()=>{const h=harness('UNKNOWN');h.store.setItem('refine-pending-7',JSON.stringify(pending()));const running=h.c.resume();await flush();assert.equal(h.c.state,'UNCERTAIN');assert.equal(await h.c.submit(),false);assert.ok(h.store.getItem('refine-pending-7'));h.results.deliver({command:{commandId,charId:7,action:'service_refine_item',status:'REJECTED',reasonCode:'DENIED'}});await running;assert.equal(h.c.state,'REJECTED');});
 test('receipt with stale readback remains reconciling',async()=>{const h=harness();h.c.request=async path=>path==='/api/refine'?snapshot():{command:{commandId,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};
  h.store.setItem('refine-pending-7',JSON.stringify(pending()));await h.c.resume();assert.equal(h.c.state,'RECONCILING');assert.ok(h.c.pending);});
-test('fix26 ② r5 N4 (refine): CONFIRMED receipt, first readback stale -> waits for the next pushed update, reads again and finishes',async()=>{
+test('fix26 ② r5 N4 (refine) → W-C-16/17: CONFIRMED receipt whose GET would be stale -> the window Native pushes finishes it without a readback',async()=>{
  const results=busContext.StateDelta.createCommandBus(),store=storage();let reads=0;
  const c=new RefineController({storage:store,results,newId:()=>commandId,request:async path=>{
   if(path==='/api/refine'){reads++;return reads>=3?refineSnapshot(afterInput(receipt())):snapshot();}
   return {command:{commandId,charId:7,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};}});
+ const page=new EventTarget();c.listenWindows(page);
  store.setItem('refine-pending-7',JSON.stringify(pending()));
  const running=c.resume();await flush();
- results.observe(7,'delta',{rev:23});await flush();
- assert.notEqual(c.state,'RECONCILING','one stale read must not close the check');
+ // Native: the window of the committed state first, then the revision push (one relay chunk, service-window-push.mjs)
+ page.dispatchEvent(new CustomEvent('native:service',{detail:{type:'service',serviceKind:'REFINE',window:refineSnapshot(afterInput(receipt()))}}));
  results.observe(7,'delta',{rev:23});await running;
- assert.equal(c.state,'CONFIRMED');assert.equal(reads,3);assert.equal(store.getItem('refine-pending-7'),null);
+ assert.equal(c.state,'CONFIRMED');assert.equal(reads,1,'only the opening read; no readback after the result');assert.equal(store.getItem('refine-pending-7'),null);
 });
 test('NO_BROWSER_RNG and Dashboard integration canaries',()=>{
  for(const file of ['refine-ui.mjs','refine-frozen-ui.mjs','refine-session.mjs','refine-contract.mjs'])assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`,import.meta.url),'utf8'),/Math\.random\s*\(/);
@@ -101,9 +102,11 @@ test('fresh pre-submit revision change prevents transmission',async()=>{
  const h=harness();await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);
  h.c.request=async()=>({...snapshot(),revision:21});assert.equal(await h.c.submit(),false);assert.equal(h.c.state,'REJECTED');assert.equal(h.posts(),0);
 });
-test('expired local selection requires refresh',async()=>{
- let time=0;const h=harness();h.c.now=()=>time;await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);time=15001;
- assert.equal(await h.c.submit(),false);assert.equal(h.posts(),0);
+test('a selection made 60 s after the window opened is read again and sent once; content that changed meanwhile is refused',async()=>{
+ let time=0;const h=harness();h.c.now=()=>time;await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);time=60000;
+ assert.equal(await h.c.submit(),true);assert.equal(h.posts(),1);assert.equal(h.c.state,'CONFIRMED');
+ let later=0;const old=harness();old.c.now=()=>later;await old.c.resume();const o=old.c.snapshot;old.c.select(o.items[0],o.items[0].options[0],false,o.services[0]);later=60000;
+ old.c.request=async()=>({...snapshot(),revision:21});assert.equal(await old.c.submit(),false);assert.equal(old.posts(),0);assert.equal(old.c.state,'REJECTED');
 });
 test('storage failure prevents POST',async()=>{
  const h=harness();await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);h.c.storage.setItem=()=>{throw Error('storage unavailable');};

@@ -31,7 +31,7 @@ export function serveStaticContent(pathname, target, content, response, request,
   const cacheableCode =
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));
-  const catalog = readonlyCatalogs.has(pathname);
+  const catalog = readonlyCatalogs.has(pathname) || pathname.startsWith('/ro/data/map-info/');
   const headers = {
     'content-type': mime[extension] ?? 'application/octet-stream',
     'cache-control': staticCacheControl(pathname, cacheableCode, catalog),

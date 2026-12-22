@@ -234,6 +234,7 @@ export function cardSynthesisSurface(controller) {
 export function mountCardSynthesis() {
   let scene;
   const controller = new CardSynthesisController({update: (state, snapshot, detail) => { if (scene?.isConnected) scene.render(state, snapshot, detail); }});
+  controller.listenWindows(); // W-C-16/17: the window Native pushes after each synthesis
   registerServiceEntry('CARD_SYNTHESIS', {preview:true,close: () => {controller.detach();closeSurface();scene=null;}, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     controller.snapshot = snapshot; scene = cardSynthesisSurface(controller); openSurface(scene, host);

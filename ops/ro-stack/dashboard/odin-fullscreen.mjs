@@ -12,7 +12,7 @@
 // Saving (12/06): where Web Share takes the file, or in a home-screen app, a preview in the page (儲存照片／儲存影片 shares it in its own tap = the
 // share sheet's 儲存影像 = the photo library); a home-screen app never downloads (a download leaves the app = a reload to the login page); a browser
 // tab without share downloads. Legacy's screenshot (Controls/ScreenShot.js:91-104) reads the canvas synchronously (toDataURL -> bytes -> Blob) and lets
-// the player's own tap save it; the photo here does the same inside the tap, because iOS only shares (and downloads) within the tap's gesture.
+// the player's own tap save it; the photo here takes the canvas inside the tap too (toBlob, M26), and the share is the sheet's own tap (iOS only shares within a tap).
 // iPhone cannot lock the screen's turn (no element full screen, no orientation lock): the turn buttons show 請把手機轉成橫向／直向 instead.
 // 隱藏介面 (12/06 user; Legacy has no full-screen bar, so no counterpart): the eye button fades the bar and the minimap out (html.odin-fs-bare,
 // odin-eye.css), the game alone; the explore stick and enter card stay (body's .odin-explore, not the window). While hidden a tap on the picture
@@ -216,15 +216,12 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   function deliver(file, url) {
     if (shareable(file) || standalone()) showSheet(file, url); else save(file, file.name);
   }
-  // Synchronous inside the tap (Legacy ScreenShot.js:91-101); Legacy's context keeps its buffer (preserveDrawingBuffer, Utils/WebGL.js:36).
+  // The picture is taken inside the tap (toBlob copies the canvas when called; Legacy's context keeps its buffer, preserveDrawingBuffer, Utils/WebGL.js:36).
+  // M26 (G8L-211 R4-7): toBlob, not Legacy's toDataURL -> atob -> bytes (ScreenShot.js:91-101): no base64 string, binary string and byte copy of a big PNG
+  // (2～4× its size at once). The preview is an object URL (showSheet gives it back on 關閉); 儲存照片 still shares in its own tap (the sheet's).
   function photo() {
     const c = canvas();
-    let url;
-    try { url = c?.toDataURL?.('image/png'); } catch { return; } // a tainted canvas: nothing to save
-    if (!url?.startsWith('data:image/png')) return;
-    const bin = view.atob(url.slice(url.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-    deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url);
+    try { c?.toBlob?.(blob => { if (blob?.type === 'image/png') deliver(new view.File([blob], fileName('png'), { type: 'image/png' })); }, 'image/png'); } catch { /* a tainted canvas: nothing to save */ }
   }
   function record() {
     if (recorder) { stopRecording(); return; }

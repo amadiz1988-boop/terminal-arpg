@@ -2928,6 +2928,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-mob-swarm.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-sound-guard.mjs",
     "kind": "前端需要"
   },

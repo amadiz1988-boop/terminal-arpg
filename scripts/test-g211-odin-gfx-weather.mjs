@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GAME_DAY, GAME_EPOCH, GAME_SUNSET, gameDay, gameHour, FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, GAME_SUNSET, gameDay, gameHour, FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, weatherAt, caveNebula, nightOf, setSkyCave, wildNebula } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { DEFAULT_LOOK, PHOTO, SKY_PHOTOS, createSky, photoOf, setSkyLook, skyLook, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
@@ -31,7 +31,7 @@ void test('落葉頻率（使用者 12/17「楓葉出現頻率很高」）：場
 
 // ---- 圖→天氣候選表 ----
 void test('weather: 圖→天氣候選表（Legacy 地圖表＋台服常識）；奇怪的輸入一律當室內', () => {
-  const want = { xmas: 'polar', xmas_fild01: 'polar', einbroch: 'industrial', ein_fild01: 'industrial', einbech: 'industrial', niflheim: 'misty', nif_fild01: 'misty', glast_01: 'misty',
+  const want = { xmas: 'polar', xmas_fild01: 'polar', einbroch: 'industrial', ein_fild01: 'industrial', einbech: 'industrial', niflheim: 'misty', nif_fild01: 'misty', glast_01: 'indoor',
     amatsu: 'blossom', ama_fild01: 'blossom', gonryun: 'blossom', louyang: 'blossom', payon: 'autumn', pay_fild04: 'autumn', pay_arche: 'autumn', hugel: 'autumn', hu_fild01: 'autumn',
     prontera: 'temperate', morocc: 'desert', rachel: 'snow', comodo: 'tropic', payon_in01: 'indoor', ein_dun01: 'indoor', ama_in01: 'indoor', 'PAYON.gat': 'autumn' };
   for (const [map, c] of Object.entries(want)) assert.equal(climateOf(map.replace(/\.gat$/, '')), c, map);
@@ -293,6 +293,17 @@ function gfxRig(map, vendor = {}, Camera = null) {
   return { ...f, gfx, frame, ours, setRain: v => { rain = v; } };
 }
 
+void test('odin-gfx 接線（cave-nebula）：換圖算好的洞穴（含 enclosed）沒有天氣、天空是那張洞穴星雲；野外晚上帶今晚那張；建築室內照舊', () => {
+  const ms = gt(5, '21:00'), sky = map => { // 第 5 晚：prt_fild08 和第 0 晚不同張（odin-gfx 傳的是 nightOf(時鐘)）
+    const r = gfxRig(map); r.gfx.forceTime(ms); r.gfx.forceWeather('rain'); r.frame(); r.frame(); return { env: r.gfx.diagnostics().env, look: skyLook() }; };
+  setSkyCave('prt_fild08', true); const shut = sky('prt_fild08');
+  assert.equal(shut.env.weather, 'clear', 'enclosed 洞穴不下雨'); assert.deepEqual([shut.look.cave, shut.look.nebula], [true, caveNebula('prt_fild08')]);
+  setSkyCave('', false); const wet = sky('prt_fild08');
+  assert.equal(wet.env.weather, 'rain'); assert.equal(wet.look.cave, undefined); assert.equal(wet.look.nebula, wildNebula('prt_fild08', nightOf(ms)), '野外：今晚那張（雨夜由 photoOf 照舊用雲）'); assert.notEqual(wet.look.nebula, wildNebula('prt_fild08', 0));
+  assert.equal(sky('gef_dun00').look.cave, true, '地下城名＝洞穴');
+  setSkyCave('prt_in', false); assert.equal(sky('prt_in').look, DEFAULT_LOOK, '建築室內（hunt-stage 用 DB.isIndoor 算成不是洞穴）：原本的晴天'); setSkyCave('', false);
+  setSkyLook(null);
+});
 void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原廠同一種在跑就不疊；室內不畫', () => {
   for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2]]) {
     const r = gfxRig(map); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame();
@@ -635,9 +646,9 @@ void test('R2 smog: 工業霧＝原廠 cloud3 灰褐、Legacy 霧起點拉到 0�
 });
 
 void test('地下水道、螞蟻洞等代號沒有 _dun 的洞穴也算室內：沒有天氣（使用者 12/17 地下水道起霧）', () => {
-  for (const m of ['prt_sewb1', 'prt_sewb4', 'anthell01', 'orcsdun02', 'moc_pryd01', 'moc_prydb1', 'gl_prison1', 'gl_sew01', 'gl_knt02', 'treasure01', 'iz_d04_i', 'prt_mz03_i', 'tur_d04ia', 'abbey02', 'abyss_03', 'juperos_01', 'ra_san03', 'thor_v01'])
+  for (const m of ['prt_sewb1', 'prt_sewb4', 'anthell01', 'orcsdun02', 'moc_pryd01', 'moc_prydb1', 'gl_prison1', 'gl_sew01', 'gl_knt02', 'treasure01', 'iz_d04_i', 'prt_mz03_i', 'tur_d04ia', 'abbey02', 'abyss_03', 'juperos_01', 'ra_san03', 'thor_v01', 'glast_01', 'gl_chyard'])
     assert.equal(climateOf(m), 'indoor', m);
-  for (const m of ['prt_fild08', 'mjolnir_01', 'glast_01', 'gl_chyard', 'moc_ruins', 'rachel', 'thor_camp', 'izlude', 'izlu2dun', 'prontera', 'mid_camp', 'moc_fild01']) assert.notEqual(climateOf(m), 'indoor', m);
+  for (const m of ['prt_fild08', 'mjolnir_01', 'moc_ruins', 'rachel', 'thor_camp', 'izlude', 'izlu2dun', 'prontera', 'mid_camp', 'moc_fild01']) assert.notEqual(climateOf(m), 'indoor', m);
 });
 void test('起霧＋鏡頭拉到最遠不會整片白：霧的起訖跟著鏡頭往後推，主角身上的霧和預設鏡頭一樣濃（使用者 12/17）', () => {
   const heroFog = zoom => { const r = gfxRig('prt_fild08', {}, { zoom, getLatitude: () => 60 }), fog = { exist: false, use: false, near: 400, far: 700, color: new Float32Array([0.5, 0.5, 0.5]) };

@@ -19,7 +19,7 @@ export function projectGachaNative({ accountId, charId, state, live, model, row 
       s.revision !== state.revision || s.revision !== live.revision || s.revision !== c?.revision ||
       s.revision !== row.revision || s.inventoryGeneration !== row.generation || s.inventoryGeneration !== c?.inventoryGeneration ||
       !int(row.ageMs) || row.ageMs > 15000 || !int(row.nowUnix) || !int(s.observedAtUnix) ||
-      row.nowUnix < s.observedAtUnix || row.nowUnix - s.observedAtUnix > 15 || s.maxAgeMs !== 15000 ||
+      row.nowUnix < s.observedAtUnix || (row.pushed !== true && row.nowUnix - s.observedAtUnix > 15) || s.maxAgeMs !== 15000 ||
       s.weekStartUtc !== gachaWeekStart(row.nowUnix) || s.weekEndUtc !== s.weekStartUtc + 604800 ||
       s.wallet?.itemId !== 60000 || s.wallet.source !== 'inventory' || !int(s.wallet.balance) ||
       !Array.isArray(inventory) || new Set(inventory.map(r => r.inventoryIndex)).size !== inventory.length ||
@@ -43,9 +43,15 @@ export function projectGachaNative({ accountId, charId, state, live, model, row 
     available: true, consistent: true };
 }
 
-export async function readGachaNativeModel(account, { sql, readState, readLive, readModel, decodeHex }) {
+// pushedRow (PK-N5 1c): the export row's values from the GACHA snapshot Native pushed (service-snapshots.mjs gachaSnapshotRow);
+// then this reads no SQL and the readers are the snapshot's too (one source).
+export async function readGachaNativeModel(account, { sql, readState, readLive, readModel, decodeHex, pushedRow = null }) {
   const accountId = Number(account?.accountId), charId = Number(account?.characterId);
   if (!int(accountId, 1) || !int(charId, 1)) return null;
+  if (pushedRow) {
+    const [state, live, model] = await Promise.all([readState(charId), readLive(charId), readModel(charId, true)]);
+    return projectGachaNative({ accountId, charId, state, live, model, row: pushedRow });
+  }
   try {
     const [state, live, model, out] = await Promise.all([
       readState(charId), readLive(charId), readModel(charId, true),

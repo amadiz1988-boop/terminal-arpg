@@ -86,6 +86,7 @@ test('SQL live-status parser carries the same-revision Native supply rules', asy
     '2026-10-15 20:00:00', 0, 1, 100, JSON.stringify({ _pendingFarmSwitch: pending })];
   const read = vm.runInNewContext(`${code}; readPersistentAgentLiveStatusRow`, {
     sql: async q => { query = q; return fields.join('\t'); },
+    mirrorConfirms: () => false, stateSseBroker: {}, // PK-N5 2a R6: no mirror here, the row keeps its own age
   });
   assert.equal(createLiveStatusView(await read(2)).supplyPhase, 'SUPPLY');
   assert.match(query, /s\.revision\s*=\s*persistent_agent_live_status\.revision/);

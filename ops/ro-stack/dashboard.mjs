@@ -67,7 +67,8 @@ import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapabili
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
-import {createServiceSnapshots, serviceReaders, snapshotMerchantRow} from './persistent-agent/service-snapshots.mjs';
+import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
+import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
@@ -80,6 +81,7 @@ import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent,
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
+import { createStateRoutes } from './state-route.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter } from './auction-service.mjs';
@@ -159,8 +161,6 @@ import {
   catalogEntry,
   queryEquipment,
   queryEquipmentForCharacters,
-  mergeLiveInventory,
-  liveEquipment,
   findInventoryEntry,
   inventoryRequestMatches,
 } from './character-query.mjs';
@@ -213,7 +213,7 @@ import {
   evaluateFarmMapSelection,
   indexFarmMapAvailability,
 } from './persistent-agent/standard-farm-map-availability.mjs';
-import { buildPlayerWorldMapProjection } from './persistent-agent/player-world-map-projection.mjs';
+import { buildPlayerWorldMapProjection, createPlayerWorldMapAvailability } from './persistent-agent/player-world-map-projection.mjs';
 import {LOCAL_ADMIN_CLI, localAdminPlayerActor} from './local-admin-player-session.mjs';
 import { ACCESS_EDGE, createAdminAuth, createCloudflareAccessVerifier } from './admin-access-auth.mjs';
 import {
@@ -238,7 +238,6 @@ import {
   planCanonicalStandardFarmMapChange,
 } from './persistent-agent/canonical-standard-farm-route.mjs';
 import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
-import { worldMapTeleportCost, worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
   teleportStepCommandId } from './persistent-agent/teleport-request-dedupe.mjs';
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
@@ -285,23 +284,11 @@ import {
   DomainRevisionTracker,
   OBSERVATION_POLICY,
   ObservationInterest,
-  coalesceCombatEventLines,
-  coalesceCombatEvents,
   legacyObservationMode,
-  nativeFarmEndedAt,
-  nativeFarmRunning,
-  nativeFarmStartedAt,
   parseLifeEventFacts,
-  projectGameEntryLeanSnapshot,
-  projectLiveSnapshot,
-  projectNativeFarmStats,
   publicObservationPolicy,
-  revisionKeyForInterest,
-  withLiveFreshness,
 } from './web-observation.mjs';
 import {
-  playerGameplayLiveStatus,
-  readPlayerGameplayCommands,
   createPersistentLifeDiary,
 } from './player-gameplay-log.mjs';
 import {
@@ -484,7 +471,9 @@ const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mir
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
 const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLive: (charId) => readPersistentAgentLiveStatusRow(charId),
   readModel: (charId, includeItemIdentity) => readServerAgentReadModel(charId, includeItemIdentity)};
-const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, LIVE_STATUS_MAX_AGE_MS, exportReaders);
+const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, exportReaders);
+// G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
+attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
 // G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
 const adminLive = createAdminLive({relay: stateSseBroker.relay, live: stateSseBroker.live, fail: (status, code) => new HttpError(status, code)});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
@@ -663,66 +652,9 @@ function farmMapEligibility(mapId) {
   };
 }
 
-async function playerWorldMapAvailability(account) {
-  const charId = Number(account.characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0)
-    return { maps: [], towns: [], worldMap: playerWorldMapProjection.worldMap,
-      destinationList: playerWorldMapProjection.destinationList,
-      player: null, cooldownSeconds: 60 };
-  // G8L-211 單一真相：等級、Zeny、儲存據點只讀 Native 推送（f.lv／f.zeny／authoritativeSavePoint），沒有就未知／未設定，不回退 DB。
-  // PK-N6：冷卻到期也讀推送（f.tpAt）；只有還沒推這欄的舊 Native 才走原本那一句 char_reg_num（每次開窗一次，不輪詢）。
-  const pushed = pushReadModel.snapshot(account);
-  const pushedAvailableAt = Number.isSafeInteger(pushed?.teleportAvailableAt) ? pushed.teleportAvailableAt : null;
-  const [cooldown, live] = await Promise.all([
-    pushedAvailableAt ?? sql(`SELECT COALESCE(r.value,0) FROM \`char\` c LEFT JOIN char_reg_num r ON r.char_id=c.char_id AND r.\`key\`='world_teleport_available_at' AND r.\`index\`=0 WHERE c.char_id=${charId} AND c.account_id=${Number(account.accountId)} LIMIT 1;`),
-    readPersistentAgentLiveStatusView(charId),
-  ]);
-  const nativeInt = value => Number.isSafeInteger(value) ? value : null;
-  const baseLevel = nativeInt(pushed?.baseLevel), zeny = nativeInt(pushed?.zeny);
-  const { map: savedMap, x: savedX, y: savedY } = pushReadModel.savePoint(charId) ?? {};
-  const availableText = String(cooldown ?? '').split('	')[0];
-  const currentMap = live?.fresh ? String(live.map ?? '') : null;
-  const availableAt = Number(availableText) || 0;
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const currentIsTown = worldMapTownFlagMaps.has(currentMap) ||
-    playerWorldMapProjection.townRows.has(currentMap);
-  const savedTownRow = playerWorldMapProjection.townRows.get(savedMap);
-  const savedTown = savedMap === 'g8l_hub' && Number(savedX) === 200 && Number(savedY) === 170
-    ? { map: savedMap, name: savedTownRow?.name ?? '世界樹',
-      x: Number(savedX), y: Number(savedY) } : null;
-  const rows = [...playerWorldMapProjection.farmRows.values(),
-    ...playerWorldMapProjection.townRows.values()].map((row) => {
-    const playerRow = { map: row.map, name: row.name, kind: row.kind,
-      locationClass: row.locationClass ?? null,
-      farmable: row.kind === 'farm',
-      farmSelectionAvailable: row.kind === 'farm',
-      minLevel: row.minLevel,
-      ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 200, y: 170 } : null,
-        saveAvailable: row.map === 'g8l_hub' } : {}) };
-    if (!currentMap || baseLevel === null || zeny === null)
-      return { ...playerRow, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
-    const decision = worldMapTeleportDecision({ kind: row.kind,
-      currentMap, targetMap: row.map, baseLevel, minLevel: row.minLevel,
-      zeny, currentIsTown, availableAt, nowSeconds });
-    const sameMapIdleFarmStart = row.kind === 'farm' &&
-      decision.reason === 'ALREADY_ON_TARGET_MAP' &&
-      live?.agentMode === 'PERSISTENT_IDLE';
-    return { ...playerRow, buttonState: sameMapIdleFarmStart ? 'AVAILABLE' : decision.reason,
-      cost: decision.cost ?? worldMapTeleportCost({ kind: row.kind, currentMap, baseLevel, minLevel: row.minLevel }),
-      cooldownRemaining: decision.cooldownRemaining ?? 0,
-      cooldownSeconds: decision.cooldownSeconds ?? 0,
-      currentZeny: zeny };
-  });
-  return { maps: rows.filter((row) => row.kind === 'farm'),
-    towns: rows.filter((row) => row.kind === 'town'),
-    player: { baseLevel, zeny, currentMap, phase: live?.fresh ? live.phase : null,
-      currentX: live?.fresh ? Number(live.x) : null,
-      currentY: live?.fresh ? Number(live.y) : null,
-      availableAt, savedTown, savedTownSetupRequired: !savedTown },
-    worldMap: playerWorldMapProjection.worldMap,
-    destinationList: playerWorldMapProjection.destinationList,
-    cooldownSeconds: 60 };
-}
+const playerWorldMapAvailability = createPlayerWorldMapAvailability({
+  playerWorldMapProjection, pushReadModel, readPersistentAgentLiveStatusView, sql, worldMapTownFlagMaps,
+});
 const webExperienceRegistry = JSON.parse(
   await readFile(webExperienceRegistryPath, 'utf8'),
 );
@@ -1204,7 +1136,9 @@ async function readPersistentAgentLiveStatusRow(charId) {
     const output = await sql(
       `SELECT char_id,account_id,revision,resident,hp,max_hp,sp,max_sp,zeny,COALESCE(map,''),x,y,COALESCE(runtime_phase,'IDLE'),supply_item_id,supply_item_amount,COALESCE(control_owner,''),COALESCE(ownership_state,''),COALESCE(runtime_state,''),COALESCE(agent_mode,''),updated_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000),weight,max_weight,(SELECT s.target_rules FROM persistent_agent_state s WHERE s.char_id=persistent_agent_live_status.char_id AND s.account_id=persistent_agent_live_status.account_id AND s.revision=persistent_agent_live_status.revision LIMIT 1) FROM persistent_agent_live_status WHERE char_id=${Number(charId)} LIMIT 1;`,
     );
-    return parsePersistentAgentLiveStatusRow(output);
+    const row = parsePersistentAgentLiveStatusRow(output);
+    // PK-N5 2a: written at state transitions only, so updated_at is not "alive"; the push mirror holding the same values is.
+    return row && mirrorConfirms(stateSseBroker.live, charId, row) ? { ...row, ageMs: 0 } : row;
   } catch (error) {
     // Fail-soft: a missing read model must never break the character page.
     if (persistentAgentLiveStatusSchemaUnavailable(error)) return null;
@@ -1957,6 +1891,17 @@ const jobChangeReaders = {
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
 const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
+// G8L-211 PK-N5 1c: the gacha window from the GACHA snapshot when it still is the window's content (one source); else as before.
+function gachaNativeReaders(account) {
+  const readers = windowReaders(account?.characterId, 'GACHA');
+  const pushedRow = readers.snapshot ? gachaSnapshotRow(readers.snapshot, readers.ageMs, Date.now()) : null;
+  if (!pushedRow) return jobChangeReaders;
+  return { ...jobChangeReaders, pushedRow, readState: readers.readState, readModel: readers.readModel,
+    readLive: async (charId) => {
+      const row = await readers.readLive(charId);
+      return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
+    } };
+}
 
 async function readCardSynthesisSnapshot(account) {
   const readers = windowReaders(account?.characterId, 'CARD_SYNTHESIS');
@@ -2014,6 +1959,25 @@ async function readKafraSnapshot(account) {
   if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0)
     throw new HttpError(409, 'KAFRA_OWNER_UNAVAILABLE');
   const unavailable = reason => ({ charId, accountId, consistent: false, available: false, reason });
+  // The kafra window from its rows, the same projection for the pushed snapshot and the export read.
+  function kafraWindow({ charId, accountId, state, liveRow, model, storageRow, extensionRows }) {
+    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
+    const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
+      service: kafraServiceProjection(live.map, storageRow.snapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null), storageRow, extensionRows });
+    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
+      row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
+    if (snapshot.consistent) for (const row of snapshot.inventory)
+      row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));
+    return snapshot;
+  }
+  // G8L-211 PK-N5 1c: the window's storage rows came with the snapshot Native pushed when it opened (one source, no SQL here);
+  // without one (no SVC, lost, stale, an old Native without the rows) it reads as before, once.
+  const readers = windowReaders(charId, 'KAFRA');
+  const pushed = readers.snapshot ? kafraSnapshotRows(readers.snapshot) : null;
+  if (pushed) {
+    const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
+    return kafraWindow({ charId, accountId, state, liveRow, model, ...pushed });
+  }
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
@@ -2025,22 +1989,14 @@ async function readKafraSnapshot(account) {
     ]);
     if (!out) return unavailable('KAFRA_READBACK_STALE');
     const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
-    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
-    const storageSnapshot = JSON.parse(decodeHexText(hex));
-    const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
-      service: kafraServiceProjection(live.map, storageSnapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null),
+    return kafraWindow({ charId, accountId, state, liveRow, model,
       storageRow: { revision: Number(revision), generation: Number(generation), available: available === '1',
-        activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot },
+        activeCommandId, updatedAt: Number(updatedAt), snapshot: JSON.parse(decodeHexText(hex)) },
       // A damaged extension row is dropped alone; it never makes the main storage unreadable.
       extensionRows: String(extOut ?? '').split('\n').filter(Boolean).map(line => {
         const [storId, generation, extActive, extHex] = line.split('\t');
         try { return { storId: Number(storId), generation: Number(generation), activeCommandId: extActive, snapshot: JSON.parse(decodeHexText(extHex)) }; } catch { return null; }
       }) });
-    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage, ...(snapshot.extensions ?? []).flatMap(e => e.storage)])
-      row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
-    if (snapshot.consistent) for (const row of snapshot.inventory)
-      row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));
-    return snapshot;
   } catch (error) {
     if (persistentAgentReadModelSchemaUnavailable(error)) return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
     if (error instanceof SyntaxError) return unavailable('KAFRA_READBACK_STALE');
@@ -2701,7 +2657,8 @@ async function commitGrindTarget(account, decide, { rollback = false } = {}) {
 const auctionService = createAuctionService({ sql, pool: databasePool.pool,
   push: commandResultPush, wake: notifyPersistentAgentCommand,
   character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS,
-    serviceSnapshots.current(account?.characterId, 'AUCTION', LIVE_STATUS_MAX_AGE_MS)) });
+    serviceSnapshots.current(account?.characterId, 'AUCTION'),
+    row => mirrorConfirms(stateSseBroker.live, account?.characterId, row)) });
 
 async function queueServiceEntryCommand(
   account,
@@ -3150,7 +3107,7 @@ async function queueOwnershipCommand(
     try {
       if (isGachaAction(action)) {
         await admitGachaIntent(account, normalizeGachaIntent(action, body), {
-          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
+          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, gachaNativeReaders(a))}),
         });
       } else {
         try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
@@ -6289,7 +6246,7 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
   viewerDemand: characterId => webViewerRegistry.demand(characterId),
   maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,
   readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,
-  readLive: readAdminLiveView, readKafra: readKafraSnapshot,
+  readLive: readAdminLiveView, readKafra: readKafraSnapshot, readLiveRow: (charId) => adminLive.row(charId),
   readConfig: (account) => loadCanonicalConfig({ instancesRoot,
     accountId: account.accountId, characterId: account.characterId, persistMigration: false }),
   saveConfig: (account, body) => saveCanonicalConfig({ instancesRoot,
@@ -6300,6 +6257,14 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
     waitCommand: waitForResetCommand,
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 }));
+
+const stateRoutes = createStateRoutes({
+  applyLiveStatusToCharacter, characterIsServerAgentControlled, combatSseStateForAccount, combatStreamState,
+  connectionObservationCache, currentCharacterLiveSnapshot, domainRevisionTracker, json, liveFrameCounters,
+  logProjectionInitialLines, logProjectionMaximumDelta, logProjectionSummary, observationInterestFromInput,
+  optionalNumber, pushReadModel, pushedControllerStatus, refreshLogProjection, sql, statDomainState, stateSseBroker,
+  tracedCharacterProjection, updateWebPresence, validWebViewerId, withStatDomainSnapshot,
+});
 
 // Safety net only (G8L-211 (c)): one statement for the budgeted slice of pushed characters, at most every 5 s and only while a
 // stream is open. The result is compared with the Native mirror and logged.
@@ -6807,7 +6772,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
     }
-    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
+    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, gachaNativeReaders(a)) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
       if (!account) throw new HttpError(401, 'login_required');
@@ -7262,324 +7227,7 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/state') {
-      const observation = await connectionObservationCache.read(account);
-      if (!observation) return json(response, 200, {partial: true, pushPending: true});
-      if (!account.characterId)
-        return json(response, 200, {
-          account: { username: account.username },
-          needsCharacter: true,
-          world: observation.world,
-        });
-      const id = instanceId(account.accountId),
-        viewMode = String(url.searchParams.get('view') ?? 'full'),
-        hasExplicitInterest = url.searchParams.has('interest'),
-        interest =
-          observationInterestFromInput(
-            String(url.searchParams.get('interest') ?? ''),
-            viewMode,
-          ) ?? ObservationInterest.OTHER_GAME_PAGE,
-        fullStateRequested = viewMode === 'full',
-        projectionOnly =
-          !fullStateRequested ||
-          (hasExplicitInterest && interest !== ObservationInterest.QUEST_PAGE);
-      if (viewMode === 'entry') {
-        const [controller, combatSse] = await Promise.all([
-            pushedControllerStatus(account),
-            combatSseStateForAccount(account, null),
-          ]),
-          live = controller.liveStatus?.available
-            ? controller.liveStatus
-            : null,
-          rawEntry = {
-            updatedAt:
-              live?.freshness?.authoritativeAt ?? Date.now(),
-            name: account.characterName,
-            jobId: account.classId,
-            baseLevel: account.baseLevel,
-            jobLevel: account.jobLevel,
-            // No mirror yet: omit live fields (never null/0) so the client keeps "—" until the full arrives.
-            hp: live?.hp,
-            maxHp: live?.maxHp,
-            sp: live?.sp,
-            maxSp: live?.maxSp,
-            map: live?.map ?? undefined,
-            playerX: live?.x,
-            playerY: live?.y,
-            webViewMode: controller.agentMode,
-            webInterest: ObservationInterest.COMBAT_PAGE,
-            statusIntervalMs: live?.statusIntervalMs ?? null,
-            domainRevisions: { live: Number(controller.revision ?? 0) },
-          },
-          derived = projectGameEntryLeanSnapshot(rawEntry),
-          character = {
-            charId: account.characterId,
-            name: derived.name || account.characterName,
-            classId: Number(derived.jobId ?? account.classId ?? 0),
-            sex: account.sex,
-            hair: account.hair,
-            hairColor: account.hairColor,
-            ...(derived.look ? {look: derived.look} : {}),
-            targetJob: account.targetJob,
-            baseLevel: Number(derived.baseLevel ?? account.baseLevel ?? 1),
-            jobLevel: Number(derived.jobLevel ?? account.jobLevel ?? 1),
-            hp: optionalNumber(derived.hp),
-            maxHp: optionalNumber(derived.maxHp),
-            sp: optionalNumber(derived.sp),
-            maxSp: optionalNumber(derived.maxSp),
-            map: derived.map ?? undefined,
-            x: optionalNumber(derived.playerX),
-            y: optionalNumber(derived.playerY),
-            online: live?.fresh === true,
-          },
-          running =
-            controller.controller === SERVER_AGENT_OWNER &&
-            controller.agentMode !== 'PERSISTENT_IDLE';
-        return json(response, 200, {
-          contract: 'GAME_ENTRY_LEAN_STATE',
-          world: observation.world,
-          partial: true,
-          firstPlayable: true,
-          uiReady: true,
-          hydratedDomains: ['identity', 'vitals', 'map', 'automation', 'ownership'],
-          deferredDomains: [
-            'quest',
-            'inventory',
-            'equipment',
-            'worldMap',
-            'history',
-            'social',
-            'journal',
-          ],
-          account: { username: account.username },
-          character,
-          derived,
-          running,
-          startedAt: null,
-          automation: {
-            running,
-            mode: controller.agentMode ?? null,
-          },
-          ownership: controller,
-          interest: ObservationInterest.COMBAT_PAGE,
-          domainRevisions: derived.domainRevisions ?? {},
-          combatStream: {
-            ...combatSse,
-            endpoint: '/api/combat-stream',
-          },
-        });
-      }
-      if (!pushReadModel.snapshot(account))
-        return json(response, 200, {partial: true, character: {charId: account.characterId}, pushPending: true, inventoryLoading: true});
-      if (projectionOnly) {
-        const [session, rawSnapshot, world, grindTarget] =
-          await Promise.all([
-            refreshLogProjection(id),
-            currentCharacterLiveSnapshot(
-              account,
-              id,
-              OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-            ),
-            observation.world,
-            readGrindTarget(account),
-          ]);
-        const rawDerived = withStatDomainSnapshot(
-          account.characterId,
-          rawSnapshot,
-        );
-        if (rawDerived) {
-          const liveRevision = revisionKeyForInterest(rawDerived, interest),
-            derived = withLiveFreshness(
-              await tracedCharacterProjection(
-                {
-                  characterId: account.characterId,
-                  domain: 'live',
-                  revision: liveRevision,
-                  variant: interest,
-                  ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-                },
-                async () => projectLiveSnapshot(rawDerived, interest),
-              ),
-              rawDerived,
-            );
-          const parsed = logProjectionSummary(session.projection),
-            mergedInventory = mergeLiveInventory(
-              [],
-              derived,
-              Number(derived.jobId ?? 0),
-            ),
-            character = {
-              charId: account.characterId,
-              name: derived.name || account.characterName,
-              classId: Number(derived.jobId ?? 0),
-              sex: account.sex,
-              hair: account.hair,
-              hairColor: account.hairColor,
-              ...(derived.look ? {look: derived.look} : {}),
-              targetJob: account.targetJob,
-              baseLevel: optionalNumber(derived.baseLevel),
-              jobLevel: optionalNumber(derived.jobLevel),
-              baseExp: Number(derived.baseExp ?? 0),
-              jobExp: Number(derived.jobExp ?? 0),
-              zeny: Number(derived.zeny ?? 0),
-              str: Number(derived.str ?? 0),
-              agi: Number(derived.agi ?? 0),
-              vit: Number(derived.vit ?? 0),
-              int: Number(derived.int ?? 0),
-              dex: Number(derived.dex ?? 0),
-              luk: Number(derived.luk ?? 0),
-              hp: Number(derived.hp ?? 0),
-              maxHp: Number(derived.maxHp ?? 0),
-              sp: Number(derived.sp ?? 0),
-              maxSp: Number(derived.maxSp ?? 0),
-              statusPoint: Number(derived.statusPoint ?? 0),
-              skillPoint: Number(derived.skillPoint ?? 0),
-              map: derived.map,
-              x: Number(derived.playerX ?? 0),
-              y: Number(derived.playerY ?? 0),
-              online: true,
-            };
-          const nativeFarm =
-              rawDerived?.serverAgentReadModel === true
-                ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
-                : { available: false };
-          return json(response, 200, {
-            partial: true,
-            account: { username: account.username },
-            running: nativeFarmRunning(nativeFarm, session.running),
-            startedAt: nativeFarmStartedAt(nativeFarm, null),
-            endedAt: nativeFarmEndedAt(nativeFarm),
-            character,
-            ...(Array.isArray(rawDerived.inventory) ? {
-              equipment: liveEquipment(mergedInventory), inventory: mergedInventory,
-            } : {inventoryLoading: true}),
-            derived,
-            grindTarget,
-            world,
-            interest,
-            domainRevisions: rawDerived.domainRevisions ?? {},
-            combatStream: await combatStreamState(
-              account,
-              session,
-              rawDerived,
-            ),
-            ...projectNativeFarmStats(parsed, nativeFarm, derived),
-            ...liveFrameCounters(rawDerived),
-          });
-        }
-      }
-      const [session, derived, world, grindTarget] =
-          await Promise.all([
-            refreshLogProjection(id),
-            currentCharacterLiveSnapshot(
-              account,
-              id,
-              OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-            ),
-            observation.world,
-            readGrindTarget(account),
-          ]);
-      if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
-      const questRevision = String(
-          derived?.domainRevisions?.quest ?? derived?.updatedAt ?? 0,
-        ),
-        questBundle = {...observation, authoritativeSavePoint: pushReadModel.savePoint(account.characterId),
-          ownershipStatus: pushedControllerStatus(account)},
-        {
-          authoritativeSavePoint,
-          ownershipStatus,
-        } = questBundle,
-        domainRevisions = domainRevisionTracker.observe(account.characterId, {
-          quest: questRevision,
-          ownership: String(ownershipStatus?.revision ?? 'none'),
-          journal: questRevision,
-        }),
-        statState = statDomainState(account.characterId, derived),
-        parsed = logProjectionSummary(session.projection),
-        mergedInventory = mergeLiveInventory(
-          [],
-          derived,
-          Number(derived.jobId ?? 0),
-        ),
-        currentEquipment = liveEquipment(mergedInventory),
-        baseCharacter = derived
-          ? {
-              charId: account.characterId,
-              name: derived.name || account.characterName,
-              classId: Number(derived.jobId ?? 0),
-              sex: account.sex,
-              hair: account.hair,
-              hairColor: account.hairColor,
-              ...(derived.look ? {look: derived.look} : {}),
-              targetJob: account.targetJob,
-              baseLevel: optionalNumber(derived.baseLevel),
-              jobLevel: optionalNumber(derived.jobLevel),
-              baseExp: Number(derived.baseExp ?? 0),
-              jobExp: Number(derived.jobExp ?? 0),
-              zeny: Number(derived.zeny ?? 0),
-              str: Number(derived.str ?? 0),
-              agi: Number(derived.agi ?? 0),
-              vit: Number(derived.vit ?? 0),
-              int: Number(derived.int ?? 0),
-              dex: Number(derived.dex ?? 0),
-              luk: Number(derived.luk ?? 0),
-              hp: Number(derived.hp ?? 0),
-              maxHp: Number(derived.maxHp ?? 0),
-              sp: Number(derived.sp ?? 0),
-              maxSp: Number(derived.maxSp ?? 0),
-              statusPoint: Number(derived.statusPoint ?? 0),
-              skillPoint: Number(derived.skillPoint ?? 0),
-              map: derived.map,
-              x: Number(derived.playerX ?? 0),
-              y: Number(derived.playerY ?? 0),
-              online: true,
-            }
-            : null,
-        liveApplied = await applyLiveStatusToCharacter(account, baseCharacter),
-        character = liveApplied.character;
-      const nativeFarm =
-        derived?.serverAgentReadModel === true
-          ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
-          : { available: false };
-      return json(response, 200, {
-        account: { username: account.username },
-        running: nativeFarmRunning(nativeFarm, session.running),
-        startedAt: nativeFarmStartedAt(nativeFarm, derived?.serverAgentReadModel === true ? null : session.startedAt),
-        endedAt: nativeFarmEndedAt(nativeFarm),
-        character,
-        liveStatus: liveApplied.liveStatus,
-        ...(Array.isArray(derived?.inventory) ? {
-          equipment: currentEquipment, inventory: mergedInventory,
-        } : {inventoryLoading: true}),
-        // G8L-211: derived.domainRevisions.stat must carry the same stat-domain
-        // revision as the lean/SSE views; the raw live revision made the browser
-        // drop every later stat snapshot, so confirmed presses never settled.
-        derived: withLiveFreshness(
-          statState
-            ? { ...derived, domainRevisions: { ...(derived?.domainRevisions ?? {}), stat: statState.statRevision } }
-            : derived,
-          derived,
-        ),
-        grindTarget,
-        grindHubTransition: derived?.grindHubTransition
-          ? {
-              ...derived.grindHubTransition,
-              authoritativeSaveConfirmed:
-                !derived.grindHubTransition.active &&
-                authoritativeSavePoint?.map ===
-                  derived.grindHubTransition.hubId,
-              authoritativeSavePoint,
-            }
-          : null,
-        world,
-        domainRevisions: {
-          ...(derived?.domainRevisions ?? {}),
-          ...domainRevisions,
-          ...(statState ? { stat: statState.statRevision } : {}),
-        },
-        combatStream: await combatStreamState(account, session, derived),
-        ...projectNativeFarmStats(parsed, nativeFarm, derived),
-        ...liveFrameCounters(derived),
-      });
+      return await stateRoutes.serveState(url, account, response);
     }
     if (url.pathname === '/api/rankings' && request.method === 'GET') {
       const classId = Number(url.searchParams.get('classId'));
@@ -7588,102 +7236,7 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/events') {
-      const id = instanceId(account.accountId),
-        viewerId = String(url.searchParams.get('viewer') ?? ''),
-        viewMode = String(url.searchParams.get('view') ?? ''),
-        interest =
-          observationInterestFromInput(
-            String(url.searchParams.get('interest') ?? ''),
-            viewMode,
-          ) ?? ObservationInterest.IDLE_PAGE,
-        presence = validWebViewerId(viewerId)
-          ? await updateWebPresence(account, viewerId, interest)
-          : null,
-        [session, rawSnapshot] = await Promise.all([
-          refreshLogProjection(id),
-          currentCharacterLiveSnapshot(
-            account,
-            id,
-            OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-          ),
-        ]),
-        rawLive = withStatDomainSnapshot(account.characterId, rawSnapshot),
-        liveRevision = revisionKeyForInterest(rawLive, interest),
-        live = withLiveFreshness(
-          await tracedCharacterProjection(
-            {
-              characterId: account.characterId,
-              domain: 'live',
-              revision: liveRevision,
-              variant: interest,
-              ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-            },
-            async () => projectLiveSnapshot(rawLive, interest),
-          ),
-          rawLive,
-        ),
-        lines = session.projection.lines,
-        requested = url.searchParams.has('cursor')
-          ? Number(url.searchParams.get('cursor'))
-          : null,
-        valid =
-          Number.isInteger(requested) &&
-          requested >= 0 &&
-          requested >= session.projection.cursor - lines.length &&
-          requested <= session.projection.cursor &&
-          session.projection.cursor - requested <= logProjectionMaximumDelta,
-        start = valid
-          ? requested - (session.projection.cursor - lines.length)
-          : Math.max(0, lines.length - logProjectionInitialLines),
-        deltaLines = lines.slice(start),
-        rawLines =
-          interest === ObservationInterest.COMBAT_PAGE
-            ? coalesceCombatEventLines(deltaLines)
-            : [],
-        combatDelta = coalesceCombatEvents(deltaLines);
-      let nativeLog = null;
-      let gameplayLog = null;
-      if (interest === ObservationInterest.COMBAT_PAGE) {
-        // Combat facts arrive only on the Native push. This route does not read
-        // persistent_agent_combat_event.
-        nativeLog = { available: false, events: [], lines: [], reason: 'COMBAT_PUSH_ONLY' };
-        const serverAgentControlled =
-          rawLive?.serverAgentReadModel === true ||
-          (!rawLines.length &&
-            (await characterIsServerAgentControlled(account)));
-        if (serverAgentControlled) {
-          const commands = await readPlayerGameplayCommands(
-            sql, account, url.searchParams.get('gameplayCursor'),
-          );
-          const controller = pushedControllerStatus(account);
-          gameplayLog = {
-            ...commands,
-            status: playerGameplayLiveStatus({...controller.liveStatus,
-              charId: account.characterId, accountId: account.accountId,
-              controlOwner: controller.controller,
-              ownershipState: stateSseBroker.live.mirror(Number(account.characterId))?.f?.own,
-              agentMode: controller.agentMode, runtimePhase: rawLive?.runtimePhase}, account, LIVE_STATUS_MAX_AGE_MS),
-          };
-        }
-      }
-      return json(response, 200, {
-        cursor: nativeLog
-          ? nativeLog.cursor
-          : session.projection.cursor,
-        reset: nativeLog ? nativeLog.reset : !valid,
-        lines: nativeLog ? nativeLog.lines : rawLines,
-        ...(nativeLog ? {} : { combatEvents: undefined }),
-        combatOutlet: nativeLog ? { available: nativeLog.available, reason: nativeLog.reason ?? null } : undefined,
-        gameplayLog,
-        combatDelta:
-          interest === ObservationInterest.COMBAT_PAGE
-            ? undefined
-            : combatDelta,
-        interest,
-        revision: liveRevision,
-        live,
-        presence,
-      });
+      return await stateRoutes.serveEvents(url, account, response);
     }
     if (url.pathname === '/api/social' && request.method === 'GET') {
       // G8L-71: text chat comes only from Native-confirmed public chat

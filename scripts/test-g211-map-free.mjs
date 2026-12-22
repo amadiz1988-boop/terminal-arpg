@@ -128,3 +128,54 @@ test('變異：Damage 錨點對不上要丟錯，不默默略過', () => {
 test('打包有接上 Damage 轉換', () => {
   assert.match(readFileSync(new URL('./gen-odin-rbl-bundle.mjs', import.meta.url), 'utf8'), /plugins: \[[^\]]*\bdamageMsgCanvas\b/);
 });
+
+// ---- d. M24（R4-5）：odin-gfx 的模型頂點（Models.init 給的 modelsData）——清單外的圖（manifest 沒有、確定沒有場景清單）不建頂點表，
+// 頂點不留到換圖；清單還沒到時照留（晚到的場景要用），場景到了但地形還沒好也照留。存活用 WeakRef＋gc 量（只看 odin-gfx 自己的持有）。
+async function modelsHeld(install, { inManifest, gateManifest, prior = false }) {
+  const { setFlagsFromString } = await import('node:v8'), { runInNewContext } = await import('node:vm');
+  setFlagsFromString('--expose-gc'); const gc = runInNewContext('gc');
+  const { gl } = fakeGl();
+  let open, gate = null; const arm = () => { if (gateManifest) gate = new Promise(r => { open = r; }); };
+  const Ground = { init() {}, render() {}, free() {}, getShadowFactor: () => 0.77 }, Models = { init() {} }, MapRenderer = { currentMap: prior ? 'zz_none.gat' : 'pay_fild01.gat' };
+  const gfx = install({ gl, WebGL: { createShaderProgram: (g, vs, fs) => ({ vs, fs, uniform: {}, attribute: { aPosition: 0 } }) }, Ground, EffectManager: { add() {}, render() {} },
+    EntityManager: { forEach() {} }, Entity: { prototype: { hideShadow: false } }, Altitude: { getCellHeight: () => 0 }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
+    GraphicsSettings: { performanceMode: false }, MapRenderer, Models, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, enabled: () => true, now: () => 1000,
+    fetchJson: async () => { const g = gate; await g; return { maps: inManifest ? { pay_fild01: { scene: { lights: [], plants: [] } } } : {} }; }, fetchBlob: async () => ({ blob: async () => 'B' }) });
+  const settle = async () => { await new Promise(r => setTimeout(r, 5)); while (gfx.baking()) await new Promise(r => setTimeout(r, 1)); };
+  const alive = async ref => { for (let i = 0; i < 3; i++) { await new Promise(r => setTimeout(r, 0)); gc(); } return Boolean(ref.deref()); };
+  if (prior) { Ground.init(gl, {}); await settle(); MapRenderer.currentMap = 'pay_fild01.gat'; } // 上一張是清單外的圖（確定沒有）
+  arm(); Ground.init(gl, {});
+  if (!gateManifest) await settle();
+  let ref; (() => { const data = { buffer: new Float32Array(3996972 / 4), infos: [] }; ref = new WeakRef(data); Models.init(gl, data); })();
+  const before = await alive(ref);
+  if (gateManifest) { open(); await settle(); }
+  return { before, after: await alive(ref) };
+}
+test('M24 清單外的圖：模型頂點不留到換圖（兩種抵達順序）；清單內但地形還沒好照留', async () => {
+  const first = await modelsHeld(installGfx, { inManifest: false, gateManifest: false }); // 清單先到（確定沒有）→ 頂點到了就放
+  const later = await modelsHeld(installGfx, { inManifest: false, gateManifest: true }); // 頂點先到 → 清單到了（確定沒有）才放
+  const kept = await modelsHeld(installGfx, { inManifest: true, gateManifest: true }); // 清單內：場景到了但 Altitude 還沒好 → 照留（之後建表）
+  const next = await modelsHeld(installGfx, { inManifest: true, gateManifest: true, prior: true }); // 上一張確定沒有、這張清單內（清單已快取：Ground.init 內同步標記，所以 sceneSet 不必在換圖時另外重置）
+  console.log('頂點存活', JSON.stringify({ first, later, kept, next }));
+  assert.deepEqual([next.before, next.after], [true, true], '換到清單內的圖：上一張的「確定沒有」不能沿用');
+  assert.equal(first.after, false, '清單先到、確定沒有場景：頂點還留著');
+  assert.deepEqual([later.before, later.after], [true, false], '頂點先到：清單到之前要留、確定沒有之後要放');
+  assert.deepEqual([kept.before, kept.after], [true, true], '清單內的圖：還沒建表前不能放');
+});
+test('M24 變異必須紅', async () => {
+  const code = read('odin-gfx.mjs').replaceAll('\r\n', '\n').replace(/from '\.\//g, `from '${new URL('./', DASH).href}`);
+  const load = async src => (await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`)).installGfx;
+  const MUT = [
+    ['不放', '    if (sceneSet && !scene) modelsData = null;', '    if (false) modelsData = null;', o => o.first.after === false && o.later.after === false],
+    ['還沒到也放', '    if (sceneSet && !scene) modelsData = null;', '    if (!scene) modelsData = null;', o => o.later.before === true],
+    ['清單到了不標記', 'scene = entry?.scene ?? null; sceneSet = true; buildVtx();', 'scene = entry?.scene ?? null; buildVtx();', o => o.first.after === false],
+  ];
+  const alive = [];
+  for (const [name, from, to, ok] of MUT) {
+    assert.equal(code.split(from).length, 2, `錨點不是恰一次：${name}`);
+    const install = await load(code.replace(from, to));
+    const o = { first: await modelsHeld(install, { inManifest: false, gateManifest: false }), later: await modelsHeld(install, { inManifest: false, gateManifest: true }), next: await modelsHeld(install, { inManifest: true, gateManifest: true, prior: true }) };
+    if (ok(o)) alive.push(name); else console.log(`KILLED ${name} ${JSON.stringify(o)}`);
+  }
+  assert.deepEqual(alive, [], '存活的變異');
+});

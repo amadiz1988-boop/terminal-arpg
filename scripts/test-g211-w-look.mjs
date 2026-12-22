@@ -127,7 +127,7 @@ function declarations(path) {
   return {source,ast,fn:name => ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name)?.getText(ast)};
 }
 test('/api/state entry, projected and full character assembly all carry the read-model look', () => {
-  const {ast} = declarations('ops/ro-stack/dashboard.mjs'), objects = [];
+  const {ast} = declarations('ops/ro-stack/state-route.mjs'), objects = [];
   function visit(node) {
     if (ts.isVariableDeclaration(node) && ['character','baseCharacter'].includes(node.name.getText(ast)) && node.initializer) {
       const value = ts.isConditionalExpression(node.initializer) ? node.initializer.whenTrue : node.initializer;

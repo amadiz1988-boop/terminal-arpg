@@ -109,12 +109,13 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // (closer: negative) zoom it in (the stage's cameraZoom). nav(): the page's bottom bar (mobile-nav.js #gameNavigation), slid away while steering.
 // pick(x, y): the map cell {x, y} under a point of the screen (the stage's explorePick; null: none). mark(cell): the stage draws Legacy's GridSelector
 // on Native's walk cell (exploreMark; null takes it away). wipe(x, y): the lens glass (odin-glass, the user's 12/09 ①) has fog / water under a press
-// there, so that finger wipes the glass and does not turn the camera (the stage's glassClaims; false until the wipe ships, G3).
+// there, so that finger wipes the glass and does not turn the camera (the stage's glassClaims). rub(id, x, y): that finger is at (x, y) (null: let go;
+// the stage's glassRub), in full screen and in the window alike.
 // drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { stick(x, y), lift(v), home() }（odin-rbl-stage drone），否則 null。
 // 開著時搖桿與 WASD 是空拍機的連續向量（螢幕右、下，長度 ≤ 1），Space 上升、Shift 下降、Esc 回到角色；不送任何角色指令、點地不走、不出進入卡。
 // 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
 export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
-  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), pick = () => null, mark = () => {}, wipe = () => false }) {
+  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), pick = () => null, mark = () => {}, wipe = () => false, rub = () => {} }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
   layer.className = 'odin-explore'; layer.hidden = true; layer.innerHTML = MARKUP;
@@ -132,7 +133,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
   // walkUntil / walkName: the other arm, a held walk near an open warp (Native #325 steps the body onto it); kept past the stick until it runs out or a map loads.
   let walkUntil = 0, walkName = '';
-  let pointer = null, captured = false, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false;
+  let pointer = null, captured = false, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false, rubber = false; // rubber: the camera finger is the glass's (wipes, never turns)
   // pincher: a second finger on the picture (12/06 2nd package); ax/ay, bx/by: the two fingers now; gap: their distance last zoomed at; pinched:
   // this press has pinched, so the finger left does not turn (Legacy's gesture ends with a finger lifted, Mobile.js:280-284).
   let pincher = null, ax = 0, ay = 0, bx = 0, by = 0, gap = 0, zooming = false, pinched = false;
@@ -273,7 +274,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     for (const id of [looker, pincher]) if (id !== null && win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
     if (tap && !turning) look(lookX, lookY);
     look(null);
-    looker = pincher = null; turning = pinched = false;
+    looker = pincher = null; turning = pinched = rubber = false;
   }
   // A second finger on the picture: the turn stops (Mobile.js:250-254, a gesture) and the two fingers' gap zooms (Mobile.js:355-363).
   function pinchStart(event) {
@@ -428,7 +429,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     if (!screen() || pincher !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
     if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;
     if (looker !== null) { pinchStart(event); return; }
-    if (wipe(event.clientX, event.clientY)) return; // the glass's finger: no turn
+    rubber = wipe(event.clientX, event.clientY); // the glass's finger: no turn, but a second finger still pinches with it
     looker = event.pointerId; lookX = ax = event.clientX; lookY = ay = event.clientY; turning = false;
     win.setPointerCapture?.(looker);
   });
@@ -446,14 +447,31 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     }
     if (pinched) return;
     if (!turning && Math.abs(event.clientX - lookX) <= LOOK_SLOP && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;
-    turning = true;
-    look(event.clientX, event.clientY);
+    turning = true; // the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
+    if (!rubber) look(event.clientX, event.clientY);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => {
     pressEnd(event, type);
     if (pincher !== null && (event.pointerId === pincher || event.pointerId === looker)) pinchEnd(event.pointerId);
     else if (event.pointerId === looker) lookEnd(type === 'pointerup');
   });
+  // G3 the glass's wipe (PLAN §6, the user's 12/09 ①): a finger that starts on fog / water on the picture (not the stick's area while it shows) wipes
+  // where it goes. Every listener is passive and never prevents or stops anything: the stick, a tap, the camera, a pinch and the window's page scroll
+  // get the same events as without the glass. Touch by touch events (in the window the page's scroll cancels the pointer, touchmove still comes),
+  // the mouse by pointer events; a second finger is a pinch, so every wipe stops.
+  const rubbing = new Set();
+  const rubStart = (id, x, y, target) => { if (target?.closest?.('.console')?.parentElement === win && !(shown && !room && stickArea(x, y, view.innerWidth, view.innerHeight)) && wipe(x, y)) { rubbing.add(id); rub(id, x, y); } };
+  const rubEnd = id => { if (rubbing.delete(id)) rub(id, null); };
+  const passive = { passive: true };
+  win?.addEventListener('touchstart', event => {
+    if (event.touches.length > 1) { for (const id of rubbing) rubEnd(id); return; }
+    for (const t of event.changedTouches) rubStart(`t${t.identifier}`, t.clientX, t.clientY, event.target);
+  }, passive);
+  win?.addEventListener('touchmove', event => { for (const t of event.changedTouches) if (rubbing.has(`t${t.identifier}`)) rub(`t${t.identifier}`, t.clientX, t.clientY); }, passive);
+  for (const type of ['touchend', 'touchcancel']) win?.addEventListener(type, event => { for (const t of event.changedTouches) rubEnd(`t${t.identifier}`); }, passive);
+  win?.addEventListener('pointerdown', event => { if (event.pointerType === 'mouse') rubStart('m', event.clientX, event.clientY, event.target); }, passive);
+  win?.addEventListener('pointermove', event => { if (event.pointerType === 'mouse' && rubbing.has('m')) rub('m', event.clientX, event.clientY); }, passive);
+  for (const type of ['pointerup', 'pointercancel']) win?.addEventListener(type, event => { if (event.pointerType === 'mouse') rubEnd('m'); }, passive);
   // The page must not move under the game while exploring (§16-6): no scroll, rubber band, pull-to-refresh or pinch zoom from the eye or the stick.
   const stop = event => { if (locked && !event.target?.closest?.('.console')) event.preventDefault(); };
   for (const node of [win, layer].filter(Boolean)) for (const type of ['touchmove', 'gesturestart']) node.addEventListener(type, stop, { passive: false });
@@ -526,6 +544,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey); doc.removeEventListener('odin-drone', droneChanged);
       view.removeEventListener('blur', letGo); view.removeEventListener('pagehide', letGo); doc.removeEventListener('visibilitychange', hidden);
       for (const type of ['pointerup', 'pointercancel']) doc.removeEventListener(type, docUp);
+      for (const id of rubbing) rubEnd(id); // the glass lets go of every wiping finger
       full = false; render(); navShow(true); view.removeEventListener('resize', fit); view.clearTimeout(timer); view.clearTimeout(keepTimer); layer.remove(); trace.remove();
     },
   };
