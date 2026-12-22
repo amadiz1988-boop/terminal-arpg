@@ -105,7 +105,7 @@ export const READ_RULES = [
     assert.ok(moved >= 22, `開始唱咒語之後 2.5 秒內鏡頭有動作的只有 ${moved}／32`);
   }],
   ['諸神黃昏斷界（中控 12/23；正式站 R85：按下那一刻主角剛好在框外，整招演完約 4 秒只有草地）：按下 0.9 秒後到跳完數字，主角一直看得到；接回的 2.5 秒九成五以上看得到、不跳；可以斬到接回之前沒有怪物視角；揮手不讓鏡頭一頓一頓', (mod, reels = REELS) => {
-    // 同一把尺量正式站那一版：徒步 46 刀有 10 刀連續 1 秒以上看不到主角、最久 6.4 秒；騎乘 14 刀、最久 6.8 秒
+    // 正式站那一版（舊導演＋舊包裝層，tools/strike-hero.mjs 同一個劇本）：停著時看得到主角 85%／78%、接回的 2.5 秒 71%／61%；徒步 46 刀有 8 刀、騎乘 11 刀連續 1 秒以上看不到，最久 5.9 秒；接回那一幀最多跳 5.3 格
     for (const [name, hero] of [['徒步', FOOT], ['騎乘', MOUNT]]) { const all = [0, 1].flatMap(seed => strikes(mod, reels, { hero, seed })), held = all.filter(f => (f.ph === '按下' && f.ms >= 900) || f.ph === '數字'), back = all.filter(f => f.ph === '接回' && f.ms <= 2500 && !/N6/.test(f.shot)), share = list => list.filter(f => f.seen >= 0.75).length / list.length;
       assert.ok(held.length > 12000 && back.length > 5000, `${name}：前提，停著 ${held.length} 幀、接回 ${back.length} 幀`); assert.ok(share(held) >= 0.995 && held.every(f => f.seen >= 0.5), `${name}：停著時主角看得到的時間 ${pc(share(held))}、最少只露 ${pc(Math.min(...held.map(f => f.seen)))}`); assert.ok(share(back) >= 0.95, `${name}：接回的 2.5 秒主角看得到的時間 ${pc(share(back))}`);
       assert.ok(all.every(f => !f.busy || !/^N6$/.test(f.shot) || f.ph === '可以斬'), `${name}：接回之前進了怪物視角`);
