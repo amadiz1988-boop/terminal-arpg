@@ -15,6 +15,7 @@ import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import Configs from './vendor/rbl/Core/Configs.js';
 import Client from './vendor/rbl/Core/Client.js';
+import PacketVer from './vendor/rbl/__stubs__/Network/PacketVerManager.js';
 import { texturesReset } from './odin-rbl-textures.mjs';
 
 // 這些呼叫建立或描述一支 shader／program（boot 以外也要記）；其餘呼叫只在 boot 期間記。
@@ -109,18 +110,24 @@ export const shellStats = gl => shells.get(gl)?.stats() ?? null;
 export const shellEndBoot = gl => shells.get(gl)?.endBoot(); // boot 結束：熱路徑回到原生方法（watchContext 的第一步；量測頁也用）
 
 // Damage 的數字貼圖：Damage.init 只在設定變了才重載（Damage.js:114-160 confChange）。先用相反的設定跑一次、不給它檔案（不建任何東西，只換掉舊的表），
-// 再換回原設定跑一次：每一套字型都在新環境重載。設定只在記憶體（Configs.js:46-48），不存檔。
+// 再換回原設定跑一次：爆擊底圖、MISS 這些字樣在新環境重載。設定只在記憶體（Configs.js:46-48），不存檔。
+// 版本早於 20220821（我們固定 20211103）時，表裡已經有東西就一套也不載（Damage.js:139），所以這一下當成新版；只放行第一套，畫面只用那套（:277），其他套的檔不在我們的素材裡。
 function reloadDamage(gl) {
-  const key = 'enableDmgSuffix', was = Configs.get(key), getFiles = Reflect.get(Client, 'getFiles');
+  const key = 'enableDmgSuffix', was = Configs.get(key), getFiles = Reflect.get(Client, 'getFiles'), version = PacketVer.value;
+  let sets = 0;
   Configs.set(key, !was);
+  PacketVer.value = 20220821;
   Client.getFiles = () => {};
   try {
+    Damage.init(gl);
+    Configs.set(key, was);
+    Client.getFiles = (...args) => { if (sets++ === 0) getFiles.apply(Client, args); };
     Damage.init(gl);
   } finally {
     Client.getFiles = getFiles;
     Configs.set(key, was);
+    PacketVer.value = version;
   }
-  Damage.init(gl);
 }
 
 // boot 的最後一步：記錄結束（原廠只建一次的精靈四邊形也在裡面：SpriteRenderer.init，MapRenderer.js:622 之後每次載圖都是空轉），開始看環境。
@@ -170,7 +177,7 @@ export function watchContext({ Renderer, getContext, parts = () => [], on, doc =
     SpriteBatch.contextRestored();
     SpriteRenderer.contextRestored?.(); // M43：單畫路徑的 uniform 快取（打包時加，scripts/gen-odin-rbl-bundle.mjs spriteRestore）
     EntityComposer.reset();
-    reloadDamage(gl);
+    try { reloadDamage(gl); } catch (error) { console.error('damage glyphs not reloaded', error); } // 幾個字樣讀不到，不能讓整個畫面回不來
     texturesReset(); // odin-rbl-textures 的解碼／上傳快取
     for (const part of parts()) part?.contextRestored?.();
     on('renewed');

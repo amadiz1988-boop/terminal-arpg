@@ -9,9 +9,10 @@
 export const DIARY = Object.freeze({ key: 'odin.hunt.diary', keep: 20, everyMs: 10000, earlyMs: 5000, earlyS: 90 });
 const ACTION = 'immersive_hunt_diag';
 // iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：enterPress＝按下當下、任何配置之前先寫；step＝進場每一步做完（step 欄是哪一步）；restored＝context 回來。
-const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored']);
+// strike（R42，使用者 iPhone 出招沒聲音）：諸神黃昏斷界一刀演完寫一筆，snd＝每一聲「名稱:響了/叫了@最晚毫秒~輸出峰值-沒響的原因x幾次」（odin-strike-sound.mjs end）；最近 3 刀不會被水位擠掉，正常離開也會送。
+const KINDS = new Set(['strike', 'enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored']), STRIKES = 3;
 const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'dofLevel', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples'];
-const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/ };
+const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/, snd: /^[\w:/@~. -]{1,400}$/ };
 const DEVICE = { os: /^(?:ios|android|desktop)$/, browser: /^[A-Za-z]{1,16}$/, screen: /^\d{2,5}x\d{2,5}$/, web: /^[\w.-]{1,40}$/ };
 const finite = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
 const pick = (input, numbers, words) => {
@@ -71,19 +72,23 @@ function carry(storage) {
   carried.set(storage, { rows: read(storage), dev: read(storage, `${DIARY.key}.dev`) });
   try { storage.removeItem(DIARY.key); storage.removeItem(`${DIARY.key}.dev`); } catch { /* storage refused */ }
 }
-// 下次開頁：上一頁最後一筆不是 hide（可見中沒有正常離開）才回一筆，否則 null。
+// 下次開頁：上一頁最後一筆不是 hide（可見中沒有正常離開）＝疑似當機，整份回一筆。正常離開只回斷界那幾筆（unclean false，當機報表不算它），沒有就 null。
 const NAV = /^(?:navigate|reload|back_forward|prerender)$/;
 const navType = () => { try { return globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type; } catch { return undefined; } };
 export function takeHuntDiary(storage, now = Date.now(), nav = navType()) {
   if (!storage) return null;
   carry(storage);
   const { rows, dev } = carried.get(storage); carried.set(storage, { rows: [], dev: null });
-  if (!rows.length || rows.at(-1)?.kind === 'hide') return null;
-  const last = rows.at(-1)?.t;
-  return normalizeHuntDiag({ actionId: ACTION, timestamp: now, unclean: true, rows, dev, nav, gapS: typeof last === 'number' ? (now - last) / 1000 : undefined });
+  if (!rows.length) return null;
+  const last = rows.at(-1)?.t, unclean = rows.at(-1)?.kind !== 'hide';
+  return normalizeHuntDiag({ actionId: ACTION, timestamp: now, unclean, rows: unclean ? rows : rows.filter(r => r?.kind === 'strike'), dev, nav, gapS: typeof last === 'number' ? (now - last) / 1000 : undefined });
 }
 // 連線被其他視窗接管（頁面留著、不離開）＝正常：寫 hide、之後不再記；在這裡繼續（continueHere）才恢復。
 export function pauseDiary(on) { if (on) page.current?.note('hide'); page.paused = Boolean(on); if (!on) page.current?.note('show'); }
+// 頁面別處也記進同一份（諸神黃昏斷界）；日記還沒開就不記。
+export const noteDiary = (kind, extra) => page.current?.note(kind, extra);
+// 只留最近 20 筆；斷界最近 3 筆就算比較舊也留著（水位每 10 秒一筆，三分鐘就會把它擠掉）
+function trim(list) { const strikes = new Set(list.filter(r => r?.kind === 'strike').slice(-STRIKES)); let drop = list.length - DIARY.keep; return list.filter(r => strikes.has(r) || drop-- <= 0); }
 // storage：localStorage（不能用就什麼都不做）。snap()：每 10 秒那一筆的水位（舞台給）。win：頁面（離開、切背景、未捕捉錯誤）。
 export function createHuntDiary({ storage, snap = () => ({}), win = globalThis }) {
   carry(storage);
@@ -92,7 +97,7 @@ export function createHuntDiary({ storage, snap = () => ({}), win = globalThis }
     if (page.paused && kind !== 'hide') return;
     try {
       const list = read(storage); list.push(row({ ...extra, kind, t: Date.now() }));
-      storage?.setItem(DIARY.key, JSON.stringify(list.slice(-DIARY.keep)));
+      storage?.setItem(DIARY.key, JSON.stringify(trim(list)));
       if (kind === 'tick') storage?.setItem(`${DIARY.key}.dev`, JSON.stringify(deviceOf(win.navigator, win)));
     } catch { /* full or refused: the diary is best effort, the game goes on */ }
   };
