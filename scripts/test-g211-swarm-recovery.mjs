@@ -15,7 +15,7 @@ after(async () => { await browser?.close(); });
 const battle = async ([seconds, waves]) => {
   const { run, away, swarm, look } = window.__page.do, rest = async () => { swarm(0); await run(5000, 30); await away(45000); }; // 先演完，再等原廠的檔案快取清掉（MemoryManager.js：每 10 秒看一次、30 秒沒用到的）
   swarm(30); await run(3000); await rest();
-  const start = await look(); swarm(30); await run(4000); const early = await look(2000); await run(seconds * 1000 - 8000); const busy = await look(2000); swarm(0); // 2 秒＝四種招式輪一遍
+  const start = await look(); swarm(30); await run(12000); const early = await look(8000); await run(seconds * 1000 - 28000); const busy = await look(8000); swarm(0); // 12 秒暖好；招式、倒下、補怪 8 秒輪一圈，比整圈才公平
   const back = []; for (let s = 1; s <= 10; s++) back.push(await look());
   await away(45000); const wave = [];
   for (let w = 0; w < waves; w++) { swarm(30); await run(4000); await rest(); wave.push(await look()); }
@@ -36,7 +36,7 @@ const near = (now, was) => now <= was * 1.02 + 0.5; // 主角待機動作每秒�
 function judge({ start, early, busy, back, wave, errors }) {
   for (const k of ['effects', 'numbers', 'counted', 'events']) assert.equal(start.live[k], 0, `起點就要乾淨：${k} ${start.live[k]}`);
   assert.ok(busy.work.draws > start.work.draws * 3 && busy.live.actors > 20 && busy.live.textures > start.live.textures, `有在忙：${JSON.stringify(busy)}`);
-  for (const k of ['calls', 'draws', 'uploads']) assert.ok(busy.work[k] <= early.work[k] * 1.3, `越打越多：每格 ${k} ${early.work[k]} → ${busy.work[k]}`);
+  for (const k of ['calls', 'draws', 'uploads']) assert.ok(busy.work[k] <= early.work[k] * 1.1, `越打越多：每格 ${k} ${early.work[k]} → ${busy.work[k]}`);
   assert.equal(start.level, 1, '技能光開著'); assert.equal(busy.level, 1);
   const at = back.findIndex(b => Object.keys(start.work).every(k => near(b.work[k], start.work[k])) && ['effects', 'numbers', 'counted', 'events', 'actors'].every(k => b.live[k] <= start.live[k]));
   assert.ok(at >= 0, `10 秒內沒有回到開始時的水準：開始 ${JSON.stringify([start.work, start.live])} 第 10 秒 ${JSON.stringify([back[9].work, back[9].live])}`);
@@ -52,7 +52,7 @@ function judge({ start, early, busy, back, wave, errors }) {
 
 test('30 隻打 60 秒再清空：10 秒內每格工作量回到開始時；再打 5 波，存活數都回到起點', { timeout: 900000 }, async () => {
   const seen = await scene(), at = judge(seen), line = r => JSON.stringify({ ...r.work, ...r.live });
-  console.log(`開始 ${line(seen.start)}\n忙的時候 ${line(seen.busy)}\n清空後第 ${at} 秒回到開始時\n第 5 波之後 ${line(seen.wave[4])}`);
+  console.log(`開始 ${line(seen.start)}\n第 12～20 秒 ${line(seen.early)}\n最後 8 秒 ${line(seen.busy)}\n清空後第 ${at} 秒回到開始時\n第 5 波之後 ${line(seen.wave[4])}`);
 });
 
 // 斷界定格約 7 秒、合上時 30 隻同一刻倒下（工作單第 4 項）：那 7 秒不是卡，兩支降級都不准動；倒下之後 10 秒內回到開始時
@@ -78,7 +78,7 @@ const MUTANTS = [
   ['補畫的清單沒清乾淨（每格多重畫兩個以前的）', 'odin-gfx.mjs', 'let r, drawn, after; calls = [];', 'let r, drawn, after; calls = (globalThis.__keep ??= []); calls.length = Math.min(calls.length, frames * 2);', /越打越多/],
 ];
 for (const [name, file, from, to, what] of MUTANTS) test(`改壞也抓得到：${name}`, { timeout: 600000 }, async () => {
-  const seen = await scene({ mutate: { [file]: [from, to] }, args: [12, 2] }); let why = '';
+  const seen = await scene({ mutate: { [file]: [from, to] }, args: [28, 2] }); let why = '';
   try { judge(seen); } catch (error) { why = String(error.message).split('\n')[0]; }
   assert.match(why, what, '沒有抓到那一樣'); console.log(`抓到｜${name}｜${why.slice(0, 160)}`);
 });
