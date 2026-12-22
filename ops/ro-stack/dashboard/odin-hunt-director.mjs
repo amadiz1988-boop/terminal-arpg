@@ -32,10 +32,12 @@ const DEG = Math.PI / 180, DEAD = 1, PICKUP = 1, SIT = 2, STAND = 3;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength: 0, dir: 'far', range: 0.16 }); // 全清楚（FOCUS-RULES R1：預設）
 
-// 針孔投影：p 在 view 的畫面上哪裡（sx、sy：−1～1 是畫面邊緣；z：鏡頭前方的距離）。
+// 針孔投影：p 在 view 的畫面上哪裡（sx、sy：−1～1 是畫面邊緣；z：鏡頭前方的距離）。同一個畫面常連投很多點（看每一隻怪有沒有擋住）：三軸記著上一次的，三角函數只算一次。
+let axes = null;
 export function project(view, p, aspect) {
-  const [yaw, pitch] = bearing(view), cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG), cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG);
-  const f = [sy * cp, cy * cp, -sp], r = [cy, -sy, 0], u = [sy * sp, cy * sp, cp];
+  const { eye: e, aim: a } = view; if (!axes || axes.k[0] !== e[0] || axes.k[1] !== e[1] || axes.k[2] !== e[2] || axes.k[3] !== a[0] || axes.k[4] !== a[1] || axes.k[5] !== a[2]) {
+    const [yaw, pitch] = bearing(view), cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG), cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG); axes = { k: [...e, ...a], f: [sy * cp, cy * cp, -sp], r: [cy, -sy, 0], u: [sy * sp, cy * sp, cp] }; }
+  const { f, r, u } = axes;
   const d = [p[0] - view.eye[0], p[1] - view.eye[1], p[2] - view.eye[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], k = Math.tan((view.fov / 2) * DEG);
   return z > 0.5 ? { z, sx: (d[0] * r[0] + d[1] * r[1]) / (z * k * aspect), sy: (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / (z * k), size: 1.6 / (2 * z * k) } : { z, sx: 9, sy: 9, size: 0 };
 }
@@ -218,7 +220,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   }
   // 洞穴裡鏡頭被擋之後回近身跟拍（R2 第 2 點：遠景中途被擋就切回近身）；跟拍也排不進就照排。野外照排。
   // 被擋的那台記成 sour（6 秒別回去）；近身跟拍是另一個機位，不受同一台 B 機的 sour 限制——除非被擋的就是跟拍本身。
-  const fallback = now => { const h = pos('hero'), t = cave() && h && take?.id !== 'N1' ? n1(h, pos(foe)) : null; if (!t || why(t, now, false, true, lostSince === null && afar() ? 2 : 0)) return choose(now, true); t.glide = glidePlan(t, now); if (t.glide || lostSince !== null) return t; const other = choose(now, true); return other?.glide ? other : t; }; // 窄通道裡不強求看得懂在打誰：先看得到主角（主角本來就看得到、怪在遠處的，照排；跟拍滑不過去就看別的機位滑不滑得過去）
+  const fallback = now => { const h = pos('hero'), t = cave() && h && take?.id !== 'N1' ? follow(h, pos(foe)) : null; if (!t || why(t, now, false, true, lostSince === null && afar() ? 2 : 0)) return choose(now, true); t.glide = glidePlan(t, now); if (t.glide || lostSince !== null) return t; const other = choose(now, true); return other?.glide ? other : t; }; // 窄通道裡不強求看得懂在打誰：先看得到主角（主角本來就看得到、怪在遠處的，照排；跟拍滑不過去就看別的機位滑不滑得過去）
   const both = (h, id, lift) => { const a = pos('hero') ?? h, b = pos(id); return b && flat(a, b) < 4 ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + lift] : up(a, lift); }; // 看主角與他正在打的那隻的中間
   function n7(h, c, id) { // C 獵物機：旁觀（N7a→b→c 一顆長鏡頭，鏡頭不動）。對焦：近焦推焦一次｜前景的怪（3.5 格）→ 主角｜糊遠 → 全清楚｜
     // #9 居民在前景、R5 揭示（因果：牠抬頭，那邊出事了）：dir 整段 near，一次命中後才推（動機），800 ms，推過去就留著
@@ -257,7 +259,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     return t;
   }
   // 仰角環繞（N8，使用者 12/17「從玩家第三人稱角度、從地面向上 45 度…可以看到天空、人物、戰鬥」；洞穴與野外共用）：眼睛離地 0.8 格、主角側後 5 格，
-  // 由主角斜後方 45° 繞到斜前方（這一側擋到就換另一側；camera-polish 3：以前從正後方掃過，主角和怪疊在一起）、繞主角緩起緩停轉 80°（5 秒，同 n2 的弧：圓心是主角、整段機位先驗；一段是一個完整的動作，最短就是 5 秒）；注視點偏向主角那邊（主角 6、怪 4），往上抬 UPSHOT.pitch。
+  // 由主角斜後方 45° 繞到斜前方（這一側擋到就換另一側；camera-polish 3：以前從正後方掃過，主角和怪疊在一起）、繞主角緩起緩停轉 80°（6 秒，同 n2 的弧：圓心是主角、整段機位先驗；一段是一個完整的動作，最短就是 6 秒）；注視點偏向主角那邊（主角 6、怪 4），往上抬 UPSHOT.pitch。
   // 仰角從 45° 往下試到 25°，取整段（5 個時刻）主角與怪都在安全框內、看得見（含模型頂高 tops）、到兩者的視線不鑽地、不穿地物的最大角；都不行＝不排。
   // 只在交手後（struck）、不連續兩次、畫面上方看得到天（skyOpen：樹、房屋、岩壁擋住就不排）、不是建築室內；減少動態不轉。對焦：全清楚｜#3 低角仰拍、R10 移動中不准近焦。
   // 看得到天：從眼睛往畫面上方打 9 條線（仰角＋15／27／39°、左右 ±15°），20 格內沒碰到地形或地物頂（ground＋tops）的線要 ≥4 條（約上方 40%，使用者 12/17：天空佔上方 ≥40%）
