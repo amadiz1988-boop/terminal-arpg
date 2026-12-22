@@ -18,7 +18,7 @@ export function fakeGl() {
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k in fns ? fns[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {}) });
   return { gl, on, calls, u1f, u3f, u4f, tex };
 }
-export function rig({ performanceMode = false, compileFails = false, io = {} } = {}) {
+export function rig({ performanceMode = false, compileFails = false, io = {}, install = installGfx } = {}) { // install：變異版的 installGfx（test-g211-odin-glass-real.mjs）
   const { gl, on, calls, u1f, u3f, u4f, tex } = fakeGl();
   let t = 1000, mods = [];
   const sources = { groundVs, groundFs, modelsVs, modelsFs, spriteFs }; // R10：加 modelsVs（模型那支要兩個原文都對才注入）
@@ -28,7 +28,7 @@ export function rig({ performanceMode = false, compileFails = false, io = {} } =
   const Entity = { prototype: { hideShadow: false } };
   const PostProcess = { register(m, g) { mods.push(m); m.init(g); }, clean() { mods = []; }, beforeRenderPass() {}, afterRenderPass() {} };
   const settings = { enabled: true };
-  const gfx = installGfx({ gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity, Altitude: { getCellHeight: () => 0 }, PostProcess,
+  const gfx = install({ gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity, Altitude: { getCellHeight: () => 0 }, PostProcess,
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }), ...io });
   const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs) };
   const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };

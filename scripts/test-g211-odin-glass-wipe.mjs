@@ -555,7 +555,7 @@ const BROWSER_MUTANTS = {
   hazeOff: ['odin-glass-glsl.mjs', 'if (haze > 0.001) col = mix(', 'if (false) col = mix('],
   rainFogLikeFog: ['odin-glass-glsl.mjs', 'float fogW = mix(fogGone, hazeGone, rainy);', 'float fogW = fogGone;'], // R6 錨點同步 R5（意圖不變：雨天邊緣霧照霧天 8～12 秒）
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
-  offKeepsTargets: ['odin-glass.mjs', 'if (!active) free();', 'if (false) free();'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖
+  offKeepsTargets: ['odin-glass.mjs', 'if (!on) free();', 'if (!on) {}'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖（12/22 錨點同步「讓開」：關＝on 為假）
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
 const picked = name => !process.env.GLASS_WIPE_MUTANTS || process.env.GLASS_WIPE_MUTANTS.split(',').includes(name);

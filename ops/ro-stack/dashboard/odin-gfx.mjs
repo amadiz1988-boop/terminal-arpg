@@ -384,7 +384,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     envAt = t; env = environment(mapName, clockMs(), forcedWeather, skyCaveOf(mapName)); // 洞穴（isCave）沒有天氣、不看日夜
   }
   // 點光源（火把、夜燈）：每幀挑，地面與模型著色器同一組
-  let lightsNow = [];
+  let lightsNow = [], lampFrom = 0; // lampFrom：前面幾盞是火把（pickLights 的順序），之後才是地圖的夜燈
   const lp = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 4);
   function collectLights(t) {
     lightsNow = [];
@@ -394,6 +394,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
+    lampFrom = torchAmount(env) > 0 ? 1 + Math.min(others.length, GFX.torch.others) : 0;
     lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
   }
   function pointUniforms(p) {
@@ -458,12 +459,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     put(p, 'uG211Comp', gl.uniform1f, state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', gl.uniform3f, ...col.sun.map((c, i) => c * sunK[i])); put(p, 'uG211Sky', gl.uniform3f, ...col.sky.map((c, i) => c * skyK[i]));
     put(p, 'uG211Bake', gl.uniform1i, 3); put(p, 'uG211Noise', gl.uniform1i, 4);
   }
-  // 單元 3／4 Legacy 沒用（它用 0～2 與精靈圖集 5～7，SpriteAtlas.js:32-34）：綁一次留著，換貼圖才重綁（刪掉的貼圖 GL 會自己解綁）
-  let boundBake;
+  // 單元 3／4 Legacy 沒用（它用 0～2 與精靈圖集 5～7，SpriteAtlas.js:32-34），但幀尾的後製會用（鏡頭玻璃的髒污、擦痕）並清成 null：每幀第一次用之前重綁
+  // （只綁一次的寫法，玻璃一開烘焙光與雲影就全沒了：地面平均暗 35/255，關玻璃也回不來，12/22）
+  let boundBake, boundFrame = -1;
   const bindLight = () => {
     const t = bake?.texture ?? null;
-    if (t === boundBake) return;
-    boundBake = t; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
+    if (t === boundBake && frame === boundFrame) return;
+    boundBake = t; boundFrame = frame; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
   };
   let sunL = null; // 這一刻太陽（夜裡＝月亮，同一個方向反過來）的方向：新影子、邊緣光用
   const tintD = c => c.map(x => x - 1);
@@ -644,7 +646,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    level: () => level, lamps: () => lightsNow.slice(lampFrom), baking: () => baking > 0, prefetchBake, hold,
     contextRestored() { sent.clear(); thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     degraded: () => mode === 'std' && level > startLevel(), // 設定頁那行字：標準被自動降過
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,

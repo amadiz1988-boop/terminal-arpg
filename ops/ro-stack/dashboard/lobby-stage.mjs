@@ -140,16 +140,25 @@ const IDLE_ROOTS = '.panel,#game,#chatDock,' + LOBBY_WINDOWS;
 const WINDOW_CLASSES = new Set([...IDLE_ROOTS.matchAll(/\.([\w-]+)/g)].map(match => match[1]));
 
 // One DOM policy for every lobby player. Hidden ancestors do not count as open windows; the eye only hides chrome and is deliberately allowed.
+const windowShown = (doc, windows) => [...doc.querySelectorAll(windows)].some(node => {
+  if (node.closest('[hidden],.hidden') || node.matches('dialog:not([open])')) return false;
+  const style = doc.defaultView.getComputedStyle(node);
+  return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0;
+});
 export function isLobbyIdle(panel) {
   const doc = panel.ownerDocument, game = panel.closest('#game');
   if (!panel.classList.contains('active') || game?.classList.contains('hidden') || game?.inert || doc.hidden) return false;
   if (doc.querySelector('.panel.active:not(#lobby)') || doc.querySelector('#chatDock[data-dock="open"]')) return false;
-  return ![...doc.querySelectorAll(LOBBY_WINDOWS)].some(node => {
-    if (node.closest('[hidden],.hidden') || node.matches('dialog:not([open])')) return false;
-    const style = doc.defaultView.getComputedStyle(node);
-    return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0;
-  });
+  return !windowShown(doc, LOBBY_WINDOWS);
 }
+// G8L-211 12/22 (user): the eye's lens glass is for watching the scenery, so it stands down (odin-glass covered) while the player uses a service or has a
+// big window open. The same policy as the lobby's film, read in one place: every service, the bag, the equipment, the mail and the World Tree are a .panel of
+// their own (service-entry even takes #hunt off the page), every window over the scenery is in the list above; a new service is a new panel. The chat's own
+// small settings and the eye itself do not count.
+const SCENERY_WINDOWS = LOBBY_WINDOWS.split(',').filter(name => name !== '#chatChannelSettings' && name !== '.odin-eye-open').join(',');
+export const isSceneryCovered = doc => !doc.getElementById('hunt')?.classList.contains('active') || windowShown(doc, SCENERY_WINDOWS);
+let covered = false;
+export const sceneryCovered = () => covered; // the watcher's cached answer: read every frame
 
 export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
@@ -384,6 +393,7 @@ export function mountLobbyStage(panel) {
   const sync = records => {
     if (Array.isArray(records) && !records.some(affectsIdle)) return;
     idle = isLobbyIdle(panel);
+    covered = isSceneryCovered(document);
     if (visible() !== Boolean(stage)) (visible() ? mount : unmount)();
     handle?.syncPlayback?.();
   };

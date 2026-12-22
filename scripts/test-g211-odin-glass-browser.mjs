@@ -177,7 +177,8 @@ function check(r) {
   const gh = lum(r.dawn.px, ghostSpot) - lum(r.off.px, ghostSpot);
   if (!(gh > GHOST_MIN)) bad.push(`dawn: no ghost disc on the sun→centre line (${gh.toFixed(2)})`);
   const de = diff(r.dawn.px, r.off.px, edge), dc = diff(r.dawn.px, r.off.px, (x, y) => centre(x, y) && !inBox(x, y));
-  if (!(dc < de * 0.5)) bad.push(`dawn: the hero's circle is not spared (centre ${dc.toFixed(2)} edge ${de.toFixed(2)})`);
+  // 12/22：光暈現在被雲影樹影切成一塊塊，這一刻主角那圈剛好在影子裡（實量 6%）；門檻從 50% 收緊到 12%，沒讓開主角的變異（約 20%）才照樣紅
+  if (!(dc < de * 0.12)) bad.push(`dawn: the hero's circle is not spared (centre ${dc.toFixed(2)} edge ${de.toFixed(2)})`);
   if (!r.dawn.active) bad.push('dawn: the glass is not active');
   const db = diff(r.dawn.px, r.off.px, inBox);
   if (db !== 0) bad.push(`dawn: the damage numbers' box changed (${db.toFixed(2)})`);
@@ -204,19 +205,19 @@ const MUTANTS = {
   stillOneSize: ['glsl', 'mix(.1, .38, pow(fract(n.y * 31.7), 2.))', '.3'],
   sizesInRain: ['glsl', 'float r = mix(.3, mix(.1, .38, pow(fract(n.y * 31.7), 2.)), frozen);', 'float r = mix(.1, .38, pow(fract(n.y * 31.7), 2.));'],
   stillRandomBrightness: ['glsl', 'step(.7, fract(n.z * 10.))', 'fract(n.z * 10.)'],
-  paneOff: ['glsl', 'if (uPane > 0.001) {', 'if (false) {'],
-  paneOnHero: ['glsl', '* uPane * 0.11 * edge;', '* uPane * 0.11;'],
-  paneNotSent: ['glass', "['uPane', p.pane]", "['uPane', 0]"],
+  paneOff: ['glass', 'const dry = p.pane > 0.001,', 'const dry = false,'], // 12/22：斜帶改成環境倒影（光圖），下面兩條同步換錨點
+  paneOnHero: ['glsl', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen; }'],
+  paneNotSent: ['glass', 'g.uniform1f(m.uPane, p.pane);', 'g.uniform1f(m.uPane, 0);'],
   wipeIgnored: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = false;'],
   wipeAlways: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = true;'],
   stillRimNotStronger: ['glsl', '(0.18 + 0.32 * still) * rim', '0.18 * rim'],
   fogInCentre: ['glsl', "* (1.0 - smoothstep(0.0, 0.4, trail) * 0.85) * edge;", "* (1.0 - smoothstep(0.0, 0.4, trail) * 0.85);"],
   fogOff: ['glsl', 'if (uFog + uSand + uMist > 0.001) {', 'if (false) {'], // R6 錨點同步擦玻璃 R2（+ uMist）
-  flareCentreNotSpared: ['glsl', 'col += add * uK * mix(0.3, 1.0, edge);', 'col += add * uK;'],
+  flareCentreNotSpared: ['glsl', ' * uK * mix(0.3, 1.0, edge);', ' * uK;'],
   flareOff: ['glsl', 'if (uFlare > 0.001) {', 'if (false) {'],
   slantIgnored: ['glsl', "'  vec2 sl = vec2(uv.x + uv.y * uSlant, uv.y);'", "'  vec2 sl = uv + 0.0 * uSlant;'"],
   slantOnStill: ['glsl', "float s = StaticDrops(uv, t, frozen)", "float s = StaticDrops(uv + vec2(uv.y * uSlant, 0.0), t, frozen)"],
-  ghostOff: ['glsl', 'add += g * uGhost * 0.3 * edge; }', '}'],
+  ghostOff: ['glsl', 'add += g * uGhost * 0.3 * edge * mix(0.3, 1.0, sunlit); }', '}'],
   ghostNotSent: ['glass', "['uGhost', p.ghost]", "['uGhost', 0]"],
   flareNotSent: ['glass', "['uFlare', p.flare]", "['uFlare', 0]"],
   dryNightStops: ['glass', ' || out.pane > 0.02;', ';'],
