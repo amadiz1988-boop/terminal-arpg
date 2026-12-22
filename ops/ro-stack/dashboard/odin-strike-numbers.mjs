@@ -5,7 +5,7 @@
 // 傷害是伺服器算好、真的扣了血才送來的，這裡只播。資料形狀 { mobs: [{ id, hits: [{ dmg, crit, block? }], dead }], total }：dmg 0＝沒打中（block＝被擋下，天翼才有這張圖）；各段相加＝那隻實際傷害、total＝全部相加；沒打到的怪不在裡面＝不演。
 import { CRIT_MS, DIGIT_FRAMES, DIGIT_MS, DIGIT_SPACING, MISS_MS, MISS_RISE, TICK_MS, TW_DAMAGE_URL, TW_HEIGHT, TW_RECTS, criticalPose, rootPosition } from './odin-tw-damage.mjs';
 
-export const NUM = Object.freeze({ lifeMs: 720, cap: 350, floats: 12, quads: 3600, sweep: 0.25, spread: 0.45, slam: 0.68, burstMs: 250, slamMs: 900, over: 250, missMs: 800, crit: 25, plain: 19 }); // sweep／spread／slam：佔「合上」這一拍的比例（刀尾那隻晚多久開始、一隻的各段分散多久、總傷害何時砸下）；over：總傷害最多壓到癒合幾毫秒；crit／plain 字高 css px
+export const NUM = Object.freeze({ lifeMs: 720, cap: 350, floats: 12, quads: 3600, sweep: 0.25, spread: 0.45, slam: 0.75, burstMs: 250, slamMs: 1150, over: 630, missMs: 800, crit: 25, plain: 19 }); // sweep／spread／slam：佔「合上」這一拍的比例（刀尾那隻晚多久開始、一隻的各段分散多久、總傷害何時砸下）；over：總傷害最多壓到癒合開頭幾毫秒（照 v10；它在主角頭上方，盧恩在刀口上）；crit／plain 字高 css px
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), out2 = x => 1 - (1 - clamp(x)) ** 2;
 
 // 資料對不對：形狀、段數、總和。對不上回字串（呼叫端記錄、不播），對了回 null
@@ -21,7 +21,7 @@ export function planNumbers(data, targets, rnd, { roll, startMs = 100, S = 1 } =
     const t = at.get(m.id), n = m.hits.length, t0 = startMs + roll * NUM.sweep * clamp(t.u);
     m.hits.forEach((h, i) => list.push({ id: m.id, at: Math.round(t0 + roll * NUM.spread * (i + rnd() * 0.7) / n), x: t.x + rnd.in(-54, 54) * S, y: t.y + rnd.in(-74, 22) * S, vx: rnd.in(-70, 70) * S, size: rnd.in(0.8, 1.25), dmg: h.dmg, text: String(h.dmg), miss: h.dmg ? null : h.block ? 'block' : 'miss', crit: Boolean(h.crit && h.dmg), tw: Boolean(t.tw), radius: 40 + Math.floor(rnd() * 41), lift: 80 + Math.floor(rnd() * 101), spin: rnd() * 6.283, last: i === n - 1, dead: Boolean(m.dead) }));
   }
-  list.sort((a, b) => a.at - b.at); return { list, slam: data.total > 0 && list.length ? { at: Math.round(roll * NUM.slam), ms: Math.min(NUM.slamMs, roll * (1 - NUM.slam) + NUM.over), text: String(data.total), tw: hit.every(m => at.get(m.id).tw) } : null }; // 全是天翼怪＝總傷害也用天翼那套
+  list.sort((a, b) => a.at - b.at); return { list, slam: data.total > 0 && list.length ? { at: Math.round(roll * NUM.slam), ms: Math.min(NUM.slamMs, Math.floor(roll * (1 - NUM.slam) + NUM.over)), text: String(data.total), tw: hit.every(m => at.get(m.id).tw) } : null }; // 全是天翼怪＝總傷害也用天翼那套
 }
 
 // ---- 圖集 ----

@@ -43,7 +43,8 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
   return {
     preload() { for (const name of Object.keys(STRIKE_SOUNDS)) void beat(name); void drums(); const f = hitFile(); if (f) for (const c of [0, 1]) void blow(f, c); void bang(); }, unload() { clips.clear(); },
     play(name, span = 0) { // 新的一拍一開始就把上一拍淡掉；沒有聲音的拍（靜、癒合）也一樣
-      fade(name === 'still' ? 0.004 : 0.03); const p = STRIKE_SOUNDS[name]; if (!p || !(volume() > 0)) return Promise.resolve(false); const at = now();
+      fade(name === 'still' ? 0.004 : name === 'heal' ? 0.2 : 0.03); // 總傷害的數字還在淡出：聲音跟著它收，不硬切
+      const p = STRIKE_SOUNDS[name]; if (!p || !(volume() > 0)) return Promise.resolve(false); const at = now();
       return beat(name).then(buffer => { const late = (now() - at) / 1000; if (!buffer || ctx().state !== 'running' || late > 0.12) return false; const { wait, skip } = soundCue(buffer.duration, p, span), v = live = start(buffer, p.rate, Math.max(0, wait - late), skip); v.s.onended = () => { v.g.disconnect(); if (live === v) live = null; }; return true; });
     },
     // 第 i 個字砸下：同一顆鼓，不打斷彼此
