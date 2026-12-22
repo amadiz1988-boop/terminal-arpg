@@ -11,8 +11,8 @@ const ROLE_SUBJ = new Set(['hero', 'foe', 'next', 'by1', 'by2']);
 const inside = (poly, [x, y]) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 // 長戰鬥（綠棉蟲級，8 秒一隻）＋旁邊一直有別的怪：分格才排得進來（預估還要打 ≥2 秒）。
 function comicHunt(mod, ms, o = {}) {
-  const w = world(mod, o); w.panels = o.panels ?? 5; if (o.aspect) w.aspect = o.aspect; w.director.set(true, w.tick);
-  const fight = hunt(w, { killMs: o.killMs ?? 8000, smooth: o.smooth }), extra = o.extra ?? 2; let id = 900;
+  const w = world(mod, o); w.panels = o.panels ?? 5; if (o.aspect) w.aspect = o.aspect; w.director.set(true, w.tick); if (o.kinds) { const mob = w.mob; w.mob = (id, x, y) => mob(id, x, y, o.kinds[id % o.kinds.length]); }
+  const fight = hunt(w, { killMs: o.killMs ?? 8000, smooth: o.smooth, gap: o.gap }), extra = o.extra ?? 2; let id = 900;
   w.run(ms, tick => { fight(tick); while ([...w.mobs.keys()].filter(k => k >= 900).length < extra) { const h = w.hero.position, a = id * 1.7; w.mob(++id, h[0] + Math.cos(a) * 7, h[1] + Math.sin(a) * 7); } o.each?.(w, tick); });
   return w;
 }
@@ -99,6 +99,11 @@ export const COMIC_RULES = [
           const see = { x0: -2 * px, x1: 2 * (1 - px), y0: -2 * (1 - py), y1: 2 * py }, has = (p, s) => director.part(director.frameBox(v, p, s, wide), see), h = has(f.hero, director.SIZE.hero); assert.ok(h >= 0.9, `${f.out.comic.id} 在 ${f.at}：主角只有 ${(100 * h).toFixed(0)}% 在主格裡`); }
         for (const f of w.frames.slice(w.frames.indexOf(last) + 1, w.frames.indexOf(last) + 60)) { if (!f.out || f.out.cut) break; const size = 1 / Math.tan((f.out.main.fov * Math.PI) / 360); assert.ok(Math.abs(size / size0 - 1) <= 0.05, `收完在 ${f.at}：畫面一幀放大 ${(100 * (size / size0 - 1)).toFixed(1)}%`); size0 = size; } } }
     assert.ok(checked > 1000, `前提：${checked} 幀`);
+    // 隔著打（弓手、法師）的橫式分格：兩個人在畫面裡分得開，主格只露出一塊——整張圖要往格子裡挪，正在打的怪才看得到（大小混雜的怪實量 99%；不挪 67%）
+    const S = { 1002: [0.53, 1.06], 1015: [0.6, 2.07], 1076: [0.91, 2.24], 1013: [0.94, 1.5], 1040: [1.02, 3.11] }, far = [];
+    const x = comicHunt(director, 480000, { smooth: true, aspect: 2.16, gap: 7, kinds: Object.keys(S), body: j => (j === 'hero' ? [0.7, 2.6] : S[j]), each: (w, t) => { const m = w.mobs.get(w.director.diagnostics(t).foe); far.push(m ? [m.position.slice(), S[m.job]] : null); } }); let both = 0, all = 0;
+    x.frames.forEach((f, i) => { const main = f.out?.comic?.panels[0]; if (!main || !far[i]) return; const [x0, y0, x1, y1] = comic.bbox(main.poly), [px, py] = main.place; all++; both += director.part(director.frameBox(f.out.main, far[i][0], [far[i][1][0], Math.min(far[i][1][1], 3)], ((x1 - x0) / (y1 - y0)) * x.aspect), { x0: -2 * px, x1: 2 * (1 - px), y0: -2 * (1 - py), y1: 2 * py }) >= 0.7; });
+    assert.ok(all > 1000 && both / all >= 0.93, `隔著打的橫式分格：正在打的怪看得到的時間只有 ${((100 * both) / all).toFixed(0)}%（${all} 幀）`);
   }],
   ['分格的排法（camera-polish 4）：6.5 秒一隻的怪（交手 2～2.5 秒那半秒內裂開才來得及展開）一半以上展開成三格以上——快裂開時先換到能當主格的鏡頭、定住的先別換；小格排不出來的地方（獵物兩側都是牆）不一直抱著同一鏡等，最多 8 秒就換', (director, comic) => {
     const w = comicHunt(director, 900000, { smooth: true, killMs: 6500 }), list = runs(w.frames), many = list.filter(r => r.some(f => f.out.comic.panels.length >= 3)).length; assert.ok(list.length >= 12 && many >= list.length * 0.5, `15 分鐘 ${list.length} 段分格，展開成三格以上 ${many} 段`);
