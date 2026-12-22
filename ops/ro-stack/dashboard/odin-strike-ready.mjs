@@ -51,41 +51,63 @@ void main() {
   o = vec4(c * m, m * 0.95); }`;
 
 export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Math.random, beat = () => {}, context = canvas => canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }) }) {
-  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, sky = null, skyFrom = null, look = {}, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0, shown = null;
+  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, made = null, broken = false, sky = null, skyFrom = null, look = {}, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0, shown = null;
   const later = (fn, ms) => view.setTimeout(fn, ms); // 示範收掉、出招後收乾淨：畫面用的，不碰連線
   const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; };
-  function build() { if (root) return; const b = box(); root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z}`; (mount?.() ?? doc.body).append(root); if (canvas) root.prepend(canvas); }
-  function boot() { // 第一次要畫霧才開；之後留著（不畫時縮成 1×1，不佔記憶體）
-    if (canvas) return Boolean(prog); canvas = Object.assign(doc.createElement('canvas'), { width: 1, height: 1 }); canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; build(); root.prepend(canvas); gl = context(canvas); if (!gl) return false;
-    const p = gl.createProgram(); for (const [type, src] of [[gl.VERTEX_SHADER, FOG_VS], [gl.FRAGMENT_SHADER, FOG_FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('[odin-strike] fog', gl.getProgramInfoLog(p)); return false; }
-    prog = p; gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); p.at = Object.fromEntries(['uRes', 'uC', 'uTint', 'uLook', 'uAim', 'uW', 'uOn', 'uDeep', 'uT', 'uSeed'].map(k => [k, gl.getUniformLocation(p, k)])); return true;
+  function build() { if (root) return; root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); place(); (mount?.() ?? doc.body).append(root); if (canvas) root.prepend(canvas); }
+  let laid = ''; // 疊層現在的框：遊戲畫布換大小、換位置（視窗 ↔ 全螢幕、轉向）就跟著
+  function place(b = box()) { const css = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z}`; if (css === laid && root.style.cssText) return; laid = css; root.style.cssText = css; }
+  // 開一次就留著（不畫時縮成 1×1，不佔記憶體）。拆成三件：開畫布與環境 → 送去編 → 編好了取位置（odin-strike.mjs 一格叫一件）；沒備到就在第一次要畫時一次做完
+  function open() { if (canvas) return; canvas = Object.assign(doc.createElement('canvas'), { width: 1, height: 1 }); canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; build(); root.prepend(canvas); gl = context(canvas); }
+  function compile() {
+    if (!gl || prog || made || broken) return false; made = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, FOG_VS], [gl.FRAGMENT_SHADER, FOG_FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(made, s); } gl.linkProgram(made); return true;
   }
+  const compiled = () => { const par = gl?.getExtension('KHR_parallel_shader_compile'); return !made || !par || gl.getProgramParameter(made, par.COMPLETION_STATUS_KHR); };
+  function link() {
+    if (!made) return; const p = made; made = null; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { broken = true; console.warn('[odin-strike] fog', gl.getProgramInfoLog(p)); return; }
+    prog = p; gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); p.at = Object.fromEntries(['uRes', 'uC', 'uTint', 'uLook', 'uAim', 'uW', 'uOn', 'uDeep', 'uT', 'uSeed'].map(k => [k, gl.getUniformLocation(p, k)]));
+  }
+  const boot = () => { if (!prog) { open(); compile(); link(); } return prog !== null; };
   function stars() { // 星雲圖進貼圖；還沒載到（或載不到）先用一點暗紫頂著，霧照樣有
-    if ((!skyFrom && sky) || !prog) return; const fresh = skyFrom; sky ??= gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sky); if (fresh) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, fresh); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([96, 74, 160, 255]));
+    if ((!skyFrom && sky) || !gl) return; const fresh = skyFrom; sky ??= gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sky); if (fresh) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, fresh); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([96, 74, 160, 255]));
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { fresh.width = fresh.height = 1; skyFrom = null; }
   }
   const small = () => { if (canvas && canvas.width > 1) canvas.width = canvas.height = 1; }, drop = () => { small(); if (sky) gl.deleteTexture(sky); sky = null; }; // drop：連星雲貼圖一起放
-  function paintRing() { const el = level > 0 && !hidden ? eye?.() : null, r = el?.getBoundingClientRect?.(), b = box(); if (!r?.width) { ring?.remove(); ring = null; return; } build(); const s = Math.max(r.width, r.height) + 8, awake = level >= 1 && crowd; ring ??= make('border-radius:50%;-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))', root); Object.assign(ring.style, { left: `${r.left - b.left + r.width / 2 - s / 2}px`, top: `${r.top - b.top + r.height / 2 - s / 2}px`, width: `${s}px`, height: `${s}px`, background: awake ? 'rgb(222 208 255)' : `conic-gradient(rgb(255 205 87) ${level * 360}deg,rgb(255 205 87 / 22%) 0)` }); }
+  // 金環：平常就掛在按鈕裡、跟著它走（收合、捲頁都不用重量）；霧蓋住按鈕時疊到霧上面，每幀對準按鈕
+  const unring = () => { if (!ring) return; if (ring.parentNode !== root) ring.parentNode.style.position = ''; ring.remove(); ring = null; };
+  function paintRing() {
+    const el = level > 0 && !hidden ? eye?.() ?? null : null; if (!el) { unring(); return; } const foggy = root !== null && (shown?.on ?? 0) > 0.004, home = foggy ? root : el;
+    if (ring && ring.parentNode !== home) unring();
+    if (!ring) { ring = make('padding:3.5px;border-radius:999px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);box-sizing:border-box', home); ring.className = 'odin-strike-ring'; if (!foggy && view.getComputedStyle?.(el).position === 'static') el.style.position = 'relative'; }
+    if (foggy) { const r = el.getBoundingClientRect(), b = box(); Object.assign(ring.style, { inset: 'auto', left: `${r.left - b.left - 4}px`, top: `${r.top - b.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px` }); } else ring.style.inset = '-4px';
+    const fill = level >= 1 && crowd ? 'rgb(222 208 255)' : `conic-gradient(rgb(255 205 87) ${level * 360}deg,rgb(255 205 87 / 22%) 0)`; if (ring.dataset.fill !== fill) { ring.dataset.fill = fill; ring.style.background = fill; }
+  }
   function hint() { // 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭
     if (!root) return; const b = box(), s = hintStroke(rnd, b.w, b.h), e = make(`left:${s.x}px;top:${s.y}px;width:0;height:0;transform:rotate(${s.angle}rad)`, root); e.className = 'odin-strike-hint';
     const comet = make(`left:${-s.length / 2}px;top:-4.5px;width:${s.length * 0.62}px;height:9px;clip-path:polygon(0 50%,78% 0,100% 50%,78% 100%);background:linear-gradient(90deg,transparent,rgb(236 230 255 / 90%) 80%,#fff)`, e), tip = make(`left:${-s.length / 2 - 17}px;top:-17px;width:30px;height:30px;border-radius:50%;border:2px solid rgb(255 255 255 / 75%);background:rgb(255 255 255 / 22%);box-shadow:0 0 18px 3px rgb(170 150 255 / 55%)`, e), way = { duration: 950, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' };
     tip.animate?.([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.86 }, { transform: `translateX(${s.length}px)`, opacity: 0 }], way); comet.animate?.([{ transform: `translateX(${-s.length * 0.1}px) scaleX(.05)`, transformOrigin: '0 50%', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translateX(${s.length * 0.38}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 1, offset: 0.9 }, { transform: `translateX(${s.length * 0.44}px) scaleX(1)`, transformOrigin: '0 50%', opacity: 0 }], way); later(() => e.remove(), 1000);
   }
   const noHint = () => root?.querySelector('.odin-strike-hint')?.remove(), wake = t => { if (level >= 1 && crowd && !hidden) { if (creep.mode() !== 'in') { said = new Set(); last = -1; seed = rnd() * 40; } creep.start(t, calm); } else { noHint(); creep.stop(t); } };
+  const dim = on => { if (canvas) { canvas.style.transition = on ? 'opacity .22s' : ''; canvas.style.opacity = on ? '0' : '1'; } };
+  function leave() { // 出招、關眼、神力沒了：很快淡掉、收乾淨（這時舞台可能已經不畫了，不靠每幀）
+    noHint(); level = 0; shown = null; creep.reset(); unring(); view.clearTimeout(off); off = null; if (!root) return;
+    dim(true); off = later(() => { off = null; drop(); dim(false); canvas?.remove(); root?.remove(); root = null; }, 260);
+  }
   return {
+    open, compile, compiled, link, stars, leave, live: () => creep.mode() !== 'off', visible: () => creep.mode() === 'in' && (shown?.on ?? 0) > 0.05, // visible：霧看得見（休息、還沒浮出來、正在收＝不算）
     sky(image, nebula = {}) { skyFrom = image; look = nebula; }, // 這一刀的星雲（小圖）與它的參數（odin-strike-nebulae.mjs）
-    set({ level: l = level, crowd: c = crowd, hidden: h = hidden, calm: q = calm } = {}, t) { level = l; crowd = c; hidden = h; calm = q; if (off !== null && level > 0) { view.clearTimeout(off); off = null; } if (creep.mode() !== 'touch') wake(t); paintRing(); }, // 神力、怪夠不夠多、用服務／逛街時收起、省電或減少動態
+    set({ level: l = level, crowd: c = crowd, hidden: h = hidden, calm: q = calm } = {}, t) { level = l; crowd = c; hidden = h; calm = q; if (level === 0) { if (root || ring) leave(); return; } if (off !== null) { view.clearTimeout(off); off = null; dim(false); } if (creep.mode() !== 'touch') wake(t); paintRing(); }, // 神力、怪夠不夠多、用服務／逛街時收起、省電或減少動態
     touch(t) { noHint(); creep.touch(t); }, // 手指碰了：霧退開
     rest(t) { wake(t); }, // 沒出招就放開：從第 1 口重新開始
     // 每幀叫一次：畫霧、該響的低鼓、該示範的光。回傳現在的狀態（世界褪色要用 deep）
     draw(t) {
-      const c = shown = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { small(); return c; } if (!boot()) return c; stars();
-      const b = box(), w = Math.round(b.w * READY.scale), h = Math.round(b.h * READY.scale), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); const aim = look.aim ? p : { x: b.w / 2, y: b.h / 2 }; gl.uniform2f(u.uAim, aim.x, aim.y); gl.uniform3f(u.uLook, look.soft ?? 0, look.gain ?? 1, look.zoom ?? 0.68); gl.uniform3fv(u.uTint, look.tint ?? [0, 0, 0]); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const c = shown = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { if (canvas?.width > 1) { small(); paintRing(); } return c; } if (!boot()) return c; stars();
+      build(); const b = box(); place(b); paintRing(); const w = Math.round(b.w * READY.scale), h = Math.round(b.h * READY.scale), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); const aim = look.aim ? p : { x: b.w / 2, y: b.h / 2 }; gl.uniform2f(u.uAim, aim.x, aim.y); gl.uniform3f(u.uLook, look.soft ?? 0, look.gain ?? 1, look.zoom ?? 0.68); gl.uniform3fv(u.uTint, look.tint ?? [0, 0, 0]); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (c.phase === 'in' && c.breath >= 0) { const v = c.ms % (CREEP.breathMs * (CREEP.deep.length + CREEP.hold) + CREEP.backMs + CREEP.restMs) - c.breath * CREEP.breathMs, key = `${Math.floor(c.ms / CREEP.breathMs)}`; if (v >= 1620 && !said.has(key)) { said.add(key); beat(Math.min(c.breath, CREEP.deep.length - 1)); } if (c.breath >= CREEP.hintFrom && v >= 480 && last !== key) { last = key; hint(); } }
       return c;
     },
-    leave() { noHint(); level = 0; creep.reset(); if (!root) return; if (canvas) { canvas.style.transition = 'opacity .22s'; canvas.style.opacity = '0'; } ring?.remove(); ring = null; view.clearTimeout(off); off = later(() => { off = null; drop(); if (canvas) { canvas.style.transition = ''; canvas.style.opacity = '1'; canvas.remove(); } root?.remove(); root = null; }, 260); }, // 出招：很快淡掉，收乾淨
-    remove() { creep.reset(); view.clearTimeout(off); off = null; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = sky = null; root?.remove(); root = ring = null; },
-    state: () => ({ level, hidden, crowd, mode: creep.mode(), deep: shown?.deep ?? 0, fog: Boolean(canvas && canvas.width > 1), px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root) }),
+    remove() { creep.reset(); view.clearTimeout(off); off = null; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = made = sky = shown = null; broken = false; unring(); root?.remove(); root = null; },
+    state: () => ({ level, hidden, crowd, mode: creep.mode(), deep: shown?.deep ?? 0, fog: Boolean(canvas && canvas.width > 1), px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root), ring: Boolean(ring) }),
   };
 }

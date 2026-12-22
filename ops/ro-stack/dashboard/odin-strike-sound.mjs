@@ -39,8 +39,9 @@ export const LIMIT = Object.freeze({ threshold: -3, knee: 0, ratio: 20, attack: 
 // load(file) → Promise<音檔位址>（Legacy Client.loadFile）；context()：頁面已解鎖的 AudioContext；volume()：遊戲音效音量（關掉＝0）；hitFile()：角色目前武器的打擊聲檔名
 export function strikeSound({ load, context, volume, hitFile, now = () => performance.now(), get = url => fetch(url).then(r => r.arrayBuffer()) }) {
   const clips = new Map(), voices = []; let made = null, live = null, out = null; const ctx = () => context?.() ?? (made ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)());
+  const atOnce = () => Promise.resolve(); let wait = atOnce; // wait：輪到了才做（備料時一格一件，preload(turn)）；平常馬上做
   const decode = file => load(file).then(get).then(b => ctx().decodeAudioData(b)).then(b => { const m = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) m[i] += d[i] / b.numberOfChannels; } return [m, b.sampleRate]; });
-  const keep = (key, file, shape) => { if (!clips.has(key)) clips.set(key, decode(file).then(([m, sr]) => { const s = shape(m, sr), out = ctx().createBuffer(1, Math.max(1, s.length), sr); out.copyToChannel(s, 0); return out; }).catch(error => { console.warn('[odin-strike] sound', file, error); return null; })); return clips.get(key); };
+  const keep = (key, file, shape) => { if (!clips.has(key)) { const turn = wait; clips.set(key, turn().then(() => decode(file)).then(async ([m, sr]) => { await turn(); const s = shape(m, sr), out = ctx().createBuffer(1, Math.max(1, s.length), sr); out.copyToChannel(s, 0); return out; }).catch(error => { console.warn('[odin-strike] sound', file, error); return null; })); } return clips.get(key); };
   const beat = name => keep(name, STRIKE_SOUNDS[name].file, (m, sr) => soundClip(m, sr, STRIKE_SOUNDS[name]));
   const blow = (file, crit) => keep(`${file}|${crit}`, file, (m, sr) => soundClip(m, sr, { from: loudest(m, sr) - HIT.lead, take: HIT.take[crit], reverse: false, gain: HIT.gain[crit] }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
   const bang = () => keep(HIT.crit, HIT.crit, (m, sr) => soundClip(m, sr, { from: 0, take: HIT.critTake, reverse: false, gain: HIT.critGain }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
@@ -52,7 +53,7 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
   function start(buffer, rate, wait, skip, k = 1, low = 0) { const c = ctx(), s = c.createBufferSource(), g = c.createGain(), v = { s, g }; s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = Math.min(1, volume()) * k; let head = s; if (low) { head = c.createBiquadFilter(); head.type = 'lowpass'; head.frequency.value = low; s.connect(head); } head.connect(g).connect(bus()); s.start(c.currentTime + wait, skip); return v; }
   const fade = tau => { if (!live) return; const { s, g } = live, t = ctx().currentTime; live = null; g.gain.setTargetAtTime(0, t, tau); try { s.stop(t + tau * 6); } catch { /* 已經播完 */ } };
   return {
-    preload() { for (const name of Object.keys(STRIKE_SOUNDS)) void beat(name); void drums(); void drums(DIGIT_DRUM); void drums(BIG_DRUM); void drums(BREATH_DRUM); void drums(HEART_DRUM); const f = hitFile(); if (f) for (const c of [0, 1]) void blow(f, c); void bang(); }, unload() { clips.clear(); },
+    preload(turn = wait) { wait = turn; for (const name of Object.keys(STRIKE_SOUNDS)) void beat(name); void drums(); void drums(DIGIT_DRUM); void drums(BIG_DRUM); void drums(BREATH_DRUM); void drums(HEART_DRUM); const f = hitFile(); if (f) for (const c of [0, 1]) void blow(f, c); void bang(); wait = atOnce; }, unload() { clips.clear(); },
     play(name, span = 0) { // 新的一拍一開始就把上一拍淡掉；沒有聲音的拍（靜、癒合）也一樣
       fade(name === 'still' ? 0.004 : name === 'heal' ? 0.2 : 0.03); // 總傷害的數字還在淡出：聲音跟著它收，不硬切
       const p = STRIKE_SOUNDS[name]; if (!p || !(volume() > 0)) return Promise.resolve(false); if (name === 'total') void this.drum(0, 'total'); const at = now();
