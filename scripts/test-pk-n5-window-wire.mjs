@@ -143,6 +143,17 @@ test('READY first (SAME_MAP): the window waits for the push of the READY revisio
   }
 });
 
+test('the push of the READY revision is lost: the window waits without an error, and the next full opens it', async () => {
+  for (const kind of KINDS) {
+    const c = find(AFTER, kind, 'SAME_MAP'), events = c.lines.map(l => JSON.parse(l)), last = events.at(-1), seen = [];
+    const f = Object.assign({}, ...events.filter(e => e.f).map(e => e.f)); // what the hub answers a reconnect with
+    const full = JSON.stringify({ ...events[0], seq: last.seq + 1, ts: last.ts, f });
+    const r = await openWindow(c, [...c.lines.slice(0, -1), full], (t, now) => seen.push([t, now.opened]));
+    assert.deepEqual(seen.slice(-2), [['svcsnap', false], ['full', true]], kind);
+    noFlash(r, kind); usable(r, kind);
+  }
+});
+
 test('a character this server no longer controls is refused at the receipt, never held for its revision', async () => {
   const c = find(AFTER, 'KAFRA', 'SAME_MAP'), at = c.lines.map(type).indexOf('command'), before = JSON.parse(c.lines[at - 1]);
   const taken = JSON.stringify({ ...before, seq: before.seq + 1, f: { owner: 'CLIENT' } });
