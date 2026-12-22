@@ -106,7 +106,7 @@ export function createSplatLayer({ gl, splats, now = () => performance.now(), id
   }
   function upload(i, bytes) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sheet().tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, i % 3 * cw, Math.floor(i / 3) * ch, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, bytes); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.bindTexture(gl.TEXTURE_2D, null); stale = true; }
   return {
-    prepare() { if (!asked) { asked = true; jobs.push(build()); } }, // 先編好；不佔貼圖
+    prepare() { if (!asked) { asked = true; jobs.unshift(build()); } }, // 先編好（一定排第一）；不佔貼圖
     // 怪 s 的圖：steps＝odin-glass-splat-mob.mjs cellSteps()；放不下、沒有圖＝那隻不噴。圖集的格子等牠掉下去才還
     dress(s, steps) { jobs.push((function* () { const c = splats.list.includes(s) ? yield* steps : null, i = c ? [...Array(SPLAT.mobs).keys()].find(n => !splats.list.some(o => o.cell === n)) : undefined; if (i === undefined) { s.dead = true; return; } upload(i, c.bytes); s.cell = i; s.box = c.box; s.turned = c.turned; })()); },
     star(steps) { if (!atlas?.star) jobs.push((function* () { if (atlas?.star) return; const c = yield* steps; if (c) { const o = at(SPLAT.mobs); upload(SPLAT.mobs, c.bytes); atlas.star = [o[0] + c.box[0] * o[2], o[1] + c.box[1] * o[3], c.box[2] * o[2], c.box[3] * o[3]]; } })()); }, // 暈眩星星（原版那顆）：最後一格
@@ -118,7 +118,7 @@ export function createSplatLayer({ gl, splats, now = () => performance.now(), id
       for (let left = dt; left > 0; left -= 1 / 60) splats.step(Math.min(1 / 60, left), env); // 停很久（讓開、切走）：一步步補到現在
       this.dt = dt;
     },
-    rub: (...a) => splats.live() && splats.rub(...a), at: (...a) => splats.live() && splats.at(...a), clear() { splats.clear(); jobs.length = Math.min(jobs.length, P?.uniform ? 0 : 1); if (atlas) { drop(); onIdle(); } }, // 還沒做的圖也不做了（程式還在編的那一件留著，一定排第一）
+    rub: (...a) => splats.live() && splats.rub(...a), at: (...a) => splats.live() && splats.at(...a), clear() { splats.clear(); jobs.length = Math.min(jobs.length, P?.uniform ? 0 : 1); if (atlas) { drop(); onIdle(); } }, // 還沒做的圖也不做了（程式還在編的那一件留著）
     // 玻璃合成之後、同一張目標：g、輸入的場景、這一幀的水滴場／擦痕／光圖（沒有＝null）
     draw(g, { input, w, h, t, k = 1, night = 0, drops = null, wipe = null, light = null, sheen = 0 }) {
       const n = pack(splats, { asp: w / h, dt: this.dt ?? 0, slots: at }, S, B, X); this.dt = 0; if (!n || !P?.uniform) return; const u = P.uniform;
