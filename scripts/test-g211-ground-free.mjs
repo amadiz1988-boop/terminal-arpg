@@ -23,7 +23,8 @@ try {
   // 記下每次以畫布為來源上傳的貼圖（綁著的那張）與畫布
   let bound = null; const ups = [], bind = gl.bindTexture.bind(gl), up = gl.texImage2D;
   gl.bindTexture = (t, x) => { bound = x; return bind(t, x); };
-  gl.texImage2D = function (...a) { const src = a[a.length - 1]; const r = up.apply(this, a); if (src instanceof HTMLCanvasElement) ups.push({ tex: bound, canvas: src, w: a.length === 6 ? null : a[3] }); return r; };
+  gl.texImage2D = function (...a) { const src = a[a.length - 1]; const r = up.apply(this, a); if (src instanceof HTMLCanvasElement) ups.push({ tex: bound, canvas: src, bytes: src.width * src.height * 4 }); return r; };
+  const sub = gl.texSubImage2D; gl.texSubImage2D = function (...a) { const src = a[a.length - 1]; const r = sub.apply(this, a); if (src instanceof HTMLCanvasElement) ups.push({ tex: bound, canvas: src, bytes: a[4] * a[5] * 4 }); return r; }; // phone-std：裝了之後一段一段送
   const png = k => { const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), x = c.getContext('2d');
     for (let i = 0; i < 16; i++) { x.fillStyle = 'hsl(' + (k * 47 + i * 21) + ',70%,' + (30 + i * 3) + '%)'; x.fillRect((i % 4) * 64, ((i / 4) | 0) * 64, 64, 64); } return c.toDataURL('image/png'); };
   const read = tex => { const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -36,12 +37,18 @@ try {
       tileColor: new Uint8Array(4 * 4 * 4).fill(200), textures: Array.from({ length: count }, (_, k) => png(k + m * 10)) });
     await new Promise((resolve, reject) => { const t0 = performance.now(); const wait = () => ups.length ? resolve() : performance.now() - t0 > 20000 ? reject(new Error('圖集沒上傳')) : setTimeout(wait, 20); wait(); });
     const atlas = ups[ups.length - 1];
-    out.maps.push({ hash: read(atlas.tex), width: atlas.canvas.width, height: atlas.canvas.height });
+    out.maps.push({ hash: read(atlas.tex), width: atlas.canvas.width, height: atlas.canvas.height, most: Math.max(...ups.map(u => u.bytes)) });
   }
   // 不在 Ground.init 裡發的 Texture.load：上傳後畫布不動
   const other = await new Promise(resolve => Texture.load(png(99), function () { resolve(this); }));
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, other);
   out.other = other.width;
+  if (on) { // 頂點：2.6 MB 分段送，讀回來要一樣
+    const data = Float32Array.from({ length: 650001 }, (_, i) => i * 0.5), b = gl.createBuffer(), sizes = [], whole = gl.bufferData.bind(gl), part = gl.bufferSubData.bind(gl); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData = (t, d, u) => { sizes.push(typeof d === 'number' ? 0 : d.byteLength); whole(t, d, u); }; gl.bufferSubData = (...a) => { sizes.push(a[4] * 4); part(...a); };
+    free.sendBuffer(gl, gl.ARRAY_BUFFER, data); const back = new Float32Array(data.length); gl.getBufferSubData(gl.ARRAY_BUFFER, 0, back);
+    out.send = { same: back.every((v, i) => v === data[i]), most: Math.max(...sizes), sum: sizes.reduce((x, y) => x + y, 0) - data.byteLength, size: gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE) - data.byteLength, error: gl.getError() };
+  }
   out.state = state && { ...state };
 } catch (e) { out.error = String(e?.stack || e); }
 out.done = true;
@@ -58,7 +65,8 @@ const out = window.__out = { done: false };
 try {
   const on = new URL(location.href).searchParams.get('free') === '1';
   const [{ default: Ground }, { default: Texture }, free, ctx] = await Promise.all(['/vendor/rbl/Renderer/Map/Ground.js', '/vendor/rbl/Utils/Texture.js', '/odin-rbl-ground-free.mjs', '/odin-rbl-context.mjs'].map(u => import(u)));
-  const recs = [], P = WebGL2RenderingContext.prototype, up = P.texImage2D;
+  const recs = [], P = WebGL2RenderingContext.prototype, up = P.texImage2D, sub = P.texSubImage2D;
+  P.texSubImage2D = function (...a) { const src = a[a.length - 1], r = sub.apply(this, a); if (src instanceof HTMLCanvasElement && src.width >= 512) recs.push({ ctx: this, tex: this.getParameter(this.TEXTURE_BINDING_2D), canvas: src }); return r; };
   P.texImage2D = function (...a) { const src = a[a.length - 1], r = up.apply(this, a); if (src instanceof HTMLCanvasElement && src.width >= 512) recs.push({ ctx: this, tex: this.getParameter(this.TEXTURE_BINDING_2D), canvas: src }); return r; };
   const state = on ? free.installGroundFree({ Ground, Texture }) : null;
   const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }); document.body.append(canvas);
@@ -90,7 +98,7 @@ try {
 out.done = true;
 </script>`;
 
-let server, browser, base;
+let server, browser, base, mutate = null; // mutate：[原文, 換成] 只動 odin-rbl-ground-free.mjs
 before(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -99,7 +107,7 @@ before(async () => {
     if (path === '/login') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(LOGIN); return; }
     const file = normalize(join(DASH, path));
     if (!file.startsWith(DASH)) { res.writeHead(403); res.end(); return; }
-    try { const body = readFileSync(file); res.writeHead(200, { 'content-type': ['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream' }); res.end(body); }
+    try { let body = readFileSync(file); if (mutate && path === '/odin-rbl-ground-free.mjs') { const [from, to] = mutate; assert.equal(String(body).split(from).length, 2, `錨點要剛好一處：${from}`); body = String(body).replace(from, () => to); } res.writeHead(200, { 'content-type': ['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream' }); res.end(body); }
     catch { res.writeHead(404); res.end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -120,8 +128,10 @@ async function run(free, path = '') {
   return out;
 }
 
-test('E. 地面拼圖畫布上傳後放掉：GPU 圖集和 Legacy 相同，換圖照常', TIMEOUT, async () => {
-  const legacy = await run(false), mine = await run(true);
+// phone-std 上傳轉送區：瀏覽器給顯示卡的資料先放共用的轉送區，一次送多大它就長到多大、之後一直留著（Chrome、Android）；所以一段最多 1 MB
+const PIECE = 1 << 20, pieces = mine => { assert.ok(mine.maps.every(m => m.most > 0 && m.most <= PIECE), `圖集一段最多 1 MB：${mine.maps.map(m => m.most)}`); assert.deepEqual({ ...mine.send, most: mine.send.most <= PIECE }, { same: true, most: true, sum: 0, size: 0, error: 0 }, '頂點分段送、內容與大小不變'); };
+test('E. 地面拼圖畫布上傳後放掉：GPU 圖集和 Legacy 相同，換圖照常；一段一段送，每段最多 1 MB', TIMEOUT, async () => {
+  const legacy = await run(false), mine = await run(true); pieces(mine); assert.ok(legacy.maps[0].most >= 4 * PIECE, `Legacy 一次整包（${legacy.maps[0].most}）`);
   assert.equal(mine.maps.length, MAPS.length);
   for (let i = 0; i < MAPS.length; i++) {
     assert.equal(mine.maps[i].hash, legacy.maps[i].hash, `第 ${i + 1} 張圖的地面圖集相同`);
@@ -164,4 +174,10 @@ test('E3. 換 WebGL 環境（#911）：boot 後載圖不在 gl 上留一層；�
   assert.equal(mine.first.own, false);
   assert.deepEqual([mine.first.freed, mine.second.freed], [true, true], '兩次都放掉畫布');
   assert.equal(mine.state.freed, 2);
+});
+
+const MUTANTS = [['整包送', 'PIECE = 1 << 20', 'PIECE = 1 << 26'], ['少送最後一條', 'y < height; y += rows', 'y + rows < height; y += rows'], ['每條都送第一條', 'gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);', ''], ['頂點位移少乘', 'gl.bufferSubData(target, at * size', 'gl.bufferSubData(target, at']];
+for (const [name, from, to] of MUTANTS) test(`變異 ${name} 必須紅`, TIMEOUT, async () => {
+  const legacy = await run(false); mutate = [from, to];
+  try { const mine = await run(true); assert.throws(() => { pieces(mine); assert.deepEqual(mine.maps.map(m => m.hash), legacy.maps.map(m => m.hash)); }, assert.AssertionError); } finally { mutate = null; }
 });
