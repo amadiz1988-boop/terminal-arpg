@@ -154,6 +154,7 @@ export function filmReel(video, { timing = HEIMDALL_TIMING, random = Math.random
   const forget = () => { stopFetch?.abort(); stopFetch = bytes = null; to('NOT_REQUESTED'); };
   // The next trip's film, in the layout of the moment (a turned phone: the same ending in the other layout).
   function choose() {
+    clearTimeout(loginTimer); loginTimer = null; // picked before the login's own turn came (an early press): it does not fetch the film once more
     if (film && (film.layout === 'wide') === wide()) return film;
     const was = film; film = was ? filmOf(was.ending, wide()) : pickFilm(wide(), last, random);
     if (was) forget();

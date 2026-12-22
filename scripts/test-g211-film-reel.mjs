@@ -113,7 +113,7 @@ const RULES = {
   async 登入只抓一次(mod) {
     const r = rig(mod); r.side.服務.scheduleLogin({}); r.side.傳送.scheduleLogin({}); await tick(20); assert.deepEqual([r.asked.length, r.ahead, r.video.decoder], [1, ['stern'], false], '兩邊都排：抓一支，另外兩支只進瀏覽器快取');
     const s = rig(mod); s.side.傳送.scheduleLogin({ saveData: true }); s.side.服務.scheduleLogin({ effectiveType: '3g' }); await tick(20); assert.deepEqual([s.asked.length, s.ahead.length], [0, 0], '省流量：不先抓'); const w = await s.watch('服務'); assert.deepEqual([w.end, w.src.startsWith('/assets/')], ['ended', true], '要用時照演');
-    const h = rig(mod); h.side.傳送.scheduleLogin({}, () => false); await tick(20); assert.equal(h.asked.length, 0, '畫面不在：不抓'); const d = rig(mod); d.page.wide = true; d.side.傳送.scheduleLogin({}); await tick(20); assert.deepEqual([d.asked.length, d.ahead.length], [1, 0], '電腦只抓要演的那支'); for (const x of [r, s, h, d]) x.done();
+    const h = rig(mod); h.side.傳送.scheduleLogin({}, () => false); await tick(20); assert.equal(h.asked.length, 0, '畫面不在：不抓'); const d = rig(mod); d.page.wide = true; d.side.傳送.scheduleLogin({}); await tick(20); assert.deepEqual([d.asked.length, d.ahead.length], [1, 0], '電腦只抓要演的那支'); const q = rig(mod, { instant: false }); q.side.傳送.scheduleLogin({}); q.side.服務.unlock(); await tick(20); assert.deepEqual([q.asked.length, q.video.decoder], [0, true], '比計時器早按：元素自己在抓，不再多抓一份'); for (const x of [r, s, h, d, q]) x.done();
   },
   async 省流量演完不先抓(mod, kind) {
     const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'); Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { connection: { saveData: true } } });
@@ -179,6 +179,7 @@ const BAD = [
   ['轉方向重抽', MEDIA, 'film = was ? filmOf(was.ending, wide()) :', 'film = false ? filmOf(was.ending, wide()) :', '轉方向換版本'],
   ['用錯版本', MEDIA, "if (film && (film.layout === 'wide') === wide()) return film;", 'if (film) return film;', '轉方向換版本'],
   ['登入抓兩次', MEDIA, 'if (loginTimer || bytes || deferHeimdallPreload(connection)) return;', 'if (bytes || deferHeimdallPreload(connection)) return;', '登入只抓一次'],
+  ['早按還多抓一份', MEDIA, 'clearTimeout(loginTimer); loginTimer = null; // picked', '// picked', '登入只抓一次'],
   ['登入省流量照抓', MEDIA, 'if (loginTimer || bytes || deferHeimdallPreload(connection)) return;', 'if (loginTimer || bytes) return;', '登入只抓一次'],
   ['登入畫面不在照抓', MEDIA, 'if (!stillVisible()) return;', '', '登入只抓一次'],
   ['省流量照抓下一支', MEDIA, 'if (!deferHeimdallPreload(globalThis.navigator?.connection)) void prepare(); });', 'void prepare(); });', '省流量演完不先抓'],

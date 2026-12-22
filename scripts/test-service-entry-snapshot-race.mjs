@@ -274,6 +274,7 @@ test('UI CHECKING: 重試沿用 ready key 單次重開，返回恢復原頁而�
   let stale = true, offline = false, commandOffline = false, mounts = 0;
   Object.assign(globalThis, {document, window, sessionStorage: storage, localStorage: store(), StateDelta: {commands: bus},
     fetch: async (path, options) => {
+      if (path.endsWith('.mp4')) return new Response('film'); // phone-std 8e: the next film's bytes at an idle moment, a static file, no read of the game
       requests.push({path, method: options?.method ?? 'GET'});
       if (path.includes('/commands/') && commandOffline) throw Error('offline command lookup');
       if (path === '/api/kafra' && offline) throw Error('offline');
