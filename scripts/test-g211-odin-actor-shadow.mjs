@@ -216,7 +216,7 @@ void test('模型做的地板（橋、樓梯、高台）：那幾格不讀底下
   w.ground = bilinear; w.map(200, 200, twist); w.frame(); assert.deepEqual([...decks()], [0], '每塊地面都扭曲');
   w.ground = () => -0.5; w.map(200, 200, () => 0); w.frame(); assert.deepEqual([...decks()], [1], '高半格的檯面（y 往上是負）');
   w.ground = () => 0; w.map(200, 200, () => 0, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].toSorted((a, b) => a - b), [0, 1], '有一排沒有鋪地面（只剩隔壁的側面）');
-  w.free(); assert.deepEqual(w.shadow.diagnostics().bytes, { ...empty, 貼圖: 0 }, '離圖：高度表與遮罩都放掉');
+  w.free(); assert.deepEqual(w.shadow.diagnostics().bytes, { ...empty, texture: 0 }, '離圖：高度表與遮罩都放掉');
 });
 
 void test('沉浸分格：多畫的那一格照樣貼影子，但不重算、不記它那個鏡頭看到的剪影（不然主畫面的影子每隔一幀換一個樣子）', () => {
@@ -238,7 +238,7 @@ void test('成本：怪再多也只多一筆繪圖；玩家（各自一張合成
 
 void test('省電／關、診斷關掉：一個 GL 呼叫都不多、遮罩貼圖刪掉；開回來再建', () => {
   const w = world(); w.add(); w.frame(); w.frame(); assert.equal(w.live.size, 2);
-  w.active = false; let f = w.frame(); assert.equal(w.live.size, 0); assert.equal(w.shadow.diagnostics().bytes.貼圖, 0);
+  w.active = false; let f = w.frame(); assert.equal(w.live.size, 0); assert.equal(w.shadow.diagnostics().bytes.texture, 0);
   f = w.frame(); assert.deepEqual(f.map(c => c[0]), ['prepare', 'effects', 'entities', 'effects', 'entities']);
   w.active = true; w.frame(); w.frame(); assert.equal(w.live.size, 2);
   w.shadow.force(false); assert.equal(w.taken, false, '舊影子接回去'); w.frame(); assert.equal(w.live.size, 0); assert.equal(w.frame().length, 5); w.shadow.force(null); assert.equal(w.taken, true);
@@ -246,12 +246,12 @@ void test('省電／關、診斷關掉：一個 GL 呼叫都不多、遮罩貼�
 
 void test('記憶體：最大的地圖、人擠滿時全部加起來不到 4 MB（貼圖 1.8、緩衝區與 JS 各不到 0.5）', () => {
   const w = world(); w.map(256, 256, () => 0); for (let i = 0; i < 150; i++) w.add({ position: [90 + (i % 20), 90 + Math.floor(i / 7), 0] });
-  w.frame(); w.frame(); const { 貼圖, 緩衝區, JS } = w.shadow.diagnostics().bytes; assert.ok(貼圖 <= 1.9e6 && 緩衝區 <= 0.5e6 && JS <= 0.5e6 && 貼圖 + 緩衝區 + JS < 4 * 1048576, `${貼圖} ${緩衝區} ${JS}`);
+  w.frame(); w.frame(); const { texture, buffers, js } = w.shadow.diagnostics().bytes; assert.ok(texture <= 1.9e6 && buffers <= 0.5e6 && js <= 0.5e6 && texture + buffers + js < 4 * 1048576, `${texture} ${buffers} ${js}`);
 });
 
 void test('有建有刪：換圖、換新的繪圖環境各六輪，存活數不增加；遮罩加暫存全部不到 4 MB', () => {
   const w = world(); w.add();
-  for (let r = 0; r < 6; r++) { w.frame(); w.frame(); assert.equal(w.live.size, 2, `第 ${r + 1} 輪`); assert.equal(w.shadow.diagnostics().bytes.貼圖, A.res * A.res * 2); w.free(); assert.equal(w.live.size, 0); }
+  for (let r = 0; r < 6; r++) { w.frame(); w.frame(); assert.equal(w.live.size, 2, `第 ${r + 1} 輪`); assert.equal(w.shadow.diagnostics().bytes.texture, A.res * A.res * 2); w.free(); assert.equal(w.live.size, 0); }
   w.frame(); w.frame(); w.live.clear(); w.shadow.contextRestored(); assert.equal(w.rows(w.frame()).length, 0, '舊環境的剪影不拿來用'); w.frame(); assert.equal(w.live.size, 2, '新環境重建');
 });
 

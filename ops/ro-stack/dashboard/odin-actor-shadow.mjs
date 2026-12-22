@@ -318,6 +318,6 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   return {
     force(v) { forced = v === false ? false : null; light.take(forced !== false); }, // 診斷／改前改後對照用：false＝當場回舊影子
     contextRestored() { tex = fb = null; forget(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs）：開機後才建的遮罩不會重放，下一幀重建
-    diagnostics: () => ({ active: active(), actors: drawn.length, rows, shared, tiles, bytes: { 貼圖: tex ? A.res * A.res * 2 : 0, 緩衝區: inst.byteLength + ground.byteLength, JS: inst.byteLength + ground.byteLength + lay.byteLength + seen.byteLength + floor.length * 4 } }),
+    diagnostics: () => ({ active: active(), actors: drawn.length, rows, shared, tiles, bytes: { texture: tex ? A.res * A.res * 2 : 0, buffers: inst.byteLength + ground.byteLength, js: inst.byteLength + ground.byteLength + lay.byteLength + seen.byteLength + floor.length * 4 } }),
   };
 }
