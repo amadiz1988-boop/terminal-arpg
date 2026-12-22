@@ -531,7 +531,7 @@ const NODE_MUTANTS = {
   noEndDrop: ['odin-glass.mjs', '      if (last) { const { x, y, ux, uy, R, asp } = last;', '      if (false) { const { x, y, ux, uy, R, asp } = last;'],
   capReplacesLast: ['odin-glass.mjs', 'r.to = r.to.filter((_, i) => i % 2);', 'r.to.pop();'],
   restoredKeepsWipe: ['odin-glass.mjs', 'T = lightIn = null; wipeTex = null; mask?.again(); }', 'T = lightIn = null; }'],
-  restoredNoUpload: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; wipeTex = null; }'],
+  restoredNoUpload: ['odin-glass.mjs', 'T = lightIn = null; wipeTex = null; mask?.again(); }', 'T = lightIn = null; wipeTex = null; }'],
   sandNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uSand, p.sand);', ''],
   claimsAnyPoint: ['odin-glass.mjs', "if (!b || x < b.left || x > b.right || y < b.top || y > b.bottom) return false;", 'if (!b) return false;'],
 };
