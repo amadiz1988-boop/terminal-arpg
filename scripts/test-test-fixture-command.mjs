@@ -59,7 +59,7 @@ assert.equal(normalizeTestFixtureCommand({ ...request, arguments: 'prontera\n@ki
 assert.equal(normalizeTestFixtureCommand(request, { identities: [] }, admin, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand({ fixtureRole: 'TEST_SUPERUSER', command: 'kickall' }, registry, admin, randomUUID()).ok, true);
 // G8L-211: production acceptance identities mirror Native test_fixture_gm_policy.hpp kTestFixtureGmCanonical.
-for (const [accountId, characterId] of [[2000185, 150123], [2000186, 150124], [2000222, 150160]]) {
+for (const [accountId, characterId] of [[2000185, 150123], [2000186, 150124], [2000222, 150160], [2000194, 150132], [2000199, 150137]]) {
   const row = registry.identities.find((entry) => entry.characterId === characterId);
   assert.equal(row?.logicalRole, `TEST_ACCEPTANCE_${characterId}`);
   assert.equal(row.accountId, accountId);
@@ -69,7 +69,7 @@ for (const [accountId, characterId] of [[2000185, 150123], [2000186, 150124], [2
   assert.equal(admittedAcceptance.ok, true);
   assert.equal(admittedAcceptance.payload.actorCharId, characterId);
 }
-assert.equal(registry.identities.filter((entry) => /^TEST_ACCEPTANCE_/.test(entry.logicalRole)).length, 3);
+assert.equal(registry.identities.filter((entry) => /^TEST_ACCEPTANCE_/.test(entry.logicalRole)).length, 5);
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'test_fixture_command_scope_denied' }).state, 'COMMAND_NOT_ALLOWED');
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'atcommand_permission_denied' }).state, 'DENIED');
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'ACCEPTED' }).state, 'QUEUED');
