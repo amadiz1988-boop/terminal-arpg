@@ -692,7 +692,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         const go = take.glide, u = go ? (tick - takeAt) / go.ms : 1, now = take.th ? tick : Math.max(takeAt, tick - (go?.ms ?? 0));
         view = frameOf(take, now); if (u < 1) view = glideView(go.a, view, glideEase(u), h, go.h, go.lift);
         if (comic) view = inPanel(view); else if (!take.pov) view = roomy(view, h);
-        if (!take.pov) keep = whole(h, last ?? view);
+        if (!take.pov && !comic) keep = whole(h, last ?? view); // 分格中主格的鏡頭不轉（格子的寬高比也不是整個畫面的）：人走開就合回
         if (hidden !== null && !take.pov) reveal(tick);
         key = take.key; if (take.th) arc = take.th(tick);
       }

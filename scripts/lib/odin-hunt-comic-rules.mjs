@@ -29,16 +29,8 @@ export const COMIC_RULES = [
       assert.equal(areas[0], sorted[0], `${id} 主角格不是最大`); assert.ok(areas[0] >= 0.45, `${id} 主角格只有 ${areas[0].toFixed(2)}`);
       assert.ok(sorted[1] <= areas[0] * 0.85 + 1e-9, `${id} 第二大 ${sorted[1].toFixed(2)} > 主角格 ${areas[0].toFixed(2)} × 0.85`);
       assert.ok(inside(x.panels[0].poly, [0.02, 0.02]), `${id} 主角格不在左上`);
-      for (const p of x.panels) { assert.ok(comic.ROLES[p.role], `${id} 的 ${p.role} 沒有機位`); assert.ok(comic.ROLES[p.role].subj.every(k => ROLE_SUBJ.has(k))); }
-      assert.ok(['twoLow', 'two', 'front'].includes(x.panels[0].role), `${id} 主角格不是主角的鏡頭`);
-    }
-    // 雙人格（主角＋獵物）：主角隔 2～7 格出手也兩個都在格裡（中點為準、退遠、鏡片跟著放大）；直式橫式各量主角格。
-    for (const [id, aspect] of [['p4a', 0.46], ['l4a', 2.16], ['p2a', 0.46]]) {
-      const panel = L[id].panels[0], [x0, y0, x1, y1] = comic.bbox(panel.poly), a = ((x1 - x0) / (y1 - y0)) * aspect;
-      for (const sep of [2, 4, 7]) for (const role of ['two', 'twoLow']) {
-        const cast = { hero: [0, 0, 0], foe: [sep, 0, 0] }, v = comic.roleView(role, cast, 1), view = { eye: v.eye, aim: v.aim, fov: comic.lensOf(v, { ...panel, ...comic.ROLES[role] }, a) };
-        for (const k of ['hero', 'foe']) { const at = director.project(view, [cast[k][0], cast[k][1], 0.8], a); assert.ok(Math.abs(at.sx) <= 0.92 && Math.abs(at.sy) <= 0.92, `${id} ${role} 隔 ${sep} 格：${k} 不在格裡 (${at.sx.toFixed(2)}, ${at.sy.toFixed(2)})`); }
-      }
+      for (const p of x.panels.slice(1)) { assert.ok(comic.ROLES[p.role], `${id} 的 ${p.role} 沒有機位`); assert.ok(comic.ROLES[p.role].subj.every(k => ROLE_SUBJ.has(k))); }
+      assert.equal(x.panels[0].role, 'main', `${id} 主角格不是裂開之前那顆鏡頭`);
     }
   }],
   ['分格拍子（DESIGN-B §5.6.3）：裂開 2 格 300 ms → 預估 ≥4 秒才展開 n 格 → 擊殺前 1.2 秒碎裂（b 版）→ 擊殺合一 120 ms；預估 2～4 秒只裂開；3 格沒有 b 版改 2a；減少動態硬換；最長 10 秒', (director, comic) => {
@@ -93,6 +85,16 @@ export const COMIC_RULES = [
     const none = comicHunt(director, 120000, { panels: 0 }); assert.equal(runs(none.frames).length, 0, '效能上限 0：不出分格');
     const flat = comicHunt(director, 120000, { killMs: 3900 }); assert.equal(runs(flat.frames).length, 0, '3.9 秒一隻（預估還要打 <2 秒）：不出分格');
   }],
+  ['主格不換鏡（camera-polish 4，使用者 12/22 選定）：裂開、展開、碎裂、合回，主畫面一刀都沒有；主格一直是裂開之前那顆鏡頭（位置只有原本的慢慢推近、朝向不變）；主角在螢幕上一樣大（格子裝不下兩個人才縮小），主角整個人與目標都在主格裡', (director, comic) => {
+    let checked = 0; for (const o of [{}, { aspect: 2.16 }, { killMs: 12000 }]) { const w = comicHunt(director, 240000, { smooth: true, ...o }), list = runs(w.frames); assert.ok(list.length >= 2, `前提：${JSON.stringify(o)} 有 ${list.length} 段分格`);
+      for (const r of list) { const was = w.frames[w.frames.indexOf(r[0]) - 1], v0 = was.out.main, dir = v => { const d = v.aim.map((x, k) => x - v.eye[k]), l = Math.hypot(...d); return d.map(x => x / l); }, look = dir(v0);
+        for (const f of r) { const v = f.out.main, [x0, y0, x1, y1] = comic.bbox(f.out.comic.panels[0].poly), tall = y1 - y0, wide = ((x1 - x0) / tall) * w.aspect; checked++;
+          assert.ok(!f.out.cut && f.d.cuts === was.d.cuts && f.d.shot === was.d.shot, `分格在 ${f.at} 切了一刀（${was.d.shot} → ${f.d.shot}）`);
+          assert.ok(Math.hypot(...v.eye.map((x, k) => x - v0.eye[k])) <= 1.6 && dir(v).reduce((s, x, k) => s + x * look[k], 0) > Math.cos((6 * Math.PI) / 180), `主格的鏡頭動了：${v.eye.map((x, k) => (x - v0.eye[k]).toFixed(2))}`);
+          const scale = (tall / Math.tan((v.fov * Math.PI) / 360)) * Math.tan((v0.fov * Math.PI) / 360); assert.ok(scale <= 1.12 && scale >= 0.4, `主角在螢幕上變成原來的 ${scale.toFixed(2)} 倍`);
+          const h = director.frameBox(v, f.hero, director.SIZE.hero, wide); assert.ok(director.part(h) >= 0.9, `${f.out.comic.id} 在 ${f.at}：主角只有 ${(100 * director.part(h)).toFixed(0)}% 在主格裡`); } } }
+    assert.ok(checked > 1000, `前提：${checked} 幀`);
+  }],
   ['分格的收：擊殺那一幀合回一格（120 ms 內收完）、低血同一幀合回、手指碰畫面合回、轉成橫式合回；橫式畫面出橫式版型', (director, comic) => {
     const w = comicHunt(director, 200000), list = runs(w.frames); let kills = 0;
     for (const r of list) { const end = r.at(-1), next = w.frames[w.frames.indexOf(end) + 1]; if (end.out.comic.beat === 'merge') kills++; assert.ok(!next?.out?.comic, '收完那一幀之後還有分格'); }
@@ -114,15 +116,15 @@ export const COMIC_RULES = [
     const shut = blip.frames.find(f => f.at > blip.longAt && f.out?.comic?.beat === 'merge'); assert.ok(blip.longAt && shut && shut.at - blip.longAt <= 450, `一直被擋 ${shut ? shut.at - blip.longAt : '∞'} ms 才合回`);
     const land = comicHunt(director, 200000, { aspect: 2.16 }); const lr = runs(land.frames); assert.ok(lr.length >= 2 && lr.every(r => r.every(f => f.out.comic.id === 'solo' || comic.LAYOUTS[f.out.comic.id].land)), '橫式畫面要出橫式版型');
   }],
-  ['對焦（COMMON-RULES ★實作時的對焦、FOCUS-RULES #11）：導演輸出的景深只有全清楚、遠焦（far）、近焦（near）三種，沒有移軸；分格的小格全清楚、主角格只有「越過獵物看主角」是遠焦', director => {
-    for (const o of [{ panels: 4 }, { aspect: 2.16 }]) { // 直式 4 格：碎裂是 p4b，主角格是 front（越過獵物看主角）
-      const w = comicHunt(director, 240000, o); const seen = { deep: 0, far: 0, near: 0 }; let fronts = 0;
+  ['對焦（COMMON-RULES ★實作時的對焦、FOCUS-RULES #11）：導演輸出的景深只有全清楚、遠焦（far）、近焦（near）三種，沒有移軸；分格的小格全清楚、主角格照裂開之前那一鏡（camera-polish 4：主格不換鏡，不再有「越過獵物看主角」那格遠焦）', director => {
+    for (const o of [{ panels: 4 }, { aspect: 2.16 }]) {
+      const w = comicHunt(director, 240000, o); const seen = { deep: 0, near: 0 }; let comics = 0;
       for (const f of w.frames) {
         const d = f.optics.dof; assert.ok(d.mode === 0 || d.mode === 2, `景深模式 ${d.mode}（移軸／帶狀不准）`); assert.ok(d.dir === 'far' || d.dir === 'near', `dir ${d.dir}`);
-        seen[d.mode === 0 || d.strength === 0 ? 'deep' : d.dir]++;
-        if (f.out?.comic) { const ps = f.out.comic.panels; assert.ok(ps.slice(1).every(p => p.focus === 'deep'), '小格開了景深'); assert.equal(ps[0].focus === 'far', ps[0].role === 'front', '主角格的對焦'); if (ps[0].focus === 'deep') assert.ok(d.mode === 0 || d.strength === 0, '主角格是雙人鏡卻開了景深'); else { assert.ok(d.mode === 2 && d.strength > 0 && d.dir === 'far', '主角格 front 沒有開遠焦'); fronts++; } }
+        seen[d.mode === 0 || d.strength === 0 ? 'deep' : d.dir] = (seen[d.mode === 0 || d.strength === 0 ? 'deep' : d.dir] ?? 0) + 1;
+        if (f.out?.comic) { const ps = f.out.comic.panels; comics++; assert.ok(ps.every(p => p.focus === 'deep'), '小格開了景深'); if (f.d.shot !== 'N7') assert.ok(d.mode === 0 || d.strength === 0, `主格是 ${f.d.shot} 卻開了景深`); }
       }
-      assert.ok(seen.deep && seen.far && seen.near, `三種都出現過：${JSON.stringify(seen)}`); if (!o.aspect) assert.ok(fronts > 30, `前提：主角格有 front（${fronts} 幀）`);
+      assert.ok(seen.deep && seen.near && !seen.far, `只有全清楚與旁觀鏡的近焦：${JSON.stringify(seen)}`); assert.ok(comics > 100, `前提：有分格（${comics} 幀）`);
     }
   }],
   ['遺留 1：高位鏡用真樹冠——可走格看不出來的樹冠（地物頂高 tops）罩著主角時，高遠鏡、吊臂弧、POV 收尾不開鏡；高位鏡的視線穿過樹冠也算擋', director => {
@@ -132,7 +134,8 @@ export const COMIC_RULES = [
     let prev = null, high = 0, beneath = 0;
     // 視線：鏡頭到主角胸口的線上，離主角 3 格以外的每一點，樹冠都不高過那一點
     const through = (e, h) => { const n = Math.ceil(Math.hypot(h[0] - e[0], h[1] - e[1]) * 2); for (let i = 1; i < n; i++) { const t = i / n, x = e[0] + (h[0] - e[0]) * t, y = e[1] + (h[1] - e[1]) * t, z = e[2] + (h[2] + 0.8 - e[2]) * t; if (Math.hypot(h[0] - x, h[1] - y) > 3 && crown(Math.round(x), Math.round(y)) > z) return true; } return false; };
-    for (const f of w.frames) { if (f.out && ['N5a', 'N2b', 'N6c'].includes(f.d.shot) && (f.d.shot !== prev?.d.shot || f.out.cut)) { high++; assert.ok(!under(f.hero), `${f.d.shot} 在 ${f.at} 開鏡時主角在樹冠下`); assert.ok(!through(f.out.main.eye, f.hero), `${f.d.shot} 在 ${f.at} 的視線穿過樹冠`); } if (f.out && under(f.hero)) beneath++; prev = f; }
+    for (const f of w.frames) { const first = f.out && (f.d.shot !== prev?.d.shot || f.out.cut); if (first && ['N5a', 'N2b', 'G:N6c'].includes(f.d.shot)) { high++; assert.ok(!under(f.hero), `${f.d.shot} 在 ${f.at} 開鏡時主角在樹冠下`); } if (first && ['N5a', 'N2b', 'N6c'].includes(f.d.shot)) assert.ok(!through(f.out.main.eye, f.hero), `${f.d.shot} 在 ${f.at} 的視線穿過樹冠`); // 怪物視角的收尾滑到定位才有視線可驗
+      if (f.out && under(f.hero)) beneath++; prev = f; }
     assert.ok(high >= 3 && beneath > 2000, `前提：高位鏡 ${high} 次、主角在樹冠下 ${beneath} 幀`);
     const flat = world(director, { upshot: false }); flat.pip = false; flat.director.set(true, flat.tick); flat.run(420000, hunt(flat, { killMs: 9000 }));
     assert.ok(Object.entries(flat.frames.at(-1).d.rejected).filter(([k]) => k.endsWith(':roof')).length === 0, '沒有樹冠的地不否決');
@@ -147,7 +150,7 @@ export const COMIC_RULES = [
   ['遺留 3：近物流速——離場鏡頭 5 格內有地物（樹幹、模型）時，速度 ≤ 每秒 3 弧度 × 到它的距離（擦過時在畫面上的角速度），而且是航線本身放慢；沒有近物時照地面流速飛', director => {
     // 一半的樹幹沒有模型頂（只有不可走格）：鏡頭貼地（3 格內）時也算近物
     const trunk = (x, y) => ((x * 7 + y * 13) % 23 + 23) % 23 === 0, tops = (x, y) => (trunk(x, y) && x % 2 === 0 ? 8 : 0), walkable = (x, y) => !trunk(x, y);
-    const w = world(director, { tops, walkable, upshot: false }); w.director.set(true, w.tick); w.run(360000, hunt(w, { killMs: 2600 })); // N8 關掉：兩邊排程相同才比得出離場放慢
+    const w = world(director, { tops, walkable, upshot: false }); w.director.set(true, w.tick); w.run(520000, hunt(w, { killMs: 2600 })); // N8 關掉：兩邊排程相同才比得出離場放慢。一條飛行比較長、兩段隔 145 秒上下：跑 520 秒才有三段
     const nearest = e => { let best = Infinity; for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) { const d = Math.hypot(dx, dy), x = Math.round(e[0]) + dx, y = Math.round(e[1]) + dy; if (d <= 5 && d < best && (tops(x, y) > e[2] - 0.5 || (e[2] < 3 && trunk(x, y)))) best = d; } return best; };
     let prev = null, checked = 0;
     for (const f of w.frames) {
@@ -159,7 +162,7 @@ export const COMIC_RULES = [
     }
     assert.ok(checked > 300, `前提：有貼近地物的離場幀（${checked}）`);
     // 是航線本身放慢（排時間的 pace 也看近物），不是鏡頭被最後一道硬拉住、落後航線：同樣的打法，有樹的前 3 段離場總長要比空地長 10% 以上（實量 107 對 84 秒；不看近物時 81 對 84）。
-    const open = world(director, { upshot: false }); open.director.set(true, open.tick); open.run(360000, hunt(open, { killMs: 2600 }));
+    const open = world(director, { upshot: false }); open.director.set(true, open.tick); open.run(520000, hunt(open, { killMs: 2600 }));
     const spans = frames => { const out = []; let from = null; for (const f of frames) { if (f.d.departing && from === null) from = f.at; if (!f.d.departing && from !== null) { out.push(f.at - from); from = null; } } return out.slice(0, 3).reduce((a, b) => a + b, 0); };
     const land = w.frames.filter((f, i) => i && f.out && w.frames[i - 1].d.departing && !f.d.departing).map(f => Math.hypot(f.out.main.eye[0] - f.hero[0], f.out.main.eye[1] - f.hero[1])); // 12/22 滑軌自己也守近物上限：航線不放慢的話，鏡頭會落在航線後面、離場結束時還在 29～55 格外
     assert.ok(land.length >= 3 && land.every(d => d <= 20), `離場結束時鏡頭離主角 ${land.map(d => d.toFixed(0))} 格：落在航線後面`);

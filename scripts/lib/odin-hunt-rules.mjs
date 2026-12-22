@@ -18,11 +18,11 @@ export function speedCap(view, height, move) {
 
 // 一個假的世界：400×400 平地（可指定地形）、主角、怪。時間由測試推（沒有牆鐘）。
 export function world(mod, o = {}) {
-  const w = { tick: 1000, hero: { position: [...(o.hero ?? [200, 200]), 0] }, mobs: new Map(), hidden: new Map(), hp: 1, pip: true, reduced: false, indoor: false, aspect: 0.46, frames: [], log: [] };
+  const w = { tick: 1000, hero: { position: [...(o.hero ?? [200, 200]), 0] }, mobs: new Map(), hidden: new Map(), veils: [], hp: 1, pip: true, reduced: false, indoor: false, aspect: 0.46, frames: [], log: [] };
   w.ground = o.ground ?? (() => 0); w.walkable = o.walkable ?? (() => true);
   w.director = mod.createHuntDirector({ hero: () => w.hero, entity: id => w.mobs.get(id) ?? null, selfId: () => 1, mobs: () => [...w.mobs].map(([id, m]) => ({ id, position: m.position })),
     ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave), upshot: o.upshot === undefined ? undefined : () => o.upshot,
-    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on) => w.hidden.set(id, on), blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y), body: id => o.body?.(id === 'hero' ? 'hero' : w.mobs.get(id)?.job) ?? null }); // 第 2 包：分格格數上限、地物頂高；camera-polish 3：圖多大（o.body(職業或 'hero')，沒給＝還沒量到）
+    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on, fade = 1) => { w.hidden.set(id, on); w.veils.push({ at: w.tick, id, on, fade }); }, blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y), body: id => o.body?.(id === 'hero' ? 'hero' : w.mobs.get(id)?.job) ?? null }); // 第 2 包：分格格數上限、地物頂高；camera-polish 3：圖多大（o.body(職業或 'hero')，沒給＝還沒量到）
   w.mob = (id, x, y, job = 1002) => { w.mobs.set(id, { position: [x, y, w.ground(x, y)], job }); };
   w.event = e => w.director.event(e, w.tick);
   w.hit = (s, t, ty = 0) => w.event({ e: 'act', s, t, ty });
@@ -215,12 +215,12 @@ export const RULES = [
   ['高位鏡不排在樹下（審查擋合併 4）：到處是樹時，高遠鏡、吊臂弧、POV 收尾的拉遠一開鏡主角 3 格內都沒有樹；POV 照常出現', mod => {
     const trees = (x, y) => !(((x % 15) + 15) % 15 === 4 && ((y % 15) + 15) % 15 === 4), under = h => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 9 && !trees(Math.round(h[0]) + dx, Math.round(h[1]) + dy)) return true; return false; };
     const w = world(mod, { walkable: trees }); w.pip = false; w.director.set(true, w.tick); w.run(420000, hunt(w, { killMs: 9000 }));
-    let prev = null, high = 0, beneath = 0;
-    for (const f of w.frames) { if (f.out && ['N5a', 'N2b', 'N6c'].includes(f.d.shot) && (f.d.shot !== prev?.d.shot || f.out.cut)) { high++; assert.ok(!under(f.hero), `${f.d.shot} 在 ${f.at} 開鏡時主角在樹下 (${f.hero.slice(0, 2)})`); } if (f.out && under(f.hero)) beneath++; prev = f; }
+    let prev = null, high = 0, beneath = 0; const opens = f => ['N5a', 'N2b', 'G:N6c'].includes(f.d.shot) || (f.d.shot === 'N6c' && f.out.cut); // 怪物視角的收尾是滑出去的：起滑那一刻驗
+    for (const f of w.frames) { if (f.out && opens(f) && (f.d.shot !== prev?.d.shot || f.out.cut)) { high++; assert.ok(!under(f.hero), `${f.d.shot} 在 ${f.at} 開鏡時主角在樹下 (${f.hero.slice(0, 2)})`); } if (f.out && under(f.hero)) beneath++; prev = f; }
     assert.ok(high >= 3 && beneath > 2000, `前提：高位鏡出現 ${high} 次、主角在樹下 ${beneath} 幀`); assert.ok(w.frames.at(-1).d.shots.N6 >= 2, 'POV 照常出現');
     const dense = (x, y) => !(((x % 7) + 7) % 7 === 3 && ((y % 7) + 7) % 7 === 3), near3 = h => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 9 && !dense(Math.round(h[0]) + dx, Math.round(h[1]) + dy)) return true; return false; };
     const d = world(mod, { walkable: dense }); d.pip = false; d.director.set(true, d.tick); d.run(600000, hunt(d, { killMs: 9000 })); prev = null; // 密林：主角幾乎都在樹下，POV 的收尾不准是拉遠（整格樹冠）
-    for (const f of d.frames) { if (f.out && f.d.shot === 'N6c' && prev?.d.shot !== 'N6c') assert.ok(!near3(f.hero), `密林裡 POV 之後在 ${f.at} 接了拉遠（主角在樹下）`); prev = f; }
+    for (const f of d.frames) { if (f.out && /N6c$/.test(f.d.shot ?? '') && !/N6c$/.test(prev?.d.shot ?? '')) assert.ok(!near3(f.hero), `密林裡 POV 之後在 ${f.at} 接了拉遠（主角在樹下）`); prev = f; }
     assert.ok(d.frames.at(-1).d.shots.N6 >= 4, `前提：密林裡 POV 出現 ${d.frames.at(-1).d.shots.N6} 次`);
   }],
   ['B2 巡迴弧（審查擋合併 5）：貼地的與高的都出現、輪流；圓心是主角（主角走向下一隻時仍在框內）；一段弧至少 4 秒、同方向接著轉', mod => {
@@ -256,12 +256,11 @@ export const RULES = [
       assert.ok(worst >= 0.15 && d(fly.at(-1)) >= d(fly[0]) * 1.3, `${want}: 起飛幾乎沒拉遠（每秒 ${(worst * 100).toFixed(0)}%、${d(fly[0]).toFixed(1)} → ${d(fly.at(-1)).toFixed(1)} 格）`);
     }
   }],
-  ['離場：甲（一機一鏡到底）與乙（三機接力）輪流；甲 0 次換機、乙換 3 次機；環繞方向與路線方位每段不同', mod => {
-    const w = melee(mod, 420000), d = w.frames.at(-1).d;
-    assert.deepEqual(d.variants.slice(0, 3), ['a', 'b', 'a'], `甲乙沒有輪流：${d.variants}`);
-    const tracks = v => { const set = []; for (const f of w.frames) if (f.d.departing && f.d.variant === v && set.at(-1) !== f.d.shot) set.push(f.d.shot); return set; };
-    assert.deepEqual([...new Set(tracks('a'))], ['X:F'], '甲整段只有一台機');
-    assert.deepEqual(tracks('b').slice(0, 4), ['X:F', 'X:H', 'X:E', 'X:V'], '乙：吊臂 → 高空機 → 探索機 → 穿越機');
+  ['離場：甲、乙輪流，兩種都是一條飛到底——從起飛到接回戰鬥，主畫面一刀都沒有（camera-polish 4，使用者 12/22 選定；以前乙換三台機＝三刀，擊殺對調再兩刀）', mod => {
+    const w = melee(mod, 420000, { smooth: true }), d = w.frames.at(-1).d; let flights = 0, prev = null;
+    assert.deepEqual(d.variants.slice(0, 2), ['a', 'b'], `甲乙沒有輪流：${d.variants}`);
+    for (const f of w.frames) { if (f.d.departing && !prev?.d.departing) flights++; if (f.d.departing || prev?.d.departing) assert.ok(!f.out.cut && f.d.cuts === prev.d.cuts, `第 ${flights} 段離場（${prev.d.variant ?? f.d.variant}）在 ${f.at} 切了一刀`); prev = f; }
+    assert.ok(flights >= 2, `前提：420 秒有 ${flights} 段離場`);
   }],
   ['離場的觸發：開沉浸後先看戰鬥；兩段至少隔 35 秒；120 秒視窗內離場佔比不超過目標太多', mod => {
     const w = melee(mod, 420000), starts = []; let prev = false;
@@ -270,7 +269,7 @@ export const RULES = [
     const ends = []; prev = false; for (const f of w.frames) { if (!f.d.departing && prev) ends.push(f.at); prev = f.d.departing; }
     for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - ends[i - 1] >= 35000, `兩段離場只隔 ${(starts[i] - ends[i - 1]) / 1000} 秒`);
     for (const f of w.frames) if (f.at > 121000) assert.ok(f.d.shares.X <= 0.4, `離場佔比 ${f.d.shares.X} 遠超過上限 35%`);
-    assert.ok(w.frames.at(-1).d.shares.X >= 0.15, `離場佔比只有 ${w.frames.at(-1).d.shares.X}`);
+    const all = w.frames.filter(f => f.d.departing).length / w.frames.length; assert.ok(all >= 0.15 && all <= 0.35, `七分鐘裡離場佔 ${(100 * all).toFixed(0)}%`); // 看整段：一條飛行比三機接力長，兩段隔得比較開，最後 120 秒那個視窗可能剛好只含半段
   }],
   ['子母畫面：主角小於畫面 5% 才開、開著時主畫面沒有清楚的主角；子畫面的鏡頭一直對著主角；全程全清楚', mod => {
     const w = melee(mod, 60000); let open = 0;
@@ -327,7 +326,7 @@ export const RULES = [
     for (const id of [901, 902, 903]) { w.mob(id, 201, 201); w.hit(id, 1); }
     w.run(32, script); assert.equal(w.frames.at(-1).d.shot, 'N4-high');
   }],
-  ['POV（獵物的眼睛）：每次 ≤ 2.4 秒、兩次至少隔 50 秒、鏡頭就是那隻怪（牠自己隱藏）、主角在鏡頭前（不准空景）、結束接拉遠', mod => {
+  ['POV（獵物的眼睛）：每次 ≤ 2.4 秒、兩次至少隔 50 秒、鏡頭就是那隻怪（牠自己隱藏）、主角在鏡頭前（不准空景）、結束從牠的眼睛一路退開', mod => {
     const w = melee(mod, 420000, { killMs: 9000, upshot: false }), runs = []; let from = null; // upshot 關：驗 POV 自己的間隔（8dff066 起仰角環繞分走時段，POV 自然隔超過 50 秒，「不隔 50 秒」變異會存活）
     for (const f of w.frames) { if (f.d.shot === 'N6' && from === null) from = f; if (f.d.shot !== 'N6' && from !== null) { runs.push({ from: from.at, ms: f.at - from.at, next: f.d.shot, first: from }); from = null; } }
     assert.ok(runs.length >= 2, `420 秒內 POV 只出現 ${runs.length} 次`);
@@ -338,15 +337,15 @@ export const RULES = [
       assert.equal(r.first.optics.fov, 50); assert.equal(r.first.optics.dof.mode, 0, 'POV 全清楚（FOCUS #8）');
     }
     for (let i = 1; i < runs.length; i++) assert.ok(runs[i].from - runs[i - 1].from >= SPEC.povGapMs, `兩次 POV 只隔 ${(runs[i].from - runs[i - 1].from) / 1000} 秒`);
-    assert.ok(runs.some(r => r.next === 'N6c'), 'POV 之後接拉遠（N6c）');
+    assert.ok(runs.filter(r => r.next === 'G:N6c').length >= runs.length / 2, `怪物視角之後滑出去的只有 ${runs.map(r => r.next)}`);
     const end = w.frames.at(-1).d; assert.ok([...w.hidden].every(([id, v]) => v === false || (end.shot === 'N6' && id === end.foe)) && w.hidden.size > 0, 'POV 結束把那隻怪放回來'); // 模擬剛好停在 POV 裡時，正被隱藏的那隻不算
     const far = world(mod); far.director.set(true, far.tick); let id = 60; far.mob(id, 207.5, 200); // 遠程：目標在 7.5 格外，9.6 秒一隻
     far.run(300000, tick => { if (tick % 640 === 8) far.hit(1, id); if (tick % 9600 === 8) { far.kill(id); far.mob(++id, 207.5, 200); } });
     assert.ok(far.frames.at(-1).d.kills >= 25, '前提：遠程也在殺');
     assert.equal(far.frames.at(-1).d.shots.N6 ?? 0, 0, '主角不在怪的眼前（7.5 格外）：不進牠的眼睛');
   }],
-  ['對焦（FOCUS-RULES）：每一鏡明寫 dir；越肩與反打是遠焦、旁觀是近焦推焦一次、其餘全清楚', mod => {
-    const w = melee(mod, 480000), seen = new Set(), EXPECT = { N1: ['far', 2], N3: ['far', 2], N7: ['near', 2] };
+  ['對焦（FOCUS-RULES）：每一鏡明寫 dir；旁觀是近焦推焦一次、其餘全清楚（camera-polish 3：越肩與反打改成兩個人都整個入鏡＝表上 #6 雙人鏡，不再把主角的肩或怪的背影糊掉當框）', mod => {
+    const w = melee(mod, 480000), seen = new Set(), EXPECT = { N7: ['near', 2] };
     let prev = null;
     for (const f of w.frames) {
       if (!f.out) continue;
@@ -358,7 +357,7 @@ export const RULES = [
       if (id === 'N7' && prev?.d.shot === 'N7' && !f.out.cut) assert.ok(d.rack >= prev.optics.dof.rack, '推焦只往一個方向、推過去就留著（R5）');
       prev = f;
     }
-    assert.deepEqual([...seen].sort(), ['N1', 'N3', 'N7']);
+    assert.deepEqual([...seen], ['N7']); assert.ok(w.frames.some(f => f.d.shot === 'N1') && w.frames.some(f => f.d.shot === 'N3'), '前提：越肩、反打都播過');
     assert.ok(w.frames.some(f => f.d.shot === 'N7' && f.optics.dof.rack === 1) && w.frames.some(f => f.d.shot === 'N7' && f.optics.dof.rack === 0), '旁觀鏡有推焦的起點與終點');
   }],
   ['六台都播過；獵人、獵物、土地三條線；N 系列每一種鏡型都出現', mod => {
