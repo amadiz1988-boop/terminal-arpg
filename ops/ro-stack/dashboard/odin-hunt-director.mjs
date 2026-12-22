@@ -359,9 +359,9 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       add('B5', () => n5(h, false, away)); add('B5', () => n5(h, false, [away[1] * side, -away[0] * side])); }
     side = keep;
     add('B5', () => n5(h, true, away)); for (const low of [true, false]) add('B2', () => n2(h, low, bearing({ eye: h, aim: last?.eye ?? h })[0]));
-    const swing = t => { const [y0, p0] = bearing(last), [y1, p1] = bearing(frameOf(t, now)); return last ? Math.max(Math.abs(turnTo(y0, y1)), Math.abs(p1 - p0)) : 0; }, most = RAIL.turn * (RAIL.maxMs / 1000) * (1 - RAIL.ramp), far = afar();
+    const swing = t => { const [y0, p0] = bearing(last), [y1, p1] = bearing(frameOf(t, now)); return last ? Math.max(Math.abs(turnTo(y0, y1)), Math.abs(p1 - p0)) : 0; }, most = RAIL.turn * (RAIL.maxMs / 1000) * (1 - RAIL.ramp);
     let tries = 0;
-    for (const t of [...rows, ...more].filter(t => last && swing(t) <= most).sort((x, y) => (far ? (score(y) > 0) - (score(x) > 0) || swing(x) - swing(y) : score(y) - score(x)))) { if (tries >= GLIDE_TRIES) break; // 轉那麼多度一定超過最長的滑，不佔額度；隔著打時先試轉得最少的（怪最快進畫面），播夠了的鏡型排後面（不然老是拉遠）
+    for (const t of [...rows, ...more].filter(t => last && swing(t) <= most).sort((x, y) => score(y) - score(x))) { if (tries >= GLIDE_TRIES) break; // 轉那麼多度一定超過最長的滑，不佔額度
       if (owe(t.key) && t.id !== lastArc && (rows.includes(t) || !why(t, now, true))) { tries++; if (via(t).glide) return t; } }
     return rows[0];
   }
@@ -559,10 +559,9 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
 
   // ---- 防暈（§7.5）＋電影滑軌（g211-hunt-rail）：寫出去的每一幀都過 createRail——兩次切之間位置、朝向、鏡片的速度連續，畫面轉向與俯仰每秒 ≤ 24°；
   // 離場另加速度上限（flowCap：地面流速同「往下看時 離地高度 ×1.2」，最高 24）× speedCap 成。last 是 null＝剛切過，從新機位重新起算。
-  // 構圖守門（滑軌用）：以主角的胸口為準，讓整張圖不出畫面；近身的怪也盡量留著（兩個塞不下時主角優先）。
-  const whole = (h, v) => { const f = rival(), a = aspect(), [w, top] = bulk('hero'), k = Math.max(0.5, project(v, up(h, 0.8), a).z) * Math.tan((v.fov / 2) * DEG);
-    return { at: up(h, 0.8), x: clamp(0.94 - w / (k * a), 0.05, HOLD.x), up: clamp(0.95 - (top - 0.8) / k, -0.2, HOLD.up), down: -clamp(0.95 - 0.95 / k, 0.05, take?.id === 'N8' ? -HUNT.safe.down - 0.005 : -HOLD.down), // 仰角環繞排的時候人就貼著安全框下緣，不再往回壓
-       also: f ? { at: up(f, 0.5), w: Math.min(bulk(foe)[0], 1.6) } : null }; };
+  // 構圖守門（滑軌用）：以主角的胸口為準，讓整張圖不出畫面。
+  const whole = (h, v) => { const a = aspect(), [w, top] = bulk('hero'), k = Math.max(0.5, project(v, up(h, 0.8), a).z) * Math.tan((v.fov / 2) * DEG);
+    return { at: up(h, 0.8), x: clamp(0.94 - w / (k * a), 0.05, HOLD.x), up: clamp(0.95 - (top - 0.8) / k, -0.2, HOLD.up), down: -clamp(0.95 - 0.95 / k, 0.05, take?.id === 'N8' ? -HUNT.safe.down - 0.005 : -HOLD.down) }; }; // 仰角環繞排的時候人就貼著安全框下緣，不再往回壓
   // 鏡片守門：主角（整張圖）或近身的怪快要出框時，鏡片慢慢放寬、最多三成五（攝影師拉一點焦段把人留住）；人回來就收回去。鏡片的快慢由滑軌管（每秒 16 度），量的是寫出去的上一幀。
   function roomy(view, h) {
     if (!last || reduced() || view.fov > 60) return view;
@@ -662,7 +661,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       let view, key, keep = null, pipOut = null, cap = null, panelsOut = null;
       if (dep) {
         const out = departFrame(tick, dt);
-        if (out) { cap = out.cap; view = out.main; key = 'X'; if (inSafe(project(view, up(h, 0.8), aspect()))) keep = { ...whole(h, last ?? view), also: null }; if (dep.fade > 0) pipOut = pipView(); }
+        if (out) { cap = out.cap; view = out.main; key = 'X'; if (inSafe(project(view, up(h, 0.8), aspect()))) keep = whole(h, last ?? view); if (dep.fade > 0) pipOut = pipView(); }
       }
       if (!dep) {
         if (!take) start(choose(tick), tick, true);
@@ -690,9 +689,9 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         const stuck = cave() && badSince !== null && tick - badSince >= 400;
         if ((calm && due && tick >= nextTry) || povOver) {
           const hp = pos('hero'), t = take.pov ? afterPov(hp, tick) : bad || lostSince !== null ? fallback(tick) : choose(tick, true);
-          // 滑得過去就滑（不佔切的配額、不必避開出手）；滑不過去：定住的鏡頭先留著慢慢推、半秒後再找，最長 8 秒才硬切
+          // 滑得過去就滑（不佔切的配額、不必避開出手）；滑不過去：先留在這一鏡（定住的慢慢推；弧與仰角環繞轉完也算定住了）、半秒後再找，最長 8 秒才硬切
           if (t?.glide) start(t, tick);
-          else if (!lost && !povOver && !t?.must && take.push && !reduced() && hold < HUNT.maxShotMs) nextTry = tick + 500;
+          else if (!lost && !povOver && !t?.must && !reduced() && hold < HUNT.maxShotMs) nextTry = tick + 500;
           else if (((room || stuck) && quiet(tick)) || povOver) start(t, tick, !room);
         }
         // 洞穴的仰角環繞目標高（使用者 12/17：約 15～20%），一隻怪只活幾秒、等這一鏡播滿就來不及：欠很多時一交手就換過去

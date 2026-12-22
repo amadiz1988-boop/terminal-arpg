@@ -278,9 +278,7 @@ export function createRail() {
         const move = eye.map((c, j) => c.x - from[j]), go = Math.hypot(...move), most = cap ? cap(from, move) * h : Infinity;
         if (go > most) eye.forEach((c, j) => { c.x = from[j] + (move[j] * most) / go; c.v *= most / go; });
         const e = eye.map(c => c.x); let [y, p] = bearing({ eye: e, aim });
-        if (keep) { const [hy, hp] = bearing({ eye: e, aim: keep.at }), k = Math.tan((fov.x / 2) * DEG), deg = v => Math.atan(v * k) / DEG, wide = deg(keep.x * aspect); let lo = -wide, hi = wide;
-          if (keep.also) { const z = Math.max(1, Math.hypot(keep.also.at[0] - e[0], keep.also.at[1] - e[1])), room = deg(Math.max(0.05, 0.96 - keep.also.w / (z * k * aspect)) * aspect), off = turnTo(hy, bearing({ eye: e, aim: keep.also.at })[0]); if (Math.abs(off) < 60) { const a = Math.max(lo, off - room), b = Math.min(hi, off + room); if (a <= b) { lo = a; hi = b; } else if (off > 0) lo = hi; else hi = lo; } } // also：另一個也要留著的（近身的怪）；兩個塞不下就讓主角留在框邊
-          y = hy + clamp(turnTo(hy, y), lo, hi); p = clamp(p, hp + deg(keep.down), hp + deg(keep.up)); }
+        if (keep) { const [hy, hp] = bearing({ eye: e, aim: keep.at }), k = Math.tan((fov.x / 2) * DEG), deg = v => Math.atan(v * k) / DEG, wide = deg(keep.x * aspect); y = hy + clamp(turnTo(hy, y), -wide, wide); p = clamp(p, hp + deg(keep.down), hp + deg(keep.up)); }
         pan(yaw, y, h, turn, slow); pan(pitch, p, h, turn, slow);
         spring(fov, clamp(was.fov + ((goal.fov - was.fov) * i) / n - fov.p, -RAIL.fov * h, RAIL.fov * h), RAIL.wFov, h, Infinity);
       }
