@@ -22,7 +22,7 @@ export function world(mod, o = {}) {
   w.ground = o.ground ?? (() => 0); w.walkable = o.walkable ?? (() => true);
   w.director = mod.createHuntDirector({ hero: () => w.hero, entity: id => w.mobs.get(id) ?? null, selfId: () => 1, mobs: () => [...w.mobs].map(([id, m]) => ({ id, position: m.position })),
     ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave), upshot: o.upshot === undefined ? undefined : () => o.upshot,
-    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on, fade = 1) => { w.hidden.set(id, on); w.veils.push({ at: w.tick, id, on, fade, there: w.mobs.has(id) }); }, blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y), body: id => o.body?.(id === 'hero' ? 'hero' : w.mobs.get(id)?.job) ?? null }); // 第 2 包：分格格數上限、地物頂高；camera-polish 3：圖多大（o.body(職業或 'hero')，沒給＝還沒量到）
+    hpLow: () => w.hp < 0.3, pip: () => w.pip, pov: () => w.pov !== false, hide: (id, on, fade = 1) => { w.hidden.set(id, on); w.veils.push({ at: w.tick, id, on, fade, there: w.mobs.has(id) }); }, blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y), body: id => o.body?.(id === 'hero' ? 'hero' : w.mobs.get(id)?.job) ?? null }); // 第 2 包：分格格數上限、地物頂高；camera-polish 3：圖多大（o.body(職業或 'hero')，沒給＝還沒量到）
   w.mob = (id, x, y, job = 1002) => { w.mobs.set(id, { position: [x, y, w.ground(x, y)], job }); };
   w.event = e => w.director.event(e, w.tick);
   w.hit = (s, t, ty = 0) => w.event({ e: 'act', s, t, ty });
@@ -341,6 +341,10 @@ export const RULES = [
     }
     for (let i = 1; i < runs.length; i++) assert.ok(runs[i].from - runs[i - 1].from >= SPEC.povGapMs, `兩次 POV 只隔 ${(runs[i].from - runs[i - 1].from) / 1000} 秒`);
     assert.ok(runs.filter(r => r.next === 'G:N6c').length >= runs.length / 2, `怪物視角之後滑出去的只有 ${runs.map(r => r.next)}`);
+    // 2.4 秒是硬上限：滑不出去（騎乘打大隻的怪）、主角又一直出手（照理剛出手不切）也準時離開
+    const v = world(mod, { smooth: true, upshot: false, body: j => (j === 'hero' ? [1.25, 3.4] : [1.16, 3.27]) }), step = hunt(v, { killMs: 9000, smooth: true }); let hit = 0, long = 0, most = 0; v.pip = false; v.director.set(true, v.tick);
+    v.run(300000, t => { step(t); const d = v.director.diagnostics(t); if (d.shot !== 'N6') { long = 0; return; } if (t >= hit) { hit = t + 100; v.hit(1, d.foe); } most = Math.max(most, long += 16); });
+    assert.ok(most > 2000, `前提：怪物視角最長 ${most} 毫秒`); assert.ok(most <= SPEC.povMs + 20, `主角一直出手時，怪物視角待了 ${most} 毫秒`);
     const end = w.frames.at(-1).d; assert.ok([...w.hidden].every(([id, v]) => v === false || (end.shot === 'N6' && id === end.foe)) && w.hidden.size > 0, 'POV 結束把那隻怪放回來'); // 模擬剛好停在 POV 裡時，正被隱藏的那隻不算
     const far = world(mod); far.director.set(true, far.tick); let id = 60; far.mob(id, 207.5, 200); // 遠程：目標在 7.5 格外，9.6 秒一隻
     far.run(300000, tick => { if (tick % 640 === 8) far.hit(1, id); if (tick % 9600 === 8) { far.kill(id); far.mob(++id, 207.5, 200); } });

@@ -31,7 +31,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { isCave, setSkyCave } from './odin-gfx-sky.mjs';
-import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection, spriteSize } from './odin-hunt-director.mjs';
+import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection, spriteSize, bring, SIZE } from './odin-hunt-director.mjs';
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
@@ -270,7 +270,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const was = bodies.get(e), at = Renderer.tick; bodies.set(e, { at, size: spriteSize(b, e.xSize, e.ySize, e.objecttype === Entity.TYPE_PC, was?.size, at - (was?.at ?? 0)) }); }
     return drawAttached.call(this, tick);
   };
-  const reel = createReel({ hero: () => Session.Entity?.position }); // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣
+  const reel = createReel({ hero: () => Session.Entity?.position, bring: view => { const e = Session.Entity; if (!e?.position) return null; // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣。bring：主角整個留在畫面裡，鏡頭不鑽地
+    const m = bring(view, [...e.position], bodies.get(e)?.size ?? SIZE.hero, Renderer.width / Math.max(1, Renderer.height)), x = view.eye[0] + m[0], y = view.eye[1] + m[1]; m[2] = Math.max(m[2], Math.min(0, safe(() => Altitude.getCellHeight(x, y), 0) + 0.5 - view.eye[2])); return m; } });
   director = reel.wrap(createHuntDirector({
     hero: () => Session.Entity, entity: id => EntityManager.get(id), selfId: () => Session.AID,
     // 畫面上活著的怪：Legacy 自己的實體清單（EntityManager.js:85 forEach；Entity.TYPE_MOB），正在倒下的不算（同原廠攻擊路徑 Engine/MapEngine/Entity.js:1431）。
@@ -281,7 +282,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
     reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), cave: () => cave, hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide,
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
-    pip: () => !reel.busy(), // 霧出現後不離場：主角要在畫面裡
+    pip: () => !reel.busy(), pov: () => !reel.busy(), // 霧出現後不離場、不進怪物視角：主角要在畫面裡
     panels: () => (!reel.busy() && guard.allowed(Renderer.tick) ? [0, 5, 3][pacer.level()] : 0), tops, body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null, // 漫畫分格的格數上限：順的 5 格、幀率低的 3 格（真的卡死由 guard 收回）
   }));
   // 投影：Legacy Renderer.resize 那一行（eyeProjection）；rect＝把畫面中心移到主格外接框的中心、以它的高為基準（分格時主畫布只露出主格）。

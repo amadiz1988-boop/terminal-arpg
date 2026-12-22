@@ -1,4 +1,4 @@
-// G8L-211 狩獵沉浸 camera-polish 3、4：看得懂在打誰、主角不被切、每分鐘幾刀、低角度佔比、遠程反應、鏡片守門、怪物視角（規則表 scripts/lib/odin-hunt-read-rules.mjs）與它的變異。
+// G8L-211 狩獵沉浸 camera-polish 3、4：看得懂在打誰、主角不被切、每分鐘幾刀、低角度佔比、遠程反應、斷界演出時看得到主角、鏡片守門、怪物視角（規則表 scripts/lib/odin-hunt-read-rules.mjs）與它的變異。
 // 純邏輯、假時鐘：沒有瀏覽器、沒有牆鐘。變異體從 data: URL 載入，不寫檔（同 test-g211-odin-hunt-rail-mutations.mjs）；每個變異只跑「該抓到它的那一條」（整張表約一分鐘）。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,8 +11,8 @@ for (const [name, rule] of READ_RULES) void test(name, { timeout: 600000 }, () =
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n'), url = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
-const DIRECTOR = read('odin-hunt-director.mjs').replace("from './odin-hunt-flight.mjs';", `from ${JSON.stringify(url(read('odin-hunt-flight.mjs')))};`).replace("from './odin-hunt-comic.mjs';", `from ${JSON.stringify(url(read('odin-hunt-comic.mjs')))};`);
-// [規則的開頭, 名稱, 原文（檔內恰一次）, 變異]
+const REEL = read('odin-strike-camera.mjs'), DIRECTOR = read('odin-hunt-director.mjs').replace("from './odin-hunt-flight.mjs';", `from ${JSON.stringify(url(read('odin-hunt-flight.mjs')))};`).replace("from './odin-hunt-comic.mjs';", `from ${JSON.stringify(url(read('odin-hunt-comic.mjs')))};`);
+// [規則的開頭, 名稱, 原文（導演或斷界鏡頭檔內恰一次）, 變異]
 const MUTANTS = [
   ['看得懂', '圖的大小一律當波利與站著的人', "const bulk = id => body(id) ?? (id === 'hero' ? SIZE.hero : SIZE.foe)", "const bulk = id => (id === 'hero' ? SIZE.hero : SIZE.foe)"],
   ['看得懂', '不管誰蓋住誰、主角有沒有被切', "if (part(H) < (strict ? 0.92 : 0.75)) return 'body';", "return '';"],
@@ -30,6 +30,15 @@ const MUTANTS = [
   ['隔著打', '滑不過去就一直等', ' && !(afar() && badSince !== null && tick - cutAt >= HUNT.farCutMs)) nextTry', ') nextTry'],
   ['隔著打', '唱咒語不算開打', 'setFoe(mine, tick, true); }', 'setFoe(mine, tick, blow); }'],
   ['隔著打', '巡迴弧硬要轉完', 'take.th && !afar() ? take.min', 'take.th ? take.min'],
+  ['諸神黃昏斷界', '停著時不管主角在不在畫面裡', 'hug ||= still;', ''],
+  ['諸神黃昏斷界', '接回時多移一倍', 'if (fresh && held && was) keep = off.map((v, i) => v - held.main.eye[i] + was.main.eye[i]); ', ''],
+  ['諸神黃昏斷界', '時間到就放手（不等導演自己看得到他）', 'else if (!still && k === 1) { hug = false;', 'if (!still && k === 1) { hug = false;'],
+  ['諸神黃昏斷界', '一下子就挪過去', 'slip = ease(slip, still ? m.map(v => v * (1 - k)) : m, dt * 2);', 'slip = m;'],
+  ['諸神黃昏斷界', '揮手時鏡頭一退一進', 'w = wide * 0.6, d = p.map(', 'w = wide, d = p.map('],
+  ['諸神黃昏斷界', '不退遠（裝不下整個人）', 'const z = Math.max(on(f), w / (k * aspect), (top + 0.15) / (2 * k)),', 'const z = Math.max(on(f), 0.6),'],
+  ['諸神黃昏斷界', '不左右挪', 'm = [on(r) - clamp(on(r), -side, side),', 'm = [0,'],
+  ['諸神黃昏斷界', '不上下挪', 'on(u) - clamp(on(u), 0.15 - k * z, k * z - top)', '0'],
+  ['諸神黃昏斷界', '可以斬的時候照進怪物視角', ' && !reduced() && pov() && predict', ' && !reduced() && predict'],
   ['鏡片守門', '鏡片不放寬', '        if (!take.pov) view = roomy(view, h);\n', ''],
   ['鏡片守門', '鏡片放寬沒有上限', 'clamp(need, base, base * 1.35)', 'Math.max(need * 1.5, base)'],
   ['怪物視角', '眼睛固定貼地 0.45 格', 'clamp(bulk(foe)[1] * 0.7, 0.85, 1.9)]', '0.45]'],
@@ -41,7 +50,7 @@ const MUTANTS = [
   ['怪物視角', '大隻的怪收尾不退遠、不讓開', 'posts = [0.38, 0.65, 0.9].map(', 'posts = [0].map('],
 ];
 for (const [part, name, from, to] of MUTANTS) void test(`mutant killed: ${name}`, { timeout: 600000 }, async () => {
-  assert.equal(DIRECTOR.split(from).length, 2, `anchor must be there exactly once: ${from}`);
-  const [, rule] = READ_RULES.find(([n]) => n.startsWith(part)), mod = await import(url(DIRECTOR.replace(from, () => to)));
-  assert.throws(() => rule(mod), assert.AssertionError, `SURVIVED: ${name}`);
+  const reel = REEL.includes(from), source = reel ? REEL : DIRECTOR; assert.equal(source.split(from).length, 2, `anchor must be there exactly once: ${from}`);
+  const [, rule] = READ_RULES.find(([n]) => n.startsWith(part)), mod = await import(url(source.replace(from, () => to)));
+  assert.throws(() => (reel ? rule(director, mod) : rule(mod)), assert.AssertionError, `SURVIVED: ${name}`);
 });

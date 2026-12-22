@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { world, hunt } from './odin-hunt-rules.mjs';
 import { caveWorld, caveHunt } from './odin-hunt-cave-rules.mjs';
 import { motion } from './odin-hunt-rail-rules.mjs';
+import * as REELS from '../../ops/ro-stack/dashboard/odin-strike-camera.mjs';
 
 const DEG = Math.PI / 180;
 // 圖有多大 [半寬, 頂高]（格）：波利、殭屍、骷髏、野狼、高崙；主角（含披風）站著、騎乘。走一格幾毫秒：rAthena db/re/mob_db.yml 的 WalkSpeed。
@@ -62,6 +63,19 @@ function react(mod, when, k) {
   for (let i = 0; i < 1500; i++) { w.run(80, hit(50)); const { d } = w.frames.at(-1), s = d.shot.replace('G:', ''); if (d.cuts !== cuts) { cuts = d.cuts; cut = w.tick; } if (s !== shot) { shot = s; since = w.tick; } if (w.tick > 20000 && when({ sinceCut: w.tick - cut, age: w.tick - since, shot, slide: d.shot !== shot })) break; }
   w.kill(50); w.mob(51, 200 + Math.sin(a) * 7, 200 + Math.cos(a) * 7); w.run(400); const { d } = w.frames.at(-1), at = w.tick; next = 0; w.run(5000, hit(51)); return (w.frames.find(f => f.at > at && (f.d.cuts !== d.cuts || f.d.glides !== d.glides))?.at ?? Infinity) - at;
 }
+// 諸神黃昏斷界演一招：真的導演＋真的包裝層。可以斬 2 秒 → 按下 → 1.2 秒後定格 6 秒（不畫，世界照走照打）→ 跳數字 4.5 秒（圍著的一群都死了）→ 走，再看 4 秒。回傳每一幀 { ph 階段, ms 進這一段多久, seen 主角露出幾成, shot, step 鏡頭這一幀的位移 }。
+function strikes(mod, reels, { hero, seed }) {
+  let swung = -1e9, ph = null, at = 0, next = 14000 + seed * 1700, id = 9000, past = null; const size = () => [hero[0] + Math.max(0, 0.35 - (w.tick - swung) / 2000), hero[1]], out = []; // 揮手時圖馬上變寬、每秒縮回半格
+  const w = world(mod, { smooth: true, body: j => (j === 'hero' ? size() : SIZE[j]) }), reel = reels.createReel({ now: () => w.tick, hero: () => w.hero.position, bring: v => mod.bring(v, w.hero.position, size(), w.aspect) }), hit = w.hit; w.hit = (...a) => { swung = w.tick; hit(...a); }; w.director = reel.wrap(w.director);
+  const step = hunt(w, { smooth: true }); w.director.set(true, w.tick);
+  while (w.tick < 720000) { w.tick += 16; const t = w.tick, go = p => { ph = p; at = t; }; w.pip = w.pov = !reel.busy(); w.panels = reel.busy() ? 0 : 5; step(t);
+    if (!ph && t >= next && !reel.away()) { go('可以斬'); reel.ready(true); const h = w.hero.position; for (let i = 0; i < 12; i++) w.mob(++id, h[0] + Math.cos(i * 2.4 + seed) * (2.5 + (i % 5)), h[1] + Math.sin(i * 2.4 + seed) * (2.5 + (i % 5)), MIX[i % 5]); }
+    else if (ph === '可以斬' && t - at >= 2000) { go('按下'); reel.stop(); } else if (ph === '按下' && t - at >= 1200) { go('定格'); reel.froze(); } else if (ph === '定格' && t - at >= 6000) { go('數字'); past = null; for (const k of [...w.mobs.keys()]) if (k >= 9000) w.kill(k); }
+    else if (ph === '數字' && t - at >= 4500) { go('接回'); reel.ready(false); reel.go(); } else if (ph === '接回' && t - at >= 4000) { ph = null; next = t + 9000; }
+    if (ph === '定格') continue; const s = w.director.frame(t), v = s?.main; if (!v) continue; const step3 = past && !s.cut ? v.eye.map((x, i) => x - past[i]) : null; past = [...v.eye];
+    if (ph) out.push({ ph, ms: t - at, seen: inFrame(boxOf(v, w.hero.position, hero, w.aspect)), shot: w.director.diagnostics(t).shot, busy: reel.busy(), step: step3 }); }
+  return out;
+}
 export const READ_RULES = [
   ['看得懂在打誰 ≥75%、主角被切 ≤7%、硬切 ≤2.5 刀／分，仰角環繞與低機位不比改前少（工作單第 3、4 項）：走路打波利、大小混雜、騎乘、弓手法師，各九段', mod => {
     // 改前（同一把尺）：看得懂 67／56／36／47%、被切 10／11／31／5%、每分鐘 4.9／4.9／4.9／4.3 刀；仰角環繞 12.0%、貼地弧 2.0%、低機位 45.2%、看得到地平線 85.1%、洞穴看得懂 55%
@@ -89,6 +103,17 @@ export const READ_RULES = [
     let moved = 0; for (const ms of [4000, 7000, 9000, 15000]) for (let k = 0; k < 8; k++) { const w = world(mod), a = k * 45 * DEG; w.mob(50, 201.2, 200); w.director.set(true, w.tick); let next = 0; w.run(ms, t => { if (t >= next) { w.hit(1, 50); next = t + 650; } }); w.kill(50); w.mob(51, 200 + Math.sin(a) * 7, 200 + Math.cos(a) * 7); w.run(400);
       const d0 = w.frames.at(-1).d; w.event({ e: 'cast', s: 1, t: 51 }); w.run(2500); const d1 = w.frames.at(-1).d; if (d1.cuts !== d0.cuts || d1.glides !== d0.glides) moved++; }
     assert.ok(moved >= 22, `開始唱咒語之後 2.5 秒內鏡頭有動作的只有 ${moved}／32`);
+  }],
+  ['諸神黃昏斷界（中控 12/23；正式站 R85：按下那一刻主角剛好在框外，整招演完約 4 秒只有草地）：按下 0.9 秒後到跳完數字，主角一直看得到；接回的 2.5 秒九成五以上看得到、不跳；可以斬到接回之前沒有怪物視角；揮手不讓鏡頭一頓一頓', (mod, reels = REELS) => {
+    // 同一把尺量正式站那一版：徒步 46 刀有 10 刀連續 1 秒以上看不到主角、最久 6.4 秒；騎乘 14 刀、最久 6.8 秒
+    for (const [name, hero] of [['徒步', FOOT], ['騎乘', MOUNT]]) { const all = [0, 1].flatMap(seed => strikes(mod, reels, { hero, seed })), held = all.filter(f => (f.ph === '按下' && f.ms >= 900) || f.ph === '數字'), back = all.filter(f => f.ph === '接回' && f.ms <= 2500 && !/N6/.test(f.shot)), share = list => list.filter(f => f.seen >= 0.75).length / list.length;
+      assert.ok(held.length > 12000 && back.length > 5000, `${name}：前提，停著 ${held.length} 幀、接回 ${back.length} 幀`); assert.ok(share(held) >= 0.995 && held.every(f => f.seen >= 0.5), `${name}：停著時主角看得到的時間 ${pc(share(held))}、最少只露 ${pc(Math.min(...held.map(f => f.seen)))}`); assert.ok(share(back) >= 0.95, `${name}：接回的 2.5 秒主角看得到的時間 ${pc(share(back))}`);
+      assert.ok(all.every(f => !f.busy || !/^N6$/.test(f.shot) || f.ph === '可以斬'), `${name}：接回之前進了怪物視角`);
+      const jolt = (list, most, what) => list.forEach((f, i) => { const p = list[i - 1]; if (!p?.step || !f.step || f.ph !== p.ph || f.ms - p.ms !== 16) return; const j = Math.hypot(...f.step.map((x, k) => x - p.step[k])); assert.ok(j <= most, `${name}：${what}，鏡頭相鄰兩幀差 ${j.toFixed(2)} 格（${f.ph} ${f.ms} 毫秒、${f.shot}）`); }); jolt(held, 0.08, '停著'); jolt(back, 0.2, '接回'); }
+    // bring（純函式）：主角在前後左右上下各處，挪完之後身體中間六成、頭到腳都在畫面裡、朝向不變；本來就整個在畫面裡的一點都不挪
+    const v = { eye: [0, -6, 1.6], aim: [0, 0, 1.2], fov: 50 }; for (const p of [[0, 0, 0], [3, 0, 0], [-4, 2, 0], [0, -5.4, 0], [1, -8, 0], [0, 3, 6], [0, 2, -5]]) for (const s of [FOOT, MOUNT, SIZE[1040]]) { const m = mod.bring(v, p, s, 0.46), to = { ...v, eye: v.eye.map((x, i) => x + m[i]), aim: v.aim.map((x, i) => x + m[i]) }, b = boxOf(to, p, [s[0] * 0.6, s[1]], 0.46);
+      assert.ok(inFrame(b) > 0.999, `主角在 ${p}、大小 ${s}：挪 ${m.map(x => x.toFixed(2))} 之後只露 ${pc(inFrame(b))}`); if (inFrame(boxOf(v, p, s, 0.46), [-0.9, 0.9, -0.9, 0.9]) === 1) assert.ok(Math.hypot(...m) < 1e-9, `本來就在畫面裡（${p}）還挪了 ${m}`); }
+    assert.ok(Math.hypot(...mod.bring({ ...v, eye: [0, -12, 1.6] }, [0, 0, 0], FOOT, 0.46)) < 1e-9, '前提：站在畫面中間的不挪');
   }],
   ['鏡片守門：正在打的怪走到畫面邊（露出六成）時，鏡片放寬把牠留住，最多放寬 35%、人回來就收回去；減少動態不放寬', mod => {
     const counted = [0, 0];

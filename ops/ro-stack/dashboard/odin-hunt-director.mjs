@@ -76,6 +76,12 @@ export function frameBox(view, p, [w, top], aspect) { const at = project(view, p
 // b 有幾成落在框 q 裡（沒給 q＝畫面）；a 站在 b 前面時蓋掉 b 幾成（圖填不滿外框：左右只算六成——14 種怪、8 種職業量過，八成的像素都在這裡面）。
 export const part = (b, q = SCREEN) => { if (!b) return 0; const w = Math.min(q.x1, b.x1) - Math.max(q.x0, b.x0), h = Math.min(q.y1, b.y1) - Math.max(q.y0, b.y0); return w > 0 && h > 0 ? (w * h) / ((b.x1 - b.x0) * (b.y1 - b.y0)) : 0; };
 export const covers = (a, b) => { if (!a || !b || a.z > b.z - 0.05) return 0; const c = (a.x0 + a.x1) / 2, r = ((a.x1 - a.x0) / 2) * 0.6; return part(b, { ...a, x0: c - r, x1: c + r }); };
+// 整個人要在畫面裡，鏡頭最少要平移多少 [x, y, z]（朝向與鏡片不變）：先退到裝得下，再左右、上下挪。左右只算中間六成（同 covers）：揮手時圖突然變寬，鏡頭不跟著一退一進。諸神黃昏斷界停住鏡頭時用（odin-strike-camera.mjs）。
+export function bring(view, p, [wide, top], aspect) {
+  project(view, p, aspect); const { f, r, u } = axes, k = 0.94 * Math.tan((view.fov / 2) * DEG), w = wide * 0.6, d = p.map((x, i) => x - view.eye[i]), on = a => d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+  const z = Math.max(on(f), w / (k * aspect), (top + 0.15) / (2 * k)), side = k * aspect * z - w, m = [on(r) - clamp(on(r), -side, side), on(u) - clamp(on(u), 0.15 - k * z, k * z - top), on(f) - z];
+  return [0, 1, 2].map(i => m[0] * r[i] + m[1] * u[i] + m[2] * f[i]);
+}
 const inSafe = at => Math.abs(at.sx) <= HUNT.safe.x && at.sy <= HUNT.safe.up && at.sy >= HUNT.safe.down;
 
 // ---- 舞台用的純計算（odin-hunt-stage.mjs 寫相機、畫子畫面時用；放這裡 node 才測得到）。
@@ -101,13 +107,13 @@ export function createPipPacer() {
 
 // hooks：hero()／entity(id)：Legacy 實體（{ position }）；selfId()；mobs()：畫面上活著的怪 [{ id, position }]；ground(x, y)／walkable(x, y)／
 // size()：Legacy Altitude 的地面高度、可走格、地圖大小；aspect()：畫面寬÷高；reduced()：減少動態；indoor()；
-// hpLow()：主角低血；pip()：准不准離場（子畫面一定畫；測試用來關掉離場）；hide(id, on)：POV 隱藏那隻怪自己（Legacy hideEntity）。
+// hpLow()：主角低血；pip()：准不准離場（子畫面一定畫；測試用來關掉離場）；pov()：准不准進怪物視角（諸神黃昏斷界演出前後不准，主角要在畫面裡）；hide(id, on)：POV 隱藏那隻怪自己（Legacy hideEntity）。
 // blocked()：鏡頭到注視點之間現在有沒有地物擋著——原廠遮蔽物淡化的 GPU 遮擋查詢（Renderer/Map/OccluderFade.js:150-160，眼睛到 Camera.focus 的視線膠囊），
 // 對的是模型真正的外形；「入框＝真的看得見」以它為準（機位選好之前只能用可走格估，播出後由它驗，擋住就換機）。
 // body(id)：主角（'hero'）或那隻怪的圖現在多大 [半寬, 頂高]（格），還沒畫過＝null。
 // 第 2 包：panels()：這支手機現在可以出幾格漫畫分格（0＝不出；舞台由量幀器給 5／3，卡死過就 0）；tops(x, y)：那一格上的地物（原廠 MAP_MODELS 的模型頂點）最高離地幾格，0＝沒有。
 export function createHuntDirector({ hero, entity, selfId, mobs = () => [], ground = () => 0, walkable = () => true, size = () => [400, 400], aspect = () => 0.46,
-  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0, body = () => null }) {
+  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, pov = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0, body = () => null }) {
   let on = false, lastTick = 0, holdUntil = 0, since = 0, shown = null, last = null; // shown：最後輸出的節目；last：最後寫出的主畫面（防暈的基準）
   let foe = null, struck = false, lastAct = -1e9, lastHit = -1e9, dead = false, attackers = new Map(), wings = [];
   let take = null, takeAt = 0, wantCut = false, lineRun = 0, opening = 3, side = 1, arc = 0, badSince = null;
@@ -326,7 +332,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (f) {
       list.push(n4(h, f, false), n1(h, f), n3(h, f), cp ? n7(h, cp, c) : n7(h, f, foe), arcFrom(h, true, now), arcFrom(h, false, now), n5(h, false), n5(h, true));
       const spent = firstBlow.has(foe) ? now - firstBlow.get(foe) : 0;
-      if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6 && !reduced() && predict(foe) - spent >= HUNT.povMs) list.push(n6(h, f)); // 牠還活得過這一鏡才進牠的眼睛
+      if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6 && !reduced() && pov() && predict(foe) - spent >= HUNT.povMs) list.push(n6(h, f)); // 牠還活得過這一鏡才進牠的眼睛
       const low = n8(h, f); if (low) list.push(low); // 仰角環繞：排得進才進候選（upshot 關掉＝改前的序列）
     } else { list.push(n5(h, false), n5(h, true), arcFrom(h, false, now), n1(h, null)); if (cp) list.push(n7(h, cp, c)); }
     let ok = list.filter(t => { const r = why(t, now, true); if (r) counts.rejected[`${t.id}:${r}`] = (counts.rejected[`${t.id}:${r}`] ?? 0) + 1; return !r; });
