@@ -369,7 +369,7 @@
   }
 
   function draw(dt) {
-    ctx.clearRect(0, 0, W, H);
+    ctx.clearRect(0, 0, W + 1, H + 1); // the canvas rounds W * dpr up: a last column only half cleared piled up into a white line at the screen's edge
     drawPorings(dt);
     if (scene?.glass) { ctx.fillStyle = 'rgba(205,220,235,0.12)'; ctx.fillRect(0, 0, W, H); }
     for (let i = 0; i < parts.length; i++) {
@@ -538,6 +538,7 @@
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016) * (calm() ? 0.8 : 1);
     last = now; t += dt;
     draw(dt);
+    canvas.painted?.(now); // liquid-login.mjs: the glass over this layer redraws at this layer's pace
   }
   function start() { if (pageLoaded && !raf && scene && visible()) { last = 0; raf = requestAnimationFrame(frame); } }
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }

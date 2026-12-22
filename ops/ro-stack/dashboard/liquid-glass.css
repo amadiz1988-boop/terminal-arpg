@@ -1,0 +1,91 @@
+/* G8L-211 liquid glass: the one material of the interface (12/22 user approved look, batch by batch: g211-liquid-ui/CHECKLIST.md).
+ * Two ways to draw the same glass:
+ *   liquid  the page's canvas under the DOM refracts the backdrop (liquid-glass.mjs); the page carries data-lg="on" and these fills and rims switch off
+ *   frosted this file: the same blur as .glass-pane (game-glass.css), the same dark fill, a rim lit from the same side. Used when there is no canvas
+ *           (no WebGL2, reduced motion, switched off, context lost) and always for .lg-over, glass that lies on other DOM, which a canvas cannot read.
+ * Shape rule: panels 28, fields 16, keys and chips are pills. White text on every piece keeps >= 4.5:1 on any picture (tests/ops/qa-q19-login.test.ts). */
+:root {
+  --lg-r-panel: 28px;
+  --lg-r-field: 16px;
+  --lg-r-key: 999px;
+  --lg-ink: #fff;
+  --lg-ink-soft: #f4f7ff; /* second-level text: opaque, a see-through white loses contrast on glass */
+  --lg-ink-alert: #ffd9d2; /* only on .lg-note, the darker chip */
+  --lg-dark: rgb(15 24 46 / 64%);
+  --lg-rim: linear-gradient(144deg, rgb(255 255 255 / 88%), rgb(255 255 255 / 24%) 34%, rgb(255 255 255 / 15%) 64%, rgb(255 255 255 / 52%));
+  --lg-shadow: 0 12px 34px rgb(10 20 40 / 28%);
+}
+/* The frosted fills and the rim. Under the canvas they switch off; glass lying on other DOM (.lg-over, and what is in it) keeps them, over a fill
+ * that is lighter because a scrim or another glass is already under it. */
+:root, .lg-over {
+  --lg-panel: var(--lg-dark);
+  --lg-chip: var(--lg-dark);
+  --lg-note: rgb(15 24 46 / 80%);
+  --lg-field: rgb(5 11 26 / 46%);
+  --lg-key: linear-gradient(rgb(58 124 240 / 86%), rgb(30 82 200 / 92%));
+  --lg-edge: var(--lg-rim);
+}
+.lg-over { --lg-panel: rgb(15 24 46 / 42%); }
+[data-lg='on'] { --lg-panel: none; --lg-chip: none; --lg-note: none; --lg-field: none; --lg-key: none; --lg-edge: none; }
+
+.lg-canvas { position: absolute; z-index: -1; pointer-events: none; }
+
+:is(.lg-panel, .lg-over) { border: 0; border-radius: var(--lg-r-panel); background: var(--lg-panel); box-shadow: var(--lg-shadow); color: var(--lg-ink); }
+.lg-field { border-radius: var(--lg-r-field); background: var(--lg-field); color: var(--lg-ink); }
+:is(.lg-chip, .lg-note, #loginServerStatus, #authAudio) { border: 0; border-radius: var(--lg-r-key); background: var(--lg-chip); box-shadow: 0 6px 18px rgb(10 20 40 / 24%); color: var(--lg-ink); }
+:is(.lg-panel, .lg-over, .lg-chip, .lg-note, #loginServerStatus, #authAudio) { -webkit-backdrop-filter: blur(24px) saturate(190%); backdrop-filter: blur(24px) saturate(190%); }
+[data-lg='on'] :is(.lg-panel, .lg-chip, .lg-note, #loginServerStatus, #authAudio) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg-key { position: relative; border: 0; border-radius: var(--lg-r-key); background: var(--lg-key); box-shadow: 0 6px 16px rgb(8 24 70 / 34%); color: var(--lg-ink); cursor: pointer; }
+
+/* The rim, in the canvas' light (upper left). */
+:is(.lg-panel, .lg-over, .lg-field, .lg-key, .lg-chip, .lg-note, #loginServerStatus, #authAudio)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: var(--lg-edge);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* Press: a little smaller and lit; let go, it springs back (glass-motion.css jelly). --lg-lit, 0..1: how lit; the canvas reads it and eases to it. */
+:is(.lg-key, #authAudio) { transition: transform 800ms var(--gm-jelly), filter 200ms ease; }
+:is(.lg-key, #authAudio):active:not(:disabled) { transform: scale(0.965); --lg-lit: 1; filter: brightness(1.14); transition-duration: 110ms; transition-timing-function: ease-out; }
+[data-lg='on'] :is(.lg-key, #authAudio):active { filter: none; } /* the canvas lights it */
+.lg-field:focus-within { --lg-lit: 0.45; outline: 2px solid rgb(168 208 255 / 92%); outline-offset: -1px; }
+:is(.lg-key, #authAudio):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.lg-key, #authAudio) { transition: none; }
+  :is(.lg-key, #authAudio):active:not(:disabled) { transform: none; }
+}
+
+/* A field's own input: the browser's autofill paint is held off the glass (Legacy WinLogin.css:58-68, same two lines), its icons take their light set. */
+.lg-field input { color: inherit; caret-color: #fff; color-scheme: dark; }
+.lg-field input:-webkit-autofill { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: #fff; transition: background-color 5000s ease-in-out 0s; }
+
+/* ===== Batch 1: the login page and the two windows that can cover any page ===== */
+/* Top right: the capsule and the round key share one height and one centre line. */
+#auth #loginServerStatus { display: flex; align-items: center; box-sizing: border-box; height: 36px; padding: 0 14px 0 12px; font-size: 13px; font-weight: 700; line-height: 1; }
+#auth #loginServerStatus::before { width: 8px; height: 8px; margin-right: 7px; }
+#auth #loginServerStatus[data-state='ok']::before { background: #3ddc74; box-shadow: 0 0 6px rgb(61 220 116 / 80%); }
+#auth #loginServerStatus[data-state='down']::before { background: #ff6b61; box-shadow: 0 0 6px rgb(255 107 97 / 80%); }
+body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
+#authAudio[data-audio-state='muted'] { color: var(--lg-ink-alert); }
+
+/* 需要綁定 Discord */
+#discordRequiredGate { position: relative; box-sizing: border-box; display: grid; gap: 14px; width: min(372px, 100%); padding: 22px 20px 20px; font-size: 15px; line-height: 1.55; image-rendering: auto; }
+#discordRequiredGate.hidden { display: none; }
+#discordRequiredGate > .titlebar { min-height: 0; align-items: baseline; gap: 12px; padding: 0; background: none; font-size: 18px; font-weight: 700; line-height: 1.35; }
+#discordRequiredGate > .titlebar > :last-child { flex: none; color: var(--lg-ink-soft); font-size: 13px; }
+#discordRequiredGate > p { margin: 0; color: var(--lg-ink-soft); }
+#discordRequiredGate > .lg-key { height: 50px; font-size: 18px; font-weight: 700; }
+#discordRequiredGate > .lg-key:disabled { opacity: 0.55; cursor: default; }
+
+/* 斷線鎖定, 已在其他視窗開啟: over any page, so always frosted. The frame rules stay in styles.css and character-create-glass.css. */
+.connection-lock-box { position: relative; width: min(92vw, 372px); padding: 26px 22px 24px; }
+.connection-lock-box p { color: var(--lg-ink-soft); }
+.ro-taken-card { position: relative; padding: 24px 20px 20px; }
+.ro-taken-card > .ro-taken-head { padding: 0 0 18px; border: 0; background: none; font-size: 18px; font-weight: 700; letter-spacing: normal; text-align: center; text-shadow: none; }
+.ro-taken-card > .ro-release-footer { padding: 0; }
+.ro-taken-card .lg-key { min-height: 50px; border: 0; border-radius: var(--lg-r-key); background: var(--lg-key); font-size: 18px; }

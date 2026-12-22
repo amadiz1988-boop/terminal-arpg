@@ -427,16 +427,17 @@ function setupRankings() {
     }
     return 'stand';
   };
+  // phone-std 8b: no frame runs while another page is shown; the tab starts it again (this listener comes after app.js's, which shows the page).
+  let frame = 0;
   const animate = (now) => {
-    if ($('#rankings').classList.contains('active')) {
-      document.querySelectorAll('.ranking-card.animated').forEach((card) => {
-        const entry = rankingState.entries[Number(card.dataset.rank) - 1];
-        if (!entry) return;
-        const action = actionAt(now, entry.rank);
-        paintRankingCharacter(card, entry, action, now);
-      });
-    }
-    requestAnimationFrame(animate);
+    if (!$('#rankings').classList.contains('active')) return;
+    document.querySelectorAll('.ranking-card.animated').forEach((card) => {
+      const entry = rankingState.entries[Number(card.dataset.rank) - 1];
+      if (!entry) return;
+      const action = actionAt(now, entry.rank);
+      paintRankingCharacter(card, entry, action, now);
+    });
+    frame = requestAnimationFrame(animate);
   };
-  requestAnimationFrame(animate);
+  $('[data-tab="rankings"]').addEventListener('click', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(animate); });
 }

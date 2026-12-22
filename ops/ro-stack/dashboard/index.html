@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" data-pets-enabled="false">
+<html lang="zh-Hant" data-pets-enabled="false" data-liquid-glass="on">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -42,6 +42,7 @@
     <link rel="stylesheet" href="/chat-dock.css" />
     <link rel="stylesheet" href="/chat-room.css" />
     <link rel="stylesheet" href="/odin-eye.css" />
+    <link rel="stylesheet" href="/liquid-glass.css" />
     <link rel="stylesheet" href="/glass-motion.css" />
   </head>
   <body>
@@ -60,11 +61,11 @@
       <small id="loginServerStatus" class="auth-server-status" role="status">連線確認中</small>
       <form id="loginForm" class="auth-card ro-login-card">
         <div class="ro-login-scale-shell">
-          <div class="ro-login-stage">
-            <div id="authLoading" class="ro-login-loading hidden" role="status" aria-live="polite" aria-busy="false">
+          <div class="ro-login-stage lg-panel">
+            <div id="authLoading" class="ro-login-loading lg-over hidden" role="status" aria-live="polite" aria-busy="false">
               <strong id="authLoadingMessage">登入中，請稍候……</strong>
             </div>
-            <label class="ro-login-field ro-login-id">
+            <label class="ro-login-field ro-login-id lg-field">
               <span class="sr-only">帳號</span>
               <input
                 id="username"
@@ -75,7 +76,7 @@
                 pattern="[A-Za-z0-9_]+"
               />
             </label>
-            <label class="ro-login-field ro-login-password">
+            <label class="ro-login-field ro-login-password lg-field">
               <span class="sr-only">密碼</span>
               <input
                 id="password"
@@ -86,7 +87,7 @@
                 autocomplete="current-password"
               />
             </label>
-            <label id="passwordConfirmField" class="ro-login-field ro-login-password-confirm hidden">
+            <label id="passwordConfirmField" class="ro-login-field ro-login-password-confirm lg-field hidden">
               <span class="sr-only">密碼確認</span>
               <input
                 id="passwordConfirm"
@@ -97,21 +98,21 @@
                 disabled
               />
             </label>
-            <button
-              id="loginSubmit"
-              class="ro-login-connect"
-              type="submit"
-              aria-label="登入"
-              disabled
-            >登入</button>
-            <small class="ro-login-registration">新帳號會要求密碼確認</small>
             <label class="ro-login-save-account">
               <input id="rememberAccount" type="checkbox" />
               <span class="sr-only">儲存帳號</span>
             </label>
+            <small class="ro-login-registration">新帳號會要求密碼確認</small>
+            <button
+              id="loginSubmit"
+              class="ro-login-connect lg-key"
+              type="submit"
+              aria-label="登入"
+              disabled
+            >登入</button>
           </div>
         </div>
-        <div class="ro-login-oauth">
+        <div class="ro-login-oauth lg-panel">
           <small class="ro-login-oauth-hint">可用 Google 或 Discord 快速登入，首次登入自動建立帳號</small>
           <div class="ro-login-oauth-buttons">
             <button id="googleLoginButton" class="google-login-button ro-login-google" type="button" aria-label="使用 Google 登入" disabled><svg class="ro-login-google-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Google 登入</span></button>
@@ -119,12 +120,12 @@
           </div>
         </div>
         <input class="sr-only" type="radio" name="server" value="ghost-island" checked />
-        <strong id="authError" class="ro-login-error" aria-live="polite">正在載入登入功能</strong>
+        <strong id="authError" class="ro-login-error lg-note" aria-live="polite">正在載入登入功能</strong>
       </form>
-      <section id="discordRequiredGate" class="window hidden" aria-live="polite">
+      <section id="discordRequiredGate" class="window lg-panel hidden" aria-live="polite">
         <div class="titlebar"><span>需要綁定 Discord 才能繼續</span><span>帳號安全</span></div>
         <p id="discordRequiredMessage">此帳號需要先完成 Discord 綁定。</p>
-        <button id="discordRequiredLink" class="official-skin-button official-ok" type="button">綁定 Discord</button>
+        <button id="discordRequiredLink" class="lg-key" type="button">綁定 Discord</button>
       </section>
       <form id="characterForm" class="auth-card ro-create-card hidden" novalidate>
         <header class="ro-create-head"><b>建立角色</b></header>
@@ -1437,7 +1438,7 @@
       </div>
     </main>
     <div id="connectionLock" class="connection-lock hidden" role="alertdialog" aria-modal="true" aria-live="assertive" aria-labelledby="connectionLockTitle" aria-describedby="connectionLockText" tabindex="-1">
-      <div class="connection-lock-box">
+      <div class="connection-lock-box lg-over">
         <span class="connection-lock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <strong id="connectionLockTitle">與伺服器的連線中斷</strong>
         <p id="connectionLockText">正在重新連線…（第 <span id="connectionLockCount">1</span> 次）</p>
@@ -1479,11 +1480,11 @@
     <script src="/item-optimistic.js" defer></script>
     <script src="/chat-channels.js" defer fetchpriority="high"></script>
     <div id="stateStreamTakenDialog" class="ro-release-backdrop ro-taken-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="stateStreamTakenTitle">
-      <div class="ro-release-card ro-taken-card">
+      <div class="ro-release-card ro-taken-card lg-over">
         <header class="ro-release-head ro-taken-head"><b id="stateStreamTakenTitle">已在其他視窗開啟</b></header>
         <div class="ro-release-footer">
           <div class="ro-release-actions ro-taken-actions">
-            <button id="stateStreamTakenContinue" class="ro-release-primary" type="button">在這裡繼續</button>
+            <button id="stateStreamTakenContinue" class="ro-release-primary lg-key" type="button">在這裡繼續</button>
           </div>
         </div>
       </div>
@@ -1512,6 +1513,7 @@
     <script type="module" src="/login-register.mjs"></script>
     <script type="module" src="/voice-message-ui.mjs"></script>
     <script src="/login-ambient.js" defer></script>
+    <script type="module" src="/liquid-login.mjs"></script>
     <script src="/player-web-observability.js" defer></script>
     <script type="module" src="/merchant-ui.mjs"></script>
     <script type="module" src="/refine-ui.mjs"></script>
