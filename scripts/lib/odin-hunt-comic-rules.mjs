@@ -114,6 +114,8 @@ export const COMIC_RULES = [
     const hurt = comicHunt(director, 90000, { each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.hurtAt) { x.hurtAt = tick; x.hp = 0.2; } } });
     const at = hurt.frames.findIndex(f => f.at > hurt.hurtAt); assert.ok(hurt.hurtAt && !hurt.frames[at].out.comic, '低血那一幀還在分格');
     assert.ok(hurt.frames.filter(f => f.at > hurt.hurtAt).every(f => !f.out?.comic), '低血（出事）期間又出分格');
+    const steady = hp => { const x = world(director); x.panels = 5; x.pip = false; x.hp = hp; x.mob(7, 201.2, 200); x.mob(8, 206, 200); x.director.set(true, x.tick); let next = 0; x.run(90000, t => { if (t >= next) { x.hit(1, 7); next = t + 650; } }); return runs(x.frames).length; }; // 站著打同一隻
+    assert.ok(steady(1) >= 1, '前提：血夠的時候這一幕有分格'); assert.equal(steady(0.2), 0, '低血還出分格');
     // 被打斷的那段也記帳：手指放開之後 30 秒內不再出分格（upshot 關：只驗分格自己的記帳，不讓仰角環繞分走時間把這一幕擠掉）
     const back = comicHunt(director, 120000, { upshot: false, killMs: 14000, each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
     assert.ok(back.heldAt && back.frames.filter(f => f.at > back.heldAt && f.at < back.heldAt + 29800).every(f => !f.out?.comic), '被打斷之後不到 30 秒又出分格');
