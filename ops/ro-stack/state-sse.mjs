@@ -186,6 +186,7 @@ export class StateSseBroker {
     this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null });
     viewer.attaching = false;
     if (viewer.closed) return;
+    this.relay.view?.(viewer.characterId, !viewer.hidden); // a page may open its stream in the background
     const terminal = this.replayableGone(viewer.characterId);
     if (terminal) { viewer.gone = true; this.write(viewer, this.deltaFrame(terminal)); return; }
     const position = this.relay.position(viewer.characterId);
