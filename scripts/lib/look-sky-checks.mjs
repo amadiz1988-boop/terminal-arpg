@@ -1,23 +1,24 @@
 // G8L-211 全螢幕拖曳抬頭看天空（使用者 12/23）：鏡頭怎麼站的規則，每條一支檢查。正常版（test-g211-look-sky.mjs）與故意改壞的版本（test-g211-look-sky-mutations.mjs）跑同一套。
 // 期望值出處：
-// - 最低（俯視）＝原廠那一格：Legacy 自己的 modelView 組法（vendor/rbl/Renderer/Camera.js:535-550）與投影（Renderer.js:321），這裡照抄一份當對照，用它自己的 gl-matrix。
+// - 最低（俯視）＝原廠那一格：Legacy 自己的 modelView 組法（vendor/rbl/Renderer/Camera.js:535-550）與投影（Renderer.js:321），這裡照抄一份當對照。
 // - 天空、角色在下緣、不穿地、不鑽牆、放手停住、走路保持：工作單【要做】1～3。角色立牌全高約 2.6 格。
 // - 角色走路時鏡頭慢半拍：Legacy 每毫秒追 0.6%（Camera.js:503-506）；走一格 150 毫秒（一般）、75 毫秒（最快）。
 import assert from 'node:assert/strict';
-import glMatrix from '../../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js';
 
-const { mat4 } = glMatrix, DEG = Math.PI / 180, ASPECTS = { 直式: 390 / 844, 小直式: 360 / 640, 桌機: 16 / 9, 橫式: 844 / 390 }, ZOOMS = [60, 125, 200], TALL = 2.6;
+const DEG = Math.PI / 180, ASPECTS = { 直式: 390 / 844, 小直式: 360 / 640, 桌機: 16 / 9, 橫式: 844 / 390 }, ZOOMS = [60, 125, 200], TALL = 2.6;
 const near = (a, b, slack, what) => assert.ok(Math.abs(a - b) <= slack, `${what}：${a}，要 ${b}`);
 const OPEN = { ground: () => 0, walkable: () => true, cap: () => 0, gap: () => 99 };
 // 一間房子（格子 x0..x1 × y0..y1，高 h 格，實心到地、不能走）；別的都是平地。inside：眼睛進了牆面半格以上才算（原廠近裁面 1 格，Renderer.js:321：更近的牆本來就不畫）
 const house = (x0, y0, x1, y1, h, more = {}) => { const at = (x, y) => Math.round(x) >= x0 && Math.round(x) <= x1 && Math.round(y) >= y0 && Math.round(y) <= y1; return { ...OPEN, walkable: (x, y) => !at(x, y), cap: (x, y) => (at(x, y) ? h : 0), gap: (x, y) => (at(x, y) ? 0 : 99), inside: ([x, y, z]) => x > x0 && x < x1 && y > y0 && y < y1 && z < h, ...more }; };
+// 4×4 矩陣，直行存放，同原廠 gl-matrix 的 rotateX、rotateY、translate（vendor/rbl 只能在瀏覽器用，test-g211-rbl-vendor.mjs，所以自己寫）
+const mul = (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((s, k) => s + a[(i & 3) + k * 4] * b[(i & 12) + k], 0)), chain = (...list) => list.reduce(mul), move = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+const tiltBy = d => { const c = Math.cos(d * DEG), s = Math.sin(d * DEG); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }, turnBy = d => { const c = Math.cos(d * DEG), s = Math.sin(d * DEG); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
 // Legacy 的 modelView（Camera.js:535-550：退 zoom÷2、轉俯仰、轉左右、移到角色腳下那格的中心）
-function legacyView(pitch, yaw, zoom, [x, y, z]) { const m = mat4.create(); mat4.identity(m); mat4.translate(m, m, [0, 0, -zoom / 2]); mat4.rotateX(m, m, pitch * DEG); mat4.rotateY(m, m, yaw * DEG); mat4.translate(m, m, [-x - 0.5, z, -y - 0.5]); return m; }
-const viewOf = v => { const m = mat4.create(); mat4.identity(m); mat4.rotateX(m, m, v.pitch * DEG); mat4.rotateY(m, m, v.yaw * DEG); mat4.translate(m, m, [-(v.eye[0] + 0.5), v.eye[2], -(v.eye[1] + 0.5)]); return m; };
+const legacyView = (pitch, yaw, zoom, [x, y, z]) => chain(move(0, 0, -zoom / 2), tiltBy(pitch), turnBy(yaw), move(-x - 0.5, z, -y - 0.5)), viewOf = v => chain(tiltBy(v.pitch), turnBy(v.yaw), move(-(v.eye[0] + 0.5), v.eye[2], -(v.eye[1] + 0.5)));
 // 世界的一點落在畫面哪裡（NDC：左右 −1～1、下 −1 上 1）與在鏡頭前面幾格
 function lens(v, aspect) {
-  const m = viewOf(v), q = mat4.perspective(v.fov, aspect, 1, 1000, new Float32Array(16));
-  return ([x, y, z]) => { const p = [x + 0.5, -z, y + 0.5], c = [0, 1, 2].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]); return { x: (q[0] * c[0] + q[8] * c[2]) / -c[2], y: (q[5] * c[1] + q[9] * c[2]) / -c[2], far: -c[2] }; };
+  const m = viewOf(v), f = 1 / Math.tan((v.fov / 2) * DEG);
+  return ([x, y, z]) => { const p = [x + 0.5, -z, y + 0.5], c = [0, 1, 2].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]); return { x: ((f / aspect) * c[0]) / -c[2], y: (f * c[1]) / -c[2], far: -c[2] }; };
 }
 const HERO = [50, 50, 0], still = ({ createLook }, p, yaw, zoom, aspect, world = OPEN, at = HERO, seconds = 4) => { const rig = createLook(); let v; for (let i = 0; i <= seconds * 30; i++) v = rig.view(p, yaw, zoom, at, aspect, world, 1 / 30); return v; };
 const angles = ({ upLimit }, aspect, step = 5) => { const list = []; for (let p = 229.5; p > upLimit(aspect); p -= step) list.push(p); return [...list, upLimit(aspect)]; };
