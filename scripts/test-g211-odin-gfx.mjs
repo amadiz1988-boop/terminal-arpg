@@ -18,7 +18,7 @@ import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.f
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
-import { rig, runShade } from './lib/odin-gfx-test-rig.mjs';
+import { effectLayer, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
 const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
@@ -162,7 +162,7 @@ void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，
   assert.deepEqual(bad.gfx.diagnostics().programs, []);
 });
 
-void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定關或降到第 3 級就還給原廠', () => {
+void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定關或省電（第 3 級）就還給原廠', () => {
   const r = rig();
   r.frame();
   assert.equal(r.Entity.prototype.hideShadow, true);
@@ -177,24 +177,6 @@ void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定�
   assert.equal(low.gfx.level(), LEVEL.LEGACY_SHADOW, '低階機（效能模式）從第 3 級開始');
   assert.equal(low.Entity.prototype.hideShadow, false);
   assert.equal(low.gfx.diagnostics().parts.light, false);
-});
-
-void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% 的幀 >45 ms 降一級（R1b）、不回升；切頁回來的長間隔不算', () => {
-  const r = rig();
-  r.frame();
-  for (let i = 0; i < 800; i++) r.frame(i % 8 === 0 ? 50 : 16.7); // 12.5% slow（R1b 遷移：門檻 25→45 ms、要兩窗：40 ms×400 幀 → 50 ms×800 幀）
-  assert.equal(r.gfx.level(), LEVEL.NO_LIGHT);
-  for (let i = 0; i < 400; i++) r.frame(16.7);
-  assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, 'never steps back up');
-  const s = rig();
-  s.frame();
-  for (let i = 0; i < 400; i++) s.frame(i % 8 === 0 ? 1500 : 16.7); // 12.5% 是切頁回來的長間隔
-  assert.equal(s.gfx.level(), LEVEL.FULL, 'a tab-away gap is not a slow frame');
-  const m = rig();
-  m.frame(); m.Ground.init(m.gl, {}); // 換圖：載入那幾秒的卡頓不算
-  for (let i = 0; i < 30; i++) m.frame(90); // 2.7 秒，沒排除的話這個 5 秒視窗 >10% 是慢幀
-  for (let i = 0; i < 400; i++) m.frame(16.7);
-  assert.equal(m.gfx.level(), LEVEL.FULL, 'map-load hitches are not slow frames');
 });
 
 void test('odin-gfx install: 別的效果（擋風玻璃）把貼圖單元 3／4 清空後，下一幀地面照樣拿得到烘焙光與雲影', () => {
@@ -229,10 +211,10 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(draws(), 1, '沒更新的幀：只合成，不重跑模糊');
   fx(false, 1);
   assert.equal(r.gfx.diagnostics().light.fresh, true); // 這幀有更新 → 後製會跑模糊（會關 BLEND／DEPTH_TEST）
-  r.on.add('BLEND'); r.on.add('DEPTH_TEST');
+  r.gl.enable('BLEND'); r.gl.enable('DEPTH_TEST');
   r.mods()[0].render(r.gl, {}, null);
   assert.ok(r.on.has('BLEND') && r.on.has('DEPTH_TEST'), 'Legacy state restored (otherwise water draws over the ground next frame)');
-  r.on.delete('BLEND');
+  r.gl.disable('BLEND');
   r.mods()[0].render(r.gl, {}, null);
   assert.equal(r.on.has('BLEND'), false, 'does not turn on what Legacy had off');
   r.settings.enabled = false; r.frame(); r.EffectManager.add();
@@ -426,7 +408,7 @@ void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖�
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
 });
 
-void test('odin-gfx R5→12/16: 一直慢也只降到第 3 級（烘焙圖留著）；第 4 級（診斷 forceLevel）＝全部還給原廠（A／D 也關、原廠圓影、不載也不留烘焙圖）；不回升', async () => {
+void test('odin-gfx R5→12/16: 省電（第 3 級）烘焙圖留著；第 4 級（診斷 forceLevel）＝全部還給原廠（A／D 也關、原廠圓影、不載也不留烘焙圖）', async () => {
   assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];
   const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
@@ -437,17 +419,13 @@ void test('odin-gfx R5→12/16: 一直慢也只降到第 3 級（烘焙圖留著
     const deleted = []; r.gl.deleteTexture = t => deleted.push(t);
     r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5)); while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1)); // 等載完（不靠牆鐘）
     assert.ok(r.gfx.diagnostics().bake, 'loaded at level 1');
-    r.frame(); r.advance(3100); // 換圖後 3 秒不量
-    for (let i = 0; i < 2000; i++) r.frame(60); // 一直慢（12/16 遷移：自動最低到第 3 級，40 ms 改 60 ms＝R1b 門檻 45 ms 以上）
-    assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW, 'auto stops at level 3');
+    r.settings.enabled = 'save'; r.frame(); assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW);
     assert.ok(r.gfx.diagnostics().bake, 'level 3 keeps the bake');
     r.gfx.forceLevel(LEVEL.LEGACY); r.frame(16.7);
     assert.equal(r.gfx.diagnostics().bake, null, 'bake texture released');
     assert.equal(deleted.length, 1);
     assert.equal(r.Entity.prototype.hideShadow, false, 'Legacy round shadow back');
     assert.deepEqual(Object.values(r.gfx.diagnostics().parts), Array(8).fill(false));
-    for (let i = 0; i < 400; i++) r.frame(16.7);
-    assert.equal(r.gfx.level(), LEVEL.LEGACY, 'never steps back up');
     const n = asked.length; r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));
     assert.equal(asked.length, n, 'next map: the bake is not even fetched');
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
@@ -752,11 +730,11 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
 
 void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {
   const fx = { blend: true, dst: 'ONE_MINUS_SRC_ALPHA' };
-  const EffectManager = { add() {}, render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } };
+  const EffectManager = effectLayer(); class Fx { render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } }
   const r = rig({ io: { EffectManager } }); r.gfx.forceWeather('clear'); r.frame(); r.frame();
   const drawArrays = r.gl.drawArrays;
   const run = () => { r.mods()[0].isActive(); const n = r.calls.length; EffectManager.render(r.gl, null, null, null, 0, false); return { draws: r.calls.slice(n).filter(c => c[0] === 'draw').length, fresh: r.gfx.diagnostics().light.fresh }; };
-  EffectManager.add();
+  EffectManager.add(new Fx());
   let x = run(); if (!x.fresh) x = run();
   assert.equal(x.draws, 1 + 1 + 1, 'smoke: drawn + drawn again into the before snapshot + the emit pass');
   fx.dst = 'ONE'; x = run(); if (!x.fresh) x = run();

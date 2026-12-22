@@ -536,6 +536,18 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "liquid-glass.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "liquid-glass.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "liquid-login.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "lobby-eye.mjs",
     "kind": "前端需要"
   },
@@ -781,6 +793,66 @@
   },
   {
     "path": "odin-hunt-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gold-poring.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-missing.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-camera.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-glsl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-link.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-nebulae.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-numbers.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-path.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-prep.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-ready.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-sound.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-total.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-words.mjs",
     "kind": "前端需要"
   },
   {

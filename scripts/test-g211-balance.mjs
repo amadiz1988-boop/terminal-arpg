@@ -30,7 +30,7 @@ const RULES = {
     assert.equal(run(mod, { cost: () => 60, seconds: 2 }).b.level, 2, '超過目標 3 倍：一次兩級'); assert.equal(run(mod, { cost: () => 45, seconds: 1.2 }).b.level, 1);
   },
   async 掉到一格也要降(mod) {
-    for (const ms of [1001, 1500, 3000]) { const r = run(mod, { cost: () => ms, seconds: ms * 6 / 1000 }); assert.ok(r.log[0].at <= Math.max(1100, ms), `${ms} 毫秒一格：第一格就降`); assert.ok(r.log.find(x => x.level >= 3).at <= 2 * ms + 1, '第二格起照慢處理'); assert.equal(r.b.level, LAST, '六格內到底'); }
+    for (const ms of [999, 1000, 1001, 1500, 3000]) { const r = run(mod, { cost: () => ms, seconds: ms * 6 / 1000 }); assert.ok(r.log[0].at <= Math.max(1100, ms), `${ms} 毫秒一格：第一格就降`); assert.ok(r.log.find(x => x.level >= 3).at <= 2 * ms + 1, '第二格起照慢處理'); assert.equal(r.b.level, LAST, '六格內到底'); }
   },
   async 偶發長格只降一級(mod) {
     for (const ms of [150, 500, 900, 1500, 4000]) { const r = run(mod, { cost: (_, t) => (t >= 3000 && t < 3000 + F ? ms : F), seconds: 30 }); assert.deepEqual([r.levels, r.whys], [[1, 0], ['long', 'try']], `一格 ${ms} 毫秒：降一級、自己回來`); assert.ok(r.log[1].at - r.log[0].at < 7000); }
@@ -129,9 +129,9 @@ for (const [name, from, to, rule] of BAD) void test(`變異 ${name} 必須紅`, 
 // 接到畫面上那層（odin-balance-feed.mjs）：假頁面（EventTarget）＋真的平衡器。只有 visibilitychange 算切背景；長格一律算慢（工作單、g211-stress FINDINGS 第一節）
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)';
 function screen(feed, mod, { ua = IPHONE } = {}) {
-  const page = Object.assign(new EventTarget(), { document: Object.assign(new EventTarget(), { visibilityState: 'visible' }), navigator: { userAgent: ua } }), log = []; let now = 1000, mobs = 0, storm = false, asked = 0;
-  const b = mod.createBalance({ phone: true, onLevel: (level, why) => log.push([level, why]) }), f = feed.feedBalance(b, { mobs: () => { asked++; return mobs; }, storm: () => storm, now: () => now, page });
-  return { b, f, log, asked: () => asked, play: (seconds, ms = F) => { for (const end = now + seconds * 1000; now < end;) { now += ms; f.frame(); } }, set: (n, rain = false) => { mobs = n; storm = rain; },
+  const page = Object.assign(new EventTarget(), { document: Object.assign(new EventTarget(), { visibilityState: 'visible' }), navigator: { userAgent: ua } }), log = []; let now = 1000, mobs = 0, storm = false, asked = 0, strike = false, fog = 0;
+  const b = mod.createBalance({ phone: true, onLevel: (level, why) => log.push([level, why]) }), f = feed.feedBalance(b, { mobs: () => { asked++; return mobs; }, storm: () => storm, strike: () => strike, fog: () => fog, now: () => now, page });
+  return { b, f, log, asked: () => asked, play: (seconds, ms = F) => { for (const end = now + seconds * 1000; now < end;) { now += ms; f.frame(); } }, set: (n, rain = false) => { mobs = n; storm = rain; }, cut: (on, k = 0) => { strike = on; fog = k; },
     away: ms => { page.document.visibilityState = 'hidden'; page.document.dispatchEvent(new Event('visibilitychange')); now += ms; page.document.visibilityState = 'visible'; page.document.dispatchEvent(new Event('visibilitychange')); }, say: type => page.dispatchEvent(new Event(type)), wait: ms => { now += ms; } };
 }
 const FEEDS = {
@@ -142,6 +142,10 @@ const FEEDS = {
   async 不算的時候(feed, mod) { for (const type of ['odin-gfx-hold', 'resize', 'orientationchange']) { const s = screen(feed, mod); s.play(5); s.say(type); s.wait(700); s.f.frame(); s.play(5); assert.deepEqual(s.log, [], type); } const s = screen(feed, mod); s.play(5); s.f.hold(3000); s.play(2.5, 300); s.play(5); assert.deepEqual(s.log, [], '載圖後'); },
   async 怪與雨(feed, mod) { const s = screen(feed, mod); s.play(10); assert.ok(s.asked() <= 41, `怪數四分之一秒數一次：${s.asked()}`); s.set(20); s.play(0.3); assert.deepEqual(s.log, [[1, 'crowd']]); s.set(0); s.play(12); assert.equal(s.b.level, 0); s.set(0, true); s.play(0.3); assert.deepEqual(s.log.at(-1), [1, 'storm']); s.set(0); s.play(7); assert.equal(s.b.level, 0); },
   async 第一次沉浸(feed, mod) { const s = screen(feed, mod); s.play(5); s.f.enter(); assert.deepEqual(s.log, [[2, 'enter']]); s.play(9); assert.equal(s.b.level, 0, '穩定 5 秒就還'); s.f.enter(); s.play(1); assert.equal(s.log.length, 2, '只有第一次'); const a = screen(feed, mod, { ua: 'Mozilla/5.0 (Linux; Android 14)' }); a.play(5); a.f.enter(); assert.deepEqual(a.log, [], '只有 iPhone'); },
+  async 斷界(feed, mod) { // 霧靠攏幾成影子就收幾成；手指一碰霧退了影子不跟著回來；定格那幾秒沒有格，回來的第一格不算卡；整招演完、穩定 5 秒才還
+    const s = screen(feed, mod); s.play(5); s.cut(true, 0.4); s.play(0.5); assert.ok(Math.abs(s.b.amount('shadow') - 0.6) < 1e-9); s.cut(true, 1); s.play(0.5); assert.equal(s.b.amount('shadow'), 0); s.cut(true, 0); s.play(1); assert.equal(s.b.amount('shadow'), 0);
+    s.wait(5300); s.f.hold(1); s.f.frame(); s.play(3); assert.deepEqual(s.log, [], '定格 5.3 秒之後'); assert.equal(s.b.amount('glow'), 1, '斷界自己的樣子不動'); s.cut(false); s.play(4.8); assert.equal(s.b.amount('shadow'), 0); s.play(0.6); assert.equal(s.b.amount('shadow'), 1); assert.deepEqual(s.b.shows, []);
+  },
   async 日記(feed) { const rows = [], diary = { note: (kind, x, again) => { if (again) rows.pop(); rows.push([kind, x.lv, x.step]); } }; feed.noteLevel(1, 'crowd', 0, diary); feed.noteLevel(2, 'slow', 1200, diary); feed.noteLevel(4, 'slow', 2600, diary); assert.deepEqual(rows, [['level', 4, 'crowd']], '3 秒內連降併成一筆，原因是第一個'); feed.noteLevel(0, 'back', 2700, diary); feed.noteLevel(1, 'slow', 9000, diary); feed.noteLevel(2, 'slow', 13000, diary); assert.deepEqual(rows.slice(1), [['level', 0, 'back'], ['level', 1, 'slow'], ['level', 2, 'slow']]); feed.noteLevel(3, 'slow', 14000, undefined); },
 };
 for (const [name, rule] of Object.entries(FEEDS)) void test(`接線：${name}`, { timeout: 60000 }, async () => rule(await load(undefined, undefined, FEED), await load()));
@@ -152,7 +156,16 @@ for (const [name, from, to, rule] of [
   ['轉向照算慢', "['odin-gfx-hold', 'resize', 'orientationchange']", "['odin-gfx-hold', 'resize']", '不算的時候'],
   ['每幀數怪', 'if (t - counted < SEEN_MS) return;', '', '怪與雨'],
   ['暴雨沒接', "balance.show('storm', storm(), t);", '', '怪與雨'],
+  ['斷界沒接', "balance.show('strike', striking, t);", '', '斷界'],
+  ['霧蓋幾成沒接', 'if (striking) balance.cover(fog());', '', '斷界'],
   ['每次沉浸都讓', 'entered = true; ', '', '第一次沉浸'],
   ['沉浸讓了不還', "if (enterAt !== null && t - enterAt > 1000) { enterAt = null; balance.show('enter', false, t); }", '', '第一次沉浸'],
   ['連降每級一筆', 'now - told.at < 3000', 'false', '日記'],
 ]) void test(`接線變異 ${name} 必須紅`, { timeout: 60000 }, async () => { const feed = await load(from, to, FEED), mod = await load(); await assert.rejects(async () => FEEDS[rule](feed, mod), error => error instanceof assert.AssertionError || error instanceof TypeError, `${name} 沒被抓到`); });
+void test('守門：整個舞台只有一個平衡器；各特效只問 amount／effects，不自己量快慢、不自己存級數（以前四套各自降、三套只降不升）', () => {
+  assert.equal(read('odin-rbl-stage.mjs').split('createBalance(').length, 2, '只建一個');
+  const USES = { 'odin-gfx.mjs': ["amount('glow')", "amount('lamps')", "amount('rain')"], 'odin-gfx-stage.mjs': ["amount('shadow')"], 'odin-glass-stage.mjs': ["amount('glass')", "amount('glassFine')"], 'odin-cinema-stage.mjs': ["amount('dof')"], 'odin-rbl-stage.mjs': ['balance.effects()'] };
+  assert.deepEqual(Object.values(USES).flat().filter(x => x.startsWith('amount')).map(x => x.slice(8, -2)).sort(), [...KNOBS].sort(), '表裡每一項都有人讀');
+  for (const [file, list] of Object.entries(USES)) for (const x of list) assert.ok(read(file).includes(x), `${file}：${x}`);
+  for (const file of ['odin-gfx.mjs', 'odin-gfx-rain.mjs', 'odin-dof.mjs', 'odin-glass.mjs', 'odin-mob-swarm.mjs', 'odin-actor-shadow.mjs']) assert.doesNotMatch(read(file), /badWindow|nextLevel|slowRun|slowWindows|stuckMs|DOWN_FPS|UP_FPS|EXT_disjoint|TIME_ELAPSED|createBalance|onLevel/, file);
+});

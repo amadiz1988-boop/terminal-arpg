@@ -1,0 +1,68 @@
+// G8L-211 怪群開得起來：每條規則故意改壞一次，對應的檢查必須紅（lib/swarm-ready-checks.mjs）。改壞的那份只在記憶體（registerHooks，同一個檔加 ?mutant=n 載成另一份），不寫產品檔。
+// 錨點不是恰好一處＝工具錯誤，直接紅。
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+import { CHECKS, loadContext } from './lib/swarm-ready-checks.mjs';
+
+const GFX = 'odin-gfx.mjs', SWARM = 'odin-mob-swarm.mjs', CTX = 'odin-rbl-context.mjs', PART = { [GFX]: 'gfx', [SWARM]: 'swarm', [CTX]: 'context' }, DASH = '../ops/ro-stack/dashboard/';
+const find = start => { const name = Object.keys(CHECKS).find(k => k.startsWith(start)); assert.ok(name, start); return name; };
+const COUNT = find('技能光：換畫布'), SAME = find('技能光：補畫的筆'), OFFSCREEN = find('技能光：畫到自己離屏'), DYING = find('技能光：這一格剛演完'), NOW = find('技能光：沒更新光場'), SUPER = find('技能光：子類別'), THROWS = find('技能光：特效自己丟錯'),
+  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), RENEW = find('換新繪圖環境');
+
+// [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
+const MUTANTS = [
+  // 技能光
+  ['每畫一個特效就補一筆（以前的寫法）', GFX, 'calls.push([f, this, args]); nested = true;\n    try { return f.apply(this, args); } finally { nested = false; }', 'const out = f.apply(this, args); if (targets && glState.fb !== targets.before.fb) { const was = glState.fb; gl.bindFramebuffer(gl.FRAMEBUFFER, targets.before.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, was); } calls.push([f, this, args]); return out;', COUNT],
+  ['沒有補畫', GFX, 'snap(fb, T.after); redraw(drawn, T.before);', 'snap(fb, T.after);', COUNT],
+  ['連光也補（光全部被消掉）', GFX, '!(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply', 'true) draw.apply', SAME],
+  ['只看混色因子、不看混色開沒開', GFX, '!(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply', 'glState.blend[1] !== gl.ONE) draw.apply', SAME],
+  ['補畫用整張畫布的大小', GFX, 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);\n    const own', 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);\n    const own', SAME],
+  ['順序反過來', GFX, 'for (const [f, self, args] of list) f.apply(self, args); } finally { DRAWS', 'for (const [f, self, args] of list.reverse()) f.apply(self, args); } finally { DRAWS', SAME],
+  ['沒記前置設定', GFX, "wrap(C, 'beforeRender', noted); ", '', SAME],
+  ['沒記收尾設定', GFX, "wrap(C, 'afterRender', noted); ", '', SAME],
+  ['drawElements 的沒補', GFX, 'if (i < 2 && glState.fb', 'if (i < 1 && glState.fb', SAME],
+  ['離屏的也再畫一次', GFX, 'if (i < 2 && glState.fb === t.fb && !(', 'if (i < 2 && !(', OFFSCREEN],
+  ['instanced 的也補', GFX, 'if (i < 2 && glState.fb', 'if (glState.fb', OFFSCREEN],
+  ['演完的當場就放（補畫時貼圖已經沒了）', GFX, "wrap(C.prototype, 'free', later); ", '', DYING],
+  ['類別的著色器當場就放', GFX, "wrap(C, 'free', later); }", '}', DYING],
+  ['晚一步放的從來沒放', GFX, 'for (const [f, self, args] of late.splice(0)) f.apply(self, args); }', '}', DYING],
+  ['放了沒清單（下一次再放一遍）', GFX, 'of late.splice(0)) f.apply', 'of late) f.apply', DYING],
+  ['沒在記的時候也晚一步放', GFX, 'const later = f => function (...args) { if (!calls) return f.apply(this, args); late.push', 'const later = f => function (...args) { late.push', NOW],
+  ['super.render 也記一次', GFX, 'if (!calls || nested) return f.apply', 'if (!calls) return f.apply', SUPER],
+  ['每加一個特效就多包一層', GFX, 'if (C && C !== Object && !known.has(C)) { known.add(C);', 'if (C && C !== Object) {', SUPER],
+  ['丟錯之後還在記', GFX, 'try { r = fxRender.apply(this, arguments); } finally { drawn = calls; calls = null; }', 'r = fxRender.apply(this, arguments); drawn = calls; calls = null;', THROWS],
+  ['丟錯之後顯示卡方法沒還', GFX, 'try { for (const [f, self, args] of list) f.apply(self, args); } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); }', 'for (const [f, self, args] of list) f.apply(self, args);', LEFT],
+  ['還的時候存成 gl 自己的方法（換環境後全黑）', GFX, 'if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k];', 'const n = own[i]?.value; delete gl[k]; gl[k] = n ?? gl[k];', LEFT],
+  // 換新繪圖環境
+  ['gl 上留著的原生方法沒換掉（以前的寫法，全黑）', CTX, 'if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d);', 'if (!now) Object.defineProperty(first, name, d);', RENEW],
+  ['拆掉的沒裝回', CTX, 'if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d);', 'if (now?.value && now.value === proto[name]) Object.defineProperty(first, name, d);', RENEW],
+  ['連別人包的那層也蓋掉', CTX, 'if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d);', 'Object.defineProperty(first, name, d);', RENEW],
+  // 開關
+  ['每次都問顯示卡', GFX, "wrapGl('isEnabled', c => (c in s.on ? s.on[c] : low.isEnabled(c)));", "wrapGl('isEnabled', c => low.isEnabled(c));", CAPS],
+  ['打開沒記', GFX, "wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });", "wrapGl('enable', c => { low.enable(c); });", CAPS],
+  ['關掉沒記', GFX, "wrapGl('disable', c => { if (c in s.on) s.on[c] = false; low.disable(c); });", "wrapGl('disable', c => { low.disable(c); });", CAPS],
+  ['記了但沒真的打開', GFX, "wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });", "wrapGl('enable', c => { if (c in s.on) s.on[c] = true; else low.enable(c); });", CAPS],
+  ['沒在記的也亂答', GFX, 'c => (c in s.on ? s.on[c] : low.isEnabled(c))', 'c => Boolean(s.on[c])', CAPS],
+  ['換新環境時問到的是自己記的舊值', GFX, 'Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))', 'Boolean(gl.isEnabled?.(gl[k]))', CAPS],
+  // 畫質平衡器
+  ['收到 0 還照做', GFX, 'on = amount() > 0 && Boolean(active());', 'on = Boolean(active());', BALANCED],
+  ['淡的時候照樣全亮', GFX, 'T ? GFX.spill * amount() : 0, T ? GFX.glow * amount() : 0', 'T ? GFX.spill : 0, T ? GFX.glow : 0', BALANCED],
+];
+registerHooks({ load(url, context, next) {
+  const at = /[?&]mutant=(\d+)/.exec(url), out = next(url, context); if (!at) return out;
+  const [name, , from, to] = MUTANTS[Number(at[1])], source = String(out.source);
+  if (source.split(from).length !== 2) throw new Error(`MUTATION_TOOL_ERROR ${name}：錨點 ${source.split(from).length - 1} 處`);
+  return { ...out, source: source.replace(from, () => to) };
+} });
+const real = { gfx: await import(`${DASH}${GFX}`), swarm: await import(`${DASH}${SWARM}`), context: await loadContext() };
+
+test('每一種故意改壞都被抓到', { timeout: 600000 }, async () => {
+  const alive = [];
+  for (const [i, [name, file, , , check]] of MUTANTS.entries()) {
+    const broken = await import(`${DASH}${file}?mutant=${i}`); let why = null;
+    try { await CHECKS[check]({ ...real, [PART[file]]: broken }); } catch (error) { why = String(error.message).split('\n')[0]; }
+    console.log(`${why === null ? '存活' : '抓到'}｜${name}｜${check.slice(0, 24)}｜${(why ?? '').slice(0, 110)}`); if (why === null) alive.push(name);
+  }
+  assert.deepEqual(alive, [], `${MUTANTS.length} 種`);
+});

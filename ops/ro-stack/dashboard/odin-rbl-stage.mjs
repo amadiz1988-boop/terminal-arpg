@@ -37,6 +37,7 @@ import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
+import { countMissing, missing, watchMissing } from './odin-rbl-missing.mjs';
 import { contextOptions, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
@@ -170,42 +171,6 @@ export function covers(scope, frame, look) {
   return Boolean(scope.maps?.includes(frame.map));
 }
 
-// Missing pieces (R3 work order 5): every load Legacy asks ends in MemoryManager.set(filename, data, error) (Core/MemoryManager.js:93-101: an
-// error or no data runs the item's onerror, the layer is skipped); a failure is counted by what it was, once per file, and handed to diagnose.
-// Legacy's names are cp949 bytes read as latin1 (DBManager.js paths); first match wins, so the body and head folders come before the weapons'.
-const KINDS = [
-  ['body', /^data\/sprite\/\xc0\xce\xb0\xa3\xc1\xb7\/\xb8\xf6\xc5\xeb\//i], // 인간족/몸통
-  ['head', /^data\/sprite\/\xc0\xce\xb0\xa3\xc1\xb7\/\xb8\xd3\xb8\xae\xc5\xeb\//i], // 인간족/머리통
-  ['shield', /^data\/sprite\/\xb9\xe6\xc6\xd0\//i], // 방패
-  ['weapon', /^data\/sprite\/\xc0\xce\xb0\xa3\xc1\xb7\//i], // 인간족/<job>/ (the weapon sprites)
-  ['hat', /^data\/sprite\/\xbe\xc7\xbc\xbc\xbb\xe7\xb8\xae\//i], // 악세사리
-  ['robe', /^data\/sprite\/\xb7\xce\xba\xea\//i], // 로브
-  ['monster', /^data\/sprite\/\xb8\xf3\xbd\xba\xc5\xcd\//i], // 몬스터
-  ['npc', /^data\/sprite\/npc\//i], // G8L-211 H4: NPC bodies (DB.getBodyPath data/sprite/npc/)
-  ['homun', /^data\/sprite\/homun\//i], // G8L-211 M1: homunculus bodies (DB.getBodyPath data/sprite/homun/)
-  ['item', /^data\/sprite\/\xbe\xc6\xc0\xcc\xc5\xdb\//i], // 아이템 (G8L-211 H3: DB.getItemPath, ground items)
-  ['palette', /^data\/palette\//i],
-  ['map', /^data\/([^/]+\.(rsw|gnd|gat)$|texture\/|model\/)/i],
-];
-export const missingKind = file => KINDS.find(([, test]) => test.test(String(file).replaceAll('\\', '/')))?.[0] ?? 'other';
-const missing = { counts: {}, seen: new Set(), report: null };
-export function countMissing(kind, file) {
-  if (missing.seen.has(file)) return;
-  missing.seen.add(file);
-  missing.counts[kind] = (missing.counts[kind] ?? 0) + 1;
-  try { missing.report?.(kind, file); } catch { /* the count never stops a frame */ }
-}
-let memoryWatched = false;
-function watchMissing() {
-  if (memoryWatched) return;
-  memoryWatched = true;
-  const set = MemoryManager.set;
-  MemoryManager.set = (filename, data, error) => {
-    if (error || !data) countMissing(missingKind(filename), filename);
-    return set(filename, data, error);
-  };
-}
-
 // A monster whose sprite the tree lacks (scope.mobsAbsent) is drawn as Legacy's own stand-in for a mob model it cannot find, the Poring
 // (Renderer/Entity/EntityView.js:43-45 GR2_FALLBACK_JOB 1002), not as nothing: DB.getBodyPath (DBManager.js:1446) is asked with that job instead.
 let standInSet = false;
@@ -285,10 +250,10 @@ function dressHero(entity, tuple) {
   if (entity.body !== body) entity.body = body;
 }
 
-// 畫質平衡器：整個舞台唯一的「現在第幾級」（odin-balance.mjs）。手機（觸控、兩倍密度以上）在重頭戲前先讓位，電腦只看實際快慢。斷界演出：開演 balance.show('strike', true, performance.now())、
-// 每幀 balance.cover(霧蓋住地面幾成)、收場 show('strike', false, …)。
+// 畫質平衡器：整個舞台唯一的「現在第幾級」（odin-balance.mjs）。手機（觸控、兩倍密度以上）在重頭戲前先讓位，電腦只看實際快慢。
 const balance = createBalance({ phone: globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches === true, onLevel: (level, why, now) => { noteLevel(level, why, now); gfxLevel(level); } });
 let twDamage = null, mobHpBar = null, mobSwarm = null, hunt = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', gfxLevel = () => {}, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
+let strike = null; // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -371,7 +336,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), level => gfxLevel(level), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv, () => glassOn(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
+  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv, () => glassOn(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -392,7 +357,7 @@ function boot(aliases) {
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
   };
-  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage, hunt], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
+  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage, hunt, strike], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
   booted = true;
 }
 
@@ -424,7 +389,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
   if (!twSound) { const twMobs = twMobIds(tables?.npc); twSound = installTwMobSound({ EntityManager, Client, each: cb => EntityManager.forEach(cb), isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job) }); } // G8L-211 R5 天翼怪受擊音效進場就備好（odin-tw-mob-sound.mjs）
-  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } if (!mobHpBar) mobHpBar = installMobHpBar({ EntityManager, Entity, load: name => globalThis.CommandTracking.readClassicAsset('/ro/data/map-info/' + encodeURIComponent(name) + '.json', {cache: 'default'}) }); if (!mobSwarm) { mobSwarm = installMobSwarm({ Damage, EffectManager, Entity }); installEffectKeep({ EffectManager }); } /* G8L-211 海量怪 P2（R3：特效類別演完先留 10 秒不重編）：怪身上的傷害數字／戰鬥特效上限＋低幀降級（odin-mob-swarm.mjs；在天翼數字之外包，兩種數字一起算） */ /* G8L-211 海量怪 P1（D-MOB-HPBAR）：一般怪血條只在畫面內怪少時顯示，精英照舊；精英名單＝該圖 map-info，換圖讀一次（odin-mob-hpbar.mjs） */ const immersive = (hunt = installHunt({ balance, storm: () => glass?.storm() === true, lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }), scene: gl => lazyPost.scene(gl) })); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
+  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } if (!mobHpBar) mobHpBar = installMobHpBar({ EntityManager, Entity, load: name => globalThis.CommandTracking.readClassicAsset('/ro/data/map-info/' + encodeURIComponent(name) + '.json', {cache: 'default'}) }); if (!mobSwarm) { mobSwarm = installMobSwarm({ Damage, EffectManager, Entity, cap: () => balance.effects(), self: () => Session.AID }); installEffectKeep({ EffectManager }); } /* G8L-211 海量怪 P2（R3：特效類別演完先留 10 秒不重編）：怪身上的傷害數字／戰鬥特效上限＋低幀降級（odin-mob-swarm.mjs；在天翼數字之外包，兩種數字一起算） */ /* G8L-211 海量怪 P1（D-MOB-HPBAR）：一般怪血條只在畫面內怪少時顯示，精英照舊；精英名單＝該圖 map-info，換圖讀一次（odin-mob-hpbar.mjs） */ const immersive = (hunt = installHunt({ balance, storm: () => glass?.storm() === true, fog: () => strike?.fog() ?? 0, lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }), scene: gl => lazyPost.scene(gl) })); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   function minimapFrame(tick) {
     immersive.frame(tick);
@@ -761,6 +726,13 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     },
     exploreMark(cell) { marked = Number.isInteger(cell?.x) && Number.isInteger(cell?.y) ? { x: cell.x, y: cell.y } : null; },
     cameraDirection: () => Camera.direction,
+    // 諸神黃昏斷界：另一支檔（不在打包檔裡），要用的 Legacy 物件就是這一份；一頁裝一次。
+    strike(install) {
+      boot(mapAlias);
+      strike ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB,
+        SoundManager, AudioPreferences, Session, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), npc: tables?.npc });
+      return strike;
+    },
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and

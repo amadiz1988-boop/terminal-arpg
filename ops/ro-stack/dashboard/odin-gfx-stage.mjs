@@ -39,17 +39,15 @@ import SakuraWeatherEffect from './vendor/rbl/Renderer/Effects/SakuraWeatherEffe
 import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
 import PokJukWeatherEffect from './vendor/rbl/Renderer/Effects/PokJukWeatherEffect.js';
 
-// enabled()：關／省電／標準（odin-dof gfxMode）；onLevel(level)：自動降了一級（設定頁那行字）。頁面發 odin-gfx-hold（開關設定頁，app.js）：之後幾秒的長幀不算慢（R1b）。
-// amount(項目)：畫質平衡器（odin-balance.mjs）。
-export function installStageGfx(gl, enabled, onLevel, amount = () => 1) {
+// enabled()：關／省電／標準（odin-dof gfxMode）；amount(項目)：畫質平衡器（odin-balance.mjs）。
+export function installStageGfx(gl, enabled, amount = () => 1) {
   const gfx = installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera, ThreeDEffect, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
-    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, onLevel, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
+    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
   if (ACTOR_SHADOW.on) { // F-1 人物影子跟著光源走；關著就完全不裝
     const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow') });
     const again = gfx.contextRestored.bind(gfx), report = gfx.diagnostics; gfx.contextRestored = () => { again(); people?.contextRestored(); }; gfx.diagnostics = () => ({ ...report(), people: people?.diagnostics() ?? null });
   }
-  globalThis.addEventListener?.('odin-gfx-hold', () => gfx.hold());
   return gfx;
 }
 // G8L-211 天氣補齊（g211-gfx-weather）：原廠雲霧大小寫 bug 外包一層修（不改原廠檔）；原廠雪／櫻花落葉／雲霧／煙火在跑時，我們同一種不疊。

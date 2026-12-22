@@ -43,8 +43,6 @@ const COMP = [ // one string per line (joined by NL)
 ].join(NL);
 export const DOF = Object.freeze({ rounds: 2, radius: 1.6, near: 1, far: 1000, slowMs: 25, probeMs: 30000 }); // slowMs：手機檢查卡上「慢幀」的門檻
 
-// One window of frame intervals (ms): is it bad (more than a tenth of them over slowMs)? odin-gfx until it reads the balancer too.
-export function badWindow(intervals, slowMs = DOF.slowMs) { return intervals.length > 0 && intervals.filter(ms => ms > slowMs).length / intervals.length > 0.1; } // slowMs：畫面增強自己的門檻（odin-gfx GFX.slowMs，R1b）
 // 畫面增強三段設定（使用者 12/16）：關／省電／標準；舊的布林照搬（false＝關、true 或沒設＝標準），其他值＝標準。odin-gfx、odin-glass、app.js 同一條。
 export const gfxMode = v => (v === false || v === 'off' ? 'off' : v === 'save' ? 'save' : 'std');
 export const median = list => { const s = [...list].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };
