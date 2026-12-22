@@ -35,6 +35,7 @@ import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
 import { trackGlState } from './odin-gfx.mjs';
+import { createReel } from './odin-strike-camera.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxIndex, createGyro, GYRO } from './odin-drone.mjs';
 import { createAutoPilot, decodeTable, noteOpen, readOpen, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
 
@@ -259,7 +260,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const tops = (x, y) => { if (!top || x < 0 || y < 0 || x >= topW) return 0; const v = top[y * topW + x]; return v > -1e8 ? Math.max(0, v - safe(() => Altitude.getCellHeight(x, y), 0)) : 0; };
   const safe = (fn, fallback) => { try { const v = fn(); return Number.isFinite(v) ? v : fallback; } catch { return fallback; } };
-  director = createHuntDirector({
+  const reel = createReel({ hero: () => Session.Entity?.position }); // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣
+  director = reel.wrap(createHuntDirector({
     hero: () => Session.Entity, entity: id => EntityManager.get(id), selfId: () => Session.AID,
     // 畫面上活著的怪：Legacy 自己的實體清單（EntityManager.js:85 forEach；Entity.TYPE_MOB），正在倒下的不算（同原廠攻擊路徑 Engine/MapEngine/Entity.js:1431）。
     mobs: () => { const list = []; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) list.push({ id: e.GID, position: e.position }); }); return list; },
@@ -269,8 +271,9 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
     reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), cave: () => cave, hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide,
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
-    panels: () => (guard.allowed(Renderer.tick) ? [0, 5, 3][pacer.level()] : 0), tops, // 漫畫分格的格數上限：順的 5 格、幀率低的 3 格（真的卡死由 guard 收回）
-  });
+    pip: () => !reel.busy(), // 霧出現後不離場：主角要在畫面裡
+    panels: () => (!reel.busy() && guard.allowed(Renderer.tick) ? [0, 5, 3][pacer.level()] : 0), tops, // 漫畫分格的格數上限：順的 5 格、幀率低的 3 格（真的卡死由 guard 收回）
+  }));
   // 投影：Legacy Renderer.resize 那一行（eyeProjection）；rect＝把畫面中心移到主格外接框的中心、以它的高為基準（分格時主畫布只露出主格）。
   let shifted = false;
   function project(fov, rect = null) { const p = panel(); Renderer.vFov = fov; eyeProjection(glMatrix.mat4.perspective, Camera.projection, fov, rect ? { ...p, ...rect } : p); shifted = Boolean(rect); }
@@ -389,6 +392,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (layer.dataset.holes !== path) { layer.dataset.holes = path; layer.style.clipPath = path || own; }
   }
   MapRenderer.onRender = function huntRender(tick, gl) {
+    if (reel.skipped()) lastTick = 0;
     const flown = drone.on() && droneFrame();
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
     if (lastTick) diary.frame(tick, tick - lastTick, comicWas); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
@@ -418,7 +422,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     return out;
   };
   return {
-    on: () => wanted,
+    on: () => wanted, reel,
     contextRestored() { panes.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },

@@ -13,15 +13,14 @@ export const LEVELS = Object.freeze([Object.freeze({ numbers: 120, effects: 140 
 // 降級：連續 DOWN_MS 的平均幀率 < DOWN_FPS 降一級；升級：連續 UP_MS 的平均幀率 ≥ UP_FPS 升一級（RO Survivors 是目標的 75%／90%、3 秒／6 秒；
 // 目標取 55 fps：手機 60 Hz 扣掉量測時 10 隻怪的常態抖動，門檻依 REPORT.md 量測）。一次只動一級，動完重新累計。
 export const DOWN_FPS = 41, UP_FPS = 50, DOWN_MS = 3000, UP_MS = 6000;
-// 一幀間隔超過這個（切到背景、頁面暫停）不算進平均。
-export const GAP_MS = 1000;
 // Legacy 數字的壽命（Damage.js:383 delay 1500、COMBO :346 3000、MISS 演 800 但留到 1500）：用來估「還在畫面上」的數字數。
 const LIFE_MS = 1500, COMBO_LIFE_MS = 3000;
 // 戰鬥特效入口：命中、受擊前、傷害封包、放開、施放者動作（EffectManager.js:1246 spamSkillDamage、:1289 spamSkillMotion、:1313 spamSkillHit、:1386 spamSkillRelease、:1412 spamSkillBeforeHit）。
 const COMBAT = ['spamSkillHit', 'spamSkillBeforeHit', 'spamSkillDamage', 'spamSkillRelease', 'spamSkillMotion'];
 
 // Damage、EffectManager、Entity：Legacy 的。now()：Legacy 的時鐘（Renderer.tick 是 Date.now，Renderer.js:396-401；數字的 tick 與它同軸）。
-export function installMobSwarm({ Damage, EffectManager, Entity, now = () => Date.now(), enabled = () => MOB_SWARM.on }) {
+// doc：切到背景（visibilitychange）之後的第一格不算慢，重新累計。
+export function installMobSwarm({ Damage, EffectManager, Entity, now = () => Date.now(), enabled = () => MOB_SWARM.on, doc = globalThis.document }) {
   const T = Damage.TYPE;
   let level = 0, numbers = [], effects = 0, gen = 0, inCombat = 0, span = 0, frames = 0, last = null;
   const dropped = { numbers: 0, effects: 0 };
@@ -67,8 +66,11 @@ export function installMobSwarm({ Damage, EffectManager, Entity, now = () => Dat
     if (enabled()) frame(now());
     return render.apply(this, args);
   };
+  // 畫面本來就停著（切到背景、關眼）的那一段不算。用事件記，不用「超過 1 秒」猜：真的卡到 1 fps 時每格都超過 1 秒，猜的話每格都重新計時、永遠不降（g211-stress FINDINGS §1）
+  const rest = () => { last = null; };
+  doc?.addEventListener?.('visibilitychange', rest);
   function frame(t) {
-    if (last === null || t - last > GAP_MS || t < last) { last = t; span = 0; frames = 0; return; }
+    if (last === null || t < last) { last = t; span = 0; frames = 0; return; }
     span += t - last; frames++; last = t;
     const fps = frames * 1000 / span;
     if (span >= DOWN_MS && fps < DOWN_FPS && level < LEVELS.length - 1) { level++; span = 0; frames = 0; return; }
@@ -79,6 +81,7 @@ export function installMobSwarm({ Damage, EffectManager, Entity, now = () => Dat
   }
 
   const handle = {
+    rest,
     // 換圖、離開：上一張圖的數字與特效已由 Legacy 清掉（Damage.free、EffectManager.free），計數歸零；等級保留（同一支手機）。
     reset() { numbers = []; effects = 0; gen++; last = null; span = 0; frames = 0; },
     state: () => ({ on: enabled(), level, caps: LEVELS[level], numbers: liveNumbers(now()), effects, dropped: { ...dropped } }),
