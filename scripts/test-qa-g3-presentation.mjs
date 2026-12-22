@@ -123,6 +123,7 @@ test('Q14 map information uses existing Chinese names on empty, detail, NPC and 
   assert.equal(loading.$('#mapInfoTitle').textContent, '未命名地圖');
   assert.equal(loading.$('#mapInfoSource').textContent, '正在讀取 未命名地圖 地圖資料');
   assert.equal(calls[0][0], '/ro/data/map-info/unknown_map.json', 'machine key remains in the asset URL');
+  assert.equal(calls[0][1].cache, 'no-cache', 'a changed map detail is seen on the next read; an unchanged one answers 304');
   resolveDetail({name: 'Unknown Field', monsters: [], totalMonsters: 0});
   await pending;
   assert.equal(loading.$('#mapInfoTitle').textContent, '未命名地圖');
