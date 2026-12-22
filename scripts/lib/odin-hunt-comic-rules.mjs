@@ -100,6 +100,12 @@ export const COMIC_RULES = [
         for (const f of w.frames.slice(w.frames.indexOf(last) + 1, w.frames.indexOf(last) + 60)) { if (!f.out || f.out.cut) break; const size = 1 / Math.tan((f.out.main.fov * Math.PI) / 360); assert.ok(Math.abs(size / size0 - 1) <= 0.05, `收完在 ${f.at}：畫面一幀放大 ${(100 * (size / size0 - 1)).toFixed(1)}%`); size0 = size; } } }
     assert.ok(checked > 1000, `前提：${checked} 幀`);
   }],
+  ['分格的排法（camera-polish 4）：6.5 秒一隻的怪（交手 2～2.5 秒那半秒內裂開才來得及展開）一半以上展開成三格以上——快裂開時先換到能當主格的鏡頭、定住的先別換；小格排不出來的地方（獵物兩側都是牆）不一直抱著同一鏡等，最多 8 秒就換', (director, comic) => {
+    const w = comicHunt(director, 900000, { smooth: true, killMs: 6500 }), list = runs(w.frames), many = list.filter(r => r.some(f => f.out.comic.panels.length >= 3)).length; assert.ok(list.length >= 12 && many >= list.length * 0.5, `15 分鐘 ${list.length} 段分格，展開成三格以上 ${many} 段`);
+    const wall = (x, y) => { const a = Math.abs(Math.round(y) - 200); return a < 3 || a > 5; }, tight = world(director, { walkable: wall }); tight.panels = 5; tight.pip = false; tight.mob(7, 201.2, 200); tight.mob(8, 206, 200); tight.director.set(true, tight.tick); let next = 0, id = 7, from = tight.tick; // 兩側 3～5 格外是牆：小格的機位站不住
+    tight.run(240000, t => { if (t >= next) { tight.hit(1, id); next = t + 650; } if (t - from >= 14000) { tight.kill(id); id = 100 + Math.round(t / 14000); tight.mob(id, 201.2, 200); from = t; } });
+    assert.equal(runs(tight.frames).length, 0, '前提：這裡排不出分格'); let held = 0, most = 0, was = null; for (const f of tight.frames) { held = f.d.shot === was && !f.out?.cut ? held + 16 : 0; was = f.d.shot; most = Math.max(most, held); } assert.ok(most <= 9200, `同一鏡抱了 ${(most / 1000).toFixed(1)} 秒`);
+  }],
   ['分格的收：擊殺那一幀合回一格（120 ms 內收完）、低血同一幀合回、手指碰畫面合回、轉成橫式合回；橫式畫面出橫式版型', (director, comic) => {
     const w = comicHunt(director, 200000), list = runs(w.frames); let kills = 0;
     for (const r of list) { const end = r.at(-1), next = w.frames[w.frames.indexOf(end) + 1]; if (end.out.comic.beat === 'merge') kills++; assert.ok(!next?.out?.comic, '收完那一幀之後還有分格'); }

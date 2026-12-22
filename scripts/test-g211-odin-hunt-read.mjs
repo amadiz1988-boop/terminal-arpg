@@ -35,6 +35,7 @@ const MUTANTS = [
   ['怪物視角', '眼睛固定貼地 0.45 格', 'clamp(bulk(foe)[1] * 0.7, 0.85, 1.9)]', '0.45]'],
   ['怪物視角', '眼睛不看前面的地面', '...[0.4, 0.8, 1.2].map(k => ground(f[0] + d[0] * k, f[1] + d[1] * k))', '-99'],
   ['怪物視角', '收尾用切的', 't.glide = glidePlan(t, now); return t; };\n  // 退開時', 't.glide = null; return t; };\n  // 退開時'],
+  ['怪物視角', '牠死了就馬上放出來', 'attackers.delete(event.id);\n        if (event.id === self)', 'attackers.delete(event.id); if (hidden === event.id) unhide();\n        if (event.id === self)'],
   ['怪物視角', '牠一退開就冒出來', '(last && flat(last.eye, q) > 2.6)', 'true'],
   ['怪物視角', '牠突然整張出現（不淡入）', 'const k = (now - veil) / 300;', 'const k = 1;'],
   ['怪物視角', '大隻的怪收尾不退遠、不讓開', 'posts = [0.38, 0.65, 0.9].map(', 'posts = [0].map('],

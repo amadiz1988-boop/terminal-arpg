@@ -151,6 +151,7 @@ const DIRECTOR_MUTANTS = [
   ['分格（camera-polish 4）：收完一幀就放回原大小', 'crop = cell ? crop : cutNow ? 1 : Math.min(1, crop + dt * 0.0012);', 'crop = cell ? crop : 1;'],
   ['分格（camera-polish 4）：塞不下也不縮小', '/ (box[3] - box[2])), 0.4, 1));', '/ (box[3] - box[2])), 1, 1));'],
   ['分格（camera-polish 4）：還在滑就裂開（主格一路動）', '&& settled(now) &&', '&&'],
+  ['分格（camera-polish 4）：小格排不出來就一直抱著同一鏡', 'comicSoon(tick) && hold < HUNT.maxShotMs ?', 'comicSoon(tick) ?'],
   ['分格（camera-polish 4）：弧在轉、遠景也當主格', "const mainable = t => Boolean(t?.push) && t.key !== 'B5' && !t.pov;", 'const mainable = t => Boolean(t);'],
   ['分格（camera-polish 4）：快裂開時照常換鏡（排不到五格）', 'const comicSoon = now => comicTime(now, true) || comicTime(now);', 'const comicSoon = () => false;'],
   ['分格：機位不看可走格', 'const v = roleView(role, c0, side), ok = Boolean(v) && walkable(Math.round(v.eye[0]), Math.round(v.eye[1])) &&', 'const v = roleView(role, c0, side), ok = Boolean(v) &&'],

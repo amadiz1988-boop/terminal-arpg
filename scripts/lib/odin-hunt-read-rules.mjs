@@ -110,6 +110,10 @@ export const READ_RULES = [
         if (w.frames.slice(end, end + 200).some(g => g.d.shot !== 'G:N6c')) return;
         const at = g => w.frames.find(x => x.at >= g.at), gap = v => { const g = at(v).out.main.eye; return Math.hypot(g[0] - e[0], g[1] - e[1]); };
         faded++; assert.ok(back.length >= 10 && back[0].fade < 0.1 && gap(back[0]) >= 2.5, `牠在離鏡頭 ${back[0] ? gap(back[0]).toFixed(1) : '—'} 格時就冒出來（不透明 ${back[0]?.fade}）`); assert.ok(back.every((v, j) => !j || v.fade >= back[j - 1].fade) && back.at(-1).at - back[0].at <= 360 && (back.at(-1).fade === 1 || w.veils.some(v => v.id === id && !v.there && v.at > back[0].at)), '淡回來要一路變清楚、0.3 秒內完成（淡到一半被打死移除的除外）'); });
+      // 正在牠眼睛裡時把牠打死、接著就起飛離場：牠倒下的 1.5 秒還在場上，一樣不准貼著鏡頭突然冒出來
+      { const v = world(mod, { smooth: true, upshot: false, body: j => (j === 'hero' ? FOOT : SIZE[j]) }); let id = 700, next = 0, from = v.tick, died = null; v.mob(id, 201.2, 200, job); v.pip = false; v.director.set(true, v.tick); // pip 關＝先不離場，打死那一刻才開：0.9 秒後就起飛
+        for (let i = 0; i < 30000 && !died; i++) { v.run(16, t => { if (t >= next) { v.hit(1, id); next = t + 650; } if (t - from >= 9000) { v.kill(id); v.mob(++id, 201.2, 200, job); from = t; } }); if (v.tick > 60000 && v.frames.at(-1).d.shot === 'N6' && v.frames.at(-40)?.d.shot === 'N6') { died = { at: v.tick, eye: v.frames.at(-1).out.main.eye }; v.pip = true; v.event({ e: 'out', id, why: 1 }); } }
+        assert.ok(died, `${job}：前提，耐打的怪身上播過怪物視角`); v.run(1500); v.mobs.delete(id); v.run(2000); assert.ok(v.frames.some(q => q.at > died.at && q.d.departing), `${job}：前提，打死之後起飛`); for (const x of v.veils.filter(q => q.at > died.at && !q.on && q.there)) { const g = v.frames.find(q => q.at >= x.at), far = Math.hypot(g.out.main.eye[0] - died.eye[0], g.out.main.eye[1] - died.eye[1]); assert.ok(far >= 2.5 || g.out.cut, `${job}：打死之後 ${x.at - died.at} 毫秒，牠在離鏡頭 ${far.toFixed(1)} 格時冒出來（不透明 ${x.fade}、${g.d.shot}）`); } }
       assert.ok(runs >= 2 && slid >= 1 && faded >= 1, `${job}：前提，怪物視角 ${runs} 次、滑出 ${slid} 次、看著牠淡回來 ${faded} 次`); }
   }],
 ];
