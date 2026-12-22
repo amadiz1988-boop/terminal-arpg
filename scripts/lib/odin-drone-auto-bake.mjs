@@ -1,11 +1,12 @@
 // G8L-211 城鎮自動探索：烘焙分析（只在建置機跑，不進手機 bundle）。g211-drone-auto PLAN r3 §3 的主體判定照舊；g211-town-auto 起鏡頭全部在手機現場排，
 // 表只留兩樣：①主體：獨一無二的大模型、噴水池、城堡、教堂、鐘樓、城門、拱門、橋、宮殿、亭、雕像（重複出現的同款房屋不收）和它的正面；
+// ③地面標記（kindsOf）：4×4 格一塊，1＝黑地（最外圈光照全黑的邊；整片黑的貼圖飛行時不畫）、2＝房子與地標、3＝牆與樹；運鏡用它避開黑面、避開只剩城牆與天空的畫面。
 // ②門洞：可走、上面有屋頂、淨空夠空拍機平飛穿過、兩頭都通的直線（gatesOf）。
 // 原廠對照：RO 客戶端的地圖沒有任何地標／鏡頭資料（只有 RSW 模型清單，Loaders/World.js:190-205）；模型分類照畫面增強烘焙同一做法，看原廠 RSM 檔名
 //   （韓文就是物件名，bake-odin-gfx-scene.mjs:3-5）。柱高圖、飛行框都 import 手動空拍機同一份函式（odin-drone.mjs），不另寫一套。
 import { DRONE, EMPTY, dilate } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
 
-export const ALGO = 'town-auto-3'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
+export const ALGO = 'town-auto-4'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
 export const BAKE = Object.freeze({
   frontSpread: 60, // 正面 ±60°（r4 使用者：要拍到正面）
   buildingMinR: 6, // 建築類（宮殿、教堂、店、公會…）外接圓半徑 < 6 格不當主體
@@ -60,7 +61,7 @@ export function decodeRaw(raw) {
   const bin = (s, T) => { const b = Buffer.from(s, 'base64'); return new T(b.buffer, b.byteOffset, b.byteLength / T.BYTES_PER_ELEMENT); };
   const ground = typeof raw.ground === 'string' ? bin(raw.ground, Float32Array) : raw.ground, top = typeof raw.top === 'string' ? bin(raw.top, Int16Array) : raw.top;
   const types = typeof raw.types === 'string' ? bin(raw.types, Uint8Array) : raw.types, under = typeof raw.under === 'string' ? bin(raw.under, Int16Array) : raw.under;
-  return { ...raw, ground, top, types, under };
+  return { ...raw, ground, top, types, under, dark: typeof raw.dark?.dark === 'string' ? { ...raw.dark, dark: bin(raw.dark.dark, Uint8Array) } : raw.dark };
 }
 
 // 世界查詢（實體座標：格中心是整數；柱子 0.5 格一根，同 odin-drone.mjs pillarAt）
@@ -203,14 +204,52 @@ export function gatesOf(raw, w) {
   return out;
 }
 
+// GND 的地面格（2×2 GAT 格一片）：光照幾乎全黑、或緊鄰地圖外緣或空洞而且光照圖有一成以上全黑的＝1（最外圈那條黑邊）。
+// 整片黑的 BLACK／BACKSIDE 貼圖不算：飛行時不畫（odin-hunt-stage.mjs hideVoid），看到的是後面的天空。
+// 沒有上面那片的洞不算：畫出來是天空色，不是黑的（用樣片像素對過，REPORT「黑面」）。讀法照 Legacy Loaders/Ground.js（header、貼圖名、光照、tile 40 bytes、surface 28 bytes）。
+// bytesOf(name)：素材位元組。回傳 { w, h, dark }
+export function darkTiles(buf, bytesOf) {
+  let p = 6; const u = () => { const v = buf.readUInt32LE(p); p += 4; return v; };
+  const w = u(), h = u(); p += 4; const n = u(), len = u(), tex = [];
+  for (let i = 0; i < n; i++, p += len) { const s = buf.subarray(p, p + len), z = s.indexOf(0); tex.push(s.subarray(0, z < 0 ? len : z).toString('latin1')); }
+  const lights = u(), per = u() * u() * u(), L = p; p += lights * per * 4; const tiles = u(), T = p; p += tiles * 40; const S = p, seen = new Map();
+  const bright = name => { if (!seen.has(name)) seen.set(name, luma(bytesOf(`data/texture/${name.split(String.fromCharCode(92)).join('/')}`))); return seen.get(name); };
+  const dark = new Uint8Array(w * h), none = i => { const up = buf.readInt32LE(S + i * 28 + 16); return up < 0 || up >= tiles; };
+  const rim = i => { const x = i % w, y = (i - x) / w; return x === 0 || y === 0 || x === w - 1 || y === h - 1 || none(i - 1) || none(i + 1) || none(i - w) || none(i + w); };
+  for (let i = 0; i < dark.length; i++) {
+    if (none(i)) continue;
+    const t = T + buf.readInt32LE(S + i * 28 + 16) * 40, l = buf.readUInt16LE(t + 34); let sum = 0, pitch = 0; if (l < lights) for (let k = 0; k < per; k++) { const v = buf[L + l * per * 4 + k]; sum += v; if (v < 16) pitch++; } else sum = 255 * per;
+    dark[i] = bright(tex[buf.readUInt16LE(t + 32)]) >= 5 && ((sum / per < 12) || (pitch > per * 0.1 && rim(i))) ? 1 : 0;
+  }
+  return { w, h, dark };
+}
+// BMP（8 或 24 位元）的平均亮度；讀不到、不是 BMP 當成亮的（不擋）
+export function luma(b) {
+  if (!b || b[0] !== 0x42) return 255;
+  const off = b.readUInt32LE(10), pal = 14 + b.readUInt32LE(14), w = b.readInt32LE(18), h = Math.abs(b.readInt32LE(22)), bpp = b.readUInt16LE(28), row = Math.ceil((w * bpp) / 32) * 4; let s = 0, n = 0;
+  if (bpp !== 8 && bpp !== 24) return 255;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2, n++) { const i = bpp === 8 ? pal + b[off + y * row + x] * 4 : off + y * row + x * 3; s += 0.11 * b[i] + 0.59 * b[i + 1] + 0.3 * b[i + 2]; }
+  return s / n;
+}
+export function kindsOf(raw, w) {
+  const C = 4, cw = Math.ceil(raw.W / C), ch = Math.ceil(raw.H / C), out = new Uint8Array(cw * ch);
+  const mark = (box, v, grow) => { for (let j = Math.max(0, Math.floor((box[1] - grow) / C)); j <= Math.min(ch - 1, Math.floor((box[3] + grow) / C)); j++) for (let i = Math.max(0, Math.floor((box[0] - grow) / C)); i <= Math.min(cw - 1, Math.floor((box[2] + grow) / C)); i++) if (v === 2 || out[j * cw + i] !== 2) out[j * cw + i] = v; };
+  if (raw.dark) for (let y = 0; y < raw.dark.h; y++) for (let x = 0; x < raw.dark.w; x++) { // 水面蓋住的、有房子蓋住的洞看不到
+    const gx = x * 2 + 0.5, gy = y * 2 + 0.5; if (raw.dark.dark[y * raw.dark.w + x] && !(Number.isFinite(raw.water) && w.cellG(gx, gy) <= raw.water + 0.01) && w.solid(gx, gy) - w.cellG(gx, gy) < 1) mark([gx, gy, gx, gy], 1, 0);
+  }
+  for (const i of raw.inst) { const [x0, y0, x1, y1, , h1] = i.box, hgt = h1 - w.cellG((x0 + x1) / 2, (y0 + y1) / 2); if (!(hgt >= 3 && hgt < 1e4)) continue; mark([x0, y0, x1, y1], (classify(i.name) || HOUSE.test(i.name)) && hgt >= 5 && Math.min(x1 - x0, y1 - y0) >= 4 ? 2 : 3, 1.5); }
+  return { cw, runs: rle(out) };
+}
+const rle = a => { const out = []; for (let i = 0; i < a.length;) { let n = 1; while (i + n < a.length && a[i + n] === a[i]) n++; out.push(a[i] + n.toString(36)); i += n; } return out.join(','); };
+
 export function bakeMap(map, rawIn, over = {}) {
-  const raw = decodeRaw(rawIn), w = worldOf(raw), subjects = subjectsOf(raw, w, over).map(s => ({ ...s, ...frontOf(s, w) })), gates = gatesOf(raw, w);
-  return { w, subjects, gates, report: { summary: { subjects: subjects.length, tiers: [3, 2, 1].map(t => subjects.filter(s => s.tier === t).length), gates: gates.length },
+  const raw = decodeRaw(rawIn), w = worldOf(raw), subjects = subjectsOf(raw, w, over).map(s => ({ ...s, ...frontOf(s, w) })), gates = gatesOf(raw, w), kinds = kindsOf(raw, w);
+  return { w, subjects, gates, kinds, report: { summary: { subjects: subjects.length, tiers: [3, 2, 1].map(t => subjects.filter(s => s.tier === t).length), gates: gates.length },
     subjects: subjects.map(s => ({ label: s.label, kind: s.kind, tier: s.tier, at: [Math.round(s.x), Math.round(s.y)], R: +s.R.toFixed(1), H: +s.H.toFixed(1), front: s.front, spread: s.spread, names: s.names })), gates: gates.map(g => g.map(v => (typeof v === 'number' ? +v.toFixed(1) : v))) } };
 }
 const q1 = v => Math.round(v * 10) / 10;
-export function encodeTable(map, { subjects, gates }, src) {
-  return { schema: 'odin-drone-auto/2', map, algo: ALGO, src,
+export function encodeTable(map, { subjects, gates, kinds }, src) {
+  return { schema: 'odin-drone-auto/3', map, algo: ALGO, src,
     // 主體：[種類, 名稱, 重要度, x, y, z, R, H, 正面方位, 正面範圍, 地面]；門洞：[x0, y0, x1, y1, 地面, 洞頂能飛多高]
-    subjects: subjects.map(s => [s.kind, s.label, s.tier, q1(s.x), q1(s.y), q1(s.z), q1(s.R), q1(s.H), s.front, s.spread, q1(s.g)]), gates: gates.map(g => g.slice(0, 6).map(q1)) };
+    subjects: subjects.map(s => [s.kind, s.label, s.tier, q1(s.x), q1(s.y), q1(s.z), q1(s.R), q1(s.H), s.front, s.spread, q1(s.g)]), gates: gates.map(g => g.slice(0, 6).map(q1)), kinds: [kinds.cw, kinds.runs] }; // kinds：[一列幾塊, 連續長度編碼（類別＋長度的 36 進位）]
 }

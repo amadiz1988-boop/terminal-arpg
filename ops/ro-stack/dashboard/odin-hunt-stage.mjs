@@ -23,6 +23,7 @@ import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Models from './vendor/rbl/Renderer/Map/Models.js';
 import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
+import WebGL from './vendor/rbl/Utils/WebGL.js';
 import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
@@ -34,6 +35,28 @@ import { createPanes } from './odin-hunt-panes.mjs';
 import { trackGlState } from './odin-gfx.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxTop, createGyro, GYRO } from './odin-drone.mjs';
 import { createAutoPilot, decodeTable, noteOpen, readOpen, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
+
+// 地圖外圈的純黑地面（BLACK／BACKSIDE 貼圖，中控 12/22「不准露出黑面」）：空拍機開著時不畫，露出後面的天空與地平線霧色——原廠「沒有地面」的格子本來就是這樣顯示；
+// 人物視角照原廠畫。做法同 odin-rbl-sprite-smooth.mjs：包 WebGL.createShaderProgram、加一個自己的 uniform，不改 vendor；模組載入時就包（在 odin-gfx 之內層，它比對的是原文）。
+// 中心是純黑、而且斜向 12 個貼圖點外至少一處也是純黑才算（一格貼圖 256 點；地面花紋裡的小黑點不會破洞）。編不過就用原文（黑面照舊，路線仍會避開）。
+const voids = { program: null, on: false };
+export function hideVoid(fs) {
+  const at = 'if (textureSample.a < 0.1)', head = 'uniform sampler2D uTileColor;';
+  if (typeof fs !== 'string' || fs.split(at).length !== 2 || fs.split(head).length !== 2) return null;
+  const fn = 'float g211Black(vec2 uv) { vec3 c = texture(uDiffuse, uv).rgb; return step(max(c.r, max(c.g, c.b)), 0.012); }';
+  const far = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => `g211Black(vTextureCoord.st + vec2(${x}.0, ${y}.0) * g211Px)`).join(' + ');
+  return fs.replace(head, `${head} uniform float uG211Void; ${fn}`).replace(at, `vec2 g211Px = 12.0 / vec2(textureSize(uDiffuse, 0)); if (textureSample.a < 0.1 || (uG211Void > 0.5 && g211Black(vTextureCoord.st) > 0.5 && ${far} > 0.5))`);
+}
+function setVoid(on) {
+  voids.on = on; const gl = Renderer.gl, loc = voids.program?.uniform?.uG211Void; if (!gl || !loc) return;
+  try { const was = gl.getParameter(gl.CURRENT_PROGRAM); gl.useProgram(voids.program); gl.uniform1f(loc, on ? 1 : 0); gl.useProgram(was); } catch { /* 換環境中 */ }
+}
+const compile = WebGL.createShaderProgram;
+WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
+  const x = hideVoid(fs);
+  if (x) try { voids.program = compile.call(this, gl, vs, x, ...rest); if (voids.on) setVoid(true); return voids.program; } catch { voids.program = null; }
+  return compile.call(this, gl, vs, fs, ...rest);
+};
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
@@ -139,16 +162,16 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       if (!(W > 0 && H > 0)) return;
       // 水面：RSW 的水位（MapRenderer.water，World.js compile；GL 的 Y 往下為正，所以高＝−level），有水的圖才算（onGroundComplete 的 vertCount）。
       const water = MapRenderer.water?.vertCount > 0 && Number.isFinite(MapRenderer.water.level) ? -MapRenderer.water.level : -Infinity;
-      const ground = new Float32Array(W * H), walk = [W, H, -1, -1];
+      const ground = new Float32Array(W * H), walk = [W, H, -1, -1], cw = Math.ceil(W / 8), lit = new Uint8Array(cw * Math.ceil(H / 8)); // lit：8 格一塊，有可走的格子
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         ground[y * W + x] = Altitude.getCellHeight(x, y);
-        if (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) { if (x < walk[0]) walk[0] = x; if (y < walk[1]) walk[1] = y; if (x > walk[2]) walk[2] = x; if (y > walk[3]) walk[3] = y; }
+        if (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) { if (x < walk[0]) walk[0] = x; if (y < walk[1]) walk[1] = y; if (x > walk[2]) walk[2] = x; if (y > walk[3]) walk[3] = y; lit[(y >> 3) * cw + (x >> 3)] = 1; }
       }
       const box = bounds(walk[2] >= 0 ? walk : [0, 0, W - 1, H - 1], W, H);
       let gMax = -Infinity, gMin = Infinity;
       for (let y = Math.floor(box.y0); y <= box.y1; y++) for (let x = Math.floor(box.x0); x <= box.x1; x++) gMax = Math.max(gMax, ground[y * W + x], water);
       for (let i = 0; i < ground.length; i++) if (ground[i] < gMin) gMin = ground[i]; // r2 ②：畫面不露白用的地面平面（全圖最低，保守）
-      pending = { W, H, box, gMax, gMin: Number.isFinite(gMin) ? gMin : 0, water };
+      pending = { W, H, box, gMax, gMin: Number.isFinite(gMin) ? gMin : 0, water, lit, cw };
       if (!worker || jobStats.error === 'worker') { coarse(); return; }
       const t1 = performance.now(), copy = buffer.slice(); // 複製不轉移：odin-gfx.mjs 會留著 modelsData 晚點建頂點表
       jobStats.scanMs = Math.round(t1 - t0); jobStats.sliceMs = Math.round(performance.now() - t1);
@@ -162,8 +185,13 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     return addAnimated.call(this, gl, data);
   };
   const animMax = () => anims.reduce((v, b) => Math.max(v, b[4]), -Infinity);
+  function kind(x, y) { // 自動探索沒有烘焙表時的粗估（表在 odin-drone-auto.mjs decodeTable）
+    const i = Math.floor(x / 8), j = Math.floor(y / 8); if (top && top[Math.round(y) * topW + Math.round(x)] - Altitude.getCellHeight(x, y) > 5) return 2;
+    for (let b = j - 2; b <= j + 2; b++) for (let a = i - 2; a <= i + 2; a++) if (a >= 0 && a < col.cw && col.lit[b * col.cw + a]) return 0;
+    return 1;
+  }
   const drone = createDrone({ aspect: () => Renderer.width / Math.max(1, Renderer.height), auto: { createAutoPilot, walkers, recentOpen: () => readOpen(globalThis.localStorage), noteOpen: name => noteOpen(globalThis.localStorage, name) },
-    world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(col.coarse ? col.coarse(x, y) : pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax, gMin: col.gMin, map: { W: col.W, H: col.H } } : null) });
+    world: () => (col ? { ground: (x, y) => Math.max(safe(() => Altitude.getCellHeight(x, y), 0), col.water), pillar: (x, y) => Math.max(col.coarse ? col.coarse(x, y) : pillarAt(col.topR, col.W, col.H, x, y), boxTop(anims, x, y)), topMax: Math.max(col.topMax, animMax()), box: col.box, gMax: col.gMax, gMin: col.gMin, map: { W: col.W, H: col.H }, kind } : null) });
   // 進入前的鏡頭、鏡片、遮蔽淡化（PLAN 驗收 16：結束後全部還原）。遮蔽淡化照原廠第一人稱的規則關掉（OccluderFade.js:98；PLAN §1.1），只在還是我們設的 off 時才還原。
   let before = null, fadeWas = null, note = null, noteTimer = null, landed = false; // landed：舞台自己結束的（頁面接著會關沉浸鈕，鏡頭已還原，不再重設）
   const fadeOff = () => { if (fadeWas === null) { fadeWas = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; } };
@@ -198,7 +226,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     const from = back ?? { eye: heroView(t).eye, yaw: Camera.angle[1], pitch: Camera.angle[0], fov: Renderer.vFov };
     drone.start(back ? back.eye : heroView(t, DRONE.fov).eye, from.yaw, from.pitch, frameTime(), { eye: [...from.eye], yaw: from.yaw, pitch: from.pitch, fov: from.fov }); // r3：空拍機用畫面幀時間（見 droneFrame）
     drone.explore(true); // 按鈕第一段＝自動探索
-    landed = false; fadeOff(); emit(true);
+    landed = false; fadeOff(); setVoid(true); emit(true);
     return true;
   }
   // 霧（PLAN §3.3 風險條）：Legacy 的霧距離從眼睛算（地面／模型／精靈著色器都讀 MapRenderer.fog.near／far，例 AnimatedModels.js:846-847），畫面增強的
@@ -220,7 +248,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   function droneEnd(auto) {
     if (!drone.on()) return;
     const told = drone.landing();
-    drone.stop(); wanted = false; landed = auto; fadeBack(); fogDown();
+    drone.stop(); wanted = false; landed = auto; fadeBack(); fogDown(); setVoid(false);
     if (note) { note.hidden = true; clearTimeout(noteTimer); }
     if (before) { Camera.angle.set(before.angle); Camera.angleFinal.set(before.angleFinal); Camera.zoom = before.zoom; Camera.zoomFinal = before.zoomFinal; project(before.fov); before = null; }
     if (Session.Entity) Camera.setTarget(Session.Entity);

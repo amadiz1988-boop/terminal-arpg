@@ -435,8 +435,8 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
   }
   // ---- 自動探索：位置照自動駕駛的滑軌走（同一套碰撞再過一次），玩家操作只換「看哪裡」
   const eyeFov = () => (zoom > 1.0005 ? lens(cot(DRONE.fov) * zoom) : DRONE.fov);
-  // 不露白：畫面上緣五點、兩側三段、下緣兩角的視線都落在地圖內（或地平線那一圈，seen）。邊界地面高高低低，而且俯看時越下面的列張得越開，所以上緣中間和兩側也要查，不能只查四角
-  const TOP = [[-1, 1], [-0.5, 1], [0, 1], [0.5, 1], [1, 1], [-1, 0.6], [1, 0.6], [-1, 0.2], [1, 0.2], [-1, -0.2], [1, -0.2], [-1, -1], [1, -1]];
+  // 不露白：畫面上緣九點、兩側四段、下緣兩角的視線都落在地圖內（或地平線那一圈，seen）。邊界地面高高低低，而且俯看時越下面的列張得越開，所以上緣中間和兩側也要查，不能只查四角
+  const TOP = [[-1, 1], [-0.75, 1], [-0.5, 1], [-0.25, 1], [0, 1], [0.25, 1], [0.5, 1], [0.75, 1], [1, 1], [-1, 0.8], [1, 0.8], [-1, 0.6], [1, 0.6], [-1, 0.2], [1, 0.2], [-1, -0.2], [1, -0.2], [-1, -1], [1, -1]];
   const clearOf = (w, eye, yaw, pitch) => { if (!w.rect) return true; w.edge ??= { ...w.rect, ground: (rim ??= rimOf(w.ground, w.rect)) }; return TOP.every(([sx, sy]) => seen(eye, ray(yaw, pitch, sx, sy, aspect()), w.g0, w.edge)); };
   function floorOf(w, yaw, eye = cam) { // 同 pitchFloor 的二分搜尋，判定換成上面那一個
     let lo = DRONE.pitchMin, hi = DRONE.pitchMax; if (!w.rect) return lo;
@@ -446,7 +446,7 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
   function touch() { if (!exploring || !pose) return; if (!hand) autoStats.hands++; if (!hand || clock - hand.at > DRONE.handIdle) { yawT = pose.yaw; pitchT = pose.pitch; } hand = { at: clock, diff: null }; } // 放手後正在滑回去時再碰：從現在的角度接
   function pilotStart(w) {
     const solid = w.solid ?? w.pillar, open = { ...w, pillar: () => -Infinity }, whole = { ...w, pillar: solid };
-    const view3 = { ground: w.ground, pillar: solid, floor: (x, y, h) => floorAt(inGate(table?.gates, x, y, h) ? open : whole, x, y, h) + 0.2, ceil: (x, y) => (w.ceilAt ? w.ceilAt(x, y) : w.hTop), box: h => (w.boxAt ? w.boxAt(Math.max(h, w.g0)) : w.box), pitchMin: (eye, yaw) => floorOf(w, yaw, eye), clear: (eye, yaw, pitch) => clearOf(w, eye, yaw, pitch), walkers: () => auto.walkers?.() ?? [] };
+    const view3 = { size: w.map ?? { W: 1e4, H: 1e4 }, aspect: aspect(), kind: w.kind ?? ((x, y) => (solid(x, y) > w.ground(x, y) + 5 ? 2 : 0)), ground: w.ground, pillar: solid, floor: (x, y, h) => floorAt(inGate(table?.gates, x, y, h) ? open : whole, x, y, h) + 0.2, ceil: (x, y) => (w.ceilAt ? w.ceilAt(x, y) : w.hTop), box: h => (w.boxAt ? w.boxAt(Math.max(h, w.g0)) : w.box), pitchMin: (eye, yaw) => floorOf(w, yaw, eye), clear: (eye, yaw, pitch) => clearOf(w, eye, yaw, pitch), walkers: () => auto.walkers?.() ?? [] };
     pilot = auto.createAutoPilot(table, { world: view3, seed: auto.seed?.(), avoid: auto.recentOpen?.() ?? [] });
     pilot.start({ eye: [...cam], vel: [...camV], yaw: pose.yaw, pitch: Math.max(pose.pitch, floorOf(w, pose.yaw)) }, clock);
   }
@@ -456,8 +456,8 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
     const s = pilot.sample(clock);
     if (Math.hypot(...s.eye.map((v, i) => v - cam[i])) > 3) shift ??= { from: view ?? look([...cam], pose.yaw, pose.pitch), t: 0, T: DRONE.intro }; // 起點被挪到能飛的地方：畫面用滑的過去
     if (pilot.opening() && !pilot.noted) { pilot.noted = true; auto.noteOpen?.(pilot.opening()); }
-    const lowest = floorAt(inGate(table?.gates, ...s.eye) ? { ...w, pillar: () => -Infinity } : w, ...s.eye), h = Math.max(s.eye[2], lowest); if (h > s.eye[2]) autoStats.blocked++; // 排路時整條驗過，這裡不該發生；真的低於地面或屋頂就抬上去並記下來
-    cam = [s.eye[0], s.eye[1], h]; camV = s.vel;
+    const lowest = floorAt(inGate(table?.gates, ...s.eye) ? { ...w, pillar: () => -Infinity } : w, ...s.eye), h = s.eye[2]; if (h < lowest - 0.01) autoStats.blocked++; // 排路時每 1/80 秒驗過；兩點之間擦到加寬 1.5 格的那一圈不是真的碰到牆，只記下來（硬抬會讓畫面跳）
+    cam = [...s.eye]; camV = s.vel;
     pose = { ...pose, x: cam[0], y: cam[1], h, vx: camV[0], vy: camV[1], vh: camV[2] };
     const auto0 = { yaw: s.yaw, pitch: s.pitch };
     if (hand && drag?.moved) hand.at = clock; // 手指還按著：不算放手

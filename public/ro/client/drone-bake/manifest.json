@@ -3,199 +3,199 @@
  "maps": {
   "alberta": {
    "file": "alberta.json",
-   "sha256": "6b9e12f8e33be78ff1baf06940b4d38e39bb1b4dbddc41bb0b0d0593d0511f9f",
-   "bytes": 505,
-   "src": "8ee6a72a9f1af560",
-   "algo": "town-auto-3"
+   "sha256": "2b14561cff257ed6c7928d2342b58f7dec026c1a99bb5de3b290914f16a9b5e1",
+   "bytes": 2909,
+   "src": "8ac02eced2c5d981",
+   "algo": "town-auto-4"
   },
   "aldebaran": {
    "file": "aldebaran.json",
-   "sha256": "d2a95d4f6ae5d0231458c5d2782e9818f0cf850c3f094a6d0456706e4e2e2a1d",
-   "bytes": 370,
-   "src": "931335285dd7f12e",
-   "algo": "town-auto-3"
+   "sha256": "cbd663f26216d64882d2b2b44f371ada6477216ef960e6a2cfdc5fa31f12b9b6",
+   "bytes": 2773,
+   "src": "06e29131d4d94404",
+   "algo": "town-auto-4"
   },
   "amatsu": {
    "file": "amatsu.json",
-   "sha256": "49a09febaadd609cb0ce06730e1b4f1c06013676d59db28dbdcf84297dd31df0",
-   "bytes": 1006,
-   "src": "d3041ef513f40e2f",
-   "algo": "town-auto-3"
+   "sha256": "4be45518473216c6f485857bc28800870c8aebcd03390930ea212b7c72d01a67",
+   "bytes": 3477,
+   "src": "9ea2a0832627e96b",
+   "algo": "town-auto-4"
   },
   "ayothaya": {
    "file": "ayothaya.json",
-   "sha256": "fa717e567ad6ed1114c71ea66cee0bf980bfe96f153aca4b19bbbc26f04660ad",
-   "bytes": 573,
-   "src": "0fd108c1cd4c9f62",
-   "algo": "town-auto-3"
+   "sha256": "ffe164c08e1f00b76b199e5e2ed24ca16c7bb744aef074d620d592a300861e80",
+   "bytes": 2985,
+   "src": "c780cad8414f08c8",
+   "algo": "town-auto-4"
   },
   "brasilis": {
    "file": "brasilis.json",
-   "sha256": "80c4331d49a6d60f901b70167c5a8b09049c777ee06489343f802883812649e2",
-   "bytes": 381,
-   "src": "5919591080f066a2",
-   "algo": "town-auto-3"
+   "sha256": "18c7957486f5ddfa0d4a02ca877a212a94e7b67aab2b7c4356e6d11e0f619d31",
+   "bytes": 4027,
+   "src": "3f2a68d0a4c6bc5c",
+   "algo": "town-auto-4"
   },
   "comodo": {
    "file": "comodo.json",
-   "sha256": "aff0ddb8b33e662e1c9888fd5ea0058f32aad647d603df295545bc913a13138c",
-   "bytes": 561,
-   "src": "55baf8d97244df38",
-   "algo": "town-auto-3"
+   "sha256": "1f551c8d2f62cbf0c7c43d513564b4396422be48dde96849d9993da07638be8c",
+   "bytes": 3945,
+   "src": "ef3a7b428d2d4002",
+   "algo": "town-auto-4"
   },
   "dewata": {
    "file": "dewata.json",
-   "sha256": "83221d7b46dffb423083a096f20e1fb213afb4be0960a53a1c068db7daf062a0",
-   "bytes": 453,
-   "src": "e039645d0d290c29",
-   "algo": "town-auto-3"
+   "sha256": "35695e4bd24027e04de051a3c6061698ae7eb8011aada8d7ff5894f4b8b76c38",
+   "bytes": 2334,
+   "src": "1cc86c92cbecf990",
+   "algo": "town-auto-4"
   },
   "einbech": {
    "file": "einbech.json",
-   "sha256": "f00096fbd3651b85ca08de4021f14e0e6d5945f54c1a5c6c3d3b7dd171135c51",
-   "bytes": 492,
-   "src": "33fd5dfbe0a42051",
-   "algo": "town-auto-3"
+   "sha256": "6bced9d078e1f09c0cce044a927807e871544e03429a15f2b5a7699dbeff18c5",
+   "bytes": 2674,
+   "src": "8835acab37d8ee02",
+   "algo": "town-auto-4"
   },
   "einbroch": {
    "file": "einbroch.json",
-   "sha256": "544938b66ddd5a3711c8ad5e6bce9aee572a69c70fc1e49c170e948ed729aa44",
-   "bytes": 888,
-   "src": "753e36e4b903d06a",
-   "algo": "town-auto-3"
+   "sha256": "6c51c30956c8fdb0e0d6d1425deaf67ce489fb8cbb3dabfb3492070e36b854b2",
+   "bytes": 5008,
+   "src": "eb4c6dde831845a1",
+   "algo": "town-auto-4"
   },
   "g8l_hub": {
    "file": "g8l_hub.json",
-   "sha256": "d96fd086c501c62589740e7cf612035c9a071d9f9401f8adf82fbafffb17b476",
-   "bytes": 544,
-   "src": "0aee03dfaafc028e",
-   "algo": "town-auto-3"
+   "sha256": "818bfe0aade128540ce5f800c3f0858889f93a2d98acfcfa8038fae1f5d7d752",
+   "bytes": 4432,
+   "src": "e3e5bd3643ba9466",
+   "algo": "town-auto-4"
   },
   "geffen": {
    "file": "geffen.json",
-   "sha256": "e5fb99707b3c78e9e49f39a2b0531283499171b90cf9ecc787c29fb7cf06fa4b",
-   "bytes": 394,
-   "src": "406ea82c7b41ab6d",
-   "algo": "town-auto-3"
+   "sha256": "57b0e60c36070007afdd73687676f24a2eca1e4802036b65f5275d6f2135c030",
+   "bytes": 1909,
+   "src": "faaaf21d69040cc1",
+   "algo": "town-auto-4"
   },
   "gonryun": {
    "file": "gonryun.json",
-   "sha256": "1e8cd698dafa958b2f2e69f03d9d3b19355123c658a1628df4bcafae5caf19c7",
-   "bytes": 382,
-   "src": "c0d5745c1a7f435b",
-   "algo": "town-auto-3"
+   "sha256": "ee4d4043c1d5008760aae3944cf5c72b037ade879133e99e47c524e50468e84a",
+   "bytes": 2533,
+   "src": "06072ce4884e1a87",
+   "algo": "town-auto-4"
   },
   "harboro1": {
    "file": "harboro1.json",
-   "sha256": "11718186d8dec858da9c9f0d4d72c0b1e59632d353aa763018ffe2f92ed923fe",
-   "bytes": 174,
-   "src": "ad1960fb43343817",
-   "algo": "town-auto-3"
+   "sha256": "5d3148bfb581a0386b995690237274c1f7310f43d389d27ee5c3dbb3f272a6c3",
+   "bytes": 4586,
+   "src": "6b5791d82904b7ee",
+   "algo": "town-auto-4"
   },
   "hugel": {
    "file": "hugel.json",
-   "sha256": "eefbef7c6f3755d337f4fa1eccf0b44ee29080dffa86394e3faee3172dd11bbe",
-   "bytes": 493,
-   "src": "4b5281bd69634655",
-   "algo": "town-auto-3"
+   "sha256": "5966ddc1085d9f5ab530e23e490a6355bc439326b6e7a5f64b54b9d56f9e5299",
+   "bytes": 1862,
+   "src": "85707549b3b1cada",
+   "algo": "town-auto-4"
   },
   "izlude": {
    "file": "izlude.json",
-   "sha256": "23c3c6006bbbf298a01b48cc37e62b0f48dcb4e9a0282a59da9d2f3a5df34bb0",
-   "bytes": 506,
-   "src": "08f06503b57be1f1",
-   "algo": "town-auto-3"
+   "sha256": "6bc34c28c1c1d79d5250661267d9135b502aa182ddbd7d3b06fae138480984bf",
+   "bytes": 2054,
+   "src": "e47c0a1251414ac9",
+   "algo": "town-auto-4"
   },
   "lighthalzen": {
    "file": "lighthalzen.json",
-   "sha256": "e0d4537fccb72710279b109465cc659cfed24f853f567cf2b42464af4e416200",
-   "bytes": 659,
-   "src": "d114c8ecad7f2872",
-   "algo": "town-auto-3"
+   "sha256": "05b756f93893bf0eb11bb1506116b0ca66073825c7123db48157004c96d32be5",
+   "bytes": 5393,
+   "src": "4bdb42b4aeb58f5c",
+   "algo": "town-auto-4"
   },
   "louyang": {
    "file": "louyang.json",
-   "sha256": "d550da9c74b9cc3a27c8fa38ff3f20454ac03a215ccbfcba950cac8d717f35de",
-   "bytes": 515,
-   "src": "e454c8dd89c027d1",
-   "algo": "town-auto-3"
+   "sha256": "6d8b993eb8050bb8eccf1074cf26cb79321a5d5d9bde50d4f3a1489a711fa386",
+   "bytes": 4317,
+   "src": "b48988dc9ab7ef2c",
+   "algo": "town-auto-4"
   },
   "malaya": {
    "file": "malaya.json",
-   "sha256": "6aeddd571cb3b04d902a7daac5733d060e1efd330b9d1255b8645cdfcf66daf3",
-   "bytes": 523,
-   "src": "9e0feb02cfaad301",
-   "algo": "town-auto-3"
+   "sha256": "905aa7186465fbc20068429165f9e8b5f14b1c22813ec0475cd378005c8f3607",
+   "bytes": 5103,
+   "src": "f52a99f9f741524b",
+   "algo": "town-auto-4"
   },
   "moc_ruins": {
    "file": "moc_ruins.json",
-   "sha256": "62b828b7b77a574dab6d84a31d18d7a2d22db1aaa8c4b4f8e817c4de4f178f04",
-   "bytes": 230,
-   "src": "0e56f5eb17aff3ca",
-   "algo": "town-auto-3"
+   "sha256": "62c30bf673a2f96fa636403587a13c030a510c0408b5760d23138dd7620b4f0b",
+   "bytes": 1342,
+   "src": "c6c297e82c998fd6",
+   "algo": "town-auto-4"
   },
   "morocc": {
    "file": "morocc.json",
-   "sha256": "a8048a9dfab2d3eaf71f0a2b58cbc8018fe0fdb1b67a6c94d64c192ad778be8d",
-   "bytes": 828,
-   "src": "69b7754f0ca51025",
-   "algo": "town-auto-3"
+   "sha256": "5b45d25dea2ebe6d749c75aa8a514783ed43bde03b492e6cb4f0360f72dc9b19",
+   "bytes": 4073,
+   "src": "45e6941533197d99",
+   "algo": "town-auto-4"
   },
   "moscovia": {
    "file": "moscovia.json",
-   "sha256": "d75b7267356d2ab8e0bb52a1b260c9647675ce66e6655b809267c6debd97be16",
-   "bytes": 178,
-   "src": "22cd9f3e914dfe9e",
-   "algo": "town-auto-3"
+   "sha256": "14ab1c2f4bbfcfff9a1a8365ae47b4f4d20245f589ec243dda1cf95d4062cbfe",
+   "bytes": 1320,
+   "src": "d47cc0ab9f54b46e",
+   "algo": "town-auto-4"
   },
   "pay_arche": {
    "file": "pay_arche.json",
-   "sha256": "7ff26358feaf73ee5e24a9968efcd15b81bb1f80d8a767a5ad116147f14de49a",
-   "bytes": 403,
-   "src": "03ca6a78518ef1db",
-   "algo": "town-auto-3"
+   "sha256": "1717192985afab5573ec4564cf82dc2501c0977771f1159086159d33201d576a",
+   "bytes": 1474,
+   "src": "68b6c030f17d7bbb",
+   "algo": "town-auto-4"
   },
   "payon": {
    "file": "payon.json",
-   "sha256": "a63f8051319b07baee3129092beff6f80e9843786ce55c118c5466eafdbcd870",
-   "bytes": 804,
-   "src": "8b0795957a1889f7",
-   "algo": "town-auto-3"
+   "sha256": "234f7d3802562659bae98134c2d51a0c4b3e287e8d4e02d332a550bb789144e1",
+   "bytes": 3406,
+   "src": "2df4e3ff8d283954",
+   "algo": "town-auto-4"
   },
   "prontera": {
    "file": "prontera.json",
-   "sha256": "53cd1370d9f1975390bbdda0bfe4a4d432ef3a821ec8d419c6d493d43e50ed1d",
-   "bytes": 830,
-   "src": "80897109aec102d3",
-   "algo": "town-auto-3"
+   "sha256": "48405d94b73c5c04309499c33d466400622cdc5b9fa9367f7acce6d058400584",
+   "bytes": 5257,
+   "src": "31321e7e2a9d2aa5",
+   "algo": "town-auto-4"
   },
   "rachel": {
    "file": "rachel.json",
-   "sha256": "366157c1519810d2115e6b6ea9f37a835f5ae2416f92b69e0995f9f2bf2e62ff",
-   "bytes": 834,
-   "src": "279d82b5245d7001",
-   "algo": "town-auto-3"
+   "sha256": "e5e17a63a36cd5e8d6f9d8baabb374ceec3bc179b6a771d68f7b341ee64dbe17",
+   "bytes": 4103,
+   "src": "26cf705318b20b36",
+   "algo": "town-auto-4"
   },
   "umbala": {
    "file": "umbala.json",
-   "sha256": "7c00c7da96184638ee26f23d970186a5fd5f68c539a34db7a688b6969c8fa7b6",
-   "bytes": 289,
-   "src": "701bf87b2faa08f8",
-   "algo": "town-auto-3"
+   "sha256": "1db50c6336b76d4843f51f331416dc9b6dc077a39a6d71ffeef666b9c6c5ff3e",
+   "bytes": 2102,
+   "src": "50c44ee0ae7200ec",
+   "algo": "town-auto-4"
   },
   "veins": {
    "file": "veins.json",
-   "sha256": "522e0d75045e5146703bc59329117df798f800241bbe398d47f4105721bfbe24",
-   "bytes": 375,
-   "src": "50606ed5dd8f4a75",
-   "algo": "town-auto-3"
+   "sha256": "33920ac392778964dfbeb75ac6a50a01dcaf2910b51d8c2e69728b984fc902e2",
+   "bytes": 3085,
+   "src": "627ecf7bbb7fbed0",
+   "algo": "town-auto-4"
   },
   "yuno": {
    "file": "yuno.json",
-   "sha256": "b5570e4b6175cadfc929396e9459acd308d7159d459785c254a5e9aba1dd2596",
-   "bytes": 834,
-   "src": "59743e88bd2c2d5b",
-   "algo": "town-auto-3"
+   "sha256": "52db7840d4b11a4f47afa3328c7a0d6fdfe98dc98b7e9931055fe4ef57748d0d",
+   "bytes": 6239,
+   "src": "b4b19981702e6c58",
+   "algo": "town-auto-4"
   }
  }
 }

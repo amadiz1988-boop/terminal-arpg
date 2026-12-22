@@ -15,7 +15,7 @@ const real = Object.fromEntries(await Promise.all(Object.keys(FILES).map(async k
 // [規則名開頭, 檔, 名稱, 原文（檔內恰一次）, 變異]
 const MUTANTS = [
   ['一鏡到底', 'auto', '驗路只驗到倒數第二秒（最後一秒會撞）', 'for (let n = 0; n < (all.length - 3) * 80; n++) { if (n % 20 === 0) yield;', 'for (let n = 0; n < 0; n++) {'],
-  ['一鏡到底', 'auto', '收尾不管接不接得了保底', '    if (!rest(all).ok) return null;', '    if (false) return null;'],
+  ['一鏡到底', 'auto', '收尾不管接不接得了保底', 'const exit = rest(all, false, true); if (!exit.ok) return null;', 'const exit = { out: [] };'],
   ['一鏡到底', 'drone', '不露白只看平地、不看邊界真地面', 'w.edge ??= { ...w.rect, ground: (rim ??= rimOf(w.ground, w.rect)) };', 'w.edge ??= { x0: -900, y0: -900, x1: 1200, y1: 1200 };'],
   ['防暈與平滑', 'auto', '偏航不限加速度', "turn(want[k - 1].yaw, want[k].yaw), AUTO.yawRate, AUTO.yawAccel)], AUTO.yawAccel); yaw += vy;\n      out.push([...path", "turn(want[k - 1].yaw, want[k].yaw), AUTO.yawRate, AUTO.yawAccel)], 99); yaw += vy;\n      out.push([...path"],
   ['防暈與平滑', 'auto', '偏航上限放寬', 'yawRate: 7,', 'yawRate: 12,'],
@@ -23,8 +23,13 @@ const MUTANTS = [
   ['尺度節奏與變化', 'auto', '拍完近的不拉遠', 'W.wide * (wantFar || since >= 2 ? 8 : 0.4)', '0'],
   ['尺度節奏與變化', 'auto', '不穿門洞', "['gate', near.length && !recent('gate', 5) ? W.gate : 0]", "['gate', 0]"],
   ['主體認得出', 'auto', '用過的招式與主體不降分', 'const recent = (key, n) => log.slice(-n)', 'const recent = (key, n) => [].slice(-n)'],
-  ['主體認得出', 'auto', '不管看不看得到主體', "      if (got && got.seen < 0.3) { if (!poor || got.seen > poor.seen) poor = got; } else if (got) good.push([(0.15 + got.seen) ** 2 * Math.exp(-Math.max(0, got.blind - 2) / 2), got]);", '      if (got) good.push([1.3 - got.seen, got]);'],
+  ['主體認得出', 'auto', '不管看不看得到主體', "      if (got && (got.seen < 0.3 || got.weak)) { if (!poor || worth(got) > worth(poor)) poor = got; } else if (got) good.push([(0.15 + got.seen) ** 2 * (0.1 + Math.min(0.5, got.house)) * Math.exp(-Math.max(0, got.blind - 2) / 2), got]);", '      if (got) good.push([1.3 - got.seen, got]);'],
   ['一鏡到底', 'auto', '終點就在旁邊的招也收（幾乎不動）', 'dist(Array.isArray(p[0]) ? p.at(-1) : p, e) >= 14', 'true'],
+  ['一鏡到底', 'auto', '只剩牆與天空也收', 'if (got && (got.seen < 0.3 || got.weak))', 'if (got && got.seen < 0.3)'],
+  ['這個角度看得到什麼', 'auto', '黑地不算黑', 'if (kind(x, yy) === 1) out.black +=', 'if (kind(x, yy) === 9) out.black +='],
+  ['這個角度看得到什麼', 'auto', '被擋住的也算看得到', 'if (b > hi) { const part', 'if (true) { const part'],
+  ['這個角度看得到什麼', 'auto', '近物不看距離', '< 7) out.near += part;', '< 0) out.near += part;'],
+  ['純黑地面', 'bake', '最外圈光照全黑的邊不標', '(pitch > per * 0.1 && rim(i))', 'false'],
   ['一鏡到底', 'auto', '貼著牆看也收', 'if (wall > 1 || slow > 1 || (wall && k === out.length - 1)) return null;', 'if (slow > 1) return null;'],
   ['每次不同', 'auto', '種子沒有用', 'let a = seed >>> 0;', 'let a = 7;'],
   ['每次不同', 'auto', '開場記憶不設上限', '[...readOpen(storage), name].slice(-AUTO.openKeep)', '[...readOpen(storage), name].slice(0, AUTO.openKeep)'],

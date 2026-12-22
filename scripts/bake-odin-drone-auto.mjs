@@ -12,7 +12,7 @@ import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { readClientManifest, clientFile, payloadOf } from './lib/odin-rbl-assets.mjs';
-import { ALGO, bakeMap, encodeTable } from './lib/odin-drone-auto-bake.mjs';
+import { ALGO, bakeMap, darkTiles, encodeTable } from './lib/odin-drone-auto-bake.mjs';
 
 const repo = resolve(import.meta.dirname, '..'), DASH = join(repo, 'ops/ro-stack/dashboard');
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
@@ -122,6 +122,7 @@ for (const map of args) {
   const t0 = performance.now(), rawFile = join(REPORT, `${map}-raw.json`);
   let raw = RAW && existsSync(rawFile) ? JSON.parse(readFileSync(rawFile, 'utf8')) : null;
   if (!raw) { raw = await extract(map); if (RAW) writeFileSync(rawFile, JSON.stringify(raw)); }
+  if (!raw.dark) { const g = darkTiles(bytesOf(`data/${(scope.mapAlias ?? {})[`${map}.gnd`] ?? `${map}.gnd`}`), bytesOf); raw.dark = { w: g.w, h: g.h, dark: Buffer.from(g.dark).toString('base64') }; if (RAW) writeFileSync(rawFile, JSON.stringify(raw)); }
   for (const i of raw.inst) i.name = ko(i.f).split('\\').pop().replace(/\.rsm$/i, '');
   const t1 = performance.now(), baked = bakeMap(map, raw, overrides[map] ?? {});
   const table = encodeTable(map, baked, src), json = JSON.stringify(table), sha = createHash('sha256').update(json).digest('hex');
