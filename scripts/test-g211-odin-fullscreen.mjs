@@ -188,6 +188,26 @@ const snap = async page => {
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [40, 30], 'the game canvas, its own size');
 };
 const photo = async page => { await toLandscapeByButton(page); await snap(page); };
+// phone-std 8c: a phone's WebGL canvas keeps nothing once a frame has been shown (odin-rbl-context.mjs), so the photo is the next frame, read as soon as it is drawn
+// (drawn()); read in the tap itself it is empty.
+const photoNextFrame = async page => {
+  await page.evaluate(async () => {
+    const { createOdinFullscreen } = await import('/odin-fullscreen.mjs');
+    const c = document.getElementById('c').cloneNode(), shots = []; document.getElementById('c').replaceWith(c);
+    const gl = c.getContext('webgl2', { alpha: false, depth: false, antialias: false, preserveDrawingBuffer: false });
+    window.frame = () => { gl.clearColor(0, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); for (const take of shots.splice(0)) take(); };
+    window.blobs = []; const make = URL.createObjectURL; URL.createObjectURL = b => { window.blobs.push(b); return make.call(URL, b); };
+    window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => c, drawn: fn => shots.push(fn) });
+    const w = document.getElementById('win'); w.classList.add('odin-eye-full'); w.dataset.odinEye = 'open';
+  });
+  await settle(page); await press(page, '全螢幕'); await settle(page);
+  await page.evaluate(() => window.frame()); await settle(page); await settle(page); // shown: the buffer is given up
+  await press(page, '拍照'); await settle(page);
+  await page.evaluate(() => window.frame());
+  await page.waitForFunction(() => window.blobs.length > 0, null, { timeout: 5000 }).catch(() => {});
+  const got = await page.evaluate(async () => { const b = await createImageBitmap(window.blobs[0]), o = document.createElement('canvas'), g = o.getContext('2d'); o.width = b.width; o.height = b.height; g.drawImage(b, 0, 0); return [window.blobs.length, b.width, b.height, ...g.getImageData(20, 15, 1, 1).data]; });
+  assert.deepEqual(got, [1, 40, 30, 0, 255, 0, 255], 'one photo, the frame just drawn');
+};
 const photoPortrait = async page => { await toPortrait(page); await snap(page); assert.equal((await look(page)).mode, 'portrait'); };
 const video = async page => {
   await toLandscapeByButton(page);
@@ -325,7 +345,7 @@ const realField = async page => {
   assert.deepEqual(u.win, [0, 0, 390, 844]);
 };
 
-const SCENARIOS = { presses, toPortrait, toLandscapeByButton, toLandscapeByTurn, backByButton, backByTurn, close, windowTurned, browserExit, eyeLeaves, photo, photoPortrait, video };
+const SCENARIOS = { presses, toPortrait, toLandscapeByButton, toLandscapeByTurn, backByButton, backByTurn, close, windowTurned, browserExit, eyeLeaves, photo, photoPortrait, photoNextFrame, video };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`full screen: ${name}`, { timeout: 60000 }, () => run({}, scenario));
 void test('full screen: desktop', { timeout: 60000 }, () => run({}, desktop, { touch: false }));
 void test('full screen: iPhone (no element full screen, CSS only)', { timeout: 60000 }, () => run({}, noApi, { init: iphone }));
@@ -354,6 +374,7 @@ const MUTANTS = {
   noIphoneFallback: [mutate(FS, "try { return Promise.resolve(html.requestFullscreen ? html.requestFullscreen({ navigationUI: 'hide' }) : html.webkitRequestFullscreen()).catch(() => {}); } catch { return Promise.resolve(); }", "return Promise.resolve(html.requestFullscreen ? html.requestFullscreen({ navigationUI: 'hide' }) : html.webkitRequestFullscreen()).catch(() => {});"), noApi],
   closeNotLast: [mutate(FS, "</i></button>`).join('');", "</i></button>`).reverse().join('');"), toPortrait],
   photoNotPng: [mutate(FS, "deliver(new view.File([blob], fileName('png'), { type: 'image/png' }));", "deliver(new view.File([blob], fileName('jpg'), { type: 'image/jpeg' }));"), photo], // M26：錨點隨 toBlob 改
+  photoInTap: [mutate(FS, 'drawn(() => {', '(fn => fn())(() => {'), photoNextFrame],
   recordNeverStops: [mutate(FS, 'timer: view.setTimeout(stopRecording, MAX_RECORD_MS)', 'timer: 0'), video],
   recordShownUnsupported: [mutate(FS, " || (node === button('rec') && !recordable())", ''), noRecorder],
   recordSurvivesTurn: [mutate(FS, '    stopRecording(); // 12/06', '    if (next !== \'portrait\') stopRecording(); // 12/06'), video],
