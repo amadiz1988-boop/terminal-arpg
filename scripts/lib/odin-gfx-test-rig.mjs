@@ -44,7 +44,7 @@ export function gfxCallLog(install) {
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => {
     log.push(`${String(k)}(${a.map((v, i) => (k === 'bufferSubData' && i === 2 ? say(v.subarray(a[3], a[3] + a[4])) : say(v))).join('|')})`);
     if (k === 'enable') on.add(a[0]); if (k === 'disable') on.delete(a[0]);
-    return k in answers ? answers[k](...a) : /^create/.test(String(k)) ? {} : undefined;
+    return k in answers ? answers[k](...a) : String(k).startsWith('create') ? {} : undefined;
   }) });
   const ACTION = { IDLE: 0, SIT: 2, DIE: 8 }, who = [[0, 10, 20], [5, 13, 21], [5, 7, 18], [6, 12, 16]].map(([objecttype, x, y]) => ({ objecttype, action: 0, job: 1002, ACTION, position: [x, y, 0], direction: 4, boundingRect: { x1: 0, x2: 40, y1: 0, y2: 90 } }));
   let t = 1000, setting = 'std';

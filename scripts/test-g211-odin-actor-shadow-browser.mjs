@@ -29,10 +29,11 @@ async function rig({ cases, N, X0, CELLS }) {
     gl.bindBuffer(gl.ARRAY_BUFFER, fill); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STREAM_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, verts.length / 3); gl.bindBuffer(gl.ARRAY_BUFFER, null); };
   const half = CELLS / 2, pj = [1 / half, 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, -2 / 99, 0, 0, 0, -101 / 99, 1];
   const view = deg => { const s = Math.sin(deg * Math.PI / 180), c = Math.cos(deg * Math.PI / 180), m = X0 + half; return [1, 0, 0, 0, 0, -c, -s, 0, 0, s, -c, 0, -m, -m * s, m * c - 50, 1].map(v => (Object.is(v, -0) ? 0 : v)); };
-  const out = [];
-  gl.getExtension('EXT_color_buffer_float'); console.error = (...a) => errors.push(a.join(' '));
+  const out = [], GROUND = { // y 往下是正
+    flat: () => 0, slope: x => 0.9 * (x - 100), side: (x, z) => 0.5 * (x - 100) - 0.6 * (z - 100), bumps: (x, z) => Math.sin(Math.round(x) * 2.3) * 0.35 + Math.cos(Math.round(z) * 1.7) * 0.35, stairs: (_x, z) => -0.5 * (z - 100), cliff: x => (x > 101 ? 6 : 0), deck: () => -2 };
+  console.error = (...a) => errors.push(a.join(' '));
   for (const o of cases) {
-    const height = new Function('x', 'z', `return ${o.ground ?? 0}`), corner = (i, j, a, b) => height(o.steps ? i + 0.5 : i + a, o.steps ? j + 0.5 : j + b); // steps：一格一階（格子之間有落差）
+    const height = GROUND[o.ground ?? 'flat'], corner = (i, j, a, b) => height(o.steps ? i + 0.5 : i + a, o.steps ? j + 0.5 : j + b); // steps：一格一階（格子之間有落差）
     let t = 1000, n = 0;
     const SpriteBatch = { MAIN: 1, offset: 0, data: new Float32Array(24 * 64), record() { SpriteBatch.offset = n++ * 24; return SpriteBatch.data; } }, cell = new Float32Array(5), mv = view(o.tilt ?? 90);
     const draw = function () { // 所有人共用同一支（EntityRender.js:1167）
@@ -65,17 +66,17 @@ async function rig({ cases, N, X0, CELLS }) {
 }
 
 const me = { x: 100, z: 100 }, sunAt = (x, z, slant = 1) => [x * slant, -1, z * slant]; // sunAt：太陽在哪一邊（dir 指向太陽）
-const LAND = { slope: { ground: '0.9 * (x - 100)' }, side: { ground: '0.5 * (x - 100) - 0.6 * (z - 100)' }, bumps: { ground: 'Math.sin(Math.round(x) * 2.3) * 0.35 + Math.cos(Math.round(z) * 1.7) * 0.35' }, stairs: { ground: '-0.5 * (z - 100)', steps: true } };
+const LAND = { slope: {}, side: {}, bumps: {}, stairs: { steps: true } };
 const CASES = {
   east: { who: [me], sun: sunAt(1, 0) }, west: { who: [me], sun: sunAt(-1, 0) }, north: { who: [me], sun: sunAt(0, 1) }, south: { who: [me], sun: sunAt(0, -1) }, corner: { who: [me], sun: sunAt(Math.SQRT1_2, -Math.SQRT1_2) }, low: { who: [me], sun: sunAt(0, -1, 9) }, noon: { who: [me], sun: sunAt(0, -1, 0.1) }, below: { who: [{ ...me, drop: 0.9 }], sun: sunAt(0, -1) },
   ...Object.fromEntries([0, 2, 3].map(kind => [`kind${kind}`, { who: [{ ...me, kind }], sun: sunAt(0, -1) }])),
   same: { who: [me, me, me], sun: sunAt(0, -1) }, beside: { who: [{ x: 100.25, z: 100 }], sun: sunAt(0, -1) }, both: { who: [me, { x: 100.25, z: 100 }], sun: sunAt(0, -1) },
   bodies: { who: [me, { x: 100, z: 101, body: true }], sun: sunAt(0, -1) },
   flat: { who: [me], sun: sunAt(-0.8, -0.6), where: true },
-  ...Object.fromEntries(Object.entries(LAND).map(([k, v]) => [k, { who: [me], sun: sunAt(-0.8, -0.6), where: true, tilt: 50, ...v }])),
-  cliff: { who: [me], sun: sunAt(-1, 0), where: true, tilt: 50, ground: 'x > 101 ? 6 : 0', steps: true }, noCliff: { who: [me], sun: sunAt(-1, 0), where: true, tilt: 50 },
+  ...Object.fromEntries(Object.entries(LAND).map(([k, v]) => [k, { who: [me], sun: sunAt(-0.8, -0.6), where: true, tilt: 50, ground: k, ...v }])),
+  cliff: { who: [me], sun: sunAt(-1, 0), where: true, tilt: 50, ground: 'cliff', steps: true }, noCliff: { who: [me], sun: sunAt(-1, 0), where: true, tilt: 50 },
   sunlit: { who: [me], sun: sunAt(0, -1), gnd: 0, light: { bake: [1, 1, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } }, shade: { who: [me], sun: sunAt(0, -1), gnd: 0, light: { bake: [0, 0.4, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } },
-  deck: { who: [me], sun: sunAt(0, -1), gnd: 0, ground: -2, light: { bake: [0, 0.4, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } },
+  deck: { who: [me], sun: sunAt(0, -1), gnd: 0, ground: 'deck', light: { bake: [0, 0.4, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } },
   lamp: { who: [me], sun: sunAt(0, 0, 0), light: { lamps: [[100.5, -2, 98.5, 5, 0.9, 0.6, 0.3]], bake: [0, 1, 0.5], sun: [0, 0, 0], sky: [0.2, 0.25, 0.4] } },
   far: { who: [{ x: 96, z: 100 }], hero: [82, 100], sun: sunAt(-1, 0, 9) },
 };

@@ -91,7 +91,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   const say = (...a) => { calls.push(a); };
   const known = { getParameter: () => null, isEnabled: k => on.has(k), createTexture: () => { const t = { kind: 'tex' }; live.add(t); return t; }, createFramebuffer: () => { const f = { kind: 'fb' }; live.add(f); return f; }, deleteTexture: t => live.delete(t), deleteFramebuffer: f => live.delete(f),
     enable: k => on.add(k), disable: k => on.delete(k), activeTexture: u => { unit = u; }, bindTexture: (t, x) => { bound[unit] = x; }, bufferData: (t, d, u, from, len) => say('data', Array.from(d.subarray(from, from + len))), drawArraysInstanced: (mode, first, count, inst) => say('draw', count, inst, bound[17 + 100]), clearBufferfv: () => say('clear') };
-  const gl = new Proxy({ TEXTURE0: 100 }, { get: (o, k) => (k in o ? o[k] : k in known ? known[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { if (/^(blend|bindFramebuffer|depthMask)/.test(String(k))) say(String(k), ...a); return /^create/.test(String(k)) ? {} : undefined; }) });
+  const gl = new Proxy({ TEXTURE0: 100 }, { get: (o, k) => (k in o ? o[k] : k in known ? known[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { if (/^(blend|bindFramebuffer|depthMask)/.test(String(k))) say(String(k), ...a); return String(k).startsWith('create') ? {} : undefined; }) });
   const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0 };
   const SpriteBatch = { MAIN: 1, SHADOW: 0, offset: 0, count: 0, data: new Float32Array(24 * 400), record() { SpriteBatch.offset = SpriteBatch.count++ * 24; return SpriteBatch.data; } };
   const SpriteRenderer = { size: [0, 0], angle: 0 }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
@@ -188,7 +188,7 @@ void test('不投影的圖：殘影、光暈、墊在身後的附掛圖；多層
 
 void test('夜裡站在燈旁：背著燈倒、算在「燈」那一格；走出燈光淡回月亮；洞穴沒有火把時淡一點', () => {
   const lamps = [lamp(102.5, -3, 100.5, 8, 1.5)], env = { indoor: false, tod: { sun: [0.46, 0.52, 0.7] }, weather: { sunDim: 1 } }, w = world({ lamps, env }), e = w.add(); w.frame();
-  let [b] = bodies(w.rows(w.frame())); assert.ok(b.at[2] < 0 && Math.abs(b.at[3]) < 1e-6, String(b.at)); assert.deepEqual([b.sun, b.lamp], [0, 1]);
+  const [b] = bodies(w.rows(w.frame())); assert.ok(b.at[2] < 0 && Math.abs(b.at[3]) < 1e-6, String(b.at)); assert.deepEqual([b.sun, b.lamp], [0, 1]);
   e.position[0] = 85; const seen = []; for (let i = 0; i < 20; i++) { const [x] = bodies(w.rows(w.frame(20))); if (x) seen.push([x.sun, x.lamp]); }
   assert.ok(seen.some(([s, l]) => s === 0 && l > 0 && l < 1) && seen.some(([s, l]) => l === 0 && s > 0 && s < 1), `先淡出燈影再淡入月影 ${JSON.stringify(seen)}`); assert.deepEqual(seen.at(-1), [1, 0]);
   const cave = world({ env: { ...env, indoor: true } }); cave.add(); cave.frame(); near(bodies(cave.rows(cave.frame()))[0].sun, A.caveDim, 1e-5);
@@ -213,7 +213,7 @@ void test('模型做的地板（橋、樓梯、高台）：那幾格不讀底下
   const twist = (x, z) => (Math.ceil(x / 2) + Math.ceil(z / 2)) % 2 * 3, bilinear = (x, z) => { const i = Math.floor(x / 2) * 2, j = Math.floor(z / 2) * 2, u = (x - i) / 2, v = (z - j) / 2; return (twist(i, j) * (1 - u) + twist(i + 2, j) * u) * (1 - v) + (twist(i, j + 2) * (1 - u) + twist(i + 2, j + 2) * u) * v; };
   w.ground = bilinear; w.map(200, 200, twist); w.frame(); assert.deepEqual([...decks()], [0], '每塊地面都扭曲');
   w.ground = () => -0.5; w.map(200, 200, () => 0); w.frame(); assert.deepEqual([...decks()], [1], '高半格的檯面（y 往上是負）');
-  w.map(200, 200, () => -0.5, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].sort(), [0, 1], '有一排沒有鋪地面');
+  w.map(200, 200, () => -0.5, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].toSorted((a, b) => a - b), [0, 1], '有一排沒有鋪地面');
   w.free(); assert.equal(w.shadow.diagnostics().bytes, empty, '離圖：高度表與遮罩都放掉');
 });
 
