@@ -83,7 +83,7 @@ void test('標準（R1b）：60 ms 連續 → 兩窗降一級、最低到第 3 �
 }));
 
 void test('標準（R1b）：只有一窗慢不降；45 ms 以下不算慢；hold()（切回前景、開關設定頁）之後的長幀不算', () => withBake(async () => {
-  const { r, fx } = await rainy('std');
+  const page = new EventTarget(), { r, fx } = await rainy('std', { io: { doc: page } });
   for (let i = 0; i < 3100 / 16.7; i++) fx();
   for (let i = 0; i < 2000 / 60; i++) fx(60); // 2 秒慢：最多讓一個 5 秒窗變慢
   for (let i = 0; i < 20000 / 16.7; i++) fx();
@@ -93,7 +93,7 @@ void test('標準（R1b）：只有一窗慢不降；45 ms 以下不算慢；hol
   r.gfx.hold(); for (let i = 0; i < 2900 / 60; i++) fx(60); for (let i = 0; i < 12000 / 16.7; i++) fx();
   r.gfx.hold(); for (let i = 0; i < 2900 / 60; i++) fx(60); for (let i = 0; i < 1000 / 16.7; i++) fx();
   assert.equal(r.gfx.level(), LEVEL.FULL, 'long frames right after hold() do not count');
-  for (const gap of [1500, 1500]) { r.frame(gap); for (let i = 0; i < 2900 / 60; i++) fx(60); for (let i = 0; i < 1000 / 16.7; i++) fx(); } // 切出頁面回來（≥1 秒的間隔）
+  for (const gap of [1500, 1500]) { page.dispatchEvent(new Event('visibilitychange')); r.frame(gap); for (let i = 0; i < 2900 / 60; i++) fx(60); for (let i = 0; i < 1000 / 16.7; i++) fx(); } // 切出頁面回來（visibilitychange）
   assert.equal(r.gfx.level(), LEVEL.FULL, 'long frames right after coming back to the tab do not count');
 }));
 

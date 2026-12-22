@@ -18,7 +18,7 @@ export function fakeGl() {
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k in fns ? fns[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {}) });
   return { gl, on, calls, u1f, u3f, u4f, tex };
 }
-export function rig({ performanceMode = false, compileFails = false, io = {} } = {}) {
+export function rig({ performanceMode = false, compileFails = false, io = {}, install = installGfx } = {}) { // install：變異版的 installGfx（lib/swarm-ready-checks.mjs）
   const { gl, on, calls, u1f, u3f, u4f, tex } = fakeGl();
   let t = 1000, mods = [];
   const sources = { groundVs, groundFs, modelsVs, modelsFs, spriteFs }; // R10：加 modelsVs（模型那支要兩個原文都對才注入）
@@ -28,11 +28,32 @@ export function rig({ performanceMode = false, compileFails = false, io = {} } =
   const Entity = { prototype: { hideShadow: false } };
   const PostProcess = { register(m, g) { mods.push(m); m.init(g); }, clean() { mods = []; }, beforeRenderPass() {}, afterRenderPass() {} };
   const settings = { enabled: true };
-  const gfx = installGfx({ gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity, Altitude: { getCellHeight: () => 0 }, PostProcess,
+  const gfx = install({ gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity, Altitude: { getCellHeight: () => 0 }, PostProcess,
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }), ...io });
   const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs) };
   const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };
   return { gl, on, calls, u1f, u3f, u4f, tex, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
+}
+
+// 特效層：清單與每格的呼叫順序照原廠（EffectManager.js:410 add、:515 beforeRender、:570 render、:582 free、:590 afterRender、:594 類別 free）。
+export function effectLayer() {
+  const lists = new Map();
+  return {
+    add(effect) { const C = effect.constructor; if (!lists.has(C)) lists.set(C, []); lists.get(C).push(effect); },
+    render(g, modelView, projection, fog, tick, before) {
+      for (const [C, list] of lists) {
+        C.beforeRender?.(g, modelView, projection, fog, tick, null);
+        for (let j = 0; j < list.length; j++) {
+          const e = list[j];
+          if (Boolean(e.before) !== Boolean(before)) continue;
+          if (!e.needCleanUp) e.render(g, tick);
+          if (e.needCleanUp) { e.free?.(g); list.splice(j--, 1); }
+        }
+        C.afterRender?.(g);
+        if (!list.length) { C.free?.(g); lists.delete(C); }
+      }
+    },
+  };
 }
 
 // F-1（odin-actor-shadow.mjs）：同一段畫面（白天、夜晚點燈、省電、關，四個人站著或走動）裡每一個 GL 呼叫的名字與參數，含貼圖與影子網格內容。

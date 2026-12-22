@@ -23,10 +23,10 @@ function rig() {
   };
   const self = { objecttype: Entity.TYPE_PC }, mob = { objecttype: Entity.TYPE_MOB }, other = { objecttype: Entity.TYPE_PC };
   MOB_SWARM.on = true;
-  const swarm = installMobSwarm({ Damage, EffectManager, Entity, now: () => clock.t });
+  const page = new EventTarget(), swarm = installMobSwarm({ Damage, EffectManager, Entity, now: () => clock.t, doc: page });
   const frames = (ms, fps) => { const step = 1000 / fps; for (let s = 0; s < ms; s += step) { clock.t += step; Damage.render(); } };
   const end = effect => effect.free(); // Legacy 演完：EffectManager.js:582
-  return { clock, drawn, live, Damage, EffectManager, swarm, self, mob, other, frames, end };
+  return { clock, drawn, live, Damage, EffectManager, swarm, self, mob, other, frames, end, page };
 }
 const hit = (r, entity = r.mob, type = 0, damage = 1234, tick = r.clock.t) => r.Damage.add(damage, entity, tick, 0, type);
 
@@ -111,7 +111,7 @@ test('降級／升級：連續 3 秒平均低於 41 fps 降一級，連續 6 秒
     assert.equal(r.swarm.state().level, level, name);
   }
   const r = rig();
-  r.frames(2000, 30); r.clock.t += 5000; r.Damage.render(); r.frames(2000, 30); // 中間切到背景 5 秒：重新累計
+  r.frames(2000, 30); r.page.dispatchEvent(new Event('visibilitychange')); r.clock.t += 5000; r.Damage.render(); r.frames(2000, 30); // 中間切到背景 5 秒：重新累計
   assert.equal(r.swarm.state().level, 0, '背景間隔不算');
 });
 
