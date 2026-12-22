@@ -97,7 +97,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   const SpriteRenderer = { size: [0, 0], angle: 0 }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
   w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1 } = {}) => { const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
   const EntityManager = { forEach: cb => { for (const e of w.list) if (cb(e) === false) return; }, render(g, mv, pj, fog, effects) { SpriteBatch.count = 0; say('entities', Boolean(effects)); if (!effects) for (const e of w.list) e.renderEntity(); } };
-  const PostProcess = { prepare() { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { free() { say('free'); } };
+  const PostProcess = { prepare() { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { init() { say('init'); }, free() { say('free'); } };
   const cell = new Float32Array(5), Altitude = { width: 400, height: 400, getCellHeight: (x, y) => -w.ground(x + 0.5, y + 0.5), getCell: (i, j) => { cell.set([w.ground(i, j), w.ground(i + 1, j), w.ground(i, j + 1), w.ground(i + 1, j + 1), 0]); return cell; } };
   w.light = { take: v => { w.taken = v; }, get on() { return w.active; }, sun, lamps, env, uniforms: () => say('light') };
   // 一個人：Legacy renderEntity 的樣子（量身體外框 → 每層 record；玩家＝各層先 capture，最後一張合成圖）
@@ -112,8 +112,18 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
     Camera: { modelView: w.camera }, hero: () => w.hero ?? w.list[0], light: w.light, now: () => w.t });
   w.frame = (ms = 16) => { w.t += ms; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
+  // 地面網格（vendor/rbl Loaders/Ground.js compile：每面 6 點、每點 12 個數；上表面 h0 h1 h3 h3 h2 h0，後面可能跟著前側面與右側面）
+  w.map = (width, height, h, top = () => true) => {
+    const mesh = [], put = (...p) => { for (const [x, y, z] of p) mesh.push(x, y, z, 0, 1, 0, 0, 0, 0, 0, 0, 0); };
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const a = [x * 2, h(x * 2, y * 2), y * 2], b = [x * 2 + 2, h(x * 2 + 2, y * 2), y * 2], c = [x * 2, h(x * 2, y * 2 + 2), y * 2 + 2], d = [x * 2 + 2, h(x * 2 + 2, y * 2 + 2), y * 2 + 2];
+      if (top(x, y)) put(a, b, d, d, c, a);
+      put(c, d, [d[0], 90, d[2]], [d[0], 90, d[2]], [c[0], 90, c[2]], c); put(d, b, [b[0], 90, b[2]], [b[0], 90, b[2]], [d[0], 90, d[2]], d);
+    }
+    Ground.init(gl, { mesh: new Float32Array(mesh), width, height });
+  };
   w.rows = f => { const d = f.find(c => c[0] === 'data')?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 20) out.push({ at: d.slice(i, i + 4), side: d.slice(i + 4, i + 7), box: d.slice(i + 8, i + 12), uv: d.slice(i + 12, i + 16), kind: d[i + 16] % 8, layer: d[i + 17], sun: d[i + 16] >= 8 ? 0 : d[i + 18], lamp: d[i + 16] >= 8 || d[i + 16] === 4 ? d[i + 18] : 0, narrow: d[i + 19] }); return out; };
-  w.tiles = f => { const d = f.filter(c => c[0] === 'data')[1]?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 6) out.push(d.slice(i, i + 6)); return out; };
+  w.tiles = f => { const d = f.filter(c => c[0] === 'data')[1]?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 7) out.push(d.slice(i, i + 6)); w.deck = d.filter((_, i) => i % 7 === 6); return out; };
   return w;
 }
 const bodies = rows => rows.filter(r => r.kind !== 4);
@@ -192,6 +202,17 @@ void test('斜坡：每格各用自己四個角的高度；懸崖下高度接不
   const tiles = w.tiles(w.frame()); assert.ok(tiles.length >= 4);
   for (const [i, j, a, b, c, d] of tiles) { near(a, 0.7 * i + 0.3 * j, 1e-4); near(b, 0.7 * (i + 1) + 0.3 * j, 1e-4); near(c, 0.7 * i + 0.3 * (j + 1), 1e-4); near(d, 0.7 * (i + 1) + 0.3 * (j + 1), 1e-4); }
   w.ground = x => (x > 101 ? 30 : 0); w.frame(); const flat = w.tiles(w.frame()); assert.ok(flat.length && flat.every(t => t[0] <= 100 && t.slice(2).every(h => h === 0)), JSON.stringify(flat));
+});
+
+void test('模型做的地板（橋、樓梯、高台）：那幾格不讀底下地面的光；陡坡、扭曲的地面照舊讀；離圖放掉', () => {
+  const w = world(), slope = (x, z) => 1.4 * x - 0.8 * z; w.add(); w.ground = slope; w.map(200, 200, slope); w.frame();
+  const decks = () => { const t = w.tiles(w.frame()); assert.ok(t.length >= 4); return new Set(w.deck); };
+  assert.deepEqual([...decks()], [0], '陡坡：走路格＝地面');
+  const twist = (x, z) => (Math.ceil(x / 2) + Math.ceil(z / 2)) % 2 * 3, bilinear = (x, z) => { const i = Math.floor(x / 2) * 2, j = Math.floor(z / 2) * 2, u = (x - i) / 2, v = (z - j) / 2; return (twist(i, j) * (1 - u) + twist(i + 2, j) * u) * (1 - v) + (twist(i, j + 2) * (1 - u) + twist(i + 2, j + 2) * u) * v; };
+  w.ground = bilinear; w.map(200, 200, twist); w.frame(); assert.deepEqual([...decks()], [0], '每塊地面都扭曲');
+  w.ground = () => -0.5; w.map(200, 200, () => 0); w.frame(); assert.deepEqual([...decks()], [1], '高半格的檯面（y 往上是負）');
+  w.map(200, 200, () => -0.5, x => x !== 50); w.frame(); w.tiles(w.frame()); assert.deepEqual([...new Set(w.deck)].sort(), [0, 1], '有一排沒有鋪地面');
+  const bytes = w.shadow.diagnostics().bytes; w.free(); assert.ok(bytes - w.shadow.diagnostics().bytes >= 200 * 200 * 4, '離圖放掉高度表');
 });
 
 void test('成本：怪再多也只多一筆繪圖；玩家（各自一張合成圖）一人一筆；只在遮罩範圍內、最多 96 人', () => {

@@ -24,7 +24,7 @@ export const ACTOR_SHADOW = Object.freeze({
   lift: 0.05, bias: 0.25, // 貼地：抬高幾格（同 odin-gfx shadowMesh）、深度往鏡頭拉幾格（只改深度、畫面位置不動：斜坡和橋面不會被地面切掉）
 });
 const UNIT = Object.freeze({ index: 5, rgba: 6, mask: 16, own: 17 }); // 5、6＝SpriteAtlas.js:32-33；0～15 都有人用（odin-sky.mjs PHOTO.units 14、15）
-const ROW = 20; // 遮罩一筆剪影幾個 float
+const ROW = 20, CELL = 7; // 遮罩一筆剪影、貼地一格各幾個 float
 
 const lum = (r, g, b) => r * 0.2126 + g * 0.7152 + b * 0.0722;
 const sameLight = (a, b) => a === b || Boolean(a && b && Math.hypot(a[0] - b[0], a[2] - b[2]) < 1); // 火把跟著人走：同一支一幀走不到 1 格
@@ -105,23 +105,24 @@ export const MASK_FS = ['#version 300 es', 'precision highp float; precision hig
   '  s *= smoothstep(-0.1, 0.05, vP.y) * (1.0 - 0.07 * clamp(vP.y * vRun, 0.0, 6.0)); // 腳底收邊；離腳越遠越淡（傍晚的長影不會一整條黑）',
   '  o = vec4(clamp(s * vGain, 0.0, 1.0), 0.0, 1.0);',
   '}'].join(NL);
-// 貼地：一格一筆（格子 i、j 與四角高度，順序同 GAT），三角形順序同 Altitude.generatePlane（0,1,3 3,2,0）。
+// 貼地：一格一筆（格子 i、j；四角高度，順序同 GAT；是不是模型做的地板），三角形順序同 Altitude.generatePlane（0,1,3 3,2,0）。
 export const LAY_VS = ['#version 300 es',
-  'layout(location=0) in vec2 aCell; layout(location=1) in vec4 aH; uniform mat4 uMV; uniform mat4 uP; uniform vec3 uRect;',
-  'out vec3 vG211Pos; out vec2 vM;',
+  'layout(location=0) in vec2 aCell; layout(location=1) in vec4 aH; layout(location=2) in float aDeck; uniform mat4 uMV; uniform mat4 uP; uniform vec3 uRect;',
+  'out vec3 vG211Pos; out vec2 vM; flat out float vDeck;',
   'void main() {',
-  '  int k = gl_VertexID; vec2 f = k == 0 || k == 5 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 4 ? vec2(0.0, 1.0) : vec2(1.0);',
+  '  vDeck = aDeck; int k = gl_VertexID; vec2 f = k == 0 || k == 5 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 4 ? vec2(0.0, 1.0) : vec2(1.0);',
   '  float h = f.y < 0.5 ? (f.x < 0.5 ? aH.x : aH.y) : (f.x < 0.5 ? aH.z : aH.w);',
   `  vec3 p = vec3(aCell.x + f.x, h - ${ACTOR_SHADOW.lift.toFixed(2)}, aCell.y + f.y); vG211Pos = p; vM = (p.xz - uRect.xy) * uRect.z;`,
   `  vec4 v = uMV * vec4(p, 1.0); gl_Position = uP * v; vec4 n = uP * vec4(v.xy, v.z + ${ACTOR_SHADOW.bias.toFixed(2)}, 1.0); gl_Position.z = n.z / n.w * gl_Position.w;`,
   '}'].join(NL);
 // 只扣掉「被擋住的那一份光」：太陽月亮那一份在樹影、雲影裡本來就少，燈那一份出了光圈就沒有 → 影子自然淡掉，不會在樹影裡再黑一次。
 export const LAY_FS = ['#version 300 es', 'precision highp float;',
-  'in vec3 vG211Pos; in vec2 vM; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform vec3 uG211TintD; // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)', LIGHT, POINT,
+  'in vec3 vG211Pos; in vec2 vM; flat in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform vec3 uG211TintD; // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)', LIGHT, POINT,
   'void main() {',
   '  vec2 m = texture(uMask, vM).rg; if (max(m.r, m.g) < 0.004) discard;',
   '  float cl = g211Cloud(vG211Pos.xz); vec3 sun = vec3(0.5 * cl * uRoom.x), sky = vec3(uRoom.x) - sun, lamp = g211Lights(vG211Pos); // 沒有烘焙檔的地圖：太陽算一半（同舊影子 SHADOW_FS）',
-  '  if (uG211HasBake > 0.5) { vec3 s = g211Bake(vG211Pos.xz); sun = uG211Sun * s.r * cl * s.b; sky = uG211Sky * s.g * s.b; }',
+  '  if (uG211HasBake > 0.5) { vec3 s = mix(g211Bake(vG211Pos.xz), vec3(1.0), vDeck); sun = uG211Sun * s.r * cl * s.b; sky = uG211Sky * s.g * s.b; }',
+  '  if (vDeck > 0.5) { vec3 w = vec3(0.2126, 0.7152, 0.0722); sun = vec3(dot(sun, w)); sky = vec3(dot(sky, w)); } // 模型不吃夕陽的顏色（injectModels 只乘時段色）：影子也用中性的，不然傍晚橋上的影子是藍的',
   '  vec3 all = sun + sky + lamp + 0.001;',
   `  vec3 left = vec3(1.0) - ${ACTOR_SHADOW.dark.toFixed(2)} * sun / all * m.r - max(${ACTOR_SHADOW.lamp.toFixed(2)} * pow(lamp / all, vec3(0.6)), vec3(uRoom.y)) * m.g // 燈那一份開根號往上提：洞穴底光亮，火把的影子才看得見；燈下本來就濃的不變`,
   `    - ${ACTOR_SHADOW.under.toFixed(2)} * sky / all * min(m.r, m.g); // 兩格都有的只有腳下圓圈：樹蔭、陰天裡也踩得到地`,
@@ -135,14 +136,14 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const A = ACTOR_SHADOW, S = A.cells, glState = trackGlState(gl);
   let maskP, layP;
   try { maskP = WebGL.createShaderProgram(gl, MASK_VS, MASK_FS); layP = WebGL.createShaderProgram(gl, LAY_VS, LAY_FS); } catch { return null; }
-  const inst = new Float32Array(A.layers * ROW), ground = new Float32Array(A.tiles * 6), seen = new Uint32Array(S * S), NONE = new Float32Array(4);
+  const inst = new Float32Array(A.layers * ROW), ground = new Float32Array(A.tiles * CELL), seen = new Uint32Array(S * S), NONE = new Float32Array(4);
   const maskVao = gl.createVertexArray(), maskBuf = gl.createBuffer(), layVao = gl.createVertexArray(), layBuf = gl.createBuffer();
   const point = first => { for (let k = 0; k < 5; k++) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, ROW * 4, first * ROW * 4 + k * 16); }; // WebGL 2 沒有 base instance：移指標（同 SpriteBatch.js:177）
   gl.bindVertexArray(maskVao); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf);
   for (let k = 0; k < 5; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribDivisor(k, 1); }
   point(0);
   gl.bindVertexArray(layVao); gl.bindBuffer(gl.ARRAY_BUFFER, layBuf);
-  for (const [k, size, at] of [[0, 2, 0], [1, 4, 8]]) { gl.enableVertexAttribArray(k); gl.vertexAttribDivisor(k, 1); gl.vertexAttribPointer(k, size, gl.FLOAT, false, 24, at); }
+  for (const [k, size, at] of [[0, 2, 0], [1, 4, 8], [2, 1, 24]]) { gl.enableVertexAttribArray(k); gl.vertexAttribDivisor(k, 1); gl.vertexAttribPointer(k, size, gl.FLOAT, false, CELL * 4, at); }
   gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
   // 遮罩貼圖用到才建；離開地圖、切到省電／關就刪（COMMON-RULES「資源有建就要有刪」）
@@ -156,6 +157,15 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   }
   function forget() { people = new WeakMap(); layTex.length = textures.length = data.length = own.length = drawn.length = 0; tiles = 0; fresh = false; }
   function drop() { if (tex) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); } tex = fb = null; forget(); }
+
+  // 模型做的地板（橋、樓梯、高台）：走路格比地面網格高出一截，其他地方兩邊一樣高。烘焙檔記的是地面網格的光，橋底下整片在橋的影子裡，拿來算橋面影子就不見了 → 那幾格當沒被擋住的陽光算
+  let floor = [], floorW = 0; // 每塊地面的平均高度（一塊＝2×2 走路格）
+  const init = Ground.init;
+  Ground.init = function (...args) {
+    const { mesh, width, height } = args[1]; floorW = width; floor = new Float32Array(width * height).fill(NaN);
+    for (let o = 0; o < mesh.length; o += 72) if (mesh[o + 24] > mesh[o] && mesh[o + 26] > mesh[o + 2]) floor[(mesh[o + 2] * width + mesh[o]) / 2] = (mesh[o + 1] + mesh[o + 13] + mesh[o + 25] + mesh[o + 49]) / 4; // 一面 6 個頂點、一點 12 個數；上表面第 1、3 點的 x、z 都往前（Loaders/Ground.js:471），側面只有一個會
+    return init.apply(this, args);
+  };
 
   // ---- 角色那一輪：記下每個人這一幀畫了哪些圖（SpriteBatch.js:36-48 一筆 24 個 float 的格式）
   let recording = false, cur = null, original = null, n = 0, fresh = false;
@@ -226,7 +236,8 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     const h = Altitude.getCell(i, j), slack = 1.2 + 0.8 * Math.hypot(i + 0.5 - x, j + 0.5 - z);
     for (let q = 0; q < 4; q++) if (Math.abs(h[q] - y) > slack) return; // 懸崖下、牆頭上那種高度接不上的格子：影子到邊就停，不浮在半空
     seen[k] = stamp;
-    const o = tiles++ * 6; ground[o] = i; ground[o + 1] = j; ground[o + 2] = h[0]; ground[o + 3] = h[1]; ground[o + 4] = h[2]; ground[o + 5] = h[3];
+    const o = tiles++ * CELL, steep = Math.max(h[0], h[1], h[2], h[3]) - Math.min(h[0], h[1], h[2], h[3]); ground[o] = i; ground[o + 1] = j; ground[o + 2] = h[0]; ground[o + 3] = h[1]; ground[o + 4] = h[2]; ground[o + 5] = h[3];
+    ground[o + 6] = Math.abs((h[0] + h[1] + h[2] + h[3]) / 4 - floor[(j >> 1) * floorW + (i >> 1)]) <= 0.25 + 0.75 * steep ? 0 : 1; // 0.75：同一塊地面裡，走路格的中心最多比整塊的平均差這麼多；那塊沒有地面（NaN）也算模型地板
   }
   function update() {
     const me = hero()?.position, t = now(), ms = t - last, env = light.env, lamps = light.lamps, m = Camera.modelView;
@@ -292,7 +303,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     gl.activeTexture(gl.TEXTURE0 + UNIT.mask); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uMask, UNIT.mask);
     light.uniforms(layP);
     gl.bindVertexArray(layVao);
-    if (!sentTiles) { sentTiles = true; gl.bindBuffer(gl.ARRAY_BUFFER, layBuf); gl.bufferData(gl.ARRAY_BUFFER, ground, gl.STREAM_DRAW, 0, tiles * 6); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
+    if (!sentTiles) { sentTiles = true; gl.bindBuffer(gl.ARRAY_BUFFER, layBuf); gl.bufferData(gl.ARRAY_BUFFER, ground, gl.STREAM_DRAW, 0, tiles * CELL); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); gl.depthMask(false);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, tiles);
     gl.bindVertexArray(null); gl.blendFuncSeparate(a, b, c, d); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND); gl.useProgram(program);
@@ -300,12 +311,12 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const effects = EffectManager.render;
   EffectManager.render = function (...args) { if (args[5] && tiles && tex && active()) draw(args[1], args[2], args[3]); return effects.apply(this, args); };
   const free = Ground.free;
-  Ground.free = function (...args) { drop(); return free.apply(this, args); }; // 離開地圖（MapRenderer.js:276 free）
+  Ground.free = function (...args) { drop(); floor = []; return free.apply(this, args); }; // 離開地圖（MapRenderer.js:276 free）
 
   light.take(true);
   return {
     force(v) { forced = v === false ? false : null; light.take(forced !== false); }, // 診斷／改前改後對照用：false＝當場回舊影子
     contextRestored() { tex = fb = null; forget(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs）：開機後才建的遮罩不會重放，下一幀重建
-    diagnostics: () => ({ active: active(), actors: drawn.length, rows, shared, tiles, mask: Boolean(tex), bytes: (tex ? A.res * A.res * 2 : 0) + 2 * (inst.byteLength + ground.byteLength) + lay.byteLength + seen.byteLength }),
+    diagnostics: () => ({ active: active(), actors: drawn.length, rows, shared, tiles, mask: Boolean(tex), bytes: (tex ? A.res * A.res * 2 : 0) + 2 * (inst.byteLength + ground.byteLength) + lay.byteLength + seen.byteLength + floor.length * 4 }),
   };
 }
