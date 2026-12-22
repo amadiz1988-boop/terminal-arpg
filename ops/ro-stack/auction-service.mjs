@@ -109,7 +109,9 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
 // updated_at is not a freshness signal. The revision and inventoryGeneration equality checks below bind it.
 // G8L-211 PK-N5 1b: `snapshot` ({body, ageMs} from service-snapshots current(), pushed when the window opened) replaces the live
 // half of this read (status, character revision, inventory identity); the saved half (name, owner, guild) is one SELECT.
-export async function readAuctionCharacter(sql, account, maxAgeMs = 15000, snapshot = null) {
+// PK-N5 2a: live_status is written at state transitions only; `confirmed` (service-snapshots mirrorConfirms) says the push mirror
+// holds the row's values now, which makes it current whatever its updated_at.
+export async function readAuctionCharacter(sql, account, maxAgeMs = 15000, snapshot = null, confirmed = () => false) {
   const cid = account?.characterId, aid = account?.accountId;
   if (![cid, aid].every((v) => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
   const query = `SELECT HEX(JSON_OBJECT('charId',s.char_id,'accountId',s.account_id,'name',c.name,
@@ -138,6 +140,7 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000, snaps
     FROM persistent_agent_live_inventory i JOIN \`char\` c ON c.char_id=i.char_id AND c.account_id=i.account_id
     WHERE i.char_id=${cid} AND i.account_id=${aid} ORDER BY i.inventory_index`));
   [after] = decodeAuctionRows(await sql(query));
+  if (after && confirmed({ revision: Number(after.liveRevision), zeny: after.zeny, map: after.map, weight: after.weight })) after.ageMs = 0;
   }
   if (!after) return { charId: cid, accountId: aid, consistent: false, inventory: [], reason: 'AUCTION_CHARACTER_NOT_RESIDENT' };
   const safe = (v) => v !== null && v !== undefined && Number.isSafeInteger(Number(v)) && Number(v) >= 0;

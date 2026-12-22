@@ -4,13 +4,23 @@
 // This server keeps the latest one per character and kind, in memory only, and hands it out in the very shapes the export
 // read produced (dashboard.mjs parsePersistentAgentLiveStatusRow / readServerAgentReadModel, the catalog rows), so every
 // window is projected by the same function from the same values. Anything it cannot vouch for is null and the caller reads
-// as before, once (the hub has no SVC, nothing came, it was lost, it is older than the window's freshness, or the push mirror
-// already moved past it: an item, zeny, map, job or revision change after it). No timer, no DB, no poll.
+// as before, once (the hub has no SVC, nothing came, it was lost, or the push mirror is not valid now or already moved past it:
+// an item, zeny, map, job or revision change after it). How long ago it came says nothing (rAthena sends the list once and then
+// only changes: silence means unchanged, clif_storagelist / clif_storageitemadded). No timer, no DB, no poll.
+import { gachaWeekStart } from '../gacha-read-model.mjs';
+
 const int = (value, min = 0) => Number.isSafeInteger(value) && value >= min;
 const flag = (value) => value === true || value === 1;
 const pair = (value, index) => Array.isArray(value) ? Number(value[index]) : NaN;
 
 export const SERVICE_SNAPSHOT_LIMIT = 4096;
+
+// PK-N5 2a: Native writes live_status only at a state transition, so its updated_at no longer says "alive". The push mirror does:
+// valid now (null after a hub drop or a gap, until the next full) and holding these same values = the row is the current one.
+export function mirrorConfirms(live, charId, { revision, zeny, map, weight }) {
+  const f = live?.mirror(Number(charId))?.f;
+  return Boolean(f) && int(f.rev) && f.rev === revision && int(f.zeny) && f.zeny === zeny && f.map === map && pair(f.weight, 0) === weight;
+}
 
 export function createServiceSnapshots({ relay, live, clock = Date.now, limit = SERVICE_SNAPSHOT_LIMIT }) {
   const entries = new Map(); // characterId -> Map(serviceKind -> { epoch, at, body | null })
@@ -28,18 +38,18 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
     } else if (['released', 'gone', 'resync'].includes(event?.type)) entries.delete(cid);
   };
   relay?.onEvent?.(accept);
-  // The pushed body when it still is this window's current content; null = read as before.
-  function current(characterId, kind, maxAgeMs) {
+  // The pushed body while the mirror confirms it is this window's current content, however long ago it came (so age 0);
+  // null = read as before.
+  function current(characterId, kind) {
     const cid = Number(characterId);
     const entry = relay?.serviceSnapshots === true ? entries.get(cid)?.get(kind) : null;
-    const body = entry?.body, ageMs = entry ? clock() - entry.at : -1;
-    const f = body ? live?.mirror(cid)?.f : null;
-    const status = body?.status;
-    const ok = Boolean(f) && relay.position(cid)?.epoch === entry.epoch && ageMs >= 0 && ageMs < maxAgeMs &&
-      f.rev === body.revision && f.inv?.gen === body.inventoryGeneration && f.zeny === status?.zeny && f.map === status?.map &&
-      pair(f.weight, 0) === status?.weight && (body.character === undefined || Number(f.job) === body.character.classId);
+    const body = entry?.body, status = body?.status;
+    const ok = Boolean(status) && relay.position(cid)?.epoch === entry.epoch && clock() >= entry.at &&
+      mirrorConfirms(live, cid, { revision: body.revision, zeny: status.zeny, map: status.map, weight: status.weight }) &&
+      live.mirror(cid).f.inv?.gen === body.inventoryGeneration &&
+      (body.character === undefined || Number(live.mirror(cid).f.job) === body.character.classId);
     metrics[ok ? 'served' : 'missed'] += 1;
-    return ok ? { body, ageMs } : null;
+    return ok ? { body, ageMs: 0 } : null;
   }
   return { accept, current, metrics, size: () => entries.size };
 }
@@ -76,8 +86,8 @@ export function snapshotReadModel(body, includeItemIdentity = false) {
 
 // The readers one window uses, bound to one decision: all from the snapshot, or all as before (`fallback`). Never mixed.
 // fallback: { readState, readLive, readModel } of the export read; readState is the persistent state row either way.
-export function serviceReaders(snapshots, charId, kind, maxAgeMs, fallback) {
-  const hit = snapshots?.current(charId, kind, maxAgeMs);
+export function serviceReaders(snapshots, charId, kind, fallback) {
+  const hit = snapshots?.current(charId, kind);
   if (!hit) return { ...fallback, snapshot: null };
   let state = null;
   const readState = (id) => (state ??= fallback.readState(id));
@@ -96,14 +106,15 @@ export const snapshotRefineRow = (body, ageMs) => body.refine === undefined ? nu
 // PK-N5 1c: dashboard.mjs readKafraSnapshot's rows (stor_id 0 as it is, 1..8 when available) from the KAFRA snapshot's storages
 // (Native persistent_agent_state_storage_rows: the same live_storage rows, read when the window opened). null = no usable main row
 // (an old Native without them, no row, a damaged one): the window reads as before. A damaged extension is dropped alone, as there.
-export function kafraSnapshotRows(body) {
+// updatedAt is now: the caller took the body from current(), so it is this moment's content (kafraSnapshot's 15 s is for a DB row).
+export function kafraSnapshotRows(body, now = Date.now()) {
   const rows = Array.isArray(body?.storages) ? body.storages : null;
   const main = rows?.find(r => r?.storId === 0);
   if (!main || main.snapshot === null || typeof main.snapshot !== 'object' || !int(main.storageGeneration) || !int(main.updatedAt) ||
       !int(main.revision) || typeof main.activeCommandId !== 'string') return null;
   return {
     storageRow: { revision: main.revision, generation: main.storageGeneration, available: main.available === true,
-      activeCommandId: main.activeCommandId, updatedAt: main.updatedAt, snapshot: main.snapshot },
+      activeCommandId: main.activeCommandId, updatedAt: now, snapshot: main.snapshot },
     extensionRows: rows.filter(r => int(r?.storId, 1) && r.storId <= 8 && r.available === true).map(r => r.snapshot && typeof r.snapshot === 'object'
       ? { storId: r.storId, generation: r.storageGeneration, activeCommandId: r.activeCommandId, snapshot: r.snapshot } : null),
   };
@@ -111,12 +122,15 @@ export function kafraSnapshotRows(body) {
 
 // PK-N5 1c: gacha-read-model.mjs readGachaNativeModel's export row from the GACHA snapshot: only a body that carries the window
 // (character: a 1b Native sent the read model alone) and whose read model is of the body's own revision and generation; null =
-// read as before. now (seconds) is this server's clock, as the export row's was the SQL server's on the same host.
+// read as before. now (seconds) is this server's clock, as the export row's was the SQL server's on the same host. pushed: Native
+// sends a new one whenever its content changes (content key without the clock), so observedAtUnix may be old; the week count of
+// another week is not this week's (Native's next build brings it), so that reads as before.
 export function gachaSnapshotRow(body, ageMs, nowMs) {
   const g = body?.gacha;
-  if (!body?.character || !g || typeof g !== 'object' || g.revision !== body.revision || g.inventoryGeneration !== body.inventoryGeneration)
-    return null;
-  return { revision: body.revision, generation: body.inventoryGeneration, ageMs, nowUnix: Math.floor(nowMs / 1000), snapshot: g };
+  const nowUnix = Math.floor(nowMs / 1000);
+  if (!body?.character || !g || typeof g !== 'object' || g.revision !== body.revision || g.inventoryGeneration !== body.inventoryGeneration ||
+      g.weekStartUtc !== gachaWeekStart(nowUnix)) return null;
+  return { revision: body.revision, generation: body.inventoryGeneration, ageMs, nowUnix, snapshot: g, pushed: true };
 }
 
 // auction-service.mjs readAuctionCharacter: the live half of its row (status, character revision, inventory with identity) from

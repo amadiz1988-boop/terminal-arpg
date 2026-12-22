@@ -206,9 +206,10 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
 test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_SSE_SAFETY_MISS and sends nothing to the screen', async () => {
   let now = 100_000;
   let dbFingerprint = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
-  const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, dbFingerprint])) });
+  // PK-N5 2a: compared only at the same revision (DB row and mirror both at rev 1).
+  const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, { full: dbFingerprint, version: { revision: '1' } }])) });
   const response = h.open();
-  h.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] }));
+  h.transport.emit(full(1, { rev: 1, mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] }));
   await sleep(10);
   assert.equal(mirrorFingerprint(h.broker.live.mirror(7).f), dbFingerprint);
   await h.broker.tick();
@@ -235,26 +236,65 @@ test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_
   closeAll(h.broker);
 });
 
-test('safety net: HP, SP, zeny and weight are part of the fingerprint, so a push the DB export never reflects is a miss', async () => {
+test('safety net (PK-N5 2a, D1(b)): at the same revision HP, SP, zeny, weight and supply amount are never compared (live_status keeps them from its last transition)', async () => {
   const base = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12';
-  const mirrorFields = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
+  const mirrorFields = { rev: 1, mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
   assert.equal(mirrorFingerprint({ phase: 'AUTO_FARM', ...mirrorFields }), base + '|10|5|100|700');
   for (const lacking of ['hp', 'sp', 'zeny', 'weight']) {
     const { [lacking]: _drop, ...rest } = mirrorFields;
     assert.equal(mirrorFingerprint({ phase: 'AUTO_FARM', ...rest }), null, lacking + ' missing: not judged');
   }
-  for (const [field, value, db] of [['hp', [9, 10], '|10|5|100|700'], ['sp', [4, 6], '|10|5|100|700'], ['zeny', 99, '|10|5|100|700'], ['weight', [699, 2000], '|10|5|100|700']]) {
+  for (const [field, value] of [['hp', [9, 10]], ['sp', [4, 6]], ['zeny', 99], ['weight', [699, 2000]], ['supply', { item: 501, amount: 3 }]]) {
     let now = 100_000;
-    const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, base + db])) });
+    const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, { full: base + '|10|5|100|700', version: { revision: '1' } }])) });
     h.open();
     h.transport.emit(full(1, mirrorFields));
     await sleep(10);
     await h.broker.tick();
-    assert.equal(h.broker.metrics.safetyMisses, 0);
     h.transport.emit(delta(2, { [field]: value }));
-    now += 5000;
-    await h.broker.tick();
-    assert.equal(h.broker.metrics.safetyMisses, 1, field + ' mismatch is a safety miss');
+    for (let i = 0; i < 3; i += 1) { now += 5000; await h.broker.tick(); }
+    assert.equal(h.broker.metrics.safetyMisses, 0, field + ' moves inside a state: no miss');
+    assert.deepEqual(h.logs, []);
+    closeAll(h.broker);
+  }
+});
+
+test('safety net (PK-N5 2a, D1(b)): a transition field is compared only when the DB row and the mirror are at the same revision', async () => {
+  const db = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
+  const mirrorFields = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
+  for (const [rev, revision, misses] of [[2, '1', 0], [1, '2', 0], [undefined, '1', 0], [1, undefined, 0], [undefined, undefined, 0], [1, '1', 1]]) {
+    let now = 100_000;
+    const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, { full: db, version: revision === undefined ? {} : { revision } }])) });
+    h.open();
+    h.transport.emit(full(1, { ...(rev === undefined ? {} : { rev }), ...mirrorFields }));
+    await sleep(10);
+    h.transport.emit(delta(2, { map: 'moc_fild01' }));
+    for (let i = 0; i < 3; i += 1) { now += 5000; await h.broker.tick(); }
+    assert.equal(h.broker.metrics.safetyMisses, misses, `mirror rev ${rev} / DB revision ${revision}`);
+    if (misses) assert.equal(JSON.parse(h.logs[0]).field, 'character.map');
+    closeAll(h.broker);
+  }
+});
+
+test('safety net (PK-N5 2a, D1(b)): every transition field is still compared at the same revision', async () => {
+  const db = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|9|5|100|700'; // hp 9 (mirror 10): never reported
+  const mirrorFields = { rev: 1, mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] };
+  for (const [field, value, path] of [['phase', 'SUPPLY', 'phase'], ['mode', 'PERSISTENT_IDLE', 'mode'], ['owner', 'PLAYER', 'owner'], ['own', 'PLAYER', 'own'],
+    ['map', 'moc_fild01', 'character.map'], ['supply', { item: 502, amount: 12 }, 'supply.item']]) {
+    let now = 100_000, sample = db;
+    const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, { full: sample, version: { revision: '1' } }])) });
+    h.open();
+    h.transport.emit(full(1, mirrorFields));
+    await sleep(10);
+    h.transport.emit(delta(2, { [field]: value }));
+    for (let i = 0; i < 3; i += 1) { now += 5000; await h.broker.tick(); }
+    assert.equal(h.broker.metrics.safetyMisses, 1, field + ' is a transition field');
+    assert.deepEqual(h.logs.map((line) => JSON.parse(line).field), [path]);
+    // The DB catches up at the next transition write while hp has moved on: agreement on the compared fields clears the report.
+    const caught = mirrorFingerprint(h.broker.live.mirror(7).f).split('|'); caught[7] = '3';
+    sample = caught.join('|');
+    now += 5000; await h.broker.tick();
+    assert.equal(h.broker.reportedMisses.has(7), false, field + ': agreement clears the reported miss');
     closeAll(h.broker);
   }
 });

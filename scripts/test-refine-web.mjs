@@ -102,9 +102,11 @@ test('fresh pre-submit revision change prevents transmission',async()=>{
  const h=harness();await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);
  h.c.request=async()=>({...snapshot(),revision:21});assert.equal(await h.c.submit(),false);assert.equal(h.c.state,'REJECTED');assert.equal(h.posts(),0);
 });
-test('expired local selection requires refresh',async()=>{
- let time=0;const h=harness();h.c.now=()=>time;await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);time=15001;
- assert.equal(await h.c.submit(),false);assert.equal(h.posts(),0);
+test('a selection made 60 s after the window opened is read again and sent once; content that changed meanwhile is refused',async()=>{
+ let time=0;const h=harness();h.c.now=()=>time;await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);time=60000;
+ assert.equal(await h.c.submit(),true);assert.equal(h.posts(),1);assert.equal(h.c.state,'CONFIRMED');
+ let later=0;const old=harness();old.c.now=()=>later;await old.c.resume();const o=old.c.snapshot;old.c.select(o.items[0],o.items[0].options[0],false,o.services[0]);later=60000;
+ old.c.request=async()=>({...snapshot(),revision:21});assert.equal(await old.c.submit(),false);assert.equal(old.posts(),0);assert.equal(old.c.state,'REJECTED');
 });
 test('storage failure prevents POST',async()=>{
  const h=harness();await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);h.c.storage.setItem=()=>{throw Error('storage unavailable');};

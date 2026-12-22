@@ -19,9 +19,13 @@ check('PA resident count', result.persistentAgentResidentCount, 6);
 check('PA mode counts', result.persistentAgentModeCounts, { IDLE: 1, AUTO_FARM: 1, JOURNEY: 1, QUEST: 1, SUPPLY: 1, RECOVERY: 1 });
 check('active counts', [result.activeFarmCount, result.activeJourneyCount, result.activeQuestCount], [1, 1, 1]);
 check('character IDs', result.affectedCharacterIds, [10, 11, 12, 13, 14, 15]);
-const stale = aggregateImpact(counts, online, [{ ...pa[0], age_ms: 15_001 }]);
-check('stale PA is unavailable', stale.persistentAgentResidentCount, 'UNAVAILABLE');
-check('stale PA mode counts unavailable', stale.persistentAgentModeCounts, 'UNAVAILABLE');
+const lasting = aggregateImpact(counts, online, [{ ...pa[0], age_ms: 3_600_000 }, pa[1]]);
+check('a state that lasted an hour still counts (written at transitions only)', [lasting.persistentAgentResidentCount, lasting.activeFarmCount, lasting.unavailableReason], [2, 1, null]);
+for (const age_ms of [null, -1]) {
+  const stale = aggregateImpact(counts, online, [{ ...pa[0], age_ms }]);
+  check('PA row without a usable time is unavailable', stale.persistentAgentResidentCount, 'UNAVAILABLE');
+  check('PA mode counts unavailable with it', stale.persistentAgentModeCounts, 'UNAVAILABLE');
+}
 let queries = 0;
 const partial = await collectImpactSnapshot(async () => {
   queries += 1;
