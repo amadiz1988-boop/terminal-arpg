@@ -606,7 +606,7 @@ export function installStrike(env) {
   const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; heart.fill(middle().full); heart.drop(now()); level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子
   const api = {
     charge(v, quiet = false) { // 神力 0～1；quiet：只是畫面剛回來、不是剛打倒怪（過關也不跳）
-      const was = level; level = clamp(Number(v) || 0); if (level > 0) { first(); watchOn(); } if (level >= STRIKE.preload) { ensure(); gate.update(prey(), now()); } else { gate.reset(); if (R || !level) rest(); } tell(); // 當場數：換圖後畫出來的第一格就能斬，不等下一次輪到（那段時間劃下去會變成轉鏡頭）
+      const was = level; level = clamp(Number(v) || 0); if (level > 0) { first(); watchOn(); } if (level >= STRIKE.preload) ensure(); else { gate.reset(); if (R || !level) rest(); } tell();
       const i = quiet || S || level <= was || level >= 1 ? -1 : STEP.at.findLastIndex(k => was < k && level >= k); if (i >= 0 && prog.pulse?.checked && !call(env.hidden) && !call(env.side)) heart.step(i, now());
     },
     armed: () => open && level >= 1 && !S && !call(env.side), busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') { S.pts = local(pts); S.moved = now(); } }, end(kind, pts) { if (S?.mode !== 'draw') return null; if (kind === 'strike' && prey() >= STRIKE.crowd.hide) { const r = release(pts); call(env.onCast, r); return r; } letGo(); return null; }, // 太短、取消、放手時怪不夠多：縮回去、不送指令、神力還在

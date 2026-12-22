@@ -69,8 +69,11 @@ export function installStageStrike(L, options) {
     danger() { const e = Session.Entity; if (!e) return true; const { hp, hp_max: max } = e.life ?? {}; return e.action === e.ACTION?.DIE || (max > 0 && hp >= 0 && hp / max < 0.3); }, // 定格時角色血量剩不到三成、倒下、不在了：提早合上
   });
   // 身上的星雲（只有自己）：腳下那片畫在原廠光環之前——滿級光環是相加混色，疊在星雲上面兩個都看得到（MapRenderer.js:380 cull → :390 光環 → :393 角色）；繞身畫在角色之後。沒有神力時每格只多兩次空判斷
-  const around = (part, e, mask = false) => strike.aura[part](Camera.modelView, Camera.projection, e.position, e.effectColor[3], mask), { cull, render } = EntityManager; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .call(this) 呼叫
-  EntityManager.cull = function () { cull.call(this); const e = Session.Entity; strike.aura.step(Boolean(e?.position) && e.action !== e.ACTION?.DIE); if (e?.position) around('under', e); };
+  // 它自己出錯不能連累畫面與斬擊：接住、把狀態還回去，連錯三次就不再畫
+  let sick = 0; const { cull, render } = EntityManager; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .call(this) 呼叫
+  function faint(error) { sick++; console.error('[odin-strike] aura', error); gl.bindVertexArray(null); gl.depthMask(true); }
+  function around(part, e, mask = false) { if (sick < 3) try { strike.aura[part](Camera.modelView, Camera.projection, e.position, e.effectColor[3], mask); } catch (error) { faint(error); } }
+  EntityManager.cull = function () { cull.call(this); const e = Session.Entity; if (sick < 3) try { strike.aura.step(Boolean(e?.position) && e.action !== e.ACTION?.DIE); } catch (error) { faint(error); } if (e?.position) around('under', e); };
   EntityManager.render = function (g, mv, pr, fog, effects) { render.call(this, g, mv, pr, fog, effects); const e = Session.Entity; if (!effects && e?.position) around('over', e); };
   return strike;
 }
