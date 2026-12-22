@@ -13,7 +13,7 @@ export const HUNT = Object.freeze({
   minShotMs: 2000, subBeatMs: 800, maxShotMs: 8000, // 最短鏡頭 2 秒（一組連續鏡頭的子拍 0.8 秒），同一鏡最長 8 秒（§7.5、§4.4）
   turnDps: FLIGHT.turnDps, // 鏡內轉動、俯仰每秒 ≤ 24°
   hitQuietMs: 150, // 出手瞬間不切：命中後 150 ms 才是切點（§3.3 規則 3）
-  povMs: 2400, povGapMs: 50000, starveCutMs: 60000, // POV 每次 ≤ 2.4 秒、兩次至少隔 50 秒
+  povMs: 2400, povGapMs: 50000, starveCutMs: 60000, farCutMs: 24000, // POV 每次 ≤ 2.4 秒、兩次至少隔 50 秒；farCut：隔著打（弓手、法師）時新目標在畫面外又滑不過去，離上一刀這麼久才切（每分鐘 2.5 刀）
   safeMs: 3000, holdMs: 3000, // 出事解除後 3 秒才恢復排鏡；手指碰畫面導演放手 3 秒
   windowMs: 120000, departGapMs: 35000, // 配額記帳 120 秒滾動視窗（§7.1）；兩段離場至少隔 35 秒（§4.6）
   pipOpen: 0.05, pipClose: 0.065, pipAheadS: 6, pipFadeMs: 400, fightQuietMs: 4000, bigMs: 2100, bigInMs: 450, bigOutMs: 600, // 子母畫面（§5.4）；big：離場中擊殺，小視窗放大再縮回（共幾毫秒、放大、縮回）
@@ -326,7 +326,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       const low = n8(h, f); if (low) list.push(low); // 仰角環繞：排得進才進候選（upshot 關掉＝改前的序列）
     } else { list.push(n5(h, false), n5(h, true), arcFrom(h, false, now), n1(h, null)); if (cp) list.push(n7(h, cp, c)); }
     let ok = list.filter(t => { const r = why(t, now, true); if (r) counts.rejected[`${t.id}:${r}`] = (counts.rejected[`${t.id}:${r}`] ?? 0) + 1; return !r; });
-    if (comicTime(now, true)) { const still = ok.filter(mainable); if (still.length) ok = still; }
+    if (comicSoon(now)) { const still = ok.filter(mainable); if (still.length) ok = still; }
     if (!ok.length) { // 都驗不過：升高成高位鏡（§3.2 A 的「驗不過時」）——兩側都試，挑驗得過的；都不過就挑主角至少在框內的那一側
       const lift = () => (f ? n4(h, f, true) : n5(h, true)), one = lift(); side = -side; const two = lift();
       ok = [[one, two].find(t => !why(t, now)) ?? [one, two].find(t => why(t, now) !== 'frame') ?? two];
@@ -339,8 +339,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const score = t => (t.key === 'B8' ? skyShare() : QUOTA[t.key]) - share(t.key, now) + (now - (seenAt[t.key] ?? since) > STARVE[t.key] ? 1 : 0) - (t.key === 'B2' && t.id === lastArc ? 0.01 : 0); // 低的與高的弧輪流。第 2 包：弧的圓心是主角（r2），換目標不打斷它，不再因預估擊殺 <6 秒扣分（貼地弧 205 秒只出現 2 次的主因）
     const rows = (lines.length ? lines : pool).sort((a, b) => score(b) - score(a));
     if (!bridge) return rows[0];
-    // 怪物的眼睛只能切進去；太久沒播的（STARVE；離上一刀 60 秒以上）與欠太多的仰角環繞也可以切進去（must：滑不過去也不留在原鏡）
-    if (rows[0].pov || (score(rows[0]) > 1 && now - cutAt >= HUNT.starveCutMs) || (rows[0].key === 'B8' && score(rows[0]) > (cave() ? 0.04 : 0.07))) { rows[0].must = true; return via(rows[0]); }
+    // 怪物的眼睛只能切進去；太久沒播的（STARVE；離上一刀 60 秒以上）與欠太多的仰角環繞也可以切進去（must：滑不過去也不留在原鏡）；隔著打時併到「新目標不在畫面裡、反正要切」的那一刀
+    if (rows[0].pov || (score(rows[0]) > 1 && now - cutAt >= HUNT.starveCutMs) || (rows[0].key === 'B8' && (badSince !== null || !afar()) && score(rows[0]) > (cave() ? 0.04 : 0.07))) { rows[0].must = true; return via(rows[0]); }
     // 先找滑得過去的（使用者 12/22）：照分數排，另外加上「站另一側、別隻旁觀的怪、順著鏡頭現在的方向」的同一批鏡型；已經播夠的鏡型（分數 ≤ 0）不拿來當便橋，不然好滑的遠景會越播越多；都滑不過去才回分數最高的那個（硬切）。
     // 只建還欠的鏡型、一次最多試 GLIDE_TRIES 條路（手機上找路不准變成卡頓；半秒後會再找）。
     const more = [], keep = side, owe = key => badSince !== null || score({ key }) > 0, add = (key, make) => { if (!owe(key)) return; const t = make(); if (t && t.id !== take?.id && !(lineRun >= 2 && take && LINE[t.rig] === LINE[take.rig])) more.push(t); };
@@ -407,6 +407,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const spent = firstBlow.has(foe) ? now - firstBlow.get(foe) : 0, left = predict(foe) - spent;
     return (ahead ? spent < COMIC.fightMs && predict(foe) >= COMIC.fightMs + COMIC.fullLeftMs : struck && spent >= COMIC.fightMs && left >= COMIC.minLeftMs) && comicShare(now) + Math.min(COMIC.maxMs, left) / COMIC.windowMs <= COMIC.share;
   }
+  const comicSoon = now => comicTime(now, true) || comicTime(now);
   const mainable = t => Boolean(t?.push) && t.key !== 'B5' && !t.pov; // 主格就是現在這顆鏡頭：定住的才裂開（弧在轉的、遠景人太小的不裂）
   const comicDue = now => comicTime(now) && mainable(take) && now - takeAt >= (take.glide ? take.glide.ms * 0.8 : HUNT.subBeatMs) && Boolean(last) && last.fov <= take.fov * 1.35 && !unread(last, 1); // 滑了八成（剩下的不到一成路）、鏡片也收得差不多了（不然裂開之後人還一路變大）、看得懂在打誰
   function startComic(now) {
@@ -551,10 +552,10 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   // 構圖守門（滑軌用）：以主角的胸口為準，讓整張圖不出畫面。
   const whole = (h, v) => { const a = aspect(), [w, top] = bulk('hero'), k = Math.max(0.5, project(v, up(h, 0.8), a).z) * Math.tan((v.fov / 2) * DEG);
     return { at: up(h, 0.8), x: clamp(0.94 - w / (k * a), 0.05, HOLD.x), up: clamp(0.95 - (top - 0.8) / k, -0.2, HOLD.up), down: -clamp(0.95 - 0.95 / k, 0.05, take?.id === 'N8' ? -HUNT.safe.down - 0.005 : -HOLD.down) }; }; // 仰角環繞排的時候人就貼著安全框下緣，不再往回壓
-  // 鏡片守門：主角（整張圖）或近身的怪快要出框時，鏡片慢慢放寬、最多三成五（攝影師拉一點焦段把人留住）；人回來就收回去。鏡片的快慢由滑軌管（每秒 16 度），量的是寫出去的上一幀。
+  // 鏡片守門：主角（整張圖）或正在打的怪快要出框時，鏡片慢慢放寬、最多三成五（攝影師拉一點焦段把人留住）；人回來就收回去。鏡片的快慢由滑軌管（每秒 16 度），量的是寫出去的上一幀。
   function roomy(view, h) {
     if (!last || reduced() || view.fov > 60) return view;
-    const f = pos(foe), a = aspect(), H = frameBox(last, h, bulk('hero'), a), s = bulk(foe), E = f && flat(h, f) <= 3 ? frameBox(last, f, [Math.min(s[0], 1.6), Math.min(s[1], 3)], a) : null; if (!H) return view;
+    const f = rival(), a = aspect(), H = frameBox(last, h, bulk('hero'), a), s = bulk(foe), E = f ? frameBox(last, f, [Math.min(s[0], 1.6), Math.min(s[1], 3)], a) : null; if (!H) return view;
     const far = b => Math.max(Math.abs(b.x0), Math.abs(b.x1), Math.abs(b.y0), Math.abs(b.y1)), base = Math.tan((view.fov / 2) * DEG), need = Math.tan((last.fov / 2) * DEG) * Math.max(far(H) / 0.95, E ? far(E) / 1.05 : 0);
     return { ...view, fov: (2 * Math.atan(clamp(need, base, base * 1.35))) / DEG };
   }
@@ -672,7 +673,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         if (hold >= 0 && !take.landed && take.alive && !take.alive()) badSince = Math.min(badSince ?? tick, tick - 400);
         if (hold >= 0 && badSince === null && (!take.alive || off < 1.5)) take.landed = true; // 仰角環繞：朝向也追到了才算到位
         const lost = lostSince !== null && tick - lostSince >= 400, bad = badSince !== null && tick - badSince >= 400 && age >= (lost ? HUNT.subBeatMs : take.th && !afar() ? take.min + slideMs : hold >= HUNT.subBeatMs ? HUNT.subBeatMs : HUNT.minShotMs); // 看不到主角、或這一鏡已經到位 0.8 秒就換；還在滑的至少播 2 秒；巡迴弧要轉完
-        const due = comic ? false : povOver || bad || (rush && take.push && hold >= HUNT.subBeatMs) || (hold >= take.min && !(comicTime(tick, true) && mainable(take)) && (age >= take.len || wantCut || (killAt > takeAt && tick - killAt >= 1500)));
+        const due = comic ? false : povOver || bad || (rush && take.push && hold >= HUNT.subBeatMs) || (hold >= take.min && (comicSoon(tick) ? !mainable(take) : age >= take.len || wantCut || (killAt > takeAt && tick - killAt >= 1500))); // 快裂開了：能當主格的先別換，不能當的換到能當的
         // 洞穴：主角被擋 0.4 秒以上的換機不等配額（記為世界的切，同出事回主機；改前量測洞穴被擋多在等配額的那幾秒）
         const room = cutsIn10(tick) < HUNT.cutsPer10s;
         const stuck = cave() && badSince !== null && tick - badSince >= 400;
@@ -680,7 +681,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
           const hp = pos('hero'), t = take.pov ? afterPov(hp, tick) : bad || lostSince !== null ? fallback(tick) : choose(tick, true);
           // 滑得過去就滑（不佔切的配額、不必避開出手）；滑不過去：先留在這一鏡（定住的慢慢推；弧與仰角環繞轉完也算定住了）、半秒後再找，最長 8 秒才硬切
           if (t?.glide) start(t, tick);
-          else if (!lost && !povOver && !t?.must && !reduced() && hold < HUNT.maxShotMs) nextTry = tick + 500;
+          else if (!lost && !povOver && !t?.must && !reduced() && hold < HUNT.maxShotMs && !(afar() && badSince !== null && tick - cutAt >= HUNT.farCutMs)) nextTry = tick + 500;
           else if (((room || stuck) && quiet(tick)) || povOver) start(t, tick, !room);
         }
         // 洞穴的仰角環繞目標高（使用者 12/17：約 15～20%），一隻怪只活幾秒、等這一鏡播滿就來不及：欠很多時一交手就換過去

@@ -227,10 +227,10 @@ export const RULES = [
     assert.ok(d.frames.at(-1).d.shots.N6 >= 4, `前提：密林裡 POV 出現 ${d.frames.at(-1).d.shots.N6} 次`);
   }],
   ['B2 巡迴弧（審查擋合併 5）：貼地的與高的都出現、輪流；圓心是主角（主角走向下一隻時仍在框內）；一段弧至少 4 秒、同方向接著轉', mod => {
-    const w = melee(mod, 600000, { smooth: true }), takes = []; let prev = null;
+    const w = melee(mod, 1200000, { smooth: true }), takes = []; let prev = null; // camera-polish：600 秒只有七段弧，低高比例差一段就變；看 20 分鐘
     for (const f of w.frames) { if (f.out && (f.d.shot === 'N2a' || f.d.shot === 'N2b')) { if (prev?.d.shot !== f.d.shot || f.out.cut) takes.push({ id: f.d.shot, frames: [] }); takes.at(-1).frames.push(f); } prev = f; }
     const ids = takes.map(t => t.id), low = ids.filter(id => id === 'N2a').length, repeats = ids.filter((id, i) => i && id === ids[i - 1]).length;
-    assert.ok(takes.length >= 6 && low >= takes.length * 0.3 && low <= takes.length * 0.7, `600 秒的弧（12/22 少切多滑：一鏡變長，8 段改 6 段），貼地的與高的各佔三成以上：${ids}`);
+    assert.ok(takes.length >= 12 && low >= takes.length * 0.3 && low <= takes.length * 0.7, `20 分鐘的弧（12/22 少切多滑：一鏡變長，每 10 分鐘 8 段改 6 段），貼地的與高的各佔三成以上：${ids}`);
     assert.ok(repeats <= takes.length * 0.25, `貼地的與高的輪流（同一種連著的不超過四分之一；輪到的那種被同一條線連播 2 鏡的規則擋掉時才會連著）：${ids}`);
     const still = world(mod); still.reduced = true; still.director.set(true, still.tick); still.run(600000, hunt(still, { smooth: true })); const kinds = shotsOf(still.frames).map(s => s.shot).filter(id => id === 'N2a' || id === 'N2b'); // 減少動態只能用切：切進去的弧也要輪流
     assert.ok(kinds.length >= 6 && kinds.filter((id, i) => i && id === kinds[i - 1]).length <= kinds.length * 0.25, `減少動態：低的與高的弧沒有輪流：${kinds}`);
