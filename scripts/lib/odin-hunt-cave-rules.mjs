@@ -198,4 +198,12 @@ export const CAVE_RULES = [
       b++; u.blocked = true; for (let k = 0; k < 600 && shotId(u.frames.at(-1).d) === 'N3'; k++) u.run(16, s2); u.blocked = false; if (shotId(u.frames.at(-1).d) === 'N1') bBack++; }
     assert.ok(b >= 1 && bBack === b, `反打被擋 ${b} 次，只有 ${bBack} 次切回近身跟拍`);
   }],
+  ['洞穴的近身跟拍（12/22 滑軌後補的分辨力）：主角是主體，全清楚、不是越肩的遠焦；擋住的就是跟拍時換別的鏡；一直被擋時不等每 10 秒 3 切的配額', mod => {
+    const { w } = caveRun(mod, 300000, false, {}, 7); let n = 0; for (const f of w.frames) if (f.out && f.d.shot === 'N1') { n++; assert.equal(f.optics.dof.mode, 0, `${f.at}：洞穴的跟拍開了景深`); } assert.ok(n > 300, `前提：有跟拍（${n}）`);
+    const v = world(mod, caveWorld(true)); v.cave = true; v.director.set(true, v.tick); const script = caveHunt(v); let seen = 0, left = 0;
+    for (let i = 0; i < 300 && seen < 4; i++) { v.run(500, script); if (shotId(v.frames.at(-1).d) !== 'N1' || v.frames.at(-1).d.departing) continue; seen++; v.blocked = true; for (let k = 0; k < 190 && shotId(v.frames.at(-1).d) === 'N1'; k++) v.run(16, script); v.blocked = false; if (shotId(v.frames.at(-1).d) !== 'N1') left++; }
+    assert.ok(seen >= 3 && left === seen, `跟拍被擋 ${seen} 次，只有 ${left} 次在 3 秒內換到別的鏡`);
+    const u = world(mod, caveWorld(true)); u.cave = u.reduced = true; u.director.set(true, u.tick); const s3 = caveHunt(u); u.run(4000, s3); const c0 = u.frames.at(-1).d.cuts; u.blocked = true; u.run(10000, s3); // 減少動態＝不滑，換鏡只能用切
+    assert.ok(u.frames.at(-1).d.cuts - c0 >= 6, `一直被擋 10 秒只換了 ${u.frames.at(-1).d.cuts - c0} 次（在等配額）`);
+  }],
 ];

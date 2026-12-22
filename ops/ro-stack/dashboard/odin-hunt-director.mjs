@@ -150,7 +150,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
 
   // ---- 六台機位的鏡型（§3.2、§5.2）。每個回傳一個 take：{ id, rig, key, fov, len, min, view(now), dof(now), needs(): 必須入框的點, pov }，排不出來回 null。
   // 對焦逐鏡照 FOCUS-RULES 決策表（#＝表的列，R＝依據）：寫在每個鏡型旁。
-  const mk = (id, rig, key, fov, o) => ({ id, rig, key, fov, len: 3500, min: HUNT.minShotMs, dof: () => DEEP, needs: () => [], side, push: true, ...o }); // side：這個機位站在軸線哪一側；push：定住時慢慢推近（frameOf）
+  const mk = (id, rig, key, fov, o) => ({ id, rig, key, fov, len: 3500, min: HUNT.minShotMs, dof: () => DEEP, needs: () => [], side, push: 1, ...o }); // side：這個機位站在軸線哪一側；push：定住時慢慢推近的快慢（frameOf；0＝不推）
   const axis = (h, f) => unit(f[0] - h[0], f[1] - h[1]);
   function n4(h, f, high) { // A 主機：雙人主鏡（N4）；高位版（出事回主機、N2b 的機位）。對焦：全清楚｜#6 雙人鏡｜R1：兩者的關係讓觀眾自己看
     const d = axis(h, f), sep = flat(h, f), mid = [(h[0] + f[0]) / 2, (h[1] + f[1]) / 2, (h[2] + f[2]) / 2];
@@ -197,7 +197,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   }
   function n6(h, f) { // D 獵物眼睛：POV（N6a 腳 → N6b 抬頭，俯仰由防暈上限每秒 24° 帶上去）。對焦：全清楚｜#8 貼臉廣角｜R1、R9（50° 廣角不開近焦）
     const d = axis(f, h), eye = [f[0], f[1], f[2] + 0.45], born = lastTick, id = foe;
-    return mk('N6', 'D', 'B6', 50, { len: HUNT.povMs, min: HUNT.subBeatMs, pov: id, push: false, damage: 0.35,
+    return mk('N6', 'D', 'B6', 50, { len: HUNT.povMs, min: HUNT.subBeatMs, pov: id, push: 0, damage: 0.35,
       view: now => { const a = pos('hero') ?? h; return { eye, aim: now - born < 1100 ? [f[0] + d[0] * 3, f[1] + d[1] * 3, f[2] + 0.45] : up(a, 1.5) }; }, needs: () => [up(pos('hero') ?? h, 0.3)] });
   }
   function n6c(h) { // F：POV 收尾拉遠（N6c）。對焦：全清楚｜#2 高俯｜R1：內容是「牠原來的位置空了」
@@ -215,7 +215,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   function n2(h, low, from = arc) {
     const dist = low ? 7 : 12.3, height = low ? 0.45 : 13, born = lastTick, sweep = reduced() ? 0 : 20, th = now => { const e = (now - born) / 1000; return from + sweep * (e < t.lead ? (e * e) / (2 * t.lead) : t.lead / 2 + Math.min(4.4, e - t.lead)); }; // lead：滑進來要幾秒——那幾秒慢慢轉起來，到位時正好是全速，不停一下再轉
     const eyeAt = (c, a) => liftEye([c[0] + Math.sin(a * DEG) * dist, c[1] + Math.cos(a * DEG) * dist, c[2] + height]);
-    const t = mk(low ? 'N2a' : 'N2b', low ? 'A' : 'F', 'B2', low ? 40 : 30, { len: 4400, min: 4000, th, push: false, lead: 0, view: now => { const c = pos('hero') ?? h; return { eye: eyeAt(c, th(now)), aim: up(c, 0.9) }; },
+    const t = mk(low ? 'N2a' : 'N2b', low ? 'A' : 'F', 'B2', low ? 40 : 30, { len: 4400, min: 4000, th, push: 0, lead: 0, view: now => { const c = pos('hero') ?? h; return { eye: eyeAt(c, th(now)), aim: up(c, 0.9) }; },
       needs: () => [pos('hero')], path: () => [0.25, 0.5, 0.75, 1].map(s => eyeAt(pos('hero') ?? h, from + sweep * 4.4 * s)) });
     return t;
   }
@@ -241,7 +241,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       for (let pitch = UPSHOT.pitch[0]; pitch >= UPSHOT.pitch[1]; pitch -= 2.5) {
         const view = now => { const c = pos('hero') ?? h, q = pos(id), m = q && flat(c, q) < 8 ? q : c, e = eyeAt(c, yawAt(clamp((now - born) / UPSHOT.ms, 0, 1)), r), g = [c[0] * 0.6 + m[0] * 0.4, c[1] * 0.6 + m[1] * 0.4], u = unit(g[0] - e[0], g[1] - e[1]), D = Math.max(1, flat(e, g));
           return { eye: e, aim: [e[0] + u[0] * D, e[1] + u[1] * D, e[2] + Math.tan(pitch * DEG) * D] }; };
-        const t = mk('N8', 'A', 'B8', UPSHOT.fov, { len: UPSHOT.ms, min: UPSHOT.ms, push: false, pitch, view, alive: () => pos(id) !== null, needs: () => [pos('hero'), pos(id)] }); // alive：滑到之前怪就倒了＝不必到位（沒有戰鬥可看），重排
+        const t = mk('N8', 'A', 'B8', UPSHOT.fov, { len: UPSHOT.ms, min: UPSHOT.ms, push: 0, pitch, view, alive: () => pos(id) !== null, needs: () => [pos('hero'), pos(id)] }); // alive：滑到之前怪就倒了＝不必到位（沒有戰鬥可看），重排
         miss = [0, 0.25, 0.5, 0.75, 1].map(s => { const v = view(born + s * UPSHOT.ms); return why(t, born + s * UPSHOT.ms, false, true) || ([h, f].some(p => project(v, up(p, 0.8), aspect()).sy < HUNT.safe.down + 0.01) ? 'frame' : [h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : ''); }).find(Boolean) ?? '';
         if (!miss && ![0, 0.5, 1].every(s => skyOpen(view(born + s * UPSHOT.ms), pitch))) miss = 'roof'; // 天空最貴（9 條線）：整段其他都過了才驗，取頭、中、尾
         if (!miss) return t;
@@ -256,7 +256,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   // 分格的主格自己算鏡片（由格的大小反推）。定住的鏡頭（push）沿視線慢慢推近：視線已驗過沒東西擋，所以不會撞進牆或樹（使用者 12/22 滑軌感；減少動態不推）。
   function frameOf(t, now) {
     const v = { fov: t.fov, ...t.view(now) }; if (!t.push || reduced()) return v;
-    const k = Math.min(RAIL.pushMax, (Math.max(0, now - (t.at ?? now)) / 1000) * RAIL.pushPerS); return { ...v, eye: liftEye(v.eye.map((x, i) => x + (v.aim[i] - x) * k)) };
+    const k = t.push * Math.min(RAIL.pushMax, (Math.max(0, now - (t.at ?? now)) / 1000) * RAIL.pushPerS); return { ...v, eye: liftEye(v.eye.map((x, i) => x + (v.aim[i] - x) * k)) };
   }
   // 先濾（§3.3 規則 5）：機位在可站的地方、該入框的都在安全框內、而且真的看得見。POV 例外：目標就是鏡頭，但主角必須在畫面裡（怪物視角不准空景）。
   // picking：排鏡的當下（多驗弧的整段路徑）。高位鏡（比主體高 6 格以上、從上往下看）：主體頭頂有樹冠就不排、視線兩旁 2 格內不准有樹（審查擋合併 4）。
@@ -380,7 +380,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const main = () => { if (comic) shot = comic.out; const p = shot.panels[0], [x0, y0, x1, y1] = bbox(p.poly), v = roleView(p.role, cast(), side) ?? held; held = v;
       return { eye: liftEye([...v.eye]), aim: [...v.aim], fov: lensOf(v, p, ((x1 - x0) / Math.max(0.01, y1 - y0)) * aspect()) }; };
     // 主格的對焦照它原本的鏡型（FOCUS-RULES #11）：雙人鏡＝全清楚（#6、R1）；越過獵物看主角正面（front）＝遠焦、焦點主角、糊近的獵物背影（#5 例外、R4，同 N3）。
-    start(mk('K', 'A', 'B4', 30, { len: COMIC.maxMs + 3000, min: HUNT.subBeatMs, push: false, view: main,
+    start(mk('K', 'A', 'B4', 30, { len: COMIC.maxMs + 3000, min: HUNT.subBeatMs, push: 0.25, view: main,
       dof: () => (comic?.out.panels[0].role === 'front' ? { mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.9, dir: 'far', range: 0.25 } : DEEP) }), now);
     return true;
   }
@@ -422,8 +422,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   function cut(now, world) { if (world) counts.forced++; else cuts.push(now); counts.cuts++; cutAt = now; last = null; }
 
   // ---- 第七章「離場」（§4.6）：一條航線；甲一機一鏡到底、乙三機接力，輪流。子母畫面留住主角戰況（§5.4）。
-  function departDue(now) {
-    return !dep && !take?.pov && !emergency() && !indoor() && !reduced() && pip() && shown && now - lastDepart >= HUNT.departGapMs && share('X', now) + (departures % 2 ? 20000 : 40000) / HUNT.windowMs <= QUOTA.X + 0.05 // 飛完這一段也不超過上限 35%（§7.1）
+  function departDue(now) { // 高遠鏡（N5a：68 格外、40 格高）不起飛：從那裡繞進去畫面會露出地圖外，等下一隻
+    return !dep && !take?.pov && take?.id !== 'N5a' && !emergency() && !indoor() && !reduced() && pip() && shown && now - lastDepart >= HUNT.departGapMs && share('X', now) + (departures % 2 ? 20000 : 40000) / HUNT.windowMs <= QUOTA.X + 0.05 // 飛完這一段也不超過上限 35%（§7.1）
       && wings.filter(t => t > now - HUNT.wingWindowMs).length < HUNT.wingBurst;
   }
   function depart(now) {
