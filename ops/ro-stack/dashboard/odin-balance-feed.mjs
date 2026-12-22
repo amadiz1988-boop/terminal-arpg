@@ -7,6 +7,10 @@ export function feedBalance(balance, { mobs, storm, strike = () => false, fog = 
   const hold = ms => balance.hold(ms, now());
   // 只有 visibilitychange 算切背景；長格一律算慢（g211-stress FINDINGS 第一節）
   page.document?.addEventListener('visibilitychange', () => { if (page.document.visibilityState === 'visible') hold(2000); });
+  // 第一張圖還在載、場景還沒開始畫：先看手機跑不跑得到 60，才分得出「低電量模式鎖 30」和「畫面太重只剩 30」。看到就停，最多 10 秒
+  let before = null, tries = 600;
+  const look = () => { const t = now(), fast = before !== null && balance.seen(t - before, t); before = t; if (!fast && last === null && --tries > 0) page.requestAnimationFrame(look); };
+  page.requestAnimationFrame?.(look);
   for (const type of ['odin-gfx-hold', 'resize', 'orientationchange']) page.addEventListener?.(type, () => hold(1500)); // 開設定頁（app.js）、進出全螢幕與轉向
   return {
     hold,

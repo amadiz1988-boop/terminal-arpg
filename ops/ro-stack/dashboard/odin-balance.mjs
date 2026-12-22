@@ -7,11 +7,13 @@
 // 這個檔不碰畫面：輸入每幀毫秒、現在幾點、發生什麼事，輸出級數與每一項幾成，可以用假時鐘測。
 export const BALANCE = Object.freeze({
   last: 4, // 最低一級
-  fast: 1000 / 60, locked: 1000 / 30, lockTolerance: 2, lockShare: 0.9, // 目標間隔只有這兩種已知節奏：九成的幀落在 33.3±2＝鎖 30（手機省電模式、沉浸鎖 30）；不拿手機最近的表現當標準
-  slowTimes: 1.5, slowMs: 40, heavyTimes: 3, windowMs: 1000, // 慢＝1 秒平均超過目標 1.5 倍，或不論目標一律 >40 毫秒；超過 3 倍一次降兩級
-  longMs: 120, longEveryMs: 10000, longLast: 2, // 單格卡住：10 秒內只算一次、最多降一級，光靠它最低到第 2 級（偶發長格不會把畫質降到底）。連續兩格以上都卡＝真的慢，照「慢」處理
-  calmMs: 5000, calmShare: 0.02, // 穩定＝5 秒內慢幀不到 2%
-  tryMs: Object.freeze([60000, 120000, 240000]), failMs: 10000, proveMs: 30000, // 試升：離上次至少 1 分鐘；10 秒內又慢＝失敗，退回、下次等 2、4 分鐘；撐過 30 秒＝成功，回到 1 分鐘
+  fast: 1000 / 60, locked: 1000 / 30, // 目標間隔只有這兩種已知節奏，不拿手機最近的表現當標準
+  lockSpread: 8, lockShare: 0.8, lockTolerance: 2, // 鎖 30（手機低電量模式）＝最近 5 秒八成以上的格落在 33.3±8、那些格的平均離 33.3 不到 2：主執行緒忙，每格開工早晚幾毫秒是常態，平均會抵銷；16.7／50 交替不算
+  quickMs: 22, quickRun: 5, quickForMs: 20000, // 連續 5 格 ≤22 毫秒＝這支手機沒鎖：之後 20 秒內掉到 30 格是撐不住，照 60 格算慢；收到最低還是 30 才認成鎖
+  slowTimes: 1.65, slowMs: 40, heavyTimes: 3, windowMs: 1000, // 慢＝1 秒平均超過目標 1.65 倍（60 格的是 27.5 毫秒＝36 格；不取 1.5 倍，因為 25.0 剛好是 120 赫茲手機跑 40 格、26.7 是 75 赫茲螢幕的節奏，會在線上跳）；超過 3 倍一次降兩級。鎖 30 的另加底線：5 秒平均 >40 毫秒（一秒只有 30 格，零星掉 5 格就會過線，所以看 5 秒）
+  longMs: 500, capMs: 120, longEveryMs: 10000, longLast: 1, // 單格卡住（500：g211-stress 包 B；再短的多半是第一次編譯、解圖，和畫質無關）：10 秒內只算一次、最多降一級，光靠它最低到第 1 級；算平均時一格最多當 120。連續兩格以上都卡＝真的慢，照「慢」處理
+  calmMs: 5000, calmShare: 0.15, // 穩定＝5 秒內慢幀不到 15%。真手機平常每秒就會掉幾格（和畫質無關），門檻太嚴會永遠回不來；回去之後 10 秒內沒有一樣穩就退回
+  tryMs: Object.freeze([60000, 120000, 240000]), failMs: 10000, proveMs: 30000, // 試升：離上次至少 1 分鐘；10 秒內又慢、或滿 10 秒時不穩＝失敗，退回、下次等 2、4 分鐘；撐過 30 秒＝成功，回到 1 分鐘
   crowdIn: 12, crowdOut: 8, crowdOutMs: 5000, // 怪群：≥12 隻開始，少於 8 隻持續 5 秒才算結束（同斷界星霧的規則），在 12 上下跳不會閃
   heat: Object.freeze({ slotMs: 10000, before: 0.01, now: 0.03, restMs: 300000 }), // 發燙的徵兆：同一級、沒有重頭戲，慢幀比例 3 分鐘前不到 1%、最近 1 分鐘超過 3% → 降一級並守 5 分鐘
   downMs: 400, upMs: 800, shadowMs: 200, // 淡出、淡入；影子兩邊都 200
@@ -37,7 +39,7 @@ const DURING_STRIKE = new Set(['glow', 'dof', 'lamps']); // 斷界演出中這�
 export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const B = BALANCE, shows = new Set(), eased = Object.fromEntries(Object.keys(KNOBS).map(k => [k, 1]));
   let level = 0, base = null; // base：重頭戲開始前那一級，全部結束並穩定後一次還
-  let from = null, skip = 0, sum = 0, times = [], calmFrom = null, slow = [], frames = [], longAt = -Infinity, holdUntil = -Infinity; // from：這一秒的起點；times：這一秒每格幾毫秒
+  let from = null, skip = 0, sum = 0, quick = 0, quickAt = -Infinity, times = [], calmFrom = null, slow = [], frames = [], longAt = -Infinity, holdUntil = -Infinity; // from：這一秒的起點；times：這一秒每格幾毫秒
   let longRun = 0, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, veil = 0, kept = null, last = null; // veil：斷界的霧蓋住地面幾成（收場後留著，等穩定才放）；kept：斷界開演時那一級
   const forget = now => { from = null; sum = 0; times = []; calmFrom = null; slow = []; frames = []; skip = now; };
   const floor = () => (phone ? Math.max(0, ...[...shows].map(kind => SHOWS[kind])) : 0);
@@ -47,26 +49,32 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     onLevel(level, why, now);
   }
   function drop(n, why, now) {
-    const back = why === 'slow' && trial && now - trial.at <= B.failMs ? trial.from : 0; trial = null;
+    const back = why === 'slow' && trial && !trial.held ? trial.from : 0; trial = null;
     if (back > level) { wait = Math.min(wait + 1, B.tryMs.length - 1); triedAt = now; set(back, 'retry', now); } // 試升失敗：一次退回原來那級，下次等久一點
     else set(level + n, why, now);
   }
-  const target = () => (times.filter(ms => Math.abs(ms - B.locked) <= B.lockTolerance).length >= times.length * B.lockShare ? B.locked : B.fast);
-  const limit = () => Math.min(target() * B.slowTimes, B.slowMs);
+  function target(now) {
+    if (now - quickAt < B.quickForMs) return B.fast;
+    const near = frames.filter(([, ms]) => Math.abs(ms - B.locked) <= B.lockSpread), mean = near.reduce((a, [, ms]) => a + ms, 0) / near.length;
+    return near.length >= frames.length * B.lockShare && Math.abs(mean - B.locked) <= B.lockTolerance ? B.locked : B.fast;
+  }
+  const seen = (ms, now) => { quick = ms <= B.quickMs ? quick + 1 : 0; if (quick >= B.quickRun) quickAt = now; return quickAt === now; }; // 還沒開始畫時也能叫（odin-balance-feed.mjs）
   // 每幀一次：ms＝離上一格多久。切回前景、載圖、開關眼睛那些由 hold() 說不算。
   function frame(ms, now) {
-    ease(now); longRun = ms >= B.longMs ? longRun + 1 : 0;
+    ease(now); seen(ms, now); longRun = ms >= B.longMs ? longRun + 1 : 0;
     if (!(ms > 0) || now - ms < holdUntil) { longRun = 0; forget(now); return level; } // 那段時間裡就開始的那一格也不算（切背景回來的第一格）
     if (now < skip) return level;
     if (from === null) { from = now - ms; calmFrom ??= from; }
-    const m = Math.min(ms, B.longMs); times.push(ms); sum += m; frames.push(now); // 長格只算 120：一格 500 毫秒不會讓整秒都變慢
-    if (times.length > 1 && now - from > B.windowMs) { while (times.length > 1 && now - from - times[0] >= B.windowMs) { from += times[0]; sum -= Math.min(times.shift(), B.longMs); } }
-    const top = limit(); if (ms > top) slow.push(now);
-    while (frames[0] <= now - B.calmMs) frames.shift(); while (slow[0] <= now - B.calmMs) slow.shift();
-    track(ms > top, now);
+    times.push(ms); sum += Math.min(ms, B.capMs); frames.push([now, ms]); // 長格只算 120：一格 500 毫秒不會讓整秒都變慢
+    if (times.length > 1 && now - from > B.windowMs) { while (times.length > 1 && now - from - times[0] >= B.windowMs) { from += times[0]; sum -= Math.min(times.shift(), B.capMs); } }
+    while (frames[0][0] <= now - B.calmMs) frames.shift(); while (slow[0] <= now - B.calmMs) slow.shift();
+    const beat = target(now), late = ms > beat * B.slowTimes; if (late) slow.push(now);
+    track(late, now);
     if (ms >= B.longMs && now - longAt >= B.longEveryMs) { longAt = now; if (level < B.longLast) { drop(1, 'long', now); return level; } }
     const full = now - from >= B.windowMs * 0.98 && (times.length > 2 || longRun > 1), mean = sum / times.length;
-    if (full && mean > top) { drop(mean > target() * B.heavyTimes ? 2 : 1, 'slow', now); if (now >= skip) forget(now); return level; }
+    const weary = beat === B.locked && now - frames[0][0] >= B.calmMs * 0.9 && frames.reduce((a, [, x]) => a + Math.min(x, B.capMs), 0) > frames.length * B.slowMs;
+    if ((full && mean > beat * B.slowTimes) || weary) { drop(mean > beat * B.heavyTimes ? 2 : 1, 'slow', now); if (now >= skip) forget(now); return level; }
+    if (trial && !trial.held && now - trial.at >= B.failMs) { if (slow.length > frames.length * B.calmShare) { drop(1, 'slow', now); return level; } trial.held = true; }
     if (now - calmFrom >= B.calmMs && slow.length <= frames.length * B.calmShare) calm(now);
     return level;
   }
@@ -113,7 +121,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     for (const k in eased) { const to = aim(k), v = eased[k]; if (v === to) continue; const ms = k === 'shadow' ? B.shadowMs : to < v ? B.downMs : B.upMs, step = dt / ms; eased[k] = to < v ? Math.max(to, v - step) : Math.min(to, v + step); }
   }
   return {
-    frame, show, mobs, amount: k => eased[k], effects: () => EFFECTS[level],
+    frame, seen, show, mobs, amount: k => eased[k], effects: () => EFFECTS[level],
     // 斷界：霧蓋住地面幾成（0～1）。影子跟著收；霧退了也先不回來，等收場後穩定 5 秒才淡回來
     cover(v) { if (shows.has('strike')) veil = Math.min(1, Math.max(veil, v)); },
     hold(ms, now) { holdUntil = Math.max(holdUntil, now + ms); forget(now); heat = []; },
