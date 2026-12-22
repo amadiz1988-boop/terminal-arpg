@@ -792,6 +792,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rail.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-drone-worker.mjs",
     "kind": "前端需要"
   },
