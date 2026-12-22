@@ -61,8 +61,8 @@ test('定格的畫面放在後製這一幀借過的那張：沒有效果在跑�
 });
 
 // ---- 素材與署名（R40-8）
-test('15 個檔都登記了雜湊與大小、網址帶雜湊、放在天空照片的資料夾；總共不到 1 MB；13 張星雲的原圖都在設定頁那行署名裡', () => {
-  const rows = [...NEBULAE.map(n => [n.name, n]), ...Object.entries(INK_FILES)]; assert.equal(new Set(rows.map(([, f]) => f.sha256)).size, 15); for (const [, f] of rows) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes > 10000 && f.bytes < 120000); } assert.ok(rows.reduce((s, [, f]) => s + f.bytes, 0) < 1e6);
-  for (const n of STRIKE_ART.nebulae) assert.equal(n.url, `/ro/client/sky/strike-${n.name}.webp?v=${n.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.words, `/ro/client/sky/strike-name.webp?v=${INK_FILES.name.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.digits, `/ro/client/sky/strike-digits.webp?v=${INK_FILES.digits.sha256.slice(0, 12)}`);
+test('28 個檔都登記了雜湊與大小、網址帶雜湊、放在天空照片的資料夾；總共不到 1.1 MB，累積霧的小張一張不到 25 KB；13 張星雲的原圖都在設定頁那行署名裡', () => {
+  const rows = [...NEBULAE.map(n => [n.name, n]), ...Object.entries(INK_FILES)]; assert.equal(new Set([...rows.map(([, f]) => f.sha256), ...NEBULAE.map(n => n.mist.sha256)]).size, 28); for (const n of NEBULAE) { assert.match(n.mist.sha256, /^[0-9a-f]{64}$/); assert.ok(n.mist.bytes > 1000 && n.mist.bytes < 25000); } for (const [, f] of rows) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes > 10000 && f.bytes < 120000); } assert.ok(rows.reduce((s, [, f]) => s + f.bytes, 0) < 1e6);
+  for (const n of STRIKE_ART.nebulae) assert.deepEqual([n.url, n.small], [`/ro/client/sky/strike-${n.name}.webp?v=${n.sha256.slice(0, 12)}`, `/ro/client/sky/strike-${n.name}-s.webp?v=${n.mist.sha256.slice(0, 12)}`]); assert.equal(STRIKE_ART.words, `/ro/client/sky/strike-name.webp?v=${INK_FILES.name.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.digits, `/ro/client/sky/strike-digits.webp?v=${INK_FILES.digits.sha256.slice(0, 12)}`);
   const line = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8').match(/<p id="skyCredits"[^>]*><small>([^<]+)</)[1], zh = { cathead: '貓頭星雲', cliffs: '宇宙懸崖', tarantula: '蜘蛛星雲', pillars: '創生之柱', lion: '獅子', trifid: '三裂星雲', yso: '年輕恆星' }; for (const from of new Set(NEBULAE.map(n => n.from))) assert.ok(line.includes(zh[from]), `${from} 沒署名：${line}`);
 });
