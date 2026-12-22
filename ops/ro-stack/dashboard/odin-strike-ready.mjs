@@ -107,7 +107,7 @@ export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Mat
       if (c.phase === 'in' && c.breath >= 0) { const v = c.ms % (CREEP.breathMs * (CREEP.deep.length + CREEP.hold) + CREEP.backMs + CREEP.restMs) - c.breath * CREEP.breathMs, key = `${Math.floor(c.ms / CREEP.breathMs)}`; if (v >= 1620 && !said.has(key)) { said.add(key); beat(Math.min(c.breath, CREEP.deep.length - 1)); } if (c.breath >= CREEP.hintFrom && v >= 480 && last !== key) { last = key; hint(); } }
       return c;
     },
-    remove() { creep.reset(); view.clearTimeout(off); off = null; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = made = sky = shown = null; broken = false; unring(); root?.remove(); root = null; },
+    remove() { creep.reset(); view.clearTimeout(off); off = null; drop(); gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = made = sky = shown = null; broken = false; unring(); root?.remove(); root = null; },
     state: () => ({ level, hidden, crowd, mode: creep.mode(), deep: shown?.deep ?? 0, fog: Boolean(canvas && canvas.width > 1), px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root), ring: Boolean(ring) }),
   };
 }

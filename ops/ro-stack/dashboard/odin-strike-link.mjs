@@ -60,13 +60,15 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const strike = stage.strike(parts => installStageStrike(parts, {
     ...STRIKE_ART, hud, eye, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    onReady(on) { log.style.touchAction = on ? 'none' : ''; }, // 視窗裡霧出現時手指是出招，不是捲頁面（全螢幕本來就不捲）
+    onReady: grip,
     onCast: send, onPlay: hold.sweep, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; },
     duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂直接調。留千分之一：歸零會被當成關掉音樂、之後從頭播
       quiet = Math.max(0.001, 1 - k); const a = bgm(); if (!a) return;
       if (k <= 0) { if (music !== null) a.volume = music; music = null; } else { music ??= a.volume; a.volume = music * quiet; }
     },
   }));
+  // 霧出現時手指是出招：不捲頁面（全螢幕本來就不捲）；滑鼠不選字——選到戰況的字之後，下一次按下去瀏覽器會當成「拖走那段字」，這一刀就被取消
+  function grip(on) { log.style.touchAction = on ? 'none' : ''; log.style.userSelect = on ? 'none' : ''; const picked = view.getSelection(); if (on && !picked.isCollapsed && log.contains(picked.anchorNode)) picked.removeAllRanges(); } // 只清戰況裡選到的字：聊天框正在打字的游標不能動
   const sync = () => { awake = watching(); strike.charge(power && awake ? power.n / power.full : 0); };
   const stop = () => { strike.cancel(); hold.letGo(); cast = null; }; // 立刻收掉：介面還回去、扣住的死亡全放
 
@@ -98,7 +100,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   }
   return {
     // Native 的神力欄位：{ n, full }；null＝總開關關掉＝全部拆掉
-    state(field) { power = field && field.full > 0 ? field : null; if (power) { on(); sync(); } else { stop(); off?.(); strike.destroy(); log.style.touchAction = ''; } },
+    state(field) { power = field && field.full > 0 ? field : null; if (power) { on(); sync(); } else { stop(); off?.(); strike.destroy(); grip(false); } },
     // 這一段視野的事件先過這裡再進舞台（app.js odinStrikeFeed）
     feed(target, event, frame) {
       inner = target;
