@@ -120,6 +120,7 @@ export class StateSseBroker {
       closed: false,
       delta, wantFull: null, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
       hidden: new URLSearchParams(query).get('interest') === 'HIDDEN', held: null, hiddenBeats: 0, fullBytes: 0,
+      eyeHalf: new URLSearchParams(query).get('eye') === 'half',
     };
     let retained = false;
     try {
@@ -187,6 +188,7 @@ export class StateSseBroker {
     viewer.attaching = false;
     if (viewer.closed) return;
     this.relay.view?.(viewer.characterId, !viewer.hidden); // a page may open its stream in the background
+    this.relay.eye?.(viewer.characterId, viewer.eyeHalf); // or with its Odin's eye open by half
     const terminal = this.replayableGone(viewer.characterId);
     if (terminal) { viewer.gone = true; this.write(viewer, this.deltaFrame(terminal)); return; }
     const position = this.relay.position(viewer.characterId);
@@ -264,6 +266,7 @@ export class StateSseBroker {
 
   // PK-W3 (F013/F015): a hidden page keeps its stream; see showViewer / holdsFrame in state-sse-helpers.mjs.
   setHidden(viewer, hidden) { showViewer(this, viewer, hidden); }
+  setEyeHalf(viewer, half) { viewer.eyeHalf = half; this.relay.eye?.(viewer.characterId, half); }
   holds(viewer, event) { return holdsFrame(viewer, event); }
 
   // Cheap when `trace` is off: one property test.

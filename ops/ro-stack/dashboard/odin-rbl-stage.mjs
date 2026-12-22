@@ -387,11 +387,13 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // 沉浸模式＝狩獵沉浸正式版 (odin-hunt-stage.mjs: the director odin-hunt-director.mjs reads the events the feed gets and writes Legacy's camera before each
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
   if (!twSound) { const twMobs = twMobIds(tables?.npc); twSound = installTwMobSound({ EntityManager, Client, each: cb => EntityManager.forEach(cb), isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job) }); } // G8L-211 R5 天翼怪受擊音效進場就備好（odin-tw-mob-sound.mjs）
-  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } if (!mobHpBar) mobHpBar = installMobHpBar({ EntityManager, Entity, load: name => globalThis.CommandTracking.readClassicAsset('/ro/data/map-info/' + encodeURIComponent(name) + '.json', {cache: 'default'}) }); if (!mobSwarm) { mobSwarm = installMobSwarm({ Damage, EffectManager, Entity }); installEffectKeep({ EffectManager }); } /* G8L-211 海量怪 P2（R3：特效類別演完先留 10 秒不重編）：怪身上的傷害數字／戰鬥特效上限＋低幀降級（odin-mob-swarm.mjs；在天翼數字之外包，兩種數字一起算） */ /* G8L-211 海量怪 P1（D-MOB-HPBAR）：一般怪血條只在畫面內怪少時顯示，精英照舊；精英名單＝該圖 map-info，換圖讀一次（odin-mob-hpbar.mjs） */ const immersive = (hunt = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }) })); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
+  if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } if (!mobHpBar) mobHpBar = installMobHpBar({ EntityManager, Entity, load: name => globalThis.CommandTracking.readClassicAsset('/ro/data/map-info/' + encodeURIComponent(name) + '.json', {cache: 'default'}) }); if (!mobSwarm) { mobSwarm = installMobSwarm({ Damage, EffectManager, Entity }); installEffectKeep({ EffectManager }); } /* G8L-211 海量怪 P2（R3：特效類別演完先留 10 秒不重編）：怪身上的傷害數字／戰鬥特效上限＋低幀降級（odin-mob-swarm.mjs；在天翼數字之外包，兩種數字一起算） */ /* G8L-211 海量怪 P1（D-MOB-HPBAR）：一般怪血條只在畫面內怪少時顯示，精英照舊；精英名單＝該圖 map-info，換圖讀一次（odin-mob-hpbar.mjs） */ const immersive = (hunt = installHunt({ lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }), scene: gl => lazyPost.scene(gl) })); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
+  let shown = -1; // 上一格的 drawn：這一格場景沒畫（諸神黃昏斷界定格約 7 秒，odin-strike-stage.mjs freeze），回來那格的長間隔不是卡，兩支降級不算它（導演鏡頭同一件事：reel.froze）
   function minimapFrame(tick) {
     immersive.frame(tick);
     chatter.frame(tick); twSound.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
+    if (drawn === shown) { gfx?.rest(); mobSwarm.rest(); } shown = drawn;
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
@@ -728,7 +730,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     strike(install) {
       boot(mapAlias);
       strike ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB,
-        SoundManager, AudioPreferences, Session, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), npc: tables?.npc });
+        SoundManager, AudioPreferences, Session, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), race: job => mobHpBar.race(job), glass, npc: tables?.npc });
       return strike;
     },
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
@@ -767,7 +769,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       if (flew) return;
       if (!on && Camera.target) Camera.init();
     },
-    drone: () => immersive.pad(), minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, glassRub: (id, x, y) => glass?.rub(id, x, y), // drone: 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null; the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），擦的手指移動（rub）
+    drawn: fn => immersive.drawn(fn), drone: () => immersive.pad(), minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, glassRub: (id, x, y) => glass?.rub(id, x, y), // drone: 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null; the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），擦的手指移動（rub）
     diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, glass: glass?.diagnostics() ?? null, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };

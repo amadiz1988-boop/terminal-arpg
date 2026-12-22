@@ -42,7 +42,7 @@ export function createReel({ hero = () => null, now = () => performance.now() } 
         event: (event, tick) => inner.event(event, at(tick)),
         diagnostics: tick => inner.diagnostics(tick === undefined ? undefined : at(tick)) };
     },
-    ready(on) { ready = Boolean(on); }, // 霧出現了：不離場、不分格
+    ready(on) { ready = Boolean(on); }, // 可以斬了：不離場、不分格
     stop() { if (!still) { still = true; since = now(); base = null; keep = off; } }, // 手指按下
     go() { if (still) { still = false; since = now(); keep = off; } }, // 可以走了
     froze() { skip = true; }, // 定格過：回來的第一幀間隔有好幾秒，不是卡頓

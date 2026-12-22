@@ -1,14 +1,16 @@
 // G8L-211 諸神黃昏斷界：頁面這一端。app.js 在 Native 推了神力欄位（f.strike 不是 null）而且眼睛要開時才載；總開關關著（null）＝整支不載、不建任何東西。
-// 做四件事：神力 → 霧；手勢 → 出招指令；結果（推送）→ 演出；怪的死亡封包先扣住，等牠自己的第 10 段再給 Legacy。演什麼在 odin-strike.mjs，Legacy 的物件在 odin-strike-stage.mjs。
+// 做四件事：神力 → 負片小跳與心跳；手勢 → 出招指令；結果（推送）→ 演出；怪的死亡封包先扣住，等牠自己的第 10 段再給 Legacy。演什麼在 odin-strike.mjs，Legacy 的物件在 odin-strike-stage.mjs。
 // 伺服器介面：docs/g211/notify-wire-protocol.md「諸神黃昏斷界」。指令與結果和 odin-sight-link.mjs、odin-explore.mjs 同一套（送出只等受理，結果用推的，commandId 對上）。
 // 原廠對照：死亡照走 Legacy 自己的 onEntityVanish（Engine/MapEngine/Entity.js:293-），只是晚一點餵給它；原版客戶端沒有「先演完再倒」的招式。
 import { commandOutcome } from './command-outcome.mjs';
 import { commandAdmissionRefused, commandPath, requestCommandJson } from './command-post.mjs';
+import { noteDiary } from './odin-hunt-diary.mjs';
 import { stateFetch } from './state-write.mjs';
 import { bindSlash } from './odin-strike.mjs';
 import { STRIKE_ART } from './odin-strike-nebulae.mjs';
 import { strikeReceipt } from './odin-strike-numbers.mjs';
 import { installStageStrike } from './odin-strike-stage.mjs';
+import { splatAfterStrike } from './odin-glass-splat-stage.mjs';
 
 const DEAD = 1; // 視野 out.why＝rAthena clr_type：1 是死亡（docs/g211/sight-contract.md）
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -56,19 +58,20 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const hidden = () => !watching() || busy() || exploring() || stage.drone() !== null || covered();
   const hud = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .entity-overlay, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(el => el?.getClientRects().length); // 疊在畫面上的東西一起被切（視窗時標題列疊在畫面頂端）
 
-  const strike = stage.strike(parts => installStageStrike(parts, {
+  let splat = null; const strike = stage.strike(parts => installStageStrike(parts, {
+    ...(splat = splatAfterStrike(parts, { win, quality, audioContext })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）
     ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
-    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; },
+    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; }, onHeard: snd => noteDiary('strike', { snd }), // 真機日記一筆：每一聲有沒有響、沒響的原因
     duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂直接調。留千分之一：歸零會被當成關掉音樂、之後從頭播
       quiet = Math.max(0.001, 1 - k); const a = bgm(); if (!a) return;
       if (k <= 0) { if (music !== null) a.volume = music; music = null; } else { music ??= a.volume; a.volume = music * quiet; }
     },
   }));
-  // 霧出現時手指是出招：不捲頁面（全螢幕本來就不捲）；滑鼠不選字——選到戰況的字之後，下一次按下去瀏覽器會當成「拖走那段字」，這一刀就被取消
+  // 可以斬的時候手指是出招：不捲頁面（全螢幕本來就不捲）；滑鼠不選字——選到戰況的字之後，下一次按下去瀏覽器會當成「拖走那段字」，這一刀就被取消
   function grip(on) { log.style.touchAction = on ? 'none' : ''; log.style.userSelect = on ? 'none' : ''; const picked = view.getSelection(); if (on && !picked.isCollapsed && log.contains(picked.anchorNode)) picked.removeAllRanges(); } // 只清戰況裡選到的字：聊天框正在打字的游標不能動
-  const sync = () => { awake = watching(); strike.charge(power && awake ? power.n / power.full : 0); };
+  const sync = () => { const was = awake; awake = watching(); strike.charge(power && awake ? power.n / power.full : 0, awake && !was); }; // 畫面剛回來：神力是原本就有的，過關也不跳
   const stop = () => { strike.cancel(); hold.letGo(); cast = null; }; // 立刻收掉：介面還回去、扣住的死亡全放
 
   // ---- 出招 ----
@@ -99,7 +102,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   }
   return {
     // Native 的神力欄位：{ n, full }；null＝總開關關掉＝全部拆掉
-    state(field) { power = field && field.full > 0 ? field : null; if (power) { on(); sync(); } else { stop(); off?.(); strike.destroy(); grip(false); } },
+    state(field) { power = field && field.full > 0 ? field : null; if (power) { on(); sync(); } else { stop(); off?.(); strike.destroy(); splat?.destroy?.(); grip(false); } },
     // 這一段視野的事件先過這裡再進舞台（app.js odinStrikeFeed）
     feed(target, event, frame) {
       inner = target;

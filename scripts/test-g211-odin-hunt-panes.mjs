@@ -52,6 +52,13 @@ void test('panes: the copy reads the default framebuffer, sized to the box only;
   assert.deepEqual(f.calls.filter(c => c[0] === 'draw').at(-1).slice(0, 5), ['draw', null, false, false, 'prog'], 'pasted on the screen, no blend, no depth test');
 });
 
+void test('panes (phone-std 8c): on a phone the pane was drawn into the scene buffer (its canvas has no depth): the copy reads that one, and the bindings still go back', () => {
+  const f = fakeGl(), p = createPanes(), before = f.snapshot();
+  p.take(f.gl, 'c1', CELL.crop, CELL.dest, CELL.L, CELL.R, 'sceneBuffer');
+  assert.equal(f.snapshot(), before, 'state after take');
+  assert.deepEqual(f.calls.find(c => c[0] === 'copy'), ['copy', 'sceneBuffer', 0, 0, 299, H - 1502, 424, 603], 'the same box, from the scene buffer');
+});
+
 // G8L-211 iphone-hang 18:00（Fable 第二意見 D）：kept() 每格每幀約 18 個 getParameter／isEnabled，Chrome／WebKit 要等 GPU 程序同步。
 // 給了 odin-gfx 的 trackGlState，take／draw 一次都不查，還原後的狀態和查 GL 的版本一樣。
 void test('panes (iphone-hang): with odin-gfx trackGlState, take and draw ask GL nothing and still give every binding and switch back', () => {

@@ -372,7 +372,7 @@ const MUTANTS = {
   '對焦: dir is always near': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: 'near', range: d.range ?? 0.16,"), theFocus],
   '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
   '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
-  '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { gl.disable(gl.SCISSOR_TEST); }'), thePip],
+  '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); }'), thePip],
   '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip) { place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]);', 'if (show.pip) { place();'), thePip],
   '子母畫面: the second pass is the whole canvas (g211-hunt-rail: it was, and cost as much as the main picture)': [mutate(HUNT, 'g.viewport(0, 0, w, h); g.enable', 'g.viewport(0, 0, canvas.width, canvas.height); g.enable'), thePip],
   '子母畫面: pops in, no fade': [mutate(HUNT, 'pip.style.opacity = show.pipAlpha;', ''), thePip],

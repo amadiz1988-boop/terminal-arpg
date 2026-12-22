@@ -79,6 +79,26 @@ export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
   return { mesh: new Floats(mesh), water: new Floats(water) };
 }
 
+// phone-std 8d（12/22 使用者：畫質不變，記憶體做到底）：Legacy 把地面圖集與光照圖的長寬各補到 2 的次方（Loaders/Ground.js:149-150、:232-233，WebGL1 的限制），
+// 補出來的地方從來不畫：全部 1067 張地圖平均，圖集 12.1 MB 只用到 4.6 MB。WebGL2 可用任意長寬，這裡用剛好的尺寸；貼圖座標是「第幾個像素÷長寬」，兩邊一起換，取樣落點不變。
+// 光照圖每格是 明暗（a）＋顏色（rgb）；三成的地圖（多數野外與城鎮）整張沒有顏色，只送明暗那一個位元組：著色器照樣讀 rgba，gl.ALPHA 貼圖的 rgb 就是 0（Renderer/Map/Ground.js initLightmap）。
+// 主執行緒那一半（上傳的長寬與格式）由 gen-odin-rbl-bundle.mjs groundUpload 換。
+export function lightmapImage({ lightmap: { count, data, per_cell: per } }) {
+  const cols = Math.round(Math.sqrt(count)), rows = Math.ceil(Math.sqrt(count)), W = cols * 8;
+  let plain = true;
+  for (let i = 0; plain && i < count; i++) for (let k = i * 4 * per + per, end = k + 192; k < end; k++) if (data[k]) { plain = false; break; }
+  const n = plain ? 1 : 4, out = new Uint8Array(W * rows * 8 * n);
+  for (let i = 0; i < count; i++) {
+    const from = i * 4 * per, to = (i % cols) * 8 + ((i / cols) | 0) * 8 * W;
+    for (let k = 0; k < 64; k++) {
+      const at = (to + (k & 7) + (k >> 3) * W) * n;
+      if (n === 4) { out[at] = data[from + per + k * 3]; out[at + 1] = data[from + per + k * 3 + 1]; out[at + 2] = data[from + per + k * 3 + 2]; }
+      out[at + n - 1] = data[from + k];
+    }
+  }
+  return out;
+}
+
 // G8L-211 M44（12/18 中控：壓記憶體）：Sprite.js:540 把每格補成 2 的次方再置中（floor），怪物圖約一半是透明空白，圖集與每格資料都放著。
 // 這裡：怪物與 NPC 資料夾的圖（同 B 的 SMOOTH_PATH；玩家走合成畫布 EntityComposer，不動）編譯後裁掉多餘空白，只留：原本有空白的那一側 1 px
 // （LINEAR 平滑在邊緣照樣混到透明）＋奇數時原本多出來的那 1 px 留在原本那側（右／下）。四邊形中心、每個 texel 的位置與取樣都和原本一樣。
