@@ -107,11 +107,12 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   };
   w.legacyRender = function () { this.paint(this); };
   w.player = (o = {}) => w.add({ objecttype: 0, job: 1, tex: { name: 'p' }, paint: e => { EntityComposer.on = true; SpriteRenderer.size = [64, 128]; EntityComposer.capture(e, { width: 64, height: 128, originalWidth: 30, originalHeight: 80 }, null, [0, -35]); EntityComposer.on = false; w.put(e.tex, { y: -35, width: 100, height: 160, source: 0, row: -1 }); }, ...o });
+  w.camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   w.shadow = installActorShadow({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: {} }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures: { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 } }, SpriteRenderer, Altitude,
-    Camera: { modelView: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, hero: () => w.hero ?? w.list[0], light: w.light, now: () => w.t });
+    Camera: { modelView: w.camera }, hero: () => w.hero ?? w.list[0], light: w.light, now: () => w.t });
   w.frame = (ms = 16) => { w.t += ms; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
-  w.rows = f => { const d = f.find(c => c[0] === 'data')?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 20) out.push({ at: d.slice(i, i + 4), side: d.slice(i + 4, i + 7), box: d.slice(i + 8, i + 12), uv: d.slice(i + 12, i + 16), kind: d[i + 16], layer: d[i + 17], sun: d[i + 18], lamp: d[i + 19] }); return out; };
+  w.rows = f => { const d = f.find(c => c[0] === 'data')?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 20) out.push({ at: d.slice(i, i + 4), side: d.slice(i + 4, i + 7), box: d.slice(i + 8, i + 12), uv: d.slice(i + 12, i + 16), kind: d[i + 16] % 8, layer: d[i + 17], sun: d[i + 16] >= 8 ? 0 : d[i + 18], lamp: d[i + 16] >= 8 || d[i + 16] === 4 ? d[i + 18] : 0, narrow: d[i + 19] }); return out; };
   w.tiles = f => { const d = f.filter(c => c[0] === 'data')[1]?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 6) out.push(d.slice(i, i + 6)); return out; };
   return w;
 }
@@ -157,10 +158,15 @@ void test('半透明（躲藏中的自己）影子一樣濃；離開畫面的淡
   assert.ok(Math.abs(r.find(x => x.kind === 1).sun - 0.5) < 0.05); assert.equal(hero.effectColor[3], 0.5);
 });
 
-void test('飛行怪：影子貼在腳下那一格，不隨離地高度飄走；腳踩地的怪不動', () => {
+void test('飛行怪：影子貼在腳下那一格，不隨離地高度飄走；腳畫得比站的位置低的怪，從畫出來的腳開始（最多往下 0.35 格）', () => {
   const w = world(); w.add({ boundingRect: { x1: -20, x2: 20, y1: 120, y2: 60 }, paint: () => w.put(null, { y: -90, width: 40, height: 60 }) }); w.frame();
-  let [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, 0, 1e-5); // 剪影最低點＝腳下
-  w.list.length = 0; w.add(); w.frame(); [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, (32 - 37.5) / 35, 1e-5);
+  let [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, 0, 1e-5); assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5], '剪影最低點＝站的那一點');
+  w.camera[1] = -0.6; w.camera[9] = 0.6; const k = 0.6 / 0.72; // 鏡頭的「上」在地上是 (−0.6, 0.6)：畫面往下 1 格＝地上 (k, −k) 格
+  w.list.length = 0; w.add(); w.frame(); [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, (32 - 37.5) / 35, 1e-5); assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5], '鞋底低 5 像素：一般人都這樣，從站的位置開始');
+  w.list.length = 0; w.add({ boundingRect: { x1: -20, x2: 20, y1: 70, y2: -14 } }); w.frame(); [b] = bodies(w.rows(w.frame()));
+  near(b.at[0], 100.5 + 0.25 * k, 1e-4); near(b.at[1], 100.5 - 0.25 * k, 1e-4); near(b.box[1], 32 / 35 + 0.25, 1e-5); // 低 14 像素＝0.4 格：扣掉鞋底 0.15，起點往畫面下方移 0.25
+  w.list.length = 0; w.add({ boundingRect: { x1: -60, x2: 60, y1: 100, y2: -40 }, paint: () => w.put(null, { y: -30, width: 120, height: 140 }) }); w.frame(); [b] = bodies(w.rows(w.frame()));
+  near(b.at[0], 100.5 + A.sink * k, 1e-4); near(b.box[1], 30 / 35 + A.sink, 1e-5);
 });
 
 void test('不投影的圖：殘影、光暈、墊在身後的附掛圖；多層的怪每層都投（疊在一起由 MAX 收掉）', () => {
