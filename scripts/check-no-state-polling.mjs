@@ -113,7 +113,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(() => {",
-  "interval::ops/ro-stack/dashboard/app.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",
+  "interval::ops/ro-stack/dashboard/player-minimap.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",
   "interval::ops/ro-stack/dashboard/app.js::streamWatchdog = setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
@@ -125,7 +125,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);",
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs::saveTimer = setTimeout(() => {",
   // 02cb60a9d 背景音樂止血：<audio> 過早 ended／error 時退避重試一次 bgm.load()（換圖即清掉）；只動音樂元素，不讀狀態、不打 /api。
-  "timeout-poll::ops/ro-stack/dashboard/app.js::musicRetryTimer = setTimeout(() => { // a new map clears it (setMusicContext)",
+  "timeout-poll::ops/ro-stack/dashboard/player-audio.js::musicRetryTimer = setTimeout(() => { // a new map clears it (setMusicContext)",
   // ede597695 探索浮動搖桿：按住時每 TURN_MS 比對方向、變了才轉向（放開即 clearInterval）；本機輸入，不讀狀態、不發請求。
   // R41（空拍機／搖桿卡死修復）同一個計時器另外放掉遺失的 pointer capture、空拍機飛行時不轉向；仍是本機輸入。
   "interval::ops/ro-stack/dashboard/odin-explore.mjs::if (on && beatTimer === null) beatTimer = view.setInterval(() => { if (pointer !== null && captured && capture.hasPointerCapture?.(pointer) === false) { release",
@@ -174,7 +174,11 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/admin-quarantine-recovery.mjs": 1,
   "ops/ro-stack/dashboard/admin-rescue.mjs": 1,
   // G8L-211 M2: 4 of app.js's literals moved verbatim to player-telemetry.js (66 = 62 + 4).
-  "ops/ro-stack/dashboard/app.js": 62,
+  // G8L-211 M5: 1 moved verbatim to player-ranking.js (62 = 61 + 1).
+  // G8L-211 M8: 1 moved verbatim into chat-channels.js (61 = 60 + 1).
+  "ops/ro-stack/dashboard/app.js": 60,
+  "ops/ro-stack/dashboard/chat-channels.js": 1,
+  "ops/ro-stack/dashboard/player-ranking.js": 1,
   "ops/ro-stack/dashboard/player-telemetry.js": 4,
   "ops/ro-stack/dashboard/auction-client.mjs": 5,
   "ops/ro-stack/dashboard/auction-shell.mjs": 3,
