@@ -36,7 +36,7 @@ export const HEIMDALL_ASSETS = Object.freeze({
 // The film's camera push runs 4.12 s to 4.95 s, then holds the face close-up to the end.
 // The backdrop cross-fades over the last part of the push, when the framing is nearly final.
 export const HEIMDALL_CLOSEUP = Object.freeze({ start: 4.72, full: 4.95 });
-export const HEIMDALL_TIMING = Object.freeze({ login: 2500, readiness: 800, load: 12000, playback: 12000, hold: 20000 });
+export const HEIMDALL_TIMING = Object.freeze({ login: 2500, readiness: 800, load: 12000, playback: 12000, hold: 20000, unused: 8000 });
 // G8L-211 bridge-hold (R4, the user's pick): the frame the film may wait on (the sword in, just lit, the pose set; before the push at 4.12 s; the same in all three endings).
 export const HEIMDALL_HOLD_AT = 3.5;
 // Mean edge luminance of the wide film at the full-body (1 s) and close-up (5.3 s) framing.
@@ -50,6 +50,8 @@ export function closeupMix(time, closeup = HEIMDALL_CLOSEUP) {
   const u = Math.max(0, Math.min(1, (time - closeup.start) / (closeup.full - closeup.start)));
   return u * u * (3 - 2 * u);
 }
+const filmOf = (ending, wide) => ({ ending, layout: wide ? 'wide' : 'portrait', url: (wide ? HEIMDALL_ASSETS.wideVideos : HEIMDALL_ASSETS.videos)[ending].url });
+export const pickFilm = (wide = heimdallWideLayout(), previous = null, random = Math.random) => filmOf(pickHeimdallEnding(random, previous), wide);
 export function deferHeimdallPreload(connection) {
   return Boolean(connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType));
 }
@@ -65,10 +67,6 @@ export function prefetchHeimdallFilms(except, { fetchImpl = globalThis.fetch?.bi
     }
   });
 }
-
-// phone-std 8a: the bytes of a film whose element lets it go (release below) stay in the browser's cache, so loading it again asks the network for nothing. A plain fetch: iOS
-// asks a <video>'s file in ranges, which neither its HTTP cache nor asset-sw.js keeps; the films are immutable, so one already kept costs a disk read.
-export function keepFilmBytes(url, fetchImpl = globalThis.fetch?.bind(globalThis)) { fetchImpl?.(url, { priority: 'low' }).then(response => response.arrayBuffer()).catch(() => {}); }
 
 // Follows the film's own light: samples the outer film columns every frame and
 // drives backdrop brightness and glow, so flashes and the final blackout reach the edges.
@@ -137,66 +135,133 @@ export function filmSkipButton(parent) {
   parent.append(button); return button;
 }
 
-// One retained video element and one retained preload promise per page.
+// phone-std 8e（使用者 12/22「海姆達爾傳送為什麼要到 40 MB」「太大了，業界怎麼做」）：世界地圖傳送（createHeimdallMedia）和服務（service-entry-heimdall.mjs）演同一組影片、
+// 從不同時演。掛著待播的影片就留著解碼器（桌機實測一支約 27 MB，只讀檔頭也一樣），以前兩個入口各掛一支、整場留著。整頁只有這一捲、一個 <video>：
+//   平常不掛影片，只把「下一支」的壓縮檔（直版 1.7 MB、橫版 4.7 MB）放在記憶體；玩家按下的那個手勢裡才掛上去並解鎖（iOS 的有聲播放認手勢，解鎖跟著元素）；
+//   演完、跳過、取消、失敗都立刻拿下來，再於閒置時抓好下一支。壓縮檔還沒到手就按：直接用網址，照舊等 canplay。
+//   要演的那邊用 take() 把元素搬進自己的覆蓋層：同一個工作裡拿出再放進，HTML 規格與 WebKit 都不停片、不重載。
+// 從記憶體掛上去到第一格 37～56 毫秒（g211-film-study）。原廠換圖只有讀取畫面、沒有過場影片，無對應。
+const REEL = Symbol.for('g8l.film-reel');
+const onTurn = fn => { if (typeof matchMedia === 'function') matchMedia(HEIMDALL_WIDE_QUERY).addEventListener('change', fn); };
+const inFullScreen = () => globalThis.document?.documentElement?.classList.contains('odin-fs') === true;
+// 真機開播多快（odin-hunt-diary.mjs，有舞台才記）：step＝誰演的，filmMs＝按下到第一格；走備用畫面的 step 加 wait、沒有 filmMs。
+const diarize = (step, filmMs) => { globalThis[Symbol.for('odin.hunt.diary')]?.current?.note('film', { step, filmMs }); };
+export function filmReel(video, { timing = HEIMDALL_TIMING, random = Math.random, wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms, idle = whenIdle,
+  fetchImpl = globalThis.fetch?.bind(globalThis), turn = onTurn, covered = inFullScreen, diary = diarize, now = () => performance.now() } = {}) {
+  if (video[REEL]) return video[REEL];
+  let state = 'NOT_REQUESTED', film = null, last = null, bytes = null, stopFetch = null, mounted = null, loginTimer = null, unusedTimer, owner = null, presser = null, lost = null, pressedAt = null;
+  const watchers = [], to = next => { state = next; for (const fn of watchers) fn(state, film); };
+  const forget = () => { stopFetch?.abort(); stopFetch = bytes = null; to('NOT_REQUESTED'); };
+  // The next trip's film, in the layout of the moment (a turned phone: the same ending in the other layout).
+  function choose() {
+    if (film && (film.layout === 'wide') === wide()) return film;
+    const was = film; film = was ? filmOf(was.ending, wide()) : pickFilm(wide(), last, random);
+    if (was) forget();
+    return film;
+  }
+  function prepare(priority = 'low') {
+    const want = choose();
+    if (bytes) return bytes;
+    const stop = stopFetch = new AbortController();
+    to('LOADING');
+    return bytes = fetchImpl(want.url, { priority, signal: stop.signal }).then(response => { if (!response.ok) throw Error(String(response.status)); return response.blob(); })
+      .then(blob => { if (want === film && stop === stopFetch) { want.blob = blob; to('READY'); } return 'READY'; },
+        () => { if (stop === stopFetch) { bytes = stopFetch = null; to('FAILED'); } return 'FAILED'; });
+  }
+  function mount() {
+    if (mounted) return mounted.ready;
+    const { url, blob, ending, layout } = choose(), made = blob ? URL.createObjectURL(blob) : null, m = mounted = { made, settle: null, ready: null };
+    if (!made) forget(); // the element asks for the file itself: one download, not two
+    m.ready = new Promise(resolve => {
+      const ready = () => m.settle('READY'), failed = () => { if (film?.url === url) { delete film.blob; forget(); } m.settle('FAILED'); }, timer = setTimeout(failed, timing.load);
+      m.settle = result => { clearTimeout(timer); video.removeEventListener('canplay', ready); video.removeEventListener('error', failed); resolve(result); };
+      video.addEventListener('canplay', ready); video.addEventListener('error', failed);
+      video.preload = 'auto'; video.loop = false; video.playsInline = true;
+      Object.assign(video.dataset, { heimdallEnding: ending, heimdallLayout: layout });
+      video.src = made ?? url; video.load();
+      if (video.readyState >= 3) ready();
+    });
+    return m.ready;
+  }
+  function unmount() {
+    clearTimeout(unusedTimer); pressedAt = null;
+    if (!mounted) return;
+    const { made, settle } = mounted; mounted = null; settle('CANCELLED');
+    video.pause(); video.removeAttribute('src'); video.load(); // the decoder goes back
+    if (made) URL.revokeObjectURL(made);
+  }
+  const more = () => idle(() => { if (!deferHeimdallPreload(globalThis.navigator?.connection)) void prepare(); });
+  const turned = () => { if (film && !mounted && !covered()) void prepare(); };
+  turn(turned);
+  return (video[REEL] = {
+    get state() { return state; }, get film() { return film; }, watch(fn) { watchers.push(fn); }, prepare, turned,
+    // Inside the player's own press: the film goes in and plays silently, hidden, until its owner takes it. The click plays too after the pointerdown did: iOS unlocks on the click.
+    // Nobody takes it (the finger slid off, the server refused): out again.
+    unlock(who) {
+      if (owner) return;
+      presser = who; pressedAt ??= now(); void mount(); video.muted = true;
+      try { Promise.resolve(video.play()).then(() => { if (!owner && mounted) { video.pause(); video.currentTime = 0; } }).catch(() => {}); } catch { /* no playback at all: the owner's own play says so */ }
+      clearTimeout(unusedTimer); unusedTimer = setTimeout(() => { if (!owner) { presser = null; unmount(); } }, timing.unused);
+    },
+    // who shows the film now, in which overlay; resolves when it can play. onLost: another owner takes it (the page never does: each overlay covers the whole page).
+    take(who, stage, before, onLost) {
+      if (owner && owner !== who) lost?.();
+      if (presser !== who) pressedAt = null;
+      owner = who; lost = onLost; clearTimeout(unusedTimer);
+      if (video.parentNode && video.parentNode !== stage) stage.insertBefore(video, before);
+      video.hidden = false; video.classList.remove('hidden');
+      return mount();
+    },
+    // the owner's film is on: how long after the press the first frame was shown.
+    shown(step) {
+      const from = pressedAt; pressedAt = null; if (from === null) return;
+      const seen = () => diary(step, now() - from);
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(seen); else video.addEventListener('timeupdate', seen, { once: true });
+    },
+    waited(step) { diary(`${step}wait`); },
+    drop(who) { if (owner === who) unmount(); },
+    // done with it; false: the other side has it or has just pressed, hands off. played: the next trip draws a new ending; its bytes are fetched at an idle moment.
+    give(who, played) {
+      if ((owner ?? presser ?? who) !== who) return false;
+      owner = presser = lost = null; unmount();
+      if (played && film) { last = film.ending; film = null; forget(); more(); }
+      else if (film && !film.blob && !bytes) more(); // not played, and its bytes are not here (a broken file, or the press was faster): fetched again
+      return true;
+    },
+    scheduleLogin(connection, stillVisible = () => true) {
+      if (loginTimer || bytes || deferHeimdallPreload(connection)) return;
+      loginTimer = setTimeout(() => {
+        loginTimer = null;
+        if (!stillVisible()) return;
+        void prepare(); if (film.layout === 'portrait') prefetch(film.ending);
+      }, timing.login);
+    },
+    dispose() { clearTimeout(loginTimer); loginTimer = null; },
+  });
+}
+
+// World Map travel's side of the reel: its overlay, status line, side backdrops and the hold.
 // No gameplay requests, map changes, arrival assumptions or legacy sound cues.
 export function createHeimdallMedia({ video, overlay, status, body = document.body,
   getAudio = () => ({ muted: false, volume: 1 }), createImage = () => new Image(),
-  timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, random = Math.random,
-  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms, skipButton = null, covered = () => false, keep = keepFilmBytes,
-  frame = fn => requestAnimationFrame(fn), cancelFrame = id => cancelAnimationFrame(id), clock = () => performance.now() }) {
-  let state = 'NOT_REQUESTED', promise, image, backdropImages = [], loadTimer, loginTimer;
-  let generation = 0, accepted = false, stopPlayback, unlockPending = false;
-  let ending = null, drawn = false, gone = false, played = false, arrivedAsked = false, playing = false, endFilm = null, heldBy = null;
+  timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, skipButton = null,
+  frame = fn => requestAnimationFrame(fn), cancelFrame = id => cancelAnimationFrame(id), clock = () => performance.now(), ...reelOptions }) {
+  const reel = filmReel(video, { timing, ...reelOptions }), me = {};
+  let generation = 0, stopPlayback, art = null, played = false, arrivedAsked = false, playing = false, endFilm = null, heldBy = null;
   const sync = backdropSync || (backdrop ? createBackdropSync({ video, backdrop }) : null);
-  const emit = () => { overlay.dataset.mediaState = state; };
-  emit();
+  function stills() { // kept in memory from the first film on
+    art = [HEIMDALL_ASSETS.art, ...(backdrop ? [HEIMDALL_ASSETS.backdrop, HEIMDALL_ASSETS.closeupBackdrop] : [])].map(a => { const img = createImage(); img.src = a.url; return img; });
+    if (!backdrop) return;
+    backdrop.style.backgroundImage = `url("${HEIMDALL_ASSETS.backdrop.url}")`;
+    backdrop.style.setProperty('--heimdall-closeup-art', `url("${HEIMDALL_ASSETS.closeupBackdrop.url}")`);
+  }
+  const show = (state, film) => {
+    overlay.dataset.mediaState = state;
+    if (film) { overlay.dataset.mediaEnding = film.ending; overlay.dataset.mediaLayout = film.layout; if (!art) stills(); }
+  };
+  reel.watch(show); show(reel.state, reel.film);
   const skip = skipButton ? createFilmSkip({ button: skipButton, pending: () => (heldBy && !heldBy.ready() ? 1 : 0), onSkip: () => endFilm?.() }) : null;
   video.addEventListener('timeupdate', () => skip?.check());
-  function preload(priority = 'low') {
-    if (priority === 'high') video.setAttribute('fetchpriority', 'high');
-    if (promise) return promise;
-    state = 'LOADING'; gone = false; emit();
-    if (!drawn) { ending = pickHeimdallEnding(random, ending); drawn = true; } // a film let go unplayed is the one loaded again
-    overlay.dataset.mediaEnding = ending;
-    const layout = wide() ? 'wide' : 'portrait';
-    overlay.dataset.mediaLayout = layout;
-    image = createImage(); image.src = HEIMDALL_ASSETS.art.url;
-    if (backdrop) {
-      backdropImages = [HEIMDALL_ASSETS.backdrop, HEIMDALL_ASSETS.closeupBackdrop].map(a => {
-        const img = createImage(); img.src = a.url; return img;
-      });
-      backdrop.style.backgroundImage = `url("${HEIMDALL_ASSETS.backdrop.url}")`;
-      backdrop.style.setProperty('--heimdall-closeup-art', `url("${HEIMDALL_ASSETS.closeupBackdrop.url}")`);
-    }
-    promise = new Promise((resolve) => {
-      const settle = (next) => {
-        if (state !== 'LOADING') return;
-        clearTimeout(loadTimer);
-        video.removeEventListener('canplay', ready);
-        video.removeEventListener('error', failed);
-        state = next; emit(); resolve(next);
-      };
-      const ready = () => settle('READY');
-      const failed = () => settle('FAILED');
-      video.addEventListener('canplay', ready);
-      video.addEventListener('error', failed);
-      loadTimer = setTimeout(failed, timing.load);
-      video.preload = 'auto'; video.loop = false;
-      video.setAttribute('fetchpriority', priority);
-      video.src = (layout === 'wide' ? HEIMDALL_ASSETS.wideVideos : HEIMDALL_ASSETS.videos)[ending].url;
-      video.load();
-      if (video.readyState >= 3) ready();
-    });
-    return promise;
-  }
-  // phone-std 8a: a paused, hidden film still holds its decoder (about 40 MB on the graphics card, measured). While covered() (app.js: the eye's full screen lies over every button
-  // that starts a trip, and the phone's memory is tightest) the element lets the film go; resume(), the way out, loads it into the same element (iOS unlocks the element, not the film).
-  function release() {
-    if (state === 'LOADING') { void promise.then(release); return; }
-    if (accepted || unlockPending || !video.getAttribute('src') || !covered()) return;
-    if (state === 'READY') { keep(video.getAttribute('src')); promise = undefined; state = 'NOT_REQUESTED'; emit(); }
-    gone = true; video.removeAttribute('src'); video.load();
-  }
   function reveal() {
     overlay.classList.remove('hidden'); overlay.setAttribute('aria-hidden', 'false');
     body.classList.add('heimdall-transfer-active');
@@ -208,30 +273,30 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     status.classList.remove('hidden');
   }
   function stop() {
-    accepted = false; generation++; arrivedAsked = false; skip?.reset();
+    generation++; arrivedAsked = false; skip?.reset();
     stopPlayback?.(); stopPlayback = undefined;
-    video.pause(); sync?.stop(); overlay.classList.add('hidden'); overlay.setAttribute('aria-hidden', 'true');
+    reel.give(me, played); played = false;
+    sync?.stop(); overlay.classList.add('hidden'); overlay.setAttribute('aria-hidden', 'true');
     status.classList.add('hidden'); body.classList.remove('heimdall-transfer-active');
-    // After a teleport, the next preload draws a fresh ending.
-    if (played) { played = drawn = false; promise = undefined; state = 'NOT_REQUESTED'; emit(); }
   }
   // hold: { ready(), paint(on) } - at HEIMDALL_HOLD_AT the film pauses until ready() (at most timing.hold), paint(true) each frame meanwhile;
   // ready before that frame, it plays straight through and paint is never called.
   async function play(destination, hold = null) {
-    const ticket = ++generation; accepted = true;
+    const ticket = ++generation;
+    const mounting = reel.take(me, overlay, status, () => stopPlayback?.());
     reveal(); video.classList.add('hidden'); status.classList.add('hidden');
     overlay.dataset.presentation = 'loading';
     let tolerance;
-    const loaded = await Promise.race([preload('high'),
+    const loaded = await Promise.race([mounting,
       new Promise(resolve => { tolerance = setTimeout(() => resolve('TIMEOUT'), timing.readiness); })]);
     clearTimeout(tolerance);
     if (ticket !== generation) return 'cancelled';
-    if (loaded !== 'READY' || state !== 'READY') { showFallback(destination); return 'fallback'; }
+    if (loaded !== 'READY') { showFallback(destination); reel.drop(me); reel.waited('travel'); return 'fallback'; }
     const audio = getAudio(); video.muted = audio.muted;
     video.volume = Math.max(0, Math.min(1, audio.volume));
     video.currentTime = 0; video.classList.remove('hidden');
     overlay.dataset.presentation = 'playing';
-    played = true; heldBy = hold; playing = true;
+    played = true; heldBy = hold; playing = true; reel.shown('travel');
     sync?.start();
     return new Promise(resolve => {
       let timer, settled = false, watching = 0, heldAt = null;
@@ -242,11 +307,11 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
         playing = false; endFilm = null; heldBy = null; skip?.reset();
         video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
         stopPlayback = undefined;
-        if (ticket === generation && result !== 'cancelled') showFallback(destination);
+        if (ticket === generation && result !== 'cancelled') { showFallback(destination); reel.drop(me); }
         resolve(result);
       };
       const ended = () => finish('ended');
-      const failed = () => { state = 'FAILED'; emit(); finish('fallback'); };
+      const failed = () => { reel.waited('travel'); finish('fallback'); };
       stopPlayback = () => finish('cancelled'); endFilm = () => finish('ended');
       video.addEventListener('ended', ended); video.addEventListener('error', failed);
       // Also bounds stalled playback and play promises that never settle; not counted while held.
@@ -267,29 +332,9 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     });
   }
   return {
-    get state() { return state; }, preload, play, stop, showFallback, release, resume: () => (gone ? preload() : Promise.resolve()),
+    get state() { return reel.state; }, preload: reel.prepare, turned: reel.turned, play, stop, showFallback, scheduleLogin: reel.scheduleLogin, unlock: () => reel.unlock(me),
     // Server arrival confirmed (idempotent; asked before the film starts it applies when it starts; stop() forgets it).
     arrived() { arrivedAsked = true; if (playing) skip?.arrive(); },
-    scheduleLogin(connection, stillVisible = () => true) {
-      if (loginTimer || promise || deferHeimdallPreload(connection)) return;
-      loginTimer = setTimeout(() => {
-        loginTimer = null;
-        if (!stillVisible()) return;
-        if (covered()) { gone = true; if (!wide()) prefetch(null); return; } // already full screen: only the bytes, the way out loads the film
-        void preload();
-        if (overlay.dataset.mediaLayout === 'portrait') prefetch(ending);
-      }, timing.login);
-    },
-    unlock() {
-      void preload('high');
-      if (accepted || unlockPending || state === 'FAILED') return;
-      unlockPending = true; video.muted = true;
-      // Only a silent hidden preparation inside the confirmation gesture.
-      try { Promise.resolve(video.play()).then(() => {
-        if (!accepted) { video.pause(); video.currentTime = 0; }
-      }).catch(() => {}).finally(() => { unlockPending = false; }); }
-      catch { unlockPending = false; }
-    },
-    dispose() { clearTimeout(loginTimer); stop(); },
+    dispose() { reel.dispose(); stop(); },
   };
 }

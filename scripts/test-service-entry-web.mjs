@@ -357,21 +357,24 @@ test('no pushed result: CHECKING with a channel, explicit SERVICE_ENTRY_WAIT_TIM
   }
 });
 class Video extends EventTarget {
-  constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
-  load(){this.loads++;}pause(){}play(){return Promise.resolve();}
+  constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;this.dataset={};this.attrs={};this.classList={add(){},remove(){}};}
+  setAttribute(k,v){this.attrs[k]=v;} removeAttribute(k){delete this.attrs[k];if(k==='src')this.src='';}
+  load(){if(this.src)this.loads++;}pause(){}play(){return Promise.resolve();}
 }
+// phone-std 8e: the film's bytes come from here (heimdall-media.mjs filmReel); films: what was asked for.
+const films=[],reelOff={fetchImpl:url=>{films.push(url);return Promise.resolve({ok:true,blob:async()=>new Blob([url])});},idle:()=>{},turn:()=>{},covered:()=>false};
 test('narrow A2 media uses one preload and waits for real ended; bounded stall fails',async()=>{
-  const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:20}});
-  const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
-  const firstFilm=v.src;assert.ok(MUSK_FILMS.includes(firstFilm));
-  // Each finished transfer loads the next random ending once; a stalled play still fails bounded.
-  assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.src));assert.notEqual(v.src,firstFilm);
+  const v=new Video(),m=createServiceMedia(v,{...reelOff,timing:{readiness:2,load:5,playback:20}});
+  const p=m.play();const firstFilm=v.src;await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
+  assert.ok(MUSK_FILMS.includes(firstFilm));assert.equal(v.src,'','out as soon as it ends: no decoder stays');
+  // Each finished transfer plays another random ending; a stalled play still fails bounded.
+  const q=m.play(),second=v.src;assert.equal(await q,'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(second));assert.notEqual(second,firstFilm);assert.equal(v.src,'');
 });
 // G8L-211 load-opt 5 R2 (使用者 12/15): the film plays out; its one skip shows only when the server confirmed arrival AND nothing is left to load.
 const skipFake=()=>Object.assign(new EventTarget(),{hidden:true});
 test('service film skip: hidden before arrival and while data is pending; shown when both hold; a press ends the film as ended; the next film starts clean',async()=>{
   const button=skipFake();let pending=1;
-  const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},skipButton:button,pending:()=>pending});
+  const v=new Video(),m=createServiceMedia(v,{...reelOff,timing:{readiness:2,load:5,playback:50},skipButton:button,pending:()=>pending});
   const p=m.play();await flush();v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,true,'playing, server not confirmed');
   m.arrived();assert.equal(button.hidden,true,'arrived but data pending');
   pending=0;v.dispatchEvent(new Event('timeupdate'));assert.equal(button.hidden,false,'arrived and nothing pending');
@@ -380,11 +383,11 @@ test('service film skip: hidden before arrival and while data is pending; shown 
   v.dispatchEvent(new Event('ended'));assert.equal(await q,'ended');m.dispose();
 });
 test('service film skip: arrival confirmed before the film starts shows it when the film starts; a film nobody skips plays to its real end',async()=>{
-  const button=skipFake(),v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:50},skipButton:button});
+  const button=skipFake(),v=new Video(),m=createServiceMedia(v,{...reelOff,timing:{readiness:2,load:5,playback:50},skipButton:button});
   m.arrived();assert.equal(button.hidden,true,'no film yet');
   const p=m.play();await flush();assert.equal(button.hidden,false);
   v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended','not pressed: plays out');assert.equal(button.hidden,true);
-  const w=new Video(),n=createServiceMedia(w,{timing:{readiness:2,load:5,playback:50}});
+  const w=new Video(),n=createServiceMedia(w,{...reelOff,timing:{readiness:2,load:5,playback:50}});
   const q=n.play();await flush();n.arrived();w.dispatchEvent(new Event('ended'));assert.equal(await q,'ended','no skip wired: arrived() is harmless');
 });
 test('session tells the film the server confirmed arrival, only when a film plays for a new teleporting entry',async()=>{
@@ -403,20 +406,20 @@ test('service film follows layout and never repeats the previous ending',()=>{
   assert.ok(!MUSK_FILMS.includes(LEGACY_HEIMDALL_ASSETS.video.url));
 });
 test('media load/play rejection and detach settle without affecting server',async()=>{
-  const v=new Video();v.play=()=>Promise.reject(Error('autoplay'));const m=createServiceMedia(v);
+  const v=new Video();v.play=()=>Promise.reject(Error('autoplay'));const m=createServiceMedia(v,reelOff);
   assert.equal(await m.play(),'failed');
   v.play=()=>Promise.resolve();const p=m.play();await flush();m.stop();assert.equal(await p,'cancelled');
 });
 test('media play is single-flight and ignores a premature ended event',async()=>{
   const v=new Video();let plays=0;v.play=()=>{plays++;return Promise.resolve();};
-  const m=createServiceMedia(v);const p=m.play();
+  const m=createServiceMedia(v,reelOff);const p=m.play();
   for(let i=0;i<100;i++)assert.equal(m.play(),p);
   await flush();assert.equal(plays,1);v.currentTime=2;v.ended=false;
   v.dispatchEvent(new Event('ended'));await flush();assert.equal(v.hidden,false);assert.equal(v.currentTime,2);
   v.ended=true;v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
 });
 test('slow first media load waits for readiness and explicit retry reloads only after failure',async()=>{
-  const v=new Video();v.readyState=0;const m=createServiceMedia(v,{timing:{readiness:1,load:100,playback:100}});
+  const v=new Video();v.readyState=0;const m=createServiceMedia(v,{...reelOff,timing:{readiness:1,load:100,playback:100}});
   const first=m.play();await flush();assert.equal(v.loads,1);v.dispatchEvent(new Event('error'));
   assert.equal(await first,'failed');const retry=m.play();assert.equal(v.loads,2);
   for(let i=0;i<30;i++)assert.equal(m.play(),retry);
@@ -424,28 +427,28 @@ test('slow first media load waits for readiness and explicit retry reloads only 
   assert.equal(await retry,'ended');m.dispose();
 });
 test('stable UI preload requests once; repeated gestures and play reuse that request',async()=>{
-  const v=new Video(),m=createServiceMedia(v,{timing:{login:2,readiness:2,load:5,playback:50}});
+  const v=new Video(),m=createServiceMedia(v,{...reelOff,timing:{login:2,readiness:2,load:5,playback:50}});
   m.scheduleLogin({effectiveType:'4g'});m.scheduleLogin({effectiveType:'4g'});
-  await new Promise(r=>setTimeout(r,8));assert.equal(v.loads,1);
+  films.length=0;await new Promise(r=>setTimeout(r,8));assert.deepEqual([films.length,v.loads],[1,0],'the bytes once, nothing in the element');
   m.unlock();m.unlock();const p=m.play();await flush();v.dispatchEvent(new Event('ended'));
-  assert.equal(await p,'ended');assert.equal(v.loads,1);m.dispose();
+  assert.equal(await p,'ended');assert.deepEqual([films.length,v.loads],[1,1]);m.dispose();
 });
 test('SaveData and weak connections defer idle preload until explicit gesture',async()=>{
   for(const connection of [{saveData:true},{effectiveType:'slow-2g'},{effectiveType:'2g'},{effectiveType:'3g'}]){
-    const v=new Video(),m=createServiceMedia(v,{timing:{login:1,readiness:2,load:5,playback:10}});
-    m.scheduleLogin(connection);await new Promise(r=>setTimeout(r,3));assert.equal(v.loads,0);
-    m.unlock();assert.equal(v.loads,1);m.dispose();
+    const v=new Video(),m=createServiceMedia(v,{...reelOff,timing:{login:1,readiness:2,load:5,playback:10}});
+    films.length=0;m.scheduleLogin(connection);await new Promise(r=>setTimeout(r,3));assert.deepEqual([films.length,v.loads],[0,0]);
+    m.unlock();assert.ok(MUSK_FILMS.includes(v.src),'the press itself asks for the file');m.dispose();
   }
 });
 test('mobile audible-play rejection retries muted once and still waits for ended',async()=>{
   const v=new Video();let plays=0;v.play=()=>{plays++;return v.muted?Promise.resolve():Promise.reject(Error('NotAllowedError'));};
-  const m=createServiceMedia(v,{getAudio:()=>({muted:false,volume:1})});
+  const m=createServiceMedia(v,{...reelOff,getAudio:()=>({muted:false,volume:1})});
   const p=m.play();await flush();assert.equal(plays,2);assert.equal(v.muted,true);assert.equal(v.hidden,false);
   v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
 });
 test('gesture calls play synchronously; blocked audio AND muted playback fails closed',async()=>{
   const v=new Video();let plays=0;v.play=()=>{plays++;return Promise.reject(Error('blocked'));};
-  const m=createServiceMedia(v,{getAudio:()=>({muted:false,volume:1})});
+  const m=createServiceMedia(v,{...reelOff,getAudio:()=>({muted:false,volume:1})});
   m.unlock();assert.equal(plays,1);await flush();
   assert.equal(await m.play(),'failed');assert.equal(plays,3);m.dispose();
 });

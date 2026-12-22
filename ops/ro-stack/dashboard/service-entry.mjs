@@ -19,13 +19,12 @@ function clearRestoreRequest() {clearTimeout(restoreRequest?.timer);restoreReque
 const viewKey = id => `service-entry-view-${id}`;
 const rememberView = (id, kind, returnTab = sourceTab) => {try {if(kind)sessionStorage.setItem(viewKey(id),JSON.stringify({kind,sourceTab:returnTab}));else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
 const el = (tag, cls, text) => {const n=document.createElement(tag); n.className=cls; if(text)n.textContent=text; return n;};
-let video, media, cinematic, mediaViewGeneration=0;
+let media, cinematic, mediaViewGeneration=0;
 function ensureMedia() {
   if (media) return;
-  video = el('video', 'service-entry-film'); video.hidden = true;
-  video.setAttribute('playsinline',''); video.setAttribute('disablepictureinpicture','');
-  cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;cinematic.append(video);document.body.append(cinematic);
-  media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0}, covered:() => document.documentElement?.classList.contains('odin-fs') === true,
+  cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;document.body.append(cinematic);
+  // The page's one film element (index.html; heimdall-media.mjs filmReel): it moves in here for a service film.
+  media = createServiceMedia(document.querySelector('#worldMapTravelVideo'), {stage:cinematic, getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0},
     skipButton:skipButton(), pending:() => globalThis.roMapLoadPending?.('g8l_hub') ?? 0});
 }
 // The one Heimdall film skip (heimdall-media.mjs createFilmSkip drives it); hidden until arrival is confirmed and nothing is left to load.
@@ -157,7 +156,8 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     globalThis.roWorldTreeAhead?.(); // G8L-211 R7: off the World Tree this is a trip into it: its NPCs load behind the film (app.js)
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-      {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal,arrived:()=>media?.arrived()});};
+      {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal,arrived:()=>media?.arrived()})
+      .finally(()=>media.stop());}; // entered without a film (already on that map): the one the press put in goes out at once
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(view.panel.dataset.serviceState!=='CLOSED' &&
@@ -192,7 +192,6 @@ if (typeof document !== 'undefined') {
       if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();
       return true;
     },
-    film(on) {if(on)media?.resume();else media?.release();}, // phone-std 8a: the eye's full screen lets it go (app.js)
     close() {if(active && !session.busy){session.leave(active.charId);active.close?.();paint('CLOSED');}},
     restore(charId) {
       if (!Number.isSafeInteger(charId)||charId<=0) return;

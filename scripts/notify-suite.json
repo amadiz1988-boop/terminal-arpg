@@ -808,6 +808,7 @@
     "scripts/test-g211-p4-quest-web-close.mjs",
     "scripts/test-g211-phone-context.mjs",
     "scripts/test-g211-phone-idle.mjs",
+    "scripts/test-g211-film-reel.mjs",
     "scripts/test-g211-pk-w3-hidden-stream.mjs",
     "scripts/test-g211-pk-w3-shown-probe.mjs",
     "scripts/test-g211-pkw2-kafra-values.mjs",

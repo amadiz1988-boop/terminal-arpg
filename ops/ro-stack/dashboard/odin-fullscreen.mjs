@@ -57,12 +57,12 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
 ];
 
 // win: the eye's window (odin-eye.js marks it odin-eye-full and data-odin-eye="open" while fully open). canvas(): the game canvas (Legacy's).
-// left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only). entered(): it has begun.
+// left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only).
 // immersive(on): 沉浸模式's switch (the stage's director); left() ends it as well.
 // sound(): for one clip, a copy of what the player hears ({ stream, close }, app.js pageAudioCopy) or null; 12/06 user: the clip had no sound.
 // drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { lift(v), home() }，否則 null。開著時畫面右下出現 上升／下降（長按）、體感（開著時多一顆回正）
 // 與 回到角色（drone-easy R2 7：只留這幾顆）；回到角色＝放開沉浸鈕。舞台自己結束空拍機（odin-drone 事件 auto：不能探索了、換圖、Esc）時沉浸鈕也放開。Legacy 沒有空拍機，無原廠對應。
-export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, entered = () => {}, immersive = () => {}, sound = () => null, drone = () => null }) {
+export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {}, immersive = () => {}, sound = () => null, drone = () => null }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   const touch = view.matchMedia('(pointer: coarse)'), wide = view.matchMedia('(orientation: landscape)');
   const bar = doc.createElement('div');
@@ -121,7 +121,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     if (!(screen && was)) hide(false); // 12/06 every way in or out shows it all; a turn keeps it hidden
     if (was && !screen) { leaveScreen(); directed = false; } // left() below puts the camera back: the director is off with it
     paint();
-    if (was !== screen) try { (screen ? entered : left)(); } catch { /* the page's own trouble: the mode has changed already */ }
+    if (was && !screen) try { left(); } catch { /* the page's own trouble: the mode has changed already */ }
   }
   // The page's own full screen (Legacy's Context.requestFullScreen); refused (no gesture, iPhone) = the CSS layout alone.
   function enterScreen() {

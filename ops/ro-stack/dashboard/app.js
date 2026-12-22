@@ -1396,17 +1396,15 @@ function scheduleOdinRblWarmup() {
 // G8L-211 town explore (odin-explore.mjs): the stick and the enter card, loaded with the eye; Native's last explore field waits for it.
 // odinMapLoading: Legacy's stage is loading another map (createRblStage onLoading); the stick waits for it, as upstream's JoystickUI does.
 let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinFullscreenLoad = null, odinMapLoading = false;
-// phone-std 8a: the eye's full screen covers every button that starts a trip or a service, so the two Heimdall films let their decoders go under it; the way out loads them again,
-// one decoder at a time, the World Map's first (it gives up 0.8 s after its trip is accepted; a service waits for its film). 8b: the minimap was covered too.
-function pageCovered() { heimdallMedia?.release(); window.ServiceEntryContext?.film(false); }
+// phone-std 8b: the eye's full screen covered the minimap. 8e: the phone may have been turned meanwhile: the next Heimdall film in the layout of the moment (heimdall-media.mjs filmReel).
 function pageUncovered() {
   minimapFrame ??= requestAnimationFrame(paintMinimap);
-  void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
+  heimdallMedia?.turned();
 }
 function loadOdinExplore() {
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
-    canvas: () => odinRblStage?.canvas ?? null, left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); pageUncovered(); }, entered: pageCovered,
+    canvas: () => odinRblStage?.canvas ?? null, left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); pageUncovered(); },
     immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); }, sound: pageAudioCopy, drone: () => odinRblStage?.drone?.() ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
@@ -3701,7 +3699,7 @@ function ensureHeimdallMedia() {
   return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia, filmSkipButton }) => {
     heimdallMedia = createHeimdallMedia({
       video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'), skipButton: filmSkipButton($('#worldMapTravelCinematic')),
-      status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'), covered: () => document.documentElement.classList.contains('odin-fs'),
+      status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'),
       getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
         volume: audioPrefs.soundVolume / 100 * masterGain() }),
     });

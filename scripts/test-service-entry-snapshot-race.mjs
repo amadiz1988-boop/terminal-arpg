@@ -238,17 +238,21 @@ class EntryElement extends EventTarget {
   replaceWith(node) { const parent = this.parent, index = parent.children.indexOf(this); node.remove(); parent.children[index] = node; node.parent = parent; this.parent = null; }
   replaceChildren(...nodes) { for (const child of [...this.children]) child.remove(); this.append(...nodes); }
   setAttribute(name, value) { this[name] = value; }
+  get parentNode() { return this.parent ?? null; } get firstChild() { return this.children[0] ?? null; }
+  insertBefore(node, before) { node.remove(); const i = this.children.indexOf(before); this.children.splice(i < 0 ? this.children.length : i, 0, node); node.parent = this; }
   removeAttribute(name) { delete this[name]; }
   click() { if (!this.disabled) this.dispatchEvent(new Event('click')); }
   pause() {} load() {} play() { return Promise.resolve(); }
 }
+// phone-std 8e: the page's one film element (index.html), in the World Map's overlay until a service film takes it
+const travelOverlay = El => { const overlay = new El('div'), film = new El('video'); overlay.id = 'worldMapTravelCinematic'; film.id = 'worldMapTravelVideo'; film.className = 'service-entry-film'; overlay.append(film); return overlay; };
 const uiTurn = () => new Promise(resolve => setImmediate(resolve));
 test('UI CHECKING: 重試沿用 ready key 單次重開，返回恢復原頁而非卡住', {timeout: 15000}, async () => {
   const savedGlobals = Object.fromEntries(['document', 'window', 'sessionStorage', 'localStorage', 'fetch', 'StateDelta']
     .map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const document = new EntryElement('document'), window = new EventTarget(), storage = store(), requests = [];
   document.body = document; document.createElement = tag => new EntryElement(tag);
-  document.createComment = () => new EntryElement('comment');
+  document.createComment = () => new EntryElement('comment'); document.append(travelOverlay(EntryElement));
   const panels = {}, tabs = {};
   for (const name of ['hunt', 'quests', 'kafra']) {
     const panel = new EntryElement('section'), tab = new EntryElement('button');
@@ -366,7 +370,7 @@ class ConsumerElement extends EntryElement {
 function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRMED'} = {}) {
   const document = new ConsumerElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
   document.body = document; document.hidden = true;
-  document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment');
+  document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment'); document.append(travelOverlay(ConsumerElement));
   window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
   Object.assign(globalThis, {requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     ResizeObserver: class { observe() {} disconnect() {} },

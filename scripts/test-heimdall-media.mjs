@@ -7,22 +7,24 @@ const tick = ms => new Promise(r => setTimeout(r,ms));
 class Element extends EventTarget {
   dataset = {}; attrs = {}; textContent = ''; classes = new Set();
   classList = {add: c=>this.classes.add(c),remove:c=>this.classes.delete(c),contains:c=>this.classes.has(c)};
-  setAttribute(k,v){this.attrs[k]=v;}
+  setAttribute(k,v){this.attrs[k]=v;} removeAttribute(k){delete this.attrs[k];if(k==='src')this.src='';}
 }
-function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false,prefetch = ()=>{},skipButton,frame}={}) {
+// phone-std 8e: the next film is kept as bytes (fetched); the press puts it into the element. asked: every fetch; bytes: whether they arrive.
+function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false,prefetch = ()=>{},skipButton,frame,bytes = true}={}) {
   const video = new Element(), overlay = new Element(), status = new Element(), body = new Element();
-  let loads=0,plays=0;
-  Object.assign(video,{readyState:ready?4:0,currentTime:0,paused:true,
-    load(){loads++;}, pause(){this.paused=true;}, play(){plays++;this.paused=false;return reject?Promise.reject(Error('NotAllowedError')):hang?new Promise(()=>{}):Promise.resolve();}});
+  let loads=0,plays=0;const asked=[],idles=[];
+  const fetchImpl=(url,init)=>{asked.push([url,init.priority]);return Promise.resolve({ok:bytes,status:bytes?200:404,blob:async()=>new Blob([url])});};
+  Object.assign(video,{readyState:ready?4:0,currentTime:0,paused:true,src:'',
+    load(){if(this.src)loads++;}, pause(){this.paused=true;}, play(){plays++;this.paused=false;return reject?Promise.reject(Error('NotAllowedError')):hang?new Promise(()=>{}):Promise.resolve();}});
   const media=createHeimdallMedia({video,overlay,status,body,createImage:()=>({}),wide,
-    timing:{login:10,readiness:15,load:40,playback:50},prefetch,...(random?{random}:{}),...(skipButton?{skipButton}:{}),...(frame?{frame,cancelFrame:()=>{}}:{})});
-  return {media,video,overlay,status,body,loads:()=>loads,plays:()=>plays};
+    timing:{login:10,readiness:15,load:40,playback:50,unused:30},prefetch,fetchImpl,idle:fn=>idles.push(fn),turn:()=>{},covered:()=>false,...(random?{random}:{}),...(skipButton?{skipButton}:{}),...(frame?{frame,cancelFrame:()=>{}}:{})});
+  return {media,video,overlay,status,body,loads:()=>loads,plays:()=>plays,asked,idle:()=>{for(const fn of idles.splice(0))fn();}};
 }
-test('one preload identity, priority escalation and repeated opens do not reload',async()=>{
+test('one preload identity: repeated opens fetch the film once, and its element stays empty (no decoder) until the press',async()=>{
   const f=fixture();assert.equal(f.media.state,'NOT_REQUESTED');
   await Promise.all([f.media.preload(),f.media.preload('high'),f.media.preload()]);
-  assert.equal(f.loads(),1);assert.equal(f.media.state,'READY');
-  assert.ok(videoUrls.includes(f.video.src));assert.equal(f.video.attrs.fetchpriority,'high');f.media.dispose();
+  assert.equal(f.asked.length,1);assert.ok(videoUrls.includes(f.asked[0][0]));assert.equal(f.media.state,'READY');
+  assert.deepEqual([f.loads(),f.video.src],[0,'']);f.media.dispose();
 });
 test('ending draw covers all three and never repeats the previous ending',()=>{
   assert.deepEqual(HEIMDALL_ENDINGS,['stern','wave','salute']);
@@ -31,11 +33,12 @@ test('ending draw covers all three and never repeats the previous ending',()=>{
 });
 test('each teleport draws a fresh ending; reopening without a teleport keeps the loaded film',async()=>{
   const f=fixture({random:()=>0});
-  await f.media.preload();await f.media.preload();assert.equal(f.loads(),1);
-  assert.equal(f.video.src,HEIMDALL_ASSETS.videos.stern.url);assert.equal(f.overlay.dataset.mediaEnding,'stern');
-  const p=f.media.play({name:'吉芬'});await tick(1);f.video.dispatchEvent(new Event('ended'));await p;f.media.stop();
-  assert.equal(f.media.state,'NOT_REQUESTED');await f.media.preload();
-  assert.equal(f.loads(),2);assert.equal(f.video.src,HEIMDALL_ASSETS.videos.wave.url);f.media.dispose();
+  await f.media.preload();await f.media.preload();assert.equal(f.asked.length,1);
+  assert.equal(f.asked[0][0],HEIMDALL_ASSETS.videos.stern.url);assert.equal(f.overlay.dataset.mediaEnding,'stern');
+  const p=f.media.play({name:'吉芬'});await tick(1);assert.match(f.video.src,/^blob:/,'the kept bytes, not the network');
+  f.video.dispatchEvent(new Event('ended'));await p;assert.equal(f.video.src,'','the film goes out as soon as it ends');f.media.stop();
+  assert.equal(f.media.state,'NOT_REQUESTED');f.idle();await tick(1);
+  assert.deepEqual(f.asked.map(a=>a[0]),[HEIMDALL_ASSETS.videos.stern.url,HEIMDALL_ASSETS.videos.wave.url]);assert.equal(f.media.state,'READY');f.media.dispose();
 });
 test('backdrop cross-fades to the close-up during the camera push and holds it',()=>{
   assert.equal(closeupMix(0),0);assert.equal(closeupMix(HEIMDALL_CLOSEUP.start),0);
@@ -55,15 +58,15 @@ test('phone layout never starts the backdrop sync',()=>{
 });
 test('desktop layout loads the wide film of the drawn ending; phone loads the portrait film',async()=>{
   const d=fixture({random:()=>0.5,wide:()=>true});await d.media.preload();
-  assert.equal(d.video.src,HEIMDALL_ASSETS.wideVideos.wave.url);assert.equal(d.overlay.dataset.mediaLayout,'wide');d.media.dispose();
+  assert.equal(d.asked[0][0],HEIMDALL_ASSETS.wideVideos.wave.url);assert.equal(d.overlay.dataset.mediaLayout,'wide');d.media.dispose();
   const m=fixture({random:()=>0.5});await m.media.preload();
-  assert.equal(m.video.src,HEIMDALL_ASSETS.videos.wave.url);assert.equal(m.overlay.dataset.mediaLayout,'portrait');m.media.dispose();
+  assert.equal(m.asked[0][0],HEIMDALL_ASSETS.videos.wave.url);assert.equal(m.overlay.dataset.mediaLayout,'portrait');m.media.dispose();
   for(const e of HEIMDALL_ENDINGS) assert.notEqual(HEIMDALL_ASSETS.wideVideos[e].url,HEIMDALL_ASSETS.videos[e].url);
 });
 test('normal stable login defers preload; data saver and weak connections defer',async()=>{
   for(const connection of [{saveData:true},{effectiveType:'2g'},{effectiveType:'3g'}]) assert.equal(deferHeimdallPreload(connection),true);
-  const f=fixture();f.media.scheduleLogin({saveData:true});await tick(15);assert.equal(f.loads(),0);
-  f.media.scheduleLogin({});f.media.scheduleLogin({});await tick(15);assert.equal(f.loads(),1);f.media.dispose();
+  const f=fixture();f.media.scheduleLogin({saveData:true});await tick(15);assert.equal(f.asked.length,0);
+  f.media.scheduleLogin({});f.media.scheduleLogin({});await tick(15);assert.equal(f.asked.length,1);assert.equal(f.loads(),0,'bytes only');f.media.dispose();
 });
 // 12/06 asset-speed: after login a phone also caches the two portrait endings the element is not loading, at idle, low priority.
 test('login prefetches the other two portrait films at idle and low priority; desktop, data saver and hidden pages do not',async()=>{
@@ -71,7 +74,7 @@ test('login prefetches the other two portrait films at idle and low priority; de
   const prefetch=except=>prefetchHeimdallFilms(except,{idle:fn=>idles.push(fn),
     fetchImpl:(url,init)=>{asked.push([url,init.priority]);return Promise.resolve({arrayBuffer:async()=>new ArrayBuffer(0)});}});
   const f=fixture({random:()=>0.5,prefetch});f.media.scheduleLogin({});await tick(15);
-  assert.equal(f.loads(),1);assert.equal(f.video.src,HEIMDALL_ASSETS.videos.wave.url);
+  assert.deepEqual(f.asked,[[HEIMDALL_ASSETS.videos.wave.url,'low']]);
   assert.equal(asked.length,0,'nothing before the idle moment');assert.equal(idles.length,1);idles[0]();
   assert.deepEqual(asked,[[HEIMDALL_ASSETS.videos.stern.url,'low'],[HEIMDALL_ASSETS.videos.salute.url,'low']]);f.media.dispose();
   for(const [options,connection,visible] of [[{wide:()=>true},{},true],[{},{saveData:true},true],[{},{effectiveType:'3g'},true],[{},{},false]]){
@@ -84,7 +87,7 @@ test('login prefetches the other two portrait films at idle and low priority; de
   assert.equal(prefetchHeimdallFilms('stern',{idle:()=>assert.fail('no fetch, no idle work'),fetchImpl:null}),undefined);
 });
 test('hidden login cancels preload opportunity',async()=>{
-  const f=fixture();f.media.scheduleLogin({},()=>false);await tick(15);assert.equal(f.loads(),0);f.media.dispose();
+  const f=fixture();f.media.scheduleLogin({},()=>false);await tick(15);assert.equal(f.asked.length,0);f.media.dispose();
 });
 test('not-ready tolerance resolves fallback, late canplay does not restart playback',async()=>{
   const f=fixture({ready:false});await f.media.play({name:'吉芬'});
@@ -92,8 +95,9 @@ test('not-ready tolerance resolves fallback, late canplay does not restart playb
   f.video.dispatchEvent(new Event('canplay'));await tick(1);assert.equal(f.plays(),0);f.media.dispose();
 });
 test('404/decode error produces terminal failure without repeated download',async()=>{
-  const f=fixture({ready:false});const p=f.media.preload();f.video.dispatchEvent(new Event('error'));await p;
-  assert.equal(f.media.state,'FAILED');await f.media.play({mapId:'geffen'});assert.equal(f.loads(),1);assert.equal(f.plays(),0);f.media.dispose();
+  const f=fixture({ready:false,bytes:false});await f.media.preload();assert.equal(f.media.state,'FAILED','404: no bytes');
+  const p=f.media.play({mapId:'geffen'});assert.ok(videoUrls.includes(f.video.src),'no bytes in hand: the element asks for the file itself');
+  f.video.dispatchEvent(new Event('error'));assert.equal(await p,'fallback');assert.deepEqual([f.loads(),f.plays(),f.video.src],[1,0,'']);f.media.dispose();
 });
 test('play rejection resolves fallback, not gameplay error',async()=>{
   const f=fixture({reject:true});assert.equal(await f.media.play({mapId:'geffen'}),'fallback');
@@ -102,9 +106,9 @@ test('play rejection resolves fallback, not gameplay error',async()=>{
 test('stalled play promise has bounded fallback',async()=>{
   const f=fixture({hang:true});assert.equal(await f.media.play({mapId:'geffen'}),'fallback');f.media.dispose();
 });
-test('unlock stays silent/hidden and does not rewind an accepted playing film',async()=>{
-  const f=fixture();f.overlay.classList.add('hidden');f.media.unlock();
-  assert.equal(f.video.muted,true);assert.equal(f.overlay.classList.contains('hidden'),true);
+test('unlock puts the film in inside the press, silent and hidden, and does not rewind an accepted playing film',async()=>{
+  const f=fixture();await f.media.preload();f.overlay.classList.add('hidden');f.media.unlock();
+  assert.match(f.video.src,/^blob:/);assert.equal(f.plays(),1,'in the same task as the press (iOS)');assert.equal(f.video.muted,true);assert.equal(f.overlay.classList.contains('hidden'),true);
   const p=f.media.play({name:'吉芬'});await tick(1);assert.equal(f.video.paused,false);
   f.video.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');assert.equal(f.overlay.dataset.presentation,'waiting');
   f.media.stop();assert.equal(f.body.classList.contains('heimdall-transfer-active'),false);

@@ -24,8 +24,10 @@ class Element extends EventTarget {
   replaceWith(n){const parent=this.parent,i=parent.children.indexOf(this);n.remove();parent.children[i]=n;n.parent=parent;this.parent=null;}
   replaceChildren(...nodes){for(const n of [...this.children])n.remove();this.append(...nodes);}
   setAttribute(name,value){this[name]=value;}
+  get parentNode(){return this.parent??null;} get firstChild(){return this.children[0]??null;}
+  insertBefore(n,before){n.remove();const i=this.children.indexOf(before);this.children.splice(i<0?this.children.length:i,0,n);n.parent=this;}
   get isConnected(){let p=this;while(p){if(p.tag==='document')return true;p=p.parent;}return false;}
-  click(){this.dispatchEvent(new Event('click'));}pause(){}load(){}play(){return Promise.resolve();}
+  removeAttribute(name){delete this[name];}click(){this.dispatchEvent(new Event('click'));}pause(){}load(){}play(){return Promise.resolve();}
 }
 const tick=()=>new Promise(r=>setImmediate(r));
 const source=readFileSync(process.env.SERVICE_ENTRY_CONTEXT_SOURCE??new URL('../ops/ro-stack/dashboard/service-entry.mjs',import.meta.url),'utf8')
@@ -36,6 +38,8 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
   document.body=document;
   const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
   document.createElement=tag=>new Element(tag);document.createComment=()=>new Element('comment');
+  // phone-std 8e: the page's one film element (index.html), in the World Map's overlay until a service film takes it
+  const travel=new Element('div'),film=new Element('video');travel.id='worldMapTravelCinematic';film.id='worldMapTravelVideo';film.className='service-entry-film';travel.append(film);document.append(travel);
   const farm=new Element('section');farm.id='hunt';farm.className='panel active';const log=new Element('div');log.id='log';farm.append(log);document.append(farm);
   const panels={},tabs={};
   for(const kind of ['hunt','merchant','refine','kafra','card_synthesis','quests']){
@@ -86,7 +90,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
   const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
-  return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
+  return {document,window,travel,film,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
 }
 
 test('G8L-227 F2 Medium: three failed receipt checks survive navigation but reload resets the budget',async()=>{
