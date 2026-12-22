@@ -1838,6 +1838,12 @@
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
     {
+      "name": "minimapOnScreen",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
       "name": "logPositionLabel",
       "files": ["ops/ro-stack/dashboard/player-minimap.js"],
       "mode": "readonly",
