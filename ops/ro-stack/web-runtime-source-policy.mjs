@@ -80,7 +80,7 @@ const IMPORT_MODULES = {
     'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content handler-native-wait-context handler-native-wait-source kafra-content map-route move-direct ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
-    'service-snapshots south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
+    'service-snapshots service-window-push south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
     'world-map-teleport-catalog world-map-teleport-policy',
   'web-experience/': 'action-labels experience-health health-thresholds.json player-web-observatory ' +
     'production-telemetry telemetry-aggregator',
