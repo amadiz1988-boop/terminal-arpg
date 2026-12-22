@@ -115,14 +115,14 @@ void test('odin-gfx: 雲 — 和 GPU LINEAR＋REPEAT 同取樣、範圍、平均
   for (let i = 0; i < 200; i++) { const x = cloudAt(c, i * 7.3, i * 3.1, [0.2, 0.4]); assert.ok(x >= 1 - GFX.cloud - 1e-9 && x <= 1); }
   assert.equal(cloudAt(c, 10, 10, [0, 0], 0), 1);
   assert.equal(cloudAt(c, 0.5 / 256 / GFX.cloudScale, 0.5 / 256 / GFX.cloudScale, [0, 0]), 1 - GFX.cloud * c[0] / 255);
-  // 雲影只在看得到太陽時有形狀；整片地的平均太陽光和以前一樣（雲多的天氣才暗）
+  // 雲影只在看得到太陽時有形狀；晴地不過曝、陰雨和以前一樣暗
   const shade = 1 - cloudMean(c, 1), depth = (kind, night = 0) => cloudDepth({ weather: WEATHER[kind], tod: { night } });
   assert.equal(depth('clear'), GFX.cloud); assert.equal(depth('rain'), 0); assert.equal(depth('storm'), 0);
   assert.ok(depth('cloudy') > 0.1 && depth('cloudy') < GFX.cloud / 1.5); assert.ok(depth('fog') < 0.1); assert.equal(depth('clear', 1), GFX.cloud / 2);
-  for (const kind of ['clear', 'cloudy', 'rain', 'snow']) {
-    const sun = cloudGain(WEATHER[kind].cloud, depth(kind), shade) * (1 - depth(kind) * shade), was = (1 - WEATHER[kind].cloud * 0.4535) / (1 - 0.42 * 0.4535);
-    assert.ok(Math.abs(sun - was) < 1e-9, `${kind}: mean sunlight ${sun} vs ${was}`);
-  }
+  const lit = kind => cloudGain(WEATHER[kind].cloud, depth(kind), shade), was = kind => (1 - WEATHER[kind].cloud * 0.4535) / (1 - 0.42 * 0.4535);
+  assert.ok(lit('clear') > 1 && lit('clear') < 1.1, `sunlit ground is not blown out: ${lit('clear')}`);
+  for (const kind of ['rain', 'storm']) assert.ok(Math.abs(lit(kind) - was(kind)) < 1e-9, `${kind}: no shapes, same light as before`);
+  assert.ok(lit('clear') > lit('cloudy') && lit('cloudy') > lit('rain'));
 });
 
 void test('odin-gfx: bakeColors — 太陽乘仰角×補償；天空不變（亮度倍率在烘焙圖 B 通道）', () => {
@@ -195,6 +195,14 @@ void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% �
   for (let i = 0; i < 30; i++) m.frame(90); // 2.7 秒，沒排除的話這個 5 秒視窗 >10% 是慢幀
   for (let i = 0; i < 400; i++) m.frame(16.7);
   assert.equal(m.gfx.level(), LEVEL.FULL, 'map-load hitches are not slow frames');
+});
+
+void test('odin-gfx install: 別的效果（擋風玻璃）把貼圖單元 3／4 清空後，下一幀地面照樣拿得到烘焙光與雲影', () => {
+  const r = rig(), units = {}; let unit = null;
+  r.gl.activeTexture = u => { unit = u; }; r.gl.bindTexture = (_, t) => { units[unit] = t; };
+  r.frame(); const noise = units.TEXTURE4; assert.ok(noise);
+  units.TEXTURE3 = 'glass'; units.TEXTURE4 = null; r.frame();
+  assert.equal(units.TEXTURE4, noise); assert.equal(units.TEXTURE3, null, 'no bake for this map: never another pass’s texture');
 });
 
 void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 後下一幀補登記；後製把 BLEND／DEPTH_TEST 還給 Legacy', () => {
