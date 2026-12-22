@@ -464,7 +464,7 @@
   --gm-foil: repeating-linear-gradient(calc(115deg + var(--gm-ang)), #3cf8 0 6%, #c3f8 9%, #fc38 13%, #3f98 17%, #3cf8 20%); }
 :is(.csr-show[data-pool='BOSS'] .csr-show-card, [data-gm-holo='glitter'])::before { background-size: 7px 7px, 9px 9px, 250% 250%; }
 
-/* 16 螢幕邊緣光 → 沉浸模式 on (Aurora: pink / violet / blue) and HP under 30 % (Sunset: orange / red, brighter the lower it is; the 30 % is the
+/* 16 螢幕邊緣光 → HP under 30 % only (使用者 12/23: the 沉浸 ring is gone, it cost a masked full-screen layer the whole time) (Sunset: orange / red, brighter the lower it is; the 30 % is the
  * project's own hpLow, odin-immersive.mjs:94; glass-motion.js writes data-gm-hp-low and --gm-hp from the top bar's HP). A ring of light round the
  * screen with a soft inner glow; the colours flow round twice as it appears (8 s), then it holds still. Turning off it shrinks inward. */
 @property --gm-edge-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
@@ -486,9 +486,7 @@ body::after {
   transform: scale(0.96);
   transition: opacity 600ms ease, transform 600ms var(--gm-morph), --gm-c1 600ms, --gm-c2 600ms, --gm-c3 600ms;
 }
-body:has(.odin-fs-immersive[aria-pressed='true'])::after { opacity: 1; transform: none; animation: gm-edge-flow 4000ms linear 2; }
-/* low HP wins over 沉浸 (the :is() lifts it above the rule before) */
-html[data-gm-hp-low] body:is(body, :has(.odin-fs-immersive[aria-pressed='true']))::after {
+html[data-gm-hp-low] body::after {
   --gm-c1: #ff9a3c; --gm-c2: #ff3d3d; --gm-c3: #ffcf5a;
   opacity: clamp(0.45, 0.45 + (0.3 - var(--gm-hp, 0.3)) / 0.3 * 0.55, 1);
   transform: none;
