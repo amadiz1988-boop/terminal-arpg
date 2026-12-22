@@ -200,8 +200,7 @@ void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% �
 void test('odin-gfx install: 別的效果（擋風玻璃）把貼圖單元 3／4 清空後，下一幀地面照樣拿得到烘焙光與雲影', () => {
   const r = rig(), units = {}; let unit = null;
   r.gl.activeTexture = u => { unit = u; }; r.gl.bindTexture = (_, t) => { units[unit] = t; };
-  r.frame(); const noise = units.TEXTURE4; assert.ok(noise);
-  units.TEXTURE3 = 'glass'; units.TEXTURE4 = null; r.frame();
+  r.frame(); const noise = units.TEXTURE4; assert.ok(noise); units.TEXTURE3 = 'glass'; units.TEXTURE4 = null; r.frame();
   assert.equal(units.TEXTURE4, noise); assert.equal(units.TEXTURE3, null, 'no bake for this map: never another pass’s texture');
 });
 
