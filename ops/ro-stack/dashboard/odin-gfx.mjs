@@ -27,7 +27,9 @@ export const GFX = Object.freeze({
   shadowFirst: 4, // 一幀最多幫幾個「第一次出現」的實體建影子網格（web-perf-bisect r5：抵達世界樹 21 個 NPC 同一幀建網格，4 倍降速 204 ms；其餘下一幀再建）
   spill: 2.4, glow: 0.35, holdMs: 4000, settleMs: 3000, // 技能光照亮、泛光、最後一個特效出現後 C 留多久、換圖後幾毫秒不量降級（載圖卡頓不算）
   slowMs: 45, slowWindows: 2, // R1b（使用者 iPhone 12/16：下雨不卡卻被關掉）：單幀 >45 ms 占比 >10%、連續兩個 5 秒窗才降一級（穩定 30 fps 不降；odin-dof 的 25 ms 不動）
-  stuckMs: 500, stuckFor: 3000, // 連續每格都 ≥0.5 秒、加起來滿 3 秒：直接降一級，不等兩個 5 秒窗。至少兩格才算（一次偶發的長格不降：這支降了不回升）
+  dragFor: 1900, ranFor: 1000, // 每格都 >slowMs、一格都沒順過，滿 1.9 秒：直接降一級，不等兩個 5 秒窗（g211-stress「很卡」：每格 50 毫秒、每 4 秒停 1.2 秒，以前要 11 秒）。一格最多算 stuckMs：停很久一次、回來頓幾下不算。這張圖要先順過 1 秒才用這條（進圖還在載的那段不算）
+  calmWindows: 2, // 不等兩個窗就先收的（這條與下面那條）要還：連續兩個 5 秒窗都順，一級一級還回來。只還一輪；還過以後再慢就照兩個窗的規則、不回升（不來回切）
+  stuckMs: 500, stuckFor: 3000, // 連續每格都 ≥0.5 秒、加起來滿 3 秒也降（掉到 1 fps，格子太長、湊不滿上面那條）。至少兩格才算（一次偶發的長格不降：這支降了不回升）
   cpuRes: 256, // 給角色明暗用的烘焙 CPU 縮圖（烘焙檔位置：odin-gfx-glsl.mjs BAKE_ROOT）
   // R6 第二段：玩家火把（使用者 12/08：半徑約 5～6 格、輕微閃動；他人的淡一點、有上限）、夜燈、風、天氣粒子
   // R9（使用者 12/09：現在像手電筒，要一看就是火把）：舊版 1.3 倍淡黃白光，中心超過著色器上限 0.9 被截平＝一塊實心亮盤；夜裡再乘偏藍時段色變淡黃白。
@@ -251,6 +253,7 @@ export function trackGlState(gl, full = false) {
   gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; if (t !== gl.DRAW_FRAMEBUFFER) s.readFb = fb; low.bindFramebuffer(t, fb); };
   gl.useProgram = p => { s.program = p; low.useProgram(p); };
   gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; low.bindBuffer(t, b); };
+  wrapGl('deleteBuffer', b => { if (b && s.buffer === b) s.buffer = null; low.deleteBuffer(b); }); // 刪掉正綁著的＝解除綁定，照著記（不然還原時會綁一個已經刪掉的）
   gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.viewport(x, y, w, h); };
   gl.blendFunc = (a, b) => { const v = s.blend; v[0] = v[2] = a; v[1] = v[3] = b; low.blendFunc(a, b); };
   gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; low.blendFuncSeparate(a, b, c, d); };
@@ -316,7 +319,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap(); last = 0; windowFrom = 0; intervals = []; settle = now() + GFX.settleMs;
+    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap(); last = 0; hold();
     void loadBake(mapName);
     return r;
   };
@@ -374,13 +377,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   // 3) 狀態：設定、降級、雲的位置
   // enabled()：畫面增強設定（關／省電／標準，或舊布林；gfxMode）。標準的起點：效能模式（低階機）第 3 級，其他第 1 級。
   const startLevel = () => (GraphicsSettings.performanceMode ? LEVEL.LEGACY_SHADOW : LEVEL.FULL);
-  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0, stuck = 0; // stuck：連續「每格 ≥stuckMs」已經多久
+  let mode = gfxMode(enabled()), level = mode === 'save' ? LEVEL.LEGACY_SHADOW : startLevel(), state = parts(false, level), last = 0, windowFrom = 0, intervals = [], settle = 0, slowRun = 0, stuck = 0, drag = 0, ran = 0, calm = 0, owed = 0, repaid = false; // stuck、drag：連續「每格 ≥stuckMs」「每格 >slowMs」已經多久；ran：連續順了多久（滿 ranFor 就算順過）；calm：連續幾個順的窗；owed：先收了幾級還沒還；repaid：還過了
   const toLegacy = () => mode === 'off' || level >= LEVEL.LEGACY; // 全部還給原廠：不載、不留烘焙圖
   let wasLegacy = toLegacy();
-  const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = stuck = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁、關眼再開）
+  const hold = () => { settle = Math.max(settle, now() + GFX.settleMs); intervals = []; windowFrom = 0; slowRun = stuck = drag = ran = calm = 0; }; // 這段的長幀不算（換圖、切回前景、開關設定頁、關眼再開）
   // 切出頁面：畫面本來就停著，回來那一格的長間隔不是慢。用事件記，不用「超過 1 秒」猜：真的卡到 1 fps 時每格都超過 1 秒，猜的話每格都重新計時、永遠不降（g211-stress FINDINGS §1）
-  let away = false;
-  doc?.addEventListener?.('visibilitychange', () => { away = true; });
+  let away = false; const rest = () => { away = true; }; // 舞台也會叫：這一格場景沒畫（odin-rbl-stage.mjs minimapFrame）
+  doc?.addEventListener?.('visibilitychange', rest);
   let lastEffect = -Infinity, cloudOffset = [0, 0], light = null, frame = 0;
   const shadowWas = Entity.prototype.hideShadow;
   const add = EffectManager.add;
@@ -490,15 +493,17 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const tintD = c => c.map(x => x - 1);
   function step(modelView, L, fog) {
     const t = now(), m = gfxMode(enabled()), on = m !== 'off';
-    if (m !== mode) { mode = m; if (m === 'save') level = LEVEL.LEGACY_SHADOW; else if (m === 'std') { level = startLevel(); hold(); } } // 切設定立即生效；回標準從頭量
+    if (m !== mode) { mode = m; if (m === 'save') level = LEVEL.LEGACY_SHADOW; else if (m === 'std') { level = startLevel(); owed = 0; repaid = false; hold(); } } // 切設定立即生效；回標準從頭量
     if (away) { away = false; hold(); } // R1b：切出頁面回來（之後幾秒的長幀也不算）
+    if (mode === 'std' && last && ran < GFX.ranFor) ran = t - last > GFX.slowMs ? 0 : ran + t - last;
     if (mode === 'std' && last && t >= settle) { // 降級量測（odin-dof 同一條規則，門檻 GFX.slowMs、連續 GFX.slowWindows 窗）；省電不量
       if (!windowFrom) windowFrom = t;
-      const ms = t - last; intervals.push(ms); stuck = ms >= GFX.stuckMs ? stuck + ms : 0;
-      const crawl = stuck > ms && stuck >= GFX.stuckFor; // stuck > ms：前一格也是
-      if (crawl || t - windowFrom >= 5000) {
-        slowRun = badWindow(intervals, GFX.slowMs) ? slowRun + 1 : 0;
-        if ((crawl || slowRun >= GFX.slowWindows) && level < LEVEL.LEGACY_SHADOW) { level++; slowRun = stuck = 0; onLevel(level); } // 最低到第 3 級（省電），不再自動全關
+      const ms = t - last; intervals.push(ms); stuck = ms >= GFX.stuckMs ? stuck + ms : 0; drag = ms > GFX.slowMs ? drag + Math.min(ms, GFX.stuckMs) : 0;
+      const early = (drag >= GFX.dragFor && ran >= GFX.ranFor && !repaid) || (stuck > ms && stuck >= GFX.stuckFor); // stuck > ms：前一格也是
+      if (early || t - windowFrom >= 5000) {
+        const bad = badWindow(intervals, GFX.slowMs); slowRun = bad ? slowRun + 1 : 0; calm = bad ? 0 : calm + 1;
+        if ((early || slowRun >= GFX.slowWindows) && level < LEVEL.LEGACY_SHADOW) { level++; owed = early && !repaid ? owed + 1 : 0; slowRun = stuck = drag = calm = 0; onLevel(level); } // 最低到第 3 級（省電），不再自動全關
+        else if (owed && calm >= GFX.calmWindows) { level--; owed--; repaid = true; calm = 0; onLevel(level); }
         intervals = []; windowFrom = t;
       }
     }
@@ -668,7 +673,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    level: () => level, lamps: () => lightsNow.slice(lampFrom), baking: () => baking > 0, prefetchBake, hold,
+    level: () => level, lamps: () => lightsNow.slice(lampFrom), baking: () => baking > 0, prefetchBake, hold, rest,
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
     shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p); bindLight(); pointUniforms(p); put(p, 'uG211TintD', gl.uniform3f, ...(state.sky && env ? tintD(env.tod.tint) : [0, 0, 0])); } },
@@ -712,11 +717,11 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   // 不會被當成光源擴散成一大團白（R1 ③④、R10 普隆德拉煙囪）。畫的是 1/4 快照、只在 C 有更新的那幀。
   // g211-swarm-ready：那一份以前是每畫一筆就切到快照補一筆再切回來，來回換整張畫布（單體戰鬥每格 38 次、30 隻放火箭術最多 821 次；手機的分塊顯示卡每換一次要整張存、整張讀）。
   // 改成記下這一格照順序呼叫了哪些特效（calls），主畫面畫完再照同樣順序補畫進快照：同樣的筆、同樣的順序，畫面逐像素不變，換畫布固定幾次。
-  let calls = null, nested = false; const late = [], known = new WeakSet(); // calls：這一格的呼叫 [函式, this, 參數]；late：這一格演完的特效，補畫完才放掉它的貼圖與程式；known：包過的類別
+  let calls = null, nested = false; const late = [], known = new WeakSet(); // calls：這一格的呼叫 [函式, this, 參數, 畫之前的淡入值]；late：這一格演完的特效，補畫完才放掉它的貼圖與程式；known：包過的類別
   const wrap = (owner, name, fn) => { const f = owner?.[name]; if (typeof f === 'function' && !known.has(f)) known.add(owner[name] = fn(f)); }; // 繼承來、已經包過的不再包
   const noted = f => function (...args) {
     if (!calls || nested) return f.apply(this, args); // nested：子類別裡的 super.render 不另外記（Effects/BezierArcThrow.js:50）
-    calls.push([f, this, args]); nested = true;
+    calls.push([f, this, args, this.initialAlpha]); nested = true;
     try { return f.apply(this, args); } finally { nested = false; }
   };
   const later = f => function (...args) { if (!calls) return f.apply(this, args); late.push([f, this, args]); return undefined; };
@@ -731,7 +736,8 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);
     const own = DRAWS.map(k => Object.getOwnPropertyDescriptor(gl, k));
     DRAWS.forEach((k, i) => { const draw = gl[k]; gl[k] = (...a) => { if (i < 2 && glState.fb === t.fb && !(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply(gl, a); }; });
-    try { for (const [f, self, args] of list) f.apply(self, args); } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); } // 還回原來的樣子：留一個原生方法在 gl 上，換新環境後會一直畫到舊環境（全黑，odin-rbl-context.mjs renew）
+    // 特效都照時間算，同一刻再畫一次不變；只有氣功彈的淡入是畫一次走一步（SpiritSphere.js:227、WarlockSphere.js:240）：退回去再走同一步
+    try { for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); } // 還回原來的樣子：留一個原生方法在 gl 上，換新環境後會一直畫到舊環境（全黑，odin-rbl-context.mjs renew）
   };
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
@@ -742,17 +748,18 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     let r, drawn, after; calls = [];
     try {
       try { r = fxRender.apply(this, arguments); } finally { drawn = calls; calls = null; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-      after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, glState.buffer, [...glState.viewport], [...glState.blend], glState.depthMask];
+      after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, [...glState.viewport], [...glState.blend], glState.depthMask];
       snap(fb, T.after); redraw(drawn, T.before);
     } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }
+    const buffer = glState.buffer; // 該放的都放完才看
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(emitP); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.before.tex); gl.uniform1i(emitP.uniform.uBefore, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.after.tex); gl.uniform1i(emitP.uniform.uAfter, 1); draw(emitP);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     // 還原 Legacy 的狀態（特效畫完時的樣子）
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[4]); gl.blendFuncSeparate(...after[5]); gl.depthMask(after[6]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[3]); gl.blendFuncSeparate(...after[4]); gl.depthMask(after[5]);
     if (after[0]) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (after[1]) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, after[3]);
+    gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     return r;
   };
   const Module = {

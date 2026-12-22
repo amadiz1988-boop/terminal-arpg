@@ -95,3 +95,12 @@ void test('--days N: the real suspected crashes of the last N days, grouped, tes
     for (const bad of [[], ['--days'], ['--days', '0'], ['--days', 'x']]) assert.throws(() => r.run(...bad), /用法/);
   } finally { r.done(); }
 });
+
+test('--strike：斷界每一刀的聲音紀錄，一刀一行；正常離開送來的也列、測試帳號標出來；不混進當機報表（R42-3）', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'strike-report-')), snd = 'draw:1/1~0.41 cut:0/1-gonex1', row = { kind: 'strike', t: T0, snd };
+  try {
+    writeFileSync(path.join(dir, 'web-experience-telemetry-1.ndjson'), [crash({ rows: [row, tick(0)], charId: 7 }), crash({ unclean: false, rows: [{ ...row, t: T0 + 60000 }], charId: 8, isTest: true }), crash({ unclean: false, rows: [{ ...row, t: T0 - 9 * 86400000 }] })].map(l => JSON.stringify(l)).join('\n'));
+    const out = []; assert.equal(main(['--strike', '--days', '1', '--dir', dir], { print: l => out.push(l), now: T0 + 120000 }), 0); assert.equal(out.length, 2); assert.match(out[0], /角色 7 iOS Safari 18｜draw:1\/1~0\.41 cut:0\/1-gonex1$/); assert.match(out[1], /角色 8（測試）/);
+    const crashes = []; main(['--days', '1', '--dir', dir], { print: l => crashes.push(l), now: T0 + 120000 }); assert.match(crashes[0], /疑似當機 1 次/, '正常離開的不算當機');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
