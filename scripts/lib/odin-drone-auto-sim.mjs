@@ -34,8 +34,8 @@ export function reach(world, f, max = 260) {
 }
 export function measure(world, table, frames, { subjects = table?.subjects ?? [], gates = table?.gates ?? [], aspect = ASPECT, mod = DroneMod, auto = AutoMod, skip = t => t < 2 } = {}) {
   const box = { x0: 0.5, y0: 0.5, x1: world.map.W - 1.5, y1: world.map.H - 1.5 }, rect = { ...box, ground: DroneMod.edgeGround(world.ground, box) }, dt = 1 / FPS, w = { ...world, floor: () => 0 };
-  const o = { cuts: 0, still: 0, wall: 0, blank: 0, v: 0, a: 0, yawV: 0, yawA: 0, pitchV: 0, pitchA: 0, cycles: 0, known: 0, unknownMax: 0, kinds: [], far: 0, near: 0, facing: 0 };
-  let still = 0, un = 0, face = 0, phase = null, farSeen = 0; const vel = [];
+  const o = { cuts: 0, still: 0, wall: 0, blank: 0, v: 0, a: 0, yawV: 0, yawA: 0, pitchV: 0, pitchA: 0, cycles: 0, known: 0, unknownMax: 0, kinds: [], far: 0, near: 0, facing: 0, slow: 0 };
+  let still = 0, un = 0, face = 0, slow = 0, phase = null, farSeen = 0; const vel = [];
   frames.forEach((f, i) => {
     if (skip(f.t)) return; // 剛按下那兩秒：畫面還在從角色視角滑過去（起訖都不是自動駕駛的）
     const g = mod.inGate(gates, f.eye[0], f.eye[1], f.eye[2]), fl = mod.floorAt(g ? { ...world, pillar: () => -Infinity } : world, f.eye[0], f.eye[1], f.eye[2]);
@@ -53,6 +53,7 @@ export function measure(world, table, frames, { subjects = table?.subjects ?? []
     if (Math.hypot(...step) > 2 || Math.abs(dy) > 3 || Math.abs(dp) > 3) { o.cuts++; vel.push(null); return; }
     const v = [...step.map(x => x / dt), dy / dt, dp / dt], u = vel.at(-1); vel.push(v);
     still = Math.hypot(v[0], v[1], v[2]) < 0.3 && Math.hypot(v[3], v[4]) < 0.3 ? still + dt : 0; o.still = Math.max(o.still, still);
+    slow = Math.hypot(v[0], v[1], v[2]) < 3 && Math.hypot(v[3], v[4]) < 1.5 ? slow + dt : 0; o.slow = Math.max(o.slow, slow); // 看起來像停住：每秒不到 3 格、也沒在轉
     o.v = Math.max(o.v, Math.hypot(v[0], v[1], v[2])); o.yawV = Math.max(o.yawV, Math.abs(v[3])); o.pitchV = Math.max(o.pitchV, Math.abs(v[4]));
     if (u) { o.a = Math.max(o.a, Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2]) / dt); o.yawA = Math.max(o.yawA, Math.abs(v[3] - u[3]) / dt); o.pitchA = Math.max(o.pitchA, Math.abs(v[4] - u[4]) / dt); }
   });

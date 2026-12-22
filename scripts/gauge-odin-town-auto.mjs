@@ -19,7 +19,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('-raw.json'))) {
   const baked = bakeMap(map, raw), table = bare ? null : decodeTable(encodeTable(map, baked, '')), world = stageWorld(raw, baked.w);
   for (const seed of seeds) {
     const r = fly(world, table, { seed, at: stand(raw, baked.w, seed) }), o = measure(world, table, r.frames, { subjects: r.subjects }), broken = o.cuts || o.wall || o.blank || o.still > 0.5 || o.facing > 3; if (broken) bad++;
-    console.log(`${broken ? 'NG' : 'ok'} ${map} 種子${seed} 硬切${o.cuts} 死停${o.still} 穿牆${o.wall} 露白${o.blank} 貼牆${o.facing} 速度${o.v} 加速度${o.a} 偏航${o.yawV}/${o.yawA} 俯仰${o.pitchV}/${o.pitchA} 遠近循環${o.cycles} 運鏡${o.kinds.length} 認得出${o.known}秒 最長看不到${o.unknownMax}秒 ｜${o.kinds.join(',')}`);
+    console.log(`${broken ? 'NG' : 'ok'} ${map} 種子${seed} 硬切${o.cuts} 死停${o.still} 穿牆${o.wall} 露白${o.blank} 貼牆${o.facing} 幾乎不動${o.slow} 速度${o.v} 加速度${o.a} 偏航${o.yawV}/${o.yawA} 俯仰${o.pitchV}/${o.pitchA} 遠近循環${o.cycles} 運鏡${o.kinds.length} 認得出${o.known}秒 最長看不到${o.unknownMax}秒 ｜${o.kinds.join(',')}`);
   }
 }
 console.log(bad ? `${bad} 趟違反硬規則` : '硬規則全過'); process.exitCode = bad ? 1 : 0;

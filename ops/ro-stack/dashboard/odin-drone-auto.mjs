@@ -104,7 +104,8 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
   const all0 = w.box(-Infinity), mid = [(all0.x0 + all0.x1) / 2, (all0.y0 + all0.y1) / 2];
   const recent = (key, n) => log.slice(-n).filter(r => r.kind === key || r.subject === key).length;
   // 下一個主體：重要的、近的、不用轉頭的優先，剛拍過的少抽；這一輪一直排不出來就放寬轉頭
-  const nextSubject = (e, yaw, except, fails) => pick(subs.filter(s => s !== except || subs.length === 1).map(s => {
+  const apart = (s, o) => !o || Math.hypot(s.x - o.x, s.y - o.y) > 25; // 並排的城門、連棟的宮殿算同一處
+  const nextSubject = (e, yaw, except, fails) => pick((subs.some(s => apart(s, except)) ? subs.filter(s => apart(s, except)) : subs).map(s => {
     const d = Math.hypot(s.x - e[0], s.y - e[1]), off = Math.abs(turn(yaw, lookAt(e, eyeOn(s)).yaw));
     return [[0, 0.6, 2.2, 5][s.tier] * (recent(s.label, 4) >= 3 ? 0.01 : 1) * 0.25 ** recent(s.label, 5) * 0.5 ** (fails[s.label] ?? 0) * Math.exp(-off / (18 + 5 * Object.values(fails).reduce((n, x) => n + x, 0))) * Math.exp(-d / 160) + 1e-6, s];
   }));
@@ -112,15 +113,16 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
 
   // 一招的候選：wps 帶路點、look(k, p) 第 k 秒看哪裡、s 主體、v 速度上限、must 一定要走完、max 最多幾秒
   function draft(from, fails) {
-    const e = from.q, s0 = now && now.s.kind !== 'gate' && now.s.kind !== 'walker' && recent(now.s.label, 4) < 3 ? now.s : null, d0 = s0 ? Math.hypot(s0.x - e[0], s0.y - e[1]) : Infinity, t = rail.end(), low = e[2] - w.ground(e[0], e[1]) < 20;
+    const e = from.q, s0 = now && now.s.kind !== 'gate' && now.s.kind !== 'walker' && recent(now.s.label, 4) < 3 ? now.s : null, here = now?.s ?? null, d0 = s0 ? Math.hypot(s0.x - e[0], s0.y - e[1]) : Infinity, t = rail.end(), low = e[2] - w.ground(e[0], e[1]) < 20;
     const W = AUTO.weight, wantFar = t - farAt > AUTO.farBy, wantNear = t - nearAt > AUTO.nearBy, since = log.length - 1 - log.findLastIndex(r => r.kind === 'wide'), walkers = recent('follow', 6) ? [] : w.walkers().filter(o => Math.hypot(o.x - e[0], o.y - e[1]) < 60);
-    const s1 = nextSubject(e, from.q[3], s0, fails), near = gates.filter(g => Math.hypot((g.x0 + g.x1) / 2 - e[0], (g.y0 + g.y1) / 2 - e[1]) < 70), damp = k => 0.35 ** (fails[k] ?? 0) * (k === 'wide' ? 1 : recent(k, 2) > 1 ? 0 : 0.3 ** recent(k, 3) * 0.75 ** recent(k, 8)); // 用過的少抽；拉遠是節奏，不降
+    const s1 = nextSubject(e, from.q[3], s0 ?? here, fails), near = gates.filter(g => Math.hypot((g.x0 + g.x1) / 2 - e[0], (g.y0 + g.y1) / 2 - e[1]) < 70), damp = k => 0.35 ** (fails[k] ?? 0) * (k === 'wide' ? 1 : recent(k, 2) > 1 ? 0 : 0.3 ** recent(k, 3) * 0.75 ** recent(k, 8)); // 用過的少抽；拉遠是節奏，不降
     const can = [['wide', t < 5 || (d0 < AUTO.far && since > 0) ? W.wide * (wantFar || since >= 2 ? 8 : 0.4) : 0], ['push', W.push * (since === 0 ? 1 : 0.3)], ['orbit', s0 && d0 < 2.6 * closeTo(s0) ? W.orbit : 0],
       ['rise', s0 && low && d0 < 2.4 * closeTo(s0) ? W.rise : 0], ['drop', !low ? W.drop * (wantNear ? 3 : 1) : 0], ['street', recent('street', 3) ? 0 : W.street * (wantNear ? 3 : 1)], ['gate', near.length && !recent('gate', 5) ? W.gate : 0], ['follow', walkers.length ? W.follow : 0]];
     const kind = pick(can.map(([k, v]) => [v * (t < 5 && k !== 'wide' ? 0.1 : 1) * damp(k), k]));
     const miss = (...keys) => { for (const k of [keys[0], keys[1].label]) fails[k] = (fails[k] ?? 0) + 0.5; }; // 這一輪排不出來的招式、主體，後面少抽
     const on = s => () => eyeOn(s), arc = (s, lim) => { const th = bearing(s, e), b = s.spread >= 180 ? 0 : clamp(turn(th, s.front), -lim, lim); return [th + b - (s.spread >= 180 ? lim : 12), th + b + (s.spread >= 180 ? lim : 12)]; }; // arc：從現在的方位往正面轉最多 lim 度
-    const go = (kind, s, p, more) => { if (p) return { kind, s, wps: Array.isArray(p[0]) ? p : [p], look: on(s), ...more }; miss(kind, s); return null; };
+    const go = (kind, s, p, more) => { if (p && dist(Array.isArray(p[0]) ? p.at(-1) : p, e) >= 14) return { // 終點離現在不到 14 格＝沒在動，換一招
+      kind, s, wps: Array.isArray(p[0]) ? p : [p], look: on(s), ...more }; miss(kind, s); return null; };
     if (kind === 'wide') { // 從現在的主體往後拉；那個主體在這裡拉不開（貼地圖邊）就換一個看
       const d = farthest(); let s = null, p = null;
       const x0 = t < 5 || !s0 || d0 > 45 ? s1 : s0; // 先試看得到天際線的低角度，放不下（會露白）才從高處往下看

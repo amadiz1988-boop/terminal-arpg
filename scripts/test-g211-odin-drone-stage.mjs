@@ -277,7 +277,7 @@ const MUTANTS = [
   ['結束不還原鏡片', HUNT, 'project(before.fov); before = null;', 'before = null;', 'restores'],
   ['結束不還原 OccluderFade', HUNT, 'drone.stop(); wanted = false; landed = auto; fadeBack();', 'drone.stop(); wanted = false; landed = auto;', 'restores'],
   ['結束不跟回人物', HUNT, '    if (Session.Entity) Camera.setTarget(Session.Entity);\n    if (!told)', '    if (!told)', 'restores'],
-  ['關掉時照舊重設成地圖入口', STAGE, '      if (flew) return;\n', '', 'restores'],
+  ['關掉時照舊重設成地圖入口', STAGE, '      if (flew) return;\n', '', 'entry'],
   ['霧不跟高度', HUNT, '    const [x, y, h] = out.view.eye; fogUp(Math.max(0, h - safe(() => Altitude.getCellHeight(x, y), 0)));\n', '', 'restores'],
   ['結束不還原霧', HUNT, 'fadeBack(); fogDown();', 'fadeBack();', 'restores'],
   ['回到角色不放開沉浸鈕', FS, 'if (event.detail?.auto && directed) off(); else paint();', 'paint();', 'restores'],

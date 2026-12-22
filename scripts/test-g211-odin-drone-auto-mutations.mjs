@@ -24,6 +24,7 @@ const MUTANTS = [
   ['尺度節奏與變化', 'auto', '不穿門洞', "['gate', near.length && !recent('gate', 5) ? W.gate : 0]", "['gate', 0]"],
   ['主體認得出', 'auto', '用過的招式與主體不降分', 'const recent = (key, n) => log.slice(-n)', 'const recent = (key, n) => [].slice(-n)'],
   ['主體認得出', 'auto', '不管看不看得到主體', "      if (got && got.seen < 0.3) { if (!poor || got.seen > poor.seen) poor = got; } else if (got) good.push([(0.15 + got.seen) ** 2 * Math.exp(-Math.max(0, got.blind - 2) / 2), got]);", '      if (got) good.push([1.3 - got.seen, got]);'],
+  ['一鏡到底', 'auto', '終點就在旁邊的招也收（幾乎不動）', 'dist(Array.isArray(p[0]) ? p.at(-1) : p, e) >= 14', 'true'],
   ['一鏡到底', 'auto', '貼著牆看也收', 'if (wall > 1 || slow > 1 || (wall && k === out.length - 1)) return null;', 'if (slow > 1) return null;'],
   ['每次不同', 'auto', '種子沒有用', 'let a = seed >>> 0;', 'let a = 7;'],
   ['每次不同', 'auto', '開場記憶不設上限', '[...readOpen(storage), name].slice(-AUTO.openKeep)', '[...readOpen(storage), name].slice(0, AUTO.openKeep)'],
