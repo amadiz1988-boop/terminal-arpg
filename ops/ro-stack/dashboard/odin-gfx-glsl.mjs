@@ -108,9 +108,11 @@ const GROUND_SHADE = [
 //   外圈鋪的是原廠 BACKSIDE.BMP／BLACK.BMP（整張純黑＝這裡沒有地；167 張野外圖有 162 張）：離鏡頭 12～60 格淡成霧色，和地圖外的空氣是同一個顏色（近處的洞口照舊是黑的）。
 //   uG211Void＝那兩張在地面圖集裡的位置（voidCells），不看顏色：接縫會取樣到圖集裡隔壁的草地，看顏色會剩一排虛線。
 //   「沒有地磚」的格子格色是 (0,0,0,0)，相鄰地磚的顏色與透明度往它內插：地面先畫、疊在清屏的黑上，平視時地圖邊是一條黑線——顏色除回透明度、不透明。
+//   緊鄰「沒有地」的那一圈，做圖的人把格色塗黑（俯視時慢慢沒入黑暗；地圖外大片塗黑的也有）：平視時是一條黑線。格色越黑（g211Paint）同樣越淡進空氣。
 const AIR_EDGE = [
   'uniform float uG211Air; uniform vec4 uG211Void[2];',
   'bool g211Void(vec2 uv) { for (int i = 0; i < 2; i++) if (all(greaterThanEqual(uv, uG211Void[i].xy)) && all(lessThan(uv, uG211Void[i].zw))) return true; return false; }',
+  'float g211Paint(vec3 c) { return 1.0 - smoothstep(0.0, 0.6, max(c.r, max(c.g, c.b))); }',
 ].join(NL);
 // 圖集第 i 張的範圍 [u0, v0, u1, v1]（排法同 Loaders/Ground.js:150-169：每張 258、整張補到 2 的次方）；沒有＝圖集外
 export function voidCells(list, count) {
@@ -128,7 +130,7 @@ export function injectGround(vs, fs) {
     ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
-    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5 && g211Void(vTextureCoord.st)) fogFactor = max(fogFactor, smoothstep(12.0, 60.0, depth));`],
+    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Void(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }

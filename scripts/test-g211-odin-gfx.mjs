@@ -138,8 +138,8 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
     assert.equal(src.split(anchor).length, 2, `exactly one: ${anchor}`);
   const g = injectGround(groundVs, groundFs);
   assert.ok(g);
-  keepsOriginal(groundVs, g.vs);
-  keepsOriginal(groundFs, g.fs, ['textureSample.rgb *= lightmap.a;']);
+  keepsOriginal(groundVs, g.vs, ['out vec2 vTextureCoord;']); // camera-polish 2：只加 centroid（多重取樣時地磚接縫不取樣到圖集隔壁那張），算式不變
+  keepsOriginal(groundFs, g.fs, ['textureSample.rgb *= lightmap.a;', 'in vec2 vTextureCoord;']); assert.ok(g.vs.includes('centroid out vec2 vTextureCoord;') && g.fs.includes('centroid in vec2 vTextureCoord;'));
   assert.match(g.fs, /textureSample\.rgb \*= g211Shade\(lightmap\.a\);/);
   assert.match(g.fs, /vec3 g211Shade\(float a\) \{\n\s*if \(uG211On < 0\.5\) return vec3\(a\);/, 'off = Legacy lightmap.a');
   assert.match(g.fs, /if \(uG211Grade <= 0\.0\) return c \* \(vec3\(1\.0\) \+ uG211TintD\);/, 'grade off = original colour (R6: times 1 + tint delta, uniform default 0)');
