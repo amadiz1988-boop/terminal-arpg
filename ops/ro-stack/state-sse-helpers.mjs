@@ -312,6 +312,7 @@ export function createItemFacts(itemFacts, version = null, cap = ITEM_FACTS_CACH
 export function showViewer(broker, viewer, hidden) {
   if (viewer.closed || viewer.hidden === hidden) return;
   viewer.hidden = hidden;
+  broker.relay.view?.(viewer.characterId, !hidden); // G8L-211 monster groups: Native counts its 30 s from here
   if (hidden) return;
   const held = viewer.held, position = broker.relay.position(viewer.characterId);
   viewer.held = null;

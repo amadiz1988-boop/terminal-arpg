@@ -19,11 +19,12 @@ const read = file => process.env.G211_R14E8_BASELINE === '1'
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const dashboard = read('ops/ro-stack/dashboard.mjs'), app = process.env.G211_R14E8_BASELINE === '1' ? read('ops/ro-stack/dashboard/app.js') : playerPageSource();
 const D = loadDashboardCore({files: ['state-delta'], autoRequires: false, context: {setTimeout, clearTimeout, AbortController, TextDecoder}}).StateDelta;
-const slice = (start, end) => {
-  const a = dashboard.indexOf(start), b = dashboard.indexOf(end, a);
+const slice = (start, end, from = dashboard) => {
+  const a = from.indexOf(start), b = from.indexOf(end, a);
   assert.ok(a >= 0 && b > a, start);
-  return dashboard.slice(a, b);
+  return from.slice(a, b);
 };
+const stateRouteSource = read('ops/ro-stack/state-route.mjs');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function clock() {
   let now = 0, serial = 0;
@@ -126,9 +127,9 @@ function rig() {
     return vm.runInContext(`(async () => {${code}})()`, context);
   };
   return {accounts, transport, relay, live, model, context, cache, reads: () => reads,
-    state: run(slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'")),
+    state: run(slice("      const observation = await connectionObservationCache.read(account);", "\n  }\n\n  async function serveEvents(", stateRouteSource)),
     reset: run(slice("    if (url.pathname === '/api/status-reset-info'", "    if (url.pathname === '/api/character-reset'")),
-    events: run(slice("    if (url.pathname === '/api/events')", "    if (url.pathname === '/api/social'")),
+    events: run(slice("      const id = instanceId(account.accountId),\n        viewerId", "\n  }\n\n  return { serveState, serveEvents };", stateRouteSource)),
     full(account, fields = {}) {transport.emit(full(1, {hp: [10,20], map: 'field', x: 3, y: 4,
       phase: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', mode: 'AUTO_FARM', resident: true,
       inv: {gen: 1, d: [{i: 2, id: 501, n: 3}]}, ...fields}, 'e1', account.characterId));},
@@ -258,7 +259,7 @@ test('B91 missing Native inventory stays loading with no DB backfill; only Nativ
     const result = (await h.state(a, '/api/state?view=lean&interest=INVENTORY_PAGE')).body;
     assert.equal(result.inventory[0].inventoryGeneration, 9); assert.equal(result.inventory[0].inventoryIndex, 4);
     assert.equal(h.reads(), before);
-    assert.doesNotMatch(slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'"),
+    assert.doesNotMatch(slice("      const observation = await connectionObservationCache.read(account);", "\n  }\n\n  async function serveEvents(", stateRouteSource),
       /query(?:Character|Equipment|Inventory)\(|inventory-db|needsInventoryFallback/);
     // P-INVHYDRATE: only the one entry hydrate (entryHydrate) passes; its bag stays hidden until the Native full.
     assert.match(app, /if \(inventoryLoading && !options\.entryHydrate && \(/);

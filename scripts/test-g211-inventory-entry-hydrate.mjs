@@ -15,7 +15,7 @@ import { FakeTransport } from './g211-notify-fixtures.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const server = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs');
+const server = read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/character-query.mjs') + '\n' + read('ops/ro-stack/state-route.mjs');
 const app = playerPageSource().replace(/\r\n/g, '\n');
 const CID = 7, GEN = 41;
 const fn = (text, name) => {

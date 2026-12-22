@@ -31,7 +31,7 @@ const fn = (name) => {
 };
 
 // ---- 1/2 世界地圖：儲存據點、等級、Zeny 只讀 Native ----
-const availabilitySource = between(dash, 'async function playerWorldMapAvailability(', 'const webExperienceRegistry');
+const availabilitySource = between(read('persistent-agent/player-world-map-projection.mjs'), 'async function playerWorldMapAvailability(', '\n  return playerWorldMapAvailability;');
 const townRow = { map: 'g8l_hub', name: '世界樹', kind: 'town', minLevel: 1 };
 const farmRow = { map: 'moc_fild01', name: '田野', kind: 'farm', minLevel: 30 };
 function availability({ push, savePoint, cooldown = '0', db = '10	100	%C	prontera	150	33', live = { fresh: true, map: 'prontera', zeny: 1, phase: 'IDLE', x: 1, y: 1 } }) {

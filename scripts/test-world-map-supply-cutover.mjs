@@ -115,7 +115,7 @@ assert.doesNotMatch(hubRouteSource, /save_point/);
 assert.match(nativeSource, /inline constexpr std::string_view map_name = "g8l_hub";/, 'hub map is g8l_hub');
 const html = await readFile(join(root, 'ops/ro-stack/dashboard/index.html'), 'utf8');
 const app = await playerPageSource();
-const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
+const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8') + '\n' + await readFile(join(root, 'ops/ro-stack/persistent-agent/player-world-map-projection.mjs'), 'utf8');
 for (const id of ['worldMapCategoryTabs', 'worldMapRegionIndex',
   'worldMapSavedTown', 'worldMapSavedTownHint', 'worldMapConfirm',
   'worldMapDetailBackdrop',
