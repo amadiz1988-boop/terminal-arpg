@@ -109,7 +109,7 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
   Entity.prototype.remove = function (type, ...rest) { const r = remove.call(this, type, ...rest); if (type === DEAD && this.objecttype === Entity.TYPE_MOB) died(this); return r; };
 
   return {
-    ready: safe(() => { if (enabled()) { sound.load(); stars(); } }), // 手指開始劃：要聲音與星星（到噴出來還有五秒以上）
+    ready: safe(() => { if (enabled()) { layer.prepare(); sound.load(); stars(); } }), // 手指開始劃：要聲音與星星（到噴出來還有五秒以上）
     fade: safe(() => splats.fade(0.25)),
     arm: safe(() => { layer.clear(); fallen.length = 0; armed = now(); }), // 新的一刀定格：上一次的全清掉，從這裡開始記誰倒下
     // 總傷害演完：從這一刀倒下的怪裡挑（畫面外的不算），一次貼 3～5 塊、和上一次不一樣；可以貼的不夠就用小果凍補
@@ -117,18 +117,19 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
       armed = -Infinity; const list = fallen.splice(0).map(f => ({ ...f.l, ...at(f.p), id: f.id, entity: f.entity, ang: f.ang, flat: f.l.flat() })).filter(v => Math.abs(v.sx) < 1.1 && Math.abs(v.sy) < 1.1); if (!enabled() || !list.length) return null;
       const v = view(); last = planStrike(list, v, rnd, last, few()); launch(last.list, v.asp); strikes++; return { mobs: last.mobs, jelly: last.jelly };
     }),
+    destroy: safe(() => { layer.destroy(); sound.unload(); looks.clear(); fallen.length = 0; armed = -Infinity; }), // 總開關關掉：貼圖、程式、聲音全還
     splats, layer, diagnostics: () => ({ ...layer.diagnostics(), broken, strikes, fallen: fallen.length, last: last && [last.mobs, last.jelly] }),
   };
 }
 
-// 斷界的入口：回傳接在 installStageStrike 選項裡的 onSound。draw 手指開始劃：上一次的先淡掉、開始備料；still 定格：全清、開始記誰倒下；heal 總傷害演完：噴。
+// 斷界的入口：回傳接在 installStageStrike 選項裡的 onSound，和總開關關掉時叫的 destroy。draw 手指開始劃：上一次的先淡掉、開始備料；still 定格：全清、開始記誰倒下；heal 總傷害演完：噴。
 // 減少動態沒有定格與癒合那兩拍（odin-strike.mjs S.reduced）：從合上（seal）開始記，數字與總傷害演完（calmed：850＋1000 毫秒）再淡入一隻。
 export function splatAfterStrike(L, { win, quality = () => 'std', audioContext = null }) {
   const doc = win.ownerDocument, view = doc.defaultView, calm = () => view.matchMedia('(prefers-reduced-motion: reduce)').matches; let timer = null;
   const avoid = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(Boolean).map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
   let path = []; const trail = e => { if (path.length < 400) path.push([e.clientX, e.clientY]); }, done = () => { for (const [type, fn] of ears) view.removeEventListener(type, fn, true); }, ears = [['pointermove', trail], ['pointerup', done], ['pointercancel', done]]; // 玩家這一刀怎麼劃：開始劃到放手之間才聽
   let splat; try { splat = installStageSplat(L, { calm, few: () => quality() === 'eco', avoid, slash: () => path, audioContext }); } catch (error) { console.warn('[odin-glass-splat]', error); return {}; } // 裝不起來也不能擋住斷界：斷界照常，只是不噴
-  return { onSound(name) {
+  return { destroy() { view.clearTimeout(timer); done(); splat.destroy(); }, onSound(name) {
     if (name === 'draw') { view.clearTimeout(timer); path = []; for (const [type, fn] of ears) view.addEventListener(type, fn, true); splat.fade(); splat.ready(); } else if (name === 'still') splat.arm(); else if (name === 'heal') splat.finale();
     else if (name === 'seal' && calm()) { splat.arm(); timer = view.setTimeout(splat.finale, 2000); }
   } };

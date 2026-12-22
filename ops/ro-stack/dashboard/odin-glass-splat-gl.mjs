@@ -130,6 +130,7 @@ export function createSplatLayer({ gl, splats, now = () => performance.now(), id
       g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n * 2); g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
     },
     lost() { P = atlas = null; asked = true; jobs = [build()]; splats.clear(); }, // WebGL 環境換了：舊的東西全作廢，程式重編
+    destroy() { splats.clear(); drop(); if (P) gl.deleteProgram(P); P = null; asked = false; jobs = []; }, // 全部還回去；之後要用會自己重來
     diagnostics: () => ({ live: splats.list.length, bytes: atlas ? Math.round(size * size * 4 * 1.33) : 0, jobs: jobs.length, ready: Boolean(P?.uniform) }),
   };
 }

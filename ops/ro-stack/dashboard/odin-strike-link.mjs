@@ -58,8 +58,8 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const hidden = () => !watching() || busy() || exploring() || stage.drone() !== null || covered();
   const hud = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .entity-overlay, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(el => el?.getClientRects().length); // 疊在畫面上的東西一起被切（視窗時標題列疊在畫面頂端）
 
-  const strike = stage.strike(parts => installStageStrike(parts, {
-    ...splatAfterStrike(parts, { win, quality, audioContext }), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）
+  let splat = null; const strike = stage.strike(parts => installStageStrike(parts, {
+    ...(splat = splatAfterStrike(parts, { win, quality, audioContext })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）
     ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
@@ -102,7 +102,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   }
   return {
     // Native 的神力欄位：{ n, full }；null＝總開關關掉＝全部拆掉
-    state(field) { power = field && field.full > 0 ? field : null; if (power) { on(); sync(); } else { stop(); off?.(); strike.destroy(); grip(false); } },
+    state(field) { power = field && field.full > 0 ? field : null; if (power) { on(); sync(); } else { stop(); off?.(); strike.destroy(); splat?.destroy?.(); grip(false); } },
     // 這一段視野的事件先過這裡再進舞台（app.js odinStrikeFeed）
     feed(target, event, frame) {
       inner = target;
