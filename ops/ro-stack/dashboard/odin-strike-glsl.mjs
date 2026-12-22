@@ -21,7 +21,7 @@ float h21(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33
 // 場景與負片：負片＝灰階 ×(0.36, 0.40, 0.62)×0.8，輪廓（拉普拉斯）疊淡藍 (0.7, 0.8, 1)×60/255。使用者很喜歡，不准改亮、改藍。
 // 畫面外（板子傾斜露出來的地方）先接真畫面、再淡成負片底色。
 const SCENE = `
-uniform sampler2D uScene;
+uniform sampler2D uScene; uniform float uInk; // uInk 1＝畫面裡已經有招式名稱：純白（字的白邊）在負片裡照樣是白的
 // 輪廓＝小圈平均與大圈平均的差（不是相鄰像素的差）：草地的像素雜訊平均掉，只留怪、介面、地形的線
 const vec3 LUM = vec3(0.3, 0.59, 0.11), NEG_TONE = vec3(0.288, 0.32, 0.496);
 vec3 raw(vec2 p) {
@@ -31,7 +31,7 @@ float gray(vec2 p) { return dot(raw(p), LUM); }
 float inside(vec2 p) { vec2 e = min(p, uRes - p); return smoothstep(-70.0, -14.0, min(e.x, e.y)); }
 vec3 negOf(vec2 p, float g) { float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + 0.5; vec2 c = vec2(cos(a), sin(a)); i += gray(p + c * 0.7); q += gray(p + c * 2.1) + gray(p + vec2(c.x - c.y, c.x + c.y) * 1.485); } float lap = abs(q * 0.125 - i * 0.25);
   return mix(NEG_TONE * 0.36, g * NEG_TONE + smoothstep(0.095, 0.175, lap) * vec3(0.165, 0.188, 0.235), inside(p)); }
-vec3 look(vec2 p, float neg) { vec3 c = raw(p); if (neg <= 0.003) return mix(NEG_TONE * 0.36, c, inside(p)); return mix(mix(NEG_TONE * 0.36, c, inside(p)), negOf(p, dot(c, LUM)), neg); }`;
+vec3 look(vec2 p, float neg) { vec3 c = raw(p); if (neg <= 0.003) return mix(NEG_TONE * 0.36, c, inside(p)); return mix(mix(NEG_TONE * 0.36, c, inside(p)), negOf(p, dot(c, LUM)), neg * (1.0 - uInk * smoothstep(0.93, 1.0, min(c.r, min(c.g, c.b))))); }`;
 // 星雲：圖是圓形取景（四角黑）。nebQ：畫面上離中心 q（css px）→ 圖上位置，uNebM 帶這一刀隨機的旋轉、倍率、左右翻轉，uNebO 取景中心（strike.mjs frameNebula 挑過的）；
 // 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：飽和 1.45、亮的更亮，再用自己的亮度當鑰匙把暗部壓成黑（v5.py neb2＋sky）；uTint 這一刀的曝光與小幅色調偏移。
 const SPACE_FN = `
@@ -42,8 +42,8 @@ vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); c = max(m + (c - 
 vec3 sky(vec2 u) { return key(nebAt(u)); }`;
 
 export const STILL_FS = `${LINE}${HASH}${SCENE}
-in vec2 vP; out vec4 o; uniform float uNeg, uZoom;
-void main() { vec2 c = 0.5 * uRes; o = vec4(look(c + (vP - c) / uZoom, uNeg), 1.0); }`;
+in vec2 vP; out vec4 o; uniform float uNeg, uZoom, uInv; uniform vec2 uShift; // uInv > 0＝黑白反轉（數值＝反轉前的明度倍率）
+void main() { vec2 c = 0.5 * uRes; o = vec4(look(c + (vP - uShift - c) / uZoom, uNeg), 1.0); if (uInv > 0.0) o.rgb = vec3(1.0 - dot(o.rgb, LUM) * uInv); }`;
 
 // 板子後面的宇宙。由遠到近：星雲 → 遠星 → 吸光的暗塵帶（剪影）→ 中星 → 近處放大的星雲絲 → 近星；每層推進（uZ）與側移（uPar）倍率不同。
 // 大片深黑，亮部集中在刀口後面（band）。uLayers 3 全部、1 只留星雲＋遠星。uShade 板子的落影。
@@ -165,10 +165,10 @@ export const SPRITE_VS = `#version 300 es
 precision highp float; uniform vec2 uRes; uniform vec4 uBox; uniform float uFlip; out vec2 vUv;
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), p = uBox.xy + q * uBox.zw; vUv = vec2(q.x, mix(q.y, 1.0 - q.y, uFlip)); gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const SPRITE_FS = `#version 300 es
-precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec4 uBox; uniform float uNeg, uK;
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec4 uBox; uniform float uNeg, uK, uInv;
 float g(vec2 u) { return dot(textureLod(uTex, u, 0.0).rgb, vec3(0.3, 0.59, 0.11)); }
 void main() { vec4 c = textureLod(uTex, vUv, 0.0); if (uNeg > 0.0) { float m = dot(c.rgb, vec3(0.3, 0.59, 0.11)), i = 0.0, q = 0.0; for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + 0.5; vec2 d = vec2(cos(a), sin(a)); i += g(vUv + d * 0.7 / uBox.zw); q += g(vUv + d * 2.1 / uBox.zw) + g(vUv + vec2(d.x - d.y, d.x + d.y) * 1.485 / uBox.zw); } float lap = abs(q * 0.125 - i * 0.25);
-  c.rgb = mix(c.rgb, m * vec3(0.288, 0.32, 0.496) + smoothstep(0.095, 0.175, lap) * vec3(0.165, 0.188, 0.235) * c.a, uNeg); } o = c * uK; }`;
+  c.rgb = mix(c.rgb, m * vec3(0.288, 0.32, 0.496) + smoothstep(0.095, 0.175, lap) * vec3(0.165, 0.188, 0.235) * c.a, uNeg); } if (uInv > 0.0) c.rgb = vec3(c.a - dot(c.rgb, vec3(0.3, 0.59, 0.11))); o = c * uK; }`;
 
 // 盧恩（圖集裡一格一字，strike.mjs runeAtlas 用奧丁之眼的字形與發光小圖畫好）：aUv 圖集位置、aA 亮度、aLod 糊度（掠過鏡頭的大字）。疊加混色。
 export const RUNE_VS = `#version 300 es
@@ -182,3 +182,15 @@ precision highp float; in vec4 aBox, aRect; in float aRot; in vec3 aLook; unifor
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), d = (q - 0.5) * aBox.zw; float c = cos(aRot), s = sin(aRot); vec2 p = aBox.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y); vUv = (aRect.xy + q * aRect.zw) / uAtlas; vLook = aLook; gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const NUMBER_FS = `#version 300 es
 precision highp float; in vec2 vUv; in vec3 vLook; out vec4 o; uniform sampler2D uTex; void main() { vec4 c = texture(uTex, vUv); o = vec4(c.rgb * vLook.z, c.a * (1.0 - vLook.y)) * vLook.x; }`;
+
+// 招式名稱的一個水墨大字（odin-strike-words.mjs）：遮罩存的是離筆畫邊的距離 → 黑墨、緊貼的白邊、往外散的白光都由距離算，放大也是銳利的。uGlyph 角落 (uv px)；uBody 墨塊中心；uPose (中心 css px, 縮放)；uHot 剛砸下比較亮。uGlow 白光的倍率（烙進彩色畫面時要小）；uInv 1＝黑白反轉；uFill.a > 0＝不畫字，整面填一個顏色（壓暗用）
+export const INK_VS = `#version 300 es
+precision highp float; uniform vec2 uRes, uCell, uBody; uniform vec4 uPose, uFill; uniform float uRot; out vec2 vUv;
+void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 512.0; vUv = (uCell + q) / vec2(1536.0, 1024.0); vec2 d = (q - uBody) * uPose.zw; float c = cos(uRot), s = sin(uRot); vec2 p = uFill.a > 0.0 ? q / 512.0 * uRes : uPose.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y); gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
+export const INK_FS = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec4 uPose, uFill; uniform float uHot, uUnit, uGlow, uInv;
+float halo(float d, float s) { float x = max(d, 0.0) / s; return 0.5 * exp(-0.8 * x - 0.35 * x * x); } // 約等於糊開 s px 的亮度
+void main() { if (uFill.a > 0.0) { o = vec4(uFill.rgb * uFill.a, uFill.a); return; } float k = sqrt(uPose.z * uPose.w), t = texture(uTex, vUv).r * 68.0 - 10.0, d = t * k / uUnit, w = max(fwidth(d) * 0.8, 0.01);
+  float ink = smoothstep(w, -w, d), edge = smoothstep(3.4, 1.5, d); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 1.02 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.59 * uHot) * vec3(0.75, 0.80, 1.10)) * smoothstep(58.0, 34.0, t) * uGlow;
+  if (uInv > 0.0) { o = vec4(vec3(mix(edge * 0.05, 0.98, ink)), 1.0 - (1.0 - edge) * (1.0 - ink) * (1.0 - min(dot(g, vec3(0.3, 0.59, 0.11)), 1.0))); return; }
+  o = vec4(mix(mix(g, vec3(0.98, 0.98, 1.0), edge), vec3(0.035, 0.031, 0.051), ink), 1.0 - (1.0 - edge) * (1.0 - ink)); }`;
