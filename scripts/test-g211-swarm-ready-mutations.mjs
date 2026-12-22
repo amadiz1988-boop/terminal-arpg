@@ -46,7 +46,9 @@ const MUTANTS = [
   ['沒在記的也亂答', GFX, 'c => (c in s.on ? s.on[c] : low.isEnabled(c))', 'c => Boolean(s.on[c])', CAPS],
   ['換新環境時問到的是自己記的舊值', GFX, 'Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))', 'Boolean(gl.isEnabled?.(gl[k]))', CAPS],
   // 畫質平衡器
-  ['收到 0 還照做', GFX, 'on = amount() > 0 && Boolean(active());', 'on = Boolean(active());', BALANCED],
+  ['收到 0 還照做', GFX, 'on = want && amount() > 0;', 'on = want;', BALANCED],
+  ['收到 0 就放掉、回來重配', GFX, 'if (!want) free(); return on;', 'if (!on) free(); return on;', BALANCED],
+  ['特效沒了也不放', GFX, 'if (!want) free(); return on;', 'return on;', BALANCED],
   ['淡的時候照樣全亮', GFX, 'T ? GFX.spill * amount() : 0, T ? GFX.glow * amount() : 0', 'T ? GFX.spill : 0, T ? GFX.glow : 0', BALANCED],
 ];
 registerHooks({ load(url, context, next) {

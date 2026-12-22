@@ -126,13 +126,13 @@ export const CHECKS = {
     assert.equal(gl.isEnabled(32823), true); assert.deepEqual(asked, [32823], '沒在記的（POLYGON_OFFSET_FILL）照問');
     ctx = new Set([2884]); st.reread(); assert.deepEqual([3042, 2929, 2884].map(c => gl.isEnabled(c)), [false, false, true], '新環境的狀態');
   },
-  '技能光：畫質平衡器收到 0 就整段不做（不拍、不補、不換畫布、暫存放掉）；淡的時候照幾成加；回到 1 和原來一樣': ({ gfx }) => {
+  '技能光：畫質平衡器收到 0 就整段不做（不拍、不補、不換畫布），暫存留著、4 秒沒有特效才放；淡的時候照幾成加；回到 1 和原來一樣、不重配': ({ gfx }) => {
     let k = 1; const s = stage(gfx, { amount: name => (name === 'glow' ? k : 1) }), Fx = kind([]), made = []; for (let i = 1; i <= 5; i++) s.fx.add(new Fx(i));
     const gain = () => { let v = null; s.gl.uniform2f = (at, ...x) => { v = x; }; s.r.mods()[0].render(s.gl, 'IN', null); s.gl.uniform2f = () => {}; return v; }, binds = list => list.filter(x => 'bind' in x).length; // 合成那一趟最後一個 uniform2f＝(照亮, 泛光)
     s.ready(); const full = s.lit(), at1 = gain(); assert.deepEqual(at1, [gfx.GFX.spill, gfx.GFX.glow]); s.gl.deleteTexture = t => made.push(t);
     k = 0.5; s.once(); s.once(); assert.deepEqual(gain(), at1.map(v => v / 2)); assert.equal(made.length, 0);
-    k = 0; const none = [s.once(), s.once()]; for (const f of none) { assert.deepEqual([binds(f.log), f.log.filter(x => x.draw).length], [0, 5], '特效照畫一次，其他都沒有'); } assert.equal(s.r.mods()[0].isActive(), false); assert.equal(made.length, 6, '六張暫存放掉');
-    k = 1; s.ready(); assert.deepEqual([binds(s.lit()), gain()], [binds(full), at1]);
+    k = 0; const none = [s.once(), s.once()]; for (const f of none) { assert.deepEqual([binds(f.log), f.log.filter(x => x.draw).length], [0, 5], '特效照畫一次，其他都沒有'); } assert.equal(s.r.mods()[0].isActive(), false); assert.equal(made.length, 0, '暫存留著'); const mk = s.gl.createTexture; let fresh = 0; s.gl.createTexture = (...a) => { fresh++; return mk(...a); };
+    k = 1; s.ready(); assert.deepEqual([binds(s.lit()), gain(), fresh], [binds(full), at1, 0], '回來不重配'); k = 0; s.r.advance(gfx.GFX.holdMs + 1); s.r.mods()[0].isActive(); assert.equal(made.length, 6, '特效沒了：放掉');
   },
 };
 CHECKS['換新繪圖環境：每個呼叫都到新環境（含有人留在 gl 上的原生方法），自己包了一層的照舊在最外面'] = ({ context }) => {

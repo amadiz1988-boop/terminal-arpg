@@ -5,18 +5,20 @@
 // - 一鍵關閉：MOB_SWARM.on = false＝原廠行為（派工單 R2「一鍵關閉開關」）。
 // 假 Legacy：Damage.add／render 與 EffectManager.spam* 照 Damage.js:270／:522、EffectManager.js:410 add（實例進清單）、:582 free（演完時呼叫）。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { EFFECT_KEEP, KEEP_MS, MOB_SWARM, NUMBERS, installEffectKeep, installMobSwarm } from '../ops/ro-stack/dashboard/odin-mob-swarm.mjs';
+import * as real from '../ops/ro-stack/dashboard/odin-mob-swarm.mjs';
+const { EFFECT_KEEP, KEEP_MS, MOB_SWARM, NUMBERS, installEffectKeep } = real;
 
 const TYPE = { HEAL: 1, MISS: 2, DAMAGE: 4, ENEMY: 8, COMBO: 16, COMBO_FINAL: 32, SP: 64, CRIT: 128, LUCKY: 256, ENDURE: 512, COMBO_B: 1024 };
 const Entity = { TYPE_PC: 0, TYPE_MOB: 5 }, HERO = 77;
 
-function rig() {
+function rig({ installMobSwarm, MOB_SWARM } = real) {
   const clock = { t: 1_000_000 }, drawn = [], live = new Set();
   const Damage = { TYPE, add(damage, entity, tick, weapon, type) { drawn.push({ damage, entity, type }); }, render() {} };
   const EffectManager = {
     add(effect) { live.add(effect); },
-    spamSkillHit(skill, dest) { const e = { dest, free() { live.delete(e); } }; EffectManager.add(e, {}); },
+    spamSkillHit(skill, dest, tick, src) { const e = { dest, src, free() { live.delete(e); } }; EffectManager.add(e, {}); },
     spamSkillDamage(skill, dest) { const e = { dest, free() { live.delete(e); } }; EffectManager.add(e, {}); },
     spamSkillBeforeHit() {}, spamSkillRelease() {}, spamSkillMotion(skill, src) { const e = { src, free() { live.delete(e); } }; EffectManager.add(e, {}); },
     spam(p) { const e = { p, free() { live.delete(e); } }; EffectManager.add(e, {}); }, // 地圖環境等非戰鬥入口
@@ -93,6 +95,20 @@ test('特效上限聽畫質平衡器的（odin-balance.mjs effects()：140／70�
   [...r.live].slice(0, 31).forEach(r.end); r.EffectManager.spamSkillHit(7, 1); r.EffectManager.spamSkillHit(7, 1); assert.equal(r.live.size, 70);
   r.EffectManager.spamSkillMotion(7, 555, 1); assert.equal(r.live.size, 70, '別人的施放動作：滿了不加'); r.EffectManager.spamSkillMotion(7, HERO, 1); assert.equal(r.live.size, 71, '自己的照演');
   r.cap = 140; r.EffectManager.spamSkillHit(7, 1); assert.equal(r.live.size, 72);
+});
+
+const OWN_RULE = mod => {
+  const r = rig(mod), mine = n => { for (let i = 0; i < n; i++) r.EffectManager.spamSkillHit(7, i, 0, HERO); }, theirs = n => { for (let i = 0; i < n; i++) r.EffectManager.spamSkillHit(7, i, 0, 555); }; r.cap = 25;
+  theirs(30); assert.equal(r.live.size, 25); mine(30); assert.equal(r.live.size, 55, '別人的滿了，自己打 30 隻照樣每隻都有'); mine(50); assert.equal(r.live.size, 95, '自己的最多 70'); theirs(1); assert.equal(r.live.size, 95);
+  [...r.live].filter(e => e.src === HERO).slice(0, 10).forEach(r.end); theirs(5); assert.equal(r.live.size, 85, '自己的演完，空位不給別人'); mine(20); assert.equal(r.live.size, 95); r.swarm.reset(); r.live.clear(); mine(80); assert.equal(r.live.size, 70, '換圖後從頭算');
+  const p = rig(mod); p.cap = 25; for (let i = 0; i < 50; i++) p.EffectManager.spamSkillHit(7, i, 0, HERO); for (let i = 0; i < 30; i++) p.EffectManager.spamSkillHit(7, i, 0, 555); assert.equal(p.live.size, 75, '自己的先滿，別人的照樣有 25 個');
+  const q = rig(mod); for (let i = 0; i < 200; i++) q.EffectManager.spamSkillHit(7, i, 0, i % 2 ? HERO : 555); assert.equal(q.live.size, 140, '平常：一起算最多 140');
+};
+test('主角自己的技能不動（使用者 12/22）：忙的時候先少別人的，自己打出來的命中特效至少留 70 個；平常全部加起來照舊 140', () => OWN_RULE());
+test('主角自己的技能不動：故意改壞都要紅', async t => {
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard/odin-mob-swarm.mjs', import.meta.url), 'utf8');
+  for (const [name, from, to] of [['自己的也跟著減', 'Math.max(cap(), OWN)', 'cap()'], ['別人的被自己擠掉', 'effects - own >= cap()', 'effects >= cap()'], ['演完沒扣自己的', 'if (byHero) own--;', ''], ['認錯施放者', "args[name === 'spamSkillMotion' ? 1 : 3]", 'args[1]'], ['加起來沒有上限', 'effects >= EFFECTS || ', ''], ['換圖沒歸零', 'effects = own = 0;', 'effects = 0;']])
+    await t.test(name, async () => { assert.equal(source.split(from).length, 2, '錨點要剛好一處'); const mod = await import(`data:text/javascript;base64,${Buffer.from(source.replace(from, () => to)).toString('base64')}`); assert.throws(() => OWN_RULE(mod), assert.AssertionError); });
 });
 
 test('一鍵關閉：MOB_SWARM.on = false 什麼都不擋、不計', () => {
