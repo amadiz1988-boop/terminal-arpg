@@ -50,7 +50,7 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
     slide(s) { const kind = s.kind === 'mob' ? 'squeak' : 'rub', t = now(); if (t - heard[kind] < (kind === 'rub' ? 500 : 1100)) return; heard[kind] = t; sound.play(kind); },
     fall() { sound.play('fall'); },
   } });
-  const layer = createSplatLayer({ gl, splats, now, onIdle: () => sound.unload() });
+  const layer = createSplatLayer({ gl, splats, now, onIdle: () => { sound.unload(); looks.clear(); } }); // 清空之後什麼都不留（下次再切）
   // 這一層出任何錯：記一筆、整層退場，遊戲畫面照常
   const safe = fn => (...a) => {
     if (broken) return undefined;

@@ -13,8 +13,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { mobRaces } from '../ops/ro-stack/dashboard/odin-mob-hpbar.mjs';
+import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), MOVE = 'odin-glass-splat.mjs', MOB = 'odin-glass-splat-mob.mjs', GL = 'odin-glass-splat-gl.mjs', STAGE = 'odin-glass-splat-stage.mjs', GLASS = 'odin-glass.mjs', read = f => readFileSync(join(DASH, f), 'utf8');
 const swap = (file, from, to) => { const s = read(file); assert.equal(s.split(from).length - 1, 1, `${file}: the text is there once: ${from}`); return s.replace(from, () => to); };
@@ -60,6 +61,7 @@ function looks(mod, bad) { // 1、2、3、4
     const both = mod.cutUp(pic(), 'both', 30 * DEG, rnd); ok(both.length === 2 && both[0].face && !both[1].face && both[0].cut.side === -both[1].cut.side && both[0].cut.d === both[1].cut.d, 'cut: both halves of one cut, the face first');
     const corner = mod.cutUp(pic(), 'corner', 45 * DEG, rnd); let left = 0; { const { nx, ny, d, side } = corner[0].cut; for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (((x + 0.5) * nx + (y + 0.5) * ny - d) * side > 0) left++; } ok(corner.length === 1 && corner[0].face && left > 1600 * 0.7 && left < 1600 * 0.86, `cut: a corner off (${left})`);
     const whole = mod.cutUp(pic(), 'whole', 0, rnd); ok(whole.length === 1 && whole[0].cut === null && size(whole[0]).join() === '40,40', 'cut: a whole one'); ok(mod.cutUp(faced([240, 150, 140], 14, 9, [7, 4]), 'half', 0, rnd)[0].cut === null, 'cut: a tiny one stays whole');
+    const big = mod.cutUp(faced([240, 150, 140], 300, 300, [150, 70]), 'half', 0.5, rnd)[0]; ok(big.box[0] >= -12 && big.box[2] <= 312 && big.box[3] - big.box[1] > 150 && big.rim.every(v => v >= 0.3 && v < 1.5), `cut: a big one too (${big.box})`);
     let slab = 0; for (let i = 0; i < 30; i++) { const [p] = mod.cutUp(faced([240, 150, 140], 80, 16, [20, 6]), 'half', 0, rnd), { d, side } = p.cut, thick = side > 0 ? 16 - d : d; if (thick < 11) slab++; } ok(slab === 0, `cut: ${slab} of 30 are a thin slab`);
     const juice = mod.candy(120), c = mod.sheetCell(solid([240, 150, 140], 40, 40), flat, juice, mod.rng(3)), row = y => { const o = ((c.turned ? 128 : Math.round((c.box[1] + c.box[3] * y) * CELL.h)) * CELL.w + (c.turned ? Math.round((c.box[0] + c.box[2] * y) * CELL.w) : 85)) * 4; return [...c.bytes.subarray(o, o + 4)]; }, edge = flat.cut.side > 0 ? 0.12 : 0.88, g = row(edge), far = row(1 - edge); ok(g[1] > g[0] && g[1] > 150 && far[0] > far[1], `cut: the face is candy of its juice (${g}, ${far})`); ok(g[3] > 200, `cut: and lies flat on the glass (${g[3]})`); }
 }
@@ -84,7 +86,7 @@ function moves(mod, bad) { // 6
   for (const kind of ['jelly', 'mob']) for (let seed = 1; seed < 9; seed++) {
     const r = run(kind, {}, { seed }), fly = r.rows.find(q => q[1] >= 0)[0], on = r.rows.filter(q => q[1] > 0), first = on.find(q => q[3] > 0.02)?.[1] ?? 99, slides = on.slice(1).filter((q, i) => q[3] > 0.02 && on[i][3] <= 0.02).length, top = Math.max(...on.filter(q => q[1] < 5).map(q => q[3])), drops = on.find(q => q[4] <= 0.01)?.[1] ?? 99;
     ok(fly >= 0.2 && fly <= 0.46, `move ${kind} ${seed}: flies ${fly.toFixed(2)} s`); ok(r.log[0] === 'hit', `move ${kind} ${seed}: says when it hits`); ok(first >= 0.4 && first < 2.2, `move ${kind} ${seed}: sticks ${first.toFixed(2)} s first`); ok(slides >= 3 && top < 0.6, `move ${kind} ${seed}: stops and goes ${slides} times (${top.toFixed(2)})`);
-    ok(on.every((q, i) => !i || q[2] <= on[i - 1][2] + 1e-9), `move ${kind} ${seed}: only down`); ok(drops < 5.4, `move ${kind} ${seed}: the small ones go first (${drops.toFixed(1)})`); ok(r.end - fly > 5.9 && r.end - fly < 10.2, `move ${kind} ${seed}: gone after ${(r.end - fly).toFixed(1)} s`); ok((kind === 'mob') === r.log.includes('fall'), `move ${kind} ${seed}: only the flat one falls off`);
+    ok(on.every((q, i) => !i || q[2] <= on[i - 1][2] + 1e-9), `move ${kind} ${seed}: only down`); ok(drops < 5.4, `move ${kind} ${seed}: the small ones go first (${drops.toFixed(1)})`); ok(r.end - fly > 5.3 && r.end - fly < 10.2, `move ${kind} ${seed}: gone after ${(r.end - fly).toFixed(1)} s`); ok((kind === 'mob') === r.log.includes('fall'), `move ${kind} ${seed}: only the flat one falls off`);
     ok(run(kind, { rain: 1 }, { seed }).end < r.end - 1.4, `move ${kind} ${seed}: the rain takes it sooner`);
   }
   { const [w, h] = mod.squash(0.036), [w1, h1] = mod.squash(0.6), [w0, h0] = mod.squash(0); let back = 9; for (let t = 0.05; t < 0.2; t += 0.005) back = Math.min(back, mod.squash(t)[0]); ok(Math.abs(w - 1.4) < 0.03 && Math.abs(h - 0.75) < 0.03 && w0 === 1 && h0 === 1 && w1 > 1.2 && w1 < 1.32 && h1 < 0.88 && back < w1, `squash: ${w.toFixed(2)}×${h.toFixed(2)}, then ${w1.toFixed(2)}×${h1.toFixed(2)}`); }
@@ -122,12 +124,18 @@ function wires(mod, bad) { // 7
     { // 備料每幀最多 2 毫秒：假的時鐘每問一次走 0.25 毫秒，50 段的活要分好幾幀做完
       const s = stageOf(mod), sp = mod.createSplats({ rnd: mod.rng(1) }), layer = mod.createSplatLayer({ gl: s.L.Renderer.gl, splats: sp, now: () => 0 }), real = performance.now; let clock = 0, did = 0, most = 0, frames = 0; performance.now = () => (clock += 0.25);
       try { sp.add({ kind: 'jelly', x: 0.2, y: 0.8, R: 0.02, run: 0.1, at: 0 }, { from: { x: 0.2, y: 0.4, k: 0.2 }, col: [1, 0.5, 0.6], asp: 0.5 }); layer.dress(sp.list[0], (function* () { for (let i = 0; i < 50; i++) { did++; yield; } return null; })()); while (did < 50 && frames < 99) { const was = did; layer.step(frames * 16, { asp: 0.5 }); most = Math.max(most, did - was); frames++; } } finally { performance.now = real; }
+      layer.prepare(); layer.dress({}, [][Symbol.iterator]()); layer.dress({}, [][Symbol.iterator]()); layer.clear(); ok(layer.diagnostics().jobs === 1, `stage: a cleared glass forgets the pictures it had not cut yet (${layer.diagnostics().jobs})`);
       ok(did === 50 && most <= 9 && frames > 5, `stage: the pictures are cut a little each frame (${most} steps, ${frames} frames)`); }
   } finally { console.warn = warn; }
 }
 const PARTS = { [MOB]: [looks, plans, moves, wires], [MOVE]: [moves, plans, looks, wires], [STAGE]: [wires], [GL]: [wires] };
 function checks(mod, parts = [looks, plans, moves, wires], early = false) { const bad = []; for (const part of parts) { part(mod, bad); if (early && bad.length) break; } return bad; } // early：變異只要有一條變紅就夠
 void test('怪物噴玻璃（node）：糖果色、誰可以貼、切開、排法、滑落、8 秒清空、手指擦、接線、出錯退場', async () => { assert.deepEqual(checks(await load()), []); });
+
+void test('怪物噴玻璃：用到的每一支音檔、暈眩星星都在素材樹裡（漏一支正式機就 404）', async () => {
+  const have = new Set(JSON.parse(readFileSync(new URL('../docs/project-control/odin-rbl-v1-private-assets.json', import.meta.url), 'utf8')).files.map(row => row.key)), { SPLAT_SOUNDS } = await load(), want = [...Object.values(SPLAT_SOUNDS).flat().map(([file]) => `data/wav/${file}`), ...['spr', 'act'].map(e => `data/sprite/ÀÌÆÑÆ®/status-stun.${e}`)];
+  assert.ok(want.length >= 8); assert.deepEqual(want.filter(file => !have.has(rblKey(file))), []);
+});
 
 const MUTANTS = {
   redJuice: [MOB, 'const CANDY = [[0, 1, 0.46, 0.57],', 'const CANDY = [[0, 0.55, 0.08, 0.10],'], keepsBlood: [MOB, '    for (let n = 0; n < 3; n++) data[i + n] = out[n] * lift;', ''], greyIsRed: [MOB, 'if (!(tinted > solid * 0.3)) return', 'if (false) return'], bloodyFace: [MOB, 'deep = [C[0] * 0.86, C[1] * 0.74, Math.max(C[2] * 0.84, C[0] * 0.42)]', 'deep = [C[0] * 0.5, C[1] * 0.1, C[2] * 0.1]'],
@@ -137,7 +145,7 @@ const MUTANTS = {
   allAtOnce: [MOVE, 'if (i) t += rnd.in(0.24, 0.55);', ''], sameAgain: [MOVE, 'SPLAT.strike.filter(n => n !== last?.mobs)', 'SPLAT.strike'], sameSide: [MOVE, 'last?.first ? -last.first : rnd.sign()', '1'], noJelly: [MOVE, 'mobs >= 3 ? 0 : rnd.int(...SPLAT.jelly) - mobs', '0'], bigJelly: [MOVE, 'blob: Object.freeze([0.019, 0.031])', 'blob: Object.freeze([0.05, 0.07])'], ecoSame: [MOVE, 'const want = few ? 1 :', 'const want = false ? 1 :'], sameKind: [MOVE, 'if (!kinds.has(v.job)) kinds.set(v.job, []); kinds.get(v.job).push(v);', "if (!kinds.has(0)) kinds.set(0, []); kinds.get(0).push(v); kinds.get(0).sort((a, b) => a.job - b.job);"],
   steady: [MOVE, 'rnd.in(0.2, 0.62) * (1 - 0.45 * late)', '0'], noStick: [MOVE, 'if (s.t > s.stick && !s.dry) {', 'if (!s.dry) {'], forever: [MOVE, 'if (s.t > s.life - 2.4 * rain || s.grip <= 0)', 'if (s.grip <= 0)'], late: [MOVE, 'if (left <= 0) s.dead = true;', ''], rainSame: [MOVE, 'const { asp, rain = 0, fog', 'const { asp, rain: _r, zero: rain = 0, fog'], round: [MOVE, '[1 + on * (0.26 + 0.14 * back), 1 - on * (0.16 + 0.09 * back)]', '[1, 1]'], noBounce: [MOVE, 'back = Math.exp(-17 * u) * Math.cos(36 * u)', 'back = Math.exp(-17 * u)'],
   dropsStay: [MOVE, 'b.keep = Math.max(0, b.keep - dt * (0.42 + 1.3 * rain));', ''], calmMoves: [MOVE, 'if (calm) { s.t = Math.max(0, s.t) + dt;', 'if (false) { s.t = Math.max(0, s.t) + dt;'], rubNothing: [MOVE, 's.grip -= L /', 's.grip -= 0 * L /'], rubAnywhere: [MOVE, '< r + R; };', '< 9; };'], wipesFogAlways: [MOVE, 'if (s.veil > 0.05 && d > 0) clear?.(', 'if (d > 0) clear?.('], noPath: [MOVE, 'if (s.veil > 0.05 && d > 0) clear?.(...was, s.x / asp, s.y, s.hw * 0.8);', ''], noLimit: [MOVE, 'if (list.length >= SPLAT.max) return null;', ''], noFade: [MOVE, 'if (s.cutAt >= s.cut) s.dead = true;', ''],
-  allInOne: [GL, "if (value === 'wait' || performance.now() >= end) break;", "if (value === 'wait') break;"],
+  keepsJobs: [GL, 'jobs.length = Math.min(jobs.length, P?.uniform ? 0 : 1);', ''], allInOne: [GL, "if (value === 'wait' || performance.now() >= end) break;", "if (value === 'wait') break;"],
   neverArmed: [STAGE, 'fallen.length = 0; armed = now(); }', 'fallen.length = 0; }'], oldOnesToo: [STAGE, 'if (now() - armed > ARMED_MS || !enabled()) return; const l', 'const l'], losesAnswer: [STAGE, 'died(this); return r; };', 'died(this); };'], straightCut: [STAGE, 'ang = Math.atan2(dy, dx); }', 'ang = 0; }'], dirtyGlass: [STAGE, 'arm: safe(() => { layer.clear();', 'arm: safe(() => {'], errorStops: [STAGE, 'try { return fn(...a); } catch (error) {', 'try { return fn(...a); } catch (error) { throw error;'], alwaysListens: [STAGE, 'for (const [type, fn] of ears) view.removeEventListener(type, fn, true);', ''], stageFails: [STAGE, "console.warn('[odin-glass-splat]', error); return {}; }", 'throw error; }'],
 };
 void test('怪物噴玻璃（node）：每個變異都有一條規則抓得到', { timeout: 400000 }, async t => {
@@ -146,10 +154,11 @@ void test('怪物噴玻璃（node）：每個變異都有一條規則抓得到',
 
 // ---- 瀏覽器：真 WebGL ----
 const ORIGIN = 'http://splat.test', W = 144, H = 256;
+let browser = null; after(() => browser?.close()); // 每次量共用一個瀏覽器，各開各的頁
 async function measure(served = {}) {
-  const { chromium } = await import('playwright'), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const { chromium } = await import('playwright'); browser ??= await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let page;
   try {
-    const page = await browser.newPage({ viewport: { width: 300, height: 300 } }), errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' || /INVALID_/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+    page = await browser.newPage({ viewport: { width: 300, height: 300 } }); const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' || /INVALID_/.test(m.text())) errors.push(m.text().slice(0, 300)); });
     await page.route(`${ORIGIN}/**`, route => { const p = new URL(route.request().url()).pathname.slice(1); if (!p) return route.fulfill({ contentType: 'text/html', body: `<!doctype html><canvas width=${W} height=${H} style="width:${W}px;height:${H}px"></canvas>` }); try { return route.fulfill({ contentType: 'text/javascript', body: served[p] ?? read(p) }); } catch { return route.fulfill({ status: 404, body: '' }); } });
     await page.goto(`${ORIGIN}/`);
     const out = await page.evaluate(async ({ W, H }) => {
@@ -162,12 +171,12 @@ async function measure(served = {}) {
       out.bare = px(); out.tex0 = S.tex; out.draw0 = frame(0); const splats = L.createSplats({ rnd: L.rng(4) }), layer = createSplatLayer({ gl, splats, now: () => S.t }); glass.over(layer); out.draw1 = frame(0); out.idle = px(); out.tex1 = S.tex;
       layer.prepare(); for (let i = 0; i < 600 && !layer.diagnostics().ready; i++) { frame(0); await new Promise(ok => { setTimeout(ok, 20); }); } out.ready = layer.diagnostics().ready; out.draw1b = frame(0); out.idle2 = px(); out.tex1b = S.tex; // 程式先編好：還是什麼都不畫
       const pic = { w: 20, h: 20, data: new Uint8ClampedArray(20 * 20 * 4) }; for (let i = 0; i < 400; i++) pic.data.set([190, 40, 20, 255], i * 4); const col = L.juiceOf(pic), rnd = L.rng(8), put = (how, x, y, at) => { if (how === 'jelly') { splats.add({ kind: 'jelly', x, y, R: 0.02, run: 0.1, at }, { from: { x: 0.28, y: 0.4, k: 0.2 }, col, asp: W / H }); return; } for (const piece of L.cutUp(pic, how, 0.7, rnd)) { const s = splats.add({ kind: 'mob', piece, x, y, R: 0.075, hw: 0.09, hh: 0.075, run: 0.2, at }, { from: { x: 0.28, y: 0.4, k: 0.2 }, col, asp: W / H }); layer.dress(s, L.cellSteps(pic, piece, col, rnd)); } };
-      put('half', 0.17, 0.7, 0); put('jelly', 0.4, 0.85, 0.1); for (let i = 0; i < 70; i++) { frame(16); const e = gl.getError(); if (e) out.errs.push(e); } out.draw2 = frame(16); out.on = px(); out.tex2 = S.tex; out.claim = [glass.claims(43, 77), glass.claims(130, 230)];
-      const b = document.querySelector('canvas').getBoundingClientRect(); glass.rub(1, b.left + 10, b.top + 77); for (let i = 1; i < 14; i++) { glass.rub(1, b.left + 10 + i * 9, b.top + 77); frame(16); } glass.rub(1, null); for (let i = 0; i < 90; i++) frame(16); out.wiped = splats.list.filter(s => s.kind === 'mob').length; for (let i = 0; i < 900; i++) frame(33); out.after = px(); out.tex3 = S.tex; out.live = splats.list.length; out.draw3 = frame(0); glass.over(null); frame(0); out.without = px(); glass.over(layer); // 同一刻拿掉這一層：一模一樣
+      put('half', 0.17, 0.7, 0); put('jelly', 0.4, 0.85, 0.1); for (let i = 0; i < 35; i++) { frame(32); const e = gl.getError(); if (e) out.errs.push(e); } out.draw2 = frame(16); out.on = px(); out.tex2 = S.tex; out.claim = [glass.claims(43, 77), glass.claims(130, 230)];
+      const b = document.querySelector('canvas').getBoundingClientRect(); glass.rub(1, b.left + 10, b.top + 77); for (let i = 1; i < 14; i++) { glass.rub(1, b.left + 10 + i * 9, b.top + 77); frame(16); } glass.rub(1, null); for (let i = 0; i < 48; i++) frame(32); out.wiped = splats.list.filter(s => s.kind === 'mob').length; for (let i = 0; i < 300; i++) frame(100); out.after = px(); out.tex3 = S.tex; out.live = splats.list.length; out.draw3 = frame(0); glass.over(null); frame(0); out.without = px(); glass.over(layer); // 同一刻拿掉這一層：一模一樣
       for (let k = 0; k < 7; k++) { put('whole', 0.17, 0.7, 0); for (let i = 0; i < 8; i++) frame(16); out.cells = Math.max(out.cells ?? 0, splats.list.filter(s => s.cell !== null).length); splats.clear(); } put('whole', 0.17, 0.7, 0); for (let i = 0; i < 30; i++) frame(16); out.again = splats.list.filter(s => s.cell !== null).length; glass.over(null); layer.clear(); frame(0); out.tex4 = S.tex; return out; // 清掉再來：圖集的格子要還得回來
     }, { W, H });
     out.errors = errors; return out;
-  } finally { await browser.close(); }
+  } finally { await page?.close(); }
 }
 function verdict(r) {
   const bad = [], ok = (v, m) => { if (!v) bad.push(m); }, diff = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 1 ? 1 : 0), 0);
@@ -179,8 +188,8 @@ function verdict(r) {
 }
 void test('怪物噴玻璃（真 WebGL）：沒東西時一模一樣、有東西多一次繪製與一張圖集、沒有血色、擦得掉、收掉後全還', { timeout: 240000 }, async () => { assert.deepEqual(verdict(await measure()), []); });
 const GL_MUTANTS = {
-  keepsAtlas: [GL, 'if (atlas && t - used > idleMs) { drop(); onIdle(); }', ''], alwaysDraws: [GL, 'this.dt = 0; if (!n || !P?.uniform) return;', 'this.dt = 0; if (!P?.uniform) return;'], twoDraws: [GL, 'g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n * 2);', 'g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n * 2);'], darkRim: [GL, 'away1 = c * vec3(0.76, 0.73, 0.84) + vec3(0.035, 0.03, 0.10);', 'away1 = c * vec3(0.5, 0.2, 0.2);'], cellsGone: [GL, '.find(n => !splats.list.some(o => o.cell === n))', '.find(n => n === (atlas.next = (atlas.next ?? -1) + 1))'],
-  neverClaims: [GLASS, 'if (active && over?.at(', 'if (false && over?.at('], neverRubs: [GLASS, '        over?.rub(...seg, R, asp);', ''], notDrawn: [GLASS, '    over?.draw(g, {', '    if (false) over?.draw(g, {'], notStepped: [GLASS, 'over.step(t, around);', ''], clearLeaks: [GL, 'clear() { splats.clear(); if (atlas) { drop(); onIdle(); } },', 'clear() { splats.clear(); },'],
+  keepsAtlas: [GL, 'if (atlas && t - used > idleMs) { drop(); onIdle(); }', ''], alwaysDraws: [GL, 'this.dt = 0; if (!n || !P?.uniform) return;', 'this.dt = 0; if (!P?.uniform) return;'], twoDraws: [GL, 'g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n * 2);', 'g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n * 2);'], darkRim: [GL, 'away1 = c * vec3(0.76, 0.73, 0.84) + vec3(0.035, 0.03, 0.10);', 'away1 = c * vec3(0.5, 0.2, 0.2);'], cellsGone: [GL, '.find(n => !splats.list.some(o => o.cell === n))', '.find(n => n === (P.next = (P.next ?? -1) + 1))'],
+  neverClaims: [GLASS, 'if (active && over?.at(', 'if (false && over?.at('], neverRubs: [GLASS, '        over?.rub(...seg, R, asp);', ''], notDrawn: [GLASS, '    over?.draw(g, {', '    if (false) over?.draw(g, {'], notStepped: [GLASS, 'over.step(t, around);', ''], clearLeaks: [GL, 'if (atlas) { drop(); onIdle(); } }, // 還沒做的圖', '}, // 還沒做的圖'],
 };
 void test('怪物噴玻璃（真 WebGL）：每個變異都抓得到', { timeout: 600000 }, async t => {
   for (const [name, [file, from, to]] of Object.entries(GL_MUTANTS)) await t.test(name, async () => { assert.notDeepEqual(verdict(await measure({ [file]: swap(file, from, to) })), [], `${name} survived`); });

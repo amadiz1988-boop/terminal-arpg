@@ -117,7 +117,7 @@ export function createSplatLayer({ gl, splats, now = () => performance.now(), id
       for (let left = dt; left > 0; left -= 1 / 60) splats.step(Math.min(1 / 60, left), env); // 停很久（讓開、切走）：一步步補到現在
       this.dt = dt;
     },
-    rub: (...a) => splats.live() && splats.rub(...a), at: (...a) => splats.live() && splats.at(...a), clear() { splats.clear(); if (atlas) { drop(); onIdle(); } },
+    rub: (...a) => splats.live() && splats.rub(...a), at: (...a) => splats.live() && splats.at(...a), clear() { splats.clear(); jobs.length = Math.min(jobs.length, P?.uniform ? 0 : 1); if (atlas) { drop(); onIdle(); } }, // 還沒做的圖也不做了（程式還在編的那一件留著，一定排第一）
     // 玻璃合成之後、同一張目標：g、輸入的場景、這一幀的水滴場／擦痕／光圖（沒有＝null）
     draw(g, { input, w, h, t, k = 1, night = 0, drops = null, wipe = null, light = null, sheen = 0 }) {
       const n = pack(splats, { asp: w / h, dt: this.dt ?? 0, slots: at }, S, B, X); this.dt = 0; if (!n || !P?.uniform) return; const u = P.uniform;

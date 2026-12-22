@@ -13,7 +13,7 @@ export const SPLAT = Object.freeze({
   area: 0.14, trail: 0.13, // 一次斷界全部加起來最多佔畫面幾成（使用者上限 15%；估的比實際蓋住的多三成，多的留給滑出來的痕）；痕最長留多少（畫面高的倍數，上面的先乾掉）
   fly: Object.freeze([0.27, 0.42]), stick: Object.freeze([0.8, 1.4]), // 飛多久、貼住多久才開始滑（秒）
   allS: 7.9, spreadS: 1.8, // 從第一塊起飛算，幾秒內全部清空（使用者上限 8 秒）；最後一塊最晚幾秒起飛
-  life: Object.freeze([5.2, 6.4]), peelS: 1.15, dryS: 1.2, // 撞上後幾秒開始剝落；剝下來翻掉、果凍乾掉各花多久
+  life: Object.freeze([4.6, 6.4]), peelS: 1.15, dryS: 1.2, // 撞上後幾秒開始剝落；剝下來翻掉、果凍乾掉各花多久
   strike: Object.freeze([3, 4, 5]), sizes: Object.freeze([0.30, 0.232, 0.19, 0.157, 0.135]), // 斷界一次幾塊；由大到小各多大（整隻的長邊，√寬高比的倍數）＝遠近感
   jelly: Object.freeze([4, 6]), blob: Object.freeze([0.019, 0.031]), // 沒有可以貼的怪：噴幾團小果凍、一團多大（半徑，√寬高比的倍數）
 });

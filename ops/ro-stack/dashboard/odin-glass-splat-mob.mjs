@@ -117,27 +117,29 @@ export function faceOf({ w, h, data }) {
   const W = w + 1, sum = new Float32Array(W * (h + 1)), lum = i => data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
   for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (x && y && x < w - 1 && y < h - 1 && data[i + 3] > 128 && data[i - 1] > 128 && data[i + 7] > 128 && data[i + 3 - w * 4] > 128 && data[i + 3 + w * 4] > 128) row += Math.abs(lum(i + 4) - lum(i - 4)) + Math.abs(lum(i + w * 4) - lum(i - w * 4)); sum[(y + 1) * W + x + 1] = sum[y * W + x + 1] + row; } }
   const r = Math.max(2, Math.round(0.15 * Math.min(w, h))); let best = -1, at = [w / 2, h * 0.4];
-  for (let y = r; y < h - r; y += 2) for (let x = r; x < w - r; x += 2) { const v = (sum[(y + r) * W + x + r] - sum[(y - r) * W + x + r] - sum[(y + r) * W + x - r] + sum[(y - r) * W + x - r]) * (1 - 0.8 * (2 * x / w - 1) ** 2) * (1 - 1.8 * (y / h - 0.38) ** 2); if (v > best) { best = v; at = [x, y]; } }
+  for (let y = r; y < h - r; y += 2) for (let x = r; x < w - r; x += 2) { const v = (sum[(y + r) * W + x + r] - sum[(y - r) * W + x + r] - sum[(y + r) * W + x - r] + sum[(y - r) * W + x - r]) * (1 - 0.9 * (2 * x / w - 1) ** 2) * (1 - 2.4 * (y / h - 0.34) ** 2); if (v > best) { best = v; at = [x, y]; } }
   return at;
 }
+// 大圖隔幾點取一點：算線、算外框的時間不跟著圖變大（約一萬點）
+const stride = ({ w, h }) => Math.max(1, Math.round(Math.sqrt(w * h) / 100));
 // 這一刀切在哪：ang＝玩家的手指劃過牠的方向（弧度，畫面座標 y 往上）；q＝線的一邊佔身體幾成（照面積，不是照外框：長角、長尾巴的不會切到空的地方）→ 線：x·nx＋y·ny＝d（圖的像素，y 往下）
-function lineAt({ w, h, data }, ang, q) {
-  const nx = Math.sin(ang), ny = Math.cos(ang), lo = Math.min(0, nx * w) + Math.min(0, ny * h), n = Math.ceil(Math.abs(nx) * w + Math.abs(ny) * h) + 1, bins = new Uint32Array(n + 1); let all = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= 128) { bins[Math.floor((x + 0.5) * nx + (y + 0.5) * ny - lo)]++; all++; }
+function lineAt(pic, ang, q) {
+  const { w, h, data } = pic, st = stride(pic), nx = Math.sin(ang), ny = Math.cos(ang), lo = Math.min(0, nx * w) + Math.min(0, ny * h), n = Math.ceil(Math.abs(nx) * w + Math.abs(ny) * h) + 1, bins = new Uint32Array(n + 1); let all = 0;
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (data[(y * w + x) * 4 + 3] >= 128) { bins[Math.floor((x + 0.5) * nx + (y + 0.5) * ny - lo)]++; all++; }
   let k = 0, seen = 0; while (k < n && seen + bins[k] < all * q) seen += bins[k++]; return { nx, ny, d: lo + k + 0.5 };
 }
 // 一塊：side 1 留 v > d 那邊、-1 留另一邊、0 整隻。box 這塊的外框（圖的像素，斷面多出來的也算）；chord 切口兩端、rim 八個方向身體到哪裡（都以外框的半寬半高為 1、y 往上）；thin 切成太薄的一條
 function pieceOf(pic, line, side, face) {
-  const { w, h, data } = pic, B = [w, h, 0, 0]; let u0 = 1e9, u1 = -1e9, deep = 0;
+  const { w, h, data } = pic, st = stride(pic), B = [w, h, 0, 0]; let u0 = 1e9, u1 = -1e9, deep = 0;
   const keep = (x, y) => data[(y * w + x) * 4 + 3] >= 128 && (!side || ((x + 0.5) * line.nx + (y + 0.5) * line.ny - line.d) * side > 0), grow4 = (x0, y0, x1, y1) => { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.max(B[2], x1); B[3] = Math.max(B[3], y1); };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (keep(x, y)) { grow4(x, y, x + 1, y + 1); const v = Math.abs((x + 0.5) * line.nx + (y + 0.5) * line.ny - line.d); deep = Math.max(deep, v); if (side && v < 1.2) { const u = (x + 0.5) * line.ny - (y + 0.5) * line.nx; u0 = Math.min(u0, u); u1 = Math.max(u1, u); } }
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (keep(x, y)) { grow4(x, y, Math.min(w, x + st), Math.min(h, y + st)); const v = Math.abs((x + 0.5) * line.nx + (y + 0.5) * line.ny - line.d); deep = Math.max(deep, v); if (side && v < 1.2 * st) { const u = (x + 0.5) * line.ny - (y + 0.5) * line.nx; u0 = Math.min(u0, u); u1 = Math.max(u1, u); } }
   if (B[2] <= B[0]) return null; let cut = null;
   if (side && u1 > u0) { // 斷面：切口那條線上一個扁扁的橢圓（斜斜看到切面），一半蓋在身上、一半露出來
     const a = (u1 - u0) / 2 + 0.6, b = clamp(0.2 * a, 1.4, 0.16 * Math.min(w, h)), u = (u0 + u1) / 2, x = u * line.ny + line.d * line.nx, y = line.d * line.ny - u * line.nx, ex = Math.hypot(a * line.ny, b * line.nx), ey = Math.hypot(a * line.nx, b * line.ny);
     cut = { ...line, side, u, a, b }; grow4(Math.floor(x - ex), Math.floor(y - ey), Math.ceil(x + ex), Math.ceil(y + ey));
   }
-  const cx = (B[0] + B[2]) / 2, cy = (B[1] + B[3]) / 2, bw = (B[2] - B[0]) / 2, bh = (B[3] - B[1]) / 2, rim = new Array(8).fill(0.3), local = (x, y) => [(x - cx) / bw, (cy - y) / bh];
-  for (let y = Math.max(0, B[1]); y < Math.min(h, B[3]); y += 2) for (let x = Math.max(0, B[0]); x < Math.min(w, B[2]); x += 2) if (keep(x, y)) { const [p, q] = local(x + 0.5, y + 0.5), k = Math.round(Math.atan2(q, p) / TAU * 8 + 8) % 8, r = Math.hypot(p, q); if (r > rim[k]) rim[k] = r; }
+  const cx = (B[0] + B[2]) / 2, cy = (B[1] + B[3]) / 2, bw = (B[2] - B[0]) / 2, bh = (B[3] - B[1]) / 2, rim = Array.from({ length: 8 }, () => 0.3), local = (x, y) => [(x - cx) / bw, (cy - y) / bh];
+  for (let y = Math.max(0, B[1]); y < Math.min(h, B[3]); y += st + 1) for (let x = Math.max(0, B[0]); x < Math.min(w, B[2]); x += st + 1) if (keep(x, y)) { const [p, q] = local(x + 0.5, y + 0.5), k = Math.round(Math.atan2(q, p) / TAU * 8 + 8) % 8, r = Math.hypot(p, q); if (r > rim[k]) rim[k] = r; }
   const end = u => local(u * line.ny + line.d * line.nx, line.d * line.ny - u * line.nx); return { cut, box: B, w: bw * 2, h: bh * 2, at: [cx, cy], face, rim, thin: cut !== null && deep < 0.8 * cut.a, chord: cut ? [end(cut.u - cut.a), end(cut.u + cut.a)] : null };
 }
 // 怎麼切：whole 整隻、half 一半（有臉的那半）、both 兩半都要（有臉的先）、corner 缺一角 → 一塊或兩塊；圖太小切了看不出來＝整隻；順著長身體切成太薄的一條＝改成缺一角
@@ -168,7 +170,7 @@ function* slice({ w, h, data }, { nx, ny, d, side, u, a, b }, col, rnd) {
 export function* cellSteps(pic, piece = null, col = [1, 1, 1], rnd = Math.random) {
   if (!pic) return null; const { w: cw, h: ch, pad } = CELL, B = piece?.box ?? [0, 0, pic.w, pic.h], w = B[2] - B[0], h = B[3] - B[1], turned = w > h * 1.15, mw = (turned ? ch : cw) - 2 * pad, mh = (turned ? cw : ch) - 2 * pad; let p = { w, h, data: new Uint8ClampedArray(w * h * 4) }, k = 1;
   for (let y = Math.max(0, -B[1]); y < Math.min(h, pic.h - B[1]); y++) { const x = Math.max(0, -B[0]), from = ((y + B[1]) * pic.w + B[0] + x) * 4; p.data.set(pic.data.subarray(from, from + (Math.min(w, pic.w - B[0]) - x) * 4), (y * w + x) * 4); }
-  berry(p.data, juiceOf(pic).join() === candy(GRAPE).join()); while (p.w < mw && p.h < mh && k < 4) { yield; p = yield* grow(p); k *= 2; }
+  berry(p.data, col.join() === candy(GRAPE).join()); while (p.w < mw && p.h < mh && k < 4) { yield; p = yield* grow(p); k *= 2; }
   const c = piece?.cut, at = q => ({ ...c, d: (c.d - B[0] * c.nx - B[1] * c.ny) * q, u: (c.u - B[0] * c.ny + B[1] * c.nx) * q, a: c.a * q, b: c.b * q }); yield; if (c) yield* slice(p, at(k), col, rnd);
   p = yield* shrinkTo(p, mw, mh); const f = c && at(p.w / w), flat = (x, y) => (f ? 0.75 * smooth(1.02, 0.8, Math.hypot(((x + 0.5) * f.ny - (y + 0.5) * f.nx - f.u) / f.a, ((x + 0.5) * f.nx + (y + 0.5) * f.ny - f.d) / f.b)) : 0), bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = yield* depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
   for (let y = 0; y < p.h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * 4, o = turned ? ((y0 + x) * cw + x0 + y) * 4 : ((y0 + y) * cw + x0 + x) * 4, a = p.data[i + 3] / 255; bytes[o] = p.data[i] * a; bytes[o + 1] = p.data[i + 1] * a; bytes[o + 2] = p.data[i + 2] * a; bytes[o + 3] = 127 * a + 128 * a * Math.min(1, Math.max(deep(x, y) / full, flat(x, y))); } }
