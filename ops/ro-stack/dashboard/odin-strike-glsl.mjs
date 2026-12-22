@@ -33,12 +33,12 @@ vec3 negOf(vec2 p, float g) { float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++
   return mix(NEG_TONE * 0.36, g * NEG_TONE + smoothstep(0.095, 0.175, lap) * vec3(0.165, 0.188, 0.235), inside(p)); }
 vec3 look(vec2 p, float neg) { vec3 c = raw(p); if (neg <= 0.003) return mix(NEG_TONE * 0.36, c, inside(p)); return mix(mix(NEG_TONE * 0.36, c, inside(p)), negOf(p, dot(c, LUM)), neg); }`;
 // 星雲：圖是圓形取景（四角黑）。nebQ：畫面上離中心 q（css px）→ 圖上位置，uNebM 帶這一刀隨機的旋轉、倍率、左右翻轉，uNebO 取景中心（strike.mjs frameNebula 挑過的）；
-// 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：飽和 1.45、亮的更亮，再用自己的亮度當鑰匙把暗部壓成黑（v5.py neb2＋sky）；uTint 小幅色調偏移。
+// 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：飽和 1.45、亮的更亮，再用自己的亮度當鑰匙把暗部壓成黑（v5.py neb2＋sky）；uTint 這一刀的曝光與小幅色調偏移。
 const SPACE_FN = `
 uniform sampler2D uNeb; uniform mat2 uNebM; uniform vec2 uNebO; uniform vec3 uTint;
 vec3 nebQ(vec2 q) { vec2 c = uNebM * q + uNebO; return textureLod(uNeb, c + 0.5, 0.0).rgb * smoothstep(0.492, 0.44, length(c)); }
 vec3 nebAt(vec2 u) { u = abs(u); u = 1.0 - abs(1.0 - mod(u, 2.0)); return textureLod(uNeb, 0.5 + (u - 0.5) * 0.66, 0.0).rgb; }
-vec3 key(vec3 c) { float m = dot(c, vec3(0.3333)); c = max(m + (c - m) * 1.5, 0.0) * clamp(0.62 + m * 1.5, 0.6, 1.5) * uTint; return c * clamp((m - 0.16) * 2.3, 0.02, 1.05); }
+vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); c = max(m + (c - m) * 1.5, 0.0) * clamp(0.62 + m * 1.5, 0.6, 1.5); return c * clamp((m - 0.16) * 2.3, 0.02, 1.05); }
 vec3 sky(vec2 u) { return key(nebAt(u)); }`;
 
 export const STILL_FS = `${LINE}${HASH}${SCENE}

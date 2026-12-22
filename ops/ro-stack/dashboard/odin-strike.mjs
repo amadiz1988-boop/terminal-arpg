@@ -164,21 +164,21 @@ export function runeAt(r, L, ms) { // 這一刻這個字畫在哪；沒出現＝
 }
 
 // ---- 星雲取景 ----
-// thumb：{ size, m } 縮圖的平均亮度（0～1）。隨機旋轉、倍率、翻轉、位置；過濾：刀口後面要有亮部、畫面至少四成深黑、不能有一大塊過曝；抽 tries 次取第一個合格的（都不合格＝取分數最高）
+// thumb：{ size, m } 縮圖的平均亮度（0～1）。隨機旋轉、倍率、翻轉、位置；過濾：刀口後面要有亮部、畫面至少四成深黑、不能有一大塊過曝；太亮的圖每 8 次降一級曝光再抽；抽 tries 次取第一個合格的（都不合格＝取分數最高）
 export function frameNebula(thumb, L, rnd, tries = 40) {
   const R = Math.hypot(L.W, L.H) / 2, w = 0.23 * Math.min(L.W, L.H) * 2; let best = null;
   for (let i = 0; i < tries; i++) {
-    const s = rnd.in(0.25, 0.43) / R, a = rnd() * TAU, flip = rnd.sign(), free = 0.47 - R * s, oa = rnd() * TAU, or = free * Math.sqrt(rnd()), o = [Math.cos(oa) * or, Math.sin(oa) * or], M = [Math.cos(a) * s * flip, Math.sin(a) * s * flip, -Math.sin(a) * s, Math.cos(a) * s];
+    const expo = [1, 0.86, 0.72, 0.58, 0.45][Math.floor(i / 8) % 5], s = rnd.in(0.25, 0.43) / R, a = rnd() * TAU, flip = rnd.sign(), free = 0.47 - R * s, oa = rnd() * TAU, or = free * Math.sqrt(rnd()), o = [Math.cos(oa) * or, Math.sin(oa) * or], M = [Math.cos(a) * s * flip, Math.sin(a) * s * flip, -Math.sin(a) * s, Math.cos(a) * s];
     let dark = 0, all = 0, lit = 0, near = 0, burnt = 0;
     for (let gy = 0.5; gy < 22; gy++) for (let gx = 0.5; gx < 12; gx++) {
       const x = L.W * gx / 12, y = L.H * gy / 22, qx = x - L.W / 2, qy = y - L.H / 2, tx = Math.floor((M[0] * qx + M[2] * qy + o[0] + 0.5) * thumb.size), ty = Math.floor((M[1] * qx + M[3] * qy + o[1] + 0.5) * thumb.size);
-      const m = thumb.m[ty * thumb.size + tx] ?? 0, d = onLine(L, x, y).d, band = Math.exp(-d * d / (w * w)), v = m * clamp(0.62 + m * 1.5, 0.6, 1.5) * clamp((m - 0.16) * 2.3, 0.02, 1.05) * (0.16 + 1.2 * band);
+      const m = (thumb.m[ty * thumb.size + tx] ?? 0) * expo, d = onLine(L, x, y).d, band = Math.exp(-d * d / (w * w)), v = m * clamp(0.62 + m * 1.5, 0.6, 1.5) * clamp((m - 0.16) * 2.3, 0.02, 1.05) * (0.16 + 1.2 * band);
       all++; if (v < 0.07) dark++; if (v > 0.85) burnt++; if (Math.abs(d) < 0.14 * Math.min(L.W, L.H)) { near++; lit += v; }
     }
-    const f = { M, o, dark: dark / all, lit: lit / Math.max(1, near), tries: i + 1 }; f.burnt = burnt / all; f.ok = f.dark >= 0.4 && f.lit >= 0.13 && f.burnt <= 0.03; f.score = Math.min(f.dark, 0.55) + 2.2 * Math.min(f.lit, 0.25) - 3 * f.burnt;
+    const f = { M, o, expo, dark: dark / all, lit: lit / Math.max(1, near), tries: i + 1 }; f.burnt = burnt / all; f.ok = f.dark >= 0.4 && f.lit >= 0.13 && f.burnt <= 0.03; f.score = Math.min(f.dark, 0.55) + 2.2 * Math.min(f.lit, 0.25) - 3 * f.burnt;
     if (f.ok) { best = f; break; } if (!best || f.score > best.score) best = f;
   }
-  const t = rnd.in(-1, 1); return { ...best, tint: [1 + 0.07 * t, 1 + rnd.in(-0.03, 0.03), 1 - 0.07 * t] };
+  const t = rnd.in(-1, 1); return { ...best, tint: [1 + 0.07 * t, 1 + rnd.in(-0.03, 0.03), 1 - 0.07 * t].map(v => v * best.expo) };
 }
 export function pickNebula(list, recent, rnd) { const free = list.filter(n => !recent.slice(-2).includes(n.name)); return rnd.pick(free.length ? free : list); }
 
@@ -246,7 +246,7 @@ export function hudPainter(doc) {
 // 介面先藏起來（只動行內 visibility），回傳還原：原本的行內值一字不差放回去；元件原本沒有 style 屬性就連屬性一起拿掉
 export function hideHud(roots) {
   const was = roots.map(el => ({ el, had: el.hasAttribute('style'), v: el.style.getPropertyValue('visibility'), p: el.style.getPropertyPriority('visibility') })); for (const { el } of was) el.style.setProperty('visibility', 'hidden', 'important');
-  return () => { for (const { el, had, v, p } of was.splice(0)) { if (v) el.style.setProperty('visibility', v, p); else el.style.removeProperty('visibility'); if (!had && !el.style.length) el.removeAttribute('style'); } };
+  return () => { for (const { el, had, v, p } of was.splice(0)) { if (v) el.style.setProperty('visibility', v, p); else el.style.removeProperty('visibility'); if (!had && el.getAttribute('style') === '') el.removeAttribute('style'); } }; // 先讀再刪：Chromium 的 style 屬性是延遲寫回的，剛改完直接 removeAttribute 會刪到空、之後又冒出 style=""
 }
 
 // ---- WebGL ----
@@ -314,7 +314,7 @@ export function installStrike(env) {
   function release(pts) {
     ensure(); const b = box(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const T = TEMPO[call(env.tempo) ?? (now() - lastCut < STRIKE.againMs ? 'short' : 'std')] ?? TEMPO.std, rnd = rng(seed), L = fitSlash(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = DENSITY[call(env.density)] ?? DENSITY.A;
     lastCut = now(); S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: Boolean(call(env.reduced)), pts: local(pts, b), said: {}, streaks: [], frames: 0 }; level = 0; paintAura();
-    if (R.thumb) S.neb = frameNebula(R.thumb, L, rnd); S.neb ??= { M: [1 / 900, 0, 0, 1 / 900], o: [0, 0], tint: [1, 1, 1] };
+    if (R.thumb) S.neb = frameNebula(R.thumb, L, rnd); S.neb ??= { expo: 1, M: [1 / 900, 0, 0, 1 / 900], o: [0, 0], tint: [1, 1, 1] };
     const mesh = strikeMesh(L, rnd, { area: D.area * q.area, chips: Math.round(D.chips * q.chips), rushDur: RUSH.ms / T.shatter, hero }); S.mesh = { split: mesh.split, shards: mesh.shards, chips: mesh.chips }; S.runes = runePlan(L, rnd, T);
     for (let i = 0; i < D.streaks * (q.chips < 1 ? 0.6 : 1); i++) { const d = rnd.normal() * 83 * L.S; S.streaks.push({ d, u: rnd.in(-0.5, 0.9), l: rnd.in(0.08, 0.5), w: rnd.in(0.4, 2) * Math.exp(-Math.abs(d) / 143), a: rnd.in(0.25, 0.95), v: rnd.in(0.5, 1.6) }); }
     const G = R.geo; G.big ??= geometry(prog.shard, SHARD_LAYOUT, FLOATS); G.small ??= geometry(prog.shard, SHARD_LAYOUT, FLOATS); G.big.fill(mesh.big, gl.STATIC_DRAW); G.small.fill(mesh.small, gl.STATIC_DRAW);
@@ -407,7 +407,8 @@ export function installStrike(env) {
   }
   // 每幀場景開始前：暖機、收尾、這一幀先藏主角（主角另外畫）
   function before() {
-    if (warm.length) { const i = warm.findIndex(p => p.ok()); if (i >= 0) call(warmUp, warm.splice(i, 1)[0]); } // 每幀最多暖一支（驅動程式第一次畫才真的編）
+    if (warm.length) { const i = warm.findIndex(p => p.ok()); if (i >= 0) call(warmUp, warm.splice(i, 1)[0]); } else if (level >= 1 && !S && R && !R.runes) call(runeAtlas); // 程式暖完再把盧恩圖集畫好，癒合那一拍不現做
+    // 每幀最多暖一支（驅動程式第一次畫才真的編）
     if (!S) return; if (S.mode === 'draw') { if (S.fade && now() - S.fade > 170) { S = null; call(env.duck, 0); } return; }
     const ms = now() - S.t0; if (ms >= (S.reduced ? 1500 : totalOf(S.T))) { finish(); return; } if (!S.reduced && !S.scene && ms < sealAt(S.T) && !S.tried) { S.hidden = true; call(env.heroHide, true); }
   }
@@ -452,7 +453,7 @@ export function installStrike(env) {
     else if (level < 1 && aura) { aura.remove(); aura = null; }
   }
   const api = {
-    charge(v) { level = clamp(Number(v) || 0); if (level >= STRIKE.preload) ensure(); if (level >= 1) runeWarm(); paintAura(); },
+    charge(v) { level = clamp(Number(v) || 0); if (level >= STRIKE.preload) ensure(); paintAura(); },
     armed: () => level >= 1 && !S, busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') S.pts = local(pts); }, end(kind, pts) { if (kind === 'strike') return release(pts); if (S?.mode === 'draw') S.fade = now(); return null; },
     // 鍵盤：穿過怪群主軸的一刀（怪不夠就斜斜一刀），左右輪流起筆
     auto() { if (!api.armed()) return null; const b = box(), m = (call(env.mobs) ?? []).filter(p => p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h); let a = -0.9, c = [b.w / 2, b.h * 0.55]; if (m.length > 2) { const L = fitSlash(m.map((p, i) => ({ ...p, t: i })), b.w, b.h); a = Math.atan2(L.t[1], L.t[0]); c = mean(m.map(p => [p.x, p.y])); } const k = spent % 2 ? -1 : 1, d = [Math.cos(a) * 130 * k, Math.sin(a) * 130 * k]; return release([-1, -0.5, 0, 0.5, 1].map((s, i) => ({ x: b.left + c[0] + d[0] * s, y: b.top + c[1] + d[1] * s, t: i * 30 }))); },
@@ -462,6 +463,5 @@ export function installStrike(env) {
       bytes: R ? { nebula: R.nebPx * 4, runes: R.runes ? Math.round(512 * 512 * 4 / 3) : 0, hero: R.hero?.bytes ?? 0, own: S?.ownBytes ?? 0, geometry: g, tear: 2048 } : null }; },
     destroy() { finish(); free(); aura?.remove(); aura = null; level = 0; },
   };
-  function runeWarm() { if (R && !R.runes) (view.requestIdleCallback ?? (f => view.setTimeout(f, 50)))(() => { if (R) call(runeAtlas); }); } // 字先畫好，癒合那一拍不現做
   return api;
 }

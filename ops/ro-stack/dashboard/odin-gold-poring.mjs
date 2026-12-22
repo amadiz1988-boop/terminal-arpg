@@ -35,6 +35,11 @@ export function loadGoldPoring(L, path) {
   }));
 }
 
+// 這一隻換成金色：鎖住它身體的精靈檔名（原廠走動、換動作時會把檔名寫回普通波利，EntityView.js UpdateBody）。動作檔 .act 不動＝所有動作照原廠。精靈還沒載好回 false
+export function dressGold(entity, key) {
+  const body = entity?.files?.body; if (!key || !body?.spr) return false; if (Object.getOwnPropertyDescriptor(body, 'spr')?.get) return true; Object.defineProperty(body, 'spr', { configurable: true, enumerable: true, get: () => key, set() {} }); return true;
+}
+
 // 光：淡光暈（身後）、十字星光、每 2～3 秒掃過一次的流光。流光的遮罩＝這一幀的精靈本身（同一張貼圖的 alpha），所以跟著每個動作變形。畫在 Legacy 的 Damage.render 之前（實體之後），疊加混色。
 const VS = `#version 300 es
 precision highp float; uniform vec2 uRes; uniform vec4 uBox; out vec2 vQ; void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1); vQ = q; vec2 p = uBox.xy + q * uBox.zw; gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
@@ -47,7 +52,7 @@ void main() { vec2 c = vQ * 2.0 - 1.0;
   vec3 col = vec3(0.0); for (int i = 0; i < 5; i++) { float f = float(i), t = uTime * 0.62 + h(f + 1.0), k = floor(t), p = fract(t); vec2 at = vec2(h(k * 3.1 + f * 7.0) - 0.5, h(k * 5.3 + f * 11.0) - 0.62) * 1.5, v = c - at; float z = sin(3.14159 * p) * mix(0.5, 1.0, h(f + k)); vec2 w = abs(v) / max(z, 0.02); float star = exp(-w.x * 60.0) * exp(-w.y * 9.0) + exp(-w.y * 60.0) * exp(-w.x * 9.0) + 0.5 * exp(-dot(w, w) * 900.0); col += vec3(1.0, 0.98, 0.82) * star * z; } o = vec4(min(col, 1.0) * smoothstep(1.0, 0.85, max(abs(c.x), abs(c.y))), 1.0); }`;
 // env：gl、createProgram（Legacy WebGL.createShaderProgram）、Damage、now；at(entity) → { x, y, cell }（css px）；size() → { w, h }
 export function installGoldGlow({ gl, createProgram, Damage, at, size, now = () => performance.now() }) {
-  let P = null, target = null, layer = null; const render = Damage.render, vao = gl.createVertexArray();
+  let P = null, target = null, layer = null, base = null; const render = Damage.render, vao = gl.createVertexArray();
   Damage.render = function (...a) { try { if (target) draw(); } catch (error) { console.error('[gold]', error); target = null; } return render.apply(this, a); };
   const quad = (mode, x, y, w, h, t, extra = {}) => { const u = P.uniform, b = size(); gl.uniform2f(u.uRes, b.w, b.h); gl.uniform4f(u.uBox, x, y, w, h); gl.uniform1f(u.uMode, mode); gl.uniform1f(u.uTime, t); gl.uniform1f(u.uSweep, extra.sweep ?? 0); gl.uniform1f(u.uMirror, extra.mirror ? 1 : 0); gl.uniform4f(u.uBody, ...(extra.body ?? [0, 0, 1, 1])); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   function draw() {
@@ -59,8 +64,8 @@ export function installGoldGlow({ gl, createProgram, Damage, at, size, now = () 
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.useProgram(null); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (depth) gl.enable(gl.DEPTH_TEST);
   }
   return { // on(entity)：這隻發光；null＝不發。每幀身體那一層的位置從它自己的 renderLayer 抄（EntityRender.js:1066 的算式：寬高×倍率、pos 相加）
-    on(entity) { if (target && target !== entity) delete target.renderLayer; target = entity; layer = null; if (!entity) return; const base = entity.renderLayer;
-      entity.renderLayer = function (l, spr, pal, scale, pos, type, one) { if (type === 'body' && l.index >= 0) { const f = spr.frames[l.index + (l.spr_type === 1 ? spr.old_rgba_index : 0)]; if (f) layer = { texture: f.texture, w: f.width * l.scale[0] * scale * (l.is_mirror ? -1 : 1), h: f.height * l.scale[1] * scale, x: l.pos[0] + pos[0], y: l.pos[1] + pos[1] }; } return base.call(this, l, spr, pal, scale, pos, type, one); }; },
+    on(entity) { if (target === entity) return; if (target) target.renderLayer = base; target = entity; layer = null; if (!entity) return; base = entity.renderLayer; const own = base; // 原廠的 renderLayer 是掛在每隻身上的：換掉要還原，不能刪
+      entity.renderLayer = function (l, spr, pal, scale, pos, type, one) { if (type === 'body' && l.index >= 0) { const f = spr.frames[l.index + (l.spr_type === 1 ? spr.old_rgba_index : 0)]; if (f) layer = { texture: f.texture, w: f.width * l.scale[0] * scale * (l.is_mirror ? -1 : 1), h: f.height * l.scale[1] * scale, x: l.pos[0] + pos[0], y: l.pos[1] + pos[1] }; } return own.call(this, l, spr, pal, scale, pos, type, one); }; },
     target: () => target };
 }
 

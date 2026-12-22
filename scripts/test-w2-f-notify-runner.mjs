@@ -321,6 +321,14 @@ test('G8L-211 gfx lens glass tests have both scheduling and explicit registratio
   }
 });
 
+test('G8L-211 odin strike tests have both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-strike.mjs', 'scripts/test-g211-odin-strike-browser.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1, file);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1, file);
+  }
+});
+
 test('G8L-211 TW damage numbers test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   const file = 'scripts/test-g211-tw-damage.mjs';
