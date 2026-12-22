@@ -98,7 +98,7 @@ for (const [name, from, to, rule] of [
   ['拼圖集也壓', 'if (job.atlas) { to16(job, gl.RGB5_A1); waiting.shift(); break; } ', '', '選格式'],
   ['誤差沒先清', 'gl.clearBufferuiv(gl.COLOR, 1, new Uint32Array(4));', '', '選格式'],
   ['有洞的用沒透明的格式', 'clear ? gl.RGB5_A1 : gl.RGB565', 'gl.RGB565', '選格式'],
-  ['半透明硬換', '} else if (soft) state.kept++; else {', '} else {', '選格式'],
+  ['半透明硬換', 'else if (soft) state.kept++; else to16(', 'else to16(', '選格式'],
   ['沒等顯示卡', "gl.clientWaitSync(flying[0].sync, 0, 0) !== gl.TIMEOUT_EXPIRED", 'true', '不等'],
   ['混色沒還', 'for (const k of on) gl.enable(k);\n  }\n  // 對答案', '}\n  // 對答案', '狀態'],
   ['刪掉的照換', 'if (!gone.has(job.texture)) settle(job);', 'settle(job);', '刪掉的'],
