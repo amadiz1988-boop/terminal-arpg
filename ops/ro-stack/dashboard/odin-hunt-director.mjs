@@ -22,6 +22,9 @@ export const HUNT = Object.freeze({
 });
 // 主畫面的目標佔比（§7.1）。X＝離開角色的整段航線。B7 三分之一：R5 起回望不再單獨切一鏡（§5.3 X5），原本算在離場裡的遠 4% 併回近的旁觀（N7）。
 export const QUOTA = Object.freeze({ X: 0.30, B7: 0.33, B4: 0.10, B2: 0.08, B1: 0.08, B3: 0.07, B5: 0.04, B6: 0.04 });
+// 仰角環繞（N8）：眼睛離地、到主角距離（格）、鏡片、仰角（目標→下限）、一段轉幾度與幾毫秒、目標佔比 [洞穴, 野外]（使用者 12/17：洞穴約 15～20%、野外約 10～15%）
+// on＝一鍵關閉開關（上線用：改 false 就整台不排，鏡頭序列和加這台之前完全相同，見 odin-hunt-field-golden.json 規則）
+export const UPSHOT = Object.freeze({ on: true, eye: 0.8, dist: Object.freeze([5, 6, 4]), fov: 90, pitch: Object.freeze([45, 25]), sweep: 80, sky: Object.freeze({ up: Object.freeze([15, 27, 39]), side: Object.freeze([-15, 0, 15]), reach: 20, open: 4 }), ms: 5000, share: Object.freeze([0.2, 0.12]) });
 const STARVE = Object.freeze({ B7: 20000, B4: 30000, B2: 45000, B1: 40000, B3: 40000, B5: 60000, B6: 90000 }); // 最長沒出現
 export const LINE = Object.freeze({ A: 'hunter', B: 'hunter', C: 'prey', D: 'prey', E: 'land', F: 'land' }); // 三條線各兩台（§3.1）
 const DEG = Math.PI / 180, DEAD = 1, PICKUP = 1, SIT = 2, STAND = 3;
@@ -102,7 +105,7 @@ export function createPipPacer() {
 // 對的是模型真正的外形；「入框＝真的看得見」以它為準（機位選好之前只能用可走格估，播出後由它驗，擋住就換機）。
 // 第 2 包：panels()：這支手機現在可以出幾格漫畫分格（0＝不出；舞台由子畫面的量幀器給 5／3／0）；tops(x, y)：那一格上的地物（原廠 MAP_MODELS 的模型頂點）最高離地幾格，0＝沒有。
 export function createHuntDirector({ hero, entity, selfId, mobs = () => [], ground = () => 0, walkable = () => true, size = () => [400, 400], aspect = () => 0.46,
-  reduced = () => false, indoor = () => false, cave = () => false, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0 }) {
+  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0 }) {
   let on = false, lastTick = 0, holdUntil = 0, since = 0, shown = null, last = null; // shown：最後輸出的節目；last：最後寫出的主畫面（防暈的基準）
   let foe = null, struck = false, lastAct = -1e9, lastHit = -1e9, dead = false, attackers = new Map(), wings = [];
   let take = null, takeAt = 0, wantCut = false, lineRun = 0, opening = 3, side = 1, arc = 0, badSince = null;
@@ -111,7 +114,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   let comic = null, comicEnd = -1e9, comics = 0; const comicLog = []; // 漫畫分格：進行中的序列、上一段結束的時間、每段 [起, 迄]
   const sour = {}; // 剛被地物擋過的機（rig → 到什麼時候先別回去）
   const cuts = [], ledger = [], seenAt = {}, firstBlow = new Map(), ttk = new Map();
-  const counts = { cuts: 0, forced: 0, shots: {}, rigs: {}, rejected: {}, reframes: 0, departSkip: 0, swaps: 0, pipOn: 0, pipOff: 0, pipMoves: 0, variants: [], comicAsk: [] };
+  const counts = { cuts: 0, forced: 0, shots: {}, rigs: {}, rejected: {}, reframes: 0, departSkip: 0, swaps: 0, pipOn: 0, pipOff: 0, pipMoves: 0, variants: [], comicAsk: [], pitches: [] }; // pitches：仰角環繞最近 8 次實際用的仰角
   const optic = { fov: 15, dof: DEEP, damage: 1 };
 
   const pos = id => { const p = (id === 'hero' ? hero() : entity(id))?.position; return p ? [p[0], p[1], p[2]] : null; };
@@ -227,6 +230,37 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     return mk(low ? 'N2a' : 'N2b', low ? 'A' : 'F', 'B2', low ? 40 : 30, { len: 4400, min: 4000, th, view: now => { const c = pos('hero') ?? h; return { eye: eyeAt(c, th(now)), aim: up(c, 0.9) }; },
       needs: () => [pos('hero')], path: () => [0.25, 0.5, 0.75, 1].map(s => eyeAt(pos('hero') ?? h, from + sweep * 4.4 * s)) });
   }
+  // 仰角環繞（N8，使用者 12/17「從玩家第三人稱角度、從地面向上 45 度…可以看到天空、人物、戰鬥」；洞穴與野外共用）：眼睛離地 0.8 格、主角側後 5 格，
+  // 由主角背後一側起、繞主角緩起緩停轉 80°（5 秒，同 n2 的弧：圓心是主角、整段機位先驗；一段是一個完整的動作，最短就是 5 秒）；注視點偏向主角那邊（主角 6、怪 4），往上抬 UPSHOT.pitch。
+  // 仰角從 45° 往下試到 25°，取整段（5 個時刻）主角與怪都在安全框內、看得見（含模型頂高 tops）、到兩者的視線不鑽地、不穿地物的最大角；都不行＝不排。
+  // 只在交手後（struck）、不連續兩次、畫面上方看得到天（skyOpen：樹、房屋、岩壁擋住就不排）、不是建築室內；減少動態不轉。對焦：全清楚｜#3 低角仰拍、R10 移動中不准近焦。
+  // 看得到天：從眼睛往畫面上方打 9 條線（仰角＋15／27／39°、左右 ±15°），20 格內沒碰到地形或地物頂（ground＋tops）的線要 ≥4 條（約上方 40%，使用者 12/17：天空佔上方 ≥40%）
+  const skyOpen = (v, pitch) => { const a = Math.atan2(v.aim[0] - v.eye[0], v.aim[1] - v.eye[1]), need = UPSHOT.sky.open, all = UPSHOT.sky.up.length * UPSHOT.sky.side.length; let open = 0, shut = 0;
+    for (const de of UPSHOT.sky.up) for (const ds of UPSHOT.sky.side) { const b = a + ds * DEG, k = Math.tan((pitch + de) * DEG); let hit = false;
+      for (let d = 1; d <= UPSHOT.sky.reach && !hit; d++) { const x = v.eye[0] + Math.sin(b) * d, y = v.eye[1] + Math.cos(b) * d; hit = ground(x, y) + tops(Math.round(x), Math.round(y)) > v.eye[2] + k * d; }
+      if (hit) shut++; else open++; if (open >= need || all - shut < need) return open >= need; } // 夠了或再也湊不夠就停
+    return open >= need; };
+  function n8(h, f) {
+    if (!upshot() || indoor() || !struck) return null;
+    const no = why => { counts.rejected[`N8:${why}`] = (counts.rejected[`N8:${why}`] ?? 0) + 1; return null; }; // 排不進的原因記在診斷（量測台列各圖主因）
+    if (take?.id === 'N8') return no('again'); // 不連續兩次
+    const d = axis(h, f), id = foe, born = lastTick, sweep = reduced() ? 0 : UPSHOT.sweep * side, from = Math.atan2(-d[0], -d[1]) / DEG - sweep / 2;
+    const yawAt = s => from + sweep * s * s * (3 - 2 * s), eyeAt = (c, a, r) => { const x = c[0] + Math.sin(a * DEG) * r, y = c[1] + Math.cos(a * DEG) * r; return [x, y, ground(x, y) + UPSHOT.eye]; };
+    const dug = (e, p) => { const n = Math.ceil(flat(e, p) * 2); for (let i = 1; i < n; i++) { const s = i / n, x = e[0] + (p[0] - e[0]) * s, y = e[1] + (p[1] - e[1]) * s, z = e[2] + (p[2] - e[2]) * s - ground(x, y); if (z < 0.1 || (flat([x, y], p) > 1 && tops(Math.round(x), Math.round(y)) > z)) return true; } return false; }; // 視線鑽地，或穿過地物（模型頂高 tops；目標腳邊 1 格內不算）
+    let miss = '';
+    for (const r of UPSHOT.dist) { // 5 格排不進（眼睛處不可站、出框、視線被擋）就試 6 格、再試 4 格
+      for (let pitch = UPSHOT.pitch[0]; pitch >= UPSHOT.pitch[1]; pitch -= 2.5) {
+        const view = now => { const c = pos('hero') ?? h, q = pos(id), m = q && flat(c, q) < 8 ? q : c, e = eyeAt(c, yawAt(clamp((now - born) / UPSHOT.ms, 0, 1)), r), g = [c[0] * 0.6 + m[0] * 0.4, c[1] * 0.6 + m[1] * 0.4], u = unit(g[0] - e[0], g[1] - e[1]), D = Math.max(1, flat(e, g));
+          return { eye: e, aim: [e[0] + u[0] * D, e[1] + u[1] * D, e[2] + Math.tan(pitch * DEG) * D] }; };
+        const t = mk('N8', 'A', 'B8', UPSHOT.fov, { len: UPSHOT.ms, min: UPSHOT.ms, pitch, view, needs: () => [pos('hero'), pos(id)] });
+        miss = [0, 0.25, 0.5, 0.75, 1].map(s => { const v = view(born + s * UPSHOT.ms); return why(t, born + s * UPSHOT.ms, false, true) || ([h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : ''); }).find(Boolean) ?? '';
+        if (!miss && ![0, 0.5, 1].every(s => skyOpen(view(born + s * UPSHOT.ms), pitch))) miss = 'roof'; // 天空最貴（9 條線）：整段其他都過了才驗，取頭、中、尾
+        if (!miss) return t;
+        if (miss !== 'frame') break; // 只有出框跟仰角有關（天空被擋 roof 降仰角只會更擋），其他原因降仰角也沒用
+      }
+    }
+    return no(miss); // 最低的 25° 也排不進（或遇到跟仰角無關的原因）：記那一次的原因（why() 的 stand 眼睛處不可站、frame 出安全框、sight 視線被擋；dug 視線鑽地或穿過地物）
+  }
   let heading = [0, 1];
   const facing = h => { const f = pos(foe); return f && flat(h, f) > 0.3 ? axis(h, f) : heading; };
 
@@ -259,6 +293,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       list.push(n4(h, f, false), n1(h, f), n3(h, f), cp ? n7(h, cp, c) : n7(h, f, foe), arcFrom(h, true, now), arcFrom(h, false, now), n5(h, false), n5(h, true));
       const spent = firstBlow.has(foe) ? now - firstBlow.get(foe) : 0;
       if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6 && !reduced() && predict(foe) - spent >= HUNT.povMs) list.push(n6(h, f)); // 牠還活得過這一鏡才進牠的眼睛
+      const low = n8(h, f); if (low) list.push(low); // 仰角環繞：排得進才進候選（upshot 關掉＝改前的序列）
     } else { list.push(n5(h, false), n5(h, true), arcFrom(h, false, now), n1(h, null)); if (cp) list.push(n7(h, cp, c)); }
     let ok = list.filter(t => { const r = why(t, now, true); if (r) counts.rejected[`${t.id}:${r}`] = (counts.rejected[`${t.id}:${r}`] ?? 0) + 1; return !r; });
     if (!ok.length) { // 都驗不過：升高成高位鏡（§3.2 A 的「驗不過時」）——兩側都試，挑驗得過的；都不過就挑主角至少在框內的那一側
@@ -270,7 +305,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (opener) { opener.len = 2600; return opener; }
     const prey = f && opening === 2 ? pool.filter(t => LINE[t.rig] === 'prey') : []; // 反應：怪這一側的兩台（C、D）裡照配額挑
     const lines = prey.length ? prey : pool.filter(t => !(lineRun >= 2 && take && LINE[t.rig] === LINE[take.rig]));
-    const score = t => QUOTA[t.key] - share(t.key, now) + (now - (seenAt[t.key] ?? since) > STARVE[t.key] ? 1 : 0) - (t.key === 'B2' && t.id === lastArc ? 0.01 : 0); // 低的與高的弧輪流。第 2 包：弧的圓心是主角（r2），換目標不打斷它，不再因預估擊殺 <6 秒扣分（貼地弧 205 秒只出現 2 次的主因）
+    const score = t => (t.key === 'B8' ? UPSHOT.share[cave() ? 0 : 1] : QUOTA[t.key]) - share(t.key, now) + (now - (seenAt[t.key] ?? since) > STARVE[t.key] ? 1 : 0) - (t.key === 'B2' && t.id === lastArc ? 0.01 : 0); // 低的與高的弧輪流。第 2 包：弧的圓心是主角（r2），換目標不打斷它，不再因預估擊殺 <6 秒扣分（貼地弧 205 秒只出現 2 次的主因）
     return (lines.length ? lines : pool).sort((a, b) => score(b) - score(a))[0];
   }
   // 巡迴弧從哪裡起：接著上一段的方位；那一段弧被擋就往前跳 90° 再試（旋向不變）。
@@ -329,6 +364,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (foe !== null && opening < 3) opening++;
     if (t.pov) { hidden = t.pov; hide(hidden, true); lastPov = now; }
     if (t.key === 'B2') lastArc = t.id;
+    if (t.id === 'N8') { counts.pitches.push(t.pitch); if (counts.pitches.length > 8) counts.pitches.shift(); }
     counts.shots[t.id] = (counts.shots[t.id] ?? 0) + 1; counts.rigs[t.rig] = (counts.rigs[t.rig] ?? 0) + 1;
     if (!silent) cut(now, world);
   }

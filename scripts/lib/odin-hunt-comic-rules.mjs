@@ -101,8 +101,8 @@ export const COMIC_RULES = [
     const hurt = comicHunt(director, 90000, { each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.hurtAt) { x.hurtAt = tick; x.hp = 0.2; } } });
     const at = hurt.frames.findIndex(f => f.at > hurt.hurtAt); assert.ok(hurt.hurtAt && !hurt.frames[at].out.comic, '低血那一幀還在分格');
     assert.ok(hurt.frames.filter(f => f.at > hurt.hurtAt).every(f => !f.out?.comic), '低血（出事）期間又出分格');
-    // 被打斷的那段也記帳：手指放開之後 30 秒內不再出分格
-    const back = comicHunt(director, 120000, { each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
+    // 被打斷的那段也記帳：手指放開之後 30 秒內不再出分格（upshot 關：只驗分格自己的記帳，不讓仰角環繞分走時間把這一幕擠掉）
+    const back = comicHunt(director, 120000, { upshot: false, each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
     assert.ok(back.heldAt && back.frames.filter(f => f.at > back.heldAt && f.at < back.heldAt + 29800).every(f => !f.out?.comic), '被打斷之後不到 30 秒又出分格');
     const touch = comicHunt(director, 90000, { each: (x, tick) => { if (x.frames.at(-1)?.out?.comic && !x.heldAt) { x.heldAt = tick; x.director.hold(tick); } } });
     assert.ok(touch.heldAt && !touch.frames.find(f => f.at > touch.heldAt)?.out, '手指碰畫面：導演放手、分格收掉');
@@ -128,18 +128,18 @@ export const COMIC_RULES = [
   ['遺留 1：高位鏡用真樹冠——可走格看不出來的樹冠（地物頂高 tops）罩著主角時，高遠鏡、吊臂弧、POV 收尾不開鏡；高位鏡的視線穿過樹冠也算擋', director => {
     const crown = (x, y) => (((x % 16) + 16) % 16 < 4 && ((y % 16) + 16) % 16 < 4 ? 9 : 0); // 每 16 格一叢 4×4 的樹冠（9 格高），底下全是可走格：可走格估看不到它
     const under = h => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 9 && crown(Math.round(h[0]) + dx, Math.round(h[1]) + dy) > 2.5) return true; return false; };
-    const w = world(director, { tops: crown }); w.pip = false; w.director.set(true, w.tick); w.run(420000, hunt(w, { killMs: 9000 }));
+    const w = world(director, { tops: crown, upshot: false }); w.pip = false; w.director.set(true, w.tick); w.run(420000, hunt(w, { killMs: 9000 }));
     let prev = null, high = 0, beneath = 0;
     // 視線：鏡頭到主角胸口的線上，離主角 3 格以外的每一點，樹冠都不高過那一點
     const through = (e, h) => { const n = Math.ceil(Math.hypot(h[0] - e[0], h[1] - e[1]) * 2); for (let i = 1; i < n; i++) { const t = i / n, x = e[0] + (h[0] - e[0]) * t, y = e[1] + (h[1] - e[1]) * t, z = e[2] + (h[2] + 0.8 - e[2]) * t; if (Math.hypot(h[0] - x, h[1] - y) > 3 && crown(Math.round(x), Math.round(y)) > z) return true; } return false; };
     for (const f of w.frames) { if (f.out && ['N5a', 'N2b', 'N6c'].includes(f.d.shot) && (f.d.shot !== prev?.d.shot || f.out.cut)) { high++; assert.ok(!under(f.hero), `${f.d.shot} 在 ${f.at} 開鏡時主角在樹冠下`); assert.ok(!through(f.out.main.eye, f.hero), `${f.d.shot} 在 ${f.at} 的視線穿過樹冠`); } if (f.out && under(f.hero)) beneath++; prev = f; }
     assert.ok(high >= 3 && beneath > 2000, `前提：高位鏡 ${high} 次、主角在樹冠下 ${beneath} 幀`);
-    const flat = world(director); flat.pip = false; flat.director.set(true, flat.tick); flat.run(420000, hunt(flat, { killMs: 9000 }));
+    const flat = world(director, { upshot: false }); flat.pip = false; flat.director.set(true, flat.tick); flat.run(420000, hunt(flat, { killMs: 9000 }));
     assert.ok(Object.entries(flat.frames.at(-1).d.rejected).filter(([k]) => k.endsWith(':roof')).length === 0, '沒有樹冠的地不否決');
   }],
   ['遺留 2：B2 巡迴弧出現夠多——近戰 3.9 秒一隻（預估擊殺 <6 秒）205 秒內弧 ≥5 段、貼地與高的各 ≥2 段（第 1 包實錄 205 秒共 3 段：貼地 2、高 1）', director => {
     for (const smooth of [false, true]) {
-      const w = melee(director, 205000, { smooth }), takes = []; let prev = null;
+      const w = melee(director, 205000, { smooth, upshot: false }), takes = []; let prev = null; // 仰角環繞（N8，12/17）關掉：本條量的是弧自己的排程（N8 分走的時間不算弧不夠）
       for (const f of w.frames) { if (f.out && (f.d.shot === 'N2a' || f.d.shot === 'N2b') && (prev?.d.shot !== f.d.shot || f.out.cut)) takes.push(f.d.shot); prev = f; }
       assert.ok(takes.length >= 5 && takes.filter(x => x === 'N2a').length >= 2 && takes.filter(x => x === 'N2b').length >= 2, `${smooth ? '用走的' : '瞬到'}：205 秒的弧 ${takes.join(',')}`);
     }
@@ -147,7 +147,7 @@ export const COMIC_RULES = [
   ['遺留 3：近物流速——離場鏡頭 5 格內有地物（樹幹、模型）時，速度 ≤ 每秒 3 弧度 × 到它的距離（擦過時在畫面上的角速度），而且是航線本身放慢；沒有近物時照地面流速飛', director => {
     // 一半的樹幹沒有模型頂（只有不可走格）：鏡頭貼地（3 格內）時也算近物
     const trunk = (x, y) => ((x * 7 + y * 13) % 23 + 23) % 23 === 0, tops = (x, y) => (trunk(x, y) && x % 2 === 0 ? 8 : 0), walkable = (x, y) => !trunk(x, y);
-    const w = world(director, { tops, walkable }); w.director.set(true, w.tick); w.run(360000, hunt(w, { killMs: 2600 }));
+    const w = world(director, { tops, walkable, upshot: false }); w.director.set(true, w.tick); w.run(360000, hunt(w, { killMs: 2600 })); // N8 關掉：兩邊排程相同才比得出離場放慢
     const nearest = e => { let best = Infinity; for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) { const d = Math.hypot(dx, dy), x = Math.round(e[0]) + dx, y = Math.round(e[1]) + dy; if (d <= 5 && d < best && (tops(x, y) > e[2] - 0.5 || (e[2] < 3 && trunk(x, y)))) best = d; } return best; };
     let prev = null, checked = 0;
     for (const f of w.frames) {
@@ -159,7 +159,7 @@ export const COMIC_RULES = [
     }
     assert.ok(checked > 300, `前提：有貼近地物的離場幀（${checked}）`);
     // 是航線本身放慢（排時間的 pace 也看近物），不是鏡頭被最後一道硬拉住、落後航線：同樣的打法，有樹的前 3 段離場總長要比空地長 10% 以上（實量 107 對 84 秒；不看近物時 81 對 84）。
-    const open = world(director, {}); open.director.set(true, open.tick); open.run(360000, hunt(open, { killMs: 2600 }));
+    const open = world(director, { upshot: false }); open.director.set(true, open.tick); open.run(360000, hunt(open, { killMs: 2600 }));
     const spans = frames => { const out = []; let from = null; for (const f of frames) { if (f.d.departing && from === null) from = f.at; if (!f.d.departing && from !== null) { out.push(f.at - from); from = null; } } return out.slice(0, 3).reduce((a, b) => a + b, 0); };
     assert.ok(spans(w.frames) >= spans(open.frames) * 1.1, `有樹的離場沒有放慢：${spans(w.frames)} 對 ${spans(open.frames)} ms`);
     const free = melee(director, 420000, { smooth: true }); let fast = 0; for (const f of free.frames) if (f.d.seg === 'X8') fast++; assert.ok(fast > 200, '沒有近物時回程照常');

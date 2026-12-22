@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import { playerPageSource } from './lib/player-page-source.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const source = (readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/state-route.mjs', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const start = source.indexOf("      if (viewMode === 'entry') {");
 const end = source.indexOf('\n      if (!pushReadModel.snapshot(account))', start);
 assert.ok(start > 0 && end > start);
