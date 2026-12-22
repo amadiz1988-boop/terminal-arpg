@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GFX, LEVEL, puddleTable, lightAt, trackGlState, GL_LOW, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { GFX, LEVEL, puddleTable, lightAt, trackGlState, GL_LOW, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, cloudDepth, cloudGain, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { BAKE_FLOOR, BAKE_LIGHT, BAKE_MANIFEST, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, rainSwell } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { RAIN, RAIN_FS, rainDrops } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
@@ -98,21 +98,31 @@ void test('odin-gfx: 雲 — 和 GPU LINEAR＋REPEAT 同取樣、範圍、平均
   assert.deepEqual(t, noiseTable(), 'deterministic (GPU 與 CPU 同一份)');
   assert.equal(sampleRepeat(t, 256, 0.5 / 256, 0.5 / 256), t[0] / 255);
   assert.equal(sampleRepeat(t, 256, 1 + 3.5 / 256, -1 + 2.5 / 256), t[2 * 256 + 3] / 255, 'repeat');
-  // R5：濃淡表＝三層（×1、×2、×5）先疊好過 smoothstep；GPU 取 1 次＝CPU cloudAt 取 1 次（同一張表）
-  const c = cloudTable(t), sm = x => { const k = Math.min(Math.max((x - 0.4) / 0.26, 0), 1); return k * k * (3 - 2 * k); };
-  assert.deepEqual(c, cloudTable(noiseTable()));
-  for (const [i, j] of [[0, 0], [17, 200], [255, 255], [128, 3]]) {
-    const u = (i + 0.5) / 256, v = (j + 0.5) / 256, f = (k, o) => sampleRepeat(t, 256, u * k + o, v * k + o);
-    assert.ok(Math.abs(c[j * 256 + i] / 255 - sm(f(1, 0) * 0.62 + f(2, 0.37) * 0.28 + f(5, 0.11) * 0.10)) <= 0.5 / 255 + 1e-9);
+  // 使用者 12/22：雲影要像真的雲——一朵朵分開、30 格以上、邊緣柔和，不是滿地 1～3 格的斑點
+  const c = cloudTable(), at = (i, j) => c[(j & 255) * 256 + (i & 255)], perCell = GFX.cloudScale * 256;
+  assert.deepEqual(c, cloudTable(), 'same shadow for GPU, CPU and every player');
+  let seam = 0, inner = 0, dark = 0, edges = 0;
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+    const d = Math.max(Math.abs(at(i + 1, j) - at(i, j)), Math.abs(at(i, j + 1) - at(i, j)));
+    if (i === 255 || j === 255) seam = Math.max(seam, d); else inner = Math.max(inner, d);
+    if (at(i, j) > 127) dark++;
+    if ((at(i, j) > 127) !== (at(i + 1, j) > 127)) edges++;
   }
-  let seam = 0; for (let j = 0; j < 256; j++) seam = Math.max(seam, Math.abs(c[j * 256 + 255] - c[j * 256]), Math.abs(c[255 * 256 + j] - c[j])); // 左右、上下邊接得起來（整數倍才無縫）
-  let inner = 0; for (let j = 0; j < 256; j++) for (let i = 0; i < 255; i++) inner = Math.max(inner, Math.abs(c[j * 256 + i + 1] - c[j * 256 + i]));
   assert.ok(seam <= inner, `seam ${seam} vs neighbours ${inner}`);
+  assert.ok(inner * perCell < 60, `penumbra: one cell changes ${inner * perCell}/255 at most`);
+  assert.ok(dark / 65536 > 0.2 && dark / 65536 < 0.45, `cover ${dark / 65536}`);
+  assert.ok(2 * dark / edges / perCell > 30, `mean shadow width ${2 * dark / edges / perCell} cells`);
   for (let i = 0; i < 200; i++) { const x = cloudAt(c, i * 7.3, i * 3.1, [0.2, 0.4]); assert.ok(x >= 1 - GFX.cloud - 1e-9 && x <= 1); }
   assert.equal(cloudAt(c, 10, 10, [0, 0], 0), 1);
   assert.equal(cloudAt(c, 0.5 / 256 / GFX.cloudScale, 0.5 / 256 / GFX.cloudScale, [0, 0]), 1 - GFX.cloud * c[0] / 255);
-  const mean = cloudMean(c);
-  assert.ok(mean > 0.75 && mean < 0.9, String(mean));
+  // 雲影只在看得到太陽時有形狀；整片地的平均太陽光和以前一樣（雲多的天氣才暗）
+  const shade = 1 - cloudMean(c, 1), depth = (kind, night = 0) => cloudDepth({ weather: WEATHER[kind], tod: { night } });
+  assert.equal(depth('clear'), GFX.cloud); assert.equal(depth('rain'), 0); assert.equal(depth('storm'), 0);
+  assert.ok(depth('cloudy') > 0.1 && depth('cloudy') < GFX.cloud / 1.5); assert.ok(depth('fog') < 0.1); assert.equal(depth('clear', 1), GFX.cloud / 2);
+  for (const kind of ['clear', 'cloudy', 'rain', 'snow']) {
+    const sun = cloudGain(WEATHER[kind].cloud, depth(kind), shade) * (1 - depth(kind) * shade), was = (1 - WEATHER[kind].cloud * 0.4535) / (1 - 0.42 * 0.4535);
+    assert.ok(Math.abs(sun - was) < 1e-9, `${kind}: mean sunlight ${sun} vs ${was}`);
+  }
 });
 
 void test('odin-gfx: bakeColors — 太陽乘仰角×補償；天空不變（亮度倍率在烘焙圖 B 通道）', () => {
