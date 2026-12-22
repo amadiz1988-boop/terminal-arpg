@@ -55,6 +55,7 @@ async function open({ strike, leak = false } = {}) {
       const n = s.posts.length; await s.click(); await s.waitPosts(n + 1); s.receipt(s.posts.at(-1)); s.eye(true); t.base(); if (strike !== undefined) t.power(strike); await until('地圖畫出來', () => s.evaluate(() => odinRblStage?.ready?.() === true)); // eslint-disable-line no-undef
       for (let i = 0; i < 20 && (await s.eyeState()).level !== 'full'; i++) { await wait(1200); if ((await s.eyeState()).level === 'half') await s.click(); } assert.equal((await s.eyeState()).level, 'full'); await wait(1500); await s.evaluate(() => document.querySelector('.odin-fs-full').click()); await until('全螢幕', () => s.evaluate(() => document.documentElement.classList.contains('odin-fs'))); await wait(400); },
     ready: () => until('可以出招', async () => (await diag())?.armed),
+    arrived: (map = MAP) => until(`${map} 真的畫好了`, () => s.evaluate(m => window.__rbl.MapRenderer.currentMap.startsWith(m) && odinRblStage.ready(), map)), // 推送還沒到頁面時，讀到的「畫好了、可以出招」是上一張圖的 // eslint-disable-line no-undef
     async cast(ids) { await t.ready(); const n = sent.length; await t.drag(); await until('送出指令', () => sent.length > n); t.confirm(sent.at(-1), ids); t.power({ n: 0, full: 80 }); await until('定格', async () => (await diag()).frozen); return sent.at(-1); },
     done: () => until('演完', async () => (await diag()).mode === 'idle'),
     async bye() { clearInterval(beat); await s.close(); } });
@@ -152,7 +153,10 @@ test('中途出事：換圖、斷線、關眼、切背景、主角倒地——�
     await t.test('劃到一半飛走、換圖、切背景：光縫收掉、負片下一格就沒有、這時放手不送指令，之後照樣可以出招（正式機 12/22：劃到一半飛走，之後 4 分半都不能出招）', async () => {
       for (const name of ['瞬移', '換圖', '切背景']) {
         s.herd(20, from += 100); s.power({ n: 80, full: 80 }); await s.ready(); const n = s.sent.length; await s.drag(undefined, undefined, { hold: true }); assert.equal((await s.diag()).mode, 'draw', name); await cases[name](); await s.until(`${name}：收掉`, async () => (await s.diag()).mode === 'idle'); assert.equal((await s.diag()).ready.r, 0, `${name}：畫面馬上回到彩色`); s.herd(20, from += 100); await wait(400); await s.page.mouse.up(); await wait(300); assert.equal(s.sent.length, n, `${name}：放手不送`);
-        if (name === '換圖') { await s.until('新圖', () => s.evaluate(() => odinRblStage.ready())); s.base(); } if (name === '切背景') await s.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); // eslint-disable-line no-undef
+        if (name === '換圖') { // 載圖途中從頭到尾都不能出招：玩家在載入畫面上劃，不會送出指令、也不會白白用掉神力
+          await s.arrived('prt_fild07'); s.herd(20, from += 100); await s.ready(); await s.evaluate(() => { const log = window.__load = [], tick = () => { log.push([odinStrike.diagnostics().armed, odinRblStage.ready(), window.__rbl.MapRenderer.currentMap]); if (log.length < 1200) requestAnimationFrame(tick); }; tick(); }); s.base(); await s.arrived(); // eslint-disable-line no-undef
+          const log = await s.evaluate(() => window.__load), off = log.filter(([, ready]) => !ready); assert.ok(log[0][0] && off.length > 0, `前後都看到了：${log.length} 格、載圖 ${off.length} 格`); assert.equal(off.filter(([armed]) => armed).length, 0, '新圖還沒畫好就能出招');
+        } if (name === '切背景') await s.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); // eslint-disable-line no-undef
         s.herd(20, from += 100); await s.ready(); await s.drag(); await s.until(`${name}之後照樣出得了招`, () => s.sent.length > n); s.reject(s.sent.at(-1), 'ODIN_STRIKE_NO_TARGET'); await s.until('收回', async () => { const d = await s.diag(); return d.mode === 'idle' && !d.frozen; });
       }
     });
@@ -161,7 +165,7 @@ test('中途出事：換圖、斷線、關眼、切背景、主角倒地——�
       const seen = s.evaluate(ids => { const E = window.__rbl.EntityManager, get = E.get, dead = window.__dead = new Set(), was = ids.map(id => [id, get.call(E, id)]); for (const [id, e] of was) { const remove = e.remove; e.remove = function (...a) { if (a[0] === 1) dead.add(id); return remove.apply(this, a); }; } }, ids); await seen; // Legacy 的 onEntityVanish 對每隻叫 entity.remove(死亡)
       await act(); await s.until('放出', async () => (await s.diag())?.held === 0 && !(await s.diag()).frozen); assert.equal(await s.evaluate(() => window.__dead.size), 15, `${name}：扣住的 15 隻要全部交給 Legacy`); assert.deepEqual(await s.ui().then(v => v.map(x => x?.[1] ?? false)), ui.map(x => x?.[1] ?? false), '介面還回去（沒有留下 visibility）');
       if (name === '主角倒地') { s.dead(ids.slice(15)); await s.until('之後的死亡', () => s.evaluate(() => window.__dead.size === 20)); assert.equal((await s.diag()).held, 0, '這一刀不再扣'); await s.done(); s.herd(20, 9000); s.power({ n: 80, full: 80 }); await wait(800); assert.equal((await s.diag()).ready.prey, 0, '倒在地上：身邊有怪也不能出招'); s.base(); await s.until('重新進場', () => s.evaluate(() => odinRblStage.ready())); } // eslint-disable-line no-undef
-      if (name === '換圖') { await s.until('新圖', () => s.evaluate(() => odinRblStage.ready())); s.base(); s.herd(20, 9000); s.power({ n: 80, full: 80 }); await s.ready(); } // 地圖還在載，怪和神力就到了，之後沒有別的事件：畫好就要可以出招 // eslint-disable-line no-undef
+      if (name === '換圖') { await s.arrived('prt_fild07'); s.base(); s.herd(20, 9000); s.power({ n: 80, full: 80 }); await s.arrived(); await s.ready(); } // 地圖還在載，怪和神力就到了，之後沒有別的事件：畫好就要可以出招 // eslint-disable-line no-undef
       if (name === '切背景') { await s.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await wait(200); }
       if (name === '關眼') { s.eye(false); await wait(2500); await s.full(); }
       assert.equal((await s.diag()).mode, 'idle');
