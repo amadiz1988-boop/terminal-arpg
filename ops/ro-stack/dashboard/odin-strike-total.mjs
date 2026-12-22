@@ -24,8 +24,8 @@ export const landAt = (i, n) => i * TOTAL.stepMs + (i === n - 1 ? TOTAL.restMs :
 // 開始砸字後第 ms 毫秒，第 i 個字在哪；還沒出現＝null。S：畫面短邊／430
 export function totalPose(text, i, ms, { W, S }) {
   const n = text.length, land = landAt(i, n), u = clamp((ms - land + TOTAL.landMs) / TOTAL.landMs), big = i === n - 1; if (ms < land - TOTAL.landMs) return null; const [x, y, size, tilt] = place(text)[i], e = u * u, g = DIGITS.indexOf(text[i]), [bx, by, weight, left, right] = GLYPHS[g], q = 430 / 720 * S, k = size * q * (1 + (1 - e) * (big ? 1.5 : 0.9)) / weight;
-  return { g, x: W / 2 + (x - 360) * q, y: (y + 34) * q, k, a: (tilt + (1 - e) * (tilt > 0 ? 9 : -9)) * Math.PI / 180, bx, by, left, right, soft: (1 - e) * 5 * S, alpha: clamp(u * 3), hot: u < 1 ? 0 : Math.exp(-(ms - land) * (big ? 0.009 : 0.016)) * (big ? 1 : 0.45) };
+  return { g, x: W / 2 + (x - 360) * q, y: (y + 28) * q, k, a: (tilt + (1 - e) * (tilt > 0 ? 9 : -9)) * Math.PI / 180, bx, by, left, right, soft: (1 - e) * 5 * S, alpha: clamp(u * 3), hot: u < 1 ? 0 : Math.exp(-(ms - land) * (big ? 0.009 : 0.016)) * (big ? 1 : 0.45) };
 }
 // 每落一個字震一下，最後一個最重；mid：24 道光的中心
 export function totalShake(n, ms, S = 1) { let v = 0; for (let i = 0; i < n; i++) { const t = ms - landAt(i, n); if (t >= 0) v += (i === n - 1 ? 8.2 : 3.3) * Math.exp(-t * 0.016) * Math.cos(t * 0.075); } return { x: 0.4 * v * S, y: v * S }; }
-export const totalMid = (W, S) => [W / 2 + 6 * S, 258 * S];
+export const totalMid = (W, S) => [W / 2 + 6 * S, 255 * S];
