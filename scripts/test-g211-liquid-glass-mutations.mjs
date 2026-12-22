@@ -33,6 +33,7 @@ export const MUTANTS = [
   ['phone picture drawn as cover', LOGIN, ': h / ih;', ': w / iw;', NUMBERS],
   ['desktop picture drawn by height only', LOGIN, 'cover ? Math.max(w / iw, h / ih)', 'cover ? h / ih', NUMBERS],
   ['phone picture placed like the desktop one', LOGIN, 'bitmap.height, w, h, cover));', 'bitmap.height, w, h, true));', BEHIND],
+  ['the moving layer not seen through the glass', LOGIN, 'if (moving?.width) pen.drawImage(moving, 0, 0, w, h);', '', BEHIND],
   ['the bare edge beside the picture not painted', LOGIN, 'pen.fillStyle = bare; pen.fillRect(0, 0, w, h);', '', BEHIND],
   ['scene read at the wrong scale', CORE, 'vec3 at(vec2 q,float f){q/=V;', 'vec3 at(vec2 q,float f){q/=V*1.1;', BEHIND],
   ['frosted copy never drawn', CORE, 'for (const [from, to, x, y] of [[tex.scene, tex.across, 1, 0], [tex.across, tex.frost, 0, 1]]) {', 'for (const [from, to, x, y] of [[tex.scene, tex.across, 1, 0]]) {', BEHIND],

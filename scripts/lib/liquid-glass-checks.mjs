@@ -41,6 +41,8 @@ function rig({ webgl }) { // runs in the page before its scripts
   globalThis.__tick = (ms = 34, times = 1) => { for (; times > 0; times--) { time += ms; const due = [...queue.values()]; queue.clear(); for (const f of due) f(time); } };
   globalThis.__later = (ms = 40) => (time += ms); // the clock without the queue: for glass.frame(now)
   globalThis.__queued = () => queue.size;
+  // A draw in this very task, to read its pixels: the key's light changes, as in a press.
+  let light = 0; globalThis.__redraw = () => { const key = document.getElementById('loginSubmit'); key.style.setProperty('--lg-lit', (++light % 9) / 10); key.dispatchEvent(new Event('transitionstart', { bubbles: true })); globalThis.__tick(34); };
   globalThis.__turn = () => new Promise(r => setTimeout(r, 0));
   globalThis.__shown = () => new Promise(r => real(() => setTimeout(r, 0))); // one frame of the browser itself: size observers have been told
   globalThis.__reads = 0;
@@ -129,7 +131,8 @@ const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.072
 export const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
 // Alpha of the glass canvas inside and outside every visible piece's own DOM box (edges, middle, and the corner the radius cuts off).
-const boxes = page => page.evaluate(selector => {
+const boxes = page => page.evaluate(async selector => {
+  await globalThis.__shown(); // what just changed (a row, a scroll) has been told
   const auth = document.getElementById('auth'), canvas = auth.querySelector('.lg-canvas');
   const list = [...auth.querySelectorAll(selector)].map(e => ({ name: e.id || e.className, r: e.getBoundingClientRect(), radius: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius), e.offsetHeight / 2) })).filter(b => b.r.width);
   const inside = (x, y, self) => list.some(b => b !== self && x > b.r.left - 1 && x < b.r.right + 1 && y > b.r.top - 1 && y < b.r.bottom + 1), points = [];
@@ -191,25 +194,34 @@ export const CHECKS = {
     await using(sources, { width: 1440, height: 900, dpr: 1, mobile: false }, async ({ page }) => { const got = await boxes(page); onItsBoxes(got, 8, 'desktop'); assert.ok(got.scale >= 1, 'never coarser than the screen'); });
   },
   async 'the glass shows the picture that is really behind it, after a resize too'(sources) {
-    await using(sources, { height: 844 }, async ({ page, lit }) => {
+    // The still picture alone: what drifts in the moving layer is random.
+    await using(sources, { height: 844, missing: 'login-ambient' }, async ({ page, lit }) => {
       const edge = async (width, want) => { // the picture's own edge, by hand
         const row = await page.evaluate(() => {
-          const r = document.querySelector('.ro-login-stage').getBoundingClientRect(), y = r.top + 12, xs = Array.from({ length: Math.floor(r.width - 60) }, (_, i) => r.left + 30 + i);
-          globalThis.__tick(34);
+          const box = q => document.querySelector(q).getBoundingClientRect(), r = box('.ro-login-stage'), y = (box('.ro-login-id').bottom + box('.ro-login-password').top) / 2; // between two fields: the flat, frosted part
+          const xs = Array.from({ length: Math.floor(r.width - 60) }, (_, i) => r.left + 30 + i);
+          globalThis.__redraw();
           return globalThis.__pixels(document.querySelector('.lg-canvas'), xs.map(x => [x, y])).map((p, i) => [xs[i], p]);
         });
         const light = row.map(([x, p]) => [x, luminance(p)]), hi = light[0][1], lo = light.at(-1)[1], middle = light.find(([, l]) => l < (hi + lo) / 2)[0];
         assert.ok(hi / lo > 2.2, `the scene shows through: ${hi.toFixed(3)} beside ${lo.toFixed(3)}`);
         assert.ok(Math.abs(middle - want) < 7, `${width}: edge seen at ${middle.toFixed(1)}, really at ${want.toFixed(1)}`);
       };
-      for (const width of [390, 430, 600]) { await page.setViewportSize({ width, height: 844 }); await lit(); await edge(width, (width - 475) / 2 + (LINE_X * 844) / 1672); } // at 600 the phone picture (475 wide) does not reach the edges
+      for (const width of [390, 430, 600]) { await page.setViewportSize({ width, height: 844 }); await lit(); await edge(width, (width - 475) / 2 + (LINE_X * 844) / 1672); }
+      // at 600 the phone picture (475 wide) does not reach the edges
+      const beside = await page.evaluate(() => { const r = document.getElementById('authAudio').getBoundingClientRect(); globalThis.__redraw(); return globalThis.__pixels(document.querySelector('.lg-canvas'), [[(r.left + r.right) / 2, (r.top + r.bottom) / 2]])[0]; });
+      assert.ok(luminance(beside) > 0.05, `beside the picture the page's own light colour shows: ${beside}`);
       await page.evaluate(() => { globalThis.__old = document.querySelector('.lg-canvas'); }); await page.setViewportSize({ width: 844, height: 600 }); // turned: the wide picture, another glass
       await page.waitForFunction(() => { globalThis.__tick(34); return document.querySelector('.lg-canvas') !== globalThis.__old && document.getElementById('auth').dataset.lg === 'on'; }, null, { polling: 20 });
       await edge('turned', (844 - (1672 * 600) / 941) / 2 + (LINE_X * 600) / 941);
     });
-    await using(sources, { width: 600, height: 844, missing: 'login-ambient' }, async ({ page }) => {
-      const beside = await page.evaluate(() => { const r = document.getElementById('authAudio').getBoundingClientRect(); globalThis.__tick(34); return globalThis.__pixels(document.querySelector('.lg-canvas'), [[(r.left + r.right) / 2, (r.top + r.bottom) / 2]])[0]; });
-      assert.ok(luminance(beside) > 0.05, `beside the picture the page's own light colour shows: ${beside}`);
+    await using(sources, {}, async ({ page }) => { // and the moving layer over it
+      const seen = await page.evaluate(() => {
+        const layer = document.querySelector('.auth-ambient'), pen = layer.getContext('2d'), r = document.querySelector('.ro-login-stage').getBoundingClientRect();
+        pen.setTransform(1, 0, 0, 1, 0, 0); pen.fillStyle = '#f00'; pen.fillRect(0, 0, layer.width, layer.height); layer.painted(globalThis.__later());
+        return globalThis.__pixels(document.querySelector('.lg-canvas'), [[r.left + r.width / 2, r.top + 12]])[0];
+      });
+      assert.ok(seen[0] > seen[1] + seen[2], `a red moving layer shows: ${seen}`);
     });
   },
   async 'white text reads on any picture, and a bright picture keeps its shapes'(sources) {
@@ -310,8 +322,10 @@ export const CHECKS = {
           auth.classList.add('hidden'); await globalThis.__turn(); globalThis.__tick(34, 3);
           const live = { ...globalThis.__leak.live }, gl = globalThis.__gls.at(-1).gl.deref();
           const out = { canvas: document.querySelectorAll('.lg-canvas').length, on: document.getElementById('auth').dataset.lg ?? null, lost: !gl || gl.isContextLost(), pixels: gl ? gl.canvas.width + gl.canvas.height : 0, left: ['tex', 'buf', 'fb', 'prog', 'bitmap'].map(k => live[k] ?? 0) };
+          const made = () => globalThis.__leak.made.bitmap ?? 0, before = made();
           auth.classList.remove('hidden'); await globalThis.__turn(); auth.classList.add('hidden'); // back and gone again before the picture is ready
-          for (let k = 0; k < 20; k++) { globalThis.__tick(34); await new Promise(r => setTimeout(r, 5)); }
+          for (let k = 0; k < 2000 && made() === before; k++) await new Promise(r => setTimeout(r, 5)); // there it is, late
+          for (let k = 0; k < 6; k++) { globalThis.__tick(34); await globalThis.__turn(); }
           out.late = [document.querySelectorAll('.lg-canvas').length, globalThis.__leak.live.bitmap ?? 0];
           for (let k = 0; k < 3; k++) { globalThis.gc(); await new Promise(r => setTimeout(r, 10)); }
           return { ...out, snapshot: globalThis.__leak.snapshot() };
