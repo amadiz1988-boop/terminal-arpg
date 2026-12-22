@@ -56,8 +56,8 @@ try {
   const until = async (ok, what) => { for (let i = 0; !ok(); i++) { if (i > 3000) throw new Error('等不到：' + what); clock.step(1000 / 60); await clock.wait(20); } }; // 下載、解碼要真的時間：邊等邊走格子
   await until(() => stage.active() && !MapRenderer.loading && EntityManager.get(SELF), '地圖');
   // 存活數：特效、排著的事件（取消的也扣）
-  let effects = 0; const waiting = new Set(), add = EffectManager.add, later = Events.setTimeout, cancel = Events.clearTimeout;
-  EffectManager.add = function (e, ...r) { effects++; const o = add.call(this, e, ...r), free = e.free; let gone = false; e.free = function (...a) { if (!gone) { gone = true; effects--; } return free?.apply(this, a); }; return o; };
+  let effects = 0; const kinds = new Set(), waiting = new Set(), add = EffectManager.add, later = Events.setTimeout, cancel = Events.clearTimeout;
+  EffectManager.add = function (e, ...r) { effects++; kinds.add(e.constructor); const o = add.call(this, e, ...r), free = e.free; let gone = false; e.free = function (...a) { if (!gone) { gone = true; effects--; } return free?.apply(this, a); }; return o; };
   Events.setTimeout = function (fn, ms) { const id = later.call(this, () => { waiting.delete(id); return fn(); }, ms); waiting.add(id); return id; }; Events.clearTimeout = function (id) { waiting.delete(id); return cancel.call(this, id); };
   const breathe = () => clock.wait(0), run = async (ms, fps = 60) => { const n = Math.round(ms * fps / 1000); for (let i = 0; i < n; i++) { clock.step(1000 / fps); if (i % 8 === 7) await breathe(); } await breathe(); return n; };
   // 切到別的 App 一陣子再回來：時間過去、中間不畫（等快取到期用，不必一格一格推）
@@ -70,7 +70,7 @@ try {
   const swarm = n => { clearInterval(timer); timer = null; for (const id of mobs.keys()) give({ e: 'out', id, why: 0, at: Date.now() }); mobs.clear(); if (!n) return; for (let k = 0; k < n; k++) spawn(k); timer = setInterval(beat, 500); beat(); };
   // 一秒的平均每格工作量＋這一刻的存活數（數的都是「建了還沒刪」，不必等瀏覽器回收）
   const look = async () => { const N = window.__gl, a = { ...N }, n = await run(1000); const L = window.__leak.live, s = MOB_SWARM.last.state(), per = k => +((N[k] - a[k]) / n).toFixed(2); let actors = 0; EntityManager.forEach(() => { actors++; });
-    return { work: { calls: per('calls'), draws: per('draws'), uploads: per('uploads'), binds: per('binds') }, live: { textures: L.tex ?? 0, buffers: L.buf ?? 0, programs: L.prog ?? 0, framebuffers: L.fb ?? 0, vaos: L.vao ?? 0, listeners: L.listener ?? 0, intervals: L.interval ?? 0, timeouts: L.timeout ?? 0, frames: L.raf ?? 0, effects, numbers: s.numbers, counted: s.effects, events: waiting.size, actors }, level: stage.diagnostics().gfx.level, cap: s.level }; };
+    return { work: { calls: per('calls'), draws: per('draws'), uploads: per('uploads'), binds: per('binds') }, live: { textures: L.tex ?? 0, buffers: L.buf ?? 0, programs: L.prog ?? 0, framebuffers: L.fb ?? 0, vaos: L.vao ?? 0, listeners: L.listener ?? 0, intervals: L.interval ?? 0, timeouts: L.timeout ?? 0, frames: L.raf ?? 0, effects, numbers: s.numbers, counted: s.effects, events: waiting.size, actors }, kinds: kinds.size, level: stage.diagnostics().gfx.level, cap: s.level }; };
   // 斷界定格：場景回呼整段換掉、封包照收（同 odin-strike-stage.mjs freeze），合上時 30 隻同一刻倒下
   const freeze = async ms => { const i = Renderer.renderCallbacks.indexOf(MapRenderer.onRender); if (i < 0) throw new Error('場景回呼不見了'); const scene = Renderer.renderCallbacks[i], still = () => {}; Renderer.renderCallbacks[i] = still; clearInterval(timer); timer = null; await run(ms); Renderer.renderCallbacks[Renderer.renderCallbacks.indexOf(still)] = scene; for (const id of mobs.keys()) give({ e: 'out', id, why: 1, at: Date.now() }); mobs.clear(); };
   await run(6000); out.do = { run, away, swarm, look, freeze, stage }; out.ready = true;
