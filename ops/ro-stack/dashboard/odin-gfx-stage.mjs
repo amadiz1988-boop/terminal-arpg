@@ -43,7 +43,7 @@ import PokJukWeatherEffect from './vendor/rbl/Renderer/Effects/PokJukWeatherEffe
 // amount(項目)：畫質平衡器（odin-balance.mjs）。
 export function installStageGfx(gl, enabled, onLevel, amount = () => 1) {
   const gfx = installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera, ThreeDEffect, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
-    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, onLevel, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
+    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, onLevel, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
   if (ACTOR_SHADOW.on) { // F-1 人物影子跟著光源走；關著就完全不裝
     const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow') });

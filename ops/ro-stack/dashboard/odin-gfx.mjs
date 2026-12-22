@@ -279,7 +279,7 @@ export function trackGlState(gl, full = false) {
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
 export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
-  serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, onLevel = () => {}, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
+  serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, onLevel = () => {}, standDown = () => false, hero = () => null, amount = () => 1, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), shade = 1 - cloudMean(table, 1), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
@@ -401,13 +401,14 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const lp = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 4);
   function collectLights(t) {
     lightsNow = [];
-    if (!state.lamps || !env) return;
+    const k = amount('lamps'); if (!state.lamps || !env || !k) return;
     const h = hero(), at = e => { const [ox, oz] = torchOffset(e.direction), x = e.position[0] + 0.5 + ox, z = e.position[1] + 0.5 + oz; return { x, z, y: -Altitude.getCellHeight(e.position[0], e.position[1]) - GFX.torch.height }; };
     if (!h?.position) return;
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
     lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
+    if (k < 1) for (const l of lightsNow) for (let i = 4; i < 7; i++) l[i] *= k; // 畫質平衡器淡出淡入（odin-balance.mjs）：地面、模型、角色一起
   }
   function pointUniforms(p) {
     lp.fill(0); lc.fill(0);
@@ -617,7 +618,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   function drawRain(tick) {
     const plan = rainPlan(), me = hero(), t = now(), dt = rainAt === null ? 0 : (t - rainAt) / 1000; rainAt = t;
     const burst = plan ? gustBurst(t / 1000) : 0, w = windNow * RAIN.windCells * (1 + 1.3 * burst), d = env?.weather.windDir ?? [1, 0];
-    rain.frame(plan && { ...plan, burst, view: viewNow, proj: projNow, center: me ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * w, d[1] * w],
+    rain.frame(plan && { ...plan, burst, share: amount('rain'), view: viewNow, proj: projNow, center: me ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * w, d[1] * w],
       tint: state.sky ? env.tod.tint : [1, 1, 1], puddle: env.weather.puddle ?? 0, lat: Camera ? Camera.getLatitude() : 60, zoom: Camera ? Camera.zoom : 125 }); // 實體座標 +0.5＝世界座標（同影子 cx）
     rainAudio.update(plan ? rain.amount() : 0, dt);
     const bolt = thunder.frame({ tier: plan && plan.base >= RAIN.thunderMin ? plan.tier : -1, hero: me ? me.position : null, view: viewNow, proj: projNow, tick }); // R4：毛毛雨不打雷

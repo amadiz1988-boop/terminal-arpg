@@ -54,7 +54,7 @@ export const median = list => { const s = [...list].sort((a, b) => a - b); retur
 // amount()：畫質平衡器給的 0～1（odin-balance.mjs）；0 就整趟不畫。以前自己量「5 秒裡一成的幀 >25 毫秒」降級、只降不升，12/22 併進平衡器。
 export function installDof({ gl, PostProcess, standDown = () => false, amount = () => 1, createProgram }) {
   const depthOf = new Map(); // colour texture -> its depth texture
-  // G8L-211 immersive-hunt-crash：每個經過包裝的緩衝（顏色貼圖 -> { fbo, w, h }）。深度貼圖只在「景深真的要讀深度」時掛（沉浸開著且還沒降到移軸），
+  // G8L-211 immersive-hunt-crash：每個經過包裝的緩衝（顏色貼圖 -> { fbo, w, h }）。深度貼圖只在「景深真的要讀深度」時掛（沉浸開著；畫質平衡器收到 0 時留著，回來不重配），
   // 其餘時間換回 Legacy 自己的 DEPTH16 renderbuffer（PostProcess.js:292-296 同三行）：DEPTH24 貼圖是它的兩倍大，手機上不畫景深時沒有理由留著。
   const fbos = new Map();
   // 舞台第一次 set() 之前照舊掛（odin-cinema-stage.mjs:154-155 裝好就 set(on)，正式版沒有這段空檔；直接裝來畫的呼叫端照舊讀得到深度）。
@@ -87,7 +87,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, amount = 
     g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, rbo);
     fbo.rbo = rbo; g.bindRenderbuffer(g.RENDERBUFFER, null);
   }
-  // 開關沉浸、降級時：掛或拆深度貼圖；景深整個不畫（關著或降到 NONE）時，半解析度模糊緩衝也放掉（render 用到時會重建，:116）。
+  // 開關沉浸時：掛或拆深度貼圖；關著時，半解析度模糊緩衝也放掉（render 用到時會重建，:116）。
   function settle(g) {
     for (const [colour, row] of fbos) {
       if (!g.isTexture(colour)) { if (depthOf.has(colour)) g.deleteTexture(depthOf.get(colour)); depthOf.delete(colour); fbos.delete(colour); continue; } // freed by Legacy (restart / clean)

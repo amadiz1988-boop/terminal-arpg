@@ -1,17 +1,18 @@
 // G8L-211 immersive-hunt-crash（FINDINGS #1）：景深不畫的時候，它多配的 GPU 記憶體要放掉。
-// 規則：深度貼圖（DEPTH24，Legacy DEPTH16 renderbuffer 的兩倍大）只在「沉浸開著且景深還沒降到移軸」時掛在 Legacy 的後製緩衝上，其餘時間換回 Legacy 自己的
-// DEPTH16 renderbuffer（vendor/rbl/Renderer/Effects/PostProcess.js:292-296）；景深整個不畫（關著或降到 NONE）時半解析度模糊緩衝也放掉。開回來時照舊讀得到深度。
-// 期望值出處：位元組＝寬×高×每像素位元組（DEPTH24 以 4、DEPTH16 以 2、RGBA8 以 4 計，同 WebGL 規格的格式大小）；降級規則 odin-dof.mjs nextLevel（5 秒內 >10% 幀超過 25 ms 降一級）。
+// 規則：深度貼圖（DEPTH24，Legacy DEPTH16 renderbuffer 的兩倍大）只在沉浸開著時掛在 Legacy 的後製緩衝上，其餘時間換回 Legacy 自己的
+// DEPTH16 renderbuffer（vendor/rbl/Renderer/Effects/PostProcess.js:292-296）；關著時半解析度模糊緩衝也放掉。開回來時照舊讀得到深度。
+// 畫質平衡器（odin-balance.mjs，使用者 12/22）收到 0 時整趟不畫，但緩衝留著：回來那一格不重配（工作單 9f「換等級不准重配大貼圖」）。
+// 期望值出處：位元組＝寬×高×每像素位元組（DEPTH24 以 4、DEPTH16 以 2、RGBA8 以 4 計，同 WebGL 規格的格式大小）。
 // 假 context 記下每個物件的配置與刪除（installDof 只呼叫 WebGL 方法、讀常數）。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { installDof, LEVEL } from '../ops/ro-stack/dashboard/odin-dof.mjs';
+import { installDof } from '../ops/ro-stack/dashboard/odin-dof.mjs';
 
 const W = 1170, H = 2532; // 390×844 × DPR 3
 const BPP = { DEPTH_COMPONENT24: 4, DEPTH_COMPONENT16: 2, RGBA8: 4, RGB: 4 };
 
 function world(opts = {}) {
-  const live = new Map(), state = { tex: null, rb: null, fb: null, attach: new Map(), peak: 0 };
+  const live = new Map(), state = { tex: null, rb: null, fb: null, attach: new Map(), peak: 0, u: {} };
   const high = () => { state.peak = Math.max(state.peak, [...live.values()].reduce((a, b) => a + b, 0)); };
   let id = 0;
   const make = kind => { const o = { kind, id: ++id }; live.set(o, 0); return o; };
@@ -29,7 +30,7 @@ function world(opts = {}) {
         framebufferRenderbuffer: (_t, at, _rt, o) => { state.attach.set(`${state.fb?.id}:${at}`, o); },
         deleteTexture: gone, deleteRenderbuffer: gone, deleteFramebuffer: gone, deleteBuffer: gone,
         isTexture: o => live.has(o), isRenderbuffer: o => live.has(o), isFramebuffer: o => live.has(o),
-        checkFramebufferStatus: () => 'FRAMEBUFFER_COMPLETE',
+        checkFramebufferStatus: () => 'FRAMEBUFFER_COMPLETE', uniform1f: (at, v) => { state.u[at] = v; },
       }[k] ?? (() => null);
     },
   });
@@ -49,7 +50,7 @@ function world(opts = {}) {
     register: m => { pass = m; }, restartModules() {}, beforeRenderPass() {}, afterRenderPass() {},
   };
   const program = () => ({ attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => `u:${String(k)}` }) });
-  const dof = installDof({ gl, PostProcess, createProgram: program });
+  const dof = installDof({ gl, PostProcess, amount: opts.amount, createProgram: program });
   pass.init(gl);
   const bytes = () => [...live.values()].reduce((a, b) => a + b, 0);
   const depthOf = fbo => state.attach.get(`${fbo.framebuffer.id}:DEPTH_ATTACHMENT`);
@@ -58,11 +59,8 @@ function world(opts = {}) {
   const untold = state.attach.get(`${fbos[0].framebuffer.id}:DEPTH_ATTACHMENT`)?.kind; // before the stage's first set(): as before R2
   if (!opts.untold) dof.set(false); // the stage: installed on its first on/off (odin-cinema-stage.mjs:154-155)
   const frame = (mode = 2) => { dof.aim({ mode, strength: mode ? 1 : 0 }); pass.render(gl, fbos[0].texture, null); };
-  // a bad 5 s window (every frame 40 ms) steps the level down once
-  let tick = 1;
-  const badWindow = () => { for (let i = 0; i <= 130; i++) dof.sample(40, (tick += 40)); };
   const peakFrom = () => { state.peak = bytes(); return () => state.peak; }; // peakFrom() then read(): the most bytes held at once since
-  return { gl, live, dof, pass, fbos, bytes, depthOf, frame, badWindow, untold, peakFrom };
+  return { gl, live, dof, pass, fbos, bytes, depthOf, frame, untold, peakFrom, strength: () => state.u['u:uStrength'] };
 }
 
 const depth24 = W * H * 4, depth16 = W * H * 2, halves = 2 * Math.ceil(W / 2) * Math.ceil(H / 2) * 4;
@@ -79,14 +77,12 @@ void test('dof release: off holds Legacy\'s own DEPTH16 renderbuffer; on puts th
 });
 
 // G8L-211 iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：換深度時先刪舊的再建新的；舊寫法先建後刪，兩組各多一份深度（DPR3 全螢幕約 +27 MB 的瞬間峰值）。
-void test('dof release (iphone-hang): swapping the depth never holds the old and the new at once (on, degrade, off)', () => {
+void test('dof release (iphone-hang): swapping the depth never holds the old and the new at once (on, off)', () => {
   const w = world(), base = w.bytes();
   let read = w.peakFrom(); w.dof.set(true); w.frame(2);
   assert.equal(read(), w.bytes(), 'on: the peak is the end state (renderbuffer freed before the depth texture is made)');
-  const on = w.bytes(); read = w.peakFrom(); w.badWindow(); w.frame(1);
-  assert.equal(read(), on, 'degrade to tilt: depth texture freed before the renderbuffer is made');
-  w.dof.set(false); w.dof.set(true); read = w.peakFrom(); w.dof.set(false);
-  assert.ok(read() <= Math.max(on, base + halves), 'off: never above the state before');
+  const on = w.bytes(); read = w.peakFrom(); w.dof.set(false);
+  assert.ok(read() <= on, 'off: never above the state before');
   assert.equal(w.bytes(), base);
 });
 
@@ -101,19 +97,17 @@ void test('dof release: 10 times on and off, the same bytes every time; on again
   assert.equal(w.live.size, objects, 'no object left behind');
 });
 
-void test('dof release: degraded to tilt drops the depth textures (tilt needs no depth) but keeps the blur; degraded to none drops the blur too', () => {
-  const w = world(), base = w.bytes();
-  w.dof.set(true); w.frame(2);
-  w.badWindow();
-  assert.equal(w.dof.level(), LEVEL.TILT);
-  assert.equal(w.depthOf(w.fbos[0]).kind, 'rb', 'tilt: renderbuffer back');
-  w.frame(1);
-  assert.equal(w.bytes(), base + halves, 'tilt: only the blur buffers above the start');
-  w.badWindow();
-  assert.equal(w.dof.level(), LEVEL.NONE);
-  assert.equal(w.bytes(), base, 'none: nothing above the start');
-  w.dof.set(false); w.dof.set(true);
-  assert.equal(w.bytes(), base, 'on again at none: still nothing (the pass never draws)');
+void test('dof release: the quality balancer (odin-balance.mjs) scales the look and stands the pass down at 0; ten times over, not one buffer freed or made again; off still gives everything back', () => {
+  let amount = 1; const w = world({ amount: () => amount }), base = w.bytes();
+  w.dof.set(true); w.frame(2); assert.deepEqual([w.pass.isActive(), w.strength()], [true, 1]);
+  const kept = [...w.live.keys()], on = w.bytes();
+  for (let i = 0; i < 10; i++) {
+    amount = 0.25; w.frame(2); assert.equal(w.strength(), 0.25, 'fading: the look times the amount');
+    amount = 0; assert.equal(w.pass.isActive(), false, 'at 0 the pass is not drawn at all');
+    amount = 1; w.frame(2); assert.deepEqual([w.pass.isActive(), w.strength()], [true, 1], 'back exactly');
+  }
+  assert.deepEqual([...w.live.keys()], kept); assert.equal(w.bytes(), on);
+  amount = 0; w.dof.set(false); assert.equal(w.bytes(), base, 'off while at 0: nothing above the start');
 });
 
 void test('dof release: a buffer Legacy freed itself (restart / clean) is let go, not touched again', () => {

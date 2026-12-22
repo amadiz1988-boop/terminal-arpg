@@ -32,13 +32,13 @@ const play = (d, from, to) => { for (let t = from; t <= to; t += 16) d.frame(t, 
 
 void test('diary: one water-level row every 10 s of map frames, with fps, the worst frame, the worst frame inside a comic and the page fields', () => {
   const storage = memory(), win = window();
-  const d = createHuntDiary({ storage, win, snap: () => ({ dofLevel: 3, pipLevel: 2, canvasM: 2.96, comics: 4, shot: 'N7', map: 'prt_fild08', mode: 'immersive', gfx: 2 }) });
+  const d = createHuntDiary({ storage, win, snap: () => ({ lv: 3, pipLevel: 2, canvasM: 2.96, comics: 4, shot: 'N7', map: 'prt_fild08', mode: 'immersive', gfx: 2 }) });
   d.frame(0, 16, false); // the first frame opens the window
   for (let t = 16; t < 10000; t += 16) d.frame(t, t === 4000 ? 400 : t === 6000 ? 300 : 16, t > 5000); // the 400 ms frame is outside a comic
   assert.deepEqual(rows(storage), [], 'nothing before 10 s');
   d.frame(10000, 16, false);
   const tick = rows(storage).at(-1);
-  assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 400); assert.equal(tick.comicMaxMs, 300, 'only the frames inside a comic'); assert.equal(tick.dofLevel, 3); assert.equal(tick.shot, 'N7');
+  assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 400); assert.equal(tick.comicMaxMs, 300, 'only the frames inside a comic'); assert.equal(tick.lv, 3, 'the quality balancer\'s level'); assert.equal(tick.shot, 'N7');
   assert.ok(tick.fps > 55 && tick.fps < 65, `fps ${tick.fps}`);
   assert.equal(tick.map, 'prt_fild08'); assert.equal(tick.mode, 'immersive'); assert.equal(tick.gfx, 2); assert.equal(tick.up, 120, 'seconds since the page opened');
   assert.equal(tick.heapMB, undefined, 'no JS heap on this browser: not recorded'); assert.equal(typeof tick.tex, 'number'); assert.equal(typeof tick.buf, 'number');
@@ -101,6 +101,13 @@ void test('report (iphone-hang 18:00): the page that sends it says how it was op
   assert.equal(sent.rows.at(-1).samples, 4);
   const odd = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], nav: 'evil<script>', gapS: 'x' });
   assert.equal(odd.nav, undefined); assert.equal(odd.gapS, undefined);
+});
+
+void test('diary: the quality balancer\'s steps (odin-balance.mjs): one row each, with the level and why; "again" rewrites the row before it only when that is a step too; the server keeps them', () => {
+  const storage = memory(), d = createHuntDiary({ storage, win: window() });
+  d.note('level', { lv: 1, step: 'crowd' }); d.note('level', { lv: 3, step: 'crowd' }, true); d.note('comicStart'); d.note('level', { lv: 4, step: 'slow' }, true);
+  assert.deepEqual(rows(storage).map(r => [r.kind, r.lv ?? null, r.step ?? null]), [['level', 3, 'crowd'], ['comicStart', null, null], ['level', 4, 'slow']]);
+  assert.deepEqual(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: rows(storage) }).rows.map(r => r.lv ?? null), [3, null, 4]);
 });
 
 void test('diary: only the last 20 rows are kept', () => {

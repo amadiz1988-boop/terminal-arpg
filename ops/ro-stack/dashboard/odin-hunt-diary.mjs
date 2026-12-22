@@ -1,5 +1,5 @@
 // G8L-211 immersive-hunt-crash → crash-report（使用者 12/17：當機自動回報，要輕便）：遊戲頁的真機紀錄。桌機量不到 iPhone 卡死，所以手機自己留證據：
-// 地圖畫面每 10 秒一筆水位（開頁多久、地圖、模式、幀率、最長一幀、畫面增強等級、貼圖／緩衝存活數、主畫布像素、JS heap 有才記），加上進出沉浸、分格、
+// 地圖畫面每 10 秒一筆水位（開頁多久、地圖、模式、幀率、最長一幀、畫面增強等級、畫質平衡器第幾級（lv）、貼圖／緩衝存活數、主畫布像素、JS heap 有才記），加上進出沉浸、分格、
 // 收回、context lost、未捕捉錯誤、切到背景（hide）與回來（show）。只存在 localStorage、只留最近 20 筆；不上傳、不連線。
 // 規則：pagehide 或切到背景（含部署換版的重新整理、登出：都是頁面導覽）寫 hide＝正常；連線被其他視窗接管（頁面不離開）由 app.js pauseDiary 寫 hide 並停記。
 // 最後一筆不是 hide＝上次在可見中沒有正常離開＝疑似當機；只有這種才在下次開頁由 app.js 走既有 /api/web-experience/telemetry 送一次。
@@ -10,7 +10,7 @@ export const DIARY = Object.freeze({ key: 'odin.hunt.diary', keep: 20, everyMs: 
 const ACTION = 'immersive_hunt_diag';
 // iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：enterPress＝按下當下、任何配置之前先寫；step＝進場每一步做完（step 欄是哪一步）；restored＝context 回來。
 const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'level']); // level：畫質平衡器升降（odin-balance.mjs）：lv 第幾級、step 原因
-const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'dofLevel', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'lv'];
+const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'lv'];
 const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/ };
 const DEVICE = { os: /^(?:ios|android|desktop)$/, browser: /^[A-Za-z]{1,16}$/, screen: /^\d{2,5}x\d{2,5}$/, web: /^[\w.-]{1,40}$/ };
 const finite = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
