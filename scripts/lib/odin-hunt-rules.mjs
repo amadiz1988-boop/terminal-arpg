@@ -338,6 +338,10 @@ export const RULES = [
     }
     for (let i = 1; i < runs.length; i++) assert.ok(runs[i].from - runs[i - 1].from >= SPEC.povGapMs, `兩次 POV 只隔 ${(runs[i].from - runs[i - 1].from) / 1000} 秒`);
     assert.ok(runs.some(r => r.next === 'N6c'), 'POV 之後接拉遠（N6c）');
+    // 2.4 秒是硬上限：滑不出去（騎乘打大隻的怪）、主角又一直出手（照理剛出手不切）也準時離開
+    const v = world(mod, { smooth: true, upshot: false, body: j => (j === 'hero' ? [1.25, 3.4] : [1.16, 3.27]) }), step = hunt(v, { killMs: 9000, smooth: true }); let hit = 0, long = 0, most = 0; v.pip = false; v.director.set(true, v.tick);
+    v.run(300000, t => { step(t); const d = v.director.diagnostics(t); if (d.shot !== 'N6') { long = 0; return; } if (t >= hit) { hit = t + 100; v.hit(1, d.foe); } most = Math.max(most, long += 16); });
+    assert.ok(most > 2000, `前提：怪物視角最長 ${most} 毫秒`); assert.ok(most <= SPEC.povMs + 20, `主角一直出手時，怪物視角待了 ${most} 毫秒`);
     const end = w.frames.at(-1).d; assert.ok([...w.hidden].every(([id, v]) => v === false || (end.shot === 'N6' && id === end.foe)) && w.hidden.size > 0, 'POV 結束把那隻怪放回來'); // 模擬剛好停在 POV 裡時，正被隱藏的那隻不算
     const far = world(mod); far.director.set(true, far.tick); let id = 60; far.mob(id, 207.5, 200); // 遠程：目標在 7.5 格外，9.6 秒一隻
     far.run(300000, tick => { if (tick % 640 === 8) far.hit(1, id); if (tick % 9600 === 8) { far.kill(id); far.mob(++id, 207.5, 200); } });
