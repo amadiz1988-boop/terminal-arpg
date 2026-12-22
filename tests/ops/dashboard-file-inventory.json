@@ -2920,6 +2920,22 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-glass-splat-gl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-glass-splat-mob.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-glass-splat-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-glass-splat.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-glass-stage.mjs",
     "kind": "前端需要"
   },

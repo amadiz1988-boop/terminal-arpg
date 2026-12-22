@@ -13,11 +13,11 @@ import { Element, fixture } from './odin-eye-fixture';
 // 瀏覽器元素才有的屬性（產品寫入 title／scrollTop）：替身是普通物件，讀回來即可。
 const dom = (e: Element) => e as Element & { title?: string; scrollTop?: number; scrollHeight?: number };
 
-function page() {
+function page(more = {}) {
   const p = fixture();
   const stats = p.element('div'); stats.className = 'window hunt-stats-window'; stats.offsetHeight = 177; p.panel.append(stats);
   let raf = 0;
-  const options = { ...p.options, stats, requestAnimationFrame: (f: () => void) => { raf++; return p.options.requestAnimationFrame(f); } };
+  const options = { ...p.options, ...more, stats, requestAnimationFrame: (f: () => void) => { raf++; return p.options.requestAnimationFrame(f); } };
   const ctx = vm.createContext({ ...p.globals });
   for (const file of ['odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'])
     vm.runInContext(readFileSync(new URL(`../../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8'), ctx);
@@ -30,6 +30,14 @@ function page() {
 }
 
 describe('奧丁之眼三段按鈕', () => {
+  it('每次改層級都告訴頁面（怪群只在全開時來）：開著的層級重整後也說', () => {
+    const levels: number[] = [];
+    const p = page({ onLevel: (level: number) => levels.push(level) });
+    p.button.click(); p.run(80, 40); expect(levels).toEqual([1]);
+    p.button.click(); p.run(80, 60); expect(levels).toEqual([1, 2]);
+    p.button.click(); p.run(80, 20); expect(levels).toEqual([1, 2, 0]);
+  }, 20_000);
+
   it('關 → 半開 → 全開 → 反向復原 → 關；每段都走過場不跳格', () => {
     const p = page();
     expect(p.eye.state()).toMatchObject({ level: 'closed', phase: 'closed', running: false });
