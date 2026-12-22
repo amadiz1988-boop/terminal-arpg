@@ -349,13 +349,15 @@ test('身上的星雲跟著神力長大：20% 以前沒有、20% 淡淡一小塊
   assert.ok(at(0.6).swirl > 0.3 && at(0.6).swirl < 0.7 && at(0.6).tall < 0.7, '淡而矮'); for (const v of [0.8, 0.9, 1]) assert.deepEqual([at(v).foot, at(v).solid, at(v).swirl, at(v).tall], [foot[3], 1, 1, 1]); assert.ok(solid[0] < 0.6 && swirl[2] < 0.6 && tall[3] === 1);
   let last = at(0.2); for (let v = 0.2; v <= 1; v += 0.0125) { const c = at(v); for (const k of ['foot', 'solid', 'swirl', 'tall']) assert.ok(c[k] >= last[k] - 1e-9, `${v} ${k}`); last = c; } for (const k of [0.4, 0.6, 0.8]) assert.ok(at(k).foot - at(k - 0.0125).foot > at(k - 0.0125).foot - at(k - 0.2).foot, `過 ${k} 那一下要看得出來`);
 });
+// 鏡頭：主角佔畫面高度幾成（2.9 格高、離鏡頭 50 格）
+const lens = share => { const mv = new Float32Array(16), pr = new Float32Array(16); mv[14] = -50; mv[15] = 1; pr[11] = -1; pr[5] = share * 100 / A.AURA.hero; return [mv, pr]; };
 // 假的 WebGL：只記呼叫；數得出每格畫幾次、有沒有漏還
 const fakeAura = ({ fail = false, ...over } = {}) => {
   const log = [], live = new Set(), e = { log, live, t: 0, v: 0, art: { name: 'a', aura: '/a.webp', tone: [1, 0.5, 0.2] }, urls: [], look: 'full', lit: 0, heights: 0, dead: false };
   const gl = new Proxy({}, { get: (_, k) => (typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? k : (...a) => { log.push([k, ...a]); if (/^create/.test(k)) { const o = { k }; live.add(o); return o; } if (/^delete/.test(k)) live.delete(a[0]); return k === 'getUniformLocation' ? a[1] : undefined; }) });
   e.aura = A.createAura({ gl, now: () => e.t, level: () => e.v, art: () => e.art, shape: '/swirl.webp', program: () => (over.cold ? null : { p: 'P' }), look: () => e.look, lit: () => e.lit, turn: async () => {}, ground: (x, y) => { e.heights++; return over.hill ? x + y : 0; },
     bitmap: async url => { e.urls.push(url); if (fail) throw new Error('404'); return { close() {} }; }, texture: () => { const o = {}; live.add(o); return o; } });
-  e.frame = (dt = 16, pos = [10, 20, 3], alpha = 1) => { e.t += dt; log.length = 0; e.aura.step(!e.dead); e.aura.under('mv', 'pr', pos, alpha); e.aura.over('mv', 'pr', pos, alpha); return log.filter(([k]) => k === 'drawArrays').length; }; e.mask = () => { log.length = 0; e.aura.under('mv', 'pr', [10, 20, 3], 1, true); e.aura.over('mv', 'pr', [10, 20, 3], 1, true); return log.filter(([k]) => k === 'drawArrays').length; };
+  e.share = 0.22; e.frame = (dt = 16, pos = [10, 20, 3], alpha = 1) => { e.t += dt; log.length = 0; e.aura.step(!e.dead); e.aura.under(...lens(e.share), pos, alpha); e.aura.over(...lens(e.share), pos, alpha); return log.filter(([k]) => k === 'drawArrays').length; }; e.mask = () => { log.length = 0; e.aura.under(...lens(e.share), [10, 20, 3], 1, true); e.aura.over(...lens(e.share), [10, 20, 3], 1, true); return log.filter(([k]) => k === 'drawArrays').length; };
   e.run = async (n, ...a) => { let d = 0; for (let i = 0; i < n; i++) { d = e.frame(...a); if (i % 8 === 0) await new Promise(r => { setImmediate(r); }); } return d; }; return e;
 };
 test('身上的星雲每格最多三次小繪製；神力 0＝一次 WebGL 呼叫都沒有；40% 以前一次、減少動態不轉、省電與降級只留腳下也不轉（R49-6、R51）', async () => {
@@ -366,6 +368,12 @@ test('身上的星雲每格最多三次小繪製；神力 0＝一次 WebGL 呼�
     e.look = 'full'; await e.run(200); assert.equal(e.frame(16, [10, 20, 3], 0), 0, '主角躲藏（全透明）：一起不見'); e.lit = 1; await e.run(1); assert.ok(e.aura.state().glow > 0.9, '心跳：亮一下'); e.lit = 0; await e.run(120); assert.ok(e.aura.state().glow < 0.05); e.dead = true; assert.equal(await e.run(200), 0, '倒地：淡掉');
     const n = e.heights; e.dead = false; await e.run(200); const m = e.heights; await e.run(60); assert.equal(e.heights, m, '站著不動：不用重量地面'); e.frame(16, [11, 20, 3]); assert.equal(e.heights, m + 49); assert.ok(m >= n);
   } finally { console.warn = quiet; }
+});
+test('主角在畫面上越大、繞身與柔光越淡：正常距離完全不變、約 55% 以上不畫，只留腳下；負片的遮罩用同一個值；鏡頭硬切的那一格就對（正式機沉浸近鏡頭：放大成半個畫面、蓋住臉）', async () => {
+  const far = share => A.farAt(...lens(share), [10, 20, 3]); for (const v of [0.05, 0.22, 0.34]) assert.equal(far(v), 1, `${v}`); for (const v of [0.56, 0.7, 2]) assert.equal(far(v), 0, `${v}`); assert.ok(far(0.45) > 0.4 && far(0.45) < 0.6); assert.ok(far(0.4) > far(0.45) && far(0.45) > far(0.5));
+  const e = fakeAura(); e.v = 1; await e.run(200); const solid = () => { const out = []; let kind = 0; for (const [k, name, v] of e.log) if (k === 'uniform1f') { if (name === 'uKind') kind = v; if (name === 'uA') out[kind] = v; } return out; }; assert.equal(e.frame(), 3); const full = solid(); assert.ok(full[1] > 0.99 && full[2] > 0.99, '正常距離不變');
+  e.share = 0.45; assert.equal(e.frame(0), 3); const half = solid(); assert.ok(Math.abs(half[1] - full[1] * far(0.45)) < 1e-6 && Math.abs(half[2] - full[2] * far(0.45)) < 1e-6, '同一格就照新的鏡頭淡'); assert.equal(half[0], full[0], '腳下不動'); assert.equal(e.mask(), 2); assert.ok(Math.abs(solid()[2] - half[2]) < 1e-6, '遮罩用同一個值');
+  e.share = 0.6; assert.equal(e.frame(0), 1, '近鏡頭只剩腳下'); assert.equal(e.mask(), 1); e.share = 0.22; assert.equal(e.frame(0), 3, '切回來也是當格');
 });
 test('身上的就是這一輪要劈開的那張：劈完淡掉才換下一張；沒畫的時候時間不走；全部還得回去；載不到就沒有、不會一直要（R49-3）', async () => {
   const quiet = console.warn; console.warn = () => {}; try {
