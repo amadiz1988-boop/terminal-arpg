@@ -24,7 +24,7 @@ async function load(served = {}) { // 四支一起放進暫存資料夾：可以
   try { const all = {}; for (const f of [MOB, MOVE, GL, STAGE]) Object.assign(all, await import(pathToFileURL(join(dir, f)).href)); return { ...all, sheetCell(...a) { const g = all.cellSteps(...a); let r; do r = g.next(); while (!r.done); return r.value; } }; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 // 血色：色相在紅的一帶、夠紅、而且暗。近黑的線條（最亮 < 0.15）不算
-const blood = ([r, g, b]) => { const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); if (mx !== r || d < mx * 0.55 || mx < 0.15) return false; const h = 60 * (g - b) / d; return h > -18 && h < 24 && mx < 0.62; };
+const blood = ([r, g, b]) => { const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); if (mx !== r || d < mx * 0.5 || mx < 0.15) return false; const h = 60 * (g - b) / d; return h > -20 && h < 26 && mx < 0.72; };
 const solid = (rgb, w = 8, h = 8) => ({ w, h, data: new Uint8ClampedArray(Array.from({ length: w * h }, () => [...rgb, 255]).flat()) });
 // 有臉的方塊：一塊顏色，臉（兩顆黑眼睛）在 [x, y]
 const faced = (rgb, w, h, [fx, fy]) => { const p = solid(rgb, w, h); for (const dx of [-3, 3]) for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) p.data.set([10, 10, 10], ((fy + y) * w + fx + dx + x) * 4); return p; };

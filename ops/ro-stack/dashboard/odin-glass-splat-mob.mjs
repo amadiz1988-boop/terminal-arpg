@@ -47,8 +47,8 @@ export function juiceOf({ data }) {
 export function berry(data, grape = false) {
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i], g = data[i + 1], b = data[i + 2], d = r - Math.min(g, b); if (!data[i + 3] || r < Math.max(g, b) || r < 38 || d < r * (grape ? 0.12 : 0.3)) continue;
-    const h = 60 * ((g - b) / d), k = grape ? smooth(0.12, 0.25, d / r) * smooth(-75, -60, h) * smooth(60, 50, h) : smooth(0.3, 0.48, d / r) * smooth(-40, -28, h) * smooth(38, 28, h); if (k <= 0) continue;
-    const warm = smooth(12, 28, h), v = grape ? 0.42 + 0.72 * r / 255 : 0.76 + 0.24 * r / 255, to = grape ? [198, 146, 246] : [255, mix(108, 162, warm), mix(136, 78, warm)], out = to.map((c, n) => mix(data[i + n], c * v, k * 0.85)), lift = grape ? 1 : 1 + k * Math.max(0, 188 / Math.max(...out) - 1);
+    const h = 60 * ((g - b) / d), k = grape ? smooth(0.12, 0.25, d / r) * smooth(-75, -60, h) * smooth(60, 50, h) : smooth(0.3, 0.48, d / r) * smooth(-58, -42, h) * smooth(38, 28, h); if (k <= 0) continue;
+    const warm = smooth(12, 28, h), v = grape ? 0.42 + 0.72 * r / 255 : 0.76 + 0.24 * r / 255, to = grape ? [198, 146, 246] : [255, mix(108, 162, warm), mix(136, 78, warm)], out = to.map((c, n) => mix(data[i + n], c * v, k * 0.85)), lift = grape ? 1 : 1 + smooth(0, 0.3, k) * Math.max(0, 188 / Math.max(...out) - 1);
     for (let n = 0; n < 3; n++) data[i + n] = out[n] * lift;
   }
 }
