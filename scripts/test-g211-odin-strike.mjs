@@ -138,10 +138,10 @@ test('一個字一個字快速砸、最後一個最大最重、停一下再掃�
   assert.ok(Math.abs(totalShake(6, landAt(5, 6) + 2).y) > 1.7 * Math.abs(totalShake(6, landAt(2, 6) + 2).y), '「萬」震最重'); assert.ok(Math.abs(totalShake(6, landAt(5, 6) + 500).y) < 0.05, '停的時候不晃'); assert.ok(BIG_DRUM.layers[0].take > DIGIT_DRUM.layers[0].take);
 });
 // ---- 怪夠多才就緒（R32）
-test('怪要夠多：12 隻持續 0.5 秒才出現、8 隻以下持續 1.5 秒才收；11 隻不出現；來回跳動不會忽隱忽現（R32）', () => {
+test('怪要夠多：12 隻當場就能斬（R47-4，換圖後第一刀不能沒反應）、8 隻以下持續 1.5 秒才收；11 隻不行；來回跳動不會忽開忽關（R32）', () => {
   const run = list => { const g = K.crowdGate(), out = []; let t = 0; for (const [count, ms] of list) for (let k = 0; k < ms; k += 50) { out.push(g.update(count, t)); t += 50; } return out; }; assert.deepEqual(K.STRIKE.crowd.show, 12); assert.deepEqual(K.STRIKE.crowd.hide, 8);
-  assert.ok(run([[11, 5000]]).every(v => !v)); const on = run([[12, 1000]]); assert.equal(on.indexOf(true) * 50, 500); assert.ok(run([[12, 400], [11, 100], [12, 400], [11, 100]]).every(v => !v), '沒撐滿 0.5 秒不算'); const flips = a => a.filter((v, i) => i && v !== a[i - 1]).length;
-  assert.equal(flips(run([[14, 600], ...Array.from({ length: 30 }, (_, i) => [i % 2 ? 12 : 7, 400])])), 1, '跳動不閃'); const off = run([[14, 600], [7, 2000]]); assert.equal(off.lastIndexOf(true) * 50, 600 + 1450); assert.ok(run([[14, 600], [8, 9000]]).at(-1), '剛好 8 隻還留著');
+  assert.ok(run([[11, 5000]]).every(v => !v)); assert.ok(run([[12, 1000]]).every(Boolean), '一夠就行'); assert.deepEqual(run([[11, 100], [12, 50]]), [false, false, true]); const flips = a => a.filter((v, i) => i && v !== a[i - 1]).length;
+  assert.equal(flips(run([[14, 600], ...Array.from({ length: 30 }, (_, i) => [i % 2 ? 12 : 7, 400])])), 0, '跳動不閃'); const off = run([[14, 600], [7, 2000]]); assert.equal(off.lastIndexOf(true) * 50, 600 + 1450); assert.ok(run([[14, 600], [8, 9000]]).at(-1), '剛好 8 隻還留著');
 });
 test('碎：由起筆往收筆依序剝落，大塊先小塊後；2～3 塊衝過鏡頭（R10-4）', () => {
   let bigRush = 0; for (const deg of [20, 50, 135, 250, 300]) { const L = K.fitSlash(stroke(215, 466, deg, 300), 430, 932, K.rng(deg)), { big } = K.strikeMesh(L, K.rng(deg + 1), { hero: [215, 480] }), rows = new Map(); for (let i = 0; i < big.length; i += 19) rows.set(`${big[i + 2]},${big[i + 3]}`, { u: K.onLine(L, big[i + 2], big[i + 3]).u, at: big[i + 17], dur: big[i + 18], z: big[i + 9] });

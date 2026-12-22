@@ -35,7 +35,7 @@ export const STRIKE = Object.freeze({
   soundMs: 5000, // 音檔也備好才算可以出招；網路太慢最多等這麼久（之後才到的，那一拍還沒過就補響）
   holdMs: 90000, // 手指停在畫面上完全不動這麼久＝當作已經放開（漏掉放手事件時的保底：不會一直停在負片裡）
   startPx: 8, minPx: 70, // 手勢（R28-B、R29）：移動超過幾 px 才算開始劃（以下＝點一下）；放手時總長不到幾 px＝不施展、不耗神力。沒有速度門檻、沒有時間上限
-  crowd: Object.freeze({ show: 12, hide: 8, showMs: 500, hideMs: 1500, everyMs: 250 }), // ★ 怪要夠多才值得出招（R32）：畫面上可打的一般怪 ≥show 隻持續 showMs 才出現就緒提示、才能出招；<hide 隻持續 hideMs 才收掉；多久數一次
+  crowd: Object.freeze({ show: 12, hide: 8, showMs: 0, hideMs: 1500, everyMs: 250 }), // ★ 怪要夠多才值得出招（R32）：畫面上可打的一般怪 ≥show 隻持續 showMs 才能出招（0＝一夠就行，R47-4）；<hide 隻持續 hideMs 才收掉（兩個門檻隔開，不會忽開忽關）；多久數一次
   focal: 937, slowMs: 33, // 透視焦距（css px，畫面短邊 430 時）；連續這麼慢就降一級
 });
 // 碎片：板塊大小倍率（越大塊數越少）、晶屑、光線各幾個。使用者選定大塊的那版（R25）；刀口與主角周圍要乾淨
@@ -598,7 +598,7 @@ export function installStrike(env) {
   const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; heart.fill(middle().full); heart.drop(now()); level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子
   const api = {
     charge(v, quiet = false) { // 神力 0～1；quiet：只是畫面剛回來、不是剛打倒怪（過關也不跳）
-      const was = level; level = clamp(Number(v) || 0); if (level > 0) { first(); watchOn(); } if (level >= STRIKE.preload) ensure(); else { gate.reset(); if (R || !level) rest(); } tell();
+      const was = level; level = clamp(Number(v) || 0); if (level > 0) { first(); watchOn(); } if (level >= STRIKE.preload) { ensure(); gate.update(prey(), now()); } else { gate.reset(); if (R || !level) rest(); } tell(); // 當場數：換圖後畫出來的第一格就能斬，不等下一次輪到（那段時間劃下去會變成轉鏡頭）
       const i = quiet || S || level <= was || level >= 1 ? -1 : STEP.at.findLastIndex(k => was < k && level >= k); if (i >= 0 && prog.pulse?.checked && !call(env.hidden) && !call(env.side)) heart.step(i, now());
     },
     armed: () => open && level >= 1 && !S && !call(env.side), busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') { S.pts = local(pts); S.moved = now(); } }, end(kind, pts) { if (S?.mode !== 'draw') return null; if (kind === 'strike' && prey() >= STRIKE.crowd.hide) { const r = release(pts); call(env.onCast, r); return r; } letGo(); return null; }, // 太短、取消、放手時怪不夠多：縮回去、不送指令、神力還在
