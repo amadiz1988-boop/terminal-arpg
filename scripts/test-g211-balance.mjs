@@ -9,7 +9,7 @@ import { test } from 'node:test';
 const read = file => readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard', file), 'utf8'), SOURCE = read('odin-balance.mjs'), FEED = read('odin-balance-feed.mjs');
 let seq = 0;
 const load = (from, to, source = SOURCE) => { if (from !== undefined) assert.equal(source.split(from).length, 2, `變異錨點要剛好一處：${from}`); const text = from === undefined ? source : source.replace(from, () => to); return import(`data:text/javascript;base64,${Buffer.from(`${text}\n// ${seq++}`).toString('base64')}`); };
-const F = 1000 / 60, LAST = 5, KNOBS = ['glow', 'shadow', 'glassFine', 'rain', 'dof', 'glass', 'lamps'];
+const F = 1000 / 60, LAST = 4, KNOBS = ['glow', 'shadow', 'glassFine', 'rain', 'dof', 'glass', 'lamps'];
 // cost(級, 開始後幾毫秒)＝這一格幾毫秒；events：[幾毫秒, (平衡器, 現在) => …]；each：每格看一次
 function run(mod, { phone = true, cost = () => F, seconds, events = [], each = () => {}, b = null, start = 5000 }) {
   const log = []; b ??= mod.createBalance({ phone, onLevel: (level, why, at) => log.push({ level, why, at: at - start }) });

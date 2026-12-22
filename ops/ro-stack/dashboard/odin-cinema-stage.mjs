@@ -145,7 +145,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   let pickWas = null;
   return {
     hooks,
-    frame: tick => { if (director().on()) optics(tick); },
+    frame: tick => { if (director().on()) optics(tick); else skyDome.rest(tick); },
     // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
     // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。
     warm() { if (!dof && install()) dof.set(false); },
