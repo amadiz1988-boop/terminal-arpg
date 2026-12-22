@@ -374,6 +374,7 @@
     "odin-sight-states.mjs",
     "odin-map-cells.mjs",
     "odin-mob-hpbar.mjs",
+    "odin-mob-swarm.mjs",
     "odin-rbl-adapter.mjs",
     "odin-rbl-bundle/ThreadEventHandler.js",
     "odin-rbl-bundle/granny-ro.wasm.esm.js",

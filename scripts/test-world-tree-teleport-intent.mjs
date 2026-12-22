@@ -135,7 +135,7 @@ test('free return: any World Tree return to g8l_hub costs 0 and the Web shows no
   }
   assert.doesNotMatch(dash('world-tree-return.mjs'), /費用|Zeny|cost/i, '「回世界樹」 shows no fee');
   assert.match(playerPageSource().replace(/\r\n/g, '\n'), /\$\('#worldMapConfirmCost'\)\.textContent = '傳送費用：免費';/, 'town confirm says free');
-  assert.match(read('../ops/ro-stack/dashboard.mjs'),
+  assert.match(read('../ops/ro-stack/persistent-agent/player-world-map-projection.mjs'),
     /cost: decision\.cost \?\? worldMapTeleportCost\(\{ kind: row\.kind, currentMap, baseLevel, minLevel: row\.minLevel \}\)/);
 });
 

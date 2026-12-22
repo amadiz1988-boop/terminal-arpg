@@ -26,6 +26,7 @@ import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
+import { isCave, setSkyCave } from './odin-gfx-sky.mjs';
 import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipCrop, pipRect, eyeProjection } from './odin-hunt-director.mjs';
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
@@ -52,7 +53,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // iphone-hang 17:15（一按沉浸就卡死）：進場後第一次畫子畫面／分格各記一筆（step pip1／comic1），下次卡死看得到死在哪一步。
   // iphone-hang 18:00：主畫布實際的多重取樣數（gl.SAMPLES 問的是目前綁的繪製緩衝，所以只在綁著預設緩衝時問、記下來；切全螢幕／視窗時畫布換大小，同樣在水位列裡）
   let samples = null;
-  const canvasSamples = () => { const g = Renderer.gl; try { if (g && !g.getParameter(g.DRAW_FRAMEBUFFER_BINDING)) samples = g.getParameter(g.SAMPLES); } catch { /* lost */ } return samples; };
+  const canvasSamples = (at => () => { const g = Renderer.gl; try { const size = g ? `${g.drawingBufferWidth}x${g.drawingBufferHeight}` : ''; if (g && size !== at && !trackGlState(g).fb) { samples = g.getParameter(g.SAMPLES); at = size; } } catch { /* lost */ } return samples; })(''); // 海量怪 R3：繪製緩衝讀 odin-gfx 記下的值、SAMPLES 只在畫布換大小時問（每次問 gl.getParameter 會同步等 GPU，群怪時 43～80 ms/s）
   let firstPip = false, firstComic = false;
   // iphone-hang 17:15：全螢幕（odin-fs）穩定 WARM_MS、沒開沉浸時，等一個閒置時段先編好沉浸要用的著色器（景深 cinema.warm、合成 panes.prepare；只編譯，不配置緩衝），
   // 按下時不再同步編譯。一次性（同 odin-rbl-stage lookIdle 的閒置寫法）；沒等到就照舊在按下時編。
@@ -70,7 +71,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   let pip = null, pipShown = false, pipAt = null, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
   // 每個頂點 9 個 float、前 3 個是世界座標 [x, −高, y]，同 Altitude.js:219 的換算）。導演用它判樹冠與近物（tops），取代「可走格估」。包 init 不改 vendor。
-  let top = null, topW = 0, cave = false; // cave：這張圖是不是洞穴類（enclosed，換圖時算一次，Altitude 已就緒）
+  let top = null, topW = 0, cave = false; // cave：這張圖是不是洞穴類（isCave：climateOf 室內且非建築室內，或 enclosed；換圖時算一次，Altitude 已就緒）
   const init = Models.init;
   Models.init = function hookedInit(gl, data) {
     try {
@@ -79,7 +80,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       top = w > 0 && w <= 2048 && h <= 2048 ? new Float32Array(w * h).fill(-1e9) : null; topW = w;
       if (top) for (let i = 0; i + 2 < b.length; i += 9) { const x = Math.round(b[i]), y = Math.round(b[i + 2]); if (x >= 0 && y >= 0) { const k = y * w + x; if (-b[i + 1] > top[k]) top[k] = -b[i + 1]; } }
     } catch { top = null; }
-    try { cave = enclosed(Altitude.width, Altitude.height, (x, y) => Altitude.getCellHeight(x, y), (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)); } catch { cave = false; }
+    let shut = false; try { shut = enclosed(Altitude.width, Altitude.height, (x, y) => Altitude.getCellHeight(x, y), (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)); } catch { shut = false; }
+    cave = isCave(String(MapRenderer.currentMap ?? '').replace(/\.(gat|rsw)$/i, ''), { building: DB.isIndoor(MapRenderer.currentMap) === true, enclosed: shut }); setSkyCave(MapRenderer.currentMap, cave); // 12/17 cave-nebula：洞穴＝地下城規則或幾何（中控 12/17 之三）
     droneJob(data?.buffer);
     return init.call(this, gl, data);
   };

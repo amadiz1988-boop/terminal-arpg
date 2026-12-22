@@ -32,7 +32,7 @@ const ANCHORS = [
 ];
 
 test('dashboard.mjs：本 PR 新增的行不帶 CR（git diff --check 不報 trailing whitespace）', () => {
-  const lines = (read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/player-settings.mjs')).split('\n');
+  const lines = (read('ops/ro-stack/dashboard.mjs') + '\n' + read('ops/ro-stack/player-settings.mjs') + '\n' + read('ops/ro-stack/state-route.mjs')).split('\n');
   for (const anchor of ANCHORS) {
     const hits = lines.filter((line) => line.includes(anchor));
     assert.ok(hits.length >= 1, `找不到錨點：${anchor}`);

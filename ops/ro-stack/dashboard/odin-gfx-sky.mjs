@@ -86,7 +86,8 @@ export function timeOfDay(elev, morning = false) {
 //   （git grep 0 筆），所以照台服常識：天津（amatsu）、崑崙、洛陽＝櫻花；斐揚（payon）、斐揚森林、休格（hugel）＝楓葉；尼芙菲姆、古城外圍＝濃霧。
 const INDOOR = /(?:_in\d*$|^in_|_in_|_dun\d*$|_dun_|^.+_tower\d*$|_cas\d+$|^que_|^job_|^gld_dun|^alde_alche|^sec_|^tha_t\d|_maze|_church$|_castle$)/;
 // 代號沒有 _dun／_in 的洞穴與地下（使用者 12/17：普隆德拉地下水道 prt_sewb1 起霧全白）。對本服 conf/maps_athena.conf 1265 張逐張挑出。
-const UNDERGROUND = /^(?:prt_sewb\d|prt_prison|prt_pri00|\w+_[dm]z?0\d_?i[ab]?$|anthell|orcsdun|moc_pryd|moc_para|moro_cav|gl_prison|gl_sew|gl_cas0|gl_knt|treasure|gefenia|abbey0|abyss_0|thor_v0|thana_|juperos_0|jupe_|clock_01|c_tower|ra_san0|ecl_tdun|cave$|silk_lair|cmd_bhole|lhz_cube|lhz_d_|kh_kiehl|un_bunker|un_bk|ver_tunn|rockmi|mjo_wst|sp_cor|sp_rudus\d|iz_int\d*$|iz_ac0)/;
+// 12/17 cave-nebula：rAthena 放在 npc/re/mobs/dungeons 的露天地下城（glast_01、gl_chyard、gl_step、moro_vol、nameless_n、odin_tem01～03）也算（工作單「地下城 100% 是洞穴」）。
+const UNDERGROUND = /^(?:glast_01|gl_chyard|gl_step|moro_vol|nameless_n|odin_tem|prt_sewb\d|prt_prison|prt_pri00|\w+_[dm]z?0\d_?i[ab]?$|anthell|orcsdun|moc_pryd|moc_para|moro_cav|gl_prison|gl_sew|gl_cas0|gl_knt|treasure|gefenia|abbey0|abyss_0|thor_v0|thana_|juperos_0|jupe_|clock_01|c_tower|ra_san0|ecl_tdun|cave$|silk_lair|cmd_bhole|lhz_cube|lhz_d_|kh_kiehl|un_bunker|un_bk|ver_tunn|rockmi|mjo_wst|sp_cor|sp_rudus\d|iz_int\d*$|iz_ac0)/;
 const DESERT = /^(?:morocc|moc_|veins|ve_fild|cmd_fild0[5-9])/;
 const SNOW = /^(?:xmas|rachel|ra_fild|ra_temple|odin_tem|lutie|ice_)/;
 const TROPIC = /^(?:comodo|cmd_fild|umbala|um_fild|ayothaya|ayo_fild|amatsu|ama_fild|brasilis|bra_fild|dewata|dew_fild|malaya|ma_fild)/;
@@ -206,9 +207,9 @@ export function weatherAt(map, ms) {
 export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12 * Math.sin(t * 0.53 + 1.7) + 0.08 * Math.sin(t * 1.37 + 0.4));
 
 // 整體環境：map＋伺服器時刻 → 太陽方向、時段色、天氣、風。室內＝正午、無天氣（照原廠樣子），只留玩家火把。
-export function environment(map, ms, forcedKind = null) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）
+export function environment(map, ms, forcedKind = null, cave = false) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）；cave：isCave 的結果（洞穴沒有天氣）
   const climate = climateOf(map);
-  if (climate === 'indoor') return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
+  if (climate === 'indoor' || cave === true) return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
   const sun = gameSun(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
   let weather = weatherAt(map, ms);
   if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: wetOf(WEATHER[forcedKind].rain), puddle: pool(WEATHER[forcedKind].rain, Infinity) };
@@ -223,7 +224,27 @@ export function windowsLit(ms, night) {
   return late * Math.min(1, night * 1.4);
 }
 // 同一晚固定（同一扇窗整晚亮或不亮）：以「遊戲日，中午換日」當種子。
-export const nightSeed = ms => gameDay(ms - GAME_DAY / 2) % 997 / 997;
+// 12/17 cave-nebula：「第幾晚」只由這一個函式決定（遊戲日、中午換日：跨遊戲午夜仍是同一晚；中控 12/17 16:10 改用 gameDay）。
+export const nightOf = ms => gameDay(ms - GAME_DAY / 2);
+export const nightSeed = ms => nightOf(ms) % 997 / 997;
+
+// 星雲天空（使用者 12/17「洞穴看不到天空…漂亮的星雲，不要太亮…真實的那種」；野外晚上也用）。
+// 洞穴＝「climateOf 室內且不是建築室內（DB.isIndoor）」或 enclosed()（中控 12/17 之三）。
+export const isCave = (map, { building = false, enclosed = false } = {}) => (climateOf(map) === 'indoor' && building !== true) || enclosed === true;
+// 洞穴的星雲只看地圖名（永久固定）：怪物最高等級 ≥120 的洞穴（public/ro/data/map-info.json fullLevelRange；test-g211-cave-nebula.mjs 逐張比對）用 tarantula，其餘三張平均分。
+export const HIGH_CAVES = new Set(('abbey01 abbey02 abbey03 abyss_01 abyss_02 abyss_03 dic_dun01 dic_dun02 dic_dun03 ecl_tdun01 ecl_tdun02 ecl_tdun03 ein_dun03 gefenia01 gefenia02 gefenia03 ' +
+  'gefenia04 gl_cas02 gl_in01 gl_knt01 gl_knt02 glast_01 juperos_02 lasa_dun02 lasa_dun03 lhz_dun01 lhz_dun02 lhz_dun03 mag_dun03 moro_vol nameless_n odin_tem01 odin_tem02 odin_tem03 oz_dun01 ' +
+  'oz_dun02 pay_dun04 prt_maze03 ra_san01 ra_san02 ra_san03 ra_san04 ra_san05 tha_t07 tha_t08 tha_t09 tha_t10 tha_t11 tha_t12 thor_v01 thor_v02 thor_v03 ver_tunn').split(' '));
+// 這張圖是不是洞穴（odin-hunt-stage 換圖時（Models.init）用 isCave＋enclosed＋DB.isIndoor 算好放這裡）；還沒算到這張圖時照地圖名的規則（isCave 不含 enclosed）。
+let cavePlace = { map: '', cave: false };
+const mapKey = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
+export function setSkyCave(map, cave) { cavePlace = { map: mapKey(map), cave: cave === true }; }
+export const skyCaveOf = map => (mapKey(map) === cavePlace.map ? cavePlace.cave : isCave(mapKey(map)));
+export const CAVE_NEBULAE = Object.freeze(['trifid', 'cathead', 'cliffs']), WILD_NEBULAE = Object.freeze(['trifid', 'cathead', 'cliffs', 'tarantula', 'pillars', 'yso']);
+export const LION_CHANCE = 0.05; // 野外：每張圖每晚各自獨立 5% 是「天上一顆眼睛」（lion）
+export const caveNebula = map => { const m = String(map ?? '').toLowerCase(); return HIGH_CAVES.has(m) ? 'tarantula' : CAVE_NEBULAE[Math.floor(unit('nc', m) * 3)]; };
+// 野外晚上那張：地圖名＋nightOf（同圖同晚所有玩家同一張、重整不變、隔晚重算）。
+export const wildNebula = (map, night) => { const m = String(map ?? '').toLowerCase(); return unit('nl', m, night) < LION_CHANCE ? 'lion' : WILD_NEBULAE[Math.floor(unit('nw', m, night) * 6)]; };
 
 // 煙火（使用者 12/10：「偶爾在晴天晚上放」「不用等活動」）：每個遊戲晚上一格，80% 機率放一場、每場 30～60 秒、開場時刻在日落～23:00（遊戲時刻）內隨機；
 // 開場與收場時這張圖都是晴天（不在過渡中）才放。種子＝地圖名＋格號（同一張圖所有玩家同一刻看到同一場，同天氣段做法）。
