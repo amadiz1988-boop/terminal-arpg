@@ -44,7 +44,7 @@ const MUTANTS = [
   ['只試 5 格', 'dist: Object.freeze([5, 6, 4])', 'dist: Object.freeze([5])'],
   ['鏡片 90 → 75', 'fov: 90,', 'fov: 75,'],
   ['一段轉 80 → 140°', 'sweep: 80, sky:', 'sweep: 140, sky:'],
-  ['一段可以 4 秒就切', 'len: UPSHOT.ms, min: UPSHOT.ms, push: false, pitch', 'len: UPSHOT.ms, min: 4000, push: false, pitch'],
+  ['一段可以 4 秒就切', 'len: UPSHOT.ms, min: UPSHOT.ms, push: 0, pitch', 'len: UPSHOT.ms, min: 4000, push: 0, pitch'],
   ['一段 5 → 8 秒', 'reach: 20, open: 4 }), ms: 5000,', 'reach: 20, open: 4 }), ms: 8000,'],
   ['洞穴佔比 0.2 → 0.05', 'share: Object.freeze([0.2, 0.12])', 'share: Object.freeze([0.05, 0.12])'],
   ['野外佔比 0.12 → 0.3', 'share: Object.freeze([0.2, 0.12])', 'share: Object.freeze([0.2, 0.3])'],

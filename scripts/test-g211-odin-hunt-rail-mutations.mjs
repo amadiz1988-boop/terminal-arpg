@@ -36,7 +36,7 @@ const MUTANTS = [
   ['滑的路不看樹', DIRECTOR, "if (high < 0.2 || (high < 6 && !stand(v.eye)) || tops(Math.round(v.eye[0]), Math.round(v.eye[1])) > high) { miss = 'wall'; return true; }", ''],
   ['滑到一半景深還開著', DIRECTOR, 'return age < go.ms ? soft(go.dof, 1 - age / 400) :', 'return age < go.ms ? go.dof :'],
   ['分格主格的鏡片慢半拍', FLIGHT, 'if (!lens) fov = chan(goal.fov);', ''],
-  ['分格主格也慢慢推近', DIRECTOR, 'min: HUNT.subBeatMs, push: false, view: main,', 'min: HUNT.subBeatMs, view: main,'],
+  ['分格主格也慢慢推近', DIRECTOR, 'min: HUNT.subBeatMs, push: 0.25, view: main,', 'min: HUNT.subBeatMs, view: main,'],
   ['小視窗：主角小到看不見才開', DIRECTOR, 'see.size < HUNT.pipOpen || (!see.clear && !home);', 'see.size < 0.02;'],
   ['主角走出畫面也不跟（不先起步）', DIRECTOR, '|| (rush && take.push && hold >= HUNT.subBeatMs)', ''],
 ];
