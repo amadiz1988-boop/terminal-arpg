@@ -29,16 +29,17 @@ export function farAt(mv, pr, pos) {
 export const AURA_GLSL = {
   AURA_VS: `#version 300 es
 precision highp float; uniform mat4 uMV, uPR; uniform vec3 uAt; uniform vec4 uSize; uniform float uKind, uOrbit, uTime, uH[49]; out vec2 vP, vB; flat out vec4 vG, vK; out float vZ;
-vec4 hash4(float n) { return fract(sin(n * vec4(12.9898, 78.233, 37.719, 9.151)) * 43758.5453); }
+uint mixed(uint n) { n = (n ^ (n >> 15)) * 2246822519u; n = (n ^ (n >> 13)) * 3266489917u; return n ^ (n >> 16); }
+vec4 hash4(float f) { uint n = uint(f) * 4u + 1301u; return vec4(mixed(n) & 0xffffffu, mixed(n + 1u) & 0xffffffu, mixed(n + 2u) & 0xffffffu, mixed(n + 3u) & 0xffffffu) / 16777215.; } // 整數亂數：每張顯示卡排出來的雲都一樣
 vec3 path(float s, float lane, float lift, float wob) { // 軌道：s 0 頭（濃、在胸口）→ 1 尾（散、在腳邊）；回傳離主角腳下多遠（東、高、北），單位格
   float a = uOrbit - s * 5.7 + wob; return vec3(cos(a), 0., sin(a)) * (mix(1.02, 1.5, s) + lane * .5) + vec3(0., (mix(1.75, .22, pow(s, .8)) + lift + .2 * sin(a + 1.)) * uSize.x, 0.); }
 void main() { vec4 v; vG = vK = vec4(0.); vZ = 0.; vB = vec2(9.); mat3 m = mat3(uMV); int c = gl_VertexID / 6, k = gl_VertexID % 6; ivec2 e = ivec2(k == 1 || k == 2 || k == 4 ? 1 : 0, k == 2 || k == 4 || k == 5 ? 1 : 0);
   if (uKind < .5) { ivec2 g = ivec2(c % 6, c / 6) + e; vP = vec2(g) / 3. - 1.; // 腳下：6×6 格的網，每個點貼著地面的高低（uH＝比主角腳下高幾格）；uSize.x 半徑
     v = uMV * vec4(uAt + vec3(vP.x * uSize.x, -.03 - uH[g.y * 7 + g.x], vP.y * uSize.x), 1.); }
   else { float n = float(gl_InstanceID); vec2 q = vec2(e) * 2. - 1.; vec3 p; // 繞身：uSize.x 多高（長大時）、uSize.y 這一批畫前面（1）還是背後（−1）
-    if (uKind > 1.5) { vec4 h = hash4(n + 3.7), g = hash4(n + 91.3); float s = pow(h.x, 1.3); p = path(s, (h.y - .5) * 2.2, (h.z - .5) * 1.3, .3 * sin(uTime * .17 + g.x * 6.28)); // 星點：大小、亮度不一，慢慢閃
+    if (uKind > 1.5) { vec4 h = hash4(n + 400.), g = hash4(n + 500.); float s = pow(h.x, 1.3); p = path(s, (h.y - .5) * 2.2, (h.z - .5) * 1.3, .3 * sin(uTime * .17 + g.x * 6.28)); // 星點：大小、亮度不一，慢慢閃
       vP = q; vK = vec4((.35 + .65 * pow(.5 + .5 * sin(uTime * mix(.9, 2.6, g.z) + g.w * 6.28), 1.5)) * mix(1., .55, s), 0., 0., 0.); v = uMV * vec4(uAt + vec3(p.x, -p.y, p.z), 1.); vZ = (m * vec3(p.x, 0., p.z)).z; v.xy += q * mix(.028, .085, g.y * g.y * g.y) * mix(.85, 1.2, smoothstep(-1.2, 1.2, vZ)); }
-    else { q.x = float(c + e.x) / ${SEG / 2}. - 1.; vec4 h = hash4(n + 1.), g = hash4(n + 57.); bool silk = mod(n, 4.) > 2.5; float s = pow((n + h.x * .9) / ${PUFFS}., 1.25), w = .24 * sin(uTime * .19 + h.y * 6.28) + (h.z - .5) * .1, lane = h.z - .5, lift = (h.w - .5) * .7; // 頭那一端排得密；每團快慢略不同，會互相錯開
+    else { q.x = float(c + e.x) / ${SEG / 2}. - 1.; vec4 h = hash4(n), g = hash4(n + 100.); bool silk = mod(n, 4.) > 2.5; float s = pow((n + h.x * .9) / ${PUFFS}., 1.25), w = .24 * sin(uTime * .19 + h.y * 6.28) + (h.z - .5) * .1, lane = h.z - .5, lift = (h.w - .5) * .7; // 頭那一端排得密；每團快慢略不同，會互相錯開
       p = path(s, lane, lift, w); vec3 p2 = path(s - .02, lane, lift, w), p3 = path(s - .06, lane, lift, w); vec2 go = (m * vec3(p2.x - p.x, p.y - p2.y, p2.z - p.z)).xy, g3 = (m * vec3(p3.x - p2.x, p2.y - p3.y, p3.z - p2.z)).xy; float len = length(go), along = smoothstep(0., .11, len); vec2 dir = len > 1e-4 ? go / len : vec2(1., 0.), d3 = normalize(g3 + 1e-5); // 順著軌道在畫面上的走向拉長；走向再往前變多少＝彎度
       float z = mix(.55, 1.05, g.x) * mix(1.2, .85, s), bend = silk ? clamp((dir.x * d3.y - dir.y * d3.x) * 2.6, -1.4, 1.4) * along : 0.; vec2 r = z * (silk ? vec2(mix(.8, 1.9, along), mix(.3, .62, g.w)) : vec2(mix(1., 1.7, along), mix(1., .66, along))), o = q * r;
       o.y = o.y * (silk ? mix(.55, 1.15, .5 + .5 * sin(q.x * 2.3 + g.z * 6.28)) : 1.) + bend * r.x * .42 * q.x * q.x; // 雲絲：彎的、粗細不一
