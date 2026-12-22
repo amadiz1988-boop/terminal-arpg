@@ -18,6 +18,7 @@ export const SPLAT_FS = [
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }', // 同 odin-glass-glsl.mjs hu、h1
   'float h2(int a, int b) { return float(hu(uint(a) * 1597334677U ^ uint(b) * 3812015801U) >> 8) / 16777216.0; }',
   'float vn(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i.x, i.y * 57 + s), h2(i.x + 1, i.y * 57 + s), f.x), mix(h2(i.x, i.y * 57 + 57 + s), h2(i.x + 1, i.y * 57 + 57 + s), f.x), f.y); }',
+  'float bell(float x) { return exp(-x * x); }', // 平方自己乘：負數的 pow() 沒有定義，手機顯示卡會算出壞值
   'void lay(vec3 c, float a) { a = clamp(a, 0.0, 1.0); o = vec4(c * a, a) + o * (1.0 - a); }',
   'void glaze(vec3 c, float a, float k) { o = vec4(c * min(1.0, a * k), a) + o * (1.0 - a); }', // 糖漿薄層：顏色比遮蓋多（k > 1），暗的地面上也是乾淨的糖果色，不會變濁
   'vec3 pale(vec3 c, float k) { return mix(c, vec3(1.0), k); }',
@@ -33,7 +34,7 @@ export const SPLAT_FS = [
   '  o = vec4(0.0); int k = vI * 10, sd = int(uS[k + 4].x * 9973.0) + 7; vec4 A = uS[k], C = uS[k + 1], D = uS[k + 2], T = uS[k + 3], E = uS[k + 4], M = uS[k + 5], N = uS[k + 6], G = uS[k + 7], F = uS[k + 8], J = uS[k + 9];',
   '  vec2 asp = vec2(uAspect, 1.0), q = vUv * asp, d0 = q - A.xy; vec3 col = C.rgb; float aa = uPx, seed = E.x * 6.2831853, wiped = uWipeOn > 0.5 ? smoothstep(0.58, 0.82, texture(uWipe, vUv).r + F.z) : 0.0;',
   // 撞上那一下：玻璃上一圈很快散掉的漣漪（把後面的景推開一點點）
-  '  if (vBody == 0) { if (N.w >= 0.0 && N.w < 0.26) { float w = N.w / 0.26, r0 = max(N.x, A.z), dd = length(d0), ring = exp(-pow((dd - r0 * (1.0 + 1.5 * w)) / (r0 * 0.20), 2.0)) * (1.0 - w); if (ring > 0.02) lay(texture(uScene, vUv - d0 / max(dd, 1e-4) / asp * ring * 0.012).rgb + 0.10 * ring, min(1.0, ring * 1.6)); }',
+  '  if (vBody == 0) { if (N.w >= 0.0 && N.w < 0.26) { float w = N.w / 0.26, r0 = max(N.x, A.z), dd = length(d0), ring = bell((dd - r0 * (1.0 + 1.5 * w)) / (r0 * 0.20)) * (1.0 - w); if (ring > 0.02) lay(texture(uScene, vUv - d0 / max(dd, 1e-4) / asp * ring * 0.012).rgb + 0.10 * ring, min(1.0, ring * 1.6)); }',
   // 滑過的痕：薄薄一層糖果色，中間濃、往兩邊化開（沒有框線），粗細不勻、有一絲絲順著滑的方向；上面乾得早，最後剩幾顆小珠子
   '  if (T.w > 0.003 && q.y < J.w + T.z && q.y > A.y - 0.01) { float down = max(T.y - q.y, 0.0), all = max(J.w - A.y, 1e-3), s = clamp((J.w - q.y) / all, 0.0, 1.0);',
   '    float mid = T.x + 0.010 * (sin(14.0 * down + seed) - sin(seed)) + 0.004 * (sin(37.0 * down + E.x * 40.0) - sin(E.x * 40.0)) + F.w * smoothstep(0.25, 1.0, s), dx = q.x - mid;',
@@ -42,7 +43,7 @@ export const SPLAT_FS = [
   '    float in1 = smoothstep(1.0, 0.15, abs(dx) / max(w, 1e-4)) * hole * (1.0 - wiped) * (0.42 + 0.40 * streak + 0.36 * lump);',
   '    if (in1 > 0.003) { glaze(pale(col, 0.20) * uLit, in1 * 0.34 * (0.35 + 0.65 * min(1.0, thin * 1.6)), 1.4); lay(vec3(1.0), in1 * smoothstep(0.72, 0.95, streak) * smoothstep(0.5, 0.8, lump) * 0.45 * thin); }',
   '    float cell = floor(down / 0.030), bx = (h2(int(cell), sd) - 0.5) * T.z * 1.2, by = T.y - (cell + 0.5 + 0.5 * (h2(int(cell), sd + 1) - 0.5)) * 0.030, br = T.z * mix(0.10, 0.27, h2(int(cell), sd + 2)) * step(0.55, h2(int(cell), sd + 3)) * smoothstep(0.0, 0.25, T.w) * smoothstep(0.02, 0.10, by - A.y) * smoothstep(J.w + 0.02, J.w - 0.02, by);',
-  '    if (br > 0.0008) { vec2 bd = (q - vec2(mid + bx, by)) / br; float r2 = dot(bd, bd); if (r2 < 1.3) { float ins = clamp((1.0 - sqrt(r2)) * br / aa + 0.5, 0.0, 1.0) * (1.0 - wiped); lay(gel(bd * min(1.0, inversesqrt(max(r2, 1e-4)) * 1.0), sqrt(max(0.0, 1.0 - r2)), col, br), ins * 0.92); lay(vec3(1.0), ins * shine(bd)); } } }',
+  '    if (br > 0.0008) { vec2 bd = (q - vec2(mid + bx, by)) / br; float r2 = dot(bd, bd); if (r2 < 1.3) { float ins = clamp((1.0 - sqrt(r2)) * br / aa + 0.5, 0.0, 1.0) * (1.0 - wiped); lay(gel(bd * min(1.0, inversesqrt(max(r2, 1e-4))), sqrt(max(0.0, 1.0 - r2)), col, br), ins * 0.92); lay(vec3(1.0), ins * shine(bd)); } } }',
   // 手指抹開的那一筆：順著手指方向一絲絲、很快淡掉
   '  if (F.x > 0.01) { vec2 u = G.zw - G.xy, p = q - G.xy; float L = max(length(u), 1e-4), h = clamp(dot(p, u) / (L * L), 0.0, 1.0), off = dot(p, vec2(-u.y, u.x)) / L, ds = length(p - u * h), r = F.y * mix(1.0, 0.55, h);',
   '    float a = smoothstep(r, r * 0.55, ds) * F.x * mix(0.75, 0.30, h) * (0.45 + 0.75 * vn(vec2(off * 420.0, h * 3.0), sd + 17)); lay(pale(col, 0.24) * uLit, a * 0.75); }',
@@ -50,7 +51,7 @@ export const SPLAT_FS = [
   // 場：f 總和（1＝邊）、g 梯度、rl 附近那顆圓多大
   '  float f = 0.0, rl = 0.0; vec2 g = vec2(0.0);',
   '  for (int j = 0; j < 12; j++) { vec4 b = uB[vI * 12 + j]; if (b.z <= 0.0) break; vec2 d = q - b.xy; d.y /= b.w; float dd = dot(d, d) + 1e-7, w = b.z * b.z / dd; f += w; rl += w * b.z; g += vec2(d.x, d.y / b.w) * w / dd; }',
-  '  rl /= max(f, 1e-5); float gl = max(length(g), 1e-5), sdf = (f - 1.0) / (2.0 * gl) * mix(1.0, 1.0 / max(f, 1.0), 0.0); vec2 away = g / gl;', // sdf：離邊多遠（裡面正）；away：往外
+  '  rl /= max(f, 1e-5); float gl = max(length(g), 1e-5), sdf = (f - 1.0) / (2.0 * gl); vec2 away = g / gl;', // sdf：離邊多遠（裡面正）；away：往外
   // 影子：光從左上來，右下露出一圈（紫灰，不是黑）
   '  if (f > 0.02 && f < 1.0) { float w = -sdf; lay(vec3(0.17, 0.12, 0.30), 0.30 * exp(-w / 0.0055) * smoothstep(-0.7, 0.9, dot(away, vec2(0.55, -0.83)))); }',
   // 果凍
@@ -67,7 +68,7 @@ export const SPLAT_FS = [
   '      float l0 = max(0.0, log2(max(1e-3, (E.w > 0.5 ? M.z : M.w) * 256.0 * uPx / (N.y * D.y)))), dp = clamp(pic(e, l0 + 2.3, M, E.w).a * 2.0 - 1.0, 0.0, 1.0), n1 = vn(e * 7.0, sd + 41), th = mix(1.3, 0.20, K) + 0.16 * (n1 - 0.5) + lift, C = smoothstep(th - 0.05, th + 0.07, dp);',
   '      vec4 s = pic(e * mix(1.0, 0.92, C), l0 + 1.35 * J.z * (1.0 - C), M, E.w), z = pic(e, l0 + 1.2, M, E.w); float sa = smoothstep(0.15, 0.34, mix(z.a, pic(e, l0, M, E.w).a, 0.5));', // C：貼著玻璃的地方
   '      float sh = pic(e + vec2(-0.09, 0.13), l0 + 2.6, M, E.w).a; lay(mix(vec3(0.20, 0.15, 0.34), col * vec3(0.62, 0.62, 0.78), 0.6), smoothstep(0.0, 0.7, sh) * 0.36 * (1.0 - sa) * J.z);',
-  '      if (sa > 0.003) { vec3 c = s.rgb / clamp(s.a * 2.0, 0.02, 1.0), away1 = c * vec3(0.76, 0.73, 0.84) + vec3(0.035, 0.03, 0.10); float rim = exp(-pow((dp - th - 0.03) / 0.045, 2.0)) * K, gap = exp(-pow((dp - th + 0.10) / 0.06, 2.0)) * K, ridge = cos(ph) * fold;',
+  '      if (sa > 0.003) { vec3 c = s.rgb / clamp(s.a * 2.0, 0.02, 1.0), away1 = c * vec3(0.76, 0.73, 0.84) + vec3(0.035, 0.03, 0.10); float rim = bell((dp - th - 0.03) / 0.045) * K, gap = bell((dp - th + 0.10) / 0.06) * K, ridge = cos(ph) * fold;',
   '        c = mix(mix(c, away1, J.z * (1.0 - 0.35 * dp)), c * (1.09 - 0.14 * max(c.r, max(c.g, c.b)) * max(c.r, max(c.g, c.b))) + 0.01, C) * uLit; c *= 1.0 + 0.20 * ridge - 0.12 * gap - 0.10 * lift * J.z; c += (0.20 * rim * (0.35 + 1.1 * n1) + 0.10 * max(ridge, 0.0)) * uLit; lay(c, sa);',
   // 水氣：接觸面外圍一圈很小的水珠，和一點點白霧
   '        float mist = smoothstep(0.42, 0.0, abs(dp - th + 0.10)) * K * (1.0 - C); if (mist > 0.02) { vec2 cq = q / 0.0068, ci = floor(cq), cf = fract(cq) - 0.5; int cs = int(ci.x) * 31 + int(ci.y); vec2 off = (vec2(h2(cs, sd + 51), h2(cs, sd + 52)) - 0.5) * 0.5, bd = (cf - off) / (0.12 + 0.24 * h2(cs, sd + 53)); float b2 = dot(bd, bd), on = step(0.45, h2(cs, sd + 54)) * mist; lay(vec3(1.0), 0.13 * mist * sa); lay(c * 0.72 + 0.10, on * smoothstep(1.0, 0.7, b2) * 0.55 * sa); lay(vec3(1.0), on * smoothstep(0.16, 0.05, dot(bd - vec2(-0.32, 0.36), bd - vec2(-0.32, 0.36))) * 0.9 * sa); }',

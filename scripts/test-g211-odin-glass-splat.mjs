@@ -132,6 +132,9 @@ const PARTS = { [MOB]: [looks, plans, moves, wires], [MOVE]: [moves, plans, look
 function checks(mod, parts = [looks, plans, moves, wires], early = false) { const bad = []; for (const part of parts) { part(mod, bad); if (early && bad.length) break; } return bad; } // early：變異只要有一條變紅就夠
 void test('怪物噴玻璃（node）：糖果色、誰可以貼、切開、排法、滑落、8 秒清空、手指擦、接線、出錯退場', async () => { assert.deepEqual(checks(await load()), []); });
 
+void test('怪物噴玻璃（著色器）：pow() 的底數都包著 max(0.0, …) 或本來就不會是負的——負數的 pow() 沒有定義，iPhone 會破圖', async () => {
+  const { SPLAT_FS } = await load(), bad = [...SPLAT_FS.matchAll(/pow\((?!max\()([^,]{0,60}),/g)].map(m => m[1]).filter(base => base !== '1.0 - h'); assert.ok(SPLAT_FS.includes('pow(')); assert.deepEqual(bad, []);
+});
 void test('怪物噴玻璃：用到的每一支音檔、暈眩星星都在素材樹裡（漏一支正式機就 404）', async () => {
   const have = new Set(JSON.parse(readFileSync(new URL('../docs/project-control/odin-rbl-v1-private-assets.json', import.meta.url), 'utf8')).files.map(row => row.key)), { SPLAT_SOUNDS } = await load(), want = [...Object.values(SPLAT_SOUNDS).flat().map(([file]) => `data/wav/${file}`), ...['spr', 'act'].map(e => `data/sprite/ÀÌÆÑÆ®/status-stun.${e}`)];
   assert.ok(want.length >= 8); assert.deepEqual(want.filter(file => !have.has(rblKey(file))), []);

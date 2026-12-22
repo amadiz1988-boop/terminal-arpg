@@ -156,11 +156,12 @@ const pale = (c, k) => mix(c, 255, k);
 function* slice({ w, h, data }, { nx, ny, d, side, u, a, b }, col, rnd) {
   const C = col.map(v => v * 255), deep = [C[0] * 0.86, C[1] * 0.74, Math.max(C[2] * 0.84, C[0] * 0.42)], air = Array.from({ length: 5 }, () => [rnd.in(-0.72, 0.72), rnd.in(-0.42, 0.42), rnd.in(0.13, 0.25)]);
   for (let y = 0; y < h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < w; x++) {
-    const o = (y * w + x) * 4, v = (x + 0.5) * nx + (y + 0.5) * ny - d, eu = ((x + 0.5) * ny - (y + 0.5) * nx - u) / a, ev = v / b, r = Math.hypot(eu, ev), on = clamp((1 - r) * b + 0.5); let al = data[o + 3] * clamp(v * side + 0.5);
+    const o = (y * w + x) * 4, v = (x + 0.5) * nx + (y + 0.5) * ny - d; if (Math.abs(v) > b + 1) { if (v * side < 0) data[o + 3] = 0; continue; } // 離切口遠的：留或不留，不用算斷面
+    const eu = ((x + 0.5) * ny - (y + 0.5) * nx - u) / a, ev = v / b, r = Math.sqrt(eu * eu + ev * ev), on = clamp((1 - r) * b + 0.5); let al = data[o + 3] * clamp(v * side + 0.5);
     if (on > 0) {
-      const up = nx * 0.5 + ny > 0 ? -ev : ev, rim = smooth(0.80, 0.88, r), body = smooth(0.1, 0.8, r), gloss = smooth(1, 0.55, Math.hypot(eu / 0.62, (up - 0.42) / 0.17)), c = C.map((k, n) => mix(mix(pale(k, 0.5), pale(k, 0.10), body), deep[n], rim)), lip = smooth(0.10, 0.02, Math.abs(r - 0.76));
-      for (let n = 0; n < 3; n++) c[n] = pale(c[n], 0.35 * lip); for (const [bx, by, br] of air) { const m = Math.hypot((eu - bx) * a / b, ev - by) / br; if (m < 1 && r < 0.74) { const k = 0.55 * smooth(0.55, 0.95, m) + 0.95 * smooth(0.42, 0.2, Math.hypot((eu - bx) * a / b / br + 0.35, (ev - by) / br + (up === ev ? -0.35 : 0.35))); for (let n = 0; n < 3; n++) c[n] = pale(c[n], k); } }
-      for (let n = 0; n < 3; n++) data[o + n] = mix(data[o + n], pale(c[n], 0.85 * gloss), al > 0 ? on : 1); al = Math.max(al, 255 * on);
+      const up = nx * 0.5 + ny > 0 ? -ev : ev, rim = smooth(0.80, 0.88, r), body = smooth(0.1, 0.8, r), lip = 0.35 * smooth(0.10, 0.02, Math.abs(r - 0.76)), gx = eu / 0.62, gy = (up - 0.42) / 0.17, gloss = 0.85 * smooth(1, 0.55, Math.sqrt(gx * gx + gy * gy)); let foam = 0;
+      if (r < 0.74) for (let i = 0; i < air.length; i++) { const br = air[i][2], bx = (eu - air[i][0]) * a / b / br, by = (ev - air[i][1]) / br, m = bx * bx + by * by; if (m < 1) foam = Math.min(1, 0.55 * smooth(0.30, 0.90, m) + 0.95 * smooth(0.18, 0.04, (bx + 0.35) ** 2 + (by + (up === ev ? -0.35 : 0.35)) ** 2)); } // 氣泡：外圈亮、左上一點白
+      for (let n = 0; n < 3; n++) { const c = pale(pale(pale(mix(mix(pale(C[n], 0.5), pale(C[n], 0.10), body), deep[n], rim), lip), foam), gloss); data[o + n] = al > 0 ? mix(data[o + n], c, on) : c; } al = Math.max(al, 255 * on);
     }
     data[o + 3] = al;
   } }
@@ -172,7 +173,7 @@ export function* cellSteps(pic, piece = null, col = [1, 1, 1], rnd = Math.random
   for (let y = Math.max(0, -B[1]); y < Math.min(h, pic.h - B[1]); y++) { const x = Math.max(0, -B[0]), from = ((y + B[1]) * pic.w + B[0] + x) * 4; p.data.set(pic.data.subarray(from, from + (Math.min(w, pic.w - B[0]) - x) * 4), (y * w + x) * 4); }
   berry(p.data, col.join() === candy(GRAPE).join()); while (p.w < mw && p.h < mh && k < 4) { yield; p = yield* grow(p); k *= 2; }
   const c = piece?.cut, at = q => ({ ...c, d: (c.d - B[0] * c.nx - B[1] * c.ny) * q, u: (c.u - B[0] * c.ny + B[1] * c.nx) * q, a: c.a * q, b: c.b * q }); yield; if (c) yield* slice(p, at(k), col, rnd);
-  p = yield* shrinkTo(p, mw, mh); const f = c && at(p.w / w), flat = (x, y) => (f ? 0.75 * smooth(1.02, 0.8, Math.hypot(((x + 0.5) * f.ny - (y + 0.5) * f.nx - f.u) / f.a, ((x + 0.5) * f.nx + (y + 0.5) * f.ny - f.d) / f.b)) : 0), bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = yield* depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
+  p = yield* shrinkTo(p, mw, mh); const f = c && at(p.w / w), flat = (x, y) => { if (!f) return 0; const v = ((x + 0.5) * f.nx + (y + 0.5) * f.ny - f.d) / f.b; if (v > 1.02 || v < -1.02) return 0; const u = ((x + 0.5) * f.ny - (y + 0.5) * f.nx - f.u) / f.a; return 0.75 * smooth(1.02, 0.8, Math.sqrt(u * u + v * v)); }, bytes = new Uint8Array(cw * ch * 4), W = turned ? p.h : p.w, H = turned ? p.w : p.h, x0 = (cw - W) >> 1, y0 = (ch - H) >> 1, deep = yield* depthOf(p), full = Math.max(3, 0.26 * Math.min(p.w, p.h));
   for (let y = 0; y < p.h; y++) { if (y % 12 === 11) yield; for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * 4, o = turned ? ((y0 + x) * cw + x0 + y) * 4 : ((y0 + y) * cw + x0 + x) * 4, a = p.data[i + 3] / 255; bytes[o] = p.data[i] * a; bytes[o + 1] = p.data[i + 1] * a; bytes[o + 2] = p.data[i + 2] * a; bytes[o + 3] = 127 * a + 128 * a * Math.min(1, Math.max(deep(x, y) / full, flat(x, y))); } }
   return { bytes, box: [x0 / cw, y0 / ch, W / cw, H / ch], turned };
 }
