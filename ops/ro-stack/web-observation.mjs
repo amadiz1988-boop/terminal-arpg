@@ -444,6 +444,12 @@ export class SseViewerRegistry {
     return this.demand(characterId);
   }
 
+  // The page's Odin's eye is open by half only (the log beside it): Native hears it, this stream stays as it is.
+  eye(characterId, viewerId, half, token) {
+    const viewer = this.viewers(characterId).find((entry) => entry.presenceId === viewerId && entry.token === token);
+    if (viewer) this.broker().setEyeHalf?.(viewer, half);
+  }
+
   demand(characterId) {
     return aggregateViewerInterests(this.viewers(characterId).map((viewer) => this.interest(viewer)));
   }

@@ -206,6 +206,9 @@ void test('install: 畫質平衡器給幾成就畫幾成（使用者 12/22 一�
   fine = 0; assert.equal(draws(), 2, '不模糊：只剩水滴場＋合成'); assert.equal(s.u.uBokeh[0], 0);
   for (let i = 0; i < 10; i++) { amount = 0; assert.equal(draws(), 0); assert.equal(s.g.diagnostics().active, false); assert.equal(s.g.storm(), true, '收掉玻璃不等於雨停：重頭戲還在'); amount = 1; s.frame(); }
   fine = 1; assert.equal(draws(), 6); assert.deepEqual([s.u.uK[0], s.u.uBokeh[0], s.u.uStep[1]], [1, 1, step]);
+  // 噴在玻璃上的那層（odin-glass-splat-stage.mjs over）：跟著一起淡、一起收，不會讓收掉的玻璃又跑起來
+  const seen = []; s.g.over({ live: () => true, step() {}, rub() {}, at: () => false, lost() {}, draw(g, o) { seen.push(o.k); }, clear() { seen.push('清掉'); } });
+  s.frame(); amount = 0.5; s.frame(); amount = 0; assert.equal(draws(), 0, '平衡器收掉玻璃：噴濺層也不畫'); assert.deepEqual([seen[1] / seen[0] < 0.6, seen.at(-1), s.g.diagnostics().active], [true, '清掉', false]); amount = 1; s.g.over(null);
   assert.deepEqual([...s.log.textures], kept, '忙→閒 10 輪：目標沒有重配'); assert.equal(asked, 0);
 });
 
