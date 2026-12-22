@@ -38,7 +38,7 @@ const MUTANTS = [
   ['仰角下限放寬到 10', 'for (let pitch = UPSHOT.pitch[0]; pitch >= UPSHOT.pitch[1]; pitch -= 2.5) {', 'for (let pitch = UPSHOT.pitch[0]; pitch >= 10; pitch -= 2.5) {'],
   ['不驗可站、安全框與視線', "why(t, born + s * UPSHOT.ms, false, true) || (", '('],
   ['不驗穿地物', '(flat([x, y], p) > 1 && tops(Math.round(x), Math.round(y)) > z)', 'false'],
-  ['不驗穿地', "([h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : '')", "''"],
+  ['不驗穿地', "[h, f].some(p => dug(v.eye, up(p, 0.8))) ? 'dug' : ''", "''"],
   ['穿地門檻 0.1 → −5', 'if (z < 0.1 || (flat([x, y], p) > 1 && tops(', 'if (z < -5 || (flat([x, y], p) > 1 && tops('],
   ['只驗開鏡那一刻', '[0, 0.25, 0.5, 0.75, 1].map(s =>', '[0].map(s =>'],
   ['怪不必入框', "needs: () => [pos('hero'), pos(id)] });", "needs: () => [pos('hero')] });"],
@@ -47,11 +47,11 @@ const MUTANTS = [
   ['只試 5 格', 'dist: Object.freeze([5, 6, 4])', 'dist: Object.freeze([5])'],
   ['鏡片 90 → 75', 'fov: 90,', 'fov: 75,'],
   ['一段轉 80 → 140°', 'sweep: 80, sky:', 'sweep: 140, sky:'],
-  ['一段可以 4 秒就切', 'len: UPSHOT.ms, min: UPSHOT.ms, pitch', 'len: UPSHOT.ms, min: 4000, pitch'],
+  ['一段可以 4 秒就切', 'len: UPSHOT.ms, min: UPSHOT.ms, push: false, pitch', 'len: UPSHOT.ms, min: 4000, push: false, pitch'],
   ['一段 5 → 8 秒', 'reach: 20, open: 4 }), ms: 5000,', 'reach: 20, open: 4 }), ms: 8000,'],
   ['洞穴佔比 0.2 → 0.05', 'share: Object.freeze([0.2, 0.12])', 'share: Object.freeze([0.05, 0.12])'],
   ['野外佔比 0.12 → 0.3', 'share: Object.freeze([0.2, 0.12])', 'share: Object.freeze([0.2, 0.3])'],
-  ['佔比不分洞穴野外', 'UPSHOT.share[cave() ? 0 : 1]', 'UPSHOT.share[1]'],
+  ['佔比不分洞穴野外', "t.key === 'B8' ? UPSHOT.share[cave() ? 0 : 1]", "t.key === 'B8' ? UPSHOT.share[1]"],
   ['不進候選', 'const low = n8(h, f); if (low) list.push(low);', 'const low = null;'],
 ];
 void test('仰角環繞的變異全被規則表殺掉', { timeout: 1800000 }, async () => {

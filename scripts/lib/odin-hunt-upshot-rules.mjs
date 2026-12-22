@@ -41,7 +41,7 @@ export const UPSHOT_RULES = [
   }],
   ['構圖：眼睛離地 0.5～1 格、到主角 4～6 格；仰角 25～45°；整段主角與怪都在安全框內、視線不穿地；開鏡那一刻再抬 2.5° 就會出框（取的是最大角）', mod => {
     const hills = { ground: (x, y) => 6 * Math.sin(x / 23) + 5 * Math.cos(y / 17), smooth: true };
-    for (const [name, w, g] of [['平地', field(mod), () => 0], ['起伏', field(mod, hills), hills.ground], ['洞穴', caveRun(mod, 240000, true, {}, 7).w, null]]) {
+    for (const [name, w, g] of [['平地', field(mod), () => 0], ['起伏', field(mod, hills, 600000), hills.ground], ['洞穴', caveRun(mod, 240000, true, {}, 7).w, null]]) {
       const ground = g ?? w.ground, list = takes(w); assert.ok(list.length >= 3, `${name}：前提 N8 ≥3 段（${list.length}）`);
       for (const t of list) for (const f of t) {
         // 仰角 ±1.5°：滑軌（12/22）讓換目標時的仰角平滑過渡，最多差一度多
