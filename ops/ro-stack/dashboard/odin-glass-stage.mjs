@@ -12,10 +12,10 @@ import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js'
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import { glassSettings, installGlass } from './odin-glass.mjs';
 
-// gfx()：畫面增強設定（關＝玻璃也關）；glass()：擋風玻璃 關／淡／標準（12/16，odin-glass glassSettings）。
-export function installStageGlass(gl, gfx, hero, glass) {
+// gfx()：畫面增強設定（關＝玻璃也關）；glass()：擋風玻璃 關／淡／標準（12/16，odin-glass glassSettings）；covered()：玩家在用服務或開著大視窗（12/22）；lamps()：城鎮的夜燈（odin-gfx）。
+export function installStageGlass(gl, gfx, hero, glass, covered, lamps) {
   const { enabled, strength } = glassSettings(gfx, glass);
   return installGlass({ gl, PostProcess, Damage, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, strength, hero,
-    map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView,
+    map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView, projection: () => Camera.projection, lamps, covered,
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-gfx-stage.mjs 同一組
 }

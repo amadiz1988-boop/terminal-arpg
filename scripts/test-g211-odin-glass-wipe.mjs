@@ -370,12 +370,13 @@ export async function measure(served = {}) {
     const on = await gestures(page, touch, true), off = await gestures(page, touch, false);
     Object.assign(on, await windowSwipe(page, touch, true)); Object.assign(off, await windowSwipe(page, touch, false));
     const listeners = await page.evaluate(() => window.listeners.filter(l => l.rubs)), glassCalls = await page.evaluate(() => window.glassCalls);
-    return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog', 'sand']), lazy: await lazyRun(page), flicker: await flickerRun(page) };
+    return { on, off, listeners, glassCalls, px: await pixelRun(page, ['rain', 'fog']), lazy: await lazyRun(page), flicker: await flickerRun(page) };
   });
-  // 無沙玻璃：同一道沙天擦痕，著色器只把沙那一項設 0（原檔，不吃變異）
   r.edge = (await withPage(served, async page => ({ edge: await edgeRun(page) }), '?hi')).edge;
   // 沒有推開積水的玻璃：同一道擦痕，著色器只拿掉積水那段（原檔，不吃變異）
   r.edge.g0 = (await withPage({ 'odin-glass-glsl.mjs': read('odin-glass-glsl.mjs').replace(RIDGE_TERM, '} }') }, async page => ({ edge: await edgeRun(page) }), '?hi')).edge.now;
+  // 沙天擦痕和無沙玻璃（著色器只把沙那一項設 0；原檔，不吃變異）各開一頁、從第一幀跑同樣多幀：12/22 起反光會飄，兩邊要停在同一刻才比得出沙
+  r.px.sand = (await withPage(served, async page => ({ px: await pixelRun(page, ['sand']) }))).px.sand;
   r.px.sand.g0 = (await withPage({ 'odin-glass-glsl.mjs': read('odin-glass-glsl.mjs').replace(SAND_TERM, '0.0') }, async page => ({ px: await pixelRun(page, ['sand']) }))).px.sand;
   return r;
 }
@@ -555,7 +556,7 @@ const BROWSER_MUTANTS = {
   hazeOff: ['odin-glass-glsl.mjs', 'if (haze > 0.001) col = mix(', 'if (false) col = mix('],
   rainFogLikeFog: ['odin-glass-glsl.mjs', 'float fogW = mix(fogGone, hazeGone, rainy);', 'float fogW = fogGone;'], // R6 錨點同步 R5（意圖不變：雨天邊緣霧照霧天 8～12 秒）
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
-  offKeepsTargets: ['odin-glass.mjs', 'if (!active) free();', 'if (false) free();'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖
+  offKeepsTargets: ['odin-glass.mjs', 'if (!on) free();', 'if (!on) {}'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖（12/22 錨點同步「讓開」：關＝on 為假）
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
 const picked = name => !process.env.GLASS_WIPE_MUTANTS || process.env.GLASS_WIPE_MUTANTS.split(',').includes(name);
