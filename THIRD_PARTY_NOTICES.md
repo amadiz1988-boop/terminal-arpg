@@ -66,6 +66,15 @@ Other modules cite roBrowserLegacy as a behavior reference ("RBL <path>:<line>")
 
 Test oracle copies (unmodified, used only by `tests/ops/hat-effect-player-*.test.ts`) are in `third_party/robrowserlegacy/` with the upstream `LICENSE`: `src/Renderer/Effects/StrEffect.js`, `StrEffect.vs`, `StrEffect.fs`, `src/Loaders/Str.js`, `src/Utils/BinaryReader.js`, `src/Utils/Struct.js`, `src/Utils/WebGL.js`, `src/Utils/Texture.js`. Their git blob ids at the pinned commit are checked by `tests/ops/hat-effect-player-structure.test.ts`.
 
+### Projected actor shadows, ported from Flux159/roBrowserLegacy
+
+`ops/ro-stack/dashboard/odin-actor-shadow.mjs` contains code ported from the `ragnarokoffline` branch of https://github.com/Flux159/roBrowserLegacy (a GPL-3.0 fork of roBrowserLegacy; commits by "hgb" and Suyog Sonwalkar), at commit `8cfa8ccae030879fc944896df8618d35984e07c3` (the series 8f4859d7, 219db8a9, 80b7a03a, ee9ce1ee, 890a3381, f7946c9a, c0b8f8c1, 8cfa8cca):
+
+- `src/Renderer/ActorShadows.js`: `select` (the strongest light casts the shadow, with a hold for the current one), `blend` (fade out and in when the light changes), `project` (length limits).
+- `src/Renderer/SpriteBatch.vs` and `SpriteBatch.fs`: the ground projection of the sprite quad and the 9-tap soft mask.
+
+The compositing is ours (a ground mask around the hero, laid on the GAT cells). Nothing outside `src/Renderer/` of that repository (its app and server code) is used.
+
 We thank the roBrowser authors and contributors for their work.
 
 ## Phosphor Icons

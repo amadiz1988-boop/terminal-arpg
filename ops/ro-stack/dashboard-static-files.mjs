@@ -316,6 +316,7 @@ const browserFiles = [
   "mobile-nav.js",
   "native-log-presentation.js",
   "npc-visual-manifest.js",
+  "odin-actor-shadow.mjs",
   "odin-cinema-stage.mjs",
   "odin-dof.mjs",
   "odin-drone-tour.mjs",
