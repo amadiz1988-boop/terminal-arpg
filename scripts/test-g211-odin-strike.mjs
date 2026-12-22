@@ -112,7 +112,7 @@ test('字圖：一張小圖、只在蓄力時載（R23「字圖下載要小、�
   const { readFileSync } = await import('node:fs'), src = n => readFileSync(new URL(`../ops/ro-stack/dashboard/${n}`, import.meta.url), 'utf8'); assert.ok(INK.w * INK.h <= 1536 * 1024); assert.match(src('odin-strike.mjs'), /function ensure\(\) \{[^\n]*wordAtlas\(\);/); assert.equal((src('odin-strike.mjs').match(/wordAtlas\(\)/g) ?? []).length, 2, '只有蓄力（ensure）會載');
 });
 test('碎：由起筆往收筆依序剝落，大塊先小塊後；2～3 塊衝過鏡頭（R10-4）', () => {
-  let bigRush = 0; for (const deg of [20, 50, 135, 250, 300]) { const L = K.fitSlash(stroke(215, 466, deg, 300), 430, 932, K.rng(deg)), { big } = K.strikeMesh(L, K.rng(deg + 1), { hero: [215, 480], area: K.DENSITY.B.area }), rows = new Map(); for (let i = 0; i < big.length; i += 19) rows.set(`${big[i + 2]},${big[i + 3]}`, { u: K.onLine(L, big[i + 2], big[i + 3]).u, at: big[i + 17], dur: big[i + 18], z: big[i + 9] });
+  let bigRush = 0; for (const deg of [20, 50, 135, 250, 300]) { const L = K.fitSlash(stroke(215, 466, deg, 300), 430, 932, K.rng(deg)), { big } = K.strikeMesh(L, K.rng(deg + 1), { hero: [215, 480] }), rows = new Map(); for (let i = 0; i < big.length; i += 19) rows.set(`${big[i + 2]},${big[i + 3]}`, { u: K.onLine(L, big[i + 2], big[i + 3]).u, at: big[i + 17], dur: big[i + 18], z: big[i + 9] });
     const all = [...rows.values()], rush = all.filter(r => r.dur < 0), rest = all.filter(r => r.dur > 0), early = rest.filter(r => r.u < 0.3), late = rest.filter(r => r.u > 0.7), avg = a => a.reduce((s, r) => s + r.at, 0) / a.length; bigRush += rush.length; assert.ok(rush.length <= 3 && rush.every(r => r.z > K.STRIKE.focal)); if (early.length && late.length) assert.ok(avg(late) > avg(early) + 0.12); }
   assert.ok(bigRush >= 10, `五刀只有 ${bigRush} 塊衝過鏡頭`);
 });
@@ -123,14 +123,14 @@ test('撕裂：順刀向的不對稱鋸齒——慢慢長出、突然收回，�
   const r = K.tearRow(K.rng(3)), d = Array.from(r).slice(1).map((v, i) => v - r[i]), up = d.filter(x => x > 0).length, down = d.filter(x => x < 0).length; assert.ok(up > 2.2 * down, `上升 ${up} 下降 ${down}`);
   const peaks = []; for (let i = 1; i < r.length - 1; i++) if (r[i] > r[i - 1] && r[i] > r[i + 1]) peaks.push(r[i]); peaks.sort((a, b) => a - b); assert.ok(peaks.length > 12 && peaks.at(-1) > 5 * peaks[Math.floor(peaks.length * 0.2)], '大小要懸殊'); assert.deepEqual(K.tearRow(K.rng(3)), r); assert.notDeepEqual(K.tearRow(K.rng(4)), r);
 });
-test('碎片：拼起來剛好是整個畫面；越靠近刀口越細；B 的塊數約一半、晶屑約三分之一（R4-3、R5-2）', () => {
-  let shards = [0, 0], chips = [0, 0];
+test('碎片：拼起來剛好是整個畫面；越靠近刀口越細；大塊、晶屑少的那一版（使用者 R25 選定），沒有第二套', () => {
+  const shards = [];
   for (const [W, H] of SCREENS) for (const deg of [0, 45, 90, 200, 305]) {
     const L = K.fitSlash(stroke(W / 2, H / 2, deg, 300), W, H, K.rng(deg)), polys = K.shardPolys(L, K.rng(deg + 1), 1), total = polys.reduce((s, p) => s + K.areaOf(p), 0); assert.ok(Math.abs(total / ((W + 80) * (H + 80)) - 1) < 0.01, `面積 ${total}`);
     const near = [], far = []; for (const p of polys) { const c = [0, 1].map(k => p.reduce((s, q) => s + q[k], 0) / p.length), v = Math.abs(K.onLine(L, ...c).d); if (v < 60) near.push(K.areaOf(p)); else if (v > 150) far.push(K.areaOf(p)); } if (far.length > 1) { const avg = a => a.reduce((x, y) => x + y, 0) / a.length; assert.ok(avg(far) > 2.5 * avg(near), `${deg}°`); }
-    ['A', 'B'].forEach((k, i) => { const D = K.DENSITY[k], m = K.strikeMesh(L, K.rng(deg + 2), { area: D.area, chips: D.chips, hero: [W / 2, H / 2] }); shards[i] += m.shards; chips[i] += m.chips; assert.equal(m.big.length % 19, 0); assert.ok(m.split > 0 && m.split * 19 <= m.big.length); assert.ok([...m.big, ...m.small].every(Number.isFinite)); });
+    { const m = K.strikeMesh(L, K.rng(deg + 2), { hero: [W / 2, H / 2] }); shards.push(m.shards); assert.equal(m.chips, 40); assert.equal(m.big.length % 19, 0); assert.ok(m.split > 0 && m.split * 19 <= m.big.length); assert.ok([...m.big, ...m.small].every(Number.isFinite)); }
   }
-  assert.ok(shards[1] / shards[0] > 0.33 && shards[1] / shards[0] < 0.6, `塊數比 ${shards}`); assert.ok(Math.abs(chips[1] / chips[0] - 1 / 3) < 0.06, `晶屑比 ${chips}`);
+  const mean = shards.reduce((a, b) => a + b, 0) / shards.length; assert.ok(mean > 40 && mean < 70 && Math.max(...shards) < 90, `每刀塊數 ${shards}`); assert.equal('DENSITY' in K, false);
 });
 test('碎片與晶屑：主角周圍留乾淨（R5-2）', () => {
   const L = K.fitSlash(stroke(215, 466, 45, 300), 430, 932, K.rng(1)), hero = [215, 480], { small } = K.strikeMesh(L, K.rng(9), { chips: 120, hero }); for (let i = 0; i < small.length; i += 19) assert.ok(Math.hypot(small[i + 2] - hero[0], small[i + 3] - hero[1]) >= 39);

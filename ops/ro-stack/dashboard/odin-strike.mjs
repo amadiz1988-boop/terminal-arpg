@@ -28,8 +28,8 @@ export const STRIKE = Object.freeze({
   decidePx: 36, windowMs: 28, vmin: 0.95, holdMs: 140, minPx: 70, meanV: 0.7, stallMs: 160,
   focal: 937, slowMs: 33, // 透視焦距（css px，畫面短邊 430 時）；連續這麼慢就降一級
 });
-// 碎片密度（使用者看影片選）：A＝第五版；B＝較乾淨（塊數約一半、細屑約三分之一、大片更大）。area：切到多小為止（倍）、chips：晶屑數
-export const DENSITY = Object.freeze({ A: Object.freeze({ area: 1, chips: 120, streaks: 34 }), B: Object.freeze({ area: 1.9, chips: 40, streaks: 16 }) });
+// 碎片：板塊大小倍率（越大塊數越少）、晶屑、光線各幾個。使用者選定大塊的那版（R25）；刀口與主角周圍要乾淨
+export const PIECES = Object.freeze({ area: 1.9, chips: 40, streaks: 16 });
 // 等級：0 標準、1 省電（也是自動降的第一級：碎片減半）、2 視差減層。靜、斷、合三拍永遠在。
 export const TIERS = Object.freeze([{ chips: 1, area: 1, layers: 3, soft: 1 }, { chips: 0.5, area: 1.7, layers: 3, soft: 0 }, { chips: 0.3, area: 2.4, layers: 1, soft: 0 }]);
 export const RUNE_GLYPHS = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ', RUNE_FONT = '"Segoe UI Historic","Noto Sans Runic",serif'; // odin-eye.js RUNES、RF 同一套
@@ -99,7 +99,7 @@ function pushPoly(out, poly, c, move, turn, looks) {
   }
 }
 // 大片（影子＋本體，由遠到近排好）與晶屑兩份頂點。split＝大片畫到第幾個頂點時插入晶屑。hero：主角在畫面的位置（碎片往外讓開，周圍留乾淨）
-export function strikeMesh(L, rnd, { area = 1, chips = 120, rush = 3, rushDur = 0.14, hero = [L.W / 2, L.H / 2] } = {}) {
+export function strikeMesh(L, rnd, { area = PIECES.area, chips = PIECES.chips, rush = 3, rushDur = 0.14, hero = [L.W / 2, L.H / 2] } = {}) {
   const S = L.S, force = 0.8 + 0.4 * L.power, items = shardPolys(L, rnd, area).map(poly => {
     const c = mean(poly), { u, d } = onLine(L, ...c), f = Math.exp(-Math.abs(d) / (138 * S)), side = d < 0 ? -1 : 1, a = 0.05 + 0.72 * f, hx = c[0] - hero[0], hy = c[1] - hero[1], hd = Math.hypot(hx, hy) + 1, away = 70 * S * Math.exp(-hd / (80 * S));
     const z = S * (4.4 + 540 * f ** 1.8 * rnd.in(0.12, 1.1)) * force * (hd < 95 * S ? 0.45 : 1), ng = clamp(f * 1.5 - 0.12 + rnd.in(-0.3, 0.3)), neg = rnd() < 0.75 ? (ng > 0.5 ? 0.9 : 0) : ng;
@@ -261,7 +261,7 @@ const SOURCES = { ...GLSL }, PROGRAMS = { still: ['FULL_VS', 'STILL_FS'], space:
 
 // env：gl、PostProcess（Legacy）；size() 畫布的 { w, h, left, top }（css px）；hero() 主角在畫面的 { x, y, w, h }（css px，h 是人物高）或 null；heroHide(on)、heroDraw(gl) 單獨畫主角；mobs() [{ id, x, y }]；
 // hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: [{ name, url }], words：招式名稱的字圖位址 }；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；正式版＝伺服器算好、扣完血送來的那份；null＝沒有＝不演數字）；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum' 時是第幾個字)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝5 分鐘內再出招自動短版）；danger() 角色有危險就提早合上；side() 現在畫的是小視窗／分鏡小格（不疊）；postSize() 後製緩衝的 [寬, 高]；preload()／unload() 音效的載入與釋放；reduced()；quality() 'std'|'eco'；
-// density() 'A'|'B'；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
+// glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
 export function installStrike(env) {
   const { gl, PostProcess, doc = globalThis.document, now = () => performance.now() } = env, view = doc.defaultView, hud = hudPainter(doc), prog = {}, recent = [];
   let quads = null, most = 0; // 數字的頂點暫存（用到才建）；同時最多幾個數字
@@ -326,7 +326,7 @@ export function installStrike(env) {
   const local = (pts, b = box()) => pts.map(p => ({ x: p.x - b.left, y: p.y - b.top, t: p.t }));
   function begin(pts) { ensure(); S = { mode: 'draw', pts: local(pts), t0: now(), reduced: Boolean(call(env.reduced)) }; call(env.sound, 'draw'); }
   function release(pts) {
-    ensure(); const b = box(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const plan = TEMPO[call(env.tempo) ?? (now() - lastCut < STRIKE.againMs ? 'short' : 'std')] ?? TEMPO.std, T = R.words ? plan : wordless(plan), rnd = rng(seed), L = fitSlash(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = DENSITY[call(env.density)] ?? DENSITY.A;
+    ensure(); const b = box(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const plan = TEMPO[call(env.tempo) ?? (now() - lastCut < STRIKE.againMs ? 'short' : 'std')] ?? TEMPO.std, T = R.words ? plan : wordless(plan), rnd = rng(seed), L = fitSlash(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = PIECES;
     lastCut = now(); S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: Boolean(call(env.reduced)), pts: local(pts, b), said: {}, streaks: [], frames: 0 }; level = 0; paintAura();
     if (R.thumb) S.neb = frameNebula(R.thumb, L, rnd); S.neb ??= { expo: 1, M: [1 / 900, 0, 0, 1 / 900], o: [0, 0], tint: [1, 1, 1] };
     const mesh = strikeMesh(L, rnd, { area: D.area * q.area, chips: Math.round(D.chips * q.chips), rushDur: RUSH.ms / T.shatter, hero }); S.mesh = { split: mesh.split, shards: mesh.shards, chips: mesh.chips }; S.runes = runePlan(L, rnd, T);
