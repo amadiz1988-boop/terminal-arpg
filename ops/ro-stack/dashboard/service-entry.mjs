@@ -25,7 +25,7 @@ function ensureMedia() {
   video = el('video', 'service-entry-film'); video.hidden = true;
   video.setAttribute('playsinline',''); video.setAttribute('disablepictureinpicture','');
   cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;cinematic.append(video);document.body.append(cinematic);
-  media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0},
+  media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0}, covered:() => document.documentElement?.classList.contains('odin-fs') === true,
     skipButton:skipButton(), pending:() => globalThis.roMapLoadPending?.('g8l_hub') ?? 0});
 }
 // The one Heimdall film skip (heimdall-media.mjs createFilmSkip drives it); hidden until arrival is confirmed and nothing is left to load.
@@ -192,6 +192,7 @@ if (typeof document !== 'undefined') {
       if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();
       return true;
     },
+    film(on) {if(on)media?.resume();else media?.release();}, // phone-std 8a: the eye's full screen lets it go (app.js)
     close() {if(active && !session.busy){session.leave(active.charId);active.close?.();paint('CLOSED');}},
     restore(charId) {
       if (!Number.isSafeInteger(charId)||charId<=0) return;

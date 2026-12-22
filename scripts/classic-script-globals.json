@@ -203,13 +203,13 @@
       "name": "loadSocialOnce",
       "files": ["ops/ro-stack/dashboard/chat-room.mjs"],
       "mode": "readonly",
-      "definedIn": "ops/ro-stack/dashboard/app.js"
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
     },
     {
       "name": "setMusicContext",
       "files": ["ops/ro-stack/dashboard/player-tables.js"],
       "mode": "readonly",
-      "definedIn": "ops/ro-stack/dashboard/app.js"
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
     },
     {
       "name": "audioPrefs",
@@ -227,7 +227,7 @@
       "name": "musicMapContext",
       "files": ["ops/ro-stack/dashboard/player-tables.js"],
       "mode": "readonly",
-      "definedIn": "ops/ro-stack/dashboard/app.js"
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
     },
     {
       "name": "odinRblStage",
@@ -1044,6 +1044,936 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "loadCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "petsEnabled",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "rankingState",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "showcaseLayersFor",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "layerAnchorOffset",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "jobNames",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "formatLogTime",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "rankingJobIds",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "showcaseAsset",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "captureClassicAccountScope",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "showcaseDirectionLabels",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "renderRanking",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-ranking.js"
+    },
+    {
+      "name": "loadRanking",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-ranking.js"
+    },
+    {
+      "name": "setupRankings",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-ranking.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "musicRetryTimer",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatAudioCursor",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatSounds",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "serviceMusicActive",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "gfxSetting",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "musicResting",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "setAudio",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "musicPlaylistIndex",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "unlockAudio",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "musicContext",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatAudio",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "musicPlaylistKey",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "GFX_LABEL",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatAudioBufferLoads",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "currentMusic",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "MUSIC_REAL_END_S",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "travelCueSessions",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatCuesStarted",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "userMapPlaylist",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "travelCueKeys",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "damageFloatFontFamilies",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "musicFailures",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "gfxStepped",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "masterGain",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "musicImmersive",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "worldMapTravelPresentation",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "gfxShown",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "glassSetting",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "MUSIC_RETRY_MS",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatAudioAssetLoads",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatAudioBuffers",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "mapMusicSource",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "audioPrefs",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "gameEntryBootstrap",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "combatAudioContext",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "musicAudible",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "combatCueSinks",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "layoutDamageFloatPreview",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "musicMapContext",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "updateDamagePreviewGesture",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "BGMDBG_ROWS",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "clampDamagePreviewValue",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "pct",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "setMusicContext",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "stopDamagePreviewGesture",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "statCost",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "duration",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "damagePreviewGesture",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "syncGfxControls",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "reportCombatSound",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "syncAudioControls",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "BGMDBG_KEY",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "playCombatSound",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "combatCueSinks",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "damageFloatSequence",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastEventAt",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "monsterDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "shouldFollowLog",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "worldMapTravelPresentation",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "skillPresentationRows",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoData",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "eventNode",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "shouldRenderPlayerLog",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "audioPrefs",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "followLogBottom",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "damageAccumulation",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "playCombatSound",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "skillTreeData",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "eventLines",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapNames",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "names",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "prefetchMapInfo",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "presentCombatEvent",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "mapDisplayName",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "playInterfaceEventSound",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "renderEventDelta",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "eventClass",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "hasHan",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "localize",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "damageEvent",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "currentWebInterest",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialEvents",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "isInternalChatEvent",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "pendingChatRows",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSession",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialCursor",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "ObservationInterest",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialNode",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialLoadActive",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "captureClassicAccountScope",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "renderSocialDelta",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "loadSocialOnce",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "parseFld2",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapField",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTerrain",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapFieldName",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapStateVersion",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTracks",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "webExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapFrame",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTelemetryLastAt",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapFreshnessTimer",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTelemetryLastPosition",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "mapDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "sendWebExperienceTelemetry",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "minimapLive",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastLiveHp",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSeenStream",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapLastPaint",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapOnScreen",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "logPositionLabel",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapTerrainKey",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoData",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapFreshnessTelemetryLastAt",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "stateStream",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "noteMinimapDeliveryGap",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "parseFld2",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "minimapCombatObserved",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "damageFlashUntil",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamWaiting",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSeenAt",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapPlayerStale",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapFieldError",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapOriginalManager",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamHeartbeatMs",
+      "files": ["ops/ro-stack/dashboard/player-minimap.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "ensureMap",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "paintMinimap",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "syncMinimapCanvas",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "ensureOriginalMinimapManager",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "updateMinimapTargets",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "sampleMinimapTrack",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
     }
   ]
 }

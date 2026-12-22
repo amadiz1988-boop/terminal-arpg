@@ -4592,7 +4592,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3202"
+     "src/map/persistent_agent_farm.cpp:3207"
     ]
    },
    {
@@ -4608,7 +4608,7 @@
     "function": "pa_detail::farm_weapon_ammo_block_reason",
     "via": "return:pa_detail::farm_weapon_ammo_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:1324"
+     "src/map/persistent_agent_farm.cpp:1329"
     ]
    },
    {
@@ -4616,7 +4616,7 @@
     "function": "pa_detail::farm_weapon_ammo_block_reason",
     "via": "return:pa_detail::farm_weapon_ammo_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:1333"
+     "src/map/persistent_agent_farm.cpp:1338"
     ]
    },
    {
@@ -4624,7 +4624,7 @@
     "function": "pa_detail::farm_weapon_ammo_block_reason",
     "via": "return:pa_detail::farm_weapon_ammo_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:1326"
+     "src/map/persistent_agent_farm.cpp:1331"
     ]
    },
    {
@@ -4641,7 +4641,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:728"
+     "src/map/persistent_agent_service.cpp:734"
     ]
    },
    {
@@ -4649,7 +4649,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:724"
+     "src/map/persistent_agent_service.cpp:730"
     ]
    },
    {
@@ -4657,7 +4657,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "field:death_block_reason",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2000"
+     "src/map/persistent_agent_journey.cpp:2002"
     ]
    },
    {
@@ -4665,7 +4665,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1993"
+     "src/map/persistent_agent_journey.cpp:1995"
     ]
    },
    {
@@ -4673,7 +4673,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "persistent_agent_state_defer_farm",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1997"
+     "src/map/persistent_agent_journey.cpp:1999"
     ]
    },
    {
@@ -4681,7 +4681,7 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:946"
+     "src/map/persistent_agent_journey.cpp:948"
     ]
    },
    {
@@ -4705,7 +4705,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "field:death_block_reason",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1872"
+     "src/map/persistent_agent_journey.cpp:1874"
     ]
    },
    {
@@ -4713,7 +4713,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1865"
+     "src/map/persistent_agent_journey.cpp:1867"
     ]
    },
    {
@@ -4721,7 +4721,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "persistent_agent_state_defer_farm",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1868"
+     "src/map/persistent_agent_journey.cpp:1870"
     ]
    },
    {
@@ -4737,7 +4737,7 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:941"
+     "src/map/persistent_agent_journey.cpp:943"
     ]
    },
    {
@@ -4745,7 +4745,7 @@
     "function": "pa_detail::persistent_agent_farm_tick",
     "via": "field:death_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:4287"
+     "src/map/persistent_agent_farm.cpp:4308"
     ]
    },
    {
@@ -4753,7 +4753,7 @@
     "function": "pa_detail::persistent_agent_farm_tick",
     "via": "pa_detail::farm_park_standby",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:4288"
+     "src/map/persistent_agent_farm.cpp:4309"
     ]
    },
    {
@@ -4761,7 +4761,7 @@
     "function": "pa_detail::persistent_agent_farm_tick",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:4286"
+     "src/map/persistent_agent_farm.cpp:4307"
     ]
    },
    {
@@ -4769,7 +4769,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2994"
+     "src/map/persistent_agent_journey.cpp:2996"
     ]
    },
    {
@@ -4777,7 +4777,7 @@
     "function": "pa_detail::handle_death",
     "via": "persistent_agent_state_defer_farm",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:2479"
+     "src/map/persistent_agent_farm.cpp:2484"
     ]
    },
    {
@@ -4785,7 +4785,7 @@
     "function": "pa_detail::m1_restore_pending_switch",
     "via": "field:death_block_reason",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1501"
+     "src/map/persistent_agent_journey.cpp:1503"
     ]
    },
    {
@@ -4793,7 +4793,7 @@
     "function": "pa_detail::process_supply_return_pending::lambda:block",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2964"
+     "src/map/persistent_agent_journey.cpp:2966"
     ]
    },
    {
@@ -4801,7 +4801,7 @@
     "function": "pa_detail::handle_death",
     "via": "field:death_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:2440"
+     "src/map/persistent_agent_farm.cpp:2445"
     ]
    },
    {
@@ -4809,7 +4809,7 @@
     "function": "pa_detail::handle_death",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:2439"
+     "src/map/persistent_agent_farm.cpp:2444"
     ]
    },
    {
@@ -4817,7 +4817,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2038"
+     "src/map/persistent_agent_journey.cpp:2040"
     ]
    },
    {
@@ -4833,7 +4833,7 @@
     "function": "pa_detail::process_supply_return_pending::lambda:block",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2967"
+     "src/map/persistent_agent_journey.cpp:2969"
     ]
    },
    {
@@ -4841,7 +4841,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3240"
+     "src/map/persistent_agent_farm.cpp:3245"
     ]
    },
    {
@@ -4849,7 +4849,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "persistent_agent_state_defer_farm",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3236"
+     "src/map/persistent_agent_farm.cpp:3241"
     ]
    },
    {
@@ -4857,7 +4857,7 @@
     "function": "pa_detail::farm_arrival_expiry_timer",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3266"
+     "src/map/persistent_agent_farm.cpp:3271"
     ]
    },
    {
@@ -4865,7 +4865,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3184"
+     "src/map/persistent_agent_farm.cpp:3189"
     ]
    },
    {
@@ -4873,8 +4873,8 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3173",
-     "src/map/persistent_agent_farm.cpp:3198"
+     "src/map/persistent_agent_farm.cpp:3178",
+     "src/map/persistent_agent_farm.cpp:3203"
     ]
    },
    {
@@ -4914,7 +4914,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3228"
+     "src/map/persistent_agent_farm.cpp:3233"
     ]
    },
    {
@@ -4922,7 +4922,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3210"
+     "src/map/persistent_agent_farm.cpp:3215"
     ]
    },
    {
@@ -4979,7 +4979,7 @@
     "function": "pa_detail::farm_map_exit",
     "via": "pa_detail::farm_return_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3523"
+     "src/map/persistent_agent_farm.cpp:3528"
     ]
    },
    {
@@ -4995,7 +4995,7 @@
     "function": "pa_detail::farm_restart_resume",
     "via": "pa_detail::farm_return_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3640"
+     "src/map/persistent_agent_farm.cpp:3645"
     ]
    },
    {
@@ -5019,7 +5019,7 @@
     "function": "pa_detail::farm_restart_resume",
     "via": "field:death_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3667"
+     "src/map/persistent_agent_farm.cpp:3672"
     ]
    },
    {
@@ -5027,7 +5027,7 @@
     "function": "pa_detail::farm_restart_resume",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3668"
+     "src/map/persistent_agent_farm.cpp:3673"
     ]
    },
    {
@@ -5035,7 +5035,7 @@
     "function": "pa_detail::farm_restart_resume",
     "via": "persistent_agent_state_defer_farm",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3669"
+     "src/map/persistent_agent_farm.cpp:3674"
     ]
    },
    {
@@ -5043,7 +5043,7 @@
     "function": "pa_detail::handle_death",
     "via": "field:death_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:2460"
+     "src/map/persistent_agent_farm.cpp:2465"
     ]
    },
    {
@@ -5051,7 +5051,7 @@
     "function": "pa_detail::handle_death",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:2459"
+     "src/map/persistent_agent_farm.cpp:2464"
     ]
    },
    {
@@ -5059,7 +5059,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2056"
+     "src/map/persistent_agent_journey.cpp:2058"
     ]
    },
    {
@@ -5067,7 +5067,7 @@
     "function": "pa_detail::handle_supply",
     "via": "pa_detail::farm_park_standby",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:857"
+     "src/map/persistent_agent_journey.cpp:859"
     ]
    },
    {
@@ -5075,7 +5075,7 @@
     "function": "pa_detail::handle_supply",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:856"
+     "src/map/persistent_agent_journey.cpp:858"
     ]
    },
    {
@@ -5083,8 +5083,8 @@
     "function": "pa_detail::process_prepare_farm_switch",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2416",
-     "src/map/persistent_agent_journey.cpp:2425"
+     "src/map/persistent_agent_journey.cpp:2418",
+     "src/map/persistent_agent_journey.cpp:2427"
     ]
    },
    {
@@ -5092,7 +5092,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3214"
+     "src/map/persistent_agent_farm.cpp:3219"
     ]
    },
    {
@@ -5100,7 +5100,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3210"
+     "src/map/persistent_agent_farm.cpp:3215"
     ]
    },
    {
@@ -5108,7 +5108,7 @@
     "function": "pa_detail::farm_arrival_start",
     "via": "pa_detail::farm_arrival_end",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3221"
+     "src/map/persistent_agent_farm.cpp:3226"
     ]
    },
    {
@@ -5116,7 +5116,7 @@
     "function": "pa_detail::initial_hunt_resume",
     "via": "pa_detail::initial_hunt_drop",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3793"
+     "src/map/persistent_agent_farm.cpp:3798"
     ]
    },
    {
@@ -5164,7 +5164,7 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:526"
+     "src/map/persistent_agent_supply_plan.cpp:527"
     ]
    },
    {
@@ -5188,7 +5188,7 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:526"
+     "src/map/persistent_agent_supply_plan.cpp:527"
     ]
    },
    {
@@ -5204,8 +5204,8 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:521",
-     "src/map/persistent_agent_supply_plan.cpp:525"
+     "src/map/persistent_agent_supply_plan.cpp:522",
+     "src/map/persistent_agent_supply_plan.cpp:526"
     ]
    },
    {
@@ -5213,7 +5213,7 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:958"
+     "src/map/persistent_agent_journey.cpp:960"
     ]
    },
    {
@@ -5221,7 +5221,7 @@
     "function": "pa_detail::persistent_agent_farm_tick",
     "via": "field:inventory_block_reason",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:4335"
+     "src/map/persistent_agent_farm.cpp:4358"
     ]
    },
    {
@@ -5245,7 +5245,7 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1047"
+     "src/map/persistent_agent_journey.cpp:1049"
     ]
    },
    {
@@ -5269,7 +5269,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:723"
+     "src/map/persistent_agent_service.cpp:729"
     ]
    },
    {
@@ -5293,7 +5293,7 @@
     "function": "pa_detail::handle_survival",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:2944"
+     "src/map/persistent_agent_farm.cpp:2949"
     ]
    },
    {
@@ -5301,7 +5301,7 @@
     "function": "pa_detail::handle_relocation_arrival",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1219"
+     "src/map/persistent_agent_journey.cpp:1221"
     ]
    },
    {
@@ -5333,7 +5333,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2055"
+     "src/map/persistent_agent_journey.cpp:2057"
     ]
    },
    {
@@ -5341,7 +5341,7 @@
     "function": "pa_detail::execute_service",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_service.cpp:715"
+     "src/map/persistent_agent_service.cpp:721"
     ]
    },
    {
@@ -5373,7 +5373,7 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:523"
+     "src/map/persistent_agent_supply_plan.cpp:524"
     ]
    },
    {
@@ -5381,7 +5381,7 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:912"
+     "src/map/persistent_agent_journey.cpp:914"
     ]
    },
    {
@@ -5389,7 +5389,7 @@
     "function": "pa_detail::m1_switch_restart_readback",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1385"
+     "src/map/persistent_agent_journey.cpp:1387"
     ]
    },
    {
@@ -5481,9 +5481,9 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:699",
-     "src/map/persistent_agent_journey.cpp:718",
-     "src/map/persistent_agent_journey.cpp:725"
+     "src/map/persistent_agent_journey.cpp:701",
+     "src/map/persistent_agent_journey.cpp:720",
+     "src/map/persistent_agent_journey.cpp:727"
     ]
    },
    {
@@ -5507,7 +5507,7 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:755"
+     "src/map/persistent_agent_journey.cpp:757"
     ]
    },
    {
@@ -5515,7 +5515,7 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:951"
+     "src/map/persistent_agent_journey.cpp:953"
     ]
    },
    {
@@ -5523,7 +5523,7 @@
     "function": "pa_detail::farm_restart_supply_first",
     "via": "pa_detail::farm_park_standby",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3616"
+     "src/map/persistent_agent_farm.cpp:3621"
     ]
    },
    {
@@ -5531,7 +5531,7 @@
     "function": "pa_detail::farm_restart_supply_first",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_farm.cpp:3615"
+     "src/map/persistent_agent_farm.cpp:3620"
     ]
    },
    {
@@ -5539,7 +5539,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1993"
+     "src/map/persistent_agent_journey.cpp:1995"
     ]
    },
    {
@@ -5547,7 +5547,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "persistent_agent_state_defer_farm",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1997"
+     "src/map/persistent_agent_journey.cpp:1999"
     ]
    },
    {
@@ -5555,7 +5555,7 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:731"
+     "src/map/persistent_agent_journey.cpp:733"
     ]
    },
    {
@@ -5573,7 +5573,7 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1025"
+     "src/map/persistent_agent_journey.cpp:1027"
     ]
    },
    {
@@ -5581,7 +5581,7 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:743"
+     "src/map/persistent_agent_journey.cpp:745"
     ]
    },
    {
@@ -5589,9 +5589,9 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:690",
-     "src/map/persistent_agent_journey.cpp:746",
-     "src/map/persistent_agent_journey.cpp:764"
+     "src/map/persistent_agent_journey.cpp:692",
+     "src/map/persistent_agent_journey.cpp:748",
+     "src/map/persistent_agent_journey.cpp:766"
     ]
    },
    {
@@ -5599,7 +5599,7 @@
     "function": "pa_detail::process_resume_paid_farm_switch",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2483"
+     "src/map/persistent_agent_journey.cpp:2485"
     ]
    },
    {
@@ -5607,7 +5607,7 @@
     "function": "pa_detail::m1_set_next_destination",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2682"
+     "src/map/persistent_agent_journey.cpp:2684"
     ]
    },
    {
@@ -5615,7 +5615,7 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1076"
+     "src/map/persistent_agent_journey.cpp:1078"
     ]
    },
    {
@@ -5623,8 +5623,8 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1014",
-     "src/map/persistent_agent_journey.cpp:901"
+     "src/map/persistent_agent_journey.cpp:1016",
+     "src/map/persistent_agent_journey.cpp:903"
     ]
    },
    {
@@ -5632,7 +5632,7 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:732"
+     "src/map/persistent_agent_journey.cpp:734"
     ]
    },
    {
@@ -5640,7 +5640,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1865"
+     "src/map/persistent_agent_journey.cpp:1867"
     ]
    },
    {
@@ -5648,7 +5648,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "persistent_agent_state_defer_farm",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1868"
+     "src/map/persistent_agent_journey.cpp:1870"
     ]
    },
    {
@@ -5656,7 +5656,7 @@
     "function": "pa_detail::handle_supply",
     "via": "pa_detail::farm_park_standby",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:785"
+     "src/map/persistent_agent_journey.cpp:787"
     ]
    },
    {
@@ -5664,7 +5664,7 @@
     "function": "pa_detail::handle_supply",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:784"
+     "src/map/persistent_agent_journey.cpp:786"
     ]
    },
    {
@@ -5672,8 +5672,8 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1031",
-     "src/map/persistent_agent_journey.cpp:1035"
+     "src/map/persistent_agent_journey.cpp:1033",
+     "src/map/persistent_agent_journey.cpp:1037"
     ]
    },
    {
@@ -5681,7 +5681,7 @@
     "function": "pa_detail::m1_restore_pending_switch",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1531"
+     "src/map/persistent_agent_journey.cpp:1533"
     ]
    },
    {
@@ -5689,7 +5689,7 @@
     "function": "pa_detail::m1_restore_pending_switch",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1475"
+     "src/map/persistent_agent_journey.cpp:1477"
     ]
    },
    {
@@ -5697,8 +5697,8 @@
     "function": "pa_detail::m1_switch_restart_readback",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1421",
-     "src/map/persistent_agent_journey.cpp:1441"
+     "src/map/persistent_agent_journey.cpp:1423",
+     "src/map/persistent_agent_journey.cpp:1443"
     ]
    },
    {
@@ -5706,7 +5706,7 @@
     "function": "pa_detail::m1_restore_pending_switch",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1525"
+     "src/map/persistent_agent_journey.cpp:1527"
     ]
    },
    {
@@ -5714,7 +5714,7 @@
     "function": "pa_detail::m1_switch_finish_retry_exhausted",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1344"
+     "src/map/persistent_agent_journey.cpp:1346"
     ]
    },
    {
@@ -5722,7 +5722,7 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:905"
+     "src/map/persistent_agent_journey.cpp:907"
     ]
    },
    {
@@ -5730,7 +5730,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2998"
+     "src/map/persistent_agent_journey.cpp:3000"
     ]
    },
    {
@@ -5738,7 +5738,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:3005"
+     "src/map/persistent_agent_journey.cpp:3007"
     ]
    },
    {
@@ -5746,8 +5746,8 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:3057",
-     "src/map/persistent_agent_journey.cpp:3060"
+     "src/map/persistent_agent_journey.cpp:3059",
+     "src/map/persistent_agent_journey.cpp:3062"
     ]
    },
    {
@@ -5755,7 +5755,7 @@
     "function": "pa_detail::handle_relocation_arrival",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1159"
+     "src/map/persistent_agent_journey.cpp:1161"
     ]
    },
    {
@@ -5763,7 +5763,7 @@
     "function": "pa_detail::handle_relocation_arrival",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1160"
+     "src/map/persistent_agent_journey.cpp:1162"
     ]
    },
    {
@@ -5771,9 +5771,9 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:685",
-     "src/map/persistent_agent_journey.cpp:720",
-     "src/map/persistent_agent_journey.cpp:762"
+     "src/map/persistent_agent_journey.cpp:687",
+     "src/map/persistent_agent_journey.cpp:722",
+     "src/map/persistent_agent_journey.cpp:764"
     ]
    },
    {
@@ -5781,8 +5781,8 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:3010",
-     "src/map/persistent_agent_journey.cpp:3038"
+     "src/map/persistent_agent_journey.cpp:3012",
+     "src/map/persistent_agent_journey.cpp:3040"
     ]
    },
    {
@@ -5790,7 +5790,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2984"
+     "src/map/persistent_agent_journey.cpp:2986"
     ]
    },
    {
@@ -5798,7 +5798,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:3040"
+     "src/map/persistent_agent_journey.cpp:3042"
     ]
    },
    {
@@ -5806,7 +5806,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:3023"
+     "src/map/persistent_agent_journey.cpp:3025"
     ]
    },
    {
@@ -5814,8 +5814,8 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:3074",
-     "src/map/persistent_agent_journey.cpp:3077"
+     "src/map/persistent_agent_journey.cpp:3076",
+     "src/map/persistent_agent_journey.cpp:3079"
     ]
    },
    {
@@ -5823,7 +5823,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:3036"
+     "src/map/persistent_agent_journey.cpp:3038"
     ]
    },
    {
@@ -5831,7 +5831,7 @@
     "function": "pa_detail::process_supply_return_pending",
     "via": "pa_detail::process_supply_return_pending::lambda:block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2986"
+     "src/map/persistent_agent_journey.cpp:2988"
     ]
    },
    {
@@ -5839,7 +5839,7 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:673"
+     "src/map/persistent_agent_journey.cpp:675"
     ]
    },
    {
@@ -5847,7 +5847,7 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:680"
+     "src/map/persistent_agent_journey.cpp:682"
     ]
    },
    {
@@ -5855,7 +5855,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2041"
+     "src/map/persistent_agent_journey.cpp:2043"
     ]
    },
    {
@@ -5871,7 +5871,7 @@
     "function": "pa_detail::handle_m1_farm_supply",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2041"
+     "src/map/persistent_agent_journey.cpp:2043"
     ]
    },
    {
@@ -5879,7 +5879,7 @@
     "function": "pa_detail::handle_relocation_arrival",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1146"
+     "src/map/persistent_agent_journey.cpp:1148"
     ]
    },
    {
@@ -5887,7 +5887,7 @@
     "function": "pa_detail::handle_supply",
     "via": "pa_detail::farm_park_standby",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:846"
+     "src/map/persistent_agent_journey.cpp:848"
     ]
    },
    {
@@ -5895,7 +5895,7 @@
     "function": "pa_detail::handle_supply",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:845"
+     "src/map/persistent_agent_journey.cpp:847"
     ]
    },
    {
@@ -5903,7 +5903,7 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1042"
+     "src/map/persistent_agent_journey.cpp:1044"
     ]
    },
    {
@@ -5911,7 +5911,7 @@
     "function": "pa_detail::process_prepare_farm_switch",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2404"
+     "src/map/persistent_agent_journey.cpp:2406"
     ]
    },
    {
@@ -5919,7 +5919,7 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1093"
+     "src/map/persistent_agent_journey.cpp:1095"
     ]
    },
    {
@@ -5927,9 +5927,9 @@
     "function": "pa_detail::m1_switch_sell_and_buy",
     "via": "return:pa_detail::m1_switch_sell_and_buy",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:655",
-     "src/map/persistent_agent_journey.cpp:676",
-     "src/map/persistent_agent_journey.cpp:748"
+     "src/map/persistent_agent_journey.cpp:657",
+     "src/map/persistent_agent_journey.cpp:678",
+     "src/map/persistent_agent_journey.cpp:750"
     ]
    },
    {
@@ -5937,7 +5937,7 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1124"
+     "src/map/persistent_agent_journey.cpp:1126"
     ]
    },
    {
@@ -5945,7 +5945,7 @@
     "function": "pa_detail::m1_switch_finish_services",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:964"
+     "src/map/persistent_agent_journey.cpp:966"
     ]
    },
    {
@@ -5953,7 +5953,7 @@
     "function": "pa_detail::process_prepare_farm_switch",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:2408"
+     "src/map/persistent_agent_journey.cpp:2410"
     ]
    },
    {
@@ -5961,7 +5961,7 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1105"
+     "src/map/persistent_agent_journey.cpp:1107"
     ]
    },
    {
@@ -5969,8 +5969,8 @@
     "function": "pa_detail::m1_switch_arrival",
     "via": "pa_detail::m1_switch_block",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1052",
-     "src/map/persistent_agent_journey.cpp:1066"
+     "src/map/persistent_agent_journey.cpp:1054",
+     "src/map/persistent_agent_journey.cpp:1068"
     ]
    },
    {
@@ -5986,7 +5986,7 @@
     "function": "pa_detail::handle_relocation_arrival",
     "via": "pa_detail::note_goal_blocked",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1204"
+     "src/map/persistent_agent_journey.cpp:1206"
     ]
    },
    {
@@ -5994,7 +5994,7 @@
     "function": "pa_detail::handle_relocation_arrival",
     "via": "pa_detail::relocate_fail_safe",
     "locations": [
-     "src/map/persistent_agent_journey.cpp:1207"
+     "src/map/persistent_agent_journey.cpp:1209"
     ]
    },
    {
@@ -6115,53 +6115,53 @@
    "m1_loot_capacity_block": "src/map/persistent_agent_m1_supply_policy.hpp:171",
    "m1_replenishment_unrelieved_reason": "src/map/persistent_agent_m1_supply_policy.hpp:334",
    "pa_detail::attach": "src/map/persistent_agent_lifecycle.cpp:1384",
-   "pa_detail::execute_service": "src/map/persistent_agent_service.cpp:626",
+   "pa_detail::execute_service": "src/map/persistent_agent_service.cpp:632",
    "pa_detail::fail_navigation": "src/map/persistent_agent_travel.cpp:866",
-   "pa_detail::farm_arrival_abort": "src/map/persistent_agent_farm.cpp:3160",
-   "pa_detail::farm_arrival_end": "src/map/persistent_agent_farm.cpp:3116",
-   "pa_detail::farm_arrival_expiry_timer": "src/map/persistent_agent_farm.cpp:3261",
-   "pa_detail::farm_arrival_report": "src/map/persistent_agent_farm.cpp:3032",
-   "pa_detail::farm_arrival_start": "src/map/persistent_agent_farm.cpp:3169",
-   "pa_detail::farm_hunt_park": "src/map/persistent_agent_farm.cpp:3134",
-   "pa_detail::farm_map_exit": "src/map/persistent_agent_farm.cpp:3503",
+   "pa_detail::farm_arrival_abort": "src/map/persistent_agent_farm.cpp:3165",
+   "pa_detail::farm_arrival_end": "src/map/persistent_agent_farm.cpp:3121",
+   "pa_detail::farm_arrival_expiry_timer": "src/map/persistent_agent_farm.cpp:3266",
+   "pa_detail::farm_arrival_report": "src/map/persistent_agent_farm.cpp:3037",
+   "pa_detail::farm_arrival_start": "src/map/persistent_agent_farm.cpp:3174",
+   "pa_detail::farm_hunt_park": "src/map/persistent_agent_farm.cpp:3139",
+   "pa_detail::farm_map_exit": "src/map/persistent_agent_farm.cpp:3508",
    "pa_detail::farm_park_standby": "src/map/persistent_agent_farm.cpp:72",
-   "pa_detail::farm_restart_resume": "src/map/persistent_agent_farm.cpp:3621",
-   "pa_detail::farm_restart_supply_first": "src/map/persistent_agent_farm.cpp:3583",
-   "pa_detail::farm_return_blocked": "src/map/persistent_agent_farm.cpp:3017",
+   "pa_detail::farm_restart_resume": "src/map/persistent_agent_farm.cpp:3626",
+   "pa_detail::farm_restart_supply_first": "src/map/persistent_agent_farm.cpp:3588",
+   "pa_detail::farm_return_blocked": "src/map/persistent_agent_farm.cpp:3022",
    "pa_detail::farm_return_teleport": "src/map/persistent_agent_travel.cpp:1018",
-   "pa_detail::farm_weapon_ammo_block_reason": "src/map/persistent_agent_farm.cpp:1315",
-   "pa_detail::handle_death": "src/map/persistent_agent_farm.cpp:2299",
-   "pa_detail::handle_m1_farm_supply": "src/map/persistent_agent_journey.cpp:1814",
-   "pa_detail::handle_relocation_arrival": "src/map/persistent_agent_journey.cpp:1129",
-   "pa_detail::handle_supply": "src/map/persistent_agent_journey.cpp:775",
-   "pa_detail::handle_survival": "src/map/persistent_agent_farm.cpp:2744",
-   "pa_detail::initial_hunt_drop": "src/map/persistent_agent_farm.cpp:3093",
-   "pa_detail::initial_hunt_drop_held": "src/map/persistent_agent_farm.cpp:3108",
-   "pa_detail::initial_hunt_resume": "src/map/persistent_agent_farm.cpp:3785",
-   "pa_detail::m1_post_service_capacity_block": "src/map/persistent_agent_supply_plan.cpp:516",
+   "pa_detail::farm_weapon_ammo_block_reason": "src/map/persistent_agent_farm.cpp:1320",
+   "pa_detail::handle_death": "src/map/persistent_agent_farm.cpp:2304",
+   "pa_detail::handle_m1_farm_supply": "src/map/persistent_agent_journey.cpp:1816",
+   "pa_detail::handle_relocation_arrival": "src/map/persistent_agent_journey.cpp:1131",
+   "pa_detail::handle_supply": "src/map/persistent_agent_journey.cpp:777",
+   "pa_detail::handle_survival": "src/map/persistent_agent_farm.cpp:2749",
+   "pa_detail::initial_hunt_drop": "src/map/persistent_agent_farm.cpp:3098",
+   "pa_detail::initial_hunt_drop_held": "src/map/persistent_agent_farm.cpp:3113",
+   "pa_detail::initial_hunt_resume": "src/map/persistent_agent_farm.cpp:3790",
+   "pa_detail::m1_post_service_capacity_block": "src/map/persistent_agent_supply_plan.cpp:517",
    "pa_detail::m1_restock_standby_reason": "src/map/persistent_agent_journey.cpp:624",
-   "pa_detail::m1_restore_pending_switch": "src/map/persistent_agent_journey.cpp:1446",
-   "pa_detail::m1_set_next_destination": "src/map/persistent_agent_journey.cpp:2542",
-   "pa_detail::m1_switch_arrival": "src/map/persistent_agent_journey.cpp:1022",
+   "pa_detail::m1_restore_pending_switch": "src/map/persistent_agent_journey.cpp:1448",
+   "pa_detail::m1_set_next_destination": "src/map/persistent_agent_journey.cpp:2544",
+   "pa_detail::m1_switch_arrival": "src/map/persistent_agent_journey.cpp:1024",
    "pa_detail::m1_switch_block": "src/map/persistent_agent_journey.cpp:403",
-   "pa_detail::m1_switch_finish_retry_exhausted": "src/map/persistent_agent_journey.cpp:1317",
-   "pa_detail::m1_switch_finish_services": "src/map/persistent_agent_journey.cpp:894",
-   "pa_detail::m1_switch_restart_readback": "src/map/persistent_agent_journey.cpp:1373",
-   "pa_detail::m1_switch_sell_and_buy": "src/map/persistent_agent_journey.cpp:650",
+   "pa_detail::m1_switch_finish_retry_exhausted": "src/map/persistent_agent_journey.cpp:1319",
+   "pa_detail::m1_switch_finish_services": "src/map/persistent_agent_journey.cpp:896",
+   "pa_detail::m1_switch_restart_readback": "src/map/persistent_agent_journey.cpp:1375",
+   "pa_detail::m1_switch_sell_and_buy": "src/map/persistent_agent_journey.cpp:652",
    "pa_detail::m1_switch_store_items": "src/map/persistent_agent_journey.cpp:510",
    "pa_detail::note_goal_blocked": "src/map/persistent_agent_lifecycle.cpp:255",
    "pa_detail::open_kafra_storage": "src/map/persistent_agent_service_storage.cpp:61",
-   "pa_detail::persistent_agent_farm_tick": "src/map/persistent_agent_farm.cpp:4217",
+   "pa_detail::persistent_agent_farm_tick": "src/map/persistent_agent_farm.cpp:4238",
    "pa_detail::persistent_agent_navigation_tick": "src/map/persistent_agent_travel.cpp:1517",
    "pa_detail::process_claim::lambda:reject_takeover": "src/map/persistent_agent_lifecycle.cpp:615",
-   "pa_detail::process_prepare_farm_switch": "src/map/persistent_agent_journey.cpp:2172",
-   "pa_detail::process_resume_paid_farm_switch": "src/map/persistent_agent_journey.cpp:2435",
-   "pa_detail::process_supply_return_pending": "src/map/persistent_agent_journey.cpp:2954",
-   "pa_detail::process_supply_return_pending::lambda:block": "src/map/persistent_agent_journey.cpp:2960",
+   "pa_detail::process_prepare_farm_switch": "src/map/persistent_agent_journey.cpp:2174",
+   "pa_detail::process_resume_paid_farm_switch": "src/map/persistent_agent_journey.cpp:2437",
+   "pa_detail::process_supply_return_pending": "src/map/persistent_agent_journey.cpp:2956",
+   "pa_detail::process_supply_return_pending::lambda:block": "src/map/persistent_agent_journey.cpp:2962",
    "pa_detail::process_world_map_teleport": "src/map/persistent_agent_travel.cpp:1147",
    "pa_detail::quarantine": "src/map/persistent_agent_lifecycle.cpp:356",
    "pa_detail::release": "src/map/persistent_agent_lifecycle.cpp:402",
-   "pa_detail::relocate_fail_safe": "src/map/persistent_agent_journey.cpp:880",
+   "pa_detail::relocate_fail_safe": "src/map/persistent_agent_journey.cpp:882",
    "pa_detail::world_map_teleport_reject_before_effect": "src/map/persistent_agent_travel.cpp:951",
    "pa_field_capacity_reason": "src/map/persistent_agent_m1_supply_policy.hpp:413",
    "persistent_agent_state_restore_standby": "src/map/persistent_agent_store_journey.cpp:95",

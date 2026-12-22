@@ -46,6 +46,10 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'gacha.redeem': example({ inventoryGeneration: 9 }),
   'sight.eye': Object.freeze({...example({ action: 'odin_eye', on: true, viewerToken: 'page.a' }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({eye: {on: true}, values: {eye: {on: true}}}), f: Object.freeze({eye: {on: true}})})})}),
+  // 諸神黃昏斷界, one monster struck: hits = its ten numbers (7,000 each), 3 bytes each in base64 (Native odin_strike_receipt).
+  'sight.strike': Object.freeze({...example({ action: 'odin_strike', tempo: 'std', viewerToken: 'page.a' }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({strike: {ms: 6920, power: 0, total: 70000, ids: [110000001], crit: [1], hits: 'ABtY'.repeat(10), miss: []}}),
+      f: Object.freeze({strike: {n: 0, full: 80}})})})}),
   // G8L-211 town explore: Native's receipts (#318 process_explore: {explore:{dir}} / {explore:{enter, map}}); the walk itself is the sight lane's.
   'explore.move': Object.freeze({...example({ action: 'explore_move', dir: 0, viewerToken: 'page.a', expectedRevision: 0 }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({explore: {dir: 0}}), f: Object.freeze({explore: {allowed: true, dir: 0, near: []}})})})}),

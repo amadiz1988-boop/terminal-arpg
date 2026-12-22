@@ -20,7 +20,7 @@ import { installThunder } from './odin-gfx-thunder.mjs';
 import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
 
 export const GFX = Object.freeze({
-  cloud: 0.42, cloudScale: 0.0035, wind: Object.freeze([0.0025, 0.0012]), // 雲：遮掉太陽光的比例、每格幾個雜訊單位、每秒飄多少
+  cloud: 0.62, cloudScale: 1 / 512, wind: Object.freeze([0.005, 0.0024]), // 雲影：一朵雲遮掉太陽光的比例、每格幾張表（一張鋪 512 格）、每秒飄幾張表（約 2.8 格）
   grade: 0.6, rim: 0.7, side: 0.14, rimColor: Object.freeze([1.0, 0.86, 0.62]), // 調色強度、邊緣光、受光面
   shadow: 0.9, shadowHeight: 2.0, maxShadows: 96, shadowCells: 3072, // 新影子濃度、標準身高（格）、一幀最多幾個、貼地網格最多幾格（R7）
   shadowFirst: 4, // 一幀最多幫幾個「第一次出現」的實體建影子網格（web-perf-bisect r5：抵達世界樹 21 個 NPC 同一幀建網格，4 倍降速 204 ms；其餘下一幀再建）
@@ -173,16 +173,29 @@ export function sampleRepeat(table, n, u, v) { // 和 GPU LINEAR＋REPEAT 一樣
   return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
 }
 const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
-// 雲的濃淡表（R5）：三層雜訊（×1、×2、×5，整數倍才能無縫重複）先疊好再過 smoothstep，存成一張 256² 表；GPU 每個地面像素只取 1 次
-// （R4 每像素取 3 次＋smoothstep：手機條件下同頁開關對照，開著的主執行緒長任務多 30～45%，proto/r5/out/ab-*）。CPU 和 GPU 用同一張表。
-export function cloudTable(base = noiseTable(), n = 256) {
-  const d = new Uint8Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n, v = (j + 0.5) / n, f = (k, o) => sampleRepeat(base, n, u * k + o, v * k + o);
-    d[j * n + i] = Math.round(smooth(0.40, 0.66, f(1, 0) * 0.62 + f(2, 0.37) * 0.28 + f(5, 0.11) * 0.10) * 255);
+// 雲影的濃淡表（使用者 12/22：舊的「太平均、不像現實」——舊表是白雜訊鋪 285 格，每塊只有 1～3 格寬，比帳篷還小）：一朵朵分開的積雲，30～150 格寬、
+// 大小不一、中間厚邊緣薄；邊緣化開約 10 格（太陽有 0.53° 大，雲高 1 km 的半影約 9 m）。做法：60 個方向、相位隨機的整數波疊起來（整數才無縫、沒有方格感），
+// 最高的三成是雲。先算 128²（波都比 1/18 張寬，夠細）再放大成 256²。GPU 每個像素照舊只取 1 次，CPU（角色明暗）用同一張表。
+export function cloudTable(n = 256) {
+  const h = n / 2, f = new Float32Array(h * h), axis = Array.from({ length: h }, (_, i) => (i + 0.5) * 2 * Math.PI / h);
+  let s = 777, power = 0; const rand = () => { s = (s * 1103515245 + 12345) >>> 0; return (s >>> 8) / 16777216; };
+  for (let w = 0; w < 60;) {
+    const k = 2.2 * (18 / 2.2) ** (rand() ** 0.8), a = rand() * 2 * Math.PI, p = rand() * 2 * Math.PI, kx = Math.round(k * Math.cos(a)), ky = Math.round(k * Math.sin(a)), len = Math.hypot(kx, ky);
+    if (len < 1.5) continue; // 橫跨整張的波：整張一半全陰，不要
+    const amp = len ** -1.25, cx = axis.map(t => amp * Math.cos(kx * t + p)), sx = axis.map(t => amp * Math.sin(kx * t + p)), cy = axis.map(t => Math.cos(ky * t)), sy = axis.map(t => Math.sin(ky * t));
+    for (let j = 0, at = 0; j < h; j++) { const c = cy[j], q = sy[j]; for (let i = 0; i < h; i++) f[at++] += cx[i] * c - sx[i] * q; }
+    power += amp * amp / 2; w++;
   }
+  const sd = Math.sqrt(power), small = Uint8Array.from(f, x => Math.round(255 * (0.72 * smooth(0.15, 0.67, x / sd) + 0.28 * smooth(0.55, 1.65, x / sd)))), d = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = Math.round(255 * sampleRepeat(small, h, (i + 0.5) / n, (j + 0.5) / n));
   return d;
 }
+// 這一刻雲影多明顯：看得到太陽才有一塊塊影子。雲蓋滿（陰雨 cloud 0.9）、起霧、沙塵時光從整片天來，沒有影子的形狀；月光下淡一半。
+export const cloudDepth = env => GFX.cloud * (1 - smooth(0.6, 0.88, env.weather.cloud)) * (1 - 0.85 * smooth(0.1, 0.45, env.weather.fog)) * (1 - 0.5 * env.tod.night);
+// 亮度：雲多的天氣整片暗一點，照使用者看過的比例（以前由舊雜訊的平均遮光來）。雲影的平均只補回三成：全補的話一大片晴地會過曝，陽光下本來就該比雲影亮。
+const OVERALL = 0.4535; // 舊濃淡表的平均
+export const cloudLift = (depth, mean) => 1 + 0.3 * (1 / (1 - depth * mean) - 1);
+export const cloudGain = (cover, depth, mean) => (1 - cover * OVERALL) / (1 - WEATHER.clear.cloud * OVERALL) * cloudLift(depth, mean);
 export function cloudAt(table, x, z, offset, amount = GFX.cloud, scale = GFX.cloudScale) {
   return 1 - amount * sampleRepeat(table, 256, x * scale + offset[0], z * scale + offset[1]);
 }
@@ -267,7 +280,7 @@ export function trackGlState(gl, full = false) {
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
 export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
   serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, onLevel = () => {}, standDown = () => false, hero = () => null, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
-  const programs = {}, loc = new Map(), table = cloudTable(), comp = 1 / cloudMean(table), glState = trackGlState(gl);
+  const programs = {}, loc = new Map(), table = cloudTable(), shade = 1 - cloudMean(table, 1), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   // 值沒變就不送（每個 GL 呼叫在手機上都算錢；每幀會變的只有雲的位移與鏡頭轉向）。uniform 是程式自己的狀態，送過就一直在。
   const sent = new Map(), put = (p, name, fn, ...v) => { const k = v.join(); let m = sent.get(p); if (!m) sent.set(p, m = new Map()); if (m.get(name) !== k) { m.set(name, k); fn.call(gl, uni(p, name), ...v); } }; // fn：gl.uniform1f 這類
@@ -377,7 +390,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     return Math.min(1.35, f + 1.1 * lightAt(lightsNow, x + 0.5, -Altitude.getCellHeight(x, y) - 1, y + 0.5)); // R6：火把、夜燈照到的角色變亮（和地面同一組光）；R9 火把改暖橘後亮度（luma）變低，0.8→1.1 讓角色亮度回到 R8（夜裡角色要看得清楚）
   };
   // R6) 環境（遊戲時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
-  let env = null, envAt = -Infinity, forcedTime = null, forcedWeather = null, forcedWind = null, windNow = 0, cloudPos = [0, 0], cloudAmount = GFX.cloud, prevT = 0;
+  let env = null, envAt = -Infinity, forcedTime = null, forcedWeather = null, forcedWind = null, windNow = 0, cloudPos = [0, 0], cloudAmount = GFX.cloud, comp = cloudGain(WEATHER.clear.cloud, GFX.cloud, shade), prevT = 0; // comp：雲影的平均補光（cloudGain）
   const clockMs = () => forcedTime ?? serverNow() ?? Date.now(); // 伺服器時刻（app.js 從 state SSE full 的 ts 校正）；還沒收到就用裝置的 UTC 時刻
   function refreshEnv(t) {
     if (env && t - envAt < 1000) return;
@@ -458,12 +471,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     put(p, 'uG211Comp', gl.uniform1f, state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', gl.uniform3f, ...col.sun.map((c, i) => c * sunK[i])); put(p, 'uG211Sky', gl.uniform3f, ...col.sky.map((c, i) => c * skyK[i]));
     put(p, 'uG211Bake', gl.uniform1i, 3); put(p, 'uG211Noise', gl.uniform1i, 4);
   }
-  // 單元 3／4 Legacy 沒用（它用 0～2 與精靈圖集 5～7，SpriteAtlas.js:32-34）：綁一次留著，換貼圖才重綁（刪掉的貼圖 GL 會自己解綁）
-  let boundBake;
+  // 單元 3／4：每幀重綁。擋風玻璃（odin-glass.mjs）也用這兩格、畫完解綁；以前「沒換圖就不重綁」，玻璃一開地面的烘焙光、樹影、雲影就全沒了（12/22）。
   const bindLight = () => {
-    const t = bake?.texture ?? null;
-    if (t === boundBake) return;
-    boundBake = t; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bake?.texture ?? null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
   };
   let sunL = null; // 這一刻太陽（夜裡＝月亮，同一個方向反過來）的方向：新影子、邊緣光用
   const tintD = c => c.map(x => x - 1);
@@ -491,8 +501,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const dt = prevT ? Math.min(0.25, (t - prevT) / 1000) : 0; prevT = t;
     const sky = state.sky && env;
     windNow = sky ? gust(forcedWind ?? env.weather.wind, t / 1000) : 0;
-    cloudAmount = sky ? env.weather.cloud : GFX.cloud;
-    if (sky) { const v = 0.0015 + 0.004 * windNow; cloudPos = [(cloudPos[0] + env.weather.windDir[0] * v * dt) % 1, (cloudPos[1] + env.weather.windDir[1] * v * dt) % 1]; cloudOffset = cloudPos; } // 雲影跟風向走
+    cloudAmount = sky ? cloudDepth(env) : GFX.cloud; comp = cloudGain(sky ? env.weather.cloud : WEATHER.clear.cloud, cloudAmount, shade);
+    if (sky) { const v = (1.5 + 5 * windNow) * GFX.cloudScale; cloudPos = [(cloudPos[0] + env.weather.windDir[0] * v * dt) % 1, (cloudPos[1] + env.weather.windDir[1] * v * dt) % 1]; cloudOffset = cloudPos; } // 雲影跟風向走
     else cloudOffset = [GFX.wind[0] * t / 1000 % 1, GFX.wind[1] * t / 1000 % 1];
     sunL = sky && !env.indoor ? (env.sun.elev > -3 ? sunVector(Math.max(env.sun.elev, 4), env.sun.az) : sunVector(35, (env.sun.az + 180) % 360)) : L;
     applyFog(fog);
@@ -511,6 +521,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (programs.models) {
       const p = programs.models, ms = clockMs(), night = sky && state.wind && !env.indoor ? env.tod.night : 0, dir = sky ? env.weather.windDir : [1, 0];
       gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...tintM); put(p, 'uG211Gray', gl.uniform1f, gray); pointUniforms(p);
+      put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, ...cloudOffset); put(p, 'uG211CloudComp', gl.uniform1f, state.cloud ? cloudLift(0.6 * cloudAmount, shade) : 1); put(p, 'uG211Noise', gl.uniform1i, 4);
       put(p, 'uG211Night', gl.uniform4f, night, windowsLit(ms, night), nightSeed(ms), night * 0.9);
       put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
@@ -526,8 +537,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     gl.useProgram(prev);
   }
   let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
+  let shadowTaken = false; // F-1：人形影子（odin-actor-shadow.mjs）接手時，這裡的拉長影子不畫；總開關關著就永遠是 false
   function drawShadows(modelView, projection, L) {
-    if (!state.newShadow) return;
+    if (!state.newShadow || shadowTaken) return;
     const ref = hero()?.boundingRect, refH = ref && ref.y2 - ref.y1 > 4 ? ref.y2 - ref.y1 : 0;
     let n = 0, at = 0, fresh = 0;
     const corner = (i, j, fx, fz) => -Altitude.getCellHeight(i - 0.5 + fx * 0.9999, j - 0.5 + fz * 0.9999); // 這一格自己的角（Altitude.js:125 雙線性，角上＝_cells 原值）
@@ -645,6 +657,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
     level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
+    shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
+      uniforms(p) { lightUniforms(p); bindLight(); pointUniforms(p); put(p, 'uG211TintD', gl.uniform3f, ...(state.sky && env ? tintD(env.tod.tint) : [0, 0, 0])); } },
     contextRestored() { sent.clear(); thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     degraded: () => mode === 'std' && level > startLevel(), // 設定頁那行字：標準被自動降過
     diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,

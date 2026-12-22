@@ -38,20 +38,22 @@ const GRADE = [
   '}',
 ].join(NL);
 
+const CLOUD = [
+  'uniform sampler2D uG211Noise; uniform vec4 uG211Cloud; // (一朵雲遮多少, 每格幾張表, 位移 x, 位移 y)',
+  'float g211Cloud(vec2 xz) { return 1.0 - uG211Cloud.x * texture(uG211Noise, xz * uG211Cloud.y + uG211Cloud.zw).r; } // 濃淡表：odin-gfx.mjs cloudTable',
+].join(NL);
 // 雲影（D）＋離線烘焙光（A），地面與新影子共用。uG211Cloud＝(強度, 尺度, 位移 x, 位移 y)；uG211Sun／uG211Sky 已乘仰角與亮度倍率。
-const LIGHT = [
+export const LIGHT = [
   'uniform float uG211On; uniform float uG211HasBake;',
-  'uniform sampler2D uG211Bake; uniform sampler2D uG211Noise;',
-  'uniform vec4 uG211Rect; uniform vec4 uG211Cloud; uniform vec3 uG211Sun; uniform vec3 uG211Sky; uniform float uG211Comp;',
-  'float g211Cloud(vec2 xz) {',
-  '  return 1.0 - uG211Cloud.x * texture(uG211Noise, xz * uG211Cloud.y + uG211Cloud.zw).r; // 濃淡表已疊好三層、過 smoothstep（odin-gfx.mjs cloudTable）',
-  '}',
+  CLOUD,
+  'uniform sampler2D uG211Bake;',
+  'uniform vec4 uG211Rect; uniform vec3 uG211Sun; uniform vec3 uG211Sky; uniform float uG211Comp;',
   'vec3 g211Bake(vec2 xz) { vec3 b = texture(uG211Bake, (xz - uG211Rect.xy) / uG211Rect.zw).rgb; return vec3(b.rg, b.b * 2.0); } // b: 局部亮度倍率',
 ].join(NL);
 
 // R6 點光源（夜燈、原廠 RSW 光源、玩家火把、技能以外的會動的光）：世界座標的球形衰減，地面與模型共用。uG211Ln＝0 時不加。
 export const MAX_LIGHTS = 12;
-const POINT = [
+export const POINT = [
   `uniform vec4 uG211Lp[${MAX_LIGHTS}]; uniform vec4 uG211Lc[${MAX_LIGHTS}]; uniform int uG211Ln;`,
   'vec3 g211Lights(vec3 p) {',
   '  vec3 s = vec3(0.0);',
@@ -184,9 +186,9 @@ const MODEL_FS = [
 ].join(NL);
 export function injectModels(fs) {
   return chain(fs, [
-    ['void main(void) {', `${GRADE}${NL}${POINT}${NL}${MODEL_FS}${NL}void main(void) {`],
+    ['void main(void) {', `${GRADE}${NL}${CLOUD}${NL}uniform float uG211CloudComp;${NL}${POINT}${NL}${MODEL_FS}${NL}void main(void) {`],
     ['vec3 color = ((uLightMapUse', `vec3 g211Base = textureSample.rgb;${NL}\tvec3 color = ((uLightMapUse`],
-    ['textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);', `textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);${NL}\ttextureSample.rgb = g211Emit(g211Base, textureSample.rgb + g211Base * g211Lights(vWorldPos) * 0.6, vTextureCoord.st);`],
+    ['textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);', `textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);${NL}\ttextureSample.rgb *= mix(1.0, g211Cloud(vWorldPos.xz), 0.6) * uG211CloudComp; // 房屋、樹和旁邊的地一起進出雲影${NL}\ttextureSample.rgb = g211Emit(g211Base, textureSample.rgb + g211Base * g211Lights(vWorldPos) * 0.6, vTextureCoord.st);`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}\tfragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
 }

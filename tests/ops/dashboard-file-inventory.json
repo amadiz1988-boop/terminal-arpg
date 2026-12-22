@@ -800,6 +800,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-drone-auto.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rail.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-drone-worker.mjs",
     "kind": "前端需要"
   },
@@ -940,11 +948,27 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-audio.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-combat-event.mjs",
     "kind": "前端需要"
   },
   {
+    "path": "player-combat-log.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-items.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-minimap.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-ranking.js",
     "kind": "前端需要"
   },
   {
@@ -2805,6 +2829,10 @@
   },
   {
     "path": "world-tree/ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-actor-shadow.mjs",
     "kind": "前端需要"
   },
   {
