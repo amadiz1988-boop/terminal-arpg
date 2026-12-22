@@ -28,7 +28,7 @@ export function installSoundGuard({ prefix, win = globalThis, warn = console.war
       failed.add(url);
       warn(`sound not in the tree, not asked again: ${url} (HTTP ${response.status})`);
       throw new Error(`HTTP ${response.status}: ${url}`);
-    }, error => { failed.add(url); throw error; });
+    }); // a network failure (offline a moment, the phone changing networks) is not a missing file: the next play asks again
   };
   return guard;
 }
