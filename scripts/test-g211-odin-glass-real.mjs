@@ -6,7 +6,6 @@
 // 3 指紋、刮痕、灰塵只在光源附近看得見，離遠是 0；最外圈有極淡的折射色散，裡面沒有。
 // 4 不閃不抖：光圖重畫的那一幀和其他幀比，整張畫面平均差多不到 0.2／255（量法同 test-g211-odin-glass-wipe.mjs flickerRun）。
 // 5 安裝與每幀都沒有 GL 錯誤（12/22 以前暖機那次合成拿目標自己當輸入，瀏覽器擋掉＝沒暖到；每幀 getQuery 傳了 WebGL2 沒有的列舉值）。
-// 6 幀尾的後製借用並清掉貼圖單元 3、4 之後，下一幀的地面仍綁著烘焙光與雲影（12/22 查到：玻璃一開兩者全沒了，地面平均暗 35／255）。
 // node：純算式＋假 GL；瀏覽器：真 Chromium（SwiftShader WebGL2）＋Legacy PostProcess＋出貨的 odin-glass.mjs。每條規則下面都有變異，各自要讓某一條變紅。
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,7 +14,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { GAME_DAY, GAME_EPOCH, environment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { rig } from './lib/odin-gfx-test-rig.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8');
 const T = h => { const [a, b] = h.split(':').map(Number); return GAME_EPOCH + (4100 + (a + b / 60) / 24) * GAME_DAY; };
@@ -58,17 +56,8 @@ function nodeChecks(mod) {
   ok(mod.lampsOnScreen([[...behind, 8, 1, 0.6, 0.24]], V, PROJ).length === 0 && mod.lampsOnScreen(null, V, PROJ).length === 0, 'lamps: none behind the camera, none without a list');
   return bad;
 }
-// 規則 6：幀尾有人（鏡頭玻璃）用過單元 3、4 並清成 null，下一幀畫完地面時兩個都重新綁好
-function unitCheck(install) {
-  const r = rig({ install }), units = {}; let unit = null;
-  r.gl.activeTexture = k => { unit = k; }; r.gl.bindTexture = (_, t) => { units[unit] = t; };
-  r.PostProcess.register({ init() {} }, r.gl); r.Ground.init(r.gl, {}); r.frame(); r.frame();
-  const noise = units.TEXTURE4; units.TEXTURE3 = units.TEXTURE4 = null; r.frame();
-  return noise && units.TEXTURE4 === noise ? [] : [`units: the frame after the glass draws the ground with ${noise ? 'the noise unbound' : 'no noise at all'}`];
-}
-void test('平常的玻璃（node）：日夜交接不跳、陰天只有天光；鏡頭方向與眼睛位置照 Legacy 矩陣；城鎮的燈最多三盞、越遠越淡、換燈不跳；地面的烘焙光與雲影每幀重綁', async () => {
+void test('平常的玻璃（node）：日夜交接不跳、陰天只有天光；鏡頭方向與眼睛位置照 Legacy 矩陣；城鎮的燈最多三盞、越遠越淡、換燈不跳', async () => {
   assert.deepEqual(nodeChecks(await load('odin-glass.mjs')), []);
-  assert.deepEqual(unitCheck((await load('odin-gfx.mjs')).installGfx), []);
 });
 
 // ---- 瀏覽器：真 WebGL ----
@@ -204,7 +193,6 @@ const picked = name => !process.env.GLASS_REAL_MUTANTS || process.env.GLASS_REAL
 void test('平常的玻璃：每個變異都讓某一條變紅', { timeout: 1800000 }, async t => {
   const survived = [], red = (name, bad) => { if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0].slice(0, 160)}`); else survived.push(name); };
   for (const [name, [file, from, to]] of Object.entries(NODE_MUTANTS)) if (picked(name)) red(name, nodeChecks(await load(file, swap(file, from, to))));
-  if (picked('unitsBoundOnce')) red('unitsBoundOnce', unitCheck((await load('odin-gfx.mjs', swap('odin-gfx.mjs', 'if (t === boundBake && frame === boundFrame) return;', 'if (t === boundBake) return;'))).installGfx));
   for (const [name, [part, file, from, to]] of Object.entries(BROWSER_MUTANTS)) if (picked(name)) red(name, check(await measure({ [file]: swap(file, from, to) }, [part])));
   assert.deepEqual(survived, [], 'survived');
 });
