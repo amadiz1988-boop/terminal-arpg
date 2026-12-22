@@ -51,7 +51,7 @@ void main() {
   o = vec4(c * m, m * 0.95); }`;
 
 export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Math.random, beat = () => {}, context = canvas => canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }) }) {
-  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, sky = null, skyFrom = null, look = {}, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0;
+  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, sky = null, skyFrom = null, look = {}, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0, shown = null;
   const later = (fn, ms) => view.setTimeout(fn, ms); // 示範收掉、出招後收乾淨：畫面用的，不碰連線
   const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; };
   function build() { if (root) return; const b = box(); root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z}`; (mount?.() ?? doc.body).append(root); if (canvas) root.prepend(canvas); }
@@ -79,13 +79,13 @@ export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Mat
     rest(t) { wake(t); }, // 沒出招就放開：從第 1 口重新開始
     // 每幀叫一次：畫霧、該響的低鼓、該示範的光。回傳現在的狀態（世界褪色要用 deep）
     draw(t) {
-      const c = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { small(); return c; } if (!boot()) return c; stars();
+      const c = shown = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { small(); return c; } if (!boot()) return c; stars();
       const b = box(), w = Math.round(b.w * READY.scale), h = Math.round(b.h * READY.scale), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); const aim = look.aim ? p : { x: b.w / 2, y: b.h / 2 }; gl.uniform2f(u.uAim, aim.x, aim.y); gl.uniform3f(u.uLook, look.soft ?? 0, look.gain ?? 1, look.zoom ?? 0.68); gl.uniform3fv(u.uTint, look.tint ?? [0, 0, 0]); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (c.phase === 'in' && c.breath >= 0) { const v = c.ms % (CREEP.breathMs * (CREEP.deep.length + CREEP.hold) + CREEP.backMs + CREEP.restMs) - c.breath * CREEP.breathMs, key = `${Math.floor(c.ms / CREEP.breathMs)}`; if (v >= 1620 && !said.has(key)) { said.add(key); beat(Math.min(c.breath, CREEP.deep.length - 1)); } if (c.breath >= CREEP.hintFrom && v >= 480 && last !== key) { last = key; hint(); } }
       return c;
     },
     leave() { noHint(); level = 0; creep.reset(); if (!root) return; if (canvas) { canvas.style.transition = 'opacity .22s'; canvas.style.opacity = '0'; } ring?.remove(); ring = null; view.clearTimeout(off); off = later(() => { off = null; drop(); if (canvas) { canvas.style.transition = ''; canvas.style.opacity = '1'; canvas.remove(); } root?.remove(); root = null; }, 260); }, // 出招：很快淡掉，收乾淨
     remove() { creep.reset(); view.clearTimeout(off); off = null; gl?.getExtension('WEBGL_lose_context')?.loseContext(); canvas = gl = prog = sky = null; root?.remove(); root = ring = null; },
-    state: () => ({ level, hidden, crowd, mode: creep.mode(), fog: Boolean(canvas && canvas.width > 1), px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root) }),
+    state: () => ({ level, hidden, crowd, mode: creep.mode(), deep: shown?.deep ?? 0, fog: Boolean(canvas && canvas.width > 1), px: canvas ? canvas.width * canvas.height : 0, shown: Boolean(root) }),
   };
 }
