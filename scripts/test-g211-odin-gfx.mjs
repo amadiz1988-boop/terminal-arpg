@@ -18,7 +18,7 @@ import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.f
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
-import { rig, runShade } from './lib/odin-gfx-test-rig.mjs';
+import { effectLayer, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
 const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
@@ -186,9 +186,9 @@ void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% �
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT);
   for (let i = 0; i < 400; i++) r.frame(16.7);
   assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, 'never steps back up');
-  const s = rig();
+  const page = new EventTarget(), s = rig({ io: { doc: page } });
   s.frame();
-  for (let i = 0; i < 400; i++) s.frame(i % 8 === 0 ? 1500 : 16.7); // 12.5% 是切頁回來的長間隔
+  for (let i = 0; i < 400; i++) { if (i % 8 === 0) page.dispatchEvent(new Event('visibilitychange')); s.frame(i % 8 === 0 ? 1500 : 16.7); } // 12.5% 是切頁回來的長間隔
   assert.equal(s.gfx.level(), LEVEL.FULL, 'a tab-away gap is not a slow frame');
   const m = rig();
   m.frame(); m.Ground.init(m.gl, {}); // 換圖：載入那幾秒的卡頓不算
@@ -229,10 +229,10 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(draws(), 1, '沒更新的幀：只合成，不重跑模糊');
   fx(false, 1);
   assert.equal(r.gfx.diagnostics().light.fresh, true); // 這幀有更新 → 後製會跑模糊（會關 BLEND／DEPTH_TEST）
-  r.on.add('BLEND'); r.on.add('DEPTH_TEST');
+  r.gl.enable('BLEND'); r.gl.enable('DEPTH_TEST');
   r.mods()[0].render(r.gl, {}, null);
   assert.ok(r.on.has('BLEND') && r.on.has('DEPTH_TEST'), 'Legacy state restored (otherwise water draws over the ground next frame)');
-  r.on.delete('BLEND');
+  r.gl.disable('BLEND');
   r.mods()[0].render(r.gl, {}, null);
   assert.equal(r.on.has('BLEND'), false, 'does not turn on what Legacy had off');
   r.settings.enabled = false; r.frame(); r.EffectManager.add();
@@ -365,23 +365,18 @@ void test('odin-gfx R5: 烘焙圖背景解碼（createImageBitmap，縮圖也由
   try {
     for (const reject of [false, true]) {
       rejectOptions = reject; calls.length = 0;
-      const asked = [], MapRenderer = { currentMap: 'prt_fild08.gat' }, r = rig({ io: { MapRenderer, fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'BLOB' }) } });
-      const uploads = []; let skip = 0; r.gl.pixelStorei = (k, v) => { if (k === 'UNPACK_SKIP_ROWS') skip = v; }; r.gl.texSubImage2D = (t, l, x, y, w, h, f, u, image) => uploads.push([image.tag, x, y, w, h, skip]);
-      r.Ground.init(r.gl, {});
-      for (let i = 0; i < 80; i++) await Promise.resolve(); // 只跑微任務：第一條之前沒有讓出工作，之後一條一個工作
-      assert.deepEqual(asked, [bakeImageUrl(entry)], 'same URL as the preload');
-      assert.deepEqual([uploads, skip], [[['full', 0, 0, 2048, 128, 0]], 0], '一條 1 MB（phone-std 上傳轉送區）');
+      const asked = [], MapRenderer = { currentMap: 'prt_fild08.gat' }, r = rig({ io: { MapRenderer, fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'BLOB' }) } }); const uploads = []; let skip = 0; r.gl.pixelStorei = (k, v) => { if (k === 'UNPACK_SKIP_ROWS') skip = v; }; r.gl.texSubImage2D = (t, l, x, y, w, h, f, u, image) => uploads.push([image.tag, x, y, w, h, skip]);
+      r.Ground.init(r.gl, {}); for (let i = 0; i < 80; i++) await Promise.resolve(); // 只跑微任務：第一條之前沒有讓出工作，之後一條一個工作
+      assert.deepEqual(asked, [bakeImageUrl(entry)], 'same URL as the preload'); assert.deepEqual([uploads, skip], [[['full', 0, 0, 2048, 128, 0]], 0], '一條 1 MB（phone-std 上傳轉送區）');
       if (!reject) assert.deepEqual(calls.filter(c => c[0] === 'bitmap').map(c => c[1]?.resizeWidth ?? null), [null, GFX.cpuRes], 'thumbnail resized by the browser');
       else assert.deepEqual(calls.filter(c => c[0] === 'bitmap' && c[1] === null).length, 2, 'options not supported: default decode');
       assert.equal(calls.some(c => c[0] === 'read'), false, '縮圖還沒讀：在下一個工作');
       while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1));
       assert.deepEqual(uploads, Array.from({ length: 16 }, (_, i) => ['full', 0, i * 128, 2048, 128, i * 128]), '整張都送到，各取自己那一條'); assert.equal(skip, 0, '解包參數還回去');
       assert.deepEqual(calls.find(c => c[0] === 'draw'), ['draw', reject ? 'full' : 'small', 0, 0, GFX.cpuRes, GFX.cpuRes]);
-      assert.deepEqual(r.gfx.diagnostics().bake, { gain: 1.07, res: 2048 });
-      assert.equal(calls.filter(c => c[0] === 'close').length, 2, 'both bitmaps released');
+      assert.deepEqual(r.gfx.diagnostics().bake, { gain: 1.07, res: 2048 }); assert.equal(calls.filter(c => c[0] === 'close').length, 2, 'both bitmaps released');
       // 送到一半換了圖：剩下的不送、貼圖與兩張點陣圖都放掉
-      calls.length = uploads.length = 0; let made = 1, gone = 0; r.gl.createTexture = () => ({ n: ++made }); // 1：上面那張還在
-      r.gl.deleteTexture = () => { gone++; };
+      calls.length = uploads.length = 0; let made = 1, gone = 0; r.gl.createTexture = () => ({ n: ++made }); r.gl.deleteTexture = () => { gone++; }; // 1：上面那張還在
       r.Ground.init(r.gl, {}); for (let i = 0; i < 80; i++) await Promise.resolve(); MapRenderer.currentMap = 'geffen.gat'; r.Ground.init(r.gl, {}); const held = made - gone; while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1));
       assert.deepEqual([uploads.length, calls.filter(c => c[0] === 'close').length, held, made - gone], [1, 2, 1, 0]);
     }
@@ -504,7 +499,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); // 這一段落葉有飄（odin-gfx-sky leavesNow）
     const draw = (weather, frames = 1) => {
       if (weather) r.gfx.forceWeather(weather);
-      for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); }
+      for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.gfx.hold(); r.frame(1000); r.EffectManager.render(); }
       const d = r.gfx.diagnostics();
       return d.weather.counts[2] - d.weather.counts[0];
     };
@@ -579,7 +574,7 @@ void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「�
     r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear');
     const counts = new Set();
-    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
+    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.gfx.hold(); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
     assert.equal(counts.size, 1, `${kind}: the same count every frame ${[...counts]}`);
     assert.ok([...counts][0] > 0, `${kind}: scene ${kind}s are drawn`);
   }
@@ -757,11 +752,11 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
 
 void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {
   const fx = { blend: true, dst: 'ONE_MINUS_SRC_ALPHA' };
-  const EffectManager = { add() {}, render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } };
+  const EffectManager = effectLayer(); class Fx { render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } }
   const r = rig({ io: { EffectManager } }); r.gfx.forceWeather('clear'); r.frame(); r.frame();
   const drawArrays = r.gl.drawArrays;
   const run = () => { r.mods()[0].isActive(); const n = r.calls.length; EffectManager.render(r.gl, null, null, null, 0, false); return { draws: r.calls.slice(n).filter(c => c[0] === 'draw').length, fresh: r.gfx.diagnostics().light.fresh }; };
-  EffectManager.add();
+  EffectManager.add(new Fx());
   let x = run(); if (!x.fresh) x = run();
   assert.equal(x.draws, 1 + 1 + 1, 'smoke: drawn + drawn again into the before snapshot + the emit pass');
   fx.dst = 'ONE'; x = run(); if (!x.fresh) x = run();

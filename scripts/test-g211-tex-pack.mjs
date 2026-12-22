@@ -108,5 +108,5 @@ for (const [name, from, to, rule] of [
 test('四個載圖的地方都接上；只有手機裝', () => {
   const read = f => readFileSync(join(DASH, f), 'utf8');
   for (const [file, text] of [['odin-rbl-textures.mjs', 'packTexture(upload(gl, canvas, done, rest), canvas.width, canvas.height'], ['odin-rbl-ground-free.mjs', 'packTexture(atlas, width, height)'], ['odin-gfx.mjs', 'packTexture(t, full.width, full.height, true)'], ['odin-cinema-stage.mjs', 'pack: packTexture'], ['odin-sky.mjs', 'pack(p.tex, p.w, p.image.height)'],
-    ['odin-rbl-stage.mjs', "if (globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches) texPack = installTexPack("], ['odin-rbl-stage.mjs', 'texPack?.step();'], ['odin-rbl-stage.mjs', 'gfx, glass, texPack,']]) assert.ok(read(file).includes(text), `${file}：${text}`);
+    ['odin-rbl-stage.mjs', "if (globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches) texPack = installTexPack("], ['odin-rbl-stage.mjs', 'texPack?.step();'], ['odin-rbl-stage.mjs', 'gfx, glass, texPack, twDamage']]) assert.ok(read(file).includes(text), `${file}：${text}`);
 });
