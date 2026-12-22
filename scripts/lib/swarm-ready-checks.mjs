@@ -234,12 +234,12 @@ export const CHECKS = {
 };
 // 一個舊環境、一個新環境；lose()＝舊的被收走、當場換成新的
 function contexts(context, wrap) {
-  const log = []; class Ctx { constructor(name) { this.name = name; } isContextLost() { return false; } getError() { return 0; } get canvas() { return this.name; } createTexture() { return { by: this.name }; } }
+  const log = [], told = []; class Ctx { constructor(name) { this.name = name; } isContextLost() { return false; } getError() { return 0; } get canvas() { return this.name; } createTexture() { return { by: this.name }; } }
   for (const k of ['viewport', 'clearDepth', 'enable', 'depthFunc', 'blendFunc', 'drawArrays', 'drawElements', 'uniform1f', 'useProgram', 'bindTexture', 'texImage2D', 'texParameteri', 'deleteTexture']) Ctx.prototype[k] = function (...a) { log.push([this.name, k, ...a]); };
   const old = new Ctx('舊'), fresh = new Ctx('新'), heard = {}, sheet = () => ({ style: {}, hasAttribute: () => false, addEventListener: (k, f) => { heard[k] = f; }, dispatchEvent() {}, replaceWith() {}, ownerDocument: { createElement: sheet } });
   const Renderer = { gl: context.shellGl(old), canvas: sheet() }, { gl } = Renderer; wrap?.(gl);
-  context.watchContext({ Renderer, getContext: () => fresh, on() {}, doc: { hidden: false, addEventListener() {} } });
-  return { gl, log, lose() { paged(() => heard.webglcontextlost({ isTrusted: true })); log.length = 0; } };
+  context.watchContext({ Renderer, getContext: () => fresh, on: kind => { told.push(kind); }, doc: { hidden: false, addEventListener() {} } });
+  return { gl, log, told, lose() { paged(() => heard.webglcontextlost({ isTrusted: true })); log.length = 0; } };
 }
 CHECKS['換新繪圖環境：每個呼叫都到新環境（含有人留在 gl 上的原生方法），自己包了一層的照舊在最外面'] = ({ context }) => {
   let counted = 0; const { gl, log, lose } = contexts(context, g => { const under = g.uniform1f; g.uniform1f = function (...a) { counted++; return under.apply(this, a); }; }); // 開機時包一層的（odin-hunt-diary countGl、odin-gfx trackGlState 同型）
@@ -258,7 +258,12 @@ CHECKS['換新繪圖環境：爆擊底圖與 MISS 字樣在新環境重建（只
   lose(); LEAF.files.length = 0; paged(() => Damage.init(gl)); assert.deepEqual(LEAF.files, [], '換好之後再載圖照舊什麼都不做');
   assert.deepEqual([version.value, Configs.get('enableDmgSuffix')], [20211103, undefined]); assert.equal(LEAF['Client.js'].getFiles, getFiles);
   const again = contexts(context); LEAF.files.length = 0; again.lose(); assert.equal(LEAF.files.length, 1, '只重載第一套：其他套的檔不在我們的素材裡'); assert.match(LEAF.files[0], /\.spr$/); assert.doesNotMatch(LEAF.files[0], /NewNumber|Han/);
+  assert.deepEqual(again.told, ['lost', 'renewed']);
   const seen = paged(() => shown(again.gl)); assert.equal(seen.length, 3); assert.deepEqual(seen, ['新', '新', '新'], '底圖還是舊環境的：顯示卡拒絕，畫成上一張貼圖');
+};
+CHECKS['換新繪圖環境：字樣重載時讀檔器丟錯，環境照樣換好（不能為了幾個字讓整個畫面回不來）'] = ({ context }) => {
+  LEAF['Client.js'].getFiles = () => { throw new Error('讀檔器還沒好'); }; const said = [], error = console.error; console.error = (...a) => { said.push(a.join(' ')); };
+  try { const c = contexts(context); c.lose(); assert.deepEqual(c.told, ['lost', 'renewed']); assert.match(said.join('\n'), /讀檔器還沒好/, '有留下紀錄'); c.gl.drawArrays(1); assert.deepEqual(c.log.at(-1), ['新', 'drawArrays', 1]); } finally { console.error = error; LEAF['Client.js'].getFiles = getFiles; }
 };
 function mobs({ installMobSwarm }) {
   let t = 1e6; const page = new EventTarget(), Damage = { TYPE: {}, add() {}, render() {} }, handle = installMobSwarm({ Damage, EffectManager: { add() {} }, Entity: { TYPE_MOB: 5 }, now: () => t, enabled: () => true, doc: page });
