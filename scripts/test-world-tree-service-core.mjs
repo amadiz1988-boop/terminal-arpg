@@ -113,6 +113,16 @@ await t('rapid double click sends exactly one command', async () => {
   assert.equal(h.posts.length, 1); assert.equal(b, false); assert.equal(a, true);
   assert.deepEqual([h.c.state, h.c.detail], ['REJECTED', 'ZENY_INSUFFICIENT']);
 });
+await t('a selection made 60 s after the window opened is read again and sent once; a bag that changed meanwhile is refused', async () => {
+  for (const changed of [false, true]) {
+    const h = harness({command: rejected('INVENTORY_FULL')});
+    let now = 0; h.c.now = () => now;
+    await h.c.read(); now = 60_000; h.c.select({inputs: lines});
+    if (changed) h.setSnapshots([snap(A, world({gen: 8}))]);
+    await h.c.submit();
+    assert.deepEqual([h.posts.length, h.c.detail], changed ? [0, 'SERVICE_SELECTION_STALE'] : [1, 'INVENTORY_FULL']);
+  }
+});
 await t('native rejections (items, capacity, weight) unlock without changes and are reported', async () => {
   for (const reason of ['ITEM_INSUFFICIENT', 'INVENTORY_FULL', 'WEIGHT_LIMIT']) {
     const h = harness({command: rejected(reason)});
