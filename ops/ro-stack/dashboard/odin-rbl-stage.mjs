@@ -730,7 +730,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     strike(install) {
       boot(mapAlias);
       strike ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB,
-        SoundManager, AudioPreferences, Session, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), npc: tables?.npc });
+        SoundManager, AudioPreferences, Session, Altitude, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), npc: tables?.npc });
       return strike;
     },
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
