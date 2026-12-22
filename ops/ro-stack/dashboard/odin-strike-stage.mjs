@@ -54,7 +54,7 @@ export function installStageStrike(L, options) {
     },
     // 打得到幾隻（R32「畫面裡可打的一般怪」，而且在伺服器的範圍裡）。沉浸模式的鏡頭一直換，同一群怪這一鏡看得到、下一鏡看不到，霧會忽隱忽現：那時只算主角身邊的
     crowd() {
-      const h = Session.Entity?.position, b = size(); let n = 0; if (!h) return 0;
+      const me = Session.Entity, h = me?.position, b = size(); let n = 0; if (!h || me.action === me.ACTION?.DIE) return 0; // 主角倒地：不能出招
       EntityManager.forEach(e => { if (live(e) && near(e, h) && prey(e) && (reel.directing() || seen(at(e.position, b), b))) n++; }); return n;
     },
     freeze(fn) { // Legacy 每幀呼叫的場景回呼（Renderer.js renderCallbacks）換成 fn；地圖重載會清空清單，那時還原就什麼都不做
