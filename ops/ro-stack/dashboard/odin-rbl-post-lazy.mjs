@@ -14,6 +14,7 @@ export function installLazyPost({ PostProcess }) {
   if (typeof PostProcess?.createFbo !== 'function') return state;
   let pool = [], proxies = new Set(), size = null, ours = 0, tearing = 0, frame = 0, plain = null, deep = false;
   const bare = new WeakMap(), flat = gl => { if (!bare.has(gl)) bare.set(gl, gl.getContextAttributes?.()?.depth === false); return bare.get(gl); }; // 畫布沒有深度
+  state.used = () => pool.find(r => r.taken)?.real.texture ?? null; // 這一幀借出過的那張（電腦沒有效果在跑＝null；手機沒有效果的幀也先畫在這裡，見下面 plain）：後製跑完內容就沒人要了，下一次 prepare 才會再借走（諸神黃昏斷界拿來放定格畫面，不另建全畫面緩衝）
   const drop = (gl, real) => { // PostProcess.js:141-152
     if (gl.isTexture(real.texture)) gl.deleteTexture(real.texture);
     if (real.rbo && gl.isRenderbuffer(real.rbo)) gl.deleteRenderbuffer(real.rbo);
