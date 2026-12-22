@@ -21,9 +21,12 @@ export function eliteMobIds(info) {
   return ids;
 }
 
+// 同一份名單裡的人形怪 id（race 出處 scripts/build-ro-map-info.mjs:141 DemiHuman）：斷界噴玻璃時人形怪只噴果汁，不整隻貼扁（odin-glass-splat-stage.mjs）。
+export const humanMobIds = info => new Set((info?.monsters ?? []).filter(mob => mob?.race === '人形').map(mob => Number(mob.id)));
+
 // EntityManager / Entity：Legacy 的；load(map) -> Promise<map-info 物件>。
 export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.now() }) {
-  let elite = null, current = null, few = true;
+  let elite = null, human = null, current = null, few = true;
   const fading = new WeakMap(); // life -> 開始淡出的時間
   const hidden = [];
   const isMob = entity => entity?.objecttype === Entity.TYPE_MOB;
@@ -50,7 +53,7 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
     try { return render.apply(this, args); } finally { for (const life of hidden) life.display = true; hidden.length = 0; }
   };
   function reset() {
-    elite = null; few = true;
+    elite = human = null; few = true;
     EntityManager.forEach(entity => { if (entity?.life && fading.delete(entity.life)) entity.life.canvas.style.opacity = ''; });
   }
   return {
@@ -59,9 +62,10 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
       if (name && name === current) return; // 同圖瞬移／重開：名單沿用（讀檔中的那次照常生效）
       reset(); current = name;
       if (!name) return;
-      Promise.resolve().then(() => load(name)).then(info => { if (current === name) elite = eliteMobIds(info); }, () => {});
+      Promise.resolve().then(() => load(name)).then(info => { if (current === name) { elite = eliteMobIds(info); human = humanMobIds(info); } }, () => {});
     },
     elite: job => elite?.has(Number(job)) === true, // 小王、首領（名單還沒到＝都不是）
+    human: job => human?.has(Number(job)) ?? null, // 人形（名單還沒到＝null 不知道）
     state: () => ({ active: Boolean(elite), few }),
   };
 }

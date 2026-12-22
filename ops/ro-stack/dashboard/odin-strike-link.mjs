@@ -9,6 +9,7 @@ import { bindSlash } from './odin-strike.mjs';
 import { STRIKE_ART } from './odin-strike-nebulae.mjs';
 import { strikeReceipt } from './odin-strike-numbers.mjs';
 import { installStageStrike } from './odin-strike-stage.mjs';
+import { splatAfterStrike } from './odin-glass-splat-stage.mjs';
 
 const DEAD = 1; // 視野 out.why＝rAthena clr_type：1 是死亡（docs/g211/sight-contract.md）
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -57,6 +58,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const hud = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .entity-overlay, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(el => el?.getClientRects().length); // 疊在畫面上的東西一起被切（視窗時標題列疊在畫面頂端）
 
   const strike = stage.strike(parts => installStageStrike(parts, {
+    ...splatAfterStrike(parts, { win, quality, audioContext }), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）
     ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了

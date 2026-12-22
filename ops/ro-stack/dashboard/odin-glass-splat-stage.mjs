@@ -1,0 +1,127 @@
+// G8L-211 怪物噴到擋風玻璃：接到 Legacy 的真物件。L＝舞台給的那包（odin-rbl-stage.mjs strike(install)：glass 也在裡面）；自己不 import vendor。
+// 斷界只有一個入口 splatAfterStrike()（odin-strike-link.mjs 一行）：聽斷界說出來的每一拍，不碰它的節拍與畫面。
+// 沒在演、關著、沒東西：每隻怪死掉多一個判斷、每幀多一個 live()；貼圖 0 張、聲音 0 支。出錯＝自己退場（glass.over(null)），畫面照常。
+// 原廠對照：誰倒下了包 Legacy 自己的 Entity.remove(DEAD)（Engine/MapEngine/Entity.js:293 onEntityVanish → Renderer/Entity/Entity.js:480）；震動用 Camera.setQuake（Renderer/Camera.js:212，
+// 振幅給到十分之一）；暈眩星星＝原版 status-stun（Renderer/Entity/EntityState.js:231）；聲音全部是 RO 客戶端原音（data/wav），網址照 Core/FileManager.js:248-262 的規則。
+import { SPLAT, blank, createSplats, juiceOf, mobPicture, planStrike, rng, sheetCell } from './odin-glass-splat.mjs';
+import { createSplatLayer } from './odin-glass-splat-gl.mjs';
+
+const DEAD = 1, ARMED_MS = 20000, FALLEN = 80, LOOKS = 48; // Legacy VT.DEAD；定格後幾毫秒內倒下的才算這一刀的；最多記幾隻、幾種怪的顏色與圖
+const STUN = 'data/sprite/\xc0\xcc\xc6\xd1\xc6\xae/status-stun', WAV = '/ro/client/rbl/data/wav/'; // 이팩트／status-stun（latin1 路徑，同 EntityAttachments）；同 odin-rbl-stage.mjs ASSET_ROOT
+// [檔名, 從第幾秒取, 取幾秒, 快慢, 音量]。jelly 果凍「啵」、mob 小怪「啪嘰」（拳頭聲的頭＋波利爆開的前半）、rub 果凍滑動很輕的摩擦、squeak 小怪滑動「吱」一小聲、fall 剝落「啵」
+export const SPLAT_SOUNDS = Object.freeze({
+  jelly: [['poring_damage.wav', 0, 0.25, 1.12, 0.48]], mob: [['_hit_fist3.wav', 0, 0.11, 0.85, 0.58], ['poring_die.wav', 0, 0.44, 0.92, 0.74]],
+  rub: [['anacondaq_move.wav', 0, 0.5, 1, 0.22]], squeak: [['spore_move2.wav', 0, 0.35, 0.86, 0.065]], fall: [['poring_move.wav', 0, 0.1, 0.72, 0.66]],
+});
+
+// context()：頁面已解鎖的 AudioContext；volume()：遊戲音效音量（關掉＝0）。檔案在手指開始劃的時候才抓，清空後放掉
+export function createSplatSound({ context, volume, get = url => fetch(url).then(r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.arrayBuffer(); }), now = () => performance.now() }) {
+  const clips = new Map();
+  const load = file => {
+    if (!clips.has(file)) clips.set(file, get(WAV + encodeURIComponent(file)).then(b => context().decodeAudioData(b)).catch(error => { console.warn('[odin-glass-splat] sound', file, error); return null; }));
+    return clips.get(file);
+  };
+  return {
+    load() { if (context?.() && volume() > 0) for (const list of Object.values(SPLAT_SOUNDS)) for (const [file] of list) void load(file); },
+    unload() { clips.clear(); },
+    play(kind, k = 1, speed = 1) {
+      const c = context?.(), v = Math.min(1, volume()) * k, asked = now(); if (!c || c.state !== 'running' || !(v > 0)) return;
+      for (const [file, from, take, rate, gain] of SPLAT_SOUNDS[kind]) void load(file).then(buffer => {
+        if (!buffer || c.state !== 'running' || now() - asked > 120) return; // 太晚才載到：寧可不響
+        const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime, len = take / (rate * speed), top = gain * v; s.buffer = buffer; s.playbackRate.value = rate * speed;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(top, t + 0.005); g.gain.setValueAtTime(top, t + Math.max(0.005, len - 0.034)); g.gain.linearRampToValueAtTime(0, t + len);
+        s.connect(g).connect(c.destination); s.onended = () => g.disconnect(); s.start(t, from, take);
+      });
+    },
+  };
+}
+
+// options：enabled() 另可單獨關；calm() 減少動態（只淡入兩團再淡出）；few() 省電（一隻＋一團）；avoid() 要避開的按鈕框（client px）；audioContext()；seed 亂數
+export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => false, few = () => false, avoid = () => [], audioContext = null, seed = Date.now(), now = () => performance.now() } = {}) {
+  const { Renderer, Camera, Entity, Session, Client, SoundManager, AudioPreferences, glass, reel } = L, gl = Renderer.gl, rnd = rng(seed), looks = new Map(), fallen = [];
+  let last = null, eye = null, armed = -Infinity, broken = false, strikes = 0; const heard = { rub: -Infinity, squeak: -Infinity };
+  const sound = createSplatSound({ context: audioContext, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), now });
+  const splats = createSplats({ rnd, on: {
+    hit(s) { // 小團音高一點；震動極輕：原廠預設 1、0.2、0.24
+      const mob = s.kind === 'mob'; if (mob) sound.play('mob'); else sound.play('jelly', Math.min(1, 0.45 + 12 * s.R), 1 + Math.max(0, 0.03 - s.R) * 14);
+      if (!calm()) Camera.setQuake(Renderer.tick, mob ? 170 : 90, mob ? 0.16 : 0.05, mob ? 0.05 : 0.015, 0.02);
+    },
+    slide(s) { const kind = s.kind === 'mob' ? 'squeak' : 'rub', t = now(); if (t - heard[kind] < (kind === 'rub' ? 500 : 1100)) return; heard[kind] = t; sound.play(kind); },
+    fall() { sound.play('fall'); },
+  } });
+  const layer = createSplatLayer({ gl, splats, now, onIdle: () => sound.unload() });
+  // 這一層出任何錯：記一筆、整層退場，遊戲畫面照常
+  const safe = fn => (...a) => {
+    if (broken) return undefined;
+    try { return fn(...a); } catch (error) {
+      broken = true; console.warn('[odin-glass-splat]', error); glass.over(null); gl.disable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.activeTexture(gl.TEXTURE0);
+      try { layer.clear(); } catch { /* 已經壞了 */ } return undefined;
+    }
+  };
+  glass.over({ live: () => !broken && layer.live(), step: safe((t, env) => { follow(); layer.step(t, env); }), draw: safe((g, o) => layer.draw(g, o)), rub: safe((...a) => layer.rub(...a)), at: safe((...a) => layer.at(...a)),
+    clear: safe(moved => { layer.clear(); if (moved) fallen.length = 0; }), lost: safe(() => layer.lost()) }); // moved：換圖，倒下的也忘記
+  if (enabled()) layer.prepare(); // 開眼載圖的時候就先編好，第一次噴不會卡一下
+
+  // ---- 怪長什麼樣、在畫面哪裡 ----
+  // 一種怪的果汁色與撞暈的那格（同種只算一次；圖還沒載好＝null）
+  function look({ _job: job, files }) {
+    if (looks.has(job)) return looks.get(job); const spr = files.body.spr && Client.loadFile(files.body.spr), act = files.body.act && Client.loadFile(files.body.act); if (!spr || !act) return null;
+    const pic = mobPicture(spr, act), v = pic && { job, col: juiceOf(pic), w: pic.w, h: pic.h, pic, face: !blank(act) && Math.max(pic.w, pic.h) <= SPLAT.cell - SPLAT.pad * 2 };
+    looks.set(job, v); if (looks.size > LOOKS) looks.delete(looks.keys().next().value); return v;
+  }
+  // 世界座標 → 畫面（同 SpriteBatch.vs Project：x+0.5、−高、y+0.5）。x 乘寬高比、y 往上、cell 一格有多高：都以畫布高為 1；sx、sy −1～1
+  function at(p) {
+    const m = Camera.modelView, q = Camera.projection, v = [p[0] + 0.5, -p[2], p[1] + 0.5], e = [0, 1, 2].map(i => m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2] + m[12 + i]), W = q[3] * e[0] + q[7] * e[1] + q[11] * e[2] + q[15];
+    const sx = (q[0] * e[0] + q[4] * e[1] + q[8] * e[2] + q[12]) / W, sy = (q[1] * e[0] + q[5] * e[1] + q[9] * e[2] + q[13]) / W; return { sx, sy, cell: Math.abs(q[5] / W) / 2, x: (sx + 1) / 2 * Renderer.width / Renderer.height, y: (sy + 1) / 2 };
+  }
+  function view() { // 落點要避開的：主角整個人、按鈕
+    const asp = Renderer.width / Renderer.height, hero = Session.Entity?.position ? at(Session.Entity.position) : { x: asp / 2, y: 0.5, cell: 0.03 }, box = Renderer.canvas.getBoundingClientRect(), k = 1 / Math.max(1, box.height);
+    return { asp, hero: [hero.x, hero.y + hero.cell], body: [Math.max(0.06, hero.cell * 0.62), hero.cell * 1.2, hero.cell * 1.3], avoid: avoid().map(r => [(r.left - box.left) * k, 1 - (r.bottom - box.top) * k, (r.right - box.left) * k, 1 - (r.top - box.top) * k]) };
+  }
+  // 起飛時看起來多大（跟撞上時比）：圖的一個像素在那裡有多高＝格高 ÷ 35（Legacy 精靈 35 像素一格）
+  const start = (v, q) => ({ x: v.x, y: v.y + v.cell * 0.5, k: Math.min(0.8, Math.max(0.06, v.cell / 35 * v.h / (2 * (q.hh ?? q.R)))) });
+  function launch(list, asp) {
+    splats.calm(calm()); if (calm()) list = list.filter(q => q.kind === 'jelly').slice(0, 2).map(q => ({ ...q, at: 0 }));
+    for (const q of list) { const v = q.victim, s = splats.add(q, { from: start(v, q), col: v.col, asp }); if (!s || q.kind !== 'mob') continue; stars(); layer.dress(s, () => sheetCell(v.pic)); s.body = v.entity; }
+  }
+  function stars() { // 暈眩星星：用到才跟客戶端要；這次還沒載到就沒有星星
+    const spr = Client.loadFile(`${STUN}.spr`), act = Client.loadFile(`${STUN}.act`); if (!spr?.frames || !act?.actions) return;
+    layer.star(() => { const l = act.actions[0].animations[0].layers.find(x => x.index >= 0); return l && sheetCell(mobPicture(spr, { actions: [{ animations: [{ layers: [{ ...l, pos: [0, 0] }] }] }] })); });
+  }
+  function follow() { // 沉浸鏡頭切走（眼睛一幀跳 6 格以上；滑軌、走路都遠比這慢）：黏著的跟著淡掉。整隻飛過來的那隻：地上的屍體收掉，不會有兩隻
+    const m = Camera.modelView, e = [0, 1, 2].map(i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]));
+    if (eye && splats.live() && reel.directing() && Math.hypot(e[0] - eye[0], e[1] - eye[1], e[2] - eye[2]) > 6) splats.fade(0.35); eye = e;
+    for (const s of splats.list) if (s.body && s.wait <= 0 && s.cell !== null) { if (s.body.effectColor) s.body.effectColor[3] = 0; s.body = null; }
+  }
+  const died = safe(entity => {
+    if (now() - armed > ARMED_MS || !enabled()) return; const l = look(entity); if (!l) return;
+    fallen.push({ p: [...entity.position], l, id: entity.GID, entity }); if (fallen.length > FALLEN) fallen.shift();
+  });
+  const { remove } = Entity.prototype; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .call(this) 呼叫
+  Entity.prototype.remove = function (type, ...rest) { const r = remove.call(this, type, ...rest); if (type === DEAD && this.objecttype === Entity.TYPE_MOB) died(this); return r; };
+
+  return {
+    ready: safe(() => { if (enabled()) { sound.load(); stars(); } }), // 手指開始劃：要聲音與星星（到噴出來還有五秒以上）
+    fade: safe(() => splats.fade(0.25)),
+    arm: safe(() => { layer.clear(); fallen.length = 0; armed = now(); }), // 新的一刀定格：上一次的全清掉，從這裡開始記誰倒下
+    // 總傷害演完：從這一刀倒下的怪裡挑（畫面外的不算），一次噴 1～3 隻貼扁＋4～6 團果凍，和上一次不一樣；人形怪、還不知道是不是人形的只噴果汁
+    finale: safe(() => {
+      armed = -Infinity; const list = fallen.splice(0).map(f => ({ ...f.l, ...at(f.p), id: f.id, entity: f.entity, flat: f.l.face && L.human?.(f.l.job) === false })).filter(v => Math.abs(v.sx) < 1.1 && Math.abs(v.sy) < 1.1); if (!enabled() || list.length < 3) return null;
+      const v = view(); last = planStrike(list, v, rnd, last, few()); launch(last.list, v.asp); strikes++; return { mobs: last.mobs, jelly: last.jelly };
+    }),
+    splats, layer, diagnostics: () => ({ ...layer.diagnostics(), broken, strikes, fallen: fallen.length, last: last && [last.mobs, last.jelly] }),
+  };
+}
+
+// 斷界的入口：回傳接在 installStageStrike 選項裡的 onSound。draw 手指開始劃：上一次的先淡掉、開始備料；still 定格：全清、開始記誰倒下；heal 總傷害演完：噴。
+// 減少動態沒有定格與癒合那兩拍（odin-strike.mjs S.reduced）：從合上（seal）開始記，數字與總傷害演完（calmed：850＋1000 毫秒）再淡入兩團。
+export function splatAfterStrike(L, { win, quality = () => 'std', audioContext = null }) {
+  if (!L.glass?.over) return {}; // 舊的舞台打包檔還沒有掛點：斷界照常，只是不噴
+  const doc = win.ownerDocument, view = doc.defaultView, calm = () => view.matchMedia('(prefers-reduced-motion: reduce)').matches; let timer = null;
+  const avoid = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(Boolean).map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
+  let splat; try { splat = installStageSplat(L, { calm, few: () => quality() === 'eco', avoid, audioContext }); } catch (error) { console.warn('[odin-glass-splat]', error); return {}; } // 裝不起來也不能擋住斷界
+  return { onSound(name) {
+    if (name === 'draw') { view.clearTimeout(timer); splat.fade(); splat.ready(); } else if (name === 'still') splat.arm(); else if (name === 'heal') splat.finale();
+    else if (name === 'seal' && calm()) { splat.arm(); timer = view.setTimeout(splat.finale, 2000); }
+  } };
+}
