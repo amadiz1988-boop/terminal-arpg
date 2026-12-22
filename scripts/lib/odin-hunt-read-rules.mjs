@@ -72,7 +72,9 @@ export const READ_RULES = [
     assert.ok(leave[1] <= (leave[0] + leave[1]) * 0.2, `弧與仰角環繞播完之後切走 ${leave[1]} 次、滑走 ${leave[0]} 次：沒有先留著找滑的路`);
     assert.ok(sum.cave >= 0.75, `洞穴裡看得懂的平均只有 ${pc(sum.cave)}`);
   }],
-  ['圖的外框、落在畫面裡幾成、誰蓋住誰（純函式）：近的蓋遠的才算、圖填不滿外框所以左右只算中間六成；站到鏡頭後面沒有外框', mod => {
+  ['圖的外框、落在畫面裡幾成、誰蓋住誰（純函式）：近的蓋遠的才算、圖填不滿外框所以左右只算中間六成；站到鏡頭後面沒有外框；原廠像素外框換成格（波利 37×30 像素＝半寬 0.53、頂高 1.06 格），揮手馬上變大、每秒縮半格', mod => {
+    const size = mod.spriteSize({ x1: -18.5, x2: 18.5, y1: 30, y2: -7 }, 5, 5, false), hero = mod.spriteSize({ x1: -17.5, x2: 17.5, y1: 61, y2: -5 }, 5, 5, true); [[size[0], 0.529], [size[1], 1.057], [hero[0], 0.7], [hero[1], 2.593]].forEach(([a, b], i) => assert.ok(Math.abs(a - b) < 0.001, `圖的大小第 ${i} 個：${a}，應為 ${b}`));
+    const wide = { x1: -35, x2: 35, y1: 60, y2: -7 }, small = { x1: -18.5, x2: 18.5, y1: 30, y2: -7 }, up = mod.spriteSize(wide, 5, 5, false, size, 16), down = mod.spriteSize(small, 5, 5, false, up, 500), rest = mod.spriteSize(small, 5, 5, false, up, 5000); assert.ok(Math.abs(up[0] - 1) < 1e-9 && Math.abs(down[0] - 0.75) < 1e-9 && Math.abs(rest[0] - size[0]) < 1e-9, `揮手：${up[0]} → 半秒後 ${down[0]} → 5 秒後 ${rest[0]}`);
     const v = { eye: [0, -10, 1], aim: [0, 0, 1], fov: 90 }, at = (x, y, s = [1, 2], a = 1) => mod.frameBox(v, [x, y, 0], s, a), same = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}：${a}，應為 ${b}`), b = at(0, 0), front = at(0, -5);
     same(b.x0, -0.1, '左'); same(b.x1, 0.1, '右'); same(b.y1, 0.1, '頂（腳在地平線下 0.1、圖高 0.2）'); same(at(0, 0, [1, 2], 0.5).x1, 0.2, '直式畫面左右佔兩倍'); assert.equal(at(0, -10), null, '站在鏡頭上沒有外框');
     assert.equal(mod.part(b), 1); same(mod.part(at(10, 0)), 0.5, '一半在畫面外'); assert.equal(mod.part(at(12, 0)), 0); assert.equal(mod.part(null), 0); same(mod.part(b, { x0: 0, x1: 1, y0: -1, y1: 1 }), 0.5, '指定的框');

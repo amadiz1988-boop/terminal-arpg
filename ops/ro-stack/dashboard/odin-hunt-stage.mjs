@@ -29,7 +29,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { isCave, setSkyCave } from './odin-gfx-sky.mjs';
-import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection } from './odin-hunt-director.mjs';
+import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection, spriteSize } from './odin-hunt-director.mjs';
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
@@ -180,13 +180,11 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const tops = (x, y) => { if (!top || x < 0 || y < 0 || x >= topW) return 0; const v = top[y * topW + x]; return v > -1e8 ? Math.max(0, v - safe(() => Altitude.getCellHeight(x, y), 0)) : 0; };
   const safe = (fn, fallback) => { try { const v = fn(); return Number.isFinite(v) ? v : fallback; } catch { return fallback; } };
-  // 圖有多大（camera-polish 3）：主角與怪「身體那張圖」現在的實際大小 [半寬, 頂高]（格）。renderEntity 剛畫完時，原廠的 boundingRect 還是那張圖的像素（EntityRender.js:1108-1111；接著才換成螢幕座標 :313），
-  // 175 像素＝xSize 格、整張抬 0.2 格（:233）。玩家的頭與披風是另外的圖：頭比身體高 0.65 格、左右多留 0.2 格（tools 量 40 種職業：含頭頂 2.6～2.8 格、騎乘 3.2～3.5）。揮手、跳起來時立刻變大、每秒縮回半格：取景不跟著一伸一縮。
+  // 圖有多大（camera-polish 3）：原廠每畫完一個角色的身體，boundingRect 還是那張圖的像素（接著才換成螢幕座標，EntityRender.js:313）——這時記下來，導演取景與「誰蓋住誰」用（換算與出處見 spriteSize）。
   const bodies = new WeakMap(), drawBody = Entity.prototype.renderEntity; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .apply(this)
   Entity.prototype.renderEntity = function renderMeasured(...args) {
     const r = drawBody.apply(this, args), b = this.boundingRect;
-    if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const pc = this.objecttype === Entity.TYPE_PC, was = bodies.get(this), now = Renderer.tick, less = was ? Math.max(0, now - was.at) / 2000 : 9;
-      bodies.set(this, { at: now, size: [Math.max(((b.x2 - b.x1) / 350) * this.xSize + (pc ? 0.2 : 0), (was?.size[0] ?? 0) - less), Math.max((b.y1 / 175) * this.ySize + 0.2 + (pc ? 0.65 : 0), (was?.size[1] ?? 0) - less)] }); }
+    if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const was = bodies.get(this), at = Renderer.tick; bodies.set(this, { at, size: spriteSize(b, this.xSize, this.ySize, this.objecttype === Entity.TYPE_PC, was?.size, at - (was?.at ?? 0)) }); }
     return r;
   };
   director = createHuntDirector({

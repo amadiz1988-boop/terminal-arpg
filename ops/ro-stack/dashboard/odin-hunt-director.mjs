@@ -66,6 +66,9 @@ const HOLD = Object.freeze({ x: 0.77, up: 0.48, down: -0.6 }); // 構圖守門�
 // 圖有多大 [左右半寬, 頂高]（格；camera-polish 3，使用者 12/22「主角整個入鏡、怪不擋住」）：主角與怪都照牠現在那張圖（body hook：舞台從原廠的精靈外框量）。還沒量到的：主角當站著的人（含披風）、怪當波利。
 // 原廠的圖永遠正對鏡頭、從腳底往上長（Renderer/SpriteBatch.vs 的球面看板），所以畫面上的框＝腳底那一點左右各 w、往上 top，除以那裡的深度。安全框看「整個人」，不再只看胸口一個點。
 export const SIZE = Object.freeze({ hero: Object.freeze([0.7, 2.6]), foe: Object.freeze([0.53, 1.1]) });
+// 原廠剛畫完身體那張圖的外框 b（像素，EntityRender.js:1108-1111）→ [半寬, 頂高]（格）：175 像素＝xSize 格、整張抬 0.2 格（:233）。玩家的頭與披風是另外的圖：頭比身體高 0.65 格、左右多留 0.2 格（量 40 種職業：含頭頂 2.6～2.8 格、騎乘 3.2～3.5）。
+// was、ms：上一次量到的、隔了幾毫秒——揮手、跳起來時立刻變大、每秒縮回半格：取景不跟著一伸一縮。
+export const spriteSize = (b, xSize, ySize, pc, was = null, ms = 0) => [((b.x2 - b.x1) / 350) * xSize + (pc ? 0.2 : 0), (b.y1 / 175) * ySize + 0.2 + (pc ? 0.65 : 0)].map((v, i) => Math.max(v, was ? was[i] - Math.max(0, ms) / 2000 : 0));
 const SCREEN = Object.freeze({ x0: -1, x1: 1, y0: -1, y1: 1 });
 export function frameBox(view, p, [w, top], aspect) { const at = project(view, p, aspect), k = at.z * Math.tan((view.fov / 2) * DEG); return at.z > 0.5 ? { x0: at.sx - w / (k * aspect), x1: at.sx + w / (k * aspect), y0: at.sy - 0.15 / k, y1: at.sy + top / k, z: at.z } : null; }
 // b 有幾成落在框 q 裡（沒給 q＝畫面）；a 站在 b 前面時蓋掉 b 幾成（圖填不滿外框：左右只算六成——14 種怪、8 種職業量過，八成的像素都在這裡面）。
