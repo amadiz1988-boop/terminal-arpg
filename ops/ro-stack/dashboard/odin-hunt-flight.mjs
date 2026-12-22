@@ -196,7 +196,7 @@ export function planOverlook({ world, hero, from, n, aspect = 0.46, avoid = null
   const mid = [0, 0]; for (let i = 0; i < walk.length; i++) if (walk[i]) { mid[0] += (i % W) / count; mid[1] += Math.floor(i / W) / count; }
   let core = null; for (let i = 0; i < walk.length; i++) if (walk[i]) { const c = [i % W, Math.floor(i / W)]; if (!core || Math.hypot(c[0] - mid[0], c[1] - mid[1]) < Math.hypot(core[0] - mid[0], core[1] - mid[1])) core = c; }
   let wall = -Infinity; for (let i = 0; i < map.length; i++) if (map[i]) wall = Math.max(wall, world.ground(i % W, Math.floor(i / W))); // 牆頂：通道與兩旁 3 格內的岩壁最高處
-  const th1 = Math.atan2(from.eye[0] - mid[0], from.eye[1] - mid[1]) / DEG + ((n * 77) % 120) - 60, th0 = avoid !== null && Math.abs(turnTo(th1, avoid)) < 30 ? avoid + 40 * spin : th1, th = a => th0 + spin * a, k = Math.tan(25 * DEG);
+  const th1 = Math.atan2(from.eye[0] - mid[0], from.eye[1] - mid[1]) / DEG + ((n * 77) % 120) - 60, th0 = avoid !== null && Math.abs(turnTo(th1, avoid)) < 40 ? avoid + 40 * spin : th1, th = a => th0 + spin * a, k = Math.tan(25 * DEG);
   const at = (C, a, D) => { const t = th(a) * DEG, r = D * Math.cos(DIP * DEG); return { e: [C[0] + Math.sin(t) * r, C[1] + Math.cos(t) * r, oz + D * Math.sin(DIP * DEG)], a: [C[0], C[1], oz], fov: 50 }; };
   const share = (C, D) => { let hit = 0, all = 0; // 環繞 0、50、100° 三個位置，畫面 5×9 個點落在地圖上的比例
     for (const a of [0, 50, 100]) { const v = at(C, a, D), [yaw, pitch] = bearing({ eye: v.e, aim: v.a }), cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG), cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG);

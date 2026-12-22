@@ -44,11 +44,12 @@ export const UPSHOT_RULES = [
     for (const [name, w, g] of [['平地', field(mod), () => 0], ['起伏', field(mod, hills, 400000), hills.ground], ['洞穴', caveRun(mod, 240000, true, {}, 7).w, null]]) {
       const ground = g ?? w.ground, list = takes(w); assert.ok(list.length >= 3, `${name}：前提 N8 ≥3 段（${list.length}）`);
       for (const t of list) for (const f of t) {
-        // 仰角 ±3°：滑軌（12/22）讓換目標時的仰角平滑過渡；他往下坡走時構圖守門把鏡頭往下壓一點留住整個人（camera-polish 3），起伏地上最多差 2.7 度；滑軌追他的那一下，高低不平的地上（起伏、洞穴）安全框也差到 0.3%（容差 1%，約手機上 4 點）
+        // 仰角 ±3°：滑軌（12/22）讓換目標時的仰角平滑過渡；他往下坡走時構圖守門把鏡頭往下壓一點留住整個人（camera-polish 3），起伏地上最多差 2.7 度。他站著打的時候胸口在安全框內（高低不平的地上容差 0.036＝滑到定位時朝向還差 1.5 度以內，導演自己的到位門檻）；走開之後（滑軌慢半拍，下坡時會往下掉一點）改驗腳到頭頂都在畫面裡
         const v = f.out.main, h = f.hero, foe = f.d.foe, m = foe !== null ? w.mobs.get(foe)?.position : null, lift = v.eye[2] - ground(v.eye[0], v.eye[1]), dist = Math.hypot(v.eye[0] - h[0], v.eye[1] - h[1]), pitch = bear(v)[1];
         assert.ok(lift >= 0.5 && lift <= 1.0 + 1e-6, `${name} ${f.at}：眼睛離地 ${lift.toFixed(2)}`); assert.ok(dist >= 4 && dist <= 6, `${name} ${f.at}：到主角 ${dist.toFixed(2)} 格`);
         assert.ok(pitch >= 25 - 3 && pitch <= 45 + 3, `${name} ${f.at}：仰角 ${pitch.toFixed(1)}°`);
-        for (const p of [h, m]) { if (!p) continue; const chest = [p[0], p[1], p[2] + 0.8]; assert.ok(inSafe(onScreen(v, chest, w.aspect), name === '平地' ? 1e-6 : 0.01), `${name} ${f.at}：${p === h ? '主角' : '怪'}出安全框 ${JSON.stringify(onScreen(v, chest, w.aspect))}`);
+        const left = Math.hypot(h[0] - t[0].hero[0], h[1] - t[0].hero[1]) > 0.5, whole = p => { const a = onScreen(v, p, w.aspect), b = onScreen(v, [p[0], p[1], p[2] + (p === h ? 2.6 : 1.06)], w.aspect); return Math.abs(a.sx) <= 1 && a.sy >= -1 && b.sy <= 1; };
+        for (const p of [h, m]) { if (!p) continue; const chest = [p[0], p[1], p[2] + 0.8]; assert.ok(left ? whole(p) : inSafe(onScreen(v, chest, w.aspect), name === '平地' ? 1e-6 : 0.036), `${name} ${f.at}：${p === h ? '主角' : '怪'}${left ? '沒有整個在畫面裡' : '出安全框'} ${JSON.stringify(onScreen(v, chest, w.aspect))}`);
           const n = Math.ceil(Math.hypot(chest[0] - v.eye[0], chest[1] - v.eye[1]) * 4); for (let i = 1; i < n; i++) { const s = i / n, x = v.eye[0] + (chest[0] - v.eye[0]) * s, y = v.eye[1] + (chest[1] - v.eye[1]) * s; assert.ok(v.eye[2] + (chest[2] - v.eye[2]) * s >= ground(x, y), `${name} ${f.at}：視線穿地`); } }
       }
     }

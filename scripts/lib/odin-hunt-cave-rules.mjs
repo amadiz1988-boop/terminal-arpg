@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { world, hunt, assertRation, assertMotion, shotId } from './odin-hunt-rules.mjs';
+import { world, hunt, assertRation, assertMotion, shotId, chaseStep } from './odin-hunt-rules.mjs';
 
 const GOLDEN = JSON.parse(readFileSync(new URL('../fixtures/odin-hunt-field-golden.json', import.meta.url), 'utf8'));
 // 仰角環繞（N8）開著時的基準。由本版導演用 fieldTrace(mod, name, true) 產生。
@@ -42,7 +42,7 @@ export function caveWorld(room = false, WID = 12, wall = 8, scale = 1) {
   return { walkable: (x, y) => open(Math.round(x), Math.round(y)), ground: (x, y) => (open(Math.round(x), Math.round(y)) ? 0 : wall), size: [200 * scale, 200 * scale], hero: room ? [100 * scale, 100 * scale] : [106 * scale, 106 * scale], wall };
 }
 // 洞穴裡的掛機腳本：同 hunt()（odin-hunt-rules.mjs）smooth 的節奏（用走的，每秒 6.7 格，原廠 150 ms 一格），怪只出在主角 5～8 格內的可走格（固定角度序列，沒有亂數）。
-export function caveHunt(w, { killMs = 3900, swingMs = 650 } = {}) {
+export function caveHunt(w, { killMs = 3900, swingMs = 650, gap = 1.2, chase = null } = {}) { // gap：站多遠打（弓手、法師 6～8 格）；中間有牆就走近到打得到為止
   let id = 100, foe = null, foeFrom = 0, nextSwing = 0, walkUntil = 0, n = 0, goal = null;
   const spawn = () => { const h = w.hero.position; for (let k = 0; k < 24; k++) { const a = ((n++ * 2.4) % (2 * Math.PI)), r = 5 + (n % 3) * 1.5, x = h[0] + Math.cos(a) * r, y = h[1] + Math.sin(a) * r;
     if (w.walkable(x, y) && w.walkable(x + 1, y) && w.walkable(x - 1, y)) { w.mob(++id, x, y); return; } } };
@@ -51,11 +51,13 @@ export function caveHunt(w, { killMs = 3900, swingMs = 650 } = {}) {
     if (foe === null && tick >= walkUntil) {
       let best = null, far = Infinity; for (const [mid, m] of w.mobs) { const d = Math.hypot(m.position[0] - w.hero.position[0], m.position[1] - w.hero.position[1]); if (d < far) { far = d; best = mid; } }
       if (best === null) { spawn(); return; }
-      const m = w.mobs.get(best).position, h = w.hero.position, d = Math.hypot(m[0] - h[0], m[1] - h[1]) || 1, to = [m[0] - ((m[0] - h[0]) / d) * 1.2, m[1] - ((m[1] - h[1]) / d) * 1.2];
+      const m = w.mobs.get(best).position, h = w.hero.position, d = Math.hypot(m[0] - h[0], m[1] - h[1]) || 1, stop = r => [m[0] - ((m[0] - h[0]) / d) * r, m[1] - ((m[1] - h[1]) / d) * r];
+      let stand = Math.min(gap, d); for (let r = 1.2; gap > 1.2 && r <= stand; r += 0.5) { const [x, y] = stop(r); if (!w.walkable(Math.round(x), Math.round(y))) stand = Math.max(1.2, r - 1); } const to = stop(gap > 1.2 ? stand : 1.2);
       w.event({ e: 'mv', id: 1, fx: Math.round(h[0]), fy: Math.round(h[1]), tx: Math.round(to[0]), ty: Math.round(to[1]) });
       goal = to; foe = best; foeFrom = nextSwing = Infinity;
     }
     if (goal) { const h = w.hero.position, dx = goal[0] - h[0], dy = goal[1] - h[1], l = Math.hypot(dx, dy), step = 16 / 150; if (l > step) { w.hero.position = [h[0] + (dx / l) * step, h[1] + (dy / l) * step, 0]; return; } w.hero.position = [goal[0], goal[1], 0]; goal = null; foeFrom = nextSwing = tick + 150; }
+    if (chase && foe !== null && tick > foeFrom) chaseStep(w, foe, chase(w.mobs.get(foe).job));
     if (foe !== null && tick >= nextSwing) { w.hit(1, foe); nextSwing = tick + swingMs; if (tick - foeFrom >= killMs) { w.kill(foe); foe = null; walkUntil = tick + 300; spawn(); } }
   };
 }
