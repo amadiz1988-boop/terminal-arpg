@@ -3,7 +3,8 @@
 // 只有上一頁在可見中沒有正常離開才會送來，odin-hunt-diary.mjs），不連線、不對外發送。
 //   node scripts/player-crash-report.mjs --new --state <檔> [--dir <runtime>/dashboard]：只列上次之後新增的真人疑似當機，同類（裝置＋模式＋地圖）一行附次數；沒有就不輸出、exit 0。
 //   node scripts/player-crash-report.mjs --days N [--dir ...]：最近 N 天的真人疑似當機，同樣分組（滾動檔只保留約一天，見 production-telemetry.mjs hotWindowMs）。
-// 測試帳號（is_test、UA 含 G211TEST）一律不列。對照同一時間的伺服器重啟（含部署換版：每次都重開 dashboard），來源是 dashboard 每次啟動的 *.out.log 第一行 at。
+//   node scripts/player-crash-report.mjs --strike --days N [--dir ...]：諸神黃昏斷界每一刀的聲音有沒有響（R42；真機日記的 strike 那幾筆，玩家下次開頁才送來；測試帳號也列、標出來）。
+// 其他報表測試帳號（is_test、UA 含 G211TEST）一律不列。對照同一時間的伺服器重啟（含部署換版：每次都重開 dashboard），來源是 dashboard 每次啟動的 *.out.log 第一行 at。
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,12 +28,12 @@ export const CAUSES = [
   ['程式錯誤', rows => { const e = rows.filter(r => r.kind === 'error').at(-1); return e ? `${e.msg ?? ''}（${e.file || '檔名不明'}）` : null; }],
 ];
 export const causesOf = rows => CAUSES.map(([name, rule]) => [name, rule(rows)]).filter(([, why]) => why);
-const real = line => line.actionId === 'immersive_hunt_diag' && line.unclean === true && line.isTest !== true && line.testUa !== true && Array.isArray(line.rows);
+const diary = line => line.actionId === 'immersive_hunt_diag' && Array.isArray(line.rows), real = line => diary(line) && line.unclean === true && line.isTest !== true && line.testUa !== true;
 const timeOf = line => (Number.isFinite(line.at) ? line.at : line.timestamp);
-export function readCrashes(dir) {
+export function readCrashes(dir, keep = real) {
   const out = [];
   for (const name of readdirSync(dir).filter(n => /^web-experience-telemetry-.*\.ndjson(?:\.\d+)?$/.test(n)).sort())
-    for (const text of readFileSync(join(dir, name), 'utf8').split('\n')) { try { const l = JSON.parse(text); if (real(l)) out.push(l); } catch { /* partial line */ } }
+    for (const text of readFileSync(join(dir, name), 'utf8').split('\n')) { try { const l = JSON.parse(text); if (keep(l)) out.push(l); } catch { /* partial line */ } }
   return out.sort((a, b) => timeOf(a) - timeOf(b));
 }
 export function readRestarts(dir) {
@@ -70,7 +71,11 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
     return 0;
   }
   const days = Number(arg('--days'));
-  if (!(days > 0)) throw new Error('用法：--new --state <檔> 或 --days N');
+  if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N 或 --strike --days N');
+  if (argv.includes('--strike')) {
+    for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === 'strike' && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${r.snd ?? '沒有內容'}`);
+    return 0;
+  }
   const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));
   print(lines.length ? `最近 ${days} 天真人疑似當機 ${recent.length} 次：` : `最近 ${days} 天沒有真人疑似當機`);
   for (const line of lines) print(line);

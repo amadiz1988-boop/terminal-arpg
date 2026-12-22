@@ -156,6 +156,7 @@
     "scripts/test-g211-odin-mob-hpbar.mjs",
     "scripts/test-g211-swarm-ready.mjs",
     "scripts/test-g211-swarm-ready-mutations.mjs",
+    "scripts/test-g211-swarm-recovery.mjs",
     "scripts/test-g211-odin-mob-swarm.mjs",
     "scripts/test-g211-odin-rbl-texture-once.mjs",
     "scripts/test-g211-odin-rbl-lazy-frames.mjs",
