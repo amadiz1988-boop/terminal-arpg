@@ -22,7 +22,7 @@ export function world(mod, o = {}) {
   w.ground = o.ground ?? (() => 0); w.walkable = o.walkable ?? (() => true);
   w.director = mod.createHuntDirector({ hero: () => w.hero, entity: id => w.mobs.get(id) ?? null, selfId: () => 1, mobs: () => [...w.mobs].map(([id, m]) => ({ id, position: m.position })),
     ground: (x, y) => w.ground(x, y), walkable: (x, y) => w.walkable(x, y), size: () => o.size ?? [400, 400], aspect: () => w.aspect, reduced: () => w.reduced, indoor: () => w.indoor, cave: () => Boolean(w.cave), upshot: o.upshot === undefined ? undefined : () => o.upshot,
-    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on) => w.hidden.set(id, on), blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y) }); // 第 2 包：分格格數上限、地物頂高
+    hpLow: () => w.hp < 0.3, pip: () => w.pip, hide: (id, on) => w.hidden.set(id, on), blocked: () => Boolean(w.blocked), panels: () => w.panels ?? 0, tops: (x, y) => (o.tops ?? (() => 0))(x, y), body: id => o.body?.(id === 'hero' ? 'hero' : w.mobs.get(id)?.job) ?? null }); // 第 2 包：分格格數上限、地物頂高；camera-polish 3：圖多大（o.body(職業或 'hero')，沒給＝還沒量到）
   w.mob = (id, x, y, job = 1002) => { w.mobs.set(id, { position: [x, y, w.ground(x, y)], job }); };
   w.event = e => w.director.event(e, w.tick);
   w.hit = (s, t, ty = 0) => w.event({ e: 'act', s, t, ty });
@@ -40,7 +40,8 @@ export function world(mod, o = {}) {
 // 近戰掛機腳本：每 killMs 殺一隻（預設 3.9 秒，A 的 R21 實掛節奏），每 swingMs 出手一次；旁邊一直有 2～3 隻沒在打的怪。
 // smooth：主角用走的（每秒 6.7 格，原廠 150 ms 一格），到了才開打——量「鏡頭有沒有瞬移」要用這個（瞬到的主角會把跟著他的鏡頭一起帶著跳）。
 // march：新的怪都出在主角東邊——他一路往東打過去（量「鏡頭跟不跟得上走遠的主角」）。
-export function hunt(w, { killMs = 3900, swingMs = 650, walkMs = 600, smooth = false, march = false } = {}) {
+// gap：站多遠打（近戰 1.2 格；弓手、法師 6～8 格）。
+export function hunt(w, { killMs = 3900, swingMs = 650, walkMs = 600, smooth = false, march = false, gap = 1.2 } = {}) {
   let id = 100, foe = null, foeFrom = 0, nextSwing = 0, walkUntil = 0, n = 0, goal = null;
   const spawn = () => { const h = w.hero.position, a = march ? (n++ % 3 - 1) * 0.3 : (n++ * 2.4) % (2 * Math.PI); const mid = ++id; w.mob(mid, h[0] + Math.cos(a) * (5 + (n % 3) * 1.5), h[1] + Math.sin(a) * (5 + (n % 3) * 1.5)); return mid; };
   for (let i = 0; i < 3; i++) spawn();
@@ -48,7 +49,7 @@ export function hunt(w, { killMs = 3900, swingMs = 650, walkMs = 600, smooth = f
     if (w.hp <= 0) return;
     if (foe === null && tick >= walkUntil) { // 走向最近的一隻
       let best = null, far = Infinity; for (const [mid, m] of w.mobs) { const d = Math.hypot(m.position[0] - w.hero.position[0], m.position[1] - w.hero.position[1]); if (d < far) { far = d; best = mid; } }
-      const m = w.mobs.get(best).position, h = w.hero.position, d = Math.hypot(m[0] - h[0], m[1] - h[1]) || 1, to = [m[0] - ((m[0] - h[0]) / d) * 1.2, m[1] - ((m[1] - h[1]) / d) * 1.2];
+      const m = w.mobs.get(best).position, h = w.hero.position, d = Math.hypot(m[0] - h[0], m[1] - h[1]) || 1, near = Math.max(0, d - gap) / d, to = [h[0] + (m[0] - h[0]) * near, h[1] + (m[1] - h[1]) * near];
       w.event({ e: 'mv', id: 1, fx: Math.round(h[0]), fy: Math.round(h[1]), tx: Math.round(to[0]), ty: Math.round(to[1]) });
       if (smooth) { goal = to; foe = best; foeFrom = nextSwing = Infinity; }
       else { w.hero.position = [to[0], to[1], w.ground(to[0], to[1])]; foe = best; foeFrom = tick + walkMs; nextSwing = foeFrom; } // 預設走路是瞬到

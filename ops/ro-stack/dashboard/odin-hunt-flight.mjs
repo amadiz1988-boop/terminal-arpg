@@ -91,7 +91,7 @@ export function timed(keys, ground, t0 = 0) {
 }
 
 // world: { size: [w, h], ground(x, y), walkable(x, y), tops(x, y) 地物頂離地幾格（沒給＝都沒有） }。hero: [x, y, z]。from: 起飛前的畫面 { eye, aim, fov }（餘韻鏡，不切，接著動）。
-// n: 第幾段離場（0 起）：偶數甲、奇數乙；環繞方向每兩段對調；回程的方位每段換（偏好 n×135°，挑沿途開闊的）。aspect：畫面寬÷高（算畫面四角用）。
+// n: 第幾段離場（0 起）：偶數甲、奇數乙（兩種都是一條飛到底）；環繞方向每兩段對調；回程的方位每段換（偏好 n×135°，挑沿途開闊的）。aspect：畫面寬÷高（算畫面四角用）。
 export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
   const [W, H] = world.size, S = Math.min(W, H), g = world.ground, tops = world.tops ?? (() => 0), variant = n % 2 ? 'b' : 'a', spin = n % 4 < 2 ? 1 : -1, oz = hero[2];
   const R = variant === 'a' ? 56 : 62, r = Math.min(72, Math.max(25, S * 0.2)), top = r * 0.6, E = FLIGHT.edge; // R：路線點（回程的起點）離主角多遠；r：環繞半徑；top：環繞高度（r2：43 格。§5.3 寫 80～105 格、俯 30° 看到地平線——畫面四角不准出圖之後，80 格高要俯 50° 以上才裝得下，等於從正上方看著轉；降到 43 格俯 35°～45°，一樣看得到 150 格外，是斜的）
@@ -122,24 +122,23 @@ export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
   const start = { e: [...from.eye], a: [...from.aim], fov: from.fov, stop: true, seg: 'X1', follow: 1 }; // 起飛段跟著主角：他走動時仍在畫面裡越來越小
   // 起飛（X1，camera-polish 2）：往後退著升——看主角的俯角一直在 30° 以內、鏡頭抬著（地平線留在上緣往下四分之一），他在畫面下半越來越小；以前貼著他往上爬，俯角壓到 55°，整段只看得到腳邊的地。
   // 退的方向：現在這台機那一側 ±90° 內，挑「回頭看過去不是地圖邊（不然鏡頭要壓低、看不到天）、沿路樹冠少、轉得少」的。回傳關鍵點與最後那一點的位置。
-  const takeoff = (fov, hold, tail = false) => {
+  const takeoff = (fov, hold) => {
     const d0 = Math.hypot(from.eye[0] - hero[0], from.eye[1] - hero[1]) || 1, th = toward(hero, from.eye), h0 = from.eye[2] - oz, r1 = Math.max(d0 * 1.5, 10), r2 = Math.max(d0 * 2.6, 26), h1 = Math.max(h0, Math.min(h0 + 4, r1 * 0.4)), h2 = Math.max(h1 + 2, r2 / 2);
     const foul = off => { let n = 0; for (let i = 1; i <= 10; i++) { const s = i / 10, p = polar(hero, th + off * Math.min(1, s * 1.5), d0 + (r2 - d0) * s); if (crown(p[0], p[1], oz + h0 + (h2 - h0) * s - 1)) n++; } const e = polar(hero, th + off, r2), v = polar(e, th + off + 180, SKYLINE.reach + h2); return n + (land(v[0], v[1]) ? 0 : 6) + Math.abs(off) / 45; };
     const off = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90].map(a => [a, foul(a)]).reduce((b, a) => (a[1] < b[1] - 1e-9 ? a : b))[0];
     const at = (rad, k, h, o) => { const p = polar(hero, th + off * k, rad), e = [p[0], p[1], Math.max(oz + h, g(p[0], p[1]) + h / 2)], see = Math.atan2(e[2] - oz - 0.8, rad) / DEG, sky = fov * SKYLINE.dip, dip = see <= sky ? see : Math.max(sky, see - fov * 0.26), yaw = toward(p, hero) * DEG;
       return { e, a: [e[0] + Math.sin(yaw) * rad, e[1] + Math.cos(yaw) * rad, e[2] - Math.tan(dip * DEG) * rad], fov, follow: 1, ...o }; }; // 他在畫面中線下最多 fov × 0.26
     const grow = (a, b) => Math.log(b / a) / 0.3; // 到主角的距離每秒最多 +35%（FLIGHT.x1GrowPerS）：照這個排時間，播放時不必再壓慢
-    return { keys: [{ ...start }, { ...start, dt: hold }, at(r1, 0.8, h1, { dt: Math.max(1.6, grow(d0, r1)) }), at(r2, 1, h2, { dt: grow(r1, r2) }), ...(tail ? [at(r2 * 1.3, 1, h2 + 4)] : [])], end: polar(hero, th + off, r2) }; // tail：換機之前再升一點（乙；配額滿時多撐一下的餘裕）
+    return { keys: [{ ...start }, { ...start, dt: hold }, at(r1, 0.8, h1, { dt: Math.max(1.6, grow(d0, r1)) }), at(r2, 1, h2, { dt: grow(r1, r2) })], end: polar(hero, th + off, r2) };
   };
   // 回程（X8 貼地穿梭）：從路線點 A 朝主角飛，曲線（側向擺幅 5 格）、高 4.2～6.5 格、整段看著主角（fa 1：他走動也在畫面裡）；位置的 follow 0 → 1：落點跟著他（§4.6）。
-  const racer = (A, land, landH, lead, sign) => {
+  const racer = (A, land, landH, sign) => {
     const keys = [], side = dir(toward(A, land) + 90); let off = 0; // off：上一點往旁邊讓了幾格
     for (const [s, h, follow] of [[0, 6.5, 0], [0.22, 6, 0.25], [0.45, 5.5, 0.5], [0.66, 5, 0.8], [0.84, 4.2, 1]]) {
       const c = lane(A, land, sign, s), from0 = keys.at(-1)?.e, bad = o => { const q = [c[0] + side[0] * o, c[1] + side[1] * o], mid = from0 ? walkTo(from0, q, 0.5) : q; return [q, mid].reduce((n, z) => n + (blocked(z[0], z[1]) ? 3 : 0) + (crown(z[0], z[1], g(z[0], z[1]) + h - 1) ? 1 : 0), 0) + Math.abs(o) * 0.05 + Math.abs(o - off) * 0.05; };
-      off = s ? [0, 3, -3, 6, -6, 9, -9].map(o => [o, bad(o)]).reduce((b, a) => (a[1] < b[1] - 1e-9 ? a : b))[0] : 0; // 樹擋在路上就往旁邊讓，從樹與樹之間穿過去（一樣空就不讓）
-      keys.push(K(c[0] + side[0] * off, c[1] + side[1] * off, h, ...heroAim, { follow, fa: 1, f: s ? 0.85 : undefined, dt: s ? undefined : 0, seg: s ? undefined : 'X8' }));
+      off = [0, 3, -3, 6, -6, 9, -9].map(o => [o, bad(o)]).reduce((b, a) => (a[1] < b[1] - 1e-9 ? a : b))[0]; // 樹擋在路上就往旁邊讓，從樹與樹之間穿過去（一樣空就不讓）
+      keys.push(K(c[0] + side[0] * off, c[1] + side[1] * off, h, ...heroAim, { follow, fa: 1, f: s ? 0.85 : undefined, seg: s ? undefined : 'X8' }));
     }
-    if (lead) keys.splice(1, 0, { ...K(...walkTo(A, land, 0.08), 6.5, ...heroAim, { follow: 0, fa: 1 }), dt: lead }); // 切過去時它已經在飛（§2.8）
     keys.push(K(land[0], land[1], landH, ...heroAim, { follow: 1, land: true, stop: true, f: 0.6, seg: 'LAND' }), K(land[0], land[1], landH, ...heroAim, { follow: 1, land: true, stop: true, dt: 0.9 }));
     return keys;
   };
@@ -158,29 +157,25 @@ export function planDeparture({ world, hero, from, n, aspect = 0.46 }) {
       const a = down + (total - down) * s, p = walkTo(polar(C, th(a), r), polar(hero, th(a), R), w);
       keys.push(want ? high(p, h, toward(p, hero) - spin * lead, want, { f: 0.62, fa: 1, seg: s ? undefined : 'X3' }) : K(p[0], p[1], h, ...heroAim, { f: 0.62, fa: 1 })); // 最後一點（樹梢）起正對主角
     }
-    keys.push(...racer(P, land, 2.4, 0, way[1]));
-    keys[keys.findIndex(k => k.seg === 'X8')].dt = undefined; // 甲的回程接在下降後面，不是另一台機
-    return { variant, tracks: { F: track(timed(keys, g)) }, clips: [{ track: 'F', from: 0 }], point: P };
+    keys.push(...racer(P, land, 2.4, way[1]));
+    return { variant, track: track(timed(keys, g)), point: P };
   }
-  // 乙：三機接力（吊臂 40° → 高空機 40° → 探索機 40° → 穿越機 50°；3 次換機）。三格同時呈現用漫畫分格的機制，在第 2 包（工作單第 4 點）。
-  const way = pick([0, 45, 90, 135, 180, 225, 270, 315].map(a => prefer + a));
-  if (!way) return null;
-  const beta = way[0], P = polar(hero, beta, R), out = dir(beta), deep = k => land(P[0] - out[1] * k * (SKYLINE.reach + 20), P[1] + out[0] * k * (SKYLINE.reach + 20)), turnK = deep(spin) || !deep(-spin) ? spin : -spin, side = [out[1] * turnK, -out[0] * turnK], into = (x, y) => [clamp(x, E, W - E), clamp(y, E, H - E)];
-  const F = takeoff(40, 0.5, true).keys;
-  const thB = toward(C, hero) + 40 * spin, orbit = [];
-  for (let i = 0; i <= 8; i++) orbit.push(ring(thB - 20 * i * spin, top * (1.1 - 0.012 * i), { fov: 40, dt: i ? undefined : 0, seg: i ? undefined : 'X6' })); // 逆著甲的方向繞；後半是配額滿時繼續繞的餘裕
-  const far = into(P[0] + side[0] * 40, P[1] + side[1] * 40), mid = into(P[0] + side[0] * 26, P[1] + side[1] * 26), X = [
-    high(far, 21, toward(far, P), 40 * SKYLINE.dip, { fov: 40, dt: 0, seg: 'X3' }), high(mid, 17, toward(mid, P), 40 * SKYLINE.dip, { fov: 40, f: 0.5 }), // 探索機慢慢降（使用者 12/09）；往前看、不盯著腳下（camera-polish 2：一路看得到天；朝內陸那一側飛）
-    K(P[0] + side[0] * 13, P[1] + side[1] * 13, 13, P[0] - side[0] * 25, P[1] - side[1] * 25, 4, { fov: 40, f: 0.5 }),
-    K(P[0] + side[0] * 6, P[1] + side[1] * 6, 8, P[0] - side[0] * 18, P[1] - side[1] * 18, 2, { fov: 40, f: 0.5 }),
-    K(P[0] + side[0] * 2, P[1] + side[1] * 2, 3.6, P[0] - side[0] * 8, P[1] - side[1] * 8, 1, { fov: 40, f: 0.5, seg: 'X4' }),
-    K(P[0] + side[0] * 0.5, P[1] + side[1] * 0.5, 1.8, P[0] - side[0] * 9, P[1] - side[1] * 9, 0.8, { fov: 40, dt: 2 }),
-    K(P[0], P[1], 1.7, P[0] - side[0] * 9, P[1] - side[1] * 9, 0.8, { fov: 40, dt: 2.4 }), K(P[0] - side[0] * 2, P[1] - side[1] * 2, 1.7, P[0] - side[0] * 10, P[1] - side[1] * 10, 0.8, { fov: 40, dt: 5 }), // 不准完全靜止：每秒 0.3～0.5 格的漂移
-  ];
+  // 乙（camera-polish 4，使用者 12/22 選定「三機接力接成一條飛行」）：吊臂升空 → 高空環繞 → 降到怪的高度看別處 → 貼地穿梭回主角，一條軌不剪（40°，貼地才放寬到 50°）。以前是三台機各飛各的、換三次機＝三刀。
+  // 繞的方向與路線點一起挑：繞過去就是下降的方向（從環繞切線直接滑進去，不必掉頭），而且往前看是內陸（一路看得到天）；再看回程夠不夠空。
+  const up = takeoff(40, 0.5), th0 = toward(C, up.end), tangent = (beta, s) => { const d = dir(beta + 90); return [d[0] * s, d[1] * s]; };
+  const deep = (beta, s) => { const p = polar(hero, beta, R), v = tangent(beta, s); return land(p[0] + v[0] * (SKYLINE.reach + 20), p[1] + v[1] * (SKYLINE.reach + 20)); };
+  const ways = [spin, -spin].flatMap(s => [120, 142.5, 165, 187.5, 210, 232.5].map(a => [th0 + s * a, s, a])).sort((x, y) => (deep(y[0], y[1]) ? 1 : 0) - (deep(x[0], x[1]) ? 1 : 0) || turn(prefer, x[0]) - turn(prefer, y[0]));
+  let pickB = null, wayB = null; for (const need of [true, false]) { const list = ways.filter(w => deep(w[0], w[1]) === need); if (!list.length) continue; wayB = pick(list.map(w => w[0])); if (wayB) { pickB = list.find(w => w[0] === wayB[0]); break; } }
+  if (!wayB) return null;
+  const [beta, sB] = pickB, P = polar(hero, beta, R), ahead = tangent(beta, sB), into = (x, y) => [clamp(x, E, W - E), clamp(y, E, H - E)], back = k => [P[0] - ahead[0] * k, P[1] - ahead[1] * k];
+  const far = into(...back(40)), mid = into(...back(26)), sweep = ((sB * (toward(C, far) - th0)) % 360 + 360) % 360, steps = Math.max(2, Math.round(sweep / 28)), keys = [...up.keys];
+  for (let i = 1; i <= steps; i++) { const s = i / (steps + 1); keys.push(ring(th0 + sB * sweep * s, top * (i === 1 ? 0.55 : s < 0.7 ? 1 : 0.78), { fov: 40, seg: i === 1 ? 'X6' : undefined })); }
+  const at = (k, h, look, ah, o) => K(...back(k), h, ...back(k - look), ah, { fov: 40, f: 0.5, ...o });
+  keys.push(high(far, 21, toward(far, P), 40 * SKYLINE.dip, { fov: 40, seg: 'X3' }), high(mid, 17, toward(mid, P), 40 * SKYLINE.dip, { fov: 40, f: 0.5 }), // 慢慢降（使用者 12/09）；往前看、不盯著腳下
+    at(13, 13, 38, 4), at(6, 8, 24, 2), at(2, 3.6, 10, 1, { seg: 'X4' }), at(0.5, 1.8, 9.5, 0.8, { dt: 2 }), at(-1, 1.7, 9, 0.8, { dt: 2.4 })); // 降到怪的高度停一下看別處；不准完全靜止：每秒 0.3～0.5 格的漂移
   // 落點（r2，審查擋合併 3）：主角 10.5 格外、高 3 格、朝他看——全身與身邊的怪都在畫面裡；從來的方向偏 25°，繞到位的弧在遠處飛完，不貼臉轉。
-  const V = racer(polar(hero, beta, 50), polar(hero, beta + 25 * way[1], 10.5), 3, 1.5, way[1]);
-  return { variant, tracks: { F: track(timed(F, g)), H: track(timed(orbit, g)), E: track(timed(X, g)), V: track(timed(V, g)) },
-    clips: [{ track: 'F', from: 0 }, { track: 'H', from: 0.6 }, { track: 'E', from: 0 }, { track: 'V', from: 1.5 }], point: P };
+  const home = racer(polar(hero, beta, 50), polar(hero, beta + 25 * wayB[1], 10.5), 3, wayB[1]);
+  return { variant, track: track(timed([...keys, ...home], g)), point: P };
 }
 
 // 洞穴的離場（g211-hunt-cave-cam；使用者 12/17 01:59「用上帝视角去鸟看整个场景，然后环绕」）：爬升 → 俯角 65° 緩慢環繞 100° → 從上方降回主角。
@@ -219,7 +214,7 @@ export function planOverlook({ world, hero, from, n, aspect = 0.46, avoid = null
   for (let a = 0; a <= SWEEP; a += 20) keys.push({ ...at(C, a, D), dt: a ? 2.4 : undefined, seg: a ? undefined : 'X6' }); // 環繞：每 20° 2.4 秒（每秒約 8°，慢慢繞；速度與轉向仍由 pace 壓在上限內）
   keys.push({ e: [hero[0] + Math.sin(open) * Math.max(8, flat), hero[1] + Math.cos(open) * Math.max(8, flat), top], a: aim, fov: 50, f: 0.62, fa: 1, follow: 1, seg: 'X3' },
     { e: [hero[0] + Math.sin(open) * 4, hero[1] + Math.cos(open) * 4, oz + 8], a: aim, fov: 50, f: 0.6, follow: 1, stop: true, seg: 'LAND' }, { e: [hero[0] + Math.sin(open) * 4, hero[1] + Math.cos(open) * 4, oz + 8], a: aim, fov: 50, follow: 1, stop: true, dt: 0.9 });
-  return { variant: 'cave', ring: th0, tracks: { F: track(timed(keys, world.ground)) }, clips: [{ track: 'F', from: 0 }], point: C, share: best.q, height: D * Math.sin(DIP * DEG) };
+  return { variant: 'cave', ring: th0, track: track(timed(keys, world.ground)), point: C, share: best.q, height: D * Math.sin(DIP * DEG) };
 }
 const unit2 = (x, y) => { const l = Math.hypot(x, y); return l > 0.01 ? [x / l, y / l] : [0, 1]; };
 // 這一幀航線時間可以走多少（0～1 倍的 dt）：照航線在 u 的實際速度與轉向，壓到速度上限的 share 倍與每秒 turnDps × turnShare 度以內。
@@ -284,7 +279,9 @@ export function createRail() {
         const move = eye.map((c, j) => c.x - from[j]), go = Math.hypot(...move), most = cap ? cap(from, move) * h : Infinity;
         if (go > most) eye.forEach((c, j) => { c.x = from[j] + (move[j] * most) / go; c.v *= most / go; });
         const e = eye.map(c => c.x); let [y, p] = bearing({ eye: e, aim });
-        if (keep) { const [hy, hp] = bearing({ eye: e, aim: keep.at }), k = Math.tan((fov.x / 2) * DEG), deg = v => Math.atan(v * k) / DEG, wide = deg(keep.x * aspect); y = hy + clamp(turnTo(hy, y), -wide, wide); p = clamp(p, hp + deg(keep.down), hp + deg(keep.up)); }
+        if (keep) { const [hy, hp] = bearing({ eye: e, aim: keep.at }), k = Math.tan((fov.x / 2) * DEG), deg = v => Math.atan(v * k) / DEG, wide = deg(keep.x * aspect); let lo = -wide, hi = wide;
+          if (keep.also) { const z = Math.max(1, Math.hypot(keep.also.at[0] - e[0], keep.also.at[1] - e[1])), room = deg(Math.max(0.05, 0.96 - keep.also.w / (z * k * aspect)) * aspect), off = turnTo(hy, bearing({ eye: e, aim: keep.also.at })[0]); if (Math.abs(off) < 60) { const a = Math.max(lo, off - room), b = Math.min(hi, off + room); if (a <= b) { lo = a; hi = b; } else if (off > 0) lo = hi; else hi = lo; } } // also：另一個也要留著的（近身的怪）；兩個塞不下就讓主角留在框邊
+          y = hy + clamp(turnTo(hy, y), lo, hi); p = clamp(p, hp + deg(keep.down), hp + deg(keep.up)); }
         pan(yaw, y, h, turn, slow); pan(pitch, p, h, turn, slow);
         spring(fov, clamp(was.fov + ((goal.fov - was.fov) * i) / n - fov.p, -RAIL.fov * h, RAIL.fov * h), RAIL.wFov, h, Infinity);
       }

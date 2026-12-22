@@ -122,7 +122,7 @@ export const CAVE_RULES = [
     for (const [wid, room, wall, scale] of [[7, false, 8, 1], [12, false, 8, 1], [7, true, 8, 1], [12, false, 40, 1], [12, false, 8, 2]]) {
       const c = caveWorld(room, wid, wall, scale), plan = fl.planOverlook({ world: { size: c.size, ground: c.ground, walkable: c.walkable }, hero: [...c.hero, 0], from: { eye: [c.hero[0] - 4, c.hero[1] - 4, 3], aim: [...c.hero, 1], fov: 40 }, n: 0, aspect: 0.46 });
       assert.ok(plan, `${wid} 格通道的洞穴排不出俯瞰`);
-      const ring = plan.tracks.F.keys.filter(k => k.dt === 2.4 || k.seg === 'X6'); assert.ok(ring.length >= 5, '環繞太短');
+      const ring = plan.track.keys.filter(k => k.dt === 2.4 || k.seg === 'X6'); assert.ok(ring.length >= 5, '環繞太短');
       let hit = 0, all = 0; // 獨立再算一次：畫面 7×11 個點落到地面，離可走格 3 格內＝地圖
       const onMap = (x, y) => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (c.walkable(x + dx, y + dy)) return true; return false; };
       for (const k of ring) { const [yaw, pitch] = bear({ eye: k.e, aim: k.a }), t = Math.tan((k.fov / 2) * DEG), f = [Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), -Math.sin(pitch)], r = [Math.cos(yaw), -Math.sin(yaw), 0], u = [Math.sin(yaw) * Math.sin(pitch), Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch)];
@@ -135,10 +135,10 @@ export const CAVE_RULES = [
     // 中間是黑坑的環狀洞穴（像 pay_dun00）、牆高 40：還是要畫面大部分是地圖，而且高過牆頂 10 格
     const ringOpen = (x, y) => { const r = Math.hypot(Math.round(x) - 100, Math.round(y) - 100); return r >= 40 && r <= 52; }, ringW = { size: [200, 200], ground: (x, y) => (ringOpen(x, y) ? 0 : 40), walkable: ringOpen };
     const rp = fl.planOverlook({ world: ringW, hero: [146, 100, 0], from: { eye: [142, 96, 3], aim: [146, 100, 1], fov: 40 }, n: 0, aspect: 0.46 });
-    assert.ok(rp && rp.share >= 0.5, `環狀洞穴：俯瞰 ${rp?.share}`); assert.ok(rp.tracks.F.keys.find(k => k.seg === 'X6').e[2] >= 50, '環狀洞穴：環繞低於牆頂 10 格');
+    assert.ok(rp && rp.share >= 0.5, `環狀洞穴：俯瞰 ${rp?.share}`); assert.ok(rp.track.keys.find(k => k.seg === 'X6').e[2] >= 50, '環狀洞穴：環繞低於牆頂 10 格');
     // 起點、旋向每段不同（同樣的起飛畫面，第 0～3 段）
     const c0 = caveWorld(false, 12), plan = n => fl.planOverlook({ world: { size: c0.size, ground: c0.ground, walkable: c0.walkable }, hero: [106, 106, 0], from: { eye: [102, 102, 3], aim: [106, 106, 1], fov: 40 }, n, aspect: 0.46 });
-    const yawOf = p => { const k = p.tracks.F.keys.filter(q => q.dt === 2.4 || q.seg === 'X6'); const a = i => Math.atan2(k[i].e[0] - p.point[0], k[i].e[1] - p.point[1]) / DEG; return [a(0), ((a(1) - a(0) + 540) % 360) - 180]; };
+    const yawOf = p => { const k = p.track.keys.filter(q => q.dt === 2.4 || q.seg === 'X6'); const a = i => Math.atan2(k[i].e[0] - p.point[0], k[i].e[1] - p.point[1]) / DEG; return [a(0), ((a(1) - a(0) + 540) % 360) - 180]; };
     const ys = [0, 1, 2, 3].map(n => yawOf(plan(n)));
     for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(Math.abs(((ys[i][0] - ys[j][0] + 540) % 360) - 180) >= 20, `第 ${i}、${j} 段環繞起點一樣（${ys.map(y => y[0].toFixed(0))}）`);
     assert.ok(ys[0][1] * ys[1][1] < 0 && ys[1][1] * ys[2][1] < 0, '旋向沒有每段反過來');

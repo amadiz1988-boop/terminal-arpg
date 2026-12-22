@@ -33,6 +33,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   'uniform vec4 uMix;      // (weight of A, weight of B, u offset of A, u offset of B); 1 - A - B: the gradient',
   'uniform vec3 uGainA; uniform vec3 uGainB; // each photo darkened for the night (a nebula: its brightness)',
   'uniform vec4 uNebA; uniform vec4 uNebB; // 星雲 (cave-nebula): (1 = this slot is a nebula, centre x, centre y, half size) on the stereographic plane; 0 = a panorama photo',
+  'uniform float uDeep;    // a cave seen from above (0..1): the picture\'s middle moves straight under the camera (0 = the turned part below)',
   'uniform float uBelow;   // a cave: under the horizon the same nebula sky again at this brightness (turned and zoomed: no mirror, no seam); 0 = the haze',
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p)) + 65536); return float(hu(q.x * 1597334677U ^ q.y * 3812015801U) >> 8) / 16777216.0; }',
@@ -41,7 +42,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   'vec3 tap(sampler2D s, vec4 neb, float off, vec3 d, float h, float lo, vec3 base, vec3 gain) {',
   '  if (neb.x < 0.5) return texture(s, vec2(atan(d.x, d.z) * 0.15915494 + off, 1.0 - asin(h) * 0.63661977)).rgb * gain; // azimuth, elevation (0 at the horizon)',
   '  float a = off * 6.2831853; vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * d.xz / (1.0 + h);',
-  '  vec2 q = (p * mix(1.0, 0.62, lo) + lo * vec2(0.17, -0.12) - neb.yz) / neb.w * 0.5; // under the horizon (lo 1): another part of the picture',
+  '  vec2 q = (p * mix(1.0, 0.62, lo) + lo * mix(vec2(0.17, -0.12), neb.yz, uDeep) - neb.yz) / neb.w * 0.5; // under the horizon (lo 1): another part of the picture',
   '  float edge = smoothstep(0.5, 0.42, length(q)) * smoothstep(1.0, 0.72, length(p));',
   '  return base + texture(s, q + 0.5).rgb * edge * gain;',
   '}',
@@ -106,7 +107,7 @@ export const skyPhotoUrl = (kind, small) => { const p = entryOf(kind), f = small
 // fade：換照片幾秒混完；drift／period：雲飄＝整張照片左右慢慢擺（u 的振幅、秒；只擺不轉，太陽留在 uSun 附近）；night：夜景照片壓暗（ref/skymock.py）；
 // retry：下載失敗多久後再試（毫秒）；units：用的貼圖單元（Legacy 用 0～、畫面增強 8～13）；strips：上傳切幾條、一幀一條（4096×1024 一次上傳
 // 在桌機就要 63～121 ms，切 8 條每條 2 MB；單次 ≤50 ms，12/09 零卡頓規定）。
-export const NEBULA_BELOW = 0.5; // 洞穴往下看（中間與牆外的黑洞）：星雲約天空的一半亮
+export const NEBULA_BELOW = 0.5; // 洞穴往下看（中間與牆外的黑洞）：星雲約天空的一半亮；離場俯瞰時隨高度亮到和天空一樣（setSkyDeep）
 export const PHOTO = Object.freeze({ fade: 6, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]), strips: 8 });
 // 這一刻要哪張（只看 setSkyLook 給的 look，不另立天氣來源）：陰雨＞黃昏（glow 是黃昏強度，odin-gfx-weather.mjs skyLookOf；比夜深強時）＞夜＞多雲＞晴。
 // 星雲（cave-nebula）：洞穴一律是它的星雲；野外只有晴或少雲（cover < 0.33，同晴／多雲的分界）的夜裡換成今晚那張，多雲、陰雨照舊是雲。
@@ -128,6 +129,8 @@ export function skyAir(mv) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
   return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
 }
+let deep = 0;
+export function setSkyDeep(k) { deep = k; } // 洞穴俯瞰飛多高（0～1，odin-gfx setDeep）
 export function setSkyAir(next) { air = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）
 async function fetchPhoto(url) {
   const res = await fetch(url);
@@ -153,7 +156,7 @@ export function createSky({ load, small = () => false } = {}) {
     gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uAir'].map(name => [name, gl.getUniformLocation(program, name)]));
+    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uDeep', 'uAir'].map(name => [name, gl.getUniformLocation(program, name)]));
     vao = gl.createVertexArray(); // its own vertex array: Legacy's renderers keep their attributes on the default one
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -220,7 +223,7 @@ export function createSky({ load, small = () => false } = {}) {
       gl.uniform4f(uniforms.uAir, ...(air && look.cave !== true ? [...air.rgb, air.top] : [0, 0, 0, 0]));
       gl.uniform4f(uniforms.uMix, parts[0][1], parts[1][1], a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
       gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind) : [1, 1, 1]));
-      gl.uniform4f(uniforms.uNebA, ...nebOf(a)); gl.uniform4f(uniforms.uNebB, ...nebOf(b)); gl.uniform1f(uniforms.uBelow, look.cave === true ? NEBULA_BELOW : 0);
+      gl.uniform4f(uniforms.uNebA, ...nebOf(a)); gl.uniform4f(uniforms.uNebB, ...nebOf(b)); gl.uniform1f(uniforms.uBelow, look.cave === true ? NEBULA_BELOW + (1 - NEBULA_BELOW) * deep : 0); gl.uniform1f(uniforms.uDeep, deep);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
       gl.activeTexture(gl.TEXTURE0);

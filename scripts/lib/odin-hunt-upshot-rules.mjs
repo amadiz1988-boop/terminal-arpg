@@ -33,7 +33,7 @@ export const UPSHOT_RULES = [
       assert.ok((w.frames.at(-1).d.rejected['N8:again'] ?? 0) > 0, `${name}：N8 剛播完的那次選鏡有擋下（診斷 N8:again）`);
       for (const t of takes(w)) assert.ok(t[0].d.foe !== null, `${name}：${t[0].at} 沒有交手對象就排了 N8`);
     }
-    // 洞穴的目標比野外高（0.20 對 0.14）：同一片空地只差 cave 旗標，洞穴要明顯多排（測試洞穴受地形所限約 14%，看不出目標的差別）
+    // 洞穴的目標比野外高（0.20 對 0.16）：同一片空地只差 cave 旗標，洞穴要明顯多排（測試洞穴受地形所限約 14%，看不出目標的差別）
     const flat = cave => { const w = world(mod); w.cave = cave; w.director.set(true, w.tick); w.run(240000, hunt(w, { smooth: true })); return share(w); }, fc = flat(true), ff = flat(false);
     assert.ok(fc >= ff + 0.03, `空地：洞穴 ${fc.toFixed(3)} 要比野外 ${ff.toFixed(3)} 多排`);
     assert.equal(share(field(mod, { upshot: false })), 0, 'upshot 關掉不排');
@@ -78,7 +78,7 @@ export const UPSHOT_RULES = [
     }
     const still = field(mod, { reduced: true }), quiet = takes(still).filter(t => t.length > 10);
     assert.ok(quiet.length >= 1, '前提：減少動態也排得到（靜止的仰角鏡）');
-    for (const t of quiet) assert.ok(Math.abs(turn(around(t[0]), around(t[t.length - 1]))) < 3, '減少動態時不環繞');
+    for (const all of quiet) { const t = all.filter(f => Math.hypot(f.hero[0] - all[0].hero[0], f.hero[1] - all[0].hero[1]) < 0.01); assert.ok(Math.abs(turn(around(t[0]), around(t[t.length - 1]))) < 3, '減少動態時不環繞'); } // 他開始走向下一隻之後，鏡頭跟在後面追，方位會變：只量他站著的那幾秒
   }],
   ['被擋不排：主角頭頂有地物（看不到天）、視線被地物擋、四周不可站（眼睛會在岩石裡）都不排；被擋的那幾段之外照排', mod => {
     const roof = field(mod, { tops: () => 9 }); assert.equal(share(roof), 0, '頭頂有樹冠／屋簷');
