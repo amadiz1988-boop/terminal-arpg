@@ -65,12 +65,11 @@ export const DIRT_FS = [
   'precision highp float; in vec2 vUv; out vec4 o;',
   'uniform float uPart, uAspect, uPane, uSkyK, uGain, uMax; uniform mat3 uEnv; uniform vec4 uEnvOff, uLamp[4]; uniform vec3 uKey, uKeyCol, uSkyCol, uLampCol[4]; uniform int uLampN; uniform sampler2D uNoise;',
   // 迴圈次數都加 int(uPart)（畫髒污圖時 uPart＝0，結果不變）：次數固定的迴圈會被驅動整個攤平，這支在 Windows 光編譯就要多一秒
-  'float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
-  'float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }',
-  'float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4 + int(uPart); i++) { s += a * vn(p); p *= 2.03; a *= 0.5; } return s; }',
-  // R、A 的亂數讀一張 64×64 的亂數表（只在畫這張圖時綁在 uNoise，畫完就刪）：上面的 h21 在格子邊界兩側會算出不同值，留下直線斷面（G、B 維持原樣：霧與擦痕的樣子不變）
+  // 亂數讀一張 64×64 的亂數表（只在畫這張圖時綁在 uNoise，畫完就刪）：浮點 fract 那種亂數在格子邊界兩側會算出不同值，霧邊和倒影就露出直線斷面（12/22 換掉）
   'float rn(vec2 p) { return texelFetch(uNoise, ivec2(p) & 63, 0).r; }',
+  'float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(rn(i), rn(i + vec2(1, 0)), f.x), mix(rn(i + vec2(0, 1)), rn(i + vec2(1, 1)), f.x), f.y); }',
+  'float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4 + int(uPart); i++) { s += a * vn(p); p *= 2.03; a *= 0.5; } return s; }',
   // 四份雜訊一起算（座標、幾格重複一次各自給；五層）：分開寫七份，Windows 光編譯就要多半秒
   'vec4 tf4(vec4 x, vec4 y, vec4 px, vec4 py) { vec4 s = vec4(0.0); float a = 0.5; for (int i = 0; i < 5 + int(uPart); i++) { vec4 ix = floor(x), iy = floor(y), u = x - ix, v = y - iy; u = u * u * u * (u * (u * 6.0 - 15.0) + 10.0); v = v * v * v * (v * (v * 6.0 - 15.0) + 10.0);',
   '  vec4 l = mod(ix + 0.5, px), r = mod(ix + 1.5, px), b = mod(iy + 0.5, py), t = mod(iy + 1.5, py);', // 都加半格再取整：顯示卡的除法有誤差，剛好整除時 mod(14, 14) 會算成 14，接縫就露出一條橫線

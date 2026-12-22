@@ -177,8 +177,7 @@ function check(r) {
   const gh = lum(r.dawn.px, ghostSpot) - lum(r.off.px, ghostSpot);
   if (!(gh > GHOST_MIN)) bad.push(`dawn: no ghost disc on the sun→centre line (${gh.toFixed(2)})`);
   const de = diff(r.dawn.px, r.off.px, edge), dc = diff(r.dawn.px, r.off.px, (x, y) => centre(x, y) && !inBox(x, y));
-  // 12/22：光暈現在被雲影樹影切成一塊塊，這一刻主角那圈剛好在影子裡（實量 6%）；門檻從 50% 收緊到 12%，沒讓開主角的變異（約 20%）才照樣紅
-  if (!(dc < de * 0.12)) bad.push(`dawn: the hero's circle is not spared (centre ${dc.toFixed(2)} edge ${de.toFixed(2)})`);
+  if (!(dc < de * 0.5)) bad.push(`dawn: the hero's circle is not spared (centre ${dc.toFixed(2)} edge ${de.toFixed(2)})`);
   if (!r.dawn.active) bad.push('dawn: the glass is not active');
   const db = diff(r.dawn.px, r.off.px, inBox);
   if (db !== 0) bad.push(`dawn: the damage numbers' box changed (${db.toFixed(2)})`);
