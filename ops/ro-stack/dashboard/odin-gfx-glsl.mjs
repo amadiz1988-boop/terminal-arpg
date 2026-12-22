@@ -130,7 +130,7 @@ export function injectGround(vs, fs) {
     ['in vec2 vTextureCoord;', 'centroid in vec2 vTextureCoord;'],
     ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
-    ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (uG211Deep > 0.0 && max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
+    ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
     ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Void(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
   ]);
   return v && f ? { vs: v, fs: f } : null;

@@ -761,7 +761,7 @@ function groundPoint({ list, cases }) {
     const U = n => gl.getUniformLocation(p, n), A = (n, ...v) => { const i = gl.getAttribLocation(p, n); if (i >= 0) gl.vertexAttrib4f(i, ...v, ...[0, 0, 0, 1].slice(v.length)); }, pos = gl.getAttribLocation(p, 'aPosition'); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW); gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 3, gl.FLOAT, false, 0, 0);
     return cases.map(c => { tex(0, c.px); tex(1, c.tile); gl.uniform1i(U('uDiffuse'), 0); gl.uniform1i(U('uTileColor'), 1); A('aTextureCoord', ...c.uv); A('aTileColorCoord', ...(c.wall ? [0, 0] : [0.5, 0.5]));
       gl.uniformMatrix4fv(U('uModelViewMat'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); gl.uniformMatrix4fv(U('uProjectionMat'), false, [c.d, 0, 0, 0, 0, c.d, 0, 0, 0, 0, 1, 0, 0, 0, c.d * 0.9998, c.d]); // 深度＝視窗 z × w ≈ d
-      gl.uniform3f(U('uLightAmbient'), 1, 1, 1); gl.uniform3f(U('uLightEnv'), 1, 1, 1); gl.uniform1i(U('uFogUse'), 1); gl.uniform1f(U('uFogNear'), 30); gl.uniform1f(U('uFogFar'), 190); gl.uniform3f(U('uFogColor'), 0.2, 0.4, 0.8); gl.uniform1f(U('uG211Air'), c.air ?? 0); gl.uniform4fv(U('uG211Void[0]'), [0, 0, 0.5, 1, 2, 2, 2, 2]);
+      gl.uniform3f(U('uLightAmbient'), 1, 1, 1); gl.uniform3f(U('uLightEnv'), 1, 1, 1); gl.uniform1i(U('uFogUse'), 1); gl.uniform1f(U('uFogNear'), 30); gl.uniform1f(U('uFogFar'), 190); gl.uniform3f(U('uFogColor'), 0.2, 0.4, 0.8); gl.uniform1f(U('uG211Air'), c.air ?? 0); gl.uniform4fv(U('uG211Void[0]'), [0, 0, 0.5, 1, 2, 2, 2, 2]); gl.uniform1f(U('uG211Deep'), c.deep ?? 0); gl.clearColor(1, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); // 沒畫到＝桃紅
       gl.drawArrays(gl.TRIANGLES, 0, 3); const out = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }); });
 }
 async function edgeRules(edit = s => s) {
@@ -773,6 +773,15 @@ async function edgeRules(edit = s => s) {
   cases.forEach((c, i) => { const isVoid = c.uv === VOID, paint = c.wall ? 1 : Math.max(...c.tile.slice(0, 3)) / 255, k = Math.max(smooth(30, 190, c.d), (isVoid ? 1 : 1 - smooth(0, 0.6, paint)) * smooth(12, 60, c.d)), base = c.tile === HALF ? [200, 180 / 2, 90 / 4] : c.px.slice(0, 3).map((v, j) => (c.wall ? v : v * c.tile[j] / 255)); // 半透明的格色 (128, 64, 32, 128) 除回透明度＝(255, 128, 64)
     near(air[i], [...base.map((v, j) => v + (fog[j] - v) * k), 255], `平視、${c.d} 格外、格色 ${paint.toFixed(2)} 的${isVoid ? '純黑地磚' : c.tile === HALF ? '地圖邊' : c.px === BLACK ? '黑色的地' : '草地'}`); });
 }
+async function caveRules(edit = s => s) { // 洞穴俯瞰：幾乎全黑的地面不畫（露出後面的星雲），越高門檻越高；其他一點都不動
+  const { vs, fs } = injectGround(groundVs, groundFs), WHITE = [255, 255, 255, 255], levels = [0, 6, 8, 10, 16, 20, 60, 200], cases = [0, 0.5, 1].flatMap(deep => levels.map(v => ({ px: [v, v, v, 255], tile: WHITE, uv: [0.75, 0.5], d: 10, deep }))), GONE = [255, 0, 255, 255];
+  const [was, got] = await inChrome(groundPoint, { list: [{ vs: groundVs, fs: groundFs }, { vs, fs: edit(fs) }], cases }); cases.forEach((c, i) => assert.deepEqual(got[i], c.px[0] / 255 < 0.07 * c.deep ? GONE : was[i], `飛 ${c.deep}、亮度 ${c.px[0]}：${got[i]}`));
+}
+void test('camera-polish 6 洞穴俯瞰的死黑：真的 WebGL2 跑整支地面著色器——飛起來之後幾乎全黑的地面不畫、其他和原廠逐像素相同；沒飛＝和原廠一樣（附變異）', { timeout: 240000 }, async () => {
+  await caveRules();
+  assert.deepEqual(await survivors([['黑的照畫', 'if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;', ''], ['沒飛也不畫', '< 0.07 * uG211Deep) discard;', '< 0.07) discard;'], ['暗的也不畫', '< 0.07 * uG211Deep) discard;', '< 0.3 * uG211Deep) discard;'], ['只看紅色', 'max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07', 'fragColor.a - 1.0 < 0.07']], (from, to) => caveRules(s => swapOnce(s, from, to))), [], '變異全被抓到');
+});
+
 void test('camera-polish 2 地圖的邊：真的 WebGL2 跑整支地面著色器——俯視和原廠逐像素相同；平視時純黑地磚與格色塗黑的地在 12～60 格外淡成空氣色、地圖邊的半透明格色不疊出黑線（附變異）', { timeout: 240000 }, async () => {
   await edgeRules();
   assert.deepEqual(await survivors([
