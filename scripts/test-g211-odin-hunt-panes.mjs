@@ -131,3 +131,11 @@ void test('panes: prepare (entering immersive) only sends the compile and link; 
   assert.deepEqual([n('link'), n('linkStatus')], [1, 1], 'first use: the result, no second compile');
   p.lost(); p.prepare(f.gl); assert.equal(n('link'), 2, 'context lost: compiled again on the next entry');
 });
+
+void test('panes: 子畫面淡入淡出（g211-hunt-rail，使用者 12/22）：不透明度 <1 才開混色，1 時照舊直接蓋；混色狀態做完還原', () => {
+  const f = fakeGl(), p = createPanes(), uniforms = [], blends = []; f.gl.uniform1f = (k, v) => uniforms.push([k, v]); f.gl.blendFuncSeparate = (...a) => blends.push(a);
+  p.take(f.gl, 'pip', CELL.crop, CELL.dest, CELL.L, CELL.R); p.show('pip', [[10, 10], [500, 10], [500, 900], [10, 900]]);
+  const paste = alpha => { p.fade('pip', alpha); uniforms.length = blends.length = 0; const before = f.snapshot(); p.draw(f.gl); assert.equal(f.snapshot(), before, `state after draw at ${alpha}`); return [f.calls.filter(c => c[0] === 'draw').at(-1)[2], uniforms.filter(([k]) => k === 'uAlpha').at(-1)[1], blends]; };
+  const half = paste(0.5); assert.deepEqual(half.slice(0, 2), [true, 0.5]); assert.deepEqual(half[2][0], ['SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA', 'ZERO', 'ONE']); assert.equal(half[2].length, 2, 'then given back');
+  assert.deepEqual(paste(1).slice(0, 2), [false, 1]); p.fade('none', 0.5);
+});
