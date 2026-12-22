@@ -253,7 +253,7 @@ export class TcpHubTransport {
     if (!this.connected || !this.socket) return false;
     if (this.blocked) {
       const [verb, cid] = line.split(' ');
-      const key = verb === 'PING' ? 'PING' : verb === 'EYE' ? 'EYE:' + cid : (verb === 'SNAP' || verb === 'CMD' ? verb + ':' : 'OWNER:') + cid;
+      const key = verb === 'PING' ? 'PING' : verb === 'EYE' ? verb + ':' + cid : (verb === 'SNAP' || verb === 'CMD' ? verb + ':' : 'OWNER:') + cid;
       if (verb === 'SUB' || verb === 'RESUME' || verb === 'UNSUB') {
         const snap = this.pending.get('SNAP:' + cid);
         if (snap) { this.pendingBytes -= Buffer.byteLength(snap) + 1; this.pending.delete('SNAP:' + cid); }
