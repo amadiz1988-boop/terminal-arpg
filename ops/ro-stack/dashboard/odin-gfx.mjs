@@ -403,7 +403,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     envAt = t; env = environment(mapName, clockMs(), forcedWeather, skyCaveOf(mapName)); // 洞穴（isCave）沒有天氣、不看日夜
   }
   // 點光源（火把、夜燈）：每幀挑，地面與模型著色器同一組
-  let lightsNow = [];
+  let lightsNow = [], lampFrom = 0; // lampFrom：前面幾盞是火把（pickLights 的順序），之後才是地圖的夜燈
   const lp = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 4);
   function collectLights(t) {
     lightsNow = [];
@@ -413,6 +413,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
+    lampFrom = torchAmount(env) > 0 ? 1 + Math.min(others.length, GFX.torch.others) : 0;
     lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
   }
   function pointUniforms(p) {
@@ -663,7 +664,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    level: () => level, baking: () => baking > 0, prefetchBake, hold,
+    level: () => level, lamps: () => lightsNow.slice(lampFrom), baking: () => baking > 0, prefetchBake, hold,
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
     shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p); bindLight(); pointUniforms(p); put(p, 'uG211TintD', gl.uniform3f, ...(state.sky && env ? tintD(env.tod.tint) : [0, 0, 0])); } },
