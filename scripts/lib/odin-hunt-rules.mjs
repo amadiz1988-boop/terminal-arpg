@@ -264,6 +264,10 @@ export const RULES = [
     assert.deepEqual(d.variants.slice(0, 2), ['a', 'b'], `甲乙沒有輪流：${d.variants}`);
     for (const f of w.frames) { if (f.d.departing && !prev?.d.departing) flights++; if (f.d.departing || prev?.d.departing) assert.ok(!f.out.cut && f.d.cuts === prev.d.cuts, `第 ${flights} 段離場（${prev.d.variant ?? f.d.variant}）在 ${f.at} 切了一刀`); prev = f; }
     assert.ok(flights >= 2, `前提：420 秒有 ${flights} 段離場`);
+    // 樹多的地方（每 6 格一棵）：最後一段被近物的速度上限拖慢時，等它飛到落點才接回戰鬥，不在半路就算降落（乙的落點離主角 10.5 格）
+    const tree = (x, y) => ((Math.round(x) % 6) + 6) % 6 < 2 && ((Math.round(y) % 6) + 6) % 6 < 2, v = world(mod, { smooth: true, walkable: (x, y) => !tree(x, y), tops: (x, y) => (tree(x, y) ? 9 : 0) }); v.director.set(true, v.tick); v.run(420000, hunt(v, { killMs: 2600, smooth: true })); let last = null, landed = 0;
+    for (const f of v.frames) { if (last?.d.departing && last.d.variant === 'b' && !f.d.departing && f.d.shot === 'N5b') { landed++; const e = last.out.main.eye, far = Math.hypot(e[0] - f.hero[0], e[1] - f.hero[1]); assert.ok(far <= 11.6, `樹林裡，乙在離主角 ${far.toFixed(1)} 格的地方就當作降落了`); } last = f; }
+    assert.ok(landed >= 1, `前提：樹林裡乙降落 ${landed} 次`);
   }],
   ['離場的觸發：開沉浸後先看戰鬥；兩段至少隔 35 秒；120 秒視窗內離場佔比不超過目標太多', mod => {
     const w = melee(mod, 420000), starts = []; let prev = false;
