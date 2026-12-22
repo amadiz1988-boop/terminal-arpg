@@ -32,7 +32,7 @@ export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"srv-timer::ops/ro-stack/dashboard/command-tracking.js::const timer = setTimeout(() => finish(new Error(`圖片讀取逾時：${source}`)), 12_000);","cls":"③","reason":"單次請求／素材 12 秒期限"},
   {"key":"timer-alias::ops/ro-stack/dashboard/command-tracking.js::function httpDeadline({signal, timeoutMs = 12000, isCurrent = () => true, setTimer = setTimeout, clearTimer = clearTimeout} = {}) {","cls":"③","reason":"POST 12 秒期限、送達不明時同 commandId 最多 3 次"},
   {"key":"timer-alias::ops/ro-stack/dashboard/command-tracking.js::setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random} = {}) {","cls":"③","reason":"POST 12 秒期限、送達不明時同 commandId 最多 3 次"},
-  {"key":"srv-loop::ops/ro-stack/dashboard/command-wait.mjs::for (;;) {","cls":"②","reason":"W-C-16/17 精煉／合成 CONFIRMED 後讀回迴圈（1～3 次）","pkg":"PK-W2","until":"2027-01-15"},
+  {"key":"srv-loop::ops/ro-stack/dashboard/command-wait.mjs::for (;;) {","cls":"③","fixedBy":"PK-W2","reason":"followCommand 等同一指令的下一筆推送：每圈只等 CommandBus.wait，期限到只改顯示「結果確認中」，不重讀（W-C-16/17 讀回迴圈已由 23f123296 刪除）"},
   {"key":"ttl-reread::ops/ro-stack/dashboard/farm-operation-lifecycle.mjs::return !!entry && clock() - entry.at < pendingStartTtlMs;","cls":"③","reason":"開始掛機待確認的記憶體期限"},
   {"key":"timer-alias::ops/ro-stack/dashboard/http-read.mjs::signal, timeoutMs = 12000, setTimer = setTimeout, clearTimer = clearTimeout,","cls":"③","reason":"單次讀取 12 秒期限"},
   {"key":"srv-timer::ops/ro-stack/dashboard/public-world-health.mjs::socket.setTimeout(500, () => done(false, 'TCP_TIMEOUT_500MS'));","cls":"③","reason":"登入頁健康燈 TCP 探測 500ms（例外 login-health）"},
