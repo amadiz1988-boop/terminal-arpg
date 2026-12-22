@@ -391,9 +391,9 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   let shown = -1; // 上一格的 drawn：這一格場景沒畫（諸神黃昏斷界定格約 7 秒，odin-strike-stage.mjs freeze），回來那格的長間隔不是卡，兩支降級不算它（導演鏡頭同一件事：reel.froze）
   function minimapFrame(tick) {
-    if (drawn === shown) { gfx?.rest(); mobSwarm.rest(); } shown = drawn;
     immersive.frame(tick);
     chatter.frame(tick); twSound.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
+    if (drawn === shown) { gfx?.rest(); mobSwarm.rest(); } shown = drawn;
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
