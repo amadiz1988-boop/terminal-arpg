@@ -70,10 +70,16 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
     const pic = mobPicture(spr, act); if (pic) pic.face = faceOf(pic); const v = pic && { job, col: juiceOf(pic), w: pic.w, h: pic.h, pic, flat: () => mayStick(L.race?.(job), files.body.spr) };
     looks.set(job, v); if (looks.size > LOOKS) looks.delete(looks.keys().next().value); return v;
   }
-  // 世界座標 → 畫面（同 SpriteBatch.vs Project：x+0.5、−高、y+0.5）。x 乘寬高比、y 往上、cell 一格有多高：都以畫布高為 1；sx、sy −1～1
+  // 世界座標 → 畫面（同 SpriteBatch.vs Project：x+0.5、−高、y+0.5）。x 乘寬高比、y 往上、cell 一格有多高：都以畫布高為 1；sx、sy −1～1；z 離鏡頭幾格（負的＝在背後）
   function at(p) {
     const m = Camera.modelView, q = Camera.projection, v = [p[0] + 0.5, -p[2], p[1] + 0.5], e = [0, 1, 2].map(i => m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2] + m[12 + i]), W = q[3] * e[0] + q[7] * e[1] + q[11] * e[2] + q[15];
-    const sx = (q[0] * e[0] + q[4] * e[1] + q[8] * e[2] + q[12]) / W, sy = (q[1] * e[0] + q[5] * e[1] + q[9] * e[2] + q[13]) / W; return { sx, sy, cell: Math.abs(q[5] / W) / 2, x: (sx + 1) / 2 * Renderer.width / Renderer.height, y: (sy + 1) / 2 };
+    const sx = (q[0] * e[0] + q[4] * e[1] + q[8] * e[2] + q[12]) / W, sy = (q[1] * e[0] + q[5] * e[1] + q[9] * e[2] + q[13]) / W; return { sx, sy, z: W, cell: Math.abs(q[5] / W) / 2, x: (sx + 1) / 2 * Renderer.width / Renderer.height, y: (sy + 1) / 2 };
+  }
+  // 倒下的怪現在從哪裡來。畫面裡（seen）＝牠倒下的地方；畫面外、在背後（沉浸鏡頭斬完已經切到別的角度）＝夾到畫面邊緣外一點，從那個方向飛進來
+  function where(p) {
+    const v = at(p); if (v.z > 0 && Math.abs(v.sx) < 1.1 && Math.abs(v.sy) < 1.1) return { ...v, seen: true };
+    const back = v.z > 0 ? 1 : -1, sx = v.sx * back, sy = v.sy * back, m = Math.max(Math.abs(sx), Math.abs(sy)) / 1.15, [x, y] = m > 1e-3 && Number.isFinite(m) ? [sx / m, sy / m] : [0, -1.15];
+    return { ...v, seen: false, x: (x + 1) / 2 * Renderer.width / Renderer.height, y: (y + 1) / 2 };
   }
   const page = () => { const box = Renderer.canvas.getBoundingClientRect(), k = 1 / Math.max(1, box.height); return { x: v => (v - box.left) * k, y: v => 1 - (v - box.top) * k }; }; // 頁面座標（client px）→ 畫面
   // 玩家這一刀劃過這裡的方向：離那個點最近的一小段（弧線＝當地的切線）；沒有手勢（鍵盤出招）＝隨機斜角
@@ -83,23 +89,26 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
     return ang;
   }
   function view() { // 落點要避開的：主角整個人、按鈕
-    const asp = Renderer.width / Renderer.height, hero = Session.Entity?.position ? at(Session.Entity.position) : { x: asp / 2, y: 0.5, cell: 0.03 }, P = page();
-    return { asp, hero: [hero.x, hero.y + hero.cell], body: [Math.max(0.06, hero.cell * 0.62), hero.cell * 1.2, hero.cell * 1.3], avoid: avoid().map(r => [P.x(r.left), P.y(r.bottom), P.x(r.right), P.y(r.top)]) };
+    const asp = Renderer.width / Renderer.height, hero = Session.Entity?.position ? at(Session.Entity.position) : { x: asp / 2, y: 0.5, z: 1, cell: 0.03 }, P = page(), here = hero.z > 0; // 主角在鏡頭背後：不必留白
+    return { asp, hero: here ? [hero.x, hero.y + hero.cell] : [asp / 2, -9], body: here ? [Math.max(0.06, hero.cell * 0.62), hero.cell * 1.2, hero.cell * 1.3] : [0, 0, 0], avoid: avoid().map(r => [P.x(r.left), P.y(r.bottom), P.x(r.right), P.y(r.top)]) };
   }
   // 起飛時看起來多大（跟撞上時比）：圖的一個像素在那裡有多高＝格高 ÷ 35（Legacy 精靈 35 像素一格）
-  const start = (v, q) => ({ x: v.x, y: v.y + v.cell * 0.5, k: Math.min(0.8, Math.max(0.06, v.cell / 35 * v.h / (2 * (q.hh ?? q.R)))) });
+  const start = (v, q) => ({ x: v.x, y: v.y + (v.seen ? v.cell * 0.5 : 0), k: Math.min(0.8, Math.max(0.06, v.cell / 35 * v.h / (2 * (q.hh ?? q.R)))) });
   function launch(list, asp) {
     splats.calm(calm()); if (calm()) list = list.slice(0, list[0]?.kind === 'mob' ? 1 : 2).map(q => ({ ...q, at: 0 }));
-    for (const q of list) { const v = q.victim, s = splats.add(q, { from: start(v, q), col: v.col, asp }); if (!s || q.kind !== 'mob') continue; stars(); layer.dress(s, cellSteps(v.pic, q.piece, v.col, rnd)); s.body = v.entity; }
+    for (const q of list) { const v = q.victim, s = splats.add(q, { from: () => start({ ...where(v.p), h: v.h }, q), col: v.col, asp }); if (!s || q.kind !== 'mob') continue; stars(); layer.dress(s, cellSteps(v.pic, q.piece, v.col, rnd)); s.body = v.entity; }
   }
   function stars() { // 暈眩星星：用到才跟客戶端要；這次還沒載到就沒有星星
     const spr = Client.loadFile(`${STUN}.spr`), act = Client.loadFile(`${STUN}.act`); if (!spr?.frames || !act?.actions) return;
     const l = act.actions[0].animations[0].layers.find(x => x.index >= 0); if (l) layer.star(cellSteps(mobPicture(spr, { actions: [{ animations: [{ layers: [{ ...l, pos: [0, 0] }] }] }] })));
   }
-  function follow() { // 沉浸鏡頭切走（眼睛一幀跳 6 格以上；滑軌、走路都遠比這慢）：黏著的跟著淡掉。飛過來的那隻：地上的屍體收掉，不會有兩隻
+  function follow() { // 沉浸鏡頭切走（眼睛一幀跳 6 格以上；滑軌、走路都遠比這慢）：黏著的再留一下下。飛過來的那隻：地上的屍體收掉，不會有兩隻
     const m = Camera.modelView, e = [0, 1, 2].map(i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]));
-    if (eye && splats.live() && reel.directing() && Math.hypot(e[0] - eye[0], e[1] - eye[1], e[2] - eye[2]) > 6) splats.fade(0.35); eye = e;
+    if (eye && splats.live() && reel.directing() && Math.hypot(e[0] - eye[0], e[1] - eye[1], e[2] - eye[2]) > 6) splats.cut(overFace()); eye = e;
     for (const s of splats.list) if (s.body && s.wait <= 0 && s.cell !== null) { if (s.body.effectColor) s.body.effectColor[3] = 0; s.body = null; }
+  }
+  function overFace() { // 主角的臉（腳往上約 2 格，半徑 0.6 格；Legacy 精靈 35 像素一格）被哪幾塊擋住
+    const h = Session.Entity?.position && at(Session.Entity.position); if (!h || !(h.z > 0)) return () => false; const r = h.cell * 0.6, y = h.y + h.cell * 2; return s => Math.abs(s.x - h.x) < s.hw * 1.26 + r && Math.abs(s.y - y) < s.hh + r;
   }
   const died = safe(entity => {
     if (now() - armed > ARMED_MS || !enabled()) return; const l = look(entity); if (!l) return;
@@ -112,9 +121,9 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
     ready: safe(() => { if (enabled()) { layer.prepare(); sound.load(); stars(); } }), // 手指開始劃：要聲音與星星（到噴出來還有五秒以上）
     fade: safe(() => splats.fade(0.25)),
     arm: safe(() => { layer.clear(); fallen.length = 0; armed = now(); }), // 新的一刀定格：上一次的全清掉，從這裡開始記誰倒下
-    // 總傷害演完：從這一刀倒下的怪裡挑（畫面外的不算），一次貼 3～5 塊、和上一次不一樣；可以貼的不夠就用小果凍補
+    // 總傷害演完：從這一刀倒下的怪裡挑（畫面裡的先，畫面外的也算），一次貼 3～5 塊、和上一次不一樣；可以貼的不夠就用小果凍補。有怪倒下就一定有東西貼上來
     finale: safe(() => {
-      armed = -Infinity; const list = fallen.splice(0).map(f => ({ ...f.l, ...at(f.p), id: f.id, entity: f.entity, ang: f.ang, flat: f.l.flat() })).filter(v => Math.abs(v.sx) < 1.1 && Math.abs(v.sy) < 1.1); if (!enabled() || !list.length) return null;
+      armed = -Infinity; const list = fallen.splice(0).map(f => ({ ...f.l, ...where(f.p), p: f.p, id: f.id, entity: f.entity, ang: f.ang, flat: f.l.flat() })); if (!enabled() || !list.length) return null;
       const v = view(); last = planStrike(list, v, rnd, last, few()); launch(last.list, v.asp); strikes++; return { mobs: last.mobs, jelly: last.jelly };
     }),
     destroy: safe(() => { layer.destroy(); sound.unload(); looks.clear(); fallen.length = 0; armed = -Infinity; }), // 總開關關掉：貼圖、程式、聲音全還
