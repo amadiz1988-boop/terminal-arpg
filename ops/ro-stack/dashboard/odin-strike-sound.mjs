@@ -1,0 +1,48 @@
+// G8L-211 奧丁之擊的聲音：全部是 RO 客戶端原音效（使用者 12/22 從挑音頁選定；參數 g211-odin-strike sfx/movie_audio.py）。只有邏輯，Legacy 的東西由 odin-strike-stage.mjs 傳進來（node 可測）。
+// 規則：聲音由畫面的那一刻觸發（R9）；每一拍的聲音在那一拍結束時收掉、不拖到下一拍（R13）；「靜」與「癒合」完全無聲（R8、R15）；傷害數字跳一個響一下，用角色目前武器的打擊聲（R14、R15），爆擊再疊 RO 的爆擊命中聲，總傷害用阿修羅命中（R16）。
+// file：data/wav 底下；rate 播放速度；from 從第幾秒取；take 取幾秒（0＝到底）；reverse 倒放；gain 音量；decay 每秒衰減（撞擊那一下 0.07 秒後開始收，約 0.4 秒收乾淨）
+export const STRIKE_SOUNDS = Object.freeze({
+  draw: { file: 'attack_twohand_sword.wav', rate: 0.9, from: 0, take: 0, reverse: false, gain: 1, decay: 0 },
+  cut: { file: 'attack_twohand_sword.wav', rate: 0.62, from: 0.08, take: 0, reverse: false, gain: 1, decay: 0 },
+  shatter: { file: '_frozen_explosion.wav', rate: 0.7, from: 0, take: 0, reverse: false, gain: 1, decay: 0 },
+  second: { file: '_frozen_explosion.wav', rate: 0.62, from: 0, take: 0, reverse: false, gain: 0.5, decay: 0 }, // 第二波大塊衝過鏡頭：同一支、低一點小一點
+  join: { file: 'effect/wizard_icewall.wav', rate: 1.6, from: 0, take: 0.7, reverse: true, gain: 0.6, decay: 0 },
+  seal: { file: 'ice_titan_die.wav', rate: 1, from: 0.88, take: 1.2, reverse: false, gain: 1, decay: 9.5 },
+  total: { file: 'effect/mon_\xbe\xc6\xbc\xf6\xb6\xf3 \xc6\xd0\xc8\xb2\xb1\xc7.wav', rate: 1, from: 0, take: 1.3, reverse: false, gain: 0.9, decay: 0 }, // 總傷害砸下：阿修羅命中（EffectTable.js 266）；韓文檔名用原始位元組，同 Legacy
+});
+export const HIT = Object.freeze({ voices: 4, lead: 0.02, decay: 17, take: Object.freeze([0.15, 0.22]), gain: Object.freeze([0.42, 0.95]), rate: Object.freeze([1, 0.86]), rise: 0.12, crit: 'effect/ef_hit2.wav', critGain: 0.62, critTake: 0.32 }); // [一般, 爆擊]；一般的音高隨進度微升 rise；爆擊再疊原版爆擊命中聲 crit（R16；天翼怪在正式版也沒有自己的爆擊聲，同一支，R17）
+
+// 取一段、倒放、頭 5 ms 淡入、尾 34 ms 淡出、音量拉到同一個高度、衰減。samples：Float32Array（單聲道）；回傳新的一份
+export function soundClip(samples, rate, { from, take, reverse, gain, decay = 0 }) {
+  const a = Math.max(0, Math.floor(from * rate)), out = samples.slice(a, take ? a + Math.floor(take * rate) : undefined); if (reverse) out.reverse();
+  let peak = 1e-6; for (const v of out) peak = Math.max(peak, Math.abs(v)); const k = 0.92 * gain / peak, head = Math.max(1, Math.floor(0.005 * rate)), tail = Math.max(1, Math.floor(0.034 * rate)), n = out.length;
+  for (let i = 0; i < n; i++) out[i] *= k * Math.min(1, i / head, (n - 1 - i) / tail) * (decay ? Math.exp(-Math.max(i / rate - 0.07, 0) * decay) : 1); return out;
+}
+// 晚幾秒開始、從檔案第幾秒開始：倒放的那支要剛好在這一拍結束時停（比這一拍長＝掐頭，短＝晚點開始），其他一律馬上播。span：這一拍幾毫秒
+export function soundCue(duration, { rate, reverse }, span) { const room = span / 1000; return reverse && span ? { wait: Math.max(0, room - duration / rate), skip: Math.max(0, duration - room * rate) } : { wait: 0, skip: 0 }; }
+// 打擊聲最響的那一點（10 ms 平均能量）：從它前面一點點開始取，短短一聲才有力
+export function loudest(samples, rate) { const w = Math.max(1, Math.floor(0.01 * rate)); let sum = 0, best = 0, at = 0; for (let i = 0; i < samples.length; i++) { sum += samples[i] ** 2 - (i >= w ? samples[i - w] ** 2 : 0); if (sum > best) { best = sum; at = i - w / 2; } } return Math.max(0, at) / rate; }
+
+// load(file) → Promise<音檔位址>（Legacy Client.loadFile）；context()：頁面已解鎖的 AudioContext；volume()：遊戲音效音量（關掉＝0）；hitFile()：角色目前武器的打擊聲檔名
+export function strikeSound({ load, context, volume, hitFile, now = () => performance.now(), get = url => fetch(url).then(r => r.arrayBuffer()) }) {
+  const clips = new Map(), voices = []; let made = null, live = null; const ctx = () => context?.() ?? (made ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)());
+  const decode = file => load(file).then(get).then(b => ctx().decodeAudioData(b)).then(b => { const m = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) m[i] += d[i] / b.numberOfChannels; } return [m, b.sampleRate]; });
+  const keep = (key, file, shape) => { if (!clips.has(key)) clips.set(key, decode(file).then(([m, sr]) => { const s = shape(m, sr), out = ctx().createBuffer(1, Math.max(1, s.length), sr); out.copyToChannel(s, 0); return out; }).catch(error => { console.warn('[odin-strike] sound', file, error); return null; })); return clips.get(key); };
+  const beat = name => keep(name, STRIKE_SOUNDS[name].file, (m, sr) => soundClip(m, sr, STRIKE_SOUNDS[name]));
+  const blow = (file, crit) => keep(`${file}|${crit}`, file, (m, sr) => soundClip(m, sr, { from: loudest(m, sr) - HIT.lead, take: HIT.take[crit], reverse: false, gain: HIT.gain[crit] }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
+  const bang = () => keep(HIT.crit, HIT.crit, (m, sr) => soundClip(m, sr, { from: 0, take: HIT.critTake, reverse: false, gain: HIT.critGain }).map((v, i) => v * Math.exp(-i / sr * HIT.decay)));
+  function start(buffer, rate, wait, skip) { const c = ctx(), s = c.createBufferSource(), g = c.createGain(), v = { s, g }; s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = Math.min(1, volume()); s.connect(g).connect(c.destination); s.start(c.currentTime + wait, skip); return v; }
+  const fade = tau => { if (!live) return; const { s, g } = live, t = ctx().currentTime; live = null; g.gain.setTargetAtTime(0, t, tau); try { s.stop(t + tau * 6); } catch { /* 已經播完 */ } };
+  return {
+    preload() { for (const name of Object.keys(STRIKE_SOUNDS)) void beat(name); const f = hitFile(); if (f) for (const c of [0, 1]) void blow(f, c); void bang(); }, unload() { clips.clear(); },
+    play(name, span = 0) { // 新的一拍一開始就把上一拍淡掉；沒有聲音的拍（靜、癒合）也一樣
+      fade(name === 'still' ? 0.004 : 0.03); const p = STRIKE_SOUNDS[name]; if (!p || !(volume() > 0)) return Promise.resolve(false); const at = now();
+      return beat(name).then(buffer => { const late = (now() - at) / 1000; if (!buffer || ctx().state !== 'running' || late > 0.12) return false; const { wait, skip } = soundCue(buffer.duration, p, span), v = live = start(buffer, p.rate, Math.max(0, wait - late), skip); v.s.onended = () => { v.g.disconnect(); if (live === v) live = null; }; return true; });
+    },
+    // 傷害數字跳一個響一下：同時最多 voices 聲，滿了就跳過一般的、爆擊照響（武器聲＋爆擊命中聲一起，算一聲）。progress 0～1（第幾個／總數）
+    hit(crit = false, progress = 0) {
+      if (!(volume() > 0) || (!crit && voices.length >= HIT.voices)) return Promise.resolve(false); const f = hitFile(); if (!f) return Promise.resolve(false); const c = crit ? 1 : 0, slot = {}; voices.push(slot); const done = () => { const i = voices.indexOf(slot); if (i >= 0) voices.splice(i, 1); }, at = now();
+      return Promise.all([blow(f, c), crit ? bang() : null]).then(([buffer, extra]) => { if (!buffer || ctx().state !== 'running' || now() - at > 120) { done(); return false; } if (extra) { const e = start(extra, 1 + (Math.random() - 0.5) * 0.1, 0, 0); e.s.onended = () => e.g.disconnect(); } const v = start(buffer, HIT.rate[c] + (crit ? 0 : HIT.rise * progress) + (Math.random() - 0.5) * 0.08, 0, 0); v.s.onended = () => { v.g.disconnect(); done(); }; return true; });
+    },
+  };
+}

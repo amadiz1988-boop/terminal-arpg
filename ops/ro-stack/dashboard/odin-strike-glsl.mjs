@@ -98,7 +98,7 @@ void main() {
 // aWhen (在「碎」這一拍的幾成時鬆脫, 動多久；負＝衝過鏡頭的大塊)。
 export const SHARD_VS = `${LINE}
 in vec2 aPos, aCen, aOut; in float aRim; in vec3 aMove, aTurn; in vec4 aLook; in vec2 aWhen;
-uniform mat3 uHR[2]; uniform vec3 uHT[2]; uniform vec2 uHC[2]; uniform float uF, uPeel, uBack, uSpray, uOpen, uZoom;
+uniform mat3 uHR[2]; uniform vec3 uHT[2]; uniform vec2 uHC[2]; uniform float uF, uPeel, uBack, uSpray, uOpen, uZoom, uDrift;
 out vec2 vSrc, vS; out vec3 vN; out float vRim, vNear; flat out float vGo, vE, vChip; flat out vec2 vOut; flat out vec4 vL;
 mat3 euler(vec3 a) { vec3 c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c.x, s.x, 0.0, -s.x, c.x) * mat3(c.y, 0.0, -s.y, 0.0, 1.0, 0.0, s.y, 0.0, c.y) * mat3(c.z, s.z, 0.0, -s.z, c.z, 0.0, 0.0, 0.0, 1.0); }
 // 一塊的動作：先微微往內頓一下，再彈出去，之後一直很慢地漂（慢動作段也不會停住）
@@ -106,9 +106,10 @@ float ease(float x) { if (x <= 0.0) return 0.0; return 0.72 * (1.0 - exp(-max(x 
 vec2 parted(vec2 p, float side) { float u = dot(p - uA, uT) / uL, d = abs(dot(p - uA, uN) - arcAt(u)), w = uOpen * lens(u); return uN * side * w * exp(-d * (1.0 - w / 150.0) / 150.0); } // 斷口張開把內容往旁邊推多少（同 HALF_FS，用內容座標近似）
 void main() {
   float chip = step(1.5, aLook.z), shade = aLook.z * (1.0 - chip), u = dot(aCen - uA, uT) / uL, d = dot(aCen - uA, uN) - arcAt(u), side = d < 0.0 ? -1.0 : 1.0; int h = d < 0.0 ? 0 : 1;
-  float k = chip > 0.5 ? max(uSpray - aWhen.x, 0.0) / (1.0 - aWhen.x) : aWhen.y < 0.0 ? pow(clamp((uPeel - aWhen.x) / -aWhen.y, 0.0, 1.0), 1.8) * min(uBack, 1.0) : ease((uPeel - aWhen.x) / aWhen.y) * uBack; mat3 R = uHR[h] * euler(aTurn * k); float grow = mix(1.0, smoothstep(0.0, 0.10, uSpray), chip);
-  float loose = smoothstep(0.0, 0.25, k); vec2 pc = parted(aCen, side), base = aCen + pc * (1.0 - chip), bend = (parted(aPos, side) - pc) * (1.0 - loose) * (1.0 - chip); // 還沒剝落：每個頂點各自讓開＝和整片板子接得起來；剝落後是硬的一塊
-  vec3 W = uHR[h] * vec3(base - uHC[h], 0.0) + vec3(uHC[h], 0.0) + uHT[h] + vec3((uN * side * aMove.x + uT * aMove.y) * k, aMove.z * k) + R * vec3((aPos - aCen) * grow + bend, 0.0);
+  float k = chip > 0.5 ? max(uSpray - aWhen.x, 0.0) / (1.0 - aWhen.x) : aWhen.y < 0.0 ? pow(clamp((uPeel - aWhen.x) / -aWhen.y, 0.0, 1.0), 1.8) * min(uBack, 1.0) : ease((uPeel - aWhen.x) / aWhen.y) * uBack; float loose = smoothstep(0.0, 0.25, k), sway = loose * uDrift; mat3 R = uHR[h] * euler(aTurn * (k + 0.20 * sway) + vec3(0.0, 0.0, 0.05) * sin(sway * 1.7 + aLook.w * 20.0) * step(0.001, sway)); // 懸浮時每塊一直慢慢翻、輕輕晃
+  float grow = mix(1.0, smoothstep(0.0, 0.10, uSpray), chip);
+  vec2 pc = parted(aCen, side), base = aCen + pc * (1.0 - chip), bend = (parted(aPos, side) - pc) * (1.0 - loose) * (1.0 - chip); // 還沒剝落：每個頂點各自讓開＝和整片板子接得起來；剝落後是硬的一塊
+  vec3 W = uHR[h] * vec3(base - uHC[h], 0.0) + vec3(uHC[h], 0.0) + uHT[h] + vec3((uN * side * aMove.x + uT * aMove.y) * (k + 0.035 * sway) + vec2(cos(aLook.w * 40.0), sin(aLook.w * 40.0)) * 3.5 * sin(sway * 1.3), aMove.z * k) + R * vec3((aPos - aCen) * grow + bend, 0.0);
   vec2 c = 0.5 * uRes; float lift = shade * (3.0 + max(W.z, 0.0) * 0.05); W.xy += vec2(0.5, 0.87) * lift; float w = max((uF - W.z) / uF, 0.02) / uZoom;
   gl_Position = vec4((W.x - c.x) / c.x, -(W.y - c.y) / c.y, 1.0408 * w - 0.1224, w); // 真透視：穿過鏡頭的由顯示卡裁掉
   vSrc = aPos; vS = W.xy; vN = R * vec3(0.0, 0.0, 1.0); vRim = aRim; vOut = normalize((R * vec3(aOut, 0.0)).xy + 1e-5); vL = vec4(aLook.x, aLook.y, shade, aLook.w); vE = k; vChip = chip; vNear = clamp((1.0 / w - 1.42) / 1.3, 0.0, 1.0); vGo = mix(clamp(aMove.z * k / 60.0, 0.10, 1.0), 1.0, chip); }`;
@@ -174,3 +175,10 @@ export const RUNE_VS = `#version 300 es
 precision highp float; in vec2 aPos, aUv, aA; uniform vec2 uRes; out vec2 vUv, vA; void main() { vUv = aUv; vA = aA; gl_Position = vec4(aPos.x / uRes.x * 2.0 - 1.0, 1.0 - aPos.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const RUNE_FS = `#version 300 es
 precision highp float; in vec2 vUv, vA; out vec4 o; uniform sampler2D uTex; void main() { float v = texture(uTex, vUv, vA.y).r; o = vec4((vec3(1.0, 0.64, 0.24) * smoothstep(0.0, 0.75, v) * 0.95 + vec3(0.75, 0.80, 0.75) * smoothstep(0.62, 0.98, v)) * vA.x, 1.0); }`; // 圖集只存亮度（一格一位元組）：暗＝金色光暈、亮＝奶白字芯
+
+// 傷害數字（odin-strike-numbers.mjs numberQuads）：一次畫完；一個實例＝一張小圖。圖集已乘 alpha，aLook＝(不透明度, 疊加, 明度)：疊加時輸出的 alpha 是 0＝同一次繪製裡蓋上去和加亮都有
+export const NUMBER_VS = `#version 300 es
+precision highp float; in vec4 aBox, aRect; in float aRot; in vec3 aLook; uniform vec2 uRes, uAtlas; out vec2 vUv; out vec3 vLook;
+void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), d = (q - 0.5) * aBox.zw; float c = cos(aRot), s = sin(aRot); vec2 p = aBox.xy + vec2(c * d.x - s * d.y, s * d.x + c * d.y); vUv = (aRect.xy + q * aRect.zw) / uAtlas; vLook = aLook; gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
+export const NUMBER_FS = `#version 300 es
+precision highp float; in vec2 vUv; in vec3 vLook; out vec4 o; uniform sampler2D uTex; void main() { vec4 c = texture(uTex, vUv); o = vec4(c.rgb * vLook.z, c.a * (1.0 - vLook.y)) * vLook.x; }`;

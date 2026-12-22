@@ -1,8 +1,11 @@
-// G8L-211 奧丁之擊＋金色波利：純邏輯（刀線、撕裂、碎片、時間軸、星雲取景、手勢分流、盧恩、色盤、機率）。期望的出處＝g211-odin-strike prompt.txt R1～R5 的條文，寫在每一項。
+// G8L-211 奧丁之擊＋金色波利：純邏輯（刀線、撕裂、碎片、時間軸、星雲取景、手勢分流、盧恩、色盤、機率）。期望的出處＝g211-odin-strike prompt.txt R1～R17 的條文，寫在每一項。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as K from '../ops/ro-stack/dashboard/odin-strike.mjs';
 import * as GLSL from '../ops/ro-stack/dashboard/odin-strike-glsl.mjs';
+import { HIT, STRIKE_SOUNDS, loudest, soundClip, soundCue, strikeSound } from '../ops/ro-stack/dashboard/odin-strike-sound.mjs';
+import { ATLAS, NUM, badDamage, loadNumbers, numberQuads, planNumbers } from '../ops/ro-stack/dashboard/odin-strike-numbers.mjs';
+import { DIGIT_MS, PER_PACKET, TW_RECTS } from '../ops/ro-stack/dashboard/odin-tw-damage.mjs';
 import { TOKEN_ODDS, dressGold, drawTokens, goldPalette, reelAt, reelMs, tokenTier } from '../ops/ro-stack/dashboard/odin-gold-poring.mjs';
 
 const stroke = (cx, cy, deg, len, { ms = 160, n = 12, bow = 0 } = {}) => { const a = deg * Math.PI / 180, d = [Math.cos(a), Math.sin(a)]; return Array.from({ length: n + 1 }, (_, i) => { const u = i / n, b = bow * 4 * u * (1 - u); return { x: cx + d[0] * len * (u - 0.5) - d[1] * b, y: cy + d[1] * len * (u - 0.5) + d[0] * b, t: ms * u }; }); };
@@ -24,15 +27,14 @@ test('快慢只影響力道，不影響打到誰（R2-1「影響錯開幅度、�
   const fast = K.fitSlash(stroke(215, 466, 30, 300, { ms: 80 }), 430, 932, K.rng(1)), slow = K.fitSlash(stroke(215, 466, 30, 300, { ms: 320 }), 430, 932, K.rng(1)); assert.ok(fast.power > slow.power + 0.3);
   const mobs = Array.from({ length: 30 }, (_, i) => ({ id: i, x: (i * 71) % 430, y: (i * 137) % 932 })); assert.deepEqual(K.strikeTargets(mobs, fast).map(m => m.id), K.strikeTargets(mobs, slow).map(m => m.id));
 });
-test('數字從起筆那頭滾到另一頭，間隔 15～25 ms（原分鏡 5、R2-1）', () => {
+test('打到誰：離刀近的，由起筆那頭排到另一頭（原分鏡 5、R2-1）', () => {
   const mobs = Array.from({ length: 24 }, (_, i) => ({ id: i, x: 215 + (i % 3) * 20 - 20, y: 40 + i * 36 })), down = K.strikeTargets(mobs, K.fitSlash(stroke(215, 466, 90, 300), 430, 932)), up = K.strikeTargets(mobs, K.fitSlash(stroke(215, 466, 270, 300), 430, 932));
-  assert.equal(down.length, 24); assert.equal(down[0].id, 0); assert.equal(up[0].id, 23); assert.deepEqual(down.map(m => m.delay), [...down.map(m => m.delay)].sort((a, b) => a - b));
-  for (const n of [2, 12, 24, 60]) { const list = K.strikeTargets(Array.from({ length: n }, (_, i) => ({ id: i, x: 215, y: 20 + i * 14 })), K.fitSlash(stroke(215, 466, 90, 300), 430, 932)); const ticks = [...new Set(list.map(m => m.delay))]; for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] - ticks[i - 1] >= 14 && ticks[i] - ticks[i - 1] <= 26, `${n} 隻：${ticks}`); }
+  assert.equal(down.length, 24); assert.equal(down[0].id, 0); assert.equal(up[0].id, 23);
   assert.equal(K.strikeTargets([{ id: 1, x: 20, y: 466 }], K.fitSlash(stroke(400, 466, 90, 300), 430, 932)).length, 0, '離刀很遠的不算');
 });
 const TEMPOS = Object.entries(K.TEMPO);
-test('秒數表：標準照 R11、全長約 8／10／4 秒、放手到世界恢復 5～6 秒', () => {
-  assert.deepEqual({ ...K.TEMPO.std }, { still: 800, cut: 1400, shatter: 2400, join: 700, roll: 900, heal: 2000 }); for (const [k, sec] of [['std', 8], ['slow', 10], ['short', 4]]) assert.ok(Math.abs(K.totalOf(K.TEMPO[k]) / 1000 - sec) <= 0.25, k); assert.ok(K.sealAt(K.TEMPO.std) >= 5000 && K.sealAt(K.TEMPO.std) <= 6000);
+test('秒數表：標準照 R11＋R16（合上約 2.1 秒、連劃約 10 秒）、更慢更長、短版約 4 秒、放手到世界恢復 5～6 秒', () => {
+  assert.deepEqual({ ...K.TEMPO.std }, { still: 800, cut: 1400, shatter: 2400, join: 700, roll: 2100, heal: 1900 }); for (const [k, sec] of [['std', 9.4], ['slow', 11.5], ['short', 4]]) assert.ok(Math.abs(K.totalOf(K.TEMPO[k]) / 1000 - sec) <= 0.25, k); assert.ok(K.sealAt(K.TEMPO.std) >= 5000 && K.sealAt(K.TEMPO.std) <= 6000);
 });
 test('時間軸：靜→斷→碎→倒吸都定格，合上才放開世界；動作連續、沒有跳格', () => {
   for (const [name, T] of TEMPOS) {
@@ -49,8 +51,42 @@ test('放慢後不能像卡住（R11）：定格的每 100 ms 都有東西在動
 test('斷：先爆後慢——前 150 ms 就張開一半，之後慢動作繼續滑開（R10-3）；負片退得比張開慢', () => {
   for (const [, T] of TEMPOS) { const o = ms => K.strikeFrame(T.still + ms, T).open; assert.ok(o(150) > 0.5 && o(150) < 0.75 && o(T.cut) > o(150) + 0.2); }
 });
-test('數字在盧恩亮之前滾完（R4-5「兩者不疊」），怪再多也一樣；合上後先僵直 0.1 秒（R10-6）', () => {
-  const L = K.fitSlash(stroke(215, 466, 90, 300), 430, 932); for (const [, T] of TEMPOS) for (const n of [3, 20, 60]) { const list = K.strikeTargets(Array.from({ length: n }, (_, i) => ({ id: i, x: 215, y: 20 + i * 14 })), L, T.roll); assert.ok(list[0].delay === 100 && list.at(-1).delay <= T.roll - 190, `${list.at(-1).delay}`); }
+// ---- 傷害數字（R16、R17）
+const names = ['boom', 'lens1', 'lens2', 'miss', 'tcrit', 'tmiss', 'tblock', 'dot', ...Array.from({ length: 10 }, (_, i) => [`n${i}`, `c${i}`, `t${i}`]).flat()], RECTS = Object.fromEntries(names.map((n, i) => [n, [i * 10, 0, 10, 13]])), ofRect = Object.fromEntries(names.map((n, i) => [i * 10, n]));
+const fakeHit = (n, { hits = 9, tw = () => false, crit = 5, seed = 1 } = {}) => { const r = K.rng(seed), mobs = Array.from({ length: n }, (_, i) => ({ id: i, dead: true, hits: Array.from({ length: hits }, (_, k) => ({ dmg: 1000 + Math.floor(r() * 9000), crit: k % crit === 1 })) })); return [{ mobs, total: mobs.reduce((s, m) => s + m.hits.reduce((a, h) => a + h.dmg, 0), 0) }, mobs.map((m, i) => ({ id: m.id, x: 215, y: 60 + i * 800 / n, u: (i + 0.5) / n, tw: tw(i) }))]; };
+const quadsAt = (plan, ms, opt = {}) => { const out = new Float32Array(NUM.quads * NUM.floats), r = numberQuads(plan, ms, RECTS, { W: 430, H: 932, S: 1, ...opt }, out); return { ...r, list: Array.from({ length: r.n }, (_, i) => { const q = out.slice(i * NUM.floats, (i + 1) * NUM.floats); return { name: ofRect[q[5]], x: q[0], y: q[1], w: q[2], h: q[3], a: q[9], add: q[10] }; }) }; };
+test('傷害資料：各段相加要等於總和，對不上就不演（R16-3）', () => {
+  const [d] = fakeHit(3); assert.equal(badDamage(d), null); assert.match(badDamage({ ...d, total: d.total + 1 }), /總和/); assert.match(badDamage({ mobs: [d.mobs[0], d.mobs[0]], total: 0 }), /重複/); assert.match(badDamage(null), /mobs/); assert.match(badDamage({ mobs: [{ id: 1, hits: [{ dmg: 1.5 }] }], total: 1.5 }), /整數/); assert.match(badDamage({ mobs: [{ id: 1, hits: Array(13).fill({ dmg: 1 }) }], total: 13 }), /段數/);
+});
+test('每隻的每一段都跳、一段不少；沿刀由起筆掃到收筆；先僵直 0.1 秒；總傷害最後砸（R16-1）', () => {
+  for (const [, T] of TEMPOS) for (const n of [1, 12, 60]) { const [d, at] = fakeHit(n, { hits: 12 }), p = planNumbers(d, at, K.rng(4), { roll: T.roll }); assert.equal(p.list.length, n * 12); assert.equal(p.list.reduce((s, q) => s + q.dmg, 0), d.total); assert.equal(p.slam.text, String(d.total)); assert.equal(p.list.filter(q => q.last && q.dead).length, n);
+    assert.ok(p.list[0].at >= 100 && p.list.every((q, i) => !i || q.at >= p.list[i - 1].at)); assert.ok(p.slam.at + p.slam.ms <= T.roll + NUM.over && p.slam.ms >= 500, '總傷害看得清楚、又不壓到盧恩'); if (n > 1) { const avg = id => { const a = p.list.filter(q => q.id === id); return a.reduce((s, q) => s + q.at, 0) / a.length; }; assert.ok(avg(n - 1) > avg(0) + 0.2 * T.roll * (n - 1) / n - 60); } const last = id => p.list.filter(q => q.id === id && q.last); assert.equal(last(0)[0].at, Math.max(...p.list.filter(q => q.id === 0).map(q => q.at)), 'last 真的是最後一段'); }
+});
+test('線上有幾隻就跳幾隻的份：不在畫面上的不演、沒打到就什麼都沒有（R16-4）；總傷害仍是伺服器給的總和', () => {
+  const [d, at] = fakeHit(4), p = planNumbers(d, at.slice(0, 2), K.rng(1), { roll: 2100 }); assert.equal(p.list.length, 18); assert.equal(p.slam.text, String(d.total)); const none = planNumbers({ mobs: [], total: 0 }, at, K.rng(1), { roll: 2100 }); assert.deepEqual(none, { list: [], slam: null }); assert.equal(quadsAt(none, 500).n, 0);
+});
+test('數字看被打的怪：天翼怪用天翼的字與 CRITICAL、RO 怪用 RO 的字與爆炸底，同時出現（R17）', () => {
+  const [d, at] = fakeHit(8, { tw: i => i % 2 === 0, hits: 10 }), p = planNumbers(d, at, K.rng(2), { roll: 2100 }); let both = 0; const seen = { tcrit: 0, boom: 0 };
+  for (let ms = 100; ms < p.slam.at; ms += 16) { const { list } = quadsAt(p, ms), t = list.filter(q => /^t\d/.test(q.name)).length, r = list.filter(q => /^[nc]\d/.test(q.name)).length; if (t && r) both++; for (const k of Object.keys(seen)) seen[k] = Math.max(seen[k], list.filter(q => q.name === k).length); } assert.ok(both > 40, `${both}`); assert.ok(seen.tcrit >= 1 && seen.boom >= 1);
+  const only = tw => { const [d2, at2] = fakeHit(5, { tw: () => tw }), q = planNumbers(d2, at2, K.rng(3), { roll: 2100 }), all = new Set(); for (let ms = 0; ms < 2400; ms += 16) for (const x of quadsAt(q, ms).list) all.add(x.name); return [q, all]; };
+  const [q1, twOnly] = only(true), [q2, ro] = only(false); assert.ok(![...twOnly].some(x => /^[nc]\d|boom/.test(x)), '全是天翼怪：連總傷害都用天翼那套'); assert.ok(![...ro].some(x => /^t(\d|crit)/.test(x))); assert.deepEqual([q1.slam.tw, q2.slam.tw, p.slam.tw], [true, false, false]);
+});
+test('次元斬放寬：天翼怪 7～12 段全部跳出、每個爆擊都有爆炸；一般攻擊每包 6 段、只有第一個爆擊有爆炸的上限不變（R17）', () => {
+  const [d, at] = fakeHit(1, { tw: () => true, hits: 12, crit: 3 }), p = planNumbers(d, at, K.rng(8), { roll: 2100 }), crits = p.list.filter(q => q.crit); assert.equal(p.list.length, 12); assert.equal(crits.length, 4); for (const c of crits) assert.ok(quadsAt(p, c.at + 20).list.some(q => q.name === 'tcrit' && Math.abs(q.x - c.x) < 0.01), '這個爆擊沒有爆炸');
+  for (const q of p.list) assert.ok(quadsAt(p, q.at + 300).list.filter(x => /^t\d/.test(x.name)).length >= q.text.length); assert.equal(PER_PACKET, 6); assert.ok(DIGIT_MS > NUM.lifeMs);
+});
+test('沒打中：天翼怪 Miss／Block 用天翼的圖，RO 怪用 RO 的 Miss（R17）', () => {
+  const p = planNumbers({ mobs: [{ id: 1, hits: [{ dmg: 0 }, { dmg: 0, block: true }] }, { id: 2, hits: [{ dmg: 0, crit: true }, { dmg: 5 }] }], total: 5 }, [{ id: 1, x: 100, y: 300, u: 0, tw: true }, { id: 2, x: 300, y: 300, u: 0, tw: false }], K.rng(1), { roll: 100 }), got = new Set(quadsAt({ ...p, slam: null }, 170).list.map(q => q.name)); for (const n of ['tmiss', 'tblock', 'miss', 'n5']) assert.ok(got.has(n), n); assert.ok(!got.has('boom'), '沒打中不算爆擊');
+});
+test('一次畫完：60 隻各 12 段也不超過一張圖集、350 個同時、不溢出；太多時留爆擊；減少動態沒有放射閃光與壓暗（R16-1）', () => {
+  const [d, at] = fakeHit(60, { hits: 12 }), p = planNumbers(d, at, K.rng(5), { roll: 2100 }); let most = 0; for (let ms = 0; ms < 2500; ms += 16) { const r = quadsAt(p, ms); most = Math.max(most, r.live); assert.ok(r.n < NUM.quads, '頂點暫存要夠'); for (const q of r.list) assert.ok([q.x, q.y, q.w, q.h, q.a].every(Number.isFinite)); } assert.ok(most > 150 && most <= NUM.cap, `${most}`);
+  const flood = { list: Array.from({ length: 500 }, (_, i) => ({ ...p.list[0], tw: false, miss: null, at: 0, crit: i < 60, text: '7' })), slam: null }, r = quadsAt(flood, 300); assert.equal(r.live, 350); assert.equal(r.list.filter(q => q.name === 'boom').length, 60, '爆擊都留著');
+  const calm = new Set(); for (let ms = 0; ms < 2500; ms += 16) for (const q of quadsAt(p, ms, { calm: true }).list) calm.add(q.name); for (const n of ['lens1', 'lens2', 'dot']) assert.ok(!calm.has(n), n); assert.ok(quadsAt(p, p.slam.at + 100).list.filter(q => q.name === 'lens1').length >= 24, '阿修羅命中 24 道');
+});
+test('圖集：39 張原版小圖放進一張 512×256，互不重疊；天翼圖沒載到，RO 照樣（R16-1、R17）', async () => {
+  const size = { number: [10, 13], critical: [10, 13], lens: [32, 128], msg: [49, 16] }, image = async url => (url.includes('tw-damage') ? { width: 339, height: 81 } : url.includes('critical-bg') ? { width: 70, height: 60 } : (([width, height]) => ({ width, height }))(size[url.match(/damage\/([a-z]+)/)[1]])), drawn = [], canvas = (width, height) => ({ width, height, getContext: () => ({ drawImage: (...a) => drawn.push(a), fillRect() {} }) });
+  const { rects } = await loadNumbers(image, canvas), all = Object.entries(rects); assert.equal(all.length, 24 + 13 + 1); for (const n of names) assert.ok(rects[n], n); for (const [i, [a, [x, y, w, h]]] of all.entries()) { assert.ok(x >= 0 && y >= 0 && x + w <= ATLAS.w && y + h <= ATLAS.h, a); for (const [b, r] of all.slice(i + 1)) assert.ok(x + w < r[0] || r[0] + r[2] < x || y + h < r[1] || r[1] + r[3] < y, `${a} 疊到 ${b}`); } assert.deepEqual(drawn.find(a => a[3] === TW_RECTS.critical[2])?.slice(1, 5), [...TW_RECTS.critical]);
+  const ro = await loadNumbers(async url => { if (url.includes('tw-damage')) throw new Error('404'); return image(url); }, canvas); assert.ok(ro.rects.n0 && !ro.rects.t0);
 });
 test('碎：由起筆往收筆依序剝落，大塊先小塊後；2～3 塊衝過鏡頭（R10-4）', () => {
   let bigRush = 0; for (const deg of [20, 50, 135, 250, 300]) { const L = K.fitSlash(stroke(215, 466, deg, 300), 430, 932, K.rng(deg)), { big } = K.strikeMesh(L, K.rng(deg + 1), { hero: [215, 480], area: K.DENSITY.B.area }), rows = new Map(); for (let i = 0; i < big.length; i += 19) rows.set(`${big[i + 2]},${big[i + 3]}`, { u: K.onLine(L, big[i + 2], big[i + 3]).u, at: big[i + 17], dur: big[i + 18], z: big[i + 9] });
@@ -77,7 +113,7 @@ test('碎片與晶屑：主角周圍留乾淨（R5-2）', () => {
   const L = K.fitSlash(stroke(215, 466, 45, 300), 430, 932, K.rng(1)), hero = [215, 480], { small } = K.strikeMesh(L, K.rng(9), { chips: 120, hero }); for (let i = 0; i < small.length; i += 19) assert.ok(Math.hypot(small[i + 2] - hero[0], small[i + 3] - hero[1]) >= 39);
 });
 test('星雲取景：刀口後面有亮部、畫面至少四成深黑；不重複最近 2 次；同種子同取景（R5-1）', () => {
-  const n = 72, m = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 36, y - 36) / 36; m[y * n + x] = r > 0.98 ? 0 : 0.12 + 0.45 * Math.max(0, Math.sin(x * 0.17 + 1) * Math.sin(y * 0.13)); }
+  const n = 72, m = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 36, y - 36) / 36; m[y * n + x] = r > 0.98 ? 0 : 0.12 + 0.66 * Math.max(0, Math.sin(x * 0.17 + 1) * Math.sin(y * 0.13)); }
   const seen = new Set(); let ok = 0; for (let s = 0; s < 40; s++) { const L = K.fitSlash(stroke(215, 466, s * 9, 300), 430, 932, K.rng(s)), f = K.frameNebula({ size: n, m }, L, K.rng(s)); if (f.ok) { ok++; assert.ok(f.dark >= 0.4 && f.lit >= 0.17); } seen.add(f.M.map(v => v.toFixed(5)).join()); assert.deepEqual(f, K.frameNebula({ size: n, m }, L, K.rng(s))); const R = Math.hypot(430, 932) / 2 * Math.hypot(f.M[0], f.M[1]) + Math.hypot(...f.o); assert.ok(R <= 0.4701, '取景不能超出圓形的圖'); }
   assert.ok(ok >= 36, `合格 ${ok}/40`); assert.equal(seen.size, 40);
   const list = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => ({ name })), recent = [], rnd = K.rng(5); for (let i = 0; i < 300; i++) { const p = K.pickNebula(list, recent, rnd).name; assert.ok(!recent.slice(-2).includes(p)); recent.push(p); } assert.equal(new Set(recent).size, 6);
@@ -109,4 +145,21 @@ test('金色只換這一隻：原廠把精靈檔名寫回來也蓋不掉、動�
 test('代幣機率 70／25／4.5／0.5%（R3 定案）；拉霸最後停在抽到的數字、越大轉越久、光效越高', () => {
   assert.equal(TOKEN_ODDS.reduce((s, r) => s + r.p, 0), 1); const rnd = K.rng(42), N = 200000, c = [0, 0, 0, 0]; for (let i = 0; i < N; i++) { const n = drawTokens(rnd); assert.ok(Number.isInteger(n) && n >= 1 && n <= 100); c[n <= 5 ? 0 : n <= 20 ? 1 : n < 100 ? 2 : 3]++; } [0.70, 0.25, 0.045, 0.005].forEach((p, i) => assert.ok(Math.abs(c[i] / N - p) < 0.004, `${i}: ${c[i] / N}`));
   for (const n of [1, 5, 6, 20, 21, 59, 60, 99, 100]) { assert.deepEqual(reelAt(n, reelMs(n)), { value: n, done: true, jump: 0 }); for (let t = 0; t < reelMs(n); t += 16) { const r = reelAt(n, t); assert.ok(!r.done && r.value >= 1 && r.value <= 100); } } assert.deepEqual([1, 6, 21, 60, 100].map(tokenTier), [0, 1, 2, 3, 4]); assert.ok(reelMs(100) > reelMs(50) && reelMs(50) > reelMs(3));
+});
+test('聲音：使用者選定的檔與參數（R8）；靜與癒合沒有聲音（R8、R15）；合上那一下 0.4 秒內收乾淨（R13）', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(STRIKE_SOUNDS).map(([k, v]) => [k, [v.file, v.rate, v.from]])), { draw: ['attack_twohand_sword.wav', 0.9, 0], cut: ['attack_twohand_sword.wav', 0.62, 0.08], shatter: ['_frozen_explosion.wav', 0.7, 0], second: ['_frozen_explosion.wav', 0.62, 0], join: ['effect/wizard_icewall.wav', 1.6, 0], seal: ['ice_titan_die.wav', 1, 0.88], total: ['effect/mon_\xbe\xc6\xbc\xf6\xb6\xf3 \xc6\xd0\xc8\xb2\xb1\xc7.wav', 1, 0] });
+  const sr = 1000, flat = new Float32Array(3000).fill(0.5), seal = soundClip(flat, sr, STRIKE_SOUNDS.seal), peak = Math.max(...seal); assert.ok(Math.abs(peak - 0.92) < 0.01); assert.ok(Math.max(...seal.slice(470)) < 0.025 * 0.92 * 1.05 + 0.002, `0.47 秒後還有 ${Math.max(...seal.slice(470))}`);
+  const ramp = Float32Array.from({ length: 1000 }, (_, i) => i / 1000), back = soundClip(ramp, sr, { from: 0, take: 0.7, reverse: true, gain: 1 }); assert.equal(back.length, 700); assert.ok(back[10] > back[600], '倒放');
+});
+test('倒吸的尾巴剛好停在合上那一刻；其他馬上播（R9）', () => {
+  for (const [dur, span] of [[0.7, 700], [0.7, 250], [0.7, 400]]) { const { wait, skip } = soundCue(dur, STRIKE_SOUNDS.join, span); assert.ok(Math.abs(wait + (dur - skip) / STRIKE_SOUNDS.join.rate - span / 1000) < 1e-9, `${span}`); assert.ok(wait >= 0 && skip >= 0); } assert.deepEqual(soundCue(2, STRIKE_SOUNDS.cut, 300), { wait: 0, skip: 0 });
+  const x = new Float32Array(2000); x[1200] = 1; assert.ok(Math.abs(loudest(x, 1000) - 1.2) < 0.02);
+});
+test('打擊聲：用角色目前武器的檔、換武器跟著換；同時最多 4 聲，滿了跳過一般的、爆擊照響、較慢較大聲；下一拍開始就淡掉上一拍（R13～R15）', async () => {
+  const played = []; let file = '_hit_sword.wav', vol = 0.8; const node = () => ({ gain: { value: 0, setTargetAtTime() { this.faded = true; } }, playbackRate: { value: 1 }, connect(x) { return x; }, disconnect() {}, start(at, skip) { played.push(this); this.at = at; this.skip = skip; }, stop() { this.stopped = true; } });
+  const ctx = { state: 'running', currentTime: 0, createBufferSource: node, createGain: node, createBuffer: (c, n, sr) => ({ duration: n / sr, copyToChannel(d) { this.peak = Math.max(...d); } }), decodeAudioData: async b => ({ length: 2000, numberOfChannels: 1, sampleRate: 1000, getChannelData: () => new Float32Array(2000).fill(0.4) }) }, loaded = [];
+  const a = strikeSound({ load: async f => { loaded.push(f); return f; }, get: async () => new ArrayBuffer(8), context: () => ctx, volume: () => vol, hitFile: () => file, now: () => 0 });
+  const got = []; for (let i = 0; i < 6; i++) got.push(await a.hit(false, i / 6)); assert.deepEqual(got, [true, true, true, true, false, false]); assert.equal(await a.hit(true, 1), true); const bang = played.at(-2), crit = played.at(-1), plain = played[0]; assert.ok(bang.playbackRate.value > 0.94, '爆擊再疊 ef_hit2（R16）'); assert.ok(crit.playbackRate.value < 0.92 && plain.playbackRate.value > 0.94); assert.ok(crit.buffer.peak > 1.8 * plain.buffer.peak); assert.deepEqual([...new Set(loaded)], ['_hit_sword.wav', 'effect/ef_hit2.wav']);
+  played.slice(0, 5).forEach(v => v.onended()); file = '_hit_mace.wav'; assert.equal(await a.hit(false, 0), true); assert.ok(loaded.includes('_hit_mace.wav')); assert.equal(HIT.voices, 4);
+  assert.equal(await a.play('cut', 1400), true); const cut = played.at(-1); assert.equal(await a.play('heal', 2000), false); assert.equal(cut.stopped, true, '癒合一開始就收掉上一拍'); assert.equal(await a.play('still'), false); vol = 0; assert.equal(await a.play('seal', 900), false); assert.equal(await a.hit(true), false);
 });
