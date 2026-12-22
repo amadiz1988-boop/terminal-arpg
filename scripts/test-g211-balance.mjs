@@ -1,0 +1,127 @@
+// G8L-211 畫質平衡器的純邏輯（odin-balance.mjs；規則出處：g211-phone-std/BALANCER-PLAN.md，中控 12/22 21:3x 審過）。
+// 假時鐘：給每幀毫秒與事件，看級數、原因、每一項幾成。不開瀏覽器、不量真的時間。每個判斷點一個變異，必須紅。
+// 期望值出處：計畫第 2～5 節的數字（12／8 隻、1 秒、5 秒、1→2→4 分鐘、120／40／25 毫秒），不是從程式抄。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+const SOURCE = readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard/odin-balance.mjs'), 'utf8');
+let seq = 0;
+const load = (from, to) => { if (from !== undefined) assert.equal(SOURCE.split(from).length, 2, `變異錨點要剛好一處：${from}`); const text = from === undefined ? SOURCE : SOURCE.replace(from, () => to); return import(`data:text/javascript;base64,${Buffer.from(`${text}\n// ${seq++}`).toString('base64')}`); };
+const F = 1000 / 60, KNOBS = ['glow', 'shadow', 'particles', 'leaves', 'glassFine', 'dof', 'glass', 'lamps'];
+// cost(級, 開始後幾毫秒)＝這一格幾毫秒；events：[幾毫秒, (平衡器, 現在) => …]；each：每格看一次
+function run(mod, { phone = true, cost = () => F, seconds, events = [], each = () => {}, b = null, start = 5000 }) {
+  const log = []; b ??= mod.createBalance({ phone, onLevel: (level, why, at) => log.push({ level, why, at: at - start }) });
+  const left = [...events].sort((x, y) => x[0] - y[0]); let now = start;
+  while (now - start < seconds * 1000) { const ms = cost(b.level, now - start); now += ms; while (left.length && left[0][0] <= now - start) left.shift()[1](b, now); b.frame(ms, now); each(b, now - start, ms); }
+  return { b, log, whys: log.map(x => x.why), levels: log.map(x => x.level), now };
+}
+const full = b => KNOBS.every(k => b.amount(k) === 1) && b.level === 0;
+const jitter = t => F + 1.5 * Math.sin(t / 37) + (Math.floor(t / 1000) % 20 === 7 && t % 1000 < 20 ? 17 : 0); // 每 20 秒掉一格：平常就會有
+
+const RULES = {
+  async 平常不動(mod) {
+    let moved = false; const r = run(mod, { cost: (_, t) => jitter(t), seconds: 600, each: b => { moved ||= !full(b); }, events: [[1000, (b, t) => b.mobs(8, t)], [60000, (b, t) => b.mobs(11, t)]] });
+    assert.deepEqual([r.log, moved, r.b.effects()], [[], false, 140], '十分鐘、5～11 隻怪、偶爾掉一格：一直是原樣'); for (const ms of [1000 / 120, F, 1000 / 30]) assert.deepEqual(run(mod, { cost: (_, t) => ms + Math.sin(t) * 0.8, seconds: 120 }).log, [], `穩定 ${ms.toFixed(1)} 毫秒不算慢`);
+  },
+  async 一路穩定慢(mod) {
+    for (const ms of [28, 36, 45, 60]) { const r = run(mod, { cost: () => ms, seconds: 60 }); assert.ok(r.log[0]?.at <= 1100 + ms, `${ms} 毫秒：約 1 秒就降，實際 ${r.log[0]?.at}`); assert.equal(r.b.level, 6, '一直慢就降到底'); assert.ok(r.log.at(-1).at < 12000); assert.ok(r.levels.every((v, i) => v > (r.levels[i - 1] ?? 0)), '只往下，不來回'); }
+    assert.equal(run(mod, { cost: () => 60, seconds: 2 }).b.level, 2, '超過目標 3 倍：一次兩級'); assert.equal(run(mod, { cost: () => 45, seconds: 1.2 }).b.level, 1);
+  },
+  async 掉到一格也要降(mod) {
+    for (const ms of [1001, 1500, 3000]) { const r = run(mod, { cost: () => ms, seconds: ms * 6 / 1000 }); assert.ok(r.log[0].at <= Math.max(1100, ms), `${ms} 毫秒一格：第一格就降`); assert.ok(r.log.find(x => x.level >= 3).at <= 2 * ms + 1, '第二格起照慢處理'); assert.equal(r.b.level, 6, '六格內到底'); }
+  },
+  async 偶發長格只降一級(mod) {
+    for (const ms of [150, 500, 900, 1500, 4000]) { const r = run(mod, { cost: (_, t) => (t >= 3000 && t < 3000 + F ? ms : F), seconds: 30 }); assert.deepEqual([r.levels, r.whys], [[1, 0], ['long', 'try']], `一格 ${ms} 毫秒：降一級、自己回來`); assert.ok(r.log[1].at - r.log[0].at < 7000); }
+    const often = run(mod, { cost: (_, t) => (t % 15000 < F ? 400 : F), seconds: 600 }); assert.ok(Math.max(...often.levels) <= 2, '每 15 秒卡一格：不會被它帶到底'); assert.deepEqual(run(mod, { cost: (_, t) => ((t >= 3000 && t < 3000 + F) || (t >= 6000 && t < 6000 + F) ? 300 : F), seconds: 8 }).levels, [1], '三秒內卡兩次：10 秒內只算一次');
+  },
+  async 持續吃力不震盪(mod) {
+    let bad = 0, all = 0; const heavy = level => (level >= 3 ? F : 30), r = run(mod, { cost: heavy, seconds: 1500, each: (b, t, ms) => { all += ms; if (ms > 25) bad += ms; } });
+    assert.ok(r.log.find(x => x.level === 3).at < 6000, '六秒內停在撐得住的那級'); const tries = r.log.filter(x => x.why === 'try').map(x => x.at), gaps = tries.slice(1).map((x, i) => Math.round((x - tries[i]) / 60000));
+    assert.deepEqual(gaps.slice(0, 5), [2, 4, 4, 4, 4], '試升失敗：隔 2 分鐘、4 分鐘，之後都 4 分鐘'); assert.ok(r.log.filter(x => x.why === 'retry').every(x => x.level === 3), '失敗：一次退回原來那級'); assert.ok(bad / all < 0.02, '慢的時間不到 2%');
+    for (const t of tries) { const back = r.log.find(x => x.at > t); assert.ok(back.why === 'retry' && back.at - t < 2500); }
+    const eased = run(mod, { b: r.b, start: r.now, seconds: 900 }); assert.ok(full(eased.b), '不吃力了：自己升回原樣');
+  },
+  async 升要一分鐘一次(mod) {
+    const r = run(mod, { cost: (_, t) => (t < 5000 ? 30 : F), seconds: 400 }), ups = r.log.filter(x => x.why === 'try').map(x => x.at); assert.ok(r.log.filter(x => x.why === 'slow').length >= 3); for (let i = 1; i < ups.length; i++) assert.ok(ups[i] - ups[i - 1] >= 60000); assert.ok(ups.length >= 3 && full(r.b), '一級一級升回 0，每級都淡完');
+  },
+  async 忙完回到原樣(mod) {
+    const events = [], ends = []; for (let i = 0; i < 10; i++) { events.push([i * 60000 + 2000, (b, t) => { b.mobs(20, t); assert.ok(b.level >= 1, '怪群一來先讓位，不等變卡'); }], [i * 60000 + 25000, (b, t) => b.mobs(3, t)], [i * 60000 + 30100, (b, t) => b.mobs(3, t)], [i * 60000 + 59000, b => ends.push(full(b))]); }
+    const r = run(mod, { cost: (level, t) => (t % 60000 > 2000 && t % 60000 < 25000 && level < 4 ? 28 : F), seconds: 600, events }); assert.deepEqual(ends, Array(10).fill(true), '連續 10 輪都回到原樣（每一項剛好 1）');
+    const first = r.log.filter(x => x.at < 60000); assert.deepEqual([first[0].why, first[0].level, Math.max(...first.map(x => x.level)), first.at(-1).why, first.at(-1).level], ['crowd', 1, 4, 'back', 0], '演出中因為慢再降的，也一次還'); assert.ok(first.at(-1).at > 35000 && first.at(-1).at < 36500, '怪少了 5 秒＋穩定 5 秒');
+  },
+  async 電腦不先讓位(mod) { const r = run(mod, { phone: false, seconds: 30, events: [[1000, (b, t) => { b.mobs(30, t); b.show('storm', true, t); }]] }); assert.deepEqual(r.log, []); const s = run(mod, { phone: false, cost: (l, t) => (t > 2000 && t < 10000 && l < 2 ? 30 : F), seconds: 40, events: [[1000, (b, t) => b.mobs(30, t)], [9000, (b, t) => b.mobs(0, t)], [14100, (b, t) => b.mobs(0, t)]] }); assert.deepEqual([s.whys[0], s.whys.at(-1), Math.max(...s.levels), full(s.b)], ['slow', 'back', 2, true], '真的慢照降，怪群走了還原'); },
+  async 怪數來回跳不閃(mod) {
+    let shadow = 1, flick = 0; const r = run(mod, { seconds: 90, events: Array.from({ length: 600 }, (_, i) => [2000 + i * 100, (b, t) => b.mobs(11 + (i * 7) % 3, t)]), each: b => { const v = b.amount('shadow'); if (v > shadow) flick++; shadow = v; } });
+    assert.deepEqual([r.levels, flick, shadow], [[1], 0, 0], '11～13 來回跳一分鐘：只降一次、影子不閃'); const q = run(mod, { seconds: 20, events: [[1000, (b, t) => b.mobs(12, t)], [2000, (b, t) => b.mobs(7, t)], [6000, (b, t) => b.mobs(9, t)], [7000, (b, t) => b.mobs(7, t)], [11500, (b, t) => b.mobs(7, t)]] }); assert.deepEqual(q.b.shows, ['crowd'], '少於 8 隻要連續 5 秒'); run(mod, { b: q.b, start: q.now, seconds: 1, events: [[1, (b, t) => b.mobs(7, t)]] }); assert.deepEqual(q.b.shows, []);
+  },
+  async 不算慢的時候(mod) {
+    const r = run(mod, { cost: (_, t) => (t > 5000 && t < 7900 ? 400 : F), seconds: 20, events: [[4900, (b, t) => b.hold(3000, t)]] }); assert.deepEqual(r.log, [], '載圖後 3 秒'); const away = run(mod, { cost: (_, t) => (t > 5000 && t < 5000 + F ? 30000 : F), seconds: 60, events: [[35000, (b, t) => b.hold(2000, t)]] }); assert.deepEqual(away.log, [], '切到背景 30 秒再回來');
+    const s = run(mod, { cost: (_, t) => (t < 8000 ? 30 : F), seconds: 12, events: [[6000, (b, t) => b.hold(3000, t)]] }); assert.ok(s.b.level > 0, '等級不動，不會因為 hold 歸零');
+  },
+  async 斷界(mod) {
+    const seen = []; const r = run(mod, { cost: (l, t) => (t > 5000 && t < 12000 ? 28 : F), seconds: 40, each: (b, t) => seen.push([t, b.amount('glow'), b.amount('lamps'), b.amount('dof'), b.amount('shadow')]), events: [[2000, (b, t) => b.show('strike', true, t)], ...Array.from({ length: 21 }, (_, i) => [2000 + i * 100, b => b.cover(i / 20)]), [13000, b => b.cover(0)], [14000, (b, t) => b.show('strike', false, t)]] });
+    const at = t => seen.findLast(x => x[0] <= t); assert.ok(seen.filter(x => x[0] < 14000).every(x => x[1] === 1 && x[2] === 1 && x[3] === 1), '演出中：泛光、點光源、景深不往下動'); assert.ok(r.levels.length > 1 && r.whys[0] === 'slow', '真的慢還是有降別的'); assert.ok(at(3000)[4] > 0.4 && at(3000)[4] < 0.7, '影子跟著霧蓋住地面收'); assert.equal(at(4300)[4], 0); assert.equal(at(18500)[4], 0, '霧退了先不回來'); assert.ok(full(r.b), '收場穩定後淡回來');
+    const back = []; const quiet = run(mod, { seconds: 12, each: (b, t) => back.push([t, b.amount('shadow')]), events: [[1000, (b, t) => b.show('strike', true, t)], [1500, b => b.cover(1)], [4000, (b, t) => { b.cover(0); b.show('strike', false, t); }]] }); assert.deepEqual([quiet.log, full(quiet.b)], [[], true], '不慢就只收影子，級數不動'); assert.deepEqual([back.findLast(x => x[0] < 8900)[1], back.findLast(x => x[0] < 9400)[1]], [0, 1], '霧退了先不回來，收場後穩定 5 秒才淡回來'); run(mod, { b: quiet.b, start: quiet.now, seconds: 1, events: [[1, b => b.cover(1)]] }); assert.equal(quiet.b.amount('shadow'), 1, '沒有斷界時不理會');
+  },
+  async 打很久也能升(mod) {
+    const r = run(mod, { cost: (_, t) => (t > 3000 && t < 9000 ? 28 : F), seconds: 600, events: [[1000, (b, t) => b.mobs(15, t)]] }); assert.ok(Math.max(...r.levels) >= 4); assert.equal(r.b.level, 1, '怪群還在：升到開演時讓的那級為止'); run(mod, { b: r.b, start: r.now, seconds: 20, events: [[1, (b, t) => b.mobs(0, t)], [5100, (b, t) => b.mobs(0, t)]] }); assert.ok(full(r.b));
+  },
+  async 兩場疊在一起(mod) { const r = run(mod, { seconds: 60, events: [[1000, (b, t) => b.show('storm', true, t)], [5000, (b, t) => b.show('enter', true, t)], [8000, (b, t) => b.show('enter', false, t)], [40000, (b, t) => b.show('storm', false, t)]] }); assert.deepEqual(r.log.map(x => [x.why, x.level]).slice(0, 2), [['storm', 1], ['enter', 2]]); assert.ok(r.log.at(-1).why === 'back' && r.log.at(-1).at > 45000, '最後一場結束才還'); assert.ok(full(r.b)); },
+  async 淡出淡入(mod) {
+    const v = []; run(mod, { cost: () => 10, seconds: 30, events: [[1000, (b, t) => b.mobs(20, t)], [6000, (b, t) => b.mobs(0, t)], [11100, (b, t) => b.mobs(0, t)]], each: (b, t) => v.push([t, b.amount('shadow'), b.amount('glow')]) }); const span = (i, a, z) => { const part = v.filter(x => x[0] >= a && x[0] <= z && x[i] > 0 && x[i] < 1).map(x => x[0]); return part.at(-1) - part[0]; };
+    assert.ok(Math.abs(span(1, 0, 6000) - 180) <= 20, '影子 200 毫秒淡出'); assert.ok(Math.abs(span(2, 0, 6000) - 380) <= 20, '其他 400'); assert.ok(Math.abs(span(1, 6000, 30000) - 180) <= 20); assert.ok(Math.abs(span(2, 6000, 30000) - 780) <= 20, '淡入 800'); assert.ok(v.some(x => x[1] === 0 && x[2] === 0) && v.at(-1)[1] === 1 && v.at(-1)[2] === 1, '剛好到 0 與 1');
+  },
+  async 發燙(mod) {
+    const r = run(mod, { cost: (level, t) => (level === 0 && t > 150000 && Math.floor(t / F) % 20 === 0 ? 30 : F), seconds: 700 }); assert.deepEqual(r.whys.slice(0, 2), ['heat', 'try'], '同一級、慢幀從 0 變 5%：降一級'); assert.ok(r.log[1].at - r.log[0].at >= 300000, '守 5 分鐘才試'); assert.deepEqual(run(mod, { cost: (_, t) => (Math.floor(t / F) % 20 === 0 ? 30 : F), seconds: 700 }).log, [], '一開始就這樣的不是發燙');
+    assert.deepEqual(run(mod, { cost: (_, t) => (t > 150000 && Math.floor(t / F) % 20 === 0 ? 30 : F), seconds: 600, events: [[100, (b, t) => b.show('strike', true, t)]] }).log, [], '重頭戲中不判');
+  },
+  async 資料表(mod) { const { KNOBS: K, EFFECTS: E } = mod; assert.deepEqual(Object.keys(K).sort(), [...KNOBS].sort()); for (const list of [...Object.values(K), E]) { assert.equal(list.length, 7); assert.ok(list.every((x, i) => i === 0 || x <= list[i - 1]), '越低級只會更少'); } for (const list of Object.values(K)) assert.deepEqual([list[0], list[6]], [1, 0]); assert.ok(K.lamps.indexOf(0) > Math.max(...KNOBS.filter(k => k !== 'lamps').map(k => K[k].indexOf(0))), '點光源最後才收'); assert.equal(E[0], 140); },
+};
+for (const [name, rule] of Object.entries(RULES)) void test(name, { timeout: 60000 }, async () => rule(await load()));
+
+const BAD = [
+  ['拿最近表現當標準', '? B.locked : B.fast);', '? B.locked : Math.max(B.fast, [...times].sort((x, y) => x - y)[times.length >> 2]));', '一路穩定慢'],
+  ['沒有 40 毫秒底線', 'Math.min(target() * B.slowTimes, B.slowMs)', 'target() * B.slowTimes', '持續吃力不震盪', "cost(33)"],
+  ['30 格算慢', '? B.locked : B.fast);', '? B.fast : B.fast);', '平常不動'],
+  ['慢很多也只降一級', 'mean > target() * B.heavyTimes ? 2 : 1', '1', '一路穩定慢'],
+  ['超過 1 秒當切背景', 'if (!(ms > 0) || now - ms < holdUntil)', 'if (!(ms > 0) || ms > 1000 || now - ms < holdUntil)', '掉到一格也要降'],
+  ['連續長格不算慢', '(times.length > 2 || longRun > 1)', 'times.length > 2', '掉到一格也要降'],
+  ['長格算進平均', 'const m = Math.min(ms, B.longMs);', 'const m = ms;', '偶發長格只降一級'],
+  ['長格降兩級', "drop(1, 'long', now)", "drop(2, 'long', now)", '偶發長格只降一級'],
+  ['長格一直算', 'now - longAt >= B.longEveryMs', 'true', '偶發長格只降一級'],
+  ['長格帶到底', 'if (level < B.longLast) {', 'if (true) {', '偶發長格只降一級'],
+  ['試升失敗不加倍', 'wait = Math.min(wait + 1, B.tryMs.length - 1);', '', '持續吃力不震盪'],
+  ['試升失敗一級一級退', "set(back, 'retry', now);", "set(level + 1, 'slow', now);", '持續吃力不震盪'],
+  ['成功後等待不還原', 'trial = null; wait = 0; }', 'trial = null; }', '等待還原'],
+  ['升不等一分鐘', '|| now - triedAt < B.tryMs[wait]) return;', ') return;', '升要一分鐘一次'],
+  ['升不等穩定', 'if (now - calmFrom >= B.calmMs && slow.length <= frames.length * B.calmShare) calm(now);', 'calm(now);', '忙完回到原樣'],
+  ['忙完不還', 'if (to < level) {', 'if (false) {', '忙完回到原樣'],
+  ['怪群不先讓', "if (level < floor()) set(floor(), kind, now);", '', '忙完回到原樣'],
+  ['電腦也讓', '(phone ? Math.max(0,', '(true ? Math.max(0,', '電腦不先讓位'],
+  ['怪一少就算結束', 'if (n >= B.crowdOut) { fewSince = null; return; }', '', '怪數來回跳不閃'],
+  ['怪少不用等', 'if (now - fewSince >= B.crowdOutMs) {', '{', '怪數來回跳不閃'],
+  ['載圖照算', 'if (!(ms > 0) || now - ms < holdUntil)', 'if (!(ms > 0))', '不算慢的時候'],
+  ['跨出那段的那格照算', 'now - ms < holdUntil', 'now < holdUntil', '不算慢的時候'],
+  ['斷界時泛光照收', 'kept !== null && DURING_STRIKE.has(k) ? Math.min(level, kept) : level', 'level', '斷界'],
+  ['斷界時影子不收', 'v * (1 - veil)', 'v', '斷界'],
+  ['霧退影子就回來', 'Math.max(veil, v)', 'v', '斷界'],
+  ['斷界後影子不回來', '      veil = 0;\n', '', '斷界'],
+  ['怪群中不能升', 'if (level <= floor() || trial', 'if (shows.size || level <= floor() || trial', '打很久也能升'],
+  ['怪群中升過頭', 'if (level <= floor() || trial', 'if (level <= 0 || trial', '打很久也能升'],
+  ['一場結束就還', 'if (!shows.size) {\n      veil', 'if (true) {\n      veil', '兩場疊在一起'],
+  ['沒有淡', 'step = dt / ms;', 'step = 1;', '淡出淡入'],
+  ['淡入太快', 'to < v ? B.downMs : B.upMs', 'B.downMs', '淡出淡入'],
+  ['發燙不判', "coolUntil = now + H.restMs; drop(1, 'heat', now);", '', '發燙'],
+  ['發燙不守', 'now < coolUntil || ', '', '發燙'],
+];
+RULES.等待還原 = async mod => { // 失敗過一次（等 2 分鐘），之後成功：再下一次只等 1 分鐘
+  let need = 3; const r = run(mod, { cost: level => (level >= need ? F : 30), seconds: 700, events: [[100000, () => { need = 0; }]] }), ups = r.log.filter(x => x.why === 'try').map(x => x.at); assert.ok(r.whys.includes('retry')); assert.ok(ups.at(-1) - ups.at(-2) < 65000, `成功之後回到一分鐘一次：${ups}`);
+};
+void test('等待還原', { timeout: 60000 }, async () => RULES.等待還原(await load()));
+RULES.底線 = async mod => { const r = run(mod, { cost: (_, t) => (Math.floor(t / 45) % 12 === 0 ? 110 : 34), seconds: 30 }); assert.ok(r.b.level > 0, '九成是 33.3、但平均超過 40：還是慢'); };
+void test('底線', { timeout: 60000 }, async () => RULES.底線(await load()));
+for (const [name, from, to, rule] of BAD) void test(`變異 ${name} 必須紅`, { timeout: 60000 }, async () => {
+  const mod = await load(from, to); await assert.rejects(async () => RULES[name === '沒有 40 毫秒底線' ? '底線' : rule](mod), error => error instanceof assert.AssertionError || error instanceof TypeError, `${name} 沒被抓到`);
+});
