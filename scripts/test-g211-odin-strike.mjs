@@ -1,11 +1,12 @@
-// G8L-211 奧丁之擊＋金色波利：純邏輯（刀線、撕裂、碎片、時間軸、星雲取景、手勢分流、盧恩、色盤、機率）。期望的出處＝g211-odin-strike prompt.txt R1～R34 的條文，寫在每一項。
+// G8L-211 奧丁之擊＋金色波利：純邏輯（刀線、撕裂、碎片、時間軸、星雲取景、手勢分流、盧恩、色盤、機率）。期望的出處＝g211-odin-strike prompt.txt R1～R36 的條文，寫在每一項。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as K from '../ops/ro-stack/dashboard/odin-strike.mjs';
 import * as GLSL from '../ops/ro-stack/dashboard/odin-strike-glsl.mjs';
 import { TABLE, elbow, lineTable, pathFrame } from '../ops/ro-stack/dashboard/odin-strike-path.mjs';
-import { CREEP, FOG_FS, createCreep, createReady, creepWidth, hintStroke, skyPeak } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
+import { CREEP, FOG_FS, createCreep, createReady, creepWidth, hintStroke } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
 import { DIGITS, DIGIT_SHEET, TOTAL, landAt, totalPose, totalShake, totalText } from '../ops/ro-stack/dashboard/odin-strike-total.mjs';
+import { NEBULAE, nebulaBag } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
 import { INK, NAME, WORD, wordPose, wordShake } from '../ops/ro-stack/dashboard/odin-strike-words.mjs';
 import { BIG_DRUM, BREATH_DRUM, HEART_DRUM, DIGIT_DRUM, DRUM, HIT, STRIKE_SOUNDS, loudest, onset, soundClip, soundCue, strikeSound } from '../ops/ro-stack/dashboard/odin-strike-sound.mjs';
 import { ATLAS, NUM, badDamage, loadNumbers, numberQuads, planNumbers } from '../ops/ro-stack/dashboard/odin-strike-numbers.mjs';
@@ -37,8 +38,8 @@ test('打到誰：畫面上的怪全部（R26「畫面上的怪必死」），�
   const L = K.fitSlash(stroke(400, 466, 90, 300), 430, 932); assert.deepEqual(K.strikeTargets([{ id: 1, x: 20, y: 466 }, { id: 2, x: 500, y: 466 }, { id: 3, x: 200, y: -60 }], L).map(m => m.id), [1], '離刀遠也算，畫面外的不算');
 });
 const TEMPOS = Object.entries(K.TEMPO);
-test('秒數表：標準照 R11＋R16＋R30（合上 1.6＋總傷害 1.9 秒）＋R22（砸字 1.35 秒、停 0.55 秒、反轉 0.12 秒）、更慢更長、短版約 6 秒', () => {
-  assert.deepEqual({ ...K.TEMPO.std }, { still: 400, word: 1350, hold: 670, cut: 1400, shatter: 2400, join: 700, roll: 1600, sum: 1900, heal: 1900 }); for (const [k, sec] of [['std', 12.3], ['slow', 14.9], ['short', 5.7]]) assert.ok(Math.abs(K.totalOf(K.TEMPO[k]) / 1000 - sec) <= 0.25, k); assert.equal(K.totalOf(K.wordless(K.TEMPO.std)), 10700, '字圖沒載到：照沒有名稱的 0.8 秒靜止演'); assert.equal(K.wordless(K.TEMPO.short), K.TEMPO.short);
+test('秒數表：標準照 R11＋R16＋R30（合上 1.6＋總傷害 2 秒）＋R22（砸字 1.35 秒、停 0.55 秒、反轉 0.12 秒）、更慢更長、短版約 6 秒', () => {
+  assert.deepEqual({ ...K.TEMPO.std }, { still: 400, word: 1350, hold: 670, cut: 1400, shatter: 2400, join: 700, roll: 1600, sum: 2000, heal: 1900 }); for (const [k, sec] of [['std', 12.4], ['slow', 15], ['short', 6]]) assert.ok(Math.abs(K.totalOf(K.TEMPO[k]) / 1000 - sec) <= 0.25, k); assert.equal(K.totalOf(K.wordless(K.TEMPO.std)), 10800, '字圖沒載到：照沒有名稱的 0.8 秒靜止演'); assert.equal(K.wordless(K.TEMPO.short), K.TEMPO.short);
 });
 test('時間軸：靜→斷→碎→倒吸都定格，合上才放開世界；動作連續、沒有跳格', () => {
   for (const [name, T] of TEMPOS) {
@@ -123,13 +124,13 @@ test('字圖：一張小圖、只在蓄力時載（R23「字圖下載要小、�
   const { readFileSync } = await import('node:fs'), src = n => readFileSync(new URL(`../ops/ro-stack/dashboard/${n}`, import.meta.url), 'utf8'); assert.ok(INK.w * INK.h <= 1536 * 1024); assert.match(src('odin-strike.mjs'), /function ensure\(\) \{[^\n]*inkSheet\('words'[^\n]*inkSheet\('digits'/); assert.equal((src('odin-strike.mjs').match(/inkSheet\(/g) ?? []).length, 3, '只有蓄力（ensure）會載'); assert.ok(DIGIT_SHEET.w * DIGIT_SHEET.h <= 1024 * 1024);
 });
 // ---- 中文總傷害（R30）
-test('總傷害改寫成中文大寫：取到萬、最多六字、不足一萬不演（R30-2）', () => {
-  for (const [n, want] of [[2250048, '貳佰貳拾伍萬'], [1052000, '壹佰零伍萬'], [103000, '拾萬'], [2703354, '貳佰柒拾萬'], [1540973, '壹佰伍拾肆萬'], [150000, '拾伍萬'], [64000, '陸萬'], [10000, '壹萬'], [1000000, '壹佰萬'], [1100000, '壹佰壹拾萬'], [9999, ''], [0, ''], [NaN, ''], [12345678, '壹仟貳佰萬'], [10040000, '壹仟零肆萬']]) assert.equal(totalText(n), want, String(n));
-  for (let n = 10000; n < 9e7; n = Math.floor(n * 1.07) + 1) { const s = totalText(n); assert.ok(s.length >= 2 && s.length <= 6 && s.endsWith('萬') && [...s].every(c => DIGITS.includes(c)), `${n} ${s}`); }
+test('總傷害改寫成中文大寫：捨去到仟、仟位 0 或一千萬以上只寫到萬、未滿一萬照寫、最多八字（R30-2、R35-B）', () => {
+  for (const [n, want] of [[2255914, '貳佰貳拾伍萬伍仟'], [2250048, '貳佰貳拾伍萬'], [1052999, '壹佰零伍萬貳仟'], [103000, '拾萬參仟'], [2703354, '貳佰柒拾萬參仟'], [2005000, '貳佰萬伍仟'], [158000, '拾伍萬捌仟'], [64999, '陸萬肆仟'], [10999, '壹萬'], [1110000, '壹佰壹拾壹萬'], [1100000, '壹佰壹拾萬'], [8700, '捌仟'], [999, ''], [0, ''], [NaN, ''], [12345678, '壹仟貳佰參拾肆萬'], [10045000, '壹仟零肆萬']]) assert.equal(totalText(n), want, String(n));
+  for (let n = 1000; n < 9e7; n = Math.floor(n * 1.05) + 1) { const s = totalText(n); assert.ok(s.length >= 2 && s.length <= 8 && /[萬仟]$/.test(s) && [...s].every(c => DIGITS.includes(c)), `${n} ${s}`); }
 });
-test('一個字一個字快速砸、最後的「萬」最大最重、停約 0.95 秒再掃掉、在盧恩之前收完；站位不出畫面、不蓋到主角（R30-3）', () => {
-  for (const [, T] of TEMPOS) for (const text of ['拾萬', '陸拾萬', '壹佰零萬', '壹佰零伍萬', '貳佰貳拾伍萬']) { const n = text.length, L = { W: 430, S: 1 }; for (let i = 1; i < n - 1; i++) assert.equal(landAt(i, n) - landAt(i - 1, n), TOTAL.stepMs); const last = landAt(n - 1, n), hold = T.sum - TOTAL.outMs - last; assert.ok(hold > 780 && hold < 1650, `${text} 停 ${hold}`); assert.equal(totalPose(text, n - 1, last - TOTAL.landMs - 1, L), null);
-    const at = [...text].map((_, i) => totalPose(text, i, last + 500, L)), size = at.map(p => p.k); at.forEach(p => { assert.ok(p.x > 40 && p.x < 390 && p.y > 130 && p.y < 330, `${text} ${p.x},${p.y}`); assert.equal(p.soft, 0); }); const early = totalPose(text, 0, 20, L); assert.ok(early.k > size[0] * 1.3 && early.soft > 1, '從大砸到定位'); }
+test('一個字一個字快速砸、最後一個最大最重、停一下再掃掉、在盧恩之前收完；站位不出畫面、不蓋到主角（R30-3）', () => {
+  for (const [, T] of TEMPOS) for (const text of ['拾萬', '陸拾萬', '壹佰零萬', '壹佰零伍萬', '貳佰貳拾伍萬', '壹佰零伍萬貳仟', '貳佰貳拾伍萬伍仟']) { const n = text.length, L = { W: 430, S: 1 }; for (let i = 1; i < n - 1; i++) assert.equal(landAt(i, n) - landAt(i - 1, n), TOTAL.stepMs); const last = landAt(n - 1, n), hold = T.sum - TOTAL.outMs - last; assert.ok(hold > 780 && hold < 1750, `${text} 停 ${hold}`); assert.equal(totalPose(text, n - 1, last - TOTAL.landMs - 1, L), null);
+    const at = [...text].map((_, i) => totalPose(text, i, last + 500, L)), size = at.map(p => p.k); at.forEach(p => { assert.ok(p.x > 40 && p.x < 390 && p.y > 130 && p.y < 330, `${text} ${p.x},${p.y}`); assert.equal(p.soft, 0); }); assert.ok(size.slice(0, -1).every((k, i) => k * 392 / 512 < size[n - 1] * 1.05), `${text} 最後一個要最大`); if (n > 6) assert.deepEqual(at.map(p => p.y < 230), [true, true, true, true, ...Array(n - 4).fill(false)], '兩排、上排四個'); for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) assert.ok(Math.hypot(at[i].x - at[j].x, at[i].y - at[j].y) > 80, `${text} 疊在一起`); const early = totalPose(text, 0, 20, L); assert.ok(early.k > size[0] * 1.3 && early.soft > 1, '從大砸到定位'); }
   assert.ok(Math.abs(totalShake(6, landAt(5, 6) + 2).y) > 1.7 * Math.abs(totalShake(6, landAt(2, 6) + 2).y), '「萬」震最重'); assert.ok(Math.abs(totalShake(6, landAt(5, 6) + 500).y) < 0.05, '停的時候不晃'); assert.ok(BIG_DRUM.layers[0].take > DIGIT_DRUM.layers[0].take);
 });
 // ---- 怪夠多才就緒（R32）
@@ -162,12 +163,15 @@ test('碎片：拼起來剛好是整個畫面；越靠近刀口越細；大塊�
 test('碎片與晶屑：主角周圍留乾淨（R5-2）', () => {
   const L = K.fitSlash(stroke(215, 466, 45, 300), 430, 932, K.rng(1)), hero = [215, 480], { small } = K.strikeMesh(L, K.rng(9), { chips: 120, hero }); for (let i = 0; i < small.length; i += 19) assert.ok(Math.hypot(small[i + 2] - hero[0], small[i + 3] - hero[1]) >= 39);
 });
-test('星雲取景：刀口後面有亮部、畫面至少四成深黑；不重複最近 2 次；同種子同取景（R5-1）', () => {
+test('星雲取景：刀口後面有亮部、畫面至少四成深黑；同種子同取景（R5-1）', () => {
   const n = 72, m = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 36, y - 36) / 36; m[y * n + x] = r > 0.98 ? 0 : 0.12 + 0.66 * Math.max(0, Math.sin(x * 0.17 + 1) * Math.sin(y * 0.13)); }
   const seen = new Set(); let ok = 0; for (let s = 0; s < 40; s++) { const L = K.fitSlash(stroke(215, 466, s * 9, 300), 430, 932, K.rng(s)), f = K.frameNebula({ size: n, m }, L, K.rng(s)); if (f.ok) { ok++; assert.ok(f.dark >= 0.4 && f.lit >= 0.17); } seen.add(f.M.map(v => v.toFixed(5)).join()); assert.deepEqual(f, K.frameNebula({ size: n, m }, L, K.rng(s))); const R = Math.hypot(430, 932) / 2 * Math.hypot(f.M[0], f.M[1]) + Math.hypot(...f.o); assert.ok(R <= 0.4701, '取景不能超出圓形的圖'); }
   assert.ok(ok >= 36, `合格 ${ok}/40`); assert.equal(seen.size, 40);
   { const haze = m.map((v, i) => (Math.hypot(i % n - 36, Math.floor(i / n) - 36) > 35 ? 0 : 0.5)); for (let s = 0; s < 10; s++) assert.equal(K.frameNebula({ size: n, m: haze }, K.fitSlash(stroke(215, 466, s * 36, 300), 430, 932, K.rng(s)), K.rng(s), 8).ok, false, '一片灰亮、沒有深黑的不算合格'); }
-  const list = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => ({ name })), recent = [], rnd = K.rng(5); for (let i = 0; i < 300; i++) { const p = K.pickNebula(list, recent, rnd).name; assert.ok(!recent.slice(-2).includes(p)); recent.push(p); } assert.equal(new Set(recent).size, 6);
+});
+test('13 張星雲洗牌輪流：全部出過才重複；同一張的原色與調色不連續、跨輪也不連續；原色那七張完全不調色（R35-A、R36）', () => {
+  assert.equal(NEBULAE.length, 13); assert.equal(NEBULAE.filter(n => !n.soft).length, 7); for (const n of NEBULAE) { if (!n.soft) assert.deepEqual([n.name, n.gain, n.tint], [n.from, 1, [0, 0, 0]]); assert.ok(n.zoom <= 0.68 && Math.max(...n.tone) === 1); } assert.ok(!/uTint \*|\(c - m\)/.test(GLSL.SPACE_FS.match(/vec3 key[^\n]*/)[0]), '宇宙也不動顏色');
+  for (let s = 0; s < 40; s++) { const next = nebulaBag(NEBULAE, K.rng(s)), got = Array.from({ length: 65 }, next); for (let r = 0; r < 5; r++) assert.equal(new Set(got.slice(r * 13, r * 13 + 13).map(n => n.name)).size, 13); got.forEach((n, i) => { if (i) assert.notEqual(n.from, got[i - 1].from, `${got[i - 1].name}→${n.name}`); }); } const one = nebulaBag([{ name: 'x' }], K.rng(1)); assert.equal(one().name + one().name, 'xx'); assert.equal(nebulaBag([], K.rng(1))(), null);
 });
 // ---- 玩家自己畫的刀線（R28-B、R29）
 const draw = (f, n = 70, ms = 1200) => Array.from({ length: n + 1 }, (_, i) => { const [x, y] = f(i / n); return { x, y, t: ms * i / n }; }), PI = Math.PI;
@@ -208,8 +212,8 @@ test('手指一碰 0.8 秒退到邊緣、世界恢復顏色；怪不夠多／收
   const c = createCreep(); assert.equal(c.at(0).on, 0); c.start(0); const deep = c.at(CREEP.breathMs * 4.58); assert.ok(deep.deep > 0.95 && deep.on === 1); c.touch(14656); assert.ok(Math.abs(c.at(14656).w - deep.w) < 1, '從原地退'); const gone = c.at(14656 + 800); assert.deepEqual([gone.w, gone.deep, gone.on], [CREEP.edge, 0, 1]); assert.equal(c.at(60000).w, CREEP.edge, '一直按著就停在邊緣'); c.stop(60000); assert.equal(c.at(61000).on, 0); c.start(62000); assert.equal(c.at(62100).breath, 0, '下次從第 1 口');
   const calm = createCreep(); calm.start(0, true); for (const t of [3000, 20000, 90000]) assert.deepEqual([calm.at(t).w, calm.at(t).deep], [CREEP.edge, 0]);
 });
-test('霧的顏色跟著這一刀的星雲、最亮處不超過 0.75（R34）；開場沒有往外擴的圈、不寫字；示範的光每次換位置換方向、不出畫面', () => {
-  assert.match(FOG_FS, /vec3 fogColor\(vec2 s, float n\)[\s\S]*?uSky[\s\S]*?0\.75\);/); assert.ok(skyPeak(new Uint8ClampedArray(400).fill(255)) === 1 && skyPeak(new Uint8ClampedArray(400).fill(25)) < 0.12); assert.equal('WAVE_FS' in GLSL, false, '白圈震波移除（R33-1）');
+test('霧用這一刀的星雲；開場沒有往外擴的圈、不寫字；示範的光每次換位置換方向、不出畫面', () => {
+  assert.match(FOG_FS, /c = a; if \(uLook\.x > 0\.5\)/, '原色的不碰顏色'); assert.equal('WAVE_FS' in GLSL, false, '白圈震波移除（R33-1）');
   const rnd = K.rng(8), got = Array.from({ length: 40 }, () => hintStroke(rnd, 430, 932)); for (const s of got) for (const k of [-0.5, 0.5]) { const x = s.x + Math.cos(s.angle) * s.length * k, y = s.y + Math.sin(s.angle) * s.length * k; assert.ok(x > 10 && x < 420 && y > 10 && y < 922, `${x},${y}`); } assert.ok(new Set(got.map(s => Math.round(s.angle * 100))).size > 35);
 });
 test('就緒開場：滿了、怪夠多才開始；每口一聲低鼓；第 4 口才示範；碰了收起示範；放開從第 1 口；收起與出招收乾淨；全程不寫字、不擋點擊（R32、R33）', () => {
@@ -217,9 +221,9 @@ test('就緒開場：滿了、怪夠多才開始；每口一聲低鼓；第 4 �
   const el = tag => { const e = { tag, children: [], parent: null, style: {}, className: '', textContent: '', setAttribute() {}, append(...c) { for (const x of c) { x.remove?.(); x.parent = e; e.children.push(x); } }, prepend(...c) { for (const x of c) { x.remove?.(); x.parent = e; e.children.unshift(x); } }, remove() { if (e.parent) e.parent.children = e.parent.children.filter(c => c !== e); e.parent = null; }, animate() {}, querySelector: q => all(e).find(c => c !== e && `.${c.className}` === q) ?? null }; return e; }, all = e => [e, ...e.children.flatMap(all)];
   const uni = {}, gl = new Proxy({}, { get: (_, k) => (k === 'getProgramParameter' ? () => true : k === 'getUniformLocation' ? (p, n) => n : k === 'uniform1f' ? (n, v) => { uni[n] = v; } : k === 'drawArrays' ? () => { uni.draws = (uni.draws ?? 0) + 1; } : typeof k === 'string' && k === k.toUpperCase() ? 1 : () => ({})) });
   const body = el('body'), beats = [], doc = { body, createElement: el, defaultView: { setTimeout: (fn, ms) => { timers.set(++id, { fn, at: clock + ms }); return id; }, clearTimeout: k => timers.delete(k) } }, r = createReady({ doc, box: () => ({ left: 0, top: 0, w: 430, h: 932 }), eye: () => ({ getBoundingClientRect: () => ({ left: 100, top: 10, width: 40, height: 40 }) }), rnd: K.rng(3), beat: k => beats.push(k), context: () => gl }), hints = () => all(body).filter(e => e.className === 'odin-strike-hint').length; let hinted = 0;
-  const run = ms => { const end = clock + ms; while (clock < end) { tick(50); const h = hints(); r.draw(clock); if (!h && hints()) hinted++; } }; r.sky({ width: 512, height: 512 }, 0.5);
+  const run = ms => { const end = clock + ms; while (clock < end) { tick(50); const h = hints(); r.draw(clock); if (!h && hints()) hinted++; } }; r.sky({ width: 512, height: 512 }, NEBULAE[8]);
   r.set({ level: 0.8, crowd: true }, clock); run(4000); assert.deepEqual([uni.draws, beats.length], [undefined, 0], '沒滿：沒有霧'); r.set({ level: 1, crowd: false }, clock); run(4000); assert.deepEqual([uni.draws, beats.length, r.state().shown], [undefined, 0, true], '怪不夠多：只有金環');
-  r.set({ crowd: true }, clock); run(CREEP.breathMs * 3); assert.deepEqual([beats.join(), hinted], ['0,1,2', 0], '前三口不示範'); assert.ok(uni.draws > 100 && r.state().px < 430 * 932, '霧的解析度比畫面低'); run(CREEP.breathMs * 2); assert.deepEqual([beats.join(), hinted], ['0,1,2,3,4', 2]); r.touch(clock); assert.equal(hints(), 0); run(5000); assert.equal(beats.length, 5, '碰著就不響'); assert.ok(uni.uW <= CREEP.edge + 0.01);
+  r.set({ crowd: true }, clock); run(CREEP.breathMs * 3); assert.deepEqual([beats.join(), hinted], ['0,1,2', 0], '前三口不示範'); assert.ok(uni.draws > 100 && r.state().px < 430 * 932, '霧的解析度比畫面低'); run(CREEP.breathMs * 2); assert.deepEqual([beats.join(), hinted], ['0,1,2,3,4', 2]); { for (let i = 0; i < 400 && !hints(); i++) run(50); assert.equal(hints(), 1); const heard = beats.length; beats.length = Math.min(heard, 5); } r.touch(clock); assert.equal(hints(), 0, '一碰就收起示範'); run(5000); assert.equal(beats.length, 5, '碰著就不響'); assert.ok(uni.uW <= CREEP.edge + 0.01);
   r.rest(clock); run(CREEP.breathMs); assert.equal(beats.at(-1), 0, '放開＝從第 1 口'); r.set({ hidden: true }, clock); run(1000); const n = uni.draws; run(3000); assert.equal(uni.draws, n, '收起'); assert.equal(r.state().px, 1, '不畫就不佔記憶體'); r.set({ hidden: false }, clock); run(2000); assert.equal(beats.at(-1), 0); for (const e of all(body)) { assert.equal(e.textContent, ''); if (e !== body && e.style.cssText) assert.match(e.style.cssText, /pointer-events:none/); } r.leave(); tick(400); assert.deepEqual([body.children.length, r.state().px], [0, 1], '出招後收乾淨');
   assert.ok(BREATH_DRUM.gain.every((g, i) => !i || g > BREATH_DRUM.gain[i - 1]) && BREATH_DRUM.gain.at(-1) < 0.6, '一次比一次重'); assert.deepEqual(HEART_DRUM.gain.map(Boolean), [false, false, false, true, true], '第 4、5 口像心跳');
 });

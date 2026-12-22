@@ -25,7 +25,7 @@ export function projectAt([x, y, z], w, h, mv = Camera.modelView, pr = Camera.pr
   const p = [x + 0.5, -z, y + 0.5], v = [0, 1, 2].map(i => mv[i] * p[0] + mv[4 + i] * p[1] + mv[8 + i] * p[2] + mv[12 + i]), W = pr[3] * v[0] + pr[7] * v[1] + pr[11] * v[2] + pr[15];
   return { x: ((pr[0] * v[0] + pr[4] * v[1] + pr[8] * v[2] + pr[12]) / W * 0.5 + 0.5) * w, y: (0.5 - (pr[1] * v[0] + pr[5] * v[1] + pr[9] * v[2] + pr[13]) / W * 0.5) * h, cell: Math.abs(pr[5] / W) * 0.5 * h, front: W > 0 };
 }
-// options：hud() 要一起被切的介面根元件；nebulae [{ name, url }]；words、digits 招式名稱與中文數字字圖的位址（strike-name.webp、strike-digits.webp）；onHit(targets, line) 回傳這一刀的傷害資料（形狀見 odin-strike-numbers.mjs）；onNumber(q) 每跳一個數字；onCast({ tempo }) 放手出招＝送指令；prey(entity) 這隻算不算可打的一般怪（王、別人正在打的＝false）；npc＝scope tables.npc（天翼怪名單，同 odin-rbl-stage.mjs 給 installTwDamage 的那份）；quality()；audioContext() 頁面已解鎖的 AudioContext
+// options：hud() 要一起被切的介面根元件；nebulae：odin-strike-nebulae.mjs 的 NEBULAE，每張加上 url；words、digits 招式名稱與中文數字字圖的位址（strike-name.webp、strike-digits.webp）；onHit(targets, line) 回傳這一刀的傷害資料（形狀見 odin-strike-numbers.mjs）；onNumber(q) 每跳一個數字；onCast({ tempo }) 放手出招＝送指令；prey(entity) 這隻算不算可打的一般怪（王、別人正在打的＝false）；npc＝scope tables.npc（天翼怪名單，同 odin-rbl-stage.mjs 給 installTwDamage 的那份）；quality()；audioContext() 頁面已解鎖的 AudioContext
 export function installStageStrike(options) {
   const gl = Renderer.gl; let alpha = null, music = null; const twMobs = twMobIds(options.npc);
   const size = () => { const r = Renderer.canvas.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left, top: r.top }; };

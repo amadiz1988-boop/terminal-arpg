@@ -32,39 +32,37 @@ export const FOG_VS = `#version 300 es
 precision highp float; uniform vec2 uRes; out vec2 vP; void main() { vec2 q = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vP = vec2(q.x, 1.0 - q.y) * uRes; gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }`;
 // 長度都換成「短邊 720」的單位（同 creep.py）。uW 霧寬、uOn 濃度、uDeep 世界褪色幾成、uC 角色。只取星雲圖中央的方形：不會露出圓邊與黑角
 export const FOG_FS = `#version 300 es
-precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uSky; uniform vec2 uRes, uC; uniform float uW, uOn, uDeep, uT, uSeed, uTop;
+precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uSky; uniform vec2 uRes, uC; uniform vec3 uTint, uLook; uniform float uW, uOn, uDeep, uT, uSeed; // uLook (柔不柔, 亮度倍率, 取中央多大一塊)；uAim 圖的中心對到畫面哪裡
+uniform vec2 uAim;
 float h(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y); }
 const mat2 TURN = mat2(0.80, 0.60, -0.60, 0.80); // 每層轉一個角度：看不出格子
 float fbm(vec2 p) { vec2 a = TURN * p, b = TURN * a, c = TURN * b; return (n1(a * 6.0) + n1(b * 13.0 + 7.1) * 0.55 + n1(c * 27.0 + 3.7) * 0.30 + n1(TURN * c * 60.0 + 9.2) * 0.16) / 2.01; }
-// ★ 霧的顏色（R34：跟著這一刀的星雲，壓暗、柔一點、底下留少量紫；要改回固定紫色只換這個函式）。s 圖上位置、n 雜訊 0～1；數值照 ref/hue.py own()
+// ★ 霧的顏色（R35、R36）：原色的那幾張直接用原圖的顏色與紋路；調色的那幾張同一張圖、柔一點、最亮不超過 0.74、星點留著（ref/hue6.py fog()）。要改只換這個函式。s 圖上位置、n 雜訊 0～1
 vec3 fogColor(vec2 s, float n) {
-  vec3 a = textureLod(uSky, s, 0.0).rgb, soft = textureLod(uSky, s, 2.6).rgb, star = clamp(a - textureLod(uSky, s, 1.5).rgb - 0.05, 0.0, 1.0); float g = dot(soft, vec3(0.3333)); vec3 c = clamp(g + (soft - g) * 2.3, 0.0, 1.0); float v = max(c.r, max(c.g, c.b));
-  c = c / (v + 1e-3) * 0.62 * pow(clamp(v / uTop, 0.0, 1.0), 0.75) * 0.82 + vec3(0.094, 0.050, 0.165) + star * 1.8; return min((c * 0.92 + vec3(0.102, 0.068, 0.177) * (0.45 + 0.9 * n)) * (0.88 + 0.22 * uDeep), 0.75); }
+  vec3 a = textureLod(uSky, s, 0.0).rgb, c = a; if (uLook.x > 0.5) c = min(textureLod(uSky, s, 1.8).rgb * uLook.y, 0.74) + clamp(a - textureLod(uSky, s, 1.2).rgb - 0.10, 0.0, 1.0) * 1.3;
+  return min((c * 0.92 + uTint * (0.45 + 0.9 * n)) * (0.88 + 0.22 * uDeep), 1.0); }
 void main() {
   float k = 720.0 / min(uRes.x, uRes.y); vec2 P = vP * k, R = uRes * k, e = min(P, R - P); float edge = max(-34.0 * log(exp(-e.x / 34.0) + exp(-e.y / 34.0)), 0.0);
   float raw = 0.62 * fbm(P / 720.0 + vec2(uT * 0.029, uT * 0.021) + uSeed) + 0.38 * fbm(P.yx / 720.0 - vec2(uT * 0.021, uT * 0.029) + uSeed * 1.7 + 5.0), n = 0.5 + 1.75 * (raw - 0.5);
   float m = clamp(1.0 - edge / max(uW * (0.12 + 1.85 * n), 0.5), 0.0, 1.0); m = m * m * (3.0 - 2.0 * m) * uOn; vec2 d = (P - uC * k) * vec2(1.0, 0.86); float q = clamp((length(d) - (110.0 + 90.0 * n)) / 170.0, 0.0, 1.0); m *= q * q * (3.0 - 2.0 * q); // 角色身邊永遠清楚
   if (m < 0.004) { o = vec4(0.0); return; }
-  vec3 c = fogColor((P - 0.5 * R) / max(R.x, R.y) * 0.66 + vec2(sin(uT * 0.35), cos(uT * 0.30)) * 0.010 + 0.5, n);
+  vec3 c = fogColor((P - uAim * k) / max(R.x, R.y) * uLook.z * 0.951 + vec2(sin(uT * 0.35), cos(uT * 0.30)) * 0.010 + 0.5, n);
   o = vec4(c * m, m * 0.95); }`;
 
-// 星雲中央那塊最亮的前 5% 有多亮（飽和加深之後）：每張圖亮度不同，霧要一樣亮。data：RGBA
-export function skyPeak(data) { const all = []; for (let i = 0; i < data.length; i += 4) { const [r, g, b] = [data[i], data[i + 1], data[i + 2]], m = (r + g + b) / 3; all.push(clamp(m + (Math.max(r, g, b) - m) * 2.3, 0, 255) / 255); } all.sort((a, b) => a - b); return Math.max(0.05, all[Math.floor(all.length * 0.95)] ?? 1); }
-
 export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Math.random, beat = () => {}, context = canvas => canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }) }) {
-  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, sky = null, skyFrom = null, skyTop = 1, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0;
+  const view = doc.defaultView, creep = createCreep(); let root = null, canvas = null, gl = null, prog = null, sky = null, skyFrom = null, look = {}, ring = null, level = 0, crowd = false, hidden = false, calm = false, off = null, said = new Set(), last = -1, seed = 0;
   const later = (fn, ms) => view.setTimeout(fn, ms); // 示範收掉、出招後收乾淨：畫面用的，不碰連線
   const make = (css, parent) => { const e = doc.createElement('div'); e.style.cssText = `position:absolute;pointer-events:none;${css}`; parent.append(e); return e; };
   function build() { if (root) return; const b = box(); root = doc.createElement('div'); root.className = 'odin-strike-ready'; root.setAttribute('aria-hidden', 'true'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z}`; (mount?.() ?? doc.body).append(root); if (canvas) root.prepend(canvas); }
   function boot() { // 第一次要畫霧才開；之後留著（不畫時縮成 1×1，不佔記憶體）
     if (canvas) return Boolean(prog); canvas = Object.assign(doc.createElement('canvas'), { width: 1, height: 1 }); canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; build(); root.prepend(canvas); gl = context(canvas); if (!gl) return false;
     const p = gl.createProgram(); for (const [type, src] of [[gl.VERTEX_SHADER, FOG_VS], [gl.FRAGMENT_SHADER, FOG_FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('[odin-strike] fog', gl.getProgramInfoLog(p)); return false; }
-    prog = p; gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); p.at = Object.fromEntries(['uRes', 'uC', 'uW', 'uOn', 'uDeep', 'uT', 'uSeed', 'uTop'].map(k => [k, gl.getUniformLocation(p, k)])); return true;
+    prog = p; gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); p.at = Object.fromEntries(['uRes', 'uC', 'uTint', 'uLook', 'uAim', 'uW', 'uOn', 'uDeep', 'uT', 'uSeed'].map(k => [k, gl.getUniformLocation(p, k)])); return true;
   }
   function stars() { // 星雲圖進貼圖；還沒載到（或載不到）先用一點暗紫頂著，霧照樣有
     if ((!skyFrom && sky) || !prog) return; const fresh = skyFrom; sky ??= gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sky); if (fresh) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, fresh); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([96, 74, 160, 255]));
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1f(prog.at.uTop, fresh ? skyTop : 1); if (fresh) { fresh.width = fresh.height = 1; skyFrom = null; }
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { fresh.width = fresh.height = 1; skyFrom = null; }
   }
   const small = () => { if (canvas && canvas.width > 1) canvas.width = canvas.height = 1; };
   function paintRing() { const el = level > 0 && !hidden ? eye?.() : null, r = el?.getBoundingClientRect?.(), b = box(); if (!r?.width) { ring?.remove(); ring = null; return; } build(); const s = Math.max(r.width, r.height) + 8, awake = level >= 1 && crowd; ring ??= make('border-radius:50%;-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))', root); Object.assign(ring.style, { left: `${r.left - b.left + r.width / 2 - s / 2}px`, top: `${r.top - b.top + r.height / 2 - s / 2}px`, width: `${s}px`, height: `${s}px`, background: awake ? 'rgb(222 208 255)' : `conic-gradient(rgb(255 205 87) ${level * 360}deg,rgb(255 205 87 / 22%) 0)` }); }
@@ -75,14 +73,14 @@ export function createReady({ doc, box, mount, eye, hero = () => null, rnd = Mat
   }
   const noHint = () => root?.querySelector('.odin-strike-hint')?.remove(), wake = t => { if (level >= 1 && crowd && !hidden) { if (creep.mode() !== 'in') { said = new Set(); last = -1; seed = rnd() * 40; } creep.start(t, calm); } else { noHint(); creep.stop(t); } };
   return {
-    sky(image, top = 1) { skyFrom = image; skyTop = top; }, // 這一刀的星雲（小圖）與它最亮處（skyPeak）
+    sky(image, nebula = {}) { skyFrom = image; look = nebula; }, // 這一刀的星雲（小圖）與它的參數（odin-strike-nebulae.mjs）
     set({ level: l = level, crowd: c = crowd, hidden: h = hidden, calm: q = calm } = {}, t) { level = l; crowd = c; hidden = h; calm = q; if (off !== null && level > 0) { view.clearTimeout(off); off = null; } if (creep.mode() !== 'touch') wake(t); paintRing(); }, // 神力、怪夠不夠多、用服務／逛街時收起、省電或減少動態
     touch(t) { noHint(); creep.touch(t); }, // 手指碰了：霧退開
-    rest(t) { creep.stop(t); said = new Set(); last = -1; creep.start(t, calm); wake(t); }, // 沒出招就放開：從第 1 口重新開始
+    rest(t) { wake(t); }, // 沒出招就放開：從第 1 口重新開始
     // 每幀叫一次：畫霧、該響的低鼓、該示範的光。回傳現在的狀態（世界褪色要用 deep）
     draw(t) {
       const c = creep.at(t); if (creep.mode() === 'out' && c.on < 0.004) creep.reset(); if (c.on < 0.004 || c.w < 1) { small(); return c; } if (!boot()) return c; stars();
-      const b = box(), w = Math.round(b.w * READY.scale), h = Math.round(b.h * READY.scale), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const b = box(), w = Math.round(b.w * READY.scale), h = Math.round(b.h * READY.scale), p = hero() ?? { x: b.w / 2, y: b.h / 2 }; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); const u = prog.at; gl.uniform2f(u.uRes, b.w, b.h); gl.uniform2f(u.uC, p.x, p.y); const aim = look.aim ? p : { x: b.w / 2, y: b.h / 2 }; gl.uniform2f(u.uAim, aim.x, aim.y); gl.uniform3f(u.uLook, look.soft ?? 0, look.gain ?? 1, look.zoom ?? 0.68); gl.uniform3fv(u.uTint, look.tint ?? [0, 0, 0]); gl.uniform1f(u.uW, c.w); gl.uniform1f(u.uOn, c.on); gl.uniform1f(u.uDeep, c.deep); gl.uniform1f(u.uT, t / 1000 % 3600); gl.uniform1f(u.uSeed, seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (c.phase === 'in' && c.breath >= 0) { const v = c.ms % (CREEP.breathMs * (CREEP.deep.length + CREEP.hold) + CREEP.backMs + CREEP.restMs) - c.breath * CREEP.breathMs, key = `${Math.floor(c.ms / CREEP.breathMs)}`; if (v >= 1620 && !said.has(key)) { said.add(key); beat(Math.min(c.breath, CREEP.deep.length - 1)); } if (c.breath >= CREEP.hintFrom && v >= 480 && last !== key) { last = key; hint(); } }
       return c;
     },

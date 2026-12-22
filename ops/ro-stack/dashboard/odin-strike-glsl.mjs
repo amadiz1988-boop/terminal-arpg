@@ -34,12 +34,12 @@ vec3 negOf(vec2 p, float g) { float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++
   return mix(NEG_TONE * 0.36, g * NEG_TONE + smoothstep(0.095, 0.175, lap) * vec3(0.165, 0.188, 0.235), inside(p)); }
 vec3 look(vec2 p, float neg) { vec3 c = raw(p); if (neg <= 0.003) return mix(NEG_TONE * 0.36, c, inside(p)); return mix(mix(NEG_TONE * 0.36, c, inside(p)), negOf(p, dot(c, LUM)), neg * (1.0 - uInk * smoothstep(0.93, 1.0, min(c.r, min(c.g, c.b))))); }`;
 // 星雲：圖是圓形取景（四角黑）。nebQ：畫面上離中心 q（css px）→ 圖上位置，uNebM 帶這一刀隨機的旋轉、倍率、左右翻轉，uNebO 取景中心（strike.mjs frameNebula 挑過的）；
-// 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：飽和 1.45、亮的更亮，再用自己的亮度當鑰匙把暗部壓成黑（v5.py neb2＋sky）；uTint 這一刀的曝光與小幅色調偏移。
+// 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：亮的更亮，再用自己的亮度當鑰匙把暗部壓成黑（v5.py neb2＋sky）；不動顏色；uTint 這一刀的曝光。
 const SPACE_FN = `
-uniform sampler2D uNeb; uniform mat2 uNebM; uniform vec2 uNebO; uniform vec3 uTint;
+uniform sampler2D uNeb; uniform mat2 uNebM; uniform vec2 uNebO; uniform vec3 uTint; // 顏色保持原樣（R36）：只調曝光、把暗部壓成黑
 vec3 nebQ(vec2 q) { vec2 c = uNebM * q + uNebO; return textureLod(uNeb, c + 0.5, 0.0).rgb * smoothstep(0.492, 0.44, length(c)); }
 vec3 nebAt(vec2 u) { u = abs(u); u = 1.0 - abs(1.0 - mod(u, 2.0)); return textureLod(uNeb, 0.5 + (u - 0.5) * 0.66, 0.0).rgb; }
-vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); c = max(m + (c - m) * 1.5, 0.0) * clamp(0.62 + m * 1.5, 0.6, 1.5); return c * clamp((m - 0.16) * 2.3, 0.02, 1.05); }
+vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); c = c * clamp(0.62 + m * 1.5, 0.6, 1.5); return c * clamp((m - 0.16) * 2.3, 0.02, 1.05); }
 vec3 sky(vec2 u) { return key(nebAt(u)); }`;
 
 export const STILL_FS = `${LINE}${HASH}${SCENE}
@@ -50,7 +50,7 @@ void main() { vec2 c = 0.5 * uRes; o = vec4(look(c + (vP - uShift - c) / uZoom, 
 // 大片深黑，亮部集中在刀口後面（band）。uLayers 3 全部、1 只留星雲＋遠星。uShade 板子的落影。
 export const SPACE_FS = `${LINE}${HASH}${SPACE_FN}
 in vec2 vP; out vec4 o;
-uniform float uTime, uZ, uGlow, uLayers, uWide, uGain; uniform vec2 uPar;
+uniform float uTime, uZ, uGlow, uLayers, uWide, uGain; uniform vec2 uPar; uniform vec3 uTone;
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 vec3 stars(vec2 q, float cell, float many, float size, float cross) {
   vec2 g = q / cell, id = floor(g); float r = h21(id); if (r > many) return vec3(0.0);
@@ -67,19 +67,19 @@ void main() {
     col *= 1.0 - 0.88 * dust; col += stars(q * (1.0 - 0.24 * uZ) + uPar * 30.0 + 91.0, 50.0, 0.40, 1.0, 0.7); }
   if (uLayers > 2.5) { vec3 c = nebAt((rot(0.9) * q * (0.27 - 0.10 * uZ) + uPar * 60.0) * k + vec2(0.72, 0.36));
     col += max(c - 0.44, 0.0) * vec3(0.95, 0.74, 1.15) * band * 0.9; col += stars(q * (1.0 - 0.46 * uZ) + uPar * 74.0 + 37.0, 164.0, 0.34, 2.0, 1.0) * 1.1; }
-  col += vec3(0.55, 0.48, 0.80) * exp(-abs(dl) / 24.0) * uGlow;
+  col += uTone * 0.66 * exp(-abs(dl) / 24.0) * uGlow;
   o = vec4(1.0 - exp(-1.3 * col * uGain), 1.0); }`; // 亮部柔和收住，不過曝成一片白
 
 // 斷：一截板子（整個畫面大小的矩形，外擴一圈），著色器裡沿刀弧撕掉。uSide ±1；uOpen 中段張開多寬；uFront 裂到哪（u，從起筆那頭跑到另一頭）；uNegR 負片留多寬。
 // uTear：順刀向的不對稱鋸齒（strike.mjs tearRow 照 v5.py tear 產生，每刀不同），一列一側。
 const PLATE_FN = `
-uniform sampler2D uTear; uniform float uOpen, uNegR, uTearPx, uSeed;
+uniform sampler2D uTear; uniform vec3 uTone; uniform float uOpen, uNegR, uTearPx, uSeed;
 // 順著刀向拉長的雜訊（v5.py blur_dir）：一道道鋒利殘影，不是墨漬
 float streak(float d, float u, float row, float len, float s) { float r = floor(d / row), x = u / len * 6.0 + h11(r + s) * 90.0, i = floor(x); return mix(h21(vec2(r, i + s)), h21(vec2(r, i + 1.0 + s)), x - i) * 2.0 - 1.0; }
 float tearAt(float u, float side) { return textureLod(uTear, vec2((u + 0.3) / 1.6, side > 0.0 ? 0.75 : 0.25), 0.0).r * uTearPx; }
 // dd 離撕裂邊多遠、d／u 刀線座標：負片留多少
 float negAt(float dd, float d, float u) { float n = exp(-max(dd - 11.0, 0.0) / uNegR), nz = 0.42 * streak(d, u, 3.9, 0.55, 1.0 + uSeed) + 0.78 * streak(d, u, 9.4, 0.95, 5.0 + uSeed) + 0.55 * streak(d, u, 25.0, 1.7, 9.0 + uSeed); return clamp((n * 1.5 - 0.50 + nz * 0.30) * 7.0, 0.0, 1.0); }
-vec3 rimAt(float dd, float mx, float side) { float b = (mx - 0.5) / 0.3; vec3 c = exp(-b * b) * step(4.0, dd) * vec3(0.33, 0.34, 0.54) * step(uNegR, 900.0) + exp(-max(dd, 0.0) / 0.9) * 1.15 + exp(-max(dd, 0.0) / 6.6) * vec3(0.22, 0.20, 0.40);
+vec3 rimAt(float dd, float mx, float side) { float b = (mx - 0.5) / 0.3; vec3 c = exp(-b * b) * step(4.0, dd) * vec3(0.33, 0.34, 0.54) * step(uNegR, 900.0) + exp(-max(dd, 0.0) / 0.9) * 1.15 + exp(-max(dd, 0.0) / 6.6) * uTone * 0.32;
   float f = smoothstep(2.6, 0.6, dd); return c + (side > 0.0 ? vec3(0.30, 0.0, 0.0) : vec3(0.0, 0.0, 0.36)) * f; }`; // 燒痕邊的亮、撕裂邊的白熱線與冷紫暈、極細色散
 
 export const HALF_VS = `${LINE}
@@ -204,10 +204,10 @@ export const SEAM_VS = `#version 300 es
 precision highp float; in vec2 aPos; in float aV, aW; uniform vec2 uRes; out float vV, vW; out vec2 vP;
 void main() { vV = aV; vW = aW; vP = aPos; gl_Position = vec4(aPos.x / uRes.x * 2.0 - 1.0, 1.0 - aPos.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const SEAM_FS = `#version 300 es
-precision highp float; in float vV, vW; in vec2 vP; out vec4 o; uniform float uK, uHalf, uTime; uniform vec2 uRes; uniform sampler2D uNeb;
+precision highp float; in float vV, vW; in vec2 vP; out vec4 o; uniform float uK, uHalf, uTime; uniform vec2 uRes; uniform vec3 uTone; uniform sampler2D uNeb;
 void main() { float a = abs(vV) * uHalf, w = vW, on = smoothstep(0.15, 1.2, w), px = fwidth(a) + 1e-3, in_ = smoothstep(w + px, w - px, a) * on, d = max(a - w, 0.0); vec2 q = (vP - 0.5 * uRes) / max(uRes.x, uRes.y) * 0.66 + vec2(sin(uTime * 0.9), cos(uTime * 0.7)) * 0.03;
-  vec3 neb = min(textureLod(uNeb, q + 0.5, 0.0).rgb * 1.6 + vec3(0.07, 0.04, 0.16), 1.0), core = vec3(1.0) * exp(-a * a / (0.05 * w * w + 0.35)) * 0.95, rim = vec3(0.92, 0.90, 1.0) * exp(-pow((a - w - 0.6) / 1.0, 2.0));
-  vec3 glow = vec3(0.50, 0.40, 1.0) * (exp(-d / 4.5) * 0.62 + exp(-d / 13.0) * 0.30) * (0.9 + 0.1 * sin(uTime * 19.0)) * smoothstep(1.0, 0.7, abs(vV)) * smoothstep(0.0, 2.2, w); // 光暈（起筆端跟著收尖）
+  vec3 neb = min(textureLod(uNeb, q + 0.5, 0.0).rgb * 1.6 + uTone * 0.09, 1.0), core = vec3(1.0) * exp(-a * a / (0.05 * w * w + 0.35)) * 0.95, rim = vec3(0.92, 0.90, 1.0) * exp(-pow((a - w - 0.6) / 1.0, 2.0));
+  vec3 glow = uTone * 0.92 * (exp(-d / 4.5) * 0.62 + exp(-d / 13.0) * 0.30) * (0.9 + 0.1 * sin(uTime * 19.0)) * smoothstep(1.0, 0.7, abs(vV)) * smoothstep(0.0, 2.2, w); // 光暈（起筆端跟著收尖）
   o = vec4(mix(glow, neb + core, in_) + rim * on, in_) * uK; }`;
 // 大招就緒、霧往中間靠的時候：四周的世界褪色變暗（最多褪 75%、暗 50%），角色身邊保持原色，畫面極慢地推近（最多 1.03 倍）。uDeep 幾成；uMix 0＝沒有畫面副本，只壓暗
 export const VEIL_FS = `#version 300 es
