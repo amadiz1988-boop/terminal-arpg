@@ -507,6 +507,29 @@ const primeLookBeforeHero = async page => {
   const first = fadesInFromBlack(await frames(page, 1296), 'prime 後先更新外觀再開眼');
   assert.deepEqual([first.loads, first.hero], [1, [100, 100]], `之後 base 照常建主角、不重載 ${JSON.stringify(first)}`);
 };
+// g211-swarm-ready：關著的那段時間、剛打開的卡頓都不是「慢」：畫面增強（降了不回升）、怪群上限都不降級。這頁的地圖沒有地形，原廠畫地面那一步會丟錯、不管它，要的是它前面的量測。
+const reopenNotSlow = async page => {
+  await openOnA(page);
+  await page.evaluate(async () => {
+    const [E, G, D, R] = await Promise.all(['Renderer/EntityManager.js', 'Renderer/Map/Ground.js', 'Renderer/Effects/Damage.js', 'Renderer/Renderer.js'].map(p => import('/vendor/rbl/' + p).then(m => m.default))), render = E.render;
+    E.render = function (gl, view, projection, fog, ...rest) { const out = render.call(this, gl, view, projection, fog, ...rest); try { G.render(gl, view, projection, null, { exist: false, near: 1, far: 2, color: [0, 0, 0] }, { direction: [-0.5, -0.7, -0.5] }); } catch { /* 沒有地形 */ } D.render(gl, view, projection, fog, R.tick); return out; };
+    window.levels = async () => [window.stage.diagnostics().gfx.level, (await import('/odin-mob-swarm.mjs')).MOB_SWARM.last.state().level, window.stage.diagnostics().gfx.frame];
+  });
+  await tick(page, 5000);
+  const [gfx, mobs, frame] = await page.evaluate(() => window.levels());
+  assert.deepEqual([gfx, mobs, frame > 200], [1, 0, true], `nonvacuous: 兩支都在量 ${frame}`);
+  await page.evaluate(() => { window.eye.close(); window.autoBase = false; });
+  await page.clock.fastForward(8000);
+  await page.click('#odinEyeToggle');
+  await page.evaluate(() => window.base('prt_fild08', 180, 360));
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(900); // 剛打開的卡頓：連續幾格 0.9 秒
+  await tick(page, 160);
+  const after = await page.evaluate(() => window.levels());
+  assert.deepEqual([after[0], after[1], after[2] > frame], [1, 0, true], `關眼再開之後沒有降級 ${JSON.stringify(after)}`);
+  await tick(page, 3000); for (let i = 0; i < 6; i++) await page.clock.fastForward(1000); // 真的一直卡（1 fps）：兩支都要降
+  const slow = await page.evaluate(() => window.levels());
+  assert.ok(slow[0] > 1 && slow[1] > 0, `真的卡就要降 ${JSON.stringify(slow)}`);
+};
 const primeUnknown = async page => {
   await openOnA(page);
   await page.evaluate(() => window.stage.prime('xmas'));
@@ -535,10 +558,12 @@ const BAD = {
   // ready()／waiting() 都先被 behind 擋住，behind 解除時 Legacy 已畫過這次的畫面；travel 黑幕（behind=false 的唯一路）只在眼開著時才有。
   // 探針（logs/smooth-stale-probe.log）：原碼與變異 base 後 ready() 逐幀完全相同。#840 head 1a4ea8637 同樣存活。程式那行保留（behind 之外的保險）。
   // staleFrameAtBase: [mutant(STAGE, 'if (parked) drawn = 0;', ''), null, reopen],
+  reopenIsSlowGfx: [mutant(STAGE, 'gfx?.hold(); mobSwarm.rest(); }', 'mobSwarm.rest(); }'), null, reopenNotSlow],
+  reopenIsSlowMobs: [mutant(STAGE, 'gfx?.hold(); mobSwarm.rest(); }', 'gfx?.hold(); }'), null, reopenNotSlow],
   parkedForever: [mutant(STAGE, '    parked = false;\n    if (occluderWas === null)', '    if (occluderWas === null)'), null, reopen],
   freesWhenVisible: [mutant(STAGE, 'if (parked && (played || globalThis.document?.hidden)) parkTimer', 'if (parked) parkTimer'), null, primeVisibleKept], // D31 R3：錨點隨程式改，預載看得見不放
   visibleNeverFrees: [mutant(STAGE, '(played || globalThis.document?.hidden)', 'globalThis.document?.hidden'), null, closeWhileVisible],
-  playedNeverSet: [mutant(STAGE, 'if (parked) drawn = 0; played = true;', 'if (parked) drawn = 0;'), null, closeWhileVisible],
+  playedNeverSet: [mutant(STAGE, 'mobSwarm.rest(); } played = true;', 'mobSwarm.rest(); }'), null, closeWhileVisible],
   primeKeepsPlayed: [mutant(STAGE, 'played = false; armPark(); looks', 'armPark(); looks'), null, primeVisibleKept],
   primeKeepsTimer: [mutant(STAGE, 'played = false; armPark(); looks', 'played = false; looks'), null, primeVisibleKept],
   hiddenCloseNoTimer: [mutant(STAGE, 'BGM.stop(); armPark(); }', 'BGM.stop(); }'), null, closeWhileHidden],
@@ -587,7 +612,7 @@ const BAD = {
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {
-  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, exploreDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileVisible], [null, primeVisibleKept], [null, closeWhileHolding], [null, primeThenBase], [null, baseWhilePriming], [null, otherBaseWhilePriming], [null, primeClosed], [null, primeUnknown], [null, primeFresh], [null, primeLookBeforeHero]]) {
+  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, reopenNotSlow], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, exploreDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileVisible], [null, primeVisibleKept], [null, closeWhileHolding], [null, primeThenBase], [null, baseWhilePriming], [null, otherBaseWhilePriming], [null, primeClosed], [null, primeUnknown], [null, primeFresh], [null, primeLookBeforeHero]]) {
     if (process.env.ODIN_SMOOTH_ONLY && process.env.ODIN_SMOOTH_ONLY !== check.name) continue;
     const t0 = Date.now();
     await eye(server, null, setup, check);

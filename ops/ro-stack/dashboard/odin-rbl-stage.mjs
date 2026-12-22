@@ -569,7 +569,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (!teleport) ready = false;
     Background.reveal = !teleport || parked; // nothing of this map is on the screen: its first frame comes up from black, with no fade to black first
     Background.cut = immersive.on(); // R20: 沉浸模式 cuts a same-map teleport, no black fade (Background.remove: a reveal - another map, a parked one - goes first); the god view keeps upstream's
-    if (parked) drawn = 0; played = true; // the kept map is shown again only once Legacy has drawn this session's frame
+    if (parked) { drawn = 0; gfx?.hold(); mobSwarm.rest(); } played = true; // the kept map is shown again only once Legacy has drawn this session's frame
     parked = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
     GraphicsSettings.occluderFade = 'dither';
