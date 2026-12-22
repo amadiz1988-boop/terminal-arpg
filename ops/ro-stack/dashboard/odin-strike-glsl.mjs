@@ -34,12 +34,12 @@ vec3 negOf(vec2 p, float g) { float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++
   return mix(NEG_TONE * 0.36, g * NEG_TONE + smoothstep(0.095, 0.175, lap) * vec3(0.165, 0.188, 0.235), inside(p)); }
 vec3 look(vec2 p, float neg) { vec3 c = raw(p); if (neg <= 0.003) return mix(NEG_TONE * 0.36, c, inside(p)); return mix(mix(NEG_TONE * 0.36, c, inside(p)), negOf(p, dot(c, LUM)), neg * (1.0 - uInk * smoothstep(0.93, 1.0, min(c.r, min(c.g, c.b))))); }`;
 // 星雲：圖是圓形取景（四角黑）。nebQ：畫面上離中心 q（css px）→ 圖上位置，uNebM 帶這一刀隨機的旋轉、倍率、左右翻轉，uNebO 取景中心（strike.mjs frameNebula 挑過的）；
-// 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：亮的更亮，再用自己的亮度當鑰匙把暗部壓成黑（v5.py neb2＋sky）；不動顏色；uTint 這一刀的曝光。
+// 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：亮的更亮、最暗的地方壓成黑（同 strike.mjs frameNebula 的算式）；不動顏色；uTint 這一刀的曝光。
 const SPACE_FN = `
 uniform sampler2D uNeb; uniform mat2 uNebM; uniform vec2 uNebO; uniform vec3 uTint; // 顏色保持原樣（R36）：只調曝光、把暗部壓成黑
 vec3 nebQ(vec2 q) { vec2 c = uNebM * q + uNebO; return textureLod(uNeb, c + 0.5, 0.0).rgb * smoothstep(0.492, 0.44, length(c)); }
 vec3 nebAt(vec2 u) { u = abs(u); u = 1.0 - abs(1.0 - mod(u, 2.0)); return textureLod(uNeb, 0.5 + (u - 0.5) * 0.66, 0.0).rgb; }
-vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); c = c * clamp(0.62 + m * 1.5, 0.6, 1.5); return c * clamp((m - 0.16) * 2.3, 0.02, 1.05); }
+vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); return c * clamp(0.80 + m, 0.8, 1.6) * clamp((m - 0.05) * 3.0, 0.06, 1.0); }
 vec3 sky(vec2 u) { return key(nebAt(u)); }`;
 
 export const STILL_FS = `${LINE}${HASH}${SCENE}
@@ -61,7 +61,7 @@ vec3 stars(vec2 q, float cell, float many, float size, float cross) {
 void main() {
   vec2 q = vP - 0.5 * uRes, k = 1.0 / uRes, at = lineAt(vP).xy; float u = at.x, dl = at.y, w = uWide;
   float band = exp(-dl * dl / (w * w)) * (0.62 + 0.38 * sin(u * 5.1 + 0.6) * sin(u * 11.0 + 2.0));
-  vec3 col = vec3(0.004, 0.005, 0.014) + key(nebQ(q * (1.0 - 0.05 * uZ) + uPar * 6.0)) * (0.16 + 1.45 * band);
+  vec3 col = vec3(0.004, 0.005, 0.014) + key(nebQ(q * (1.0 - 0.05 * uZ) + uPar * 6.0)) * (0.36 + 1.25 * band);
   col += stars(q * (1.0 - 0.10 * uZ) + uPar * 10.0, 16.0, 0.30, 0.6, 0.0) * 0.8;
   if (uLayers > 1.5) { vec3 c = nebAt((rot(-0.7) * q * (0.46 - 0.09 * uZ) + uPar * 26.0) * k + vec2(0.31, 0.62)); float dust = smoothstep(0.26, 0.07, dot(c, vec3(0.34)));
     col *= 1.0 - 0.88 * dust; col += stars(q * (1.0 - 0.24 * uZ) + uPar * 30.0 + 91.0, 50.0, 0.40, 1.0, 0.7); }

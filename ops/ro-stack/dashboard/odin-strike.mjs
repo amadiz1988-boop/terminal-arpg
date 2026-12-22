@@ -184,7 +184,7 @@ export function runeAt(r, L, ms) { // 這一刻這個字畫在哪；沒出現＝
 }
 
 // ---- 星雲取景 ----
-// thumb：{ size, m } 縮圖的平均亮度（0～1）。隨機旋轉、倍率、翻轉、位置；過濾：刀口後面要有亮部、畫面至少四成深黑、不能有一大塊過曝；太亮的圖每 8 次降一級曝光再抽；抽 tries 次取第一個合格的（都不合格＝取分數最高）
+// thumb：{ size, m } 縮圖的平均亮度（0～1）。隨機旋轉、倍率、翻轉、位置；過濾：刀口後面要有亮部、畫面至少三成深黑（星雲調亮後由四成放寬）、不能有一大塊過曝；太亮的圖每 8 次降一級曝光再抽；抽 tries 次取第一個合格的（都不合格＝取分數最高）
 export function frameNebula(thumb, L, rnd, tries = 80) {
   const R = Math.hypot(L.W, L.H) / 2, w = 0.23 * Math.min(L.W, L.H) * 2, dist = []; let best = null; for (let gy = 0.5; gy < 22; gy++) for (let gx = 0.5; gx < 12; gx++) dist.push(onLine(L, L.W * gx / 12, L.H * gy / 22).d);
   for (let i = 0; i < tries; i++) {
@@ -192,10 +192,10 @@ export function frameNebula(thumb, L, rnd, tries = 80) {
     let cell = 0, dark = 0, all = 0, lit = 0, near = 0, burnt = 0;
     for (let gy = 0.5; gy < 22; gy++) for (let gx = 0.5; gx < 12; gx++) {
       const x = L.W * gx / 12, y = L.H * gy / 22, qx = x - L.W / 2, qy = y - L.H / 2, tx = Math.floor((M[0] * qx + M[2] * qy + o[0] + 0.5) * thumb.size), ty = Math.floor((M[1] * qx + M[3] * qy + o[1] + 0.5) * thumb.size);
-      const m = (thumb.m[ty * thumb.size + tx] ?? 0) * expo, d = dist[cell++], band = Math.exp(-d * d / (w * w)), v = m * clamp(0.62 + m * 1.5, 0.6, 1.5) * clamp((m - 0.16) * 2.3, 0.02, 1.05) * (0.16 + 1.2 * band);
-      all++; if (v < 0.07) dark++; if (v > 0.85) burnt++; if (Math.abs(d) < 0.14 * Math.min(L.W, L.H)) { near++; lit += v; }
+      const m = (thumb.m[ty * thumb.size + tx] ?? 0) * expo, d = dist[cell++], band = Math.exp(-d * d / (w * w)), v = m * clamp(0.80 + m, 0.8, 1.6) * clamp((m - 0.05) * 3, 0.06, 1) * (0.36 + 1.05 * band); // 同著色器 key、band
+      all++; if (v < 0.07) dark++; if (v > 0.95) burnt++; if (Math.abs(d) < 0.14 * Math.min(L.W, L.H)) { near++; lit += v; }
     }
-    const f = { M, o, expo, dark: dark / all, lit: lit / Math.max(1, near), tries: i + 1 }; f.burnt = burnt / all; f.ok = f.dark >= 0.4 && f.lit >= 0.17 && f.burnt <= 0.03; f.score = Math.min(f.dark, 0.55) + 2.2 * Math.min(f.lit, 0.25) - 3 * f.burnt;
+    const f = { M, o, expo, dark: dark / all, lit: lit / Math.max(1, near), tries: i + 1 }; f.burnt = burnt / all; f.ok = f.dark >= 0.3 && f.lit >= 0.20 && f.burnt <= 0.05; f.score = Math.min(f.dark, 0.55) + 2.2 * Math.min(f.lit, 0.25) - 3 * f.burnt;
     if (f.ok) { best = f; break; } if (!best || f.score > best.score) best = f;
   }
   return best;
