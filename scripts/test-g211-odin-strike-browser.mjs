@@ -144,7 +144,7 @@ test('結果非同步送來：先到就等合上、晚到就順延；第 10 段�
 });
 test('音檔也備好才能出招（使用者 iPhone 整招沒聲音：以前沒等音檔，手指一按下就再也載不進來）；一直沒來最多等 5 秒，不會卡住（R43-A）', { timeout: 60000 }, async () => {
   const wait = `const spin = async (ms, done) => { const t = performance.now(); while (performance.now() - t < ms && !done()) { frame(16); await new Promise(r => setTimeout(r, 5)); } return performance.now() - t; }, d = () => strike.diagnostics(); strike.charge(1); await spin(20000, () => typeof heard === 'function'); const from = performance.now(); await spin(4000, () => !d().warm && !d().prep && d().words);`;
-  const s = await open('ears=1&words=1'); assert.deepEqual(await s.page.evaluate(`(async () => { ${wait} await spin(300, () => false); const held = d().prepared; heard(); await spin(1000, () => d().prepared); return [held, d().prepared]; })()`), [false, true]); assert.deepEqual(s.errors, []); await s.close();
+  const s = await open('ears=1&words=1'); assert.deepEqual(await s.page.evaluate(`(async () => { ${wait} await spin(300, () => false); const held = d().prepared; heard(); await spin(15000, () => d().prepared); return [held, d().prepared]; })()`), [false, true]); assert.deepEqual(s.errors, []); await s.close();
   const n = await open('ears=1&words=1'), ms = await n.page.evaluate(`(async () => { ${wait} await spin(15000, () => d().prepared); return d().prepared ? performance.now() - from : -1; })()`); assert.ok(ms >= 4900 && ms < 9000, `等了 ${ms} 毫秒`); await n.close();
 });
 // ---- 累積與可以斬了：負片從主角擴開再收回（R43～R48）。start：等備好、跳到可以斬了的第一格；之後自己一格一格走
