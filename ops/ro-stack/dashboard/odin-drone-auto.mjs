@@ -8,14 +8,14 @@ import { createRail, railAt, railStep } from './odin-rail.mjs';
 
 export const AUTO = Object.freeze({
   openKey: 'ghost-island.drone-auto-open.v1', openKeep: 3, // 本機記住最近 3 次的開場主體，下次避開（不送伺服器）
-  yawRate: 10, yawAccel: 4, pitchRate: 8, pitchAccel: 4, // 防暈上限（g211-drone-cine GUIDE §3：偏航 10°/s、俯仰 8°/s，不放寬）；加速度 4＝2～2.5 秒才到最快
-  flow: 0.5, vMin: 1.2, vMax: 26, ramp: 2.2, // 速度＝0.5 × 離主體多遠（實飛的縮放約 20～40%／秒，參考影片 25～75%）；從停到全速 2.2 秒
+  yawRate: 7, yawAccel: 3, pitchRate: 6, pitchAccel: 3, // 防暈上限 g211-drone-cine GUIDE §3 是偏航 10°/s、俯仰 8°/s，這裡再收到 7／6（直式一秒轉 7° 已是三分之一個畫面）；加速度 3＝2 秒多才到最快
+  flow: 0.4, vMin: 1.2, vMax: 21, ramp: 2.2, // 速度＝0.4 × 離主體多遠（實飛的縮放約 20～40%／秒，參考影片 25～75%）；從停到全速 2.2 秒
   climb: 7, climbAccel: 3, // 升降每秒幾格、加速度
   // 貼地時另限 5＋0.7×離地高（屋頂高度一秒約 12 格，看得清楚也閃得開）
   low: 3.4, lowV: 6.5, // 貼街：離地 3.4 格（行人頭上一點；手動版下限 2 格＋餘量）、每秒 6.5 格
   far: 60, near: 34, farBy: 30, nearBy: 22, // 遠景／近景的門檻（鏡頭到主體幾格）；超過 30 秒沒遠景、22 秒沒近景就優先排
   blank: 3, // 俯仰比不露白下限多留幾度
-  lead: 6, step: 6, tries: 40, keep: 3, // 剩 6 秒時開始排下一招；每幀走 6 步（剩 2.5 秒時 18 步）；最多試 40 個候選、收滿 3 個就挑
+  lead: 6, rate: 420, tries: 40, keep: 3, // 剩 6 秒時開始排下一招；每秒走 420 步（60 fps 一幀 7 步；剩 2.5 秒時三倍）；最多試 40 個候選、收滿 3 個就挑
   weight: { push: 7, wide: 4, orbit: 1.5, rise: 3, drop: 2, street: 4, gate: 6, follow: 6 },
   log: 60,
 });
@@ -103,15 +103,16 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
   }
   const all0 = w.box(-Infinity), mid = [(all0.x0 + all0.x1) / 2, (all0.y0 + all0.y1) / 2];
   const recent = (key, n) => log.slice(-n).filter(r => r.kind === key || r.subject === key).length;
+  // 下一個主體：重要的、近的、不用轉頭的優先，剛拍過的少抽；這一輪一直排不出來就放寬轉頭
   const nextSubject = (e, yaw, except, fails) => pick(subs.filter(s => s !== except || subs.length === 1).map(s => {
     const d = Math.hypot(s.x - e[0], s.y - e[1]), off = Math.abs(turn(yaw, lookAt(e, eyeOn(s)).yaw));
-    return [[0, 1, 2.2, 4][s.tier] * 0.25 ** recent(s.label, 5) * 0.5 ** (fails[s.label] ?? 0) * Math.exp(-off / 20) * Math.exp(-d / 160) + 1e-6, s];
+    return [[0, 0.6, 2.2, 5][s.tier] * 0.25 ** recent(s.label, 5) * 0.5 ** (fails[s.label] ?? 0) * Math.exp(-off / (18 + 5 * Object.values(fails).reduce((n, x) => n + x, 0))) * Math.exp(-d / 160) + 1e-6, s];
   }));
-  const farthest = () => { const b = w.box(w.ground(...eyeOn(subs[0])) + 30); return clamp(0.62 * Math.min(b.x1 - b.x0, b.y1 - b.y0), 34, 112); };
+  const farthest = () => { const b = w.box(w.ground(...eyeOn(subs[0])) + 30); return clamp(0.66 * Math.min(b.x1 - b.x0, b.y1 - b.y0), 34, 130); };
 
   // 一招的候選：wps 帶路點、look(k, p) 第 k 秒看哪裡、s 主體、v 速度上限、must 一定要走完、max 最多幾秒
   function draft(from, fails) {
-    const e = from.q, s0 = now && now.s.kind !== 'gate' && now.s.kind !== 'walker' && recent(now.s.label, 4) < 4 ? now.s : null, d0 = s0 ? Math.hypot(s0.x - e[0], s0.y - e[1]) : Infinity, t = rail.end(), low = e[2] - w.ground(e[0], e[1]) < 20;
+    const e = from.q, s0 = now && now.s.kind !== 'gate' && now.s.kind !== 'walker' && recent(now.s.label, 4) < 3 ? now.s : null, d0 = s0 ? Math.hypot(s0.x - e[0], s0.y - e[1]) : Infinity, t = rail.end(), low = e[2] - w.ground(e[0], e[1]) < 20;
     const W = AUTO.weight, wantFar = t - farAt > AUTO.farBy, wantNear = t - nearAt > AUTO.nearBy, since = log.length - 1 - log.findLastIndex(r => r.kind === 'wide'), walkers = recent('follow', 6) ? [] : w.walkers().filter(o => Math.hypot(o.x - e[0], o.y - e[1]) < 60);
     const s1 = nextSubject(e, from.q[3], s0, fails), near = gates.filter(g => Math.hypot((g.x0 + g.x1) / 2 - e[0], (g.y0 + g.y1) / 2 - e[1]) < 70), damp = k => 0.35 ** (fails[k] ?? 0) * (k === 'wide' ? 1 : recent(k, 2) > 1 ? 0 : 0.3 ** recent(k, 3) * 0.75 ** recent(k, 8)); // 用過的少抽；拉遠是節奏，不降
     const can = [['wide', t < 5 || (d0 < AUTO.far && since > 0) ? W.wide * (wantFar || since >= 2 ? 8 : 0.4) : 0], ['push', W.push * (since === 0 ? 1 : 0.3)], ['orbit', s0 && d0 < 2.6 * closeTo(s0) ? W.orbit : 0],
@@ -122,14 +123,15 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
     const go = (kind, s, p, more) => { if (p) return { kind, s, wps: Array.isArray(p[0]) ? p : [p], look: on(s), ...more }; miss(kind, s); return null; };
     if (kind === 'wide') { // 從現在的主體往後拉；那個主體在這裡拉不開（貼地圖邊）就換一個看
       const d = farthest(); let s = null, p = null;
-      for (const [x, side, near] of [[t < 5 || !s0 || d0 > 45 ? s1 : s0, 14, 0.7], [s0 ?? s1, 75, 0.58], [nextSubject(e, from.q[3], s1, fails), 60, 0.58]]) if ((p = stand(s = x, [bearing(x, e) - side, bearing(x, e) + side], [d * near, d], [12, 46]))) break;
+      const x0 = t < 5 || !s0 || d0 > 45 ? s1 : s0; // 先試看得到天際線的低角度，放不下（會露白）才從高處往下看
+      for (const [x, side, near, high] of [[x0, 16, 0.75, 24], [x0, 45, 0.7, 30], [s0 ?? s1, 75, 0.58, 46], [nextSubject(e, from.q[3], s1, fails), 60, 0.58, 46]]) if ((p = stand(s = x, [bearing(x, e) - side, bearing(x, e) + side], [d * near, d], [10, high]))) break;
       return go(kind, s, p, { max: 13 });
     }
     if (kind === 'push') { const s = s0 && d0 > 45 && R.next() < 0.25 ? s0 : s1; const d = closeTo(s); return go(kind, s, stand(s, arc(s, 26), [d, d * 1.3], [6, 26]), { max: 15 }); }
     if (kind === 'orbit') { // 繞到「下一個主體剛好在這個主體後面」的那一側停：接下去推過去不用轉頭
       const th = bearing(s0, e), to = turn(th, bearing(s1, [s0.x, s0.y])), dir = Math.abs(to) > 150 ? Math.sign(R.next() - 0.5) || 1 : Math.sign(to) || 1, sweep = clamp(Math.abs(to), 35, 70), d = clamp(d0, closeTo(s0) * 0.75, closeTo(s0) * 1.6), ph = R.range(12, 32);
       const ring = Array.from({ length: Math.ceil(sweep / 18) }, (_, k) => fit(spot(s0, th + dir * 18 * (k + 1), d, ph)));
-      return go(kind, s0, ring.every(p => { const l = lookAt(p, eyeOn(s0)); return w.clear(p, l.yaw, l.pitch + 1); }) ? ring : null, { v: d * 6.5 * DEG, max: 13 });
+      return go(kind, s0, ring.every(p => { const l = lookAt(p, eyeOn(s0)); return w.clear(p, l.yaw, l.pitch + 1); }) ? ring : null, { v: d * 5 * DEG, max: 14 });
     }
     if (kind === 'rise') { const d = clamp(d0, closeTo(s0), 40), th = bearing(s0, e); return go(kind, s0, stand(s0, [th - 25, th + 25], [d * 0.9, d * 1.1], [34, 48]), { v: 7, max: 11 }); }
     if (kind === 'drop') { const s = d0 < 70 && s0 && R.next() < 0.4 ? s0 : s1, d = closeTo(s) * 1.25, high = stand(s, arc(s, 40), [d, d * 1.25], [34, 46]), th = high && bearing(s, high), foot = high && stand(s, [th - 12, th + 12], [d, d], [4, 12]); return go(kind, s, foot && [high, foot], { max: 16 }); }
@@ -194,7 +196,7 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
       [vy] = railStep([vy], [ease(turn(yaw, want[k - 1].yaw), turn(want[k - 1].yaw, want[k].yaw), AUTO.yawRate, AUTO.yawAccel)], AUTO.yawAccel); yaw += vy;
       out.push([...path[k - 1], yaw, 0]);
     }
-    const lows = out.map(q => w.pitchMin(q, q[3]) + AUTO.blank); for (let k = lows.length - 2; k >= 0; k--) lows[k] = Math.max(lows[k], lows[k + 1] - 4.5); // 後面要壓低的，提早用每秒 4.5° 慢慢壓
+    const lows = out.map(q => w.pitchMin(q, q[3]) + AUTO.blank); for (let k = lows.length - 2; k >= 0; k--) lows[k] = Math.max(lows[k], lows[k + 1] - 3.5); // 後面要壓低的，提早用每秒 3.5° 慢慢壓
     for (let k = 0; k < out.length; k++) {
       yield;
       const lo = Math.max(...lows.slice(k, k + 2)), prev = Math.max(want[k].pitch, lo), next = Math.max(want[k + 1].pitch, lo);
@@ -205,7 +207,7 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
       if (wall > 1 || slow > 1) return null; // 貼著牆看、或停住兩秒的不要
     }
     const all = [...rail.last(), ...out];
-    for (let n = 0; n < (all.length - 3) * 40; n++) { if (n % 40 === 0) yield; const q = railAt(all, n / 40); if (!legal(w, q) || (n % 5 === 0 && !w.clear(q, q[3], q[4] - 0.1))) return null; }
+    for (let n = 0; n < (all.length - 3) * 40; n++) { if (n % 20 === 0) yield; const q = railAt(all, n / 40); if (!legal(w, q) || (n % 2 === 0 && !w.clear(q, q[3], q[4] - (n < 40 ? 0.1 : 0.8)))) return null; }
     if (!rest(all).ok) return null; // 收尾的地方一定接得了保底那一招：後面排不出來也不會撞、不會露白、不會停死
     return { m, out, seen: seen / out.length, blind: blindMax };
   }
@@ -229,7 +231,7 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
     }
     return most.out.length ? most : { ok: false, s, out: [[q0[0], q0[1], Math.max(q0[2], w.floor(q0[0], q0[1], q0[2])), q0[3], q0[4]]] }; // 四面都不能走（起點在牆裡）：原地
   }
-  let spare = [];
+  let spare = [], stuckOn = {};
   function drift() {
     let r = rest(rail.last()); stats.drifts++;
     if (!r.ok && spare.length) r = { ...r, out: spare }; else if (!r.ok) stats.stuck++;
@@ -237,7 +239,7 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
     return { m: { kind: 'drift', s: r.s }, out: r.out, seen: 0, blind: 0 };
   }
   function* plan() {
-    const from = rail.tail(), good = [], fails = {}; let tried = 0, poor = null; // poor：主體看得少的，沒別的才用
+    const from = rail.tail(), good = [], fails = { ...stuckOn }; let tried = 0, poor = null; // poor：主體看得少的，沒別的才用
     for (let k = 0; k < AUTO.tries * 4 && tried < AUTO.tries && good.length < (rush ? 1 : AUTO.keep); k++) {
       yield;
       const m = draft(from, fails); if (!m) continue;
@@ -247,6 +249,7 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
       if (got && got.seen < 0.3) { if (!poor || got.seen > poor.seen) poor = got; } else if (got) good.push([(0.15 + got.seen) ** 2 * Math.exp(-Math.max(0, got.blind - 2) / 2), got]);
     }
     stats.tried += tried;
+    if (!good.length) stuckOn = { all: (stuckOn.all ?? 0) + 6 }; else stuckOn = {}; // 上一輪整輪失敗：下一輪一開始就放寬
     return good.length ? pick(good) : poor?.seen > 0.12 ? poor : drift();
   }
   function commit({ m, out, seen }) {
@@ -265,8 +268,8 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
       const fresh = subs.filter(s => s.tier >= 2 && !avoid.includes(`${table?.map ?? ''}:${s.label}`)); if (fresh.length) now = { kind: 'drift', s: fresh[Math.floor(R.next() * fresh.length)] };
       t0 = t; farAt = nearAt = 0;
       let e = [...state.eye], v = [...state.vel, 0, 0];
-      for (let k = 0; k < 24; k++) { // 起點在牆裡、框外、或抬頭就露白：往上、往城中央挪到能飛的地方（畫面由呼叫端用滑的蓋過去）
-        const p = k ? fit([state.eye[0] + (mid[0] - state.eye[0]) * (k / 40), state.eye[1] + (mid[1] - state.eye[1]) * (k / 40), state.eye[2] + (k % 6) * 2]) : e;
+      for (let k = 0; k < 48; k++) { // 起點在牆裡、框外、或抬頭就露白：往上、往城中央挪到能飛的地方（畫面由呼叫端用滑的蓋過去）
+        const p = k ? fit([state.eye[0] + (mid[0] - state.eye[0]) * (k / 40), state.eye[1] + (mid[1] - state.eye[1]) * (k / 40), state.eye[2] + (k % 6) * 5]) : e;
         rail = createRail([...p, state.yaw, Math.max(state.pitch, w.pitchMin(p, state.yaw) + AUTO.blank)], v);
         if (legal(w, p) && rest(rail.last()).ok) break;
         e = p; v = [0, 0, 0, 0, 0];
@@ -276,8 +279,8 @@ export function createAutoPilot(table, { seed = newSeed(), world: w, avoid = [] 
     },
     sample(t) {
       const x = t - t0;
-      const left = rail.end() - x; clock = x; rush = left < 2.5;
-      if (left < AUTO.lead || log.at(-1)?.kind === 'drift') work(rush ? AUTO.step * 3 : AUTO.step);
+      const left = rail.end() - x, steps = Math.max(1, Math.ceil(Math.min(0.1, x - clock) * AUTO.rate)); clock = x; rush = left < 2.5;
+      if (left < AUTO.lead || log.at(-1)?.kind === 'drift') work(rush ? steps * 3 : steps);
       if (rail.end() - x < 0.2) { stats.drains++; if (job) job = null; commit(drift()); } // 排不及：先用保底接住，不等
       while (queue.length > 1 && queue[1].t <= x) queue.shift();
       const q = rail.at(x), v = rail.speed(x), rec = queue[0];

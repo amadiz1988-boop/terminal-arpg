@@ -290,11 +290,19 @@ function lands(eye, d, z0, rect) {
   if (rect.ground) { // 自動探索：查視線離開地圖那一點的真地面（四周是高崖的城不必當成平地）——離開時已經低於那裡的地面＝中途就落地了
     const out = (e, v, lo, hi) => (v > 0 ? (hi - e) / v : v < 0 ? (lo - e) / v : Infinity), t = Math.min(out(eye[0], d[0], rect.x0, rect.x1), out(eye[1], d[1], rect.y0, rect.y1));
     if (t < 0) return false;
-    const x = eye[0] + d[0] * t, y = eye[1] + d[1] * t, along = Math.abs(d[0]) > Math.abs(d[1]) ? [0, 4] : [4, 0];
-    return eye[2] + d[2] * t <= Math.min(rect.ground(x, y), rect.ground(clamp(x - along[0], rect.x0, rect.x1), clamp(y - along[1], rect.y0, rect.y1)), rect.ground(clamp(x + along[0], rect.x0, rect.x1), clamp(y + along[1], rect.y0, rect.y1)));
+    return eye[2] + d[2] * t <= rect.ground(eye[0] + d[0] * t, eye[1] + d[1] * t);
   }
   const t = (z0 - eye[2]) / d[2], x = eye[0] + d[0] * t, y = eye[1] + d[1] * t;
   return x >= rect.x0 && x <= rect.x1 && y >= rect.y0 && y <= rect.y1;
+}
+// 地圖四邊的地面（自動探索的不露白用）：每一點取左右 18 格內最低的——畫面上緣相鄰兩條檢查線落在遠處邊界上可能相隔三十格，中間的缺口也要算進去。整張圖算一次。
+// 邊界的地面＝最外那一格，或再往內一格低 0.3（視線往外一格最多降 0.27 格，先碰到內側那格也是落地）。
+export const edgeGround = (ground, { x0, y0, x1, y1 }) => (x, y) => { const s = x <= x0 + 1e-3 ? [-1, 0] : x >= x1 - 1e-3 ? [1, 0] : y <= y0 + 1e-3 ? [0, -1] : [0, 1], p = [clamp(x, x0, x1), clamp(y, y0, y1)]; return Math.max(ground(p[0] + s[0] * 0.49, p[1] + s[1] * 0.49), ground(p[0] - s[0] * 0.51, p[1] - s[1] * 0.51) - 0.3); };
+export function rimOf(real, rect) {
+  const { x0, y0, x1, y1 } = rect, ground = edgeGround(real, rect);
+  const w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0), n = 2 * (w + h), g = Array.from({ length: n }, (_, i) => (i < w ? ground(x0 + i, y0) : i < w + h ? ground(x1, y0 + i - w) : i < 2 * w + h ? ground(x1 - (i - w - h), y1) : ground(x0, y1 - (i - 2 * w - h)))); // 繞一圈（轉角兩邊也算相鄰）
+  const low = g.map((_, i) => { let v = Infinity; for (let k = -18; k <= 18; k++) v = Math.min(v, g[(i + k + n) % n]); return v; });
+  return (x, y) => low[Math.round(y <= y0 + 1e-6 ? x - x0 : x >= x1 - 1e-6 ? w + y - y0 : y >= y1 - 1e-6 ? w + h + x1 - x : 2 * w + h + y1 - y) % n];
 }
 // drone-easy 看天空（使用者 12/16）：比水平下 haze 度還高的視線不算空白——那裡是沉浸模式的天空穹頂（odin-sky.mjs：水平以上畫天空、以下畫地圖的霧色，
 // 跟 Legacy 的霧同色），這一圈霧色就是遠方的地平線；只要同一方位水平下 haze 度那條視線還落在地圖內，霧帶就不超過 haze 度。更低的視線照舊要落在地圖內。
@@ -393,7 +401,7 @@ export const DEEP = Object.freeze({ mode: 0, a: null, b: null, rack: 0, strength
 export function createDrone({ world = () => null, aspect = () => 1, auto = null } = {}) {
   // 自動探索：table 這城的主體與門洞（null＝現場找）、exploring 自動段、pilot 自動駕駛、clock 累計秒數（切走 App 不走）、hand 玩家正在看別處 { at 最後一次操作, diff 和自動差幾度 }、
   // zoom 雙指拉近的倍率、shift 正在滑進來或滑回去的鏡頭、glide 剛從自動接手剩幾秒軟煞車
-  let table = null, exploring = false, pilot = null, clock = 0, hand = null, zoom = 1, zoomT = 1, shift = null, glide = 0; const autoStats = { blocked: 0, frames: 0, hands: 0 };
+  let table = null, exploring = false, pilot = null, clock = 0, hand = null, zoom = 1, zoomT = 1, shift = null, glide = 0, rim = null; const autoStats = { blocked: 0, frames: 0, hands: 0 };
   let on = false, pose = null, last = 0, mx = 0, my = 0, lift = 0, dollyPx = 0, drag = null, yawT = 0, pitchT = 0, hold = 0, armed = true, notices = 0; // hold：玩家要的離地高度
   let cam = null, camV = [0, 0, 0], view = null; // r2：鏡頭（雲台）位置與速度；pose 是機身（碰撞解算的那一個），yaw／pitch 是雲台的
   const stats = { frames: 0, edges: 0, floorHits: 0, autoTurn: 0 };
@@ -427,9 +435,9 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
   }
   // ---- 自動探索：位置照自動駕駛的滑軌走（同一套碰撞再過一次），玩家操作只換「看哪裡」
   const eyeFov = () => (zoom > 1.0005 ? lens(cot(DRONE.fov) * zoom) : DRONE.fov);
-  // 不露白：畫面上緣五點、下緣兩角的視線都落在地圖內（或地平線那一圈，seen）。邊界地面高高低低，所以上緣中間也要查，不能只查四角
-  const TOP = [[-1, 1], [-0.5, 1], [0, 1], [0.5, 1], [1, 1], [-1, -1], [1, -1]];
-  const clearOf = (w, eye, yaw, pitch) => { if (!w.rect) return true; w.edge ??= { ...w.rect, ground: w.ground }; return TOP.every(([sx, sy]) => seen(eye, ray(yaw, pitch, sx, sy, aspect()), w.g0, w.edge)); };
+  // 不露白：畫面上緣五點、兩側三段、下緣兩角的視線都落在地圖內（或地平線那一圈，seen）。邊界地面高高低低，而且俯看時越下面的列張得越開，所以上緣中間和兩側也要查，不能只查四角
+  const TOP = [[-1, 1], [-0.5, 1], [0, 1], [0.5, 1], [1, 1], [-1, 0.6], [1, 0.6], [-1, 0.2], [1, 0.2], [-1, -0.2], [1, -0.2], [-1, -1], [1, -1]];
+  const clearOf = (w, eye, yaw, pitch) => { if (!w.rect) return true; w.edge ??= { ...w.rect, ground: (rim ??= rimOf(w.ground, w.rect)) }; return TOP.every(([sx, sy]) => seen(eye, ray(yaw, pitch, sx, sy, aspect()), w.g0, w.edge)); };
   function floorOf(w, yaw, eye = cam) { // 同 pitchFloor 的二分搜尋，判定換成上面那一個
     let lo = DRONE.pitchMin, hi = DRONE.pitchMax; if (!w.rect) return lo;
     for (let k = 0; k < 11; k++) { const m = (lo + hi) / 2; if (clearOf(w, eye, yaw, m)) hi = m; else lo = m; }
@@ -463,7 +471,8 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
       }
     } else { pose.yaw = auto0.yaw; pose.pitch = auto0.pitch; }
     if (!hand) { yawT = pose.yaw; pitchT = pose.pitch; }
-    const lo = clearOf(w, cam, pose.yaw, pose.pitch) ? 0 : floorOf(w, pose.yaw); if (pose.pitch < lo) { pose.pitch = lo; stats.floorHits++; }
+    const lo = !hand || clearOf(w, cam, pose.yaw, pose.pitch) ? 0 : floorOf(w, pose.yaw); // 自動的角度排路時驗過；玩家自己轉的才夾
+    if (pose.pitch < lo) { pose.pitch = lo; stats.floorHits++; }
     return { view: look([...cam], pose.yaw, pose.pitch), far: farOf(w.hTop), notice: false, auto: s };
   }
   // 滑進（角色視角 → 空拍機，目的地每幀在動）與滑回（空拍機 → 角色視角）：同一個函式；滑回會越過中間的建築。done：滑完了。
@@ -479,7 +488,7 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
     // 進場：眼睛、偏航、俯仰從 Legacy 當下的鏡頭來（無縫接上）。
     // from：畫面現在的鏡頭（角色視角，或正在滑回的途中）；給了就從它滑進來，不硬切。
     start(eye, yaw, pitch, tick = 0, from = null) {
-      on = true; exploring = false; pilot = null; hand = null; zoom = zoomT = 1; glide = clock = 0; shift = from ? { from, t: 0, T: DRONE.intro } : null; last = tick; mx = my = lift = dollyPx = 0; drag = null; armed = true;
+      on = true; exploring = false; pilot = rim = null; hand = null; zoom = zoomT = 1; glide = clock = 0; shift = from ? { from, t: 0, T: DRONE.intro } : null; last = tick; mx = my = lift = dollyPx = 0; drag = null; armed = true;
       const p = clamp(Number(pitch) || 220, DRONE.pitchMin, DRONE.pitchMax), y = Number(yaw) || 0;
       pose = { x: eye[0], y: eye[1], h: eye[2], yaw: y, pitch: p, vx: 0, vy: 0, vh: 0 }; yawT = y; pitchT = p; hold = null;
       cam = [eye[0], eye[1], eye[2]]; camV = [0, 0, 0]; view = null;
@@ -490,7 +499,7 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
     exploring: () => exploring,
     landing: () => Boolean(shift?.to),
     view: () => (view ? { eye: [...view.eye], yaw: view.yaw, pitch: view.pitch, fov: view.fov } : null),
-    table(t) { table = t ?? null; pilot = null; }, // 換圖或表晚到：自動駕駛從現在的位置重新起步
+    table(t) { table = t ?? null; pilot = rim = null; }, // 換圖或表晚到：自動駕駛從現在的位置重新起步
     // 滑回角色視角：to() 每幀回目的地 { eye, yaw, pitch, fov }（人物可能還在走）；滑完 frame 回 done
     land(to) {
       if (!on || !cam || !view) return false;

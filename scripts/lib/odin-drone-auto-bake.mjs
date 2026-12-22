@@ -5,7 +5,7 @@
 //   （韓文就是物件名，bake-odin-gfx-scene.mjs:3-5）。柱高圖、飛行框都 import 手動空拍機同一份函式（odin-drone.mjs），不另寫一套。
 import { DRONE, EMPTY, dilate } from '../../ops/ro-stack/dashboard/odin-drone.mjs';
 
-export const ALGO = 'town-auto-2'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
+export const ALGO = 'town-auto-3'; // 判斷常數或演算法改了就改這個字串（輸入指紋含它，所有城重烘）
 export const BAKE = Object.freeze({
   frontSpread: 60, // 正面 ±60°（r4 使用者：要拍到正面）
   buildingMinR: 6, // 建築類（宮殿、教堂、店、公會…）外接圓半徑 < 6 格不當主體
@@ -13,8 +13,7 @@ export const BAKE = Object.freeze({
   gateClear: 4, gateOut: 10, gateLong: 16, // 門洞：淨空 ≥ 4 格（離地 2＋半徑 1.5＋餘量）、兩頭各要有 10 格直路、洞深 ≤ 16 格
   // r5（中控看片：民宅仍被當主體）：一般建築只收「全城唯一的模型」且體積排前 bigTop 名、又至少是重複民宅中位體積的 bigK 倍；地標類（字典 tier ≥ 2）同款最多
   // landmarkRepeat 座（普隆德拉兩座鐘樓、三座城門是成對的地標，不是民宅）；超過就是街景小物（斐揚 8 座小橋）
-  bigTop: 6, bigK: 1.8, landmarkRepeat: 4, enough: 6, // enough：主體不到 6 個就從不是民宅、同款 ≤ 2 棟的大建物由大到小補
-  // town-auto：3／2.5 → 6／1.8（一鏡到底要一路有下一個主體接，90 秒要換得出不同的招式）
+  bigTop: 3, bigK: 2.5, landmarkRepeat: 4, enough: 6, // enough：主體不到 6 個就從不是民宅、同款 ≤ 2 棟的大建物由大到小補
 });
 
 // ---- 主體字典（看 RSM 檔名；韓文是原廠物件名）。tier 3＝地標（出現機率最高）、2＝次地標、1＝獨一無二的大建物。

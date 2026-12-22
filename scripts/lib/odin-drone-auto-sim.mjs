@@ -33,7 +33,7 @@ export function reach(world, f, max = 260) {
   return max;
 }
 export function measure(world, table, frames, { subjects = table?.subjects ?? [], gates = table?.gates ?? [], aspect = ASPECT, mod = DroneMod, auto = AutoMod, skip = t => t < 2 } = {}) {
-  const rect = { x0: 0.5, y0: 0.5, x1: world.map.W - 1.5, y1: world.map.H - 1.5, ground: world.ground }, dt = 1 / FPS, w = { ...world, floor: () => 0 };
+  const box = { x0: 0.5, y0: 0.5, x1: world.map.W - 1.5, y1: world.map.H - 1.5 }, rect = { ...box, ground: DroneMod.edgeGround(world.ground, box) }, dt = 1 / FPS, w = { ...world, floor: () => 0 };
   const o = { cuts: 0, still: 0, wall: 0, blank: 0, v: 0, a: 0, yawV: 0, yawA: 0, pitchV: 0, pitchA: 0, cycles: 0, known: 0, unknownMax: 0, kinds: [], far: 0, near: 0 };
   let still = 0, un = 0, phase = null, farSeen = 0; const vel = [];
   frames.forEach((f, i) => {
