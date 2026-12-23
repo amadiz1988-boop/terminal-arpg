@@ -2912,6 +2912,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gfx-actor.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-rain.mjs",
     "kind": "前端需要"
   },

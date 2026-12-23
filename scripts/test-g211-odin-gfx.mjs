@@ -18,6 +18,7 @@ import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.f
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
+import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import { effectLayer, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
@@ -145,11 +146,12 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
   assert.match(g.fs, /if \(uG211Grade <= 0\.0\) return c \* \(vec3\(1\.0\) \+ uG211TintD\);/, 'grade off = original colour (R6: times 1 + tint delta, uniform default 0)');
   const occluded = modelsFs.includes('// #include OccluderFade.glsl') ? modelsFs.replace('// #include OccluderFade.glsl', vendor('Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js')) : modelsFs;
   for (const fs of [modelsFs, occluded]) { const m = injectModels(fs); assert.ok(m); keepsOriginal(fs, m); }
-  const s = injectSpriteBatch(spriteFs);
+  const s = injectSpriteBatch(spriteVs, spriteFs); // 12/23 人物融進場景：明暗從一個數字變一組顏色，兩支一起換
   assert.ok(s);
-  keepsOriginal(spriteFs, s);
+  keepsOriginal(spriteFs, s.fs, ['flat in float vShadow;']);
+  keepsOriginal(spriteVs, s.vs, ['flat out float vShadow;', 'vShadow = aAngleDepthShadowCap.z;']);
   assert.equal(injectGround(groundVs, groundFs.replace('fragColor = textureSample;', 'fragColor = textureSample;\nfragColor = textureSample;')), null, 'duplicate anchor: caller keeps the original');
-  assert.equal(injectSpriteBatch('void main() {}'), null);
+  assert.equal(injectSpriteBatch(spriteVs, 'void main() {}'), null); assert.equal(injectSpriteBatch('void main() {}', spriteFs), null);
   assert.equal(replaceOnce(null, 'a', 'b'), null);
   assert.equal(replaceOnce('xax', 'a', 'b'), 'xbx');
 });

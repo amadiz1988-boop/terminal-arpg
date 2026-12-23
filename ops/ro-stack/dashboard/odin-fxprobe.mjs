@@ -1,14 +1,14 @@
 // G8L-211 手機一鍵實測：網址帶 ?fxprobe=1 才載（app.js loadOdinRblStage），平常不下載、不建任何東西。
 // 使用者 12/23：「如果查出來是玻璃特效吃太多，有沒有辦法大幅優化，不降特效、不降畫質」：先在他的手機上量出誰在吃。第二版照幀數計畫（g211-fps-hunt/PLAN.md FPS-0），兩個鈕各約一分鐘：
 //   快測＝三個場景（夜雨抬頭、30 隻怪、晴天抬頭）：每格隔多久的分布、主程式忙多久、最慢那格當時在做什麼，再連畫 3／2／1.5（73 萬點）／1 倍與空畫面，看是顯示晶片還是主程式先到頂；夜雨抬頭另外把每張固定成 33.3 毫秒（螢幕有 120 格的再加 25 毫秒）跑一段，比間隔穩不穩。
-//   細測＝夜雨抬頭，一項一項關掉連畫，兩輪平均；連畫量不到的兩項（遮擋詢問要等下一輪才有答案、毛玻璃是瀏覽器自己疊的）真的跑幾秒來比。耐熱（選做）＝夜雨抬頭掛十分鐘，每分鐘量一次。
+//   細測＝夜雨抬頭，一項一項關掉連畫，兩輪平均；連畫量不到的三項（遮擋詢問要等下一輪才有答案、毛玻璃是瀏覽器自己疊的、受擊亮要有怪在挨打）真的跑幾秒來比。耐熱（選做）＝夜雨抬頭掛十分鐘，每分鐘量一次。
 // 連畫：同一格一口氣畫十幾次、最後讀回 1 點逼它畫完，除以次數。不受 60 格上限、一項不到一秒；但晶片會升頻、也量不到瀏覽器的毛玻璃，所以只看比例，不當真實毫秒。
 // 使用者 12/23 真機第一版量了兩次：沉浸那次量到一半，畫面和主程式同時慢一倍，分不出是空拍換景還是手機降速。所以量的時候鏡頭釘住（空拍、沉浸先收，量完還原），每段記畫幾筆、幾個三角形：
 //   前後兩次全開筆數不一樣＝畫面有變，那一段不算；一樣但突然慢兩成五以上＝手機忽然變慢，也不算；開頭和結尾在同一個鏡頭各量一次全開，一樣多卻變慢＝手機降速（發熱或省電）。
 // 關掉一項的辦法：平衡器鎖住再照給（amount）、玻璃設定、畫布密度、遮擋設定；產品沒有開關的（房子、地面、天空、水滴…）認出那支繪圖程式，量的時候攔下它的繪圖指令。量完或中途離開，全部還原。
 import { band, causeOf, deviceOf, noteDiary } from './odin-hunt-diary.mjs';
 
-export const PROBE = Object.freeze({ liveMs: 8000, fixMs: 6000, sceneMs: 3000, restMs: 180, burstMs: 340, draws: Object.freeze([4, 20]), rounds: 2, blurMs: 2500, dropMs: 500, heatMin: 10, heatMs: 5000, lift: 0.27, herd: 30, fx: 49, same: 0.02, move: 0.04, crowd: 0.12, jump: 1.25, tired: 1.15 }); // lift：手指往上拖畫面高的幾成（抬頭看天）；fx：量技能光時主角身上放的小火花；same：差不到百分之二算沒差（連畫本身的誤差）；move、crowd：前後兩次全開的三角形、筆數差超過這個＝畫面有變（筆數放寬：路人走進走出、小火花本來就會差幾筆）；jump：一樣多卻差這麼多倍＝手機忽然變速；tired：頭尾差這麼多倍才說手機變慢
+export const PROBE = Object.freeze({ liveMs: 8000, fixMs: 6000, sceneMs: 3000, restMs: 180, burstMs: 340, draws: Object.freeze([4, 20]), rounds: 2, blurMs: 1700, dropMs: 400, heatMin: 10, heatMs: 5000, lift: 0.27, herd: 30, fx: 49, same: 0.02, move: 0.04, crowd: 0.12, jump: 1.25, tired: 1.15 }); // lift：手指往上拖畫面高的幾成（抬頭看天）；fx：量技能光時主角身上放的小火花；same：差不到百分之二算沒差（連畫本身的誤差）；move、crowd：前後兩次全開的三角形、筆數差超過這個＝畫面有變（筆數放寬：路人走進走出、小火花本來就會差幾筆）；jump：一樣多卻差這麼多倍＝手機忽然變速；tired：頭尾差這麼多倍才說手機變慢
 export const SCENES = Object.freeze({ rain: Object.freeze({ name: '夜雨抬頭', weather: 'rain', hour: 21.5, look: true }), mobs: Object.freeze({ name: '30 隻怪', weather: 'clear', hour: 15, look: false, herd: true }), sun: Object.freeze({ name: '晴天抬頭', weather: 'clear', hour: 11, look: true }) });
 export const ITEMS = Object.freeze([
   { id: 'glass', name: '玻璃整塊', glass: 'off' }, { id: 'comp', name: '玻璃・合成', skip: 'comp' }, { id: 'drops', name: '玻璃・水滴', skip: 'drops' }, { id: 'air', name: '玻璃・霧與光暈', amt: { glassAir: 0 } },
@@ -49,18 +49,18 @@ export function limitOf(b, d = [0, 0, 0, 0]) { // b：LADDER 各檔（3、2、1.
 }
 // 日記那一筆（odin-hunt-diary.mjs fx，≤700 字）與報表（scripts/player-crash-report.mjs --fxprobe）
 const ends = e => `ends:${e.map(x => `${x.ms}/${Math.round(x.drawn)}/${Math.round(x.tris / 1000)}`).join('/')}`;
-export const encode = r => [r.mode, r.cond, r.px, ends(r.ends), ...(r.mode === 'q' ? r.scenes.map(s => `${s.id}:${[s.avg, s.p90, ...s.d, s.main, s.worst, s.why, ...s.b, s.js, s.sway].join('/')}`).concat(r.fixed.map(f => `f${f.want}:${f.avg}/${f.sway}/${f.main}`)) : r.mode === 'd' ? [`full:${r.full.ms}/${r.full.js}/${r.full.drawn}/${r.blur ?? 'x'}/${r.ask ?? 'x'}`, ...r.items.map(x => `${x.id}:${x.bad || `${x.save}/${x.share}/${x.cut}/${x.wide}`}`)] : r.mins.map(m => `${m.at}:${m.avg}/${m.d[0]}/${m.ms}`))].join('|');
+export const encode = r => [r.mode, r.cond, r.px, ends(r.ends), ...(r.mode === 'q' ? r.scenes.map(s => `${s.id}:${[s.avg, s.p90, ...s.d, s.main, s.worst, s.why, ...s.b, s.js, s.sway].join('/')}`).concat(r.fixed.map(f => `f${f.want}:${f.avg}/${f.sway}/${f.main}`)) : r.mode === 'd' ? [`full:${r.full.ms}/${r.full.js}/${r.full.drawn}/${r.blur ?? 'x'}/${r.ask ?? 'x'}/${r.hit ?? 'x'}`, ...r.items.map(x => `${x.id}:${x.bad || `${x.save}/${x.share}/${x.cut}/${x.wide}`}`)] : r.mins.map(m => `${m.at}:${m.avg}/${m.d[0]}/${m.ms}`))].join('|');
 export function decode(text) {
   const [mode, cond = '0000', px = '', ...more] = String(text ?? '').split('|'), rest = more.filter(x => !x.startsWith('ends:')), e = (more.find(x => x.startsWith('ends:')) ?? 'ends:0/0/0/0/0/0').slice(5).split('/').map(Number), top = { mode, cond, px, ends: [0, 3].map(i => ({ ms: e[i], drawn: e[i + 1], tris: e[i + 2] * 1000 })) }, rows = rest.map(x => { const [id, v = ''] = x.split(':'); return [id, v.split('/')]; }), num = list => list.map(Number), maybe = v => (v === 'x' || v === undefined ? null : +v);
   if (mode === 'q') return { ...top, scenes: rows.filter(([id]) => SCENES[id]).map(([id, v]) => ({ id, avg: +v[0], p90: +v[1], d: num(v.slice(2, 6)), main: +v[6], worst: +v[7], why: v[8], b: num(v.slice(9, 14)), js: +v[14], sway: +v[15] })), fixed: rows.filter(([id]) => /^f\d+$/.test(id)).map(([id, v]) => ({ want: +id.slice(1), avg: +v[0], sway: +v[1], main: +v[2] })) };
-  if (mode === 'd') { const [, f] = rows.find(([id]) => id === 'full') ?? [null, []]; return { ...top, full: { ms: +f[0], js: +f[1], drawn: +f[2] }, blur: maybe(f[3]), ask: maybe(f[4]), items: rows.filter(([id]) => id !== 'full').map(([id, v]) => (/^[ms]$/.test(v[0]) ? { id, save: 0, share: 0, cut: 0, wide: 0, bad: v[0] } : { id, save: +v[0], share: +v[1], cut: +v[2], wide: +v[3], bad: '' })) }; }
+  if (mode === 'd') { const [, f] = rows.find(([id]) => id === 'full') ?? [null, []]; return { ...top, full: { ms: +f[0], js: +f[1], drawn: +f[2] }, blur: maybe(f[3]), ask: maybe(f[4]), hit: maybe(f[5]), items: rows.filter(([id]) => id !== 'full').map(([id, v]) => (/^[ms]$/.test(v[0]) ? { id, save: 0, share: 0, cut: 0, wide: 0, bad: v[0] } : { id, save: +v[0], share: +v[1], cut: +v[2], wide: +v[3], bad: '' })) }; }
   return { ...top, mode: 'h', mins: rows.map(([at, v]) => ({ at: +at, avg: +v[0], d: [+v[1]], ms: +v[2] })) };
 }
 const condText = (c, px) => [`${c[3] === '1' ? '全螢幕' : '視窗版'} ${px.replace('x', '×')}`, c[0] === '1' ? '充電中' : '沒充電', c[1] === '1' ? '亮度開滿' : '亮度一般', c[2] === '1' ? '手機已經熱' : '手機不熱'].join('、');
 export function explain(r) { // 幾行中文
   if (r.mode === 'q') return [`快測（${condText(r.cond, r.px)}）`, ...r.scenes.flatMap(s => [`${SCENES[s.id].name}：平均每格 ${s.avg} 毫秒，主程式 ${s.main}；60 格 ${s.d[0]}%、30 格 ${s.d[1]}%、20 格 ${s.d[2]}%、更慢 ${s.d[3]}%；最慢 ${s.worst} 毫秒（${causeText(s.why)}）`, `　連畫 3 倍 ${s.b[0]}、2 倍 ${s.b[1]}、73 萬點 ${s.b[2]}、1 倍 ${s.b[3]}、空畫面 ${s.b[4]}（其中送指令 ${s.js}）→ ${limitOf(s.b, s.d)}`]),
     `間隔穩不穩（夜雨抬頭，和平均平均差幾毫秒）：不限制 ${r.scenes[0]?.sway}${r.fixed.map(f => `、每張固定 ${f.want === 30 ? '33.3' : '25'} 毫秒 ${f.sway}（實際平均 ${f.avg}）`).join('')}${r.fixed.some(f => f.want === 40) ? '' : '；這支手機的網頁最快 60 格，25 毫秒那段做不到'}`, endsText(r.ends)];
-  if (r.mode === 'd') return [`細測（夜雨抬頭；${condText(r.cond, r.px)}）：全開連畫 ${r.full.ms}，其中送指令 ${r.full.js}，每格 ${r.full.drawn} 筆`, ...[...r.items].sort((a, b) => b.save - a.save).map(x => `${nameOf(x.id)}：${verdict(x)}${x.cut ? `，少畫 ${x.cut} 筆` : ''}`), `真的跑來比：${[['遮擋詢問', r.ask], ['瀏覽器毛玻璃', r.blur]].map(([n, v]) => `${n} ${v === null ? '量不出（全開就到 60 格上限）' : Math.abs(v) < 0.8 ? '沒差' : `每格 ${v} 毫秒`}`).join('、')}`, endsText(r.ends)];
+  if (r.mode === 'd') return [`細測（夜雨抬頭；${condText(r.cond, r.px)}）：全開連畫 ${r.full.ms}，其中送指令 ${r.full.js}，每格 ${r.full.drawn} 筆`, ...[...r.items].sort((a, b) => b.save - a.save).map(x => `${nameOf(x.id)}：${verdict(x)}${x.cut ? `，少畫 ${x.cut} 筆` : ''}`), `真的跑來比：${[['遮擋詢問', r.ask], ['瀏覽器毛玻璃', r.blur], ['受擊亮（打 11 隻）', r.hit]].map(([n, v]) => `${n} ${v === null ? '量不出（全開就到 60 格上限）' : Math.abs(v) < 0.8 ? '沒差' : `每格 ${v} 毫秒`}`).join('、')}`, endsText(r.ends)];
   return [`耐熱（夜雨抬頭；${condText(r.cond, r.px)}）`, ...r.mins.map(m => `第 ${m.at} 分鐘：平均每格 ${m.avg} 毫秒、60 格 ${m.d[0]}%、連畫 ${m.ms}`), endsText(r.ends)];
 }
 
@@ -127,7 +127,7 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     once(2); done(); run.want.drawn = run.want.hidden = run.want.dots = 0; const a = clock(); once(n); const b = clock(); done(); const c = clock(); return { ms: round((c - a) / n, 100), js: round((b - a) / n, 100), drawn: run.want.drawn / n, hidden: run.want.hidden / n, tris: run.want.dots / 3 / n };
   }
   function set(x) { // 換成只關這一項
-    balance.pin({ ...x.amt }); Object.assign(run.want, { skip: x.skip ?? null, flat: x.flat === true }); run.off = x.glass === 'off'; run.parts.settings.occluderFade = x.ask === false ? 'off' : run.fade;
+    balance.pin({ ...x.amt }); Object.assign(run.want, { skip: x.skip ?? null, flat: x.flat === true }); run.off = x.glass === 'off'; run.parts.settings.occluderFade = x.ask === false ? 'off' : run.fade; if (run.parts.gfx.actor) run.parts.gfx.actor.flash = x.hit === false ? 0 : run.flash;
     const dpr = x.dots && args ? Math.sqrt(x.dots / (args[0] * args[1])) : x.dpr ?? null; if (run.dpr !== dpr) { run.dpr = dpr; if (args) stage.size(...args); }
   }
   async function shoot(x) { // 換上、等它穩、連畫。次數照上一次全開的快慢給（偶數：技能光隔一格才更新），一次不超過半秒
@@ -142,7 +142,7 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     const me = hero(); while (run.herd > n) local({ e: 'out', id: 1900000000 + --run.herd, why: 0 });
     for (; run.herd < n; run.herd++) { const k = run.herd, r = 2.5 + (k % 5) * 1.1, q = k * 2.399; local({ e: 'in', id: 1900000000 + k, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][k % 5], x: Math.round(me.x + r * Math.cos(q)), y: Math.round(me.y + r * Math.sin(q)), dir: k % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
   }
-  const swing = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) local({ e: 'act', s: hero().id, t: 1900000000 + (i / 9 * 3 + k) % PROBE.herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
+  const swing = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) local({ e: 'act', s: hero().id, t: 1900000000 + (i / 9 * 3 + k) % run.herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
   async function scene(id) { // 固定天氣、時刻、鏡頭；抬頭＝照手指往上拖
     const s = SCENES[id], { gfx, glass } = run.parts, day = 86400000, ms = Math.floor((Date.now() + 8 * 3600000) / day) * day + (s.hour - 8) * 3600000, [w, h] = args ?? [390, 844]; // 台北今天的那個時刻
     hold(false); set(FULL); stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herd(s.herd ? PROBE.herd : 0); await rest(600); // 原廠：半秒內再按一次鏡頭會回正，所以隔一下才拖
@@ -162,13 +162,13 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     async d() {
       tell('細測：準備'); await scene('rain'); const rounds = [];
       for (let k = 0; k < PROBE.rounds; k++) { const rows = []; for (const x of ORDER) { if (x !== FULL) tell(`細測 ${k * ORDER.length + rows.length + 1}／${PROBE.rounds * ORDER.length}：只關${x.name}`); rows.push(await shoot(x)); } rounds.push(rows); }
-      const fulls = rounds.flat().filter(r => r.id === 'full'), gaps = []; tell('細測：遮擋詢問、毛玻璃');
-      for (const off of ['', 'ask', '', 'blur', '']) { // 真的跑：全開、關一項、全開…
-        set(off === 'ask' ? { ask: false } : FULL); const had = doc.adoptedStyleSheets; if (off === 'blur' && had && view.CSSStyleSheet) { const css = new view.CSSStyleSheet(); css.replaceSync('* { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }'); run.css = had; doc.adoptedStyleSheets = [...had, css]; }
-        await rest(PROBE.dropMs); gaps.push((await live(PROBE.blurMs)).avg); if (run.css) { doc.adoptedStyleSheets = run.css; run.css = null; }
+      const fulls = rounds.flat().filter(r => r.id === 'full'), gaps = []; tell('細測：遮擋詢問、毛玻璃、受擊亮');
+      herd(11); for (const off of ['', 'ask', '', 'blur', '', 'hit', '']) { // 真的跑：全開、關一項、全開…；旁邊 11 隻怪在挨打（12 隻起算怪群，受擊本來就不亮）
+        set(off === 'ask' ? { ask: false } : off === 'hit' ? { hit: false } : FULL); const had = doc.adoptedStyleSheets; if (off === 'blur' && had && view.CSSStyleSheet) { const css = new view.CSSStyleSheet(); css.replaceSync('* { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }'); run.css = had; doc.adoptedStyleSheets = [...had, css]; }
+        await rest(PROBE.dropMs); gaps.push((await live(PROBE.blurMs, swing)).avg); if (run.css) { doc.adoptedStyleSheets = run.css; run.css = null; }
       }
       const saved = i => { const base = (gaps[i - 1] + gaps[i + 1]) / 2; return base > 17.6 ? round(base - gaps[i]) : null; }; // 全開就跑滿 60 格：量不出
-      return { full: { ms: round(mean(fulls.map(r => r.ms))), js: round(mean(fulls.map(r => r.js))), drawn: Math.round(mean(fulls.map(r => r.drawn))) }, ask: saved(1), blur: saved(3), items: judge(rounds), ends: [rounds[0][0], await shoot(FULL)] };
+      return { full: { ms: round(mean(fulls.map(r => r.ms))), js: round(mean(fulls.map(r => r.js))), drawn: Math.round(mean(fulls.map(r => r.drawn))) }, ask: saved(1), blur: saved(3), hit: saved(5), items: judge(rounds), ends: [rounds[0][0], (herd(0), await shoot(FULL))] };
     },
     async h() { // 中間照常畫（全開），每分鐘看 5 秒＋連畫一次
       tell('耐熱：準備'); await scene('rain'); const mins = [], ends = [], from = clock();
@@ -177,13 +177,13 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     },
   };
   function undo() { // 全部還原
-    const r = run; hold(false); herd(0); run = null; r.unmuffle(); r.parts.settings.occluderFade = r.fade; r.parts.renderer.frameLimit = r.limit; if (r.css) doc.adoptedStyleSheets = r.css; r.parts.gfx.forceTime(null); r.parts.gfx.forceWeather(null); r.parts.glass.force(); strength(r.was); if (args) stage.size(...args);
+    const r = run; hold(false); herd(0); run = null; r.unmuffle(); r.parts.settings.occluderFade = r.fade; if (r.parts.gfx.actor) r.parts.gfx.actor.flash = r.flash; r.parts.renderer.frameLimit = r.limit; if (r.css) doc.adoptedStyleSheets = r.css; r.parts.gfx.forceTime(null); r.parts.gfx.forceWeather(null); r.parts.glass.force(); strength(r.was); if (args) stage.size(...args);
     balance.pin(null); balance.hold(3000, clock()); stage.cameraReset(); shade.remove(); if (r.flying) stage.immersive(true); // 按之前開著空拍或沉浸：還給他
   }
   let warned = false; const whole = () => doc.documentElement?.classList.contains('odin-fs') === true, post = async fx => { try { return await view.postHuntDiag?.({ actionId: 'immersive_hunt_diag', timestamp: Date.now(), unclean: false, rows: [{ kind: 'fxprobe', t: Date.now(), fx }], dev: deviceOf(view.navigator, view) }) === true; } catch { return false; } }; // 當場送：同開頁送日記那一條路（player-telemetry.js）
   async function start(mode) {
     if (run) return; if (!(stage.active() && stage.ready())) { home('先打開奧丁之眼，等地圖出現再按'); return; } if (!whole() && !warned) { warned = true; home('現在是視窗版，畫面小、太輕，量不太出來：請先開全螢幕再按。真的要量視窗版，就再按一次'); return; }
-    const p = parts(), seen = stage.diagnostics(), mine = run = { flying: Boolean(seen.immersive?.on || seen.drone?.on), camera: null, parts: p, want: { skip: null, flat: false, drawn: 0, hidden: 0, dots: 0 }, at: 0, least: Infinity, limit: p.renderer.frameLimit, off: false, dpr: null, herd: 0, busy: [], due: 0, took: 0, pace: null, css: null, fade: p.settings.occluderFade, was: null, unmuffle: null, text: null };
+    const p = parts(), seen = stage.diagnostics(), mine = run = { flying: Boolean(seen.immersive?.on || seen.drone?.on), camera: null, parts: p, want: { skip: null, flat: false, drawn: 0, hidden: 0, dots: 0 }, at: 0, least: Infinity, limit: p.renderer.frameLimit, off: false, dpr: null, herd: 0, busy: [], due: 0, took: 0, pace: null, css: null, fade: p.settings.occluderFade, flash: p.gfx.actor?.flash ?? 1, was: null, unmuffle: null, text: null };
     mine.unmuffle = muffle(p.gl, () => mine.want); mine.was = strength(() => (mine.off ? 'off' : 'std')); clear(); mine.text = el('div', '', {}, box); show(); button('停止', () => { if (run) { undo(); home('停下來了'); } }, true);
     let out = null, note = ''; try { out = { mode, cond: [...cond, whole()].map(Number).join(''), px: `${p.gl.canvas.width}x${p.gl.canvas.height}`, ...(await RUNS[mode]()) }; out.ends = out.ends.map(x => ({ ms: round(x.ms), drawn: x.drawn, tris: x.tris })); } catch (e) { note = e instanceof Gone ? e.message : `量到一半出錯：${String(e?.message ?? e).slice(0, 80)}`; }
     if (run !== mine) return; undo(); if (!out) { home(note); return; } const fx = encode(out), sent = await post(fx); if (!sent) noteDiary('fxprobe', { fx }); table(out, sent); // 沒送到的留在日記，下次開頁再送
